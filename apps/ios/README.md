@@ -17,10 +17,10 @@ The RevenueCat development build uses `EXPO_PUBLIC_REVENUECAT_TEST_KEY`. Analyti
 
 ## Release builds
 
-Release uses the existing App Store bundle, `app.shelvr.save`. Prepare the production settings in the release checkout using the project's EAS environment. From `apps/native` run:
+Release uses the existing App Store bundle, `app.shelvr.save`. To upload a build to TestFlight, run this from `apps/ios` with a build number newer than the latest one in App Store Connect:
 
 ```sh
-eas env:exec production '../ios/Config/prepare-billing.sh Release && ../ios/Config/prepare-analytics.sh Release' --non-interactive
+Config/release.sh 72
 ```
 
-Archive the Release scheme for a generic iOS device. Use a build number newer than the latest App Store Connect build for all targets. The production SDK inputs are `EXPO_PUBLIC_REVENUECAT_IOS_KEY`, `POSTHOG_PROJECT_TOKEN` and `POSTHOG_HOST`. The full migration plan and release gates are in [the Swift migration plan](../../docs/plans/swift-migration.md).
+The script reads the production SDK settings (`EXPO_PUBLIC_REVENUECAT_IOS_KEY`, `POSTHOG_PROJECT_TOKEN` and `POSTHOG_HOST`) from the EAS production environment, so it needs `eas login` and `pnpm install` in the checkout. It archives every target with that build number and uploads the archive. Signing is automatic for team `WJP847UZY2`. It uses the Apple account signed in to Xcode, or an App Store Connect API key when `APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID` and `APP_STORE_CONNECT_KEY_PATH` are set. Pass `export` as a second argument to write a signed `.ipa` to `build/release-<number>` without uploading it. The full migration plan and release gates are in [the Swift migration plan](../../docs/plans/swift-migration.md).
