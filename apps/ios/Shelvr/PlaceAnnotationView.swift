@@ -1,3 +1,4 @@
+import ImageIO
 import MapKit
 import ShelvrKit
 
@@ -7,6 +8,13 @@ final class PlaceAnnotationView: MKAnnotationView {
   private static let paper = UIColor(red: 255/255, green: 249/255, blue: 234/255, alpha: 1)
   private static let discoverPaper = UIColor(red: 245/255, green: 248/255, blue: 247/255, alpha: 1)
   private static let discoverRim = UIColor(red: 125/255, green: 147/255, blue: 140/255, alpha: 1)
+
+  private static let photos = NSCache<NSURL, UIImage>()
+  private let photo = UIImageView()
+  private let categoryDot = UIView()
+  private var photoURL: URL?
+  private var photoTask: URLSessionDataTask?
+  var photoSizeChanged: (() -> Void)?
 
   private let rearDot = UIView()
   private let disc = UIView()
@@ -48,6 +56,20 @@ final class PlaceAnnotationView: MKAnnotationView {
     addSubview(disc)
     disc.addSubview(glyph)
     disc.addSubview(symbol)
+    photo.contentMode = .scaleAspectFill
+    photo.clipsToBounds = true
+    photo.layer.cornerCurve = .continuous
+    photo.layer.cornerRadius = 12
+    photo.layer.borderWidth = 2.5
+    photo.layer.borderColor = Self.paper.cgColor
+    photo.isHidden = true
+    disc.addSubview(photo)
+    categoryDot.layer.cornerRadius = 6
+    categoryDot.layer.borderWidth = 1.5
+    categoryDot.layer.borderColor = Self.paper.cgColor
+    categoryDot.isUserInteractionEnabled = false
+    categoryDot.isHidden = true
+    addSubview(categoryDot)
     addSubview(check)
 
   }
@@ -65,9 +87,52 @@ final class PlaceAnnotationView: MKAnnotationView {
     updatePresentation()
   }
 
+  override func prepareForReuse() {
+    super.prepareForReuse()
+    setPhotoURL(nil)
+    photoSizeChanged = nil
+  }
+
+  private func setPhotoURL(_ url: URL?) {
+    guard photoURL != url else { return }
+    photoTask?.cancel()
+    photoTask = nil
+    photoURL = url
+    photo.image = nil
+    photo.isHidden = true
+    categoryDot.isHidden = true
+    guard let url else { return }
+    if let cached = Self.photos.object(forKey: url as NSURL) {
+      photo.image = cached
+      return
+    }
+    photoTask = URLSession.shared.dataTask(with: url) { [weak self] data, response, error in
+      guard error == nil, let response = response as? HTTPURLResponse, (200..<300).contains(response.statusCode),
+        let data, let source = CGImageSourceCreateWithData(data as CFData, nil) else { return }
+      let options: [CFString: Any] = [
+        kCGImageSourceCreateThumbnailFromImageAlways: true,
+        kCGImageSourceCreateThumbnailWithTransform: true,
+        kCGImageSourceShouldCacheImmediately: true,
+        kCGImageSourceThumbnailMaxPixelSize: 120
+      ]
+      guard let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return }
+      DispatchQueue.main.async {
+        guard let self, self.photoURL == url, (self.annotation as? MapCanvas.Pin)?.photoURL == url else { return }
+        let image = UIImage(cgImage: thumbnail)
+        Self.photos.setObject(image, forKey: url as NSURL)
+        self.photo.image = image
+        self.updatePresentation()
+        self.photoSizeChanged?()
+      }
+    }
+    photoTask?.resume()
+  }
+
   private func updatePresentation() {
     guard let copy else { return }
-    if let pin = annotation as? MapCanvas.Pin {
+    let pin = annotation as? MapCanvas.Pin
+    setPhotoURL(compact ? nil : pin?.photoURL)
+    if let pin {
       let kind = MapPinPalette.primaryKind(for: pin.place)
       let source = copy(pin.place.isSaved ? "share.savedFragment" : "tripPlanner.badgeSuggested")
       let category = kind.map { copy($0.labelKey) }
@@ -140,6 +205,18 @@ final class PlaceAnnotationView: MKAnnotationView {
       check.backgroundColor = Self.ink
       check.layer.borderWidth = 1
       check.isHidden = !visited
+    }
+    if photo.image != nil {
+      bounds.size = CGSize(width: 48, height: 48)
+      badge(width: 40, height: 40, fill: .clear, rim: .clear, border: 0)
+      disc.layer.shadowPath = UIBezierPath(roundedRect: disc.bounds, cornerRadius: 12).cgPath
+      photo.frame = disc.bounds
+      photo.isHidden = false
+      glyph.isHidden = true
+      symbol.isHidden = true
+      categoryDot.frame = CGRect(x: disc.frame.minX - 2, y: disc.frame.maxY - 10, width: 12, height: 12)
+      categoryDot.backgroundColor = color
+      categoryDot.isHidden = false
     }
     accessibilityLabel = title
     accessibilityValue = status
