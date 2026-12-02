@@ -56,14 +56,9 @@ struct SignedInView: View {
     let palette = HomeChromePalette(scheme, appearance: appearance)
     let goOutTitle = copy("plan.goOut")
     let addTitle = copy("common.add")
-    return HStack(spacing: 8) {
-      HStack(spacing: 2) {
-        tabButton(.map, key: "navigation.map", symbol: "map", palette: palette)
-        tabButton(.library, key: "navigation.library", symbol: "books.vertical", palette: palette)
-      }
-      .padding(4)
-      .background(palette.frame, in: Capsule())
-      .overlay(Capsule().strokeBorder(palette.border))
+    return HStack(spacing: 4) {
+      tabButton(.map, key: "navigation.map", symbol: "map", palette: palette)
+      tabButton(.library, key: "navigation.library", symbol: "books.vertical", palette: palette)
       Button(action: goOut) {
         HStack(spacing: 6) {
           Image(systemName: "figure.walk")
@@ -86,6 +81,9 @@ struct SignedInView: View {
       .accessibilityLabel(addTitle)
       .accessibilityShowsLargeContentViewer { Label(addTitle, systemImage: "plus") }
     }
+    .padding(4)
+    .background(palette.frame, in: Capsule())
+    .overlay(Capsule().strokeBorder(palette.border))
     .buttonStyle(.plain)
     .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     .shadow(color: palette.shadow.opacity(0.16), radius: 12, y: 6)
@@ -98,7 +96,7 @@ struct SignedInView: View {
       Image(systemName: symbol)
         .font(.body.weight(.medium))
         .foregroundStyle(selected ? palette.onInk : palette.foreground)
-        .frame(width: 36, height: 36)
+        .frame(width: 44, height: 44)
         .background(selected ? palette.ink : .clear, in: Circle())
     }
     .accessibilityLabel(title)
