@@ -64,11 +64,13 @@ describe("MapCta", () => {
     }
   });
 
-  it("shows the Apple logo on the header pill only", () => {
-    const header = mount("header");
-    expect(header.querySelectorAll("svg")).toHaveLength(1);
-    expect(header.querySelectorAll('svg[aria-hidden="true"]')).toHaveLength(1);
-    for (const source of ["hero", "footer", "place_tool"] as const) {
+  it("shows the Apple logo on the homepage pills only", () => {
+    for (const source of ["header", "hero", "footer"] as const) {
+      const pill = mount(source);
+      expect(pill.querySelectorAll("svg")).toHaveLength(1);
+      expect(pill.querySelectorAll('svg[aria-hidden="true"]')).toHaveLength(1);
+    }
+    for (const source of ["alternative", "landing", "place_tool"] as const) {
       expect(mount(source).querySelector("svg")).toBeNull();
     }
   });

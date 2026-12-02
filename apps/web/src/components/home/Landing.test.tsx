@@ -1,10 +1,11 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { APP_SCREENS, DECK_SCREENS } from "@/lib/appScreens";
 import ClosingPanel from "./ClosingPanel";
 import Hero from "./Hero";
 import Plans from "./Plans";
-import ProblemProof from "./ProblemProof";
+import Story from "./Story";
 
 const UNSHIPPED_VISITS = [/visited/i, /\bbeen\b/i, /want to go/i];
 
@@ -14,28 +15,70 @@ function expectInOrder(markup: string, parts: string[]) {
   expect([...positions].sort((a, b) => a - b)).toEqual(positions);
 }
 
+function images(markup: string) {
+  return [...markup.matchAll(/<img [^>]*>/g)].map(([tag]) => tag);
+}
+
+function screens(markup: string) {
+  return images(markup).filter((tag) => tag.includes("deck-"));
+}
+
 describe("landing hero", () => {
   const markup = renderToStaticMarkup(<Hero />);
 
-  it("shows the sample city as one labelled image", () => {
-    expect(markup).toMatch(
-      /<svg[^>]*role="img"[^>]*aria-label="A sample Lisbon map in Shelvr: 23 places from your saves"/,
-    );
-    expect(markup).not.toContain("app-reel.jpg");
+  it("leads with the lockup, then the one-line promise", () => {
+    expect(markup).toMatch(/<h1[^>]*>saved it\. now go there\.<\/h1>/);
+    expectInOrder(markup, [
+      ">shelvr</span>",
+      "saved it. now go there.",
+      "Share a reel or TikTok to Shelvr.",
+    ]);
   });
 
-  it("draws the city page's sheet and plan bar, then the button", () => {
-    for (const text of [
-      "23 places from your saves",
-      "Plan a date",
-      "One evening, a few stops",
-      "Plan a trip",
-      "Day by day",
+  it("offers the App Store, then Android soon, then the free finder", () => {
+    expect(markup).toMatch(/<a[^>]+href="#android"[^>]*>Android soon<\/a>/);
+    expect(markup).toMatch(
+      /<a[^>]+href="\/reel-place-finder"[^>]*>Find places in a reel for free<\/a>/,
+    );
+    expectInOrder(markup, [
       "Map my saves",
-      "On the App Store, for iPhone.",
-    ]) {
-      expect(markup).toContain(text);
+      "Android soon",
+      "Find places in a reel for free",
+    ]);
+  });
+
+  it("stacks every app screen in the deck, the first one loaded first", () => {
+    const deck = screens(markup);
+    expect(deck).toHaveLength(DECK_SCREENS.length);
+    DECK_SCREENS.forEach(({ screen }, i) => {
+      expect(deck[i]).toContain(`alt="${APP_SCREENS[screen].alt}"`);
+    });
+    expect(deck[0]).toContain('fetchPriority="high"');
+    expect(deck[0]).toContain('loading="eager"');
+    for (const later of deck.slice(1)) {
+      expect(later).toContain('loading="lazy"');
     }
+  });
+
+  it("hides the phones behind the front one from screen readers", () => {
+    const cards = [
+      ...markup.matchAll(
+        /aria-hidden="(true|false)" ?[^>]*><div class="[^"]*phone/g,
+      ),
+    ];
+    expect(cards.map(([, hidden]) => hidden)).toEqual([
+      "false",
+      "true",
+      "true",
+      "true",
+    ]);
+  });
+
+  it("names the front screen and lets the deck be stepped through", () => {
+    expect(markup).toContain(DECK_SCREENS[0].caption);
+    expect(markup).toMatch(/aria-roledescription="carousel"/);
+    expect(markup).toContain('aria-label="Previous screen"');
+    expect(markup).toContain('aria-label="Next screen"');
   });
 
   it("claims no visits or plan counts the app does not show", () => {
@@ -43,17 +86,23 @@ describe("landing hero", () => {
       expect(markup).not.toMatch(pattern);
     }
   });
-
-  it("links to the free reel place finder after the App Store button", () => {
-    expect(markup).toMatch(
-      /<a[^>]+href="\/reel-place-finder"[^>]*>Find places in a reel for free<\/a>/,
-    );
-    expectInOrder(markup, ["Map my saves", "Find places in a reel for free"]);
-  });
 });
 
-describe("problem, then proof", () => {
-  const markup = renderToStaticMarkup(<ProblemProof />);
+describe("story", () => {
+  const markup = renderToStaticMarkup(<Story />);
+
+  it("walks from forgotten saves to places on a map", () => {
+    expectInOrder(markup, [
+      "you’ve saved forty reels about prague.",
+      "shelvr finds the places in them.",
+      "and pins them on your map.",
+    ]);
+    expect(markup.match(/<h2/g)).toHaveLength(3);
+  });
+
+  it("is where How it works lands", () => {
+    expect(markup).toMatch(/<section id="how"/);
+  });
 
   it("links to the iPhone workflow from the homepage", () => {
     expect(markup).toMatch(
@@ -61,29 +110,15 @@ describe("problem, then proof", () => {
     );
   });
 
-  it("walks from saves to a plan in three steps", () => {
-    expect(markup).toMatch(
-      /<h2[^>]*>from the saved tab to friday night\.<\/h2>/,
-    );
-    expectInOrder(markup, [
-      "from the saved tab to friday night.",
-      "<h3>Saves you never open</h3>",
-      "<h3>Places on a map</h3>",
-      "<h3>A plan for Friday</h3>",
-    ]);
+  it("shows the cities and the map as decoration beside the words", () => {
+    const shown = images(markup);
+    expect(shown).toHaveLength(2);
+    expect(shown[0]).toContain("deck-cities.webp");
+    expect(shown[1]).toContain("deck-map.webp");
+    for (const tag of shown) expect(tag).toContain('alt=""');
   });
 
-  it("shows the two-stop evening Plan a date builds", () => {
-    expectInOrder(markup, [
-      "Your evening in Lisbon",
-      "Dinner",
-      "Prado",
-      "About 13 min on foot",
-      "Drinks or dessert",
-      "Manteigaria",
-    ]);
-    expect(markup.match(/>Yours</g)).toHaveLength(2);
-    expect(markup).not.toContain("Miradouro");
+  it("claims no visits the app does not show", () => {
     for (const pattern of UNSHIPPED_VISITS) {
       expect(markup).not.toMatch(pattern);
     }
@@ -95,6 +130,7 @@ describe("closing panel", () => {
     const markup = renderToStaticMarkup(<ClosingPanel />);
     expect(markup).toContain("Map my saves");
     expect(markup).toContain("On the App Store, for iPhone.");
+    expect(markup).toContain('id="android"');
   });
 });
 
@@ -123,5 +159,12 @@ describe("plans", () => {
     expect(markup).toMatch(
       /<a[^>]+href="\/trip-planner"[^>]*>Plan a trip<\/a>/,
     );
+  });
+
+  it("shows each plan on its own phone", () => {
+    const shown = images(renderToStaticMarkup(<Plans />));
+    expect(shown).toHaveLength(2);
+    expect(shown[0]).toContain("deck-date.webp");
+    expect(shown[1]).toContain("deck-trip.webp");
   });
 });

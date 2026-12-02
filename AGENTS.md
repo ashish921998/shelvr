@@ -105,9 +105,12 @@ under `apps/native`. Paths that start with `apps/`, `docs/`, `tools/` or
   those rather than grepping call sites.
 - **Marketing site buttons and samples:** the App Store buttons in the site
   header, on the landing page and on the reel place finder's results are
-  `apps/web/src/components/MapCta.tsx`. The hero's Lisbon map and the strip's
-  evening card are drawn from `apps/web/src/lib/sampleCity.ts`, and the
-  finder's sketch from `apps/web/src/lib/placeSketch.ts`. Their click-through
+  `apps/web/src/components/MapCta.tsx`. The homepage's phones (the hero's deck
+  and the stills below it) show the app screens listed in
+  `apps/web/src/lib/appScreens.ts`, and the deck's motion is
+  `apps/web/src/lib/phoneDeck.ts`. The date planner page's sample evening is
+  drawn from `apps/web/src/lib/sampleCity.ts`, and the finder's sketch from
+  `apps/web/src/lib/placeSketch.ts`. Their click-through
   queries are in `docs/analytics/growth-funnel.md`. Their emoji test is
   assigned before paint by the inline script from
   `apps/web/src/lib/ctaVariant.ts` in `apps/web/src/app/site-document.tsx`, and sent

@@ -4,8 +4,12 @@ import { useEffect, useState } from "react";
 import Logo from "./common/Logo";
 import MapCta from "./MapCta";
 
-export default function Header() {
+const HIDDEN_OVER_HERO = "pointer-events-none invisible -translate-y-full";
+
+export default function Header({ heroId }: { heroId?: string }) {
   const [scrolled, setScrolled] = useState(false);
+  const [pastHero, setPastHero] = useState(!heroId);
+
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
     onScroll();
@@ -13,9 +17,24 @@ export default function Header() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
+  useEffect(() => {
+    const hero = heroId ? document.getElementById(heroId) : null;
+    if (!hero) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => setPastHero(!entry.isIntersecting),
+      { rootMargin: "-55% 0px 0px 0px" },
+    );
+    observer.observe(hero);
+    return () => observer.disconnect();
+  }, [heroId]);
+
+  const placement = heroId
+    ? `fixed inset-x-0 top-0 transition-[translate,visibility,box-shadow] duration-[420ms] ease-[cubic-bezier(0.14,1,0.34,1)] ${pastHero ? "" : HIDDEN_OVER_HERO}`
+    : "sticky top-0 transition-shadow duration-300";
+
   return (
     <header
-      className={`sticky top-0 z-30 border-b border-ink/6 bg-paper/82 backdrop-blur-[14px] transition-shadow duration-300 ${
+      className={`${placement} z-30 border-b border-ink/6 bg-paper/82 backdrop-blur-[14px] ${
         scrolled ? "shadow-[0_8px_24px_-12px_rgba(43,36,24,.18)]" : ""
       }`}
     >

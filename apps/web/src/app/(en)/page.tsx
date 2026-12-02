@@ -5,7 +5,6 @@ import ClosingPanel from "@/components/home/ClosingPanel";
 import Footer from "@/components/home/Footer";
 import Hero from "@/components/home/Hero";
 import Plans from "@/components/home/Plans";
-import ProblemProof from "@/components/home/ProblemProof";
 import Story from "@/components/home/Story";
 import { APP_STORE_URL } from "@/lib/appStore";
 import { LANGUAGE_ALTERNATES } from "@/lib/localizedLanding";
@@ -69,10 +68,9 @@ export default function Home() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
       />
-      <Header />
+      <Header heroId="top" />
       <main>
         <Hero />
-        <ProblemProof />
         <Story />
         <Plans />
         <ClosingPanel />
