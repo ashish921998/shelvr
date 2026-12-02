@@ -1423,14 +1423,39 @@ export const cleanupStaleImageImports = internalMutation({
   },
 });
 
+export const ORPHAN_SWEEP_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+
+function orphanSweepFrom(
+  args: { cursor?: string; from?: number; full?: boolean },
+  cutoff: number,
+): number | undefined {
+  if (args.cursor !== undefined) {
+    return args.from;
+  }
+  if (args.full === true) {
+    return undefined;
+  }
+  return args.from ?? cutoff - ORPHAN_SWEEP_WINDOW_MS;
+}
+
 export const cleanupOrphanStorage = internalMutation({
-  args: { cursor: v.optional(v.string()), cutoff: v.optional(v.number()) },
+  args: {
+    cursor: v.optional(v.string()),
+    cutoff: v.optional(v.number()),
+    from: v.optional(v.number()),
+    full: v.optional(v.boolean()),
+  },
   returns: v.null(),
   handler: async (ctx, args): Promise<null> => {
     const cutoff = args.cutoff ?? Date.now() - 2 * STALE_IMPORT_CUTOFF_MS;
+    const from = orphanSweepFrom(args, cutoff);
     const page = await ctx.db.system
       .query("_storage")
-      .withIndex("by_creation_time", (q) => q.lt("_creationTime", cutoff))
+      .withIndex("by_creation_time", (q) =>
+        from === undefined
+          ? q.lt("_creationTime", cutoff)
+          : q.gte("_creationTime", from).lt("_creationTime", cutoff),
+      )
       .paginate({ cursor: args.cursor ?? null, numItems: CLEANUP_PAGE_SIZE });
     for (const blob of page.page) {
       if (await isStorageUnreferenced(ctx, blob._id)) {
@@ -1441,6 +1466,8 @@ export const cleanupOrphanStorage = internalMutation({
       await ctx.scheduler.runAfter(0, internal.items.cleanupOrphanStorage, {
         cursor: page.continueCursor,
         cutoff,
+        ...(from === undefined ? {} : { from }),
+        ...(args.full === true ? { full: true } : {}),
       });
     }
     return null;

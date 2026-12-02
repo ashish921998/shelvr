@@ -11,6 +11,13 @@ crons.interval(
 );
 
 crons.interval(
+  "sweep all unattached storage",
+  { hours: 168 },
+  internal.items.cleanupOrphanStorage,
+  { full: true },
+);
+
+crons.interval(
   "retry refund consent sync",
   { minutes: 1 },
   internal.legalConsent.retry,

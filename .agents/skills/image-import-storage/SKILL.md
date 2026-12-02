@@ -75,6 +75,10 @@ Widenings only add behaviours, so a pass still holds for the real code:
   window first.
 - Stale cleanup can delete any pending import. The real code waits until it has been
   idle for 24h.
+- The orphan sweep can delete any unreferenced blob that no receiver holds. The real
+  daily run (`cleanup unattached storage`) reads only blobs created in the 7 days
+  before its 48h cutoff (`ORPHAN_SWEEP_WINDOW_MS`), and the weekly run
+  (`sweep all unattached storage`, `{ full: true }`) reads every blob older than 48h.
 - Pro, quota, rate-limit and validation checks are left out. They only make a mutation
   throw, and a throw writes nothing.
 
@@ -94,7 +98,12 @@ Assumptions narrow the model. If one stops being true, the model must change:
 
 - **Leaks.** A blob orphaned when a `finishImageUpload` call throws after `store` is
   not tracked. The orphan sweep is meant to collect it, and the model has no property
-  that says it does.
+  that says it does. The daily sweep only reaches a blob orphaned within about 9 days
+  of its creation, which today is every orphan, because every unlink also deletes its
+  blob. A change that unlinks a blob without deleting it would leak that blob until
+  the weekly full sweep. If the crons stop for longer than the window, the next weekly
+  run collects what the daily runs missed; `cleanupOrphanStorage` with
+  `{ "full": true }` run by hand collects it sooner.
 - **Link poster blobs.** `ai.ts` stores these, and `finalizeItem` swaps them.
 - **Account deletion** (`users.ts`). The `account-deletion` skill covers it.
 - **Liveness.** The model does not show that a save eventually finishes.
