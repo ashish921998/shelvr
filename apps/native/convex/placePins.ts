@@ -29,7 +29,7 @@ import {
 } from "./model/itemFields";
 import { logEvent } from "./model/log";
 import { buildSearchText } from "./model/searchText";
-import { syncSavePlace } from "./model/savePlaces";
+import { syncSavePlace, syncSavePlaceOf } from "./model/savePlaces";
 import { effectiveStatus } from "./model/memberships";
 import type { Cuisine } from "./model/placeKinds";
 import { isStreetAddress, placeKey, splitSavedPlace } from "./model/plan";
@@ -680,7 +680,7 @@ export const backfillPage = internalMutation({
         (await aiAllowed(ctx, item.userId))
       ) {
         await ctx.db.patch(item._id, { placePins: cuisined });
-        await syncSavePlace(ctx, item._id);
+        await syncSavePlaceOf(ctx, { ...item, placePins: cuisined });
       }
       const named =
         mapsNames(item.intents).length > 0 || (item.places?.length ?? 0) > 0;
