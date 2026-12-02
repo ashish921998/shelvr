@@ -44,28 +44,40 @@ struct SignedInView: View {
   private func homeAction(_ key: String, symbol: String, highlighted: Bool = false, action: @escaping () -> Void) -> some View {
     let title = copy(key)
     let icon = Image(systemName: symbol)
-      .symbolRenderingMode(highlighted ? .palette : .monochrome)
-      .foregroundStyle(highlighted ? Color.black : Color.primary, Color("AccentColor"))
+      .contentTransition(.symbolEffect(.replace.downUp))
     return Button(action: action) {
       Group {
         if !toolbarTextSize.isAccessibilitySize {
-          VStack(spacing: 2) {
-            icon.font(highlighted ? .title3.weight(.medium) : .subheadline)
-              .dynamicTypeSize(...DynamicTypeSize.xLarge).frame(height: 24)
-            Text(title).font(.caption2).lineLimit(1).minimumScaleFactor(0.8)
+          VStack(spacing: 3) {
+            Group {
+              if highlighted { addBadge(size: 30) }
+              else { icon.font(.system(size: 18, weight: .semibold)) }
+            }
+            .dynamicTypeSize(...DynamicTypeSize.xLarge).frame(height: 30)
+            Text(title).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+              .id(title).transition(.blurReplace)
           }
         } else if highlighted {
-          icon.font(.system(size: 28, weight: .medium))
+          addBadge(size: 40)
         } else {
           Text(title).font(.headline).lineLimit(1).minimumScaleFactor(0.45)
+            .id(title).transition(.blurReplace)
         }
       }
-      .frame(width: min(96, max(76, preferredActionWidth)), height: 44)
+      .frame(width: min(96, max(76, preferredActionWidth)), height: 48)
       .contentShape(Rectangle())
     }
-    .buttonStyle(.plain)
+    .buttonStyle(HomeBarPressStyle())
     .accessibilityLabel(title)
     .accessibilityShowsLargeContentViewer { Label(title, systemImage: symbol) }
+  }
+
+  private func addBadge(size: CGFloat) -> some View {
+    Image(systemName: "plus")
+      .font(.system(size: size * 0.5, weight: .bold))
+      .foregroundStyle(.black.opacity(0.85))
+      .frame(width: size, height: size)
+      .background(Color("AccentColor"), in: Circle())
   }
 
   private func goOut() {
@@ -109,13 +121,15 @@ struct SignedInView: View {
           ToolbarItem(placement: .bottomBar) {
             HStack(spacing: 0) {
               homeAction(tab == .map ? "navigation.library" : "navigation.map",
-                symbol: tab == .map ? "books.vertical" : "map") {
+                symbol: tab == .map ? "books.vertical.fill" : "map.fill") {
                 tab = tab == .map ? .library : .map
               }
-              homeAction("common.add", symbol: "plus.circle.fill", highlighted: true) { open("/add-spots") }
+              homeAction("common.add", symbol: "plus", highlighted: true) { open("/add-spots") }
               homeAction("plan.goOut", symbol: "figure.walk", action: goOut)
             }
             .foregroundStyle(.primary)
+            .animation(.snappy(duration: 0.3), value: tab)
+            .sensoryFeedback(.selection, trigger: tab)
           }
         }
         ToolbarItem(placement: .topBarTrailing) {
