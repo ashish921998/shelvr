@@ -117,11 +117,12 @@ struct ChromeGlassGroup<Content: View>: View {
 }
 
 extension View {
-  @ViewBuilder func chromeGlass(_ palette: HomeChromePalette, in shape: some InsettableShape) -> some View {
+  @ViewBuilder func chromeGlass(_ palette: HomeChromePalette, tint: Color? = nil,
+    in shape: some InsettableShape) -> some View {
     if #available(iOS 26, *) {
-      glassEffect(.regular.interactive(), in: shape)
+      glassEffect(.regular.tint(tint ?? palette.background.opacity(0.55)).interactive(), in: shape)
     } else {
-      background(palette.frame, in: shape)
+      background(tint ?? palette.frame, in: shape)
         .overlay(shape.strokeBorder(palette.border))
         .shadow(color: palette.shadow.opacity(0.16), radius: 12, y: 6)
     }

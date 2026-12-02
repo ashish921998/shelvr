@@ -72,10 +72,22 @@ struct SignedInView: View {
           .foregroundStyle(palette.foreground)
           .accessibilityLabel(copy("common.cancel"))
           .chromeGlass(palette, in: Circle())
-          .chromeGlassID("close", in: barSpace)
+          .chromeGlassID("action", in: barSpace)
           .transition(.scale.combined(with: .opacity))
         } else {
           dock(searchTitle, palette: palette)
+          Button(action: goOut) {
+            Image(systemName: "figure.walk")
+              .font(.title3.weight(.semibold))
+              .foregroundStyle(palette.onAccent)
+              .frame(width: 52, height: 52)
+              .contentShape(Circle())
+          }
+          .accessibilityLabel(copy("plan.goOut"))
+          .accessibilityShowsLargeContentViewer { Label(copy("plan.goOut"), systemImage: "figure.walk") }
+          .chromeGlass(palette, tint: Color("AccentColor"), in: Circle())
+          .chromeGlassID("action", in: barSpace)
+          .transition(.scale.combined(with: .opacity))
         }
       }
     }
@@ -85,8 +97,7 @@ struct SignedInView: View {
   }
 
   private func dock(_ searchTitle: String, palette: HomeChromePalette) -> some View {
-    let goOutTitle = copy("plan.goOut")
-    return HStack(spacing: 2) {
+    HStack(spacing: 2) {
       tabButton(.map, key: "navigation.map", symbol: "map", palette: palette)
       tabButton(.library, key: "navigation.library", symbol: "bookmark", palette: palette)
       Button(action: openSearch) {
@@ -98,16 +109,7 @@ struct SignedInView: View {
       .matchedGeometryEffect(id: "magnifier", in: barSpace)
       .accessibilityLabel(searchTitle)
       .accessibilityShowsLargeContentViewer { Label(searchTitle, systemImage: "magnifyingglass") }
-      Spacer(minLength: 8)
-      Button(action: goOut) {
-        Image(systemName: "figure.walk")
-          .font(.body.weight(.semibold))
-          .foregroundStyle(palette.onAccent)
-          .frame(width: 44, height: 44)
-          .background(Color("AccentColor"), in: Circle())
-      }
-      .accessibilityLabel(goOutTitle)
-      .accessibilityShowsLargeContentViewer { Label(goOutTitle, systemImage: "figure.walk") }
+      Spacer(minLength: 0)
     }
     .foregroundStyle(palette.foreground)
     .padding(4)
