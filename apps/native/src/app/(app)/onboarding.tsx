@@ -7,6 +7,7 @@ import { useOnboarding } from "@/lib/onboarding";
 import { noteOnboardingFinished } from "@/lib/welcome-save";
 import { notificationPermissionState } from "@/lib/notification-token";
 import { useOnboardingPaywall } from "@/lib/onboarding-paywall";
+import { showsLookStep } from "@/lib/onboarding-look";
 import { useFreePlanOpen } from "@/lib/free-plan";
 import {
   cityQuestion,
@@ -46,6 +47,7 @@ import { BeenStep } from "@/components/onboarding/been-step";
 import { CityStep } from "@/components/onboarding/city-step";
 import { CarouselStep } from "@/components/onboarding/carousel";
 import { FirstSaveStep } from "@/components/onboarding/first-save";
+import { LookStep } from "@/components/onboarding/look-step";
 import { NotificationsStep } from "@/components/onboarding/notifications";
 import { OpenerStep } from "@/components/onboarding/opener";
 import { ScalePressable } from "@/components/onboarding/parts";
@@ -182,8 +184,16 @@ export default function OnboardingScreen() {
     onClosed: freePlanOpen === false ? undefined : finish,
   });
 
+  function askPaywall(): void {
+    if (read().step !== "look" && showsLookStep()) {
+      record({ type: "pickLook" });
+      if (read().step === "look") return;
+    }
+    paywall.ask();
+  }
+
   function follow(command: ProgressCommand | null): void {
-    if (command?.kind === "askPaywall") paywall.ask();
+    if (command?.kind === "askPaywall") askPaywall();
     if (command?.kind !== "checkPermission") return;
     void notificationPermissionState()
       .catch((error: unknown) => {
@@ -308,6 +318,8 @@ export default function OnboardingScreen() {
             onContinue={advance}
           />
         );
+      case "look":
+        return <LookStep onContinue={advance} />;
     }
   })();
 

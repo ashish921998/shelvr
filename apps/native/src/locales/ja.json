@@ -803,6 +803,8 @@
   "opener.datePreviewDescription": "2つのスポットを徒歩11分で巡る、シェアできるプラン。",
   "opener.tripPreviewDescription": "保存したスポットを組み込んだ3日間の旅程。",
   "onboardingQ.skip": "スキップ",
+  "onboardingLook.title": "見た目を選びましょう",
+  "onboardingLook.body": "プロフィールでいつでも変更できます。",
   "onboardingQ.savedTitle": "いくつの場所を保存しましたか？",
   "onboardingQ.savedFew": "ほんの少し",
   "onboardingQ.savedTenToFifty": "10〜50件",

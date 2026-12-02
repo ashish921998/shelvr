@@ -754,6 +754,8 @@ type MessageParams = {
   "opener.datePreviewDescription": undefined;
   "opener.tripPreviewDescription": undefined;
   "onboardingQ.skip": undefined;
+  "onboardingLook.title": undefined;
+  "onboardingLook.body": undefined;
   "onboardingQ.savedTitle": undefined;
   "onboardingQ.savedFew": undefined;
   "onboardingQ.savedTenToFifty": undefined;

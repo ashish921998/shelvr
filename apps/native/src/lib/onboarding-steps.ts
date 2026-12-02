@@ -11,6 +11,7 @@ export const ONBOARDING_STEPS = [
   "ahaSpots",
   "carousel",
   "notifications",
+  "look",
 ] as const;
 export const ONBOARDING_FLOW_VERSION = 27;
 
@@ -29,13 +30,16 @@ export const ONBOARDING_STEP_IDS: Record<OnboardingStep, string> = {
   ahaSpots: "aha_spots",
   carousel: "carousel",
   notifications: "notification_ask",
+  look: "look",
 };
 
 export function onboardingProgressFraction(
   step: OnboardingStep,
 ): number | null {
   const index = ONBOARDING_STEPS.indexOf(step);
-  return index <= 0 ? null : index / (ONBOARDING_STEPS.length - 1);
+  return index <= 0
+    ? null
+    : Math.min(1, index / ONBOARDING_STEPS.indexOf("notifications"));
 }
 
 /** The step before `step`; none on the opener. */

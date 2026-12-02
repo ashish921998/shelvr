@@ -4,6 +4,7 @@ import type { AnalyticsEventProperties } from "./analytics";
 import {
   ONBOARDING_FLOW_VERSION,
   ONBOARDING_STEP_IDS,
+  type OnboardingStep,
 } from "./onboarding-steps";
 
 type SwiftStatus = "sent" | { missing: string };
@@ -11,12 +12,18 @@ type SwiftStatus = "sent" | { missing: string };
 const SHARE_RESULT = "Swift shares with ShareLink, which reports no result";
 const PASSPORT = "Passport views wait for PR 913";
 const RETIRED = "Expo no longer sends it";
+const LOOK_TEST = "The look step is an Expo-only PostHog experiment";
+
+const EXPO_ONLY_STEPS: Partial<Record<OnboardingStep, string>> = {
+  look: LOOK_TEST,
+};
 
 const SWIFT: Record<keyof AnalyticsEventProperties, SwiftStatus> = {
   onboarding_step_viewed: "sent",
   onboarding_step_completed: "sent",
   onboarding_completed: "sent",
   onboarding_notifications: "sent",
+  onboarding_look_picked: { missing: LOOK_TEST },
   onboarding_opener_page_viewed: "sent",
   onboarding_demo_submitted: "sent",
   onboarding_share_practice: { missing: RETIRED },
@@ -207,5 +214,7 @@ it("keeps the Swift onboarding flow version and step ids", () => {
   );
   expect(progress).toContain(`flowVersion = ${ONBOARDING_FLOW_VERSION}`);
   for (const [step, id] of Object.entries(ONBOARDING_STEP_IDS))
-    expect(progress).toContain(`.${step}: "${id}"`);
+    expect(progress.includes(`.${step}: "${id}"`), step).toBe(
+      !(step in EXPO_ONLY_STEPS),
+    );
 });

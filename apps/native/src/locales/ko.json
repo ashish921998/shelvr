@@ -803,6 +803,8 @@
   "opener.datePreviewDescription": "두 곳을 잇는 도보 11분 코스와 공유할 수 있는 계획.",
   "opener.tripPreviewDescription": "저장한 장소가 포함된 3일 여행 일정.",
   "onboardingQ.skip": "건너뛰기",
+  "onboardingLook.title": "화면 스타일을 고르세요",
+  "onboardingLook.body": "프로필에서 언제든지 변경할 수 있습니다.",
   "onboardingQ.savedTitle": "장소를 얼마나 저장했나요?",
   "onboardingQ.savedFew": "몇 개뿐",
   "onboardingQ.savedTenToFifty": "10~50개",

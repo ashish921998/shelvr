@@ -153,7 +153,7 @@ const darkNeutralTheme = {
   },
 } as const;
 
-const appThemes = {
+export const appThemes = {
   light: lightTheme,
   dark: darkTheme,
   darkNeutral: darkNeutralTheme,

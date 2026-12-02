@@ -48,6 +48,7 @@ const mocks = vi.hoisted(() => ({
   notifications: vi.fn(),
   permission: vi.fn<() => Promise<"granted" | "ask" | "blocked">>(),
   paywall: {} as { onPro: () => void },
+  showsLook: vi.fn(() => false),
 }));
 
 const button = (label: string, onPress: () => void) => (
@@ -252,6 +253,12 @@ vi.mock("@/components/onboarding/notifications", () => ({
     },
   ),
 }));
+vi.mock("@/lib/onboarding-look", () => ({ showsLookStep: mocks.showsLook }));
+vi.mock("@/components/onboarding/look-step", () => ({
+  LookStep: vi.fn(({ onContinue }: { onContinue: () => void }) =>
+    button("look:continue", onContinue),
+  ),
+}));
 vi.mock("@/lib/notification-token", () => ({
   notificationPermissionState: mocks.permission,
 }));
@@ -303,6 +310,7 @@ const viewsOf = (stepId: string) =>
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.permission.mockReset().mockResolvedValue("ask");
+  mocks.showsLook.mockReset().mockReturnValue(false);
   mocks.storage.clear();
   mocks.failingKeys.clear();
   mocks.authenticated = false;
@@ -470,6 +478,43 @@ it("reuses the sample for the carousel after the spots, before the paywall", asy
   expect(saved()?.step).toBe("notifications");
   await act(async () => tap("notifications:continue"));
   expect(mocks.ask).toHaveBeenCalledTimes(1);
+});
+
+it("puts the look step before the paywall for the experiment's test arm", async () => {
+  mocks.showsLook.mockReturnValue(true);
+  startAt("notifications");
+  render(<OnboardingScreen />);
+  await act(async () => tap("notifications:continue"));
+  expect(mocks.ask).not.toHaveBeenCalled();
+  expect(saved()?.step).toBe("look");
+  expect(viewsOf("look")).toHaveLength(1);
+  await act(async () => tap("look:continue"));
+  expect(mocks.ask).toHaveBeenCalledTimes(1);
+  expect(mocks.capture).toHaveBeenCalledWith(
+    "onboarding_step_completed",
+    expect.objectContaining({ step_id: "look", skipped: false }),
+  );
+});
+
+it("opens the look step when iOS already answered, and goes back to the carousel", async () => {
+  mocks.showsLook.mockReturnValue(true);
+  mocks.permission.mockResolvedValue("granted");
+  startAt("carousel");
+  render(<OnboardingScreen />);
+  await act(async () => tap("carousel:continue"));
+  expect(mocks.ask).not.toHaveBeenCalled();
+  expect(saved()?.step).toBe("look");
+  await act(async () => tap("common.back"));
+  expect(saved()?.step).toBe("carousel");
+});
+
+it("asks for the plan without the look step for the control arm", async () => {
+  startAt("notifications");
+  render(<OnboardingScreen />);
+  await act(async () => tap("notifications:continue"));
+  expect(mocks.showsLook).toHaveBeenCalledTimes(1);
+  expect(mocks.ask).toHaveBeenCalledTimes(1);
+  expect(viewsOf("look")).toHaveLength(0);
 });
 
 it.each(["granted", "blocked"] as const)(
