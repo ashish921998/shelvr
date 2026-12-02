@@ -199,6 +199,35 @@ describe("a link save", () => {
     expect(await rowsOf(backend, userId)).toHaveLength(1);
   });
 
+  it("fails stale saves too large to read twice in one sweep", async () => {
+    const backend = newConvexTest({ transactionLimits: true });
+    const { userId } = await signedInUser(backend);
+    for (let chunk = 0; chunk < 3; chunk += 1) {
+      await backend.run(async (ctx) => {
+        for (let i = 0; i < 3; i += 1) {
+          await ctx.db.insert("items", {
+            userId,
+            type: "note",
+            status: "processing",
+            processingRunId: `stale-${chunk}-${i}`,
+            processingStartedAt: 0,
+            note: "n".repeat(700_000),
+            tags: [],
+            searchText: "",
+          });
+        }
+      });
+    }
+
+    const result = await backend.mutation(
+      internal.items.failStaleProcessingItems,
+      {},
+    );
+
+    expect(result).toEqual({ failed: 9, scanned: 9 });
+    expect(await rowsOf(backend, userId)).toEqual([]);
+  });
+
   it("has no row when its run fails", async () => {
     const backend = newConvexTest();
     const { t, userId } = await signedInUser(backend, { pro: true });

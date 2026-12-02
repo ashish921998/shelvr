@@ -101,7 +101,7 @@ import {
   runFields,
 } from "./model/settlement";
 import { safeDeleteStorage } from "./model/storage";
-import { syncSavePlace } from "./model/savePlaces";
+import { syncSavePlace, syncSavePlaceOf } from "./model/savePlaces";
 
 export { intentKindValidator, intentValidator, PROCESSING_STALE_MS };
 
@@ -2519,7 +2519,7 @@ async function writeFailure(
   reason: Infer<typeof failureReasonValidator>,
 ): Promise<void> {
   await ctx.db.patch(item._id, patch);
-  await syncSavePlace(ctx, item._id);
+  await syncSavePlaceOf(ctx, { ...item, ...patch });
   await settleFreeSave(ctx, item._id);
   if (patch.status === "ready") {
     await ctx.scheduler.runAfter(0, internal.placePins.locateItem, {
