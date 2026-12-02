@@ -23,7 +23,7 @@ struct SignedInView: View {
   }
 
   private enum HomeBarItem {
-    case map, library, add, goOut
+    case map, library, goOut
   }
 
   private var barSelection: Binding<HomeBarItem> {
@@ -31,7 +31,6 @@ struct SignedInView: View {
       switch item {
       case .map: tab = .map
       case .library: tab = .library
-      case .add: open("/add-spots")
       case .goOut: goOut()
       }
     }
@@ -47,7 +46,6 @@ struct SignedInView: View {
         LibraryView(screen: .home, searchSeed: access.pro ? $librarySearchSeed : .constant(nil), searchFocusChanged: { librarySearchFocused = $0 })
           .toolbar(showHomeActions ? .visible : .hidden, for: .tabBar)
       }
-      Tab(copy("common.add"), systemImage: "plus.circle", value: HomeBarItem.add) { Color.clear }
       Tab(copy("plan.goOut"), systemImage: "figure.walk", value: HomeBarItem.goOut) { Color.clear }
     }
   }
@@ -92,6 +90,13 @@ struct SignedInView: View {
       .navigationTitle(copy(tab == .map ? "navigation.map" : "navigation.library"))
       .toolbar(!access.loading && !access.locked && tab == .map ? .hidden : .visible, for: .navigationBar)
       .toolbar {
+        if !access.loading && !access.locked {
+          ToolbarItem(placement: .topBarTrailing) {
+            Button { open("/add-spots") } label: {
+              Label(copy("common.add"), systemImage: "plus")
+            }
+          }
+        }
         ToolbarItem(placement: .topBarTrailing) {
           Button { open("/profile") } label: {
             Label(copy("navigation.profile"), systemImage: "person.crop.circle")

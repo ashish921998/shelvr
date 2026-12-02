@@ -168,6 +168,7 @@ struct SavedPlacesMap: View {
             .tracking(0.5)
         }
         Spacer(minLength: 0)
+        roundButton("plus", label: copy("common.add"), palette: palette) { open("/add-spots") }
         roundButton("magnifyingglass", label: copy("map.searchPlaceholder"), palette: palette) {
           searching = true
           resultsOpen = true
