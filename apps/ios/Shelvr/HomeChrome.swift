@@ -108,27 +108,10 @@ private extension Color {
   }
 }
 
-struct ChromeGlassGroup<Content: View>: View {
-  @ViewBuilder let content: Content
-
-  var body: some View {
-    if #available(iOS 26, *) { GlassEffectContainer(spacing: 12) { content } } else { content }
-  }
-}
-
 extension View {
-  @ViewBuilder func chromeGlass(_ palette: HomeChromePalette, tint: Color? = nil,
-    in shape: some InsettableShape) -> some View {
-    if #available(iOS 26, *) {
-      glassEffect(.regular.tint(tint ?? palette.background.opacity(0.55)).interactive(), in: shape)
-    } else {
-      background(tint ?? palette.frame, in: shape)
-        .overlay(shape.strokeBorder(palette.border))
-        .shadow(color: palette.shadow.opacity(0.16), radius: 12, y: 6)
-    }
-  }
-
-  @ViewBuilder func chromeGlassID(_ id: String, in namespace: Namespace.ID) -> some View {
-    if #available(iOS 26, *) { glassEffectID(id, in: namespace) } else { self }
+  func chromeButton(_ palette: HomeChromePalette, fill: Color? = nil, in shape: some InsettableShape) -> some View {
+    background(fill ?? palette.frame, in: shape)
+      .overlay(shape.strokeBorder(fill == nil ? palette.border : .clear))
+      .shadow(color: palette.shadow.opacity(0.14), radius: 10, y: 4)
   }
 }

@@ -59,36 +59,34 @@ struct SignedInView: View {
   private func homeBar(open: Bool) -> some View {
     let palette = HomeChromePalette(scheme, appearance: appearance)
     let searchTitle = copy(tab == .map ? "map.searchPlaceholder" : "search.placeholder")
-    return ChromeGlassGroup {
-      HStack(spacing: 8) {
-        if open {
-          searchField(searchTitle, palette: palette)
-          Button(action: closeSearch) {
-            Image(systemName: "xmark")
-              .font(.body.weight(.semibold))
-              .frame(width: 52, height: 52)
-              .contentShape(Circle())
-          }
-          .foregroundStyle(palette.foreground)
-          .accessibilityLabel(copy("common.cancel"))
-          .chromeGlass(palette, in: Circle())
-          .chromeGlassID("action", in: barSpace)
-          .transition(.scale.combined(with: .opacity))
-        } else {
-          dock(searchTitle, palette: palette)
-          Button(action: goOut) {
-            Image(systemName: "figure.walk")
-              .font(.title3.weight(.semibold))
-              .foregroundStyle(palette.onAccent)
-              .frame(width: 52, height: 52)
-              .contentShape(Circle())
-          }
-          .accessibilityLabel(copy("plan.goOut"))
-          .accessibilityShowsLargeContentViewer { Label(copy("plan.goOut"), systemImage: "figure.walk") }
-          .chromeGlass(palette, tint: Color("AccentColor"), in: Circle())
-          .chromeGlassID("action", in: barSpace)
-          .transition(.scale.combined(with: .opacity))
+    return HStack(spacing: 8) {
+      if open {
+        searchField(searchTitle, palette: palette)
+        Button(action: closeSearch) {
+          Image(systemName: "xmark")
+            .font(.body.weight(.semibold))
+            .frame(width: 52, height: 52)
+            .contentShape(Circle())
         }
+        .foregroundStyle(palette.foreground)
+        .accessibilityLabel(copy("common.cancel"))
+        .chromeButton(palette, in: Circle())
+        .matchedGeometryEffect(id: "action", in: barSpace)
+        .transition(.scale.combined(with: .opacity))
+      } else {
+        dock(searchTitle, palette: palette)
+        Button(action: goOut) {
+          Image(systemName: "figure.walk")
+            .font(.title3.weight(.semibold))
+            .foregroundStyle(palette.onAccent)
+            .frame(width: 52, height: 52)
+            .contentShape(Circle())
+        }
+        .accessibilityLabel(copy("plan.goOut"))
+        .accessibilityShowsLargeContentViewer { Label(copy("plan.goOut"), systemImage: "figure.walk") }
+        .chromeButton(palette, fill: Color("AccentColor"), in: Circle())
+        .matchedGeometryEffect(id: "action", in: barSpace)
+        .transition(.scale.combined(with: .opacity))
       }
     }
     .padding(.horizontal, 16)
@@ -113,8 +111,8 @@ struct SignedInView: View {
     }
     .foregroundStyle(palette.foreground)
     .padding(4)
-    .chromeGlass(palette, in: Capsule())
-    .chromeGlassID("dock", in: barSpace)
+    .chromeButton(palette, in: Capsule())
+    .matchedGeometryEffect(id: "dock", in: barSpace)
   }
 
   private func searchField(_ title: String, palette: HomeChromePalette) -> some View {
@@ -142,8 +140,8 @@ struct SignedInView: View {
     .foregroundStyle(palette.foreground)
     .padding(4)
     .frame(maxWidth: .infinity)
-    .chromeGlass(palette, in: Capsule())
-    .chromeGlassID("dock", in: barSpace)
+    .chromeButton(palette, in: Capsule())
+    .matchedGeometryEffect(id: "dock", in: barSpace)
   }
 
 
