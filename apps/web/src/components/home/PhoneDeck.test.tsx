@@ -8,6 +8,7 @@ import { DECK_CYCLE_MS, slotTransform } from "@/lib/phoneDeck";
 import PhoneDeck from "./PhoneDeck";
 
 let root: Root | null = null;
+let onScreen: (isIntersecting: boolean) => void = () => undefined;
 
 type Pointer = {
   x?: number;
@@ -18,13 +19,18 @@ type Pointer = {
 };
 
 function stubBrowser({ reduceMotion = false, settles = true } = {}) {
+  const motion = Object.assign(new EventTarget(), { matches: reduceMotion });
   vi.stubGlobal(
     "matchMedia",
-    vi.fn(() => ({ matches: reduceMotion })),
+    vi.fn(() => motion),
   );
   vi.stubGlobal(
     "IntersectionObserver",
     class {
+      constructor(callback: (entries: { isIntersecting: boolean }[]) => void) {
+        onScreen = (isIntersecting) =>
+          act(() => callback([{ isIntersecting }]));
+      }
       observe() {}
       disconnect() {}
     },
@@ -33,6 +39,13 @@ function stubBrowser({ reduceMotion = false, settles = true } = {}) {
     finished: settles ? Promise.resolve() : new Promise(() => undefined),
     cancel: () => undefined,
   })) as unknown as Element["animate"];
+  return {
+    reduceMotion: () =>
+      act(() => {
+        motion.matches = true;
+        motion.dispatchEvent(new Event("change"));
+      }),
+  };
 }
 
 function pointer(target: Element, type: string, init: Pointer = {}) {
@@ -163,6 +176,25 @@ describe("PhoneDeck", () => {
     expect(deck.caption()).toBe(DECK_SCREENS[1].caption);
   });
 
+  it("leaves arrow keys with a modifier to the browser", async () => {
+    stubBrowser();
+    const deck = mount();
+    const back = new KeyboardEvent("keydown", {
+      key: "ArrowLeft",
+      altKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+
+    act(() => {
+      deck.deck.dispatchEvent(back);
+    });
+    await settle();
+    expect(back.defaultPrevented).toBe(false);
+    expect(deck.caption()).toBe(DECK_SCREENS[0].caption);
+    expect(deck.live()).toBe("off");
+  });
+
   it("holds still while keyboard focus is on it", async () => {
     stubBrowser();
     const deck = mount();
@@ -187,6 +219,41 @@ describe("PhoneDeck", () => {
     expect(deck.caption()).toBe(DECK_SCREENS[1].caption);
     expect(Element.prototype.animate).not.toHaveBeenCalled();
   });
+  it("waits while it is off screen and carries on when it is back", async () => {
+    stubBrowser();
+    const deck = mount();
+
+    onScreen(false);
+    act(() => vi.advanceTimersByTime(DECK_CYCLE_MS * 3));
+    await settle();
+    expect(deck.caption()).toBe(DECK_SCREENS[0].caption);
+
+    onScreen(true);
+    act(() => vi.advanceTimersByTime(DECK_CYCLE_MS));
+    await settle();
+    expect(deck.caption()).toBe(DECK_SCREENS[1].caption);
+    expect(deck.live()).toBe("off");
+  });
+
+  it("stops moving on its own once reduced motion turns on", async () => {
+    const browser = stubBrowser();
+    const deck = mount();
+    act(() => vi.advanceTimersByTime(DECK_CYCLE_MS));
+    await settle();
+    expect(deck.caption()).toBe(DECK_SCREENS[1].caption);
+
+    browser.reduceMotion();
+    vi.mocked(Element.prototype.animate).mockClear();
+    act(() => vi.advanceTimersByTime(DECK_CYCLE_MS * 3));
+    await settle();
+    expect(deck.caption()).toBe(DECK_SCREENS[1].caption);
+    expect(deck.live()).toBe("off");
+
+    act(() => deck.next.click());
+    expect(deck.caption()).toBe(DECK_SCREENS[2].caption);
+    expect(Element.prototype.animate).not.toHaveBeenCalled();
+  });
+
   it("keeps moving after a scroll that starts on it", async () => {
     stubBrowser();
     const deck = mount();
@@ -220,8 +287,11 @@ describe("PhoneDeck", () => {
     stubBrowser();
     const deck = mount();
     const front = deck.top();
+    const capture = vi.fn();
+    deck.deck.setPointerCapture = capture;
 
     pointer(deck.deck, "pointerdown", { x: 150, y: 300, buttons: 1 });
+    expect(capture).toHaveBeenCalledWith(1);
     pointer(deck.deck, "pointermove", { x: 40, y: 300, buttons: 0 });
 
     expect(front.style.transform).toBe(slotTransform(0));

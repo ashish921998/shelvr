@@ -36,6 +36,9 @@ describe("landing hero", () => {
   });
 
   it("offers the App Store, then Android soon, then the free finder", () => {
+    expect(markup).toMatch(
+      /<a[^>]+href="https:\/\/apps\.apple\.com\/[^"]+"[^>]+aria-label="Map my saves, on the App Store"/,
+    );
     expect(markup).toMatch(/<a[^>]+href="#android"[^>]*>Android soon<\/a>/);
     expect(markup).toMatch(
       /<a[^>]+href="\/reel-place-finder"[^>]*>Find places in a reel for free<\/a>/,

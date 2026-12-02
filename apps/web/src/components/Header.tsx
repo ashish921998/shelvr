@@ -5,6 +5,7 @@ import Logo from "./common/Logo";
 import MapCta from "./MapCta";
 
 const HIDDEN_OVER_HERO = "pointer-events-none invisible -translate-y-full";
+const HERO_BAND = 0.55;
 
 export default function Header({ heroId }: { heroId?: string }) {
   const [scrolled, setScrolled] = useState(false);
@@ -20,12 +21,22 @@ export default function Header({ heroId }: { heroId?: string }) {
   useEffect(() => {
     const hero = heroId ? document.getElementById(heroId) : null;
     if (!hero) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => setPastHero(!entry.isIntersecting),
-      { rootMargin: "-55% 0px 0px 0px" },
-    );
-    observer.observe(hero);
-    return () => observer.disconnect();
+    let observer: IntersectionObserver | undefined;
+    const watch = () => {
+      observer?.disconnect();
+      const top = Math.round(window.innerHeight * HERO_BAND);
+      observer = new IntersectionObserver(
+        ([entry]) => setPastHero(!entry.isIntersecting),
+        { rootMargin: `-${top}px 0px 0px 0px` },
+      );
+      observer.observe(hero);
+    };
+    watch();
+    window.addEventListener("resize", watch);
+    return () => {
+      window.removeEventListener("resize", watch);
+      observer?.disconnect();
+    };
   }, [heroId]);
 
   const placement = heroId

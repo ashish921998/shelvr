@@ -112,9 +112,11 @@ function fly(
     { duration: DECK_THROW_MS },
   );
   el.style.transform = to;
-  deck.timers.push(
-    window.setTimeout(() => restack(deck), DECK_THROW_MS * SWAP_AT),
-  );
+  const swap = window.setTimeout(() => {
+    deck.timers = deck.timers.filter((timer) => timer !== swap);
+    restack(deck);
+  }, DECK_THROW_MS * SWAP_AT);
+  deck.timers.push(swap);
   deck.busy = true;
   deck.flight += 1;
   const id = deck.flight;
@@ -289,13 +291,14 @@ function startDeck(
   onTop: (card: number) => void,
   onTakeOver: () => void,
 ) {
+  const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const deck: Deck = {
     cards,
     order: cards.map((_, i) => i),
     busy: false,
     flight: 0,
     lastDirection: 1,
-    reduce: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    reduce: motion.matches,
     timers: [],
     onTop,
   };
@@ -339,7 +342,15 @@ function startDeck(
   };
   const focusIn = focus(true);
   const focusOut = focus(false);
+  const calm = () => {
+    deck.reduce = motion.matches;
+    if (!deck.reduce) return;
+    hurry(deck);
+    pause.stopped = true;
+    schedule();
+  };
   const keys = (event: KeyboardEvent) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
     if (event.key === "ArrowRight") step(() => advance(deck, -1));
     else if (event.key === "ArrowLeft") step(() => retreat(deck, -1));
     else return;
@@ -365,6 +376,7 @@ function startDeck(
   wrap.addEventListener("focusout", focusOut);
   root.addEventListener("keydown", keys);
   document.addEventListener("visibilitychange", schedule);
+  motion.addEventListener("change", calm);
   schedule();
   return {
     next: () => step(() => advance(deck, -1)),
@@ -380,6 +392,7 @@ function startDeck(
       wrap.removeEventListener("focusout", focusOut);
       root.removeEventListener("keydown", keys);
       document.removeEventListener("visibilitychange", schedule);
+      motion.removeEventListener("change", calm);
       cards.forEach((card) =>
         card.getAnimations?.().forEach((a) => a.cancel()),
       );
@@ -441,7 +454,7 @@ export default function PhoneDeck() {
               screen={screen}
               loading="eager"
               priority={i === 0}
-              sizes="(max-width: 517px) 58vw, 300px"
+              sizes="(max-width: 365px) 212px, (max-width: 517px) 58vw, 300px"
             />
           </div>
         ))}
