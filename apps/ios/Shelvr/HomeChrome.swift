@@ -57,7 +57,7 @@ struct HomeActionCard: View {
 }
 
 struct HomeChromePalette {
-  let background, frame, surface, foreground, muted, primaryText, border: Color
+  let background, frame, surface, foreground, muted, primaryText, border, ink, onInk: Color
   let stampInks: [Color]
   let shadow = Color(rgb: 0x2b2418)
 
@@ -71,6 +71,8 @@ struct HomeChromePalette {
       muted = Color(.muted)
       primaryText = Color(rgb: 0x935d09)
       border = Color(rgb: 0xece3d1)
+      ink = Color(rgb: 0x1e1b16)
+      onInk = .white
       stampInks = [0xb3261e, 0x176b3a, 0x1f56b8, 0x6b3fb0, 0x095f63, 0x7d5100].map(Color.init(rgb:))
     } else if neutralDark {
       background = Color(rgb: 0x111417)
@@ -80,6 +82,8 @@ struct HomeChromePalette {
       muted = Color(rgb: 0xa2abb5)
       primaryText = Color(rgb: 0xffd60a)
       border = Color(rgb: 0x2c3238)
+      ink = Color(rgb: 0xe8ebee)
+      onInk = Color(rgb: 0x111417)
       stampInks = [0xf08b80, 0x6fcf8c, 0x7fabf5, 0xb79af2, 0x52cbd0, 0xe3b45a].map(Color.init(rgb:))
     } else {
       background = Color(.background)
@@ -89,6 +93,8 @@ struct HomeChromePalette {
       muted = Color(.muted)
       primaryText = Color(rgb: 0xf0c078)
       border = Color(rgb: 0x332c20)
+      ink = Color(rgb: 0xf4eddd)
+      onInk = Color(rgb: 0x191510)
       stampInks = [0xf08b80, 0x6fcf8c, 0x7fabf5, 0xb79af2, 0x52cbd0, 0xe3b45a].map(Color.init(rgb:))
     }
   }
