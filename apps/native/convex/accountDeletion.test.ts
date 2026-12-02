@@ -947,6 +947,42 @@ const RECIPES: Record<string, Recipe> = {
       );
     },
   },
+  "model/savePlaces.ts#syncSavePlace": {
+    fence:
+      "syncSavePlace calls liveOwner before it inserts, so a save that settles while its account drains adds no savePlaces row",
+    table: "savePlaces",
+    padding: 3 * DELETE_BATCH + 1,
+    fillers: {},
+    seed: async (backend, userId) => {
+      await backend.run((ctx) =>
+        ctx.db.insert("items", {
+          userId,
+          type: "link",
+          status: "processing",
+          processingRunId: "sweep-run",
+          url: "https://example.com/settles",
+          tags: ["coffee"],
+          searchText: "",
+        }),
+      );
+    },
+    call: async (backend, userId) => {
+      const item = await backend.run((ctx) =>
+        ctx.db
+          .query("items")
+          .withIndex("by_user_and_status", (q) =>
+            q.eq("userId", userId).eq("status", "processing"),
+          )
+          .first(),
+      );
+      if (item === null) return null;
+      return await backend.mutation(internal.items.finalizeItem, {
+        itemId: item._id,
+        runId: "sweep-run",
+        reading: { title: "Settled" },
+      });
+    },
+  },
 };
 
 type Outcome = {

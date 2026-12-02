@@ -101,6 +101,7 @@ import {
   runFields,
 } from "./model/settlement";
 import { safeDeleteStorage } from "./model/storage";
+import { syncSavePlace } from "./model/savePlaces";
 
 export { intentKindValidator, intentValidator, PROCESSING_STALE_MS };
 
@@ -1320,6 +1321,7 @@ export async function finalizeImageImportForUser(
     tags: [],
     searchText: "",
   });
+  await syncSavePlace(ctx, itemId);
   if (args.spaceId !== undefined) {
     await saveIntoSpace(ctx, userId, itemId, args.spaceId);
   }
@@ -1535,6 +1537,7 @@ async function createLinkOrNote(
         ? buildSearchText({ tags: [], note: payload.note })
         : "",
   });
+  await syncSavePlace(ctx, itemId);
   if (free) await recordFreeSave(ctx, userId, itemId);
   if (options.spaceId !== undefined) {
     await saveIntoSpace(ctx, userId, itemId, options.spaceId);
@@ -1576,6 +1579,7 @@ export async function createReadyPlaceSave(
     titleSource: "user",
     searchText: buildSearchText({ title: name, tags: [], note, cities }),
   });
+  await syncSavePlace(ctx, itemId);
   if (free) {
     await recordFreeSave(ctx, userId, itemId);
     await settleFreeSave(ctx, itemId);
@@ -1794,6 +1798,7 @@ export const importLinks = authedMutation({
         tags: [],
         searchText: "",
       });
+      await syncSavePlace(ctx, itemId);
       await ctx.scheduler.runAfter(
         (offset + index) * IMPORT_STAGGER_MS,
         internal.ai.processItem,
@@ -2008,6 +2013,7 @@ export const reprocessItem = authedMutation({
       ...run,
       failureReason: undefined,
     });
+    await syncSavePlace(ctx, args.id);
     await ctx.scheduler.runAfter(0, internal.ai.processItem, {
       itemId: args.id,
       runId: run.processingRunId,
@@ -2051,6 +2057,7 @@ export const deleteItem = authedMutation({
       await safeDeleteStorage(ctx, item.storageId);
     }
     await ctx.db.delete(item._id);
+    await syncSavePlace(ctx, item._id);
     await settleFreeSave(ctx, item._id);
     return null;
   },
@@ -2255,6 +2262,7 @@ export const finalizeItem = internalMutation({
     }
     const patch = completionPatch(item, args, allowed);
     await ctx.db.patch(args.itemId, patch);
+    await syncSavePlace(ctx, args.itemId);
     await settleFreeSave(ctx, args.itemId);
     if (allowed) {
       await requestCityPhotos(ctx, patch.cities ?? item.cities ?? []);
@@ -2330,6 +2338,7 @@ export const pinListPlaces = internalMutation({
         normalizeCities(args.cities),
       ),
     });
+    await syncSavePlace(ctx, args.itemId);
     return true;
   },
 });
@@ -2428,6 +2437,7 @@ export const addPlaceListParts = internalMutation({
           content: part.content,
         }),
       });
+      await syncSavePlace(ctx, partId);
       if (places.length > 0) {
         // Finds a pin for any place the list gave no point for; pinned places are skipped.
         await ctx.scheduler.runAfter(0, internal.placePins.locateItem, {
@@ -2509,6 +2519,7 @@ async function writeFailure(
   reason: Infer<typeof failureReasonValidator>,
 ): Promise<void> {
   await ctx.db.patch(item._id, patch);
+  await syncSavePlace(ctx, item._id);
   await settleFreeSave(ctx, item._id);
   if (patch.status === "ready") {
     await ctx.scheduler.runAfter(0, internal.placePins.locateItem, {

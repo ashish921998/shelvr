@@ -216,6 +216,21 @@ export default defineSchema({
       filterFields: ["userId"],
     }),
 
+  savePlaces: defineTable({
+    userId: v.string(),
+    itemId: v.id("items"),
+    savedAt: v.number(),
+    tags: v.array(v.string()),
+    cities: v.optional(v.array(v.string())),
+    places: v.optional(v.array(v.string())),
+    intents: v.optional(v.array(intentValidator)),
+    placePins: v.optional(placePinsValidator),
+    storageId: v.optional(v.id("_storage")),
+    heroImageUrl: v.optional(v.string()),
+  })
+    .index("by_user_and_savedAt", ["userId", "savedAt"])
+    .index("by_item", ["itemId"]),
+
   spaces: defineTable({
     userId: v.string(),
     fixtureKey: v.optional(v.string()),
