@@ -56,44 +56,42 @@ struct SignedInView: View {
   private var homeBar: some View {
     let palette = HomeChromePalette(scheme, appearance: appearance)
     let goOutTitle = copy("plan.goOut")
-    let addTitle = copy("common.add")
     let searchTitle = copy(tab == .map ? "map.searchPlaceholder" : "search.placeholder")
-    return HStack(spacing: 4) {
-      tabButton(.map, key: "navigation.map", symbol: "map", palette: palette)
-      tabButton(.library, key: "navigation.library", symbol: "books.vertical", palette: palette)
+    return HStack(spacing: 8) {
+      HStack(spacing: 4) {
+        tabButton(.map, key: "navigation.map", symbol: "map", palette: palette)
+        tabButton(.library, key: "navigation.library", symbol: "books.vertical", palette: palette)
+      }
+      .padding(4)
+      .background(palette.frame, in: Capsule())
+      .overlay(Capsule().strokeBorder(palette.border))
       Button { searchRequest += 1 } label: {
-        Image(systemName: "magnifyingglass")
-          .font(.body.weight(.medium))
-          .foregroundStyle(palette.foreground)
-          .frame(width: 44, height: 44)
+        HStack(spacing: 8) {
+          Image(systemName: "magnifyingglass").font(.body.weight(.medium))
+          Text(copy("navigation.search")).lineLimit(1)
+          Spacer(minLength: 0)
+        }
+        .font(.body)
+        .foregroundStyle(palette.foreground)
+        .padding(.horizontal, 18)
+        .frame(maxWidth: .infinity, minHeight: 52)
+        .background(palette.frame, in: Capsule())
+        .overlay(Capsule().strokeBorder(palette.border))
+        .contentShape(Capsule())
       }
       .accessibilityLabel(searchTitle)
       .accessibilityShowsLargeContentViewer { Label(searchTitle, systemImage: "magnifyingglass") }
       Button(action: goOut) {
-        HStack(spacing: 6) {
-          Image(systemName: "figure.walk")
-          Text(goOutTitle).lineLimit(1)
-        }
-        .font(.subheadline.weight(.semibold))
-        .foregroundStyle(palette.onAccent)
-        .padding(.horizontal, 18)
-        .frame(height: 44)
-        .background(Color("AccentColor"), in: Capsule())
-      }
-      .accessibilityShowsLargeContentViewer { Label(goOutTitle, systemImage: "figure.walk") }
-      Button { open("/add-spots") } label: {
-        Image(systemName: "plus")
+        Image(systemName: "figure.walk")
           .font(.title3.weight(.semibold))
-          .foregroundStyle(palette.onInk)
-          .frame(width: 44, height: 44)
-          .background(palette.ink, in: Circle())
+          .foregroundStyle(palette.onAccent)
+          .frame(width: 52, height: 52)
+          .background(Color("AccentColor"), in: Circle())
       }
-      .accessibilityLabel(addTitle)
-      .accessibilityShowsLargeContentViewer { Label(addTitle, systemImage: "plus") }
+      .accessibilityLabel(goOutTitle)
+      .accessibilityShowsLargeContentViewer { Label(goOutTitle, systemImage: "figure.walk") }
     }
-    .padding(4)
-    .background(palette.frame, in: Capsule())
-    .overlay(Capsule().strokeBorder(palette.border))
+    .padding(.horizontal, 16)
     .buttonStyle(.plain)
     .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     .shadow(color: palette.shadow.opacity(0.16), radius: 12, y: 6)
@@ -150,6 +148,9 @@ struct SignedInView: View {
       .navigationTitle(copy(tab == .map ? "navigation.map" : "navigation.library"))
       .toolbar(!access.loading && !access.locked && tab == .map ? .hidden : .visible, for: .navigationBar)
       .toolbar {
+        ToolbarItem(placement: .topBarTrailing) {
+          Button { open("/add-spots") } label: { Label(copy("common.add"), systemImage: "plus") }
+        }
         ToolbarItem(placement: .topBarTrailing) {
           Button { open("/profile") } label: {
             Label(copy("navigation.profile"), systemImage: "person.crop.circle")

@@ -174,6 +174,7 @@ struct SavedPlacesMap: View {
             .tracking(0.5)
         }
         Spacer(minLength: 0)
+        roundButton("plus", label: copy("common.add"), palette: palette) { open("/add-spots") }
       }
       .frame(minHeight: 50)
       retryControl(palette)
