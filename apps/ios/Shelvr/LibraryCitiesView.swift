@@ -4,6 +4,8 @@ import SwiftUI
 struct LibraryCitiesView: View {
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
+  @Environment(\.colorScheme) private var scheme
+  @AppStorage("swift.appearance") private var appearance = "system"
   @State private var cities: [LibraryCity]?
   @State private var failed = false
   @State private var attempt = 0
@@ -40,6 +42,8 @@ struct LibraryCitiesView: View {
         }
       } else { ProgressView() }
     }
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .background(HomeChromePalette(scheme, appearance: appearance).background.ignoresSafeArea())
     .navigationTitle(copy("homePlaces.cities"))
     .task(id: attempt) {
       failed = false
