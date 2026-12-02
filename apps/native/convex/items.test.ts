@@ -3451,6 +3451,61 @@ describe("share links", () => {
     });
   });
 
+  it("serves a stored cover, never a remote one or places, whatever the sharer removed", async () => {
+    const { t, userId } = await as();
+    const pin = { name: "Tigre", city: "Lisbon", lat: 38.7, lng: -9.1 };
+    const insert = (storageId?: Id<"_storage">) =>
+      t.run((ctx) =>
+        ctx.db.insert("items", {
+          userId,
+          type: "link",
+          status: "ready",
+          title: "Lisbon eats",
+          url: "https://example.com/lisbon",
+          heroImageUrl: "https://cdn.example.com/reel.jpg",
+          storageId,
+          tags: [],
+          cities: ["Lisbon"],
+          places: [pin.name],
+          placePins: [pin],
+          searchText: "lisbon eats",
+        }),
+      );
+    const storageId = await t.run((ctx) =>
+      ctx.storage.store(new Blob(["cover"])),
+    );
+    const stored = await insert(storageId);
+    const remote = await insert();
+    await t.mutation(api.placeRemovals.removePlace, {
+      itemId: stored,
+      name: pin.name,
+      lat: pin.lat,
+      lng: pin.lng,
+    });
+    const coverUrl = await t.run((ctx) => ctx.storage.getUrl(storageId));
+    const preview = async (itemId: Id<"items">) => {
+      const token = await t.mutation(api.items.createShareLink, { itemId });
+      return await t.query(internal.items.getSharePreview, { token: token! });
+    };
+
+    const expected = {
+      type: "link",
+      title: "Lisbon eats",
+      description: undefined,
+      sourceUrl: "https://example.com/lisbon",
+      noteText: undefined,
+    };
+    expect(coverUrl).toEqual(expect.any(String));
+    expect(await preview(stored)).toEqual({
+      ...expected,
+      imageUrl: coverUrl,
+    });
+    expect(await preview(remote)).toEqual({
+      ...expected,
+      imageUrl: undefined,
+    });
+  });
+
   it("names the sender by first name only", async () => {
     const base = newConvexTest();
     const named = await base.run((ctx) =>

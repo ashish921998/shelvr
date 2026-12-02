@@ -345,6 +345,43 @@ describe("listCities", () => {
     });
   });
 
+  it("covers cities from stored photos, skipping one whose file is gone", async () => {
+    const { base, t, userId } = await setup();
+    const photoSave = (title: string, cities: string[], gone = false) =>
+      base.run(async (ctx) => {
+        const storageId = await ctx.storage.store(new Blob([title]));
+        const url = await ctx.storage.getUrl(storageId);
+        if (gone) await ctx.storage.delete(storageId);
+        await ctx.db.insert("items", {
+          userId,
+          type: "link",
+          status: "ready",
+          title,
+          cities,
+          storageId,
+          placePins: [{ name: title, lat: 38.7, lng: -9.1 }],
+          tags: [],
+          searchText: title,
+        });
+        return url;
+      });
+    const coast = await photoSave("Coast", ["Faro", "Lagos"]);
+    const trip = await photoSave("Trip", ["Lisbon", "Sintra"]);
+    const older = await photoSave("Older Lisbon", ["Lisbon"]);
+    await photoSave("Newest Lisbon", ["Lisbon"], true);
+
+    const covers = Object.fromEntries(
+      (await t.query(api.items.listCities, {})).map((c) => [c.city, c.cover]),
+    );
+    expect(new Set([coast, trip, older]).size).toBe(3);
+    expect(covers).toEqual({
+      Faro: coast,
+      Lagos: coast,
+      Lisbon: older,
+      Sintra: trip,
+    });
+  });
+
   it("creates separate city entries for one reel and counts only each city's places", async () => {
     const { base, t, save, userId } = await setup();
     const lisbon = { name: "Cafe", lat: 38.72, lng: -9.1, city: "Lisbon" };

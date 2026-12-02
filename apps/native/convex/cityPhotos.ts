@@ -78,15 +78,15 @@ export async function cityPhotoUrls(
   ctx: QueryCtx,
   cities: readonly string[],
 ): Promise<Map<string, string>> {
+  const keys = [...new Set(cities.map(cityKey))].filter((key) => key !== "");
+  const rows = await Promise.all(keys.map((key) => photoRow(ctx, key)));
   const urls = new Map<string, string>();
-  for (const city of cities) {
-    const key = cityKey(city);
-    if (key === "" || urls.has(key)) continue;
-    const row = await photoRow(ctx, key);
+  keys.forEach((key, index) => {
+    const row = rows[index];
     if (row?.status === "found" && row.url !== undefined) {
       urls.set(key, row.url);
     }
-  }
+  });
   return urls;
 }
 

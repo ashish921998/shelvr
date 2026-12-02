@@ -370,6 +370,23 @@ export function citySaves(
     .slice(0, limit);
 }
 
+function coverCandidates(items: Doc<"items">[], key: string): Doc<"items">[] {
+  return (
+    items
+      .filter(
+        (item) =>
+          (item.storageId !== undefined || item.heroImageUrl !== undefined) &&
+          (item.cities ?? []).some((name) => cityKey(name) === key),
+      )
+      // Stable, so saves naming as many cities stay newest first.
+      .sort(
+        (a, b) =>
+          new Set((a.cities ?? []).map(cityKey)).size -
+          new Set((b.cities ?? []).map(cityKey)).size,
+      )
+  );
+}
+
 /**
  * One photo per city, in display order. A save naming several cities (a
  * Lisbon reel with a Sintra day trip) would otherwise give each the same
@@ -391,23 +408,20 @@ async function cityCovers(
     }
     return urls.get(item._id) ?? null;
   };
-  const shown = new Set<string>();
-  const covers = new Map<string, string>();
+  const order = new Map<string, Doc<"items">[]>();
   for (const city of cities) {
     const key = cityKey(city);
-    if (key === "" || covers.has(key)) continue;
-    const candidates = items
-      .filter(
-        (item) =>
-          (item.storageId !== undefined || item.heroImageUrl !== undefined) &&
-          (item.cities ?? []).some((name) => cityKey(name) === key),
-      )
-      // Stable, so saves naming as many cities stay newest first.
-      .sort(
-        (a, b) =>
-          new Set((a.cities ?? []).map(cityKey)).size -
-          new Set((b.cities ?? []).map(cityKey)).size,
-      );
+    if (key !== "" && !order.has(key)) {
+      order.set(key, coverCandidates(items, key));
+    }
+  }
+  const firsts = new Set(
+    [...order.values()].flatMap((candidates) => candidates.slice(0, 1)),
+  );
+  await Promise.all([...firsts].map((item) => photo(item)));
+  const shown = new Set<string>();
+  const covers = new Map<string, string>();
+  for (const [key, candidates] of order) {
     let fallback: string | null = null;
     for (const item of candidates) {
       const url = await photo(item);
@@ -466,8 +480,10 @@ export const listCities = authedQuery({
         (a, b) => b.placeCount - a.placeCount || (a.city < b.city ? -1 : 1),
       );
     const names = cities.map(({ city }) => city);
-    const photos = await cityPhotoUrls(ctx, names);
-    const covers = await cityCovers(ctx, items, names);
+    const [photos, covers] = await Promise.all([
+      cityPhotoUrls(ctx, names),
+      cityCovers(ctx, items, names),
+    ]);
     return cities.map((entry) => {
       const key = cityKey(entry.city);
       const photo = photos.get(key);
@@ -2184,7 +2200,9 @@ export const getSharePreview = internalQuery({
     const item = await ctx.db.get(link.itemId);
     if (!item || item.userId !== link.userId || !isShareable(item)) return null;
 
-    const { imageUrl } = await enrichItem(ctx, item);
+    const imageUrl = item.storageId
+      ? await ctx.storage.getUrl(item.storageId)
+      : null;
     return {
       type: item.type,
       title: item.title ?? "A save from Shelvr",

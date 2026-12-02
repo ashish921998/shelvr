@@ -12,6 +12,7 @@ import {
 } from "./model/itemFields";
 import {
   isRemovedSuggestion,
+  removalsForSave,
   removalsSince,
   visibleSave,
 } from "./model/placeRemovals";
@@ -119,10 +120,7 @@ export const savePlaces = authedMutation({
     const item = await ctx.db.get(args.itemId);
     if (!item || item.userId !== ctx.userId) throw new Error("Save not found");
     await requireProEntitlement(ctx, ctx.userId);
-    const removals = await ctx.db
-      .query("placeRemovals")
-      .withIndex("by_user", (q) => q.eq("userId", ctx.userId))
-      .collect();
+    const removals = await removalsForSave(ctx, item);
     const current = currentPlaces(await visibleSave(ctx, item, removals));
     if (item.status !== "ready" || JSON.stringify(current) !== args.version)
       throw new Error("Places changed; reopen this save");
