@@ -260,7 +260,7 @@ extension Backend {
   }
 
   public func discover(in box: DiscoverBox) -> some AsyncSequence<AreaPlaces, any Error> {
-    client.subscribe(to: "places:inArea", with: ["box": box], yielding: AreaRows.self).values
+    client.resubscribing(to: "places:inArea", with: ["box": box], yielding: AreaRows.self).values
       .map { AreaPlaces(places: $0.places.map(\.place), complete: $0.complete) }
   }
 

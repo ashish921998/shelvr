@@ -101,16 +101,16 @@ extension LibraryCity {
 
 extension Backend {
   public func searchLibrary(_ query: String) -> some AsyncSequence<[LibrarySave], any Error> {
-    client.subscribe(to: "items:searchItems", with: ["query": query], yielding: [LibrarySave].self).values
+    client.resubscribing(to: "items:searchItems", with: ["query": query], yielding: [LibrarySave].self).values
   }
 
   public func libraryPage(after cursor: String?) -> some AsyncSequence<LibraryPage, any Error> {
     let options: [String: ConvexEncodable?] = ["numItems": 40.0, "cursor": cursor]
-    return client.subscribe(to: "items:listItemsPage", with: ["paginationOpts": options], yielding: LibraryPage.self).values
+    return client.resubscribing(to: "items:listItemsPage", with: ["paginationOpts": options], yielding: LibraryPage.self).values
   }
 
   public func librarySave(id: String) -> some AsyncSequence<LibrarySave?, any Error> {
-    client.subscribe(to: "items:getItem", with: ["id": id], yielding: LibrarySave?.self).values
+    client.resubscribing(to: "items:getItem", with: ["id": id], yielding: LibrarySave?.self).values
   }
 }
 
