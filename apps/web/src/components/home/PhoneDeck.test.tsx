@@ -4,12 +4,20 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DECK_SCREENS } from "@/lib/appScreens";
-import { DECK_CYCLE_MS } from "@/lib/phoneDeck";
+import { DECK_CYCLE_MS, slotTransform } from "@/lib/phoneDeck";
 import PhoneDeck from "./PhoneDeck";
 
 let root: Root | null = null;
 
-function stubBrowser({ reduceMotion = false } = {}) {
+type Pointer = {
+  x?: number;
+  y?: number;
+  id?: number;
+  kind?: "mouse" | "touch";
+  buttons?: number;
+};
+
+function stubBrowser({ reduceMotion = false, settles = true } = {}) {
   vi.stubGlobal(
     "matchMedia",
     vi.fn(() => ({ matches: reduceMotion })),
@@ -22,9 +30,25 @@ function stubBrowser({ reduceMotion = false } = {}) {
     },
   );
   Element.prototype.animate = vi.fn(() => ({
-    finished: Promise.resolve(),
+    finished: settles ? Promise.resolve() : new Promise(() => undefined),
     cancel: () => undefined,
   })) as unknown as Element["animate"];
+}
+
+function pointer(target: Element, type: string, init: Pointer = {}) {
+  const event = new MouseEvent(type, {
+    bubbles: true,
+    clientX: init.x ?? 0,
+    clientY: init.y ?? 0,
+    buttons: init.buttons ?? 0,
+  });
+  Object.defineProperties(event, {
+    pointerId: { value: init.id ?? 1 },
+    pointerType: { value: init.kind ?? "mouse" },
+  });
+  act(() => {
+    target.dispatchEvent(event);
+  });
 }
 
 function mount() {
@@ -40,6 +64,11 @@ function mount() {
     ) as HTMLButtonElement;
   return {
     deck: deck as HTMLElement,
+    wrap: container.firstElementChild as HTMLElement,
+    top: () =>
+      [...(deck?.children ?? [])].find(
+        (card) => card.getAttribute("aria-hidden") === "false",
+      ) as HTMLElement,
     caption: () => caption?.textContent,
     live: () => caption?.getAttribute("aria-live"),
     shown: () =>
@@ -157,5 +186,105 @@ describe("PhoneDeck", () => {
     act(() => deck.next.click());
     expect(deck.caption()).toBe(DECK_SCREENS[1].caption);
     expect(Element.prototype.animate).not.toHaveBeenCalled();
+  });
+  it("keeps moving after a scroll that starts on it", async () => {
+    stubBrowser();
+    const deck = mount();
+
+    pointer(deck.deck, "pointerdown", { kind: "touch", x: 150, y: 400 });
+    pointer(deck.deck, "pointercancel", { kind: "touch" });
+    act(() => vi.advanceTimersByTime(DECK_CYCLE_MS));
+    await settle();
+
+    expect(deck.caption()).toBe(DECK_SCREENS[1].caption);
+    expect(deck.live()).toBe("off");
+  });
+
+  it("lets go of the phone when the button comes up outside it", async () => {
+    stubBrowser();
+    const deck = mount();
+    const front = deck.top();
+
+    pointer(deck.deck, "pointerdown", { x: 150, y: 300, buttons: 1 });
+    pointer(deck.deck, "pointermove", { x: 40, y: 300, buttons: 0 });
+
+    expect(front.style.transform).toBe(slotTransform(0));
+    act(() => vi.advanceTimersByTime(DECK_CYCLE_MS));
+    await settle();
+    expect(deck.caption()).toBe(DECK_SCREENS[1].caption);
+  });
+
+  it("throws the front phone on a sideways drag, then stays put", async () => {
+    stubBrowser();
+    const deck = mount();
+
+    pointer(deck.deck, "pointerdown", { x: 200, y: 300, buttons: 1 });
+    pointer(deck.deck, "pointermove", { x: 160, y: 302, buttons: 1 });
+    pointer(deck.deck, "pointermove", { x: 110, y: 304, buttons: 1 });
+    pointer(deck.deck, "pointerup", { x: 110, y: 304 });
+    await settle();
+    expect(deck.caption()).toBe(DECK_SCREENS[1].caption);
+    expect(deck.live()).toBe("polite");
+
+    act(() => vi.advanceTimersByTime(DECK_CYCLE_MS * 2));
+    await settle();
+    expect(deck.caption()).toBe(DECK_SCREENS[1].caption);
+  });
+
+  it("steps forward on a tap but not on a vertical drag", async () => {
+    stubBrowser();
+    const deck = mount();
+
+    pointer(deck.deck, "pointerdown", { x: 150, y: 300, buttons: 1 });
+    pointer(deck.deck, "pointermove", { x: 151, y: 380, buttons: 1 });
+    pointer(deck.deck, "pointerup", { x: 151, y: 380 });
+    await settle();
+    expect(deck.caption()).toBe(DECK_SCREENS[0].caption);
+
+    pointer(deck.deck, "pointerdown", { x: 150, y: 300, buttons: 1 });
+    pointer(deck.deck, "pointerup", { x: 150, y: 300 });
+    await settle();
+    expect(deck.caption()).toBe(DECK_SCREENS[1].caption);
+  });
+
+  it("lets go when a second finger lands, so a pinch never throws", async () => {
+    stubBrowser();
+    const deck = mount();
+
+    pointer(deck.deck, "pointerdown", { kind: "touch", id: 1, x: 150 });
+    pointer(deck.deck, "pointerdown", { kind: "touch", id: 2, x: 220 });
+    pointer(deck.deck, "pointerup", { kind: "touch", id: 1, x: 150 });
+    pointer(deck.deck, "pointerup", { kind: "touch", id: 2, x: 220 });
+    await settle();
+
+    expect(deck.caption()).toBe(DECK_SCREENS[0].caption);
+    expect(deck.live()).toBe("off");
+  });
+
+  it("holds still while the mouse is on its buttons or one has focus", async () => {
+    stubBrowser();
+    const deck = mount();
+
+    pointer(deck.wrap, "pointerenter");
+    act(() => vi.advanceTimersByTime(DECK_CYCLE_MS * 2));
+    await settle();
+    expect(deck.caption()).toBe(DECK_SCREENS[0].caption);
+
+    pointer(deck.wrap, "pointerleave");
+    act(() => deck.next.focus());
+    act(() => vi.advanceTimersByTime(DECK_CYCLE_MS * 2));
+    await settle();
+    expect(deck.caption()).toBe(DECK_SCREENS[0].caption);
+  });
+
+  it("takes a click made while a phone is still in the air", async () => {
+    stubBrowser({ settles: false });
+    const deck = mount();
+
+    act(() => vi.advanceTimersByTime(DECK_CYCLE_MS));
+    expect(deck.caption()).toBe(DECK_SCREENS[1].caption);
+
+    act(() => deck.next.click());
+    expect(deck.caption()).toBe(DECK_SCREENS[2].caption);
   });
 });

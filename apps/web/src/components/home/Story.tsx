@@ -3,7 +3,7 @@ import Link from "next/link";
 import styles from "./Landing.module.css";
 import PhoneScreen from "./PhoneScreen";
 
-const STILL_SIZES = "(max-width: 820px) 52vw, 272px";
+const STILL_SIZES = "(max-width: 523px) 52vw, 272px";
 
 export default function Story() {
   return (

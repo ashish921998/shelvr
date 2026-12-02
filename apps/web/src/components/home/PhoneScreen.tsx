@@ -34,12 +34,14 @@ export default function PhoneScreen({
   screen,
   sizes,
   decorative = false,
-  first = false,
+  loading = "lazy",
+  priority = false,
 }: {
   screen: AppScreenName;
   sizes: string;
   decorative?: boolean;
-  first?: boolean;
+  loading?: "eager" | "lazy";
+  priority?: boolean;
 }) {
   const { src, alt, statusBar } = APP_SCREENS[screen];
   return (
@@ -52,8 +54,8 @@ export default function PhoneScreen({
           height={APP_SCREEN_SIZE.height}
           sizes={sizes}
           draggable={false}
-          loading={first ? "eager" : "lazy"}
-          fetchPriority={first ? "high" : "auto"}
+          loading={loading}
+          fetchPriority={priority ? "high" : "auto"}
         />
         <div
           aria-hidden="true"

@@ -184,7 +184,7 @@
   border-radius: calc(var(--pw) * 0.16);
   cursor: grab;
   perspective: 1400px;
-  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
   user-select: none;
   -webkit-user-select: none;
 }
@@ -380,6 +380,7 @@
 
 .statement {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   gap: 16px;
   text-align: center;

@@ -24,6 +24,7 @@ type Deck = {
   cards: HTMLElement[];
   order: number[];
   busy: boolean;
+  flight: number;
   lastDirection: ThrowDirection;
   reduce: boolean;
   timers: number[];
@@ -33,14 +34,18 @@ type Deck = {
 type Drag = {
   id: number;
   x: number;
+  y: number;
   t: number;
   dx: number;
+  dy: number;
   vx: number;
   moved: boolean;
 };
 
 const RAISED = slotLayer(0) + 10;
 const SWAP_AT = 0.42;
+const TAP_SLOP = 6;
+const STILL_MS = 100;
 
 function settle(deck: Deck) {
   deck.order.forEach((card, slot) => {
@@ -54,6 +59,18 @@ function restack(deck: Deck) {
   deck.order.forEach((card, slot) => {
     deck.cards[card].style.zIndex = String(slotLayer(slot));
   });
+}
+
+function hurry(deck: Deck) {
+  deck.cards.forEach((card) =>
+    card.getAnimations?.().forEach((animation) => animation.finish()),
+  );
+  if (!deck.busy) return;
+  deck.timers.forEach((timer) => window.clearTimeout(timer));
+  deck.timers = [];
+  deck.flight += 1;
+  deck.busy = false;
+  settle(deck);
 }
 
 function shiftToSlots(deck: Deck, cards: number[], firstSlot: number) {
@@ -99,9 +116,12 @@ function fly(
     window.setTimeout(() => restack(deck), DECK_THROW_MS * SWAP_AT),
   );
   deck.busy = true;
+  deck.flight += 1;
+  const id = deck.flight;
   flight.finished
     .catch(() => undefined)
     .then(() => {
+      if (id !== deck.flight) return;
       deck.busy = false;
       settle(deck);
     });
@@ -114,7 +134,7 @@ function nextDirection(deck: Deck, direction?: ThrowDirection) {
 }
 
 function advance(deck: Deck, direction?: ThrowDirection) {
-  if (deck.busy) return;
+  hurry(deck);
   const thrown = deck.order[0];
   deck.order = sendTopToBack(deck.order);
   deck.onTop(deck.order[0]);
@@ -134,7 +154,7 @@ function advance(deck: Deck, direction?: ThrowDirection) {
 }
 
 function retreat(deck: Deck, direction: ThrowDirection) {
-  if (deck.busy) return;
+  hurry(deck);
   const returning = deck.order[deck.order.length - 1];
   deck.order = [returning, ...deck.order.slice(0, -1)];
   deck.onTop(returning);
@@ -159,74 +179,108 @@ function springBack(deck: Deck) {
 }
 
 function release(deck: Deck, drag: Drag) {
-  if (!drag.moved) advance(deck);
-  else if (shouldThrow(drag.dx, drag.vx)) advance(deck, drag.dx < 0 ? -1 : 1);
-  else if (!deck.reduce) springBack(deck);
+  if (!drag.moved) {
+    if (Math.abs(drag.dy) > TAP_SLOP) return false;
+    advance(deck);
+    return true;
+  }
+  const speed = performance.now() - drag.t > STILL_MS ? 0 : drag.vx;
+  if (shouldThrow(drag.dx, speed)) {
+    advance(deck, drag.dx < 0 ? -1 : 1);
+    return true;
+  }
+  if (!deck.reduce) springBack(deck);
+  return false;
+}
+
+function capture(root: HTMLElement, pointerId: number) {
+  try {
+    root.setPointerCapture(pointerId);
+  } catch {
+    return;
+  }
 }
 
 function followDrag(
   root: HTMLElement,
   deck: Deck,
-  onDragging: (dragging: boolean) => void,
+  hold: (held: boolean) => void,
+  onStep: () => void,
 ) {
   let drag: Drag | null = null;
+  const letGo = () => {
+    if (!drag) return;
+    drag = null;
+    settle(deck);
+    hold(false);
+  };
   const down = (event: PointerEvent) => {
+    if (drag) {
+      letGo();
+      return;
+    }
     if (deck.busy || event.button > 0) return;
     drag = {
       id: event.pointerId,
       x: event.clientX,
+      y: event.clientY,
       t: performance.now(),
       dx: 0,
+      dy: 0,
       vx: 0,
       moved: false,
     };
-    onDragging(true);
+    capture(root, event.pointerId);
+    hold(true);
   };
   const move = (event: PointerEvent) => {
     if (!drag || event.pointerId !== drag.id) return;
+    if (event.pointerType === "mouse" && event.buttons === 0) {
+      letGo();
+      return;
+    }
     const dx = event.clientX - drag.x;
     const now = performance.now();
     drag = {
       ...drag,
       dx,
+      dy: event.clientY - drag.y,
       vx: (dx - drag.dx) / Math.max(1, now - drag.t),
       t: now,
     };
-    if (!drag.moved && Math.abs(dx) > 6) {
+    if (!drag.moved && Math.abs(dx) > TAP_SLOP) {
       drag.moved = true;
-      root.setPointerCapture(event.pointerId);
+      onStep();
     }
     if (!drag.moved || deck.reduce) return;
     const el = deck.cards[deck.order[0]];
     el.style.zIndex = String(RAISED);
     el.style.transform = dragTransform(dx);
   };
-  const up = () => {
+  const up = (event: PointerEvent) => {
+    if (!drag || event.pointerId !== drag.id) return;
     const ended = drag;
     drag = null;
-    if (ended) release(deck, ended);
-    onDragging(false);
+    if (release(deck, ended)) onStep();
+    hold(false);
   };
-  const cancel = () => {
-    if (!drag) return;
-    drag = null;
-    settle(deck);
-    onDragging(false);
-  };
-  root.addEventListener("pointerdown", down);
-  root.addEventListener("pointermove", move);
-  root.addEventListener("pointerup", up);
-  root.addEventListener("pointercancel", cancel);
-  return () => {
-    root.removeEventListener("pointerdown", down);
-    root.removeEventListener("pointermove", move);
-    root.removeEventListener("pointerup", up);
-    root.removeEventListener("pointercancel", cancel);
-  };
+  const events = [
+    ["pointerdown", down],
+    ["pointermove", move],
+    ["pointerup", up],
+    ["pointercancel", letGo],
+    ["lostpointercapture", letGo],
+  ] as const;
+  events.forEach(([type, listener]) => root.addEventListener(type, listener));
+  return () =>
+    events.forEach(([type, listener]) =>
+      root.removeEventListener(type, listener),
+    );
 }
 
 function startDeck(
   root: HTMLElement,
+  wrap: HTMLElement,
   cards: HTMLElement[],
   onTop: (card: number) => void,
   onTakeOver: () => void,
@@ -235,6 +289,7 @@ function startDeck(
     cards,
     order: cards.map((_, i) => i),
     busy: false,
+    flight: 0,
     lastDirection: 1,
     reduce: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
     timers: [],
@@ -291,15 +346,19 @@ function startDeck(
     schedule();
   });
   seen.observe(root);
-  const stopDrag = followDrag(root, deck, (dragging) => {
-    if (dragging) takeOver();
-    pause.dragging = dragging;
-    schedule();
-  });
-  root.addEventListener("pointerenter", enter);
-  root.addEventListener("pointerleave", leave);
-  root.addEventListener("focusin", focusIn);
-  root.addEventListener("focusout", focusOut);
+  const stopDrag = followDrag(
+    root,
+    deck,
+    (held) => {
+      pause.dragging = held;
+      schedule();
+    },
+    takeOver,
+  );
+  wrap.addEventListener("pointerenter", enter);
+  wrap.addEventListener("pointerleave", leave);
+  wrap.addEventListener("focusin", focusIn);
+  wrap.addEventListener("focusout", focusOut);
   root.addEventListener("keydown", keys);
   document.addEventListener("visibilitychange", schedule);
   schedule();
@@ -311,10 +370,10 @@ function startDeck(
       deck.timers.forEach((timer) => window.clearTimeout(timer));
       seen.disconnect();
       stopDrag();
-      root.removeEventListener("pointerenter", enter);
-      root.removeEventListener("pointerleave", leave);
-      root.removeEventListener("focusin", focusIn);
-      root.removeEventListener("focusout", focusOut);
+      wrap.removeEventListener("pointerenter", enter);
+      wrap.removeEventListener("pointerleave", leave);
+      wrap.removeEventListener("focusin", focusIn);
+      wrap.removeEventListener("focusout", focusOut);
       root.removeEventListener("keydown", keys);
       document.removeEventListener("visibilitychange", schedule);
       cards.forEach((card) =>
@@ -331,6 +390,7 @@ const CHEVRON = {
 
 export default function PhoneDeck() {
   const rootRef = useRef<HTMLDivElement>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
   const cardRefs = useRef<HTMLDivElement[]>([]);
   const controls = useRef({
     next: () => undefined,
@@ -344,8 +404,9 @@ export default function PhoneDeck() {
 
   useEffect(() => {
     const root = rootRef.current;
-    if (!root) return;
-    const deck = startDeck(root, cardRefs.current, setTop, () =>
+    const wrap = wrapRef.current;
+    if (!root || !wrap) return;
+    const deck = startDeck(root, wrap, cardRefs.current, setTop, () =>
       setSteered(true),
     );
     controls.current = deck;
@@ -353,7 +414,7 @@ export default function PhoneDeck() {
   }, []);
 
   return (
-    <div className={styles.deckWrap}>
+    <div ref={wrapRef} className={styles.deckWrap}>
       <div
         ref={rootRef}
         className={styles.deck}
@@ -374,8 +435,9 @@ export default function PhoneDeck() {
           >
             <PhoneScreen
               screen={screen}
-              first={i === 0}
-              sizes="(max-width: 820px) 58vw, 300px"
+              loading="eager"
+              priority={i === 0}
+              sizes="(max-width: 517px) 58vw, 300px"
             />
           </div>
         ))}

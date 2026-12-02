@@ -42,7 +42,7 @@ export default function Plans() {
             <div className={styles.still} data-tilt={mode.tilt}>
               <PhoneScreen
                 screen={mode.screen}
-                sizes="(max-width: 420px) 220px, (max-width: 820px) 38vw, 252px"
+                sizes="(max-width: 420px) 220px, (max-width: 663px) 38vw, 252px"
               />
             </div>
             <div>

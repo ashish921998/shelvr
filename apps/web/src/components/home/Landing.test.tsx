@@ -47,16 +47,16 @@ describe("landing hero", () => {
     ]);
   });
 
-  it("stacks every app screen in the deck, the first one loaded first", () => {
+  it("stacks every app screen in the deck, all loaded up front, the first one first", () => {
     const deck = screens(markup);
     expect(deck).toHaveLength(DECK_SCREENS.length);
     DECK_SCREENS.forEach(({ screen }, i) => {
       expect(deck[i]).toContain(`alt="${APP_SCREENS[screen].alt}"`);
+      expect(deck[i]).toContain('loading="eager"');
     });
     expect(deck[0]).toContain('fetchPriority="high"');
-    expect(deck[0]).toContain('loading="eager"');
     for (const later of deck.slice(1)) {
-      expect(later).toContain('loading="lazy"');
+      expect(later).toContain('fetchPriority="auto"');
     }
   });
 
