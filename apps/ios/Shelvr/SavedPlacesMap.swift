@@ -84,9 +84,12 @@ struct SavedPlacesMap: View {
       }
       .overlay(alignment: .bottomTrailing) {
         if !searching {
-          roundButton("location", label: copy("map.showMyLocation"), palette: palette) { location.locate() }
-            .buttonStyle(HomeChromePressStyle())
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { locateFrame = $0 }
+          VStack(alignment: .trailing, spacing: 12) {
+            FloatingAddButton(label: copy("common.add")) { open("/add-spots") }
+            roundButton("location", label: copy("map.showMyLocation"), palette: palette) { location.locate() }
+              .buttonStyle(HomeChromePressStyle())
+              .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { locateFrame = $0 }
+          }
             .padding(.trailing, 20)
             .padding(.bottom, bottomControlsHeight + 8)
         }
@@ -168,7 +171,6 @@ struct SavedPlacesMap: View {
             .tracking(0.5)
         }
         Spacer(minLength: 0)
-        roundButton("plus", label: copy("common.add"), palette: palette) { open("/add-spots") }
         roundButton("magnifyingglass", label: copy("map.searchPlaceholder"), palette: palette) {
           searching = true
           resultsOpen = true

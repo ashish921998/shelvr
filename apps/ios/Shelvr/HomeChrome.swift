@@ -6,6 +6,26 @@ struct HomeChromePressStyle: ButtonStyle {
   }
 }
 
+struct FloatingAddButton: View {
+  let label: String
+  let action: () -> Void
+  @Environment(\.colorScheme) private var scheme
+  @AppStorage("swift.appearance") private var appearance = "system"
+
+  var body: some View {
+    let palette = HomeChromePalette(scheme, appearance: appearance)
+    Button(action: action) {
+      Image(systemName: "plus").font(.system(size: 22, weight: .semibold))
+        .foregroundStyle(palette.onInk)
+        .frame(width: 56, height: 56).background(palette.ink, in: Circle())
+        .shadow(color: palette.shadow.opacity(0.25), radius: 8, y: 4)
+        .contentShape(Circle())
+    }
+    .buttonStyle(HomeChromePressStyle())
+    .accessibilityLabel(label)
+  }
+}
+
 struct HomeActionCard: View {
   enum Emphasis { case primary, standard, secondary }
 

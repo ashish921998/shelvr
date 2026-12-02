@@ -44,6 +44,12 @@ struct SignedInView: View {
       }
       Tab(copy("navigation.library"), systemImage: "books.vertical", value: HomeBarItem.library) {
         LibraryView(screen: .home, searchSeed: access.pro ? $librarySearchSeed : .constant(nil), searchFocusChanged: { librarySearchFocused = $0 })
+          .overlay(alignment: .bottomTrailing) {
+            if showHomeActions {
+              FloatingAddButton(label: copy("common.add")) { open("/add-spots") }
+                .padding(.trailing, 20).padding(.bottom, 12)
+            }
+          }
           .toolbar(showHomeActions ? .visible : .hidden, for: .tabBar)
       }
       Tab(copy("plan.goOut"), systemImage: "figure.walk", value: HomeBarItem.goOut) { Color.clear }
@@ -90,13 +96,6 @@ struct SignedInView: View {
       .navigationTitle(copy(tab == .map ? "navigation.map" : "navigation.library"))
       .toolbar(!access.loading && !access.locked && tab == .map ? .hidden : .visible, for: .navigationBar)
       .toolbar {
-        if !access.loading && !access.locked {
-          ToolbarItem(placement: .topBarTrailing) {
-            Button { open("/add-spots") } label: {
-              Label(copy("common.add"), systemImage: "plus")
-            }
-          }
-        }
         ToolbarItem(placement: .topBarTrailing) {
           Button { open("/profile") } label: {
             Label(copy("navigation.profile"), systemImage: "person.crop.circle")
