@@ -6,6 +6,9 @@ import { cityPins } from "@/lib/city-pins";
 import { cityProgress, visitedPinIds } from "@/lib/city-progress";
 import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
+import { MAX_STORED_CONTENT_CHARS } from "./model/pageReadCore";
+import { placeKey } from "./model/plan";
+import { buildSearchText } from "./model/searchText";
 import { newConvexTest, signedInUser } from "./test.setup";
 
 const TIGRE = { name: "Tigre", lat: 38.71, lng: -9.14 };
@@ -365,5 +368,47 @@ describe("listUnstampedPlacesInCity", () => {
         })
       ).map((place) => place.name),
     ).toEqual(["Tigre"]);
+  });
+});
+
+describe("cityCompletion under Convex's read limit", () => {
+  it("loads for 50 older visited articles at the content cap behind 15 newer ones", async () => {
+    const backend = newConvexTest({ transactionLimits: true });
+    const { t, userId } = await signedInUser(backend, { pro: true });
+    const content = "東京のラーメン".repeat(MAX_STORED_CONTENT_CHARS / 7);
+    for (let i = 0; i < 65; i++) {
+      const pin = { name: `Ramen ${i}`, lat: 35.6 + i / 1000, lng: 139.7 };
+      await backend.run(async (ctx) => {
+        const fields = {
+          title: `Tokyo guide ${i}`,
+          tags: [],
+          cities: ["Tokyo"],
+          places: [pin.name],
+          placePins: [pin],
+          content,
+        };
+        const itemId = await ctx.db.insert("items", {
+          userId,
+          type: "link",
+          status: "ready",
+          url: `https://example.com/${i}`,
+          ...fields,
+          searchText: buildSearchText(fields),
+        });
+        if (i < 50)
+          await ctx.db.insert("placeVisits", {
+            userId,
+            key: placeKey(pin.name),
+            name: pin.name,
+            visitedAt: 1000 - i,
+            itemId,
+            spots: [{ lat: pin.lat, lng: pin.lng }],
+          });
+      });
+    }
+
+    const result = await t.query(api.placeVisits.cityCompletion, {});
+
+    expect(result.length).toBeGreaterThan(0);
   });
 });

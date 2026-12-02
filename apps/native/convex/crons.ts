@@ -10,9 +10,9 @@ crons.interval(
   {},
 );
 
-crons.interval(
+crons.cron(
   "sweep all unattached storage",
-  { hours: 168 },
+  "30 3 * * 0",
   internal.items.cleanupOrphanStorage,
   { full: true },
 );

@@ -622,7 +622,6 @@ export const listVisits = authedQuery({
 
 const MAX_PASSPORT_STAMPS = 500;
 const PASSPORT_SAVE_BYTES = 4 * 1024 * 1024;
-const SAVE_READ_BATCH = 50;
 const MAX_UNSTAMPED_PLACES = 200;
 const COUNTRY_SPACING_MS = 1_000;
 const COUNTRY_RETRY_MS = 60_000;
@@ -936,20 +935,11 @@ async function stampSaves(
   const known = new Map(readSaves.map((save) => [save._id, save]));
   const saves: StampSaves = new Map();
   let bytes = 0;
-  for (
-    let start = 0;
-    start < ids.length && bytes < PASSPORT_SAVE_BYTES;
-    start += SAVE_READ_BATCH
-  ) {
-    const batch = ids.slice(start, start + SAVE_READ_BATCH);
-    const docs = await Promise.all(
-      batch.map((id) => known.get(id) ?? ownedSave(ctx, userId, id)),
-    );
-    for (const [index, owned] of docs.entries()) {
-      if (bytes >= PASSPORT_SAVE_BYTES) break;
-      bytes += approximateDocBytes(owned);
-      saves.set(batch[index], owned);
-    }
+  for (const id of ids) {
+    if (bytes >= PASSPORT_SAVE_BYTES) break;
+    const owned = known.get(id) ?? (await ownedSave(ctx, userId, id));
+    bytes += approximateDocBytes(owned);
+    saves.set(id, owned);
   }
   return saves;
 }
