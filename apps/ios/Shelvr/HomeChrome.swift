@@ -59,11 +59,13 @@ struct HomeActionCard: View {
 struct HomeChromePalette {
   let background, frame, surface, foreground, muted, primaryText, border, ink, onInk: Color
   let stampInks: [Color]
+  let isDark: Bool
   let shadow = Color(rgb: 0x2b2418)
   let onAccent = Color(rgb: 0x1e1b16)
 
   init(_ scheme: ColorScheme, appearance: String) {
-    let neutralDark = scheme == .dark && appearance == "neutralDark"
+    isDark = scheme == .dark
+    let neutralDark = isDark && appearance == "neutralDark"
     if scheme == .light {
       background = Color(.background)
       frame = .white
@@ -111,7 +113,7 @@ private extension Color {
 extension View {
   func chromeButton(_ palette: HomeChromePalette, fill: Color? = nil, in shape: some InsettableShape) -> some View {
     background(fill ?? palette.frame, in: shape)
-      .overlay(shape.strokeBorder(fill == nil ? palette.border : .clear))
+      .overlay(shape.strokeBorder(fill != nil ? .clear : palette.isDark ? palette.foreground.opacity(0.14) : palette.border))
       .shadow(color: palette.shadow.opacity(0.14), radius: 10, y: 4)
   }
 }

@@ -52,6 +52,15 @@ struct SignedInView: View {
   @ViewBuilder private func homeBarSlot(_ owner: HomeTab) -> some View {
     if showHomeActions {
       homeBar(open: searchOpen && tab == owner).padding(.bottom, 4)
+        .background {
+          if owner == .library {
+            let background = HomeChromePalette(scheme, appearance: appearance).background
+            LinearGradient(stops: [.init(color: background.opacity(0), location: 0), .init(color: background, location: 0.45)],
+              startPoint: .top, endPoint: .bottom)
+              .padding(.top, -32)
+              .ignoresSafeArea()
+          }
+        }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barHeight = $0 }
     }
   }
@@ -75,6 +84,7 @@ struct SignedInView: View {
         .transition(.scale.combined(with: .opacity))
       } else {
         dock(searchTitle, palette: palette)
+        Spacer(minLength: 0)
         Button(action: goOut) {
           Image(systemName: "figure.walk")
             .font(.title3.weight(.semibold))
@@ -107,7 +117,6 @@ struct SignedInView: View {
       .matchedGeometryEffect(id: "magnifier", in: barSpace)
       .accessibilityLabel(searchTitle)
       .accessibilityShowsLargeContentViewer { Label(searchTitle, systemImage: "magnifyingglass") }
-      Spacer(minLength: 0)
     }
     .foregroundStyle(palette.foreground)
     .padding(4)
@@ -173,7 +182,7 @@ struct SignedInView: View {
       }
       .padding(.horizontal, selected ? 14 : 0)
       .frame(minWidth: 44, minHeight: 44)
-      .background(selected ? palette.foreground.opacity(0.1) : .clear, in: Capsule())
+      .background(selected ? palette.foreground.opacity(palette.isDark ? 0.16 : 0.1) : .clear, in: Capsule())
       .contentShape(Capsule())
     }
     .accessibilityLabel(title)
