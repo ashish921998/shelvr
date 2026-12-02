@@ -70,7 +70,7 @@ read [localization](docs/architecture/localization.md); before simulator QA read
   `users.deleting`, `items.placeLocations`, `tripPlans.listId`, `planVotes.name` and
   `planVotes.last`, `sharedListPlaces.went`, the `placeVisits` `stampPlaces` (and their `listPlaceId` and `alsoListPlaceIds`), `backfilled` and `listPlaceId` fields
   (with `itemId` optional, since a stamp from a shared list has no save), and the
-  `placeRemovals`, `tripEveReminders` and `planVoteNotices` tables.
+  `placeRemovals`, `tripEveReminders`, `planVoteNotices` and `savePlaces` tables.
 - **Run-by-hand backfills** after deploying the change that needs them, from `apps/native`:
   `pnpm exec convex run --prod <fn> '{"cursor":null}'` with `items:backfillPlaceSearch`
   (finish it before releasing the search UI),

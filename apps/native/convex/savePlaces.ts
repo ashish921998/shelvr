@@ -2,7 +2,7 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalMutation } from "./_generated/server";
 import { logEvent } from "./model/log";
-import { syncSavePlace } from "./model/savePlaces";
+import { syncSavePlaceOf } from "./model/savePlaces";
 
 const BACKFILL_PAGE = 100;
 const BACKFILL_PAGE_BYTES = 4 * 1024 * 1024;
@@ -18,7 +18,7 @@ export const backfillPage = internalMutation({
         cursor: args.cursor,
         maximumBytesRead: BACKFILL_PAGE_BYTES,
       });
-    for (const item of page) await syncSavePlace(ctx, item._id);
+    for (const item of page) await syncSavePlaceOf(ctx, item);
     logEvent("info", "save_places_backfilled", {
       count: page.length,
       done: isDone,

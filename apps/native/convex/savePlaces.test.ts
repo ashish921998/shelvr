@@ -48,6 +48,63 @@ async function rowsOf(backend: TestBackend, userId: string) {
   );
 }
 
+const LARGE_INTENT = 800_000;
+
+async function seedLargeSaves(
+  backend: TestBackend,
+  userId: string,
+  count: number,
+  stale: { rows: number },
+) {
+  for (let i = 0; i < count; i += 2) {
+    await backend.run(async (ctx) => {
+      for (const n of [i, i + 1].filter((m) => m < count)) {
+        const itemId = await ctx.db.insert("items", {
+          userId,
+          type: "link",
+          status: "ready",
+          tags: [],
+          cities: [`City ${n}`],
+          intents: [
+            {
+              kind: "open_url",
+              label: "Menu",
+              value: "y".repeat(LARGE_INTENT),
+            },
+          ],
+          searchText: "",
+        });
+        if (n >= stale.rows) continue;
+        await ctx.db.insert("savePlaces", {
+          userId,
+          itemId,
+          savedAt: 0,
+          tags: [],
+          cities: ["Lisbon"],
+          intents: [
+            {
+              kind: "open_url",
+              label: "Menu",
+              value: "z".repeat(LARGE_INTENT),
+            },
+          ],
+        });
+      }
+    });
+  }
+}
+
+async function largeRowsOf(backend: TestBackend, userId: string) {
+  const rows = await rowsOf(backend, userId);
+  return rows
+    .map((row) => ({
+      cities: row.cities,
+      value: row.intents?.[0]?.value.slice(0, 1),
+      length: row.intents?.[0]?.value.length,
+    }))
+    .sort((a, b) => (a.cities?.[0] ?? "").localeCompare(b.cities?.[0] ?? ""));
+}
+
 async function runIdOf(backend: TestBackend, itemId: Id<"items">) {
   const item = await backend.run((ctx) => ctx.db.get(itemId));
   return item?.processingRunId;
@@ -357,6 +414,24 @@ describe("removing a person's saves", () => {
     expect(await rowsOf(backend, other.userId)).toHaveLength(1);
   });
 
+  it("drains rows too large to delete in one pass", async () => {
+    const backend = newConvexTest({ transactionLimits: true });
+    const { t, userId } = await signedInUser(backend);
+    await seedLargeSaves(backend, userId, 24, { rows: 24 });
+
+    await t.mutation(api.users.deleteCurrentUserAccount, {});
+    let passes = 0;
+    while ((await backend.run((ctx) => ctx.db.get(userId))) !== null) {
+      await backend.mutation(internal.users.processAccountDeletion, {
+        userId,
+      });
+      passes += 1;
+    }
+
+    expect(await rowsOf(backend, userId)).toEqual([]);
+    expect(passes).toBeGreaterThan(1);
+  });
+
   it("matches the fixtures after each development reset", async () => {
     vi.stubEnv("AUTH_ENABLE_ANONYMOUS", "true");
     const backend = newConvexTest();
@@ -449,6 +524,22 @@ describe("backfillPage", () => {
     await backend.mutation(internal.savePlaces.backfillPage, { cursor: null });
     await backend.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
     expect(await rowsOf(backend, userId)).toEqual(rows);
+  });
+
+  it("fills and corrects rows for saves too large to read twice in one page", async () => {
+    const backend = newConvexTest({ transactionLimits: true });
+    const { userId } = await signedInUser(backend);
+    await seedLargeSaves(backend, userId, 10, { rows: 6 });
+
+    await backend.mutation(internal.savePlaces.backfillPage, { cursor: null });
+    await backend.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
+
+    const expected = Array.from({ length: 10 }, (_, n) => ({
+      cities: [`City ${n}`],
+      value: "y",
+      length: LARGE_INTENT,
+    })).sort((a, b) => a.cities[0].localeCompare(b.cities[0]));
+    expect(await largeRowsOf(backend, userId)).toEqual(expected);
   });
 
   it("adds no row for an account that is deleting", async () => {

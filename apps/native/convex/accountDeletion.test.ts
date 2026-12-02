@@ -947,9 +947,9 @@ const RECIPES: Record<string, Recipe> = {
       );
     },
   },
-  "model/savePlaces.ts#syncSavePlace": {
+  "model/savePlaces.ts#writeSavePlace": {
     fence:
-      "syncSavePlace calls liveOwner before it inserts, so a save that settles while its account drains adds no savePlaces row",
+      "writeSavePlace calls liveOwner before it inserts, so a save that settles while its account drains adds no savePlaces row",
     table: "savePlaces",
     padding: 3 * DELETE_BATCH + 1,
     fillers: {},

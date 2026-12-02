@@ -47,7 +47,21 @@ export async function syncSavePlace(
   ctx: MutationCtx,
   itemId: Id<"items">,
 ): Promise<void> {
-  const item = await ctx.db.get(itemId);
+  await writeSavePlace(ctx, itemId, await ctx.db.get(itemId));
+}
+
+export async function syncSavePlaceOf(
+  ctx: MutationCtx,
+  item: Doc<"items">,
+): Promise<void> {
+  await writeSavePlace(ctx, item._id, item);
+}
+
+async function writeSavePlace(
+  ctx: MutationCtx,
+  itemId: Id<"items">,
+  item: Doc<"items"> | null,
+): Promise<void> {
   const row = await ctx.db
     .query("savePlaces")
     .withIndex("by_item", (q) => q.eq("itemId", itemId))
