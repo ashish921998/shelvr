@@ -200,6 +200,22 @@ describe("PhoneDeck", () => {
     expect(deck.live()).toBe("off");
   });
 
+  it("keeps moving after a slanted scroll that starts on it", async () => {
+    stubBrowser();
+    const deck = mount();
+    const front = deck.top();
+
+    pointer(deck.deck, "pointerdown", { kind: "touch", x: 150, y: 400 });
+    pointer(deck.deck, "pointermove", { kind: "touch", x: 158, y: 375 });
+    expect(front.style.transform).toBe(slotTransform(0));
+    pointer(deck.deck, "pointercancel", { kind: "touch" });
+    act(() => vi.advanceTimersByTime(DECK_CYCLE_MS));
+    await settle();
+
+    expect(deck.caption()).toBe(DECK_SCREENS[1].caption);
+    expect(deck.live()).toBe("off");
+  });
+
   it("lets go of the phone when the button comes up outside it", async () => {
     stubBrowser();
     const deck = mount();

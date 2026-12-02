@@ -248,7 +248,11 @@ function followDrag(
       vx: (dx - drag.dx) / Math.max(1, now - drag.t),
       t: now,
     };
-    if (!drag.moved && Math.abs(dx) > TAP_SLOP) {
+    if (
+      !drag.moved &&
+      Math.abs(dx) > TAP_SLOP &&
+      Math.abs(dx) > Math.abs(drag.dy)
+    ) {
       drag.moved = true;
       onStep();
     }
