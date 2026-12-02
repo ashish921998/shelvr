@@ -318,6 +318,21 @@ export const createSpace = authedMutation({
   },
 });
 
+const CITY_SPACE_JOIN_CAP = 2 * CITY_SCAN_ROWS;
+
+async function filedItemIds(
+  ctx: MutationCtx,
+  spaceId: Id<"spaces">,
+): Promise<Set<Id<"items">> | null> {
+  const joins = await ctx.db
+    .query("spaceItems")
+    .withIndex("by_space", (q) => q.eq("spaceId", spaceId))
+    .take(CITY_SPACE_JOIN_CAP + 1);
+  return joins.length > CITY_SPACE_JOIN_CAP
+    ? null
+    : new Set(joins.map((join) => join.itemId));
+}
+
 export const ensureCitySpace = authedMutation({
   args: { city: v.string() },
   returns: v.id("spaces"),
@@ -354,15 +369,24 @@ export const ensureCitySpace = authedMutation({
         autoFile: false,
         ...emptySummary(),
       }));
+    const filed =
+      existing === null
+        ? new Set<Id<"items">>()
+        : await filedItemIds(ctx, spaceId);
     // Oldest first, so planners that read the newest memberships keep the recent saves.
     for (const item of [...saves].reverse()) {
-      if ((await getMembership(ctx, item._id, spaceId)) === null) {
+      const member =
+        filed === null
+          ? (await getMembership(ctx, item._id, spaceId)) !== null
+          : filed.has(item._id);
+      if (!member) {
         await insertMembership(ctx, {
           userId,
           spaceId,
           itemId: item._id,
           status: "saved",
         });
+        filed?.add(item._id);
       }
     }
     return spaceId;
