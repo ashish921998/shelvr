@@ -9,10 +9,41 @@ type Children = { children?: ReactNode };
 const mock = vi.hoisted(() => ({
   mode: "system" as string,
   setMode: vi.fn(),
-  capture: vi.fn(),
   selection: vi.fn(),
   view: ({ children }: Children) => <div>{children}</div>,
   text: ({ children }: Children) => <span>{children}</span>,
+  symbol: () => null,
+  title: ({ title, body }: { title: string; body: string }) => (
+    <div>
+      <h1>{title}</h1>
+      <p>{body}</p>
+    </div>
+  ),
+  pill: ({ label, onPress }: { label: string; onPress: () => void }) => (
+    <button type="button" onClick={onPress}>
+      {label}
+    </button>
+  ),
+  radio: ({
+    children,
+    onPress,
+    accessibilityLabel,
+    accessibilityState,
+  }: Children & {
+    onPress: () => void;
+    accessibilityLabel: string;
+    accessibilityState: { checked: boolean };
+  }) => (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={accessibilityState.checked}
+      aria-label={accessibilityLabel}
+      onClick={onPress}
+    >
+      {children}
+    </button>
+  ),
 }));
 
 vi.mock("react-native", () => ({
@@ -45,7 +76,6 @@ vi.mock("@/lib/i18n", () => ({
   t: (key: string) => key,
   useAppLocale: () => "en",
 }));
-vi.mock("@/lib/analytics", () => ({ analytics: { capture: mock.capture } }));
 vi.mock("@/lib/haptics", () => ({
   haptics: { selection: mock.selection },
 }));
@@ -55,39 +85,11 @@ vi.mock("react-native-mmkv", () => ({
 vi.mock("@/lib/appearance-runtime", () => ({
   useAppearanceMode: () => ({ mode: mock.mode, setMode: mock.setMode }),
 }));
-vi.mock("@/components/symbol", () => ({ AppSymbolIcon: () => null }));
+vi.mock("@/components/symbol", () => ({ AppSymbolIcon: mock.symbol }));
 vi.mock("@/components/onboarding/parts", () => ({
-  QuestionTitle: ({ title, body }: { title: string; body: string }) => (
-    <div>
-      <h1>{title}</h1>
-      <p>{body}</p>
-    </div>
-  ),
-  PillButton: ({ label, onPress }: { label: string; onPress: () => void }) => (
-    <button type="button" onClick={onPress}>
-      {label}
-    </button>
-  ),
-  ScalePressable: ({
-    children,
-    onPress,
-    accessibilityLabel,
-    accessibilityState,
-  }: Children & {
-    onPress: () => void;
-    accessibilityLabel: string;
-    accessibilityState: { checked: boolean };
-  }) => (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={accessibilityState.checked}
-      aria-label={accessibilityLabel}
-      onClick={onPress}
-    >
-      {children}
-    </button>
-  ),
+  QuestionTitle: mock.title,
+  PillButton: mock.pill,
+  ScalePressable: mock.radio,
 }));
 
 beforeEach(() => {
@@ -120,15 +122,9 @@ it("applies a look as soon as it is tapped", () => {
   expect(mock.selection).toHaveBeenCalledTimes(1);
 });
 
-it("reports the look and whether it changed, then continues", () => {
+it("continues on Continue", () => {
   const onContinue = vi.fn();
-  const { rerender } = render(<LookStep onContinue={onContinue} />);
-  mock.mode = "darkNeutral";
-  rerender(<LookStep onContinue={onContinue} />);
+  render(<LookStep onContinue={onContinue} />);
   fireEvent.click(screen.getByRole("button", { name: "common.continue" }));
-  expect(mock.capture).toHaveBeenCalledWith("onboarding_look_picked", {
-    mode: "darkNeutral",
-    changed: true,
-  });
   expect(onContinue).toHaveBeenCalledTimes(1);
 });

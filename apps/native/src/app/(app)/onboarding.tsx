@@ -8,6 +8,10 @@ import { noteOnboardingFinished } from "@/lib/welcome-save";
 import { notificationPermissionState } from "@/lib/notification-token";
 import { useOnboardingPaywall } from "@/lib/onboarding-paywall";
 import { showsLookStep } from "@/lib/onboarding-look";
+import {
+  readStoredAppearanceMode,
+  type AppearanceMode,
+} from "@/lib/appearance";
 import { useFreePlanOpen } from "@/lib/free-plan";
 import {
   cityQuestion,
@@ -57,7 +61,7 @@ import { GoalStep, SavedCountStep } from "@/components/onboarding/questions";
 import { AppSymbolIcon } from "@/components/symbol";
 import { useConvexAuth } from "convex/react";
 import { haptics } from "@/lib/haptics";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
 import Animated, { useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -137,6 +141,10 @@ export default function OnboardingScreen() {
   const kind = planKindFor(goals);
   const sample = ahaSample(kind, travelCity);
   const record = progress.dispatch;
+  const [resumedLook] = useState<AppearanceMode | null>(() =>
+    read().step === "look" ? readStoredAppearanceMode() : null,
+  );
+  const lookStart = useRef(resumedLook);
 
   const onAsking = useCallback(
     (asking: boolean) => {
@@ -184,10 +192,27 @@ export default function OnboardingScreen() {
     onClosed: freePlanOpen === false ? undefined : finish,
   });
 
+  function reportLook(): void {
+    const start = lookStart.current;
+    if (start === null) return;
+    lookStart.current = null;
+    const mode = readStoredAppearanceMode();
+    analytics.capture("onboarding_look_picked", {
+      mode,
+      changed: mode !== start,
+    });
+  }
+
   function askPaywall(): void {
-    if (read().step !== "look" && showsLookStep()) {
+    if (read().step === "look") {
+      reportLook();
+    } else if (showsLookStep()) {
+      const start = readStoredAppearanceMode();
       record({ type: "pickLook" });
-      if (read().step === "look") return;
+      if (read().step === "look") {
+        lookStart.current = start;
+        return;
+      }
     }
     paywall.ask();
   }

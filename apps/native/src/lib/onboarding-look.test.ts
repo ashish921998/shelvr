@@ -1,4 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  isLookVariant,
+  ONBOARDING_LOOK_FLAG,
+  showsLookStep,
+} from "./onboarding-look";
 
 const mocks = vi.hoisted(() => ({
   available: true,
@@ -21,12 +26,6 @@ vi.mock("@/lib/posthog", () => ({
   },
   isAnalyticsAvailable: () => mocks.available,
 }));
-
-import {
-  isLookVariant,
-  ONBOARDING_LOOK_FLAG,
-  showsLookStep,
-} from "./onboarding-look";
 
 beforeEach(() => {
   mocks.available = true;

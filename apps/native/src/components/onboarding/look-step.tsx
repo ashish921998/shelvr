@@ -4,7 +4,6 @@ import {
   ScalePressable,
 } from "@/components/onboarding/parts";
 import { AppSymbolIcon } from "@/components/symbol";
-import { analytics } from "@/lib/analytics";
 import {
   APPEARANCE_LABELS,
   resolveThemeName,
@@ -15,7 +14,6 @@ import { useAppearanceMode } from "@/lib/appearance-runtime";
 import { haptics } from "@/lib/haptics";
 import { t, useAppLocale } from "@/lib/i18n";
 import { appThemes } from "@/unistyles";
-import { useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { StyleSheet, useUnistyles } from "react-native-unistyles";
 
@@ -135,7 +133,6 @@ function LookTile({
 export function LookStep({ onContinue }: { onContinue: () => void }) {
   useAppLocale();
   const { mode, setMode } = useAppearanceMode();
-  const [initial] = useState(mode);
   return (
     <View style={styles.wrap}>
       <ScrollView
@@ -164,13 +161,7 @@ export function LookStep({ onContinue }: { onContinue: () => void }) {
       <PillButton
         label={t("common.continue")}
         testID="look-continue"
-        onPress={() => {
-          analytics.capture("onboarding_look_picked", {
-            mode,
-            changed: mode !== initial,
-          });
-          onContinue();
-        }}
+        onPress={onContinue}
       />
     </View>
   );
