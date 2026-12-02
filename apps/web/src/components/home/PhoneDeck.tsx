@@ -191,7 +191,8 @@ function release(deck: Deck, drag: Drag) {
     advance(deck, drag.dx < 0 ? -1 : 1);
     return true;
   }
-  if (!deck.reduce) springBack(deck);
+  if (deck.reduce) settle(deck);
+  else springBack(deck);
   return false;
 }
 

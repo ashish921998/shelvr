@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DECK_SCREENS } from "@/lib/appScreens";
-import { DECK_CYCLE_MS, slotTransform } from "@/lib/phoneDeck";
+import { DECK_CYCLE_MS, slotLayer, slotTransform } from "@/lib/phoneDeck";
 import PhoneDeck from "./PhoneDeck";
 
 let root: Root | null = null;
@@ -179,18 +179,20 @@ describe("PhoneDeck", () => {
   it("leaves arrow keys with a modifier to the browser", async () => {
     stubBrowser();
     const deck = mount();
-    const back = new KeyboardEvent("keydown", {
-      key: "ArrowLeft",
-      altKey: true,
-      bubbles: true,
-      cancelable: true,
-    });
 
-    act(() => {
-      deck.deck.dispatchEvent(back);
-    });
-    await settle();
-    expect(back.defaultPrevented).toBe(false);
+    for (const modifier of ["altKey", "ctrlKey", "metaKey"]) {
+      const shortcut = new KeyboardEvent("keydown", {
+        key: "ArrowLeft",
+        [modifier]: true,
+        bubbles: true,
+        cancelable: true,
+      });
+      act(() => {
+        deck.deck.dispatchEvent(shortcut);
+      });
+      await settle();
+      expect(shortcut.defaultPrevented).toBe(false);
+    }
     expect(deck.caption()).toBe(DECK_SCREENS[0].caption);
     expect(deck.live()).toBe("off");
   });
@@ -252,6 +254,37 @@ describe("PhoneDeck", () => {
     act(() => deck.next.click());
     expect(deck.caption()).toBe(DECK_SCREENS[2].caption);
     expect(Element.prototype.animate).not.toHaveBeenCalled();
+  });
+
+  it("lands a phone that is still in the air when reduced motion turns on", () => {
+    const browser = stubBrowser({ settles: false });
+    const deck = mount();
+    const thrown = deck.deck.children[0] as HTMLElement;
+
+    act(() => deck.next.click());
+    expect(thrown.style.zIndex).toBe(String(slotLayer(0) + 10));
+
+    browser.reduceMotion();
+    expect(thrown.style.zIndex).toBe(String(slotLayer(3)));
+    expect(thrown.style.transform).toBe(slotTransform(3));
+  });
+
+  it("puts a held phone back when reduced motion turns on mid-drag", async () => {
+    const browser = stubBrowser();
+    const deck = mount();
+    const front = deck.top();
+
+    pointer(deck.deck, "pointerdown", { x: 150, y: 300, buttons: 1 });
+    pointer(deck.deck, "pointermove", { x: 100, y: 300, buttons: 1 });
+    expect(front.style.transform).not.toBe(slotTransform(0));
+
+    browser.reduceMotion();
+    pointer(deck.deck, "pointermove", { x: 100, y: 300, buttons: 1 });
+    pointer(deck.deck, "pointerup", { x: 100, y: 300 });
+    await settle();
+    expect(front.style.transform).toBe(slotTransform(0));
+    expect(front.style.zIndex).toBe(String(slotLayer(0)));
+    expect(deck.caption()).toBe(DECK_SCREENS[0].caption);
   });
 
   it("keeps moving after a scroll that starts on it", async () => {
