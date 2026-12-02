@@ -9,7 +9,15 @@ struct ShelvrApp: App {
   @State private var copy = Copy()
   @Environment(\.scenePhase) private var scenePhase
 
-  init() { Analytics.start() }
+  init() {
+    Analytics.start()
+    let rounded = { (style: UIFont.TextStyle, traits: UIFontDescriptor.SymbolicTraits) -> UIFont in
+      let base = UIFont.preferredFont(forTextStyle: style).fontDescriptor
+      return UIFont(descriptor: base.withDesign(.rounded)?.withSymbolicTraits(traits) ?? base, size: 0)
+    }
+    UINavigationBar.appearance().largeTitleTextAttributes = [.font: rounded(.largeTitle, .traitBold)]
+    UINavigationBar.appearance().titleTextAttributes = [.font: rounded(.headline, [])]
+  }
 
   var body: some Scene {
     WindowGroup {

@@ -334,9 +334,9 @@ struct LibrarySaveRow: View {
 
   private var metaParts: [MetaLine.Part] {
     guard save.status == "ready", let city = save.cities?.first else { return [] }
-    let places = save.places ?? []
+    let places = save.placePins ?? []
     return [MetaLine.Part(symbol: "mappin", text: city)]
-      + (places.isEmpty ? [] : [MetaLine.Part(text: copy("passport.placesCount", count: places.count))])
+      + (places.count < 2 ? [] : [MetaLine.Part(text: copy("passport.placesCount", count: places.count))])
       + (save.siteName.flatMap { $0.isEmpty ? nil : [MetaLine.Part(text: $0)] } ?? [])
   }
 
