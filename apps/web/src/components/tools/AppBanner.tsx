@@ -6,12 +6,11 @@ import { useState } from "react";
 import { captureWebAnalyticsEvent } from "@/lib/analytics";
 import { useAppStoreLink } from "@/lib/appStoreLink";
 import { useBrowserValue } from "@/lib/browserValue";
-
-const DISMISSED_KEY = "shelvr_place_banner_dismissed";
+import { PLACE_BANNER_DISMISSED_KEY } from "@/lib/placeBanner";
 
 function wasDismissed() {
   try {
-    return window.localStorage.getItem(DISMISSED_KEY) === "1";
+    return window.localStorage.getItem(PLACE_BANNER_DISMISSED_KEY) === "1";
   } catch {
     return false;
   }
@@ -19,19 +18,19 @@ function wasDismissed() {
 
 function rememberDismissed() {
   try {
-    window.localStorage.setItem(DISMISSED_KEY, "1");
+    window.localStorage.setItem(PLACE_BANNER_DISMISSED_KEY, "1");
   } catch {}
 }
 
 export default function AppBanner() {
   const { href, onClick } = useAppStoreLink("place_banner");
-  const allowed = useBrowserValue(() => !wasDismissed(), false);
+  const allowed = useBrowserValue(() => !wasDismissed(), true);
   const [closed, setClosed] = useState(false);
 
   if (!allowed || closed) return null;
 
   return (
-    <div className="flex items-center gap-3 bg-ink px-3 py-2.5 text-white sm:hidden">
+    <div className="place-banner flex items-center gap-3 bg-ink px-3 py-2.5 text-white sm:hidden">
       <Image
         src="/shelvr-mark.svg"
         alt=""

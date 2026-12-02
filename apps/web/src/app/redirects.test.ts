@@ -9,25 +9,26 @@ import nextConfig from "../../next.config";
 import sitemap from "./sitemap";
 
 describe("legacy marketing URLs", () => {
-  it("redirects the public acquisition pages one to one", async () => {
-    const paths = [
-      "/",
-      ...LANDINGS.map(({ path }) => path),
-      "/reel-place-finder",
-      "/save-places-from-reels",
-      "/date-night-planner",
-      "/trip-planner",
-      HUB_PATH,
-      ...ALTERNATIVES.map(alternativePath),
-    ];
-    const published = new Set(
-      sitemap().map(({ url }) => new URL(url).pathname),
-    );
+  it("redirects every page in the sitemap one to one", async () => {
+    const published = sitemap().map(({ url }) => new URL(url).pathname);
     const redirects = (await nextConfig.redirects?.()) ?? [];
 
-    expect(redirects.map(({ source }) => source).sort()).toEqual(paths.sort());
+    expect(published).toEqual(
+      expect.arrayContaining([
+        "/",
+        ...LANDINGS.map(({ path }) => path),
+        HUB_PATH,
+        ...ALTERNATIVES.map(alternativePath),
+        "/support",
+        "/privacy",
+        "/terms",
+        "/copyright",
+      ]),
+    );
+    expect(redirects.map(({ source }) => source).sort()).toEqual(
+      [...published].sort(),
+    );
     for (const redirect of redirects) {
-      expect(published.has(redirect.source)).toBe(true);
       expect(redirect.destination).toBe(
         new URL(redirect.source, SITE_ORIGIN).href,
       );

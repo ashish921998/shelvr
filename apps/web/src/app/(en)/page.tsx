@@ -7,6 +7,7 @@ import Hero from "@/components/home/Hero";
 import Plans from "@/components/home/Plans";
 import ProblemProof from "@/components/home/ProblemProof";
 import Story from "@/components/home/Story";
+import { APP_STORE_URL } from "@/lib/appStore";
 import { LANGUAGE_ALTERNATES } from "@/lib/localizedLanding";
 import {
   pageMetadata,
@@ -15,7 +16,7 @@ import {
   SITE_ORIGIN,
 } from "@/lib/siteMetadata";
 
-const TITLE = "Save Places from Reels and TikTok | Shelvr";
+const TITLE = "Shelvr: Save Places from Reels & TikTok to a Map";
 const HOME_URL = `${SITE_ORIGIN}/`;
 const ORGANIZATION_ID = `${HOME_URL}#organization`;
 
@@ -35,6 +36,18 @@ const structuredData = {
       name: SITE_NAME,
       url: HOME_URL,
       logo: `${SITE_ORIGIN}/shelvr-mark.svg`,
+    },
+    {
+      "@type": "MobileApplication",
+      "@id": `${HOME_URL}#app`,
+      name: SITE_NAME,
+      url: HOME_URL,
+      description: SITE_DESCRIPTION,
+      operatingSystem: "iOS",
+      applicationCategory: "LifestyleApplication",
+      installUrl: APP_STORE_URL,
+      sameAs: [APP_STORE_URL],
+      publisher: { "@id": ORGANIZATION_ID },
     },
   ],
 };

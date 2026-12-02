@@ -1,6 +1,6 @@
 import type { NextConfig } from "next";
 
-const acquisitionPaths = [
+const publicPaths = [
   "/",
   "/de",
   "/fr",
@@ -14,6 +14,10 @@ const acquisitionPaths = [
   "/alternatives/reeltrip",
   "/alternatives/reeltravel",
   "/alternatives/google-maps-lists",
+  "/support",
+  "/privacy",
+  "/terms",
+  "/copyright",
 ];
 
 const legacyHost = {
@@ -24,7 +28,7 @@ const legacyHost = {
 const nextConfig: NextConfig = {
   experimental: { globalNotFound: true },
   async redirects() {
-    return acquisitionPaths.map((source) => ({
+    return publicPaths.map((source) => ({
       source,
       destination: `https://tryshelvr.app${source}`,
       permanent: true,

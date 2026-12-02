@@ -2,6 +2,9 @@ import Link from "next/link";
 
 const links = [
   { title: "Reel place finder", url: "/reel-place-finder" },
+  { title: "Save places from Reels", url: "/save-places-from-reels" },
+  { title: "Plan a date", url: "/date-night-planner" },
+  { title: "Plan a trip", url: "/trip-planner" },
   { title: "Compare apps", url: "/alternatives" },
   { title: "Support", url: "/support" },
   { title: "Terms", url: "/terms" },

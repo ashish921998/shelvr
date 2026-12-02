@@ -13,7 +13,6 @@ const PAGES = [
   "/save-places-from-reels",
   HUB_PATH,
   ...ALTERNATIVES.map(alternativePath),
-  "/oracle",
   "/reel-place-finder",
   "/support",
   "/privacy",
