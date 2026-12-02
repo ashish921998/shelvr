@@ -375,7 +375,9 @@ describe("cityCompletion under Convex's read limit", () => {
   it("loads for 50 older visited articles at the content cap behind 15 newer ones", async () => {
     const backend = newConvexTest({ transactionLimits: true });
     const { t, userId } = await signedInUser(backend, { pro: true });
-    const content = "東京のラーメン".repeat(MAX_STORED_CONTENT_CHARS / 7);
+    const content = "東京のラーメン"
+      .repeat(Math.ceil(MAX_STORED_CONTENT_CHARS / 7))
+      .slice(0, MAX_STORED_CONTENT_CHARS);
     for (let i = 0; i < 65; i++) {
       const pin = { name: `Ramen ${i}`, lat: 35.6 + i / 1000, lng: 139.7 };
       await backend.run(async (ctx) => {
@@ -409,6 +411,7 @@ describe("cityCompletion under Convex's read limit", () => {
 
     const result = await t.query(api.placeVisits.cityCompletion, {});
 
-    expect(result.length).toBeGreaterThan(0);
+    expect(result.map((row) => row.city)).toEqual(["Tokyo"]);
+    expect(result[0]?.stamped).toBeGreaterThan(0);
   });
 });

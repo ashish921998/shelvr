@@ -1,7 +1,7 @@
 import {
   userRemovals,
   removalValidator,
-  visibleItemPlaces,
+  visibleSave,
   type Removal,
 } from "./model/placeRemovals";
 import {
@@ -779,7 +779,7 @@ async function savedStop(
   itemId: Id<"items">,
   name: string,
   stops: Doc<"tripStops">[],
-  removals: readonly Removal[],
+  removals?: readonly Removal[],
 ): Promise<NewStop> {
   const item = await ctx.db.get(itemId);
   if (item === null || item.userId !== plan.userId || item.status !== "ready") {
@@ -787,9 +787,11 @@ async function savedStop(
   }
   // Only a pin the save already has in the trip's city, so a stop never lands somewhere made up.
   const centre = tripCentre(plan, stops);
-  const pin = tripPins(visibleItemPlaces(item, removals), plan, centre).find(
-    (candidate) => candidate.name === name,
-  );
+  const pin = tripPins(
+    await visibleSave(ctx, item, removals),
+    plan,
+    centre,
+  ).find((candidate) => candidate.name === name);
   if (pin === undefined) throw new Error("Place not found");
   return savedStopFromPin(item, pin);
 }
@@ -910,14 +912,7 @@ export const addTripStop = authedMutation({
     const next =
       args.place.kind === "search"
         ? addedStop(args.place.place)
-        : await savedStop(
-            ctx,
-            plan,
-            args.place.itemId,
-            args.place.name,
-            stops,
-            await userRemovals(ctx, plan.userId),
-          );
+        : await savedStop(ctx, plan, args.place.itemId, args.place.name, stops);
     const existing = stops.find((stop) => sameTripPlace(stop, next));
     let stopId: Id<"tripStops">;
     if (existing !== undefined) {

@@ -804,21 +804,28 @@ describe("the passport", () => {
           key: placeKey(`Place ${i}`),
           name: `Place ${i}`,
           visitedAt: i,
+          spots: [{ lat: 38, lng: -9 }],
+          stampPlaces: [
+            { lat: 38, lng: -9, city: `City ${i}`, countryCode: "PT" },
+          ],
         });
       }
     });
     const listed = await t.query(api.placeVisits.listPassportStamps, {});
     expect(listed).toHaveLength(500);
-    expect(listed[0]).toEqual({
+    expect(listed[0]).toMatchObject({
       key: placeKey("Place 501"),
       name: "Place 501",
       visitedAt: 501,
       cover: null,
     });
     expect(listed.at(-1)?.name).toBe("Place 2");
-    expect(await t.query(api.placeVisits.listBadgeStamps, {})).toHaveLength(
-      500,
-    );
+    const badges = await t.query(api.placeVisits.listBadgeStamps, {});
+    expect(badges).toHaveLength(500);
+    expect([badges[0]?.city, badges.at(-1)?.city]).toEqual([
+      "City 501",
+      "City 2",
+    ]);
   });
 
   it("gives each stamp its own save's cover, stored, linked or none", async () => {

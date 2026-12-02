@@ -12,6 +12,7 @@ import { validateSpaceDescription, validateSpaceName } from "./model/spaceName";
 import { hasProEntitlement, requireProEntitlement } from "./subscriptions";
 import { rateLimiter } from "./model/rateLimiter";
 import { cityKey, tidyCity } from "./model/trip";
+import { approximateDocBytes } from "./model/readBudget";
 import {
   deleteMembershipsForSpace,
   effectiveStatus,
@@ -319,18 +320,25 @@ export const createSpace = authedMutation({
 });
 
 const CITY_SPACE_JOIN_CAP = 2 * CITY_SCAN_ROWS;
+const CITY_SPACE_JOIN_BYTES = 4 * 1024 * 1024;
 
 async function filedItemIds(
   ctx: MutationCtx,
   spaceId: Id<"spaces">,
 ): Promise<Set<Id<"items">> | null> {
-  const joins = await ctx.db
+  const filed = new Set<Id<"items">>();
+  let rows = 0;
+  let bytes = 0;
+  for await (const join of ctx.db
     .query("spaceItems")
-    .withIndex("by_space", (q) => q.eq("spaceId", spaceId))
-    .take(CITY_SPACE_JOIN_CAP + 1);
-  return joins.length > CITY_SPACE_JOIN_CAP
-    ? null
-    : new Set(joins.map((join) => join.itemId));
+    .withIndex("by_space", (q) => q.eq("spaceId", spaceId))) {
+    rows += 1;
+    bytes += approximateDocBytes(join);
+    if (rows > CITY_SPACE_JOIN_CAP || bytes > CITY_SPACE_JOIN_BYTES)
+      return null;
+    filed.add(join.itemId);
+  }
+  return filed;
 }
 
 export const ensureCitySpace = authedMutation({

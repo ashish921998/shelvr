@@ -22,8 +22,10 @@ type Save = {
   }[];
 };
 
-async function setup(options: { pro?: boolean } = {}) {
-  const base = newConvexTest();
+async function setup(
+  options: { pro?: boolean; transactionLimits?: boolean } = {},
+) {
+  const base = newConvexTest({ transactionLimits: options.transactionLimits });
   const seeded = await base.run(async (ctx) => {
     const userId = await ctx.db.insert("users", {});
     const otherId = await ctx.db.insert("users", {});
@@ -687,6 +689,63 @@ describe("ensureCitySpace", () => {
       [older, "saved"],
       [newer, "saved"],
     ]);
+  });
+
+  it("files the missing saves into a space whose members are too large to read at once", async () => {
+    const { base, t, save, userId } = await setup({ transactionLimits: true });
+    const porto = await save(userId, { title: "p", cities: ["Porto"] });
+    const older = await save(userId, { title: "a", cities: ["Lisbon"] });
+    const filed = await save(userId, { title: "f", cities: ["Lisbon"] });
+    const newer = await save(userId, { title: "c", cities: ["Lisbon"] });
+    const intents = [
+      { kind: "open_url" as const, label: "Open", value: "x".repeat(900_000) },
+    ];
+    const spaceId = await base.run(async (ctx) => {
+      const id = await ctx.db.insert("spaces", {
+        userId,
+        name: "Lisbon",
+        dynamic: false,
+        savedCount: 21,
+        suggestedCount: 0,
+        previewItemIds: [filed],
+        suggestedPreviewItemIds: [],
+      });
+      await ctx.db.insert("spaceItems", {
+        userId,
+        spaceId: id,
+        itemId: filed,
+        status: "saved",
+      });
+      return id;
+    });
+    for (let i = 0; i < 20; i += 1) {
+      await base.run((ctx) =>
+        ctx.db.insert("spaceItems", {
+          userId,
+          spaceId,
+          itemId: porto,
+          status: "saved",
+          intents,
+        }),
+      );
+    }
+
+    expect(
+      await t.mutation(api.spaces.ensureCitySpace, { city: "Lisbon" }),
+    ).toBe(spaceId);
+    const statuses = [];
+    for (const itemId of [filed, older, newer]) {
+      const joins = await base.run((ctx) =>
+        ctx.db
+          .query("spaceItems")
+          .withIndex("by_item_and_space", (q) =>
+            q.eq("itemId", itemId).eq("spaceId", spaceId),
+          )
+          .collect(),
+      );
+      statuses.push(joins.map((join) => join.status));
+    }
+    expect(statuses).toEqual([["saved"], ["saved"], ["saved"]]);
   });
 
   it("refuses a non-Pro caller", async () => {
