@@ -25,7 +25,7 @@ struct LisbonSignInHero: View {
       VStack(alignment: .leading, spacing: 5) {
         Capsule().fill(bezel).frame(width: 64, height: 18)
           .frame(maxWidth: .infinity).padding(.bottom, 6)
-        Text(copy("onboarding.sceneLisbon")).font(.custom("Satoshi-Bold", size: 22))
+        Text(copy("onboarding.sceneLisbon")).font(.system(size: 22, weight: .bold))
         Text(copy("onboarding.sceneSpaceMeta")).font(.caption2).foregroundStyle(palette.muted)
         route.frame(height: 120)
         HStack(spacing: 6) {
@@ -36,12 +36,12 @@ struct LisbonSignInHero: View {
           Text(copy("signInScene.fromReels")).font(.caption2).foregroundStyle(palette.muted)
         }
         .padding(.vertical, 4)
-        Text(copy("signInScene.dateTitle")).font(.custom("Satoshi-Bold", size: 15))
+        Text(copy("signInScene.dateTitle")).font(.system(size: 15, weight: .bold))
         ForEach(Array(zip(["signInScene.sunset", "signInScene.dinner", "signInScene.dessert"],
           ["onboarding.sceneMiradouro", "onboarding.sceneTimeOut", "onboarding.scenePasteis"])), id: \.0) { slot, stop in
           HStack {
-            Text(copy(slot)).font(.custom("Satoshi-Bold", size: 11))
-            Text(copy(stop)).font(.custom("Satoshi-Regular", size: 12))
+            Text(copy(slot)).font(.system(size: 11, weight: .bold))
+            Text(copy(stop)).font(.system(size: 12, weight: .regular))
           }
         }
       }
@@ -114,7 +114,7 @@ struct OnboardingOpener: View {
         Text("shelvr").font(.custom("CrimsonProRoman-Regular", size: 32, relativeTo: .largeTitle))
       }.foregroundStyle(palette.foreground).accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
       Text(copy("opener.tagline")).font(.subheadline)
-        .foregroundStyle(palette.muted).multilineTextAlignment(.center).frame(maxWidth: 285)
+        .foregroundStyle(palette.muted).multilineTextAlignment(.center).frame(maxWidth: .infinity)
       GeometryReader { bounds in
         let stride = bounds.size.width * 0.68
         let phoneWidth = min(bounds.size.width * 0.64, bounds.size.height * 0.98 * 236 / 490)
@@ -123,16 +123,20 @@ struct OnboardingOpener: View {
             HStack(spacing: 0) {
               ForEach(-1...photos.count, id: \.self) { slot in
                 let i = (slot + photos.count) % photos.count
+                let shape = RoundedRectangle(cornerRadius: phoneWidth * 0.13, style: .continuous)
                 FirstRunPicture(name: photos[i], ext: "webp").scaledToFill()
-                  .frame(width: max(1, phoneWidth - 8), height: max(1, phoneWidth * 490 / 236 - 8))
-                  .clipShape(.rect(cornerRadius: phoneWidth * 0.15)).padding(4)
-                  .background(Color(white: 0.12), in: .rect(cornerRadius: phoneWidth * 0.17))
+                  .frame(width: phoneWidth, height: phoneWidth * 490 / 236)
+                  .clipShape(shape)
+                  .overlay { shape.strokeBorder(palette.frame, lineWidth: 3) }
+                  .shadow(color: palette.shadow.opacity(0.25), radius: 12, y: 8)
                   .frame(width: stride, height: bounds.size.height)
                   .scrollTransition(.interactive, axis: .horizontal) { card, phase in
-                    card.opacity(1 - abs(phase.value) * 0.84)
-                      .scaleEffect(1 - abs(phase.value) * 0.04)
-                      .rotation3DEffect(.degrees(phase.value * 16), axis: (x: 0, y: 1, z: 0))
+                    card.rotationEffect(.degrees(phase.value * 9), anchor: .bottom)
+                      .scaleEffect(1 - abs(phase.value) * 0.12)
+                      .offset(x: -phase.value * 0.42 * stride)
+                      .opacity(1 - abs(phase.value) * 0.15)
                   }
+                  .zIndex(slot == position ? 1 : 0)
                   .id(slot)
               }
             }.scrollTargetLayout()
@@ -161,10 +165,10 @@ struct OnboardingOpener: View {
           @unknown default: break
           }
         }
-      Text(captions[page]).font(.title2.bold()).multilineTextAlignment(.center)
+      Text(captions[page]).font(.title.bold()).multilineTextAlignment(.center).lineLimit(2)
       HStack(spacing: 5) {
         ForEach(photos.indices, id: \.self) { i in
-          Capsule().fill(i == page ? palette.primaryText : palette.muted.opacity(0.28))
+          Capsule().fill(i == page ? palette.foreground : palette.muted.opacity(0.28))
             .frame(width: i == page ? 14 : 5, height: 5)
         }
       }.accessibilityHidden(true)

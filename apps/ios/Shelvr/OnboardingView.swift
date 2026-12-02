@@ -143,8 +143,8 @@ struct OnboardingForm: View {
             Text(copy(progress.step == .ahaShare ? "common.share" : progress.step == .opener ? "opener.getStarted" :
               progress.step == .notifications ? "onboardingNotify.allow" : "common.continue"))
               .font(.headline.bold())
-              .frame(maxWidth: .infinity, minHeight: progress.step == .opener ? 52 : 56).foregroundStyle(palette.background)
-              .background(palette.foreground, in: Capsule())
+              .frame(maxWidth: .infinity, minHeight: progress.step == .opener ? 52 : 56).foregroundStyle(palette.onInk)
+              .background(palette.ink, in: Capsule())
           }
           .buttonStyle(FirstRunPillStyle())
           .disabled(busy || (progress.step == .goal && progress.goals.isEmpty) ||
