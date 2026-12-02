@@ -171,7 +171,7 @@ struct LibraryView: View {
       VStack(alignment: .leading, spacing: 10) {
         HStack {
           Text(copy("homePlaces.recents"))
-            .font(.title3.bold())
+            .font(.display(22, relativeTo: .title3))
             .accessibilityAddTraits(.isHeader)
           Spacer()
           if let all = AppLink("/saves") {
@@ -251,7 +251,8 @@ struct LibraryView: View {
             LibraryCoverStack(urls: covers, ring: palette.frame)
           }
           Text(copy(title))
-            .font(prominent ? .headline.bold() : .subheadline.bold())
+            .font(prominent ? .display(18, relativeTo: .headline) : .display(16, relativeTo: .subheadline))
+            .lineLimit(dynamicType.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.7)
             .multilineTextAlignment(.leading)
         }
         .frame(maxWidth: .infinity, minHeight: prominent ? 76 : 52, alignment: .leading)

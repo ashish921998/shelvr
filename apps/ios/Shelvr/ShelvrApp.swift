@@ -15,7 +15,8 @@ struct ShelvrApp: App {
       let base = UIFont.preferredFont(forTextStyle: style).fontDescriptor
       return UIFont(descriptor: base.withDesign(.rounded)?.withSymbolicTraits(traits) ?? base, size: 0)
     }
-    UINavigationBar.appearance().largeTitleTextAttributes = [.font: rounded(.largeTitle, .traitBold)]
+    let display = UIFont(name: UIFont.displayName, size: 34).map { UIFontMetrics(forTextStyle: .largeTitle).scaledFont(for: $0) }
+    UINavigationBar.appearance().largeTitleTextAttributes = [.font: display ?? rounded(.largeTitle, .traitBold)]
     UINavigationBar.appearance().titleTextAttributes = [.font: rounded(.headline, [])]
   }
 
