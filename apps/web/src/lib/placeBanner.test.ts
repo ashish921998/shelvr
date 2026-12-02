@@ -32,6 +32,20 @@ describe("the place banner script", () => {
     );
   });
 
+  it("reads the same key the banner stores when it is closed", () => {
+    const keys: string[] = [];
+    stubStorage({
+      getItem: (key) => {
+        keys.push(key);
+        return null;
+      },
+    });
+
+    runScript();
+
+    expect(keys).toEqual([PLACE_BANNER_DISMISSED_KEY]);
+  });
+
   it("leaves the banner showing for a first visit", () => {
     stubStorage({ getItem: () => null });
 
