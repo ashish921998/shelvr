@@ -60,7 +60,6 @@ struct HomeChromePalette {
   let background, frame, surface, foreground, muted, primaryText, border, ink, onInk: Color
   let stampInks: [Color]
   let shadow = Color(rgb: 0x2b2418)
-  let onAccent = Color(rgb: 0x1e1b16)
 
   init(_ scheme: ColorScheme, appearance: String) {
     let neutralDark = scheme == .dark && appearance == "neutralDark"
