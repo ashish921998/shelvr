@@ -795,6 +795,80 @@ describe("the passport", () => {
     expect(listed.at(-1)?.cover).toBeNull();
   });
 
+  it("lists only the newest 500 stamps, and badges the same ones", async () => {
+    const { t, userId } = await passportSetup();
+    await t.run(async (ctx) => {
+      for (let i = 1; i <= 501; i++) {
+        await ctx.db.insert("placeVisits", {
+          userId,
+          key: placeKey(`Place ${i}`),
+          name: `Place ${i}`,
+          visitedAt: i,
+        });
+      }
+    });
+    const listed = await t.query(api.placeVisits.listPassportStamps, {});
+    expect(listed).toHaveLength(500);
+    expect(listed[0]).toEqual({
+      key: placeKey("Place 501"),
+      name: "Place 501",
+      visitedAt: 501,
+      cover: null,
+    });
+    expect(listed.at(-1)?.name).toBe("Place 2");
+    expect(await t.query(api.placeVisits.listBadgeStamps, {})).toHaveLength(
+      500,
+    );
+  });
+
+  it("gives each stamp its own save's cover, stored, linked or none", async () => {
+    const { t, userId, itemId } = await passportSetup();
+    const { photo, note, photoUrl } = await t.run(async (ctx) => {
+      const storageId = await ctx.storage.store(new Blob(["photo"]));
+      const photo = await ctx.db.insert("items", {
+        userId,
+        type: "image",
+        status: "ready",
+        title: "Photo",
+        tags: [],
+        searchText: "",
+        storageId,
+        heroImageUrl: "https://example.com/not-this.jpg",
+      });
+      const note = await ctx.db.insert("items", {
+        userId,
+        type: "note",
+        status: "ready",
+        title: "Note",
+        tags: [],
+        searchText: "",
+      });
+      return { photo, note, photoUrl: await ctx.storage.getUrl(storageId) };
+    });
+    await t.run(async (ctx) => {
+      for (const [name, saved, visitedAt] of [
+        ["Tigre", itemId, 3],
+        ["Photo Spot", photo, 2],
+        ["Note Spot", note, 1],
+      ] as const) {
+        await ctx.db.insert("placeVisits", {
+          userId,
+          key: placeKey(name),
+          name,
+          itemId: saved,
+          visitedAt,
+        });
+      }
+    });
+    expect(photoUrl).toEqual(expect.any(String));
+    const listed = await t.query(api.placeVisits.listPassportStamps, {});
+    expect(listed.map(({ name, cover }) => [name, cover])).toEqual([
+      ["Tigre", "https://example.com/tigre.jpg"],
+      ["Photo Spot", photoUrl],
+      ["Note Spot", null],
+    ]);
+  });
+
   it("backfills the pin and country of a mark made before the Passport", async () => {
     const lookups = await withMaps();
     const { t, userId, itemId, stamps } = await passportSetup();

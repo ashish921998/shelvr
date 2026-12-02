@@ -163,6 +163,34 @@ describe("cityCompletion", () => {
     expect(await rings()).toEqual([{ city: "Lisbon", stamped: 1, total: 1 }]);
   });
 
+  it("ticks a place marked before the newest 500 marks, without dating its city", async () => {
+    const { t, userId, save, stamp, rings } = await setup();
+    const bolhao = { name: "Bolhão", lat: 41.148, lng: -8.606 };
+    const porto = await save(["Porto"], [MAJESTIC, bolhao]);
+    const lisbon = await save(["Lisbon"], [TIGRE]);
+    await stamp(porto, MAJESTIC);
+    vi.advanceTimersByTime(60_000);
+    await stamp(lisbon, TIGRE);
+    expect(await rings()).toEqual([
+      { city: "Lisbon", stamped: 1, total: 1 },
+      { city: "Porto", stamped: 1, total: 2 },
+    ]);
+    await t.run(async (ctx) => {
+      for (let i = 1; i <= 500; i++) {
+        await ctx.db.insert("placeVisits", {
+          userId,
+          key: `elsewhere ${i}`,
+          name: `Elsewhere ${i}`,
+          visitedAt: Date.now() + i,
+        });
+      }
+    });
+    expect(await rings()).toEqual([
+      { city: "Porto", stamped: 1, total: 2 },
+      { city: "Lisbon", stamped: 1, total: 1 },
+    ]);
+  });
+
   it("agrees with the city page's progress for the same saves", async () => {
     const { t, userId, save, stamp, rings } = await setup();
     const both = await save(

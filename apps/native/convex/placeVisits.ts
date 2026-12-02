@@ -622,6 +622,7 @@ export const listVisits = authedQuery({
 
 const MAX_PASSPORT_STAMPS = 500;
 const PASSPORT_SAVE_BYTES = 4 * 1024 * 1024;
+const SAVE_READ_BATCH = 50;
 const MAX_UNSTAMPED_PLACES = 200;
 const COUNTRY_SPACING_MS = 1_000;
 const COUNTRY_RETRY_MS = 60_000;
@@ -901,25 +902,75 @@ type StampRow = Omit<PassportStamp, "cover" | "itemId"> & {
   appleId?: string;
 };
 
+type StampSaves = Map<Id<"items">, Doc<"items"> | null>;
+
+function storedStamp(row: Doc<"placeVisits">): boolean {
+  return (
+    row.spots !== undefined &&
+    stampPlacesFor(row.stampPlaces, row.spots).every(
+      (place) => place?.city !== undefined,
+    )
+  );
+}
+
+function stampSaveIds(
+  rows: readonly Doc<"placeVisits">[],
+  lazySaves: boolean,
+): Id<"items">[] {
+  const ids = new Set<Id<"items">>();
+  for (const row of rows) {
+    if (row.itemId === undefined) continue;
+    if (lazySaves && storedStamp(row)) continue;
+    ids.add(row.itemId);
+  }
+  return [...ids];
+}
+
+async function stampSaves(
+  ctx: QueryCtx,
+  userId: string,
+  ids: readonly Id<"items">[],
+  readSaves: readonly Doc<"items">[],
+): Promise<StampSaves> {
+  const known = new Map(readSaves.map((save) => [save._id, save]));
+  const saves: StampSaves = new Map();
+  let bytes = 0;
+  for (
+    let start = 0;
+    start < ids.length && bytes < PASSPORT_SAVE_BYTES;
+    start += SAVE_READ_BATCH
+  ) {
+    const batch = ids.slice(start, start + SAVE_READ_BATCH);
+    const docs = await Promise.all(
+      batch.map((id) => known.get(id) ?? ownedSave(ctx, userId, id)),
+    );
+    for (const [index, owned] of docs.entries()) {
+      if (bytes >= PASSPORT_SAVE_BYTES) break;
+      bytes += approximateDocBytes(owned);
+      saves.set(batch[index], owned);
+    }
+  }
+  return saves;
+}
+
 async function stampRows(
   ctx: QueryCtx,
   userId: string,
-  readSaves: readonly Doc<"items">[] = [],
-): Promise<{
-  stamps: StampRow[];
-  saves: Map<Id<"items">, Doc<"items"> | null>;
-}> {
-  const rows = (await visitRows(ctx, userId)).slice(0, MAX_PASSPORT_STAMPS);
-  const known = new Map(readSaves.map((save) => [save._id, save]));
-  const saves = new Map<Id<"items">, Doc<"items"> | null>();
-  let bytes = 0;
-  for (const { itemId } of rows) {
-    if (itemId === undefined || saves.has(itemId)) continue;
-    if (bytes >= PASSPORT_SAVE_BYTES) break;
-    const owned = known.get(itemId) ?? (await ownedSave(ctx, userId, itemId));
-    bytes += approximateDocBytes(owned);
-    saves.set(itemId, owned);
-  }
+  options: {
+    readSaves?: readonly Doc<"items">[];
+    rows?: readonly Doc<"placeVisits">[];
+    lazySaves?: boolean;
+  } = {},
+): Promise<{ stamps: StampRow[]; saves: StampSaves }> {
+  const rows = (
+    options.rows ?? (await visitRows(ctx, userId, MAX_PASSPORT_STAMPS))
+  ).slice(0, MAX_PASSPORT_STAMPS);
+  const saves = await stampSaves(
+    ctx,
+    userId,
+    stampSaveIds(rows, options.lazySaves === true),
+    options.readSaves ?? [],
+  );
   const stamps: StampRow[] = [];
   for (const row of rows) {
     const owned =
@@ -963,8 +1014,12 @@ async function stampRows(
 export async function passportPlaces(
   ctx: QueryCtx,
   userId: string,
+  readSaves: readonly Doc<"items">[] = [],
 ): Promise<PassportPlace[]> {
-  const { stamps } = await stampRows(ctx, userId);
+  const { stamps } = await stampRows(ctx, userId, {
+    readSaves,
+    lazySaves: true,
+  });
   return stamps.map(({ name, city: raw, lat, lng, countryCode }) => {
     const cities = normalizeCities(raw ? [raw] : []);
     const city = cities.at(0);
@@ -979,10 +1034,13 @@ export async function passportPlaces(
 
 async function stampsWithCovers(ctx: QueryCtx, userId: string) {
   const { stamps, saves } = await stampRows(ctx, userId);
-  const covers = new Map<Id<"items">, string | null>();
-  for (const [itemId, owned] of saves) {
-    covers.set(itemId, await coverOf(ctx, owned));
-  }
+  const entries = [...saves];
+  const urls = await Promise.all(
+    entries.map(([, owned]) => coverOf(ctx, owned)),
+  );
+  const covers = new Map(
+    entries.map(([itemId], index) => [itemId, urls[index]] as const),
+  );
   return stamps.map(({ appleId: _appleId, ...stamp }) => ({
     ...stamp,
     cover:
@@ -1052,10 +1110,7 @@ export const passportTogether = authedQuery({
   args: {},
   returns: v.number(),
   handler: async (ctx) => {
-    const rows = (await visitRows(ctx, ctx.userId)).slice(
-      0,
-      MAX_PASSPORT_STAMPS,
-    );
+    const rows = await visitRows(ctx, ctx.userId, MAX_PASSPORT_STAMPS);
     const places = new Map<
       Id<"sharedListPlaces">,
       Doc<"sharedListPlaces"> | null
@@ -1247,11 +1302,18 @@ export const cityCompletion = authedQuery({
     const { userId } = ctx;
     const saves = await rawReadySavesNewestFirst(ctx, userId);
     const removals = await userRemovals(ctx, userId);
-    const { stamps } = await stampRows(ctx, userId, saves);
+    const rows = await visitRows(ctx, userId);
+    const { stamps, saves: visitSaves } = await stampRows(ctx, userId, {
+      readSaves: saves,
+      rows,
+    });
+    const owned = [...visitSaves.values()].filter(
+      (save): save is Doc<"items"> => save !== null,
+    );
     return completionByCity({
       saves: saves.map((item) => visibleCitySave(item, removals)),
       stamps,
-      visits: await userVisits(ctx, userId, saves),
+      visits: await userVisits(ctx, userId, [...saves, ...owned], rows),
       savesPerCity: CITY_ITEMS_MAX,
     });
   },

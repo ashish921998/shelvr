@@ -289,6 +289,225 @@ describe("the public passport", () => {
   });
 });
 
+describe("a shared passport's places", () => {
+  type Pin = Spot & { name: string; city?: string };
+  type StampPlace = {
+    lat: number;
+    lng: number;
+    city?: string;
+    countryCode?: string;
+  };
+
+  async function saveWith(
+    backend: TestBackend,
+    userId: Id<"users">,
+    fields: {
+      cities: string[];
+      placePins: Pin[];
+      status?: "ready" | "failed";
+      searchText?: string;
+    },
+  ) {
+    return await backend.run((ctx) =>
+      ctx.db.insert("items", {
+        userId,
+        type: "link",
+        status: fields.status ?? "ready",
+        title: "Saved",
+        tags: [],
+        searchText: fields.searchText ?? "",
+        cities: fields.cities,
+        places: fields.placePins.map((pin) => pin.name),
+        placePins: fields.placePins,
+        heroImageUrl: "https://example.com/cover.jpg",
+      }),
+    );
+  }
+
+  async function markRow(
+    backend: TestBackend,
+    userId: Id<"users">,
+    row: {
+      name: string;
+      visitedAt: number;
+      itemId?: Id<"items">;
+      spots?: Spot[];
+      stampPlaces?: StampPlace[];
+    },
+  ) {
+    await backend.run((ctx) =>
+      ctx.db.insert("placeVisits", {
+        userId,
+        key: placeKey(row.name),
+        ...row,
+      }),
+    );
+  }
+
+  const TIGRE = { lat: 38.71, lng: -9.14 };
+  const BLEND = { lat: 38.72, lng: -9.15 };
+  const FARO = { lat: 37.02, lng: -7.93 };
+
+  it("takes a stamp's stored city first, and an old mark's spot and city from the save it shares", async () => {
+    const backend = newConvexTest();
+    const maya = await person(backend, "Maya Shah");
+    const lisbon = await saveWith(backend, maya.userId, {
+      cities: ["Lisbon"],
+      placePins: [
+        { name: "Tigre", ...TIGRE, city: "Sintra" },
+        { name: "Blend", ...BLEND },
+      ],
+    });
+    const porto = await saveWith(backend, maya.userId, {
+      cities: ["Porto"],
+      placePins: [{ name: "Majestic", ...PORTO_BRANCH }],
+    });
+    const gone = await saveWith(backend, maya.userId, {
+      cities: ["Faro"],
+      placePins: [],
+    });
+    await backend.run((ctx) => ctx.db.delete(gone));
+    await markRow(backend, maya.userId, {
+      name: "Tigre",
+      visitedAt: 5,
+      itemId: lisbon,
+      spots: [TIGRE],
+      stampPlaces: [{ ...TIGRE, city: "Lisbon", countryCode: "PT" }],
+    });
+    await markRow(backend, maya.userId, {
+      name: "Blend",
+      visitedAt: 4,
+      itemId: lisbon,
+    });
+    await markRow(backend, maya.userId, {
+      name: "Majestic",
+      visitedAt: 3,
+      itemId: porto,
+      spots: [PORTO_BRANCH],
+      stampPlaces: [PORTO_BRANCH],
+    });
+    await markRow(backend, maya.userId, {
+      name: "Ghost",
+      visitedAt: 2,
+      itemId: gone,
+      spots: [FARO],
+      stampPlaces: [{ ...FARO, city: "Faro" }],
+    });
+    await markRow(backend, maya.userId, {
+      name: "Ghost Bar",
+      visitedAt: 1,
+      itemId: gone,
+    });
+    const token = await maya.t.mutation(api.passportShares.sharePassport, {});
+
+    expect(
+      await backend.query(api.passportShares.passportPreview, { token }),
+    ).toEqual({
+      ownerName: "Maya",
+      places: 5,
+      cities: 3,
+      countries: 1,
+      byCity: [
+        { city: "Lisbon", names: ["Tigre", "Blend"] },
+        { city: "Porto", names: ["Majestic"] },
+        { city: "Faro", names: ["Ghost"] },
+        { names: ["Ghost Bar"] },
+      ],
+    });
+  });
+
+  it("compares with the viewer's old marks read from raw saves, ready or not", async () => {
+    const backend = newConvexTest();
+    const maya = await sharedMaya(backend);
+    const sam = await person(backend, "Sam");
+    const porto = await saveWith(backend, sam.userId, {
+      cities: ["Porto"],
+      placePins: [{ name: "Majestic", ...PORTO_BRANCH }],
+    });
+    await backend.run((ctx) =>
+      ctx.db.insert("placeRemovals", {
+        userId: sam.userId,
+        name: "Majestic",
+        city: "Porto",
+        ...PORTO_BRANCH,
+      }),
+    );
+    const failed = await saveWith(backend, sam.userId, {
+      cities: ["Lisbon"],
+      placePins: [{ name: "Bar Alto", ...LISBON_BAR }],
+      status: "failed",
+    });
+    await markRow(backend, sam.userId, {
+      name: "Majestic",
+      visitedAt: 2,
+      itemId: porto,
+    });
+    await markRow(backend, sam.userId, {
+      name: "Bar Alto",
+      visitedAt: 1,
+      itemId: failed,
+    });
+
+    expect(
+      await sam.t.query(api.passportShares.comparePassport, {
+        token: maya.token,
+      }),
+    ).toEqual({
+      ownerName: "Maya",
+      both: [
+        { name: "Majestic", city: "Porto" },
+        { name: "Bar Alto", city: "Lisbon" },
+      ],
+      onlyThem: [{ name: "Café Secreto", city: "Lisbon" }],
+      onlyYou: [],
+      toSave: 1,
+    });
+  });
+
+  it("finds an old mark's city behind saves too large to read, while the owner's own list keeps the limit", async () => {
+    const backend = newConvexTest();
+    const maya = await person(backend, "Maya Shah");
+    for (let i = 0; i < 50; i++) {
+      const spot = { lat: 38 + i / 100, lng: -9 };
+      const itemId = await saveWith(backend, maya.userId, {
+        cities: ["Lisbon"],
+        placePins: [{ name: `Place ${i}`, ...spot }],
+        searchText: "x".repeat(100_000),
+      });
+      await markRow(backend, maya.userId, {
+        name: `Place ${i}`,
+        visitedAt: 100 - i,
+        itemId,
+        spots: [spot],
+        stampPlaces: [{ ...spot, city: "Lisbon", countryCode: "PT" }],
+      });
+    }
+    const porto = await saveWith(backend, maya.userId, {
+      cities: ["Porto"],
+      placePins: [{ name: "Majestic", ...PORTO_BRANCH }],
+    });
+    await markRow(backend, maya.userId, {
+      name: "Majestic",
+      visitedAt: 1,
+      itemId: porto,
+    });
+    const token = await maya.t.mutation(api.passportShares.sharePassport, {});
+
+    const preview = await backend.query(api.passportShares.passportPreview, {
+      token,
+    });
+    expect(preview?.places).toBe(51);
+    expect(preview?.byCity.at(-1)).toEqual({
+      city: "Porto",
+      names: ["Majestic"],
+    });
+    const own = await maya.t.query(api.placeVisits.listPassportStamps, {});
+    expect(own).toHaveLength(51);
+    expect(own.at(-1)).toMatchObject({ name: "Majestic", cover: null });
+    expect(own.at(-1)?.city).toBeUndefined();
+  });
+});
+
 describe("comparePassport", () => {
   it("splits places into both, only them and only you, by key, city and branch", async () => {
     const backend = newConvexTest();
