@@ -136,7 +136,7 @@ struct SignedInView: View {
             self.savedLink = nil
           }
           .padding(.horizontal, 20)
-          .padding(.bottom, tab == .map ? 100 : 12)
+          .padding(.bottom, (tab == .map ? 100 : 12) + (showHomeActions ? barHeight : 0))
         }
       }
       .navigationTitle(copy(tab == .map ? "navigation.map" : "navigation.library"))
