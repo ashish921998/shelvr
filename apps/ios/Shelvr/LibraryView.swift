@@ -48,10 +48,16 @@ struct LibraryView: View {
     return cursors
   }
 
+  private var palette: HomeChromePalette { HomeChromePalette(scheme, appearance: appearance) }
+
   var body: some View {
     Group {
       if screen == .home { libraryHome }
-      else { List { libraryRows } }
+      else {
+        List { libraryRows }
+          .scrollContentBackground(.hidden)
+          .background(palette.background.ignoresSafeArea())
+      }
     }
     .onChange(of: searchSeed, initial: true) { _, seed in
       if let seed, searchSeed == seed {
@@ -216,6 +222,7 @@ struct LibraryView: View {
           ForEach(saves) { save in
             if let link = AppLink("/item/" + save.id + "?from=home") {
               NavigationLink(value: link) { LibrarySaveRow(save: save) }
+                .listRowBackground(palette.frame)
             }
           }
         }
