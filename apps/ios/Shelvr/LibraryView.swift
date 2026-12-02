@@ -9,12 +9,12 @@ struct LibraryView: View {
   }
   let screen: Screen
   @Binding var searchSeed: SearchSeed?
-  @Binding var search: String
+  let searchFocusChanged: (Bool) -> Void
 
-  init(screen: Screen, searchSeed: Binding<SearchSeed?> = .constant(nil), search: Binding<String> = .constant("")) {
+  init(screen: Screen, searchSeed: Binding<SearchSeed?> = .constant(nil), searchFocusChanged: @escaping (Bool) -> Void = { _ in }) {
     self.screen = screen
     _searchSeed = searchSeed
-    _search = search
+    self.searchFocusChanged = searchFocusChanged
   }
 
   @Environment(Backend.self) private var backend
@@ -26,8 +26,10 @@ struct LibraryView: View {
   @State private var requested = 1
   @State private var failures: Set<Int> = []
   @State private var attempt = 0
+  @State private var search = ""
   @State private var searchState = LibrarySearchState.loading
   @State private var searchAttempt = 0
+  @FocusState private var searchFocused: Bool
   private struct SearchRequest: Equatable { let query: String; let attempt: Int }
   private var searchQuery: String { search.trimmingCharacters(in: .whitespacesAndNewlines) }
   @State private var unplacedID: String?
@@ -102,6 +104,21 @@ struct LibraryView: View {
     let palette = HomeChromePalette(scheme, appearance: appearance)
     return ScrollView {
       LazyVStack(alignment: .leading, spacing: 18) {
+        HStack(spacing: 8) {
+          Image(systemName: "magnifyingglass").foregroundStyle(palette.muted).accessibilityHidden(true)
+          TextField(copy("search.placeholder"), text: $search)
+            .textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.search)
+            .focused($searchFocused).onSubmit { searchFocused = false }
+            .font(.body)
+          if !search.isEmpty {
+            Button { search = "" } label: {
+              Image(systemName: "xmark.circle.fill").frame(width: 44, height: 44)
+            }.accessibilityLabel(copy("search.clear"))
+          }
+        }
+        .padding(.leading, 16).padding(.trailing, 6).frame(minHeight: 52)
+        .background(palette.frame, in: Capsule())
+
         if searchQuery.isEmpty { homeSections(palette) }
         else {
           LibrarySearchResults(query: searchQuery, state: searchState, palette: palette) {
@@ -116,6 +133,8 @@ struct LibraryView: View {
     .background(palette.background.ignoresSafeArea())
     .scrollDismissesKeyboard(.interactively)
     .buttonStyle(HomeChromePressStyle())
+    .onChange(of: searchFocused, initial: true) { searchFocusChanged(searchFocused) }
+    .onDisappear { searchFocusChanged(false) }
   }
 
   @ViewBuilder private func homeSections(_ palette: HomeChromePalette) -> some View {
