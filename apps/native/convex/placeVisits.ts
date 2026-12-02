@@ -917,12 +917,13 @@ function stampSaveIds(
   rows: readonly Doc<"placeVisits">[],
   lazySaves: boolean,
 ): Id<"items">[] {
+  const needed = new Set<Id<"items">>();
+  for (const row of rows)
+    if (row.itemId !== undefined && !(lazySaves && storedStamp(row)))
+      needed.add(row.itemId);
   const ids = new Set<Id<"items">>();
-  for (const row of rows) {
-    if (row.itemId === undefined) continue;
-    if (lazySaves && storedStamp(row)) continue;
-    ids.add(row.itemId);
-  }
+  for (const row of rows)
+    if (row.itemId !== undefined && needed.has(row.itemId)) ids.add(row.itemId);
   return [...ids];
 }
 

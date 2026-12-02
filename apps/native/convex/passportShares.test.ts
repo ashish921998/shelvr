@@ -506,6 +506,51 @@ describe("a shared passport's places", () => {
     expect(own.at(-1)).toMatchObject({ name: "Majestic", cover: null });
     expect(own.at(-1)?.city).toBeUndefined();
   });
+
+  it("still reads a save shared by an early stored stamp for an old mark past saves too large to read", async () => {
+    const backend = newConvexTest();
+    const maya = await person(backend, "Maya Shah");
+    const lisbon = await saveWith(backend, maya.userId, {
+      cities: ["Lisbon"],
+      placePins: [
+        { name: "Tigre", ...TIGRE },
+        { name: "Blend", ...BLEND },
+      ],
+    });
+    await markRow(backend, maya.userId, {
+      name: "Tigre",
+      visitedAt: 1000,
+      itemId: lisbon,
+      spots: [TIGRE],
+      stampPlaces: [{ ...TIGRE, city: "Lisbon", countryCode: "PT" }],
+    });
+    for (let i = 0; i < 50; i++) {
+      const spot = { lat: 41 + i / 100, lng: -8.6 };
+      const itemId = await saveWith(backend, maya.userId, {
+        cities: ["Porto"],
+        placePins: [{ name: `Big ${i}`, ...spot }],
+        searchText: "x".repeat(100_000),
+      });
+      await markRow(backend, maya.userId, {
+        name: `Big ${i}`,
+        visitedAt: 900 - i,
+        itemId,
+      });
+    }
+    await markRow(backend, maya.userId, {
+      name: "Blend",
+      visitedAt: 1,
+      itemId: lisbon,
+    });
+    const token = await maya.t.mutation(api.passportShares.sharePassport, {});
+
+    const preview = await backend.query(api.passportShares.passportPreview, {
+      token,
+    });
+    expect(
+      preview?.byCity.find((group) => group.city === "Lisbon")?.names,
+    ).toEqual(["Tigre", "Blend"]);
+  });
 });
 
 describe("comparePassport", () => {
