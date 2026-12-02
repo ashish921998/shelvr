@@ -7,7 +7,13 @@ extension Font {
 }
 
 extension UIFont {
-  static let displayName = "BricolageGrotesque-96ptExtraBold"
+  static let displayName = "BricolageGrotesque-DisplayBold"
+}
+
+extension View {
+  func displayFont(_ size: CGFloat, relativeTo style: Font.TextStyle) -> some View {
+    font(.display(size, relativeTo: style)).fontDesign(nil)
+  }
 }
 
 extension View {
