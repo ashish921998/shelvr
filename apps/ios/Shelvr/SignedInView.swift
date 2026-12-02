@@ -119,7 +119,7 @@ struct SignedInView: View {
       .toolbar {
         if showHomeActions {
           ToolbarItem(placement: .bottomBar) {
-            HStack(spacing: 0) {
+            HStack(spacing: 4) {
               homeAction(tab == .map ? "navigation.library" : "navigation.map",
                 symbol: tab == .map ? "books.vertical.fill" : "map.fill") {
                 tab = tab == .map ? .library : .map
@@ -127,6 +127,7 @@ struct SignedInView: View {
               homeAction("common.add", symbol: "plus", highlighted: true) { open("/add-spots") }
               homeAction("plan.goOut", symbol: "figure.walk", action: goOut)
             }
+            .padding(.horizontal, 12).padding(.vertical, 6)
             .foregroundStyle(.primary)
             .animation(.snappy(duration: 0.3), value: tab)
             .sensoryFeedback(.selection, trigger: tab)
