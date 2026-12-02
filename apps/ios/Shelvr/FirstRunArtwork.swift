@@ -113,7 +113,7 @@ struct OnboardingOpener: View {
         FirstRunPicture(name: "first-run-icon", ext: "png").frame(width: 25, height: 25).clipShape(.rect(cornerRadius: 6))
         Text("shelvr").font(.custom("CrimsonProRoman-Regular", size: 32, relativeTo: .largeTitle))
       }.foregroundStyle(palette.foreground).accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
-      Text(copy("opener.tagline")).font(.custom("Satoshi-Regular", size: 14, relativeTo: .subheadline))
+      Text(copy("opener.tagline")).font(.subheadline)
         .foregroundStyle(palette.muted).multilineTextAlignment(.center).frame(maxWidth: 285)
       GeometryReader { bounds in
         let stride = bounds.size.width * 0.68
@@ -161,7 +161,7 @@ struct OnboardingOpener: View {
           @unknown default: break
           }
         }
-      Text(captions[page]).font(.custom("Satoshi-Bold", size: 23, relativeTo: .title2)).multilineTextAlignment(.center)
+      Text(captions[page]).font(.title2.bold()).multilineTextAlignment(.center)
       HStack(spacing: 5) {
         ForEach(photos.indices, id: \.self) { i in
           Capsule().fill(i == page ? palette.primaryText : palette.muted.opacity(0.28))
@@ -198,7 +198,7 @@ struct PracticeShareGuide: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 18) {
       Text(copy(["aha.coachShare", "aha.coachMore", "aha.coachShelvr"][stage]))
-        .font(.custom("Satoshi-Bold", size: 24, relativeTo: .title2)).accessibilityAddTraits(.isHeader)
+        .font(.title2.bold()).accessibilityAddTraits(.isHeader)
       if stage == 2 {
         Text(copy("aha.sheetApps")).font(.title2.weight(.bold))
         Button(action: complete) {

@@ -30,9 +30,9 @@ struct HomeActionCard: View {
             in: RoundedRectangle(cornerRadius: 12))
           .accessibilityHidden(true)
         VStack(alignment: .leading, spacing: 3) {
-          Text(title).font(.custom("Satoshi-Bold", size: secondary ? 16 : 21, relativeTo: .headline))
+          Text(title).font(.headline.bold())
             .foregroundStyle(palette.foreground)
-          Text(detail).font(.custom("Satoshi-Regular", size: 14, relativeTo: .subheadline))
+          Text(detail).font(.subheadline)
             .foregroundStyle(palette.muted)
         }
         .fixedSize(horizontal: false, vertical: true)

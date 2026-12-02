@@ -201,7 +201,7 @@ struct SavedPlacesMap: View {
 
   private func cityTitle(_ city: String, palette: HomeChromePalette, showsMenu: Bool) -> some View {
     HStack(spacing: 6) {
-      Text(city).font(.custom("Satoshi-Bold", size: 30, relativeTo: .largeTitle))
+      Text(city).font(.largeTitle.bold())
         .tracking(-0.75).lineLimit(1).minimumScaleFactor(0.6)
         .layoutPriority(1)
       if showsMenu {
@@ -224,7 +224,7 @@ struct SavedPlacesMap: View {
       if !searching {
         if complete == false, scene.filters.went == .all, !errors.contains("discover") {
           Text(copy("map.discoverZoomHint"))
-            .font(.custom("Satoshi-Bold", size: 13, relativeTo: .footnote))
+            .font(.footnote.bold())
             .multilineTextAlignment(.center)
             .foregroundStyle(palette.foreground)
             .padding(.horizontal, 12).padding(.vertical, 7)
@@ -233,8 +233,8 @@ struct SavedPlacesMap: View {
             .padding(.horizontal, 20)
         } else if saved?.isEmpty == true, complete == true, discoverIsEmpty, errors.isEmpty {
           VStack(alignment: .leading) {
-            Text(copy("map.emptyTitle")).font(.custom("Satoshi-Bold", size: 16, relativeTo: .headline))
-            Text(copy("map.emptyBody")).font(.custom("Satoshi-Regular", size: 14, relativeTo: .subheadline))
+            Text(copy("map.emptyTitle")).font(.headline.bold())
+            Text(copy("map.emptyBody")).font(.subheadline)
           }
           .foregroundStyle(palette.foreground).padding()
           .frame(maxWidth: .infinity, alignment: .leading)
@@ -372,7 +372,7 @@ struct SavedPlacesMap: View {
         .shadow(color: palette.shadow.opacity(0.12), radius: 4, y: 2)
       }
     }
-    .font(.custom("Satoshi-Regular", size: 16, relativeTo: .body))
+    .font(.body)
     .foregroundStyle(palette.foreground)
     .buttonStyle(HomeChromePressStyle())
     .padding(.horizontal, 20)
@@ -494,7 +494,7 @@ struct SavedPlacesMap: View {
         .frame(width: 18)
         .accessibilityHidden(true)
       if let title {
-        Text(title).font(.custom("Satoshi-Bold", size: 13, relativeTo: .footnote))
+        Text(title).font(.footnote.bold())
           .fixedSize(horizontal: true, vertical: false)
       }
       if chevron {

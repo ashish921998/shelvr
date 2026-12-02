@@ -103,7 +103,7 @@ struct LibraryView: View {
           TextField(copy("search.placeholder"), text: $search)
             .textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.search)
             .focused($searchFocused).onSubmit { searchFocused = false }
-            .font(.custom("Satoshi-Regular", size: 16, relativeTo: .body))
+            .font(.body)
           if !search.isEmpty {
             Button { search = "" } label: {
               Image(systemName: "xmark.circle.fill").frame(width: 44, height: 44)
@@ -171,10 +171,10 @@ struct LibraryView: View {
     if !recents.isEmpty {
       VStack(alignment: .leading, spacing: 10) {
         Text(copy("homePlaces.recents"))
-          .font(.custom("Satoshi-Bold", size: 22, relativeTo: .title3))
+          .font(.title3.bold())
           .accessibilityAddTraits(.isHeader)
         ForEach(LibrarySave.days(recents), id: \.0) { day, saves in
-          Text(dayTitle(day)).font(.custom("Satoshi-Bold", size: 13, relativeTo: .footnote))
+          Text(dayTitle(day)).font(.footnote.bold())
             .foregroundStyle(palette.muted).accessibilityAddTraits(.isHeader)
           ForEach(saves) { save in
             if let link = AppLink("/item/" + save.id + "?from=home") {
@@ -239,7 +239,7 @@ struct LibraryView: View {
             .font(.system(size: prominent ? 22 : 17, weight: .medium))
             .foregroundStyle(palette.primaryText).accessibilityHidden(true)
           Text(copy(title))
-            .font(.custom("Satoshi-Bold", size: prominent ? 19 : 14, relativeTo: prominent ? .headline : .subheadline))
+            .font(prominent ? .headline.bold() : .subheadline.bold())
             .multilineTextAlignment(.leading)
         }
         .frame(maxWidth: .infinity, minHeight: prominent ? 76 : 52, alignment: .leading)
@@ -306,8 +306,8 @@ struct LibrarySaveRow: View {
       }
       VStack(alignment: .leading, spacing: featured ? 4 : nil) {
         Text(save.name(copy: copy)).lineLimit(2)
-          .font(featured ? .custom("Satoshi-Bold", size: 16, relativeTo: .body) : .body)
-        Text(subtitle).font(featured ? .custom("Satoshi-Regular", size: 13, relativeTo: .caption) : .caption)
+          .font(featured ? .body.bold() : .body)
+        Text(subtitle).font(featured ? .caption : .caption)
           .foregroundStyle(.secondary)
       }
     }

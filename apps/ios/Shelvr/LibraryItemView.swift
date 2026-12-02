@@ -36,7 +36,7 @@ struct LibraryItemView: View {
             }
             VStack(alignment: .leading, spacing: 6) {
               Text(save.name(copy: copy))
-                .font(.custom("Satoshi-Bold", size: 30, relativeTo: .title))
+                .font(.title.bold())
                 .accessibilityAddTraits(.isHeader)
               if let raw = save.url, let url = URL(string: raw),
                 ["http", "https"].contains(url.scheme?.lowercased() ?? ""), let host = url.host {
@@ -63,7 +63,7 @@ struct LibraryItemView: View {
                   if save.note == nil, let text = save.content, text != save.description { Text(text) }
                 }.textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
               } label: {
-                Text(copy("item.details")).font(.custom("Satoshi-Bold", size: 17, relativeTo: .headline))
+                Text(copy("item.details")).font(.headline.bold())
                   .frame(minHeight: 44)
               }
               .tint(palette.primaryText)
@@ -77,7 +77,7 @@ struct LibraryItemView: View {
             }
             if !message.isEmpty { Text(message).foregroundStyle(.secondary) }
           }
-          .font(.custom("Satoshi-Regular", size: 16, relativeTo: .body))
+          .font(.body)
           .foregroundStyle(palette.foreground)
           .frame(maxWidth: .infinity, alignment: .leading).padding(20)
         }
@@ -119,7 +119,7 @@ struct LibraryItemView: View {
       VStack(alignment: .leading, spacing: 0) {
         if !pins.isEmpty {
           Text(copy("passport.places"))
-            .font(.custom("Satoshi-Bold", size: 20, relativeTo: .title3))
+            .font(.title3.bold())
             .accessibilityAddTraits(.isHeader)
           ForEach(Array(pins.enumerated()), id: \.offset) { _, pin in
             HStack(spacing: 12) {
@@ -127,7 +127,7 @@ struct LibraryItemView: View {
                 .frame(width: 32, height: 32).background(palette.background, in: Circle())
                 .accessibilityHidden(true)
               VStack(alignment: .leading, spacing: 2) {
-                Text(pin.name).font(.custom("Satoshi-Bold", size: 16, relativeTo: .body))
+                Text(pin.name).font(.body.bold())
                 if let city = pin.city { Text(city).font(.subheadline).foregroundStyle(palette.muted) }
               }
             }.padding(.vertical, 8).accessibilityElement(children: .combine)
