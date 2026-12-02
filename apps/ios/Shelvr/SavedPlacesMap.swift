@@ -84,12 +84,9 @@ struct SavedPlacesMap: View {
       }
       .overlay(alignment: .bottomTrailing) {
         if !searching {
-          VStack(alignment: .trailing, spacing: 12) {
-            FloatingAddButton(label: copy("common.add")) { open("/add-spots") }
-            roundButton("location", label: copy("map.showMyLocation"), palette: palette) { location.locate() }
-              .buttonStyle(HomeChromePressStyle())
-              .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { locateFrame = $0 }
-          }
+          roundButton("location", label: copy("map.showMyLocation"), palette: palette) { location.locate() }
+            .buttonStyle(HomeChromePressStyle())
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { locateFrame = $0 }
             .padding(.trailing, 20)
             .padding(.bottom, bottomControlsHeight + 8)
         }

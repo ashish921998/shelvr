@@ -6,23 +6,14 @@ struct HomeChromePressStyle: ButtonStyle {
   }
 }
 
-struct FloatingAddButton: View {
-  let label: String
-  let action: () -> Void
-  @Environment(\.colorScheme) private var scheme
-  @AppStorage("swift.appearance") private var appearance = "system"
+struct HomeBarPressStyle: ButtonStyle {
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-  var body: some View {
-    let palette = HomeChromePalette(scheme, appearance: appearance)
-    Button(action: action) {
-      Image(systemName: "plus").font(.system(size: 22, weight: .semibold))
-        .foregroundStyle(palette.onInk)
-        .frame(width: 56, height: 56).background(palette.ink, in: Circle())
-        .shadow(color: palette.shadow.opacity(0.25), radius: 8, y: 4)
-        .contentShape(Circle())
-    }
-    .buttonStyle(HomeChromePressStyle())
-    .accessibilityLabel(label)
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label
+      .scaleEffect(configuration.isPressed && !reduceMotion ? 0.86 : 1)
+      .opacity(configuration.isPressed ? 0.7 : 1)
+      .animation(.spring(duration: 0.3, bounce: 0.45), value: configuration.isPressed)
   }
 }
 
