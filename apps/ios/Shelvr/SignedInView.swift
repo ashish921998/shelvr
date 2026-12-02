@@ -20,6 +20,7 @@ struct SignedInView: View {
   @State private var stampMessage: String?
   @State private var savedLink: AppLink?
   @State private var barHeight: CGFloat = 0
+  @State private var searchRequest = 0
 
   private enum HomeTab {
     case map, library
@@ -29,12 +30,12 @@ struct SignedInView: View {
     TabView(selection: $tab) {
       Tab(value: HomeTab.map) {
         SavedPlacesMap(open: open, cityInView: $mapCity, searchFocusChanged: { mapSearchFocused = $0 },
-          barHeight: showHomeActions ? barHeight : 0)
+          barHeight: showHomeActions ? barHeight : 0, searchRequest: searchRequest)
           .toolbar(.hidden, for: .tabBar)
           .safeAreaInset(edge: .bottom, spacing: 0) { homeBarSlot }
       }
       Tab(value: HomeTab.library) {
-        LibraryView(screen: .home, searchSeed: access.pro ? $librarySearchSeed : .constant(nil), searchFocusChanged: { librarySearchFocused = $0 })
+        LibraryView(screen: .home, searchSeed: access.pro ? $librarySearchSeed : .constant(nil), searchFocusChanged: { librarySearchFocused = $0 }, searchRequest: searchRequest)
           .toolbar(.hidden, for: .tabBar)
           .safeAreaInset(edge: .bottom, spacing: 0) { homeBarSlot }
       }
@@ -56,9 +57,18 @@ struct SignedInView: View {
     let palette = HomeChromePalette(scheme, appearance: appearance)
     let goOutTitle = copy("plan.goOut")
     let addTitle = copy("common.add")
+    let searchTitle = copy(tab == .map ? "map.searchPlaceholder" : "search.placeholder")
     return HStack(spacing: 4) {
       tabButton(.map, key: "navigation.map", symbol: "map", palette: palette)
       tabButton(.library, key: "navigation.library", symbol: "books.vertical", palette: palette)
+      Button { searchRequest += 1 } label: {
+        Image(systemName: "magnifyingglass")
+          .font(.body.weight(.medium))
+          .foregroundStyle(palette.foreground)
+          .frame(width: 44, height: 44)
+      }
+      .accessibilityLabel(searchTitle)
+      .accessibilityShowsLargeContentViewer { Label(searchTitle, systemImage: "magnifyingglass") }
       Button(action: goOut) {
         HStack(spacing: 6) {
           Image(systemName: "figure.walk")

@@ -8,6 +8,7 @@ struct SavedPlacesMap: View {
   @Binding var cityInView: String?
   let searchFocusChanged: (Bool) -> Void
   var barHeight: CGFloat = 0
+  var searchRequest = 0
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
   @Environment(\.colorScheme) private var scheme
@@ -97,6 +98,10 @@ struct SavedPlacesMap: View {
         if let fix = location.latestFix { moveCamera(.locate(fix.coordinate)) }
       }
       .onChange(of: focusedSearch) { _, focused in searchFocusChanged(focused) }
+      .onChange(of: searchRequest) {
+        searching = true
+        resultsOpen = true
+      }
       .onChange(of: saved != nil && (discoverResponse != nil || errors.contains("discover")), initial: true) { _, settled in
         guard settled, !reportedOpen, let saved else { return }
         reportedOpen = true
@@ -169,10 +174,6 @@ struct SavedPlacesMap: View {
             .tracking(0.5)
         }
         Spacer(minLength: 0)
-        roundButton("magnifyingglass", label: copy("map.searchPlaceholder"), palette: palette) {
-          searching = true
-          resultsOpen = true
-        }
       }
       .frame(minHeight: 50)
       retryControl(palette)
