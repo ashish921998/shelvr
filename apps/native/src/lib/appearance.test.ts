@@ -4,9 +4,11 @@ import {
   APPEARANCE_MODES,
   isAppearanceMode,
   isDarkThemeName,
+  readStoredAccent,
   readStoredAppearanceMode,
   resolveThemeName,
   sanitizeAppearanceMode,
+  writeStoredAccent,
   writeStoredAppearanceMode,
 } from "./appearance";
 
@@ -84,5 +86,15 @@ describe("stored appearance preference", () => {
   it("treats a corrupt stored value as system", () => {
     kv.set("appearance.mode", "brown-est");
     expect(readStoredAppearanceMode()).toBe("system");
+  });
+});
+
+describe("stored accent", () => {
+  it("defaults to classic, round-trips a written accent and ignores a corrupt one", () => {
+    expect(readStoredAccent()).toBe("classic");
+    writeStoredAccent("coral");
+    expect(readStoredAccent()).toBe("coral");
+    kv.set("appearance.accent", "neon");
+    expect(readStoredAccent()).toBe("classic");
   });
 });

@@ -5,35 +5,41 @@ import {
 } from "@/components/onboarding/parts";
 import { AppSymbolIcon } from "@/components/symbol";
 import {
-  APPEARANCE_LABELS,
-  resolveThemeName,
-  type AppearanceMode,
-  type AppThemeName,
-} from "@/lib/appearance";
-import { useAppearanceMode } from "@/lib/appearance-runtime";
+  ACCENT_LABELS,
+  ACCENTS,
+  withAccent,
+  type Accent,
+  type BaseThemeName,
+} from "@/lib/accent-colors";
+import { useAccent } from "@/lib/appearance-runtime";
 import { haptics } from "@/lib/haptics";
 import { t, useAppLocale } from "@/lib/i18n";
 import { appThemes } from "@/unistyles";
 import { ScrollView, Text, View } from "react-native";
 import { StyleSheet, useUnistyles } from "react-native-unistyles";
 
-const LOOK_MODES: readonly AppearanceMode[] = [
-  "light",
-  "darkWarm",
-  "darkNeutral",
-  "system",
-];
-
 const PIN_SPOTS = [
-  { left: "22%", top: "24%" },
-  { left: "58%", top: "16%" },
-  { left: "44%", top: "46%" },
+  { left: "20%", top: "22%" },
+  { left: "60%", top: "14%" },
+  { left: "42%", top: "44%" },
 ] as const;
 
-function PreviewHalf({ themeName }: { themeName: AppThemeName }) {
-  const colors = appThemes[themeName].colors;
+function baseTheme(themeName: string | undefined): BaseThemeName {
+  return themeName === "dark" || themeName === "darkNeutral"
+    ? themeName
+    : "light";
+}
+
+function AccentPreview({
+  accent,
+  base,
+}: {
+  accent: Accent;
+  base: BaseThemeName;
+}) {
+  const colors = withAccent(appThemes[base], accent, base).colors;
   return (
-    <View style={[styles.half, { backgroundColor: colors.surfaceMuted }]}>
+    <View style={[styles.preview, { backgroundColor: colors.surfaceMuted }]}>
       <View
         style={[
           styles.road,
@@ -59,72 +65,54 @@ function PreviewHalf({ themeName }: { themeName: AppThemeName }) {
         />
       ))}
       <View style={[styles.sheet, { backgroundColor: colors.surface }]}>
-        <View style={[styles.line, { backgroundColor: colors.foreground }]} />
-        <View
-          style={[
-            styles.line,
-            styles.lineShort,
-            { backgroundColor: colors.muted },
-          ]}
-        />
+        <View style={[styles.chip, { backgroundColor: colors.primarySoft }]}>
+          <View style={[styles.chipDot, { backgroundColor: colors.primary }]} />
+        </View>
+        <View style={[styles.button, { backgroundColor: colors.primary }]} />
       </View>
     </View>
   );
 }
 
-function LookPreview({ mode }: { mode: AppearanceMode }) {
-  if (mode === "system") {
-    return (
-      <View style={styles.preview}>
-        <PreviewHalf themeName="light" />
-        <PreviewHalf themeName="dark" />
-      </View>
-    );
-  }
-  return (
-    <View style={styles.preview}>
-      <PreviewHalf themeName={resolveThemeName(mode, "light")} />
-    </View>
-  );
-}
-
-function LookTile({
-  mode,
+function AccentTile({
+  accent,
+  base,
   selected,
   onPress,
 }: {
-  mode: AppearanceMode;
+  accent: Accent;
+  base: BaseThemeName;
   selected: boolean;
   onPress: () => void;
 }) {
   const { theme } = useUnistyles();
-  const label = t(APPEARANCE_LABELS[mode]);
+  const label = t(ACCENT_LABELS[accent]);
   return (
     <ScalePressable
       accessibilityRole="radio"
       accessibilityState={{ checked: selected }}
       accessibilityLabel={label}
-      testID={`look-${mode}`}
+      testID={`look-${accent}`}
       onPress={onPress}
       style={styles.tile}
     >
       <View style={[styles.frame, selected && styles.frameSelected]}>
-        <LookPreview mode={mode} />
+        <AccentPreview accent={accent} base={base} />
       </View>
       <View style={styles.caption}>
-        <Text style={styles.label} numberOfLines={1}>
-          {label}
-        </Text>
-        <View style={[styles.mark, selected && styles.markOn]}>
-          {selected ? (
+        {selected ? (
+          <View style={styles.mark}>
             <AppSymbolIcon
               name="checkmark"
-              size={10}
+              size={9}
               weight="bold"
               tintColor={theme.colors.onTint}
             />
-          ) : null}
-        </View>
+          </View>
+        ) : null}
+        <Text style={styles.label} numberOfLines={1}>
+          {label}
+        </Text>
       </View>
     </ScalePressable>
   );
@@ -132,7 +120,9 @@ function LookTile({
 
 export function LookStep({ onContinue }: { onContinue: () => void }) {
   useAppLocale();
-  const { mode, setMode } = useAppearanceMode();
+  const { rt } = useUnistyles();
+  const base = baseTheme(rt.themeName);
+  const { accent, setAccent } = useAccent();
   return (
     <View style={styles.wrap}>
       <ScrollView
@@ -145,14 +135,15 @@ export function LookStep({ onContinue }: { onContinue: () => void }) {
           body={t("onboardingLook.body")}
         />
         <View style={styles.grid}>
-          {LOOK_MODES.map((choice) => (
-            <LookTile
+          {ACCENTS.map((choice) => (
+            <AccentTile
               key={choice}
-              mode={choice}
-              selected={mode === choice}
+              accent={choice}
+              base={base}
+              selected={accent === choice}
               onPress={() => {
                 void haptics.selection();
-                setMode(choice);
+                setAccent(choice);
               }}
             />
           ))}
@@ -183,31 +174,26 @@ const styles = StyleSheet.create((theme) => ({
     flexDirection: "row",
     flexWrap: "wrap",
     justifyContent: "space-between",
-    rowGap: theme.gap(2),
+    rowGap: theme.gap(2.5),
   },
   tile: {
-    width: "48%",
+    width: "31%",
     gap: theme.gap(1),
   },
   frame: {
     borderRadius: theme.radius.lg,
     borderCurve: "continuous",
     borderWidth: 2,
-    borderColor: theme.colors.border,
+    borderColor: "transparent",
     padding: 3,
   },
   frameSelected: {
     borderColor: theme.colors.primary,
   },
   preview: {
-    aspectRatio: 0.82,
-    flexDirection: "row",
+    aspectRatio: 0.72,
     borderRadius: theme.radius.lg - 4,
     borderCurve: "continuous",
-    overflow: "hidden",
-  },
-  half: {
-    flex: 1,
     overflow: "hidden",
   },
   road: {
@@ -239,44 +225,45 @@ const styles = StyleSheet.create((theme) => ({
     left: 0,
     right: 0,
     bottom: 0,
-    height: "30%",
-    paddingHorizontal: theme.gap(1),
-    paddingTop: theme.gap(1),
+    height: "34%",
+    padding: theme.gap(0.75),
     gap: 6,
     borderTopLeftRadius: theme.radius.md,
     borderTopRightRadius: theme.radius.md,
   },
-  line: {
-    height: 6,
-    width: "70%",
-    borderRadius: 3,
+  chip: {
+    height: 12,
+    width: "55%",
+    borderRadius: 6,
+    justifyContent: "center",
+    paddingHorizontal: 4,
   },
-  lineShort: {
-    width: "45%",
+  chipDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
+  },
+  button: {
+    height: 14,
+    borderRadius: 7,
   },
   caption: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    gap: theme.gap(1),
-    paddingHorizontal: theme.gap(0.5),
+    justifyContent: "center",
+    gap: theme.gap(0.5),
   },
   label: {
-    ...theme.type.subheadLabel,
+    ...theme.type.label,
     flexShrink: 1,
     color: theme.colors.foreground,
   },
   mark: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    borderWidth: 1.5,
-    borderColor: theme.colors.border,
+    width: 16,
+    height: 16,
+    borderRadius: 8,
     alignItems: "center",
     justifyContent: "center",
-  },
-  markOn: {
-    borderColor: theme.colors.primary,
     backgroundColor: theme.colors.primary,
   },
 }));

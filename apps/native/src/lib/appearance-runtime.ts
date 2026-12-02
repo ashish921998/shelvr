@@ -1,7 +1,11 @@
 import { UnistylesRuntime } from "react-native-unistyles";
 import { Appearance } from "react-native";
+import { withAccent, type Accent } from "@/lib/accent-colors";
+import { appThemes } from "@/unistyles";
 import {
+  readStoredAccent,
   readStoredAppearanceMode,
+  writeStoredAccent,
   resolveThemeName,
   writeStoredAppearanceMode,
   type AppearanceMode,
@@ -35,4 +39,31 @@ export function useAppearanceMode(): {
   }, []);
 
   return { mode, setMode };
+}
+
+function setAccent(accent: Accent): void {
+  writeStoredAccent(accent);
+  UnistylesRuntime.updateTheme("light", () =>
+    withAccent(appThemes.light, accent, "light"),
+  );
+  UnistylesRuntime.updateTheme("dark", () =>
+    withAccent(appThemes.dark, accent, "dark"),
+  );
+  UnistylesRuntime.updateTheme("darkNeutral", () =>
+    withAccent(appThemes.darkNeutral, accent, "darkNeutral"),
+  );
+}
+
+export function useAccent(): {
+  accent: Accent;
+  setAccent: (accent: Accent) => void;
+} {
+  const [accent, setAccentState] = useState<Accent>(() => readStoredAccent());
+
+  const update = useCallback((next: Accent) => {
+    setAccentState(next);
+    setAccent(next);
+  }, []);
+
+  return { accent, setAccent: update };
 }

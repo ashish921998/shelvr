@@ -1,7 +1,9 @@
 import { StyleSheet } from "react-native-unistyles";
 import { Appearance } from "react-native";
 import { motion } from "@/lib/motion";
+import { withAccent } from "@/lib/accent-colors";
 import {
+  readStoredAccent,
   readStoredAppearanceMode,
   resolveThemeName,
   type AppThemeName,
@@ -194,8 +196,14 @@ const appearanceSettings =
         adaptiveThemes: false,
       } as const);
 
+const storedAccent = readStoredAccent();
+
 StyleSheet.configure({
-  themes: appThemes,
+  themes: {
+    light: withAccent(lightTheme, storedAccent, "light"),
+    dark: withAccent(darkTheme, storedAccent, "dark"),
+    darkNeutral: withAccent(darkNeutralTheme, storedAccent, "darkNeutral"),
+  },
   breakpoints,
   settings: appearanceSettings,
 });

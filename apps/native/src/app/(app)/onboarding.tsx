@@ -8,10 +8,8 @@ import { noteOnboardingFinished } from "@/lib/welcome-save";
 import { notificationPermissionState } from "@/lib/notification-token";
 import { useOnboardingPaywall } from "@/lib/onboarding-paywall";
 import { showsLookStep } from "@/lib/onboarding-look";
-import {
-  readStoredAppearanceMode,
-  type AppearanceMode,
-} from "@/lib/appearance";
+import { readStoredAccent } from "@/lib/appearance";
+import type { Accent } from "@/lib/accent-colors";
 import { useFreePlanOpen } from "@/lib/free-plan";
 import {
   cityQuestion,
@@ -141,8 +139,8 @@ export default function OnboardingScreen() {
   const kind = planKindFor(goals);
   const sample = ahaSample(kind, travelCity);
   const record = progress.dispatch;
-  const [resumedLook] = useState<AppearanceMode | null>(() =>
-    read().step === "look" ? readStoredAppearanceMode() : null,
+  const [resumedLook] = useState<Accent | null>(() =>
+    read().step === "look" ? readStoredAccent() : null,
   );
   const lookStart = useRef(resumedLook);
 
@@ -196,10 +194,10 @@ export default function OnboardingScreen() {
     const start = lookStart.current;
     if (start === null) return;
     lookStart.current = null;
-    const mode = readStoredAppearanceMode();
+    const accent = readStoredAccent();
     analytics.capture("onboarding_look_picked", {
-      mode,
-      changed: mode !== start,
+      accent,
+      changed: accent !== start,
     });
   }
 
@@ -207,7 +205,7 @@ export default function OnboardingScreen() {
     if (read().step === "look") {
       reportLook();
     } else if (showsLookStep()) {
-      const start = readStoredAppearanceMode();
+      const start = readStoredAccent();
       record({ type: "pickLook" });
       if (read().step === "look") {
         lookStart.current = start;

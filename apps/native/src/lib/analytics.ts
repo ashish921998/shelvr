@@ -6,7 +6,7 @@ import {
 import type { CancelSurveyReason } from "@convex/model/cancelSurveyFields";
 import type { SaveSource } from "@convex/model/saveSource";
 import type { SaveFailureStage } from "@convex/model/saveErrors";
-import type { AppearanceMode } from "@/lib/appearance";
+import type { Accent } from "@/lib/accent-colors";
 import type { Goal, SavedCount } from "@/lib/onboarding-goals";
 import type { OpeningLabel } from "@/lib/map-opening";
 import type { SampleCityId } from "@/lib/sample-cities";
@@ -84,7 +84,7 @@ export type AnalyticsEventProperties = {
   };
   onboarding_opener_page_viewed: { page_index: number };
   onboarding_notifications: { action: "allow" | "skip"; granted: boolean };
-  onboarding_look_picked: { mode: AppearanceMode; changed: boolean };
+  onboarding_look_picked: { accent: Accent; changed: boolean };
   auth_started: {
     provider: string;
     method: AuthMethod;

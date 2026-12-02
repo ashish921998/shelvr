@@ -7,8 +7,9 @@ import { LookStep } from "./look-step";
 type Children = { children?: ReactNode };
 
 const mock = vi.hoisted(() => ({
-  mode: "system" as string,
-  setMode: vi.fn(),
+  accent: "classic" as string,
+  setAccent: vi.fn(),
+  themeName: "light",
   selection: vi.fn(),
   view: ({ children }: Children) => <div>{children}</div>,
   text: ({ children }: Children) => <span>{children}</span>,
@@ -53,11 +54,15 @@ vi.mock("react-native", () => ({
 }));
 vi.mock("react-native-unistyles", () => ({
   StyleSheet: { create: () => ({}) },
-  useUnistyles: () => ({ theme: { colors: { onTint: "#000" } } }),
+  useUnistyles: () => ({
+    theme: { colors: { onTint: "#000" } },
+    rt: { themeName: mock.themeName },
+  }),
 }));
 vi.mock("@/unistyles", () => {
   const colors = {
     surfaceMuted: "#1",
+    primarySoft: "#7",
     border: "#2",
     primary: "#3",
     surface: "#4",
@@ -83,7 +88,7 @@ vi.mock("react-native-mmkv", () => ({
   createMMKV: () => ({ getString: () => undefined, set: () => undefined }),
 }));
 vi.mock("@/lib/appearance-runtime", () => ({
-  useAppearanceMode: () => ({ mode: mock.mode, setMode: mock.setMode }),
+  useAccent: () => ({ accent: mock.accent, setAccent: mock.setAccent }),
 }));
 vi.mock("@/components/symbol", () => ({ AppSymbolIcon: mock.symbol }));
 vi.mock("@/components/onboarding/parts", () => ({
@@ -94,31 +99,34 @@ vi.mock("@/components/onboarding/parts", () => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mock.mode = "system";
+  mock.accent = "classic";
 });
 afterEach(cleanup);
 
-it("offers the four looks with the current one picked", () => {
+it("offers the six accents with the current one picked", () => {
+  mock.accent = "pink";
   render(<LookStep onContinue={vi.fn()} />);
   expect(screen.getByText("onboardingLook.title")).toBeTruthy();
   const radios = screen.getAllByRole("radio");
   expect(radios.map((radio) => radio.getAttribute("aria-label"))).toEqual([
-    "appearance.light",
-    "appearance.warmDark",
-    "appearance.neutralDark",
-    "appearance.system",
+    "accent.classic",
+    "accent.coral",
+    "accent.pink",
+    "accent.blue",
+    "accent.green",
+    "accent.purple",
   ]);
   expect(
     screen
-      .getByRole("radio", { name: "appearance.system" })
+      .getByRole("radio", { name: "accent.pink" })
       .getAttribute("aria-checked"),
   ).toBe("true");
 });
 
-it("applies a look as soon as it is tapped", () => {
+it("applies an accent as soon as it is tapped", () => {
   render(<LookStep onContinue={vi.fn()} />);
-  fireEvent.click(screen.getByRole("radio", { name: "appearance.warmDark" }));
-  expect(mock.setMode).toHaveBeenCalledWith("darkWarm");
+  fireEvent.click(screen.getByRole("radio", { name: "accent.blue" }));
+  expect(mock.setAccent).toHaveBeenCalledWith("blue");
   expect(mock.selection).toHaveBeenCalledTimes(1);
 });
 

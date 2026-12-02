@@ -49,7 +49,7 @@ const mocks = vi.hoisted(() => ({
   permission: vi.fn<() => Promise<"granted" | "ask" | "blocked">>(),
   paywall: {} as { onPro: () => void },
   showsLook: vi.fn(() => false),
-  appearance: "system",
+  accent: "classic",
 }));
 
 const button = (label: string, onPress: () => void) => (
@@ -256,7 +256,7 @@ vi.mock("@/components/onboarding/notifications", () => ({
 }));
 vi.mock("@/lib/onboarding-look", () => ({ showsLookStep: mocks.showsLook }));
 vi.mock("@/lib/appearance", () => ({
-  readStoredAppearanceMode: () => mocks.appearance,
+  readStoredAccent: () => mocks.accent,
 }));
 vi.mock("@/components/onboarding/look-step", () => ({
   LookStep: vi.fn(({ onContinue }: { onContinue: () => void }) =>
@@ -315,7 +315,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.permission.mockReset().mockResolvedValue("ask");
   mocks.showsLook.mockReset().mockReturnValue(false);
-  mocks.appearance = "system";
+  mocks.accent = "classic";
   mocks.storage.clear();
   mocks.failingKeys.clear();
   mocks.authenticated = false;
@@ -502,33 +502,33 @@ it("puts the look step before the paywall for the experiment's test arm", async 
 });
 
 it.each([
-  ["Continue", "look:continue", "darkWarm", true],
-  ["Skip", "onboardingQ.skip", "system", false],
+  ["Continue", "look:continue", "coral", true],
+  ["Skip", "onboardingQ.skip", "classic", false],
 ] as const)(
-  "reports the look kept on %s once, with whether it changed",
-  async (_exit, control, mode, changed) => {
+  "reports the accent kept on %s once, with whether it changed",
+  async (_exit, control, accent, changed) => {
     mocks.showsLook.mockReturnValue(true);
     startAt("notifications");
     render(<OnboardingScreen />);
     await act(async () => tap("notifications:continue"));
-    mocks.appearance = mode;
+    mocks.accent = accent;
     await act(async () => tap(control));
     await act(async () => tap("look:continue"));
     const picks = mocks.capture.mock.calls.filter(
       ([event]) => event === "onboarding_look_picked",
     );
-    expect(picks).toEqual([["onboarding_look_picked", { mode, changed }]]);
+    expect(picks).toEqual([["onboarding_look_picked", { accent, changed }]]);
   },
 );
 
-it("reports a look resumed at the look step against the look it resumed with", async () => {
-  mocks.appearance = "light";
+it("reports an accent resumed at the look step against the accent it resumed with", async () => {
+  mocks.accent = "blue";
   startAt("look");
   render(<OnboardingScreen />);
-  mocks.appearance = "darkNeutral";
+  mocks.accent = "green";
   await act(async () => tap("look:continue"));
   expect(mocks.capture).toHaveBeenCalledWith("onboarding_look_picked", {
-    mode: "darkNeutral",
+    accent: "green",
     changed: true,
   });
   expect(mocks.ask).toHaveBeenCalledTimes(1);

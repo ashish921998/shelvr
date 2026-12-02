@@ -559,6 +559,12 @@ type MessageParams = {
   "appearance.light": undefined;
   "appearance.warmDark": undefined;
   "appearance.neutralDark": undefined;
+  "accent.classic": undefined;
+  "accent.coral": undefined;
+  "accent.pink": undefined;
+  "accent.blue": undefined;
+  "accent.green": undefined;
+  "accent.purple": undefined;
   "widget.emptyTitle": undefined;
   "widget.emptyBody": undefined;
   "widget.proTitle": undefined;
@@ -584,6 +590,8 @@ type MessageParams = {
   "pro.notFoundBody": { store: string };
   "pro.restoreFailedBody": { store: string };
   "profile.appearanceLabel": { appearance: string };
+  "profile.accent": undefined;
+  "profile.accentLabel": { accent: string };
   "share.progress": { saved: number; total: number };
   "share.failureCount": { count: number };
   "spaces.saveCount": { count: number };
