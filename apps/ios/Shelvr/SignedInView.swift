@@ -83,8 +83,19 @@ struct SignedInView: View {
         .matchedGeometryEffect(id: "action", in: barSpace)
         .transition(.scale.combined(with: .opacity))
       } else {
-        dock(searchTitle, palette: palette)
+        tabSwitcher(palette)
         Spacer(minLength: 0)
+        Button(action: openSearch) {
+          Image(systemName: "magnifyingglass")
+            .font(.body.weight(.semibold))
+            .frame(width: 52, height: 52)
+            .contentShape(Circle())
+        }
+        .foregroundStyle(palette.foreground)
+        .accessibilityLabel(searchTitle)
+        .accessibilityShowsLargeContentViewer { Label(searchTitle, systemImage: "magnifyingglass") }
+        .chromeButton(palette, in: Circle())
+        .transition(.scale.combined(with: .opacity))
         Button(action: goOut) {
           Image(systemName: "figure.walk")
             .font(.title3.weight(.semibold))
@@ -104,24 +115,23 @@ struct SignedInView: View {
     .dynamicTypeSize(...DynamicTypeSize.xxLarge)
   }
 
-  private func dock(_ searchTitle: String, palette: HomeChromePalette) -> some View {
-    HStack(spacing: 2) {
-      tabButton(.map, key: "navigation.map", symbol: "map", palette: palette)
-      tabButton(.library, key: "navigation.library", symbol: "bookmark", palette: palette)
-      Button(action: openSearch) {
-        Image(systemName: "magnifyingglass")
-          .font(.body.weight(.medium))
-          .frame(width: 44, height: 44)
-          .contentShape(Circle())
-      }
-      .matchedGeometryEffect(id: "magnifier", in: barSpace)
-      .accessibilityLabel(searchTitle)
-      .accessibilityShowsLargeContentViewer { Label(searchTitle, systemImage: "magnifyingglass") }
+  private func tabSwitcher(_ palette: HomeChromePalette) -> some View {
+    ViewThatFits(in: .horizontal) {
+      tabPill(palette) { _ in true }
+      tabPill(palette) { $0 == tab }
+      tabPill(palette) { _ in false }
     }
-    .foregroundStyle(palette.foreground)
+    .layoutPriority(1)
+    .matchedGeometryEffect(id: "dock", in: barSpace)
+  }
+
+  private func tabPill(_ palette: HomeChromePalette, labelled: (HomeTab) -> Bool) -> some View {
+    HStack(spacing: 0) {
+      tabButton(.map, key: "navigation.map", symbol: "map", labelled: labelled(.map), palette: palette)
+      tabButton(.library, key: "navigation.library", symbol: "bookmark", labelled: labelled(.library), palette: palette)
+    }
     .padding(4)
     .chromeButton(palette, in: Capsule())
-    .matchedGeometryEffect(id: "dock", in: barSpace)
   }
 
   private func searchField(_ title: String, palette: HomeChromePalette) -> some View {
@@ -130,7 +140,6 @@ struct SignedInView: View {
       Image(systemName: "magnifyingglass")
         .font(.body.weight(.medium))
         .frame(width: 44, height: 44)
-        .matchedGeometryEffect(id: "magnifier", in: barSpace)
         .accessibilityHidden(true)
       TextField(title, text: query)
         .focused($searchFocused)
@@ -171,23 +180,25 @@ struct SignedInView: View {
     withAnimation(searchMotion) { searchOpen = false }
   }
 
-  private func tabButton(_ value: HomeTab, key: String, symbol: String, palette: HomeChromePalette) -> some View {
+  private func tabButton(
+    _ value: HomeTab, key: String, symbol: String, labelled: Bool, palette: HomeChromePalette
+  ) -> some View {
     let selected = tab == value
-    let title = copy(key)
     return Button { tab = value } label: {
       HStack(spacing: 6) {
         Image(systemName: selected ? symbol + ".fill" : symbol)
-          .font(.body.weight(.medium))
-        if selected { Text(title).font(.subheadline.weight(.semibold)).lineLimit(1) }
+        if labelled { Text(copy(key)).lineLimit(1).fixedSize() }
       }
-      .padding(.horizontal, selected ? 14 : 0)
-      .frame(minWidth: 44, minHeight: 44)
-      .background(selected ? palette.foreground.opacity(palette.isDark ? 0.16 : 0.1) : .clear, in: Capsule())
+      .font(.subheadline.weight(.semibold))
+      .foregroundStyle(selected ? palette.onInk : palette.foreground)
+      .padding(.horizontal, 14)
+      .frame(minWidth: labelled ? 96 : 52, minHeight: 44)
+      .background(selected ? palette.ink : .clear, in: Capsule())
       .contentShape(Capsule())
     }
-    .accessibilityLabel(title)
+    .accessibilityLabel(copy(key))
     .accessibilityAddTraits(selected ? .isSelected : [])
-    .accessibilityShowsLargeContentViewer { Label(title, systemImage: symbol) }
+    .accessibilityShowsLargeContentViewer { Label(copy(key), systemImage: symbol) }
   }
 
   private func goOut() {
