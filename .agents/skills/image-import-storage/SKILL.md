@@ -60,7 +60,7 @@ commit.
 To see whether covered code moved since the sync commit:
 
 ```bash
-git log --oneline 869a3a76..HEAD -- apps/native/convex/items.ts apps/native/convex/http.ts apps/native/convex/model/storage.ts
+git log --oneline 869a3a76..HEAD -- apps/native/convex/items.ts apps/native/convex/http.ts apps/native/convex/model/storage.ts apps/native/convex/crons.ts
 ```
 
 Then read the diff of each listed function, not just the commit messages.
