@@ -23,6 +23,7 @@ struct SignedInView: View {
   @State private var mapQuery = ""
   @State private var libraryQuery = ""
   @FocusState private var searchFocused: Bool
+  @Namespace private var barSpace
 
   private enum HomeTab {
     case map, library
@@ -57,86 +58,92 @@ struct SignedInView: View {
 
   private func homeBar(open: Bool) -> some View {
     let palette = HomeChromePalette(scheme, appearance: appearance)
-    let goOutTitle = copy("plan.goOut")
     let searchTitle = copy(tab == .map ? "map.searchPlaceholder" : "search.placeholder")
-    return HStack(spacing: 8) {
-      if !open {
-        HStack(spacing: 4) {
-          tabButton(.map, key: "navigation.map", symbol: "map", palette: palette)
-          tabButton(.library, key: "navigation.library", symbol: "books.vertical", palette: palette)
+    return ChromeGlassGroup {
+      HStack(spacing: 8) {
+        if open {
+          searchField(searchTitle, palette: palette)
+          Button(action: closeSearch) {
+            Image(systemName: "xmark")
+              .font(.body.weight(.semibold))
+              .frame(width: 52, height: 52)
+              .contentShape(Circle())
+          }
+          .foregroundStyle(palette.foreground)
+          .accessibilityLabel(copy("common.cancel"))
+          .chromeGlass(palette, in: Circle())
+          .chromeGlassID("close", in: barSpace)
+          .transition(.scale.combined(with: .opacity))
+        } else {
+          dock(searchTitle, palette: palette)
         }
-        .padding(4)
-        .background(palette.frame, in: Capsule())
-        .overlay(Capsule().strokeBorder(palette.border))
-        .transition(.move(edge: .leading).combined(with: .opacity))
-        Spacer(minLength: 0)
-      }
-      searchControl(searchTitle, open: open, palette: palette)
-      if open {
-        Button(action: closeSearch) {
-          Image(systemName: "xmark")
-            .font(.body.weight(.semibold))
-            .foregroundStyle(palette.foreground)
-            .frame(width: 52, height: 52)
-            .background(palette.frame, in: Circle())
-            .overlay(Circle().strokeBorder(palette.border))
-        }
-        .accessibilityLabel(copy("common.cancel"))
-        .transition(.scale.combined(with: .opacity))
-      } else {
-        Button(action: goOut) {
-          Image(systemName: "figure.walk")
-            .font(.title3.weight(.semibold))
-            .foregroundStyle(palette.onAccent)
-            .frame(width: 52, height: 52)
-            .background(Color("AccentColor"), in: Circle())
-        }
-        .accessibilityLabel(goOutTitle)
-        .accessibilityShowsLargeContentViewer { Label(goOutTitle, systemImage: "figure.walk") }
-        .transition(.scale.combined(with: .opacity))
       }
     }
     .padding(.horizontal, 16)
     .buttonStyle(.plain)
     .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-    .shadow(color: palette.shadow.opacity(0.16), radius: 12, y: 6)
   }
 
-  private func searchControl(_ title: String, open: Bool, palette: HomeChromePalette) -> some View {
-    let query = tab == .map ? $mapQuery : $libraryQuery
-    return HStack(spacing: 0) {
+  private func dock(_ searchTitle: String, palette: HomeChromePalette) -> some View {
+    let goOutTitle = copy("plan.goOut")
+    return HStack(spacing: 2) {
+      tabButton(.map, key: "navigation.map", symbol: "map", palette: palette)
+      tabButton(.library, key: "navigation.library", symbol: "bookmark", palette: palette)
       Button(action: openSearch) {
         Image(systemName: "magnifyingglass")
           .font(.body.weight(.medium))
           .frame(width: 44, height: 44)
-          .contentShape(Rectangle())
+          .contentShape(Circle())
       }
-      .accessibilityLabel(title)
-      .accessibilityShowsLargeContentViewer { Label(title, systemImage: "magnifyingglass") }
-      if open {
-        TextField(title, text: query)
-          .focused($searchFocused)
-          .textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.search)
-          .onSubmit { searchFocused = false }
-          .transition(.opacity)
-        if !query.wrappedValue.isEmpty {
-          Button { query.wrappedValue = "" } label: {
-            Image(systemName: "xmark.circle.fill")
-              .foregroundStyle(palette.muted)
-              .frame(width: 44, height: 44)
-          }
-          .accessibilityLabel(copy("search.clear"))
-          .transition(.opacity)
+      .matchedGeometryEffect(id: "magnifier", in: barSpace)
+      .accessibilityLabel(searchTitle)
+      .accessibilityShowsLargeContentViewer { Label(searchTitle, systemImage: "magnifyingglass") }
+      Spacer(minLength: 8)
+      Button(action: goOut) {
+        Image(systemName: "figure.walk")
+          .font(.body.weight(.semibold))
+          .foregroundStyle(palette.onAccent)
+          .frame(width: 44, height: 44)
+          .background(Color("AccentColor"), in: Circle())
+      }
+      .accessibilityLabel(goOutTitle)
+      .accessibilityShowsLargeContentViewer { Label(goOutTitle, systemImage: "figure.walk") }
+    }
+    .foregroundStyle(palette.foreground)
+    .padding(4)
+    .chromeGlass(palette, in: Capsule())
+    .chromeGlassID("dock", in: barSpace)
+  }
+
+  private func searchField(_ title: String, palette: HomeChromePalette) -> some View {
+    let query = tab == .map ? $mapQuery : $libraryQuery
+    return HStack(spacing: 0) {
+      Image(systemName: "magnifyingglass")
+        .font(.body.weight(.medium))
+        .frame(width: 44, height: 44)
+        .matchedGeometryEffect(id: "magnifier", in: barSpace)
+        .accessibilityHidden(true)
+      TextField(title, text: query)
+        .focused($searchFocused)
+        .textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.search)
+        .onSubmit { searchFocused = false }
+      if !query.wrappedValue.isEmpty {
+        Button { query.wrappedValue = "" } label: {
+          Image(systemName: "xmark.circle.fill")
+            .foregroundStyle(palette.muted)
+            .frame(width: 44, height: 44)
         }
+        .accessibilityLabel(copy("search.clear"))
       }
     }
     .font(.body)
     .foregroundStyle(palette.foreground)
     .padding(4)
-    .frame(maxWidth: open ? .infinity : nil, alignment: .leading)
-    .background(palette.frame, in: Capsule())
-    .overlay(Capsule().strokeBorder(palette.border))
+    .frame(maxWidth: .infinity)
+    .chromeGlass(palette, in: Capsule())
+    .chromeGlassID("dock", in: barSpace)
   }
+
 
   private var searchMotion: Animation {
     reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: 0.42, bounce: 0.22)
@@ -159,11 +166,15 @@ struct SignedInView: View {
     let selected = tab == value
     let title = copy(key)
     return Button { tab = value } label: {
-      Image(systemName: symbol)
-        .font(.body.weight(.medium))
-        .foregroundStyle(selected ? palette.onInk : palette.foreground)
-        .frame(width: 44, height: 44)
-        .background(selected ? palette.ink : .clear, in: Circle())
+      HStack(spacing: 6) {
+        Image(systemName: selected ? symbol + ".fill" : symbol)
+          .font(.body.weight(.medium))
+        if selected { Text(title).font(.subheadline.weight(.semibold)).lineLimit(1) }
+      }
+      .padding(.horizontal, selected ? 14 : 0)
+      .frame(minWidth: 44, minHeight: 44)
+      .background(selected ? palette.foreground.opacity(0.1) : .clear, in: Capsule())
+      .contentShape(Capsule())
     }
     .accessibilityLabel(title)
     .accessibilityAddTraits(selected ? .isSelected : [])

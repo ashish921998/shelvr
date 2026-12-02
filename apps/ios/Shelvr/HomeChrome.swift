@@ -107,3 +107,27 @@ private extension Color {
       green: Double((rgb >> 8) & 255) / 255, blue: Double(rgb & 255) / 255)
   }
 }
+
+struct ChromeGlassGroup<Content: View>: View {
+  @ViewBuilder let content: Content
+
+  var body: some View {
+    if #available(iOS 26, *) { GlassEffectContainer(spacing: 12) { content } } else { content }
+  }
+}
+
+extension View {
+  @ViewBuilder func chromeGlass(_ palette: HomeChromePalette, in shape: some InsettableShape) -> some View {
+    if #available(iOS 26, *) {
+      glassEffect(.regular.interactive(), in: shape)
+    } else {
+      background(palette.frame, in: shape)
+        .overlay(shape.strokeBorder(palette.border))
+        .shadow(color: palette.shadow.opacity(0.16), radius: 12, y: 6)
+    }
+  }
+
+  @ViewBuilder func chromeGlassID(_ id: String, in namespace: Namespace.ID) -> some View {
+    if #available(iOS 26, *) { glassEffectID(id, in: namespace) } else { self }
+  }
+}
