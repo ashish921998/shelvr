@@ -66,15 +66,17 @@ async function writeSavePlace(
     .query("savePlaces")
     .withIndex("by_item", (q) => q.eq("itemId", itemId))
     .unique();
-  if (item === null || item.status !== "ready") {
+  if (
+    item === null ||
+    item.status !== "ready" ||
+    (await liveOwner(ctx, item.userId)) === null
+  ) {
     if (row !== null) await ctx.db.delete(row._id);
     return;
   }
   const wanted = savePlaceOf(item);
   if (row === null) {
-    if ((await liveOwner(ctx, item.userId)) !== null) {
-      await ctx.db.insert("savePlaces", wanted);
-    }
+    await ctx.db.insert("savePlaces", wanted);
     return;
   }
   if (!matches(row, wanted)) await ctx.db.replace(row._id, wanted);

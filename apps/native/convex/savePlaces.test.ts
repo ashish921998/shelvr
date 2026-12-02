@@ -552,4 +552,24 @@ describe("backfillPage", () => {
 
     expect(await rowsOf(backend, userId)).toEqual([]);
   });
+
+  it("removes the rows of an account that started deleting, and never rewrites them", async () => {
+    const backend = newConvexTest();
+    const { userId } = await signedInUser(backend);
+    await seedNotes(backend, userId, 2);
+    await backend.mutation(internal.savePlaces.backfillPage, { cursor: null });
+    expect(await rowsOf(backend, userId)).toHaveLength(2);
+    await backend.run(async (ctx) => {
+      await ctx.db.patch(userId, { deleting: true });
+      const item = await ctx.db
+        .query("items")
+        .withIndex("by_user", (q) => q.eq("userId", userId))
+        .first();
+      await ctx.db.patch(item!._id, { tags: ["changed"] });
+    });
+
+    await backend.mutation(internal.savePlaces.backfillPage, { cursor: null });
+
+    expect(await rowsOf(backend, userId)).toEqual([]);
+  });
 });
