@@ -9,18 +9,20 @@ struct SignedInView: View {
   @Environment(InviteEntry.self) private var invites
   @Environment(\.copy) private var copy
   @Environment(\.colorScheme) private var scheme
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @AppStorage("swift.appearance") private var appearance = "system"
   @State private var tab = HomeTab.map
-  @State private var mapSearchFocused = false
   @State private var mapCity: String?
-  @State private var librarySearchFocused = false
   @State private var librarySearchSeed: LibraryView.SearchSeed?
   @State private var billing: BillingDestination?
   @State private var path: [AppLink] = []
   @State private var stampMessage: String?
   @State private var savedLink: AppLink?
   @State private var barHeight: CGFloat = 0
-  @State private var searchRequest = 0
+  @State private var searchOpen = false
+  @State private var mapQuery = ""
+  @State private var libraryQuery = ""
+  @FocusState private var searchFocused: Bool
 
   private enum HomeTab {
     case map, library
@@ -29,72 +31,128 @@ struct SignedInView: View {
   private var homeViews: some View {
     TabView(selection: $tab) {
       Tab(value: HomeTab.map) {
-        SavedPlacesMap(open: open, cityInView: $mapCity, searchFocusChanged: { mapSearchFocused = $0 },
-          barHeight: showHomeActions ? barHeight : 0, searchRequest: searchRequest)
+        SavedPlacesMap(open: open, cityInView: $mapCity, barHeight: showHomeActions ? barHeight : 0,
+          searchText: mapQuery, searchActive: searchOpen && tab == .map, focusedSearch: $searchFocused)
           .toolbar(.hidden, for: .tabBar)
-          .safeAreaInset(edge: .bottom, spacing: 0) { homeBarSlot }
+          .safeAreaInset(edge: .bottom, spacing: 0) { homeBarSlot(.map) }
       }
       Tab(value: HomeTab.library) {
-        LibraryView(screen: .home, searchSeed: access.pro ? $librarySearchSeed : .constant(nil), searchFocusChanged: { librarySearchFocused = $0 }, searchRequest: searchRequest)
+        LibraryView(screen: .home, searchSeed: access.pro ? $librarySearchSeed : .constant(nil), search: $libraryQuery)
           .toolbar(.hidden, for: .tabBar)
-          .safeAreaInset(edge: .bottom, spacing: 0) { homeBarSlot }
+          .safeAreaInset(edge: .bottom, spacing: 0) { homeBarSlot(.library) }
       }
     }
   }
 
   private var showHomeActions: Bool {
-    !access.loading && !access.locked && path.isEmpty && !(tab == .map ? mapSearchFocused : librarySearchFocused)
+    !access.loading && !access.locked && path.isEmpty
   }
 
-  @ViewBuilder private var homeBarSlot: some View {
+  @ViewBuilder private func homeBarSlot(_ owner: HomeTab) -> some View {
     if showHomeActions {
-      homeBar.padding(.bottom, 4)
+      homeBar(open: searchOpen && tab == owner).padding(.bottom, 4)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barHeight = $0 }
     }
   }
 
-  private var homeBar: some View {
+  private func homeBar(open: Bool) -> some View {
     let palette = HomeChromePalette(scheme, appearance: appearance)
     let goOutTitle = copy("plan.goOut")
     let searchTitle = copy(tab == .map ? "map.searchPlaceholder" : "search.placeholder")
     return HStack(spacing: 8) {
-      HStack(spacing: 4) {
-        tabButton(.map, key: "navigation.map", symbol: "map", palette: palette)
-        tabButton(.library, key: "navigation.library", symbol: "books.vertical", palette: palette)
-      }
-      .padding(4)
-      .background(palette.frame, in: Capsule())
-      .overlay(Capsule().strokeBorder(palette.border))
-      Button { searchRequest += 1 } label: {
-        HStack(spacing: 8) {
-          Image(systemName: "magnifyingglass").font(.body.weight(.medium))
-          Text(copy("navigation.search")).lineLimit(1)
-          Spacer(minLength: 0)
+      if !open {
+        HStack(spacing: 4) {
+          tabButton(.map, key: "navigation.map", symbol: "map", palette: palette)
+          tabButton(.library, key: "navigation.library", symbol: "books.vertical", palette: palette)
         }
-        .font(.body)
-        .foregroundStyle(palette.foreground)
-        .padding(.horizontal, 18)
-        .frame(maxWidth: .infinity, minHeight: 52)
+        .padding(4)
         .background(palette.frame, in: Capsule())
         .overlay(Capsule().strokeBorder(palette.border))
-        .contentShape(Capsule())
+        .transition(.move(edge: .leading).combined(with: .opacity))
+        Spacer(minLength: 0)
       }
-      .accessibilityLabel(searchTitle)
-      .accessibilityShowsLargeContentViewer { Label(searchTitle, systemImage: "magnifyingglass") }
-      Button(action: goOut) {
-        Image(systemName: "figure.walk")
-          .font(.title3.weight(.semibold))
-          .foregroundStyle(palette.onAccent)
-          .frame(width: 52, height: 52)
-          .background(Color("AccentColor"), in: Circle())
+      searchControl(searchTitle, open: open, palette: palette)
+      if open {
+        Button(action: closeSearch) {
+          Image(systemName: "xmark")
+            .font(.body.weight(.semibold))
+            .foregroundStyle(palette.foreground)
+            .frame(width: 52, height: 52)
+            .background(palette.frame, in: Circle())
+            .overlay(Circle().strokeBorder(palette.border))
+        }
+        .accessibilityLabel(copy("common.cancel"))
+        .transition(.scale.combined(with: .opacity))
+      } else {
+        Button(action: goOut) {
+          Image(systemName: "figure.walk")
+            .font(.title3.weight(.semibold))
+            .foregroundStyle(palette.onAccent)
+            .frame(width: 52, height: 52)
+            .background(Color("AccentColor"), in: Circle())
+        }
+        .accessibilityLabel(goOutTitle)
+        .accessibilityShowsLargeContentViewer { Label(goOutTitle, systemImage: "figure.walk") }
+        .transition(.scale.combined(with: .opacity))
       }
-      .accessibilityLabel(goOutTitle)
-      .accessibilityShowsLargeContentViewer { Label(goOutTitle, systemImage: "figure.walk") }
     }
     .padding(.horizontal, 16)
     .buttonStyle(.plain)
     .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     .shadow(color: palette.shadow.opacity(0.16), radius: 12, y: 6)
+  }
+
+  private func searchControl(_ title: String, open: Bool, palette: HomeChromePalette) -> some View {
+    let query = tab == .map ? $mapQuery : $libraryQuery
+    return HStack(spacing: 0) {
+      Button(action: openSearch) {
+        Image(systemName: "magnifyingglass")
+          .font(.body.weight(.medium))
+          .frame(width: 44, height: 44)
+          .contentShape(Rectangle())
+      }
+      .accessibilityLabel(title)
+      .accessibilityShowsLargeContentViewer { Label(title, systemImage: "magnifyingglass") }
+      if open {
+        TextField(title, text: query)
+          .focused($searchFocused)
+          .textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.search)
+          .onSubmit { searchFocused = false }
+          .transition(.opacity)
+        if !query.wrappedValue.isEmpty {
+          Button { query.wrappedValue = "" } label: {
+            Image(systemName: "xmark.circle.fill")
+              .foregroundStyle(palette.muted)
+              .frame(width: 44, height: 44)
+          }
+          .accessibilityLabel(copy("search.clear"))
+          .transition(.opacity)
+        }
+      }
+    }
+    .font(.body)
+    .foregroundStyle(palette.foreground)
+    .padding(4)
+    .frame(maxWidth: open ? .infinity : nil, alignment: .leading)
+    .background(palette.frame, in: Capsule())
+    .overlay(Capsule().strokeBorder(palette.border))
+  }
+
+  private var searchMotion: Animation {
+    reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: 0.42, bounce: 0.22)
+  }
+
+  private var activeQuery: String { tab == .map ? mapQuery : libraryQuery }
+
+  private func openSearch() {
+    if !searchOpen { withAnimation(searchMotion) { searchOpen = true } }
+    Task { searchFocused = true }
+  }
+
+  private func closeSearch() {
+    searchFocused = false
+    if tab == .map { mapQuery = "" } else { libraryQuery = "" }
+    withAnimation(searchMotion) { searchOpen = false }
   }
 
   private func tabButton(_ value: HomeTab, key: String, symbol: String, palette: HomeChromePalette) -> some View {
@@ -315,6 +373,14 @@ struct SignedInView: View {
     }
     .onChange(of: tab) { _, destination in
       if destination != .library { librarySearchSeed = nil }
+      searchFocused = false
+      searchOpen = !activeQuery.isEmpty
+    }
+    .onChange(of: libraryQuery) {
+      if tab == .library, !libraryQuery.isEmpty, !searchOpen { searchOpen = true }
+    }
+    .onChange(of: searchFocused) {
+      if !searchFocused, searchOpen, activeQuery.isEmpty { withAnimation(searchMotion) { searchOpen = false } }
     }
     .onChange(of: pendingLink, initial: true) { _, link in
       guard let link else { return }

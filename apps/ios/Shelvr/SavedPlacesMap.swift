@@ -6,15 +6,15 @@ import SwiftUI
 struct SavedPlacesMap: View {
   let open: (String) -> Void
   @Binding var cityInView: String?
-  let searchFocusChanged: (Bool) -> Void
   var barHeight: CGFloat = 0
-  var searchRequest = 0
+  var searchText = ""
+  var searchActive = false
+  @FocusState.Binding var focusedSearch: Bool
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
   @Environment(\.colorScheme) private var scheme
   @Environment(\.dynamicTypeSize) private var typeSize
   @AppStorage("swift.appearance") private var appearance = "system"
-  @ScaledMetric(relativeTo: .body) private var searchControlHeight: CGFloat = 44
   @State private var saved: [MapPlace]?
   @State private var photoPins: [String: URL] = [:]
   @State private var discoverResponse: AreaResponse?
@@ -37,7 +37,6 @@ struct SavedPlacesMap: View {
   @State private var searching = false
   @State private var resultsOpen = true
   @State private var reportedOpen = false
-  @FocusState private var focusedSearch: Bool
 
   private enum PinSheet: Identifiable {
     case cluster([MapPlace]), place(MapPlace)
@@ -69,20 +68,19 @@ struct SavedPlacesMap: View {
       .background(palette.background)
       .ignoresSafeArea(.container)
       .overlay(alignment: .top) {
-        Group {
+        mapHeader(personalPlaces: personalPlaces, overviewPlaces: overviewPlaces, palette: palette)
+          .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { topControlsHeight = $0 }
+      }
+      .overlay(alignment: .bottom) {
+        VStack(spacing: 8) {
           if searching {
             searchPanel(scene, palette: palette,
               catalogLoading: search != nil && catalog == nil && !catalogFailed, catalogFailed: catalogFailed,
               showAttribution: catalog?.includesOverture == true)
           }
-          else { mapHeader(personalPlaces: personalPlaces, overviewPlaces: overviewPlaces, palette: palette) }
-        }.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { topControlsHeight = $0 }
-      }
-      .overlay(alignment: .bottom) {
-        if !focusedSearch {
           mapFooter(scene, complete: complete, discoverIsEmpty: discover.isEmpty, palette: palette)
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { bottomControlsHeight = $0 }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { bottomControlsHeight = $0 }
       }
       .overlay(alignment: .bottomTrailing) {
         if !searching {
@@ -97,11 +95,13 @@ struct SavedPlacesMap: View {
       .onChange(of: location.latestFix?.id) {
         if let fix = location.latestFix { moveCamera(.locate(fix.coordinate)) }
       }
-      .onChange(of: focusedSearch) { _, focused in searchFocusChanged(focused) }
-      .onChange(of: searchRequest) {
-        searching = true
+      .onChange(of: focusedSearch) { if focusedSearch { resultsOpen = true } }
+      .onChange(of: searchActive, initial: true) {
+        searching = searchActive
         resultsOpen = true
+        updateSearch(searchActive ? searchText : "")
       }
+      .onChange(of: searchText) { if searchActive { updateSearch(searchText) } }
       .onChange(of: saved != nil && (discoverResponse != nil || errors.contains("discover")), initial: true) { _, settled in
         guard settled, !reportedOpen, let saved else { return }
         reportedOpen = true
@@ -110,7 +110,6 @@ struct SavedPlacesMap: View {
           "located": status == .authorizedWhenInUse || status == .authorizedAlways,
           "opening": saved.isEmpty ? "default" : "fit"])
       }
-      .onDisappear { searchFocusChanged(false) }
       .alert(copy("common.unavailable"), isPresented: $location.unavailable) {
         Button(copy("common.close")) {}
       }
@@ -310,33 +309,7 @@ struct SavedPlacesMap: View {
 
   private func searchPanel(_ scene: MapScene, palette: HomeChromePalette, catalogLoading: Bool,
     catalogFailed: Bool, showAttribution: Bool) -> some View {
-    let controlHeight = max(44, searchControlHeight)
-    return VStack(spacing: 8) {
-      HStack(spacing: 8) {
-        HStack(spacing: 8) {
-          Image(systemName: "magnifyingglass").accessibilityHidden(true)
-          TextField(copy("map.searchPlaceholder"), text: Binding(
-            get: { filters.search },
-            set: { updateSearch($0) }))
-            .focused($focusedSearch).submitLabel(.search).autocorrectionDisabled()
-            .onSubmit { focusedSearch = false }
-            .onChange(of: focusedSearch) { if focusedSearch { resultsOpen = true } }
-        }
-        .padding(.horizontal, 16).frame(minHeight: controlHeight)
-        .background(palette.frame, in: Capsule())
-        Button {
-          searching = false
-          focusedSearch = false
-          updateSearch("")
-        } label: {
-          Text(copy("common.cancel"))
-            .padding(.horizontal, 12).frame(minHeight: controlHeight)
-            .background(palette.frame, in: Capsule())
-            .contentShape(Capsule())
-        }
-      }
-      .frame(minHeight: 50)
-      if focusedSearch { filterStrip(scene, palette: palette).padding(.horizontal, -20) }
+    VStack(spacing: 8) {
       retryControl(palette, catalogFailed: catalogFailed)
       if showAttribution, !scene.visible.isEmpty, let url = URL(string: "https://docs.overturemaps.org/attribution/") {
         Link("Overture Maps", destination: url)
@@ -394,7 +367,6 @@ struct SavedPlacesMap: View {
     .buttonStyle(HomeChromePressStyle())
     .padding(.horizontal, 20)
     .onChange(of: filters) { resultsOpen = true }
-    .task { focusedSearch = true }
   }
 
   @ViewBuilder
