@@ -283,7 +283,7 @@ struct SignedInView: View {
         default: ShellDestination(link: link)
         } }
         }
-        .toolbarTitleDisplayMode(.inlineLarge)
+        .toolbarTitleDisplayMode(.inline)
       }
     }
     .modifier(CancelSurveyCard(home: tab == .library && path.isEmpty))
