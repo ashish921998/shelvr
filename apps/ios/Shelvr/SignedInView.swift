@@ -9,6 +9,7 @@ struct SignedInView: View {
   @Environment(InviteEntry.self) private var invites
   @Environment(\.copy) private var copy
   @Environment(\.dynamicTypeSize) private var toolbarTextSize
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @ScaledMetric(relativeTo: .caption2) private var preferredActionWidth: CGFloat = 76
   @State private var tab = HomeTab.map
   @State private var mapSearchFocused = false
@@ -58,13 +59,13 @@ struct SignedInView: View {
             }
             .dynamicTypeSize(...DynamicTypeSize.xLarge).frame(height: 30)
             Text(title).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
-              .id(title).transition(.blurReplace)
+              .id(title).transition(reduceMotion ? .opacity : AnyTransition(.blurReplace))
           }
         } else if highlighted {
           addBadge(size: 40)
         } else {
           Text(title).font(.headline).lineLimit(1).minimumScaleFactor(0.45)
-            .id(title).transition(.blurReplace)
+            .id(title).transition(reduceMotion ? .opacity : AnyTransition(.blurReplace))
         }
       }
       .frame(width: min(96, max(76, preferredActionWidth)), height: 48)
@@ -77,7 +78,7 @@ struct SignedInView: View {
 
   private var homeBarSlot: some View {
     ZStack {
-      if showHomeActions { homeBar.transition(.move(edge: .bottom).combined(with: .opacity)) }
+      if showHomeActions { homeBar.transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity)) }
     }
     .animation(.snappy(duration: 0.3), value: showHomeActions)
     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { homeBarHeight = $0 }
