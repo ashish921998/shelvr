@@ -70,6 +70,7 @@ const SWIFT: Record<keyof AnalyticsEventProperties, SwiftStatus> = {
   date_plan_started: "sent",
   date_plan_made: "sent",
   date_plan_failed: "sent",
+  date_plan_save_failed: "sent",
   date_plan_swapped: "sent",
   date_plan_stop_opened: "sent",
   date_plan_go: { missing: "Swift has no go-to-first-stop button" },
