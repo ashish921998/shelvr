@@ -71,7 +71,7 @@ struct ItemPlaceRow: View {
   }
 
   private var thumbnail: some View {
-    Image(systemName: "mappin").font(.system(size: 18, weight: .bold)).foregroundStyle(palette.primaryText)
+    TeardropPin().fill(palette.primaryText, style: FillStyle(eoFill: true)).frame(width: 15, height: 20)
       .frame(width: 52, height: 52)
       .background(palette.background)
     .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
