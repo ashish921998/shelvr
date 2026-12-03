@@ -27,7 +27,7 @@ struct SignedInView: View {
       TabView(selection: $tab) {
         Tab(value: HomeTab.calendar) { tabRoot(.calendar, palette: palette) { CalendarView(palette: palette) } }
         Tab(value: HomeTab.map) {
-          SavedPlacesMap(open: open, cityInView: $mapCity, searchFocusChanged: { mapSearchFocused = $0 })
+          SavedPlacesMap(open: open, push: { setPath(path + [$0]) }, cityInView: $mapCity, searchFocusChanged: { mapSearchFocused = $0 })
             .toolbar(.hidden, for: .tabBar)
         }
         Tab(value: HomeTab.explore) {

@@ -5,6 +5,7 @@ import SwiftUI
 
 struct SavedPlacesMap: View {
   let open: (String) -> Void
+  var push: (AppLink) -> Void = { _ in }
   @Binding var cityInView: String?
   var barHeight: CGFloat = 0
   let searchFocusChanged: (Bool) -> Void
@@ -39,11 +40,12 @@ struct SavedPlacesMap: View {
   @FocusState private var focusedSearch: Bool
 
   private enum PinSheet: Identifiable {
-    case cluster([MapPlace]), place(MapPlace)
+    case cluster([MapPlace]), place(MapPlace), list(String)
 
     var id: String {
       switch self {
       case .cluster: "cluster"
+      case .list(let city): "list-" + city
       case .place(let place): place.id
       }
     }
@@ -109,6 +111,11 @@ struct SavedPlacesMap: View {
           let places = place.isSaved ? personalPlaces : discover
           let hours = places.first { $0.id == place.id }?.todayHours
           MapPlaceSheet(place: place, todayHours: hours, userCoordinate: location.latestFix?.coordinate, open: open)
+        case .list(let city):
+          CityListSheet(city: city) { link in
+            pinSheet = nil
+            push(link)
+          }
         }
       }
       .task(id: retry) {
@@ -242,7 +249,7 @@ struct SavedPlacesMap: View {
         }
       } else { Color.clear.frame(width: 44, height: 44) }
       if let city = cityInView {
-        Button { openCity(city) } label: {
+        Button { pinSheet = .list(city) } label: {
           Label(copy("cityMap.showList"), systemImage: "list.bullet")
             .font(.subheadline.weight(.semibold))
             .padding(.horizontal, 18).frame(minHeight: 44)
@@ -600,5 +607,26 @@ private extension View {
   func mapChrome(_ shape: some Shape, palette: HomeChromePalette, solid: Bool = false) -> some View {
     if #available(iOS 26, *), !solid { glassEffect(.regular.interactive(), in: shape) }
     else { background(palette.frame, in: shape).shadow(color: palette.shadow.opacity(0.20), radius: 3, y: 2) }
+  }
+}
+
+private struct CityListSheet: View {
+  let city: String
+  let push: (AppLink) -> Void
+  @State private var path: [AppLink] = []
+
+  var body: some View {
+    NavigationStack(path: $path) {
+      CityPlacesView(city: city, inSheet: true).navigationBarTitleDisplayMode(.inline)
+        .navigationDestination(for: AppLink.self) { _ in Color.clear }
+    }
+    .onChange(of: path) { _, next in
+      guard let link = next.last else { return }
+      path = []
+      push(link)
+    }
+    .presentationDetents([.medium, .large])
+    .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+    .presentationDragIndicator(.visible)
   }
 }

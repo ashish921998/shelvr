@@ -4,6 +4,7 @@ import SwiftUI
 
 struct CityPlacesView: View {
   let city: String
+  var inSheet = false
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
   @Environment(\.colorScheme) private var scheme
@@ -67,7 +68,7 @@ struct CityPlacesView: View {
     let went = CityPlace.visited(marks ?? [], among: pins)
     return ScrollView {
       VStack(alignment: .leading, spacing: 12) {
-        if let headerCity {
+        if !inSheet, let headerCity {
           palette.frame.frame(height: 200)
             .overlay { LibraryCityPhoto(city: headerCity) }
             .clipShape(.rect(cornerRadius: 24, style: .continuous))
@@ -75,7 +76,7 @@ struct CityPlacesView: View {
         }
         if !pins.isEmpty {
           MetaLine(parts: metaParts(total: pins.count, visited: went.count))
-          mapCard(pins)
+          if !inSheet { mapCard(pins) }
           if let link = cityLink("/go-out") {
             actionRow(link, title: copy("plan.goOut"), symbol: "figure.walk")
           }
@@ -185,7 +186,7 @@ struct CityPlacesView: View {
       .overlay {
         AsyncImage(url: url) { phase in
           if let image = phase.image { image.resizable().scaledToFill() }
-          else { Image(systemName: "mappin").foregroundStyle(palette.muted) }
+          else { TeardropPin().fill(palette.muted, style: FillStyle(eoFill: true)).frame(width: 15, height: 20) }
         }
       }
       .clipShape(.rect(cornerRadius: 14, style: .continuous))
