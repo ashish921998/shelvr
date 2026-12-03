@@ -5,7 +5,8 @@ Convex backend in `apps/native/convex` stays as it is. The new app ships as an u
 same App Store app, so every installed user keeps their account, saves and subscription.
 
 Each milestone below is one pull request. It lands on `main` only when its checks pass. The
-Expo app keeps shipping until the Swift app passes final QA.
+Expo app keeps shipping on iOS until the Swift app passes final QA, and stays as the Android app
+after that (decided 2026-12-03), so `apps/native` is not deleted.
 
 ## Fixed decisions
 
@@ -60,10 +61,10 @@ search ranking. Showing partial Discover coverage also remains a follow-up.
 ## Gates that wait for Ashish
 
 - **App Store submission** of the Swift build.
-- **Deleting the Expo client.** After the Swift app is live and the production channel shows
-  no Expo bundle still calling an old function shape, remove `apps/native/src`, the Expo
-  config, the OTA workflows and the fingerprint tools. The backend then moves to
-  `apps/backend`.
+- **Retiring the Expo client on iOS.** The Expo client stays as the Android app, so
+  `apps/native/src`, the Expo config, the OTA workflows and the fingerprint tools stay. Once the
+  Swift app is live, only the iOS release path for the Expo build stops. A feature that ships
+  in Swift also needs an Expo port for Android.
 
 The Swift CI workflow runs the package tests and arm64 simulator build on changes to
 `apps/ios`, the shared locale JSON files, or the workflow itself.
