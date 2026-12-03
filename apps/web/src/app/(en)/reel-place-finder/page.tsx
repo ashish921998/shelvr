@@ -33,7 +33,7 @@ const STEPS = [
 const FAQS = [
   {
     q: "How do I find the restaurant from a TikTok or Reel?",
-    a: "Copy the video’s link and paste it above. The finder reads the caption and lists every restaurant, café, bar, shop or sight it names, each with an Apple Maps and Google Maps link.",
+    a: "Copy the video’s link and paste it above. The finder reads the caption and lists the restaurants, cafés, bars, shops and sights it finds, each with an Apple Maps and Google Maps link.",
   },
   {
     q: "How do I find the location of an Instagram reel?",
@@ -97,9 +97,8 @@ export default function ReelPlaceFinderPage() {
           Find the restaurants named in a TikTok or Reel caption
         </h1>
         <p className="mt-4 max-w-[52ch] text-[17px] leading-normal text-pretty text-muted">
-          Paste a public link. The finder reads the caption and gives you an
-          Apple Maps and Google Maps link for every restaurant, café or spot it
-          names.
+          Paste a public link. The finder reads the caption and gets you Apple
+          Maps and Google Maps links for the places it finds.
         </p>
 
         <ReelPlaceFinder />

@@ -2,13 +2,17 @@
 
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { PLACE_BANNER_DISMISSED_KEY, PLACE_BANNER_SCRIPT } from "./placeBanner";
+import {
+  dismissPlaceBanner,
+  PLACE_BANNER_DISMISSED_KEY,
+  PLACE_BANNER_SCRIPT,
+} from "./placeBanner";
 
 function runScript() {
   new Function(PLACE_BANNER_SCRIPT)();
 }
 
-function stubStorage(storage: Pick<Storage, "getItem">) {
+function stubStorage(storage: Partial<Storage>) {
   Object.defineProperty(window, "localStorage", {
     configurable: true,
     value: storage,
@@ -66,6 +70,66 @@ describe("the place banner script", () => {
     expect(runScript).not.toThrow();
     expect(document.documentElement.hasAttribute("data-place-banner")).toBe(
       false,
+    );
+  });
+
+  it("shows the banner again when another tab clears the dismissal", () => {
+    let stored: string | null = "1";
+    stubStorage({ getItem: () => stored });
+    runScript();
+    expect(document.documentElement.getAttribute("data-place-banner")).toBe(
+      "dismissed",
+    );
+
+    stored = null;
+    window.dispatchEvent(
+      new StorageEvent("storage", { key: PLACE_BANNER_DISMISSED_KEY }),
+    );
+
+    expect(document.documentElement.hasAttribute("data-place-banner")).toBe(
+      false,
+    );
+  });
+
+  it("hides the banner when another tab dismisses it or clears all storage", () => {
+    let stored: string | null = null;
+    stubStorage({ getItem: () => stored });
+    runScript();
+
+    stored = "1";
+    window.dispatchEvent(new StorageEvent("storage", { key: null }));
+
+    expect(document.documentElement.getAttribute("data-place-banner")).toBe(
+      "dismissed",
+    );
+  });
+});
+
+describe("dismissing the place banner", () => {
+  it("hides it now and remembers it for the next page", () => {
+    const stored = new Map<string, string>();
+    stubStorage({
+      setItem: (key, value) => void stored.set(key, value),
+    });
+
+    dismissPlaceBanner();
+
+    expect(document.documentElement.getAttribute("data-place-banner")).toBe(
+      "dismissed",
+    );
+    expect(stored.get(PLACE_BANNER_DISMISSED_KEY)).toBe("1");
+  });
+
+  it("still hides it when storage is blocked", () => {
+    stubStorage({
+      setItem: () => {
+        throw new Error("storage is blocked");
+      },
+    });
+
+    expect(dismissPlaceBanner).not.toThrow();
+    expect(document.documentElement.getAttribute("data-place-banner")).toBe(
+      "dismissed",
     );
   });
 });

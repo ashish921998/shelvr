@@ -1,33 +1,13 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
 
 import { captureWebAnalyticsEvent } from "@/lib/analytics";
 import { useAppStoreLink } from "@/lib/appStoreLink";
-import { useBrowserValue } from "@/lib/browserValue";
-import { PLACE_BANNER_DISMISSED_KEY } from "@/lib/placeBanner";
-
-function wasDismissed() {
-  try {
-    return window.localStorage.getItem(PLACE_BANNER_DISMISSED_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
-function rememberDismissed() {
-  try {
-    window.localStorage.setItem(PLACE_BANNER_DISMISSED_KEY, "1");
-  } catch {}
-}
+import { dismissPlaceBanner } from "@/lib/placeBanner";
 
 export default function AppBanner() {
   const { href, onClick } = useAppStoreLink("place_banner");
-  const allowed = useBrowserValue(() => !wasDismissed(), true);
-  const [closed, setClosed] = useState(false);
-
-  if (!allowed || closed) return null;
 
   return (
     <div className="place-banner flex items-center gap-3 bg-ink px-3 py-2.5 text-white sm:hidden">
@@ -57,9 +37,8 @@ export default function AppBanner() {
         type="button"
         aria-label="Close"
         onClick={() => {
-          rememberDismissed();
+          dismissPlaceBanner();
           captureWebAnalyticsEvent("place_tool_banner_dismissed");
-          setClosed(true);
         }}
         className="flex size-10 shrink-0 items-center justify-center text-xl text-white/80 focus-visible:outline-2 focus-visible:outline-white"
       >

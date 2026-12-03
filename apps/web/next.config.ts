@@ -1,24 +1,6 @@
 import type { NextConfig } from "next";
 
-const publicPaths = [
-  "/",
-  "/de",
-  "/fr",
-  "/reel-place-finder",
-  "/save-places-from-reels",
-  "/date-night-planner",
-  "/trip-planner",
-  "/alternatives",
-  "/alternatives/plotline",
-  "/alternatives/feedtrip",
-  "/alternatives/reeltrip",
-  "/alternatives/reeltravel",
-  "/alternatives/google-maps-lists",
-  "/support",
-  "/privacy",
-  "/terms",
-  "/copyright",
-];
+import { PUBLIC_PATHS } from "./src/lib/publicPaths";
 
 const legacyHost = {
   type: "host",
@@ -28,7 +10,7 @@ const legacyHost = {
 const nextConfig: NextConfig = {
   experimental: { globalNotFound: true },
   async redirects() {
-    return publicPaths.map((source) => ({
+    return PUBLIC_PATHS.map((source) => ({
       source,
       destination: `https://tryshelvr.app${source}`,
       permanent: true,
