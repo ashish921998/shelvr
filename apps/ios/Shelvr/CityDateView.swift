@@ -154,7 +154,7 @@ struct CityDateView: View {
     saveFailed = false
     defer { saving = false }
     do {
-      try await backend.saveDatePlan(city: city, date: date, stops: [plan.stops[chosen.first], plan.stops[chosen.second]])
+      try await backend.saveDatePlan(city: city, date: date, stops: [plan.stops[chosen.first], plan.stops[chosen.second]], listID: listID)
     } catch {
       guard backend.userID == owner, backend.sessionGeneration == session else { return }
       Analytics.capture("date_plan_save_failed", ["reason": PastedLink.planningFailure(error)])
