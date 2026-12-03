@@ -3,6 +3,7 @@ import SwiftUI
 
 struct CalendarView: View {
   let palette: HomeChromePalette
+  let city: String?
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
   @Environment(\.locale) private var locale
@@ -54,6 +55,14 @@ struct CalendarView: View {
     var style = style.locale(locale)
     style.timeZone = .gmt
     return date.formatted(style)
+  }
+
+  private var planLink: AppLink? {
+    guard let city, !city.isEmpty else { return AppLink("/go-out") }
+    var parts = URLComponents()
+    parts.path = "/date-plan"
+    parts.queryItems = [URLQueryItem(name: "city", value: city)]
+    return parts.string.flatMap { AppLink($0) }
   }
 
   private func move(_ days: Int) {
@@ -120,7 +129,7 @@ struct CalendarView: View {
         Button { withAnimation(.snappy) { move(1) } } label: { chevron("chevron.right") }
           .accessibilityHidden(true)
       }
-      if day == today, let link = AppLink("/go-out") {
+      if day >= today, let link = planLink {
         NavigationLink(value: link) {
           row(title: copy("homePlaces.planDate"), subtitle: nil, chevron: true) {
             Image(systemName: "figure.walk").font(.system(size: 20, weight: .semibold))
