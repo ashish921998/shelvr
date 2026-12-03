@@ -68,9 +68,10 @@ search ranking. Showing partial Discover coverage also remains a follow-up.
   in Swift also needs an Expo port for Android. In the same change, drop the `ios` and `all`
   build options from `release.yml`, narrow its OTA verify and publish to `--platform android`,
   and retire the `production.ios` entry in
-  `apps/native/released-builds.json`. Otherwise the first Android change that moves the native
-  fingerprint blocks every production OTA until a new iOS Expo store build, and Expo installs on
-  iOS 16.4 through 17 keep whatever bundle they last received.
+  `apps/native/released-builds.json`. Otherwise the first native change that also moves the iOS
+  fingerprint blocks every production OTA, Android's included, because no iOS Expo store build
+  will come to clear it. Expo installs on iOS 16.4 through 17 then keep whatever bundle they last
+  received.
 
 The Swift CI workflow runs the package tests and arm64 simulator build on changes to
 `apps/ios`, the shared locale JSON files, or the workflow itself.
