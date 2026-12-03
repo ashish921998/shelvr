@@ -32,7 +32,7 @@ struct SearchTabView: View {
 
   private var cityChips: [String] {
     var seen = Set<String>()
-    return ([city].compactMap { $0 } + chipSource.flatMap { $0.cities ?? [] }).filter { seen.insert($0).inserted }
+    return (chipSource.flatMap { $0.cities ?? [] } + [city].compactMap { $0 }).filter { seen.insert($0).inserted }
   }
 
   var body: some View {
@@ -65,6 +65,7 @@ struct SearchTabView: View {
     .onChange(of: seed, initial: true) { _, next in
       if let next, seed == next {
         search = next.term
+        city = nil
         seed = nil
       }
     }
