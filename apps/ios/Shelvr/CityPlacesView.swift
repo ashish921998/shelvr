@@ -74,17 +74,23 @@ struct CityPlacesView: View {
             .clipShape(.rect(cornerRadius: 24, style: .continuous))
             .accessibilityHidden(true)
         }
+        if inSheet {
+          Text(city).displayFont(30, relativeTo: .title).accessibilityAddTraits(.isHeader)
+            .padding(.top, 8).padding(.bottom, -6)
+        }
         if !pins.isEmpty {
           MetaLine(parts: metaParts(total: pins.count, visited: went.count))
           if !inSheet { mapCard(pins) }
-          if let link = cityLink("/go-out") {
-            actionRow(link, title: copy("plan.goOut"), symbol: "figure.walk")
+          CityVotesView(city: city, pins: pins, palette: palette) {
+            if let link = cityLink("/go-out") {
+              NavigationLink(value: link) {
+                CityActionLabel(title: copy("plan.goOut"), symbol: "figure.walk", palette: palette)
+              }
+            }
           }
-          CityVotesView(city: city, pins: pins, palette: palette)
-            .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .pill(palette)
+          .padding(.top, 4)
           Text(copy("cityMap.placesList")).font(.title3.bold()).accessibilityAddTraits(.isHeader)
+            .padding(.top, 10)
           ForEach(pins) { pin in
             placeRow(pin, save: saves.first { $0.id == pin.itemID }, visited: went.contains(pin))
           }

@@ -621,7 +621,7 @@ private struct CityListSheet: View {
 
   var body: some View {
     NavigationStack(path: $path) {
-      CityPlacesView(city: city, inSheet: true).navigationBarTitleDisplayMode(.inline)
+      CityPlacesView(city: city, inSheet: true).toolbar(.hidden, for: .navigationBar)
         .navigationDestination(for: AppLink.self) { _ in Color.clear }
     }
     .onChange(of: path) { _, next in
