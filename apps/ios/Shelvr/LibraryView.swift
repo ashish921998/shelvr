@@ -2,7 +2,7 @@ import ShelvrKit
 import SwiftUI
 
 struct LibraryView: View {
-  enum Screen { case home, saves, review }
+  enum Screen { case saves, review }
   let screen: Screen
 
   @Environment(Backend.self) private var backend
@@ -13,7 +13,6 @@ struct LibraryView: View {
   @State private var requested = 1
   @State private var failures: Set<Int> = []
   @State private var attempt = 0
-  @State private var unplacedID: String?
 
   private var rows: [LibrarySave] {
     var seen = Set<String>()
@@ -32,26 +31,9 @@ struct LibraryView: View {
   private var palette: HomeChromePalette { HomeChromePalette(scheme, appearance: appearance) }
 
   var body: some View {
-    Group {
-      if screen == .home { libraryHome }
-      else {
-        List { libraryRows }
-          .scrollContentBackground(.hidden)
-          .background(palette.background.ignoresSafeArea())
-      }
-    }
-    .onChange(of: rows.map { Outcome(id: $0.id, status: $0.status, needsReview: $0.type == "link" && $0.needsReview) }) { previous, current in
-      guard screen == .home else { return }
-      let reading = Set(previous.filter { $0.status == "processing" }.map(\.id))
-      if let finished = current.first(where: { $0.needsReview && reading.contains($0.id) }) {
-        unplacedID = finished.id
-      }
-    }
-    .task(id: unplacedID) {
-      guard unplacedID != nil else { return }
-      try? await Task.sleep(for: .seconds(8))
-      if !Task.isCancelled { unplacedID = nil }
-    }
+    List { libraryRows }
+    .scrollContentBackground(.hidden)
+    .background(palette.background.ignoresSafeArea())
     .background {
       ZStack {
         ForEach(Array(subscriptions.enumerated()), id: \.offset) { index, cursor in
@@ -61,13 +43,7 @@ struct LibraryView: View {
         }
       }
     }
-    .navigationTitle(copy(screen == .home ? "navigation.library" : screen == .saves ? "homePlaces.allSaves" : "homePlaces.reviewTitle"))
-  }
-
-  private var libraryHome: some View {
-    ExploreView(rows: rows, loading: pages.isEmpty && failures.isEmpty, loaded: !pages.isEmpty,
-      showReview: rows.contains(where: \.needsReview) || pages.last?.isDone == false,
-      failed: !failures.isEmpty, palette: palette, unplacedID: $unplacedID) { failures.removeAll(); attempt += 1 }
+    .navigationTitle(copy(screen == .saves ? "homePlaces.allSaves" : "homePlaces.reviewTitle"))
   }
 
   @ViewBuilder private var libraryRows: some View {
@@ -83,10 +59,9 @@ struct LibraryView: View {
       ForEach(LibrarySave.days(visible), id: \.0) { day, saves in
         Section(dayTitle(day)) {
           ForEach(saves) { save in
-            if let link = AppLink("/item/" + save.id + "?from=home") {
-              NavigationLink(value: link) { LibrarySaveRow(save: save) }
-                .listRowBackground(palette.frame)
-            }
+            let link = AppLink.item(save.id, from: "home")
+            NavigationLink(value: link) { LibrarySaveRow(save: save) }
+              .listRowBackground(palette.frame)
           }
         }
       }
@@ -100,12 +75,6 @@ struct LibraryView: View {
 
   private var retryButton: some View {
     Button(copy("common.retry")) { failures.removeAll(); attempt += 1 }
-  }
-
-  private struct Outcome: Equatable {
-    let id: String
-    let status: String
-    let needsReview: Bool
   }
 
   private struct Load: Hashable { let cursor: String?; let attempt: Int }

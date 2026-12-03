@@ -2,20 +2,21 @@ import ShelvrKit
 import SwiftUI
 
 struct ExploreView: View {
-  let rows: [LibrarySave]
-  let loading: Bool
-  let loaded: Bool
-  let showReview: Bool
-  let failed: Bool
-  let palette: HomeChromePalette
-  @Binding var unplacedID: String?
-  let retry: () -> Void
-
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
+  @Environment(\.colorScheme) private var scheme
+  @AppStorage("swift.appearance") private var appearance = "system"
+  @State private var page: LibraryPage?
+  @State private var failed = false
+  @State private var attempt = 0
+  @State private var unplacedID: String?
   @State private var cities: [LibraryCity] = []
   @State private var citiesFailed = false
   @State private var citiesAttempt = 0
+
+  private var palette: HomeChromePalette { HomeChromePalette(scheme, appearance: appearance) }
+  private var rows: [LibrarySave] { page?.page ?? [] }
+  private var showReview: Bool { rows.contains(where: \.needsReview) || page?.isDone == false }
 
   private struct Chip: Identifiable {
     let path: String
@@ -42,8 +43,8 @@ struct ExploreView: View {
     ScrollView {
       LazyVStack(alignment: .leading, spacing: 22) {
         unplacedToast
-        if loading { SkeletonSaveRows(count: 3, style: .featured(palette)).padding(.horizontal, 20) }
-        if loaded && rows.isEmpty {
+        if page == nil && !failed { SkeletonSaveRows(count: 3, style: .featured(palette)).padding(.horizontal, 20) }
+        if page != nil && rows.isEmpty {
           ContentUnavailableView(copy("homePlaces.emptyTitle"), systemImage: "bookmark",
             description: Text(copy("homePlaces.emptyBody")))
         }
@@ -59,7 +60,10 @@ struct ExploreView: View {
           }
         }
         if failed || citiesFailed {
-          Button(copy("common.retry")) { if failed { retry() }; if citiesFailed { citiesAttempt += 1 } }
+          Button(copy("common.retry")) {
+            if failed { failed = false; attempt += 1 }
+            if citiesFailed { citiesAttempt += 1 }
+          }
             .padding(.horizontal, 20)
         }
       }
@@ -68,12 +72,39 @@ struct ExploreView: View {
     .foregroundStyle(palette.foreground)
     .background(palette.background.ignoresSafeArea())
     .buttonStyle(HomeChromePressStyle())
+    .navigationTitle(copy("navigation.library"))
+    .onChange(of: rows.map { Outcome(id: $0.id, status: $0.status, needsReview: $0.type == "link" && $0.needsReview) }) { previous, current in
+      let reading = Set(previous.filter { $0.status == "processing" }.map(\.id))
+      if let finished = current.first(where: { $0.needsReview && reading.contains($0.id) }) {
+        unplacedID = finished.id
+      }
+    }
+    .task(id: unplacedID) {
+      guard unplacedID != nil else { return }
+      try? await Task.sleep(for: .seconds(8))
+      if !Task.isCancelled { unplacedID = nil }
+    }
+    .task(id: attempt) {
+      do {
+        for try await next in backend.libraryPage(after: nil) {
+          guard !Task.isCancelled else { return }
+          failed = false
+          page = next
+        }
+      } catch { if !Task.isCancelled { failed = true } }
+    }
     .task(id: citiesAttempt) {
       citiesFailed = false
       do {
-        for try await next in backend.query("items:listCities", as: [LibraryCity].self) { cities = next }
+        for try await next in backend.libraryCities() { cities = next }
       } catch { if !Task.isCancelled { citiesFailed = true } }
     }
+  }
+
+  private struct Outcome: Equatable {
+    let id: String
+    let status: String
+    let needsReview: Bool
   }
 
   private var chips: some View {
@@ -101,10 +132,9 @@ struct ExploreView: View {
   }
 
   @ViewBuilder private var unplacedToast: some View {
-    if let id = unplacedID, rows.contains(where: { $0.id == id && $0.needsReview }),
-      let destination = AppLink("/item/" + id + "?from=home") {
+    if let id = unplacedID, rows.contains(where: { $0.id == id && $0.needsReview }) {
       HStack {
-        NavigationLink(value: destination) {
+        NavigationLink(value: AppLink.item(id, from: "home")) {
           Label(copy("homePlaces.toastNoPlace"), systemImage: "mappin.slash")
         }
         Spacer()
@@ -138,11 +168,10 @@ struct ExploreView: View {
   private func saveList(_ saves: ArraySlice<LibrarySave>) -> some View {
     VStack(spacing: 10) {
       ForEach(saves) { save in
-        if let link = AppLink("/item/" + save.id + "?from=home") {
-          NavigationLink(value: link) {
-            LibrarySaveRow(save: save, featured: true)
-              .padding(10).frame(maxWidth: .infinity, alignment: .leading).pill(palette, radius: 28)
-          }
+        let link = AppLink.item(save.id, from: "home")
+        NavigationLink(value: link) {
+          LibrarySaveRow(save: save, featured: true)
+            .padding(10).frame(maxWidth: .infinity, alignment: .leading).pill(palette, radius: 28)
         }
       }
     }
@@ -167,23 +196,22 @@ struct ExploreView: View {
   }
 
   @ViewBuilder private func cityRow(_ city: LibraryCity) -> some View {
-    if let path = city.city.addingPercentEncoding(withAllowedCharacters: .alphanumerics), let link = AppLink("/city/" + path) {
-      NavigationLink(value: link) {
-        HStack(spacing: 12) {
-          Color.secondary.opacity(0.12)
-            .frame(width: 56, height: 56)
-            .overlay { LibraryCityPhoto(city: city) }
-            .clipShape(.rect(cornerRadius: 14, style: .continuous))
-            .accessibilityHidden(true)
-          VStack(alignment: .leading, spacing: 4) {
-            Text(city.city).font(.body.bold()).lineLimit(2)
-            if let count = city.placeCount {
-              MetaLine(parts: [MetaLine.Part(symbol: "mappin", text: copy("passport.placesCount", count: count))])
-            }
+    let link = AppLink.city(city.city)
+    NavigationLink(value: link) {
+      HStack(spacing: 12) {
+        Color.secondary.opacity(0.12)
+          .frame(width: 56, height: 56)
+          .overlay { LibraryCityPhoto(city: city) }
+          .clipShape(.rect(cornerRadius: 14, style: .continuous))
+          .accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: 4) {
+          Text(city.city).font(.body.bold()).lineLimit(2)
+          if let count = city.placeCount {
+            MetaLine(parts: [MetaLine.Part(symbol: "mappin", text: copy("passport.placesCount", count: count))])
           }
         }
-        .padding(10).frame(maxWidth: .infinity, alignment: .leading).pill(palette, radius: 28)
       }
+      .padding(10).frame(maxWidth: .infinity, alignment: .leading).pill(palette, radius: 28)
     }
   }
 }

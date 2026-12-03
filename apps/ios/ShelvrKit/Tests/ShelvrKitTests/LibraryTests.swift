@@ -98,3 +98,26 @@ import Testing
   #expect(LibraryCity.coverName("København") == "copenhagen")
   #expect(LibraryCity.coverName("New York City") == "new-york")
 }
+
+@Test func aSavesSourceLinkIsOnlyAWebAddressWithAHost() throws {
+  func source(_ url: String?) throws -> URL? {
+    let field = url.map { ",\"url\":\"\($0)\"" } ?? ""
+    return try JSONDecoder().decode(LibrarySave.self, from: Data(#"{"_id":"a","_creationTime":0,"status":"ready"\#(field)}"#.utf8)).sourceURL
+  }
+  #expect(try source("https://www.instagram.com/reel/abc")?.host == "www.instagram.com")
+  #expect(try source("HTTP://example.com")?.host == "example.com")
+  #expect(try source("ftp://example.com") == nil)
+  #expect(try source("https:///nohost") == nil)
+  #expect(try source("not a link") == nil)
+  #expect(try source(nil) == nil)
+}
+
+@Test func aCityFilterKeepsOnlySavesInThatCity() throws {
+  func save(_ id: String, _ cities: String) throws -> LibrarySave {
+    try JSONDecoder().decode(LibrarySave.self, from: Data(#"{"_id":"\#(id)","_creationTime":0,"status":"ready"\#(cities)}"#.utf8))
+  }
+  let saves = [try save("a", #","cities":["Barcelona","Girona"]"#), try save("b", #","cities":["Lisbon"]"#), try save("c", "")]
+  #expect(LibrarySave.inCity(saves, nil).map(\.id) == ["a", "b", "c"])
+  #expect(LibrarySave.inCity(saves, "Girona").map(\.id) == ["a"])
+  #expect(LibrarySave.inCity(saves, "Rome").isEmpty)
+}

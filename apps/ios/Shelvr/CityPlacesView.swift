@@ -42,7 +42,7 @@ struct CityPlacesView: View {
     .navigationTitle(city)
     .task(id: attempt) {
       do {
-        for try await cities in backend.query("items:listCities", as: [LibraryCity].self) {
+        for try await cities in backend.libraryCities() {
           try Task.checkCancellation()
           headerCity = cities.first { $0.city == city }
         }
@@ -85,10 +85,9 @@ struct CityPlacesView: View {
           MetaLine(parts: metaParts(total: pins.count, visited: went.count))
           if !inSheet { mapCard(pins) }
           CityVotesView(city: city, pins: pins, palette: palette) {
-            if let link = cityLink("/go-out") {
-              NavigationLink(value: link) {
-                CityActionLabel(title: copy("plan.goOut"), symbol: "figure.walk", palette: palette)
-              }
+            let link = AppLink.goOut(city: city)
+            NavigationLink(value: link) {
+              CityActionLabel(title: copy("plan.goOut"), symbol: "figure.walk", palette: palette)
             }
           }
           .padding(.top, 4)
@@ -100,11 +99,10 @@ struct CityPlacesView: View {
         }
         if visitFailure { Button(copy("common.retry")) { attempt += 1 } }
         ForEach(CityPlace.remainingSaves(saves, pins: pins)) { save in
-          if let link = AppLink("/item/" + save.id) {
-            NavigationLink(value: link) {
-              LibrarySaveRow(save: save, featured: true)
-                .padding(10).frame(maxWidth: .infinity, alignment: .leading).pill(palette)
-            }
+          let link = AppLink.item(save.id)
+          NavigationLink(value: link) {
+            LibrarySaveRow(save: save, featured: true)
+              .padding(10).frame(maxWidth: .infinity, alignment: .leading).pill(palette)
           }
         }
         if saves.isEmpty {
@@ -136,8 +134,8 @@ struct CityPlacesView: View {
     }
     .frame(height: 220)
     .clipShape(.rect(cornerRadius: 20, style: .continuous))
-    if let selected, pins.contains(selected), let link = AppLink("/item/" + selected.itemID) {
-      actionRow(link, title: selected.name, symbol: "mappin")
+    if let selected, pins.contains(selected) {
+      actionRow(.item(selected.itemID), title: selected.name, symbol: "mappin")
     }
   }
 
@@ -154,39 +152,38 @@ struct CityPlacesView: View {
   }
 
   @ViewBuilder private func placeRow(_ pin: CityPlace, save: LibrarySave?, visited: Bool) -> some View {
-    if let link = AppLink("/item/" + pin.itemID) {
-      HStack(spacing: 0) {
-        NavigationLink(value: link) {
-          HStack(spacing: 12) {
-            thumbnail(save)
-            VStack(alignment: .leading, spacing: 4) {
-              Text(pin.name).bold().lineLimit(2)
-              if let title = save?.name(copy: copy), title != pin.name {
-                MetaLine(parts: [.init(text: title)])
-              }
+    let link = AppLink.item(pin.itemID)
+    HStack(spacing: 0) {
+      NavigationLink(value: link) {
+        HStack(spacing: 12) {
+          thumbnail(save)
+          VStack(alignment: .leading, spacing: 4) {
+            Text(pin.name).bold().lineLimit(2)
+            if let title = save?.name(copy: copy), title != pin.name {
+              MetaLine(parts: [.init(text: title)])
             }
           }
-          .multilineTextAlignment(.leading)
-          .padding(10).frame(maxWidth: .infinity, alignment: .leading)
-          .contentShape(Rectangle())
         }
-        if marks != nil, !visitFailure {
-          Button {
-            let next = !visited
-            operation.run { try await backend.changeVisit(pin, went: next)
-              Analytics.capture("city_place_visited", ["visited": next]) }
-          } label: {
-            Image(systemName: visited ? "checkmark.seal.fill" : "seal")
-              .foregroundStyle(visited ? palette.primaryText : palette.foreground)
-              .frame(width: 44, height: 44)
-          }.buttonStyle(.borderless).disabled(operation.busy)
-            .accessibilityLabel(visited ? copy("cityProgress.unmarkVisited", ["name": pin.name]) : copy("passport.stampPlaceLabel", ["name": pin.name]))
-            .accessibilityAddTraits(visited ? .isSelected : [])
-            .padding(.trailing, 10)
-        }
+        .multilineTextAlignment(.leading)
+        .padding(10).frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
       }
-      .pill(palette)
+      if marks != nil, !visitFailure {
+        Button {
+          let next = !visited
+          operation.run { try await backend.changeVisit(pin, went: next)
+            Analytics.capture("city_place_visited", ["visited": next]) }
+        } label: {
+          Image(systemName: visited ? "checkmark.seal.fill" : "seal")
+            .foregroundStyle(visited ? palette.primaryText : palette.foreground)
+            .frame(width: 44, height: 44)
+        }.buttonStyle(.borderless).disabled(operation.busy)
+          .accessibilityLabel(visited ? copy("cityProgress.unmarkVisited", ["name": pin.name]) : copy("passport.stampPlaceLabel", ["name": pin.name]))
+          .accessibilityAddTraits(visited ? .isSelected : [])
+          .padding(.trailing, 10)
+      }
     }
+    .pill(palette)
   }
 
   private func thumbnail(_ save: LibrarySave?) -> some View {

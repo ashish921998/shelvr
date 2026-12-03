@@ -64,12 +64,6 @@ struct LibraryItemView: View {
     }
   }
 
-  private func sourceURL(_ save: LibrarySave) -> URL? {
-    guard let raw = save.url, let url = URL(string: raw),
-      ["http", "https"].contains(url.scheme?.lowercased() ?? ""), url.host != nil else { return nil }
-    return url
-  }
-
   private func detail(_ save: LibrarySave, palette: HomeChromePalette) -> some View {
     let pins = save.placePins ?? []
     let coverURL = (save.imageUrl ?? save.heroImageUrl).flatMap(URL.init(string:))
@@ -93,7 +87,7 @@ struct LibraryItemView: View {
         if save.status == "failed" { Text(copy("homePlaces.reviewFailed")) }
         if save.enrichment == "partial" { Text(copy("item.partial")).font(.callout) }
         if let note = save.note { Text(note).textSelection(.enabled) }
-        if let url = sourceURL(save) { sourceRow(save, url: url, palette: palette) }
+        if let url = save.sourceURL { sourceRow(save, url: url, palette: palette) }
         ForEach(Array(pins.enumerated()), id: \.offset) { _, pin in PlaceRow(pin: pin, palette: palette) }
         detailsSection(save, palette: palette)
         LibraryItemContents(save: save)
@@ -175,22 +169,19 @@ struct LibraryItemView: View {
 
   @ViewBuilder
   private func shareLink<Label: View>(_ save: LibrarySave, @ViewBuilder label: () -> Label) -> some View {
-    if let url = sourceURL(save) { ShareLink(item: url, label: label) }
+    if let url = save.sourceURL { ShareLink(item: url, label: label) }
     else { ShareLink(item: save.name(copy: copy), label: label) }
   }
 
   private func planLink(_ save: LibrarySave, pins: [EditablePlace]) -> AppLink? {
     guard let city = save.cities?.first, !pins.isEmpty else { return nil }
-    var parts = URLComponents()
-    parts.path = "/go-out"
-    parts.queryItems = [URLQueryItem(name: "city", value: city)]
-    return parts.string.flatMap { AppLink($0) }
+    return .goOut(city: city)
   }
 
   @ViewBuilder
   private func bottomBar(_ save: LibrarySave, pins: [EditablePlace], palette: HomeChromePalette) -> some View {
     let plan = planLink(save, pins: pins)
-    let url = sourceURL(save)
+    let url = save.sourceURL
     if plan != nil || url != nil {
       HStack(spacing: 12) {
         if let plan {

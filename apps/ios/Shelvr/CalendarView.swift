@@ -48,7 +48,7 @@ struct CalendarView: View {
     }
     .task {
       do {
-        for try await next in backend.query("items:listCities", as: [LibraryCity].self) { cities = next }
+        for try await next in backend.libraryCities() { cities = next }
       } catch {}
     }
   }
@@ -57,14 +57,8 @@ struct CalendarView: View {
     day.formatted(style.locale(locale))
   }
 
-  private var planLink: AppLink? {
-    var parts = URLComponents()
-    parts.queryItems = [URLQueryItem(name: "date", value: day.key)]
-    if let city, !city.isEmpty {
-      parts.path = "/date-plan"
-      parts.queryItems?.insert(URLQueryItem(name: "city", value: city), at: 0)
-    } else { parts.path = "/go-out" }
-    return parts.string.flatMap { AppLink($0) }
+  private var planLink: AppLink {
+    if let city, !city.isEmpty { .datePlan(city: city, date: day) } else { .goOut(date: day) }
   }
 
   private func move(_ days: Int) {
@@ -133,8 +127,8 @@ struct CalendarView: View {
         Button { withAnimation(.snappy) { move(1) } } label: { chevron("chevron.right") }
           .accessibilityHidden(true)
       }
-      if day >= today, let link = planLink {
-        NavigationLink(value: link) {
+      if day >= today {
+        NavigationLink(value: planLink) {
           row(title: copy("homePlaces.planDate"), subtitle: nil, chevron: true) {
             Image(systemName: "figure.walk").font(.system(size: 20, weight: .semibold))
               .foregroundStyle(palette.onInk)
@@ -168,12 +162,11 @@ struct CalendarView: View {
   }
 
   @ViewBuilder private func planStop(_ stop: SavedDatePlan.Stop, city: String) -> some View {
-    if let path = city.addingPercentEncoding(withAllowedCharacters: .alphanumerics), let link = AppLink("/city/" + path) {
-      NavigationLink(value: link) {
-        row(title: stop.name, subtitle: [stop.area, city].compactMap { $0 }.joined(separator: " · "), chevron: false) {
-          Image(systemName: "figure.walk").font(.system(size: 18, weight: .semibold)).foregroundStyle(palette.primaryText)
-            .frame(maxWidth: .infinity, maxHeight: .infinity).background(palette.background)
-        }
+    let link = AppLink.city(city)
+    NavigationLink(value: link) {
+      row(title: stop.name, subtitle: [stop.area, city].compactMap { $0 }.joined(separator: " · "), chevron: false) {
+        Image(systemName: "figure.walk").font(.system(size: 18, weight: .semibold)).foregroundStyle(palette.primaryText)
+          .frame(maxWidth: .infinity, maxHeight: .infinity).background(palette.background)
       }
     }
   }
