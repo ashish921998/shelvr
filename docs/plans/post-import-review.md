@@ -12,9 +12,10 @@ read-only. Fixing a place means opening the save, finding the Pro-gated "Edit pl
 (`src/components/item-detail.tsx:512`), and working in `edit-save-places.tsx`. Only outright
 failures surface on their own (`unplaced-toast.tsx`, `review-saves.tsx`).
 
-So we also have no measure of extraction quality. `item_processed` (`convex/analytics.ts:208`) has
-no place count, and no event fires when a place is removed or corrected. Today the only signals
-are `captureError("place_correction_save_failed")` and its siblings.
+So we also had no measure of extraction quality. Before this change, `item_processed`
+(`convex/analytics.ts:208`) had no place count, and no event fired when a place was removed or
+corrected; the only signals were `captureError("place_correction_save_failed")` and its siblings.
+The reveal's client events below now cover removals; the server correction event is still to come.
 
 Rodeo ends every import on "What we found": one row per item, a ✕ on each, 👍/👎, and "Anything
 missing?". Its reviewers complain mostly about wrong dates and places, and that screen is where the
@@ -84,8 +85,9 @@ When the new list is the current list with places removed (same order, no add, n
 - **Edited flag:** `placesEdited: true` is still set. It means "the owner chose this list": from
   then on, `storePins` only adds pins beside the owner's (`convex/placePins.ts:376`), and list pins
   skip the save (`convex/items.ts:2320`). That is the right meaning after a removal.
-- **No new lookups:** it schedules `locateItem` only if unpinned places remain, as today. A
-  removal never starts a new search.
+- **No search for the removed place:** it schedules `locateItem` only if unpinned places remain,
+  as today, or when names still being found (below) wait while the save's cities change. That
+  lookup searches only for the kept and waiting names, never for the removed place.
 - **Exactly the list sent:** the server keeps every entry the request names. Edit places sends
   every row the person kept, so it can't tell a label they chose to keep from one tied to a
   removed pin. It removes only the rows the request left out, matched by position, from the
@@ -185,7 +187,9 @@ involved.
   Because the remove-only branch sets `placesEdited`, the wanted list is just the save's rewritten
   `places` (`placePins.ts:154`). Without the flag, `wantedPlaces` would re-read every source, which
   could bring a removed place back. So a late lookup cannot revive a removal, while pins for kept
-  places still land beside the owner's. A Convex
+  places still land beside the owner's. The one exception is a kept unpinned label that names the
+  removed venue (see "Labels go with their pin"): a lookup for that label may pin the spot again,
+  because nothing tells the label's venue apart from the removed one. A Convex
   test pins this down: remove a place, then run `storePins` with a found pin for it, and the pin
   must not return.
 

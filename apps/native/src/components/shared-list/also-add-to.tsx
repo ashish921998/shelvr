@@ -10,7 +10,7 @@ import {
   withLine,
 } from "@/lib/shared-lists";
 import type { Id } from "@convex/_generated/dataModel";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import { StyleSheet, useUnistyles } from "react-native-unistyles";
 import Animated from "react-native-reanimated";
@@ -33,6 +33,7 @@ export function AlsoAddTo({
   const lists = alsoAddLists(useSharedLists().data);
   const { state, toggle } = useAlsoAddTo(itemId, city);
   const pending = useRef(new Set<string>());
+  const [waiting, setWaiting] = useState<readonly string[]>([]);
   if (lists.length === 0) return null;
   return (
     <View style={styles.section}>
@@ -42,7 +43,10 @@ export function AlsoAddTo({
       {lists.map((list) => {
         const status = state[list._id] ?? "off";
         const on = status === "on" || status === "removing";
-        const busy = status === "adding" || status === "removing";
+        const busy =
+          status === "adding" ||
+          status === "removing" ||
+          waiting.includes(list._id);
         const line =
           on && list.members.length > 1
             ? t("sharedLists.willSee", {
@@ -60,11 +64,13 @@ export function AlsoAddTo({
             onPress={async () => {
               if (pending.current.has(list._id)) return;
               pending.current.add(list._id);
+              setWaiting((ids) => [...ids, list._id]);
               try {
                 if ((await beforeToggle?.()) === false) return;
                 await toggle(list);
               } finally {
                 pending.current.delete(list._id);
+                setWaiting((ids) => ids.filter((id) => id !== list._id));
               }
             }}
             style={({ pressed }) => [

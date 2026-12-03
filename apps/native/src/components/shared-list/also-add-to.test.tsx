@@ -54,12 +54,18 @@ vi.mock("react-native", () => ({
       children,
       onPress,
       accessibilityLabel,
+      disabled,
     }: {
       children: ReactNode;
       onPress: () => void;
       accessibilityLabel?: string;
+      disabled?: boolean;
     }) => (
-      <button onClick={onPress} aria-label={accessibilityLabel}>
+      <button
+        onClick={onPress}
+        aria-label={accessibilityLabel}
+        disabled={disabled}
+      >
         {children}
       </button>
     ),
@@ -131,4 +137,23 @@ it("still toggles another list tapped while the first one's flush runs", async (
     "list-1",
     "list-2",
   ]);
+});
+
+it("shows a row as busy while its flush runs", async () => {
+  let finish = (_: boolean) => {};
+  render(
+    <AlsoAddTo
+      itemId={ITEM}
+      city="Austin"
+      count={2}
+      beforeToggle={() => new Promise<boolean>((resolve) => (finish = resolve))}
+    />,
+  );
+  await act(async () => fireEvent.click(row()));
+  expect(row().hasAttribute("disabled")).toBe(true);
+  expect(
+    screen.getByLabelText("Brunch, just you").hasAttribute("disabled"),
+  ).toBe(false);
+  await act(async () => finish(true));
+  expect(row().hasAttribute("disabled")).toBe(false);
 });
