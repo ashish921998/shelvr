@@ -15,9 +15,13 @@ struct LibrarySearchResults: View {
         Text(copy("errors.searchTitle"))
         Button(copy("common.retry"), action: retry)
       case let .items(items):
-        if items.isEmpty { Text(copy("search.noResults", ["query": query])) }
+        let shown = items.filter { city == nil || $0.cities?.contains(city ?? "") == true }
+        if shown.isEmpty {
+          if let city { Text(copy("search.noResultsInCity", ["city": city, "query": query])) }
+          else { Text(copy("search.noResults", ["query": query])) }
+        }
         if items.count >= 50 { Text(copy("search.resultLimit")).font(.caption) }
-        ForEach(items.filter { city == nil || $0.cities?.contains(city ?? "") == true }) { LibrarySavePill(save: $0, palette: palette) }
+        ForEach(shown) { LibrarySavePill(save: $0, palette: palette) }
       case .loading: ProgressView(copy("common.loading"))
       }
     }

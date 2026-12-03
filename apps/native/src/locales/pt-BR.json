@@ -678,6 +678,7 @@
     "other": "Você salvou %{formattedCount} lugares para visitar."
   },
   "search.noResults": "Nenhum conteúdo corresponde a «%{query}».",
+  "search.noResultsInCity": "Nenhum conteúdo em %{city} corresponde a «%{query}».",
   "spaces.addedTo": "Adicionado a %{space}",
   "spaces.removedFrom": "Removido de %{space}",
   "errors.saveFallback": "Falha ao salvar. Tente novamente.",

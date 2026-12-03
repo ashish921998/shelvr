@@ -678,6 +678,7 @@
     "other": "Guardaste %{formattedCount} lugares para visitar."
   },
   "search.noResults": "Ningún contenido coincide con «%{query}».",
+  "search.noResultsInCity": "Ningún contenido en %{city} coincide con «%{query}».",
   "spaces.addedTo": "Añadido a %{space}",
   "spaces.removedFrom": "Retirado de %{space}",
   "errors.saveFallback": "No se ha podido guardar. Vuelve a intentarlo.",

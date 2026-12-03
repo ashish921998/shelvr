@@ -659,6 +659,7 @@
     "other": "You saved %{formattedCount} places to go."
   },
   "search.noResults": "No saves match “%{query}”.",
+  "search.noResultsInCity": "No saves in %{city} match “%{query}”.",
   "spaces.addedTo": "Added to %{space}",
   "spaces.removedFrom": "Removed from %{space}",
   "errors.saveFallback": "Save failed. Please try again.",

@@ -32,7 +32,7 @@ struct SearchTabView: View {
 
   private var cityChips: [String] {
     var seen = Set<String>()
-    return chipSource.flatMap { $0.cities ?? [] }.filter { seen.insert($0).inserted }
+    return ([city].compactMap { $0 } + chipSource.flatMap { $0.cities ?? [] }).filter { seen.insert($0).inserted }
   }
 
   var body: some View {
@@ -68,7 +68,6 @@ struct SearchTabView: View {
         seed = nil
       }
     }
-    .onChange(of: query) { city = nil }
     .task {
       do {
         for try await page in backend.libraryPage(after: nil) { recents = page.page }
@@ -81,7 +80,7 @@ struct SearchTabView: View {
         try await Task.sleep(for: .milliseconds(250))
         for try await items in backend.searchLibrary(term) {
           guard !Task.isCancelled else { return }
-          state = .items(term, items)
+          state = .items(term, LibrarySave.ranked(items, for: term))
         }
       } catch { if !Task.isCancelled { state = .failure(term) } }
     }

@@ -642,6 +642,7 @@
     "other": "行きたい場所を%{formattedCount}件保存しています。"
   },
   "search.noResults": "「%{query}」に一致する保存項目はありません。",
+  "search.noResultsInCity": "%{city}には「%{query}」に一致する保存項目はありません。",
   "spaces.addedTo": "%{space}に追加しました",
   "spaces.removedFrom": "%{space}から取り除きました",
   "errors.saveFallback": "保存に失敗しました。もう一度お試しください。",

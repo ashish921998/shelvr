@@ -71,6 +71,20 @@ import Testing
   guard case .failure = LibrarySearchState.failure("coffee").display(for: "coffee") else { Issue.record("Lost error"); return }
 }
 
+@Test func searchPutsExactThenPrefixTitleMatchesAboveOtherMatches() throws {
+  func save(_ id: String, _ title: String?) throws -> LibrarySave {
+    let title = title.map { #","title":"\#($0)""# } ?? ""
+    return try JSONDecoder().decode(LibrarySave.self, from: Data(#"{"_id":"\#(id)","_creationTime":0,"status":"ready"\#(title)}"#.utf8))
+  }
+  let server = [
+    try save("roundup", "Hidden Barcelona Gems"), try save("untitled", nil), try save("prefix", "Casa Vicens Gaudí"),
+    try save("body", "Gaudí walk"), try save("exact", "  casa  vicens "),
+  ]
+  #expect(LibrarySave.ranked(server, for: "Casa Vicens").map(\.id) == ["exact", "prefix", "roundup", "untitled", "body"])
+  #expect(LibrarySave.ranked(server, for: "gaudi").map(\.id) == ["body", "roundup", "untitled", "prefix", "exact"])
+  #expect(LibrarySave.ranked(server, for: " ").map(\.id) == server.map(\.id))
+}
+
 @Test func cityPhotosPreferTheSaveThenTheCuratedPhotoAndDeduplicateTheServerFallback() throws {
   let own = URL(string: "https://example.com/save.jpg")!
   let remote = URL(string: "https://example.com/city.jpg")!

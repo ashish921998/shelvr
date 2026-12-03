@@ -678,6 +678,7 @@
     "other": "Vous avez enregistré %{formattedCount} lieux à visiter."
   },
   "search.noResults": "Aucun contenu ne correspond à « %{query} ».",
+  "search.noResultsInCity": "Aucun contenu à %{city} ne correspond à « %{query} ».",
   "spaces.addedTo": "Ajouté à %{space}",
   "spaces.removedFrom": "Retiré de %{space}",
   "errors.saveFallback": "L'enregistrement a échoué. Réessayez.",

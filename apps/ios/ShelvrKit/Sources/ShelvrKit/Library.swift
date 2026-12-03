@@ -81,6 +81,23 @@ public enum LibrarySearchState: Sendable {
   }
 }
 
+extension LibrarySave {
+  public static func ranked(_ saves: [Self], for query: String) -> [Self] {
+    let key = searchKey(query)
+    guard !key.isEmpty else { return saves }
+    func tier(_ save: Self) -> Int {
+      let title = searchKey(save.title ?? "")
+      return title == key ? 0 : title.hasPrefix(key) ? 1 : 2
+    }
+    return saves.enumerated().sorted { (tier($0.element), $0.offset) < (tier($1.element), $1.offset) }.map(\.element)
+  }
+
+  private static func searchKey(_ text: String) -> String {
+    text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+      .split(whereSeparator: \.isWhitespace).joined(separator: " ")
+  }
+}
+
 extension LibraryCity {
   public static func coverName(_ city: String) -> String {
     let name = city.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "en_US_POSIX"))

@@ -603,6 +603,7 @@ type MessageParams = {
   "reminder.tripEveTitle": { city: string };
   "reminder.tripEveBody": { count: number };
   "search.noResults": { query: string };
+  "search.noResultsInCity": { city: string; query: string };
   "spaces.addedTo": { space: string };
   "spaces.removedFrom": { space: string };
   "errors.saveFallback": undefined;
