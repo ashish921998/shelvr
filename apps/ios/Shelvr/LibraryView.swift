@@ -161,7 +161,7 @@ struct LibraryView: View {
       homeShortcut("/review-saves", "homePlaces.withoutPlace", "mappin.slash", palette: palette, horizontal: true)
     }
 
-    if pages.isEmpty && failures.isEmpty { SkeletonSaveRows(count: 4, featured: true) }
+    if pages.isEmpty && failures.isEmpty { SkeletonSaveRows(count: 4, style: .featured(palette)) }
     if !pages.isEmpty && rows.isEmpty {
       ContentUnavailableView(copy("homePlaces.emptyTitle"), systemImage: "bookmark",
         description: Text(copy("homePlaces.emptyBody")))

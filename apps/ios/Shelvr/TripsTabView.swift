@@ -41,7 +41,7 @@ struct TripsTabView: View {
           ContentUnavailableView(copy("tripPlanner.emptyTitle"), systemImage: "airplane",
             description: Text(copy("tripPlanner.emptyBody")))
         }
-      } else { SkeletonSaveRows(count: 4) }
+      } else { SkeletonSaveRows(count: 4, style: .trip) }
     }
     .background {
       ZStack {

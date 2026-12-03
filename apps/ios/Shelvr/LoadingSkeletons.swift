@@ -4,25 +4,53 @@ import SwiftUI
 private let filler = "Saved place title here"
 
 struct SkeletonSaveRows: View {
+  enum Style { case save, trip, featured(HomeChromePalette) }
+
   var count = 6
-  var featured = false
+  var style = Style.save
   @Environment(\.copy) private var copy
 
   var body: some View {
     ForEach(0..<count, id: \.self) { index in
-      HStack(spacing: featured ? 12 : nil) {
-        RoundedRectangle(cornerRadius: featured ? 12 : 8).fill(.secondary.opacity(0.2))
-          .frame(width: featured ? 62 : 48, height: featured ? 62 : 48)
-        VStack(alignment: .leading, spacing: featured ? 4 : nil) {
-          Text(verbatim: filler).font(featured ? .custom("Satoshi-Bold", size: 16, relativeTo: .body) : .body)
-          Text(verbatim: "City name").font(featured ? .custom("Satoshi-Regular", size: 13, relativeTo: .caption) : .caption)
+      row.skeleton(announce: index == 0, label: copy("common.loading"))
+    }
+  }
+
+  @ViewBuilder private var row: some View {
+    switch style {
+    case .save:
+      HStack {
+        thumbnail(48, corner: 8)
+        VStack(alignment: .leading) {
+          Text(verbatim: filler).lineLimit(2)
+          Text(verbatim: "City name").font(.caption)
         }
       }
-      .padding(featured ? 10 : 0)
+    case .trip:
+      HStack {
+        thumbnail(64, corner: 8)
+        VStack(alignment: .leading) {
+          Text(verbatim: filler).font(.headline)
+          Text(verbatim: "City name · Date").font(.subheadline)
+        }
+      }
+    case .featured(let palette):
+      HStack(spacing: 12) {
+        thumbnail(62, corner: 12)
+        VStack(alignment: .leading, spacing: 4) {
+          Text(verbatim: filler).lineLimit(2).font(.custom("Satoshi-Bold", size: 16, relativeTo: .body))
+          Text(verbatim: "City name").font(.custom("Satoshi-Regular", size: 13, relativeTo: .caption))
+        }
+      }
+      .padding(10)
       .frame(maxWidth: .infinity, alignment: .leading)
-      .background(featured ? Color.secondary.opacity(0.06) : .clear, in: RoundedRectangle(cornerRadius: 16))
-      .skeleton(announce: index == 0, label: copy("common.loading"))
+      .background(palette.frame, in: RoundedRectangle(cornerRadius: 16))
+      .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(palette.border, lineWidth: 0.5) }
     }
+  }
+
+  private func thumbnail(_ size: CGFloat, corner: CGFloat) -> some View {
+    RoundedRectangle(cornerRadius: corner).fill(.secondary.opacity(0.2)).frame(width: size, height: size)
   }
 }
 
@@ -42,6 +70,15 @@ struct SkeletonCityGrid: View {
         }
       }.padding()
     }.scrollDisabled(true)
+  }
+}
+
+struct SkeletonCityPlaces: View {
+  var body: some View {
+    List {
+      Color.secondary.opacity(0.12).frame(height: 245).listRowInsets(.init()).accessibilityHidden(true)
+      SkeletonSaveRows()
+    }
   }
 }
 
