@@ -285,19 +285,11 @@ struct MapPlaceSheet: View {
     guard backend.userID != nil else { return }
     do {
       if let city = place.city, !city.isEmpty {
-        for try await rows in backend.citySaves(city) { try Task.checkCancellation(); saves = rows.filter(namesPlace) }
+        for try await rows in backend.citySaves(city) { try Task.checkCancellation(); saves = CityPlace.saves(rows, naming: place) }
       } else if case let .saved(itemID) = place.source {
         for try await row in backend.librarySave(id: itemID) { try Task.checkCancellation(); saves = row.map { [$0] } ?? [] }
       }
     } catch { saves = [] }
-  }
-
-  private func namesPlace(_ save: LibrarySave) -> Bool {
-    let name = place.name.trimmingCharacters(in: .whitespacesAndNewlines)
-    return (save.placePins ?? []).contains { pin in
-      if let id = place.appleId, pin.appleId == id { return true }
-      return pin.name.trimmingCharacters(in: .whitespacesAndNewlines).caseInsensitiveCompare(name) == .orderedSame
-    }
   }
 
   private func openMaps(_ resolved: MKMapItem?) {

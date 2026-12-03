@@ -30,6 +30,18 @@ public struct CityPlace: Decodable, Identifiable, Hashable, Sendable {
     return saves.filter { !represented.contains($0.id) }
   }
 
+  public static func saves(_ saves: [LibrarySave], naming place: MapPlace) -> [LibrarySave] {
+    let name = place.name.trimmingCharacters(in: .whitespacesAndNewlines)
+    let placeKey = key(place.name)
+    return saves.filter { save in
+      (save.placePins ?? []).contains { pin in
+        if let id = place.appleId, pin.appleId == id { return true }
+        if pin.name.trimmingCharacters(in: .whitespacesAndNewlines).caseInsensitiveCompare(name) == .orderedSame { return true }
+        return !placeKey.isEmpty && key(pin.name) == placeKey
+      }
+    }
+  }
+
   public static func pins(in saves: [LibrarySave]) -> [Self] {
     var kept = [Self]()
     var byName = [String: [Int]]()

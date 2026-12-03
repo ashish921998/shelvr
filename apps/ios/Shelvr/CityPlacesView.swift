@@ -2,45 +2,35 @@ import MapKit
 import ShelvrKit
 import SwiftUI
 
-struct CityPlacesView: View {
+struct CityPageView: View {
   let city: String
-  var inSheet = false
   @Environment(Backend.self) private var backend
-  @Environment(\.copy) private var copy
   @Environment(\.colorScheme) private var scheme
   @AppStorage("swift.appearance") private var appearance = "system"
   @State private var headerCity: LibraryCity?
-  @State private var saves: [LibrarySave]?
-  @State private var marks: [MapVisit]?
-  @State private var visitFailure = false
-  @State private var operation = SocialOperation(placement: "mark_visited")
   @State private var selected: CityPlace?
-  @State private var attempt = 0
-  @State private var failed = false
-  @State private var opened = false
 
   private var palette: HomeChromePalette { HomeChromePalette(scheme, appearance: appearance) }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      if inSheet {
-        Text(city).displayFont(30, relativeTo: .title).accessibilityAddTraits(.isHeader)
-          .padding(.horizontal, 20).padding(.top, 20)
+    CityPlacesView(city: city) { pins, meta in
+      if headerCity != nil || meta != nil {
+        VStack(alignment: .leading, spacing: 12) {
+          if let headerCity {
+            LibraryCityPhoto(city: headerCity, height: 200)
+              .background(palette.frame)
+              .clipShape(.rect(cornerRadius: 24, style: .continuous))
+              .accessibilityHidden(true)
+          }
+          if let meta {
+            meta
+            mapCard(pins)
+          }
+        }
+        .padding(.top, 6)
       }
-      Group {
-        if failed { Button(copy("common.retry")) { attempt += 1 } }
-        else if let saves {
-          cityContent(saves)
-        } else { SkeletonCityPlaces().scrollContentBackground(.hidden) }
-      }
-      .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
-    .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .foregroundStyle(palette.foreground)
-    .background(palette.background.ignoresSafeArea())
-    .buttonStyle(HomeChromePressStyle())
-    .navigationTitle(city)
-    .task(id: attempt) {
+    .task {
       do {
         for try await cities in backend.libraryCities() {
           try Task.checkCancellation()
@@ -48,6 +38,60 @@ struct CityPlacesView: View {
         }
       } catch { if !Task.isCancelled { headerCity = nil } }
     }
+  }
+
+  @ViewBuilder private func mapCard(_ pins: [CityPlace]) -> some View {
+    Map(selection: $selected) {
+      ForEach(pins) { pin in
+        Marker(pin.name, coordinate: .init(latitude: pin.lat, longitude: pin.lng)).tag(pin)
+      }
+    }
+    .frame(height: 220)
+    .clipShape(.rect(cornerRadius: 20, style: .continuous))
+    if let selected, pins.contains(selected) {
+      NavigationLink(value: AppLink.item(selected.itemID)) {
+        HStack {
+          Image(systemName: "mappin").foregroundStyle(palette.primaryText).accessibilityHidden(true)
+          Text(selected.name).bold()
+          Spacer()
+          Image(systemName: "chevron.right").foregroundStyle(palette.muted).accessibilityHidden(true)
+        }
+        .padding(14).pill(palette)
+      }
+    }
+  }
+}
+
+struct CityPlacesView<Header: View>: View {
+  let city: String
+  var push: ((AppLink) -> Void)?
+  @ViewBuilder let header: (_ pins: [CityPlace], _ meta: MetaLine?) -> Header
+  @Environment(Backend.self) private var backend
+  @Environment(\.copy) private var copy
+  @Environment(\.colorScheme) private var scheme
+  @AppStorage("swift.appearance") private var appearance = "system"
+  @State private var saves: [LibrarySave]?
+  @State private var marks: [MapVisit]?
+  @State private var visitFailure = false
+  @State private var operation = SocialOperation(placement: "mark_visited")
+  @State private var attempt = 0
+  @State private var failed = false
+  @State private var opened = false
+
+  private var palette: HomeChromePalette { HomeChromePalette(scheme, appearance: appearance) }
+
+  var body: some View {
+    VStack(spacing: 0) {
+      if failed { Button(copy("common.retry")) { attempt += 1 } }
+      else if let saves {
+        cityContent(saves)
+      } else { SkeletonCityPlaces().scrollContentBackground(.hidden) }
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .foregroundStyle(palette.foreground)
+    .background(palette.background.ignoresSafeArea())
+    .buttonStyle(HomeChromePressStyle())
+    .navigationTitle(city)
     .socialOperation(operation, failure: copy("errors.tryAgain"), close: copy("common.close"))
     .task(id: attempt) {
       marks = nil
@@ -75,18 +119,10 @@ struct CityPlacesView: View {
     let went = CityPlace.visited(marks ?? [], among: pins)
     return ScrollView {
       LazyVStack(alignment: .leading, spacing: 12) {
-        if !inSheet, let headerCity {
-          LibraryCityPhoto(city: headerCity, height: 200)
-            .background(palette.frame)
-            .clipShape(.rect(cornerRadius: 24, style: .continuous))
-            .accessibilityHidden(true)
-        }
+        header(pins, pins.isEmpty ? nil : MetaLine(parts: metaParts(total: pins.count, visited: went.count)))
         if !pins.isEmpty {
-          MetaLine(parts: metaParts(total: pins.count, visited: went.count))
-          if !inSheet { mapCard(pins) }
           CityVotesView(city: city, pins: pins, palette: palette) {
-            let link = AppLink.goOut(city: city)
-            NavigationLink(value: link) {
+            link(.goOut(city: city)) {
               CityActionLabel(title: copy("plan.goOut"), symbol: "figure.walk", palette: palette)
             }
           }
@@ -99,8 +135,7 @@ struct CityPlacesView: View {
         }
         if visitFailure { Button(copy("common.retry")) { attempt += 1 } }
         ForEach(CityPlace.remainingSaves(saves, pins: pins)) { save in
-          let link = AppLink.item(save.id)
-          NavigationLink(value: link) {
+          link(.item(save.id)) {
             LibrarySaveRow(save: save, featured: true)
               .padding(10).frame(maxWidth: .infinity, alignment: .leading).pill(palette)
           }
@@ -110,7 +145,7 @@ struct CityPlacesView: View {
             description: Text(copy("cityMap.noPlacesLeftBody", ["city": city])))
         }
       }
-      .padding(.horizontal, 20).padding(.top, inSheet ? 6 : 12).padding(.bottom, 12)
+      .padding(.horizontal, 20).padding(.top, 6).padding(.bottom, 12)
     }
     .safeAreaInset(edge: .bottom, spacing: 0) {
       if !pins.isEmpty { bottomBar }
@@ -126,35 +161,14 @@ struct CityPlacesView: View {
     return parts
   }
 
-  @ViewBuilder private func mapCard(_ pins: [CityPlace]) -> some View {
-    Map(selection: $selected) {
-      ForEach(pins) { pin in
-        Marker(pin.name, coordinate: .init(latitude: pin.lat, longitude: pin.lng)).tag(pin)
-      }
-    }
-    .frame(height: 220)
-    .clipShape(.rect(cornerRadius: 20, style: .continuous))
-    if let selected, pins.contains(selected) {
-      actionRow(.item(selected.itemID), title: selected.name, symbol: "mappin")
-    }
-  }
-
-  private func actionRow(_ link: AppLink, title: String, symbol: String) -> some View {
-    NavigationLink(value: link) {
-      HStack {
-        Image(systemName: symbol).foregroundStyle(palette.primaryText).accessibilityHidden(true)
-        Text(title).bold()
-        Spacer()
-        Image(systemName: "chevron.right").foregroundStyle(palette.muted).accessibilityHidden(true)
-      }
-      .padding(14).pill(palette)
-    }
+  @ViewBuilder private func link<Label: View>(_ link: AppLink, @ViewBuilder label: () -> Label) -> some View {
+    if let push { Button { push(link) } label: { label() } }
+    else { NavigationLink(value: link) { label() } }
   }
 
   @ViewBuilder private func placeRow(_ pin: CityPlace, save: LibrarySave?, visited: Bool) -> some View {
-    let link = AppLink.item(pin.itemID)
     HStack(spacing: 0) {
-      NavigationLink(value: link) {
+      link(.item(pin.itemID)) {
         HStack(spacing: 12) {
           thumbnail(save)
           VStack(alignment: .leading, spacing: 4) {
@@ -201,16 +215,16 @@ struct CityPlacesView: View {
 
   private var bottomBar: some View {
     HStack {
-      if let link = cityLink("/new-trip") {
-        NavigationLink(value: link) {
+      if let trip = cityLink("/new-trip") {
+        link(trip) {
           Label(copy("homePlaces.planTrip"), systemImage: "suitcase")
             .bold().frame(maxWidth: .infinity)
         }
         .inkButton(palette)
         .simultaneousGesture(TapGesture().onEnded { Analytics.capture("city_plan_started", ["kind": "trip", "from": "direct"]) })
       }
-      if let link = cityLink("/city-card") {
-        NavigationLink(value: link) {
+      if let card = cityLink("/city-card") {
+        link(card) {
           Image(systemName: "square.and.arrow.up").frame(width: 50, height: 50)
             .background(palette.frame, in: Circle())
         }.accessibilityLabel(copy("cityCard.share"))
