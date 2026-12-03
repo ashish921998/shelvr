@@ -26,7 +26,9 @@ except ET.ParseError:
     sys.exit(0)
 for n in root.iter("node"):
     if n.get("resource-id") == want:
-        if field == "center":
+        if field == "present":
+            print("present")
+        elif field == "center":
             a, b = n.get("bounds").strip("[]").split("][")
             x1, y1 = map(int, a.split(",")); x2, y2 = map(int, b.split(","))
             print((x1 + x2) // 2, (y1 + y2) // 2)
@@ -38,12 +40,31 @@ for n in root.iter("node"):
 
 text() { find_node "$1" text; }
 
+describe() {
+  echo "--- resumed activity"
+  adb shell dumpsys activity activities | grep -m 3 -E 'ResumedActivity|mFocusedApp' || true
+  echo "--- nodes on screen"
+  python3 -c '
+import sys, xml.etree.ElementTree as ET
+try:
+    root = ET.parse(sys.argv[1]).getroot()
+except Exception as error:
+    sys.exit(f"no UI dump: {error}")
+for n in root.iter("node"):
+    if n.get("resource-id") or n.get("text"):
+        print(n.get("package"), repr(n.get("resource-id")), repr(n.get("text")))
+' "$1" || true
+  echo "--- crashes and app log"
+  adb logcat -d -b crash || true
+  adb logcat -d | grep -E 'AndroidRuntime|shelvr|Shelvr|convex' | tail -60 || true
+}
+
 shot() { adb exec-out screencap -p >"$OUT/$1.png"; log "screenshot $1.png"; }
 
 wait_for() {
   local id=$1 want=${2:-} seconds=${3:-60} value
   for ((i = 0; i < seconds; i += 2)); do
-    value=$(text "$id")
+    if [[ -z $want ]]; then value=$(find_node "$id" present); else value=$(text "$id"); fi
     if [[ -n $value && ( -z $want || $value == "$want" ) ]]; then
       return 0
     fi
@@ -53,6 +74,7 @@ wait_for() {
   shot "failure-$id"
   ui >"$OUT/failure-$id.xml"
   adb logcat -d >"$OUT/logcat.txt" || true
+  describe "$OUT/failure-$id.xml"
   exit 1
 }
 
