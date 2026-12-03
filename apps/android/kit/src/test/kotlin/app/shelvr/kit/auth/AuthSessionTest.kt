@@ -1,0 +1,325 @@
+package app.shelvr.kit.auth
+
+import java.io.File
+import java.nio.file.Files
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class AuthSessionTest {
+    private val clock = TestClock()
+    private val vault = MemoryVault()
+
+    private fun TestScope.session(
+        transport: FakeTransport,
+        marker: SignOutMarker? = null,
+        scope: CoroutineScope = backgroundScope,
+    ) = AuthSession(transport, vault, marker, { clock.now }, scope)
+
+    private fun marker(): SignOutMarker =
+        SignOutMarker(File(Files.createTempDirectory("shelvr-marker").toFile(), "pending-sign-out"))
+
+    @Test
+    fun signInStoresTokensAndServesThemWithoutRefreshing() = runTest {
+        val transport = FakeTransport(respond(tokens("a")))
+        val auth = session(transport)
+        auth.signIn(SignInCredential.Anonymous)
+        assertEquals(tokens("a"), vault.tokens)
+        assertEquals(tokens("a").token, auth.validToken())
+        assertEquals(listOf(SignInRequest(provider = "anonymous")), transport.requests)
+    }
+
+    @Test
+    fun codeExchangeSendsTheProviderCodeAndVerifier() = runTest {
+        val transport = FakeTransport(respond(tokens("a")))
+        val auth = session(transport)
+        auth.signIn(SignInCredential.OAuthCode("google", "c", "v"))
+        assertEquals(
+            listOf(SignInRequest(provider = "google", params = mapOf("code" to "c"), verifier = "v")),
+            transport.requests,
+        )
+        assertTrue(auth.isSignedIn)
+        assertEquals("usera", auth.cachedAccountId)
+    }
+
+    @Test
+    fun startOAuthReturnsTheProviderPageAndVerifier() = runTest {
+        val transport = FakeTransport(
+            FakeTransport.Reply.Respond(SignInResponse(redirect = "https://accounts.example/auth", verifier = "v1")),
+        )
+        val start = session(transport).startOAuth("google", "shelvr-preview://auth/callback")
+        assertEquals(OAuthStart("https://accounts.example/auth", "v1"), start)
+        assertEquals(
+            SignInRequest(provider = "google", params = mapOf("redirectTo" to "shelvr-preview://auth/callback")),
+            transport.requests.single(),
+        )
+    }
+
+    @Test
+    fun startOAuthWithoutAVerifierFails() = runTest {
+        val transport = FakeTransport(FakeTransport.Reply.Respond(SignInResponse(redirect = "https://accounts.example")))
+        try {
+            session(transport).startOAuth("google", "shelvr://auth/callback")
+            fail()
+        } catch (_: AuthSessionException.MissingRedirect) {
+        }
+    }
+
+    @Test
+    fun refusedSignInStoresNothing() = runTest {
+        val auth = session(FakeTransport(respond(null)))
+        try {
+            auth.signIn(SignInCredential.Anonymous)
+            fail()
+        } catch (_: AuthSessionException.SignInRefused) {
+        }
+        assertNull(vault.tokens)
+        assertFalse(auth.isSignedIn)
+    }
+
+    @Test
+    fun cancelledSignInStoresNothingEvenWhenTheServerAnswers() = runTest {
+        val gate = CompletableDeferred<SignInResponse>()
+        val auth = session(FakeTransport(FakeTransport.Reply.Wait(gate, ignoresCancellation = true)))
+        val job = launch { auth.signIn(SignInCredential.Anonymous) }
+        runCurrent()
+        job.cancel()
+        gate.complete(SignInResponse(tokens = tokens("a")))
+        job.join()
+        assertNull(vault.tokens)
+        assertFalse(auth.isSignedIn)
+    }
+
+    @Test
+    fun refreshesOnceTheTokenNearsTheEndOfItsLifetime() = runTest {
+        val transport = FakeTransport(respond(tokens("a")), respond(tokens("b")))
+        val auth = session(transport)
+        auth.signIn(SignInCredential.Anonymous)
+        clock.advance((3_600 - 299) * 1000L)
+        assertEquals(tokens("b").token, auth.validToken())
+        assertEquals(SignInRequest(refreshToken = "refresh-a"), transport.requests.last())
+        assertEquals(tokens("b"), vault.tokens)
+    }
+
+    @Test
+    fun keepsTheTokenWhileMoreThanFiveMinutesRemain() = runTest {
+        val transport = FakeTransport(respond(tokens("a")))
+        val auth = session(transport)
+        auth.signIn(SignInCredential.Anonymous)
+        clock.advance((3_600 - 301) * 1000L)
+        assertEquals(tokens("a").token, auth.validToken())
+        assertEquals(1, transport.requests.size)
+    }
+
+    @Test
+    fun storedTokensAreRefreshedBeforeFirstUseAfterProcessDeath() = runTest {
+        vault.tokens = tokens("a")
+        val transport = FakeTransport(respond(tokens("b")))
+        val auth = session(transport)
+        auth.restore()
+        assertTrue(auth.isSignedIn)
+        assertEquals(tokens("b").token, auth.validToken())
+        assertEquals(tokens("b"), vault.tokens)
+    }
+
+    @Test
+    fun concurrentCallersShareOneRefresh() = runTest {
+        vault.tokens = tokens("a")
+        val gate = CompletableDeferred<SignInResponse>()
+        val transport = FakeTransport(FakeTransport.Reply.Wait(gate))
+        val auth = session(transport)
+        auth.restore()
+        val first = async { auth.validToken() }
+        val second = async { auth.validToken() }
+        runCurrent()
+        gate.complete(SignInResponse(tokens = tokens("b")))
+        assertEquals(listOf(tokens("b").token, tokens("b").token), listOf(first.await(), second.await()))
+        assertEquals(1, transport.requests.size)
+    }
+
+    @Test
+    fun aCancelledCallerDoesNotCancelTheSharedRefresh() = runTest {
+        vault.tokens = tokens("a")
+        val gate = CompletableDeferred<SignInResponse>()
+        val transport = FakeTransport(FakeTransport.Reply.Wait(gate))
+        val auth = session(transport)
+        auth.restore()
+        val first = async { auth.validToken() }
+        val second = async { auth.validToken() }
+        runCurrent()
+        first.cancel()
+        gate.complete(SignInResponse(tokens = tokens("b")))
+        assertEquals(tokens("b").token, second.await())
+        assertEquals(tokens("b"), vault.tokens)
+    }
+
+    @Test
+    fun signingOutDuringARefreshKeepsEveryCallerSignedOut() = runTest {
+        vault.tokens = tokens("a")
+        val gate = CompletableDeferred<SignInResponse>()
+        val transport = FakeTransport(FakeTransport.Reply.Wait(gate))
+        val auth = session(transport)
+        auth.restore()
+        val first = async { runCatching { auth.validToken() }.getOrNull() }
+        runCurrent()
+        val second = async { runCatching { auth.validToken() }.getOrNull() }
+        runCurrent()
+        auth.signOut()
+        gate.complete(SignInResponse(tokens = tokens("b")))
+        assertEquals(listOf<String?>(null, null), listOf(first.await(), second.await()))
+        assertFalse(auth.isSignedIn)
+        assertNull(vault.tokens)
+        assertEquals(1, transport.requests.size)
+    }
+
+    @Test
+    fun refusedRefreshSignsOut() = runTest {
+        vault.tokens = tokens("a")
+        val auth = session(FakeTransport(respond(null)))
+        auth.restore()
+        assertNull(auth.validToken())
+        assertFalse(auth.isSignedIn)
+        assertNull(vault.tokens)
+    }
+
+    @Test
+    fun offlineRefreshFallsBackToTheStoredTokenAndKeepsTheSession() = runTest {
+        vault.tokens = tokens("a")
+        val auth = session(FakeTransport(FakeTransport.Reply.Fail))
+        auth.restore()
+        assertEquals(tokens("a").token, auth.validToken())
+        assertEquals(tokens("a"), vault.tokens)
+        assertTrue(auth.isSignedIn)
+    }
+
+    @Test
+    fun aTokenThatExpiredOfflineIsRefreshedOnceTheNetworkReturns() = runTest {
+        val transport = FakeTransport(respond(tokens("a")), FakeTransport.Reply.Fail, respond(tokens("b")))
+        val auth = session(transport)
+        auth.signIn(SignInCredential.Anonymous)
+        clock.advance(2 * 3_600 * 1000L)
+        assertEquals(tokens("a").token, auth.validToken(reconnecting = true))
+        assertEquals(tokens("b").token, auth.validToken(reconnecting = true))
+        assertEquals(SignInRequest(refreshToken = "refresh-a"), transport.requests.last())
+        assertEquals(tokens("b"), vault.tokens)
+    }
+
+    @Test
+    fun aReconnectRefusedTwiceWithinTwentySecondsForcesARefresh() = runTest {
+        vault.tokens = tokens("a")
+        val transport = FakeTransport(respond(tokens("b")), respond(tokens("c")))
+        val auth = session(transport)
+        auth.restore()
+        assertEquals(tokens("b").token, auth.validToken(reconnecting = true))
+        clock.advance(61_000)
+        assertEquals(tokens("b").token, auth.validToken(reconnecting = true))
+        clock.advance(1_000)
+        assertEquals(tokens("c").token, auth.validToken(reconnecting = true))
+        assertEquals(SignInRequest(refreshToken = "refresh-b"), transport.requests.last())
+        assertEquals(2, transport.requests.size)
+    }
+
+    @Test
+    fun aReconnectRightAfterAFreshTokenDoesNotRefreshAgain() = runTest {
+        val transport = FakeTransport(respond(tokens("a")))
+        val auth = session(transport)
+        auth.signIn(SignInCredential.Anonymous)
+        assertEquals(tokens("a").token, auth.validToken(reconnecting = true))
+        assertEquals(tokens("a").token, auth.validToken(reconnecting = true))
+        assertEquals(1, transport.requests.size)
+    }
+
+    @Test
+    fun signOutForgetsTheSessionAndTellsTheServer() = runTest {
+        val transport = FakeTransport(respond(tokens("a")))
+        val auth = session(transport)
+        auth.signIn(SignInCredential.Anonymous)
+        var localSignOut = false
+        auth.signOut { localSignOut = true }
+        assertTrue(localSignOut)
+        assertNull(vault.tokens)
+        assertNull(auth.validToken())
+        assertEquals(listOf(tokens("a").token), transport.signOuts)
+    }
+
+    @Test
+    fun offlineSignOutSurvivesRelaunchWhenTheVaultCannotBeCleared() = runTest {
+        val marker = marker()
+        val vault = MemoryVault(tokens("a"), canDelete = false)
+        val transport = FakeTransport().apply { failSignOut = true }
+        val auth = AuthSession(transport, vault, marker, { clock.now }, backgroundScope)
+        auth.restore()
+        assertTrue(auth.isSignedIn)
+        auth.signOut()
+        assertFalse(auth.isSignedIn)
+        assertEquals(SignOutMarker.State.PENDING, marker.state)
+
+        val relaunched = AuthSession(transport, vault, marker, { clock.now }, backgroundScope)
+        relaunched.restore()
+        assertFalse(relaunched.isSignedIn)
+        assertNull(relaunched.validToken())
+        assertTrue(transport.requests.isEmpty())
+    }
+
+    @Test
+    fun pendingSignOutIsClearedOnceTheStoredSessionIsDeleted() = runTest {
+        val marker = marker()
+        marker.record()
+        vault.tokens = tokens("a")
+        val auth = session(FakeTransport(), marker)
+        auth.restore()
+        assertFalse(auth.isSignedIn)
+        assertNull(vault.tokens)
+        assertEquals(SignOutMarker.State.ABSENT, marker.state)
+    }
+
+    @Test
+    fun signInAfterAPendingSignOutClearsTheMarker() = runTest {
+        val marker = marker()
+        marker.record()
+        val auth = session(FakeTransport(respond(tokens("a"))), marker)
+        auth.signIn(SignInCredential.Anonymous)
+        assertEquals(SignOutMarker.State.ABSENT, marker.state)
+        assertEquals(tokens("a"), vault.tokens)
+    }
+
+    @Test
+    fun signInFailsWhenTheVaultCannotStoreTheSession() = runTest {
+        val auth = AuthSession(
+            FakeTransport(respond(tokens("a"))),
+            object : TokenVault {
+                override fun read(): AuthTokens? = null
+
+                override fun write(tokens: AuthTokens?): Boolean = false
+            },
+            null,
+            { clock.now },
+            backgroundScope,
+        )
+        try {
+            auth.signIn(SignInCredential.Anonymous)
+            fail()
+        } catch (_: AuthSessionException.SessionStorageUnavailable) {
+        }
+        assertFalse(auth.isSignedIn)
+    }
+
+    @Test
+    fun tokensNeverPrintTheirSecrets() {
+        assertFalse(tokens("a").toString().contains("refresh-a"))
+        assertFalse(SignInRequest(refreshToken = "refresh-a").toString().contains("refresh-a"))
+        assertFalse(SignInCredential.OAuthCode("google", "code-1", "verifier-1").toString().contains("code-1"))
+    }
+}

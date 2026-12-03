@@ -1,0 +1,232 @@
+package app.shelvr.save
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.shelvr.kit.Backend
+import dev.convex.android.WebSocketState
+
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+fun ShelvrRoot(session: SessionViewModel, openBrowser: (String) -> Boolean) {
+    val status by session.status.collectAsStateWithLifecycle()
+    Surface(
+        modifier = Modifier.fillMaxSize().semantics { testTagsAsResourceId = true },
+        color = MaterialTheme.colorScheme.background,
+    ) {
+        AnimatedContent(targetState = status, label = "session") { current ->
+            when (current) {
+                Backend.Status.STARTING -> Starting()
+                Backend.Status.SIGNED_OUT -> SignInScreen(session, openBrowser)
+                Backend.Status.SIGNED_IN -> SignedInScreen(session)
+                Backend.Status.OFFLINE -> Offline()
+            }
+        }
+    }
+}
+
+@Composable
+private fun Starting() {
+    Box(Modifier.fillMaxSize().testTag("starting"), contentAlignment = Alignment.Center) {
+        CircularProgressIndicator()
+    }
+}
+
+@Composable
+private fun Offline() {
+    Column(
+        Modifier.fillMaxSize().safeDrawingPadding().padding(32.dp).testTag("offline"),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(stringResource(R.string.offline_title), style = MaterialTheme.typography.headlineSmall)
+        Spacer(Modifier.padding(6.dp))
+        Text(
+            stringResource(R.string.offline_body),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun SignInScreen(session: SessionViewModel, openBrowser: (String) -> Boolean) {
+    val busy by session.busy.collectAsStateWithLifecycle()
+    val failed by session.failed.collectAsStateWithLifecycle()
+    Column(
+        Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 24.dp, vertical = 16.dp).testTag("sign_in"),
+    ) {
+        Spacer(Modifier.weight(1f))
+        Text(
+            stringResource(R.string.wordmark),
+            fontFamily = FontFamily.Serif,
+            fontSize = 32.sp,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.semantics { heading() },
+        )
+        Spacer(Modifier.padding(4.dp))
+        Text(
+            stringResource(R.string.tagline),
+            fontFamily = FontFamily.Serif,
+            fontSize = 30.sp,
+            lineHeight = 36.sp,
+            color = MaterialTheme.colorScheme.onBackground,
+        )
+        Spacer(Modifier.padding(8.dp))
+        Text(
+            stringResource(R.string.sign_in_title),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.weight(1f))
+        if (failed) {
+            Text(
+                stringResource(R.string.sign_in_not_finished),
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp).testTag("sign_in_failed"),
+                textAlign = TextAlign.Center,
+            )
+        }
+        Button(
+            onClick = { session.signIn("apple", openBrowser) },
+            enabled = !busy,
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Color.Black, contentColor = Color.White),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("sign_in_apple"),
+        ) { Text(stringResource(R.string.continue_with_apple), style = MaterialTheme.typography.titleMedium) }
+        Spacer(Modifier.padding(5.dp))
+        OutlinedButton(
+            onClick = { session.signIn("google", openBrowser) },
+            enabled = !busy,
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("sign_in_google"),
+        ) {
+            Text(
+                stringResource(R.string.continue_with_google),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+        }
+        if (session.allowsAnonymousSignIn) {
+            TextButton(
+                onClick = session::signInAnonymously,
+                enabled = !busy,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("sign_in_anonymous"),
+            ) {
+                Text(stringResource(R.string.continue_without_account), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Box(Modifier.fillMaxWidth().heightIn(min = 24.dp), contentAlignment = Alignment.Center) {
+            if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+        }
+    }
+}
+
+@Composable
+private fun SignedInScreen(session: SessionViewModel) {
+    val userId by session.userId.collectAsStateWithLifecycle()
+    val live by session.liveAccount.collectAsStateWithLifecycle()
+    val connection by session.connection.collectAsStateWithLifecycle()
+    val busy by session.busy.collectAsStateWithLifecycle()
+    Column(
+        Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 24.dp, vertical = 16.dp).testTag("signed_in"),
+    ) {
+        Spacer(Modifier.weight(1f))
+        Text(
+            stringResource(R.string.signed_in_title),
+            fontFamily = FontFamily.Serif,
+            fontSize = 32.sp,
+            modifier = Modifier.semantics { heading() },
+        )
+        Spacer(Modifier.padding(4.dp))
+        Text(
+            stringResource(R.string.signed_in_body),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.padding(12.dp))
+        Card(
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Detail(stringResource(R.string.account_label), userId ?: "–", "account_id")
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+            Detail(stringResource(R.string.live_query_label), liveText(live), "live_query")
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+            Detail(
+                stringResource(R.string.connection_label),
+                stringResource(if (connection == WebSocketState.CONNECTED) R.string.connection_connected else R.string.connection_connecting),
+                "connection",
+            )
+        }
+        Spacer(Modifier.weight(1f))
+        OutlinedButton(
+            onClick = session::signOut,
+            enabled = !busy,
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("sign_out"),
+        ) { Text(stringResource(R.string.sign_out), color = MaterialTheme.colorScheme.onBackground) }
+    }
+}
+
+@Composable
+private fun liveText(live: LiveAccount): String = when (live) {
+    LiveAccount.Waiting -> stringResource(R.string.live_query_waiting)
+    is LiveAccount.Matches -> stringResource(R.string.live_query_signed_in)
+    LiveAccount.Unauthenticated -> stringResource(R.string.live_query_unauthenticated)
+    is LiveAccount.Other -> stringResource(R.string.live_query_other_account)
+    is LiveAccount.Error -> live.message
+}
+
+@Composable
+private fun Detail(label: String, value: String, tag: String) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.padding(8.dp))
+        Text(value, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.End, modifier = Modifier.testTag(tag))
+    }
+}

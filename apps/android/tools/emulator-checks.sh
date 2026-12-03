@@ -1,0 +1,149 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+APK=${1:?usage: emulator-checks.sh <app-debug.apk> [output dir]}
+OUT=${2:-build/emulator-checks}
+SOAK_MINUTES=${SOAK_MINUTES:-0}
+PKG=app.shelvr.save.preview
+ACTIVITY=app.shelvr.save.MainActivity
+SIGNED_IN="Signed in as this account"
+mkdir -p "$OUT"
+
+log() { printf '[%s] %s\n' "$(date -u +%H:%M:%S)" "$*" | tee -a "$OUT/checks.log"; }
+
+ui() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb exec-out cat /sdcard/ui.xml 2>/dev/null || true
+}
+
+find_node() {
+  ui | python3 -c '
+import sys, xml.etree.ElementTree as ET
+want, field = sys.argv[1], sys.argv[2]
+try:
+    root = ET.fromstring(sys.stdin.read())
+except ET.ParseError:
+    sys.exit(0)
+for n in root.iter("node"):
+    if n.get("resource-id") == want:
+        if field == "center":
+            a, b = n.get("bounds").strip("[]").split("][")
+            x1, y1 = map(int, a.split(",")); x2, y2 = map(int, b.split(","))
+            print((x1 + x2) // 2, (y1 + y2) // 2)
+        else:
+            print(n.get("text", ""))
+        break
+' "$1" "$2"
+}
+
+text() { find_node "$1" text; }
+
+shot() { adb exec-out screencap -p >"$OUT/$1.png"; log "screenshot $1.png"; }
+
+wait_for() {
+  local id=$1 want=${2:-} seconds=${3:-60} value
+  for ((i = 0; i < seconds; i += 2)); do
+    value=$(text "$id")
+    if [[ -n $value && ( -z $want || $value == "$want" ) ]]; then
+      return 0
+    fi
+    sleep 2
+  done
+  log "FAIL: $id is '${value:-absent}', expected '${want:-present}' after ${seconds}s"
+  shot "failure-$id"
+  ui >"$OUT/failure-$id.xml"
+  adb logcat -d >"$OUT/logcat.txt" || true
+  exit 1
+}
+
+tap() {
+  local center
+  center=$(find_node "$1" center)
+  [[ -n $center ]] || { log "FAIL: nothing to tap at $1"; exit 1; }
+  adb shell input tap $center
+}
+
+launch() { adb shell am start -W -n "$PKG/$ACTIVITY" >/dev/null; }
+
+airplane() { adb shell cmd connectivity airplane-mode "$1"; log "airplane mode $1"; }
+
+fresh_subscription() {
+  adb shell input keyevent KEYCODE_HOME
+  sleep 8
+  launch
+  wait_for live_query "$SIGNED_IN" 90
+  [[ $(text account_id) == "$ACCOUNT" ]] || { log "FAIL: account changed to $(text account_id)"; exit 1; }
+}
+
+adb install -r -t "$APK" >/dev/null
+adb shell pm clear "$PKG" >/dev/null
+adb logcat -c || true
+
+log "1. sign-in screen"
+launch
+wait_for sign_in_google
+shot 01-sign-in
+
+log "2. anonymous sign-in reads users:getCurrentUser"
+tap sign_in_anonymous
+wait_for live_query "$SIGNED_IN" 90
+wait_for connection "Connected" 60
+ACCOUNT=$(text account_id)
+log "signed in as $ACCOUNT"
+shot 02-signed-in
+
+log "3. process death"
+adb shell input keyevent KEYCODE_HOME
+sleep 3
+before=$(adb shell pidof "$PKG" | tr -d '\r')
+adb shell am kill "$PKG"
+sleep 2
+after=$(adb shell pidof "$PKG" | tr -d '\r' || true)
+if [[ -n $after ]]; then
+  log "FAIL: process $before survived am kill"
+  exit 1
+fi
+log "process $before killed"
+launch
+wait_for live_query "$SIGNED_IN" 90
+[[ $(text account_id) == "$ACCOUNT" ]] || { log "FAIL: account changed after process death"; exit 1; }
+after=$(adb shell pidof "$PKG" | tr -d '\r')
+log "new process $after reads the subscription as $ACCOUNT"
+shot 03-after-process-death
+
+log "4. reconnect"
+airplane enable
+wait_for connection "Connecting" 120
+shot 04-offline
+sleep 15
+airplane disable
+wait_for connection "Connected" 120
+wait_for live_query "$SIGNED_IN" 90
+fresh_subscription
+log "a new subscription after the reconnect reads $ACCOUNT"
+shot 05-after-reconnect
+
+if ((SOAK_MINUTES > 0)); then
+  log "5. token expiry while offline (${SOAK_MINUTES} minutes)"
+  airplane enable
+  wait_for connection "Connecting" 120
+  sleep $((SOAK_MINUTES * 60))
+  shot 06-offline-after-expiry
+  airplane disable
+  wait_for connection "Connected" 180
+  wait_for live_query "$SIGNED_IN" 120
+  fresh_subscription
+  log "after ${SOAK_MINUTES} minutes offline the subscription reads $ACCOUNT"
+  shot 07-after-offline-expiry
+  adb shell input keyevent KEYCODE_HOME
+  sleep 3
+  adb shell am kill "$PKG"
+  sleep 2
+  launch
+  wait_for live_query "$SIGNED_IN" 90
+  log "process death after the expiry reads $(text account_id)"
+  shot 08-after-expiry-and-process-death
+fi
+
+adb logcat -d >"$OUT/logcat.txt" || true
+log "PASS"
