@@ -44,6 +44,37 @@ describe("saved date plans", () => {
     ).toEqual([]);
   });
 
+  it("tidies stop text and refuses another account's save", async () => {
+    const { a, b } = await setup();
+    const itemId = await b.t.run((ctx) =>
+      ctx.db.insert("items", {
+        userId: b.userId,
+        type: "note",
+        status: "ready",
+        tags: [],
+        searchText: "",
+      }),
+    );
+    await expect(
+      a.t.mutation(api.savedDatePlans.saveDatePlan, {
+        city: "Lisbon",
+        date: "2026-12-05",
+        stops: [{ ...STOPS[1], itemId }],
+      }),
+    ).rejects.toThrow("Save not found");
+    await a.t.mutation(api.savedDatePlans.saveDatePlan, {
+      city: "Lisbon",
+      date: "2026-12-05",
+      stops: [{ ...STOPS[1], appleId: "   ", area: "x".repeat(100) }],
+    });
+    const [plan] = await a.t.query(api.savedDatePlans.listDatePlansBetween, {
+      from: "2026-12-05",
+      to: "2026-12-05",
+    });
+    expect(plan.stops[0].appleId).toBeUndefined();
+    expect(plan.stops[0].area).toHaveLength(60);
+  });
+
   it("keeps another account out of a plan", async () => {
     const { a, b } = await setup();
     const planId = await a.t.mutation(api.savedDatePlans.saveDatePlan, {
@@ -131,6 +162,8 @@ describe("saved date plans", () => {
       "at most 31 days",
     );
     await expect(list("2026-12-1", "2026-12-31")).rejects.toThrow("YYYY-MM-DD");
-    expect(await list("2026-12-31", "2026-12-01")).toEqual([]);
+    await expect(list("2026-12-31", "2026-12-01")).rejects.toThrow(
+      "on or after its start",
+    );
   });
 });

@@ -3,12 +3,10 @@ import { authedMutation, authedQuery } from "./model/auth";
 import { savedDateStopValidator } from "./model/datePlan";
 import { logEvent } from "./model/log";
 import { rateLimiter } from "./model/rateLimiter";
-import { MAX_PLACE_NAME_CHARS } from "./model/plan";
 import { MAX_CITY_CHARS, tidyCity } from "./model/trip";
-import { tidyText, validPoint } from "./model/tripPlace";
+import { tidyPlace } from "./model/tripPlace";
 
 const MAX_SAVED_DATE_STOPS = 6;
-const MAX_STOP_TEXT_CHARS = 100;
 const MAX_PLANS_PER_DAY = 5;
 const MAX_RANGE_DAYS = 31;
 const LIST_PAGE_MAX = MAX_PLANS_PER_DAY * MAX_RANGE_DAYS;
@@ -52,20 +50,19 @@ export const saveDatePlan = authedMutation({
     if (args.stops.length === 0 || args.stops.length > MAX_SAVED_DATE_STOPS) {
       throw new Error("A date has one to six stops");
     }
-    const stops = args.stops.map((stop) => {
-      const name = tidyText(stop.name, MAX_PLACE_NAME_CHARS);
-      if (name === undefined) {
-        throw new Error("Place name required");
+    const stops = [];
+    for (const { itemId, ...place } of args.stops) {
+      if (itemId !== undefined) {
+        const item = await ctx.db.get(itemId);
+        if (item === null || item.userId !== ctx.userId) {
+          throw new Error("Save not found");
+        }
       }
-      if (!validPoint(stop.lat, stop.lng)) throw new Error("Place required");
-      if (
-        (stop.appleId?.length ?? 0) > MAX_STOP_TEXT_CHARS ||
-        (stop.area?.length ?? 0) > MAX_STOP_TEXT_CHARS
-      ) {
-        throw new Error("Place text too long");
-      }
-      return { ...stop, name };
-    });
+      stops.push({
+        ...tidyPlace(place),
+        ...(itemId !== undefined ? { itemId } : {}),
+      });
+    }
     const sameDay = await ctx.db
       .query("savedDatePlans")
       .withIndex("by_user_and_date", (q) =>
@@ -100,6 +97,7 @@ export const listDatePlansBetween = authedQuery({
     if (from === undefined || to === undefined) {
       throw new Error("Date must be YYYY-MM-DD");
     }
+    if (to < from) throw new Error("A range ends on or after its start");
     if (to - from >= MAX_RANGE_DAYS) {
       throw new Error("A range is at most 31 days");
     }
