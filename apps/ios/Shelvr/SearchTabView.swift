@@ -20,7 +20,8 @@ struct SearchTabView: View {
   @State private var recents: [LibrarySave] = []
   @State private var city: String?
   @State private var citySaves: (city: String, saves: [LibrarySave])?
-  @State private var browseFailed = false
+  @State private var recentsFailed = false
+  @State private var cityFailed = false
   @State private var browseAttempt = 0
   @FocusState private var focused: Bool
   @State private var focusedOnce = false
@@ -51,7 +52,7 @@ struct SearchTabView: View {
         field
         if !cityChips.isEmpty { chips }
         if query.isEmpty {
-          if browseFailed {
+          if recentsFailed || cityFailed {
             Button(copy("common.retry")) { browseAttempt += 1 }.frame(minHeight: 44)
           }
           ForEach(browsed) {
@@ -83,16 +84,17 @@ struct SearchTabView: View {
       }
     }
     .task(id: browseAttempt) {
-      browseFailed = false
+      recentsFailed = false
       do {
         for try await page in backend.libraryPage(after: nil) { recents = page.page }
-      } catch { if !Task.isCancelled { browseFailed = true } }
+      } catch { if !Task.isCancelled { recentsFailed = true } }
     }
     .task(id: BrowseRequest(city: query.isEmpty ? city : nil, attempt: browseAttempt)) {
+      cityFailed = false
       guard query.isEmpty, let city else { return }
       do {
         for try await saves in backend.citySaves(city) { citySaves = (city, saves) }
-      } catch { if !Task.isCancelled { browseFailed = true } }
+      } catch { if !Task.isCancelled { cityFailed = true } }
     }
     .task(id: Request(query: query, attempt: attempt)) {
       let term = query

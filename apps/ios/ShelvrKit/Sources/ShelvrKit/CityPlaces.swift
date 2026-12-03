@@ -67,7 +67,7 @@ extension MapPlace {
   func isNamed(by pin: EditablePlace) -> Bool {
     if let appleId, let other = pin.appleId { return appleId == other }
     guard CityPlace.key(pin.name) == CityPlace.key(name) else { return false }
-    guard let pinLat = pin.lat, let pinLng = pin.lng else { return true }
+    guard let pinLat = pin.lat, let pinLng = pin.lng else { return false }
     return CityPlace.km(lat, lng, pinLat, pinLng) <= 0.3
   }
 }

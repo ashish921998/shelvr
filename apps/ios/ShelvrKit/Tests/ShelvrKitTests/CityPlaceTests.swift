@@ -20,7 +20,8 @@ import Testing
     [{"_id":"same","_creationTime":0,"status":"ready","placePins":[{"name":"Starbucks","lat":41.39,"lng":2.17,"appleId":"a"}]},
      {"_id":"branch","_creationTime":0,"status":"ready","placePins":[{"name":"Starbucks","lat":41.39,"lng":2.17,"appleId":"b"}]},
      {"_id":"legacy","_creationTime":0,"status":"ready","placePins":[{"name":" starbucks ","lat":41.391,"lng":2.17}]},
-     {"_id":"far","_creationTime":0,"status":"ready","placePins":[{"name":"Starbucks","lat":41.5,"lng":2.17}]}]
+     {"_id":"far","_creationTime":0,"status":"ready","placePins":[{"name":"Starbucks","lat":41.5,"lng":2.17}]},
+     {"_id":"nowhere","_creationTime":0,"status":"ready","placePins":[{"name":"Starbucks"}]}]
     """.utf8)
   let saves = try JSONDecoder().decode([LibrarySave].self, from: data)
   let place = MapPlace(source: .saved(itemID: "same"), name: "Starbucks", lat: 41.39, lng: 2.17, appleId: "a",
