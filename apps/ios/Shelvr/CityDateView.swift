@@ -21,6 +21,9 @@ struct CityDateView: View {
   @State private var lockedFirst = false
   @State private var anchorFailed = false
   @State private var loadAttempt = 0
+  @State private var savedEvening: Evening?
+  @State private var saving = false
+  @State private var saveFailed = false
 
   private var dayLabel: String? {
     guard let selectedDate, let date = PlanCalendar.date(selectedDate) else { return nil }
@@ -39,6 +42,18 @@ struct CityDateView: View {
           stop(result, evening, first: false)
           ShareLink(item: [copy("datePlan.shareIntro", ["city": city]), result.stops[evening.first].name, result.stops[evening.second].name].joined(separator: "\n")) {
             Label(copy("datePlan.send"), systemImage: "square.and.arrow.up")
+          }
+          if let selectedDate, let dayLabel {
+            if savedEvening == evening {
+              Label(copy("datePlan.savedToDay", ["day": dayLabel]), systemImage: "checkmark.circle.fill")
+            } else {
+              Button {
+                Task { await save(result, evening, on: selectedDate) }
+              } label: {
+                Label(copy("datePlan.saveToDay", ["day": dayLabel]), systemImage: "calendar.badge.plus")
+              }.disabled(saving)
+            }
+            if saveFailed { Text(copy("datePlan.saveFailed")) }
           }
         } else {
           let noPair = result.status == "no_pair"
@@ -118,6 +133,22 @@ struct CityDateView: View {
     }.buttonStyle(.borderless)
   }
 
+  private func save(_ plan: CityDate, _ chosen: Evening, on date: String) async {
+    guard !saving, let owner = backend.userID else { return }
+    let session = backend.sessionGeneration
+    saving = true
+    saveFailed = false
+    defer { saving = false }
+    do {
+      try await backend.saveDatePlan(city: city, date: date, stops: [plan.stops[chosen.first], plan.stops[chosen.second]])
+      guard backend.userID == owner, backend.sessionGeneration == session else { return }
+      savedEvening = chosen
+    } catch {
+      guard backend.userID == owner, backend.sessionGeneration == session else { return }
+      saveFailed = true
+    }
+  }
+
   private func generate(_ kind: String, firstSpot: DateStart? = nil, canOffer: Bool = true) async {
     guard !busy, let owner = backend.userID else { return }
     let session = backend.sessionGeneration
@@ -133,6 +164,7 @@ struct CityDateView: View {
       result = plan
       evening = plan.evenings.first
       triedFirst = []; triedSecond = []
+      savedEvening = nil; saveFailed = false
     } catch {
       guard !Task.isCancelled, backend.userID == owner, backend.sessionGeneration == session else { return }
       Analytics.capture("date_plan_failed", ["reason": PastedLink.planningFailure(error)])

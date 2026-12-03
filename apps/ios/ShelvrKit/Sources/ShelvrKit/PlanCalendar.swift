@@ -45,6 +45,16 @@ extension Backend {
   public func savedDatePlans(from: String, to: String) -> some AsyncSequence<[SavedDatePlan], any Error> {
     query("savedDatePlans:listDatePlansBetween", with: ["from": from, "to": to], as: [SavedDatePlan].self)
   }
+
+  public func saveDatePlan(city: String, date: String, stops: [EveningStop]) async throws {
+    let stops: [ConvexEncodable?] = stops.map { stop in
+      var fields: [String: ConvexEncodable?] = ["name": stop.name, "lat": stop.lat, "lng": stop.lng]
+      if let appleId = stop.appleId { fields["appleId"] = appleId }
+      if let itemId = stop.itemId { fields["itemId"] = itemId }
+      return fields
+    }
+    let _: String = try await client.mutation("savedDatePlans:saveDatePlan", with: ["city": city, "date": date, "stops": stops])
+  }
 }
 
 public enum PlanCalendar {

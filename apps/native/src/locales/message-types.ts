@@ -938,6 +938,9 @@ type MessageParams = {
   "datePlan.changeFor": { name: string };
   "datePlan.directions": undefined;
   "datePlan.send": undefined;
+  "datePlan.saveToDay": { day: string };
+  "datePlan.savedToDay": { day: string };
+  "datePlan.saveFailed": undefined;
   "datePlan.shareIntro": { city: string };
   "datePlan.noAnchorTitle": undefined;
   "datePlan.noAnchorClassic": { city: string };
