@@ -49,3 +49,25 @@ import Testing
     #expect(link?.query.first { $0.name == "listId" }?.value == "ref")
   }
 }
+
+@Test func builtLinksMatchTheLinksTheScreensUsedToSpellOut() throws {
+  let day = try #require(PlanDay("2026-12-05"))
+  #expect(AppLink.item("k17abc") == AppLink("/item/k17abc"))
+  #expect(AppLink.item("k17abc", from: "home") == AppLink("/item/k17abc?from=home"))
+  for name in ["Barcelona", "New York", "Málaga", "São Paulo", "Rock/Roll", "Zürich 2", "Saint-Étienne"] {
+    let encoded = try #require(name.addingPercentEncoding(withAllowedCharacters: .alphanumerics))
+    #expect(AppLink.city(name) == AppLink("/city/" + encoded))
+    #expect(AppLink.city(name).path == ["city", name])
+  }
+  func spelled(_ path: String, _ items: [(String, String)]) -> AppLink? {
+    var parts = URLComponents()
+    parts.path = path
+    parts.queryItems = items.map { URLQueryItem(name: $0.0, value: $0.1) }
+    return parts.string.flatMap { AppLink($0) }
+  }
+  for city in ["Barcelona", "New York", "Málaga", "Rock/Roll"] {
+    #expect(AppLink.datePlan(city: city, date: day) == spelled("/date-plan", [("city", city), ("date", "2026-12-05")]))
+    #expect(AppLink.goOut(city: city) == spelled("/go-out", [("city", city)]))
+  }
+  #expect(AppLink.goOut(date: day) == spelled("/go-out", [("date", "2026-12-05")]))
+}

@@ -91,7 +91,7 @@ public struct SharedListDetail: Decodable {
 extension Backend {
   public func socialQuery<T: Decodable>(_ name: String, arguments: [String: String], as type: T.Type)
     -> some AsyncSequence<T, any Error> {
-    client.subscribe(to: name, with: arguments.mapValues { $0 as ConvexEncodable? }, yielding: type).values
+    client.resubscribing(to: name, with: arguments.mapValues { $0 as ConvexEncodable? }, yielding: type).values
   }
 
   public func joinList(token: String) async throws -> String? {

@@ -4,6 +4,7 @@ import SwiftUI
 
 struct MapCanvas: UIViewControllerRepresentable {
   let places: [MapPlace]
+  let photoPins: [String: URL]
   let cameraCommand: MapCameraCommand?
   let filters: MapFilters
   let opening: [MapPlace]?
@@ -46,10 +47,12 @@ struct MapCanvas: UIViewControllerRepresentable {
 
   final class Pin: NSObject, MKAnnotation {
     let place: MapPlace
+    let photoURL: URL?
     let visited: Bool
     let coordinate: CLLocationCoordinate2D
     var title: String? { place.name }
-    init(_ place: MapPlace, visited: Bool) {
+    init(_ place: MapPlace, visited: Bool, photoURL: URL?) {
+      self.photoURL = photoURL
       self.place = place
       self.visited = visited
       self.coordinate = place.coordinate
@@ -129,11 +132,12 @@ struct MapCanvas: UIViewControllerRepresentable {
       var added: [Pin] = []
       for place in places {
         let went = parent.visited.contains(place.id)
+        let photoURL = parent.photoPins[place.id]
         if let current = pins[place.id] {
-          if !rebuild, current.place == place && current.visited == went { continue }
+          if !rebuild, current.place == place && current.visited == went && current.photoURL == photoURL { continue }
           map.removeAnnotation(current)
         }
-        let pin = Pin(place, visited: went)
+        let pin = Pin(place, visited: went, photoURL: photoURL)
         pins[place.id] = pin
         added.append(pin)
       }
@@ -243,7 +247,7 @@ struct MapCanvas: UIViewControllerRepresentable {
       }
       let candidates = visible.compactMap { view
         -> (view: PlaceAnnotationView, pin: Pin, priority: MapPlace.LabelPriority, distance: CGFloat)? in
-        guard let pin = view.annotation as? Pin,
+        guard !view.showsPhoto, let pin = view.annotation as? Pin,
           let priority = pin.place.labelPriority(selectedID: parent.selectedLabelID, query: parent.filters.search)
         else { return nil }
         let center = view.convert(CGPoint(x: view.bounds.midX, y: view.bounds.midY), to: map)
@@ -315,6 +319,9 @@ struct MapCanvas: UIViewControllerRepresentable {
       let view = map.dequeueReusableAnnotationView(withIdentifier: identifier, for: annotation) as? PlaceAnnotationView
       if let view {
         addedViews.add(view)
+        view.photoSizeChanged = { [weak self, weak map] in
+          if let map { self?.scheduleNames(on: map) }
+        }
         view.configure(copy: parent.copy, compact: compactPins)
       }
       return view

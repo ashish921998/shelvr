@@ -58,7 +58,7 @@ struct GoOutView: View {
       VStack(alignment: .leading, spacing: 12) {
         if !city.isEmpty {
           Label(city, systemImage: "mappin")
-            .font(.custom("Satoshi-Bold", size: 15, relativeTo: .subheadline))
+            .font(.subheadline.bold())
             .foregroundStyle(palette.muted)
             .padding(.bottom, 2)
         }

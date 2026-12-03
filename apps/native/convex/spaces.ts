@@ -12,6 +12,7 @@ import { validateSpaceDescription, validateSpaceName } from "./model/spaceName";
 import { hasProEntitlement, requireProEntitlement } from "./subscriptions";
 import { rateLimiter } from "./model/rateLimiter";
 import { cityKey, tidyCity } from "./model/trip";
+import { approximateDocBytes } from "./model/readBudget";
 import {
   deleteMembershipsForSpace,
   effectiveStatus,
@@ -318,6 +319,28 @@ export const createSpace = authedMutation({
   },
 });
 
+const CITY_SPACE_JOIN_CAP = 2 * CITY_SCAN_ROWS;
+const CITY_SPACE_JOIN_BYTES = 4 * 1024 * 1024;
+
+async function filedItemIds(
+  ctx: MutationCtx,
+  spaceId: Id<"spaces">,
+): Promise<Set<Id<"items">> | null> {
+  const filed = new Set<Id<"items">>();
+  let rows = 0;
+  let bytes = 0;
+  for await (const join of ctx.db
+    .query("spaceItems")
+    .withIndex("by_space", (q) => q.eq("spaceId", spaceId))) {
+    rows += 1;
+    bytes += approximateDocBytes(join);
+    if (rows > CITY_SPACE_JOIN_CAP || bytes > CITY_SPACE_JOIN_BYTES)
+      return null;
+    filed.add(join.itemId);
+  }
+  return filed;
+}
+
 export const ensureCitySpace = authedMutation({
   args: { city: v.string() },
   returns: v.id("spaces"),
@@ -354,15 +377,24 @@ export const ensureCitySpace = authedMutation({
         autoFile: false,
         ...emptySummary(),
       }));
+    const filed =
+      existing === null
+        ? new Set<Id<"items">>()
+        : await filedItemIds(ctx, spaceId);
     // Oldest first, so planners that read the newest memberships keep the recent saves.
     for (const item of [...saves].reverse()) {
-      if ((await getMembership(ctx, item._id, spaceId)) === null) {
+      const member =
+        filed === null
+          ? (await getMembership(ctx, item._id, spaceId)) !== null
+          : filed.has(item._id);
+      if (!member) {
         await insertMembership(ctx, {
           userId,
           spaceId,
           itemId: item._id,
           status: "saved",
         });
+        filed?.add(item._id);
       }
     }
     return spaceId;

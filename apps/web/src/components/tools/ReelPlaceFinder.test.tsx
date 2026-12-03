@@ -81,7 +81,7 @@ describe("Reel Place Finder page", () => {
     page.innerHTML = renderToStaticMarkup(<ReelPlaceFinderPage />);
 
     expect(page.querySelector("h1")?.textContent).toBe(
-      "Find places named in an Instagram Reel or TikTok caption",
+      "Find the restaurants named in a TikTok or Reel caption",
     );
     const sample = page.querySelector('[aria-labelledby="sample-caption"]');
     expect(sample?.querySelector("blockquote")?.textContent).toBe(

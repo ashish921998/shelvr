@@ -59,6 +59,33 @@ describe("passportTogether", () => {
     expect(await owner.t.query(api.placeVisits.passportTogether, {})).toBe(1);
   });
 
+  it("counts only among your newest 500 stamps", async () => {
+    const { base, owner, bo, place } = await sharedPlace();
+    for (const person of [owner, bo]) {
+      await person.t.mutation(api.sharedLists.setSharedListPlaceWent, {
+        placeId: place._id,
+        went: true,
+      });
+    }
+    let next = Date.now() + 1_000_000;
+    const newer = async (count: number) =>
+      await base.run(async (ctx) => {
+        for (let i = 0; i < count; i++, next++) {
+          await ctx.db.insert("placeVisits", {
+            userId: bo.userId,
+            key: `later ${next}`,
+            name: `Later ${next}`,
+            visitedAt: next,
+          });
+        }
+      });
+    await newer(499);
+    expect(await bo.t.query(api.placeVisits.passportTogether, {})).toBe(1);
+    await newer(1);
+    expect(await bo.t.query(api.placeVisits.passportTogether, {})).toBe(0);
+    expect(await owner.t.query(api.placeVisits.passportTogether, {})).toBe(1);
+  });
+
   it("counts each spot of a same-name place on its own", async () => {
     const { base, owner, bo, place } = await sharedPlace();
     const branchId = await addBranch(base, place._id);

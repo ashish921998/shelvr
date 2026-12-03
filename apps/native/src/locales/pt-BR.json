@@ -678,6 +678,7 @@
     "other": "Você salvou %{formattedCount} lugares para visitar."
   },
   "search.noResults": "Nenhum conteúdo corresponde a «%{query}».",
+  "search.noResultsInCity": "Nenhum conteúdo em %{city} corresponde a «%{query}».",
   "spaces.addedTo": "Adicionado a %{space}",
   "spaces.removedFrom": "Removido de %{space}",
   "errors.saveFallback": "Falha ao salvar. Tente novamente.",
@@ -1044,6 +1045,9 @@
   "datePlan.changeFor": "Trocar %{name}",
   "datePlan.directions": "Rota até a parada 1",
   "datePlan.send": "Enviar para seu par",
+  "datePlan.saveToDay": "Salvar para %{day}",
+  "datePlan.savedToDay": "Salvo para %{day}",
+  "datePlan.saveFailed": "Não foi possível salvar o plano. Tente de novo.",
   "datePlan.shareIntro": "Noite a dois em %{city}? O plano é este:",
   "datePlan.noAnchorTitle": "Nada salvo para isso ainda",
   "datePlan.noAnchorClassic": "Salve um restaurante ou um bar em %{city} e planeje de novo.",
@@ -1612,5 +1616,20 @@
     "many": "Seu passaporte tem %{formattedCount} cidades",
     "other": "Seu passaporte tem %{formattedCount} cidades"
   },
-  "mapSheet.groupTitle": "%{name} +%{count}"
+  "mapSheet.groupTitle": "%{name} +%{count}",
+  "navigation.calendar": "Calendário",
+  "navigation.explore": "Explorar",
+  "cityMap.showList": "Ver lista",
+  "cityMap.seeMore": {
+    "many": "Ver mais %{formattedCount}",
+    "one": "Ver mais %{formattedCount}",
+    "other": "Ver mais %{formattedCount}"
+  },
+  "homePlaces.recentSaves": "Salvos recentes",
+  "placePage.call": "Ligar",
+  "placePage.website": "Site",
+  "placePage.savesTab": "Salvos",
+  "placePage.aboutTab": "Sobre",
+  "item.savedFrom": "Salvo de %{source}",
+  "calendar.emptyDay": "Nada planejado neste dia"
 }
