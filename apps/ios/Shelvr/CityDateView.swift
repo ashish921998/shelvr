@@ -3,6 +3,7 @@ import ShelvrKit
 import SwiftUI
 
 struct CityDateView: View {
+  private struct PlansRequest: Equatable { let day: String?; let attempt: Int }
   let city: String
   let listID: String?
   let selectedDate: String?
@@ -25,6 +26,8 @@ struct CityDateView: View {
   @State private var saving = false
   @State private var saveFailed = false
   @State private var savedPairs = Set<[Double]>()
+  @State private var plansFailed = false
+  @State private var plansAttempt = 0
 
   private var dayLabel: String? {
     guard let selectedDate, let date = PlanCalendar.date(selectedDate) else { return nil }
@@ -55,6 +58,8 @@ struct CityDateView: View {
               }.disabled(saving)
             }
             if saveFailed { Text(copy("datePlan.saveFailed")) }
+          } else if plansFailed {
+            Button(copy("common.retry")) { plansAttempt += 1 }
           }
         } else {
           let noPair = result.status == "no_pair"
@@ -85,12 +90,13 @@ struct CityDateView: View {
         if failed { Text(copy("datePlan.failed")) }
       }
     }.navigationTitle(city)
-      .task(id: selectedDate) {
+      .task(id: PlansRequest(day: selectedDate, attempt: plansAttempt)) {
         dayPlans = nil
+        plansFailed = false
         savedPairs = []
         guard let selectedDate else { return }
         do { for try await plans in backend.savedDatePlans(from: selectedDate, to: selectedDate) { dayPlans = plans } }
-        catch { if !Task.isCancelled { dayPlans = nil } }
+        catch { if !Task.isCancelled { plansFailed = true } }
       }
       .socialOperation(gate, failure: copy("datePlan.failed"), close: copy("common.close"))
     .sheet(isPresented: $picking) {

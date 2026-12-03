@@ -37,7 +37,9 @@ struct SearchTabView: View {
 
   private var cityChips: [String] {
     var seen = Set<String>()
-    return (chipSource.flatMap { $0.cities ?? [] } + [city].compactMap { $0 }).filter { seen.insert(PassportSection.cityKey($0)).inserted }
+    let selected = city.map { PassportSection.cityKey($0) }
+    let found = chipSource.flatMap { $0.cities ?? [] }.map { PassportSection.cityKey($0) == selected ? city ?? $0 : $0 }
+    return (found + [city].compactMap { $0 }).filter { seen.insert(PassportSection.cityKey($0)).inserted }
   }
 
   private var browsed: [LibrarySave] {
