@@ -18,7 +18,7 @@ func resubscribing<P: Publisher, S: Scheduler>(
     }
     .catch { error in
       error is NoFirstValue
-        ? resubscribing(firstValueWithin: wait * 2, on: scheduler, open)
+        ? resubscribing(firstValueWithin: min(wait * 2, .seconds(60)), on: scheduler, open)
         : Fail(error: error).eraseToAnyPublisher()
     }
     .eraseToAnyPublisher()

@@ -185,6 +185,7 @@ struct LibraryView: View {
               Image(systemName: "arrow.right").font(.footnote.weight(.bold))
                 .frame(width: 32, height: 32)
                 .background(palette.frame, in: Circle())
+                .frame(width: 44, height: 44).contentShape(Rectangle()).padding(-6)
             }.accessibilityLabel(copy("homePlaces.allSaves"))
           }
         }
@@ -345,7 +346,7 @@ struct LibrarySaveRow: View {
     let places = save.placePins ?? []
     return [MetaLine.Part(symbol: "mappin", text: city)]
       + (places.count < 2 ? [] : [MetaLine.Part(text: copy("passport.placesCount", count: places.count))])
-      + (save.siteName.flatMap { $0.isEmpty ? nil : [MetaLine.Part(text: $0)] } ?? [])
+      + (save.siteName.flatMap { $0.isEmpty || $0 == save.name(copy: copy) ? nil : [MetaLine.Part(text: $0)] } ?? [])
   }
 
   private var subtitle: String {
