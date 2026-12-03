@@ -5,6 +5,7 @@ import { logEvent } from "./model/log";
 import { rateLimiter } from "./model/rateLimiter";
 import { calendarDay, MAX_CITY_CHARS, tidyCity } from "./model/trip";
 import { tidyPlace } from "./model/tripPlace";
+import { requireCoveredList } from "./sharedLists";
 import { requireProEntitlement } from "./subscriptions";
 
 const MAX_SAVED_DATE_STOPS = 6;
@@ -24,10 +25,15 @@ export const saveDatePlan = authedMutation({
     city: v.string(),
     date: v.string(),
     stops: v.array(savedDateStopValidator),
+    listId: v.optional(v.id("sharedLists")),
   },
   returns: v.id("savedDatePlans"),
   handler: async (ctx, args) => {
-    await requireProEntitlement(ctx, ctx.userId);
+    if (args.listId === undefined) {
+      await requireProEntitlement(ctx, ctx.userId);
+    } else {
+      await requireCoveredList(ctx, args.listId, ctx.userId);
+    }
     const city = tidyCity(args.city);
     if (city === "" || city.length > MAX_CITY_CHARS) {
       throw new Error("City required");

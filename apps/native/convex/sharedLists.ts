@@ -681,7 +681,7 @@ async function coveredNow(
   );
 }
 
-async function requireCoveredList(
+export async function requireCoveredList(
   ctx: MutationCtx,
   listId: Id<"sharedLists">,
   userId: Id<"users">,

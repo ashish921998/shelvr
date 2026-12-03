@@ -32,6 +32,31 @@ describe("saved date plans", () => {
     ).toEqual([]);
   });
 
+  it("lets a free member save a plan made from a Pro owner's shared list", async () => {
+    const base = newConvexTest();
+    const owner = await signedInUser(base, {
+      email: "o@example.com",
+      pro: true,
+    });
+    const member = await signedInUser(base, { email: "m@example.com" });
+    const stranger = await signedInUser(base, { email: "s@example.com" });
+    const { listId, inviteToken } = await owner.t.mutation(
+      api.sharedLists.createSharedList,
+      { name: "Lisbon plans", cities: ["Lisbon"] },
+    );
+    await member.t.mutation(api.sharedLists.joinSharedList, {
+      token: inviteToken,
+    });
+    const plan = { city: "Lisbon", date: "2026-12-05", stops: STOPS, listId };
+    await member.t.mutation(api.savedDatePlans.saveDatePlan, plan);
+    await expect(
+      stranger.t.mutation(api.savedDatePlans.saveDatePlan, plan),
+    ).rejects.toThrow();
+    expect(
+      await base.run((ctx) => ctx.db.query("savedDatePlans").collect()),
+    ).toMatchObject([{ userId: member.userId, city: "Lisbon" }]);
+  });
+
   it("saves, lists and deletes a plan", async () => {
     const { a } = await setup();
     const planId = await a.t.mutation(api.savedDatePlans.saveDatePlan, {
