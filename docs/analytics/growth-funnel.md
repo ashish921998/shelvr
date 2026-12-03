@@ -323,8 +323,8 @@ effect: the season and the campaigns move too.
 Every `MapCta` button tests its label 50/50. The queries here read three of
 its sources: `header`, `hero` and `place_tool` (and `footer` before December
 2026). The `alternative` and `landing` buttons are in the test but left out of
-these queries. The two labels are `plain` ("Map my saves", "Save these to
-Shelvr") and `emoji` (the same label, then a no-break space and 📍). The badges on the share
+these queries. One arm shows each button's own label (`plain`), the other the
+same label followed by a no-break space and 📍 (`emoji`). The badges on the share
 pages, `/apple` and the bio page are not in the test.
 
 - **Assignment.** The inline script from `apps/web/src/lib/ctaVariant.ts` runs
