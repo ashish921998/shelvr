@@ -28,8 +28,13 @@ extension View {
 }
 
 struct MetaLine: View {
+  enum Icon {
+    case pin
+    case system(String)
+  }
+
   struct Part {
-    var symbol: String?
+    var icon: Icon?
     let text: String
   }
 
@@ -41,9 +46,11 @@ struct MetaLine: View {
       ForEach(parts.indices, id: \.self) { index in
         let part = parts[index]
         if index > 0 { Circle().frame(width: 2.5, height: 2.5) }
-        if part.symbol == "mappin" {
-          TeardropPin().fill(style: FillStyle(eoFill: true)).frame(width: pinWidth, height: pinWidth * 4 / 3)
-        } else if let symbol = part.symbol { Image(systemName: symbol).imageScale(.small) }
+        switch part.icon {
+        case .pin: TeardropPin().fill(style: FillStyle(eoFill: true)).frame(width: pinWidth, height: pinWidth * 4 / 3)
+        case let .system(symbol): Image(systemName: symbol).imageScale(.small)
+        case nil: EmptyView()
+        }
         Text(part.text)
       }
     }

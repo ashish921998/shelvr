@@ -117,9 +117,9 @@ struct LibraryItemView: View {
 
   private func metaParts(_ save: LibrarySave, pins: [EditablePlace]) -> [MetaLine.Part] {
     var parts: [MetaLine.Part] = []
-    if let city = save.cities?.first { parts.append(.init(symbol: "mappin", text: city)) }
-    if !pins.isEmpty { parts.append(.init(symbol: "mappin.and.ellipse", text: copy("passport.placesCount", count: pins.count))) }
-    parts.append(.init(symbol: "calendar", text: save.created.formatted(.dateTime.month(.abbreviated).day())))
+    if let city = save.cities?.first { parts.append(.init(icon: .pin, text: city)) }
+    if !pins.isEmpty { parts.append(.init(icon: .system("mappin.and.ellipse"), text: copy("passport.placesCount", count: pins.count))) }
+    parts.append(.init(icon: .system("calendar"), text: save.created.formatted(.dateTime.month(.abbreviated).day())))
     return parts
   }
 

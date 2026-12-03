@@ -64,7 +64,7 @@ struct CityPlacesView: View {
       do {
         for try await saves in backend.citySaves(city) {
           self.saves = saves
-          if !opened { opened = true; Analytics.capture("city_opened", ["count": saves.count]) }
+          if !opened, !inSheet { opened = true; Analytics.capture("city_opened", ["count": saves.count]) }
         }
       } catch { if !Task.isCancelled { failed = true } }
     }
@@ -120,9 +120,9 @@ struct CityPlacesView: View {
   }
 
   private func metaParts(total: Int, visited: Int) -> [MetaLine.Part] {
-    var parts = [MetaLine.Part(symbol: "mappin", text: copy("cityMap.placesFromSaves", count: total))]
+    var parts = [MetaLine.Part(icon: .pin, text: copy("cityMap.placesFromSaves", count: total))]
     if marks != nil, !visitFailure {
-      parts.append(.init(symbol: "checkmark.seal",
+      parts.append(.init(icon: .system("checkmark.seal"),
         text: copy("cityProgress.visited", count: total, ["visited": visited.formatted()])))
     }
     return parts

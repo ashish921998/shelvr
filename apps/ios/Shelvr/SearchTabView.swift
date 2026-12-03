@@ -33,13 +33,13 @@ struct SearchTabView: View {
 
   private var cityChips: [String] {
     var seen = Set<String>()
-    return (chipSource.flatMap { $0.cities ?? [] } + [city].compactMap { $0 }).filter { seen.insert($0).inserted }
+    return (chipSource.flatMap { $0.cities ?? [] } + [city].compactMap { $0 }).filter { seen.insert(PassportSection.cityKey($0)).inserted }
   }
 
   private var browsed: [LibrarySave] {
     guard let city else { return recents.filter { !$0.needsReview } }
     if let citySaves, citySaves.city == city { return citySaves.saves }
-    return recents.filter { !$0.needsReview && $0.cities?.contains(city) == true }
+    return recents.filter { !$0.needsReview && $0.inCity(city) }
   }
 
   var body: some View {

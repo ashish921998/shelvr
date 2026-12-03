@@ -21,21 +21,38 @@ type SearchParts = {
   placePins?: { name: string }[];
 };
 
+const LATIN_LETTERS: Record<string, string> = {
+  æ: "ae",
+  œ: "oe",
+  ø: "o",
+  ł: "l",
+  đ: "d",
+  ð: "d",
+  þ: "th",
+  ß: "ss",
+  ı: "i",
+  ħ: "h",
+};
+
 export function buildSearchText(parts: SearchParts): string {
   const text = searchableText(parts);
   const words =
-    text.normalize("NFC").match(/[\p{Alphabetic}\p{Number}]+/gu) ?? [];
+    text
+      .normalize("NFC")
+      .match(/[\p{Alphabetic}\p{Number}][\p{Alphabetic}\p{Number}\p{Mn}]*/gu) ??
+    [];
   const unaccented = new Set(
-    words
-      .map((word) =>
-        word
-          .normalize("NFD")
-          .replace(/(\p{Script=Latin})\p{Mn}+/gu, "$1")
-          .normalize("NFC"),
-      )
-      .filter((word, index) => word !== words[index]),
+    words.map(foldLatin).filter((word, index) => word !== words[index]),
   );
   return unaccented.size === 0 ? text : `${text} ${[...unaccented].join(" ")}`;
+}
+
+function foldLatin(word: string): string {
+  return word
+    .normalize("NFD")
+    .replace(/(\p{Script=Latin})\p{Mn}+/gu, "$1")
+    .replace(/[æœøłđðþßıħ]/gu, (letter) => LATIN_LETTERS[letter] ?? letter)
+    .normalize("NFC");
 }
 
 export function searchableText(parts: SearchParts): string {

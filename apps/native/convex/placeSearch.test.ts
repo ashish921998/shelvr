@@ -75,6 +75,17 @@ it("finds an accented title with or without its accents and keeps the accent on 
       searchText: "",
     }),
   );
+  const other = await t.run((ctx) =>
+    ctx.db.insert("items", {
+      userId,
+      type: "link",
+      status: "ready",
+      tags: [],
+      title: "Łódź to İzmir",
+      cities: ["Poland"],
+      searchText: "",
+    }),
+  );
   await backend.mutation(internal.items.backfillPlaceSearch, { cursor: null });
   await backend.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
   for (const query of ["Belem", "Belém", "BELEM", "belém tower"]) {
@@ -83,10 +94,20 @@ it("finds an accented title with or without its accents and keeps the accent on 
       [target, "Belém Tower"],
     ]);
   }
+  for (const query of ["Lodz", "izmir"]) {
+    const found = await t.query(api.items.searchItems, { query });
+    expect(found.map((item) => item._id)).toEqual([other]);
+  }
   expect(buildSearchText({ title: "Café São Paulo", tags: [] })).toBe(
     "café são paulo cafe sao",
   );
   expect(buildSearchText({ title: "Belém", tags: [] })).toBe("belém belem");
+  expect(buildSearchText({ title: "İzmir", tags: [] })).toBe(
+    "i\u0307zmir izmir",
+  );
+  expect(buildSearchText({ title: "Łódź Øresund Æble", tags: [] })).toBe(
+    "łódź øresund æble lodz oresund aeble",
+  );
   for (const title of ["Lisbon", "मुंबई", "がっこう", "서울"]) {
     expect(buildSearchText({ title, tags: [] })).toBe(title.toLowerCase());
   }

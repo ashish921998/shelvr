@@ -12,6 +12,8 @@ import Testing
   #expect(PlanCalendar.date("2026-02-30") == nil)
   #expect(PlanCalendar.date("2026-13-01") == nil)
   #expect(PlanCalendar.date("soon") == nil)
+  #expect(PlanCalendar.date("2026-1-5") == nil)
+  #expect(PlanCalendar.date("02026-01-05") == nil)
   #expect(PlanCalendar.week(containing: "2026-02-30").isEmpty)
 }
 

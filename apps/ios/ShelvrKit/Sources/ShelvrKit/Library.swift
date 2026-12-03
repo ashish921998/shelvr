@@ -92,6 +92,11 @@ extension LibrarySave {
     return saves.enumerated().sorted { (tier($0.element), $0.offset) < (tier($1.element), $1.offset) }.map(\.element)
   }
 
+  public func inCity(_ city: String) -> Bool {
+    let key = PassportSection.cityKey(city)
+    return cities?.contains { PassportSection.cityKey($0) == key } == true
+  }
+
   private static func searchKey(_ text: String) -> String {
     text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
       .split(whereSeparator: \.isWhitespace).joined(separator: " ")

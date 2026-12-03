@@ -178,7 +178,7 @@ struct ExploreView: View {
           VStack(alignment: .leading, spacing: 4) {
             Text(city.city).font(.body.bold()).lineLimit(2)
             if let count = city.placeCount {
-              MetaLine(parts: [MetaLine.Part(symbol: "mappin", text: copy("passport.placesCount", count: count))])
+              MetaLine(parts: [MetaLine.Part(icon: .pin, text: copy("passport.placesCount", count: count))])
             }
           }
         }

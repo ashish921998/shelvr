@@ -35,6 +35,7 @@ struct ItemPlaceRow: View {
   let pin: EditablePlace
   let palette: HomeChromePalette
   @Environment(\.copy) private var copy
+  @State private var mapsUnavailable = false
 
   private var coordinate: CLLocationCoordinate2D? {
     guard let lat = pin.lat, let lng = pin.lng else { return nil }
@@ -54,7 +55,7 @@ struct ItemPlaceRow: View {
         Button {
           let item = MKMapItem(placemark: MKPlacemark(coordinate: coordinate))
           item.name = pin.name
-          item.openInMaps()
+          mapsUnavailable = !item.openInMaps()
         } label: {
           ItemRoundButton(symbol: "location.fill", fill: AnyShapeStyle(palette.background))
             .frame(minWidth: 44, minHeight: 44)
@@ -67,6 +68,7 @@ struct ItemPlaceRow: View {
     .padding(10)
     .frame(maxWidth: .infinity, alignment: .leading)
     .pill(palette, radius: 30)
+    .alert(copy("common.unavailable"), isPresented: $mapsUnavailable) { Button(copy("common.close")) {} }
   }
 
   private var thumbnail: some View {

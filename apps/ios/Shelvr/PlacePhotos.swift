@@ -31,14 +31,14 @@ import UIKit
     var scene: MKLookAroundScene?
     if let raw = place.appleId, let identifier = MKMapItem.Identifier(rawValue: raw),
       let item = try? await MKMapItemRequest(mapItemIdentifier: identifier).mapItem {
-      scene = try await MKLookAroundSceneRequest(mapItem: item).scene
+      scene = try? await MKLookAroundSceneRequest(mapItem: item).scene
     }
     if scene == nil {
       scene = try await MKLookAroundSceneRequest(coordinate: .init(latitude: place.lat, longitude: place.lng)).scene
     }
     guard let scene else { return nil }
     let options = MKLookAroundSnapshotter.Options()
-    options.size = CGSize(width: 240, height: 240)
+    options.size = CGSize(width: 104, height: 104)
     options.pointOfInterestFilter = .excludingAll
     return try await MKLookAroundSnapshotter(scene: scene, options: options).snapshot.image
   }

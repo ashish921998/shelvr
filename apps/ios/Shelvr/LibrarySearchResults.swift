@@ -15,7 +15,7 @@ struct LibrarySearchResults: View {
         Text(copy("errors.searchTitle"))
         Button(copy("common.retry"), action: retry)
       case let .items(items):
-        let shown = items.filter { city == nil || $0.cities?.contains(city ?? "") == true }
+        let shown = items.filter { save in city.map { save.inCity($0) } ?? true }
         if shown.isEmpty {
           if let city { Text(copy("search.noResultsInCity", ["city": city, "query": query])) }
           else { Text(copy("search.noResults", ["query": query])) }

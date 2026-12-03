@@ -21,7 +21,7 @@ struct CityDateView: View {
   @State private var lockedFirst = false
   @State private var anchorFailed = false
   @State private var loadAttempt = 0
-  @State private var dayPlans: [SavedDatePlan] = []
+  @State private var dayPlans: [SavedDatePlan]?
   @State private var saving = false
   @State private var saveFailed = false
 
@@ -43,8 +43,8 @@ struct CityDateView: View {
           ShareLink(item: [copy("datePlan.shareIntro", ["city": city]), result.stops[evening.first].name, result.stops[evening.second].name].joined(separator: "\n")) {
             Label(copy("datePlan.send"), systemImage: "square.and.arrow.up")
           }
-          if let selectedDate, let dayLabel {
-            if isSaved(result, evening) {
+          if let selectedDate, let dayLabel, let dayPlans {
+            if isSaved(result, evening, in: dayPlans) {
               Label(copy("datePlan.savedToDay", ["day": dayLabel]), systemImage: "checkmark.circle.fill")
             } else {
               Button {
@@ -85,9 +85,10 @@ struct CityDateView: View {
       }
     }.navigationTitle(city)
       .task(id: selectedDate) {
+        dayPlans = nil
         guard let selectedDate else { return }
         do { for try await plans in backend.savedDatePlans(from: selectedDate, to: selectedDate) { dayPlans = plans } }
-        catch {}
+        catch { if !Task.isCancelled { dayPlans = nil } }
       }
       .socialOperation(gate, failure: copy("datePlan.failed"), close: copy("common.close"))
     .sheet(isPresented: $picking) {
@@ -139,7 +140,7 @@ struct CityDateView: View {
     }.buttonStyle(.borderless)
   }
 
-  private func isSaved(_ plan: CityDate, _ chosen: Evening) -> Bool {
+  private func isSaved(_ plan: CityDate, _ chosen: Evening, in dayPlans: [SavedDatePlan]) -> Bool {
     let stops = [plan.stops[chosen.first], plan.stops[chosen.second]]
     return dayPlans.contains { saved in
       saved.stops.count == 2

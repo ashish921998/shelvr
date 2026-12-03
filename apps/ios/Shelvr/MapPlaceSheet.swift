@@ -294,6 +294,7 @@ struct MapPlaceSheet: View {
   }
 
   private func loadSaves() async {
+    saves = []
     guard backend.userID != nil else { return }
     do {
       if let city = place.city, !city.isEmpty {
