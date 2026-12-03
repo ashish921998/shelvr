@@ -15,6 +15,8 @@ final class PlaceAnnotationView: MKAnnotationView {
   private let nameLabel = UILabel()
   private var photoURL: URL?
   private var photoTask: URLSessionDataTask?
+  private var lookID: String?
+  private var lookTask: Task<Void, Never>?
   var photoSizeChanged: (() -> Void)?
 
   private let rearDot = UIView()
@@ -99,6 +101,11 @@ final class PlaceAnnotationView: MKAnnotationView {
   override func prepareForReuse() {
     super.prepareForReuse()
     setPhotoURL(nil)
+    lookTask?.cancel()
+    lookTask = nil
+    lookID = nil
+    photo.image = nil
+    photo.isHidden = true
     photoSizeChanged = nil
   }
 
@@ -152,10 +159,44 @@ final class PlaceAnnotationView: MKAnnotationView {
     return nil
   }
 
+  private var lookTarget: MapCanvas.Pin? {
+    if compact || wantedPhotoURL != nil { return nil }
+    if let pin = annotation as? MapCanvas.Pin { return pin }
+    guard let cluster = annotation as? MKClusterAnnotation else { return nil }
+    return cluster.memberAnnotations.compactMap { $0 as? MapCanvas.Pin }.min {
+      $0.place.isSaved == $1.place.isSaved ? $0.place.id < $1.place.id : $0.place.isSaved
+    }
+  }
+
+  private func syncLookAround() {
+    let target = lookTarget
+    guard target?.place.id != lookID else { return }
+    lookTask?.cancel()
+    lookTask = nil
+    if lookID != nil, photoURL == nil {
+      photo.image = nil
+      photo.isHidden = true
+    }
+    lookID = target?.place.id
+    guard let place = target?.place else { return }
+    if let image = PlacePhotos.shared.cached(place) {
+      photo.image = image
+      return
+    }
+    lookTask = Task { [weak self] in
+      let image = await PlacePhotos.shared.photo(for: place)
+      guard let self, !Task.isCancelled, let image, self.lookID == place.id else { return }
+      self.photo.image = image
+      self.updatePresentation()
+      self.photoSizeChanged?()
+    }
+  }
+
   private func updatePresentation() {
     guard let copy else { return }
     let pin = annotation as? MapCanvas.Pin
     setPhotoURL(wantedPhotoURL)
+    syncLookAround()
     if let pin {
       let kind = MapPinPalette.primaryKind(for: pin.place)
       let source = copy(pin.place.isSaved ? "share.savedFragment" : "tripPlanner.badgeSuggested")
@@ -174,7 +215,7 @@ final class PlaceAnnotationView: MKAnnotationView {
         $0.isSaved == $1.isSaved ? $0.id < $1.id : $0.isSaved
       }.prefix(2).map { color(for: MapPinPalette.primaryKind(for: $0), saved: $0.isSaved) }
       let front = colors.first ?? Self.discoverRim
-      if photo.image != nil, let top = Self.stackFront(cluster) {
+      if photo.image != nil, let top = Self.stackFront(cluster) ?? lookTarget {
         showStack(title: top.place.name, more: copy("cityMap.seeMore", count: count - 1),
           label: copy("passport.placesCount", count: count), status: status, saved: savedCount > 0)
         return
