@@ -161,7 +161,7 @@ struct LibraryView: View {
       homeShortcut("/review-saves", "homePlaces.withoutPlace", "mappin.slash", palette: palette, horizontal: true)
     }
 
-    if pages.isEmpty && failures.isEmpty { ProgressView(copy("common.loading")) }
+    if pages.isEmpty && failures.isEmpty { SkeletonSaveRows(count: 4, featured: true) }
     if !pages.isEmpty && rows.isEmpty {
       ContentUnavailableView(copy("homePlaces.emptyTitle"), systemImage: "bookmark",
         description: Text(copy("homePlaces.emptyBody")))
@@ -194,7 +194,7 @@ struct LibraryView: View {
   }
 
   @ViewBuilder private var libraryRows: some View {
-    if pages.isEmpty && failures.isEmpty { ProgressView() }
+    if pages.isEmpty && failures.isEmpty { SkeletonSaveRows() }
     if !pages.isEmpty {
       let visible = screen == .review ? rows.filter(\.needsReview) : rows
       if screen == .review && visible.isEmpty && pages.last?.isDone == true {
