@@ -84,7 +84,7 @@ struct SignedInView: View {
   }
 
   private var homeBar: some View {
-    let row = HStack(spacing: 10) {
+    let row = HStack(spacing: 4) {
       homeAction(tab == .map ? "navigation.library" : "navigation.map",
         symbol: tab == .map ? "books.vertical.fill" : "map.fill") {
         tab = tab == .map ? .library : .map
@@ -93,7 +93,7 @@ struct SignedInView: View {
       homeAction("plan.goOut", symbol: "figure.walk", action: goOut)
     }
     .imageScale(.large)
-    .padding(.horizontal, 20).padding(.vertical, 10)
+    .padding(.horizontal, 14).padding(.vertical, 6)
     .foregroundStyle(.primary)
     .animation(.snappy(duration: 0.3), value: tab)
     .sensoryFeedback(.selection, trigger: tab)
