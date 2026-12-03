@@ -41,7 +41,7 @@ struct HomeActionCard: View {
             in: RoundedRectangle(cornerRadius: 12))
           .accessibilityHidden(true)
         VStack(alignment: .leading, spacing: 3) {
-          Text(title).font(.headline.bold())
+          Text(title).font(secondary ? .headline.bold() : .title3.bold())
             .foregroundStyle(palette.foreground)
           Text(detail).font(.subheadline)
             .foregroundStyle(palette.muted)

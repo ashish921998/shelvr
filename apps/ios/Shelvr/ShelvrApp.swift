@@ -11,6 +11,13 @@ struct ShelvrApp: App {
 
   init() {
     Analytics.start()
+    Self.styleNavigationTitles()
+    NotificationCenter.default.addObserver(forName: UIContentSizeCategory.didChangeNotification, object: nil, queue: .main) { _ in
+      MainActor.assumeIsolated { Self.styleNavigationTitles() }
+    }
+  }
+
+  @MainActor private static func styleNavigationTitles() {
     let rounded = { (style: UIFont.TextStyle, traits: UIFontDescriptor.SymbolicTraits) -> UIFont in
       let base = UIFont.preferredFont(forTextStyle: style).fontDescriptor
       return UIFont(descriptor: base.withDesign(.rounded)?.withSymbolicTraits(traits) ?? base, size: 0)
