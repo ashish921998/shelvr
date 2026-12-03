@@ -3,35 +3,16 @@ import SwiftUI
 
 struct LibraryView: View {
   enum Screen { case home, saves, review }
-  struct SearchSeed: Equatable {
-    let id = UUID()
-    let term: String
-  }
   let screen: Screen
-  @Binding var searchSeed: SearchSeed?
-  let searchFocusChanged: (Bool) -> Void
-
-  init(screen: Screen, searchSeed: Binding<SearchSeed?> = .constant(nil), searchFocusChanged: @escaping (Bool) -> Void = { _ in }) {
-    self.screen = screen
-    _searchSeed = searchSeed
-    self.searchFocusChanged = searchFocusChanged
-  }
 
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
   @Environment(\.colorScheme) private var scheme
-  @Environment(\.dynamicTypeSize) private var dynamicType
   @AppStorage("swift.appearance") private var appearance = "system"
   @State private var pages: [LibraryPage] = []
   @State private var requested = 1
   @State private var failures: Set<Int> = []
   @State private var attempt = 0
-  @State private var search = ""
-  @State private var searchState = LibrarySearchState.loading
-  @State private var searchAttempt = 0
-  @FocusState private var searchFocused: Bool
-  private struct SearchRequest: Equatable { let query: String; let attempt: Int }
-  private var searchQuery: String { search.trimmingCharacters(in: .whitespacesAndNewlines) }
   @State private var unplacedID: String?
 
   private var rows: [LibrarySave] {
@@ -59,23 +40,6 @@ struct LibraryView: View {
           .background(palette.background.ignoresSafeArea())
       }
     }
-    .onChange(of: searchSeed, initial: true) { _, seed in
-      if let seed, searchSeed == seed {
-        search = seed.term
-        searchSeed = nil
-      }
-    }
-    .task(id: SearchRequest(query: searchQuery, attempt: searchAttempt)) {
-      let term = searchQuery
-      guard !term.isEmpty else { searchState = .loading; return }
-      do {
-        try await Task.sleep(for: .milliseconds(250))
-        for try await items in backend.searchLibrary(term) {
-          guard !Task.isCancelled else { return }
-          searchState = .items(term, items)
-        }
-      } catch { if !Task.isCancelled { searchState = .failure(term) } }
-    }
     .onChange(of: rows.map { Outcome(id: $0.id, status: $0.status, needsReview: $0.type == "link" && $0.needsReview) }) { previous, current in
       guard screen == .home else { return }
       let reading = Set(previous.filter { $0.status == "processing" }.map(\.id))
@@ -101,110 +65,9 @@ struct LibraryView: View {
   }
 
   private var libraryHome: some View {
-    let palette = HomeChromePalette(scheme, appearance: appearance)
-    return ScrollView {
-      LazyVStack(alignment: .leading, spacing: 18) {
-        HStack(spacing: 8) {
-          Image(systemName: "magnifyingglass").foregroundStyle(palette.muted).accessibilityHidden(true)
-          TextField(copy("search.placeholder"), text: $search)
-            .textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.search)
-            .focused($searchFocused).onSubmit { searchFocused = false }
-            .font(.body)
-          if !search.isEmpty {
-            Button { search = "" } label: {
-              Image(systemName: "xmark.circle.fill").frame(width: 44, height: 44)
-            }.accessibilityLabel(copy("search.clear"))
-          }
-        }
-        .padding(.leading, 16).padding(.trailing, 6).frame(minHeight: 52)
-        .background(palette.frame, in: Capsule())
-
-        if searchQuery.isEmpty { homeSections(palette) }
-        else {
-          LibrarySearchResults(query: searchQuery, state: searchState, palette: palette) {
-            searchState = .loading
-            searchAttempt += 1
-          }
-        }
-      }
-      .padding(.horizontal, 20).padding(.vertical, 12)
-    }
-    .foregroundStyle(palette.foreground)
-    .background(palette.background.ignoresSafeArea())
-    .scrollDismissesKeyboard(.interactively)
-    .buttonStyle(HomeChromePressStyle())
-    .onChange(of: searchFocused, initial: true) { searchFocusChanged(searchFocused) }
-    .onDisappear { searchFocusChanged(false) }
-  }
-
-  @ViewBuilder private func homeSections(_ palette: HomeChromePalette) -> some View {
-    if let id = unplacedID, rows.contains(where: { $0.id == id && $0.needsReview }),
-      let destination = AppLink("/item/" + id + "?from=home") {
-      HStack {
-        NavigationLink(value: destination) {
-          Label(copy("homePlaces.toastNoPlace"), systemImage: "mappin.slash")
-        }
-        Spacer()
-        Button { unplacedID = nil } label: {
-          Image(systemName: "xmark").frame(width: 44, height: 44)
-        }.accessibilityLabel(copy("common.dismiss"))
-      }
-      .padding(.leading, 12)
-      .background(palette.surface, in: RoundedRectangle(cornerRadius: 12))
-    }
-
-    LazyVGrid(columns: homeColumns(2), spacing: 8) {
-      homeShortcut("/saves", "homePlaces.allSaves", "bookmark", palette: palette, prominent: true, covers: covers(rows))
-      homeShortcut("/cities", "homePlaces.cities", "building.2", palette: palette, prominent: true)
-    }
-    LazyVGrid(columns: homeColumns(3), spacing: 8) {
-      homeShortcut("/trips", "navigation.trips", "airplane", palette: palette)
-      homeShortcut("/collections", "homePlaces.collections", "person.2", palette: palette)
-      homeShortcut("/passport", "passport.title", "book.closed", palette: palette)
-    }
-    if rows.contains(where: \.needsReview) || pages.last?.isDone == false {
-      homeShortcut("/review-saves", "homePlaces.withoutPlace", "mappin.slash", palette: palette, horizontal: true)
-    }
-
-    if pages.isEmpty && failures.isEmpty { SkeletonSaveRows(count: 4, style: .featured(palette)) }
-    if !pages.isEmpty && rows.isEmpty {
-      ContentUnavailableView(copy("homePlaces.emptyTitle"), systemImage: "bookmark",
-        description: Text(copy("homePlaces.emptyBody")))
-    }
-
-    let recents = Array(rows.filter { !$0.needsReview }.prefix(8))
-    if !recents.isEmpty {
-      VStack(alignment: .leading, spacing: 10) {
-        HStack {
-          Text(copy("homePlaces.recents"))
-            .displayFont(22, relativeTo: .title3)
-            .accessibilityAddTraits(.isHeader)
-          Spacer()
-          if let all = AppLink("/saves") {
-            NavigationLink(value: all) {
-              Image(systemName: "arrow.right").font(.footnote.weight(.bold))
-                .frame(width: 32, height: 32)
-                .background(palette.frame, in: Circle())
-            }.accessibilityLabel(copy("homePlaces.allSaves"))
-          }
-        }
-        ForEach(LibrarySave.days(recents), id: \.0) { day, saves in
-          Text(dayTitle(day)).font(.footnote.bold())
-            .foregroundStyle(palette.muted).accessibilityAddTraits(.isHeader)
-          ForEach(saves) { save in
-            if let link = AppLink("/item/" + save.id + "?from=home") {
-              NavigationLink(value: link) {
-                LibrarySaveRow(save: save, featured: true)
-                  .padding(10)
-                  .frame(maxWidth: .infinity, alignment: .leading)
-                  .pill(palette)
-              }
-            }
-          }
-        }
-      }
-    }
-    if !failures.isEmpty { retryButton }
+    ExploreView(rows: rows, loading: pages.isEmpty && failures.isEmpty, loaded: !pages.isEmpty,
+      showReview: rows.contains(where: \.needsReview) || pages.last?.isDone == false,
+      failed: !failures.isEmpty, palette: palette, unplacedID: $unplacedID) { failures.removeAll(); attempt += 1 }
   }
 
   @ViewBuilder private var libraryRows: some View {
@@ -237,41 +100,6 @@ struct LibraryView: View {
 
   private var retryButton: some View {
     Button(copy("common.retry")) { failures.removeAll(); attempt += 1 }
-  }
-
-  private func homeColumns(_ count: Int) -> [GridItem] {
-    Array(repeating: GridItem(.flexible(), spacing: 8), count: dynamicType.isAccessibilitySize ? 1 : count)
-  }
-
-  @ViewBuilder
-  private func homeShortcut(_ path: String, _ title: String, _ symbol: String, palette: HomeChromePalette,
-    prominent: Bool = false, horizontal: Bool = false, covers: [URL] = []) -> some View {
-    if let destination = AppLink(path) {
-      let layout = horizontal ? AnyLayout(HStackLayout(spacing: 8)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-      NavigationLink(value: destination) {
-        layout {
-          if covers.isEmpty {
-            Image(systemName: symbol)
-              .font(.system(size: prominent ? 22 : 17, weight: .medium))
-              .foregroundStyle(palette.primaryText).accessibilityHidden(true)
-          } else {
-            LibraryCoverStack(urls: covers, ring: palette.frame)
-          }
-          Text(copy(title))
-            .displayFont(prominent ? 18 : 16, relativeTo: prominent ? .headline : .subheadline)
-            .lineLimit(dynamicType.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.7)
-            .multilineTextAlignment(.leading)
-        }
-        .frame(maxWidth: .infinity, minHeight: prominent ? 76 : 52, alignment: .leading)
-        .padding(.horizontal, 12).padding(.vertical, 6)
-        .pill(palette, radius: 18)
-      }
-    }
-  }
-
-  private func covers(_ saves: [LibrarySave]) -> [URL] {
-    saves.filter { !$0.needsReview }
-      .compactMap { ($0.imageUrl ?? $0.heroImageUrl).flatMap(URL.init(string:)) }.prefix(4).map { $0 }
   }
 
   private struct Outcome: Equatable {
@@ -352,23 +180,5 @@ struct LibrarySaveRow: View {
     if save.status == "processing" { return copy("homePlaces.noPlaceReading") }
     if let city = save.cities?.first, save.status == "ready" { return city }
     return copy(save.status == "failed" || save.enrichment == "partial" ? "homePlaces.reviewFailed" : "homePlaces.noPlaceNone")
-  }
-}
-
-private struct LibraryCoverStack: View {
-  let urls: [URL]
-  let ring: Color
-
-  var body: some View {
-    HStack(spacing: -10) {
-      ForEach(urls.indices, id: \.self) { index in
-        AsyncImage(url: urls[index]) { image in image.resizable().scaledToFill() } placeholder: { Color.secondary.opacity(0.15) }
-          .frame(width: 30, height: 30)
-          .clipShape(.rect(cornerRadius: 9, style: .continuous))
-          .overlay { RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(ring, lineWidth: 2) }
-          .zIndex(Double(urls.count - index))
-      }
-    }
-    .accessibilityHidden(true)
   }
 }

@@ -14,7 +14,7 @@ struct SignedInView: View {
   @State private var mapSearchFocused = false
   @State private var mapCity: String?
   @State private var librarySearchFocused = false
-  @State private var librarySearchSeed: LibraryView.SearchSeed?
+  @State private var librarySearchSeed: SearchTabView.SearchSeed?
   @State private var billing: BillingDestination?
   @State private var path: [AppLink] = []
   @State private var stampMessage: String?
@@ -31,11 +31,13 @@ struct SignedInView: View {
             .toolbar(.hidden, for: .tabBar)
         }
         Tab(value: HomeTab.explore) {
-          tabRoot(.explore, palette: palette) {
-            LibraryView(screen: .home, searchSeed: access.pro ? $librarySearchSeed : .constant(nil), searchFocusChanged: { librarySearchFocused = $0 })
+          tabRoot(.explore, palette: palette) { LibraryView(screen: .home) }
+        }
+        Tab(value: HomeTab.search) {
+          tabRoot(.search, palette: palette) {
+            SearchTabView(seed: access.pro ? $librarySearchSeed : .constant(nil), focusChanged: { librarySearchFocused = $0 })
           }
         }
-        Tab(value: HomeTab.search) { tabRoot(.search, palette: palette) { LibraryView(screen: .saves) } }
       }
       .ignoresSafeArea(.container, edges: .top)
       .mask { UnevenRoundedRectangle(bottomLeadingRadius: 40, bottomTrailingRadius: 40, style: .continuous).padding(.top, -120) }
@@ -59,8 +61,8 @@ struct SignedInView: View {
   private var showHomeActions: Bool {
     let searching = switch tab {
     case .map: mapSearchFocused
-    case .explore: librarySearchFocused
-    case .calendar, .search: false
+    case .search: librarySearchFocused
+    case .calendar, .explore: false
     }
     return !access.loading && !access.locked && path.isEmpty && !searching
   }
@@ -267,7 +269,7 @@ struct SignedInView: View {
       }
     }
     .onChange(of: tab) { _, destination in
-      if destination != .explore { librarySearchSeed = nil }
+      if destination != .search { librarySearchSeed = nil }
     }
     .onChange(of: pendingLink, initial: true) { _, link in
       guard let link else { return }
@@ -289,11 +291,11 @@ struct SignedInView: View {
     librarySearchSeed = nil
     if fromPersonalIntent, access.pro || access.loading, link.path == ["home"],
       let term = link.query.first(where: { $0.name == "query" })?.value {
-      librarySearchSeed = LibraryView.SearchSeed(term: term)
+      librarySearchSeed = SearchTabView.SearchSeed(term: term)
     }
     switch link.path {
     case ["map"], ["share"], ["plan-gate"]: tab = .map; path = []
-    case ["home"]: tab = .explore; path = []
+    case ["home"]: tab = librarySearchSeed == nil ? .explore : .search; path = []
     case ["paywall"]: billing = .paywall
     case ["sign-in"]: break
     default: setPath([link])
