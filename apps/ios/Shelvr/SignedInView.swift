@@ -8,8 +8,8 @@ struct SignedInView: View {
   @Binding var pendingLink: AppLink?
   @Environment(InviteEntry.self) private var invites
   @Environment(\.copy) private var copy
-  @Environment(\.dynamicTypeSize) private var toolbarTextSize
-  @ScaledMetric(relativeTo: .caption2) private var preferredActionWidth: CGFloat = 76
+  @Environment(\.colorScheme) private var scheme
+  @AppStorage("swift.appearance") private var appearance = "system"
   @State private var tab = HomeTab.map
   @State private var mapSearchFocused = false
   @State private var mapCity: String?
@@ -21,103 +21,56 @@ struct SignedInView: View {
   @State private var savedLink: AppLink?
   @State private var homeBarHeight: CGFloat = 0
 
-  private enum HomeTab {
-    case map, library
+  private var homeViews: some View {
+    let palette = HomeChromePalette(scheme, appearance: appearance)
+    return VStack(spacing: 0) {
+      TabView(selection: $tab) {
+        Tab(value: HomeTab.calendar) { tabRoot(.calendar, palette: palette) { TripsTabView() } }
+        Tab(value: HomeTab.map) {
+          SavedPlacesMap(open: open, cityInView: $mapCity, searchFocusChanged: { mapSearchFocused = $0 })
+            .toolbar(.hidden, for: .tabBar)
+        }
+        Tab(value: HomeTab.explore) {
+          tabRoot(.explore, palette: palette) {
+            LibraryView(screen: .home, searchSeed: access.pro ? $librarySearchSeed : .constant(nil), searchFocusChanged: { librarySearchFocused = $0 })
+          }
+        }
+        Tab(value: HomeTab.search) { tabRoot(.search, palette: palette) { LibraryView(screen: .saves) } }
+      }
+      .ignoresSafeArea(.container, edges: .top)
+      .mask { UnevenRoundedRectangle(bottomLeadingRadius: 40, bottomTrailingRadius: 40, style: .continuous).padding(.top, -120) }
+      homeBarSlot
+    }
+    .background(Color.black.ignoresSafeArea())
   }
 
-  private var homeViews: some View {
-    TabView(selection: $tab) {
-      Tab(value: HomeTab.map) {
-        SavedPlacesMap(open: open, cityInView: $mapCity, barHeight: homeBarHeight, searchFocusChanged: { mapSearchFocused = $0 })
-          .safeAreaInset(edge: .bottom) { homeBarSlot }
-          .toolbar(.hidden, for: .tabBar)
+  private func tabRoot(_ tab: HomeTab, palette: HomeChromePalette, @ViewBuilder content: () -> some View) -> some View {
+    content()
+      .safeAreaInset(edge: .top, spacing: 0) {
+        HomeHeader(palette: palette, open: open) {
+          HomeHeaderTitle(title: copy(tab.titleKey), subtitle: mapCity, palette: palette)
+        }
+        .padding(.horizontal, 20).padding(.bottom, 8)
+        .background(palette.background.ignoresSafeArea(edges: .top))
       }
-      Tab(value: HomeTab.library) {
-        LibraryView(screen: .home, searchSeed: access.pro ? $librarySearchSeed : .constant(nil), searchFocusChanged: { librarySearchFocused = $0 })
-          .safeAreaInset(edge: .bottom) { homeBarSlot }
-          .toolbar(.hidden, for: .tabBar)
-      }
-    }
+      .toolbar(.hidden, for: .tabBar)
   }
 
   private var showHomeActions: Bool {
-    !access.loading && !access.locked && path.isEmpty && !(tab == .map ? mapSearchFocused : librarySearchFocused)
-  }
-
-  private func homeAction(_ key: String, symbol: String, highlighted: Bool = false, action: @escaping () -> Void) -> some View {
-    let title = copy(key)
-    let icon = Image(systemName: symbol)
-      .contentTransition(.symbolEffect(.replace.downUp))
-    return Button(action: action) {
-      Group {
-        if !toolbarTextSize.isAccessibilitySize {
-          VStack(spacing: 3) {
-            Group {
-              if highlighted { addBadge(size: 30) }
-              else { icon.font(.system(size: 18, weight: .semibold)) }
-            }
-            .dynamicTypeSize(...DynamicTypeSize.xLarge).frame(height: 30)
-            Text(title).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
-              .id(title).transition(.blurReplace)
-          }
-        } else if highlighted {
-          addBadge(size: 40)
-        } else {
-          Text(title).font(.headline).lineLimit(1).minimumScaleFactor(0.45)
-            .id(title).transition(.blurReplace)
-        }
-      }
-      .frame(width: min(96, max(76, preferredActionWidth)), height: 48)
-      .contentShape(Rectangle())
+    let searching = switch tab {
+    case .map: mapSearchFocused
+    case .explore: librarySearchFocused
+    case .calendar, .search: false
     }
-    .buttonStyle(HomeBarPressStyle())
-    .accessibilityLabel(title)
-    .accessibilityShowsLargeContentViewer { Label(title, systemImage: symbol) }
+    return !access.loading && !access.locked && path.isEmpty && !searching
   }
 
   private var homeBarSlot: some View {
     ZStack {
-      if showHomeActions { homeBar.transition(.move(edge: .bottom).combined(with: .opacity)) }
+      if showHomeActions { HomeTabBar(selection: $tab).transition(.move(edge: .bottom).combined(with: .opacity)) }
     }
     .animation(.snappy(duration: 0.3), value: showHomeActions)
     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { homeBarHeight = $0 }
-  }
-
-  private var homeBar: some View {
-    let row = HStack(spacing: 4) {
-      homeAction(tab == .map ? "navigation.library" : "navigation.map",
-        symbol: tab == .map ? "books.vertical.fill" : "map.fill") {
-        tab = tab == .map ? .library : .map
-      }
-      homeAction("common.add", symbol: "plus", highlighted: true) { open("/add-spots") }
-      homeAction("plan.goOut", symbol: "figure.walk", action: goOut)
-    }
-    .imageScale(.large)
-    .padding(.horizontal, 14).padding(.vertical, 6)
-    .foregroundStyle(.primary)
-    .animation(.snappy(duration: 0.3), value: tab)
-    .sensoryFeedback(.selection, trigger: tab)
-    return Group {
-      if #available(iOS 26, *) { row.glassEffect(.regular.interactive(), in: Capsule()) }
-      else { row.background(.regularMaterial, in: Capsule()) }
-    }
-  }
-
-  private func addBadge(size: CGFloat) -> some View {
-    Image(systemName: "plus")
-      .font(.system(size: size * 0.5, weight: .bold))
-      .foregroundStyle(.black.opacity(0.85))
-      .frame(width: size, height: size)
-      .background(Color("AccentColor"), in: Circle())
-  }
-
-  private func goOut() {
-    var route = URLComponents()
-    route.path = "/go-out"
-    if tab == .map, let mapCity {
-      route.queryItems = [URLQueryItem(name: "city", value: mapCity)]
-    }
-    if let url = route.string { open(url) }
   }
 
   private var readyPersonalRequest: UUID? {
@@ -144,9 +97,9 @@ struct SignedInView: View {
           .padding(.bottom, (tab == .map ? 100 : 12) + homeBarHeight)
         }
       }
-      .navigationTitle(copy(tab == .map ? "navigation.map" : "navigation.library"))
+      .navigationTitle(copy(tab.titleKey))
       .toolbarTitleDisplayMode(.inlineLarge)
-      .toolbar(!access.loading && !access.locked && tab == .map ? .hidden : .visible, for: .navigationBar)
+      .toolbar(!access.loading && !access.locked ? .hidden : .visible, for: .navigationBar)
       .toolbar {
         ToolbarItem(placement: .topBarTrailing) {
           Button { open("/profile") } label: {
@@ -286,8 +239,8 @@ struct SignedInView: View {
         .toolbarTitleDisplayMode(.inline)
       }
     }
-    .modifier(CancelSurveyCard(home: tab == .library && path.isEmpty))
-    .modifier(TrialReminderObserver(home: tab == .library && path.isEmpty))
+    .modifier(CancelSurveyCard(home: tab == .explore && path.isEmpty))
+    .modifier(TrialReminderObserver(home: tab == .explore && path.isEmpty))
     .modifier(SiriFolderRefresh(entitled: access.pro))
     .environment(access)
     .sheet(item: $billing) { BillingSheet(destination: $0, confirmed: { access.retry += 1 }) }
@@ -314,7 +267,7 @@ struct SignedInView: View {
       }
     }
     .onChange(of: tab) { _, destination in
-      if destination != .library { librarySearchSeed = nil }
+      if destination != .explore { librarySearchSeed = nil }
     }
     .onChange(of: pendingLink, initial: true) { _, link in
       guard let link else { return }
@@ -340,7 +293,7 @@ struct SignedInView: View {
     }
     switch link.path {
     case ["map"], ["share"], ["plan-gate"]: tab = .map; path = []
-    case ["home"]: tab = .library; path = []
+    case ["home"]: tab = .explore; path = []
     case ["paywall"]: billing = .paywall
     case ["sign-in"]: break
     default: setPath([link])
@@ -358,7 +311,7 @@ struct SignedInView: View {
 
   private func setPath(_ next: [AppLink]) {
     if let link = next.last, link.query.isEmpty, link.path == ["map"] || link.path == ["home"] {
-      tab = link.path == ["map"] ? .map : .library
+      tab = link.path == ["map"] ? .map : .explore
       path = []
     } else {
       path = next

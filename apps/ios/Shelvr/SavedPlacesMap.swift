@@ -160,21 +160,19 @@ struct SavedPlacesMap: View {
     palette: HomeChromePalette) -> some View {
     let city = viewport?.city(among: personalPlaces)
     return VStack(spacing: 6) {
-      HStack(spacing: 12) {
+      HomeHeader(palette: palette, open: open) {
         if let city {
           let count = personalPlaces.count { $0.city?.caseInsensitiveCompare(city) == .orderedSame }
           cityControl(city, count: count, overviewPlaces: overviewPlaces, palette: palette)
         } else {
-          Text("shelvr").font(.custom("CrimsonProRoman-Regular", size: 28, relativeTo: .title2))
-            .tracking(0.5)
+          HomeHeaderTitle(title: copy("navigation.map"), subtitle: nil, palette: palette)
         }
-        Spacer(minLength: 0)
+      } extra: {
         roundButton("magnifyingglass", label: copy("map.searchPlaceholder"), palette: palette) {
           searching = true
           resultsOpen = true
         }
       }
-      .frame(minHeight: 50)
       retryControl(palette)
     }
     .padding(.horizontal, 20)
@@ -206,20 +204,9 @@ struct SavedPlacesMap: View {
 
   private func cityTitle(_ city: String, count: Int, palette: HomeChromePalette, showsMenu: Bool) -> some View {
     let countLabel = count > 0 ? copy("passport.placesCount", count: count) : nil
-    return HStack(spacing: 6) {
-      Text(city).displayFont(34, relativeTo: .largeTitle)
-        .lineLimit(1).minimumScaleFactor(0.6)
-        .layoutPriority(1)
-      if showsMenu {
-        Image(systemName: "chevron.down").font(.system(size: 17, weight: .bold))
-          .foregroundStyle(palette.muted).accessibilityHidden(true)
-      }
-    }
-    .frame(minWidth: 44, minHeight: 44, alignment: .leading)
-    .shadow(color: palette.background.opacity(0.9), radius: 6)
-    .contentShape(Rectangle())
-    .accessibilityElement(children: .ignore)
-    .accessibilityLabel([city, countLabel].compactMap { $0 }.joined(separator: ", "))
+    return HomeHeaderTitle(title: city, subtitle: countLabel, chevron: showsMenu, palette: palette)
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel([city, countLabel].compactMap { $0 }.joined(separator: ", "))
   }
 
   private func openCity(_ city: String) {
