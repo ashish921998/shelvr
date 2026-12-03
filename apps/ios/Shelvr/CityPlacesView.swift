@@ -25,7 +25,7 @@ struct CityPlacesView: View {
       if failed { Button(copy("common.retry")) { attempt += 1 } }
       else if let saves {
         cityContent(saves)
-      } else { SkeletonCityPlaces().scrollContentBackground(.hidden) }
+      } else { SkeletonCityPlaces(palette: palette) }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .foregroundStyle(palette.foreground)
