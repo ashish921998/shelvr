@@ -23,8 +23,19 @@ struct ShelvrApp: App {
       return UIFont(descriptor: base.withDesign(.rounded)?.withSymbolicTraits(traits) ?? base, size: 0)
     }
     let display = UIFont(name: UIFont.displayName, size: 34).map { UIFontMetrics(forTextStyle: .largeTitle).scaledFont(for: $0) }
-    UINavigationBar.appearance().largeTitleTextAttributes = [.font: display ?? rounded(.largeTitle, .traitBold)]
-    UINavigationBar.appearance().titleTextAttributes = [.font: rounded(.headline, [])]
+    let large: [NSAttributedString.Key: Any] = [.font: display ?? rounded(.largeTitle, .traitBold)]
+    let inline: [NSAttributedString.Key: Any] = [.font: rounded(.headline, [])]
+    UINavigationBar.appearance().largeTitleTextAttributes = large
+    UINavigationBar.appearance().titleTextAttributes = inline
+    let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
+    for bar in windows.flatMap({ navigationBars(in: $0) }) {
+      bar.largeTitleTextAttributes = large
+      bar.titleTextAttributes = inline
+    }
+  }
+
+  @MainActor private static func navigationBars(in view: UIView) -> [UINavigationBar] {
+    (view as? UINavigationBar).map { [$0] } ?? view.subviews.flatMap { navigationBars(in: $0) }
   }
 
   var body: some Scene {
