@@ -9,10 +9,18 @@ const WAITLIST_HASHES = new Set(["#android", "#android-waitlist-email"]);
 
 export default function AndroidSoon({ appStore }: { appStore: ReactNode }) {
   const [open, setOpen] = useState(false);
+  const [shown, setShown] = useState(false);
+
+  const reveal = (next: boolean) => {
+    setOpen(next);
+    if (next) setShown(true);
+  };
 
   useEffect(() => {
     const follow = () => {
-      if (WAITLIST_HASHES.has(window.location.hash)) setOpen(true);
+      if (!WAITLIST_HASHES.has(window.location.hash)) return;
+      setOpen(true);
+      setShown(true);
     };
     follow();
     window.addEventListener("hashchange", follow);
@@ -31,13 +39,17 @@ export default function AndroidSoon({ appStore }: { appStore: ReactNode }) {
           type="button"
           className={styles.soon}
           aria-expanded={open}
-          aria-controls={open ? "android" : undefined}
-          onClick={() => setOpen((shown) => !shown)}
+          aria-controls={shown ? "android" : undefined}
+          onClick={() => reveal(!open)}
         >
           Android soon
         </button>
       </div>
-      {open ? <AndroidWaitlist source="hero" tone="system" /> : null}
+      {shown ? (
+        <div hidden={!open}>
+          <AndroidWaitlist source="hero" tone="system" />
+        </div>
+      ) : null}
     </>
   );
 }

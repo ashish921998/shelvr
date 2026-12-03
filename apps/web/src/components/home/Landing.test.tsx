@@ -73,7 +73,7 @@ describe("landing hero", () => {
     ]);
   });
 
-  it("names the front screen for screen readers only", () => {
+  it("names the front screen and its buttons for screen readers only", () => {
     expect(markup).toMatch(/aria-roledescription="carousel"/);
     expect(markup).toContain(
       `<p class="sr-only" aria-live="off">${DECK_SCREENS[0].caption}</p>`,

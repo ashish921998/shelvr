@@ -207,12 +207,34 @@ describe("PhoneDeck", () => {
     expect(Element.prototype.animate).not.toHaveBeenCalled();
   });
 
-  it("shows no buttons, caption or dots, like a plain stack of phones", () => {
+  it("shows no buttons, caption or dots until a key reaches them", () => {
     stubBrowser();
     mount();
 
-    expect(document.querySelector("button")).toBeNull();
+    const buttons = [...document.querySelectorAll("button")];
+    expect(buttons.map((button) => button.textContent)).toEqual([
+      "Previous screen",
+      "Next screen",
+    ]);
+    for (const button of buttons) {
+      expect(button.className).toBe("sr-only focus-visible:not-sr-only");
+    }
     expect(document.querySelector("[aria-live]")?.className).toBe("sr-only");
+  });
+
+  it("steps on its hidden buttons, for switch and screen reader users", async () => {
+    stubBrowser();
+    const deck = mount();
+    const [previous, next] = [...document.querySelectorAll("button")];
+
+    act(() => next.click());
+    await settle();
+    expect(deck.caption()).toBe(DECK_SCREENS[1].caption);
+    expect(deck.live()).toBe("polite");
+
+    act(() => previous.click());
+    await settle();
+    expect(deck.caption()).toBe(DECK_SCREENS[0].caption);
   });
 
   it("waits while it is off screen and carries on when it is back", async () => {

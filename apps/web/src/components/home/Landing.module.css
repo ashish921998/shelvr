@@ -152,7 +152,33 @@
 
 .deckWrap {
   --pw: min(72vw, 280px);
+  position: relative;
   animation: arrive 600ms var(--ease) 300ms both;
+}
+
+.skip {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  margin-top: 16px;
+}
+
+.skip button:focus-visible {
+  min-height: 36px;
+  padding: 0 16px;
+  border: 1px solid var(--home-dash);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--home-fg);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
 }
 
 .deck {

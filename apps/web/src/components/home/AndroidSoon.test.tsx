@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import * as analytics from "@/lib/analytics";
 
 import AndroidSoon from "./AndroidSoon";
 
@@ -15,6 +17,7 @@ function mount() {
   return {
     toggle: container.querySelector("button") as HTMLButtonElement,
     form: () => container.querySelector("#android"),
+    visible: () => !container.querySelector("#android")?.closest("[hidden]"),
   };
 }
 
@@ -30,6 +33,7 @@ describe("AndroidSoon", () => {
   afterEach(() => {
     act(() => root?.unmount());
     root = null;
+    vi.restoreAllMocks();
   });
 
   it("opens the waitlist under the pills and puts the cursor in it", () => {
@@ -45,7 +49,24 @@ describe("AndroidSoon", () => {
     expect(document.activeElement?.id).toBe("android-waitlist-email");
 
     act(() => soon.toggle.click());
-    expect(soon.form()).toBeNull();
+    expect(soon.visible()).toBe(false);
+    expect(soon.toggle.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("counts the waitlist as opened once, however often it is toggled", () => {
+    const capture = vi.spyOn(analytics, "captureWebAnalyticsEvent");
+    const soon = mount();
+
+    act(() => soon.toggle.click());
+    act(() => soon.toggle.click());
+    act(() => soon.toggle.click());
+
+    expect(soon.visible()).toBe(true);
+    expect(
+      capture.mock.calls.filter(
+        ([event]) => event === "android_waitlist_opened",
+      ),
+    ).toHaveLength(1);
   });
 
   it("is already open when a link lands on the waitlist", () => {

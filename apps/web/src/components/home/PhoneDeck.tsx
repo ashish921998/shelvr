@@ -380,6 +380,8 @@ function startDeck(
   motion.addEventListener("change", calm);
   schedule();
   return {
+    next: () => step(() => advance(deck, -1)),
+    previous: () => step(() => retreat(deck, -1)),
     stop: () => {
       window.clearTimeout(pause.timer);
       deck.timers.forEach((timer) => window.clearTimeout(timer));
@@ -399,10 +401,21 @@ function startDeck(
   };
 }
 
+type Way = "previous" | "next";
+
+const WAYS: { way: Way; label: string }[] = [
+  { way: "previous", label: "Previous screen" },
+  { way: "next", label: "Next screen" },
+];
+
 export default function PhoneDeck() {
   const rootRef = useRef<HTMLDivElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const cardRefs = useRef<HTMLDivElement[]>([]);
+  const controls = useRef<Record<Way, () => void>>({
+    next: () => undefined,
+    previous: () => undefined,
+  });
   const [top, setTop] = useState(0);
   const [steered, setSteered] = useState(false);
 
@@ -410,9 +423,11 @@ export default function PhoneDeck() {
     const root = rootRef.current;
     const wrap = wrapRef.current;
     if (!root || !wrap) return;
-    return startDeck(root, wrap, cardRefs.current, setTop, () =>
+    const deck = startDeck(root, wrap, cardRefs.current, setTop, () =>
       setSteered(true),
-    ).stop;
+    );
+    controls.current = deck;
+    return deck.stop;
   }, []);
 
   return (
@@ -442,6 +457,18 @@ export default function PhoneDeck() {
               sizes="(min-width: 900px) 340px, (max-width: 389px) 72vw, 280px"
             />
           </div>
+        ))}
+      </div>
+      <div className={styles.skip}>
+        {WAYS.map(({ way, label }) => (
+          <button
+            key={way}
+            type="button"
+            className="sr-only focus-visible:not-sr-only"
+            onClick={() => controls.current[way]()}
+          >
+            {label}
+          </button>
         ))}
       </div>
       <p className="sr-only" aria-live={steered ? "polite" : "off"}>
