@@ -440,15 +440,11 @@ test("moving an owner file out of its path still lists the owner path", () => {
       "apps/android/app/src/main/kotlin/app/shelvr/save/ConvexSession.kt";
     commit("base", { [held]: "class ConvexSession\n".repeat(40) });
     const base = git("rev-parse", "HEAD").trim();
-    git(
-      "mv",
-      held,
-      "apps/android/app/src/main/kotlin/app/shelvr/save/Session.kt",
-    );
+    const moved = "apps/android/app/src/main/kotlin/app/shelvr/save/Session.kt";
+    git("mv", held, moved);
     commit("move");
     const files = changedFilesSince(base, "HEAD", dir);
-    assert.ok(files.includes(held), files.join(", "));
-    assert.equal(files.some(isOwnerFile), true);
+    assert.deepEqual(files.sort(), [held, moved]);
   } finally {
     remove();
   }
