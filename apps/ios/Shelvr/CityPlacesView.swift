@@ -9,11 +9,12 @@ struct CityPageView: View {
   @AppStorage("swift.appearance") private var appearance = "system"
   @State private var headerCity: LibraryCity?
   @State private var selected: CityPlace?
+  @State private var attempt = 0
 
   private var palette: HomeChromePalette { HomeChromePalette(scheme, appearance: appearance) }
 
   var body: some View {
-    CityPlacesView(city: city, skeleton: SkeletonCityPlaces(palette: palette)) { pins, meta in
+    CityPlacesView(city: city, onRetry: { attempt += 1 }, skeleton: SkeletonCityPlaces(palette: palette)) { pins, meta in
       if headerCity != nil || meta != nil {
         VStack(alignment: .leading, spacing: 12) {
           if let headerCity {
@@ -30,7 +31,7 @@ struct CityPageView: View {
         .padding(.top, 6)
       }
     }
-    .task {
+    .task(id: attempt) {
       do {
         for try await cities in backend.libraryCities() {
           try Task.checkCancellation()
@@ -65,6 +66,7 @@ struct CityPageView: View {
 struct CityPlacesView<Header: View>: View {
   let city: String
   var push: ((AppLink) -> Void)?
+  var onRetry: () -> Void = {}
   let skeleton: SkeletonCityPlaces
   @ViewBuilder let header: (_ pins: [CityPlace], _ meta: MetaLine?) -> Header
   @Environment(Backend.self) private var backend
@@ -83,7 +85,7 @@ struct CityPlacesView<Header: View>: View {
 
   var body: some View {
     VStack(spacing: 0) {
-      if failed { Button(copy("common.retry")) { attempt += 1 } }
+      if failed { Button(copy("common.retry"), action: retry) }
       else if let saves {
         cityContent(saves)
       } else { skeleton }
@@ -134,7 +136,7 @@ struct CityPlacesView<Header: View>: View {
             placeRow(pin, save: saves.first { $0.id == pin.itemID }, visited: went.contains(pin))
           }
         }
-        if visitFailure { Button(copy("common.retry")) { attempt += 1 } }
+        if visitFailure { Button(copy("common.retry"), action: retry) }
         ForEach(CityPlace.remainingSaves(saves, pins: pins)) { save in
           link(.item(save.id)) {
             LibrarySaveRow(save: save, featured: true)
@@ -151,6 +153,11 @@ struct CityPlacesView<Header: View>: View {
     .safeAreaInset(edge: .bottom, spacing: 0) {
       if !pins.isEmpty { bottomBar }
     }
+  }
+
+  private func retry() {
+    attempt += 1
+    onRetry()
   }
 
   private func metaParts(total: Int, visited: Int) -> [MetaLine.Part] {
