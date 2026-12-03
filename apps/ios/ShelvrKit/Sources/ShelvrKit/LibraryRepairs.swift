@@ -54,6 +54,19 @@ extension Backend {
     client.subscribe(to: "placeCorrections:getPlaces", with: ["itemId": id], yielding: SavePlaces?.self).values
   }
 
+  public func readyPlaces(_ id: String, within seconds: Double) async throws -> SavePlaces? {
+    let read = Task {
+      for try await value in placesForSave(id) where value?.ready != false { return value }
+      return nil
+    }
+    let timer = Task {
+      try? await Task.sleep(for: .seconds(seconds))
+      read.cancel()
+    }
+    defer { timer.cancel() }
+    return try await read.value
+  }
+
   public func findPlace(_ query: String, city: String, id: String) async throws -> PlaceMatches {
     try await client.action("placeCorrectionSearch:search", with: ["itemId": id, "city": city, "query": query])
   }

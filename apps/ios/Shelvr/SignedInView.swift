@@ -185,6 +185,9 @@ struct SignedInView: View {
             if let city, let encoded = city.addingPercentEncoding(withAllowedCharacters: .alphanumerics),
               let destination = AppLink("/city/" + encoded) { path = [destination] }
             else { path = [] }
+          } fix: {
+            guard path.last == link, let edit = AppLink("/edit-save-places?itemId=" + link.path[1]) else { return }
+            path.append(edit)
           }.id(link)
         case "city" where link.path.count == 2: CityPlacesView(city: link.path[1]).id(link.path[1])
         case "cities": LibraryCitiesView()
