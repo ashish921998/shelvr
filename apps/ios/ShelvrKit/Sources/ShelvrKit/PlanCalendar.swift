@@ -1,0 +1,74 @@
+import Foundation
+
+public struct CalendarTrip: Decodable, Equatable, Sendable {
+  public let _id: String
+  public let name: String?
+  public let city: String
+  public let startDate: String?
+  public let dayCount: Int
+
+  public init(_id: String, name: String?, city: String, startDate: String?, dayCount: Int) {
+    self._id = _id
+    self.name = name
+    self.city = city
+    self.startDate = startDate
+    self.dayCount = dayCount
+  }
+}
+
+public struct CalendarTripDay: Equatable, Sendable {
+  public let trip: CalendarTrip
+  public let day: Int
+}
+
+public enum PlanCalendar {
+  public static let longestTrip = 14
+
+  private static let keyCalendar: Calendar = {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(identifier: "UTC") ?? .gmt
+    return calendar
+  }()
+
+  public static func key(_ date: Date, calendar: Calendar = .current) -> String {
+    let parts = calendar.dateComponents([.year, .month, .day], from: date)
+    return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+  }
+
+  public static func date(_ key: String) -> Date? {
+    let parts = key.split(separator: "-").compactMap { Int($0) }
+    guard parts.count == 3 else { return nil }
+    let components = DateComponents(year: parts[0], month: parts[1], day: parts[2])
+    guard let date = keyCalendar.date(from: components),
+      keyCalendar.dateComponents([.year, .month, .day], from: date) == components else { return nil }
+    return date
+  }
+
+  public static func adding(_ days: Int, to key: String) -> String? {
+    guard let start = date(key), let moved = keyCalendar.date(byAdding: .day, value: days, to: start) else { return nil }
+    return Self.key(moved, calendar: keyCalendar)
+  }
+
+  public static func week(containing day: String) -> [String] {
+    guard let start = date(day) else { return [] }
+    let weekday = keyCalendar.component(.weekday, from: start)
+    let offset = (weekday + 5) % 7
+    return (0..<7).compactMap { adding($0 - offset, to: day) }
+  }
+
+  public static func tripRange(for week: [String]) -> (from: String, to: String)? {
+    guard let first = week.first, let last = week.last, let from = adding(-(longestTrip - 1), to: first) else { return nil }
+    return (from, last)
+  }
+
+  public static func trips(on day: String, in trips: [CalendarTrip]) -> [CalendarTripDay] {
+    guard let target = date(day) else { return [] }
+    return trips.compactMap { trip in
+      guard let startKey = trip.startDate, let start = date(startKey),
+        let offset = keyCalendar.dateComponents([.day], from: start, to: target).day,
+        offset >= 0, offset < trip.dayCount else { return nil }
+      return CalendarTripDay(trip: trip, day: offset + 1)
+    }
+    .sorted { ($0.trip.startDate ?? "", $0.trip._id) < ($1.trip.startDate ?? "", $1.trip._id) }
+  }
+}
