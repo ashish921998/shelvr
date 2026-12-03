@@ -74,22 +74,13 @@ struct SavedPlacesMap: View {
               catalogLoading: search != nil && catalog == nil && !catalogFailed, catalogFailed: catalogFailed,
               showAttribution: catalog?.includesOverture == true)
           }
-          else { mapHeader(personalPlaces: personalPlaces, overviewPlaces: overviewPlaces, palette: palette) }
+          else { mapHeader(scene, personalPlaces: personalPlaces, overviewPlaces: overviewPlaces, palette: palette) }
         }.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { topControlsHeight = $0 }
       }
       .overlay(alignment: .bottom) {
         if !focusedSearch {
           mapFooter(scene, complete: complete, discoverIsEmpty: discover.isEmpty, palette: palette)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { bottomControlsHeight = $0 }
-        }
-      }
-      .overlay(alignment: .bottomTrailing) {
-        if !searching {
-          roundButton("location", label: copy("map.showMyLocation"), palette: palette) { location.locate() }
-            .buttonStyle(HomeChromePressStyle())
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { locateFrame = $0 }
-            .padding(.trailing, 20)
-            .padding(.bottom, bottomControlsHeight + 8)
         }
       }
       .onChange(of: viewport?.city(among: personalPlaces), initial: true) { _, city in cityInView = city }
@@ -117,7 +108,7 @@ struct SavedPlacesMap: View {
         case .place(let place):
           let places = place.isSaved ? personalPlaces : discover
           let hours = places.first { $0.id == place.id }?.todayHours
-          MapPlaceSheet(place: place, todayHours: hours)
+          MapPlaceSheet(place: place, todayHours: hours, userCoordinate: location.latestFix?.coordinate, open: open)
         }
       }
       .task(id: retry) {
@@ -156,7 +147,7 @@ struct SavedPlacesMap: View {
     pinSheet = .place(place)
   }
 
-  private func mapHeader(personalPlaces: [MapPlace], overviewPlaces: [MapPlace],
+  private func mapHeader(_ scene: MapScene, personalPlaces: [MapPlace], overviewPlaces: [MapPlace],
     palette: HomeChromePalette) -> some View {
     let city = viewport?.city(among: personalPlaces)
     return VStack(spacing: 6) {
@@ -173,7 +164,7 @@ struct SavedPlacesMap: View {
           resultsOpen = true
         }
       }
-      retryControl(palette)
+      filterStrip(scene, palette: palette).padding(.horizontal, -20)
     }
     .padding(.horizontal, 20)
     .foregroundStyle(palette.foreground)
@@ -236,9 +227,34 @@ struct SavedPlacesMap: View {
           .padding(.horizontal, 20)
         }
       }
-      filterStrip(scene, palette: palette)
+      if !searching { bottomRow(palette) }
     }
+    .padding(.bottom, 8)
     .buttonStyle(HomeChromePressStyle())
+  }
+
+  private func bottomRow(_ palette: HomeChromePalette) -> some View {
+    HStack(spacing: 12) {
+      if !errors.isEmpty {
+        roundButton("arrow.clockwise", label: copy("common.retry"), palette: palette) {
+          retry += 1
+          discoverRequest = AreaRequest(area: discoverRequest.area)
+        }
+      } else { Color.clear.frame(width: 44, height: 44) }
+      if let city = cityInView {
+        Button { openCity(city) } label: {
+          Label(copy("cityMap.showList"), systemImage: "list.bullet")
+            .font(.subheadline.weight(.semibold))
+            .padding(.horizontal, 18).frame(minHeight: 44)
+            .foregroundStyle(palette.onInk)
+            .background(palette.ink, in: Capsule())
+            .contentShape(Capsule())
+        }
+      }
+      roundButton("location", label: copy("map.showMyLocation"), palette: palette) { location.locate() }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { locateFrame = $0 }
+    }
+    .frame(maxWidth: .infinity)
   }
 
   @ViewBuilder
