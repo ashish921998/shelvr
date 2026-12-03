@@ -48,15 +48,17 @@ struct SignedInView: View {
     return Button(action: action) {
       Group {
         if !toolbarTextSize.isAccessibilitySize {
-          VStack(spacing: 3) {
+          VStack(spacing: 2) {
             Group {
-              if highlighted { addBadge(size: 30) }
-              else { icon.font(.system(size: 18, weight: .semibold)) }
+              if highlighted { addBadge(size: 24) }
+              else { icon.font(.system(size: 17, weight: .semibold)) }
             }
-            .dynamicTypeSize(...DynamicTypeSize.xLarge).frame(height: 30)
-            Text(title).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+            .frame(height: 24)
+            Text(title).font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
               .id(title).transition(.blurReplace)
           }
+          .padding(.top, 3)
+          .dynamicTypeSize(...DynamicTypeSize.large)
         } else if highlighted {
           addBadge(size: 40)
         } else {
@@ -127,7 +129,7 @@ struct SignedInView: View {
               homeAction("common.add", symbol: "plus", highlighted: true) { open("/add-spots") }
               homeAction("plan.goOut", symbol: "figure.walk", action: goOut)
             }
-            .padding(.horizontal, 20).padding(.vertical, 10)
+            .padding(.horizontal, 20)
             .foregroundStyle(.primary)
             .animation(.snappy(duration: 0.3), value: tab)
             .sensoryFeedback(.selection, trigger: tab)
