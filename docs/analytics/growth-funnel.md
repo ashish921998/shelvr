@@ -250,11 +250,12 @@ Store clicks from the page are `app_store_clicked` with `source = 'oracle'`.
 
 ## 6. The landing page and the finder: who clicks through
 
-The landing page's buttons (`source` `header`, `hero` and `footer`) and the
+The landing page's button (`source = hero`; before December 2026 also
+`header` and `footer`, which the queries keep for older windows) and the
 reel place finder's results card (`source = place_tool`) are read per browser:
 `distinct_id`, the site's `shelvr_web_distinct_id`. Clicks per page view would
-mislead. One view can send several clicks (the header, hero and footer
-buttons, or a second click after a return from the App Store), and the views
+mislead. One view can send several clicks (a second click after a return
+from the App Store), and the views
 of one browser are not independent trials.
 
 `$pageview` carries `$pathname`, but a click carries only `$current_url`, so
@@ -319,7 +320,7 @@ effect: the season and the campaigns move too.
 
 ### The button emoji test
 
-The four buttons in `MapCta` (`header`, `hero`, `footer` and `place_tool`)
+The three buttons in `MapCta` (`header`, `hero` and `place_tool`)
 test their label 50/50: `plain` ("Map my saves", "Save these to Shelvr") or
 `emoji` (the same label, then a no-break space and 📍). The badges on the share
 pages, `/apple` and the bio page are not in the test.

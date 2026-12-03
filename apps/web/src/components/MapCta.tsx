@@ -8,14 +8,10 @@ import { ctaVariant } from "@/lib/ctaVariant";
 const BIG =
   "min-h-14 rounded-xl px-7 text-[17px] bg-ink text-paper shadow-[0_12px_28px_rgba(43,36,24,0.2)] hover:-translate-y-0.5 hover:bg-ember-deep focus-visible:outline-ember-deep";
 
-const PILL =
-  "min-h-12 gap-2 rounded-full px-6 text-base bg-ink text-paper shadow-[0_12px_28px_-10px_rgba(43,36,24,0.45)] hover:-translate-y-px hover:bg-ember-deep focus-visible:outline-ember-deep";
-
 const LOOKS = {
   header:
     "h-11 gap-1.5 rounded-full px-3 min-[360px]:px-4 text-sm bg-ink text-paper hover:bg-ember-deep focus-visible:outline-ember-deep",
-  hero: PILL,
-  footer: PILL,
+  hero: "min-h-12 gap-2 rounded-full px-6 text-base bg-ink text-paper shadow-[0_12px_28px_-10px_rgba(43,36,24,0.45)] hover:-translate-y-px hover:bg-ember-deep focus-visible:outline-ember-deep dark:bg-dark-text dark:text-dark dark:shadow-[0_12px_28px_-10px_rgba(0,0,0,0.6)] dark:hover:bg-ember-light dark:focus-visible:outline-ember-light",
   alternative: BIG,
   landing: `${BIG} max-w-full text-center`,
   place_tool:
@@ -33,11 +29,7 @@ const APPLE_LOGO = (
   </svg>
 );
 
-const WITH_APPLE_LOGO = new Set<keyof typeof LOOKS>([
-  "header",
-  "hero",
-  "footer",
-]);
+const WITH_APPLE_LOGO = new Set<keyof typeof LOOKS>(["header", "hero"]);
 
 export default function MapCta({
   source,

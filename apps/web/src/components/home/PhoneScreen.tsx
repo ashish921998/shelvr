@@ -33,13 +33,11 @@ const STATUS_ICONS = (
 export default function PhoneScreen({
   screen,
   sizes,
-  decorative = false,
   loading = "lazy",
   priority = false,
 }: {
   screen: AppScreenName;
   sizes: string;
-  decorative?: boolean;
   loading?: "eager" | "lazy";
   priority?: boolean;
 }) {
@@ -49,7 +47,7 @@ export default function PhoneScreen({
       <div className={styles.screen}>
         <Image
           src={src}
-          alt={decorative ? "" : alt}
+          alt={alt}
           width={APP_SCREEN_SIZE.width}
           height={APP_SCREEN_SIZE.height}
           sizes={sizes}

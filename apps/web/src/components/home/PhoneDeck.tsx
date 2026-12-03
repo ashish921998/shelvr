@@ -380,8 +380,6 @@ function startDeck(
   motion.addEventListener("change", calm);
   schedule();
   return {
-    next: () => step(() => advance(deck, -1)),
-    previous: () => step(() => retreat(deck, -1)),
     stop: () => {
       window.clearTimeout(pause.timer);
       deck.timers.forEach((timer) => window.clearTimeout(timer));
@@ -401,22 +399,10 @@ function startDeck(
   };
 }
 
-const CHEVRON = {
-  previous: "M10 3 5 8l5 5",
-  next: "m6 3 5 5-5 5",
-};
-
 export default function PhoneDeck() {
   const rootRef = useRef<HTMLDivElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const cardRefs = useRef<HTMLDivElement[]>([]);
-  const controls = useRef({
-    next: () => undefined,
-    previous: () => undefined,
-  } as {
-    next: () => void;
-    previous: () => void;
-  });
   const [top, setTop] = useState(0);
   const [steered, setSteered] = useState(false);
 
@@ -424,11 +410,9 @@ export default function PhoneDeck() {
     const root = rootRef.current;
     const wrap = wrapRef.current;
     if (!root || !wrap) return;
-    const deck = startDeck(root, wrap, cardRefs.current, setTop, () =>
+    return startDeck(root, wrap, cardRefs.current, setTop, () =>
       setSteered(true),
-    );
-    controls.current = deck;
-    return deck.stop;
+    ).stop;
   }, []);
 
   return (
@@ -455,37 +439,14 @@ export default function PhoneDeck() {
               screen={screen}
               loading="eager"
               priority={i === 0}
-              sizes="(max-width: 365px) 212px, (max-width: 517px) 58vw, 300px"
+              sizes="(min-width: 900px) 340px, (max-width: 389px) 72vw, 280px"
             />
           </div>
         ))}
       </div>
-      <div className={styles.deckNav}>
-        {(["previous", "next"] as const).map((way) => (
-          <button
-            key={way}
-            type="button"
-            className={styles.deckButton}
-            aria-label={way === "next" ? "Next screen" : "Previous screen"}
-            onClick={() => controls.current[way]()}
-          >
-            <svg viewBox="0 0 16 16" aria-hidden="true">
-              <path d={CHEVRON[way]} />
-            </svg>
-          </button>
-        ))}
-        <p
-          className={styles.deckCaption}
-          aria-live={steered ? "polite" : "off"}
-        >
-          <span key={top}>{DECK_SCREENS[top].caption}</span>
-        </p>
-      </div>
-      <span className={styles.deckDots} aria-hidden="true">
-        {DECK_SCREENS.map(({ screen }, i) => (
-          <i key={screen} data-on={i === top} />
-        ))}
-      </span>
+      <p className="sr-only" aria-live={steered ? "polite" : "off"}>
+        {DECK_SCREENS[top].caption}
+      </p>
     </div>
   );
 }

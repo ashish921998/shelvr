@@ -43,7 +43,6 @@ describe("MapCta", () => {
   it.each([
     ["header", "Map my saves"],
     ["hero", "Map my saves"],
-    ["footer", "Map my saves"],
     ["alternative", "Map my saves"],
     ["place_tool", "Save these to Shelvr"],
   ] as const)("labels the %s button %s, on the App Store", (source, label) => {
@@ -55,7 +54,7 @@ describe("MapCta", () => {
   });
 
   it("ends the label with a pin that screen readers skip", () => {
-    for (const source of ["header", "hero", "footer", "place_tool"] as const) {
+    for (const source of ["header", "hero", "place_tool"] as const) {
       const link = mount(source);
       const emoji = link.querySelector(".cta-emoji");
       expect(emoji?.parentElement).toBe(link.querySelector("span"));
@@ -64,8 +63,8 @@ describe("MapCta", () => {
     }
   });
 
-  it("shows the Apple logo on the homepage pills only", () => {
-    for (const source of ["header", "hero", "footer"] as const) {
+  it("shows the Apple logo on the header and hero pills only", () => {
+    for (const source of ["header", "hero"] as const) {
       const pill = mount(source);
       expect(pill.querySelectorAll("svg")).toHaveLength(1);
       expect(pill.querySelectorAll('svg[aria-hidden="true"]')).toHaveLength(1);

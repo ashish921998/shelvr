@@ -71,10 +71,10 @@ function mount() {
   act(() => root?.render(<PhoneDeck />));
   const deck = container.querySelector('[aria-roledescription="carousel"]');
   const caption = container.querySelector("[aria-live]");
-  const button = (label: string) =>
-    container.querySelector(
-      `button[aria-label="${label}"]`,
-    ) as HTMLButtonElement;
+  const press = (key: string) =>
+    act(() => {
+      deck?.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+    });
   return {
     deck: deck as HTMLElement,
     wrap: container.firstElementChild as HTMLElement,
@@ -88,8 +88,8 @@ function mount() {
       [...(deck?.children ?? [])].map((card) =>
         card.getAttribute("aria-hidden"),
       ),
-    next: button("Next screen"),
-    previous: button("Previous screen"),
+    next: () => press("ArrowRight"),
+    previous: () => press("ArrowLeft"),
   };
 }
 
@@ -135,11 +135,11 @@ describe("PhoneDeck", () => {
     expect(deck.live()).toBe("off");
   });
 
-  it("steps forward and back from the buttons, then stays where it was put", async () => {
+  it("steps forward and back on the arrow keys, then stays where it was put", async () => {
     stubBrowser();
     const deck = mount();
 
-    act(() => deck.next.click());
+    deck.next();
     await settle();
     expect(deck.caption()).toBe(DECK_SCREENS[1].caption);
     expect(deck.live()).toBe("polite");
@@ -148,32 +148,17 @@ describe("PhoneDeck", () => {
     await settle();
     expect(deck.caption()).toBe(DECK_SCREENS[1].caption);
 
-    act(() => deck.previous.click());
-    await settle();
-    act(() => deck.previous.click());
-    await settle();
-    expect(deck.caption()).toBe(DECK_SCREENS.at(-1)?.caption);
-  });
-
-  it("follows the arrow keys", async () => {
-    stubBrowser();
-    const deck = mount();
-    const press = (key: string) =>
-      act(() => {
-        deck.deck.dispatchEvent(
-          new KeyboardEvent("keydown", { key, bubbles: true }),
-        );
-      });
-
-    press("ArrowRight");
-    await settle();
-    press("ArrowRight");
+    deck.next();
     await settle();
     expect(deck.caption()).toBe(DECK_SCREENS[2].caption);
 
-    press("ArrowLeft");
+    deck.previous();
     await settle();
-    expect(deck.caption()).toBe(DECK_SCREENS[1].caption);
+    deck.previous();
+    await settle();
+    deck.previous();
+    await settle();
+    expect(deck.caption()).toBe(DECK_SCREENS.at(-1)?.caption);
   });
 
   it("leaves arrow keys with a modifier to the browser", async () => {
@@ -217,10 +202,19 @@ describe("PhoneDeck", () => {
     expect(deck.caption()).toBe(DECK_SCREENS[0].caption);
     expect(Element.prototype.animate).not.toHaveBeenCalled();
 
-    act(() => deck.next.click());
+    deck.next();
     expect(deck.caption()).toBe(DECK_SCREENS[1].caption);
     expect(Element.prototype.animate).not.toHaveBeenCalled();
   });
+
+  it("shows no buttons, caption or dots, like a plain stack of phones", () => {
+    stubBrowser();
+    mount();
+
+    expect(document.querySelector("button")).toBeNull();
+    expect(document.querySelector("[aria-live]")?.className).toBe("sr-only");
+  });
+
   it("waits while it is off screen and carries on when it is back", async () => {
     stubBrowser();
     const deck = mount();
@@ -251,7 +245,7 @@ describe("PhoneDeck", () => {
     expect(deck.caption()).toBe(DECK_SCREENS[1].caption);
     expect(deck.live()).toBe("off");
 
-    act(() => deck.next.click());
+    deck.next();
     expect(deck.caption()).toBe(DECK_SCREENS[2].caption);
     expect(Element.prototype.animate).not.toHaveBeenCalled();
   });
@@ -261,7 +255,7 @@ describe("PhoneDeck", () => {
     const deck = mount();
     const thrown = deck.deck.children[0] as HTMLElement;
 
-    act(() => deck.next.click());
+    deck.next();
     expect(thrown.style.zIndex).toBe(String(slotLayer(0) + 10));
 
     browser.reduceMotion();
@@ -380,7 +374,7 @@ describe("PhoneDeck", () => {
     expect(deck.live()).toBe("off");
   });
 
-  it("holds still while the mouse is on its buttons or one has focus", async () => {
+  it("holds still while the mouse is over it", async () => {
     stubBrowser();
     const deck = mount();
 
@@ -390,20 +384,19 @@ describe("PhoneDeck", () => {
     expect(deck.caption()).toBe(DECK_SCREENS[0].caption);
 
     pointer(deck.wrap, "pointerleave");
-    act(() => deck.next.focus());
-    act(() => vi.advanceTimersByTime(DECK_CYCLE_MS * 2));
+    act(() => vi.advanceTimersByTime(DECK_CYCLE_MS));
     await settle();
-    expect(deck.caption()).toBe(DECK_SCREENS[0].caption);
+    expect(deck.caption()).toBe(DECK_SCREENS[1].caption);
   });
 
-  it("takes a click made while a phone is still in the air", async () => {
+  it("takes a key press made while a phone is still in the air", async () => {
     stubBrowser({ settles: false });
     const deck = mount();
 
     act(() => vi.advanceTimersByTime(DECK_CYCLE_MS));
     expect(deck.caption()).toBe(DECK_SCREENS[1].caption);
 
-    act(() => deck.next.click());
+    deck.next();
     expect(deck.caption()).toBe(DECK_SCREENS[2].caption);
   });
 });
