@@ -18,7 +18,6 @@ struct ItemRoundButton: View {
 
 struct ItemCoverWash: View {
   let url: URL
-  let background: Color
 
   var body: some View {
     AsyncImage(url: url) { phase in

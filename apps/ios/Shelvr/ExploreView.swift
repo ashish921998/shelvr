@@ -14,6 +14,8 @@ struct ExploreView: View {
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
   @State private var cities: [LibraryCity] = []
+  @State private var citiesFailed = false
+  @State private var citiesAttempt = 0
 
   private struct Chip: Identifiable {
     let path: String
@@ -56,17 +58,21 @@ struct ExploreView: View {
             carousel(Array(cities.prefix(12))) { city in cityRow(city) }
           }
         }
-        if failed { Button(copy("common.retry"), action: retry).padding(.horizontal, 20) }
+        if failed || citiesFailed {
+          Button(copy("common.retry")) { if failed { retry() }; if citiesFailed { citiesAttempt += 1 } }
+            .padding(.horizontal, 20)
+        }
       }
       .padding(.vertical, 12)
     }
     .foregroundStyle(palette.foreground)
     .background(palette.background.ignoresSafeArea())
     .buttonStyle(HomeChromePressStyle())
-    .task {
+    .task(id: citiesAttempt) {
+      citiesFailed = false
       do {
         for try await next in backend.query("items:listCities", as: [LibraryCity].self) { cities = next }
-      } catch {}
+      } catch { if !Task.isCancelled { citiesFailed = true } }
     }
   }
 

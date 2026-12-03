@@ -39,7 +39,7 @@ const SWIFT: Record<keyof AnalyticsEventProperties, SwiftStatus> = {
   item_opened: "sent",
   item_action: "sent",
   item_deleted: "sent",
-  item_shared: { missing: "Swift item detail has no share action" },
+  item_shared: { missing: SHARE_RESULT },
   item_link_copied: { missing: "Swift item detail has no copy action" },
   item_space_membership_changed: { missing: RETIRED },
   images_saved: "sent",

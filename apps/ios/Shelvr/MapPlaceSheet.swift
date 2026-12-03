@@ -14,7 +14,6 @@ struct MapPlaceSheet: View {
   @Environment(\.dismiss) private var dismiss
   @Environment(\.openURL) private var openURL
   @Environment(\.colorScheme) private var scheme
-  @Environment(\.dynamicTypeSize) private var typeSize
   @Environment(\.locale) private var locale
   @AppStorage("swift.appearance") private var appearance = "system"
   @State private var tab = Tab.saves

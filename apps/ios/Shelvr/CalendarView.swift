@@ -12,6 +12,9 @@ struct CalendarView: View {
   @State private var trips: [CalendarTrip] = []
   @State private var plans: [SavedDatePlan] = []
   @State private var cities: [LibraryCity] = []
+  @State private var tripsFailed = false
+  @State private var plansFailed = false
+  @State private var attempt = 0
 
   private var week: [String] { PlanCalendar.week(containing: day) }
   private var tripDays: [CalendarTripDay] { PlanCalendar.trips(on: day, in: trips) }
@@ -31,17 +34,19 @@ struct CalendarView: View {
     .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in
       today = PlanCalendar.key(.now)
     }
-    .task(id: week.first) {
+    .task(id: [week.first, String(attempt)]) {
       guard let range = PlanCalendar.tripRange(for: week) else { return }
+      tripsFailed = false
       do {
         for try await next in backend.calendarTrips(from: range.from, to: range.to) { trips = next }
-      } catch {}
+      } catch { if !Task.isCancelled { tripsFailed = true } }
     }
-    .task(id: week.first) {
+    .task(id: [week.first, String(attempt)]) {
       guard let first = week.first, let last = week.last else { return }
+      plansFailed = false
       do {
         for try await next in backend.savedDatePlans(from: first, to: last) { plans = next }
-      } catch { plans = [] }
+      } catch { if !Task.isCancelled { plans = []; plansFailed = true } }
     }
     .task {
       do {
@@ -151,7 +156,11 @@ struct CalendarView: View {
           planStop(stop, city: plan.city)
         }
       }
-      if tripDays.isEmpty && dayPlans.isEmpty {
+      if tripsFailed || plansFailed {
+        Button(copy("common.retry")) { attempt += 1 }
+          .font(.subheadline.weight(.semibold))
+          .frame(maxWidth: .infinity).padding(.vertical, 28)
+      } else if tripDays.isEmpty && dayPlans.isEmpty {
         Text(copy("calendar.emptyDay"))
           .font(.subheadline).foregroundStyle(palette.muted)
           .frame(maxWidth: .infinity).padding(.vertical, 28)

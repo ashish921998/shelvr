@@ -74,7 +74,7 @@ struct LibraryItemView: View {
     return ScrollView {
       VStack(spacing: 16) {
         if let cover {
-          SavePhotoPreview(url: cover, title: save.name(copy: copy), aspect: 1, corner: 24)
+          SavePhotoPreview(url: cover, title: save.name(copy: copy))
             .frame(width: 252)
             .shadow(color: palette.shadow.opacity(0.18), radius: 18, y: 8)
             .id(cover).padding(.top, 8)
@@ -109,7 +109,7 @@ struct LibraryItemView: View {
       .frame(maxWidth: .infinity).padding(.horizontal, 16).padding(.bottom, 24)
     }
     .background(alignment: .top) {
-      if let cover { ItemCoverWash(url: cover, background: palette.background).ignoresSafeArea(edges: .top) }
+      if let cover { ItemCoverWash(url: cover).ignoresSafeArea(edges: .top) }
     }
     .safeAreaPadding(.top, 52)
     .safeAreaInset(edge: .bottom) { bottomBar(save, pins: pins, palette: palette) }
