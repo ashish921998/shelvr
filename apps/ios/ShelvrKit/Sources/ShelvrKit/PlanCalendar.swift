@@ -51,6 +51,7 @@ extension Backend {
       var fields: [String: ConvexEncodable?] = ["name": stop.name, "lat": stop.lat, "lng": stop.lng]
       if let appleId = stop.appleId { fields["appleId"] = appleId }
       if let itemId = stop.itemId { fields["itemId"] = itemId }
+      if let area = stop.area { fields["area"] = area }
       return fields
     }
     let _: String = try await client.mutation("savedDatePlans:saveDatePlan", with: ["city": city, "date": date, "stops": stops])

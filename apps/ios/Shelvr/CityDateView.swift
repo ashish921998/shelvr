@@ -21,7 +21,7 @@ struct CityDateView: View {
   @State private var lockedFirst = false
   @State private var anchorFailed = false
   @State private var loadAttempt = 0
-  @State private var savedEvening: Evening?
+  @State private var dayPlans: [SavedDatePlan] = []
   @State private var saving = false
   @State private var saveFailed = false
 
@@ -44,7 +44,7 @@ struct CityDateView: View {
             Label(copy("datePlan.send"), systemImage: "square.and.arrow.up")
           }
           if let selectedDate, let dayLabel {
-            if savedEvening == evening {
+            if isSaved(result, evening) {
               Label(copy("datePlan.savedToDay", ["day": dayLabel]), systemImage: "checkmark.circle.fill")
             } else {
               Button {
@@ -84,6 +84,11 @@ struct CityDateView: View {
         if failed { Text(copy("datePlan.failed")) }
       }
     }.navigationTitle(city)
+      .task(id: selectedDate) {
+        guard let selectedDate else { return }
+        do { for try await plans in backend.savedDatePlans(from: selectedDate, to: selectedDate) { dayPlans = plans } }
+        catch {}
+      }
       .socialOperation(gate, failure: copy("datePlan.failed"), close: copy("common.close"))
     .sheet(isPresented: $picking) {
       NavigationStack {
@@ -128,9 +133,18 @@ struct CityDateView: View {
           else { triedSecond = date.nextRound(triedSecond, from: index, to: next.second); triedFirst = [] }
           Analytics.capture("date_plan_swapped", ["slot": first ? "first" : "second", "swapped": true])
           evening = next
+          saveFailed = false
         }
       }
     }.buttonStyle(.borderless)
+  }
+
+  private func isSaved(_ plan: CityDate, _ chosen: Evening) -> Bool {
+    let stops = [plan.stops[chosen.first], plan.stops[chosen.second]]
+    return dayPlans.contains { saved in
+      saved.stops.count == 2
+        && zip(saved.stops, stops).allSatisfy { $0.lat == $1.lat && $0.lng == $1.lng }
+    }
   }
 
   private func save(_ plan: CityDate, _ chosen: Evening, on date: String) async {
@@ -141,10 +155,9 @@ struct CityDateView: View {
     defer { saving = false }
     do {
       try await backend.saveDatePlan(city: city, date: date, stops: [plan.stops[chosen.first], plan.stops[chosen.second]])
-      guard backend.userID == owner, backend.sessionGeneration == session else { return }
-      savedEvening = chosen
     } catch {
       guard backend.userID == owner, backend.sessionGeneration == session else { return }
+      Analytics.capture("date_plan_save_failed", ["reason": PastedLink.planningFailure(error)])
       saveFailed = true
     }
   }
@@ -164,7 +177,7 @@ struct CityDateView: View {
       result = plan
       evening = plan.evenings.first
       triedFirst = []; triedSecond = []
-      savedEvening = nil; saveFailed = false
+      saveFailed = false
     } catch {
       guard !Task.isCancelled, backend.userID == owner, backend.sessionGeneration == session else { return }
       Analytics.capture("date_plan_failed", ["reason": PastedLink.planningFailure(error)])
