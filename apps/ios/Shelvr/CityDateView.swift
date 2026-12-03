@@ -5,8 +5,10 @@ import SwiftUI
 struct CityDateView: View {
   let city: String
   let listID: String?
+  let selectedDate: String?
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
+  @Environment(\.locale) private var locale
   @State private var result: CityDate?
   @State private var evening: Evening?
   @State private var triedFirst = Set<Int>()
@@ -20,8 +22,16 @@ struct CityDateView: View {
   @State private var anchorFailed = false
   @State private var loadAttempt = 0
 
+  private var dayLabel: String? {
+    guard let selectedDate, let date = PlanCalendar.date(selectedDate) else { return nil }
+    var style = Date.FormatStyle.dateTime.weekday(.wide).month(.wide).day().locale(locale)
+    style.timeZone = .gmt
+    return date.formatted(style)
+  }
+
   var body: some View {
     List {
+      if let dayLabel { Label(dayLabel, systemImage: "calendar").font(.headline) }
       if busy { ProgressView(copy("datePlan.planning")) }
       else if let result {
         if let evening, result.stops.indices.contains(evening.first), result.stops.indices.contains(evening.second) {

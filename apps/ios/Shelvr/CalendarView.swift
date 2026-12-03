@@ -58,10 +58,12 @@ struct CalendarView: View {
   }
 
   private var planLink: AppLink? {
-    guard let city, !city.isEmpty else { return AppLink("/go-out") }
     var parts = URLComponents()
-    parts.path = "/date-plan"
-    parts.queryItems = [URLQueryItem(name: "city", value: city)]
+    parts.queryItems = [URLQueryItem(name: "date", value: day)]
+    if let city, !city.isEmpty {
+      parts.path = "/date-plan"
+      parts.queryItems?.insert(URLQueryItem(name: "city", value: city), at: 0)
+    } else { parts.path = "/go-out" }
     return parts.string.flatMap { AppLink($0) }
   }
 

@@ -201,7 +201,10 @@ struct SignedInView: View {
                 parts.queryItems = link.query
                 if path.last == link, let next = parts.string.flatMap({ AppLink($0) }) { path[path.count - 1] = next }
               }.id(link)
-            } else { CityDateView(city: city, listID: listID).id(link) }
+            } else {
+              let date = link.query.first { $0.name == "date" }?.value
+              CityDateView(city: city, listID: listID, selectedDate: date.flatMap { PlanCalendar.date($0) == nil ? nil : $0 }).id(link)
+            }
           } else if let listID = PlanRoutes.listID(link) {
             SocialQuery(query: "sharedLists:getSharedList", arguments: ["listId": listID], type: SharedListDetail?.self) { list in
               List(list?.cities ?? [], id: \.self) { city in
@@ -215,7 +218,7 @@ struct SignedInView: View {
               }
             }
           } else {
-            PlanCityView(trip: link.path.first == "new-trip") { target in
+            PlanCityView(trip: link.path.first == "new-trip", date: link.query.first { $0.name == "date" }?.value) { target in
               if link.path == ["go-out"], path.last == link { path[path.count - 1] = target }
             }
           }
@@ -346,6 +349,7 @@ private struct ShellDestination: View {
 
 private struct PlanCityView: View {
   let trip: Bool
+  let date: String?
   let singleCity: (AppLink) -> Void
   struct City: Decodable {
     let city: String
@@ -372,6 +376,7 @@ private struct PlanCityView: View {
               parts.path = trip ? "/new-trip" : "/go-out"
               parts.queryItems = [URLQueryItem(name: "city", value: city.city)]
               if trip { parts.queryItems?.append(URLQueryItem(name: "mode", value: "generate")) }
+              else if let date { parts.queryItems?.append(URLQueryItem(name: "date", value: date)) }
               return parts
             }
             if let link = url.string.flatMap({ AppLink($0) }) {
