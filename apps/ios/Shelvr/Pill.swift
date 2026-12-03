@@ -34,13 +34,16 @@ struct MetaLine: View {
   }
 
   let parts: [Part]
+  @ScaledMetric(relativeTo: .caption) private var pinWidth = 8.5
 
   var body: some View {
     HStack(spacing: 5) {
       ForEach(parts.indices, id: \.self) { index in
         let part = parts[index]
         if index > 0 { Circle().frame(width: 2.5, height: 2.5) }
-        if let symbol = part.symbol { Image(systemName: symbol).imageScale(.small) }
+        if part.symbol == "mappin" {
+          TeardropPin().fill(style: FillStyle(eoFill: true)).frame(width: pinWidth, height: pinWidth * 4 / 3)
+        } else if let symbol = part.symbol { Image(systemName: symbol).imageScale(.small) }
         Text(part.text)
       }
     }
