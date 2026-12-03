@@ -5,7 +5,9 @@ import SwiftUI
 
 struct SavedPlacesMap: View {
   let open: (String) -> Void
+  let push: (AppLink) -> Void
   @Binding var cityInView: String?
+  var barHeight: CGFloat = 0
   let searchFocusChanged: (Bool) -> Void
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
@@ -14,6 +16,7 @@ struct SavedPlacesMap: View {
   @AppStorage("swift.appearance") private var appearance = "system"
   @ScaledMetric(relativeTo: .body) private var searchControlHeight: CGFloat = 44
   @State private var saved: [MapPlace]?
+  @State private var photoPins: [String: URL] = [:]
   @State private var discoverResponse: AreaResponse?
   @State private var catalogResponse: CatalogResponse?
   @State private var failedCatalogRequest: CatalogRequest?
@@ -37,11 +40,12 @@ struct SavedPlacesMap: View {
   @FocusState private var focusedSearch: Bool
 
   private enum PinSheet: Identifiable {
-    case cluster([MapPlace]), place(MapPlace)
+    case cluster([MapPlace]), place(MapPlace), list(String)
 
     var id: String {
       switch self {
       case .cluster: "cluster"
+      case .list(let city): "list-" + city
       case .place(let place): place.id
       }
     }
@@ -58,11 +62,12 @@ struct SavedPlacesMap: View {
     let palette = HomeChromePalette(scheme, appearance: appearance)
     let personalPlaces = saved ?? []
     let overviewPlaces = scene.visible.filter(\.isSaved)
-    MapCanvas(places: scene.visible, cameraCommand: cameraCommand, filters: scene.filters, opening: scene.opening,
+    MapCanvas(places: scene.visible, photoPins: photoPins, cameraCommand: cameraCommand, filters: scene.filters, opening: scene.opening,
       visited: scene.visited, selectedLabelID: selectedLabelID, copy: copy, topControlsHeight: topControlsHeight,
-      bottomControlsHeight: focusedSearch ? 0 : bottomControlsHeight, locateFrame: searching ? nil : locateFrame,
+      bottomControlsHeight: focusedSearch ? 0 : bottomControlsHeight + barHeight, locateFrame: searching ? nil : locateFrame,
       onArea: { updateDiscoverArea($0); viewport = $1 },
       onUserMove: cancelCameraRequests, onPick: selectPlace, onCluster: { pinSheet = .cluster($0) })
+      .background(palette.background)
       .ignoresSafeArea(.container)
       .overlay(alignment: .top) {
         Group {
@@ -71,22 +76,13 @@ struct SavedPlacesMap: View {
               catalogLoading: search != nil && catalog == nil && !catalogFailed, catalogFailed: catalogFailed,
               showAttribution: catalog?.includesOverture == true)
           }
-          else { mapHeader(personalPlaces: personalPlaces, overviewPlaces: overviewPlaces, palette: palette) }
+          else { mapHeader(scene, personalPlaces: personalPlaces, overviewPlaces: overviewPlaces, palette: palette) }
         }.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { topControlsHeight = $0 }
       }
       .overlay(alignment: .bottom) {
         if !focusedSearch {
           mapFooter(scene, complete: complete, discoverIsEmpty: discover.isEmpty, palette: palette)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { bottomControlsHeight = $0 }
-        }
-      }
-      .overlay(alignment: .bottomTrailing) {
-        if !searching {
-          roundButton("location", label: copy("map.showMyLocation"), palette: palette) { location.locate() }
-            .buttonStyle(HomeChromePressStyle())
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { locateFrame = $0 }
-            .padding(.trailing, 20)
-            .padding(.bottom, bottomControlsHeight + 8)
         }
       }
       .onChange(of: viewport?.city(among: personalPlaces), initial: true) { _, city in cityInView = city }
@@ -102,7 +98,10 @@ struct SavedPlacesMap: View {
           "located": status == .authorizedWhenInUse || status == .authorizedAlways,
           "opening": saved.isEmpty ? "default" : "fit"])
       }
-      .onDisappear { searchFocusChanged(false) }
+      .onDisappear {
+        searchFocusChanged(false)
+        pinSheet = nil
+      }
       .alert(copy("common.unavailable"), isPresented: $location.unavailable) {
         Button(copy("common.close")) {}
       }
@@ -114,13 +113,19 @@ struct SavedPlacesMap: View {
         case .place(let place):
           let places = place.isSaved ? personalPlaces : discover
           let hours = places.first { $0.id == place.id }?.todayHours
-          MapPlaceSheet(place: place, todayHours: hours)
+          MapPlaceSheet(place: place, todayHours: hours, userCoordinate: location.latestFix?.coordinate, open: open)
+        case .list(let city):
+          CityListSheet(city: city) { link in
+            pinSheet = nil
+            push(link)
+          }
         }
       }
       .task(id: retry) {
         await subscribe("saved") {
           for try await rows in backend.savedMapPlaces() {
             try Task.checkCancellation()
+            photoPins = MapPlace.photoPins(rows)
             saved = rows
           }
         }
@@ -152,25 +157,25 @@ struct SavedPlacesMap: View {
     pinSheet = .place(place)
   }
 
-  private func mapHeader(personalPlaces: [MapPlace], overviewPlaces: [MapPlace],
+  private func mapHeader(_ scene: MapScene, personalPlaces: [MapPlace], overviewPlaces: [MapPlace],
     palette: HomeChromePalette) -> some View {
     let city = viewport?.city(among: personalPlaces)
     return VStack(spacing: 6) {
-      HStack(spacing: 12) {
+      HomeHeader(palette: palette, open: open) {
         if let city {
-          cityControl(city, overviewPlaces: overviewPlaces, palette: palette)
+          let count = personalPlaces.count { $0.city?.caseInsensitiveCompare(city) == .orderedSame }
+          cityControl(city, count: count, overviewPlaces: overviewPlaces, palette: palette)
         } else {
-          Text("shelvr").font(.custom("CrimsonProRoman-Regular", size: 28, relativeTo: .title2))
-            .tracking(0.5)
+          HomeHeaderTitle(title: copy("navigation.map"), subtitle: nil, palette: palette)
         }
-        Spacer(minLength: 0)
-        roundButton("magnifyingglass", label: copy("map.searchPlaceholder"), palette: palette) {
+      } extra: {
+        roundButton("magnifyingglass", label: copy("map.searchPlaceholder"), palette: palette, shape: HomeHeaderShape()) {
+          pinSheet = nil
           searching = true
           resultsOpen = true
         }
       }
-      .frame(minHeight: 50)
-      retryControl(palette)
+      filterStrip(scene, palette: palette).padding(.horizontal, -20)
     }
     .padding(.horizontal, 20)
     .foregroundStyle(palette.foreground)
@@ -178,7 +183,7 @@ struct SavedPlacesMap: View {
   }
 
   @ViewBuilder
-  private func cityControl(_ city: String, overviewPlaces: [MapPlace], palette: HomeChromePalette) -> some View {
+  private func cityControl(_ city: String, count: Int, overviewPlaces: [MapPlace], palette: HomeChromePalette) -> some View {
     if overviewPlaces.contains(where: { place in
       guard let other = place.city, !other.isEmpty else { return false }
       return other.caseInsensitiveCompare(city) != .orderedSame
@@ -192,26 +197,18 @@ struct SavedPlacesMap: View {
           Label(copy("map.showAllCities"), systemImage: "map")
         }
       } label: {
-        cityTitle(city, palette: palette, showsMenu: true)
+        cityTitle(city, count: count, palette: palette, showsMenu: true)
       }
     } else {
-      Button { openCity(city) } label: { cityTitle(city, palette: palette, showsMenu: false) }
+      Button { openCity(city) } label: { cityTitle(city, count: count, palette: palette, showsMenu: false) }
     }
   }
 
-  private func cityTitle(_ city: String, palette: HomeChromePalette, showsMenu: Bool) -> some View {
-    HStack(spacing: 6) {
-      Text(city).font(.custom("Satoshi-Bold", size: 30, relativeTo: .largeTitle))
-        .tracking(-0.75).lineLimit(1).minimumScaleFactor(0.6)
-        .layoutPriority(1)
-      if showsMenu {
-        Image(systemName: "chevron.down").font(.system(size: 12, weight: .semibold))
-          .foregroundStyle(palette.muted).accessibilityHidden(true)
-      }
-    }
-    .shadow(color: palette.frame, radius: 4)
-    .frame(minWidth: 44, minHeight: 44, alignment: .leading)
-    .contentShape(Rectangle())
+  private func cityTitle(_ city: String, count: Int, palette: HomeChromePalette, showsMenu: Bool) -> some View {
+    let countLabel = count > 0 ? copy("passport.placesCount", count: count) : nil
+    return HomeHeaderTitle(title: city, subtitle: countLabel, chevron: showsMenu, palette: palette)
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel([city, countLabel].compactMap { $0 }.joined(separator: ", "))
   }
 
   private func openCity(_ city: String) {
@@ -224,27 +221,51 @@ struct SavedPlacesMap: View {
       if !searching {
         if complete == false, scene.filters.went == .all, !errors.contains("discover") {
           Text(copy("map.discoverZoomHint"))
-            .font(.custom("Satoshi-Bold", size: 13, relativeTo: .footnote))
+            .font(.footnote.bold())
             .multilineTextAlignment(.center)
             .foregroundStyle(palette.foreground)
             .padding(.horizontal, 12).padding(.vertical, 7)
             .background(palette.frame, in: Capsule())
-            .overlay { Capsule().strokeBorder(palette.border, lineWidth: 0.5) }
             .padding(.horizontal, 20)
         } else if saved?.isEmpty == true, complete == true, discoverIsEmpty, errors.isEmpty {
           VStack(alignment: .leading) {
-            Text(copy("map.emptyTitle")).font(.custom("Satoshi-Bold", size: 16, relativeTo: .headline))
-            Text(copy("map.emptyBody")).font(.custom("Satoshi-Regular", size: 14, relativeTo: .subheadline))
+            Text(copy("map.emptyTitle")).font(.headline.bold())
+            Text(copy("map.emptyBody")).font(.subheadline)
           }
           .foregroundStyle(palette.foreground).padding()
           .frame(maxWidth: .infinity, alignment: .leading)
-          .background(palette.surface, in: RoundedRectangle(cornerRadius: 16))
+          .background(palette.frame, in: RoundedRectangle(cornerRadius: 16))
           .padding(.horizontal, 20)
         }
       }
-      filterStrip(scene, palette: palette)
+      if !searching { bottomRow(palette) }
     }
+    .padding(.bottom, 8)
     .buttonStyle(HomeChromePressStyle())
+  }
+
+  private func bottomRow(_ palette: HomeChromePalette) -> some View {
+    HStack(spacing: 12) {
+      if !errors.isEmpty {
+        roundButton("arrow.clockwise", label: copy("common.retry"), palette: palette) {
+          retry += 1
+          discoverRequest = AreaRequest(area: discoverRequest.area)
+        }
+      } else { Color.clear.frame(width: 44, height: 44) }
+      if let city = cityInView {
+        Button { pinSheet = .list(city) } label: {
+          Label(copy("cityMap.showList"), systemImage: "list.bullet")
+            .font(.subheadline.weight(.semibold))
+            .padding(.horizontal, 18).frame(minHeight: 44)
+            .foregroundStyle(palette.onInk)
+            .background(palette.ink, in: Capsule())
+            .contentShape(Capsule())
+        }
+      }
+      roundButton("location", label: copy("map.showMyLocation"), palette: palette) { location.locate() }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { locateFrame = $0 }
+    }
+    .frame(maxWidth: .infinity)
   }
 
   @ViewBuilder
@@ -258,6 +279,8 @@ struct SavedPlacesMap: View {
         ScrollView(.horizontal) {
           HStack(spacing: 5) {
             ForEach(scene.chips, id: \.self) { kind in
+              let count = scene.chipCounts[kind, default: 0]
+              let title = copy(kind.labelKey)
               let selected = filters.kinds.contains(kind)
               Button {
                 var next = filters
@@ -266,9 +289,11 @@ struct SavedPlacesMap: View {
                 } else { next.kinds.remove(kind) }
                 applyFilters(next)
               } label: {
-                chipLabel(copy(kind.labelKey), symbol: categorySymbol(kind), selected: selected,
-                  palette: palette, color: Color(uiColor: MapPinPalette.color(for: kind)))
-              }.accessibilityAddTraits(selected ? .isSelected : [])
+                chipLabel(title, symbol: categorySymbol(kind), selected: selected,
+                  palette: palette, color: Color(uiColor: MapPinPalette.color(for: kind)), count: count)
+              }
+              .accessibilityLabel([title, copy("passport.placesCount", count: count)].joined(separator: ", "))
+              .accessibilityAddTraits(selected ? .isSelected : [])
             }
             if scrollClear { clearCategoryButton(palette) }
           }
@@ -304,8 +329,7 @@ struct SavedPlacesMap: View {
             .onChange(of: focusedSearch) { if focusedSearch { resultsOpen = true } }
         }
         .padding(.horizontal, 16).frame(minHeight: controlHeight)
-        .background(palette.surface, in: Capsule())
-        .overlay { Capsule().strokeBorder(palette.border, lineWidth: 0.5) }
+        .background(palette.frame, in: Capsule())
         Button {
           searching = false
           focusedSearch = false
@@ -313,8 +337,7 @@ struct SavedPlacesMap: View {
         } label: {
           Text(copy("common.cancel"))
             .padding(.horizontal, 12).frame(minHeight: controlHeight)
-            .background(palette.surface, in: Capsule())
-            .overlay { Capsule().strokeBorder(palette.border, lineWidth: 0.5).allowsHitTesting(false) }
+            .background(palette.frame, in: Capsule())
             .contentShape(Capsule())
         }
       }
@@ -327,7 +350,7 @@ struct SavedPlacesMap: View {
           .foregroundStyle(palette.muted)
           .padding(.horizontal, 12)
           .frame(minHeight: 44)
-          .background(palette.surface, in: Capsule())
+          .background(palette.frame, in: Capsule())
           .frame(maxWidth: .infinity, alignment: .leading)
           .layoutPriority(1)
       }
@@ -368,11 +391,11 @@ struct SavedPlacesMap: View {
           ScrollView { results }.scrollBounceBehavior(.basedOnSize)
         }
         .padding(.horizontal, 16).padding(.vertical, 6)
-        .background(palette.surface, in: RoundedRectangle(cornerRadius: 16))
+        .background(palette.frame, in: RoundedRectangle(cornerRadius: 16))
         .shadow(color: palette.shadow.opacity(0.12), radius: 4, y: 2)
       }
     }
-    .font(.custom("Satoshi-Regular", size: 16, relativeTo: .body))
+    .font(.body)
     .foregroundStyle(palette.foreground)
     .buttonStyle(HomeChromePressStyle())
     .padding(.horizontal, 20)
@@ -388,17 +411,16 @@ struct SavedPlacesMap: View {
         discoverRequest = AreaRequest(area: discoverRequest.area)
       }
         .padding(.horizontal, 12).frame(minHeight: 44)
-        .background(palette.surface, in: Capsule())
+        .background(palette.frame, in: Capsule())
     }
   }
 
   private func roundButton(_ symbol: String, label: String, palette: HomeChromePalette,
-    action: @escaping () -> Void) -> some View {
+    shape: some Shape = Circle(), action: @escaping () -> Void) -> some View {
     Button(action: action) {
       Image(systemName: symbol).font(.system(size: 17, weight: .medium))
         .foregroundStyle(palette.foreground)
-        .frame(width: 44, height: 44).background(palette.surface, in: Circle())
-        .shadow(color: palette.shadow.opacity(0.20), radius: 3, y: 2)
+        .frame(width: 44, height: 44).mapChrome(shape, palette: palette)
         .contentShape(Rectangle())
     }.accessibilityLabel(label)
   }
@@ -485,7 +507,7 @@ struct SavedPlacesMap: View {
   }
 
   private func chipLabel(_ title: String?, symbol: String, selected: Bool, palette: HomeChromePalette,
-    color: Color? = nil, chevron: Bool = false) -> some View {
+    color: Color? = nil, count: Int? = nil, chevron: Bool = false) -> some View {
     let glyph = color.map { scheme == .dark ? $0.mix(with: palette.foreground, by: 0.55) : $0 }
     return HStack(spacing: 4) {
       Image(systemName: symbol)
@@ -494,8 +516,11 @@ struct SavedPlacesMap: View {
         .frame(width: 18)
         .accessibilityHidden(true)
       if let title {
-        Text(title).font(.custom("Satoshi-Bold", size: 13, relativeTo: .footnote))
+        Text(title).font(.footnote.bold())
           .fixedSize(horizontal: true, vertical: false)
+      }
+      if let count {
+        Text(count.formatted()).font(.caption.bold()).foregroundStyle(palette.muted)
       }
       if chevron {
         Image(systemName: "chevron.down")
@@ -507,14 +532,15 @@ struct SavedPlacesMap: View {
     .padding(.horizontal, 8).padding(.vertical, 4)
     .frame(minHeight: 30)
     .background {
-      Capsule().fill(palette.surface)
-      if selected { Capsule().fill(Color("AccentColor").opacity(0.24)) }
+      if selected {
+        Capsule().fill(palette.surface)
+        Capsule().fill(Color("AccentColor").opacity(0.24))
+      }
     }
     .overlay {
-      Capsule().strokeBorder(selected ? palette.primaryText : palette.border,
-        lineWidth: selected ? 1.25 : 0.5)
+      if selected { Capsule().strokeBorder(palette.primaryText, lineWidth: 1.25) }
     }
-    .shadow(color: palette.shadow.opacity(0.14), radius: 3, y: 2)
+    .mapChrome(Capsule(), palette: palette, solid: selected)
     .frame(minHeight: 44).contentShape(Rectangle())
   }
 
@@ -578,4 +604,33 @@ struct SavedPlacesMap: View {
 
 extension MapPlace {
   var coordinate: CLLocationCoordinate2D { .init(latitude: lat, longitude: lng) }
+}
+
+private extension View {
+  @ViewBuilder
+  func mapChrome(_ shape: some Shape, palette: HomeChromePalette, solid: Bool = false) -> some View {
+    if #available(iOS 26, *), !solid { glassEffect(.regular.interactive(), in: shape) }
+    else { background(palette.frame, in: shape).shadow(color: palette.shadow.opacity(0.20), radius: 3, y: 2) }
+  }
+}
+
+private struct CityListSheet: View {
+  let city: String
+  let push: (AppLink) -> Void
+  @Environment(\.colorScheme) private var scheme
+  @AppStorage("swift.appearance") private var appearance = "system"
+
+  var body: some View {
+    let palette = HomeChromePalette(scheme, appearance: appearance)
+    VStack(alignment: .leading, spacing: 0) {
+      Text(city).displayFont(30, relativeTo: .title).accessibilityAddTraits(.isHeader)
+        .padding(.horizontal, 20).padding(.top, 20)
+      CityPlacesView(city: city, push: push, skeleton: SkeletonCityPlaces(palette: palette, showsMedia: false)) { _, meta in meta }
+    }
+    .foregroundStyle(palette.foreground)
+    .background(palette.background.ignoresSafeArea())
+    .presentationDetents([.medium, .large])
+    .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+    .presentationDragIndicator(.visible)
+  }
 }

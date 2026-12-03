@@ -22,7 +22,7 @@ struct WelcomeInviteOffer: View {
         } label: {
           (Text(copy("onboarding.invitedToList") + " ").foregroundStyle(palette.muted)
             + Text(copy("onboarding.joinList")).fontWeight(.bold).foregroundStyle(palette.foreground))
-            .font(.custom("Satoshi-Regular", size: 14, relativeTo: .subheadline))
+            .font(.subheadline)
             .frame(maxWidth: .infinity, minHeight: 44)
         }.buttonStyle(.plain)
       }

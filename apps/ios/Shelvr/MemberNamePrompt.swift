@@ -49,7 +49,7 @@ struct MemberNamePrompt: View {
           dismiss(); done()
         }.disabled(saving)
       }
-      .navigationTitle(copy("sharedLists.nameTitle"))
+      .navigationTitle(copy("sharedLists.nameTitle")).toolbarTitleDisplayMode(.inlineLarge)
       .interactiveDismissDisabled(saving)
       .alert(copy("sharedLists.nameFailed"), isPresented: $failed) { Button(copy("common.close")) {} }
     }

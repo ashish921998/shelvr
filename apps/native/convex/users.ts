@@ -420,6 +420,7 @@ async function deleteSharingAndPlansBatch(
     (await deletePlaceRemovalsBatch(ctx, userId)) &&
     (await deleteTripsBatch(ctx, userId)) &&
     (await deleteTripPlansBatch(ctx, userId)) &&
+    (await deleteSavedDatePlansBatch(ctx, userId)) &&
     (await deletePlanSharesForUser(ctx, userId)) &&
     (await deletePassportSharesForUser(ctx, userId)) &&
     (await deleteSharedListsBatch(ctx, userId))
@@ -525,6 +526,20 @@ async function deleteTripPlansBatch(
   const plans = await ctx.db
     .query("tripPlans")
     .withIndex("by_user", (q) => q.eq("userId", userId))
+    .take(DELETE_BATCH);
+  for (const plan of plans) {
+    await ctx.db.delete(plan._id);
+  }
+  return plans.length !== DELETE_BATCH;
+}
+
+async function deleteSavedDatePlansBatch(
+  ctx: MutationCtx,
+  userId: string,
+): Promise<boolean> {
+  const plans = await ctx.db
+    .query("savedDatePlans")
+    .withIndex("by_user_and_date", (q) => q.eq("userId", userId))
     .take(DELETE_BATCH);
   for (const plan of plans) {
     await ctx.db.delete(plan._id);

@@ -38,7 +38,7 @@ step.
 
 ## Coverage
 
-Last confirmed to describe the code at **68b06180**. Move this commit forward only
+Last confirmed to describe the code at **869a3a76**. Move this commit forward only
 after you have checked that every action below still matches its function at the new
 commit.
 
@@ -60,7 +60,7 @@ commit.
 To see whether covered code moved since the sync commit:
 
 ```bash
-git log --oneline 68b06180..HEAD -- apps/native/convex/items.ts apps/native/convex/http.ts apps/native/convex/model/storage.ts
+git log --oneline 869a3a76..HEAD -- apps/native/convex/items.ts apps/native/convex/http.ts apps/native/convex/model/storage.ts apps/native/convex/crons.ts
 ```
 
 Then read the diff of each listed function, not just the commit messages.
@@ -75,6 +75,10 @@ Widenings only add behaviours, so a pass still holds for the real code:
   window first.
 - Stale cleanup can delete any pending import. The real code waits until it has been
   idle for 24h.
+- The orphan sweep can delete any unreferenced blob that no receiver holds. The real
+  daily run (`cleanup unattached storage`) reads only blobs created in the 7 days
+  before its 48h cutoff (`ORPHAN_SWEEP_WINDOW_MS`), and the weekly run
+  (`sweep all unattached storage`, `{ full: true }`) reads every blob older than 48h.
 - Pro, quota, rate-limit and validation checks are left out. They only make a mutation
   throw, and a throw writes nothing.
 
@@ -94,7 +98,13 @@ Assumptions narrow the model. If one stops being true, the model must change:
 
 - **Leaks.** A blob orphaned when a `finishImageUpload` call throws after `store` is
   not tracked. The orphan sweep is meant to collect it, and the model has no property
-  that says it does.
+  that says it does. The daily sweep only reaches a blob orphaned within about 9 days
+  of its creation, which today is every orphan, because every unlink also deletes its
+  blob. A change that unlinks a blob without deleting it, more than about 9 days after
+  the blob was created, would leak that blob until the weekly full sweep. If the crons
+  stop for longer than the window, the next weekly run collects what the daily runs
+  missed; `cleanupOrphanStorage` with `{ "full": true }` run by hand collects it
+  sooner.
 - **Link poster blobs.** `ai.ts` stores these, and `finalizeItem` swaps them.
 - **Account deletion** (`users.ts`). The `account-deletion` skill covers it.
 - **Liveness.** The model does not show that a save eventually finishes.

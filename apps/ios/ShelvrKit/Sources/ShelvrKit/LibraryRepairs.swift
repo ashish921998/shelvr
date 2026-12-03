@@ -51,7 +51,7 @@ extension Backend {
   }
 
   public func placesForSave(_ id: String) -> some AsyncSequence<SavePlaces?, any Error> {
-    client.subscribe(to: "placeCorrections:getPlaces", with: ["itemId": id], yielding: SavePlaces?.self).values
+    client.resubscribing(to: "placeCorrections:getPlaces", with: ["itemId": id], yielding: SavePlaces?.self).values
   }
 
   public func findPlace(_ query: String, city: String, id: String) async throws -> PlaceMatches {

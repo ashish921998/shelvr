@@ -285,6 +285,27 @@ describe("place removals", () => {
     expect(await t.run((ctx) => ctx.db.get(removalId))).not.toBeNull();
   });
 
+  it("removes a place again from a newer save, and refuses it on the save already without it", async () => {
+    const { t, insert, itemId, pin, remove, source } = await setup();
+    const shown = (await source()).places;
+    expect(shown).toContain(pin.name);
+    await remove();
+    const newId = await insert();
+    expect((await source(newId)).places).toEqual(shown);
+    await expect(remove()).rejects.toThrow("Place not found");
+    await expect(
+      t.mutation(api.placeRemovals.removePlace, {
+        itemId: newId,
+        name: pin.name,
+        lat: pin.lat,
+        lng: pin.lng,
+        appleId: pin.appleId,
+      }),
+    ).resolves.toBeDefined();
+    expect((await source(newId)).places).toEqual([]);
+    expect((await source(itemId)).places).toEqual([]);
+  });
+
   it("Undo is operation-specific, idempotent, and refuses another account's removal", async () => {
     const { backend, t, itemId, pin, remove, map } = await setup();
     await t.run((ctx) =>

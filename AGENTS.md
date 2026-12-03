@@ -16,8 +16,8 @@ workflow described there.
 - `apps/native` is the full product: Expo Router client plus Convex backend.
 - `apps/web` is the marketing site and its server-backed waitlist routes.
 - `apps/native/convex` is the backend source of truth.
-- `apps/ios` is the SwiftUI app that replaces the Expo client, one milestone at a time
-  (`docs/plans/swift-migration.md`). Logic lives in the `ShelvrKit` package, which
+- `apps/ios` is the SwiftUI app that replaces the Expo client on iOS, one milestone at a time
+  (`docs/plans/swift-migration.md`). The Expo client stays as the Android app. Logic lives in the `ShelvrKit` package, which
   `swift test` runs on the Mac; `Shelvr.xcodeproj` holds the views. Debug builds are
   `app.shelvr.save.preview` on the dev deployment.
 
@@ -105,9 +105,11 @@ under `apps/native`. Paths that start with `apps/`, `docs/`, `tools/` or
   those rather than grepping call sites.
 - **Marketing site buttons and samples:** the App Store buttons in the site
   header, on the landing page and on the reel place finder's results are
-  `apps/web/src/components/MapCta.tsx`. The hero's Lisbon map and the strip's
-  evening card are drawn from `apps/web/src/lib/sampleCity.ts`, and the
-  finder's sketch from `apps/web/src/lib/placeSketch.ts`. Their click-through
+  `apps/web/src/components/MapCta.tsx`. The homepage's phone deck shows the app screens listed in
+  `apps/web/src/lib/appScreens.ts`, and the deck's motion is
+  `apps/web/src/lib/phoneDeck.ts`. The date planner page's sample evening is
+  drawn from `apps/web/src/lib/sampleCity.ts`, and the finder's sketch from
+  `apps/web/src/lib/placeSketch.ts`. Their click-through
   queries are in `docs/analytics/growth-funnel.md`. Their emoji test is
   assigned before paint by the inline script from
   `apps/web/src/lib/ctaVariant.ts` in `apps/web/src/app/site-document.tsx`, and sent

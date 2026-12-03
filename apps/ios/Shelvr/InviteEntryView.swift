@@ -68,6 +68,7 @@ struct InviteEntryView: View {
           } else { FriendPassportView(token: invite.token, requestComparison: { choose(invite) }) }
         }
         .disabled(preparing)
+        .toolbarTitleDisplayMode(.inlineLarge)
         .sheet(item: $naming, onDismiss: {
           guard let offer = approvedName else { return }
           approvedName = nil
@@ -118,7 +119,7 @@ struct InviteEntryView: View {
 
   private func askForMissingName() async -> Bool {
     let timeout = Just(false).delay(for: .seconds(3), scheduler: DispatchQueue.main)
-    let lookup = backend.client.subscribe(to: "users:getMyFirstName", yielding: String?.self)
+    let lookup = backend.client.resubscribing(to: "users:getMyFirstName", yielding: String?.self)
       .map { $0 == nil }.replaceError(with: false)
     for await ask in lookup.merge(with: timeout).prefix(1).values { return ask }
     return false
