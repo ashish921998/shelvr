@@ -7,7 +7,10 @@ enum GoogleNativeSignInError: Error { case noPresenter, noToken }
 @MainActor
 enum GoogleNativeSignIn {
   static var clientID: String? {
-    (Bundle.main.object(forInfoDictionaryKey: "GIDClientID") as? String).flatMap { $0.isEmpty ? nil : $0 }
+    guard let id = Bundle.main.object(forInfoDictionaryKey: "GIDClientID") as? String, !id.isEmpty else { return nil }
+    let types = Bundle.main.object(forInfoDictionaryKey: "CFBundleURLTypes") as? [[String: Any]] ?? []
+    let schemes = types.flatMap { $0["CFBundleURLSchemes"] as? [String] ?? [] }
+    return schemes.contains(id.split(separator: ".").reversed().joined(separator: ".")) ? id : nil
   }
 
   static func credential(clientID: String, nonce: AppleNonce) async throws -> SignInCredential? {

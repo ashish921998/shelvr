@@ -175,13 +175,13 @@ struct SignInView: View {
     if let clientID = GoogleNativeSignIn.clientID {
       begin("google"); stage = "browser"; browserBegan = .now
       do {
-        guard let credential = try await GoogleNativeSignIn.credential(clientID: clientID, nonce: nonce) else {
+        guard let credential = try await GoogleNativeSignIn.credential(clientID: clientID, nonce: AppleNonce()) else {
           cancelled(); return
         }
         stage = "exchange"
         try await backend.signIn(credential, welcome: welcome)
-        if backend.status == .signedIn { return }
       } catch {}
+      if backend.status != .signedOut { return }
       outcome("auth_failed", ["stage": stage])
     }
     begin("google", method: "web")
