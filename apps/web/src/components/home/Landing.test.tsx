@@ -78,7 +78,11 @@ describe("landing hero", () => {
     expect(markup).toContain(
       `<p class="sr-only" aria-live="off">${DECK_SCREENS[0].caption}</p>`,
     );
-    expect(markup).not.toContain('<button type="button" aria-label');
+    for (const label of ["Previous screen", "Next screen"]) {
+      expect(markup).toContain(
+        `<button type="button" class="sr-only focus-visible:not-sr-only">${label}</button>`,
+      );
+    }
   });
 });
 
