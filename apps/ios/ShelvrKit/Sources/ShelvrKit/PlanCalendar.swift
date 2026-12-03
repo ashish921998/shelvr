@@ -50,7 +50,7 @@ extension Backend {
     query("savedDatePlans:listDatePlansBetween", with: ["from": from.key, "to": to.key], as: [SavedDatePlan].self)
   }
 
-  public func saveDatePlan(city: String, day: PlanDay, stops: [EveningStop]) async throws {
+  public func saveDatePlan(city: String, day: PlanDay, stops: [EveningStop], listID: String? = nil) async throws {
     let stops: [ConvexEncodable?] = stops.map { stop in
       var fields: [String: ConvexEncodable?] = ["name": stop.name, "lat": stop.lat, "lng": stop.lng]
       if let appleId = stop.appleId { fields["appleId"] = appleId }
@@ -58,7 +58,9 @@ extension Backend {
       if let area = stop.area { fields["area"] = area }
       return fields
     }
-    let _: String = try await client.mutation("savedDatePlans:saveDatePlan", with: ["city": city, "date": day.key, "stops": stops])
+    var args: [String: ConvexEncodable?] = ["city": city, "date": day.key, "stops": stops]
+    if let listID { args["listId"] = listID }
+    let _: String = try await client.mutation("savedDatePlans:saveDatePlan", with: args)
   }
 }
 

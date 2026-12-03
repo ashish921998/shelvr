@@ -40,7 +40,7 @@ struct CityDateView: View {
           }
           if let selectedDate, let dayLabel {
             let stops = [result.stops[evening.first], result.stops[evening.second]]
-            SaveToDayRow(city: city, day: selectedDate, label: dayLabel, stops: stops, saved: dayPlans.contains { $0.matches(stops) })
+            SaveToDayRow(city: city, listID: listID, day: selectedDate, label: dayLabel, stops: stops, saved: dayPlans.contains { $0.matches(stops) })
               .id(evening)
           }
         } else {
@@ -153,6 +153,7 @@ struct CityDateView: View {
 
 private struct SaveToDayRow: View {
   let city: String
+  let listID: String?
   let day: PlanDay
   let label: String
   let stops: [EveningStop]
@@ -182,7 +183,7 @@ private struct SaveToDayRow: View {
     failed = false
     defer { saving = false }
     do {
-      try await backend.saveDatePlan(city: city, day: day, stops: stops)
+      try await backend.saveDatePlan(city: city, day: day, stops: stops, listID: listID)
     } catch {
       guard backend.userID == owner, backend.sessionGeneration == session else { return }
       Analytics.capture("date_plan_save_failed", ["reason": PastedLink.planningFailure(error)])
