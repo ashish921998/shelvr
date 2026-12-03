@@ -161,6 +161,7 @@ test("the owner paths cover billing, auth, release and CI", () => {
     "apps/android/gradlew",
     "apps/android/gradlew.bat",
     "apps/android/app/src/main/kotlin/app/shelvr/save/KeystoreSecretStore.kt",
+    "apps/android/app/src/main/kotlin/app/shelvr/save/ConvexSession.kt",
     "apps/android/app/src/main/res/xml/data_extraction_rules.xml",
     "apps/android/kit/src/main/kotlin/app/shelvr/kit/auth/AuthSession.kt",
     "apps/android/kit/src/main/kotlin/app/shelvr/kit/Backend.kt",

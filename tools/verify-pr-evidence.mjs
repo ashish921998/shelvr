@@ -43,7 +43,7 @@ const OWNER_PATTERNS = [
   /^apps\/ios\/(Config\/|Shelvr\.xcodeproj\/|ShelvrKit\/Sources\/ShelvrKit\/(Auth\/|Backend\.swift$))/,
   /^apps\/android\/(settings\.gradle\.kts$|build\.gradle\.kts$|gradle\.properties$|gradlew(\.bat)?$|gradle\/)/,
   /^apps\/android\/app\/(build\.gradle\.kts|proguard-rules\.pro|src\/main\/AndroidManifest\.xml)$/,
-  /^apps\/android\/app\/src\/main\/(kotlin\/app\/shelvr\/save\/KeystoreSecretStore\.kt|res\/xml\/data_extraction_rules\.xml)$/,
+  /^apps\/android\/app\/src\/main\/(kotlin\/app\/shelvr\/save\/(KeystoreSecretStore|ConvexSession)\.kt|res\/xml\/data_extraction_rules\.xml)$/,
   /^apps\/android\/kit\/src\/main\/kotlin\/app\/shelvr\/kit\/(auth\/|Backend\.kt$|AppEnvironment\.kt$)/,
   /^\.github\/(workflows|actions)\//,
   /^\.github\/CODEOWNERS$/,
