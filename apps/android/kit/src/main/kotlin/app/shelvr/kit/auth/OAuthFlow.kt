@@ -75,7 +75,7 @@ class OAuthFlow(
     private fun queryParameter(uri: String, name: String): String? =
         URI(uri).rawQuery?.split("&")?.firstNotNullOfOrNull { pair ->
             val key = pair.substringBefore("=")
-            if (key == name) java.net.URLDecoder.decode(pair.substringAfter("=", ""), Charsets.UTF_8).ifEmpty { null } else null
+            if (key == name) java.net.URLDecoder.decode(pair.substringAfter("=", ""), "UTF-8").ifEmpty { null } else null
         }
 
     companion object {
