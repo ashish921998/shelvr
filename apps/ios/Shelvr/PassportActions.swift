@@ -105,7 +105,7 @@ struct PassportCityPicker: View {
       }
       .overlay { if choices.isEmpty { Text(copy("cityStamps.noMatch")) } }
       .searchable(text: $search)
-      .navigationTitle(copy("cityStamps.title")).toolbarTitleDisplayMode(.inlineLarge)
+      .sheetTitle(copy("cityStamps.title"))
       .toolbar {
         ToolbarItem(placement: .confirmationAction) { Button(copy("common.close")) { dismiss() } }
       }

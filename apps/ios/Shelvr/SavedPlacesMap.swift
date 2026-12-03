@@ -620,7 +620,7 @@ private struct CityListSheet: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
-      Text(city).displayFont(30, relativeTo: .title).accessibilityAddTraits(.isHeader)
+      Text(city).displayFont(.title).accessibilityAddTraits(.isHeader)
         .padding(.horizontal, 20).padding(.top, 20)
       CityPlacesView(city: city, push: push, skeleton: SkeletonCityPlaces(palette: palette, showsMedia: false)) { _, meta in meta }
     }

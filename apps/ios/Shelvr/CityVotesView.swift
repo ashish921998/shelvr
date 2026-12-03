@@ -113,7 +113,7 @@ struct CityVotesView<Leading: View>: View {
           }
           if !message.isEmpty { Text(message) }
         }.disabled(busy)
-        .navigationTitle(copy("plan.ask")).toolbarTitleDisplayMode(.inlineLarge)
+        .sheetTitle(copy("plan.ask"))
         .toolbar { Button(copy("common.done")) { presenting = false } }
         .interactiveDismissDisabled(busy)
       }

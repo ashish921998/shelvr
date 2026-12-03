@@ -149,7 +149,7 @@ struct ExploreView: View {
   private func section(_ title: String, _ path: String, _ label: String, @ViewBuilder content: () -> some View) -> some View {
     VStack(alignment: .leading, spacing: 12) {
       HStack {
-        Text(copy(title)).displayFont(22, relativeTo: .title3).accessibilityAddTraits(.isHeader)
+        Text(copy(title)).displayFont(.title3).accessibilityAddTraits(.isHeader)
         Spacer()
         if let link = AppLink(path) {
           NavigationLink(value: link) {

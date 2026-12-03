@@ -11,31 +11,7 @@ struct ShelvrApp: App {
 
   init() {
     Analytics.start()
-    Self.styleNavigationTitles()
-    NotificationCenter.default.addObserver(forName: UIContentSizeCategory.didChangeNotification, object: nil, queue: .main) { _ in
-      MainActor.assumeIsolated { Self.styleNavigationTitles() }
-    }
-  }
-
-  @MainActor private static func styleNavigationTitles() {
-    let rounded = { (style: UIFont.TextStyle, traits: UIFontDescriptor.SymbolicTraits) -> UIFont in
-      let base = UIFont.preferredFont(forTextStyle: style).fontDescriptor
-      return UIFont(descriptor: base.withDesign(.rounded)?.withSymbolicTraits(traits) ?? base, size: 0)
-    }
-    let display = UIFont(name: UIFont.displayName, size: 34).map { UIFontMetrics(forTextStyle: .largeTitle).scaledFont(for: $0) }
-    let large: [NSAttributedString.Key: Any] = [.font: display ?? rounded(.largeTitle, .traitBold)]
-    let inline: [NSAttributedString.Key: Any] = [.font: rounded(.headline, [])]
-    UINavigationBar.appearance().largeTitleTextAttributes = large
-    UINavigationBar.appearance().titleTextAttributes = inline
-    let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
-    for bar in windows.flatMap({ navigationBars(in: $0) }) {
-      bar.largeTitleTextAttributes = large
-      bar.titleTextAttributes = inline
-    }
-  }
-
-  @MainActor private static func navigationBars(in view: UIView) -> [UINavigationBar] {
-    (view as? UINavigationBar).map { [$0] } ?? view.subviews.flatMap { navigationBars(in: $0) }
+    NavigationBarTypography.install()
   }
 
   var body: some Scene {

@@ -35,7 +35,7 @@ struct StampDetail: View {
         }
         Button(copy("passport.removeStamp"), role: .destructive) { remove = true }.disabled(operation.busy)
       }
-      .navigationTitle(stamp.name).toolbarTitleDisplayMode(.inlineLarge)
+      .sheetTitle(stamp.name)
       .toolbar {
         ToolbarItem(placement: .confirmationAction) { Button(copy("common.close")) { finish(nil) } }
       }
