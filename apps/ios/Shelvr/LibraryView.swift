@@ -142,7 +142,7 @@ struct LibrarySaveRow: View {
     let places = save.placePins ?? []
     return [MetaLine.Part(symbol: "mappin", text: city)]
       + (places.count < 2 ? [] : [MetaLine.Part(text: copy("passport.placesCount", count: places.count))])
-      + (save.siteName.flatMap { $0.isEmpty ? nil : [MetaLine.Part(text: $0)] } ?? [])
+      + (save.siteName.flatMap { $0.isEmpty || $0 == save.name(copy: copy) ? nil : [MetaLine.Part(text: $0)] } ?? [])
   }
 
   private var subtitle: String {

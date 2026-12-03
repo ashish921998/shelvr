@@ -13,7 +13,7 @@ struct CityPageView: View {
   private var palette: HomeChromePalette { HomeChromePalette(scheme, appearance: appearance) }
 
   var body: some View {
-    CityPlacesView(city: city) { pins, meta in
+    CityPlacesView(city: city, skeleton: SkeletonCityPlaces(palette: palette)) { pins, meta in
       if headerCity != nil || meta != nil {
         VStack(alignment: .leading, spacing: 12) {
           if let headerCity {
@@ -65,6 +65,7 @@ struct CityPageView: View {
 struct CityPlacesView<Header: View>: View {
   let city: String
   var push: ((AppLink) -> Void)?
+  let skeleton: SkeletonCityPlaces
   @ViewBuilder let header: (_ pins: [CityPlace], _ meta: MetaLine?) -> Header
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
@@ -85,7 +86,7 @@ struct CityPlacesView<Header: View>: View {
       if failed { Button(copy("common.retry")) { attempt += 1 } }
       else if let saves {
         cityContent(saves)
-      } else { SkeletonCityPlaces().scrollContentBackground(.hidden) }
+      } else { skeleton }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .foregroundStyle(palette.foreground)

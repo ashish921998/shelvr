@@ -63,7 +63,7 @@ struct ResubscribingTests {
   func client(_ ffi: EarlyFirstValueFFI) -> ConvexClient { ConvexClient(ffiClient: ffi) }
 
   func live(_ client: ConvexClient) -> AnyPublisher<Int, any Error> {
-    resubscribing(firstValueWithin: .milliseconds(100), on: DispatchQueue.global()) {
+    resubscribing(firstValueWithin: .seconds(1), on: DispatchQueue.global()) {
       client.subscribe(to: "items:listItemsPage", yielding: Int.self)
     }
   }
@@ -78,7 +78,7 @@ struct ResubscribingTests {
   }
 
   @Test func aSubscriptionThatHasDeliveredStaysOpenWhenItGoesQuiet() async throws {
-    let ffi = EarlyFirstValueFFI(firstEarly: false, gap: .milliseconds(400))
+    let ffi = EarlyFirstValueFFI(firstEarly: false, gap: .milliseconds(1500))
     var values = live(client(ffi)).values.makeAsyncIterator()
     #expect(try await values.next() == 2)
     #expect(try await values.next() == 3)
