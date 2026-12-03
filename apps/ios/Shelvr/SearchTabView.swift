@@ -20,6 +20,7 @@ struct SearchTabView: View {
   @State private var recents: [LibrarySave] = []
   @State private var city: String?
   @FocusState private var focused: Bool
+  @State private var focusedOnce = false
   private struct Request: Equatable { let query: String; let attempt: Int }
   private var query: String { search.trimmingCharacters(in: .whitespacesAndNewlines) }
   private var palette: HomeChromePalette { HomeChromePalette(scheme, appearance: appearance) }
@@ -56,7 +57,9 @@ struct SearchTabView: View {
     .background(palette.background.ignoresSafeArea())
     .scrollDismissesKeyboard(.interactively)
     .buttonStyle(HomeChromePressStyle())
-    .onAppear { focused = true }
+    .onAppear {
+      if !focusedOnce { focused = true; focusedOnce = true }
+    }
     .onChange(of: focused, initial: true) { focusChanged(focused) }
     .onDisappear { focusChanged(false) }
     .onChange(of: seed, initial: true) { _, next in

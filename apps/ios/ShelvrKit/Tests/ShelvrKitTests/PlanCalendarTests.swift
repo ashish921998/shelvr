@@ -18,7 +18,7 @@ import Testing
 @Test func theTripQueryReachesBackFarEnoughForTheLongestTrip() throws {
   let week = PlanCalendar.week(containing: "2026-12-03")
   let range = try #require(PlanCalendar.tripRange(for: week))
-  #expect(range.from == "2026-11-17")
+  #expect(range.from == "2026-11-16")
   #expect(range.to == "2026-12-06")
   let longest = CalendarTrip(_id: "t", name: nil, city: "Rome", startDate: range.from, dayCount: PlanCalendar.longestTrip)
   #expect(PlanCalendar.trips(on: week[0], in: [longest]).map(\.day) == [PlanCalendar.longestTrip])
@@ -35,8 +35,7 @@ import Testing
 }
 
 @Test func dayKeysFollowTheGivenCalendarsTimeZone() throws {
-  var tokyo = Calendar(identifier: .gregorian)
-  tokyo.timeZone = try #require(TimeZone(identifier: "Asia/Tokyo"))
+  let tokyo = try #require(TimeZone(identifier: "Asia/Tokyo"))
   let lateUTC = try #require(ISO8601DateFormatter().date(from: "2026-12-03T20:00:00Z"))
-  #expect(PlanCalendar.key(lateUTC, calendar: tokyo) == "2026-12-04")
+  #expect(PlanCalendar.key(lateUTC, timeZone: tokyo) == "2026-12-04")
 }
