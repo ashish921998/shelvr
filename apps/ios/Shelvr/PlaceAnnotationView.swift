@@ -79,6 +79,10 @@ final class PlaceAnnotationView: MKAnnotationView {
     nameLabel.textAlignment = .center
     nameLabel.numberOfLines = 2
     nameLabel.lineBreakMode = .byTruncatingTail
+    nameLabel.layer.shadowColor = Self.paper.cgColor
+    nameLabel.layer.shadowOpacity = 1
+    nameLabel.layer.shadowRadius = 1.5
+    nameLabel.layer.shadowOffset = .zero
     nameLabel.isHidden = true
     nameLabel.isUserInteractionEnabled = false
     addSubview(nameLabel)
