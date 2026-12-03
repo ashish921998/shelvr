@@ -19,6 +19,7 @@ struct SearchTabView: View {
   @State private var attempt = 0
   @State private var recents: [LibrarySave] = []
   @State private var city: String?
+  @State private var citySaves: (city: String, saves: [LibrarySave])?
   @FocusState private var focused: Bool
   @State private var focusedOnce = false
   private struct Request: Equatable { let query: String; let attempt: Int }
@@ -35,13 +36,19 @@ struct SearchTabView: View {
     return (chipSource.flatMap { $0.cities ?? [] } + [city].compactMap { $0 }).filter { seen.insert($0).inserted }
   }
 
+  private var browsed: [LibrarySave] {
+    guard let city else { return recents.filter { !$0.needsReview } }
+    if let citySaves, citySaves.city == city { return citySaves.saves }
+    return recents.filter { !$0.needsReview && $0.cities?.contains(city) == true }
+  }
+
   var body: some View {
     ScrollView {
       LazyVStack(alignment: .leading, spacing: 10) {
         field
         if !cityChips.isEmpty { chips }
         if query.isEmpty {
-          ForEach(recents.filter { !$0.needsReview && (city == nil || $0.cities?.contains(city ?? "") == true) }) {
+          ForEach(browsed) {
             LibrarySavePill(save: $0, palette: palette)
           }
         } else {
@@ -72,6 +79,12 @@ struct SearchTabView: View {
     .task {
       do {
         for try await page in backend.libraryPage(after: nil) { recents = page.page }
+      } catch {}
+    }
+    .task(id: query.isEmpty ? city : nil) {
+      guard query.isEmpty, let city else { return }
+      do {
+        for try await saves in backend.citySaves(city) { citySaves = (city, saves) }
       } catch {}
     }
     .task(id: Request(query: query, attempt: attempt)) {
