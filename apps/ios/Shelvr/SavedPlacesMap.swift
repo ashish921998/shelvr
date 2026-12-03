@@ -207,12 +207,12 @@ struct SavedPlacesMap: View {
   private func cityTitle(_ city: String, count: Int, palette: HomeChromePalette, showsMenu: Bool) -> some View {
     let countLabel = count > 0 ? copy("passport.placesCount", count: count) : nil
     return HStack(spacing: 6) {
-      Text(city).font(.title2.bold())
-        .tracking(-0.75).lineLimit(1).minimumScaleFactor(0.6)
+      Text(city).font(.headline.bold())
+        .lineLimit(1).minimumScaleFactor(0.6)
         .layoutPriority(1)
       if let countLabel {
         Label(countLabel, systemImage: "mappin")
-          .font(.subheadline.weight(.semibold)).foregroundStyle(palette.muted).lineLimit(1)
+          .font(.footnote.weight(.semibold)).foregroundStyle(palette.muted).lineLimit(1)
       }
       if showsMenu {
         Image(systemName: "chevron.down").font(.system(size: 12, weight: .semibold))
@@ -221,8 +221,7 @@ struct SavedPlacesMap: View {
     }
     .padding(.horizontal, 14)
     .frame(minWidth: 44, minHeight: 44, alignment: .leading)
-    .background(palette.frame, in: Capsule())
-    .shadow(color: palette.shadow.opacity(0.20), radius: 3, y: 2)
+    .mapChrome(Capsule(), palette: palette)
     .contentShape(Rectangle())
     .accessibilityElement(children: .ignore)
     .accessibilityLabel([city, countLabel].compactMap { $0 }.joined(separator: ", "))
@@ -412,8 +411,7 @@ struct SavedPlacesMap: View {
     Button(action: action) {
       Image(systemName: symbol).font(.system(size: 17, weight: .medium))
         .foregroundStyle(palette.foreground)
-        .frame(width: 44, height: 44).background(palette.frame, in: Circle())
-        .shadow(color: palette.shadow.opacity(0.20), radius: 3, y: 2)
+        .frame(width: 44, height: 44).mapChrome(Circle(), palette: palette)
         .contentShape(Rectangle())
     }.accessibilityLabel(label)
   }
@@ -595,4 +593,12 @@ struct SavedPlacesMap: View {
 
 extension MapPlace {
   var coordinate: CLLocationCoordinate2D { .init(latitude: lat, longitude: lng) }
+}
+
+private extension View {
+  @ViewBuilder
+  func mapChrome(_ shape: some Shape, palette: HomeChromePalette) -> some View {
+    if #available(iOS 26, *) { glassEffect(.regular.interactive(), in: shape) }
+    else { background(palette.frame, in: shape).shadow(color: palette.shadow.opacity(0.20), radius: 3, y: 2) }
+  }
 }
