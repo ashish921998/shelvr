@@ -76,6 +76,7 @@ public struct PlanDay: Hashable, Comparable, Sendable {
   private init(utcMidnight date: Date) { self.date = date }
 
   public init?(_ key: String) {
+    guard key.wholeMatch(of: /[0-9]{4}-[0-9]{2}-[0-9]{2}/) != nil else { return nil }
     let parts = key.split(separator: "-").compactMap { Int($0) }
     guard parts.count == 3 else { return nil }
     let components = DateComponents(year: parts[0], month: parts[1], day: parts[2])

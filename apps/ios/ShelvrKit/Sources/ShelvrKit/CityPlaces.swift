@@ -30,18 +30,6 @@ public struct CityPlace: Decodable, Identifiable, Hashable, Sendable {
     return saves.filter { !represented.contains($0.id) }
   }
 
-  public static func saves(_ saves: [LibrarySave], naming place: MapPlace) -> [LibrarySave] {
-    let name = place.name.trimmingCharacters(in: .whitespacesAndNewlines)
-    let placeKey = key(place.name)
-    return saves.filter { save in
-      (save.placePins ?? []).contains { pin in
-        if let id = place.appleId, pin.appleId == id { return true }
-        if pin.name.trimmingCharacters(in: .whitespacesAndNewlines).caseInsensitiveCompare(name) == .orderedSame { return true }
-        return !placeKey.isEmpty && key(pin.name) == placeKey
-      }
-    }
-  }
-
   public static func pins(in saves: [LibrarySave]) -> [Self] {
     var kept = [Self]()
     var byName = [String: [Int]]()
@@ -68,6 +56,19 @@ public struct CityPlace: Decodable, Identifiable, Hashable, Sendable {
       }
     }
     return kept
+  }
+}
+
+extension MapPlace {
+  public func saves(among saves: [LibrarySave]) -> [LibrarySave] {
+    saves.filter { ($0.placePins ?? []).contains(where: isNamed) }
+  }
+
+  func isNamed(by pin: EditablePlace) -> Bool {
+    if let appleId, let other = pin.appleId { return appleId == other }
+    guard CityPlace.key(pin.name) == CityPlace.key(name) else { return false }
+    guard let pinLat = pin.lat, let pinLng = pin.lng else { return false }
+    return CityPlace.km(lat, lng, pinLat, pinLng) <= 0.3
   }
 }
 

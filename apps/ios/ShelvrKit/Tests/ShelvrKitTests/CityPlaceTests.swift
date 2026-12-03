@@ -15,6 +15,20 @@ import Testing
   #expect(pins.map(\.appleID) == ["a", "b", nil])
 }
 
+@Test func aPlaceSheetListsOnlySavesOfThatBranch() throws {
+  let data = Data("""
+    [{"_id":"same","_creationTime":0,"status":"ready","placePins":[{"name":"Starbucks","lat":41.39,"lng":2.17,"appleId":"a"}]},
+     {"_id":"branch","_creationTime":0,"status":"ready","placePins":[{"name":"Starbucks","lat":41.39,"lng":2.17,"appleId":"b"}]},
+     {"_id":"legacy","_creationTime":0,"status":"ready","placePins":[{"name":" starbucks ","lat":41.391,"lng":2.17}]},
+     {"_id":"far","_creationTime":0,"status":"ready","placePins":[{"name":"Starbucks","lat":41.5,"lng":2.17}]},
+     {"_id":"nowhere","_creationTime":0,"status":"ready","placePins":[{"name":"Starbucks"}]}]
+    """.utf8)
+  let saves = try JSONDecoder().decode([LibrarySave].self, from: data)
+  let place = MapPlace(source: .saved(itemID: "same"), name: "Starbucks", lat: 41.39, lng: 2.17, appleId: "a",
+    city: "Barcelona", category: nil, cuisine: nil, kinds: [])
+  #expect(place.saves(among: saves).map(\.id) == ["same", "legacy"])
+}
+
 @Test func secondarySourceSaveIsReachableAfterVenueMerging() throws {
   let data = Data("""
     [{"_id":"a","_creationTime":0,"status":"ready","placePins":[{"name":"Cafe","lat":1,"lng":1}]},
@@ -119,32 +133,4 @@ import Testing
     """.utf8))
   #expect(GoOutPlace.distinct(mapped, city: "Austin", citySaves: cityRows).map(\.name) == ["Legacy cafe"])
   #expect(GoOutPlace.distinct(mapped, city: "Houston").isEmpty)
-}
-
-private func place(_ name: String, appleId: String? = nil) -> MapPlace {
-  MapPlace(source: .saved(itemID: "pin"), name: name, lat: 0, lng: 0, appleId: appleId, city: "City",
-    category: nil, cuisine: nil, kinds: [])
-}
-
-private func pinned(_ pins: [(name: String, appleId: String?)]) throws -> [LibrarySave] {
-  let rows: [[String: Any]] = pins.enumerated().map { index, pin in
-    var placePin: [String: Any] = ["name": pin.name, "lat": 1, "lng": 1]
-    placePin["appleId"] = pin.appleId
-    return ["_id": "s\(index)", "_creationTime": 0, "status": "ready", "placePins": [placePin]]
-  }
-  return try JSONDecoder().decode([LibrarySave].self, from: JSONSerialization.data(withJSONObject: rows))
-}
-
-@Test func aPlacesSavesKeepEverySaveTheOldNameRuleMatched() throws {
-  let saves = try pinned([("Casa Vicens", nil), ("  casa vicens ", nil), ("CASA VICENS", nil), ("Casa Batlló", nil), ("🌮", nil)])
-  #expect(CityPlace.saves(saves, naming: place("Casa Vicens")).map(\.id) == ["s0", "s1", "s2"])
-  #expect(CityPlace.saves(saves, naming: place("🌮")).map(\.id) == ["s4"])
-}
-
-@Test func aPlacesSavesAlsoMatchAccentsSpacingPunctuationAndAppleIDs() throws {
-  let saves = try pinned([("Café X", nil), ("Joe's  Bar", nil), ("Elsewhere", "apple-1"), ("Cafe Y", nil), ("🍣", nil)])
-  #expect(CityPlace.saves(saves, naming: place("Cafe X")).map(\.id) == ["s0"])
-  #expect(CityPlace.saves(saves, naming: place("Joes Bar")).map(\.id) == ["s1"])
-  #expect(CityPlace.saves(saves, naming: place("Somewhere", appleId: "apple-1")).map(\.id) == ["s2"])
-  #expect(CityPlace.saves(saves, naming: place("🌮")).isEmpty)
 }

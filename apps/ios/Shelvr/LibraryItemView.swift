@@ -116,9 +116,9 @@ struct LibraryItemView: View {
 
   private func metaParts(_ save: LibrarySave, pins: [EditablePlace]) -> [MetaLine.Part] {
     var parts: [MetaLine.Part] = []
-    if let city = save.cities?.first { parts.append(.init(symbol: "mappin", text: city)) }
-    if !pins.isEmpty { parts.append(.init(symbol: "mappin.and.ellipse", text: copy("passport.placesCount", count: pins.count))) }
-    parts.append(.init(symbol: "calendar", text: save.created.formatted(.dateTime.month(.abbreviated).day())))
+    if let city = save.cities?.first { parts.append(.init(icon: .pin, text: city)) }
+    if !pins.isEmpty { parts.append(.init(icon: .system("mappin.and.ellipse"), text: copy("passport.placesCount", count: pins.count))) }
+    parts.append(.init(icon: .system("calendar"), text: save.created.formatted(.dateTime.month(.abbreviated).day())))
     return parts
   }
 
@@ -263,6 +263,7 @@ private struct PlaceRow: View {
   let pin: EditablePlace
   let palette: HomeChromePalette
   @Environment(\.copy) private var copy
+  @State private var mapsUnavailable = false
 
   private var coordinate: CLLocationCoordinate2D? {
     guard let lat = pin.lat, let lng = pin.lng else { return nil }
@@ -279,7 +280,7 @@ private struct PlaceRow: View {
         Button {
           let item = MKMapItem(placemark: MKPlacemark(coordinate: coordinate))
           item.name = pin.name
-          item.openInMaps()
+          mapsUnavailable = !item.openInMaps()
         } label: {
           CoverButton(symbol: "location.fill", fill: AnyShapeStyle(palette.background))
             .frame(minWidth: 44, minHeight: 44)
@@ -292,6 +293,7 @@ private struct PlaceRow: View {
     .padding(10)
     .frame(maxWidth: .infinity, alignment: .leading)
     .pill(palette, radius: 30)
+    .alert(copy("common.unavailable"), isPresented: $mapsUnavailable) { Button(copy("common.close")) {} }
   }
 }
 

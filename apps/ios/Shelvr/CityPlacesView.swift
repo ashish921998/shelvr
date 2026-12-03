@@ -14,7 +14,8 @@ struct CityPageView: View {
   private var palette: HomeChromePalette { HomeChromePalette(scheme, appearance: appearance) }
 
   var body: some View {
-    CityPlacesView(city: city, onRetry: { attempt += 1 }, skeleton: SkeletonCityPlaces(palette: palette)) { pins, meta in
+    CityPlacesView(city: city, onRetry: { attempt += 1 },
+      onOpen: { Analytics.capture("city_opened", ["count": $0]) }, skeleton: SkeletonCityPlaces(palette: palette)) { pins, meta in
       if headerCity != nil || meta != nil {
         VStack(alignment: .leading, spacing: 12) {
           if let headerCity {
@@ -67,6 +68,7 @@ struct CityPlacesView<Header: View>: View {
   let city: String
   var push: ((AppLink) -> Void)?
   var onRetry: () -> Void = {}
+  var onOpen: (_ count: Int) -> Void = { _ in }
   let skeleton: SkeletonCityPlaces
   @ViewBuilder let header: (_ pins: [CityPlace], _ meta: MetaLine?) -> Header
   @Environment(Backend.self) private var backend
@@ -111,7 +113,7 @@ struct CityPlacesView<Header: View>: View {
       do {
         for try await saves in backend.citySaves(city) {
           self.saves = saves
-          if !opened { opened = true; Analytics.capture("city_opened", ["count": saves.count]) }
+          if !opened { opened = true; onOpen(saves.count) }
         }
       } catch { if !Task.isCancelled { failed = true } }
     }
@@ -161,9 +163,9 @@ struct CityPlacesView<Header: View>: View {
   }
 
   private func metaParts(total: Int, visited: Int) -> [MetaLine.Part] {
-    var parts = [MetaLine.Part(symbol: "mappin", text: copy("cityMap.placesFromSaves", count: total))]
+    var parts = [MetaLine.Part(icon: .pin, text: copy("cityMap.placesFromSaves", count: total))]
     if marks != nil, !visitFailure {
-      parts.append(.init(symbol: "checkmark.seal",
+      parts.append(.init(icon: .system("checkmark.seal"),
         text: copy("cityProgress.visited", count: total, ["visited": visited.formatted()])))
     }
     return parts

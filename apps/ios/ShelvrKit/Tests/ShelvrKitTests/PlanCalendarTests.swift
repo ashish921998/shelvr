@@ -15,6 +15,8 @@ private func day(_ key: String) throws -> PlanDay { try #require(PlanDay(key)) }
   #expect(PlanDay("2026-13-01") == nil)
   #expect(PlanDay("soon") == nil)
   #expect(PlanDay("2026-12") == nil)
+  #expect(PlanDay("2026-1-5") == nil)
+  #expect(PlanDay("02026-01-05") == nil)
 }
 
 @Test func aDayKeepsItsKeyAndOrdersByDate() throws {

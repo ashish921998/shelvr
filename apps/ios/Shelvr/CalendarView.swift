@@ -222,6 +222,7 @@ private struct CalendarTripStops: View {
         }
       }
       .task(id: "\(tripDay.trip._id)-\(tripDay.day)") {
+        stops = nil
         do {
           for try await trip in backend.cityTrip(tripDay.trip._id) {
             let index = tripDay.day - 1

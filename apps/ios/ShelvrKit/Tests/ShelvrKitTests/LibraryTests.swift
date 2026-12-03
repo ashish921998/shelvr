@@ -85,6 +85,12 @@ import Testing
   #expect(LibrarySave.ranked(server, for: " ").map(\.id) == server.map(\.id))
 }
 
+@Test func aCityFilterIgnoresCaseAndSpacing() throws {
+  let save = try JSONDecoder().decode(LibrarySave.self, from: Data(#"{"_id":"a","_creationTime":0,"status":"ready","cities":["  New  York "]}"#.utf8))
+  #expect(save.inCity("new york"))
+  #expect(!save.inCity("York"))
+}
+
 @Test func cityPhotosPreferTheSaveThenTheCuratedPhotoAndDeduplicateTheServerFallback() throws {
   let own = URL(string: "https://example.com/save.jpg")!
   let remote = URL(string: "https://example.com/city.jpg")!

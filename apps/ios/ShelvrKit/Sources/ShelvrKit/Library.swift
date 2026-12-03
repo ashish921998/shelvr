@@ -90,7 +90,7 @@ extension LibrarySave {
 
   public static func inCity(_ saves: [Self], _ city: String?) -> [Self] {
     guard let city else { return saves }
-    return saves.filter { $0.cities?.contains(city) == true }
+    return saves.filter { $0.inCity(city) }
   }
 
   public static func ranked(_ saves: [Self], for query: String) -> [Self] {
@@ -101,6 +101,11 @@ extension LibrarySave {
       return title == key ? 0 : title.hasPrefix(key) ? 1 : 2
     }
     return saves.enumerated().sorted { (tier($0.element), $0.offset) < (tier($1.element), $1.offset) }.map(\.element)
+  }
+
+  public func inCity(_ city: String) -> Bool {
+    let key = PassportSection.cityKey(city)
+    return cities?.contains { PassportSection.cityKey($0) == key } == true
   }
 
   private static func searchKey(_ text: String) -> String {
