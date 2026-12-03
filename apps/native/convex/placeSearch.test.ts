@@ -61,6 +61,37 @@ it("finds old saves by city, place, and title beyond the Home page, without retu
   ).toEqual([target]);
 });
 
+it("finds an accented title with or without its accents and keeps the accent on the save", async () => {
+  const backend = newConvexTest();
+  const { t, userId } = await signedInUser(backend);
+  const target = await t.run((ctx) =>
+    ctx.db.insert("items", {
+      userId,
+      type: "link",
+      status: "ready",
+      tags: [],
+      title: "Belém Tower",
+      cities: ["Lisbon"],
+      searchText: "",
+    }),
+  );
+  await backend.mutation(internal.items.backfillPlaceSearch, { cursor: null });
+  await backend.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
+  for (const query of ["Belem", "Belém", "BELEM", "belém tower"]) {
+    const found = await t.query(api.items.searchItems, { query });
+    expect(found.map((item) => [item._id, item.title])).toEqual([
+      [target, "Belém Tower"],
+    ]);
+  }
+  expect(buildSearchText({ title: "Café São Paulo", tags: [] })).toBe(
+    "café são paulo cafe sao",
+  );
+  expect(buildSearchText({ title: "Belém", tags: [] })).toBe("belém belem");
+  for (const title of ["Lisbon", "मुंबई", "がっこう", "서울"]) {
+    expect(buildSearchText({ title, tags: [] })).toBe(title.toLowerCase());
+  }
+});
+
 it("bounds punctuation-separated and URL-like queries to 16 Unicode terms", () => {
   const terms = Array.from({ length: 20 }, (_, i) => `place${i}`);
   for (const separator of ["-", "/", ".", ",", " "]) {

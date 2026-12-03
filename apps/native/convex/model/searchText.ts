@@ -9,7 +9,7 @@ export function searchQueryText(query: string): string {
     .join(" ");
 }
 
-export function buildSearchText(parts: {
+type SearchParts = {
   title?: string;
   description?: string;
   tags: string[];
@@ -19,7 +19,26 @@ export function buildSearchText(parts: {
   cities?: string[];
   places?: string[];
   placePins?: { name: string }[];
-}): string {
+};
+
+export function buildSearchText(parts: SearchParts): string {
+  const text = searchableText(parts);
+  const words =
+    text.normalize("NFC").match(/[\p{Alphabetic}\p{Number}]+/gu) ?? [];
+  const unaccented = new Set(
+    words
+      .map((word) =>
+        word
+          .normalize("NFD")
+          .replace(/(\p{Script=Latin})\p{Mn}+/gu, "$1")
+          .normalize("NFC"),
+      )
+      .filter((word, index) => word !== words[index]),
+  );
+  return unaccented.size === 0 ? text : `${text} ${[...unaccented].join(" ")}`;
+}
+
+export function searchableText(parts: SearchParts): string {
   return [
     parts.title,
     ...(parts.cities ?? []),
