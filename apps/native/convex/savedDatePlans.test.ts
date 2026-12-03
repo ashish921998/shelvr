@@ -1,0 +1,117 @@
+// @vitest-environment edge-runtime
+/// <reference types="vite/client" />
+import { describe, expect, it } from "vitest";
+
+import { api } from "./_generated/api";
+import { newConvexTest, signedInUser } from "./test.setup";
+
+const STOPS = [
+  { name: "Cervejaria", lat: 38.72, lng: -9.14, appleId: "A1", area: "Baixa" },
+  { name: "Bar", lat: 38.721, lng: -9.141 },
+];
+
+async function setup() {
+  const base = newConvexTest();
+  const a = await signedInUser(base, { email: "a@example.com" });
+  const b = await signedInUser(base, { email: "b@example.com" });
+  return { base, a, b };
+}
+
+describe("saved date plans", () => {
+  it("saves, lists and deletes a plan", async () => {
+    const { a } = await setup();
+    const planId = await a.t.mutation(api.savedDatePlans.saveDatePlan, {
+      city: "  Lisbon ",
+      date: "2026-12-05",
+      stops: STOPS,
+    });
+    const listed = await a.t.query(api.savedDatePlans.listDatePlansBetween, {
+      from: "2026-12-01",
+      to: "2026-12-31",
+    });
+    expect(listed).toHaveLength(1);
+    expect(listed[0]).toMatchObject({
+      _id: planId,
+      city: "Lisbon",
+      date: "2026-12-05",
+      stops: STOPS,
+    });
+    await a.t.mutation(api.savedDatePlans.deleteDatePlan, { planId });
+    expect(
+      await a.t.query(api.savedDatePlans.listDatePlansBetween, {
+        from: "2026-12-01",
+        to: "2026-12-31",
+      }),
+    ).toEqual([]);
+  });
+
+  it("keeps another account out of a plan", async () => {
+    const { a, b } = await setup();
+    const planId = await a.t.mutation(api.savedDatePlans.saveDatePlan, {
+      city: "Lisbon",
+      date: "2026-12-05",
+      stops: STOPS,
+    });
+    expect(
+      await b.t.query(api.savedDatePlans.listDatePlansBetween, {
+        from: "2026-12-01",
+        to: "2026-12-31",
+      }),
+    ).toEqual([]);
+    await expect(
+      b.t.mutation(api.savedDatePlans.deleteDatePlan, { planId }),
+    ).rejects.toThrow("Plan not found");
+    expect(
+      await a.t.query(api.savedDatePlans.listDatePlansBetween, {
+        from: "2026-12-01",
+        to: "2026-12-31",
+      }),
+    ).toHaveLength(1);
+  });
+
+  it("lists only the range, sorted by date", async () => {
+    const { a } = await setup();
+    for (const date of [
+      "2026-12-20",
+      "2026-12-05",
+      "2027-01-02",
+      "2026-11-30",
+    ]) {
+      await a.t.mutation(api.savedDatePlans.saveDatePlan, {
+        city: "Lisbon",
+        date,
+        stops: STOPS,
+      });
+    }
+    const listed = await a.t.query(api.savedDatePlans.listDatePlansBetween, {
+      from: "2026-12-01",
+      to: "2026-12-31",
+    });
+    expect(listed.map((plan) => plan.date)).toEqual([
+      "2026-12-05",
+      "2026-12-20",
+    ]);
+  });
+
+  it("rejects bad dates, stops and cities", async () => {
+    const { a } = await setup();
+    const save = (over: Record<string, unknown>) =>
+      a.t.mutation(api.savedDatePlans.saveDatePlan, {
+        city: "Lisbon",
+        date: "2026-12-05",
+        stops: STOPS,
+        ...over,
+      });
+    for (const date of ["2026-02-30", "2026-13-01", "12/05/2026", "2026-1-5"]) {
+      await expect(save({ date })).rejects.toThrow("Date must be YYYY-MM-DD");
+    }
+    await expect(save({ stops: [] })).rejects.toThrow("one to six");
+    await expect(save({ stops: Array(7).fill(STOPS[0]) })).rejects.toThrow(
+      "one to six",
+    );
+    await expect(save({ city: "  " })).rejects.toThrow("City required");
+    await expect(
+      save({ stops: [{ name: "X", lat: 91, lng: 0 }] }),
+    ).rejects.toThrow("Place required");
+  });
+});
