@@ -40,7 +40,7 @@ struct LibraryCitiesView: View {
             }.padding()
           }
         }
-      } else { ProgressView() }
+      } else { SkeletonCityGrid() }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .background(HomeChromePalette(scheme, appearance: appearance).background.ignoresSafeArea())
