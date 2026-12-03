@@ -145,6 +145,7 @@ struct SignedInView: View {
         }
       }
       .navigationTitle(copy(tab == .map ? "navigation.map" : "navigation.library"))
+      .toolbarTitleDisplayMode(.inlineLarge)
       .toolbar(!access.loading && !access.locked && tab == .map ? .hidden : .visible, for: .navigationBar)
       .toolbar {
         ToolbarItem(placement: .topBarTrailing) {
@@ -154,6 +155,7 @@ struct SignedInView: View {
         }
       }
       .navigationDestination(for: AppLink.self) { link in
+        Group {
         if access.loading && PlanRoutes.needsLoadedPlan(link) { loadingPlan }
         else if !access.pro, let placement = PlanRoutes.proPlacement(link) { ProActionGateView(placement: placement).id(link) }
         else if access.locked && !PlanRoutes.allowedWithoutPersonalAccess(link) { PlanGateView() }
@@ -280,6 +282,8 @@ struct SignedInView: View {
         case "plan-gate", "paywall": PlanGateView()
         default: ShellDestination(link: link)
         } }
+        }
+        .toolbarTitleDisplayMode(.large)
       }
     }
     .modifier(CancelSurveyCard(home: tab == .library && path.isEmpty))
