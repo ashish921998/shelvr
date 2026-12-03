@@ -65,7 +65,7 @@ struct CityPlacesView: View {
               description: Text(copy("cityMap.noPlacesLeftBody", ["city": city])))
           }
         }
-      } else { ProgressView() }
+      } else { SkeletonCityPlaces() }
     }
     .navigationTitle(city)
     .socialOperation(operation, failure: copy("errors.tryAgain"), close: copy("common.close"))
