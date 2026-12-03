@@ -210,10 +210,6 @@ struct SavedPlacesMap: View {
       Text(city).font(.headline.bold())
         .lineLimit(1).minimumScaleFactor(0.6)
         .layoutPriority(1)
-      if let countLabel {
-        Label(countLabel, systemImage: "mappin")
-          .font(.footnote.weight(.semibold)).foregroundStyle(palette.muted).lineLimit(1)
-      }
       if showsMenu {
         Image(systemName: "chevron.down").font(.system(size: 12, weight: .semibold))
           .foregroundStyle(palette.muted).accessibilityHidden(true)
