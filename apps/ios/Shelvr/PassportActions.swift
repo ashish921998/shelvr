@@ -16,7 +16,6 @@ struct PassportActions: View {
   @State private var subscriptions = 0
   @State private var retryOperation: (@MainActor () async throws -> Void)?
 
-
   var body: some View {
     Menu {
       Button(copy("cityStamps.add")) { showCities = true }.disabled(cities == nil)

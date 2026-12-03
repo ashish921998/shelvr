@@ -27,7 +27,6 @@ struct LibraryView: View {
     return cursors
   }
 
-
   var body: some View {
     List { libraryRows }
     .scrollContentBackground(.hidden)

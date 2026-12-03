@@ -10,21 +10,22 @@ struct CityPageView: View {
   @State private var selected: CityPlace?
   @State private var attempt = 0
 
-
   var body: some View {
+    let photoCity = headerCity
+    let picked = selected
     CityPlacesView(city: city, onRetry: { attempt += 1 },
       onOpen: { Analytics.capture("city_opened", ["count": $0]) }, skeleton: SkeletonCityPlaces(palette: palette)) { pins, meta in
-      if headerCity != nil || meta != nil {
+      if photoCity != nil || meta != nil {
         VStack(alignment: .leading, spacing: 12) {
-          if let headerCity {
-            LibraryCityPhoto(city: headerCity, height: 200)
+          if let photoCity {
+            LibraryCityPhoto(city: photoCity, height: 200)
               .background(palette.frame)
               .clipShape(.rect(cornerRadius: 24, style: .continuous))
               .accessibilityHidden(true)
           }
           if let meta {
             meta
-            mapCard(pins)
+            mapCard(pins, picked)
           }
         }
         .padding(.top, 6)
@@ -40,7 +41,7 @@ struct CityPageView: View {
     }
   }
 
-  @ViewBuilder private func mapCard(_ pins: [CityPlace]) -> some View {
+  @ViewBuilder private func mapCard(_ pins: [CityPlace], _ selected: CityPlace?) -> some View {
     Map(selection: $selected) {
       ForEach(pins) { pin in
         Marker(pin.name, coordinate: .init(latitude: pin.lat, longitude: pin.lng)).tag(pin)
@@ -79,7 +80,6 @@ struct CityPlacesView<Header: View>: View {
   @State private var attempt = 0
   @State private var failed = false
   @State private var opened = false
-
 
   var body: some View {
     VStack(spacing: 0) {
