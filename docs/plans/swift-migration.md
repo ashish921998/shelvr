@@ -65,8 +65,9 @@ search ranking. Showing partial Discover coverage also remains a follow-up.
 - **Retiring the Expo client on iOS.** The Expo client stays as the Android app, so
   `apps/native/src`, the Expo config, the OTA workflows and the fingerprint tools stay. Once the
   Swift app is live, only the iOS release path for the Expo build stops. A feature that ships
-  in Swift also needs an Expo port for Android. In the same change, narrow the OTA verify and
-  publish in `release.yml` to `--platform android` and retire the `production.ios` entry in
+  in Swift also needs an Expo port for Android. In the same change, drop the `ios` and `all`
+  build options from `release.yml`, narrow its OTA verify and publish to `--platform android`,
+  and retire the `production.ios` entry in
   `apps/native/released-builds.json`. Otherwise the first Android change that moves the native
   fingerprint blocks every production OTA until a new iOS Expo store build, and Expo installs on
   iOS 16.4 through 17 keep whatever bundle they last received.
