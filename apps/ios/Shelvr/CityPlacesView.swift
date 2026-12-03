@@ -35,7 +35,7 @@ struct CityPageView: View {
       do {
         for try await cities in backend.libraryCities() {
           try Task.checkCancellation()
-          headerCity = cities.first { $0.city == city }
+          headerCity = cities.first { PassportSection.cityKey($0.city) == PassportSection.cityKey(city) }
         }
       } catch { if !Task.isCancelled { headerCity = nil } }
     }
