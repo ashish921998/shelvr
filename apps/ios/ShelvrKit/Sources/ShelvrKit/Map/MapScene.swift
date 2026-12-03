@@ -23,6 +23,7 @@ public struct MapScene {
   public let filters: MapFilters
   public let visible: [MapPlace]
   public let chips: [PlaceKind]
+  public let chipCounts: [PlaceKind: Int]
   public let visited: Set<String>
   public let opening: [MapPlace]?
 
@@ -47,6 +48,9 @@ public struct MapScene {
     self.visited = visited
     self.visible = visible
     self.chips = Self.filterKinds(matching, selected: effective.kinds)
+    self.chipCounts = matching.reduce(into: [:]) { counts, place in
+      for kind in Set(place.kinds) { counts[kind, default: 0] += 1 }
+    }
     self.opening = saved.flatMap { saved in
       if effective.isActive { return visible.isEmpty ? nil : visible }
       return Self.busiestCity(in: saved.isEmpty ? discover : saved)

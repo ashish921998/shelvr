@@ -14,6 +14,7 @@ import {
 } from "./model/itemFields";
 import {
   isRemovedSuggestion,
+  removalsForSave,
   removalsSince,
   visibleSave,
 } from "./model/placeRemovals";
@@ -236,10 +237,7 @@ export const savePlaces = authedMutation({
   handler: async (ctx, args) => {
     const item = await ctx.db.get(args.itemId);
     if (!item || item.userId !== ctx.userId) throw new Error("Save not found");
-    const removals = await ctx.db
-      .query("placeRemovals")
-      .withIndex("by_user", (q) => q.eq("userId", ctx.userId))
-      .collect();
+    const removals = await removalsForSave(ctx, item);
     const visible = await visibleSave(ctx, item, removals);
     const current = currentPlaces(visible);
     if (item.status !== "ready" || JSON.stringify(current) !== args.version)

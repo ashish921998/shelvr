@@ -312,6 +312,44 @@ describe("place corrections", () => {
     );
     expect(rows).toHaveLength(1);
   });
+  it("hides a place in the editor only for the owner's removals made after the save", async () => {
+    const { base, t, userId, itemId } = await setup();
+    const insertSave = (owner: string) =>
+      base.run((ctx) =>
+        ctx.db.insert("items", {
+          userId: owner,
+          type: "link",
+          status: "ready",
+          title: "Saved places",
+          tags: [],
+          cities: ["Lisbon"],
+          places: [original.name],
+          placePins: [original],
+          searchText: "old branch lisbon",
+        }),
+      );
+    const removeFrom = (caller: typeof t, id: typeof itemId) =>
+      caller.mutation(api.placeRemovals.removePlace, {
+        itemId: id,
+        name: original.name,
+        lat: original.lat,
+        lng: original.lng,
+      });
+    const editor = async (id: typeof itemId) =>
+      (await t.query(api.placeCorrections.getPlaces, { itemId: id }))?.places;
+
+    const other = await signedInUser(base, { pro: true });
+    await removeFrom(other.t, await insertSave(other.userId));
+    expect(await editor(itemId)).toEqual([original]);
+
+    await removeFrom(t, itemId);
+    const newer = await insertSave(userId);
+    expect(await editor(itemId)).toEqual([]);
+    expect(await editor(newer)).toEqual([original]);
+
+    await removeFrom(t, newer);
+    expect(await editor(newer)).toEqual([]);
+  });
   it("requires ownership and Pro for changes and search", async () => {
     const { base, t, itemId, data } = await setup(false);
     const other = await signedInUser(base, { pro: true });

@@ -24,6 +24,7 @@ struct RootView: View {
     .background(appearance == "neutralDark" ? Color(red: 17/255, green: 20/255, blue: 23/255) : Color(.background))
     .preferredColorScheme(appearance == "system" ? nil : appearance == "light" ? .light : .dark)
     .foregroundStyle(Color(.foreground))
+    .fontDesign(.rounded)
     .onChange(of: SiriNavigation.shared.pendingLibrary, initial: true) { _, request in
       if let request, let link = SiriNavigation.shared.consume(request) { route(link) }
     }

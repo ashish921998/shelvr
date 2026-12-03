@@ -40,7 +40,7 @@ public struct CityVotes: Decodable, Sendable {
 
 extension Backend {
   public func cityVotes(_ city: String) -> some AsyncSequence<CityVotes?, any Error> {
-    client.subscribe(to: "planShares:cityPlanVotes", with: ["city": city], yielding: CityVotes?.self).values
+    client.resubscribing(to: "planShares:cityPlanVotes", with: ["city": city], yielding: CityVotes?.self).values
   }
 
   public func shareCityPlaces(city: String, selected: [CityPlace]) async throws -> String {
