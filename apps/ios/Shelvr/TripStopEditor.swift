@@ -26,7 +26,7 @@ struct TripStopEditor: View {
         if !TripEdit.validTime(time) { Text(copy("tripPlanner.stopTimeInvalid")) }
         TextField(copy("tripPlanner.stopNote"), text: $note, axis: .vertical)
         if failed { Text(copy("tripPlanner.editFailed")) }
-      }.navigationTitle(stop.name)
+      }.navigationTitle(stop.name).toolbarTitleDisplayMode(.inlineLarge)
       .toolbar {
         ToolbarItem(placement: .cancellationAction) { Button(copy("common.cancel")) { dismiss() } }
         ToolbarItem(placement: .confirmationAction) {

@@ -73,7 +73,7 @@ struct CityDateView: View {
             }
           } else { ProgressView() }
         }
-        .navigationTitle(copy("datePlan.pickFirst"))
+        .navigationTitle(copy("datePlan.pickFirst")).toolbarTitleDisplayMode(.inlineLarge)
         .toolbar { Button(copy("common.cancel")) { picking = false } }
         .task(id: loadAttempt) {
           anchorFailed = false

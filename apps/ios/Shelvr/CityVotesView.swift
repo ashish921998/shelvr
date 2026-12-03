@@ -81,7 +81,7 @@ struct CityVotesView: View {
           }
           if !message.isEmpty { Text(message) }
         }.disabled(busy)
-        .navigationTitle(copy("plan.ask"))
+        .navigationTitle(copy("plan.ask")).toolbarTitleDisplayMode(.inlineLarge)
         .toolbar { Button(copy("common.done")) { presenting = false } }
         .interactiveDismissDisabled(busy)
       }

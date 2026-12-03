@@ -68,6 +68,7 @@ struct InviteEntryView: View {
           } else { FriendPassportView(token: invite.token, requestComparison: { choose(invite) }) }
         }
         .disabled(preparing)
+        .toolbarTitleDisplayMode(.inlineLarge)
         .sheet(item: $naming, onDismiss: {
           guard let offer = approvedName else { return }
           approvedName = nil
