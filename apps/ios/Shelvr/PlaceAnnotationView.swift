@@ -246,7 +246,7 @@ final class PlaceAnnotationView: MKAnnotationView {
       let side: CGFloat = 52
       let width: CGFloat = 84
       nameLabel.numberOfLines = 2
-      nameLabel.font = scaledFont("Satoshi-Bold", 11, maximum: 16)
+      nameLabel.font = scaledFont(.bold, 11, maximum: 16)
       nameLabel.text = title
       let labelHeight = ceil(nameLabel.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height)
       bounds.size = CGSize(width: width, height: side + 6 + labelHeight)
@@ -290,9 +290,9 @@ final class PlaceAnnotationView: MKAnnotationView {
     accessibilityValue = status
   }
 
-  private func scaledFont(_ name: String, _ size: CGFloat, maximum: CGFloat) -> UIFont {
+  private func scaledFont(_ weight: UIFont.Weight, _ size: CGFloat, maximum: CGFloat) -> UIFont {
     UIFontMetrics(forTextStyle: .caption2).scaledFont(
-      for: UIFont(name: name, size: size) ?? .systemFont(ofSize: size, weight: .semibold),
+      for: .rounded(size: size, weight: weight),
       maximumPointSize: maximum, compatibleWith: traitCollection)
   }
 
@@ -302,10 +302,10 @@ final class PlaceAnnotationView: MKAnnotationView {
     collisionMode = .circle
     let side: CGFloat = 52
     let width: CGFloat = 92
-    nameLabel.font = scaledFont("Satoshi-Bold", 11, maximum: 16)
+    nameLabel.font = scaledFont(.bold, 11, maximum: 16)
     let text = NSMutableAttributedString(string: title, attributes: [.font: nameLabel.font as Any, .foregroundColor: Self.ink])
     text.append(NSAttributedString(string: "\n" + more, attributes: [
-      .font: scaledFont("Satoshi-Regular", 10, maximum: 15),
+      .font: scaledFont(.regular, 10, maximum: 15),
       .foregroundColor: Self.ink.withAlphaComponent(0.6)
     ]))
     nameLabel.numberOfLines = 3

@@ -28,6 +28,11 @@ extension UIFont {
     let base = UIFont.preferredFont(forTextStyle: style).fontDescriptor
     return UIFont(descriptor: base.withDesign(.rounded)?.withSymbolicTraits(traits) ?? base, size: 0)
   }
+
+  static func rounded(size: CGFloat, weight: UIFont.Weight) -> UIFont {
+    let base = UIFont.systemFont(ofSize: size, weight: weight)
+    return base.fontDescriptor.withDesign(.rounded).map { UIFont(descriptor: $0, size: size) } ?? base
+  }
 }
 
 extension View {
