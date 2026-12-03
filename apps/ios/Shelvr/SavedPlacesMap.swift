@@ -523,13 +523,15 @@ struct SavedPlacesMap: View {
     .padding(.horizontal, 8).padding(.vertical, 4)
     .frame(minHeight: 30)
     .background {
-      Capsule().fill(selected ? palette.surface : palette.frame)
-      if selected { Capsule().fill(Color("AccentColor").opacity(0.24)) }
+      if selected {
+        Capsule().fill(palette.surface)
+        Capsule().fill(Color("AccentColor").opacity(0.24))
+      }
     }
     .overlay {
       if selected { Capsule().strokeBorder(palette.primaryText, lineWidth: 1.25) }
     }
-    .shadow(color: palette.shadow.opacity(selected ? 0.14 : 0.20), radius: 3, y: 2)
+    .mapChrome(Capsule(), palette: palette, solid: selected)
     .frame(minHeight: 44).contentShape(Rectangle())
   }
 
@@ -597,8 +599,8 @@ extension MapPlace {
 
 private extension View {
   @ViewBuilder
-  func mapChrome(_ shape: some Shape, palette: HomeChromePalette) -> some View {
-    if #available(iOS 26, *) { glassEffect(.regular.interactive(), in: shape) }
+  func mapChrome(_ shape: some Shape, palette: HomeChromePalette, solid: Bool = false) -> some View {
+    if #available(iOS 26, *), !solid { glassEffect(.regular.interactive(), in: shape) }
     else { background(palette.frame, in: shape).shadow(color: palette.shadow.opacity(0.20), radius: 3, y: 2) }
   }
 }
