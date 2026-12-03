@@ -80,36 +80,32 @@ struct MapPlaceSheet: View {
   }
 
   private func hero(_ palette: HomeChromePalette) -> some View {
-    let shape = RoundedRectangle(cornerRadius: 44, style: .continuous)
-    return ZStack(alignment: .top) {
-      Color.clear.frame(height: 360).frame(maxWidth: .infinity)
-        .overlay {
-          if let photoURL {
-            AsyncImage(url: photoURL) { $0.resizable().scaledToFill() } placeholder: { kindColor }
-          } else { kindColor }
+    AsyncImage(url: photoURL) { phase in
+      ZStack(alignment: .top) {
+        CoverWash(height: 360, opacity: 0.55, fade: [.black, .black.opacity(0.7), .clear]) {
+          Color.clear.overlay { photo(phase) }.clipped()
         }
-        .clipped()
-      .blur(radius: 40).opacity(0.55)
-      .mask(LinearGradient(colors: [.black, .black.opacity(0.7), .clear], startPoint: .top, endPoint: .bottom))
-      .accessibilityHidden(true)
-      Group {
-        if let photoURL {
-          AsyncImage(url: photoURL) { $0.resizable().scaledToFill() } placeholder: { kindColor }
-        } else {
-          ZStack {
-            kindColor
-            if let emoji = place.emoji { Text(emoji).font(.system(size: 96)) }
-            else { Image(systemName: "mappin").font(.system(size: 64, weight: .semibold)).foregroundStyle(.white) }
-          }
+        Group {
+          if photoURL == nil {
+            ZStack {
+              kindColor
+              if let emoji = place.emoji { Text(emoji).font(.system(size: 96)) }
+              else { Image(systemName: "mappin").font(.system(size: 64, weight: .semibold)).foregroundStyle(.white) }
+            }
+          } else { photo(phase) }
         }
+        .frame(width: 220, height: 220)
+        .clipShape(RoundedRectangle(cornerRadius: 44, style: .continuous))
+        .shadow(color: palette.shadow.opacity(0.18), radius: 12, y: 6)
+        .padding(.top, 72)
+        .accessibilityHidden(true)
       }
-      .frame(width: 220, height: 220)
-      .clipShape(shape)
-      .shadow(color: palette.shadow.opacity(0.18), radius: 12, y: 6)
-      .padding(.top, 72)
-      .accessibilityHidden(true)
+      .frame(height: 300, alignment: .top)
     }
-    .frame(height: 300, alignment: .top)
+  }
+
+  @ViewBuilder private func photo(_ phase: AsyncImagePhase) -> some View {
+    if let image = phase.image { image.resizable().scaledToFill() } else { kindColor }
   }
 
   private func topButtons(_ palette: HomeChromePalette) -> some View {
@@ -119,7 +115,7 @@ struct MapPlaceSheet: View {
       Menu {
         Button { requestMaps(directions: false) } label: { Label(copy("plan.openMaps"), systemImage: "map") }
       } label: {
-        circleLabel("ellipsis")
+        CoverButton(symbol: "ellipsis", size: 44, font: .subheadline.weight(.semibold))
       }
       .accessibilityLabel(copy("plan.openMaps"))
     }
@@ -128,15 +124,7 @@ struct MapPlaceSheet: View {
   }
 
   private func topButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
-    Button(action: action) { circleLabel(symbol) }.accessibilityLabel(label)
-  }
-
-  private func circleLabel(_ symbol: String) -> some View {
-    Image(systemName: symbol)
-      .font(.subheadline.weight(.semibold))
-      .frame(width: 44, height: 44)
-      .background(.ultraThinMaterial, in: Circle())
-      .contentShape(Circle())
+    Button(action: action) { CoverButton(symbol: symbol, size: 44, font: .subheadline.weight(.semibold)) }.accessibilityLabel(label)
   }
 
   private func titleBlock(_ palette: HomeChromePalette, address: String?, hours: PlaceDayHours.Display?) -> some View {

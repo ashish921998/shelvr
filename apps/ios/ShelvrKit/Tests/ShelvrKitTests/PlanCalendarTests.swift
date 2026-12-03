@@ -2,42 +2,84 @@ import Foundation
 import Testing
 @testable import ShelvrKit
 
-@Test func weeksRunMondayToSundayAcrossMonthAndYearEnds() {
-  #expect(PlanCalendar.week(containing: "2026-12-03") == ["2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05", "2026-12-06"])
-  #expect(PlanCalendar.week(containing: "2027-01-03") == ["2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02", "2027-01-03"])
-  #expect(PlanCalendar.week(containing: "2026-11-30").first == "2026-11-30")
+private func day(_ key: String) throws -> PlanDay { try #require(PlanDay(key)) }
+
+@Test func weeksRunMondayToSundayAcrossMonthAndYearEnds() throws {
+  #expect(try day("2026-12-03").week.map(\.key) == ["2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05", "2026-12-06"])
+  #expect(try day("2027-01-03").week.map(\.key) == ["2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02", "2027-01-03"])
+  #expect(try day("2026-11-30").week.first?.key == "2026-11-30")
 }
 
 @Test func invalidDayKeysAreRejected() {
-  #expect(PlanCalendar.date("2026-02-30") == nil)
-  #expect(PlanCalendar.date("2026-13-01") == nil)
-  #expect(PlanCalendar.date("soon") == nil)
-  #expect(PlanCalendar.date("2026-1-5") == nil)
-  #expect(PlanCalendar.date("02026-01-05") == nil)
-  #expect(PlanCalendar.week(containing: "2026-02-30").isEmpty)
+  #expect(PlanDay("2026-02-30") == nil)
+  #expect(PlanDay("2026-13-01") == nil)
+  #expect(PlanDay("soon") == nil)
+  #expect(PlanDay("2026-12") == nil)
+  #expect(PlanDay("2026-1-5") == nil)
+  #expect(PlanDay("02026-01-05") == nil)
+}
+
+@Test func aDayKeepsItsKeyAndOrdersByDate() throws {
+  #expect(try day("2026-12-03").key == "2026-12-03")
+  #expect(try day("2026-12-31").adding(1).key == "2027-01-01")
+  #expect(try day("2027-03-01").adding(-1).key == "2027-02-28")
+  #expect(try day("2026-12-03") < day("2026-12-04"))
+  #expect(try day("2026-12-05").days(since: day("2026-11-29")) == 6)
 }
 
 @Test func theTripQueryReachesBackFarEnoughForTheLongestTrip() throws {
-  let week = PlanCalendar.week(containing: "2026-12-03")
+  let week = try day("2026-12-03").week
   let range = try #require(PlanCalendar.tripRange(for: week))
-  #expect(range.from == "2026-11-16")
-  #expect(range.to == "2026-12-06")
-  let longest = CalendarTrip(_id: "t", name: nil, city: "Rome", startDate: range.from, dayCount: PlanCalendar.longestTrip)
+  #expect(range.from.key == "2026-11-16")
+  #expect(range.to.key == "2026-12-06")
+  let longest = CalendarTrip(_id: "t", name: nil, city: "Rome", startDate: range.from.key, dayCount: PlanCalendar.longestTrip)
   #expect(PlanCalendar.trips(on: week[0], in: [longest]).map(\.day) == [PlanCalendar.longestTrip])
 }
 
-@Test func aTripCoversItsDaysOnlyAndNumbersThemFromOne() {
+@Test func aTripCoversItsDaysOnlyAndNumbersThemFromOne() throws {
   let lisbon = CalendarTrip(_id: "a", name: "Lisbon", city: "Lisbon", startDate: "2026-11-29", dayCount: 3)
   let undated = CalendarTrip(_id: "b", name: nil, city: "Rome", startDate: nil, dayCount: 2)
   let trips = [lisbon, undated]
-  #expect(PlanCalendar.trips(on: "2026-11-28", in: trips).isEmpty)
-  #expect(PlanCalendar.trips(on: "2026-11-29", in: trips) == [CalendarTripDay(trip: lisbon, day: 1)])
-  #expect(PlanCalendar.trips(on: "2026-12-01", in: trips) == [CalendarTripDay(trip: lisbon, day: 3)])
-  #expect(PlanCalendar.trips(on: "2026-12-02", in: trips).isEmpty)
+  #expect(PlanCalendar.trips(on: try day("2026-11-28"), in: trips).isEmpty)
+  #expect(PlanCalendar.trips(on: try day("2026-11-29"), in: trips) == [CalendarTripDay(trip: lisbon, day: 1)])
+  #expect(PlanCalendar.trips(on: try day("2026-12-01"), in: trips) == [CalendarTripDay(trip: lisbon, day: 3)])
+  #expect(PlanCalendar.trips(on: try day("2026-12-02"), in: trips).isEmpty)
 }
 
-@Test func dayKeysFollowTheGivenCalendarsTimeZone() throws {
+@Test func todayFollowsTheGivenTimeZone() throws {
   let tokyo = try #require(TimeZone(identifier: "Asia/Tokyo"))
+  let losAngeles = try #require(TimeZone(identifier: "America/Los_Angeles"))
   let lateUTC = try #require(ISO8601DateFormatter().date(from: "2026-12-03T20:00:00Z"))
-  #expect(PlanCalendar.key(lateUTC, timeZone: tokyo) == "2026-12-04")
+  #expect(PlanDay.today(timeZone: tokyo, now: lateUTC).key == "2026-12-04")
+  #expect(PlanDay.today(timeZone: losAngeles, now: lateUTC).key == "2026-12-03")
+  #expect(PlanDay.today(timeZone: tokyo, now: lateUTC) == (try day("2026-12-04")))
+  let santiago = try #require(TimeZone(identifier: "America/Santiago"))
+  let springForward = try #require(ISO8601DateFormatter().date(from: "2026-09-06T12:00:00Z"))
+  #expect(PlanDay.today(timeZone: santiago, now: springForward) == (try day("2026-09-06")))
+}
+
+private func plan(_ id: String, on date: String, stops: [(Double, Double)]) -> SavedDatePlan {
+  SavedDatePlan(_id: id, city: "Barcelona", date: date, stops: stops.map { .init(name: "Stop", lat: $0.0, lng: $0.1, area: nil) })
+}
+
+private func stop(_ lat: Double, _ lng: Double) -> EveningStop {
+  EveningStop(slot: "first", source: "saved", itemId: nil, name: "Other name", lat: lat, lng: lng, appleId: nil, area: nil, why: nil)
+}
+
+@Test func anAgendaHoldsTheDaysTripsAndPlansOnly() throws {
+  let lisbon = CalendarTrip(_id: "a", name: "Lisbon", city: "Lisbon", startDate: "2026-12-04", dayCount: 2)
+  let plans = [plan("p1", on: "2026-12-05", stops: []), plan("p2", on: "2026-12-06", stops: [])]
+  let saturday = PlanCalendar.agenda(for: try day("2026-12-05"), trips: [lisbon], plans: plans)
+  #expect(saturday.trips == [CalendarTripDay(trip: lisbon, day: 2)])
+  #expect(saturday.plans.map(\.id) == ["p1"])
+  #expect(!saturday.isEmpty)
+  #expect(PlanCalendar.agenda(for: try day("2026-12-07"), trips: [lisbon], plans: plans).isEmpty)
+}
+
+@Test func aSavedPlanMatchesAnEveningByItsStopsPlaces() {
+  let saved = plan("p", on: "2026-12-05", stops: [(41.39, 2.17), (41.40, 2.18)])
+  #expect(saved.matches([stop(41.39, 2.17), stop(41.40, 2.18)]))
+  #expect(!saved.matches([stop(41.40, 2.18), stop(41.39, 2.17)]))
+  #expect(!saved.matches([stop(41.39, 2.17), stop(41.41, 2.18)]))
+  #expect(!saved.matches([stop(41.39, 2.17)]))
 }

@@ -5,7 +5,7 @@ import SwiftUI
 
 struct SavedPlacesMap: View {
   let open: (String) -> Void
-  var push: (AppLink) -> Void = { _ in }
+  let push: (AppLink) -> Void
   @Binding var cityInView: String?
   var barHeight: CGFloat = 0
   let searchFocusChanged: (Bool) -> Void
@@ -617,18 +617,18 @@ private extension View {
 private struct CityListSheet: View {
   let city: String
   let push: (AppLink) -> Void
-  @State private var path: [AppLink] = []
+  @Environment(\.colorScheme) private var scheme
+  @AppStorage("swift.appearance") private var appearance = "system"
 
   var body: some View {
-    NavigationStack(path: $path) {
-      CityPlacesView(city: city, inSheet: true).toolbar(.hidden, for: .navigationBar)
-        .navigationDestination(for: AppLink.self) { _ in Color.clear }
+    let palette = HomeChromePalette(scheme, appearance: appearance)
+    VStack(alignment: .leading, spacing: 0) {
+      Text(city).displayFont(30, relativeTo: .title).accessibilityAddTraits(.isHeader)
+        .padding(.horizontal, 20).padding(.top, 20)
+      CityPlacesView(city: city, push: push, skeleton: SkeletonCityPlaces(palette: palette, showsMedia: false)) { _, meta in meta }
     }
-    .onChange(of: path) { _, next in
-      guard let link = next.last else { return }
-      path = []
-      push(link)
-    }
+    .foregroundStyle(palette.foreground)
+    .background(palette.background.ignoresSafeArea())
     .presentationDetents([.medium, .large])
     .presentationBackgroundInteraction(.enabled(upThrough: .medium))
     .presentationDragIndicator(.visible)

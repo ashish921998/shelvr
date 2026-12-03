@@ -1,4 +1,3 @@
-import ImageIO
 import MapKit
 import ShelvrKit
 
@@ -9,14 +8,11 @@ final class PlaceAnnotationView: MKAnnotationView {
   private static let discoverPaper = UIColor(red: 245/255, green: 248/255, blue: 247/255, alpha: 1)
   private static let discoverRim = UIColor(red: 125/255, green: 147/255, blue: 140/255, alpha: 1)
 
-  private static let photos = NSCache<NSURL, UIImage>()
   private let photo = UIImageView()
   private let categoryDot = UIView()
   private let nameLabel = UILabel()
-  private var photoURL: URL?
-  private var photoTask: URLSessionDataTask?
-  private var lookID: String?
-  private var lookTask: Task<Void, Never>?
+  private var photoID: String?
+  private var photoTask: Task<Void, Never>?
   var photoSizeChanged: (() -> Void)?
 
   private let rearDot = UIView()
@@ -103,104 +99,73 @@ final class PlaceAnnotationView: MKAnnotationView {
 
   override func prepareForReuse() {
     super.prepareForReuse()
-    setPhotoURL(nil)
-    lookTask?.cancel()
-    lookTask = nil
-    lookID = nil
-    photo.image = nil
+    syncPhoto(nil)
     photo.isHidden = true
     photoSizeChanged = nil
   }
 
-  private func setPhotoURL(_ url: URL?) {
-    guard photoURL != url else { return }
-    photoTask?.cancel()
-    photoTask = nil
-    photoURL = url
-    photo.image = nil
-    photo.isHidden = true
-    categoryDot.isHidden = true
-    nameLabel.isHidden = true
-    centerOffset = .zero
-    guard let url else { return }
-    if let cached = Self.photos.object(forKey: url as NSURL) {
-      photo.image = cached
-      return
-    }
-    photoTask = URLSession.shared.dataTask(with: url) { [weak self] data, response, error in
-      guard error == nil, let response = response as? HTTPURLResponse, (200..<300).contains(response.statusCode),
-        let data, let source = CGImageSourceCreateWithData(data as CFData, nil) else { return }
-      let options: [CFString: Any] = [
-        kCGImageSourceCreateThumbnailFromImageAlways: true,
-        kCGImageSourceCreateThumbnailWithTransform: true,
-        kCGImageSourceShouldCacheImmediately: true,
-        kCGImageSourceThumbnailMaxPixelSize: 120
-      ]
-      guard let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return }
-      DispatchQueue.main.async {
-        guard let self, self.photoURL == url, self.wantedPhotoURL == url else { return }
-        let image = UIImage(cgImage: thumbnail)
-        Self.photos.setObject(image, forKey: url as NSURL)
-        self.photo.image = image
-        self.updatePresentation()
-        self.photoSizeChanged?()
-      }
-    }
-    photoTask?.resume()
+  private enum Face {
+    case place(MapCanvas.Pin)
+    case cluster(MKClusterAnnotation)
+    case stack(MKClusterAnnotation, front: MapCanvas.Pin)
   }
 
-  private static func stackFront(_ cluster: MKClusterAnnotation) -> MapCanvas.Pin? {
-    cluster.memberAnnotations.compactMap { $0 as? MapCanvas.Pin }.filter { $0.photoURL != nil }.min {
-      $0.place.isSaved == $1.place.isSaved ? $0.place.id < $1.place.id : $0.place.isSaved
-    }
+  private static func placeOrder(_ first: MapPlace, _ second: MapPlace) -> Bool {
+    first.isSaved == second.isSaved ? first.id < second.id : first.isSaved
   }
 
-  private var wantedPhotoURL: URL? {
+  private var photoPin: MapCanvas.Pin? {
     if compact { return nil }
-    if let pin = annotation as? MapCanvas.Pin { return pin.photoURL }
-    if let cluster = annotation as? MKClusterAnnotation { return Self.stackFront(cluster)?.photoURL }
-    return nil
-  }
-
-  private var lookTarget: MapCanvas.Pin? {
-    if compact || wantedPhotoURL != nil { return nil }
     if let pin = annotation as? MapCanvas.Pin { return pin }
     guard let cluster = annotation as? MKClusterAnnotation else { return nil }
-    return cluster.memberAnnotations.compactMap { $0 as? MapCanvas.Pin }.min {
-      $0.place.isSaved == $1.place.isSaved ? $0.place.id < $1.place.id : $0.place.isSaved
-    }
+    let members = cluster.memberAnnotations.compactMap { $0 as? MapCanvas.Pin }
+    return members.filter { $0.photoURL != nil }.min { Self.placeOrder($0.place, $1.place) }
+      ?? members.min { Self.placeOrder($0.place, $1.place) }
   }
 
-  private func syncLookAround() {
-    let target = lookTarget
-    guard target?.place.id != lookID else { return }
-    lookTask?.cancel()
-    lookTask = nil
-    if lookID != nil, photoURL == nil {
-      photo.image = nil
-      photo.isHidden = true
-    }
-    lookID = target?.place.id
-    guard let place = target?.place else { return }
-    if let image = PlacePhotos.shared.cached(place) {
-      photo.image = image
-      return
-    }
-    lookTask = Task { [weak self] in
-      let image = await PlacePhotos.shared.photo(for: place)
-      guard let self, !Task.isCancelled, let image, self.lookID == place.id else { return }
+  private var face: Face? {
+    if let pin = annotation as? MapCanvas.Pin { return .place(pin) }
+    guard let cluster = annotation as? MKClusterAnnotation else { return nil }
+    if photo.image != nil, let front = photoPin { return .stack(cluster, front: front) }
+    return .cluster(cluster)
+  }
+
+  private func syncPhoto(_ pin: MapCanvas.Pin?) {
+    let source = pin.map { pin in pin.photoURL.map(PlacePhotos.Source.url) ?? .lookAround(pin.place) }
+    guard source?.id != photoID else { return }
+    photoTask?.cancel()
+    photoTask = nil
+    photoID = source?.id
+    photo.image = source.flatMap(PlacePhotos.shared.cached)
+    guard let source, photo.image == nil else { return }
+    photoTask = Task { [weak self] in
+      let image = await PlacePhotos.shared.photo(for: source)
+      guard let self, !Task.isCancelled, let image, self.photoID == source.id else { return }
       self.photo.image = image
       self.updatePresentation()
       self.photoSizeChanged?()
     }
   }
 
+  private func resetFace() {
+    centerOffset = .zero
+    rearDot.isHidden = true
+    rearDot.transform = .identity
+    photo.isHidden = true
+    nameLabel.isHidden = true
+    categoryDot.isHidden = true
+    glyph.isHidden = true
+    symbol.isHidden = true
+    check.isHidden = true
+  }
+
   private func updatePresentation() {
     guard let copy else { return }
-    let pin = annotation as? MapCanvas.Pin
-    setPhotoURL(wantedPhotoURL)
-    syncLookAround()
-    if let pin {
+    syncPhoto(photoPin)
+    guard let face else { return }
+    resetFace()
+    switch face {
+    case .place(let pin):
       let kind = MapPinPalette.primaryKind(for: pin.place)
       let source = copy(pin.place.isSaved ? "share.savedFragment" : "tripPlanner.badgeSuggested")
       let category = kind.map { copy($0.labelKey) }
@@ -208,21 +173,20 @@ final class PlaceAnnotationView: MKAnnotationView {
       let status = [source, category, visit].compactMap { $0 }.joined(separator: ", ")
       showPlace(emoji: pin.place.emoji, saved: pin.place.isSaved, visited: pin.visited,
         title: pin.place.name, status: status, color: color(for: kind, saved: pin.place.isSaved))
-    } else if let cluster = annotation as? MKClusterAnnotation {
+    case .cluster(let cluster), .stack(let cluster, _):
       let count = cluster.memberAnnotations.count
       let members = cluster.memberAnnotations.compactMap { ($0 as? MapCanvas.Pin)?.place }
       let savedCount = members.count { $0.isSaved }
       let status = savedCount == 0 ? copy("tripPlanner.badgeSuggested") :
         copy("share.savedFragment") + ": " + savedCount.formatted()
-      let colors = members.sorted {
-        $0.isSaved == $1.isSaved ? $0.id < $1.id : $0.isSaved
-      }.prefix(2).map { color(for: MapPinPalette.primaryKind(for: $0), saved: $0.isSaved) }
-      let front = colors.first ?? Self.discoverRim
-      if photo.image != nil, let top = Self.stackFront(cluster) ?? lookTarget {
-        showStack(title: top.place.name, more: copy("cityMap.seeMore", count: count - 1),
+      if case .stack(_, let front) = face {
+        showStack(title: front.place.name, more: copy("cityMap.seeMore", count: count - 1),
           label: copy("passport.placesCount", count: count), status: status, saved: savedCount > 0)
         return
       }
+      let colors = members.sorted(by: Self.placeOrder)
+        .prefix(2).map { color(for: MapPinPalette.primaryKind(for: $0), saved: $0.isSaved) }
+      let front = colors.first ?? Self.discoverRim
       showCluster(label: copy("passport.placesCount", count: count), status: status, saved: savedCount > 0,
         front: front, rear: colors.last ?? front)
     }
@@ -248,9 +212,6 @@ final class PlaceAnnotationView: MKAnnotationView {
   var showsPhoto: Bool { photo.image != nil && !photo.isHidden }
 
   private func showPlace(emoji: String?, saved: Bool, visited: Bool, title: String, status: String, color: UIColor) {
-    rearDot.isHidden = true
-    rearDot.transform = .identity
-    centerOffset = .zero
     displayPriority = saved ? .defaultHigh : .defaultLow
     clusteringIdentifier = "places"
     collisionMode = .circle
@@ -260,8 +221,6 @@ final class PlaceAnnotationView: MKAnnotationView {
       let diameter: CGFloat = saved ? 12 : 9
       badge(width: diameter, height: diameter, fill: accent,
         rim: Self.paper, border: 1.5)
-      glyph.isHidden = true
-      symbol.isHidden = true
       check.frame = bounds
       check.backgroundColor = .clear
       check.layer.borderWidth = 0
@@ -299,8 +258,6 @@ final class PlaceAnnotationView: MKAnnotationView {
       photo.layer.cornerRadius = 14
       photo.frame = disc.bounds
       photo.isHidden = false
-      glyph.isHidden = true
-      symbol.isHidden = true
       nameLabel.frame = CGRect(x: 0, y: side + 4, width: width, height: labelHeight)
       nameLabel.isHidden = false
       centerOffset = CGPoint(x: 0, y: bounds.midY - disc.center.y)
@@ -308,9 +265,6 @@ final class PlaceAnnotationView: MKAnnotationView {
       categoryDot.frame = CGRect(x: disc.frame.minX - 3, y: disc.frame.maxY - 11, width: 12, height: 12)
       categoryDot.backgroundColor = color
       categoryDot.isHidden = false
-    } else {
-      nameLabel.isHidden = true
-      categoryDot.isHidden = true
     }
     accessibilityLabel = title
     accessibilityValue = status
@@ -318,14 +272,11 @@ final class PlaceAnnotationView: MKAnnotationView {
 
   private func showCluster(label: String, status: String, saved: Bool, front: UIColor, rear: UIColor) {
     displayPriority = saved ? .defaultHigh : .defaultLow
-    centerOffset = .zero
-    nameLabel.isHidden = true
     clusteringIdentifier = nil
     collisionMode = .circle
     let frontSize: CGFloat = compact ? 15 : 20
     let rearSize: CGFloat = compact ? 13 : 17
     let offset: CGFloat = compact ? 4 : 5
-    rearDot.transform = .identity
     rearDot.layer.borderWidth = 1.5
     bounds.size = CGSize(width: frontSize + 2 * offset + 2, height: frontSize + 2 * offset + 2)
     badge(width: frontSize, height: frontSize, fill: front, rim: Self.paper, border: 1.5)
@@ -335,9 +286,6 @@ final class PlaceAnnotationView: MKAnnotationView {
     rearDot.backgroundColor = rear
     rearDot.layer.cornerRadius = rearSize / 2
     rearDot.isHidden = false
-    glyph.isHidden = true
-    symbol.isHidden = true
-    check.isHidden = true
     accessibilityLabel = label
     accessibilityValue = status
   }
@@ -372,7 +320,6 @@ final class PlaceAnnotationView: MKAnnotationView {
     photo.layer.cornerRadius = 14
     photo.frame = disc.bounds
     photo.isHidden = false
-    rearDot.transform = .identity
     rearDot.bounds = disc.bounds
     rearDot.center = CGPoint(x: disc.center.x + 7, y: disc.center.y - 5)
     rearDot.backgroundColor = Self.paper
@@ -380,10 +327,6 @@ final class PlaceAnnotationView: MKAnnotationView {
     rearDot.layer.borderWidth = 2.5
     rearDot.transform = CGAffineTransform(rotationAngle: .pi / 30)
     rearDot.isHidden = false
-    glyph.isHidden = true
-    symbol.isHidden = true
-    check.isHidden = true
-    categoryDot.isHidden = true
     nameLabel.frame = CGRect(x: 0, y: side + 8, width: width, height: labelHeight)
     nameLabel.isHidden = false
     centerOffset = CGPoint(x: 0, y: bounds.midY - disc.center.y)

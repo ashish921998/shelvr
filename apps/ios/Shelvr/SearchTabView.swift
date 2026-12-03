@@ -43,9 +43,8 @@ struct SearchTabView: View {
   }
 
   private var browsed: [LibrarySave] {
-    guard let city else { return recents.filter { !$0.needsReview } }
-    if let citySaves, citySaves.city == city { return citySaves.saves }
-    return recents.filter { !$0.needsReview && $0.inCity(city) }
+    if let city, let citySaves, citySaves.city == city { return citySaves.saves }
+    return LibrarySave.inCity(recents.filter { !$0.needsReview }, city)
   }
 
   var body: some View {

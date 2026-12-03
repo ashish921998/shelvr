@@ -32,7 +32,7 @@ struct SignedInView: View {
             .toolbar(.hidden, for: .tabBar)
         }
         Tab(value: HomeTab.explore) {
-          tabRoot(.explore, palette: palette) { LibraryView(screen: .home) }
+          tabRoot(.explore, palette: palette) { ExploreView() }
         }
         Tab(value: HomeTab.search) {
           tabRoot(.search, palette: palette) {
@@ -161,7 +161,7 @@ struct SignedInView: View {
           PasteLinkView { id in
             guard path.last == link else { return }
             path = []
-            savedLink = AppLink("/item/" + id)
+            savedLink = .item(id)
           }
         case "saves": LibraryView(screen: .saves)
         case "review-saves": LibraryView(screen: .review)
@@ -169,11 +169,9 @@ struct SignedInView: View {
           SaveSpotRevealView(id: link.path[1]) { city in
             guard path.last == link else { return }
             tab = .map
-            if let city, let encoded = city.addingPercentEncoding(withAllowedCharacters: .alphanumerics),
-              let destination = AppLink("/city/" + encoded) { path = [destination] }
-            else { path = [] }
+            path = city.map { [.city($0)] } ?? []
           }.id(link)
-        case "city" where link.path.count == 2: CityPlacesView(city: link.path[1]).id(link.path[1])
+        case "city" where link.path.count == 2: CityPageView(city: link.path[1]).id(link.path[1])
         case "cities": LibraryCitiesView()
         case "item" where link.path.count == 2: LibraryItemView(id: link.path[1], from: link.query.first { $0.name == "from" }?.value)
         case "edit-save-places":
@@ -204,7 +202,7 @@ struct SignedInView: View {
               }.id(link)
             } else {
               let date = link.query.first { $0.name == "date" }?.value
-              CityDateView(city: city, listID: listID, selectedDate: date.flatMap { PlanCalendar.date($0) == nil ? nil : $0 }).id(link)
+              CityDateView(city: city, listID: listID, selectedDate: date.flatMap(PlanDay.init)).id(link)
             }
           } else if let listID = PlanRoutes.listID(link) {
             SocialQuery(query: "sharedLists:getSharedList", arguments: ["listId": listID], type: SharedListDetail?.self) { list in
@@ -352,13 +350,9 @@ private struct PlanCityView: View {
   let trip: Bool
   let date: String?
   let singleCity: (AppLink) -> Void
-  struct City: Decodable {
-    let city: String
-    let placeCount: Int?
-  }
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
-  @State private var cities: [City]?
+  @State private var cities: [LibraryCity]?
   @State private var failed = false
   @State private var attempt = 0
 
@@ -396,7 +390,7 @@ private struct PlanCityView: View {
     .task(id: attempt) {
       failed = false
       do {
-        for try await listed in backend.query("items:listCities", as: [City].self) {
+        for try await listed in backend.libraryCities() {
           cities = listed.filter { $0.placeCount != 0 }
         }
       } catch { if !Task.isCancelled { failed = true } }

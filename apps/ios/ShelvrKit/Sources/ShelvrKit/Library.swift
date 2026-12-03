@@ -82,6 +82,17 @@ public enum LibrarySearchState: Sendable {
 }
 
 extension LibrarySave {
+  public var sourceURL: URL? {
+    guard let raw = url, let url = URL(string: raw),
+      ["http", "https"].contains(url.scheme?.lowercased() ?? ""), url.host != nil else { return nil }
+    return url
+  }
+
+  public static func inCity(_ saves: [Self], _ city: String?) -> [Self] {
+    guard let city else { return saves }
+    return saves.filter { $0.inCity(city) }
+  }
+
   public static func ranked(_ saves: [Self], for query: String) -> [Self] {
     let key = searchKey(query)
     guard !key.isEmpty else { return saves }
@@ -129,6 +140,10 @@ extension Backend {
   public func libraryPage(after cursor: String?) -> some AsyncSequence<LibraryPage, any Error> {
     let options: [String: ConvexEncodable?] = ["numItems": 40.0, "cursor": cursor]
     return client.resubscribing(to: "items:listItemsPage", with: ["paginationOpts": options], yielding: LibraryPage.self).values
+  }
+
+  public func libraryCities() -> some AsyncSequence<[LibraryCity], any Error> {
+    query("items:listCities", as: [LibraryCity].self)
   }
 
   public func librarySave(id: String) -> some AsyncSequence<LibrarySave?, any Error> {

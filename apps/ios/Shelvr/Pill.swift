@@ -61,3 +61,67 @@ struct MetaLine: View {
     .accessibilityLabel(parts.map(\.text).joined(separator: ", "))
   }
 }
+
+struct TileRow<Tile: View, Trailing: View>: View {
+  let title: String
+  let subtitle: String?
+  var subtitleLines: Int? = 1
+  let palette: HomeChromePalette
+  @ViewBuilder let tile: Tile
+  @ViewBuilder let trailing: Trailing
+
+  var body: some View {
+    HStack(spacing: 12) {
+      tile
+        .frame(width: 52, height: 52)
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .accessibilityHidden(true)
+      VStack(alignment: .leading, spacing: 2) {
+        Text(title).font(.subheadline.bold()).lineLimit(2)
+        if let subtitle, !subtitle.isEmpty {
+          Text(subtitle).font(.caption.weight(.semibold)).foregroundStyle(palette.muted).lineLimit(subtitleLines)
+        }
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .accessibilityElement(children: .combine)
+      trailing
+    }
+  }
+}
+
+extension TileRow where Trailing == EmptyView {
+  init(title: String, subtitle: String?, palette: HomeChromePalette, @ViewBuilder tile: () -> Tile) {
+    self.init(title: title, subtitle: subtitle, palette: palette, tile: tile) { EmptyView() }
+  }
+}
+
+struct CoverButton: View {
+  let symbol: String
+  var size: CGFloat = 40
+  var font: Font?
+  var fill: AnyShapeStyle = AnyShapeStyle(.ultraThinMaterial)
+
+  var body: some View {
+    Image(systemName: symbol)
+      .font(font ?? .system(size: size * 0.4, weight: .semibold))
+      .frame(width: size, height: size)
+      .background(fill, in: Circle())
+      .contentShape(Circle())
+  }
+}
+
+struct CoverWash<Fill: View>: View {
+  let height: CGFloat
+  let opacity: Double
+  var fade: [Color] = [.black, .clear]
+  @ViewBuilder let fill: Fill
+
+  var body: some View {
+    Color.clear.frame(height: height).frame(maxWidth: .infinity)
+      .overlay { fill }
+      .blur(radius: 40).opacity(opacity)
+      .clipped()
+      .mask(LinearGradient(colors: fade, startPoint: .top, endPoint: .bottom))
+      .accessibilityHidden(true)
+  }
+}

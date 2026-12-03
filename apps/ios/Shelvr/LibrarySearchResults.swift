@@ -15,7 +15,7 @@ struct LibrarySearchResults: View {
         Text(copy("errors.searchTitle"))
         Button(copy("common.retry"), action: retry)
       case let .items(items):
-        let shown = items.filter { save in city.map { save.inCity($0) } ?? true }
+        let shown = LibrarySave.inCity(items, city)
         if shown.isEmpty {
           if let city { Text(copy("search.noResultsInCity", ["city": city, "query": query])) }
           else { Text(copy("search.noResults", ["query": query])) }
@@ -33,19 +33,18 @@ struct LibrarySavePill: View {
   let palette: HomeChromePalette
 
   var body: some View {
-    if let destination = AppLink("/item/" + save.id + "?from=home") {
-      NavigationLink(value: destination) {
-        VStack(alignment: .leading, spacing: 4) {
-          LibrarySaveRow(save: save, featured: true)
-          let names = save.placePins?.map(\.name) ?? []
-          let places = names.isEmpty ? save.places ?? [] : names
-          if !places.isEmpty { Text(places.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary).lineLimit(2) }
-        }
-        .padding(10)
-        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-        .pill(palette, radius: 28)
-        .contentShape(Rectangle())
+    let destination = AppLink.item(save.id, from: "home")
+    NavigationLink(value: destination) {
+      VStack(alignment: .leading, spacing: 4) {
+        LibrarySaveRow(save: save, featured: true)
+        let names = save.placePins?.map(\.name) ?? []
+        let places = names.isEmpty ? save.places ?? [] : names
+        if !places.isEmpty { Text(places.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary).lineLimit(2) }
       }
+      .padding(10)
+      .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+      .pill(palette, radius: 28)
+      .contentShape(Rectangle())
     }
   }
 }
