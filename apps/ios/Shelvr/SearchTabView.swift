@@ -20,9 +20,12 @@ struct SearchTabView: View {
   @State private var recents: [LibrarySave] = []
   @State private var city: String?
   @State private var citySaves: (city: String, saves: [LibrarySave])?
+  @State private var browseFailed = false
+  @State private var browseAttempt = 0
   @FocusState private var focused: Bool
   @State private var focusedOnce = false
   private struct Request: Equatable { let query: String; let attempt: Int }
+  private struct BrowseRequest: Equatable { let city: String?; let attempt: Int }
   private var query: String { search.trimmingCharacters(in: .whitespacesAndNewlines) }
   private var palette: HomeChromePalette { HomeChromePalette(scheme, appearance: appearance) }
 
@@ -48,6 +51,9 @@ struct SearchTabView: View {
         field
         if !cityChips.isEmpty { chips }
         if query.isEmpty {
+          if browseFailed {
+            Button(copy("common.retry")) { browseAttempt += 1 }.frame(minHeight: 44)
+          }
           ForEach(browsed) {
             LibrarySavePill(save: $0, palette: palette)
           }
@@ -76,16 +82,17 @@ struct SearchTabView: View {
         seed = nil
       }
     }
-    .task {
+    .task(id: browseAttempt) {
+      browseFailed = false
       do {
         for try await page in backend.libraryPage(after: nil) { recents = page.page }
-      } catch {}
+      } catch { if !Task.isCancelled { browseFailed = true } }
     }
-    .task(id: query.isEmpty ? city : nil) {
+    .task(id: BrowseRequest(city: query.isEmpty ? city : nil, attempt: browseAttempt)) {
       guard query.isEmpty, let city else { return }
       do {
         for try await saves in backend.citySaves(city) { citySaves = (city, saves) }
-      } catch {}
+      } catch { if !Task.isCancelled { browseFailed = true } }
     }
     .task(id: Request(query: query, attempt: attempt)) {
       let term = query

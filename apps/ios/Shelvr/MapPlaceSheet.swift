@@ -21,7 +21,11 @@ struct MapPlaceSheet: View {
   @State private var lookup = Lookup.loading
   @State private var mapsRequestSession: UUID?
   @State private var mapsUnavailable = false
+  @State private var mapsDirections = false
+  @State private var savesFailed = false
+  @State private var savesAttempt = 0
 
+  private struct SavesRequest: Equatable { let session: UUID; let attempt: Int }
   private enum Tab: CaseIterable {
     case saves, about
     var key: String { self == .saves ? "placePage.savesTab" : "placePage.aboutTab" }
@@ -65,7 +69,7 @@ struct MapPlaceSheet: View {
     .presentationDetents([.large])
     .presentationDragIndicator(.hidden)
     .task(id: backend.sessionGeneration) { await loadMapItem() }
-    .task(id: backend.sessionGeneration) { await loadSaves() }
+    .task(id: SavesRequest(session: backend.sessionGeneration, attempt: savesAttempt)) { await loadSaves() }
     .alert(copy("common.unavailable"), isPresented: $mapsUnavailable) { Button(copy("common.close")) {} }
   }
 
@@ -113,7 +117,7 @@ struct MapPlaceSheet: View {
       topButton("chevron.left", label: copy("common.close")) { dismiss() }
       Spacer()
       Menu {
-        Button(action: requestMaps) { Label(copy("plan.openMaps"), systemImage: "map") }
+        Button { requestMaps(directions: false) } label: { Label(copy("plan.openMaps"), systemImage: "map") }
       } label: {
         circleLabel("ellipsis")
       }
@@ -182,7 +186,7 @@ struct MapPlaceSheet: View {
     let openingMaps = mapsRequestSession == backend.sessionGeneration
     return HStack(spacing: 8) {
       if let phoneURL { tile("phone.fill", copy("placePage.call"), palette) { openURL(phoneURL) } }
-      tile("location.fill", copy("trip.directions"), palette, action: requestMaps)
+      tile("location.fill", copy("trip.directions"), palette) { requestMaps(directions: true) }
         .disabled(openingMaps).opacity(openingMaps ? 0.65 : 1)
       if let websiteURL { tile("globe", copy("placePage.website"), palette) { openURL(websiteURL) } }
     }
@@ -222,6 +226,9 @@ struct MapPlaceSheet: View {
 
   @ViewBuilder private func savesList(_ palette: HomeChromePalette) -> some View {
     LazyVStack(spacing: 8) {
+      if savesFailed {
+        Button(copy("common.retry")) { savesAttempt += 1 }.frame(minHeight: 44)
+      }
       ForEach(saves) { save in
         Button {
           dismiss()
@@ -271,8 +278,9 @@ struct MapPlaceSheet: View {
     .pill(palette, radius: 28)
   }
 
-  private func requestMaps() {
+  private func requestMaps(directions: Bool) {
     guard backend.userID != nil else { return }
+    mapsDirections = directions
     let session = backend.sessionGeneration
     if case let .finished(item, resolvedSession) = lookup, resolvedSession == session { openMaps(item) }
     else { mapsRequestSession = session }
@@ -295,28 +303,25 @@ struct MapPlaceSheet: View {
 
   private func loadSaves() async {
     saves = []
+    savesFailed = false
     guard backend.userID != nil else { return }
     do {
       if let city = place.city, !city.isEmpty {
-        for try await rows in backend.citySaves(city) { try Task.checkCancellation(); saves = rows.filter(namesPlace) }
+        for try await rows in backend.citySaves(city) { try Task.checkCancellation(); saves = place.saves(among: rows) }
       } else if case let .saved(itemID) = place.source {
         for try await row in backend.librarySave(id: itemID) { try Task.checkCancellation(); saves = row.map { [$0] } ?? [] }
       }
-    } catch { saves = [] }
-  }
-
-  private func namesPlace(_ save: LibrarySave) -> Bool {
-    let name = place.name.trimmingCharacters(in: .whitespacesAndNewlines)
-    return (save.placePins ?? []).contains { pin in
-      if let id = place.appleId, pin.appleId == id { return true }
-      return pin.name.trimmingCharacters(in: .whitespacesAndNewlines).caseInsensitiveCompare(name) == .orderedSame
+    } catch {
+      guard !Task.isCancelled else { return }
+      saves = []
+      savesFailed = true
     }
   }
 
   private func openMaps(_ resolved: MKMapItem?) {
     defer { mapsRequestSession = nil }
     if let resolved {
-      mapsUnavailable = !resolved.openInMaps()
+      mapsUnavailable = !resolved.openInMaps(launchOptions: launchOptions)
       return
     }
     let item: MKMapItem
@@ -326,6 +331,10 @@ struct MapPlaceSheet: View {
       item = MKMapItem(placemark: MKPlacemark(coordinate: place.coordinate))
     }
     item.name = place.name
-    mapsUnavailable = !item.openInMaps()
+    mapsUnavailable = !item.openInMaps(launchOptions: launchOptions)
+  }
+
+  private var launchOptions: [String: Any]? {
+    mapsDirections ? [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeDefault] : nil
   }
 }

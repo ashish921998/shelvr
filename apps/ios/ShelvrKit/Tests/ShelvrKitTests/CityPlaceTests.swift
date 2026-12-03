@@ -15,6 +15,19 @@ import Testing
   #expect(pins.map(\.appleID) == ["a", "b", nil])
 }
 
+@Test func aPlaceSheetListsOnlySavesOfThatBranch() throws {
+  let data = Data("""
+    [{"_id":"same","_creationTime":0,"status":"ready","placePins":[{"name":"Starbucks","lat":41.39,"lng":2.17,"appleId":"a"}]},
+     {"_id":"branch","_creationTime":0,"status":"ready","placePins":[{"name":"Starbucks","lat":41.39,"lng":2.17,"appleId":"b"}]},
+     {"_id":"legacy","_creationTime":0,"status":"ready","placePins":[{"name":" starbucks ","lat":41.391,"lng":2.17}]},
+     {"_id":"far","_creationTime":0,"status":"ready","placePins":[{"name":"Starbucks","lat":41.5,"lng":2.17}]}]
+    """.utf8)
+  let saves = try JSONDecoder().decode([LibrarySave].self, from: data)
+  let place = MapPlace(source: .saved(itemID: "same"), name: "Starbucks", lat: 41.39, lng: 2.17, appleId: "a",
+    city: "Barcelona", category: nil, cuisine: nil, kinds: [])
+  #expect(place.saves(among: saves).map(\.id) == ["same", "legacy"])
+}
+
 @Test func secondarySourceSaveIsReachableAfterVenueMerging() throws {
   let data = Data("""
     [{"_id":"a","_creationTime":0,"status":"ready","placePins":[{"name":"Cafe","lat":1,"lng":1}]},

@@ -24,6 +24,7 @@ struct CityDateView: View {
   @State private var dayPlans: [SavedDatePlan]?
   @State private var saving = false
   @State private var saveFailed = false
+  @State private var savedPairs = Set<[Double]>()
 
   private var dayLabel: String? {
     guard let selectedDate, let date = PlanCalendar.date(selectedDate) else { return nil }
@@ -86,6 +87,7 @@ struct CityDateView: View {
     }.navigationTitle(city)
       .task(id: selectedDate) {
         dayPlans = nil
+        savedPairs = []
         guard let selectedDate else { return }
         do { for try await plans in backend.savedDatePlans(from: selectedDate, to: selectedDate) { dayPlans = plans } }
         catch { if !Task.isCancelled { dayPlans = nil } }
@@ -142,6 +144,7 @@ struct CityDateView: View {
 
   private func isSaved(_ plan: CityDate, _ chosen: Evening, in dayPlans: [SavedDatePlan]) -> Bool {
     let stops = [plan.stops[chosen.first], plan.stops[chosen.second]]
+    if savedPairs.contains(stops.flatMap { [$0.lat, $0.lng] }) { return true }
     return dayPlans.contains { saved in
       saved.stops.count == 2
         && zip(saved.stops, stops).allSatisfy { $0.lat == $1.lat && $0.lng == $1.lng }
@@ -155,7 +158,10 @@ struct CityDateView: View {
     saveFailed = false
     defer { saving = false }
     do {
-      try await backend.saveDatePlan(city: city, date: date, stops: [plan.stops[chosen.first], plan.stops[chosen.second]], listID: listID)
+      let stops = [plan.stops[chosen.first], plan.stops[chosen.second]]
+      try await backend.saveDatePlan(city: city, date: date, stops: stops, listID: listID)
+      guard backend.userID == owner, backend.sessionGeneration == session else { return }
+      savedPairs.insert(stops.flatMap { [$0.lat, $0.lng] })
     } catch {
       guard backend.userID == owner, backend.sessionGeneration == session else { return }
       Analytics.capture("date_plan_save_failed", ["reason": PastedLink.planningFailure(error)])
