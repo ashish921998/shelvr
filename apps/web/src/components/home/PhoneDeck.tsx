@@ -454,7 +454,7 @@ export default function PhoneDeck() {
               screen={screen}
               loading="eager"
               priority={i === 0}
-              sizes="(min-width: 900px) 340px, (max-width: 389px) 72vw, 280px"
+              sizes="(min-width: 900px) min(26vw, 340px), (max-width: 389px) 72vw, 280px"
             />
           </div>
         ))}

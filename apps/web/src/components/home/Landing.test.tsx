@@ -91,8 +91,11 @@ describe("landing footer", () => {
       'href="/date-night-planner"',
       'href="/trip-planner"',
       'href="/alternatives"',
+      'href="/support"',
+      'href="/terms"',
       'href="/privacy"',
       'hrefLang="de"',
+      'hrefLang="fr"',
       "Shelvr ©",
     ]);
     expect(markup).toContain("text-xs");
