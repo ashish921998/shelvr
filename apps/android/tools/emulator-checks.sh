@@ -64,6 +64,7 @@ shot() { adb exec-out screencap -p >"$OUT/$1.png"; log "screenshot $1.png"; }
 wait_for() {
   local id=$1 want=${2:-} seconds=${3:-60} value
   for ((i = 0; i < seconds; i += 2)); do
+    dismiss_system_dialog
     if [[ -z $want ]]; then value=$(find_node "$id" present); else value=$(text "$id"); fi
     if [[ -n $value && ( -z $want || $value == "$want" ) ]]; then
       return 0
@@ -76,6 +77,15 @@ wait_for() {
   adb logcat -d >"$OUT/logcat.txt" || true
   describe "$OUT/failure-$id.xml"
   exit 1
+}
+
+dismiss_system_dialog() {
+  local center
+  center=$(find_node android:id/aerr_wait center)
+  if [[ -n $center ]]; then
+    log "dismissing a system 'isn't responding' dialog"
+    adb shell input tap $center
+  fi
 }
 
 tap() {
