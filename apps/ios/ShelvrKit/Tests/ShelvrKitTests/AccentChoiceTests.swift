@@ -52,7 +52,14 @@ private func contrast(_ first: UInt32, _ second: UInt32) -> Double {
 }
 
 private func luminance(_ rgb: UInt32) -> Double {
-  let channels = [rgb >> 16, rgb >> 8, rgb].map { Double($0 & 255) / 255 }
-    .map { $0 <= 0.03928 ? $0 / 12.92 : pow(($0 + 0.055) / 1.055, 2.4) }
-  return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2]
+  let red: Double = linear(rgb >> 16)
+  let green: Double = linear(rgb >> 8)
+  let blue: Double = linear(rgb)
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+}
+
+private func linear(_ channel: UInt32) -> Double {
+  let value = Double(channel & 255) / 255
+  if value <= 0.03928 { return value / 12.92 }
+  return pow((value + 0.055) / 1.055, 2.4)
 }
