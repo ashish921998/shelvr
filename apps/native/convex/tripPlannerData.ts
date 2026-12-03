@@ -29,6 +29,7 @@ import {
 import { listPlanClaimValidator } from "./model/sharedLists";
 import { rateLimiter } from "./model/rateLimiter";
 import {
+  calendarDay,
   cityKey,
   distanceKm,
   MAX_CITY_CHARS,
@@ -95,15 +96,7 @@ function tripInterests(interests: TripInterest[]): TripInterest[] {
 /** A real calendar day as YYYY-MM-DD, so Feb 30 never shifts into March. */
 function tidyStartDate(date: string | undefined): string | undefined {
   const text = date?.trim();
-  const match = text?.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (!text || !match) return undefined;
-  const [year, month, day] = match.slice(1).map(Number);
-  const parsed = new Date(Date.UTC(year, month - 1, day));
-  return parsed.getUTCFullYear() === year &&
-    parsed.getUTCMonth() === month - 1 &&
-    parsed.getUTCDate() === day
-    ? text
-    : undefined;
+  return text && calendarDay(text) !== undefined ? text : undefined;
 }
 
 function tidyStay(stay: string | undefined): string | undefined {

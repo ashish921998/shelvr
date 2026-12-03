@@ -3,34 +3,20 @@ import { authedMutation, authedQuery } from "./model/auth";
 import { savedDateStopValidator } from "./model/datePlan";
 import { logEvent } from "./model/log";
 import { rateLimiter } from "./model/rateLimiter";
-import { MAX_CITY_CHARS, tidyCity } from "./model/trip";
+import { calendarDay, MAX_CITY_CHARS, tidyCity } from "./model/trip";
 import { tidyPlace } from "./model/tripPlace";
 
 const MAX_SAVED_DATE_STOPS = 6;
 const MAX_PLANS_PER_DAY = 5;
 const MAX_RANGE_DAYS = 31;
 const LIST_PAGE_MAX = MAX_PLANS_PER_DAY * MAX_RANGE_DAYS;
-const DAY_MS = 86_400_000;
 
 const savedDatePlanValidator = v.object({
   _id: v.id("savedDatePlans"),
   city: v.string(),
   date: v.string(),
   stops: v.array(savedDateStopValidator),
-  createdAt: v.number(),
 });
-
-function dayNumber(date: string): number | undefined {
-  const match = date.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (!match) return undefined;
-  const [year, month, day] = match.slice(1).map(Number);
-  const parsed = new Date(Date.UTC(year, month - 1, day));
-  const real =
-    parsed.getUTCFullYear() === year &&
-    parsed.getUTCMonth() === month - 1 &&
-    parsed.getUTCDate() === day;
-  return real ? parsed.getTime() / DAY_MS : undefined;
-}
 
 export const saveDatePlan = authedMutation({
   args: {
@@ -44,7 +30,7 @@ export const saveDatePlan = authedMutation({
     if (city === "" || city.length > MAX_CITY_CHARS) {
       throw new Error("City required");
     }
-    if (dayNumber(args.date) === undefined) {
+    if (calendarDay(args.date) === undefined) {
       throw new Error("Date must be YYYY-MM-DD");
     }
     if (args.stops.length === 0 || args.stops.length > MAX_SAVED_DATE_STOPS) {
@@ -81,7 +67,6 @@ export const saveDatePlan = authedMutation({
       city,
       date: args.date,
       stops,
-      createdAt: Date.now(),
     });
     logEvent("info", "date_plan_saved", { stops: stops.length });
     return planId;
@@ -92,8 +77,8 @@ export const listDatePlansBetween = authedQuery({
   args: { from: v.string(), to: v.string() },
   returns: v.array(savedDatePlanValidator),
   handler: async (ctx, args) => {
-    const from = dayNumber(args.from);
-    const to = dayNumber(args.to);
+    const from = calendarDay(args.from);
+    const to = calendarDay(args.to);
     if (from === undefined || to === undefined) {
       throw new Error("Date must be YYYY-MM-DD");
     }
@@ -107,12 +92,11 @@ export const listDatePlansBetween = authedQuery({
         q.eq("userId", ctx.userId).gte("date", args.from).lte("date", args.to),
       )
       .take(LIST_PAGE_MAX);
-    return plans.map(({ _id, city, date, stops, createdAt }) => ({
+    return plans.map(({ _id, city, date, stops }) => ({
       _id,
       city,
       date,
       stops,
-      createdAt,
     }));
   },
 });

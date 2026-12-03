@@ -510,7 +510,7 @@ export default defineSchema({
     city: v.string(),
     date: v.string(),
     stops: v.array(savedDateStopValidator),
-    createdAt: v.number(),
+    createdAt: v.optional(v.number()),
   }).index("by_user_and_date", ["userId", "date"]),
 
   tripStops: defineTable({
