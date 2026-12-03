@@ -5,6 +5,7 @@ import { logEvent } from "./model/log";
 import { rateLimiter } from "./model/rateLimiter";
 import { calendarDay, MAX_CITY_CHARS, tidyCity } from "./model/trip";
 import { tidyPlace } from "./model/tripPlace";
+import { requireProEntitlement } from "./subscriptions";
 
 const MAX_SAVED_DATE_STOPS = 6;
 const MAX_PLANS_PER_DAY = 5;
@@ -26,6 +27,7 @@ export const saveDatePlan = authedMutation({
   },
   returns: v.id("savedDatePlans"),
   handler: async (ctx, args) => {
+    await requireProEntitlement(ctx, ctx.userId);
     const city = tidyCity(args.city);
     if (city === "" || city.length > MAX_CITY_CHARS) {
       throw new Error("City required");

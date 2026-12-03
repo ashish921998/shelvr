@@ -11,12 +11,27 @@ const STOPS = [
 
 async function setup() {
   const base = newConvexTest();
-  const a = await signedInUser(base, { email: "a@example.com" });
-  const b = await signedInUser(base, { email: "b@example.com" });
+  const a = await signedInUser(base, { email: "a@example.com", pro: true });
+  const b = await signedInUser(base, { email: "b@example.com", pro: true });
   return { base, a, b };
 }
 
 describe("saved date plans", () => {
+  it("needs Pro, like making the plan, and writes nothing without it", async () => {
+    const base = newConvexTest();
+    const free = await signedInUser(base, { email: "free@example.com" });
+    await expect(
+      free.t.mutation(api.savedDatePlans.saveDatePlan, {
+        city: "Lisbon",
+        date: "2026-12-05",
+        stops: STOPS,
+      }),
+    ).rejects.toThrow("pro_required");
+    expect(
+      await free.t.run((ctx) => ctx.db.query("savedDatePlans").collect()),
+    ).toEqual([]);
+  });
+
   it("saves, lists and deletes a plan", async () => {
     const { a } = await setup();
     const planId = await a.t.mutation(api.savedDatePlans.saveDatePlan, {
