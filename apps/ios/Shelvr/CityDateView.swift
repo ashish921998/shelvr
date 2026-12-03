@@ -96,7 +96,7 @@ struct CityDateView: View {
         savedPairs = []
         guard let selectedDate else { return }
         do { for try await plans in backend.savedDatePlans(from: selectedDate, to: selectedDate) { dayPlans = plans } }
-        catch { if !Task.isCancelled { plansFailed = true } }
+        catch { if !Task.isCancelled { dayPlans = nil; plansFailed = true } }
       }
       .socialOperation(gate, failure: copy("datePlan.failed"), close: copy("common.close"))
     .sheet(isPresented: $picking) {
