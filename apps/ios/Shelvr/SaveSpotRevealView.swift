@@ -13,7 +13,7 @@ struct SaveSpotRevealView: View {
   @State private var started = Date()
   @State private var ready: Date?
   @State private var reported = false
-  @State private var staged: [EditablePlace] = []
+  @State private var staged: [StagedPin] = []
   @State private var undo: EditablePlace?
   @State private var written = 0
   @State private var pinCount = 0
@@ -48,7 +48,7 @@ struct SaveSpotRevealView: View {
             HStack {
               Label(pin.name, systemImage: "mappin")
               Spacer()
-              Button { remove(pin) } label: { Image(systemName: "xmark") }
+              Button { remove(pin, among: pins) } label: { Image(systemName: "xmark") }
                 .buttonStyle(.borderless).foregroundStyle(.secondary).disabled(fixing)
                 .accessibilityLabel(copy("spots.removePlace", ["name": pin.name]))
             }
@@ -105,15 +105,15 @@ struct SaveSpotRevealView: View {
     return latched.map { .spots($0, []) } ?? result
   }
 
-  private func remove(_ pin: EditablePlace) {
+  private func remove(_ pin: EditablePlace, among pins: [EditablePlace]) {
     Analytics.capture("share_spots_place_removed", ["pin_count": pinCount])
-    staged.append(pin)
+    staged.append(SpotRemoval.stage(pin, among: pins))
     undo = pin
   }
 
   private func restore(_ pin: EditablePlace) {
     Analytics.capture("share_spots_place_restored", ["pin_count": pinCount])
-    if let index = staged.lastIndex(of: pin) { staged.remove(at: index) }
+    if let index = staged.lastIndex(where: { $0.place == pin }) { staged.remove(at: index) }
     undo = nil
   }
 

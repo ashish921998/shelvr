@@ -6,6 +6,14 @@ private func place(_ name: String, city: String? = nil, lat: Double? = nil, lng:
   EditablePlace(name: name, city: city, lat: lat, lng: lng, appleId: appleId, category: nil)
 }
 
+private func stage(_ pin: EditablePlace) -> StagedPin { SpotRemoval.stage(pin, among: []) }
+
+private extension SpotRemoval {
+  static func kept(_ places: [EditablePlace], removing removed: [EditablePlace]) -> [EditablePlace] {
+    kept(places, removing: removed.map { stage($0, among: places) })
+  }
+}
+
 private let taco = place("Taco Bar", city: "Austin", lat: 30.27, lng: -97.74)
 private let cafe = place("Cafe", lat: 30.28, lng: -97.75, appleId: "apple-1")
 private let listed = [taco, place("Cafe (renamed by Apple)", city: "Austin", lat: 30.28, lng: -97.75, appleId: "apple-1"), place("Bakery", city: "Austin")]
@@ -67,7 +75,7 @@ private actor Writes {
   let lists = [try list("v1", listed), try list("v2", listed + [place("Late")])]
   var reads = 0
   let writes = Writes(failing: 1)
-  let ok = await SpotRemoval.write([taco], list: { defer { reads += 1 }; return lists[reads] }, save: { try await writes.record($0, $1) })
+  let ok = await SpotRemoval.write([stage(taco)], list: { defer { reads += 1 }; return lists[reads] }, save: { try await writes.record($0, $1) })
   #expect(ok)
   let calls = await writes.calls
   #expect(calls.map(\.version) == ["v1", "v2"])
@@ -76,19 +84,19 @@ private actor Writes {
 
 @Test func removalWriteReportsFailureAfterTwoAttemptsAndSkipsUnchangedOrBusyLists() async throws {
   let writes = Writes(failing: 2)
-  #expect(!(await SpotRemoval.write([taco], list: { try list("v1", listed) }, save: { try await writes.record($0, $1) })))
+  #expect(!(await SpotRemoval.write([stage(taco)], list: { try list("v1", listed) }, save: { try await writes.record($0, $1) })))
   #expect(await writes.calls.count == 2)
   let idle = Writes(failing: 0)
-  #expect(await SpotRemoval.write([place("Gone", lat: 0, lng: 0)], list: { try list("v1", listed) }, save: { try await idle.record($0, $1) }))
-  #expect(!(await SpotRemoval.write([taco], list: { try list("v1", listed, ready: false) }, save: { try await idle.record($0, $1) })))
-  #expect(!(await SpotRemoval.write([taco], list: { nil }, save: { try await idle.record($0, $1) })))
+  #expect(await SpotRemoval.write([stage(place("Gone", lat: 0, lng: 0))], list: { try list("v1", listed) }, save: { try await idle.record($0, $1) }))
+  #expect(!(await SpotRemoval.write([stage(taco)], list: { try list("v1", listed, ready: false) }, save: { try await idle.record($0, $1) })))
+  #expect(!(await SpotRemoval.write([stage(taco)], list: { nil }, save: { try await idle.record($0, $1) })))
   #expect(await idle.calls.isEmpty)
 }
 
 @Test func removalWriteStopsWhenCancelled() async {
   let task = Task {
     var reads = 0
-    let ok = await SpotRemoval.write([taco], list: {
+    let ok = await SpotRemoval.write([stage(taco)], list: {
       reads += 1
       withUnsafeCurrentTask { $0?.cancel() }
       throw CancellationError()
@@ -98,4 +106,18 @@ private actor Writes {
   let (ok, reads) = await task.value
   #expect(!ok)
   #expect(reads == 1)
+}
+
+@Test func removalFollowsAPinThatGainsAnAppleIdButNotAnotherVenueAtThePoint() async {
+  let bare = place("Uchi", city: "Austin", lat: 30.26, lng: -97.75)
+  let other = place("Uchi", city: "Austin", lat: 30.26, lng: -97.75, appleId: "venue-b")
+  let staged = SpotRemoval.stage(bare, among: [bare, other])
+  let identified = place("Uchi", city: "Austin", lat: 30.26, lng: -97.75, appleId: "venue-a")
+  #expect(SpotRemoval.samePin(identified, staged))
+  #expect(!SpotRemoval.samePin(other, staged))
+  let writes = Writes(failing: 0)
+  let ok = await SpotRemoval.write([staged], list: { try list("v2", [identified, other]) }, save: { try await writes.record($0, $1) })
+  #expect(ok)
+  #expect(await writes.calls.map(\.places) == [["Uchi"]])
+  #expect(await writes.calls.count == 1)
 }

@@ -1,12 +1,27 @@
 import Foundation
 
+public struct StagedPin: Equatable, Sendable {
+  public let place: EditablePlace
+  public let otherVenues: [String]
+}
+
 public enum SpotRemoval {
-  public static func samePin(_ place: EditablePlace, _ removed: EditablePlace) -> Bool {
-    if place.appleId != nil || removed.appleId != nil { return place.appleId == removed.appleId }
-    return place.name == removed.name && place.lat == removed.lat && place.lng == removed.lng
+  public static func stage(_ pin: EditablePlace, among pins: [EditablePlace]) -> StagedPin {
+    guard pin.appleId == nil else { return StagedPin(place: pin, otherVenues: []) }
+    let venues = pins.compactMap { other in
+      other.name == pin.name && other.lat == pin.lat && other.lng == pin.lng ? other.appleId : nil
+    }
+    return StagedPin(place: pin, otherVenues: venues)
   }
 
-  public static func kept(_ places: [EditablePlace], removing removed: [EditablePlace]) -> [EditablePlace] {
+  public static func samePin(_ place: EditablePlace, _ staged: StagedPin) -> Bool {
+    let removed = staged.place
+    if let id = removed.appleId { return place.appleId == id }
+    return place.name == removed.name && place.lat == removed.lat && place.lng == removed.lng
+      && !(place.appleId.map(staged.otherVenues.contains) ?? false)
+  }
+
+  public static func kept(_ places: [EditablePlace], removing removed: [StagedPin]) -> [EditablePlace] {
     func labels(_ pin: EditablePlace) -> [EditablePlace] {
       places.filter { $0.lat == nil && label($0, of: pin) }
     }
@@ -15,14 +30,15 @@ public enum SpotRemoval {
         && Set(labels(pin).map { branch($0, of: pin) }.filter { !$0.isEmpty }).count > 1
     }
     return places.filter { place in
-      !removed.contains { pin in
-        samePin(place, pin) || place.lat == nil && label(place, of: pin) && !otherBranches(place, pin)
+      !removed.contains { staged in
+        samePin(place, staged)
+          || place.lat == nil && label(place, of: staged.place) && !otherBranches(place, staged.place)
       }
     }
   }
 
   public static func write(
-    _ removed: [EditablePlace],
+    _ removed: [StagedPin],
     isolation: isolated (any Actor)? = #isolation,
     list: () async throws -> SavePlaces?,
     save: ([EditablePlace], String) async throws -> Void
