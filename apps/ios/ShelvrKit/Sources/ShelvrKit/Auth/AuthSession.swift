@@ -3,6 +3,7 @@ import Foundation
 public enum SignInCredential: Sendable, Equatable {
   case apple(identityToken: String, nonce: String, name: String?, authorizationCode: String?)
   case oauthCode(provider: String, code: String, verifier: String)
+  case googleIDToken(idToken: String, nonce: String)
   case anonymous
 
   var request: SignInRequest {
@@ -14,6 +15,8 @@ public enum SignInCredential: Sendable, Equatable {
       return SignInRequest(provider: "apple-native", params: params)
     case let .oauthCode(provider, code, verifier):
       return SignInRequest(provider: provider, params: ["code": code], verifier: verifier)
+    case let .googleIDToken(idToken, nonce):
+      return SignInRequest(provider: "google-native", params: ["idToken": idToken, "nonce": nonce])
     case .anonymous:
       return SignInRequest(provider: "anonymous")
     }

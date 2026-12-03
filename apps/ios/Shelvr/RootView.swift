@@ -1,3 +1,4 @@
+import GoogleSignIn
 import ShelvrKit
 import SwiftUI
 
@@ -55,6 +56,7 @@ struct RootView: View {
     .modifier(RecentWidgetSync())
     .modifier(SiriSetup())
     .onOpenURL { url in
+      if GIDSignIn.sharedInstance.handle(url) { return }
       if let link = AppLink(url.absoluteString), link.path != ["sign-in"] { route(link) }
     }
     .onChange(of: backend.status, initial: true) { _, status in
