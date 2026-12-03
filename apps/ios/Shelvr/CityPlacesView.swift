@@ -41,6 +41,7 @@ struct CityPlacesView: View {
     .buttonStyle(HomeChromePressStyle())
     .navigationTitle(city)
     .task(id: attempt) {
+      guard !inSheet else { return }
       do {
         for try await cities in backend.query("items:listCities", as: [LibraryCity].self) {
           try Task.checkCancellation()
