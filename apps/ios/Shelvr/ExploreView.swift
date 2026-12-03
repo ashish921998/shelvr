@@ -40,7 +40,6 @@ struct ExploreView: View {
     ScrollView {
       LazyVStack(alignment: .leading, spacing: 22) {
         unplacedToast
-        chips
         if loading { SkeletonSaveRows(count: 3, style: .featured(palette)).padding(.horizontal, 20) }
         if loaded && rows.isEmpty {
           ContentUnavailableView(copy("homePlaces.emptyTitle"), systemImage: "bookmark",
@@ -48,17 +47,10 @@ struct ExploreView: View {
         }
         let recents = Array(rows.filter { !$0.needsReview }.prefix(12))
         if !recents.isEmpty {
-          section("homePlaces.recentSaves", "/saves", "homePlaces.allSaves") {
-            carousel(recents) { save in
-              if let link = AppLink("/item/" + save.id + "?from=home") {
-                NavigationLink(value: link) {
-                  LibrarySaveRow(save: save, featured: true)
-                    .padding(10).frame(maxWidth: .infinity, alignment: .leading).pill(palette, radius: 28)
-                }
-              }
-            }
-          }
+          section("homePlaces.recentSaves", "/saves", "homePlaces.allSaves") { saveList(recents.prefix(3)) }
         }
+        chips
+        if recents.count > 3 { saveList(recents.dropFirst(3)) }
         if !cities.isEmpty {
           section("homePlaces.cities", "/cities", "homePlaces.cities") {
             carousel(Array(cities.prefix(12))) { city in cityRow(city) }
@@ -135,6 +127,20 @@ struct ExploreView: View {
       .padding(.horizontal, 20)
       content()
     }
+  }
+
+  private func saveList(_ saves: ArraySlice<LibrarySave>) -> some View {
+    VStack(spacing: 10) {
+      ForEach(saves) { save in
+        if let link = AppLink("/item/" + save.id + "?from=home") {
+          NavigationLink(value: link) {
+            LibrarySaveRow(save: save, featured: true)
+              .padding(10).frame(maxWidth: .infinity, alignment: .leading).pill(palette, radius: 28)
+          }
+        }
+      }
+    }
+    .padding(.horizontal, 20)
   }
 
   private func carousel<Item: Identifiable>(_ items: [Item], @ViewBuilder row: @escaping (Item) -> some View) -> some View {
