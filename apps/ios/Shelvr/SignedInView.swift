@@ -204,7 +204,7 @@ struct SignedInView: View {
               }.id(link)
             } else {
               let date = link.query.first { $0.name == "date" }?.value
-              CityDateView(city: city, listID: listID, selectedDate: date.flatMap { PlanCalendar.date($0) == nil ? nil : $0 }).id(link)
+              CityDateView(city: city, listID: listID, selectedDate: date.flatMap(PlanDay.init)).id(link)
             }
           } else if let listID = PlanRoutes.listID(link) {
             SocialQuery(query: "sharedLists:getSharedList", arguments: ["listId": listID], type: SharedListDetail?.self) { list in

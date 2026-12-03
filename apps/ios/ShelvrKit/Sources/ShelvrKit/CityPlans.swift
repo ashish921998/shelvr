@@ -30,7 +30,7 @@ public struct EveningStop: Decodable, Sendable {
   }
 }
 
-public struct Evening: Decodable, Equatable, Sendable {
+public struct Evening: Decodable, Hashable, Sendable {
   public var first: Int
   public var second: Int
 }

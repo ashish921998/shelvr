@@ -7,8 +7,8 @@ struct CalendarView: View {
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
   @Environment(\.locale) private var locale
-  @State private var today = PlanCalendar.key(.now)
-  @State private var day = PlanCalendar.key(.now)
+  @State private var today = PlanDay.today()
+  @State private var day = PlanDay.today()
   @State private var trips: [CalendarTrip] = []
   @State private var plans: [SavedDatePlan] = []
   @State private var cities: [LibraryCity] = []
@@ -16,9 +16,7 @@ struct CalendarView: View {
   @State private var plansFailed = false
   @State private var attempt = 0
 
-  private var week: [String] { PlanCalendar.week(containing: day) }
-  private var tripDays: [CalendarTripDay] { PlanCalendar.trips(on: day, in: trips) }
-  private var dayPlans: [SavedDatePlan] { plans.filter { $0.date == day } }
+  private var week: [PlanDay] { day.week }
 
   var body: some View {
     ScrollView {
@@ -32,16 +30,16 @@ struct CalendarView: View {
     .background(palette.background.ignoresSafeArea())
     .buttonStyle(HomeChromePressStyle())
     .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in
-      today = PlanCalendar.key(.now)
+      today = PlanDay.today()
     }
-    .task(id: [week.first, String(attempt)]) {
+    .task(id: [week.first?.key, String(attempt)]) {
       guard let range = PlanCalendar.tripRange(for: week) else { return }
       tripsFailed = false
       do {
         for try await next in backend.calendarTrips(from: range.from, to: range.to) { trips = next }
       } catch { if !Task.isCancelled { tripsFailed = true } }
     }
-    .task(id: [week.first, String(attempt)]) {
+    .task(id: [week.first?.key, String(attempt)]) {
       guard let first = week.first, let last = week.last else { return }
       plansFailed = false
       do {
@@ -55,16 +53,13 @@ struct CalendarView: View {
     }
   }
 
-  private func format(_ key: String, _ style: Date.FormatStyle) -> String {
-    guard let date = PlanCalendar.date(key) else { return key }
-    var style = style.locale(locale)
-    style.timeZone = .gmt
-    return date.formatted(style)
+  private func format(_ day: PlanDay, _ style: Date.FormatStyle) -> String {
+    day.formatted(style.locale(locale))
   }
 
   private var planLink: AppLink? {
     var parts = URLComponents()
-    parts.queryItems = [URLQueryItem(name: "date", value: day)]
+    parts.queryItems = [URLQueryItem(name: "date", value: day.key)]
     if let city, !city.isEmpty {
       parts.path = "/date-plan"
       parts.queryItems?.insert(URLQueryItem(name: "city", value: city), at: 0)
@@ -73,7 +68,7 @@ struct CalendarView: View {
   }
 
   private func move(_ days: Int) {
-    if let next = PlanCalendar.adding(days, to: day) { day = next }
+    day = day.adding(days)
   }
 
   private var weekStrip: some View {
@@ -94,10 +89,11 @@ struct CalendarView: View {
     .sensoryFeedback(.selection, trigger: day)
   }
 
-  private func dayCell(_ key: String) -> some View {
+  private func dayCell(_ key: PlanDay) -> some View {
     let selected = key == day
-    let city = PlanCalendar.trips(on: key, in: trips).first.flatMap { trip in cities.first { $0.city == trip.trip.city } }
-    let hasPlan = plans.contains { $0.date == key } || !PlanCalendar.trips(on: key, in: trips).isEmpty
+    let agenda = PlanCalendar.agenda(for: key, trips: trips, plans: plans)
+    let city = agenda.trips.first.flatMap { trip in cities.first { $0.city == trip.trip.city } }
+    let hasPlan = !agenda.isEmpty
     return VStack(spacing: 6) {
       Text(format(key, .dateTime.weekday(.narrow))).font(.caption.weight(.semibold)).foregroundStyle(palette.muted)
       Text(format(key, .dateTime.day()))
@@ -117,7 +113,8 @@ struct CalendarView: View {
   }
 
   private var dayCard: some View {
-    VStack(alignment: .leading, spacing: 10) {
+    let agenda = PlanCalendar.agenda(for: day, trips: trips, plans: plans)
+    return VStack(alignment: .leading, spacing: 10) {
       HStack {
         Button { withAnimation(.snappy) { move(-1) } } label: { chevron("chevron.left") }
           .accessibilityHidden(true)
@@ -148,10 +145,10 @@ struct CalendarView: View {
           if city?.isEmpty == false { Analytics.capture("city_plan_started", ["kind": "date", "from": "direct"]) }
         })
       }
-      ForEach(tripDays, id: \.trip._id) { tripDay in
+      ForEach(agenda.trips, id: \.trip._id) { tripDay in
         CalendarTripStops(tripDay: tripDay, city: cities.first { $0.city == tripDay.trip.city }, palette: palette)
       }
-      ForEach(dayPlans) { plan in
+      ForEach(agenda.plans) { plan in
         ForEach(Array(plan.stops.enumerated()), id: \.offset) { _, stop in
           planStop(stop, city: plan.city)
         }
@@ -160,7 +157,7 @@ struct CalendarView: View {
         Button(copy("common.retry")) { attempt += 1 }
           .font(.subheadline.weight(.semibold))
           .frame(maxWidth: .infinity).padding(.vertical, 28)
-      } else if tripDays.isEmpty && dayPlans.isEmpty {
+      } else if agenda.isEmpty {
         Text(copy("calendar.emptyDay"))
           .font(.subheadline).foregroundStyle(palette.muted)
           .frame(maxWidth: .infinity).padding(.vertical, 28)
