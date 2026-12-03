@@ -20,6 +20,7 @@ struct SaveSpotRevealView: View {
   @State private var latched: String?
   @State private var left = false
   @State private var editing = false
+  @State private var fixing = false
   @State private var writes = Writes()
 
   var body: some View {
@@ -48,22 +49,24 @@ struct SaveSpotRevealView: View {
               Label(pin.name, systemImage: "mappin")
               Spacer()
               Button { remove(pin) } label: { Image(systemName: "xmark") }
-                .buttonStyle(.borderless).foregroundStyle(.secondary)
+                .buttonStyle(.borderless).foregroundStyle(.secondary).disabled(fixing)
                 .accessibilityLabel(copy("spots.removePlace", ["name": pin.name]))
             }
           }
           if shown.isEmpty { Text(copy("spots.noneLeft")).foregroundStyle(.secondary) }
-          Button(copy("spots.openCity", ["city": city])) {
-            Analytics.capture("share_spots_city_opened", ["pin_count": pins.count])
-            leave("city")
-            finish(city)
+          if !shown.isEmpty {
+            Button(copy("spots.openCity", ["city": city])) {
+              Analytics.capture("share_spots_city_opened", ["pin_count": shown.count])
+              leave("city")
+              finish(city)
+            }
           }
           Button(copy("common.done")) {
             leave("done")
             finish(nil)
           }
           Button(copy("spots.fixPlaces")) { Task { await openFix() } }
-            .font(.footnote).foregroundStyle(.secondary)
+            .font(.footnote).foregroundStyle(.secondary).disabled(fixing)
         }.navigationTitle(copy("spots.addedTo", ["city": city]))
         .task { latched = city; pinCount = pins.count; report("share_spots_revealed", ["pin_count": pins.count, "waited_ms": waited(context.date)]) }
         .safeAreaInset(edge: .bottom) {
@@ -115,6 +118,9 @@ struct SaveSpotRevealView: View {
   }
 
   private func openFix() async {
+    guard !fixing else { return }
+    fixing = true
+    defer { fixing = false }
     Analytics.capture("share_spots_fix_opened", ["pin_count": pinCount, "staged_removals": staged.count])
     _ = await persist().value
     log("fix")

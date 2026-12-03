@@ -64,7 +64,7 @@ extension Backend {
       read.cancel()
     }
     defer { timer.cancel() }
-    return try await read.value
+    return try await withTaskCancellationHandler { try await read.value } onCancel: { read.cancel() }
   }
 
   public func findPlace(_ query: String, city: String, id: String) async throws -> PlaceMatches {

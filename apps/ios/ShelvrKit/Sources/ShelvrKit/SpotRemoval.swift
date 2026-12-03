@@ -27,7 +27,7 @@ public enum SpotRemoval {
     list: () async throws -> SavePlaces?,
     save: ([EditablePlace], String) async throws -> Void
   ) async -> Bool {
-    for _ in 0..<2 {
+    for _ in 0..<2 where !Task.isCancelled {
       do {
         guard let current = try await list(), current.ready else { continue }
         let places = kept(current.places, removing: removed)

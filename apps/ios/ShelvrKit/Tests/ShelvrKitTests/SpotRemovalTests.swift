@@ -84,3 +84,18 @@ private actor Writes {
   #expect(!(await SpotRemoval.write([taco], list: { nil }, save: { try await idle.record($0, $1) })))
   #expect(await idle.calls.isEmpty)
 }
+
+@Test func removalWriteStopsWhenCancelled() async {
+  let task = Task {
+    var reads = 0
+    let ok = await SpotRemoval.write([taco], list: {
+      reads += 1
+      withUnsafeCurrentTask { $0?.cancel() }
+      throw CancellationError()
+    }, save: { _, _ in })
+    return (ok, reads)
+  }
+  let (ok, reads) = await task.value
+  #expect(!ok)
+  #expect(reads == 1)
+}
