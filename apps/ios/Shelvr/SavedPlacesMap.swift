@@ -159,7 +159,7 @@ struct SavedPlacesMap: View {
           HomeHeaderTitle(title: copy("navigation.map"), subtitle: nil, palette: palette)
         }
       } extra: {
-        roundButton("magnifyingglass", label: copy("map.searchPlaceholder"), palette: palette) {
+        roundButton("magnifyingglass", label: copy("map.searchPlaceholder"), palette: palette, shape: HomeHeaderShape()) {
           searching = true
           resultsOpen = true
         }
@@ -405,11 +405,11 @@ struct SavedPlacesMap: View {
   }
 
   private func roundButton(_ symbol: String, label: String, palette: HomeChromePalette,
-    action: @escaping () -> Void) -> some View {
+    shape: some Shape = Circle(), action: @escaping () -> Void) -> some View {
     Button(action: action) {
       Image(systemName: symbol).font(.system(size: 17, weight: .medium))
         .foregroundStyle(palette.foreground)
-        .frame(width: 44, height: 44).mapChrome(Circle(), palette: palette)
+        .frame(width: 44, height: 44).mapChrome(shape, palette: palette)
         .contentShape(Rectangle())
     }.accessibilityLabel(label)
   }

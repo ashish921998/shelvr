@@ -75,14 +75,14 @@ struct HomeHeader<Title: View, Extra: View>: View {
         Image(systemName: "plus").font(.system(size: 18, weight: .bold))
           .foregroundStyle(palette.onInk)
           .frame(width: 44, height: 44)
-          .background(palette.ink, in: Circle())
+          .background(palette.ink, in: HomeHeaderShape())
       }
       .accessibilityLabel(copy("common.add"))
       Button { open("/profile") } label: {
         Image(systemName: "person.fill").font(.system(size: 18, weight: .semibold))
           .foregroundStyle(palette.muted)
           .frame(width: 44, height: 44)
-          .background(palette.frame, in: Circle())
+          .background(palette.frame, in: HomeHeaderShape())
       }
       .accessibilityLabel(copy("navigation.profile"))
     }
@@ -94,6 +94,12 @@ struct HomeHeader<Title: View, Extra: View>: View {
 extension HomeHeader where Extra == EmptyView {
   init(palette: HomeChromePalette, open: @escaping (String) -> Void, @ViewBuilder title: () -> Title) {
     self.init(palette: palette, open: open, title: title, extra: { EmptyView() })
+  }
+}
+
+struct HomeHeaderShape: Shape {
+  func path(in rect: CGRect) -> Path {
+    RoundedRectangle(cornerRadius: 15, style: .continuous).path(in: rect)
   }
 }
 
@@ -116,7 +122,7 @@ struct HomeMapBadge: View {
     }
     .frame(width: 44, height: 44)
     .overlay { TeardropPin().fill(palette.foreground, style: FillStyle(eoFill: true)).frame(width: 15, height: 20) }
-    .clipShape(Circle())
+    .clipShape(HomeHeaderShape())
   }
 }
 
