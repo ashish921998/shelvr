@@ -3,6 +3,7 @@ import SwiftUI
 
 struct LibraryCityPhoto: View {
   let city: LibraryCity
+  var height: CGFloat?
   @State private var failures = Set<URL>()
 
   private var candidates: [URL] {
@@ -14,15 +15,21 @@ struct LibraryCityPhoto: View {
 
   var body: some View {
     if let source = candidates.first(where: { !failures.contains($0) }) {
-      if source.isFileURL, let image = UIImage(contentsOfFile: source.path) {
-        Image(uiImage: image).resizable().scaledToFill()
-      } else {
-        AsyncImage(url: source) { phase in
-          switch phase {
-          case let .success(image): image.resizable().scaledToFill()
-          case .failure: Color.clear.task { failures.insert(source) }
-          default: Color.clear
-          }
+      if let height {
+        Color.clear.frame(height: height).overlay { photo(source) }
+      } else { photo(source) }
+    }
+  }
+
+  @ViewBuilder private func photo(_ source: URL) -> some View {
+    if source.isFileURL, let image = UIImage(contentsOfFile: source.path) {
+      Image(uiImage: image).resizable().scaledToFill()
+    } else {
+      AsyncImage(url: source) { phase in
+        switch phase {
+        case let .success(image): image.resizable().scaledToFill()
+        case .failure: Color.clear.task { failures.insert(source) }
+        default: Color.clear
         }
       }
     }

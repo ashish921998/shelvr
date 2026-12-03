@@ -10,6 +10,7 @@ struct SignedInView: View {
   @Environment(\.copy) private var copy
   @Environment(\.colorScheme) private var scheme
   @AppStorage("swift.appearance") private var appearance = "system"
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var tab = HomeTab.map
   @State private var mapSearchFocused = false
   @State private var mapCity: String?
@@ -69,7 +70,7 @@ struct SignedInView: View {
 
   private var homeBarSlot: some View {
     ZStack {
-      if showHomeActions { HomeTabBar(selection: $tab).transition(.move(edge: .bottom).combined(with: .opacity)) }
+      if showHomeActions { HomeTabBar(selection: $tab).transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity)) }
     }
     .animation(.snappy(duration: 0.3), value: showHomeActions)
     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { homeBarHeight = $0 }

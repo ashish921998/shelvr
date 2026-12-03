@@ -74,10 +74,10 @@ struct CityPlacesView: View {
     let pins = CityPlace.pins(in: saves)
     let went = CityPlace.visited(marks ?? [], among: pins)
     return ScrollView {
-      VStack(alignment: .leading, spacing: 12) {
+      LazyVStack(alignment: .leading, spacing: 12) {
         if !inSheet, let headerCity {
-          palette.frame.frame(height: 200)
-            .overlay { LibraryCityPhoto(city: headerCity) }
+          LibraryCityPhoto(city: headerCity, height: 200)
+            .background(palette.frame)
             .clipShape(.rect(cornerRadius: 24, style: .continuous))
             .accessibilityHidden(true)
         }
