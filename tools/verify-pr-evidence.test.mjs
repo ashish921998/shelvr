@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
+import { createRepo } from "./temp-repo.mjs";
+
 import {
+  changedFilesSince,
   evidenceProblems,
   hasContent,
   hasVisualEvidence,
@@ -428,4 +431,25 @@ test("a subsection ends at the next heading of its level", () => {
   assert.equal(section(body, "What I ran").trim(), "ran it");
   assert.equal(section(body, "not verified:").trim(), "nothing");
   assert.equal(section(body, "Missing"), null);
+});
+
+test("moving an owner file out of its path still lists the owner path", () => {
+  const { dir, git, commit, remove } = createRepo("pr-evidence-rename-");
+  try {
+    const held =
+      "apps/android/app/src/main/kotlin/app/shelvr/save/ConvexSession.kt";
+    commit("base", { [held]: "class ConvexSession\n".repeat(40) });
+    const base = git("rev-parse", "HEAD").trim();
+    git(
+      "mv",
+      held,
+      "apps/android/app/src/main/kotlin/app/shelvr/save/Session.kt",
+    );
+    commit("move");
+    const files = changedFilesSince(base, "HEAD", dir);
+    assert.ok(files.includes(held), files.join(", "));
+    assert.equal(files.some(isOwnerFile), true);
+  } finally {
+    remove();
+  }
 });
