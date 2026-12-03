@@ -207,17 +207,16 @@ struct SavedPlacesMap: View {
   private func cityTitle(_ city: String, count: Int, palette: HomeChromePalette, showsMenu: Bool) -> some View {
     let countLabel = count > 0 ? copy("passport.placesCount", count: count) : nil
     return HStack(spacing: 6) {
-      Text(city).font(.headline.bold())
+      Text(city).displayFont(34, relativeTo: .largeTitle)
         .lineLimit(1).minimumScaleFactor(0.6)
         .layoutPriority(1)
       if showsMenu {
-        Image(systemName: "chevron.down").font(.system(size: 12, weight: .semibold))
+        Image(systemName: "chevron.down").font(.system(size: 17, weight: .bold))
           .foregroundStyle(palette.muted).accessibilityHidden(true)
       }
     }
-    .padding(.horizontal, 14)
     .frame(minWidth: 44, minHeight: 44, alignment: .leading)
-    .mapChrome(Capsule(), palette: palette)
+    .shadow(color: palette.background.opacity(0.9), radius: 6)
     .contentShape(Rectangle())
     .accessibilityElement(children: .ignore)
     .accessibilityLabel([city, countLabel].compactMap { $0 }.joined(separator: ", "))
