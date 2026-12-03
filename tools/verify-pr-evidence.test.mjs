@@ -150,6 +150,17 @@ test("the owner paths cover billing, auth, release and CI", () => {
     "apps/ios/ShelvrKit/Sources/ShelvrKit/Auth/AuthSession.swift",
     "apps/ios/ShelvrKit/Sources/ShelvrKit/Backend.swift",
     "apps/ios/Shelvr.xcodeproj/project.pbxproj",
+    "apps/android/settings.gradle.kts",
+    "apps/android/build.gradle.kts",
+    "apps/android/gradle.properties",
+    "apps/android/gradle/libs.versions.toml",
+    "apps/android/gradle/wrapper/gradle-wrapper.properties",
+    "apps/android/app/build.gradle.kts",
+    "apps/android/app/proguard-rules.pro",
+    "apps/android/app/src/main/AndroidManifest.xml",
+    "apps/android/kit/src/main/kotlin/app/shelvr/kit/auth/AuthSession.kt",
+    "apps/android/kit/src/main/kotlin/app/shelvr/kit/Backend.kt",
+    "apps/android/kit/src/main/kotlin/app/shelvr/kit/AppEnvironment.kt",
     ".github/workflows/ci.yml",
     ".github/actions/secure-review/action.yml",
     ".github/CODEOWNERS",
@@ -168,6 +179,10 @@ test("the owner paths cover billing, auth, release and CI", () => {
     "apps/ios/ShelvrKit/Sources/ShelvrKit/Copy.swift",
     "apps/ios/ShelvrKit/Tests/ShelvrKitTests/AuthSessionTests.swift",
     "apps/ios/Shelvr/SignInView.swift",
+    "apps/android/app/src/main/kotlin/app/shelvr/save/Screens.kt",
+    "apps/android/kit/src/test/kotlin/app/shelvr/kit/auth/AuthSessionTest.kt",
+    "apps/android/kit/build.gradle.kts",
+    "apps/android/README.md",
   ]) {
     assert.equal(isOwnerFile(path), false, path);
   }
