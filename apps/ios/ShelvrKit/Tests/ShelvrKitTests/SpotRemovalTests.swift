@@ -63,10 +63,12 @@ private func list(_ version: String, _ places: [EditablePlace], ready: Bool = tr
 
 private actor Writes {
   var calls: [(places: [String], version: String)] = []
+  var saved: [[EditablePlace]] = []
   var failures: Int
   init(failing: Int) { failures = failing }
   func record(_ places: [EditablePlace], _ version: String) throws {
     calls.append((places.map(\.name), version))
+    saved.append(places)
     if failures > 0 { failures -= 1; throw CancellationError() }
   }
 }
@@ -118,6 +120,5 @@ private actor Writes {
   let writes = Writes(failing: 0)
   let ok = await SpotRemoval.write([staged], list: { try list("v2", [identified, other]) }, save: { try await writes.record($0, $1) })
   #expect(ok)
-  #expect(await writes.calls.map(\.places) == [["Uchi"]])
-  #expect(await writes.calls.count == 1)
+  #expect(await writes.saved == [[other]])
 }
