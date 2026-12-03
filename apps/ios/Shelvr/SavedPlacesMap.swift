@@ -170,6 +170,7 @@ struct SavedPlacesMap: View {
         }
       } extra: {
         roundButton("magnifyingglass", label: copy("map.searchPlaceholder"), palette: palette, shape: HomeHeaderShape()) {
+          pinSheet = nil
           searching = true
           resultsOpen = true
         }
