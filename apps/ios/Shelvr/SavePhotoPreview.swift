@@ -3,6 +3,7 @@ import SwiftUI
 
 struct SavePhotoPreview: View {
   let url: URL
+  let phase: AsyncImagePhase
   let title: String
   @Environment(\.copy) private var copy
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -10,7 +11,7 @@ struct SavePhotoPreview: View {
   @State private var expanded = false
 
   var body: some View {
-    AsyncImage(url: url) { phase in
+    Group {
       switch phase {
       case let .success(image):
         Button { present(true) } label: {

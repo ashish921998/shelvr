@@ -188,39 +188,22 @@ struct CalendarView: View {
   }
 
   private func row(title: String, subtitle: String?, chevron: Bool, @ViewBuilder tile: () -> some View) -> some View {
-    CalendarRow(title: title, subtitle: subtitle, chevron: chevron, palette: palette, tile: tile)
+    calendarRow(title: title, subtitle: subtitle, chevron: chevron, palette: palette, tile: tile)
   }
 }
 
-struct CalendarRow<Tile: View>: View {
-  let title: String
-  let subtitle: String?
-  let chevron: Bool
-  let palette: HomeChromePalette
-  @ViewBuilder let tile: Tile
-
-  var body: some View {
-    HStack(spacing: 12) {
-      tile
-        .frame(width: 52, height: 52)
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+@MainActor private func calendarRow(
+  title: String, subtitle: String?, chevron: Bool, palette: HomeChromePalette, @ViewBuilder tile: () -> some View
+) -> some View {
+  TileRow(title: title, subtitle: subtitle, palette: palette, tile: tile) {
+    if chevron {
+      Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold)).foregroundStyle(palette.muted)
         .accessibilityHidden(true)
-      VStack(alignment: .leading, spacing: 2) {
-        Text(title).font(.subheadline.bold()).lineLimit(2)
-        if let subtitle, !subtitle.isEmpty {
-          Text(subtitle).font(.caption.weight(.semibold)).foregroundStyle(palette.muted).lineLimit(1)
-        }
-      }
-      .frame(maxWidth: .infinity, alignment: .leading)
-      if chevron {
-        Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold)).foregroundStyle(palette.muted)
-          .accessibilityHidden(true)
-      }
     }
-    .padding(6)
-    .contentShape(Rectangle())
-    .accessibilityElement(children: .combine)
   }
+  .padding(6)
+  .contentShape(Rectangle())
+  .accessibilityElement(children: .combine)
 }
 
 private struct CalendarTripStops: View {
@@ -241,10 +224,10 @@ private struct CalendarTripStops: View {
         VStack(spacing: 0) {
           if let stops, !stops.isEmpty {
             ForEach(stops) { stop in
-              CalendarRow(title: stop.name, subtitle: subtitle, chevron: false, palette: palette) { cover }
+              calendarRow(title: stop.name, subtitle: subtitle, chevron: false, palette: palette) { cover }
             }
           } else {
-            CalendarRow(title: tripDay.trip.name ?? tripDay.trip.city, subtitle: subtitle, chevron: true, palette: palette) { cover }
+            calendarRow(title: tripDay.trip.name ?? tripDay.trip.city, subtitle: subtitle, chevron: true, palette: palette) { cover }
           }
         }
       }
