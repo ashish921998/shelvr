@@ -14,8 +14,7 @@ struct PassportView: View {
   @State private var afterStamp: String?
   @State private var errors = Set<String>()
   @State private var retry = 0
-  @Environment(\.colorScheme) private var scheme
-  @AppStorage("swift.appearance") private var appearance = "system"
+  @Environment(\.palette) private var palette
   @Environment(\.dynamicTypeSize) private var dynamicType
 
   private static let tilts = [-6.0, 4, -3, 7]
@@ -30,7 +29,6 @@ struct PassportView: View {
             PassportCard(section: section)
           } else { Text(copy("passport.nextEmpty", ["city": cardCity])) }
         } else {
-          let palette = HomeChromePalette(scheme, appearance: appearance)
           ScrollView {
             LazyVStack(alignment: .leading, spacing: 18) {
               cover(places: stamps.count, StampCity.counts(places: stamps, stamps: cities ?? []), palette: palette)

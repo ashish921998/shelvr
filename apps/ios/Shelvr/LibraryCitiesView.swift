@@ -4,8 +4,7 @@ import SwiftUI
 struct LibraryCitiesView: View {
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
-  @Environment(\.colorScheme) private var scheme
-  @AppStorage("swift.appearance") private var appearance = "system"
+  @Environment(\.palette) private var palette
   @State private var cities: [LibraryCity]?
   @State private var failed = false
   @State private var attempt = 0
@@ -41,7 +40,7 @@ struct LibraryCitiesView: View {
       } else { SkeletonCityGrid() }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .background(HomeChromePalette(scheme, appearance: appearance).background.ignoresSafeArea())
+    .background(palette.background.ignoresSafeArea())
     .navigationTitle(copy("homePlaces.cities"))
     .task(id: attempt) {
       failed = false

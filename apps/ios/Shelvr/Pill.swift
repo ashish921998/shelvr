@@ -39,6 +39,7 @@ struct MetaLine: View {
   }
 
   let parts: [Part]
+  @Environment(\.palette) private var palette
   @ScaledMetric(relativeTo: .caption) private var pinWidth = 8.5
 
   var body: some View {
@@ -55,7 +56,7 @@ struct MetaLine: View {
       }
     }
     .font(.caption.weight(.semibold))
-    .foregroundStyle(Color(.muted))
+    .foregroundStyle(palette.muted)
     .lineLimit(1)
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(parts.map(\.text).joined(separator: ", "))

@@ -25,7 +25,6 @@ struct AccountView: View {
   }
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
-  @Environment(\.colorScheme) private var scheme
   @State private var user: CurrentUser?
   @State private var userLoaded = false
   @State private var billing: BillingDestination?
@@ -35,6 +34,7 @@ struct AccountView: View {
   @State private var signingOut = false
   @State private var signOutFailed = false
   @AppStorage("swift.appearance") private var appearance = "system"
+  @Environment(\.palette) private var palette
 
   var body: some View {
     List {
@@ -92,7 +92,6 @@ struct AccountView: View {
       } catch { if !Task.isCancelled { planFailed = true; plan = nil } }
     }
   }
-  private var palette: HomeChromePalette { HomeChromePalette(scheme, appearance: appearance) }
 
 }
 

@@ -41,6 +41,7 @@ struct ShelvrApp: App {
   var body: some Scene {
     WindowGroup {
       RootView()
+        .modifier(PaletteEnvironment())
         .modifier(SpotlightSync())
         .environmentObject(pushDevice)
         .modifier(PushRegistrationView(device: pushDevice))

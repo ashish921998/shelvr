@@ -4,12 +4,10 @@ import SwiftUI
 struct AddSpotsView: View {
   let open: (String) -> Void
   @Environment(\.copy) private var copy
-  @Environment(\.colorScheme) private var scheme
   @Environment(\.dynamicTypeSize) private var typeSize
-  @AppStorage("swift.appearance") private var appearance = "system"
+  @Environment(\.palette) private var palette
 
   var body: some View {
-    let palette = HomeChromePalette(scheme, appearance: appearance)
     let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: typeSize.isAccessibilitySize ? 1 : 2)
     ScrollView {
       VStack(alignment: .leading, spacing: 16) {

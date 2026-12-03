@@ -5,13 +5,11 @@ import SwiftUI
 struct CityPageView: View {
   let city: String
   @Environment(Backend.self) private var backend
-  @Environment(\.colorScheme) private var scheme
-  @AppStorage("swift.appearance") private var appearance = "system"
+  @Environment(\.palette) private var palette
   @State private var headerCity: LibraryCity?
   @State private var selected: CityPlace?
   @State private var attempt = 0
 
-  private var palette: HomeChromePalette { HomeChromePalette(scheme, appearance: appearance) }
 
   var body: some View {
     CityPlacesView(city: city, onRetry: { attempt += 1 },
@@ -73,8 +71,7 @@ struct CityPlacesView<Header: View>: View {
   @ViewBuilder let header: (_ pins: [CityPlace], _ meta: MetaLine?) -> Header
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
-  @Environment(\.colorScheme) private var scheme
-  @AppStorage("swift.appearance") private var appearance = "system"
+  @Environment(\.palette) private var palette
   @State private var saves: [LibrarySave]?
   @State private var marks: [MapVisit]?
   @State private var visitFailure = false
@@ -83,7 +80,6 @@ struct CityPlacesView<Header: View>: View {
   @State private var failed = false
   @State private var opened = false
 
-  private var palette: HomeChromePalette { HomeChromePalette(scheme, appearance: appearance) }
 
   var body: some View {
     VStack(spacing: 0) {

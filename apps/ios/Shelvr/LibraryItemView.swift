@@ -9,8 +9,7 @@ struct LibraryItemView: View {
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
   @Environment(\.dismiss) private var dismiss
-  @Environment(\.colorScheme) private var scheme
-  @AppStorage("swift.appearance") private var appearance = "system"
+  @Environment(\.palette) private var palette
   @State private var confirmingDelete = false
   @State private var busy = false
   @State private var message = ""
@@ -32,7 +31,6 @@ struct LibraryItemView: View {
   }
 
   var body: some View {
-    let palette = HomeChromePalette(scheme, appearance: appearance)
     Group {
       if failed { Button(copy("common.retry")) { attempt += 1 } }
       else if let save { detail(save, palette: palette) }
