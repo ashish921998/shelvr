@@ -795,6 +795,34 @@ describe("removing places from one save", () => {
     );
     expect(rows).toHaveLength(1);
   });
+  it("keeps the cuisine of a hidden namesake when the shown one is removed", async () => {
+    const { base, t, userId, itemId } = await setup(false);
+    const porto = { name: "Bakery", city: "Porto", lat: 41.15, lng: -8.61 };
+    const lisbon = { name: "Bakery", city: "Lisbon", lat: 38.72, lng: -9.15 };
+    await base.run(async (ctx) => {
+      await ctx.db.patch(itemId, {
+        cities: ["Lisbon", "Porto"],
+        places: [original.name, "Bakery"],
+        placePins: [original, lisbon, porto],
+        placeCuisines: [{ name: "Bakery", cuisine: "bakery" }],
+      });
+      await ctx.db.insert("placeRemovals", { userId, ...porto });
+    });
+    const data = await t.query(api.placeCorrections.getPlaces, { itemId });
+    if (!data) throw new Error("Missing save");
+    await t.mutation(api.placeCorrections.savePlaces, {
+      itemId,
+      version: data.version,
+      places: data.places.filter(
+        (place) => place.city !== "Lisbon" || place.name !== "Bakery",
+      ),
+    });
+    const item = await base.run((ctx) => ctx.db.get(itemId));
+    expect(item?.placePins).toEqual([original, porto]);
+    expect(item?.placeCuisines).toEqual([
+      { name: "Bakery", cuisine: "bakery" },
+    ]);
+  });
   it("keeps a hidden label hidden when the last shown place is removed", async () => {
     const { base, t, userId, itemId } = await setup(false);
     await base.run(async (ctx) => {

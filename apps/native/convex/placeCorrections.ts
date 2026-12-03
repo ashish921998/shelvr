@@ -168,6 +168,9 @@ function removalEdit(
   const shownPins = visible.placePins ?? [];
   const removedPins = shownPins.filter((_, index) => !kept.has(index));
   const shownIntents = visible.intents ?? [];
+  const hiddenPins = (item.placePins ?? []).filter(
+    (pin) => !shownPins.includes(pin),
+  );
   const pending = sources.filter(
     (name, index) =>
       !current.some((place) => names(place, name)) &&
@@ -182,16 +185,20 @@ function removalEdit(
     placePins: (item.placePins ?? []).filter(
       (pin) => !removedPins.includes(pin),
     ),
-    hiddenPins: (item.placePins ?? []).filter(
-      (pin) => !shownPins.includes(pin),
-    ),
+    hiddenPins,
     hiddenLabels: (item.places ?? []).filter(
       (name) => !(visible.places ?? []).includes(name),
     ),
     hidesIntents: (item.intents ?? []).some(
       (intent) => !shownIntents.includes(intent),
     ),
-    placeCuisines: item.placeCuisines?.filter((row) => !gone(row.name)),
+    placeCuisines: item.placeCuisines?.filter(
+      (row) =>
+        !gone(row.name) ||
+        hiddenPins.some(
+          (pin) => keyOf(pin.name, pin.city) === keyOf(row.name, pin.city),
+        ),
+    ),
     intents: item.intents?.filter(
       (intent) =>
         intent.kind !== "open_maps" ||
