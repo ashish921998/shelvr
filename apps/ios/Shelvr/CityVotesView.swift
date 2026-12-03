@@ -10,7 +10,7 @@ struct CityActionLabel: View {
   var body: some View {
     HStack(spacing: 8) {
       Image(systemName: symbol).foregroundStyle(palette.primaryText).accessibilityHidden(true)
-      Text(title).bold().lineLimit(1).minimumScaleFactor(0.8)
+      Text(title).bold().lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.9)
     }
     .frame(maxWidth: .infinity, minHeight: 50)
     .padding(.horizontal, 12)

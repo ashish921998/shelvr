@@ -137,6 +137,9 @@ struct CalendarView: View {
               .frame(maxWidth: .infinity, maxHeight: .infinity).background(palette.ink)
           }
         }
+        .simultaneousGesture(TapGesture().onEnded {
+          if city?.isEmpty == false { Analytics.capture("city_plan_started", ["kind": "date", "from": "direct"]) }
+        })
       }
       ForEach(tripDays, id: \.trip._id) { tripDay in
         CalendarTripStops(tripDay: tripDay, city: cities.first { $0.city == tripDay.trip.city }, palette: palette)

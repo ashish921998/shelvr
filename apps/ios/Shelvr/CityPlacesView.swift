@@ -22,11 +22,18 @@ struct CityPlacesView: View {
   private var palette: HomeChromePalette { HomeChromePalette(scheme, appearance: appearance) }
 
   var body: some View {
-    Group {
-      if failed { Button(copy("common.retry")) { attempt += 1 } }
-      else if let saves {
-        cityContent(saves)
-      } else { SkeletonCityPlaces().scrollContentBackground(.hidden) }
+    VStack(alignment: .leading, spacing: 0) {
+      if inSheet {
+        Text(city).displayFont(30, relativeTo: .title).accessibilityAddTraits(.isHeader)
+          .padding(.horizontal, 20).padding(.top, 20)
+      }
+      Group {
+        if failed { Button(copy("common.retry")) { attempt += 1 } }
+        else if let saves {
+          cityContent(saves)
+        } else { SkeletonCityPlaces().scrollContentBackground(.hidden) }
+      }
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .foregroundStyle(palette.foreground)
@@ -74,10 +81,6 @@ struct CityPlacesView: View {
             .clipShape(.rect(cornerRadius: 24, style: .continuous))
             .accessibilityHidden(true)
         }
-        if inSheet {
-          Text(city).displayFont(30, relativeTo: .title).accessibilityAddTraits(.isHeader)
-            .padding(.top, 8).padding(.bottom, -6)
-        }
         if !pins.isEmpty {
           MetaLine(parts: metaParts(total: pins.count, visited: went.count))
           if !inSheet { mapCard(pins) }
@@ -109,7 +112,7 @@ struct CityPlacesView: View {
             description: Text(copy("cityMap.noPlacesLeftBody", ["city": city])))
         }
       }
-      .padding(.horizontal, 20).padding(.vertical, 12)
+      .padding(.horizontal, 20).padding(.top, inSheet ? 6 : 12).padding(.bottom, 12)
     }
     .safeAreaInset(edge: .bottom, spacing: 0) {
       if !pins.isEmpty { bottomBar }
