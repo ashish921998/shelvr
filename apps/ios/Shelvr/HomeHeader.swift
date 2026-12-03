@@ -67,11 +67,7 @@ struct HomeHeader<Title: View, Extra: View>: View {
 
   var body: some View {
     HStack(spacing: 10) {
-      Image(systemName: "mappin")
-        .font(.system(size: 17, weight: .bold))
-        .frame(width: 44, height: 44)
-        .background(palette.frame, in: RoundedRectangle(cornerRadius: 14))
-        .accessibilityHidden(true)
+      HomeMapBadge(palette: palette).accessibilityHidden(true)
       title
       Spacer(minLength: 8)
       extra
@@ -98,6 +94,46 @@ struct HomeHeader<Title: View, Extra: View>: View {
 extension HomeHeader where Extra == EmptyView {
   init(palette: HomeChromePalette, open: @escaping (String) -> Void, @ViewBuilder title: () -> Title) {
     self.init(palette: palette, open: open, title: title, extra: { EmptyView() })
+  }
+}
+
+struct HomeMapBadge: View {
+  let palette: HomeChromePalette
+  @Environment(\.colorScheme) private var scheme
+
+  var body: some View {
+    Canvas { context, size in
+      context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(palette.frame))
+      let block = scheme == .dark ? Color.white.opacity(0.07) : Color.black.opacity(0.055)
+      context.translateBy(x: size.width / 2, y: size.height / 2)
+      context.rotate(by: .degrees(-18))
+      for column in -4...4 {
+        for row in -4...4 {
+          let rect = CGRect(x: CGFloat(column) * 14 - 5, y: CGFloat(row) * 17 - 7 + CGFloat(column % 2) * 5, width: column % 3 == 0 ? 7 : 11, height: 14)
+          context.fill(Path(roundedRect: rect, cornerRadius: 2), with: .color(block))
+        }
+      }
+    }
+    .frame(width: 44, height: 44)
+    .overlay { TeardropPin().fill(palette.foreground, style: FillStyle(eoFill: true)).frame(width: 15, height: 20) }
+    .clipShape(Circle())
+  }
+}
+
+struct TeardropPin: Shape {
+  func path(in rect: CGRect) -> Path {
+    let radius = rect.width / 2
+    let center = CGPoint(x: rect.midX, y: rect.minY + radius)
+    let tip = CGPoint(x: rect.midX, y: rect.maxY)
+    let spread = acos(radius / (tip.y - center.y))
+    var path = Path()
+    path.move(to: tip)
+    path.addRelativeArc(center: center, radius: radius, startAngle: .radians(.pi / 2 + spread),
+      delta: .radians(2 * .pi - 2 * spread))
+    path.closeSubpath()
+    let hole = radius * 0.38
+    path.addEllipse(in: CGRect(x: center.x - hole, y: center.y - hole, width: hole * 2, height: hole * 2))
+    return path
   }
 }
 
