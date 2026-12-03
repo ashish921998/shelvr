@@ -1609,5 +1609,20 @@
     "many": "Tu pasaporte tiene %{formattedCount} ciudades",
     "other": "Tu pasaporte tiene %{formattedCount} ciudades"
   },
-  "mapSheet.groupTitle": "%{name} +%{count}"
+  "mapSheet.groupTitle": "%{name} +%{count}",
+  "navigation.calendar": "Calendario",
+  "navigation.explore": "Explorar",
+  "cityMap.showList": "Ver lista",
+  "cityMap.seeMore": {
+    "many": "Ver %{formattedCount} más",
+    "one": "Ver %{formattedCount} más",
+    "other": "Ver %{formattedCount} más"
+  },
+  "homePlaces.recentSaves": "Guardados recientes",
+  "placePage.call": "Llamar",
+  "placePage.website": "Sitio web",
+  "placePage.savesTab": "Guardados",
+  "placePage.aboutTab": "Información",
+  "item.savedFrom": "Guardado de %{source}",
+  "calendar.emptyDay": "Nada planeado este día"
 }

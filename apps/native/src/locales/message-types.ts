@@ -1319,6 +1319,17 @@ type MessageParams = {
   "passport.momentCityStamp": { city: string };
   "passport.paywallHeadline": { count: number };
   "mapSheet.groupTitle": { name: string; count: number };
+  "navigation.calendar": undefined;
+  "navigation.explore": undefined;
+  "cityMap.showList": undefined;
+  "cityMap.seeMore": { count: number };
+  "homePlaces.recentSaves": undefined;
+  "placePage.call": undefined;
+  "placePage.website": undefined;
+  "placePage.savesTab": undefined;
+  "placePage.aboutTab": undefined;
+  "item.savedFrom": { source: string };
+  "calendar.emptyDay": undefined;
 };
 export type MessageKey = keyof MessageParams;
 export type TextMessageKey = {

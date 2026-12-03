@@ -1461,5 +1461,18 @@
   "passport.paywallHeadline": {
     "other": "여권에 도시 %{formattedCount}곳"
   },
-  "mapSheet.groupTitle": "%{name} +%{count}"
+  "mapSheet.groupTitle": "%{name} +%{count}",
+  "navigation.calendar": "캘린더",
+  "navigation.explore": "둘러보기",
+  "cityMap.showList": "목록 보기",
+  "cityMap.seeMore": {
+    "other": "%{formattedCount}개 더 보기"
+  },
+  "homePlaces.recentSaves": "최근 저장",
+  "placePage.call": "전화",
+  "placePage.website": "웹사이트",
+  "placePage.savesTab": "저장",
+  "placePage.aboutTab": "정보",
+  "item.savedFrom": "%{source}에서 저장",
+  "calendar.emptyDay": "이 날은 계획이 없어요"
 }

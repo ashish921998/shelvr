@@ -1535,5 +1535,19 @@
     "one": "Your passport has %{formattedCount} city",
     "other": "Your passport has %{formattedCount} cities"
   },
-  "mapSheet.groupTitle": "%{name} +%{count}"
+  "mapSheet.groupTitle": "%{name} +%{count}",
+  "navigation.calendar": "Calendar",
+  "navigation.explore": "Explore",
+  "cityMap.showList": "Show list",
+  "cityMap.seeMore": {
+    "one": "See %{formattedCount} more",
+    "other": "See %{formattedCount} more"
+  },
+  "homePlaces.recentSaves": "Recent saves",
+  "placePage.call": "Call",
+  "placePage.website": "Website",
+  "placePage.savesTab": "Saves",
+  "placePage.aboutTab": "About",
+  "item.savedFrom": "Saved from %{source}",
+  "calendar.emptyDay": "Nothing planned this day"
 }

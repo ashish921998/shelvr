@@ -1609,5 +1609,20 @@
     "many": "Votre passeport compte %{formattedCount} villes",
     "other": "Votre passeport compte %{formattedCount} villes"
   },
-  "mapSheet.groupTitle": "%{name} +%{count}"
+  "mapSheet.groupTitle": "%{name} +%{count}",
+  "navigation.calendar": "Calendrier",
+  "navigation.explore": "Explorer",
+  "cityMap.showList": "Afficher la liste",
+  "cityMap.seeMore": {
+    "many": "Voir %{formattedCount} de plus",
+    "one": "Voir %{formattedCount} de plus",
+    "other": "Voir %{formattedCount} de plus"
+  },
+  "homePlaces.recentSaves": "Enregistrements récents",
+  "placePage.call": "Appeler",
+  "placePage.website": "Site web",
+  "placePage.savesTab": "Enregistrements",
+  "placePage.aboutTab": "À propos",
+  "item.savedFrom": "Enregistré depuis %{source}",
+  "calendar.emptyDay": "Rien de prévu ce jour-là"
 }

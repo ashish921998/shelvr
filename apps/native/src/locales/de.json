@@ -1535,5 +1535,19 @@
     "one": "Dein Pass hat %{formattedCount} Stadt",
     "other": "Dein Pass hat %{formattedCount} Städte"
   },
-  "mapSheet.groupTitle": "%{name} +%{count}"
+  "mapSheet.groupTitle": "%{name} +%{count}",
+  "navigation.calendar": "Kalender",
+  "navigation.explore": "Entdecken",
+  "cityMap.showList": "Liste anzeigen",
+  "cityMap.seeMore": {
+    "one": "%{formattedCount} weitere ansehen",
+    "other": "%{formattedCount} weitere ansehen"
+  },
+  "homePlaces.recentSaves": "Zuletzt gespeichert",
+  "placePage.call": "Anrufen",
+  "placePage.website": "Website",
+  "placePage.savesTab": "Inhalte",
+  "placePage.aboutTab": "Info",
+  "item.savedFrom": "Gespeichert von %{source}",
+  "calendar.emptyDay": "An diesem Tag ist nichts geplant"
 }
