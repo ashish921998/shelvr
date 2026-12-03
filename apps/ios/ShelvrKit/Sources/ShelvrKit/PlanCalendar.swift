@@ -1,3 +1,4 @@
+import ConvexMobile
 import Foundation
 
 public struct CalendarTrip: Decodable, Equatable, Sendable {
@@ -19,6 +20,31 @@ public struct CalendarTrip: Decodable, Equatable, Sendable {
 public struct CalendarTripDay: Equatable, Sendable {
   public let trip: CalendarTrip
   public let day: Int
+}
+
+public struct SavedDatePlan: Decodable, Identifiable, Sendable {
+  public struct Stop: Decodable, Sendable {
+    public let name: String
+    public let lat: Double
+    public let lng: Double
+    public let area: String?
+  }
+
+  public let _id: String
+  public let city: String
+  public let date: String
+  public let stops: [Stop]
+  public var id: String { _id }
+}
+
+extension Backend {
+  public func calendarTrips(from: String, to: String) -> some AsyncSequence<[CalendarTrip], any Error> {
+    query("tripPlannerData:listTripsStarting", with: ["from": from, "to": to], as: [CalendarTrip].self)
+  }
+
+  public func savedDatePlans(from: String, to: String) -> some AsyncSequence<[SavedDatePlan], any Error> {
+    query("savedDatePlans:listDatePlansBetween", with: ["from": from, "to": to], as: [SavedDatePlan].self)
+  }
 }
 
 public enum PlanCalendar {

@@ -25,7 +25,7 @@ struct SignedInView: View {
     let palette = HomeChromePalette(scheme, appearance: appearance)
     return VStack(spacing: 0) {
       TabView(selection: $tab) {
-        Tab(value: HomeTab.calendar) { tabRoot(.calendar, palette: palette) { TripsTabView() } }
+        Tab(value: HomeTab.calendar) { tabRoot(.calendar, palette: palette) { CalendarView(palette: palette) } }
         Tab(value: HomeTab.map) {
           SavedPlacesMap(open: open, cityInView: $mapCity, searchFocusChanged: { mapSearchFocused = $0 })
             .toolbar(.hidden, for: .tabBar)
