@@ -76,7 +76,7 @@ struct MapPlaceSheet: View {
     return HStack(alignment: .top, spacing: 10) {
       VStack(alignment: .leading, spacing: 4) {
         Text(place.name)
-          .font(.custom("Satoshi-Bold", size: 28, relativeTo: .title))
+          .font(.title.bold())
           .accessibilityAddTraits(.isHeader)
           .fixedSize(horizontal: false, vertical: true)
         if !context.isEmpty {

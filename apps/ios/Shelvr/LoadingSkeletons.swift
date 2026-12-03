@@ -20,7 +20,7 @@ struct SkeletonSaveRows: View {
     switch style {
     case .save:
       HStack {
-        thumbnail(48, corner: 8)
+        thumbnail(48, corner: 14)
         VStack(alignment: .leading) {
           Text(verbatim: filler).lineLimit(2)
           Text(verbatim: "City name").font(.caption)
@@ -36,21 +36,20 @@ struct SkeletonSaveRows: View {
       }
     case .featured(let palette):
       HStack(spacing: 12) {
-        thumbnail(62, corner: 12)
+        thumbnail(56, corner: 14)
         VStack(alignment: .leading, spacing: 4) {
-          Text(verbatim: filler).lineLimit(2).font(.custom("Satoshi-Bold", size: 16, relativeTo: .body))
-          Text(verbatim: "City name").font(.custom("Satoshi-Regular", size: 13, relativeTo: .caption))
+          Text(verbatim: filler).lineLimit(2).font(.body.bold())
+          Text(verbatim: "City name").font(.caption.weight(.semibold))
         }
       }
       .padding(10)
       .frame(maxWidth: .infinity, alignment: .leading)
-      .background(palette.frame, in: RoundedRectangle(cornerRadius: 16))
-      .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(palette.border, lineWidth: 0.5) }
+      .pill(palette)
     }
   }
 
   private func thumbnail(_ size: CGFloat, corner: CGFloat) -> some View {
-    RoundedRectangle(cornerRadius: corner).fill(.secondary.opacity(0.2)).frame(width: size, height: size)
+    RoundedRectangle(cornerRadius: corner, style: .continuous).fill(.secondary.opacity(0.2)).frame(width: size, height: size)
   }
 }
 
@@ -74,11 +73,24 @@ struct SkeletonCityGrid: View {
 }
 
 struct SkeletonCityPlaces: View {
+  let palette: HomeChromePalette
+
   var body: some View {
-    List {
-      Color.secondary.opacity(0.12).frame(height: 245).listRowInsets(.init()).accessibilityHidden(true)
-      SkeletonSaveRows()
-    }
+    ScrollView {
+      VStack(alignment: .leading, spacing: 12) {
+        block(height: 200, corner: 24)
+        Text(verbatim: "12 places · 3 visited").font(.caption.weight(.semibold))
+          .redacted(reason: .placeholder).accessibilityHidden(true)
+        block(height: 220, corner: 20)
+        SkeletonSaveRows(count: 4, style: .featured(palette))
+      }
+      .padding(.horizontal, 20).padding(.vertical, 12)
+    }.scrollDisabled(true)
+  }
+
+  private func block(height: CGFloat, corner: CGFloat) -> some View {
+    RoundedRectangle(cornerRadius: corner, style: .continuous).fill(palette.frame)
+      .frame(height: height).accessibilityHidden(true)
   }
 }
 

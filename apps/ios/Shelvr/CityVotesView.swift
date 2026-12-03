@@ -4,6 +4,7 @@ import SwiftUI
 struct CityVotesView: View {
   let city: String
   let pins: [CityPlace]
+  let palette: HomeChromePalette
   @Environment(Backend.self) private var backend
   @Environment(PlanAccess.self) private var access
   @Environment(\.copy) private var copy
@@ -21,7 +22,7 @@ struct CityVotesView: View {
   @State private var linkGate = SocialOperation(placement: "plan_vote")
 
   var body: some View {
-    Section {
+    VStack(alignment: .leading, spacing: 10) {
       TimelineView(.periodic(from: .now, by: 60)) { context in
         if let votes {
           if votes.isOpen(at: context.date) && votes.voters == 0 { Text(copy("plan.noVotesYet")) }
@@ -51,7 +52,8 @@ struct CityVotesView: View {
           share = nil
           message = ""
           presenting = true
-        }.disabled(access.loading || !loaded || pins.isEmpty)
+        }.buttonStyle(.bordered).buttonBorderShape(.capsule).tint(palette.ink)
+          .disabled(access.loading || !loaded || pins.isEmpty)
       }
     }
     .socialOperation(askGate, failure: copy("plan.askFailedTitle"), close: copy("common.close"))
@@ -79,7 +81,7 @@ struct CityVotesView: View {
           }
           if !message.isEmpty { Text(message) }
         }.disabled(busy)
-        .navigationTitle(copy("plan.ask"))
+        .navigationTitle(copy("plan.ask")).toolbarTitleDisplayMode(.inlineLarge)
         .toolbar { Button(copy("common.done")) { presenting = false } }
         .interactiveDismissDisabled(busy)
       }

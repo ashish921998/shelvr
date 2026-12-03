@@ -26,7 +26,7 @@ struct AddSpotsView: View {
         }
 
         VStack(alignment: .leading, spacing: 8) {
-          Text(copy("addSheet.organize")).font(.custom("Satoshi-Bold", size: 15, relativeTo: .subheadline))
+          Text(copy("addSheet.organize")).font(.subheadline.bold())
             .foregroundStyle(palette.muted)
             .accessibilityAddTraits(.isHeader)
           let shape = RoundedRectangle(cornerRadius: 16)
@@ -55,7 +55,7 @@ struct AddSpotsView: View {
           .foregroundStyle(palette.primaryText)
           .frame(height: 24)
           .accessibilityHidden(true)
-        Text(copy(title)).font(.custom("Satoshi-Bold", size: 15, relativeTo: .subheadline))
+        Text(copy(title)).font(.subheadline.bold())
           .foregroundStyle(palette.foreground)
           .fixedSize(horizontal: false, vertical: true)
       }
@@ -75,7 +75,7 @@ struct AddSpotsView: View {
           .foregroundStyle(palette.primaryText)
           .frame(width: 22)
           .accessibilityHidden(true)
-        Text(copy(title)).font(.custom("Satoshi-Bold", size: 15, relativeTo: .subheadline))
+        Text(copy(title)).font(.subheadline.bold())
           .foregroundStyle(palette.foreground)
           .frame(maxWidth: .infinity, alignment: .leading)
         Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold))

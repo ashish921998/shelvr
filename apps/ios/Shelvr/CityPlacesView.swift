@@ -6,6 +6,9 @@ struct CityPlacesView: View {
   let city: String
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
+  @Environment(\.colorScheme) private var scheme
+  @AppStorage("swift.appearance") private var appearance = "system"
+  @State private var headerCity: LibraryCity?
   @State private var saves: [LibrarySave]?
   @State private var marks: [MapVisit]?
   @State private var visitFailure = false
@@ -15,59 +18,28 @@ struct CityPlacesView: View {
   @State private var failed = false
   @State private var opened = false
 
+  private var palette: HomeChromePalette { HomeChromePalette(scheme, appearance: appearance) }
+
   var body: some View {
     Group {
       if failed { Button(copy("common.retry")) { attempt += 1 } }
       else if let saves {
-        let pins = CityPlace.pins(in: saves)
-        let went = CityPlace.visited(marks ?? [], among: pins)
-        List {
-          if !pins.isEmpty {
-            Map(selection: $selected) {
-              ForEach(pins) { pin in
-                Marker(pin.name, coordinate: .init(latitude: pin.lat, longitude: pin.lng)).tag(pin)
-              }
-            }.frame(height: 245).listRowInsets(.init())
-            if let selected, pins.contains(selected), let link = AppLink("/item/" + selected.itemID) {
-              NavigationLink(selected.name, value: link)
-            }
-            planLink("/city-card", "cityCard.share", "square.and.arrow.up")
-            CityVotesView(city: city, pins: pins)
-            planLink("/go-out", "plan.goOut", "figure.walk")
-            planLink("/new-trip", "homePlaces.planTrip", "suitcase", trip: true)
-          }
-          ForEach(pins) { pin in
-            if let link = AppLink("/item/" + pin.itemID) {
-              HStack {
-                NavigationLink(value: link) { Label(pin.name, systemImage: "mappin") }
-                if marks != nil, !visitFailure {
-                  Button {
-                    let next = !went.contains(pin)
-                    operation.run { try await backend.changeVisit(pin, went: next)
-                      Analytics.capture("city_place_visited", ["visited": next]) }
-                  } label: {
-                    Image(systemName: went.contains(pin) ? "checkmark.seal.fill" : "seal").frame(width: 44, height: 44)
-                  }.buttonStyle(.borderless).disabled(operation.busy)
-                    .accessibilityLabel(went.contains(pin) ? copy("cityProgress.unmarkVisited", ["name": pin.name]) : copy("passport.stampPlaceLabel", ["name": pin.name]))
-                    .accessibilityAddTraits(went.contains(pin) ? .isSelected : [])
-                }
-              }
-            }
-          }
-          if visitFailure { Button(copy("common.retry")) { attempt += 1 } }
-          ForEach(CityPlace.remainingSaves(saves, pins: pins)) { save in
-            if let link = AppLink("/item/" + save.id) {
-              NavigationLink(value: link) { LibrarySaveRow(save: save) }
-            }
-          }
-          if saves.isEmpty {
-            ContentUnavailableView(copy("cityMap.noPlacesLeft"), systemImage: "mappin.slash",
-              description: Text(copy("cityMap.noPlacesLeftBody", ["city": city])))
-          }
-        }
-      } else { SkeletonCityPlaces() }
+        cityContent(saves)
+      } else { SkeletonCityPlaces(palette: palette) }
     }
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .foregroundStyle(palette.foreground)
+    .background(palette.background.ignoresSafeArea())
+    .buttonStyle(HomeChromePressStyle())
     .navigationTitle(city)
+    .task(id: attempt) {
+      do {
+        for try await cities in backend.query("items:listCities", as: [LibraryCity].self) {
+          try Task.checkCancellation()
+          headerCity = cities.first { PassportSection.cityKey($0.city) == PassportSection.cityKey(city) }
+        }
+      } catch { if !Task.isCancelled { headerCity = nil } }
+    }
     .socialOperation(operation, failure: copy("errors.tryAgain"), close: copy("common.close"))
     .task(id: attempt) {
       marks = nil
@@ -90,15 +62,161 @@ struct CityPlacesView: View {
     }
   }
 
-  private func planLink(_ route: String, _ key: String, _ symbol: String, trip: Bool = false) -> some View {
+  private func cityContent(_ saves: [LibrarySave]) -> some View {
+    let pins = CityPlace.pins(in: saves)
+    let went = CityPlace.visited(marks ?? [], among: pins)
+    return ScrollView {
+      LazyVStack(alignment: .leading, spacing: 12) {
+        if let headerCity {
+          LibraryCityPhoto(city: headerCity, height: 200)
+            .background(palette.frame)
+            .clipShape(.rect(cornerRadius: 24, style: .continuous))
+            .accessibilityHidden(true)
+        }
+        if !pins.isEmpty {
+          MetaLine(parts: metaParts(total: pins.count, visited: went.count))
+          mapCard(pins)
+          if let link = cityLink("/go-out") {
+            actionRow(link, title: copy("plan.goOut"), symbol: "figure.walk")
+          }
+          CityVotesView(city: city, pins: pins, palette: palette)
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .pill(palette)
+          Text(copy("cityMap.placesList")).font(.title3.bold()).accessibilityAddTraits(.isHeader)
+          ForEach(pins) { pin in
+            placeRow(pin, save: saves.first { $0.id == pin.itemID }, visited: went.contains(pin))
+          }
+        }
+        if visitFailure { Button(copy("common.retry")) { attempt += 1 } }
+        ForEach(CityPlace.remainingSaves(saves, pins: pins)) { save in
+          if let link = AppLink("/item/" + save.id) {
+            NavigationLink(value: link) {
+              LibrarySaveRow(save: save, featured: true)
+                .padding(10).frame(maxWidth: .infinity, alignment: .leading).pill(palette)
+            }
+          }
+        }
+        if saves.isEmpty {
+          ContentUnavailableView(copy("cityMap.noPlacesLeft"), systemImage: "mappin.slash",
+            description: Text(copy("cityMap.noPlacesLeftBody", ["city": city])))
+        }
+      }
+      .padding(.horizontal, 20).padding(.vertical, 12)
+    }
+    .safeAreaInset(edge: .bottom, spacing: 0) {
+      if !pins.isEmpty { bottomBar }
+    }
+  }
+
+  private func metaParts(total: Int, visited: Int) -> [MetaLine.Part] {
+    var parts = [MetaLine.Part(symbol: "mappin", text: copy("cityMap.placesFromSaves", count: total))]
+    if marks != nil, !visitFailure {
+      parts.append(.init(symbol: "checkmark.seal",
+        text: copy("cityProgress.visited", count: total, ["visited": visited.formatted()])))
+    }
+    return parts
+  }
+
+  @ViewBuilder private func mapCard(_ pins: [CityPlace]) -> some View {
+    Map(selection: $selected) {
+      ForEach(pins) { pin in
+        Marker(pin.name, coordinate: .init(latitude: pin.lat, longitude: pin.lng)).tag(pin)
+      }
+    }
+    .frame(height: 220)
+    .clipShape(.rect(cornerRadius: 20, style: .continuous))
+    if let selected, pins.contains(selected), let link = AppLink("/item/" + selected.itemID) {
+      actionRow(link, title: selected.name, symbol: "mappin")
+    }
+  }
+
+  private func actionRow(_ link: AppLink, title: String, symbol: String) -> some View {
+    NavigationLink(value: link) {
+      HStack {
+        Image(systemName: symbol).foregroundStyle(palette.primaryText).accessibilityHidden(true)
+        Text(title).bold()
+        Spacer()
+        Image(systemName: "chevron.right").foregroundStyle(palette.muted).accessibilityHidden(true)
+      }
+      .padding(14).pill(palette)
+    }
+  }
+
+  @ViewBuilder private func placeRow(_ pin: CityPlace, save: LibrarySave?, visited: Bool) -> some View {
+    if let link = AppLink("/item/" + pin.itemID) {
+      HStack(spacing: 0) {
+        NavigationLink(value: link) {
+          HStack(spacing: 12) {
+            thumbnail(save)
+            VStack(alignment: .leading, spacing: 4) {
+              Text(pin.name).bold().lineLimit(2)
+              if let title = save?.name(copy: copy), title != pin.name {
+                MetaLine(parts: [.init(text: title)])
+              }
+            }
+          }
+          .multilineTextAlignment(.leading)
+          .padding(10).frame(maxWidth: .infinity, alignment: .leading)
+          .contentShape(Rectangle())
+        }
+        if marks != nil, !visitFailure {
+          Button {
+            let next = !visited
+            operation.run { try await backend.changeVisit(pin, went: next)
+              Analytics.capture("city_place_visited", ["visited": next]) }
+          } label: {
+            Image(systemName: visited ? "checkmark.seal.fill" : "seal")
+              .foregroundStyle(visited ? palette.primaryText : palette.foreground)
+              .frame(width: 44, height: 44)
+          }.buttonStyle(.borderless).disabled(operation.busy)
+            .accessibilityLabel(visited ? copy("cityProgress.unmarkVisited", ["name": pin.name]) : copy("passport.stampPlaceLabel", ["name": pin.name]))
+            .accessibilityAddTraits(visited ? .isSelected : [])
+            .padding(.trailing, 10)
+        }
+      }
+      .pill(palette)
+    }
+  }
+
+  private func thumbnail(_ save: LibrarySave?) -> some View {
+    let url = (save?.imageUrl ?? save?.heroImageUrl).flatMap(URL.init(string:))
+    return palette.background.frame(width: 56, height: 56)
+      .overlay {
+        AsyncImage(url: url) { phase in
+          if let image = phase.image { image.resizable().scaledToFill() }
+          else { Image(systemName: "mappin").foregroundStyle(palette.muted) }
+        }
+      }
+      .clipShape(.rect(cornerRadius: 14, style: .continuous))
+      .accessibilityHidden(true)
+  }
+
+  private var bottomBar: some View {
+    HStack {
+      if let link = cityLink("/new-trip") {
+        NavigationLink(value: link) {
+          Label(copy("homePlaces.planTrip"), systemImage: "suitcase")
+            .bold().frame(maxWidth: .infinity)
+        }
+        .inkButton(palette)
+        .simultaneousGesture(TapGesture().onEnded { Analytics.capture("city_plan_started", ["kind": "trip", "from": "direct"]) })
+      }
+      if let link = cityLink("/city-card") {
+        NavigationLink(value: link) {
+          Image(systemName: "square.and.arrow.up").frame(width: 50, height: 50)
+            .background(palette.frame, in: Circle())
+        }.accessibilityLabel(copy("cityCard.share"))
+      }
+    }
+    .padding(.horizontal, 20).padding(.vertical, 8)
+    .background(palette.background)
+  }
+
+  private func cityLink(_ route: String) -> AppLink? {
     var parts = URLComponents()
     parts.path = route
     parts.queryItems = [URLQueryItem(name: "city", value: city)]
-    return Group {
-      if let link = parts.string.flatMap({ AppLink($0) }) {
-        NavigationLink(value: link) { Label(copy(key), systemImage: symbol) }
-          .simultaneousGesture(TapGesture().onEnded { if trip { Analytics.capture("city_plan_started", ["kind": "trip", "from": "direct"]) } })
-      }
-    }
+    return parts.string.flatMap { AppLink($0) }
   }
 }

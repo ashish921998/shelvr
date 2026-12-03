@@ -48,10 +48,16 @@ struct LibraryView: View {
     return cursors
   }
 
+  private var palette: HomeChromePalette { HomeChromePalette(scheme, appearance: appearance) }
+
   var body: some View {
     Group {
       if screen == .home { libraryHome }
-      else { List { libraryRows } }
+      else {
+        List { libraryRows }
+          .scrollContentBackground(.hidden)
+          .background(palette.background.ignoresSafeArea())
+      }
     }
     .onChange(of: searchSeed, initial: true) { _, seed in
       if let seed, searchSeed == seed {
@@ -103,7 +109,7 @@ struct LibraryView: View {
           TextField(copy("search.placeholder"), text: $search)
             .textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.search)
             .focused($searchFocused).onSubmit { searchFocused = false }
-            .font(.custom("Satoshi-Regular", size: 16, relativeTo: .body))
+            .font(.body)
           if !search.isEmpty {
             Button { search = "" } label: {
               Image(systemName: "xmark.circle.fill").frame(width: 44, height: 44)
@@ -111,8 +117,7 @@ struct LibraryView: View {
           }
         }
         .padding(.leading, 16).padding(.trailing, 6).frame(minHeight: 52)
-        .background(palette.surface, in: Capsule())
-        .overlay { Capsule().strokeBorder(palette.border, lineWidth: 0.5) }
+        .background(palette.frame, in: Capsule())
 
         if searchQuery.isEmpty { homeSections(palette) }
         else {
@@ -149,7 +154,7 @@ struct LibraryView: View {
     }
 
     LazyVGrid(columns: homeColumns(2), spacing: 8) {
-      homeShortcut("/saves", "homePlaces.allSaves", "bookmark", palette: palette, prominent: true)
+      homeShortcut("/saves", "homePlaces.allSaves", "bookmark", palette: palette, prominent: true, covers: covers(rows))
       homeShortcut("/cities", "homePlaces.cities", "building.2", palette: palette, prominent: true)
     }
     LazyVGrid(columns: homeColumns(3), spacing: 8) {
@@ -170,11 +175,22 @@ struct LibraryView: View {
     let recents = Array(rows.filter { !$0.needsReview }.prefix(8))
     if !recents.isEmpty {
       VStack(alignment: .leading, spacing: 10) {
-        Text(copy("homePlaces.recents"))
-          .font(.custom("Satoshi-Bold", size: 22, relativeTo: .title3))
-          .accessibilityAddTraits(.isHeader)
+        HStack {
+          Text(copy("homePlaces.recents"))
+            .displayFont(22, relativeTo: .title3)
+            .accessibilityAddTraits(.isHeader)
+          Spacer()
+          if let all = AppLink("/saves") {
+            NavigationLink(value: all) {
+              Image(systemName: "arrow.right").font(.footnote.weight(.bold))
+                .frame(width: 32, height: 32)
+                .background(palette.frame, in: Circle())
+                .frame(width: 44, height: 44).contentShape(Rectangle()).padding(-6)
+            }.accessibilityLabel(copy("homePlaces.allSaves"))
+          }
+        }
         ForEach(LibrarySave.days(recents), id: \.0) { day, saves in
-          Text(dayTitle(day)).font(.custom("Satoshi-Bold", size: 13, relativeTo: .footnote))
+          Text(dayTitle(day)).font(.footnote.bold())
             .foregroundStyle(palette.muted).accessibilityAddTraits(.isHeader)
           ForEach(saves) { save in
             if let link = AppLink("/item/" + save.id + "?from=home") {
@@ -182,8 +198,7 @@ struct LibraryView: View {
                 LibrarySaveRow(save: save, featured: true)
                   .padding(10)
                   .frame(maxWidth: .infinity, alignment: .leading)
-                  .background(palette.frame, in: RoundedRectangle(cornerRadius: 16))
-                  .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(palette.border, lineWidth: 0.5) }
+                  .pill(palette)
               }
             }
           }
@@ -208,6 +223,7 @@ struct LibraryView: View {
           ForEach(saves) { save in
             if let link = AppLink("/item/" + save.id + "?from=home") {
               NavigationLink(value: link) { LibrarySaveRow(save: save) }
+                .listRowBackground(palette.frame)
             }
           }
         }
@@ -230,24 +246,33 @@ struct LibraryView: View {
 
   @ViewBuilder
   private func homeShortcut(_ path: String, _ title: String, _ symbol: String, palette: HomeChromePalette,
-    prominent: Bool = false, horizontal: Bool = false) -> some View {
+    prominent: Bool = false, horizontal: Bool = false, covers: [URL] = []) -> some View {
     if let destination = AppLink(path) {
       let layout = horizontal ? AnyLayout(HStackLayout(spacing: 8)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
       NavigationLink(value: destination) {
         layout {
-          Image(systemName: symbol)
-            .font(.system(size: prominent ? 22 : 17, weight: .medium))
-            .foregroundStyle(palette.primaryText).accessibilityHidden(true)
+          if covers.isEmpty {
+            Image(systemName: symbol)
+              .font(.system(size: prominent ? 22 : 17, weight: .medium))
+              .foregroundStyle(palette.primaryText).accessibilityHidden(true)
+          } else {
+            LibraryCoverStack(urls: covers, ring: palette.frame)
+          }
           Text(copy(title))
-            .font(.custom("Satoshi-Bold", size: prominent ? 19 : 14, relativeTo: prominent ? .headline : .subheadline))
+            .displayFont(prominent ? 18 : 16, relativeTo: prominent ? .headline : .subheadline)
+            .lineLimit(dynamicType.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.7)
             .multilineTextAlignment(.leading)
         }
         .frame(maxWidth: .infinity, minHeight: prominent ? 76 : 52, alignment: .leading)
         .padding(.horizontal, 12).padding(.vertical, 6)
-        .background(palette.surface, in: RoundedRectangle(cornerRadius: 16))
-        .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(palette.border, lineWidth: 0.5) }
+        .pill(palette, radius: 18)
       }
     }
+  }
+
+  private func covers(_ saves: [LibrarySave]) -> [URL] {
+    saves.filter { !$0.needsReview }
+      .compactMap { ($0.imageUrl ?? $0.heroImageUrl).flatMap(URL.init(string:)) }.prefix(4).map { $0 }
   }
 
   private struct Outcome: Equatable {
@@ -296,26 +321,55 @@ struct LibrarySaveRow: View {
     HStack(spacing: featured ? 12 : nil) {
       if let source = save.imageUrl ?? save.heroImageUrl, let url = URL(string: source) {
         AsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: { Color.secondary.opacity(0.1) }
-          .frame(width: featured ? 62 : 48, height: featured ? 62 : 48)
-          .clipShape(.rect(cornerRadius: featured ? 12 : 8))
+          .frame(width: featured ? 56 : 48, height: featured ? 56 : 48)
+          .clipShape(.rect(cornerRadius: 14, style: .continuous))
           .accessibilityHidden(true)
       } else if featured {
         Image(systemName: "bookmark").font(.title3).foregroundStyle(Color(.muted))
-          .frame(width: 62, height: 62).background(Color(.background), in: RoundedRectangle(cornerRadius: 12))
+          .frame(width: 56, height: 56).background(Color(.background), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
           .accessibilityHidden(true)
       }
       VStack(alignment: .leading, spacing: featured ? 4 : nil) {
         Text(save.name(copy: copy)).lineLimit(2)
-          .font(featured ? .custom("Satoshi-Bold", size: 16, relativeTo: .body) : .body)
-        Text(subtitle).font(featured ? .custom("Satoshi-Regular", size: 13, relativeTo: .caption) : .caption)
-          .foregroundStyle(.secondary)
+          .font(featured ? .body.bold() : .body)
+        if featured, !metaParts.isEmpty {
+          MetaLine(parts: metaParts)
+        } else {
+          Text(subtitle).font(.caption).foregroundStyle(.secondary)
+        }
       }
     }
+  }
+
+  private var metaParts: [MetaLine.Part] {
+    guard save.status == "ready", let city = save.cities?.first else { return [] }
+    let places = save.placePins ?? []
+    return [MetaLine.Part(symbol: "mappin", text: city)]
+      + (places.count < 2 ? [] : [MetaLine.Part(text: copy("passport.placesCount", count: places.count))])
+      + (save.siteName.flatMap { $0.isEmpty || $0 == save.name(copy: copy) ? nil : [MetaLine.Part(text: $0)] } ?? [])
   }
 
   private var subtitle: String {
     if save.status == "processing" { return copy("homePlaces.noPlaceReading") }
     if let city = save.cities?.first, save.status == "ready" { return city }
     return copy(save.status == "failed" || save.enrichment == "partial" ? "homePlaces.reviewFailed" : "homePlaces.noPlaceNone")
+  }
+}
+
+private struct LibraryCoverStack: View {
+  let urls: [URL]
+  let ring: Color
+
+  var body: some View {
+    HStack(spacing: -10) {
+      ForEach(urls.indices, id: \.self) { index in
+        AsyncImage(url: urls[index]) { image in image.resizable().scaledToFill() } placeholder: { Color.secondary.opacity(0.15) }
+          .frame(width: 30, height: 30)
+          .clipShape(.rect(cornerRadius: 9, style: .continuous))
+          .overlay { RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(ring, lineWidth: 2) }
+          .zIndex(Double(urls.count - index))
+      }
+    }
+    .accessibilityHidden(true)
   }
 }

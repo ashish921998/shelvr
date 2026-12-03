@@ -39,6 +39,16 @@ import Testing
   #expect(selected.visible.isEmpty)
 }
 
+@Test func chipCountsIgnoreTheSelectedKindsSoEachChipSaysWhatATapAdds() {
+  let places = [[PlaceKind.food], [.food, .drinks], [.coffee]].enumerated().map { index, kinds in
+    MapPlace(source: .saved(itemID: String(index)), name: String(index), lat: 0, lng: 0,
+      appleId: nil, city: nil, category: nil, cuisine: nil, kinds: kinds)
+  }
+  let scene = MapScene(saved: places, discover: [], visits: [], filters: .init(kinds: [.food]))
+  #expect(scene.visible.count == 2)
+  #expect(scene.chipCounts == [.food: 2, .drinks: 1, .coffee: 1])
+}
+
 @Test func nameMatchesAppearAheadOfCityMatchesBeforeTruncation() throws {
   let rows = (1...6).map { i in
     ["itemId": String(i), "name": i == 6 ? "Café Berlin" : "Spot", "city": "Cafe town",
@@ -150,4 +160,22 @@ import Testing
   let unkeyed = try JSONDecoder().decode(MapPlace.SavedRow.self, from: noApple).place
   let found = MapScene(saved: [unkeyed], discover: [], visits: [], filters: .init(search: "tea house"), catalog: [branches[0]])
   #expect(found.visible == [unkeyed, branches[0]])
+}
+
+@Test func photoPinsUseCoversOnlyForSinglePlaceSaves() throws {
+  let url = try #require(URL(string: "https://example.com/cover.jpg"))
+  let rows = """
+    [{"itemId":"single","name":"A","lat":1,"lng":2,"kinds":[],"imageUrl":"\(url)"},
+     {"itemId":"list","name":"B","lat":1,"lng":2,"kinds":[],"imageUrl":"\(url)"},
+     {"itemId":"list","name":"C","lat":1,"lng":2,"kinds":[]},
+     {"itemId":"list","name":"D","lat":1,"lng":2,"kinds":[]},
+     {"itemId":"missing","name":"E","lat":1,"lng":2,"kinds":[]},
+     {"itemId":"invalid","name":"F","lat":1,"lng":2,"kinds":[],"imageUrl":"file:///cover.jpg"}]
+    """
+  let saved = try JSONDecoder().decode([MapPlace.SavedRow].self, from: Data(rows.utf8)).map(\.place)
+  let discover = MapPlace(source: .discover(placeID: "single", features: []), name: "G", lat: 1, lng: 2,
+    appleId: nil, city: nil, category: nil, cuisine: nil, kinds: [], imageUrl: url.absoluteString)
+  #expect(saved[0].imageUrl == url.absoluteString)
+  #expect(saved[4].imageUrl == nil)
+  #expect(MapPlace.photoPins(saved + [discover]) == [saved[0].id: url])
 }

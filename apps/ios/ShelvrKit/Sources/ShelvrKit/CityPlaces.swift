@@ -61,7 +61,7 @@ public struct CityPlace: Decodable, Identifiable, Hashable, Sendable {
 
 extension Backend {
   public func citySaves(_ city: String) -> some AsyncSequence<[LibrarySave], any Error> {
-    client.subscribe(to: "items:listCityItems", with: ["city": city], yielding: [LibrarySave].self).values
+    client.resubscribing(to: "items:listCityItems", with: ["city": city], yielding: [LibrarySave].self).values
   }
 }
 
