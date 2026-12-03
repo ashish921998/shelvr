@@ -16,6 +16,7 @@ struct PassportView: View {
   @State private var retry = 0
   @Environment(\.colorScheme) private var scheme
   @AppStorage("swift.appearance") private var appearance = "system"
+  @AppStorage(AccentChoice.storageKey) private var accent = AccentChoice.classic.rawValue
   @Environment(\.dynamicTypeSize) private var dynamicType
 
   private static let tilts = [-6.0, 4, -3, 7]
@@ -30,7 +31,7 @@ struct PassportView: View {
             PassportCard(section: section)
           } else { Text(copy("passport.nextEmpty", ["city": cardCity])) }
         } else {
-          let palette = HomeChromePalette(scheme, appearance: appearance)
+          let palette = HomeChromePalette(scheme, appearance: appearance, accent: AccentChoice(stored: accent))
           ScrollView {
             LazyVStack(alignment: .leading, spacing: 18) {
               cover(places: stamps.count, StampCity.counts(places: stamps, stamps: cities ?? []), palette: palette)

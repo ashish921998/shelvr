@@ -12,6 +12,7 @@ struct SavedPlacesMap: View {
   @Environment(\.colorScheme) private var scheme
   @Environment(\.dynamicTypeSize) private var typeSize
   @AppStorage("swift.appearance") private var appearance = "system"
+  @AppStorage(AccentChoice.storageKey) private var accent = AccentChoice.classic.rawValue
   @ScaledMetric(relativeTo: .body) private var searchControlHeight: CGFloat = 44
   @State private var saved: [MapPlace]?
   @State private var discoverResponse: AreaResponse?
@@ -55,7 +56,7 @@ struct SavedPlacesMap: View {
     let catalog = catalogResponse?.request == search ? catalogResponse?.results : nil
     let catalogFailed = search != nil && failedCatalogRequest == search
     let scene = MapScene(saved: saved, discover: discover, visits: visits, filters: filters, catalog: catalog?.places ?? [])
-    let palette = HomeChromePalette(scheme, appearance: appearance)
+    let palette = HomeChromePalette(scheme, appearance: appearance, accent: AccentChoice(stored: accent))
     let personalPlaces = saved ?? []
     let overviewPlaces = scene.visible.filter(\.isSaved)
     MapCanvas(places: scene.visible, cameraCommand: cameraCommand, filters: scene.filters, opening: scene.opening,
@@ -508,7 +509,7 @@ struct SavedPlacesMap: View {
     .frame(minHeight: 30)
     .background {
       Capsule().fill(palette.surface)
-      if selected { Capsule().fill(Color("AccentColor").opacity(0.24)) }
+      if selected { Capsule().fill(palette.accent.opacity(0.24)) }
     }
     .overlay {
       Capsule().strokeBorder(selected ? palette.primaryText : palette.border,

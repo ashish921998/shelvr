@@ -7,9 +7,10 @@ struct AddSpotsView: View {
   @Environment(\.colorScheme) private var scheme
   @Environment(\.dynamicTypeSize) private var typeSize
   @AppStorage("swift.appearance") private var appearance = "system"
+  @AppStorage(AccentChoice.storageKey) private var accent = AccentChoice.classic.rawValue
 
   var body: some View {
-    let palette = HomeChromePalette(scheme, appearance: appearance)
+    let palette = HomeChromePalette(scheme, appearance: appearance, accent: AccentChoice(stored: accent))
     let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: typeSize.isAccessibilitySize ? 1 : 2)
     ScrollView {
       VStack(alignment: .leading, spacing: 16) {

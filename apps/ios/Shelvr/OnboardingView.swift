@@ -88,7 +88,8 @@ struct OnboardingForm: View {
   @Environment(\.colorScheme) private var scheme
   @Environment(\.dynamicTypeSize) private var type
   @AppStorage("swift.appearance") private var appearance = "system"
-  private var palette: HomeChromePalette { HomeChromePalette(scheme, appearance: appearance) }
+  @AppStorage(AccentChoice.storageKey) private var accent = AccentChoice.classic.rawValue
+  private var palette: HomeChromePalette { HomeChromePalette(scheme, appearance: appearance, accent: AccentChoice(stored: accent)) }
   @State private var busy = false
   @State private var errorKey: String?
   @State private var paywall = false
@@ -101,14 +102,17 @@ struct OnboardingForm: View {
   @State private var carousel = 0
   @State private var openerPages = Set<Int>()
   @State private var completion = OnboardingCompletion()
+  @State private var lookStart: String?
 
   init(account: String?, onSignIn: ((WelcomeHandoff.Purpose) -> Void)?, onFinished: @escaping () -> Void = {}) {
     self.account = account
     self.onSignIn = onSignIn
     self.onFinished = onFinished
     let data = UserDefaults.standard.data(forKey: WelcomeHandoff.progressKey(account))
-    _progress = State(initialValue: data.flatMap { try? JSONDecoder().decode(OnboardingProgress.self, from: $0) }
-      ?? OnboardingProgress())
+    let saved = data.flatMap { try? JSONDecoder().decode(OnboardingProgress.self, from: $0) } ?? OnboardingProgress()
+    _progress = State(initialValue: saved)
+    _lookStart = State(initialValue: saved.step == .look
+      ? AccentChoice(stored: UserDefaults.standard.string(forKey: AccentChoice.storageKey)).rawValue : nil)
   }
 
   private var reel: SampleReel? {
@@ -170,8 +174,7 @@ struct OnboardingForm: View {
             Button { progress.back(); persist() } label: { Label(copy("common.back"), systemImage: "chevron.left") }
           }
           ToolbarItem(placement: .principal) {
-            let steps = OnboardingProgress.Step.allCases
-            ProgressView(value: Double(steps.firstIndex(of: progress.step) ?? 0), total: Double(steps.count - 1))
+            ProgressView(value: Double(progress.progressValue), total: Double(OnboardingProgress.progressSteps))
               .tint(palette.primaryText).frame(width: 128)
           }
           ToolbarItem(placement: .topBarTrailing) {
@@ -299,7 +302,7 @@ struct OnboardingForm: View {
         Text(copy("aha.cityPlaces", ["city": copy(reel.cityKey)])).font(.largeTitle.bold())
         sampleMap(reel)
         ForEach(Array(reel.places.enumerated()), id: \.offset) { i, place in
-          HStack { Text(String(i+1)).font(.caption.bold()).padding(7).background(Color("AccentColor"), in: Circle()).foregroundStyle(Color.black)
+          HStack { Text(String(i+1)).font(.caption.bold()).padding(7).background(palette.accent, in: Circle()).foregroundStyle(Color.black)
             Text(place.name).font(.custom("Satoshi-Bold", size: 16, relativeTo: .body))
           }
         }
@@ -326,7 +329,55 @@ struct OnboardingForm: View {
           notificationPreview(copy("reminder.visitTitle"), message: copy("reminder.visitBody", ["title": first.name]))
         }
       }
+    case .look:
+      title("onboardingLook.title")
+      Text(copy("onboardingLook.body")).foregroundStyle(palette.muted)
+      LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: type.isAccessibilitySize ? 2 : 3),
+        spacing: 16) {
+        ForEach(AccentChoice.allCases, id: \.rawValue) { choice in accentTile(choice) }
+      }.sensoryFeedback(.selection, trigger: accent)
     }
+  }
+
+  private func accentTile(_ choice: AccentChoice) -> some View {
+    let selected = AccentChoice(stored: accent) == choice
+    let soft = Color(rgb: choice.tones(dark: scheme == .dark).soft)
+    let pins: [UnitPoint] = [UnitPoint(x: 0.25, y: 0.26), UnitPoint(x: 0.68, y: 0.18), UnitPoint(x: 0.47, y: 0.48)]
+    return Button { accent = choice.rawValue } label: {
+      VStack(spacing: 8) {
+        GeometryReader { geometry in
+          ZStack(alignment: .bottom) {
+            palette.border.opacity(0.55)
+            Rectangle().fill(palette.surface).frame(height: 3).rotationEffect(.degrees(-12))
+              .position(x: geometry.size.width / 2, y: geometry.size.height * 0.36)
+            Rectangle().fill(palette.surface).frame(width: 3).rotationEffect(.degrees(8))
+              .position(x: geometry.size.width * 0.36, y: geometry.size.height / 2)
+            ForEach(Array(pins.enumerated()), id: \.offset) { _, pin in
+              Circle().fill(choice.fill).overlay { Circle().strokeBorder(palette.frame, lineWidth: 2) }
+                .frame(width: 14, height: 14).position(x: geometry.size.width * pin.x, y: geometry.size.height * pin.y)
+            }
+            VStack(alignment: .leading, spacing: 6) {
+              Capsule().fill(soft).frame(width: geometry.size.width * 0.55, height: 12)
+                .overlay(alignment: .leading) { Circle().fill(choice.fill).frame(width: 5, height: 5).padding(.leading, 4) }
+              Capsule().fill(choice.fill).frame(height: 14)
+            }
+            .padding(6).frame(maxWidth: .infinity, alignment: .leading)
+            .background(palette.frame, in: UnevenRoundedRectangle(topLeadingRadius: 10, topTrailingRadius: 10))
+          }
+        }
+        .aspectRatio(0.72, contentMode: .fit)
+        .clipShape(.rect(cornerRadius: 12))
+        .padding(3)
+        .overlay { RoundedRectangle(cornerRadius: 15).strokeBorder(selected ? choice.fill : .clear, lineWidth: 2) }
+        HStack(spacing: 4) {
+          if selected { Image(systemName: "checkmark.circle.fill").foregroundStyle(choice.fill).accessibilityHidden(true) }
+          Text(copy("accent.\(choice.rawValue)")).font(.custom("Satoshi-Bold", size: 14, relativeTo: .subheadline)).lineLimit(1)
+        }
+      }
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel(Text(copy("accent.\(choice.rawValue)")))
+    .accessibilityAddTraits(selected ? .isSelected : [])
   }
 
   @ViewBuilder private func featurePreview(_ kind: String, reel: SampleReel) -> some View {
@@ -388,9 +439,9 @@ struct OnboardingForm: View {
         .background(palette.muted)
         .overlay(alignment: .topTrailing) {
           if selected { Image(systemName: "checkmark.circle.fill").symbolRenderingMode(.palette)
-            .foregroundStyle(Color.black, Color("AccentColor")).padding(8).accessibilityHidden(true) }
+            .foregroundStyle(Color.black, palette.accent).padding(8).accessibilityHidden(true) }
         }.clipShape(.rect(cornerRadius: 14))
-        .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(selected ? Color("AccentColor") : palette.border, lineWidth: selected ? 3 : 1) }
+        .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(selected ? palette.accent : palette.border, lineWidth: selected ? 3 : 1) }
         .contentShape(Rectangle())
     }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
   }
@@ -405,7 +456,7 @@ struct OnboardingForm: View {
         }
         Spacer()
         Image(systemName: selected ? "checkmark.circle.fill" : "circle").foregroundStyle(selected ? palette.primaryText : palette.muted)
-      }.padding(13).frame(minHeight: 54).background(selected ? Color("AccentColor").opacity(0.13) : palette.surface, in: .rect(cornerRadius: 16))
+      }.padding(13).frame(minHeight: 54).background(selected ? palette.accent.opacity(0.13) : palette.surface, in: .rect(cornerRadius: 16))
         .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(selected ? palette.primaryText : palette.border, lineWidth: 1.5) }
     }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
   }
@@ -451,6 +502,9 @@ struct OnboardingForm: View {
           recordCompletion(skipped: skip); progress.advance(); persist(); busy = false
         } else { await checkAccess(skipped: skip) }
       }
+    } else if progress.step == .look {
+      busy = true
+      Task { await checkAccess(skipped: skip) }
     } else { recordCompletion(skipped: skip); progress.advance(skipping: skip); persist() }
   }
 
@@ -476,9 +530,24 @@ struct OnboardingForm: View {
         guard backend.userID == account else { return }
         progress.awaitingAccountAccess = nil
         persist()
+        if progress.step == .look { reportLook() }
+        else if AccentChoice.showsLookStep(flag: Analytics.flag(AccentChoice.lookFlag)) {
+          recordCompletion(skipped: skipped)
+          lookStart = AccentChoice(stored: accent).rawValue
+          progress.step = .look
+          persist()
+          return
+        }
         recordCompletion(skipped: skipped); free = open; purchased = false; unavailable = false; paywall = true; return
       }
     } catch { errorKey = "errors.tryAgain" }
+  }
+
+  private func reportLook() {
+    guard let start = lookStart else { return }
+    lookStart = nil
+    let picked = AccentChoice(stored: accent).rawValue
+    Analytics.capture("onboarding_look_picked", ["accent": picked, "changed": picked != start])
   }
 
   private var goalVariables: [String: String] {

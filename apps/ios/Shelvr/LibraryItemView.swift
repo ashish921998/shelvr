@@ -11,6 +11,7 @@ struct LibraryItemView: View {
   @Environment(\.colorScheme) private var scheme
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @AppStorage("swift.appearance") private var appearance = "system"
+  @AppStorage(AccentChoice.storageKey) private var accent = AccentChoice.classic.rawValue
   @State private var expandedDetails = false
   @State private var confirmingDelete = false
   @State private var busy = false
@@ -28,7 +29,7 @@ struct LibraryItemView: View {
     Group {
       if failed { Button(copy("common.retry")) { attempt += 1 } }
       else if let save {
-        let palette = HomeChromePalette(scheme, appearance: appearance)
+        let palette = HomeChromePalette(scheme, appearance: appearance, accent: AccentChoice(stored: accent))
         ScrollView {
           VStack(alignment: .leading, spacing: 20) {
             if let image = save.imageUrl ?? save.heroImageUrl, let url = URL(string: image) {

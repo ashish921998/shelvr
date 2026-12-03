@@ -11,6 +11,7 @@ struct PassportBookletView: View {
   @Environment(\.colorScheme) private var scheme
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @AppStorage("swift.appearance") private var appearance = "system"
+  @AppStorage(AccentChoice.storageKey) private var accent = AccentChoice.classic.rawValue
 
   init(cities: [PassportCityStamp], counts: (cities: Int, countries: Int)) {
     self.counts = counts
@@ -18,7 +19,7 @@ struct PassportBookletView: View {
   }
 
   var body: some View {
-    let palette = HomeChromePalette(scheme, appearance: appearance)
+    let palette = HomeChromePalette(scheme, appearance: appearance, accent: AccentChoice(stored: accent))
     let page = RoundedRectangle(cornerRadius: 22, style: .continuous)
     ZStack {
       palette.background.ignoresSafeArea()

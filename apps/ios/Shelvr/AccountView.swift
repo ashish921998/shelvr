@@ -34,6 +34,7 @@ struct AccountView: View {
   @State private var signingOut = false
   @State private var signOutFailed = false
   @AppStorage("swift.appearance") private var appearance = "system"
+  @AppStorage(AccentChoice.storageKey) private var accent = AccentChoice.classic.rawValue
 
   var body: some View {
     List {
@@ -54,6 +55,11 @@ struct AccountView: View {
         Picker(copy("profile.appearance"), selection: $appearance) {
           ForEach(["system", "light", "warmDark", "neutralDark"], id: \.self) { mode in
             Text(copy("appearance.\(mode)")).tag(mode)
+          }
+        }
+        Picker(copy("profile.accent"), selection: $accent) {
+          ForEach(AccentChoice.allCases, id: \.rawValue) { choice in
+            Text(copy("accent.\(choice.rawValue)")).tag(choice.rawValue)
           }
         }
         if user != nil {

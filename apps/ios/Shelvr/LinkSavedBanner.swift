@@ -1,4 +1,5 @@
 import ShelvrInbox
+import ShelvrKit
 import SwiftUI
 
 struct LinkSavedBanner: View {
@@ -10,9 +11,10 @@ struct LinkSavedBanner: View {
   @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
   @Environment(\.accessibilitySwitchControlEnabled) private var switchControl
   @AppStorage("swift.appearance") private var appearance = "system"
+  @AppStorage(AccentChoice.storageKey) private var accent = AccentChoice.classic.rawValue
 
   var body: some View {
-    let palette = HomeChromePalette(scheme, appearance: appearance)
+    let palette = HomeChromePalette(scheme, appearance: appearance, accent: AccentChoice(stored: accent))
     let shape = RoundedRectangle(cornerRadius: 16)
     let message = copy("capture.linkSaved")
     ViewThatFits(in: .horizontal) {

@@ -2,14 +2,14 @@ import Foundation
 
 public struct OnboardingProgress: Codable, Sendable {
   public enum Step: String, CaseIterable, Codable, Sendable {
-    case opener, savedCount, goal, been, chart, city, cityEcho, ahaShare, firstSave, ahaSpots, carousel, notifications
+    case opener, savedCount, goal, been, chart, city, cityEcho, ahaShare, firstSave, ahaSpots, carousel, notifications, look
   }
 
   public static let flowVersion = 27
   public static let stepIDs: [Step: String] = [
     .opener: "opener", .savedCount: "saved_count", .goal: "goal", .been: "been_cities", .chart: "progress_chart",
     .city: "city", .cityEcho: "city_echo", .ahaShare: "aha_share", .firstSave: "first_save", .ahaSpots: "aha_spots",
-    .carousel: "carousel", .notifications: "notification_ask"]
+    .carousel: "carousel", .notifications: "notification_ask", .look: "look"]
 
   public var awaitingAccountAccess: Bool?
   public var viewed: Set<Step>?
@@ -41,8 +41,15 @@ public struct OnboardingProgress: Codable, Sendable {
     }
   }
 
+  public static let progressSteps = Step.allCases.firstIndex(of: .notifications) ?? 0
+
+  public var progressValue: Int {
+    min(Step.allCases.firstIndex(of: step) ?? 0, Self.progressSteps)
+  }
+
   public mutating func back() {
-    if step == .ahaSpots, skippedShare { step = .ahaShare }
+    if step == .look { step = viewed?.contains(.notifications) == true ? .notifications : .carousel }
+    else if step == .ahaSpots, skippedShare { step = .ahaShare }
     else if let index = Step.allCases.firstIndex(of: step), index > 0 { step = Step.allCases[index - 1] }
   }
 

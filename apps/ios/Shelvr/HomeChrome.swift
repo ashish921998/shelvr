@@ -1,3 +1,4 @@
+import ShelvrKit
 import SwiftUI
 
 struct HomeChromePressStyle: ButtonStyle {
@@ -45,7 +46,7 @@ struct HomeActionCard: View {
       .padding(secondary ? 12 : 16)
       .background {
         shape.fill(palette.surface)
-        if primary { shape.fill(Color("AccentColor").opacity(0.13)) }
+        if primary { shape.fill(palette.accent.opacity(0.13)) }
       }
       .overlay { shape.strokeBorder(primary ? palette.primaryText.opacity(0.30) : palette.border) }
       .contentShape(shape)
@@ -57,19 +58,20 @@ struct HomeActionCard: View {
 }
 
 struct HomeChromePalette {
-  let background, frame, surface, foreground, muted, primaryText, border: Color
+  let background, frame, surface, foreground, muted, primaryText, border, accent: Color
   let stampInks: [Color]
   let shadow = Color(rgb: 0x2b2418)
 
-  init(_ scheme: ColorScheme, appearance: String) {
+  init(_ scheme: ColorScheme, appearance: String, accent choice: AccentChoice = .classic) {
     let neutralDark = scheme == .dark && appearance == "neutralDark"
+    let text: UInt32
     if scheme == .light {
       background = Color(.background)
       frame = .white
       surface = Color(rgb: 0xfffdf8)
       foreground = Color(.foreground)
       muted = Color(.muted)
-      primaryText = Color(rgb: 0x935d09)
+      text = 0x935d09
       border = Color(rgb: 0xece3d1)
       stampInks = [0xb3261e, 0x176b3a, 0x1f56b8, 0x6b3fb0, 0x095f63, 0x7d5100].map(Color.init(rgb:))
     } else if neutralDark {
@@ -78,7 +80,7 @@ struct HomeChromePalette {
       surface = frame
       foreground = Color(rgb: 0xe8ebee)
       muted = Color(rgb: 0xa2abb5)
-      primaryText = Color(rgb: 0xffd60a)
+      text = 0xffd60a
       border = Color(rgb: 0x2c3238)
       stampInks = [0xf08b80, 0x6fcf8c, 0x7fabf5, 0xb79af2, 0x52cbd0, 0xe3b45a].map(Color.init(rgb:))
     } else {
@@ -87,14 +89,21 @@ struct HomeChromePalette {
       surface = frame
       foreground = Color(.foreground)
       muted = Color(.muted)
-      primaryText = Color(rgb: 0xf0c078)
+      text = 0xf0c078
       border = Color(rgb: 0x332c20)
       stampInks = [0xf08b80, 0x6fcf8c, 0x7fabf5, 0xb79af2, 0x52cbd0, 0xe3b45a].map(Color.init(rgb:))
     }
+    let tones = choice.tones(dark: scheme == .dark)
+    primaryText = Color(rgb: choice == .classic ? text : tones.text)
+    accent = choice.fill
   }
 }
 
-private extension Color {
+extension AccentChoice {
+  var fill: Color { self == .classic ? Color("AccentColor") : Color(rgb: tones(dark: false).fill) }
+}
+
+extension Color {
   init(rgb: UInt32) {
     self.init(red: Double((rgb >> 16) & 255) / 255,
       green: Double((rgb >> 8) & 255) / 255, blue: Double(rgb & 255) / 255)

@@ -10,6 +10,7 @@ struct GoOutView: View {
   @Environment(\.copy) private var copy
   @Environment(\.colorScheme) private var scheme
   @AppStorage("swift.appearance") private var appearance = "system"
+  @AppStorage(AccentChoice.storageKey) private var accent = AccentChoice.classic.rawValue
   @State private var picking = false
   @State private var mapped: [GoOutPlace]?
   @State private var citySaves: [LibrarySave]?
@@ -53,7 +54,7 @@ struct GoOutView: View {
   }
 
   private var planCards: some View {
-    let palette = HomeChromePalette(scheme, appearance: appearance)
+    let palette = HomeChromePalette(scheme, appearance: appearance, accent: AccentChoice(stored: accent))
     return ScrollView {
       VStack(alignment: .leading, spacing: 12) {
         if !city.isEmpty {

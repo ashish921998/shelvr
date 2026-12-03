@@ -81,6 +81,13 @@ enum Analytics {
     capture("notification_opened", ready)
   }
 
+  static func flag(_ key: String) -> Any? {
+    #if DEBUG
+    if key == AccentChoice.lookFlag, UserDefaults.standard.bool(forKey: "OnboardingLookStep") { return "test" }
+    #endif
+    return available ? PostHogSDK.shared.getFeatureFlag(key) : nil
+  }
+
   static var sessionID: String? { available ? PostHogSDK.shared.getSessionId() : nil }
 
   static func active(_ active: Bool) {

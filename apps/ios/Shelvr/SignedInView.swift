@@ -8,6 +8,7 @@ struct SignedInView: View {
   @Binding var pendingLink: AppLink?
   @Environment(InviteEntry.self) private var invites
   @Environment(\.copy) private var copy
+  @AppStorage(AccentChoice.storageKey) private var accent = AccentChoice.classic.rawValue
   @Environment(\.dynamicTypeSize) private var toolbarTextSize
   @ScaledMetric(relativeTo: .caption2) private var preferredActionWidth: CGFloat = 76
   @State private var tab = HomeTab.map
@@ -45,7 +46,7 @@ struct SignedInView: View {
     let title = copy(key)
     let icon = Image(systemName: symbol)
       .symbolRenderingMode(highlighted ? .palette : .monochrome)
-      .foregroundStyle(highlighted ? Color.black : Color.primary, Color("AccentColor"))
+      .foregroundStyle(highlighted ? Color.black : Color.primary, AccentChoice(stored: accent).fill)
     return Button(action: action) {
       Group {
         if !toolbarTextSize.isAccessibilitySize {

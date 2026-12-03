@@ -22,6 +22,7 @@ struct LibraryView: View {
   @Environment(\.colorScheme) private var scheme
   @Environment(\.dynamicTypeSize) private var dynamicType
   @AppStorage("swift.appearance") private var appearance = "system"
+  @AppStorage(AccentChoice.storageKey) private var accent = AccentChoice.classic.rawValue
   @State private var pages: [LibraryPage] = []
   @State private var requested = 1
   @State private var failures: Set<Int> = []
@@ -95,7 +96,7 @@ struct LibraryView: View {
   }
 
   private var libraryHome: some View {
-    let palette = HomeChromePalette(scheme, appearance: appearance)
+    let palette = HomeChromePalette(scheme, appearance: appearance, accent: AccentChoice(stored: accent))
     return ScrollView {
       LazyVStack(alignment: .leading, spacing: 18) {
         HStack(spacing: 8) {

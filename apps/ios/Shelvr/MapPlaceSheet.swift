@@ -14,6 +14,7 @@ struct MapPlaceSheet: View {
   @Environment(\.dynamicTypeSize) private var typeSize
   @Environment(\.locale) private var locale
   @AppStorage("swift.appearance") private var appearance = "system"
+  @AppStorage(AccentChoice.storageKey) private var accent = AccentChoice.classic.rawValue
   @State private var contentHeight: CGFloat = 156
   @State private var lookup = Lookup.loading
   @State private var mapsRequestSession: UUID?
@@ -29,7 +30,7 @@ struct MapPlaceSheet: View {
   }
 
   var body: some View {
-    let palette = HomeChromePalette(scheme, appearance: appearance)
+    let palette = HomeChromePalette(scheme, appearance: appearance, accent: AccentChoice(stored: accent))
     ScrollView {
       TimelineView(.everyMinute) { time in
         VStack(alignment: .leading, spacing: 14) {
@@ -110,7 +111,7 @@ struct MapPlaceSheet: View {
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity, minHeight: 48)
         .foregroundStyle(.black)
-        .background(Color("AccentColor"), in: shape)
+        .background(AccentChoice(stored: accent).fill, in: shape)
         .contentShape(shape)
     }
     .buttonStyle(HomeChromePressStyle())

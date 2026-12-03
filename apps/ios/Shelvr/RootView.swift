@@ -6,6 +6,7 @@ struct RootView: View {
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
   @AppStorage("swift.appearance") private var appearance = "system"
+  @AppStorage(AccentChoice.storageKey) private var accent = AccentChoice.classic.rawValue
   @State private var namePrompts = MemberNamePrompts()
   @State private var invites = InviteEntry()
   @State private var pendingLink: AppLink?
@@ -24,6 +25,7 @@ struct RootView: View {
     .background(appearance == "neutralDark" ? Color(red: 17/255, green: 20/255, blue: 23/255) : Color(.background))
     .preferredColorScheme(appearance == "system" ? nil : appearance == "light" ? .light : .dark)
     .foregroundStyle(Color(.foreground))
+    .tint(AccentChoice(stored: accent).fill)
     .onChange(of: SiriNavigation.shared.pendingLibrary, initial: true) { _, request in
       if let request, let link = SiriNavigation.shared.consume(request) { route(link) }
     }
