@@ -38,7 +38,7 @@ struct LibraryCitiesView: View {
             }.padding()
           }
         }
-      } else { ProgressView() }
+      } else { SkeletonCityGrid() }
     }
     .navigationTitle(copy("homePlaces.cities"))
     .task(id: attempt) {
