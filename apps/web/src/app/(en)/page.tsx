@@ -1,12 +1,8 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 
-import Header from "@/components/Header";
-import ClosingPanel from "@/components/home/ClosingPanel";
 import Footer from "@/components/home/Footer";
 import Hero from "@/components/home/Hero";
-import Plans from "@/components/home/Plans";
-import ProblemProof from "@/components/home/ProblemProof";
-import Story from "@/components/home/Story";
+import styles from "@/components/home/Landing.module.css";
 import { APP_STORE_URL } from "@/lib/appStore";
 import { LANGUAGE_ALTERNATES } from "@/lib/localizedLanding";
 import {
@@ -62,22 +58,24 @@ export const metadata: Metadata = {
   },
 };
 
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#faf6ee" },
+    { media: "(prefers-color-scheme: dark)", color: "#151210" },
+  ],
+};
+
 export default function Home() {
   return (
-    <div className="min-h-screen overflow-x-clip bg-paper">
+    <div className={styles.page}>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
       />
-      <Header />
-      <main>
+      <main className={styles.main}>
         <Hero />
-        <ProblemProof />
-        <Story />
-        <Plans />
-        <ClosingPanel />
       </main>
-      <Footer />
+      <Footer look="line" />
     </div>
   );
 }
