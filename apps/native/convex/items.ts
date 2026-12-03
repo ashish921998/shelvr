@@ -744,7 +744,7 @@ export const searchItems = authedQuery({
   },
 });
 
-/** Run once after deploying city/place search; safe to restart from a null cursor. */
+/** Run after deploying any change to buildSearchText; safe to restart from a null cursor. */
 export const backfillPlaceSearch = internalMutation({
   args: { cursor: v.union(v.string(), v.null()) },
   returns: v.null(),

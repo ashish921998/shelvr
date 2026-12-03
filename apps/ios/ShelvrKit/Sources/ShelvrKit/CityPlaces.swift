@@ -59,6 +59,19 @@ public struct CityPlace: Decodable, Identifiable, Hashable, Sendable {
   }
 }
 
+extension MapPlace {
+  public func saves(among saves: [LibrarySave]) -> [LibrarySave] {
+    saves.filter { ($0.placePins ?? []).contains(where: isNamed) }
+  }
+
+  func isNamed(by pin: EditablePlace) -> Bool {
+    if let appleId, let other = pin.appleId { return appleId == other }
+    guard CityPlace.key(pin.name) == CityPlace.key(name) else { return false }
+    guard let pinLat = pin.lat, let pinLng = pin.lng else { return false }
+    return CityPlace.km(lat, lng, pinLat, pinLng) <= 0.3
+  }
+}
+
 extension Backend {
   public func citySaves(_ city: String) -> some AsyncSequence<[LibrarySave], any Error> {
     client.resubscribing(to: "items:listCityItems", with: ["city": city], yielding: [LibrarySave].self).values

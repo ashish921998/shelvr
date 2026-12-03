@@ -5,6 +5,7 @@ import SwiftUI
 
 struct SavedPlacesMap: View {
   let open: (String) -> Void
+  var push: (AppLink) -> Void = { _ in }
   @Binding var cityInView: String?
   var barHeight: CGFloat = 0
   let searchFocusChanged: (Bool) -> Void
@@ -39,11 +40,12 @@ struct SavedPlacesMap: View {
   @FocusState private var focusedSearch: Bool
 
   private enum PinSheet: Identifiable {
-    case cluster([MapPlace]), place(MapPlace)
+    case cluster([MapPlace]), place(MapPlace), list(String)
 
     var id: String {
       switch self {
       case .cluster: "cluster"
+      case .list(let city): "list-" + city
       case .place(let place): place.id
       }
     }
@@ -74,22 +76,13 @@ struct SavedPlacesMap: View {
               catalogLoading: search != nil && catalog == nil && !catalogFailed, catalogFailed: catalogFailed,
               showAttribution: catalog?.includesOverture == true)
           }
-          else { mapHeader(personalPlaces: personalPlaces, overviewPlaces: overviewPlaces, palette: palette) }
+          else { mapHeader(scene, personalPlaces: personalPlaces, overviewPlaces: overviewPlaces, palette: palette) }
         }.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { topControlsHeight = $0 }
       }
       .overlay(alignment: .bottom) {
         if !focusedSearch {
           mapFooter(scene, complete: complete, discoverIsEmpty: discover.isEmpty, palette: palette)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { bottomControlsHeight = $0 }
-        }
-      }
-      .overlay(alignment: .bottomTrailing) {
-        if !searching {
-          roundButton("location", label: copy("map.showMyLocation"), palette: palette) { location.locate() }
-            .buttonStyle(HomeChromePressStyle())
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { locateFrame = $0 }
-            .padding(.trailing, 20)
-            .padding(.bottom, bottomControlsHeight + 8)
         }
       }
       .onChange(of: viewport?.city(among: personalPlaces), initial: true) { _, city in cityInView = city }
@@ -105,7 +98,10 @@ struct SavedPlacesMap: View {
           "located": status == .authorizedWhenInUse || status == .authorizedAlways,
           "opening": saved.isEmpty ? "default" : "fit"])
       }
-      .onDisappear { searchFocusChanged(false) }
+      .onDisappear {
+        searchFocusChanged(false)
+        pinSheet = nil
+      }
       .alert(copy("common.unavailable"), isPresented: $location.unavailable) {
         Button(copy("common.close")) {}
       }
@@ -117,7 +113,12 @@ struct SavedPlacesMap: View {
         case .place(let place):
           let places = place.isSaved ? personalPlaces : discover
           let hours = places.first { $0.id == place.id }?.todayHours
-          MapPlaceSheet(place: place, todayHours: hours)
+          MapPlaceSheet(place: place, todayHours: hours, userCoordinate: location.latestFix?.coordinate, open: open)
+        case .list(let city):
+          CityListSheet(city: city) { link in
+            pinSheet = nil
+            push(link)
+          }
         }
       }
       .task(id: retry) {
@@ -156,26 +157,25 @@ struct SavedPlacesMap: View {
     pinSheet = .place(place)
   }
 
-  private func mapHeader(personalPlaces: [MapPlace], overviewPlaces: [MapPlace],
+  private func mapHeader(_ scene: MapScene, personalPlaces: [MapPlace], overviewPlaces: [MapPlace],
     palette: HomeChromePalette) -> some View {
     let city = viewport?.city(among: personalPlaces)
     return VStack(spacing: 6) {
-      HStack(spacing: 12) {
+      HomeHeader(palette: palette, open: open) {
         if let city {
           let count = personalPlaces.count { $0.city?.caseInsensitiveCompare(city) == .orderedSame }
           cityControl(city, count: count, overviewPlaces: overviewPlaces, palette: palette)
         } else {
-          Text("shelvr").font(.custom("CrimsonProRoman-Regular", size: 28, relativeTo: .title2))
-            .tracking(0.5)
+          HomeHeaderTitle(title: copy("navigation.map"), subtitle: nil, palette: palette)
         }
-        Spacer(minLength: 0)
-        roundButton("magnifyingglass", label: copy("map.searchPlaceholder"), palette: palette) {
+      } extra: {
+        roundButton("magnifyingglass", label: copy("map.searchPlaceholder"), palette: palette, shape: HomeHeaderShape()) {
+          pinSheet = nil
           searching = true
           resultsOpen = true
         }
       }
-      .frame(minHeight: 50)
-      retryControl(palette)
+      filterStrip(scene, palette: palette).padding(.horizontal, -20)
     }
     .padding(.horizontal, 20)
     .foregroundStyle(palette.foreground)
@@ -206,20 +206,9 @@ struct SavedPlacesMap: View {
 
   private func cityTitle(_ city: String, count: Int, palette: HomeChromePalette, showsMenu: Bool) -> some View {
     let countLabel = count > 0 ? copy("passport.placesCount", count: count) : nil
-    return HStack(spacing: 6) {
-      Text(city).displayFont(34, relativeTo: .largeTitle)
-        .lineLimit(1).minimumScaleFactor(0.6)
-        .layoutPriority(1)
-      if showsMenu {
-        Image(systemName: "chevron.down").font(.system(size: 17, weight: .bold))
-          .foregroundStyle(palette.muted).accessibilityHidden(true)
-      }
-    }
-    .frame(minWidth: 44, minHeight: 44, alignment: .leading)
-    .shadow(color: palette.background.opacity(0.9), radius: 6)
-    .contentShape(Rectangle())
-    .accessibilityElement(children: .ignore)
-    .accessibilityLabel([city, countLabel].compactMap { $0 }.joined(separator: ", "))
+    return HomeHeaderTitle(title: city, subtitle: countLabel, chevron: showsMenu, palette: palette)
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel([city, countLabel].compactMap { $0 }.joined(separator: ", "))
   }
 
   private func openCity(_ city: String) {
@@ -249,9 +238,34 @@ struct SavedPlacesMap: View {
           .padding(.horizontal, 20)
         }
       }
-      filterStrip(scene, palette: palette)
+      if !searching { bottomRow(palette) }
     }
+    .padding(.bottom, 8)
     .buttonStyle(HomeChromePressStyle())
+  }
+
+  private func bottomRow(_ palette: HomeChromePalette) -> some View {
+    HStack(spacing: 12) {
+      if !errors.isEmpty {
+        roundButton("arrow.clockwise", label: copy("common.retry"), palette: palette) {
+          retry += 1
+          discoverRequest = AreaRequest(area: discoverRequest.area)
+        }
+      } else { Color.clear.frame(width: 44, height: 44) }
+      if let city = cityInView {
+        Button { pinSheet = .list(city) } label: {
+          Label(copy("cityMap.showList"), systemImage: "list.bullet")
+            .font(.subheadline.weight(.semibold))
+            .padding(.horizontal, 18).frame(minHeight: 44)
+            .foregroundStyle(palette.onInk)
+            .background(palette.ink, in: Capsule())
+            .contentShape(Capsule())
+        }
+      }
+      roundButton("location", label: copy("map.showMyLocation"), palette: palette) { location.locate() }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { locateFrame = $0 }
+    }
+    .frame(maxWidth: .infinity)
   }
 
   @ViewBuilder
@@ -402,11 +416,11 @@ struct SavedPlacesMap: View {
   }
 
   private func roundButton(_ symbol: String, label: String, palette: HomeChromePalette,
-    action: @escaping () -> Void) -> some View {
+    shape: some Shape = Circle(), action: @escaping () -> Void) -> some View {
     Button(action: action) {
       Image(systemName: symbol).font(.system(size: 17, weight: .medium))
         .foregroundStyle(palette.foreground)
-        .frame(width: 44, height: 44).mapChrome(Circle(), palette: palette)
+        .frame(width: 44, height: 44).mapChrome(shape, palette: palette)
         .contentShape(Rectangle())
     }.accessibilityLabel(label)
   }
@@ -597,5 +611,26 @@ private extension View {
   func mapChrome(_ shape: some Shape, palette: HomeChromePalette, solid: Bool = false) -> some View {
     if #available(iOS 26, *), !solid { glassEffect(.regular.interactive(), in: shape) }
     else { background(palette.frame, in: shape).shadow(color: palette.shadow.opacity(0.20), radius: 3, y: 2) }
+  }
+}
+
+private struct CityListSheet: View {
+  let city: String
+  let push: (AppLink) -> Void
+  @State private var path: [AppLink] = []
+
+  var body: some View {
+    NavigationStack(path: $path) {
+      CityPlacesView(city: city, inSheet: true).toolbar(.hidden, for: .navigationBar)
+        .navigationDestination(for: AppLink.self) { _ in Color.clear }
+    }
+    .onChange(of: path) { _, next in
+      guard let link = next.last else { return }
+      path = []
+      push(link)
+    }
+    .presentationDetents([.medium, .large])
+    .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+    .presentationDragIndicator(.visible)
   }
 }

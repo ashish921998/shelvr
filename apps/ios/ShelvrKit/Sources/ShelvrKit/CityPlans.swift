@@ -10,6 +10,7 @@ public struct EveningStop: Decodable, Sendable {
   public let lat: Double
   public let lng: Double
   public let appleId: String?
+  public let area: String?
   public let why: String?
 
   private var words: [Substring] {

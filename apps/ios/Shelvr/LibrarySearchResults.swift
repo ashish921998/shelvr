@@ -5,6 +5,7 @@ struct LibrarySearchResults: View {
   let query: String
   let state: LibrarySearchState
   let palette: HomeChromePalette
+  var city: String?
   let retry: () -> Void
   @Environment(\.copy) private var copy
   var body: some View {
@@ -14,26 +15,36 @@ struct LibrarySearchResults: View {
         Text(copy("errors.searchTitle"))
         Button(copy("common.retry"), action: retry)
       case let .items(items):
-        if items.isEmpty { Text(copy("search.noResults", ["query": query])) }
-        if items.count >= 50 { Text(copy("search.resultLimit")).font(.caption) }
-        ForEach(items) { item in
-          if let destination = AppLink("/item/" + item.id + "?from=home") {
-            NavigationLink(value: destination) {
-              VStack(alignment: .leading, spacing: 4) {
-                LibrarySaveRow(save: item, featured: true)
-                let names = item.placePins?.map(\.name) ?? []
-                let places = names.isEmpty ? item.places ?? [] : names
-                if !places.isEmpty { Text(places.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary).lineLimit(2) }
-              }
-              .padding(10)
-              .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-              .background(palette.frame, in: RoundedRectangle(cornerRadius: 16))
-              .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(palette.border, lineWidth: 0.5) }
-              .contentShape(Rectangle())
-            }
-          }
+        let shown = items.filter { save in city.map { save.inCity($0) } ?? true }
+        if shown.isEmpty {
+          if let city { Text(copy("search.noResultsInCity", ["city": city, "query": query])) }
+          else { Text(copy("search.noResults", ["query": query])) }
         }
+        if items.count >= 50 { Text(copy("search.resultLimit")).font(.caption) }
+        ForEach(shown) { LibrarySavePill(save: $0, palette: palette) }
       case .loading: ProgressView(copy("common.loading"))
+      }
+    }
+  }
+}
+
+struct LibrarySavePill: View {
+  let save: LibrarySave
+  let palette: HomeChromePalette
+
+  var body: some View {
+    if let destination = AppLink("/item/" + save.id + "?from=home") {
+      NavigationLink(value: destination) {
+        VStack(alignment: .leading, spacing: 4) {
+          LibrarySaveRow(save: save, featured: true)
+          let names = save.placePins?.map(\.name) ?? []
+          let places = names.isEmpty ? save.places ?? [] : names
+          if !places.isEmpty { Text(places.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary).lineLimit(2) }
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        .pill(palette, radius: 28)
+        .contentShape(Rectangle())
       }
     }
   }
