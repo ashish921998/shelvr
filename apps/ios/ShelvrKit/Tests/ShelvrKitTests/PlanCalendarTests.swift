@@ -53,6 +53,9 @@ private func day(_ key: String) throws -> PlanDay { try #require(PlanDay(key)) }
   #expect(PlanDay.today(timeZone: tokyo, now: lateUTC).key == "2026-12-04")
   #expect(PlanDay.today(timeZone: losAngeles, now: lateUTC).key == "2026-12-03")
   #expect(PlanDay.today(timeZone: tokyo, now: lateUTC) == (try day("2026-12-04")))
+  let santiago = try #require(TimeZone(identifier: "America/Santiago"))
+  let springForward = try #require(ISO8601DateFormatter().date(from: "2026-09-06T12:00:00Z"))
+  #expect(PlanDay.today(timeZone: santiago, now: springForward) == (try day("2026-09-06")))
 }
 
 private func plan(_ id: String, on date: String, stops: [(Double, Double)]) -> SavedDatePlan {

@@ -44,7 +44,7 @@ struct CityDateView: View {
           if let selectedDate, let dayLabel, let dayPlans {
             let stops = [result.stops[evening.first], result.stops[evening.second]]
             SaveToDayRow(city: city, listID: listID, day: selectedDate, label: dayLabel, stops: stops, saved: dayPlans.contains { $0.matches(stops) })
-              .id(evening)
+              .id(selectedDate)
           } else if plansFailed {
             Button(copy("common.retry")) { plansAttempt += 1 }
           }
@@ -169,10 +169,10 @@ private struct SaveToDayRow: View {
   @Environment(\.copy) private var copy
   @State private var saving = false
   @State private var failed = false
-  @State private var justSaved = false
+  @State private var savedPairs = Set<[Double]>()
 
   var body: some View {
-    if saved || justSaved {
+    if saved || savedPairs.contains(pair) {
       Label(copy("datePlan.savedToDay", ["day": label]), systemImage: "checkmark.circle.fill")
     } else {
       Button {
@@ -184,6 +184,8 @@ private struct SaveToDayRow: View {
     if failed { Text(copy("datePlan.saveFailed")) }
   }
 
+  private var pair: [Double] { stops.flatMap { [$0.lat, $0.lng] } }
+
   private func save() async {
     guard !saving, let owner = backend.userID else { return }
     let session = backend.sessionGeneration
@@ -193,7 +195,7 @@ private struct SaveToDayRow: View {
     do {
       try await backend.saveDatePlan(city: city, day: day, stops: stops, listID: listID)
       guard backend.userID == owner, backend.sessionGeneration == session else { return }
-      justSaved = true
+      savedPairs.insert(pair)
     } catch {
       guard backend.userID == owner, backend.sessionGeneration == session else { return }
       Analytics.capture("date_plan_save_failed", ["reason": PastedLink.planningFailure(error)])

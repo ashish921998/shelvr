@@ -88,8 +88,8 @@ public struct PlanDay: Hashable, Comparable, Sendable {
   public static func today(timeZone: TimeZone = .current, now: Date = .now) -> PlanDay {
     var calendar = Calendar(identifier: .gregorian)
     calendar.timeZone = timeZone
-    let start = calendar.startOfDay(for: now)
-    return PlanDay(utcMidnight: start.addingTimeInterval(TimeInterval(timeZone.secondsFromGMT(for: start))))
+    let parts = calendar.dateComponents([.year, .month, .day], from: now)
+    return PlanDay(utcMidnight: utc.date(from: parts) ?? now)
   }
 
   public var key: String {
