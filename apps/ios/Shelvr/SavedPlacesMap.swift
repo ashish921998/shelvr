@@ -6,6 +6,7 @@ import SwiftUI
 struct SavedPlacesMap: View {
   let open: (String) -> Void
   @Binding var cityInView: String?
+  var barHeight: CGFloat = 0
   let searchFocusChanged: (Bool) -> Void
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
@@ -61,7 +62,7 @@ struct SavedPlacesMap: View {
     let overviewPlaces = scene.visible.filter(\.isSaved)
     MapCanvas(places: scene.visible, photoPins: photoPins, cameraCommand: cameraCommand, filters: scene.filters, opening: scene.opening,
       visited: scene.visited, selectedLabelID: selectedLabelID, copy: copy, topControlsHeight: topControlsHeight,
-      bottomControlsHeight: focusedSearch ? 0 : bottomControlsHeight, locateFrame: searching ? nil : locateFrame,
+      bottomControlsHeight: focusedSearch ? 0 : bottomControlsHeight + barHeight, locateFrame: searching ? nil : locateFrame,
       onArea: { updateDiscoverArea($0); viewport = $1 },
       onUserMove: cancelCameraRequests, onPick: selectPlace, onCluster: { pinSheet = .cluster($0) })
       .background(palette.background)

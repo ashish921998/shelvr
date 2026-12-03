@@ -19,6 +19,7 @@ struct SignedInView: View {
   @State private var path: [AppLink] = []
   @State private var stampMessage: String?
   @State private var savedLink: AppLink?
+  @State private var homeBarHeight: CGFloat = 0
 
   private enum HomeTab {
     case map, library
@@ -27,11 +28,13 @@ struct SignedInView: View {
   private var homeViews: some View {
     TabView(selection: $tab) {
       Tab(value: HomeTab.map) {
-        SavedPlacesMap(open: open, cityInView: $mapCity, searchFocusChanged: { mapSearchFocused = $0 })
+        SavedPlacesMap(open: open, cityInView: $mapCity, barHeight: homeBarHeight, searchFocusChanged: { mapSearchFocused = $0 })
+          .safeAreaInset(edge: .bottom) { homeBarSlot }
           .toolbar(.hidden, for: .tabBar)
       }
       Tab(value: HomeTab.library) {
         LibraryView(screen: .home, searchSeed: access.pro ? $librarySearchSeed : .constant(nil), searchFocusChanged: { librarySearchFocused = $0 })
+          .safeAreaInset(edge: .bottom) { homeBarSlot }
           .toolbar(.hidden, for: .tabBar)
       }
     }
@@ -48,17 +51,15 @@ struct SignedInView: View {
     return Button(action: action) {
       Group {
         if !toolbarTextSize.isAccessibilitySize {
-          VStack(spacing: 2) {
+          VStack(spacing: 3) {
             Group {
-              if highlighted { addBadge(size: 24) }
-              else { icon.font(.system(size: 17, weight: .semibold)) }
+              if highlighted { addBadge(size: 30) }
+              else { icon.font(.system(size: 18, weight: .semibold)) }
             }
-            .frame(height: 24)
-            Text(title).font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+            .dynamicTypeSize(...DynamicTypeSize.xLarge).frame(height: 30)
+            Text(title).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
               .id(title).transition(.blurReplace)
           }
-          .padding(.top, 3)
-          .dynamicTypeSize(...DynamicTypeSize.large)
         } else if highlighted {
           addBadge(size: 40)
         } else {
@@ -72,6 +73,34 @@ struct SignedInView: View {
     .buttonStyle(HomeBarPressStyle())
     .accessibilityLabel(title)
     .accessibilityShowsLargeContentViewer { Label(title, systemImage: symbol) }
+  }
+
+  private var homeBarSlot: some View {
+    ZStack {
+      if showHomeActions { homeBar.transition(.move(edge: .bottom).combined(with: .opacity)) }
+    }
+    .animation(.snappy(duration: 0.3), value: showHomeActions)
+    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { homeBarHeight = $0 }
+  }
+
+  private var homeBar: some View {
+    let row = HStack(spacing: 10) {
+      homeAction(tab == .map ? "navigation.library" : "navigation.map",
+        symbol: tab == .map ? "books.vertical.fill" : "map.fill") {
+        tab = tab == .map ? .library : .map
+      }
+      homeAction("common.add", symbol: "plus", highlighted: true) { open("/add-spots") }
+      homeAction("plan.goOut", symbol: "figure.walk", action: goOut)
+    }
+    .imageScale(.large)
+    .padding(.horizontal, 20).padding(.vertical, 10)
+    .foregroundStyle(.primary)
+    .animation(.snappy(duration: 0.3), value: tab)
+    .sensoryFeedback(.selection, trigger: tab)
+    return Group {
+      if #available(iOS 26, *) { row.glassEffect(.regular.interactive(), in: Capsule()) }
+      else { row.background(.regularMaterial, in: Capsule()) }
+    }
   }
 
   private func addBadge(size: CGFloat) -> some View {
@@ -112,29 +141,12 @@ struct SignedInView: View {
             self.savedLink = nil
           }
           .padding(.horizontal, 20)
-          .padding(.bottom, tab == .map ? 100 : 12)
+          .padding(.bottom, (tab == .map ? 100 : 12) + homeBarHeight)
         }
       }
       .navigationTitle(copy(tab == .map ? "navigation.map" : "navigation.library"))
       .toolbar(!access.loading && !access.locked && tab == .map ? .hidden : .visible, for: .navigationBar)
-      .toolbar(showHomeActions ? .visible : .hidden, for: .bottomBar)
       .toolbar {
-        if showHomeActions {
-          ToolbarItem(placement: .bottomBar) {
-            HStack(spacing: 10) {
-              homeAction(tab == .map ? "navigation.library" : "navigation.map",
-                symbol: tab == .map ? "books.vertical.fill" : "map.fill") {
-                tab = tab == .map ? .library : .map
-              }
-              homeAction("common.add", symbol: "plus", highlighted: true) { open("/add-spots") }
-              homeAction("plan.goOut", symbol: "figure.walk", action: goOut)
-            }
-            .padding(.horizontal, 20)
-            .foregroundStyle(.primary)
-            .animation(.snappy(duration: 0.3), value: tab)
-            .sensoryFeedback(.selection, trigger: tab)
-          }
-        }
         ToolbarItem(placement: .topBarTrailing) {
           Button { open("/profile") } label: {
             Label(copy("navigation.profile"), systemImage: "person.crop.circle")
