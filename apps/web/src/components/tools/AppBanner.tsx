@@ -1,37 +1,16 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
 
 import { captureWebAnalyticsEvent } from "@/lib/analytics";
 import { useAppStoreLink } from "@/lib/appStoreLink";
-import { useBrowserValue } from "@/lib/browserValue";
-
-const DISMISSED_KEY = "shelvr_place_banner_dismissed";
-
-function wasDismissed() {
-  try {
-    return window.localStorage.getItem(DISMISSED_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
-function rememberDismissed() {
-  try {
-    window.localStorage.setItem(DISMISSED_KEY, "1");
-  } catch {}
-}
+import { dismissPlaceBanner } from "@/lib/placeBanner";
 
 export default function AppBanner() {
   const { href, onClick } = useAppStoreLink("place_banner");
-  const allowed = useBrowserValue(() => !wasDismissed(), false);
-  const [closed, setClosed] = useState(false);
-
-  if (!allowed || closed) return null;
 
   return (
-    <div className="flex items-center gap-3 bg-ink px-3 py-2.5 text-white sm:hidden">
+    <div className="place-banner flex items-center gap-3 bg-ink px-3 py-2.5 text-white sm:hidden">
       <Image
         src="/shelvr-mark.svg"
         alt=""
@@ -58,9 +37,8 @@ export default function AppBanner() {
         type="button"
         aria-label="Close"
         onClick={() => {
-          rememberDismissed();
+          dismissPlaceBanner();
           captureWebAnalyticsEvent("place_tool_banner_dismissed");
-          setClosed(true);
         }}
         className="flex size-10 shrink-0 items-center justify-center text-xl text-white/80 focus-visible:outline-2 focus-visible:outline-white"
       >
