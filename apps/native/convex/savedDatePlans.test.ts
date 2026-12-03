@@ -1,5 +1,4 @@
 // @vitest-environment edge-runtime
-/// <reference types="vite/client" />
 import { describe, expect, it } from "vitest";
 
 import { api } from "./_generated/api";
@@ -113,5 +112,25 @@ describe("saved date plans", () => {
     await expect(
       save({ stops: [{ name: "X", lat: 91, lng: 0 }] }),
     ).rejects.toThrow("Place required");
+  });
+
+  it("caps plans per day and range length so a list never drops a plan", async () => {
+    const { a } = await setup();
+    const save = () =>
+      a.t.mutation(api.savedDatePlans.saveDatePlan, {
+        city: "Lisbon",
+        date: "2026-12-05",
+        stops: STOPS,
+      });
+    for (let i = 0; i < 5; i++) await save();
+    await expect(save()).rejects.toThrow("at most five plans");
+    const list = (from: string, to: string) =>
+      a.t.query(api.savedDatePlans.listDatePlansBetween, { from, to });
+    expect(await list("2026-12-01", "2026-12-31")).toHaveLength(5);
+    await expect(list("2026-12-01", "2027-01-01")).rejects.toThrow(
+      "at most 31 days",
+    );
+    await expect(list("2026-12-1", "2026-12-31")).rejects.toThrow("YYYY-MM-DD");
+    expect(await list("2026-12-31", "2026-12-01")).toEqual([]);
   });
 });
