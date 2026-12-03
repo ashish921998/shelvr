@@ -304,6 +304,9 @@ final class PlaceAnnotationView: MKAnnotationView {
       categoryDot.frame = CGRect(x: disc.frame.minX - 3, y: disc.frame.maxY - 11, width: 12, height: 12)
       categoryDot.backgroundColor = color
       categoryDot.isHidden = false
+    } else {
+      nameLabel.isHidden = true
+      categoryDot.isHidden = true
     }
     accessibilityLabel = title
     accessibilityValue = status

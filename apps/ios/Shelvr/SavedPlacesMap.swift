@@ -98,7 +98,10 @@ struct SavedPlacesMap: View {
           "located": status == .authorizedWhenInUse || status == .authorizedAlways,
           "opening": saved.isEmpty ? "default" : "fit"])
       }
-      .onDisappear { searchFocusChanged(false) }
+      .onDisappear {
+        searchFocusChanged(false)
+        pinSheet = nil
+      }
       .alert(copy("common.unavailable"), isPresented: $location.unavailable) {
         Button(copy("common.close")) {}
       }
