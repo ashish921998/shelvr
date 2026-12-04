@@ -222,7 +222,7 @@ struct MapPlaceSheet: View {
         } label: {
           HStack(spacing: 12) {
             Group {
-              if let url = (save.imageUrl ?? save.heroImageUrl).flatMap(URL.init(string:)) {
+              if let url = save.coverURL {
                 AsyncImage(url: url) { $0.resizable().scaledToFill() } placeholder: { palette.border }
               } else {
                 Image(systemName: "bookmark").font(.title3).foregroundStyle(palette.muted)
