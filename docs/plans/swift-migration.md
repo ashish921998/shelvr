@@ -65,16 +65,11 @@ read by both `MapParityTests.swift` and `apps/native/src/lib/swift-map.test.ts`.
 
 - **App Store submission** of the Swift build.
 - **Retiring the Expo client on iOS.** Done: `release.yml` builds and publishes Android only,
-  and `production.ios` in `apps/native/released-builds.json` is `null`. The Expo client stays as the Android app, so
-  `apps/native/src`, the Expo config, the OTA workflows and the fingerprint tools stay. Once the
-  Swift app is live, only the iOS release path for the Expo build stops. A feature that ships
-  in Swift is ported to the Kotlin app, not to Expo, which gets fixes only on Android. In the same change, drop the `ios` and `all`
-  build options from `release.yml`, narrow its OTA verify and publish to `--platform android`,
-  and retire the `production.ios` entry in
-  `apps/native/released-builds.json`. Otherwise the first native change that also moves the iOS
-  fingerprint blocks every production OTA, Android's included, because no iOS Expo store build
-  will come to clear it. Expo installs on iOS 16.4 through 17 then keep whatever bundle they last
-  received.
+  `production.ios` in `apps/native/released-builds.json` is `null`, and the pull-request
+  fingerprint warning checks Android only. The Expo client stays as the Android app, so
+  `apps/native/src`, the Expo config, the OTA workflows and the fingerprint tools stay. A feature
+  that ships in Swift is ported to the Kotlin app, not to Expo, which gets fixes only on Android.
+  Expo installs on iOS 16.4 through 17 keep whatever bundle they last received.
 
 The Swift CI workflow runs the package tests and arm64 simulator build on changes to
 `apps/ios`, the shared locale JSON files, or the workflow itself.

@@ -134,9 +134,9 @@ so its hashes can differ from the ones in `apps/native/released-builds.json`.
 After an Expo upgrade, check the list of skipped version fields above once. On a
 scratch branch, commit a change that only bumps `version` in
 `apps/native/app.json`, then run `pnpm run verify:fingerprint HEAD~1 HEAD`.
-Expect `unchanged` on both platforms and exit code 0. It takes about half a
-minute, because it installs the dependencies of both refs. A `CHANGED` on either
-platform means that list is out of date.
+Expect `unchanged` for Android and exit code 0. It takes about half a
+minute, because it installs the dependencies of both refs. A `CHANGED` means that
+list is out of date.
 
 ### Two layers guard OTA compatibility
 
