@@ -73,18 +73,14 @@ struct MapPlaceSheet: View {
 
   private var kindColor: Color { Color(uiColor: MapPinPalette.color(for: MapPinPalette.primaryKind(for: place))) }
 
-  private var photoURL: URL? {
-    place.imageUrl.flatMap(URL.init(string:)).flatMap { $0.scheme?.lowercased() == "https" ? $0 : nil }
-  }
-
   private func hero(_ palette: HomeChromePalette) -> some View {
-    AsyncImage(url: photoURL) { phase in
+    AsyncImage(url: place.photo) { phase in
       ZStack(alignment: .top) {
         CoverWash(height: 360, opacity: 0.55, fade: [.black, .black.opacity(0.7), .clear]) {
           Color.clear.overlay { photo(phase) }.clipped()
         }
         Group {
-          if photoURL == nil {
+          if place.photo == nil {
             ZStack {
               kindColor
               if let emoji = place.emoji { Text(emoji).font(.system(size: 96)) }
