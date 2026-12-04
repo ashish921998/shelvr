@@ -47,6 +47,16 @@ wait_for() {
 
 tap() { adb shell input tap "$2" "$3"; }
 
+close_sheet() {
+  if [[ -n $(node map_place_sheet map_cluster_sheet) ]]; then
+    log "a pin sheet opened; closing it"
+    adb shell input keyevent KEYCODE_BACK
+    sleep 2
+  fi
+}
+
+app_crashes() { adb logcat -d -b crash | grep -F "$PKG" || true; }
+
 log "1. open the map from the signed-in screen"
 adb shell am start -W -n "$PKG/$ACTIVITY" >/dev/null
 tap $(wait_for 90 open_map)
@@ -67,6 +77,7 @@ for _ in 1 2 3 4 5 6; do
   sleep 1
 done
 sleep 4
+close_sheet
 shot 11-map-zoomed
 
 log "4. a filter chip, when one shows"
@@ -83,6 +94,7 @@ fi
 log "5. back returns to the signed-in screen"
 adb shell input keyevent KEYCODE_BACK
 wait_for 30 open_map >/dev/null
-[[ -z $(adb logcat -d -b crash) ]] || { log "FAIL: the app crashed"; adb logcat -d -b crash; exit 1; }
+crashes=$(app_crashes)
+[[ -z $crashes ]] || { log "FAIL: the app crashed"; echo "$crashes"; exit 1; }
 adb logcat -d >"$OUT/map-logcat.txt" || true
 log "PASS"

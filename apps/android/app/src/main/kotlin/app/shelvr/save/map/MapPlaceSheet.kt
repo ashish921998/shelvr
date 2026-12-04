@@ -39,6 +39,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -56,7 +57,7 @@ fun MapPlaceSheet(place: MapPlace, onDismiss: () -> Unit) {
     var unavailable by remember { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 16.dp).navigationBarsPadding().testTag("map_place_sheet"),
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 16.dp).navigationBarsPadding().semantics { testTagsAsResourceId = true }.testTag("map_place_sheet"),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -111,7 +112,7 @@ private fun HoursLine(hours: PlaceDayHours) {
 @Composable
 fun MapClusterSheet(places: List<MapPlace>, onPick: (MapPlace) -> Unit, onDismiss: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.navigationBarsPadding().padding(bottom = 8.dp).testTag("map_cluster_sheet")) {
+        Column(Modifier.navigationBarsPadding().padding(bottom = 8.dp).semantics { testTagsAsResourceId = true }.testTag("map_cluster_sheet")) {
             for (place in places) {
                 ListItem(
                     headlineContent = { Text(place.name) },
