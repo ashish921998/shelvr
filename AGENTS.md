@@ -23,8 +23,8 @@ workflow described there.
 
 ### Where things live
 
-Check here before searching. Paths that start with `src/` or `convex/` are
-under `apps/native`. Paths that start with `apps/`, `docs/`, `tools/` or
+Check here before searching. Paths that start with `src/` are under `apps/native`
+and paths that start with `convex/` are under `apps/backend`. Paths that start with `apps/`, `docs/`, `tools/` or
 `.github/` are relative to the repository root.
 
 - **No `hooks/` or `features/` directory.** Hooks and feature logic sit flat in

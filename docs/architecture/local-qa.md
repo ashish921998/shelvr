@@ -45,7 +45,9 @@ SimSlim verification from that worktree.
 2. **`apps/native/.env.local`.** It is gitignored, so a fresh worktree has none.
    Copy it from the main checkout.
 3. **`apps/backend/.env.local`.** Also ignored by Git. The Convex CLI reads its
-   deployment from this file, so copy it too before running `convex` there.
+   deployment from this file, so copy it too before running `convex` there. A main checkout that predates
+   the move has the `CONVEX_DEPLOYMENT` line in `apps/native/.env.local`: copy
+   that line into a new `apps/backend/.env.local`.
 4. **Its own Metro port.** 8081 and its neighbours usually belong to another
    checkout or session. From `apps/native`:
 

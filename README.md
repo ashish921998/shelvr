@@ -168,7 +168,7 @@ pnpm --filter backend exec convex dev
 pnpm --filter backend test       # vitest run
 pnpm --filter native-app test    # vitest run
 pnpm --filter web-app test       # vitest run
-pnpm run coverage                 # native and web Vitest coverage gates
+pnpm run coverage                 # backend, native and web Vitest coverage gates
 pnpm run check                    # the whole gate: what CI runs, plus the dependency audit
 ```
 
