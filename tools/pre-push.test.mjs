@@ -1,15 +1,7 @@
 import assert from "node:assert/strict";
-import {
-  chmodSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { delimiter, join } from "node:path";
+import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -17,60 +9,61 @@ import { createRepo } from "./temp-repo.mjs";
 
 const HOOK = fileURLToPath(new URL("../.husky/pre-push", import.meta.url));
 
-test("the pre-push hook gates a push that updates a branch and nothing else", (t) => {
+test("the pre-push hook refuses whitespace errors and conflict markers in a branch push only", (t) => {
   const remote = createRepo("pre-push-remote-");
   const work = createRepo("pre-push-work-");
-  const scratch = mkdtempSync(join(tmpdir(), "pre-push-"));
-  const bin = join(scratch, "bin");
-  const hooks = join(scratch, "hooks");
-  const log = join(scratch, "gate.log");
-
-  // A `pnpm` ahead of the real one that records what the hook asks it to run.
-  mkdirSync(bin);
-  writeFileSync(join(bin, "pnpm"), `#!/bin/sh\necho "$*" >> "${log}"\n`);
-  chmodSync(join(bin, "pnpm"), 0o755);
-  // Husky starts the hook with `sh -e`; so does this stand-in.
-  mkdirSync(hooks);
-  writeFileSync(join(hooks, "pre-push"), `#!/bin/sh\nexec sh -e "${HOOK}"\n`);
-  chmodSync(join(hooks, "pre-push"), 0o755);
-
-  const path = process.env.PATH;
-  process.env.PATH = `${bin}${delimiter}${path}`;
+  const hooks = mkdtempSync(join(tmpdir(), "pre-push-hooks-"));
   t.after(() => {
-    process.env.PATH = path;
     remote.remove();
     work.remove();
-    rmSync(scratch, { recursive: true, force: true });
+    rmSync(hooks, { recursive: true, force: true });
   });
 
+  // Husky starts the hook with `sh -e`; so does this stand-in.
+  writeFileSync(
+    join(hooks, "pre-push"),
+    `#!/bin/sh\nexec sh -e "${HOOK}" "$@"\n`,
+  );
+  chmodSync(join(hooks, "pre-push"), 0o755);
   work.git("config", "core.hooksPath", hooks);
   work.git("remote", "add", "origin", remote.dir);
-  work.commit("first");
-  work.commit("second");
-  work.git("tag", "v1");
-  const tip = work.git("rev-parse", "HEAD").trim();
 
-  const gateRuns = () =>
-    existsSync(log)
-      ? readFileSync(log, "utf8").split("\n").filter(Boolean)
-      : [];
-  const pushes = [
-    ["a new branch", "main:feature", 1],
-    ["the same branch again", "main:feature", 0],
-    ["a branch given as a commit ID", `${tip}:refs/heads/by-id`, 1],
-    ["a branch given as a commit expression", "HEAD~1:refs/heads/by-sum", 1],
-    ["a branch delete", ":refs/heads/by-id", 0],
-    ["a tag", "v1", 0],
-    ["a commit ID sent to a tag", `${tip}:refs/tags/by-id`, 0],
-  ];
-  for (const [what, refspec, runs] of pushes) {
-    const before = gateRuns().length;
-    work.git("push", "--quiet", "origin", refspec);
+  const accepted = (refspec) => {
+    try {
+      work.git("push", "--quiet", "origin", refspec);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const expectPush = (what, refspec, ok) =>
     assert.equal(
-      gateRuns().length - before,
-      runs,
-      `Pushing ${what} (${refspec}) should run the gate ${runs} time(s).`,
+      accepted(refspec),
+      ok,
+      `Pushing ${what} (${refspec}) should be ${ok ? "accepted" : "refused"}.`,
     );
-  }
-  assert.ok(gateRuns().every((command) => command === "run check:code"));
+
+  work.commit("first", { "a.txt": "one\n" });
+  expectPush("a clean new branch", "main:feature", true);
+  work.commit("second", { "a.txt": "one\ntwo\n" });
+  expectPush("a clean update", "main:feature", true);
+
+  work.commit("trailing", { "a.txt": "one\ntwo \n" });
+  const trailing = work.git("rev-parse", "HEAD").trim();
+  expectPush("trailing whitespace", "main:feature", false);
+  expectPush(
+    "trailing whitespace to a new branch by commit ID",
+    `${trailing}:refs/heads/by-id`,
+    false,
+  );
+  expectPush("trailing whitespace to a tag", `${trailing}:refs/tags/t1`, true);
+
+  work.commit("fixed", { "a.txt": "one\ntwo\n" });
+  expectPush("a fix on top of the bad commit", "main:feature", true);
+
+  work.commit("conflict", {
+    "b.txt": "<<<<<<< HEAD\nmine\n=======\ntheirs\n>>>>>>> other\n",
+  });
+  expectPush("a leftover conflict marker", "main:feature", false);
+  expectPush("a branch delete", ":refs/heads/feature", true);
 });
