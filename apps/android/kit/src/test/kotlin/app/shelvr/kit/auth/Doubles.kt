@@ -56,6 +56,7 @@ class FakeTransport(vararg replies: Reply) : AuthTransport {
     val requests = mutableListOf<SignInRequest>()
     val signOuts = mutableListOf<String>()
     var failSignOut = false
+    var signOutGate: CompletableDeferred<Unit>? = null
 
     fun enqueue(reply: Reply) {
         queue.addLast(reply)
@@ -72,6 +73,7 @@ class FakeTransport(vararg replies: Reply) : AuthTransport {
 
     override suspend fun signOut(token: String) {
         signOuts += token
+        signOutGate?.await()
         if (failSignOut) throw IOException("offline")
     }
 }
