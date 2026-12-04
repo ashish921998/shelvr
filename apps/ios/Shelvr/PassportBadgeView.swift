@@ -16,7 +16,7 @@ struct PassportBadgeView: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
-      Text(copy("badges.title")).font(.custom("Satoshi-Bold", size: 20, relativeTo: .title3))
+      Text(copy("badges.title")).font(.title3.bold())
         .accessibilityAddTraits(.isHeader)
       VStack(alignment: .leading, spacing: 12) {
         if let entitlement {

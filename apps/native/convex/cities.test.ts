@@ -22,8 +22,10 @@ type Save = {
   }[];
 };
 
-async function setup(options: { pro?: boolean } = {}) {
-  const base = newConvexTest();
+async function setup(
+  options: { pro?: boolean; transactionLimits?: boolean } = {},
+) {
+  const base = newConvexTest({ transactionLimits: options.transactionLimits });
   const seeded = await base.run(async (ctx) => {
     const userId = await ctx.db.insert("users", {});
     const otherId = await ctx.db.insert("users", {});
@@ -345,6 +347,43 @@ describe("listCities", () => {
     });
   });
 
+  it("covers cities from stored photos, skipping one whose file is gone", async () => {
+    const { base, t, userId } = await setup();
+    const photoSave = (title: string, cities: string[], gone = false) =>
+      base.run(async (ctx) => {
+        const storageId = await ctx.storage.store(new Blob([title]));
+        const url = await ctx.storage.getUrl(storageId);
+        if (gone) await ctx.storage.delete(storageId);
+        await ctx.db.insert("items", {
+          userId,
+          type: "link",
+          status: "ready",
+          title,
+          cities,
+          storageId,
+          placePins: [{ name: title, lat: 38.7, lng: -9.1 }],
+          tags: [],
+          searchText: title,
+        });
+        return url;
+      });
+    const coast = await photoSave("Coast", ["Faro", "Lagos"]);
+    const trip = await photoSave("Trip", ["Lisbon", "Sintra"]);
+    const older = await photoSave("Older Lisbon", ["Lisbon"]);
+    await photoSave("Newest Lisbon", ["Lisbon"], true);
+
+    const covers = Object.fromEntries(
+      (await t.query(api.items.listCities, {})).map((c) => [c.city, c.cover]),
+    );
+    expect(new Set([coast, trip, older]).size).toBe(3);
+    expect(covers).toEqual({
+      Faro: coast,
+      Lagos: coast,
+      Lisbon: older,
+      Sintra: trip,
+    });
+  });
+
   it("creates separate city entries for one reel and counts only each city's places", async () => {
     const { base, t, save, userId } = await setup();
     const lisbon = { name: "Cafe", lat: 38.72, lng: -9.1, city: "Lisbon" };
@@ -560,6 +599,153 @@ describe("ensureCitySpace", () => {
         [suggested, "suggested"],
       ].sort(),
     );
+  });
+
+  it("files only the missing saves into an existing space, oldest first, after its other members", async () => {
+    const { base, t, save, userId } = await setup();
+    const porto = await save(userId, { title: "p", cities: ["Porto"] });
+    const older = await save(userId, { title: "a", cities: ["Lisbon"] });
+    const legacy = await save(userId, { title: "b", cities: ["Lisbon"] });
+    const newer = await save(userId, { title: "c", cities: ["Lisbon"] });
+    const spaceId = await base.run(async (ctx) => {
+      const id = await ctx.db.insert("spaces", {
+        userId,
+        name: "Lisbon",
+        dynamic: false,
+      });
+      await ctx.db.insert("spaceItems", {
+        userId,
+        spaceId: id,
+        itemId: legacy,
+      });
+      await ctx.db.insert("spaceItems", {
+        userId,
+        spaceId: id,
+        itemId: porto,
+        status: "saved",
+      });
+      return id;
+    });
+
+    expect(
+      await t.mutation(api.spaces.ensureCitySpace, { city: "Lisbon" }),
+    ).toBe(spaceId);
+    const { space, joins } = await members(base, spaceId);
+    expect(joins.map((j) => [j.itemId, j.status])).toEqual([
+      [legacy, undefined],
+      [porto, "saved"],
+      [older, "saved"],
+      [newer, "saved"],
+    ]);
+    expect(space).toMatchObject({
+      savedCount: 4,
+      suggestedCount: 0,
+      previewItemIds: [newer, older, porto],
+    });
+
+    expect(
+      await t.mutation(api.spaces.ensureCitySpace, { city: "Lisbon" }),
+    ).toBe(spaceId);
+    expect((await members(base, spaceId)).joins).toHaveLength(4);
+  });
+
+  it("files the missing saves into a space with more members than it reads at once", async () => {
+    const { base, t, save, userId } = await setup();
+    const porto = await save(userId, { title: "p", cities: ["Porto"] });
+    const older = await save(userId, { title: "a", cities: ["Lisbon"] });
+    const dismissed = await save(userId, { title: "d", cities: ["Lisbon"] });
+    const newer = await save(userId, { title: "c", cities: ["Lisbon"] });
+    const spaceId = await base.run(async (ctx) => {
+      const id = await ctx.db.insert("spaces", {
+        userId,
+        name: "Lisbon",
+        dynamic: false,
+      });
+      for (let i = 0; i < 2001; i += 1) {
+        await ctx.db.insert("spaceItems", {
+          userId,
+          spaceId: id,
+          itemId: porto,
+          status: "saved",
+        });
+      }
+      await ctx.db.insert("spaceItems", {
+        userId,
+        spaceId: id,
+        itemId: dismissed,
+        status: "dismissed",
+      });
+      return id;
+    });
+
+    expect(
+      await t.mutation(api.spaces.ensureCitySpace, { city: "Lisbon" }),
+    ).toBe(spaceId);
+    const { joins } = await members(base, spaceId);
+    expect(
+      joins.filter((j) => j.itemId !== porto).map((j) => [j.itemId, j.status]),
+    ).toEqual([
+      [dismissed, "dismissed"],
+      [older, "saved"],
+      [newer, "saved"],
+    ]);
+  });
+
+  it("files the missing saves into a space whose members are too large to read at once", async () => {
+    const { base, t, save, userId } = await setup({ transactionLimits: true });
+    const porto = await save(userId, { title: "p", cities: ["Porto"] });
+    const older = await save(userId, { title: "a", cities: ["Lisbon"] });
+    const filed = await save(userId, { title: "f", cities: ["Lisbon"] });
+    const newer = await save(userId, { title: "c", cities: ["Lisbon"] });
+    const intents = [
+      { kind: "open_url" as const, label: "Open", value: "x".repeat(900_000) },
+    ];
+    const spaceId = await base.run(async (ctx) => {
+      const id = await ctx.db.insert("spaces", {
+        userId,
+        name: "Lisbon",
+        dynamic: false,
+        savedCount: 21,
+        suggestedCount: 0,
+        previewItemIds: [filed],
+        suggestedPreviewItemIds: [],
+      });
+      await ctx.db.insert("spaceItems", {
+        userId,
+        spaceId: id,
+        itemId: filed,
+        status: "saved",
+      });
+      return id;
+    });
+    for (let i = 0; i < 20; i += 1) {
+      await base.run((ctx) =>
+        ctx.db.insert("spaceItems", {
+          userId,
+          spaceId,
+          itemId: porto,
+          status: "saved",
+          intents,
+        }),
+      );
+    }
+
+    expect(
+      await t.mutation(api.spaces.ensureCitySpace, { city: "Lisbon" }),
+    ).toBe(spaceId);
+    const statuses = [];
+    for (const itemId of [filed, older, newer]) {
+      const joins = await base.run((ctx) =>
+        ctx.db
+          .query("spaceItems")
+          .withIndex("by_item_and_space", (q) =>
+            q.eq("itemId", itemId).eq("spaceId", spaceId),
+          )
+          .collect(),
+      );
+      statuses.push(joins.map((join) => join.status));
+    }
+    expect(statuses).toEqual([["saved"], ["saved"], ["saved"]]);
   });
 
   it("refuses a non-Pro caller", async () => {

@@ -3,36 +3,59 @@ import { describe, expect, it } from "vitest";
 import { ALTERNATIVES, alternativePath, HUB_PATH } from "@/lib/alternatives";
 import { APP_LINK_ORIGIN } from "@/lib/appLinkOrigin";
 import { LANDINGS } from "@/lib/localizedLanding";
+import { PUBLIC_PATHS } from "@/lib/publicPaths";
 import { SITE_ORIGIN } from "@/lib/siteMetadata";
 
 import nextConfig from "../../next.config";
-import sitemap from "./sitemap";
 
 describe("legacy marketing URLs", () => {
-  it("redirects the public acquisition pages one to one", async () => {
-    const paths = [
-      "/",
-      ...LANDINGS.map(({ path }) => path),
-      "/reel-place-finder",
-      "/save-places-from-reels",
-      "/date-night-planner",
-      "/trip-planner",
-      HUB_PATH,
-      ...ALTERNATIVES.map(alternativePath),
-    ];
-    const published = new Set(
-      sitemap().map(({ url }) => new URL(url).pathname),
+  it("lists every page people should land on", () => {
+    expect(PUBLIC_PATHS).toEqual(
+      expect.arrayContaining([
+        "/",
+        ...LANDINGS.map(({ path }) => path),
+        HUB_PATH,
+        ...ALTERNATIVES.map(alternativePath),
+        "/reel-place-finder",
+        "/save-places-from-reels",
+        "/date-night-planner",
+        "/trip-planner",
+        "/support",
+        "/privacy",
+        "/terms",
+        "/copyright",
+      ]),
     );
+    expect(new Set(PUBLIC_PATHS).size).toBe(PUBLIC_PATHS.length);
+  });
+
+  it("redirects every public page, and only those, one to one", async () => {
     const redirects = (await nextConfig.redirects?.()) ?? [];
 
-    expect(redirects.map(({ source }) => source).sort()).toEqual(paths.sort());
+    expect(redirects.map(({ source }) => source)).toEqual([...PUBLIC_PATHS]);
     for (const redirect of redirects) {
-      expect(published.has(redirect.source)).toBe(true);
       expect(redirect.destination).toBe(
         new URL(redirect.source, SITE_ORIGIN).href,
       );
       expect(redirect.permanent).toBe(true);
     }
+  });
+
+  it.each([
+    "/l/abc123",
+    "/p/abc123",
+    "/i/abc123",
+    "/auth/callback",
+    "/api/reel-places",
+    "/oracle",
+  ])("leaves %s on the old host alone", async (path) => {
+    const redirects = (await nextConfig.redirects?.()) ?? [];
+    const sources = redirects.map(({ source }) => source);
+
+    expect(sources).not.toContain(path);
+    expect(
+      sources.some((source) => source !== "/" && path.startsWith(`${source}/`)),
+    ).toBe(false);
   });
 
   it("matches the legacy hostname exactly", async () => {

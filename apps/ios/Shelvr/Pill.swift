@@ -1,0 +1,131 @@
+import SwiftUI
+
+extension View {
+  func pill(_ palette: HomeChromePalette, radius: CGFloat = 20) -> some View {
+    background(palette.frame, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+      .overlay { RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(palette.stroke) }
+  }
+
+  func inkButton(_ palette: HomeChromePalette) -> some View {
+    buttonStyle(InkButtonStyle(palette: palette)).buttonBorderShape(.capsule).controlSize(.large)
+  }
+}
+
+private struct InkButtonStyle: PrimitiveButtonStyle {
+  let palette: HomeChromePalette
+
+  func makeBody(configuration: Configuration) -> some View {
+    InkButtonBody(configuration: configuration, palette: palette)
+  }
+}
+
+private struct InkButtonBody: View {
+  let configuration: PrimitiveButtonStyleConfiguration
+  let palette: HomeChromePalette
+  @Environment(\.isEnabled) private var isEnabled
+
+  var body: some View {
+    BorderedProminentButtonStyle().makeBody(configuration: configuration)
+      .tint(palette.action).foregroundStyle(isEnabled ? palette.onAction : Color.secondary)
+  }
+}
+
+struct MetaLine: View {
+  enum Icon {
+    case pin
+    case system(String)
+  }
+
+  struct Part {
+    var icon: Icon?
+    let text: String
+  }
+
+  let parts: [Part]
+  @Environment(\.palette) private var palette
+  @ScaledMetric(relativeTo: .caption) private var pinWidth = 8.5
+
+  var body: some View {
+    HStack(spacing: 5) {
+      ForEach(parts.indices, id: \.self) { index in
+        let part = parts[index]
+        if index > 0 { Circle().frame(width: 2.5, height: 2.5) }
+        switch part.icon {
+        case .pin: TeardropPin().fill(style: FillStyle(eoFill: true)).frame(width: pinWidth, height: pinWidth * 4 / 3)
+        case let .system(symbol): Image(systemName: symbol).imageScale(.small)
+        case nil: EmptyView()
+        }
+        Text(part.text)
+      }
+    }
+    .font(.caption.weight(.semibold))
+    .foregroundStyle(palette.muted)
+    .lineLimit(1)
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(parts.map(\.text).joined(separator: ", "))
+  }
+}
+
+struct TileRow<Tile: View, Trailing: View>: View {
+  let title: String
+  let subtitle: String?
+  var subtitleLines: Int? = 1
+  let palette: HomeChromePalette
+  @ViewBuilder let tile: Tile
+  @ViewBuilder let trailing: Trailing
+
+  var body: some View {
+    HStack(spacing: 12) {
+      tile
+        .frame(width: 52, height: 52)
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .accessibilityHidden(true)
+      VStack(alignment: .leading, spacing: 2) {
+        Text(title).font(.subheadline.bold()).lineLimit(2)
+        if let subtitle, !subtitle.isEmpty {
+          Text(subtitle).font(.caption.weight(.semibold)).foregroundStyle(palette.muted).lineLimit(subtitleLines)
+        }
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .accessibilityElement(children: .combine)
+      trailing
+    }
+  }
+}
+
+extension TileRow where Trailing == EmptyView {
+  init(title: String, subtitle: String?, palette: HomeChromePalette, @ViewBuilder tile: () -> Tile) {
+    self.init(title: title, subtitle: subtitle, palette: palette, tile: tile) { EmptyView() }
+  }
+}
+
+struct CoverButton: View {
+  let symbol: String
+  var size: CGFloat = 40
+  var font: Font?
+  var fill: AnyShapeStyle = AnyShapeStyle(.ultraThinMaterial)
+
+  var body: some View {
+    Image(systemName: symbol)
+      .font(font ?? .system(size: size * 0.4, weight: .semibold))
+      .frame(width: size, height: size)
+      .background(fill, in: Circle())
+      .contentShape(Circle())
+  }
+}
+
+struct CoverWash<Fill: View>: View {
+  let height: CGFloat
+  let opacity: Double
+  var fade: [Color] = [.black, .clear]
+  @ViewBuilder let fill: Fill
+
+  var body: some View {
+    Color.clear.frame(height: height).frame(maxWidth: .infinity)
+      .overlay { fill }
+      .blur(radius: 40).opacity(opacity)
+      .clipped()
+      .mask(LinearGradient(colors: fade, startPoint: .top, endPoint: .bottom))
+      .accessibilityHidden(true)
+  }
+}
