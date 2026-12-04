@@ -6,14 +6,13 @@ import app.shelvr.kit.saving.ShareSaver
 import dev.convex.android.ConvexClientWithAuth
 import dev.convex.android.ConvexError
 import java.io.IOException
-import kotlinx.coroutines.flow.StateFlow
 
 class ConvexShareSaver(
     private val client: ConvexClientWithAuth<String>,
-    private val currentUser: StateFlow<String?>,
+    private val currentUser: () -> String?,
     private val dropResponse: () -> Boolean = { false },
 ) : ShareSaver {
-    override val userId: String? get() = currentUser.value
+    override val userId: String? get() = currentUser()
 
     override suspend fun saveLink(url: String, operationId: String, source: SaveSource, checkpoint: () -> Unit): String {
         checkpoint()

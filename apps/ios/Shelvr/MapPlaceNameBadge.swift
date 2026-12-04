@@ -1,7 +1,7 @@
 import UIKit
 
 final class MapPlaceNameBadge: UIView {
-  private static let font = UIFont(name: "Satoshi-Bold", size: 12) ?? .systemFont(ofSize: 12, weight: .semibold)
+  private static let font = UIFont.rounded(size: 12, weight: .bold)
   private static let ink = UIColor(red: 45/255, green: 35/255, blue: 23/255, alpha: 1)
 
   init(title: String, traits: UITraitCollection) {

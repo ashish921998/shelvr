@@ -7,7 +7,7 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { aiAllowed } from "./aiConsent";
-import { createReadyPlaceSave, readySavesNewestFirst } from "./items";
+import { createReadyPlaceSave, rawReadySavesNewestFirst } from "./items";
 import { authedMutation, authedQuery, liveOwner } from "./model/auth";
 import { firstNameOf } from "./model/firstName";
 import {
@@ -17,6 +17,7 @@ import {
   type PassportPlace,
   placesOnSave,
 } from "./model/passport";
+import { userRemovals, visibleCitySave } from "./model/placeRemovals";
 import { rateLimiter } from "./model/rateLimiter";
 import { inviteToken } from "./model/sharedLists";
 import { passportPlaces } from "./placeVisits";
@@ -116,12 +117,17 @@ async function compareWith(
   userId: Id<"users">,
   ownerId: Id<"users">,
 ) {
-  const [mine, theirs, saves] = await Promise.all([
-    passportPlaces(ctx, userId),
+  const saves = await rawReadySavesNewestFirst(ctx, userId);
+  const [removals, mine, theirs] = await Promise.all([
+    userRemovals(ctx, userId),
+    passportPlaces(ctx, userId, saves),
     passportPlaces(ctx, ownerId),
-    readySavesNewestFirst(ctx, userId),
   ]);
-  return comparePassports(mine, theirs, saves.flatMap(placesOnSave));
+  return comparePassports(
+    mine,
+    theirs,
+    saves.map((save) => visibleCitySave(save, removals)).flatMap(placesOnSave),
+  );
 }
 
 export const sharePassport = authedMutation({

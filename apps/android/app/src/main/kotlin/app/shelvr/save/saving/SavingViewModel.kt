@@ -19,8 +19,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
 class SavingViewModel(application: Application, private val saved: SavedStateHandle) : AndroidViewModel(application) {
@@ -41,13 +39,14 @@ class SavingViewModel(application: Application, private val saved: SavedStateHan
     private val app = application as ShelvrApplication
     private val backend: Backend = app.backend
     private val inbox = ShareInboxStore.inbox(application)
-    private val saver = ConvexShareSaver(app.client, backend.userId, ShareInboxStore.debugFault(application))
+    private val saver = ConvexShareSaver(app.client, { signedInUser }, ShareInboxStore.debugFault(application))
     private val processor = ShareInboxProcessor(inbox, saver)
     private val _failure = MutableStateFlow<ShareInboxProcessor.Failure?>(null)
     private val _savedShares = MutableSharedFlow<Int>(extraBufferCapacity = 4)
     private val _paste = MutableStateFlow<PasteState>(PasteState.Idle)
     private var draining: Job? = null
     private var foreground = false
+    private val signedInUser: String? get() = (backend.state.value as? Backend.State.SignedIn)?.userId
     private var lastOwner: String? = null
     private var drainAgain = false
 
@@ -57,15 +56,16 @@ class SavingViewModel(application: Application, private val saved: SavedStateHan
 
     init {
         viewModelScope.launch {
-            combine(backend.status, backend.userId) { status, id -> status to id }.distinctUntilChanged().collect { (status, id) ->
-                if (status == Backend.Status.SIGNED_OUT || id != null) {
+            backend.state.collect { state ->
+                if (state is Backend.State.SignedOut || state is Backend.State.SignedIn) {
+                    val id = (state as? Backend.State.SignedIn)?.userId
                     if (id != lastOwner) {
                         lastOwner = id
                         _failure.value = null
                     }
                     runCatching { processor.updateOwner() }
                 }
-                if (status == Backend.Status.SIGNED_OUT) runCatching { inbox.prune(null) }
+                if (state is Backend.State.SignedOut) runCatching { inbox.prune(null) }
                 drain()
             }
         }
@@ -93,7 +93,7 @@ class SavingViewModel(application: Application, private val saved: SavedStateHan
     }
 
     fun copyNote(share: PendingShare, copy: (String) -> Boolean) {
-        val owner = backend.userId.value ?: return
+        val owner = signedInUser ?: return
         if (runCatching { share.copyAndRemoveNote(owner, copy) }.getOrDefault(false)) {
             _failure.value = null
             drain()
@@ -101,7 +101,7 @@ class SavingViewModel(application: Application, private val saved: SavedStateHan
     }
 
     private fun drain() {
-        if (!foreground || backend.userId.value == null || _failure.value != null) return
+        if (!foreground || signedInUser == null || _failure.value != null) return
         if (draining?.isActive == true) {
             drainAgain = true
             return
@@ -109,9 +109,9 @@ class SavingViewModel(application: Application, private val saved: SavedStateHan
         draining = viewModelScope.launch {
             do {
                 drainAgain = false
-                val owner = backend.userId.value ?: break
+                val owner = signedInUser ?: break
                 val result = drainOnce(owner)
-                if (backend.userId.value == owner) _failure.value = result
+                if (signedInUser == owner) _failure.value = result
             } while (drainAgain && foreground && _failure.value == null)
         }
     }
@@ -123,12 +123,12 @@ class SavingViewModel(application: Application, private val saved: SavedStateHan
     } catch (_: ShareInboxException.OwnerChanged) {
         null
     } catch (_: Exception) {
-        if (backend.userId.value == owner) ShareInboxProcessor.Failure() else null
+        if (signedInUser == owner) ShareInboxProcessor.Failure() else null
     }
 
     fun savePastedLink(input: String) {
         if (_paste.value == PasteState.Saving) return
-        val owner = backend.userId.value ?: return
+        val owner = signedInUser ?: return
         val prior = saved.get<String>(PENDING_URL)?.let { url -> saved.get<String>(PENDING_OPERATION)?.let { PastedLink(url, it) } }
         val link = PastedLink.parse(input, retrying = prior)
         if (link == null) {
@@ -139,14 +139,14 @@ class SavingViewModel(application: Application, private val saved: SavedStateHan
         saved[PENDING_OPERATION] = link.operationId
         _paste.value = PasteState.Saving
         viewModelScope.launch {
-            val checkpoint = { if (backend.userId.value != owner) throw CancellationException() }
+            val checkpoint = { if (signedInUser != owner) throw CancellationException() }
             _paste.value = try {
                 saver.saveLink(link.url, link.operationId, SaveSource.MANUAL_LINK, checkpoint)
                 saved.remove<String>(PENDING_URL)
                 saved.remove<String>(PENDING_OPERATION)
                 PasteState.Saved
             } catch (error: CancellationException) {
-                if (backend.userId.value == owner) throw error
+                if (signedInUser == owner) throw error
                 PasteState.Idle
             } catch (error: Exception) {
                 if (SaveRefused.stage(error) == SaveRefused.PRO_REQUIRED) PasteState.ProRequired else PasteState.Failed

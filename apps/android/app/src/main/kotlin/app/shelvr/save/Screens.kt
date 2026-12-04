@@ -52,17 +52,17 @@ import dev.convex.android.WebSocketState
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun ShelvrRoot(session: SessionViewModel, openBrowser: (String) -> Boolean) {
-    val status by session.status.collectAsStateWithLifecycle()
+    val state by session.state.collectAsStateWithLifecycle()
     Surface(
         modifier = Modifier.fillMaxSize().semantics { testTagsAsResourceId = true },
         color = MaterialTheme.colorScheme.background,
     ) {
-        AnimatedContent(targetState = status, label = "session") { current ->
+        AnimatedContent(targetState = state, contentKey = { it::class }, label = "session") { current ->
             when (current) {
-                Backend.Status.STARTING -> Starting()
-                Backend.Status.SIGNED_OUT -> SignInScreen(session, openBrowser)
-                Backend.Status.SIGNED_IN -> SignedInScreen(session)
-                Backend.Status.OFFLINE -> Offline()
+                Backend.State.Starting -> Starting()
+                Backend.State.SignedOut -> SignInScreen(session, openBrowser)
+                is Backend.State.SignedIn -> SignedInScreen(session, current.userId)
+                Backend.State.Offline -> Offline()
             }
         }
         ShareInboxReceiver()
@@ -169,8 +169,7 @@ private fun SignInScreen(session: SessionViewModel, openBrowser: (String) -> Boo
 }
 
 @Composable
-private fun SignedInScreen(session: SessionViewModel) {
-    val userId by session.userId.collectAsStateWithLifecycle()
+private fun SignedInScreen(session: SessionViewModel, userId: String) {
     val live by session.liveAccount.collectAsStateWithLifecycle()
     val connection by session.connection.collectAsStateWithLifecycle()
     val busy by session.busy.collectAsStateWithLifecycle()
@@ -198,7 +197,7 @@ private fun SignedInScreen(session: SessionViewModel) {
             shape = RoundedCornerShape(16.dp),
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Detail(stringResource(R.string.account_label), userId ?: "–", "account_id")
+            Detail(stringResource(R.string.account_label), userId, "account_id")
             HorizontalDivider(color = MaterialTheme.colorScheme.outline)
             Detail(stringResource(R.string.live_query_label), liveText(live), "live_query")
             HorizontalDivider(color = MaterialTheme.colorScheme.outline)
