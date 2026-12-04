@@ -166,6 +166,24 @@ class AuthSessionTest {
     }
 
     @Test
+    fun aCallerAfterACancelledOneJoinsTheRefreshStillInFlight() = runTest {
+        vault.tokens = tokens("a")
+        val gate = CompletableDeferred<SignInResponse>()
+        val transport = FakeTransport(FakeTransport.Reply.Wait(gate))
+        val auth = session(transport)
+        auth.restore()
+        val first = async { auth.validToken() }
+        runCurrent()
+        first.cancel()
+        runCurrent()
+        val second = async { auth.validToken() }
+        runCurrent()
+        gate.complete(SignInResponse(tokens = tokens("b")))
+        assertEquals(tokens("b").token, second.await())
+        assertEquals(listOf(SignInRequest(refreshToken = "refresh-a")), transport.requests)
+    }
+
+    @Test
     fun signingOutDuringARefreshKeepsEveryCallerSignedOut() = runTest {
         vault.tokens = tokens("a")
         val gate = CompletableDeferred<SignInResponse>()
