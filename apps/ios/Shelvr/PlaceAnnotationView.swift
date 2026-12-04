@@ -119,7 +119,7 @@ final class PlaceAnnotationView: MKAnnotationView {
     if let pin = annotation as? MapCanvas.Pin { return pin }
     guard let cluster = annotation as? MKClusterAnnotation else { return nil }
     let members = cluster.memberAnnotations.compactMap { $0 as? MapCanvas.Pin }
-    return members.filter { $0.photoURL != nil }.min { Self.placeOrder($0.place, $1.place) }
+    return members.filter { $0.place.photo != nil }.min { Self.placeOrder($0.place, $1.place) }
       ?? members.min { Self.placeOrder($0.place, $1.place) }
   }
 
@@ -131,7 +131,7 @@ final class PlaceAnnotationView: MKAnnotationView {
   }
 
   private func syncPhoto(_ pin: MapCanvas.Pin?) {
-    let source = pin.map { pin in pin.photoURL.map(PlacePhotos.Source.url) ?? .lookAround(pin.place) }
+    let source = pin.map { pin in pin.place.photo.map(PlacePhotos.Source.url) ?? .lookAround(pin.place) }
     guard source?.id != photoID else { return }
     photoTask?.cancel()
     photoTask = nil
@@ -172,6 +172,7 @@ final class PlaceAnnotationView: MKAnnotationView {
       let visit = pin.visited ? copy("passport.wentNoDate") : nil
       let status = [source, category, visit].compactMap { $0 }.joined(separator: ", ")
       showPlace(emoji: pin.place.emoji, saved: pin.place.isSaved, visited: pin.visited,
+        photoFace: !compact && (pin.place.photo != nil || photo.image != nil),
         title: pin.place.name, status: status, color: color(for: kind, saved: pin.place.isSaved))
     case .cluster(let cluster), .stack(let cluster, _):
       let count = cluster.memberAnnotations.count
@@ -211,7 +212,7 @@ final class PlaceAnnotationView: MKAnnotationView {
 
   var showsPhoto: Bool { photo.image != nil && !photo.isHidden }
 
-  private func showPlace(emoji: String?, saved: Bool, visited: Bool, title: String, status: String, color: UIColor) {
+  private func showPlace(emoji: String?, saved: Bool, visited: Bool, photoFace: Bool, title: String, status: String, color: UIColor) {
     displayPriority = saved ? .defaultHigh : .defaultLow
     clusteringIdentifier = "places"
     collisionMode = .circle
@@ -242,7 +243,8 @@ final class PlaceAnnotationView: MKAnnotationView {
       check.layer.borderWidth = 1
       check.isHidden = !visited
     }
-    if photo.image != nil {
+    if photoFace {
+      photo.backgroundColor = color.withAlphaComponent(0.25)
       let side: CGFloat = 52
       let width: CGFloat = 84
       nameLabel.numberOfLines = 2

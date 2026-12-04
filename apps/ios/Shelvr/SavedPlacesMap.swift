@@ -16,7 +16,6 @@ struct SavedPlacesMap: View {
   @Environment(\.palette) private var palette
   @ScaledMetric(relativeTo: .body) private var searchControlHeight: CGFloat = 44
   @State private var saved: [MapPlace]?
-  @State private var photoPins: [String: URL] = [:]
   @State private var discoverResponse: AreaResponse?
   @State private var catalogResponse: CatalogResponse?
   @State private var failedCatalogRequest: CatalogRequest?
@@ -61,7 +60,7 @@ struct SavedPlacesMap: View {
     let scene = MapScene(saved: saved, discover: discover, visits: visits, filters: filters, catalog: catalog?.places ?? [])
     let personalPlaces = saved ?? []
     let overviewPlaces = scene.visible.filter(\.isSaved)
-    MapCanvas(places: scene.visible, photoPins: photoPins, cameraCommand: cameraCommand, filters: scene.filters, opening: scene.opening,
+    MapCanvas(places: scene.visible, cameraCommand: cameraCommand, filters: scene.filters, opening: scene.opening,
       visited: scene.visited, selectedLabelID: selectedLabelID, copy: copy, topControlsHeight: topControlsHeight,
       bottomControlsHeight: focusedSearch ? 0 : bottomControlsHeight + barHeight, locateFrame: searching ? nil : locateFrame,
       onArea: { updateDiscoverArea($0); viewport = $1 },
@@ -124,7 +123,6 @@ struct SavedPlacesMap: View {
         await subscribe("saved") {
           for try await rows in backend.savedMapPlaces() {
             try Task.checkCancellation()
-            photoPins = MapPlace.photoPins(rows)
             saved = rows
           }
         }
