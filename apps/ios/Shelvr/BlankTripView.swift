@@ -196,6 +196,7 @@ private struct TripStayPin: View {
   let center: CLLocationCoordinate2D?
   let choose: (TripSearchPlace) -> Void
   @Environment(\.copy) private var copy
+  @Environment(\.palette) private var palette
   @State private var point: CLLocationCoordinate2D?
   var body: some View {
     NavigationStack {
@@ -207,7 +208,7 @@ private struct TripStayPin: View {
       .safeAreaInset(edge: .bottom) {
         Button(copy("tripSetup.usePin")) {
           if let point { choose(.init(name: copy("tripSetup.mapPin"), lat: point.latitude, lng: point.longitude)) }
-        }.disabled(point == nil).buttonStyle(.borderedProminent).padding()
+        }.disabled(point == nil).inkButton(palette).padding()
       }
       .sheetTitle(copy("tripSetup.dropPin"))
     }
