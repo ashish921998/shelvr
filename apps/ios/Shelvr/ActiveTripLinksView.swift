@@ -44,35 +44,45 @@ struct ActiveTripLinksView: View {
 
 struct TripRevocationView: View {
   let id: String
-  @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
   @Environment(\.dismiss) private var dismiss
-  @State private var confirming: String?
-  @State private var failed = false
 
   var body: some View {
     SocialQuery(query: "tripShares:getShareToken", arguments: ["tripId": id], type: String?.self) { token in
       if let token {
-        VStack(spacing: 16) {
-          Text(copy("tripShare.active"))
-          Button(copy("tripShare.revoke"), role: .destructive) { confirming = token }
-          if failed { Text(copy("errors.tryAgain")) }
-        }
+        VStack(spacing: 16) { TripLinkControls(id: id, token: token) { dismiss() } }
       } else { Text(copy("planGate.body")) }
     }
-    .alert(copy("tripShare.revoke"), isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }),
-      presenting: confirming) { token in
-      Button(copy("common.cancel"), role: .cancel) {}
-      Button(copy("tripShare.revoke"), role: .destructive) {
-        Task {
-          do {
-            try await backend.client.mutation("tripShares:revokeShare", with: ["tripId": id, "token": token])
-            dismiss()
-          } catch { failed = true }
-        }
-      }
-    } message: { _ in Text(copy("tripShare.revokeBody")) }
     .padding()
     .frame(maxWidth: .infinity, maxHeight: .infinity)
+  }
+}
+
+struct TripLinkControls: View {
+  let id: String
+  let token: String
+  var revoked: () -> Void = {}
+  @Environment(Backend.self) private var backend
+  @Environment(\.copy) private var copy
+  @State private var confirming = false
+  @State private var failed = false
+
+  var body: some View {
+    Text(copy("tripShare.active"))
+    Button(copy("tripShare.revoke"), role: .destructive) { confirming = true }
+      .alert(copy("tripShare.revoke"), isPresented: $confirming) {
+        Button(copy("common.cancel"), role: .cancel) {}
+        Button(copy("tripShare.revoke"), role: .destructive) {
+          failed = false
+          Task {
+            do {
+              try await backend.client.mutation("tripShares:revokeShare", with: ["tripId": id, "token": token])
+              failed = false
+              revoked()
+            } catch { failed = true }
+          }
+        }
+      } message: { Text(copy("tripShare.revokeBody")) }
+    if failed { Text(copy("errors.tryAgain")) }
   }
 }
