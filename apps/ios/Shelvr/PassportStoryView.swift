@@ -51,7 +51,7 @@ struct PassportStoryView: View {
       }.frame(maxWidth: .infinity)
     }
     .navigationTitle(copy("passportStory.screenTitle"))
-    .sheet(item: $share) { output in PassportActivity(items: output.items) }
+    .sheet(item: $share) { output in ActivitySheet(items: output.items) }
     .alert(copy("errors.tryAgain"), isPresented: $shareFailed) { Button(copy("common.close")) {} }
     .task(id: retry) { await watch("placeVisits:listPassportStamps", [PassportStamp].self) { stamps = $0 } }
     .task(id: retry) { await watch("cityStamps:listCityStamps", [PassportCityStamp].self) { cities = $0 } }
@@ -143,7 +143,7 @@ struct PassportStoryView: View {
   }
 }
 
-private struct PassportActivity: UIViewControllerRepresentable {
+struct ActivitySheet: UIViewControllerRepresentable {
   let items: [Any]
   func makeUIViewController(context: Context) -> UIActivityViewController {
     UIActivityViewController(activityItems: items, applicationActivities: nil)

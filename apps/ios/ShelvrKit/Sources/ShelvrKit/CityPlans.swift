@@ -109,6 +109,16 @@ extension Backend {
     return try await client.action("tripPlanner:createTripPlan", with: args)
   }
 
+  public func shareTrip(_ id: String) async throws -> URL {
+    let token: String = try await client.mutation("tripShares:createShare", with: ["tripId": id])
+    guard let url = tripShareURL(token: token) else { throw URLError(.badURL) }
+    return url
+  }
+
+  public func tripShareURL(token: String) -> URL? {
+    SiriRevocations.site(for: environment.convexURL)?.appending(components: "trip", "shared", token)
+  }
+
   public func cityTrip(_ id: String, sharedOnly: Bool = false) -> some AsyncSequence<CityTrip?, any Error> {
     let query = sharedOnly ? "tripPlannerData:getSharedTripPlan" : "tripPlannerData:getTripPlan"
     return client.resubscribing(to: query, with: ["tripId": id], yielding: CityTrip?.self).values
