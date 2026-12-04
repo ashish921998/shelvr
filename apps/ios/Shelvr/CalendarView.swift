@@ -15,6 +15,8 @@ struct CalendarView: View {
   @State private var tripsFailed = false
   @State private var plansFailed = false
   @State private var attempt = 0
+  @State private var removing: String?
+  @State private var removeFailed = false
 
   private var week: [PlanDay] { day.week }
 
@@ -51,6 +53,7 @@ struct CalendarView: View {
         for try await next in backend.libraryCities() { cities = next }
       } catch {}
     }
+    .alert(copy("errors.tryAgain"), isPresented: $removeFailed) { Button(copy("common.close")) {} }
   }
 
   private func format(_ day: PlanDay, _ style: Date.FormatStyle) -> String {
@@ -59,6 +62,13 @@ struct CalendarView: View {
 
   private var planLink: AppLink {
     if let city, !city.isEmpty { .datePlan(city: city, date: day) } else { .goOut(date: day) }
+  }
+
+  private func remove(_ plan: SavedDatePlan) {
+    Task {
+      do { try await backend.deleteDatePlan(plan._id) }
+      catch { Analytics.failure("date_plan_delete_failed"); removeFailed = true }
+    }
   }
 
   private func move(_ days: Int) {
@@ -143,8 +153,19 @@ struct CalendarView: View {
         CalendarTripStops(tripDay: tripDay, city: cities.first { $0.city == tripDay.trip.city }, palette: palette)
       }
       ForEach(agenda.plans) { plan in
-        ForEach(Array(plan.stops.enumerated()), id: \.offset) { _, stop in
-          planStop(stop, city: plan.city)
+        VStack(alignment: .leading, spacing: 10) {
+          ForEach(Array(plan.stops.enumerated()), id: \.offset) { _, stop in
+            planStop(stop, city: plan.city)
+          }
+        }
+        .contextMenu {
+          Button(copy("common.delete"), systemImage: "trash", role: .destructive) { removing = plan._id }
+        }
+        .confirmationDialog(copy("tripPlanner.deleteBody"),
+          isPresented: Binding(get: { removing == plan._id }, set: { if !$0 { removing = nil } }),
+          titleVisibility: .visible) {
+          Button(copy("common.delete"), role: .destructive) { remove(plan) }
+          Button(copy("common.cancel"), role: .cancel) {}
         }
       }
       if tripsFailed || plansFailed {

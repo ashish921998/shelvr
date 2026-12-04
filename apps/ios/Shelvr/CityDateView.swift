@@ -172,6 +172,11 @@ private struct SaveToDayRow: View {
   @State private var savedPairs = Set<[Double]>()
 
   var body: some View {
+    Group { row }
+      .onChange(of: saved) { _, now in if now { savedPairs.removeAll() } }
+  }
+
+  @ViewBuilder private var row: some View {
     if saved || savedPairs.contains(pair) {
       Label(copy("datePlan.savedToDay", ["day": label]), systemImage: "checkmark.circle.fill")
     } else {
@@ -195,7 +200,7 @@ private struct SaveToDayRow: View {
     do {
       try await backend.saveDatePlan(city: city, day: day, stops: stops, listID: listID)
       guard backend.userID == owner, backend.sessionGeneration == session else { return }
-      savedPairs.insert(pair)
+      if !saved { savedPairs.insert(pair) }
     } catch {
       guard backend.userID == owner, backend.sessionGeneration == session else { return }
       Analytics.capture("date_plan_save_failed", ["reason": PastedLink.planningFailure(error)])
