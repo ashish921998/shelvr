@@ -32,6 +32,7 @@ struct CityVotesView<Leading: View>: View {
   @State private var failed = false
   @State private var attempt = 0
   @State private var asking: VoteAsk?
+  @State private var sending = false
   @State private var seen = false
   @State private var askGate = SocialOperation(placement: "plan_vote")
 
@@ -82,7 +83,7 @@ struct CityVotesView<Leading: View>: View {
     }
     .socialOperation(askGate, failure: copy("plan.askFailedTitle"), close: copy("common.close"))
     .sheet(item: $asking) { ask in
-      AskVotesSheet(city: city, pins: pins, votes: $votes, picks: ask.picks).paletteSheet()
+      AskVotesSheet(city: city, pins: pins, votes: $votes, busy: $sending, picks: ask.picks).paletteSheet()
     }
     .task(id: attempt) {
       failed = false
@@ -107,19 +108,20 @@ private struct AskVotesSheet: View {
   let city: String
   let pins: [CityPlace]
   @Binding var votes: CityVotes?
+  @Binding var busy: Bool
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
   @Environment(\.dismiss) private var dismiss
   @State private var selection: Set<CityPlace>
   @State private var share: URL?
-  @State private var busy = false
   @State private var message = ""
   @State private var linkGate = SocialOperation(placement: "plan_vote")
 
-  init(city: String, pins: [CityPlace], votes: Binding<CityVotes?>, picks: Set<CityPlace>) {
+  init(city: String, pins: [CityPlace], votes: Binding<CityVotes?>, busy: Binding<Bool>, picks: Set<CityPlace>) {
     self.city = city
     self.pins = pins
     _votes = votes
+    _busy = busy
     _selection = State(initialValue: picks)
   }
 
@@ -148,7 +150,7 @@ private struct AskVotesSheet: View {
         if !message.isEmpty { Text(message) }
       }.disabled(busy)
       .sheetTitle(copy("plan.ask"))
-      .toolbar { Button(copy("common.done")) { dismiss() }.disabled(busy) }
+      .toolbar { Button(copy("common.done")) { dismiss() } }
       .interactiveDismissDisabled(busy)
     }
     .socialOperation(linkGate, failure: copy("plan.askFailedTitle"), close: copy("common.close"))
