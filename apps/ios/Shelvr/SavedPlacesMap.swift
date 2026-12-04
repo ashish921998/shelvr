@@ -106,8 +106,9 @@ struct SavedPlacesMap: View {
       .sheet(item: $pinSheet) { destination in
         switch destination {
         case .cluster(let places):
-          List(places) { place in Button(place.name) { selectPlace(place) } }
+          PaletteList { ForEach(places) { place in Button(place.name) { selectPlace(place) } } }
             .presentationDetents([.medium, .large])
+            .paletteSheet()
         case .place(let place):
           let places = place.isSaved ? personalPlaces : discover
           let hours = places.first { $0.id == place.id }?.todayHours

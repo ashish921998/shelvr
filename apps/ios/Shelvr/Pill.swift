@@ -146,6 +146,19 @@ struct PaletteForm<Content: View>: View {
   }
 }
 
+extension View {
+  func paletteSheet() -> some View { modifier(PaletteSheet()) }
+}
+
+private struct PaletteSheet: ViewModifier {
+  @Environment(\.colorScheme) private var scheme
+
+  func body(content: Content) -> some View {
+    let palette = HomeChromePalette(scheme).raised
+    content.environment(\.palette, palette).scrollContentBackground(.hidden).presentationBackground(palette.background)
+  }
+}
+
 private struct PaletteRow: ViewModifier {
   @Environment(\.palette) private var palette
   @Environment(\.colorScheme) private var scheme

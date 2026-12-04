@@ -92,9 +92,9 @@ struct CityDateView: View {
           else if let starts {
             if starts.isEmpty { Text(copy("datePlan.firstUnavailable")) }
             else {
-              List(starts, id: \.self) { spot in
+              PaletteList { ForEach(starts, id: \.self) { spot in
                 Button(spot.name) { picking = false; Task { await generate("surprise", firstSpot: spot) } }
-              }
+              } }
             }
           } else { ProgressView() }
         }
@@ -106,6 +106,7 @@ struct CityDateView: View {
           catch { if !Task.isCancelled { anchorFailed = true } }
         }
       }
+      .paletteSheet()
     }
   }
 
