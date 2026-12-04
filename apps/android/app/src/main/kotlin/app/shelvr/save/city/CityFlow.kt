@@ -38,7 +38,7 @@ class CityNavigator(private val push: (CityRoute) -> Unit, private val replace: 
 }
 
 @Composable
-fun CityFlow(start: CityRoute, onExit: () -> Unit, openOther: (String) -> Unit = {}) {
+fun CityFlow(start: CityRoute, onExit: () -> Unit, openOther: ((String) -> Unit)? = null) {
     var stack by rememberSaveable(stateSaver = stackSaver) { mutableStateOf(EntryStack.start(start)) }
     fun navigator(entry: Long) = CityNavigator(
         push = { route -> stack.push(entry, route)?.let { stack = it } },
@@ -70,7 +70,7 @@ fun CityFlow(start: CityRoute, onExit: () -> Unit, openOther: (String) -> Unit =
 }
 
 @Composable
-private fun CityDestination(route: CityRoute, navigator: CityNavigator, openOther: (String) -> Unit) {
+private fun CityDestination(route: CityRoute, navigator: CityNavigator, openOther: ((String) -> Unit)?) {
     when (route) {
         CityRoute.Cities -> CitiesScreen(navigator)
         is CityRoute.City -> CityScreen(route.name, navigator, openOther)

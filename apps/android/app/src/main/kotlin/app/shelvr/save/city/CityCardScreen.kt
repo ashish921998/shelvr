@@ -21,10 +21,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -54,6 +56,7 @@ import app.shelvr.kit.city.CitySave
 import app.shelvr.kit.city.PlaceVisit
 import app.shelvr.save.R
 import java.io.File
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -71,7 +74,10 @@ fun CityCardScreen(city: String, navigator: CityNavigator) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val layer = rememberGraphicsLayer()
-    CityScaffold(stringResource(R.string.city_card_share), navigator.back) { padding ->
+    val snackbar = remember { SnackbarHostState() }
+    val failedMessage = stringResource(R.string.city_try_again)
+    var sharing by remember { mutableStateOf(false) }
+    CityScaffold(stringResource(R.string.city_card_share), navigator.back, snackbar) { padding ->
         val loadedSaves = saves
         val loadedVisits = visits
         when {
@@ -93,11 +99,19 @@ fun CityCardScreen(city: String, navigator: CityNavigator) {
                     ) { CityCard(city, pins, went) }
                     if (pins.isNotEmpty()) {
                         PrimaryButton(stringResource(R.string.city_share), {
+                            sharing = true
                             scope.launch {
-                                val bitmap = layer.toImageBitmap().asAndroidBitmap()
-                                shareImage(context, city, bitmap)
+                                try {
+                                    shareImage(context, city, layer.toImageBitmap().asAndroidBitmap())
+                                } catch (error: CancellationException) {
+                                    throw error
+                                } catch (_: Exception) {
+                                    snackbar.showSnackbar(failedMessage)
+                                } finally {
+                                    sharing = false
+                                }
                             }
-                        }, Modifier.testTag("city_card_share"))
+                        }, Modifier.testTag("city_card_share"), enabled = !sharing)
                     }
                 }
             }
@@ -156,7 +170,7 @@ private fun Legend(color: Color, label: String) {
 private suspend fun shareImage(context: Context, city: String, bitmap: Bitmap) {
     val file = withContext(Dispatchers.IO) {
         val folder = File(context.cacheDir, "city-cards").apply { mkdirs() }
-        File(folder, "city-card.png").also { file -> file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+        File(folder, "city-card-${System.currentTimeMillis()}.png").also { file -> file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) } }
     }
     val uri = FileProvider.getUriForFile(context, context.packageName + ".cityshare", file)
     val send = Intent(Intent.ACTION_SEND)

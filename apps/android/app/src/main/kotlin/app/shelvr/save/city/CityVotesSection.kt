@@ -176,7 +176,7 @@ private fun AskSheet(city: String, pins: List<CityPlace>, open: CityVotes?, dism
                             val owner = backend.userId
                             scope.launch {
                                 try {
-                                    val token = if (open != null && open.sameSelection(chosen, pins)) {
+                                    val token = if (open != null && open.isOpen(System.currentTimeMillis()) && open.sameSelection(chosen, pins)) {
                                         open.token
                                     } else {
                                         val space = backend.mutate<String>(CityCalls.ensureCitySpace(city))

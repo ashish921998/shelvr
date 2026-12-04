@@ -66,16 +66,16 @@ fun DatePlanScreen(city: String, listId: String?, navigator: CityNavigator) {
         val owner = backend.userId
         state = DateState.Planning
         scope.launch {
-            state = try {
+            val next = try {
                 val plan = backend.act<CityDate>(CityCalls.planDate(city, kind, backend.locale, listId, firstSpot))
                 val evening = plan.evenings.firstOrNull()?.takeIf { it.first in plan.stops.indices && it.second in plan.stops.indices }
                 DateState.Planned(plan, evening?.let { DateWalk(it, firstLocked = firstSpot != null) }, firstSpot != null)
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                if (backend.userId != owner) return@launch
                 DateState.Picking(failed = !error.isProRequired(), proRequired = error.isProRequired())
             }
+            state = if (owner != null && backend.userId == owner) next else DateState.Picking()
         }
     }
     CityScaffold(city, navigator.back) { padding ->

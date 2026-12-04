@@ -12,6 +12,7 @@ data class EveningStop(
     val lat: Double,
     val lng: Double,
     val appleId: String? = null,
+    val area: String? = null,
     val why: String? = null,
 ) {
     fun pairs(other: EveningStop): Boolean {

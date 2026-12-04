@@ -10,9 +10,10 @@ data class PlanLink(val path: List<String>, val query: List<Pair<String, String?
         private const val UNRESERVED = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"
 
         fun parse(link: String): PlanLink? {
-            if (!link.startsWith("/")) return null
-            val pathPart = link.substringBefore('?').substringBefore('#')
-            val queryPart = link.substringAfter('?', "").substringBefore('#')
+            if (!link.startsWith("/") || link.startsWith("//")) return null
+            val target = link.substringBefore('#')
+            val pathPart = target.substringBefore('?')
+            val queryPart = target.substringAfter('?', "")
             val path = pathPart.split('/').filter { it.isNotEmpty() }.map(::decode)
             val query = if (queryPart.isEmpty()) emptyList() else queryPart.split('&').map { item ->
                 val equals = item.indexOf('=')

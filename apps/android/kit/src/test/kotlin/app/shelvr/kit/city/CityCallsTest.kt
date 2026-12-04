@@ -33,6 +33,7 @@ class CityCallsTest {
         assertEquals(listOf(mapOf("itemId" to "a", "name" to "Cafe", "why" to "")), share.args["places"])
         val date = CityCalls.planDate("Lisbon", "surprise", "en", "list", DateStart("Cafe", 1.0, 2.0))
         assertEquals(mapOf("name" to "Cafe", "lat" to 1.0, "lng" to 2.0), date.args["firstSpot"])
+        assertEquals("list", date.args["listId"])
         assertEquals("sharedLists:listDateStarts", CityCalls.dateStarts("Lisbon", "list").name)
         assertEquals(
             mapOf("lat" to 1.0, "lng" to 2.0),

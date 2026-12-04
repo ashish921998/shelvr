@@ -293,7 +293,7 @@ private fun StopEditor(stop: CityTrip.Stop, dismiss: () -> Unit) {
                     singleLine = true, isError = !TripEdit.validTime(time), enabled = !busy,
                     supportingText = if (TripEdit.validTime(time)) null else ({ Text(stringResource(R.string.trip_stop_time_invalid)) }),
                 )
-                OutlinedTextField(note, { note = it }, label = { Text(stringResource(R.string.trip_stop_note)) }, enabled = !busy, minLines = 2)
+                OutlinedTextField(note, { note = it.take(500) }, label = { Text(stringResource(R.string.trip_stop_note)) }, enabled = !busy, minLines = 2)
                 if (failed) Text(stringResource(R.string.trip_edit_failed), color = MaterialTheme.colorScheme.error)
             }
         },

@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -41,6 +40,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import app.shelvr.kit.city.BlankTrip
 import app.shelvr.kit.city.CityCalls
@@ -179,12 +180,18 @@ fun Label(text: String) {
 fun DayStepper(value: Int, range: IntRange, enabled: Boolean, change: (Int) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(R.string.trip_how_many_days), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-        FilledTonalIconButton(onClick = { change(value - 1) }, enabled = enabled && value > range.first) {
-            Icon(Icons.Filled.KeyboardArrowDown, "−")
+        val fewer = stringResource(R.string.trip_fewer_days)
+        val more = stringResource(R.string.trip_more_days)
+        FilledTonalIconButton(
+            onClick = { change(value - 1) },
+            enabled = enabled && value > range.first,
+            modifier = Modifier.clearAndSetSemantics { contentDescription = fewer },
+        ) {
+            Text("−", style = MaterialTheme.typography.titleLarge)
         }
         Text("$value", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 12.dp).testTag("day_count"))
         FilledTonalIconButton(onClick = { change(value + 1) }, enabled = enabled && value < range.last) {
-            Icon(Icons.Filled.Add, "+")
+            Icon(Icons.Filled.Add, more)
         }
     }
 }

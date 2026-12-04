@@ -32,7 +32,7 @@ sealed interface CityRoute {
             return when (link.path.firstOrNull()) {
                 "city" -> link.path.getOrNull(1)?.let(::City)
                 "cities" -> Cities
-                "city-card" -> Card(city)
+                "city-card" -> city.takeIf { it.isNotEmpty() }?.let(::Card)
                 "go-out" -> GoOut(city, listId)
                 "date-plan" -> DatePlan(city, listId)
                 "new-trip" -> if (link.value("mode") == "generate" || listId != null) NewTrip(city, listId) else BlankTrip(city)

@@ -27,6 +27,7 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -52,6 +53,7 @@ import app.shelvr.kit.city.CityPlace
 import app.shelvr.kit.city.CitySave
 import app.shelvr.kit.city.PlaceVisit
 import app.shelvr.save.R
+import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
 import com.google.android.gms.maps.model.LatLngBounds
@@ -60,12 +62,11 @@ import com.google.maps.android.compose.MapUiSettings
 import com.google.maps.android.compose.Marker
 import com.google.maps.android.compose.MarkerState
 import com.google.maps.android.compose.rememberCameraPositionState
-import com.google.android.gms.maps.CameraUpdateFactory
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @Composable
-fun CityScreen(city: String, navigator: CityNavigator, openOther: (String) -> Unit) {
+fun CityScreen(city: String, navigator: CityNavigator, openOther: ((String) -> Unit)?) {
     val backend = rememberCityBackend()
     var attempt by remember { mutableIntStateOf(0) }
     val saves by backend.collect<List<CitySave>>(CityCalls.citySaves(city), city to attempt)
@@ -74,6 +75,11 @@ fun CityScreen(city: String, navigator: CityNavigator, openOther: (String) -> Un
     val scope = rememberCoroutineScope()
     val failedMessage = stringResource(R.string.city_try_again)
     var changing by remember { mutableStateOf(false) }
+    val retryLabel = stringResource(R.string.city_retry)
+    val visitsFailed = visits is Loaded.Failed
+    LaunchedEffect(visitsFailed) {
+        if (visitsFailed && snackbar.showSnackbar(failedMessage, retryLabel) == SnackbarResult.ActionPerformed) attempt++
+    }
     CityScaffold(city, navigator.back, snackbar) { padding ->
         when (val loaded = saves) {
             Loaded.Loading -> Loading(Modifier.padding(padding))
@@ -92,7 +98,7 @@ fun CityScreen(city: String, navigator: CityNavigator, openOther: (String) -> Un
                     empty = loaded.value.isEmpty(),
                     padding = padding,
                     navigator = navigator,
-                    openItem = { openOther("/item/$it") },
+                    openItem = openOther?.let { open -> { id: String -> open("/item/$id") } },
                     stamp = { pin, next ->
                         changing = true
                         scope.launch {
@@ -123,7 +129,7 @@ private fun CityContent(
     empty: Boolean,
     padding: PaddingValues,
     navigator: CityNavigator,
-    openItem: (String) -> Unit,
+    openItem: ((String) -> Unit)?,
     stamp: (CityPlace, Boolean) -> Unit,
 ) {
     var selected by remember { mutableStateOf<CityPlace?>(null) }
@@ -145,7 +151,7 @@ private fun CityContent(
                         ListItem(
                             leadingContent = { Icon(Icons.Filled.Place, null, tint = MaterialTheme.colorScheme.primary) },
                             colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                            modifier = Modifier.clickable { openItem(pin.itemId) },
+                            modifier = Modifier.clickable(enabled = openItem != null) { openItem?.invoke(pin.itemId) },
                         ) { Text(pin.name) }
                     }
                 }
@@ -169,7 +175,7 @@ private fun CityContent(
                 SectionCard {
                     pins.forEachIndexed { index, pin ->
                         if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-                        PinRow(pin, pin in went, canStamp, { openItem(pin.itemId) }) { stamp(pin, it) }
+                        PinRow(pin, pin in went, canStamp, openItem?.let { open -> { open(pin.itemId) } }) { stamp(pin, it) }
                     }
                 }
             }
@@ -181,7 +187,7 @@ private fun CityContent(
                         if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                            modifier = Modifier.clickable { openItem(save.id) },
+                            modifier = Modifier.clickable(enabled = openItem != null) { openItem?.invoke(save.id) },
                         ) { Text(save.title ?: save.url ?: save.id, maxLines = 2, overflow = TextOverflow.Ellipsis) }
                     }
                 }
@@ -212,7 +218,7 @@ private fun Progress(visited: Int, total: Int) {
 }
 
 @Composable
-private fun PinRow(pin: CityPlace, visited: Boolean, canStamp: Boolean, open: () -> Unit, toggle: (Boolean) -> Unit) {
+private fun PinRow(pin: CityPlace, visited: Boolean, canStamp: Boolean, open: (() -> Unit)?, toggle: (Boolean) -> Unit) {
     val label = if (visited) stringResource(R.string.city_unmark_visited, pin.name) else stringResource(R.string.city_stamp_place, pin.name)
     ListItem(
         leadingContent = { Icon(Icons.Filled.Place, null, tint = MaterialTheme.colorScheme.primary) },
@@ -231,7 +237,7 @@ private fun PinRow(pin: CityPlace, visited: Boolean, canStamp: Boolean, open: ()
             }
         },
         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        modifier = Modifier.clickable(onClick = open),
+        modifier = Modifier.clickable(enabled = open != null) { open?.invoke() },
     ) { Text(pin.name, maxLines = 2, overflow = TextOverflow.Ellipsis) }
 }
 

@@ -53,4 +53,13 @@ class PlanRoutesTest {
         assertEquals(listOf("city", "São Paulo"), parsed.path)
         assertEquals("A+B & C", parsed.value("city"))
     }
+
+    @Test
+    fun aFragmentEndsTheLinkAndProtocolRelativeLinksAreRefused() {
+        val fragment = link("/new-trip#x?listId=a")
+        assertEquals(listOf("new-trip"), fragment.path)
+        assertNull(fragment.value("listId"))
+        assertEquals("a", link("/new-trip?listId=a#x").value("listId"))
+        assertNull(PlanLink.parse("//evil.example/new-trip"))
+    }
 }

@@ -281,6 +281,7 @@ private fun StayStage(
     }
     LaunchedEffect(hotel) {
         hotels = emptyList()
+        message = null
         val query = hotel.trim()
         if (query.length < 2) return@LaunchedEffect
         delay(300)
@@ -314,7 +315,7 @@ private fun StayStage(
                 modifier = Modifier.clickable(enabled = !busy) { submit(place) },
             ) { Text(place.name) }
         }
-        (message ?: error)?.let { item { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
+        (error ?: message)?.let { item { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
         savedCenter?.let { center ->
             item {
                 StayOption(stringResource(R.string.trip_setup_stay_near_saves), Icons.Filled.Place, !busy) {

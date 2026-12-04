@@ -78,6 +78,8 @@
     <string name="kind_activities">Things to do</string>
     <string name="kind_shopping">Shopping</string>
     <string name="trip_how_many_days">How many days</string>
+    <string name="trip_fewer_days">One day fewer</string>
+    <string name="trip_more_days">One day more</string>
     <string name="trip_pace">Pace</string>
     <string name="trip_pace_easy">Easy</string>
     <string name="trip_pace_balanced">Balanced</string>
