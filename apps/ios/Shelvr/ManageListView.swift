@@ -16,7 +16,7 @@ struct CreateListView: View {
 
   var body: some View {
     let options = cities.split(separator: ",").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
-    Form {
+    PaletteForm {
       Section(copy("sharedLists.nameLabel")) { TextField(copy("sharedLists.namePlaceholder"), text: $name) }
       Section { TextField(copy("sharedLists.cityPlaceholder"), text: $cities) }
         header: { Text(copy("sharedLists.startWith")) } footer: { Text(copy("sharedLists.startWithHint")) }

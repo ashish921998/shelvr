@@ -7,7 +7,7 @@ struct SharedListsView: View {
 
   var body: some View {
     SocialQuery(query: "sharedLists:listSharedLists", type: [SharedListSummary].self) { rows in
-      List(rows) { row in
+      PaletteList { ForEach(rows) { row in
         if let link = AppLink("/shared-list/" + row.id) {
           NavigationLink(value: link) {
             VStack(alignment: .leading) {
@@ -16,7 +16,7 @@ struct SharedListsView: View {
             }
           }.badge(row.newCount)
         }
-      }
+      } }
       .overlay {
         if rows.isEmpty { ContentUnavailableView(copy("sharedLists.title"), systemImage: "person.2",
           description: Text(copy("sharedLists.hint"))) }
@@ -44,7 +44,7 @@ struct JoinListView: View {
   var body: some View {
     SocialQuery(query: "sharedLists:invitePreview", arguments: ["token": token], type: ListInvite?.self) { invite in
       if let invite, !expired {
-        List {
+        PaletteList {
           Section {
             Text(invite.name).font(.title.bold())
             Text(invite.cities.joined(separator: " · "))
@@ -109,7 +109,7 @@ struct SharedListView: View {
         let fresh = detail.cities.first { city in detail.places.contains { $0.isNew && PassportSection.cityKey($0.city) == PassportSection.cityKey(city) } }
         let city = selectedCity.flatMap { detail.cities.contains($0) ? $0 : nil } ?? fresh ?? detail.cities.first ?? ""
         let places = detail.places.filter { PassportSection.cityKey($0.city) == PassportSection.cityKey(city) }
-        List {
+        PaletteList {
           Section {
             ShareLink(item: detail.inviteURL(preview: backend.environment.variant == .development)) {
               Label(copy("sharedLists.invite"), systemImage: "person.badge.plus")

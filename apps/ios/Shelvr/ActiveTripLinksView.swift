@@ -21,7 +21,7 @@ struct ActiveTripLinksView: View {
   private var cursor: String? { cursors.last }
 
   var body: some View {
-    List {
+    PaletteList {
       if failed { Button(copy("common.retry")) { attempt += 1 } }
       else if let page {
         ForEach(page.page, id: \._id) { trip in

@@ -129,3 +129,21 @@ struct CoverWash<Fill: View>: View {
       .accessibilityHidden(true)
   }
 }
+
+struct PaletteList<Content: View>: View {
+  @Environment(\.palette) private var palette
+  @ViewBuilder let content: Content
+
+  var body: some View {
+    List { content.listRowBackground(palette.frame) }
+  }
+}
+
+struct PaletteForm<Content: View>: View {
+  @Environment(\.palette) private var palette
+  @ViewBuilder let content: Content
+
+  var body: some View {
+    Form { content.listRowBackground(palette.frame) }
+  }
+}
