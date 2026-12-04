@@ -6,9 +6,9 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
-val mapsApiKey: String = providers.environmentVariable("GOOGLE_MAPS_API_KEY").orNull
+fun mapsApiKey(name: String): String = providers.environmentVariable(name).orNull
     ?: rootProject.file("local.properties").takeIf { it.isFile }
-        ?.let { file -> Properties().apply { file.inputStream().use(::load) }.getProperty("GOOGLE_MAPS_API_KEY") }
+        ?.let { file -> Properties().apply { file.inputStream().use(::load) }.getProperty(name) }
     ?: ""
 
 android {
@@ -24,7 +24,6 @@ android {
         versionCode = 1
         versionName = "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        manifestPlaceholders["mapsApiKey"] = mapsApiKey
     }
 
     buildTypes {
@@ -33,6 +32,7 @@ android {
             buildConfigField("String", "SHELVR_VARIANT", "\"development\"")
             buildConfigField("String", "CONVEX_URL", "\"https://amicable-antelope-639.convex.cloud\"")
             manifestPlaceholders["oauthScheme"] = "shelvr-preview"
+            manifestPlaceholders["mapsApiKey"] = mapsApiKey("GOOGLE_MAPS_API_KEY_DEBUG")
             resValue("string", "app_name", "Shelvr Preview")
         }
         release {
@@ -41,6 +41,7 @@ android {
             buildConfigField("String", "SHELVR_VARIANT", "\"production\"")
             buildConfigField("String", "CONVEX_URL", "\"https://amiable-setter-120.convex.cloud\"")
             manifestPlaceholders["oauthScheme"] = "shelvr"
+            manifestPlaceholders["mapsApiKey"] = mapsApiKey("GOOGLE_MAPS_API_KEY")
             resValue("string", "app_name", "Shelvr")
         }
     }

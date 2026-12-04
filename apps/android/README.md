@@ -39,11 +39,11 @@ You need JDK 21 and the Android SDK.
 
 4. Point Gradle at the SDK, with `ANDROID_HOME` or a gitignored `local.properties` holding
    `sdk.dir=/path/to/sdk`.
-5. For map tiles and pins, give the build the Google Maps key the Expo build uses
-   (`GOOGLE_MAPS_API_KEY` in EAS): a `GOOGLE_MAPS_API_KEY` environment variable, or a
-   `GOOGLE_MAPS_API_KEY=...` line in `local.properties`. Never commit it. Without it the app
-   builds and the map screen opens, but Google draws no map. CI reads the
-   `GOOGLE_MAPS_API_KEY` repository secret.
+5. For map tiles and pins, set `GOOGLE_MAPS_API_KEY_DEBUG` for Debug builds (a key that accepts
+   `app.shelvr.save.preview`) and `GOOGLE_MAPS_API_KEY` for Release builds, as environment
+   variables or lines in `local.properties`. Never commit them. Without a key the app builds
+   and the map screen opens, but Google draws no map. CI reads repository secrets of the
+   same names.
 
 ## Build and test
 
