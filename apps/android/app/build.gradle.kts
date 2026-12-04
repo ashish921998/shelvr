@@ -4,6 +4,30 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+val googleServices: String? = (providers.environmentVariable("GOOGLE_SERVICES_JSON").orNull?.takeIf { it.isNotBlank() }?.let(::file)
+    ?: file("google-services.json")).takeIf { it.exists() }?.readText()
+
+fun firebaseFields(packageName: String): Map<String, String> {
+    val root = googleServices?.let { groovy.json.JsonSlurper().parseText(it) as Map<*, *> } ?: return emptyMap()
+    val project = root["project_info"] as Map<*, *>
+    val client = (root["client"] as List<*>).map { it as Map<*, *> }.firstOrNull {
+        ((it["client_info"] as Map<*, *>)["android_client_info"] as Map<*, *>)["package_name"] == packageName
+    } ?: return emptyMap()
+    return mapOf(
+        "FIREBASE_APP_ID" to (client["client_info"] as Map<*, *>)["mobilesdk_app_id"].toString(),
+        "FIREBASE_API_KEY" to ((client["api_key"] as List<*>).first() as Map<*, *>)["current_key"].toString(),
+        "FIREBASE_PROJECT_ID" to project["project_id"].toString(),
+        "FIREBASE_SENDER_ID" to project["project_number"].toString(),
+    )
+}
+
+fun com.android.build.api.dsl.ApplicationBuildType.firebase(packageName: String) {
+    val fields = firebaseFields(packageName)
+    for (name in listOf("FIREBASE_APP_ID", "FIREBASE_API_KEY", "FIREBASE_PROJECT_ID", "FIREBASE_SENDER_ID")) {
+        buildConfigField("String", name, "\"${fields[name].orEmpty()}\"")
+    }
+}
+
 android {
     namespace = "app.shelvr.save"
     compileSdk {
@@ -26,6 +50,7 @@ android {
             buildConfigField("String", "CONVEX_URL", "\"https://amicable-antelope-639.convex.cloud\"")
             manifestPlaceholders["oauthScheme"] = "shelvr-preview"
             resValue("string", "app_name", "Shelvr Preview")
+            firebase("app.shelvr.save.preview")
         }
         release {
             isMinifyEnabled = true
@@ -34,6 +59,7 @@ android {
             buildConfigField("String", "CONVEX_URL", "\"https://amiable-setter-120.convex.cloud\"")
             manifestPlaceholders["oauthScheme"] = "shelvr"
             resValue("string", "app_name", "Shelvr")
+            firebase("app.shelvr.save")
         }
     }
 
@@ -70,6 +96,9 @@ dependencies {
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.lifecycle.process)
     implementation(libs.browser)
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.messaging)
+    implementation(libs.fragment)
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)

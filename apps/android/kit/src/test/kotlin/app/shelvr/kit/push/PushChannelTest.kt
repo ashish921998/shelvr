@@ -1,0 +1,55 @@
+package app.shelvr.kit.push
+
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PushChannelTest {
+    private fun source(path: String): String {
+        val file = generateSequence(File("").absoluteFile) { it.parentFile }
+            .map { File(it, path) }
+            .first { it.exists() }
+        return file.readText()
+    }
+
+    private fun quoted(text: String, pattern: String): Set<String> =
+        Regex(pattern).findAll(text).map { it.groupValues[1] }.toSet()
+
+    @Test
+    fun keepsEveryChannelIdTheExpoBuildCreatedAndTheBackendSends() {
+        val sent = quoted(source("apps/native/convex/notificationDelivery.ts"), """channelId:\s*"([^"]+)"""")
+        val created = quoted(source("apps/native/src/lib/notification-token.ts"), """setNotificationChannelAsync\("([^"]+)"""") +
+            quoted(source("apps/native/src/lib/trial-reminder.ts"), """CHANNEL_ID = "([^"]+)"""")
+        val ours = PushChannel.entries.map { it.id }.toSet()
+        assertTrue("The backend sends to $sent", sent.isNotEmpty() && ours.containsAll(sent))
+        assertEquals(created, ours - PushChannel.FALLBACK.id)
+    }
+
+    @Test
+    fun readsTheDataMessageTheExpoPushServiceSends() {
+        val message = ExpoPushMessage.parse(
+            mapOf(
+                "title" to "Your weekly shelf",
+                "message" to "3 saves to revisit",
+                "channelId" to "weekly-shelf",
+                "body" to """{"url":"/digest/abc","kind":"weekly_shelf","notificationId":"abc","count":3}""",
+                "experienceId" to "@shelvr/shelvr",
+            ),
+        )!!
+        assertEquals("Your weekly shelf", message.title)
+        assertEquals("3 saves to revisit", message.text)
+        assertEquals(PushChannel.WEEKLY_SHELF, message.channel)
+        assertEquals("/digest/abc", message.url)
+        assertEquals(mapOf("url" to "/digest/abc", "kind" to "weekly_shelf", "notificationId" to "abc"), message.data)
+    }
+
+    @Test
+    fun anUnknownChannelFallsBackToTheExpoFallbackChannel() {
+        val message = ExpoPushMessage.parse(mapOf("message" to "Hi", "channelId" to "nope", "body" to "not json"))!!
+        assertEquals(PushChannel.FALLBACK, message.channel)
+        assertTrue(message.data.isEmpty())
+        assertNull(ExpoPushMessage.parse(mapOf("body" to "{}")))
+    }
+}

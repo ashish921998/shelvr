@@ -68,3 +68,59 @@ reconnecting. CI (`.github/workflows/android.yml`) runs the short checks on ever
 that touches this folder or `apps/ios/TestData`, and the soak when the pull request has the
 `android-soak` label. The screenshots are the run's `emulator-checks` and `emulator-soak`
 artifacts.
+
+## Push notifications
+
+The backend sends every push through the Expo push service, so the Kotlin app registers an
+`ExponentPushToken`, not a raw FCM token. `kit/push` is a port of
+`apps/ios/ShelvrKit/Sources/ShelvrKit/PushRegistration.swift`:
+
+- `ExpoPushRequest` exchanges the FCM token at `exp.host` for an Expo token, with the EAS project
+  ID, the package name and the installation ID. The installation ID is the one the Expo build
+  wrote (`expo_notifications_installation_uuid.txt` in `noBackupFilesDir`), so an in-place update
+  keeps the same Expo token.
+- `PushTokenStore` keeps this phone's registrations. A registration ID is derived from the
+  session (`sub` of the access token) and an install secret, so a new sign-in gets a new one.
+  Registering a token retires every older record; signing out or switching accounts calls
+  `notifications:unregisterInstallation` for each stale record, which needs no session.
+  A token another account owns stops retries for that session.
+- `PushDeliveryState` silences pushes for a token until the server has confirmed it for the
+  current session. Expo sends Android pushes as data messages, so `ShelvrMessagingService` draws
+  each one and shows it only when `PushRegistrar.permitsPresentation` allows it: in a cold process
+  that means the stored session confirmed the current FCM token.
+- The channel IDs are the Expo build's (`weekly-shelf`, `save-reminders`, `plan-votes`,
+  `trial-reminder` and Expo's fallback). `PushChannelTest` fails if the backend sends to a
+  channel the app does not create.
+
+### What a push build needs
+
+None of this is in the repository. Without it the app builds and runs with push turned off.
+
+1. **The Firebase client file.** Use the `google-services.json` the Expo Android build uses (the
+   `GOOGLE_SERVICES_JSON` file variable in EAS). It must have a client for
+   `app.shelvr.save.preview` (Debug) and `app.shelvr.save` (Release); the Gradle build reads the
+   one that matches the package. Put it at `apps/android/app/google-services.json` (gitignored),
+   or point the `GOOGLE_SERVICES_JSON` environment variable at it, as CI would from a secret.
+   Nothing from it is committed; its values end up in `BuildConfig`.
+2. **Expo's FCM credentials for the Debug package.** In EAS credentials for the project
+   (`c6c97aa7-6676-47a1-8ffc-9a1339c2bc19`), assign the FCM v1 service account of that Firebase
+   project to the Android application ID `app.shelvr.save.preview`. Without it Expo issues a
+   token but cannot deliver to it.
+3. **Notification permission** on Android 13 and later. The Debug build asks once after sign-in.
+
+### Send a push from the dev deployment
+
+Sign in on the `.preview` build and allow notifications. The account needs the weekly shelf
+turned on (its `notificationPreferences` row, `weeklyShelfEnabled: true`) and at least three
+ready saves it has not opened. Then, from `apps/native`, with the user ID the Debug placeholder
+shows and the current time in milliseconds:
+
+```sh
+pnpm exec convex run notifications:prepareWeeklyDigest '{"userId":"<user id>","now":<epoch ms>}'
+```
+
+The digest goes out on the `weekly-shelf` channel. `notificationDevices` shows the registered
+row with `platform: "android"` and the `registrationId` the app sent; a failed delivery shows on
+the `weeklyDigests` row. To tell a credentials problem from an app problem, send to the same
+`ExponentPushToken` with Expo's push tool (expo.dev/notifications): Expo reports a missing FCM
+credential there.
