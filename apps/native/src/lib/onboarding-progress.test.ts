@@ -349,60 +349,6 @@ describe("asking for the plan", () => {
   });
 });
 
-describe("the look step in front of the plan", () => {
-  const asked = (from: "carousel" | "notifications") =>
-    from === "notifications"
-      ? run(at("notifications"), { type: "continue", from })
-      : run(run(at("carousel"), { type: "continue", from }).state, {
-          type: "permission",
-          visit: 1,
-          canAsk: false,
-        });
-
-  it.each(["carousel", "notifications"] as const)(
-    "opens after %s once it has finished, instead of the plan",
-    (from) => {
-      const first = asked(from);
-      expect(first.command).toEqual({ kind: "askPaywall" });
-      const result = run(first.state, { type: "pickLook" });
-      expect(result.state.step).toBe("look");
-      expect(events(result)).toEqual(["viewed:look"]);
-      expect(result.command).toBeNull();
-    },
-  );
-
-  it("opens only from a finished carousel or notifications step", () => {
-    const unfinished = at("notifications");
-    expect(run(unfinished, { type: "pickLook" }).state).toBe(unfinished);
-    const opened = run(asked("notifications").state, { type: "pickLook" });
-    expect(run(opened.state, { type: "pickLook" }).state).toBe(opened.state);
-    const early = at("ahaSpots", { completed: ["ahaSpots"] });
-    expect(run(early, { type: "pickLook" }).state).toBe(early);
-  });
-
-  it.each(["continue", "skip"] as const)("asks for the plan on %s", (type) => {
-    const result = run(at("look"), { type, from: "look" });
-    expect(result.command).toEqual({ kind: "askPaywall" });
-    expect(result.state.step).toBe("look");
-    expect(events(result)).toEqual([
-      type === "skip" ? "completed:look:skipped" : "completed:look",
-    ]);
-  });
-
-  it("goes back to notifications when they were shown, else to the carousel", () => {
-    const afterAsk = at("look", {
-      viewed: ["carousel", "notifications", "look"],
-    });
-    expect(run(afterAsk, { type: "back", from: "look" }).state.step).toBe(
-      "notifications",
-    );
-    const noAsk = at("look", { viewed: ["carousel", "look"] });
-    expect(run(noAsk, { type: "back", from: "look" }).state.step).toBe(
-      "carousel",
-    );
-  });
-});
-
 describe("stored progress", () => {
   it("reads back only a record in this format, with steps this flow has", () => {
     storage.set(

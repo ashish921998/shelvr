@@ -5,8 +5,7 @@ import { SettingsGroup, SettingsRow } from "@/components/ui/settings-list";
 import { Wordmark } from "@/components/wordmark";
 import { HeaderIconButton } from "@/components/ui/header-icon-button";
 import { APPEARANCE_LABELS, APPEARANCE_MODES } from "@/lib/appearance";
-import { useAccent, useAppearanceMode } from "@/lib/appearance-runtime";
-import { ACCENT_LABELS, ACCENTS } from "@/lib/accent-colors";
+import { useAppearanceMode } from "@/lib/appearance-runtime";
 import { openPaywall, useEntitlement } from "@/lib/entitlement";
 import { manageSubscription } from "@/lib/manage-subscription";
 import {
@@ -36,7 +35,6 @@ export default function ProfileScreen() {
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const { mode: appearanceMode, setMode: setAppearanceMode } =
     useAppearanceMode();
-  const { accent, setAccent } = useAccent();
 
   const closeProfile = () => backOrHome(router);
 
@@ -149,23 +147,6 @@ export default function ProfileScreen() {
             divider={false}
             label={t("profile.appearance")}
             value={t(APPEARANCE_LABELS[appearanceMode])}
-          />
-        </ActionMenu>
-        <ActionMenu
-          label={t("profile.accentLabel", {
-            accent: t(ACCENT_LABELS[accent]),
-          })}
-          title={t("profile.accent")}
-          actions={ACCENTS.map((choice) => ({
-            id: choice,
-            label: t(ACCENT_LABELS[choice]),
-            selected: choice === accent,
-            onPress: () => setAccent(choice),
-          }))}
-        >
-          <SettingsRow
-            label={t("profile.accent")}
-            value={t(ACCENT_LABELS[accent])}
           />
         </ActionMenu>
         <SettingsRow

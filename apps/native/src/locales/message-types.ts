@@ -591,7 +591,6 @@ type MessageParams = {
   "pro.restoreFailedBody": { store: string };
   "profile.appearanceLabel": { appearance: string };
   "profile.accent": undefined;
-  "profile.accentLabel": { accent: string };
   "share.progress": { saved: number; total: number };
   "share.failureCount": { count: number };
   "spaces.saveCount": { count: number };

@@ -634,7 +634,6 @@
   "pro.restoreFailedBody": "Vérifiez votre connexion et réessayez. Vous pouvez aussi gérer votre abonnement dans %{store}.",
   "profile.appearanceLabel": "Apparence : %{appearance}",
   "profile.accent": "Couleur d’accent",
-  "profile.accentLabel": "Couleur d’accent : %{accent}",
   "share.progress": "%{saved} sur %{total} enregistrés…",
   "share.failureCount": {
     "one": "%{formattedCount} élément n’a pas pu être enregistré",

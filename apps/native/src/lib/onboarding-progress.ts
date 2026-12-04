@@ -53,7 +53,6 @@ export type ProgressEvent =
   | { type: "back"; from: OnboardingStep }
   | { type: "permission"; visit: number; canAsk: boolean }
   | { type: "prompting"; asking: boolean }
-  | { type: "pickLook" }
   | { type: "finish" };
 
 export type ProgressCommand =
@@ -87,7 +86,7 @@ type StepRule = {
     answers?: Partial<OnboardingAnswers>;
     declinesNotifications?: true;
   } | null;
-  back?: (state: OnboardingProgressState) => OnboardingStep;
+  back?: (answers: OnboardingAnswers) => OnboardingStep;
 };
 
 const FORWARD: StepRule = { continue: "next", skip: { move: "next" } };
@@ -116,22 +115,14 @@ const STEP_RULES: Record<OnboardingStep, StepRule> = {
   firstSave: FORWARD,
   ahaSpots: {
     ...FORWARD,
-    back: ({ answers }) => (answers.skippedShare ? "ahaShare" : "firstSave"),
+    back: (answers) => (answers.skippedShare ? "ahaShare" : "firstSave"),
   },
   carousel: { continue: "checkPermission", skip: { move: "checkPermission" } },
   notifications: {
     continue: "askPaywall",
     skip: { move: "askPaywall", declinesNotifications: true },
   },
-  look: {
-    continue: "askPaywall",
-    skip: { move: "askPaywall" },
-    back: ({ viewed }) =>
-      viewed.includes("notifications") ? "notifications" : "carousel",
-  },
 };
-
-const BEFORE_LOOK: readonly OnboardingStep[] = ["carousel", "notifications"];
 
 const NO_ANSWERS: OnboardingAnswers = {
   goals: [],
@@ -241,7 +232,7 @@ function withAnswers(
 
 function previousStep(state: OnboardingProgressState): OnboardingStep | null {
   const back = STEP_RULES[state.step].back;
-  return back ? back(state) : previousOnboardingStep(state.step);
+  return back ? back(state.answers) : previousOnboardingStep(state.step);
 }
 
 function skip(draft: ProgressTransition, now: number): ProgressTransition {
@@ -279,12 +270,6 @@ function answerPermission(
   }
   const unlocked = { ...draft, state: { ...state, lock: null } };
   return go(unlocked, canAsk ? "next" : "askPaywall", lock.skipped, now);
-}
-
-function pickLook(draft: ProgressTransition, now: number): ProgressTransition {
-  const { step, completed } = draft.state;
-  if (!BEFORE_LOOK.includes(step) || !completed.includes(step)) return draft;
-  return enter(draft, "look", now, false);
 }
 
 function prompting(
@@ -326,8 +311,6 @@ export function transitionProgress(
       return answerPermission(draft, event.visit, event.canAsk, now);
     case "prompting":
       return prompting(draft, event.asking);
-    case "pickLook":
-      return pickLook(draft, now);
     case "finish": {
       const done = complete(draft, false, now);
       return { ...done, state: { ...done.state, finished: true } };

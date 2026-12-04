@@ -1,6 +1,5 @@
 import type { TextMessageKey } from "@/locales/message-types";
 import { createMMKV } from "react-native-mmkv";
-import { isAccent, type Accent } from "@/lib/accent-colors";
 
 export const APPEARANCE_MODES = [
   "system",
@@ -54,7 +53,6 @@ export function isDarkThemeName(themeName: string | undefined): boolean {
 const store = createMMKV({ id: "appearance" });
 
 const MODE_KEY = "appearance.mode";
-const ACCENT_KEY = "appearance.accent";
 
 export function readStoredAppearanceMode(): AppearanceMode {
   return sanitizeAppearanceMode(store.getString(MODE_KEY));
@@ -62,13 +60,4 @@ export function readStoredAppearanceMode(): AppearanceMode {
 
 export function writeStoredAppearanceMode(mode: AppearanceMode): void {
   store.set(MODE_KEY, mode);
-}
-
-export function readStoredAccent(): Accent {
-  const stored = store.getString(ACCENT_KEY);
-  return isAccent(stored) ? stored : "classic";
-}
-
-export function writeStoredAccent(accent: Accent): void {
-  store.set(ACCENT_KEY, accent);
 }

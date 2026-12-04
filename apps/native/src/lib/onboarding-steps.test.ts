@@ -39,7 +39,6 @@ describe("previousOnboardingStep", () => {
     ["ahaSpots", "firstSave"],
     ["carousel", "ahaSpots"],
     ["notifications", "carousel"],
-    ["look", "notifications"],
   ] as const)("goes back from %s to %s", (step, expected) => {
     expect(previousOnboardingStep(step)).toBe(expected);
   });
@@ -55,8 +54,7 @@ describe("nextOnboardingStep", () => {
     while (walked.length < ONBOARDING_STEPS.length)
       walked.push(nextOnboardingStep(walked[walked.length - 1]));
     expect(walked).toEqual([...ONBOARDING_STEPS]);
-    expect(nextOnboardingStep("notifications")).toBe("look");
-    expect(nextOnboardingStep("look")).toBe("look");
+    expect(nextOnboardingStep("notifications")).toBe("notifications");
   });
 
   it("goes from the goals to the been step, then the chart", () => {
@@ -77,21 +75,15 @@ describe("ONBOARDING_STEP_IDS", () => {
 });
 
 describe("onboardingProgressFraction", () => {
-  it("has no bar on the opener and fills evenly to the notifications step", () => {
+  it("has no bar on the opener and fills evenly to the last step", () => {
     expect(onboardingProgressFraction("opener")).toBeNull();
-    const shared = ONBOARDING_STEPS.slice(
-      1,
-      ONBOARDING_STEPS.indexOf("notifications") + 1,
+    const bars = ONBOARDING_STEPS.slice(1).map((step) =>
+      onboardingProgressFraction(step),
     );
-    const bars = shared.map((step) => onboardingProgressFraction(step));
     expect(bars.at(-1)).toBe(1);
     bars.forEach((bar, index) => {
       if (index > 0) expect(bar).toBeGreaterThan(bars[index - 1] ?? 0);
     });
-  });
-
-  it("keeps the bar full on the look step, which only the experiment shows", () => {
-    expect(onboardingProgressFraction("look")).toBe(1);
   });
 });
 

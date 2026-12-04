@@ -634,7 +634,6 @@
   "pro.restoreFailedBody": "Comprueba tu conexión y vuelve a intentarlo. También puedes gestionar tu plan en %{store}.",
   "profile.appearanceLabel": "Apariencia: %{appearance}",
   "profile.accent": "Color de acento",
-  "profile.accentLabel": "Color de acento: %{accent}",
   "share.progress": "Guardados %{saved} de %{total}…",
   "share.failureCount": {
     "one": "No se pudo guardar %{formattedCount} elemento",

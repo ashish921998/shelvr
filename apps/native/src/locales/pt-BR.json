@@ -634,7 +634,6 @@
   "pro.restoreFailedBody": "Verifique sua conexão e tente novamente. Você também pode gerenciar seu plano na %{store}.",
   "profile.appearanceLabel": "Aparência: %{appearance}",
   "profile.accent": "Cor de destaque",
-  "profile.accentLabel": "Cor de destaque: %{accent}",
   "share.progress": "Salvos %{saved} de %{total}…",
   "share.failureCount": {
     "one": "Não foi possível salvar %{formattedCount} item",

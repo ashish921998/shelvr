@@ -7,9 +7,6 @@ import { useOnboarding } from "@/lib/onboarding";
 import { noteOnboardingFinished } from "@/lib/welcome-save";
 import { notificationPermissionState } from "@/lib/notification-token";
 import { useOnboardingPaywall } from "@/lib/onboarding-paywall";
-import { showsLookStep } from "@/lib/onboarding-look";
-import { readStoredAccent } from "@/lib/appearance";
-import type { Accent } from "@/lib/accent-colors";
 import { useFreePlanOpen } from "@/lib/free-plan";
 import {
   cityQuestion,
@@ -49,7 +46,6 @@ import { BeenStep } from "@/components/onboarding/been-step";
 import { CityStep } from "@/components/onboarding/city-step";
 import { CarouselStep } from "@/components/onboarding/carousel";
 import { FirstSaveStep } from "@/components/onboarding/first-save";
-import { LookStep } from "@/components/onboarding/look-step";
 import { NotificationsStep } from "@/components/onboarding/notifications";
 import { OpenerStep } from "@/components/onboarding/opener";
 import { ScalePressable } from "@/components/onboarding/parts";
@@ -59,7 +55,7 @@ import { GoalStep, SavedCountStep } from "@/components/onboarding/questions";
 import { AppSymbolIcon } from "@/components/symbol";
 import { useConvexAuth } from "convex/react";
 import { haptics } from "@/lib/haptics";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Text, View } from "react-native";
 import Animated, { useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -139,10 +135,6 @@ export default function OnboardingScreen() {
   const kind = planKindFor(goals);
   const sample = ahaSample(kind, travelCity);
   const record = progress.dispatch;
-  const [resumedLook] = useState<Accent | null>(() =>
-    read().step === "look" ? readStoredAccent() : null,
-  );
-  const lookStart = useRef(resumedLook);
 
   const onAsking = useCallback(
     (asking: boolean) => {
@@ -190,33 +182,8 @@ export default function OnboardingScreen() {
     onClosed: freePlanOpen === false ? undefined : finish,
   });
 
-  function reportLook(): void {
-    const start = lookStart.current;
-    if (start === null) return;
-    lookStart.current = null;
-    const accent = readStoredAccent();
-    analytics.capture("onboarding_look_picked", {
-      accent,
-      changed: accent !== start,
-    });
-  }
-
-  function askPaywall(): void {
-    if (read().step === "look") {
-      reportLook();
-    } else if (showsLookStep()) {
-      const start = readStoredAccent();
-      record({ type: "pickLook" });
-      if (read().step === "look") {
-        lookStart.current = start;
-        return;
-      }
-    }
-    paywall.ask();
-  }
-
   function follow(command: ProgressCommand | null): void {
-    if (command?.kind === "askPaywall") askPaywall();
+    if (command?.kind === "askPaywall") paywall.ask();
     if (command?.kind !== "checkPermission") return;
     void notificationPermissionState()
       .catch((error: unknown) => {
@@ -341,8 +308,6 @@ export default function OnboardingScreen() {
             onContinue={advance}
           />
         );
-      case "look":
-        return <LookStep onContinue={advance} />;
     }
   })();
 
