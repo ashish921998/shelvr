@@ -59,11 +59,11 @@ struct AccountView: View {
         }
         .onAppear { if appearance == "neutralDark" { appearance = "warmDark" } }
         if user != nil {
-          NavigationLink(copy("feedback.open")) { FeedbackView() }
+          NavigationLink(copy("feedback.open")) { FeedbackView().scrollContentBackground(.hidden).background(palette.background.ignoresSafeArea()) }
         } else if userLoaded {
           Link(copy("support.contact"), destination: FeedbackView.support)
         }
-        NavigationLink(copy("profile.settings")) { AccountSettingsView() }
+        NavigationLink(copy("profile.settings")) { AccountSettingsView().scrollContentBackground(.hidden).background(palette.background.ignoresSafeArea()) }
       }
       .listRowBackground(palette.frame)
       Section {
