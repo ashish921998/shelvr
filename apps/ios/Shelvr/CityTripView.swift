@@ -145,7 +145,7 @@ struct CityTripView: View {
             } }
           }
           if editFailed { Text(copy("tripPlanner.editFailed")) }
-          if let shareToken { Section(copy("tripShare.manage")) { TripLinkControls(id: id, token: shareToken) } }
+          if let shareToken { Section(copy("tripShare.title")) { TripLinkControls(id: id, token: shareToken) { self.shareToken = nil } } }
         }.disabled(busy)
          .toolbar {
           Menu {
