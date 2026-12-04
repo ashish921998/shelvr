@@ -118,6 +118,8 @@ struct CityTripView: View {
   @State private var shareLoaded = false
   @State private var shareGate = SocialOperation(placement: "trip_share")
   @State private var sharing: SharedTripLink?
+  @State private var shareFailed = false
+  @State private var shareAttempt = 0
 
   var body: some View {
     Group {
@@ -148,9 +150,14 @@ struct CityTripView: View {
             } }
           }
           if editFailed { Text(copy("tripPlanner.editFailed")) }
-          if let shareToken {
+          if shareFailed {
             Section(copy("tripShare.title")) {
-              TripLinkControls(id: id, token: shareToken) { self.shareToken = nil }
+              Text(copy("errors.tryAgain"))
+              Button(copy("common.retry")) { shareAttempt += 1 }
+            }
+          } else if let shareToken {
+            Section(copy("tripShare.title")) {
+              TripLinkControls(id: id, token: shareToken) { if self.shareToken == shareToken { self.shareToken = nil } }
               if let url = backend.tripShareURL(token: shareToken) {
                 ShareLink(item: url) { Label(copy("common.share"), systemImage: "square.and.arrow.up") }
               }
@@ -164,6 +171,15 @@ struct CityTripView: View {
             }
           }
         }.disabled(busy)
+         .task(id: shareAttempt) {
+          shareFailed = false
+          do {
+            for try await token in backend.socialQuery("tripShares:getShareToken", arguments: ["tripId": id], as: String?.self) {
+              shareToken = token
+              shareLoaded = true
+            }
+          } catch { if !Task.isCancelled { shareFailed = true } }
+        }
          .toolbar {
           Menu {
             Button(copy("tripPlanner.nameLabel")) { newName = trip.name ?? ""; renaming = true }
@@ -202,14 +218,6 @@ struct CityTripView: View {
       guard undo != nil else { return }
       try? await Task.sleep(for: .seconds(10))
       if !Task.isCancelled { undo = nil }
-    }
-    .task(id: id) {
-      do {
-        for try await token in backend.socialQuery("tripShares:getShareToken", arguments: ["tripId": id], as: String?.self) {
-          shareToken = token
-          shareLoaded = true
-        }
-      } catch {}
     }
     .task(id: "\(attempt):\(sharedOnly)") {
       failed = false
