@@ -42,7 +42,7 @@ async function call(token, method, path) {
     throw new Error(
       `Play ${method} ${path.replace(/\/edits\/[^/]+/, "/edits/…")} failed: ${response.status}`,
     );
-  return response.status === 204 ? {} : response.json();
+  return method === "DELETE" ? {} : response.json();
 }
 
 function highestVersionCode({ bundles = [] }, { apks = [] }) {
@@ -52,11 +52,22 @@ function highestVersionCode({ bundles = [] }, { apks = [] }) {
   );
 }
 
-const key = JSON.parse(
-  Buffer.from(process.env.PLAY_SERVICE_ACCOUNT_KEY ?? "", "base64").toString(
-    "utf8",
-  ),
-);
+function serviceAccountKey() {
+  try {
+    return JSON.parse(
+      Buffer.from(
+        process.env.PLAY_SERVICE_ACCOUNT_KEY ?? "",
+        "base64",
+      ).toString("utf8"),
+    );
+  } catch {
+    throw new Error(
+      "PLAY_SERVICE_ACCOUNT_KEY is not base64 service-account JSON",
+    );
+  }
+}
+
+const key = serviceAccountKey();
 const token = await accessToken(key);
 const { id } = await call(token, "POST", "/edits");
 try {
