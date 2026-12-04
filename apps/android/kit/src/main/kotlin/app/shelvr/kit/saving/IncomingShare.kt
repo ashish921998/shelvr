@@ -9,7 +9,7 @@ data class IncomingShare(
     val isShare: Boolean get() = action == SEND || action == SEND_MULTIPLE
 
     val withinBounds: Boolean
-        get() = streamCount <= MAX_ITEMS && clipItemCount <= MAX_ITEMS &&
+        get() = texts.size <= MAX_ITEMS && streamCount <= MAX_ITEMS && clipItemCount <= MAX_ITEMS &&
             texts.sumOf { it.length } <= MAX_TEXT && texts.sumOf { it.toString().toByteArray(Charsets.UTF_8).size } <= MAX_TEXT
 
     fun attachments(): List<ShareAttachment> = texts.map { text ->

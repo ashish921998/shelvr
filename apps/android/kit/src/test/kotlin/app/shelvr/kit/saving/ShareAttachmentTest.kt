@@ -57,6 +57,15 @@ class ShareAttachmentTest {
         assertTrue(note.operationId.startsWith("share:"))
     }
 
+    @Test fun wordsJoinedByADotStayANote() {
+        for (text in listOf("Dinner with Mr.Smith tonight", "See notes.txt", "end.Start of a sentence")) {
+            assertEquals(text, InboxPayload.Kind.NOTE, ShareAttachment.payloads(listOf(ShareAttachment.Caption(text))).single().kind)
+        }
+        for (text in listOf("menu at bistro.fr", "go to shop.example/menu", "www.bistro.example")) {
+            assertEquals(text, InboxPayload.Kind.LINK, ShareAttachment.payloads(listOf(ShareAttachment.Caption(text))).single().kind)
+        }
+    }
+
     @Test fun anEmailAddressIsNotALink() {
         val note = ShareAttachment.payloads(listOf(ShareAttachment.Caption("Write to hello@example.com"))).single()
         assertEquals(InboxPayload.Kind.NOTE, note.kind)

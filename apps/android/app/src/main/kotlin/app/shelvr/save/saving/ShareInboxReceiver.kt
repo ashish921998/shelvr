@@ -10,10 +10,13 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -33,12 +36,13 @@ fun ShareInboxReceiver(saving: SavingViewModel = viewModel()) {
     failure?.let { FailureDialog(it, saving, context) }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun FailureDialog(failure: ShareInboxProcessor.Failure, saving: SavingViewModel, context: Context) {
     val share = failure.share
     AlertDialog(
         onDismissRequest = saving::dismiss,
-        modifier = Modifier.testTag("share_failure"),
+        modifier = Modifier.semantics { testTagsAsResourceId = true }.testTag("share_failure"),
         title = { Text(stringResource(R.string.share_single_failure)) },
         text = { Text(stringResource(message(failure.copyKey))) },
         confirmButton = {

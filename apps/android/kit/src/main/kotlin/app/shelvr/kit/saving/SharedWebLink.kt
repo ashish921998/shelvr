@@ -31,11 +31,26 @@ object SharedWebLink {
         if (!requiringScheme) {
             val covered = found.map { it.first until it.first + it.second.length }
             bareLink.findAll(text)
-                .filter { bare -> covered.none { bare.range.first in it } }
+                .filter { bare -> covered.none { bare.range.first in it } && plausibleBareLink(bare.value) }
                 .forEach { found += it.range.first to "http://" + it.value }
         }
         return found.filter { explicit(trimPunctuation(it.second)) != null }.sortedBy { it.first }
     }
+
+    private fun plausibleBareLink(value: String): Boolean {
+        val host = trimPunctuation(value).substringBefore('/').substringBefore('?').substringBefore('#')
+        if (host != trimPunctuation(value) || host.startsWith("www.", ignoreCase = true)) return true
+        return host.substringAfterLast('.').lowercase() in COMMON_TLDS
+    }
+
+    private val COMMON_TLDS = setOf(
+        "com", "org", "net", "io", "app", "co", "me", "ly", "to", "tv", "fm", "gg", "ai", "dev", "info", "biz",
+        "edu", "gov", "us", "uk", "ca", "au", "nz", "in", "de", "fr", "es", "it", "nl", "be", "ch", "at", "se", "no",
+        "dk", "fi", "pl", "pt", "ie", "jp", "kr", "cn", "tw", "hk", "sg", "th", "vn", "id", "my", "ph", "br", "mx",
+        "ar", "cl", "pe", "eu", "ru", "tr", "ae", "za", "il", "gr", "cz", "hu", "ro", "lt", "lv", "ee", "is", "page",
+        "site", "shop", "store", "online", "blog", "news", "travel", "restaurant", "cafe", "bar", "menu", "london",
+        "nyc", "paris", "berlin", "tokyo",
+    )
 
     private fun trimPunctuation(value: String): String {
         var link = value

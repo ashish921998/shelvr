@@ -84,7 +84,7 @@ wait_saved_once() {
   fail "$url not in recent saves after ${seconds}s"
 }
 
-queued() { adb shell run-as "$PKG" sh -c 'ls -d no_backup/share-inbox/*.ready 2>/dev/null' | tr -d '\r' | grep -c ready || true; }
+queued() { adb shell "run-as $PKG sh -c 'ls -d no_backup/share-inbox/*.ready 2>/dev/null'" | tr -d '\r' | grep -c ready || true; }
 
 wait_inbox_empty() {
   for ((i = 0; i < 60; i += 2)); do
