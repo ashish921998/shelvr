@@ -23,7 +23,7 @@ struct LibraryItemContents: View {
       }
     }
     ForEach(Array(((save.media ?? []) + (save.articleMedia ?? [])).enumerated()), id: \.offset) { _, media in
-      if media.imageUrl != (save.imageUrl ?? save.heroImageUrl), let url = URL(string: media.imageUrl) {
+      if media.imageUrl != save.coverSource, let url = URL(string: media.imageUrl) {
         AsyncImage(url: url) { image in image.resizable().scaledToFit() } placeholder: { Color.clear }
       }
     }

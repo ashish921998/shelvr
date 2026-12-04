@@ -3,7 +3,17 @@ import Combine
 import ConvexMobile
 import Foundation
 
-public struct LibrarySave: Decodable, Identifiable, Sendable {
+public protocol HasCover {
+  var imageUrl: String? { get }
+  var heroImageUrl: String? { get }
+}
+
+extension HasCover {
+  public var coverSource: String? { imageUrl ?? heroImageUrl }
+  public var coverURL: URL? { coverSource.flatMap(URL.init(string:)) }
+}
+
+public struct LibrarySave: Decodable, Identifiable, Sendable, HasCover {
   public let _id: String
   public let _creationTime: Double
   public let fixtureKey: String?
@@ -82,6 +92,11 @@ public enum LibrarySearchState: Sendable {
 }
 
 extension LibrarySave {
+  public static func placeholder(title: String, city: String) -> Self {
+    let row: [String: Any] = ["_id": "placeholder", "_creationTime": 0, "title": title, "cities": [city], "status": "ready"]
+    return try! JSONDecoder().decode(Self.self, from: JSONSerialization.data(withJSONObject: row))
+  }
+
   public var sourceURL: URL? {
     guard let raw = url, let url = URL(string: raw),
       ["http", "https"].contains(url.scheme?.lowercased() ?? ""), url.host != nil else { return nil }

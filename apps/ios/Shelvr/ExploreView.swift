@@ -41,7 +41,7 @@ struct ExploreView: View {
     ScrollView {
       LazyVStack(alignment: .leading, spacing: 22) {
         unplacedToast
-        if page == nil && !failed { SkeletonSaveRows(count: 3, style: .featured(palette)).padding(.horizontal, 20) }
+        if page == nil && !failed { SkeletonSaveRows(count: 3, style: .card(radius: 28)).padding(.horizontal, 20) }
         if page != nil && rows.isEmpty {
           ContentUnavailableView(copy("homePlaces.emptyTitle"), systemImage: "bookmark",
             description: Text(copy("homePlaces.emptyBody")))
@@ -168,8 +168,7 @@ struct ExploreView: View {
       ForEach(saves) { save in
         let link = AppLink.item(save.id, from: "home")
         NavigationLink(value: link) {
-          LibrarySaveRow(save: save, featured: true)
-            .padding(10).frame(maxWidth: .infinity, alignment: .leading).pill(palette, radius: 28)
+          SaveCard(save: save)
         }
       }
     }
