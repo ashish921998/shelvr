@@ -239,8 +239,8 @@ export default function PrivacyPage() {
           their times, your notes and links to their locations in Apple Maps. It
           does not show your name or the trip’s cover photo, and search engines
           are asked not to index it. Deleting the trip or your account turns the
-          link off. In the Android app, and in iOS versions before 1.0.14, you
-          can also open the trip, choose “Share trip”, then “Revoke link”.
+          link off. You can also open the trip in the app and choose “Revoke
+          link”; in the Android app it is under “Share trip”.
         </p>
         <p className="mt-2">
           If you share your Shelvr Passport, anyone with the link can see your
