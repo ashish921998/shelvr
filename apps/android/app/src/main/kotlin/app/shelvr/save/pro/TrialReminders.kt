@@ -40,18 +40,37 @@ import kotlinx.serialization.Serializable
 object TrialReminders {
     const val CHANNEL_ID = "trial-reminder"
     private const val EXTRA_KIND = "kind"
+    private const val WINDOW_MILLIS = 10 * 60 * 1000L
+
+    private fun store(context: Context) = context.getSharedPreferences("trial-reminders", Context.MODE_PRIVATE)
 
     fun replace(context: Context, notices: List<TrialNotification>) {
-        val alarms = context.getSystemService(AlarmManager::class.java)
-        for (kind in TrialNotification.Kind.entries) alarms.cancel(alarm(context, kind))
+        store(context).edit().clear().apply {
+            for (notice in notices) putLong(notice.kind.id, notice.date.toEpochMilli())
+        }.apply()
         if (notices.isEmpty()) {
             val manager = NotificationManagerCompat.from(context)
             for (kind in TrialNotification.Kind.entries) manager.cancel(kind.id, 0)
         }
+        schedule(context, notices)
+    }
+
+    fun restore(context: Context) {
+        val saved = store(context).all
+        val now = System.currentTimeMillis()
+        val notices = TrialNotification.Kind.entries.mapNotNull { kind ->
+            (saved[kind.id] as? Long)?.takeIf { it > now }?.let { TrialNotification(kind, Instant.ofEpochMilli(it)) }
+        }
+        schedule(context, notices)
+    }
+
+    private fun schedule(context: Context, notices: List<TrialNotification>) {
+        val alarms = context.getSystemService(AlarmManager::class.java)
+        for (kind in TrialNotification.Kind.entries) alarms.cancel(alarm(context, kind))
         if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
         ensureChannel(context)
         for (notice in notices) {
-            alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, notice.date.toEpochMilli(), alarm(context, notice.kind))
+            alarms.setWindow(AlarmManager.RTC_WAKEUP, notice.date.toEpochMilli(), WINDOW_MILLIS, alarm(context, notice.kind))
         }
     }
 
@@ -71,6 +90,7 @@ object TrialReminders {
 
     internal fun post(context: Context, kindId: String?) {
         val kind = TrialNotification.Kind.entries.firstOrNull { it.id == kindId } ?: return
+        store(context).edit().remove(kind.id).apply()
         if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
         ensureChannel(context)
         val (title, body) = when (kind) {
@@ -107,7 +127,10 @@ object TrialReminders {
 
 class TrialReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        TrialReminders.post(context, intent.getStringExtra("kind"))
+        when (intent.action) {
+            Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> TrialReminders.restore(context)
+            else -> TrialReminders.post(context, intent.getStringExtra("kind"))
+        }
     }
 }
 
