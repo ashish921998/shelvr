@@ -1,5 +1,5 @@
 {
-  "originHash" : "be8e30fb45f7b502bbd31fdb1be7695c8cd98fe7adba8dc3dfe8681bbe97342f",
+  "originHash" : "fe52fd75a236b022d8bab78901f0d68ab22d22823ce8a0bb5c6be8f9fab2fa99",
   "pins" : [
     {
       "identity" : "convex-swift",
@@ -8,6 +8,24 @@
       "state" : {
         "revision" : "1c69cdd9723ffb5857f48aa360d079ed09d614fd",
         "version" : "0.8.2"
+      }
+    },
+    {
+      "identity" : "posthog-ios",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/PostHog/posthog-ios.git",
+      "state" : {
+        "revision" : "bdef1b034a501f57c5beaeda62e67d687a758ad6",
+        "version" : "3.83.0"
+      }
+    },
+    {
+      "identity" : "purchases-ios",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/RevenueCat/purchases-ios.git",
+      "state" : {
+        "revision" : "95ad250230efa7fc3e811c158ed264832aed2e79",
+        "version" : "5.95.0"
       }
     }
   ],

@@ -4,7 +4,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
+import { MAX_ITEM_PLACES } from "./model/itemFields";
 import { MAX_LIST_PLACES } from "./model/sharedListLimits";
+import { MAX_LISTS_PER_USER } from "./model/sharedLists";
 import { MAX_CITY_CHARS } from "./model/trip";
 import {
   joiner,
@@ -215,6 +217,102 @@ describe("addSavePlaces", () => {
     expect(await placeCount(base, listId)).toBe(1);
   });
 
+  it("removeSavePlaces leaves that save's places on the caller's other lists, joined or left", async () => {
+    const { base, owner, itemId, listId } = await listWithOwner();
+    const kept = await owner.t.mutation(api.sharedLists.createSharedList, {
+      name: "Lisbon again",
+      cities: ["Lisbon"],
+    });
+    const left = await owner.t.mutation(api.sharedLists.createSharedList, {
+      name: "Lisbon with Bo",
+      cities: ["Lisbon"],
+    });
+    await joiner(base, left.inviteToken);
+    await owner.t.mutation(api.sharedLists.leaveSharedList, {
+      listId: left.listId,
+    });
+    await expect(
+      owner.t.mutation(api.sharedLists.removeSavePlaces, {
+        listId: left.listId,
+        itemId,
+      }),
+    ).rejects.toThrow(/List not found/);
+    expect(
+      await owner.t.mutation(api.sharedLists.removeSavePlaces, {
+        listId,
+        itemId,
+      }),
+    ).toBe(2);
+    expect(await placeRows(base, listId)).toEqual([]);
+    expect(await placeCount(base, listId)).toBe(0);
+    for (const other of [kept.listId, left.listId]) {
+      expect((await placeRows(base, other)).map((row) => row.name)).toEqual([
+        "Time Out Market",
+        "Manteigaria",
+      ]);
+      expect(await placeCount(base, other)).toBe(2);
+    }
+    expect(
+      await owner.t.query(api.sharedLists.listsWithSave, { itemId }),
+    ).toEqual([kept.listId, left.listId]);
+    expect(
+      await owner.t.mutation(api.sharedLists.removeSavePlaces, {
+        listId,
+        itemId,
+      }),
+    ).toBe(0);
+  });
+
+  it("removeSavePlaces finds this list's rows behind many of that save's rows elsewhere", async () => {
+    const base = newConvexTest();
+    const owner = await signedInUser(base, { pro: true });
+    const itemId = await seedSave(base, owner.userId, {
+      pins: [
+        { name: "Time Out Market", ...near(0) },
+        { name: "Manteigaria", ...near(2), appleId: "A-mant" },
+      ],
+    });
+    const elsewhere = MAX_ITEM_PLACES * MAX_LISTS_PER_USER;
+    const otherList = await base.run(async (ctx) => {
+      const id = await ctx.db.insert("sharedLists", {
+        ownerId: owner.userId,
+        name: "Elsewhere",
+        cities: ["Lisbon"],
+        inviteToken: "elsewhere",
+        placeCount: elsewhere,
+        createdAt: 1,
+      });
+      for (let n = 0; n < elsewhere; n++) {
+        await ctx.db.insert("sharedListPlaces", {
+          listId: id,
+          addedBy: owner.userId,
+          itemId,
+          name: `Spot ${n}`,
+          lat: 38 + n * 0.001,
+          lng: -9,
+          city: "Lisbon",
+          addedAt: n,
+        });
+      }
+      return id;
+    });
+    const { listId } = await owner.t.mutation(
+      api.sharedLists.createSharedList,
+      { name: "Lisbon", cities: ["Lisbon"] },
+    );
+    expect(await placeCount(base, listId)).toBe(2);
+    expect(
+      await owner.t.mutation(api.sharedLists.removeSavePlaces, {
+        listId,
+        itemId,
+      }),
+    ).toBe(2);
+    expect(await placeRows(base, listId)).toEqual([]);
+    expect(await placeCount(base, listId)).toBe(0);
+    expect(await placeRows(base, otherList)).toHaveLength(elsewhere);
+    expect(await placeCount(base, otherList)).toBe(elsewhere);
+  });
+
   it("listsWithSave names the lists holding places the caller added from that save", async () => {
     const { base, owner, itemId, token, listId } = await listWithOwner();
     const bo = await joiner(base, token, { pro: true });
@@ -297,6 +395,53 @@ describe("addSharedListPlace", () => {
     });
     expect(row).not.toHaveProperty("area");
     expect(row).not.toHaveProperty("itemId");
+  });
+
+  it("answers the place already there, even on a full list", async () => {
+    const { base, owner, token, listId } = await listWithOwner();
+    const bo = await joiner(base, token);
+    await base.run(async (ctx) => {
+      for (let n = 2; n < MAX_LIST_PLACES; n++) {
+        await ctx.db.insert("sharedListPlaces", {
+          listId,
+          addedBy: owner.userId,
+          name: `Spot ${n}`,
+          lat: 38 + n * 0.01,
+          lng: -9,
+          city: "Lisbon",
+          addedAt: n,
+        });
+      }
+      await ctx.db.patch(listId, { placeCount: MAX_LIST_PLACES });
+    });
+    const manteigaria = (await placeRows(base, listId)).find(
+      (row) => row.appleId === "A-mant",
+    );
+    expect(
+      await bo.t.mutation(api.sharedLists.addSharedListPlace, {
+        listId,
+        place: {
+          name: "Manteigaria Chiado",
+          ...near(3),
+          appleId: "A-mant",
+          city: "Lisbon",
+        },
+      }),
+    ).toBe(manteigaria?._id);
+    expect(await placeRows(base, listId)).toHaveLength(MAX_LIST_PLACES);
+    expect(await placeCount(base, listId)).toBe(MAX_LIST_PLACES);
+  });
+
+  it("counts the rows already there when it adds one", async () => {
+    const { base, token, listId } = await listWithOwner();
+    const bo = await joiner(base, token);
+    await base.run((ctx) => ctx.db.patch(listId, { placeCount: 7 }));
+    const id = await bo.t.mutation(api.sharedLists.addSharedListPlace, {
+      listId,
+      place: { name: "Prado", ...near(14), city: "Lisbon" },
+    });
+    expect((await placeRows(base, listId)).map((row) => row._id)).toContain(id);
+    expect(await placeCount(base, listId)).toBe(3);
   });
 
   it("needs a city and caps its length, for a free member too", async () => {
@@ -462,6 +607,97 @@ describe("who added the new places", () => {
       summary: boSees,
       detail: boSees,
     });
+  });
+
+  it("orders a member's lists by new places, ties in join order, and names each list's members", async () => {
+    const { base, owner, token, listId } = await listWithOwner();
+    await base.run(async (ctx) => {
+      const gone = await ctx.db.insert("sharedLists", {
+        ownerId: owner.userId,
+        name: "Gone",
+        cities: ["Faro"],
+        inviteToken: "gone",
+        placeCount: 0,
+        createdAt: 1,
+      });
+      await ctx.db.insert("sharedListMembers", {
+        listId: gone,
+        userId: owner.userId,
+        joinedAt: 1,
+        seenAt: 1,
+      });
+      await ctx.db.delete(gone);
+    });
+    const porto = await owner.t.mutation(api.sharedLists.createSharedList, {
+      name: "Porto",
+      cities: ["Porto"],
+    });
+    const braga = await owner.t.mutation(api.sharedLists.createSharedList, {
+      name: "Braga",
+      cities: ["Braga"],
+    });
+    const bo = await joiner(base, token);
+    await bo.t.mutation(api.sharedLists.joinSharedList, {
+      token: porto.inviteToken,
+    });
+    await bo.t.mutation(api.sharedLists.joinSharedList, {
+      token: braga.inviteToken,
+    });
+    const cy = await joiner(base, porto.inviteToken, { name: "Cy Reis" });
+    const nameless = await joiner(base, braga.inviteToken, { name: "" });
+    later();
+    await addPlace(bo, listId, "Cervejaria Ramiro", 10);
+    await addPlace(cy, porto.listId, "Taberna da Rua", 12);
+    await addPlace(nameless, braga.listId, "Prado", 14);
+    await addPlace(bo, braga.listId, "Ramiro Braga", 16);
+
+    const ana = { firstName: "Ana", isYou: true };
+    const boMember = { firstName: "Bo", isYou: false };
+    expect(await owner.t.query(api.sharedLists.listSharedLists, {})).toEqual([
+      {
+        _id: braga.listId,
+        name: "Braga",
+        placeCount: 2,
+        cities: ["Braga"],
+        newCount: 2,
+        newFrom: [{ firstName: "Bo", count: 1 }, { count: 1 }],
+        isOwner: true,
+        members: [ana, boMember, { isYou: false }],
+      },
+      {
+        _id: listId,
+        name: "Lisbon weekend",
+        placeCount: 3,
+        cities: ["Lisbon"],
+        newCount: 1,
+        newFrom: [{ firstName: "Bo", count: 1 }],
+        isOwner: true,
+        members: [ana, boMember],
+      },
+      {
+        _id: porto.listId,
+        name: "Porto",
+        placeCount: 1,
+        cities: ["Porto"],
+        newCount: 1,
+        newFrom: [{ firstName: "Cy", count: 1 }],
+        isOwner: true,
+        members: [ana, boMember, { firstName: "Cy", isYou: false }],
+      },
+    ]);
+    const boLists = await bo.t.query(api.sharedLists.listSharedLists, {});
+    expect(
+      boLists.map((list) => [list.name, list.newCount, list.newFrom]),
+    ).toEqual([
+      ["Porto", 1, [{ firstName: "Cy", count: 1 }]],
+      ["Braga", 1, [{ count: 1 }]],
+      ["Lisbon weekend", 0, []],
+    ]);
+    expect(boLists[1]?.members).toEqual([
+      { firstName: "Ana", isYou: false },
+      { firstName: "Bo", isYou: true },
+      { isYou: false },
+    ]);
   });
 
   it("merges a past member and a member with no name into one group, last", async () => {

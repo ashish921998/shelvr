@@ -170,12 +170,13 @@ export async function findVisit(
 export async function visitRows(
   ctx: QueryCtx,
   userId: string,
+  limit: number = MAX_VISITS,
 ): Promise<Doc<"placeVisits">[]> {
   return await ctx.db
     .query("placeVisits")
     .withIndex("by_user_and_visited", (q) => q.eq("userId", userId))
     .order("desc")
-    .take(MAX_VISITS);
+    .take(limit);
 }
 
 export async function visitRowsWithNamePrefix(
@@ -270,8 +271,9 @@ export async function userVisits(
   ctx: QueryCtx,
   userId: string,
   saves: readonly Doc<"items">[] = [],
+  readRows?: readonly Doc<"placeVisits">[],
 ): Promise<VisitMark[]> {
-  const rows = await visitRows(ctx, userId);
+  const rows = readRows ?? (await visitRows(ctx, userId));
   const items = new Map<string, Doc<"items"> | null>(
     saves.map((save) => [save._id, save]),
   );

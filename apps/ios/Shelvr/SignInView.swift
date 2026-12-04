@@ -3,27 +3,59 @@ import ShelvrKit
 import SwiftUI
 
 struct SignInView: View {
+  var back: (() -> Void)? = nil
+  var welcome: WelcomeHandoff.Purpose? = nil
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
   @Environment(\.webAuthenticationSession) private var webAuthenticationSession
   @Environment(\.colorScheme) private var colorScheme
+  @Environment(\.dynamicTypeSize) private var type
+  @Environment(\.palette) private var palette
   @State private var nonce = AppleNonce()
   @State private var busy = false
+  @State private var attemptID = ""
+  @State private var stage = "request"
+  @State private var browserBegan: Date?
+  @State private var began = Date()
+  @State private var provider = ""
   @State private var failed = false
 
   var body: some View {
+    GeometryReader { proxy in
+      ScrollView {
+        VStack(spacing: 16) {
+          if !type.isAccessibilitySize {
+            LisbonSignInHero(palette: palette)
+              .frame(height: max(145, min(345, proxy.size.height - 375)))
+          }
+          VStack(spacing: 6) {
+            Text("shelvr").font(.custom("CrimsonProRoman-Regular", size: 32, relativeTo: .title))
+              .foregroundStyle(palette.primaryText).accessibilityAddTraits(.isHeader)
+            Text(copy("opener.tagline")).font(.custom("CrimsonProRoman-Regular", size: 30, relativeTo: .title))
+            Text(copy("account.signInTitle"))
+              .font(.body).foregroundStyle(palette.muted)
+          }.multilineTextAlignment(.center)
+          providerButtons(palette)
+          if back == nil { WelcomeInviteOffer(palette: palette) }
+          Text(consent).font(.caption)
+            .foregroundStyle(palette.muted).multilineTextAlignment(.center).tint(palette.foreground)
+        }.padding(.horizontal, 20).padding(.vertical, 12).frame(maxWidth: .infinity, minHeight: proxy.size.height)
+      }
+      .overlay(alignment: .topLeading) {
+        if let back {
+          Button(action: back) {
+            Image(systemName: "chevron.left").font(.system(size: 20))
+              .frame(width: 44, height: 44)
+          }.accessibilityLabel(copy("common.back")).padding(.leading, 8)
+        }
+      }
+    }.background(palette.background.ignoresSafeArea()).foregroundStyle(palette.foreground).disabled(busy)
+  }
+
+  private func providerButtons(_ palette: HomeChromePalette) -> some View {
     VStack(spacing: 16) {
-      Spacer()
-      Text("Shelvr")
-        .font(.system(size: 48, weight: .bold))
-      Text(copy("opener.tagline"))
-        .font(.title3.weight(.semibold))
-        .multilineTextAlignment(.center)
-      Text(copy("account.signInTitle"))
-        .foregroundStyle(Color(.muted))
-        .multilineTextAlignment(.center)
-      Spacer()
       SignInWithAppleButton(.continue) { request in
+        begin("apple"); stage = "browser"; browserBegan = .now
         nonce = AppleNonce()
         request.requestedScopes = [.fullName, .email]
         request.nonce = nonce.hashed
@@ -31,28 +63,39 @@ struct SignInView: View {
         switch result {
         case let .success(authorization):
           guard let credential = appleCredential(authorization) else {
-            failed = true
+            failed = true; outcome("auth_failed", ["stage": "request"])
             return
           }
-          signIn { try await backend.signIn(credential) }
+          stage = "exchange"
+          signIn { try await backend.signIn(credential, welcome: welcome) }
         case let .failure(error):
           failed = (error as? ASAuthorizationError)?.code != .canceled
+          if failed { outcome("auth_failed", ["stage": "browser"]) } else { cancelled() }
         }
       }
       .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
-      .frame(height: 52)
-      Button(copy("account.google")) {
+      .frame(height: 52).clipShape(Capsule())
+      Button {
+        begin("google")
         signIn {
-          guard let credential = try await googleCredential() else { return }
-          try await backend.signIn(credential)
+          guard let credential = try await googleCredential() else { cancelled(); return }
+          stage = "exchange"
+          try await backend.signIn(credential, welcome: welcome)
         }
+      } label: {
+        Text(copy("account.google")).font(.headline.bold())
+          .frame(maxWidth: .infinity, minHeight: 52)
+          .background(palette.surface, in: Capsule()).overlay { Capsule().strokeBorder(palette.border) }
       }
-      .buttonStyle(.signIn)
+      .buttonStyle(.plain)
       #if DEBUG
-        Button(copy("account.anonymous")) {
-          signIn { try await backend.signIn(.anonymous) }
-        }
-        .buttonStyle(.signIn)
+        Button {
+          begin("anonymous")
+          signIn { try await backend.signIn(.anonymous, welcome: welcome) }
+        } label: {
+          Text(copy("account.anonymous")).font(.subheadline)
+            .foregroundStyle(palette.muted).frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
+        }.buttonStyle(.plain)
       #endif
       if busy {
         ProgressView()
@@ -61,22 +104,15 @@ struct SignInView: View {
           .font(.footnote)
           .foregroundStyle(.red)
       }
-      Text(consent)
-        .font(.caption)
-        .foregroundStyle(Color(.muted))
-        .multilineTextAlignment(.center)
-        .tint(Color(.foreground))
     }
-    .padding(24)
-    .disabled(busy)
   }
 
   private var consent: AttributedString {
     let terms = "\u{E000}", privacy = "\u{E001}"
     var text = AttributedString(copy("legal.consent", ["terms": terms, "privacy": privacy]))
     for (marker, key, url) in [
-      (terms, "legal.terms", "https://tryshelvr.app/terms"),
-      (privacy, "legal.privacy", "https://tryshelvr.app/privacy"),
+      (terms, "legal.termsShort", "https://tryshelvr.app/terms"),
+      (privacy, "legal.privacyShort", "https://tryshelvr.app/privacy"),
     ] {
       guard let range = text.range(of: marker) else { continue }
       var link = AttributedString(copy(key))
@@ -87,12 +123,40 @@ struct SignInView: View {
     return text
   }
 
+  private func begin(_ provider: String) {
+    self.provider = provider; stage = "request"; browserBegan = nil; began = .now; attemptID = UUID().uuidString
+    Analytics.capture("auth_started", authProperties)
+  }
+
+  private var authProperties: [String: Any] {
+    ["provider": provider, "method": provider == "google" ? "web" : "native",
+      "surface": "sign_in_view", "auth_attempt_id": attemptID]
+  }
+
+  private func outcome(_ name: String, _ fields: [String: Any] = [:]) {
+    guard !attemptID.isEmpty else { return }
+    var properties = authProperties.merging(fields) { $1 }
+    properties["elapsed_ms"] = max(0, Int(Date.now.timeIntervalSince(began) * 1000))
+    Analytics.capture(name, properties)
+    attemptID = ""
+  }
+
+  private func cancelled() {
+    outcome("auth_cancelled", ["result": "cancel", "browser_ms": max(0, Int(Date.now.timeIntervalSince(browserBegan ?? began) * 1000))])
+  }
+
   private func signIn(_ work: @escaping @MainActor () async throws -> Void) {
     busy = true
     failed = false
     Task {
       defer { busy = false }
-      do { try await work() } catch { failed = true }
+      do {
+        try await work()
+        if backend.status == .signedIn { outcome("auth_succeeded") }
+        else if !attemptID.isEmpty { outcome("auth_failed", ["stage": stage]) }
+      } catch {
+        outcome("auth_failed", ["stage": stage]); failed = true
+      }
     }
   }
 
@@ -107,6 +171,7 @@ struct SignInView: View {
 
   private func googleCredential() async throws -> SignInCredential? {
     let start = try await backend.startOAuth(provider: "google")
+    stage = "browser"; browserBegan = .now
     let callback: URL
     do {
       callback = try await webAuthenticationSession.authenticate(

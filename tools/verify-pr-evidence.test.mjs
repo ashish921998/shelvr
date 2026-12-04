@@ -154,6 +154,22 @@ test("the owner paths cover billing, auth, release and CI", () => {
     "apps/ios/ShelvrKit/Sources/ShelvrKit/Backend.swift",
     "apps/ios/ShelvrKit/Sources/ShelvrKit/AppEnvironment.swift",
     "apps/ios/Shelvr.xcodeproj/project.pbxproj",
+    "apps/android/settings.gradle.kts",
+    "apps/android/build.gradle.kts",
+    "apps/android/gradle.properties",
+    "apps/android/gradle/libs.versions.toml",
+    "apps/android/gradle/wrapper/gradle-wrapper.properties",
+    "apps/android/app/build.gradle.kts",
+    "apps/android/app/proguard-rules.pro",
+    "apps/android/app/src/main/AndroidManifest.xml",
+    "apps/android/gradlew",
+    "apps/android/gradlew.bat",
+    "apps/android/app/src/main/kotlin/app/shelvr/save/KeystoreSecretStore.kt",
+    "apps/android/app/src/main/kotlin/app/shelvr/save/ConvexSession.kt",
+    "apps/android/app/src/main/res/xml/data_extraction_rules.xml",
+    "apps/android/kit/src/main/kotlin/app/shelvr/kit/auth/AuthSession.kt",
+    "apps/android/kit/src/main/kotlin/app/shelvr/kit/Backend.kt",
+    "apps/android/kit/src/main/kotlin/app/shelvr/kit/AppEnvironment.kt",
     ".github/workflows/ci.yml",
     ".github/actions/secure-review/action.yml",
     ".github/CODEOWNERS",
@@ -172,6 +188,10 @@ test("the owner paths cover billing, auth, release and CI", () => {
     "apps/ios/ShelvrKit/Sources/ShelvrKit/Copy.swift",
     "apps/ios/ShelvrKit/Tests/ShelvrKitTests/AuthSessionTests.swift",
     "apps/ios/Shelvr/SignInView.swift",
+    "apps/android/app/src/main/kotlin/app/shelvr/save/Screens.kt",
+    "apps/android/kit/src/test/kotlin/app/shelvr/kit/auth/AuthSessionTest.kt",
+    "apps/android/kit/build.gradle.kts",
+    "apps/android/README.md",
   ]) {
     assert.equal(isOwnerFile(path), false, path);
   }
@@ -414,21 +434,18 @@ test("a subsection ends at the next heading of its level", () => {
   assert.equal(section(body, "Missing"), null);
 });
 
-test("a renamed owner file lists its old path too", () => {
-  const { dir, git, commit, remove } = createRepo("verify-pr-evidence-");
+test("moving an owner file out of its path still lists the owner path", () => {
+  const { dir, git, commit, remove } = createRepo("pr-evidence-rename-");
   try {
-    const owner = "apps/ios/ShelvrKit/Sources/ShelvrKit/AppEnvironment.swift";
-    commit("base", { [owner]: "struct AppEnvironment {}\n".repeat(20) });
+    const held =
+      "apps/android/app/src/main/kotlin/app/shelvr/save/ConvexSession.kt";
+    commit("base", { [held]: "class ConvexSession\n".repeat(40) });
     const base = git("rev-parse", "HEAD").trim();
-    git("mv", owner, "apps/ios/ShelvrKit/Sources/ShelvrKit/Environment.swift");
-    commit("move it out of the owner paths");
-    const changed = changedFilesSince(base, "HEAD", dir);
-    assert.ok(changed.includes(owner), changed.join(", "));
-    assert.ok(
-      changed.includes(
-        "apps/ios/ShelvrKit/Sources/ShelvrKit/Environment.swift",
-      ),
-    );
+    const moved = "apps/android/app/src/main/kotlin/app/shelvr/save/Session.kt";
+    git("mv", held, moved);
+    commit("move");
+    const files = changedFilesSince(base, "HEAD", dir);
+    assert.deepEqual(files.sort(), [held, moved]);
   } finally {
     remove();
   }

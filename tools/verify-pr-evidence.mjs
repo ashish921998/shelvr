@@ -41,6 +41,10 @@ const OWNER_PATTERNS = [
   /^apps\/native\/src\/app\/\(app\)\/(paywall|plan-gate)\.tsx$/,
   /^apps\/native\/(eas\.json|app\.json|app\.config\.js|released-builds\.json)$/,
   /^apps\/ios\/(Config\/|Shelvr\.xcodeproj\/|ShelvrKit\/Sources\/ShelvrKit\/(Auth\/|(Backend|AppEnvironment)\.swift$))/,
+  /^apps\/android\/(settings\.gradle\.kts$|build\.gradle\.kts$|gradle\.properties$|gradlew(\.bat)?$|gradle\/)/,
+  /^apps\/android\/app\/(build\.gradle\.kts|proguard-rules\.pro|src\/main\/AndroidManifest\.xml)$/,
+  /^apps\/android\/app\/src\/main\/(kotlin\/app\/shelvr\/save\/(KeystoreSecretStore|ConvexSession)\.kt|res\/xml\/data_extraction_rules\.xml)$/,
+  /^apps\/android\/kit\/src\/main\/kotlin\/app\/shelvr\/kit\/(auth\/|Backend\.kt$|AppEnvironment\.kt$)/,
   /^\.github\/(workflows|actions)\//,
   /^\.github\/CODEOWNERS$/,
   /^tools\/verify-pr-evidence\.mjs$/,
@@ -295,14 +299,11 @@ export function evidenceProblems(
   return problems;
 }
 
-export function changedFilesSince(base, head, cwd) {
+export function changedFilesSince(base, head, cwd = process.cwd()) {
   return execFileSync(
     "git",
     ["diff", "--name-only", "--no-renames", `${base}...${head}`],
-    {
-      cwd,
-      encoding: "utf8",
-    },
+    { cwd, encoding: "utf8" },
   )
     .split("\n")
     .filter(Boolean);

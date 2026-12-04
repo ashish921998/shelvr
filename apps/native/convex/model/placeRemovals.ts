@@ -173,6 +173,18 @@ export async function userRemovals(
   ).map(({ _id: _id, userId: _userId, ...row }) => row);
 }
 
+export async function removalsForSave(
+  ctx: QueryCtx,
+  item: Doc<"items">,
+): Promise<Doc<"placeRemovals">[]> {
+  return await ctx.db
+    .query("placeRemovals")
+    .withIndex("by_user", (q) =>
+      q.eq("userId", item.userId).gte("_creationTime", item._creationTime),
+    )
+    .collect();
+}
+
 export async function visibleSave(
   ctx: QueryCtx,
   item: Doc<"items">,
@@ -180,6 +192,6 @@ export async function visibleSave(
 ): Promise<Doc<"items">> {
   return visibleItemPlaces(
     item,
-    removals ?? (await userRemovals(ctx, item.userId)),
+    removals ?? (await removalsForSave(ctx, item)),
   );
 }

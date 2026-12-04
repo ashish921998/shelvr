@@ -5,12 +5,14 @@ on:
     paths:
       - "apps/ios/**"
       - "apps/native/src/locales/*.json"
+      - "apps/native/assets/onboarding/**"
       - ".github/workflows/swift-ios.yml"
   push:
     branches: [main]
     paths:
       - "apps/ios/**"
       - "apps/native/src/locales/*.json"
+      - "apps/native/assets/onboarding/**"
       - ".github/workflows/swift-ios.yml"
   workflow_dispatch:
 
@@ -37,6 +39,12 @@ jobs:
 
       - name: Test ShelvrKit
         run: swift test --package-path ShelvrKit --cache-path "$RUNNER_TEMP/swift-packages" --skip Live
+
+      - name: Configure the dev RevenueCat store
+        env:
+          EXPO_PUBLIC_REVENUECAT_TEST_KEY: ${{ secrets.SHELVR_REVENUECAT_TEST_KEY }}
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        run: Config/prepare-billing.sh Debug
 
       - name: Build the arm64 iOS simulator app
         run: >-

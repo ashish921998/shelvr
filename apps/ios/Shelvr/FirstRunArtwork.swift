@@ -1,0 +1,232 @@
+import ShelvrKit
+import SwiftUI
+
+struct FirstRunPicture: View {
+  let name: String
+  let ext: String
+
+  var body: some View {
+    if let url = Bundle.main.url(forResource: name, withExtension: ext),
+      let image = UIImage(contentsOfFile: url.path) {
+      Image(uiImage: image).resizable()
+    }
+  }
+}
+
+struct LisbonSignInHero: View {
+  let palette: HomeChromePalette
+  @Environment(\.copy) private var copy
+  @Environment(\.accessibilityReduceMotion) private var reduced
+  @Environment(\.colorScheme) private var scheme
+  @State private var drawn = false
+
+  var body: some View {
+    GeometryReader { bounds in
+      VStack(alignment: .leading, spacing: 5) {
+        Capsule().fill(bezel).frame(width: 64, height: 18)
+          .frame(maxWidth: .infinity).padding(.bottom, 6)
+        Text(copy("onboarding.sceneLisbon")).font(.system(size: 22, weight: .bold))
+        Text(copy("onboarding.sceneSpaceMeta")).font(.caption2).foregroundStyle(palette.muted)
+        route.frame(height: 120)
+        HStack(spacing: 6) {
+          ForEach(["library-city-lisbon", "city-lisbon-food", "library-city-prague"], id: \.self) { photo in
+            FirstRunPicture(name: photo, ext: "jpg").scaledToFill().frame(width: 32, height: 40)
+              .clipShape(.rect(cornerRadius: 6))
+          }
+          Text(copy("signInScene.fromReels")).font(.caption2).foregroundStyle(palette.muted)
+        }
+        .padding(.vertical, 4)
+        Text(copy("signInScene.dateTitle")).font(.system(size: 15, weight: .bold))
+        ForEach(Array(zip(["signInScene.sunset", "signInScene.dinner", "signInScene.dessert"],
+          ["onboarding.sceneMiradouro", "onboarding.sceneTimeOut", "onboarding.scenePasteis"])), id: \.0) { slot, stop in
+          HStack {
+            Text(copy(slot)).font(.system(size: 11, weight: .bold))
+            Text(copy(stop)).font(.system(size: 12, weight: .regular))
+          }
+        }
+      }
+      .padding(.horizontal, 23).padding(.top, 17)
+      .frame(width: min(236, bounds.size.width * 0.82), height: bounds.size.height + 40, alignment: .top)
+      .background(palette.background, in: .rect(cornerRadius: 46))
+      .overlay { RoundedRectangle(cornerRadius: 46).strokeBorder(bezel, lineWidth: 9) }
+      .frame(maxWidth: .infinity)
+    }
+    .clipped()
+    .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.79),
+      .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
+    .accessibilityHidden(true)
+    .onAppear { withAnimation(reduced ? nil : .easeInOut(duration: 1.4)) { drawn = true } }
+  }
+
+  private var bezel: Color { scheme == .dark ? Color(white: 0.055) : palette.foreground }
+
+  private var route: some View {
+    GeometryReader { proxy in
+      let w = proxy.size.width, h = proxy.size.height
+      let pins = [CGPoint(x: 0.24*w, y: 0.32*h), CGPoint(x: 0.62*w, y: 0.22*h), CGPoint(x: 0.70*w, y: 0.68*h)]
+      ZStack {
+        palette.border.opacity(0.6)
+        Canvas { ctx, size in
+          for block in [CGRect(x: 0.06,y: 0.08,width: 0.26,height: 0.18), CGRect(x: 0.4,y: 0.06,width: 0.32,height: 0.14),
+            CGRect(x: 0.08,y: 0.4,width: 0.2,height: 0.24), CGRect(x: 0.5,y: 0.36,width: 0.4,height: 0.18),
+            CGRect(x: 0.32,y: 0.52,width: 0.14,height: 0.16)] {
+            ctx.fill(Path(roundedRect: block.applying(.init(scaleX: size.width, y: size.height)), cornerRadius: 5), with: .color(palette.frame))
+          }
+          var river = Path()
+          river.move(to: CGPoint(x: -8, y: 0.68*h))
+          river.addQuadCurve(to: CGPoint(x: w+8,y: 0.84*h), control: CGPoint(x: 0.5*w,y: h))
+          ctx.stroke(river, with: .color(Color.cyan.opacity(0.24)), lineWidth: 12)
+        }
+        Path { p in
+          p.move(to: pins[0]); p.addQuadCurve(to: pins[1], control: CGPoint(x: w*0.42,y: h*0.09))
+          p.addQuadCurve(to: pins[2], control: CGPoint(x: w*0.79,y: h*0.42))
+        }.trim(from: 0, to: drawn || reduced ? 1 : 0).stroke(palette.primaryText, lineWidth: 2)
+        ForEach(pins.indices, id: \.self) { i in
+          Text(String(i+1)).font(.caption2.bold()).foregroundStyle(Color.black).frame(width: 18,height: 18)
+            .background(Color("AccentColor"), in: Circle()).position(pins[i])
+        }
+      }.clipShape(.rect(cornerRadius: 10))
+    }
+  }
+}
+
+struct OnboardingOpener: View {
+  let palette: HomeChromePalette
+  @Binding var viewedPages: Set<Int>
+  @Environment(\.copy) private var copy
+  @Environment(\.accessibilityReduceMotion) private var reduced
+  @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+  @Environment(\.dynamicTypeSize) private var type
+  @Environment(\.scenePhase) private var phase
+  @State private var position: Int? = 0
+  private var page: Int { ((position ?? 0) + photos.count) % photos.count }
+  @State private var interacted = false
+  private let photos = ["your-cities", "san-francisco-places", "san-francisco-date", "san-francisco-trip"]
+  private var captions: [String] {
+    [copy("opener.yourCities"), copy("onboarding.openerFileTitle") + " " + copy("onboarding.openerFileAccent"),
+      copy("plan.dateNight"), copy("trip.yourTripNoCity")]
+  }
+
+  var body: some View {
+    VStack(spacing: 6) {
+      HStack(spacing: 6) {
+        FirstRunPicture(name: "first-run-icon", ext: "png").frame(width: 25, height: 25).clipShape(.rect(cornerRadius: 6))
+        Text("shelvr").font(.custom("CrimsonProRoman-Regular", size: 32, relativeTo: .largeTitle))
+      }.foregroundStyle(palette.foreground).accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+      Text(copy("opener.tagline")).font(.subheadline)
+        .foregroundStyle(palette.muted).multilineTextAlignment(.center).frame(maxWidth: .infinity)
+      GeometryReader { bounds in
+        let stride = bounds.size.width * 0.68
+        let phoneWidth = min(bounds.size.width * 0.64, bounds.size.height * 0.98 * 236 / 490)
+        ScrollViewReader { reader in
+          ScrollView(.horizontal) {
+            HStack(spacing: 0) {
+              ForEach(-1...photos.count, id: \.self) { slot in
+                let i = (slot + photos.count) % photos.count
+                let shape = RoundedRectangle(cornerRadius: phoneWidth * 0.13, style: .continuous)
+                FirstRunPicture(name: photos[i], ext: "webp").scaledToFill()
+                  .frame(width: phoneWidth, height: phoneWidth * 490 / 236)
+                  .clipShape(shape)
+                  .overlay { shape.strokeBorder(palette.frame, lineWidth: 3) }
+                  .shadow(color: palette.shadow.opacity(0.25), radius: 12, y: 8)
+                  .frame(width: stride, height: bounds.size.height)
+                  .scrollTransition(.interactive, axis: .horizontal) { card, phase in
+                    card.rotationEffect(.degrees(phase.value * 9), anchor: .bottom)
+                      .scaleEffect(1 - abs(phase.value) * 0.12)
+                      .offset(x: -phase.value * 0.42 * stride)
+                      .opacity(1 - abs(phase.value) * 0.15)
+                  }
+                  .zIndex(slot == position ? 1 : 0)
+                  .id(slot)
+              }
+            }.scrollTargetLayout()
+          }.scrollIndicators(.hidden)
+            .contentMargins(.horizontal, (bounds.size.width - stride)/2, for: .scrollContent)
+            .scrollTargetBehavior(.viewAligned(limitBehavior: .alwaysByOne)).scrollPosition(id: $position, anchor: .center)
+            .onScrollPhaseChange { _, next in
+              if next == .idle, let position, !photos.indices.contains(position) { self.position = page }
+            }
+            .simultaneousGesture(DragGesture(minimumDistance: 8).onChanged { _ in interacted = true })
+            .task(id: bounds.size) {
+              guard bounds.size.width > 0 else { return }
+              await Task.yield()
+              reader.scrollTo(position ?? 0, anchor: .center)
+            }
+        }
+      }.frame(minHeight: 304)
+        .padding(.horizontal, -24)
+        .accessibilityElement(children: .ignore).accessibilityLabel(captions[page])
+        .accessibilityValue(page == 0 ? "" : copy(["", "onboarding.openerFileBody", "opener.datePreviewDescription", "opener.tripPreviewDescription"][page]))
+        .accessibilityAdjustableAction { direction in
+          interacted = true
+          switch direction {
+          case .increment: position = (page + 1) % photos.count
+          case .decrement: position = (page + photos.count - 1) % photos.count
+          @unknown default: break
+          }
+        }
+      Text(captions[page]).displayFont(.title).multilineTextAlignment(.center)
+      HStack(spacing: 5) {
+        ForEach(photos.indices, id: \.self) { i in
+          Capsule().fill(i == page ? palette.foreground : palette.muted.opacity(0.28))
+            .frame(width: i == page ? 14 : 5, height: 5)
+        }
+      }.accessibilityHidden(true)
+    }.frame(maxWidth: .infinity)
+    .onChange(of: page, initial: true) { _, page in
+      if viewedPages.insert(page).inserted { Analytics.capture("onboarding_opener_page_viewed", ["page_index": page]) }
+    }
+    .task(id: phase == .active && !interacted && !reduced && !voiceOver && !type.isAccessibilitySize) {
+      guard phase == .active && !interacted && !reduced && !voiceOver && !type.isAccessibilitySize else { return }
+      while !Task.isCancelled {
+        do { try await Task.sleep(for: .seconds(3)) } catch { return }
+        withAnimation(.easeInOut(duration: 0.3)) { position = page + 1 }
+      }
+    }
+  }
+}
+
+struct FirstRunPillStyle: ButtonStyle {
+  @Environment(\.isEnabled) private var enabled
+
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label.opacity(enabled ? (configuration.isPressed ? 0.78 : 1) : 0.4)
+  }
+}
+
+struct PracticeShareGuide: View {
+  let complete: () -> Void
+  @Environment(\.copy) private var copy
+  @State private var stage = 0
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 18) {
+      Text(copy(["aha.coachShare", "aha.coachMore", "aha.coachShelvr"][stage]))
+        .font(.title2.bold()).accessibilityAddTraits(.isHeader)
+      if stage == 2 {
+        Text(copy("aha.sheetApps")).font(.title2.weight(.bold))
+        Button(action: complete) {
+          HStack {
+            FirstRunPicture(name: "first-run-icon", ext: "png").frame(width: 40, height: 40).clipShape(.rect(cornerRadius: 10))
+            Text("Shelvr").font(.headline)
+          }.frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+        }.buttonStyle(.plain)
+      } else {
+        let items = stage == 0 ? [("aha.sheetStory","plus"), ("aha.shareMessages","message"), ("aha.sheetShareTo","square.and.arrow.up")] :
+          [("aha.sheetMail","envelope"), ("aha.sheetNotes","note.text"), ("aha.sheetMore","ellipsis")]
+        HStack(alignment: .top) {
+          ForEach(items.indices, id: \.self) { i in
+            let tile = VStack(spacing: 6) {
+              Image(systemName: items[i].1).font(.title2).frame(width: 50, height: 50)
+                .background(.thinMaterial, in: .rect(cornerRadius: 12))
+              Text(copy(items[i].0)).font(.caption)
+            }.frame(maxWidth: .infinity)
+            if i == 2 { Button { stage += 1 } label: { tile }.buttonStyle(.plain) }
+            else { tile.opacity(0.6).accessibilityHidden(true) }
+          }
+        }
+      }
+    }.padding(24).frame(maxWidth: .infinity, alignment: .leading)
+      .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+  }
+}
