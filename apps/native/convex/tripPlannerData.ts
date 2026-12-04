@@ -2,6 +2,7 @@ import {
   userRemovals,
   removalValidator,
   visibleSave,
+  type Removal,
 } from "./model/placeRemovals";
 import {
   paginationOptsValidator,
@@ -29,6 +30,7 @@ import {
 import { listPlanClaimValidator } from "./model/sharedLists";
 import { rateLimiter } from "./model/rateLimiter";
 import {
+  calendarDay,
   cityKey,
   distanceKm,
   MAX_CITY_CHARS,
@@ -95,15 +97,7 @@ function tripInterests(interests: TripInterest[]): TripInterest[] {
 /** A real calendar day as YYYY-MM-DD, so Feb 30 never shifts into March. */
 function tidyStartDate(date: string | undefined): string | undefined {
   const text = date?.trim();
-  const match = text?.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (!text || !match) return undefined;
-  const [year, month, day] = match.slice(1).map(Number);
-  const parsed = new Date(Date.UTC(year, month - 1, day));
-  return parsed.getUTCFullYear() === year &&
-    parsed.getUTCMonth() === month - 1 &&
-    parsed.getUTCDate() === day
-    ? text
-    : undefined;
+  return text && calendarDay(text) !== undefined ? text : undefined;
 }
 
 function tidyStay(stay: string | undefined): string | undefined {
@@ -551,41 +545,53 @@ async function liveSaves(
   );
 }
 
+async function tripDetails(ctx: QueryCtx, plan: Doc<"tripPlans">) {
+  const days: TripPlanStop[][] = Array.from(
+    { length: plan.dayCount },
+    () => [],
+  );
+  const unplanned: TripPlanStop[] = [];
+  // The index orders stops by day, then by their order within it.
+  const stops = await stopsOf(ctx, plan._id);
+  const live = await liveSaves(ctx, stops, plan.userId);
+  for (const stop of stops) {
+    if (stop.day === UNPLANNED_DAY) unplanned.push(stopView(stop, live));
+    else days[stop.day - 1]?.push(stopView(stop, live));
+  }
+  return {
+    _id: plan._id,
+    ...(plan.listId !== undefined ? { listId: plan.listId } : {}),
+    ...(plan.name !== undefined ? { name: plan.name } : {}),
+    ...(plan.countries !== undefined ? { countries: plan.countries } : {}),
+    ...(plan.cover !== undefined ? { cover: plan.cover } : {}),
+    city: plan.city,
+    ...(plan.startDate !== undefined ? { startDate: plan.startDate } : {}),
+    dayCount: plan.dayCount,
+    pace: plan.pace,
+    interests: plan.interests,
+    ...(plan.stay !== undefined ? { stay: plan.stay } : {}),
+    createdAt: plan._creationTime,
+    days,
+    unplanned,
+  };
+}
+
 /** The trip with its days and unplanned stops. Stops carry their own name and pin, so a deleted save never breaks it. */
 export const getTripPlan = authedQuery({
   args: { tripId: v.id("tripPlans") },
   returns: v.union(v.null(), tripPlanDetailValidator),
   handler: async (ctx, args) => {
     const plan = await ownedPlan(ctx, args.tripId, ctx.userId);
-    if (plan === null) return null;
-    const days: TripPlanStop[][] = Array.from(
-      { length: plan.dayCount },
-      () => [],
-    );
-    const unplanned: TripPlanStop[] = [];
-    // The index orders stops by day, then by their order within it.
-    const stops = await stopsOf(ctx, plan._id);
-    const live = await liveSaves(ctx, stops, ctx.userId);
-    for (const stop of stops) {
-      if (stop.day === UNPLANNED_DAY) unplanned.push(stopView(stop, live));
-      else days[stop.day - 1]?.push(stopView(stop, live));
-    }
-    return {
-      _id: plan._id,
-      ...(plan.listId !== undefined ? { listId: plan.listId } : {}),
-      ...(plan.name !== undefined ? { name: plan.name } : {}),
-      ...(plan.countries !== undefined ? { countries: plan.countries } : {}),
-      ...(plan.cover !== undefined ? { cover: plan.cover } : {}),
-      city: plan.city,
-      ...(plan.startDate !== undefined ? { startDate: plan.startDate } : {}),
-      dayCount: plan.dayCount,
-      pace: plan.pace,
-      interests: plan.interests,
-      ...(plan.stay !== undefined ? { stay: plan.stay } : {}),
-      createdAt: plan._creationTime,
-      days,
-      unplanned,
-    };
+    return plan === null ? null : await tripDetails(ctx, plan);
+  },
+});
+
+export const getSharedTripPlan = authedQuery({
+  args: { tripId: v.id("tripPlans") },
+  returns: v.union(v.null(), tripPlanDetailValidator),
+  handler: async (ctx, args) => {
+    const plan = await ownedPlan(ctx, args.tripId, ctx.userId);
+    return plan?.listId === undefined ? null : await tripDetails(ctx, plan);
   },
 });
 
@@ -765,16 +771,20 @@ async function savedStop(
   plan: Doc<"tripPlans">,
   itemId: Id<"items">,
   name: string,
+  stops: Doc<"tripStops">[],
+  removals?: readonly Removal[],
 ): Promise<NewStop> {
   const item = await ctx.db.get(itemId);
   if (item === null || item.userId !== plan.userId || item.status !== "ready") {
     throw new Error("Save not found");
   }
   // Only a pin the save already has in the trip's city, so a stop never lands somewhere made up.
-  const centre = tripCentre(plan, await stopsOf(ctx, plan._id));
-  const pin = tripPins(await visibleSave(ctx, item), plan, centre).find(
-    (candidate) => candidate.name === name,
-  );
+  const centre = tripCentre(plan, stops);
+  const pin = tripPins(
+    await visibleSave(ctx, item, removals),
+    plan,
+    centre,
+  ).find((candidate) => candidate.name === name);
   if (pin === undefined) throw new Error("Place not found");
   return savedStopFromPin(item, pin);
 }
@@ -843,9 +853,10 @@ export const applyTripDaySuggestions = authedMutation({
       stops.length + args.places.length > MAX_TRIP_STOPS
     )
       return false;
+    const removals = await userRemovals(ctx, plan.userId);
     const picks: NewStop[] = [];
     for (const { itemId, name } of args.places) {
-      const place = await savedStop(ctx, plan, itemId, name);
+      const place = await savedStop(ctx, plan, itemId, name, stops, removals);
       if (
         stops.some((stop) => sameTripPlace(stop, place)) ||
         picks.some((stop) => sameTripPlace(stop, place))
@@ -890,11 +901,11 @@ export const addTripStop = authedMutation({
   handler: async (ctx, args) => {
     const plan = await editablePlan(ctx, args.tripId, ctx.userId);
     const day = checkedDay(plan, args.day);
+    const stops = await stopsOf(ctx, plan._id);
     const next =
       args.place.kind === "search"
         ? addedStop(args.place.place)
-        : await savedStop(ctx, plan, args.place.itemId, args.place.name);
-    const stops = await stopsOf(ctx, plan._id);
+        : await savedStop(ctx, plan, args.place.itemId, args.place.name, stops);
     const existing = stops.find((stop) => sameTripPlace(stop, next));
     let stopId: Id<"tripStops">;
     if (existing !== undefined) {

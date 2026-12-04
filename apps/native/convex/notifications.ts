@@ -3,7 +3,7 @@ import {
   notificationLocale,
 } from "./model/notificationFields";
 import { ConvexError, v } from "convex/values";
-import { internalMutation, type QueryCtx } from "./_generated/server";
+import { internalMutation, mutation, type QueryCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { enrichItems, enrichedItemValidator } from "./items";
@@ -52,7 +52,7 @@ import {
   nextTripEveAt,
   tripEveDateRange,
   tripEveDue,
-  tripSavedStopCount,
+  tripHasSavedStop,
 } from "./model/tripEve";
 import { visibleItemPlaces, userRemovals } from "./model/placeRemovals";
 import { userVisits, visitedKeysOnItem } from "./model/placeVisits";
@@ -173,6 +173,7 @@ export const registerDevice = authedMutation({
     nextDigestAt: v.optional(v.number()),
     timezone: v.optional(v.string()),
     installSecret: v.optional(v.string()),
+    registrationId: v.optional(v.string()),
   },
   returns: v.null(),
   handler: async (ctx, args) => {
@@ -188,6 +189,11 @@ export const registerDevice = authedMutation({
     ) {
       throw new Error("Invalid install secret");
     }
+    if (
+      args.registrationId !== undefined &&
+      (args.registrationId.length !== 36 || !args.installSecret)
+    )
+      throw new Error("Invalid registration id");
     const installSecretHash =
       args.installSecret === undefined
         ? undefined
@@ -208,6 +214,7 @@ export const registerDevice = authedMutation({
         platform: args.platform,
         ...languageFields,
         installSecretHash,
+        registrationId: args.registrationId,
         enabled: true,
         lastSeenAt: now,
       });
@@ -219,6 +226,7 @@ export const registerDevice = authedMutation({
     ) {
       await ctx.db.patch(existingToken._id, {
         userId,
+        registrationId: args.registrationId,
         installSecretHash:
           installSecretHash ??
           (existingToken.userId === userId
@@ -341,6 +349,38 @@ export const unregisterDevice = authedMutation({
       .unique();
     if (device?.userId === userId)
       await ctx.db.patch(device._id, { enabled: false });
+    return null;
+  },
+});
+
+export const unregisterInstallation = mutation({
+  args: {
+    token: v.string(),
+    installSecret: v.string(),
+    registrationId: v.string(),
+  },
+  returns: v.null(),
+  handler: async (ctx, { token: rawToken, installSecret, registrationId }) => {
+    const token = rawToken.trim();
+    if (
+      !token ||
+      token.length > 4096 ||
+      !installSecret ||
+      installSecret.length > MAX_CAPTURE_TOKEN_LENGTH
+    ) {
+      return null;
+    }
+    const device = await ctx.db
+      .query("notificationDevices")
+      .withIndex("by_token", (q) => q.eq("token", token))
+      .unique();
+    if (
+      device?.enabled &&
+      device.registrationId === registrationId &&
+      device.installSecretHash === (await sha256Hex(installSecret))
+    ) {
+      await ctx.db.patch(device._id, { enabled: false });
+    }
     return null;
   },
 });
@@ -662,15 +702,46 @@ async function upcomingTripEveAt(
     .withIndex("by_user", (q) => q.eq("userId", userId))
     .order("desc")
     .take(UPCOMING_TRIPS_SCANNED);
-  const dated = trips.filter((trip) => trip.startDate !== undefined);
-  const counts = await Promise.all(
-    dated.map((trip) => tripSavedStopCount(ctx, trip._id)),
+  const upcoming = trips.filter(
+    (trip) => nextTripEveAt([trip], timezone, now) !== undefined,
+  );
+  const saved = await Promise.all(
+    upcoming.map((trip) => tripHasSavedStop(ctx, trip._id)),
   );
   return nextTripEveAt(
-    dated.filter((_, index) => counts[index] >= 1),
+    upcoming.filter((_, index) => saved[index]),
     timezone,
     now,
   );
+}
+
+async function withOlderReadySaves(
+  ctx: QueryCtx,
+  userId: string,
+  windowStart: number,
+  recent: { rows: Doc<"items">[]; bytes: number },
+): Promise<Doc<"items">[]> {
+  if (
+    recent.rows.length >= REMINDER_SCAN_ROWS ||
+    recent.bytes >= REMINDER_SCAN_BYTES
+  )
+    return recent.rows;
+  const older = await takeWithinBytes(
+    ctx.db
+      .query("items")
+      .withIndex("by_user_and_status", (q) =>
+        q
+          .eq("userId", userId)
+          .eq("status", "ready")
+          .lte("_creationTime", windowStart),
+      )
+      .order("desc"),
+    {
+      maxRows: REMINDER_SCAN_ROWS - recent.rows.length,
+      maxBytes: REMINDER_SCAN_BYTES - recent.bytes,
+    },
+  );
+  return [...recent.rows, ...older.rows];
 }
 
 export const prepareSaveReminder = internalMutation({
@@ -705,19 +776,23 @@ export const prepareSaveReminder = internalMutation({
       return null;
     }
 
-    const { rows: items } = await takeWithinBytes(
+    const windowStart = now - HOUR_SAMPLE_WINDOW_MS;
+    const recent = await takeWithinBytes(
       ctx.db
         .query("items")
         .withIndex("by_user_and_status", (q) =>
-          q.eq("userId", userId).eq("status", "ready"),
+          q
+            .eq("userId", userId)
+            .eq("status", "ready")
+            .gt("_creationTime", windowStart),
         )
         .order("desc"),
       { maxRows: REMINDER_SCAN_ROWS, maxBytes: REMINDER_SCAN_BYTES },
     );
     const hour = preferredReminderHour(
-      items
-        .filter((item) => now - item._creationTime < HOUR_SAMPLE_WINDOW_MS)
-        .map((item) => localHour(item._creationTime, preferences.timezone)),
+      recent.rows.map((item) =>
+        localHour(item._creationTime, preferences.timezone),
+      ),
     );
     await ctx.db.patch(preferences._id, {
       nextReminderAt: nextLocalHourAt(now, preferences.timezone, hour),
@@ -785,6 +860,7 @@ export const prepareSaveReminder = internalMutation({
     )
       return null;
 
+    const items = await withOlderReadySaves(ctx, userId, windowStart, recent);
     const checks = { read: 0, cook: 0, visit: 0 };
     const removals = await userRemovals(ctx, userId);
     const visits = await userVisits(ctx, userId, items);
@@ -929,7 +1005,7 @@ async function newerTripTakesEve(
   for (const other of newer) {
     if (
       tripEveDue(other, timezone, now) &&
-      (await tripSavedStopCount(ctx, other._id)) >= 1
+      (await tripHasSavedStop(ctx, other._id))
     )
       return true;
   }
@@ -965,8 +1041,7 @@ export const prepareTripEve = internalMutation({
       .query("tripEveReminders")
       .withIndex("by_trip", (q) => q.eq("tripId", tripId))
       .first();
-    if (earlier !== null || (await tripSavedStopCount(ctx, tripId)) < 1)
-      return null;
+    if (earlier !== null || !(await tripHasSavedStop(ctx, tripId))) return null;
     if (
       (await newerTripTakesEve(ctx, trip, preferences.timezone, now)) ||
       (await pushedRecently(ctx, trip.userId, now))

@@ -107,6 +107,34 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it("returns only owned list trips from the shared-only read", async () => {
+  const { base, t, tripId } = await setup([{ name: "Market", day: 1 }]);
+  expect(
+    await t.query(api.tripPlannerData.getSharedTripPlan, { tripId }),
+  ).toBeNull();
+  expect(
+    await t.query(api.tripPlannerData.getTripPlan, { tripId }),
+  ).toMatchObject({
+    days: [[{ name: "Market" }], []],
+  });
+
+  const { listId } = await t.mutation(api.sharedLists.createSharedList, {
+    name: "Lisbon plans",
+    cities: ["Lisbon"],
+  });
+  await base.run((ctx) => ctx.db.patch(tripId, { listId }));
+  expect(
+    await t.query(api.tripPlannerData.getSharedTripPlan, { tripId }),
+  ).toMatchObject({
+    listId,
+    days: [[{ name: "Market" }], []],
+  });
+  const other = await signedInUser(base, { pro: true });
+  expect(
+    await other.t.query(api.tripPlannerData.getSharedTripPlan, { tripId }),
+  ).toBeNull();
+});
+
 describe("blank trip setup", () => {
   it("persists countries, dates, cover, and empty days, and accepts a saved stop", async () => {
     const { base, t, itemId } = await setup([]);
@@ -260,6 +288,87 @@ describe("applying day suggestions", () => {
       days: [[], ["Time Out Market"]],
       unplanned: [],
     });
+  });
+
+  it("refuses a place the person removed, ignores another account's removal, and counts the day", async () => {
+    const { base, t, userId, tripId, itemId } = await setup([
+      { name: "A", day: 1 },
+      { name: "Extra", day: 0 },
+    ]);
+    const other = await signedInUser(base, { pro: true });
+    await base.run(async (ctx) => {
+      await ctx.db.insert("placeRemovals", {
+        userId,
+        name: "Manteigaria",
+        city: "Lisbon",
+        lat: 38.711,
+        lng: -9.143,
+        appleId: "A-mant",
+      });
+      await ctx.db.insert("placeRemovals", {
+        userId: other.userId,
+        name: "Time Out Market",
+        city: "Lisbon",
+        lat: 38.707,
+        lng: -9.146,
+      });
+    });
+    const apply = api.tripPlannerData.applyTripDaySuggestions;
+    const market = { itemId, name: "Time Out Market" };
+    const bakery = { itemId, name: "Manteigaria" };
+    await expect(
+      t.mutation(apply, { tripId, day: 2, places: [market, bakery] }),
+    ).rejects.toThrow("Place not found");
+    expect(await layout(t, tripId)).toEqual({
+      days: [["A"], []],
+      unplanned: ["Extra"],
+    });
+    expect(await t.mutation(apply, { tripId, day: 2, places: [market] })).toBe(
+      true,
+    );
+    expect(await layout(t, tripId)).toEqual({
+      days: [["A"], ["Time Out Market"]],
+      unplanned: ["Extra"],
+    });
+    expect(await counts(base, tripId)).toEqual({
+      stopCount: 2,
+      savedCount: 1,
+    });
+  });
+
+  it("refuses another account's save among the picks", async () => {
+    const { base, t, tripId, itemId } = await setup([]);
+    const other = await signedInUser(base, { pro: true });
+    const theirs = await base.run((ctx) =>
+      ctx.db.insert("items", {
+        userId: other.userId,
+        type: "link",
+        status: "ready",
+        title: "Their Lisbon",
+        cities: ["Lisbon"],
+        placePins: [
+          {
+            name: "Pastéis de Belém",
+            lat: 38.697,
+            lng: -9.203,
+            city: "Lisbon",
+          },
+        ],
+        tags: [],
+        searchText: "Their Lisbon",
+      }),
+    );
+    await expect(
+      t.mutation(api.tripPlannerData.applyTripDaySuggestions, {
+        tripId,
+        day: 1,
+        places: [
+          { itemId, name: "Time Out Market" },
+          { itemId: theirs, name: "Pastéis de Belém" },
+        ],
+      }),
+    ).rejects.toThrow("Save not found");
+    expect(await layout(t, tripId)).toEqual({ days: [[], []], unplanned: [] });
   });
 });
 
@@ -896,6 +1005,54 @@ describe("a trip with no base city", () => {
     ).toBe(true);
     expect(await layout(t, tripId)).toEqual({
       days: [[], ["Du Pain et des Idées"]],
+      unplanned: [],
+    });
+  });
+
+  it("anchors saved picks and added saves on the trip's own stops when it has no stay", async () => {
+    const { t, itemId, tripId } = await countryTrip();
+    await t.mutation(api.tripPlannerData.addTripStop, {
+      tripId,
+      day: 1,
+      place: {
+        kind: "search",
+        place: { name: "Louvre", lat: 48.8606, lng: 2.3376 },
+      },
+    });
+    const apply = api.tripPlannerData.applyTripDaySuggestions;
+    await expect(
+      t.mutation(apply, {
+        tripId,
+        day: 2,
+        places: [{ itemId, name: "Paul Bocuse" }],
+      }),
+    ).rejects.toThrow("Place not found");
+    expect(
+      await t.mutation(apply, {
+        tripId,
+        day: 2,
+        places: [{ itemId, name: "Du Pain et des Idées" }],
+      }),
+    ).toBe(true);
+    await expect(
+      t.mutation(api.tripPlannerData.addTripStop, {
+        tripId,
+        day: 1,
+        place: { kind: "save", itemId, name: "Paul Bocuse" },
+      }),
+    ).rejects.toThrow("Place not found");
+    const trip = await t.query(api.tripPlannerData.getTripPlan, { tripId });
+    const picked = trip?.days[1][0];
+    expect(
+      await t.mutation(api.tripPlannerData.addTripStop, {
+        tripId,
+        day: 1,
+        index: 0,
+        place: { kind: "save", itemId, name: "Du Pain et des Idées" },
+      }),
+    ).toBe(picked?._id);
+    expect(await layout(t, tripId)).toEqual({
+      days: [["Du Pain et des Idées", "Louvre"], []],
       unplanned: [],
     });
   });

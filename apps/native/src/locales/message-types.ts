@@ -93,6 +93,8 @@ type MessageParams = {
   "common.back": undefined;
   "capture.linkPlaceholder": undefined;
   "capture.linkHint": undefined;
+  "capture.linkSaved": undefined;
+  "capture.viewSave": undefined;
   "item.note": undefined;
   "item.article": undefined;
   "errors.upload": undefined;
@@ -176,6 +178,7 @@ type MessageParams = {
   "pro.openStore": undefined;
   "notifications.disabledTitle": undefined;
   "notifications.disabledBody": undefined;
+  "notifications.previousAccount": undefined;
   "notifications.updateFailed": undefined;
   "errors.trySoon": undefined;
   "pro.restoredTitle": undefined;
@@ -226,6 +229,10 @@ type MessageParams = {
   "account.deleting": undefined;
   "pro.checking": undefined;
   "pro.unlockShelvr": undefined;
+  "share.openToFinish": undefined;
+  "share.openToSignIn": undefined;
+  "share.copyNote": undefined;
+  "share.longNoteRecovery": undefined;
   "share.reading": undefined;
   "share.empty": undefined;
   "share.pending": undefined;
@@ -487,6 +494,7 @@ type MessageParams = {
   "loading.places": undefined;
   "map.emptyTitle": undefined;
   "map.emptyBody": undefined;
+  "map.discoverZoomHint": undefined;
   "navigation.searchHeader": undefined;
   "search.placeholder": undefined;
   "search.clear": undefined;
@@ -595,6 +603,7 @@ type MessageParams = {
   "reminder.tripEveTitle": { city: string };
   "reminder.tripEveBody": { count: number };
   "search.noResults": { query: string };
+  "search.noResultsInCity": { city: string; query: string };
   "spaces.addedTo": { space: string };
   "spaces.removedFrom": { space: string };
   "errors.saveFallback": undefined;
@@ -841,10 +850,15 @@ type MessageParams = {
   "map.kindStay": undefined;
   "map.filters": undefined;
   "map.filterAll": undefined;
+  "map.clearCategoryFilters": undefined;
+  "map.visitStatus": undefined;
   "map.searchPlaceholder": undefined;
   "map.searchNoResults": { query: string };
   "map.searchMore": { count: number; total: number };
   "map.showMyLocation": undefined;
+  "map.closedToday": undefined;
+  "map.openAllDay": undefined;
+  "map.hoursToday": { hours: string };
   "map.showAllCities": undefined;
   "map.continueTrip": { name: string };
   "navigation.trips": undefined;
@@ -924,6 +938,9 @@ type MessageParams = {
   "datePlan.changeFor": { name: string };
   "datePlan.directions": undefined;
   "datePlan.send": undefined;
+  "datePlan.saveToDay": { day: string };
+  "datePlan.savedToDay": { day: string };
+  "datePlan.saveFailed": undefined;
   "datePlan.shareIntro": { city: string };
   "datePlan.noAnchorTitle": undefined;
   "datePlan.noAnchorClassic": { city: string };
@@ -962,6 +979,9 @@ type MessageParams = {
   "spots.addedTo": { city: string };
   "spots.count": { count: number };
   "spots.openCity": { city: string };
+  "spots.removePlace": { name: string };
+  "spots.noneLeft": undefined;
+  "spots.fixPlaces": undefined;
   "placeCategory.restaurant": undefined;
   "placeCategory.foodMarket": undefined;
   "placeCategory.cafe": undefined;
@@ -1141,6 +1161,7 @@ type MessageParams = {
   "passportStory.tagline": undefined;
   "passportStory.scan": undefined;
   "passportStory.shareLink": undefined;
+  "passportStory.linkNotePassportMenu": undefined;
   "passportStory.linkNote": undefined;
   "passport.shareCity": { city: string };
   "passport.momentCityComplete": { city: string };
@@ -1305,6 +1326,17 @@ type MessageParams = {
   "passport.momentCityStamp": { city: string };
   "passport.paywallHeadline": { count: number };
   "mapSheet.groupTitle": { name: string; count: number };
+  "navigation.calendar": undefined;
+  "navigation.explore": undefined;
+  "cityMap.showList": undefined;
+  "cityMap.seeMore": { count: number };
+  "homePlaces.recentSaves": undefined;
+  "placePage.call": undefined;
+  "placePage.website": undefined;
+  "placePage.savesTab": undefined;
+  "placePage.aboutTab": undefined;
+  "item.savedFrom": { source: string };
+  "calendar.emptyDay": undefined;
 };
 export type MessageKey = keyof MessageParams;
 export type TextMessageKey = {
