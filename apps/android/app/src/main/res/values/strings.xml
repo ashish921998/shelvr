@@ -16,4 +16,10 @@
     <string name="offline_title">You\'re offline</string>
     <string name="offline_body">Shelvr will reconnect when your network is back.</string>
     <string name="notification_channel_fallback">Miscellaneous</string>
+    <string name="navigation_back">Back</string>
+    <string name="action_add">Add</string>
+    <string name="action_go_out">Go out</string>
+    <string name="map_placeholder">Your saved places show on the map in a later build.</string>
+    <string name="library_placeholder">Your saves, cities and recents show here in a later build.</string>
+    <string name="destination_placeholder">This screen arrives in a later build.</string>
 </resources>

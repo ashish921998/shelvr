@@ -1,5 +1,7 @@
 package app.shelvr.kit.platform.push
 
+import app.shelvr.kit.links.PushNotificationOpen
+import app.shelvr.kit.links.QueryItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -40,13 +42,29 @@ class ExpoPushMessageTest {
     fun theTapCarriesOnlyTheRoutedFields() {
         val message = ExpoPushMessage.from(data("weekly-shelf"))!!
         assertEquals("d1", message.tag)
-        assertEquals(mapOf("url" to "/digest/d1", "kind" to "weekly_shelf", "notificationId" to "d1"), message.data)
+        assertEquals(mapOf("url" to "/home", "kind" to "weekly_shelf", "notificationId" to "d1"), message.data)
         val unsafe = ExpoPushMessage.from(data("weekly-shelf", """{"url":"/settings","kind":"secret","notificationId":"https://x"}"""))!!
         assertEquals(mapOf("url" to "/settings", "kind" to "unknown"), unsafe.data)
         assertNull(unsafe.tag)
         val offSite = ExpoPushMessage.from(data("weekly-shelf", """{"url":"https://evil.example"}"""))!!
         assertNull(offSite.open)
         assertEquals(emptyMap<String, String>(), offSite.data)
+    }
+
+    @Test
+    fun aTappedSaveOrTripNotificationOpensItsScreen() {
+        val cases = mapOf(
+            """{"url":"/item/k57abc","kind":"read_reminder","notificationId":"r1"}""" to listOf("item", "k57abc"),
+            """{"url":"shelvr:///trip-plan/tp_9?from=push","kind":"trip_eve","notificationId":"t1"}""" to listOf("trip-plan", "tp_9"),
+            """{"url":"https://tryshelvr.app/item/k57abc","kind":"visit_reminder"}""" to listOf("item", "k57abc"),
+        )
+        for ((body, path) in cases) {
+            val tap = ExpoPushMessage.from(data("save-reminders", body))!!.data
+            val opened = PushNotificationOpen.from(tap)!!
+            assertEquals(body, path, opened.link.path)
+            assertEquals(body, PushNotificationOpen.from(data("save-reminders", body))!!.properties, opened.properties)
+        }
+        assertEquals(listOf(QueryItem("from", "push")), PushNotificationOpen.from(ExpoPushMessage.from(data(null, cases.keys.elementAt(1)))!!.data)!!.link.query)
     }
 
     @Test

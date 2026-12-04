@@ -35,8 +35,10 @@ else. Anonymous sign-in shows in Debug only.
 - **Notifications.** Pushes keep the channel IDs the Expo build created (`weekly-shelf`,
   `save-reminders`, `plan-votes`, `trial-reminder`, and Expo's fallback channel).
   `ExpoPushMessage.from(remoteMessage.data)` reads what the Expo push service sends and
-  `Notifications.show` posts it; a tap opens `MainActivity` with the payload's link and records
-  `notification_opened`. `PushEnrollment` keeps one registration per signed-in session: a rotated
+  `Notifications.show` posts it; a tap hands the payload's normalized route to the shell, which
+  opens that screen, and records `notification_opened`. In Debug builds,
+  `adb shell am broadcast -n app.shelvr.save.preview/app.shelvr.save.platform.DebugPushReceiver`
+  with the same extras posts one, as `tools/emulator-checks.sh` does. `PushEnrollment` keeps one registration per signed-in session: a rotated
   token is registered before the old one is retired, and another account's registration is retired
   before the new account registers.
 - **Analytics.** PostHog starts only when the build has `POSTHOG_PROJECT_TOKEN` and
@@ -80,15 +82,34 @@ The Gradle wrapper downloads Gradle 9.6.0 on first run. If Maven Central answers
 egress address can hit its rate limit), add a mirror for that run:
 `-Pshelvr.mavenMirror=https://maven-central.storage-download.googleapis.com/maven2/`.
 
+## Navigation and links
+
+Signed in, the app is a Map tab and a Library tab under a bottom bar (Map or Library, +, Go out),
+with screens pushed on top through Navigation 3 (`app/.../shell`). Every way in goes through one
+parser, `AppLink` in `kit/links`, ported from `ShelvrKit`: App Links on `tryshelvr.app` and
+`shelvr-web.vercel.app` (`/auth/callback`, `/l/`), the `shelvr` and `shelvr-preview` schemes, push
+payloads (`PushNotificationOpen`) and the retired routes, which open the Library. `ShellState`
+decides what a link does to the tabs and the back stack. A screen that has no Kotlin view yet
+shows its route; a milestone adds its screen as a branch in `shell/Destinations.kt`.
+
+```sh
+adb shell "am start -a android.intent.action.VIEW -p app.shelvr.save.preview -d 'https://tryshelvr.app/l/tok123'"
+adb shell "am start -n app.shelvr.save.preview/app.shelvr.save.MainActivity --es url '/trip-plan/abc'"
+```
+
+A Debug build cannot verify the App Links (`assetlinks.json` lists the Release package only), so
+pass `-p` to open them on it.
+
 ## Emulator checks
 
 `tools/emulator-checks.sh` drives a Debug build on a running emulator with `adb` against the dev
 deployment. It signs in anonymously, reads `users:getCurrentUser` through an authenticated
 subscription, then checks that the same account still reads after process death, after the
-network drops and comes back, and after process death once more, and saves a screenshot at each
-step. A subscription opened after a trip to the background must come from the same process. At the
-end it fails on a crash or "not responding" for the app in the logs, or on a StrictMode report of
-main-thread disk access in the session or its store.
+network drops and comes back, and after process death once more. It then opens every link shape,
+a push and the bottom bar's actions, and saves a screenshot at each step. A subscription opened
+after a trip to the background must come from the same process. At the end it fails on a crash or
+"not responding" for the app in the logs, or on a StrictMode report of main-thread disk access in
+the session or its store.
 
 ```sh
 ./tools/emulator-checks.sh app/build/outputs/apk/debug/app-debug.apk

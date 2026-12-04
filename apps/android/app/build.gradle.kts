@@ -80,6 +80,8 @@ dependencies {
     implementation(libs.lifecycle.process)
     implementation(libs.browser)
     implementation(libs.posthog.android)
+    implementation(libs.navigation3.ui)
+    implementation(libs.lifecycle.viewmodel.navigation3)
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)

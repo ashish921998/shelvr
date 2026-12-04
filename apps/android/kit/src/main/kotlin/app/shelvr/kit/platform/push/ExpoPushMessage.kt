@@ -1,5 +1,7 @@
 package app.shelvr.kit.platform.push
 
+import app.shelvr.kit.links.PushNotificationOpen
+
 class ExpoPushMessage private constructor(
     val title: String?,
     val text: String?,
@@ -10,13 +12,17 @@ class ExpoPushMessage private constructor(
     val data: Map<String, String>
         get() = buildMap {
             open?.let {
-                put(PushNotificationOpen.URL, it.url)
-                it.properties["notification_kind"]?.let { kind -> put(PushNotificationOpen.KIND, kind) }
-                it.properties["notification_id"]?.takeIf(String::isNotEmpty)?.let { id -> put(PushNotificationOpen.NOTIFICATION_ID, id) }
+                put(URL, it.link.route)
+                it.properties["notification_kind"]?.let { kind -> put(KIND, kind) }
+                it.properties["notification_id"]?.takeIf(String::isNotEmpty)?.let { id -> put(NOTIFICATION_ID, id) }
             }
         }
 
     companion object {
+        const val URL = "url"
+        const val KIND = "kind"
+        const val NOTIFICATION_ID = "notificationId"
+
         fun from(
             data: Map<String, String>,
             notificationTitle: String? = null,

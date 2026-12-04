@@ -9,11 +9,14 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.net.toUri
+import app.shelvr.kit.links.AppLink
 import app.shelvr.save.platform.Analytics
 import app.shelvr.save.platform.Notifications
+import app.shelvr.save.shell.ShellViewModel
 
 class MainActivity : ComponentActivity() {
     private val session: SessionViewModel by viewModels()
+    private val shell: ShellViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -21,7 +24,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) consume(intent)
         setContent {
             ShelvrTheme {
-                ShelvrRoot(session, openBrowser = ::openBrowser)
+                ShelvrRoot(session, shell, openBrowser = ::openBrowser)
             }
         }
     }
@@ -37,15 +40,18 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun consume(intent: Intent?) {
-        Notifications.opened(intent)?.let { opened ->
-            Analytics.notificationOpened(opened.properties)
-            session.handleLink(opened.deepLink(BuildConfig.APP_SCHEME))
-            setIntent(Intent(this, MainActivity::class.java))
-            return
+        if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        val link = intent.takeIf { it.action == Intent.ACTION_VIEW }?.dataString
+        val handled = when {
+            link != null -> session.handleLink(link) || AppLink.parse(link)?.also(shell::receive) != null
+            else -> Notifications.opened(intent)?.also { opened ->
+                Analytics.notificationOpened(opened.properties)
+                shell.receive(opened.link)
+            } != null
         }
-        val link = intent?.takeIf { it.action == Intent.ACTION_VIEW }?.dataString ?: return
-        if (session.handleLink(link)) setIntent(Intent(this, MainActivity::class.java))
+        if (handled) setIntent(Intent(this, MainActivity::class.java))
     }
+
 
     private fun openBrowser(url: String): Boolean = try {
         CustomTabsIntent.Builder().setShowTitle(true).build().launchUrl(this, url.toUri())
