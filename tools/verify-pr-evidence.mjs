@@ -306,7 +306,10 @@ export function changedFilesSince(base, head, cwd = process.cwd()) {
     { cwd, encoding: "utf8" },
   )
     .split("\n")
-    .filter(Boolean);
+    .filter(Boolean)
+    .map((path) =>
+      path.replace(/^apps\/native\/convex\//, "apps/backend/convex/"),
+    );
 }
 
 function prComments() {

@@ -449,3 +449,18 @@ test("moving an owner file out of its path still lists the owner path", () => {
     remove();
   }
 });
+
+test("an edit made before the backend move counts as its apps/backend path", () => {
+  const { dir, git, commit, remove } = createRepo("pr-evidence-premove-");
+  try {
+    const old = "apps/native/convex/model/publicFunctions.ts";
+    commit("base", { [old]: "export const A = 1;\n" });
+    const base = git("rev-parse", "HEAD").trim();
+    commit("edit", { [old]: "export const A = 2;\n" });
+    const files = changedFilesSince(base, "HEAD", dir);
+    assert.deepEqual(files, ["apps/backend/convex/model/publicFunctions.ts"]);
+    assert.ok(files.every(isOwnerFile));
+  } finally {
+    remove();
+  }
+});
