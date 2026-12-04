@@ -71,6 +71,22 @@ class PushRegistrarTest {
     }
 
     @Test
+    fun aSignOutDuringARunningRegistrationHidesTheOldAccountsPushesAtOnce() = runTest {
+        registrar.sync { alice }
+        assertTrue(registrar.permitsPresentation("fcm-1", alice))
+        http.registerGate = kotlinx.coroutines.CompletableDeferred()
+        val refreshing = launch { registrar.sync { alice } }
+        runCurrent()
+        assertFalse(refreshing.isCompleted)
+        assertTrue(registrar.permitsPresentation("fcm-1", alice))
+        assertFalse(registrar.permitsPresentation("fcm-1", null))
+        assertFalse(registrar.permitsPresentation("fcm-1", bob))
+        http.registerGate!!.complete(Unit)
+        refreshing.join()
+        assertTrue(registrar.permitsPresentation("fcm-1", alice))
+    }
+
+    @Test
     fun anOfflineSignOutKeepsTheRecordAndRevokesItBeforeTheNextAccountRegisters() = runTest {
         registrar.sync { alice }
         http.unregisterFails = { true }

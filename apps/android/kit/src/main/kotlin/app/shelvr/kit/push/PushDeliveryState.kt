@@ -8,7 +8,8 @@ class PushDeliveryState {
         private set
     var rotationDeferred = false
         private set
-    private var generation: String? = null
+    var generation: String? = null
+        private set
     private var verified: Set<String> = emptySet()
     private var suspended = false
     private var requestedResume: String? = null

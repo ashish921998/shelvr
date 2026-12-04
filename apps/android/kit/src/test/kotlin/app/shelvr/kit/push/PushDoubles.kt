@@ -19,6 +19,7 @@ class FakeHttp(var offline: Boolean = false) : PushHttp {
     var expoToken: (String) -> String = { "ExponentPushToken[$it]" }
     var registerReply: () -> PushHttpReply = { PushHttpReply(200, """{"status":"success","value":null}""") }
     var unregisterFails: (String) -> Boolean = { false }
+    var registerGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
 
     val convexCalls: List<RecordedCall> get() = calls.filter { it.url.path == "/api/mutation" }
 
@@ -32,7 +33,10 @@ class FakeHttp(var offline: Boolean = false) : PushHttp {
             return PushHttpReply(200, """{"data":{"expoPushToken":"${expoToken(token)}"}}""")
         }
         return when (call.path) {
-            "notifications:registerDevice" -> registerReply()
+            "notifications:registerDevice" -> {
+                registerGate?.await()
+                registerReply()
+            }
             "notifications:unregisterInstallation" ->
                 if (unregisterFails(call.arg("token")!!)) throw IOException("offline")
                 else PushHttpReply(200, """{"status":"success","value":null}""")
