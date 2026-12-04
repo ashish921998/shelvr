@@ -40,9 +40,9 @@ class SavingViewModel(application: Application, private val saved: SavedStateHan
 
     private val app = application as ShelvrApplication
     private val backend: Backend = app.backend
-    private val inbox = ShareInboxStore.inbox(application)
+    private val inbox by lazy { ShareInboxStore.inbox(application) }
     private val saver = ConvexShareSaver(app.client, { signedInUser }, ShareInboxStore.debugFault(application))
-    private val processor = ShareInboxProcessor(inbox, saver)
+    private val processor by lazy { ShareInboxProcessor(inbox, saver) }
     private val _failure = MutableStateFlow<ShareInboxProcessor.Failure?>(null)
     private val _savedShares = MutableSharedFlow<Int>(extraBufferCapacity = 4)
     private val _paste = MutableStateFlow<PasteState>(PasteState.Idle)
