@@ -171,7 +171,7 @@ struct CityTripView: View {
             .disabled(newName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || newName.utf16.count > 80)
           Button(copy("common.cancel"), role: .cancel) {}
         }
-        .sheet(item: $editing) { stop in TripStopEditor(stop: stop) { undo = nil } }
+        .sheet(item: $editing) { stop in TripStopEditor(stop: stop) { undo = nil }.paletteSheet() }
         .navigationTitle(trip.name ?? copy("tripPlanner.tripTitle", ["city": trip.city]))
       } else if loaded { ContentUnavailableView(copy("tripPlanner.goneTitle"), systemImage: "suitcase") }
       else { ProgressView() }

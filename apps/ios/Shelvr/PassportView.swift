@@ -75,6 +75,7 @@ struct PassportView: View {
         afterStamp = route
         selected = nil
       }
+      .paletteSheet()
     }
     .navigationTitle(cardCity ?? copy("passport.title"))
     .toolbar {

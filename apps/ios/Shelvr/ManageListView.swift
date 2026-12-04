@@ -47,7 +47,7 @@ struct CreateListView: View {
     }
     .sheet(isPresented: $askingName, onDismiss: {
       if continueCreation { continueCreation = false; create(options) }
-    }) { MemberNamePrompt(kind: "create") { continueCreation = true } }
+    }) { MemberNamePrompt(kind: "create") { continueCreation = true }.paletteSheet() }
     .socialOperation(operation, failure: copy("sharedLists.createFailed"), close: copy("common.close"))
   }
   private func decide(_ cities: [String]) {
@@ -94,7 +94,7 @@ struct AddListPlaceView: View {
         } description: { Text(copy("sharedLists.notCoveredBody")) }
           actions: { Button(copy("planGate.seePlans")) { operation.askToPurchase() } }
       } else {
-        List {
+        PaletteList {
           Picker(copy("homePlaces.cities"), selection: Binding(get: { selected }, set: { city = $0 })) {
             ForEach(detail.cities, id: \.self) { Text($0).tag($0) }
           }
