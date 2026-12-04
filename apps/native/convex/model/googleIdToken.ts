@@ -23,10 +23,20 @@ export class GoogleIdTokenError extends Error {
 type GoogleKeySource = () => Promise<JSONWebKeySet>;
 
 const fetchGoogleKeys: GoogleKeySource = async () => {
-  const response = await fetch(GOOGLE_KEYS_URL);
+  const response = await fetch(GOOGLE_KEYS_URL, {
+    signal: AbortSignal.timeout(5_000),
+  });
   if (!response.ok) throw new GoogleIdTokenError("keys_unavailable");
   return (await response.json()) as JSONWebKeySet;
 };
+
+async function loadKeys(keys: GoogleKeySource) {
+  try {
+    return createLocalJWKSet(await keys());
+  } catch {
+    throw new GoogleIdTokenError("keys_unavailable");
+  }
+}
 
 function failureOf(error: unknown): GoogleIdTokenFailure {
   if (error instanceof errors.JWTExpired) return "expired";
@@ -63,7 +73,7 @@ export async function verifyGoogleIdToken({
   name?: string;
   picture?: string;
 }> {
-  const keySet = createLocalJWKSet(await keys());
+  const keySet = await loadKeys(keys);
   const { payload } = await jwtVerify(idToken, keySet, {
     issuer: GOOGLE_ISSUERS,
     audience: audiences,

@@ -113,4 +113,21 @@ describe("verifyGoogleIdToken", () => {
       verify(await mint(), await sha256Hex(NONCE)),
     ).rejects.toMatchObject({ code: "wrong_nonce" });
   });
+
+  it.each([
+    [
+      "the key download fails",
+      () => Promise.reject(new TypeError("fetch failed")),
+    ],
+    ["the key set is malformed", async () => ({ keys: "nope" }) as never],
+  ])("reports keys_unavailable when %s", async (_case, keys) => {
+    await expect(
+      verifyGoogleIdToken({
+        idToken: await mint(),
+        nonce: NONCE,
+        audiences: [AUDIENCE],
+        keys,
+      }),
+    ).rejects.toMatchObject({ code: "keys_unavailable" });
+  });
 });

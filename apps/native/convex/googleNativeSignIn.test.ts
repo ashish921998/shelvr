@@ -1,5 +1,4 @@
 // @vitest-environment edge-runtime
-/// <reference types="vite/client" />
 import { exportJWK, exportPKCS8, generateKeyPair, SignJWT } from "jose";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -156,23 +155,20 @@ describe("native Sign in with Google", () => {
   it.each([
     ["a Gmail address", "person@gmail.com", {}],
     ["a Workspace address", "person@company.com", { hd: "company.com" }],
-  ])(
-    "links to the user who already owns %s",
-    async (_case, email, claims) => {
-      const backend = newConvexTest();
-      const ownerId = await existingEmailUser(backend, email);
+  ])("links to the user who already owns %s", async (_case, email, claims) => {
+    const backend = newConvexTest();
+    const ownerId = await existingEmailUser(backend, email);
 
-      await signIn(backend, {
-        idToken: await idToken({ email, ...claims }),
-        nonce: NONCE,
-      });
-      await backend.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
+    await signIn(backend, {
+      idToken: await idToken({ email, ...claims }),
+      nonce: NONCE,
+    });
+    await backend.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
 
-      const { users, accounts } = await tables(backend);
-      expect(users).toHaveLength(1);
-      expect(accounts[0]?.userId).toBe(ownerId);
-    },
-  );
+    const { users, accounts } = await tables(backend);
+    expect(users).toHaveLength(1);
+    expect(accounts[0]?.userId).toBe(ownerId);
+  });
 
   it("does not link by an address Google cannot vouch for still being theirs", async () => {
     const backend = newConvexTest();
