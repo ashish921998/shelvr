@@ -2,7 +2,7 @@
 
 Goal: replace the Expo client in `apps/native` on Android with a native Kotlin app in
 `apps/android`, the way `apps/ios` replaces it on iOS ([Swift migration plan](swift-migration.md)).
-The Convex backend in `apps/native/convex` stays as it is. The new app ships as an update to the
+The Convex backend in `apps/backend/convex` stays as it is. The new app ships as an update to the
 same Play Store app.
 
 Why: app feel and polish. The Expo build works; it does not feel like an Android app. The
@@ -90,7 +90,7 @@ start a Kotlin milestone for an area the Swift app has not finished.
 - **Retiring the Expo client.** Not before the rollback window closes (below). Once both native
   apps are live, nothing ships from `apps/native/src`. That change deletes the Expo client, the
   OTA workflows, the fingerprint tools and `released-builds.json`, and keeps
-  `apps/native/convex`.
+  `apps/backend/convex`.
 
 ## Risks
 

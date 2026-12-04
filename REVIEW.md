@@ -64,7 +64,7 @@ is a good result; say it plainly.
 Then each finding:
 
 ```
-[Important] apps/native/convex/items.ts:812
+[Important] apps/backend/convex/items.ts:812
 What fails: <what a person would notice>
 How: <the input or caller, and the path to the wrong result>
 Proof: <the command and its output, or the file:line chain>
@@ -103,7 +103,7 @@ see it. Flag it in the report.
 
 ## House rules
 
-Backend (`apps/native/convex`):
+Backend (`apps/backend/convex`):
 
 - [ ] Public queries and mutations use `authedQuery` / `authedMutation` and read
       `ctx.userId`, or sit in `PUBLIC_ON_PURPOSE` with a reason that matches the handler.

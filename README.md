@@ -18,7 +18,7 @@ for Shelvr.
 - [Turborepo](https://turbo.build/repo) + [pnpm](https://pnpm.io/)
 - [Next.js](https://nextjs.org/) (`apps/web`): marketing landing only
 - [Expo](https://docs.expo.dev/) + Expo Router (`apps/native`): product app
-- [Convex](https://convex.dev/) (`apps/native/convex/`)
+- [Convex](https://convex.dev/) (`apps/backend/convex/`)
 - [Convex Auth](https://labs.convex.dev/auth/) (Google + Apple OAuth, dev Anonymous)
 - Vercel AI SDK with the direct Google provider (`gemini-3.1-flash-lite`)
 - [Vitest](https://vitest.dev/) + [`convex-test`](https://docs.convex.dev/testing/convex-test)
@@ -43,11 +43,11 @@ pnpm install
 ### 2. Configure Convex
 
 ```sh
-cd apps/native && npx convex dev --until-success
+cd apps/backend && npx convex dev --until-success
 ```
 
 This logs you into Convex, connects a project, and writes
-`apps/native/.env.local`.
+`apps/backend/.env.local`.
 
 ### 3. Convex Auth
 
@@ -56,7 +56,7 @@ Follow the [Convex Auth setup guide](https://labs.convex.dev/auth/setup/manual).
 Generate the JWT signing keypair and set it on the deployment:
 
 ```sh
-cd apps/native && node generateKeys.mjs   # prints JWT_PRIVATE_KEY + JWKS
+cd apps/backend && node generateKeys.mjs   # prints JWT_PRIVATE_KEY + JWKS
 # paste both into the Convex dashboard Environment Variables
 ```
 
@@ -66,16 +66,16 @@ Configure the OAuth provider env vars (Google + Apple). See the
 URL format (`<CONVEX_SITE_URL>/api/auth/callback/<provider>`).
 
 ```sh
-cd apps/native && npx convex env set AUTH_GOOGLE_ID <id>
-cd apps/native && npx convex env set AUTH_GOOGLE_SECRET <secret>
-cd apps/native && npx convex env set AUTH_APPLE_ID <service-id>
-cd apps/native && npx convex env set AUTH_APPLE_SECRET <jwt-secret>
+cd apps/backend && npx convex env set AUTH_GOOGLE_ID <id>
+cd apps/backend && npx convex env set AUTH_GOOGLE_SECRET <secret>
+cd apps/backend && npx convex env set AUTH_APPLE_ID <service-id>
+cd apps/backend && npx convex env set AUTH_APPLE_SECRET <jwt-secret>
 ```
 
 For local dev only, enable the passwordless Anonymous sign-in button:
 
 ```sh
-cd apps/native && npx convex env set AUTH_ENABLE_ANONYMOUS true
+cd apps/backend && npx convex env set AUTH_ENABLE_ANONYMOUS true
 ```
 
 For AI classification, set a Google AI Studio API key on each Convex deployment.
@@ -83,20 +83,20 @@ Convex environment variables are deployment-specific, so production needs the
 explicit `--prod` command even when development is already configured:
 
 ```sh
-cd apps/native && npx convex env set GOOGLE_GENERATIVE_AI_API_KEY <your-google-ai-studio-key>
-cd apps/native && npx convex env set --prod GOOGLE_GENERATIVE_AI_API_KEY <your-google-ai-studio-key>
+cd apps/backend && npx convex env set GOOGLE_GENERATIVE_AI_API_KEY <your-google-ai-studio-key>
+cd apps/backend && npx convex env set --prod GOOGLE_GENERATIVE_AI_API_KEY <your-google-ai-studio-key>
 ```
 
 AI categorization observability is sent server-side to PostHog. Configure the
 same variables on development and production (`--prod`):
 
 ```sh
-cd apps/native && npx convex env set POSTHOG_PROJECT_TOKEN <posthog-project-token>
-cd apps/native && npx convex env set POSTHOG_HOST https://us.i.posthog.com
-cd apps/native && npx convex env set OBSERVABILITY_ENV development
-cd apps/native && npx convex env set --prod POSTHOG_PROJECT_TOKEN <posthog-project-token>
-cd apps/native && npx convex env set --prod POSTHOG_HOST https://us.i.posthog.com
-cd apps/native && npx convex env set --prod OBSERVABILITY_ENV production
+cd apps/backend && npx convex env set POSTHOG_PROJECT_TOKEN <posthog-project-token>
+cd apps/backend && npx convex env set POSTHOG_HOST https://us.i.posthog.com
+cd apps/backend && npx convex env set OBSERVABILITY_ENV development
+cd apps/backend && npx convex env set --prod POSTHOG_PROJECT_TOKEN <posthog-project-token>
+cd apps/backend && npx convex env set --prod POSTHOG_HOST https://us.i.posthog.com
+cd apps/backend && npx convex env set --prod OBSERVABILITY_ENV production
 ```
 
 The pipeline emits `ai_categorization_succeeded`, `_partial`, `_not_found`, and
@@ -107,7 +107,7 @@ user identifiers.
 For the RevenueCat webhook, also set:
 
 ```sh
-cd apps/native && npx convex env set REVENUECAT_WEBHOOK_SECRET <webhook-secret>
+cd apps/backend && npx convex env set REVENUECAT_WEBHOOK_SECRET <webhook-secret>
 ```
 
 For RevenueCat (Pro entitlements), set the platform SDK keys in the native env:
@@ -126,7 +126,7 @@ EXPO_PUBLIC_REVENUECAT_ANDROID_KEY=<android-sdk-key>
 cp apps/native/.example.env apps/native/.env.local
 ```
 
-- `EXPO_PUBLIC_CONVEX_URL`: set to `CONVEX_URL` from `apps/native/.env.local`
+- `EXPO_PUBLIC_CONVEX_URL`: set to the deployment URL `convex dev` wrote to `apps/backend/.env.local` (`VITE_CONVEX_URL`)
 - `EXPO_PUBLIC_AUTH_ENABLE_ANONYMOUS`: set to `true` to mirror the dev-only backend flag
 - `EXPO_PUBLIC_REVENUECAT_TEST_KEY`: the isolated Shelvr Development Test Store key from `.example.env`, used by local development and preview on both platforms. Use the development Convex deployment (`amicable-antelope-639`), never production.
 - `EXPO_PUBLIC_REVENUECAT_IOS_KEY` / `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY`: production-only RevenueCat SDK keys
@@ -159,19 +159,20 @@ Runs web (landing) and native via Turbo. It does not start the Convex backend.
 Run the backend in a second terminal:
 
 ```sh
-pnpm --filter native-app exec convex dev
+pnpm --filter backend exec convex dev
 ```
 
 ### 6. Test
 
 ```sh
+pnpm --filter backend test       # vitest run
 pnpm --filter native-app test    # vitest run
 pnpm --filter web-app test       # vitest run
 pnpm run coverage                 # native and web Vitest coverage gates
 pnpm run check                    # the whole gate: what CI runs, plus the dependency audit
 ```
 
-Tests are `*.test.ts` files next to the code under `apps/native/convex/`,
+Tests are `*.test.ts` files next to the code under `apps/backend/convex/`,
 `apps/native/src/`, and `apps/web/src/`. Convex function tests use `convex-test`
 and opt into the edge runtime per file with a
 `// @vitest-environment edge-runtime` pragma. Web tests use Vitest's Node
@@ -195,7 +196,7 @@ and on pull requests that touch the app and carry the `run-e2e` label: a
 (home-cities, onboarding) and b (paywall, plan-city-date, save-link-fixture), against a local
 Convex backend and with no real model, as a check that is not required yet.
 save-link-fixture and plan-city-date save fixture pages that the deterministic
-fake in `apps/native/convex/model/fakeAi.ts` serves and classifies (with a city
+fake in `apps/backend/convex/model/fakeAi.ts` serves and classifies (with a city
 and places for the Lisbon page), and the fake also answers the plan call;
 plan-city-date skips itself without that fake. Only a local
 backend with the e2e switch, dev sign-in and the placeholder key turns that
@@ -203,7 +204,7 @@ fake on. Every flow launches with `-E2EHideLogBox YES`, which keeps the
 development error banner from covering the controls the flows tap.
 
 It needs a booted iOS simulator with the development build
-(`app.shelvr.save.dev`) installed, `apps/native/.env.local` pointing at the dev
+(`app.shelvr.save.dev`) installed, `apps/native/.env.local` and `apps/backend/.env.local` pointing at the dev
 Convex deployment, and `AUTH_ENABLE_ANONYMOUS=true` on that deployment. The
 app runs in English whatever the simulator's language. Each
 test signs in as the anonymous dev user and resets its data through Settings >
