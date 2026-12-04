@@ -16,7 +16,6 @@ struct PassportActions: View {
   @State private var subscriptions = 0
   @State private var retryOperation: (@MainActor () async throws -> Void)?
 
-
   var body: some View {
     Menu {
       Button(copy("cityStamps.add")) { showCities = true }.disabled(cities == nil)
@@ -34,7 +33,7 @@ struct PassportActions: View {
     }
     .disabled(busy)
     .sheet(isPresented: $showCities) {
-      if let cities { PassportCityPicker(cities: cities) }
+      if let cities { PassportCityPicker(cities: cities).scrollContentBackground(.visible) }
       else {
         VStack(spacing: 16) {
           Text(copy("errors.connection"))
@@ -105,7 +104,7 @@ struct PassportCityPicker: View {
       }
       .overlay { if choices.isEmpty { Text(copy("cityStamps.noMatch")) } }
       .searchable(text: $search)
-      .navigationTitle(copy("cityStamps.title"))
+      .navigationTitle(copy("cityStamps.title")).toolbarTitleDisplayMode(.inlineLarge)
       .toolbar {
         ToolbarItem(placement: .confirmationAction) { Button(copy("common.close")) { dismiss() } }
       }

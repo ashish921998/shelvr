@@ -16,6 +16,10 @@ The Kotlin app that replaces the Expo client on Android, one milestone at a time
 | Debug   | `app.shelvr.save.preview` | `amicable-antelope-639` | `shelvr-preview://auth/callback` |
 | Release | `app.shelvr.save`         | `amiable-setter-120`    | `shelvr://auth/callback`         |
 
+Debug has the same package and scheme as the Expo preview build (`APP_VARIANT=preview` in
+`apps/native/app.config.js`), and Release the same as the Expo production build, so on one phone
+each replaces the other instead of installing beside it.
+
 The app stops at launch if a Debug build points at production or a Release build points anywhere
 else. Anonymous sign-in shows in Debug only.
 
@@ -63,10 +67,14 @@ You need JDK 21 and the Android SDK.
 
 ```sh
 cd apps/android
-./gradlew :kit:test
+./gradlew :kit:check
 ./gradlew :app:assembleDebug
 ./gradlew :app:installDebug
 ```
+
+`:kit:check` runs the tests and Animal Sniffer, which fails on any call into a Java API that
+Android 8 (API 26, the app's `minSdk`) does not have. The kit compiles against JDK 21 and its tests
+run there, so neither would catch one.
 
 The Gradle wrapper downloads Gradle 9.6.0 on first run. If Maven Central answers 429 (a shared
 egress address can hit its rate limit), add a mirror for that run:
@@ -76,15 +84,19 @@ egress address can hit its rate limit), add a mirror for that run:
 
 `tools/emulator-checks.sh` drives a Debug build on a running emulator with `adb` against the dev
 deployment. It signs in anonymously, reads `users:getCurrentUser` through an authenticated
-subscription, then checks that the same account still reads after process death and after the
-network drops and comes back, and saves a screenshot at each step.
+subscription, then checks that the same account still reads after process death, after the
+network drops and comes back, and after process death once more, and saves a screenshot at each
+step. A subscription opened after a trip to the background must come from the same process. At the
+end it fails on a crash or "not responding" for the app in the logs, or on a StrictMode report of
+main-thread disk access in the session or its store.
 
 ```sh
 ./tools/emulator-checks.sh app/build/outputs/apk/debug/app-debug.apk
 ```
 
-With `SOAK_MINUTES=65` it also stays offline past the access token's one-hour lifetime before
-reconnecting. CI (`.github/workflows/android.yml`) runs the short checks on every pull request
-that touches this folder or `apps/ios/TestData`, and the soak when the pull request has the
-`android-soak` label. The screenshots are the run's `emulator-checks` and `emulator-soak`
-artifacts.
+`OFFLINE_SECONDS` sets how long the network stays down (15 by default). CI
+(`.github/workflows/android.yml`) runs the checks on every pull request that touches this folder or
+`apps/ios/TestData`. With the `android-soak` label, or when run by hand, it stays offline for 65
+minutes instead, past the access token's one-hour lifetime. Each run keeps its screenshots, UI dumps
+and logs as the `emulator-checks` artifact, and every failure adds a screenshot and a UI dump named
+after it.

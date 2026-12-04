@@ -681,6 +681,7 @@
         <item quantity="other">Vous avez enregistré %{formattedCount} lieux à visiter.</item>
     </plurals>
     <string name="search_noResults" formatted="false">Aucun contenu ne correspond à « %{query} ».</string>
+    <string name="search_noResultsInCity" formatted="false">Aucun contenu à %{city} ne correspond à « %{query} ».</string>
     <string name="spaces_addedTo" formatted="false">Ajouté à %{space}</string>
     <string name="spaces_removedFrom" formatted="false">Retiré de %{space}</string>
     <string name="errors_saveFallback" formatted="false">L\'enregistrement a échoué. Réessayez.</string>
@@ -1047,6 +1048,9 @@
     <string name="datePlan_changeFor" formatted="false">Changer %{name}</string>
     <string name="datePlan_directions" formatted="false">Itinéraire vers l\'étape 1</string>
     <string name="datePlan_send" formatted="false">Envoyer le plan</string>
+    <string name="datePlan_saveToDay" formatted="false">Enregistrer pour %{day}</string>
+    <string name="datePlan_savedToDay" formatted="false">Enregistré pour %{day}</string>
+    <string name="datePlan_saveFailed" formatted="false">Impossible d\'enregistrer le plan. Réessayez.</string>
     <string name="datePlan_shareIntro" formatted="false">Soirée en amoureux à %{city} ? Voici le programme :</string>
     <string name="datePlan_noAnchorTitle" formatted="false">Rien d\'enregistré pour ça</string>
     <string name="datePlan_noAnchorClassic" formatted="false">Enregistrez un restaurant ou un bar à %{city}, puis réessayez.</string>
@@ -1089,6 +1093,9 @@
         <item quantity="other">%{formattedCount} adresses de cet enregistrement</item>
     </plurals>
     <string name="spots_openCity" formatted="false">Ouvrir %{city}</string>
+    <string name="spots_removePlace" formatted="false">Retirer %{name} de cet enregistrement</string>
+    <string name="spots_noneLeft" formatted="false">Plus aucune adresse dans cet enregistrement</string>
+    <string name="spots_fixPlaces" formatted="false">Une adresse erronée ou manquante ?</string>
     <string name="placeCategory_restaurant" formatted="false">Restaurant</string>
     <string name="placeCategory_foodMarket" formatted="false">Marché</string>
     <string name="placeCategory_cafe" formatted="false">Café</string>
@@ -1613,4 +1620,19 @@
         <item quantity="other">Votre passeport compte %{formattedCount} villes</item>
     </plurals>
     <string name="mapSheet_groupTitle" formatted="false">%{name} +%{count}</string>
+    <string name="navigation_calendar" formatted="false">Calendrier</string>
+    <string name="navigation_explore" formatted="false">Explorer</string>
+    <string name="cityMap_showList" formatted="false">Afficher la liste</string>
+    <plurals name="cityMap_seeMore" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">Voir %{formattedCount} de plus</item>
+        <item quantity="many">Voir %{formattedCount} de plus</item>
+        <item quantity="other">Voir %{formattedCount} de plus</item>
+    </plurals>
+    <string name="homePlaces_recentSaves" formatted="false">Enregistrements récents</string>
+    <string name="placePage_call" formatted="false">Appeler</string>
+    <string name="placePage_website" formatted="false">Site web</string>
+    <string name="placePage_savesTab" formatted="false">Enregistrements</string>
+    <string name="placePage_aboutTab" formatted="false">À propos</string>
+    <string name="item_savedFrom" formatted="false">Enregistré depuis %{source}</string>
+    <string name="calendar_emptyDay" formatted="false">Rien de prévu ce jour-là</string>
 </resources>

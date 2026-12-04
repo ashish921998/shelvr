@@ -15,7 +15,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -48,17 +47,16 @@ class SessionViewModel(application: Application, private val saved: SavedStateHa
     private val _failed = MutableStateFlow(false)
 
     val allowsAnonymousSignIn = backend.environment.allowsAnonymousSignIn
-    val status: StateFlow<Backend.Status> = backend.status
-    val userId: StateFlow<String?> = backend.userId
+    val state: StateFlow<Backend.State> = backend.state
     val busy: StateFlow<Boolean> = _busy.asStateFlow()
     val failed: StateFlow<Boolean> = _failed.asStateFlow()
     val connection: StateFlow<WebSocketState> = app.client.webSocketStateFlow
 
-    val liveAccount: StateFlow<LiveAccount> = combine(backend.status, backend.userId) { status, id -> status to id }
-        .flatMapLatest { (status, id) -> if (status == Backend.Status.SIGNED_IN) currentUser(id) else flowOf(LiveAccount.Waiting) }
+    val liveAccount: StateFlow<LiveAccount> = backend.state
+        .flatMapLatest { if (it is Backend.State.SignedIn) currentUser(it.userId) else flowOf(LiveAccount.Waiting) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LiveAccount.Waiting)
 
-    private fun currentUser(expected: String?): Flow<LiveAccount> =
+    private fun currentUser(expected: String): Flow<LiveAccount> =
         app.client.subscribe<CurrentUser?>("users:getCurrentUser")
             .map { result ->
                 result.fold(
@@ -111,7 +109,7 @@ class SessionViewModel(application: Application, private val saved: SavedStateHa
     fun browserReturned() {
         if (!awaitingBrowser) return
         awaitingBrowser = false
-        backend.browserClosed()
+        viewModelScope.launch { backend.browserClosed() }
     }
 
     private fun run(work: suspend () -> Unit) {

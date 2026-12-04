@@ -681,6 +681,7 @@
         <item quantity="other">Guardaste %{formattedCount} lugares para visitar.</item>
     </plurals>
     <string name="search_noResults" formatted="false">Ningún contenido coincide con «%{query}».</string>
+    <string name="search_noResultsInCity" formatted="false">Ningún contenido en %{city} coincide con «%{query}».</string>
     <string name="spaces_addedTo" formatted="false">Añadido a %{space}</string>
     <string name="spaces_removedFrom" formatted="false">Retirado de %{space}</string>
     <string name="errors_saveFallback" formatted="false">No se ha podido guardar. Vuelve a intentarlo.</string>
@@ -1047,6 +1048,9 @@
     <string name="datePlan_changeFor" formatted="false">Cambiar %{name}</string>
     <string name="datePlan_directions" formatted="false">Cómo llegar a la parada 1</string>
     <string name="datePlan_send" formatted="false">Enviar a tu cita</string>
+    <string name="datePlan_saveToDay" formatted="false">Guardar para el %{day}</string>
+    <string name="datePlan_savedToDay" formatted="false">Guardado para el %{day}</string>
+    <string name="datePlan_saveFailed" formatted="false">No se ha podido guardar el plan. Inténtalo de nuevo.</string>
     <string name="datePlan_shareIntro" formatted="false">¿Noche de cita en %{city}? Este es el plan:</string>
     <string name="datePlan_noAnchorTitle" formatted="false">Aún no hay nada guardado para esto</string>
     <string name="datePlan_noAnchorClassic" formatted="false">Guarda un restaurante o un bar en %{city} y vuelve a planear.</string>
@@ -1089,6 +1093,9 @@
         <item quantity="other">%{formattedCount} sitios de este guardado</item>
     </plurals>
     <string name="spots_openCity" formatted="false">Abrir %{city}</string>
+    <string name="spots_removePlace" formatted="false">Quitar %{name} de este guardado</string>
+    <string name="spots_noneLeft" formatted="false">No quedan sitios en este guardado</string>
+    <string name="spots_fixPlaces" formatted="false">¿Algún sitio está mal o falta?</string>
     <string name="placeCategory_restaurant" formatted="false">Restaurante</string>
     <string name="placeCategory_foodMarket" formatted="false">Mercado</string>
     <string name="placeCategory_cafe" formatted="false">Cafetería</string>
@@ -1613,4 +1620,19 @@
         <item quantity="other">Tu pasaporte tiene %{formattedCount} ciudades</item>
     </plurals>
     <string name="mapSheet_groupTitle" formatted="false">%{name} +%{count}</string>
+    <string name="navigation_calendar" formatted="false">Calendario</string>
+    <string name="navigation_explore" formatted="false">Explorar</string>
+    <string name="cityMap_showList" formatted="false">Ver lista</string>
+    <plurals name="cityMap_seeMore" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">Ver %{formattedCount} más</item>
+        <item quantity="many">Ver %{formattedCount} más</item>
+        <item quantity="other">Ver %{formattedCount} más</item>
+    </plurals>
+    <string name="homePlaces_recentSaves" formatted="false">Guardados recientes</string>
+    <string name="placePage_call" formatted="false">Llamar</string>
+    <string name="placePage_website" formatted="false">Sitio web</string>
+    <string name="placePage_savesTab" formatted="false">Guardados</string>
+    <string name="placePage_aboutTab" formatted="false">Información</string>
+    <string name="item_savedFrom" formatted="false">Guardado de %{source}</string>
+    <string name="calendar_emptyDay" formatted="false">Nada planeado este día</string>
 </resources>

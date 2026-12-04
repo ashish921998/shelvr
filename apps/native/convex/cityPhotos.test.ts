@@ -308,6 +308,57 @@ describe("listCities", () => {
       },
     });
   });
+
+  it("shows a stored photo only once it is found with an address", async () => {
+    const backend = newConvexTest();
+    const { userId, t } = await signedInUser(backend);
+    const rows = [
+      { key: "kyoto", city: "Kyoto", status: "pending" },
+      { key: "nara", city: "Nara", status: "missing" },
+      { key: "osaka", city: "Osaka", status: "failed" },
+      { key: "kobe", city: "Kobe", status: "found" },
+      { key: "uji", city: "Uji", status: "found", url: "https://w/uji.jpg" },
+    ] as const;
+    for (const row of rows) {
+      await readySave(backend, userId, [row.city]);
+      await backend.run((ctx) =>
+        ctx.db.insert("cityPhotos", { ...row, checkedAt: Date.now() }),
+      );
+    }
+    await readySave(backend, userId, ["Otsu"]);
+
+    const cities = await t.query(api.items.listCities, {});
+    expect(cities.map(({ city, photo }) => [city, photo])).toEqual([
+      ["Kobe", undefined],
+      ["Kyoto", undefined],
+      ["Nara", undefined],
+      ["Osaka", undefined],
+      ["Otsu", undefined],
+      ["Uji", "https://w/uji.jpg"],
+    ]);
+    expect(cities.find(({ city }) => city === "Uji")?.cover).toBe(
+      "https://w/uji.jpg",
+    );
+    expect(cities.filter(({ cover }) => cover !== null)).toHaveLength(1);
+  });
+
+  it("refuses a city with two stored photo rows rather than pick one", async () => {
+    const backend = newConvexTest();
+    const { userId, t } = await signedInUser(backend);
+    await readySave(backend, userId, ["Kyoto"]);
+    for (const url of ["https://w/a.jpg", "https://w/b.jpg"]) {
+      await backend.run((ctx) =>
+        ctx.db.insert("cityPhotos", {
+          key: "kyoto",
+          city: "Kyoto",
+          status: "found",
+          url,
+          checkedAt: Date.now(),
+        }),
+      );
+    }
+    await expect(t.query(api.items.listCities, {})).rejects.toThrow();
+  });
 });
 
 describe("backfillPage", () => {

@@ -4,12 +4,10 @@ import SwiftUI
 struct AddSpotsView: View {
   let open: (String) -> Void
   @Environment(\.copy) private var copy
-  @Environment(\.colorScheme) private var scheme
   @Environment(\.dynamicTypeSize) private var typeSize
-  @AppStorage("swift.appearance") private var appearance = "system"
+  @Environment(\.palette) private var palette
 
   var body: some View {
-    let palette = HomeChromePalette(scheme, appearance: appearance)
     let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: typeSize.isAccessibilitySize ? 1 : 2)
     ScrollView {
       VStack(alignment: .leading, spacing: 16) {
@@ -26,7 +24,7 @@ struct AddSpotsView: View {
         }
 
         VStack(alignment: .leading, spacing: 8) {
-          Text(copy("addSheet.organize")).font(.custom("Satoshi-Bold", size: 15, relativeTo: .subheadline))
+          Text(copy("addSheet.organize")).font(.subheadline.bold())
             .foregroundStyle(palette.muted)
             .accessibilityAddTraits(.isHeader)
           let shape = RoundedRectangle(cornerRadius: 16)
@@ -55,7 +53,7 @@ struct AddSpotsView: View {
           .foregroundStyle(palette.primaryText)
           .frame(height: 24)
           .accessibilityHidden(true)
-        Text(copy(title)).font(.custom("Satoshi-Bold", size: 15, relativeTo: .subheadline))
+        Text(copy(title)).font(.subheadline.bold())
           .foregroundStyle(palette.foreground)
           .fixedSize(horizontal: false, vertical: true)
       }
@@ -75,7 +73,7 @@ struct AddSpotsView: View {
           .foregroundStyle(palette.primaryText)
           .frame(width: 22)
           .accessibilityHidden(true)
-        Text(copy(title)).font(.custom("Satoshi-Bold", size: 15, relativeTo: .subheadline))
+        Text(copy(title)).font(.subheadline.bold())
           .foregroundStyle(palette.foreground)
           .frame(maxWidth: .infinity, alignment: .leading)
         Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold))

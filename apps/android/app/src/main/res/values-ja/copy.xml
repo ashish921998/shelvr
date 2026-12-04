@@ -643,6 +643,7 @@
         <item quantity="other">行きたい場所を%{formattedCount}件保存しています。</item>
     </plurals>
     <string name="search_noResults" formatted="false">「%{query}」に一致する保存項目はありません。</string>
+    <string name="search_noResultsInCity" formatted="false">%{city}には「%{query}」に一致する保存項目はありません。</string>
     <string name="spaces_addedTo" formatted="false">%{space}に追加しました</string>
     <string name="spaces_removedFrom" formatted="false">%{space}から取り除きました</string>
     <string name="errors_saveFallback" formatted="false">保存に失敗しました。もう一度お試しください。</string>
@@ -993,6 +994,9 @@
     <string name="datePlan_changeFor" formatted="false">%{name}を変更</string>
     <string name="datePlan_directions" formatted="false">1軒目への経路</string>
     <string name="datePlan_send" formatted="false">相手に送る</string>
+    <string name="datePlan_saveToDay" formatted="false">%{day}に保存</string>
+    <string name="datePlan_savedToDay" formatted="false">%{day}に保存しました</string>
+    <string name="datePlan_saveFailed" formatted="false">プランを保存できませんでした。もう一度お試しください。</string>
     <string name="datePlan_shareIntro" formatted="false">%{city}でデートしない？プランはこちら：</string>
     <string name="datePlan_noAnchorTitle" formatted="false">まだ保存した場所がありません</string>
     <string name="datePlan_noAnchorClassic" formatted="false">%{city}のレストランかバーを保存してから、もう一度計画してください。</string>
@@ -1033,6 +1037,9 @@
         <item quantity="other">この保存から%{formattedCount}件のスポット</item>
     </plurals>
     <string name="spots_openCity" formatted="false">%{city}を開く</string>
+    <string name="spots_removePlace" formatted="false">この保存から%{name}を削除</string>
+    <string name="spots_noneLeft" formatted="false">この保存に残っている場所はありません</string>
+    <string name="spots_fixPlaces" formatted="false">場所が違う・足りない場合</string>
     <string name="placeCategory_restaurant" formatted="false">レストラン</string>
     <string name="placeCategory_foodMarket" formatted="false">食料品店</string>
     <string name="placeCategory_cafe" formatted="false">カフェ</string>
@@ -1465,4 +1472,17 @@
         <item quantity="other">パスポートに%{formattedCount}都市</item>
     </plurals>
     <string name="mapSheet_groupTitle" formatted="false">%{name} +%{count}</string>
+    <string name="navigation_calendar" formatted="false">カレンダー</string>
+    <string name="navigation_explore" formatted="false">見つける</string>
+    <string name="cityMap_showList" formatted="false">リストを表示</string>
+    <plurals name="cityMap_seeMore" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">他%{formattedCount}件を見る</item>
+    </plurals>
+    <string name="homePlaces_recentSaves" formatted="false">最近の保存</string>
+    <string name="placePage_call" formatted="false">電話</string>
+    <string name="placePage_website" formatted="false">Webサイト</string>
+    <string name="placePage_savesTab" formatted="false">保存</string>
+    <string name="placePage_aboutTab" formatted="false">概要</string>
+    <string name="item_savedFrom" formatted="false">%{source}から保存</string>
+    <string name="calendar_emptyDay" formatted="false">この日の予定はありません</string>
 </resources>

@@ -1,6 +1,7 @@
 package app.shelvr.save
 
 import android.app.Application
+import android.os.StrictMode
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -19,7 +20,6 @@ import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 class ShelvrApplication : Application() {
@@ -32,6 +32,9 @@ class ShelvrApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        if (BuildConfig.DEBUG) {
+            StrictMode.setThreadPolicy(StrictMode.ThreadPolicy.Builder().detectDiskReads().detectDiskWrites().penaltyLog().build())
+        }
         val environment = AppEnvironment.fromBuild(BuildConfig.SHELVR_VARIANT, BuildConfig.CONVEX_URL)
         val vault = SecretTokenVault(KeystoreSecretStore(this, "tokens"))
         val session = AuthSession(
@@ -45,12 +48,12 @@ class ShelvrApplication : Application() {
         Notifications.ensureChannels(this)
         Analytics.start(this, BuildConfig.POSTHOG_PROJECT_TOKEN, BuildConfig.POSTHOG_HOST, BuildConfig.SHELVR_VARIANT)
         scope.launch {
-            backend.status.combine(backend.userId) { status, userId -> status to userId }.collect { (status, userId) ->
-                when (status) {
-                    Backend.Status.SIGNED_IN -> Analytics.identify(userId, authenticated = true)
-                    Backend.Status.SIGNED_OUT -> Analytics.identify(null, authenticated = false)
-                    Backend.Status.OFFLINE -> Analytics.restoredOffline(vault.read()?.token?.let(AuthTokens::ownerId))
-                    Backend.Status.STARTING -> Unit
+            backend.state.collect { state ->
+                when (state) {
+                    is Backend.State.SignedIn -> Analytics.identify(state.userId, authenticated = true)
+                    Backend.State.SignedOut -> Analytics.identify(null, authenticated = false)
+                    Backend.State.Offline -> Analytics.restoredOffline(vault.read()?.token?.let(AuthTokens::ownerId))
+                    Backend.State.Starting -> Unit
                 }
             }
         }

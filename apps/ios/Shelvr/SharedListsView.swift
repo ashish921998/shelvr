@@ -201,7 +201,7 @@ struct SharedListView: View {
           Analytics.capture("shared_list_opened", ["places": detail.places.count, "members": detail.members.count,
             "fresh": detail.places.filter(\.isNew).count])
         }
-        .sheet(isPresented: $add) { AddListPlaceView(detail: detail, initialCity: city) }
+        .sheet(isPresented: $add) { AddListPlaceView(detail: detail, initialCity: city).scrollContentBackground(.visible) }
         .navigationTitle(detail.name)
         .onChange(of: city, initial: true) { _, value in
           if selectedCity != value { selectedCity = value }

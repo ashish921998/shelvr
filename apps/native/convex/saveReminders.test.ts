@@ -526,6 +526,73 @@ describe("choosing a save reminder", () => {
   });
 });
 
+describe("reading saves for a reminder", () => {
+  const HOUR = 60 * 60 * 1000;
+  const note = { type: "note" as const, title: "A thought" };
+  const heavyNote = { ...note, searchText: "x".repeat(900_000) };
+  const noonDaysAgo = (days: number) => days + 0.25;
+
+  it("books the hour from the last 30 days of saves, even on a run too late to send", async () => {
+    const { prepare, reminders, preferencesRow } = await setup({
+      preferences: { nextReminderAt: NOW - 3 * HOUR },
+      saves: [
+        ...[1, 2, 3, 4, 5].map((days): Save => [noonDaysAgo(days), note]),
+        ...[31, 32, 33, 34, 35, 36].map((days): Save => [days + 0.125, note]),
+      ],
+    });
+    await prepare();
+    expect(await reminders()).toEqual([]);
+    expect((await preferencesRow())?.nextReminderAt).toBe(
+      nextLocalHourAt(NOW, "UTC", 12),
+    );
+  });
+
+  it.each([
+    ["leaves out a save made exactly 30 days before", 0, DEFAULT_REMINDER_HOUR],
+    ["counts a save made a moment under 30 days before", 1, 12],
+  ])("%s from the hour, and still names it", async (_name, earlier, hour) => {
+    const now = NOW - 6 * HOUR - earlier;
+    const { ids, prepare, reminders, preferencesRow } = await setup({
+      preferences: { nextReminderAt: now },
+      saves: [
+        ...[1, 2, 3, 4].map((days): Save => [noonDaysAgo(days), note]),
+        [noonDaysAgo(30), article],
+      ],
+    });
+    await prepare(now);
+    expect(await reminders()).toMatchObject([
+      { itemId: ids[4], kind: "read", createdAt: now },
+    ]);
+    expect((await preferencesRow())?.nextReminderAt).toBe(
+      nextLocalHourAt(now, "UTC", hour),
+    );
+  });
+
+  it.each([
+    ["the newest 499 saves leave a row for it", 499, note, [], 1],
+    ["the newest 500 saves fill the scan", 500, note, [], 0],
+    ["an older save takes the last row", 499, note, [note], 0],
+    ["the newest saves leave bytes for it", 6, heavyNote, [], 1],
+    ["the newest saves spend the bytes", 7, heavyNote, [], 0],
+    ["an older save spends the last bytes", 6, heavyNote, [heavyNote], 0],
+  ] as const)(
+    "names a save past 30 days only while %s",
+    async (_name, count, recent, older, named) => {
+      const { ids, prepare, reminders } = await setup({
+        saves: [
+          [40, article],
+          ...older.map((fields): Save => [35, fields]),
+          ...Array.from({ length: count }, (): Save => [2, recent]),
+        ],
+      });
+      await prepare();
+      expect(await reminders()).toMatchObject(
+        named === 1 ? [{ itemId: ids[0], kind: "read" }] : [],
+      );
+    },
+  );
+});
+
 describe("reminder preferences", () => {
   it("parks a user who is off or unreachable until a device registers", async () => {
     const off = await setup({ preferences: { remindersEnabled: false } });

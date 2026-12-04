@@ -643,6 +643,7 @@
         <item quantity="other">가 볼 장소를 %{formattedCount}곳 저장했어요.</item>
     </plurals>
     <string name="search_noResults" formatted="false">“%{query}”에 맞는 저장 항목이 없어요.</string>
+    <string name="search_noResultsInCity" formatted="false">%{city}에는 “%{query}”에 맞는 저장 항목이 없어요.</string>
     <string name="spaces_addedTo" formatted="false">%{space}에 추가됨</string>
     <string name="spaces_removedFrom" formatted="false">%{space}에서 제거됨</string>
     <string name="errors_saveFallback" formatted="false">저장에 실패했어요. 다시 시도해 주세요.</string>
@@ -993,6 +994,9 @@
     <string name="datePlan_changeFor" formatted="false">%{name} 바꾸기</string>
     <string name="datePlan_directions" formatted="false">1번 장소 길찾기</string>
     <string name="datePlan_send" formatted="false">상대에게 보내기</string>
+    <string name="datePlan_saveToDay" formatted="false">%{day}에 저장</string>
+    <string name="datePlan_savedToDay" formatted="false">%{day}에 저장했어요</string>
+    <string name="datePlan_saveFailed" formatted="false">플랜을 저장하지 못했어요. 다시 시도해 주세요.</string>
     <string name="datePlan_shareIntro" formatted="false">%{city}에서 데이트할래? 계획은 이거야:</string>
     <string name="datePlan_noAnchorTitle" formatted="false">아직 저장한 곳이 없어요</string>
     <string name="datePlan_noAnchorClassic" formatted="false">%{city}의 레스토랑이나 바를 저장한 뒤 다시 계획해 보세요.</string>
@@ -1033,6 +1037,9 @@
         <item quantity="other">이 저장에서 장소 %{formattedCount}곳</item>
     </plurals>
     <string name="spots_openCity" formatted="false">%{city} 열기</string>
+    <string name="spots_removePlace" formatted="false">이 저장에서 %{name} 삭제</string>
+    <string name="spots_noneLeft" formatted="false">이 저장에 남은 장소가 없어요</string>
+    <string name="spots_fixPlaces" formatted="false">장소가 틀리거나 빠졌나요?</string>
     <string name="placeCategory_restaurant" formatted="false">레스토랑</string>
     <string name="placeCategory_foodMarket" formatted="false">식료품점</string>
     <string name="placeCategory_cafe" formatted="false">카페</string>
@@ -1465,4 +1472,17 @@
         <item quantity="other">여권에 도시 %{formattedCount}곳</item>
     </plurals>
     <string name="mapSheet_groupTitle" formatted="false">%{name} +%{count}</string>
+    <string name="navigation_calendar" formatted="false">캘린더</string>
+    <string name="navigation_explore" formatted="false">둘러보기</string>
+    <string name="cityMap_showList" formatted="false">목록 보기</string>
+    <plurals name="cityMap_seeMore" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">%{formattedCount}개 더 보기</item>
+    </plurals>
+    <string name="homePlaces_recentSaves" formatted="false">최근 저장</string>
+    <string name="placePage_call" formatted="false">전화</string>
+    <string name="placePage_website" formatted="false">웹사이트</string>
+    <string name="placePage_savesTab" formatted="false">저장</string>
+    <string name="placePage_aboutTab" formatted="false">정보</string>
+    <string name="item_savedFrom" formatted="false">%{source}에서 저장</string>
+    <string name="calendar_emptyDay" formatted="false">이 날은 계획이 없어요</string>
 </resources>
