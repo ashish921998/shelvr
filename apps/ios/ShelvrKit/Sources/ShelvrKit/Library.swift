@@ -134,12 +134,12 @@ extension LibraryCity {
 
 extension Backend {
   public func searchLibrary(_ query: String) -> some AsyncSequence<[LibrarySave], any Error> {
-    client.resubscribing(to: "items:searchItems", with: ["query": query], yielding: [LibrarySave].self).values
+    self.query("items:searchItems", with: ["query": query], as: [LibrarySave].self)
   }
 
   public func libraryPage(after cursor: String?) -> some AsyncSequence<LibraryPage, any Error> {
     let options: [String: ConvexEncodable?] = ["numItems": 40.0, "cursor": cursor]
-    return client.resubscribing(to: "items:listItemsPage", with: ["paginationOpts": options], yielding: LibraryPage.self).values
+    return query("items:listItemsPage", with: ["paginationOpts": options], as: LibraryPage.self)
   }
 
   public func libraryCities() -> some AsyncSequence<[LibraryCity], any Error> {
@@ -147,7 +147,7 @@ extension Backend {
   }
 
   public func librarySave(id: String) -> some AsyncSequence<LibrarySave?, any Error> {
-    client.resubscribing(to: "items:getItem", with: ["id": id], yielding: LibrarySave?.self).values
+    query("items:getItem", with: ["id": id], as: LibrarySave?.self)
   }
 }
 

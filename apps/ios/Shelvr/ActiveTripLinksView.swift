@@ -35,8 +35,7 @@ struct ActiveTripLinksView: View {
       page = nil; failed = false
       let options: [String: ConvexEncodable?] = ["numItems": 25.0, "cursor": cursor]
       do {
-        for try await next in backend.client.resubscribing(to: "tripShares:listSharedTrips", with: ["paginationOpts": options],
-          yielding: Page.self).values { try Task.checkCancellation(); page = next }
+        for try await next in backend.query("tripShares:listSharedTrips", with: ["paginationOpts": options], as: Page.self) { try Task.checkCancellation(); page = next }
       } catch { if !Task.isCancelled { failed = true } }
     }
   }
