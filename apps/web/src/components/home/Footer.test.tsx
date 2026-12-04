@@ -8,6 +8,7 @@ it("links the guide and both planners from every page that shows the footer", ()
   for (const path of [
     "/reel-place-finder",
     "/save-places-from-reels",
+    "/save-tiktok-places-to-map",
     "/date-night-planner",
     "/trip-planner",
     "/alternatives",
