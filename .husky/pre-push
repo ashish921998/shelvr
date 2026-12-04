@@ -2,17 +2,14 @@
 # a command runs in. Clear them so the gate runs as it does in a shell and in CI.
 for name in $(git rev-parse --local-env-vars); do unset "$name"; done
 
-remote=${1:-origin}
-git remote | grep -qx "$remote" || remote=origin
-
 # The remote ref names the branch; the local one can be a bare commit ID.
 while read -r _ local_sha remote_ref _; do
   case "$remote_ref" in refs/heads/*) ;; *) continue ;; esac
   case "$local_sha" in *[!0]*) ;; *) continue ;; esac
   GIT_ATTR_SOURCE="$local_sha" git --no-pager log --check --format= --no-ext-diff --no-textconv \
-    "$local_sha" --not --remotes="$remote" >&2 || exit $?
-  for merge in $(git rev-list --merges "$local_sha" --not --remotes="$remote"); do
-    git diff-tree --cc --name-only --format= "$merge" | while IFS= read -r file; do
+    "$local_sha" --not --remotes >&2 || exit $?
+  for merge in $(git rev-list --merges "$local_sha" --not --remotes); do
+    git -c core.quotePath=false diff-tree --cc --name-only --format= "$merge" | while IFS= read -r file; do
       if git show "$merge:$file" 2>/dev/null | grep -qE '^(<{7}|={7}|>{7})( |$)'; then
         echo "$merge:$file: leftover conflict marker" >&2
         exit 1
