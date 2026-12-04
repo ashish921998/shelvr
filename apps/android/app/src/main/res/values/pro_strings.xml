@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="paywall_trial_offer">Start for %1$s, then %2$s/year.</string>
+    <string name="pro_not_found_title">No active purchase found</string>
+    <string name="pro_not_found_body">No active Shelvr Pro purchase was found for this %1$s account.</string>
+    <string name="pro_restore_failed">Couldn’t restore purchases</string>
+    <string name="pro_load_failed">We couldn’t load subscription options right now. Check your connection and try again. If you already purchased Pro, restore after the paywall loads, or manage your plan in Profile.</string>
+    <string name="pro_checking">Checking subscription…</string>
+    <string name="pro_unlock_shelvr">Unlock Shelvr Pro</string>
+    <string name="pro_restore">Restore Purchases</string>
+    <string name="pro_manage">Manage subscription</string>
+    <string name="pro_view_plans">View Pro plans</string>
+    <string name="pro_trial">Pro — Trial</string>
+    <string name="pro_lifetime">Pro — Lifetime</string>
+    <string name="pro_lapsed">Pro — Lapsed</string>
+    <string name="plan_gate_title">Pick a plan to open Shelvr</string>
+    <string name="plan_gate_body">Your saves stay right where you left them.</string>
+    <string name="plan_gate_see_plans">See plans</string>
+    <string name="common_close">Close</string>
+    <string name="common_retry">Retry</string>
+    <string name="common_save">Save</string>
+    <string name="common_not_now">Not now</string>
+    <string name="errors_try_again">Something went wrong. Try again.</string>
+    <string name="errors_retry_soon">Please try again in a moment.</string>
+    <string name="errors_photo_limit">Photo limit reached (1,000). Delete some photos to save more.</string>
+    <string name="errors_photo_too_large">This photo is too large to read. Save a smaller copy (under 14 MB).</string>
+    <string name="errors_photo_empty">This photo is empty. Please save it again.</string>
+    <string name="errors_save_photo">Could not save that photo. Try again.</string>
+    <string name="item_photo">Photo</string>
+    <string name="free_plan_photos_need_pro">Photos need Pro</string>
+    <string name="free_plan_photos_body">Photos aren’t part of free saves. Go Pro to save photos, and we’ll save this one right after.</string>
+    <string name="free_plan_see_plans">See plans</string>
+    <string name="free_plan_used_title">You’ve used your %1$d free saves</string>
+    <string name="free_plan_left_body">Go Pro to keep saving places.</string>
+    <string name="notifications_trial_channel">Trial reminders</string>
+    <string name="notifications_trial_ending_body">Keep Shelvr Pro, or cancel anytime from Profile before it renews.</string>
+    <string name="notifications_trial_last_day_title">Your free trial ends tomorrow</string>
+    <string name="notifications_trial_last_day_body">Unless you\'ve cancelled, Shelvr Pro renews then. Manage it from Profile.</string>
+    <string name="notifications_trial_first_day_title">Saw something worth keeping?</string>
+    <string name="notifications_trial_first_day_body">Share it to Shelvr from any app, or paste the link here. It lands on your shelf with a title and tags.</string>
+    <string name="notifications_trial_third_day_title">Your shelf is waiting</string>
+    <string name="notifications_trial_third_day_body">Open Shelvr to find what you saved this week, or add something new.</string>
+    <string name="notifications_trial_primer_title">Want a heads-up before you\'re charged?</string>
+    <string name="notifications_trial_primer_body">We\'ll remind you 2 days before your trial ends, so it never renews by surprise. You can cancel anytime from Profile.</string>
+    <string name="notifications_trial_primer_allow">Remind me</string>
+    <string name="cancel_survey_title">What made you cancel?</string>
+    <string name="cancel_survey_body">Your trial is still active, but auto-renew is off. One tap helps us understand — it won’t change anything about your subscription.</string>
+    <string name="cancel_survey_too_expensive">Too expensive</string>
+    <string name="cancel_survey_not_useful">Not useful enough</string>
+    <string name="cancel_survey_missing_feature">Missing a feature</string>
+    <string name="cancel_survey_other">Something else</string>
+    <string name="cancel_survey_skip">Skip</string>
+    <plurals name="notifications_trial_ending_title">
+        <item quantity="one">Your free trial ends in %1$d day</item>
+        <item quantity="other">Your free trial ends in %1$d days</item>
+    </plurals>
+    <plurals name="free_plan_left_title">
+        <item quantity="one">%1$d free save left</item>
+        <item quantity="other">%1$d free saves left</item>
+    </plurals>
+</resources>

@@ -1,0 +1,184 @@
+package app.shelvr.save.pro
+
+import android.content.Context
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.currentStateAsState
+import app.shelvr.kit.pro.CancelSurveyEligibility
+import app.shelvr.kit.pro.CancelSurveyResponse
+import app.shelvr.save.R
+import com.revenuecat.purchases.CacheFetchPolicy
+import com.revenuecat.purchases.Purchases
+import com.revenuecat.purchases.awaitCustomerInfo
+import com.revenuecat.purchases.PeriodType
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
+
+@Serializable
+private data class SurveyStatus(val asked: Boolean)
+
+@Serializable
+private data class SurveyResult(val accepted: Boolean)
+
+private class PendingSurveyResponses(context: Context) {
+    private val store = context.getSharedPreferences("cancel-survey", Context.MODE_PRIVATE)
+
+    fun save(id: String, response: CancelSurveyResponse): Boolean = store.edit().putString(id, response.raw).commit()
+
+    fun pending(id: String): CancelSurveyResponse? = CancelSurveyResponse.from(store.getString(id, null))
+
+    fun clear(id: String) {
+        store.edit().remove(id).apply()
+    }
+}
+
+@Composable
+fun CancelSurveyCard(pro: ProViewModel, home: Boolean) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val responses = remember { PendingSurveyResponses(context) }
+    val account by pro.account.collectAsStateWithLifecycle()
+    val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val active = lifecycle.isAtLeast(Lifecycle.State.RESUMED)
+    var eligibility by remember { mutableStateOf(CancelSurveyEligibility.UNCHECKED) }
+    var claimed by remember { mutableStateOf(false) }
+    var delivering by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf(false) }
+    val user = account?.userId
+
+    suspend fun deliver(id: String) {
+        val owner = account ?: return
+        if (delivering || owner.userId != id) return
+        val response = responses.pending(id) ?: return
+        delivering = true
+        try {
+            val result = pro.client.mutation<SurveyResult>("cancelSurvey:respond", response.respondArgs)
+            if (!pro.isCurrent(owner)) return
+            responses.clear(id)
+            if (!result.accepted) return
+            if (response == CancelSurveyResponse.SKIPPED) {
+                Pro.capture("cancel_survey_dismissed")
+            } else {
+                Pro.capture("cancel_survey_submitted", mapOf("reason" to response.raw, "survey_source" to "next_visit_card"))
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            Pro.capture("cancel_survey_response_failed")
+        } finally {
+            delivering = false
+        }
+    }
+
+    suspend fun consider(id: String) {
+        val owner = account ?: return
+        try {
+            val status = pro.client.subscribe<SurveyStatus>("cancelSurvey:getStatus").first().getOrThrow()
+            if (!pro.isCurrent(owner)) return
+            if (status.asked && !claimed) {
+                eligibility = CancelSurveyEligibility.INELIGIBLE
+                return
+            }
+            BillingIdentity.select(context, id, pro.backend.environment)
+            if (!pro.isCurrent(owner) || BillingIdentity.appUserId != id) return
+            val info = Purchases.sharedInstance.awaitCustomerInfo(CacheFetchPolicy.FETCH_CURRENT)
+            if (!pro.isCurrent(owner) || BillingIdentity.appUserId != id) return
+            val cancelledTrial = info.entitlements.active.values.any { it.periodType == PeriodType.TRIAL && !it.willRenew }
+            eligibility = if (cancelledTrial) CancelSurveyEligibility.CANCELLED else CancelSurveyEligibility.INELIGIBLE
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            eligibility = CancelSurveyEligibility.UNCHECKED
+            Pro.capture("cancel_survey_eligibility_check_failed")
+        }
+    }
+
+    LaunchedEffect(home, active, user) {
+        eligibility = eligibility.forVisit(home, active)
+        val id = user ?: return@LaunchedEffect
+        if (!active) return@LaunchedEffect
+        deliver(id)
+        if (home && eligibility == CancelSurveyEligibility.UNCHECKED) consider(id)
+    }
+
+    if (eligibility != CancelSurveyEligibility.CANCELLED || !home || !active) return
+
+    LaunchedEffect(Unit) {
+        val owner = account ?: return@LaunchedEffect
+        if (claimed) return@LaunchedEffect
+        try {
+            val result = pro.client.mutation<SurveyResult>("cancelSurvey:markShown")
+            if (!pro.isCurrent(owner)) return@LaunchedEffect
+            if (result.accepted) {
+                claimed = true
+                Pro.capture("cancel_survey_shown")
+            } else {
+                eligibility = CancelSurveyEligibility.INELIGIBLE
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            eligibility = CancelSurveyEligibility.INELIGIBLE
+            Pro.capture("cancel_survey_claim_failed")
+        }
+    }
+
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth().testTag("cancel_survey"),
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text(stringResource(R.string.cancel_survey_title), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.cancel_survey_body), style = MaterialTheme.typography.bodySmall)
+            for (response in CancelSurveyResponse.entries) {
+                TextButton(
+                    enabled = claimed,
+                    onClick = {
+                        val id = user ?: return@TextButton
+                        if (!responses.save(id, response)) {
+                            error = true
+                            return@TextButton
+                        }
+                        eligibility = CancelSurveyEligibility.INELIGIBLE
+                        claimed = false
+                        scope.launch { deliver(id) }
+                    },
+                ) { Text(stringResource(response.label())) }
+            }
+            if (error) Text(stringResource(R.string.errors_retry_soon), style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+private fun CancelSurveyResponse.label(): Int = when (this) {
+    CancelSurveyResponse.TOO_EXPENSIVE -> R.string.cancel_survey_too_expensive
+    CancelSurveyResponse.NOT_USEFUL_ENOUGH -> R.string.cancel_survey_not_useful
+    CancelSurveyResponse.MISSING_FEATURE -> R.string.cancel_survey_missing_feature
+    CancelSurveyResponse.OTHER -> R.string.cancel_survey_other
+    CancelSurveyResponse.SKIPPED -> R.string.cancel_survey_skip
+}

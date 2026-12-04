@@ -1,0 +1,114 @@
+package app.shelvr.save.pro
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import app.shelvr.kit.pro.PhotoUploadFailure
+import app.shelvr.kit.pro.ProGate
+import app.shelvr.kit.pro.SaveFailure
+import app.shelvr.save.R
+import dev.convex.android.ConvexError
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
+fun Throwable.saveFailure(): SaveFailure = when (this) {
+    is PhotoUploadFailure -> failure
+    is ConvexError -> SaveFailure.fromConvexErrorData(data)
+    else -> SaveFailure.OTHER
+}
+
+@Composable
+fun rememberProGate(placement: String = "pro_gate"): ProGate {
+    val scope = rememberCoroutineScope()
+    return remember(placement) { ProGate(placement, scope, Pro.funnel, Pro::capture) { it.saveFailure() } }
+}
+
+@Composable
+fun ProGateHost(gate: ProGate, pro: ProViewModel) {
+    val offered by gate.offered.collectAsStateWithLifecycle()
+    val failed by gate.failed.collectAsStateWithLifecycle()
+    if (offered) {
+        BillingSheet(BillingDestination.PAYWALL, pro, onDismiss = gate::dismissed, placement = gate.placement, onConfirmed = gate::confirmed)
+    }
+    if (failed) {
+        AlertDialog(
+            onDismissRequest = gate::acknowledgeFailure,
+            confirmButton = { TextButton(onClick = gate::acknowledgeFailure) { Text(stringResource(R.string.common_close)) } },
+            title = { Text(stringResource(R.string.errors_try_again)) },
+        )
+    }
+}
+
+@Composable
+fun ProActionGate(placement: String, pro: ProViewModel) {
+    val gate = rememberProGate(placement)
+    var offered by rememberSaveable(placement) { mutableStateOf(false) }
+    LaunchedEffect(placement) {
+        if (!offered) {
+            offered = true
+            gate.askToPurchase()
+        }
+    }
+    GateMessage(stringResource(R.string.pro_unlock_shelvr), null, "pro_action_gate") {
+        Button(onClick = { gate.askToPurchase() }) { Text(stringResource(R.string.plan_gate_see_plans)) }
+    }
+    ProGateHost(gate, pro)
+}
+
+@Composable
+fun PlanGate(pro: ProViewModel, extra: @Composable () -> Unit = {}) {
+    var sheet by remember { mutableStateOf<BillingDestination?>(null) }
+    GateMessage(stringResource(R.string.plan_gate_title), stringResource(R.string.plan_gate_body), "plan_gate") {
+        Button(
+            onClick = { sheet = BillingDestination.PAYWALL },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("plan_gate_see_plans"),
+        ) { Text(stringResource(R.string.plan_gate_see_plans)) }
+        TextButton(onClick = { sheet = BillingDestination.RESTORE }, modifier = Modifier.testTag("plan_gate_restore")) {
+            Text(stringResource(R.string.pro_restore))
+        }
+        extra()
+    }
+    sheet?.let {
+        BillingSheet(it, pro, onDismiss = { sheet = null }, placement = "plan_gate", onConfirmed = pro::retry)
+    }
+}
+
+@Composable
+private fun GateMessage(title: String, body: String?, tag: String, actions: @Composable () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp).testTag(tag),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(title, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
+        if (body != null) {
+            Spacer(Modifier.padding(6.dp))
+            Text(body, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        }
+        Spacer(Modifier.padding(12.dp))
+        actions()
+    }
+}

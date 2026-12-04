@@ -53,6 +53,9 @@ jobs:
         run: ./gradlew :kit:test
 
       - name: Build Debug and Release
+        env:
+          REVENUECAT_TEST_KEY: ${{ secrets.REVENUECAT_ANDROID_TEST_KEY }}
+          REVENUECAT_ANDROID_KEY: ${{ secrets.REVENUECAT_ANDROID_KEY }}
         run: ./gradlew :app:assembleDebug :app:assembleRelease
 
       - name: Keep the Debug build

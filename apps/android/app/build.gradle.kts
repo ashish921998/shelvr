@@ -1,8 +1,17 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
 }
+
+val revenueCatKeys = Properties().apply {
+    rootProject.file("revenuecat.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+}
+
+fun revenueCatKey(name: String): String =
+    providers.environmentVariable(name).orNull ?: revenueCatKeys.getProperty(name, "")
 
 android {
     namespace = "app.shelvr.save"
@@ -26,6 +35,7 @@ android {
             buildConfigField("String", "CONVEX_URL", "\"https://amicable-antelope-639.convex.cloud\"")
             manifestPlaceholders["oauthScheme"] = "shelvr-preview"
             resValue("string", "app_name", "Shelvr Preview")
+            buildConfigField("String", "REVENUECAT_KEY", "\"${revenueCatKey("REVENUECAT_TEST_KEY")}\"")
         }
         release {
             isMinifyEnabled = true
@@ -34,6 +44,7 @@ android {
             buildConfigField("String", "CONVEX_URL", "\"https://amiable-setter-120.convex.cloud\"")
             manifestPlaceholders["oauthScheme"] = "shelvr"
             resValue("string", "app_name", "Shelvr")
+            buildConfigField("String", "REVENUECAT_KEY", "\"${revenueCatKey("REVENUECAT_ANDROID_KEY")}\"")
         }
     }
 
@@ -70,6 +81,8 @@ dependencies {
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.lifecycle.process)
     implementation(libs.browser)
+    implementation(libs.revenuecat)
+    implementation(libs.revenuecat.ui)
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)
