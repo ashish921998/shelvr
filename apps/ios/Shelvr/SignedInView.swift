@@ -241,6 +241,7 @@ struct SignedInView: View {
         default: ShellDestination(link: link)
         } }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .scrollContentBackground(.hidden)
         .background(palette.background.ignoresSafeArea())
         .toolbarTitleDisplayMode(.inline)

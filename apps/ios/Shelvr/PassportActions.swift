@@ -33,7 +33,7 @@ struct PassportActions: View {
     }
     .disabled(busy)
     .sheet(isPresented: $showCities) {
-      if let cities { PassportCityPicker(cities: cities) }
+      if let cities { PassportCityPicker(cities: cities).scrollContentBackground(.visible) }
       else {
         VStack(spacing: 16) {
           Text(copy("errors.connection"))
@@ -104,7 +104,7 @@ struct PassportCityPicker: View {
       }
       .overlay { if choices.isEmpty { Text(copy("cityStamps.noMatch")) } }
       .searchable(text: $search)
-      .sheetTitle(copy("cityStamps.title"))
+      .navigationTitle(copy("cityStamps.title")).toolbarTitleDisplayMode(.inlineLarge)
       .toolbar {
         ToolbarItem(placement: .confirmationAction) { Button(copy("common.close")) { dismiss() } }
       }

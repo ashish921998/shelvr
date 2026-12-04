@@ -73,5 +73,6 @@ struct TripRevocationView: View {
       }
     } message: { _ in Text(copy("tripShare.revokeBody")) }
     .padding()
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
   }
 }
