@@ -63,7 +63,7 @@ fun DatePlanScreen(city: String, listId: String?, navigator: CityNavigator) {
     var picking by remember { mutableStateOf(false) }
     fun generate(kind: String, firstSpot: DateStart? = null) {
         if (state == DateState.Planning) return
-        val owner = backend.userId.value
+        val owner = backend.userId
         state = DateState.Planning
         scope.launch {
             state = try {
@@ -73,7 +73,7 @@ fun DatePlanScreen(city: String, listId: String?, navigator: CityNavigator) {
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                if (backend.userId.value != owner) return@launch
+                if (backend.userId != owner) return@launch
                 DateState.Picking(failed = !error.isProRequired(), proRequired = error.isProRequired())
             }
         }

@@ -173,7 +173,7 @@ private fun AskSheet(city: String, pins: List<CityPlace>, open: CityVotes?, dism
                         {
                             busy = true
                             message = null
-                            val owner = backend.userId.value
+                            val owner = backend.userId
                             scope.launch {
                                 try {
                                     val token = if (open != null && open.sameSelection(chosen, pins)) {
@@ -182,11 +182,11 @@ private fun AskSheet(city: String, pins: List<CityPlace>, open: CityVotes?, dism
                                         val space = backend.mutate<String>(CityCalls.ensureCitySpace(city))
                                         backend.mutate<String>(CityCalls.createPlanShare(city, space, chosen))
                                     }
-                                    if (backend.userId.value == owner) share = PlanFailure.voteUrl(token)
+                                    if (backend.userId == owner) share = PlanFailure.voteUrl(token)
                                 } catch (error: CancellationException) {
                                     throw error
                                 } catch (error: Exception) {
-                                    if (backend.userId.value == owner) message = if (error.isProRequired()) proRequired else failed
+                                    if (backend.userId == owner) message = if (error.isProRequired()) proRequired else failed
                                 } finally {
                                     busy = false
                                 }

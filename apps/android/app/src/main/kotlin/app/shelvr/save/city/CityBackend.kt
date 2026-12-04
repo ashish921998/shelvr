@@ -6,6 +6,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import app.shelvr.kit.Backend
 import app.shelvr.kit.city.ConvexCall
 import app.shelvr.kit.city.PlanFailure
 import app.shelvr.save.ShelvrApplication
@@ -18,8 +19,9 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.serialization.json.JsonElement
 
-class CityBackend(val client: ConvexClientWithAuth<String>, val userId: StateFlow<String?>) {
+class CityBackend(val client: ConvexClientWithAuth<String>, private val state: StateFlow<Backend.State>) {
     val locale: String get() = Locale.getDefault().toLanguageTag()
+    val userId: String? get() = (state.value as? Backend.State.SignedIn)?.userId
 }
 
 sealed interface Loaded<out T> {
@@ -55,7 +57,7 @@ fun rememberCityBackend(): CityBackend {
 
 fun cityBackend(context: Context): CityBackend {
     val app = context.applicationContext as ShelvrApplication
-    return CityBackend(app.client, app.backend.userId)
+    return CityBackend(app.client, app.backend.state)
 }
 
 @Composable

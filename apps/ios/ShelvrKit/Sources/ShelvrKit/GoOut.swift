@@ -114,12 +114,12 @@ extension Backend {
   public func dateStarts(city: String, listID: String?) -> some AsyncSequence<[DateStart], any Error> {
     var args: [String: ConvexEncodable?] = ["city": city]
     if let listID { args["listId"] = listID }
-    return client.subscribe(to: listID == nil ? "datePlanData:listDateStarts" : "sharedLists:listDateStarts", with: args, yielding: [DateStart].self).values
+    return query(listID == nil ? "datePlanData:listDateStarts" : "sharedLists:listDateStarts", with: args, as: [DateStart].self)
   }
 
   public struct GoOutList: Decodable, Sendable { public let places: [GoOutPlace] }
 
   public func goOutList(_ id: String) -> some AsyncSequence<GoOutList?, any Error> {
-    client.subscribe(to: "sharedLists:getSharedList", with: ["listId": id], yielding: GoOutList?.self).values
+    query("sharedLists:getSharedList", with: ["listId": id], as: GoOutList?.self)
   }
 }
