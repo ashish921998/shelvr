@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { metadata as apple } from "./apple/layout";
 import { metadata as dateNightPlanner } from "./date-night-planner/page";
 import { metadata as layout } from "./layout";
+import { metadata as oracle } from "./oracle/page";
 import Home, { metadata as home } from "./page";
 import { metadata as privacy } from "./privacy/page";
 import { metadata as support } from "./support/page";
@@ -18,8 +19,8 @@ describe("site metadata", () => {
     expect(layout.openGraph).not.toHaveProperty("url");
   });
 
-  it("describes saving places in the homepage search and social title", () => {
-    const title = "Save Places from Reels and TikTok | Shelvr";
+  it("leads the homepage search and social title with the brand, then saving places", () => {
+    const title = "Shelvr: Save Places from Reels & TikTok to a Map";
 
     expect(home.title).toBe(title);
     expect(home.openGraph?.title).toBe(title);
@@ -29,6 +30,7 @@ describe("site metadata", () => {
 
   it.each([
     ["/apple", apple],
+    ["/oracle", oracle],
     ["/waitlist/confirmed", waitlistConfirmed],
   ])("keeps %s out of search results", (_path, metadata) => {
     expect(metadata.robots).toEqual({ index: false, follow: false });
@@ -59,6 +61,19 @@ describe("site metadata", () => {
           name: "Shelvr",
           url: "https://tryshelvr.app/",
           logo: "https://tryshelvr.app/shelvr-mark.svg",
+        },
+        {
+          "@type": "MobileApplication",
+          "@id": "https://tryshelvr.app/#app",
+          name: "Shelvr",
+          url: "https://tryshelvr.app/",
+          description:
+            "Share a reel or TikTok to Shelvr. The places in it land on a map of their city, ready for a date night or a trip.",
+          operatingSystem: "iOS",
+          applicationCategory: "LifestyleApplication",
+          installUrl: "https://apps.apple.com/app/id6798143550",
+          sameAs: ["https://apps.apple.com/app/id6798143550"],
+          publisher: { "@id": "https://tryshelvr.app/#organization" },
         },
       ],
     });

@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.animalsniffer)
 }
 
 java {
@@ -15,6 +16,7 @@ kotlin {
 }
 
 dependencies {
+    signature(libs.gummy.bears.api26) { artifact { type = "signature" } }
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.serialization.json)
     testImplementation(libs.junit)
@@ -26,4 +28,8 @@ sourceSets {
         resources.srcDir(rootProject.file("../ios/TestData"))
         resources.srcDir(rootProject.file("../ios/ShelvrKit/Tests/ShelvrKitTests/Fixtures"))
     }
+}
+
+animalsniffer {
+    sourceSets = listOf(project.sourceSets.main.get())
 }
