@@ -18,12 +18,13 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.core.net.toUri
+import app.shelvr.kit.city.EntryStack
 import app.shelvr.kit.city.PlanLink
 import kotlinx.serialization.json.Json
 
-private val stackSaver = Saver<List<CityRoute>, String>(
+private val stackSaver = Saver<EntryStack<CityRoute>, String>(
     save = { Json.encodeToString(it) },
-    restore = { Json.decodeFromString<List<CityRoute>>(it) },
+    restore = { Json.decodeFromString<EntryStack<CityRoute>>(it) },
 )
 
 class CityNavigator(private val push: (CityRoute) -> Unit, private val replace: (CityRoute) -> Unit, val back: () -> Unit) {
@@ -38,25 +39,33 @@ class CityNavigator(private val push: (CityRoute) -> Unit, private val replace: 
 
 @Composable
 fun CityFlow(start: CityRoute, onExit: () -> Unit, openOther: (String) -> Unit = {}) {
-    var stack by rememberSaveable(stateSaver = stackSaver) { mutableStateOf(listOf(start)) }
-    val navigator = CityNavigator(
-        push = { stack = stack + it },
-        replace = { stack = stack.dropLast(1) + it },
-        back = { if (stack.size > 1) stack = stack.dropLast(1) else onExit() },
+    var stack by rememberSaveable(stateSaver = stackSaver) { mutableStateOf(EntryStack.start(start)) }
+    fun navigator(entry: Long) = CityNavigator(
+        push = { route -> stack.push(entry, route)?.let { stack = it } },
+        replace = { route -> stack.replace(entry, route)?.let { stack = it } },
+        back = {
+            val popped = stack.pop(entry)
+            when {
+                popped == null -> Unit
+                popped.entries.isEmpty() -> onExit()
+                else -> stack = popped
+            }
+        },
     )
-    BackHandler(onBack = navigator.back)
+    BackHandler { navigator(stack.top.id).back() }
     AnimatedContent(
         targetState = stack,
         transitionSpec = {
-            val forward = targetState.size >= initialState.size
+            val forward = targetState.entries.size >= initialState.entries.size
             val sign = if (forward) 1 else -1
             (slideInHorizontally(tween(300)) { sign * it / 4 } + fadeIn(tween(300)))
                 .togetherWith(slideOutHorizontally(tween(300)) { -sign * it / 4 } + fadeOut(tween(200)))
         },
-        contentKey = { it.size to it.last() },
+        contentKey = { it.top.id },
         label = "city",
     ) { current ->
-        CityDestination(current.last(), navigator, openOther)
+        val entry = current.top
+        CityDestination(entry.route, navigator(entry.id), openOther)
     }
 }
 
