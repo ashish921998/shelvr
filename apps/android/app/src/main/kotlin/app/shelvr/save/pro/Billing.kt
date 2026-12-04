@@ -113,7 +113,7 @@ class PaywallOffer(
             ) { annual ->
                 val currency = annual.currencyCode ?: return@build null
                 val zero = NumberFormat.getCurrencyInstance(locale).apply { this.currency = Currency.getInstance(currency) }.format(0)
-                context.getString(R.string.paywall_trial_offer, zero, annual.formattedPrice)
+                context.getString(R.string.billing_paywall_trial_offer, zero, annual.formattedPrice)
             }
             return PaywallOffer(current, variables, trialEligible)
         }

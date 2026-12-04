@@ -40,24 +40,24 @@ fun ProSection(pro: ProViewModel = viewModel(), home: Boolean = true) {
         ) {
             Column(Modifier.padding(16.dp)) {
                 Text(planTitle(access), style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("plan_status"))
-                if (access.locked) Text(stringResource(R.string.plan_gate_body), style = MaterialTheme.typography.bodySmall)
+                if (access.locked) Text(stringResource(R.string.billing_plan_gate_body), style = MaterialTheme.typography.bodySmall)
                 FlowRow {
                     if (!access.pro) {
                         TextButton(onClick = { billing = BillingDestination.PAYWALL }, modifier = Modifier.testTag("see_plans")) {
-                            Text(stringResource(R.string.plan_gate_see_plans))
+                            Text(stringResource(R.string.billing_plan_gate_see_plans))
                         }
                     }
                     TextButton(onClick = { billing = BillingDestination.RESTORE }, modifier = Modifier.testTag("restore")) {
-                        Text(stringResource(R.string.pro_restore))
+                        Text(stringResource(R.string.billing_pro_restore))
                     }
                     if (access.pro) {
                         TextButton(onClick = { billing = BillingDestination.MANAGE }, modifier = Modifier.testTag("manage")) {
-                            Text(stringResource(R.string.pro_manage))
+                            Text(stringResource(R.string.billing_pro_manage))
                         }
                     }
                     if (!access.loading) {
                         TextButton(onClick = { photo = true }, modifier = Modifier.testTag("save_photo")) {
-                            Text(stringResource(R.string.item_photo))
+                            Text(stringResource(R.string.billing_item_photo))
                         }
                     }
                 }
@@ -73,13 +73,13 @@ private fun planTitle(access: PlanAccess): String {
     val plan = access.plan
     val allowance = access.allowance
     return when {
-        access.loading -> stringResource(R.string.pro_checking)
-        access.pro && plan?.status == "lifetime" -> stringResource(R.string.pro_lifetime)
-        access.pro && plan?.status == "trialing" -> stringResource(R.string.pro_trial)
+        access.loading -> stringResource(R.string.billing_pro_checking)
+        access.pro && plan?.status == "lifetime" -> stringResource(R.string.billing_pro_lifetime)
+        access.pro && plan?.status == "trialing" -> stringResource(R.string.billing_pro_trial)
         access.pro -> "Shelvr Pro"
-        allowance != null && allowance.left > 0 -> pluralStringResource(R.plurals.free_plan_left_title, allowance.left, allowance.left)
-        allowance != null -> stringResource(R.string.free_plan_used_title, allowance.limit)
-        plan?.status == "lapsed" -> stringResource(R.string.pro_lapsed)
-        else -> stringResource(R.string.plan_gate_title)
+        allowance != null && allowance.left > 0 -> pluralStringResource(R.plurals.billing_free_plan_left_title, allowance.left, allowance.left)
+        allowance != null -> stringResource(R.string.billing_free_plan_used_title, allowance.limit)
+        plan?.status == "lapsed" -> stringResource(R.string.billing_pro_lapsed)
+        else -> stringResource(R.string.billing_plan_gate_title)
     }
 }

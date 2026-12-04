@@ -65,7 +65,7 @@ object TrialReminders {
     private fun ensureChannel(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, context.getString(R.string.notifications_trial_channel), NotificationManager.IMPORTANCE_DEFAULT),
+            NotificationChannel(CHANNEL_ID, context.getString(R.string.billing_notifications_trial_channel), NotificationManager.IMPORTANCE_DEFAULT),
         )
     }
 
@@ -75,14 +75,14 @@ object TrialReminders {
         ensureChannel(context)
         val (title, body) = when (kind) {
             TrialNotification.Kind.ENDING ->
-                context.resources.getQuantityString(R.plurals.notifications_trial_ending_title, 2, 2) to
-                    context.getString(R.string.notifications_trial_ending_body)
+                context.resources.getQuantityString(R.plurals.billing_notifications_trial_ending_title, 2, 2) to
+                    context.getString(R.string.billing_notifications_trial_ending_body)
             TrialNotification.Kind.LAST_DAY ->
-                context.getString(R.string.notifications_trial_last_day_title) to context.getString(R.string.notifications_trial_last_day_body)
+                context.getString(R.string.billing_notifications_trial_last_day_title) to context.getString(R.string.billing_notifications_trial_last_day_body)
             TrialNotification.Kind.DAY_ONE ->
-                context.getString(R.string.notifications_trial_first_day_title) to context.getString(R.string.notifications_trial_first_day_body)
+                context.getString(R.string.billing_notifications_trial_first_day_title) to context.getString(R.string.billing_notifications_trial_first_day_body)
             TrialNotification.Kind.DAY_THREE ->
-                context.getString(R.string.notifications_trial_third_day_title) to context.getString(R.string.notifications_trial_third_day_body)
+                context.getString(R.string.billing_notifications_trial_third_day_title) to context.getString(R.string.billing_notifications_trial_third_day_body)
         }
         val open = Intent(context, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
@@ -181,20 +181,20 @@ fun TrialReminderObserver(pro: ProViewModel, home: Boolean) {
                 primer = false
                 Pro.capture("trial_reminder_primer", mapOf("outcome" to "declined"))
             },
-            title = { Text(stringResource(R.string.notifications_trial_primer_title)) },
-            text = { Text(stringResource(R.string.notifications_trial_primer_body)) },
+            title = { Text(stringResource(R.string.billing_notifications_trial_primer_title)) },
+            text = { Text(stringResource(R.string.billing_notifications_trial_primer_body)) },
             confirmButton = {
                 TextButton(onClick = {
                     primer = false
                     Pro.capture("trial_reminder_primer", mapOf("outcome" to "accepted"))
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                }) { Text(stringResource(R.string.notifications_trial_primer_allow)) }
+                }) { Text(stringResource(R.string.billing_notifications_trial_primer_allow)) }
             },
             dismissButton = {
                 TextButton(onClick = {
                     primer = false
                     Pro.capture("trial_reminder_primer", mapOf("outcome" to "declined"))
-                }) { Text(stringResource(R.string.common_not_now)) }
+                }) { Text(stringResource(R.string.billing_common_not_now)) }
             },
         )
     }

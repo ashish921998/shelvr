@@ -142,11 +142,11 @@ class ConvexPhotoSaveBackend(private val client: ConvexClientWithAuth<String>) :
 }
 
 fun SaveFailure.photoMessage(): Int = when (this) {
-    SaveFailure.PRO_REQUIRED -> R.string.free_plan_photos_need_pro
-    SaveFailure.PHOTO_LIMIT -> R.string.errors_photo_limit
-    SaveFailure.PHOTO_TOO_LARGE -> R.string.errors_photo_too_large
-    SaveFailure.PHOTO_EMPTY -> R.string.errors_photo_empty
-    SaveFailure.OTHER -> R.string.errors_save_photo
+    SaveFailure.PRO_REQUIRED -> R.string.billing_free_plan_photos_need_pro
+    SaveFailure.PHOTO_LIMIT -> R.string.billing_errors_photo_limit
+    SaveFailure.PHOTO_TOO_LARGE -> R.string.billing_errors_photo_too_large
+    SaveFailure.PHOTO_EMPTY -> R.string.billing_errors_photo_empty
+    SaveFailure.OTHER -> R.string.billing_errors_save_photo
 }
 
 private fun readPhoto(context: Context, uri: Uri): ByteArray =
@@ -213,18 +213,18 @@ fun PhotoSaveScreen(pro: ProViewModel, onDone: () -> Unit) {
         Surface(Modifier.fillMaxSize().testTag("photo_save"), color = MaterialTheme.colorScheme.background) {
             Column(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp)) {
                 Row {
-                    TextButton(onClick = { request?.cancel(); onDone() }) { Text(stringResource(R.string.common_close)) }
+                    TextButton(onClick = { request?.cancel(); onDone() }) { Text(stringResource(R.string.billing_common_close)) }
                     Spacer(Modifier.weight(1f))
                     TextButton(onClick = ::save, enabled = selection != null && request == null, modifier = Modifier.testTag("photo_save_button")) {
-                        Text(stringResource(R.string.common_save))
+                        Text(stringResource(R.string.billing_common_save))
                     }
                 }
-                Text(stringResource(R.string.item_photo), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(vertical = 16.dp))
+                Text(stringResource(R.string.billing_item_photo), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(vertical = 16.dp))
                 OutlinedButton(
                     onClick = { picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) },
                     enabled = request == null,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("photo_pick"),
-                ) { Text((if (selection == null) "" else "✓ ") + stringResource(R.string.item_photo)) }
+                ) { Text((if (selection == null) "" else "✓ ") + stringResource(R.string.billing_item_photo)) }
                 if (request != null) {
                     Spacer(Modifier.padding(12.dp))
                     CircularProgressIndicator()
@@ -233,8 +233,8 @@ fun PhotoSaveScreen(pro: ProViewModel, onDone: () -> Unit) {
                     Spacer(Modifier.padding(12.dp))
                     Text(stringResource(current.photoMessage()), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("photo_failure"))
                     if (current == SaveFailure.PRO_REQUIRED) {
-                        Text(stringResource(R.string.free_plan_photos_body), style = MaterialTheme.typography.bodyMedium)
-                        Button(onClick = ::offerPlans) { Text(stringResource(R.string.free_plan_see_plans)) }
+                        Text(stringResource(R.string.billing_free_plan_photos_body), style = MaterialTheme.typography.bodyMedium)
+                        Button(onClick = ::offerPlans) { Text(stringResource(R.string.billing_free_plan_see_plans)) }
                     }
                 }
             }

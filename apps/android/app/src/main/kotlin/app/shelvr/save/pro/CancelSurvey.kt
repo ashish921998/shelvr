@@ -153,8 +153,8 @@ fun CancelSurveyCard(pro: ProViewModel, home: Boolean) {
         modifier = Modifier.fillMaxWidth().testTag("cancel_survey"),
     ) {
         Column(Modifier.padding(16.dp)) {
-            Text(stringResource(R.string.cancel_survey_title), style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(R.string.cancel_survey_body), style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.billing_cancel_survey_title), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.billing_cancel_survey_body), style = MaterialTheme.typography.bodySmall)
             for (response in CancelSurveyResponse.entries) {
                 TextButton(
                     enabled = claimed,
@@ -170,15 +170,15 @@ fun CancelSurveyCard(pro: ProViewModel, home: Boolean) {
                     },
                 ) { Text(stringResource(response.label())) }
             }
-            if (error) Text(stringResource(R.string.errors_retry_soon), style = MaterialTheme.typography.bodySmall)
+            if (error) Text(stringResource(R.string.billing_errors_retry_soon), style = MaterialTheme.typography.bodySmall)
         }
     }
 }
 
 private fun CancelSurveyResponse.label(): Int = when (this) {
-    CancelSurveyResponse.TOO_EXPENSIVE -> R.string.cancel_survey_too_expensive
-    CancelSurveyResponse.NOT_USEFUL_ENOUGH -> R.string.cancel_survey_not_useful
-    CancelSurveyResponse.MISSING_FEATURE -> R.string.cancel_survey_missing_feature
-    CancelSurveyResponse.OTHER -> R.string.cancel_survey_other
-    CancelSurveyResponse.SKIPPED -> R.string.cancel_survey_skip
+    CancelSurveyResponse.TOO_EXPENSIVE -> R.string.billing_cancel_survey_too_expensive
+    CancelSurveyResponse.NOT_USEFUL_ENOUGH -> R.string.billing_cancel_survey_not_useful
+    CancelSurveyResponse.MISSING_FEATURE -> R.string.billing_cancel_survey_missing_feature
+    CancelSurveyResponse.OTHER -> R.string.billing_cancel_survey_other
+    CancelSurveyResponse.SKIPPED -> R.string.billing_cancel_survey_skip
 }

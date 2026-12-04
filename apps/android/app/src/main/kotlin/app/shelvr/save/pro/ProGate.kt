@@ -56,8 +56,8 @@ fun ProGateHost(gate: ProGate, pro: ProViewModel) {
     if (failed) {
         AlertDialog(
             onDismissRequest = gate::acknowledgeFailure,
-            confirmButton = { TextButton(onClick = gate::acknowledgeFailure) { Text(stringResource(R.string.common_close)) } },
-            title = { Text(stringResource(R.string.errors_try_again)) },
+            confirmButton = { TextButton(onClick = gate::acknowledgeFailure) { Text(stringResource(R.string.billing_common_close)) } },
+            title = { Text(stringResource(R.string.billing_errors_try_again)) },
         )
     }
 }
@@ -72,8 +72,8 @@ fun ProActionGate(placement: String, pro: ProViewModel) {
             gate.askToPurchase()
         }
     }
-    GateMessage(stringResource(R.string.pro_unlock_shelvr), null, "pro_action_gate") {
-        Button(onClick = { gate.askToPurchase() }) { Text(stringResource(R.string.plan_gate_see_plans)) }
+    GateMessage(stringResource(R.string.billing_pro_unlock_shelvr), null, "pro_action_gate") {
+        Button(onClick = { gate.askToPurchase() }) { Text(stringResource(R.string.billing_plan_gate_see_plans)) }
     }
     ProGateHost(gate, pro)
 }
@@ -81,13 +81,13 @@ fun ProActionGate(placement: String, pro: ProViewModel) {
 @Composable
 fun PlanGate(pro: ProViewModel, extra: @Composable () -> Unit = {}) {
     var sheet by remember { mutableStateOf<BillingDestination?>(null) }
-    GateMessage(stringResource(R.string.plan_gate_title), stringResource(R.string.plan_gate_body), "plan_gate") {
+    GateMessage(stringResource(R.string.billing_plan_gate_title), stringResource(R.string.billing_plan_gate_body), "plan_gate") {
         Button(
             onClick = { sheet = BillingDestination.PAYWALL },
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("plan_gate_see_plans"),
-        ) { Text(stringResource(R.string.plan_gate_see_plans)) }
+        ) { Text(stringResource(R.string.billing_plan_gate_see_plans)) }
         TextButton(onClick = { sheet = BillingDestination.RESTORE }, modifier = Modifier.testTag("plan_gate_restore")) {
-            Text(stringResource(R.string.pro_restore))
+            Text(stringResource(R.string.billing_pro_restore))
         }
         extra()
     }
