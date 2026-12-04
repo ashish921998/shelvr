@@ -123,7 +123,7 @@ lists the skipped sources and notes the `eas.json` and `.easignore` cases.
 
 Do not predict what moves the fingerprint; run the comparison.
 `pnpm run verify:fingerprint origin/main HEAD` prints `unchanged` or `CHANGED`
-for each platform, and every source that moved. It checks the production
+for Android, and every source that moved. It checks the production
 variant unless `APP_VARIANT` is set, as CI does, and its header line names the
 variant. A change that moves only the development or preview hash reads
 `unchanged` there, so put `APP_VARIANT=preview` or `APP_VARIANT=development` in

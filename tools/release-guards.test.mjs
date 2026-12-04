@@ -58,6 +58,16 @@ test("rejects Secret-visibility fingerprint inputs omitted by env:pull", () => {
   }
 });
 
+for (const name of Object.keys(validEnv)) {
+  test(`rejects unavailable ${name} even when the runner has a value`, () => {
+    const values = { ...validEnv };
+    delete values[name];
+    const result = validateEnv(values);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, new RegExp(name));
+  });
+}
+
 test("rejects incorrect values without logging their contents", () => {
   for (const [name, value] of [
     ["EXPO_PUBLIC_CONVEX_URL", "https://example.com"],
