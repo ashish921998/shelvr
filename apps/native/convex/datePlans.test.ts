@@ -15,7 +15,13 @@ import {
 type Save = {
   title: string;
   places: string[];
-  pins?: { name: string; lat: number; lng: number; category?: string }[];
+  pins?: {
+    name: string;
+    lat: number;
+    lng: number;
+    category?: string;
+    appleId?: string;
+  }[];
   tags?: string[];
 };
 
@@ -485,6 +491,22 @@ describe("makeDatePlan", () => {
       kind: "lowkey",
     });
     expect(result.stops).toMatchObject([{ name: "Fábrica", slot: "first" }]);
+  });
+
+  it("lists one venue pinned under two names once as a first spot", async () => {
+    const coffee: Save = {
+      title: "Best flat white",
+      places: ["Fábrica"],
+      pins: [
+        { name: "Fábrica", ...CHIADO, appleId: "I1" },
+        { name: "Fábrica, Chiado", ...CHIADO, appleId: "I1" },
+      ],
+      tags: ["coffee"],
+    };
+    const { t } = await setup([coffee]);
+    expect(
+      await t.query(api.datePlanData.listDateStarts, { city: "Lisbon" }),
+    ).toEqual([{ name: "Fábrica", ...CHIADO, appleId: "I1" }]);
   });
 
   it("never plans from another account's saves", async () => {
