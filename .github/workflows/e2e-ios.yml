@@ -21,6 +21,7 @@ on:
     types: [opened, synchronize, reopened, labeled]
     paths:
       - "apps/native/**"
+      - "apps/backend/**"
       - "tools/e2e/**"
       - "pnpm-lock.yaml"
       - "package.json"
@@ -32,6 +33,7 @@ on:
     branches: [main]
     paths:
       - "apps/native/**"
+      - "apps/backend/**"
       - "tools/e2e/**"
       - "pnpm-lock.yaml"
       - "package.json"
@@ -109,7 +111,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Download the local Convex runtime
-        working-directory: apps/native
+        working-directory: apps/backend
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -225,7 +227,7 @@ jobs:
       # The local backend reads its limits from the environment the CLI
       # passes it, so this one allows 10 s.
       - name: Start a local Convex backend
-        working-directory: apps/native
+        working-directory: apps/backend
         env:
           CONVEX_AGENT_MODE: anonymous
           DATABASE_UDF_USER_TIMEOUT_SECONDS: "10"

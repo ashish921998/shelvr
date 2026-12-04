@@ -64,14 +64,14 @@ test("an empty Review section fails", () => {
 });
 
 test("owner files fail until approved; other files do not", () => {
-  const files = ["apps/native/convex/subscriptions.ts"];
+  const files = ["apps/backend/convex/subscriptions.ts"];
   assert.match(evidenceProblems(filled(), files)[0], /\/approve/);
   assert.deepEqual(
     evidenceProblems(filled(), files, [], { approved: true }),
     [],
   );
   assert.deepEqual(
-    evidenceProblems(filled(), ["apps/native/convex/items.ts"]),
+    evidenceProblems(filled(), ["apps/backend/convex/items.ts"]),
     [],
   );
 });
@@ -124,11 +124,12 @@ test("an approval counts only from the owner and only for the commit it names", 
 
 test("the owner paths cover billing, auth, release and CI", () => {
   for (const path of [
-    "apps/native/convex/subscriptions.ts",
-    "apps/native/convex/http.ts",
-    "apps/native/convex/users.ts",
-    "apps/native/convex/auth.config.ts",
-    "apps/native/convex/model/auth.ts",
+    "apps/backend/convex/subscriptions.ts",
+    "apps/backend/convex/http.ts",
+    "apps/backend/convex/users.ts",
+    "apps/backend/convex/auth.config.ts",
+    "apps/backend/convex/model/auth.ts",
+    "apps/backend/convex/model/publicFunctions.ts",
     "apps/native/convex/model/publicFunctions.ts",
     "apps/native/src/lib/entitlement.ts",
     "apps/native/src/lib/revenuecat-sync.ts",
@@ -141,7 +142,7 @@ test("the owner paths cover billing, auth, release and CI", () => {
     "apps/native/src/lib/purchase-before-sign-in.ts",
     "apps/native/src/lib/manage-subscription.ts",
     "apps/native/src/lib/list-gate.ts",
-    "apps/native/convex/freeSaves.ts",
+    "apps/backend/convex/freeSaves.ts",
     "apps/native/eas.json",
     "apps/native/app.config.js",
     "apps/native/released-builds.json",
@@ -158,9 +159,9 @@ test("the owner paths cover billing, auth, release and CI", () => {
     assert.equal(isOwnerFile(path), true, path);
   }
   for (const path of [
-    "apps/native/convex/items.ts",
-    "apps/native/convex/model/authHelpers.ts",
-    "apps/native/convex/subscriptions.test.ts",
+    "apps/backend/convex/items.ts",
+    "apps/backend/convex/model/authHelpers.ts",
+    "apps/backend/convex/subscriptions.test.ts",
     "apps/native/src/lib/entitlement-copy.ts",
     "apps/native/src/lib/paywall-funnel.test.ts",
     "apps/native/src/app/(app)/settings.tsx",
@@ -188,7 +189,7 @@ test("a heading that only starts with the title does not count", () => {
 
 test("a filled-in backend change passes without screenshots", () => {
   assert.deepEqual(
-    evidenceProblems(filled(), ["apps/native/convex/items.ts"]),
+    evidenceProblems(filled(), ["apps/backend/convex/items.ts"]),
     [],
   );
 });
@@ -377,7 +378,7 @@ test("which files count as UI", () => {
     "apps/native/app.config.js",
     "apps/native/modules/progressive-blur/ios/ProgressiveBlurView.swift",
     "apps/native/modules/recent-saves-widget/android/src/main/res/values-fr/strings.xml",
-    "apps/native/convex/model/notificationTranslations.json",
+    "apps/backend/convex/model/notificationTranslations.json",
     "apps/web/src/components/Hero.tsx",
     "apps/ios/Shelvr/SignInView.swift",
     "apps/ios/Shelvr/Assets.xcassets/AppIcon.appiconset/icon.png",
@@ -389,7 +390,7 @@ test("which files count as UI", () => {
     "apps/native/src/locales/message-types.ts",
     "apps/native/assets/fonts/crimson-pro-license.json",
     "apps/native/src/lib/format.ts",
-    "apps/native/convex/items.ts",
+    "apps/backend/convex/items.ts",
     ".github/workflows/ci.yml",
     "apps/ios/ShelvrKit/Sources/ShelvrKit/Copy.swift",
   ]) {

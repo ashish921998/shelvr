@@ -22,7 +22,7 @@ async function load(t: T, itemId: Id<"items">) {
   return item;
 }
 
-//   pnpm --filter native-app exec vitest run convex/finalizeItem.grid.test.ts -u
+//   pnpm --filter backend exec vitest run convex/finalizeItem.grid.test.ts -u
 // The path must come before -u, which would otherwise take it as its value and
 // update every snapshot in the repo.
 it("settles every grid scenario as recorded", async () => {

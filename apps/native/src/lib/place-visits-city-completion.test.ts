@@ -4,12 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { cityPins } from "@/lib/city-pins";
 import { cityProgress, visitedPinIds } from "@/lib/city-progress";
-import { api } from "./_generated/api";
-import type { Id } from "./_generated/dataModel";
-import { MAX_STORED_CONTENT_CHARS } from "./model/pageReadCore";
-import { placeKey } from "./model/plan";
-import { buildSearchText } from "./model/searchText";
-import { newConvexTest, signedInUser } from "./test.setup";
+import { api } from "@convex/_generated/api";
+import type { Id } from "@convex/_generated/dataModel";
+import { MAX_STORED_CONTENT_CHARS } from "@convex/model/pageReadCore";
+import { placeKey } from "@convex/model/plan";
+import { buildSearchText } from "@convex/model/searchText";
+import { newConvexTest, signedInUser } from "@convex/test.setup";
 
 const TIGRE = { name: "Tigre", lat: 38.71, lng: -9.14 };
 const BLEND = { name: "Blend", lat: 38.72, lng: -9.15 };

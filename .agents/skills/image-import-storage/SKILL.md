@@ -42,25 +42,25 @@ Last confirmed to describe the code at **869a3a76**. Move this commit forward on
 after you have checked that every action below still matches its function at the new
 commit.
 
-| Model action   | Code                                                                      |
-| -------------- | ------------------------------------------------------------------------- |
-| `Begin`        | `beginImageImportForUser`, `apps/native/convex/items.ts`                  |
-| `Claim`        | `claimImageUpload`, `items.ts`                                            |
-| `Store`        | `ctx.storage.store` in `receiveImageUpload`, `apps/native/convex/http.ts` |
-| `Finish`       | `finishImageUpload` with a `storageId`, `items.ts`                        |
-| `Abort`        | the `finally` call to `finishImageUpload` with no `storageId`, `http.ts`  |
-| `Attach`       | `attachImageUploadForUser`, `items.ts`                                    |
-| `Finalize`     | `finalizeImageImportForUser`, `items.ts`                                  |
-| `DeleteItem`   | `deleteItem`, `items.ts`                                                  |
-| `StaleCleanup` | `cleanupStaleImageImports`, `items.ts`                                    |
-| `OrphanSweep`  | `cleanupOrphanStorage`, `items.ts`                                        |
-| `Unreferenced` | `isStorageUnreferenced`, `items.ts`                                       |
-| `Delete`       | `safeDeleteStorage`, `apps/native/convex/model/storage.ts`                |
+| Model action   | Code                                                                       |
+| -------------- | -------------------------------------------------------------------------- |
+| `Begin`        | `beginImageImportForUser`, `apps/backend/convex/items.ts`                  |
+| `Claim`        | `claimImageUpload`, `items.ts`                                             |
+| `Store`        | `ctx.storage.store` in `receiveImageUpload`, `apps/backend/convex/http.ts` |
+| `Finish`       | `finishImageUpload` with a `storageId`, `items.ts`                         |
+| `Abort`        | the `finally` call to `finishImageUpload` with no `storageId`, `http.ts`   |
+| `Attach`       | `attachImageUploadForUser`, `items.ts`                                     |
+| `Finalize`     | `finalizeImageImportForUser`, `items.ts`                                   |
+| `DeleteItem`   | `deleteItem`, `items.ts`                                                   |
+| `StaleCleanup` | `cleanupStaleImageImports`, `items.ts`                                     |
+| `OrphanSweep`  | `cleanupOrphanStorage`, `items.ts`                                         |
+| `Unreferenced` | `isStorageUnreferenced`, `items.ts`                                        |
+| `Delete`       | `safeDeleteStorage`, `apps/backend/convex/model/storage.ts`                |
 
 To see whether covered code moved since the sync commit:
 
 ```bash
-git log --oneline 869a3a76..HEAD -- apps/native/convex/items.ts apps/native/convex/http.ts apps/native/convex/model/storage.ts apps/native/convex/crons.ts
+git log --oneline 869a3a76..HEAD -- apps/backend/convex/items.ts apps/backend/convex/http.ts apps/backend/convex/model/storage.ts apps/backend/convex/crons.ts
 ```
 
 Then read the diff of each listed function, not just the commit messages.

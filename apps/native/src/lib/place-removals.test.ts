@@ -1,14 +1,14 @@
 // @vitest-environment edge-runtime
 import { describe, expect, it, vi } from "vitest";
-import { enrichItems } from "./items";
-import { cityPins } from "../src/lib/city-pins";
-import { api, internal } from "./_generated/api";
-import { newConvexTest, signedInUser } from "./test.setup";
-import { visibleSave, type Removal } from "./model/placeRemovals";
-import { rateLimiter } from "./model/rateLimiter";
-import { toPlanSource } from "./tripData";
-import { keepSuggestion } from "./model/tripSuggest";
-import { keepDateSuggestion } from "./model/dateRank";
+import { enrichItems } from "@convex/items";
+import { cityPins } from "@/lib/city-pins";
+import { api, internal } from "@convex/_generated/api";
+import { newConvexTest, signedInUser } from "@convex/test.setup";
+import { visibleSave, type Removal } from "@convex/model/placeRemovals";
+import { rateLimiter } from "@convex/model/rateLimiter";
+import { toPlanSource } from "@convex/tripData";
+import { keepSuggestion } from "@convex/model/tripSuggest";
+import { keepDateSuggestion } from "@convex/model/dateRank";
 
 async function setup(pro = true) {
   const backend = newConvexTest();
