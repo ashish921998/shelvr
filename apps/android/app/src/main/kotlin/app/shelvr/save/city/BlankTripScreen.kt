@@ -395,7 +395,13 @@ private fun coverData(context: Context, uri: Uri): ByteArray? {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
         val source = ImageDecoder.createSource(context.contentResolver, uri)
         val decoded = runCatching {
-            ImageDecoder.decodeBitmap(source) { decoder, _, _ -> decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE }
+            ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                val scale = 640f / maxOf(info.size.width, info.size.height)
+                if (scale < 1f) {
+                    decoder.setTargetSize((info.size.width * scale).toInt().coerceAtLeast(1), (info.size.height * scale).toInt().coerceAtLeast(1))
+                }
+            }
         }.getOrNull() ?: return null
         return listOf(640, 400, 240).firstNotNullOfOrNull { jpeg(decoded, it) }
     }
