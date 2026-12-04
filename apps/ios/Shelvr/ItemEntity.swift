@@ -90,7 +90,7 @@ extension ItemEntity: Transferable {
     }.exportingCondition { $0.url != nil }
     DataRepresentation(exportedContentType: .image) { (item: ItemEntity) in
       let row = try await item.authorizedSave()
-      guard row.type == "image", let source = (row.imageUrl ?? row.heroImageUrl).flatMap(URL.init(string:)),
+      guard row.type == "image", let source = row.coverURL,
         source.scheme?.lowercased() == "https" else { throw CocoaError(.fileNoSuchFile) }
       let (temporary, response) = try await URLSession.shared.download(from: source)
       defer { try? FileManager.default.removeItem(at: temporary) }

@@ -16,7 +16,6 @@ struct SavedPlacesMap: View {
   @Environment(\.palette) private var palette
   @ScaledMetric(relativeTo: .body) private var searchControlHeight: CGFloat = 44
   @State private var saved: [MapPlace]?
-  @State private var photoPins: [String: URL] = [:]
   @State private var discoverResponse: AreaResponse?
   @State private var catalogResponse: CatalogResponse?
   @State private var failedCatalogRequest: CatalogRequest?
@@ -61,7 +60,7 @@ struct SavedPlacesMap: View {
     let scene = MapScene(saved: saved, discover: discover, visits: visits, filters: filters, catalog: catalog?.places ?? [])
     let personalPlaces = saved ?? []
     let overviewPlaces = scene.visible.filter(\.isSaved)
-    MapCanvas(places: scene.visible, photoPins: photoPins, cameraCommand: cameraCommand, filters: scene.filters, opening: scene.opening,
+    MapCanvas(places: scene.visible, cameraCommand: cameraCommand, filters: scene.filters, opening: scene.opening,
       visited: scene.visited, selectedLabelID: selectedLabelID, copy: copy, topControlsHeight: topControlsHeight,
       bottomControlsHeight: focusedSearch ? 0 : bottomControlsHeight + barHeight, locateFrame: searching ? nil : locateFrame,
       onArea: { updateDiscoverArea($0); viewport = $1 },
@@ -107,24 +106,26 @@ struct SavedPlacesMap: View {
       .sheet(item: $pinSheet) { destination in
         switch destination {
         case .cluster(let places):
-          List(places) { place in Button(place.name) { selectPlace(place) } }
+          PaletteList { ForEach(places) { place in Button(place.name) { selectPlace(place) } } }
             .presentationDetents([.medium, .large])
+            .paletteSheet()
         case .place(let place):
           let places = place.isSaved ? personalPlaces : discover
           let hours = places.first { $0.id == place.id }?.todayHours
           MapPlaceSheet(place: place, todayHours: hours, userCoordinate: location.latestFix?.coordinate, open: open)
+            .environment(\.palette, palette.raised)
         case .list(let city):
           CityListSheet(city: city) { link in
             pinSheet = nil
             push(link)
           }
+          .environment(\.palette, palette.raised)
         }
       }
       .task(id: retry) {
         await subscribe("saved") {
           for try await rows in backend.savedMapPlaces() {
             try Task.checkCancellation()
-            photoPins = MapPlace.photoPins(rows)
             saved = rows
           }
         }
@@ -391,6 +392,7 @@ struct SavedPlacesMap: View {
         }
         .padding(.horizontal, 16).padding(.vertical, 6)
         .background(palette.frame, in: RoundedRectangle(cornerRadius: 16))
+        .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(palette.stroke) }
         .shadow(color: palette.shadow.opacity(0.12), radius: 4, y: 2)
       }
     }
@@ -609,7 +611,10 @@ private extension View {
   @ViewBuilder
   func mapChrome(_ shape: some Shape, palette: HomeChromePalette, solid: Bool = false) -> some View {
     if #available(iOS 26, *), !solid { glassEffect(.regular.interactive(), in: shape) }
-    else { background(palette.frame, in: shape).shadow(color: palette.shadow.opacity(0.20), radius: 3, y: 2) }
+    else {
+      background(palette.frame, in: shape).overlay { if !solid { shape.stroke(palette.stroke) } }
+        .shadow(color: palette.shadow.opacity(0.20), radius: 3, y: 2)
+    }
   }
 }
 

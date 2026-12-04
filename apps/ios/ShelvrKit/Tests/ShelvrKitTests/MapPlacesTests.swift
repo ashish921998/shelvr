@@ -162,20 +162,17 @@ import Testing
   #expect(found.visible == [unkeyed, branches[0]])
 }
 
-@Test func photoPinsUseCoversOnlyForSinglePlaceSaves() throws {
+@Test func placePhotoIsHttpsAndOnlyForSinglePlaceSaves() throws {
   let url = try #require(URL(string: "https://example.com/cover.jpg"))
   let rows = """
     [{"itemId":"single","name":"A","lat":1,"lng":2,"kinds":[],"imageUrl":"\(url)"},
      {"itemId":"list","name":"B","lat":1,"lng":2,"kinds":[],"imageUrl":"\(url)"},
      {"itemId":"list","name":"C","lat":1,"lng":2,"kinds":[]},
-     {"itemId":"list","name":"D","lat":1,"lng":2,"kinds":[]},
      {"itemId":"missing","name":"E","lat":1,"lng":2,"kinds":[]},
-     {"itemId":"invalid","name":"F","lat":1,"lng":2,"kinds":[],"imageUrl":"file:///cover.jpg"}]
+     {"itemId":"plain","name":"F","lat":1,"lng":2,"kinds":[],"imageUrl":"http://example.com/cover.jpg"},
+     {"itemId":"invalid","name":"G","lat":1,"lng":2,"kinds":[],"imageUrl":"file:///cover.jpg"},
+     {"itemId":"hostless","name":"H","lat":1,"lng":2,"kinds":[],"imageUrl":"https:cover.jpg"}]
     """
-  let saved = try JSONDecoder().decode([MapPlace.SavedRow].self, from: Data(rows.utf8)).map(\.place)
-  let discover = MapPlace(source: .discover(placeID: "single", features: []), name: "G", lat: 1, lng: 2,
-    appleId: nil, city: nil, category: nil, cuisine: nil, kinds: [], imageUrl: url.absoluteString)
-  #expect(saved[0].imageUrl == url.absoluteString)
-  #expect(saved[4].imageUrl == nil)
-  #expect(MapPlace.photoPins(saved + [discover]) == [saved[0].id: url])
+  let saved = MapPlace.saved(try JSONDecoder().decode([MapPlace.SavedRow].self, from: Data(rows.utf8)))
+  #expect(saved.map(\.photo) == [url, nil, nil, nil, nil, nil, nil])
 }

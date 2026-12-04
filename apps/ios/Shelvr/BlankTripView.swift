@@ -40,7 +40,7 @@ struct BlankTripView: View {
   }
 
   var body: some View {
-    Form {
+    PaletteForm {
       if stayStage { stayForm } else {
         let selectedCover = cover
         let coverLabel = copy("tripSetup.cover")
@@ -109,16 +109,17 @@ struct BlankTripView: View {
     .onDisappear { request?.cancel() }
     .sheet(isPresented: $choosing) {
       NavigationStack {
-        List(BlankTrip.countryCodes.filter { countryQuery.isEmpty || countryName($0).localizedCaseInsensitiveContains(countryQuery) }
+        PaletteList { ForEach(BlankTrip.countryCodes.filter { countryQuery.isEmpty || countryName($0).localizedCaseInsensitiveContains(countryQuery) }
           .sorted { countryName($0).localizedStandardCompare(countryName($1)) == .orderedAscending }, id: \.self) { code in
           Button {
             if countries.contains(code) { countries.removeAll { $0 == code } }
             else if countries.count < 12 { countries.append(code) }
           } label: { HStack { Text(countryName(code)); Spacer(); if countries.contains(code) { Image(systemName: "checkmark") } } }
-        }
+        } }
         .searchable(text: $countryQuery, prompt: copy("tripSetup.searchCountries"))
         .sheetTitle(copy("tripSetup.countries")).toolbar { Button(copy("common.done")) { choosing = false } }
       }
+      .paletteSheet()
     }
   }
 
@@ -149,7 +150,7 @@ struct BlankTripView: View {
     Button(copy("tripSetup.decideLater")) { submit(nil) }
     Button(copy("common.back")) { stayStage = false }
     .sheet(isPresented: $pickingPin) {
-      TripStayPin(center: savedCenter ?? cityCenter) { place in pickingPin = false; submit(place) }
+      TripStayPin(center: savedCenter ?? cityCenter) { place in pickingPin = false; submit(place) }.paletteSheet()
     }
   }
 
@@ -196,6 +197,7 @@ private struct TripStayPin: View {
   let center: CLLocationCoordinate2D?
   let choose: (TripSearchPlace) -> Void
   @Environment(\.copy) private var copy
+  @Environment(\.palette) private var palette
   @State private var point: CLLocationCoordinate2D?
   var body: some View {
     NavigationStack {
@@ -207,7 +209,7 @@ private struct TripStayPin: View {
       .safeAreaInset(edge: .bottom) {
         Button(copy("tripSetup.usePin")) {
           if let point { choose(.init(name: copy("tripSetup.mapPin"), lat: point.latitude, lng: point.longitude)) }
-        }.disabled(point == nil).buttonStyle(.borderedProminent).padding()
+        }.disabled(point == nil).inkButton(palette).padding()
       }
       .sheetTitle(copy("tripSetup.dropPin"))
     }

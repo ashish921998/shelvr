@@ -4,7 +4,7 @@ import { join, relative, basename } from "node:path";
 
 import { isMainModule } from "./main-module.mjs";
 
-const CONVEX_DIR = "apps/native/convex";
+const CONVEX_DIR = "apps/backend/convex";
 const API_FILE = `${CONVEX_DIR}/_generated/api.d.ts`;
 
 const ENTRY_POINT_EXTENSIONS = [
@@ -111,7 +111,7 @@ function main() {
   }
   console.error(
     "\nRegenerate it and commit the result:\n" +
-      "  pnpm --filter native-app exec convex codegen\n" +
+      "  pnpm --filter backend exec convex codegen\n" +
       "(`convex dev` also rewrites it. Both need Convex credentials, which is why\n" +
       "CI compares the committed file instead of regenerating it.)",
   );

@@ -41,17 +41,14 @@ struct ExploreView: View {
     ScrollView {
       LazyVStack(alignment: .leading, spacing: 22) {
         unplacedToast
-        if page == nil && !failed { SkeletonSaveRows(count: 3, style: .featured(palette)).padding(.horizontal, 20) }
         if page != nil && rows.isEmpty {
           ContentUnavailableView(copy("homePlaces.emptyTitle"), systemImage: "bookmark",
             description: Text(copy("homePlaces.emptyBody")))
         }
-        let recents = Array(rows.filter { !$0.needsReview }.prefix(12))
-        if !recents.isEmpty {
-          section("homePlaces.recentSaves", "/saves", "homePlaces.allSaves") { saveList(recents.prefix(3)) }
-        }
         chips
-        if recents.count > 3 { saveList(recents.dropFirst(3)) }
+        if page == nil && !failed { SkeletonSaveRows(count: 3, style: .card(radius: 28)).padding(.horizontal, 20) }
+        let recents = rows.filter { !$0.needsReview }.prefix(12)
+        if !recents.isEmpty { saveList(recents) }
         if !cities.isEmpty {
           section("homePlaces.cities", "/cities", "homePlaces.cities") {
             carousel(Array(cities.prefix(12))) { city in cityRow(city) }
@@ -114,7 +111,7 @@ struct ExploreView: View {
               if let link = AppLink(chip.path) {
                 NavigationLink(value: link) {
                   HStack(spacing: 8) {
-                    Image(systemName: chip.symbol).foregroundStyle(chip.tint).accessibilityHidden(true)
+                    Image(systemName: chip.symbol).foregroundStyle(palette.icon(chip.tint)).accessibilityHidden(true)
                     Text(copy(chip.title)).font(.subheadline.weight(.semibold)).lineLimit(1)
                   }
                   .padding(.horizontal, 16).frame(minHeight: 44)
@@ -168,8 +165,7 @@ struct ExploreView: View {
       ForEach(saves) { save in
         let link = AppLink.item(save.id, from: "home")
         NavigationLink(value: link) {
-          LibrarySaveRow(save: save, featured: true)
-            .padding(10).frame(maxWidth: .infinity, alignment: .leading).pill(palette, radius: 28)
+          SaveCard(save: save)
         }
       }
     }

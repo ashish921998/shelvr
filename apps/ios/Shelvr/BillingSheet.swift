@@ -79,6 +79,7 @@ struct BillingSheet: View {
         ProgressView()
       }
     }
+    .scrollContentBackground(.visible)
     .interactiveDismissDisabled(confirmation.state == .syncing)
     .onDisappear { capture(paywall?.finish(.cancelled) ?? []) }
     .task(id: attempt) {
