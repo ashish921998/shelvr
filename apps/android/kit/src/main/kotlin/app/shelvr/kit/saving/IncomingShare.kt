@@ -17,7 +17,13 @@ data class IncomingShare(
         ShareAttachment.webLink(trimmed) ?: ShareAttachment.Caption(trimmed)
     }
 
-    fun payloads(): List<InboxPayload> = if (isShare && withinBounds) ShareAttachment.payloads(attachments()) else emptyList()
+    fun payloads(): List<InboxPayload> {
+        if (!isShare || !withinBounds) return emptyList()
+        val links = mutableSetOf<String>()
+        return attachments()
+            .flatMap { ShareAttachment.payloads(listOf(it)) }
+            .filter { it.kind != InboxPayload.Kind.LINK || links.add(it.value) }
+    }
 
     companion object {
         const val SEND = "android.intent.action.SEND"

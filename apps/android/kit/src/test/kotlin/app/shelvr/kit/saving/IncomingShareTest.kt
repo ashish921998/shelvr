@@ -25,6 +25,19 @@ class IncomingShareTest {
         assertEquals(2, payloads.map { it.operationId }.toSet().size)
     }
 
+    @Test fun aMultipleShareKeepsANoteThatSitsBesideALink() {
+        val payloads = share("https://example.com/a", "Standalone note", action = IncomingShare.SEND_MULTIPLE).payloads()
+        assertEquals(listOf(InboxPayload.Kind.LINK, InboxPayload.Kind.NOTE), payloads.map { it.kind })
+        assertEquals(listOf("https://example.com/a", "Standalone note"), payloads.map { it.value })
+    }
+
+    @Test fun aMultipleShareDropsOnlyTheCaptionInsideALinksOwnEntry() {
+        val payloads = share("Dinner spot https://example.com/a", "Standalone note", "https://example.com/a",
+            action = IncomingShare.SEND_MULTIPLE).payloads()
+        assertEquals(listOf(InboxPayload.Kind.LINK, InboxPayload.Kind.NOTE), payloads.map { it.kind })
+        assertEquals(listOf("https://example.com/a", "Standalone note"), payloads.map { it.value })
+    }
+
     @Test fun refusesTheBoundsTheExpoPluginRefuses() {
         assertTrue(share("x", streams = 20, clips = 20).withinBounds)
         assertTrue(share("https://example.com", streams = 21).payloads().isEmpty())
