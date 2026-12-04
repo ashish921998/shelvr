@@ -2,12 +2,13 @@
 
 Goal: replace the Expo client in `apps/native` on iOS with a native SwiftUI app in `apps/ios`;
 the Expo client stays as the Android app. The
-Convex backend in `apps/native/convex` stays as it is. The new app ships as an update to the
+Convex backend in `apps/backend/convex` stays as it is. The new app ships as an update to the
 same App Store app, so every installed user keeps their account, saves and subscription.
 
 Each milestone below is one pull request. It lands on `main` only when its checks pass. The
 Expo app keeps shipping on iOS until the Swift app passes final QA, and stays as the Android app
-after that (decided 2026-12-03), so `apps/native` is not deleted.
+until the Kotlin app replaces it ([Android migration plan](android-migration.md)), so `apps/native`
+is not deleted yet.
 
 ## Fixed decisions
 
@@ -65,7 +66,7 @@ search ranking. Showing partial Discover coverage also remains a follow-up.
 - **Retiring the Expo client on iOS.** The Expo client stays as the Android app, so
   `apps/native/src`, the Expo config, the OTA workflows and the fingerprint tools stay. Once the
   Swift app is live, only the iOS release path for the Expo build stops. A feature that ships
-  in Swift also needs an Expo port for Android. In the same change, drop the `ios` and `all`
+  in Swift is ported to the Kotlin app, not to Expo, which gets fixes only on Android. In the same change, drop the `ios` and `all`
   build options from `release.yml`, narrow its OTA verify and publish to `--platform android`,
   and retire the `production.ios` entry in
   `apps/native/released-builds.json`. Otherwise the first native change that also moves the iOS

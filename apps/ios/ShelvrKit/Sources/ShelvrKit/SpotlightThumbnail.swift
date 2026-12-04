@@ -5,7 +5,7 @@ public struct SpotlightThumbnail: Hashable, Sendable {
   public let url: URL
 
   public init?(_ row: SearchableSave) {
-    guard let source = row.imageUrl ?? row.heroImageUrl, let url = URL(string: source),
+    guard let source = row.coverSource, let url = URL(string: source),
       url.scheme?.lowercased() == "https", url.host != nil else { return nil }
     self.id = row._id
     self.url = url

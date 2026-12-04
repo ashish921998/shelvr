@@ -21,6 +21,7 @@ on:
     types: [opened, synchronize, reopened, labeled]
     paths:
       - "apps/native/**"
+      - "apps/backend/**"
       - "tools/e2e/**"
       - "pnpm-lock.yaml"
       - "package.json"
@@ -32,6 +33,7 @@ on:
     branches: [main]
     paths:
       - "apps/native/**"
+      - "apps/backend/**"
       - "tools/e2e/**"
       - "pnpm-lock.yaml"
       - "package.json"
@@ -109,7 +111,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Download the local Convex runtime
-        working-directory: apps/native
+        working-directory: apps/backend
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -225,7 +227,7 @@ jobs:
       # The local backend reads its limits from the environment the CLI
       # passes it, so this one allows 10 s.
       - name: Start a local Convex backend
-        working-directory: apps/native
+        working-directory: apps/backend
         env:
           CONVEX_AGENT_MODE: anonymous
           DATABASE_UDF_USER_TIMEOUT_SECONDS: "10"
@@ -258,15 +260,18 @@ jobs:
           # The first attempt may time out; the second must succeed.
           npx convex run auth:signIn '{"provider":"anonymous","params":{}}' > /dev/null ||
             npx convex run auth:signIn '{"provider":"anonymous","params":{}}' > /dev/null
-          # The push wrote the local URLs into .env.local, which Metro reads.
-          # The run's Metro gets no other environment from this job, so the
-          # dev sign-in flag and the Development Test Store key (pinned in
-          # app.config.js) go into the same file.
+          # The push wrote the local URLs into this directory's .env.local,
+          # which the app's Metro does not read. The run's Metro gets no other
+          # environment from this job, so the URLs, the dev sign-in flag and
+          # the Development Test Store key (pinned in app.config.js) go into
+          # the app's .env.local.
           {
+            echo "EXPO_PUBLIC_CONVEX_URL=$(sed -n 's/^[A-Z_]*CONVEX_URL=//p' .env.local)"
+            echo "EXPO_PUBLIC_CONVEX_SITE_URL=$(sed -n 's/^[A-Z_]*CONVEX_SITE_URL=//p' .env.local)"
             echo "EXPO_PUBLIC_AUTH_ENABLE_ANONYMOUS=true"
             echo "EXPO_PUBLIC_REVENUECAT_TEST_KEY=test_VOYicTvOGPXCBFMVdHzyxRndiRi"
-          } >> .env.local
-          cat .env.local
+          } >> ../native/.env.local
+          cat ../native/.env.local
 
       # The app opens Metro's bundle URL directly (tests/launch.ts), and the
       # dev launcher gives it 10 s. Build the bundle once beforehand, so the

@@ -64,7 +64,7 @@ struct LibraryItemView: View {
 
   private func detail(_ save: LibrarySave, palette: HomeChromePalette) -> some View {
     let pins = save.placePins ?? []
-    let coverURL = (save.imageUrl ?? save.heroImageUrl).flatMap(URL.init(string:))
+    let coverURL = save.coverURL
     return ScrollView {
       VStack(spacing: 16) {
         if let coverURL {

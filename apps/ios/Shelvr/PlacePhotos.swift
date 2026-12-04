@@ -1,4 +1,3 @@
-import ImageIO
 import MapKit
 import ShelvrKit
 import UIKit
@@ -47,19 +46,11 @@ import UIKit
   }
 
   private nonisolated static func thumbnail(_ url: URL) async throws -> UIImage? {
-    let (data, response) = try await URLSession.shared.data(from: url)
-    guard let response = response as? HTTPURLResponse, (200..<300).contains(response.statusCode),
-      let source = CGImageSourceCreateWithData(data as CFData, nil) else { throw URLError(.badServerResponse) }
-    let options: [CFString: Any] = [
-      kCGImageSourceCreateThumbnailFromImageAlways: true,
-      kCGImageSourceCreateThumbnailWithTransform: true,
-      kCGImageSourceShouldCacheImmediately: true,
-      kCGImageSourceThumbnailMaxPixelSize: 120
-    ]
-    guard let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {
-      throw URLError(.cannotDecodeContentData)
+    switch await SavedThumbnail.fetch(url, pixels: 120, session: .shared) {
+    case .image(let data): return UIImage(data: data)
+    case .retry: throw URLError(.networkConnectionLost)
+    case .unavailable: return nil
     }
-    return UIImage(cgImage: thumbnail)
   }
 
   private nonisolated static func lookAround(_ place: MapPlace) async throws -> UIImage? {

@@ -25,7 +25,7 @@ func resubscribing<P: Publisher, S: Scheduler>(
 }
 
 extension ConvexClient {
-  public func resubscribing<T: Decodable>(
+  func resubscribing<T: Decodable>(
     to name: String, with args: [String: ConvexEncodable?]? = nil, yielding output: T.Type? = nil
   ) -> AnyPublisher<T, any Error> {
     ShelvrKit.resubscribing(firstValueWithin: .seconds(5), on: DispatchQueue.global()) {

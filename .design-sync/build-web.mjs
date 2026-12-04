@@ -321,7 +321,7 @@ execFileSync('pnpm', ['exec', 'tsc', '-p', dtsConfig], { cwd: NATIVE, stdio: 'in
 // them, so props typed through them would collapse to `any`.
 const ALIAS_ROOTS = {
   '@/': join(TYPES, relative(REPO, join(NATIVE, 'src'))),
-  '@convex/': join(TYPES, relative(REPO, join(NATIVE, 'convex'))),
+  '@convex/': join(TYPES, 'apps/backend/convex'),
 };
 const SPEC_RX = /(from\s+|import\s*\(\s*|import\s+)(['"])(@\/|@convex\/)([^'"]+)\2/g;
 const walk = (dir) =>
