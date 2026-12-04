@@ -19,12 +19,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: android-${{ github.ref }}
+  group: android-${{ github.event_name == 'pull_request' && (github.event.action != 'labeled' || github.event.label.name == 'android-soak') && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
     name: Kit tests and builds
+    if: github.event.action != 'labeled' || github.event.label.name == 'android-soak'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -62,7 +63,9 @@ jobs:
     name: Emulator session checks
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: ${{ (github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'android-soak')) && 120 || 45 }}
+    env:
+      OFFLINE_SECONDS: ${{ (github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'android-soak')) && '3900' || '15' }}
     steps:
       - name: Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -92,55 +95,10 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           script: bash apps/android/tools/emulator-checks.sh build/app-debug.apk build/emulator-checks
 
-      - name: Keep the screenshots
+      - name: Keep the screenshots and logs
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: emulator-checks
           path: build/emulator-checks
-          retention-days: 30
-
-  soak:
-    name: Token expiry while offline
-    needs: build
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'android-soak')
-    runs-on: ubuntu-latest
-    timeout-minutes: 120
-    steps:
-      - name: Check out the repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-
-      - name: Download the Debug build
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
-        with:
-          name: shelvr-preview-debug-apk
-          path: build
-
-      - name: Enable KVM
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-
-      - name: Run the checks with 65 minutes offline
-        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
-        env:
-          SOAK_MINUTES: "65"
-        with:
-          api-level: 35
-          target: google_apis
-          arch: x86_64
-          profile: pixel_7
-          disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          script: bash apps/android/tools/emulator-checks.sh build/app-debug.apk build/emulator-soak
-
-      - name: Keep the screenshots
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: emulator-soak
-          path: build/emulator-soak
           retention-days: 30
