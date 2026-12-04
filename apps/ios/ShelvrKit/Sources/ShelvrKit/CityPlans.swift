@@ -111,6 +111,6 @@ extension Backend {
 
   public func cityTrip(_ id: String, sharedOnly: Bool = false) -> some AsyncSequence<CityTrip?, any Error> {
     let query = sharedOnly ? "tripPlannerData:getSharedTripPlan" : "tripPlannerData:getTripPlan"
-    return client.resubscribing(to: query, with: ["tripId": id], yielding: CityTrip?.self).values
+    return self.query(query, with: ["tripId": id], as: CityTrip?.self)
   }
 }
