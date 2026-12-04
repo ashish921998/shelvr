@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="share_success">Saved to Shelvr</string>
+    <string name="share_empty">Nothing to save</string>
+    <string name="share_not_queued">Couldn\'t keep this share. Share it again.</string>
+    <string name="share_single_failure">One item couldn’t be saved.</string>
+    <string name="share_retry_help">You can retry, or keep what saved.</string>
+    <string name="share_long_note_recovery">This note is too long for Shelvr. Copy it to the clipboard and remove it from pending saves.</string>
+    <string name="share_copy_note">Copy and remove note</string>
+    <string name="free_plan_left_body">Go Pro to keep saving places.</string>
+    <string name="common_try_again">Try again</string>
+    <string name="common_delete">Delete</string>
+    <string name="common_close">Close</string>
+    <string name="common_save">Save</string>
+    <string name="capture_article_title">Save a link</string>
+    <string name="capture_link_placeholder">Paste or type a link…</string>
+    <string name="capture_link_hint">A reel, TikTok or page that names places. Shelvr puts them under their city.</string>
+    <string name="errors_not_a_link">That isn\'t a link. Check it and try again.</string>
+    <string name="errors_try_again">Something went wrong. Try again.</string>
+    <string name="recent_saves_label">Recent saves (%1$d)</string>
+</resources>
