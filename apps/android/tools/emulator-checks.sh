@@ -97,6 +97,12 @@ tap() {
 
 launch() { adb shell am start -W -n "$PKG/$ACTIVITY" >/dev/null; }
 
+open_link() { adb shell "am start -W -a android.intent.action.VIEW -p $PKG -d '$1'" >/dev/null; log "opened $1"; }
+
+open_push() { adb shell "am start -W -n $PKG/$ACTIVITY --es url '$1'" >/dev/null; log "opened a push for $1"; }
+
+expect_route() { wait_for destination_route "$1" 30; }
+
 airplane() { adb shell cmd connectivity airplane-mode "$1"; log "airplane mode $1"; }
 
 fresh_subscription() {
@@ -118,11 +124,14 @@ shot 01-sign-in
 
 log "2. anonymous sign-in reads users:getCurrentUser"
 tap sign_in_anonymous
+wait_for map_tab "" 90
+shot 02-map-tab
+tap open_profile
 wait_for live_query "$SIGNED_IN" 90
 wait_for connection "Connected" 60
 ACCOUNT=$(text account_id)
 log "signed in as $ACCOUNT"
-shot 02-signed-in
+shot 02-signed-in-profile
 
 log "3. process death"
 adb shell input keyevent KEYCODE_HOME
@@ -155,18 +164,69 @@ fresh_subscription
 log "a new subscription after the reconnect reads $ACCOUNT"
 shot 05-after-reconnect
 
+log "5. every link shape opens its screen"
+open_link "shelvr-preview:///item/abc"
+expect_route /item/abc
+shot 06-link-item
+adb shell input keyevent KEYCODE_BACK
+wait_for map_tab
+log "back from a link returns to the Map"
+open_link "shelvr-preview://city/New%20York"
+expect_route /city/New%20York
+shot 07-link-city
+open_link "https://tryshelvr.app/l/tok123"
+expect_route /list-invite/tok123
+shot 08-app-link-list-invite
+open_link "https://shelvr-web.vercel.app/l/tok123/"
+expect_route /list-invite/tok123
+open_link "shelvr-preview:///digest/d1?from=push"
+wait_for library_tab
+shot 09-retired-digest-opens-library
+adb shell input keyevent KEYCODE_BACK
+wait_for map_tab
+log "back from the Library returns to the Map"
+open_link "shelvr-preview:///(app)/(tabs)/(spaces)"
+wait_for library_tab
+open_link "shelvr-preview://"
+wait_for map_tab
+open_link "https://tryshelvr.app/auth/callback?code=stale"
+sleep 3
+wait_for map_tab
+log "a stray OAuth callback leaves the Map in place"
+open_push "/trip-plan/abc"
+expect_route /trip-plan/abc
+shot 10-push-trip-plan
+open_push "/digest/d1"
+wait_for library_tab
+tap add_spots
+expect_route /add-spots
+shot 11-add-spots
+adb shell input keyevent KEYCODE_BACK
+wait_for library_tab
+tap tab_toggle
+wait_for map_tab
+tap go_out
+expect_route /go-out
+shot 12-go-out
+adb shell am force-stop "$PKG"
+open_link "shelvr-preview:///item/cold"
+expect_route /item/cold
+shot 13-cold-start-link
+open_link "shelvr-preview:///profile"
+wait_for live_query "$SIGNED_IN" 90
+
 if ((SOAK_MINUTES > 0)); then
-  log "5. token expiry while offline (${SOAK_MINUTES} minutes)"
+  log "6. token expiry while offline (${SOAK_MINUTES} minutes)"
   airplane enable
   wait_for connection "Connecting" 120
   sleep $((SOAK_MINUTES * 60))
-  shot 06-offline-after-expiry
+  shot 14-offline-after-expiry
   airplane disable
   wait_for connection "Connected" 180
   wait_for live_query "$SIGNED_IN" 120
   fresh_subscription
   log "after ${SOAK_MINUTES} minutes offline the subscription reads $ACCOUNT"
-  shot 07-after-offline-expiry
+  shot 15-after-offline-expiry
   adb shell input keyevent KEYCODE_HOME
   sleep 3
   adb shell am kill "$PKG"
@@ -174,7 +234,7 @@ if ((SOAK_MINUTES > 0)); then
   launch
   wait_for live_query "$SIGNED_IN" 90
   log "process death after the expiry reads $(text account_id)"
-  shot 08-after-expiry-and-process-death
+  shot 16-after-expiry-and-process-death
 fi
 
 adb logcat -d >"$OUT/logcat.txt" || true
