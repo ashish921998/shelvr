@@ -18,7 +18,8 @@ import Testing
 @Test(arguments: AccentChoice.allCases)
 func accentTextIsReadableOnTheSurface(choice: AccentChoice) {
   #expect(contrast(choice.tones(dark: false).text, 0xfffdf8) >= 4.5)
-  #expect(contrast(choice.tones(dark: true).text, 0x231e16) >= 4.5)
+  #expect(contrast(choice.tones(dark: true).text, 0x25221d) >= 4.5)
+  #expect(contrast(choice.tones(dark: true).text, 0x2e2a24) >= 4.5)
   #expect(choice.tones(dark: false).fill == choice.tones(dark: true).fill)
 }
 
@@ -43,6 +44,40 @@ func accentTextIsReadableOnTheSurface(choice: AccentChoice) {
   #expect(progress.step == .look)
   #expect(progress.progressValue == OnboardingProgress.progressSteps)
   #expect(OnboardingProgress.stepIDs[.look] == "look")
+}
+
+@Test func theLookPickSurvivesARelaunchAndIsReportedOnce() throws {
+  var progress = OnboardingProgress()
+  progress.enterLook(accent: "classic")
+  let saved = try JSONEncoder().encode(progress)
+  var relaunched = try JSONDecoder().decode(OnboardingProgress.self, from: saved)
+  #expect(relaunched.step == .look)
+  #expect(relaunched.takeLookPick(accent: "coral") == OnboardingProgress.LookPick(accent: "coral", changed: true))
+  let reported = try JSONEncoder().encode(relaunched)
+  var again = try JSONDecoder().decode(OnboardingProgress.self, from: reported)
+  #expect(again.takeLookPick(accent: "coral") == nil)
+  again.back()
+  again.enterLook(accent: "coral")
+  #expect(again.takeLookPick(accent: "blue") == nil)
+}
+
+@Test func reenteringTheLookStepKeepsTheFirstAccent() {
+  var progress = OnboardingProgress()
+  progress.enterLook(accent: "classic")
+  progress.back()
+  progress.enterLook(accent: "pink")
+  #expect(progress.takeLookPick(accent: "pink") == OnboardingProgress.LookPick(accent: "pink", changed: true))
+}
+
+@Test func progressSavedBeforeTheLookStepStillDecodes() throws {
+  var progress = OnboardingProgress()
+  progress.step = .notifications
+  var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(progress)) as? [String: Any])
+  json.removeValue(forKey: "lookStart")
+  json.removeValue(forKey: "lookReported")
+  let decoded = try JSONDecoder().decode(OnboardingProgress.self, from: JSONSerialization.data(withJSONObject: json))
+  #expect(decoded.step == .notifications)
+  #expect(decoded.lookStart == nil)
 }
 
 private func contrast(_ first: UInt32, _ second: UInt32) -> Double {

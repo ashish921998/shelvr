@@ -21,6 +21,13 @@ public struct OnboardingProgress: Codable, Sendable {
   public var city: String?
   public var skippedShare = false
   public var demoOperationID = "link:" + UUID().uuidString
+  public var lookStart: String?
+  public var lookReported: Bool?
+
+  public struct LookPick: Equatable, Sendable {
+    public let accent: String
+    public let changed: Bool
+  }
 
   public init() {}
 
@@ -39,6 +46,18 @@ public struct OnboardingProgress: Codable, Sendable {
     } else if let index = Step.allCases.firstIndex(of: step), index + 1 < Step.allCases.count {
       step = Step.allCases[index + 1]
     }
+  }
+
+  public mutating func enterLook(accent: String) {
+    step = .look
+    if lookReported != true, lookStart == nil { lookStart = accent }
+  }
+
+  public mutating func takeLookPick(accent: String) -> LookPick? {
+    guard lookReported != true, let start = lookStart else { return nil }
+    lookReported = true
+    lookStart = nil
+    return LookPick(accent: accent, changed: accent != start)
   }
 
   public static let progressSteps = Step.allCases.firstIndex(of: .notifications) ?? 0

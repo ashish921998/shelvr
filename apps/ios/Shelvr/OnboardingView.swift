@@ -101,17 +101,14 @@ struct OnboardingForm: View {
   @State private var carousel = 0
   @State private var openerPages = Set<Int>()
   @State private var completion = OnboardingCompletion()
-  @State private var lookStart: String?
 
   init(account: String?, onSignIn: ((WelcomeHandoff.Purpose) -> Void)?, onFinished: @escaping () -> Void = {}) {
     self.account = account
     self.onSignIn = onSignIn
     self.onFinished = onFinished
     let data = UserDefaults.standard.data(forKey: WelcomeHandoff.progressKey(account))
-    let saved = data.flatMap { try? JSONDecoder().decode(OnboardingProgress.self, from: $0) } ?? OnboardingProgress()
-    _progress = State(initialValue: saved)
-    _lookStart = State(initialValue: saved.step == .look
-      ? AccentChoice(stored: UserDefaults.standard.string(forKey: AccentChoice.storageKey)).rawValue : nil)
+    _progress = State(initialValue: data.flatMap { try? JSONDecoder().decode(OnboardingProgress.self, from: $0) }
+      ?? OnboardingProgress())
   }
 
   private var reel: SampleReel? {
@@ -532,8 +529,7 @@ struct OnboardingForm: View {
         if progress.step == .look { reportLook() }
         else if AccentChoice.showsLookStep(flag: Analytics.flag(AccentChoice.lookFlag)) {
           recordCompletion(skipped: skipped)
-          lookStart = AccentChoice(stored: accent).rawValue
-          progress.step = .look
+          progress.enterLook(accent: AccentChoice(stored: accent).rawValue)
           persist()
           return
         }
@@ -543,10 +539,9 @@ struct OnboardingForm: View {
   }
 
   private func reportLook() {
-    guard let start = lookStart else { return }
-    lookStart = nil
-    let picked = AccentChoice(stored: accent).rawValue
-    Analytics.capture("onboarding_look_picked", ["accent": picked, "changed": picked != start])
+    guard let pick = progress.takeLookPick(accent: AccentChoice(stored: accent).rawValue) else { return }
+    persist()
+    Analytics.capture("onboarding_look_picked", ["accent": pick.accent, "changed": pick.changed])
   }
 
   private var goalVariables: [String: String] {
