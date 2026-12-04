@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -12,6 +13,8 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -21,8 +24,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.core.net.toUri
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.viewModel
 import app.shelvr.kit.city.EntryStack
 import app.shelvr.kit.city.PlanLink
+import java.util.UUID
 import kotlinx.serialization.json.Json
 
 private val stackSaver = Saver<EntryStack<CityRoute>, String>(
@@ -56,11 +65,18 @@ fun CityFlow(start: CityRoute, onExit: () -> Unit, openOther: ((String) -> Unit)
         },
     )
     val screens = rememberSaveableStateHolder()
+    val flowKey = rememberSaveable { UUID.randomUUID().toString() }
+    val stores = viewModel<CityStores>(key = "city-flow-$flowKey")
+    val activity = LocalActivity.current
     var kept by remember { mutableStateOf(setOf<Long>()) }
     LaunchedEffect(stack) {
         val live = stack.entries.map { it.id }.toSet()
         (kept - live).forEach(screens::removeState)
         kept = live
+        stores.keepOnly(live)
+    }
+    DisposableEffect(stores) {
+        onDispose { if (activity?.isChangingConfigurations != true) stores.keepOnly(emptySet()) }
     }
     BackHandler { navigator(stack.top.id).back() }
     AnimatedContent(
@@ -75,8 +91,35 @@ fun CityFlow(start: CityRoute, onExit: () -> Unit, openOther: ((String) -> Unit)
         label = "city",
     ) { current ->
         val entry = current.top
-        screens.SaveableStateProvider(entry.id) { CityDestination(entry.route, navigator(entry.id), openOther) }
+        screens.SaveableStateProvider(entry.id) {
+            CompositionLocalProvider(LocalViewModelStoreOwner provides stores.owner(entry.id)) {
+                CityDestination(entry.route, navigator(entry.id), openOther)
+            }
+        }
     }
+}
+
+class CityStores : ViewModel() {
+    private val owners = mutableMapOf<Long, ViewModelStoreOwner>()
+    private val retired = mutableSetOf<Long>()
+
+    fun owner(entry: Long): ViewModelStoreOwner =
+        if (entry in retired) storeOwner() else owners.getOrPut(entry, ::storeOwner)
+
+    fun keepOnly(live: Set<Long>) {
+        val gone = owners.keys - live
+        retired += gone
+        gone.forEach { owners.remove(it)?.viewModelStore?.clear() }
+    }
+
+    private fun storeOwner(): ViewModelStoreOwner {
+        val store = ViewModelStore()
+        return object : ViewModelStoreOwner {
+            override val viewModelStore = store
+        }
+    }
+
+    override fun onCleared() = keepOnly(emptySet())
 }
 
 @Composable

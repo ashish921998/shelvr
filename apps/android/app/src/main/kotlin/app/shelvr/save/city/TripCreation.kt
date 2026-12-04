@@ -3,12 +3,10 @@ package app.shelvr.save.city
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
-import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -47,7 +45,4 @@ class TripCreation : ViewModel() {
 }
 
 @Composable
-fun rememberTripCreation(): TripCreation {
-    val key = rememberSaveable { UUID.randomUUID().toString() }
-    return viewModel(key = "trip-creation-$key")
-}
+fun rememberTripCreation(): TripCreation = viewModel()
