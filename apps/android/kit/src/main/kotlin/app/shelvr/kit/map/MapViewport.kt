@@ -46,13 +46,16 @@ data class MapBounds(val south: Double, val west: Double, val north: Double, val
             }
             val latPad = padMeters / 111_320
             val lngPad = latPad / max(0.01, cos(first.lat * Math.PI / 180))
+            val reach = MAX_LATITUDE - latPad
             return MapBounds(
-                south = max(-85.0, south - latPad),
+                south = south.coerceIn(-reach, reach) - latPad,
                 west = wrap(west - lngPad),
-                north = min(85.0, north + latPad),
+                north = north.coerceIn(-reach, reach) + latPad,
                 east = wrap(east + lngPad),
             )
         }
+
+        private const val MAX_LATITUDE = 85.0
 
         private fun wrap(longitude: Double): Double = ((longitude + 180) % 360 + 360) % 360 - 180
     }

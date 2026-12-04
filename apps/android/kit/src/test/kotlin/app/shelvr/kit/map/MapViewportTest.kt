@@ -37,4 +37,19 @@ class MapViewportTest {
         assertTrue(fiji.west > 179 && fiji.east < -179)
         assertNull(MapBounds.around(emptyList()))
     }
+
+    @Test
+    fun boundsNearThePolesStayInsideTheMapAndSouthOfTheirNorth() {
+        val cases = listOf(
+            listOf(saved("s", -89.9, 0.0, null)),
+            listOf(saved("n", 89.9, 0.0, null)),
+            listOf(saved("s", -90.0, 10.0, null), saved("n", 90.0, 10.0, null)),
+            listOf(saved("edge", 84.999, 0.0, null)),
+        )
+        for (places in cases) {
+            val bounds = requireNotNull(MapBounds.around(places))
+            assertTrue("$bounds", bounds.south < bounds.north)
+            assertTrue("$bounds", bounds.south >= -85.0 && bounds.north <= 85.0)
+        }
+    }
 }
