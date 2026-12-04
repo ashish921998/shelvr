@@ -17,6 +17,7 @@ const PUBLIC_ON_PURPOSE_MODULES = [
   "convex/model/auth.ts",
   "convex/devFixtures.ts",
   "convex/freeSaves.ts",
+  "convex/notifications.ts",
   "convex/passportShares.ts",
   "convex/sharedLists.ts",
   "convex/users.ts",
