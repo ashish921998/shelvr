@@ -267,7 +267,13 @@ const GOOGLE_CAMERAS: (CameraView & { width: number; height: number })[] = [
   { latitude: 35.6812, longitude: 139.7671, zoom: 14.5, ...PHONE },
   { latitude: 64.1466, longitude: -21.9426, zoom: 11.3, ...PHONE },
   { latitude: 0, longitude: 0, zoom: 15, width: 915, height: 412 },
-  { latitude: 51.5072, longitude: -0.1276, zoom: 7.75, width: 600, height: 960 },
+  {
+    latitude: 51.5072,
+    longitude: -0.1276,
+    zoom: 7.75,
+    width: 600,
+    height: 960,
+  },
   { ...LISBON, zoom: 13, width: 0, height: 915 },
 ];
 
