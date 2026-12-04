@@ -11,7 +11,7 @@ export const metadata: Metadata = pageMetadata(
 
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacy Policy" lastUpdated="November 24, 2026">
+    <LegalPage title="Privacy Policy" lastUpdated="December 4, 2026">
       <section>
         <h2 className="font-semibold text-ink text-lg">What Shelvr is</h2>
         <p className="mt-2">
@@ -238,9 +238,8 @@ export default function PrivacyPage() {
           city and start date, and the stops you scheduled for each day, with
           their times, your notes and links to their locations in Apple Maps. It
           does not show your name or the trip’s cover photo, and search engines
-          are asked not to index it. To turn off the link, open the trip, choose
-          “Share trip”, then “Revoke link”. Deleting the trip or your account
-          also turns it off.
+          are asked not to index it. You can revoke the link in the app at any
+          time. Deleting the trip or your account also turns it off.
         </p>
         <p className="mt-2">
           If you share your Shelvr Passport, anyone with the link can see your
