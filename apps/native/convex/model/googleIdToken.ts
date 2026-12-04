@@ -2,7 +2,6 @@ import { createLocalJWKSet, errors, jwtVerify, type JSONWebKeySet } from "jose";
 import { sha256Hex } from "./captureTokens";
 
 const GOOGLE_ISSUERS = ["https://accounts.google.com", "accounts.google.com"];
-const GOOGLE_KEYS_URL = "https://www.googleapis.com/oauth2/v3/certs";
 
 type GoogleIdTokenFailure =
   | "keys_unavailable"
@@ -21,14 +20,6 @@ export class GoogleIdTokenError extends Error {
 }
 
 type GoogleKeySource = () => Promise<JSONWebKeySet>;
-
-const fetchGoogleKeys: GoogleKeySource = async () => {
-  const response = await fetch(GOOGLE_KEYS_URL, {
-    signal: AbortSignal.timeout(5_000),
-  });
-  if (!response.ok) throw new GoogleIdTokenError("keys_unavailable");
-  return (await response.json()) as JSONWebKeySet;
-};
 
 async function loadKeys(keys: GoogleKeySource) {
   try {
@@ -60,12 +51,12 @@ export async function verifyGoogleIdToken({
   idToken,
   nonce,
   audiences,
-  keys = fetchGoogleKeys,
+  keys,
 }: {
   idToken: string;
   nonce: string;
   audiences: string[];
-  keys?: GoogleKeySource;
+  keys: GoogleKeySource;
 }): Promise<{
   sub: string;
   email?: string;

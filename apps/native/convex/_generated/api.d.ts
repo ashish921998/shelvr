@@ -28,6 +28,7 @@ import type * as demo from "../demo.js";
 import type * as devFixtures from "../devFixtures.js";
 import type * as feedback from "../feedback.js";
 import type * as freeSaves from "../freeSaves.js";
+import type * as googleKeys from "../googleKeys.js";
 import type * as health from "../health.js";
 import type * as http from "../http.js";
 import type * as items from "../items.js";
@@ -181,6 +182,7 @@ declare const fullApi: ApiFromModules<{
   devFixtures: typeof devFixtures;
   feedback: typeof feedback;
   freeSaves: typeof freeSaves;
+  googleKeys: typeof googleKeys;
   health: typeof health;
   http: typeof http;
   items: typeof items;

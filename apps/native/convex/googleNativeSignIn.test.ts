@@ -6,6 +6,13 @@ import { api } from "./_generated/api";
 import { sha256Hex } from "./model/captureTokens";
 import { newConvexTest } from "./test.setup";
 
+const safeFetch = vi.hoisted(() => vi.fn());
+
+vi.mock("./model/safeFetch", async (original) => ({
+  ...(await original<typeof import("./model/safeFetch")>()),
+  safeFetch,
+}));
+
 const NONCE = "raw-nonce";
 const SUB = "108012345678901234567";
 const AUDIENCE = "ios-client.apps.googleusercontent.com";
@@ -64,14 +71,17 @@ beforeEach(async () => {
   const jwks = {
     keys: [{ ...(await exportJWK(pair.publicKey)), kid: "google-key" }],
   };
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async (url: unknown) => {
-      if (String(url) !== "https://www.googleapis.com/oauth2/v3/certs")
-        throw new Error("Unexpected fetch");
-      return Response.json(jwks);
-    }),
-  );
+  safeFetch.mockImplementation(async (url: string) => {
+    if (url !== "https://www.googleapis.com/oauth2/v3/certs")
+      throw new Error("Unexpected fetch");
+    return {
+      ok: true,
+      status: 200,
+      finalUrl: url,
+      contentType: "application/json",
+      bytes: new TextEncoder().encode(JSON.stringify(jwks)),
+    };
+  });
   vi.spyOn(console, "log").mockImplementation(() => {});
   vi.spyOn(console, "warn").mockImplementation(() => {});
   const session = await generateKeyPair("RS256", { extractable: true });
@@ -82,7 +92,6 @@ beforeEach(async () => {
 
 afterEach(() => {
   vi.unstubAllEnvs();
-  vi.unstubAllGlobals();
   vi.restoreAllMocks();
   vi.useRealTimers();
 });
@@ -228,6 +237,19 @@ describe("native Sign in with Google", () => {
     const { users, accounts } = await tables(backend);
     expect(users).toHaveLength(0);
     expect(accounts).toHaveLength(0);
+  });
+
+  it("signs nobody in when Google's keys cannot be downloaded", async () => {
+    safeFetch.mockResolvedValue({ ok: false, code: "timeout" });
+    const backend = newConvexTest();
+
+    const result = await signIn(backend, {
+      idToken: await idToken(),
+      nonce: NONCE,
+    });
+
+    expect(result).toEqual({ tokens: null });
+    expect((await tables(backend)).users).toHaveLength(0);
   });
 
   it.each([

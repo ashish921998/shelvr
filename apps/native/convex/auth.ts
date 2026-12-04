@@ -22,6 +22,7 @@ import {
   verifyAppleIdToken,
 } from "./model/appleIdToken";
 import { keepAppleRefreshToken } from "./model/appleTokens";
+import type { JSONWebKeySet } from "jose";
 import { GoogleIdTokenError, verifyGoogleIdToken } from "./model/googleIdToken";
 import { isDevDeployment } from "./model/deployment";
 import { errorName, logEvent } from "./model/log";
@@ -150,7 +151,16 @@ const GoogleNative = ConvexCredentials<DataModel>({
     try {
       if (typeof idToken !== "string" || typeof nonce !== "string")
         throw new GoogleIdTokenError("invalid");
-      const token = await verifyGoogleIdToken({ idToken, nonce, audiences });
+      const token = await verifyGoogleIdToken({
+        idToken,
+        nonce,
+        audiences,
+        keys: async () => {
+          const body = await ctx.runAction(internal.googleKeys.fetchKeys, {});
+          if (body === null) throw new GoogleIdTokenError("keys_unavailable");
+          return JSON.parse(body) as JSONWebKeySet;
+        },
+      });
       const { user } = await createAccount(ctx, {
         provider: "google",
         account: { id: token.sub },
