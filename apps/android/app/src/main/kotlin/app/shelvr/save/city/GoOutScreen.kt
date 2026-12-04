@@ -1,5 +1,6 @@
 package app.shelvr.save.city
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -45,6 +46,7 @@ private data class GoOutList(val places: List<GoOutPlace>)
 fun GoOutScreen(city: String, listId: String?, navigator: CityNavigator) {
     var picking by rememberSaveable { mutableStateOf(false) }
     val title = stringResource(if (picking) R.string.go_out_question else R.string.plan_go_out)
+    BackHandler(enabled = picking) { picking = false }
     CityScaffold(title, { if (picking) picking = false else navigator.back() }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             if (picking) {

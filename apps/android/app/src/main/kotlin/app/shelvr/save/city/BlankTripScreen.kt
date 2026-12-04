@@ -7,6 +7,7 @@ import android.graphics.ImageDecoder
 import android.os.Build
 import android.net.Uri
 import android.util.Base64
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -148,6 +149,7 @@ fun BlankTripScreen(initialCity: String, navigator: CityNavigator) {
         }
     }
     val title = stringResource(if (stayStage) R.string.trip_stay else R.string.trip_setup_title)
+    BackHandler(enabled = stayStage) { stayStage = false }
     CityScaffold(title, { if (stayStage) stayStage = false else navigator.back() }) { padding ->
         if (stayStage) {
             StayStage(city.trim(), countries, busy, message, padding, ::submit)
