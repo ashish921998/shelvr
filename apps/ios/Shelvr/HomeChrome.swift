@@ -106,8 +106,8 @@ struct HomeChromePalette {
       border = Color(rgb: 0x3d382f)
       ink = Color(rgb: 0xf3eee6)
       onInk = Color(rgb: 0x171512)
-      action = primaryText
-      onAction = Color(rgb: 0x1a1408)
+      action = ink
+      onAction = onInk
       stroke = border
       well = foreground.opacity(0.06)
       window = Color(rgb: 0x0c0b09)

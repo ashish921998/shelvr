@@ -41,17 +41,14 @@ struct ExploreView: View {
     ScrollView {
       LazyVStack(alignment: .leading, spacing: 22) {
         unplacedToast
-        if page == nil && !failed { SkeletonSaveRows(count: 3, style: .card(radius: 28)).padding(.horizontal, 20) }
         if page != nil && rows.isEmpty {
           ContentUnavailableView(copy("homePlaces.emptyTitle"), systemImage: "bookmark",
             description: Text(copy("homePlaces.emptyBody")))
         }
-        let recents = Array(rows.filter { !$0.needsReview }.prefix(12))
-        if !recents.isEmpty {
-          section("homePlaces.recentSaves", "/saves", "homePlaces.allSaves") { saveList(recents.prefix(3)) }
-        }
         chips
-        if recents.count > 3 { saveList(recents.dropFirst(3)) }
+        if page == nil && !failed { SkeletonSaveRows(count: 3, style: .card(radius: 28)).padding(.horizontal, 20) }
+        let recents = rows.filter { !$0.needsReview }.prefix(12)
+        if !recents.isEmpty { saveList(recents) }
         if !cities.isEmpty {
           section("homePlaces.cities", "/cities", "homePlaces.cities") {
             carousel(Array(cities.prefix(12))) { city in cityRow(city) }

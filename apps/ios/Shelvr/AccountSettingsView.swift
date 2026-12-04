@@ -15,7 +15,7 @@ struct AccountSettingsView: View {
   @State private var restored = false
 
   var body: some View {
-    List {
+    PaletteList {
       Section {
         SaveReminderPreference()
         if denied, let settings = URL(string: UIApplication.openNotificationSettingsURLString) {
