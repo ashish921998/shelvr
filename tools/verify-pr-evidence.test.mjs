@@ -133,7 +133,6 @@ test("the owner paths cover billing, auth, release and CI", () => {
     "apps/backend/convex/auth.config.ts",
     "apps/backend/convex/model/auth.ts",
     "apps/backend/convex/model/publicFunctions.ts",
-    "apps/native/convex/model/publicFunctions.ts",
     "apps/native/src/lib/entitlement.ts",
     "apps/native/src/lib/revenuecat-sync.ts",
     "apps/native/src/lib/paywall-funnel.ts",

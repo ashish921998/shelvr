@@ -16,7 +16,7 @@ const UI_PATTERNS = [
   /^apps\/native\/modules\//,
   /^apps\/native\/app-intents\//,
   /^apps\/native\/app\.(json|config\.js)$/,
-  /^apps\/(backend|native)\/convex\/model\/notificationTranslations\.json$/,
+  /^apps\/backend\/convex\/model\/notificationTranslations\.json$/,
   /^apps\/web\/src\/.+\.(tsx|jsx|css)$/,
   /^apps\/web\/src\/lib\/motion\.ts$/,
   /^apps\/web\/public\//,
@@ -35,8 +35,8 @@ export function isUiFile(path) {
 export const WAIVER_LABEL = "no-ui-change";
 
 const OWNER_PATTERNS = [
-  /^apps\/(backend|native)\/convex\/(subscriptions|http|auth|auth\.config|users|freeSaves)\.ts$/,
-  /^apps\/(backend|native)\/convex\/model\/(auth|publicFunctions)\.ts$/,
+  /^apps\/backend\/convex\/(subscriptions|http|auth|auth\.config|users|freeSaves)\.ts$/,
+  /^apps\/backend\/convex\/model\/(auth|publicFunctions)\.ts$/,
   /^apps\/native\/src\/lib\/(entitlement|revenuecat-[\w-]+|paywall-[\w-]+|onboarding-paywall|plan-gate|trial-[\w-]+|purchase-[\w-]+|use-restore-purchases|manage-subscription|list-gate)\.ts$/,
   /^apps\/native\/src\/app\/\(app\)\/(paywall|plan-gate)\.tsx$/,
   /^apps\/native\/(eas\.json|app\.json|app\.config\.js|released-builds\.json)$/,
