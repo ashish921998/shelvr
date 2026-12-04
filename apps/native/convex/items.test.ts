@@ -12,6 +12,7 @@ import { rateLimiter } from "./model/rateLimiter";
 import {
   IMPORT_STAGGER_MS,
   LIST_PAGE_MAX,
+  ORPHAN_SWEEP_WINDOW_MS,
   PROCESSING_STALE_MS,
   RECENT_ITEMS_MAX,
   STALE_IMPORT_CUTOFF_MS,
@@ -1084,6 +1085,143 @@ describe("upload abuse controls", () => {
     expect(
       await t.run((ctx) => ctx.db.system.get("_storage", pending)),
     ).not.toBeNull();
+  });
+});
+
+describe("orphan storage sweep window", () => {
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const start = new Date("2026-09-10T12:00:00Z").getTime();
+  const dailyCutoff = start - 2 * STALE_IMPORT_CUTOFF_MS;
+  const windowStart = dailyCutoff - ORPHAN_SWEEP_WINDOW_MS;
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    vi.setSystemTime(start - 40 * DAY_MS);
+  });
+
+  async function storeBlobAt(t: TestCtx, at: number): Promise<Id<"_storage">> {
+    vi.setSystemTime(at);
+    return await storeBlob(t);
+  }
+
+  async function blobExists(t: TestCtx, id: Id<"_storage">): Promise<boolean> {
+    return (await t.run((ctx) => ctx.db.system.get("_storage", id))) !== null;
+  }
+
+  async function sweepJobs(t: TestCtx): Promise<Record<string, unknown>[]> {
+    const jobs = await t.run((ctx) =>
+      ctx.db.system.query("_scheduled_functions").collect(),
+    );
+    return jobs
+      .filter((job) => job.name.includes("cleanupOrphanStorage"))
+      .filter((job) => job.state.kind === "pending")
+      .map((job) => job.args[0] as Record<string, unknown>);
+  }
+
+  it("keeps a blob older than the window on the daily run and removes it on a full run", async () => {
+    const { t, userId } = await as();
+    const ancient = await storeBlobAt(t, start - 30 * DAY_MS);
+    const owned = await storeBlobAt(t, start - 30 * DAY_MS);
+    await t.run(async (ctx) => {
+      await ctx.db.insert("items", {
+        userId,
+        type: "image",
+        tags: [],
+        searchText: "",
+        status: "ready",
+        storageId: owned,
+      });
+    });
+    const pastWindow = await storeBlobAt(t, windowStart - 60 * 1000);
+    const edge = await storeBlobAt(t, windowStart + 60 * 1000);
+    const recent = await storeBlobAt(t, start - 3 * DAY_MS);
+    const young = await storeBlobAt(t, start - DAY_MS);
+    vi.setSystemTime(start);
+
+    await t.mutation(internal.items.cleanupOrphanStorage, {});
+    expect(await blobExists(t, edge)).toBe(false);
+    expect(await blobExists(t, recent)).toBe(false);
+    expect(await blobExists(t, pastWindow)).toBe(true);
+    expect(await blobExists(t, ancient)).toBe(true);
+    expect(await blobExists(t, young)).toBe(true);
+
+    await t.mutation(internal.items.cleanupOrphanStorage, {
+      from: start - 20 * DAY_MS,
+    });
+    expect(await blobExists(t, pastWindow)).toBe(false);
+    expect(await blobExists(t, ancient)).toBe(true);
+
+    await t.mutation(internal.items.cleanupOrphanStorage, { full: true });
+    expect(await blobExists(t, ancient)).toBe(false);
+    expect(await blobExists(t, owned)).toBe(true);
+    expect(await blobExists(t, young)).toBe(true);
+    expect(await sweepJobs(t)).toEqual([]);
+  });
+
+  it("finishes a legacy continuation over its old unbounded range", async () => {
+    const { t } = await as();
+    const first = await storeBlobAt(t, start - 30 * DAY_MS);
+    const second = await storeBlobAt(t, start - 29 * DAY_MS);
+    const third = await storeBlobAt(t, start - 28 * DAY_MS);
+    vi.setSystemTime(start);
+    const legacy = await t.run((ctx) =>
+      ctx.db.system
+        .query("_storage")
+        .withIndex("by_creation_time", (q) =>
+          q.lt("_creationTime", dailyCutoff),
+        )
+        .paginate({ cursor: null, numItems: 1 }),
+    );
+    expect(legacy.page.map((blob) => blob._id)).toEqual([first]);
+
+    await t.mutation(internal.items.cleanupOrphanStorage, {
+      cursor: legacy.continueCursor,
+      cutoff: dailyCutoff,
+    });
+    expect(await blobExists(t, first)).toBe(true);
+    expect(await blobExists(t, second)).toBe(false);
+    expect(await blobExists(t, third)).toBe(false);
+  });
+
+  it("carries the cutoff and window to every continuation page", async () => {
+    const { t } = await as();
+    const old: Id<"_storage">[] = [];
+    for (let i = 0; i < 101; i++) {
+      old.push(await storeBlobAt(t, start - 30 * DAY_MS));
+    }
+    const recent: Id<"_storage">[] = [];
+    for (let i = 0; i < 101; i++) {
+      recent.push(await storeBlobAt(t, start - 3 * DAY_MS));
+    }
+    vi.setSystemTime(start);
+
+    await t.mutation(internal.items.cleanupOrphanStorage, {});
+    expect(await sweepJobs(t)).toEqual([
+      {
+        cursor: expect.any(String),
+        cutoff: dailyCutoff,
+        from: windowStart,
+      },
+    ]);
+    await t.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
+    for (const id of recent) {
+      expect(await blobExists(t, id)).toBe(false);
+    }
+    for (const id of old) {
+      expect(await blobExists(t, id)).toBe(true);
+    }
+
+    await t.mutation(internal.items.cleanupOrphanStorage, {
+      cutoff: dailyCutoff,
+      full: true,
+    });
+    expect(await sweepJobs(t)).toEqual([
+      { cursor: expect.any(String), cutoff: dailyCutoff, full: true },
+    ]);
+    await t.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
+    for (const id of old) {
+      expect(await blobExists(t, id)).toBe(false);
+    }
   });
 });
 
@@ -3448,6 +3586,61 @@ describe("share links", () => {
       imageUrl: undefined,
       sourceUrl: "https://example.com/recipe",
       noteText: undefined,
+    });
+  });
+
+  it("serves a stored cover, never a remote one or places, whatever the sharer removed", async () => {
+    const { t, userId } = await as();
+    const pin = { name: "Tigre", city: "Lisbon", lat: 38.7, lng: -9.1 };
+    const insert = (storageId?: Id<"_storage">) =>
+      t.run((ctx) =>
+        ctx.db.insert("items", {
+          userId,
+          type: "link",
+          status: "ready",
+          title: "Lisbon eats",
+          url: "https://example.com/lisbon",
+          heroImageUrl: "https://cdn.example.com/reel.jpg",
+          storageId,
+          tags: [],
+          cities: ["Lisbon"],
+          places: [pin.name],
+          placePins: [pin],
+          searchText: "lisbon eats",
+        }),
+      );
+    const storageId = await t.run((ctx) =>
+      ctx.storage.store(new Blob(["cover"])),
+    );
+    const stored = await insert(storageId);
+    const remote = await insert();
+    await t.mutation(api.placeRemovals.removePlace, {
+      itemId: stored,
+      name: pin.name,
+      lat: pin.lat,
+      lng: pin.lng,
+    });
+    const coverUrl = await t.run((ctx) => ctx.storage.getUrl(storageId));
+    const preview = async (itemId: Id<"items">) => {
+      const token = await t.mutation(api.items.createShareLink, { itemId });
+      return await t.query(internal.items.getSharePreview, { token: token! });
+    };
+
+    const expected = {
+      type: "link",
+      title: "Lisbon eats",
+      description: undefined,
+      sourceUrl: "https://example.com/lisbon",
+      noteText: undefined,
+    };
+    expect(coverUrl).toEqual(expect.any(String));
+    expect(await preview(stored)).toEqual({
+      ...expected,
+      imageUrl: coverUrl,
+    });
+    expect(await preview(remote)).toEqual({
+      ...expected,
+      imageUrl: undefined,
     });
   });
 

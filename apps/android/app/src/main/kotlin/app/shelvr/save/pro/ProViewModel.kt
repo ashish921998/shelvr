@@ -56,20 +56,20 @@ class ProViewModel(application: Application) : AndroidViewModel(application) {
     private val generation = MutableStateFlow(0L)
     private val retries = MutableStateFlow(0)
 
-    val account: StateFlow<ProAccount?> = combine(backend.status, backend.userId, generation) { status, id, session ->
-        if (status == Backend.Status.SIGNED_IN && id != null) ProAccount(id, session) else null
+    val account: StateFlow<ProAccount?> = combine(backend.state, generation) { state, session ->
+        (state as? Backend.State.SignedIn)?.let { ProAccount(it.userId, session) }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     init {
         viewModelScope.launch {
-            var signedIn = false
-            backend.status.collect { status ->
-                val now = status == Backend.Status.SIGNED_IN
-                if (signedIn && !now) {
+            var owner: String? = null
+            backend.state.collect { state ->
+                val now = (state as? Backend.State.SignedIn)?.userId
+                if (owner != null && owner != now) {
                     generation.value += 1
                     Pro.funnel.reset()
                 }
-                signedIn = now
+                owner = now
             }
         }
     }

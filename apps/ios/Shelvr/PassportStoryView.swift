@@ -5,6 +5,7 @@ import SwiftUI
 struct PassportStoryView: View {
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
+  @Environment(\.palette) private var palette
   @State private var stamps: [PassportStamp]?
   @State private var cities: [PassportCityStamp]?
   @State private var together: Int?
@@ -32,7 +33,7 @@ struct PassportStoryView: View {
             .scaleEffect(width / 360, anchor: .topLeading)
             .frame(width: width, height: width * 16 / 9, alignment: .topLeading)
           Button(copy("common.share")) { export(story, together: totalTogether, asLink: false) }
-            .buttonStyle(.borderedProminent)
+            .inkButton(palette)
             .disabled(story.places == 0 || !cityReady || !togetherReady || loadedPhotos != story.photos.compactMap(\.cover))
           Button(copy("passportStory.shareLink")) { export(story, together: totalTogether, asLink: true) }
           Text(copy("passportStory.linkNotePassportMenu")).font(.footnote).foregroundStyle(.secondary)

@@ -10,6 +10,7 @@ export const metadata: Metadata = {
   title: "The Shelvr Oracle",
   description,
   alternates: { canonical: "/oracle" },
+  robots: { index: false, follow: false },
   openGraph: {
     title: "The Shelvr Oracle",
     description,
