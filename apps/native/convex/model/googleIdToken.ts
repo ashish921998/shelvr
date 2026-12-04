@@ -56,7 +56,13 @@ export async function verifyGoogleIdToken({
   nonce: string;
   audiences: string[];
   keys?: GoogleKeySource;
-}): Promise<{ sub: string; email?: string; name?: string; picture?: string }> {
+}): Promise<{
+  sub: string;
+  email?: string;
+  emailOwned?: boolean;
+  name?: string;
+  picture?: string;
+}> {
   const keySet = createLocalJWKSet(await keys());
   const { payload } = await jwtVerify(idToken, keySet, {
     issuer: GOOGLE_ISSUERS,
@@ -73,11 +79,14 @@ export async function verifyGoogleIdToken({
   const verified =
     payload.email_verified === true || payload.email_verified === "true";
   const email = verified ? text(payload.email) : undefined;
+  const emailOwned =
+    email?.toLowerCase().endsWith("@gmail.com") === true ||
+    text(payload.hd) !== undefined;
   const name = text(payload.name);
   const picture = text(payload.picture);
   return {
     sub: payload.sub,
-    ...(email ? { email } : {}),
+    ...(email ? { email, emailOwned } : {}),
     ...(name ? { name } : {}),
     ...(picture ? { picture } : {}),
   };

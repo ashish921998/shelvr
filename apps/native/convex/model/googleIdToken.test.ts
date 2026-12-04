@@ -62,6 +62,7 @@ describe("verifyGoogleIdToken", () => {
     await expect(verify(await mint())).resolves.toEqual({
       sub: "google-sub-1",
       email: "person@example.com",
+      emailOwned: false,
       name: "Ada Lovelace",
       picture: "https://example.com/ada.png",
     });
@@ -71,6 +72,16 @@ describe("verifyGoogleIdToken", () => {
     await expect(
       verify(await mint({ issuer: "accounts.google.com" })),
     ).resolves.toMatchObject({ sub: "google-sub-1" });
+  });
+
+  it.each([
+    ["a Gmail address", { email: "Person@Gmail.com" }, true],
+    ["a Workspace account", { hd: "example.com" }, true],
+    ["any other address", {}, false],
+  ])("says whether Google vouches for %s", async (_case, claims, owned) => {
+    const token = await mint({ claims });
+
+    await expect(verify(token)).resolves.toMatchObject({ emailOwned: owned });
   });
 
   it("drops an email Google has not verified", async () => {

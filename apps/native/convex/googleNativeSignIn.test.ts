@@ -144,6 +144,51 @@ describe("native Sign in with Google", () => {
     expect(accounts).toHaveLength(1);
   });
 
+  async function existingEmailUser(
+    backend: ReturnType<typeof newConvexTest>,
+    email: string,
+  ) {
+    return await backend.run(async (ctx) =>
+      ctx.db.insert("users", { email, emailVerificationTime: 1 }),
+    );
+  }
+
+  it.each([
+    ["a Gmail address", "person@gmail.com", {}],
+    ["a Workspace address", "person@company.com", { hd: "company.com" }],
+  ])(
+    "links to the user who already owns %s",
+    async (_case, email, claims) => {
+      const backend = newConvexTest();
+      const ownerId = await existingEmailUser(backend, email);
+
+      await signIn(backend, {
+        idToken: await idToken({ email, ...claims }),
+        nonce: NONCE,
+      });
+      await backend.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
+
+      const { users, accounts } = await tables(backend);
+      expect(users).toHaveLength(1);
+      expect(accounts[0]?.userId).toBe(ownerId);
+    },
+  );
+
+  it("does not link by an address Google cannot vouch for still being theirs", async () => {
+    const backend = newConvexTest();
+    const ownerId = await existingEmailUser(backend, "person@example.com");
+
+    await signIn(backend, {
+      idToken: await idToken({ email: "person@example.com" }),
+      nonce: NONCE,
+    });
+    await backend.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
+
+    const { users, accounts } = await tables(backend);
+    expect(users).toHaveLength(2);
+    expect(accounts[0]?.userId).not.toBe(ownerId);
+  });
+
   it("does not write an email Google has not verified", async () => {
     const backend = newConvexTest();
 

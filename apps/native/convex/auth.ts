@@ -156,7 +156,9 @@ const GoogleNative = ConvexCredentials<DataModel>({
         account: { id: token.sub },
         profile: {
           ...(token.name ? { name: token.name } : {}),
-          ...(token.email ? { email: token.email, emailVerified: true } : {}),
+          ...(token.email
+            ? { email: token.email, emailVerified: token.emailOwned === true }
+            : {}),
           ...(token.picture ? { image: token.picture } : {}),
         },
       });
