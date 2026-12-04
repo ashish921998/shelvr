@@ -8,6 +8,20 @@ const MAX_CITY_DISTANCE_KM = 80;
 
 export type LatLng = { lat: number; lng: number };
 
+const DAY_MS = 86_400_000;
+
+export function calendarDay(text: string): number | undefined {
+  const match = text.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return undefined;
+  const [year, month, day] = match.slice(1).map(Number);
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  const real =
+    parsed.getUTCFullYear() === year &&
+    parsed.getUTCMonth() === month - 1 &&
+    parsed.getUTCDate() === day;
+  return real ? parsed.getTime() / DAY_MS : undefined;
+}
+
 // Two lookups of one venue can land a few doors apart.
 export const SAME_PLACE_KM = 0.3;
 

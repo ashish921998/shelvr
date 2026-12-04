@@ -117,7 +117,7 @@ struct BlankTripView: View {
           } label: { HStack { Text(countryName(code)); Spacer(); if countries.contains(code) { Image(systemName: "checkmark") } } }
         }
         .searchable(text: $countryQuery, prompt: copy("tripSetup.searchCountries"))
-        .navigationTitle(copy("tripSetup.countries")).toolbar { Button(copy("common.done")) { choosing = false } }
+        .sheetTitle(copy("tripSetup.countries")).toolbar { Button(copy("common.done")) { choosing = false } }
       }
     }
   }
@@ -209,7 +209,7 @@ private struct TripStayPin: View {
           if let point { choose(.init(name: copy("tripSetup.mapPin"), lat: point.latitude, lng: point.longitude)) }
         }.disabled(point == nil).buttonStyle(.borderedProminent).padding()
       }
-      .navigationTitle(copy("tripSetup.dropPin"))
+      .sheetTitle(copy("tripSetup.dropPin"))
     }
   }
 }

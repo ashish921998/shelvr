@@ -685,6 +685,7 @@
     "other": "Guardaste %{formattedCount} lugares para visitar."
   },
   "search.noResults": "Ningún contenido coincide con «%{query}».",
+  "search.noResultsInCity": "Ningún contenido en %{city} coincide con «%{query}».",
   "spaces.addedTo": "Añadido a %{space}",
   "spaces.removedFrom": "Retirado de %{space}",
   "errors.saveFallback": "No se ha podido guardar. Vuelve a intentarlo.",
@@ -1053,6 +1054,9 @@
   "datePlan.changeFor": "Cambiar %{name}",
   "datePlan.directions": "Cómo llegar a la parada 1",
   "datePlan.send": "Enviar a tu cita",
+  "datePlan.saveToDay": "Guardar para el %{day}",
+  "datePlan.savedToDay": "Guardado para el %{day}",
+  "datePlan.saveFailed": "No se ha podido guardar el plan. Inténtalo de nuevo.",
   "datePlan.shareIntro": "¿Noche de cita en %{city}? Este es el plan:",
   "datePlan.noAnchorTitle": "Aún no hay nada guardado para esto",
   "datePlan.noAnchorClassic": "Guarda un restaurante o un bar en %{city} y vuelve a planear.",
@@ -1095,6 +1099,9 @@
     "other": "%{formattedCount} sitios de este guardado"
   },
   "spots.openCity": "Abrir %{city}",
+  "spots.removePlace": "Quitar %{name} de este guardado",
+  "spots.noneLeft": "No quedan sitios en este guardado",
+  "spots.fixPlaces": "¿Algún sitio está mal o falta?",
   "placeCategory.restaurant": "Restaurante",
   "placeCategory.foodMarket": "Mercado",
   "placeCategory.cafe": "Cafetería",
@@ -1618,5 +1625,20 @@
     "many": "Tu pasaporte tiene %{formattedCount} ciudades",
     "other": "Tu pasaporte tiene %{formattedCount} ciudades"
   },
-  "mapSheet.groupTitle": "%{name} +%{count}"
+  "mapSheet.groupTitle": "%{name} +%{count}",
+  "navigation.calendar": "Calendario",
+  "navigation.explore": "Explorar",
+  "cityMap.showList": "Ver lista",
+  "cityMap.seeMore": {
+    "many": "Ver %{formattedCount} más",
+    "one": "Ver %{formattedCount} más",
+    "other": "Ver %{formattedCount} más"
+  },
+  "homePlaces.recentSaves": "Guardados recientes",
+  "placePage.call": "Llamar",
+  "placePage.website": "Sitio web",
+  "placePage.savesTab": "Guardados",
+  "placePage.aboutTab": "Información",
+  "item.savedFrom": "Guardado de %{source}",
+  "calendar.emptyDay": "Nada planeado este día"
 }

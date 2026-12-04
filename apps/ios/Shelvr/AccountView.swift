@@ -35,6 +35,7 @@ struct AccountView: View {
   @State private var signOutFailed = false
   @AppStorage("swift.appearance") private var appearance = "system"
   @AppStorage(AccentChoice.storageKey) private var accent = AccentChoice.classic.rawValue
+  @Environment(\.palette) private var palette
 
   var body: some View {
     List {
@@ -50,7 +51,7 @@ struct AccountView: View {
         } else if planFailed { Button(copy("common.retry")) { retry += 1 } }
         else { ProgressView(copy("pro.checking")) }
       }
-      .listRowBackground(rowSurface)
+      .listRowBackground(palette.frame)
       Section {
         Picker(copy("profile.appearance"), selection: $appearance) {
           ForEach(["system", "light", "warmDark", "neutralDark"], id: \.self) { mode in
@@ -69,7 +70,7 @@ struct AccountView: View {
         }
         NavigationLink(copy("profile.settings")) { AccountSettingsView() }
       }
-      .listRowBackground(rowSurface)
+      .listRowBackground(palette.frame)
       Section {
         Button(copy(signingOut ? "account.signingOut" : "account.signOut")) {
           guard !signingOut else { return }
@@ -80,10 +81,10 @@ struct AccountView: View {
           }
         }.disabled(signingOut)
         if signOutFailed { Text(copy("account.signOutFailed")).foregroundStyle(.red) }
-      }.listRowBackground(rowSurface)
+      }.listRowBackground(palette.frame)
     }
-    .scrollContentBackground(appearance.hasSuffix("Dark") ? .hidden : .visible)
-    .background(appearance == "neutralDark" ? Color(red: 17/255, green: 20/255, blue: 23/255) : Color(.background))
+    .scrollContentBackground(.hidden)
+    .background(palette.background.ignoresSafeArea())
     .sheet(item: $billing) { BillingSheet(destination: $0, placement: plan.map { !$0.active(at: .now) && $0.status != "none" } == true ? "profile_lapsed" : "profile") }
     .task {
       do {
@@ -95,13 +96,6 @@ struct AccountView: View {
       do {
         for try await plan in backend.query("subscriptions:getEntitlement", as: Plan.self) { self.plan = plan }
       } catch { if !Task.isCancelled { planFailed = true; plan = nil } }
-    }
-  }
-  private var rowSurface: Color? {
-    switch appearance {
-    case "warmDark": Color(red: 35/255, green: 30/255, blue: 22/255)
-    case "neutralDark": Color(red: 27/255, green: 31/255, blue: 36/255)
-    default: nil
     }
   }
 

@@ -666,6 +666,7 @@
     "other": "Du hast %{formattedCount} Orte zum Besuchen gespeichert."
   },
   "search.noResults": "Keine gespeicherten Inhalte passen zu „%{query}“.",
+  "search.noResultsInCity": "Keine gespeicherten Inhalte in %{city} passen zu „%{query}“.",
   "spaces.addedTo": "Zu %{space} hinzugefügt",
   "spaces.removedFrom": "Aus %{space} entfernt",
   "errors.saveFallback": "Speichern fehlgeschlagen. Bitte versuche es erneut.",
@@ -1026,6 +1027,9 @@
   "datePlan.changeFor": "%{name} ändern",
   "datePlan.directions": "Route zu Stopp 1",
   "datePlan.send": "An dein Date schicken",
+  "datePlan.saveToDay": "Für %{day} speichern",
+  "datePlan.savedToDay": "Für %{day} gespeichert",
+  "datePlan.saveFailed": "Der Plan konnte nicht gespeichert werden. Versuch es noch einmal.",
   "datePlan.shareIntro": "Date-Abend in %{city}? Hier ist der Plan:",
   "datePlan.noAnchorTitle": "Dafür ist noch nichts gespeichert",
   "datePlan.noAnchorClassic": "Speichere ein Restaurant oder eine Bar in %{city} und plane dann noch einmal.",
@@ -1067,6 +1071,9 @@
     "other": "%{formattedCount} Orte aus diesem Inhalt"
   },
   "spots.openCity": "%{city} öffnen",
+  "spots.removePlace": "„%{name}“ aus diesem Inhalt entfernen",
+  "spots.noneLeft": "Keine Orte mehr in diesem Inhalt",
+  "spots.fixPlaces": "Ort falsch oder fehlt einer?",
   "placeCategory.restaurant": "Restaurant",
   "placeCategory.foodMarket": "Lebensmittelmarkt",
   "placeCategory.cafe": "Café",
@@ -1544,5 +1551,19 @@
     "one": "Dein Pass hat %{formattedCount} Stadt",
     "other": "Dein Pass hat %{formattedCount} Städte"
   },
-  "mapSheet.groupTitle": "%{name} +%{count}"
+  "mapSheet.groupTitle": "%{name} +%{count}",
+  "navigation.calendar": "Kalender",
+  "navigation.explore": "Entdecken",
+  "cityMap.showList": "Liste anzeigen",
+  "cityMap.seeMore": {
+    "one": "%{formattedCount} weitere ansehen",
+    "other": "%{formattedCount} weitere ansehen"
+  },
+  "homePlaces.recentSaves": "Zuletzt gespeichert",
+  "placePage.call": "Anrufen",
+  "placePage.website": "Website",
+  "placePage.savesTab": "Inhalte",
+  "placePage.aboutTab": "Info",
+  "item.savedFrom": "Gespeichert von %{source}",
+  "calendar.emptyDay": "An diesem Tag ist nichts geplant"
 }

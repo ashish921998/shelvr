@@ -211,6 +211,26 @@ describe("choosing the trip eve push", () => {
     expect(await rows()).toHaveLength(1);
   });
 
+  it.each([
+    [299, 1],
+    [300, 0],
+  ])(
+    "with %i suggested stops planned before the saved one, queues %i push",
+    async (suggested, pushes) => {
+      const { prepare, rows } = await setup({
+        stops: [
+          ...Array.from(
+            { length: suggested },
+            (): StopSpec => ["suggested", 1],
+          ),
+          ["save", 2],
+        ],
+      });
+      await prepare();
+      expect(await rows()).toHaveLength(pushes);
+    },
+  );
+
   it("sends one push when two trips start the same day, for the newest, whichever runs first", async () => {
     const {
       t,
@@ -515,8 +535,8 @@ describe("delivering the trip eve push", () => {
 });
 
 describe("sharing the budget with save reminders", () => {
-  async function withSaves() {
-    const context = await setup({ article: true });
+  async function withSaves(options: Parameters<typeof setup>[0] = {}) {
+    const context = await setup({ article: true, ...options });
     const remind = async (now: number) => {
       vi.setSystemTime(now);
       await context.t.run(async (ctx) => {
@@ -601,6 +621,53 @@ describe("sharing the budget with save reminders", () => {
         });
     });
     expect(await remind(EVE - 21 * HOUR)).toEqual([]);
+  });
+
+  it.each([
+    [299, 0],
+    [300, 1],
+  ])(
+    "with %i suggested stops planned before the saved one, lets %i save reminder through",
+    async (suggested, sent) => {
+      const { remind } = await withSaves({
+        stops: [
+          ...Array.from(
+            { length: suggested },
+            (): StopSpec => ["suggested", 1],
+          ),
+          ["save", 2],
+        ],
+      });
+      expect(await remind(EVE - 19 * HOUR)).toHaveLength(sent);
+    },
+  );
+
+  it("is held by a coming trip behind a newer one whose eve has passed", async () => {
+    const { remind, t, userId } = await withSaves();
+    await t.run(async (ctx) => {
+      const tripId = await ctx.db.insert("tripPlans", {
+        userId,
+        city: "Porto",
+        startDate: "2026-09-20",
+        dayCount: 2,
+        pace: "balanced",
+        interests: [],
+        stopCount: 1,
+        savedCount: 1,
+      });
+      await ctx.db.insert("tripStops", {
+        tripId,
+        userId,
+        day: 1,
+        order: 0,
+        source: "save",
+        name: "Place",
+        lat: 41.1,
+        lng: -8.6,
+      });
+    });
+    expect(await remind(EVE - 19 * HOUR)).toEqual([]);
+    expect(await remind(EVE - 21 * HOUR)).toHaveLength(1);
   });
 
   it("is not held by a trip that will never push", async () => {

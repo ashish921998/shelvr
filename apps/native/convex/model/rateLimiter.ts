@@ -25,6 +25,7 @@ export const rateLimiter = new RateLimiter(components.rateLimiter, {
     capacity: 10,
   },
   makePlan: { kind: "token bucket", rate: 20, period: HOUR, capacity: 8 },
+  datePlanSave: { kind: "token bucket", rate: 60, period: HOUR, capacity: 20 },
   makeTrip: { kind: "token bucket", rate: 10, period: HOUR, capacity: 5 },
   createTripPlan: {
     kind: "token bucket",

@@ -9,11 +9,15 @@ struct ShelvrApp: App {
   @State private var copy = Copy()
   @Environment(\.scenePhase) private var scenePhase
 
-  init() { Analytics.start() }
+  init() {
+    Analytics.start()
+    NavigationBarTypography.install()
+  }
 
   var body: some Scene {
     WindowGroup {
       RootView()
+        .modifier(PaletteEnvironment())
         .modifier(SpotlightSync())
         .environmentObject(pushDevice)
         .modifier(PushRegistrationView(device: pushDevice))

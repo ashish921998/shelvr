@@ -685,6 +685,7 @@
     "other": "Vous avez enregistré %{formattedCount} lieux à visiter."
   },
   "search.noResults": "Aucun contenu ne correspond à « %{query} ».",
+  "search.noResultsInCity": "Aucun contenu à %{city} ne correspond à « %{query} ».",
   "spaces.addedTo": "Ajouté à %{space}",
   "spaces.removedFrom": "Retiré de %{space}",
   "errors.saveFallback": "L'enregistrement a échoué. Réessayez.",
@@ -1053,6 +1054,9 @@
   "datePlan.changeFor": "Changer %{name}",
   "datePlan.directions": "Itinéraire vers l'étape 1",
   "datePlan.send": "Envoyer le plan",
+  "datePlan.saveToDay": "Enregistrer pour %{day}",
+  "datePlan.savedToDay": "Enregistré pour %{day}",
+  "datePlan.saveFailed": "Impossible d'enregistrer le plan. Réessayez.",
   "datePlan.shareIntro": "Soirée à deux à %{city} ? Voici le programme :",
   "datePlan.noAnchorTitle": "Rien d'enregistré pour ça",
   "datePlan.noAnchorClassic": "Enregistrez un restaurant ou un bar à %{city}, puis réessayez.",
@@ -1095,6 +1099,9 @@
     "other": "%{formattedCount} adresses de cet enregistrement"
   },
   "spots.openCity": "Ouvrir %{city}",
+  "spots.removePlace": "Retirer %{name} de cet enregistrement",
+  "spots.noneLeft": "Plus aucune adresse dans cet enregistrement",
+  "spots.fixPlaces": "Une adresse erronée ou manquante ?",
   "placeCategory.restaurant": "Restaurant",
   "placeCategory.foodMarket": "Marché",
   "placeCategory.cafe": "Café",
@@ -1618,5 +1625,20 @@
     "many": "Votre passeport compte %{formattedCount} villes",
     "other": "Votre passeport compte %{formattedCount} villes"
   },
-  "mapSheet.groupTitle": "%{name} +%{count}"
+  "mapSheet.groupTitle": "%{name} +%{count}",
+  "navigation.calendar": "Calendrier",
+  "navigation.explore": "Explorer",
+  "cityMap.showList": "Afficher la liste",
+  "cityMap.seeMore": {
+    "many": "Voir %{formattedCount} de plus",
+    "one": "Voir %{formattedCount} de plus",
+    "other": "Voir %{formattedCount} de plus"
+  },
+  "homePlaces.recentSaves": "Enregistrements récents",
+  "placePage.call": "Appeler",
+  "placePage.website": "Site web",
+  "placePage.savesTab": "Enregistrements",
+  "placePage.aboutTab": "À propos",
+  "item.savedFrom": "Enregistré depuis %{source}",
+  "calendar.emptyDay": "Rien de prévu ce jour-là"
 }

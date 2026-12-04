@@ -14,9 +14,7 @@ struct PassportView: View {
   @State private var afterStamp: String?
   @State private var errors = Set<String>()
   @State private var retry = 0
-  @Environment(\.colorScheme) private var scheme
-  @AppStorage("swift.appearance") private var appearance = "system"
-  @AppStorage(AccentChoice.storageKey) private var accent = AccentChoice.classic.rawValue
+  @Environment(\.palette) private var palette
   @Environment(\.dynamicTypeSize) private var dynamicType
 
   private static let tilts = [-6.0, 4, -3, 7]
@@ -31,7 +29,6 @@ struct PassportView: View {
             PassportCard(section: section)
           } else { Text(copy("passport.nextEmpty", ["city": cardCity])) }
         } else {
-          let palette = HomeChromePalette(scheme, appearance: appearance, accent: AccentChoice(stored: accent))
           ScrollView {
             LazyVStack(alignment: .leading, spacing: 18) {
               cover(places: stamps.count, StampCity.counts(places: stamps, stamps: cities ?? []), palette: palette)
@@ -46,7 +43,7 @@ struct PassportView: View {
               if let already = AppLink("/already-been") {
                 NavigationLink(value: already) {
                   Label(copy("passport.beenSomewhere"), systemImage: "checkmark.seal")
-                    .font(.custom("Satoshi-Bold", size: 16, relativeTo: .headline))
+                    .font(.headline.bold())
                     .paperCard(palette)
                 }
               }
@@ -125,9 +122,9 @@ struct PassportView: View {
   private func count(_ number: Int, _ key: String, _ palette: HomeChromePalette) -> some View {
     VStack(spacing: 2) {
       Text(number, format: .number)
-        .font(.custom("Satoshi-Bold", size: 34, relativeTo: .largeTitle)).foregroundStyle(palette.primaryText)
+        .font(.largeTitle.bold()).foregroundStyle(palette.primaryText)
       Text(copy(key).uppercased())
-        .font(.custom("Satoshi-Bold", size: 11, relativeTo: .caption2)).tracking(1.5).foregroundStyle(palette.muted)
+        .font(.caption2.bold()).tracking(1.5).foregroundStyle(palette.muted)
     }.frame(maxWidth: .infinity)
   }
 
@@ -135,7 +132,7 @@ struct PassportView: View {
     Button { showBooklet = true } label: {
       VStack(alignment: .leading, spacing: 12) {
         HStack {
-          Text(copy("cityStamps.title")).font(.custom("Satoshi-Bold", size: 20, relativeTo: .title3))
+          Text(copy("cityStamps.title")).font(.title3.bold())
           Spacer()
           Image(systemName: "book.pages").foregroundStyle(palette.primaryText)
         }
@@ -163,7 +160,7 @@ struct PassportView: View {
           CityStampView(city: stamp, size: 56, tilt: .degrees(-6), palette: palette).accessibilityHidden(true)
         }
         VStack(alignment: .leading, spacing: 2) {
-          Text(section.city ?? copy("passport.elsewhere")).font(.custom("Satoshi-Bold", size: 20, relativeTo: .title3))
+          Text(section.city ?? copy("passport.elsewhere")).font(.title3.bold())
           if let row = section.completion {
             Text(copy("passport.ringCount", ["visited": String(row.stamped), "total": String(row.total)]))
               .font(.footnote).monospacedDigit().foregroundStyle(palette.muted)
@@ -202,7 +199,7 @@ struct PassportView: View {
 
   private func pill(_ title: String, _ symbol: String, _ palette: HomeChromePalette) -> some View {
     Label(title, systemImage: symbol)
-      .font(.custom("Satoshi-Bold", size: 14, relativeTo: .subheadline)).foregroundStyle(palette.primaryText)
+      .font(.subheadline.bold()).foregroundStyle(palette.primaryText)
       .padding(.horizontal, 12).padding(.vertical, 8).frame(minHeight: 44)
       .background(palette.background, in: Capsule())
   }
@@ -215,7 +212,7 @@ struct PassportView: View {
         Image(systemName: "seal").foregroundStyle(palette.muted)
       }.frame(width: 46, height: 46).background(palette.background).clipShape(Circle())
       VStack(alignment: .leading, spacing: 2) {
-        Text(stamp.name).font(.custom("Satoshi-Regular", size: 16, relativeTo: .body)).multilineTextAlignment(.leading)
+        Text(stamp.name).font(.body).multilineTextAlignment(.leading)
         if let date = stamp.date { Text(date, style: .date).font(.caption).foregroundStyle(palette.muted) }
       }
       Spacer(minLength: 0)
