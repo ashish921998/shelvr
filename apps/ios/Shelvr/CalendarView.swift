@@ -143,8 +143,15 @@ struct CalendarView: View {
         CalendarTripStops(tripDay: tripDay, city: cities.first { $0.city == tripDay.trip.city }, palette: palette)
       }
       ForEach(agenda.plans) { plan in
-        ForEach(Array(plan.stops.enumerated()), id: \.offset) { _, stop in
-          planStop(stop, city: plan.city)
+        VStack(spacing: 0) {
+          ForEach(Array(plan.stops.enumerated()), id: \.offset) { _, stop in
+            planStop(stop, city: plan.city)
+          }
+        }
+        .contextMenu {
+          Button(copy("common.delete"), systemImage: "trash", role: .destructive) {
+            Task { try? await backend.deleteDatePlan(plan._id) }
+          }
         }
       }
       if tripsFailed || plansFailed {

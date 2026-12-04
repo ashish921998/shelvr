@@ -175,11 +175,16 @@ describe("saved date plans", () => {
     for (const date of ["2026-02-30", "2026-13-01", "12/05/2026", "2026-1-5"]) {
       await expect(save({ date })).rejects.toThrow("Date must be YYYY-MM-DD");
     }
-    await expect(save({ stops: [] })).rejects.toThrow("one to six");
+    await expect(save({ stops: [] })).rejects.toThrow("1 to 6 stops");
     await expect(save({ stops: Array(7).fill(STOPS[0]) })).rejects.toThrow(
-      "one to six",
+      "1 to 6 stops",
     );
     await expect(save({ city: "  " })).rejects.toThrow("City required");
+    await save({ city: ` ${"Lisbon ".repeat(20)}` });
+    const [{ city }] = await a.t.run((ctx) =>
+      ctx.db.query("savedDatePlans").collect(),
+    );
+    expect(city).toHaveLength(80);
     await expect(
       save({ stops: [{ name: "X", lat: 91, lng: 0 }] }),
     ).rejects.toThrow("Place required");
@@ -194,7 +199,7 @@ describe("saved date plans", () => {
         stops: STOPS,
       });
     for (let i = 0; i < 5; i++) await save();
-    await expect(save()).rejects.toThrow("at most five plans");
+    await expect(save()).rejects.toThrow("at most 5 plans");
     const list = (from: string, to: string) =>
       a.t.query(api.savedDatePlans.listDatePlansBetween, { from, to });
     expect(await list("2026-12-01", "2026-12-31")).toHaveLength(5);
