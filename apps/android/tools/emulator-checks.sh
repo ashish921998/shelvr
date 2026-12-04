@@ -95,6 +95,28 @@ tap() {
   adb shell input tap $center
 }
 
+kill_app() {
+  local pid i
+  pid=$(adb shell pidof "$PKG" | tr -d '\r')
+  for ((i = 0; i < 30; i += 3)); do
+    dismiss_system_dialog
+    adb shell input keyevent KEYCODE_HOME
+    sleep 2
+    adb shell am kill "$PKG"
+    sleep 1
+    if [[ -z $(adb shell pidof "$PKG" | tr -d '\r' || true) ]]; then
+      log "process $pid killed"
+      return 0
+    fi
+  done
+  log "FAIL: process $pid survived am kill for 30s"
+  shot failure-kill
+  ui >"$OUT/failure-kill.xml"
+  adb logcat -d >"$OUT/logcat.txt" || true
+  describe "$OUT/failure-kill.xml"
+  exit 1
+}
+
 launch() { adb shell am start -W -n "$PKG/$ACTIVITY" >/dev/null; }
 
 open_link() { adb shell "am start -W -a android.intent.action.VIEW -p $PKG -d '$1'" >/dev/null; log "opened $1"; }
@@ -134,17 +156,7 @@ log "signed in as $ACCOUNT"
 shot 02-signed-in-profile
 
 log "3. process death"
-adb shell input keyevent KEYCODE_HOME
-sleep 3
-before=$(adb shell pidof "$PKG" | tr -d '\r')
-adb shell am kill "$PKG"
-sleep 2
-after=$(adb shell pidof "$PKG" | tr -d '\r' || true)
-if [[ -n $after ]]; then
-  log "FAIL: process $before survived am kill"
-  exit 1
-fi
-log "process $before killed"
+kill_app
 launch
 wait_for live_query "$SIGNED_IN" 90
 [[ $(text account_id) == "$ACCOUNT" ]] || { log "FAIL: account changed after process death"; exit 1; }
@@ -227,10 +239,7 @@ if ((SOAK_MINUTES > 0)); then
   fresh_subscription
   log "after ${SOAK_MINUTES} minutes offline the subscription reads $ACCOUNT"
   shot 15-after-offline-expiry
-  adb shell input keyevent KEYCODE_HOME
-  sleep 3
-  adb shell am kill "$PKG"
-  sleep 2
+  kill_app
   launch
   wait_for live_query "$SIGNED_IN" 90
   log "process death after the expiry reads $(text account_id)"
