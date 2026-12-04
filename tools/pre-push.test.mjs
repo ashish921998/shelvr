@@ -1,5 +1,11 @@
 import assert from "node:assert/strict";
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -8,13 +14,19 @@ import { fileURLToPath } from "node:url";
 import { createRepo } from "./temp-repo.mjs";
 
 const HOOK = fileURLToPath(new URL("../.husky/pre-push", import.meta.url));
+const ATTRIBUTES = readFileSync(
+  new URL("../.gitattributes", import.meta.url),
+  "utf8",
+);
 
 test("the pre-push hook refuses whitespace errors and conflict markers in a branch push only", (t) => {
   const remote = createRepo("pre-push-remote-");
+  const fork = createRepo("pre-push-fork-");
   const work = createRepo("pre-push-work-");
   const hooks = mkdtempSync(join(tmpdir(), "pre-push-hooks-"));
   t.after(() => {
     remote.remove();
+    fork.remove();
     work.remove();
     rmSync(hooks, { recursive: true, force: true });
   });
@@ -27,6 +39,7 @@ test("the pre-push hook refuses whitespace errors and conflict markers in a bran
   chmodSync(join(hooks, "pre-push"), 0o755);
   work.git("config", "core.hooksPath", hooks);
   work.git("remote", "add", "origin", remote.dir);
+  work.git("remote", "add", "fork", fork.dir);
 
   const accepted = (refspec) => {
     try {
@@ -78,6 +91,29 @@ test("the pre-push hook refuses whitespace errors and conflict markers in a bran
   work.commit("third", { "a.txt": "one\ntwo\nthree\n" });
   work.git("merge", "--quiet", "--no-edit", "origin/trunk");
   expectPush("trunk merged in with an old bad line", "main:feature", true);
+  assert.equal(
+    (() => {
+      try {
+        work.git("push", "--quiet", "fork", "main:feature");
+        return true;
+      } catch {
+        return false;
+      }
+    })(),
+    true,
+    "Pushing to a remote with no tracking refs should check only commits no remote has.",
+  );
+
+  work.commit("exempt", {
+    ".gitattributes": ATTRIBUTES,
+    "patches/a.patch": "--- a\n+++ b\n@@ -1,2 +1,2 @@\n \n-old\n+new\n",
+    "fonts/Font-OFL.txt": "licence \n",
+  });
+  expectPush(
+    "a patch and a licence the attributes exempt",
+    "main:feature",
+    true,
+  );
 
   work.git("switch", "--quiet", "-c", "topic", second);
   work.commit("topic", { "c.txt": "topic\n" });
@@ -87,11 +123,11 @@ test("the pre-push hook refuses whitespace errors and conflict markers in a bran
   work.git("switch", "--quiet", "main");
 
   work.git("switch", "--quiet", "-c", "side");
-  work.commit("side", { "d.txt": "side\n" });
+  work.commit("side", { "café.txt": "side\n" });
   work.git("switch", "--quiet", "main");
-  work.commit("main side", { "d.txt": "main\n" });
+  work.commit("main side", { "café.txt": "main\n" });
   assert.throws(() => work.git("merge", "--quiet", "side"));
-  work.git("add", "d.txt");
+  work.git("add", "café.txt");
   work.git("commit", "--quiet", "--no-edit");
   expectPush("a merge committed with conflict markers", "main:feature", false);
   work.git("reset", "--quiet", "--hard", "HEAD~1");

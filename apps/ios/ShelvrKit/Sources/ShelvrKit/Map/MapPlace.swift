@@ -32,10 +32,10 @@ public struct MapPlace: Hashable, Identifiable, Sendable {
   public let kinds: [PlaceKind]
   public internal(set) var todayHours: PlaceDayHours? = nil
 
-  public let imageUrl: String?
+  public internal(set) var photo: URL?
 
   init(source: Source, name: String, lat: Double, lng: Double, appleId: String?, city: String?,
-    category: String?, cuisine: String?, kinds: [PlaceKind], todayHours: PlaceDayHours? = nil, imageUrl: String? = nil) {
+    category: String?, cuisine: String?, kinds: [PlaceKind], todayHours: PlaceDayHours? = nil, photo: URL? = nil) {
     self.source = source
     self.name = name
     self.lat = lat
@@ -46,7 +46,7 @@ public struct MapPlace: Hashable, Identifiable, Sendable {
     self.cuisine = cuisine
     self.kinds = kinds
     self.todayHours = todayHours
-    self.imageUrl = imageUrl
+    self.photo = photo
   }
 
   public var id: String {
@@ -79,7 +79,8 @@ public struct MapPlace: Hashable, Identifiable, Sendable {
     var place: MapPlace {
       MapPlace(source: .saved(itemID: itemId), name: name, lat: lat, lng: lng, appleId: appleId,
         city: city, category: category, cuisine: cuisine, kinds: kinds.compactMap(PlaceKind.init(rawValue:)),
-        todayHours: todayHours?.value, imageUrl: imageUrl)
+        todayHours: todayHours?.value,
+        photo: imageUrl.flatMap(URL.init(string:)).flatMap { $0.scheme?.lowercased() == "https" && $0.host?.isEmpty == false ? $0 : nil })
     }
   }
 
@@ -154,19 +155,13 @@ public struct MapPlace: Hashable, Identifiable, Sendable {
     }
   }
 
-  public static func photoPins(_ places: [MapPlace]) -> [String: URL] {
-    var counts: [String: Int] = [:]
-    for place in places {
-      if case let .saved(itemID) = place.source { counts[itemID, default: 0] += 1 }
+  static func saved(_ rows: [SavedRow]) -> [MapPlace] {
+    let counts = Dictionary(grouping: rows, by: \.itemId).mapValues(\.count)
+    return rows.map { row in
+      var place = row.place
+      if counts[row.itemId] != 1 { place.photo = nil }
+      return place
     }
-    var photos: [String: URL] = [:]
-    for place in places {
-      guard case let .saved(itemID) = place.source, counts[itemID] == 1,
-        let raw = place.imageUrl, let url = URL(string: raw), let scheme = url.scheme?.lowercased(),
-        ["http", "https"].contains(scheme), url.host?.isEmpty == false else { continue }
-      photos[place.id] = url
-    }
-    return photos
   }
 
   public static func combined(saved: [Self], discover: [Self]) -> [Self] {
@@ -256,7 +251,7 @@ extension Backend {
   }
 
   public func savedMapPlaces() -> some AsyncSequence<[MapPlace], any Error> {
-    query("mapPlaces:listMapPlaces", as: [MapPlace.SavedRow].self).map { $0.map(\.place) }
+    query("mapPlaces:listMapPlaces", as: [MapPlace.SavedRow].self).map(MapPlace.saved)
   }
 
   public func discover(in box: DiscoverBox) -> some AsyncSequence<AreaPlaces, any Error> {
