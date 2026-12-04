@@ -31,53 +31,92 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.currentStateAsState
+import app.shelvr.kit.Backend
 import app.shelvr.kit.pro.TrialNotification
 import app.shelvr.save.MainActivity
 import app.shelvr.save.R
 import java.time.Instant
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
 object TrialReminders {
     const val CHANNEL_ID = "trial-reminder"
     private const val EXTRA_KIND = "kind"
+    private const val EXTRA_OWNER = "owner"
+    private const val OWNER_KEY = "owner"
     private const val WINDOW_MILLIS = 10 * 60 * 1000L
 
     private fun store(context: Context) = context.getSharedPreferences("trial-reminders", Context.MODE_PRIVATE)
 
-    fun replace(context: Context, notices: List<TrialNotification>) {
+    private val lock = Any()
+
+    @Volatile
+    private var state: StateFlow<Backend.State>? = null
+
+    fun watch(context: Context, state: StateFlow<Backend.State>, scope: CoroutineScope) {
+        this.state = state
+        scope.launch(Dispatchers.IO) {
+            state.collect { current ->
+                synchronized(lock) {
+                    val stored = store(context).getString(OWNER_KEY, null)
+                    val clear = when (current) {
+                        Backend.State.SignedOut -> true
+                        is Backend.State.SignedIn -> stored != null && stored != current.userId
+                        Backend.State.Starting, Backend.State.Offline -> false
+                    }
+                    if (clear) write(context, null, emptyList())
+                }
+            }
+        }
+    }
+
+    fun replace(context: Context, owner: String, notices: List<TrialNotification>) {
+        synchronized(lock) {
+            if (owner == (state?.value as? Backend.State.SignedIn)?.userId) write(context, owner, notices)
+        }
+    }
+
+    private fun write(context: Context, owner: String?, notices: List<TrialNotification>) {
+        val kept = notices.takeIf { owner != null }.orEmpty()
         store(context).edit().clear().apply {
-            for (notice in notices) putLong(notice.kind.id, notice.date.toEpochMilli())
-        }.apply()
-        if (notices.isEmpty()) {
+            if (kept.isNotEmpty()) putString(OWNER_KEY, owner)
+            for (notice in kept) putLong(notice.kind.id, notice.date.toEpochMilli())
+        }.commit()
+        if (kept.isEmpty()) {
             val manager = NotificationManagerCompat.from(context)
             for (kind in TrialNotification.Kind.entries) manager.cancel(kind.id, 0)
         }
-        schedule(context, notices)
+        schedule(context, owner, kept)
     }
 
-    fun restore(context: Context) {
+    fun restore(context: Context) = synchronized(lock) {
         val saved = store(context).all
+        val owner = saved[OWNER_KEY] as? String
         val now = System.currentTimeMillis()
         val notices = TrialNotification.Kind.entries.mapNotNull { kind ->
             (saved[kind.id] as? Long)?.takeIf { it > now }?.let { TrialNotification(kind, Instant.ofEpochMilli(it)) }
         }
-        schedule(context, notices)
+        schedule(context, owner, notices.takeIf { owner != null }.orEmpty())
     }
 
-    private fun schedule(context: Context, notices: List<TrialNotification>) {
+    private fun schedule(context: Context, owner: String?, notices: List<TrialNotification>) {
         val alarms = context.getSystemService(AlarmManager::class.java)
-        for (kind in TrialNotification.Kind.entries) alarms.cancel(alarm(context, kind))
+        for (kind in TrialNotification.Kind.entries) alarms.cancel(alarm(context, kind, null))
         if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
         ensureChannel(context)
         for (notice in notices) {
-            alarms.setWindow(AlarmManager.RTC_WAKEUP, notice.date.toEpochMilli(), WINDOW_MILLIS, alarm(context, notice.kind))
+            alarms.setWindow(AlarmManager.RTC_WAKEUP, notice.date.toEpochMilli(), WINDOW_MILLIS, alarm(context, notice.kind, owner))
         }
     }
 
-    private fun alarm(context: Context, kind: TrialNotification.Kind): PendingIntent = PendingIntent.getBroadcast(
+    private fun alarm(context: Context, kind: TrialNotification.Kind, owner: String?): PendingIntent = PendingIntent.getBroadcast(
         context,
         kind.ordinal,
-        Intent(context, TrialReminderReceiver::class.java).putExtra(EXTRA_KIND, kind.id),
+        Intent(context, TrialReminderReceiver::class.java).putExtra(EXTRA_KIND, kind.id).putExtra(EXTRA_OWNER, owner),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
@@ -88,9 +127,16 @@ object TrialReminders {
         )
     }
 
-    internal fun post(context: Context, kindId: String?) {
-        val kind = TrialNotification.Kind.entries.firstOrNull { it.id == kindId } ?: return
-        store(context).edit().remove(kind.id).apply()
+    internal fun post(context: Context, intent: Intent) {
+        val kind = TrialNotification.Kind.entries.firstOrNull { it.id == intent.getStringExtra(EXTRA_KIND) } ?: return
+        val owned = synchronized(lock) {
+            val saved = store(context)
+            val owner = saved.getString(OWNER_KEY, null)
+            (owner != null && owner == intent.getStringExtra(EXTRA_OWNER) && saved.contains(kind.id)).also {
+                if (it) saved.edit().remove(kind.id).commit()
+            }
+        }
+        if (!owned) return
         if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
         ensureChannel(context)
         val (title, body) = when (kind) {
@@ -129,7 +175,7 @@ class TrialReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
             Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> TrialReminders.restore(context)
-            else -> TrialReminders.post(context, intent.getStringExtra("kind"))
+            else -> TrialReminders.post(context, intent)
         }
     }
 }
@@ -178,13 +224,13 @@ fun TrialReminderObserver(pro: ProViewModel, home: Boolean) {
         if (plan.status != "trialing" || expires == null) {
             mayAsk = false
             primer = false
-            TrialReminders.replace(context, emptyList())
+            withContext(Dispatchers.IO) { TrialReminders.replace(context, owner, emptyList()) }
             return@LaunchedEffect
         }
         if (!active) return@LaunchedEffect
         val notices = TrialNotification.schedule(Instant.ofEpochMilli(expires.toLong()), Instant.now(), nudges)
         mayAsk = notices.any { it.kind == TrialNotification.Kind.ENDING }
-        TrialReminders.replace(context, notices)
+        withContext(Dispatchers.IO) { TrialReminders.replace(context, owner, notices) }
     }
 
     LaunchedEffect(home, mayAsk, active, user) {

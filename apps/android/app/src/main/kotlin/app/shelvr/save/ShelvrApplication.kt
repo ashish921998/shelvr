@@ -12,6 +12,7 @@ import app.shelvr.kit.auth.ConvexHttpAuthTransport
 import app.shelvr.kit.auth.OAuthFlow
 import app.shelvr.kit.auth.SecretTokenVault
 import app.shelvr.kit.auth.SignOutMarker
+import app.shelvr.save.pro.TrialReminders
 import dev.convex.android.ConvexClientWithAuth
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
@@ -41,6 +42,7 @@ class ShelvrApplication : Application() {
         client = ConvexClientWithAuth(environment.convexUrl.toString(), SessionAuthProvider(session))
         val oauth = OAuthFlow(session, environment.oauthRedirect, KeystoreSecretStore(this, "oauth"))
         backend = Backend(environment, session, oauth, AndroidConvexConnection(client, this), scope)
+        TrialReminders.watch(this, backend.state, scope)
         ProcessLifecycleOwner.get().lifecycle.addObserver(
             object : DefaultLifecycleObserver {
                 override fun onStart(owner: LifecycleOwner) {
