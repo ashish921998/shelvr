@@ -23,7 +23,7 @@ const steps = [
   },
   {
     title: "Choose Shelvr",
-    body: "Tap Shelvr in the app row. If you don’t see it, scroll across to More. You can also tap Copy link in TikTok, open Shelvr, tap +, and choose Paste a link.",
+    body: "Tap Shelvr in the app row. If you don’t see it, scroll across to More. You can also tap Copy link in TikTok, open Shelvr, tap +, and paste the link.",
   },
   {
     title: "Find the places on your map",
@@ -44,8 +44,8 @@ export default function SaveTikTokPlacesPage() {
               Save places from TikTok to a map
             </h1>
             <p className="mt-5 max-w-[45ch] text-lg leading-relaxed text-pretty text-muted sm:text-xl">
-              TikTok Favorites keep the video, and the place’s name is somewhere
-              in the caption. Share the TikTok to Shelvr on iPhone, and the
+              TikTok Favorites keep the video, and the place’s name is often
+              only in the caption. Share the TikTok to Shelvr on iPhone, and the
               places it names land on a map of their city.
             </p>
             <ol className="mt-8 grid list-decimal gap-5 border-t border-line pt-6 pl-5 marker:font-bold">
