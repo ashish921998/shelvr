@@ -104,10 +104,9 @@ any that are missing and stops.
 | `ANDROID_UPLOAD_KEY_PASSWORD`           | The key password `eas credentials` shows                                                                                                                                           |
 | `ANDROID_UPLOAD_CERT_SHA256` (variable) | The upload certificate's SHA-256 from Play Console, Test and release, App integrity, App signing. Not secret. The workflow refuses a bundle signed with any other key.             |
 | `EAS_GOOGLE_SERVICE_ACCOUNT_KEY`        | Base64 of the Play API service account JSON. The same secret `release.yml` uses to submit the Expo build.                                                                          |
-| `ANDROID_GOOGLE_SERVICES_JSON_BASE64`   | Base64 of the Firebase `google-services.json` with a client for `app.shelvr.save` (push)                                                                                           |
-| `GOOGLE_MAPS_API_KEY`                   | The production Maps key, restricted to the app-signing certificate                                                                                                                 |
-| `REVENUECAT_ANDROID_KEY`                | RevenueCat's Play public SDK key (`goog_...`)                                                                                                                                      |
-| `POSTHOG_PROJECT_TOKEN`, `POSTHOG_HOST` | The production PostHog project                                                                                                                                                     |
+
+A milestone whose Release build reads a production key (Maps, Firebase, RevenueCat, PostHog)
+adds that secret here and to the workflow's build step and missing-secrets list.
 
 Nothing here is committed. The workflow decodes the files into the runner's temp folder and
 removes them when the job ends.
@@ -127,4 +126,5 @@ every upload (`release-notes/en-US/default.txt`). The listing is uploaded only w
 listing input is on, so it never replaces the live text by accident. Before turning it on the
 first time, compare it with Play: `./gradlew :app:bootstrapReleaseListing` with
 `SHELVR_PLAY_CREDENTIALS` pointing at the Play key downloads the current listing into the same
-folder. Screenshots and graphics stay in Play Console and `shelvr-notes`.
+folder. The upload replaces the whole English listing, so a promo video that is live but has no
+`video-url.txt` here is removed; the bootstrap writes that file. Screenshots and graphics stay in Play Console and `shelvr-notes`.
