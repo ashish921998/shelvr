@@ -199,10 +199,13 @@ struct AuthSessionTests {
     try await eventually { transport.requests.count == 1 }
     async let second = try? auth.validToken()
     try await Task.sleep(for: .milliseconds(10))
-    try await auth.signOut()
-    try await auth.signIn(.anonymous)
+    let switched = await Task {
+      try await auth.signOut()
+      try await auth.signIn(.anonymous)
+    }.result
     gate.open()
     _ = await (first, second)
+    try switched.get()
     #expect(await auth.isSignedIn)
     #expect(try await auth.validToken() == tokens("b").token)
     #expect(vault.tokens == tokens("b"))
