@@ -76,6 +76,7 @@ fun LibraryHost(openUrl: (String) -> Unit, onExit: (() -> Unit)? = null, openCit
         if (stack.size > 1) saved.removeState(stack.removeAt(stack.lastIndex).key) else onExit?.invoke()
     }
     BackHandler(enabled = stack.size > 1 || onExit != null, onBack = pop)
+    val leave: (LibraryRoute) -> () -> Unit = { route -> { if (stack.lastOrNull() == route) pop() } }
     AnimatedContent(
         targetState = stack.last(),
         transitionSpec = {
@@ -91,8 +92,8 @@ fun LibraryHost(openUrl: (String) -> Unit, onExit: (() -> Unit)? = null, openCit
                 LibraryRoute.Saves -> LibraryListScreen(library, review = false, push, pop)
                 LibraryRoute.Review -> LibraryListScreen(library, review = true, push, pop)
                 LibraryRoute.Cities -> LibraryCitiesScreen(library, pop, openCity)
-                is LibraryRoute.Item -> LibraryItemScreen(route.id, library.repository, push, pop, openUrl)
-                is LibraryRoute.EditPlaces -> PlaceEditorScreen(route.id, library.repository, pop)
+                is LibraryRoute.Item -> LibraryItemScreen(route.id, library.repository, push, pop, leave(route), openUrl)
+                is LibraryRoute.EditPlaces -> PlaceEditorScreen(route.id, library.repository, pop, leave(route))
             }
         }
     }

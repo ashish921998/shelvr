@@ -103,6 +103,7 @@ class LibraryTest {
             .choose(EditablePlace("D"), "Austin", replacing = null)
         assertTrue(edits.changed)
         assertEquals(listOf("C" to "Dallas", "D" to "Austin"), edits.places.map { it.name to it.city })
+        assertEquals(edits, LibraryJson.decodeFromString<PlaceEdits>(LibraryJson.encodeToString(PlaceEdits.serializer(), edits)))
         val arguments = edits.arguments("item")
         assertEquals("v1", arguments["version"])
         assertEquals(2, (arguments["places"] as List<*>).size)

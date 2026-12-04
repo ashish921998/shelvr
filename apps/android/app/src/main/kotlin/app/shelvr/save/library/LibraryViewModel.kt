@@ -59,6 +59,8 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             app.backend.userId.collectLatest { owner ->
                 _feed.value = LibraryFeed()
+                _query.value = ""
+                _resetFailed.value = false
                 _search.value = LibrarySearch.Loading
                 _unplaced.value = null
                 _cities.value = CitiesState.Loading

@@ -29,6 +29,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,6 +38,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import app.shelvr.kit.library.LibraryJson
 import app.shelvr.kit.library.PlaceEdits
 import app.shelvr.kit.library.PlaceMatches
 import app.shelvr.save.R
@@ -43,21 +46,27 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
+private val PlaceEditsSaver = Saver<PlaceEdits?, String>(
+    save = { edits -> edits?.let { LibraryJson.encodeToString(PlaceEdits.serializer(), it) } },
+    restore = { LibraryJson.decodeFromString(PlaceEdits.serializer(), it) },
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PlaceEditorScreen(id: String, repository: LibraryRepository, back: () -> Unit) {
-    var attempt by remember { mutableIntStateOf(0) }
-    var edits by remember { mutableStateOf<PlaceEdits?>(null) }
+fun PlaceEditorScreen(id: String, repository: LibraryRepository, back: () -> Unit, leave: () -> Unit) {
+    var attempt by rememberSaveable { mutableIntStateOf(0) }
+    var edits by rememberSaveable(stateSaver = PlaceEditsSaver) { mutableStateOf<PlaceEdits?>(null) }
     var loadMessage by remember { mutableStateOf<Int?>(null) }
-    var city by remember { mutableStateOf("") }
-    var query by remember { mutableStateOf("") }
-    var replacing by remember { mutableStateOf<Int?>(null) }
+    var city by rememberSaveable { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf("") }
+    var replacing by rememberSaveable { mutableStateOf<Int?>(null) }
     var matches by remember { mutableStateOf(emptyList<PlaceMatches.Match>()) }
     var busy by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf<Int?>(null) }
+    var message by rememberSaveable { mutableStateOf<Int?>(null) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(id, attempt) {
+        if (edits != null) return@LaunchedEffect
         loadMessage = null
         val snapshot = repository.places(id).first()
         snapshot.fold(
@@ -197,7 +206,7 @@ fun PlaceEditorScreen(id: String, repository: LibraryRepository, back: () -> Uni
                             act {
                                 try {
                                     repository.savePlaces(current, id)
-                                    back()
+                                    leave()
                                 } catch (error: CancellationException) {
                                     throw error
                                 } catch (error: Exception) {

@@ -72,13 +72,20 @@ private const val RETRY_TICK_MS = 30_000L
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LibraryItemScreen(id: String, repository: LibraryRepository, open: (LibraryRoute) -> Unit, back: () -> Unit, openUrl: (String) -> Unit) {
+fun LibraryItemScreen(
+    id: String,
+    repository: LibraryRepository,
+    open: (LibraryRoute) -> Unit,
+    back: () -> Unit,
+    leave: () -> Unit,
+    openUrl: (String) -> Unit,
+) {
     var attempt by remember { mutableIntStateOf(0) }
     var state by remember { mutableStateOf<ItemState>(ItemState.Loading) }
     var busy by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf<Int?>(null) }
+    var message by rememberSaveable { mutableStateOf<Int?>(null) }
     var menu by remember { mutableStateOf(false) }
-    var confirming by remember { mutableStateOf(false) }
+    var confirming by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(id, attempt) {
         state = ItemState.Loading
@@ -169,7 +176,7 @@ fun LibraryItemScreen(id: String, repository: LibraryRepository, open: (LibraryR
                         act {
                             try {
                                 repository.delete(id)
-                                back()
+                                leave()
                             } catch (error: CancellationException) {
                                 throw error
                             } catch (_: Exception) {

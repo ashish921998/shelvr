@@ -37,6 +37,7 @@ data class PlaceMatches(val available: Boolean, val places: List<JsonObject>) {
         }
 }
 
+@Serializable
 data class PlaceEdits(val original: SavePlaces, val places: List<EditablePlace> = original.places) {
     val changed: Boolean get() = places != original.places
 
