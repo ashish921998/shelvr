@@ -82,7 +82,7 @@ struct CityVotesView<Leading: View>: View {
     }
     .socialOperation(askGate, failure: copy("plan.askFailedTitle"), close: copy("common.close"))
     .sheet(item: $asking) { ask in
-      AskVotesSheet(city: city, pins: pins, openLink: openLink, picks: ask.picks).paletteSheet()
+      AskVotesSheet(city: city, pins: pins, votes: $votes, picks: ask.picks).paletteSheet()
     }
     .task(id: attempt) {
       failed = false
@@ -106,7 +106,7 @@ private struct VoteAsk: Identifiable {
 private struct AskVotesSheet: View {
   let city: String
   let pins: [CityPlace]
-  let openLink: CityVotes?
+  @Binding var votes: CityVotes?
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
   @Environment(\.dismiss) private var dismiss
@@ -116,10 +116,10 @@ private struct AskVotesSheet: View {
   @State private var message = ""
   @State private var linkGate = SocialOperation(placement: "plan_vote")
 
-  init(city: String, pins: [CityPlace], openLink: CityVotes?, picks: Set<CityPlace>) {
+  init(city: String, pins: [CityPlace], votes: Binding<CityVotes?>, picks: Set<CityPlace>) {
     self.city = city
     self.pins = pins
-    self.openLink = openLink
+    _votes = votes
     _selection = State(initialValue: picks)
   }
 
@@ -155,6 +155,7 @@ private struct AskVotesSheet: View {
   }
 
   private var chosen: [CityPlace] { pins.filter(selection.contains) }
+  private var openLink: CityVotes? { votes.flatMap { $0.isOpen(at: .now) ? $0 : nil } }
 
   private func prepare() async throws {
     guard !busy, !chosen.isEmpty, let owner = backend.userID else { return }
