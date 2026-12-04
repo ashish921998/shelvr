@@ -41,7 +41,7 @@ extension View {
   }
 
   func sheetTitle(_ title: some StringProtocol) -> some View {
-    navigationTitle(title).toolbarTitleDisplayMode(.inlineLarge)
+    navigationTitle(title).toolbarTitleDisplayMode(.inlineLarge).scrollContentBackground(.visible)
   }
 }
 
