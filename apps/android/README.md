@@ -39,6 +39,21 @@ You need JDK 21 and the Android SDK.
 4. Point Gradle at the SDK, with `ANDROID_HOME` or a gitignored `local.properties` holding
    `sdk.dir=/path/to/sdk`.
 
+## Debug signing and the Maps key
+
+Debug builds are signed with a shared keystore so the Maps key, which is restricted to its
+SHA-1, works on every machine. Ask Ashish for `android-debug.keystore` (store and key password
+`android`, alias `androiddebugkey`) and copy it to `~/.config/shelvr/android-debug.keystore`.
+Put the debug Maps key in `~/.gradle/gradle.properties`:
+
+```properties
+GOOGLE_MAPS_API_KEY_DEBUG=...
+```
+
+`SHELVR_DEBUG_KEYSTORE` (a Gradle property or environment variable) points at another
+keystore. Without either, the build uses the default debug keystore and an empty Maps key.
+Never commit a keystore.
+
 ## Build and test
 
 ```sh
