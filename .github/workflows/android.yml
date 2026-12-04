@@ -45,8 +45,8 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
 
-      - name: Test kit
-        run: ./gradlew :kit:test
+      - name: Test kit and check it against Android 8 APIs
+        run: ./gradlew :kit:check
 
       - name: Build Debug and Release
         run: ./gradlew :app:assembleDebug :app:assembleRelease

@@ -47,10 +47,14 @@ You need JDK 21 and the Android SDK.
 
 ```sh
 cd apps/android
-./gradlew :kit:test
+./gradlew :kit:check
 ./gradlew :app:assembleDebug
 ./gradlew :app:installDebug
 ```
+
+`:kit:check` runs the tests and Animal Sniffer, which fails on any call into a Java API that
+Android 8 (API 26, the app's `minSdk`) does not have. The kit compiles against JDK 21 and its tests
+run there, so neither would catch one.
 
 The Gradle wrapper downloads Gradle 9.6.0 on first run. If Maven Central answers 429 (a shared
 egress address can hit its rate limit), add a mirror for that run:
