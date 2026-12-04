@@ -47,7 +47,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import app.shelvr.kit.city.BlankTrip
 import app.shelvr.kit.city.CityCalls
 import app.shelvr.kit.city.CityPlace
 import app.shelvr.kit.city.CitySave
@@ -159,7 +158,7 @@ private fun CityContent(
                         navigator.open(CityRoute.GoOut(city))
                     })
                     ActionCard(stringResource(R.string.plan_trip), stringResource(R.string.go_out_trip_detail), Icons.Filled.DateRange, {
-                        navigator.openLink(BlankTrip.generationLink(city))
+                        navigator.open(CityRoute.BlankTrip(city))
                     })
                     ActionCard(stringResource(R.string.city_card_share), null, Icons.Filled.Share, {
                         navigator.open(CityRoute.Card(city))

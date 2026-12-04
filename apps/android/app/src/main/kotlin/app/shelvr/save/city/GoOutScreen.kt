@@ -32,7 +32,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import app.shelvr.kit.city.BlankTrip
 import app.shelvr.kit.city.CityCalls
 import app.shelvr.kit.city.CitySave
 import app.shelvr.kit.city.GoOutPlace
@@ -72,7 +71,7 @@ private fun PlanCards(city: String, listId: String?, navigator: CityNavigator, p
         }
         item {
             ActionCard(stringResource(R.string.plan_trip), stringResource(R.string.go_out_trip_detail), Icons.Filled.DateRange, {
-                if (listId == null) navigator.openLink(BlankTrip.generationLink(city)) else navigator.open(CityRoute.NewTrip(city, listId))
+                if (listId == null) navigator.open(CityRoute.BlankTrip(city)) else navigator.open(CityRoute.NewTrip(city, listId))
             })
         }
         item {

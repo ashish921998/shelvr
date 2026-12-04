@@ -28,7 +28,7 @@ data class PlanLink(val path: List<String>, val query: List<Pair<String, String?
             }
         }
 
-        private fun decode(value: String): String = URLDecoder.decode(value.replace("+", "%2B"), StandardCharsets.UTF_8)
+        private fun decode(value: String): String = URLDecoder.decode(value.replace("+", "%2B"), "UTF-8")
     }
 }
 
