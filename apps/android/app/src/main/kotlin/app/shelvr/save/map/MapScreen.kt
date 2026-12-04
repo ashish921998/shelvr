@@ -35,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -86,7 +87,10 @@ import com.google.maps.android.compose.GoogleMap
 import com.google.maps.android.compose.MapProperties
 import com.google.maps.android.compose.MapUiSettings
 import com.google.maps.android.compose.MapsComposeExperimentalApi
+import com.google.maps.android.clustering.view.DefaultClusterRenderer
 import com.google.maps.android.compose.clustering.Clustering
+import com.google.maps.android.compose.clustering.rememberClusterManager
+import com.google.maps.android.compose.clustering.rememberClusterRenderer
 import com.google.maps.android.compose.rememberCameraPositionState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -238,10 +242,10 @@ fun MapScreen(userId: String) {
             contentPadding = PaddingValues(top = topHeight, bottom = bottomHeight),
             onMapLoaded = { mapLoaded = true },
         ) {
-            Clustering(
-                items = pins,
-                onClusterClick = { cluster ->
-                    val places = cluster.items.map { it.place }
+            PlaceClusters(
+                pins = pins,
+                compact = idle?.compact ?: true,
+                onCluster = { places ->
                     val zoomedIn = cameraState.position.zoom >= CLUSTER_LIST_ZOOM
                     if (zoomedIn || places.distinctBy { it.lat to it.lng }.size == 1) {
                         sheet = PinSheet.Cluster(places)
@@ -249,21 +253,8 @@ fun MapScreen(userId: String) {
                         opened = true
                         camera.fit(places, animated = true)
                     }
-                    true
                 },
-                onClusterItemClick = { pin ->
-                    pick(pin.place)
-                    true
-                },
-                clusterContent = { cluster -> ClusterPinView(cluster.items, idle?.compact ?: true) },
-                clusterItemContent = { pin -> PlacePinView(pin) },
-                clusterContentAnchor = Offset(0.5f, 0.5f),
-                clusterItemContentAnchor = Offset(0.5f, 0.5f),
-                onClusterManager = { manager ->
-                    manager.algorithm = NonHierarchicalDistanceBasedAlgorithm<PlacePin>().apply {
-                        maxDistanceBetweenClusteredItems = CLUSTER_DISTANCE_DP
-                    }
-                },
+                onPin = { pick(it) },
             )
         }
 
@@ -546,3 +537,38 @@ fun OpenMapButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     ) { Text(stringResource(R.string.map_open), color = MaterialTheme.colorScheme.onBackground) }
 }
 
+@OptIn(MapsComposeExperimentalApi::class)
+@Composable
+private fun PlaceClusters(
+    pins: List<PlacePin>,
+    compact: Boolean,
+    onCluster: (List<MapPlace>) -> Unit,
+    onPin: (MapPlace) -> Unit,
+) {
+    val manager = rememberClusterManager<PlacePin>() ?: return
+    LaunchedEffect(manager) {
+        manager.algorithm = NonHierarchicalDistanceBasedAlgorithm<PlacePin>().apply {
+            maxDistanceBetweenClusteredItems = CLUSTER_DISTANCE_DP
+        }
+    }
+    val renderer = rememberClusterRenderer(
+        clusterContent = { cluster -> ClusterPinView(cluster.items, compact) },
+        clusterItemContent = { pin -> PlacePinView(pin) },
+        clusterContentAnchor = Offset(0.5f, 0.5f),
+        clusterItemContentAnchor = Offset(0.5f, 0.5f),
+        clusterManager = manager,
+    ) ?: return
+    SideEffect {
+        (renderer as? DefaultClusterRenderer<PlacePin>)?.minClusterSize = 2
+        if (manager.renderer != renderer) manager.renderer = renderer
+        manager.setOnClusterClickListener { cluster ->
+            onCluster(cluster.items.map { it.place })
+            true
+        }
+        manager.setOnClusterItemClickListener { pin ->
+            onPin(pin.place)
+            true
+        }
+    }
+    Clustering(items = pins, clusterManager = manager)
+}
