@@ -170,8 +170,9 @@ import Testing
      {"itemId":"list","name":"C","lat":1,"lng":2,"kinds":[]},
      {"itemId":"missing","name":"E","lat":1,"lng":2,"kinds":[]},
      {"itemId":"plain","name":"F","lat":1,"lng":2,"kinds":[],"imageUrl":"http://example.com/cover.jpg"},
-     {"itemId":"invalid","name":"G","lat":1,"lng":2,"kinds":[],"imageUrl":"file:///cover.jpg"}]
+     {"itemId":"invalid","name":"G","lat":1,"lng":2,"kinds":[],"imageUrl":"file:///cover.jpg"},
+     {"itemId":"hostless","name":"H","lat":1,"lng":2,"kinds":[],"imageUrl":"https:cover.jpg"}]
     """
   let saved = MapPlace.saved(try JSONDecoder().decode([MapPlace.SavedRow].self, from: Data(rows.utf8)))
-  #expect(saved.map(\.photo) == [url, nil, nil, nil, nil, nil])
+  #expect(saved.map(\.photo) == [url, nil, nil, nil, nil, nil, nil])
 }

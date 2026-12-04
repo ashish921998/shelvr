@@ -211,7 +211,7 @@ final class PlaceAnnotationView: MKAnnotationView {
     check.frame = CGRect(x: disc.frame.maxX - 10, y: disc.frame.minY - 1, width: 14, height: 14)
   }
 
-  var showsPhoto: Bool { photo.image != nil && !photo.isHidden }
+  var showsPhoto: Bool { !photo.isHidden }
 
   private func showPlace(emoji: String?, saved: Bool, visited: Bool, photoFace: Bool, title: String, status: String, color: UIColor) {
     displayPriority = saved ? .defaultHigh : .defaultLow

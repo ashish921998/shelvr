@@ -80,7 +80,7 @@ public struct MapPlace: Hashable, Identifiable, Sendable {
       MapPlace(source: .saved(itemID: itemId), name: name, lat: lat, lng: lng, appleId: appleId,
         city: city, category: category, cuisine: cuisine, kinds: kinds.compactMap(PlaceKind.init(rawValue:)),
         todayHours: todayHours?.value,
-        photo: imageUrl.flatMap(URL.init(string:)).flatMap { $0.scheme?.lowercased() == "https" ? $0 : nil })
+        photo: imageUrl.flatMap(URL.init(string:)).flatMap { $0.scheme?.lowercased() == "https" && $0.host?.isEmpty == false ? $0 : nil })
     }
   }
 
