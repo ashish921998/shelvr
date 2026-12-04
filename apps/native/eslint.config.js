@@ -2,6 +2,20 @@ const { defineConfig } = require("eslint/config");
 const expoConfig = require("eslint-config-expo/flat");
 const checkFile = require("eslint-plugin-check-file");
 
+const HAPTICS_IMPORT = {
+  name: "expo-haptics",
+  message:
+    "Use haptics from @/lib/haptics: selection, impact or success. It keeps one feel across the app and a failed haptic can never fail an action. See Haptics in docs/architecture/design-system.md.",
+};
+
+const CONVEX_TEST_IMPORT = {
+  name: "convex-test",
+  importNames: ["convexTest"],
+  allowTypeImports: true,
+  message:
+    "Build the harness with newConvexTest() from @convex/test.setup. It registers the rate-limiter component, without which any mutation that calls rateLimiter.limit fails.",
+};
+
 module.exports = defineConfig([
   expoConfig,
   {
@@ -67,13 +81,26 @@ module.exports = defineConfig([
       "@typescript-eslint/no-restricted-imports": [
         "error",
         {
-          paths: [
-            {
-              name: "expo-haptics",
-              message:
-                "Use haptics from @/lib/haptics: selection, impact or success. It keeps one feel across the app and a failed haptic can never fail an action. See Haptics in docs/architecture/design-system.md.",
-            },
-          ],
+          paths: [HAPTICS_IMPORT],
+        },
+      ],
+    },
+  },
+  {
+    files: ["src/**/*.test.ts"],
+    ignores: ["src/lib/haptics.test.ts"],
+    rules: {
+      "@typescript-eslint/no-restricted-imports": [
+        "error",
+        { paths: [HAPTICS_IMPORT, CONVEX_TEST_IMPORT] },
+      ],
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            "CallExpression[callee.property.name='finishAllScheduledFunctions'] MemberExpression[property.name='runAllTimers']",
+          message:
+            "Pass vi.runOnlyPendingTimers. runAllTimers never lets promises settle inside one call, so a timer that waits on async work aborts the test after 10000 timers when the machine is busy.",
         },
       ],
     },

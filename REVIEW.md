@@ -25,7 +25,8 @@ file in the prompt.
    `git log $base..HEAD` and the PR description. They say what the change claims to do.
 2. **Read around the diff.** The whole of each changed function, and its callers. A public
    Convex function also has callers you cannot grep: app builds already installed.
-3. **Run the cheap checks.** `pnpm --filter native-app test <changed test files>`, and
+3. **Run the cheap checks.** `pnpm --filter backend test <changed convex/ test files>` and
+   `pnpm --filter native-app test <changed src/ test files>`, and
    `pnpm run verify:convex-api` for a Convex change. A failure is a finding.
 4. **Hunt.** Go through the house rules below. Then ask the four questions this app
    gets wrong most often:
