@@ -94,18 +94,20 @@ Play Console (the default) or at once, and whether to replace the store listing 
 ### Version code
 
 Play installs an update only when its version code is higher than the installed build's, and
-refuses an upload whose version code any earlier upload used. The release takes the highest of
-three numbers:
+refuses an upload whose version code any earlier upload used, even one no track lists any more.
+The release takes the highest of:
 
+- one above the highest version code of any bundle or APK ever uploaded to the app, read from the
+  Play API (`tools/play-version-codes.mjs`, which lists the app's bundles and APKs in a throwaway
+  edit). This covers the Expo builds and this workflow's own earlier uploads, released, discarded
+  or not.
 - one above the last version code EAS assigned to an Expo build (`eas build:version:get`, with the
-  `EXPO_TOKEN` secret). EAS numbers every Expo build remotely, including builds that never reached
-  a Play track.
-- the `ANDROID_VERSION_CODE_FLOOR` variable, if set: an explicit floor for anything EAS does not
-  know about, such as a code seen in Play Console's App bundle explorer.
-- one above the highest version code in any Play track release. The Gradle Play Publisher plugin
-  (`resolutionStrategy = AUTO`) reads it and raises the floor if Play is higher.
+  `EXPO_TOKEN` secret), so an Expo build that never reached Play is not reused either.
+- the `ANDROID_VERSION_CODE_FLOOR` variable, if set.
+- one above the highest version code in any Play track release, which the Gradle Play Publisher
+  plugin (`resolutionStrategy = AUTO`) checks again when it builds.
 
-The floor reaches Gradle as `SHELVR_VERSION_CODE_FLOOR`. If EAS or Play cannot be read, the job
+The floor reaches Gradle as `SHELVR_VERSION_CODE_FLOOR`. If Play or EAS cannot be read, the job
 fails, and a check after the build fails if the bundle's version code is below the floor. Builds
 without these settings (CI, local) keep the local `versionCode` and cannot be uploaded.
 
@@ -125,7 +127,7 @@ any that are missing and stops.
 | `ANDROID_UPLOAD_KEY_PASSWORD`           | The key password `eas credentials` shows                                                                                                                                           |
 | `ANDROID_UPLOAD_CERT_SHA256` (variable) | The upload certificate's SHA-256 from Play Console, Test and release, App integrity, App signing. Not secret. The workflow refuses a bundle signed with any other key.             |
 | `EXPO_TOKEN`                            | The Expo robot token `release.yml` already uses, to read the Expo build's version code from EAS.                                                                                   |
-| `ANDROID_VERSION_CODE_FLOOR` (variable) | Optional. A version code the release must reach, for codes EAS does not know about.                                                                                                |
+| `ANDROID_VERSION_CODE_FLOOR` (variable) | Optional. A version code the release must reach.                                                                                                                                   |
 | `EAS_GOOGLE_SERVICE_ACCOUNT_KEY`        | Base64 of the Play API service account JSON. The same secret `release.yml` uses to submit the Expo build.                                                                          |
 
 A milestone whose Release build reads a production key (Maps, Firebase, RevenueCat, PostHog)

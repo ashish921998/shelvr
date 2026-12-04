@@ -69,7 +69,7 @@ jobs:
             exit 1
           fi
 
-      - name: Write the signing and Play keys
+      - name: Check the release secrets
         env:
           ANDROID_UPLOAD_KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
           ANDROID_UPLOAD_STORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_STORE_PASSWORD }}
@@ -88,11 +88,6 @@ jobs:
             echo "::error::Missing:$missing. apps/android/README.md (Release) says where each one comes from."
             exit 1
           fi
-          keys="$RUNNER_TEMP/release-keys"
-          rm -rf "$keys"
-          mkdir -m 700 "$keys"
-          printf '%s' "$ANDROID_UPLOAD_KEYSTORE_BASE64" | base64 -d > "$keys/upload.keystore"
-          printf '%s' "$EAS_GOOGLE_SERVICE_ACCOUNT_KEY" | base64 -d > "$keys/play.json"
 
       - name: Set up pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
@@ -116,20 +111,41 @@ jobs:
           packager: pnpm
           token: ${{ secrets.EXPO_TOKEN }}
 
-      - name: Find the version code floor
-        id: floor
+      - name: Read the Expo build's version code from EAS
+        id: eas
         working-directory: apps/native
         env:
           APP_VARIANT: production
-          MANUAL_FLOOR: ${{ vars.ANDROID_VERSION_CODE_FLOOR }}
         run: |
           eas_json="$(eas build:version:get --platform android --profile production --json --non-interactive)"
-          eas_code="$(printf '%s' "$eas_json" | node -e 'const v = JSON.parse(require("fs").readFileSync(0, "utf8")).versionCode; process.stdout.write(/^[1-9][0-9]*$/.test(String(v)) ? String(v) : "")')"
-          if [ -z "$eas_code" ]; then
+          code="$(printf '%s' "$eas_json" | node -e 'const v = JSON.parse(require("fs").readFileSync(0, "utf8")).versionCode; process.stdout.write(/^[1-9][0-9]*$/.test(String(v)) ? String(v) : "")')"
+          if [ -z "$code" ]; then
             echo "::error::Could not read the Expo build's remote Android version code from EAS (got: $eas_json)."
             exit 1
           fi
-          floor=$((eas_code + 1))
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+
+      - name: Read the highest version code ever uploaded to Play
+        id: play
+        env:
+          PLAY_SERVICE_ACCOUNT_KEY: ${{ secrets.EAS_GOOGLE_SERVICE_ACCOUNT_KEY }}
+        run: |
+          code="$(node tools/play-version-codes.mjs)"
+          if ! printf '%s' "$code" | grep -Eq '^[0-9]+$'; then
+            echo "::error::Could not read Play's uploaded version codes."
+            exit 1
+          fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+
+      - name: Find the version code floor
+        id: floor
+        env:
+          EAS_CODE: ${{ steps.eas.outputs.code }}
+          PLAY_CODE: ${{ steps.play.outputs.code }}
+          MANUAL_FLOOR: ${{ vars.ANDROID_VERSION_CODE_FLOOR }}
+        run: |
+          floor=$((EAS_CODE + 1))
+          if [ $((PLAY_CODE + 1)) -gt "$floor" ]; then floor=$((PLAY_CODE + 1)); fi
           if [ -n "$MANUAL_FLOOR" ]; then
             if ! printf '%s' "$MANUAL_FLOOR" | grep -Eq '^[1-9][0-9]*$'; then
               echo "::error::ANDROID_VERSION_CODE_FLOOR must be a whole number, got '$MANUAL_FLOOR'."
@@ -137,8 +153,19 @@ jobs:
             fi
             if [ "$MANUAL_FLOOR" -gt "$floor" ]; then floor="$MANUAL_FLOOR"; fi
           fi
-          echo "EAS last used $eas_code; the release will be numbered at least $floor."
+          echo "EAS last used $EAS_CODE and Play's highest upload is $PLAY_CODE; the release will be numbered at least $floor."
           echo "code=$floor" >> "$GITHUB_OUTPUT"
+
+      - name: Write the signing and Play keys
+        env:
+          ANDROID_UPLOAD_KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+          EAS_GOOGLE_SERVICE_ACCOUNT_KEY: ${{ secrets.EAS_GOOGLE_SERVICE_ACCOUNT_KEY }}
+        run: |
+          keys="$RUNNER_TEMP/release-keys"
+          rm -rf "$keys"
+          mkdir -m 700 "$keys"
+          printf '%s' "$ANDROID_UPLOAD_KEYSTORE_BASE64" | base64 -d > "$keys/upload.keystore"
+          printf '%s' "$EAS_GOOGLE_SERVICE_ACCOUNT_KEY" | base64 -d > "$keys/play.json"
 
       - name: Set up Java
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
