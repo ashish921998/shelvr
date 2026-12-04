@@ -76,6 +76,9 @@ describe("saved date plans", () => {
       stops: STOPS,
     });
     await a.t.mutation(api.savedDatePlans.deleteDatePlan, { planId });
+    await expect(
+      a.t.mutation(api.savedDatePlans.deleteDatePlan, { planId }),
+    ).resolves.toBeNull();
     expect(
       await a.t.query(api.savedDatePlans.listDatePlansBetween, {
         from: "2026-12-01",

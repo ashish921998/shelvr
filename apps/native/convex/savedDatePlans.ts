@@ -113,9 +113,8 @@ export const deleteDatePlan = authedMutation({
   returns: v.null(),
   handler: async (ctx, args) => {
     const plan = await ctx.db.get(args.planId);
-    if (plan === null || plan.userId !== ctx.userId) {
-      throw new Error("Plan not found");
-    }
+    if (plan === null) return null;
+    if (plan.userId !== ctx.userId) throw new Error("Plan not found");
     await ctx.db.delete(plan._id);
     return null;
   },
