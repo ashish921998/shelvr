@@ -9,9 +9,9 @@ import { googleMapsUrl } from "@/lib/reelPlaces";
 import { pageMetadata } from "@/lib/siteMetadata";
 
 const PATH = "/reel-place-finder";
-const TITLE = "Find the Places in an Instagram Reel or TikTok | Shelvr";
+const TITLE = "Find the Restaurant from a TikTok or Instagram Reel | Shelvr";
 const DESCRIPTION =
-  "Paste a public Instagram Reel or TikTok link to find places named in its caption. Get an Apple Maps and Google Maps link for each place. No login.";
+  "Paste a public TikTok or Instagram Reel link. Get the restaurants, cafés and spots its caption names, with Apple Maps and Google Maps links. Free, no login.";
 
 const SAMPLE_CAPTION_PLACES = [
   { name: "Manteigaria", city: "Lisbon" },
@@ -32,12 +32,12 @@ const STEPS = [
 
 const FAQS = [
   {
-    q: "How do I find the location of an Instagram reel?",
-    a: "Paste the reel’s link above. The finder reads the caption, then lists every restaurant, café, shop or sight it names, with a Maps link for each. If the creator tagged a location, it’s on the reel itself, under their name.",
+    q: "How do I find the restaurant from a TikTok or Reel?",
+    a: "Copy the video’s link and paste it above. The finder reads the caption and lists the restaurants, cafés, bars, shops and sights it finds, each with an Apple Maps and Google Maps link.",
   },
   {
-    q: "Does it work for TikTok too?",
-    a: "Yes. Paste a TikTok link the same way and it reads the caption.",
+    q: "How do I find the location of an Instagram reel?",
+    a: "Look under the creator’s name first: a tagged location shows there and opens a map. With no tag, paste the reel’s link above to list the places its caption names. If the caption names none, check the pinned comment and the text on screen.",
   },
   {
     q: "Why did it find nothing?",
@@ -94,11 +94,11 @@ export default function ReelPlaceFinderPage() {
           Free tool · No login
         </p>
         <h1 className="mt-3 font-display text-[clamp(38px,8vw,60px)] leading-[1.02] text-balance">
-          Find places named in an Instagram Reel or TikTok caption
+          Find the restaurants named in a TikTok or Reel caption
         </h1>
         <p className="mt-4 max-w-[52ch] text-[17px] leading-normal text-pretty text-muted">
-          Paste a public link to get an Apple Maps and Google Maps link for each
-          place the caption names.
+          Paste a public link. The finder reads the caption and gets you Apple
+          Maps and Google Maps links for the places it finds.
         </p>
 
         <ReelPlaceFinder />

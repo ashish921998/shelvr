@@ -32,6 +32,23 @@ public struct MapPlace: Hashable, Identifiable, Sendable {
   public let kinds: [PlaceKind]
   public internal(set) var todayHours: PlaceDayHours? = nil
 
+  public internal(set) var photo: URL?
+
+  init(source: Source, name: String, lat: Double, lng: Double, appleId: String?, city: String?,
+    category: String?, cuisine: String?, kinds: [PlaceKind], todayHours: PlaceDayHours? = nil, photo: URL? = nil) {
+    self.source = source
+    self.name = name
+    self.lat = lat
+    self.lng = lng
+    self.appleId = appleId
+    self.city = city
+    self.category = category
+    self.cuisine = cuisine
+    self.kinds = kinds
+    self.todayHours = todayHours
+    self.photo = photo
+  }
+
   public var id: String {
     switch source {
     case let .saved(itemID):
@@ -52,6 +69,7 @@ public struct MapPlace: Hashable, Identifiable, Sendable {
   }
 
   struct SavedRow: Decodable {
+    let imageUrl: String?
     let itemId, name: String
     let lat, lng: Double
     let appleId, city, category, cuisine: String?
@@ -61,7 +79,8 @@ public struct MapPlace: Hashable, Identifiable, Sendable {
     var place: MapPlace {
       MapPlace(source: .saved(itemID: itemId), name: name, lat: lat, lng: lng, appleId: appleId,
         city: city, category: category, cuisine: cuisine, kinds: kinds.compactMap(PlaceKind.init(rawValue:)),
-        todayHours: todayHours?.value)
+        todayHours: todayHours?.value,
+        photo: imageUrl.flatMap(URL.init(string:)).flatMap { $0.scheme?.lowercased() == "https" && $0.host?.isEmpty == false ? $0 : nil })
     }
   }
 
@@ -133,6 +152,15 @@ public struct MapPlace: Hashable, Identifiable, Sendable {
     guard !short.isEmpty else { return false }
     return (0...(long.count - short.count)).contains {
       long[$0..<($0 + short.count)].elementsEqual(short)
+    }
+  }
+
+  static func saved(_ rows: [SavedRow]) -> [MapPlace] {
+    let counts = Dictionary(grouping: rows, by: \.itemId).mapValues(\.count)
+    return rows.map { row in
+      var place = row.place
+      if counts[row.itemId] != 1 { place.photo = nil }
+      return place
     }
   }
 
@@ -223,11 +251,11 @@ extension Backend {
   }
 
   public func savedMapPlaces() -> some AsyncSequence<[MapPlace], any Error> {
-    query("mapPlaces:listMapPlaces", as: [MapPlace.SavedRow].self).map { $0.map(\.place) }
+    query("mapPlaces:listMapPlaces", as: [MapPlace.SavedRow].self).map(MapPlace.saved)
   }
 
   public func discover(in box: DiscoverBox) -> some AsyncSequence<AreaPlaces, any Error> {
-    client.subscribe(to: "places:inArea", with: ["box": box], yielding: AreaRows.self).values
+    query("places:inArea", with: ["box": box], as: AreaRows.self)
       .map { AreaPlaces(places: $0.places.map(\.place), complete: $0.complete) }
   }
 

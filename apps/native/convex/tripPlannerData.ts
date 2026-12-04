@@ -2,6 +2,7 @@ import {
   userRemovals,
   removalValidator,
   visibleSave,
+  type Removal,
 } from "./model/placeRemovals";
 import {
   paginationOptsValidator,
@@ -770,16 +771,20 @@ async function savedStop(
   plan: Doc<"tripPlans">,
   itemId: Id<"items">,
   name: string,
+  stops: Doc<"tripStops">[],
+  removals?: readonly Removal[],
 ): Promise<NewStop> {
   const item = await ctx.db.get(itemId);
   if (item === null || item.userId !== plan.userId || item.status !== "ready") {
     throw new Error("Save not found");
   }
   // Only a pin the save already has in the trip's city, so a stop never lands somewhere made up.
-  const centre = tripCentre(plan, await stopsOf(ctx, plan._id));
-  const pin = tripPins(await visibleSave(ctx, item), plan, centre).find(
-    (candidate) => candidate.name === name,
-  );
+  const centre = tripCentre(plan, stops);
+  const pin = tripPins(
+    await visibleSave(ctx, item, removals),
+    plan,
+    centre,
+  ).find((candidate) => candidate.name === name);
   if (pin === undefined) throw new Error("Place not found");
   return savedStopFromPin(item, pin);
 }
@@ -848,9 +853,10 @@ export const applyTripDaySuggestions = authedMutation({
       stops.length + args.places.length > MAX_TRIP_STOPS
     )
       return false;
+    const removals = await userRemovals(ctx, plan.userId);
     const picks: NewStop[] = [];
     for (const { itemId, name } of args.places) {
-      const place = await savedStop(ctx, plan, itemId, name);
+      const place = await savedStop(ctx, plan, itemId, name, stops, removals);
       if (
         stops.some((stop) => sameTripPlace(stop, place)) ||
         picks.some((stop) => sameTripPlace(stop, place))
@@ -895,11 +901,11 @@ export const addTripStop = authedMutation({
   handler: async (ctx, args) => {
     const plan = await editablePlan(ctx, args.tripId, ctx.userId);
     const day = checkedDay(plan, args.day);
+    const stops = await stopsOf(ctx, plan._id);
     const next =
       args.place.kind === "search"
         ? addedStop(args.place.place)
-        : await savedStop(ctx, plan, args.place.itemId, args.place.name);
-    const stops = await stopsOf(ctx, plan._id);
+        : await savedStop(ctx, plan, args.place.itemId, args.place.name, stops);
     const existing = stops.find((stop) => sameTripPlace(stop, next));
     let stopId: Id<"tripStops">;
     if (existing !== undefined) {
