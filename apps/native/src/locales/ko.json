@@ -1484,7 +1484,6 @@
   "cityMap.seeMore": {
     "other": "%{formattedCount}개 더 보기"
   },
-  "homePlaces.recentSaves": "최근 저장",
   "placePage.call": "전화",
   "placePage.website": "웹사이트",
   "placePage.savesTab": "저장",

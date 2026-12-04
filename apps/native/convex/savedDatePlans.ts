@@ -34,15 +34,14 @@ export const saveDatePlan = authedMutation({
     } else {
       await requireCoveredList(ctx, args.listId, ctx.userId);
     }
-    const city = tidyCity(args.city);
-    if (city === "" || city.length > MAX_CITY_CHARS) {
-      throw new Error("City required");
-    }
+    const cut = tidyCity(args.city).slice(0, MAX_CITY_CHARS);
+    const city = /[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut;
+    if (city === "") throw new Error("City required");
     if (calendarDay(args.date) === undefined) {
       throw new Error("Date must be YYYY-MM-DD");
     }
     if (args.stops.length === 0 || args.stops.length > MAX_SAVED_DATE_STOPS) {
-      throw new Error("A date has one to six stops");
+      throw new Error(`A date has 1 to ${MAX_SAVED_DATE_STOPS} stops`);
     }
     const stops = [];
     for (const { itemId, ...place } of args.stops) {
@@ -64,7 +63,7 @@ export const saveDatePlan = authedMutation({
       )
       .take(MAX_PLANS_PER_DAY);
     if (sameDay.length >= MAX_PLANS_PER_DAY) {
-      throw new Error("A day has at most five plans");
+      throw new Error(`A day has at most ${MAX_PLANS_PER_DAY} plans`);
     }
     await rateLimiter.limit(ctx, "datePlanSave", {
       key: ctx.userId,
@@ -92,7 +91,7 @@ export const listDatePlansBetween = authedQuery({
     }
     if (to < from) throw new Error("A range ends on or after its start");
     if (to - from >= MAX_RANGE_DAYS) {
-      throw new Error("A range is at most 31 days");
+      throw new Error(`A range is at most ${MAX_RANGE_DAYS} days`);
     }
     const plans = await ctx.db
       .query("savedDatePlans")
@@ -114,9 +113,8 @@ export const deleteDatePlan = authedMutation({
   returns: v.null(),
   handler: async (ctx, args) => {
     const plan = await ctx.db.get(args.planId);
-    if (plan === null || plan.userId !== ctx.userId) {
-      throw new Error("Plan not found");
-    }
+    if (plan === null) return null;
+    if (plan.userId !== ctx.userId) throw new Error("Plan not found");
     await ctx.db.delete(plan._id);
     return null;
   },

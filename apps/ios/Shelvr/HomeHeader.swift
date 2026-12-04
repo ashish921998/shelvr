@@ -26,6 +26,7 @@ struct HomeTabBar: View {
   @Binding var selection: HomeTab
   @Environment(\.copy) private var copy
   @Environment(\.dynamicTypeSize) private var typeSize
+  @Environment(\.palette) private var palette
 
   var body: some View {
     HStack(spacing: 0) {
@@ -41,7 +42,7 @@ struct HomeTabBar: View {
               Text(copy(tab.titleKey)).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
             }
           }
-          .foregroundStyle(selected ? Color.white : Color.white.opacity(0.55))
+          .foregroundStyle(selected ? palette.windowText : palette.windowText.opacity(0.55))
           .frame(maxWidth: .infinity, minHeight: 52)
           .contentShape(Rectangle())
         }

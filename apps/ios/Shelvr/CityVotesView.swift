@@ -91,7 +91,7 @@ struct CityVotesView<Leading: View>: View {
     .socialOperation(askGate, failure: copy("plan.askFailedTitle"), close: copy("common.close"))
     .sheet(isPresented: $presenting) {
       NavigationStack {
-        Form {
+        PaletteForm {
           Section {
             ForEach(pins) { pin in
               Toggle(pin.name, isOn: Binding(
@@ -118,6 +118,7 @@ struct CityVotesView<Leading: View>: View {
         .interactiveDismissDisabled(busy)
       }
       .socialOperation(linkGate, failure: copy("plan.askFailedTitle"), close: copy("common.close"))
+      .paletteSheet()
     }
     .task(id: attempt) {
       failed = false

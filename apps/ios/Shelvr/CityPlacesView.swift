@@ -47,6 +47,7 @@ struct CityPageView: View {
         Marker(pin.name, coordinate: .init(latitude: pin.lat, longitude: pin.lng)).tag(pin)
       }
     }
+    .mapStyle(palette.mapStyle)
     .frame(height: 220)
     .clipShape(.rect(cornerRadius: 20, style: .continuous))
     if let selected, pins.contains(selected) {
@@ -137,8 +138,7 @@ struct CityPlacesView<Header: View>: View {
         if visitFailure { Button(copy("common.retry"), action: retry) }
         ForEach(CityPlace.remainingSaves(saves, pins: pins)) { save in
           link(.item(save.id)) {
-            LibrarySaveRow(save: save, featured: true)
-              .padding(10).frame(maxWidth: .infinity, alignment: .leading).pill(palette)
+            SaveCard(save: save, radius: 20)
           }
         }
         if saves.isEmpty {
@@ -207,8 +207,8 @@ struct CityPlacesView<Header: View>: View {
   }
 
   private func thumbnail(_ save: LibrarySave?) -> some View {
-    let url = (save?.imageUrl ?? save?.heroImageUrl).flatMap(URL.init(string:))
-    return palette.background.frame(width: 56, height: 56)
+    let url = save?.coverURL
+    return palette.well.frame(width: 56, height: 56)
       .overlay {
         AsyncImage(url: url) { phase in
           if let image = phase.image { image.resizable().scaledToFill() }

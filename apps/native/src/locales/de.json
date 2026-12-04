@@ -1559,7 +1559,6 @@
     "one": "%{formattedCount} weitere ansehen",
     "other": "%{formattedCount} weitere ansehen"
   },
-  "homePlaces.recentSaves": "Zuletzt gespeichert",
   "placePage.call": "Anrufen",
   "placePage.website": "Website",
   "placePage.savesTab": "Inhalte",

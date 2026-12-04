@@ -15,6 +15,8 @@ struct CalendarView: View {
   @State private var tripsFailed = false
   @State private var plansFailed = false
   @State private var attempt = 0
+  @State private var removing: String?
+  @State private var removeFailed = false
 
   private var week: [PlanDay] { day.week }
 
@@ -51,6 +53,7 @@ struct CalendarView: View {
         for try await next in backend.libraryCities() { cities = next }
       } catch {}
     }
+    .alert(copy("errors.tryAgain"), isPresented: $removeFailed) { Button(copy("common.close")) {} }
   }
 
   private func format(_ day: PlanDay, _ style: Date.FormatStyle) -> String {
@@ -59,6 +62,13 @@ struct CalendarView: View {
 
   private var planLink: AppLink {
     if let city, !city.isEmpty { .datePlan(city: city, date: day) } else { .goOut(date: day) }
+  }
+
+  private func remove(_ plan: SavedDatePlan) {
+    Task {
+      do { try await backend.deleteDatePlan(plan._id) }
+      catch { Analytics.failure("date_plan_delete_failed"); removeFailed = true }
+    }
   }
 
   private func move(_ days: Int) {
@@ -92,11 +102,11 @@ struct CalendarView: View {
       Text(format(key, .dateTime.weekday(.narrow))).font(.caption.weight(.semibold)).foregroundStyle(palette.muted)
       Text(format(key, .dateTime.day()))
         .font(.callout.weight(.bold))
-        .foregroundStyle(selected ? palette.onInk : city == nil ? palette.foreground : .white)
+        .foregroundStyle(selected ? palette.onAction : city == nil ? palette.foreground : .white)
         .shadow(color: city == nil || selected ? .clear : .black.opacity(0.5), radius: 2)
         .frame(width: 40, height: 40)
         .background {
-          if selected { Circle().fill(palette.ink) }
+          if selected { Circle().fill(palette.action) }
           else if let city {
             LibraryCityPhoto(city: city).clipShape(Circle()).overlay(Circle().fill(.black.opacity(0.15)))
           }
@@ -131,8 +141,8 @@ struct CalendarView: View {
         NavigationLink(value: planLink) {
           row(title: copy("homePlaces.planDate"), subtitle: nil, chevron: true) {
             Image(systemName: "figure.walk").font(.system(size: 20, weight: .semibold))
-              .foregroundStyle(palette.onInk)
-              .frame(maxWidth: .infinity, maxHeight: .infinity).background(palette.ink)
+              .foregroundStyle(palette.onAction)
+              .frame(maxWidth: .infinity, maxHeight: .infinity).background(palette.action)
           }
         }
         .simultaneousGesture(TapGesture().onEnded {
@@ -143,8 +153,19 @@ struct CalendarView: View {
         CalendarTripStops(tripDay: tripDay, city: cities.first { $0.city == tripDay.trip.city }, palette: palette)
       }
       ForEach(agenda.plans) { plan in
-        ForEach(Array(plan.stops.enumerated()), id: \.offset) { _, stop in
-          planStop(stop, city: plan.city)
+        VStack(alignment: .leading, spacing: 10) {
+          ForEach(Array(plan.stops.enumerated()), id: \.offset) { _, stop in
+            planStop(stop, city: plan.city)
+          }
+        }
+        .contextMenu {
+          Button(copy("common.delete"), systemImage: "trash", role: .destructive) { removing = plan._id }
+        }
+        .confirmationDialog(copy("tripPlanner.deleteBody"),
+          isPresented: Binding(get: { removing == plan._id }, set: { if !$0 { removing = nil } }),
+          titleVisibility: .visible) {
+          Button(copy("common.delete"), role: .destructive) { remove(plan) }
+          Button(copy("common.cancel"), role: .cancel) {}
         }
       }
       if tripsFailed || plansFailed {
@@ -166,7 +187,7 @@ struct CalendarView: View {
     NavigationLink(value: link) {
       row(title: stop.name, subtitle: [stop.area, city].compactMap { $0 }.joined(separator: " · "), chevron: false) {
         Image(systemName: "figure.walk").font(.system(size: 18, weight: .semibold)).foregroundStyle(palette.primaryText)
-          .frame(maxWidth: .infinity, maxHeight: .infinity).background(palette.background)
+          .frame(maxWidth: .infinity, maxHeight: .infinity).background(palette.well)
       }
     }
   }
@@ -174,7 +195,7 @@ struct CalendarView: View {
   private func chevron(_ symbol: String) -> some View {
     Image(systemName: symbol).font(.system(size: 15, weight: .bold))
       .frame(width: 44, height: 44)
-      .background(palette.background, in: Circle())
+      .background(palette.well, in: Circle())
   }
 
   private func row(title: String, subtitle: String?, chevron: Bool, @ViewBuilder tile: () -> some View) -> some View {
@@ -237,7 +258,7 @@ private struct CalendarTripStops: View {
     if let city { LibraryCityPhoto(city: city) }
     else {
       Image(systemName: "airplane").font(.system(size: 18, weight: .semibold)).foregroundStyle(palette.primaryText)
-        .frame(maxWidth: .infinity, maxHeight: .infinity).background(palette.background)
+        .frame(maxWidth: .infinity, maxHeight: .infinity).background(palette.well)
     }
   }
 }

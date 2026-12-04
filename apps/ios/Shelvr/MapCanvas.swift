@@ -4,7 +4,6 @@ import SwiftUI
 
 struct MapCanvas: UIViewControllerRepresentable {
   let places: [MapPlace]
-  let photoPins: [String: URL]
   let cameraCommand: MapCameraCommand?
   let filters: MapFilters
   let opening: [MapPlace]?
@@ -47,12 +46,10 @@ struct MapCanvas: UIViewControllerRepresentable {
 
   final class Pin: NSObject, MKAnnotation {
     let place: MapPlace
-    let photoURL: URL?
     let visited: Bool
     let coordinate: CLLocationCoordinate2D
     var title: String? { place.name }
-    init(_ place: MapPlace, visited: Bool, photoURL: URL?) {
-      self.photoURL = photoURL
+    init(_ place: MapPlace, visited: Bool) {
       self.place = place
       self.visited = visited
       self.coordinate = place.coordinate
@@ -132,12 +129,11 @@ struct MapCanvas: UIViewControllerRepresentable {
       var added: [Pin] = []
       for place in places {
         let went = parent.visited.contains(place.id)
-        let photoURL = parent.photoPins[place.id]
         if let current = pins[place.id] {
-          if !rebuild, current.place == place && current.visited == went && current.photoURL == photoURL { continue }
+          if !rebuild, current.place == place && current.visited == went { continue }
           map.removeAnnotation(current)
         }
-        let pin = Pin(place, visited: went, photoURL: photoURL)
+        let pin = Pin(place, visited: went)
         pins[place.id] = pin
         added.append(pin)
       }

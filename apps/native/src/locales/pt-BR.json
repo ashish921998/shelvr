@@ -1634,7 +1634,6 @@
     "one": "Ver mais %{formattedCount}",
     "other": "Ver mais %{formattedCount}"
   },
-  "homePlaces.recentSaves": "Salvos recentes",
   "placePage.call": "Ligar",
   "placePage.website": "Site",
   "placePage.savesTab": "Salvos",

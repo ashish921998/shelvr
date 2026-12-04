@@ -1339,7 +1339,6 @@ type MessageParams = {
   "navigation.explore": undefined;
   "cityMap.showList": undefined;
   "cityMap.seeMore": { count: number };
-  "homePlaces.recentSaves": undefined;
   "placePage.call": undefined;
   "placePage.website": undefined;
   "placePage.savesTab": undefined;

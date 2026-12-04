@@ -1559,7 +1559,6 @@
     "one": "See %{formattedCount} more",
     "other": "See %{formattedCount} more"
   },
-  "homePlaces.recentSaves": "Recent saves",
   "placePage.call": "Call",
   "placePage.website": "Website",
   "placePage.savesTab": "Saves",
