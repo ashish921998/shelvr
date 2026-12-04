@@ -146,14 +146,13 @@ class AuthSession(
         val task = synchronized(lock) {
             refresh ?: run {
                 val refreshToken = held?.tokens?.refreshToken ?: return null
-                scope.async { runCatching { exchange(refreshToken) } }.also { refresh = it }
+                scope.async { runCatching { exchange(refreshToken) } }.also { created ->
+                    refresh = created
+                    created.invokeOnCompletion { synchronized(lock) { if (refresh === created) refresh = null } }
+                }
             }
         }
-        try {
-            return task.await().getOrThrow()
-        } finally {
-            synchronized(lock) { if (refresh === task) refresh = null }
-        }
+        return task.await().getOrThrow()
     }
 
     private suspend fun exchange(refreshToken: String): AuthTokens? {
