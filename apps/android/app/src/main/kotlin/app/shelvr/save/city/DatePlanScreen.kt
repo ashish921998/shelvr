@@ -1,0 +1,221 @@
+package app.shelvr.save.city
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.ThumbUp
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import app.shelvr.kit.city.CityCalls
+import app.shelvr.kit.city.CityDate
+import app.shelvr.kit.city.DateStart
+import app.shelvr.kit.city.DateWalk
+import app.shelvr.kit.city.EveningStop
+import app.shelvr.save.R
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+
+private sealed interface DateState {
+    data class Picking(val failed: Boolean = false, val proRequired: Boolean = false) : DateState
+
+    data object Planning : DateState
+
+    data class Planned(val date: CityDate, val walk: DateWalk?, val firstLocked: Boolean) : DateState
+}
+
+@Composable
+fun DatePlanScreen(city: String, listId: String?, navigator: CityNavigator) {
+    val backend = rememberCityBackend()
+    val scope = rememberCoroutineScope()
+    var state by remember { mutableStateOf<DateState>(DateState.Picking()) }
+    var picking by remember { mutableStateOf(false) }
+    fun generate(kind: String, firstSpot: DateStart? = null) {
+        if (state == DateState.Planning) return
+        val owner = backend.userId.value
+        state = DateState.Planning
+        scope.launch {
+            state = try {
+                val plan = backend.act<CityDate>(CityCalls.planDate(city, kind, backend.locale, listId, firstSpot))
+                val evening = plan.evenings.firstOrNull()?.takeIf { it.first in plan.stops.indices && it.second in plan.stops.indices }
+                DateState.Planned(plan, evening?.let { DateWalk(it, firstLocked = firstSpot != null) }, firstSpot != null)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                if (backend.userId.value != owner) return@launch
+                DateState.Picking(failed = !error.isProRequired(), proRequired = error.isProRequired())
+            }
+        }
+    }
+    CityScaffold(city, navigator.back) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).testTag("date_plan")) {
+            when (val current = state) {
+                is DateState.Picking -> KindPicker(current, { picking = true }, ::generate)
+                DateState.Planning -> {
+                    Loading()
+                    Text(
+                        stringResource(R.string.date_planning),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    )
+                }
+                is DateState.Planned -> Planned(city, current, { state = current.copy(walk = it) }) {
+                    if (current.firstLocked && current.walk == null) picking = true
+                    state = DateState.Picking()
+                }
+            }
+        }
+    }
+    if (picking) {
+        FirstSpotSheet(city, listId, { picking = false }) { spot ->
+            picking = false
+            generate("surprise", spot)
+        }
+    }
+}
+
+@Composable
+private fun KindPicker(state: DateState.Picking, pickFirst: () -> Unit, generate: (String) -> Unit) {
+    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item {
+            ActionCard(stringResource(R.string.date_classic), stringResource(R.string.date_classic_hint), Icons.Filled.Favorite, { generate("classic") })
+        }
+        item {
+            ActionCard(stringResource(R.string.date_lowkey), stringResource(R.string.date_lowkey_hint), Icons.Filled.ThumbUp, { generate("lowkey") })
+        }
+        item {
+            ActionCard(stringResource(R.string.date_surprise), stringResource(R.string.date_surprise_hint), Icons.Filled.Star, { generate("surprise") })
+        }
+        item {
+            ActionCard(stringResource(R.string.date_pick_first), null, Icons.Filled.Place, pickFirst, emphasized = false)
+        }
+        if (state.failed) {
+            item { Text(stringResource(R.string.date_failed), color = MaterialTheme.colorScheme.error) }
+        }
+        if (state.proRequired) item { ProRequiredNote() }
+    }
+}
+
+@Composable
+private fun Planned(city: String, planned: DateState.Planned, walked: (DateWalk) -> Unit, restart: () -> Unit) {
+    val context = LocalContext.current
+    val date = planned.date
+    val walk = planned.walk
+    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (walk != null) {
+            item { StopCard(date, walk, true, walked) }
+            item { StopCard(date, walk, false, walked) }
+            item {
+                val intro = stringResource(R.string.date_share_intro, city)
+                val first = date.stops[walk.evening.first].name
+                val second = date.stops[walk.evening.second].name
+                PrimaryButton(stringResource(R.string.date_send), { shareText(context, listOf(intro, first, second).joinToString("\n")) })
+            }
+        } else {
+            item {
+                val noPair = date.status == "no_pair"
+                val title = when {
+                    planned.firstLocked -> R.string.date_try_another_first
+                    noPair -> R.string.date_no_pair_title
+                    else -> R.string.date_no_anchor_title
+                }
+                val body = when {
+                    planned.firstLocked -> stringResource(R.string.date_first_unavailable)
+                    noPair -> stringResource(R.string.date_no_pair_body, city)
+                    date.kind == "classic" -> stringResource(R.string.date_no_anchor_classic, city)
+                    else -> stringResource(R.string.date_no_anchor_lowkey, city)
+                }
+                EmptyState(Icons.Filled.LocationOn, stringResource(title), body)
+            }
+        }
+        item {
+            OutlinedButton(onClick = restart, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(if (planned.firstLocked && walk == null) R.string.date_pick_first else R.string.date_change_kind))
+            }
+        }
+    }
+}
+
+@Composable
+private fun StopCard(date: CityDate, walk: DateWalk, first: Boolean, walked: (DateWalk) -> Unit) {
+    val context = LocalContext.current
+    val stop: EveningStop = date.stops[if (first) walk.evening.first else walk.evening.second]
+    val next = walk.next(date, first)
+    SectionCard(Modifier.testTag(if (first) "date_first" else "date_second")) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(stop.name, style = MaterialTheme.typography.headlineSmall, fontFamily = FontFamily.Serif)
+            stop.why?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            TextButton(onClick = { openInMaps(context, stop.name, stop.lat, stop.lng) }) {
+                Icon(Icons.Filled.LocationOn, null)
+                Text(stringResource(R.string.plan_open_maps), Modifier.padding(start = 6.dp))
+            }
+            if (next != null) {
+                TextButton(onClick = { walked(next) }) {
+                    Icon(Icons.Filled.Refresh, null)
+                    Text(stringResource(R.string.date_change_for, stop.name), Modifier.padding(start = 6.dp))
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FirstSpotSheet(city: String, listId: String?, dismiss: () -> Unit, choose: (DateStart) -> Unit) {
+    val backend = rememberCityBackend()
+    var attempt by remember { mutableIntStateOf(0) }
+    val starts by backend.collect<List<DateStart>>(CityCalls.dateStarts(city, listId), Triple(city, listId, attempt))
+    ModalBottomSheet(onDismissRequest = dismiss) {
+        Column(Modifier.navigationBarsPadding()) {
+            Text(stringResource(R.string.date_pick_first), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 20.dp))
+            when (val loaded = starts) {
+                Loaded.Loading -> Loading()
+                is Loaded.Failed -> RetryBox({ attempt++ })
+                is Loaded.Ready -> if (loaded.value.isEmpty()) {
+                    Text(stringResource(R.string.date_first_unavailable), modifier = Modifier.padding(20.dp))
+                } else {
+                    LazyColumn {
+                        items(loaded.value) { spot ->
+                            ListItem(
+                                leadingContent = { Icon(Icons.Filled.Place, null, tint = MaterialTheme.colorScheme.primary) },
+                                modifier = Modifier.clickable { choose(spot) },
+                            ) { Text(spot.name) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

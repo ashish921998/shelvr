@@ -17,6 +17,8 @@ android {
         versionCode = 1
         versionName = "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        manifestPlaceholders["googleMapsApiKey"] = providers.gradleProperty("GOOGLE_MAPS_API_KEY")
+            .orElse(providers.environmentVariable("GOOGLE_MAPS_API_KEY")).getOrElse("")
     }
 
     buildTypes {
@@ -74,6 +76,8 @@ dependencies {
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)
     implementation(libs.compose.ui.tooling.preview)
+    implementation(libs.compose.material.icons.core)
+    implementation(libs.maps.compose)
     debugImplementation(libs.compose.ui.tooling)
     androidTestImplementation(libs.androidx.test.junit)
     androidTestImplementation(libs.androidx.test.runner)

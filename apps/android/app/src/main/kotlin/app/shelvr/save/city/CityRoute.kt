@@ -1,0 +1,45 @@
+package app.shelvr.save.city
+
+import app.shelvr.kit.city.PlanLink
+import app.shelvr.kit.city.PlanRoutes
+import app.shelvr.kit.city.TripEdit
+import kotlinx.serialization.Serializable
+
+@Serializable
+sealed interface CityRoute {
+    @Serializable data object Cities : CityRoute
+
+    @Serializable data class City(val name: String) : CityRoute
+
+    @Serializable data class Card(val city: String) : CityRoute
+
+    @Serializable data class GoOut(val city: String, val listId: String? = null) : CityRoute
+
+    @Serializable data class DatePlan(val city: String, val listId: String? = null) : CityRoute
+
+    @Serializable data class NewTrip(val city: String, val listId: String? = null) : CityRoute
+
+    @Serializable data class BlankTrip(val city: String) : CityRoute
+
+    @Serializable data class Trip(val id: String, val sharedOnly: Boolean = false) : CityRoute
+
+    @Serializable data class AddStop(val tripId: String, val day: Int) : CityRoute
+
+    companion object {
+        fun from(link: PlanLink): CityRoute? {
+            val city = link.value("city").orEmpty()
+            val listId = PlanRoutes.listId(link)
+            return when (link.path.firstOrNull()) {
+                "city" -> link.path.getOrNull(1)?.let(::City)
+                "cities" -> Cities
+                "city-card" -> Card(city)
+                "go-out" -> GoOut(city, listId)
+                "date-plan" -> DatePlan(city, listId)
+                "new-trip" -> if (link.value("mode") == "generate" || listId != null) NewTrip(city, listId) else BlankTrip(city)
+                "trip-plan" -> link.path.getOrNull(1)?.let { Trip(it) }
+                "add-trip-stop" -> link.value("tripId")?.let { AddStop(it, TripEdit.day(link.value("day")?.toIntOrNull() ?: 1, Int.MAX_VALUE)) }
+                else -> null
+            }
+        }
+    }
+}

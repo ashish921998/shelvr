@@ -1,0 +1,90 @@
+package app.shelvr.save.city
+
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.core.net.toUri
+import app.shelvr.kit.city.PlanLink
+import kotlinx.serialization.json.Json
+
+private val stackSaver = Saver<List<CityRoute>, String>(
+    save = { Json.encodeToString(it) },
+    restore = { Json.decodeFromString<List<CityRoute>>(it) },
+)
+
+class CityNavigator(private val push: (CityRoute) -> Unit, private val replace: (CityRoute) -> Unit, val back: () -> Unit) {
+    fun open(route: CityRoute) = push(route)
+
+    fun openLink(link: String, replacing: Boolean = false): Boolean {
+        val route = PlanLink.parse(link)?.let(CityRoute::from) ?: return false
+        if (replacing) replace(route) else push(route)
+        return true
+    }
+}
+
+@Composable
+fun CityFlow(start: CityRoute, onExit: () -> Unit, openOther: (String) -> Unit = {}) {
+    var stack by rememberSaveable(stateSaver = stackSaver) { mutableStateOf(listOf(start)) }
+    val navigator = CityNavigator(
+        push = { stack = stack + it },
+        replace = { stack = stack.dropLast(1) + it },
+        back = { if (stack.size > 1) stack = stack.dropLast(1) else onExit() },
+    )
+    BackHandler(onBack = navigator.back)
+    AnimatedContent(
+        targetState = stack,
+        transitionSpec = {
+            val forward = targetState.size >= initialState.size
+            val sign = if (forward) 1 else -1
+            (slideInHorizontally(tween(300)) { sign * it / 4 } + fadeIn(tween(300)))
+                .togetherWith(slideOutHorizontally(tween(300)) { -sign * it / 4 } + fadeOut(tween(200)))
+        },
+        contentKey = { it.size to it.last() },
+        label = "city",
+    ) { current ->
+        CityDestination(current.last(), navigator, openOther)
+    }
+}
+
+@Composable
+private fun CityDestination(route: CityRoute, navigator: CityNavigator, openOther: (String) -> Unit) {
+    when (route) {
+        CityRoute.Cities -> CitiesScreen(navigator)
+        is CityRoute.City -> CityScreen(route.name, navigator, openOther)
+        is CityRoute.Card -> CityCardScreen(route.city, navigator)
+        is CityRoute.GoOut -> GoOutScreen(route.city, route.listId, navigator)
+        is CityRoute.DatePlan -> DatePlanScreen(route.city, route.listId, navigator)
+        is CityRoute.NewTrip -> NewTripScreen(route.city, route.listId, navigator)
+        is CityRoute.BlankTrip -> BlankTripScreen(route.city, navigator)
+        is CityRoute.Trip -> TripScreen(route.id, route.sharedOnly, navigator)
+        is CityRoute.AddStop -> AddStopScreen(route.tripId, route.day, navigator)
+    }
+}
+
+fun openInMaps(context: Context, name: String, lat: Double, lng: Double) {
+    val uri = "geo:$lat,$lng?q=$lat,$lng(${PlanLink.encode(name)})".toUri()
+    try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+    } catch (_: ActivityNotFoundException) {
+        context.startActivity(Intent(Intent.ACTION_VIEW, "https://www.google.com/maps/search/?api=1&query=$lat,$lng".toUri()))
+    }
+}
+
+fun shareText(context: Context, text: String) {
+    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+    context.startActivity(Intent.createChooser(send, null))
+}
