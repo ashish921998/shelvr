@@ -24,7 +24,7 @@ struct MemberNamePrompt: View {
 
   var body: some View {
     NavigationStack {
-      Form {
+      PaletteForm {
         Section {
           TextField(copy("sharedLists.yourName"), text: $name).textContentType(.givenName)
         } footer: {
@@ -49,7 +49,7 @@ struct MemberNamePrompt: View {
           dismiss(); done()
         }.disabled(saving)
       }
-      .navigationTitle(copy("sharedLists.nameTitle")).toolbarTitleDisplayMode(.inlineLarge)
+      .sheetTitle(copy("sharedLists.nameTitle"))
       .interactiveDismissDisabled(saving)
       .alert(copy("sharedLists.nameFailed"), isPresented: $failed) { Button(copy("common.close")) {} }
     }

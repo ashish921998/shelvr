@@ -4,7 +4,7 @@ import SwiftUI
 private let filler = "Saved place title here"
 
 struct SkeletonSaveRows: View {
-  enum Style { case save, trip, featured(HomeChromePalette) }
+  enum Style { case save, trip, card(radius: CGFloat) }
 
   var count = 6
   var style = Style.save
@@ -34,17 +34,8 @@ struct SkeletonSaveRows: View {
           Text(verbatim: "City name · Date").font(.subheadline)
         }
       }
-    case .featured(let palette):
-      HStack(spacing: 12) {
-        thumbnail(56, corner: 14)
-        VStack(alignment: .leading, spacing: 4) {
-          Text(verbatim: filler).lineLimit(2).font(.body.bold())
-          Text(verbatim: "City name").font(.caption.weight(.semibold))
-        }
-      }
-      .padding(10)
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .pill(palette)
+    case .card(let radius):
+      SaveCard(save: .placeholder(title: filler, city: "City name"), radius: radius)
     }
   }
 
@@ -83,7 +74,7 @@ struct SkeletonCityPlaces: View {
         Text(verbatim: "12 places · 3 visited").font(.caption.weight(.semibold))
           .redacted(reason: .placeholder).accessibilityHidden(true)
         if showsMedia { block(height: 220, corner: 20) }
-        SkeletonSaveRows(count: 4, style: .featured(palette))
+        SkeletonSaveRows(count: 4, style: .card(radius: 20))
       }
       .padding(.horizontal, 20).padding(.vertical, 12)
     }.scrollDisabled(true)

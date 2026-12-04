@@ -119,7 +119,7 @@ final class PlaceAnnotationView: MKAnnotationView {
     if let pin = annotation as? MapCanvas.Pin { return pin }
     guard let cluster = annotation as? MKClusterAnnotation else { return nil }
     let members = cluster.memberAnnotations.compactMap { $0 as? MapCanvas.Pin }
-    return members.filter { $0.photoURL != nil }.min { Self.placeOrder($0.place, $1.place) }
+    return members.filter { $0.place.photo != nil }.min { Self.placeOrder($0.place, $1.place) }
       ?? members.min { Self.placeOrder($0.place, $1.place) }
   }
 
@@ -131,7 +131,7 @@ final class PlaceAnnotationView: MKAnnotationView {
   }
 
   private func syncPhoto(_ pin: MapCanvas.Pin?) {
-    let source = pin.map { pin in pin.photoURL.map(PlacePhotos.Source.url) ?? .lookAround(pin.place) }
+    let source = pin.map { pin in pin.place.photo.map(PlacePhotos.Source.url) ?? .lookAround(pin.place) }
     guard source?.id != photoID else { return }
     photoTask?.cancel()
     photoTask = nil
@@ -140,7 +140,8 @@ final class PlaceAnnotationView: MKAnnotationView {
     guard let source, photo.image == nil else { return }
     photoTask = Task { [weak self] in
       let image = await PlacePhotos.shared.photo(for: source)
-      guard let self, !Task.isCancelled, let image, self.photoID == source.id else { return }
+      guard let self, !Task.isCancelled, self.photoID == source.id else { return }
+      self.photoTask = nil
       self.photo.image = image
       self.updatePresentation()
       self.photoSizeChanged?()
@@ -172,6 +173,7 @@ final class PlaceAnnotationView: MKAnnotationView {
       let visit = pin.visited ? copy("passport.wentNoDate") : nil
       let status = [source, category, visit].compactMap { $0 }.joined(separator: ", ")
       showPlace(emoji: pin.place.emoji, saved: pin.place.isSaved, visited: pin.visited,
+        photoFace: !compact && (photo.image != nil || (pin.place.photo != nil && photoTask != nil)),
         title: pin.place.name, status: status, color: color(for: kind, saved: pin.place.isSaved))
     case .cluster(let cluster), .stack(let cluster, _):
       let count = cluster.memberAnnotations.count
@@ -209,9 +211,9 @@ final class PlaceAnnotationView: MKAnnotationView {
     check.frame = CGRect(x: disc.frame.maxX - 10, y: disc.frame.minY - 1, width: 14, height: 14)
   }
 
-  var showsPhoto: Bool { photo.image != nil && !photo.isHidden }
+  var showsPhoto: Bool { !photo.isHidden }
 
-  private func showPlace(emoji: String?, saved: Bool, visited: Bool, title: String, status: String, color: UIColor) {
+  private func showPlace(emoji: String?, saved: Bool, visited: Bool, photoFace: Bool, title: String, status: String, color: UIColor) {
     displayPriority = saved ? .defaultHigh : .defaultLow
     clusteringIdentifier = "places"
     collisionMode = .circle
@@ -242,11 +244,12 @@ final class PlaceAnnotationView: MKAnnotationView {
       check.layer.borderWidth = 1
       check.isHidden = !visited
     }
-    if photo.image != nil {
+    if photoFace {
+      photo.backgroundColor = color.withAlphaComponent(0.25)
       let side: CGFloat = 52
       let width: CGFloat = 84
       nameLabel.numberOfLines = 2
-      nameLabel.font = scaledFont("Satoshi-Bold", 11, maximum: 16)
+      nameLabel.font = scaledFont(.bold, 11, maximum: 16)
       nameLabel.text = title
       let labelHeight = ceil(nameLabel.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height)
       bounds.size = CGSize(width: width, height: side + 6 + labelHeight)
@@ -290,9 +293,9 @@ final class PlaceAnnotationView: MKAnnotationView {
     accessibilityValue = status
   }
 
-  private func scaledFont(_ name: String, _ size: CGFloat, maximum: CGFloat) -> UIFont {
+  private func scaledFont(_ weight: UIFont.Weight, _ size: CGFloat, maximum: CGFloat) -> UIFont {
     UIFontMetrics(forTextStyle: .caption2).scaledFont(
-      for: UIFont(name: name, size: size) ?? .systemFont(ofSize: size, weight: .semibold),
+      for: .rounded(size: size, weight: weight),
       maximumPointSize: maximum, compatibleWith: traitCollection)
   }
 
@@ -302,10 +305,10 @@ final class PlaceAnnotationView: MKAnnotationView {
     collisionMode = .circle
     let side: CGFloat = 52
     let width: CGFloat = 92
-    nameLabel.font = scaledFont("Satoshi-Bold", 11, maximum: 16)
+    nameLabel.font = scaledFont(.bold, 11, maximum: 16)
     let text = NSMutableAttributedString(string: title, attributes: [.font: nameLabel.font as Any, .foregroundColor: Self.ink])
     text.append(NSAttributedString(string: "\n" + more, attributes: [
-      .font: scaledFont("Satoshi-Regular", 10, maximum: 15),
+      .font: scaledFont(.regular, 10, maximum: 15),
       .foregroundColor: Self.ink.withAlphaComponent(0.6)
     ]))
     nameLabel.numberOfLines = 3

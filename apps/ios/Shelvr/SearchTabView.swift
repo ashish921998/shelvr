@@ -12,8 +12,7 @@ struct SearchTabView: View {
 
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
-  @Environment(\.colorScheme) private var scheme
-  @AppStorage("swift.appearance") private var appearance = "system"
+  @Environment(\.palette) private var palette
   @State private var search = ""
   @State private var state = LibrarySearchState.loading
   @State private var attempt = 0
@@ -28,7 +27,6 @@ struct SearchTabView: View {
   private struct Request: Equatable { let query: String; let attempt: Int }
   private struct BrowseRequest: Equatable { let city: String?; let attempt: Int }
   private var query: String { search.trimmingCharacters(in: .whitespacesAndNewlines) }
-  private var palette: HomeChromePalette { HomeChromePalette(scheme, appearance: appearance) }
 
   private var chipSource: [LibrarySave] {
     if case let .items(items) = state.display(for: query), !query.isEmpty { return items }
@@ -57,10 +55,10 @@ struct SearchTabView: View {
             Button(copy("common.retry")) { browseAttempt += 1 }.frame(minHeight: 44)
           }
           ForEach(browsed) {
-            LibrarySavePill(save: $0, palette: palette)
+            LibrarySavePill(save: $0)
           }
         } else {
-          LibrarySearchResults(query: query, state: state, palette: palette, city: city) {
+          LibrarySearchResults(query: query, state: state, city: city) {
             state = .loading
             attempt += 1
           }

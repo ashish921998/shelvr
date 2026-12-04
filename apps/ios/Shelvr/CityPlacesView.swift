@@ -5,28 +5,27 @@ import SwiftUI
 struct CityPageView: View {
   let city: String
   @Environment(Backend.self) private var backend
-  @Environment(\.colorScheme) private var scheme
-  @AppStorage("swift.appearance") private var appearance = "system"
+  @Environment(\.palette) private var palette
   @State private var headerCity: LibraryCity?
   @State private var selected: CityPlace?
   @State private var attempt = 0
 
-  private var palette: HomeChromePalette { HomeChromePalette(scheme, appearance: appearance) }
-
   var body: some View {
+    let photoCity = headerCity
+    let picked = selected
     CityPlacesView(city: city, onRetry: { attempt += 1 },
       onOpen: { Analytics.capture("city_opened", ["count": $0]) }, skeleton: SkeletonCityPlaces(palette: palette)) { pins, meta in
-      if headerCity != nil || meta != nil {
+      if photoCity != nil || meta != nil {
         VStack(alignment: .leading, spacing: 12) {
-          if let headerCity {
-            LibraryCityPhoto(city: headerCity, height: 200)
+          if let photoCity {
+            LibraryCityPhoto(city: photoCity, height: 200)
               .background(palette.frame)
               .clipShape(.rect(cornerRadius: 24, style: .continuous))
               .accessibilityHidden(true)
           }
           if let meta {
             meta
-            mapCard(pins)
+            mapCard(pins, picked)
           }
         }
         .padding(.top, 6)
@@ -42,12 +41,13 @@ struct CityPageView: View {
     }
   }
 
-  @ViewBuilder private func mapCard(_ pins: [CityPlace]) -> some View {
+  @ViewBuilder private func mapCard(_ pins: [CityPlace], _ selected: CityPlace?) -> some View {
     Map(selection: $selected) {
       ForEach(pins) { pin in
         Marker(pin.name, coordinate: .init(latitude: pin.lat, longitude: pin.lng)).tag(pin)
       }
     }
+    .mapStyle(palette.mapStyle)
     .frame(height: 220)
     .clipShape(.rect(cornerRadius: 20, style: .continuous))
     if let selected, pins.contains(selected) {
@@ -73,8 +73,7 @@ struct CityPlacesView<Header: View>: View {
   @ViewBuilder let header: (_ pins: [CityPlace], _ meta: MetaLine?) -> Header
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
-  @Environment(\.colorScheme) private var scheme
-  @AppStorage("swift.appearance") private var appearance = "system"
+  @Environment(\.palette) private var palette
   @State private var saves: [LibrarySave]?
   @State private var marks: [MapVisit]?
   @State private var visitFailure = false
@@ -82,8 +81,6 @@ struct CityPlacesView<Header: View>: View {
   @State private var attempt = 0
   @State private var failed = false
   @State private var opened = false
-
-  private var palette: HomeChromePalette { HomeChromePalette(scheme, appearance: appearance) }
 
   var body: some View {
     VStack(spacing: 0) {
@@ -141,8 +138,7 @@ struct CityPlacesView<Header: View>: View {
         if visitFailure { Button(copy("common.retry"), action: retry) }
         ForEach(CityPlace.remainingSaves(saves, pins: pins)) { save in
           link(.item(save.id)) {
-            LibrarySaveRow(save: save, featured: true)
-              .padding(10).frame(maxWidth: .infinity, alignment: .leading).pill(palette)
+            SaveCard(save: save, radius: 20)
           }
         }
         if saves.isEmpty {
@@ -211,8 +207,8 @@ struct CityPlacesView<Header: View>: View {
   }
 
   private func thumbnail(_ save: LibrarySave?) -> some View {
-    let url = (save?.imageUrl ?? save?.heroImageUrl).flatMap(URL.init(string:))
-    return palette.background.frame(width: 56, height: 56)
+    let url = save?.coverURL
+    return palette.well.frame(width: 56, height: 56)
       .overlay {
         AsyncImage(url: url) { phase in
           if let image = phase.image { image.resizable().scaledToFill() }

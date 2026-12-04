@@ -16,7 +16,6 @@ struct PassportActions: View {
   @State private var subscriptions = 0
   @State private var retryOperation: (@MainActor () async throws -> Void)?
 
-
   var body: some View {
     Menu {
       Button(copy("cityStamps.add")) { showCities = true }.disabled(cities == nil)
@@ -34,14 +33,17 @@ struct PassportActions: View {
     }
     .disabled(busy)
     .sheet(isPresented: $showCities) {
-      if let cities { PassportCityPicker(cities: cities) }
-      else {
-        VStack(spacing: 16) {
-          Text(copy("errors.connection"))
-          Button(copy("common.retry"), action: retryCities)
-          Button(copy("common.close")) { showCities = false }
-        }.padding()
+      Group {
+        if let cities { PassportCityPicker(cities: cities) }
+        else {
+          VStack(spacing: 16) {
+            Text(copy("errors.connection"))
+            Button(copy("common.retry"), action: retryCities)
+            Button(copy("common.close")) { showCities = false }
+          }.padding()
+        }
       }
+      .paletteSheet()
     }
     .confirmationDialog(copy("passportShare.stopTitle"), isPresented: $stopping, titleVisibility: .visible) {
       Button(copy("passportShare.stop"), role: .destructive) {
@@ -89,7 +91,7 @@ struct PassportCityPicker: View {
     let held = Set(cities.map(\.id))
     let choices = StampCity.catalog.filter { search.isEmpty || copy($0.labelKey).localizedStandardContains(search) }
     NavigationStack {
-      List(choices) { city in
+      PaletteList { ForEach(choices) { city in
         let selected = held.contains(city.id)
         Button {
           operation.run { _ = try await backend.changeCityStamp(city.id, add: !selected) }
@@ -102,7 +104,7 @@ struct PassportCityPicker: View {
         }
         .accessibilityAddTraits(selected ? .isSelected : [])
         .disabled(operation.busy)
-      }
+      } }
       .overlay { if choices.isEmpty { Text(copy("cityStamps.noMatch")) } }
       .searchable(text: $search)
       .navigationTitle(copy("cityStamps.title")).toolbarTitleDisplayMode(.inlineLarge)

@@ -4,8 +4,7 @@ import SwiftUI
 struct ExploreView: View {
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
-  @Environment(\.colorScheme) private var scheme
-  @AppStorage("swift.appearance") private var appearance = "system"
+  @Environment(\.palette) private var palette
   @State private var page: LibraryPage?
   @State private var failed = false
   @State private var attempt = 0
@@ -14,7 +13,6 @@ struct ExploreView: View {
   @State private var citiesFailed = false
   @State private var citiesAttempt = 0
 
-  private var palette: HomeChromePalette { HomeChromePalette(scheme, appearance: appearance) }
   private var rows: [LibrarySave] { page?.page ?? [] }
   private var showReview: Bool { rows.contains(where: \.needsReview) || page?.isDone == false }
 
@@ -43,17 +41,14 @@ struct ExploreView: View {
     ScrollView {
       LazyVStack(alignment: .leading, spacing: 22) {
         unplacedToast
-        if page == nil && !failed { SkeletonSaveRows(count: 3, style: .featured(palette)).padding(.horizontal, 20) }
         if page != nil && rows.isEmpty {
           ContentUnavailableView(copy("homePlaces.emptyTitle"), systemImage: "bookmark",
             description: Text(copy("homePlaces.emptyBody")))
         }
-        let recents = Array(rows.filter { !$0.needsReview }.prefix(12))
-        if !recents.isEmpty {
-          section("homePlaces.recentSaves", "/saves", "homePlaces.allSaves") { saveList(recents.prefix(3)) }
-        }
         chips
-        if recents.count > 3 { saveList(recents.dropFirst(3)) }
+        if page == nil && !failed { SkeletonSaveRows(count: 3, style: .card(radius: 28)).padding(.horizontal, 20) }
+        let recents = rows.filter { !$0.needsReview }.prefix(12)
+        if !recents.isEmpty { saveList(recents) }
         if !cities.isEmpty {
           section("homePlaces.cities", "/cities", "homePlaces.cities") {
             carousel(Array(cities.prefix(12))) { city in cityRow(city) }
@@ -116,7 +111,7 @@ struct ExploreView: View {
               if let link = AppLink(chip.path) {
                 NavigationLink(value: link) {
                   HStack(spacing: 8) {
-                    Image(systemName: chip.symbol).foregroundStyle(chip.tint).accessibilityHidden(true)
+                    Image(systemName: chip.symbol).foregroundStyle(palette.icon(chip.tint)).accessibilityHidden(true)
                     Text(copy(chip.title)).font(.subheadline.weight(.semibold)).lineLimit(1)
                   }
                   .padding(.horizontal, 16).frame(minHeight: 44)
@@ -151,7 +146,7 @@ struct ExploreView: View {
   private func section(_ title: String, _ path: String, _ label: String, @ViewBuilder content: () -> some View) -> some View {
     VStack(alignment: .leading, spacing: 12) {
       HStack {
-        Text(copy(title)).displayFont(22, relativeTo: .title3).accessibilityAddTraits(.isHeader)
+        Text(copy(title)).displayFont(.title3).accessibilityAddTraits(.isHeader)
         Spacer()
         if let link = AppLink(path) {
           NavigationLink(value: link) {
@@ -170,8 +165,7 @@ struct ExploreView: View {
       ForEach(saves) { save in
         let link = AppLink.item(save.id, from: "home")
         NavigationLink(value: link) {
-          LibrarySaveRow(save: save, featured: true)
-            .padding(10).frame(maxWidth: .infinity, alignment: .leading).pill(palette, radius: 28)
+          SaveCard(save: save)
         }
       }
     }

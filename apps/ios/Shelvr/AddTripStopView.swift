@@ -30,7 +30,7 @@ struct AddTripStopView: View {
     Group {
       if failed { Button(copy("common.retry")) { session += 1 } }
       else if let trip = visibleTrip, let saves = visibleSaves {
-        List {
+        PaletteList {
           Picker(copy("tripPlanner.addTo"), selection: $day) {
             ForEach(0...trip.days.count, id: \.self) { day in Text(dayLabel(day)).tag(day) }
           }

@@ -14,8 +14,7 @@ struct PassportView: View {
   @State private var afterStamp: String?
   @State private var errors = Set<String>()
   @State private var retry = 0
-  @Environment(\.colorScheme) private var scheme
-  @AppStorage("swift.appearance") private var appearance = "system"
+  @Environment(\.palette) private var palette
   @Environment(\.dynamicTypeSize) private var dynamicType
 
   private static let tilts = [-6.0, 4, -3, 7]
@@ -30,7 +29,6 @@ struct PassportView: View {
             PassportCard(section: section)
           } else { Text(copy("passport.nextEmpty", ["city": cardCity])) }
         } else {
-          let palette = HomeChromePalette(scheme, appearance: appearance)
           ScrollView {
             LazyVStack(alignment: .leading, spacing: 18) {
               cover(places: stamps.count, StampCity.counts(places: stamps, stamps: cities ?? []), palette: palette)
@@ -77,6 +75,7 @@ struct PassportView: View {
         afterStamp = route
         selected = nil
       }
+      .paletteSheet()
     }
     .navigationTitle(cardCity ?? copy("passport.title"))
     .toolbar {
@@ -236,6 +235,7 @@ private extension View {
 private struct PassportCard: View {
   let section: PassportSection
   @Environment(\.copy) private var copy
+  @Environment(\.palette) private var palette
   @State private var share: UIImage?
 
   var body: some View {
@@ -245,9 +245,10 @@ private struct PassportCard: View {
         let image = Image(uiImage: share)
         ShareLink(item: image, preview: SharePreview(section.city ?? copy("passport.title"), image: image)) {
           Label(copy("passport.shareCity", ["city": section.city ?? ""]), systemImage: "square.and.arrow.up")
-        }.buttonStyle(.borderedProminent)
+        }.inkButton(palette)
       }
     }
+    .background(palette.background.ignoresSafeArea())
     .task(id: section.places.map { "\($0.id):\($0.name):\($0.visitedAt):\($0.source ?? "")" }) {
       let renderer = ImageRenderer(content: art.frame(width: 350).environment(\.copy, copy))
       renderer.scale = 3

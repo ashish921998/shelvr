@@ -7,6 +7,7 @@ struct StampPlacesView: View {
   let finished: (String) -> Void
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
+  @Environment(\.palette) private var palette
   @State private var inspect: String?
   @State private var card: MKMapItem?
   @State private var lookupFailed = false
@@ -21,7 +22,7 @@ struct StampPlacesView: View {
         ContentUnavailableView(city.map { copy("passport.nextEmpty", ["city": $0]) } ?? copy("passport.nothingToStamp"),
           systemImage: "seal")
       } else {
-        List {
+        PaletteList {
           ForEach(groups(places), id: \.0) { key, rows in
             let similar = Dictionary(grouping: rows) { [$0.name.lowercased(), ($0.title ?? "").lowercased()] }
             Section(key) {
@@ -70,7 +71,7 @@ struct StampPlacesView: View {
                 let count = try await backend.stampBefore(chosen)
                 finished(copy("passport.momentBulk", count: count))
               }
-            }.disabled(chosen.isEmpty || operation.busy).buttonStyle(.borderedProminent).padding()
+            }.disabled(chosen.isEmpty || operation.busy).inkButton(palette).padding()
           }
         }
       }

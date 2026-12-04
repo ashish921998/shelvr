@@ -979,6 +979,9 @@ type MessageParams = {
   "spots.addedTo": { city: string };
   "spots.count": { count: number };
   "spots.openCity": { city: string };
+  "spots.removePlace": { name: string };
+  "spots.noneLeft": undefined;
+  "spots.fixPlaces": undefined;
   "placeCategory.restaurant": undefined;
   "placeCategory.foodMarket": undefined;
   "placeCategory.cafe": undefined;
@@ -1327,7 +1330,6 @@ type MessageParams = {
   "navigation.explore": undefined;
   "cityMap.showList": undefined;
   "cityMap.seeMore": { count: number };
-  "homePlaces.recentSaves": undefined;
   "placePage.call": undefined;
   "placePage.website": undefined;
   "placePage.savesTab": undefined;

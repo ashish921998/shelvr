@@ -85,10 +85,8 @@ struct OnboardingForm: View {
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
   @State private var progress: OnboardingProgress
-  @Environment(\.colorScheme) private var scheme
   @Environment(\.dynamicTypeSize) private var type
-  @AppStorage("swift.appearance") private var appearance = "system"
-  private var palette: HomeChromePalette { HomeChromePalette(scheme, appearance: appearance) }
+  @Environment(\.palette) private var palette
   @State private var busy = false
   @State private var errorKey: String?
   @State private var paywall = false

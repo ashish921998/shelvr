@@ -8,8 +8,7 @@ struct SignedInView: View {
   @Binding var pendingLink: AppLink?
   @Environment(InviteEntry.self) private var invites
   @Environment(\.copy) private var copy
-  @Environment(\.colorScheme) private var scheme
-  @AppStorage("swift.appearance") private var appearance = "system"
+  @Environment(\.palette) private var palette
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var tab = HomeTab.map
   @State private var mapSearchFocused = false
@@ -23,7 +22,6 @@ struct SignedInView: View {
   @State private var homeBarHeight: CGFloat = 0
 
   private var homeViews: some View {
-    let palette = HomeChromePalette(scheme, appearance: appearance)
     return VStack(spacing: 0) {
       TabView(selection: $tab) {
         Tab(value: HomeTab.calendar) { tabRoot(.calendar, palette: palette) { CalendarView(palette: palette, city: mapCity) } }
@@ -44,7 +42,7 @@ struct SignedInView: View {
       .mask { UnevenRoundedRectangle(bottomLeadingRadius: 40, bottomTrailingRadius: 40, style: .continuous).padding(.top, -120) }
       homeBarSlot
     }
-    .background(Color.black.ignoresSafeArea())
+    .background(palette.window.ignoresSafeArea())
   }
 
   private func tabRoot(_ tab: HomeTab, palette: HomeChromePalette, @ViewBuilder content: () -> some View) -> some View {
@@ -170,6 +168,9 @@ struct SignedInView: View {
             guard path.last == link else { return }
             tab = .map
             path = city.map { [.city($0)] } ?? []
+          } fix: {
+            guard path.last == link, let edit = AppLink("/edit-save-places?itemId=" + link.path[1]) else { return }
+            path.append(edit)
           }.id(link)
         case "city" where link.path.count == 2: CityPageView(city: link.path[1]).id(link.path[1])
         case "cities": LibraryCitiesView()
@@ -206,7 +207,7 @@ struct SignedInView: View {
             }
           } else if let listID = PlanRoutes.listID(link) {
             SocialQuery(query: "sharedLists:getSharedList", arguments: ["listId": listID], type: SharedListDetail?.self) { list in
-              List(list?.cities ?? [], id: \.self) { city in
+              PaletteList { ForEach(list?.cities ?? [], id: \.self) { city in
                 var route: URLComponents {
                   var parts = URLComponents()
                   parts.path = link.path.first == "new-trip" ? "/new-trip" : "/date-plan"
@@ -214,7 +215,7 @@ struct SignedInView: View {
                   return parts
                 }
                 if let target = route.string.flatMap({ AppLink($0) }) { NavigationLink(city, value: target) }
-              }
+              } }
             }
           } else {
             PlanCityView(trip: link.path.first == "new-trip", date: link.query.first { $0.name == "date" }?.value) { target in
@@ -240,6 +241,9 @@ struct SignedInView: View {
         default: ShellDestination(link: link)
         } }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .scrollContentBackground(.hidden)
+        .background(palette.background.ignoresSafeArea())
         .toolbarTitleDisplayMode(.inline)
       }
     }
@@ -365,7 +369,7 @@ private struct PlanCityView: View {
           ContentUnavailableView(copy("plan.emptyTitle"), systemImage: "mappin",
             description: Text(copy("homePlaces.planNeedsPlaces")))
         } else {
-          List(cities, id: \.city) { city in
+          PaletteList { ForEach(cities, id: \.city) { city in
             var url: URLComponents {
               var parts = URLComponents()
               parts.path = trip ? "/new-trip" : "/go-out"
@@ -380,7 +384,7 @@ private struct PlanCityView: View {
                   if cities.count == 1 { singleCity(link) }
                 }
             }
-          }
+          } }
         }
       } else {
         ProgressView()

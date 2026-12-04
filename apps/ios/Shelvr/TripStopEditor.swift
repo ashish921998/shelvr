@@ -21,12 +21,12 @@ struct TripStopEditor: View {
 
   var body: some View {
     NavigationStack {
-      Form {
+      PaletteForm {
         TextField(copy("tripPlanner.stopTime"), text: $time).keyboardType(.numbersAndPunctuation)
         if !TripEdit.validTime(time) { Text(copy("tripPlanner.stopTimeInvalid")) }
         TextField(copy("tripPlanner.stopNote"), text: $note, axis: .vertical)
         if failed { Text(copy("tripPlanner.editFailed")) }
-      }.navigationTitle(stop.name).toolbarTitleDisplayMode(.inlineLarge)
+      }.sheetTitle(stop.name)
       .toolbar {
         ToolbarItem(placement: .cancellationAction) { Button(copy("common.cancel")) { dismiss() } }
         ToolbarItem(placement: .confirmationAction) {
