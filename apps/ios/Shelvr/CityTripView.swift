@@ -23,7 +23,7 @@ struct NewCityTripView: View {
   private let options = ["food", "coffee", "drinks", "culture", "sights", "outdoors", "shopping"]
 
   var body: some View {
-    Form {
+    PaletteForm {
       Stepper(value: $days, in: 1...15) { LabeledContent(copy("trip.howManyDays"), value: days.formatted()) }
       Picker(copy("trip.pace"), selection: $pace) {
         ForEach(["easy", "balanced", "packed"], id: \.self) { value in
@@ -120,7 +120,7 @@ struct CityTripView: View {
       if failed { Button(copy("common.retry")) { attempt += 1 } }
       else if loaded && sharedOnly && trip?.listId == nil { TripRevocationView(id: id) }
       else if let trip {
-        List {
+        PaletteList {
           ForEach(Array(trip.days.enumerated()), id: \.offset) { index, stops in
             Section(copy("trip.dayTab", ["day": (index + 1).formatted()])) {
               if stops.isEmpty { Text(copy("tripSetup.emptyDay")).foregroundStyle(.secondary) }

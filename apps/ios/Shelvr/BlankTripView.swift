@@ -40,7 +40,7 @@ struct BlankTripView: View {
   }
 
   var body: some View {
-    Form {
+    PaletteForm {
       if stayStage { stayForm } else {
         let selectedCover = cover
         let coverLabel = copy("tripSetup.cover")

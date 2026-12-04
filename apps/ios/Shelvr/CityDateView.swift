@@ -31,7 +31,7 @@ struct CityDateView: View {
   }
 
   var body: some View {
-    List {
+    PaletteList {
       if let dayLabel { Label(dayLabel, systemImage: "calendar").font(.headline) }
       if busy { ProgressView(copy("datePlan.planning")) }
       else if let result {
