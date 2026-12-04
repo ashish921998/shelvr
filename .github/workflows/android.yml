@@ -11,12 +11,14 @@ on:
       - "apps/android/**"
       - "apps/ios/TestData/**"
       - ".github/workflows/android.yml"
+      - ".github/workflows/android-release.yml"
   push:
     branches: [main]
     paths:
       - "apps/android/**"
       - "apps/ios/TestData/**"
       - ".github/workflows/android.yml"
+      - ".github/workflows/android-release.yml"
   workflow_dispatch:
 
 permissions:
@@ -52,8 +54,8 @@ jobs:
       - name: Test kit
         run: ./gradlew :kit:test
 
-      - name: Build Debug and Release
-        run: ./gradlew :app:assembleDebug :app:assembleRelease
+      - name: Build Debug and Release, and the unsigned release bundle
+        run: ./gradlew :app:assembleDebug :app:assembleRelease :app:bundleRelease
 
       - name: Keep the Debug build
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

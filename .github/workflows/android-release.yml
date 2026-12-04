@@ -1,0 +1,166 @@
+name: Android release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: Version name testers see, for example 2.0.0
+        type: string
+        required: true
+      release_status:
+        description: >-
+          "draft" leaves the release for you to roll out in Play Console;
+          "completed" rolls it out to the closed testing track at once.
+        type: choice
+        options: [draft, completed]
+        default: draft
+      listing:
+        description: Also replace the Play store listing text with apps/android/app/src/main/play/listings
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+
+jobs:
+  reject-non-main:
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Reject dispatch from a non-main ref
+        run: |
+          echo '::error::Android release must be dispatched from main. Select main in the Run workflow branch selector.'
+          exit 1
+
+  release:
+    name: Build and upload to closed testing
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: production
+    defaults:
+      run:
+        working-directory: apps/android
+    steps:
+      - name: Check out main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Verify CI, and that main has not moved past the selected commit
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
+        with:
+          script: |
+            const guard = require('./tools/verify-ci.cjs');
+            await guard({ github, context, core });
+            await guard.requireTip({ github, context, core });
+
+      - name: Check the version name
+        env:
+          VERSION_NAME: ${{ inputs.version_name }}
+        run: |
+          if ! printf '%s' "$VERSION_NAME" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::version_name must look like 2.0.0, got '$VERSION_NAME'."
+            exit 1
+          fi
+
+      - name: Write the signing and Play keys
+        env:
+          ANDROID_UPLOAD_KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+          ANDROID_UPLOAD_STORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_STORE_PASSWORD }}
+          ANDROID_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          ANDROID_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+          EAS_GOOGLE_SERVICE_ACCOUNT_KEY: ${{ secrets.EAS_GOOGLE_SERVICE_ACCOUNT_KEY }}
+          ANDROID_GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.ANDROID_GOOGLE_SERVICES_JSON_BASE64 }}
+          ANDROID_UPLOAD_CERT_SHA256: ${{ vars.ANDROID_UPLOAD_CERT_SHA256 }}
+          GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
+          REVENUECAT_ANDROID_KEY: ${{ secrets.REVENUECAT_ANDROID_KEY }}
+          POSTHOG_PROJECT_TOKEN: ${{ secrets.POSTHOG_PROJECT_TOKEN }}
+          POSTHOG_HOST: ${{ secrets.POSTHOG_HOST }}
+        run: |
+          missing=""
+          for name in ANDROID_UPLOAD_KEYSTORE_BASE64 ANDROID_UPLOAD_STORE_PASSWORD ANDROID_UPLOAD_KEY_ALIAS \
+            ANDROID_UPLOAD_KEY_PASSWORD EAS_GOOGLE_SERVICE_ACCOUNT_KEY ANDROID_GOOGLE_SERVICES_JSON_BASE64 \
+            ANDROID_UPLOAD_CERT_SHA256 GOOGLE_MAPS_API_KEY REVENUECAT_ANDROID_KEY POSTHOG_PROJECT_TOKEN POSTHOG_HOST; do
+            if [ -z "${!name}" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing:$missing. apps/android/README.md (Release) says where each one comes from."
+            exit 1
+          fi
+          keys="$RUNNER_TEMP/release-keys"
+          rm -rf "$keys"
+          mkdir -m 700 "$keys"
+          printf '%s' "$ANDROID_UPLOAD_KEYSTORE_BASE64" | base64 -d > "$keys/upload.keystore"
+          printf '%s' "$EAS_GOOGLE_SERVICE_ACCOUNT_KEY" | base64 -d > "$keys/play.json"
+          printf '%s' "$ANDROID_GOOGLE_SERVICES_JSON_BASE64" | base64 -d > "$keys/google-services.json"
+
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
+        with:
+          cache-disabled: true
+
+      - name: Build the signed bundle, numbered above every build on Play
+        env:
+          SHELVR_UPLOAD_KEYSTORE: ${{ runner.temp }}/release-keys/upload.keystore
+          SHELVR_PLAY_CREDENTIALS: ${{ runner.temp }}/release-keys/play.json
+          GOOGLE_SERVICES_JSON: ${{ runner.temp }}/release-keys/google-services.json
+          SHELVR_UPLOAD_STORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_STORE_PASSWORD }}
+          SHELVR_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          SHELVR_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+          SHELVR_VERSION_NAME: ${{ inputs.version_name }}
+          GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
+          REVENUECAT_ANDROID_KEY: ${{ secrets.REVENUECAT_ANDROID_KEY }}
+          POSTHOG_PROJECT_TOKEN: ${{ secrets.POSTHOG_PROJECT_TOKEN }}
+          POSTHOG_HOST: ${{ secrets.POSTHOG_HOST }}
+        run: ./gradlew --no-build-cache --no-configuration-cache :app:bundleRelease
+
+      - name: Verify the bundle is signed with the upload key Play expects
+        env:
+          ANDROID_UPLOAD_CERT_SHA256: ${{ vars.ANDROID_UPLOAD_CERT_SHA256 }}
+        run: |
+          bundle=app/build/outputs/bundle/release/app-release.aab
+          signed="$(keytool -printcert -jarfile "$bundle" | sed -n 's/^[[:space:]]*SHA256: //p' | head -n 1 | tr -d ':' | tr '[:lower:]' '[:upper:]')"
+          expected="$(printf '%s' "$ANDROID_UPLOAD_CERT_SHA256" | tr -d ': ' | tr '[:lower:]' '[:upper:]')"
+          if [ -z "$signed" ] || [ "$signed" != "$expected" ]; then
+            echo "::error::The bundle is signed with '${signed:-nothing}', not the upload certificate Play Console lists ($expected). Play would reject it."
+            exit 1
+          fi
+          echo "Signed with the upload certificate $expected."
+
+      - name: Keep the bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: shelvr-release-aab
+          path: apps/android/app/build/outputs/bundle/release/app-release.aab
+          retention-days: 30
+
+      - name: Upload to the closed testing track
+        env:
+          SHELVR_PLAY_CREDENTIALS: ${{ runner.temp }}/release-keys/play.json
+          SHELVR_PLAY_RELEASE_STATUS: ${{ inputs.release_status }}
+        run: >-
+          ./gradlew --no-build-cache --no-configuration-cache :app:publishReleaseBundle
+          --artifact-dir app/build/outputs/bundle/release
+
+      - name: Replace the store listing text
+        if: inputs.listing
+        env:
+          SHELVR_PLAY_CREDENTIALS: ${{ runner.temp }}/release-keys/play.json
+        run: ./gradlew --no-build-cache --no-configuration-cache :app:publishReleaseListing
+
+      - name: Remove the keys
+        if: always()
+        working-directory: .
+        run: rm -rf "$RUNNER_TEMP/release-keys"

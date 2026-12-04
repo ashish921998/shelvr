@@ -68,3 +68,63 @@ reconnecting. CI (`.github/workflows/android.yml`) runs the short checks on ever
 that touches this folder or `apps/ios/TestData`, and the soak when the pull request has the
 `android-soak` label. The screenshots are the run's `emulator-checks` and `emulator-soak`
 artifacts.
+
+## Release
+
+`.github/workflows/android-release.yml` builds a signed Release bundle and uploads it to the Play
+closed testing track (`alpha`, where EAS submits the Expo build). Dispatch it from `main` in the
+Actions tab; from any other branch it stops before building. It refuses a commit without a passing
+`main` CI run, or one that `main` has moved past, like `release.yml`.
+
+Its inputs: the version name testers see, whether the release goes out as a draft you roll out in
+Play Console (the default) or at once, and whether to replace the store listing text as well.
+
+### Version code
+
+Play installs an update only when its version code is higher than the installed build's. EAS
+numbers the Expo builds remotely, so this repository does not know the last one. The build asks
+Play instead: with Play credentials, the Gradle Play Publisher plugin (`resolutionStrategy = AUTO`)
+sets the version code to one above the highest on any track before the bundle is built. If Play
+cannot be read, the build fails, so a release never ships with the local `versionCode`. Builds
+without Play credentials (CI, local) keep the local value and cannot be uploaded.
+
+Going back to the Expo build after this one needs a higher version code again: set the EAS counter
+above the Kotlin build's with `eas build:version:set` before building the rollback.
+
+### Secrets
+
+Repository or `production` environment secrets, unless marked as a variable. The workflow names
+any that are missing and stops.
+
+| Name                                    | What it is                                                                                                                                                                         |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ANDROID_UPLOAD_KEYSTORE_BASE64`        | The upload keystore EAS holds, base64-encoded. `eas credentials -p android`, profile `production`, then download the keystore. Encode it with `base64 -w0` (`base64 -i` on a Mac). |
+| `ANDROID_UPLOAD_STORE_PASSWORD`         | The keystore password `eas credentials` shows                                                                                                                                      |
+| `ANDROID_UPLOAD_KEY_ALIAS`              | The key alias `eas credentials` shows                                                                                                                                              |
+| `ANDROID_UPLOAD_KEY_PASSWORD`           | The key password `eas credentials` shows                                                                                                                                           |
+| `ANDROID_UPLOAD_CERT_SHA256` (variable) | The upload certificate's SHA-256 from Play Console, Test and release, App integrity, App signing. Not secret. The workflow refuses a bundle signed with any other key.             |
+| `EAS_GOOGLE_SERVICE_ACCOUNT_KEY`        | Base64 of the Play API service account JSON. The same secret `release.yml` uses to submit the Expo build.                                                                          |
+| `ANDROID_GOOGLE_SERVICES_JSON_BASE64`   | Base64 of the Firebase `google-services.json` with a client for `app.shelvr.save` (push)                                                                                           |
+| `GOOGLE_MAPS_API_KEY`                   | The production Maps key, restricted to the app-signing certificate                                                                                                                 |
+| `REVENUECAT_ANDROID_KEY`                | RevenueCat's Play public SDK key (`goog_...`)                                                                                                                                      |
+| `POSTHOG_PROJECT_TOKEN`, `POSTHOG_HOST` | The production PostHog project                                                                                                                                                     |
+
+Nothing here is committed. The workflow decodes the files into the runner's temp folder and
+removes them when the job ends.
+
+To build a signed bundle locally, point the build at the keystore. It is signed only when
+`SHELVR_UPLOAD_KEYSTORE` is set:
+
+```sh
+SHELVR_UPLOAD_KEYSTORE=/path/to/upload.jks SHELVR_UPLOAD_STORE_PASSWORD=... \
+SHELVR_UPLOAD_KEY_ALIAS=... SHELVR_UPLOAD_KEY_PASSWORD=... ./gradlew :app:bundleRelease
+```
+
+### Store metadata
+
+`app/src/main/play` holds the English listing (`listings/en-US`) and the release notes sent with
+every upload (`release-notes/en-US/default.txt`). The listing is uploaded only when the workflow's
+listing input is on, so it never replaces the live text by accident. Before turning it on the
+first time, compare it with Play: `./gradlew :app:bootstrapReleaseListing` with
+`SHELVR_PLAY_CREDENTIALS` pointing at the Play key downloads the current listing into the same
+folder. Screenshots and graphics stay in Play Console and `shelvr-notes`.
