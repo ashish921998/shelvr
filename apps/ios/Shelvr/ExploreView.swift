@@ -114,7 +114,7 @@ struct ExploreView: View {
               if let link = AppLink(chip.path) {
                 NavigationLink(value: link) {
                   HStack(spacing: 8) {
-                    Image(systemName: chip.symbol).foregroundStyle(chip.tint).accessibilityHidden(true)
+                    Image(systemName: chip.symbol).foregroundStyle(palette.icon(chip.tint)).accessibilityHidden(true)
                     Text(copy(chip.title)).font(.subheadline.weight(.semibold)).lineLimit(1)
                   }
                   .padding(.horizontal, 16).frame(minHeight: 44)

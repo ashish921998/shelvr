@@ -42,7 +42,7 @@ struct SignedInView: View {
       .mask { UnevenRoundedRectangle(bottomLeadingRadius: 40, bottomTrailingRadius: 40, style: .continuous).padding(.top, -120) }
       homeBarSlot
     }
-    .background(Color.black.ignoresSafeArea())
+    .background(palette.window.ignoresSafeArea())
   }
 
   private func tabRoot(_ tab: HomeTab, palette: HomeChromePalette, @ViewBuilder content: () -> some View) -> some View {

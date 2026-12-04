@@ -113,11 +113,13 @@ struct SavedPlacesMap: View {
           let places = place.isSaved ? personalPlaces : discover
           let hours = places.first { $0.id == place.id }?.todayHours
           MapPlaceSheet(place: place, todayHours: hours, userCoordinate: location.latestFix?.coordinate, open: open)
+            .environment(\.palette, palette.raised)
         case .list(let city):
           CityListSheet(city: city) { link in
             pinSheet = nil
             push(link)
           }
+          .environment(\.palette, palette.raised)
         }
       }
       .task(id: retry) {
@@ -391,6 +393,7 @@ struct SavedPlacesMap: View {
         }
         .padding(.horizontal, 16).padding(.vertical, 6)
         .background(palette.frame, in: RoundedRectangle(cornerRadius: 16))
+        .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(palette.stroke) }
         .shadow(color: palette.shadow.opacity(0.12), radius: 4, y: 2)
       }
     }
@@ -609,7 +612,10 @@ private extension View {
   @ViewBuilder
   func mapChrome(_ shape: some Shape, palette: HomeChromePalette, solid: Bool = false) -> some View {
     if #available(iOS 26, *), !solid { glassEffect(.regular.interactive(), in: shape) }
-    else { background(palette.frame, in: shape).shadow(color: palette.shadow.opacity(0.20), radius: 3, y: 2) }
+    else {
+      background(palette.frame, in: shape).overlay { shape.stroke(palette.stroke) }
+        .shadow(color: palette.shadow.opacity(0.20), radius: 3, y: 2)
+    }
   }
 }
 
