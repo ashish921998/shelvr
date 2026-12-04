@@ -24,6 +24,7 @@ import {
   MAX_CITY_CHARS,
   pinsForCity,
   tidyCity,
+  uniquePlacePins,
 } from "./model/trip";
 import { claimListPlan } from "./sharedLists";
 import { requireProEntitlement } from "./subscriptions";
@@ -112,9 +113,14 @@ export const listDateStarts = authedQuery({
       ctx.userId,
       tidyCity(city).slice(0, MAX_CITY_CHARS),
     );
-    return savedCandidates(claim)
-      .map(({ name, lat, lng, appleId }) => ({ name, lat, lng, appleId }))
-      .sort((a, b) => a.name.localeCompare(b.name));
+    return uniquePlacePins(
+      savedCandidates(claim).map(({ name, lat, lng, appleId }) => ({
+        name,
+        lat,
+        lng,
+        appleId,
+      })),
+    ).sort((a, b) => a.name.localeCompare(b.name));
   },
 });
 

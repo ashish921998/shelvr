@@ -138,7 +138,10 @@ export function unvisitedSavedPlaces(
     const unvisited = matching
       .filter((pin) => !visited(pin))
       .map((pin) => ({ ...pin, name: place.name }));
-    return uniquePlacePins(unvisited).map((pin) => ({ place, pin }));
+    return uniquePlacePins(unvisited, (kept, repeat) => ({
+      ...kept,
+      category: kept.category ?? repeat.category,
+    })).map((pin) => ({ place, pin }));
   });
 }
 
