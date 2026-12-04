@@ -12,6 +12,7 @@ struct ActiveTripLinksView: View {
   }
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
+  @Environment(\.palette) private var palette
   @State private var cursors: [String] = []
   @State private var page: Page?
   @State private var failed = false
@@ -24,7 +25,7 @@ struct ActiveTripLinksView: View {
       if failed { Button(copy("common.retry")) { attempt += 1 } }
       else if let page {
         ForEach(page.page, id: \._id) { trip in
-          NavigationLink(trip.name ?? trip.city) { TripRevocationView(id: trip._id) }
+          NavigationLink(trip.name ?? trip.city) { TripRevocationView(id: trip._id).scrollContentBackground(.hidden).background(palette.background.ignoresSafeArea()) }
         }
         if !page.isDone { Button(copy("tripShare.more")) { cursors.append(page.continueCursor) } }
         if cursor != nil { Button(copy("common.back")) { _ = cursors.popLast() } }
