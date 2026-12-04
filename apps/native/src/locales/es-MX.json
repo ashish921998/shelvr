@@ -1090,6 +1090,9 @@
     "other": "%{formattedCount} lugares de este guardado"
   },
   "spots.openCity": "Abrir %{city}",
+  "spots.removePlace": "Quitar %{name} de este guardado",
+  "spots.noneLeft": "No quedan lugares en este guardado",
+  "spots.fixPlaces": "¿Hay algún lugar incorrecto o falta alguno?",
   "placeCategory.restaurant": "Restaurante",
   "placeCategory.foodMarket": "Mercado",
   "placeCategory.cafe": "Cafetería",
