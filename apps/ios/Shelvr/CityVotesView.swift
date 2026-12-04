@@ -148,7 +148,7 @@ private struct AskVotesSheet: View {
         if !message.isEmpty { Text(message) }
       }.disabled(busy)
       .sheetTitle(copy("plan.ask"))
-      .toolbar { Button(copy("common.done")) { dismiss() } }
+      .toolbar { Button(copy("common.done")) { dismiss() }.disabled(busy) }
       .interactiveDismissDisabled(busy)
     }
     .socialOperation(linkGate, failure: copy("plan.askFailedTitle"), close: copy("common.close"))
