@@ -103,7 +103,9 @@ pass `-p` to open them on it.
 ## Emulator checks
 
 `tools/emulator-checks.sh` drives a Debug build on a running emulator with `adb` against the dev
-deployment. It signs in anonymously, reads `users:getCurrentUser` through an authenticated
+deployment. It first waits up to three minutes for the emulator to resolve the deployment's host
+(`BACKEND_HOST`), and fails as `failure-dns` if it never does, so a runner without DNS is not
+reported as a sign-in failure. CI points the emulator at public DNS servers. It then signs in anonymously, reads `users:getCurrentUser` through an authenticated
 subscription, then checks that the same account still reads after process death, after the
 network drops and comes back, and after process death once more. It then opens every link shape,
 a push and the bottom bar's actions, and saves a screenshot at each step. A subscription opened
