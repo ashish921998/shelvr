@@ -12,11 +12,6 @@ on:
         type: choice
         options: [build, ota]
         default: build
-      platform:
-        description: Platform to build (ignored for ota)
-        type: choice
-        options: [all, ios, android]
-        default: all
       profile:
         description: eas.json build profile (ignored for ota)
         type: choice
@@ -24,10 +19,9 @@ on:
         default: production
       submit:
         description: >-
-          Submit to the stores after the build. Requires store credentials on
-          EAS servers: an App Store Connect API key for iOS, and for Android
-          the EAS_GOOGLE_SERVICE_ACCOUNT_KEY secret (base64 of the Play API
-          JSON key). Leave off until those are configured.
+          Submit to Google Play after the build. Requires the
+          EAS_GOOGLE_SERVICE_ACCOUNT_KEY secret (base64 of the Play API JSON
+          key). Leave off until it is configured.
         type: boolean
         default: false
 
@@ -122,7 +116,7 @@ jobs:
       # the checkout; without it the CLI would hit a non-interactive prompt and
       # die after the builds are already queued and paid for.
       - name: Write the Play service account key
-        if: inputs.mode == 'build' && inputs.submit && inputs.platform != 'ios'
+        if: inputs.mode == 'build' && inputs.submit
         env:
           EAS_GOOGLE_SERVICE_ACCOUNT_KEY: ${{ secrets.EAS_GOOGLE_SERVICE_ACCOUNT_KEY }}
         run: |
@@ -131,12 +125,6 @@ jobs:
             exit 1
           fi
           echo "$EAS_GOOGLE_SERVICE_ACCOUNT_KEY" | base64 -d > apps/native/google-service-account-key.json
-
-      - name: Verify the iOS submission key on EAS
-        if: inputs.mode == 'build' && inputs.submit && inputs.platform != 'android'
-        env:
-          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-        run: node tools/verify-ios-submit.mjs
 
       # Ship the matching backend before either a store build or an OTA.
       # The shared concurrency group prevents Deploy from interleaving.
@@ -156,7 +144,7 @@ jobs:
         working-directory: apps/native
         run: >-
           eas build
-          --platform ${{ inputs.platform }}
+          --platform android
           --profile ${{ inputs.profile }}
           --non-interactive
           --wait
@@ -176,7 +164,7 @@ jobs:
         run: >-
           eas env:exec production
           "node ../../tools/verify-ota-compatibility.mjs
-          --profile production --platform all"
+          --profile production --platform android"
 
       - name: Publish production OTA
         if: inputs.mode == 'ota'
@@ -187,4 +175,4 @@ jobs:
           # variant, never matches a store build's fingerprint, and the
           # publish silently reaches nobody.
           APP_VARIANT: production
-        run: eas update --channel production --environment production --message "main $(git rev-parse --short HEAD)" --non-interactive
+        run: eas update --platform android --channel production --environment production --message "main $(git rev-parse --short HEAD)" --non-interactive
