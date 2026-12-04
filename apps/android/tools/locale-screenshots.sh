@@ -9,7 +9,7 @@ mkdir -p "$OUT"
 
 node_text() {
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
-  adb exec-out cat /sdcard/ui.xml 2>/dev/null | python3 -c '
+  { adb exec-out cat /sdcard/ui.xml 2>/dev/null || true; } | python3 -c '
 import sys, xml.etree.ElementTree as ET
 try:
     root = ET.fromstring(sys.stdin.read())

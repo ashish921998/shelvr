@@ -93,8 +93,12 @@ object Analytics {
         reconcile()
     }
 
-    fun restoredOffline() {
+    fun restoredOffline(account: String?) {
         if (!enabled) return
+        if (account != null) {
+            identify(account, authenticated = false)
+            return
+        }
         if (unidentifiedOfflineId == null) unidentifiedOfflineId = UUID.randomUUID().toString()
         reconcile()
     }

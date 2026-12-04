@@ -2,6 +2,8 @@ package app.shelvr.kit.platform.push
 
 import java.io.IOException
 import java.util.Base64
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -190,6 +192,31 @@ class PushEnrollmentTest {
         assertEquals(mapOf("ExponentPushToken[phone]" to "alice"), devices.registered)
         assertEquals(1, store.records.size)
         sync.sync(bearer("bob|s2"), token)
+        assertEquals(mapOf("ExponentPushToken[phone]" to "bob"), devices.registered)
+    }
+
+    @Test
+    fun anOverlappingSwitchWaitsForTheFirstSyncAndTheStaleOneStops() = runTest {
+        val devices = Devices()
+        val gate = CompletableDeferred<Unit>()
+        var session = "alice"
+        val slow = object : PushDevices by devices {
+            override suspend fun register(registration: PushRegistration, bearer: String) {
+                gate.await()
+                devices.register(registration, bearer)
+            }
+        }
+        val sync = PushEnrollment(PushTokenLedger(MemoryRegistrations()), slow, { "installation" }, {})
+        val token = PushToken("ExponentPushToken[phone]", "fcm")
+        val first = async { sync.sync(bearer("alice|s1"), token) { session == "alice" } }
+        testScheduler.advanceUntilIdle()
+        session = "bob"
+        val second = async { sync.sync(bearer("bob|s2"), token) { session == "bob" } }
+        val stale = async { sync.sync(bearer("alice|s1"), token) { session == "alice" } }
+        gate.complete(Unit)
+        first.await()
+        second.await()
+        assertEquals(PushEnrollment.Outcome.Superseded, stale.await())
         assertEquals(mapOf("ExponentPushToken[phone]" to "bob"), devices.registered)
     }
 }

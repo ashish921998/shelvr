@@ -1,5 +1,9 @@
 package app.shelvr.kit.platform.push
 
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
 data class PushToken(val expo: String, val native: String)
 
 interface PushDevices {
@@ -20,9 +24,14 @@ class PushEnrollment(
         data object NoToken : Outcome
 
         data class Registered(val registrationId: String) : Outcome
+
+        data object Superseded : Outcome
     }
 
-    suspend fun sync(bearer: String?, token: PushToken?): Outcome {
+    private val lock = Mutex()
+
+    suspend fun sync(bearer: String?, token: PushToken?, current: () -> Boolean = { true }): Outcome = lock.withLock {
+        if (!current()) return Outcome.Superseded
         if (bearer == null) {
             ledger.retireStale(keeping = null, suspend = silence, unregister = devices::unregister)
             return Outcome.SignedOut
@@ -30,11 +39,15 @@ class PushEnrollment(
         val registrationId = PushTokenLedger.registrationId(bearer, installSecret())
         ledger.retireStale(keeping = registrationId, suspend = silence, unregister = devices::unregister)
         if (token == null) return Outcome.NoToken
+        if (!current()) return Outcome.Superseded
         ledger.registerFresh(
             token = token.expo,
             nativeToken = token.native,
             registrationId = registrationId,
-            register = { devices.register(it, bearer) },
+            register = {
+                if (!current()) throw CancellationException("The session changed")
+                devices.register(it, bearer)
+            },
             unregister = devices::unregister,
         )
         return Outcome.Registered(registrationId)

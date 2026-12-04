@@ -7,6 +7,7 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import app.shelvr.kit.AppEnvironment
 import app.shelvr.kit.Backend
 import app.shelvr.kit.auth.AuthSession
+import app.shelvr.kit.auth.AuthTokens
 import app.shelvr.kit.auth.ConvexHttpAuthTransport
 import app.shelvr.kit.auth.OAuthFlow
 import app.shelvr.kit.auth.SecretTokenVault
@@ -32,9 +33,10 @@ class ShelvrApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         val environment = AppEnvironment.fromBuild(BuildConfig.SHELVR_VARIANT, BuildConfig.CONVEX_URL)
+        val vault = SecretTokenVault(KeystoreSecretStore(this, "tokens"))
         val session = AuthSession(
             transport = ConvexHttpAuthTransport(environment.convexUrl),
-            vault = SecretTokenVault(KeystoreSecretStore(this, "tokens")),
+            vault = vault,
             signOutMarker = SignOutMarker(File(noBackupFilesDir, "pending-sign-out")),
         )
         client = ConvexClientWithAuth(environment.convexUrl.toString(), SessionAuthProvider(session))
@@ -47,7 +49,7 @@ class ShelvrApplication : Application() {
                 when (status) {
                     Backend.Status.SIGNED_IN -> Analytics.identify(userId, authenticated = true)
                     Backend.Status.SIGNED_OUT -> Analytics.identify(null, authenticated = false)
-                    Backend.Status.OFFLINE -> Analytics.restoredOffline()
+                    Backend.Status.OFFLINE -> Analytics.restoredOffline(vault.read()?.token?.let(AuthTokens::ownerId))
                     Backend.Status.STARTING -> Unit
                 }
             }
