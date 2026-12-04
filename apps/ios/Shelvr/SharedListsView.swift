@@ -44,7 +44,7 @@ struct JoinListView: View {
   var body: some View {
     SocialQuery(query: "sharedLists:invitePreview", arguments: ["token": token], type: ListInvite?.self) { invite in
       if let invite, !expired {
-        PaletteList {
+        List {
           Section {
             Text(invite.name).font(.title.bold())
             Text(invite.cities.joined(separator: " · "))
