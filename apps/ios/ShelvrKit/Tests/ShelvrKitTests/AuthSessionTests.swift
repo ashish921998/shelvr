@@ -188,6 +188,7 @@ struct AuthSessionTests {
     defer { try? marker.clear() }
     let vault = MemoryVault(tokens("a"))
     let gate = Gate()
+    defer { gate.open() }
     let transport = FakeTransport([
       .held(SignInResponse(tokens: nil), until: gate),
       .respond(SignInResponse(tokens: tokens("b"))),
@@ -195,17 +196,14 @@ struct AuthSessionTests {
     let auth = AuthSession(
       transport: transport, vault: vault, signOutMarker: marker, now: { [clock] in clock.now })
     await auth.restore()
-    async let first = try? auth.validToken()
+    let first = Task { try? await auth.validToken() }
     try await eventually { transport.requests.count == 1 }
-    async let second = try? auth.validToken()
+    let second = Task { try? await auth.validToken() }
     try await Task.sleep(for: .milliseconds(10))
-    let switched = await Task {
-      try await auth.signOut()
-      try await auth.signIn(.anonymous)
-    }.result
+    try await auth.signOut()
+    try await auth.signIn(.anonymous)
     gate.open()
-    _ = await (first, second)
-    try switched.get()
+    _ = await (first.value, second.value)
     #expect(await auth.isSignedIn)
     #expect(try await auth.validToken() == tokens("b").token)
     #expect(vault.tokens == tokens("b"))
