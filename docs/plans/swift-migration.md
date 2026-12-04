@@ -63,7 +63,8 @@ search ranking. Showing partial Discover coverage also remains a follow-up.
 ## Gates that wait for Ashish
 
 - **App Store submission** of the Swift build.
-- **Retiring the Expo client on iOS.** The Expo client stays as the Android app, so
+- **Retiring the Expo client on iOS.** Done: `release.yml` builds and publishes Android only,
+  and `production.ios` in `apps/native/released-builds.json` is `null`. The Expo client stays as the Android app, so
   `apps/native/src`, the Expo config, the OTA workflows and the fingerprint tools stay. Once the
   Swift app is live, only the iOS release path for the Expo build stops. A feature that ships
   in Swift is ported to the Kotlin app, not to Expo, which gets fixes only on Android. In the same change, drop the `ios` and `all`

@@ -280,20 +280,16 @@ client never reaches anyone ahead of the functions it calls.
 
 **Store builds and production OTA** run through the Release workflow
 (`.github/workflows/release.yml`), dispatched manually from `main`: mode
-`build` runs `eas build` for the chosen platform/profile (`--auto-submit`
-once store credentials are configured on EAS; Android submits also need the
-`EAS_GOOGLE_SERVICE_ACCOUNT_KEY` repo secret, which holds the base64 of the Play API
-JSON key), mode `ota` publishes an EAS Update to the `production` channel.
+`build` runs an Android `eas build` for the chosen profile (`--auto-submit`
+needs the `EAS_GOOGLE_SERVICE_ACCOUNT_KEY` repo secret, which holds the base64
+of the Play API JSON key), mode `ota` publishes an Android EAS Update to the
+`production` channel. The Expo app no longer ships on iOS: the SwiftUI app in
+`apps/ios` replaced it there.
 Both manual workflows require successful push CI for the selected `main`
 commit. Release deploys that commit's Convex backend before building or
 publishing, and shares Deploy's concurrency group to prevent interleaving.
 Release therefore also requires `CONVEX_DEPLOY_KEY`.
-Non-main dispatches fail with a branch-selection error. Before queueing any
-build with iOS submission enabled, Release verifies that EAS has a submission
-API key assigned to the production bundle and Apple team. Configure it with
-`eas credentials --platform ios` under the production profile's App Store
-Connect / EAS Submit settings. This checks the assignment, not revocation
-or permissions on Apple's servers.
+Non-main dispatches fail with a branch-selection error.
 
 **OTA publishes require the EAS `production` environment.** With
 `--environment production`, updates use that environment's plaintext and
