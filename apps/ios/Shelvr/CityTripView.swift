@@ -114,6 +114,7 @@ struct CityTripView: View {
   @State private var loaded = false
   @State private var failed = false
   @State private var attempt = 0
+  @State private var shareToken: String?
 
   var body: some View {
     Group {
@@ -144,6 +145,7 @@ struct CityTripView: View {
             } }
           }
           if editFailed { Text(copy("tripPlanner.editFailed")) }
+          if let shareToken { Section(copy("tripShare.manage")) { TripLinkControls(id: id, token: shareToken) } }
         }.disabled(busy)
          .toolbar {
           Menu {
@@ -181,6 +183,13 @@ struct CityTripView: View {
       guard undo != nil else { return }
       try? await Task.sleep(for: .seconds(10))
       if !Task.isCancelled { undo = nil }
+    }
+    .task(id: id) {
+      do {
+        for try await token in backend.socialQuery("tripShares:getShareToken", arguments: ["tripId": id], as: String?.self) {
+          shareToken = token
+        }
+      } catch {}
     }
     .task(id: "\(attempt):\(sharedOnly)") {
       failed = false
