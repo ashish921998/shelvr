@@ -93,6 +93,28 @@ tap() {
   adb shell input tap $center
 }
 
+kill_app() {
+  local pid i
+  pid=$(adb shell pidof "$PKG" | tr -d '\r')
+  for ((i = 0; i < 30; i += 3)); do
+    dismiss_system_dialog
+    adb shell input keyevent KEYCODE_HOME
+    sleep 2
+    adb shell am kill "$PKG"
+    sleep 1
+    if [[ -z $(adb shell pidof "$PKG" | tr -d '\r' || true) ]]; then
+      log "process $pid killed"
+      return 0
+    fi
+  done
+  log "FAIL: process $pid survived am kill for 30s"
+  shot failure-kill
+  ui >"$OUT/failure-kill.xml"
+  adb logcat -d >"$OUT/logcat.txt" || true
+  describe "$OUT/failure-kill.xml"
+  exit 1
+}
+
 launch() { adb shell am start -W -n "$PKG/$ACTIVITY" >/dev/null; }
 
 back() {
@@ -191,10 +213,7 @@ shot 18-review
 back
 
 log "9. Library survives process death"
-adb shell input keyevent KEYCODE_HOME
-sleep 3
-adb shell am kill "$PKG"
-sleep 2
+kill_app
 launch
 for ((i = 0; i < 90; i += 2)); do
   if has save_row || has open_library; then break; fi
