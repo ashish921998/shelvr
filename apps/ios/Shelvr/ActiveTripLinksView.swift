@@ -72,6 +72,7 @@ struct TripLinkControls: View {
       .alert(copy("tripShare.revoke"), isPresented: $confirming) {
         Button(copy("common.cancel"), role: .cancel) {}
         Button(copy("tripShare.revoke"), role: .destructive) {
+          failed = false
           Task {
             do {
               try await backend.client.mutation("tripShares:revokeShare", with: ["tripId": id, "token": token])
