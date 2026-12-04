@@ -135,9 +135,10 @@ export function unvisitedSavedPlaces(
   return places.flatMap<{ place: PlanPlace; pin: SavedPin | null }>((place) => {
     const matching = claim.pins.filter((pin) => pinNamesPlace(pin, place));
     if (matching.length === 0) return [{ place, pin: null }];
-    return uniquePlacePins(matching.filter((pin) => !visited(pin))).map(
-      (pin) => ({ place, pin }),
-    );
+    const unvisited = matching
+      .filter((pin) => !visited(pin))
+      .map((pin) => ({ ...pin, name: place.name }));
+    return uniquePlacePins(unvisited).map((pin) => ({ place, pin }));
   });
 }
 

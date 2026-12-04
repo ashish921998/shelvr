@@ -493,21 +493,28 @@ describe("makeDatePlan", () => {
     expect(result.stops).toMatchObject([{ name: "Fábrica", slot: "first" }]);
   });
 
-  it("lists one venue pinned under two names once as a first spot", async () => {
-    const coffee: Save = {
-      title: "Best flat white",
-      places: ["Fábrica"],
-      pins: [
-        { name: "Fábrica", ...CHIADO, appleId: "I1" },
-        { name: "Fábrica, Chiado", ...CHIADO, appleId: "I1" },
-      ],
-      tags: ["coffee"],
-    };
-    const { t } = await setup([coffee]);
-    expect(
-      await t.query(api.datePlanData.listDateStarts, { city: "Lisbon" }),
-    ).toEqual([{ name: "Fábrica", ...CHIADO, appleId: "I1" }]);
-  });
+  it.each([
+    ["with", "I1"],
+    ["without", undefined],
+  ])(
+    "lists one venue pinned under two names %s an Apple id once as a first spot",
+    async (_, appleId) => {
+      const coffee: Save = {
+        title: "Best flat white",
+        places: ["Fábrica"],
+        pins: [
+          { name: "Fábrica", ...CHIADO, appleId },
+          { name: "Fábrica, Chiado", ...CHIADO, appleId },
+        ],
+        tags: ["coffee"],
+      };
+      const { t } = await setup([coffee]);
+      const starts = await t.query(api.datePlanData.listDateStarts, {
+        city: "Lisbon",
+      });
+      expect(starts).toEqual([{ name: "Fábrica", ...CHIADO, appleId }]);
+    },
+  );
 
   it("never plans from another account's saves", async () => {
     const { base } = await setup([DINNER, BAR]);
