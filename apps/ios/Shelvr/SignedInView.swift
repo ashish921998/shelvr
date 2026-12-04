@@ -8,8 +8,7 @@ struct SignedInView: View {
   @Binding var pendingLink: AppLink?
   @Environment(InviteEntry.self) private var invites
   @Environment(\.copy) private var copy
-  @Environment(\.colorScheme) private var scheme
-  @AppStorage("swift.appearance") private var appearance = "system"
+  @Environment(\.palette) private var palette
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var tab = HomeTab.map
   @State private var mapSearchFocused = false
@@ -23,7 +22,6 @@ struct SignedInView: View {
   @State private var homeBarHeight: CGFloat = 0
 
   private var homeViews: some View {
-    let palette = HomeChromePalette(scheme, appearance: appearance)
     return VStack(spacing: 0) {
       TabView(selection: $tab) {
         Tab(value: HomeTab.calendar) { tabRoot(.calendar, palette: palette) { CalendarView(palette: palette, city: mapCity) } }

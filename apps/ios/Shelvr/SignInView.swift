@@ -10,7 +10,7 @@ struct SignInView: View {
   @Environment(\.webAuthenticationSession) private var webAuthenticationSession
   @Environment(\.colorScheme) private var colorScheme
   @Environment(\.dynamicTypeSize) private var type
-  @AppStorage("swift.appearance") private var appearance = "system"
+  @Environment(\.palette) private var palette
   @State private var nonce = AppleNonce()
   @State private var busy = false
   @State private var attemptID = ""
@@ -21,7 +21,6 @@ struct SignInView: View {
   @State private var failed = false
 
   var body: some View {
-    let palette = HomeChromePalette(colorScheme, appearance: appearance)
     GeometryReader { proxy in
       ScrollView {
         VStack(spacing: 16) {

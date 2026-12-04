@@ -111,6 +111,19 @@ struct HomeChromePalette {
   }
 }
 
+extension EnvironmentValues {
+  @Entry var palette = HomeChromePalette(.light, appearance: "system")
+}
+
+struct PaletteEnvironment: ViewModifier {
+  @Environment(\.colorScheme) private var scheme
+  @AppStorage("swift.appearance") private var appearance = "system"
+
+  func body(content: Content) -> some View {
+    content.environment(\.palette, HomeChromePalette(scheme, appearance: appearance))
+  }
+}
+
 private extension Color {
   init(rgb: UInt32) {
     self.init(red: Double((rgb >> 16) & 255) / 255,

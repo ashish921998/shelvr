@@ -1,21 +1,5 @@
 import SwiftUI
 
-extension Font {
-  static func display(_ size: CGFloat, relativeTo style: Font.TextStyle) -> Font {
-    .custom(UIFont.displayName, size: size, relativeTo: style)
-  }
-}
-
-extension UIFont {
-  static let displayName = "BricolageGrotesque-DisplayBold"
-}
-
-extension View {
-  func displayFont(_ size: CGFloat, relativeTo style: Font.TextStyle) -> some View {
-    font(.display(size, relativeTo: style)).fontDesign(nil)
-  }
-}
-
 extension View {
   func pill(_ palette: HomeChromePalette, radius: CGFloat = 20) -> some View {
     background(palette.frame, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
@@ -39,6 +23,7 @@ struct MetaLine: View {
   }
 
   let parts: [Part]
+  @Environment(\.palette) private var palette
   @ScaledMetric(relativeTo: .caption) private var pinWidth = 8.5
 
   var body: some View {
@@ -55,7 +40,7 @@ struct MetaLine: View {
       }
     }
     .font(.caption.weight(.semibold))
-    .foregroundStyle(Color(.muted))
+    .foregroundStyle(palette.muted)
     .lineLimit(1)
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(parts.map(\.text).joined(separator: ", "))

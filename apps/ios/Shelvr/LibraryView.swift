@@ -7,8 +7,7 @@ struct LibraryView: View {
 
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
-  @Environment(\.colorScheme) private var scheme
-  @AppStorage("swift.appearance") private var appearance = "system"
+  @Environment(\.palette) private var palette
   @State private var pages: [LibraryPage] = []
   @State private var requested = 1
   @State private var failures: Set<Int> = []
@@ -27,8 +26,6 @@ struct LibraryView: View {
     }
     return cursors
   }
-
-  private var palette: HomeChromePalette { HomeChromePalette(scheme, appearance: appearance) }
 
   var body: some View {
     List { libraryRows }
@@ -113,6 +110,7 @@ struct LibrarySaveRow: View {
   let save: LibrarySave
   var featured = false
   @Environment(\.copy) private var copy
+  @Environment(\.palette) private var palette
   var body: some View {
     HStack(spacing: featured ? 12 : nil) {
       if let source = save.imageUrl ?? save.heroImageUrl, let url = URL(string: source) {
@@ -121,8 +119,8 @@ struct LibrarySaveRow: View {
           .clipShape(.rect(cornerRadius: 14, style: .continuous))
           .accessibilityHidden(true)
       } else if featured {
-        Image(systemName: "bookmark").font(.title3).foregroundStyle(Color(.muted))
-          .frame(width: 56, height: 56).background(Color(.background), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        Image(systemName: "bookmark").font(.title3).foregroundStyle(palette.muted)
+          .frame(width: 56, height: 56).background(palette.background, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
           .accessibilityHidden(true)
       }
       VStack(alignment: .leading, spacing: featured ? 4 : nil) {

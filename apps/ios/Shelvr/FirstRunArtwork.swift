@@ -165,7 +165,7 @@ struct OnboardingOpener: View {
           @unknown default: break
           }
         }
-      Text(captions[page]).displayFont(30, relativeTo: .title).multilineTextAlignment(.center)
+      Text(captions[page]).displayFont(.title).multilineTextAlignment(.center)
       HStack(spacing: 5) {
         ForEach(photos.indices, id: \.self) { i in
           Capsule().fill(i == page ? palette.foreground : palette.muted.opacity(0.28))

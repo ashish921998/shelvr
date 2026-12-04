@@ -4,8 +4,7 @@ import SwiftUI
 struct ExploreView: View {
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
-  @Environment(\.colorScheme) private var scheme
-  @AppStorage("swift.appearance") private var appearance = "system"
+  @Environment(\.palette) private var palette
   @State private var page: LibraryPage?
   @State private var failed = false
   @State private var attempt = 0
@@ -14,7 +13,6 @@ struct ExploreView: View {
   @State private var citiesFailed = false
   @State private var citiesAttempt = 0
 
-  private var palette: HomeChromePalette { HomeChromePalette(scheme, appearance: appearance) }
   private var rows: [LibrarySave] { page?.page ?? [] }
   private var showReview: Bool { rows.contains(where: \.needsReview) || page?.isDone == false }
 
@@ -151,7 +149,7 @@ struct ExploreView: View {
   private func section(_ title: String, _ path: String, _ label: String, @ViewBuilder content: () -> some View) -> some View {
     VStack(alignment: .leading, spacing: 12) {
       HStack {
-        Text(copy(title)).displayFont(22, relativeTo: .title3).accessibilityAddTraits(.isHeader)
+        Text(copy(title)).displayFont(.title3).accessibilityAddTraits(.isHeader)
         Spacer()
         if let link = AppLink(path) {
           NavigationLink(value: link) {

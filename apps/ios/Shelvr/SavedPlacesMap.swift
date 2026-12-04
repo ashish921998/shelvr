@@ -13,7 +13,7 @@ struct SavedPlacesMap: View {
   @Environment(\.copy) private var copy
   @Environment(\.colorScheme) private var scheme
   @Environment(\.dynamicTypeSize) private var typeSize
-  @AppStorage("swift.appearance") private var appearance = "system"
+  @Environment(\.palette) private var palette
   @ScaledMetric(relativeTo: .body) private var searchControlHeight: CGFloat = 44
   @State private var saved: [MapPlace]?
   @State private var photoPins: [String: URL] = [:]
@@ -59,7 +59,6 @@ struct SavedPlacesMap: View {
     let catalog = catalogResponse?.request == search ? catalogResponse?.results : nil
     let catalogFailed = search != nil && failedCatalogRequest == search
     let scene = MapScene(saved: saved, discover: discover, visits: visits, filters: filters, catalog: catalog?.places ?? [])
-    let palette = HomeChromePalette(scheme, appearance: appearance)
     let personalPlaces = saved ?? []
     let overviewPlaces = scene.visible.filter(\.isSaved)
     MapCanvas(places: scene.visible, photoPins: photoPins, cameraCommand: cameraCommand, filters: scene.filters, opening: scene.opening,
@@ -617,13 +616,11 @@ private extension View {
 private struct CityListSheet: View {
   let city: String
   let push: (AppLink) -> Void
-  @Environment(\.colorScheme) private var scheme
-  @AppStorage("swift.appearance") private var appearance = "system"
+  @Environment(\.palette) private var palette
 
   var body: some View {
-    let palette = HomeChromePalette(scheme, appearance: appearance)
     VStack(alignment: .leading, spacing: 0) {
-      Text(city).displayFont(30, relativeTo: .title).accessibilityAddTraits(.isHeader)
+      Text(city).displayFont(.title).accessibilityAddTraits(.isHeader)
         .padding(.horizontal, 20).padding(.top, 20)
       CityPlacesView(city: city, push: push, skeleton: SkeletonCityPlaces(palette: palette, showsMedia: false)) { _, meta in meta }
     }

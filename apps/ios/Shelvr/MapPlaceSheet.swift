@@ -13,9 +13,8 @@ struct MapPlaceSheet: View {
   @Environment(\.copy) private var copy
   @Environment(\.dismiss) private var dismiss
   @Environment(\.openURL) private var openURL
-  @Environment(\.colorScheme) private var scheme
   @Environment(\.locale) private var locale
-  @AppStorage("swift.appearance") private var appearance = "system"
+  @Environment(\.palette) private var palette
   @State private var tab = Tab.saves
   @State private var saves: [LibrarySave] = []
   @State private var lookup = Lookup.loading
@@ -41,7 +40,6 @@ struct MapPlaceSheet: View {
   }
 
   var body: some View {
-    let palette = HomeChromePalette(scheme, appearance: appearance)
     let address = lookup.streetAddress(in: backend.sessionGeneration)?.trimmingCharacters(in: .whitespacesAndNewlines)
     ScrollView {
       TimelineView(.everyMinute) { time in
