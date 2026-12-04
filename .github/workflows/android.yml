@@ -10,12 +10,16 @@ on:
     paths:
       - "apps/android/**"
       - "apps/ios/TestData/**"
+      - "apps/native/src/locales/*.json"
+      - "apps/native/src/lib/analytics.ts"
       - ".github/workflows/android.yml"
   push:
     branches: [main]
     paths:
       - "apps/android/**"
       - "apps/ios/TestData/**"
+      - "apps/native/src/locales/*.json"
+      - "apps/native/src/lib/analytics.ts"
       - ".github/workflows/android.yml"
   workflow_dispatch:
 
@@ -94,7 +98,9 @@ jobs:
           profile: pixel_7
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          script: bash apps/android/tools/emulator-checks.sh build/app-debug.apk build/emulator-checks
+          script: |
+            bash apps/android/tools/emulator-checks.sh build/app-debug.apk build/emulator-checks
+            bash apps/android/tools/locale-screenshots.sh build/app-debug.apk build/emulator-checks/locales
 
       - name: Keep the screenshots
         if: always()

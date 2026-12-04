@@ -9,6 +9,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.net.toUri
+import app.shelvr.save.platform.Analytics
+import app.shelvr.save.platform.Notifications
 
 class MainActivity : ComponentActivity() {
     private val session: SessionViewModel by viewModels()
@@ -35,6 +37,12 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun consume(intent: Intent?) {
+        Notifications.opened(intent)?.let { opened ->
+            Analytics.notificationOpened(opened.properties)
+            session.handleLink(opened.deepLink(BuildConfig.APP_SCHEME))
+            setIntent(Intent(this, MainActivity::class.java))
+            return
+        }
         val link = intent?.takeIf { it.action == Intent.ACTION_VIEW }?.dataString ?: return
         if (session.handleLink(link)) setIntent(Intent(this, MainActivity::class.java))
     }
