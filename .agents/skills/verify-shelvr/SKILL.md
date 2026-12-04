@@ -33,7 +33,9 @@ nothing is started by hand. Before a run:
   devices and Metro servers owned by other projects or sessions alone.
 - **Port.** 8091 by default; `E2E_METRO_PORT` moves it. A Metro already on the
   port makes the run fail to start its own.
-- **Env.** `apps/native/.env.local` and `apps/backend/.env.local` copied from the main checkout, pointing at
+- **Env.** `apps/native/.env.local` and `apps/backend/.env.local` copied from the main checkout (a checkout
+  made before the backend moved has no `apps/backend/.env.local`: create it there with the
+  `CONVEX_DEPLOYMENT` line from `apps/native/.env.local`), pointing at
   the dev Convex deployment, with `EXPO_PUBLIC_AUTH_ENABLE_ANONYMOUS=true`.
   The dev deployment must set `AUTH_ENABLE_ANONYMOUS=true`.
   `GOOGLE_GENERATIVE_AI_API_KEY` (an AI Studio key, never committed) is needed

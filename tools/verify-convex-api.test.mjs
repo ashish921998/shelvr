@@ -523,11 +523,15 @@ const checkMoved = (head) =>
     encoding: "utf8",
   });
 
-test("moving the convex directory is not a contract change", () => {
-  moved.git("checkout", "--quiet", "-b", "move", "main");
+const moveConvex = (branch) => {
+  moved.git("checkout", "--quiet", "-b", branch, "main");
   mkdirSync(join(moved.dir, "apps/backend"), { recursive: true });
   moved.git("mv", "apps/native/convex", "apps/backend/convex");
   moved.commit("refactor: move convex");
+};
+
+test("moving the convex directory is not a contract change", () => {
+  moveConvex("move");
   const result = checkMoved("move");
   assert.equal(result.status, 0, result.stdout + result.stderr);
   assert.match(result.stdout, /No public contract was narrowed/);
@@ -535,10 +539,11 @@ test("moving the convex directory is not a contract change", () => {
 });
 
 test("a narrowing made after the move still fails", () => {
+  moveConvex("move-then-narrow");
   moved.commit("refactor: drop deleteItem", {
     [path("items")]: withoutDelete,
   });
-  const result = checkMoved("move");
+  const result = checkMoved("move-then-narrow");
   assert.equal(result.status, 1, result.stdout + result.stderr);
   assert.match(result.stdout, /items:deleteItem/);
 });

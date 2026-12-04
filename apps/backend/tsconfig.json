@@ -12,5 +12,5 @@
     "skipLibCheck": true,
     "target": "ESNext"
   },
-  "include": ["convex/**/*.ts", "vitest.config.ts"]
+  "include": ["convex/**/*.ts", "vitest.config.ts", "vitest.setup.ts"]
 }

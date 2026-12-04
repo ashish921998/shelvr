@@ -38,7 +38,7 @@ do not substitute the final-QA device. A new worktree needs its own copy of
 `tools/e2e/.env.local`; use the main checkout's local profile path for any
 SimSlim verification from that worktree.
 
-## A worktree needs four things
+## What a worktree needs
 
 1. **Dependencies.** `pnpm install --frozen-lockfile --prefer-offline` from the
    worktree root.

@@ -26,11 +26,12 @@ for Shelvr.
 
 ## What's inside
 
-| Path          | Purpose                                             |
-| ------------- | --------------------------------------------------- |
-| `apps/web`    | Next.js marketing / landing site                    |
-| `apps/native` | Expo native client (full product) + Convex backend  |
-| `tools/e2e`   | End-to-end flow tests for the iOS simulator (pilot) |
+| Path           | Purpose                                             |
+| -------------- | --------------------------------------------------- |
+| `apps/web`     | Next.js marketing / landing site                    |
+| `apps/native`  | Expo native client (Android)                        |
+| `apps/backend` | Convex backend (`apps/backend/convex`)              |
+| `tools/e2e`    | End-to-end flow tests for the iOS simulator (pilot) |
 
 ## Quick start
 
