@@ -147,7 +147,8 @@ actor AuthSession {
 
   private func forgetSession() {
     setTokens(nil)
-    if vault.write(nil) { try? signOutMarker?.clear() } else { try? signOutMarker?.record() }
+    try? signOutMarker?.record()
+    if vault.write(nil) { try? signOutMarker?.clear() }
   }
 
   private func refreshed() async throws -> AuthTokens? {

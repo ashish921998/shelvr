@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 
 @testable import ShelvrKit
@@ -181,6 +182,24 @@ struct AuthSessionTests {
     await relaunched.restore()
     #expect(await relaunched.isSignedIn == false)
     #expect(transport.requests.count == 1)
+  }
+
+  @Test func theSignOutMarkerIsPendingWhileARefusedOrDeletedSessionIsDeleted() async throws {
+    let marker = temporarySignOutMarker()
+    defer { try? marker.clear() }
+    let seen = Mutex<[SignOutMarker.State]>([])
+    let onDelete: @Sendable () -> Void = { seen.withLock { $0.append(marker.state) } }
+    let refused = AuthSession(
+      transport: FakeTransport([.respond(SignInResponse(tokens: nil))]),
+      vault: MemoryVault(tokens("a"), onDelete: onDelete), signOutMarker: marker)
+    await refused.restore()
+    #expect(try await refused.validToken() == nil)
+    let deleted = AuthSession(
+      transport: FakeTransport([]), vault: MemoryVault(tokens("b"), onDelete: onDelete),
+      signOutMarker: marker)
+    await deleted.forgetDeletedAccount()
+    #expect(seen.withLock { $0 } == [.pending, .pending])
+    #expect(marker.state == .absent)
   }
 
   @Test func aRefusalForAnOlderSessionKeepsTheNewerSignIn() async throws {

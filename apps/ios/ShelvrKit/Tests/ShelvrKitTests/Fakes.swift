@@ -7,16 +7,19 @@ import Testing
 final class MemoryVault: TokenVault {
   private let stored: Mutex<AuthTokens?>
   private let canDelete: Bool
+  private let onDelete: @Sendable () -> Void
 
-  init(_ tokens: AuthTokens? = nil, canDelete: Bool = true) {
+  init(_ tokens: AuthTokens? = nil, canDelete: Bool = true, onDelete: @escaping @Sendable () -> Void = {}) {
     stored = Mutex(tokens)
     self.canDelete = canDelete
+    self.onDelete = onDelete
   }
 
   var tokens: AuthTokens? { stored.withLock { $0 } }
   func read() -> AuthTokens? { tokens }
   @discardableResult
   func write(_ tokens: AuthTokens?) -> Bool {
+    if tokens == nil { onDelete() }
     guard tokens != nil || canDelete else { return false }
     stored.withLock { $0 = tokens }
     return true
