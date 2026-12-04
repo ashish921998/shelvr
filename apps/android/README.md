@@ -99,7 +99,8 @@ The backend sends every push through the Expo push service, so the Kotlin app re
 - `PushDeliveryState` silences pushes for a token until the server has confirmed it for the
   current session. Expo sends Android pushes as data messages, so `ShelvrMessagingService` draws
   each one and shows it only when `PushRegistrar.permitsPresentation` allows it: in a cold process
-  that means the stored session confirmed the current FCM token.
+  that means the stored session, read the way session restore reads it (nothing while a sign-out
+  is pending or its marker cannot be read), confirmed the current FCM token.
 - The channel IDs are the Expo build's (`weekly-shelf`, `save-reminders`, `plan-votes`,
   `trial-reminder` and Expo's fallback). `PushChannelTest` fails if the backend sends to a
   channel the app does not create.

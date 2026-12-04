@@ -7,7 +7,6 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import app.shelvr.kit.AppEnvironment
 import app.shelvr.kit.Backend
 import app.shelvr.kit.auth.AuthSession
-import app.shelvr.kit.auth.SecretTokenVault
 import app.shelvr.kit.push.PushDevice
 import app.shelvr.kit.push.PushInstallation
 import app.shelvr.kit.push.PushRegistrar
@@ -45,7 +44,6 @@ class PushController(
     scope: CoroutineScope,
 ) {
     val configured: Boolean = initializeFirebase(context)
-    private val vault = SecretTokenVault(KeystoreSecretStore(context, "tokens"))
     private val installation by lazy {
         PushInstallation.load(context.noBackupFilesDir, KeystoreSecretStore(context, "push-install-secret"))
     }
@@ -95,7 +93,8 @@ class PushController(
         refresh()
     }
 
-    fun permitsPresentation(fcmToken: String): Boolean = registrar.permitsPresentation(fcmToken, vault.read()?.token)
+    suspend fun permitsPresentation(fcmToken: String): Boolean =
+        registrar.permitsPresentation(fcmToken, session.storedToken())
 
     private suspend fun sync() {
         try {

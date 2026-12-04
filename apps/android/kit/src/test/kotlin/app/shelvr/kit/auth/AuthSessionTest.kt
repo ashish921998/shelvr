@@ -292,6 +292,31 @@ class AuthSessionTest {
     }
 
     @Test
+    fun storedTokenHonorsASignOutTheVaultCouldNotForget() = runTest {
+        val marker = marker()
+        val vault = MemoryVault(tokens("a"), canDelete = false)
+        val transport = FakeTransport().apply { failSignOut = true }
+        val auth = AuthSession(transport, vault, marker, { clock.now }, backgroundScope, confined)
+        assertEquals(tokens("a").token, auth.storedToken())
+        auth.signOut()
+        assertNull(auth.storedToken())
+
+        val coldReceiver = AuthSession(transport, vault, marker, { clock.now }, backgroundScope, confined)
+        assertNull(coldReceiver.storedToken())
+        assertEquals(tokens("a"), vault.tokens)
+        assertTrue(transport.requests.isEmpty())
+    }
+
+    @Test
+    fun storedTokenIsWithheldWhileTheSignOutMarkerCannotBeRead() = runTest {
+        val notADirectory = Files.createTempFile("shelvr-marker", "").toFile()
+        vault.tokens = tokens("a")
+        val auth = session(FakeTransport(), SignOutMarker(File(notADirectory, "pending-sign-out")))
+        assertNull(auth.storedToken())
+        assertEquals(tokens("a"), vault.tokens)
+    }
+
+    @Test
     fun pendingSignOutIsClearedOnceTheStoredSessionIsDeleted() = runTest {
         val marker = marker()
         marker.record()

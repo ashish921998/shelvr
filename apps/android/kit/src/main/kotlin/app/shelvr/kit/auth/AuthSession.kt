@@ -88,6 +88,11 @@ class AuthSession(
         }
     }
 
+    suspend fun storedToken(): String? {
+        restore()
+        return held?.tokens?.token
+    }
+
     suspend fun validToken(reconnecting: Boolean = false): String? = withContext(confined) {
         val current = held ?: return@withContext null
         val force = reconnecting && wasRefused(current.tokens.token)
