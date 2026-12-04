@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
 import { act } from "react";
 import { createRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
 import { beforeEach, expect, it } from "vitest";
+
+import { PLACE_BANNER_DISMISSED_KEY } from "@/lib/placeBanner";
 
 import AppBanner from "./AppBanner";
 
@@ -10,6 +13,7 @@ beforeEach(() => {
     globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
   ).IS_REACT_ACT_ENVIRONMENT = true;
   window.localStorage.clear();
+  document.documentElement.removeAttribute("data-place-banner");
   document.body.innerHTML = "";
 });
 
@@ -21,15 +25,30 @@ function mount() {
   return container;
 }
 
-it("shows a App Store link and stays closed after it is dismissed", () => {
-  const first = mount();
-  const link = first.querySelector("a") as HTMLAnchorElement;
+it("shows an App Store link, and closing it hides it through the page attribute", () => {
+  const banner = mount();
+  const link = banner.querySelector("a") as HTMLAnchorElement;
   expect(link.textContent).toBe("Get");
   expect(link.href).toContain("apps.apple.com");
 
-  act(() => (first.querySelector("button") as HTMLButtonElement).click());
-  expect(first.querySelector("a")).toBeNull();
+  act(() => (banner.querySelector("button") as HTMLButtonElement).click());
 
-  const second = mount();
-  expect(second.querySelector("a")).toBeNull();
+  expect(document.documentElement.getAttribute("data-place-banner")).toBe(
+    "dismissed",
+  );
+  expect(window.localStorage.getItem(PLACE_BANNER_DISMISSED_KEY)).toBe("1");
+});
+
+it("leaves visibility to the page attribute, so a cleared dismissal shows it again", () => {
+  window.localStorage.setItem(PLACE_BANNER_DISMISSED_KEY, "1");
+
+  const banner = mount();
+
+  expect(banner.querySelector(".place-banner")).not.toBeNull();
+});
+
+it("is in the server HTML, so it paints with the page instead of pushing it down", () => {
+  const html = renderToString(<AppBanner />);
+  expect(html).toContain("place-banner");
+  expect(html).toContain("apps.apple.com");
 });

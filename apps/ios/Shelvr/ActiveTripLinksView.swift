@@ -12,6 +12,7 @@ struct ActiveTripLinksView: View {
   }
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
+  @Environment(\.palette) private var palette
   @State private var cursors: [String] = []
   @State private var page: Page?
   @State private var failed = false
@@ -24,7 +25,7 @@ struct ActiveTripLinksView: View {
       if failed { Button(copy("common.retry")) { attempt += 1 } }
       else if let page {
         ForEach(page.page, id: \._id) { trip in
-          NavigationLink(trip.name ?? trip.city) { TripRevocationView(id: trip._id) }
+          NavigationLink(trip.name ?? trip.city) { TripRevocationView(id: trip._id).scrollContentBackground(.hidden).background(palette.background.ignoresSafeArea()) }
         }
         if !page.isDone { Button(copy("tripShare.more")) { cursors.append(page.continueCursor) } }
         if cursor != nil { Button(copy("common.back")) { _ = cursors.popLast() } }
@@ -35,8 +36,7 @@ struct ActiveTripLinksView: View {
       page = nil; failed = false
       let options: [String: ConvexEncodable?] = ["numItems": 25.0, "cursor": cursor]
       do {
-        for try await next in backend.client.subscribe(to: "tripShares:listSharedTrips", with: ["paginationOpts": options],
-          yielding: Page.self).values { try Task.checkCancellation(); page = next }
+        for try await next in backend.query("tripShares:listSharedTrips", with: ["paginationOpts": options], as: Page.self) { try Task.checkCancellation(); page = next }
       } catch { if !Task.isCancelled { failed = true } }
     }
   }
@@ -73,5 +73,6 @@ struct TripRevocationView: View {
       }
     } message: { _ in Text(copy("tripShare.revokeBody")) }
     .padding()
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
   }
 }

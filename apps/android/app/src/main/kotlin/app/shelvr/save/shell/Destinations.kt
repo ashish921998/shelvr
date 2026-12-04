@@ -26,9 +26,9 @@ import app.shelvr.save.SessionViewModel
 import app.shelvr.save.SignedInScreen
 
 @Composable
-fun Destination(link: AppLink, session: SessionViewModel, shell: ShellViewModel) {
+fun Destination(link: AppLink, session: SessionViewModel, shell: ShellViewModel, account: String) {
     when (link.path.firstOrNull()) {
-        "profile" -> DestinationScaffold(stringResource(R.string.navigation_profile), shell::back) { SignedInScreen(session) }
+        "profile" -> DestinationScaffold(stringResource(R.string.navigation_profile), shell::back) { SignedInScreen(session, account) }
         else -> PlaceholderDestination(link, shell::back)
     }
 }

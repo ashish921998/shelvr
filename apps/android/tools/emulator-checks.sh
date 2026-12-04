@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -Eeuo pipefail
 
 APK=${1:?usage: emulator-checks.sh <app-debug.apk> [output dir]}
 OUT=${2:-build/emulator-checks}
-SOAK_MINUTES=${SOAK_MINUTES:-0}
+OFFLINE_SECONDS=${OFFLINE_SECONDS:-15}
 PKG=app.shelvr.save.preview
+APP_LABEL="Shelvr Preview"
 ACTIVITY=app.shelvr.save.MainActivity
 SIGNED_IN="Signed in as this account"
 mkdir -p "$OUT"
@@ -12,8 +13,8 @@ mkdir -p "$OUT"
 log() { printf '[%s] %s\n' "$(date -u +%H:%M:%S)" "$*" | tee -a "$OUT/checks.log"; }
 
 ui() {
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
-  adb exec-out cat /sdcard/ui.xml 2>/dev/null || true
+  adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 && adb exec-out cat /sdcard/ui.xml 2>/dev/null || true
 }
 
 find_node() {
@@ -59,11 +60,37 @@ for n in root.iter("node"):
   adb logcat -d | grep -E 'AndroidRuntime|shelvr|Shelvr|convex' | tail -60 || true
 }
 
-shot() { adb exec-out screencap -p >"$OUT/$1.png"; log "screenshot $1.png"; }
+shot() { adb exec-out screencap -p >"$OUT/$1.png" || true; log "screenshot $1.png"; }
+
+fail() {
+  trap - ERR
+  local name=${2:-failure}
+  log "FAIL: $1"
+  shot "$name"
+  ui >"$OUT/$name.xml"
+  adb logcat -d >"$OUT/logcat.txt" || true
+  describe "$OUT/$name.xml"
+  exit 1
+}
+
+trap 'fail "line $LINENO exited $?: $BASH_COMMAND" failure-error' ERR
+
+pid() { adb shell pidof "$PKG" | tr -d '\r' || true; }
+
+dismiss_system_dialog() {
+  local center title
+  center=$(find_node android:id/aerr_wait center)
+  [[ -n $center ]] || return 0
+  title=$(text android:id/alertTitle)
+  [[ $title != *"$APP_LABEL"* ]] || fail "the system reports the app is not responding: $title" failure-anr
+  log "dismissing a system dialog: $title"
+  adb shell input tap $center
+}
 
 wait_for() {
-  local id=$1 want=${2:-} seconds=${3:-60} value
-  for ((i = 0; i < seconds; i += 2)); do
+  local id=$1 want=${2:-} seconds=${3:-60} value="" deadline
+  deadline=$((SECONDS + seconds))
+  while ((SECONDS < deadline)); do
     dismiss_system_dialog
     if [[ -z $want ]]; then value=$(find_node "$id" present); else value=$(text "$id"); fi
     if [[ -n $value && ( -z $want || $value == "$want" ) ]]; then
@@ -71,50 +98,32 @@ wait_for() {
     fi
     sleep 2
   done
-  log "FAIL: $id is '${value:-absent}', expected '${want:-present}' after ${seconds}s"
-  shot "failure-$id"
-  ui >"$OUT/failure-$id.xml"
-  adb logcat -d >"$OUT/logcat.txt" || true
-  describe "$OUT/failure-$id.xml"
-  exit 1
-}
-
-dismiss_system_dialog() {
-  local center
-  center=$(find_node android:id/aerr_wait center)
-  if [[ -n $center ]]; then
-    log "dismissing a system 'isn't responding' dialog"
-    adb shell input tap $center
-  fi
+  fail "$id is '${value:-absent}', expected '${want:-present}' after ${seconds}s" "failure-$id"
 }
 
 tap() {
   local center
   center=$(find_node "$1" center)
-  [[ -n $center ]] || { log "FAIL: nothing to tap at $1"; exit 1; }
+  [[ -n $center ]] || fail "nothing to tap at $1" "failure-tap-$1"
   adb shell input tap $center
 }
 
 kill_app() {
-  local pid i
-  pid=$(adb shell pidof "$PKG" | tr -d '\r')
-  for ((i = 0; i < 30; i += 3)); do
+  local before deadline
+  before=$(pid)
+  deadline=$((SECONDS + 30))
+  while ((SECONDS < deadline)); do
     dismiss_system_dialog
     adb shell input keyevent KEYCODE_HOME
     sleep 2
     adb shell am kill "$PKG"
     sleep 1
-    if [[ -z $(adb shell pidof "$PKG" | tr -d '\r' || true) ]]; then
-      log "process $pid killed"
+    if [[ -z $(pid) ]]; then
+      log "process $before killed"
       return 0
     fi
   done
-  log "FAIL: process $pid survived am kill for 30s"
-  shot failure-kill
-  ui >"$OUT/failure-kill.xml"
-  adb logcat -d >"$OUT/logcat.txt" || true
-  describe "$OUT/failure-kill.xml"
-  exit 1
+  fail "process $before survived am kill for 30s" failure-kill
 }
 
 launch() { adb shell am start -W -n "$PKG/$ACTIVITY" >/dev/null; }
@@ -127,17 +136,55 @@ expect_route() { wait_for destination_route "$1" "${2:-30}"; }
 
 airplane() { adb shell cmd connectivity airplane-mode "$1"; log "airplane mode $1"; }
 
+same_account() {
+  local account
+  account=$(text account_id)
+  [[ $account == "$ACCOUNT" ]] || fail "account changed from $ACCOUNT to ${account:-nothing} $1" failure-account
+}
+
 fresh_subscription() {
+  local before
+  before=$(pid)
   adb shell input keyevent KEYCODE_HOME
   sleep 8
   launch
+  [[ $(pid) == "$before" ]] || fail "process $before was replaced by $(pid) while in the background" failure-background
   wait_for live_query "$SIGNED_IN" 90
-  [[ $(text account_id) == "$ACCOUNT" ]] || { log "FAIL: account changed to $(text account_id)"; exit 1; }
+  same_account "in a new subscription"
+}
+
+check_logs() {
+  adb logcat -d >"$OUT/logcat.txt" || true
+  adb logcat -d -b crash >"$OUT/crash.txt" || true
+  if grep -q "Process: $PKG" "$OUT/crash.txt"; then fail "the app crashed during the run (crash.txt)" failure-crash; fi
+  if grep -q "ANR in $PKG" "$OUT/logcat.txt"; then fail "the app stopped responding during the run" failure-anr; fi
+  python3 - "$OUT/logcat.txt" "$OUT/strictmode.txt" <<'EOF'
+import re, sys
+blocks, current = [], None
+for line in open(sys.argv[1], errors="replace"):
+    if not re.search(r"\bD StrictMode:", line):
+        current = None
+        continue
+    body = line.split("StrictMode:", 1)[1].rstrip()
+    if "StrictMode policy violation" in body:
+        current = [body]
+        blocks.append(current)
+    elif current is not None:
+        current.append(body)
+ours = [b for b in blocks if any("app.shelvr." in l for l in b)]
+kit = [b for b in ours if any(re.search(r"app\.shelvr\.kit\.|KeystoreSecretStore\.(read|write|key)", l) for l in b)]
+with open(sys.argv[2], "w") as out:
+    for b in ours:
+        out.write("\n".join(b) + "\n\n")
+print(f"{len(ours)} main-thread disk violations with app frames, {len(kit)} in the session or its store")
+sys.exit(1 if kit else 0)
+EOF
 }
 
 adb install -r -t "$APK" >/dev/null
 adb shell pm clear "$PKG" >/dev/null
 adb logcat -c || true
+adb logcat -b crash -c || true
 
 log "1. sign-in screen"
 launch
@@ -159,41 +206,47 @@ log "3. process death"
 kill_app
 launch
 wait_for live_query "$SIGNED_IN" 90
-[[ $(text account_id) == "$ACCOUNT" ]] || { log "FAIL: account changed after process death"; exit 1; }
-after=$(adb shell pidof "$PKG" | tr -d '\r')
-log "new process $after reads the subscription as $ACCOUNT"
+same_account "after process death"
+log "new process $(pid) reads the subscription as $ACCOUNT"
 shot 03-after-process-death
 
-log "4. reconnect"
+log "4. reconnect after ${OFFLINE_SECONDS}s offline"
 airplane enable
 wait_for connection "Connecting" 120
 shot 04-offline
-sleep 15
+sleep "$OFFLINE_SECONDS"
 airplane disable
-wait_for connection "Connected" 120
-wait_for live_query "$SIGNED_IN" 90
+wait_for connection "Connected" 180
+wait_for live_query "$SIGNED_IN" 120
 fresh_subscription
-log "a new subscription after the reconnect reads $ACCOUNT"
+log "a new subscription after ${OFFLINE_SECONDS}s offline reads $ACCOUNT"
 shot 05-after-reconnect
 
-log "5. every link shape opens its screen"
+log "5. process death after the reconnect"
+kill_app
+launch
+wait_for live_query "$SIGNED_IN" 90
+same_account "after the reconnect and process death"
+shot 06-after-reconnect-and-process-death
+
+log "6. every link shape opens its screen"
 open_link "shelvr-preview:///item/abc"
 expect_route /item/abc
-shot 06-link-item
+shot 07-link-item
 adb shell input keyevent KEYCODE_BACK
 wait_for map_tab
 log "back from a link returns to the Map"
 open_link "shelvr-preview://city/New%20York"
 expect_route /city/New%20York
-shot 07-link-city
+shot 08-link-city
 open_link "https://tryshelvr.app/l/tok123"
 expect_route /list-invite/tok123
-shot 08-app-link-list-invite
+shot 09-app-link-list-invite
 open_link "https://shelvr-web.vercel.app/l/tok456/"
 expect_route /list-invite/tok456
 open_link "shelvr-preview:///digest/d1?from=push"
 wait_for library_tab
-shot 09-retired-digest-opens-library
+shot 10-retired-digest-opens-library
 adb shell input keyevent KEYCODE_BACK
 wait_for map_tab
 log "back from the Library returns to the Map"
@@ -209,44 +262,27 @@ expect_route /item/before-callback
 log "a stray OAuth callback leaves the open screen in place"
 open_push "/trip-plan/abc"
 expect_route /trip-plan/abc
-shot 10-push-trip-plan
+shot 11-push-trip-plan
 open_push "/digest/d1"
 wait_for library_tab
 tap add_spots
 expect_route /add-spots
-shot 11-add-spots
+shot 12-add-spots
 adb shell input keyevent KEYCODE_BACK
 wait_for library_tab
 tap tab_toggle
 wait_for map_tab
 tap go_out
 expect_route /go-out
-shot 12-go-out
+shot 13-go-out
 adb shell am force-stop "$PKG"
 open_link "shelvr-preview:///item/cold"
 expect_route /item/cold 90
-shot 13-cold-start-link
+shot 14-cold-start-link
 open_link "shelvr-preview:///profile"
 wait_for live_query "$SIGNED_IN" 90
+same_account "after the link checks"
 
-if ((SOAK_MINUTES > 0)); then
-  log "6. token expiry while offline (${SOAK_MINUTES} minutes)"
-  airplane enable
-  wait_for connection "Connecting" 120
-  sleep $((SOAK_MINUTES * 60))
-  shot 14-offline-after-expiry
-  airplane disable
-  wait_for connection "Connected" 180
-  wait_for live_query "$SIGNED_IN" 120
-  fresh_subscription
-  log "after ${SOAK_MINUTES} minutes offline the subscription reads $ACCOUNT"
-  shot 15-after-offline-expiry
-  kill_app
-  launch
-  wait_for live_query "$SIGNED_IN" 90
-  log "process death after the expiry reads $(text account_id)"
-  shot 16-after-expiry-and-process-death
-fi
-
-adb logcat -d >"$OUT/logcat.txt" || true
+log "7. app logs"
+check_logs || fail "main-thread disk access in the session or its store (strictmode.txt)" failure-strictmode
 log "PASS"

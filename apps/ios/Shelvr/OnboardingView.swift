@@ -85,10 +85,8 @@ struct OnboardingForm: View {
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
   @State private var progress: OnboardingProgress
-  @Environment(\.colorScheme) private var scheme
   @Environment(\.dynamicTypeSize) private var type
-  @AppStorage("swift.appearance") private var appearance = "system"
-  private var palette: HomeChromePalette { HomeChromePalette(scheme, appearance: appearance) }
+  @Environment(\.palette) private var palette
   @State private var busy = false
   @State private var errorKey: String?
   @State private var paywall = false
@@ -142,9 +140,9 @@ struct OnboardingForm: View {
           } label: {
             Text(copy(progress.step == .ahaShare ? "common.share" : progress.step == .opener ? "opener.getStarted" :
               progress.step == .notifications ? "onboardingNotify.allow" : "common.continue"))
-              .font(.custom("Satoshi-Bold", size: 17, relativeTo: .headline))
-              .frame(maxWidth: .infinity, minHeight: progress.step == .opener ? 52 : 56).foregroundStyle(palette.background)
-              .background(palette.foreground, in: Capsule())
+              .font(.headline.bold())
+              .frame(maxWidth: .infinity, minHeight: progress.step == .opener ? 52 : 56).foregroundStyle(palette.onInk)
+              .background(palette.ink, in: Capsule())
           }
           .buttonStyle(FirstRunPillStyle())
           .disabled(busy || (progress.step == .goal && progress.goals.isEmpty) ||
@@ -154,7 +152,7 @@ struct OnboardingForm: View {
             Button { onSignIn(.existing) } label: {
               (Text(copy("onboarding.haveAccount") + " ").foregroundStyle(palette.muted)
                 + Text(copy("onboarding.signIn")).fontWeight(.bold).foregroundStyle(palette.foreground))
-                .font(.custom("Satoshi-Regular", size: 14, relativeTo: .subheadline))
+                .font(.subheadline)
                 .frame(maxWidth: .infinity, minHeight: 44)
             }.buttonStyle(.plain)
           }
@@ -281,7 +279,7 @@ struct OnboardingForm: View {
     case .cityEcho:
       if let reel {
         Text(copy(progress.city == nil ? "onboardingStatement.cityStart" : "onboardingStatement.cityPicked",
-          ["city": copy(reel.cityKey)])).font(.custom("Satoshi-Bold", size: 39, relativeTo: .largeTitle))
+          ["city": copy(reel.cityKey)])).font(.largeTitle.bold())
           .frame(minHeight: 280).accessibilityAddTraits(.isHeader)
       }
     case .ahaShare:
@@ -292,7 +290,7 @@ struct OnboardingForm: View {
         Text(copy("aha.coachShare"))
       }
     case .firstSave:
-      Text(copy("onboardingStatement.firstSave")).font(.custom("Satoshi-Bold", size: 39, relativeTo: .largeTitle))
+      Text(copy("onboardingStatement.firstSave")).font(.largeTitle.bold())
         .multilineTextAlignment(.center).frame(maxWidth: .infinity, minHeight: 300).accessibilityAddTraits(.isHeader)
     case .ahaSpots:
       if let reel {
@@ -300,7 +298,7 @@ struct OnboardingForm: View {
         sampleMap(reel)
         ForEach(Array(reel.places.enumerated()), id: \.offset) { i, place in
           HStack { Text(String(i+1)).font(.caption.bold()).padding(7).background(Color("AccentColor"), in: Circle()).foregroundStyle(Color.black)
-            Text(place.name).font(.custom("Satoshi-Bold", size: 16, relativeTo: .body))
+            Text(place.name).font(.body.bold())
           }
         }
         Text(copy("aha.fromReel", ["handle": reel.creator])).font(.footnote)
@@ -337,7 +335,7 @@ struct OnboardingForm: View {
     } else {
       VStack(alignment: .leading, spacing: 14) {
         Text(copy(kind == "together" ? reel.cityKey : trip ? "homePlaces.planTrip" : "homePlaces.planDate"))
-          .font(.custom("Satoshi-Bold", size: 21, relativeTo: .title2))
+          .font(.title2.bold())
         if kind == "together" { Label(copy("sharedLists.invite"), systemImage: "person.2") }
         ForEach(Array(reel.places.prefix(kind == "eat" ? 2 : reel.places.count).enumerated()), id: \.offset) { _, place in
           Label(place.name, systemImage: "mappin.circle.fill").font(.subheadline)
@@ -353,7 +351,7 @@ struct OnboardingForm: View {
     HStack(alignment: .top, spacing: 12) {
       FirstRunPicture(name: "first-run-icon", ext: "png").frame(width: 38, height: 38).clipShape(.rect(cornerRadius: 9))
       VStack(alignment: .leading, spacing: 4) {
-        Text(title).font(.custom("Satoshi-Bold", size: 16, relativeTo: .headline))
+        Text(title).font(.headline.bold())
         Text(message).font(.subheadline)
       }
     }.padding(16).frame(maxWidth: .infinity, alignment: .leading)
@@ -370,13 +368,13 @@ struct OnboardingForm: View {
   }
 
   private func title(_ key: String) -> some View {
-    Text(copy(key)).font(.custom("Satoshi-Bold", size: 30, relativeTo: .largeTitle))
+    Text(copy(key)).font(.largeTitle.bold())
       .tracking(-0.6).accessibilityAddTraits(.isHeader)
   }
 
   private func cityChoice(_ city: SampleReel, selected: Bool, action: @escaping () -> Void) -> some View {
     Button(action: action) {
-      Text(copy(city.cityKey)).font(.custom("Satoshi-Bold", size: 17, relativeTo: .headline))
+      Text(copy(city.cityKey)).font(.headline.bold())
         .foregroundStyle(.white).shadow(radius: 2).padding(12)
         .frame(maxWidth: .infinity, minHeight: type.isAccessibilitySize ? 116 : 100, alignment: .bottomLeading)
         .background {
@@ -400,7 +398,7 @@ struct OnboardingForm: View {
       HStack(spacing: 12) {
         if let emoji { Text(emoji).font(.title2).accessibilityHidden(true) }
         VStack(alignment: .leading, spacing: 3) {
-          Text(text).font(.custom("Satoshi-Bold", size: 17, relativeTo: .headline))
+          Text(text).font(.headline.bold())
           if let detail { Text(detail).font(.subheadline).foregroundStyle(palette.muted) }
         }
         Spacer()

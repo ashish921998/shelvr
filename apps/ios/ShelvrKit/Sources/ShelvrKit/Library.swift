@@ -3,7 +3,17 @@ import Combine
 import ConvexMobile
 import Foundation
 
-public struct LibrarySave: Decodable, Identifiable, Sendable {
+public protocol HasCover {
+  var imageUrl: String? { get }
+  var heroImageUrl: String? { get }
+}
+
+extension HasCover {
+  public var coverSource: String? { imageUrl ?? heroImageUrl }
+  public var coverURL: URL? { coverSource.flatMap(URL.init(string:)) }
+}
+
+public struct LibrarySave: Decodable, Identifiable, Sendable, HasCover {
   public let _id: String
   public let _creationTime: Double
   public let fixtureKey: String?
@@ -81,6 +91,44 @@ public enum LibrarySearchState: Sendable {
   }
 }
 
+extension LibrarySave {
+  public static func placeholder(title: String, city: String) -> Self {
+    let row: [String: Any] = ["_id": "placeholder", "_creationTime": 0, "title": title, "cities": [city], "status": "ready"]
+    return try! JSONDecoder().decode(Self.self, from: JSONSerialization.data(withJSONObject: row))
+  }
+
+  public var sourceURL: URL? {
+    guard let raw = url, let url = URL(string: raw),
+      ["http", "https"].contains(url.scheme?.lowercased() ?? ""), url.host != nil else { return nil }
+    return url
+  }
+
+  public static func inCity(_ saves: [Self], _ city: String?) -> [Self] {
+    guard let city else { return saves }
+    return saves.filter { $0.inCity(city) }
+  }
+
+  public static func ranked(_ saves: [Self], for query: String) -> [Self] {
+    let key = searchKey(query)
+    guard !key.isEmpty else { return saves }
+    func tier(_ save: Self) -> Int {
+      let title = searchKey(save.title ?? "")
+      return title == key ? 0 : title.hasPrefix(key) ? 1 : 2
+    }
+    return saves.enumerated().sorted { (tier($0.element), $0.offset) < (tier($1.element), $1.offset) }.map(\.element)
+  }
+
+  public func inCity(_ city: String) -> Bool {
+    let key = PassportSection.cityKey(city)
+    return cities?.contains { PassportSection.cityKey($0) == key } == true
+  }
+
+  private static func searchKey(_ text: String) -> String {
+    text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+      .split(whereSeparator: \.isWhitespace).joined(separator: " ")
+  }
+}
+
 extension LibraryCity {
   public static func coverName(_ city: String) -> String {
     let name = city.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "en_US_POSIX"))
@@ -101,16 +149,20 @@ extension LibraryCity {
 
 extension Backend {
   public func searchLibrary(_ query: String) -> some AsyncSequence<[LibrarySave], any Error> {
-    client.subscribe(to: "items:searchItems", with: ["query": query], yielding: [LibrarySave].self).values
+    self.query("items:searchItems", with: ["query": query], as: [LibrarySave].self)
   }
 
   public func libraryPage(after cursor: String?) -> some AsyncSequence<LibraryPage, any Error> {
     let options: [String: ConvexEncodable?] = ["numItems": 40.0, "cursor": cursor]
-    return client.subscribe(to: "items:listItemsPage", with: ["paginationOpts": options], yielding: LibraryPage.self).values
+    return query("items:listItemsPage", with: ["paginationOpts": options], as: LibraryPage.self)
+  }
+
+  public func libraryCities() -> some AsyncSequence<[LibraryCity], any Error> {
+    query("items:listCities", as: [LibraryCity].self)
   }
 
   public func librarySave(id: String) -> some AsyncSequence<LibrarySave?, any Error> {
-    client.subscribe(to: "items:getItem", with: ["id": id], yielding: LibrarySave?.self).values
+    query("items:getItem", with: ["id": id], as: LibrarySave?.self)
   }
 }
 

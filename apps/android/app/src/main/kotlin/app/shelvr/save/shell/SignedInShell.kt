@@ -40,14 +40,12 @@ private sealed interface ShellKey {
 }
 
 @Composable
-fun SignedInShell(session: SessionViewModel, shell: ShellViewModel) {
+fun SignedInShell(session: SessionViewModel, shell: ShellViewModel, account: String) {
     val state by shell.state.collectAsStateWithLifecycle()
     val pending by shell.pending.collectAsStateWithLifecycle()
-    val account by session.userId.collectAsStateWithLifecycle()
 
     LaunchedEffect(account, pending) {
-        val owner = account ?: return@LaunchedEffect
-        shell.claim(owner)
+        shell.claim(account)
         if (pending != null) shell.takePending()
     }
 
@@ -65,7 +63,7 @@ fun SignedInShell(session: SessionViewModel, shell: ShellViewModel) {
         entryProvider = { key ->
             when (key) {
                 ShellKey.Home -> NavEntry<ShellKey>(key) { Home(state, shell) }
-                is ShellKey.Screen -> NavEntry<ShellKey>(key) { Destination(key.link, session, shell) }
+                is ShellKey.Screen -> NavEntry<ShellKey>(key) { Destination(key.link, session, shell, account) }
             }
         },
     )

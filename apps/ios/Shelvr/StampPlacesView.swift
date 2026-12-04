@@ -7,6 +7,7 @@ struct StampPlacesView: View {
   let finished: (String) -> Void
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
+  @Environment(\.palette) private var palette
   @State private var inspect: String?
   @State private var card: MKMapItem?
   @State private var lookupFailed = false
@@ -70,7 +71,7 @@ struct StampPlacesView: View {
                 let count = try await backend.stampBefore(chosen)
                 finished(copy("passport.momentBulk", count: count))
               }
-            }.disabled(chosen.isEmpty || operation.busy).buttonStyle(.borderedProminent).padding()
+            }.disabled(chosen.isEmpty || operation.busy).inkButton(palette).padding()
           }
         }
       }
