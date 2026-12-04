@@ -175,8 +175,8 @@ private final class RowBackgroundView: UIView {
     var view = superview
     while let current = view, !(current is UICollectionViewCell) { view = current.superview }
     cell = view as? UICollectionViewCell
-    observations = [cell?.observe(\.isHighlighted) { [weak self] _, _ in self?.refresh() },
-                    cell?.observe(\.isSelected) { [weak self] _, _ in self?.refresh() }].compactMap { $0 }
+    observations = [cell?.observe(\.isHighlighted) { [weak self] _, _ in MainActor.assumeIsolated { self?.refresh() } },
+                    cell?.observe(\.isSelected) { [weak self] _, _ in MainActor.assumeIsolated { self?.refresh() } }].compactMap { $0 }
     refresh()
   }
 
