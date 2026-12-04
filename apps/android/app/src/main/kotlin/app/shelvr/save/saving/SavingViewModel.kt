@@ -13,6 +13,7 @@ import app.shelvr.kit.saving.ShareInboxException
 import app.shelvr.kit.saving.ShareInboxProcessor
 import app.shelvr.save.ShelvrApplication
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,6 +21,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class SavingViewModel(application: Application, private val saved: SavedStateHandle) : AndroidViewModel(application) {
     sealed interface PasteState {
@@ -63,9 +65,9 @@ class SavingViewModel(application: Application, private val saved: SavedStateHan
                         lastOwner = id
                         _failure.value = null
                     }
-                    runCatching { processor.updateOwner() }
+                    withContext(Dispatchers.IO) { runCatching { processor.updateOwner() } }
                 }
-                if (state is Backend.State.SignedOut) runCatching { inbox.prune(null) }
+                if (state is Backend.State.SignedOut) withContext(Dispatchers.IO) { runCatching { inbox.prune(null) } }
                 drain()
             }
         }
@@ -88,15 +90,20 @@ class SavingViewModel(application: Application, private val saved: SavedStateHan
 
     fun discard(share: PendingShare) {
         _failure.value = null
-        runCatching { share.discard() }
-        drain()
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { runCatching { share.discard() } }
+            drain()
+        }
     }
 
     fun copyNote(share: PendingShare, copy: (String) -> Boolean) {
         val owner = signedInUser ?: return
-        if (runCatching { share.copyAndRemoveNote(owner, copy) }.getOrDefault(false)) {
-            _failure.value = null
-            drain()
+        viewModelScope.launch {
+            val copied = withContext(Dispatchers.IO) { runCatching { share.copyAndRemoveNote(owner, copy) }.getOrDefault(false) }
+            if (copied) {
+                _failure.value = null
+                drain()
+            }
         }
     }
 
@@ -117,7 +124,9 @@ class SavingViewModel(application: Application, private val saved: SavedStateHan
     }
 
     private suspend fun drainOnce(owner: String): ShareInboxProcessor.Failure? = try {
-        processor.drain(owner) { if (it is ShareInboxProcessor.Event.Saved) _savedShares.tryEmit(it.count) }
+        withContext(Dispatchers.IO) {
+            processor.drain(owner) { if (it is ShareInboxProcessor.Event.Saved) _savedShares.tryEmit(it.count) }
+        }
     } catch (error: CancellationException) {
         throw error
     } catch (_: ShareInboxException.OwnerChanged) {
@@ -141,7 +150,7 @@ class SavingViewModel(application: Application, private val saved: SavedStateHan
         viewModelScope.launch {
             val checkpoint = { if (signedInUser != owner) throw CancellationException() }
             _paste.value = try {
-                saver.saveLink(link.url, link.operationId, SaveSource.MANUAL_LINK, checkpoint)
+                withContext(Dispatchers.IO) { saver.saveLink(link.url, link.operationId, SaveSource.MANUAL_LINK, checkpoint) }
                 saved.remove<String>(PENDING_URL)
                 saved.remove<String>(PENDING_OPERATION)
                 PasteState.Saved
