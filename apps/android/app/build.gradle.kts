@@ -27,7 +27,7 @@ android {
             buildConfigField("String", "SHELVR_VARIANT", "\"development\"")
             buildConfigField("String", "CONVEX_URL", "\"https://amicable-antelope-639.convex.cloud\"")
             val webUrl = providers.gradleProperty("SHELVR_WEB_URL").orElse(providers.environmentVariable("SHELVR_WEB_URL")).getOrElse("")
-            buildConfigField("String", "SHELVR_WEB_URL", "\"$webUrl\"")
+            buildConfigField("String", "SHELVR_WEB_URL", "\"${webUrl.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
             manifestPlaceholders["oauthScheme"] = "shelvr-preview"
             resValue("string", "app_name", "Shelvr Preview")
         }
