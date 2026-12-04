@@ -61,5 +61,6 @@ class PlanRoutesTest {
         assertNull(fragment.value("listId"))
         assertEquals("a", link("/new-trip?listId=a#x").value("listId"))
         assertNull(PlanLink.parse("//evil.example/new-trip"))
+        assertNull(PlanLink.parse("/city/100%"))
     }
 }

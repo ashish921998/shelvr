@@ -25,6 +25,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -53,6 +54,7 @@ import dev.convex.android.WebSocketState
 fun ShelvrRoot(session: SessionViewModel, openBrowser: (String) -> Boolean) {
     val state by session.state.collectAsStateWithLifecycle()
     var cities by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(state) { if (state == Backend.State.SignedOut) cities = false }
     Surface(
         modifier = Modifier.fillMaxSize().semantics { testTagsAsResourceId = true },
         color = MaterialTheme.colorScheme.background,

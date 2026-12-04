@@ -14,5 +14,6 @@ object PlanFailure {
         return code?.isString == true && code.content == "pro_required"
     }
 
-    fun voteUrl(token: String): String = "$WEB_ORIGIN/p/" + PlanLink.encode(token)
+    fun voteUrl(token: String, origin: String? = null): String =
+        (origin?.trimEnd('/')?.takeIf { it.isNotEmpty() } ?: WEB_ORIGIN) + "/p/" + PlanLink.encode(token)
 }

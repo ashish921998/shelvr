@@ -103,6 +103,7 @@ data class CityTrip(
     )
 }
 
+@Serializable
 data class DateWalk(
     val evening: Evening,
     val firstLocked: Boolean = false,

@@ -67,8 +67,12 @@ fun TripScreen(id: String, sharedOnly: Boolean, navigator: CityNavigator) {
     var menu by remember { mutableStateOf(false) }
     val editFailed = stringResource(R.string.trip_edit_failed)
     val undoLabel = stringResource(R.string.city_undo)
+    val retrySoon = stringResource(R.string.city_retry_soon)
     fun change(work: suspend () -> Unit) {
-        if (busy) return
+        if (busy) {
+            scope.launch { snackbar.showSnackbar(retrySoon) }
+            return
+        }
         busy = true
         undoJob?.cancel()
         scope.launch {

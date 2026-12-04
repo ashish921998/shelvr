@@ -83,7 +83,11 @@ class CityPlaceTest {
 
     @Test
     fun convexNumbersDecodeIntoWholeCounts() {
-        val votes = decode<CityVotes>("""{"token":"t","voters":2.0,"expiresAt":1.5e12,"places":[]}""")
+        val votes = decode<CityVotes>(
+            """{"token":"t","voters":2.0,"expiresAt":1.5e12,"places":[{"key":"k","name":"Cafe","itemId":"a","picks":3.0,"passes":1.0}]}""",
+        )
         assertEquals(2, votes.voters)
+        assertEquals(3, votes.places.single().picks)
+        assertEquals(1, votes.places.single().passes)
     }
 }

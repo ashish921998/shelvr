@@ -14,12 +14,14 @@ data class PlanLink(val path: List<String>, val query: List<Pair<String, String?
             val target = link.substringBefore('#')
             val pathPart = target.substringBefore('?')
             val queryPart = target.substringAfter('?', "")
-            val path = pathPart.split('/').filter { it.isNotEmpty() }.map(::decode)
-            val query = if (queryPart.isEmpty()) emptyList() else queryPart.split('&').map { item ->
-                val equals = item.indexOf('=')
-                if (equals < 0) decode(item) to null else decode(item.substring(0, equals)) to decode(item.substring(equals + 1))
-            }
-            return PlanLink(path, query)
+            return runCatching {
+                val path = pathPart.split('/').filter { it.isNotEmpty() }.map(::decode)
+                val query = if (queryPart.isEmpty()) emptyList() else queryPart.split('&').map { item ->
+                    val equals = item.indexOf('=')
+                    if (equals < 0) decode(item) to null else decode(item.substring(0, equals)) to decode(item.substring(equals + 1))
+                }
+                PlanLink(path, query)
+            }.getOrNull()
         }
 
         fun encode(value: String): String = buildString {

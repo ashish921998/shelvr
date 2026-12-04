@@ -122,7 +122,7 @@ fun AddStopScreen(tripId: String, initialDay: Int, navigator: CityNavigator) {
                         placeholder = { Text(stringResource(R.string.trip_search_placeholder, loadedTrip.city)) },
                     )
                 }
-                items(currentSaves.filter { query.isEmpty() || it.name.contains(query, ignoreCase = true) }) { place ->
+                items(currentSaves.filter { query.isBlank() || it.name.contains(query.trim(), ignoreCase = true) }) { place ->
                     ListItem(
                         leadingContent = { Icon(Icons.Filled.Star, null, tint = MaterialTheme.colorScheme.primary) },
                         modifier = Modifier.clickable(enabled = !busy) { add(TripPlaceChoice.Saved(place)) },

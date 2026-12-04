@@ -18,5 +18,8 @@ class PlanFailureTest {
     @Test
     fun voteLinksOpenTheWebVotePage() {
         assertEquals("https://tryshelvr.app/p/abc_123", PlanFailure.voteUrl("abc_123"))
+        assertEquals("https://tryshelvr.app/p/a%20b%2Fc", PlanFailure.voteUrl("a b/c"))
+        assertEquals("http://localhost:3000/p/t", PlanFailure.voteUrl("t", "http://localhost:3000/"))
+        assertEquals("https://tryshelvr.app/p/t", PlanFailure.voteUrl("t", ""))
     }
 }

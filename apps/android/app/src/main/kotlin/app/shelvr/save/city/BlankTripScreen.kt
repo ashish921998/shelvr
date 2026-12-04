@@ -4,8 +4,8 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
-import android.os.Build
 import android.net.Uri
+import android.os.Build
 import android.util.Base64
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -39,10 +39,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -104,7 +104,8 @@ fun BlankTripScreen(initialCity: String, navigator: CityNavigator) {
     var end by rememberSaveable { mutableStateOf(LocalDate.now().plusDays(6).toString()) }
     var days by rememberSaveable { mutableIntStateOf(5) }
     var stayStage by rememberSaveable { mutableStateOf(false) }
-    var cover by remember { mutableStateOf<ByteArray?>(null) }
+    var cover by rememberSaveable { mutableStateOf<ByteArray?>(null) }
+    var coverLoading by remember { mutableStateOf(false) }
     var choosing by remember { mutableStateOf(false) }
     var pickingStart by remember { mutableStateOf(false) }
     var pickingEnd by remember { mutableStateOf(false) }
@@ -119,11 +120,16 @@ fun BlankTripScreen(initialCity: String, navigator: CityNavigator) {
     val valid = name.isNotBlank() && name.length <= BlankTrip.NAME_LIMIT && countries.isNotEmpty() && count in 1..BlankTrip.MAX_DAYS
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
+        coverLoading = true
         scope.launch {
-            val data = withContext(Dispatchers.IO) { coverData(context, uri) }
-            if (data == null) message = coverFailed else {
-                cover = data
-                message = null
+            try {
+                val data = withContext(Dispatchers.IO) { coverData(context, uri) }
+                if (data == null) message = coverFailed else {
+                    cover = data
+                    message = null
+                }
+            } finally {
+                coverLoading = false
             }
         }
     }
@@ -209,7 +215,7 @@ fun BlankTripScreen(initialCity: String, navigator: CityNavigator) {
                 }
             }
             item {
-                PrimaryButton(stringResource(R.string.trip_start), { message = null; stayStage = true }, Modifier.testTag("trip_setup_start"), enabled = valid)
+                PrimaryButton(stringResource(R.string.trip_start), { message = null; stayStage = true }, Modifier.testTag("trip_setup_start"), enabled = valid && !coverLoading)
             }
             item {
                 TextButton(onClick = { navigator.openLink(BlankTrip.generationLink(city), replacing = true) }, modifier = Modifier.fillMaxWidth()) {

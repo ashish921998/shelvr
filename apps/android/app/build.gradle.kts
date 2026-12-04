@@ -26,6 +26,8 @@ android {
             applicationIdSuffix = ".preview"
             buildConfigField("String", "SHELVR_VARIANT", "\"development\"")
             buildConfigField("String", "CONVEX_URL", "\"https://amicable-antelope-639.convex.cloud\"")
+            val webUrl = providers.gradleProperty("SHELVR_WEB_URL").orElse(providers.environmentVariable("SHELVR_WEB_URL")).getOrElse("")
+            buildConfigField("String", "SHELVR_WEB_URL", "\"$webUrl\"")
             manifestPlaceholders["oauthScheme"] = "shelvr-preview"
             resValue("string", "app_name", "Shelvr Preview")
         }
@@ -34,6 +36,7 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             buildConfigField("String", "SHELVR_VARIANT", "\"production\"")
             buildConfigField("String", "CONVEX_URL", "\"https://amiable-setter-120.convex.cloud\"")
+            buildConfigField("String", "SHELVR_WEB_URL", "\"\"")
             manifestPlaceholders["oauthScheme"] = "shelvr"
             resValue("string", "app_name", "Shelvr")
         }

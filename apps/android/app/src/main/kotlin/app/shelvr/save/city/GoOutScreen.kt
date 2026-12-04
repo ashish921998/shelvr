@@ -25,6 +25,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -38,6 +39,7 @@ import app.shelvr.kit.city.CitySave
 import app.shelvr.kit.city.GoOutPlace
 import app.shelvr.save.R
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 
 @Serializable
 private data class GoOutList(val places: List<GoOutPlace>)
@@ -103,7 +105,7 @@ private fun SpotPicker(city: String, listId: String?) {
     val needsSaves = listId == null && city.isNotEmpty()
     val saves by if (needsSaves) backend.collect<List<CitySave>>(CityCalls.citySaves(city), city to attempt) else remember { mutableStateOf(Loaded.Ready(emptyList())) }
     var kind by rememberSaveable { mutableStateOf<String?>(null) }
-    var current by remember { mutableStateOf<GoOutPlace?>(null) }
+    var current by rememberSaveable(stateSaver = goOutSaver) { mutableStateOf<GoOutPlace?>(null) }
     val all = mapped.value
     val citySaves = saves.value
     val places = when {
@@ -171,3 +173,7 @@ private fun kindLabel(kind: String) = when (kind) {
     else -> R.string.kind_shopping
 }
 
+private val goOutSaver = Saver<GoOutPlace?, String>(
+    save = { Json.encodeToString(it) },
+    restore = { Json.decodeFromString<GoOutPlace?>(it) },
+)

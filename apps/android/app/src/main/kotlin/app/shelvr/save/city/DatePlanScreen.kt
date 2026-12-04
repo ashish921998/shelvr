@@ -31,6 +31,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -46,20 +48,31 @@ import app.shelvr.kit.city.EveningStop
 import app.shelvr.save.R
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 
+@Serializable
 private sealed interface DateState {
+    @Serializable
     data class Picking(val failed: Boolean = false, val proRequired: Boolean = false) : DateState
 
+    @Serializable
     data object Planning : DateState
 
+    @Serializable
     data class Planned(val date: CityDate, val walk: DateWalk?, val firstLocked: Boolean) : DateState
 }
+
+private val dateSaver = Saver<DateState, String>(
+    save = { Json.encodeToString<DateState>(if (it == DateState.Planning) DateState.Picking() else it) },
+    restore = { Json.decodeFromString<DateState>(it) },
+)
 
 @Composable
 fun DatePlanScreen(city: String, listId: String?, navigator: CityNavigator) {
     val backend = rememberCityBackend()
     val scope = rememberCoroutineScope()
-    var state by remember { mutableStateOf<DateState>(DateState.Picking()) }
+    var state by rememberSaveable(stateSaver = dateSaver) { mutableStateOf<DateState>(DateState.Picking()) }
     var picking by remember { mutableStateOf(false) }
     fun generate(kind: String, firstSpot: DateStart? = null) {
         if (state == DateState.Planning) return
