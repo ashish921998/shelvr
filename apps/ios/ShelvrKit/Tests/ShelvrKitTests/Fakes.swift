@@ -56,6 +56,7 @@ func eventually(_ condition: () -> Bool) async throws {
 final class FakeTransport: AuthTransport {
   enum Reply: Sendable {
     case respond(SignInResponse)
+    case held(SignInResponse, until: Gate)
     case fail
   }
 
@@ -90,6 +91,9 @@ final class FakeTransport: AuthTransport {
     await gate?.wait()
     switch reply {
     case let .respond(response): return response
+    case let .held(response, gate):
+      await gate.wait()
+      return response
     case .fail: throw Offline()
     }
   }
