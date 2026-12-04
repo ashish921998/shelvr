@@ -28,17 +28,12 @@ struct CityVotesView<Leading: View>: View {
   @Environment(PlanAccess.self) private var access
   @Environment(\.copy) private var copy
   @State private var votes: CityVotes?
-  @State private var selection = Set<CityPlace>()
-  @State private var share: URL?
   @State private var loaded = false
-  @State private var busy = false
   @State private var failed = false
   @State private var attempt = 0
-  @State private var presenting = false
-  @State private var message = ""
+  @State private var asking: VoteAsk?
   @State private var seen = false
   @State private var askGate = SocialOperation(placement: "plan_vote")
-  @State private var linkGate = SocialOperation(placement: "plan_vote")
 
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
@@ -54,10 +49,7 @@ struct CityVotesView<Leading: View>: View {
             let existing = openLink
             Analytics.capture("plan_ask_opened", ["has_link": existing != nil])
             let mapped = pins.filter { existing?.match($0, among: pins) != nil }
-            selection = Set((mapped.isEmpty ? pins : mapped).prefix(5))
-            share = nil
-            message = ""
-            presenting = true
+            asking = VoteAsk(picks: Set((mapped.isEmpty ? pins : mapped).prefix(5)))
           } label: {
             CityActionLabel(title: copy("plan.ask"), symbol: "person.2.fill", palette: palette)
           }
@@ -89,36 +81,8 @@ struct CityVotesView<Leading: View>: View {
       }
     }
     .socialOperation(askGate, failure: copy("plan.askFailedTitle"), close: copy("common.close"))
-    .sheet(isPresented: $presenting) {
-      NavigationStack {
-        PaletteForm {
-          Section {
-            ForEach(pins) { pin in
-              Toggle(pin.name, isOn: Binding(
-                get: { selection.contains(pin) },
-                set: { on in
-                  if on && selection.count < 5 { selection.insert(pin) }
-                  if !on { selection.remove(pin) }
-                  share = nil
-                }))
-                .disabled(!selection.contains(pin) && selection.count >= 5)
-            }
-          } footer: { Text(copy("plan.askBody", ["limit": "5"])) }
-          if let link = openLink, !link.sameSelection(chosen, among: pins) { Text(copy("plan.newLinkHint")) }
-          if let share {
-            ShareLink(item: share) { Label(copy("plan.shareLink"), systemImage: "square.and.arrow.up") }
-          } else {
-            Button(copy("plan.askSend")) { linkGate.run { try await prepare() } }
-              .disabled(chosen.isEmpty || linkGate.busy)
-          }
-          if !message.isEmpty { Text(message) }
-        }.disabled(busy)
-        .sheetTitle(copy("plan.ask"))
-        .toolbar { Button(copy("common.done")) { presenting = false } }
-        .interactiveDismissDisabled(busy)
-      }
-      .socialOperation(linkGate, failure: copy("plan.askFailedTitle"), close: copy("common.close"))
-      .paletteSheet()
+    .sheet(item: $asking) { ask in
+      AskVotesSheet(city: city, pins: pins, openLink: openLink, picks: ask.picks).paletteSheet()
     }
     .task(id: attempt) {
       failed = false
@@ -132,6 +96,64 @@ struct CityVotesView<Leading: View>: View {
   }
 
   private var openLink: CityVotes? { votes.flatMap { $0.isOpen(at: .now) ? $0 : nil } }
+}
+
+private struct VoteAsk: Identifiable {
+  let id = UUID()
+  let picks: Set<CityPlace>
+}
+
+private struct AskVotesSheet: View {
+  let city: String
+  let pins: [CityPlace]
+  let openLink: CityVotes?
+  @Environment(Backend.self) private var backend
+  @Environment(\.copy) private var copy
+  @Environment(\.dismiss) private var dismiss
+  @State private var selection: Set<CityPlace>
+  @State private var share: URL?
+  @State private var busy = false
+  @State private var message = ""
+  @State private var linkGate = SocialOperation(placement: "plan_vote")
+
+  init(city: String, pins: [CityPlace], openLink: CityVotes?, picks: Set<CityPlace>) {
+    self.city = city
+    self.pins = pins
+    self.openLink = openLink
+    _selection = State(initialValue: picks)
+  }
+
+  var body: some View {
+    NavigationStack {
+      PaletteForm {
+        Section {
+          ForEach(pins) { pin in
+            Toggle(pin.name, isOn: Binding(
+              get: { selection.contains(pin) },
+              set: { on in
+                if on && selection.count < 5 { selection.insert(pin) }
+                if !on { selection.remove(pin) }
+                share = nil
+              }))
+              .disabled(!selection.contains(pin) && selection.count >= 5)
+          }
+        } footer: { Text(copy("plan.askBody", ["limit": "5"])) }
+        if let link = openLink, !link.sameSelection(chosen, among: pins) { Text(copy("plan.newLinkHint")) }
+        if let share {
+          ShareLink(item: share) { Label(copy("plan.shareLink"), systemImage: "square.and.arrow.up") }
+        } else {
+          Button(copy("plan.askSend")) { linkGate.run { try await prepare() } }
+            .disabled(chosen.isEmpty || linkGate.busy)
+        }
+        if !message.isEmpty { Text(message) }
+      }.disabled(busy)
+      .sheetTitle(copy("plan.ask"))
+      .toolbar { Button(copy("common.done")) { dismiss() } }
+      .interactiveDismissDisabled(busy)
+    }
+    .socialOperation(linkGate, failure: copy("plan.askFailedTitle"), close: copy("common.close"))
+  }
+
   private var chosen: [CityPlace] { pins.filter(selection.contains) }
 
   private func prepare() async throws {
