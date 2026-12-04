@@ -5,9 +5,10 @@ The Kotlin app that replaces the Expo client on Android, one milestone at a time
 `apps/ios`, not the Expo code.
 
 - `kit` is plain Kotlin on the JVM, with no Android dependency: `AppEnvironment`, the Convex Auth
-  session (`auth/`), the OAuth callback flow and `Backend`, which owns the signed-in state.
+  session (`auth/`), the OAuth callback flow, `Backend`, which owns the signed-in state, and the
+  map rules (`map/`: Discover boxes, filters, pin emoji, visits, hours, pin density).
   `./gradlew :kit:test` runs it without an emulator. Its tests can read the shared fixtures in
-  `apps/ios/TestData`.
+  `apps/ios/TestData` and the ShelvrKit map fixtures.
 - `app` is Jetpack Compose and Material 3, plus the Android adapters: the Keystore store, the
   Custom Tab and the Convex client (`dev.convex:android-convexmobile`).
 
@@ -38,6 +39,11 @@ You need JDK 21 and the Android SDK.
 
 4. Point Gradle at the SDK, with `ANDROID_HOME` or a gitignored `local.properties` holding
    `sdk.dir=/path/to/sdk`.
+5. For map tiles and pins, give the build the Google Maps key the Expo build uses
+   (`GOOGLE_MAPS_API_KEY` in EAS): a `GOOGLE_MAPS_API_KEY` environment variable, or a
+   `GOOGLE_MAPS_API_KEY=...` line in `local.properties`. Never commit it. Without it the app
+   builds and the map screen opens, but Google draws no map. CI reads the
+   `GOOGLE_MAPS_API_KEY` repository secret.
 
 ## Build and test
 
@@ -68,3 +74,7 @@ reconnecting. CI (`.github/workflows/android.yml`) runs the short checks on ever
 that touches this folder or `apps/ios/TestData`, and the soak when the pull request has the
 `android-soak` label. The screenshots are the run's `emulator-checks` and `emulator-soak`
 artifacts.
+
+`tools/map-checks.sh` runs after them in CI: it opens the map from the signed-in screen, waits for
+the saved and Discover feeds, zooms in, taps a category chip and goes back, with a screenshot at
+each step.

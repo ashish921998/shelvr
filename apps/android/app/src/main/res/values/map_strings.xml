@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="map_open">Map</string>
+    <string name="map_kind_food">Food</string>
+    <string name="map_kind_coffee">Coffee</string>
+    <string name="map_kind_dessert">Desserts</string>
+    <string name="map_kind_drinks">Drinks</string>
+    <string name="map_kind_date_night">Date night</string>
+    <string name="map_kind_activities">Things to do</string>
+    <string name="map_kind_shopping">Shopping</string>
+    <string name="map_kind_stay">Stays</string>
+    <string name="map_discover_zoom_hint">Zoom in to see more suggestions.</string>
+    <string name="map_empty_title">No places on your map yet</string>
+    <string name="map_empty_body">Share a reel or TikTok that names places, and they show up here.</string>
+    <string name="map_filters">Filter places</string>
+    <string name="map_filter_all">All</string>
+    <string name="map_visit_status">Visit status</string>
+    <string name="map_clear_category_filters">Clear</string>
+    <string name="map_closed_today">Closed today</string>
+    <string name="map_open_all_day">Open 24 hours</string>
+    <string name="map_hours_today">Today %1$s</string>
+    <string name="map_show_all_cities">Show all your cities</string>
+    <string name="map_want_to_go">Want to go</string>
+    <string name="map_went">Went</string>
+    <string name="map_open_in_maps">Open in Maps</string>
+    <string name="map_retry">Retry</string>
+    <string name="map_close">Close</string>
+    <string name="map_unavailable">Unavailable</string>
+    <string name="map_saved">Saved</string>
+    <string name="map_suggested">Suggested</string>
+    <plurals name="map_places_count">
+        <item quantity="one">%1$s place</item>
+        <item quantity="other">%1$s places</item>
+    </plurals>
+</resources>

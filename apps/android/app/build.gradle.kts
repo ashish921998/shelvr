@@ -1,8 +1,15 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
 }
+
+val mapsApiKey: String = providers.environmentVariable("GOOGLE_MAPS_API_KEY").orNull
+    ?: rootProject.file("local.properties").takeIf { it.isFile }
+        ?.let { file -> Properties().apply { file.inputStream().use(::load) }.getProperty("GOOGLE_MAPS_API_KEY") }
+    ?: ""
 
 android {
     namespace = "app.shelvr.save"
@@ -17,6 +24,7 @@ android {
         versionCode = 1
         versionName = "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        manifestPlaceholders["mapsApiKey"] = mapsApiKey
     }
 
     buildTypes {
@@ -70,6 +78,8 @@ dependencies {
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.lifecycle.process)
     implementation(libs.browser)
+    implementation(libs.maps.compose)
+    implementation(libs.maps.compose.utils)
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)

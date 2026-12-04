@@ -1,5 +1,6 @@
 package app.shelvr.save
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,6 +27,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -41,6 +45,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.shelvr.kit.Backend
+import app.shelvr.save.map.MapScreen
+import app.shelvr.save.map.OpenMapButton
 import dev.convex.android.WebSocketState
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -167,6 +173,13 @@ private fun SignedInScreen(session: SessionViewModel) {
     val live by session.liveAccount.collectAsStateWithLifecycle()
     val connection by session.connection.collectAsStateWithLifecycle()
     val busy by session.busy.collectAsStateWithLifecycle()
+    var showMap by rememberSaveable { mutableStateOf(false) }
+    val account = userId
+    if (showMap && account != null) {
+        BackHandler { showMap = false }
+        MapScreen(account)
+        return
+    }
     Column(
         Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 24.dp, vertical = 16.dp).testTag("signed_in"),
     ) {
@@ -200,6 +213,8 @@ private fun SignedInScreen(session: SessionViewModel) {
             )
         }
         Spacer(Modifier.weight(1f))
+        OpenMapButton(onClick = { showMap = true })
+        Spacer(Modifier.padding(5.dp))
         OutlinedButton(
             onClick = session::signOut,
             enabled = !busy,
