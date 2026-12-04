@@ -21,6 +21,9 @@ data class TrialNotification(val kind: Kind, val date: Instant) {
     }
 
     companion object {
+        fun mayDeliver(storedOwner: String?, alarmOwner: String?, signedIn: String): Boolean =
+            storedOwner == signedIn && alarmOwner == signedIn
+
         fun shouldArmPrimer(previousAccount: String?, previousStatus: String?, account: String, status: String?): Boolean =
             status == "trialing" && (previousAccount != account || previousStatus != "trialing")
 

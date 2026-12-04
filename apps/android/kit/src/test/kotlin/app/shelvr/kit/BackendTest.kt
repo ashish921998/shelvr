@@ -16,6 +16,7 @@ import app.shelvr.kit.auth.tokens
 import java.net.URI
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
@@ -183,6 +184,39 @@ class BackendTest {
         assertEquals(Backend.State.SignedOut, backend.state.value)
         assertNull(vault.tokens)
         assertEquals(1, connection.logouts)
+    }
+
+    @Test
+    fun aSignOutThatHasNotPublishedYetAlreadyRefusesWorkForTheAccount() = runTest {
+        vault.tokens = tokens("a")
+        val (backend, connection) = backend(FakeTransport(respond(tokens("b"))))
+        backend.start()
+        assertEquals("userb", backend.whileSignedIn { it })
+        connection.logoutGate = CompletableDeferred()
+        val signingOut = launch { backend.signOut() }
+        runCurrent()
+        assertEquals(Backend.State.SignedIn("userb"), backend.state.value)
+        assertNull(backend.whileSignedIn { fail() })
+        connection.logoutGate?.complete(Unit)
+        signingOut.join()
+        assertEquals(Backend.State.SignedOut, backend.state.value)
+    }
+
+    @Test
+    fun workForTheAccountFinishesBeforeASignOutCanStart() = runTest {
+        vault.tokens = tokens("a")
+        val (backend) = backend(FakeTransport(respond(tokens("b"))))
+        backend.start()
+        val order = mutableListOf<String>()
+        val delivering = async { backend.whileSignedIn { order += "delivered" } }
+        val signingOut = launch {
+            backend.signOut()
+            order += "signed out"
+        }
+        delivering.await()
+        signingOut.join()
+        assertEquals(listOf("delivered", "signed out"), order)
+        assertNull(backend.whileSignedIn { fail() })
     }
 
     @Test

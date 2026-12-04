@@ -12,6 +12,15 @@ import org.junit.Test
 
 class TrialNotificationsTest {
     @Test
+    fun aReminderIsDeliveredOnlyToTheAccountThatScheduledItWhileItIsSignedIn() {
+        assertTrue(TrialNotification.mayDeliver("a", "a", "a"))
+        assertFalse(TrialNotification.mayDeliver("a", "a", "b"))
+        assertFalse(TrialNotification.mayDeliver("b", "a", "b"))
+        assertFalse(TrialNotification.mayDeliver("a", "b", "b"))
+        assertFalse(TrialNotification.mayDeliver(null, null, "a"))
+    }
+
+    @Test
     fun reminderPreferencesAffectEngagementButKeepBillingWarnings() {
         val zone = ZoneId.of("America/Los_Angeles")
         val end = ZonedDateTime.of(2026, 11, 3, 18, 0, 0, 0, zone).toInstant()

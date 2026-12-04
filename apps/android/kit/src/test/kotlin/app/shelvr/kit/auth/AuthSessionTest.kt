@@ -292,6 +292,32 @@ class AuthSessionTest {
     }
 
     @Test
+    fun workForTheAccountRunsOnlyWhileTheSessionIsSignedIn() = runTest {
+        val marker = marker()
+        val vault = MemoryVault(tokens("a"), canDelete = false)
+        val transport = FakeTransport().apply { failSignOut = true }
+        val auth = AuthSession(transport, vault, marker, { clock.now }, backgroundScope, confined)
+        assertEquals("usera", auth.whileSignedIn { it })
+        auth.signOut()
+        assertNull(auth.whileSignedIn { fail() })
+
+        val relaunched = AuthSession(transport, vault, marker, { clock.now }, backgroundScope, confined)
+        assertEquals(SignOutMarker.State.PENDING, marker.state)
+        assertNull(relaunched.whileSignedIn { fail() })
+    }
+
+    @Test
+    fun anUnreadableSignOutMarkerRefusesWorkForAHeldSession() = runTest {
+        val directory = Files.createTempDirectory("shelvr-marker").toFile()
+        val path = File(directory, "pending-sign-out")
+        vault.tokens = tokens("a")
+        val auth = session(FakeTransport(), SignOutMarker(path))
+        assertEquals("usera", auth.whileSignedIn { it })
+        path.mkdir()
+        assertNull(auth.whileSignedIn { fail() })
+    }
+
+    @Test
     fun pendingSignOutIsClearedOnceTheStoredSessionIsDeleted() = runTest {
         val marker = marker()
         marker.record()

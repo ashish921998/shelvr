@@ -35,6 +35,7 @@ import app.shelvr.kit.Backend
 import app.shelvr.kit.pro.TrialNotification
 import app.shelvr.save.MainActivity
 import app.shelvr.save.R
+import app.shelvr.save.ShelvrApplication
 import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -93,14 +94,38 @@ object TrialReminders {
         schedule(context, owner, kept)
     }
 
-    fun restore(context: Context) = synchronized(lock) {
-        val saved = store(context).all
-        val owner = saved[OWNER_KEY] as? String
-        val now = System.currentTimeMillis()
-        val notices = TrialNotification.Kind.entries.mapNotNull { kind ->
-            (saved[kind.id] as? Long)?.takeIf { it > now }?.let { TrialNotification(kind, Instant.ofEpochMilli(it)) }
+    suspend fun restore(context: Context, backend: Backend) {
+        val restored = backend.whileSignedIn { userId ->
+            synchronized(lock) {
+                val saved = store(context).all
+                val owner = saved[OWNER_KEY] as? String
+                if (!TrialNotification.mayDeliver(owner, owner, userId)) return@synchronized false
+                val now = System.currentTimeMillis()
+                val notices = TrialNotification.Kind.entries.mapNotNull { kind ->
+                    (saved[kind.id] as? Long)?.takeIf { it > now }?.let { TrialNotification(kind, Instant.ofEpochMilli(it)) }
+                }
+                schedule(context, owner, notices)
+                true
+            }
         }
-        schedule(context, owner, notices.takeIf { owner != null }.orEmpty())
+        if (restored != true) synchronized(lock) { write(context, null, emptyList()) }
+    }
+
+    suspend fun deliver(context: Context, intent: Intent, backend: Backend) {
+        val kind = TrialNotification.Kind.entries.firstOrNull { it.id == intent.getStringExtra(EXTRA_KIND) } ?: return
+        val delivered = backend.whileSignedIn { userId ->
+            synchronized(lock) {
+                val saved = store(context)
+                val owner = saved.getString(OWNER_KEY, null)
+                if (!TrialNotification.mayDeliver(owner, intent.getStringExtra(EXTRA_OWNER), userId) || !saved.contains(kind.id)) {
+                    return@synchronized false
+                }
+                saved.edit().remove(kind.id).commit()
+                post(context, kind)
+                true
+            }
+        }
+        if (delivered == null) synchronized(lock) { write(context, null, emptyList()) }
     }
 
     private fun schedule(context: Context, owner: String?, notices: List<TrialNotification>) {
@@ -127,16 +152,7 @@ object TrialReminders {
         )
     }
 
-    internal fun post(context: Context, intent: Intent) {
-        val kind = TrialNotification.Kind.entries.firstOrNull { it.id == intent.getStringExtra(EXTRA_KIND) } ?: return
-        val owned = synchronized(lock) {
-            val saved = store(context)
-            val owner = saved.getString(OWNER_KEY, null)
-            (owner != null && owner == intent.getStringExtra(EXTRA_OWNER) && saved.contains(kind.id)).also {
-                if (it) saved.edit().remove(kind.id).commit()
-            }
-        }
-        if (!owned) return
+    private fun post(context: Context, kind: TrialNotification.Kind) {
         if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
         ensureChannel(context)
         val (title, body) = when (kind) {
@@ -173,9 +189,17 @@ object TrialReminders {
 
 class TrialReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        when (intent.action) {
-            Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> TrialReminders.restore(context)
-            else -> TrialReminders.post(context, intent)
+        val app = context.applicationContext as ShelvrApplication
+        val pending = goAsync()
+        app.scope.launch(Dispatchers.IO) {
+            try {
+                when (intent.action) {
+                    Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> TrialReminders.restore(context, app.backend)
+                    else -> TrialReminders.deliver(context, intent, app.backend)
+                }
+            } finally {
+                pending.finish()
+            }
         }
     }
 }

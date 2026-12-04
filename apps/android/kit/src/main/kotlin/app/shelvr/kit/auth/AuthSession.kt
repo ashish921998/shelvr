@@ -88,6 +88,13 @@ class AuthSession(
         }
     }
 
+    suspend fun <T> whileSignedIn(block: (accountId: String) -> T): T? = withContext(confined) {
+        restore()
+        if ((signOutMarker?.state ?: SignOutMarker.State.ABSENT) != SignOutMarker.State.ABSENT) return@withContext null
+        val accountId = held?.tokens?.token?.let(AuthTokens::ownerId) ?: return@withContext null
+        block(accountId)
+    }
+
     suspend fun validToken(reconnecting: Boolean = false): String? = withContext(confined) {
         val current = held ?: return@withContext null
         val force = reconnecting && wasRefused(current.tokens.token)
