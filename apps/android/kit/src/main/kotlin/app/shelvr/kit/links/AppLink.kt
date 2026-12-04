@@ -41,7 +41,7 @@ data class AppLink(val path: List<String>, val query: List<QueryItem> = emptyLis
         private const val SEGMENT = "$UNRESERVED!$'()*+,;=:@"
         private const val QUERY = "$UNRESERVED!$'()*,;:@/?"
         private const val FRAGMENT = "$UNRESERVED$SUB_DELIMS:@/?"
-        private const val ALLOWED = "$UNRESERVED$SUB_DELIMS:/?#[]@%"
+        private const val ALLOWED = "$UNRESERVED$SUB_DELIMS:/?#@%"
 
         fun parse(input: String, onboarded: Boolean? = null): AppLink? {
             if (input.any { it !in ALLOWED }) return null
@@ -53,6 +53,7 @@ data class AppLink(val path: List<String>, val query: List<QueryItem> = emptyLis
             val rawFragment = match.groups[5]?.value
             if (schemeGroup != null && !SCHEME.matches(schemeGroup.value)) return null
             if (authority != null && (authority.contains('@') || authority.contains(':'))) return null
+            if (rawFragment?.contains('#') == true) return null
 
             var parts = rawPath.split('/').filter { it.isNotEmpty() }
             val scheme = schemeGroup?.value?.lowercase()
@@ -92,20 +93,22 @@ data class AppLink(val path: List<String>, val query: List<QueryItem> = emptyLis
                 }
                 else -> route
             }
+            val query = queryItems(rawQuery) ?: return null
+            val fragment = rawFragment?.let { decode(it) ?: return null }
             return AppLink(
                 path = path,
-                query = if (keepParameters) queryItems(rawQuery) else emptyList(),
-                fragment = if (keepParameters) rawFragment?.let { decode(it) ?: it } else null,
+                query = if (keepParameters) query else emptyList(),
+                fragment = if (keepParameters) fragment else null,
             )
         }
 
-        private fun queryItems(raw: String?): List<QueryItem> {
+        private fun queryItems(raw: String?): List<QueryItem>? {
             if (raw.isNullOrEmpty()) return emptyList()
             return raw.split('&').map { pair ->
                 val equals = pair.indexOf('=')
                 val name = if (equals < 0) pair else pair.substring(0, equals)
                 val value = if (equals < 0) null else pair.substring(equals + 1)
-                QueryItem(decode(name) ?: name, value?.let { decode(it) ?: it })
+                QueryItem(decode(name) ?: return null, value?.let { decode(it) ?: return null })
             }
         }
 
@@ -117,8 +120,9 @@ data class AppLink(val path: List<String>, val query: List<QueryItem> = emptyLis
                 val char = text[index]
                 if (char == '%') {
                     if (index + 2 >= text.length) return null
-                    val byte = text.substring(index + 1, index + 3).toIntOrNull(16) ?: return null
-                    bytes.write(byte)
+                    val high = text[index + 1].digitToIntOrNull(16) ?: return null
+                    val low = text[index + 2].digitToIntOrNull(16) ?: return null
+                    bytes.write(high * 16 + low)
                     index += 3
                 } else {
                     bytes.write(char.code)

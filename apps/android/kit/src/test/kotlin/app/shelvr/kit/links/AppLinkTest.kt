@@ -80,7 +80,8 @@ class AppLinkTest {
             "https://example.com/auth/callback", "https://example.com/space/abc", "http://tryshelvr.app/l/t",
             "https://tryshelvr.app:8443/l/t", "https://user@tryshelvr.app/l/t", "//example.com", "random",
             "exp://127.0.0.1:8081/--/item/a", "javascript:alert(1)", "/city/New York", "/city/%E0%A4", "/city/%4",
-            "",
+            "/item/%+41", "/item/a%+0b", "/item/a?x=%zz", "/item/a?%G1=x", "/item/a#b%zz", "/item/a#b#c", "/item/[x]",
+            "/digest/d1?x=%zz", "",
         )) {
             assertNull(input, AppLink.parse(input))
         }

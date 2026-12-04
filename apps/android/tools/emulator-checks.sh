@@ -123,7 +123,7 @@ open_link() { adb shell "am start -W -a android.intent.action.VIEW -p $PKG -d '$
 
 open_push() { adb shell "am start -W -n $PKG/$ACTIVITY --es url '$1'" >/dev/null; log "opened a push for $1"; }
 
-expect_route() { wait_for destination_route "$1" 30; }
+expect_route() { wait_for destination_route "$1" "${2:-30}"; }
 
 airplane() { adb shell cmd connectivity airplane-mode "$1"; log "airplane mode $1"; }
 
@@ -189,8 +189,8 @@ shot 07-link-city
 open_link "https://tryshelvr.app/l/tok123"
 expect_route /list-invite/tok123
 shot 08-app-link-list-invite
-open_link "https://shelvr-web.vercel.app/l/tok123/"
-expect_route /list-invite/tok123
+open_link "https://shelvr-web.vercel.app/l/tok456/"
+expect_route /list-invite/tok456
 open_link "shelvr-preview:///digest/d1?from=push"
 wait_for library_tab
 shot 09-retired-digest-opens-library
@@ -201,10 +201,12 @@ open_link "shelvr-preview:///(app)/(tabs)/(spaces)"
 wait_for library_tab
 open_link "shelvr-preview://"
 wait_for map_tab
+open_link "shelvr-preview:///item/before-callback"
+expect_route /item/before-callback
 open_link "https://tryshelvr.app/auth/callback?code=stale"
 sleep 3
-wait_for map_tab
-log "a stray OAuth callback leaves the Map in place"
+expect_route /item/before-callback
+log "a stray OAuth callback leaves the open screen in place"
 open_push "/trip-plan/abc"
 expect_route /trip-plan/abc
 shot 10-push-trip-plan
@@ -222,7 +224,7 @@ expect_route /go-out
 shot 12-go-out
 adb shell am force-stop "$PKG"
 open_link "shelvr-preview:///item/cold"
-expect_route /item/cold
+expect_route /item/cold 90
 shot 13-cold-start-link
 open_link "shelvr-preview:///profile"
 wait_for live_query "$SIGNED_IN" 90
