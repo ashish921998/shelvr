@@ -185,6 +185,10 @@ describe("saved date plans", () => {
       ctx.db.query("savedDatePlans").collect(),
     );
     expect(city).toHaveLength(80);
+    const emojiId = await save({ city: `${"x".repeat(79)}🌉 Bay` });
+    const emojiCity = (await a.t.run((ctx) => ctx.db.get(emojiId)))?.city;
+    expect(emojiCity).toBe("x".repeat(79));
+    expect(emojiCity?.isWellFormed()).toBe(true);
     await expect(
       save({ stops: [{ name: "X", lat: 91, lng: 0 }] }),
     ).rejects.toThrow("Place required");

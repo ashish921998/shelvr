@@ -34,7 +34,8 @@ export const saveDatePlan = authedMutation({
     } else {
       await requireCoveredList(ctx, args.listId, ctx.userId);
     }
-    const city = tidyCity(args.city).slice(0, MAX_CITY_CHARS);
+    const cut = tidyCity(args.city).slice(0, MAX_CITY_CHARS);
+    const city = /[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut;
     if (city === "") throw new Error("City required");
     if (calendarDay(args.date) === undefined) {
       throw new Error("Date must be YYYY-MM-DD");
