@@ -60,6 +60,10 @@ val uploadKeystore = releaseSetting("SHELVR_UPLOAD_KEYSTORE")?.let(::file)
 val playCredentials = releaseSetting("SHELVR_PLAY_CREDENTIALS")?.let(::file)
 
 releaseSetting("SHELVR_VERSION_NAME")?.let { android.defaultConfig.versionName = it }
+releaseSetting("SHELVR_VERSION_CODE_FLOOR")?.let {
+    android.defaultConfig.versionCode =
+        it.toIntOrNull()?.takeIf { code -> code > 1 } ?: error("SHELVR_VERSION_CODE_FLOOR must be a whole number above 1")
+}
 
 if (uploadKeystore != null) {
     val upload = android.signingConfigs.create("upload") {
