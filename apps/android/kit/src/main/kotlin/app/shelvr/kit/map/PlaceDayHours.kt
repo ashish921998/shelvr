@@ -38,7 +38,7 @@ data class PlaceDayHours(
 
     fun display(now: Instant, locale: Locale): Display? {
         val zone = runCatching { ZoneId.of(timeZone) }.getOrNull() ?: return null
-        if (localDate != LocalDate.ofInstant(now, zone).toString() || !intervals.all { it.valid }) return null
+        if (localDate != now.atZone(zone).toLocalDate().toString() || !intervals.all { it.valid }) return null
         if (intervals.isEmpty()) return Display.Closed
         if (intervals.size == 1 && intervals[0].opensMinute == 0 && intervals[0].closesMinute == DAY) return Display.AllDay
         val format = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale)
