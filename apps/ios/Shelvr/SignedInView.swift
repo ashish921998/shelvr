@@ -241,6 +241,8 @@ struct SignedInView: View {
         default: ShellDestination(link: link)
         } }
         }
+        .scrollContentBackground(.hidden)
+        .background(palette.background.ignoresSafeArea())
         .toolbarTitleDisplayMode(.inline)
       }
     }

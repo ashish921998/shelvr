@@ -247,6 +247,7 @@ private struct PassportCard: View {
         }.inkButton(palette)
       }
     }
+    .background(palette.background.ignoresSafeArea())
     .task(id: section.places.map { "\($0.id):\($0.name):\($0.visitedAt):\($0.source ?? "")" }) {
       let renderer = ImageRenderer(content: art.frame(width: 350).environment(\.copy, copy))
       renderer.scale = 3
