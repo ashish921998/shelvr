@@ -131,6 +131,7 @@
           }
         ]
       },
+      "deploymentTarget": "18.0",
       "bundleIdentifier": "app.shelvr.save"
     },
     "android": {
@@ -156,6 +157,10 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
+      [
+        "expo-image-picker",
+        { "cameraPermission": false, "microphonePermission": false }
+      ],
       [
         "expo-font",
         {

@@ -1,38 +1,21 @@
+import { writeFileSync } from "node:fs";
+import { isStaleProcessing } from "@convex/model/itemFields";
+import vectors from "../../../ios/TestData/library-retry.json";
 import { describe, expect, it } from "vitest";
 
 import {
   canRetrySave,
   cityCountLine,
-  cityRows,
   newlyUnplaced,
   plannableCities,
   savesToReview,
   unplacedSaves,
-  visibleCities,
 } from "@/lib/home-places";
 
 const city = (name: string, count = 1) => ({
   city: name,
   count,
   cover: null,
-});
-
-describe("visibleCities", () => {
-  const six = ["A", "B", "C", "D", "E", "F"].map((name) => city(name));
-
-  it("shows four and counts the rest until expanded", () => {
-    const { shown, hidden } = visibleCities(six, false);
-    expect(shown.map((c) => c.city)).toEqual(["A", "B", "C", "D"]);
-    expect(hidden).toBe(2);
-  });
-
-  it("shows every city once expanded", () => {
-    expect(visibleCities(six, true)).toEqual({ shown: six, hidden: 0 });
-  });
-
-  it("hides nothing at exactly four", () => {
-    expect(visibleCities(six.slice(0, 4), false).hidden).toBe(0);
-  });
 });
 
 describe("unplacedSaves", () => {
@@ -114,39 +97,6 @@ describe("plannableCities", () => {
   });
 });
 
-describe("cityRows", () => {
-  const names = (count: number) =>
-    cityRows(
-      Array.from({ length: count }, (_, index) => city(String(index))),
-    ).map((row) =>
-      row.kind === "pair" ? row.cities.map((c) => c.city) : row.city.city,
-    );
-
-  it("has no rows for no cities", () => {
-    expect(names(0)).toEqual([]);
-  });
-
-  it("gives a lone city a wide row", () => {
-    expect(names(1)).toEqual(["0"]);
-  });
-
-  it("pairs two cities", () => {
-    expect(names(2)).toEqual([["0", "1"]]);
-  });
-
-  it("ends an odd list with a wide row", () => {
-    expect(names(3)).toEqual([["0", "1"], "2"]);
-    expect(names(5)).toEqual([["0", "1"], ["2", "3"], "4"]);
-  });
-
-  it("marks only the last odd city as wide", () => {
-    const kinds = cityRows(["a", "b", "c"].map((name) => city(name))).map(
-      (row) => row.kind,
-    );
-    expect(kinds).toEqual(["pair", "wide"]);
-  });
-});
-
 describe("cityCountLine", () => {
   it("counts places until one is marked visited", () => {
     expect(cityCountLine({ ...city("Austin"), placeCount: 23 })).toBe(
@@ -162,4 +112,26 @@ describe("cityCountLine", () => {
       "2 saves, no place yet",
     );
   });
+});
+
+it("keeps Swift save retry eligibility aligned with Expo and the server", () => {
+  const statuses = ["failed", "ready", "processing"] as const;
+  const failures = ["not_found", "image_too_large", "error"] as const;
+  const expected = vectors.saves.map((row) => {
+    const status = statuses.find((value) => value === row.status);
+    if (!status) throw new Error("Invalid fixture status");
+    const failureReason = failures.find((value) => value === row.failureReason);
+    return (
+      canRetrySave({ ...row, status, failureReason }) ||
+      isStaleProcessing(row, vectors.now)
+    );
+  });
+  if (process.env.SHELVR_RECORD_RETRY_VECTORS === "1") {
+    writeFileSync(
+      "../../apps/ios/TestData/library-retry.json",
+      JSON.stringify({ ...vectors, expected }, null, 2) + "\n",
+    );
+  } else {
+    expect(expected).toEqual(vectors.expected);
+  }
 });

@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   busiestCityPlaces,
+  cityNear,
   filterPlaces,
   hasPlaceNear,
   keepSelected,
   mapFilters,
+  mapRowFilters,
   searchPlaces,
   topSearchResults,
   wentView,
@@ -13,14 +15,15 @@ import {
 const place = (kinds: string[], city?: string) => ({ kinds, city });
 
 describe("keepSelected", () => {
-  it("keeps the picked kind when no place in view has it", () => {
-    expect(keepSelected(["food"], "coffee")).toEqual(["food", "coffee"]);
-    expect(keepSelected(["food", "coffee"], "coffee")).toEqual([
+  it("keeps the picked kinds when no place in view has them", () => {
+    expect(keepSelected(["food"], ["coffee"])).toEqual(["food", "coffee"]);
+    expect(keepSelected(["food", "coffee"], ["coffee", "drinks"])).toEqual([
       "food",
       "coffee",
+      "drinks",
     ]);
-    expect(keepSelected(["food"], null)).toEqual(["food"]);
-    expect(keepSelected([], null)).toEqual([]);
+    expect(keepSelected(["food"], [])).toEqual(["food"]);
+    expect(keepSelected([], [])).toEqual([]);
   });
 });
 
@@ -51,11 +54,33 @@ describe("mapFilters", () => {
   });
 });
 
+describe("mapRowFilters", () => {
+  it("leaves Stays off the Map's row, however many hotels are saved", () => {
+    const places = [place(["stay"]), place(["food", "stay"]), place(["food"])];
+    const saved = [...places, ...places];
+    expect(mapFilters(saved).map((filter) => filter.kind)).toContain("stay");
+    expect(mapRowFilters(saved)).toEqual([{ kind: "food", count: 4 }]);
+  });
+});
+
 describe("filterPlaces", () => {
   it("shows everything for All and only matching places for a kind", () => {
     const places = [place(["food"]), place(["coffee"])];
     expect(filterPlaces(places, null)).toEqual(places);
     expect(filterPlaces(places, "coffee")).toEqual([places[1]]);
+  });
+
+  it("combines category tags without duplicating places and clears to All", () => {
+    const places = [
+      place(["food", "coffee"]),
+      place(["coffee"]),
+      place(["drinks"]),
+      place(["shopping"]),
+    ];
+    expect(filterPlaces(places, ["coffee", "drinks"])).toEqual(
+      places.slice(0, 3),
+    );
+    expect(filterPlaces(places, [])).toEqual(places);
   });
 });
 
@@ -73,6 +98,30 @@ describe("busiestCityPlaces", () => {
   it("frames every place when none has a city", () => {
     const places = [place([]), place([])];
     expect(busiestCityPlaces(places)).toEqual(places);
+  });
+});
+
+describe("cityNear", () => {
+  const spots = [
+    { lat: 38.72, lng: -9.14, city: "Lisbon" },
+    { lat: 41.15, lng: -8.61, city: "Porto" },
+    { lat: 41.14, lng: -8.62 },
+  ];
+
+  it("names the city of the nearest place that has one", () => {
+    expect(cityNear(spots, { lat: 38.7, lng: -9.1 })).toBe("Lisbon");
+    expect(cityNear(spots, { lat: 41.14, lng: -8.62 })).toBe("Porto");
+  });
+
+  it("is undefined when no place has a city", () => {
+    expect(cityNear([spots[2]], { lat: 41, lng: -8 })).toBeUndefined();
+    expect(cityNear([], { lat: 41, lng: -8 })).toBeUndefined();
+  });
+
+  it("is undefined when every place with a city is more than 50 km from the centre", () => {
+    expect(cityNear(spots, { lat: 40.42, lng: -3.7 })).toBeUndefined();
+    expect(cityNear(spots, { lat: 39.2, lng: -9.1 })).toBeUndefined();
+    expect(cityNear(spots, { lat: 38.9, lng: -9.1 })).toBe("Lisbon");
   });
 });
 

@@ -1,7 +1,9 @@
+import { haptics } from "@/lib/haptics";
 import { isAnonymousAuthEnabled } from "@/lib/anonymous-auth";
 import { t, useAppLocale } from "@/lib/i18n";
 import { LEGAL_URLS } from "@/lib/legal";
 import { useOAuthSignIn, type OAuthProvider } from "@/lib/oauth-sign-in";
+import { InviteOffer } from "@/components/invite-offer";
 import { SignInHero } from "@/components/sign-in-hero";
 import { useLargeText } from "@/lib/use-large-text";
 import { AppSymbolIcon } from "@/components/symbol";
@@ -20,9 +22,11 @@ import { StyleSheet, useUnistyles } from "react-native-unistyles";
 export function SignInView({
   onCompleted,
   onBack,
+  offerInvite = false,
 }: {
   onCompleted?: () => void;
   onBack?: () => void;
+  offerInvite?: boolean;
 }) {
   useAppLocale();
   const {
@@ -37,6 +41,8 @@ export function SignInView({
   const { theme } = useUnistyles();
 
   const handleOAuth = async (provider: OAuthProvider) => {
+    if (pending !== null) return;
+    if (provider !== "anonymous") void haptics.impact();
     if ((await signInWith(provider)) === "completed") onCompleted?.();
   };
 
@@ -50,7 +56,10 @@ export function SignInView({
     >
       {onBack ? (
         <Pressable
-          onPress={onBack}
+          onPress={() => {
+            void haptics.impact();
+            onBack();
+          }}
           accessibilityRole="button"
           accessibilityLabel={t("common.back")}
           hitSlop={12}
@@ -138,6 +147,8 @@ export function SignInView({
           )}
         </View>
       </View>
+
+      {offerInvite ? <InviteOffer /> : null}
 
       <Text style={styles.terms}>
         {t("legal.consent", {

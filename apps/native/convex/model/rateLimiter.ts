@@ -25,6 +25,7 @@ export const rateLimiter = new RateLimiter(components.rateLimiter, {
     capacity: 10,
   },
   makePlan: { kind: "token bucket", rate: 20, period: HOUR, capacity: 8 },
+  datePlanSave: { kind: "token bucket", rate: 60, period: HOUR, capacity: 20 },
   makeTrip: { kind: "token bucket", rate: 10, period: HOUR, capacity: 5 },
   createTripPlan: {
     kind: "token bucket",
@@ -35,6 +36,12 @@ export const rateLimiter = new RateLimiter(components.rateLimiter, {
   // Every drag, remove, add and rename is one write; this only stops a runaway client.
   tripEdit: { kind: "token bucket", rate: 600, period: HOUR, capacity: 120 },
   tripPlaceSearch: {
+    kind: "token bucket",
+    rate: 120,
+    period: HOUR,
+    capacity: 30,
+  },
+  tripCitySearch: {
     kind: "token bucket",
     rate: 120,
     period: HOUR,

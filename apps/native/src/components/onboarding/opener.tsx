@@ -1,8 +1,10 @@
+import { haptics } from "@/lib/haptics";
 import {
   FULL_PHONE_HEIGHT,
   FULL_PHONE_WIDTH,
   PhoneFrame,
 } from "@/components/onboarding/opener-phone";
+import { InviteOffer } from "@/components/invite-offer";
 import { Wordmark } from "@/components/wordmark";
 import { analytics } from "@/lib/analytics";
 import { t, useAppLocale } from "@/lib/i18n";
@@ -364,11 +366,15 @@ export function OpenerStep({
       <View style={styles.foot}>
         <Pressable
           accessibilityRole="button"
-          onPress={onStart}
+          onPress={() => {
+            void haptics.impact("medium");
+            onStart();
+          }}
           style={({ pressed }) => [styles.start, pressed && styles.pressed]}
         >
           <Text style={styles.startText}>{t("opener.getStarted")}</Text>
         </Pressable>
+        <InviteOffer />
         <Pressable
           accessibilityRole="button"
           onPress={onSignIn}

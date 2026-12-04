@@ -16,6 +16,10 @@ workflow described there.
 - `apps/native` is the full product: Expo Router client plus Convex backend.
 - `apps/web` is the marketing site and its server-backed waitlist routes.
 - `apps/native/convex` is the backend source of truth.
+- `apps/ios` is the SwiftUI app that replaces the Expo client on iOS, one milestone at a time
+  (`docs/plans/swift-migration.md`). The Expo client stays as the Android app. Logic lives in the `ShelvrKit` package, which
+  `swift test` runs on the Mac; `Shelvr.xcodeproj` holds the views. Debug builds are
+  `app.shelvr.save.preview` on the dev deployment.
 
 ### Where things live
 
@@ -39,10 +43,20 @@ under `apps/native`. Paths that start with `apps/`, `docs/`, `tools/` or
   Around it: `trial-reminder.ts`, `paywall-funnel.ts`,
   `paywall-telemetry.ts` and `revenuecat-*.ts`.
   The server side is `convex/subscriptions.ts`.
-- **Home:** `src/lib/home-feed.tsx` (`HomeFeedProvider`, `useHomeFeed`); the
-  cities list and processing section are in `src/components/home`
-  (`home-places.tsx`); failed and placeless saves are in `review-saves.tsx` and
-  `unplaced-toast.tsx`. The city page is `src/app/(app)/city/[name].tsx`, with its
+- **Home:** the Library tab, `src/lib/home-feed.tsx` (`HomeFeedProvider`,
+  `useHomeFeed`); its rows and sections are in `src/components/home`
+  (`home-places.tsx`, Recents in `recent-saves.tsx`); failed and placeless saves
+  are in `review-saves.tsx` and `unplaced-toast.tsx`. The Plans, Cities and All
+  saves rows are `library-rows.tsx`; the Cities screen is
+  `src/app/(app)/cities.tsx` (`cities.tsx`) and the All saves screen is
+  `src/app/(app)/saves.tsx` (`all-saves.tsx`), and saves are grouped by day in
+  `src/lib/save-list.ts`. The tab bar is `src/components/tab-bar.tsx`: Library
+  or Map, the + that opens the Add spots sheet (`src/app/(app)/add-spots.tsx`,
+  `src/components/add-spots`, whose How to share and Save with Siri tiles open
+  `src/app/(app)/how-to-share.tsx` and `src/app/(app)/save-with-siri.tsx`; the Siri phrases in
+  `src/lib/siri-phrases.ts` must match `apps/native/app-intents/ShelvrShortcuts.swift`, which
+  `siri-phrases.test.ts` checks), and Plan a date, which picks a city through
+  `src/lib/plan-picker.tsx`. The city page is `src/app/(app)/city/[name].tsx`, with its
   map in `src/components/city` and Plan a date / Plan a trip in `src/lib/city-plan.ts`.
   Plan a date is the `src/app/(app)/date-plan.tsx` route, with its screens in
   `src/components/date-plan`, state in `src/lib/date-plan.ts` and backend in
@@ -59,11 +73,13 @@ under `apps/native`. Paths that start with `apps/`, `docs/`, `tools/` or
 - **Vote links:** the city page's votes row and ask sheet in `src/components/city`
   (`plan-votes-row.tsx`, `ask-votes-sheet.tsx`) with their logic in `src/lib/plan-votes.ts`;
   backend `convex/planShares.ts` (`cityPlanVotes`, `recordPlanVote`) with rules in
-  `convex/model/planVote.ts`; the web vote page `apps/web/src/app/p/[token]/page.tsx` with
+  `convex/model/planVote.ts`; the web vote page `apps/web/src/app/(en)/p/[token]/page.tsx` with
   `apps/web/src/components/PlanVote.tsx`. The first-vote push is `sendPlanVote` in
   `convex/notificationDelivery.ts`, with its rules in `convex/model/planVote.ts`.
 - **Map tab:** route `src/app/(app)/(tabs)/(map)/index.tsx`, map, search and filter chips in
-  `src/components/map`, filter rules in `src/lib/map-filters.ts` and
+  `src/components/map` (`map-header.tsx` is the city title, search field and Cancel, with
+  `map-round-button.tsx` behind the search, profile and locate buttons; `map-empty.tsx` is the
+  no-places card; the title's city comes from `src/lib/use-map-city.ts`), filter rules in `src/lib/map-filters.ts` and
   `convex/model/placeKinds.ts`, each pin's emoji in `src/lib/map-pin-emoji.ts`, data from
   `convex/mapPlaces.ts`. Discover pins come from the hand-filled `places` table
   (`convex/places.ts`, filled by `places:addByName` and `placesImport:importGoogleMapsList`) and
@@ -72,7 +88,8 @@ under `apps/native`. Paths that start with `apps/`, `docs/`, `tools/` or
 - **Item detail:** route `src/app/(app)/item/[id].tsx`, body
   `src/components/item-detail.tsx`.
 - **Saving:** share flow in `src/lib/share` and `src/app/(app)/share.tsx`;
-  the Add sheet (`src/app/(app)/add.tsx`) takes a pasted link only.
+  the Add sheet (`src/app/(app)/add.tsx`), opened from Add spots' Paste a link,
+  takes a pasted link only.
 - **Onboarding:** screen `src/app/(app)/onboarding.tsx`, steps in
   `src/components/onboarding`, state in `src/lib/onboarding.tsx`,
   `onboarding-steps.ts`, `onboarding-progress.ts` (where the person is in the
@@ -89,12 +106,14 @@ under `apps/native`. Paths that start with `apps/`, `docs/`, `tools/` or
   those rather than grepping call sites.
 - **Marketing site buttons and samples:** the App Store buttons in the site
   header, on the landing page and on the reel place finder's results are
-  `apps/web/src/components/MapCta.tsx`. The hero's Lisbon map and the strip's
-  evening card are drawn from `apps/web/src/lib/sampleCity.ts`, and the
-  finder's sketch from `apps/web/src/lib/placeSketch.ts`. Their click-through
+  `apps/web/src/components/MapCta.tsx`. The homepage's phone deck shows the app screens listed in
+  `apps/web/src/lib/appScreens.ts`, and the deck's motion is
+  `apps/web/src/lib/phoneDeck.ts`. The date planner page's sample evening is
+  drawn from `apps/web/src/lib/sampleCity.ts`, and the finder's sketch from
+  `apps/web/src/lib/placeSketch.ts`. Their click-through
   queries are in `docs/analytics/growth-funnel.md`. Their emoji test is
   assigned before paint by the inline script from
-  `apps/web/src/lib/ctaVariant.ts` in `apps/web/src/app/layout.tsx`, and sent
+  `apps/web/src/lib/ctaVariant.ts` in `apps/web/src/app/site-document.tsx`, and sent
   as `cta_variant` on every web event (`apps/web/src/lib/analytics.ts`).
 - **Link reading:** `convex/model/pageRead.ts` (`readPage`, host dispatcher),
   shared extraction and recipe helpers in `convex/model/pageReadCore.ts`, and
@@ -300,6 +319,7 @@ cannot happen.
 | `tools/*.test.mjs` that run git use `createRepo()`                                                           | `tools/temp-repo.test.mjs`                                                                                       | `check:code`                         |
 | App Review notes quote only text in `en.json`, the App Intents or the paywall list                           | `tools/onboarding-sync.test.mjs` (bold is read only under Onboarding)                                            | `check:code`                         |
 | Notes and e2e helpers are walked when the onboarding flow version moves                                      | The same test checks their numbers in `tools/onboarding-walks.json`, not the walk                                | `check:code`, number only            |
+| The paste-ready App Review notes fit App Store Connect's 4,000 characters                                    | `tools/onboarding-sync.test.mjs` counts the block after the intro, newlines included                             | `check:code`                         |
 | e2e helpers use the app's current labels                                                                     | `e2e ios` workflow, on the `run-e2e` label, not required                                                         | nowhere blocking                     |
 | Public Convex `args` and `returns` stay compatible                                                           | `tools/verify-convex-api.mjs` from the fork point; one trailer acknowledges the whole range                      | CI `convex api contract`             |
 | No new code comments: run `/pstack:no-comments`. A comment on a rule we cannot change takes `Comments: kept` | `tools/verify-comments.mjs` fails a file whose comment count rises from the fork point                           | CI `convex api contract`             |

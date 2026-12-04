@@ -39,6 +39,7 @@ import {
   imageSizeErrorCode,
 } from "./model/imagePolicy";
 import { secureCompare } from "./model/secureCompare";
+import { tripSharePage } from "./model/tripSharePage";
 import {
   WaitlistInputError,
   isWaitlistProduct,
@@ -489,6 +490,18 @@ http.route({
 });
 
 http.route({
+  pathPrefix: "/trip/shared/",
+  method: "GET",
+  handler: httpAction(async (ctx, req) => {
+    const token = new URL(req.url).pathname.slice("/trip/shared/".length);
+    const trip = await ctx.runQuery(internal.tripShares.getPublicTrip, {
+      token,
+    });
+    return tripSharePage(trip);
+  }),
+});
+
+http.route({
   pathPrefix: "/plan/shares/",
   method: "GET",
   handler: httpAction(async (ctx, req) => {
@@ -711,6 +724,21 @@ http.route({
     } catch (error) {
       return captureFailure("image_finish", error);
     }
+  }),
+});
+
+http.route({
+  path: "/app-intents/revoke",
+  method: "POST",
+  handler: httpAction(async (ctx, request) => {
+    const token = bearerToken(request.headers.get("authorization"));
+    if (token === undefined || !/^[a-f0-9]{64}$/.test(token)) {
+      return captureUnauthorized();
+    }
+    await ctx.runMutation(internal.appIntents.revokePresentedCaptureToken, {
+      tokenHash: await sha256Hex(token),
+    });
+    return new Response(null, { status: 204 });
   }),
 });
 
