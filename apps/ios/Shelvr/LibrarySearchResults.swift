@@ -4,7 +4,6 @@ import SwiftUI
 struct LibrarySearchResults: View {
   let query: String
   let state: LibrarySearchState
-  let palette: HomeChromePalette
   var city: String?
   let retry: () -> Void
   @Environment(\.copy) private var copy
@@ -21,7 +20,7 @@ struct LibrarySearchResults: View {
           else { Text(copy("search.noResults", ["query": query])) }
         }
         if items.count >= 50 { Text(copy("search.resultLimit")).font(.caption) }
-        ForEach(shown) { LibrarySavePill(save: $0, palette: palette) }
+        ForEach(shown) { LibrarySavePill(save: $0) }
       case .loading: ProgressView(copy("common.loading"))
       }
     }
@@ -30,21 +29,13 @@ struct LibrarySearchResults: View {
 
 struct LibrarySavePill: View {
   let save: LibrarySave
-  let palette: HomeChromePalette
 
   var body: some View {
-    let destination = AppLink.item(save.id, from: "home")
-    NavigationLink(value: destination) {
-      VStack(alignment: .leading, spacing: 4) {
-        LibrarySaveRow(save: save, featured: true)
-        let names = save.placePins?.map(\.name) ?? []
-        let places = names.isEmpty ? save.places ?? [] : names
-        if !places.isEmpty { Text(places.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary).lineLimit(2) }
-      }
-      .padding(10)
-      .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-      .pill(palette, radius: 28)
-      .contentShape(Rectangle())
+    NavigationLink(value: AppLink.item(save.id, from: "home")) {
+      let names = save.placePins?.map(\.name) ?? []
+      SaveCard(save: save, footnote: (names.isEmpty ? save.places ?? [] : names).joined(separator: " · "))
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
     }
   }
 }

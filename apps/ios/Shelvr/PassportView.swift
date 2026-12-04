@@ -75,6 +75,7 @@ struct PassportView: View {
         afterStamp = route
         selected = nil
       }
+      .paletteSheet()
     }
     .navigationTitle(cardCity ?? copy("passport.title"))
     .toolbar {
@@ -234,6 +235,7 @@ private extension View {
 private struct PassportCard: View {
   let section: PassportSection
   @Environment(\.copy) private var copy
+  @Environment(\.palette) private var palette
   @State private var share: UIImage?
 
   var body: some View {
@@ -243,9 +245,10 @@ private struct PassportCard: View {
         let image = Image(uiImage: share)
         ShareLink(item: image, preview: SharePreview(section.city ?? copy("passport.title"), image: image)) {
           Label(copy("passport.shareCity", ["city": section.city ?? ""]), systemImage: "square.and.arrow.up")
-        }.buttonStyle(.borderedProminent)
+        }.inkButton(palette)
       }
     }
+    .background(palette.background.ignoresSafeArea())
     .task(id: section.places.map { "\($0.id):\($0.name):\($0.visitedAt):\($0.source ?? "")" }) {
       let renderer = ImageRenderer(content: art.frame(width: 350).environment(\.copy, copy))
       renderer.scale = 3

@@ -67,7 +67,7 @@ public enum TripEdit {
 
 extension Backend {
   public func tripSavePlaces(_ id: String) -> some AsyncSequence<[TripSavePlace], any Error> {
-    client.resubscribing(to: "tripPlannerData:tripSavePlaces", with: ["tripId": id], yielding: [TripSavePlace].self).values
+    query("tripPlannerData:tripSavePlaces", with: ["tripId": id], as: [TripSavePlace].self)
   }
 
   public func searchTripPlaces(_ id: String, query: String, locale: String) async throws -> TripMatches {

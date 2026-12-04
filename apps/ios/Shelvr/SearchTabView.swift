@@ -55,10 +55,10 @@ struct SearchTabView: View {
             Button(copy("common.retry")) { browseAttempt += 1 }.frame(minHeight: 44)
           }
           ForEach(browsed) {
-            LibrarySavePill(save: $0, palette: palette)
+            LibrarySavePill(save: $0)
           }
         } else {
-          LibrarySearchResults(query: query, state: state, palette: palette, city: city) {
+          LibrarySearchResults(query: query, state: state, city: city) {
             state = .loading
             attempt += 1
           }

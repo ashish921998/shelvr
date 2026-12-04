@@ -1,7 +1,7 @@
 ---------------------------- MODULE ImageImport ----------------------------
 (***************************************************************************)
-(* The photo save pipeline in apps/native/convex/items.ts and the          *)
-(* /image-upload receiver in apps/native/convex/http.ts, with the two      *)
+(* The photo save pipeline in apps/backend/convex/items.ts and the          *)
+(* /image-upload receiver in apps/backend/convex/http.ts, with the two      *)
 (* cleanup crons that delete storage. Every action below is one Convex     *)
 (* mutation (one serializable transaction), except Store, which is the     *)
 (* receiver action's ctx.storage.store between its two mutations.          *)

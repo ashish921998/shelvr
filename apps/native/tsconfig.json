@@ -4,7 +4,7 @@
     "strict": true,
     "paths": {
       "@/*": ["./src/*"],
-      "@convex/*": ["./convex/*"],
+      "@convex/*": ["../backend/convex/*"],
       "subject-lift": ["./modules/subject-lift"],
       "progressive-blur": ["./modules/progressive-blur"],
       "recent-saves-widget": ["./modules/recent-saves-widget"]

@@ -31,7 +31,7 @@ struct CityDateView: View {
   }
 
   var body: some View {
-    List {
+    PaletteList {
       if let dayLabel { Label(dayLabel, systemImage: "calendar").font(.headline) }
       if busy { ProgressView(copy("datePlan.planning")) }
       else if let result {
@@ -92,9 +92,9 @@ struct CityDateView: View {
           else if let starts {
             if starts.isEmpty { Text(copy("datePlan.firstUnavailable")) }
             else {
-              List(starts, id: \.self) { spot in
+              PaletteList { ForEach(starts, id: \.self) { spot in
                 Button(spot.name) { picking = false; Task { await generate("surprise", firstSpot: spot) } }
-              }
+              } }
             }
           } else { ProgressView() }
         }
@@ -106,6 +106,7 @@ struct CityDateView: View {
           catch { if !Task.isCancelled { anchorFailed = true } }
         }
       }
+      .paletteSheet()
     }
   }
 
@@ -172,6 +173,11 @@ private struct SaveToDayRow: View {
   @State private var savedPairs = Set<[Double]>()
 
   var body: some View {
+    Group { row }
+      .onChange(of: saved) { _, now in if now { savedPairs.removeAll() } }
+  }
+
+  @ViewBuilder private var row: some View {
     if saved || savedPairs.contains(pair) {
       Label(copy("datePlan.savedToDay", ["day": label]), systemImage: "checkmark.circle.fill")
     } else {
@@ -195,7 +201,7 @@ private struct SaveToDayRow: View {
     do {
       try await backend.saveDatePlan(city: city, day: day, stops: stops, listID: listID)
       guard backend.userID == owner, backend.sessionGeneration == session else { return }
-      savedPairs.insert(pair)
+      if !saved { savedPairs.insert(pair) }
     } catch {
       guard backend.userID == owner, backend.sessionGeneration == session else { return }
       Analytics.capture("date_plan_save_failed", ["reason": PastedLink.planningFailure(error)])

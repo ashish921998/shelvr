@@ -37,7 +37,7 @@ struct AccountView: View {
   @Environment(\.palette) private var palette
 
   var body: some View {
-    List {
+    PaletteList {
       Section {
         Label(user?.email ?? copy("account.signedIn"), systemImage: "person.crop.circle")
           .accessibilityIdentifier("signed-in-user")
@@ -50,21 +50,20 @@ struct AccountView: View {
         } else if planFailed { Button(copy("common.retry")) { retry += 1 } }
         else { ProgressView(copy("pro.checking")) }
       }
-      .listRowBackground(palette.frame)
       Section {
         Picker(copy("profile.appearance"), selection: $appearance) {
-          ForEach(["system", "light", "warmDark", "neutralDark"], id: \.self) { mode in
+          ForEach(["system", "light", "warmDark"], id: \.self) { mode in
             Text(copy("appearance.\(mode)")).tag(mode)
           }
         }
+        .onAppear { if appearance == "neutralDark" { appearance = "warmDark" } }
         if user != nil {
-          NavigationLink(copy("feedback.open")) { FeedbackView() }
+          NavigationLink(copy("feedback.open")) { FeedbackView().scrollContentBackground(.hidden).background(palette.background.ignoresSafeArea()) }
         } else if userLoaded {
           Link(copy("support.contact"), destination: FeedbackView.support)
         }
-        NavigationLink(copy("profile.settings")) { AccountSettingsView() }
+        NavigationLink(copy("profile.settings")) { AccountSettingsView().scrollContentBackground(.hidden).background(palette.background.ignoresSafeArea()) }
       }
-      .listRowBackground(palette.frame)
       Section {
         Button(copy(signingOut ? "account.signingOut" : "account.signOut")) {
           guard !signingOut else { return }
@@ -75,7 +74,7 @@ struct AccountView: View {
           }
         }.disabled(signingOut)
         if signOutFailed { Text(copy("account.signOutFailed")).foregroundStyle(.red) }
-      }.listRowBackground(palette.frame)
+      }
     }
     .scrollContentBackground(.hidden)
     .background(palette.background.ignoresSafeArea())
@@ -104,7 +103,7 @@ private struct FeedbackView: View {
   @State private var failed = false
 
   var body: some View {
-    Form {
+    PaletteForm {
       if sent { Text(copy("feedback.thanks")) }
       else {
         Section {

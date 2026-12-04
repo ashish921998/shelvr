@@ -7,7 +7,7 @@ import {
   ko,
   pt,
 } from "make-plural/pluralCategories";
-import notificationTranslations from "../../convex/model/notificationTranslations.json";
+import notificationTranslations from "@convex/model/notificationTranslations.json";
 import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import {
@@ -27,7 +27,7 @@ import { resolveLocale } from "./i18n-core";
 import {
   notificationLocale,
   digestCopy,
-} from "../../convex/model/notificationFields";
+} from "@convex/model/notificationFields";
 import { describe, expect, it } from "vitest";
 import config from "../../localization.config.json";
 import en from "@/locales/en.json";

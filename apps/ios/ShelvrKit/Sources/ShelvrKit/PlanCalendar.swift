@@ -62,6 +62,10 @@ extension Backend {
     if let listID { args["listId"] = listID }
     let _: String = try await client.mutation("savedDatePlans:saveDatePlan", with: args)
   }
+
+  public func deleteDatePlan(_ id: String) async throws {
+    try await client.mutation("savedDatePlans:deleteDatePlan", with: ["planId": id])
+  }
 }
 
 public struct PlanDay: Hashable, Comparable, Sendable {
