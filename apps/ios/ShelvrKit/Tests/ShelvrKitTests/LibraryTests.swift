@@ -71,6 +71,26 @@ import Testing
   guard case .failure = LibrarySearchState.failure("coffee").display(for: "coffee") else { Issue.record("Lost error"); return }
 }
 
+@Test func searchPutsExactThenPrefixTitleMatchesAboveOtherMatches() throws {
+  func save(_ id: String, _ title: String?) throws -> LibrarySave {
+    let title = title.map { #","title":"\#($0)""# } ?? ""
+    return try JSONDecoder().decode(LibrarySave.self, from: Data(#"{"_id":"\#(id)","_creationTime":0,"status":"ready"\#(title)}"#.utf8))
+  }
+  let server = [
+    try save("roundup", "Hidden Barcelona Gems"), try save("untitled", nil), try save("prefix", "Casa Vicens Gaudí"),
+    try save("body", "Gaudí walk"), try save("exact", "  casa  vicens "),
+  ]
+  #expect(LibrarySave.ranked(server, for: "Casa Vicens").map(\.id) == ["exact", "prefix", "roundup", "untitled", "body"])
+  #expect(LibrarySave.ranked(server, for: "gaudi").map(\.id) == ["body", "roundup", "untitled", "prefix", "exact"])
+  #expect(LibrarySave.ranked(server, for: " ").map(\.id) == server.map(\.id))
+}
+
+@Test func aCityFilterIgnoresCaseAndSpacing() throws {
+  let save = try JSONDecoder().decode(LibrarySave.self, from: Data(#"{"_id":"a","_creationTime":0,"status":"ready","cities":["  New  York "]}"#.utf8))
+  #expect(save.inCity("new york"))
+  #expect(!save.inCity("York"))
+}
+
 @Test func cityPhotosPreferTheSaveThenTheCuratedPhotoAndDeduplicateTheServerFallback() throws {
   let own = URL(string: "https://example.com/save.jpg")!
   let remote = URL(string: "https://example.com/city.jpg")!
@@ -83,4 +103,27 @@ import Testing
   #expect(city(own, nil).coverCandidates(curated: nil) == [own])
   #expect(LibraryCity.coverName("København") == "copenhagen")
   #expect(LibraryCity.coverName("New York City") == "new-york")
+}
+
+@Test func aSavesSourceLinkIsOnlyAWebAddressWithAHost() throws {
+  func source(_ url: String?) throws -> URL? {
+    let field = url.map { ",\"url\":\"\($0)\"" } ?? ""
+    return try JSONDecoder().decode(LibrarySave.self, from: Data(#"{"_id":"a","_creationTime":0,"status":"ready"\#(field)}"#.utf8)).sourceURL
+  }
+  #expect(try source("https://www.instagram.com/reel/abc")?.host == "www.instagram.com")
+  #expect(try source("HTTP://example.com")?.host == "example.com")
+  #expect(try source("ftp://example.com") == nil)
+  #expect(try source("https:///nohost") == nil)
+  #expect(try source("not a link") == nil)
+  #expect(try source(nil) == nil)
+}
+
+@Test func aCityFilterKeepsOnlySavesInThatCity() throws {
+  func save(_ id: String, _ cities: String) throws -> LibrarySave {
+    try JSONDecoder().decode(LibrarySave.self, from: Data(#"{"_id":"\#(id)","_creationTime":0,"status":"ready"\#(cities)}"#.utf8))
+  }
+  let saves = [try save("a", #","cities":["Barcelona","Girona"]"#), try save("b", #","cities":["Lisbon"]"#), try save("c", "")]
+  #expect(LibrarySave.inCity(saves, nil).map(\.id) == ["a", "b", "c"])
+  #expect(LibrarySave.inCity(saves, "Girona").map(\.id) == ["a"])
+  #expect(LibrarySave.inCity(saves, "Rome").isEmpty)
 }

@@ -152,6 +152,10 @@
   display: inline;
 }
 
+:root[data-place-banner="dismissed"] .place-banner {
+  display: none;
+}
+
 .display {
   font-family: var(--font-display);
   font-weight: 400;

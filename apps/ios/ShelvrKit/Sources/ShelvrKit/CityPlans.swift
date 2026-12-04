@@ -10,6 +10,7 @@ public struct EveningStop: Decodable, Sendable {
   public let lat: Double
   public let lng: Double
   public let appleId: String?
+  public let area: String?
   public let why: String?
 
   private var words: [Substring] {
@@ -29,7 +30,7 @@ public struct EveningStop: Decodable, Sendable {
   }
 }
 
-public struct Evening: Decodable, Equatable, Sendable {
+public struct Evening: Decodable, Hashable, Sendable {
   public var first: Int
   public var second: Int
 }
@@ -110,6 +111,6 @@ extension Backend {
 
   public func cityTrip(_ id: String, sharedOnly: Bool = false) -> some AsyncSequence<CityTrip?, any Error> {
     let query = sharedOnly ? "tripPlannerData:getSharedTripPlan" : "tripPlannerData:getTripPlan"
-    return client.subscribe(to: query, with: ["tripId": id], yielding: CityTrip?.self).values
+    return self.query(query, with: ["tripId": id], as: CityTrip?.self)
   }
 }

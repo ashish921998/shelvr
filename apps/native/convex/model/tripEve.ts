@@ -54,13 +54,14 @@ export function tripEveDateRange(now: number): { from: string; to: string } {
   return { from: day(-1), to: day(2) };
 }
 
-export function savedStopCount(
-  stops: readonly Pick<Doc<"tripStops">, "day" | "source">[],
-): number {
-  return stops.filter(
-    (stop) =>
-      stop.day >= 1 && (stop.source === "save" || stop.source === "list"),
-  ).length;
+type PlannedStop = Pick<Doc<"tripStops">, "day" | "source">;
+
+function isSavedStop(stop: PlannedStop): boolean {
+  return stop.day >= 1 && (stop.source === "save" || stop.source === "list");
+}
+
+export function savedStopCount(stops: readonly PlannedStop[]): number {
+  return stops.filter(isSavedStop).length;
 }
 
 export async function tripSavedStopCount(
@@ -73,4 +74,21 @@ export async function tripSavedStopCount(
       .withIndex("by_trip_and_day", (q) => q.eq("tripId", tripId).gte("day", 1))
       .take(MAX_TRIP_STOPS),
   );
+}
+
+export async function tripHasSavedStop(
+  ctx: QueryCtx,
+  tripId: Id<"tripPlans">,
+): Promise<boolean> {
+  let scanned = 0;
+  for await (const stop of ctx.db
+    .query("tripStops")
+    .withIndex("by_trip_and_day", (q) =>
+      q.eq("tripId", tripId).gte("day", 1),
+    )) {
+    if (isSavedStop(stop)) return true;
+    scanned += 1;
+    if (scanned >= MAX_TRIP_STOPS) return false;
+  }
+  return false;
 }
