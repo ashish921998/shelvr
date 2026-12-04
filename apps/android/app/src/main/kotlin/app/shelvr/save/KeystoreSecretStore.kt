@@ -12,7 +12,7 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 class KeystoreSecretStore(context: Context, private val name: String) : SecretStore {
-    private val preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+    private val preferences by lazy { context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE) }
     private val alias = "app.shelvr.session.$name"
 
     override fun read(): String? = synchronized(LOCK) {

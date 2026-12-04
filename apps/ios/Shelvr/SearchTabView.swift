@@ -1,0 +1,145 @@
+import ShelvrKit
+import SwiftUI
+
+struct SearchTabView: View {
+  struct SearchSeed: Equatable {
+    let id = UUID()
+    let term: String
+  }
+
+  @Binding var seed: SearchSeed?
+  let focusChanged: (Bool) -> Void
+
+  @Environment(Backend.self) private var backend
+  @Environment(\.copy) private var copy
+  @Environment(\.palette) private var palette
+  @State private var search = ""
+  @State private var state = LibrarySearchState.loading
+  @State private var attempt = 0
+  @State private var recents: [LibrarySave] = []
+  @State private var city: String?
+  @State private var citySaves: (city: String, saves: [LibrarySave])?
+  @State private var recentsFailed = false
+  @State private var cityFailed = false
+  @State private var browseAttempt = 0
+  @FocusState private var focused: Bool
+  @State private var focusedOnce = false
+  private struct Request: Equatable { let query: String; let attempt: Int }
+  private struct BrowseRequest: Equatable { let city: String?; let attempt: Int }
+  private var query: String { search.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+  private var chipSource: [LibrarySave] {
+    if case let .items(items) = state.display(for: query), !query.isEmpty { return items }
+    return query.isEmpty ? recents : []
+  }
+
+  private var cityChips: [String] {
+    var seen = Set<String>()
+    let selected = city.map { PassportSection.cityKey($0) }
+    let found = chipSource.flatMap { $0.cities ?? [] }.map { PassportSection.cityKey($0) == selected ? city ?? $0 : $0 }
+    return (found + [city].compactMap { $0 }).filter { seen.insert(PassportSection.cityKey($0)).inserted }
+  }
+
+  private var browsed: [LibrarySave] {
+    if let city, let citySaves, citySaves.city == city { return citySaves.saves }
+    return LibrarySave.inCity(recents.filter { !$0.needsReview }, city)
+  }
+
+  var body: some View {
+    ScrollView {
+      LazyVStack(alignment: .leading, spacing: 10) {
+        field
+        if !cityChips.isEmpty { chips }
+        if query.isEmpty {
+          if recentsFailed || cityFailed {
+            Button(copy("common.retry")) { browseAttempt += 1 }.frame(minHeight: 44)
+          }
+          ForEach(browsed) {
+            LibrarySavePill(save: $0)
+          }
+        } else {
+          LibrarySearchResults(query: query, state: state, city: city) {
+            state = .loading
+            attempt += 1
+          }
+        }
+      }
+      .padding(.horizontal, 20).padding(.vertical, 12)
+    }
+    .foregroundStyle(palette.foreground)
+    .background(palette.background.ignoresSafeArea())
+    .scrollDismissesKeyboard(.interactively)
+    .buttonStyle(HomeChromePressStyle())
+    .onAppear {
+      if !focusedOnce { focused = true; focusedOnce = true }
+    }
+    .onChange(of: focused, initial: true) { focusChanged(focused) }
+    .onDisappear { focusChanged(false) }
+    .onChange(of: seed, initial: true) { _, next in
+      if let next, seed == next {
+        search = next.term
+        city = nil
+        seed = nil
+      }
+    }
+    .task(id: browseAttempt) {
+      recentsFailed = false
+      do {
+        for try await page in backend.libraryPage(after: nil) { recents = page.page }
+      } catch { if !Task.isCancelled { recentsFailed = true } }
+    }
+    .task(id: BrowseRequest(city: query.isEmpty ? city : nil, attempt: browseAttempt)) {
+      cityFailed = false
+      guard query.isEmpty, let city else { return }
+      do {
+        for try await saves in backend.citySaves(city) { citySaves = (city, saves) }
+      } catch { if !Task.isCancelled { cityFailed = true } }
+    }
+    .task(id: Request(query: query, attempt: attempt)) {
+      let term = query
+      guard !term.isEmpty else { state = .loading; return }
+      do {
+        try await Task.sleep(for: .milliseconds(250))
+        for try await items in backend.searchLibrary(term) {
+          guard !Task.isCancelled else { return }
+          state = .items(term, LibrarySave.ranked(items, for: term))
+        }
+      } catch { if !Task.isCancelled { state = .failure(term) } }
+    }
+  }
+
+  private var field: some View {
+    HStack(spacing: 8) {
+      Image(systemName: "magnifyingglass").foregroundStyle(palette.muted).accessibilityHidden(true)
+      TextField(copy("search.placeholder"), text: $search)
+        .textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.search)
+        .focused($focused).onSubmit { focused = false }
+        .font(.body)
+      if !search.isEmpty {
+        Button { search = "" } label: {
+          Image(systemName: "xmark").font(.footnote.weight(.bold)).foregroundStyle(palette.muted)
+            .frame(width: 44, height: 44)
+        }.accessibilityLabel(copy("search.clear"))
+      }
+    }
+    .padding(.leading, 16).padding(.trailing, 6).frame(minHeight: 52)
+    .background(palette.frame, in: Capsule())
+  }
+
+  private var chips: some View {
+    ScrollView(.horizontal, showsIndicators: false) {
+      HStack(spacing: 8) {
+        ForEach(cityChips, id: \.self) { name in
+          Button { city = city == name ? nil : name } label: {
+            Text(name).font(.subheadline.weight(.semibold)).lineLimit(1)
+              .padding(.horizontal, 14).frame(minHeight: 44)
+              .foregroundStyle(city == name ? palette.onInk : palette.foreground)
+              .background(city == name ? palette.ink : palette.frame, in: Capsule())
+          }
+          .accessibilityAddTraits(city == name ? .isSelected : [])
+        }
+      }
+    }
+    .padding(.bottom, 4)
+  }
+}

@@ -1,6 +1,10 @@
 package app.shelvr.kit.auth
 
 import java.net.URI
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 
 sealed interface OAuthOutcome {
@@ -23,19 +27,17 @@ class OAuthFlow(
     private val store: SecretStore,
     private val now: () -> Long = System::currentTimeMillis,
     private val maxAgeMillis: Long = MAX_AGE_MILLIS,
+    private val confined: CoroutineContext = Dispatchers.IO.limitedParallelism(1),
 ) {
     @Serializable
     private data class Pending(val provider: String, val verifier: String, val startedAt: Long)
 
-    private val lock = Any()
     private val expected = URI(redirect)
-
-    val hasPendingSignIn: Boolean get() = synchronized(lock) { pending() != null }
 
     suspend fun start(provider: String): String {
         val start = session.startOAuth(provider, redirect)
         val pending = Pending(provider, start.verifier, now())
-        val stored = synchronized(lock) { store.write(authJson.encodeToString(Pending.serializer(), pending)) }
+        val stored = withContext(confined) { store.write(authJson.encodeToString(Pending.serializer(), pending)) }
         if (!stored) throw AuthSessionException.SessionStorageUnavailable()
         return start.url
     }
@@ -49,21 +51,21 @@ class OAuthFlow(
 
     suspend fun complete(callback: String, signIn: suspend (SignInCredential) -> Unit): OAuthOutcome {
         if (!isCallback(callback)) return OAuthOutcome.NotOurs
-        val pending = synchronized(lock) { pending().also { store.write(null) } } ?: return OAuthOutcome.NoPendingSignIn
+        val pending = withContext(confined) { pending().also { store.write(null) } } ?: return OAuthOutcome.NoPendingSignIn
         val age = now() - pending.startedAt
         if (age < 0 || age > maxAgeMillis) return OAuthOutcome.Stale
         val code = queryParameter(callback, "code") ?: return OAuthOutcome.Denied
         return try {
             signIn(SignInCredential.OAuthCode(pending.provider, code, pending.verifier))
             OAuthOutcome.SignedIn
-        } catch (error: kotlinx.coroutines.CancellationException) {
+        } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
             OAuthOutcome.Failed(error)
         }
     }
 
-    fun cancel(): Boolean = synchronized(lock) {
+    suspend fun cancel(): Boolean = withContext(confined) {
         val had = pending() != null
         store.write(null)
         had

@@ -8,8 +8,7 @@ struct GoOutView: View {
   let plan: (String) -> Void
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
-  @Environment(\.colorScheme) private var scheme
-  @AppStorage("swift.appearance") private var appearance = "system"
+  @Environment(\.palette) private var palette
   @State private var picking = false
   @State private var mapped: [GoOutPlace]?
   @State private var citySaves: [LibrarySave]?
@@ -53,12 +52,11 @@ struct GoOutView: View {
   }
 
   private var planCards: some View {
-    let palette = HomeChromePalette(scheme, appearance: appearance)
     return ScrollView {
       VStack(alignment: .leading, spacing: 12) {
         if !city.isEmpty {
           Label(city, systemImage: "mappin")
-            .font(.custom("Satoshi-Bold", size: 15, relativeTo: .subheadline))
+            .font(.subheadline.bold())
             .foregroundStyle(palette.muted)
             .padding(.bottom, 2)
         }

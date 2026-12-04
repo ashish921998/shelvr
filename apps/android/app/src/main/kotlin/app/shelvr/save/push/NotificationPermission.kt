@@ -22,7 +22,7 @@ object NotificationPermission {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || !app.push.configured) return
         val permission = Manifest.permission.POST_NOTIFICATIONS
         activity.lifecycleScope.launch {
-            app.backend.status.first { it == Backend.Status.SIGNED_IN }
+            app.backend.state.first { it is Backend.State.SignedIn }
             val needed = activity.withStarted {
                 !asked && ContextCompat.checkSelfPermission(activity, permission) != PackageManager.PERMISSION_GRANTED
             }

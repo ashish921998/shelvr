@@ -239,7 +239,11 @@ public final class Backend {
   }
 
   public func query<T: Decodable>(_ name: String, with args: [String: ConvexEncodable?] = [:], as type: T.Type) -> some AsyncSequence<T, any Error> {
-    client.subscribe(to: name, with: args, yielding: type).values
+    queryPublisher(name, with: args, as: type).values
+  }
+
+  public func queryPublisher<T: Decodable>(_ name: String, with args: [String: ConvexEncodable?] = [:], as type: T.Type) -> AnyPublisher<T, any Error> {
+    client.resubscribing(to: name, with: args, yielding: type)
   }
 
   private func connect() async {

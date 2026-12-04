@@ -642,6 +642,7 @@
     "other": "行きたい場所を%{formattedCount}件保存しています。"
   },
   "search.noResults": "「%{query}」に一致する保存項目はありません。",
+  "search.noResultsInCity": "%{city}には「%{query}」に一致する保存項目はありません。",
   "spaces.addedTo": "%{space}に追加しました",
   "spaces.removedFrom": "%{space}から取り除きました",
   "errors.saveFallback": "保存に失敗しました。もう一度お試しください。",
@@ -990,6 +991,9 @@
   "datePlan.changeFor": "%{name}を変更",
   "datePlan.directions": "1軒目への経路",
   "datePlan.send": "相手に送る",
+  "datePlan.saveToDay": "%{day}に保存",
+  "datePlan.savedToDay": "%{day}に保存しました",
+  "datePlan.saveFailed": "プランを保存できませんでした。もう一度お試しください。",
   "datePlan.shareIntro": "%{city}でデートしない？プランはこちら：",
   "datePlan.noAnchorTitle": "まだ保存した場所がありません",
   "datePlan.noAnchorClassic": "%{city}のレストランかバーを保存してから、もう一度計画してください。",
@@ -1030,6 +1034,9 @@
     "other": "この保存から%{formattedCount}件のスポット"
   },
   "spots.openCity": "%{city}を開く",
+  "spots.removePlace": "この保存から%{name}を削除",
+  "spots.noneLeft": "この保存に残っている場所はありません",
+  "spots.fixPlaces": "場所が違う・足りない場合",
   "placeCategory.restaurant": "レストラン",
   "placeCategory.foodMarket": "食料品店",
   "placeCategory.cafe": "カフェ",
@@ -1461,5 +1468,18 @@
   "passport.paywallHeadline": {
     "other": "パスポートに%{formattedCount}都市"
   },
-  "mapSheet.groupTitle": "%{name} +%{count}"
+  "mapSheet.groupTitle": "%{name} +%{count}",
+  "navigation.calendar": "カレンダー",
+  "navigation.explore": "見つける",
+  "cityMap.showList": "リストを表示",
+  "cityMap.seeMore": {
+    "other": "他%{formattedCount}件を見る"
+  },
+  "homePlaces.recentSaves": "最近の保存",
+  "placePage.call": "電話",
+  "placePage.website": "Webサイト",
+  "placePage.savesTab": "保存",
+  "placePage.aboutTab": "概要",
+  "item.savedFrom": "%{source}から保存",
+  "calendar.emptyDay": "この日の予定はありません"
 }

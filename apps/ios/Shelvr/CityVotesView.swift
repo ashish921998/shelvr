@@ -1,9 +1,29 @@
 import ShelvrKit
 import SwiftUI
 
-struct CityVotesView: View {
+struct CityActionLabel: View {
+  let title: String
+  let symbol: String
+  let palette: HomeChromePalette
+  @Environment(\.isEnabled) private var enabled
+
+  var body: some View {
+    HStack(spacing: 8) {
+      Image(systemName: symbol).foregroundStyle(palette.primaryText).accessibilityHidden(true)
+      Text(title).bold().lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.9)
+    }
+    .frame(maxWidth: .infinity, minHeight: 50)
+    .padding(.horizontal, 12)
+    .pill(palette, radius: 25)
+    .opacity(enabled ? 1 : 0.5)
+  }
+}
+
+struct CityVotesView<Leading: View>: View {
   let city: String
   let pins: [CityPlace]
+  let palette: HomeChromePalette
+  @ViewBuilder let leading: Leading
   @Environment(Backend.self) private var backend
   @Environment(PlanAccess.self) private var access
   @Environment(\.copy) private var copy
@@ -21,37 +41,51 @@ struct CityVotesView: View {
   @State private var linkGate = SocialOperation(placement: "plan_vote")
 
   var body: some View {
-    Section {
-      TimelineView(.periodic(from: .now, by: 60)) { context in
-        if let votes {
-          if votes.isOpen(at: context.date) && votes.voters == 0 { Text(copy("plan.noVotesYet")) }
-          if !votes.isOpen(at: context.date) && votes.voters > 0 {
-            Text(copy("plan.votingClosed", count: votes.voters))
+    VStack(alignment: .leading, spacing: 10) {
+      HStack(spacing: 10) {
+        leading
+        if failed {
+          Button { attempt += 1 } label: {
+            CityActionLabel(title: copy("common.retry"), symbol: "arrow.clockwise", palette: palette)
           }
-          ForEach(votes.places) { place in
-            if votes.voters > 0 {
-              HStack {
-                Text(place.name)
-                Spacer()
-                Label(place.picks.formatted(), systemImage: "checkmark")
-                Label(place.passes.formatted(), systemImage: "xmark")
-              }.font(.subheadline)
-            }
+        } else {
+          Button {
+            guard access.pro else { askGate.askToPurchase(); return }
+            let existing = openLink
+            Analytics.capture("plan_ask_opened", ["has_link": existing != nil])
+            let mapped = pins.filter { existing?.match($0, among: pins) != nil }
+            selection = Set((mapped.isEmpty ? pins : mapped).prefix(5))
+            share = nil
+            message = ""
+            presenting = true
+          } label: {
+            CityActionLabel(title: copy("plan.ask"), symbol: "person.2.fill", palette: palette)
           }
+          .disabled(access.loading || !loaded || pins.isEmpty)
         }
       }
-      if failed { Button(copy("common.retry")) { attempt += 1 } }
-      else {
-        Button(copy("plan.ask")) {
-          guard access.pro else { askGate.askToPurchase(); return }
-          let existing = openLink
-          Analytics.capture("plan_ask_opened", ["has_link": existing != nil])
-          let mapped = pins.filter { existing?.match($0, among: pins) != nil }
-          selection = Set((mapped.isEmpty ? pins : mapped).prefix(5))
-          share = nil
-          message = ""
-          presenting = true
-        }.disabled(access.loading || !loaded || pins.isEmpty)
+      TimelineView(.periodic(from: .now, by: 60)) { context in
+        if let votes {
+          VStack(alignment: .leading, spacing: 8) {
+            if votes.isOpen(at: context.date) && votes.voters == 0 { Text(copy("plan.noVotesYet")) }
+            if !votes.isOpen(at: context.date) && votes.voters > 0 {
+              Text(copy("plan.votingClosed", count: votes.voters))
+            }
+            ForEach(votes.places) { place in
+              if votes.voters > 0 {
+                HStack {
+                  Text(place.name).foregroundStyle(palette.foreground)
+                  Spacer()
+                  Label(place.picks.formatted(), systemImage: "checkmark")
+                  Label(place.passes.formatted(), systemImage: "xmark")
+                }
+              }
+            }
+          }
+          .font(.subheadline.weight(.semibold))
+          .foregroundStyle(palette.muted)
+          .padding(.horizontal, 4)
+        }
       }
     }
     .socialOperation(askGate, failure: copy("plan.askFailedTitle"), close: copy("common.close"))
@@ -79,7 +113,7 @@ struct CityVotesView: View {
           }
           if !message.isEmpty { Text(message) }
         }.disabled(busy)
-        .navigationTitle(copy("plan.ask"))
+        .sheetTitle(copy("plan.ask"))
         .toolbar { Button(copy("common.done")) { presenting = false } }
         .interactiveDismissDisabled(busy)
       }

@@ -73,8 +73,8 @@ class PushController(
                 }
             }
             scope.launch {
-                combine(backend.status, foreground, wake) { status, active, _ -> status to active }.collectLatest { (status, active) ->
-                    val run = status == Backend.Status.SIGNED_OUT || (status == Backend.Status.SIGNED_IN && active)
+                combine(backend.state, foreground, wake) { state, active, _ -> state to active }.collectLatest { (state, active) ->
+                    val run = state == Backend.State.SignedOut || (state is Backend.State.SignedIn && active)
                     if (run) sync()
                 }
             }
@@ -108,7 +108,7 @@ class PushController(
     }
 
     private suspend fun bearer(): String? =
-        if (backend.status.value == Backend.Status.SIGNED_IN) session.validToken() else null
+        if (backend.state.value is Backend.State.SignedIn) session.validToken() else null
 
     private class AndroidPushDevice(private val context: Context) : PushDevice {
         override val appId: String = context.packageName
