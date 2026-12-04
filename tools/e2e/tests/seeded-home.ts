@@ -69,15 +69,15 @@ export async function openCities(screen: Screen): Promise<void> {
 }
 
 // The Convex CLI reads its deployment from .env.local in this directory.
-const NATIVE_APP_DIR = fileURLToPath(
-  new URL("../../../apps/native/", import.meta.url),
+const BACKEND_DIR = fileURLToPath(
+  new URL("../../../apps/backend/", import.meta.url),
 );
 
 async function resetFixturesFromBackend(): Promise<void> {
   await promisify(execFile)(
     "npx",
     ["convex", "run", "devFixtures:resetAnonymousUsersForE2e"],
-    { cwd: NATIVE_APP_DIR, timeout: 60_000 },
+    { cwd: BACKEND_DIR, timeout: 60_000 },
   );
 }
 

@@ -6,6 +6,7 @@ struct RootView: View {
   @EnvironmentObject private var pushDevice: PushDevice
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
+  @Environment(\.palette) private var palette
   @AppStorage("swift.appearance") private var appearance = "system"
   @State private var namePrompts = MemberNamePrompts()
   @State private var invites = InviteEntry()
@@ -22,9 +23,10 @@ struct RootView: View {
     .environment(invites)
     .environment(namePrompts)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .background(appearance == "neutralDark" ? Color(red: 17/255, green: 20/255, blue: 23/255) : Color(.background))
+    .background(palette.background)
     .preferredColorScheme(appearance == "system" ? nil : appearance == "light" ? .light : .dark)
-    .foregroundStyle(Color(.foreground))
+    .foregroundStyle(palette.foreground)
+    .fontDesign(.rounded)
     .onChange(of: SiriNavigation.shared.pendingLibrary, initial: true) { _, request in
       if let request, let link = SiriNavigation.shared.consume(request) { route(link) }
     }

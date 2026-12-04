@@ -243,7 +243,7 @@ struct MapCanvas: UIViewControllerRepresentable {
       }
       let candidates = visible.compactMap { view
         -> (view: PlaceAnnotationView, pin: Pin, priority: MapPlace.LabelPriority, distance: CGFloat)? in
-        guard let pin = view.annotation as? Pin,
+        guard !view.showsPhoto, let pin = view.annotation as? Pin,
           let priority = pin.place.labelPriority(selectedID: parent.selectedLabelID, query: parent.filters.search)
         else { return nil }
         let center = view.convert(CGPoint(x: view.bounds.midX, y: view.bounds.midY), to: map)
@@ -315,6 +315,9 @@ struct MapCanvas: UIViewControllerRepresentable {
       let view = map.dequeueReusableAnnotationView(withIdentifier: identifier, for: annotation) as? PlaceAnnotationView
       if let view {
         addedViews.add(view)
+        view.photoSizeChanged = { [weak self, weak map] in
+          if let map { self?.scheduleNames(on: map) }
+        }
         view.configure(copy: parent.copy, compact: compactPins)
       }
       return view

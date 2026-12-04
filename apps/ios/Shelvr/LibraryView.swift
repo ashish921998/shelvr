@@ -2,37 +2,16 @@ import ShelvrKit
 import SwiftUI
 
 struct LibraryView: View {
-  enum Screen { case home, saves, review }
-  struct SearchSeed: Equatable {
-    let id = UUID()
-    let term: String
-  }
+  enum Screen { case saves, review }
   let screen: Screen
-  @Binding var searchSeed: SearchSeed?
-  let searchFocusChanged: (Bool) -> Void
-
-  init(screen: Screen, searchSeed: Binding<SearchSeed?> = .constant(nil), searchFocusChanged: @escaping (Bool) -> Void = { _ in }) {
-    self.screen = screen
-    _searchSeed = searchSeed
-    self.searchFocusChanged = searchFocusChanged
-  }
 
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
-  @Environment(\.colorScheme) private var scheme
-  @Environment(\.dynamicTypeSize) private var dynamicType
-  @AppStorage("swift.appearance") private var appearance = "system"
+  @Environment(\.palette) private var palette
   @State private var pages: [LibraryPage] = []
   @State private var requested = 1
   @State private var failures: Set<Int> = []
   @State private var attempt = 0
-  @State private var search = ""
-  @State private var searchState = LibrarySearchState.loading
-  @State private var searchAttempt = 0
-  @FocusState private var searchFocused: Bool
-  private struct SearchRequest: Equatable { let query: String; let attempt: Int }
-  private var searchQuery: String { search.trimmingCharacters(in: .whitespacesAndNewlines) }
-  @State private var unplacedID: String?
 
   private var rows: [LibrarySave] {
     var seen = Set<String>()
@@ -49,39 +28,9 @@ struct LibraryView: View {
   }
 
   var body: some View {
-    Group {
-      if screen == .home { libraryHome }
-      else { List { libraryRows } }
-    }
-    .onChange(of: searchSeed, initial: true) { _, seed in
-      if let seed, searchSeed == seed {
-        search = seed.term
-        searchSeed = nil
-      }
-    }
-    .task(id: SearchRequest(query: searchQuery, attempt: searchAttempt)) {
-      let term = searchQuery
-      guard !term.isEmpty else { searchState = .loading; return }
-      do {
-        try await Task.sleep(for: .milliseconds(250))
-        for try await items in backend.searchLibrary(term) {
-          guard !Task.isCancelled else { return }
-          searchState = .items(term, items)
-        }
-      } catch { if !Task.isCancelled { searchState = .failure(term) } }
-    }
-    .onChange(of: rows.map { Outcome(id: $0.id, status: $0.status, needsReview: $0.type == "link" && $0.needsReview) }) { previous, current in
-      guard screen == .home else { return }
-      let reading = Set(previous.filter { $0.status == "processing" }.map(\.id))
-      if let finished = current.first(where: { $0.needsReview && reading.contains($0.id) }) {
-        unplacedID = finished.id
-      }
-    }
-    .task(id: unplacedID) {
-      guard unplacedID != nil else { return }
-      try? await Task.sleep(for: .seconds(8))
-      if !Task.isCancelled { unplacedID = nil }
-    }
+    PaletteList { libraryRows }
+    .scrollContentBackground(.hidden)
+    .background(palette.background.ignoresSafeArea())
     .background {
       ZStack {
         ForEach(Array(subscriptions.enumerated()), id: \.offset) { index, cursor in
@@ -91,106 +40,7 @@ struct LibraryView: View {
         }
       }
     }
-    .navigationTitle(copy(screen == .home ? "navigation.library" : screen == .saves ? "homePlaces.allSaves" : "homePlaces.reviewTitle"))
-  }
-
-  private var libraryHome: some View {
-    let palette = HomeChromePalette(scheme, appearance: appearance)
-    return ScrollView {
-      LazyVStack(alignment: .leading, spacing: 18) {
-        HStack(spacing: 8) {
-          Image(systemName: "magnifyingglass").foregroundStyle(palette.muted).accessibilityHidden(true)
-          TextField(copy("search.placeholder"), text: $search)
-            .textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.search)
-            .focused($searchFocused).onSubmit { searchFocused = false }
-            .font(.custom("Satoshi-Regular", size: 16, relativeTo: .body))
-          if !search.isEmpty {
-            Button { search = "" } label: {
-              Image(systemName: "xmark.circle.fill").frame(width: 44, height: 44)
-            }.accessibilityLabel(copy("search.clear"))
-          }
-        }
-        .padding(.leading, 16).padding(.trailing, 6).frame(minHeight: 52)
-        .background(palette.surface, in: Capsule())
-        .overlay { Capsule().strokeBorder(palette.border, lineWidth: 0.5) }
-
-        if searchQuery.isEmpty { homeSections(palette) }
-        else {
-          LibrarySearchResults(query: searchQuery, state: searchState, palette: palette) {
-            searchState = .loading
-            searchAttempt += 1
-          }
-        }
-      }
-      .padding(.horizontal, 20).padding(.vertical, 12)
-    }
-    .foregroundStyle(palette.foreground)
-    .background(palette.background.ignoresSafeArea())
-    .scrollDismissesKeyboard(.interactively)
-    .buttonStyle(HomeChromePressStyle())
-    .onChange(of: searchFocused, initial: true) { searchFocusChanged(searchFocused) }
-    .onDisappear { searchFocusChanged(false) }
-  }
-
-  @ViewBuilder private func homeSections(_ palette: HomeChromePalette) -> some View {
-    if let id = unplacedID, rows.contains(where: { $0.id == id && $0.needsReview }),
-      let destination = AppLink("/item/" + id + "?from=home") {
-      HStack {
-        NavigationLink(value: destination) {
-          Label(copy("homePlaces.toastNoPlace"), systemImage: "mappin.slash")
-        }
-        Spacer()
-        Button { unplacedID = nil } label: {
-          Image(systemName: "xmark").frame(width: 44, height: 44)
-        }.accessibilityLabel(copy("common.dismiss"))
-      }
-      .padding(.leading, 12)
-      .background(palette.surface, in: RoundedRectangle(cornerRadius: 12))
-    }
-
-    LazyVGrid(columns: homeColumns(2), spacing: 8) {
-      homeShortcut("/saves", "homePlaces.allSaves", "bookmark", palette: palette, prominent: true)
-      homeShortcut("/cities", "homePlaces.cities", "building.2", palette: palette, prominent: true)
-    }
-    LazyVGrid(columns: homeColumns(3), spacing: 8) {
-      homeShortcut("/trips", "navigation.trips", "airplane", palette: palette)
-      homeShortcut("/collections", "homePlaces.collections", "person.2", palette: palette)
-      homeShortcut("/passport", "passport.title", "book.closed", palette: palette)
-    }
-    if rows.contains(where: \.needsReview) || pages.last?.isDone == false {
-      homeShortcut("/review-saves", "homePlaces.withoutPlace", "mappin.slash", palette: palette, horizontal: true)
-    }
-
-    if pages.isEmpty && failures.isEmpty { SkeletonSaveRows(count: 4, style: .featured(palette)) }
-    if !pages.isEmpty && rows.isEmpty {
-      ContentUnavailableView(copy("homePlaces.emptyTitle"), systemImage: "bookmark",
-        description: Text(copy("homePlaces.emptyBody")))
-    }
-
-    let recents = Array(rows.filter { !$0.needsReview }.prefix(8))
-    if !recents.isEmpty {
-      VStack(alignment: .leading, spacing: 10) {
-        Text(copy("homePlaces.recents"))
-          .font(.custom("Satoshi-Bold", size: 22, relativeTo: .title3))
-          .accessibilityAddTraits(.isHeader)
-        ForEach(LibrarySave.days(recents), id: \.0) { day, saves in
-          Text(dayTitle(day)).font(.custom("Satoshi-Bold", size: 13, relativeTo: .footnote))
-            .foregroundStyle(palette.muted).accessibilityAddTraits(.isHeader)
-          ForEach(saves) { save in
-            if let link = AppLink("/item/" + save.id + "?from=home") {
-              NavigationLink(value: link) {
-                LibrarySaveRow(save: save, featured: true)
-                  .padding(10)
-                  .frame(maxWidth: .infinity, alignment: .leading)
-                  .background(palette.frame, in: RoundedRectangle(cornerRadius: 16))
-                  .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(palette.border, lineWidth: 0.5) }
-              }
-            }
-          }
-        }
-      }
-    }
-    if !failures.isEmpty { retryButton }
+    .navigationTitle(copy(screen == .saves ? "homePlaces.allSaves" : "homePlaces.reviewTitle"))
   }
 
   @ViewBuilder private var libraryRows: some View {
@@ -206,9 +56,8 @@ struct LibraryView: View {
       ForEach(LibrarySave.days(visible), id: \.0) { day, saves in
         Section(dayTitle(day)) {
           ForEach(saves) { save in
-            if let link = AppLink("/item/" + save.id + "?from=home") {
-              NavigationLink(value: link) { LibrarySaveRow(save: save) }
-            }
+            let link = AppLink.item(save.id, from: "home")
+            NavigationLink(value: link) { LibrarySaveRow(save: save) }
           }
         }
       }
@@ -222,38 +71,6 @@ struct LibraryView: View {
 
   private var retryButton: some View {
     Button(copy("common.retry")) { failures.removeAll(); attempt += 1 }
-  }
-
-  private func homeColumns(_ count: Int) -> [GridItem] {
-    Array(repeating: GridItem(.flexible(), spacing: 8), count: dynamicType.isAccessibilitySize ? 1 : count)
-  }
-
-  @ViewBuilder
-  private func homeShortcut(_ path: String, _ title: String, _ symbol: String, palette: HomeChromePalette,
-    prominent: Bool = false, horizontal: Bool = false) -> some View {
-    if let destination = AppLink(path) {
-      let layout = horizontal ? AnyLayout(HStackLayout(spacing: 8)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-      NavigationLink(value: destination) {
-        layout {
-          Image(systemName: symbol)
-            .font(.system(size: prominent ? 22 : 17, weight: .medium))
-            .foregroundStyle(palette.primaryText).accessibilityHidden(true)
-          Text(copy(title))
-            .font(.custom("Satoshi-Bold", size: prominent ? 19 : 14, relativeTo: prominent ? .headline : .subheadline))
-            .multilineTextAlignment(.leading)
-        }
-        .frame(maxWidth: .infinity, minHeight: prominent ? 76 : 52, alignment: .leading)
-        .padding(.horizontal, 12).padding(.vertical, 6)
-        .background(palette.surface, in: RoundedRectangle(cornerRadius: 16))
-        .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(palette.border, lineWidth: 0.5) }
-      }
-    }
-  }
-
-  private struct Outcome: Equatable {
-    let id: String
-    let status: String
-    let needsReview: Bool
   }
 
   private struct Load: Hashable { let cursor: String?; let attempt: Int }
@@ -292,25 +109,37 @@ struct LibrarySaveRow: View {
   let save: LibrarySave
   var featured = false
   @Environment(\.copy) private var copy
+  @Environment(\.palette) private var palette
   var body: some View {
     HStack(spacing: featured ? 12 : nil) {
       if let source = save.imageUrl ?? save.heroImageUrl, let url = URL(string: source) {
         AsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: { Color.secondary.opacity(0.1) }
-          .frame(width: featured ? 62 : 48, height: featured ? 62 : 48)
-          .clipShape(.rect(cornerRadius: featured ? 12 : 8))
+          .frame(width: featured ? 56 : 48, height: featured ? 56 : 48)
+          .clipShape(.rect(cornerRadius: 14, style: .continuous))
           .accessibilityHidden(true)
       } else if featured {
-        Image(systemName: "bookmark").font(.title3).foregroundStyle(Color(.muted))
-          .frame(width: 62, height: 62).background(Color(.background), in: RoundedRectangle(cornerRadius: 12))
+        Image(systemName: "bookmark").font(.title3).foregroundStyle(palette.muted)
+          .frame(width: 56, height: 56).background(palette.background, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
           .accessibilityHidden(true)
       }
       VStack(alignment: .leading, spacing: featured ? 4 : nil) {
         Text(save.name(copy: copy)).lineLimit(2)
-          .font(featured ? .custom("Satoshi-Bold", size: 16, relativeTo: .body) : .body)
-        Text(subtitle).font(featured ? .custom("Satoshi-Regular", size: 13, relativeTo: .caption) : .caption)
-          .foregroundStyle(.secondary)
+          .font(featured ? .body.bold() : .body)
+        if featured, !metaParts.isEmpty {
+          MetaLine(parts: metaParts)
+        } else {
+          Text(subtitle).font(.caption).foregroundStyle(.secondary)
+        }
       }
     }
+  }
+
+  private var metaParts: [MetaLine.Part] {
+    guard save.status == "ready", let city = save.cities?.first else { return [] }
+    let places = save.placePins ?? []
+    return [MetaLine.Part(icon: .pin, text: city)]
+      + (places.count < 2 ? [] : [MetaLine.Part(text: copy("passport.placesCount", count: places.count))])
+      + (save.siteName.flatMap { $0.isEmpty || $0 == save.name(copy: copy) ? nil : [MetaLine.Part(text: $0)] } ?? [])
   }
 
   private var subtitle: String {

@@ -19,5 +19,5 @@ row lists a Lisbon city card. The `e2e ios` workflow
 (`.github/workflows/e2e-ios.yml`) runs home-cities and onboarding (shard a),
 the paywall, plan-city-date and save-link-fixture (shard b) on main and on pull requests
 that touch the app and carry the `run-e2e` label, against a local Convex backend that runs the fake model
-in `apps/native/convex/model/fakeAi.ts`. The real-page link save needs the
+in `apps/backend/convex/model/fakeAi.ts`. The real-page link save needs the
 model and runs by hand.

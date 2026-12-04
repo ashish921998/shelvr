@@ -8,73 +8,70 @@ struct SignedInView: View {
   @Binding var pendingLink: AppLink?
   @Environment(InviteEntry.self) private var invites
   @Environment(\.copy) private var copy
-  @Environment(\.dynamicTypeSize) private var toolbarTextSize
-  @ScaledMetric(relativeTo: .caption2) private var preferredActionWidth: CGFloat = 76
+  @Environment(\.palette) private var palette
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var tab = HomeTab.map
   @State private var mapSearchFocused = false
   @State private var mapCity: String?
   @State private var librarySearchFocused = false
-  @State private var librarySearchSeed: LibraryView.SearchSeed?
+  @State private var librarySearchSeed: SearchTabView.SearchSeed?
   @State private var billing: BillingDestination?
   @State private var path: [AppLink] = []
   @State private var stampMessage: String?
   @State private var savedLink: AppLink?
-
-  private enum HomeTab {
-    case map, library
-  }
+  @State private var homeBarHeight: CGFloat = 0
 
   private var homeViews: some View {
-    TabView(selection: $tab) {
-      Tab(value: HomeTab.map) {
-        SavedPlacesMap(open: open, cityInView: $mapCity, searchFocusChanged: { mapSearchFocused = $0 })
-          .toolbar(.hidden, for: .tabBar)
+    return VStack(spacing: 0) {
+      TabView(selection: $tab) {
+        Tab(value: HomeTab.calendar) { tabRoot(.calendar, palette: palette) { CalendarView(palette: palette, city: mapCity) } }
+        Tab(value: HomeTab.map) {
+          SavedPlacesMap(open: open, push: { setPath(path + [$0]) }, cityInView: $mapCity, searchFocusChanged: { mapSearchFocused = $0 })
+            .toolbar(.hidden, for: .tabBar)
+        }
+        Tab(value: HomeTab.explore) {
+          tabRoot(.explore, palette: palette) { ExploreView() }
+        }
+        Tab(value: HomeTab.search) {
+          tabRoot(.search, palette: palette) {
+            SearchTabView(seed: access.pro ? $librarySearchSeed : .constant(nil), focusChanged: { librarySearchFocused = $0 })
+          }
+        }
       }
-      Tab(value: HomeTab.library) {
-        LibraryView(screen: .home, searchSeed: access.pro ? $librarySearchSeed : .constant(nil), searchFocusChanged: { librarySearchFocused = $0 })
-          .toolbar(.hidden, for: .tabBar)
-      }
+      .ignoresSafeArea(.container, edges: .top)
+      .mask { UnevenRoundedRectangle(bottomLeadingRadius: 40, bottomTrailingRadius: 40, style: .continuous).padding(.top, -120) }
+      homeBarSlot
     }
+    .background(palette.window.ignoresSafeArea())
+  }
+
+  private func tabRoot(_ tab: HomeTab, palette: HomeChromePalette, @ViewBuilder content: () -> some View) -> some View {
+    content()
+      .safeAreaInset(edge: .top, spacing: 0) {
+        HomeHeader(palette: palette, open: open) {
+          HomeHeaderTitle(title: copy(tab.titleKey), subtitle: mapCity, palette: palette)
+        }
+        .padding(.horizontal, 20).padding(.bottom, 8)
+        .background(palette.background.ignoresSafeArea(edges: .top))
+      }
+      .toolbar(.hidden, for: .tabBar)
   }
 
   private var showHomeActions: Bool {
-    !access.loading && !access.locked && path.isEmpty && !(tab == .map ? mapSearchFocused : librarySearchFocused)
+    let searching = switch tab {
+    case .map: mapSearchFocused
+    case .search: librarySearchFocused
+    case .calendar, .explore: false
+    }
+    return !access.loading && !access.locked && path.isEmpty && !searching
   }
 
-  private func homeAction(_ key: String, symbol: String, highlighted: Bool = false, action: @escaping () -> Void) -> some View {
-    let title = copy(key)
-    let icon = Image(systemName: symbol)
-      .symbolRenderingMode(highlighted ? .palette : .monochrome)
-      .foregroundStyle(highlighted ? Color.black : Color.primary, Color("AccentColor"))
-    return Button(action: action) {
-      Group {
-        if !toolbarTextSize.isAccessibilitySize {
-          VStack(spacing: 2) {
-            icon.font(highlighted ? .title3.weight(.medium) : .subheadline)
-              .dynamicTypeSize(...DynamicTypeSize.xLarge).frame(height: 24)
-            Text(title).font(.caption2).lineLimit(1).minimumScaleFactor(0.8)
-          }
-        } else if highlighted {
-          icon.font(.system(size: 28, weight: .medium))
-        } else {
-          Text(title).font(.headline).lineLimit(1).minimumScaleFactor(0.45)
-        }
-      }
-      .frame(width: min(96, max(76, preferredActionWidth)), height: 44)
-      .contentShape(Rectangle())
+  private var homeBarSlot: some View {
+    ZStack {
+      if showHomeActions { HomeTabBar(selection: $tab).transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity)) }
     }
-    .buttonStyle(.plain)
-    .accessibilityLabel(title)
-    .accessibilityShowsLargeContentViewer { Label(title, systemImage: symbol) }
-  }
-
-  private func goOut() {
-    var route = URLComponents()
-    route.path = "/go-out"
-    if tab == .map, let mapCity {
-      route.queryItems = [URLQueryItem(name: "city", value: mapCity)]
-    }
-    if let url = route.string { open(url) }
+    .animation(.snappy(duration: 0.3), value: showHomeActions)
+    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { homeBarHeight = $0 }
   }
 
   private var readyPersonalRequest: UUID? {
@@ -98,26 +95,13 @@ struct SignedInView: View {
             self.savedLink = nil
           }
           .padding(.horizontal, 20)
-          .padding(.bottom, tab == .map ? 100 : 12)
+          .padding(.bottom, (tab == .map ? 100 : 12) + homeBarHeight)
         }
       }
-      .navigationTitle(copy(tab == .map ? "navigation.map" : "navigation.library"))
-      .toolbar(!access.loading && !access.locked && tab == .map ? .hidden : .visible, for: .navigationBar)
-      .toolbar(showHomeActions ? .visible : .hidden, for: .bottomBar)
+      .navigationTitle(copy(tab.titleKey))
+      .toolbarTitleDisplayMode(.inlineLarge)
+      .toolbar(!access.loading && !access.locked ? .hidden : .visible, for: .navigationBar)
       .toolbar {
-        if showHomeActions {
-          ToolbarItem(placement: .bottomBar) {
-            HStack(spacing: 0) {
-              homeAction(tab == .map ? "navigation.library" : "navigation.map",
-                symbol: tab == .map ? "books.vertical" : "map") {
-                tab = tab == .map ? .library : .map
-              }
-              homeAction("common.add", symbol: "plus.circle.fill", highlighted: true) { open("/add-spots") }
-              homeAction("plan.goOut", symbol: "figure.walk", action: goOut)
-            }
-            .foregroundStyle(.primary)
-          }
-        }
         ToolbarItem(placement: .topBarTrailing) {
           Button { open("/profile") } label: {
             Label(copy("navigation.profile"), systemImage: "person.crop.circle")
@@ -125,6 +109,7 @@ struct SignedInView: View {
         }
       }
       .navigationDestination(for: AppLink.self) { link in
+        Group {
         if access.loading && PlanRoutes.needsLoadedPlan(link) { loadingPlan }
         else if !access.pro, let placement = PlanRoutes.proPlacement(link) { ProActionGateView(placement: placement).id(link) }
         else if access.locked && !PlanRoutes.allowedWithoutPersonalAccess(link) { PlanGateView() }
@@ -174,7 +159,7 @@ struct SignedInView: View {
           PasteLinkView { id in
             guard path.last == link else { return }
             path = []
-            savedLink = AppLink("/item/" + id)
+            savedLink = .item(id)
           }
         case "saves": LibraryView(screen: .saves)
         case "review-saves": LibraryView(screen: .review)
@@ -182,11 +167,12 @@ struct SignedInView: View {
           SaveSpotRevealView(id: link.path[1]) { city in
             guard path.last == link else { return }
             tab = .map
-            if let city, let encoded = city.addingPercentEncoding(withAllowedCharacters: .alphanumerics),
-              let destination = AppLink("/city/" + encoded) { path = [destination] }
-            else { path = [] }
+            path = city.map { [.city($0)] } ?? []
+          } fix: {
+            guard path.last == link, let edit = AppLink("/edit-save-places?itemId=" + link.path[1]) else { return }
+            path.append(edit)
           }.id(link)
-        case "city" where link.path.count == 2: CityPlacesView(city: link.path[1]).id(link.path[1])
+        case "city" where link.path.count == 2: CityPageView(city: link.path[1]).id(link.path[1])
         case "cities": LibraryCitiesView()
         case "item" where link.path.count == 2: LibraryItemView(id: link.path[1], from: link.query.first { $0.name == "from" }?.value)
         case "edit-save-places":
@@ -215,10 +201,13 @@ struct SignedInView: View {
                 parts.queryItems = link.query
                 if path.last == link, let next = parts.string.flatMap({ AppLink($0) }) { path[path.count - 1] = next }
               }.id(link)
-            } else { CityDateView(city: city, listID: listID).id(link) }
+            } else {
+              let date = link.query.first { $0.name == "date" }?.value
+              CityDateView(city: city, listID: listID, selectedDate: date.flatMap(PlanDay.init)).id(link)
+            }
           } else if let listID = PlanRoutes.listID(link) {
             SocialQuery(query: "sharedLists:getSharedList", arguments: ["listId": listID], type: SharedListDetail?.self) { list in
-              List(list?.cities ?? [], id: \.self) { city in
+              PaletteList { ForEach(list?.cities ?? [], id: \.self) { city in
                 var route: URLComponents {
                   var parts = URLComponents()
                   parts.path = link.path.first == "new-trip" ? "/new-trip" : "/date-plan"
@@ -226,10 +215,10 @@ struct SignedInView: View {
                   return parts
                 }
                 if let target = route.string.flatMap({ AppLink($0) }) { NavigationLink(city, value: target) }
-              }
+              } }
             }
           } else {
-            PlanCityView(trip: link.path.first == "new-trip") { target in
+            PlanCityView(trip: link.path.first == "new-trip", date: link.query.first { $0.name == "date" }?.value) { target in
               if link.path == ["go-out"], path.last == link { path[path.count - 1] = target }
             }
           }
@@ -251,10 +240,15 @@ struct SignedInView: View {
         case "plan-gate", "paywall": PlanGateView()
         default: ShellDestination(link: link)
         } }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .scrollContentBackground(.hidden)
+        .background(palette.background.ignoresSafeArea())
+        .toolbarTitleDisplayMode(.inline)
       }
     }
-    .modifier(CancelSurveyCard(home: tab == .library && path.isEmpty))
-    .modifier(TrialReminderObserver(home: tab == .library && path.isEmpty))
+    .modifier(CancelSurveyCard(home: tab == .explore && path.isEmpty))
+    .modifier(TrialReminderObserver(home: tab == .explore && path.isEmpty))
     .modifier(SiriFolderRefresh(entitled: access.pro))
     .environment(access)
     .sheet(item: $billing) { BillingSheet(destination: $0, confirmed: { access.retry += 1 }) }
@@ -281,7 +275,7 @@ struct SignedInView: View {
       }
     }
     .onChange(of: tab) { _, destination in
-      if destination != .library { librarySearchSeed = nil }
+      if destination != .search { librarySearchSeed = nil }
     }
     .onChange(of: pendingLink, initial: true) { _, link in
       guard let link else { return }
@@ -303,11 +297,11 @@ struct SignedInView: View {
     librarySearchSeed = nil
     if fromPersonalIntent, access.pro || access.loading, link.path == ["home"],
       let term = link.query.first(where: { $0.name == "query" })?.value {
-      librarySearchSeed = LibraryView.SearchSeed(term: term)
+      librarySearchSeed = SearchTabView.SearchSeed(term: term)
     }
     switch link.path {
     case ["map"], ["share"], ["plan-gate"]: tab = .map; path = []
-    case ["home"]: tab = .library; path = []
+    case ["home"]: tab = librarySearchSeed == nil ? .explore : .search; path = []
     case ["paywall"]: billing = .paywall
     case ["sign-in"]: break
     default: setPath([link])
@@ -325,7 +319,7 @@ struct SignedInView: View {
 
   private func setPath(_ next: [AppLink]) {
     if let link = next.last, link.query.isEmpty, link.path == ["map"] || link.path == ["home"] {
-      tab = link.path == ["map"] ? .map : .library
+      tab = link.path == ["map"] ? .map : .explore
       path = []
     } else {
       path = next
@@ -358,14 +352,11 @@ private struct ShellDestination: View {
 
 private struct PlanCityView: View {
   let trip: Bool
+  let date: String?
   let singleCity: (AppLink) -> Void
-  struct City: Decodable {
-    let city: String
-    let placeCount: Int?
-  }
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
-  @State private var cities: [City]?
+  @State private var cities: [LibraryCity]?
   @State private var failed = false
   @State private var attempt = 0
 
@@ -378,12 +369,13 @@ private struct PlanCityView: View {
           ContentUnavailableView(copy("plan.emptyTitle"), systemImage: "mappin",
             description: Text(copy("homePlaces.planNeedsPlaces")))
         } else {
-          List(cities, id: \.city) { city in
+          PaletteList { ForEach(cities, id: \.city) { city in
             var url: URLComponents {
               var parts = URLComponents()
               parts.path = trip ? "/new-trip" : "/go-out"
               parts.queryItems = [URLQueryItem(name: "city", value: city.city)]
               if trip { parts.queryItems?.append(URLQueryItem(name: "mode", value: "generate")) }
+              else if let date { parts.queryItems?.append(URLQueryItem(name: "date", value: date)) }
               return parts
             }
             if let link = url.string.flatMap({ AppLink($0) }) {
@@ -392,7 +384,7 @@ private struct PlanCityView: View {
                   if cities.count == 1 { singleCity(link) }
                 }
             }
-          }
+          } }
         }
       } else {
         ProgressView()
@@ -402,7 +394,7 @@ private struct PlanCityView: View {
     .task(id: attempt) {
       failed = false
       do {
-        for try await listed in backend.query("items:listCities", as: [City].self) {
+        for try await listed in backend.libraryCities() {
           cities = listed.filter { $0.placeCount != 0 }
         }
       } catch { if !Task.isCancelled { failed = true } }

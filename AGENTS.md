@@ -7,15 +7,15 @@ the product model, architecture, commands, and conventions. Keep this file
 short and use it as the routing layer rather than duplicating that reference.
 
 Before editing native app code, consult the Expo SDK 58 documentation linked in
-`CLAUDE.md`. Before editing `apps/native/convex/**`, read
-`apps/native/convex/_generated/ai/guidelines.md` and use the Convex-specific
+`CLAUDE.md`. Before editing `apps/backend/convex/**`, read
+`apps/backend/convex/_generated/ai/guidelines.md` and use the Convex-specific
 workflow described there.
 
 ## Repository map
 
-- `apps/native` is the full product: Expo Router client plus Convex backend.
+- `apps/native` is the Expo Router client.
 - `apps/web` is the marketing site and its server-backed waitlist routes.
-- `apps/native/convex` is the backend source of truth.
+- `apps/backend` is the Convex backend package; `apps/backend/convex` is its source of truth.
 - `apps/ios` is the SwiftUI app that replaces the Expo client on iOS, one milestone at a time
   (`docs/plans/swift-migration.md`). The Expo client stays as the Android app. Logic lives in the `ShelvrKit` package, which
   `swift test` runs on the Mac; `Shelvr.xcodeproj` holds the views. Debug builds are
@@ -23,8 +23,8 @@ workflow described there.
 
 ### Where things live
 
-Check here before searching. Paths that start with `src/` or `convex/` are
-under `apps/native`. Paths that start with `apps/`, `docs/`, `tools/` or
+Check here before searching. Paths that start with `src/` are under `apps/native`
+and paths that start with `convex/` are under `apps/backend`. Paths that start with `apps/`, `docs/`, `tools/` or
 `.github/` are relative to the repository root.
 
 - **No `hooks/` or `features/` directory.** Hooks and feature logic sit flat in
@@ -105,9 +105,11 @@ under `apps/native`. Paths that start with `apps/`, `docs/`, `tools/` or
   those rather than grepping call sites.
 - **Marketing site buttons and samples:** the App Store buttons in the site
   header, on the landing page and on the reel place finder's results are
-  `apps/web/src/components/MapCta.tsx`. The hero's Lisbon map and the strip's
-  evening card are drawn from `apps/web/src/lib/sampleCity.ts`, and the
-  finder's sketch from `apps/web/src/lib/placeSketch.ts`. Their click-through
+  `apps/web/src/components/MapCta.tsx`. The homepage's phone deck shows the app screens listed in
+  `apps/web/src/lib/appScreens.ts`, and the deck's motion is
+  `apps/web/src/lib/phoneDeck.ts`. The date planner page's sample evening is
+  drawn from `apps/web/src/lib/sampleCity.ts`, and the finder's sketch from
+  `apps/web/src/lib/placeSketch.ts`. Their click-through
   queries are in `docs/analytics/growth-funnel.md`. Their emoji test is
   assigned before paint by the inline script from
   `apps/web/src/lib/ctaVariant.ts` in `apps/web/src/app/site-document.tsx`, and sent
@@ -175,7 +177,7 @@ under `apps/native`. Paths that start with `apps/`, `docs/`, `tools/` or
 ESLint enforces file and identifier naming (`eslint-plugin-check-file` and
 `@typescript-eslint/naming-convention`; generated Convex files are exempt).
 
-- `apps/native/convex/**` modules and their co-located tests are
+- `apps/backend/convex/**` modules and their co-located tests are
   lowerCamelCase.
 - `apps/native/src/**` files are kebab-case.
 - `apps/web/src/components/**` are PascalCase, `src/lib` modules are
@@ -200,16 +202,16 @@ use `expo lint`, which silently skips the `convex/` backend.
 1. Inspect the relevant files and preserve existing user changes.
 2. Make the smallest complete change that matches nearby patterns.
 3. Add or update behavior-focused tests for changed entry points and regressions.
-4. Run the narrowest relevant check, then run `pnpm run check` before finishing.
+4. Run the narrowest relevant local check and use GitHub CI for the full code gate.
 5. Report the files changed, checks run, warnings, and anything intentionally skipped.
 
 `pnpm run check` is `check:code` (lint, typecheck, codegen drift,
 tooling tests, coverage thresholds, Knip, Syncpack) followed by the dependency
-audit (`pnpm run audit`, blocks on high/critical). CI and the pre-push hook
-both run `check:code`, the hook before a push leaves the machine. The app-level
-`check` scripts stop at lint, typecheck and tests, so run the root one; they stay
-that way because a script change in `apps/native/package.json` moves the native
-fingerprint. The audit is left out of both: CI
+audit (`pnpm run audit`, blocks on high/critical). GitHub CI runs `check:code`.
+The pre-push hook checks branch diffs with Git. Use `pnpm run check` when
+you need the whole gate locally, and run one full gate at a time. The app-level
+`check` scripts cover lint, typecheck and tests. A script change in
+`apps/native/package.json` moves the native fingerprint. GitHub CI
 audits a pull request only when it changes a `package.json`, the lockfile or
 `pnpm-workspace.yaml`, and `audit.yml` runs it daily, where a failed run is the
 alert for a new advisory. Knip's
@@ -223,7 +225,7 @@ against `_generated/api.d.ts` before removing it. Advisories
 with no compatible fix yet are baselined in `pnpm.auditConfig.ignoreGhsas` in
 the root `package.json`; re-evaluate that list when bumping dependencies.
 Use `pnpm run coverage` when iterating on test changes. Tests are co-located
-under `apps/native/convex/**`, `apps/native/src/**`, and `apps/web/src/**`.
+under `apps/backend/convex/**`, `apps/native/src/**`, and `apps/web/src/**`.
 Convex tests use `newConvexTest()` from `convex/test.setup.ts`; web tests use
 Vitest with Node by default and jsdom when browser APIs are needed.
 
@@ -305,9 +307,9 @@ cannot happen.
 | File and identifier naming                                                                                   | ESLint `check-file`, `naming-convention`                                                                         | `lint`                               |
 | Complexity limits, zero lint warnings                                                                        | ESLint `complexity`, `max-*`, `--max-warnings 0`                                                                 | `lint`                               |
 | No `console.*` in app code outside the loggers                                                               | ESLint `no-console` (native `src/` allows `warn`)                                                                | `lint`                               |
-| `check:code` is the one gate                                                                                 | Wiring only: `.husky/pre-push` and the CI `Gate` step call it                                                    | nowhere if they stop                 |
+| GitHub runs the full `check:code` gate                                                                       | CI `Gate` step                                                                                                   | CI `check`                           |
 | Local E2E settings precede launch values; overrides and CI semantics hold                                    | `tools/e2e-config.test.mjs` imports config and launch settings in isolated processes                             | `check:code`                         |
-| The pre-push hook gates a push of branch commits, not deletes or tags                                        | `tools/pre-push.test.mjs` pushes through the real hook                                                           | `check:code`                         |
+| Pre-push checks branch diffs with Git and skips deletes and tags                                             | `tools/pre-push.test.mjs` pushes through the real hook                                                           | `check:code`                         |
 | Convex modules the app imports pull in no server-only package (zod, ai, linkedom)                            | `src/lib/client-bundle-imports.test.ts` walks their imports                                                      | `check:code`                         |
 | `_generated/api.d.ts` lists every Convex module                                                              | `tools/verify-convex-codegen.mjs`                                                                                | `check:code`                         |
 | Copy lives in `en.json`; generated catalogs untouched                                                        | `localization-source.test.ts`, `localization-catalogs.test.ts`                                                   | `check:code`                         |
@@ -324,7 +326,7 @@ cannot happen.
 | A PR shows how it was verified; UI shows a screenshot                                                        | `tools/verify-pr-evidence.mjs`                                                                                   | CI `PR evidence`                     |
 | A PR records a REVIEW.md review; owner paths wait for Ashish's `/approve <commit>` naming the head           | `tools/verify-pr-evidence.mjs` (`OWNER_PATTERNS`, `ownerApproved`); `owner-approve.yml` re-runs the check        | CI `PR evidence`                     |
 | No high or critical advisories                                                                               | `pnpm run audit`                                                                                                 | `check`, CI on dependency PRs, daily |
-| Public queries and mutations use the auth builders or are in `PUBLIC_ON_PURPOSE`                             | `convex/model/publicFunctions.test.ts`; public actions stay review-only                                          | `check:code`                         |
+| Public queries and mutations use the auth builders or are in `PUBLIC_ON_PURPOSE`                             | ESLint on raw `query`/`mutation`; `convex/model/publicFunctions.test.ts`; public actions stay review-only        | `lint`, `check:code`                 |
 | A built function refuses a signed-out and a deleting caller before its handler                               | The same test calls each one with a ctx stub and fails if a builder calls the handler first                      | `check:code`                         |
 | A `PUBLIC_ON_PURPOSE` reason matches its handler                                                             | Review against `REVIEW.md`; CODEOWNERS only labels the file                                                      | nowhere                              |
 | No client `userId`; `liveOwner` before acting for an account                                                 | Review against `REVIEW.md`                                                                                       | nowhere                              |

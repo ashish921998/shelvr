@@ -3,10 +3,13 @@ import ShelvrKit
 import SwiftUI
 
 struct CityDateView: View {
+  private struct PlansRequest: Equatable { let day: PlanDay?; let attempt: Int }
   let city: String
   let listID: String?
+  let selectedDate: PlanDay?
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
+  @Environment(\.locale) private var locale
   @State private var result: CityDate?
   @State private var evening: Evening?
   @State private var triedFirst = Set<Int>()
@@ -19,9 +22,17 @@ struct CityDateView: View {
   @State private var lockedFirst = false
   @State private var anchorFailed = false
   @State private var loadAttempt = 0
+  @State private var dayPlans: [SavedDatePlan]?
+  @State private var plansFailed = false
+  @State private var plansAttempt = 0
+
+  private var dayLabel: String? {
+    selectedDate?.formatted(.dateTime.weekday(.wide).month(.wide).day().locale(locale))
+  }
 
   var body: some View {
-    List {
+    PaletteList {
+      if let dayLabel { Label(dayLabel, systemImage: "calendar").font(.headline) }
       if busy { ProgressView(copy("datePlan.planning")) }
       else if let result {
         if let evening, result.stops.indices.contains(evening.first), result.stops.indices.contains(evening.second) {
@@ -29,6 +40,13 @@ struct CityDateView: View {
           stop(result, evening, first: false)
           ShareLink(item: [copy("datePlan.shareIntro", ["city": city]), result.stops[evening.first].name, result.stops[evening.second].name].joined(separator: "\n")) {
             Label(copy("datePlan.send"), systemImage: "square.and.arrow.up")
+          }
+          if let selectedDate, let dayLabel, let dayPlans {
+            let stops = [result.stops[evening.first], result.stops[evening.second]]
+            SaveToDayRow(city: city, listID: listID, day: selectedDate, label: dayLabel, stops: stops, saved: dayPlans.contains { $0.matches(stops) })
+              .id(selectedDate)
+          } else if plansFailed {
+            Button(copy("common.retry")) { plansAttempt += 1 }
           }
         } else {
           let noPair = result.status == "no_pair"
@@ -59,6 +77,13 @@ struct CityDateView: View {
         if failed { Text(copy("datePlan.failed")) }
       }
     }.navigationTitle(city)
+      .task(id: PlansRequest(day: selectedDate, attempt: plansAttempt)) {
+        dayPlans = nil
+        plansFailed = false
+        guard let selectedDate else { return }
+        do { for try await plans in backend.savedDatePlans(from: selectedDate, to: selectedDate) { dayPlans = plans } }
+        catch { if !Task.isCancelled { dayPlans = nil; plansFailed = true } }
+      }
       .socialOperation(gate, failure: copy("datePlan.failed"), close: copy("common.close"))
     .sheet(isPresented: $picking) {
       NavigationStack {
@@ -67,13 +92,13 @@ struct CityDateView: View {
           else if let starts {
             if starts.isEmpty { Text(copy("datePlan.firstUnavailable")) }
             else {
-              List(starts, id: \.self) { spot in
+              PaletteList { ForEach(starts, id: \.self) { spot in
                 Button(spot.name) { picking = false; Task { await generate("surprise", firstSpot: spot) } }
-              }
+              } }
             }
           } else { ProgressView() }
         }
-        .navigationTitle(copy("datePlan.pickFirst"))
+        .sheetTitle(copy("datePlan.pickFirst"))
         .toolbar { Button(copy("common.cancel")) { picking = false } }
         .task(id: loadAttempt) {
           anchorFailed = false
@@ -81,6 +106,7 @@ struct CityDateView: View {
           catch { if !Task.isCancelled { anchorFailed = true } }
         }
       }
+      .paletteSheet()
     }
   }
 
@@ -129,6 +155,57 @@ struct CityDateView: View {
       if canOffer, SaveFailure(error) == .proRequired {
         gate.askToPurchase { await generate(kind, firstSpot: firstSpot, canOffer: false) }
       } else { failed = true }
+    }
+  }
+}
+
+private struct SaveToDayRow: View {
+  let city: String
+  let listID: String?
+  let day: PlanDay
+  let label: String
+  let stops: [EveningStop]
+  let saved: Bool
+  @Environment(Backend.self) private var backend
+  @Environment(\.copy) private var copy
+  @State private var saving = false
+  @State private var failed = false
+  @State private var savedPairs = Set<[Double]>()
+
+  var body: some View {
+    Group { row }
+      .onChange(of: saved) { _, now in if now { savedPairs.removeAll() } }
+  }
+
+  @ViewBuilder private var row: some View {
+    if saved || savedPairs.contains(pair) {
+      Label(copy("datePlan.savedToDay", ["day": label]), systemImage: "checkmark.circle.fill")
+    } else {
+      Button {
+        Task { await save() }
+      } label: {
+        Label(copy("datePlan.saveToDay", ["day": label]), systemImage: "calendar.badge.plus")
+      }.disabled(saving)
+    }
+    if failed { Text(copy("datePlan.saveFailed")) }
+  }
+
+  private var pair: [Double] { stops.flatMap { [$0.lat, $0.lng] } }
+
+  private func save() async {
+    guard !saving, let owner = backend.userID else { return }
+    let session = backend.sessionGeneration
+    saving = true
+    failed = false
+    defer { saving = false }
+    do {
+      try await backend.saveDatePlan(city: city, day: day, stops: stops, listID: listID)
+      guard backend.userID == owner, backend.sessionGeneration == session else { return }
+      if !saved { savedPairs.insert(pair) }
+    } catch {
+      guard backend.userID == owner, backend.sessionGeneration == session else { return }
+      Analytics.capture("date_plan_save_failed", ["reason": PastedLink.planningFailure(error)])
+      failed = true
     }
   }
 }

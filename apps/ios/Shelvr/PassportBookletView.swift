@@ -8,9 +8,8 @@ struct PassportBookletView: View {
   @State private var index = 0
   @Environment(\.dismiss) private var dismiss
   @Environment(\.copy) private var copy
-  @Environment(\.colorScheme) private var scheme
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  @AppStorage("swift.appearance") private var appearance = "system"
+  @Environment(\.palette) private var palette
 
   init(cities: [PassportCityStamp], counts: (cities: Int, countries: Int)) {
     self.counts = counts
@@ -18,7 +17,6 @@ struct PassportBookletView: View {
   }
 
   var body: some View {
-    let palette = HomeChromePalette(scheme, appearance: appearance)
     let page = RoundedRectangle(cornerRadius: 22, style: .continuous)
     ZStack {
       palette.background.ignoresSafeArea()

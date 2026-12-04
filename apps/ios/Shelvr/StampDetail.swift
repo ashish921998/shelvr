@@ -11,7 +11,7 @@ struct StampDetail: View {
 
   var body: some View {
     NavigationStack {
-      List {
+      PaletteList {
         if let url = stamp.cover.flatMap(URL.init(string:)) {
           AsyncImage(url: url) { image in image.resizable().scaledToFit() }
             placeholder: { ProgressView() }
@@ -35,7 +35,7 @@ struct StampDetail: View {
         }
         Button(copy("passport.removeStamp"), role: .destructive) { remove = true }.disabled(operation.busy)
       }
-      .navigationTitle(stamp.name)
+      .sheetTitle(stamp.name)
       .toolbar {
         ToolbarItem(placement: .confirmationAction) { Button(copy("common.close")) { finish(nil) } }
       }

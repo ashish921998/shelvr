@@ -659,6 +659,7 @@
     "other": "You saved %{formattedCount} places to go."
   },
   "search.noResults": "No saves match “%{query}”.",
+  "search.noResultsInCity": "No saves in %{city} match “%{query}”.",
   "spaces.addedTo": "Added to %{space}",
   "spaces.removedFrom": "Removed from %{space}",
   "errors.saveFallback": "Save failed. Please try again.",
@@ -1017,6 +1018,9 @@
   "datePlan.changeFor": "Change %{name}",
   "datePlan.directions": "Directions to stop 1",
   "datePlan.send": "Send to your date",
+  "datePlan.saveToDay": "Save to %{day}",
+  "datePlan.savedToDay": "Saved to %{day}",
+  "datePlan.saveFailed": "Couldn't save the plan. Try again.",
   "datePlan.shareIntro": "Date night in %{city}? Here's the plan:",
   "datePlan.noAnchorTitle": "Nothing saved for this yet",
   "datePlan.noAnchorClassic": "Save a restaurant or a bar in %{city}, then plan again.",
@@ -1058,6 +1062,9 @@
     "other": "%{formattedCount} spots from this save"
   },
   "spots.openCity": "Open %{city}",
+  "spots.removePlace": "Remove %{name} from this save",
+  "spots.noneLeft": "No places left in this save",
+  "spots.fixPlaces": "Wrong or missing a place?",
   "placeCategory.restaurant": "Restaurant",
   "placeCategory.foodMarket": "Food market",
   "placeCategory.cafe": "Café",
@@ -1535,5 +1542,18 @@
     "one": "Your passport has %{formattedCount} city",
     "other": "Your passport has %{formattedCount} cities"
   },
-  "mapSheet.groupTitle": "%{name} +%{count}"
+  "mapSheet.groupTitle": "%{name} +%{count}",
+  "navigation.calendar": "Calendar",
+  "navigation.explore": "Explore",
+  "cityMap.showList": "Show list",
+  "cityMap.seeMore": {
+    "one": "See %{formattedCount} more",
+    "other": "See %{formattedCount} more"
+  },
+  "placePage.call": "Call",
+  "placePage.website": "Website",
+  "placePage.savesTab": "Saves",
+  "placePage.aboutTab": "About",
+  "item.savedFrom": "Saved from %{source}",
+  "calendar.emptyDay": "Nothing planned this day"
 }

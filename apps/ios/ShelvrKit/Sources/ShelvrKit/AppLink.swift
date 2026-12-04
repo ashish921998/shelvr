@@ -61,3 +61,31 @@ public struct AppLink: Hashable, Sendable {
     fragment = keepParameters ? url.fragment : nil
   }
 }
+
+extension AppLink {
+  private init(path: [String], query: [URLQueryItem]) {
+    self.path = path
+    self.query = query
+    fragment = nil
+  }
+
+  public static func item(_ id: String, from: String? = nil) -> AppLink {
+    AppLink(path: ["item", id], query: from.map { [URLQueryItem(name: "from", value: $0)] } ?? [])
+  }
+
+  public static func city(_ name: String) -> AppLink {
+    AppLink(path: ["city", name], query: [])
+  }
+
+  public static func datePlan(city: String, date: PlanDay? = nil) -> AppLink {
+    AppLink(path: ["date-plan"], query: [URLQueryItem(name: "city", value: city)] + dateItem(date))
+  }
+
+  public static func goOut(city: String? = nil, date: PlanDay? = nil) -> AppLink {
+    AppLink(path: ["go-out"], query: (city.map { [URLQueryItem(name: "city", value: $0)] } ?? []) + dateItem(date))
+  }
+
+  private static func dateItem(_ date: PlanDay?) -> [URLQueryItem] {
+    date.map { [URLQueryItem(name: "date", value: $0.key)] } ?? []
+  }
+}
