@@ -10,6 +10,9 @@ describe("the save TikTok places guide", () => {
     expect(html).toMatch(
       /Open the iPhone share sheet.*Choose Shelvr.*Find the places on your map/,
     );
+    expect(html).toContain(
+      "You can also tap Copy link in TikTok, open Shelvr, tap +, and paste the link.",
+    );
     expect(html).toContain("One map for every app");
     expect(html).toContain('href="/reel-place-finder"');
     expect(html).toContain('href="/save-places-from-reels"');
@@ -21,6 +24,8 @@ describe("the save TikTok places guide", () => {
   it("makes no price claim", () => {
     const html = renderToStaticMarkup(<SaveTikTokPlacesPage />);
 
-    expect(html).not.toMatch(/\$\d|free trial|subscription/i);
+    expect(html).not.toMatch(
+      /\$\d|€|£|\bprice|\btrial\b|subscription|per month|per year/i,
+    );
   });
 });
