@@ -613,7 +613,7 @@ private extension View {
   func mapChrome(_ shape: some Shape, palette: HomeChromePalette, solid: Bool = false) -> some View {
     if #available(iOS 26, *), !solid { glassEffect(.regular.interactive(), in: shape) }
     else {
-      background(palette.frame, in: shape).overlay { shape.stroke(palette.stroke) }
+      background(palette.frame, in: shape).overlay { if !solid { shape.stroke(palette.stroke) } }
         .shadow(color: palette.shadow.opacity(0.20), radius: 3, y: 2)
     }
   }
