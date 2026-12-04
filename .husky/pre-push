@@ -11,4 +11,12 @@ while read -r _ local_sha remote_ref _; do
   case "$local_sha" in *[!0]*) ;; *) continue ;; esac
   GIT_ATTR_SOURCE="$local_sha" git --no-pager log --check --format= --no-ext-diff --no-textconv \
     "$local_sha" --not --remotes="$remote" >&2 || exit $?
+  for merge in $(git rev-list --merges "$local_sha" --not --remotes="$remote"); do
+    git diff-tree --cc --name-only --format= "$merge" | while IFS= read -r file; do
+      if git show "$merge:$file" 2>/dev/null | grep -qE '^(<{7}|={7}|>{7})( |$)'; then
+        echo "$merge:$file: leftover conflict marker" >&2
+        exit 1
+      fi
+    done || exit 1
+  done
 done

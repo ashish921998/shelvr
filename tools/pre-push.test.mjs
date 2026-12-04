@@ -86,6 +86,16 @@ test("the pre-push hook refuses whitespace errors and conflict markers in a bran
   expectPush("that branch rebased onto trunk", "+topic:topic", true);
   work.git("switch", "--quiet", "main");
 
+  work.git("switch", "--quiet", "-c", "side");
+  work.commit("side", { "d.txt": "side\n" });
+  work.git("switch", "--quiet", "main");
+  work.commit("main side", { "d.txt": "main\n" });
+  assert.throws(() => work.git("merge", "--quiet", "side"));
+  work.git("add", "d.txt");
+  work.git("commit", "--quiet", "--no-edit");
+  expectPush("a merge committed with conflict markers", "main:feature", false);
+  work.git("reset", "--quiet", "--hard", "HEAD~1");
+
   work.commit("conflict", {
     "b.txt": "<<<<<<< HEAD\nmine\n=======\ntheirs\n>>>>>>> other\n",
   });
