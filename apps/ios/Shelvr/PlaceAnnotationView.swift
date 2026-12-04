@@ -140,7 +140,8 @@ final class PlaceAnnotationView: MKAnnotationView {
     guard let source, photo.image == nil else { return }
     photoTask = Task { [weak self] in
       let image = await PlacePhotos.shared.photo(for: source)
-      guard let self, !Task.isCancelled, let image, self.photoID == source.id else { return }
+      guard let self, !Task.isCancelled, self.photoID == source.id else { return }
+      self.photoTask = nil
       self.photo.image = image
       self.updatePresentation()
       self.photoSizeChanged?()
@@ -172,7 +173,7 @@ final class PlaceAnnotationView: MKAnnotationView {
       let visit = pin.visited ? copy("passport.wentNoDate") : nil
       let status = [source, category, visit].compactMap { $0 }.joined(separator: ", ")
       showPlace(emoji: pin.place.emoji, saved: pin.place.isSaved, visited: pin.visited,
-        photoFace: !compact && (pin.place.photo != nil || photo.image != nil),
+        photoFace: !compact && (photo.image != nil || (pin.place.photo != nil && photoTask != nil)),
         title: pin.place.name, status: status, color: color(for: kind, saved: pin.place.isSaved))
     case .cluster(let cluster), .stack(let cluster, _):
       let count = cluster.memberAnnotations.count
