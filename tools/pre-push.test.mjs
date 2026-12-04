@@ -43,13 +43,16 @@ test("the pre-push hook refuses whitespace errors and conflict markers in a bran
       `Pushing ${what} (${refspec}) should be ${ok ? "accepted" : "refused"}.`,
     );
 
+  const head = () => work.git("rev-parse", "HEAD").trim();
+
   work.commit("first", { "a.txt": "one\n" });
   expectPush("a clean new branch", "main:feature", true);
   work.commit("second", { "a.txt": "one\ntwo\n" });
+  const second = head();
   expectPush("a clean update", "main:feature", true);
 
   work.commit("trailing", { "a.txt": "one\ntwo \n" });
-  const trailing = work.git("rev-parse", "HEAD").trim();
+  const trailing = head();
   expectPush("trailing whitespace", "main:feature", false);
   expectPush(
     "trailing whitespace to a new branch by commit ID",
@@ -57,9 +60,31 @@ test("the pre-push hook refuses whitespace errors and conflict markers in a bran
     false,
   );
   expectPush("trailing whitespace to a tag", `${trailing}:refs/tags/t1`, true);
-
   work.commit("fixed", { "a.txt": "one\ntwo\n" });
-  expectPush("a fix on top of the bad commit", "main:feature", true);
+  expectPush("a bad commit with a fix on top", "main:feature", false);
+  work.git("reset", "--quiet", "--hard", second);
+
+  work.git("switch", "--quiet", "-c", "upstream");
+  work.commit("upstream", { "licence.txt": "text \n" });
+  work.git(
+    "-c",
+    "core.hooksPath=/dev/null",
+    "push",
+    "--quiet",
+    "origin",
+    "upstream:trunk",
+  );
+  work.git("switch", "--quiet", "main");
+  work.commit("third", { "a.txt": "one\ntwo\nthree\n" });
+  work.git("merge", "--quiet", "--no-edit", "origin/trunk");
+  expectPush("trunk merged in with an old bad line", "main:feature", true);
+
+  work.git("switch", "--quiet", "-c", "topic", second);
+  work.commit("topic", { "c.txt": "topic\n" });
+  expectPush("another clean branch", "topic:topic", true);
+  work.git("rebase", "--quiet", "origin/trunk");
+  expectPush("that branch rebased onto trunk", "+topic:topic", true);
+  work.git("switch", "--quiet", "main");
 
   work.commit("conflict", {
     "b.txt": "<<<<<<< HEAD\nmine\n=======\ntheirs\n>>>>>>> other\n",
