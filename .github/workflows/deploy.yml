@@ -110,7 +110,7 @@ jobs:
           fi
 
       - name: Deploy to Convex production
-        working-directory: apps/native
+        working-directory: apps/backend
         env:
           CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
         run: pnpm exec convex deploy

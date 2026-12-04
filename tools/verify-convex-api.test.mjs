@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -14,7 +16,8 @@ import {
   signatures,
 } from "./verify-convex-api.mjs";
 
-const path = (name) => `apps/native/convex/${name}.ts`;
+const path = (name) => `apps/backend/convex/${name}.ts`;
+const legacyPath = (name) => `apps/native/convex/${name}.ts`;
 const tree = (modules) =>
   new Map(
     Object.entries(modules).map(([name, source]) => [path(name), source]),
@@ -506,4 +509,41 @@ test("refs with no common history are refused, not compared", () => {
   const result = check("main", "elsewhere");
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /share no history/);
+});
+
+const moved = createRepo("convex-api-moved-");
+after(() => moved.remove());
+moved.commit("root", {
+  [legacyPath("items")]: items,
+  [legacyPath("model/items")]: shared,
+});
+const checkMoved = (head) =>
+  spawnSync(process.execPath, [checkScript, "main", head], {
+    cwd: moved.dir,
+    encoding: "utf8",
+  });
+
+const moveConvex = (branch) => {
+  moved.git("checkout", "--quiet", "-b", branch, "main");
+  mkdirSync(join(moved.dir, "apps/backend"), { recursive: true });
+  moved.git("mv", "apps/native/convex", "apps/backend/convex");
+  moved.commit("refactor: move convex");
+};
+
+test("moving the convex directory is not a contract change", () => {
+  moveConvex("move");
+  const result = checkMoved("move");
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.match(result.stdout, /No public contract was narrowed/);
+  assert.doesNotMatch(result.stdout, /added|removed|changed contract/);
+});
+
+test("a narrowing made after the move still fails", () => {
+  moveConvex("move-then-narrow");
+  moved.commit("refactor: drop deleteItem", {
+    [path("items")]: withoutDelete,
+  });
+  const result = checkMoved("move-then-narrow");
+  assert.equal(result.status, 1, result.stdout + result.stderr);
+  assert.match(result.stdout, /items:deleteItem/);
 });

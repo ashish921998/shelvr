@@ -1,5 +1,5 @@
 // Generates the RS256 keypair Convex Auth uses to sign its JWTs.
-// Run with `node generateKeys.mjs` from apps/native, then paste the two printed
+// Run with `node generateKeys.mjs` from apps/backend, then paste the two printed
 // lines (JWT_PRIVATE_KEY and JWKS) into the Convex dashboard Environment
 // Variables page. From the Convex Auth manual setup docs:
 // https://labs.convex.dev/auth/setup/manual
