@@ -102,11 +102,11 @@ struct CalendarView: View {
       Text(format(key, .dateTime.weekday(.narrow))).font(.caption.weight(.semibold)).foregroundStyle(palette.muted)
       Text(format(key, .dateTime.day()))
         .font(.callout.weight(.bold))
-        .foregroundStyle(selected ? palette.onInk : city == nil ? palette.foreground : .white)
+        .foregroundStyle(selected ? palette.onAction : city == nil ? palette.foreground : .white)
         .shadow(color: city == nil || selected ? .clear : .black.opacity(0.5), radius: 2)
         .frame(width: 40, height: 40)
         .background {
-          if selected { Circle().fill(palette.ink) }
+          if selected { Circle().fill(palette.action) }
           else if let city {
             LibraryCityPhoto(city: city).clipShape(Circle()).overlay(Circle().fill(.black.opacity(0.15)))
           }
@@ -141,8 +141,8 @@ struct CalendarView: View {
         NavigationLink(value: planLink) {
           row(title: copy("homePlaces.planDate"), subtitle: nil, chevron: true) {
             Image(systemName: "figure.walk").font(.system(size: 20, weight: .semibold))
-              .foregroundStyle(palette.onInk)
-              .frame(maxWidth: .infinity, maxHeight: .infinity).background(palette.ink)
+              .foregroundStyle(palette.onAction)
+              .frame(maxWidth: .infinity, maxHeight: .infinity).background(palette.action)
           }
         }
         .simultaneousGesture(TapGesture().onEnded {
@@ -187,7 +187,7 @@ struct CalendarView: View {
     NavigationLink(value: link) {
       row(title: stop.name, subtitle: [stop.area, city].compactMap { $0 }.joined(separator: " · "), chevron: false) {
         Image(systemName: "figure.walk").font(.system(size: 18, weight: .semibold)).foregroundStyle(palette.primaryText)
-          .frame(maxWidth: .infinity, maxHeight: .infinity).background(palette.background)
+          .frame(maxWidth: .infinity, maxHeight: .infinity).background(palette.well)
       }
     }
   }
@@ -195,7 +195,7 @@ struct CalendarView: View {
   private func chevron(_ symbol: String) -> some View {
     Image(systemName: symbol).font(.system(size: 15, weight: .bold))
       .frame(width: 44, height: 44)
-      .background(palette.background, in: Circle())
+      .background(palette.well, in: Circle())
   }
 
   private func row(title: String, subtitle: String?, chevron: Bool, @ViewBuilder tile: () -> some View) -> some View {
@@ -258,7 +258,7 @@ private struct CalendarTripStops: View {
     if let city { LibraryCityPhoto(city: city) }
     else {
       Image(systemName: "airplane").font(.system(size: 18, weight: .semibold)).foregroundStyle(palette.primaryText)
-        .frame(maxWidth: .infinity, maxHeight: .infinity).background(palette.background)
+        .frame(maxWidth: .infinity, maxHeight: .infinity).background(palette.well)
     }
   }
 }

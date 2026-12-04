@@ -3,11 +3,12 @@ import SwiftUI
 extension View {
   func pill(_ palette: HomeChromePalette, radius: CGFloat = 20) -> some View {
     background(palette.frame, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+      .overlay { RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(palette.stroke) }
   }
 
   func inkButton(_ palette: HomeChromePalette) -> some View {
     buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large)
-      .tint(palette.ink).foregroundStyle(palette.onInk)
+      .tint(palette.action).foregroundStyle(palette.onAction)
   }
 }
 

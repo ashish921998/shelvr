@@ -53,10 +53,11 @@ struct AccountView: View {
       .listRowBackground(palette.frame)
       Section {
         Picker(copy("profile.appearance"), selection: $appearance) {
-          ForEach(["system", "light", "warmDark", "neutralDark"], id: \.self) { mode in
+          ForEach(["system", "light", "warmDark"], id: \.self) { mode in
             Text(copy("appearance.\(mode)")).tag(mode)
           }
         }
+        .onAppear { if appearance == "neutralDark" { appearance = "warmDark" } }
         if user != nil {
           NavigationLink(copy("feedback.open")) { FeedbackView() }
         } else if userLoaded {
