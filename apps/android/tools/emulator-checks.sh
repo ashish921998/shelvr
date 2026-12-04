@@ -8,6 +8,7 @@ PKG=app.shelvr.save.preview
 APP_LABEL="Shelvr Preview"
 ACTIVITY=app.shelvr.save.MainActivity
 SIGNED_IN="Signed in as this account"
+BACKEND_HOST=${BACKEND_HOST:-amicable-antelope-639.convex.cloud}
 mkdir -p "$OUT"
 
 log() { printf '[%s] %s\n' "$(date -u +%H:%M:%S)" "$*" | tee -a "$OUT/checks.log"; }
@@ -181,6 +182,21 @@ sys.exit(1 if kit else 0)
 EOF
 }
 
+wait_for_dns() {
+  local deadline reply=""
+  deadline=$((SECONDS + 180))
+  while ((SECONDS < deadline)); do
+    reply=$(adb shell ping -c 1 -W 2 "$BACKEND_HOST" 2>&1 || true)
+    if [[ $reply == PING* ]]; then
+      log "the emulator resolves $BACKEND_HOST"
+      return 0
+    fi
+    sleep 3
+  done
+  fail "the emulator could not resolve $BACKEND_HOST for 180s, so no check ran: ${reply//$'\n'/ }" failure-dns
+}
+
+wait_for_dns
 adb install -r -t "$APK" >/dev/null
 adb shell pm clear "$PKG" >/dev/null
 adb logcat -c || true
