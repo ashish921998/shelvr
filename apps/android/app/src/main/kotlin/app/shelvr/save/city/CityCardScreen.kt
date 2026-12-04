@@ -170,6 +170,8 @@ private fun Legend(color: Color, label: String) {
 private suspend fun shareImage(context: Context, city: String, bitmap: Bitmap) {
     val file = withContext(Dispatchers.IO) {
         val folder = File(context.cacheDir, "city-cards").apply { mkdirs() }
+        val stale = System.currentTimeMillis() - 60 * 60 * 1000
+        folder.listFiles()?.filter { it.lastModified() < stale }?.forEach { it.delete() }
         File(folder, "city-card-${System.currentTimeMillis()}.png").also { file -> file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) } }
     }
     val uri = FileProvider.getUriForFile(context, context.packageName + ".cityshare", file)

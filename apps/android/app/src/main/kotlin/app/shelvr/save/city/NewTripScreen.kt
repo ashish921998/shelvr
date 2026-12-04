@@ -182,12 +182,8 @@ fun DayStepper(value: Int, range: IntRange, enabled: Boolean, change: (Int) -> U
         Text(stringResource(R.string.trip_how_many_days), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
         val fewer = stringResource(R.string.trip_fewer_days)
         val more = stringResource(R.string.trip_more_days)
-        FilledTonalIconButton(
-            onClick = { change(value - 1) },
-            enabled = enabled && value > range.first,
-            modifier = Modifier.clearAndSetSemantics { contentDescription = fewer },
-        ) {
-            Text("−", style = MaterialTheme.typography.titleLarge)
+        FilledTonalIconButton(onClick = { change(value - 1) }, enabled = enabled && value > range.first) {
+            Text("−", style = MaterialTheme.typography.titleLarge, modifier = Modifier.clearAndSetSemantics { contentDescription = fewer })
         }
         Text("$value", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 12.dp).testTag("day_count"))
         FilledTonalIconButton(onClick = { change(value + 1) }, enabled = enabled && value < range.last) {
