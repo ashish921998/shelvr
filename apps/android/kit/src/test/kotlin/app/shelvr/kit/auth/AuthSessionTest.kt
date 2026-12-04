@@ -26,7 +26,7 @@ class AuthSessionTest {
         transport: FakeTransport,
         marker: SignOutMarker? = null,
         scope: CoroutineScope = backgroundScope,
-    ) = AuthSession(transport, vault, marker, { clock.now }, scope)
+    ) = AuthSession(transport, vault, marker, { clock.now }, scope, confined)
 
     private fun marker(): SignOutMarker =
         SignOutMarker(File(Files.createTempDirectory("shelvr-marker").toFile(), "pending-sign-out"))
@@ -277,14 +277,14 @@ class AuthSessionTest {
         val marker = marker()
         val vault = MemoryVault(tokens("a"), canDelete = false)
         val transport = FakeTransport().apply { failSignOut = true }
-        val auth = AuthSession(transport, vault, marker, { clock.now }, backgroundScope)
+        val auth = AuthSession(transport, vault, marker, { clock.now }, backgroundScope, confined)
         auth.restore()
         assertTrue(auth.isSignedIn)
         auth.signOut()
         assertFalse(auth.isSignedIn)
         assertEquals(SignOutMarker.State.PENDING, marker.state)
 
-        val relaunched = AuthSession(transport, vault, marker, { clock.now }, backgroundScope)
+        val relaunched = AuthSession(transport, vault, marker, { clock.now }, backgroundScope, confined)
         relaunched.restore()
         assertFalse(relaunched.isSignedIn)
         assertNull(relaunched.validToken())
@@ -318,7 +318,7 @@ class AuthSessionTest {
         val marker = marker()
         val vault = MemoryVault(tokens("old"), canDelete = false)
         val transport = FakeTransport(respond(tokens("new"))).apply { failSignOut = true }
-        val auth = AuthSession(transport, vault, marker, { clock.now }, backgroundScope)
+        val auth = AuthSession(transport, vault, marker, { clock.now }, backgroundScope, confined)
         auth.restore()
         auth.signOut()
         assertEquals(SignOutMarker.State.PENDING, marker.state)
@@ -326,7 +326,7 @@ class AuthSessionTest {
         auth.signIn(SignInCredential.Anonymous)
         assertEquals(SignOutMarker.State.ABSENT, marker.state)
         assertEquals(tokens("new"), vault.tokens)
-        val relaunched = AuthSession(transport, vault, marker, { clock.now }, backgroundScope)
+        val relaunched = AuthSession(transport, vault, marker, { clock.now }, backgroundScope, confined)
         relaunched.restore()
         assertTrue(relaunched.isSignedIn)
     }
@@ -366,14 +366,14 @@ class AuthSessionTest {
         val marker = marker()
         val vault = MemoryVault(tokens("a"), canDelete = false)
         val transport = FakeTransport(respond(null), FakeTransport.Reply.Fail)
-        val auth = AuthSession(transport, vault, marker, { clock.now }, backgroundScope)
+        val auth = AuthSession(transport, vault, marker, { clock.now }, backgroundScope, confined)
         auth.restore()
         assertNull(auth.validToken())
 
         auth.restore()
         assertNull(auth.validToken())
         assertFalse(auth.isSignedIn)
-        val relaunched = AuthSession(transport, vault, marker, { clock.now }, backgroundScope)
+        val relaunched = AuthSession(transport, vault, marker, { clock.now }, backgroundScope, confined)
         relaunched.restore()
         assertFalse(relaunched.isSignedIn)
         assertEquals(1, transport.requests.size)
@@ -434,6 +434,7 @@ class AuthSessionTest {
             null,
             { clock.now },
             backgroundScope,
+            confined,
         )
         try {
             auth.signIn(SignInCredential.Anonymous)

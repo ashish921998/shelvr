@@ -1,13 +1,16 @@
 package app.shelvr.kit.auth
 
+import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 
 sealed interface SignInCredential {
     val request: SignInRequest
@@ -44,24 +47,24 @@ class AuthSession(
     private val signOutMarker: SignOutMarker? = null,
     private val now: () -> Long = System::currentTimeMillis,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+    private val confined: CoroutineContext = Dispatchers.IO.limitedParallelism(1),
 ) {
     private class Held(val tokens: AuthTokens, val receivedAt: Long?)
 
-    private val lock = Any()
-    private var held: Held? = null
+    @Volatile private var held: Held? = null
     private var refresh: Deferred<Result<AuthTokens?>>? = null
     private var lastReconnect: Pair<String, Long>? = null
 
-    val isSignedIn: Boolean get() = synchronized(lock) { held != null }
+    val isSignedIn: Boolean get() = held != null
 
     val cachedAccountId: String?
-        get() = synchronized(lock) { held }?.let { Jwt.claims(it.tokens.token)?.sub }?.substringBefore("|")
+        get() = held?.let { Jwt.claims(it.tokens.token)?.sub }?.substringBefore("|")
 
     suspend fun signIn(credential: SignInCredential, beforeStoring: (AuthTokens) -> Unit = {}) {
         val fresh = transport.signIn(credential.request).tokens ?: throw AuthSessionException.SignInRefused()
         currentCoroutineContext().ensureActive()
         beforeStoring(fresh)
-        synchronized(lock) {
+        withContext(confined) {
             if (signOutMarker?.state == SignOutMarker.State.INACCESSIBLE || !vault.write(fresh)) {
                 throw AuthSessionException.SessionStorageUnavailable()
             }
@@ -77,30 +80,28 @@ class AuthSession(
         return OAuthStart(redirect, verifier)
     }
 
-    fun restore() {
-        synchronized(lock) {
-            when (signOutMarker?.state ?: SignOutMarker.State.ABSENT) {
-                SignOutMarker.State.PENDING -> forgetSession()
-                SignOutMarker.State.INACCESSIBLE -> Unit
-                SignOutMarker.State.ABSENT -> if (held == null) held = vault.read()?.let { Held(it, null) }
-            }
+    suspend fun restore() = withContext(confined) {
+        when (signOutMarker?.state ?: SignOutMarker.State.ABSENT) {
+            SignOutMarker.State.PENDING -> forgetSession()
+            SignOutMarker.State.INACCESSIBLE -> Unit
+            SignOutMarker.State.ABSENT -> if (held == null) held = vault.read()?.let { Held(it, null) }
         }
     }
 
-    suspend fun validToken(reconnecting: Boolean = false): String? {
-        val current = synchronized(lock) { held } ?: return null
+    suspend fun validToken(reconnecting: Boolean = false): String? = withContext(confined) {
+        val current = held ?: return@withContext null
         val force = reconnecting && wasRefused(current.tokens.token)
         val token = token(current, force)
-        if (reconnecting) synchronized(lock) { lastReconnect = token?.let { it to now() } }
-        return token
+        if (reconnecting) lastReconnect = token?.let { it to now() }
+        token
     }
 
-    private fun wasRefused(token: String): Boolean = synchronized(lock) {
+    private fun wasRefused(token: String): Boolean {
         val last = lastReconnect ?: return false
         if (last.first != token || now() - last.second >= REFUSAL_WINDOW_MILLIS) return false
         val receivedAt = held?.receivedAt ?: return true
         val age = now() - receivedAt
-        age > FRESH_TOKEN_MILLIS || age < 0
+        return age > FRESH_TOKEN_MILLIS || age < 0
     }
 
     private suspend fun token(current: Held, force: Boolean): String? {
@@ -115,20 +116,19 @@ class AuthSession(
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
-            synchronized(lock) { held?.tokens?.token } ?: throw error
+            held?.tokens?.token ?: throw error
         }
     }
 
     suspend fun signOut(onLocalSignOut: suspend () -> Unit = {}) {
-        signOutMarker?.record()
-        val token = synchronized(lock) {
+        val token = withContext(confined + NonCancellable) {
+            signOutMarker?.record()
             val token = held?.tokens?.token
             refresh = null
             forgetSession()
+            onLocalSignOut()
             token
-        }
-        onLocalSignOut()
-        if (token == null) return
+        } ?: return
         try {
             transport.signOut(token)
         } catch (error: CancellationException) {
@@ -143,33 +143,26 @@ class AuthSession(
     }
 
     private suspend fun refreshed(): AuthTokens? {
-        val task = synchronized(lock) {
-            refresh ?: run {
-                val refreshToken = held?.tokens?.refreshToken ?: return null
-                scope.async { runCatching { exchange(refreshToken) } }.also { created ->
-                    refresh = created
-                    created.invokeOnCompletion { synchronized(lock) { if (refresh === created) refresh = null } }
-                }
-            }
+        val task = refresh?.takeIf { it.isActive } ?: run {
+            val refreshToken = held?.tokens?.refreshToken ?: return null
+            scope.async(confined) { runCatching { exchange(refreshToken) } }.also { refresh = it }
         }
         return task.await().getOrThrow()
     }
 
     private suspend fun exchange(refreshToken: String): AuthTokens? {
         val fresh = transport.signIn(SignInRequest(refreshToken = refreshToken)).tokens
-        return synchronized(lock) {
-            when {
-                held?.tokens?.refreshToken != refreshToken -> held?.tokens
-                fresh == null -> {
-                    runCatching { signOutMarker?.record() }
-                    forgetSession()
-                    null
-                }
-                else -> {
-                    vault.write(fresh)
-                    setTokens(fresh)
-                    fresh
-                }
+        return when {
+            held?.tokens?.refreshToken != refreshToken -> held?.tokens
+            fresh == null -> {
+                runCatching { signOutMarker?.record() }
+                forgetSession()
+                null
+            }
+            else -> {
+                vault.write(fresh)
+                setTokens(fresh)
+                fresh
             }
         }
     }
