@@ -17,8 +17,9 @@ The Kotlin app that replaces the Expo client on Android, one milestone at a time
 | Release | `app.shelvr.save`         | `amiable-setter-120`    | `shelvr://auth/callback`         |
 
 Debug has the same package and scheme as the Expo preview build (`APP_VARIANT=preview` in
-`apps/native/app.config.js`), and Release the same as the Expo production build, so on one phone
-each replaces the other instead of installing beside it.
+`apps/native/app.config.js`), and Release the same as the Expo production build, so the two never
+install side by side on one phone. One replaces the other only when both are signed with the same
+certificate; otherwise Android refuses the install until the other is uninstalled.
 
 The app stops at launch if a Debug build points at production or a Release build points anywhere
 else. Anonymous sign-in shows in Debug only.
