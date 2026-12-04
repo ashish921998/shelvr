@@ -71,7 +71,10 @@ public enum SpotRemoval {
       return removed.city.map { key(city) == key($0) } ?? true
     }
     let area = removed.city.flatMap { withoutCitySuffix(place.area, $0) }
-    if !pin.area.isEmpty { return pin.area == (area ?? place.area) }
+    if !pin.area.isEmpty {
+      if let city = entry.city, let pinCity = removed.city, key(city) != key(pinCity) { return false }
+      return pin.area == (area ?? place.area)
+    }
     return inPinCity(entry.city) || removed.city != nil && (area != nil || inPinCity(place.area.isEmpty ? nil : place.area))
   }
 

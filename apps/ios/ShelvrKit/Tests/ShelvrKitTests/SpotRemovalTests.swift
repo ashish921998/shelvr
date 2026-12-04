@@ -37,6 +37,13 @@ private let listed = [taco, place("Cafe (renamed by Apple)", city: "Austin", lat
   #expect(SpotRemoval.kept(places, removing: [taco, joes]) == [places[2], places[4]])
 }
 
+@Test func removalKeepsAnotherCitysLabelWithTheSameArea() {
+  let joes = place("Joe's, Broadway", city: "New York", lat: 40.76, lng: -73.98)
+  let boston = place("Joe's, Broadway", city: "Boston")
+  let newYork = place("Joe's, Broadway", city: "New York")
+  #expect(SpotRemoval.kept([joes, boston, newYork], removing: [joes]) == [boston])
+}
+
 @Test func removalKeepsBranchLabelsAPinWithoutAnAreaCannotTellApart() {
   let joes = place("Joe's", city: "New York", lat: 40.73, lng: -74)
   let carmine = place("Joe's, Carmine St", city: "New York")
