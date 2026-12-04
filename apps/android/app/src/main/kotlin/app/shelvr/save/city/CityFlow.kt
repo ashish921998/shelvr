@@ -12,10 +12,13 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.core.net.toUri
 import app.shelvr.kit.city.EntryStack
@@ -52,6 +55,13 @@ fun CityFlow(start: CityRoute, onExit: () -> Unit, openOther: ((String) -> Unit)
             }
         },
     )
+    val screens = rememberSaveableStateHolder()
+    var kept by remember { mutableStateOf(setOf<Long>()) }
+    LaunchedEffect(stack) {
+        val live = stack.entries.map { it.id }.toSet()
+        (kept - live).forEach(screens::removeState)
+        kept = live
+    }
     BackHandler { navigator(stack.top.id).back() }
     AnimatedContent(
         targetState = stack,
@@ -65,7 +75,7 @@ fun CityFlow(start: CityRoute, onExit: () -> Unit, openOther: ((String) -> Unit)
         label = "city",
     ) { current ->
         val entry = current.top
-        CityDestination(entry.route, navigator(entry.id), openOther)
+        screens.SaveableStateProvider(entry.id) { CityDestination(entry.route, navigator(entry.id), openOther) }
     }
 }
 

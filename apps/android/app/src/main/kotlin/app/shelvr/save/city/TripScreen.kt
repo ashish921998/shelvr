@@ -222,15 +222,15 @@ private fun StopRow(
                 DropdownMenu(open, { open = false }) {
                     fun item(label: String, action: () -> Unit) = Pair(label, action)
                     val entries = buildList {
-                        add(item(context.getString(R.string.trip_stop_details)) { editing(stop) })
-                        if (index > 0) add(item(context.getString(R.string.trip_move_up)) { move(CityCalls.moveTripStop(stop.id, day, index - 1) edit stop) })
-                        if (index + 1 < count) add(item(context.getString(R.string.trip_move_down)) { move(CityCalls.moveTripStop(stop.id, day, index + 1) edit stop) })
+                        add(item(stringResource(R.string.trip_stop_details)) { editing(stop) })
+                        if (index > 0) add(item(stringResource(R.string.trip_move_up)) { move(CityCalls.moveTripStop(stop.id, day, index - 1) edit stop) })
+                        if (index + 1 < count) add(item(stringResource(R.string.trip_move_down)) { move(CityCalls.moveTripStop(stop.id, day, index + 1) edit stop) })
                         for (target in 0..trip.days.size) {
                             if (target == day) continue
                             val label = if (target == 0) {
-                                context.getString(R.string.trip_move_to_unplanned)
+                                stringResource(R.string.trip_move_to_unplanned)
                             } else {
-                                context.getString(R.string.trip_move_to_day, context.getString(R.string.trip_day, target))
+                                stringResource(R.string.trip_move_to_day, stringResource(R.string.trip_day, target))
                             }
                             val end = if (target == 0) trip.unplanned.size else trip.days[target - 1].size
                             add(item(label) { move(CityCalls.moveTripStop(stop.id, target, end) edit stop) })

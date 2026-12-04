@@ -29,11 +29,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -52,8 +52,6 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 
 private val INTERESTS = listOf("food", "coffee", "drinks", "culture", "sights", "outdoors", "shopping")
 private val PACES = listOf("easy", "balanced", "packed")
@@ -62,19 +60,28 @@ private val PACES = listOf("easy", "balanced", "packed")
 @Composable
 fun NewTripScreen(city: String, listId: String?, navigator: CityNavigator) {
     val backend = rememberCityBackend()
-    val scope = rememberCoroutineScope()
+    val creation = rememberTripCreation()
+    val busy = creation.running
     var days by rememberSaveable { mutableIntStateOf(3) }
     var pace by rememberSaveable { mutableStateOf("balanced") }
     var interests by rememberSaveable { mutableStateOf(listOf("food", "coffee", "sights")) }
     var dated by rememberSaveable { mutableStateOf(false) }
     var start by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
     var stay by rememberSaveable { mutableStateOf("") }
-    var busy by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf<String?>(null) }
+    var message by rememberSaveable { mutableStateOf<String?>(null) }
     var pickingDate by remember { mutableStateOf(false) }
     val empty = stringResource(R.string.trip_empty_result, city)
     val retry = stringResource(R.string.city_retry_soon)
     val pro = stringResource(R.string.city_pro_required)
+    LaunchedEffect(creation.outcome) {
+        when (val outcome = creation.outcome) {
+            null -> return@LaunchedEffect
+            is TripOutcome.Created -> navigator.openLink("/trip-plan/${outcome.id}", replacing = true)
+            TripOutcome.Empty -> message = empty
+            is TripOutcome.Failed -> message = if (outcome.proRequired) pro else retry
+        }
+        creation.consume()
+    }
     CityScaffold(stringResource(R.string.trip_title, city), navigator.back) { padding ->
         LazyColumn(
             Modifier.fillMaxSize().padding(padding).testTag("new_trip"),
@@ -137,26 +144,12 @@ fun NewTripScreen(city: String, listId: String?, navigator: CityNavigator) {
                     Loading()
                 } else {
                     PrimaryButton(stringResource(R.string.trip_start), {
-                        busy = true
                         message = null
-                        scope.launch {
-                            try {
-                                val result = backend.act<TripPlanResult>(
-                                    CityCalls.planTrip(
-                                        city, days, pace, INTERESTS.filter { it in interests },
-                                        if (dated) LocalDate.parse(start) else null, stay.trim(), backend.locale, listId,
-                                    ),
-                                )
-                                val id = result.tripId
-                                if (id != null) navigator.openLink("/trip-plan/$id", replacing = true) else message = empty
-                            } catch (error: CancellationException) {
-                                throw error
-                            } catch (error: Exception) {
-                                message = if (error.isProRequired()) pro else retry
-                            } finally {
-                                busy = false
-                            }
-                        }
+                        val call = CityCalls.planTrip(
+                            city, days, pace, INTERESTS.filter { it in interests },
+                            if (dated) LocalDate.parse(start) else null, stay.trim(), backend.locale, listId,
+                        )
+                        creation.start { backend.act<TripPlanResult>(call).tripId }
                     }, Modifier.testTag("trip_generate"))
                 }
             }

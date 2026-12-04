@@ -109,8 +109,9 @@ fun BlankTripScreen(initialCity: String, navigator: CityNavigator) {
     var choosing by remember { mutableStateOf(false) }
     var pickingStart by remember { mutableStateOf(false) }
     var pickingEnd by remember { mutableStateOf(false) }
-    var busy by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf<String?>(null) }
+    val creation = rememberTripCreation()
+    val busy = creation.running
+    var message by rememberSaveable { mutableStateOf<String?>(null) }
     val coverFailed = stringResource(R.string.trip_setup_cover_failed)
     val editFailed = stringResource(R.string.trip_edit_failed)
     val pro = stringResource(R.string.city_pro_required)
@@ -128,31 +129,31 @@ fun BlankTripScreen(initialCity: String, navigator: CityNavigator) {
                     cover = data
                     message = null
                 }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                message = coverFailed
             } finally {
                 coverLoading = false
             }
         }
     }
+    LaunchedEffect(creation.outcome) {
+        when (val outcome = creation.outcome) {
+            null -> return@LaunchedEffect
+            is TripOutcome.Created -> navigator.openLink("/trip-plan/${outcome.id}", replacing = true)
+            TripOutcome.Empty -> message = editFailed
+            is TripOutcome.Failed -> message = if (outcome.proRequired) pro else editFailed
+        }
+        creation.consume()
+    }
     fun submit(stay: TripSearchPlace?) {
         if (busy || !valid) return
-        busy = true
-        scope.launch {
-            try {
-                val id = backend.mutate<String>(
-                    CityCalls.createBlankTrip(
-                        name, countries, city.trim(), count, if (dated) startDate else null, stay,
-                        cover?.let { Base64.encodeToString(it, Base64.NO_WRAP) },
-                    ),
-                )
-                navigator.openLink("/trip-plan/$id", replacing = true)
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Exception) {
-                message = if (error.isProRequired()) pro else editFailed
-            } finally {
-                busy = false
-            }
-        }
+        val call = CityCalls.createBlankTrip(
+            name, countries, city.trim(), count, if (dated) startDate else null, stay,
+            cover?.let { Base64.encodeToString(it, Base64.NO_WRAP) },
+        )
+        creation.start { backend.mutate<String>(call) }
     }
     val title = stringResource(if (stayStage) R.string.trip_stay else R.string.trip_setup_title)
     BackHandler(enabled = stayStage) { stayStage = false }
