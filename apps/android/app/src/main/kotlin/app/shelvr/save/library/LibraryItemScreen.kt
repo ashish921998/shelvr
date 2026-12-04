@@ -1,0 +1,331 @@
+package app.shelvr.save.library
+
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import app.shelvr.kit.library.LibrarySave
+import app.shelvr.save.R
+import java.net.URI
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+private sealed interface ItemState {
+    data object Loading : ItemState
+
+    data object Failed : ItemState
+
+    data class Loaded(val save: LibrarySave?) : ItemState
+}
+
+private const val RETRY_TICK_MS = 30_000L
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LibraryItemScreen(id: String, repository: LibraryRepository, open: (LibraryRoute) -> Unit, back: () -> Unit, openUrl: (String) -> Unit) {
+    var attempt by remember { mutableIntStateOf(0) }
+    var state by remember { mutableStateOf<ItemState>(ItemState.Loading) }
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<Int?>(null) }
+    var menu by remember { mutableStateOf(false) }
+    var confirming by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(id, attempt) {
+        state = ItemState.Loading
+        repository.save(id).collect { result -> state = result.fold({ ItemState.Loaded(it) }, { ItemState.Failed }) }
+    }
+    val save = (state as? ItemState.Loaded)?.save
+
+    fun act(work: suspend () -> Unit) {
+        if (busy) return
+        scope.launch {
+            busy = true
+            try {
+                work()
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    Scaffold(
+        modifier = Modifier.testTag("item_detail"),
+        topBar = {
+            TopAppBar(
+                title = {},
+                navigationIcon = { BackButton(back) },
+                actions = {
+                    if (save != null) {
+                        IconButton(onClick = { menu = true }, modifier = Modifier.testTag("item_actions")) {
+                            Icon(Icons.Filled.MoreVert, stringResource(R.string.item_actions))
+                        }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.common_delete), color = MaterialTheme.colorScheme.error) },
+                                enabled = !busy,
+                                onClick = {
+                                    menu = false
+                                    confirming = true
+                                },
+                            )
+                        }
+                    }
+                },
+            )
+        },
+    ) { padding ->
+        when (val current = state) {
+            ItemState.Loading -> CenteredLoading(Modifier.padding(padding))
+            ItemState.Failed -> Column(Modifier.fillMaxSize().padding(padding), verticalArrangement = Arrangement.Center) {
+                RetryMessage({ attempt += 1 })
+            }
+            is ItemState.Loaded -> if (current.save == null) {
+                Column(Modifier.fillMaxSize().padding(padding), verticalArrangement = Arrangement.Center) {
+                    Message(stringResource(R.string.common_unavailable), icon = ShelvrIcons.Bookmark)
+                }
+            } else {
+                ItemBody(
+                    current.save,
+                    Modifier.padding(padding),
+                    busy = busy,
+                    message = message,
+                    openUrl = openUrl,
+                    editPlaces = { open(LibraryRoute.EditPlaces(id)) },
+                    retry = {
+                        act {
+                            message = try {
+                                if (repository.retry(id)) null else R.string.item_still_working
+                            } catch (error: CancellationException) {
+                                throw error
+                            } catch (error: Exception) {
+                                if (LibraryRepository.needsPro(error)) R.string.item_needs_pro else R.string.item_retry_failed
+                            }
+                        }
+                    },
+                )
+            }
+        }
+    }
+
+    if (confirming) {
+        AlertDialog(
+            onDismissRequest = { confirming = false },
+            title = { Text(stringResource(R.string.item_delete_title)) },
+            text = { Text(stringResource(R.string.item_delete_body)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirming = false
+                        act {
+                            try {
+                                repository.delete(id)
+                                back()
+                            } catch (error: CancellationException) {
+                                throw error
+                            } catch (_: Exception) {
+                                message = R.string.item_delete_failed
+                            }
+                        }
+                    },
+                    modifier = Modifier.testTag("confirm_delete"),
+                ) { Text(stringResource(R.string.item_delete_everywhere), color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { confirming = false }) { Text(stringResource(R.string.common_cancel)) } },
+        )
+    }
+}
+
+@Composable
+private fun ItemBody(
+    save: LibrarySave,
+    modifier: Modifier,
+    busy: Boolean,
+    message: Int?,
+    openUrl: (String) -> Unit,
+    editPlaces: () -> Unit,
+    retry: () -> Unit,
+) {
+    var now by remember { mutableDoubleStateOf(System.currentTimeMillis().toDouble()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(RETRY_TICK_MS)
+            now = System.currentTimeMillis().toDouble()
+        }
+    }
+    val title = save.name(stringResource(R.string.library_untitled))
+    Column(
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
+    ) {
+        save.cover?.let { cover ->
+            RemoteImage(cover, Modifier.fillMaxWidth().heightIn(max = 420.dp).clip(RoundedCornerShape(18.dp)), ContentScale.FillWidth, title)
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(title, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() }.testTag("item_title"))
+            webLink(save.url)?.let { (url, host) ->
+                TextButton(onClick = { openUrl(url) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
+                    Text(stringResource(R.string.item_open_site, save.siteName ?: host))
+                }
+            }
+        }
+        if (save.isProcessing) Text(stringResource(R.string.item_reading), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (save.status == "failed") Text(stringResource(R.string.library_read_failed))
+        if (save.enrichment == "partial") Text(stringResource(R.string.item_partial), style = MaterialTheme.typography.bodyMedium)
+        save.note?.let { SelectionContainer { Text(it, style = MaterialTheme.typography.bodyLarge) } }
+        PlacesCard(save, editPlaces)
+        ItemContents(save, openUrl)
+        Details(save)
+        if (save.canRetry(now)) {
+            Button(onClick = retry, enabled = !busy, modifier = Modifier.testTag("item_retry")) { Text(stringResource(R.string.common_retry)) }
+        }
+        message?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("item_message")) }
+    }
+}
+
+private fun webLink(raw: String?): Pair<String, String>? {
+    val uri = raw?.let { runCatching { URI(it.trim()) }.getOrNull() } ?: return null
+    val host = uri.host ?: return null
+    return if (uri.scheme?.lowercase() in setOf("http", "https")) uri.toString() to host else null
+}
+
+@Composable
+private fun PlacesCard(save: LibrarySave, editPlaces: () -> Unit) {
+    val pins = save.placePins.orEmpty()
+    if (pins.isEmpty() && save.status != "ready") return
+    FeaturedCard(Modifier.testTag("item_places")) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+            if (pins.isNotEmpty()) {
+                Text(stringResource(R.string.item_places), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+                pins.forEach { pin ->
+                    Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Icon(
+                            Icons.Filled.LocationOn,
+                            null,
+                            Modifier.size(32.dp).background(MaterialTheme.colorScheme.background, CircleShape).padding(6.dp),
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                        Column {
+                            Text(pin.name, style = MaterialTheme.typography.titleSmall)
+                            pin.city?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        }
+                    }
+                }
+            }
+            if (save.status == "ready") {
+                TextButton(onClick = editPlaces, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp), modifier = Modifier.testTag("edit_places")) {
+                    Icon(Icons.Filled.Edit, null, Modifier.size(18.dp))
+                    Text(stringResource(R.string.places_edit_title), Modifier.padding(start = 8.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ItemContents(save: LibrarySave, openUrl: (String) -> Unit) {
+    save.recipe?.let { recipe ->
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            recipe.name?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
+            if (recipe.ingredients.isNotEmpty()) {
+                Text(stringResource(R.string.recipe_ingredients), style = MaterialTheme.typography.titleMedium)
+                recipe.ingredients.forEach { Text(it) }
+            }
+            if (recipe.steps.isNotEmpty()) {
+                Text(stringResource(R.string.recipe_steps), style = MaterialTheme.typography.titleMedium)
+                recipe.steps.forEachIndexed { index, step ->
+                    Text(stringResource(R.string.recipe_step_number, index + 1), style = MaterialTheme.typography.labelLarge)
+                    Text(step)
+                }
+            }
+        }
+    }
+    (save.media.orEmpty() + save.articleMedia.orEmpty()).map { it.imageUrl }.filter { it != save.cover }.forEach { image ->
+        RemoteImage(image, Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)), ContentScale.FillWidth)
+    }
+    val products = save.products.orEmpty().mapNotNull { product -> webLink(product.url)?.let { product to it.first } }
+    if (products.isNotEmpty()) {
+        Column {
+            Text(stringResource(R.string.products_shop), style = MaterialTheme.typography.titleMedium)
+            products.forEach { (product, url) ->
+                TextButton(onClick = { openUrl(url) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
+                    Text(listOfNotNull(product.title, product.price).joinToString(" · "))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Details(save: LibrarySave) {
+    val description = save.description?.takeIf { it.isNotEmpty() }
+    val content = save.content?.takeIf { save.note == null && it.isNotEmpty() && it != save.description }
+    if (description == null && content == null) return
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().animateContentSize()) {
+        Row(
+            Modifier.fillMaxWidth().clickable { expanded = !expanded }.heightIn(min = 48.dp).testTag("item_details"),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(stringResource(R.string.item_details), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Icon(if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, null)
+        }
+        if (expanded) {
+            SelectionContainer {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    description?.let { Text(it) }
+                    content?.let { Text(it) }
+                }
+            }
+        }
+    }
+}

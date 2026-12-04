@@ -68,3 +68,9 @@ reconnecting. CI (`.github/workflows/android.yml`) runs the short checks on ever
 that touches this folder or `apps/ios/TestData`, and the soak when the pull request has the
 `android-soak` label. The screenshots are the run's `emulator-checks` and `emulator-soak`
 artifacts.
+
+`tools/library-checks.sh` walks the Library on the same emulator after the session checks: it
+signs in anonymously, loads the dev fixtures (`devFixtures:resetCurrentUser`) when the Library is
+empty, then screenshots Home, search, All saves, an item, Edit places, Cities and saves without a
+place, and records `dumpsys gfxinfo` while scrolling All saves. CI keeps its output under
+`library/` in the `emulator-checks` artifact.

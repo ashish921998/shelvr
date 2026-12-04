@@ -1,0 +1,211 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+APK=${1:?usage: library-checks.sh <app-debug.apk> [output dir]}
+OUT=${2:-build/library-checks}
+PKG=app.shelvr.save.preview
+ACTIVITY=app.shelvr.save.MainActivity
+mkdir -p "$OUT"
+
+log() { printf '[%s] %s\n' "$(date -u +%H:%M:%S)" "$*" | tee -a "$OUT/checks.log"; }
+
+ui() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb exec-out cat /sdcard/ui.xml 2>/dev/null || true
+}
+
+find_node() {
+  ui | python3 -c '
+import sys, xml.etree.ElementTree as ET
+want, field = sys.argv[1], sys.argv[2]
+try:
+    root = ET.fromstring(sys.stdin.read())
+except ET.ParseError:
+    sys.exit(0)
+for n in root.iter("node"):
+    if n.get("resource-id") == want:
+        if field == "present":
+            print("present")
+        elif field == "center":
+            a, b = n.get("bounds").strip("[]").split("][")
+            x1, y1 = map(int, a.split(",")); x2, y2 = map(int, b.split(","))
+            print((x1 + x2) // 2, (y1 + y2) // 2)
+        else:
+            print(n.get("text", ""))
+        break
+' "$1" "$2"
+}
+
+text() { find_node "$1" text; }
+
+describe() {
+  echo "--- resumed activity"
+  adb shell dumpsys activity activities | grep -m 3 -E 'ResumedActivity|mFocusedApp' || true
+  echo "--- nodes on screen"
+  python3 -c '
+import sys, xml.etree.ElementTree as ET
+try:
+    root = ET.parse(sys.argv[1]).getroot()
+except Exception as error:
+    sys.exit(f"no UI dump: {error}")
+for n in root.iter("node"):
+    if n.get("resource-id") or n.get("text"):
+        print(n.get("package"), repr(n.get("resource-id")), repr(n.get("text")))
+' "$1" || true
+  echo "--- crashes and app log"
+  adb logcat -d -b crash || true
+  adb logcat -d | grep -E 'AndroidRuntime|shelvr|Shelvr|convex' | tail -60 || true
+}
+
+shot() { adb exec-out screencap -p >"$OUT/$1.png"; log "screenshot $1.png"; }
+
+wait_for() {
+  local id=$1 want=${2:-} seconds=${3:-60} value
+  for ((i = 0; i < seconds; i += 2)); do
+    dismiss_system_dialog
+    if [[ -z $want ]]; then value=$(find_node "$id" present); else value=$(text "$id"); fi
+    if [[ -n $value && ( -z $want || $value == "$want" ) ]]; then
+      return 0
+    fi
+    sleep 2
+  done
+  log "FAIL: $id is '${value:-absent}', expected '${want:-present}' after ${seconds}s"
+  shot "failure-$id"
+  ui >"$OUT/failure-$id.xml"
+  adb logcat -d >"$OUT/logcat.txt" || true
+  describe "$OUT/failure-$id.xml"
+  exit 1
+}
+
+dismiss_system_dialog() {
+  local center
+  center=$(find_node android:id/aerr_wait center)
+  if [[ -n $center ]]; then
+    log "dismissing a system 'isn't responding' dialog"
+    adb shell input tap $center
+  fi
+}
+
+tap() {
+  local center
+  center=$(find_node "$1" center)
+  [[ -n $center ]] || { log "FAIL: nothing to tap at $1"; exit 1; }
+  adb shell input tap $center
+}
+
+launch() { adb shell am start -W -n "$PKG/$ACTIVITY" >/dev/null; }
+
+back() {
+  adb shell input keyevent KEYCODE_BACK
+  sleep 2
+}
+
+has() { [[ -n $(find_node "$1" present) ]]; }
+
+frames() {
+  adb shell dumpsys gfxinfo "$PKG" reset >/dev/null
+  for _ in 1 2 3 4 5 6; do
+    adb shell input swipe 540 1900 540 700 250
+    sleep 1
+  done
+  for _ in 1 2 3 4 5 6; do
+    adb shell input swipe 540 700 540 1900 250
+    sleep 1
+  done
+  adb shell dumpsys gfxinfo "$PKG" >"$OUT/gfxinfo-$1.txt"
+  log "$1 frames: $(grep -E 'Total frames rendered|Janky frames:|50th percentile|90th percentile|99th percentile' "$OUT/gfxinfo-$1.txt" | grep -v legacy | tr -s ' ' | tr '\n' ';')"
+}
+
+adb install -r -t "$APK" >/dev/null
+adb shell pm clear "$PKG" >/dev/null
+adb logcat -c || true
+
+log "1. sign in anonymously and open the Library"
+launch
+wait_for sign_in_anonymous
+tap sign_in_anonymous
+wait_for open_library "" 90
+tap open_library
+wait_for library_home
+shot 10-library-loading
+
+for ((i = 0; i < 90; i += 2)); do
+  if has save_row || has library_empty; then break; fi
+  sleep 2
+done
+if has reset_fixtures; then
+  log "2. empty Library: load the dev fixtures"
+  shot 11-library-empty
+  tap reset_fixtures
+fi
+wait_for save_row "" 120
+sleep 3
+shot 12-library-home
+
+log "3. search"
+tap library_search
+adb shell input text ramen
+wait_for save_row "" 30
+sleep 2
+shot 13-search
+tap library_search_clear
+wait_for library_all_saves
+
+log "4. All saves, grouped by day, and scroll frame timing"
+tap library_all_saves
+wait_for save_row "" 60
+sleep 2
+shot 14-all-saves
+frames all-saves
+
+log "5. item detail"
+tap save_row
+wait_for item_title "" 60
+sleep 3
+shot 15-item-detail
+if has edit_places; then
+  log "6. edit places"
+  tap edit_places
+  wait_for place_editor "" 30
+  sleep 3
+  shot 16-edit-places
+  back
+fi
+back
+back
+
+log "7. Cities"
+wait_for library_cities
+tap library_cities
+wait_for city_card "" 60
+sleep 4
+shot 17-cities
+back
+
+log "8. saves without a place"
+wait_for library_review
+tap library_review
+wait_for library_review_list "" 30
+sleep 3
+shot 18-review
+back
+
+log "9. Library survives process death"
+adb shell input keyevent KEYCODE_HOME
+sleep 3
+adb shell am kill "$PKG"
+sleep 2
+launch
+for ((i = 0; i < 90; i += 2)); do
+  if has save_row || has open_library; then break; fi
+  sleep 2
+done
+if has open_library; then
+  log "the Library closed with the process; reopening it"
+  tap open_library
+fi
+wait_for save_row "" 90
+shot 19-after-process-death
+
+adb logcat -d >"$OUT/logcat.txt" || true
+log "PASS"

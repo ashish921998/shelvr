@@ -94,7 +94,9 @@ jobs:
           profile: pixel_7
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          script: bash apps/android/tools/emulator-checks.sh build/app-debug.apk build/emulator-checks
+          script: |
+            bash apps/android/tools/emulator-checks.sh build/app-debug.apk build/emulator-checks
+            bash apps/android/tools/library-checks.sh build/app-debug.apk build/emulator-checks/library
 
       - name: Keep the screenshots
         if: always()
