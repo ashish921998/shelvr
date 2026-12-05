@@ -129,7 +129,10 @@ kill_app() {
 
 launch() { adb shell am start -W -n "$PKG/$ACTIVITY" >/dev/null; }
 
-airplane() { adb shell cmd connectivity airplane-mode "$1"; log "airplane mode $1"; }
+AIRPLANE=disable
+airplane() { adb shell cmd connectivity airplane-mode "$1"; AIRPLANE=$1; log "airplane mode $1"; }
+restore_network() { [[ $AIRPLANE == disable ]] || adb shell cmd connectivity airplane-mode disable >/dev/null 2>&1 || true; }
+trap restore_network EXIT
 
 same_account() {
   local account
@@ -155,17 +158,18 @@ check_logs() {
   if grep -q "ANR in $PKG" "$OUT/logcat.txt"; then fail "the app stopped responding during the run" failure-anr; fi
   python3 - "$OUT/logcat.txt" "$OUT/strictmode.txt" <<'EOF'
 import re, sys
-blocks, current = [], None
+blocks, current = [], {}
 for line in open(sys.argv[1], errors="replace"):
     if not re.search(r"\bD StrictMode:", line):
-        current = None
         continue
+    thread = re.match(r"\S+\s+\S+\s+(\d+)\s+(\d+)\s", line)
+    key = thread.groups() if thread else None
     body = line.split("StrictMode:", 1)[1].rstrip()
     if "StrictMode policy violation" in body:
-        current = [body]
-        blocks.append(current)
-    elif current is not None:
-        current.append(body)
+        current[key] = [body]
+        blocks.append(current[key])
+    elif key in current:
+        current[key].append(body)
 ours = [b for b in blocks if any("app.shelvr." in l for l in b)]
 jna = [b for b in ours if any("com.sun.jna." in l for l in b) and any("ShelvrApplication.onCreate" in l for l in b)]
 rest = [b for b in ours if b not in jna]
@@ -207,6 +211,7 @@ tap sign_in_anonymous
 wait_for live_query "$SIGNED_IN" 90
 wait_for connection "Connected" 60
 ACCOUNT=$(text account_id)
+[[ -n $ACCOUNT ]] || fail "no account_id text after sign-in" failure-account-id
 log "signed in as $ACCOUNT"
 shot 02-signed-in
 

@@ -9,6 +9,7 @@ import app.shelvr.kit.auth.SignInCredential
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -48,14 +49,14 @@ class Backend(
     private val _state = MutableStateFlow<State>(State.Starting)
     private val starting = Mutex()
     private var signingIn = false
-    private var signingOut = false
+    private var signingOut: Any? = null
 
     val state: StateFlow<State> = _state.asStateFlow()
 
     init {
         scope.launch(confined) {
             connection.authenticated.collect { authenticated ->
-                if (!authenticated && _state.value is State.SignedIn && !signingOut) _state.value = State.SignedOut
+                if (!authenticated && _state.value is State.SignedIn && signingOut == null) _state.value = State.SignedOut
             }
         }
     }
@@ -79,8 +80,10 @@ class Backend(
         }
         signingIn = true
         try {
-            session.signIn(credential)
-            connect()
+            starting.withLock {
+                session.signIn(credential)
+                connect()
+            }
         } finally {
             signingIn = false
         }
@@ -98,27 +101,43 @@ class Backend(
     suspend fun browserClosed(): Boolean = oauth.cancel()
 
     suspend fun signOut() = withContext(confined) {
-        if (_state.value !is State.SignedIn || signingOut) return@withContext
-        signingOut = true
+        val current = _state.value
+        if ((current !is State.SignedIn && current != State.Offline) || signingOut != null) return@withContext
+        val attempt = Any()
+        signingOut = attempt
         try {
             session.signOut { withContext(confined + NonCancellable) { disconnect() } }
         } finally {
-            signingOut = false
+            if (signingOut === attempt) signingOut = null
         }
     }
 
     private suspend fun disconnect() {
-        connection.logout()
-        _state.value = State.SignedOut
-        signingOut = false
+        try {
+            logOutConnection()
+        } finally {
+            _state.value = State.SignedOut
+            signingOut = null
+        }
+    }
+
+    private suspend fun logOutConnection() {
+        try {
+            connection.logout()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+        }
     }
 
     private suspend fun connect() {
-        _state.value = connection.login()
+        val account = connection.login()
             .mapCatching { token -> AuthTokens.ownerId(token) ?: error("The token names no account") }
-            .fold(
-                onSuccess = { State.SignedIn(it) },
-                onFailure = { if (session.isSignedIn) State.Offline else State.SignedOut },
-            )
+        if (!session.isSignedIn) {
+            if (account.isSuccess) withContext(NonCancellable) { logOutConnection() }
+            _state.value = State.SignedOut
+            return
+        }
+        _state.value = account.fold(onSuccess = { State.SignedIn(it) }, onFailure = { State.Offline })
     }
 }

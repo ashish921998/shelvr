@@ -46,6 +46,25 @@ class AppEnvironmentTest {
     }
 
     @Test
+    fun releaseRefusesProductionOverPlainHttpOrAnotherPort() {
+        for (url in listOf("http://amiable-setter-120.convex.cloud", "https://amiable-setter-120.convex.cloud:8443")) {
+            assertThrows(AppEnvironment.ConfigError.ProductionUsesOtherDeployment::class.java) {
+                AppEnvironment.fromBuild("production", url)
+            }
+        }
+        AppEnvironment.fromBuild("production", "https://amiable-setter-120.convex.cloud:443")
+    }
+
+    @Test
+    fun anUnknownVariantIsRefused() {
+        for (variant in listOf("", "Production", "release")) {
+            assertThrows(AppEnvironment.ConfigError.UnknownVariant::class.java) {
+                AppEnvironment.fromBuild(variant, dev)
+            }
+        }
+    }
+
+    @Test
     fun aMissingUrlIsRefused() {
         for (url in listOf(null, "", "not a url")) {
             assertThrows(AppEnvironment.ConfigError.MissingConvexUrl::class.java) {

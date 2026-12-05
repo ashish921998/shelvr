@@ -54,22 +54,28 @@ class AuthSession(
     @Volatile private var held: Held? = null
     private var refresh: Deferred<Result<AuthTokens?>>? = null
     private var lastReconnect: Pair<String, Long>? = null
+    private var unsaved = false
 
     val isSignedIn: Boolean get() = held != null
 
     val cachedAccountId: String?
-        get() = held?.let { Jwt.claims(it.tokens.token)?.sub }?.substringBefore("|")
+        get() = held?.let { AuthTokens.ownerId(it.tokens.token) }
 
     suspend fun signIn(credential: SignInCredential, beforeStoring: (AuthTokens) -> Unit = {}) {
         val fresh = transport.signIn(credential.request).tokens ?: throw AuthSessionException.SignInRefused()
         currentCoroutineContext().ensureActive()
         beforeStoring(fresh)
         withContext(confined) {
-            if (signOutMarker?.state == SignOutMarker.State.INACCESSIBLE || !vault.write(fresh)) {
+            val markerState = signOutMarker?.state
+            val markerCleared = markerState != SignOutMarker.State.INACCESSIBLE &&
+                runCatching { signOutMarker?.clear() }.isSuccess
+            if (!markerCleared) throw AuthSessionException.SessionStorageUnavailable()
+            if (!vault.write(fresh)) {
+                if (markerState == SignOutMarker.State.PENDING) runCatching { signOutMarker?.record() }
                 throw AuthSessionException.SessionStorageUnavailable()
             }
-            signOutMarker?.clear()
             setTokens(fresh)
+            unsaved = false
         }
     }
 
@@ -95,6 +101,7 @@ class AuthSession(
 
     suspend fun validToken(reconnecting: Boolean = false): String? = withContext(confined) {
         val current = held ?: return@withContext null
+        if (unsaved) unsaved = !vault.write(current.tokens)
         val force = reconnecting && wasRefused(current.tokens.token)
         val token = token(current, force)
         if (reconnecting) lastReconnect = token?.let { it to now() }
@@ -127,7 +134,7 @@ class AuthSession(
 
     suspend fun signOut(onLocalSignOut: suspend () -> Unit = {}) {
         val token = withContext(confined + NonCancellable) {
-            signOutMarker?.record()
+            runCatching { signOutMarker?.record() }
             val token = held?.tokens?.token
             refresh = null
             forgetSession()
@@ -144,6 +151,7 @@ class AuthSession(
 
     private fun forgetSession() {
         setTokens(null)
+        unsaved = false
         if (vault.write(null)) runCatching { signOutMarker?.clear() }
     }
 
@@ -165,7 +173,7 @@ class AuthSession(
                 null
             }
             else -> {
-                vault.write(fresh)
+                unsaved = !vault.write(fresh)
                 setTokens(fresh)
                 fresh
             }
