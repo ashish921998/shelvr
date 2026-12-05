@@ -103,8 +103,10 @@ Expand:
 - Every FCM and APNs error maps to the states delivery already has: `UNREGISTERED` and `410`
   disable the device; rate limits, `5xx` and timeouts stay pending and retry; any other
   rejection fails that recipient. A timed-out send may already have been accepted, so a retry
-  can deliver twice: the collapse id and tag make the second replace the first rather than
-  show beside it.
+  can deliver twice. The second arrival replaces the first while it is still shown: iOS merges
+  pushes that share a collapse id, and the Kotlin app posts each push under its tag. If the
+  person has already opened or dismissed the first, the second shows again; the plan accepts
+  that rare repeat rather than keep a list of shown ids on the phone.
 - A notification already claimed keeps reaching a phone that switches. A recipient not yet
   sent moves to the raw token registered for the same installation, and one already sent
   through Expo keeps polling its receipt though its row is disabled.
@@ -117,7 +119,8 @@ Proof:
   a push through Expo.
 - An updated phone gets each push once, including a notification claimed during the switch,
   one mid-retry and one awaiting an Expo receipt, and when its Expo row has no
-  `installSecretHash`. A retry after a timeout shows one notification, not two.
+  `installSecretHash`. A retry after a timeout, while the first is still shown, leaves one
+  notification, not two.
 - A test per FCM and APNs error class checks the recipient's state and the device's.
 
 Contract: remove the Expo path once the gate below opens.
