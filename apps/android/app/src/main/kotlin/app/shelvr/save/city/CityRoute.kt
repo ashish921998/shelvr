@@ -9,6 +9,8 @@ import kotlinx.serialization.Serializable
 sealed interface CityRoute {
     @Serializable data object Cities : CityRoute
 
+    @Serializable data object TripCities : CityRoute
+
     @Serializable data class City(val name: String) : CityRoute
 
     @Serializable data class Card(val city: String) : CityRoute
@@ -37,7 +39,7 @@ sealed interface CityRoute {
                 "date-plan" -> if (city.isEmpty()) Cities else DatePlan(city, listId)
                 "new-trip" -> when {
                     link.value("mode") != "generate" && listId == null -> BlankTrip(city)
-                    city.isEmpty() -> Cities
+                    city.isEmpty() -> TripCities
                     else -> NewTrip(city, listId)
                 }
                 "trip-plan" -> link.path.getOrNull(1)?.let { Trip(it) }

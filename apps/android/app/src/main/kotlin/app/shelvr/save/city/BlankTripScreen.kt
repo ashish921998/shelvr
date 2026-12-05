@@ -4,6 +4,8 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
+import android.graphics.Matrix
+import android.media.ExifInterface
 import android.net.Uri
 import android.os.Build
 import android.util.Base64
@@ -382,7 +384,7 @@ private fun PinSheet(center: LatLng?, dismiss: () -> Unit, choose: (LatLng) -> U
     var point by remember { mutableStateOf<LatLng?>(null) }
     val camera = rememberCameraPositionState { center?.let { position = CameraPosition.fromLatLngZoom(it, 12f) } }
     LaunchedEffect(center) {
-        if (center != null && point == null && camera.cameraMoveStartedReason == CameraMoveStartedReason.NO_MOVEMENT_YET) {
+        if (center != null && point == null && camera.cameraMoveStartedReason != CameraMoveStartedReason.GESTURE) {
             camera.position = CameraPosition.fromLatLngZoom(center, 12f)
         }
     }
@@ -445,6 +447,9 @@ private fun coverData(context: Context, uri: Uri): ByteArray? {
         }.getOrNull() ?: return null
         return listOf(640, 400, 240).firstNotNullOfOrNull { jpeg(decoded, it) }
     }
+    val orientation = runCatching {
+        context.contentResolver.openInputStream(uri)?.use { ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL) }
+    }.getOrNull() ?: ExifInterface.ORIENTATION_NORMAL
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
     if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
@@ -454,9 +459,24 @@ private fun coverData(context: Context, uri: Uri): ByteArray? {
         val decoded = context.contentResolver.openInputStream(uri)?.use {
             BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
         } ?: return null
-        jpeg(decoded, size)?.let { return it }
+        jpeg(oriented(decoded, orientation), size)?.let { return it }
     }
     return null
+}
+
+private fun oriented(bitmap: Bitmap, orientation: Int): Bitmap {
+    val matrix = Matrix()
+    when (orientation) {
+        ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.setScale(-1f, 1f)
+        ExifInterface.ORIENTATION_ROTATE_180 -> matrix.setRotate(180f)
+        ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.setScale(1f, -1f)
+        ExifInterface.ORIENTATION_TRANSPOSE -> matrix.apply { setRotate(90f); postScale(-1f, 1f) }
+        ExifInterface.ORIENTATION_ROTATE_90 -> matrix.setRotate(90f)
+        ExifInterface.ORIENTATION_TRANSVERSE -> matrix.apply { setRotate(-90f); postScale(-1f, 1f) }
+        ExifInterface.ORIENTATION_ROTATE_270 -> matrix.setRotate(-90f)
+        else -> return bitmap
+    }
+    return Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
 }
 
 private fun jpeg(decoded: Bitmap, size: Int): ByteArray? {

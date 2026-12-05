@@ -127,6 +127,7 @@ class CityStores : ViewModel() {
 private fun CityDestination(route: CityRoute, navigator: CityNavigator, openOther: ((String) -> Unit)?) {
     when (route) {
         CityRoute.Cities -> CitiesScreen(navigator)
+        CityRoute.TripCities -> CitiesScreen(navigator, trip = true)
         is CityRoute.City -> CityScreen(route.name, navigator, openOther)
         is CityRoute.Card -> CityCardScreen(route.city, navigator)
         is CityRoute.GoOut -> GoOutScreen(route.city, route.listId, navigator)
