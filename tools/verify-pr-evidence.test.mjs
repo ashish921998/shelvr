@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
+import { createRepo } from "./temp-repo.mjs";
+
 import {
+  changedFilesSince,
   evidenceProblems,
   hasContent,
   hasVisualEvidence,
@@ -64,14 +67,14 @@ test("an empty Review section fails", () => {
 });
 
 test("owner files fail until approved; other files do not", () => {
-  const files = ["apps/native/convex/subscriptions.ts"];
+  const files = ["apps/backend/convex/subscriptions.ts"];
   assert.match(evidenceProblems(filled(), files)[0], /\/approve/);
   assert.deepEqual(
     evidenceProblems(filled(), files, [], { approved: true }),
     [],
   );
   assert.deepEqual(
-    evidenceProblems(filled(), ["apps/native/convex/items.ts"]),
+    evidenceProblems(filled(), ["apps/backend/convex/items.ts"]),
     [],
   );
 });
@@ -124,11 +127,12 @@ test("an approval counts only from the owner and only for the commit it names", 
 
 test("the owner paths cover billing, auth, release and CI", () => {
   for (const path of [
-    "apps/native/convex/subscriptions.ts",
-    "apps/native/convex/http.ts",
-    "apps/native/convex/users.ts",
-    "apps/native/convex/auth.config.ts",
-    "apps/native/convex/model/auth.ts",
+    "apps/backend/convex/subscriptions.ts",
+    "apps/backend/convex/http.ts",
+    "apps/backend/convex/users.ts",
+    "apps/backend/convex/auth.config.ts",
+    "apps/backend/convex/model/auth.ts",
+    "apps/backend/convex/model/publicFunctions.ts",
     "apps/native/convex/model/publicFunctions.ts",
     "apps/native/src/lib/entitlement.ts",
     "apps/native/src/lib/revenuecat-sync.ts",
@@ -141,10 +145,31 @@ test("the owner paths cover billing, auth, release and CI", () => {
     "apps/native/src/lib/purchase-before-sign-in.ts",
     "apps/native/src/lib/manage-subscription.ts",
     "apps/native/src/lib/list-gate.ts",
-    "apps/native/convex/freeSaves.ts",
+    "apps/backend/convex/freeSaves.ts",
     "apps/native/eas.json",
     "apps/native/app.config.js",
     "apps/native/released-builds.json",
+    "apps/ios/Config/Release.xcconfig",
+    "apps/ios/Config/Shelvr.entitlements",
+    "apps/ios/ShelvrKit/Sources/ShelvrKit/Auth/AuthSession.swift",
+    "apps/ios/ShelvrKit/Sources/ShelvrKit/Backend.swift",
+    "apps/ios/Shelvr.xcodeproj/project.pbxproj",
+    "apps/android/settings.gradle.kts",
+    "apps/android/build.gradle.kts",
+    "apps/android/gradle.properties",
+    "apps/android/gradle/libs.versions.toml",
+    "apps/android/gradle/wrapper/gradle-wrapper.properties",
+    "apps/android/app/build.gradle.kts",
+    "apps/android/app/proguard-rules.pro",
+    "apps/android/app/src/main/AndroidManifest.xml",
+    "apps/android/gradlew",
+    "apps/android/gradlew.bat",
+    "apps/android/app/src/main/kotlin/app/shelvr/save/KeystoreSecretStore.kt",
+    "apps/android/app/src/main/kotlin/app/shelvr/save/ConvexSession.kt",
+    "apps/android/app/src/main/res/xml/data_extraction_rules.xml",
+    "apps/android/kit/src/main/kotlin/app/shelvr/kit/auth/AuthSession.kt",
+    "apps/android/kit/src/main/kotlin/app/shelvr/kit/Backend.kt",
+    "apps/android/kit/src/main/kotlin/app/shelvr/kit/AppEnvironment.kt",
     ".github/workflows/ci.yml",
     ".github/actions/secure-review/action.yml",
     ".github/CODEOWNERS",
@@ -153,13 +178,20 @@ test("the owner paths cover billing, auth, release and CI", () => {
     assert.equal(isOwnerFile(path), true, path);
   }
   for (const path of [
-    "apps/native/convex/items.ts",
-    "apps/native/convex/model/authHelpers.ts",
-    "apps/native/convex/subscriptions.test.ts",
+    "apps/backend/convex/items.ts",
+    "apps/backend/convex/model/authHelpers.ts",
+    "apps/backend/convex/subscriptions.test.ts",
     "apps/native/src/lib/entitlement-copy.ts",
     "apps/native/src/lib/paywall-funnel.test.ts",
     "apps/native/src/app/(app)/settings.tsx",
     "docs/architecture/local-qa.md",
+    "apps/ios/ShelvrKit/Sources/ShelvrKit/Copy.swift",
+    "apps/ios/ShelvrKit/Tests/ShelvrKitTests/AuthSessionTests.swift",
+    "apps/ios/Shelvr/SignInView.swift",
+    "apps/android/app/src/main/kotlin/app/shelvr/save/Screens.kt",
+    "apps/android/kit/src/test/kotlin/app/shelvr/kit/auth/AuthSessionTest.kt",
+    "apps/android/kit/build.gradle.kts",
+    "apps/android/README.md",
   ]) {
     assert.equal(isOwnerFile(path), false, path);
   }
@@ -180,7 +212,7 @@ test("a heading that only starts with the title does not count", () => {
 
 test("a filled-in backend change passes without screenshots", () => {
   assert.deepEqual(
-    evidenceProblems(filled(), ["apps/native/convex/items.ts"]),
+    evidenceProblems(filled(), ["apps/backend/convex/items.ts"]),
     [],
   );
 });
@@ -369,8 +401,10 @@ test("which files count as UI", () => {
     "apps/native/app.config.js",
     "apps/native/modules/progressive-blur/ios/ProgressiveBlurView.swift",
     "apps/native/modules/recent-saves-widget/android/src/main/res/values-fr/strings.xml",
-    "apps/native/convex/model/notificationTranslations.json",
+    "apps/backend/convex/model/notificationTranslations.json",
     "apps/web/src/components/Hero.tsx",
+    "apps/ios/Shelvr/SignInView.swift",
+    "apps/ios/Shelvr/Assets.xcassets/AppIcon.appiconset/icon.png",
   ]) {
     assert.ok(isUiFile(path), path);
   }
@@ -379,8 +413,9 @@ test("which files count as UI", () => {
     "apps/native/src/locales/message-types.ts",
     "apps/native/assets/fonts/crimson-pro-license.json",
     "apps/native/src/lib/format.ts",
-    "apps/native/convex/items.ts",
+    "apps/backend/convex/items.ts",
     ".github/workflows/ci.yml",
+    "apps/ios/ShelvrKit/Sources/ShelvrKit/Copy.swift",
   ]) {
     assert.ok(!isUiFile(path), path);
   }
@@ -397,4 +432,21 @@ test("a subsection ends at the next heading of its level", () => {
   assert.equal(section(body, "What I ran").trim(), "ran it");
   assert.equal(section(body, "not verified:").trim(), "nothing");
   assert.equal(section(body, "Missing"), null);
+});
+
+test("moving an owner file out of its path still lists the owner path", () => {
+  const { dir, git, commit, remove } = createRepo("pr-evidence-rename-");
+  try {
+    const held =
+      "apps/android/app/src/main/kotlin/app/shelvr/save/ConvexSession.kt";
+    commit("base", { [held]: "class ConvexSession\n".repeat(40) });
+    const base = git("rev-parse", "HEAD").trim();
+    const moved = "apps/android/app/src/main/kotlin/app/shelvr/save/Session.kt";
+    git("mv", held, moved);
+    commit("move");
+    const files = changedFilesSince(base, "HEAD", dir);
+    assert.deepEqual(files.sort(), [held, moved]);
+  } finally {
+    remove();
+  }
 });

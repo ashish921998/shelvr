@@ -7,20 +7,24 @@ the product model, architecture, commands, and conventions. Keep this file
 short and use it as the routing layer rather than duplicating that reference.
 
 Before editing native app code, consult the Expo SDK 58 documentation linked in
-`CLAUDE.md`. Before editing `apps/native/convex/**`, read
-`apps/native/convex/_generated/ai/guidelines.md` and use the Convex-specific
+`CLAUDE.md`. Before editing `apps/backend/convex/**`, read
+`apps/backend/convex/_generated/ai/guidelines.md` and use the Convex-specific
 workflow described there.
 
 ## Repository map
 
-- `apps/native` is the full product: Expo Router client plus Convex backend.
+- `apps/native` is the Expo Router client.
 - `apps/web` is the marketing site and its server-backed waitlist routes.
-- `apps/native/convex` is the backend source of truth.
+- `apps/backend` is the Convex backend package; `apps/backend/convex` is its source of truth.
+- `apps/ios` is the SwiftUI app that replaces the Expo client on iOS, one milestone at a time
+  (`docs/plans/swift-migration.md`). The Expo client stays as the Android app. Logic lives in the `ShelvrKit` package, which
+  `swift test` runs on the Mac; `Shelvr.xcodeproj` holds the views. Debug builds are
+  `app.shelvr.save.preview` on the dev deployment.
 
 ### Where things live
 
-Check here before searching. Paths that start with `src/` or `convex/` are
-under `apps/native`. Paths that start with `apps/`, `docs/`, `tools/` or
+Check here before searching. Paths that start with `src/` are under `apps/native`
+and paths that start with `convex/` are under `apps/backend`. Paths that start with `apps/`, `docs/`, `tools/` or
 `.github/` are relative to the repository root.
 
 - **No `hooks/` or `features/` directory.** Hooks and feature logic sit flat in
@@ -33,14 +37,26 @@ under `apps/native`. Paths that start with `apps/`, `docs/`, `tools/` or
   `src/lib/haptics.ts`. Shared
   primitives: `src/components/ui` (`themed-text.tsx`, `button.tsx`). See `docs/architecture/design-system.md`.
 - **Paywall and entitlement:** `src/lib/entitlement.ts` owns `useEntitlement`,
-  `openPaywall`, `openPaywallOutcome`, `usePaywallGuard` and `restorePurchases`.
+  `openPaywall`, `openPaywallOutcome` and `restorePurchases`. An action that
+  needs Pro asks `useProGate` in `src/lib/pro-gate.ts`, which checks access,
+  handles the server's `pro_required`, opens the paywall and reports a resume.
   Around it: `trial-reminder.ts`, `paywall-funnel.ts`,
   `paywall-telemetry.ts` and `revenuecat-*.ts`.
   The server side is `convex/subscriptions.ts`.
-- **Home:** `src/lib/home-feed.tsx` (`HomeFeedProvider`, `useHomeFeed`); the
-  cities list and processing section are in `src/components/home`
-  (`home-places.tsx`); failed and placeless saves are in `review-saves.tsx` and
-  `unplaced-toast.tsx`. The city page is `src/app/(app)/city/[name].tsx`, with its
+- **Home:** the Library tab, `src/lib/home-feed.tsx` (`HomeFeedProvider`,
+  `useHomeFeed`); its rows and sections are in `src/components/home`
+  (`home-places.tsx`, Recents in `recent-saves.tsx`); failed and placeless saves
+  are in `review-saves.tsx` and `unplaced-toast.tsx`. The Plans, Cities and All
+  saves rows are `library-rows.tsx`; the Cities screen is
+  `src/app/(app)/cities.tsx` (`cities.tsx`) and the All saves screen is
+  `src/app/(app)/saves.tsx` (`all-saves.tsx`), and saves are grouped by day in
+  `src/lib/save-list.ts`. The tab bar is `src/components/tab-bar.tsx`: Library
+  or Map, the + that opens the Add spots sheet (`src/app/(app)/add-spots.tsx`,
+  `src/components/add-spots`, whose How to share and Save with Siri tiles open
+  `src/app/(app)/how-to-share.tsx` and `src/app/(app)/save-with-siri.tsx`; the Siri phrases in
+  `src/lib/siri-phrases.ts` must match `apps/native/app-intents/ShelvrShortcuts.swift`, which
+  `siri-phrases.test.ts` checks), and Plan a date, which picks a city through
+  `src/lib/plan-picker.tsx`. The city page is `src/app/(app)/city/[name].tsx`, with its
   map in `src/components/city` and Plan a date / Plan a trip in `src/lib/city-plan.ts`.
   Plan a date is the `src/app/(app)/date-plan.tsx` route, with its screens in
   `src/components/date-plan`, state in `src/lib/date-plan.ts` and backend in
@@ -57,20 +73,28 @@ under `apps/native`. Paths that start with `apps/`, `docs/`, `tools/` or
 - **Vote links:** the city page's votes row and ask sheet in `src/components/city`
   (`plan-votes-row.tsx`, `ask-votes-sheet.tsx`) with their logic in `src/lib/plan-votes.ts`;
   backend `convex/planShares.ts` (`cityPlanVotes`, `recordPlanVote`) with rules in
-  `convex/model/planVote.ts`; the web vote page `apps/web/src/app/p/[token]/page.tsx` with
+  `convex/model/planVote.ts`; the web vote page `apps/web/src/app/(en)/p/[token]/page.tsx` with
   `apps/web/src/components/PlanVote.tsx`. The first-vote push is `sendPlanVote` in
   `convex/notificationDelivery.ts`, with its rules in `convex/model/planVote.ts`.
 - **Map tab:** route `src/app/(app)/(tabs)/(map)/index.tsx`, map, search and filter chips in
-  `src/components/map`, filter rules in `src/lib/map-filters.ts` and
+  `src/components/map` (`map-header.tsx` is the city title, search field and Cancel, with
+  `map-round-button.tsx` behind the search, profile and locate buttons; `map-empty.tsx` is the
+  no-places card; the title's city comes from `src/lib/use-map-city.ts`), filter rules in `src/lib/map-filters.ts` and
   `convex/model/placeKinds.ts`, each pin's emoji in `src/lib/map-pin-emoji.ts`, data from
-  `convex/mapPlaces.ts`.
+  `convex/mapPlaces.ts`. Discover pins come from the hand-filled `places` table
+  (`convex/places.ts`, filled by `places:addByName` and `placesImport:importGoogleMapsList`) and
+  join the person's own pins in `src/lib/map-discover.ts`. The plan is `docs/plans/social-map.md`;
+  the long-term place model is `docs/architecture/place-catalog.md`.
 - **Item detail:** route `src/app/(app)/item/[id].tsx`, body
   `src/components/item-detail.tsx`.
 - **Saving:** share flow in `src/lib/share` and `src/app/(app)/share.tsx`;
-  the Add sheet (`src/app/(app)/add.tsx`) takes a pasted link only.
+  the Add sheet (`src/app/(app)/add.tsx`), opened from Add spots' Paste a link,
+  takes a pasted link only.
 - **Onboarding:** screen `src/app/(app)/onboarding.tsx`, steps in
   `src/components/onboarding`, state in `src/lib/onboarding.tsx`,
-  `onboarding-steps.ts` and `pending-onboarding.ts`.
+  `onboarding-steps.ts`, `onboarding-progress.ts` (where the person is in the
+  flow: steps, answers, skip and back rules, step analytics) and
+  `pending-onboarding.ts` (the handoff finished onboarding leaves).
 - **Copy:** `src/locales/en.json` is the source catalog; `t()` and
   `useAppLocale()` come from `src/lib/i18n.ts`. `src/locales/catalogs.ts`,
   `src/locales/message-types.ts` and
@@ -81,12 +105,14 @@ under `apps/native`. Paths that start with `apps/`, `docs/`, `tools/` or
   those rather than grepping call sites.
 - **Marketing site buttons and samples:** the App Store buttons in the site
   header, on the landing page and on the reel place finder's results are
-  `apps/web/src/components/MapCta.tsx`. The hero's Lisbon map and the strip's
-  evening card are drawn from `apps/web/src/lib/sampleCity.ts`, and the
-  finder's sketch from `apps/web/src/lib/placeSketch.ts`. Their click-through
+  `apps/web/src/components/MapCta.tsx`. The homepage's phone deck shows the app screens listed in
+  `apps/web/src/lib/appScreens.ts`, and the deck's motion is
+  `apps/web/src/lib/phoneDeck.ts`. The date planner page's sample evening is
+  drawn from `apps/web/src/lib/sampleCity.ts`, and the finder's sketch from
+  `apps/web/src/lib/placeSketch.ts`. Their click-through
   queries are in `docs/analytics/growth-funnel.md`. Their emoji test is
   assigned before paint by the inline script from
-  `apps/web/src/lib/ctaVariant.ts` in `apps/web/src/app/layout.tsx`, and sent
+  `apps/web/src/lib/ctaVariant.ts` in `apps/web/src/app/site-document.tsx`, and sent
   as `cta_variant` on every web event (`apps/web/src/lib/analytics.ts`).
 - **Link reading:** `convex/model/pageRead.ts` (`readPage`, host dispatcher),
   shared extraction and recipe helpers in `convex/model/pageReadCore.ts`, and
@@ -151,7 +177,7 @@ under `apps/native`. Paths that start with `apps/`, `docs/`, `tools/` or
 ESLint enforces file and identifier naming (`eslint-plugin-check-file` and
 `@typescript-eslint/naming-convention`; generated Convex files are exempt).
 
-- `apps/native/convex/**` modules and their co-located tests are
+- `apps/backend/convex/**` modules and their co-located tests are
   lowerCamelCase.
 - `apps/native/src/**` files are kebab-case.
 - `apps/web/src/components/**` are PascalCase, `src/lib` modules are
@@ -176,16 +202,16 @@ use `expo lint`, which silently skips the `convex/` backend.
 1. Inspect the relevant files and preserve existing user changes.
 2. Make the smallest complete change that matches nearby patterns.
 3. Add or update behavior-focused tests for changed entry points and regressions.
-4. Run the narrowest relevant check, then run `pnpm run check` before finishing.
+4. Run the narrowest relevant local check and use GitHub CI for the full code gate.
 5. Report the files changed, checks run, warnings, and anything intentionally skipped.
 
 `pnpm run check` is `check:code` (lint, typecheck, codegen drift,
 tooling tests, coverage thresholds, Knip, Syncpack) followed by the dependency
-audit (`pnpm run audit`, blocks on high/critical). CI and the pre-push hook
-both run `check:code`, the hook before a push leaves the machine. The app-level
-`check` scripts stop at lint, typecheck and tests, so run the root one; they stay
-that way because a script change in `apps/native/package.json` moves the native
-fingerprint. The audit is left out of both: CI
+audit (`pnpm run audit`, blocks on high/critical). GitHub CI runs `check:code`.
+The pre-push hook checks branch diffs with Git. Use `pnpm run check` when
+you need the whole gate locally, and run one full gate at a time. The app-level
+`check` scripts cover lint, typecheck and tests. A script change in
+`apps/native/package.json` moves the native fingerprint. GitHub CI
 audits a pull request only when it changes a `package.json`, the lockfile or
 `pnpm-workspace.yaml`, and `audit.yml` runs it daily, where a failed run is the
 alert for a new advisory. Knip's
@@ -199,7 +225,7 @@ against `_generated/api.d.ts` before removing it. Advisories
 with no compatible fix yet are baselined in `pnpm.auditConfig.ignoreGhsas` in
 the root `package.json`; re-evaluate that list when bumping dependencies.
 Use `pnpm run coverage` when iterating on test changes. Tests are co-located
-under `apps/native/convex/**`, `apps/native/src/**`, and `apps/web/src/**`.
+under `apps/backend/convex/**`, `apps/native/src/**`, and `apps/web/src/**`.
 Convex tests use `newConvexTest()` from `convex/test.setup.ts`; web tests use
 Vitest with Node by default and jsdom when browser APIs are needed.
 
@@ -281,9 +307,9 @@ cannot happen.
 | File and identifier naming                                                                                   | ESLint `check-file`, `naming-convention`                                                                         | `lint`                               |
 | Complexity limits, zero lint warnings                                                                        | ESLint `complexity`, `max-*`, `--max-warnings 0`                                                                 | `lint`                               |
 | No `console.*` in app code outside the loggers                                                               | ESLint `no-console` (native `src/` allows `warn`)                                                                | `lint`                               |
-| `check:code` is the one gate                                                                                 | Wiring only: `.husky/pre-push` and the CI `Gate` step call it                                                    | nowhere if they stop                 |
+| GitHub runs the full `check:code` gate                                                                       | CI `Gate` step                                                                                                   | CI `check`                           |
 | Local E2E settings precede launch values; overrides and CI semantics hold                                    | `tools/e2e-config.test.mjs` imports config and launch settings in isolated processes                             | `check:code`                         |
-| The pre-push hook gates a push of branch commits, not deletes or tags                                        | `tools/pre-push.test.mjs` pushes through the real hook                                                           | `check:code`                         |
+| Pre-push checks branch diffs with Git and skips deletes and tags                                             | `tools/pre-push.test.mjs` pushes through the real hook                                                           | `check:code`                         |
 | Convex modules the app imports pull in no server-only package (zod, ai, linkedom)                            | `src/lib/client-bundle-imports.test.ts` walks their imports                                                      | `check:code`                         |
 | `_generated/api.d.ts` lists every Convex module                                                              | `tools/verify-convex-codegen.mjs`                                                                                | `check:code`                         |
 | Copy lives in `en.json`; generated catalogs untouched                                                        | `localization-source.test.ts`, `localization-catalogs.test.ts`                                                   | `check:code`                         |
@@ -292,6 +318,7 @@ cannot happen.
 | `tools/*.test.mjs` that run git use `createRepo()`                                                           | `tools/temp-repo.test.mjs`                                                                                       | `check:code`                         |
 | App Review notes quote only text in `en.json`, the App Intents or the paywall list                           | `tools/onboarding-sync.test.mjs` (bold is read only under Onboarding)                                            | `check:code`                         |
 | Notes and e2e helpers are walked when the onboarding flow version moves                                      | The same test checks their numbers in `tools/onboarding-walks.json`, not the walk                                | `check:code`, number only            |
+| The paste-ready App Review notes fit App Store Connect's 4,000 characters                                    | `tools/onboarding-sync.test.mjs` counts the block after the intro, newlines included                             | `check:code`                         |
 | e2e helpers use the app's current labels                                                                     | `e2e ios` workflow, on the `run-e2e` label, not required                                                         | nowhere blocking                     |
 | Public Convex `args` and `returns` stay compatible                                                           | `tools/verify-convex-api.mjs` from the fork point; one trailer acknowledges the whole range                      | CI `convex api contract`             |
 | No new code comments: run `/pstack:no-comments`. A comment on a rule we cannot change takes `Comments: kept` | `tools/verify-comments.mjs` fails a file whose comment count rises from the fork point                           | CI `convex api contract`             |
@@ -299,7 +326,7 @@ cannot happen.
 | A PR shows how it was verified; UI shows a screenshot                                                        | `tools/verify-pr-evidence.mjs`                                                                                   | CI `PR evidence`                     |
 | A PR records a REVIEW.md review; owner paths wait for Ashish's `/approve <commit>` naming the head           | `tools/verify-pr-evidence.mjs` (`OWNER_PATTERNS`, `ownerApproved`); `owner-approve.yml` re-runs the check        | CI `PR evidence`                     |
 | No high or critical advisories                                                                               | `pnpm run audit`                                                                                                 | `check`, CI on dependency PRs, daily |
-| Public queries and mutations use the auth builders or are in `PUBLIC_ON_PURPOSE`                             | `convex/model/publicFunctions.test.ts`; public actions stay review-only                                          | `check:code`                         |
+| Public queries and mutations use the auth builders or are in `PUBLIC_ON_PURPOSE`                             | ESLint on raw `query`/`mutation`; `convex/model/publicFunctions.test.ts`; public actions stay review-only        | `lint`, `check:code`                 |
 | A built function refuses a signed-out and a deleting caller before its handler                               | The same test calls each one with a ctx stub and fails if a builder calls the handler first                      | `check:code`                         |
 | A `PUBLIC_ON_PURPOSE` reason matches its handler                                                             | Review against `REVIEW.md`; CODEOWNERS only labels the file                                                      | nowhere                              |
 | No client `userId`; `liveOwner` before acting for an account                                                 | Review against `REVIEW.md`                                                                                       | nowhere                              |

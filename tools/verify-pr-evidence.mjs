@@ -16,10 +16,11 @@ const UI_PATTERNS = [
   /^apps\/native\/modules\//,
   /^apps\/native\/app-intents\//,
   /^apps\/native\/app\.(json|config\.js)$/,
-  /^apps\/native\/convex\/model\/notificationTranslations\.json$/,
+  /^apps\/(backend|native)\/convex\/model\/notificationTranslations\.json$/,
   /^apps\/web\/src\/.+\.(tsx|jsx|css)$/,
   /^apps\/web\/src\/lib\/motion\.ts$/,
   /^apps\/web\/public\//,
+  /^apps\/ios\/Shelvr\//,
 ];
 
 const NOT_UI = [/\.test\.(ts|tsx|js|jsx)$/, /license[^/]*$/i];
@@ -34,11 +35,16 @@ export function isUiFile(path) {
 export const WAIVER_LABEL = "no-ui-change";
 
 const OWNER_PATTERNS = [
-  /^apps\/native\/convex\/(subscriptions|http|auth|auth\.config|users|freeSaves)\.ts$/,
-  /^apps\/native\/convex\/model\/(auth|publicFunctions)\.ts$/,
+  /^apps\/(backend|native)\/convex\/(subscriptions|http|auth|auth\.config|users|freeSaves)\.ts$/,
+  /^apps\/(backend|native)\/convex\/model\/(auth|publicFunctions)\.ts$/,
   /^apps\/native\/src\/lib\/(entitlement|revenuecat-[\w-]+|paywall-[\w-]+|onboarding-paywall|plan-gate|trial-[\w-]+|purchase-[\w-]+|use-restore-purchases|manage-subscription|list-gate)\.ts$/,
   /^apps\/native\/src\/app\/\(app\)\/(paywall|plan-gate)\.tsx$/,
   /^apps\/native\/(eas\.json|app\.json|app\.config\.js|released-builds\.json)$/,
+  /^apps\/ios\/(Config\/|Shelvr\.xcodeproj\/|ShelvrKit\/Sources\/ShelvrKit\/(Auth\/|Backend\.swift$))/,
+  /^apps\/android\/(settings\.gradle\.kts$|build\.gradle\.kts$|gradle\.properties$|gradlew(\.bat)?$|gradle\/)/,
+  /^apps\/android\/app\/(build\.gradle\.kts|proguard-rules\.pro|src\/main\/AndroidManifest\.xml)$/,
+  /^apps\/android\/app\/src\/main\/(kotlin\/app\/shelvr\/save\/(KeystoreSecretStore|ConvexSession)\.kt|res\/xml\/data_extraction_rules\.xml)$/,
+  /^apps\/android\/kit\/src\/main\/kotlin\/app\/shelvr\/kit\/(auth\/|Backend\.kt$|AppEnvironment\.kt$)/,
   /^\.github\/(workflows|actions)\//,
   /^\.github\/CODEOWNERS$/,
   /^tools\/verify-pr-evidence\.mjs$/,
@@ -293,10 +299,12 @@ export function evidenceProblems(
   return problems;
 }
 
-function changedFilesSince(base, head) {
-  return execFileSync("git", ["diff", "--name-only", `${base}...${head}`], {
-    encoding: "utf8",
-  })
+export function changedFilesSince(base, head, cwd = process.cwd()) {
+  return execFileSync(
+    "git",
+    ["diff", "--name-only", "--no-renames", `${base}...${head}`],
+    { cwd, encoding: "utf8" },
+  )
     .split("\n")
     .filter(Boolean);
 }

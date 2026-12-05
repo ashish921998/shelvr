@@ -8,14 +8,6 @@ import { arrivalCampaign } from "@/lib/appStore";
 const inputId = "android-waitlist-email";
 
 const tones = {
-  dark: {
-    label: "text-dark-muted",
-    input:
-      "border-dark-plank-2 bg-dark-2 text-dark-text placeholder:text-dark-muted",
-    button: "border-dark-plank-2 text-dark-text hover:bg-dark-3",
-    done: "border-dark-plank-2 bg-dark-3 text-ember-light",
-    error: "text-ember-light",
-  },
   light: {
     label: "text-muted",
     input: "border-line-strong bg-cream text-ink placeholder:text-muted-soft",
@@ -23,16 +15,25 @@ const tones = {
     done: "border-line bg-paper-deep text-ember-deep",
     error: "text-terracotta",
   },
+  system: {
+    label: "text-muted dark:text-dark-muted",
+    input:
+      "border-line-strong bg-cream text-ink placeholder:text-muted-soft dark:border-dark-plank-2 dark:bg-dark-2 dark:text-dark-text dark:placeholder:text-dark-muted",
+    button:
+      "border-line-strong text-ink hover:bg-paper-deep dark:border-dark-plank-2 dark:text-dark-text dark:hover:bg-dark-3",
+    done: "border-line bg-paper-deep text-ember-deep dark:border-dark-plank-2 dark:bg-dark-3 dark:text-ember-light",
+    error: "text-terracotta dark:text-ember-light",
+  },
 };
 
 type AndroidWaitlistProps = {
-  source?: "footer" | "plan" | "bio";
-  tone?: keyof typeof tones;
+  source: "hero" | "plan" | "bio";
+  tone: keyof typeof tones;
 };
 
 export default function AndroidWaitlist({
-  source = "footer",
-  tone = "dark",
+  source,
+  tone,
 }: AndroidWaitlistProps) {
   const classes = tones[tone];
   const [opened, setOpened] = useState(false);

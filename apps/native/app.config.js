@@ -132,6 +132,8 @@ module.exports = ({ config }) => ({
     bundleIdentifier: bundleId,
     associatedDomains: isProduction
       ? [
+          "applinks:tryshelvr.app",
+          "webcredentials:tryshelvr.app",
           "applinks:shelvr-web.vercel.app",
           "webcredentials:shelvr-web.vercel.app",
         ]
@@ -150,6 +152,24 @@ module.exports = ({ config }) => ({
     ...(googleMapsApiKey
       ? { config: { googleMaps: { apiKey: googleMapsApiKey } } }
       : {}),
+    intentFilters: [
+      ...(appConfig.expo.android?.intentFilters ?? []),
+      ...(isProduction
+        ? [
+            {
+              action: "VIEW",
+              autoVerify: true,
+              category: ["BROWSABLE", "DEFAULT"],
+              data: ["tryshelvr.app", "shelvr-web.vercel.app"].flatMap(
+                (host) => [
+                  { scheme: "https", host, path: "/auth/callback" },
+                  { scheme: "https", host, pathPrefix: "/l/" },
+                ],
+              ),
+            },
+          ]
+        : []),
+    ],
     package: bundleId,
   },
   locales: Object.fromEntries(

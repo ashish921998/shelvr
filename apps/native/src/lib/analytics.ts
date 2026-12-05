@@ -7,6 +7,7 @@ import type { CancelSurveyReason } from "@convex/model/cancelSurveyFields";
 import type { SaveSource } from "@convex/model/saveSource";
 import type { SaveFailureStage } from "@convex/model/saveErrors";
 import type { Goal, SavedCount } from "@/lib/onboarding-goals";
+import type { OpeningLabel } from "@/lib/map-opening";
 import type { SampleCityId } from "@/lib/sample-cities";
 import Constants from "expo-constants";
 
@@ -233,11 +234,21 @@ export type AnalyticsEventProperties = {
   city_opened: { count: number };
   city_place_visited: { visited: boolean };
   city_card_share_sheet_opened: { place_count: number; visited_count: number };
-  map_opened: { count: number; located: boolean };
+  map_opened: {
+    count: number;
+    discover: number;
+    located: boolean;
+    opening: OpeningLabel;
+  };
   map_filter_selected: { kind: string };
-  map_place_opened: { card: boolean };
+  map_place_opened: { card: boolean; source: "own" | "discover" };
   map_search_result_opened: Record<string, never>;
-  city_plan_started: { kind: "date" | "trip" };
+  city_plan_started: { kind: "date" | "trip"; from: "go_out" | "direct" };
+  go_out_opened: { shared: boolean };
+  go_out_spot_opened: Record<string, never>;
+  trip_blank_created: { days: number; dated: boolean; has_stay: boolean };
+  trip_day_suggestions_applied: { day: number; kept: number; reviewed: number };
+  map_trip_continued: { in_progress: boolean };
   trip_stop_opened: { day: number; stop: number };
   trip_directions_opened: { located: boolean };
   trip_stop_swapped: { day: number };
@@ -272,6 +283,9 @@ export type AnalyticsEventProperties = {
     suggested: number;
   };
   date_plan_failed: { reason: "rate_limited" | "pro_required" | "error" };
+  date_plan_save_failed: {
+    reason: "rate_limited" | "pro_required" | "error";
+  };
   date_plan_swapped: { slot: "first" | "second"; swapped: boolean };
   date_plan_stop_opened: {
     source: "save" | "suggested" | "list";
@@ -325,6 +339,14 @@ export type AnalyticsEventProperties = {
     waited_ms: number;
   };
   share_spots_city_opened: { pin_count: number };
+  share_spots_place_removed: { pin_count: number };
+  share_spots_place_restored: { pin_count: number };
+  share_spots_fix_opened: { pin_count: number; staged_removals: number };
+  share_spots_left: {
+    pin_count: number;
+    removed: number;
+    via: "done" | "city" | "fix" | "back";
+  };
   shared_list_created: { cities: number };
   shared_list_invite_sent: { shared: boolean; surface: "new" | "list" };
   shared_list_join_tapped: { signed_in: boolean };

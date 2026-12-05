@@ -1,0 +1,153 @@
+import ConvexMobile
+import Foundation
+
+public struct CalendarTrip: Decodable, Equatable, Sendable {
+  public let _id: String
+  public let name: String?
+  public let city: String
+  public let startDate: String?
+  public let dayCount: Int
+
+  public init(_id: String, name: String?, city: String, startDate: String?, dayCount: Int) {
+    self._id = _id
+    self.name = name
+    self.city = city
+    self.startDate = startDate
+    self.dayCount = dayCount
+  }
+}
+
+public struct CalendarTripDay: Equatable, Sendable {
+  public let trip: CalendarTrip
+  public let day: Int
+}
+
+public struct SavedDatePlan: Decodable, Identifiable, Sendable {
+  public struct Stop: Decodable, Sendable {
+    public let name: String
+    public let lat: Double
+    public let lng: Double
+    public let area: String?
+  }
+
+  public let _id: String
+  public let city: String
+  public let date: String
+  public let stops: [Stop]
+  public var id: String { _id }
+
+  public func matches(_ evening: [EveningStop]) -> Bool {
+    stops.count == evening.count && zip(stops, evening).allSatisfy { $0.lat == $1.lat && $0.lng == $1.lng }
+  }
+}
+
+extension Backend {
+  public func calendarTrips(from: PlanDay, to: PlanDay) -> some AsyncSequence<[CalendarTrip], any Error> {
+    query("tripPlannerData:listTripsStarting", with: ["from": from.key, "to": to.key], as: [CalendarTrip].self)
+  }
+
+  public func savedDatePlans(from: PlanDay, to: PlanDay) -> some AsyncSequence<[SavedDatePlan], any Error> {
+    query("savedDatePlans:listDatePlansBetween", with: ["from": from.key, "to": to.key], as: [SavedDatePlan].self)
+  }
+
+  public func saveDatePlan(city: String, day: PlanDay, stops: [EveningStop], listID: String? = nil) async throws {
+    let stops: [ConvexEncodable?] = stops.map { stop in
+      var fields: [String: ConvexEncodable?] = ["name": stop.name, "lat": stop.lat, "lng": stop.lng]
+      if let appleId = stop.appleId { fields["appleId"] = appleId }
+      if let itemId = stop.itemId { fields["itemId"] = itemId }
+      if let area = stop.area { fields["area"] = area }
+      return fields
+    }
+    var args: [String: ConvexEncodable?] = ["city": city, "date": day.key, "stops": stops]
+    if let listID { args["listId"] = listID }
+    let _: String = try await client.mutation("savedDatePlans:saveDatePlan", with: args)
+  }
+
+  public func deleteDatePlan(_ id: String) async throws {
+    try await client.mutation("savedDatePlans:deleteDatePlan", with: ["planId": id])
+  }
+}
+
+public struct PlanDay: Hashable, Comparable, Sendable {
+  public let date: Date
+
+  private static let utc: Calendar = {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(identifier: "UTC") ?? .gmt
+    return calendar
+  }()
+
+  private init(utcMidnight date: Date) { self.date = date }
+
+  public init?(_ key: String) {
+    guard key.wholeMatch(of: /[0-9]{4}-[0-9]{2}-[0-9]{2}/) != nil else { return nil }
+    let parts = key.split(separator: "-").compactMap { Int($0) }
+    guard parts.count == 3 else { return nil }
+    let components = DateComponents(year: parts[0], month: parts[1], day: parts[2])
+    guard let date = Self.utc.date(from: components),
+      Self.utc.dateComponents([.year, .month, .day], from: date) == components else { return nil }
+    self.date = date
+  }
+
+  public static func today(timeZone: TimeZone = .current, now: Date = .now) -> PlanDay {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = timeZone
+    let parts = calendar.dateComponents([.year, .month, .day], from: now)
+    return PlanDay(utcMidnight: utc.date(from: parts) ?? now)
+  }
+
+  public var key: String {
+    let parts = Self.utc.dateComponents([.year, .month, .day], from: date)
+    return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+  }
+
+  public var week: [PlanDay] {
+    let offset = (Self.utc.component(.weekday, from: date) + 5) % 7
+    return (0..<7).map { adding($0 - offset) }
+  }
+
+  public func adding(_ days: Int) -> PlanDay {
+    PlanDay(utcMidnight: date.addingTimeInterval(TimeInterval(days) * 86_400))
+  }
+
+  public func days(since start: PlanDay) -> Int {
+    Int((date.timeIntervalSince(start.date) / 86_400).rounded())
+  }
+
+  public func formatted(_ style: Date.FormatStyle) -> String {
+    var style = style
+    style.timeZone = .gmt
+    return date.formatted(style)
+  }
+
+  public static func < (lhs: PlanDay, rhs: PlanDay) -> Bool { lhs.date < rhs.date }
+}
+
+public struct PlanAgenda: Sendable {
+  public let trips: [CalendarTripDay]
+  public let plans: [SavedDatePlan]
+  public var isEmpty: Bool { trips.isEmpty && plans.isEmpty }
+}
+
+public enum PlanCalendar {
+  public static let longestTrip = 15
+
+  public static func tripRange(for week: [PlanDay]) -> (from: PlanDay, to: PlanDay)? {
+    guard let first = week.first, let last = week.last else { return nil }
+    return (first.adding(-(longestTrip - 1)), last)
+  }
+
+  public static func trips(on day: PlanDay, in trips: [CalendarTrip]) -> [CalendarTripDay] {
+    trips.compactMap { trip in
+      guard let start = trip.startDate.flatMap(PlanDay.init) else { return nil }
+      let offset = day.days(since: start)
+      guard offset >= 0, offset < trip.dayCount else { return nil }
+      return CalendarTripDay(trip: trip, day: offset + 1)
+    }
+    .sorted { ($0.trip.startDate ?? "", $0.trip._id) < ($1.trip.startDate ?? "", $1.trip._id) }
+  }
+
+  public static func agenda(for day: PlanDay, trips: [CalendarTrip], plans: [SavedDatePlan]) -> PlanAgenda {
+    PlanAgenda(trips: self.trips(on: day, in: trips), plans: plans.filter { $0.date == day.key })
+  }
+}

@@ -1,17 +1,10 @@
 import type { MetadataRoute } from "next";
 
-const SITE = "https://shelvr-web.vercel.app";
-
-// Only the public pages people should land on; shares, votes and flows stay out.
-const PAGES = [
-  "/",
-  "/oracle",
-  "/reel-place-finder",
-  "/support",
-  "/privacy",
-  "/terms",
-] as const;
+import { PUBLIC_PATHS } from "@/lib/publicPaths";
+import { SITE_ORIGIN } from "@/lib/siteMetadata";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  return PAGES.map((path) => ({ url: `${SITE}${path === "/" ? "" : path}` }));
+  return PUBLIC_PATHS.map((path) => ({
+    url: `${SITE_ORIGIN}${path === "/" ? "" : path}`,
+  }));
 }

@@ -20,11 +20,13 @@ Without it, links stay plain and nothing is attributed.
 
 - The campaign (`ct=`) is the visitor's own `?ct=` or `?utm_campaign=` from the
   landing URL, kept for the browser session. Give each creator, ad set or post
-  its own link, for example `https://shelvr-web.vercel.app/?ct=tiktok_jane`.
+  its own link, for example `https://tryshelvr.app/?ct=tiktok_jane`.
 - A visitor with no campaign gets `web_<button>` (`web_hero`, `web_header`,
   `web_footer`, `web_footer-nav`, `web_oracle`, `web_place_tool` for the reel
   place finder's results card, `web_place_banner` for the finder's phone
-  banner, `web_bio` for the bio page and `web_plan` for the plan vote page).
+  banner, `web_bio` for the bio page, `web_plan` for the plan vote page and
+  `web_alternative` for the app comparisons and `web_landing` for the
+  localized landing pages).
   The share preview page uses `share`.
 - Campaigns are lowercased and reduced to `a-z 0-9 _ -`, at most 40 characters.
 
@@ -248,11 +250,12 @@ Store clicks from the page are `app_store_clicked` with `source = 'oracle'`.
 
 ## 6. The landing page and the finder: who clicks through
 
-The landing page's buttons (`source` `header`, `hero` and `footer`) and the
+The landing page's button (`source = hero`; before December 2026 also
+`header` and `footer`, which the queries keep for older windows) and the
 reel place finder's results card (`source = place_tool`) are read per browser:
 `distinct_id`, the site's `shelvr_web_distinct_id`. Clicks per page view would
-mislead. One view can send several clicks (the header, hero and footer
-buttons, or a second click after a return from the App Store), and the views
+mislead. One view can send several clicks (a second click after a return
+from the App Store), and the views
 of one browser are not independent trials.
 
 `$pageview` carries `$pathname`, but a click carries only `$current_url`, so
@@ -317,9 +320,11 @@ effect: the season and the campaigns move too.
 
 ### The button emoji test
 
-The four buttons in `MapCta` (`header`, `hero`, `footer` and `place_tool`)
-test their label 50/50: `plain` ("Map my saves", "Save these to Shelvr") or
-`emoji` (the same label, then a no-break space and 📍). The badges on the share
+Every `MapCta` button tests its label 50/50. The queries here read three of
+its sources: `header`, `hero` and `place_tool` (and `footer` before December
+2026). The `alternative` and `landing` buttons are in the test but left out of
+these queries. One arm shows each button's own label (`plain`), the other the
+same label followed by a no-break space and 📍 (`emoji`). The badges on the share
 pages, `/apple` and the bio page are not in the test.
 
 - **Assignment.** The inline script from `apps/web/src/lib/ctaVariant.ts` runs

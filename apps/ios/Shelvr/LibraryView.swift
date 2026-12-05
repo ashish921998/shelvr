@@ -1,0 +1,150 @@
+import ShelvrKit
+import SwiftUI
+
+struct LibraryView: View {
+  enum Screen { case saves, review }
+  let screen: Screen
+
+  @Environment(Backend.self) private var backend
+  @Environment(\.copy) private var copy
+  @Environment(\.palette) private var palette
+  @State private var pages: [LibraryPage] = []
+  @State private var requested = 1
+  @State private var failures: Set<Int> = []
+  @State private var attempt = 0
+
+  private var rows: [LibrarySave] {
+    var seen = Set<String>()
+    return pages.flatMap(\.page).filter { seen.insert($0.id).inserted }
+  }
+
+  private var subscriptions: [String?] {
+    var cursors: [String?] = [nil]
+    for page in pages.prefix(requested - 1) {
+      guard !page.isDone else { break }
+      cursors.append(page.continueCursor)
+    }
+    return cursors
+  }
+
+  var body: some View {
+    PaletteList { libraryRows }
+    .scrollContentBackground(.hidden)
+    .background(palette.background.ignoresSafeArea())
+    .background {
+      ZStack {
+        ForEach(Array(subscriptions.enumerated()), id: \.offset) { index, cursor in
+          Color.clear.task(id: Load(cursor: cursor, attempt: attempt)) {
+            await load(index, cursor)
+          }
+        }
+      }
+    }
+    .navigationTitle(copy(screen == .saves ? "homePlaces.allSaves" : "homePlaces.reviewTitle"))
+  }
+
+  @ViewBuilder private var libraryRows: some View {
+    if pages.isEmpty && failures.isEmpty { SkeletonSaveRows() }
+    if !pages.isEmpty {
+      let visible = screen == .review ? rows.filter(\.needsReview) : rows
+      if screen == .review && visible.isEmpty && pages.last?.isDone == true {
+        ContentUnavailableView(copy("digest.emptyTitle"), systemImage: "checkmark.circle")
+      } else if rows.isEmpty && screen != .review {
+        ContentUnavailableView(copy("homePlaces.emptyTitle"), systemImage: "bookmark",
+          description: Text(copy("homePlaces.emptyBody")))
+      }
+      ForEach(LibrarySave.days(visible), id: \.0) { day, saves in
+        Section(dayTitle(day)) {
+          ForEach(saves) { save in
+            let link = AppLink.item(save.id, from: "home")
+            NavigationLink(value: link) { LibrarySaveRow(save: save) }
+          }
+        }
+      }
+      if let last = pages.last, !last.isDone, failures.isEmpty {
+        ProgressView().onAppear { requested = pages.count + 1 }
+          .id(last.continueCursor)
+      }
+    }
+    if !failures.isEmpty { retryButton }
+  }
+
+  private var retryButton: some View {
+    Button(copy("common.retry")) { failures.removeAll(); attempt += 1 }
+  }
+
+  private struct Load: Hashable { let cursor: String?; let attempt: Int }
+
+  private func load(_ index: Int, _ cursor: String?) async {
+    do {
+      for try await page in backend.libraryPage(after: cursor) {
+        guard !Task.isCancelled, subscriptions.indices.contains(index), subscriptions[index] == cursor else { return }
+        failures.remove(index)
+        if pages.count == index {
+          pages.append(page)
+        } else {
+          if pages[index].continueCursor != page.continueCursor || page.isDone {
+            pages.removeSubrange((index + 1)..<pages.count)
+            failures = failures.filter { $0 <= index }
+          }
+          pages[index] = page
+        }
+      }
+    } catch {
+      if !Task.isCancelled, subscriptions.indices.contains(index), subscriptions[index] == cursor {
+        failures.insert(index)
+      }
+    }
+  }
+
+  private func dayTitle(_ day: Date) -> String {
+    if Calendar.current.isDateInToday(day) { return copy("homePlaces.today") }
+    if Calendar.current.isDateInYesterday(day) { return copy("homePlaces.yesterday") }
+    return day.formatted(date: .abbreviated, time: .omitted)
+  }
+
+}
+
+struct LibrarySaveRow: View {
+  let save: LibrarySave
+  var featured = false
+  @Environment(\.copy) private var copy
+  @Environment(\.palette) private var palette
+  var body: some View {
+    HStack(spacing: featured ? 12 : nil) {
+      if let source = save.imageUrl ?? save.heroImageUrl, let url = URL(string: source) {
+        AsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: { Color.secondary.opacity(0.1) }
+          .frame(width: featured ? 56 : 48, height: featured ? 56 : 48)
+          .clipShape(.rect(cornerRadius: 14, style: .continuous))
+          .accessibilityHidden(true)
+      } else if featured {
+        Image(systemName: "bookmark").font(.title3).foregroundStyle(palette.muted)
+          .frame(width: 56, height: 56).background(palette.background, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+          .accessibilityHidden(true)
+      }
+      VStack(alignment: .leading, spacing: featured ? 4 : nil) {
+        Text(save.name(copy: copy)).lineLimit(2)
+          .font(featured ? .body.bold() : .body)
+        if featured, !metaParts.isEmpty {
+          MetaLine(parts: metaParts)
+        } else {
+          Text(subtitle).font(.caption).foregroundStyle(.secondary)
+        }
+      }
+    }
+  }
+
+  private var metaParts: [MetaLine.Part] {
+    guard save.status == "ready", let city = save.cities?.first else { return [] }
+    let places = save.placePins ?? []
+    return [MetaLine.Part(icon: .pin, text: city)]
+      + (places.count < 2 ? [] : [MetaLine.Part(text: copy("passport.placesCount", count: places.count))])
+      + (save.siteName.flatMap { $0.isEmpty || $0 == save.name(copy: copy) ? nil : [MetaLine.Part(text: $0)] } ?? [])
+  }
+
+  private var subtitle: String {
+    if save.status == "processing" { return copy("homePlaces.noPlaceReading") }
+    if let city = save.cities?.first, save.status == "ready" { return city }
+    return copy(save.status == "failed" || save.enrichment == "partial" ? "homePlaces.reviewFailed" : "homePlaces.noPlaceNone")
+  }
+}

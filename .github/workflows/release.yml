@@ -139,7 +139,7 @@ jobs:
       # Ship the matching backend before either a store build or an OTA.
       # The shared concurrency group prevents Deploy from interleaving.
       - name: Deploy the selected commit to Convex production
-        working-directory: apps/native
+        working-directory: apps/backend
         env:
           CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
         run: |

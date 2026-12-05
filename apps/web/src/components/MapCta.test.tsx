@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
-import { act } from "react";
+import { act, type ComponentProps } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import MapCta from "./MapCta";
 
-type Source = "header" | "hero" | "footer" | "place_tool";
+type Source = ComponentProps<typeof MapCta>["source"];
 
 const fetchMock = vi.fn();
 
@@ -43,7 +43,7 @@ describe("MapCta", () => {
   it.each([
     ["header", "Map my saves"],
     ["hero", "Map my saves"],
-    ["footer", "Map my saves"],
+    ["alternative", "Map my saves"],
     ["place_tool", "Save these to Shelvr"],
   ] as const)("labels the %s button %s, on the App Store", (source, label) => {
     const link = mount(source);
@@ -54,7 +54,7 @@ describe("MapCta", () => {
   });
 
   it("ends the label with a pin that screen readers skip", () => {
-    for (const source of ["header", "hero", "footer", "place_tool"] as const) {
+    for (const source of ["header", "hero", "place_tool"] as const) {
       const link = mount(source);
       const emoji = link.querySelector(".cta-emoji");
       expect(emoji?.parentElement).toBe(link.querySelector("span"));
@@ -63,11 +63,13 @@ describe("MapCta", () => {
     }
   });
 
-  it("shows the Apple logo on the header pill only", () => {
-    const header = mount("header");
-    expect(header.querySelectorAll("svg")).toHaveLength(1);
-    expect(header.querySelectorAll('svg[aria-hidden="true"]')).toHaveLength(1);
-    for (const source of ["hero", "footer", "place_tool"] as const) {
+  it("shows the Apple logo on the header and hero pills only", () => {
+    for (const source of ["header", "hero"] as const) {
+      const pill = mount(source);
+      expect(pill.querySelectorAll("svg")).toHaveLength(1);
+      expect(pill.querySelectorAll('svg[aria-hidden="true"]')).toHaveLength(1);
+    }
+    for (const source of ["alternative", "landing", "place_tool"] as const) {
       expect(mount(source).querySelector("svg")).toBeNull();
     }
   });
@@ -96,6 +98,24 @@ describe("MapCta", () => {
       },
     });
   });
+
+  it.each(["alternative", "landing"] as const)(
+    "reports an App Store click from the %s page",
+    (source) => {
+      const link = mount(source);
+      link.addEventListener("click", (event) => event.preventDefault());
+
+      act(() => link.click());
+
+      const campaign = `web_${source}`;
+      expect(link.href).toContain(`ct=${campaign}`);
+      const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+      expect(JSON.parse(String(init.body))).toMatchObject({
+        event: "app_store_clicked",
+        properties: { source, campaign },
+      });
+    },
+  );
 
   it("reports the browser's button variant with a click", () => {
     window.localStorage.setItem("shelvr_cta_variant", "emoji");

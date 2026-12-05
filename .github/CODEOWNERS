@@ -1,3 +1,4 @@
 # The lists of public Convex functions that skip the auth builders need the owner's eye.
+/apps/backend/convex/model/publicFunctions.ts @ashish921998
 /apps/native/convex/model/publicFunctions.ts @ashish921998
 /.github/CODEOWNERS @ashish921998

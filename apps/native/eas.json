@@ -57,7 +57,8 @@
         "image": "macos-tahoe-26.6-xcode-27.0"
       },
       "android": {
-        "resourceClass": "large"
+        "resourceClass": "large",
+        "gradleCommand": ":app:bundleRelease --max-workers=2 \"-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1536m\""
       }
     },
     "internal-test": {
@@ -79,7 +80,7 @@
       "android": {
         "applicationId": "app.shelvr.save",
         "serviceAccountKeyPath": "./google-service-account-key.json",
-        "track": "internal"
+        "track": "alpha"
       }
     }
   }
