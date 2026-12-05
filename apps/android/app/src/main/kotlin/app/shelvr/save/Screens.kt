@@ -61,7 +61,7 @@ fun ShelvrRoot(session: SessionViewModel, openBrowser: (String) -> Boolean) {
                 Backend.State.Starting -> Starting()
                 Backend.State.SignedOut -> SignInScreen(session, openBrowser)
                 is Backend.State.SignedIn -> SignedInScreen(session, current.userId)
-                Backend.State.Offline -> Offline()
+                Backend.State.Offline -> Offline(session)
             }
         }
     }
@@ -75,20 +75,31 @@ private fun Starting() {
 }
 
 @Composable
-private fun Offline() {
-    Column(
-        Modifier.fillMaxSize().safeDrawingPadding().padding(32.dp).testTag("offline"),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(stringResource(R.string.offline_title), style = MaterialTheme.typography.headlineSmall)
+private fun Offline(session: SessionViewModel) {
+    val busy by session.busy.collectAsStateWithLifecycle()
+    FillingScroll("offline") {
+        Spacer(Modifier.weight(1f))
+        Text(
+            stringResource(R.string.offline_title),
+            style = MaterialTheme.typography.headlineSmall,
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = TextAlign.Center,
+        )
         Spacer(Modifier.size(12.dp))
         Text(
             stringResource(R.string.offline_body),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.fillMaxWidth(),
             textAlign = TextAlign.Center,
         )
+        Spacer(Modifier.weight(1f))
+        OutlinedButton(
+            onClick = session::signOut,
+            enabled = !busy,
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("offline_sign_out"),
+        ) { Text(stringResource(R.string.sign_out), color = MaterialTheme.colorScheme.onBackground) }
     }
 }
 
@@ -195,7 +206,9 @@ private fun SignedInScreen(session: SessionViewModel, userId: String) {
         ) {
             Detail(stringResource(R.string.account_label), userId, "account_id")
             HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-            Detail(stringResource(R.string.live_query_label), liveText(live), "live_query")
+            Detail(stringResource(R.string.live_query_label), liveText(live.account), "live_query")
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+            Detail(stringResource(R.string.live_query_subscription_label), live.subscription.toString(), "live_query_subscription")
             HorizontalDivider(color = MaterialTheme.colorScheme.outline)
             Detail(
                 stringResource(R.string.connection_label),

@@ -26,7 +26,7 @@ struct SignedInView: View {
       TabView(selection: $tab) {
         Tab(value: HomeTab.calendar) { tabRoot(.calendar, palette: palette) { CalendarView(palette: palette, city: mapCity) } }
         Tab(value: HomeTab.map) {
-          SavedPlacesMap(open: open, push: { setPath(path + [$0]) }, cityInView: $mapCity, searchFocusChanged: { mapSearchFocused = $0 })
+          SavedPlacesMap(open: open, cityInView: $mapCity, searchFocusChanged: { mapSearchFocused = $0 })
             .toolbar(.hidden, for: .tabBar)
         }
         Tab(value: HomeTab.explore) {
@@ -207,7 +207,7 @@ struct SignedInView: View {
             }
           } else if let listID = PlanRoutes.listID(link) {
             SocialQuery(query: "sharedLists:getSharedList", arguments: ["listId": listID], type: SharedListDetail?.self) { list in
-              List(list?.cities ?? [], id: \.self) { city in
+              PaletteList { ForEach(list?.cities ?? [], id: \.self) { city in
                 var route: URLComponents {
                   var parts = URLComponents()
                   parts.path = link.path.first == "new-trip" ? "/new-trip" : "/date-plan"
@@ -215,7 +215,7 @@ struct SignedInView: View {
                   return parts
                 }
                 if let target = route.string.flatMap({ AppLink($0) }) { NavigationLink(city, value: target) }
-              }
+              } }
             }
           } else {
             PlanCityView(trip: link.path.first == "new-trip", date: link.query.first { $0.name == "date" }?.value) { target in
@@ -369,7 +369,7 @@ private struct PlanCityView: View {
           ContentUnavailableView(copy("plan.emptyTitle"), systemImage: "mappin",
             description: Text(copy("homePlaces.planNeedsPlaces")))
         } else {
-          List(cities, id: \.city) { city in
+          PaletteList { ForEach(cities, id: \.city) { city in
             var url: URLComponents {
               var parts = URLComponents()
               parts.path = trip ? "/new-trip" : "/go-out"
@@ -384,7 +384,7 @@ private struct PlanCityView: View {
                   if cities.count == 1 { singleCity(link) }
                 }
             }
-          }
+          } }
         }
       } else {
         ProgressView()

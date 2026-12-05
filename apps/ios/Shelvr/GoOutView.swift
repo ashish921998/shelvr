@@ -85,7 +85,7 @@ struct GoOutView: View {
   }
 
   private var spotPicker: some View {
-    List {
+    PaletteList {
       if failed { Button(copy("common.retry")) { failed = false; attempt += 1 } }
       else if let places {
         let candidates = places.filter { $0.matches(kind) }

@@ -5,6 +5,7 @@ export const PUBLIC_PATHS = [
   "/date-night-planner",
   "/trip-planner",
   "/save-places-from-reels",
+  "/save-tiktok-places-to-map",
   "/alternatives",
   "/alternatives/plotline",
   "/alternatives/feedtrip",

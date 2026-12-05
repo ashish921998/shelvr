@@ -8,10 +8,12 @@ import app.shelvr.kit.auth.OAuthOutcome
 import app.shelvr.kit.auth.SignInCredential
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -48,10 +50,11 @@ class Backend(
     }
 
     private val _state = MutableStateFlow<State>(State.Starting)
-    private val starting = Mutex()
+    private val transitions = Mutex()
     private var signingIn = false
     private var signingOut: Any? = null
     private val localSignOutListeners = CopyOnWriteArrayList<() -> Unit>()
+    private var reconnecting: Job? = null
 
     val state: StateFlow<State> = _state.asStateFlow()
 
@@ -68,25 +71,33 @@ class Backend(
     }
 
     suspend fun start() = withContext(confined) {
-        starting.withLock {
+        if (signingOut != null) return@withContext
+        transitions.withLock {
             if (_state.value is State.SignedIn || signingOut != null) return@withLock
             session.restore()
+            if (signingOut != null) return@withLock
             if (!session.isSignedIn) {
                 _state.value = State.SignedOut
                 return@withLock
             }
-            connect()
+            coroutineScope {
+                val attempt = launch { connect() }
+                reconnecting = attempt
+                attempt.join()
+            }
+            reconnecting = null
         }
     }
 
     suspend fun signIn(credential: SignInCredential) = withContext(confined) {
-        if (_state.value != State.SignedOut || signingIn) throw AuthSessionException.SignInRefused()
+        if (_state.value != State.SignedOut || signingIn || signingOut != null) throw AuthSessionException.SignInRefused()
         if (credential == SignInCredential.Anonymous && !environment.allowsAnonymousSignIn) {
             throw AuthSessionException.SignInRefused()
         }
         signingIn = true
         try {
-            starting.withLock {
+            transitions.withLock {
+                if (_state.value != State.SignedOut || signingOut != null) throw AuthSessionException.SignInRefused()
                 session.signIn(credential)
                 connect()
             }
@@ -111,11 +122,12 @@ class Backend(
         if ((current !is State.SignedIn && current != State.Offline) || signingOut != null) return@withContext
         val attempt = Any()
         signingOut = attempt
+        reconnecting?.cancel()
         try {
             session.signOut {
                 withContext(confined + NonCancellable) {
                     localSignOutListeners.forEach { runCatching(it) }
-                    disconnect()
+                    transitions.withLock { disconnect() }
                 }
             }
         } finally {
@@ -143,6 +155,7 @@ class Backend(
 
     private suspend fun connect() {
         val login = connection.login()
+        if (signingOut != null) return
         val account = login.mapCatching { token -> AuthTokens.ownerId(token) ?: error("The token names no account") }
         if (!session.isSignedIn) {
             if (login.isSuccess) withContext(NonCancellable) { logOutConnection() }
