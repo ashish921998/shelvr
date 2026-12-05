@@ -326,6 +326,41 @@ class BackendTest {
     }
 
     @Test
+    fun aLoginWhoseTokenNamesNoAccountIsLoggedOutAfterSignOut() = runTest {
+        vault.tokens = AuthTokens(jwt("a", sub = "|session"), "refresh-a")
+        val (backend, connection) = backend(FakeTransport())
+        backend.start()
+        assertEquals(Backend.State.Offline, backend.state.value)
+        val gate = CompletableDeferred<Unit>()
+        connection.loginGate = gate
+        launch { backend.start() }
+        runCurrent()
+        backend.signOut()
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals(Backend.State.SignedOut, backend.state.value)
+        assertFalse(connection.authenticated.value)
+    }
+
+    @Test
+    fun aStartDuringAnOfflineSignOutWaitsForItToFinish() = runTest {
+        vault.tokens = tokens("a")
+        val (backend, connection) = backend(FakeTransport())
+        connection.failLogin = true
+        backend.start()
+        assertEquals(Backend.State.Offline, backend.state.value)
+        val gate = CompletableDeferred<Unit>()
+        connection.logoutGate = gate
+        launch { backend.signOut() }
+        runCurrent()
+        backend.start()
+        assertEquals(Backend.State.Offline, backend.state.value)
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals(Backend.State.SignedOut, backend.state.value)
+    }
+
+    @Test
     fun aTokenThatNamesNoAccountDoesNotSignIn() = runTest {
         val (backend) = backend(FakeTransport(respond(AuthTokens(jwt("a", sub = "|session"), "refresh-a"))))
         backend.start()

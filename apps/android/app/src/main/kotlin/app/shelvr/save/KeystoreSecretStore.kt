@@ -22,7 +22,7 @@ class KeystoreSecretStore(context: Context, private val name: String) : SecretSt
         val stored = preferences.getString(name, null) ?: return null
         val bytes = Base64.decode(stored, Base64.NO_WRAP)
         val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(TAG_BITS, bytes, 0, IV_BYTES))
+        cipher.init(Cipher.DECRYPT_MODE, key(replaceUnusable = false), GCMParameterSpec(TAG_BITS, bytes, 0, IV_BYTES))
         String(cipher.doFinal(bytes, IV_BYTES, bytes.size - IV_BYTES), Charsets.UTF_8)
     }
 
@@ -30,17 +30,18 @@ class KeystoreSecretStore(context: Context, private val name: String) : SecretSt
         if (value == null) return preferences.edit().remove(name).commit()
         runCatching {
             val cipher = Cipher.getInstance(TRANSFORMATION)
-            cipher.init(Cipher.ENCRYPT_MODE, key())
+            cipher.init(Cipher.ENCRYPT_MODE, key(replaceUnusable = true))
             val sealed = cipher.iv + cipher.doFinal(value.toByteArray(Charsets.UTF_8))
             preferences.edit().putString(name, Base64.encodeToString(sealed, Base64.NO_WRAP)).commit()
         }.getOrDefault(false)
     }
 
-    private fun key(): SecretKey {
+    private fun key(replaceUnusable: Boolean): SecretKey {
         val keyStore = KeyStore.getInstance(KEYSTORE).apply { load(null) }
         try {
             (keyStore.getKey(alias, null) as? SecretKey)?.let { return it }
-        } catch (_: UnrecoverableKeyException) {
+        } catch (error: UnrecoverableKeyException) {
+            if (!replaceUnusable) throw error
             keyStore.deleteEntry(alias)
         }
         val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE)
