@@ -220,6 +220,24 @@ describe("refreshCustomerInfo", () => {
     expect(customer.read).toHaveBeenCalledOnce();
   });
 
+  it("does not read the customer again when the first read fails after 10s", async () => {
+    vi.useFakeTimers();
+    const customer = coalescingRead(
+      () =>
+        new Promise((_, reject) =>
+          setTimeout(() => reject(new Error("A TLS error")), 10_500),
+        ),
+    );
+    const funnel = await loadWith({
+      invalidateCustomerInfoCache: async () => {},
+      getCustomerInfo: customer.read,
+    });
+    const read = funnel.refreshCustomerInfo();
+    await vi.advanceTimersByTimeAsync(11_000);
+    await expect(read).resolves.toBe(false);
+    expect(customer.read).toHaveBeenCalledOnce();
+  });
+
   it("answers false after 10s when the read stalls", async () => {
     vi.useFakeTimers();
     const funnel = await loadWith({
@@ -510,6 +528,21 @@ describe("paywall offering reads", () => {
     const funnel = await load({ getOfferings: offerings.read });
     const read = funnel.readPaywallOffering();
     await vi.advanceTimersByTimeAsync(2_000);
+    await expect(read).resolves.toEqual({});
+    expect(offerings.read).toHaveBeenCalledOnce();
+  });
+
+  it("does not read the offerings again when the first read fails after 2s", async () => {
+    vi.useFakeTimers();
+    const offerings = coalescingRead(
+      () =>
+        new Promise((_, reject) =>
+          setTimeout(() => reject(new Error("A TLS error")), 2_500),
+        ),
+    );
+    const funnel = await load({ getOfferings: offerings.read });
+    const read = funnel.readPaywallOffering();
+    await vi.advanceTimersByTimeAsync(3_000);
     await expect(read).resolves.toEqual({});
     expect(offerings.read).toHaveBeenCalledOnce();
   });

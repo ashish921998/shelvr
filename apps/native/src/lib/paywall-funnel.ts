@@ -120,10 +120,14 @@ function foldTrialEligibility(
 
 const PAYWALL_CONTEXT_TIMEOUT_MS = 2_000;
 
-async function retryOnce<T>(read: () => Promise<T>): Promise<T> {
+async function retryOnce<T>(
+  read: () => Promise<T>,
+  deadline: number,
+): Promise<T> {
   try {
     return await read();
-  } catch {
+  } catch (error) {
+    if (Date.now() >= deadline) throw error;
     return read();
   }
 }
@@ -160,7 +164,7 @@ export async function readPaywallOffering(): Promise<{
   const rc = getPurchases();
   if (!rc) return {};
   const offerings = await withTimeout(
-    retryOnce(() => rc.getOfferings()),
+    retryOnce(() => rc.getOfferings(), Date.now() + PAYWALL_CONTEXT_TIMEOUT_MS),
     PAYWALL_CONTEXT_TIMEOUT_MS,
   );
   const current = offerings.current;
@@ -298,10 +302,11 @@ const CUSTOMER_INFO_FRESH_MS = 60_000;
 export async function refreshCustomerInfo(): Promise<boolean> {
   const rc = getPurchases();
   if (!rc) return false;
+  const deadline = Date.now() + CUSTOMER_INFO_TIMEOUT_MS;
   const read = async (): Promise<{ read?: true }> => {
     const stale = Date.now() - customerInfoReadAt >= CUSTOMER_INFO_FRESH_MS;
     if (stale) await rc.invalidateCustomerInfoCache();
-    await retryOnce(() => rc.getCustomerInfo());
+    await retryOnce(() => rc.getCustomerInfo(), deadline);
     if (stale) customerInfoReadAt = Date.now();
     return { read: true };
   };
