@@ -1091,7 +1091,7 @@ describe("paywall offering", () => {
     });
   });
 
-  it("offers $0.00 only from the trial answer for the offering it shows", async () => {
+  it("reads the offering once and offers $0.00 from that offering's own trial answer", async () => {
     const yearly = (identifier: string) => ({
       identifier,
       priceString: "$39.99",
@@ -1125,10 +1125,16 @@ describe("paywall offering", () => {
 
     await openPaywall(router, "share");
 
-    const [{ offering: shown, customVariables }] =
-      mock.presentPaywallIfNeeded.mock.calls[0];
-    expect(Boolean(customVariables?.trial_offer)).toBe(
-      shown.identifier === "early",
-    );
+    expect(mock.getOfferings).toHaveBeenCalledOnce();
+    expect(mock.presentPaywallIfNeeded).toHaveBeenCalledWith({
+      requiredEntitlementIdentifier: "pro_under_test",
+      offering: expect.objectContaining({ identifier: "early" }),
+      customVariables: expect.objectContaining({
+        trial_offer: {
+          type: "string",
+          value: "Start for $0.00, then $39.99/year.",
+        },
+      }),
+    });
   });
 });
