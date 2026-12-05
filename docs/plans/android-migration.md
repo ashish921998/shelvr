@@ -90,15 +90,21 @@ Expand:
   `apns-sandbox`. The new `notificationDevices` field is optional and stays declared. A row
   without it is an Expo token until the contract step.
 - Registering a raw token disables, in the same mutation, the enabled Expo row of the same
-  installation (`installSecretHash`). No notification can be claimed while both are enabled,
-  so a phone never gets a push twice.
+  installation. The app names the `ExponentPushToken` it registered before (both native apps
+  hold it), and the backend disables that row if it belongs to the caller; a row matched by
+  `installSecretHash` goes too. An Expo row stored without a hash, when the Expo build could
+  not read its secret, is found by its token the same way. No notification can be claimed
+  while both rows are enabled, so a phone never gets a push twice.
 - The backend sends raw tokens to FCM and APNs itself, with the bundle id as the APNs topic.
   Each message carries what the Expo message carries today: the title and body, the `data`
-  fields (`url`, `kind`, `notificationId`, `registrationId`), the sound and the Android
-  `channelId`.
+  fields (`url`, `kind`, `notificationId`, and the `registrationId` that #987 adds and the
+  Kotlin app requires), the sound and the Android `channelId`. The APNs collapse id and the
+  Android notification tag are the `notificationId`.
 - Every FCM and APNs error maps to the states delivery already has: `UNREGISTERED` and `410`
   disable the device; rate limits, `5xx` and timeouts stay pending and retry; any other
-  rejection fails that recipient.
+  rejection fails that recipient. A timed-out send may already have been accepted, so a retry
+  can deliver twice: the collapse id and tag make the second replace the first rather than
+  show beside it.
 - A notification already claimed keeps reaching a phone that switches. A recipient not yet
   sent moves to the raw token registered for the same installation, and one already sent
   through Expo keeps polling its receipt though its row is disabled.
@@ -110,7 +116,8 @@ Proof:
   both APNs environments, and a tap opens the same screen and sends the same analytics event as
   a push through Expo.
 - An updated phone gets each push once, including a notification claimed during the switch,
-  one mid-retry and one awaiting an Expo receipt.
+  one mid-retry and one awaiting an Expo receipt, and when its Expo row has no
+  `installSecretHash`. A retry after a timeout shows one notification, not two.
 - A test per FCM and APNs error class checks the recipient's state and the device's.
 
 Contract: remove the Expo path once the gate below opens.
@@ -132,12 +139,15 @@ Contract: remove the Expo path once the gate below opens.
   apps are live, nothing ships from `apps/native/src`. That change deletes the Expo client, the
   OTA workflows, the fingerprint tools and `released-builds.json`, and keeps
   `apps/backend/convex`.
-- **Removing the Expo push path.** Milestone 13's contract step, only once the Expo client is
-  retired, no enabled device row with an `ExponentPushToken` has a `lastSeenAt` in the last 30
-  days, and no delivery still waits on an Expo receipt (up to 24 hours after the last Expo send).
-  Rows are only disabled, never deleted, outside account deletion, so the same step disables the
-  stale Expo rows. iOS 16.4 to 17 phones stay on the Expo build (Swift plan), so this gate may
-  stay shut for a long time.
+- **Removing the Expo push path.** Milestone 13's contract step ends push for every Expo
+  build still installed, including iOS 16.4 to 17 phones, which cannot run the Swift app
+  (Swift plan). Such a phone gets no push from then on, even if it opens the app again later.
+  That is Ashish's call, made only after the Expo client is retired. The count of enabled Expo
+  rows with a recent `lastSeenAt` informs it but is a floor: the Expo build registers at sign-in
+  and on a retry, not on every foreground, so an app kept in memory can be in use with an old
+  `lastSeenAt`. The step itself waits until no delivery still waits on an Expo receipt (up to
+  24 hours after the last Expo send), then disables the remaining Expo rows, since rows are
+  never deleted outside account deletion.
 
 ## Risks
 
