@@ -12,7 +12,9 @@ for both apps. Read `tools/e2e/.env.local` when present and use this order:
 
 1. Use the simulator the user explicitly requested.
 2. For final QA, select `E2E_QA_DEVICE` explicitly.
-3. For routine development and agent testing, use `E2E_DEVICE` when configured.
+3. For routine development and agent testing, use an `E2E_DEVICE` already
+   exported in the environment, otherwise the file's `E2E_DEVICE`. An exported
+   value wins, as it does in `tools/e2e/e2e.config.ts`.
 
 List devices through Argent before building or launching. If an explicit target
 or the final-QA simulator is unavailable, report it and resolve the target before
@@ -38,17 +40,23 @@ simulator's UDID and use it for the entire check.
      "$swift_derived_data/Build/Products/Debug-iphonesimulator/Shelvr.app"
    ```
 
-3. Launch Shelvr Preview (`app.shelvr.save.preview`) through Argent. If Argent
+3. If the build or the install failed, stop and report it. Launching then would
+   open whatever build is already installed, and the evidence would come from
+   the wrong revision.
+4. Launch Shelvr Preview (`app.shelvr.save.preview`) through Argent. If Argent
    cannot initialize its launch helper, run
    `xcrun simctl launch "$simulator_udid" app.shelvr.save.preview`, then
    use Argent to inspect and drive the app. Use Debug anonymous sign-in on the
-   development backend if the flow needs an account.
+   development backend if the flow needs an account. The Debug button always
+   shows, but it signs in only when the dev deployment sets
+   `AUTH_ENABLE_ANONYMOUS=true`.
    Confirm the starting screen and any required data, perform the user action,
    then verify the expected result in the app. Save a screenshot or recording
    of that result. For brief states, such as a loading skeleton, start recording
    before the action or hold the state in a local Debug build. Compare captures
    using the same app variant, screen and data state. Report build and UI results
-   separately.
+   separately. A pull request that changes `apps/ios/Shelvr/` needs that capture
+   embedded in its description, as the Expo [Evidence](#evidence) section says.
 
 ## Expo app (`apps/native`)
 
@@ -106,7 +114,8 @@ E2E_DEVICE="$simulator_udid" pnpm exec e2e run tests/home-cities.e2e.ts
 ```
 
 `list` loads the config and lists the tests without starting the app. The test
-starts Metro, signs in, resets fixtures, and verifies that Home shows Lisbon.
+starts Metro, signs in, resets fixtures, opens Cities from Home's Cities row,
+and verifies the Lisbon card.
 
 `list` failing is the config or a dependency (`pnpm install` from the
 worktree root). `run` failing in the `beforeEach` before Profile appears is the
