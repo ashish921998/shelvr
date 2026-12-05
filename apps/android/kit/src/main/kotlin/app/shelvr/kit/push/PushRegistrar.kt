@@ -33,6 +33,7 @@ class PushRegistrar(
     private val lock = Mutex()
     private val delivery = PushDeliveryState()
     private var blocked: String? = null
+    private var blockedToken: String? = null
 
     fun blockedFor(generation: String): Boolean = synchronized(delivery) { blocked == generation }
 
@@ -48,7 +49,10 @@ class PushRegistrar(
     }
 
     fun receive(fcmToken: String): Boolean {
-        val silence = synchronized(delivery) { delivery.receive(fcmToken) }
+        val silence = synchronized(delivery) {
+            if (blocked != null && fcmToken != blockedToken) blocked = null
+            delivery.receive(fcmToken)
+        }
         if (silence) device.silence()
         return silence
     }
@@ -99,8 +103,7 @@ class PushRegistrar(
     ): Outcome {
         val silence = synchronized(delivery) { delivery.prepare(generation, verified, alreadyRegistered = true) }
         if (silence) device.silence()
-        val token = synchronized(delivery) { delivery.token } ?: device.fcmToken().also { receive(it) }
-        if (synchronized(delivery) { delivery.token } != token) throw PushTokenUnavailable()
+        val token = synchronized(delivery) { delivery.token } ?: adopt(device.fcmToken())
         val expo = ExpoPushRequest.of(device.appId, token, current.id).exchange(http)
         val signedIn = bearer() ?: throw CancellationException("Signed out")
         if (PushTokenStore.registrationId(signedIn, current.secret) != generation) {
@@ -114,13 +117,25 @@ class PushRegistrar(
                 register = { transport.registerDevice(it, current, device.locale(), device.timezone(), signedIn) },
             )
         } catch (refused: PushOwnedByAnotherAccount) {
-            synchronized(delivery) { blocked = generation }
+            synchronized(delivery) {
+                blocked = generation
+                blockedToken = token
+            }
             suspendEnrollment()
             throw refused
         }
         synchronized(delivery) { delivery.confirm(token, generation) }
         store.retireSuperseded { transport.unregisterInstallation(it, current) }
         return Outcome.REGISTERED
+    }
+
+    private fun adopt(fetched: String): String {
+        val (silence, token) = synchronized(delivery) {
+            val silence = delivery.token == null && delivery.receive(fetched)
+            silence to (delivery.token ?: throw PushTokenUnavailable())
+        }
+        if (silence) device.silence()
+        return token
     }
 
     fun suspendEnrollment() {

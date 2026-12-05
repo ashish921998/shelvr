@@ -268,4 +268,30 @@ class PushRegistrarTest {
         assertFalse(coldProcess.permitsPresentation("fcm-other", alice, sentTo(alice)))
         assertFalse(coldProcess.permitsPresentation("fcm-1", bob, sentTo(bob)))
     }
+
+    @Test
+    fun aRotatedTokenLiftsABlockThatOnlyTheRefusedTokenEarned() = runTest {
+        http.registerReply = { ownedElsewhere }
+        assertEquals(PushRegistrar.Outcome.BLOCKED, registrar.sync { alice })
+        registrar.receive("fcm-1")
+        assertEquals(PushRegistrar.Outcome.BLOCKED, registrar.sync { alice })
+        http.registerReply = { PushHttpReply(200, """{"status":"success","value":null}""") }
+        device.token = "fcm-2"
+        registrar.receive("fcm-2")
+        assertEquals(PushRegistrar.Outcome.REGISTERED, registrar.sync { alice })
+        assertEquals("ExponentPushToken[fcm-2]", http.convexCalls.last { it.path == "notifications:registerDevice" }.arg("token"))
+    }
+
+    @Test
+    fun aTokenFromTheRotationCallbackWinsOverOneFetchedBeforeIt() = runTest {
+        device.tokenGate = kotlinx.coroutines.CompletableDeferred()
+        val registering = async { registrar.sync { alice } }
+        runCurrent()
+        registrar.receive("fcm-2")
+        device.tokenGate!!.complete(Unit)
+        assertEquals(PushRegistrar.Outcome.REGISTERED, registering.await())
+        assertEquals("ExponentPushToken[fcm-2]", http.convexCalls.single { it.path == "notifications:registerDevice" }.arg("token"))
+        assertTrue(registrar.permitsPresentation("fcm-2", alice, sentTo(alice)))
+        assertFalse(registrar.permitsPresentation("fcm-1", alice, sentTo(alice)))
+    }
 }

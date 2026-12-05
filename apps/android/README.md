@@ -156,18 +156,30 @@ None of this is in the repository. Without it the app builds and runs with push 
 
 ### Send a push from the dev deployment
 
-Sign in on the `.preview` build and allow notifications. The account needs the weekly shelf
-turned on (its `notificationPreferences` row, `weeklyShelfEnabled: true`) and at least three
-ready saves it has not opened. Then, from the Convex package (`apps/backend`; `apps/native` before
-the move), with the user ID the Debug placeholder shows and a time in milliseconds at or after the
-row's `nextDigestAt` (a smaller `now` returns without sending anything):
+Sign in on the `.preview` build and allow notifications. The account needs:
+
+- the weekly shelf turned on: its `notificationPreferences` row has `weeklyShelfEnabled: true`,
+  and `nextDigestAt` at or before now (set it in the dashboard if it is still in the future);
+- at least three ready saves it has not opened, none of them on a planned trip or in one of its
+  recent delivered digests;
+- no `weeklyDigests` row for the current week, since a second digest in the same week is
+  skipped.
+
+Run the command from the Convex package (`apps/backend`; `apps/native` before the move) against
+the dev deployment the Debug build talks to: `apps/backend/.env.local` must name
+`amicable-antelope-639` (`pnpm exec convex dev --configure` selects it). Use the user ID the
+Debug placeholder shows and the current time in milliseconds. A later time leaves the digest
+pending until the clock reaches it, and an earlier one than `nextDigestAt` sends nothing:
 
 ```sh
-pnpm exec convex run notifications:prepareWeeklyDigest '{"userId":"<user id>","now":<epoch ms>}'
+pnpm exec convex run notifications:prepareWeeklyDigest "{\"userId\":\"<user id>\",\"now\":$(date +%s000)}"
 ```
+
+Each call moves `nextDigestAt` a week ahead, so reset it before running the command again.
 
 The digest goes out on the `weekly-shelf` channel. `notificationDevices` shows the registered
 row with `platform: "android"` and the `registrationId` the app sent; a failed delivery shows on
 the `weeklyDigests` row. To tell a credentials problem from an app problem, send to the same
-`ExponentPushToken` with Expo's push tool (expo.dev/notifications): Expo reports a missing FCM
-credential there.
+`ExponentPushToken` with Expo's push tool (expo.dev/notifications), with
+`{"registrationId": "<the row's registrationId>"}` as the data: the app drops a push without it.
+Expo reports a missing FCM credential there.

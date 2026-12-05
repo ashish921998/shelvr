@@ -102,7 +102,7 @@ class PushController(
         val outcome = withTimeoutOrNull(BACKGROUND_BUDGET_MILLIS) {
             withContext(Dispatchers.IO) { registrar.sync { session.validToken() } }
         }
-        return outcome != null
+        return outcome != null && outcome != PushRegistrar.Outcome.SUPERSEDED
     }
 
     suspend fun permitsPresentation(fcmToken: String, message: ExpoPushMessage): Boolean =
