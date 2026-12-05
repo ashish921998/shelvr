@@ -12,6 +12,7 @@ import androidx.lifecycle.withStarted
 import app.shelvr.kit.Backend
 import app.shelvr.save.ShelvrApplication
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -32,12 +33,11 @@ object NotificationPermission {
             val preferences = withContext(Dispatchers.IO) {
                 app.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).takeUnless { it.getBoolean(ASKED, false) }
             } ?: return@launch
-            val needed = activity.withStarted {
-                ContextCompat.checkSelfPermission(activity, permission) != PackageManager.PERMISSION_GRANTED
+            val launched = activity.withStarted {
+                (ContextCompat.checkSelfPermission(activity, permission) != PackageManager.PERMISSION_GRANTED)
+                    .also { if (it) request.launch(permission) }
             }
-            if (needed && withContext(Dispatchers.IO) { preferences.edit().putBoolean(ASKED, true).commit() }) {
-                request.launch(permission)
-            }
+            if (launched) withContext(NonCancellable + Dispatchers.IO) { preferences.edit().putBoolean(ASKED, true).commit() }
         }
     }
 }
