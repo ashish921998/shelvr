@@ -79,8 +79,10 @@ class Backend(
         }
         signingIn = true
         try {
-            session.signIn(credential)
-            connect()
+            starting.withLock {
+                session.signIn(credential)
+                connect()
+            }
         } finally {
             signingIn = false
         }
@@ -98,7 +100,8 @@ class Backend(
     suspend fun browserClosed(): Boolean = oauth.cancel()
 
     suspend fun signOut() = withContext(confined) {
-        if (_state.value !is State.SignedIn || signingOut != null) return@withContext
+        val current = _state.value
+        if ((current !is State.SignedIn && current != State.Offline) || signingOut != null) return@withContext
         val attempt = Any()
         signingOut = attempt
         try {
@@ -118,7 +121,7 @@ class Backend(
         _state.value = connection.login()
             .mapCatching { token -> AuthTokens.ownerId(token) ?: error("The token names no account") }
             .fold(
-                onSuccess = { State.SignedIn(it) },
+                onSuccess = { if (session.isSignedIn) State.SignedIn(it) else State.SignedOut },
                 onFailure = { if (session.isSignedIn) State.Offline else State.SignedOut },
             )
     }

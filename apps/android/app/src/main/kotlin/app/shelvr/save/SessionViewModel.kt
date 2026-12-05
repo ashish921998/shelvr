@@ -45,6 +45,7 @@ class SessionViewModel(application: Application, private val saved: SavedStateHa
     private val backend: Backend = app.backend
     private val _busy = MutableStateFlow(false)
     private val _failed = MutableStateFlow(false)
+    private var running = 0
 
     val allowsAnonymousSignIn = backend.environment.allowsAnonymousSignIn
     val state: StateFlow<Backend.State> = backend.state
@@ -89,7 +90,10 @@ class SessionViewModel(application: Application, private val saved: SavedStateHa
         }
     }
 
-    fun signInAnonymously() = run { backend.signIn(SignInCredential.Anonymous) }
+    fun signInAnonymously() = run {
+        _failed.value = false
+        backend.signIn(SignInCredential.Anonymous)
+    }
 
     fun signOut() {
         viewModelScope.launch {
@@ -123,7 +127,7 @@ class SessionViewModel(application: Application, private val saved: SavedStateHa
 
     private fun run(work: suspend () -> Unit) {
         viewModelScope.launch {
-            _busy.value = true
+            _busy.value = ++running > 0
             try {
                 work()
             } catch (error: CancellationException) {
@@ -131,7 +135,7 @@ class SessionViewModel(application: Application, private val saved: SavedStateHa
             } catch (_: Exception) {
                 _failed.value = true
             } finally {
-                _busy.value = false
+                _busy.value = --running > 0
             }
         }
     }
