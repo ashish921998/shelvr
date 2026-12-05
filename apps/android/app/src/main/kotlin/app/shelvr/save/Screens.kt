@@ -30,7 +30,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -46,12 +50,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.shelvr.kit.Backend
+import app.shelvr.save.city.CityFlow
+import app.shelvr.save.city.CityRoute
 import dev.convex.android.WebSocketState
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun ShelvrRoot(session: SessionViewModel, openBrowser: (String) -> Boolean) {
     val state by session.state.collectAsStateWithLifecycle()
+    var cities by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(state) { if (state == Backend.State.SignedOut) cities = false }
     Surface(
         modifier = Modifier.fillMaxSize().semantics { testTagsAsResourceId = true },
         color = MaterialTheme.colorScheme.background,
@@ -60,7 +68,11 @@ fun ShelvrRoot(session: SessionViewModel, openBrowser: (String) -> Boolean) {
             when (current) {
                 Backend.State.Starting -> Starting()
                 Backend.State.SignedOut -> SignInScreen(session, openBrowser)
-                is Backend.State.SignedIn -> SignedInScreen(session, current.userId)
+                is Backend.State.SignedIn -> if (cities) {
+                    CityFlow(CityRoute.Cities, onExit = { cities = false })
+                } else {
+                    SignedInScreen(session, current.userId) { cities = true }
+                }
                 Backend.State.Offline -> Offline(session)
             }
         }
@@ -180,7 +192,7 @@ private fun SignInScreen(session: SessionViewModel, openBrowser: (String) -> Boo
 }
 
 @Composable
-private fun SignedInScreen(session: SessionViewModel, userId: String) {
+private fun SignedInScreen(session: SessionViewModel, userId: String, openCities: () -> Unit) {
     val live by session.liveAccount.collectAsStateWithLifecycle()
     val connection by session.connection.collectAsStateWithLifecycle()
     val busy by session.busy.collectAsStateWithLifecycle()
@@ -217,6 +229,12 @@ private fun SignedInScreen(session: SessionViewModel, userId: String) {
             )
         }
         Spacer(Modifier.weight(1f))
+        Button(
+            onClick = openCities,
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("open_cities"),
+        ) { Text(stringResource(R.string.city_cities), style = MaterialTheme.typography.titleMedium) }
+        Spacer(Modifier.padding(5.dp))
         OutlinedButton(
             onClick = session::signOut,
             enabled = !busy,
