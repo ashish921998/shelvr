@@ -167,12 +167,13 @@ for line in open(sys.argv[1], errors="replace"):
     elif current is not None:
         current.append(body)
 ours = [b for b in blocks if any("app.shelvr." in l for l in b)]
-kit = [b for b in ours if any(re.search(r"app\.shelvr\.kit\.|KeystoreSecretStore\.(read|write|key)", l) for l in b)]
+jna = [b for b in ours if any("com.sun.jna." in l for l in b) and any("ShelvrApplication.onCreate" in l for l in b)]
+rest = [b for b in ours if b not in jna]
 with open(sys.argv[2], "w") as out:
     for b in ours:
         out.write("\n".join(b) + "\n\n")
-print(f"{len(ours)} main-thread disk violations with app frames, {len(kit)} in the session or its store")
-sys.exit(1 if kit else 0)
+print(f"{len(ours)} main-thread disk violations with app frames, {len(jna)} from loading the Convex client's native library, {len(rest)} others")
+sys.exit(1 if rest else 0)
 EOF
 }
 
@@ -237,5 +238,5 @@ same_account "after the reconnect and process death"
 shot 06-after-reconnect-and-process-death
 
 log "6. app logs"
-check_logs || fail "main-thread disk access in the session or its store (strictmode.txt)" failure-strictmode
+check_logs || fail "main-thread disk access in app code (strictmode.txt)" failure-strictmode
 log "PASS"
