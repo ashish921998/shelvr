@@ -11,8 +11,9 @@ Follow the [local simulator policy](../../../docs/architecture/local-qa.md#local
 for both apps. In a new worktree, first copy `tools/e2e/.env.local` and
 `apps/native/.env.local` from the main checkout
 ([What a worktree needs](../../../docs/architecture/local-qa.md#what-a-worktree-needs)).
-If the main checkout has no `tools/e2e/.env.local`, ask the user which simulator
-is the final-QA one before choosing a development fallback. Then use this order:
+If you need a development fallback and neither an exported `E2E_QA_DEVICE` nor
+the file names the final-QA simulator, ask the user which one it is first. Then
+use this order:
 
 1. Use the simulator the user explicitly requested.
 2. For final QA, select `E2E_QA_DEVICE` explicitly.
@@ -34,9 +35,10 @@ simulator's UDID and use it for the entire check.
 2. Prepare the Debug settings as described in the
    [iOS README](../../../apps/ios/README.md#development). From `apps/ios`, set
    `swift_derived_data` to a worktree-specific build directory, then build and
-   install. The Debug preparation reads `apps/native/.env.local` or the exported
-   variables; if it fails, stop, because the build itself can still succeed
-   without those keys:
+   install. The Debug preparation reads RevenueCat and PostHog settings from
+   `apps/native/.env.local` or the exported variables. The build still succeeds
+   without them, so if it reports a missing setting and the flow you verify
+   needs it (billing or analytics), stop:
 
    ```sh
    xcodebuild -project Shelvr.xcodeproj -scheme Shelvr -configuration Debug \
@@ -59,16 +61,16 @@ simulator's UDID and use it for the entire check.
    deployment sets `AUTH_ENABLE_ANONYMOUS=true`. That anonymous user is always
    Pro (`getEntitlement` in `apps/backend/convex/subscriptions.ts` returns
    `lifetime` for it) and the SwiftUI app has no `-E2EHidePro` switch, so the
-   plan gate and its paywall never show. Verify those with a signed-in account
-   that has no subscription.
+   plan gate and its paywall never show. Verify those with an onboarded account
+   that has no subscription and no free-save allowance (`freeSaves:getFreeSaves`
+   returns `null`), then open the paywall from the gate's See plans.
    Confirm the starting screen and any required data, perform the user action,
    then verify the expected result in the app. Save a screenshot or recording
    of that result. For brief states, such as a loading skeleton, start recording
    before the action or hold the state in a local Debug build. Compare captures
    using the same app variant, screen and data state. Report build and UI results
-   separately. A pull request that changes `apps/ios/Shelvr/` needs that capture
-   under Verification → Evidence in its description, as the Expo
-   [Evidence](#evidence) section says.
+   separately. A pull request that changes `apps/ios/Shelvr/` follows the
+   evidence rule in the Expo [Evidence](#evidence) section.
 
 ## Expo app (`apps/native`)
 
@@ -175,10 +177,11 @@ an MP4 per attempt (topic `running`). The next run clears `.e2e/artifacts/`,
 Doctor included, so a proof that must outlive it runs with
 `--output .e2e/proof/<name>`. All of `.e2e/` is gitignored
 (`tools/e2e/.gitignore`). Never commit screenshots or videos. A pull request
-that touches UI files still needs a screenshot or recording embedded under
-Verification → Evidence in its description, or the `no-ui-change` label when
-nothing on screen changed (`tools/verify-pr-evidence.mjs`): upload it there, quote the run's
-summary lines beside it, then delete the local copy.
+that touches UI files (`tools/verify-pr-evidence.mjs`) needs a screenshot or
+recording embedded under Verification → Evidence in its description: upload it
+there, quote the run's summary lines beside it, then delete the local copy. When
+nothing on screen changed, say why under Evidence and add the `no-ui-change`
+label; the label alone fails the check.
 
 A proof goes through the user's path: the tab bar's Add, the city cards, the labelled
 fields and buttons, never a Convex function called directly. It captures the
