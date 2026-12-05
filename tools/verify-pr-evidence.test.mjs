@@ -188,6 +188,7 @@ test("the owner paths cover billing, auth, release and CI", () => {
     "docs/architecture/local-qa.md",
     "apps/ios/ShelvrKit/Sources/ShelvrKit/Copy.swift",
     "apps/ios/ShelvrKit/Tests/ShelvrKitTests/AuthSessionTests.swift",
+    "apps/ios/ShelvrKit/Sources/ShelvrKit/AppEnvironmentX.swift",
     "apps/ios/Shelvr/SignInView.swift",
     "apps/android/app/src/main/kotlin/app/shelvr/save/Screens.kt",
     "apps/android/kit/src/test/kotlin/app/shelvr/kit/auth/AuthSessionTest.kt",
