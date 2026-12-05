@@ -12,12 +12,26 @@ import org.junit.Test
 
 class TrialNotificationsTest {
     @Test
-    fun aReminderIsDeliveredOnlyToTheAccountThatScheduledItWhileItIsSignedIn() {
-        assertTrue(TrialNotification.mayDeliver("a", "a", "a"))
-        assertFalse(TrialNotification.mayDeliver("a", "a", "b"))
-        assertFalse(TrialNotification.mayDeliver("b", "a", "b"))
-        assertFalse(TrialNotification.mayDeliver("a", "b", "b"))
-        assertFalse(TrialNotification.mayDeliver(null, null, "a"))
+    fun aReminderIsPostedOnlyForTheSignedInAccountThatScheduledIt() {
+        assertEquals(TrialNotification.Stored.POST, TrialNotification.onAlarm("a", "a", "a", stored = true))
+        assertEquals(TrialNotification.Stored.KEEP, TrialNotification.onAlarm("a", "a", "a", stored = false))
+        assertEquals(TrialNotification.Stored.CLEAR, TrialNotification.onAlarm(null, "a", "a", stored = true))
+        assertEquals(TrialNotification.Stored.CLEAR, TrialNotification.onAlarm("b", "a", "a", stored = true))
+        assertEquals(TrialNotification.Stored.KEEP, TrialNotification.onAlarm(null, null, "a", stored = false))
+    }
+
+    @Test
+    fun aStaleAlarmLeavesTheScheduleOfAnAccountThatSignedInSince() {
+        assertEquals(TrialNotification.Stored.KEEP, TrialNotification.onAlarm("b", "b", "a", stored = true))
+        assertEquals(TrialNotification.Stored.KEEP, TrialNotification.onAlarm("b", "b", null, stored = true))
+    }
+
+    @Test
+    fun aRestartReschedulesOnlyTheSignedInAccountsReminders() {
+        assertEquals(TrialNotification.Stored.RESCHEDULE, TrialNotification.onRestart("a", "a"))
+        assertEquals(TrialNotification.Stored.CLEAR, TrialNotification.onRestart("b", "a"))
+        assertEquals(TrialNotification.Stored.CLEAR, TrialNotification.onRestart(null, "a"))
+        assertEquals(TrialNotification.Stored.KEEP, TrialNotification.onRestart(null, null))
     }
 
     @Test

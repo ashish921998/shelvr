@@ -86,7 +86,7 @@ class Backend(
         }
     }
 
-    suspend fun <T> whileSignedIn(block: (userId: String) -> T): T? = session.whileSignedIn(block)
+    suspend fun <T> withAccount(block: (userId: String?) -> T): T = session.withAccount(block)
 
     suspend fun startOAuth(provider: String): String = oauth.start(provider)
 

@@ -94,38 +94,40 @@ object TrialReminders {
         schedule(context, owner, kept)
     }
 
-    suspend fun restore(context: Context, backend: Backend) {
-        val restored = backend.whileSignedIn { userId ->
-            synchronized(lock) {
-                val saved = store(context).all
-                val owner = saved[OWNER_KEY] as? String
-                if (!TrialNotification.mayDeliver(owner, owner, userId)) return@synchronized false
-                val now = System.currentTimeMillis()
-                val notices = TrialNotification.Kind.entries.mapNotNull { kind ->
-                    (saved[kind.id] as? Long)?.takeIf { it > now }?.let { TrialNotification(kind, Instant.ofEpochMilli(it)) }
+    suspend fun restore(context: Context, backend: Backend) = backend.withAccount { userId ->
+        synchronized(lock) {
+            val saved = store(context).all
+            val owner = saved[OWNER_KEY] as? String
+            when (TrialNotification.onRestart(userId, owner)) {
+                TrialNotification.Stored.CLEAR -> write(context, null, emptyList())
+                TrialNotification.Stored.RESCHEDULE -> {
+                    val now = System.currentTimeMillis()
+                    val notices = TrialNotification.Kind.entries.mapNotNull { kind ->
+                        (saved[kind.id] as? Long)?.takeIf { it > now }?.let { TrialNotification(kind, Instant.ofEpochMilli(it)) }
+                    }
+                    schedule(context, owner, notices)
                 }
-                schedule(context, owner, notices)
-                true
+                TrialNotification.Stored.KEEP, TrialNotification.Stored.POST -> Unit
             }
         }
-        if (restored != true) synchronized(lock) { write(context, null, emptyList()) }
     }
 
     suspend fun deliver(context: Context, intent: Intent, backend: Backend) {
         val kind = TrialNotification.Kind.entries.firstOrNull { it.id == intent.getStringExtra(EXTRA_KIND) } ?: return
-        val delivered = backend.whileSignedIn { userId ->
+        backend.withAccount { userId ->
             synchronized(lock) {
                 val saved = store(context)
                 val owner = saved.getString(OWNER_KEY, null)
-                if (!TrialNotification.mayDeliver(owner, intent.getStringExtra(EXTRA_OWNER), userId) || !saved.contains(kind.id)) {
-                    return@synchronized false
+                when (TrialNotification.onAlarm(userId, owner, intent.getStringExtra(EXTRA_OWNER), saved.contains(kind.id))) {
+                    TrialNotification.Stored.CLEAR -> write(context, null, emptyList())
+                    TrialNotification.Stored.POST -> {
+                        saved.edit().remove(kind.id).commit()
+                        post(context, kind)
+                    }
+                    TrialNotification.Stored.KEEP, TrialNotification.Stored.RESCHEDULE -> Unit
                 }
-                saved.edit().remove(kind.id).commit()
-                post(context, kind)
-                true
             }
         }
-        if (delivered == null) synchronized(lock) { write(context, null, emptyList()) }
     }
 
     private fun schedule(context: Context, owner: String?, notices: List<TrialNotification>) {

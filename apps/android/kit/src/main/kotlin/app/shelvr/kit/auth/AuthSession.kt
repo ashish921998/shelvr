@@ -88,10 +88,10 @@ class AuthSession(
         }
     }
 
-    suspend fun <T> whileSignedIn(block: (accountId: String) -> T): T? = withContext(confined) {
+    suspend fun <T> withAccount(block: (accountId: String?) -> T): T = withContext(confined) {
         restore()
-        if ((signOutMarker?.state ?: SignOutMarker.State.ABSENT) != SignOutMarker.State.ABSENT) return@withContext null
-        val accountId = held?.tokens?.token?.let(AuthTokens::ownerId) ?: return@withContext null
+        val marker = signOutMarker?.state ?: SignOutMarker.State.ABSENT
+        val accountId = held?.tokens?.token?.let(AuthTokens::ownerId)?.takeIf { marker == SignOutMarker.State.ABSENT }
         block(accountId)
     }
 
