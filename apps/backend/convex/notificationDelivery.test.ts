@@ -168,6 +168,44 @@ describe("durable digest delivery", () => {
     expect(second.data.registrationId).toBe("REG-NEW");
   });
 
+  it("names the registration again on a resend after a nonterminal receipt error, and stores it nowhere", async () => {
+    const { t, digestId, advance, digest } = await seed();
+    await t.run(async (ctx) => {
+      const device = await ctx.db
+        .query("notificationDevices")
+        .withIndex("by_token", (q) => q.eq("token", "token-a"))
+        .unique();
+      await ctx.db.patch(device!._id, { registrationId: "REG-A" });
+    });
+    const fetchMock = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("The operation timed out"))
+      .mockResolvedValueOnce(json([{ status: "ok", id: "ticket-a" }]))
+      .mockResolvedValueOnce(
+        json({
+          "ticket-a": {
+            status: "error",
+            details: { error: "MessageRateExceeded" },
+          },
+        }),
+      )
+      .mockResolvedValueOnce(json([{ status: "ok", id: "ticket-retry" }]));
+    vi.stubGlobal("fetch", fetchMock);
+    await t.action(internal.notificationDelivery.send, { digestId });
+    expect((await digest())?.deliveryRecipients?.[0]).not.toHaveProperty(
+      "registrationId",
+    );
+    await advance();
+    await t.action(internal.notificationDelivery.send, { digestId });
+    await advance();
+    await t.action(internal.notificationDelivery.send, { digestId });
+    const sends = fetchMock.mock.calls
+      .map(([url, init]) => [String(url), JSON.parse(init.body)])
+      .filter(([url]) => url.endsWith("/send"))
+      .map(([, body]) => body[0].data.registrationId);
+    expect(sends).toEqual(["REG-A", "REG-A", "REG-A"]);
+  });
+
   it("keeps Japanese copy on a resend after a nonterminal receipt error", async () => {
     const { t, digestId, advance, digest } = await seed();
     await t.run(async (ctx) => {
