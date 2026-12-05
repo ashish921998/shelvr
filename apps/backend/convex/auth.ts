@@ -22,6 +22,8 @@ import {
   verifyAppleIdToken,
 } from "./model/appleIdToken";
 import { keepAppleRefreshToken } from "./model/appleTokens";
+import type { JSONWebKeySet } from "jose";
+import { GoogleIdTokenError, verifyGoogleIdToken } from "./model/googleIdToken";
 import { isDevDeployment } from "./model/deployment";
 import { errorName, logEvent } from "./model/log";
 
@@ -133,10 +135,57 @@ const AppleNative = ConvexCredentials<DataModel>({
   },
 });
 
+const GoogleNative = ConvexCredentials<DataModel>({
+  id: "google-native",
+  authorize: async ({ idToken, nonce }, ctx) => {
+    const audiences = (env.AUTH_GOOGLE_IOS_CLIENT_IDS ?? "")
+      .split(",")
+      .map((id) => id.trim())
+      .filter(Boolean);
+    if (audiences.length === 0) {
+      logEvent("warn", "google_native_sign_in_rejected", {
+        code: "not_configured",
+      });
+      return null;
+    }
+    try {
+      if (typeof idToken !== "string" || typeof nonce !== "string")
+        throw new GoogleIdTokenError("invalid");
+      const token = await verifyGoogleIdToken({
+        idToken,
+        nonce,
+        audiences,
+        keys: async () => {
+          const body = await ctx.runAction(internal.googleKeys.fetchKeys, {});
+          if (body === null) throw new GoogleIdTokenError("keys_unavailable");
+          return JSON.parse(body) as JSONWebKeySet;
+        },
+      });
+      const { user } = await createAccount(ctx, {
+        provider: "google",
+        account: { id: token.sub },
+        profile: {
+          ...(token.name ? { name: token.name } : {}),
+          ...(token.email
+            ? { email: token.email, emailVerified: token.emailOwned === true }
+            : {}),
+          ...(token.picture ? { image: token.picture } : {}),
+        },
+      });
+      return { userId: user._id };
+    } catch (error) {
+      if (!(error instanceof GoogleIdTokenError)) throw error;
+      logEvent("warn", "google_native_sign_in_rejected", { code: error.code });
+      return null;
+    }
+  },
+});
+
 const providers: AuthProviderConfig[] = [
   Google,
   Apple({ profile: normalizeAppleProfile }),
   AppleNative,
+  GoogleNative,
 ];
 if (env.AUTH_ENABLE_ANONYMOUS === "true") {
   providers.push(Anonymous);

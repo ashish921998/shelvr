@@ -1336,6 +1336,7 @@ type MessageParams = {
   "placePage.aboutTab": undefined;
   "item.savedFrom": { source: string };
   "calendar.emptyDay": undefined;
+  "calendar.fromYourSaves": undefined;
 };
 export type MessageKey = keyof MessageParams;
 export type TextMessageKey = {

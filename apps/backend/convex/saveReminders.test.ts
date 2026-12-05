@@ -904,6 +904,27 @@ describe("delivering a save reminder", () => {
     ]);
   });
 
+  it("names the device's registration in the reminder", async () => {
+    const { t, reminder } = await queued();
+    await t.run(async (ctx) => {
+      const device = await ctx.db.query("notificationDevices").unique();
+      await ctx.db.patch(device!._id, { registrationId: "REG-A" });
+    });
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(json([{ status: "ok", id: "ticket-a" }]));
+    vi.stubGlobal("fetch", fetchMock);
+    await t.action(internal.notificationDelivery.sendReminder, {
+      reminderId: reminder._id,
+    });
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)[0].data).toEqual({
+      url: `/item/${reminder.itemId}`,
+      kind: "read_reminder",
+      notificationId: reminder._id,
+      registrationId: "REG-A",
+    });
+  });
+
   it("asks about the dish in the device's language", async () => {
     const { t, reminder } = await queued("cook");
     await t.run(async (ctx) => {

@@ -16,6 +16,7 @@ import {
 import { CITY_STAMP_CITIES } from "./model/cityStamps";
 import { fakeAiLocks } from "./model/fakeAi";
 import { insertMembership } from "./model/memberships";
+import { syncSavePlace } from "./model/savePlaces";
 import {
   departMember,
   inviteToken,
@@ -247,7 +248,10 @@ async function seedFixtures(
   for (const row of visits) await ctx.db.delete(row._id);
   for (const row of memberships) await ctx.db.delete(row._id);
   for (const row of operations) await ctx.db.delete(row._id);
-  for (const row of items) await ctx.db.delete(row._id);
+  for (const row of items) {
+    await ctx.db.delete(row._id);
+    await syncSavePlace(ctx, row._id);
+  }
   for (const row of spaces) {
     await deleteTripsForSpace(ctx, row._id);
     await ctx.db.delete(row._id);
@@ -375,6 +379,7 @@ async function seedFixtures(
     ],
     searchText: "Houston eats Houston Lucy's Marlowe's",
   });
+  await syncFixtureSaves(ctx, userId);
 
   const recipesId = await ctx.db.insert("spaces", {
     userId,
@@ -441,6 +446,17 @@ async function seedFixtures(
   }
 
   return { items: 7, spaces: 3, memberships: 4 };
+}
+
+async function syncFixtureSaves(
+  ctx: MutationCtx,
+  userId: Id<"users">,
+): Promise<void> {
+  const items = await ctx.db
+    .query("items")
+    .withIndex("by_user", (q) => q.eq("userId", userId))
+    .take(RESET_LIMIT);
+  for (const item of items) await syncSavePlace(ctx, item._id);
 }
 
 async function fixtureItem(

@@ -179,6 +179,9 @@ vi.mock("react-native-reanimated", async () => {
   };
 });
 vi.mock("expo-image", () => ({ Image: mock.image }));
+vi.mock("@/lib/e2e-still-motion", () => ({
+  isMotionStilledForE2E: () => false,
+}));
 vi.mock("@/components/invite-offer", () => ({
   InviteOffer: vi.fn(() => null),
 }));

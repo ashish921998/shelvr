@@ -39,4 +39,6 @@ export const LAUNCH_ARGUMENTS = [
   "NO",
   "-E2EHideLogBox",
   "YES",
+  "-E2EStillMotion",
+  "YES",
 ];

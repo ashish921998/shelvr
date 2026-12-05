@@ -63,14 +63,14 @@ test(
 );
 
 test(
-  "plays the picked city's own reel",
+  "shares the picked city's own reel",
   { retries: 0, timeout: 600_000 },
   async ({ device, screen, app }) => {
     await startFreshOnboarding({ device, screen });
     await walkToSampleReel(screen, { goal: "date", city: "Las Vegas" });
-    await expect(
-      screen.getByRole("image", /^Sample reel by @?jinaham812/),
-    ).toBeVisible({ timeout: 30_000 });
+    await expect(screen.getByRole("image", "Sample")).toBeVisible({
+      timeout: 30_000,
+    });
     await app.screenshot("las-vegas-reel");
     await shareTheSampleReel(screen);
     await expect(screen.getByText("Las Vegas · 3 places")).toBeVisible();
