@@ -17,7 +17,7 @@ struct MapPlacesPanel: View {
       if expanded {
         ScrollView {
           LazyVStack(spacing: 0) {
-            ForEach(places) { place in row(place) }
+            ForEach(listed) { place in row(place) }
           }
           .padding(.bottom, 8)
         }
@@ -36,6 +36,11 @@ struct MapPlacesPanel: View {
       withAnimation(.snappy) { expanded = drag.translation.height < 0 }
     })
     .animation(.snappy, value: expanded)
+  }
+
+  private var listed: [MapPlace] {
+    guard let selected, !places.contains(where: { $0.id == selected.id }) else { return places }
+    return [selected] + places
   }
 
   private var grabber: some View {
