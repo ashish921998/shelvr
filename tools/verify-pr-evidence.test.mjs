@@ -156,6 +156,8 @@ test("the owner paths cover billing, auth, release and CI", () => {
     "apps/ios/ShelvrKit/Sources/ShelvrKit/AppEnvironment.swift",
     "apps/ios/ShelvrKit/Package.swift",
     "apps/ios/ShelvrKit/Package@swift-6.0.swift",
+    "apps/ios/ShelvrKit/package@swift-6.swift",
+    "apps/ios/ShelvrKit/Sources/ShelvrKit/auth/AuthSession.swift",
     "apps/ios/Shelvr.xcodeproj/project.pbxproj",
     "apps/android/settings.gradle.kts",
     "apps/android/build.gradle.kts",
