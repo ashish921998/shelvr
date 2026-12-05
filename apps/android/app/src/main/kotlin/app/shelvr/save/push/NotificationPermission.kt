@@ -43,7 +43,6 @@ object NotificationPermission {
                 }
                 if (launched == true) withContext(NonCancellable + Dispatchers.IO) { preferences.edit().putBoolean(ASKED, true).commit() }
                 if (launched != null) return@launch
-                app.backend.state.first { it !is Backend.State.SignedIn }
             }
         }
     }
