@@ -37,8 +37,8 @@ simulator's UDID and use it for the entire check.
    `swift_derived_data` to a worktree-specific build directory, then build and
    install. The Debug preparation reads RevenueCat and PostHog settings from
    `apps/native/.env.local` or the exported variables. The build still succeeds
-   without them, so if it reports a missing setting and the flow you verify
-   needs it (billing or analytics), stop:
+   without them, so when the flow you verify needs billing or analytics, stop
+   unless that preparation script exits successfully:
 
    ```sh
    xcodebuild -project Shelvr.xcodeproj -scheme Shelvr -configuration Debug \
