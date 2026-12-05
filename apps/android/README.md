@@ -119,7 +119,10 @@ The backend sends every push through the Expo push service, so the Kotlin app re
   current session. Expo sends Android pushes as data messages, so `ShelvrMessagingService` draws
   each one and shows it only when `PushRegistrar.permitsPresentation` allows it: in a cold process
   that means the stored session, read the way session restore reads it (nothing while a sign-out
-  is pending or its marker cannot be read), confirmed the current FCM token.
+  is pending or its marker cannot be read), confirmed the current FCM token. A push must also
+  name that session's registration in its `registrationId` data field, so one Firebase delivers
+  late, after another account took over the token, does not show. A push without the field does
+  not show either, so the backend has to send it before this build can show any push.
 - The channel IDs are the Expo build's (`weekly-shelf`, `save-reminders`, `plan-votes`,
   `trial-reminder` and Expo's fallback). `PushChannelTest` fails if the backend sends to a
   channel the app does not create.

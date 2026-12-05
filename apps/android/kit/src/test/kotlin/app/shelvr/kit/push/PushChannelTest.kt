@@ -34,7 +34,7 @@ class PushChannelTest {
                 "title" to "Your weekly shelf",
                 "message" to "3 saves to revisit",
                 "channelId" to "weekly-shelf",
-                "body" to """{"url":"/digest/abc","kind":"weekly_shelf","notificationId":"abc","count":3}""",
+                "body" to """{"url":"/digest/abc","kind":"weekly_shelf","notificationId":"abc","registrationId":"REG-A","count":3}""",
                 "experienceId" to "@shelvr/shelvr",
             ),
         )!!
@@ -42,7 +42,11 @@ class PushChannelTest {
         assertEquals("3 saves to revisit", message.text)
         assertEquals(PushChannel.WEEKLY_SHELF, message.channel)
         assertEquals("/digest/abc", message.url)
-        assertEquals(mapOf("url" to "/digest/abc", "kind" to "weekly_shelf", "notificationId" to "abc"), message.data)
+        assertEquals("REG-A", message.registrationId)
+        assertEquals(
+            mapOf("url" to "/digest/abc", "kind" to "weekly_shelf", "notificationId" to "abc", "registrationId" to "REG-A"),
+            message.data,
+        )
     }
 
     @Test
@@ -50,6 +54,7 @@ class PushChannelTest {
         val message = ExpoPushMessage.parse(mapOf("message" to "Hi", "channelId" to "nope", "body" to "not json"))!!
         assertEquals(PushChannel.FALLBACK, message.channel)
         assertTrue(message.data.isEmpty())
+        assertNull(message.registrationId)
         assertNull(ExpoPushMessage.parse(mapOf("body" to "{}")))
     }
 }

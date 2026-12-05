@@ -37,6 +37,7 @@ class PushRegistrarTest {
     private val alice = jwt("alice", sub = "alice|session1")
     private val bob = jwt("bob", sub = "bob|session1")
     private fun registrationOf(bearer: String) = PushTokenStore.registrationId(bearer, installation.secret)
+    private fun sentTo(bearer: String?) = bearer?.let(::registrationOf)
 
     @Test
     fun signingInRegistersTheExpoTokenForThisInstallation() = runTest {
@@ -51,8 +52,8 @@ class PushRegistrarTest {
         assertEquals("en", register.arg("locale"))
         assertEquals("Europe/Paris", register.arg("timezone"))
         assertEquals(setOf(PushDeliveryState.digest("fcm-1")), store.confirmedDigests(registrationOf(alice)))
-        assertTrue(registrar.permitsPresentation("fcm-1", alice))
-        assertFalse(registrar.permitsPresentation("fcm-2", alice))
+        assertTrue(registrar.permitsPresentation("fcm-1", alice, sentTo(alice)))
+        assertFalse(registrar.permitsPresentation("fcm-2", alice, sentTo(alice)))
     }
 
     @Test
@@ -66,24 +67,24 @@ class PushRegistrarTest {
         assertEquals("ExponentPushToken[fcm-1]", revoke.arg("token"))
         assertEquals(registrationOf(alice), revoke.arg("registrationId"))
         assertTrue(store.read().isEmpty())
-        assertFalse(registrar.permitsPresentation("fcm-1", null))
+        assertFalse(registrar.permitsPresentation("fcm-1", null, sentTo(null)))
         assertTrue(device.silenced > 0)
     }
 
     @Test
     fun aSignOutDuringARunningRegistrationHidesTheOldAccountsPushesAtOnce() = runTest {
         registrar.sync { alice }
-        assertTrue(registrar.permitsPresentation("fcm-1", alice))
+        assertTrue(registrar.permitsPresentation("fcm-1", alice, sentTo(alice)))
         http.registerGate = kotlinx.coroutines.CompletableDeferred()
         val refreshing = launch { registrar.sync { alice } }
         runCurrent()
         assertFalse(refreshing.isCompleted)
-        assertTrue(registrar.permitsPresentation("fcm-1", alice))
-        assertFalse(registrar.permitsPresentation("fcm-1", null))
-        assertFalse(registrar.permitsPresentation("fcm-1", bob))
+        assertTrue(registrar.permitsPresentation("fcm-1", alice, sentTo(alice)))
+        assertFalse(registrar.permitsPresentation("fcm-1", null, sentTo(null)))
+        assertFalse(registrar.permitsPresentation("fcm-1", bob, sentTo(bob)))
         http.registerGate!!.complete(Unit)
         refreshing.join()
-        assertTrue(registrar.permitsPresentation("fcm-1", alice))
+        assertTrue(registrar.permitsPresentation("fcm-1", alice, sentTo(alice)))
     }
 
     @Test
@@ -96,7 +97,7 @@ class PushRegistrarTest {
         assertTrue(waits.isNotEmpty())
         signOut.cancel()
         assertEquals(registrationOf(alice), store.read().single().registrationId)
-        assertFalse(registrar.permitsPresentation("fcm-1", bob))
+        assertFalse(registrar.permitsPresentation("fcm-1", bob, sentTo(bob)))
         http.unregisterFails = { false }
         http.calls.clear()
         assertEquals(PushRegistrar.Outcome.REGISTERED, registrar.sync { bob })
@@ -115,7 +116,7 @@ class PushRegistrarTest {
         assertTrue(waits.isEmpty())
         assertEquals(PushRegistrar.Outcome.BLOCKED, registrar.sync { alice })
         assertEquals(1, http.convexCalls.size)
-        assertFalse(registrar.permitsPresentation("fcm-1", alice))
+        assertFalse(registrar.permitsPresentation("fcm-1", alice, sentTo(alice)))
         registrar.retryEnrollment()
         http.registerReply = { PushHttpReply(200, """{"status":"success"}""") }
         assertEquals(PushRegistrar.Outcome.REGISTERED, registrar.sync { alice })
@@ -136,7 +137,7 @@ class PushRegistrarTest {
         val silencedBefore = device.silenced
         assertTrue(registrar.receive("fcm-2"))
         assertTrue(device.silenced > silencedBefore)
-        assertFalse(registrar.permitsPresentation("fcm-2", alice))
+        assertFalse(registrar.permitsPresentation("fcm-2", alice, sentTo(alice)))
         device.token = "fcm-2"
         http.calls.clear()
         assertEquals(PushRegistrar.Outcome.REGISTERED, registrar.sync { alice })
@@ -145,18 +146,32 @@ class PushRegistrarTest {
             http.convexCalls.map { it.arg("token") },
         )
         assertEquals("notifications:unregisterInstallation", http.convexCalls.last().path)
-        assertTrue(registrar.permitsPresentation("fcm-2", alice))
+        assertTrue(registrar.permitsPresentation("fcm-2", alice, sentTo(alice)))
     }
 
     @Test
     fun aColdProcessShowsOnlyPushesConfirmedForTheStoredSession() = runTest {
         registrar.sync { alice }
         val coldProcess = PushRegistrar({ installation }, PushTokenStore(records), PushTransport(URI("https://x"), http), http, device)
-        assertTrue(coldProcess.permitsPresentation("fcm-1", alice))
-        assertFalse(coldProcess.permitsPresentation("fcm-1", jwt("alice2", sub = "alice|session2")))
-        assertFalse(coldProcess.permitsPresentation("fcm-1", bob))
-        assertFalse(coldProcess.permitsPresentation("fcm-1", null))
-        assertFalse(coldProcess.permitsPresentation("fcm-other", alice))
+        assertTrue(coldProcess.permitsPresentation("fcm-1", alice, sentTo(alice)))
+        val aliceAgain = jwt("alice2", sub = "alice|session2")
+        assertFalse(coldProcess.permitsPresentation("fcm-1", aliceAgain, sentTo(aliceAgain)))
+        assertFalse(coldProcess.permitsPresentation("fcm-1", bob, sentTo(bob)))
+        assertFalse(coldProcess.permitsPresentation("fcm-1", null, sentTo(null)))
+        assertFalse(coldProcess.permitsPresentation("fcm-other", alice, sentTo(alice)))
+    }
+
+    @Test
+    fun aLatePushForThePreviousAccountIsRefusedOnceTheTokenMoves() = runTest {
+        registrar.sync { alice }
+        registrar.sync { null }
+        assertEquals(PushRegistrar.Outcome.REGISTERED, registrar.sync { bob })
+        assertTrue(registrar.permitsPresentation("fcm-1", bob, sentTo(bob)))
+        assertFalse(registrar.permitsPresentation("fcm-1", bob, sentTo(alice)))
+        assertFalse(registrar.permitsPresentation("fcm-1", bob, null))
+        val coldProcess = PushRegistrar({ installation }, PushTokenStore(records), PushTransport(URI("https://x"), http), http, device)
+        assertFalse(coldProcess.permitsPresentation("fcm-1", bob, sentTo(alice)))
+        assertTrue(coldProcess.permitsPresentation("fcm-1", bob, sentTo(bob)))
     }
 
     @Test

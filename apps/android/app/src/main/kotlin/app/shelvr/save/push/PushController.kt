@@ -7,6 +7,7 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import app.shelvr.kit.AppEnvironment
 import app.shelvr.kit.Backend
 import app.shelvr.kit.auth.AuthSession
+import app.shelvr.kit.push.ExpoPushMessage
 import app.shelvr.kit.push.PushDevice
 import app.shelvr.kit.push.PushInstallation
 import app.shelvr.kit.push.PushRegistrar
@@ -93,8 +94,8 @@ class PushController(
         refresh()
     }
 
-    suspend fun permitsPresentation(fcmToken: String): Boolean =
-        registrar.permitsPresentation(fcmToken, session.storedToken())
+    suspend fun permitsPresentation(fcmToken: String, message: ExpoPushMessage): Boolean =
+        registrar.permitsPresentation(fcmToken, session.storedToken(), message.registrationId)
 
     private suspend fun sync() {
         try {

@@ -27,6 +27,7 @@ class ExpoPushMessage(
     val data: Map<String, String>,
 ) {
     val url: String? get() = data["url"]
+    val registrationId: String? get() = data["registrationId"]
 
     companion object {
         fun parse(fields: Map<String, String>): ExpoPushMessage? {
