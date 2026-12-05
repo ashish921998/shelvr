@@ -16,6 +16,8 @@ enum class PushChannel(val id: String, val vibrates: Boolean) {
         val VIBRATION = longArrayOf(0, 150)
 
         fun of(id: String?): PushChannel = entries.firstOrNull { it.id == id } ?: FALLBACK
+
+        fun keptOnSilence(id: String?): Boolean = id == TRIAL_REMINDER.id
     }
 }
 

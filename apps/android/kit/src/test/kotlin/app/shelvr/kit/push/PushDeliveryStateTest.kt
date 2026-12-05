@@ -14,22 +14,28 @@ class PushDeliveryStateTest {
         val delivery = PushDeliveryState()
         val pauseBeforeProbe = delivery.prepare("a", emptySet())
         val pauseAfterToken = delivery.receive("fcm")
-        assertTrue(pauseBeforeProbe && pauseAfterToken)
+        assertTrue(pauseBeforeProbe)
+        assertTrue(pauseAfterToken)
         assertFalse(delivery.permitsPresentation)
         val resumed = delivery.confirm("fcm", "a")
-        assertTrue(resumed && delivery.permitsPresentation)
+        assertTrue(resumed)
+        assertTrue(delivery.permitsPresentation)
     }
 
     @Test
     fun tokenRotationAndLateSessionCallbacksCannotResumeDelivery() {
         var delivery = PushDeliveryState()
         val coldStartPaused = delivery.prepare("a", setOf(digest("previous")))
-        assertTrue(coldStartPaused && !delivery.permitsPresentation)
+        assertTrue(coldStartPaused)
+        assertFalse(delivery.permitsPresentation)
         val confirmedTokenPaused = delivery.receive("previous")
-        assertTrue(!confirmedTokenPaused && delivery.permitsPresentation)
+        assertFalse(confirmedTokenPaused)
+        assertTrue(delivery.permitsPresentation)
         val rotationPaused = delivery.receive("rotated")
         val staleTokenResumed = delivery.confirm("previous", "a")
-        assertTrue(rotationPaused && !staleTokenResumed && !delivery.permitsPresentation)
+        assertTrue(rotationPaused)
+        assertFalse(staleTokenResumed)
+        assertFalse(delivery.permitsPresentation)
         delivery = PushDeliveryState()
         val lateCallbackPaused = delivery.receive("rotated")
         assertTrue(lateCallbackPaused)
@@ -38,7 +44,10 @@ class PushDeliveryStateTest {
         val newTokenPaused = delivery.receive("rotated")
         val oldAccountResumed = delivery.confirm("rotated", "a")
         val newAccountResumed = delivery.confirm("rotated", "b")
-        assertTrue(newAccountPaused && newTokenPaused && !oldAccountResumed && newAccountResumed)
+        assertTrue(newAccountPaused)
+        assertTrue(newTokenPaused)
+        assertFalse(oldAccountResumed)
+        assertTrue(newAccountResumed)
         assertTrue(delivery.permitsPresentation)
     }
 
@@ -50,7 +59,9 @@ class PushDeliveryStateTest {
         val replacementPaused = delivery.receive("replacement")
         val replacementResumed = delivery.confirm("replacement", "s")
         val lateFirstPaused = delivery.receive("first")
-        assertTrue(replacementPaused && replacementResumed && lateFirstPaused)
+        assertTrue(replacementPaused)
+        assertTrue(replacementResumed)
+        assertTrue(lateFirstPaused)
         assertFalse(delivery.permitsPresentation)
     }
 
@@ -60,9 +71,12 @@ class PushDeliveryStateTest {
         delivery.prepare("s", emptySet())
         delivery.receive("native")
         delivery.prepare("s", setOf(digest("other")))
-        assertTrue(delivery.isProbing && !delivery.permitsPresentation)
+        assertTrue(delivery.isProbing)
+        assertFalse(delivery.permitsPresentation)
         val needsSilence = delivery.prepare("s", setOf(digest("native")))
-        assertTrue(!needsSilence && !delivery.isProbing && delivery.permitsPresentation)
+        assertFalse(needsSilence)
+        assertFalse(delivery.isProbing)
+        assertTrue(delivery.permitsPresentation)
         assertEquals("native", delivery.token)
     }
 
@@ -70,11 +84,14 @@ class PushDeliveryStateTest {
     fun anExistingRegistrationWithAProofIsCheckedWithoutSilencingIt() {
         val delivery = PushDeliveryState()
         val pause = delivery.prepare("s", setOf(digest("native")), alreadyRegistered = true)
-        assertTrue(!pause && !delivery.permitsPresentation)
+        assertFalse(pause)
+        assertFalse(delivery.permitsPresentation)
         val quarantine = delivery.receive("native")
-        assertTrue(!quarantine && delivery.permitsPresentation)
+        assertFalse(quarantine)
+        assertTrue(delivery.permitsPresentation)
         val replacement = delivery.receive("changed")
-        assertTrue(replacement && !delivery.permitsPresentation)
+        assertTrue(replacement)
+        assertFalse(delivery.permitsPresentation)
     }
 
     @Test
@@ -84,7 +101,9 @@ class PushDeliveryStateTest {
         delivery.receive("native")
         delivery.confirm("native", "s")
         val paused = delivery.receive("rotated")
-        assertTrue(paused && !delivery.permitsPresentation)
-        assertTrue(delivery.confirm("rotated", "s") && delivery.permitsPresentation)
+        assertTrue(paused)
+        assertFalse(delivery.permitsPresentation)
+        assertTrue(delivery.confirm("rotated", "s"))
+        assertTrue(delivery.permitsPresentation)
     }
 }

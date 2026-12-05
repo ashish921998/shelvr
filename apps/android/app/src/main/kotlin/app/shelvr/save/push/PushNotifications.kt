@@ -68,7 +68,10 @@ object PushNotifications {
     }
 
     fun clearRemote(context: Context) {
-        NotificationManagerCompat.from(context).cancelAll()
+        val manager = context.getSystemService(NotificationManager::class.java)
+        manager.activeNotifications
+            .filterNot { PushChannel.keptOnSilence(it.notification.channelId) }
+            .forEach { manager.cancel(it.tag, it.id) }
     }
 
     private fun name(channel: PushChannel): Int = when (channel) {

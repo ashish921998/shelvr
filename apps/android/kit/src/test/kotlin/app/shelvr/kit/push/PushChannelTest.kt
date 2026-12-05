@@ -2,6 +2,7 @@ package app.shelvr.kit.push
 
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -25,6 +26,14 @@ class PushChannelTest {
         val ours = PushChannel.entries.map { it.id }.toSet()
         assertTrue("The backend sends to $sent", sent.isNotEmpty() && ours.containsAll(sent))
         assertEquals(created, ours - PushChannel.FALLBACK.id)
+        assertTrue("Only local trial notices use ${PushChannel.TRIAL_REMINDER.id}", PushChannel.TRIAL_REMINDER.id !in sent)
+    }
+
+    @Test
+    fun silencingKeepsOnlyLocalTrialNotices() {
+        assertTrue(PushChannel.keptOnSilence(PushChannel.TRIAL_REMINDER.id))
+        PushChannel.entries.filter { it != PushChannel.TRIAL_REMINDER }.forEach { assertFalse(PushChannel.keptOnSilence(it.id)) }
+        assertFalse(PushChannel.keptOnSilence(null))
     }
 
     @Test
