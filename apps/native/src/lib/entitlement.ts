@@ -339,7 +339,6 @@ async function presentPaywallImpl(
   const requestedAt = Date.now();
   const owner = openSheet;
   analytics.capture("paywall_requested", properties);
-  const context = readPaywallContext();
   const failed = (reason: string) =>
     analytics.capture("paywall_failed", {
       ...properties,
@@ -376,7 +375,6 @@ async function presentPaywallImpl(
     }
     const enriched = {
       ...properties,
-      ...(await context),
       ...(offering && { offering_id: offering.identifier }),
       ...(eligibility && { trial_eligible: eligibility }),
     };
