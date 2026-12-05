@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.shelvr.kit.Backend
+import app.shelvr.save.pro.ProSection
 import dev.convex.android.WebSocketState
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -216,6 +217,7 @@ private fun SignedInScreen(session: SessionViewModel, userId: String) {
                 "connection",
             )
         }
+        ProSection()
         Spacer(Modifier.weight(1f))
         OutlinedButton(
             onClick = session::signOut,

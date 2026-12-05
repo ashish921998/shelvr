@@ -100,6 +100,8 @@ class Backend(
         }
     }
 
+    suspend fun <T> withAccount(block: (userId: String?) -> T): T = session.withAccount(block)
+
     suspend fun startOAuth(provider: String): String = oauth.start(provider)
 
     suspend fun completeOAuth(callback: String): OAuthOutcome {

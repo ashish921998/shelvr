@@ -62,6 +62,21 @@ GOOGLE_MAPS_API_KEY_DEBUG=...
 keystore. Without either, the build uses the default debug keystore and an empty Maps key.
 Never commit a keystore.
 
+## RevenueCat keys
+
+Billing uses RevenueCat (`purchases-android` and `purchases-ui`) with the Convex `users._id` as the
+app user ID. The public SDK keys are read at build time from Gradle properties, environment variables or a
+gitignored `apps/android/revenuecat.properties`:
+
+```properties
+REVENUECAT_TEST_KEY=test_...
+REVENUECAT_ANDROID_KEY=goog_...
+```
+
+Debug uses the Test Store key (`test_`, Development project, entitlement `shelvr_pro`); Release uses
+the Play key (`goog_`, production project, entitlement `Shelvr Pro`). Without the right key the app
+still runs, and the paywall shows its load-failed message.
+
 ## Build and test
 
 ```sh

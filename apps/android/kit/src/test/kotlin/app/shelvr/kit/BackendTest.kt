@@ -200,6 +200,39 @@ class BackendTest {
     }
 
     @Test
+    fun aSignOutThatHasNotPublishedYetAlreadyRefusesWorkForTheAccount() = runTest {
+        vault.tokens = tokens("a")
+        val (backend, connection) = backend(FakeTransport(respond(tokens("b"))))
+        backend.start()
+        assertEquals("userb", backend.withAccount { it })
+        connection.logoutGate = CompletableDeferred()
+        val signingOut = launch { backend.signOut() }
+        runCurrent()
+        assertEquals(Backend.State.SignedIn("userb"), backend.state.value)
+        assertNull(backend.withAccount { it })
+        connection.logoutGate?.complete(Unit)
+        signingOut.join()
+        assertEquals(Backend.State.SignedOut, backend.state.value)
+    }
+
+    @Test
+    fun workForTheAccountFinishesBeforeASignOutCanStart() = runTest {
+        vault.tokens = tokens("a")
+        val (backend) = backend(FakeTransport(respond(tokens("b"))))
+        backend.start()
+        val order = mutableListOf<String>()
+        val delivering = async { backend.withAccount { order += "delivered" } }
+        val signingOut = launch {
+            backend.signOut()
+            order += "signed out"
+        }
+        delivering.await()
+        signingOut.join()
+        assertEquals(listOf("delivered", "signed out"), order)
+        assertNull(backend.withAccount { it })
+    }
+
+    @Test
     fun aFailedDisconnectStillEndsSignedOut() = runTest {
         val transport = FakeTransport(respond(tokens("a")))
         val (backend, connection) = backend(transport)
