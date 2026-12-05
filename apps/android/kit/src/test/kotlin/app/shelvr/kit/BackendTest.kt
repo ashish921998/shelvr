@@ -2,6 +2,7 @@ package app.shelvr.kit
 
 import app.shelvr.kit.auth.AuthSession
 import app.shelvr.kit.auth.AuthSessionException
+import app.shelvr.kit.auth.AuthTokens
 import app.shelvr.kit.auth.FakeTransport
 import app.shelvr.kit.auth.MemoryStore
 import app.shelvr.kit.auth.MemoryVault
@@ -11,6 +12,7 @@ import app.shelvr.kit.auth.SignInCredential
 import app.shelvr.kit.auth.SignInResponse
 import app.shelvr.kit.auth.TestClock
 import app.shelvr.kit.auth.confined
+import app.shelvr.kit.auth.jwt
 import app.shelvr.kit.auth.respond
 import app.shelvr.kit.auth.tokens
 import java.net.URI
@@ -23,6 +25,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.fail
 import org.junit.Test
@@ -38,12 +41,15 @@ class BackendTest {
         var logouts = 0
         var failLogin = false
         var logoutGate: CompletableDeferred<Unit>? = null
+        var loginGate: CompletableDeferred<Unit>? = null
+        var failLogout = false
 
         override suspend fun login(): Result<String> {
             logins++
             if (failLogin) return Result.failure(java.io.IOException("offline"))
             val token = runCatching { session.validToken() }.getOrNull()
                 ?: return Result.failure(AuthSessionException.NotSignedIn())
+            loginGate?.await()
             authenticated.value = true
             return Result.success(token)
         }
@@ -51,6 +57,7 @@ class BackendTest {
         override suspend fun logout() {
             logouts++
             logoutGate?.await()
+            if (failLogout) throw java.io.IOException("logout failed")
             authenticated.value = false
         }
     }
@@ -220,6 +227,19 @@ class BackendTest {
     }
 
     @Test
+    fun aFailedDisconnectStillEndsSignedOut() = runTest {
+        val transport = FakeTransport(respond(tokens("a")))
+        val (backend, connection) = backend(transport)
+        backend.start()
+        backend.signIn(SignInCredential.Anonymous)
+        connection.failLogout = true
+        backend.signOut()
+        assertEquals(Backend.State.SignedOut, backend.state.value)
+        assertNull(vault.tokens)
+        assertEquals(listOf(tokens("a").token), transport.signOuts)
+    }
+
+    @Test
     fun aCancelledSignOutStillEndsSignedOut() = runTest {
         val (backend, connection) = backend(FakeTransport(respond(tokens("a"))))
         backend.start()
@@ -253,6 +273,112 @@ class BackendTest {
         assertEquals(Backend.State.SignedOut, backend.state.value)
         assertNull(vault.tokens)
         transport.signOutGate?.complete(Unit)
+    }
+
+    @Test
+    fun anEarlierSignOutFinishingDoesNotEndTheOneInProgress() = runTest {
+        val transport = FakeTransport(respond(tokens("a")), respond(tokens("b")))
+        val (backend, connection) = backend(transport)
+        backend.start()
+        backend.signIn(SignInCredential.Anonymous)
+        val firstServerSignOut = CompletableDeferred<Unit>()
+        transport.signOutGate = firstServerSignOut
+        launch { backend.signOut() }
+        runCurrent()
+        backend.signIn(SignInCredential.Anonymous)
+        val secondLogout = CompletableDeferred<Unit>()
+        connection.logoutGate = secondLogout
+        launch { backend.signOut() }
+        runCurrent()
+        firstServerSignOut.complete(Unit)
+        runCurrent()
+        launch { backend.signOut() }
+        runCurrent()
+        val logoutsWhileTheSecondRan = connection.logouts
+        secondLogout.complete(Unit)
+        runCurrent()
+        assertEquals(2, logoutsWhileTheSecondRan)
+        assertEquals(Backend.State.SignedOut, backend.state.value)
+    }
+
+    @Test
+    fun aStartDuringSignInWaitsInsteadOfLoggingInAgain() = runTest {
+        val (backend, connection) = backend(FakeTransport(respond(tokens("a"))))
+        backend.start()
+        val gate = CompletableDeferred<Unit>()
+        connection.loginGate = gate
+        launch { backend.signIn(SignInCredential.Anonymous) }
+        runCurrent()
+        launch { backend.start() }
+        runCurrent()
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals(1, connection.logins)
+        assertEquals(Backend.State.SignedIn("usera"), backend.state.value)
+    }
+
+    @Test
+    fun aLoginThatFinishesAfterSignOutLeavesTheAppSignedOut() = runTest {
+        vault.tokens = tokens("a")
+        val (backend, connection) = backend(FakeTransport(respond(tokens("b"))))
+        connection.failLogin = true
+        backend.start()
+        assertEquals(Backend.State.Offline, backend.state.value)
+        connection.failLogin = false
+        val gate = CompletableDeferred<Unit>()
+        connection.loginGate = gate
+        launch { backend.start() }
+        runCurrent()
+        backend.signOut()
+        assertEquals(Backend.State.SignedOut, backend.state.value)
+        assertNull(vault.tokens)
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals(Backend.State.SignedOut, backend.state.value)
+        assertFalse(connection.authenticated.value)
+    }
+
+    @Test
+    fun aLoginWhoseTokenNamesNoAccountIsLoggedOutAfterSignOut() = runTest {
+        vault.tokens = AuthTokens(jwt("a", sub = "|session"), "refresh-a")
+        val (backend, connection) = backend(FakeTransport())
+        backend.start()
+        assertEquals(Backend.State.Offline, backend.state.value)
+        val gate = CompletableDeferred<Unit>()
+        connection.loginGate = gate
+        launch { backend.start() }
+        runCurrent()
+        backend.signOut()
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals(Backend.State.SignedOut, backend.state.value)
+        assertFalse(connection.authenticated.value)
+    }
+
+    @Test
+    fun aStartDuringAnOfflineSignOutWaitsForItToFinish() = runTest {
+        vault.tokens = tokens("a")
+        val (backend, connection) = backend(FakeTransport())
+        connection.failLogin = true
+        backend.start()
+        assertEquals(Backend.State.Offline, backend.state.value)
+        val gate = CompletableDeferred<Unit>()
+        connection.logoutGate = gate
+        launch { backend.signOut() }
+        runCurrent()
+        backend.start()
+        assertEquals(Backend.State.Offline, backend.state.value)
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals(Backend.State.SignedOut, backend.state.value)
+    }
+
+    @Test
+    fun aTokenThatNamesNoAccountDoesNotSignIn() = runTest {
+        val (backend) = backend(FakeTransport(respond(AuthTokens(jwt("a", sub = "|session"), "refresh-a"))))
+        backend.start()
+        backend.signIn(SignInCredential.Anonymous)
+        assertEquals(Backend.State.Offline, backend.state.value)
     }
 
     @Test

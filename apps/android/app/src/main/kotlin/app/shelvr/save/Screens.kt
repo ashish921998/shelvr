@@ -2,8 +2,11 @@ package app.shelvr.save
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,7 +15,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -78,7 +83,7 @@ private fun Offline() {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(stringResource(R.string.offline_title), style = MaterialTheme.typography.headlineSmall)
-        Spacer(Modifier.padding(6.dp))
+        Spacer(Modifier.size(12.dp))
         Text(
             stringResource(R.string.offline_body),
             style = MaterialTheme.typography.bodyLarge,
@@ -92,9 +97,8 @@ private fun Offline() {
 private fun SignInScreen(session: SessionViewModel, openBrowser: (String) -> Boolean) {
     val busy by session.busy.collectAsStateWithLifecycle()
     val failed by session.failed.collectAsStateWithLifecycle()
-    Column(
-        Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 24.dp, vertical = 16.dp).testTag("sign_in"),
-    ) {
+    val dark = isSystemInDarkTheme()
+    FillingScroll("sign_in") {
         Spacer(Modifier.weight(1f))
         Text(
             stringResource(R.string.wordmark),
@@ -103,7 +107,7 @@ private fun SignInScreen(session: SessionViewModel, openBrowser: (String) -> Boo
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.semantics { heading() },
         )
-        Spacer(Modifier.padding(4.dp))
+        Spacer(Modifier.size(8.dp))
         Text(
             stringResource(R.string.tagline),
             fontFamily = FontFamily.Serif,
@@ -111,7 +115,7 @@ private fun SignInScreen(session: SessionViewModel, openBrowser: (String) -> Boo
             lineHeight = 36.sp,
             color = MaterialTheme.colorScheme.onBackground,
         )
-        Spacer(Modifier.padding(8.dp))
+        Spacer(Modifier.size(16.dp))
         Text(
             stringResource(R.string.sign_in_title),
             style = MaterialTheme.typography.bodyLarge,
@@ -131,10 +135,13 @@ private fun SignInScreen(session: SessionViewModel, openBrowser: (String) -> Boo
             onClick = { session.signIn("apple", openBrowser) },
             enabled = !busy,
             shape = RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Color.Black, contentColor = Color.White),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = if (dark) Color.White else Color.Black,
+                contentColor = if (dark) Color.Black else Color.White,
+            ),
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("sign_in_apple"),
         ) { Text(stringResource(R.string.continue_with_apple), style = MaterialTheme.typography.titleMedium) }
-        Spacer(Modifier.padding(5.dp))
+        Spacer(Modifier.size(10.dp))
         OutlinedButton(
             onClick = { session.signIn("google", openBrowser) },
             enabled = !busy,
@@ -167,9 +174,7 @@ private fun SignedInScreen(session: SessionViewModel, userId: String) {
     val live by session.liveAccount.collectAsStateWithLifecycle()
     val connection by session.connection.collectAsStateWithLifecycle()
     val busy by session.busy.collectAsStateWithLifecycle()
-    Column(
-        Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 24.dp, vertical = 16.dp).testTag("signed_in"),
-    ) {
+    FillingScroll("signed_in") {
         Spacer(Modifier.weight(1f))
         Text(
             stringResource(R.string.signed_in_title),
@@ -177,13 +182,13 @@ private fun SignedInScreen(session: SessionViewModel, userId: String) {
             fontSize = 32.sp,
             modifier = Modifier.semantics { heading() },
         )
-        Spacer(Modifier.padding(4.dp))
+        Spacer(Modifier.size(8.dp))
         Text(
             stringResource(R.string.signed_in_body),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Spacer(Modifier.padding(12.dp))
+        Spacer(Modifier.size(24.dp))
         Card(
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
             shape = RoundedCornerShape(16.dp),
@@ -211,6 +216,20 @@ private fun SignedInScreen(session: SessionViewModel, userId: String) {
 }
 
 @Composable
+private fun FillingScroll(tag: String, content: @Composable ColumnScope.() -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
+        Column(
+            Modifier.fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .heightIn(min = maxHeight)
+                .padding(horizontal = 24.dp, vertical = 16.dp)
+                .testTag(tag),
+            content = content,
+        )
+    }
+}
+
+@Composable
 private fun liveText(live: LiveAccount): String = when (live) {
     LiveAccount.Waiting -> stringResource(R.string.live_query_waiting)
     is LiveAccount.Matches -> stringResource(R.string.live_query_signed_in)
@@ -227,7 +246,7 @@ private fun Detail(label: String, value: String, tag: String) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.padding(8.dp))
+        Spacer(Modifier.size(16.dp))
         Text(value, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.End, modifier = Modifier.testTag(tag))
     }
 }
