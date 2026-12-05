@@ -18,8 +18,9 @@ The Kotlin app that replaces the Expo client on Android, one milestone at a time
 | Release | `app.shelvr.save`         | `amiable-setter-120`    | `shelvr://auth/callback`         |
 
 Debug has the same package and scheme as the Expo preview build (`APP_VARIANT=preview` in
-`apps/native/app.config.js`), and Release the same as the Expo production build, so on one phone
-each replaces the other instead of installing beside it.
+`apps/native/app.config.js`), and Release the same as the Expo production build, so the two never
+install side by side on one phone. One replaces the other only when both are signed with the same
+certificate; otherwise Android refuses the install until the other is uninstalled.
 
 The app stops at launch if a Debug build points at production or a Release build points anywhere
 else. Anonymous sign-in shows in Debug only.
@@ -43,11 +44,21 @@ You need JDK 21 and the Android SDK.
 
 4. Point Gradle at the SDK, with `ANDROID_HOME` or a gitignored `local.properties` holding
    `sdk.dir=/path/to/sdk`.
-5. For map tiles and pins, set `GOOGLE_MAPS_API_KEY_DEBUG` for Debug builds (a key that accepts
-   `app.shelvr.save.preview`) and `GOOGLE_MAPS_API_KEY` for Release builds, as environment
-   variables or lines in `local.properties`. Never commit them. Without a key the app builds
-   and the map screen opens, but Google draws no map. CI reads repository secrets of the
-   same names.
+
+## Debug signing and the Maps key
+
+Debug builds are signed with a shared keystore so the Maps key, which is restricted to its
+SHA-1, works on every machine. Ask Ashish for `android-debug.keystore` (store and key password
+`android`, alias `androiddebugkey`) and copy it to `~/.config/shelvr/android-debug.keystore`.
+Put the debug Maps key in `~/.gradle/gradle.properties`:
+
+```properties
+GOOGLE_MAPS_API_KEY_DEBUG=...
+```
+
+`SHELVR_DEBUG_KEYSTORE` (a Gradle property or environment variable) points at another
+keystore. Without either, the build uses the default debug keystore and an empty Maps key.
+Never commit a keystore.
 
 ## Build and test
 
@@ -76,7 +87,8 @@ subscription, then checks that the same account still reads after process death,
 network drops and comes back, and after process death once more, and saves a screenshot at each
 step. A subscription opened after a trip to the background must come from the same process. At the
 end it fails on a crash or "not responding" for the app in the logs, or on a StrictMode report of
-main-thread disk access in the session or its store.
+main-thread disk access from app code. The one exception is the Convex client loading its native
+library through JNA when the app starts.
 
 ```sh
 ./tools/emulator-checks.sh app/build/outputs/apk/debug/app-debug.apk
