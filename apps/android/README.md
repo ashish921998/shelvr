@@ -34,11 +34,11 @@ You need JDK 21 and the Android SDK.
    (or Android Studio, which brings them), unzipped so that `sdkmanager` sits at
    `$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager`. The SDK downloads come from
    `dl.google.com`, which a restricted network has to allow.
-3. Put the tools on your `PATH` (with `ANDROID_HOME` set to where you unzipped them), accept the
+3. Put the tools on your `PATH` (`ANDROID_HOME` defaults to `~/Android/Sdk` when unset), accept the
    licences and install the packages this build uses:
 
    ```sh
-   export ANDROID_HOME="$HOME/Android/Sdk"
+   export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
    export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
    yes | sdkmanager --licenses
    sdkmanager "platform-tools" "platforms;android-37.1" "build-tools;37.0.0"
