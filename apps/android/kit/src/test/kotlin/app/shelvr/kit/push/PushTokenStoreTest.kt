@@ -100,9 +100,9 @@ class PushTokenStoreTest {
         val installation = PushInstallation("id", "secret")
         try {
             PushRetry.run(current = { true }, sleep = { fail("Permanent ownership refusals must not retry") }) {
-                store.registerFresh("original", "fcm", generation(), register = {
+                store.registerFresh("original", "fcm", generation()) {
                     transport.registerDevice(it, installation, "en", "UTC", "new-account")
-                }) { fail("A refused token cannot be revoked as a confirmed registration") }
+                }
             }
             fail("The refusal must surface")
         } catch (_: PushOwnedByAnotherAccount) {
@@ -120,11 +120,11 @@ class PushTokenStoreTest {
         val confirmed = PushRegistrationRecord("current", session, PushDeliveryState.digest(native))
         store.write(listOf(confirmed))
         try {
-            store.registerFresh("current", native, session, register = {
-                assertEquals(confirmed.nativeDigest, store.read().first().nativeDigest)
-                assertTrue(store.confirmedDigests(session).isEmpty())
+            store.registerFresh("current", native, session) {
+                assertEquals(listOf(confirmed), PushTokenStore(backing).read())
+                assertEquals(setOf(confirmed.nativeDigest), PushTokenStore(backing).confirmedDigests(session))
                 throw IOException("timed out")
-            }) { fail("Refreshing the same token must not revoke it") }
+            }
             fail("The timeout must surface")
         } catch (_: IOException) {
         }
@@ -135,9 +135,7 @@ class PushTokenStoreTest {
         val silenced = delivery.receive(native)
         assertTrue(paused && !silenced && delivery.permitsPresentation)
         try {
-            store.registerFresh("current", native, session, register = { throw PushOwnedByAnotherAccount() }) {
-                fail("An ownership refusal must not revoke anything")
-            }
+            store.registerFresh("current", native, session) { throw PushOwnedByAnotherAccount() }
             fail("The refusal must surface")
         } catch (_: PushOwnedByAnotherAccount) {
         }
@@ -145,40 +143,44 @@ class PushTokenStoreTest {
     }
 
     @Test
-    fun anInterruptedOwnershipRefusalCannotRestoreAnotherTokensProof() = runTest {
+    fun aRefreshKeepsTheLiveProofReadableAndARefusalDropsIt() = runTest {
         val backing = MemoryStore()
         val store = PushTokenStore(backing)
         val registration = generation()
         val native = "fcm-42"
         val digest = PushDeliveryState.digest(native)
         store.write(listOf(PushRegistrationRecord("old", registration, digest)))
-        assertEquals(setOf(digest), store.confirmedDigests(registration))
-        var interrupted = emptyList<PushRegistrationRecord>()
         try {
-            store.registerFresh("new", native, registration, register = {
-                interrupted = store.read()
-                assertTrue(store.confirmedDigests(registration).isEmpty())
+            store.registerFresh("new", native, registration) {
+                assertEquals(setOf(digest), PushTokenStore(backing).confirmedDigests(registration))
                 throw PushOwnedByAnotherAccount()
-            }) { fail("A refused refresh cannot retire another registration") }
+            }
         } catch (_: PushOwnedByAnotherAccount) {
         }
         assertTrue(store.read().all { it.nativeDigest == null })
-        store.write(interrupted)
         assertTrue(PushTokenStore(backing).confirmedDigests(registration).isEmpty())
     }
 
     @Test
-    fun aConfirmedRegistrationRetiresEveryOtherRecord() = runTest {
+    fun aConfirmedRegistrationIsStoredBeforeTheRecordsItSupersedesAreRetired() = runTest {
         val store = memoryStore()
         val session = generation()
         val stale = PushRegistrationRecord("old-token", session, PushDeliveryState.digest("old"))
         store.write(listOf(stale))
+        store.registerFresh("new-token", "fcm-new", session) { assertEquals(true, it.proofPending) }
+        val fresh = PushRegistrationRecord("new-token", session, PushDeliveryState.digest("fcm-new"))
+        assertEquals(listOf(stale.copy(superseded = true), fresh), store.read())
+        assertEquals(setOf(PushDeliveryState.digest("fcm-new")), store.confirmedDigests(session))
+        store.retireSuperseded { throw IOException("offline") }
+        assertEquals(listOf(stale.copy(superseded = true), fresh), store.read())
+        store.retireStale(session, { fail("A superseded token of this session must not pause delivery") }) {
+            throw IOException("still offline")
+        }
+        assertEquals(setOf(PushDeliveryState.digest("fcm-new")), store.confirmedDigests(session))
         val retired = mutableListOf<PushRegistrationRecord>()
-        store.registerFresh("new-token", "fcm-new", session, register = {
-            assertEquals(true, it.proofPending)
-        }) { retired += it }
-        assertEquals(listOf(stale), retired)
-        assertEquals(listOf(PushRegistrationRecord("new-token", session, PushDeliveryState.digest("fcm-new"))), store.read())
+        store.retireStale(session, { fail("A superseded token of this session must not pause delivery") }) { retired += it }
+        assertEquals(listOf(stale.copy(superseded = true)), retired)
+        assertEquals(listOf(fresh), store.read())
         assertEquals(setOf("8LunX6u5sva1BG7bTM95ZFO0H2aJL40D9Avifpn5DOQ="), setOf(PushDeliveryState.digest("fcm-token")))
     }
 

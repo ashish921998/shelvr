@@ -78,46 +78,13 @@ class PushDeliveryStateTest {
     }
 
     @Test
-    fun aDifferentTokenAfterResumingStopsTheReenrollmentLoop() {
-        val delivery = PushDeliveryState()
-        delivery.prepare("s", emptySet())
-        val quarantined = delivery.receive("native")
-        val resume = delivery.confirm("native", "s")
-        assertTrue(quarantined && resume)
-        val quarantineReplacement = delivery.receive("changed")
-        assertTrue(quarantineReplacement && delivery.defersEnrollment("s"))
-        assertFalse(delivery.permitsPresentation)
-        delivery.prepare("s", setOf(digest("native")))
-        val stale = delivery.receive("native")
-        val lateProof = delivery.confirm("changed", "s")
-        assertTrue(stale && !lateProof && delivery.rotationDeferred)
-        delivery.prepare("next", emptySet())
-        assertTrue(!delivery.rotationDeferred && !delivery.permitsPresentation)
-    }
-
-    @Test
-    fun aLiveFcmTokenNeedsNoResumeSoALaterRotationIsNotDeferred() {
+    fun aRotationAfterConfirmationPausesUntilTheNewTokenIsConfirmed() {
         val delivery = PushDeliveryState()
         delivery.prepare("s", emptySet())
         delivery.receive("native")
         delivery.confirm("native", "s")
-        delivery.resumeDelivered()
         val paused = delivery.receive("rotated")
-        assertTrue(paused && !delivery.defersEnrollment("s") && !delivery.permitsPresentation)
+        assertTrue(paused && !delivery.permitsPresentation)
         assertTrue(delivery.confirm("rotated", "s") && delivery.permitsPresentation)
-    }
-
-    @Test
-    fun rotationWhileBackgroundedRetriesAtTheNextForegroundVisit() {
-        val delivery = PushDeliveryState()
-        delivery.prepare("s", emptySet())
-        delivery.receive("native")
-        delivery.confirm("native", "s")
-        delivery.enteredBackground()
-        delivery.receive("rotated")
-        assertTrue(delivery.defersEnrollment("s"))
-        val restarted = delivery.resumeAfterBackground()
-        assertTrue(restarted && !delivery.rotationDeferred && !delivery.permitsPresentation)
-        assertFalse(delivery.resumeAfterBackground())
     }
 }

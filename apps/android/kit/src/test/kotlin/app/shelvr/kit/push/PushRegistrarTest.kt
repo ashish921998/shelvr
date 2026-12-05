@@ -5,6 +5,7 @@ import app.shelvr.kit.auth.jwt
 import java.net.URI
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
@@ -199,5 +200,58 @@ class PushRegistrarTest {
         sync.cancel()
         http.offline = false
         assertEquals(PushRegistrar.Outcome.REGISTERED, registrar.sync { alice })
+    }
+
+    @Test
+    fun aSameTokenRefreshKeepsAColdReceiverShowingConfirmedPushes() = runTest {
+        registrar.sync { alice }
+        http.registerGate = kotlinx.coroutines.CompletableDeferred()
+        val refreshing = launch { registrar.sync { alice } }
+        runCurrent()
+        val coldProcess = PushRegistrar({ installation }, PushTokenStore(records), PushTransport(URI("https://x"), http), http, device)
+        assertTrue(coldProcess.permitsPresentation("fcm-1", alice, sentTo(alice)))
+        http.registerGate!!.complete(Unit)
+        refreshing.join()
+        assertTrue(coldProcess.permitsPresentation("fcm-1", alice, sentTo(alice)))
+    }
+
+    @Test
+    fun aRotatedTokenIsShownOnceAcceptedEvenIfTheOldTokenCannotBeRevoked() = runTest {
+        registrar.sync { alice }
+        registrar.receive("fcm-2")
+        device.token = "fcm-2"
+        http.unregisterFails = { it == "ExponentPushToken[fcm-1]" }
+        assertEquals(PushRegistrar.Outcome.REGISTERED, registrar.sync { alice })
+        assertTrue(waits.isEmpty())
+        assertTrue(registrar.permitsPresentation("fcm-2", alice, sentTo(alice)))
+        val coldProcess = PushRegistrar({ installation }, PushTokenStore(records), PushTransport(URI("https://x"), http), http, device)
+        assertTrue(coldProcess.permitsPresentation("fcm-2", alice, sentTo(alice)))
+        assertFalse(coldProcess.permitsPresentation("fcm-1", alice, sentTo(alice)))
+        http.unregisterFails = { false }
+        http.calls.clear()
+        val silencedBefore = device.silenced
+        assertEquals(PushRegistrar.Outcome.REGISTERED, registrar.sync { alice })
+        assertEquals("ExponentPushToken[fcm-1]", http.convexCalls.first { it.path == "notifications:unregisterInstallation" }.arg("token"))
+        assertEquals(listOf("ExponentPushToken[fcm-2]"), store.read().map { it.token })
+        assertEquals(silencedBefore, device.silenced)
+    }
+
+    @Test
+    fun cancellingARegistrationWhileItReadsTheSessionLeavesTheTrayAlone() = runTest {
+        registrar.sync { alice }
+        val silencedBefore = device.silenced
+        val leaving = launch { registrar.sync { awaitCancellation() } }
+        runCurrent()
+        leaving.cancel()
+        leaving.join()
+        assertEquals(silencedBefore, device.silenced)
+        assertTrue(registrar.permitsPresentation("fcm-1", alice, sentTo(alice)))
+    }
+
+    @Test
+    fun aSignOutDuringRegistrationEndsTheRunInsteadOfCancellingTheCaller() = runTest {
+        var reads = 0
+        assertEquals(PushRegistrar.Outcome.SUPERSEDED, registrar.sync { if (++reads == 1) alice else null })
+        assertTrue(waits.isEmpty())
     }
 }

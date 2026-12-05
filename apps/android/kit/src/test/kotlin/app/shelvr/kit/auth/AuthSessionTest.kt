@@ -352,6 +352,18 @@ class AuthSessionTest {
     }
 
     @Test
+    fun aWarmSessionWithholdsItsBearerOnceTheSignOutMarkerCannotBeRead() = runTest {
+        val directory = temporary.newFolder()
+        val auth = session(FakeTransport(respond(tokens("a"))), SignOutMarker(File(directory, "pending-sign-out")))
+        auth.signIn(SignInCredential.Anonymous)
+        assertEquals(tokens("a").token, auth.storedToken())
+        directory.delete()
+        directory.writeText("")
+        assertNull(auth.storedToken())
+        assertTrue(auth.isSignedIn)
+    }
+
+    @Test
     fun pendingSignOutIsClearedOnceTheStoredSessionIsDeleted() = runTest {
         val marker = marker()
         marker.record()

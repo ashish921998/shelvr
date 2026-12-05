@@ -54,18 +54,11 @@ class PushRegistrar(
         return silence
     }
 
-    fun enteredBackground() = synchronized(delivery) { delivery.enteredBackground() }
-
-    fun resumeAfterBackground(): Boolean = synchronized(delivery) { delivery.resumeAfterBackground() }
-
     fun retryEnrollment() {
-        synchronized(delivery) {
-            if (delivery.rotationDeferred) delivery.reset()
-            blocked = null
-        }
+        synchronized(delivery) { blocked = null }
     }
 
-    enum class Outcome { SIGNED_OUT, NOT_ALLOWED, BLOCKED, DEFERRED, REGISTERED }
+    enum class Outcome { SIGNED_OUT, NOT_ALLOWED, BLOCKED, SUPERSEDED, REGISTERED }
 
     suspend fun sync(bearer: suspend () -> String?): Outcome = lock.withLock {
         val (current, generation, verified) = PushRetry.run(current = { true }, sleep = sleep) { retire(bearer) }
@@ -74,14 +67,12 @@ class PushRegistrar(
             blockedFor(generation) -> Outcome.BLOCKED
             !device.notificationsAllowed() -> Outcome.NOT_ALLOWED
             else -> try {
-                PushRetry.run(current = { !defers(generation) }, sleep = sleep) {
-                    submit(current, generation, verified, bearer)
-                }
+                PushRetry.run(current = { true }, sleep = sleep) { submit(current, generation, verified, bearer) }
             } catch (_: PushOwnedByAnotherAccount) {
                 Outcome.BLOCKED
-            } catch (deferred: CancellationException) {
+            } catch (superseded: CancellationException) {
                 currentCoroutineContext().ensureActive()
-                if (defers(generation)) Outcome.DEFERRED else throw deferred
+                Outcome.SUPERSEDED
             }
         }
     }
@@ -93,6 +84,8 @@ class PushRegistrar(
             if (generation == null) suspendEnrollment()
             store.retireStale(generation, ::suspendEnrollment) { transport.unregisterInstallation(it, current) }
             return Triple(current, generation, generation?.let { store.confirmedDigests(it) }.orEmpty())
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (error: Exception) {
             suspendEnrollment()
             throw error
@@ -105,12 +98,9 @@ class PushRegistrar(
         verified: Set<String>,
         bearer: suspend () -> String?,
     ): Outcome {
-        val silence = synchronized(delivery) {
-            delivery.prepare(generation, verified, alreadyRegistered = true).also { delivery.resumeDelivered() }
-        }
+        val silence = synchronized(delivery) { delivery.prepare(generation, verified, alreadyRegistered = true) }
         if (silence) device.silence()
         val token = synchronized(delivery) { delivery.token } ?: device.fcmToken().also { receive(it) }
-        if (defers(generation)) return Outcome.DEFERRED
         if (synchronized(delivery) { delivery.token } != token) throw PushTokenUnavailable()
         val expo = ExpoPushRequest.of(device.appId, token, current.id).exchange(http)
         val signedIn = bearer() ?: throw CancellationException("Signed out")
@@ -123,21 +113,16 @@ class PushRegistrar(
                 token,
                 generation,
                 register = { transport.registerDevice(it, current, device.locale(), device.timezone(), signedIn) },
-                unregister = { transport.unregisterInstallation(it, current) },
             )
         } catch (refused: PushOwnedByAnotherAccount) {
             synchronized(delivery) { blocked = generation }
             suspendEnrollment()
             throw refused
         }
-        synchronized(delivery) {
-            delivery.confirm(token, generation)
-            delivery.resumeDelivered()
-        }
+        synchronized(delivery) { delivery.confirm(token, generation) }
+        store.retireSuperseded { transport.unregisterInstallation(it, current) }
         return Outcome.REGISTERED
     }
-
-    private fun defers(generation: String): Boolean = synchronized(delivery) { delivery.defersEnrollment(generation) }
 
     fun suspendEnrollment() {
         device.silence()

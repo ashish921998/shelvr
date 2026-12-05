@@ -22,6 +22,7 @@ data class PushRegistrationRecord(
     val registrationId: String,
     val nativeDigest: String? = null,
     val proofPending: Boolean? = null,
+    val superseded: Boolean? = null,
 )
 
 class PushOwnedByAnotherAccount : Exception("This device is registered to another account")
@@ -39,39 +40,34 @@ class PushTokenStore(private val store: SecretStore) {
         if (!ok) throw PushStorageUnavailable()
     }
 
-    fun confirmedDigests(registration: String): Set<String> {
-        val records = read().filter { it.registrationId == registration }
-        val pending = records.filter { it.proofPending == true }.mapNotNull { it.nativeDigest }.toSet()
-        return records.mapNotNull { it.nativeDigest }.toSet() - pending
-    }
+    fun confirmedDigests(registration: String): Set<String> =
+        read().filter { it.registrationId == registration && it.proofPending != true && it.superseded != true }
+            .mapNotNull { it.nativeDigest }
+            .toSet()
 
     suspend fun registerFresh(
         fresh: String,
         native: String,
         generation: String,
         register: suspend (PushRegistrationRecord) -> Unit,
-        unregister: suspend (PushRegistrationRecord) -> Unit,
     ) {
         val digest = PushDeliveryState.digest(native)
-        val record = PushRegistrationRecord(fresh, generation, digest, proofPending = true)
+        val confirmed = PushRegistrationRecord(fresh, generation, digest)
         val records = read()
         val previous = records.firstOrNull { it.token == fresh && it.registrationId == generation }
         val other = records.filter { it.token != fresh || it.registrationId != generation }
-        write(other + record)
+        val pending = if (previous == confirmed) confirmed else confirmed.copy(proofPending = true)
+        write(other + pending)
         try {
-            register(record)
+            register(pending)
         } catch (refused: PushOwnedByAnotherAccount) {
-            val invalidated = (other + record).map {
+            val invalidated = read().map {
                 if (it.registrationId == generation && it.nativeDigest == digest) PushRegistrationRecord(it.token, it.registrationId) else it
             }
             runCatching { write(invalidated) }
             throw refused
-        } catch (error: Exception) {
-            if (previous != null && previous.proofPending != true && previous.nativeDigest == digest) write(other + previous)
-            throw error
         }
-        for (old in other) unregister(old)
-        write(listOf(PushRegistrationRecord(fresh, generation, digest)))
+        write(other.map { it.copy(superseded = true) } + confirmed)
     }
 
     suspend fun retireStale(
@@ -86,12 +82,27 @@ class PushTokenStore(private val store: SecretStore) {
             throw error
         }
         val stale = records.filter { it.registrationId != keeping }
-        if (stale.isEmpty()) return
-        suspend()
+        if (stale.isNotEmpty()) suspend()
         for (record in stale) {
             unregister(record)
             records.remove(record)
             write(records)
+        }
+        retireSuperseded(unregister)
+    }
+
+    suspend fun retireSuperseded(unregister: suspend (PushRegistrationRecord) -> Unit) {
+        val records = runCatching { read() }.getOrElse { return }.toMutableList()
+        for (record in records.filter { it.superseded == true }) {
+            try {
+                unregister(record)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                return
+            }
+            records.remove(record)
+            if (runCatching { write(records) }.isFailure) return
         }
     }
 

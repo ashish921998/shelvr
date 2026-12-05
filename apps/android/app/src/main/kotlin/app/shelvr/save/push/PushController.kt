@@ -37,6 +37,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 class PushController(
     private val context: Context,
@@ -68,11 +69,6 @@ class PushController(
                 .map { it.isAtLeast(Lifecycle.State.STARTED) }
                 .distinctUntilChanged()
             scope.launch {
-                foreground.collect { active ->
-                    if (!active) registrar.enteredBackground() else if (registrar.resumeAfterBackground()) refresh()
-                }
-            }
-            scope.launch {
                 backend.state.collect { if (it == Backend.State.SignedOut && backend.state.value == it) registrar.suspendEnrollment() }
             }
             scope.launch {
@@ -95,7 +91,16 @@ class PushController(
 
     fun onNewToken(token: String) {
         registrar.receive(token)
+        PushTokenWorker.schedule(context)
         refresh()
+    }
+
+    suspend fun registerInBackground(): Boolean {
+        if (!configured || session.storedToken() == null) return true
+        val outcome = withTimeoutOrNull(BACKGROUND_BUDGET_MILLIS) {
+            withContext(Dispatchers.IO) { registrar.sync { session.validToken() } }
+        }
+        return outcome != null
     }
 
     suspend fun permitsPresentation(fcmToken: String, message: ExpoPushMessage): Boolean =
@@ -133,6 +138,7 @@ class PushController(
 
     companion object {
         private const val TOKEN_TIMEOUT_SECONDS = 20L
+        private const val BACKGROUND_BUDGET_MILLIS = 120_000L
 
         private fun initializeFirebase(context: Context): Boolean {
             if (FirebaseApp.getApps(context).isNotEmpty()) return true

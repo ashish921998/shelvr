@@ -86,17 +86,24 @@ class AuthSession(
         return OAuthStart(redirect, verifier)
     }
 
-    suspend fun restore() = withContext(confined) {
-        when (signOutMarker?.state ?: SignOutMarker.State.ABSENT) {
-            SignOutMarker.State.PENDING -> forgetSession()
-            SignOutMarker.State.INACCESSIBLE -> Unit
-            SignOutMarker.State.ABSENT -> if (held == null) held = vault.read()?.let { Held(it, null) }
-        }
+    suspend fun restore() {
+        withContext(confined) { restoreHeld() }
     }
 
     suspend fun storedToken(): String? = withContext(confined) {
-        restore()
-        held?.tokens?.token
+        if (restoreHeld()) held?.tokens?.token else null
+    }
+
+    private fun restoreHeld(): Boolean = when (signOutMarker?.state ?: SignOutMarker.State.ABSENT) {
+        SignOutMarker.State.PENDING -> {
+            forgetSession()
+            true
+        }
+        SignOutMarker.State.INACCESSIBLE -> false
+        SignOutMarker.State.ABSENT -> {
+            if (held == null) held = vault.read()?.let { Held(it, null) }
+            true
+        }
     }
 
     suspend fun validToken(reconnecting: Boolean = false): String? = withContext(confined) {

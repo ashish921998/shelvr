@@ -17,6 +17,7 @@ animalsniffer = "2.0.1"
 gummyBears = "0.16.0"
 firebaseBom = "35.2.0"
 fragment = "1.9.1"
+work = "2.12.0"
 
 [libraries]
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
@@ -43,6 +44,7 @@ gummy-bears-api26 = { module = "com.toasttab.android:gummy-bears-api-26", versio
 firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebaseBom" }
 firebase-messaging = { module = "com.google.firebase:firebase-messaging" }
 fragment = { module = "androidx.fragment:fragment", version.ref = "fragment" }
+work-runtime = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
