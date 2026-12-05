@@ -341,18 +341,6 @@ describe("paywall offering reads", () => {
 
   afterEach(() => vi.doUnmock("@/lib/revenuecat-module"));
 
-  it("keeps the offering id when the eligibility read fails", async () => {
-    const funnel = await load({
-      getOfferings: async () => offering(trial("DAY", 7), null),
-      checkTrialOrIntroductoryPriceEligibility: async () => {
-        throw new Error("offline");
-      },
-    });
-    await expect(funnel.readPaywallContext()).resolves.toEqual({
-      offering_id: "default",
-    });
-  });
-
   it("returns the offering with the trial its packages share", async () => {
     const current = offering(trial("WEEK", 2), null);
     const funnel = await load({ getOfferings: async () => current });

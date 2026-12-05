@@ -921,7 +921,22 @@ describe("restore from the paywall", () => {
 describe("trial eligibility for copy", () => {
   const current = {
     identifier: "default",
-    availablePackages: [{ product: { identifier: "annual" } }],
+    availablePackages: [
+      {
+        product: {
+          identifier: "monthly",
+          subscriptionPeriod: "P1M",
+          introPrice: { price: 0.99 },
+        },
+      },
+      {
+        product: {
+          identifier: "annual",
+          subscriptionPeriod: "P1Y",
+          introPrice: { price: 0 },
+        },
+      },
+    ],
   };
 
   it.each([
@@ -930,10 +945,24 @@ describe("trial eligibility for copy", () => {
     ["unknown", 0, false],
   ])("an %s account reads %s", async (_label, status, expected) => {
     mock.getOfferings.mockResolvedValue({ current, all: {} });
-    mock.checkEligibility.mockResolvedValue({ annual: { status } });
+    mock.checkEligibility.mockResolvedValue({
+      monthly: { status },
+      annual: { status },
+    });
     const { readTrialEligible } = await loadReady();
 
     await expect(readTrialEligible()).resolves.toBe(expected);
+  });
+
+  it("reads no when only the monthly intro offer is open", async () => {
+    mock.getOfferings.mockResolvedValue({ current, all: {} });
+    mock.checkEligibility.mockResolvedValue({
+      monthly: { status: 2 },
+      annual: { status: 1 },
+    });
+    const { readTrialEligible } = await loadReady();
+
+    await expect(readTrialEligible()).resolves.toBe(false);
   });
 
   it("reads no when the store cannot be reached", async () => {
