@@ -47,12 +47,13 @@ class PushController(
     scope: CoroutineScope,
 ) {
     val configured: Boolean = initializeFirebase(context)
+    private val registrations = PushTokenStore(KeystoreSecretStore(context, "push-registrations"))
     private val installation by lazy {
-        PushInstallation.load(context.noBackupFilesDir, KeystoreSecretStore(context, "push-install-secret"))
+        PushInstallation.load(context.noBackupFilesDir, KeystoreSecretStore(context, "push-install-secret"), registrations)
     }
     private val registrar = PushRegistrar(
         installation = { installation },
-        store = PushTokenStore(KeystoreSecretStore(context, "push-registrations")),
+        store = registrations,
         transport = PushTransport(environment.convexUrl),
         http = UrlConnectionPushHttp,
         device = AndroidPushDevice(context),
