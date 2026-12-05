@@ -29,3 +29,10 @@ import Testing
   #expect(TripEdit.renamed("", from: "Lisbon trip"))
   #expect(!TripEdit.renamed(" ", from: nil))
 }
+
+@MainActor @Test func tripShareLinksPointAtTheDeploymentSite() throws {
+  let backend = Backend(environment: try AppEnvironment(variant: .development, convexURL: URL(string: "https://quiet-otter-123.convex.cloud")!))
+  #expect(backend.tripShareURL(token: "abc123")?.absoluteString == "https://quiet-otter-123.convex.site/trip/shared/abc123")
+  let local = Backend(environment: try AppEnvironment(variant: .development, convexURL: URL(string: "http://127.0.0.1:3210")!))
+  #expect(local.tripShareURL(token: "abc123") == nil)
+}

@@ -51,7 +51,9 @@ class OAuthFlow(
 
     suspend fun complete(callback: String, signIn: suspend (SignInCredential) -> Unit): OAuthOutcome {
         if (!isCallback(callback)) return OAuthOutcome.NotOurs
-        val pending = withContext(confined) { pending().also { store.write(null) } } ?: return OAuthOutcome.NoPendingSignIn
+        val (pending, consumed) = withContext(confined) { pending() to store.write(null) }
+        if (pending == null) return OAuthOutcome.NoPendingSignIn
+        if (!consumed) return OAuthOutcome.Failed(AuthSessionException.SessionStorageUnavailable())
         val age = now() - pending.startedAt
         if (age < 0 || age > maxAgeMillis) return OAuthOutcome.Stale
         val code = queryParameter(callback, "code") ?: return OAuthOutcome.Denied

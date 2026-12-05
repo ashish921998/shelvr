@@ -78,6 +78,7 @@ jobs:
     timeout-minutes: ${{ (github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'android-soak')) && 120 || 45 }}
     env:
       OFFLINE_SECONDS: ${{ (github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'android-soak')) && '3900' || '15' }}
+      ANDROID_SERIAL: emulator-5554
     steps:
       - name: Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1

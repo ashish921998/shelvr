@@ -176,3 +176,71 @@ import Testing
   let saved = MapPlace.saved(try JSONDecoder().decode([MapPlace.SavedRow].self, from: Data(rows.utf8)))
   #expect(saved.map(\.photo) == [url, nil, nil, nil, nil, nil, nil])
 }
+
+@Test func cityInViewScopesChipCountsAndThePlacesList() {
+  func place(_ id: String, _ name: String, _ city: String?, _ kinds: [PlaceKind]) -> MapPlace {
+    MapPlace(source: .saved(itemID: id), name: name, lat: 0, lng: 0,
+      appleId: nil, city: city, category: nil, cuisine: nil, kinds: kinds)
+  }
+  let places = [
+    place("1", "Sant Pau", "Barcelona", [.activities]),
+    place("2", "Casa Vicens", " barcelona ", [.activities]),
+    place("3", "Belém Tower", "Lisbon", [.activities]),
+    place("4", "Bar Marsella", "Barcelona", [.drinks]),
+  ]
+  let everywhere = MapScene(saved: places, discover: [], visits: [], filters: .init())
+  #expect(everywhere.chipCounts == [.activities: 3, .drinks: 1])
+  #expect(everywhere.cityPlaces.isEmpty)
+
+  let barcelona = MapScene(saved: places, discover: [], visits: [], filters: .init(), city: "Barcelona")
+  #expect(barcelona.chipCounts == [.activities: 2, .drinks: 1])
+  #expect(barcelona.cityPlaces.map(\.name) == ["Bar Marsella", "Casa Vicens", "Sant Pau"])
+
+  let lisbon = MapScene(saved: places, discover: [], visits: [], filters: .init(), city: "Lisbon")
+  #expect(lisbon.chips == [.activities])
+
+  let filtered = MapScene(saved: places, discover: [], visits: [], filters: .init(kinds: [.drinks]), city: "Barcelona")
+  #expect(filtered.cityPlaces.map(\.name) == ["Bar Marsella"])
+  #expect(filtered.chipCounts == [.activities: 2, .drinks: 1])
+}
+
+@Test func calendarSuggestionsPreferWantToGoInTheCity() throws {
+  func place(_ id: String, _ name: String, _ city: String?, apple: String? = nil) -> MapPlace {
+    MapPlace(source: .saved(itemID: id), name: name, lat: 0, lng: 0,
+      appleId: apple, city: city, category: nil, cuisine: nil, kinds: [.food])
+  }
+  let saved = [
+    place("1", "Market", "Barcelona"),
+    place("2", "Bar Marsella", " barcelona "),
+    place("3", "Bar Marsella", "Barcelona"),
+    place("4", "Belém Tower", "Lisbon"),
+    place("5", "Casa Vicens", "Barcelona", apple: "cv"),
+    place("6", "Sant Pau", "Barcelona"),
+  ]
+  let visits = try JSONDecoder().decode([MapVisit].self, from: Data(#"[{"key":"market"}]"#.utf8))
+
+  let barcelona = MapPlace.suggestions(saved: saved, visits: visits, city: "Barcelona")
+  #expect(barcelona.map(\.name) == ["Bar Marsella", "Casa Vicens", "Sant Pau"])
+
+  let two = MapPlace.suggestions(saved: Array(saved.prefix(2)), visits: visits, city: "Barcelona")
+  #expect(two.map(\.name) == ["Bar Marsella", "Market"])
+
+  let branches = [
+    MapPlace(source: .saved(itemID: "7"), name: "Federal Café", lat: 41.380, lng: 2.170,
+      appleId: nil, city: "Barcelona", category: nil, cuisine: nil, kinds: [.coffee]),
+    MapPlace(source: .saved(itemID: "8"), name: "Federal Café", lat: 41.375, lng: 2.160,
+      appleId: nil, city: "Barcelona", category: nil, cuisine: nil, kinds: [.coffee]),
+  ]
+  let spot = try JSONDecoder().decode([MapVisit].self,
+    from: Data(#"[{"key":"federalcafe","name":"Federal Café","spots":[{"lat":41.380,"lng":2.170}]}]"#.utf8))
+  #expect(MapPlace.suggestions(saved: branches, visits: spot, city: "Barcelona").map(\.id) == [branches[1].id])
+
+  let mixed = [place("9", "Casa Vicens", "Barcelona", apple: "cv"), place("10", "Casa Vicens", "Barcelona")]
+  #expect(MapPlace.suggestions(saved: mixed, visits: [], city: "Barcelona").map(\.id) == [mixed[0].id])
+  #expect(MapPlace.suggestions(saved: mixed.reversed(), visits: [], city: "Barcelona").map(\.id) == [mixed[1].id])
+  let chain = [place("11", "Federal", "Barcelona", apple: "f1"), place("12", "Federal", "Barcelona", apple: "f2")]
+  #expect(MapPlace.suggestions(saved: chain, visits: [], city: "Barcelona").map(\.id) == chain.map(\.id))
+
+  #expect(MapPlace.suggestions(saved: saved, visits: visits, city: "Porto").isEmpty)
+  #expect(MapPlace.suggestions(saved: saved, visits: visits, city: nil).isEmpty)
+}

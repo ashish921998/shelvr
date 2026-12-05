@@ -9,7 +9,7 @@ import { FieldHint, SubmitButton } from "./OracleFields";
 // The picked file is shrunk to a JPEG before it is sent, so this only keeps decoding bounded.
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
 const MAX_EDGE_PX = 2000;
-// Matches ORACLE_MAX_IMAGE_BASE64_CHARS in apps/native/convex/model/oracle.ts.
+// Matches ORACLE_MAX_IMAGE_BASE64_CHARS in apps/backend/convex/model/oracle.ts.
 const MAX_IMAGE_BASE64_CHARS = 4 * 1024 * 1024;
 
 async function encodeImage(file: File): Promise<string> {

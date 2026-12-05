@@ -1,7 +1,6 @@
 package app.shelvr.kit.auth
 
 import java.io.File
-import java.nio.file.Files
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -15,7 +14,9 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AuthSessionTest {
@@ -28,8 +29,42 @@ class AuthSessionTest {
         scope: CoroutineScope = backgroundScope,
     ) = AuthSession(transport, vault, marker, { clock.now }, scope, confined)
 
-    private fun marker(): SignOutMarker =
-        SignOutMarker(File(Files.createTempDirectory("shelvr-marker").toFile(), "pending-sign-out"))
+    @get:Rule val temporary = TemporaryFolder()
+
+    private fun marker(): SignOutMarker = SignOutMarker(File(temporary.newFolder(), "pending-sign-out"))
+
+    @Test
+    fun aMarkerThatCannotBeRecordedStillSignsOutLocally() = runTest {
+        val directory = temporary.newFolder()
+        val marker = SignOutMarker(File(directory, "pending-sign-out"))
+        val transport = FakeTransport(respond(tokens("a")))
+        val auth = session(transport, marker)
+        auth.signIn(SignInCredential.Anonymous)
+        directory.delete()
+        directory.writeText("")
+        var signedOutLocally = false
+        auth.signOut { signedOutLocally = true }
+        assertTrue(signedOutLocally)
+        assertFalse(auth.isSignedIn)
+        assertNull(vault.tokens)
+    }
+
+    @Test
+    fun aRefreshThatCouldNotBeSavedIsSavedOnTheNextRequest() = runTest {
+        val store = MemoryStore()
+        val vault = SecretTokenVault(store)
+        vault.write(tokens("a"))
+        val transport = FakeTransport(respond(tokens("b")))
+        val auth = AuthSession(transport, vault, null, { clock.now }, backgroundScope, confined)
+        auth.restore()
+        store.canWrite = false
+        assertEquals(tokens("b").token, auth.validToken())
+        assertEquals(tokens("a"), vault.read())
+        store.canWrite = true
+        assertEquals(tokens("b").token, auth.validToken())
+        assertEquals(tokens("b"), vault.read())
+        assertEquals(1, transport.requests.size)
+    }
 
     @Test
     fun signInStoresTokensAndServesThemWithoutRefreshing() = runTest {
@@ -332,8 +367,29 @@ class AuthSessionTest {
     }
 
     @Test
+    fun aSignInThatCannotBeSavedKeepsAPendingSignOut() = runTest {
+        val marker = marker()
+        val store = MemoryStore()
+        val vault = SecretTokenVault(store)
+        vault.write(tokens("old"))
+        marker.record()
+        store.canWrite = false
+        val auth = AuthSession(FakeTransport(respond(tokens("new"))), vault, marker, { clock.now }, backgroundScope, confined)
+        try {
+            auth.signIn(SignInCredential.Anonymous)
+            fail()
+        } catch (_: AuthSessionException.SessionStorageUnavailable) {
+        }
+        assertEquals(SignOutMarker.State.PENDING, marker.state)
+
+        val relaunched = AuthSession(FakeTransport(), vault, marker, { clock.now }, backgroundScope, confined)
+        relaunched.restore()
+        assertFalse(relaunched.isSignedIn)
+    }
+
+    @Test
     fun inaccessibleSignOutMarkerLeavesSavedCredentialsIntact() = runTest {
-        val directory = Files.createTempDirectory("shelvr-marker").toFile()
+        val directory = temporary.newFolder()
         val path = File(directory, "pending-sign-out").apply { mkdir() }
         val marker = SignOutMarker(path)
         vault.tokens = tokens("old")
@@ -351,7 +407,7 @@ class AuthSessionTest {
 
     @Test
     fun aMarkerThatCannotBeReadIsInaccessibleNotAbsent() = runTest {
-        val notADirectory = Files.createTempFile("shelvr-marker", "").toFile()
+        val notADirectory = temporary.newFile()
         val marker = SignOutMarker(File(notADirectory, "pending-sign-out"))
         assertEquals(SignOutMarker.State.INACCESSIBLE, marker.state)
         vault.tokens = tokens("a")
