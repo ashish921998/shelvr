@@ -29,16 +29,22 @@ object NotificationPermission {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || !app.push.configured) return
         val permission = Manifest.permission.POST_NOTIFICATIONS
         activity.lifecycleScope.launch {
-            app.backend.state.first { it is Backend.State.SignedIn }
-            val preferences = withContext(Dispatchers.IO) {
-                app.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).takeUnless { it.getBoolean(ASKED, false) }
-            } ?: return@launch
-            val launched = activity.withStarted {
-                val signedIn = app.backend.state.value is Backend.State.SignedIn
-                val denied = ContextCompat.checkSelfPermission(activity, permission) != PackageManager.PERMISSION_GRANTED
-                (signedIn && denied).also { if (it) request.launch(permission) }
+            while (true) {
+                app.backend.state.first { it is Backend.State.SignedIn }
+                val preferences = withContext(Dispatchers.IO) {
+                    app.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).takeUnless { it.getBoolean(ASKED, false) }
+                } ?: return@launch
+                val launched = activity.withStarted {
+                    when {
+                        app.backend.state.value !is Backend.State.SignedIn -> null
+                        ContextCompat.checkSelfPermission(activity, permission) == PackageManager.PERMISSION_GRANTED -> false
+                        else -> true.also { request.launch(permission) }
+                    }
+                }
+                if (launched == true) withContext(NonCancellable + Dispatchers.IO) { preferences.edit().putBoolean(ASKED, true).commit() }
+                if (launched != null) return@launch
+                app.backend.state.first { it !is Backend.State.SignedIn }
             }
-            if (launched) withContext(NonCancellable + Dispatchers.IO) { preferences.edit().putBoolean(ASKED, true).commit() }
         }
     }
 }
