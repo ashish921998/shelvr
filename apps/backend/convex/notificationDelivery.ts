@@ -136,15 +136,18 @@ async function liveRecipients(
   ctx: MutationCtx,
   userId: string,
   stored: Recipient[] | undefined,
-): Promise<Recipient[]> {
+): Promise<{ recipients: Recipient[]; registrations: Registration[] }> {
   const devices = await ctx.db
     .query("notificationDevices")
     .withIndex("by_user_and_enabled", (q) =>
       q.eq("userId", userId).eq("enabled", true),
     )
     .take(MAX_DEVICES_PER_NOTIFICATION);
+  const registrations = devices.flatMap(({ token, registrationId }) =>
+    registrationId === undefined ? [] : [{ token, registrationId }],
+  );
   const tokens = new Set(devices.map((device) => device.token));
-  return (
+  const recipients = (
     stored ??
     devices.map((device) => ({
       token: device.token,
@@ -165,6 +168,7 @@ async function liveRecipients(
     )?.locale;
     return locale === undefined ? recipient : { ...recipient, locale };
   });
+  return { recipients, registrations };
 }
 
 const registrationValidator = v.object({
@@ -173,21 +177,6 @@ const registrationValidator = v.object({
 });
 
 type Registration = Infer<typeof registrationValidator>;
-
-async function deviceRegistrations(
-  ctx: MutationCtx,
-  userId: string,
-): Promise<Registration[]> {
-  const devices = await ctx.db
-    .query("notificationDevices")
-    .withIndex("by_user_and_enabled", (q) =>
-      q.eq("userId", userId).eq("enabled", true),
-    )
-    .take(MAX_DEVICES_PER_NOTIFICATION);
-  return devices.flatMap(({ token, registrationId }) =>
-    registrationId === undefined ? [] : [{ token, registrationId }],
-  );
-}
 
 async function releaseUnregistered(
   ctx: MutationCtx,
@@ -351,7 +340,7 @@ export const claim = internalMutation({
       await close("retry_limit_reached");
       return null;
     }
-    const recipients = await liveRecipients(
+    const { recipients, registrations } = await liveRecipients(
       ctx,
       digest.userId,
       digest.deliveryRecipients,
@@ -385,7 +374,7 @@ export const claim = internalMutation({
     return {
       attempt,
       recipients,
-      registrations: await deviceRegistrations(ctx, digest.userId),
+      registrations,
       itemCount,
       featuredTitle,
       olderIncluded,
@@ -678,9 +667,13 @@ export const claimReminder = internalMutation({
       )
       .unique();
     const opened = openedTooRecently(reminder.kind, read?.lastOpenedAt, now);
-    const recipients = (
-      await liveRecipients(ctx, reminder.userId, reminder.deliveryRecipients)
-    ).map(
+    const live = await liveRecipients(
+      ctx,
+      reminder.userId,
+      reminder.deliveryRecipients,
+    );
+    const registrations = live.registrations;
+    const recipients = live.recipients.map(
       (recipient): Recipient =>
         opened && recipient.state === "pending"
           ? {
@@ -704,7 +697,7 @@ export const claimReminder = internalMutation({
     return {
       attempt,
       recipients,
-      registrations: await deviceRegistrations(ctx, reminder.userId),
+      registrations,
       kind: reminder.kind,
       itemId: reminder.itemId,
       subject,
@@ -859,7 +852,7 @@ export const claimTripEve = internalMutation({
       );
       return null;
     }
-    const recipients = await liveRecipients(
+    const { recipients, registrations } = await liveRecipients(
       ctx,
       reminder.userId,
       reminder.deliveryRecipients,
@@ -877,7 +870,7 @@ export const claimTripEve = internalMutation({
     return {
       attempt,
       recipients,
-      registrations: await deviceRegistrations(ctx, reminder.userId),
+      registrations,
       tripId: trip._id,
       city: trip.city,
       count,
@@ -1054,7 +1047,7 @@ export const claimPlanVote = internalMutation({
       await fail(reason ?? "superseded");
       return null;
     }
-    const recipients = await liveRecipients(
+    const { recipients, registrations } = await liveRecipients(
       ctx,
       share.userId,
       notice.deliveryRecipients,
@@ -1072,7 +1065,7 @@ export const claimPlanVote = internalMutation({
     return {
       attempt,
       recipients,
-      registrations: await deviceRegistrations(ctx, share.userId),
+      registrations,
       city: share.city,
       subject,
       voters: votes.length,
