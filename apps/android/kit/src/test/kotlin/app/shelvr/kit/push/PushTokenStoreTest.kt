@@ -131,7 +131,7 @@ class PushTokenStoreTest {
         val restored = PushTokenStore(backing).read()
         assertEquals(listOf(confirmed), restored)
         val delivery = PushDeliveryState()
-        val paused = delivery.prepare(generation(), restored.mapNotNull { it.nativeDigest }.toSet())
+        val paused = delivery.prepare(session, restored.mapNotNull { it.nativeDigest }.toSet())
         val silenced = delivery.receive(native)
         assertTrue(paused && !silenced && delivery.permitsPresentation)
         try {

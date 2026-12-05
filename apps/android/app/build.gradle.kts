@@ -11,14 +11,15 @@ val debugKeystore: File? =
     setting("SHELVR_DEBUG_KEYSTORE").ifEmpty { null }?.let(::file)
         ?: File(System.getProperty("user.home"), ".config/shelvr/android-debug.keystore").takeIf { it.isFile }
 
-val googleServices: String? = (setting("GOOGLE_SERVICES_JSON").ifEmpty { null }?.let(::file)
-    ?: file("google-services.json")).takeIf { it.exists() }?.readText()
+val googleServices: String? = setting("GOOGLE_SERVICES_JSON").ifEmpty { null }?.let { path ->
+    file(path).takeIf { it.isFile }?.readText() ?: error("GOOGLE_SERVICES_JSON is not a file: $path")
+} ?: file("google-services.json").takeIf { it.isFile }?.readText()
 
 fun firebaseFields(packageName: String): Map<String, String> {
     val root = googleServices?.let { groovy.json.JsonSlurper().parseText(it) as Map<*, *> } ?: return emptyMap()
     val project = root["project_info"] as Map<*, *>
     val client = (root["client"] as List<*>).map { it as Map<*, *> }.firstOrNull {
-        ((it["client_info"] as Map<*, *>)["android_client_info"] as Map<*, *>)["package_name"] == packageName
+        ((it["client_info"] as? Map<*, *>)?.get("android_client_info") as? Map<*, *>)?.get("package_name") == packageName
     } ?: return emptyMap()
     return mapOf(
         "FIREBASE_APP_ID" to (client["client_info"] as Map<*, *>)["mobilesdk_app_id"].toString(),

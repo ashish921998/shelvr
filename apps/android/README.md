@@ -135,7 +135,8 @@ None of this is in the repository. Without it the app builds and runs with push 
    `GOOGLE_SERVICES_JSON` file variable in EAS). It must have a client for
    `app.shelvr.save.preview` (Debug) and `app.shelvr.save` (Release); the Gradle build reads the
    one that matches the package. Put it at `apps/android/app/google-services.json` (gitignored),
-   or point the `GOOGLE_SERVICES_JSON` environment variable at it, as CI would from a secret.
+   or point the `GOOGLE_SERVICES_JSON` environment variable (or Gradle property) at it. The Android
+   workflow sets neither, so CI builds have push turned off.
    Nothing from it is committed; its values end up in `BuildConfig`.
 2. **Expo's FCM credentials for the Debug package.** In EAS credentials for the project
    (`c6c97aa7-6676-47a1-8ffc-9a1339c2bc19`), assign the FCM v1 service account of that Firebase
@@ -147,8 +148,9 @@ None of this is in the repository. Without it the app builds and runs with push 
 
 Sign in on the `.preview` build and allow notifications. The account needs the weekly shelf
 turned on (its `notificationPreferences` row, `weeklyShelfEnabled: true`) and at least three
-ready saves it has not opened. Then, from `apps/native`, with the user ID the Debug placeholder
-shows and the current time in milliseconds:
+ready saves it has not opened. Then, from the Convex package (`apps/backend`; `apps/native` before
+the move), with the user ID the Debug placeholder shows and a time in milliseconds at or after the
+row's `nextDigestAt` (a smaller `now` returns without sending anything):
 
 ```sh
 pnpm exec convex run notifications:prepareWeeklyDigest '{"userId":"<user id>","now":<epoch ms>}'

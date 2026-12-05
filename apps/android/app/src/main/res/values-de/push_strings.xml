@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="channel_weekly_shelf">Wochenregal</string>
+    <string name="channel_save_reminders">Erinnerungen an Gespeichertes</string>
+    <string name="channel_plan_votes">Abstimmungen zu Plänen</string>
+    <string name="channel_trial_reminder">Erinnerungen an die Testphase</string>
+</resources>

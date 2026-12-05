@@ -88,9 +88,9 @@ class AuthSession(
         }
     }
 
-    suspend fun storedToken(): String? {
+    suspend fun storedToken(): String? = withContext(confined) {
         restore()
-        return held?.tokens?.token
+        held?.tokens?.token
     }
 
     suspend fun validToken(reconnecting: Boolean = false): String? = withContext(confined) {

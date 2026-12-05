@@ -62,8 +62,8 @@ class PushController(
     val outcome: StateFlow<PushRegistrar.Outcome?> = _outcome.asStateFlow()
 
     init {
-        PushNotifications.ensureChannels(context)
         if (configured) {
+            PushNotifications.ensureChannels(context)
             val foreground = ProcessLifecycleOwner.get().lifecycle.currentStateFlow
                 .map { it.isAtLeast(Lifecycle.State.STARTED) }
                 .distinctUntilChanged()

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="channel_weekly_shelf">Estantería semanal</string>
+    <string name="channel_save_reminders">Recordatorios de guardados</string>
+    <string name="channel_plan_votes">Votos de planes</string>
+    <string name="channel_trial_reminder">Recordatorios de la prueba</string>
+</resources>
