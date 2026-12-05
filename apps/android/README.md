@@ -107,6 +107,15 @@ closed testing track (`alpha`, where EAS submits the Expo build). Dispatch it fr
 Actions tab; from any other branch it stops before building. It refuses a commit without a passing
 `main` CI run, or one that `main` has moved past, like `release.yml`.
 
+Like `release.yml`, it deploys the selected commit's backend to Convex production before it
+touches Play, so a tester never gets a build ahead of the functions it calls. It shares the
+`deploy` concurrency group with Deploy and `release.yml`: Play invalidates any open edit when the
+same service account opens another, so the two release paths must not reach Play at once. The
+group cannot cover one window: `eas build --auto-submit` hands the Play submission to EAS, which
+can still be running after `release.yml` ends. Do not dispatch this workflow while an Expo
+Android submission is in progress on expo.dev (Submissions). Once this build replaces Expo on
+Android, run `release.yml` with `platform: ios` only.
+
 Its inputs: the version name testers see, whether the release goes out as a draft you roll out in
 Play Console (the default) or at once, and whether to replace the store listing text as well.
 
@@ -148,6 +157,8 @@ any that are missing and stops.
 | `EXPO_TOKEN`                            | The Expo robot token `release.yml` already uses, to read the Expo build's version code from EAS.                                                                                   |
 | `ANDROID_VERSION_CODE_FLOOR` (variable) | Optional. A version code the release must reach.                                                                                                                                   |
 | `EAS_GOOGLE_SERVICE_ACCOUNT_KEY`        | Base64 of the Play API service account JSON. The same secret `release.yml` uses to submit the Expo build.                                                                          |
+| `CONVEX_DEPLOY_KEY`                     | The production deploy key Deploy and `release.yml` use, to deploy the selected commit's backend first.                                                                             |
+| `GOOGLE_MAPS_API_KEY`                   | The production Maps key the Release build puts in its manifest. The same secret `android.yml` passes to its Release build.                                                         |
 
 A milestone whose Release build reads a production key (Maps, Firebase, RevenueCat, PostHog)
 adds that secret here and to the workflow's build step and missing-secrets list.

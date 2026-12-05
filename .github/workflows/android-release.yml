@@ -24,7 +24,9 @@ permissions:
   actions: read
 
 concurrency:
-  group: android-release
+  # Opening a Play edit invalidates any other edit by the same service account, so this
+  # shares the group that Deploy and release.yml use for the backend and the Expo submission.
+  group: ${{ github.ref != 'refs/heads/main' && github.run_id || 'deploy' }}
   cancel-in-progress: false
 
 jobs:
@@ -78,10 +80,13 @@ jobs:
           EAS_GOOGLE_SERVICE_ACCOUNT_KEY: ${{ secrets.EAS_GOOGLE_SERVICE_ACCOUNT_KEY }}
           ANDROID_UPLOAD_CERT_SHA256: ${{ vars.ANDROID_UPLOAD_CERT_SHA256 }}
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+          GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
         run: |
           missing=""
           for name in ANDROID_UPLOAD_KEYSTORE_BASE64 ANDROID_UPLOAD_STORE_PASSWORD ANDROID_UPLOAD_KEY_ALIAS \
-            ANDROID_UPLOAD_KEY_PASSWORD EAS_GOOGLE_SERVICE_ACCOUNT_KEY ANDROID_UPLOAD_CERT_SHA256 EXPO_TOKEN; do
+            ANDROID_UPLOAD_KEY_PASSWORD EAS_GOOGLE_SERVICE_ACCOUNT_KEY ANDROID_UPLOAD_CERT_SHA256 EXPO_TOKEN \
+            CONVEX_DEPLOY_KEY GOOGLE_MAPS_API_KEY; do
             if [ -z "${!name}" ]; then missing="$missing $name"; fi
           done
           if [ -n "$missing" ]; then
@@ -124,6 +129,18 @@ jobs:
             exit 1
           fi
           echo "code=$code" >> "$GITHUB_OUTPUT"
+
+      - name: Verify main has not moved past the selected commit
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
+        with:
+          script: |
+            await require('./tools/verify-ci.cjs').requireTip({ github, context, core });
+
+      - name: Deploy the selected commit to Convex production
+        working-directory: apps/native
+        env:
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+        run: pnpm exec convex deploy
 
       - name: Read the highest version code ever uploaded to Play
         id: play
@@ -190,6 +207,7 @@ jobs:
           SHELVR_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
           SHELVR_VERSION_NAME: ${{ inputs.version_name }}
           SHELVR_VERSION_CODE_FLOOR: ${{ steps.floor.outputs.code }}
+          GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
         run: ./gradlew --no-build-cache --no-configuration-cache :app:bundleRelease
 
       - name: Verify the version code is at or above the floor
