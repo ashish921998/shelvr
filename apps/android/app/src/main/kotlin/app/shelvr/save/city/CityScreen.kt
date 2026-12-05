@@ -107,6 +107,7 @@ fun CityScreen(city: String, navigator: CityNavigator, openOther: ((String) -> U
                             } catch (error: CancellationException) {
                                 throw error
                             } catch (_: Exception) {
+                                changing = false
                                 snackbar.showSnackbar(failedMessage)
                             } finally {
                                 changing = false

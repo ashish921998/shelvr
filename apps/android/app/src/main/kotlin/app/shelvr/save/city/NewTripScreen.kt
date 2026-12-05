@@ -188,20 +188,21 @@ fun DayStepper(value: Int, range: IntRange, enabled: Boolean, change: (Int) -> U
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DateDialog(initial: LocalDate, earliest: LocalDate?, latest: LocalDate?, dismiss: () -> Unit, choose: (LocalDate) -> Unit) {
+    val selectable = object : androidx.compose.material3.SelectableDates {
+        override fun isSelectableDate(utcTimeMillis: Long): Boolean {
+            val day = Instant.ofEpochMilli(utcTimeMillis).atZone(ZoneOffset.UTC).toLocalDate()
+            return (earliest == null || !day.isBefore(earliest)) && (latest == null || !day.isAfter(latest))
+        }
+    }
     val state = rememberDatePickerState(
         initialSelectedDateMillis = initial.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
-        selectableDates = object : androidx.compose.material3.SelectableDates {
-            override fun isSelectableDate(utcTimeMillis: Long): Boolean {
-                val day = Instant.ofEpochMilli(utcTimeMillis).atZone(ZoneOffset.UTC).toLocalDate()
-                return (earliest == null || !day.isBefore(earliest)) && (latest == null || !day.isAfter(latest))
-            }
-        },
+        selectableDates = selectable,
     )
     DatePickerDialog(
         onDismissRequest = dismiss,
         confirmButton = {
             TextButton(onClick = {
-                state.selectedDateMillis?.let { choose(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) }
+                state.selectedDateMillis?.takeIf(selectable::isSelectableDate)?.let { choose(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) }
             }) { Text(stringResource(R.string.city_done)) }
         },
         dismissButton = { TextButton(onClick = dismiss) { Text(stringResource(R.string.city_cancel)) } },

@@ -70,7 +70,8 @@ fun CityVotesSection(city: String, pins: List<CityPlace>) {
     SectionCard(Modifier.testTag("city_votes")) {
         when (val loaded = votes) {
             is Loaded.Failed -> RetryBox({ attempt++ })
-            else -> {
+            Loaded.Loading -> Loading()
+            is Loaded.Ready -> {
                 val link = loaded.value
                 link?.let { VoteTally(it, it.isOpen(now)) }
                 FilledTonalButton(

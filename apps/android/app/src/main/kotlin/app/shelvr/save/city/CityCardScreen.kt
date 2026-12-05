@@ -1,5 +1,6 @@
 package app.shelvr.save.city
 
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -179,6 +180,7 @@ private suspend fun shareImage(context: Context, city: String, bitmap: Bitmap) {
         .setType("image/png")
         .putExtra(Intent.EXTRA_STREAM, uri)
         .putExtra(Intent.EXTRA_TITLE, city)
+        .apply { clipData = ClipData.newRawUri(null, uri) }
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     context.startActivity(Intent.createChooser(send, city))
 }

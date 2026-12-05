@@ -37,7 +37,7 @@ sealed interface CityRoute {
                 "date-plan" -> DatePlan(city, listId)
                 "new-trip" -> if (link.value("mode") == "generate" || listId != null) NewTrip(city, listId) else BlankTrip(city)
                 "trip-plan" -> link.path.getOrNull(1)?.let { Trip(it) }
-                "add-trip-stop" -> link.value("tripId")?.let { AddStop(it, TripEdit.day(link.value("day")?.toIntOrNull() ?: 1, Int.MAX_VALUE)) }
+                "add-trip-stop" -> link.value("tripId")?.takeIf { it.isNotEmpty() }?.let { AddStop(it, TripEdit.day(link.value("day")?.toIntOrNull() ?: 1, Int.MAX_VALUE)) }
                 else -> null
             }
         }

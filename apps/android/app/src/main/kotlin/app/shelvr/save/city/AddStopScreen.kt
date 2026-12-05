@@ -108,7 +108,7 @@ fun AddStopScreen(tripId: String, initialDay: Int, navigator: CityNavigator) {
                     Label(stringResource(R.string.trip_add_to))
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items((0..loadedTrip.days.size).toList()) { value ->
-                            FilterChip(day == value, { day = value }, {
+                            FilterChip(day == value, { day = value }, enabled = !busy, label = {
                                 Text(if (value == 0) stringResource(R.string.trip_unplanned) else stringResource(R.string.trip_day, value))
                             })
                         }
