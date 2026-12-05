@@ -90,11 +90,19 @@ Expand:
   `apns-sandbox`. The new `notificationDevices` field is optional and stays declared. A row
   without it is an Expo token until the contract step.
 - Registering a raw token disables, in the same mutation, the enabled Expo row of the same
-  installation. The app names the `ExponentPushToken` it registered before (both native apps
-  hold it), and the backend disables that row if it belongs to the caller; a row matched by
-  `installSecretHash` goes too. An Expo row stored without a hash, when the Expo build could
-  not read its secret, is found by its token the same way. No notification can be claimed
-  while both rows are enabled, so a phone never gets a push twice.
+  installation. The app names its `ExponentPushToken`. Both native apps reuse the Expo
+  installation id (milestone 2 here; the Keychain id in the Swift plan), so it is the token
+  the Expo build registered. The app reads it from its own registration store. If that
+  read fails, it asks Expo's token endpoint again for the same id, which returns the same
+  token. If both fail, the app keeps its Expo registration and tries the switch at the next
+  launch. An Expo row stored without a hash, when the Expo build could not read its secret, is
+  found by that token.
+- The backend disables the named row when the caller owns it or its `installSecretHash`
+  matches the caller's, the rule `registerDevice` uses today. A row owned by another account
+  with no matching hash refuses the registration with today's
+  `notification_token_owned_by_another_account` error. A known token is not proof of the
+  installation, so the switch takes over no row that today's rule would refuse. No
+  notification can be claimed while both rows are enabled, so a phone never gets a push twice.
 - The backend sends raw tokens to FCM and APNs itself, with the bundle id as the APNs topic.
   Each message carries what the Expo message carries today: the title and body, the `data`
   fields (`url`, `kind`, `notificationId`, and the `registrationId` that #987 adds and the
@@ -119,8 +127,10 @@ Proof:
   a push through Expo.
 - An updated phone gets each push once, including a notification claimed during the switch,
   one mid-retry and one awaiting an Expo receipt, and when its Expo row has no
-  `installSecretHash`. A retry after a timeout, while the first is still shown, leaves one
-  notification, not two.
+  `installSecretHash`, and when its registration store is empty. A retry after a timeout,
+  while the first is still shown, leaves one notification, not two.
+- A raw-token registration over another account's enabled, hashless Expo row is refused and
+  disables nothing, as the Expo registration is today.
 - A test per FCM and APNs error class checks the recipient's state and the device's.
 
 Contract: remove the Expo path once the gate below opens.
@@ -148,9 +158,11 @@ Contract: remove the Expo path once the gate below opens.
   That is Ashish's call, made only after the Expo client is retired. The count of enabled Expo
   rows with a recent `lastSeenAt` informs it but is a floor: the Expo build registers at sign-in
   and on a retry, not on every foreground, so an app kept in memory can be in use with an old
-  `lastSeenAt`. The step itself waits until no delivery still waits on an Expo receipt (up to
-  24 hours after the last Expo send), then disables the remaining Expo rows, since rows are
-  never deleted outside account deletion.
+  `lastSeenAt`. The step runs in order. First, delivery stops claiming Expo rows; a recipient
+  not yet sent becomes `device_unavailable`. Next, it waits for every Expo send already started
+  to record its ticket. Then it waits until no ticket waits on a receipt (up to 24 hours after
+  the last send). Last, it disables the remaining Expo rows, since rows are never deleted
+  outside account deletion, and removes the code.
 
 ## Risks
 
