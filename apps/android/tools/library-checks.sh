@@ -123,6 +123,7 @@ back() {
 }
 
 has() { [[ -n $(find_node "$1" present) ]]; }
+count() { ui | grep -o "resource-id=\"$1\"" | wc -l | tr -d " "; }
 
 frames() {
   adb shell dumpsys gfxinfo "$PKG" reset >/dev/null
@@ -185,14 +186,27 @@ tap save_row
 wait_for item_title "" 60
 sleep 3
 shot 15-item-detail
-if has edit_places; then
-  log "6. edit places"
-  tap edit_places
-  wait_for place_editor "" 30
-  sleep 3
-  shot 16-edit-places
-  back
-fi
+log "6. edit places: remove one and save"
+wait_for edit_places "" 30
+tap edit_places
+wait_for place_editor "" 30
+sleep 3
+shot 16-edit-places
+before=$(count edit_place_row)
+[[ $before -ge 2 ]] || { log "FAIL: expected at least 2 places to edit, found $before"; exit 1; }
+tap remove_place
+sleep 1
+tap save_places
+wait_for item_title "" 30
+sleep 3
+shot 16b-after-place-edit
+tap edit_places
+wait_for place_editor "" 30
+sleep 3
+after=$(count edit_place_row)
+[[ $after -eq $((before - 1)) ]] || { log "FAIL: $before places before the edit, $after after"; shot failure-place-edit; exit 1; }
+log "place edit saved: $before places, now $after"
+back
 back
 back
 

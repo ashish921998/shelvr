@@ -130,7 +130,7 @@ fun PlaceEditorScreen(id: String, repository: LibraryRepository, back: () -> Uni
                             TextButton(onClick = {
                                 edits = current.remove(index)
                                 clearSearch()
-                            }, enabled = !busy) { Text(stringResource(R.string.places_remove), color = MaterialTheme.colorScheme.error) }
+                            }, enabled = !busy, modifier = Modifier.testTag("remove_place")) { Text(stringResource(R.string.places_remove), color = MaterialTheme.colorScheme.error) }
                         }
                         HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                     }
