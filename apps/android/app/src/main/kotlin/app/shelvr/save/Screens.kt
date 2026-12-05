@@ -26,6 +26,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -41,6 +44,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.shelvr.kit.Backend
+import app.shelvr.save.saving.PasteLinkSheet
+import app.shelvr.save.saving.RecentSaves
+import app.shelvr.save.saving.ShareInboxReceiver
 import dev.convex.android.WebSocketState
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -59,6 +65,7 @@ fun ShelvrRoot(session: SessionViewModel, openBrowser: (String) -> Boolean) {
                 Backend.State.Offline -> Offline()
             }
         }
+        ShareInboxReceiver()
     }
 }
 
@@ -166,6 +173,8 @@ private fun SignedInScreen(session: SessionViewModel, userId: String) {
     val live by session.liveAccount.collectAsStateWithLifecycle()
     val connection by session.connection.collectAsStateWithLifecycle()
     val busy by session.busy.collectAsStateWithLifecycle()
+    var pasting by rememberSaveable { mutableStateOf(false) }
+    if (pasting) PasteLinkSheet(onDismiss = { pasting = false })
     Column(
         Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 24.dp, vertical = 16.dp).testTag("signed_in"),
     ) {
@@ -198,7 +207,14 @@ private fun SignedInScreen(session: SessionViewModel, userId: String) {
                 "connection",
             )
         }
+        RecentSaves()
         Spacer(Modifier.weight(1f))
+        Button(
+            onClick = { pasting = true },
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("open_paste_link"),
+        ) { Text(stringResource(R.string.capture_article_title), style = MaterialTheme.typography.titleMedium) }
+        Spacer(Modifier.padding(5.dp))
         OutlinedButton(
             onClick = session::signOut,
             enabled = !busy,

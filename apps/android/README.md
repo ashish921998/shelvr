@@ -99,3 +99,18 @@ library through JNA when the app starts.
 minutes instead, past the access token's one-hour lifetime. Each run keeps its screenshots, UI dumps
 and logs as the `emulator-checks` artifact, and every failure adds a screenshot and a UI dump named
 after it.
+
+## Saving
+
+`kit/saving` ports the share inbox from `ShelvrKit` (`ShareInbox`, `ShareInboxProcessor`,
+`PastedLink`, `SharedWebLink`). `ShareActivity` takes `ACTION_SEND` and `ACTION_SEND_MULTIPLE`
+text shares within the bounds the Expo build used (20 items, 256 KiB of text), writes each item
+with its `share:<uuid>` operation to `no_backup/share-inbox`, and opens the app, which saves the
+queue once an account is signed in. An item stays queued until the server answers, so a retry
+reuses its operation and saves once. Photo shares arrive with the Pro gate (milestone 7).
+
+`tools/share-checks.sh` runs after the session checks in CI: a cold share before sign-in, a
+warm and a cold share, a multi-item share with one refused item, a retry after a dropped
+response (the Debug-only `no_backup/drop-next-save-response` flag makes the next link save throw
+after the server commits), and a pasted link. Its screenshots are in the `emulator-checks`
+artifact under `share/`.
