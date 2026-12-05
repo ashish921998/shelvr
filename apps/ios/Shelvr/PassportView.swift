@@ -250,7 +250,7 @@ private struct PassportCard: View {
     }
     .background(palette.background.ignoresSafeArea())
     .task(id: section.places.map { "\($0.id):\($0.name):\($0.visitedAt):\($0.source ?? "")" }) {
-      let renderer = ImageRenderer(content: art.frame(width: 350).environment(\.copy, copy))
+      let renderer = ImageRenderer(content: art.frame(width: 350).environment(\.copy, copy).fontDesign(.rounded))
       renderer.scale = 3
       share = renderer.uiImage
     }
