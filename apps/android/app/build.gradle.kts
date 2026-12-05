@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.play.publisher)
 }
 
 fun setting(name: String): String =
@@ -72,6 +73,46 @@ android {
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
     }
+}
+
+fun releaseSetting(name: String): String? = providers.environmentVariable(name).orNull?.takeIf { it.isNotBlank() }
+
+val uploadKeystore = releaseSetting("SHELVR_UPLOAD_KEYSTORE")?.let(::file)
+val playCredentials = releaseSetting("SHELVR_PLAY_CREDENTIALS")?.let(::file)
+
+releaseSetting("SHELVR_VERSION_NAME")?.let { android.defaultConfig.versionName = it }
+releaseSetting("SHELVR_VERSION_CODE_FLOOR")?.let {
+    android.defaultConfig.versionCode =
+        it.toIntOrNull()?.takeIf { code -> code > 1 } ?: error("SHELVR_VERSION_CODE_FLOOR must be a whole number above 1")
+}
+
+if (uploadKeystore != null) {
+    val upload = android.signingConfigs.create("upload") {
+        storeFile = uploadKeystore
+        storePassword = releaseSetting("SHELVR_UPLOAD_STORE_PASSWORD") ?: error("SHELVR_UPLOAD_STORE_PASSWORD is not set")
+        keyAlias = releaseSetting("SHELVR_UPLOAD_KEY_ALIAS") ?: error("SHELVR_UPLOAD_KEY_ALIAS is not set")
+        keyPassword = releaseSetting("SHELVR_UPLOAD_KEY_PASSWORD") ?: error("SHELVR_UPLOAD_KEY_PASSWORD is not set")
+    }
+    android.buildTypes.getByName("release").signingConfig = upload
+}
+
+play {
+    enabled.set(playCredentials != null)
+    playCredentials?.let { serviceAccountCredentials.set(it) }
+    track.set("alpha")
+    defaultToAppBundles.set(true)
+    resolutionStrategy.set(com.github.triplet.gradle.androidpublisher.ResolutionStrategy.AUTO)
+    releaseStatus.set(
+        when (releaseSetting("SHELVR_PLAY_RELEASE_STATUS") ?: "draft") {
+            "draft" -> com.github.triplet.gradle.androidpublisher.ReleaseStatus.DRAFT
+            "completed" -> com.github.triplet.gradle.androidpublisher.ReleaseStatus.COMPLETED
+            else -> error("SHELVR_PLAY_RELEASE_STATUS must be draft or completed")
+        },
+    )
+}
+
+android.playConfigs {
+    register("debug") { enabled.set(false) }
 }
 
 kotlin {
