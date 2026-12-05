@@ -1475,11 +1475,11 @@
   "cityMap.seeMore": {
     "other": "他%{formattedCount}件を見る"
   },
-  "homePlaces.recentSaves": "最近の保存",
   "placePage.call": "電話",
   "placePage.website": "Webサイト",
   "placePage.savesTab": "保存",
   "placePage.aboutTab": "概要",
   "item.savedFrom": "%{source}から保存",
-  "calendar.emptyDay": "この日の予定はありません"
+  "calendar.emptyDay": "この日の予定はありません",
+  "calendar.fromYourSaves": "保存したものから"
 }

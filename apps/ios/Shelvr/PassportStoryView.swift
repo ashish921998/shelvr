@@ -52,7 +52,7 @@ struct PassportStoryView: View {
       }.frame(maxWidth: .infinity)
     }
     .navigationTitle(copy("passportStory.screenTitle"))
-    .sheet(item: $share) { output in PassportActivity(items: output.items) }
+    .sheet(item: $share) { output in ActivitySheet(items: output.items) }
     .alert(copy("errors.tryAgain"), isPresented: $shareFailed) { Button(copy("common.close")) {} }
     .task(id: retry) { await watch("placeVisits:listPassportStamps", [PassportStamp].self) { stamps = $0 } }
     .task(id: retry) { await watch("cityStamps:listCityStamps", [PassportCityStamp].self) { cities = $0 } }
@@ -83,7 +83,7 @@ struct PassportStoryView: View {
         filter.correctionLevel = "M"
         guard let qr = filter.outputImage,
           let cg = CIContext().createCGImage(qr, from: qr.extent) else { shareFailed = true; return }
-        let renderer = ImageRenderer(content: card(story, together: together, images: selectedPhotos, code: UIImage(cgImage: cg)))
+        let renderer = ImageRenderer(content: card(story, together: together, images: selectedPhotos, code: UIImage(cgImage: cg)).fontDesign(.rounded))
         renderer.scale = 3
         guard let image = renderer.uiImage else { shareFailed = true; return }
         share = Output(items: [image])
@@ -144,7 +144,7 @@ struct PassportStoryView: View {
   }
 }
 
-private struct PassportActivity: UIViewControllerRepresentable {
+struct ActivitySheet: UIViewControllerRepresentable {
   let items: [Any]
   func makeUIViewController(context: Context) -> UIActivityViewController {
     UIActivityViewController(activityItems: items, applicationActivities: nil)

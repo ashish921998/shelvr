@@ -1550,11 +1550,11 @@
     "one": "%{formattedCount} weitere ansehen",
     "other": "%{formattedCount} weitere ansehen"
   },
-  "homePlaces.recentSaves": "Zuletzt gespeichert",
   "placePage.call": "Anrufen",
   "placePage.website": "Website",
   "placePage.savesTab": "Inhalte",
   "placePage.aboutTab": "Info",
   "item.savedFrom": "Gespeichert von %{source}",
-  "calendar.emptyDay": "An diesem Tag ist nichts geplant"
+  "calendar.emptyDay": "An diesem Tag ist nichts geplant",
+  "calendar.fromYourSaves": "Aus deinen Inhalten"
 }

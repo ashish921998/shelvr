@@ -16,6 +16,8 @@
 	<string>$(SHELVR_REVENUECAT_KEY)</string>
 	<key>ShelvrConvexURL</key>
 	<string>$(SHELVR_CONVEX_URL)</string>
+	<key>GIDClientID</key>
+	<string>$(SHELVR_GOOGLE_IOS_CLIENT_ID)</string>
 	<key>ShelvrVariant</key>
 	<string>$(SHELVR_VARIANT)</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
@@ -35,6 +37,7 @@
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>$(SHELVR_URL_SCHEME)</string>
+				<string>$(SHELVR_GOOGLE_URL_SCHEME:default=shelvr-google-unset)</string>
 			</array>
 		</dict>
 	</array>

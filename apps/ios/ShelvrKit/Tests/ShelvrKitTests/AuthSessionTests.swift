@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 
 @testable import ShelvrKit
@@ -183,6 +184,51 @@ struct AuthSessionTests {
     #expect(transport.requests.count == 1)
   }
 
+  @Test func theSignOutMarkerIsPendingWhileARefusedOrDeletedSessionIsDeleted() async throws {
+    let marker = temporarySignOutMarker()
+    defer { try? marker.clear() }
+    let seen = Mutex<[SignOutMarker.State]>([])
+    let onDelete: @Sendable () -> Void = { seen.withLock { $0.append(marker.state) } }
+    let refused = AuthSession(
+      transport: FakeTransport([.respond(SignInResponse(tokens: nil))]),
+      vault: MemoryVault(tokens("a"), onDelete: onDelete), signOutMarker: marker)
+    await refused.restore()
+    #expect(try await refused.validToken() == nil)
+    let deleted = AuthSession(
+      transport: FakeTransport([]), vault: MemoryVault(tokens("b"), onDelete: onDelete),
+      signOutMarker: marker)
+    await deleted.forgetDeletedAccount()
+    #expect(seen.withLock { $0 } == [.pending, .pending])
+    #expect(marker.state == .absent)
+  }
+
+  @Test func aRefusalForAnOlderSessionKeepsTheNewerSignIn() async throws {
+    let marker = temporarySignOutMarker()
+    defer { try? marker.clear() }
+    let vault = MemoryVault(tokens("a"))
+    let gate = Gate()
+    defer { gate.open() }
+    let transport = FakeTransport([
+      .held(SignInResponse(tokens: nil), until: gate),
+      .respond(SignInResponse(tokens: tokens("b"))),
+    ])
+    let auth = AuthSession(
+      transport: transport, vault: vault, signOutMarker: marker, now: { [clock] in clock.now })
+    await auth.restore()
+    let first = Task { try? await auth.validToken() }
+    try await eventually { transport.requests.count == 1 }
+    let second = Task { try? await auth.validToken() }
+    try await Task.sleep(for: .milliseconds(10))
+    try await auth.signOut()
+    try await auth.signIn(.anonymous)
+    gate.open()
+    _ = await (first.value, second.value)
+    #expect(await auth.isSignedIn)
+    #expect(try await auth.validToken() == tokens("b").token)
+    #expect(vault.tokens == tokens("b"))
+    #expect(marker.state == .absent)
+  }
+
   private func temporarySignOutMarker() -> SignOutMarker {
     SignOutMarker(url: FileManager.default.temporaryDirectory.appending(path: UUID().uuidString))
   }
@@ -245,5 +291,8 @@ struct AuthSessionTests {
     #expect(
       SignInCredential.oauthCode(provider: "google", code: "c", verifier: "v").request
         == SignInRequest(provider: "google", params: ["code": "c"], verifier: "v"))
+    #expect(
+      SignInCredential.googleIDToken(idToken: "t", nonce: "n").request
+        == SignInRequest(provider: "google-native", params: ["idToken": "t", "nonce": "n"]))
   }
 }
