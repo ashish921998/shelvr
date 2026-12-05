@@ -69,7 +69,7 @@ private struct CityMapExport<Art: View>: View {
           .simultaneousGesture(TapGesture().onEnded { Analytics.capture("city_card_share_sheet_opened", ["place_count": pins.count, "visited_count": went.count]) })
       } else { ProgressView() }
     }.task(id: Key(pins: pins, went: went)) {
-      let renderer = ImageRenderer(content: art)
+      let renderer = ImageRenderer(content: art.fontDesign(.rounded))
       renderer.scale = 3
       image = renderer.uiImage
     }

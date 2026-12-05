@@ -114,6 +114,12 @@ struct CityTripView: View {
   @State private var loaded = false
   @State private var failed = false
   @State private var attempt = 0
+  @State private var shareToken: String?
+  @State private var shareLoaded = false
+  @State private var shareGate = SocialOperation(placement: "trip_share")
+  @State private var sharing: SharedTripLink?
+  @State private var shareFailed = false
+  @State private var shareAttempt = 0
 
   var body: some View {
     Group {
@@ -144,7 +150,36 @@ struct CityTripView: View {
             } }
           }
           if editFailed { Text(copy("tripPlanner.editFailed")) }
+          if shareFailed {
+            Section(copy("tripShare.title")) {
+              Text(copy("errors.tryAgain"))
+              Button(copy("common.retry")) { shareAttempt += 1 }
+            }
+          } else if let shareToken {
+            Section(copy("tripShare.title")) {
+              TripLinkControls(id: id, token: shareToken) { if self.shareToken == shareToken { self.shareToken = nil } }
+              if let url = backend.tripShareURL(token: shareToken) {
+                ShareLink(item: url) { Label(copy("common.share"), systemImage: "square.and.arrow.up") }
+              }
+            }
+          } else if shareLoaded {
+            Section(copy("tripShare.title")) {
+              Text(copy("tripShare.create"))
+              Button { shareGate.run { sharing = SharedTripLink(url: try await backend.shareTrip(id)) } } label: {
+                Label(copy("common.share"), systemImage: "square.and.arrow.up")
+              }.disabled(shareGate.busy)
+            }
+          }
         }.disabled(busy)
+         .task(id: shareAttempt) {
+          shareFailed = false
+          do {
+            for try await token in backend.socialQuery("tripShares:getShareToken", arguments: ["tripId": id], as: String?.self) {
+              shareToken = token
+              shareLoaded = true
+            }
+          } catch { if !Task.isCancelled { shareFailed = true } }
+        }
          .toolbar {
           Menu {
             Button(copy("tripPlanner.nameLabel")) { newName = trip.name ?? ""; renaming = true }
@@ -172,6 +207,8 @@ struct CityTripView: View {
           Button(copy("common.cancel"), role: .cancel) {}
         }
         .sheet(item: $editing) { stop in TripStopEditor(stop: stop) { undo = nil }.paletteSheet() }
+        .sheet(item: $sharing) { link in ActivitySheet(items: [link.url]) }
+        .socialOperation(shareGate, failure: copy("errors.tryAgain"), close: copy("common.close"))
         .navigationTitle(trip.name ?? copy("tripPlanner.tripTitle", ["city": trip.city]))
       } else if loaded { ContentUnavailableView(copy("tripPlanner.goneTitle"), systemImage: "suitcase") }
       else { ProgressView() }
@@ -278,4 +315,9 @@ struct CityTripView: View {
       }
     }.buttonStyle(.plain)
   }
+}
+
+private struct SharedTripLink: Identifiable {
+  let url: URL
+  var id: URL { url }
 }
