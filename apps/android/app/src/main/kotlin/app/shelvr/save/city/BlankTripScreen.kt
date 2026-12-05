@@ -106,6 +106,7 @@ fun BlankTripScreen(initialCity: String, navigator: CityNavigator) {
     var stayStage by rememberSaveable { mutableStateOf(false) }
     var cover by rememberSaveable { mutableStateOf<ByteArray?>(null) }
     var coverLoading by remember { mutableStateOf(false) }
+    var coverPick by remember { mutableIntStateOf(0) }
     var choosing by remember { mutableStateOf(false) }
     var pickingStart by remember { mutableStateOf(false) }
     var pickingEnd by remember { mutableStateOf(false) }
@@ -121,10 +122,12 @@ fun BlankTripScreen(initialCity: String, navigator: CityNavigator) {
     val valid = name.isNotBlank() && name.length <= BlankTrip.NAME_LIMIT && countries.isNotEmpty() && count in 1..BlankTrip.MAX_DAYS
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
+        val pick = ++coverPick
         coverLoading = true
         scope.launch {
             try {
                 val data = withContext(Dispatchers.IO) { coverData(context, uri) }
+                if (pick != coverPick) return@launch
                 if (data == null) message = coverFailed else {
                     cover = data
                     message = null
@@ -132,9 +135,9 @@ fun BlankTripScreen(initialCity: String, navigator: CityNavigator) {
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
-                message = coverFailed
+                if (pick == coverPick) message = coverFailed
             } finally {
-                coverLoading = false
+                if (pick == coverPick) coverLoading = false
             }
         }
     }

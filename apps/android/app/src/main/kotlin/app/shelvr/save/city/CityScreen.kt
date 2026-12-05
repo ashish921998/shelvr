@@ -74,6 +74,7 @@ fun CityScreen(city: String, navigator: CityNavigator, openOther: ((String) -> U
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val failedMessage = stringResource(R.string.city_try_again)
+    val proMessage = stringResource(R.string.city_pro_required)
     var changing by remember { mutableStateOf(false) }
     val retryLabel = stringResource(R.string.city_retry)
     val visitsFailed = visits is Loaded.Failed
@@ -93,6 +94,7 @@ fun CityScreen(city: String, navigator: CityNavigator, openOther: ((String) -> U
                     city = city,
                     pins = pins,
                     went = went,
+                    visitsKnown = marks != null,
                     canStamp = marks != null && !changing,
                     remaining = remaining,
                     empty = loaded.value.isEmpty(),
@@ -106,9 +108,9 @@ fun CityScreen(city: String, navigator: CityNavigator, openOther: ((String) -> U
                                 backend.perform(CityCalls.changeVisit(pin, next))
                             } catch (error: CancellationException) {
                                 throw error
-                            } catch (_: Exception) {
+                            } catch (error: Exception) {
                                 changing = false
-                                snackbar.showSnackbar(failedMessage)
+                                snackbar.showSnackbar(if (error.isProRequired()) proMessage else failedMessage)
                             } finally {
                                 changing = false
                             }
@@ -125,6 +127,7 @@ private fun CityContent(
     city: String,
     pins: List<CityPlace>,
     went: Set<CityPlace>,
+    visitsKnown: Boolean,
     canStamp: Boolean,
     remaining: List<CitySave>,
     empty: Boolean,
@@ -157,7 +160,7 @@ private fun CityContent(
                     }
                 }
             }
-            item("progress") { Progress(went.size, pins.size) }
+            if (visitsKnown) item("progress") { Progress(went.size, pins.size) }
             item("votes") { CityVotesSection(city, pins) }
             item("actions") {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
