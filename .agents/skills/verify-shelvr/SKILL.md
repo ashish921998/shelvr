@@ -1,9 +1,56 @@
 ---
 name: verify-shelvr
-description: Launch, check, drive, and prove the Shelvr iOS app (apps/native development build on the iOS simulator) with the e2e suite in tools/e2e. Use before claiming a change to saving a link, Home's cities, or the paywall works on a device, when asked to verify or screenshot the app, or to bug bash it.
+description: Verify Shelvr on an iOS simulator. Use for SwiftUI (apps/ios, Shelvr Preview) or Expo (apps/native, tools/e2e) when building, launching, testing a flow, capturing UI evidence, or running a bug bash.
 ---
 
 # Verify Shelvr
+
+## Select an iOS simulator
+
+Follow the [local simulator policy](../../../docs/architecture/local-qa.md#local-simulator-defaults)
+for both apps. Read `tools/e2e/.env.local` when present and use this order:
+
+1. Use the simulator the user explicitly requested.
+2. For final QA, select `E2E_QA_DEVICE` explicitly.
+3. For routine development and agent testing, use `E2E_DEVICE` when configured.
+
+List devices through Argent before building or launching. If an explicit target
+or the final-QA simulator is unavailable, report it and resolve the target before
+proceeding. If the development default is unset, missing, or busy, report that
+and name an available development simulator. Keep the final-QA simulator stock
+and exclude it from development fallbacks. Use one simulator at a time and leave
+devices in use by other sessions alone. Set `simulator_udid` to the chosen
+simulator's UDID and use it for the entire check.
+
+## SwiftUI app (`apps/ios`)
+
+1. Boot the selected simulator through Argent if it is shut down.
+2. Prepare the Debug settings as described in the
+   [iOS README](../../../apps/ios/README.md#development). From `apps/ios`, set
+   `swift_derived_data` to a worktree-specific build directory, then build and
+   install:
+
+   ```sh
+   xcodebuild -project Shelvr.xcodeproj -scheme Shelvr -configuration Debug \
+     -destination "platform=iOS Simulator,id=$simulator_udid" \
+     -derivedDataPath "$swift_derived_data" build &&
+   xcrun simctl install "$simulator_udid" \
+     "$swift_derived_data/Build/Products/Debug-iphonesimulator/Shelvr.app"
+   ```
+
+3. Launch Shelvr Preview (`app.shelvr.save.preview`) through Argent. If Argent
+   cannot initialize its launch helper, run
+   `xcrun simctl launch "$simulator_udid" app.shelvr.save.preview`, then
+   use Argent to inspect and drive the app. Use Debug anonymous sign-in on the
+   development backend if the flow needs an account.
+   Confirm the starting screen and any required data, perform the user action,
+   then verify the expected result in the app. Save a screenshot or recording
+   of that result. For brief states, such as a loading skeleton, start recording
+   before the action or hold the state in a local Debug build. Compare captures
+   using the same app variant, screen and data state. Report build and UI results
+   separately.
+
+## Expo app (`apps/native`)
 
 Read the e2e guide first (`pnpm exec e2e guide` from `tools/e2e`, topics with
 `pnpm exec e2e guide <topic>`). This skill only says what is true of Shelvr.
@@ -14,7 +61,7 @@ dev client, building it) is in
 [docs/architecture/local-qa.md](../../../docs/architecture/local-qa.md); read
 it rather than guessing.
 
-## Launch
+### Launch
 
 The target's `app.command` starts its own Metro
 (`expo start --dev-client --port 8091` in `apps/native`), waits for
@@ -23,14 +70,9 @@ The target's `app.command` starts its own Metro
 `app.shelvr.save.dev`, opened with `--initialUrl` pointing at that Metro, so
 nothing is started by hand. Before a run:
 
-- **Device policy.** Read `tools/e2e/.env.local` when present. Its `E2E_DEVICE`
-  is the local development and agent-testing default; the config loads it
-  outside CI without overriding an explicit environment variable. Final QA
-  uses `E2E_DEVICE=<E2E_QA_DEVICE from that file>` explicitly and keeps that
-  device stock. Never apply SimSlim to the final-QA device. An explicit user
-  device request wins. Do not silently fall back when the default is missing.
-  List devices through Argent first and use one simulator at a time; leave
-  devices and Metro servers owned by other projects or sessions alone.
+- **Device.** Pass `E2E_DEVICE="$simulator_udid"` to each local runner command
+  that uses the simulator, or set it in the MCP server environment for a live
+  session. Leave Metro servers started by other sessions alone.
 - **Port.** 8091 by default; `E2E_METRO_PORT` moves it. A Metro already on the
   port makes the run fail to start its own.
 - **Env.** `apps/native/.env.local` and `apps/backend/.env.local` copied from the main checkout (a checkout
@@ -56,12 +98,15 @@ nothing is started by hand. Before a run:
   `tests/onboarding.e2e.ts` does not start on the seeded Home: it launches
   with `-E2EFreshInstall YES` and starts from "Get started".
 
-## Doctor
+### Doctor
 
 ```bash
-pnpm exec e2e list                          # loads the config, starts nothing; exit 0, one line per test file
-pnpm exec e2e run tests/home-cities.e2e.ts  # Metro up, app opens, dev sign-in, fixture reset, Home's Cities row lists a Lisbon city card; exit 0
+pnpm exec e2e list
+E2E_DEVICE="$simulator_udid" pnpm exec e2e run tests/home-cities.e2e.ts
 ```
+
+`list` loads the config and lists the tests without starting the app. The test
+starts Metro, signs in, resets fixtures, and verifies that Home shows Lisbon.
 
 `list` failing is the config or a dependency (`pnpm install` from the
 worktree root). `run` failing in the `beforeEach` before Profile appears is the
@@ -80,7 +125,7 @@ is its own step in `.e2e/report.json`, so count them there: more than one tap
 on one of those controls in a test means a tap was lost. A flow that still
 fails is a failure to explain, not a flake to rerun away.
 
-## Drive
+### Drive
 
 Scripted, the normal lane: each core feature has a test under `tests/`
 (see [features/](features/README.md)). Write new ones the same way:
@@ -101,7 +146,7 @@ gets `open_app`, `swipe`, and `alert` from `mobileTools`; there are no
 credentials or secrets, sign-in is the dev button. A live session starts the
 same Metro on 8091, so never run one beside a test run.
 
-## Evidence
+### Evidence
 
 Every run writes `.e2e/report.json`; a failed test gets its trace under
 `.e2e/artifacts/`; `--trace on` adds one for passing tests, `--video on` records
@@ -120,7 +165,7 @@ action and the state after it. Side effects live in the dev Convex deployment
 a saved link shows under its city or under Without a place. Nothing
 is mocked; link reads and titles go through the real backend and model.
 
-## Bug bash
+### Bug bash
 
 Not set up yet; this skill was generated without one, so the bug bash is
 unproven. The charters are in [features/](features/README.md), one block per
@@ -133,7 +178,7 @@ ignored. Only one explorer at a time: there is one simulator and one Metro
 port. A finding is a bug once `tests/bugbash/<slug>.e2e.ts` fails with
 `ASSERTION_FAILED` on the assertion that encodes it.
 
-## Cleanup
+### Cleanup
 
 The runner stops the Metro it started; `close_session` stops the one a
 session started. A simulator you booted, shut down with
@@ -143,6 +188,6 @@ reset by the next run, so there is nothing to undo there. Keep `.e2e/proof/`
 and `.e2e/report.json` until the result is reported, then delete the
 screenshots and videos under `.e2e/`.
 
-## Helpers
+### Helpers
 
 None. The e2e CLI is the helper.
