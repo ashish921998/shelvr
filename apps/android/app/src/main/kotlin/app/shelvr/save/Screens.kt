@@ -25,6 +25,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -41,12 +42,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.shelvr.kit.Backend
+import app.shelvr.save.shell.ShellViewModel
+import app.shelvr.save.shell.SignedInShell
 import dev.convex.android.WebSocketState
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun ShelvrRoot(session: SessionViewModel, openBrowser: (String) -> Boolean) {
+fun ShelvrRoot(session: SessionViewModel, shell: ShellViewModel, openBrowser: (String) -> Boolean) {
     val state by session.state.collectAsStateWithLifecycle()
+    LaunchedEffect(state) { if (state == Backend.State.SignedOut) shell.signedOut() }
     Surface(
         modifier = Modifier.fillMaxSize().semantics { testTagsAsResourceId = true },
         color = MaterialTheme.colorScheme.background,
@@ -55,7 +59,7 @@ fun ShelvrRoot(session: SessionViewModel, openBrowser: (String) -> Boolean) {
             when (current) {
                 Backend.State.Starting -> Starting()
                 Backend.State.SignedOut -> SignInScreen(session, openBrowser)
-                is Backend.State.SignedIn -> SignedInScreen(session, current.userId)
+                is Backend.State.SignedIn -> SignedInShell(session, shell, current.userId)
                 Backend.State.Offline -> Offline()
             }
         }
@@ -162,7 +166,7 @@ private fun SignInScreen(session: SessionViewModel, openBrowser: (String) -> Boo
 }
 
 @Composable
-private fun SignedInScreen(session: SessionViewModel, userId: String) {
+fun SignedInScreen(session: SessionViewModel, userId: String) {
     val live by session.liveAccount.collectAsStateWithLifecycle()
     val connection by session.connection.collectAsStateWithLifecycle()
     val busy by session.busy.collectAsStateWithLifecycle()

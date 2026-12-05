@@ -9,9 +9,13 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.net.toUri
+import app.shelvr.kit.links.AppLink
+import app.shelvr.kit.links.PushNotificationOpen
+import app.shelvr.save.shell.ShellViewModel
 
 class MainActivity : ComponentActivity() {
     private val session: SessionViewModel by viewModels()
+    private val shell: ShellViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -19,7 +23,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) consume(intent)
         setContent {
             ShelvrTheme {
-                ShelvrRoot(session, openBrowser = ::openBrowser)
+                ShelvrRoot(session, shell, openBrowser = ::openBrowser)
             }
         }
     }
@@ -35,8 +39,19 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun consume(intent: Intent?) {
-        val link = intent?.takeIf { it.action == Intent.ACTION_VIEW }?.dataString ?: return
-        if (session.handleLink(link)) setIntent(Intent(this, MainActivity::class.java))
+        if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        val link = intent.takeIf { it.action == Intent.ACTION_VIEW }?.dataString
+        val handled = when {
+            link != null -> session.handleLink(link) || AppLink.parse(link)?.also(shell::receive) != null
+            else -> pushOpen(intent)?.also { shell.receive(it.link) } != null
+        }
+        if (handled) setIntent(Intent(this, MainActivity::class.java))
+    }
+
+    private fun pushOpen(intent: Intent): PushNotificationOpen? {
+        val extras = intent.extras ?: return null
+        if (!extras.containsKey("url") && !extras.containsKey("body")) return null
+        return PushNotificationOpen.from(extras.keySet().associateWith { extras.getString(it) })
     }
 
     private fun openBrowser(url: String): Boolean = try {
