@@ -26,6 +26,9 @@ vi.mock("@/components/onboarding/reel-video", () => ({
   ReelVideo: vi.fn(() => null),
 }));
 vi.mock("expo-image", () => ({ Image: vi.fn(() => null) }));
+vi.mock("@/lib/e2e-still-motion", () => ({
+  isMotionStilledForE2E: () => false,
+}));
 vi.mock("@/components/symbol", () => ({ AppSymbolIcon: vi.fn(() => null) }));
 vi.mock("react-native", () => ({
   View: vi.fn(
