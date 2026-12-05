@@ -15,6 +15,9 @@ androidxTestRunner = "1.7.0"
 uiautomator = "2.4.1"
 animalsniffer = "2.0.1"
 gummyBears = "0.16.0"
+firebaseBom = "35.2.0"
+fragment = "1.9.1"
+work = "2.12.0"
 
 [libraries]
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
@@ -38,6 +41,10 @@ androidx-test-junit = { module = "androidx.test.ext:junit", version.ref = "andro
 androidx-test-runner = { module = "androidx.test:runner", version.ref = "androidxTestRunner" }
 uiautomator = { module = "androidx.test.uiautomator:uiautomator", version.ref = "uiautomator" }
 gummy-bears-api26 = { module = "com.toasttab.android:gummy-bears-api-26", version.ref = "gummyBears" }
+firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebaseBom" }
+firebase-messaging = { module = "com.google.firebase:firebase-messaging" }
+fragment = { module = "androidx.fragment:fragment", version.ref = "fragment" }
+work-runtime = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

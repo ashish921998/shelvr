@@ -11,6 +11,31 @@ val debugKeystore: File? =
     setting("SHELVR_DEBUG_KEYSTORE").ifEmpty { null }?.let(::file)
         ?: File(System.getProperty("user.home"), ".config/shelvr/android-debug.keystore").takeIf { it.isFile }
 
+val googleServices: String? = setting("GOOGLE_SERVICES_JSON").ifEmpty { null }?.let { path ->
+    file(path).takeIf { it.isFile }?.readText() ?: error("GOOGLE_SERVICES_JSON is not a file: $path")
+} ?: file("google-services.json").takeIf { it.isFile }?.readText()
+
+fun firebaseFields(packageName: String): Map<String, String> {
+    val root = googleServices?.let { groovy.json.JsonSlurper().parseText(it) as Map<*, *> } ?: return emptyMap()
+    val project = root["project_info"] as Map<*, *>
+    val client = (root["client"] as List<*>).map { it as Map<*, *> }.firstOrNull {
+        ((it["client_info"] as? Map<*, *>)?.get("android_client_info") as? Map<*, *>)?.get("package_name") == packageName
+    } ?: return emptyMap()
+    return mapOf(
+        "FIREBASE_APP_ID" to (client["client_info"] as Map<*, *>)["mobilesdk_app_id"].toString(),
+        "FIREBASE_API_KEY" to ((client["api_key"] as List<*>).first() as Map<*, *>)["current_key"].toString(),
+        "FIREBASE_PROJECT_ID" to project["project_id"].toString(),
+        "FIREBASE_SENDER_ID" to project["project_number"].toString(),
+    )
+}
+
+fun com.android.build.api.dsl.ApplicationBuildType.firebase(packageName: String) {
+    val fields = firebaseFields(packageName)
+    for (name in listOf("FIREBASE_APP_ID", "FIREBASE_API_KEY", "FIREBASE_PROJECT_ID", "FIREBASE_SENDER_ID")) {
+        buildConfigField("String", name, "\"${fields[name].orEmpty()}\"")
+    }
+}
+
 android {
     namespace = "app.shelvr.save"
     compileSdk {
@@ -46,6 +71,7 @@ android {
             buildConfigField("String", "CONVEX_URL", "\"https://amicable-antelope-639.convex.cloud\"")
             manifestPlaceholders["oauthScheme"] = "shelvr-preview"
             resValue("string", "app_name", "Shelvr Preview")
+            firebase("app.shelvr.save.preview")
         }
         release {
             isMinifyEnabled = true
@@ -55,6 +81,7 @@ android {
             manifestPlaceholders["oauthScheme"] = "shelvr"
             manifestPlaceholders["mapsApiKey"] = setting("GOOGLE_MAPS_API_KEY")
             resValue("string", "app_name", "Shelvr")
+            firebase("app.shelvr.save")
         }
     }
 
@@ -91,6 +118,10 @@ dependencies {
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.lifecycle.process)
     implementation(libs.browser)
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.messaging)
+    implementation(libs.fragment)
+    implementation(libs.work.runtime)
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)

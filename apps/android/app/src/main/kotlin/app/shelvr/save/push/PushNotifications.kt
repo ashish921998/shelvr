@@ -1,0 +1,81 @@
+package app.shelvr.save.push
+
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import app.shelvr.kit.push.ExpoPushMessage
+import app.shelvr.kit.push.PushChannel
+import app.shelvr.save.MainActivity
+import app.shelvr.save.R
+
+object PushNotifications {
+    const val TAG = "shelvr-remote"
+    const val EXTRA_URL = "app.shelvr.save.push.URL"
+
+    fun ensureChannels(context: Context) {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        val channels = PushChannel.entries.map { channel ->
+            val importance = if (channel == PushChannel.FALLBACK) {
+                NotificationManager.IMPORTANCE_HIGH
+            } else {
+                NotificationManager.IMPORTANCE_DEFAULT
+            }
+            NotificationChannel(channel.id, context.getString(name(channel)), importance).apply {
+                if (channel.vibrates) {
+                    enableVibration(true)
+                    if (channel != PushChannel.FALLBACK) vibrationPattern = PushChannel.VIBRATION
+                }
+            }
+        }
+        manager.createNotificationChannels(channels)
+    }
+
+    fun show(context: Context, message: ExpoPushMessage, id: String): Int? {
+        val manager = NotificationManagerCompat.from(context)
+        if (!manager.areNotificationsEnabled()) return null
+        val open = Intent(context, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            .putExtra(EXTRA_URL, message.url)
+        val tag = message.tag ?: id
+        val content = PendingIntent.getActivity(
+            context,
+            tag.hashCode(),
+            open,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val notification = NotificationCompat.Builder(context, message.channel.id)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(message.title)
+            .setContentText(message.text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(message.text))
+            .setAutoCancel(true)
+            .setContentIntent(content)
+            .build()
+        return try {
+            manager.notify(TAG, tag.hashCode(), notification)
+            tag.hashCode()
+        } catch (_: SecurityException) {
+            null
+        }
+    }
+
+    fun cancel(context: Context, id: Int) {
+        NotificationManagerCompat.from(context).cancel(TAG, id)
+    }
+
+    fun clearRemote(context: Context) {
+        NotificationManagerCompat.from(context).cancelAll()
+    }
+
+    private fun name(channel: PushChannel): Int = when (channel) {
+        PushChannel.WEEKLY_SHELF -> R.string.channel_weekly_shelf
+        PushChannel.SAVE_REMINDERS -> R.string.channel_save_reminders
+        PushChannel.PLAN_VOTES -> R.string.channel_plan_votes
+        PushChannel.TRIAL_REMINDER -> R.string.channel_trial_reminder
+        PushChannel.FALLBACK -> R.string.channel_fallback
+    }
+}
