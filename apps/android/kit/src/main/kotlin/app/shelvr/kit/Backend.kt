@@ -9,6 +9,7 @@ import app.shelvr.kit.auth.SignInCredential
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -113,19 +114,30 @@ class Backend(
 
     private suspend fun disconnect() {
         try {
-            connection.logout()
+            logOutConnection()
         } finally {
             _state.value = State.SignedOut
             signingOut = null
         }
     }
 
+    private suspend fun logOutConnection() {
+        try {
+            connection.logout()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+        }
+    }
+
     private suspend fun connect() {
-        _state.value = connection.login()
+        val account = connection.login()
             .mapCatching { token -> AuthTokens.ownerId(token) ?: error("The token names no account") }
-            .fold(
-                onSuccess = { if (session.isSignedIn) State.SignedIn(it) else State.SignedOut },
-                onFailure = { if (session.isSignedIn) State.Offline else State.SignedOut },
-            )
+        if (!session.isSignedIn) {
+            if (account.isSuccess) withContext(NonCancellable) { logOutConnection() }
+            _state.value = State.SignedOut
+            return
+        }
+        _state.value = account.fold(onSuccess = { State.SignedIn(it) }, onFailure = { State.Offline })
     }
 }

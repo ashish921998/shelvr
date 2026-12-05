@@ -24,6 +24,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.fail
 import org.junit.Test
@@ -193,13 +194,15 @@ class BackendTest {
 
     @Test
     fun aFailedDisconnectStillEndsSignedOut() = runTest {
-        val (backend, connection) = backend(FakeTransport(respond(tokens("a"))))
+        val transport = FakeTransport(respond(tokens("a")))
+        val (backend, connection) = backend(transport)
         backend.start()
         backend.signIn(SignInCredential.Anonymous)
         connection.failLogout = true
-        runCatching { backend.signOut() }
+        backend.signOut()
         assertEquals(Backend.State.SignedOut, backend.state.value)
         assertNull(vault.tokens)
+        assertEquals(listOf(tokens("a").token), transport.signOuts)
     }
 
     @Test
@@ -298,6 +301,7 @@ class BackendTest {
         gate.complete(Unit)
         runCurrent()
         assertEquals(Backend.State.SignedOut, backend.state.value)
+        assertFalse(connection.authenticated.value)
     }
 
     @Test

@@ -82,4 +82,12 @@ class ConvexHttpAuthTransportTest {
             runBlocking { transport.signIn(SignInRequest(provider = "anonymous")) }
         }
     }
+
+    @Test
+    fun aSuccessWhoseValueIsNotASignInReplyThrows() {
+        reply = """{"status":"success","value":{"tokens":"not an object"}}"""
+        assertThrows(ConvexCallException.BadResponse::class.java) {
+            runBlocking { transport.signIn(SignInRequest(provider = "anonymous")) }
+        }
+    }
 }
