@@ -11,8 +11,10 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.withStarted
 import app.shelvr.kit.Backend
 import app.shelvr.save.ShelvrApplication
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 object NotificationPermission {
     private const val PREFERENCES = "shelvr-push"
@@ -20,7 +22,6 @@ object NotificationPermission {
 
     fun askWhenSignedIn(activity: ComponentActivity) {
         val app = activity.application as ShelvrApplication
-        val preferences = activity.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
         val request = activity.registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             if (granted) app.push.retryEnrollment() else app.push.refresh()
         }
@@ -28,11 +29,13 @@ object NotificationPermission {
         val permission = Manifest.permission.POST_NOTIFICATIONS
         activity.lifecycleScope.launch {
             app.backend.state.first { it is Backend.State.SignedIn }
+            val preferences = withContext(Dispatchers.IO) {
+                app.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).takeUnless { it.getBoolean(ASKED, false) }
+            } ?: return@launch
             val needed = activity.withStarted {
-                !preferences.getBoolean(ASKED, false) &&
-                    ContextCompat.checkSelfPermission(activity, permission) != PackageManager.PERMISSION_GRANTED
+                ContextCompat.checkSelfPermission(activity, permission) != PackageManager.PERMISSION_GRANTED
             }
-            if (needed && preferences.edit().putBoolean(ASKED, true).commit()) {
+            if (needed && withContext(Dispatchers.IO) { preferences.edit().putBoolean(ASKED, true).commit() }) {
                 request.launch(permission)
             }
         }
