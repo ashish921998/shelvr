@@ -1,4 +1,4 @@
-import { v } from "convex/values";
+import { v, type Infer } from "convex/values";
 import { z } from "zod";
 import {
   internalAction,
@@ -136,15 +136,18 @@ async function liveRecipients(
   ctx: MutationCtx,
   userId: string,
   stored: Recipient[] | undefined,
-): Promise<Recipient[]> {
+): Promise<{ recipients: Recipient[]; registrations: Registration[] }> {
   const devices = await ctx.db
     .query("notificationDevices")
     .withIndex("by_user_and_enabled", (q) =>
       q.eq("userId", userId).eq("enabled", true),
     )
     .take(MAX_DEVICES_PER_NOTIFICATION);
+  const registrations = devices.flatMap(({ token, registrationId }) =>
+    registrationId === undefined ? [] : [{ token, registrationId }],
+  );
   const tokens = new Set(devices.map((device) => device.token));
-  return (
+  const recipients = (
     stored ??
     devices.map((device) => ({
       token: device.token,
@@ -165,7 +168,15 @@ async function liveRecipients(
     )?.locale;
     return locale === undefined ? recipient : { ...recipient, locale };
   });
+  return { recipients, registrations };
 }
+
+const registrationValidator = v.object({
+  token: v.string(),
+  registrationId: v.string(),
+});
+
+type Registration = Infer<typeof registrationValidator>;
 
 async function releaseUnregistered(
   ctx: MutationCtx,
@@ -281,6 +292,7 @@ export const claim = internalMutation({
     v.object({
       attempt: v.number(),
       recipients: v.array(recipientValidator),
+      registrations: v.array(registrationValidator),
       itemCount: v.number(),
       featuredTitle: v.optional(v.string()),
       olderIncluded: v.boolean(),
@@ -328,7 +340,7 @@ export const claim = internalMutation({
       await close("retry_limit_reached");
       return null;
     }
-    const recipients = await liveRecipients(
+    const { recipients, registrations } = await liveRecipients(
       ctx,
       digest.userId,
       digest.deliveryRecipients,
@@ -359,7 +371,14 @@ export const claim = internalMutation({
       deliveryRecipients: recipients,
       deliveryNextAttemptAt: now + LEASE_MS,
     });
-    return { attempt, recipients, itemCount, featuredTitle, olderIncluded };
+    return {
+      attempt,
+      recipients,
+      registrations,
+      itemCount,
+      featuredTitle,
+      olderIncluded,
+    };
   },
 });
 
@@ -426,8 +445,11 @@ async function post(path: string, body: unknown): Promise<unknown> {
 
 async function exchange(
   initial: Recipient[],
+  registrations: Registration[],
   collapseId: string,
-  message: (recipient: Recipient) => Record<string, unknown>,
+  message: (
+    recipient: Recipient,
+  ) => { data: Record<string, unknown> } & Record<string, unknown>,
 ): Promise<Recipient[]> {
   let recipients = initial;
   const awaiting = recipients.filter(
@@ -474,12 +496,22 @@ async function exchange(
       const response = z.object({ data: z.array(resultSchema) }).parse(
         await post(
           "send",
-          pending.map((recipient) => ({
-            to: recipient.token,
-            collapseId,
-            tag: collapseId,
-            ...message(recipient),
-          })),
+          pending.map((recipient) => {
+            const { data, ...fields } = message(recipient);
+            const registrationId = registrations.find(
+              (registration) => registration.token === recipient.token,
+            )?.registrationId;
+            return {
+              to: recipient.token,
+              collapseId,
+              tag: collapseId,
+              ...fields,
+              data:
+                registrationId === undefined
+                  ? data
+                  : { ...data, registrationId },
+            };
+          }),
         ),
       );
       if (response.data.length !== pending.length)
@@ -522,6 +554,7 @@ export const send = internalAction({
     if (!delivery) return null;
     const recipients = await exchange(
       delivery.recipients,
+      delivery.registrations,
       digestId,
       (recipient) => ({
         ...digestCopy(
@@ -555,6 +588,7 @@ export const claimReminder = internalMutation({
     v.object({
       attempt: v.number(),
       recipients: v.array(recipientValidator),
+      registrations: v.array(registrationValidator),
       kind: v.union(v.literal("read"), v.literal("cook"), v.literal("visit")),
       itemId: v.id("items"),
       subject: v.string(),
@@ -633,9 +667,13 @@ export const claimReminder = internalMutation({
       )
       .unique();
     const opened = openedTooRecently(reminder.kind, read?.lastOpenedAt, now);
-    const recipients = (
-      await liveRecipients(ctx, reminder.userId, reminder.deliveryRecipients)
-    ).map(
+    const live = await liveRecipients(
+      ctx,
+      reminder.userId,
+      reminder.deliveryRecipients,
+    );
+    const registrations = live.registrations;
+    const recipients = live.recipients.map(
       (recipient): Recipient =>
         opened && recipient.state === "pending"
           ? {
@@ -659,6 +697,7 @@ export const claimReminder = internalMutation({
     return {
       attempt,
       recipients,
+      registrations,
       kind: reminder.kind,
       itemId: reminder.itemId,
       subject,
@@ -722,6 +761,7 @@ export const sendReminder = internalAction({
     if (!delivery) return null;
     const recipients = await exchange(
       delivery.recipients,
+      delivery.registrations,
       reminderId,
       (recipient) => ({
         ...reminderCopy(recipient.locale, delivery.kind, delivery.subject),
@@ -750,6 +790,7 @@ export const claimTripEve = internalMutation({
     v.object({
       attempt: v.number(),
       recipients: v.array(recipientValidator),
+      registrations: v.array(registrationValidator),
       tripId: v.id("tripPlans"),
       city: v.string(),
       count: v.number(),
@@ -811,7 +852,7 @@ export const claimTripEve = internalMutation({
       );
       return null;
     }
-    const recipients = await liveRecipients(
+    const { recipients, registrations } = await liveRecipients(
       ctx,
       reminder.userId,
       reminder.deliveryRecipients,
@@ -826,7 +867,14 @@ export const claimTripEve = internalMutation({
       deliveryRecipients: recipients,
       deliveryNextAttemptAt: now + LEASE_MS,
     });
-    return { attempt, recipients, tripId: trip._id, city: trip.city, count };
+    return {
+      attempt,
+      recipients,
+      registrations,
+      tripId: trip._id,
+      city: trip.city,
+      count,
+    };
   },
 });
 
@@ -887,6 +935,7 @@ export const sendTripEve = internalAction({
     if (!delivery) return null;
     const recipients = await exchange(
       delivery.recipients,
+      delivery.registrations,
       reminderId,
       (recipient) => ({
         ...tripEveCopy(recipient.locale, delivery.city, delivery.count),
@@ -916,6 +965,7 @@ export const claimPlanVote = internalMutation({
     v.object({
       attempt: v.number(),
       recipients: v.array(recipientValidator),
+      registrations: v.array(registrationValidator),
       city: v.string(),
       subject: v.object({
         name: v.optional(v.string()),
@@ -997,7 +1047,7 @@ export const claimPlanVote = internalMutation({
       await fail(reason ?? "superseded");
       return null;
     }
-    const recipients = await liveRecipients(
+    const { recipients, registrations } = await liveRecipients(
       ctx,
       share.userId,
       notice.deliveryRecipients,
@@ -1015,6 +1065,7 @@ export const claimPlanVote = internalMutation({
     return {
       attempt,
       recipients,
+      registrations,
       city: share.city,
       subject,
       voters: votes.length,
@@ -1083,6 +1134,7 @@ export const sendPlanVote = internalAction({
     if (!delivery) return null;
     const recipients = await exchange(
       delivery.recipients,
+      delivery.registrations,
       noticeId,
       (recipient) => ({
         ...planVoteCopy(recipient.locale, delivery.city, delivery.subject),
