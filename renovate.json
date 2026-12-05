@@ -8,6 +8,10 @@
     {
       "matchDepTypes": ["devDependencies"],
       "automerge": true
+    },
+    {
+      "matchFileNames": ["apps/android/**"],
+      "automerge": false
     }
   ],
   "extends": ["config:best-practices"]
