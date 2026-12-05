@@ -33,9 +33,13 @@ sealed interface CityRoute {
                 "city" -> link.path.getOrNull(1)?.let(::City)
                 "cities" -> Cities
                 "city-card" -> city.takeIf { it.isNotEmpty() }?.let(::Card)
-                "go-out" -> GoOut(city, listId)
-                "date-plan" -> DatePlan(city, listId)
-                "new-trip" -> if (link.value("mode") == "generate" || listId != null) NewTrip(city, listId) else BlankTrip(city)
+                "go-out" -> if (city.isEmpty()) Cities else GoOut(city, listId)
+                "date-plan" -> if (city.isEmpty()) Cities else DatePlan(city, listId)
+                "new-trip" -> when {
+                    link.value("mode") != "generate" && listId == null -> BlankTrip(city)
+                    city.isEmpty() -> Cities
+                    else -> NewTrip(city, listId)
+                }
                 "trip-plan" -> link.path.getOrNull(1)?.let { Trip(it) }
                 "add-trip-stop" -> link.value("tripId")?.takeIf { it.isNotEmpty() }?.let { AddStop(it, TripEdit.day(link.value("day")?.toIntOrNull() ?: 1, Int.MAX_VALUE)) }
                 else -> null

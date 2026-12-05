@@ -251,7 +251,7 @@ private fun CityMap(pins: List<CityPlace>, went: Set<CityPlace>, selected: CityP
     var loaded by remember { mutableStateOf(false) }
     LaunchedEffect(loaded, pins) {
         if (!loaded) return@LaunchedEffect
-        val framed = framed(pins)
+        val framed = pins.distinctBy { it.lat to it.lng }
         if (framed.size == 1) {
             camera.move(CameraUpdateFactory.newLatLngZoom(LatLng(framed[0].lat, framed[0].lng), 14f))
         } else {
@@ -283,15 +283,6 @@ private fun CityMap(pins: List<CityPlace>, went: Set<CityPlace>, selected: CityP
 
 private fun visitedMarker() = com.google.android.gms.maps.model.BitmapDescriptorFactory
     .defaultMarker(com.google.android.gms.maps.model.BitmapDescriptorFactory.HUE_ORANGE)
-
-private fun framed(pins: List<CityPlace>): List<CityPlace> {
-    if (pins.size < 3) return pins
-    val lat = pins.map { it.lat }.sorted()[pins.size / 2]
-    val lng = pins.map { it.lng }.sorted()[pins.size / 2]
-    val distances = pins.map { CityPlace.km(it.lat, it.lng, lat, lng) }
-    val reach = maxOf(10.0, distances.sorted()[distances.size / 2] * 3)
-    return pins.filterIndexed { index, _ -> distances[index] <= reach }
-}
 
 @Composable
 fun CitiesScreen(navigator: CityNavigator) {

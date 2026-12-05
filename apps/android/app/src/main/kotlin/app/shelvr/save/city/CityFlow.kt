@@ -31,6 +31,7 @@ import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.shelvr.kit.city.EntryStack
 import app.shelvr.kit.city.PlanLink
+import java.math.BigDecimal
 import java.util.UUID
 import kotlinx.serialization.json.Json
 
@@ -138,11 +139,12 @@ private fun CityDestination(route: CityRoute, navigator: CityNavigator, openOthe
 }
 
 fun openInMaps(context: Context, name: String, lat: Double, lng: Double) {
-    val uri = "geo:$lat,$lng?q=$lat,$lng(${PlanLink.encode(name)})".toUri()
+    val point = "${BigDecimal.valueOf(lat).toPlainString()},${BigDecimal.valueOf(lng).toPlainString()}"
+    val uri = "geo:$point?q=$point(${PlanLink.encode(name)})".toUri()
     try {
         context.startActivity(Intent(Intent.ACTION_VIEW, uri))
     } catch (_: ActivityNotFoundException) {
-        context.startActivity(Intent(Intent.ACTION_VIEW, "https://www.google.com/maps/search/?api=1&query=$lat,$lng".toUri()))
+        context.startActivity(Intent(Intent.ACTION_VIEW, "https://www.google.com/maps/search/?api=1&query=$point".toUri()))
     }
 }
 

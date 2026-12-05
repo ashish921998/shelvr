@@ -143,7 +143,7 @@ private fun AskSheet(city: String, pins: List<CityPlace>, open: CityVotes?, dism
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
             )
             LazyColumn(Modifier.weight(1f, fill = false)) {
-                items(pins, key = { it.itemId + "\n" + it.name + it.lat + it.lng }) { pin ->
+                items(pins, key = { listOf(it.itemId, it.name, it.lat, it.lng).joinToString("\n") }) { pin ->
                     val on = pin in selection
                     val allowed = on || selection.size < CityVotes.ASK_LIMIT
                     ListItem(
@@ -152,6 +152,7 @@ private fun AskSheet(city: String, pins: List<CityPlace>, open: CityVotes?, dism
                         modifier = Modifier.toggleable(on, enabled = allowed && !busy, role = Role.Checkbox) { next ->
                             selection = if (next) selection + pin else selection - pin
                             share = null
+                            message = null
                         },
                     ) { Text(pin.name) }
                 }

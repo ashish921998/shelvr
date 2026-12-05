@@ -273,7 +273,7 @@ private fun StayStage(
     LaunchedEffect(city) {
         if (city.isEmpty()) return@LaunchedEffect
         try {
-            val saves = backend.watch<List<CitySave>>(CityCalls.citySaves(city)).first { it !is Loaded.Loading }.value ?: return@LaunchedEffect
+            val saves = backend.watch<List<CitySave>>(CityCalls.citySaves(city)).first { it !is Loaded.Loading }.value.orEmpty()
             val points = CityPlace.pins(saves)
             if (points.isNotEmpty()) {
                 savedCenter = LatLng(points.sumOf { it.lat } / points.size, points.sumOf { it.lng } / points.size)
