@@ -156,8 +156,8 @@ fun BlankTripScreen(initialCity: String, navigator: CityNavigator) {
         creation.start { backend.mutate<String>(call) }
     }
     val title = stringResource(if (stayStage) R.string.trip_stay else R.string.trip_setup_title)
-    BackHandler(enabled = stayStage) { stayStage = false }
-    CityScaffold(title, { if (stayStage) stayStage = false else navigator.back() }) { padding ->
+    BackHandler(enabled = stayStage || busy) { if (!busy) stayStage = false }
+    CityScaffold(title, { if (!busy) { if (stayStage) stayStage = false else navigator.back() } }) { padding ->
         if (stayStage) {
             StayStage(city.trim(), countries, busy, message, padding, ::submit)
             return@CityScaffold
