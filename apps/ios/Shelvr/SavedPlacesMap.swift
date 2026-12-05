@@ -90,6 +90,7 @@ struct SavedPlacesMap: View {
         }
       }
       .onChange(of: viewport?.city(among: personalPlaces), initial: true) { _, city in cityInView = city }
+      .onChange(of: showsPanel(scene, selected: selected)) { _, shown in if !shown { panelExpanded = false } }
       .onChange(of: location.latestFix?.id) {
         if let fix = location.latestFix { moveCamera(.locate(fix.coordinate)) }
       }
@@ -112,7 +113,7 @@ struct SavedPlacesMap: View {
       .sheet(item: $pinSheet) { destination in
         switch destination {
         case .cluster(let places):
-          PaletteList { ForEach(places) { place in Button(place.name) { selectPlace(place) } } }
+          PaletteList { ForEach(places) { place in Button(place.name) { openPlace(place) } } }
             .presentationDetents([.medium, .large])
             .paletteSheet()
         case .place(let place):
@@ -154,14 +155,23 @@ struct SavedPlacesMap: View {
     cancelCameraRequests()
     pinSheet = nil
     panelExpanded = false
+    captureOpened(place)
     selectedLabelID = place.id
   }
 
   private func openPlace(_ place: MapPlace) {
     guard backend.userID != nil else { return }
+    if selectedLabelID != place.id { captureOpened(place) }
     selectedLabelID = place.id
-    Analytics.capture("map_place_opened", ["card": true, "source": place.isSaved ? "own" : "discover"])
     pinSheet = .place(place)
+  }
+
+  private func captureOpened(_ place: MapPlace) {
+    Analytics.capture("map_place_opened", ["card": true, "source": place.isSaved ? "own" : "discover"])
+  }
+
+  private func showsPanel(_ scene: MapScene, selected: MapPlace?) -> Bool {
+    !focusedSearch && (!searching || selected != nil) && (selected != nil || !scene.cityPlaces.isEmpty)
   }
 
   private func mapHeader(_ scene: MapScene, personalPlaces: [MapPlace], overviewPlaces: [MapPlace],
@@ -246,7 +256,7 @@ struct SavedPlacesMap: View {
         }
       }
       if !searching { bottomRow(palette) }
-      if !searching || selected != nil, selected != nil || !scene.cityPlaces.isEmpty {
+      if showsPanel(scene, selected: selected) {
         MapPlacesPanel(places: scene.cityPlaces, selected: selected, visited: scene.visited,
           listHeight: max(160, mapHeight * 0.42), palette: palette, expanded: $panelExpanded, open: openPlace)
           .transition(.move(edge: .bottom))
@@ -369,6 +379,7 @@ struct SavedPlacesMap: View {
               resultsOpen = false
               selectPlace(place)
               if !place.isSaved { moveCamera(.overview([place])) }
+              openPlace(place)
             } label: {
               HStack(spacing: 8) {
                 Image(systemName: place.isSaved ? "bookmark" : "mappin").accessibilityHidden(true)

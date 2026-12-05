@@ -52,7 +52,7 @@ struct MapPlacesPanel: View {
   private func row(_ place: MapPlace) -> some View {
     Button { open(place) } label: {
       HStack(spacing: 12) {
-        MapPlaceThumbnail(place: place, palette: palette)
+        MapPlaceThumbnail(place: place, palette: palette).id(place.id)
           .frame(width: 48, height: 48)
           .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
           .accessibilityHidden(true)

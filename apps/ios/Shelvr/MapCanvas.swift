@@ -96,7 +96,7 @@ struct MapCanvas: UIViewControllerRepresentable {
 
     private func refreshPicks() {
       for view in addedViews.allObjects {
-        view.picked = (view.annotation as? Pin)?.place.id == parent.selectedLabelID
+        view.picked = (view.annotation as? Pin).map { $0.place.id == parent.selectedLabelID } ?? false
       }
     }
 
@@ -287,6 +287,7 @@ struct MapCanvas: UIViewControllerRepresentable {
       }
       map.bringSubviewToFront(nameOverlay)
       for candidate in candidates {
+        guard nameOverlay.subviews.count < 3 else { break }
         let view = candidate.view
         let marker = view.convert(view.bounds, to: map)
         let badge = MapPlaceNameBadge(title: candidate.pin.place.name, traits: map.traitCollection)
@@ -348,7 +349,7 @@ struct MapCanvas: UIViewControllerRepresentable {
           if let map { self?.scheduleNames(on: map) }
         }
         view.configure(copy: parent.copy, compact: compactPins)
-        view.picked = (annotation as? Pin)?.place.id == parent.selectedLabelID
+        view.picked = (annotation as? Pin).map { $0.place.id == parent.selectedLabelID } ?? false
       }
       return view
     }
