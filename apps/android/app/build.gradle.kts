@@ -6,12 +6,18 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+fun setting(name: String): String =
+    providers.gradleProperty(name).orElse(providers.environmentVariable(name)).getOrElse("")
+
+val debugKeystore: File? =
+    setting("SHELVR_DEBUG_KEYSTORE").ifEmpty { null }?.let(::file)
+        ?: File(System.getProperty("user.home"), ".config/shelvr/android-debug.keystore").takeIf { it.isFile }
+
 val revenueCatKeys = Properties().apply {
     rootProject.file("revenuecat.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
 }
 
-fun revenueCatKey(name: String): String =
-    providers.environmentVariable(name).orNull ?: revenueCatKeys.getProperty(name, "")
+fun revenueCatKey(name: String): String = setting(name).ifEmpty { revenueCatKeys.getProperty(name, "") }
 
 android {
     namespace = "app.shelvr.save"
@@ -28,9 +34,22 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        getByName("debug") {
+            if (debugKeystore != null) {
+                storeFile = debugKeystore
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+        }
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix = ".preview"
+            signingConfig = signingConfigs.getByName("debug")
+            manifestPlaceholders["mapsApiKey"] = setting("GOOGLE_MAPS_API_KEY_DEBUG")
             buildConfigField("String", "SHELVR_VARIANT", "\"development\"")
             buildConfigField("String", "CONVEX_URL", "\"https://amicable-antelope-639.convex.cloud\"")
             manifestPlaceholders["oauthScheme"] = "shelvr-preview"
@@ -43,6 +62,7 @@ android {
             buildConfigField("String", "SHELVR_VARIANT", "\"production\"")
             buildConfigField("String", "CONVEX_URL", "\"https://amiable-setter-120.convex.cloud\"")
             manifestPlaceholders["oauthScheme"] = "shelvr"
+            manifestPlaceholders["mapsApiKey"] = setting("GOOGLE_MAPS_API_KEY")
             resValue("string", "app_name", "Shelvr")
             buildConfigField("String", "REVENUECAT_KEY", "\"${revenueCatKey("REVENUECAT_ANDROID_KEY")}\"")
         }

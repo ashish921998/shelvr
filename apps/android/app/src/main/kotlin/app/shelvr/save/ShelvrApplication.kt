@@ -37,7 +37,7 @@ class ShelvrApplication : Application() {
         val session = AuthSession(
             transport = ConvexHttpAuthTransport(environment.convexUrl),
             vault = SecretTokenVault(KeystoreSecretStore(this, "tokens")),
-            signOutMarker = SignOutMarker(File(noBackupFilesDir, "pending-sign-out")),
+            signOutMarker = SignOutMarker(File(applicationInfo.dataDir, "no_backup/pending-sign-out")),
         )
         client = ConvexClientWithAuth(environment.convexUrl.toString(), SessionAuthProvider(session))
         val oauth = OAuthFlow(session, environment.oauthRedirect, KeystoreSecretStore(this, "oauth"))
