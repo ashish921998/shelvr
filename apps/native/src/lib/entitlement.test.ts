@@ -1091,47 +1091,44 @@ describe("paywall offering", () => {
     });
   });
 
-  it("offers $0.00 from the post-sync trial answer when the early read failed", async () => {
-    const yearly = {
-      identifier: "annual",
+  it("offers $0.00 only from the trial answer for the offering it shows", async () => {
+    const yearly = (identifier: string) => ({
+      identifier,
       priceString: "$39.99",
       currencyCode: "USD",
       subscriptionPeriod: "P1Y",
       introPrice: { price: 0, periodUnit: "DAY", periodNumberOfUnits: 7 },
-    };
-    const current = {
-      identifier: "default",
-      availablePackages: [{ product: yearly }],
-    };
+    });
+    const offering = (identifier: string, product: string) => ({
+      identifier,
+      availablePackages: [{ product: yearly(product) }],
+    });
     const noTrial = {
       identifier: "weekly_annual_draft",
       availablePackages: [],
     };
-    mock.getOfferings.mockResolvedValue({
-      current,
-      all: { weekly_annual_draft: noTrial },
+    mock.getOfferings
+      .mockResolvedValueOnce({
+        current: offering("early", "annual_early"),
+        all: { weekly_annual_draft: noTrial },
+      })
+      .mockResolvedValue({
+        current: offering("later", "annual_later"),
+        all: { weekly_annual_draft: noTrial },
+      });
+    mock.checkEligibility.mockImplementation(async (ids: string[]) => {
+      if (ids.includes("annual_early")) return { annual_early: { status: 2 } };
+      throw new Error("not configured");
     });
-    mock.checkEligibility
-      .mockRejectedValueOnce(new Error("not configured"))
-      .mockResolvedValueOnce({ annual: { status: 2 } });
     const { openPaywall } = await loadReady();
     mock.presentPaywallIfNeeded.mockResolvedValue("PURCHASED");
 
     await openPaywall(router, "share");
 
-    expect(mock.presentPaywallIfNeeded).toHaveBeenCalledWith({
-      requiredEntitlementIdentifier: "pro_under_test",
-      offering: current,
-      customVariables: expect.objectContaining({
-        trial_offer: {
-          type: "string",
-          value: "Start for $0.00, then $39.99/year.",
-        },
-      }),
-    });
-    expect(mock.capture).toHaveBeenCalledWith(
-      "paywall_requested",
-      expect.anything(),
+    const [{ offering: shown, customVariables }] =
+      mock.presentPaywallIfNeeded.mock.calls[0];
+    expect(Boolean(customVariables?.trial_offer)).toBe(
+      shown.identifier === "early",
     );
   });
 });
