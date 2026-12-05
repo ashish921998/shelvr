@@ -18,6 +18,7 @@ struct SignInView: View {
   @State private var browserBegan: Date?
   @State private var began = Date()
   @State private var provider = ""
+  @State private var method = "native"
   @State private var failed = false
 
   var body: some View {
@@ -76,12 +77,7 @@ struct SignInView: View {
       .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
       .frame(height: 52).clipShape(Capsule())
       Button {
-        begin("google")
-        signIn {
-          guard let credential = try await googleCredential() else { cancelled(); return }
-          stage = "exchange"
-          try await backend.signIn(credential, welcome: welcome)
-        }
+        signIn { try await googleSignIn() }
       } label: {
         Text(copy("account.google")).font(.headline.bold())
           .frame(maxWidth: .infinity, minHeight: 52)
@@ -123,13 +119,13 @@ struct SignInView: View {
     return text
   }
 
-  private func begin(_ provider: String) {
-    self.provider = provider; stage = "request"; browserBegan = nil; began = .now; attemptID = UUID().uuidString
+  private func begin(_ provider: String, method: String = "native") {
+    self.provider = provider; self.method = method; stage = "request"; browserBegan = nil; began = .now; attemptID = UUID().uuidString
     Analytics.capture("auth_started", authProperties)
   }
 
   private var authProperties: [String: Any] {
-    ["provider": provider, "method": provider == "google" ? "web" : "native",
+    ["provider": provider, "method": method,
       "surface": "sign_in_view", "auth_attempt_id": attemptID]
   }
 
@@ -167,6 +163,25 @@ struct SignInView: View {
     return .apple(
       identityToken: apple.identityToken, nonce: nonce.raw, fullName: apple.fullName,
       authorizationCode: apple.authorizationCode)
+  }
+
+  private func googleSignIn() async throws {
+    if let clientID = GoogleNativeSignIn.clientID {
+      begin("google"); stage = "browser"; browserBegan = .now
+      do {
+        guard let credential = try await GoogleNativeSignIn.credential(clientID: clientID, nonce: AppleNonce()) else {
+          cancelled(); return
+        }
+        stage = "exchange"
+        try await backend.signIn(credential, welcome: welcome)
+      } catch {}
+      if backend.status != .signedOut { return }
+      outcome("auth_failed", ["stage": stage])
+    }
+    begin("google", method: "web")
+    guard let credential = try await googleCredential() else { cancelled(); return }
+    stage = "exchange"
+    try await backend.signIn(credential, welcome: welcome)
   }
 
   private func googleCredential() async throws -> SignInCredential? {

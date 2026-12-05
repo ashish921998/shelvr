@@ -16,6 +16,7 @@ const app = defineApp({
     APPLE_REVOKE_PRIVATE_KEY: v.optional(v.string()),
     APPLE_REVOKE_KEY_ID: v.optional(v.string()),
     APPLE_REVOKE_TEAM_ID: v.optional(v.string()),
+    AUTH_GOOGLE_IOS_CLIENT_IDS: v.optional(v.string()),
     AUTH_ENABLE_ANONYMOUS: v.optional(v.string()),
     E2E_FAKE_AI: v.optional(v.string()),
     GOOGLE_GENERATIVE_AI_API_KEY: v.string(),

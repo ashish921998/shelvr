@@ -291,5 +291,8 @@ struct AuthSessionTests {
     #expect(
       SignInCredential.oauthCode(provider: "google", code: "c", verifier: "v").request
         == SignInRequest(provider: "google", params: ["code": "c"], verifier: "v"))
+    #expect(
+      SignInCredential.googleIDToken(idToken: "t", nonce: "n").request
+        == SignInRequest(provider: "google-native", params: ["idToken": "t", "nonce": "n"]))
   }
 }
