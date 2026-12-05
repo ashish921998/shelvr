@@ -824,6 +824,26 @@ describe("first-vote push", () => {
     expect(sent(fetchMock)[0]).toMatchObject({ body });
   });
 
+  it("names the device's registration in the first-vote push", async () => {
+    const link = await voteLink();
+    await link.t.run(async (ctx) => {
+      const device = await ctx.db.query("notificationDevices").unique();
+      await ctx.db.patch(device!._id, { registrationId: "REG-A" });
+    });
+    await link.vote("maya", ["p0"], [], "Maya");
+    const fetchMock = stubExpo();
+
+    await link.send();
+
+    const { _id } = await link.notice();
+    expect(sent(fetchMock)[0].data).toEqual({
+      url: "/city/Austin",
+      kind: "plan_vote",
+      notificationId: _id,
+      registrationId: "REG-A",
+    });
+  });
+
   it("speaks the device's language and keeps a city with a space in the link", async () => {
     const link = await voteLink({ city: "New York", locale: "fr" });
     await link.vote("maya", ["p0"], [], "Maya");
