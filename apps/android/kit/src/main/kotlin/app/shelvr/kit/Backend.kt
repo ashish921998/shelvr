@@ -112,9 +112,12 @@ class Backend(
     }
 
     private suspend fun disconnect() {
-        connection.logout()
-        _state.value = State.SignedOut
-        signingOut = null
+        try {
+            connection.logout()
+        } finally {
+            _state.value = State.SignedOut
+            signingOut = null
+        }
     }
 
     private suspend fun connect() {

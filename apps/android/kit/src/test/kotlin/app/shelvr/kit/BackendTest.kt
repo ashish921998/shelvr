@@ -40,6 +40,7 @@ class BackendTest {
         var failLogin = false
         var logoutGate: CompletableDeferred<Unit>? = null
         var loginGate: CompletableDeferred<Unit>? = null
+        var failLogout = false
 
         override suspend fun login(): Result<String> {
             logins++
@@ -54,6 +55,7 @@ class BackendTest {
         override suspend fun logout() {
             logouts++
             logoutGate?.await()
+            if (failLogout) throw java.io.IOException("logout failed")
             authenticated.value = false
         }
     }
@@ -187,6 +189,17 @@ class BackendTest {
         assertEquals(Backend.State.SignedOut, backend.state.value)
         assertNull(vault.tokens)
         assertEquals(1, connection.logouts)
+    }
+
+    @Test
+    fun aFailedDisconnectStillEndsSignedOut() = runTest {
+        val (backend, connection) = backend(FakeTransport(respond(tokens("a"))))
+        backend.start()
+        backend.signIn(SignInCredential.Anonymous)
+        connection.failLogout = true
+        runCatching { backend.signOut() }
+        assertEquals(Backend.State.SignedOut, backend.state.value)
+        assertNull(vault.tokens)
     }
 
     @Test
