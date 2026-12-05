@@ -23,12 +23,6 @@ permissions:
   contents: read
   actions: read
 
-concurrency:
-  # Opening a Play edit invalidates any other edit by the same service account, so this
-  # shares the group that Deploy and release.yml use for the backend and the Expo submission.
-  group: ${{ github.ref != 'refs/heads/main' && github.run_id || 'deploy' }}
-  cancel-in-progress: false
-
 jobs:
   reject-non-main:
     if: github.ref != 'refs/heads/main'
@@ -39,15 +33,12 @@ jobs:
           echo '::error::Android release must be dispatched from main. Select main in the Run workflow branch selector.'
           exit 1
 
-  release:
-    name: Build and upload to closed testing
+  preflight:
+    name: Check the commit, inputs and secrets
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 10
     environment: production
-    defaults:
-      run:
-        working-directory: apps/android
     steps:
       - name: Check out main
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -94,6 +85,33 @@ jobs:
             exit 1
           fi
 
+  release:
+    name: Build and upload to closed testing
+    needs: preflight
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: production
+    # Opening a Play edit invalidates any other edit by the same service account, so this job
+    # shares Deploy's group, and a run that joins it can replace a pending Deploy: it deploys first.
+    concurrency:
+      group: deploy
+      cancel-in-progress: false
+    defaults:
+      run:
+        working-directory: apps/android
+    steps:
+      - name: Check out main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Verify main has not moved past the selected commit
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
+        with:
+          script: |
+            await require('./tools/verify-ci.cjs').requireTip({ github, context, core });
+
       - name: Set up pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
         with:
@@ -108,6 +126,12 @@ jobs:
       - name: Install dependencies
         working-directory: .
         run: pnpm install --frozen-lockfile
+
+      - name: Deploy the selected commit to Convex production
+        working-directory: apps/native
+        env:
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+        run: pnpm exec convex deploy
 
       - name: Set up EAS
         uses: expo/expo-github-action@5273c2136bd09c2a341fe3340d3e767ce5a13015
@@ -129,18 +153,6 @@ jobs:
             exit 1
           fi
           echo "code=$code" >> "$GITHUB_OUTPUT"
-
-      - name: Verify main has not moved past the selected commit
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
-        with:
-          script: |
-            await require('./tools/verify-ci.cjs').requireTip({ github, context, core });
-
-      - name: Deploy the selected commit to Convex production
-        working-directory: apps/native
-        env:
-          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
-        run: pnpm exec convex deploy
 
       - name: Read the highest version code ever uploaded to Play
         id: play

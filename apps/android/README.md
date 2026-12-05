@@ -108,13 +108,17 @@ Actions tab; from any other branch it stops before building. It refuses a commit
 `main` CI run, or one that `main` has moved past, like `release.yml`.
 
 Like `release.yml`, it deploys the selected commit's backend to Convex production before it
-touches Play, so a tester never gets a build ahead of the functions it calls. It shares the
-`deploy` concurrency group with Deploy and `release.yml`: Play invalidates any open edit when the
-same service account opens another, so the two release paths must not reach Play at once. The
-group cannot cover one window: `eas build --auto-submit` hands the Play submission to EAS, which
-can still be running after `release.yml` ends. Do not dispatch this workflow while an Expo
-Android submission is in progress on expo.dev (Submissions). Once this build replaces Expo on
-Android, run `release.yml` with `platform: ios` only.
+touches Play, so a tester never gets a build ahead of the functions it calls. The build job shares
+the `deploy` concurrency group with Deploy and `release.yml`: Play invalidates any open edit when
+the same service account opens another, so the two release paths must not reach Play at once.
+`release.yml` holds the group until EAS finishes the Play submission (`eas build --wait` waits for
+`--auto-submit`), unless that run is cancelled or times out mid-submission; then check
+expo.dev (Submissions) before dispatching this one.
+
+A run that joins the group can replace a Deploy still waiting in it. So the commit, input and
+secret checks run first in their own job, outside the group, and the build job deploys the
+backend before anything else that can fail. Once this build replaces Expo on Android, run
+`release.yml` with `platform: ios` only.
 
 Its inputs: the version name testers see, whether the release goes out as a draft you roll out in
 Play Console (the default) or at once, and whether to replace the store listing text as well.
