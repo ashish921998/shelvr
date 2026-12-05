@@ -55,7 +55,9 @@ closed testing track), so upgrade continuity costs less here than it did on iOS.
   already uses.
 - **No backend changes.** The Kotlin app calls the same public functions with the same argument
   shapes. A backend change, if one is ever needed, follows the expand and contract rule in
-  `CLAUDE.md` and carries the `Convex-Api: changed` trailer.
+  `CLAUDE.md` and carries the `Convex-Api: changed` trailer. Milestone 13 is the one planned:
+  pushes still go through Expo's push service until then, so the Kotlin app (like the Swift app)
+  trades its native token for an `ExponentPushToken`.
 
 ## Milestones
 
@@ -76,6 +78,7 @@ start a Kotlin milestone for an area the Swift app has not finished.
 | 10  | Social and Passport    | Shared lists and invites, Trips tab, Passport, city stamps, passport cards                                                                                                                                 | Two emulator accounts join one list                                                                                                                                                                                     |
 | 11  | Platform               | Notification routing on the existing channel IDs, token rotation, the locales from `en.json`, PostHog events with the current names                                                                        | Push after an in-place update over the Expo build, after token rotation and after switching accounts (the old account gets nothing); locale snapshot in French and German                                               |
 | 12  | Release                | Signed AAB, Play upload to the closed testing track from CI, store metadata                                                                                                                                | Closed-track install over the current Expo build; the Macrobenchmark comparison against the Milestone 1 baseline                                                                                                        |
+| 13  | Direct push            | `notifications:registerDevice` also takes a raw FCM or APNs token and its kind (expand); the backend sends those to FCM and APNs itself; the Kotlin and Swift apps stop calling Expo                       | A push from the dev deployment reaches `.preview` with no Expo request; an `UNREGISTERED` or `410` reply disables the device; Expo-token rows still deliver until none is left                                          |
 
 ## Gates that wait for Ashish
 
@@ -87,10 +90,15 @@ start a Kotlin milestone for an area the Swift app has not finished.
 - **The upload key.** Export the Android upload keystore from EAS credentials into the release
   workflow's secrets before milestone 12.
 - **Play submission** of the Kotlin build.
+- **Direct push credentials, before milestone 13.** A Firebase service account that can send
+  for the Firebase project, and an APNs key, set as Convex environment variables on the dev and
+  production deployments.
 - **Retiring the Expo client.** Not before the rollback window closes (below). Once both native
   apps are live, nothing ships from `apps/native/src`. That change deletes the Expo client, the
   OTA workflows, the fingerprint tools and `released-builds.json`, and keeps
   `apps/backend/convex`.
+- **Removing the Expo push path.** Milestone 13's contract step: only after the Expo client is
+  retired and no device row still holds an `ExponentPushToken`.
 
 ## Risks
 
