@@ -1,0 +1,122 @@
+import ShelvrKit
+import SwiftUI
+
+struct MapPlacesPanel: View {
+  let places: [MapPlace]
+  let selected: MapPlace?
+  let visited: Set<String>
+  let listHeight: CGFloat
+  let palette: HomeChromePalette
+  @Binding var expanded: Bool
+  let open: (MapPlace) -> Void
+  @Environment(\.copy) private var copy
+
+  var body: some View {
+    VStack(spacing: 0) {
+      grabber
+      if expanded {
+        ScrollView {
+          LazyVStack(spacing: 0) {
+            ForEach(places) { place in row(place) }
+          }
+          .padding(.bottom, 8)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .frame(height: listHeight)
+      } else if let place = selected ?? places.first {
+        row(place).padding(.bottom, 6)
+      }
+    }
+    .frame(maxWidth: .infinity)
+    .background(palette.background,
+      in: UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28, style: .continuous))
+    .shadow(color: palette.shadow.opacity(0.16), radius: 10, y: -2)
+    .gesture(DragGesture(minimumDistance: 12).onEnded { drag in
+      guard abs(drag.translation.height) > 30 else { return }
+      withAnimation(.snappy) { expanded = drag.translation.height < 0 }
+    })
+    .animation(.snappy, value: expanded)
+  }
+
+  private var grabber: some View {
+    Button { withAnimation(.snappy) { expanded.toggle() } } label: {
+      Capsule().fill(palette.muted.opacity(0.45)).frame(width: 36, height: 5)
+        .frame(maxWidth: .infinity, minHeight: 24)
+        .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel(copy("cityMap.showList"))
+    .accessibilityAddTraits(expanded ? .isSelected : [])
+  }
+
+  private func row(_ place: MapPlace) -> some View {
+    Button { open(place) } label: {
+      HStack(spacing: 12) {
+        MapPlaceThumbnail(place: place, palette: palette)
+          .frame(width: 48, height: 48)
+          .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+          .accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: 2) {
+          Text(place.name).font(.subheadline.bold()).lineLimit(1)
+          Text(status(place)).font(.caption.weight(.semibold)).foregroundStyle(palette.muted).lineLimit(1)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold)).foregroundStyle(palette.muted)
+          .accessibilityHidden(true)
+      }
+      .padding(.horizontal, 20).padding(.vertical, 6)
+      .background(place.id == selected?.id && expanded ? palette.surface : .clear)
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(HomeChromePressStyle())
+    .foregroundStyle(palette.foreground)
+    .accessibilityElement(children: .combine)
+  }
+
+  private func status(_ place: MapPlace) -> String {
+    guard place.isSaved else { return copy("tripPlanner.badgeSuggested") }
+    return copy(visited.contains(place.id) ? "passport.wentNoDate" : "passport.wantToGo")
+  }
+}
+
+struct MapPlaceThumbnail: View {
+  let place: MapPlace
+  let palette: HomeChromePalette
+  @State private var image: UIImage?
+
+  var body: some View {
+    let source = place.photo.map(PlacePhotos.Source.url) ?? .lookAround(place)
+    Group {
+      if let image = image ?? PlacePhotos.shared.cached(source) {
+        Image(uiImage: image).resizable().scaledToFill()
+      } else {
+        icon
+      }
+    }
+    .task(id: source.id) { image = await PlacePhotos.shared.photo(for: source) }
+  }
+
+  private var icon: some View {
+    let kind = MapPinPalette.primaryKind(for: place)
+    return Image(systemName: kind?.mapSymbol ?? "mappin")
+      .font(.system(size: 18, weight: .semibold))
+      .foregroundStyle(Color(uiColor: MapPinPalette.color(for: kind)))
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .background(palette.surface)
+  }
+}
+
+extension PlaceKind {
+  var mapSymbol: String {
+    switch self {
+    case .food: "fork.knife"
+    case .coffee: "cup.and.saucer.fill"
+    case .dessert: "birthday.cake.fill"
+    case .drinks: "wineglass.fill"
+    case .dateNight: "heart.fill"
+    case .activities: "ticket.fill"
+    case .shopping: "bag.fill"
+    case .stay: "bed.double.fill"
+    }
+  }
+}

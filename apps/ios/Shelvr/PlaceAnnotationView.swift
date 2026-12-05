@@ -22,6 +22,9 @@ final class PlaceAnnotationView: MKAnnotationView {
   private let check = UIImageView()
   private var copy: Copy?
   private var compact = false
+  var picked = false {
+    didSet { if picked != oldValue { applyPick() } }
+  }
 
   override init(annotation: (any MKAnnotation)?, reuseIdentifier: String?) {
     super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
@@ -102,6 +105,13 @@ final class PlaceAnnotationView: MKAnnotationView {
     syncPhoto(nil)
     photo.isHidden = true
     photoSizeChanged = nil
+    picked = false
+  }
+
+  private func applyPick() {
+    transform = picked ? CGAffineTransform(scaleX: 1.35, y: 1.35) : .identity
+    zPriority = picked ? .max : .defaultUnselected
+    accessibilityTraits = picked ? [.button, .selected] : .button
   }
 
   private enum Face {

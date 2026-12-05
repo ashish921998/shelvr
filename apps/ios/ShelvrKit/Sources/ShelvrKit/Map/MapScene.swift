@@ -24,13 +24,14 @@ public struct MapScene {
   public let visible: [MapPlace]
   public let chips: [PlaceKind]
   public let chipCounts: [PlaceKind: Int]
+  public let cityPlaces: [MapPlace]
   public let visited: Set<String>
   public let opening: [MapPlace]?
 
   public var showsWentSwitch: Bool { !visited.isEmpty }
 
   public init(saved: [MapPlace]?, discover: [MapPlace], visits: [MapVisit], filters: MapFilters,
-    catalog: [MapPlace] = []) {
+    catalog: [MapPlace] = [], city: String? = nil) {
     let own = saved ?? []
     let visited = MapVisit.visitedIDs(visits, among: own)
     var effective = filters
@@ -47,8 +48,12 @@ public struct MapScene {
     self.filters = effective
     self.visited = visited
     self.visible = visible
-    self.chips = Self.filterKinds(matching, selected: effective.kinds)
-    self.chipCounts = matching.reduce(into: [:]) { counts, place in
+    let local = city.map { city in matching.filter { $0.city?.caseInsensitiveCompare(city) == .orderedSame } } ?? matching
+    let localIDs = Set(local.map(\.id))
+    self.cityPlaces = city == nil ? [] : visible.filter { localIDs.contains($0.id) }
+      .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    self.chips = Self.filterKinds(local, selected: effective.kinds)
+    self.chipCounts = local.reduce(into: [:]) { counts, place in
       for kind in Set(place.kinds) { counts[kind, default: 0] += 1 }
     }
     self.opening = saved.flatMap { saved in

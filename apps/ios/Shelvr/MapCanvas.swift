@@ -17,6 +17,7 @@ struct MapCanvas: UIViewControllerRepresentable {
   let onUserMove: () -> Void
   let onPick: (MapPlace) -> Void
   let onCluster: ([MapPlace]) -> Void
+  let onEmptyTap: () -> Void
 
   func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -56,7 +57,7 @@ struct MapCanvas: UIViewControllerRepresentable {
     }
   }
 
-  final class Coordinator: NSObject, MKMapViewDelegate {
+  final class Coordinator: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate {
     var parent: MapCanvas
     var pins: [String: Pin] = [:]
     var opened = false
@@ -74,12 +75,38 @@ struct MapCanvas: UIViewControllerRepresentable {
       nameOverlay.isUserInteractionEnabled = false
       nameOverlay.accessibilityElementsHidden = true
       map.addSubview(nameOverlay)
+      let tap = UITapGestureRecognizer(target: self, action: #selector(tappedMap(_:)))
+      tap.cancelsTouchesInView = false
+      tap.delegate = self
+      map.addGestureRecognizer(tap)
+    }
+
+    @objc private func tappedMap(_ tap: UITapGestureRecognizer) {
+      guard let map = tap.view as? MKMapView, parent.selectedLabelID != nil else { return }
+      var hit = map.hitTest(tap.location(in: map), with: nil)
+      while let view = hit {
+        if view is MKAnnotationView { return }
+        hit = view.superview
+      }
+      parent.onEmptyTap()
+    }
+
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+      shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+
+    private func refreshPicks() {
+      for view in addedViews.allObjects {
+        view.picked = (view.annotation as? Pin)?.place.id == parent.selectedLabelID
+      }
     }
 
     func update(_ parent: MapCanvas, map: MKMapView) {
+      let selectionChanged = self.parent.selectedLabelID != parent.selectedLabelID
       self.parent = parent
       synchronizePins(on: map)
       applyPendingCamera(on: map)
+      refreshPicks()
+      if selectionChanged { clearNames(); nameLayout?.cancel(); nameLayout = nil }
       scheduleNames(on: map)
     }
 
@@ -117,11 +144,13 @@ struct MapCanvas: UIViewControllerRepresentable {
     }
 
     private func synchronizePins(on map: MKMapView, rebuild: Bool = false) {
-      let places: [MapPlace]
+      var places: [MapPlace]
       if usesOverviewDensity {
         places = pinDensity.representatives(from: parent.places) { place in
           map.bounds.contains(map.convert(place.coordinate, toPointTo: map))
         }
+        if let selected = parent.places.first(where: { $0.id == parent.selectedLabelID }),
+          !places.contains(where: { $0.id == selected.id }) { places.append(selected) }
       } else { places = parent.places }
       let ids = Set(places.map(\.id))
       let removed = pins.keys.filter { !ids.contains($0) }
@@ -209,12 +238,12 @@ struct MapCanvas: UIViewControllerRepresentable {
     }
 
     private func scheduleNames(on map: MKMapView) {
-      guard !compactPins, nameLayout == nil else { return }
+      guard !compactPins || parent.selectedLabelID != nil, nameLayout == nil else { return }
       nameLayout = Task { @MainActor [weak self, weak map] in
         do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
         guard !Task.isCancelled, let self else { return }
         nameLayout = nil
-        guard let map, !compactPins else { return }
+        guard let map, !compactPins || parent.selectedLabelID != nil else { return }
         layoutNames(on: map)
       }
     }
@@ -244,6 +273,7 @@ struct MapCanvas: UIViewControllerRepresentable {
       let candidates = visible.compactMap { view
         -> (view: PlaceAnnotationView, pin: Pin, priority: MapPlace.LabelPriority, distance: CGFloat)? in
         guard !view.showsPhoto, let pin = view.annotation as? Pin,
+          !compactPins || pin.place.id == parent.selectedLabelID,
           let priority = pin.place.labelPriority(selectedID: parent.selectedLabelID, query: parent.filters.search)
         else { return nil }
         let center = view.convert(CGPoint(x: view.bounds.midX, y: view.bounds.midY), to: map)
@@ -257,7 +287,6 @@ struct MapCanvas: UIViewControllerRepresentable {
       }
       map.bringSubviewToFront(nameOverlay)
       for candidate in candidates {
-        guard nameOverlay.subviews.count < 3 else { break }
         let view = candidate.view
         let marker = view.convert(view.bounds, to: map)
         let badge = MapPlaceNameBadge(title: candidate.pin.place.name, traits: map.traitCollection)
@@ -319,6 +348,7 @@ struct MapCanvas: UIViewControllerRepresentable {
           if let map { self?.scheduleNames(on: map) }
         }
         view.configure(copy: parent.copy, compact: compactPins)
+        view.picked = (annotation as? Pin)?.place.id == parent.selectedLabelID
       }
       return view
     }
