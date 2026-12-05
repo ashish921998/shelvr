@@ -8,7 +8,11 @@ description: Verify Shelvr on an iOS simulator. Use for SwiftUI (apps/ios, Shelv
 ## Select an iOS simulator
 
 Follow the [local simulator policy](../../../docs/architecture/local-qa.md#local-simulator-defaults)
-for both apps. Read `tools/e2e/.env.local` when present and use this order:
+for both apps. In a new worktree, first copy `tools/e2e/.env.local` and
+`apps/native/.env.local` from the main checkout
+([What a worktree needs](../../../docs/architecture/local-qa.md#what-a-worktree-needs)).
+If the main checkout has no `tools/e2e/.env.local`, ask the user which simulator
+is the final-QA one before choosing a development fallback. Then use this order:
 
 1. Use the simulator the user explicitly requested.
 2. For final QA, select `E2E_QA_DEVICE` explicitly.
@@ -30,7 +34,9 @@ simulator's UDID and use it for the entire check.
 2. Prepare the Debug settings as described in the
    [iOS README](../../../apps/ios/README.md#development). From `apps/ios`, set
    `swift_derived_data` to a worktree-specific build directory, then build and
-   install:
+   install. The Debug preparation reads `apps/native/.env.local` or the exported
+   variables; if it fails, stop, because the build itself can still succeed
+   without those keys:
 
    ```sh
    xcodebuild -project Shelvr.xcodeproj -scheme Shelvr -configuration Debug \
@@ -47,16 +53,22 @@ simulator's UDID and use it for the entire check.
    cannot initialize its launch helper, run
    `xcrun simctl launch "$simulator_udid" app.shelvr.save.preview`, then
    use Argent to inspect and drive the app. Use Debug anonymous sign-in on the
-   development backend if the flow needs an account. The Debug button always
-   shows, but it signs in only when the dev deployment sets
-   `AUTH_ENABLE_ANONYMOUS=true`.
+   development backend if the flow needs an account. A clean install opens
+   onboarding: tap **Already have an account? Sign in**, then **Continue without
+   account**, which only Debug builds show. It signs in only when the dev
+   deployment sets `AUTH_ENABLE_ANONYMOUS=true`. That anonymous user is always
+   Pro (`getEntitlement` in `apps/backend/convex/subscriptions.ts` returns
+   `lifetime` for it) and the SwiftUI app has no `-E2EHidePro` switch, so the
+   plan gate and its paywall never show. Verify those with a signed-in account
+   that has no subscription.
    Confirm the starting screen and any required data, perform the user action,
    then verify the expected result in the app. Save a screenshot or recording
    of that result. For brief states, such as a loading skeleton, start recording
    before the action or hold the state in a local Debug build. Compare captures
    using the same app variant, screen and data state. Report build and UI results
    separately. A pull request that changes `apps/ios/Shelvr/` needs that capture
-   embedded in its description, as the Expo [Evidence](#evidence) section says.
+   under Verification → Evidence in its description, as the Expo
+   [Evidence](#evidence) section says.
 
 ## Expo app (`apps/native`)
 
@@ -163,8 +175,9 @@ an MP4 per attempt (topic `running`). The next run clears `.e2e/artifacts/`,
 Doctor included, so a proof that must outlive it runs with
 `--output .e2e/proof/<name>`. All of `.e2e/` is gitignored
 (`tools/e2e/.gitignore`). Never commit screenshots or videos. A pull request
-that touches UI files still needs a screenshot or recording embedded in its
-description (`tools/verify-pr-evidence.mjs`): upload it there, quote the run's
+that touches UI files still needs a screenshot or recording embedded under
+Verification → Evidence in its description, or the `no-ui-change` label when
+nothing on screen changed (`tools/verify-pr-evidence.mjs`): upload it there, quote the run's
 summary lines beside it, then delete the local copy.
 
 A proof goes through the user's path: the tab bar's Add, the city cards, the labelled
