@@ -117,10 +117,15 @@ class PushRegistrar(
                 register = { transport.registerDevice(it, current, device.locale(), device.timezone(), signedIn) },
             )
         } catch (refused: PushOwnedByAnotherAccount) {
-            synchronized(delivery) {
-                blocked = generation
-                blockedToken = token
+            val rotated = synchronized(delivery) {
+                val rotated = delivery.token != null && delivery.token != token
+                if (!rotated) {
+                    blocked = generation
+                    blockedToken = token
+                }
+                rotated
             }
+            if (rotated) return submit(current, generation, verified, bearer)
             suspendEnrollment()
             throw refused
         }

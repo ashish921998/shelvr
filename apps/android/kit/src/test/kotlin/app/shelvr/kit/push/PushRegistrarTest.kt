@@ -294,4 +294,21 @@ class PushRegistrarTest {
         assertTrue(registrar.permitsPresentation("fcm-2", alice, sentTo(alice)))
         assertFalse(registrar.permitsPresentation("fcm-1", alice, sentTo(alice)))
     }
+
+    @Test
+    fun aRefusalThatLandsAfterARotationDoesNotBlockTheNewToken() = runTest {
+        var refusals = 1
+        http.registerReply = {
+            if (refusals-- > 0) ownedElsewhere else PushHttpReply(200, """{"status":"success","value":null}""")
+        }
+        http.registerGate = kotlinx.coroutines.CompletableDeferred()
+        val registering = async { registrar.sync { alice } }
+        runCurrent()
+        registrar.receive("fcm-2")
+        http.registerGate!!.complete(Unit)
+        assertEquals(PushRegistrar.Outcome.REGISTERED, registering.await())
+        assertFalse(registrar.blockedFor(registrationOf(alice)))
+        assertEquals("ExponentPushToken[fcm-2]", http.convexCalls.last { it.path == "notifications:registerDevice" }.arg("token"))
+        assertTrue(registrar.permitsPresentation("fcm-2", alice, sentTo(alice)))
+    }
 }
