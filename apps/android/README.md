@@ -71,7 +71,8 @@ subscription, then checks that the same account still reads after process death,
 network drops and comes back, and after process death once more, and saves a screenshot at each
 step. A subscription opened after a trip to the background must come from the same process. At the
 end it fails on a crash or "not responding" for the app in the logs, or on a StrictMode report of
-main-thread disk access in the session or its store.
+main-thread disk access from app code. The one exception is the Convex client loading its native
+library through JNA when the app starts.
 
 ```sh
 ./tools/emulator-checks.sh app/build/outputs/apk/debug/app-debug.apk
