@@ -1630,5 +1630,6 @@
   "placePage.savesTab": "Guardados",
   "placePage.aboutTab": "Información",
   "item.savedFrom": "Guardado de %{source}",
-  "calendar.emptyDay": "Nada planeado este día"
+  "calendar.emptyDay": "Nada planeado este día",
+  "calendar.fromYourSaves": "De tus guardados"
 }
