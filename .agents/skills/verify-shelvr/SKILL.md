@@ -21,7 +21,7 @@ description: Verify Shelvr on an iOS simulator. Use for SwiftUI (apps/ios, Shelv
    ```sh
    xcodebuild -project Shelvr.xcodeproj -scheme Shelvr -configuration Debug \
      -destination "platform=iOS Simulator,id=$swift_simulator_id" \
-     -derivedDataPath "$swift_derived_data" build
+     -derivedDataPath "$swift_derived_data" build &&
    xcrun simctl install "$swift_simulator_id" \
      "$swift_derived_data/Build/Products/Debug-iphonesimulator/Shelvr.app"
    ```
