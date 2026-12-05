@@ -25,6 +25,7 @@ final class PlaceAnnotationView: MKAnnotationView {
   var picked = false {
     didSet { if picked != oldValue { applyPick() } }
   }
+  private var joinsClusters = false
 
   override init(annotation: (any MKAnnotation)?, reuseIdentifier: String?) {
     super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
@@ -112,6 +113,11 @@ final class PlaceAnnotationView: MKAnnotationView {
     transform = picked ? CGAffineTransform(scaleX: 1.35, y: 1.35) : .identity
     zPriority = picked ? .max : .defaultUnselected
     accessibilityTraits = picked ? [.button, .selected] : .button
+    syncClustering()
+  }
+
+  private func syncClustering() {
+    clusteringIdentifier = joinsClusters && !picked ? "places" : nil
   }
 
   private enum Face {
@@ -225,7 +231,8 @@ final class PlaceAnnotationView: MKAnnotationView {
 
   private func showPlace(emoji: String?, saved: Bool, visited: Bool, photoFace: Bool, title: String, status: String, color: UIColor) {
     displayPriority = saved ? .defaultHigh : .defaultLow
-    clusteringIdentifier = "places"
+    joinsClusters = true
+    syncClustering()
     collisionMode = .circle
     let accent = saved ? color : color.withAlphaComponent(0.66)
     if compact {
@@ -285,6 +292,7 @@ final class PlaceAnnotationView: MKAnnotationView {
 
   private func showCluster(label: String, status: String, saved: Bool, front: UIColor, rear: UIColor) {
     displayPriority = saved ? .defaultHigh : .defaultLow
+    joinsClusters = false
     clusteringIdentifier = nil
     collisionMode = .circle
     let frontSize: CGFloat = compact ? 15 : 20
@@ -311,6 +319,7 @@ final class PlaceAnnotationView: MKAnnotationView {
 
   private func showStack(title: String, more: String, label: String, status: String, saved: Bool) {
     displayPriority = saved ? .defaultHigh : .defaultLow
+    joinsClusters = false
     clusteringIdentifier = nil
     collisionMode = .circle
     let side: CGFloat = 52

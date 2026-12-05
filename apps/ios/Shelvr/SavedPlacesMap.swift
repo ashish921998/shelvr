@@ -37,6 +37,7 @@ struct SavedPlacesMap: View {
   @State private var reportedOpen = false
   @State private var panelExpanded = false
   @State private var mapHeight: CGFloat = 0
+  @State private var footerHeight: CGFloat = 48
   @FocusState private var focusedSearch: Bool
 
   private enum PinSheet: Identifiable {
@@ -85,12 +86,14 @@ struct SavedPlacesMap: View {
         if !focusedSearch {
           mapFooter(scene, selected: selected, complete: complete, discoverIsEmpty: discover.isEmpty, palette: palette)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+              footerHeight = height
               if !panelExpanded { bottomControlsHeight = height }
             }
         }
       }
       .onChange(of: viewport?.city(among: personalPlaces), initial: true) { _, city in cityInView = city }
       .onChange(of: showsPanel(scene, selected: selected)) { _, shown in if !shown { panelExpanded = false } }
+      .onChange(of: panelExpanded) { _, open in if !open { bottomControlsHeight = footerHeight } }
       .onChange(of: location.latestFix?.id) {
         if let fix = location.latestFix { moveCamera(.locate(fix.coordinate)) }
       }
@@ -161,6 +164,7 @@ struct SavedPlacesMap: View {
 
   private func openPlace(_ place: MapPlace) {
     guard backend.userID != nil else { return }
+    cancelCameraRequests()
     if selectedLabelID != place.id { captureOpened(place) }
     selectedLabelID = place.id
     pinSheet = .place(place)
@@ -378,8 +382,8 @@ struct SavedPlacesMap: View {
               focusedSearch = false
               resultsOpen = false
               selectPlace(place)
-              if !place.isSaved { moveCamera(.overview([place])) }
               openPlace(place)
+              if !place.isSaved { moveCamera(.overview([place])) }
             } label: {
               HStack(spacing: 8) {
                 Image(systemName: place.isSaved ? "bookmark" : "mappin").accessibilityHidden(true)
