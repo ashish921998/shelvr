@@ -4,6 +4,13 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+fun setting(name: String): String =
+    providers.gradleProperty(name).orElse(providers.environmentVariable(name)).getOrElse("")
+
+val debugKeystore: File? =
+    setting("SHELVR_DEBUG_KEYSTORE").ifEmpty { null }?.let(::file)
+        ?: File(System.getProperty("user.home"), ".config/shelvr/android-debug.keystore").takeIf { it.isFile }
+
 android {
     namespace = "app.shelvr.save"
     compileSdk {
@@ -17,13 +24,24 @@ android {
         versionCode = 1
         versionName = "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        manifestPlaceholders["googleMapsApiKey"] = providers.gradleProperty("GOOGLE_MAPS_API_KEY")
-            .orElse(providers.environmentVariable("GOOGLE_MAPS_API_KEY")).getOrElse("")
+    }
+
+    signingConfigs {
+        getByName("debug") {
+            if (debugKeystore != null) {
+                storeFile = debugKeystore
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+        }
     }
 
     buildTypes {
         debug {
             applicationIdSuffix = ".preview"
+            signingConfig = signingConfigs.getByName("debug")
+            manifestPlaceholders["mapsApiKey"] = setting("GOOGLE_MAPS_API_KEY_DEBUG")
             buildConfigField("String", "SHELVR_VARIANT", "\"development\"")
             buildConfigField("String", "CONVEX_URL", "\"https://amicable-antelope-639.convex.cloud\"")
             val webUrl = providers.gradleProperty("SHELVR_WEB_URL").orElse(providers.environmentVariable("SHELVR_WEB_URL")).getOrElse("")
@@ -38,6 +56,7 @@ android {
             buildConfigField("String", "CONVEX_URL", "\"https://amiable-setter-120.convex.cloud\"")
             buildConfigField("String", "SHELVR_WEB_URL", "\"\"")
             manifestPlaceholders["oauthScheme"] = "shelvr"
+            manifestPlaceholders["mapsApiKey"] = setting("GOOGLE_MAPS_API_KEY")
             resValue("string", "app_name", "Shelvr")
         }
     }
