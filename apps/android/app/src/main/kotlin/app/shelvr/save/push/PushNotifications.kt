@@ -11,10 +11,12 @@ import app.shelvr.kit.push.ExpoPushMessage
 import app.shelvr.kit.push.PushChannel
 import app.shelvr.save.MainActivity
 import app.shelvr.save.R
+import java.util.concurrent.ConcurrentHashMap
 
 object PushNotifications {
     const val TAG = "shelvr-remote"
     const val EXTRA_URL = "app.shelvr.save.push.URL"
+    private val issued = ConcurrentHashMap.newKeySet<Int>()
 
     fun ensureChannels(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
@@ -56,6 +58,7 @@ object PushNotifications {
             .setContentIntent(content)
             .build()
         return try {
+            issued += tag.hashCode()
             manager.notify(TAG, tag.hashCode(), notification)
             tag.hashCode()
         } catch (_: SecurityException) {
@@ -69,6 +72,10 @@ object PushNotifications {
 
     fun clearRemote(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
+        issued.toList().forEach {
+            manager.cancel(TAG, it)
+            issued -= it
+        }
         manager.activeNotifications
             .filterNot { PushChannel.keptOnSilence(it.notification.channelId) }
             .forEach { manager.cancel(it.tag, it.id) }
