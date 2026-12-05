@@ -217,7 +217,7 @@ struct CalendarView: View {
         }
       }
     } else {
-      let visited = MapVisit.visitedIDs(visits, among: picks)
+      let visited = MapVisit.visitedIDs(visits, among: saved)
       Text(copy("calendar.fromYourSaves"))
         .font(.footnote.weight(.semibold)).foregroundStyle(palette.muted)
         .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 6)

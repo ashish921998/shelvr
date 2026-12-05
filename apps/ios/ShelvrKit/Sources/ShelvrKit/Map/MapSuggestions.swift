@@ -5,7 +5,7 @@ extension MapPlace {
     let cityKey = PassportSection.cityKey(city)
     guard !cityKey.isEmpty else { return [] }
     let local = saved.filter { PassportSection.cityKey($0.city) == cityKey }
-    let visited = MapVisit.visitedIDs(visits, among: local)
+    let visited = MapVisit.visitedIDs(visits, among: saved)
     let wanted = local.filter { !visited.contains($0.id) }
     let went = local.filter { visited.contains($0.id) }
     var venues = Set<String>()
