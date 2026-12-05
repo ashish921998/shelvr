@@ -15,12 +15,15 @@ class SignOutMarker(private val file: File) {
             val attributes = Files.readAttributes(file.toPath(), BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)
             if (attributes.isRegularFile) State.PENDING else State.INACCESSIBLE
         } catch (_: NoSuchFileException) {
-            State.ABSENT
+            if (nearestExisting(file.parentFile)?.isDirectory == false) State.INACCESSIBLE else State.ABSENT
         } catch (_: IOException) {
             State.INACCESSIBLE
         } catch (_: SecurityException) {
             State.INACCESSIBLE
         }
+
+    private tailrec fun nearestExisting(directory: File?): File? =
+        if (directory == null || directory.exists()) directory else nearestExisting(directory.parentFile)
 
     fun record() {
         val path = file.toPath()

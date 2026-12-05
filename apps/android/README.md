@@ -84,13 +84,20 @@ deployment. It first waits up to three minutes for the emulator to resolve the d
 reported as a sign-in failure. CI points the emulator at public DNS servers. It then signs in anonymously, reads `users:getCurrentUser` through an authenticated
 subscription, then checks that the same account still reads after process death, after the
 network drops and comes back, and after process death once more, and saves a screenshot at each
-step. A subscription opened after a trip to the background must come from the same process. At the
+step. A subscription opened after a trip to the background must come from the same process. After
+the network comes back, the screen's subscription number must be higher than before the outage, so
+a result left over from the old subscription cannot pass. At the
 end it fails on a crash or "not responding" for the app in the logs, or on a StrictMode report of
 main-thread disk access from app code. The one exception is the Convex client loading its native
 library through JNA when the app starts.
 
+The checks install over `app.shelvr.save.preview` and clear its data, and the Expo preview build
+uses the same package. So the script runs only against the emulator named in `ANDROID_SERIAL`, and
+refuses when that device is not an emulator or already has the package installed. Set
+`REPLACE_INSTALL=1` to replace an install you don't need, such as one left by an earlier run.
+
 ```sh
-./tools/emulator-checks.sh app/build/outputs/apk/debug/app-debug.apk
+ANDROID_SERIAL=emulator-5554 ./tools/emulator-checks.sh app/build/outputs/apk/debug/app-debug.apk
 ```
 
 `OFFLINE_SECONDS` sets how long the network stays down (15 by default). CI

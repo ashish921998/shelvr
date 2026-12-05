@@ -18,7 +18,10 @@ import app.shelvr.kit.auth.tokens
 import java.net.URI
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -26,6 +29,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 
@@ -42,13 +46,16 @@ class BackendTest {
         var logoutGate: CompletableDeferred<Unit>? = null
         var loginGate: CompletableDeferred<Unit>? = null
         var failLogout = false
+        var failAfterGate = false
+        var loginIgnoresCancel = false
 
         override suspend fun login(): Result<String> {
             logins++
             if (failLogin) return Result.failure(java.io.IOException("offline"))
             val token = runCatching { session.validToken() }.getOrNull()
                 ?: return Result.failure(AuthSessionException.NotSignedIn())
-            loginGate?.await()
+            loginGate?.let { gate -> if (loginIgnoresCancel) withContext(NonCancellable) { gate.await() } else gate.await() }
+            if (failAfterGate) return Result.failure(java.io.IOException("offline"))
             authenticated.value = true
             return Result.success(token)
         }
@@ -356,5 +363,49 @@ class BackendTest {
         connection.authenticated.value = false
         runCurrent()
         assertEquals(Backend.State.SignedOut, backend.state.value)
+    }
+
+    @Test
+    fun aReconnectEndingDuringSignOutCannotSignOutTheNextAccount() = runTest {
+        reconnectEndsDuringSignOut(loginIgnoresCancel = false)
+    }
+
+    @Test
+    fun aReconnectThatIgnoresCancellationCannotSignOutTheNextAccount() = runTest {
+        reconnectEndsDuringSignOut(loginIgnoresCancel = true)
+    }
+
+    private suspend fun TestScope.reconnectEndsDuringSignOut(loginIgnoresCancel: Boolean) {
+        vault.tokens = tokens("a")
+        val (backend, connection, session) = backend(FakeTransport(respond(tokens("b")), respond(tokens("c"))))
+        connection.failLogin = true
+        backend.start()
+        assertEquals(Backend.State.Offline, backend.state.value)
+        connection.failLogin = false
+        val login = CompletableDeferred<Unit>()
+        connection.loginGate = login
+        connection.failAfterGate = true
+        connection.loginIgnoresCancel = loginIgnoresCancel
+        launch { backend.start() }
+        runCurrent()
+        val logout = CompletableDeferred<Unit>()
+        connection.logoutGate = logout
+        launch { backend.signOut() }
+        runCurrent()
+        login.complete(Unit)
+        runCurrent()
+        connection.loginGate = null
+        connection.failAfterGate = false
+        val signIn = async { runCatching { backend.signIn(SignInCredential.Anonymous) } }
+        runCurrent()
+        logout.complete(Unit)
+        runCurrent()
+        signIn.await()
+        assertEquals(session.isSignedIn, backend.state.value is Backend.State.SignedIn)
+        if (!session.isSignedIn) backend.signIn(SignInCredential.Anonymous)
+        runCurrent()
+        assertEquals(Backend.State.SignedIn("userc"), backend.state.value)
+        assertTrue(session.isSignedIn)
+        assertTrue(connection.authenticated.value)
     }
 }

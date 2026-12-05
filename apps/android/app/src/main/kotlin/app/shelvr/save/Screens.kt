@@ -195,7 +195,9 @@ private fun SignedInScreen(session: SessionViewModel, userId: String) {
         ) {
             Detail(stringResource(R.string.account_label), userId, "account_id")
             HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-            Detail(stringResource(R.string.live_query_label), liveText(live), "live_query")
+            Detail(stringResource(R.string.live_query_label), liveText(live.account), "live_query")
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+            Detail(stringResource(R.string.live_query_subscription_label), live.subscription.toString(), "live_query_subscription")
             HorizontalDivider(color = MaterialTheme.colorScheme.outline)
             Detail(
                 stringResource(R.string.connection_label),
