@@ -367,6 +367,27 @@ class AuthSessionTest {
     }
 
     @Test
+    fun aSignInThatCannotBeSavedKeepsAPendingSignOut() = runTest {
+        val marker = marker()
+        val store = MemoryStore()
+        val vault = SecretTokenVault(store)
+        vault.write(tokens("old"))
+        marker.record()
+        store.canWrite = false
+        val auth = AuthSession(FakeTransport(respond(tokens("new"))), vault, marker, { clock.now }, backgroundScope, confined)
+        try {
+            auth.signIn(SignInCredential.Anonymous)
+            fail()
+        } catch (_: AuthSessionException.SessionStorageUnavailable) {
+        }
+        assertEquals(SignOutMarker.State.PENDING, marker.state)
+
+        val relaunched = AuthSession(FakeTransport(), vault, marker, { clock.now }, backgroundScope, confined)
+        relaunched.restore()
+        assertFalse(relaunched.isSignedIn)
+    }
+
+    @Test
     fun inaccessibleSignOutMarkerLeavesSavedCredentialsIntact() = runTest {
         val directory = temporary.newFolder()
         val path = File(directory, "pending-sign-out").apply { mkdir() }

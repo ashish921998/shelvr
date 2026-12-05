@@ -66,9 +66,14 @@ class AuthSession(
         currentCoroutineContext().ensureActive()
         beforeStoring(fresh)
         withContext(confined) {
-            val markerCleared = signOutMarker?.state != SignOutMarker.State.INACCESSIBLE &&
+            val markerState = signOutMarker?.state
+            val markerCleared = markerState != SignOutMarker.State.INACCESSIBLE &&
                 runCatching { signOutMarker?.clear() }.isSuccess
-            if (!markerCleared || !vault.write(fresh)) throw AuthSessionException.SessionStorageUnavailable()
+            if (!markerCleared) throw AuthSessionException.SessionStorageUnavailable()
+            if (!vault.write(fresh)) {
+                if (markerState == SignOutMarker.State.PENDING) runCatching { signOutMarker?.record() }
+                throw AuthSessionException.SessionStorageUnavailable()
+            }
             setTokens(fresh)
             unsaved = false
         }
