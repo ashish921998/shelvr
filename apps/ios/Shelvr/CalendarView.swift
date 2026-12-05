@@ -13,7 +13,7 @@ struct CalendarView: View {
   @State private var plans: [SavedDatePlan] = []
   @State private var cities: [LibraryCity] = []
   @State private var saved: [MapPlace]?
-  @State private var visits: [MapVisit] = []
+  @State private var visits: [MapVisit]?
   @State private var tripsFailed = false
   @State private var plansFailed = false
   @State private var attempt = 0
@@ -55,12 +55,12 @@ struct CalendarView: View {
         for try await next in backend.libraryCities() { cities = next }
       } catch {}
     }
-    .task {
+    .task(id: attempt) {
       do {
         for try await next in backend.savedMapPlaces() { saved = next }
       } catch {}
     }
-    .task {
+    .task(id: attempt) {
       do {
         for try await next in backend.query("placeVisits:listVisits", as: [MapVisit].self) { visits = next }
       } catch {}
@@ -188,7 +188,7 @@ struct CalendarView: View {
         Text(copy("calendar.emptyDay"))
           .font(.subheadline).foregroundStyle(palette.muted)
           .frame(maxWidth: .infinity).padding(.vertical, 20)
-        if let saved { suggestions(from: saved) }
+        if let saved, let visits { suggestions(from: saved, visits: visits) }
       }
     }
     .padding(12)
@@ -205,7 +205,7 @@ struct CalendarView: View {
     }
   }
 
-  @ViewBuilder private func suggestions(from saved: [MapPlace]) -> some View {
+  @ViewBuilder private func suggestions(from saved: [MapPlace], visits: [MapVisit]) -> some View {
     let picks = MapPlace.suggestions(saved: saved, visits: visits, city: city)
     if picks.isEmpty {
       if saved.isEmpty, let link = AppLink("/add-spots") {

@@ -237,6 +237,9 @@ import Testing
 
   let mixed = [place("9", "Casa Vicens", "Barcelona", apple: "cv"), place("10", "Casa Vicens", "Barcelona")]
   #expect(MapPlace.suggestions(saved: mixed, visits: [], city: "Barcelona").map(\.id) == [mixed[0].id])
+  #expect(MapPlace.suggestions(saved: mixed.reversed(), visits: [], city: "Barcelona").map(\.id) == [mixed[1].id])
+  let chain = [place("11", "Federal", "Barcelona", apple: "f1"), place("12", "Federal", "Barcelona", apple: "f2")]
+  #expect(MapPlace.suggestions(saved: chain, visits: [], city: "Barcelona").map(\.id) == chain.map(\.id))
 
   #expect(MapPlace.suggestions(saved: saved, visits: visits, city: "Porto").isEmpty)
   #expect(MapPlace.suggestions(saved: saved, visits: visits, city: nil).isEmpty)

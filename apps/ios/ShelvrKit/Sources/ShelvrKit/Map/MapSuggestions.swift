@@ -8,11 +8,17 @@ extension MapPlace {
     let visited = MapVisit.visitedIDs(visits, among: saved)
     let wanted = local.filter { !visited.contains($0.id) }
     let went = local.filter { visited.contains($0.id) }
-    var venues = Set<String>()
+    var appleIds = Set<String>()
+    var names = [String: Bool]()
     let unique = (wanted + went).filter { place in
-      let keys = [place.appleId, key(place.name)].compactMap { $0 }
-      guard !keys.contains(where: venues.contains) else { return false }
-      venues.formUnion(keys)
+      let name = key(place.name)
+      if let appleId = place.appleId {
+        guard !appleIds.contains(appleId), names[name] != true else { return false }
+        appleIds.insert(appleId)
+      } else if names[name] != nil {
+        return false
+      }
+      names[name] = names[name] == true || place.appleId == nil
       return true
     }
     return Array(unique.prefix(limit))
