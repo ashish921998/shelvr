@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 const APP = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const SRC = join(APP, "src");
-const CONVEX = join(APP, "convex");
+const CONVEX = resolve(APP, "../backend/convex");
 
 // Server-only packages. Each one reached from `src/` through `@convex/...`
 // ships in the app bundle and runs at launch, because Expo Router loads every

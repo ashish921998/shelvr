@@ -1625,7 +1625,6 @@
     "one": "Ver %{formattedCount} más",
     "other": "Ver %{formattedCount} más"
   },
-  "homePlaces.recentSaves": "Guardados recientes",
   "placePage.call": "Llamar",
   "placePage.website": "Sitio web",
   "placePage.savesTab": "Guardados",

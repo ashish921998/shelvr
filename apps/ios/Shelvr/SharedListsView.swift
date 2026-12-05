@@ -44,7 +44,7 @@ struct JoinListView: View {
   var body: some View {
     SocialQuery(query: "sharedLists:invitePreview", arguments: ["token": token], type: ListInvite?.self) { invite in
       if let invite, !expired {
-        List {
+        PaletteList {
           Section {
             Text(invite.name).font(.title.bold())
             Text(invite.cities.joined(separator: " · "))
@@ -201,7 +201,7 @@ struct SharedListView: View {
           Analytics.capture("shared_list_opened", ["places": detail.places.count, "members": detail.members.count,
             "fresh": detail.places.filter(\.isNew).count])
         }
-        .sheet(isPresented: $add) { AddListPlaceView(detail: detail, initialCity: city).scrollContentBackground(.visible) }
+        .sheet(isPresented: $add) { AddListPlaceView(detail: detail, initialCity: city).paletteSheet() }
         .navigationTitle(detail.name)
         .onChange(of: city, initial: true) { _, value in
           if selectedCity != value { selectedCity = value }
@@ -219,7 +219,7 @@ struct SharedListView: View {
           description: Text(copy("sharedLists.goneBody")))
       }
     }
-    .sheet(isPresented: $askingName) { MemberNamePrompt(kind: "joined") {} }
+    .sheet(isPresented: $askingName) { MemberNamePrompt(kind: "joined") {}.paletteSheet() }
     .task(id: id) {
       guard joined else { return }
       do {
