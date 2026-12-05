@@ -10,7 +10,8 @@ import androidx.activity.viewModels
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.net.toUri
 import app.shelvr.kit.links.AppLink
-import app.shelvr.kit.links.PushNotificationOpen
+import app.shelvr.save.platform.Analytics
+import app.shelvr.save.platform.Notifications
 import app.shelvr.save.shell.ShellViewModel
 
 class MainActivity : ComponentActivity() {
@@ -43,16 +44,14 @@ class MainActivity : ComponentActivity() {
         val link = intent.takeIf { it.action == Intent.ACTION_VIEW }?.dataString
         val handled = when {
             link != null -> session.handleLink(link) || AppLink.parse(link)?.also(shell::receive) != null
-            else -> pushOpen(intent)?.also { shell.receive(it.link) } != null
+            else -> Notifications.opened(intent)?.also { opened ->
+                Analytics.notificationOpened(opened.properties)
+                shell.receive(opened.link)
+            } != null
         }
         if (handled) setIntent(Intent(this, MainActivity::class.java))
     }
 
-    private fun pushOpen(intent: Intent): PushNotificationOpen? {
-        val extras = intent.extras ?: return null
-        if (!extras.containsKey("url") && !extras.containsKey("body")) return null
-        return PushNotificationOpen.from(extras.keySet().associateWith { extras.getString(it) })
-    }
 
     private fun openBrowser(url: String): Boolean = try {
         CustomTabsIntent.Builder().setShowTitle(true).build().launchUrl(this, url.toUri())

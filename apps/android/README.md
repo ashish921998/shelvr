@@ -23,6 +23,28 @@ each replaces the other instead of installing beside it.
 The app stops at launch if a Debug build points at production or a Release build points anywhere
 else. Anonymous sign-in shows in Debug only.
 
+## Copy, notifications and analytics
+
+- **Copy.** `app/src/main/res/values*/copy.xml` is written from `apps/native/src/locales/*.json`
+  by `./gradlew :kit:generateStringResources`; do not edit it by hand. A catalog key becomes a
+  resource name with `.` replaced by `_` (`account.apple` is `R.string.account_apple`), and a key
+  with plural forms becomes `<plurals>`. Messages keep their named values (`%{city}`): read them
+  with `copy(R.string.x, "city" to name)` or `copy(R.plurals.x, count)` from
+  `app.shelvr.save.platform`, which fill `%{count}` and `%{formattedCount}` too. `:kit:test` fails
+  when the committed files no longer match the catalogs.
+- **Notifications.** Pushes keep the channel IDs the Expo build created (`weekly-shelf`,
+  `save-reminders`, `plan-votes`, `trial-reminder`, and Expo's fallback channel).
+  `ExpoPushMessage.from(remoteMessage.data)` reads what the Expo push service sends and
+  `Notifications.show` posts it; a tap hands the payload's normalized route to the shell, which
+  opens that screen, and records `notification_opened`. In Debug builds,
+  `adb shell am broadcast -n app.shelvr.save.preview/app.shelvr.save.platform.DebugPushReceiver`
+  with the same extras posts one, as `tools/emulator-checks.sh` does. `PushEnrollment` keeps one registration per signed-in session: a rotated
+  token is registered before the old one is retired, and another account's registration is retired
+  before the new account registers.
+- **Analytics.** PostHog starts only when the build has `POSTHOG_PROJECT_TOKEN` and
+  `POSTHOG_HOST` in its environment. Event names are the ones in
+  `apps/native/src/lib/analytics.ts`, which `:kit:test` checks.
+
 ## Set up
 
 You need JDK 21 and the Android SDK.

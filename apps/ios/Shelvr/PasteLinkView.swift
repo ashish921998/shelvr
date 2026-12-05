@@ -15,7 +15,7 @@ struct PasteLinkView: View {
   @FocusState private var focused: Bool
 
   var body: some View {
-    Form {
+    PaletteForm {
       Section {
         TextField(copy("capture.linkPlaceholder"), text: $input)
           .textInputAutocapitalization(.never)

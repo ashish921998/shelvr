@@ -2,7 +2,7 @@
 
 Goal: replace the Expo client in `apps/native` on iOS with a native SwiftUI app in `apps/ios`;
 the Expo client stays as the Android app. The
-Convex backend in `apps/native/convex` stays as it is. The new app ships as an update to the
+Convex backend in `apps/backend/convex` stays as it is. The new app ships as an update to the
 same App Store app, so every installed user keeps their account, saves and subscription.
 
 Each milestone below is one pull request. It lands on `main` only when its checks pass. The

@@ -20,7 +20,7 @@ struct LibraryPlaceEditor: View {
   var body: some View {
     Group {
       if let original {
-        Form {
+        PaletteForm {
           Section {
             ForEach(Array(places.enumerated()), id: \.offset) { index, place in
               VStack(alignment: .leading) {

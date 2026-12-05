@@ -17,6 +17,9 @@ android {
         versionCode = 1
         versionName = "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        val posthog = { name: String -> providers.environmentVariable(name).orElse("").get() }
+        buildConfigField("String", "POSTHOG_PROJECT_TOKEN", "\"${posthog("POSTHOG_PROJECT_TOKEN")}\"")
+        buildConfigField("String", "POSTHOG_HOST", "\"${posthog("POSTHOG_HOST")}\"")
     }
 
     buildTypes {
@@ -25,6 +28,7 @@ android {
             buildConfigField("String", "SHELVR_VARIANT", "\"development\"")
             buildConfigField("String", "CONVEX_URL", "\"https://amicable-antelope-639.convex.cloud\"")
             manifestPlaceholders["oauthScheme"] = "shelvr-preview"
+            buildConfigField("String", "APP_SCHEME", "\"shelvr-preview\"")
             resValue("string", "app_name", "Shelvr Preview")
         }
         release {
@@ -33,6 +37,7 @@ android {
             buildConfigField("String", "SHELVR_VARIANT", "\"production\"")
             buildConfigField("String", "CONVEX_URL", "\"https://amiable-setter-120.convex.cloud\"")
             manifestPlaceholders["oauthScheme"] = "shelvr"
+            buildConfigField("String", "APP_SCHEME", "\"shelvr\"")
             resValue("string", "app_name", "Shelvr")
         }
     }
@@ -41,6 +46,10 @@ android {
         compose = true
         buildConfig = true
         resValues = true
+    }
+
+    androidResources {
+        generateLocaleConfig = true
     }
 
     compileOptions {
@@ -70,6 +79,7 @@ dependencies {
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.lifecycle.process)
     implementation(libs.browser)
+    implementation(libs.posthog.android)
     implementation(libs.navigation3.ui)
     implementation(libs.lifecycle.viewmodel.navigation3)
     implementation(platform(libs.compose.bom))

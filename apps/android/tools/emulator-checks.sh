@@ -136,6 +136,38 @@ open_push() { adb shell "am start -W -n $PKG/$ACTIVITY --es url '$1'" >/dev/null
 
 expect_route() { wait_for destination_route "$1" "${2:-30}"; }
 
+post_push() {
+  local body="{\\\"url\\\":\\\"$2\\\",\\\"kind\\\":\\\"$3\\\",\\\"notificationId\\\":\\\"$4\\\"}"
+  adb shell "am broadcast -n $PKG/app.shelvr.save.platform.DebugPushReceiver --es title '$1' --es message 'Tap to open' --es channelId save-reminders --es body \"$body\"" | grep -q 'result=1' ||
+    fail "the notification for $2 was not posted" failure-post-push
+  log "posted a notification for $2"
+}
+
+tap_notification() {
+  local center="" deadline=$((SECONDS + 30))
+  adb shell cmd statusbar expand-notifications
+  while [[ -z $center ]] && ((SECONDS < deadline)); do
+    sleep 2
+    center=$(ui | python3 -c '
+import sys, xml.etree.ElementTree as ET
+try:
+    root = ET.fromstring(sys.stdin.read())
+except ET.ParseError:
+    sys.exit(0)
+for n in root.iter("node"):
+    if n.get("text") == sys.argv[1]:
+        a, b = n.get("bounds").strip("[]").split("][")
+        x1, y1 = map(int, a.split(",")); x2, y2 = map(int, b.split(","))
+        print((x1 + x2) // 2, (y1 + y2) // 2)
+        break
+' "$1")
+  done
+  [[ -n $center ]] || fail "no notification titled '$1' in the shade" failure-notification
+  dismiss_system_dialog
+  adb shell input tap $center
+  log "tapped the notification '$1'"
+}
+
 airplane() { adb shell cmd connectivity airplane-mode "$1"; log "airplane mode $1"; }
 
 same_account() {
@@ -280,6 +312,15 @@ log "a stray OAuth callback leaves the open screen in place"
 open_push "/trip-plan/abc"
 expect_route /trip-plan/abc
 shot 11-push-trip-plan
+adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS
+post_push "A save to read" /item/push-save read_reminder r1
+tap_notification "A save to read"
+expect_route /item/push-save
+shot 11a-notification-save
+post_push "Your trip starts tomorrow" "shelvr-preview:///trip-plan/push-trip" trip_eve t1
+tap_notification "Your trip starts tomorrow"
+expect_route /trip-plan/push-trip
+shot 11b-notification-trip
 open_push "/digest/d1"
 wait_for library_tab
 tap add_spots

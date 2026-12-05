@@ -37,7 +37,7 @@ struct AccountView: View {
   @Environment(\.palette) private var palette
 
   var body: some View {
-    List {
+    PaletteList {
       Section {
         Label(user?.email ?? copy("account.signedIn"), systemImage: "person.crop.circle")
           .accessibilityIdentifier("signed-in-user")
@@ -50,7 +50,6 @@ struct AccountView: View {
         } else if planFailed { Button(copy("common.retry")) { retry += 1 } }
         else { ProgressView(copy("pro.checking")) }
       }
-      .listRowBackground(palette.frame)
       Section {
         Picker(copy("profile.appearance"), selection: $appearance) {
           ForEach(["system", "light", "warmDark"], id: \.self) { mode in
@@ -65,7 +64,6 @@ struct AccountView: View {
         }
         NavigationLink(copy("profile.settings")) { AccountSettingsView().scrollContentBackground(.hidden).background(palette.background.ignoresSafeArea()) }
       }
-      .listRowBackground(palette.frame)
       Section {
         Button(copy(signingOut ? "account.signingOut" : "account.signOut")) {
           guard !signingOut else { return }
@@ -76,7 +74,7 @@ struct AccountView: View {
           }
         }.disabled(signingOut)
         if signOutFailed { Text(copy("account.signOutFailed")).foregroundStyle(.red) }
-      }.listRowBackground(palette.frame)
+      }
     }
     .scrollContentBackground(.hidden)
     .background(palette.background.ignoresSafeArea())
@@ -105,7 +103,7 @@ private struct FeedbackView: View {
   @State private var failed = false
 
   var body: some View {
-    Form {
+    PaletteForm {
       if sent { Text(copy("feedback.thanks")) }
       else {
         Section {

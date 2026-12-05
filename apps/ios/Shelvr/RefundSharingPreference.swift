@@ -56,7 +56,7 @@ struct RefundSharingPreference: View {
     }
     .sheet(isPresented: $reviewing, onDismiss: { reviewFailed = false }) {
       NavigationStack {
-        Form {
+        PaletteForm {
           Section {
             Text(copy("refundConsent.disclosure"))
             Text(copy("refundConsent.optional"))
@@ -69,13 +69,14 @@ struct RefundSharingPreference: View {
             if reviewFailed { Text(copy("refundConsent.error")).foregroundStyle(.red) }
           }.disabled(saving)
         }
-        .navigationTitle(copy("refundConsent.title")).scrollContentBackground(.visible)
+        .navigationTitle(copy("refundConsent.title"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
           Button(copy("common.close")) { reviewing = false }.disabled(saving)
         }
       }
       .interactiveDismissDisabled(saving)
+      .paletteSheet()
     }
   }
 
