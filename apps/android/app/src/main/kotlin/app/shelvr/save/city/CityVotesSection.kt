@@ -54,6 +54,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+private const val PLAN_SHARE_TTL_MS = 7L * 24 * 60 * 60 * 1000
+
 @Composable
 fun CityVotesSection(city: String, pins: List<CityPlace>) {
     val backend = rememberCityBackend()
@@ -190,7 +192,8 @@ private fun AskSheet(city: String, pins: List<CityPlace>, open: CityVotes?, dism
                             val owner = backend.userId
                             scope.launch {
                                 try {
-                                    val reused = open?.takeIf { it.isOpen(System.currentTimeMillis()) && it.sameSelection(chosen, pins) }
+                                    val started = System.currentTimeMillis()
+                                    val reused = open?.takeIf { it.isOpen(started) && it.sameSelection(chosen, pins) }
                                     val token = if (reused != null) {
                                         reused.token
                                     } else {
@@ -199,7 +202,7 @@ private fun AskSheet(city: String, pins: List<CityPlace>, open: CityVotes?, dism
                                     }
                                     if (backend.userId == owner) {
                                         share = PlanFailure.voteUrl(token, BuildConfig.SHELVR_WEB_URL)
-                                        shareExpires = reused?.expiresAt
+                                        shareExpires = reused?.expiresAt ?: (started + PLAN_SHARE_TTL_MS).toDouble()
                                     }
                                 } catch (error: CancellationException) {
                                     throw error
