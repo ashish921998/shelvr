@@ -9,6 +9,12 @@ extension MapPlace {
     let wanted = local.filter { !visited.contains($0.id) }
     let went = local.filter { visited.contains($0.id) }
     var venues = Set<String>()
-    return Array((wanted + went).filter { venues.insert($0.appleId ?? key($0.name)).inserted }.prefix(limit))
+    let unique = (wanted + went).filter { place in
+      let keys = [place.appleId, key(place.name)].compactMap { $0 }
+      guard !keys.contains(where: venues.contains) else { return false }
+      venues.formUnion(keys)
+      return true
+    }
+    return Array(unique.prefix(limit))
   }
 }

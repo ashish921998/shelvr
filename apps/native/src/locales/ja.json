@@ -1481,5 +1481,5 @@
   "placePage.aboutTab": "概要",
   "item.savedFrom": "%{source}から保存",
   "calendar.emptyDay": "この日の予定はありません",
-  "calendar.fromYourSaves": "保存から"
+  "calendar.fromYourSaves": "保存したものから"
 }

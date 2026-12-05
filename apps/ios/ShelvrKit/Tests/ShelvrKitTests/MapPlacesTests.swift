@@ -235,6 +235,9 @@ import Testing
     from: Data(#"[{"key":"federalcafe","name":"Federal Café","spots":[{"lat":41.380,"lng":2.170}]}]"#.utf8))
   #expect(MapPlace.suggestions(saved: branches, visits: spot, city: "Barcelona").map(\.id) == [branches[1].id])
 
+  let mixed = [place("9", "Casa Vicens", "Barcelona", apple: "cv"), place("10", "Casa Vicens", "Barcelona")]
+  #expect(MapPlace.suggestions(saved: mixed, visits: [], city: "Barcelona").map(\.id) == [mixed[0].id])
+
   #expect(MapPlace.suggestions(saved: saved, visits: visits, city: "Porto").isEmpty)
   #expect(MapPlace.suggestions(saved: saved, visits: visits, city: nil).isEmpty)
 }
