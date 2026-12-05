@@ -50,11 +50,12 @@ struct SignInCredentialTests {
     #expect(credential == .oauthCode(provider: "google", code: "abc", verifier: "verifier"))
   }
 
-  @Test func oauthCallbackWithoutACodeIsRefused() {
+  @Test(arguments: ["shelvr://?error=access_denied", "shelvr://?code="])
+  func oauthCallbackWithoutACodeIsRefused(callback: String) {
     let start = OAuthStart(url: URL(string: "https://example.com/start")!, verifier: "verifier")
     #expect(throws: AuthSessionError.signInRefused) {
       try SignInCredential.oauthCode(
-        provider: "google", callback: URL(string: "shelvr://?error=access_denied")!, start: start)
+        provider: "google", callback: URL(string: callback)!, start: start)
     }
   }
 }

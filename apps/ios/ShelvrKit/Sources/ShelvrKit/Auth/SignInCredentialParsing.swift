@@ -21,7 +21,8 @@ extension SignInCredential {
   {
     guard
       let code = URLComponents(url: callback, resolvingAgainstBaseURL: false)?
-        .queryItems?.first(where: { $0.name == "code" })?.value
+        .queryItems?.first(where: { $0.name == "code" })?.value,
+      !code.isEmpty
     else { throw AuthSessionError.signInRefused }
     return .oauthCode(provider: provider, code: code, verifier: start.verifier)
   }
