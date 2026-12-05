@@ -93,6 +93,7 @@ dependencies {
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.lifecycle.process)
+    implementation(libs.exifinterface)
     implementation(libs.browser)
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)

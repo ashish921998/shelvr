@@ -7,6 +7,7 @@ convex = "0.9.0"
 composeBom = "2026.12.00"
 activityCompose = "1.13.0"
 lifecycle = "2.11.1"
+exifinterface = "1.4.1"
 browser = "1.10.0"
 coreKtx = "1.19.1"
 junit = "4.13.2"
@@ -34,6 +35,7 @@ activity-compose = { module = "androidx.activity:activity-compose", version.ref 
 lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }
 lifecycle-viewmodel-compose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifecycle" }
 lifecycle-process = { module = "androidx.lifecycle:lifecycle-process", version.ref = "lifecycle" }
+exifinterface = { module = "androidx.exifinterface:exifinterface", version.ref = "exifinterface" }
 browser = { module = "androidx.browser:browser", version.ref = "browser" }
 core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
 junit = { module = "junit:junit", version.ref = "junit" }

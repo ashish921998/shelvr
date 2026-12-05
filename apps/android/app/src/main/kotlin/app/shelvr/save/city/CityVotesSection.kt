@@ -125,6 +125,7 @@ private fun AskSheet(city: String, pins: List<CityPlace>, open: CityVotes?, dism
     val scope = rememberCoroutineScope()
     var selection by remember { mutableStateOf(CityVotes.initialSelection(open, pins).toSet()) }
     var share by remember { mutableStateOf<String?>(null) }
+    var shareExpires by remember { mutableStateOf<Double?>(null) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     val failed = stringResource(R.string.plan_ask_failed)
@@ -169,7 +170,17 @@ private fun AskSheet(city: String, pins: List<CityPlace>, open: CityVotes?, dism
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val link = share
                 if (link != null) {
-                    PrimaryButton(stringResource(R.string.plan_share_link), { shareText(context, link) }, Modifier.testTag("plan_share_link"))
+                    PrimaryButton(
+                        stringResource(R.string.plan_share_link),
+                        {
+                            if (shareExpires?.let { it <= System.currentTimeMillis() } == true) {
+                                share = null
+                            } else {
+                                shareText(context, link)
+                            }
+                        },
+                        Modifier.testTag("plan_share_link"),
+                    )
                 } else {
                     PrimaryButton(
                         stringResource(R.string.plan_ask_send),
@@ -179,13 +190,17 @@ private fun AskSheet(city: String, pins: List<CityPlace>, open: CityVotes?, dism
                             val owner = backend.userId
                             scope.launch {
                                 try {
-                                    val token = if (open != null && open.isOpen(System.currentTimeMillis()) && open.sameSelection(chosen, pins)) {
-                                        open.token
+                                    val reused = open?.takeIf { it.isOpen(System.currentTimeMillis()) && it.sameSelection(chosen, pins) }
+                                    val token = if (reused != null) {
+                                        reused.token
                                     } else {
                                         val space = backend.mutate<String>(CityCalls.ensureCitySpace(city))
                                         backend.mutate<String>(CityCalls.createPlanShare(city, space, chosen))
                                     }
-                                    if (backend.userId == owner) share = PlanFailure.voteUrl(token, BuildConfig.SHELVR_WEB_URL)
+                                    if (backend.userId == owner) {
+                                        share = PlanFailure.voteUrl(token, BuildConfig.SHELVR_WEB_URL)
+                                        shareExpires = reused?.expiresAt
+                                    }
                                 } catch (error: CancellationException) {
                                     throw error
                                 } catch (error: Exception) {

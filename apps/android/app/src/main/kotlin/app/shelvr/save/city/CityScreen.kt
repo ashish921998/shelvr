@@ -291,7 +291,7 @@ fun CitiesScreen(navigator: CityNavigator, trip: Boolean = false) {
     val backend = rememberCityBackend()
     var attempt by remember { mutableIntStateOf(0) }
     val cities by backend.collect<List<CityRow>>(CityCalls.cities(), attempt)
-    CityScaffold(stringResource(R.string.city_cities), navigator.back) { padding ->
+    CityScaffold(stringResource(if (trip) R.string.plan_trip else R.string.city_cities), navigator.back) { padding ->
         when (val loaded = cities) {
             Loaded.Loading -> Loading(Modifier.padding(padding))
             is Loaded.Failed -> RetryBox({ attempt++ }, Modifier.padding(padding))
@@ -299,10 +299,11 @@ fun CitiesScreen(navigator: CityNavigator, trip: Boolean = false) {
                 Modifier.fillMaxSize().testTag("cities"),
                 contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding()),
             ) {
-                if (loaded.value.isEmpty()) {
-                    item { EmptyState(Icons.Filled.LocationOn, stringResource(R.string.plan_empty_title), null) }
+                val rows = if (trip) loaded.value.filter { it.placeCount != 0.0 } else loaded.value
+                if (rows.isEmpty()) {
+                    item { EmptyState(Icons.Filled.LocationOn, stringResource(R.string.plan_empty_title), if (trip) stringResource(R.string.plan_needs_places) else null) }
                 }
-                items(loaded.value, key = { it.city }) { row ->
+                items(rows, key = { it.city }) { row ->
                     ListItem(
                         supportingContent = {
                             val places = (row.placeCount ?: row.count).toInt()

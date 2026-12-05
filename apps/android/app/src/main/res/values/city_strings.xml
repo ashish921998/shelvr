@@ -45,6 +45,7 @@
     <string name="plan_passes">%1$d passes</string>
     <string name="plan_open_maps">Open in Maps</string>
     <string name="plan_empty_title">No places yet</string>
+    <string name="plan_needs_places">Save a few places in a city first, then make a plan.</string>
     <string name="date_planning">Finding your evening</string>
     <string name="date_share_intro">Date night in %1$s? Here\'s the plan:</string>
     <string name="date_send">Send to your date</string>

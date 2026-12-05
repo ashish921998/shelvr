@@ -5,7 +5,6 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import android.graphics.Matrix
-import android.media.ExifInterface
 import android.net.Uri
 import android.os.Build
 import android.util.Base64
@@ -62,6 +61,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.exifinterface.media.ExifInterface
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -383,8 +383,13 @@ private fun StayOption(label: String, icon: androidx.compose.ui.graphics.vector.
 private fun PinSheet(center: LatLng?, dismiss: () -> Unit, choose: (LatLng) -> Unit) {
     var point by remember { mutableStateOf<LatLng?>(null) }
     val camera = rememberCameraPositionState { center?.let { position = CameraPosition.fromLatLngZoom(it, 12f) } }
+    var moved by remember { mutableStateOf(false) }
+    val reason = camera.cameraMoveStartedReason
+    LaunchedEffect(reason) {
+        if (reason == CameraMoveStartedReason.GESTURE || reason == CameraMoveStartedReason.API_ANIMATION) moved = true
+    }
     LaunchedEffect(center) {
-        if (center != null && point == null && camera.cameraMoveStartedReason != CameraMoveStartedReason.GESTURE) {
+        if (center != null && point == null && !moved) {
             camera.position = CameraPosition.fromLatLngZoom(center, 12f)
         }
     }
