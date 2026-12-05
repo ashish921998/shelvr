@@ -7,9 +7,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PushChannelTest {
-    private fun source(path: String): String {
+    private fun source(vararg paths: String): String {
         val file = generateSequence(File("").absoluteFile) { it.parentFile }
-            .map { File(it, path) }
+            .flatMap { root -> paths.asSequence().map { File(root, it) } }
             .first { it.exists() }
         return file.readText()
     }
@@ -19,7 +19,7 @@ class PushChannelTest {
 
     @Test
     fun keepsEveryChannelIdTheExpoBuildCreatedAndTheBackendSends() {
-        val sent = quoted(source("apps/native/convex/notificationDelivery.ts"), """channelId:\s*"([^"]+)"""")
+        val sent = quoted(source("apps/backend/convex/notificationDelivery.ts", "apps/native/convex/notificationDelivery.ts"), """channelId:\s*"([^"]+)"""")
         val created = quoted(source("apps/native/src/lib/notification-token.ts"), """setNotificationChannelAsync\("([^"]+)"""") +
             quoted(source("apps/native/src/lib/trial-reminder.ts"), """CHANNEL_ID = "([^"]+)"""")
         val ours = PushChannel.entries.map { it.id }.toSet()
