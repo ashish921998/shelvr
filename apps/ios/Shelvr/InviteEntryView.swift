@@ -76,11 +76,12 @@ struct InviteEntryView: View {
             entry.previewRevision == offer.revision else { return }
           entry.accept(offer.invite, account: offer.account)
         }) { offer in
-          MemberNamePrompt(kind: "join") { approvedName = offer }
+          MemberNamePrompt(kind: "join") { approvedName = offer }.paletteSheet()
         }
         .safeAreaInset(edge: .bottom) { if entry.failed { Text(copy("errors.tryAgain")).foregroundStyle(.secondary) } }
         .toolbar { ToolbarItem(placement: .cancellationAction) { Button(copy("common.close")) { entry.preview = nil } } }
       }
+      .paletteSheet()
     }
   }
 

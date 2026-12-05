@@ -32,17 +32,6 @@ struct ShelvrApp: App {
   }
 }
 
-extension AppEnvironment {
-  @MainActor static let sharedBackend = Backend(environment: .current)
-  static let current: AppEnvironment = {
-    do {
-      return try AppEnvironment(infoDictionary: Bundle.main.infoDictionary ?? [:])
-    } catch {
-      fatalError("Shelvr build configuration is invalid: \(error)")
-    }
-  }()
-}
-
 extension EnvironmentValues {
   @Entry var copy = Copy()
 }

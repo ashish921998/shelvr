@@ -2,7 +2,7 @@
 
 Goal: replace the Expo client in `apps/native` on iOS with a native SwiftUI app in `apps/ios`;
 the Expo client stays as the Android app. The
-Convex backend in `apps/native/convex` stays as it is. The new app ships as an update to the
+Convex backend in `apps/backend/convex` stays as it is. The new app ships as an update to the
 same App Store app, so every installed user keeps their account, saves and subscription.
 
 Each milestone below is one pull request. It lands on `main` only when its checks pass. The
@@ -85,12 +85,13 @@ The Swift CI workflow runs the package tests and arm64 simulator build on change
   Expo token that can replace a newer Swift session. Production builds offer only Apple and
   Google sign-in, so signing in again returns the same account. The Expo refresh token stays
   unused in the Keychain (service `app:no-auth`).
-- **Push stops or doubles.** The backend sends only through Expo. The Swift app must register an
-  `ExponentPushToken`, reuse the Expo installation id so the token does not change, and keep
-  revoking old tokens on sign-out. A new installation id gives a second token for the same
-  phone, and every push arrives twice. Milestone 11 reads the id the Expo build stored
-  before registering: a Keychain generic password with service = bundle id and
-  account = `EXDeviceInstallationUUIDKey` (expo-notifications 58.1.5).
+- **Push stops or doubles.** The backend sends only through Expo until milestone 13 of the [Android
+  plan](android-migration.md) moves both native apps to FCM and APNs. Until then the Swift app must
+  register an `ExponentPushToken`, reuse the Expo installation id so the token does not change, and
+  keep revoking old tokens on sign-out. A new installation id gives a second token for the same
+  phone, and every push arrives twice. Milestone 11 reads the id the Expo build stored before
+  registering: a Keychain generic password with service = bundle id and account =
+  `EXDeviceInstallationUUIDKey` (expo-notifications 58.1.5).
 - **Duplicate saves.** Retries must reuse the same `operationId` (`share:<uuid>`,
   `link:<uuid>`, `image:<uuid>`, `siri:<uuid>`).
 - **Client copies of server rules drift.** Pin dedup, kinds and emoji, visited matching and vote
