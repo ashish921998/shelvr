@@ -64,7 +64,7 @@ class CityPlansTest {
 
     @Test
     fun countryChoicesMatchTheBackendAndDatesAreInclusive() {
-        val supported = decode<Map<String, String>>(java.io.File("../../native/convex/model/tripCountries.json").readText())
+        val supported = decode<Map<String, String>>(java.io.File("../../backend/convex/model/tripCountries.json").readText())
         assertEquals(supported.keys, BlankTrip.countryCodes.toSet())
         assertEquals(3, BlankTrip.dayCount(LocalDate.of(2026, 10, 31), LocalDate.of(2026, 11, 2)))
         assertEquals("2026-03-09", BlankTrip.dateKey(LocalDate.of(2026, 3, 9)))
