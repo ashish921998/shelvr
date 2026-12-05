@@ -13,7 +13,6 @@ import {
   forgetPaywallFunnel,
   hasActiveEntitlement,
   paywallVariables,
-  readPaywallContext,
   readPaywallOffering,
   refreshCustomerInfo,
   recordAccess,
@@ -623,11 +622,11 @@ export async function readRcTrialCancellation(): Promise<TrialCancellationState>
   return await readFreshTrialCancellation(rc);
 }
 
-/** True only when RevenueCat says "eligible"; a pending sync, failed read or unknown answer reads as false. */
+/** True only when RevenueCat says the yearly free trial is "eligible"; a pending sync, failed read or unknown answer reads as false. */
 export async function readTrialEligible(): Promise<boolean> {
   if (!(await awaitRcSyncReady())) return false;
   try {
-    return (await readPaywallContext()).trial_eligible === "eligible";
+    return (await readPaywallOffering()).trialOfferEligibility === "eligible";
   } catch {
     return false;
   }

@@ -1,9 +1,5 @@
 import { useEffect } from "react";
-import {
-  analytics,
-  type PaywallContext,
-  type TrialEligibility,
-} from "@/lib/analytics";
+import { analytics, type TrialEligibility } from "@/lib/analytics";
 import { trialTimelineVariables, type TrialPeriod } from "@/lib/date";
 import { formattingLocale, t } from "@/lib/i18n";
 import { getPurchases } from "@/lib/revenuecat-module";
@@ -130,28 +126,6 @@ async function retryOnce<T>(
     if (Date.now() >= deadline) throw error;
     return read();
   }
-}
-
-export async function readPaywallContext(): Promise<PaywallContext> {
-  const rc = getPurchases();
-  if (!rc) return {};
-  const startedAt = Date.now();
-  const { offering } = await withTimeout(
-    rc.getOfferings().then((offerings) => ({ offering: offerings.current })),
-    PAYWALL_CONTEXT_TIMEOUT_MS,
-  );
-  if (!offering) return {};
-  const ids = offering.availablePackages.map((pkg) => pkg.product.identifier);
-  const eligibility = await withTimeout(
-    rc.checkTrialOrIntroductoryPriceEligibility(ids).then((answers) => ({
-      trial_eligible: foldTrialEligibility(
-        ids.map((id) => answers[id]?.status),
-        rc.INTRO_ELIGIBILITY_STATUS,
-      ),
-    })),
-    Math.max(0, PAYWALL_CONTEXT_TIMEOUT_MS - (Date.now() - startedAt)),
-  );
-  return { offering_id: offering.identifier, ...eligibility };
 }
 
 export const NO_TRIAL_OFFERING_ID = "weekly_annual_draft";

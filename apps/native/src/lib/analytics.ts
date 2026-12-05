@@ -49,7 +49,7 @@ export type TrialEligibility =
   | "no_intro"
   | "unknown";
 
-export type PaywallContext = {
+type PaywallContext = {
   offering_id?: string;
   trial_eligible?: TrialEligibility;
 };
