@@ -204,6 +204,24 @@ class BackendTest {
     }
 
     @Test
+    fun signingOutAgainWorksWhileTheLastServerSignOutIsStillOpen() = runTest {
+        val transport = FakeTransport(respond(tokens("a")), respond(tokens("b")))
+        val (backend) = backend(transport)
+        backend.start()
+        backend.signIn(SignInCredential.Anonymous)
+        transport.signOutGate = CompletableDeferred()
+        launch { backend.signOut() }
+        runCurrent()
+        assertEquals(Backend.State.SignedOut, backend.state.value)
+        backend.signIn(SignInCredential.Anonymous)
+        launch { backend.signOut() }
+        runCurrent()
+        assertEquals(Backend.State.SignedOut, backend.state.value)
+        assertNull(vault.tokens)
+        transport.signOutGate?.complete(Unit)
+    }
+
+    @Test
     fun losingAuthenticationWhileSignedInSignsOut() = runTest {
         val (backend, connection) = backend(FakeTransport(respond(tokens("a"))))
         backend.start()
