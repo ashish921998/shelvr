@@ -22,4 +22,14 @@
     <string name="connection_connecting">Connecting</string>
     <string name="offline_title">You\'re offline</string>
     <string name="offline_body">Shelvr will reconnect when your network is back.</string>
+    <string name="push_label">Push</string>
+    <string name="push_not_configured">Not in this build</string>
+    <string name="push_needs_permission">Off</string>
+    <string name="push_registering">Registering</string>
+    <string name="push_registered">Registered</string>
+    <string name="push_failed">Retrying</string>
+    <string name="push_allow">Turn on notifications</string>
+    <string name="channel_weekly_shelf">Weekly shelf</string>
+    <string name="channel_save_reminders">Save reminders</string>
+    <string name="channel_plan_votes">Plan votes</string>
 </resources>

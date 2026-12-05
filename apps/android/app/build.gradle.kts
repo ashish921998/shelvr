@@ -7,6 +7,29 @@ plugins {
 fun setting(name: String): String =
     providers.gradleProperty(name).orElse(providers.environmentVariable(name)).getOrElse("")
 
+val googleServices: Map<*, *>? = setting("GOOGLE_SERVICES_JSON").ifEmpty { null }?.let { path ->
+    runCatching { groovy.json.JsonSlurper().parse(file(path)) as Map<*, *> }
+        .getOrElse { throw GradleException("GOOGLE_SERVICES_JSON must be a readable Firebase JSON file.") }
+}
+
+fun firebaseValues(packageName: String): Map<String, String> {
+    val json = googleServices ?: return emptyMap()
+    val client = (json["client"] as? List<*>).orEmpty().filterIsInstance<Map<*, *>>().firstOrNull {
+        ((it["client_info"] as? Map<*, *>)?.get("android_client_info") as? Map<*, *>)?.get("package_name") == packageName
+    } ?: throw GradleException("GOOGLE_SERVICES_JSON requires a Firebase client for $packageName.")
+    val project = json["project_info"] as? Map<*, *>
+    val values = mapOf(
+        "google_app_id" to (client["client_info"] as? Map<*, *>)?.get("mobilesdk_app_id"),
+        "google_api_key" to (client["api_key"] as? List<*>)?.filterIsInstance<Map<*, *>>()?.firstOrNull()?.get("current_key"),
+        "gcm_defaultSenderId" to project?.get("project_number"),
+        "project_id" to project?.get("project_id"),
+    ).mapValues { it.value?.toString().orEmpty() }
+    values.filterValues { it.isEmpty() }.keys.firstOrNull()?.let {
+        throw GradleException("GOOGLE_SERVICES_JSON has no $it for $packageName.")
+    }
+    return values
+}
+
 val debugKeystore: File? =
     setting("SHELVR_DEBUG_KEYSTORE").ifEmpty { null }?.let(::file)
         ?: File(System.getProperty("user.home"), ".config/shelvr/android-debug.keystore").takeIf { it.isFile }
@@ -46,6 +69,7 @@ android {
             buildConfigField("String", "CONVEX_URL", "\"https://amicable-antelope-639.convex.cloud\"")
             manifestPlaceholders["oauthScheme"] = "shelvr-preview"
             resValue("string", "app_name", "Shelvr Preview")
+            firebaseValues("app.shelvr.save.preview").forEach { (name, value) -> resValue("string", name, value) }
         }
         release {
             isMinifyEnabled = true
@@ -91,6 +115,8 @@ dependencies {
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.lifecycle.process)
     implementation(libs.browser)
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.messaging)
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)

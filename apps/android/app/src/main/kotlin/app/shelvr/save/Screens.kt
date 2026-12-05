@@ -1,5 +1,13 @@
 package app.shelvr.save
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -44,6 +52,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.shelvr.kit.Backend
 import dev.convex.android.WebSocketState
@@ -184,6 +193,8 @@ private fun SignedInScreen(session: SessionViewModel, userId: String) {
     val live by session.liveAccount.collectAsStateWithLifecycle()
     val connection by session.connection.collectAsStateWithLifecycle()
     val busy by session.busy.collectAsStateWithLifecycle()
+    val push by session.push.collectAsStateWithLifecycle()
+    val askForNotifications = rememberNotificationRequest(session)
     FillingScroll("signed_in") {
         Spacer(Modifier.weight(1f))
         Text(
@@ -215,8 +226,18 @@ private fun SignedInScreen(session: SessionViewModel, userId: String) {
                 stringResource(if (connection == WebSocketState.CONNECTED) R.string.connection_connected else R.string.connection_connecting),
                 "connection",
             )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+            Detail(stringResource(R.string.push_label), pushText(push), "push")
         }
         Spacer(Modifier.weight(1f))
+        if (push == PushController.Status.NeedsPermission) {
+            Button(
+                onClick = askForNotifications,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("push_allow"),
+            ) { Text(stringResource(R.string.push_allow)) }
+            Spacer(Modifier.size(12.dp))
+        }
         OutlinedButton(
             onClick = session::signOut,
             enabled = !busy,
@@ -248,6 +269,39 @@ private fun liveText(live: LiveAccount): String = when (live) {
     is LiveAccount.Other -> stringResource(R.string.live_query_other_account)
     is LiveAccount.Error -> live.message
 }
+
+@Composable
+private fun rememberNotificationRequest(session: SessionViewModel): () -> Unit {
+    val activity = LocalActivity.current
+    val openSettings = {
+        activity?.startActivity(
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, activity.packageName),
+        )
+    }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        session.notificationPermissionAnswered()
+        val blocked = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            activity?.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) == false
+        if (!granted && blocked) openSettings()
+    }
+    return {
+        val granted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || activity?.let {
+            ContextCompat.checkSelfPermission(it, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        } == true
+        if (granted) openSettings() else launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+}
+
+@Composable
+private fun pushText(status: PushController.Status): String = stringResource(
+    when (status) {
+        PushController.Status.NotConfigured -> R.string.push_not_configured
+        PushController.Status.SignedOut, PushController.Status.NeedsPermission -> R.string.push_needs_permission
+        PushController.Status.Registering -> R.string.push_registering
+        PushController.Status.Registered -> R.string.push_registered
+        PushController.Status.Failed -> R.string.push_failed
+    },
+)
 
 @Composable
 private fun Detail(label: String, value: String, tag: String) {

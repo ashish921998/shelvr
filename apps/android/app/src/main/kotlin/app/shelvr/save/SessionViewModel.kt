@@ -57,6 +57,7 @@ class SessionViewModel(application: Application, private val saved: SavedStateHa
     val busy: StateFlow<Boolean> = _busy.asStateFlow()
     val failed: StateFlow<Boolean> = _failed.asStateFlow()
     val connection: StateFlow<WebSocketState> = app.client.webSocketStateFlow
+    val push: StateFlow<PushController.Status> = app.push.status
 
     val liveAccount: StateFlow<LiveRead> = backend.state
         .flatMapLatest { if (it is Backend.State.SignedIn) currentUser(it.userId) else flowOf(LiveRead(LiveAccount.Waiting, 0)) }
@@ -107,6 +108,7 @@ class SessionViewModel(application: Application, private val saved: SavedStateHa
     fun signOut() {
         viewModelScope.launch {
             try {
+                app.push.beforeSignOut()
                 backend.signOut()
             } catch (error: CancellationException) {
                 throw error
@@ -114,6 +116,8 @@ class SessionViewModel(application: Application, private val saved: SavedStateHa
             }
         }
     }
+
+    fun notificationPermissionAnswered() = app.push.permissionChanged()
 
     fun handleLink(uri: String): Boolean {
         if (!backend.isOAuthCallback(uri)) return false

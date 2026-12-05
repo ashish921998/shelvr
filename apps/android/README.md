@@ -79,6 +79,26 @@ The Gradle wrapper downloads Gradle 9.6.0 on first run. If Maven Central answers
 egress address can hit its rate limit), add a mirror for that run:
 `-Pshelvr.mavenMirror=https://maven-central.storage-download.googleapis.com/maven2/`.
 
+## Push
+
+The Debug build gets push only when it is built with a Firebase client for
+`app.shelvr.save.preview`. Point `GOOGLE_SERVICES_JSON` (a Gradle property or an environment
+variable, the name the Expo build uses) at a `google-services.json` that has that client; the build
+fails if the file lacks it. Without the variable the build has no Firebase, and the signed-in screen
+shows Push as "Not in this build". CI writes the `GOOGLE_SERVICES_JSON_PREVIEW` secret to a file
+and passes it the same way. Release builds have no Firebase yet.
+
+Once signed in, tap Turn on notifications. The app trades its FCM token for an `ExponentPushToken`
+at Expo (with the EAS project ID and the Expo installation ID, so the token matches the one the Expo
+build would get on that install) and registers it with `notifications:registerDevice`. Push then
+reads "Registered". Sign-out unregisters the token first, so the next account on the phone can
+register it. Expo must hold an FCM V1 key for `app.shelvr.save.preview` to deliver to it.
+
+To send a push from the dev deployment, the account needs three ready saves and the weekly shelf
+on (`weeklyShelfEnabled` in its `notificationPreferences` row, which registering creates). Then
+from `apps/backend` run
+`pnpm exec convex run notifications:prepareWeeklyDigest '{"userId":"<account id>","now":4102444800000}'`.
+
 ## Emulator checks
 
 `tools/emulator-checks.sh` drives a Debug build on a running emulator with `adb` against the dev

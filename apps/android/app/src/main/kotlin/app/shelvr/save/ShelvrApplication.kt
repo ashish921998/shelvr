@@ -12,8 +12,13 @@ import app.shelvr.kit.auth.ConvexHttpAuthTransport
 import app.shelvr.kit.auth.OAuthFlow
 import app.shelvr.kit.auth.SecretTokenVault
 import app.shelvr.kit.auth.SignOutMarker
+import app.shelvr.kit.push.HttpExpoPushTokenExchange
+import app.shelvr.kit.push.PushInstallation
+import app.shelvr.kit.push.PushRegistration
 import dev.convex.android.ConvexClientWithAuth
 import java.io.File
+import java.util.Locale
+import java.util.TimeZone
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -23,6 +28,8 @@ class ShelvrApplication : Application() {
     lateinit var backend: Backend
         private set
     lateinit var client: ConvexClientWithAuth<String>
+        private set
+    lateinit var push: PushController
         private set
 
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -41,9 +48,19 @@ class ShelvrApplication : Application() {
         client = ConvexClientWithAuth(environment.convexUrl.toString(), SessionAuthProvider(session))
         val oauth = OAuthFlow(session, environment.oauthRedirect, KeystoreSecretStore(this, "oauth"))
         backend = Backend(environment, session, oauth, AndroidConvexConnection(client, this), scope)
+        val registration = PushRegistration(
+            appId = packageName,
+            installation = PushInstallation(noBackupFilesDir),
+            exchange = HttpExpoPushTokenExchange(),
+            registrar = ConvexDeviceRegistrar(client),
+            locale = { Locale.getDefault().language },
+            timezone = { TimeZone.getDefault().id },
+        )
+        push = PushController(this, backend, registration, scope).also { it.start() }
         ProcessLifecycleOwner.get().lifecycle.addObserver(
             object : DefaultLifecycleObserver {
                 override fun onStart(owner: LifecycleOwner) {
+                    push.permissionChanged()
                     scope.launch { backend.start() }
                 }
             },
