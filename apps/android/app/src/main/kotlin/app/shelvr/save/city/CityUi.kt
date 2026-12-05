@@ -164,4 +164,3 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
         modifier = modifier.fillMaxWidth().height(52.dp),
     ) { Text(text, style = MaterialTheme.typography.titleMedium) }
 }
-

@@ -203,4 +203,3 @@ private fun AskSheet(city: String, pins: List<CityPlace>, open: CityVotes?, dism
         }
     }
 }
-

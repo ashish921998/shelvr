@@ -50,7 +50,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -61,6 +60,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
 import app.shelvr.kit.city.BlankTrip
 import app.shelvr.kit.city.CityCalls
 import app.shelvr.kit.city.CityPlace
@@ -70,6 +72,7 @@ import app.shelvr.kit.city.TripSearchPlace
 import app.shelvr.save.R
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
+import com.google.maps.android.compose.CameraMoveStartedReason
 import com.google.maps.android.compose.GoogleMap
 import com.google.maps.android.compose.Marker
 import com.google.maps.android.compose.MarkerState
@@ -79,6 +82,7 @@ import java.time.LocalDate
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -91,11 +95,39 @@ private data class CityMatch(val locality: String, val location: Point? = null) 
     data class Point(val lat: Double, val lng: Double)
 }
 
+internal class CoverDecoding : ViewModel() {
+    class Decoded(val data: ByteArray?)
+
+    var loading by mutableStateOf(false)
+        private set
+    var result by mutableStateOf<Decoded?>(null)
+        private set
+    private var job: Job? = null
+
+    fun start(work: suspend () -> ByteArray?) {
+        job?.cancel()
+        loading = true
+        result = null
+        job = viewModelScope.launch {
+            val data = try {
+                work()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                null
+            }
+            result = Decoded(data)
+            loading = false
+        }
+    }
+
+    fun consume(): Decoded? = result.also { result = null }
+}
+
 @Composable
 fun BlankTripScreen(initialCity: String, navigator: CityNavigator) {
     val backend = rememberCityBackend()
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     var name by rememberSaveable { mutableStateOf(BlankTrip.limitedName(initialCity)) }
     var city by rememberSaveable { mutableStateOf(initialCity) }
     var countries by rememberSaveable { mutableStateOf(listOf<String>()) }
@@ -105,8 +137,7 @@ fun BlankTripScreen(initialCity: String, navigator: CityNavigator) {
     var days by rememberSaveable { mutableIntStateOf(5) }
     var stayStage by rememberSaveable { mutableStateOf(false) }
     var cover by rememberSaveable { mutableStateOf<ByteArray?>(null) }
-    var coverLoading by remember { mutableStateOf(false) }
-    var coverPick by remember { mutableIntStateOf(0) }
+    val decoding = viewModel<CoverDecoding>()
     var choosing by remember { mutableStateOf(false) }
     var pickingStart by remember { mutableStateOf(false) }
     var pickingEnd by remember { mutableStateOf(false) }
@@ -122,23 +153,14 @@ fun BlankTripScreen(initialCity: String, navigator: CityNavigator) {
     val valid = name.isNotBlank() && name.length <= BlankTrip.NAME_LIMIT && countries.isNotEmpty() && count in 1..BlankTrip.MAX_DAYS
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        val pick = ++coverPick
-        coverLoading = true
-        scope.launch {
-            try {
-                val data = withContext(Dispatchers.IO) { coverData(context, uri) }
-                if (pick != coverPick) return@launch
-                if (data == null) message = coverFailed else {
-                    cover = data
-                    message = null
-                }
-            } catch (error: CancellationException) {
-                throw error
-            } catch (_: Exception) {
-                if (pick == coverPick) message = coverFailed
-            } finally {
-                if (pick == coverPick) coverLoading = false
-            }
+        val app = context.applicationContext
+        decoding.start { withContext(Dispatchers.IO) { coverData(app, uri) } }
+    }
+    LaunchedEffect(decoding.result) {
+        val decoded = decoding.consume() ?: return@LaunchedEffect
+        if (decoded.data == null) message = coverFailed else {
+            cover = decoded.data
+            message = null
         }
     }
     LaunchedEffect(creation.outcome) {
@@ -219,10 +241,10 @@ fun BlankTripScreen(initialCity: String, navigator: CityNavigator) {
                 }
             }
             item {
-                PrimaryButton(stringResource(R.string.trip_start), { message = null; stayStage = true }, Modifier.testTag("trip_setup_start"), enabled = valid && !coverLoading)
+                PrimaryButton(stringResource(R.string.trip_start), { message = null; stayStage = true }, Modifier.testTag("trip_setup_start"), enabled = valid && !decoding.loading)
             }
             item {
-                TextButton(onClick = { navigator.openLink(BlankTrip.generationLink(city), replacing = true) }, modifier = Modifier.fillMaxWidth()) {
+                TextButton(onClick = { navigator.openLink(BlankTrip.generationLink(city)) }, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.trip_setup_generate))
                 }
             }
@@ -359,6 +381,11 @@ private fun StayOption(label: String, icon: androidx.compose.ui.graphics.vector.
 private fun PinSheet(center: LatLng?, dismiss: () -> Unit, choose: (LatLng) -> Unit) {
     var point by remember { mutableStateOf<LatLng?>(null) }
     val camera = rememberCameraPositionState { center?.let { position = CameraPosition.fromLatLngZoom(it, 12f) } }
+    LaunchedEffect(center) {
+        if (center != null && point == null && camera.cameraMoveStartedReason == CameraMoveStartedReason.NO_MOVEMENT_YET) {
+            camera.position = CameraPosition.fromLatLngZoom(center, 12f)
+        }
+    }
     ModalBottomSheet(onDismissRequest = dismiss, sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded), { true })) {
         Column(Modifier.navigationBarsPadding()) {
             Text(stringResource(R.string.trip_setup_drop_pin), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 20.dp))

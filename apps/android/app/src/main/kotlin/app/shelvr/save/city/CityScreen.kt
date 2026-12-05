@@ -106,13 +106,12 @@ fun CityScreen(city: String, navigator: CityNavigator, openOther: ((String) -> U
                         scope.launch {
                             try {
                                 backend.perform(CityCalls.changeVisit(pin, next))
+                                changing = false
                             } catch (error: CancellationException) {
                                 throw error
                             } catch (error: Exception) {
                                 changing = false
                                 snackbar.showSnackbar(if (error.isProRequired()) proMessage else failedMessage)
-                            } finally {
-                                changing = false
                             }
                         }
                     },
