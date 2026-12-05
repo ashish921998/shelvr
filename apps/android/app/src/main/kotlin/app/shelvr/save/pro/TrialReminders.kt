@@ -212,6 +212,22 @@ private data class ReminderPreferences(val weeklyShelfEnabled: Boolean, val remi
 private const val PRIMER_OWED = "owed"
 private const val PRIMER_ASKED = "asked"
 
+private class PrimerStore(private val context: Context) {
+    private fun store() = context.getSharedPreferences("trial-primer", Context.MODE_PRIVATE)
+
+    suspend fun owe(owner: String) = withContext(Dispatchers.IO) {
+        val key = "trial-primer-$owner"
+        val primers = store()
+        if (primers.getString(key, null) != PRIMER_ASKED) primers.edit().putString(key, PRIMER_OWED).commit()
+    }
+
+    suspend fun claim(owner: String): Boolean = withContext(Dispatchers.IO) {
+        val key = "trial-primer-$owner"
+        val primers = store()
+        primers.getString(key, null) == PRIMER_OWED && primers.edit().putString(key, PRIMER_ASKED).commit()
+    }
+}
+
 @Composable
 fun TrialReminderObserver(pro: ProViewModel, home: Boolean) {
     val context = LocalContext.current
@@ -226,7 +242,7 @@ fun TrialReminderObserver(pro: ProViewModel, home: Boolean) {
             result.getOrNull()?.let { value = it.remindersEnabled }
         }
     }
-    val primers = remember { context.getSharedPreferences("trial-primer", Context.MODE_PRIVATE) }
+    val primers = remember { PrimerStore(context) }
     var mayAsk by remember { mutableStateOf(false) }
     var primer by remember { mutableStateOf(false) }
     var previous by remember { mutableStateOf<Pair<String?, String?>>(null to null) }
@@ -241,8 +257,7 @@ fun TrialReminderObserver(pro: ProViewModel, home: Boolean) {
     LaunchedEffect(user, plan, nudges, active, refreshes) {
         val owner = user
         if (owner != null && TrialNotification.shouldArmPrimer(previous.first, previous.second, owner, plan?.status)) {
-            val key = "trial-primer-$owner"
-            if (primers.getString(key, null) != PRIMER_ASKED) primers.edit().putString(key, PRIMER_OWED).apply()
+            primers.owe(owner)
         }
         previous = user to plan?.status
         if (plan == null || owner == null) return@LaunchedEffect
@@ -262,9 +277,7 @@ fun TrialReminderObserver(pro: ProViewModel, home: Boolean) {
     LaunchedEffect(home, mayAsk, active, user) {
         val owner = user ?: return@LaunchedEffect
         if (!home || !mayAsk || !active || primer) return@LaunchedEffect
-        val key = "trial-primer-$owner"
-        if (primers.getString(key, null) != PRIMER_OWED) return@LaunchedEffect
-        primers.edit().putString(key, PRIMER_ASKED).apply()
+        if (!primers.claim(owner)) return@LaunchedEffect
         val undecided = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         if (undecided) primer = true

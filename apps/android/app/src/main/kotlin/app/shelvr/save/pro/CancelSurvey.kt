@@ -34,8 +34,10 @@ import com.revenuecat.purchases.Purchases
 import com.revenuecat.purchases.awaitCustomerInfo
 import com.revenuecat.purchases.PeriodType
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -44,15 +46,17 @@ private data class SurveyStatus(val asked: Boolean)
 @Serializable
 private data class SurveyResult(val accepted: Boolean)
 
-private class PendingSurveyResponses(context: Context) {
-    private val store = context.getSharedPreferences("cancel-survey", Context.MODE_PRIVATE)
+private class PendingSurveyResponses(private val context: Context) {
+    private fun store() = context.getSharedPreferences("cancel-survey", Context.MODE_PRIVATE)
 
-    fun save(id: String, response: CancelSurveyResponse): Boolean = store.edit().putString(id, response.raw).commit()
+    suspend fun save(id: String, response: CancelSurveyResponse): Boolean =
+        withContext(Dispatchers.IO) { store().edit().putString(id, response.raw).commit() }
 
-    fun pending(id: String): CancelSurveyResponse? = CancelSurveyResponse.from(store.getString(id, null))
+    suspend fun pending(id: String): CancelSurveyResponse? =
+        withContext(Dispatchers.IO) { CancelSurveyResponse.from(store().getString(id, null)) }
 
-    fun clear(id: String) {
-        store.edit().remove(id).apply()
+    suspend fun clear(id: String) {
+        withContext(Dispatchers.IO) { store().edit().remove(id).commit() }
     }
 }
 
@@ -160,13 +164,16 @@ fun CancelSurveyCard(pro: ProViewModel, home: Boolean) {
                     enabled = claimed,
                     onClick = {
                         val id = user ?: return@TextButton
-                        if (!responses.save(id, response)) {
-                            error = true
-                            return@TextButton
-                        }
-                        eligibility = CancelSurveyEligibility.INELIGIBLE
                         claimed = false
-                        scope.launch { deliver(id) }
+                        scope.launch {
+                            if (!responses.save(id, response)) {
+                                error = true
+                                claimed = true
+                                return@launch
+                            }
+                            eligibility = CancelSurveyEligibility.INELIGIBLE
+                            deliver(id)
+                        }
                     },
                 ) { Text(stringResource(response.label())) }
             }
