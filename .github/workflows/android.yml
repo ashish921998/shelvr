@@ -51,7 +51,19 @@ jobs:
       - name: Test kit and check it against Android 8 APIs
         run: ./gradlew :kit:check
 
+      - name: Use the shared debug keystore
+        env:
+          ANDROID_DEBUG_KEYSTORE_BASE64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$ANDROID_DEBUG_KEYSTORE_BASE64" ]; then
+            printf '%s' "$ANDROID_DEBUG_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/android-debug.keystore"
+            echo "SHELVR_DEBUG_KEYSTORE=$RUNNER_TEMP/android-debug.keystore" >> "$GITHUB_ENV"
+          fi
+
       - name: Build Debug and Release, and the unsigned release bundle
+        env:
+          GOOGLE_MAPS_API_KEY_DEBUG: ${{ secrets.GOOGLE_MAPS_API_KEY_DEBUG }}
+          GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
         run: ./gradlew :app:assembleDebug :app:assembleRelease :app:bundleRelease
 
       - name: Keep the Debug build
@@ -94,7 +106,7 @@ jobs:
           arch: x86_64
           profile: pixel_7
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -dns-server 8.8.8.8,1.1.1.1
           script: bash apps/android/tools/emulator-checks.sh build/app-debug.apk build/emulator-checks
 
       - name: Keep the screenshots and logs
