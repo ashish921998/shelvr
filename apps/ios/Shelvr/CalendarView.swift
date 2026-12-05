@@ -16,6 +16,8 @@ struct CalendarView: View {
   @State private var visits: [MapVisit]?
   @State private var tripsFailed = false
   @State private var plansFailed = false
+  @State private var placesFailed = false
+  @State private var visitsFailed = false
   @State private var attempt = 0
   @State private var removing: String?
   @State private var removeFailed = false
@@ -56,14 +58,16 @@ struct CalendarView: View {
       } catch {}
     }
     .task(id: attempt) {
+      placesFailed = false
       do {
         for try await next in backend.savedMapPlaces() { saved = next }
-      } catch {}
+      } catch { if !Task.isCancelled { placesFailed = true } }
     }
     .task(id: attempt) {
+      visitsFailed = false
       do {
         for try await next in backend.query("placeVisits:listVisits", as: [MapVisit].self) { visits = next }
-      } catch {}
+      } catch { if !Task.isCancelled { visitsFailed = true } }
     }
     .alert(copy("errors.tryAgain"), isPresented: $removeFailed) { Button(copy("common.close")) {} }
   }
@@ -188,7 +192,13 @@ struct CalendarView: View {
         Text(copy("calendar.emptyDay"))
           .font(.subheadline).foregroundStyle(palette.muted)
           .frame(maxWidth: .infinity).padding(.vertical, 20)
-        if let saved, let visits { suggestions(from: saved, visits: visits) }
+        if placesFailed || visitsFailed {
+          Button(copy("common.retry")) { attempt += 1 }
+            .font(.subheadline.weight(.semibold))
+            .frame(maxWidth: .infinity).padding(.vertical, 12)
+        } else if let saved, let visits {
+          suggestions(from: saved, visits: visits)
+        }
       }
     }
     .padding(12)
