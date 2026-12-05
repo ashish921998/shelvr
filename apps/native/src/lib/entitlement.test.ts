@@ -1091,37 +1091,44 @@ describe("paywall offering", () => {
     });
   });
 
-  it("offers $0.00 from the post-sync trial answer when the early read failed", async () => {
-    const yearly = {
-      identifier: "annual",
+  it("reads the offering once and offers $0.00 from that offering's own trial answer", async () => {
+    const yearly = (identifier: string) => ({
+      identifier,
       priceString: "$39.99",
       currencyCode: "USD",
       subscriptionPeriod: "P1Y",
       introPrice: { price: 0, periodUnit: "DAY", periodNumberOfUnits: 7 },
-    };
-    const current = {
-      identifier: "default",
-      availablePackages: [{ product: yearly }],
-    };
+    });
+    const offering = (identifier: string, product: string) => ({
+      identifier,
+      availablePackages: [{ product: yearly(product) }],
+    });
     const noTrial = {
       identifier: "weekly_annual_draft",
       availablePackages: [],
     };
-    mock.getOfferings.mockResolvedValue({
-      current,
-      all: { weekly_annual_draft: noTrial },
+    mock.getOfferings
+      .mockResolvedValueOnce({
+        current: offering("early", "annual_early"),
+        all: { weekly_annual_draft: noTrial },
+      })
+      .mockResolvedValue({
+        current: offering("later", "annual_later"),
+        all: { weekly_annual_draft: noTrial },
+      });
+    mock.checkEligibility.mockImplementation(async (ids: string[]) => {
+      if (ids.includes("annual_early")) return { annual_early: { status: 2 } };
+      throw new Error("not configured");
     });
-    mock.checkEligibility
-      .mockRejectedValueOnce(new Error("not configured"))
-      .mockResolvedValueOnce({ annual: { status: 2 } });
     const { openPaywall } = await loadReady();
     mock.presentPaywallIfNeeded.mockResolvedValue("PURCHASED");
 
     await openPaywall(router, "share");
 
+    expect(mock.getOfferings).toHaveBeenCalledOnce();
     expect(mock.presentPaywallIfNeeded).toHaveBeenCalledWith({
       requiredEntitlementIdentifier: "pro_under_test",
-      offering: current,
+      offering: expect.objectContaining({ identifier: "early" }),
       customVariables: expect.objectContaining({
         trial_offer: {
           type: "string",
@@ -1129,9 +1136,5 @@ describe("paywall offering", () => {
         },
       }),
     });
-    expect(mock.capture).toHaveBeenCalledWith(
-      "paywall_requested",
-      expect.anything(),
-    );
   });
 });

@@ -120,6 +120,18 @@ function foldTrialEligibility(
 
 const PAYWALL_CONTEXT_TIMEOUT_MS = 2_000;
 
+async function retryOnce<T>(
+  read: () => Promise<T>,
+  deadline: number,
+): Promise<T> {
+  try {
+    return await read();
+  } catch (error) {
+    if (Date.now() >= deadline) throw error;
+    return read();
+  }
+}
+
 export async function readPaywallContext(): Promise<PaywallContext> {
   const rc = getPurchases();
   if (!rc) return {};
@@ -151,36 +163,35 @@ export async function readPaywallOffering(): Promise<{
 }> {
   const rc = getPurchases();
   if (!rc) return {};
-  const startedAt = Date.now();
   const offerings = await withTimeout(
-    rc.getOfferings(),
+    retryOnce(() => rc.getOfferings(), Date.now() + PAYWALL_CONTEXT_TIMEOUT_MS),
     PAYWALL_CONTEXT_TIMEOUT_MS,
   );
   const current = offerings.current;
   if (!current) return {};
   const products = current.availablePackages.map((pkg) => pkg.product);
+  const ids = products.map((product) => product.identifier);
+  const { eligibility } = await withTimeout(
+    rc.checkTrialOrIntroductoryPriceEligibility(ids).then((answers) => ({
+      eligibility: foldTrialEligibility(
+        ids.map((id) => answers[id]?.status),
+        rc.INTRO_ELIGIBILITY_STATUS,
+      ),
+    })),
+    PAYWALL_CONTEXT_TIMEOUT_MS,
+  );
   const noTrial = offerings.all[NO_TRIAL_OFFERING_ID];
-  if (noTrial && noTrial.identifier !== current.identifier) {
-    const ids = products.map((product) => product.identifier);
-    const { eligibility } = await withTimeout(
-      rc.checkTrialOrIntroductoryPriceEligibility(ids).then((answers) => ({
-        eligibility: foldTrialEligibility(
-          ids.map((id) => answers[id]?.status),
-          rc.INTRO_ELIGIBILITY_STATUS,
-        ),
-      })),
-      Math.max(0, PAYWALL_CONTEXT_TIMEOUT_MS - (Date.now() - startedAt)),
-    );
-    if (eligibility === "ineligible") return { offering: noTrial, eligibility };
-    return {
-      offering: current,
-      trial: singleTrialPeriod(products),
-      ...(eligibility && { eligibility }),
-    };
+  if (
+    eligibility === "ineligible" &&
+    noTrial &&
+    noTrial.identifier !== current.identifier
+  ) {
+    return { offering: noTrial, eligibility };
   }
   return {
     offering: current,
     trial: singleTrialPeriod(products),
+    ...(eligibility && { eligibility }),
   };
 }
 
@@ -291,10 +302,11 @@ const CUSTOMER_INFO_FRESH_MS = 60_000;
 export async function refreshCustomerInfo(): Promise<boolean> {
   const rc = getPurchases();
   if (!rc) return false;
+  const deadline = Date.now() + CUSTOMER_INFO_TIMEOUT_MS;
   const read = async (): Promise<{ read?: true }> => {
     const stale = Date.now() - customerInfoReadAt >= CUSTOMER_INFO_FRESH_MS;
     if (stale) await rc.invalidateCustomerInfoCache();
-    await rc.getCustomerInfo();
+    await retryOnce(() => rc.getCustomerInfo(), deadline);
     if (stale) customerInfoReadAt = Date.now();
     return { read: true };
   };
