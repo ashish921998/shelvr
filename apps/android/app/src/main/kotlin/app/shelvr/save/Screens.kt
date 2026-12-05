@@ -26,6 +26,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -41,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.shelvr.kit.Backend
+import app.shelvr.save.library.LibraryHost
 import dev.convex.android.WebSocketState
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -55,7 +59,14 @@ fun ShelvrRoot(session: SessionViewModel, openBrowser: (String) -> Boolean) {
             when (current) {
                 Backend.State.Starting -> Starting()
                 Backend.State.SignedOut -> SignInScreen(session, openBrowser)
-                is Backend.State.SignedIn -> SignedInScreen(session, current.userId)
+                is Backend.State.SignedIn -> {
+                    var library by rememberSaveable { mutableStateOf(false) }
+                    if (library) {
+                        LibraryHost(openUrl = { openBrowser(it) }, onExit = { library = false })
+                    } else {
+                        SignedInScreen(session, current.userId, openLibrary = { library = true })
+                    }
+                }
                 Backend.State.Offline -> Offline()
             }
         }
@@ -162,7 +173,7 @@ private fun SignInScreen(session: SessionViewModel, openBrowser: (String) -> Boo
 }
 
 @Composable
-private fun SignedInScreen(session: SessionViewModel, userId: String) {
+private fun SignedInScreen(session: SessionViewModel, userId: String, openLibrary: () -> Unit) {
     val live by session.liveAccount.collectAsStateWithLifecycle()
     val connection by session.connection.collectAsStateWithLifecycle()
     val busy by session.busy.collectAsStateWithLifecycle()
@@ -199,6 +210,12 @@ private fun SignedInScreen(session: SessionViewModel, userId: String) {
             )
         }
         Spacer(Modifier.weight(1f))
+        Button(
+            onClick = openLibrary,
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("open_library"),
+        ) { Text(stringResource(R.string.library_open), style = MaterialTheme.typography.titleMedium) }
+        Spacer(Modifier.padding(5.dp))
         OutlinedButton(
             onClick = session::signOut,
             enabled = !busy,

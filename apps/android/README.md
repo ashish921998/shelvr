@@ -99,3 +99,9 @@ library through JNA when the app starts.
 minutes instead, past the access token's one-hour lifetime. Each run keeps its screenshots, UI dumps
 and logs as the `emulator-checks` artifact, and every failure adds a screenshot and a UI dump named
 after it.
+
+`tools/library-checks.sh` walks the Library on the same emulator after the session checks: it
+signs in anonymously, loads the dev fixtures (`devFixtures:resetCurrentUser`) when the Library is
+empty, then screenshots Home, search, All saves, an item, Edit places (where it removes a place, saves,
+and checks the save has one place fewer), Cities and saves without a place, and records `dumpsys gfxinfo` while scrolling All saves. CI keeps its output under
+`library/` in the `emulator-checks` artifact.
