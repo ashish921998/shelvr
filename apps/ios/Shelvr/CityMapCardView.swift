@@ -40,7 +40,11 @@ struct CityMapCardView: View {
       .accessibilityLabel(copy("cityCard.mapLabel", ["city": city]))
       HStack {
         Label(copy("cityCard.legendSaved"), systemImage: "circle")
-        Label(copy("cityCard.legendVisited"), systemImage: "circle.fill")
+        Label {
+          Text(copy("cityCard.legendVisited"))
+        } icon: {
+          Image(systemName: "circle.fill").foregroundStyle(.orange).overlay(Image(systemName: "circle"))
+        }
       }.font(.caption)
       Text(copy("cityCard.footer")).font(.headline)
     }
