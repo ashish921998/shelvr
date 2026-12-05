@@ -26,11 +26,11 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -40,6 +40,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
 import app.shelvr.kit.city.CityCalls
 import app.shelvr.kit.city.CityDate
 import app.shelvr.kit.city.DateStart
@@ -52,7 +55,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 @Serializable
-private sealed interface DateState {
+internal sealed interface DateState {
     @Serializable
     data class Picking(val failed: Boolean = false, val proRequired: Boolean = false) : DateState
 
@@ -68,17 +71,40 @@ private val dateSaver = Saver<DateState, String>(
     restore = { Json.decodeFromString<DateState>(it) },
 )
 
+internal class DatePlanning : ViewModel() {
+    var running by mutableStateOf(false)
+        private set
+    var result by mutableStateOf<DateState?>(null)
+        private set
+
+    fun start(work: suspend () -> DateState) {
+        if (running) return
+        running = true
+        result = null
+        viewModelScope.launch {
+            try {
+                result = work()
+            } finally {
+                running = false
+            }
+        }
+    }
+
+    fun consume(): DateState? = result.also { result = null }
+}
+
 @Composable
 fun DatePlanScreen(city: String, listId: String?, navigator: CityNavigator) {
     val backend = rememberCityBackend()
-    val scope = rememberCoroutineScope()
+    val planning = viewModel<DatePlanning>()
     var state by rememberSaveable(stateSaver = dateSaver) { mutableStateOf<DateState>(DateState.Picking()) }
     var picking by remember { mutableStateOf(false) }
+    LaunchedEffect(planning.result) { planning.consume()?.let { state = it } }
     fun generate(kind: String, firstSpot: DateStart? = null) {
-        if (state == DateState.Planning) return
+        if (planning.running) return
         val owner = backend.userId
         state = DateState.Planning
-        scope.launch {
+        planning.start {
             val next = try {
                 val plan = backend.act<CityDate>(CityCalls.planDate(city, kind, backend.locale, listId, firstSpot))
                 val evening = plan.evenings.firstOrNull()?.takeIf { it.first in plan.stops.indices && it.second in plan.stops.indices }
@@ -88,12 +114,12 @@ fun DatePlanScreen(city: String, listId: String?, navigator: CityNavigator) {
             } catch (error: Exception) {
                 DateState.Picking(failed = !error.isProRequired(), proRequired = error.isProRequired())
             }
-            state = if (owner != null && backend.userId == owner) next else DateState.Picking()
+            if (owner != null && backend.userId == owner) next else DateState.Picking()
         }
     }
     CityScaffold(city, navigator.back) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).testTag("date_plan")) {
-            when (val current = state) {
+            when (val current = if (planning.running) DateState.Planning else state) {
                 is DateState.Picking -> KindPicker(current, { picking = true }, ::generate)
                 DateState.Planning -> {
                     Loading()
