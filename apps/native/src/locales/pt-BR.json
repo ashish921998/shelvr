@@ -1630,5 +1630,6 @@
   "placePage.savesTab": "Salvos",
   "placePage.aboutTab": "Sobre",
   "item.savedFrom": "Salvo de %{source}",
-  "calendar.emptyDay": "Nada planejado neste dia"
+  "calendar.emptyDay": "Nada planejado neste dia",
+  "calendar.fromYourSaves": "Dos seus salvos"
 }

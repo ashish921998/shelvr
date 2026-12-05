@@ -203,3 +203,28 @@ import Testing
   #expect(filtered.cityPlaces.map(\.name) == ["Bar Marsella"])
   #expect(filtered.chipCounts == [.activities: 2, .drinks: 1])
 }
+
+@Test func calendarSuggestionsPreferWantToGoInTheCity() throws {
+  func place(_ id: String, _ name: String, _ city: String?, apple: String? = nil) -> MapPlace {
+    MapPlace(source: .saved(itemID: id), name: name, lat: 0, lng: 0,
+      appleId: apple, city: city, category: nil, cuisine: nil, kinds: [.food])
+  }
+  let saved = [
+    place("1", "Market", "Barcelona"),
+    place("2", "Bar Marsella", " barcelona "),
+    place("3", "Bar Marsella", "Barcelona"),
+    place("4", "Belém Tower", "Lisbon"),
+    place("5", "Casa Vicens", "Barcelona", apple: "cv"),
+    place("6", "Sant Pau", "Barcelona"),
+  ]
+  let visits = try JSONDecoder().decode([MapVisit].self, from: Data(#"[{"key":"market"}]"#.utf8))
+
+  let barcelona = MapPlace.suggestions(saved: saved, visits: visits, city: "Barcelona")
+  #expect(barcelona.map(\.name) == ["Bar Marsella", "Casa Vicens", "Sant Pau"])
+
+  let two = MapPlace.suggestions(saved: Array(saved.prefix(2)), visits: visits, city: "Barcelona")
+  #expect(two.map(\.name) == ["Bar Marsella", "Market"])
+
+  #expect(MapPlace.suggestions(saved: saved, visits: visits, city: "Porto").isEmpty)
+  #expect(MapPlace.suggestions(saved: saved, visits: visits, city: nil).isEmpty)
+}

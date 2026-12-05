@@ -12,6 +12,8 @@ struct CalendarView: View {
   @State private var trips: [CalendarTrip] = []
   @State private var plans: [SavedDatePlan] = []
   @State private var cities: [LibraryCity] = []
+  @State private var saved: [MapPlace]?
+  @State private var visits: [MapVisit] = []
   @State private var tripsFailed = false
   @State private var plansFailed = false
   @State private var attempt = 0
@@ -51,6 +53,16 @@ struct CalendarView: View {
     .task {
       do {
         for try await next in backend.libraryCities() { cities = next }
+      } catch {}
+    }
+    .task {
+      do {
+        for try await next in backend.savedMapPlaces() { saved = next }
+      } catch {}
+    }
+    .task {
+      do {
+        for try await next in backend.query("placeVisits:listVisits", as: [MapVisit].self) { visits = next }
       } catch {}
     }
     .alert(copy("errors.tryAgain"), isPresented: $removeFailed) { Button(copy("common.close")) {} }
@@ -175,7 +187,8 @@ struct CalendarView: View {
       } else if agenda.isEmpty {
         Text(copy("calendar.emptyDay"))
           .font(.subheadline).foregroundStyle(palette.muted)
-          .frame(maxWidth: .infinity).padding(.vertical, 28)
+          .frame(maxWidth: .infinity).padding(.vertical, 20)
+        if let saved { suggestions(from: saved) }
       }
     }
     .padding(12)
@@ -188,6 +201,34 @@ struct CalendarView: View {
       row(title: stop.name, subtitle: [stop.area, city].compactMap { $0 }.joined(separator: " · "), chevron: false) {
         Image(systemName: "figure.walk").font(.system(size: 18, weight: .semibold)).foregroundStyle(palette.primaryText)
           .frame(maxWidth: .infinity, maxHeight: .infinity).background(palette.well)
+      }
+    }
+  }
+
+  @ViewBuilder private func suggestions(from saved: [MapPlace]) -> some View {
+    let picks = MapPlace.suggestions(saved: saved, visits: visits, city: city)
+    if picks.isEmpty {
+      if let link = AppLink("/add-spots") {
+        NavigationLink(value: link) {
+          row(title: copy("addSheet.title"), subtitle: nil, chevron: true) {
+            Image(systemName: "plus").font(.system(size: 20, weight: .semibold)).foregroundStyle(palette.primaryText)
+              .frame(maxWidth: .infinity, maxHeight: .infinity).background(palette.well)
+          }
+        }
+      }
+    } else {
+      let visited = MapVisit.visitedIDs(visits, among: picks)
+      Text(copy("calendar.fromYourSaves"))
+        .font(.footnote.weight(.semibold)).foregroundStyle(palette.muted)
+        .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 6)
+        .accessibilityAddTraits(.isHeader)
+      ForEach(picks) { place in
+        if case let .saved(itemID) = place.source {
+          NavigationLink(value: AppLink.item(itemID)) {
+            row(title: place.name, subtitle: copy(visited.contains(place.id) ? "passport.wentNoDate" : "passport.wantToGo"),
+              chevron: true) { MapPlaceThumbnail(place: place, palette: palette) }
+          }
+        }
       }
     }
   }

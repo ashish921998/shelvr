@@ -1480,5 +1480,6 @@
   "placePage.savesTab": "저장",
   "placePage.aboutTab": "정보",
   "item.savedFrom": "%{source}에서 저장",
-  "calendar.emptyDay": "이 날은 계획이 없어요"
+  "calendar.emptyDay": "이 날은 계획이 없어요",
+  "calendar.fromYourSaves": "저장한 장소에서"
 }
