@@ -4,4 +4,5 @@
     <string name="channel_save_reminders">保存アイテムのリマインダー</string>
     <string name="channel_plan_votes">プランへの投票</string>
     <string name="channel_trial_reminder">トライアルのリマインダー</string>
+    <string name="channel_fallback">その他</string>
 </resources>

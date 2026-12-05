@@ -4,4 +4,5 @@
     <string name="channel_save_reminders">Lembretes dos salvos</string>
     <string name="channel_plan_votes">Votos em planos</string>
     <string name="channel_trial_reminder">Lembretes do teste</string>
+    <string name="channel_fallback">Diversos</string>
 </resources>

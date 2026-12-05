@@ -34,8 +34,9 @@ object NotificationPermission {
                 app.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).takeUnless { it.getBoolean(ASKED, false) }
             } ?: return@launch
             val launched = activity.withStarted {
-                (ContextCompat.checkSelfPermission(activity, permission) != PackageManager.PERMISSION_GRANTED)
-                    .also { if (it) request.launch(permission) }
+                val signedIn = app.backend.state.value is Backend.State.SignedIn
+                val denied = ContextCompat.checkSelfPermission(activity, permission) != PackageManager.PERMISSION_GRANTED
+                (signedIn && denied).also { if (it) request.launch(permission) }
             }
             if (launched) withContext(NonCancellable + Dispatchers.IO) { preferences.edit().putBoolean(ASKED, true).commit() }
         }

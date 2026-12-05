@@ -68,6 +68,7 @@ class PushController(
             val foreground = ProcessLifecycleOwner.get().lifecycle.currentStateFlow
                 .map { it.isAtLeast(Lifecycle.State.STARTED) }
                 .distinctUntilChanged()
+            backend.onLocalSignOut { registrar.suspendEnrollment() }
             scope.launch {
                 backend.state.collect { if (it == Backend.State.SignedOut && backend.state.value == it) registrar.suspendEnrollment() }
             }

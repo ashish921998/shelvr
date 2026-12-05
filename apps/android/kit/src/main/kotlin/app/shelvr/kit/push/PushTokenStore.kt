@@ -31,7 +31,7 @@ class PushStorageUnavailable : IOException("The push registrations could not be 
 
 class PushTokenStore(private val store: SecretStore) {
     fun read(): List<PushRegistrationRecord> {
-        val stored = store.read() ?: return emptyList()
+        val stored = runCatching { store.readStrict() }.getOrElse { throw PushStorageUnavailable() } ?: return emptyList()
         return runCatching { json.decodeFromString(serializer, stored) }.getOrElse { throw PushStorageUnavailable() }
     }
 

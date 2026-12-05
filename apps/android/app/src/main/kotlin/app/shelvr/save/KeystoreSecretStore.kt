@@ -16,14 +16,14 @@ class KeystoreSecretStore(context: Context, private val name: String) : SecretSt
     private val preferences by lazy { context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE) }
     private val alias = "app.shelvr.session.$name"
 
-    override fun read(): String? = synchronized(LOCK) {
+    override fun read(): String? = runCatching { readStrict() }.getOrNull()
+
+    override fun readStrict(): String? = synchronized(LOCK) {
         val stored = preferences.getString(name, null) ?: return null
-        runCatching {
-            val bytes = Base64.decode(stored, Base64.NO_WRAP)
-            val cipher = Cipher.getInstance(TRANSFORMATION)
-            cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(TAG_BITS, bytes, 0, IV_BYTES))
-            String(cipher.doFinal(bytes, IV_BYTES, bytes.size - IV_BYTES), Charsets.UTF_8)
-        }.getOrNull()
+        val bytes = Base64.decode(stored, Base64.NO_WRAP)
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(TAG_BITS, bytes, 0, IV_BYTES))
+        String(cipher.doFinal(bytes, IV_BYTES, bytes.size - IV_BYTES), Charsets.UTF_8)
     }
 
     override fun write(value: String?): Boolean = synchronized(LOCK) {

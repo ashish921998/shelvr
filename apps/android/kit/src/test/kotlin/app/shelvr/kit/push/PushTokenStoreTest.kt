@@ -198,6 +198,29 @@ class PushTokenStoreTest {
     }
 
     @Test
+    fun registrationsThatCannotBeDecryptedKeepTheirRevocationsInsteadOfReadingAsEmpty() = runTest {
+        val backing = MemoryStore()
+        val store = PushTokenStore(backing)
+        val stale = PushRegistrationRecord("old-account", generation())
+        store.write(listOf(stale))
+        backing.canDecrypt = false
+        var suspended = false
+        try {
+            store.retireStale(generation(), { suspended = true }) { fail("Nothing can be revoked") }
+            fail("Undecryptable records must fail")
+        } catch (_: PushStorageUnavailable) {
+        }
+        try {
+            store.registerFresh("new", "fcm", generation()) { fail("Nothing may register over unread records") }
+            fail("Undecryptable records must fail")
+        } catch (_: PushStorageUnavailable) {
+        }
+        assertTrue(suspended)
+        backing.canDecrypt = true
+        assertEquals(listOf(stale), store.read())
+    }
+
+    @Test
     fun transientRegistrationFailureBacksOffAndRecoversOrStopsOnAccountChange() = runTest {
         val waits = mutableListOf<Int>()
         var count = 0

@@ -6,6 +6,7 @@ import app.shelvr.kit.auth.AuthTokens
 import app.shelvr.kit.auth.OAuthFlow
 import app.shelvr.kit.auth.OAuthOutcome
 import app.shelvr.kit.auth.SignInCredential
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -50,8 +51,13 @@ class Backend(
     private val starting = Mutex()
     private var signingIn = false
     private var signingOut: Any? = null
+    private val localSignOutListeners = CopyOnWriteArrayList<() -> Unit>()
 
     val state: StateFlow<State> = _state.asStateFlow()
+
+    fun onLocalSignOut(listener: () -> Unit) {
+        localSignOutListeners += listener
+    }
 
     init {
         scope.launch(confined) {
@@ -106,7 +112,12 @@ class Backend(
         val attempt = Any()
         signingOut = attempt
         try {
-            session.signOut { withContext(confined + NonCancellable) { disconnect() } }
+            session.signOut {
+                withContext(confined + NonCancellable) {
+                    localSignOutListeners.forEach { runCatching(it) }
+                    disconnect()
+                }
+            }
         } finally {
             if (signingOut === attempt) signingOut = null
         }

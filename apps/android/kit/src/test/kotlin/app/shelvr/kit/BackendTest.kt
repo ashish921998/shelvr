@@ -26,6 +26,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 
@@ -190,6 +191,26 @@ class BackendTest {
         assertEquals(Backend.State.SignedOut, backend.state.value)
         assertNull(vault.tokens)
         assertEquals(1, connection.logouts)
+    }
+
+    @Test
+    fun localSignOutListenersRunBeforeTheServerLogoutFinishes() = runTest {
+        val (backend, connection) = backend(FakeTransport(respond(tokens("a"))))
+        backend.start()
+        backend.signIn(SignInCredential.Anonymous)
+        val seen = mutableListOf<Pair<Backend.State, AuthTokens?>>()
+        backend.onLocalSignOut { seen += backend.state.value to vault.tokens }
+        val gate = CompletableDeferred<Unit>()
+        connection.logoutGate = gate
+        launch { backend.signOut() }
+        runCurrent()
+        assertTrue(backend.state.value is Backend.State.SignedIn)
+        assertEquals(1, seen.size)
+        assertNull(seen.single().second)
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals(Backend.State.SignedOut, backend.state.value)
+        assertEquals(1, seen.size)
     }
 
     @Test

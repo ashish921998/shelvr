@@ -4,4 +4,5 @@
     <string name="channel_save_reminders">저장 항목 리마인더</string>
     <string name="channel_plan_votes">플랜 투표</string>
     <string name="channel_trial_reminder">체험 알림</string>
+    <string name="channel_fallback">기타</string>
 </resources>
