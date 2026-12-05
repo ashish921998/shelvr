@@ -1,7 +1,16 @@
+import { readFileSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import { appleZoom } from "./city-pins";
-import { sameBox, visibleBox, withReach, WORLD_BOX } from "./discover-area";
+import {
+  type CameraView,
+  sameBox,
+  visibleBox,
+  withReach,
+  WORLD_BOX,
+} from "./discover-area";
+import { NEARBY_KM } from "./map-filters";
 import { fitCamera } from "./trip";
 
 const WIDTH = 400;
@@ -209,5 +218,99 @@ it("keeps the Swift MapKit area vectors current", async () => {
     expect(
       visibleBox({ ...camera, zoom }, { width, height, apple: true }),
     ).toEqual(box);
+  }
+});
+
+const PHONE = { width: 412, height: 915 };
+
+const GOOGLE_CAMERAS: (CameraView & { width: number; height: number })[] = [
+  ...[0, 2, 3, 6.4, 9, 10, 12.5, 13, 13.7, 14, 16, 18, 20, 21].map((zoom) => ({
+    ...LISBON,
+    zoom,
+    ...PHONE,
+  })),
+  { latitude: 38.7204, longitude: -9.1404, zoom: 13.02, ...PHONE },
+  { latitude: 38.72, longitude: -8.84, zoom: 13, ...PHONE },
+  { ...LISBON, zoom: 13, width: WIDTH, height: HEIGHT },
+  {
+    latitude: 38.72,
+    longitude: -9.125,
+    zoom: 13,
+    latitudeDelta: 0.07,
+    longitudeDelta: 0.1476,
+    ...PHONE,
+  },
+  {
+    latitude: 38.72,
+    longitude: -9.125,
+    zoom: 13,
+    tilt: 45,
+    latitudeDelta: 0.25,
+    longitudeDelta: 0.07,
+    ...PHONE,
+  },
+  {
+    latitude: 38.72,
+    longitude: -9.125,
+    zoom: 13,
+    tilt: 0,
+    latitudeDelta: 0.25,
+    longitudeDelta: 0.07,
+    ...PHONE,
+  },
+  { latitude: -16.8, longitude: 179.95, zoom: 11, ...PHONE },
+  { latitude: -16.8, longitude: -179.95, zoom: 11, ...PHONE },
+  { latitude: 20, longitude: 100, zoom: 2, ...PHONE },
+  { latitude: 89, longitude: 10, zoom: 4, ...PHONE },
+  { latitude: -89, longitude: -10, zoom: 6, ...PHONE },
+  { latitude: -34.6037, longitude: -58.3816, zoom: 12, ...PHONE },
+  { latitude: 35.6812, longitude: 139.7671, zoom: 14.5, ...PHONE },
+  { latitude: 64.1466, longitude: -21.9426, zoom: 11.3, ...PHONE },
+  { latitude: 0, longitude: 0, zoom: 15, width: 915, height: 412 },
+  {
+    latitude: 51.5072,
+    longitude: -0.1276,
+    zoom: 7.75,
+    width: 600,
+    height: 960,
+  },
+  { ...LISBON, zoom: 13, width: 0, height: 915 },
+];
+
+const NEARBY_CAMERAS = [
+  { latitude: 38.6979, longitude: -9.4215, zoom: 13 },
+  { latitude: 38.71, longitude: -9.43, zoom: 13 },
+  { latitude: -16.8, longitude: 179.95, zoom: 12 },
+  { latitude: 64.1466, longitude: -21.9426, zoom: 10 },
+  { latitude: 40.7128, longitude: -74.006, zoom: 4 },
+  { latitude: 84.9, longitude: 30, zoom: 12 },
+];
+
+it("writes the Google camera area vectors the Kotlin map reads", () => {
+  const vectors = {
+    nearbyKm: NEARBY_KM,
+    cameras: GOOGLE_CAMERAS.map(({ width, height, ...camera }) => ({
+      ...camera,
+      width,
+      height,
+      box: visibleBox(camera, { width, height, apple: false }) ?? null,
+    })),
+    nearby: NEARBY_CAMERAS.map((camera) => ({
+      ...camera,
+      ...PHONE,
+      box: withReach(
+        visibleBox(camera, { ...PHONE, apple: false })!,
+        camera,
+        NEARBY_KM,
+      ),
+    })),
+  };
+  const file = fileURLToPath(
+    new URL("../../../ios/TestData/zoom-boxes.json", import.meta.url),
+  );
+  if (process.env.SHELVR_RECORD_ZOOM_BOXES === "1") {
+    writeFileSync(file, JSON.stringify(vectors, null, 2) + "\n");
+  } else {
+    expect(JSON.parse(readFileSync(file, "utf8"))).toEqual(vectors);
   }
 });

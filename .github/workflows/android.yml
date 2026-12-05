@@ -6,12 +6,14 @@ on:
     paths:
       - "apps/android/**"
       - "apps/ios/TestData/**"
+      - "apps/ios/ShelvrKit/Tests/ShelvrKitTests/Fixtures/**"
       - ".github/workflows/android.yml"
   push:
     branches: [main]
     paths:
       - "apps/android/**"
       - "apps/ios/TestData/**"
+      - "apps/ios/ShelvrKit/Tests/ShelvrKitTests/Fixtures/**"
       - ".github/workflows/android.yml"
   workflow_dispatch:
 
@@ -105,7 +107,7 @@ jobs:
           profile: pixel_7
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -dns-server 8.8.8.8,1.1.1.1
-          script: bash apps/android/tools/emulator-checks.sh build/app-debug.apk build/emulator-checks
+          script: bash apps/android/tools/emulator-checks.sh build/app-debug.apk build/emulator-checks && bash apps/android/tools/map-checks.sh build/emulator-checks
 
       - name: Keep the screenshots and logs
         if: always()

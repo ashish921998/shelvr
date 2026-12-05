@@ -5,9 +5,10 @@ The Kotlin app that replaces the Expo client on Android, one milestone at a time
 `apps/ios`, not the Expo code.
 
 - `kit` is plain Kotlin on the JVM, with no Android dependency: `AppEnvironment`, the Convex Auth
-  session (`auth/`), the OAuth callback flow and `Backend`, which owns the signed-in state.
+  session (`auth/`), the OAuth callback flow, `Backend`, which owns the signed-in state, and the
+  map rules (`map/`: Discover boxes, filters, pin emoji, visits, hours, pin density).
   `./gradlew :kit:test` runs it without an emulator. Its tests can read the shared fixtures in
-  `apps/ios/TestData`.
+  `apps/ios/TestData` and the ShelvrKit map fixtures.
 - `app` is Jetpack Compose and Material 3, plus the Android adapters: the Keystore store, the
   Custom Tab and the Convex client (`dev.convex:android-convexmobile`).
 
@@ -99,3 +100,7 @@ library through JNA when the app starts.
 minutes instead, past the access token's one-hour lifetime. Each run keeps its screenshots, UI dumps
 and logs as the `emulator-checks` artifact, and every failure adds a screenshot and a UI dump named
 after it.
+
+`tools/map-checks.sh` runs after them in CI: it opens the map from the signed-in screen, waits for
+the saved and Discover feeds, zooms in, taps a category chip and goes back, with a screenshot at
+each step.

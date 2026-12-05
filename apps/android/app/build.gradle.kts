@@ -91,6 +91,8 @@ dependencies {
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.lifecycle.process)
     implementation(libs.browser)
+    implementation(libs.maps.compose)
+    implementation(libs.maps.compose.utils)
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)
