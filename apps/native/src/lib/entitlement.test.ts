@@ -1091,6 +1091,47 @@ describe("paywall offering", () => {
     });
   });
 
+  it("offers no $0.00 on the yearly plan when only the monthly trial is open", async () => {
+    const trialIntro = { price: 0, periodUnit: "DAY", periodNumberOfUnits: 7 };
+    const yearly = {
+      identifier: "annual",
+      priceString: "$39.99",
+      currencyCode: "USD",
+      subscriptionPeriod: "P1Y",
+      introPrice: trialIntro,
+    };
+    const monthly = {
+      identifier: "monthly",
+      priceString: "$4.99",
+      currencyCode: "USD",
+      subscriptionPeriod: "P1M",
+      introPrice: trialIntro,
+    };
+    const current = {
+      identifier: "default",
+      availablePackages: [{ product: monthly }, { product: yearly }],
+    };
+    mock.getOfferings.mockResolvedValue({
+      current,
+      all: { weekly_annual_draft: { identifier: "weekly_annual_draft" } },
+    });
+    mock.checkEligibility.mockResolvedValue({
+      annual: { status: 1 },
+      monthly: { status: 2 },
+    });
+    const { openPaywall } = await loadReady();
+    mock.presentPaywallIfNeeded.mockResolvedValue("CANCELLED");
+
+    await openPaywall(router, "share");
+
+    expect(mock.presentPaywallIfNeeded).toHaveBeenCalledWith(
+      expect.objectContaining({ offering: current }),
+    );
+    expect(
+      mock.presentPaywallIfNeeded.mock.calls[0]?.[0].customVariables,
+    ).not.toHaveProperty("trial_offer");
+  });
+
   it("offers $0.00 from the post-sync trial answer when the early read failed", async () => {
     const yearly = {
       identifier: "annual",
