@@ -63,7 +63,7 @@ class Backend(
 
     suspend fun start() = withContext(confined) {
         starting.withLock {
-            if (_state.value is State.SignedIn) return@withLock
+            if (_state.value is State.SignedIn || signingOut != null) return@withLock
             session.restore()
             if (!session.isSignedIn) {
                 _state.value = State.SignedOut
@@ -131,10 +131,10 @@ class Backend(
     }
 
     private suspend fun connect() {
-        val account = connection.login()
-            .mapCatching { token -> AuthTokens.ownerId(token) ?: error("The token names no account") }
+        val login = connection.login()
+        val account = login.mapCatching { token -> AuthTokens.ownerId(token) ?: error("The token names no account") }
         if (!session.isSignedIn) {
-            if (account.isSuccess) withContext(NonCancellable) { logOutConnection() }
+            if (login.isSuccess) withContext(NonCancellable) { logOutConnection() }
             _state.value = State.SignedOut
             return
         }
