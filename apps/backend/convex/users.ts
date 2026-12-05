@@ -241,6 +241,8 @@ async function deleteUserOwnedDataBatch(
   if (items.length === DELETE_BATCH || itemBytes >= DELETE_ITEM_READ_BYTES)
     return false;
 
+  if (!(await deleteSavePlacesBatch(ctx, userId))) return false;
+
   const operations = await ctx.db
     .query("itemOperations")
     .withIndex("by_user_operation", (q) => q.eq("userId", userId))
@@ -315,6 +317,25 @@ async function deleteUserOwnedDataBatch(
     await ctx.db.delete(survey._id);
   }
   return true;
+}
+
+async function deleteSavePlacesBatch(
+  ctx: MutationCtx,
+  userId: string,
+): Promise<boolean> {
+  const { rows, bytes } = await takeWithinBytes(
+    ctx.db
+      .query("savePlaces")
+      .withIndex("by_user_and_savedAt", (q) => q.eq("userId", userId)),
+    { maxRows: DELETE_BATCH, maxBytes: DELETE_ITEM_READ_BYTES },
+  );
+  for (const row of rows) {
+    if (row.storageId !== undefined) {
+      await safeDeleteStorage(ctx, row.storageId);
+    }
+    await ctx.db.delete(row._id);
+  }
+  return rows.length < DELETE_BATCH && bytes < DELETE_ITEM_READ_BYTES;
 }
 
 async function deleteAiConsent(

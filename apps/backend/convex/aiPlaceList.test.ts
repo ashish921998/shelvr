@@ -3,7 +3,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { internal } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
-import { newConvexTest, insertConsentingUser } from "./test.setup";
+import {
+  expectSavePlacesMatch,
+  newConvexTest,
+  insertConsentingUser,
+} from "./test.setup";
 import { PLACE_LIST_CITIES_SYSTEM } from "./model/placeList";
 
 const safeFetch = vi.hoisted(() => vi.fn());
@@ -213,6 +217,7 @@ describe("processItem on a shared Google Maps list", () => {
       ],
       [{ name: "Mori Mori Tei", lat: 35.62, lng: 139.7, city: "Karuizawa" }],
     ]);
+    await expectSavePlacesMatch(t, userId);
   });
 
   it("puts each listed place's cuisine on the save of its own city", async () => {

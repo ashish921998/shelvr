@@ -29,6 +29,7 @@ import {
 } from "./model/itemFields";
 import { logEvent } from "./model/log";
 import { buildSearchText } from "./model/searchText";
+import { syncSavePlace, syncSavePlaceOf } from "./model/savePlaces";
 import { effectiveStatus } from "./model/memberships";
 import type { Cuisine } from "./model/placeKinds";
 import { isStreetAddress, placeKey, splitSavedPlace } from "./model/plan";
@@ -346,6 +347,7 @@ async function addPinsBesideOwnerPins(
     placePins,
     searchText: buildSearchText({ ...item, placePins }),
   });
+  await syncSavePlace(ctx, item._id);
 }
 
 export const storePins = internalMutation({
@@ -418,12 +420,14 @@ export const storePins = internalMutation({
       !same ||
       !samePlaces ||
       (pins.length > 0 && searchText !== item.searchText)
-    )
+    ) {
       await ctx.db.patch(item._id, {
         placePins: pins,
         searchText,
         ...(places === undefined ? {} : { places }),
       });
+      await syncSavePlace(ctx, item._id);
+    }
     return null;
   },
 });
@@ -671,8 +675,13 @@ export const backfillPage = internalMutation({
       if (item.status !== "ready") continue;
       const pins = item.placePins ?? [];
       const cuisined = withCuisines(item, pins);
-      if (!sameCuisines(cuisined, pins) && (await aiAllowed(ctx, item.userId)))
+      if (
+        !sameCuisines(cuisined, pins) &&
+        (await aiAllowed(ctx, item.userId))
+      ) {
         await ctx.db.patch(item._id, { placePins: cuisined });
+        await syncSavePlaceOf(ctx, { ...item, placePins: cuisined });
+      }
       const named =
         mapsNames(item.intents).length > 0 || (item.places?.length ?? 0) > 0;
       // A pin without a category predates the Map tab's filters.
