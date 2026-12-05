@@ -344,7 +344,7 @@ class AuthSessionTest {
 
     @Test
     fun storedTokenIsWithheldWhileTheSignOutMarkerCannotBeRead() = runTest {
-        val notADirectory = Files.createTempFile("shelvr-marker", "").toFile()
+        val notADirectory = temporary.newFile("shelvr-marker")
         vault.tokens = tokens("a")
         val auth = session(FakeTransport(), SignOutMarker(File(notADirectory, "pending-sign-out")))
         assertNull(auth.storedToken())
