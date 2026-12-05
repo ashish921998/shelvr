@@ -1,0 +1,594 @@
+"use node";
+
+import { visitAtPin, visitMatcher } from "./model/placeVisits";
+import type { FunctionReturnType } from "convex/server";
+import { v } from "convex/values";
+import { action, env } from "./_generated/server";
+import { internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
+import {
+  appleMapsAccessToken,
+  appleMapsConfig,
+  appleMapsLookup,
+  appleMapsSearchCities,
+  type AppleCity,
+  appleMapsSearchPlaces,
+  type ApplePoi,
+} from "./model/appleMaps";
+import { logEvent } from "./model/log";
+import { countryName, MAX_TRIP_COUNTRIES } from "./model/tripCountries";
+import { isRemovedSuggestion, removalsSince } from "./model/placeRemovals";
+import {
+  placeKey,
+  shuffled,
+  splitSavedPlace,
+  suggestSavedPlaces,
+  type PlanPlace,
+} from "./model/plan";
+import {
+  cityKey,
+  distanceKm,
+  dropStrays,
+  lookupQuery,
+  MAX_CITY_CHARS,
+  middleOf,
+  STOPS_PER_DAY,
+  tripPaceValidator,
+  tripPlaceCap,
+  uniquePlacePins,
+  type LatLng,
+  type TripPace,
+} from "./model/trip";
+import {
+  createTripPlanResultValidator,
+  searchTripPlacesResultValidator,
+  tripInterestValidator,
+  type TripInterest,
+  type TripPlace,
+} from "./model/tripPlan";
+import {
+  balanceSuggestions,
+  chainNames,
+  keepSuggestion,
+  layoutTripPlan,
+  mergeSavedNamesakes,
+  nextBatch,
+  saveWhy,
+  SEARCH_RADIUS_KM,
+  searchQueues,
+  tasteQueries,
+  type PlannedStop,
+  type Suggestion,
+} from "./model/tripSuggest";
+
+/** Apple calls one trip may make, token included; the free quota is 25,000 a day per team. */
+const MAX_APPLE_CALLS = 24;
+/** Saved places without a pin that may be looked up; the rest of the budget suggests places. */
+const MAX_SAVE_LOOKUPS = 6;
+/** Suggestions past the days' room, left unplanned to swap in. */
+const EXTRA_SUGGESTIONS = 5;
+
+/** What claimTripPlanInternal returns, read off its validator so the two cannot drift. */
+type Claim = FunctionReturnType<
+  typeof internal.tripPlannerData.claimTripPlanInternal
+>;
+type SavesClaim = Extract<Claim, { from: "saves" }>;
+type ListClaim = Extract<Claim, { from: "list" }>;
+type SavedPin = SavesClaim["pins"][number];
+
+type Maps = { token: string; left: number; lang?: string };
+
+export function appleLang(locale: string | undefined): string | undefined {
+  const tag = locale?.trim();
+  return tag && tag.length <= 20 && /^[a-z]{2,3}(-[a-z0-9]{2,8})*$/i.test(tag)
+    ? tag
+    : undefined;
+}
+
+async function openMaps(lang: string | undefined): Promise<Maps | null> {
+  const config = appleMapsConfig(env);
+  if (config === null) {
+    logEvent("info", "trip_plan_maps_unconfigured", {});
+    return null;
+  }
+  const token = await appleMapsAccessToken(config);
+  if (token === null) {
+    logEvent("warn", "trip_plan_map_token_failed", {});
+    return null;
+  }
+  return {
+    token,
+    left: MAX_APPLE_CALLS - 1,
+    ...(lang !== undefined ? { lang } : {}),
+  };
+}
+
+/** Charges `calls` requests to the trip's Apple budget, when there is room for all of them. */
+function spend(maps: Maps | null, calls = 1): maps is Maps {
+  if (maps === null || maps.left < calls) return false;
+  maps.left -= calls;
+  return true;
+}
+
+// appleMapsLookup's search retries as a point of interest when the first answer is only a city.
+const SEARCH_LOOKUP_CALLS = 2;
+
+function pinNamesPlace(pin: SavedPin, place: PlanPlace): boolean {
+  const key = placeKey(place.name);
+  return (
+    pin.itemId === place.itemId &&
+    (placeKey(pin.name) === key ||
+      placeKey(splitSavedPlace(pin.name).name) === key)
+  );
+}
+
+export function unvisitedSavedPlaces(
+  claim: Pick<SavesClaim, "been" | "sources" | "pins" | "visitMarks">,
+): { place: PlanPlace; pin: SavedPin | null }[] {
+  const visited = visitMatcher(claim.visitMarks, claim.pins);
+  const places = suggestSavedPlaces(
+    claim.sources,
+    new Set(claim.been.map(placeKey)),
+    Number.MAX_SAFE_INTEGER,
+    { distinctSaves: true },
+  );
+  return places.flatMap<{ place: PlanPlace; pin: SavedPin | null }>((place) => {
+    const matching = claim.pins.filter((pin) => pinNamesPlace(pin, place));
+    if (matching.length === 0) return [{ place, pin: null }];
+    const unvisited = matching
+      .filter((pin) => !visited(pin))
+      .map((pin) => ({ ...pin, name: place.name }));
+    return uniquePlacePins(unvisited, (kept, repeat) => ({
+      ...kept,
+      category: kept.category ?? repeat.category,
+    })).map((pin) => ({ place, pin }));
+  });
+}
+
+function saveStop(
+  place: PlanPlace,
+  at: LatLng & { appleId?: string; category?: string },
+  why: string | undefined,
+): PlannedStop {
+  return {
+    source: "save",
+    itemId: place.itemId,
+    name: place.name,
+    ...(place.area ? { area: place.area } : {}),
+    lat: at.lat,
+    lng: at.lng,
+    ...(at.appleId !== undefined ? { appleId: at.appleId } : {}),
+    ...(at.category !== undefined ? { category: at.category } : {}),
+    ...(why !== undefined ? { why } : {}),
+  };
+}
+
+function distinctSavedStops(stops: PlannedStop[]): PlannedStop[] {
+  return mergeSavedNamesakes(uniquePlacePins(stops));
+}
+
+function listStops(claim: ListClaim): {
+  stops: PlannedStop[];
+  centre: LatLng | null;
+} {
+  const stops = distinctSavedStops(
+    shuffled(claim.places).map(
+      ({ addedAt: _addedAt, tags: _tags, ...place }): PlannedStop => ({
+        source: "save",
+        ...place,
+      }),
+    ),
+  ).slice(0, tripPlaceCap(claim.days));
+  return { stops, centre: middleOf(stops) };
+}
+
+/** The city's unvisited saved places with a pin: stored pins first, then a few looked up near the city. */
+async function savedStops(
+  claim: SavesClaim,
+  maps: Maps | null,
+): Promise<{ stops: PlannedStop[]; centre: LatLng | null }> {
+  const cap = tripPlaceCap(claim.days);
+  const candidates = unvisitedSavedPlaces(claim);
+  const pinned = dropStrays(candidates.map(({ pin }) => pin));
+  const visited = visitAtPin(claim.visitMarks);
+  const sources = new Map(
+    claim.sources.map((source) => [source.itemId, source]),
+  );
+  const why = (place: PlanPlace) => saveWhy(place, sources.get(place.itemId));
+  const mapped: PlannedStop[] = [];
+  const unpinned: PlanPlace[] = [];
+  candidates.forEach(({ place }, i) => {
+    const pin = pinned[i];
+    if (pin) mapped.push(saveStop(place, pin, why(place)));
+    else unpinned.push(place);
+  });
+  const stops = distinctSavedStops(mapped).slice(0, cap);
+  let centre = middleOf(stops);
+  if (centre === null && spend(maps)) {
+    centre = await appleMapsLookup(maps.token, "geocode", claim.city);
+  }
+  // Place names come from the model's reading of a save, so they reach Apple only while AI is allowed.
+  if (centre !== null && claim.aiAllowed && maps !== null) {
+    const room = Math.min(
+      MAX_SAVE_LOOKUPS,
+      cap - stops.length,
+      Math.floor(maps.left / SEARCH_LOOKUP_CALLS),
+    );
+    const asked = unpinned.slice(0, Math.max(0, room));
+    maps.left -= asked.length * SEARCH_LOOKUP_CALLS;
+    const found = await Promise.all(
+      asked.map((place) =>
+        appleMapsLookup(
+          maps.token,
+          "search",
+          lookupQuery(place, claim.city),
+          centre!,
+        ),
+      ),
+    );
+    asked.forEach((place, i) => {
+      const at = found[i];
+      if (
+        at &&
+        !visited({ name: place.name, ...at }) &&
+        !isRemovedSuggestion(
+          removalsSince(claim.removed, sources.get(place.itemId)!.savedAt),
+          { name: place.name, ...at },
+        )
+      )
+        stops.push(saveStop(place, at, why(place)));
+    });
+  }
+  return { stops: distinctSavedStops(stops), centre };
+}
+
+function suggestedStop(found: Suggestion): PlannedStop {
+  const { interest: _interest, ...poi } = found;
+  return { source: "suggested", ...poi };
+}
+
+/** Apple Maps places for the chosen interests, searched from the saves' taste first, balanced across interests. */
+async function suggestStops(
+  claim: Claim,
+  maps: Maps,
+  centre: LatLng,
+  taken: PlannedStop[],
+  wanted: number,
+  interests: TripInterest[],
+): Promise<{ stops: PlannedStop[]; searches: number }> {
+  const taste = claim.aiAllowed
+    ? tasteQueries(claim.tastes, interests, claim.city)
+    : {};
+  const queues = searchQueues(interests, taste, centre);
+  const need = Math.ceil(wanted / interests.length) + 1;
+  const lists = new Map<TripInterest, Suggestion[]>(
+    interests.map((interest) => [interest, []]),
+  );
+  const been = new Set(claim.been.map(placeKey));
+  const visited = visitAtPin(claim.visitMarks);
+  const seen: ApplePoi[] = [];
+  const kept: { name: string; lat: number; lng: number; appleId?: string }[] = [
+    ...taken,
+  ];
+  const total = () => [...lists.values()].reduce((n, l) => n + l.length, 0);
+  const more = (interest: TripInterest) =>
+    (lists.get(interest)?.length ?? 0) < need || total() < wanted;
+  let searches = 0;
+  for (;;) {
+    const batch = nextBatch(
+      queues,
+      more,
+      Math.min(interests.length, maps.left),
+    );
+    if (batch.length === 0) break;
+    maps.left -= batch.length;
+    searches += batch.length;
+    const replies = await Promise.all(
+      batch.map((search) =>
+        appleMapsSearchPlaces(maps.token, search.query, {
+          near: search.at,
+          categories: search.categories,
+          ...(maps.lang !== undefined ? { lang: maps.lang } : {}),
+        }),
+      ),
+    );
+    batch.forEach((search, i) => {
+      for (const found of replies[i]) {
+        seen.push(found);
+        const suggestion = { ...found, interest: search.interest };
+        if (
+          visited(found) ||
+          !keepSuggestion(suggestion, {
+            centre,
+            been,
+            taken: kept,
+            removed: claim.removed,
+          })
+        )
+          continue;
+        lists.get(search.interest)?.push(suggestion);
+        kept.push(suggestion);
+      }
+    });
+  }
+  return {
+    stops: balanceSuggestions(lists, interests, wanted, chainNames(seen)).map(
+      suggestedStop,
+    ),
+    searches,
+  };
+}
+
+async function locateStay(
+  claim: Claim,
+  maps: Maps | null,
+  centre: LatLng | null,
+): Promise<{ name: string; lat?: number; lng?: number } | undefined> {
+  if (claim.stay === undefined) return undefined;
+  if (centre === null || !spend(maps, SEARCH_LOOKUP_CALLS))
+    return { name: claim.stay };
+  const found = await appleMapsLookup(maps.token, "search", claim.stay, centre);
+  return found
+    ? { name: claim.stay, lat: found.lat, lng: found.lng }
+    : { name: claim.stay };
+}
+
+function suggestionRoom(pace: TripPace, days: number, saves: number): number {
+  const missing = STOPS_PER_DAY[pace] * days - saves;
+  return missing > 0 ? missing + EXTRA_SUGGESTIONS : 0;
+}
+
+export const createTripPlan = action({
+  args: {
+    city: v.string(),
+    days: v.number(),
+    startDate: v.optional(v.string()),
+    pace: tripPaceValidator,
+    interests: v.array(tripInterestValidator),
+    stay: v.optional(v.string()),
+    locale: v.optional(v.string()),
+    listId: v.optional(v.id("sharedLists")),
+  },
+  returns: createTripPlanResultValidator,
+  // Annotated: inferring through `internal` is circular for an action.
+  handler: async (
+    ctx,
+    args,
+  ): Promise<{
+    tripId: Id<"tripPlans"> | null;
+    saves: number;
+    suggested: number;
+  }> => {
+    const claim = await ctx.runMutation(
+      internal.tripPlannerData.claimTripPlanInternal,
+      {
+        city: args.city,
+        days: args.days,
+        interests: args.interests,
+        ...(args.startDate !== undefined ? { startDate: args.startDate } : {}),
+        ...(args.stay !== undefined ? { stay: args.stay } : {}),
+        ...(args.listId !== undefined ? { listId: args.listId } : {}),
+      },
+    );
+    // No interests means no suggestions: the trip is planned from the saves alone.
+    const interests = claim.interests;
+    // The city, the stay and points from the saves would all reach Apple, so a declined
+    // account plans from its stored pins alone, as pin lookup does.
+    const maps = claim.aiAllowed
+      ? await openMaps(appleLang(args.locale))
+      : null;
+    const { stops: saves, centre } =
+      claim.from === "list" ? listStops(claim) : await savedStops(claim, maps);
+    const stay = await locateStay(claim, maps, centre);
+    const wanted = suggestionRoom(args.pace, claim.days, saves.length);
+    const suggested =
+      maps !== null && centre !== null && wanted > 0 && interests.length > 0
+        ? await suggestStops(claim, maps, centre, saves, wanted, interests)
+        : { stops: [], searches: 0 };
+    const fields = {
+      days: claim.days,
+      saves: saves.length,
+      suggested: suggested.stops.length,
+      searches: suggested.searches,
+      apple_calls: maps === null ? 0 : MAX_APPLE_CALLS - maps.left,
+      ai_allowed: claim.aiAllowed,
+    };
+    if (saves.length + suggested.stops.length === 0) {
+      logEvent("info", "trip_plan_empty", fields);
+      return { tripId: null, saves: 0, suggested: 0 };
+    }
+    const layout = layoutTripPlan([...saves, ...suggested.stops], {
+      days: claim.days,
+      pace: args.pace,
+    });
+    const stored = (stops: PlannedStop[]): PlannedStop[] =>
+      claim.from === "list"
+        ? stops.map((stop) =>
+            stop.source === "save" ? { ...stop, source: "list" } : stop,
+          )
+        : stops;
+    const tripId: Id<"tripPlans"> = await ctx.runMutation(
+      internal.tripPlannerData.saveTripPlanInternal,
+      {
+        city: claim.city,
+        ...(args.listId !== undefined ? { listId: args.listId } : {}),
+        dayCount: claim.days,
+        pace: args.pace,
+        interests,
+        ...(claim.startDate !== undefined
+          ? { startDate: claim.startDate }
+          : {}),
+        ...(stay !== undefined ? { stay } : {}),
+        days: layout.days.map(stored),
+        unplanned: stored(layout.unplanned),
+      },
+    );
+    logEvent("info", "trip_plan_created", fields);
+    return {
+      tripId,
+      saves: saves.length,
+      suggested: suggested.stops.length,
+    };
+  },
+});
+
+const MIN_SEARCH_CHARS = 2;
+const MAX_SEARCH_CHARS = 100;
+const MAX_SEARCH_RESULTS = 15;
+
+export const searchTripCities = action({
+  args: { query: v.string(), locale: v.optional(v.string()) },
+  returns: v.array(
+    v.object({
+      label: v.string(),
+      locality: v.string(),
+      location: v.optional(v.object({ lat: v.number(), lng: v.number() })),
+    }),
+  ),
+  handler: async (ctx, args): Promise<AppleCity[]> => {
+    const query = args.query.trim();
+    if (query.length < MIN_SEARCH_CHARS || query.length > MAX_CITY_CHARS)
+      return [];
+    if (
+      !(await ctx.runMutation(
+        internal.tripPlannerData.claimCitySearchInternal,
+        {},
+      ))
+    )
+      return [];
+    const maps = await openMaps(appleLang(args.locale));
+    return maps === null
+      ? []
+      : appleMapsSearchCities(maps.token, query, maps.lang);
+  },
+});
+
+type SearchClaim = {
+  city: string;
+  centre: LatLng | null;
+  aiAllowed: boolean;
+  countries?: string[];
+};
+
+type SearchResult = { available: boolean; places: TripPlace[] };
+
+async function placeSearch(
+  typed: string,
+  locale: string | undefined,
+  claimSearch: () => Promise<SearchClaim>,
+): Promise<SearchResult> {
+  const query = typed.replace(/\s+/g, " ").trim().slice(0, MAX_SEARCH_CHARS);
+  if (query.length < MIN_SEARCH_CHARS) return { available: true, places: [] };
+  const claim = await claimSearch();
+  // The trip's centre comes from the saves' pins, so a declined account sends Apple nothing,
+  // as createTripPlan does.
+  const maps = claim.aiAllowed ? await openMaps(appleLang(locale)) : null;
+  if (maps === null) return { available: false, places: [] };
+  if (claim.countries?.length) {
+    const near =
+      claim.centre ??
+      (claim.countries.some(
+        (code) => cityKey(countryName(code) ?? "") === cityKey(claim.city),
+      )
+        ? null
+        : await appleMapsLookup(maps.token, "geocode", claim.city));
+    const places = await appleMapsSearchPlaces(maps.token, query, {
+      countries: claim.countries,
+      ...(near ? { near } : {}),
+      ...(maps.lang ? { lang: maps.lang } : {}),
+    });
+    return { available: true, places };
+  }
+  const centre =
+    claim.centre ?? (await appleMapsLookup(maps.token, "geocode", claim.city));
+  if (centre === null) {
+    logEvent("info", "trip_search_no_centre", {});
+    return { available: true, places: [] };
+  }
+  const found = await appleMapsSearchPlaces(maps.token, query, {
+    near: centre,
+    ...(maps.lang !== undefined ? { lang: maps.lang } : {}),
+  });
+  const places = found
+    .filter((place) => distanceKm(place, centre) <= SEARCH_RADIUS_KM)
+    .slice(0, MAX_SEARCH_RESULTS);
+  logEvent("info", "trip_search_done", {
+    found: found.length,
+    kept: places.length,
+  });
+  return { available: true, places };
+}
+
+/** Add a place: an Apple Maps search for what the person typed, near the trip. */
+export const searchTripPlaces = action({
+  args: {
+    tripId: v.id("tripPlans"),
+    query: v.string(),
+    locale: v.optional(v.string()),
+  },
+  returns: searchTripPlacesResultValidator,
+  handler: async (ctx, args): Promise<SearchResult> =>
+    await placeSearch(args.query, args.locale, () =>
+      ctx.runMutation(internal.tripPlannerData.claimTripSearchInternal, {
+        tripId: args.tripId,
+      }),
+    ),
+});
+
+export const searchTripStays = action({
+  args: {
+    query: v.string(),
+    countries: v.array(v.string()),
+    city: v.optional(v.string()),
+    locale: v.optional(v.string()),
+  },
+  returns: searchTripPlacesResultValidator,
+  handler: async (ctx, args): Promise<SearchResult> => {
+    const query = args.query.trim();
+    if (
+      query.length < MIN_SEARCH_CHARS ||
+      query.length > MAX_SEARCH_CHARS ||
+      !args.countries.length ||
+      args.countries.length > MAX_TRIP_COUNTRIES ||
+      args.countries.some((code) => !countryName(code))
+    )
+      return { available: true, places: [] };
+    if (
+      !(await ctx.runMutation(
+        internal.tripPlannerData.claimCitySearchInternal,
+        {},
+      ))
+    )
+      return { available: false, places: [] };
+    const maps = await openMaps(appleLang(args.locale));
+    if (maps === null) return { available: false, places: [] };
+    const city = args.city?.trim().slice(0, MAX_CITY_CHARS);
+    const places = await appleMapsSearchPlaces(
+      maps.token,
+      city ? `${query}, ${city}` : query,
+      {
+        countries: args.countries,
+        categories: ["Hotel"],
+        ...(maps.lang ? { lang: maps.lang } : {}),
+      },
+    );
+    return { available: true, places };
+  },
+});
+
+export const searchListPlaces = action({
+  args: {
+    listId: v.id("sharedLists"),
+    city: v.string(),
+    query: v.string(),
+    locale: v.optional(v.string()),
+  },
+  returns: searchTripPlacesResultValidator,
+  handler: async (ctx, args): Promise<SearchResult> =>
+    await placeSearch(args.query, args.locale, () =>
+      ctx.runMutation(internal.sharedLists.claimListSearchInternal, {
+        listId: args.listId,
+        city: args.city,
+      }),
+    ),
+});

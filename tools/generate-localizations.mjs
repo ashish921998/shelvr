@@ -17,6 +17,7 @@ async function writeGenerated(path, contents) {
 }
 
 const native = fileURLToPath(new URL("../apps/native/", import.meta.url));
+const backend = fileURLToPath(new URL("../apps/backend/", import.meta.url));
 const readJson = (path) =>
   JSON.parse(readFileSync(resolve(native, path), "utf8"));
 const config = readJson("localization.config.json");
@@ -171,7 +172,7 @@ const notificationCopy = Object.fromEntries(
   ]),
 );
 await writeGenerated(
-  resolve(native, "convex/model/notificationTranslations.json"),
+  resolve(backend, "convex/model/notificationTranslations.json"),
   JSON.stringify(notificationCopy, null, 2) + "\n",
 );
 
