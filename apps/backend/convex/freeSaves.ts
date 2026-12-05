@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import {
   env,
   query,
@@ -31,10 +31,39 @@ async function countFreeSaves(
   return rows.length;
 }
 
+function slotStatus(
+  row: Doc<"freeSaves">,
+  item: Doc<"items"> | null,
+): Doc<"freeSaves">["status"] {
+  if (row.status !== "pending") return row.status;
+  if (item?.status === "ready" && (item.cities?.length ?? 0) > 0) {
+    return "placed";
+  }
+  return item?.status === "processing" ? "pending" : "released";
+}
+
+async function pendingSlots(ctx: QueryCtx | MutationCtx, userId: string) {
+  const rows = await ctx.db
+    .query("freeSaves")
+    .withIndex("by_user_and_status", (q) =>
+      q.eq("userId", userId).eq("status", "pending"),
+    )
+    .take(FREE_SAVE_LIMIT);
+  return await Promise.all(
+    rows.map(async (row) => ({
+      row,
+      status: slotStatus(row, await ctx.db.get(row.itemId)),
+    })),
+  );
+}
+
 async function heldFreeSaves(
-  ctx: QueryCtx | MutationCtx,
+  ctx: MutationCtx,
   userId: string,
 ): Promise<number> {
+  for (const { row, status } of await pendingSlots(ctx, userId)) {
+    if (status !== row.status) await ctx.db.patch(row._id, { status });
+  }
   return (
     (await countFreeSaves(ctx, userId, "pending")) +
     (await countFreeSaves(ctx, userId, "placed"))
@@ -114,15 +143,8 @@ export async function settleFreeSave(
     .query("freeSaves")
     .withIndex("by_item", (q) => q.eq("itemId", itemId))
     .unique();
-  if (row === null || row.status !== "pending") return;
-  const item = await ctx.db.get(itemId);
-  const placed =
-    item !== null && item.status === "ready" && (item.cities?.length ?? 0) > 0;
-  const status = placed
-    ? "placed"
-    : item === null || item.status !== "processing"
-      ? "released"
-      : "pending";
+  if (row === null) return;
+  const status = slotStatus(row, await ctx.db.get(itemId));
   if (status !== row.status) await ctx.db.patch(row._id, { status });
 }
 
@@ -148,8 +170,12 @@ export const getFreeSaves = authedQuery({
     const { userId } = ctx;
     if (await hasProEntitlementAt(ctx, userId, Date.now())) return null;
     const open = freeSavesEnabled();
-    const pending = await countFreeSaves(ctx, userId, "pending");
-    const used = pending + (await countFreeSaves(ctx, userId, "placed"));
+    const slots = await pendingSlots(ctx, userId);
+    const pending = slots.filter((slot) => slot.status === "pending").length;
+    const used =
+      slots.filter((slot) => slot.status === "placed").length +
+      pending +
+      (await countFreeSaves(ctx, userId, "placed"));
     if (!open && used === 0) return null;
     return {
       limit: FREE_SAVE_LIMIT,

@@ -361,4 +361,51 @@ describe("free saves with the switch on", () => {
     expect(added).toBe(1);
     expect(await rows(user)).toHaveLength(1);
   });
+
+  it("frees the slot of a save that stopped being read without settling it", async () => {
+    const user = await freeUser(true);
+    const failed = await saveLink(user, 1);
+    const deleted = await saveLink(user, 2);
+    const placed = await saveLink(user, 3);
+    await user.t.run(async (ctx) => {
+      await ctx.db.patch(failed, { status: "failed" });
+      await ctx.db.delete(deleted);
+      await ctx.db.patch(placed, { status: "ready", cities: ["Lisbon"] });
+    });
+    expect(await user.t.query(api.freeSaves.getFreeSaves, {})).toMatchObject({
+      used: 1,
+      pending: 0,
+      left: FREE_SAVE_LIMIT - 1,
+    });
+  });
+
+  it("lets ten more saves through after one stopped without settling", async () => {
+    const user = await freeUser(true);
+    const stopped = await saveLink(user, 0);
+    await user.t.run((ctx) => ctx.db.patch(stopped, { status: "failed" }));
+    for (let n = 1; n <= FREE_SAVE_LIMIT; n++) {
+      await settle(user, await saveLink(user, n), ["Lisbon"]);
+    }
+    expect(await errorCode(saveLink(user, FREE_SAVE_LIMIT + 1))).toBe(
+      "pro_required",
+    );
+  });
+
+  it("holds a retry of an unsettled save to the ten-save limit", async () => {
+    const user = await freeUser(true);
+    const stopped = await saveLink(user, 0);
+    await user.t.run((ctx) => ctx.db.patch(stopped, { status: "failed" }));
+    for (let n = 1; n <= FREE_SAVE_LIMIT; n++) {
+      await settle(user, await saveLink(user, n), ["Lisbon"]);
+    }
+    expect(
+      await errorCode(
+        user.t.mutation(api.items.reprocessItem, { id: stopped }),
+      ),
+    ).toBe("pro_required");
+    expect(await user.t.query(api.freeSaves.getFreeSaves, {})).toMatchObject({
+      used: FREE_SAVE_LIMIT,
+      left: 0,
+    });
+  });
 });
