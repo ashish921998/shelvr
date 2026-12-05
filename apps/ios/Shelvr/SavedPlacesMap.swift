@@ -535,7 +535,7 @@ struct SavedPlacesMap: View {
     .background {
       if selected {
         Capsule().fill(palette.surface)
-        Capsule().fill(Color("AccentColor").opacity(0.24))
+        Capsule().fill(palette.accent.opacity(0.24))
       }
     }
     .overlay {

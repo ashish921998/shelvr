@@ -17,6 +17,7 @@ const SWIFT: Record<keyof AnalyticsEventProperties, SwiftStatus> = {
   onboarding_step_completed: "sent",
   onboarding_completed: "sent",
   onboarding_notifications: "sent",
+  onboarding_look_picked: "sent",
   onboarding_opener_page_viewed: "sent",
   onboarding_demo_submitted: "sent",
   onboarding_share_practice: { missing: RETIRED },

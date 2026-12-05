@@ -1,3 +1,4 @@
+import ShelvrKit
 import SwiftUI
 
 extension View {
@@ -152,9 +153,10 @@ extension View {
 
 private struct PaletteSheet: ViewModifier {
   @Environment(\.colorScheme) private var scheme
+  @AppStorage(AccentChoice.storageKey) private var accent = AccentChoice.classic.rawValue
 
   func body(content: Content) -> some View {
-    let palette = HomeChromePalette(scheme).raised
+    let palette = HomeChromePalette(scheme, accent: AccentChoice(stored: accent)).raised
     content.environment(\.palette, palette).scrollContentBackground(.hidden).presentationBackground(palette.background)
   }
 }

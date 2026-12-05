@@ -559,6 +559,12 @@ type MessageParams = {
   "appearance.light": undefined;
   "appearance.warmDark": undefined;
   "appearance.neutralDark": undefined;
+  "accent.classic": undefined;
+  "accent.coral": undefined;
+  "accent.pink": undefined;
+  "accent.blue": undefined;
+  "accent.green": undefined;
+  "accent.purple": undefined;
   "widget.emptyTitle": undefined;
   "widget.emptyBody": undefined;
   "widget.proTitle": undefined;
@@ -584,6 +590,7 @@ type MessageParams = {
   "pro.notFoundBody": { store: string };
   "pro.restoreFailedBody": { store: string };
   "profile.appearanceLabel": { appearance: string };
+  "profile.accent": undefined;
   "share.progress": { saved: number; total: number };
   "share.failureCount": { count: number };
   "spaces.saveCount": { count: number };
@@ -755,6 +762,8 @@ type MessageParams = {
   "opener.datePreviewDescription": undefined;
   "opener.tripPreviewDescription": undefined;
   "onboardingQ.skip": undefined;
+  "onboardingLook.title": undefined;
+  "onboardingLook.body": undefined;
   "onboardingQ.savedTitle": undefined;
   "onboardingQ.savedFew": undefined;
   "onboardingQ.savedTenToFifty": undefined;

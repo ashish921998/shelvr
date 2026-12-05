@@ -1,4 +1,5 @@
 import MapKit
+import ShelvrKit
 import SwiftUI
 
 struct HomeChromePressStyle: ButtonStyle {
@@ -57,7 +58,7 @@ struct HomeActionCard: View {
       .padding(secondary ? 12 : 16)
       .background {
         shape.fill(palette.surface)
-        if primary { shape.fill(Color("AccentColor").opacity(0.13)) }
+        if primary { shape.fill(palette.accent.opacity(0.13)) }
       }
       .overlay { shape.strokeBorder(primary ? palette.primaryText.opacity(0.30) : palette.border) }
       .contentShape(shape)
@@ -70,7 +71,7 @@ struct HomeActionCard: View {
 
 struct HomeChromePalette {
   var background, frame, surface: Color
-  let foreground, muted, primaryText, border, ink, onInk: Color
+  let foreground, muted, primaryText, border, ink, onInk, accent: Color
   let action, onAction, stroke, well, window, windowText: Color
   let mapStyle: MapStyle
   let stampInks: [Color]
@@ -78,14 +79,15 @@ struct HomeChromePalette {
   private let raisedSurface: Color?
   private let quietIcons: Bool
 
-  init(_ scheme: ColorScheme) {
+  init(_ scheme: ColorScheme, accent choice: AccentChoice = .classic) {
+    let text: UInt32
     background = Color(.background)
     foreground = Color(.foreground)
     muted = Color(.muted)
     if scheme == .light {
       frame = .white
       surface = Color(rgb: 0xfffdf8)
-      primaryText = Color(rgb: 0x935d09)
+      text = 0x935d09
       border = Color(rgb: 0xece3d1)
       ink = Color(rgb: 0x1e1b16)
       onInk = .white
@@ -102,7 +104,7 @@ struct HomeChromePalette {
     } else {
       frame = Color(rgb: 0x25221d)
       surface = frame
-      primaryText = Color(rgb: 0xf0b860)
+      text = 0xf0b860
       border = Color(rgb: 0x3d382f)
       ink = Color(rgb: 0xf3eee6)
       onInk = Color(rgb: 0x171512)
@@ -117,6 +119,8 @@ struct HomeChromePalette {
       quietIcons = true
       stampInks = [0xf08b80, 0x6fcf8c, 0x7fabf5, 0xb79af2, 0x52cbd0, 0xe3b45a].map(Color.init(rgb:))
     }
+    primaryText = Color(rgb: choice == .classic ? text : choice.tones(dark: scheme == .dark).text)
+    accent = choice.fill
   }
 
   var raised: HomeChromePalette {
@@ -131,19 +135,25 @@ struct HomeChromePalette {
   func icon(_ tint: Color) -> Color { quietIcons ? muted : tint }
 }
 
+extension AccentChoice {
+  var fill: Color { self == .classic ? Color("AccentColor") : Color(rgb: tones(dark: false).fill) }
+}
+
 extension EnvironmentValues {
   @Entry var palette = HomeChromePalette(.light)
 }
 
 struct PaletteEnvironment: ViewModifier {
   @Environment(\.colorScheme) private var scheme
+  @AppStorage(AccentChoice.storageKey) private var accent = AccentChoice.classic.rawValue
 
   func body(content: Content) -> some View {
-    content.environment(\.palette, HomeChromePalette(scheme))
+    let choice = AccentChoice(stored: accent)
+    content.environment(\.palette, HomeChromePalette(scheme, accent: choice)).tint(choice.fill)
   }
 }
 
-private extension Color {
+extension Color {
   init(rgb: UInt32) {
     self.init(red: Double((rgb >> 16) & 255) / 255,
       green: Double((rgb >> 8) & 255) / 255, blue: Double(rgb & 255) / 255)
