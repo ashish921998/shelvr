@@ -151,7 +151,7 @@ async function liveRecipients(
       locale: device.locale,
       state: "pending" as const,
     }))
-  ).map((recipient): Recipient => {
+  ).map((recipient: Recipient): Recipient => {
     if (awaitingOutcome(recipient) && !tokens.has(recipient.token)) {
       return {
         token: recipient.token,
@@ -160,10 +160,16 @@ async function liveRecipients(
         error: "device_unavailable",
       };
     }
-    const locale = devices.find(
-      (device) => device.token === recipient.token,
-    )?.locale;
-    return locale === undefined ? recipient : { ...recipient, locale };
+    const device = devices.find((device) => device.token === recipient.token);
+    if (device === undefined) return recipient;
+    const { registrationId: _stored, ...rest } = recipient;
+    return {
+      ...rest,
+      ...(device.locale === undefined ? {} : { locale: device.locale }),
+      ...(device.registrationId === undefined
+        ? {}
+        : { registrationId: device.registrationId }),
+    };
   });
 }
 
@@ -427,7 +433,9 @@ async function post(path: string, body: unknown): Promise<unknown> {
 async function exchange(
   initial: Recipient[],
   collapseId: string,
-  message: (recipient: Recipient) => Record<string, unknown>,
+  message: (
+    recipient: Recipient,
+  ) => { data: Record<string, unknown> } & Record<string, unknown>,
 ): Promise<Recipient[]> {
   let recipients = initial;
   const awaiting = recipients.filter(
@@ -474,12 +482,19 @@ async function exchange(
       const response = z.object({ data: z.array(resultSchema) }).parse(
         await post(
           "send",
-          pending.map((recipient) => ({
-            to: recipient.token,
-            collapseId,
-            tag: collapseId,
-            ...message(recipient),
-          })),
+          pending.map((recipient) => {
+            const { data, ...fields } = message(recipient);
+            return {
+              to: recipient.token,
+              collapseId,
+              tag: collapseId,
+              ...fields,
+              data:
+                recipient.registrationId === undefined
+                  ? data
+                  : { ...data, registrationId: recipient.registrationId },
+            };
+          }),
         ),
       );
       if (response.data.length !== pending.length)

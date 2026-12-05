@@ -7,6 +7,7 @@ const fields = {
   token: v.string(),
   error: v.optional(v.string()),
   locale: v.optional(v.string()),
+  registrationId: v.optional(v.string()),
 };
 
 export const recipientValidator = v.union(
