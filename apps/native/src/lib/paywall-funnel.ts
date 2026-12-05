@@ -160,6 +160,7 @@ export async function readPaywallOffering(): Promise<{
   offering?: import("react-native-purchases").PurchasesOffering;
   trial?: TrialPeriod;
   eligibility?: TrialEligibility;
+  trialOfferEligibility?: TrialEligibility;
 }> {
   const rc = getPurchases();
   if (!rc) return {};
@@ -171,12 +172,19 @@ export async function readPaywallOffering(): Promise<{
   if (!current) return {};
   const products = current.availablePackages.map((pkg) => pkg.product);
   const ids = products.map((product) => product.identifier);
-  const { eligibility } = await withTimeout(
+  const yearly = freeTrialYearly(products);
+  const { eligibility, trialOfferEligibility } = await withTimeout(
     rc.checkTrialOrIntroductoryPriceEligibility(ids).then((answers) => ({
       eligibility: foldTrialEligibility(
         ids.map((id) => answers[id]?.status),
         rc.INTRO_ELIGIBILITY_STATUS,
       ),
+      ...(yearly && {
+        trialOfferEligibility: foldTrialEligibility(
+          [answers[yearly.identifier]?.status],
+          rc.INTRO_ELIGIBILITY_STATUS,
+        ),
+      }),
     })),
     PAYWALL_CONTEXT_TIMEOUT_MS,
   );
@@ -192,6 +200,7 @@ export async function readPaywallOffering(): Promise<{
     offering: current,
     trial: singleTrialPeriod(products),
     ...(eligibility && { eligibility }),
+    ...(trialOfferEligibility && { trialOfferEligibility }),
   };
 }
 
@@ -220,13 +229,19 @@ type TrialOfferProduct = {
   introPrice: { price: number } | null;
 };
 
+function freeTrialYearly<
+  T extends Pick<TrialOfferProduct, "subscriptionPeriod" | "introPrice">,
+>(products: T[]): T | undefined {
+  return products.find(
+    (p) => p.subscriptionPeriod === "P1Y" && p.introPrice?.price === 0,
+  );
+}
+
 export function trialOfferVariables(
   products: TrialOfferProduct[],
   eligibility: TrialEligibility | undefined,
 ): Record<string, { type: "string"; value: string }> {
-  const yearly = products.find(
-    (p) => p.subscriptionPeriod === "P1Y" && p.introPrice?.price === 0,
-  );
+  const yearly = freeTrialYearly(products);
   if (eligibility !== "eligible" || !yearly) return {};
   const zero = new Intl.NumberFormat(formattingLocale(), {
     style: "currency",

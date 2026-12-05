@@ -501,6 +501,49 @@ describe("paywall offering reads", () => {
     });
   });
 
+  it("reads the $0.00 offer's answer from the yearly product alone", async () => {
+    const yearly = {
+      identifier: "annual",
+      priceString: "$39.99",
+      currencyCode: "USD",
+      subscriptionPeriod: "P1Y",
+      introPrice: trial("DAY", 7),
+    };
+    const monthly = {
+      ...yearly,
+      identifier: "monthly",
+      priceString: "$4.99",
+      subscriptionPeriod: "P1M",
+    };
+    const current = {
+      identifier: "default",
+      availablePackages: [{ product: monthly }, { product: yearly }],
+    };
+    for (const [annual, month, offered] of [
+      [1, 2, false],
+      [2, 1, true],
+    ] as const) {
+      const funnel = await load({
+        getOfferings: async () => ({ current, all: {} }),
+        checkTrialOrIntroductoryPriceEligibility: async () => ({
+          annual: { status: annual },
+          monthly: { status: month },
+        }),
+      });
+      const read = await funnel.readPaywallOffering();
+      expect(read.eligibility).toBe("eligible");
+      const variables = funnel.paywallVariables(
+        0,
+        read.trial,
+        [monthly, yearly],
+        read.trialOfferEligibility,
+      );
+      expect(variables !== undefined && "trial_offer" in variables).toBe(
+        offered,
+      );
+    }
+  });
+
   it("returns no offering or trial when the offerings read stalls", async () => {
     vi.useFakeTimers();
     const funnel = await load({ getOfferings: () => new Promise(() => {}) });

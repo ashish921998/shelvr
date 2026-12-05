@@ -365,10 +365,10 @@ async function presentPaywallImpl(
     return "unavailable";
   }
   try {
-    const [{ offering, trial, eligibility }, customerRead] = await Promise.all([
-      readPaywallOffering(),
-      refreshCustomerInfo(),
-    ]);
+    const [
+      { offering, trial, eligibility, trialOfferEligibility },
+      customerRead,
+    ] = await Promise.all([readPaywallOffering(), refreshCustomerInfo()]);
     if (!customerRead) {
       failed("customer_info_unavailable");
       return "unavailable";
@@ -382,7 +382,7 @@ async function presentPaywallImpl(
       Date.now(),
       trial,
       offering?.availablePackages.map((pkg) => pkg.product) ?? [],
-      eligibility,
+      trialOfferEligibility,
       goalProgressFor(onboardingAnswers(), placement),
     );
     // A sign-out during those reads must not open a paywall that cannot close.
