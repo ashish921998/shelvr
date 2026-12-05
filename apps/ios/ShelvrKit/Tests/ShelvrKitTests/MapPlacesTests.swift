@@ -184,7 +184,7 @@ import Testing
   }
   let places = [
     place("1", "Sant Pau", "Barcelona", [.activities]),
-    place("2", "Casa Vicens", "barcelona", [.activities]),
+    place("2", "Casa Vicens", " barcelona ", [.activities]),
     place("3", "Belém Tower", "Lisbon", [.activities]),
     place("4", "Bar Marsella", "Barcelona", [.drinks]),
   ]

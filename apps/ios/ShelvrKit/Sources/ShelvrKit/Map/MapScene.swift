@@ -48,10 +48,15 @@ public struct MapScene {
     self.filters = effective
     self.visited = visited
     self.visible = visible
-    let local = city.map { city in matching.filter { $0.city?.caseInsensitiveCompare(city) == .orderedSame } } ?? matching
-    let localIDs = Set(local.map(\.id))
-    self.cityPlaces = city == nil ? [] : visible.filter { localIDs.contains($0.id) }
-      .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    let key = city.map { PassportSection.cityKey($0) }
+    let local = key.map { key in matching.filter { PassportSection.cityKey($0.city) == key } } ?? matching
+    if key == nil {
+      self.cityPlaces = []
+    } else {
+      let localIDs = Set(local.map(\.id))
+      let listed = visible.filter { localIDs.contains($0.id) }
+      self.cityPlaces = listed.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
     self.chips = Self.filterKinds(local, selected: effective.kinds)
     self.chipCounts = local.reduce(into: [:]) { counts, place in
       for kind in Set(place.kinds) { counts[kind, default: 0] += 1 }

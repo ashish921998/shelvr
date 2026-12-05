@@ -94,6 +94,11 @@ struct MapCanvas: UIViewControllerRepresentable {
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
       shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
 
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+      shouldRequireFailureOf other: UIGestureRecognizer) -> Bool {
+      (other as? UITapGestureRecognizer)?.numberOfTapsRequired == 2
+    }
+
     private func refreshPicks() {
       for view in addedViews.allObjects {
         view.picked = (view.annotation as? Pin).map { $0.place.id == parent.selectedLabelID } ?? false

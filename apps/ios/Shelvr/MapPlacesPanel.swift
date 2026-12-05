@@ -31,10 +31,6 @@ struct MapPlacesPanel: View {
     .background(palette.background,
       in: UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28, style: .continuous))
     .shadow(color: palette.shadow.opacity(0.16), radius: 10, y: -2)
-    .gesture(DragGesture(minimumDistance: 12).onEnded { drag in
-      guard abs(drag.translation.height) > 30 else { return }
-      withAnimation(.snappy) { expanded = drag.translation.height < 0 }
-    })
     .animation(.snappy, value: expanded)
   }
 
@@ -50,8 +46,11 @@ struct MapPlacesPanel: View {
         .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
-    .accessibilityLabel(copy("cityMap.showList"))
-    .accessibilityAddTraits(expanded ? .isSelected : [])
+    .simultaneousGesture(DragGesture(minimumDistance: 12).onEnded { drag in
+      guard abs(drag.translation.height) > 30 else { return }
+      withAnimation(.snappy) { expanded = drag.translation.height < 0 }
+    })
+    .accessibilityLabel(copy(expanded ? "common.hide" : "cityMap.showList"))
   }
 
   private func row(_ place: MapPlace) -> some View {
@@ -98,7 +97,11 @@ struct MapPlaceThumbnail: View {
         icon
       }
     }
-    .task(id: source.id) { image = await PlacePhotos.shared.photo(for: source) }
+    .task(id: source.id) {
+      image = PlacePhotos.shared.cached(source)
+      let loaded = await PlacePhotos.shared.photo(for: source)
+      if !Task.isCancelled { image = loaded }
+    }
   }
 
   private var icon: some View {
