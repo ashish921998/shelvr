@@ -375,6 +375,28 @@ class BackendTest {
         reconnectEndsDuringSignOut(loginIgnoresCancel = true)
     }
 
+    @Test
+    fun aSignInQueuedBehindAReconnectCannotReplaceTheRestoredAccount() = runTest {
+        vault.tokens = tokens("a")
+        val (backend, connection, session) = backend(FakeTransport(respond(tokens("b")), respond(tokens("c"))))
+        backend.start()
+        assertEquals(Backend.State.SignedIn("userb"), backend.state.value)
+        connection.authenticated.value = false
+        runCurrent()
+        assertEquals(Backend.State.SignedOut, backend.state.value)
+        val login = CompletableDeferred<Unit>()
+        connection.loginGate = login
+        launch { backend.start() }
+        runCurrent()
+        val signIn = async { runCatching { backend.signIn(SignInCredential.Anonymous) } }
+        runCurrent()
+        login.complete(Unit)
+        runCurrent()
+        assertTrue(signIn.await().exceptionOrNull() is AuthSessionException.SignInRefused)
+        assertEquals(Backend.State.SignedIn("userb"), backend.state.value)
+        assertTrue(session.isSignedIn)
+    }
+
     private suspend fun TestScope.reconnectEndsDuringSignOut(loginIgnoresCancel: Boolean) {
         vault.tokens = tokens("a")
         val (backend, connection, session) = backend(FakeTransport(respond(tokens("b")), respond(tokens("c"))))

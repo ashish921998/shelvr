@@ -91,6 +91,7 @@ class Backend(
         signingIn = true
         try {
             transitions.withLock {
+                if (_state.value != State.SignedOut || signingOut != null) throw AuthSessionException.SignInRefused()
                 session.signIn(credential)
                 connect()
             }

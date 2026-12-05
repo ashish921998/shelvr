@@ -17,7 +17,8 @@ refuse() { echo "emulator-checks: $*" >&2; exit 2; }
 export ANDROID_SERIAL
 qemu=$(adb shell 'getprop ro.kernel.qemu; getprop ro.boot.qemu' 2>/dev/null | tr -d '\r' || true)
 [[ $qemu == *1* ]] || refuse "$ANDROID_SERIAL is not a running emulator"
-if [[ -n $(adb shell pm path "$PKG" 2>/dev/null | tr -d '\r' || true) && ${REPLACE_INSTALL:-} != 1 ]]; then
+packages=$(adb shell pm list packages "$PKG" 2>&1) || refuse "could not list the packages on $ANDROID_SERIAL: $packages"
+if grep -qx "package:$PKG" <<<"${packages//$'\r'/}" && [[ ${REPLACE_INSTALL:-} != 1 ]]; then
   refuse "$PKG is already installed on $ANDROID_SERIAL. Set REPLACE_INSTALL=1 to replace it and erase its data."
 fi
 
