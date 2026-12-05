@@ -5,30 +5,42 @@ description: Verify Shelvr on an iOS simulator. Use for SwiftUI (apps/ios, Shelv
 
 # Verify Shelvr
 
+## Select an iOS simulator
+
+Follow the [local simulator policy](../../../docs/architecture/local-qa.md#local-simulator-defaults)
+for both apps. Read `tools/e2e/.env.local` when present and use this order:
+
+1. Use the simulator the user explicitly requested.
+2. For final QA, select `E2E_QA_DEVICE` explicitly.
+3. For routine development and agent testing, use `E2E_DEVICE` when configured.
+
+List devices through Argent before building or launching. If an explicit target
+or the final-QA simulator is unavailable, report it and resolve the target before
+proceeding. If the development default is unset, missing, or busy, report that
+and name an available development simulator. Keep the final-QA simulator stock
+and exclude it from development fallbacks. Use one simulator at a time and leave
+devices in use by other sessions alone. Set `simulator_udid` to the chosen
+simulator's UDID and use it for the entire check.
+
 ## SwiftUI app (`apps/ios`)
 
-1. Read the [local simulator policy](../../../docs/architecture/local-qa.md#local-simulator-defaults)
-   and list devices through Argent before building. Check that the development
-   simulator exists and is available for this session. If it is missing or in
-   use, report that and name an available development simulator permitted by
-   the policy. Leave the final QA simulator and devices in use by other sessions
-   alone. Boot the chosen simulator through Argent if it is shut down.
+1. Boot the selected simulator through Argent if it is shut down.
 2. Prepare the Debug settings as described in the
    [iOS README](../../../apps/ios/README.md#development). From `apps/ios`, set
-   `swift_simulator_id` to the selected UDID and `swift_derived_data` to a
-   worktree-specific build directory, then build and install:
+   `swift_derived_data` to a worktree-specific build directory, then build and
+   install:
 
    ```sh
    xcodebuild -project Shelvr.xcodeproj -scheme Shelvr -configuration Debug \
-     -destination "platform=iOS Simulator,id=$swift_simulator_id" \
+     -destination "platform=iOS Simulator,id=$simulator_udid" \
      -derivedDataPath "$swift_derived_data" build &&
-   xcrun simctl install "$swift_simulator_id" \
+   xcrun simctl install "$simulator_udid" \
      "$swift_derived_data/Build/Products/Debug-iphonesimulator/Shelvr.app"
    ```
 
 3. Launch Shelvr Preview (`app.shelvr.save.preview`) through Argent. If Argent
    cannot initialize its launch helper, run
-   `xcrun simctl launch "$swift_simulator_id" app.shelvr.save.preview`, then
+   `xcrun simctl launch "$simulator_udid" app.shelvr.save.preview`, then
    use Argent to inspect and drive the app. Use Debug anonymous sign-in on the
    development backend if the flow needs an account.
    Confirm the starting screen and any required data, perform the user action,
@@ -58,14 +70,9 @@ The target's `app.command` starts its own Metro
 `app.shelvr.save.dev`, opened with `--initialUrl` pointing at that Metro, so
 nothing is started by hand. Before a run:
 
-- **Device policy.** Read `tools/e2e/.env.local` when present. Its `E2E_DEVICE`
-  is the local development and agent-testing default; the config loads it
-  outside CI without overriding an explicit environment variable. Final QA
-  uses `E2E_DEVICE=<E2E_QA_DEVICE from that file>` explicitly and keeps that
-  device stock. Never apply SimSlim to the final-QA device. An explicit user
-  device request wins. Do not silently fall back when the default is missing.
-  List devices through Argent first and use one simulator at a time; leave
-  devices and Metro servers owned by other projects or sessions alone.
+- **Device.** Pass `E2E_DEVICE="$simulator_udid"` to each local runner command
+  that uses the simulator, or set it in the MCP server environment for a live
+  session. Leave Metro servers started by other sessions alone.
 - **Port.** 8091 by default; `E2E_METRO_PORT` moves it. A Metro already on the
   port makes the run fail to start its own.
 - **Env.** `apps/native/.env.local` and `apps/backend/.env.local` copied from the main checkout (a checkout
@@ -94,9 +101,12 @@ nothing is started by hand. Before a run:
 ### Doctor
 
 ```bash
-pnpm exec e2e list                          # loads the config, starts nothing; exit 0, one line per test file
-pnpm exec e2e run tests/home-cities.e2e.ts  # Metro up, app opens, dev sign-in, fixture reset, Home's Cities row lists a Lisbon city card; exit 0
+pnpm exec e2e list
+E2E_DEVICE="$simulator_udid" pnpm exec e2e run tests/home-cities.e2e.ts
 ```
+
+`list` loads the config and lists the tests without starting the app. The test
+starts Metro, signs in, resets fixtures, and verifies that Home shows Lisbon.
 
 `list` failing is the config or a dependency (`pnpm install` from the
 worktree root). `run` failing in the `beforeEach` before Profile appears is the
