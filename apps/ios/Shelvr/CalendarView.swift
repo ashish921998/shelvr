@@ -208,7 +208,7 @@ struct CalendarView: View {
   @ViewBuilder private func suggestions(from saved: [MapPlace]) -> some View {
     let picks = MapPlace.suggestions(saved: saved, visits: visits, city: city)
     if picks.isEmpty {
-      if let link = AppLink("/add-spots") {
+      if saved.isEmpty, let link = AppLink("/add-spots") {
         NavigationLink(value: link) {
           row(title: copy("addSheet.title"), subtitle: nil, chevron: true) {
             Image(systemName: "plus").font(.system(size: 20, weight: .semibold)).foregroundStyle(palette.primaryText)

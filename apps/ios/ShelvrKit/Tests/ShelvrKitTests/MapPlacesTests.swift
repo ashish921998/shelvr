@@ -225,6 +225,16 @@ import Testing
   let two = MapPlace.suggestions(saved: Array(saved.prefix(2)), visits: visits, city: "Barcelona")
   #expect(two.map(\.name) == ["Bar Marsella", "Market"])
 
+  let branches = [
+    MapPlace(source: .saved(itemID: "7"), name: "Federal Café", lat: 41.380, lng: 2.170,
+      appleId: nil, city: "Barcelona", category: nil, cuisine: nil, kinds: [.coffee]),
+    MapPlace(source: .saved(itemID: "8"), name: "Federal Café", lat: 41.375, lng: 2.160,
+      appleId: nil, city: "Barcelona", category: nil, cuisine: nil, kinds: [.coffee]),
+  ]
+  let spot = try JSONDecoder().decode([MapVisit].self,
+    from: Data(#"[{"key":"federalcafe","name":"Federal Café","spots":[{"lat":41.380,"lng":2.170}]}]"#.utf8))
+  #expect(MapPlace.suggestions(saved: branches, visits: spot, city: "Barcelona").map(\.id) == [branches[1].id])
+
   #expect(MapPlace.suggestions(saved: saved, visits: visits, city: "Porto").isEmpty)
   #expect(MapPlace.suggestions(saved: saved, visits: visits, city: nil).isEmpty)
 }
