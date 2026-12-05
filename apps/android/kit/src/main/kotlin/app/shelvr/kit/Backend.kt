@@ -48,14 +48,14 @@ class Backend(
     private val _state = MutableStateFlow<State>(State.Starting)
     private val starting = Mutex()
     private var signingIn = false
-    private var signingOut = false
+    private var signingOut: Any? = null
 
     val state: StateFlow<State> = _state.asStateFlow()
 
     init {
         scope.launch(confined) {
             connection.authenticated.collect { authenticated ->
-                if (!authenticated && _state.value is State.SignedIn && !signingOut) _state.value = State.SignedOut
+                if (!authenticated && _state.value is State.SignedIn && signingOut == null) _state.value = State.SignedOut
             }
         }
     }
@@ -98,19 +98,20 @@ class Backend(
     suspend fun browserClosed(): Boolean = oauth.cancel()
 
     suspend fun signOut() = withContext(confined) {
-        if (_state.value !is State.SignedIn || signingOut) return@withContext
-        signingOut = true
+        if (_state.value !is State.SignedIn || signingOut != null) return@withContext
+        val attempt = Any()
+        signingOut = attempt
         try {
             session.signOut { withContext(confined + NonCancellable) { disconnect() } }
         } finally {
-            signingOut = false
+            if (signingOut === attempt) signingOut = null
         }
     }
 
     private suspend fun disconnect() {
         connection.logout()
         _state.value = State.SignedOut
-        signingOut = false
+        signingOut = null
     }
 
     private suspend fun connect() {

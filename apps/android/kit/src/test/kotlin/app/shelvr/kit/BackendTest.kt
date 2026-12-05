@@ -222,6 +222,32 @@ class BackendTest {
     }
 
     @Test
+    fun anEarlierSignOutFinishingDoesNotEndTheOneInProgress() = runTest {
+        val transport = FakeTransport(respond(tokens("a")), respond(tokens("b")))
+        val (backend, connection) = backend(transport)
+        backend.start()
+        backend.signIn(SignInCredential.Anonymous)
+        val firstServerSignOut = CompletableDeferred<Unit>()
+        transport.signOutGate = firstServerSignOut
+        launch { backend.signOut() }
+        runCurrent()
+        backend.signIn(SignInCredential.Anonymous)
+        val secondLogout = CompletableDeferred<Unit>()
+        connection.logoutGate = secondLogout
+        launch { backend.signOut() }
+        runCurrent()
+        firstServerSignOut.complete(Unit)
+        runCurrent()
+        launch { backend.signOut() }
+        runCurrent()
+        val logoutsWhileTheSecondRan = connection.logouts
+        secondLogout.complete(Unit)
+        runCurrent()
+        assertEquals(2, logoutsWhileTheSecondRan)
+        assertEquals(Backend.State.SignedOut, backend.state.value)
+    }
+
+    @Test
     fun losingAuthenticationWhileSignedInSignsOut() = runTest {
         val (backend, connection) = backend(FakeTransport(respond(tokens("a"))))
         backend.start()

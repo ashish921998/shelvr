@@ -91,7 +91,16 @@ class SessionViewModel(application: Application, private val saved: SavedStateHa
 
     fun signInAnonymously() = run { backend.signIn(SignInCredential.Anonymous) }
 
-    fun signOut() = run { backend.signOut() }
+    fun signOut() {
+        viewModelScope.launch {
+            try {
+                backend.signOut()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+            }
+        }
+    }
 
     fun handleLink(uri: String): Boolean {
         if (!backend.isOAuthCallback(uri)) return false
