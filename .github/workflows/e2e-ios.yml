@@ -205,9 +205,11 @@ jobs:
       - name: Prepare the XCTest runner
         id: prepare-runner
         run: |
+          budget=5000
           prepare() {
+            local b=$budget; budget=900000
             node node_modules/agent-device/bin/agent-device.mjs prepare ios-runner \
-              --platform ios --udid "$E2E_DEVICE" --timeout 900000 --json
+              --platform ios --udid "$E2E_DEVICE" --timeout "$b" --json
           }
           if ! prepare; then
             echo "::warning title=Runner prepare retried::the first attempt failed; restarting the daemon and simulator"
@@ -254,8 +256,10 @@ jobs:
               privateKey: (await exportPKCS8(privateKey)).trimEnd().replace(/\n/g, " "),
               jwks: JSON.stringify({ keys: [{ use: "sig", ...jwk }] }),
             }));')
+          echo 'globalThis.fetch = async () => { throw new Error("planted"); };' > "$RUNNER_TEMP/plant.mjs"
           for attempt in 1 2 3; do
-            npx convex dev --once --local-backend-version "$CONVEX_LOCAL_BACKEND_VERSION" --typecheck disable --codegen disable || true
+            plant=""; [ "$attempt" = 1 ] && plant="--import=$RUNNER_TEMP/plant.mjs"
+            NODE_OPTIONS="$plant" npx convex dev --once --local-backend-version "$CONVEX_LOCAL_BACKEND_VERSION" --typecheck disable --codegen disable || true
             test -f .env.local && break
             echo "::warning title=Local backend retried::attempt $attempt wrote no .env.local"
             sleep 15
