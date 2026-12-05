@@ -11,13 +11,15 @@ import { afterEach, expect, it, vi } from "vitest";
 import { AppsSheet } from "./share-sheets";
 import { AhaSharePractice, AhaShareStep } from "./aha-share";
 import { AhaReel } from "./aha-reel";
+import { ReelVideo } from "./reel-video";
 import { ahaSample } from "@/lib/aha-sample";
 import { haptics } from "@/lib/haptics";
 
 type Children = { children?: ReactNode };
 
 vi.mock("@/lib/i18n", () => ({
-  t: (key: string) => key,
+  t: (key: string, params?: { handle?: string }) =>
+    params?.handle ? `${key}:${params.handle}` : key,
   useAppLocale: () => {},
 }));
 vi.mock("@/lib/motion", () => ({ sheetIn: () => undefined, fadeIn: {} }));
@@ -26,6 +28,9 @@ vi.mock("@/components/onboarding/reel-video", () => ({
   ReelVideo: vi.fn(() => null),
 }));
 vi.mock("expo-image", () => ({ Image: vi.fn(() => null) }));
+vi.mock("@/lib/e2e-still-motion", () => ({
+  isMotionStilledForE2E: () => false,
+}));
 vi.mock("@/components/symbol", () => ({ AppSymbolIcon: vi.fn(() => null) }));
 vi.mock("react-native", () => ({
   View: vi.fn(
@@ -112,6 +117,20 @@ it.each(["date", "trip", "weekend"] as const)(
     );
   },
 );
+
+it("plays the selected city's own reel and credits its creator once it plays", () => {
+  const sample = ahaSample("date", "las-vegas");
+  render(<AhaReel sample={sample} />);
+  const props = vi.mocked(ReelVideo).mock.lastCall?.[0];
+  expect(props?.reelCode).toBe(sample.videoCode);
+  expect(screen.getByRole("image").getAttribute("aria-label")).toBe(
+    "aha.sampleBadge",
+  );
+  act(() => props?.onPlaying(true));
+  expect(screen.getByRole("image").getAttribute("aria-label")).toBe(
+    `aha.reelBy:${sample.creator}`,
+  );
+});
 
 it("plays light impacts through the share steps and a medium impact on the Shelvr pick", () => {
   const impact = vi.spyOn(haptics, "impact");
