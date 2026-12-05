@@ -77,6 +77,27 @@ class ShareInboxTest {
         assertTrue(inbox.batches().isEmpty())
     }
 
+    @Test fun aShareBoundToOneAccountIsNotQueuedForTheNextAccount() {
+        assertThrows<ShareInboxException.OwnerChanged> {
+            inbox.queue(listOf(link("https://example.com")), "first") { inbox.activate("next") }
+        }
+        assertTrue(inbox.batches().isEmpty())
+        assertTrue(root.walk().none { it.name.endsWith(".staging") })
+        assertThrows<ShareInboxException.OwnerChanged> { inbox.queue(listOf(link("https://example.com")), "first") }
+        assertTrue(inbox.batches().isEmpty())
+        inbox.queue(listOf(link("https://example.com")), "next")
+        assertEquals(1, inbox.batches().size)
+    }
+
+    @Test fun aShareReceivedWhileSignedOutWaitsForTheFirstAccount() = runTest {
+        inbox.activate(null)
+        inbox.queue(listOf(link("https://example.com")), null)
+        inbox.activate("second")
+        val sent = mutableListOf<String>()
+        assertNull(inbox.drain("second", { sent += it.value }))
+        assertEquals(listOf("https://example.com"), sent)
+    }
+
     @Test fun unsignedStagingCannotPublishAfterAnInterveningAccountSession() {
         inbox.activate(null)
         val stage = inbox.stage(null)

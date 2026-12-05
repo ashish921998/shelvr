@@ -97,6 +97,19 @@ class ShareInbox(val directory: File, private val now: () -> Long = System::curr
         }
     }
 
+    fun queue(payloads: List<InboxPayload>, owner: String?) = queue(payloads, owner) {}
+
+    internal fun queue(payloads: List<InboxPayload>, owner: String?, staged: () -> Unit) {
+        val stage = stage(owner)
+        try {
+            staged()
+            publish(payloads, stage)
+        } catch (error: Exception) {
+            stage.deleteRecursively()
+            throw error
+        }
+    }
+
     suspend fun drain(
         owner: String,
         send: suspend (InboxPayload) -> Unit,

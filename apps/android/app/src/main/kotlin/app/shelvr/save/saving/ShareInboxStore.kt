@@ -2,10 +2,8 @@ package app.shelvr.save.saving
 
 import android.content.Context
 import android.widget.Toast
-import app.shelvr.kit.saving.InboxPayload
 import app.shelvr.kit.saving.IncomingShare
 import app.shelvr.kit.saving.ShareInbox
-import app.shelvr.kit.saving.ShareInboxException
 import app.shelvr.save.BuildConfig
 import app.shelvr.save.R
 import java.io.File
@@ -48,20 +46,9 @@ object ShareInboxStore {
         val payloads = share.payloads()
         if (payloads.isEmpty()) return R.string.share_empty to Toast.LENGTH_SHORT
         val inbox = inbox(context)
-        val published = runCatching { publish(inbox, payloads) }
-            .recoverCatching { if (it is ShareInboxException.OwnerChanged) publish(inbox, payloads) else throw it }
+        val published = runCatching { inbox.queue(payloads, inbox.activeOwner) }
         if (published.isFailure) return R.string.share_not_queued to Toast.LENGTH_LONG
         wake()
         return null
-    }
-
-    private fun publish(inbox: ShareInbox, payloads: List<InboxPayload>) {
-        val stage = inbox.stage(inbox.activeOwner)
-        try {
-            inbox.publish(payloads, stage)
-        } catch (error: Exception) {
-            stage.deleteRecursively()
-            throw error
-        }
     }
 }
