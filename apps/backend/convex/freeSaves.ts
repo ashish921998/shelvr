@@ -128,7 +128,8 @@ export async function coversListParts(
     .withIndex("by_item", (q) => q.eq("itemId", itemId))
     .unique();
   if (row === null) return false;
-  if (row.status !== "released" || !partsHaveCity) return true;
+  const status = slotStatus(row, await ctx.db.get(itemId));
+  if (status !== "released" || !partsHaveCity) return true;
   if (!freeSavesEnabled()) return false;
   if ((await heldFreeSaves(ctx, userId)) >= FREE_SAVE_LIMIT) return false;
   await ctx.db.patch(row._id, { status: "placed" });
@@ -143,7 +144,7 @@ export async function settleFreeSave(
     .query("freeSaves")
     .withIndex("by_item", (q) => q.eq("itemId", itemId))
     .unique();
-  if (row === null) return;
+  if (row === null || row.status !== "pending") return;
   const status = slotStatus(row, await ctx.db.get(itemId));
   if (status !== row.status) await ctx.db.patch(row._id, { status });
 }

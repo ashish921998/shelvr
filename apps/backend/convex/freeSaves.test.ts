@@ -391,6 +391,44 @@ describe("free saves with the switch on", () => {
     );
   });
 
+  it("admits the last free save when the save holding it stopped without settling", async () => {
+    const user = await freeUser(true);
+    for (let n = 1; n < FREE_SAVE_LIMIT; n++) {
+      await settle(user, await saveLink(user, n), ["Lisbon"]);
+    }
+    const stopped = await saveLink(user, FREE_SAVE_LIMIT);
+    await user.t.run((ctx) => ctx.db.patch(stopped, { status: "failed" }));
+    expect(await user.t.query(api.freeSaves.getFreeSaves, {})).toMatchObject({
+      left: 1,
+    });
+    expect(await errorCode(saveLink(user, 99))).toBeNull();
+  });
+
+  it("adds a free list's city parts when a stopped save holds the last slot", async () => {
+    const user = await freeUser(true);
+    const list = await saveLink(user, 0);
+    await settle(user, list, []);
+    for (let n = 1; n < FREE_SAVE_LIMIT; n++) {
+      await settle(user, await saveLink(user, n), ["Lisbon"]);
+    }
+    const stopped = await saveLink(user, FREE_SAVE_LIMIT);
+    await user.t.run((ctx) => ctx.db.patch(stopped, { status: "failed" }));
+    expect(await addTokyoPart(user, list)).toBe(1);
+    expect(await user.t.query(api.freeSaves.getFreeSaves, {})).toMatchObject({
+      used: FREE_SAVE_LIMIT,
+    });
+  });
+
+  it("charges a free list's city parts when the list finished unsettled with no city", async () => {
+    const user = await freeUser(true);
+    const list = await saveLink(user, 1);
+    await user.t.run((ctx) => ctx.db.patch(list, { status: "ready" }));
+    expect(await addTokyoPart(user, list)).toBe(1);
+    expect(await user.t.query(api.freeSaves.getFreeSaves, {})).toMatchObject({
+      used: 1,
+    });
+  });
+
   it("holds a retry of an unsettled save to the ten-save limit", async () => {
     const user = await freeUser(true);
     const stopped = await saveLink(user, 0);
