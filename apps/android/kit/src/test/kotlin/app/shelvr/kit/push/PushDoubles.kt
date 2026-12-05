@@ -53,10 +53,14 @@ val ownedElsewhere = PushHttpReply(
 class FakeDevice(var token: String = "fcm-1", var allowed: Boolean = true) : PushDevice {
     override val appId = "app.shelvr.save.preview"
     var silenced = 0
+    var tokenGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
 
     override fun notificationsAllowed() = allowed
 
-    override suspend fun fcmToken() = token
+    override suspend fun fcmToken(): String {
+        tokenGate?.await()
+        return token
+    }
 
     override fun silence() {
         silenced++

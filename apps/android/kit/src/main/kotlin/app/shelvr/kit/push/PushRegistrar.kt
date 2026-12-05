@@ -41,9 +41,8 @@ class PushRegistrar(
             ?: return false
         if (sentTo != generation) return false
         synchronized(delivery) {
-            if (delivery.hasGeneration) {
-                return delivery.generation == generation && delivery.permitsPresentation && delivery.token == fcmToken
-            }
+            if (delivery.hasGeneration && delivery.generation != generation) return false
+            if (delivery.token != null) return delivery.permitsPresentation && delivery.token == fcmToken
         }
         return runCatching { PushDeliveryState.digest(fcmToken) in store.confirmedDigests(generation) }.getOrDefault(false)
     }

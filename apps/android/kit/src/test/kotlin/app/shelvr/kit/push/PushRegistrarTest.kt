@@ -254,4 +254,18 @@ class PushRegistrarTest {
         assertEquals(PushRegistrar.Outcome.SUPERSEDED, registrar.sync { if (++reads == 1) alice else null })
         assertTrue(waits.isEmpty())
     }
+
+    @Test
+    fun aColdLaunchInterruptedWhileReadingTheTokenStillShowsConfirmedPushes() = runTest {
+        registrar.sync { alice }
+        val coldProcess = PushRegistrar({ installation }, PushTokenStore(records), PushTransport(URI("https://x"), http), http, device)
+        device.tokenGate = kotlinx.coroutines.CompletableDeferred()
+        val launching = launch { coldProcess.sync { alice } }
+        runCurrent()
+        launching.cancel()
+        launching.join()
+        assertTrue(coldProcess.permitsPresentation("fcm-1", alice, sentTo(alice)))
+        assertFalse(coldProcess.permitsPresentation("fcm-other", alice, sentTo(alice)))
+        assertFalse(coldProcess.permitsPresentation("fcm-1", bob, sentTo(bob)))
+    }
 }
