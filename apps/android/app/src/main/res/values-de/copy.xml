@@ -1553,7 +1553,6 @@
         <item quantity="one">%{formattedCount} weitere ansehen</item>
         <item quantity="other">%{formattedCount} weitere ansehen</item>
     </plurals>
-    <string name="homePlaces_recentSaves" formatted="false">Zuletzt gespeichert</string>
     <string name="placePage_call" formatted="false">Anrufen</string>
     <string name="placePage_website" formatted="false">Website</string>
     <string name="placePage_savesTab" formatted="false">Inhalte</string>

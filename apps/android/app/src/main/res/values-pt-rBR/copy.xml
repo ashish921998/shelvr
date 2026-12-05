@@ -1628,7 +1628,6 @@
         <item quantity="many">Ver mais %{formattedCount}</item>
         <item quantity="other">Ver mais %{formattedCount}</item>
     </plurals>
-    <string name="homePlaces_recentSaves" formatted="false">Salvos recentes</string>
     <string name="placePage_call" formatted="false">Ligar</string>
     <string name="placePage_website" formatted="false">Site</string>
     <string name="placePage_savesTab" formatted="false">Salvos</string>

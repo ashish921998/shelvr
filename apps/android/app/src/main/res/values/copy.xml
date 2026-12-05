@@ -1553,7 +1553,6 @@
         <item quantity="one">See %{formattedCount} more</item>
         <item quantity="other">See %{formattedCount} more</item>
     </plurals>
-    <string name="homePlaces_recentSaves" formatted="false">Recent saves</string>
     <string name="placePage_call" formatted="false">Call</string>
     <string name="placePage_website" formatted="false">Website</string>
     <string name="placePage_savesTab" formatted="false">Saves</string>

@@ -1478,7 +1478,6 @@
     <plurals name="cityMap_seeMore" tools:ignore="ImpliedQuantity,UnusedQuantity">
         <item quantity="other">他%{formattedCount}件を見る</item>
     </plurals>
-    <string name="homePlaces_recentSaves" formatted="false">最近の保存</string>
     <string name="placePage_call" formatted="false">電話</string>
     <string name="placePage_website" formatted="false">Webサイト</string>
     <string name="placePage_savesTab" formatted="false">保存</string>
