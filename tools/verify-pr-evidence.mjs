@@ -25,10 +25,13 @@ const UI_PATTERNS = [
 
 const NOT_UI = [/\.test\.(ts|tsx|js|jsx)$/, /license[^/]*$/i];
 
+const backendPath = (path) =>
+  path.replace(/^apps\/native\/convex\//, "apps/backend/convex/");
+
 export function isUiFile(path) {
   return (
     !NOT_UI.some((re) => re.test(path)) &&
-    UI_PATTERNS.some((re) => re.test(path))
+    UI_PATTERNS.some((re) => re.test(backendPath(path)))
   );
 }
 
@@ -50,7 +53,8 @@ const OWNER_PATTERNS = [
   /^tools\/verify-pr-evidence\.mjs$/,
 ];
 
-export const isOwnerFile = (path) => OWNER_PATTERNS.some((re) => re.test(path));
+export const isOwnerFile = (path) =>
+  OWNER_PATTERNS.some((re) => re.test(backendPath(path)));
 
 export const DEPENDENCY_BOTS = ["renovate[bot]", "dependabot[bot]"];
 
@@ -306,10 +310,7 @@ export function changedFilesSince(base, head, cwd = process.cwd()) {
     { cwd, encoding: "utf8" },
   )
     .split("\n")
-    .filter(Boolean)
-    .map((path) =>
-      path.replace(/^apps\/native\/convex\//, "apps/backend/convex/"),
-    );
+    .filter(Boolean);
 }
 
 function prComments() {
