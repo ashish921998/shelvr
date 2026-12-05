@@ -120,6 +120,8 @@ function foldTrialEligibility(
 
 const PAYWALL_CONTEXT_TIMEOUT_MS = 2_000;
 
+const PAYWALL_RETRY_TIMEOUT_MS = 5_000;
+
 export async function readPaywallContext(): Promise<PaywallContext> {
   const rc = getPurchases();
   if (!rc) return {};
@@ -152,10 +154,15 @@ export async function readPaywallOffering(): Promise<{
   const rc = getPurchases();
   if (!rc) return {};
   const startedAt = Date.now();
-  const offerings = await withTimeout(
+  const firstRead = await withTimeout(
     rc.getOfferings(),
     PAYWALL_CONTEXT_TIMEOUT_MS,
   );
+  const retried = !("all" in firstRead);
+  const offerings = retried
+    ? await withTimeout(rc.getOfferings(), PAYWALL_RETRY_TIMEOUT_MS)
+    : firstRead;
+  const budgetFrom = retried ? Date.now() : startedAt;
   const current = offerings.current;
   if (!current) return {};
   const products = current.availablePackages.map((pkg) => pkg.product);
@@ -169,7 +176,7 @@ export async function readPaywallOffering(): Promise<{
           rc.INTRO_ELIGIBILITY_STATUS,
         ),
       })),
-      Math.max(0, PAYWALL_CONTEXT_TIMEOUT_MS - (Date.now() - startedAt)),
+      Math.max(0, PAYWALL_CONTEXT_TIMEOUT_MS - (Date.now() - budgetFrom)),
     );
     if (eligibility === "ineligible") return { offering: noTrial, eligibility };
     return {
@@ -298,7 +305,8 @@ export async function refreshCustomerInfo(): Promise<boolean> {
     if (stale) customerInfoReadAt = Date.now();
     return { read: true };
   };
-  return (await withTimeout(read(), CUSTOMER_INFO_TIMEOUT_MS)).read === true;
+  if ((await withTimeout(read(), CUSTOMER_INFO_TIMEOUT_MS)).read) return true;
+  return (await withTimeout(read(), PAYWALL_RETRY_TIMEOUT_MS)).read === true;
 }
 
 /**

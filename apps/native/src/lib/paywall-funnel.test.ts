@@ -180,14 +180,14 @@ describe("refreshCustomerInfo", () => {
     await expect(funnel.refreshCustomerInfo()).resolves.toBe(false);
   });
 
-  it("answers false after 10s when the read stalls", async () => {
+  it("answers false after 10s and a 5s retry when the read stalls", async () => {
     vi.useFakeTimers();
     const funnel = await loadWith({
       invalidateCustomerInfoCache: async () => {},
       getCustomerInfo: () => new Promise(() => {}),
     });
     const read = funnel.refreshCustomerInfo();
-    await vi.advanceTimersByTimeAsync(9_999);
+    await vi.advanceTimersByTimeAsync(14_999);
     let settled = false;
     void read.then(() => (settled = true));
     await vi.advanceTimersByTimeAsync(0);
@@ -203,17 +203,30 @@ describe("refreshCustomerInfo", () => {
     const funnel = await loadWith({
       invalidateCustomerInfoCache: invalidate,
       getCustomerInfo: () =>
-        ++reads === 1
+        ++reads <= 2
           ? new Promise((resolve) => setTimeout(resolve, 12_000))
           : Promise.resolve({}),
     });
     const first = funnel.refreshCustomerInfo();
-    await vi.advanceTimersByTimeAsync(10_000);
+    await vi.advanceTimersByTimeAsync(15_000);
     await expect(first).resolves.toBe(false);
-    await vi.advanceTimersByTimeAsync(4_000);
+    await vi.advanceTimersByTimeAsync(10_000);
 
     await expect(funnel.refreshCustomerInfo()).resolves.toBe(true);
-    expect(invalidate).toHaveBeenCalledOnce();
+    expect(invalidate).toHaveBeenCalledTimes(2);
+  });
+
+  it("reads the customer again once when the first read fails", async () => {
+    let reads = 0;
+    const funnel = await loadWith({
+      invalidateCustomerInfoCache: async () => {},
+      getCustomerInfo: async () => {
+        if (++reads === 1) throw new Error("A TLS error");
+        return {};
+      },
+    });
+    await expect(funnel.refreshCustomerInfo()).resolves.toBe(true);
+    expect(reads).toBe(2);
   });
 
   it("drops the cache again once the last read is a minute old or the account signs out", async () => {
@@ -422,12 +435,58 @@ describe("paywall offering reads", () => {
     });
   });
 
-  it("returns no offering or trial when the offerings read stalls", async () => {
+  it("returns no offering or trial when the offerings read stalls twice", async () => {
     vi.useFakeTimers();
     const funnel = await load({ getOfferings: () => new Promise(() => {}) });
     const read = funnel.readPaywallOffering();
-    await vi.advanceTimersByTimeAsync(2_000);
+    await vi.advanceTimersByTimeAsync(7_000);
     await expect(read).resolves.toEqual({});
+  });
+
+  it("reads the offerings again once when the first read fails", async () => {
+    const current = offering(trial("WEEK", 2), null);
+    let reads = 0;
+    const funnel = await load({
+      getOfferings: async () => {
+        if (++reads === 1) throw new Error("A TLS error");
+        return current;
+      },
+    });
+    await expect(funnel.readPaywallOffering()).resolves.toEqual({
+      offering: current.current,
+      trial: { unit: "WEEK", count: 2 },
+    });
+    expect(reads).toBe(2);
+  });
+
+  it("gives the trial check its own time after a retried offerings read", async () => {
+    vi.useFakeTimers();
+    const current = withNoTrial(offering(trial("DAY", 7), null));
+    let reads = 0;
+    const funnel = await load({
+      getOfferings: () =>
+        ++reads === 1 ? new Promise(() => {}) : Promise.resolve(current),
+      checkTrialOrIntroductoryPriceEligibility: () =>
+        new Promise((resolve) => setTimeout(() => resolve(answers(1)), 1_000)),
+    });
+    const read = funnel.readPaywallOffering();
+    await vi.advanceTimersByTimeAsync(3_000);
+    await expect(read).resolves.toEqual({
+      offering: noTrial,
+      eligibility: "ineligible",
+    });
+  });
+
+  it("does not read again when the store has no current offering", async () => {
+    let reads = 0;
+    const funnel = await load({
+      getOfferings: async () => {
+        reads += 1;
+        return { all: {} };
+      },
+    });
+    await expect(funnel.readPaywallOffering()).resolves.toEqual({});
+    expect(reads).toBe(1);
   });
 
   it("reports no trial length when packages disagree or none is free", async () => {
