@@ -88,6 +88,20 @@ class PushRegistrarTest {
     }
 
     @Test
+    fun aSignOutClearsTheTrayWithoutWaitingForARunningRegistration() = runTest {
+        registrar.sync { alice }
+        http.registerGate = kotlinx.coroutines.CompletableDeferred()
+        val refreshing = launch { registrar.sync { alice } }
+        runCurrent()
+        val before = device.silenced
+        registrar.suspendEnrollment()
+        assertFalse(refreshing.isCompleted)
+        assertEquals(before + 1, device.silenced)
+        http.registerGate!!.complete(Unit)
+        refreshing.join()
+    }
+
+    @Test
     fun anOfflineSignOutKeepsTheRecordAndRevokesItBeforeTheNextAccountRegisters() = runTest {
         registrar.sync { alice }
         http.unregisterFails = { true }

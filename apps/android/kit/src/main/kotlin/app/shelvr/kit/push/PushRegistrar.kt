@@ -139,7 +139,7 @@ class PushRegistrar(
 
     private fun defers(generation: String): Boolean = synchronized(delivery) { delivery.defersEnrollment(generation) }
 
-    private fun suspendEnrollment() {
+    fun suspendEnrollment() {
         device.silence()
         synchronized(delivery) { delivery.reset() }
     }

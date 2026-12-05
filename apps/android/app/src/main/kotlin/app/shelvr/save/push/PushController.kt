@@ -2,6 +2,7 @@ package app.shelvr.save.push
 
 import android.content.Context
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
 import app.shelvr.kit.AppEnvironment
@@ -10,6 +11,7 @@ import app.shelvr.kit.auth.AuthSession
 import app.shelvr.kit.push.ExpoPushMessage
 import app.shelvr.kit.push.PushDevice
 import app.shelvr.kit.push.PushInstallation
+import app.shelvr.kit.push.PushLocale
 import app.shelvr.kit.push.PushRegistrar
 import app.shelvr.kit.push.PushTokenStore
 import app.shelvr.kit.push.PushTransport
@@ -20,7 +22,6 @@ import com.google.android.gms.tasks.Tasks
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import com.google.firebase.messaging.FirebaseMessaging
-import java.util.Locale
 import java.util.TimeZone
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
@@ -72,6 +73,9 @@ class PushController(
                 }
             }
             scope.launch {
+                backend.state.collect { if (it == Backend.State.SignedOut && backend.state.value == it) registrar.suspendEnrollment() }
+            }
+            scope.launch {
                 combine(backend.state, foreground, wake) { state, active, _ -> state to active }.collectLatest { (state, active) ->
                     val run = state == Backend.State.SignedOut || (state is Backend.State.SignedIn && active)
                     if (run) sync()
@@ -121,7 +125,8 @@ class PushController(
 
         override fun silence() = PushNotifications.clearRemote(context)
 
-        override fun locale(): String = Locale.getDefault().toLanguageTag()
+        override fun locale(): String =
+            PushLocale.resolve(LocaleListCompat.getDefault().toLanguageTags().split(",").filter { it.isNotEmpty() })
 
         override fun timezone(): String = TimeZone.getDefault().id
     }

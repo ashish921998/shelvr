@@ -34,9 +34,9 @@ object PushNotifications {
         manager.createNotificationChannels(channels)
     }
 
-    fun show(context: Context, message: ExpoPushMessage, id: String) {
+    fun show(context: Context, message: ExpoPushMessage, id: String): Int? {
         val manager = NotificationManagerCompat.from(context)
-        if (!manager.areNotificationsEnabled()) return
+        if (!manager.areNotificationsEnabled()) return null
         val open = Intent(context, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             .putExtra(EXTRA_URL, message.url)
@@ -55,10 +55,16 @@ object PushNotifications {
             .setAutoCancel(true)
             .setContentIntent(content)
             .build()
-        try {
+        return try {
             manager.notify(TAG, tag.hashCode(), notification)
+            tag.hashCode()
         } catch (_: SecurityException) {
+            null
         }
+    }
+
+    fun cancel(context: Context, id: Int) {
+        NotificationManagerCompat.from(context).cancel(TAG, id)
     }
 
     fun clearRemote(context: Context) {

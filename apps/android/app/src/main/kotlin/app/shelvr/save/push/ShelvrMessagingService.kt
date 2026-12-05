@@ -23,7 +23,8 @@ class ShelvrMessagingService : FirebaseMessagingService() {
             Tasks.await(FirebaseMessaging.getInstance().token, TOKEN_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         }.getOrNull() ?: return
         if (!runBlocking { push.permitsPresentation(token, message) }) return
-        PushNotifications.show(this, message, remote.messageId ?: UUID.randomUUID().toString())
+        val shown = PushNotifications.show(this, message, remote.messageId ?: UUID.randomUUID().toString()) ?: return
+        if (!runBlocking { push.permitsPresentation(token, message) }) PushNotifications.cancel(this, shown)
     }
 
     private companion object {
