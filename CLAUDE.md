@@ -27,8 +27,9 @@ snapshots and store media live in the separate `shelvr-notes` repo; do not add t
 
 ## Commands
 
-Use `pnpm`. `pnpm run check` from the repo root is the whole gate; `check:code` (everything but
-the dependency audit) is what CI and the pre-push hook run. `pnpm dev` does not start the
+Use `pnpm`. `pnpm run check` from the repo root runs the full local gate, including the dependency
+audit. GitHub CI runs `check:code`. The pre-push hook runs Git's whitespace and conflict-marker check
+on the branch changes. Use focused local checks while iterating. `pnpm dev` does not start the
 backend: run `pnpm --filter native-app exec convex dev` in a second terminal, which also keeps
 `convex/_generated/*` in sync. After changing copy, run `pnpm localization:generate`.
 
@@ -73,7 +74,7 @@ read [localization](docs/architecture/localization.md); before simulator QA read
   `placeRemovals`, `tripEveReminders` and `planVoteNotices` tables.
 - **Run-by-hand backfills** after deploying the change that needs them, from `apps/native`:
   `pnpm exec convex run --prod <fn> '{"cursor":null}'` with `items:backfillPlaceSearch`
-  (finish it before releasing the search UI),
+  (finish it before releasing the search UI, and run it again after any change to `buildSearchText`),
   `placePins:backfillPage`, `cityPhotos:backfillPage` (looks up a photo for every city already saved, spaced 1.5 s apart; run it once after the deploy that adds `cityPhotos`), `placeVisits:backfillCountries` (old "We went" marks get a city
   and country; run it before the Passport client ships) or `places:reindexPage` (puts every Discover place
   in the geospatial index; run it once after the deploy that adds the index, and release the client that reads

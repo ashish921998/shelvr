@@ -2,9 +2,14 @@ package app.shelvr.kit.auth
 
 import java.io.IOException
 import java.util.Base64
+import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.withContext
+
+val TestScope.confined: CoroutineContext get() = StandardTestDispatcher(testScheduler)
 
 class TestClock(var now: Long = 1_000_000L) {
     fun advance(millis: Long) {
@@ -56,6 +61,7 @@ class FakeTransport(vararg replies: Reply) : AuthTransport {
     val requests = mutableListOf<SignInRequest>()
     val signOuts = mutableListOf<String>()
     var failSignOut = false
+    var signOutGate: CompletableDeferred<Unit>? = null
 
     fun enqueue(reply: Reply) {
         queue.addLast(reply)
@@ -72,6 +78,7 @@ class FakeTransport(vararg replies: Reply) : AuthTransport {
 
     override suspend fun signOut(token: String) {
         signOuts += token
+        signOutGate?.await()
         if (failSignOut) throw IOException("offline")
     }
 }

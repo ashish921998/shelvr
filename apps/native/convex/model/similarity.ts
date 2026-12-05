@@ -1,6 +1,6 @@
 import type { Doc } from "../_generated/dataModel";
 import { RECALL_MIN_AGE_MS } from "./recallAge";
-import { buildSearchText } from "./searchText";
+import { searchableText } from "./searchText";
 
 // Convex caps a full-text query at 16 terms.
 const SIMILAR_SEARCH_TERMS = 16;
@@ -51,7 +51,7 @@ function significantWords(text: string): string[] {
 function summaryTokens(item: SimilarFields): Set<string> {
   return new Set(
     significantWords(
-      buildSearchText({
+      searchableText({
         title: item.title,
         description: item.description,
         tags: item.tags,

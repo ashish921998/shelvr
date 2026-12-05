@@ -1,6 +1,7 @@
 package app.shelvr.save
 
 import android.app.Application
+import android.os.StrictMode
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -28,11 +29,14 @@ class ShelvrApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        if (BuildConfig.DEBUG) {
+            StrictMode.setThreadPolicy(StrictMode.ThreadPolicy.Builder().detectDiskReads().detectDiskWrites().penaltyLog().build())
+        }
         val environment = AppEnvironment.fromBuild(BuildConfig.SHELVR_VARIANT, BuildConfig.CONVEX_URL)
         val session = AuthSession(
             transport = ConvexHttpAuthTransport(environment.convexUrl),
             vault = SecretTokenVault(KeystoreSecretStore(this, "tokens")),
-            signOutMarker = SignOutMarker(File(noBackupFilesDir, "pending-sign-out")),
+            signOutMarker = SignOutMarker(File(applicationInfo.dataDir, "no_backup/pending-sign-out")),
         )
         client = ConvexClientWithAuth(environment.convexUrl.toString(), SessionAuthProvider(session))
         val oauth = OAuthFlow(session, environment.oauthRedirect, KeystoreSecretStore(this, "oauth"))

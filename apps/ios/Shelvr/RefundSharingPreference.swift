@@ -69,7 +69,7 @@ struct RefundSharingPreference: View {
             if reviewFailed { Text(copy("refundConsent.error")).foregroundStyle(.red) }
           }.disabled(saving)
         }
-        .navigationTitle(copy("refundConsent.title"))
+        .navigationTitle(copy("refundConsent.title")).scrollContentBackground(.visible)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
           Button(copy("common.close")) { reviewing = false }.disabled(saving)

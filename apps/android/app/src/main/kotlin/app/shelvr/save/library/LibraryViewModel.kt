@@ -3,6 +3,7 @@ package app.shelvr.save.library
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import app.shelvr.kit.Backend
 import app.shelvr.kit.library.LibraryCity
 import app.shelvr.kit.library.LibraryFeed
 import app.shelvr.kit.library.LibrarySearch
@@ -57,7 +58,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     init {
         viewModelScope.launch {
-            app.backend.userId.collectLatest { owner ->
+            app.backend.state.map { (it as? Backend.State.SignedIn)?.userId }.distinctUntilChanged().collectLatest { owner ->
                 _feed.value = LibraryFeed()
                 _query.value = ""
                 _resetFailed.value = false

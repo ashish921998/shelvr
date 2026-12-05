@@ -8,6 +8,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -20,8 +21,8 @@ class OAuthFlowTest {
     private val redirect = "shelvr-preview://auth/callback"
 
     private fun TestScope.flow(transport: FakeTransport): Pair<AuthSession, OAuthFlow> {
-        val session = AuthSession(transport, vault, null, { clock.now }, backgroundScope)
-        return session to OAuthFlow(session, redirect, pending, { clock.now })
+        val session = AuthSession(transport, vault, null, { clock.now }, backgroundScope, confined)
+        return session to OAuthFlow(session, redirect, pending, { clock.now }, confined = confined)
     }
 
     private fun startReply() =
@@ -32,7 +33,7 @@ class OAuthFlowTest {
         val transport = FakeTransport(startReply(), respond(tokens("a")))
         val (session, flow) = flow(transport)
         assertEquals("https://accounts.example/auth", flow.start("google"))
-        assertTrue(flow.hasPendingSignIn)
+        assertNotNull(pending.value)
         val outcome = flow.complete("$redirect?code=code-1") { session.signIn(it) }
         assertEquals(OAuthOutcome.SignedIn, outcome)
         assertEquals(
@@ -40,7 +41,7 @@ class OAuthFlowTest {
             transport.requests.last(),
         )
         assertEquals(tokens("a"), vault.tokens)
-        assertFalse(flow.hasPendingSignIn)
+        assertNull(pending.value)
     }
 
     @Test
@@ -81,7 +82,7 @@ class OAuthFlowTest {
         clock.advance(OAuthFlow.MAX_AGE_MILLIS + 1)
         assertEquals(OAuthOutcome.Stale, flow.complete("$redirect?code=code-1") { session.signIn(it) })
         assertEquals(1, transport.requests.size)
-        assertFalse(flow.hasPendingSignIn)
+        assertNull(pending.value)
         assertFalse(session.isSignedIn)
     }
 
@@ -119,7 +120,7 @@ class OAuthFlowTest {
         job.join()
         assertNull(vault.tokens)
         assertFalse(session.isSignedIn)
-        assertFalse(flow.hasPendingSignIn)
+        assertNull(pending.value)
     }
 
     @Test
@@ -128,7 +129,7 @@ class OAuthFlowTest {
         val (session, flow) = flow(transport)
         flow.start("google")
         assertEquals(OAuthOutcome.Denied, flow.complete("$redirect?error=access_denied") { session.signIn(it) })
-        assertFalse(flow.hasPendingSignIn)
+        assertNull(pending.value)
     }
 
     @Test
@@ -138,7 +139,7 @@ class OAuthFlowTest {
         flow.start("google")
         val outcome = flow.complete("$redirect?code=code-1") { session.signIn(it) }
         assertTrue(outcome is OAuthOutcome.Failed)
-        assertFalse(flow.hasPendingSignIn)
+        assertNull(pending.value)
         assertFalse(session.isSignedIn)
     }
 
@@ -150,7 +151,7 @@ class OAuthFlowTest {
         for (link in listOf("shelvr://auth/callback?code=x", "shelvr-preview://l/abc", "https://tryshelvr.app/auth/callback?code=x")) {
             assertEquals(OAuthOutcome.NotOurs, flow.complete(link) { session.signIn(it) })
         }
-        assertTrue(flow.hasPendingSignIn)
+        assertNotNull(pending.value)
     }
 
     @Test

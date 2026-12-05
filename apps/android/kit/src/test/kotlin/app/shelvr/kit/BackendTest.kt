@@ -10,10 +10,13 @@ import app.shelvr.kit.auth.OAuthOutcome
 import app.shelvr.kit.auth.SignInCredential
 import app.shelvr.kit.auth.SignInResponse
 import app.shelvr.kit.auth.TestClock
+import app.shelvr.kit.auth.confined
 import app.shelvr.kit.auth.respond
 import app.shelvr.kit.auth.tokens
 import java.net.URI
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -33,6 +36,7 @@ class BackendTest {
         var logins = 0
         var logouts = 0
         var failLogin = false
+        var logoutGate: CompletableDeferred<Unit>? = null
 
         override suspend fun login(): Result<String> {
             logins++
@@ -45,6 +49,7 @@ class BackendTest {
 
         override suspend fun logout() {
             logouts++
+            logoutGate?.await()
             authenticated.value = false
         }
     }
@@ -53,10 +58,10 @@ class BackendTest {
         transport: FakeTransport,
         environment: AppEnvironment = AppEnvironment(AppEnvironment.Variant.DEVELOPMENT, URI("https://amicable-antelope-639.convex.cloud")),
     ): Triple<Backend, FakeConnection, AuthSession> {
-        val session = AuthSession(transport, vault, null, { clock.now }, backgroundScope)
+        val session = AuthSession(transport, vault, null, { clock.now }, backgroundScope, confined)
         val connection = FakeConnection(session)
-        val oauth = OAuthFlow(session, environment.oauthRedirect, MemoryStore(), { clock.now })
-        val backend = Backend(environment, session, oauth, connection, backgroundScope)
+        val oauth = OAuthFlow(session, environment.oauthRedirect, MemoryStore(), { clock.now }, confined = confined)
+        val backend = Backend(environment, session, oauth, connection, backgroundScope, confined)
         runCurrent()
         return Triple(backend, connection, session)
     }
@@ -65,7 +70,7 @@ class BackendTest {
     fun startsSignedOutWithNoStoredSession() = runTest {
         val (backend, connection) = backend(FakeTransport())
         backend.start()
-        assertEquals(Backend.Status.SIGNED_OUT, backend.status.value)
+        assertEquals(Backend.State.SignedOut, backend.state.value)
         assertEquals(0, connection.logins)
     }
 
@@ -74,8 +79,7 @@ class BackendTest {
         vault.tokens = tokens("a")
         val (backend) = backend(FakeTransport(respond(tokens("b"))))
         backend.start()
-        assertEquals(Backend.Status.SIGNED_IN, backend.status.value)
-        assertEquals("userb", backend.userId.value)
+        assertEquals(Backend.State.SignedIn("userb"), backend.state.value)
     }
 
     @Test
@@ -84,12 +88,10 @@ class BackendTest {
         val (backend, connection) = backend(FakeTransport(respond(tokens("b"))))
         connection.failLogin = true
         backend.start()
-        assertEquals(Backend.Status.OFFLINE, backend.status.value)
-        assertNull(backend.userId.value)
+        assertEquals(Backend.State.Offline, backend.state.value)
         connection.failLogin = false
         backend.start()
-        assertEquals(Backend.Status.SIGNED_IN, backend.status.value)
-        assertEquals("userb", backend.userId.value)
+        assertEquals(Backend.State.SignedIn("userb"), backend.state.value)
     }
 
     @Test
@@ -97,8 +99,7 @@ class BackendTest {
         val (backend) = backend(FakeTransport(respond(tokens("a"))))
         backend.start()
         backend.signIn(SignInCredential.Anonymous)
-        assertEquals(Backend.Status.SIGNED_IN, backend.status.value)
-        assertEquals("usera", backend.userId.value)
+        assertEquals(Backend.State.SignedIn("usera"), backend.state.value)
     }
 
     @Test
@@ -111,7 +112,7 @@ class BackendTest {
             fail()
         } catch (_: AuthSessionException.SignInRefused) {
         }
-        assertEquals(Backend.Status.SIGNED_OUT, backend.status.value)
+        assertEquals(Backend.State.SignedOut, backend.state.value)
         assertEquals(0, transport.requests.size)
     }
 
@@ -139,7 +140,7 @@ class BackendTest {
         backend.signIn(SignInCredential.Anonymous)
         val outcome = backend.completeOAuth("shelvr-preview://auth/callback?code=c")
         assertEquals(true, outcome is OAuthOutcome.Failed)
-        assertEquals("usera", backend.userId.value)
+        assertEquals(Backend.State.SignedIn("usera"), backend.state.value)
         assertEquals(2, transport.requests.size)
     }
 
@@ -151,16 +152,15 @@ class BackendTest {
         )
         val pending = MemoryStore()
         val environment = AppEnvironment(AppEnvironment.Variant.DEVELOPMENT, URI("https://amicable-antelope-639.convex.cloud"))
-        val first = AuthSession(transport, vault, null, { clock.now }, backgroundScope)
-        OAuthFlow(first, environment.oauthRedirect, pending, { clock.now }).start("google")
+        val first = AuthSession(transport, vault, null, { clock.now }, backgroundScope, confined)
+        OAuthFlow(first, environment.oauthRedirect, pending, { clock.now }, confined = confined).start("google")
 
-        val session = AuthSession(transport, vault, null, { clock.now }, backgroundScope)
-        val oauth = OAuthFlow(session, environment.oauthRedirect, pending, { clock.now })
-        val backend = Backend(environment, session, oauth, FakeConnection(session), backgroundScope)
-        assertEquals(Backend.Status.STARTING, backend.status.value)
+        val session = AuthSession(transport, vault, null, { clock.now }, backgroundScope, confined)
+        val oauth = OAuthFlow(session, environment.oauthRedirect, pending, { clock.now }, confined = confined)
+        val backend = Backend(environment, session, oauth, FakeConnection(session), backgroundScope, confined)
+        assertEquals(Backend.State.Starting, backend.state.value)
         assertEquals(OAuthOutcome.SignedIn, backend.completeOAuth("shelvr-preview://auth/callback?code=c"))
-        assertEquals(Backend.Status.SIGNED_IN, backend.status.value)
-        assertEquals("usera", backend.userId.value)
+        assertEquals(Backend.State.SignedIn("usera"), backend.state.value)
     }
 
     @Test
@@ -171,7 +171,7 @@ class BackendTest {
         backend.startOAuth("google")
         assertEquals(true, backend.browserClosed())
         assertEquals(OAuthOutcome.NoPendingSignIn, backend.completeOAuth("shelvr-preview://auth/callback?code=c"))
-        assertEquals(Backend.Status.SIGNED_OUT, backend.status.value)
+        assertEquals(Backend.State.SignedOut, backend.state.value)
     }
 
     @Test
@@ -180,10 +180,45 @@ class BackendTest {
         backend.start()
         backend.signIn(SignInCredential.Anonymous)
         backend.signOut()
-        assertEquals(Backend.Status.SIGNED_OUT, backend.status.value)
-        assertNull(backend.userId.value)
+        assertEquals(Backend.State.SignedOut, backend.state.value)
         assertNull(vault.tokens)
         assertEquals(1, connection.logouts)
+    }
+
+    @Test
+    fun aCancelledSignOutStillEndsSignedOut() = runTest {
+        val (backend, connection) = backend(FakeTransport(respond(tokens("a"))))
+        backend.start()
+        backend.signIn(SignInCredential.Anonymous)
+        val gate = CompletableDeferred<Unit>()
+        connection.logoutGate = gate
+        val signingOut = launch { backend.signOut() }
+        runCurrent()
+        assertEquals(1, connection.logouts)
+        signingOut.cancel()
+        runCurrent()
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals(Backend.State.SignedOut, backend.state.value)
+        assertNull(vault.tokens)
+    }
+
+    @Test
+    fun signingOutAgainWorksWhileTheLastServerSignOutIsStillOpen() = runTest {
+        val transport = FakeTransport(respond(tokens("a")), respond(tokens("b")))
+        val (backend) = backend(transport)
+        backend.start()
+        backend.signIn(SignInCredential.Anonymous)
+        transport.signOutGate = CompletableDeferred()
+        launch { backend.signOut() }
+        runCurrent()
+        assertEquals(Backend.State.SignedOut, backend.state.value)
+        backend.signIn(SignInCredential.Anonymous)
+        launch { backend.signOut() }
+        runCurrent()
+        assertEquals(Backend.State.SignedOut, backend.state.value)
+        assertNull(vault.tokens)
+        transport.signOutGate?.complete(Unit)
     }
 
     @Test
@@ -194,7 +229,6 @@ class BackendTest {
         runCurrent()
         connection.authenticated.value = false
         runCurrent()
-        assertEquals(Backend.Status.SIGNED_OUT, backend.status.value)
-        assertNull(backend.userId.value)
+        assertEquals(Backend.State.SignedOut, backend.state.value)
     }
 }
