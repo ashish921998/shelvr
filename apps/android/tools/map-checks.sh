@@ -159,7 +159,8 @@ has() { [[ -n $(find_node "$1" present) ]]; }
 
 kill_app() {
   local pid i
-  pid=$(adb shell pidof "$PKG" | tr -d '\r')
+  pid=$(adb shell pidof "$PKG" | tr -d '\r' || true)
+  [[ -n $pid ]] || fail kill "the app is not running before the process-death check"
   for ((i = 0; i < 30; i += 3)); do
     dismiss_system_dialog
     adb shell input keyevent KEYCODE_HOME

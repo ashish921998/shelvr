@@ -88,6 +88,7 @@ import com.google.maps.android.compose.clustering.rememberClusterRenderer
 import com.google.maps.android.compose.rememberCameraPositionState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private sealed interface PinSheet {
@@ -149,9 +150,14 @@ fun MapScreen(userId: String, onCityInView: (String?) -> Unit, open: (String) ->
     val current = state
     val scene = current?.scene
 
-    LaunchedEffect(mapLoaded, scene?.opening) {
+    LaunchedEffect(cameraState) {
+        while (cameraState.projection == null) delay(100)
+        mapLoaded = true
+    }
+
+    LaunchedEffect(mapLoaded, scene?.opening, widthDp) {
         val opening = scene?.opening
-        if (!opened && mapLoaded && opening != null) {
+        if (!opened && mapLoaded && widthDp > 0f && opening != null) {
             opened = true
             camera.fit(opening, animated = false)
         }

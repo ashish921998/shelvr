@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -83,10 +84,13 @@ private fun Home(state: ShellState, shell: ShellViewModel, account: String) {
             )
         },
     ) { padding ->
+        val tabs = rememberSaveableStateHolder()
         Crossfade(targetState = state.tab, label = "tab") { tab ->
-            when (tab) {
-                HomeTab.MAP -> MapTab(account, padding, onCityInView = { mapCity = it }, open = shell::open)
-                HomeTab.LIBRARY -> LibraryTab(padding, open = shell::open)
+            tabs.SaveableStateProvider(tab.name) {
+                when (tab) {
+                    HomeTab.MAP -> MapTab(account, padding, onCityInView = { mapCity = it }, open = shell::open)
+                    HomeTab.LIBRARY -> LibraryTab(padding, open = shell::open)
+                }
             }
         }
     }

@@ -14,7 +14,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -126,7 +128,7 @@ private fun HoursLine(hours: PlaceDayHours) {
 @Composable
 fun MapClusterSheet(places: List<MapPlace>, onPick: (MapPlace) -> Unit, onDismiss: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.navigationBarsPadding().padding(bottom = 8.dp).semantics { testTagsAsResourceId = true }.testTag("map_cluster_sheet")) {
+        Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 8.dp).semantics { testTagsAsResourceId = true }.testTag("map_cluster_sheet")) {
             for (place in places) {
                 ListItem(
                     headlineContent = { Text(place.name) },
