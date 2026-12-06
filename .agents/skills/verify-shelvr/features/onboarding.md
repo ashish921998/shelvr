@@ -54,7 +54,10 @@ A fresh install: launch and tap "Get started". A development build launched
 with `-E2EFreshInstall YES` forgets its sign-in and onboarding state first
 (`src/lib/e2e-fresh-install.ts`). The first test relaunches at the sample
 reel with `-E2EHidePro YES`, which makes a development build show the
-person as not Pro (`src/lib/e2e-hide-pro.ts`).
+person as not Pro (`src/lib/e2e-hide-pro.ts`). Every e2e launch passes
+`-E2EStillMotion YES` (`src/lib/e2e-still-motion.ts`): the sample reel stays
+on its city photo instead of loading the Instagram embed, and the opener's
+carousel does not advance on its own. Check the playing reel by hand.
 
 ## Driving it with e2e
 
@@ -64,7 +67,7 @@ person as not Pro (`src/lib/e2e-hide-pro.ts`).
   there": date nights, city skipped. Relaunches at the reel, saves it,
   walks the slides, opens and closes the paywall twice, then relaunches
   cold.
-- "plays the picked city's own reel": `Date nights`, Las Vegas. Checks its
+- "shares the picked city's own reel": `Date nights`, Las Vegas. Checks its
   three spots, and that the last slide opens nothing on its own.
 - "turns one sample reel into a date night's spots, then asks for the
   paywall": date nights, city skipped. Checks Austin's three spots,

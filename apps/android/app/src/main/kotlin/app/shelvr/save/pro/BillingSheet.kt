@@ -23,10 +23,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -37,6 +40,7 @@ import app.shelvr.kit.pro.BillingConfirmation
 import app.shelvr.kit.pro.PaywallAttempt
 import app.shelvr.kit.pro.PaywallFunnel
 import app.shelvr.save.R
+import app.shelvr.save.platform.copy
 import com.revenuecat.purchases.CustomerInfo
 import com.revenuecat.purchases.Purchases
 import com.revenuecat.purchases.awaitRestore
@@ -53,6 +57,7 @@ import kotlinx.coroutines.launch
 
 enum class BillingDestination { PAYWALL, MANAGE, RESTORE }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun BillingSheet(
     destination: BillingDestination,
@@ -164,23 +169,23 @@ fun BillingSheet(
             decorFitsSystemWindows = false,
         ),
     ) {
-        Surface(Modifier.fillMaxSize().testTag("billing_sheet"), color = MaterialTheme.colorScheme.background) {
+        Surface(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }.testTag("billing_sheet"), color = MaterialTheme.colorScheme.background) {
             val currentOffer = offer
             when {
                 noPurchase -> BillingMessage(
-                    stringResource(R.string.billing_pro_not_found_title),
-                    stringResource(R.string.billing_pro_not_found_body, STORE),
-                    action = stringResource(R.string.billing_common_close) to onDismiss,
+                    stringResource(R.string.pro_notFoundTitle),
+                    copy(R.string.pro_notFoundBody, "store" to STORE),
+                    action = stringResource(R.string.common_close) to onDismiss,
                 )
                 failed || confirmationState == BillingConfirmation.State.FAILED -> BillingMessage(
-                    stringResource(if (destination == BillingDestination.RESTORE) R.string.billing_pro_restore_failed else R.string.billing_pro_load_failed),
+                    stringResource(if (destination == BillingDestination.RESTORE) R.string.pro_restoreFailed else R.string.pro_loadFailed),
                     null,
-                    action = stringResource(R.string.billing_common_retry) to {
+                    action = stringResource(R.string.common_retry) to {
                         if (confirmationState == BillingConfirmation.State.FAILED) confirm() else attempt += 1
                     },
                     close = onDismiss,
                 )
-                syncing -> BillingProgress(stringResource(R.string.billing_pro_checking))
+                syncing -> BillingProgress(stringResource(R.string.pro_checking))
                 ready != null && destination == BillingDestination.MANAGE -> CustomerCenter(
                     options = CustomerCenterOptions.Builder().setListener(
                         object : CustomerCenterListener {
@@ -241,6 +246,6 @@ private fun BillingMessage(title: String, body: String?, action: Pair<String, ()
         }
         Spacer(Modifier.padding(12.dp))
         Button(onClick = action.second) { Text(action.first) }
-        if (close != null) TextButton(onClick = close) { Text(stringResource(R.string.billing_common_close)) }
+        if (close != null) TextButton(onClick = close) { Text(stringResource(R.string.common_close)) }
     }
 }

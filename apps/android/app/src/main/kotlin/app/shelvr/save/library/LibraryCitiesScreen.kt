@@ -1,0 +1,120 @@
+package app.shelvr.save.library
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.shelvr.kit.library.LibraryCity
+import app.shelvr.save.R
+import coil3.compose.AsyncImage
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LibraryCitiesScreen(library: LibraryViewModel, back: () -> Unit, openCity: ((String) -> Unit)?) {
+    val state by library.cities.collectAsStateWithLifecycle()
+    Scaffold(
+        modifier = Modifier.testTag("library_cities_screen"),
+        topBar = { TopAppBar(title = { Text(stringResource(R.string.homePlaces_cities)) }, navigationIcon = { BackButton(back) }) },
+    ) { padding ->
+        val grid = Modifier.fillMaxSize()
+        val contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = padding.calculateBottomPadding() + 16.dp)
+        when (val current = state) {
+            LibraryViewModel.CitiesState.Failed -> Box(grid.padding(padding), contentAlignment = Alignment.Center) { RetryMessage(library::retryCities) }
+            LibraryViewModel.CitiesState.Loading -> {
+                val alpha = skeletonAlpha()
+                LazyVerticalGrid(GridCells.Adaptive(150.dp), grid, contentPadding = contentPadding, userScrollEnabled = false, horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    items(6) { index ->
+                        Column(if (index == 0) Modifier else Modifier.clearAndSetSemantics { }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SkeletonBlock(null, 140.dp, alpha, 10.dp)
+                            SkeletonBlock(100.dp, 14.dp, alpha)
+                            SkeletonBlock(30.dp, 10.dp, alpha)
+                        }
+                    }
+                }
+            }
+            is LibraryViewModel.CitiesState.Loaded -> if (current.cities.isEmpty()) {
+                Box(grid.padding(padding), contentAlignment = Alignment.Center) {
+                    Message(stringResource(R.string.homePlaces_emptyTitle), body = stringResource(R.string.homePlaces_emptyBody), icon = ShelvrIcons.City)
+                }
+            } else {
+                LazyVerticalGrid(GridCells.Adaptive(150.dp), grid, contentPadding = contentPadding, horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    items(current.cities, key = { it.city }) { city ->
+                        CityCard(city, openCity?.let { open -> { open(city.city) } })
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CityCard(city: LibraryCity, onClick: (() -> Unit)?) {
+    val clickable = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
+    Column(clickable.testTag("city_card"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(
+            Modifier.fillMaxWidth().height(140.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceContainer),
+        ) { CityPhoto(city) }
+        Text(city.city, style = MaterialTheme.typography.titleMedium)
+        city.places?.let { count ->
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Icon(Icons.Filled.LocationOn, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(pluralStringResource(R.plurals.city_places_visited, count, city.visitedCount?.toInt() ?: 0, count), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CityPhoto(city: LibraryCity) {
+    val context = LocalContext.current
+    val candidates = remember(city) {
+        val asset = "library-city-" + LibraryCity.coverName(city.city) + ".jpg"
+        val bundled = runCatching { context.assets.open(asset).close() }.isSuccess
+        city.coverCandidates(if (bundled) "file:///android_asset/$asset" else null)
+    }
+    var failures by remember(city) { mutableIntStateOf(0) }
+    val source = candidates.getOrNull(failures) ?: return
+    AsyncImage(
+        model = source,
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        onError = { failures += 1 },
+        modifier = Modifier.fillMaxSize(),
+    )
+}

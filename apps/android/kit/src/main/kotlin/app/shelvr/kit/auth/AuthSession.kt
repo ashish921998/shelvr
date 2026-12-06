@@ -82,16 +82,28 @@ class AuthSession(
         return OAuthStart(redirect, verifier)
     }
 
-    suspend fun restore() = withContext(confined) {
-        when (signOutMarker?.state ?: SignOutMarker.State.ABSENT) {
-            SignOutMarker.State.PENDING -> forgetSession()
-            SignOutMarker.State.INACCESSIBLE -> Unit
-            SignOutMarker.State.ABSENT -> if (held == null) held = vault.read()?.let { Held(it, null) }
+    suspend fun restore() {
+        withContext(confined) { restoreHeld() }
+    }
+
+    suspend fun storedToken(): String? = withContext(confined) {
+        if (restoreHeld()) held?.tokens?.token else null
+    }
+
+    private fun restoreHeld(): Boolean = when (signOutMarker?.state ?: SignOutMarker.State.ABSENT) {
+        SignOutMarker.State.PENDING -> {
+            forgetSession()
+            true
+        }
+        SignOutMarker.State.INACCESSIBLE -> false
+        SignOutMarker.State.ABSENT -> {
+            if (held == null) held = vault.read()?.let { Held(it, null) }
+            true
         }
     }
 
     suspend fun <T> withAccount(block: (accountId: String?) -> T): T = withContext(confined) {
-        restore()
+        restoreHeld()
         val marker = signOutMarker?.state ?: SignOutMarker.State.ABSENT
         val accountId = held?.tokens?.token?.let(AuthTokens::ownerId)?.takeIf { marker == SignOutMarker.State.ABSENT }
         block(accountId)
@@ -130,13 +142,13 @@ class AuthSession(
         }
     }
 
-    suspend fun signOut(onLocalSignOut: suspend () -> Unit = {}) {
+    suspend fun signOut(onLocalSignOut: suspend (departing: String?) -> Unit = {}) {
         val token = withContext(confined + NonCancellable) {
             runCatching { signOutMarker?.record() }
             val token = held?.tokens?.token
             refresh = null
             forgetSession()
-            onLocalSignOut()
+            onLocalSignOut(token)
             token
         } ?: return
         try {

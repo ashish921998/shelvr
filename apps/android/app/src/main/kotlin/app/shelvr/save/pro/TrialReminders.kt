@@ -2,8 +2,6 @@ package app.shelvr.save.pro
 
 import android.Manifest
 import android.app.AlarmManager
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -22,8 +20,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -32,10 +35,13 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.currentStateAsState
 import app.shelvr.kit.Backend
+import app.shelvr.kit.push.PushChannel
 import app.shelvr.kit.pro.TrialNotification
 import app.shelvr.save.MainActivity
 import app.shelvr.save.R
 import app.shelvr.save.ShelvrApplication
+import app.shelvr.save.platform.copy
+import app.shelvr.save.push.PushNotifications
 import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -45,7 +51,6 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
 object TrialReminders {
-    const val CHANNEL_ID = "trial-reminder"
     private const val EXTRA_KIND = "kind"
     private const val EXTRA_OWNER = "owner"
     private const val OWNER_KEY = "owner"
@@ -134,7 +139,7 @@ object TrialReminders {
         val alarms = context.getSystemService(AlarmManager::class.java)
         for (kind in TrialNotification.Kind.entries) alarms.cancel(alarm(context, kind, null))
         if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
-        ensureChannel(context)
+        PushNotifications.ensureChannels(context)
         for (notice in notices) {
             alarms.setWindow(AlarmManager.RTC_WAKEUP, notice.date.toEpochMilli(), WINDOW_MILLIS, alarm(context, notice.kind, owner))
         }
@@ -147,34 +152,27 @@ object TrialReminders {
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
-    private fun ensureChannel(context: Context) {
-        val manager = context.getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, context.getString(R.string.billing_notifications_trial_channel), NotificationManager.IMPORTANCE_DEFAULT),
-        )
-    }
-
     private fun post(context: Context, kind: TrialNotification.Kind) {
         if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
-        ensureChannel(context)
+        PushNotifications.ensureChannels(context)
         val (title, body) = when (kind) {
             TrialNotification.Kind.ENDING ->
-                context.resources.getQuantityString(R.plurals.billing_notifications_trial_ending_title, 2, 2) to
-                    context.getString(R.string.billing_notifications_trial_ending_body)
+                context.copy(R.plurals.notifications_trialEndingTitle, 2) to
+                    context.getString(R.string.notifications_trialEndingBody)
             TrialNotification.Kind.LAST_DAY ->
-                context.getString(R.string.billing_notifications_trial_last_day_title) to context.getString(R.string.billing_notifications_trial_last_day_body)
+                context.getString(R.string.notifications_trialLastDayTitle) to context.getString(R.string.notifications_trialLastDayBody)
             TrialNotification.Kind.DAY_ONE ->
-                context.getString(R.string.billing_notifications_trial_first_day_title) to context.getString(R.string.billing_notifications_trial_first_day_body)
+                context.getString(R.string.notifications_trialFirstDayTitle) to context.getString(R.string.notifications_trialFirstDayBody)
             TrialNotification.Kind.DAY_THREE ->
-                context.getString(R.string.billing_notifications_trial_third_day_title) to context.getString(R.string.billing_notifications_trial_third_day_body)
+                context.getString(R.string.notifications_trialThirdDayTitle) to context.getString(R.string.notifications_trialThirdDayBody)
         }
         val open = Intent(context, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             .putExtra("url", kind.route)
             .putExtra("kind", kind.analyticsKind)
             .putExtra("notificationId", kind.id)
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+        val notification = NotificationCompat.Builder(context, PushChannel.TRIAL_REMINDER.id)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
@@ -228,6 +226,7 @@ private class PrimerStore(private val context: Context) {
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun TrialReminderObserver(pro: ProViewModel, home: Boolean) {
     val context = LocalContext.current
@@ -249,6 +248,7 @@ fun TrialReminderObserver(pro: ProViewModel, home: Boolean) {
     var refreshes by remember { mutableStateOf(0) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         Pro.capture("trial_reminder_permission", mapOf("granted" to granted))
+        (context.applicationContext as ShelvrApplication).push.let { if (granted) it.retryEnrollment() else it.refresh() }
         refreshes += 1
     }
     val plan = access.plan
@@ -285,24 +285,25 @@ fun TrialReminderObserver(pro: ProViewModel, home: Boolean) {
 
     if (primer) {
         AlertDialog(
+            modifier = Modifier.semantics { testTagsAsResourceId = true }.testTag("trial_primer"),
             onDismissRequest = {
                 primer = false
                 Pro.capture("trial_reminder_primer", mapOf("outcome" to "declined"))
             },
-            title = { Text(stringResource(R.string.billing_notifications_trial_primer_title)) },
-            text = { Text(stringResource(R.string.billing_notifications_trial_primer_body)) },
+            title = { Text(stringResource(R.string.notifications_trialPrimerTitle)) },
+            text = { Text(stringResource(R.string.notifications_trialPrimerBody)) },
             confirmButton = {
                 TextButton(onClick = {
                     primer = false
                     Pro.capture("trial_reminder_primer", mapOf("outcome" to "accepted"))
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                }) { Text(stringResource(R.string.billing_notifications_trial_primer_allow)) }
+                }) { Text(stringResource(R.string.notifications_trialPrimerAllow)) }
             },
             dismissButton = {
                 TextButton(onClick = {
                     primer = false
                     Pro.capture("trial_reminder_primer", mapOf("outcome" to "declined"))
-                }) { Text(stringResource(R.string.billing_common_not_now)) }
+                }) { Text(stringResource(R.string.common_notNow)) }
             },
         )
     }

@@ -9,4 +9,5 @@ keystore.properties
 captures/
 .idea/
 *.iml
+google-services.json
 revenuecat.properties

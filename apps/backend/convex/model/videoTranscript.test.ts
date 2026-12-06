@@ -8,6 +8,7 @@ import {
 
 const TIKTOK = "https://www.tiktok.com/@cook/video/7350000000000000000";
 const REEL = "https://www.instagram.com/reel/DKAlHYRpiJh/";
+const SHORT = "https://www.youtube.com/shorts/bjVIDXPP7Uk";
 
 const fetchMock = vi.fn();
 
@@ -118,6 +119,37 @@ describe("fetchVideoTranscript", () => {
       "/call/scrapecreators.x.v2-instagram-media-transcript",
     );
     expect(url.searchParams.get("cache_max_age")).toBe("7d");
+  });
+
+  it("joins a YouTube Short's caption lines in any language", async () => {
+    answer({
+      success: true,
+      type: "video",
+      transcript: [
+        { text: "First stop, Lucali.", startMs: "160", endMs: "3679" },
+        { text: " ", startMs: "3679", endMs: "4000" },
+        { text: "Then Di Fara.", startMs: "4000", endMs: "6000" },
+      ],
+    });
+    await expect(
+      fetchVideoTranscript("YouTube", SHORT, "unit-test-only"),
+    ).resolves.toEqual({
+      status: "ok",
+      text: "First stop, Lucali. Then Di Fara.",
+    });
+    const url = new URL(fetchMock.mock.calls[0][0] as string);
+    expect(url.pathname).toBe(
+      "/call/scrapecreators.x.v1-youtube-video-transcript",
+    );
+    expect(url.searchParams.get("url")).toBe(SHORT);
+    expect(url.searchParams.has("language")).toBe(false);
+  });
+
+  it("reports none for a Short with no captions", async () => {
+    answer({ success: true, transcript: null });
+    await expect(
+      fetchVideoTranscript("YouTube", SHORT, "unit-test-only"),
+    ).resolves.toEqual({ status: "none" });
   });
 
   it("reads a body Treg wraps in output", async () => {

@@ -31,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -47,26 +48,50 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.shelvr.kit.Backend
 import app.shelvr.save.pro.ProSection
+import app.shelvr.save.pro.activityPro
+import app.shelvr.save.saving.ShareInboxReceiver
+import app.shelvr.save.shell.ShellViewModel
+import app.shelvr.save.shell.SignedInShell
 import dev.convex.android.WebSocketState
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun ShelvrRoot(session: SessionViewModel, openBrowser: (String) -> Boolean) {
+fun ShelvrRoot(session: SessionViewModel, shell: ShellViewModel, openBrowser: (String) -> Boolean) {
     val state by session.state.collectAsStateWithLifecycle()
+    val pending by shell.pending.collectAsStateWithLifecycle()
+    LaunchedEffect(state, pending) {
+        when (val current = state) {
+            Backend.State.SignedOut -> shell.signedOut()
+            is Backend.State.SignedIn -> {
+                shell.claim(current.userId)
+                if (pending != null) shell.takePending()
+            }
+            else -> Unit
+        }
+    }
     Surface(
         modifier = Modifier.fillMaxSize().semantics { testTagsAsResourceId = true },
         color = MaterialTheme.colorScheme.background,
     ) {
-        AnimatedContent(targetState = state, contentKey = { it::class }, label = "session") { current ->
+        AnimatedContent(targetState = state, contentKey = { it.screen }, label = "session") { current ->
             when (current) {
                 Backend.State.Starting -> Starting()
                 Backend.State.SignedOut -> SignInScreen(session, openBrowser)
-                is Backend.State.SignedIn -> SignedInScreen(session, current.userId)
+                is Backend.State.SignedIn -> SignedInShell(session, shell, current.userId) { openBrowser(it) }
                 Backend.State.Offline -> Offline(session)
             }
         }
+        ShareInboxReceiver()
     }
 }
+
+private val Backend.State.screen: String
+    get() = when (this) {
+        Backend.State.Starting -> "starting"
+        Backend.State.SignedOut -> "signed-out"
+        is Backend.State.SignedIn -> "signed-in"
+        Backend.State.Offline -> "offline"
+    }
 
 @Composable
 private fun Starting() {
@@ -100,7 +125,7 @@ private fun Offline(session: SessionViewModel) {
             enabled = !busy,
             shape = RoundedCornerShape(12.dp),
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("offline_sign_out"),
-        ) { Text(stringResource(R.string.sign_out), color = MaterialTheme.colorScheme.onBackground) }
+        ) { Text(stringResource(R.string.account_signOut), color = MaterialTheme.colorScheme.onBackground) }
     }
 }
 
@@ -128,14 +153,14 @@ private fun SignInScreen(session: SessionViewModel, openBrowser: (String) -> Boo
         )
         Spacer(Modifier.size(16.dp))
         Text(
-            stringResource(R.string.sign_in_title),
+            stringResource(R.string.account_signInTitle),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.weight(1f))
         if (failed) {
             Text(
-                stringResource(R.string.sign_in_not_finished),
+                stringResource(R.string.account_signInNotFinished),
                 color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp).testTag("sign_in_failed"),
@@ -151,7 +176,7 @@ private fun SignInScreen(session: SessionViewModel, openBrowser: (String) -> Boo
                 contentColor = if (dark) Color.Black else Color.White,
             ),
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("sign_in_apple"),
-        ) { Text(stringResource(R.string.continue_with_apple), style = MaterialTheme.typography.titleMedium) }
+        ) { Text(stringResource(R.string.account_apple), style = MaterialTheme.typography.titleMedium) }
         Spacer(Modifier.size(10.dp))
         OutlinedButton(
             onClick = { session.signIn("google", openBrowser) },
@@ -160,7 +185,7 @@ private fun SignInScreen(session: SessionViewModel, openBrowser: (String) -> Boo
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("sign_in_google"),
         ) {
             Text(
-                stringResource(R.string.continue_with_google),
+                stringResource(R.string.account_google),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onBackground,
             )
@@ -171,7 +196,7 @@ private fun SignInScreen(session: SessionViewModel, openBrowser: (String) -> Boo
                 enabled = !busy,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("sign_in_anonymous"),
             ) {
-                Text(stringResource(R.string.continue_without_account), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.account_anonymous), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         Box(Modifier.fillMaxWidth().heightIn(min = 24.dp), contentAlignment = Alignment.Center) {
@@ -181,7 +206,7 @@ private fun SignInScreen(session: SessionViewModel, openBrowser: (String) -> Boo
 }
 
 @Composable
-private fun SignedInScreen(session: SessionViewModel, userId: String) {
+fun SignedInScreen(session: SessionViewModel, userId: String, openCities: () -> Unit) {
     val live by session.liveAccount.collectAsStateWithLifecycle()
     val connection by session.connection.collectAsStateWithLifecycle()
     val busy by session.busy.collectAsStateWithLifecycle()
@@ -217,14 +242,20 @@ private fun SignedInScreen(session: SessionViewModel, userId: String) {
                 "connection",
             )
         }
-        ProSection()
+        ProSection(activityPro())
         Spacer(Modifier.weight(1f))
+        Button(
+            onClick = openCities,
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("open_cities"),
+        ) { Text(stringResource(R.string.city_cities), style = MaterialTheme.typography.titleMedium) }
+        Spacer(Modifier.padding(5.dp))
         OutlinedButton(
             onClick = session::signOut,
             enabled = !busy,
             shape = RoundedCornerShape(12.dp),
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("sign_out"),
-        ) { Text(stringResource(R.string.sign_out), color = MaterialTheme.colorScheme.onBackground) }
+        ) { Text(stringResource(R.string.account_signOut), color = MaterialTheme.colorScheme.onBackground) }
     }
 }
 

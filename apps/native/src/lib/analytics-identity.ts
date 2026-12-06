@@ -3,52 +3,9 @@ import { useConvexAuth } from "convex/react";
 import { analytics } from "@/lib/analytics";
 import { useCurrentUser } from "@/lib/current-user";
 import { queryClient } from "@/lib/query-client";
-import {
-  clearRecentSavesWidget,
-  hasRecentSavesWidget,
-  retryPendingWidgetClear,
-} from "@/lib/widget-sync";
-import { widgetClearErrorEvent } from "@/lib/widget-clear-error";
-import { AppState } from "react-native";
-
-function useWidgetCleanup(isAuthenticated: boolean, isLoading: boolean) {
-  useEffect(() => {
-    if (isLoading || !hasRecentSavesWidget()) return;
-    let active = true;
-    let pending = false;
-    let completed = false;
-    const clear = async (beginBoundary = false) => {
-      if (!active || pending || (completed && !isAuthenticated)) return;
-      pending = true;
-      try {
-        const cleared = await (beginBoundary
-          ? clearRecentSavesWidget()
-          : retryPendingWidgetClear());
-        if (!active) return;
-        completed = true;
-        if (cleared && !isAuthenticated) analytics.capture("widget_cleared");
-      } catch (error) {
-        if (!active) return;
-        const event = widgetClearErrorEvent(error);
-        analytics.captureError(event, new Error(event));
-      } finally {
-        pending = false;
-      }
-    };
-    void clear(!isAuthenticated);
-    const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "active") void clear();
-    });
-    return () => {
-      active = false;
-      subscription.remove();
-    };
-  }, [isAuthenticated, isLoading]);
-}
 
 export function useAnalyticsIdentity(): null {
   const { isAuthenticated, isLoading } = useConvexAuth();
-  useWidgetCleanup(isAuthenticated, isLoading);
   const { data: user, isFetching } = useCurrentUser();
   const identifiedUserId = useRef<string | undefined>(undefined);
   const clearedUnauthenticatedUserCache = useRef(false);

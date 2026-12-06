@@ -22,14 +22,18 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.shelvr.kit.pro.PhotoUploadFailure
 import app.shelvr.kit.pro.ProGate
 import app.shelvr.kit.pro.SaveFailure
+import app.shelvr.kit.saving.SaveRefused
 import app.shelvr.save.R
 import dev.convex.android.ConvexError
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -37,6 +41,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 fun Throwable.saveFailure(): SaveFailure = when (this) {
     is PhotoUploadFailure -> failure
     is ConvexError -> SaveFailure.fromConvexErrorData(data)
+    is SaveRefused -> SaveFailure.fromCode(code)
     else -> SaveFailure.OTHER
 }
 
@@ -46,6 +51,7 @@ fun rememberProGate(placement: String = "pro_gate"): ProGate {
     return remember(placement) { ProGate(placement, scope, Pro.funnel, Pro::capture) { it.saveFailure() } }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun ProGateHost(gate: ProGate, pro: ProViewModel) {
     val offered by gate.offered.collectAsStateWithLifecycle()
@@ -56,8 +62,9 @@ fun ProGateHost(gate: ProGate, pro: ProViewModel) {
     if (failed) {
         AlertDialog(
             onDismissRequest = gate::acknowledgeFailure,
-            confirmButton = { TextButton(onClick = gate::acknowledgeFailure) { Text(stringResource(R.string.billing_common_close)) } },
-            title = { Text(stringResource(R.string.billing_errors_try_again)) },
+            modifier = Modifier.semantics { testTagsAsResourceId = true },
+            confirmButton = { TextButton(onClick = gate::acknowledgeFailure) { Text(stringResource(R.string.common_close)) } },
+            title = { Text(stringResource(R.string.errors_tryAgain)) },
         )
     }
 }
@@ -72,8 +79,8 @@ fun ProActionGate(placement: String, pro: ProViewModel) {
             gate.askToPurchase()
         }
     }
-    GateMessage(stringResource(R.string.billing_pro_unlock_shelvr), null, "pro_action_gate") {
-        Button(onClick = { gate.askToPurchase() }) { Text(stringResource(R.string.billing_plan_gate_see_plans)) }
+    GateMessage(stringResource(R.string.pro_unlockShelvr), null, "pro_action_gate") {
+        Button(onClick = { gate.askToPurchase() }) { Text(stringResource(R.string.planGate_seePlans)) }
     }
     ProGateHost(gate, pro)
 }
@@ -81,13 +88,13 @@ fun ProActionGate(placement: String, pro: ProViewModel) {
 @Composable
 fun PlanGate(pro: ProViewModel, extra: @Composable () -> Unit = {}) {
     var sheet by remember { mutableStateOf<BillingDestination?>(null) }
-    GateMessage(stringResource(R.string.billing_plan_gate_title), stringResource(R.string.billing_plan_gate_body), "plan_gate") {
+    GateMessage(stringResource(R.string.planGate_title), stringResource(R.string.planGate_body), "plan_gate") {
         Button(
             onClick = { sheet = BillingDestination.PAYWALL },
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("plan_gate_see_plans"),
-        ) { Text(stringResource(R.string.billing_plan_gate_see_plans)) }
+        ) { Text(stringResource(R.string.planGate_seePlans)) }
         TextButton(onClick = { sheet = BillingDestination.RESTORE }, modifier = Modifier.testTag("plan_gate_restore")) {
-            Text(stringResource(R.string.billing_pro_restore))
+            Text(stringResource(R.string.pro_restore))
         }
         extra()
     }

@@ -26,9 +26,31 @@ dependencies {
 sourceSets {
     test {
         resources.srcDir(rootProject.file("../ios/TestData"))
+        resources.srcDir(rootProject.file("../ios/ShelvrKit/Tests/ShelvrKitTests/Fixtures"))
     }
 }
 
 animalsniffer {
     sourceSets = listOf(project.sourceSets.main.get())
+}
+
+val locales = rootProject.file("../native/src/locales")
+val appResources = rootProject.file("app/src/main/res")
+val analyticsEvents = rootProject.file("../native/src/lib/analytics.ts")
+
+tasks.register<JavaExec>("generateStringResources") {
+    group = "build"
+    description = "Writes the app's string resources from apps/native/src/locales."
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass.set("app.shelvr.kit.platform.copy.StringResources")
+    args(locales.path, appResources.path)
+}
+
+tasks.test {
+    systemProperty("shelvr.locales", locales.path)
+    systemProperty("shelvr.appResources", appResources.path)
+    systemProperty("shelvr.analytics", analyticsEvents.path)
+    inputs.dir(locales).withPropertyName("locales").withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir(appResources).withPropertyName("appResources").withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.file(analyticsEvents).withPropertyName("analytics").withPathSensitivity(PathSensitivity.RELATIVE)
 }

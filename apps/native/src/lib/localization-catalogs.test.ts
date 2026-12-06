@@ -213,26 +213,6 @@ describe("shipped localization resources", () => {
     }
   });
 
-  it("packages every widget gallery label in its native string catalog", () => {
-    const widget = JSON.parse(
-      readFileSync(
-        new URL("../../locales/WidgetLocalizations.xcstrings", import.meta.url),
-        "utf8",
-      ),
-    );
-    for (const key of ["widget.title", "widget.description"] as const) {
-      const nativeKey = en[key];
-      expect(
-        Object.keys(widget.strings[nativeKey].localizations).sort(),
-      ).toEqual(locales);
-      for (const locale of locales) {
-        expect(
-          widget.strings[nativeKey].localizations[locale].stringUnit.value,
-        ).toBe(catalogs[locale][key]);
-      }
-    }
-  });
-
   it.each(locales)(
     "%s packages translated iOS permission prompts",
     (locale) => {

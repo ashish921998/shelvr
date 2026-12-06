@@ -18,26 +18,3 @@ data class PlanAccess(
     val locked: Boolean get() = !loading && !pro && allowance == null
     val restrictsPersonalAccess: Boolean get() = loading || locked
 }
-
-object PlanRoutes {
-    fun listId(query: List<Pair<String, String?>>): String? =
-        query.firstOrNull { it.first == "listId" }?.second?.takeIf { it.isNotEmpty() }
-
-    fun proPlacement(path: List<String>, query: List<Pair<String, String?>>): String? = when {
-        path == listOf("edit-save-places") -> "edit_places"
-        path == listOf("date-plan") && listId(query) == null -> "make_plan"
-        path == listOf("new-trip") && listId(query) == null -> "plan_trip"
-        else -> null
-    }
-
-    fun allowedWithoutPersonalAccess(path: List<String>, query: List<Pair<String, String?>>): Boolean =
-        when (path.firstOrNull()) {
-            "add-trip-stop", "shared-trip-links", "profile", "settings", "paywall", "list-invite", "passport-invite",
-            "shared-lists", "shared-list", "collections", "trip-plan" -> true
-            "date-plan", "go-out", "new-trip", "add-list-place" -> listId(query) != null
-            else -> false
-        }
-
-    fun needsLoadedPlan(path: List<String>, query: List<Pair<String, String?>>): Boolean =
-        !allowedWithoutPersonalAccess(path, query)
-}

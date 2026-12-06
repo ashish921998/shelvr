@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="channel_weekly_shelf">주간 책장</string>
+    <string name="channel_save_reminders">저장 항목 리마인더</string>
+    <string name="channel_plan_votes">플랜 투표</string>
+    <string name="channel_trial_reminder">체험 알림</string>
+    <string name="channel_fallback">기타</string>
+</resources>

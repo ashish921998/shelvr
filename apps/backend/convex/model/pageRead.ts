@@ -3,6 +3,7 @@
 import type { Id } from "../_generated/dataModel";
 import {
   isGoogleMapsUrl,
+  isYouTubeShort,
   linkSource,
   shortFormSource,
   type LinkSource,
@@ -94,7 +95,16 @@ type PageReadOk = {
   shortForm?: ShortFormSource;
 };
 
-export type ShortFormSource = NonNullable<ReturnType<typeof shortFormSource>>;
+export type ShortFormSource =
+  | NonNullable<ReturnType<typeof shortFormSource>>
+  | { site: "YouTube"; video: boolean };
+
+function readerShortForm(url: string): ShortFormSource | undefined {
+  return (
+    shortFormSource(url) ??
+    (isYouTubeShort(url) ? { site: "YouTube", video: true } : undefined)
+  );
+}
 
 export type LinkRead = PageReadOk | { status: "unreadable" };
 
@@ -178,7 +188,7 @@ export async function readPage(
         ? await SOURCE_READERS[source](url, options)
         : await readUnsourced(url),
     );
-    const urlShortForm = shortFormSource(url);
+    const urlShortForm = readerShortForm(url);
     const shortForm = urlShortForm && {
       ...urlShortForm,
       video: urlShortForm.video || page.video === true,

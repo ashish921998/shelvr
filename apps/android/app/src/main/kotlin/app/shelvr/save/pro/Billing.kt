@@ -12,6 +12,8 @@ import app.shelvr.kit.pro.TrialPeriod
 import app.shelvr.kit.pro.TrialUnit
 import app.shelvr.save.BuildConfig
 import app.shelvr.save.R
+import app.shelvr.save.platform.Analytics
+import app.shelvr.save.platform.copy
 import com.revenuecat.purchases.CustomerInfo
 import com.revenuecat.purchases.Offering
 import com.revenuecat.purchases.Purchases
@@ -29,17 +31,10 @@ import java.util.Locale
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-fun interface ProEvents {
-    fun capture(event: String, properties: Map<String, Any>)
-}
-
 object Pro {
     val funnel = PaywallFunnel()
 
-    @Volatile
-    var events: ProEvents = ProEvents { _, _ -> }
-
-    fun capture(event: String, properties: Map<String, Any> = emptyMap()) = events.capture(event, properties)
+    fun capture(event: String, properties: Map<String, Any> = emptyMap()) = Analytics.capture(event, properties)
 
     fun captureAll(events: List<Pair<String, Map<String, Any>>>) = events.forEach { (event, properties) -> capture(event, properties) }
 }
@@ -113,7 +108,7 @@ class PaywallOffer(
             ) { annual ->
                 val currency = annual.currencyCode ?: return@build null
                 val zero = NumberFormat.getCurrencyInstance(locale).apply { this.currency = Currency.getInstance(currency) }.format(0)
-                context.getString(R.string.billing_paywall_trial_offer, zero, annual.formattedPrice)
+                context.copy(R.string.paywall_trialOffer, "zero" to zero, "price" to annual.formattedPrice)
             }
             return PaywallOffer(current, variables, trialEligible)
         }

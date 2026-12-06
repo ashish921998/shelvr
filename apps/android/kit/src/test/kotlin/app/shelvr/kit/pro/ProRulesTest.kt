@@ -11,49 +11,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ProRulesTest {
-    private fun parse(link: String): Pair<List<String>, List<Pair<String, String?>>> {
-        val (path, query) = link.split("?", limit = 2).let { it[0] to it.getOrNull(1) }
-        val pairs = query?.split("&")?.map { part -> part.split("=", limit = 2).let { it[0] to it.getOrNull(1) } } ?: emptyList()
-        return path.trim('/').split("/").filter { it.isNotEmpty() } to pairs
-    }
-
-    @Test
-    fun onlyPersonalPlanningAndPlaceEditingNeedProOnEntry() {
-        for (link in listOf("/date-plan", "/date-plan?city=Lisbon", "/new-trip", "/new-trip?mode=generate", "/edit-save-places?itemId=a")) {
-            val (path, query) = parse(link)
-            assertTrue(link, PlanRoutes.proPlacement(path, query) != null)
-        }
-        for (link in listOf("/go-out?city=Lisbon", "/date-plan?listId=a&city=Lisbon", "/new-trip?listId=a", "/trip-plan/a", "/item/a")) {
-            val (path, query) = parse(link)
-            assertNull(link, PlanRoutes.proPlacement(path, query))
-        }
-    }
-
-    @Test
-    fun lapsedMembersCanReachOnlySharedPlanningAndAccountRoutes() {
-        for (link in listOf("/saves", "/item/a", "/date-plan?city=Lisbon", "/new-trip?listId=", "/date-plan?listId&listId=a", "/add")) {
-            val (path, query) = parse(link)
-            assertFalse(link, PlanRoutes.allowedWithoutPersonalAccess(path, query))
-        }
-        for (link in listOf("/settings", "/list-invite/t", "/shared-trip-links", "/collections", "/date-plan?listId=a&city=Lisbon", "/add-trip-stop?tripId=a&day=1")) {
-            val (path, query) = parse(link)
-            assertTrue(link, PlanRoutes.allowedWithoutPersonalAccess(path, query))
-        }
-    }
-
-    @Test
-    fun planReadsGatePersonalRoutesWhileSharedAccessRemainsAvailable() {
-        for (link in listOf("/settings", "/profile", "/paywall", "/collections", "/shared-list/a", "/list-invite/t", "/passport-invite/t",
-            "/shared-trip-links", "/date-plan?listId=a", "/trip-plan/a", "/add-trip-stop?tripId=a")) {
-            val (path, query) = parse(link)
-            assertFalse(link, PlanRoutes.needsLoadedPlan(path, query))
-        }
-        for (link in listOf("/saves", "/item/a", "/new-trip", "/date-plan?listId&listId=a", "/add-list-place?listId=")) {
-            val (path, query) = parse(link)
-            assertTrue(link, PlanRoutes.needsLoadedPlan(path, query))
-        }
-    }
-
     @Test
     fun entitlementMatchesTheServerRule() {
         val now = 1_000_000L

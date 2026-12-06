@@ -6,6 +6,7 @@ import app.shelvr.kit.auth.AuthTokens
 import app.shelvr.kit.auth.OAuthFlow
 import app.shelvr.kit.auth.OAuthOutcome
 import app.shelvr.kit.auth.SignInCredential
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -52,9 +53,14 @@ class Backend(
     private val transitions = Mutex()
     private var signingIn = false
     private var signingOut: Any? = null
+    private val localSignOutListeners = CopyOnWriteArrayList<(String?) -> Unit>()
     private var reconnecting: Job? = null
 
     val state: StateFlow<State> = _state.asStateFlow()
+
+    fun onLocalSignOut(listener: (departing: String?) -> Unit) {
+        localSignOutListeners += listener
+    }
 
     init {
         scope.launch(confined) {
@@ -120,7 +126,12 @@ class Backend(
         signingOut = attempt
         reconnecting?.cancel()
         try {
-            session.signOut { withContext(confined + NonCancellable) { transitions.withLock { disconnect() } } }
+            session.signOut { departing ->
+                withContext(confined + NonCancellable) {
+                    localSignOutListeners.forEach { runCatching { it(departing) } }
+                    transitions.withLock { disconnect() }
+                }
+            }
         } finally {
             if (signingOut === attempt) signingOut = null
         }

@@ -31,10 +31,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -142,16 +145,17 @@ class ConvexPhotoSaveBackend(private val client: ConvexClientWithAuth<String>) :
 }
 
 fun SaveFailure.photoMessage(): Int = when (this) {
-    SaveFailure.PRO_REQUIRED -> R.string.billing_free_plan_photos_need_pro
-    SaveFailure.PHOTO_LIMIT -> R.string.billing_errors_photo_limit
-    SaveFailure.PHOTO_TOO_LARGE -> R.string.billing_errors_photo_too_large
-    SaveFailure.PHOTO_EMPTY -> R.string.billing_errors_photo_empty
-    SaveFailure.OTHER -> R.string.billing_errors_save_photo
+    SaveFailure.PRO_REQUIRED -> R.string.freePlan_photosNeedPro
+    SaveFailure.PHOTO_LIMIT -> R.string.errors_photoLimit
+    SaveFailure.PHOTO_TOO_LARGE -> R.string.errors_photoTooLarge
+    SaveFailure.PHOTO_EMPTY -> R.string.errors_photoEmpty
+    SaveFailure.OTHER -> R.string.errors_savePhoto
 }
 
 private fun readPhoto(context: Context, uri: Uri): ByteArray =
     context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: throw IOException("photo unavailable")
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun PhotoSaveScreen(pro: ProViewModel, onDone: () -> Unit) {
     val context = LocalContext.current
@@ -210,21 +214,21 @@ fun PhotoSaveScreen(pro: ProViewModel, onDone: () -> Unit) {
     }
 
     Dialog(onDismissRequest = onDone, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        Surface(Modifier.fillMaxSize().testTag("photo_save"), color = MaterialTheme.colorScheme.background) {
+        Surface(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }.testTag("photo_save"), color = MaterialTheme.colorScheme.background) {
             Column(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp)) {
                 Row {
-                    TextButton(onClick = { request?.cancel(); onDone() }) { Text(stringResource(R.string.billing_common_close)) }
+                    TextButton(onClick = { request?.cancel(); onDone() }) { Text(stringResource(R.string.common_close)) }
                     Spacer(Modifier.weight(1f))
                     TextButton(onClick = ::save, enabled = selection != null && request == null, modifier = Modifier.testTag("photo_save_button")) {
-                        Text(stringResource(R.string.billing_common_save))
+                        Text(stringResource(R.string.common_save))
                     }
                 }
-                Text(stringResource(R.string.billing_item_photo), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(vertical = 16.dp))
+                Text(stringResource(R.string.item_photo), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(vertical = 16.dp))
                 OutlinedButton(
                     onClick = { picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) },
                     enabled = request == null,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("photo_pick"),
-                ) { Text((if (selection == null) "" else "✓ ") + stringResource(R.string.billing_item_photo)) }
+                ) { Text((if (selection == null) "" else "✓ ") + stringResource(R.string.item_photo)) }
                 if (request != null) {
                     Spacer(Modifier.padding(12.dp))
                     CircularProgressIndicator()
@@ -233,8 +237,8 @@ fun PhotoSaveScreen(pro: ProViewModel, onDone: () -> Unit) {
                     Spacer(Modifier.padding(12.dp))
                     Text(stringResource(current.photoMessage()), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("photo_failure"))
                     if (current == SaveFailure.PRO_REQUIRED) {
-                        Text(stringResource(R.string.billing_free_plan_photos_body), style = MaterialTheme.typography.bodyMedium)
-                        Button(onClick = ::offerPlans) { Text(stringResource(R.string.billing_free_plan_see_plans)) }
+                        Text(stringResource(R.string.freePlan_photosBody), style = MaterialTheme.typography.bodyMedium)
+                        Button(onClick = ::offerPlans) { Text(stringResource(R.string.freePlan_seePlans)) }
                     }
                 }
             }

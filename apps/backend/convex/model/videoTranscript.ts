@@ -9,7 +9,7 @@ const MAX_RESPONSE_CHARS = 512 * 1024;
 
 export const MAX_TRANSCRIPT_CHARS = 6000;
 
-export type TranscriptSite = "TikTok" | "Instagram";
+export type TranscriptSite = "TikTok" | "Instagram" | "YouTube";
 
 export type TranscriptResult =
   | { status: "ok"; text: string }
@@ -27,18 +27,6 @@ export function transcriptToken(): string | undefined {
     : undefined;
 }
 
-function transcriptEndpoint(site: TranscriptSite, url: string) {
-  return site === "TikTok"
-    ? {
-        path: "scrapecreators.x.v1-tiktok-video-transcript",
-        params: new URLSearchParams({ url, language: "en" }),
-      }
-    : {
-        path: "scrapecreators.x.v2-instagram-media-transcript",
-        params: new URLSearchParams({ url, cache_max_age: "7d" }),
-      };
-}
-
 const tikTokSchema = z.object({
   transcript: z.string().nullish(),
 });
@@ -46,6 +34,17 @@ const tikTokSchema = z.object({
 const instagramSchema = z.object({
   transcripts: z.array(z.object({ text: z.string().nullish() })).nullish(),
 });
+
+const youTubeSchema = z.object({
+  transcript: z.array(z.object({ text: z.string().nullish() })).nullish(),
+});
+
+function joinParts(parts: { text?: string | null }[] | null | undefined) {
+  return (parts ?? [])
+    .map((part) => part.text?.trim() ?? "")
+    .filter((text) => text !== "")
+    .join(" ");
+}
 
 export function vttToText(vtt: string): string {
   const raw = vtt.split(/\r?\n/).map((line) => line.trim());
@@ -84,19 +83,39 @@ function providerError(payload: unknown): string | undefined {
     : undefined;
 }
 
-function transcriptText(site: TranscriptSite, payload: unknown): string {
-  if (site === "TikTok") {
-    const parsed = tikTokSchema.safeParse(payload);
-    return parsed.success ? vttToText(parsed.data.transcript ?? "") : "";
+const SITES: Record<
+  TranscriptSite,
+  {
+    path: string;
+    params: (url: string) => URLSearchParams;
+    text: (payload: unknown) => string;
   }
-  const parsed = instagramSchema.safeParse(payload);
-  return parsed.success
-    ? (parsed.data.transcripts ?? [])
-        .map((part) => part.text?.trim() ?? "")
-        .filter((text) => text !== "")
-        .join(" ")
-    : "";
-}
+> = {
+  TikTok: {
+    path: "scrapecreators.x.v1-tiktok-video-transcript",
+    params: (url) => new URLSearchParams({ url, language: "en" }),
+    text: (payload) => {
+      const parsed = tikTokSchema.safeParse(payload);
+      return parsed.success ? vttToText(parsed.data.transcript ?? "") : "";
+    },
+  },
+  Instagram: {
+    path: "scrapecreators.x.v2-instagram-media-transcript",
+    params: (url) => new URLSearchParams({ url, cache_max_age: "7d" }),
+    text: (payload) => {
+      const parsed = instagramSchema.safeParse(payload);
+      return parsed.success ? joinParts(parsed.data.transcripts) : "";
+    },
+  },
+  YouTube: {
+    path: "scrapecreators.x.v1-youtube-video-transcript",
+    params: (url) => new URLSearchParams({ url, cache_max_age: "7d" }),
+    text: (payload) => {
+      const parsed = youTubeSchema.safeParse(payload);
+      return parsed.success ? joinParts(parsed.data.transcript) : "";
+    },
+  },
+};
 
 export async function callTreg(
   path: string,
@@ -152,14 +171,11 @@ export async function fetchVideoTranscript(
   url: string,
   token: string,
 ): Promise<TranscriptResult> {
-  const { path, params } = transcriptEndpoint(site, url);
-  const reply = await callTreg(path, params, token);
+  const { path, params, text: decode } = SITES[site];
+  const reply = await callTreg(path, params(url), token);
   if (reply.status !== "ok") {
     return reply;
   }
-  const text = transcriptText(site, reply.payload).slice(
-    0,
-    MAX_TRANSCRIPT_CHARS,
-  );
+  const text = decode(reply.payload).slice(0, MAX_TRANSCRIPT_CHARS);
   return text === "" ? { status: "none" } : { status: "ok", text };
 }

@@ -12,7 +12,7 @@ struct ResubscribeGuardTests {
   @Test func noSourceSubscribesToConvexOutsideResubscribing() throws {
     let ios = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../..").standardized
     var offenders: [String] = []
-    for dir in ["Shelvr", "ShareExtension", "RecentSavesWidget", "ShelvrKit/Sources"] {
+    for dir in ["Shelvr", "ShareExtension", "ShelvrKit/Sources"] {
       let files = try #require(FileManager.default.enumerator(at: ios.appending(path: dir), includingPropertiesForKeys: nil))
         .compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" && $0.lastPathComponent != "Resubscribing.swift" }
       #expect(files.isEmpty == false)

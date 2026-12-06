@@ -1,8 +1,12 @@
 package app.shelvr.save.pro
 
 import android.app.Application
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivity
+import androidx.compose.runtime.Composable
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
 import app.shelvr.kit.Backend
 import app.shelvr.kit.pro.FreeSaves
 import app.shelvr.kit.pro.PlanAccess
@@ -37,6 +41,9 @@ data class EntitlementRow(val status: String, val expiresAt: Double? = null) {
 data class FreeSavesRow(val open: Boolean, val limit: Double, val left: Double) {
     val allowance: FreeSaves get() = FreeSaves(open, limit.toInt(), left.toInt())
 }
+
+@Composable
+fun activityPro(): ProViewModel = viewModel(LocalActivity.current as ComponentActivity)
 
 data class ProAccount(val userId: String, val session: Long)
 

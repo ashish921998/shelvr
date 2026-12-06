@@ -1,0 +1,1489 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated from apps/native/src/locales/ko.json by ./gradlew :kit:generateStringResources. Do not edit. -->
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="copy_locale">ko</string>
+    <string name="tripShare_manage" formatted="false">공유 중인 여행 링크</string>
+    <string name="tripShare_more" formatted="false">여행 링크 더 보기</string>
+    <string name="tripPlanner_stopActions" formatted="false">%{name} 옵션</string>
+    <string name="tripPlanner_removeFromDay" formatted="false">이 날짜에서 제거</string>
+    <string name="tripPlanner_stopDetails" formatted="false">장소 세부 정보</string>
+    <string name="tripPlanner_stopTime" formatted="false">시간(선택)</string>
+    <string name="tripPlanner_stopTimeExample" formatted="false">예: 18:30</string>
+    <string name="tripPlanner_stopTimeInvalid" formatted="false">18:30처럼 24시간 형식으로 입력하세요.</string>
+    <string name="tripPlanner_stopNote" formatted="false">메모(선택)</string>
+    <string name="tripPlanner_stopNoteExample" formatted="false">예약이나 알림 추가</string>
+    <string name="tripShare_title" formatted="false">여행 공유</string>
+    <string name="tripShare_create" formatted="false">링크가 있는 사람은 일정에 포함된 장소, 시간, 메모를 볼 수 있습니다. 언제든 링크를 취소할 수 있습니다.</string>
+    <string name="tripShare_active" formatted="false">읽기 전용 링크가 활성화되어 있습니다. 일정에 포함된 장소, 시간, 메모가 표시됩니다.</string>
+    <string name="tripShare_revoke" formatted="false">링크 취소</string>
+    <string name="tripShare_revokeBody" formatted="false">이 링크를 사용하는 사람은 여행을 볼 수 없게 됩니다.</string>
+    <string name="datePlan_pickFirst" formatted="false">첫 번째 장소 고르기</string>
+    <string name="datePlan_firstStop" formatted="false">첫 번째 장소</string>
+    <string name="datePlan_tryAnotherFirst" formatted="false">다른 첫 장소를 골라 보세요</string>
+    <string name="datePlan_firstUnavailable" formatted="false">저장한 다른 장소를 고르거나 가까운 장소를 더 저장하세요.</string>
+    <string name="tripPlanner_moveStop" formatted="false">%{name} 이동</string>
+    <string name="goOut_dateDetail" formatted="false">가까운 장소 두 곳</string>
+    <string name="goOut_tripDetail" formatted="false">하루 단위 여행 일정</string>
+    <string name="goOut_quickPick" formatted="false">장소 고르기</string>
+    <string name="goOut_quickPickBody" formatted="false">저장한 장소 중 무작위로 한 곳</string>
+    <string name="goOut_question" formatted="false">어디로 갈까요?</string>
+    <string name="goOut_any" formatted="false">전체</string>
+    <string name="goOut_roll" formatted="false">주사위 굴리기</string>
+    <string name="goOut_rollAgain" formatted="false">다시 굴리기</string>
+    <string name="goOut_yourPick" formatted="false">선택된 장소</string>
+    <string name="errors_unexpectedTitle" formatted="false">문제가 발생했어요</string>
+    <string name="errors_unexpectedBody" formatted="false">Shelvr에 예상치 못한 오류가 발생했어요. 저장한 항목은 Shelvr 서버에 보관되어 있어요.</string>
+    <string name="common_tryAgain" formatted="false">다시 시도</string>
+    <string name="item_reading" formatted="false">Shelvr가 읽고 있어요…</string>
+    <string name="common_hide" formatted="false">숨기기</string>
+    <string name="common_show" formatted="false">보기</string>
+    <string name="item_tags" formatted="false">태그</string>
+    <string name="item_similar" formatted="false">비슷한 항목 더 보기</string>
+    <string name="item_continueOnX" formatted="false">X에서 계속 읽기</string>
+    <string name="spaces_addItem" formatted="false">공간에 추가</string>
+    <string name="spaces_dismissSuggestion" formatted="false">추천 무시</string>
+    <string name="common_share" formatted="false">공유</string>
+    <string name="spaces_changeMembership" formatted="false">공간 변경</string>
+    <string name="spaces_removeFromSpace" formatted="false">이 공간에서 빼기</string>
+    <string name="common_delete" formatted="false">삭제</string>
+    <string name="item_actions" formatted="false">저장 항목 작업</string>
+    <string name="item_deleteTitle" formatted="false">이 항목을 삭제할까요?</string>
+    <string name="item_deleteBody" formatted="false">Shelvr와 모든 공간에서 삭제돼요. 되돌릴 수 없어요.</string>
+    <string name="item_deleteEverywhere" formatted="false">모든 곳에서 삭제</string>
+    <string name="common_cancel" formatted="false">취소</string>
+    <string name="errors_photoUnavailable" formatted="false">이 사진은 사용할 수 없거나 비어 있어요. 다시 저장해 주세요.</string>
+    <string name="item_stillWorking" formatted="false">아직 처리 중이에요</string>
+    <string name="item_retryLater" formatted="false">몇 분만 더 기다려 주세요. 끝나지 않으면 다시 시도하는 옵션이 나타나요.</string>
+    <string name="errors_retryTitle" formatted="false">다시 시도하지 못했어요</string>
+    <string name="errors_retrySoon" formatted="false">잠시 후 다시 시도해 주세요.</string>
+    <string name="item_savedPhoto" formatted="false">저장한 사진</string>
+    <string name="item_untitled" formatted="false">제목 없음</string>
+    <string name="pro_viewPlans" formatted="false">Pro 요금제 보기</string>
+    <string name="errors_productPhoto" formatted="false">이 사진은 상품 검색에 사용할 수 없어요. 더 작은 유효한 사본을 저장해 주세요.</string>
+    <string name="products_finding" formatted="false">링크 찾는 중…</string>
+    <string name="products_shop" formatted="false">쇼핑</string>
+    <string name="products_retry" formatted="false">링크 찾기 — 다시 시도</string>
+    <string name="products_noMatches" formatted="false">일치 항목 없음 — 다시 검색</string>
+    <string name="item_untitledItem" formatted="false">제목 없는 항목</string>
+    <string name="notifications_weeklyShelf" formatted="false">주간 책장</string>
+    <string name="notifications_trialChannel" formatted="false">체험 알림</string>
+    <plurals name="notifications_trialEndingTitle" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">무료 체험이 %{formattedCount}일 후에 끝나요</item>
+    </plurals>
+    <string name="notifications_trialEndingBody" formatted="false">Shelvr Pro를 계속 사용하거나, 갱신 전에 프로필에서 언제든 해지할 수 있어요.</string>
+    <string name="notifications_trialLastDayTitle" formatted="false">무료 체험이 내일 끝나요</string>
+    <string name="notifications_trialLastDayBody" formatted="false">해지하지 않았다면 그때 Shelvr Pro가 갱신돼요. 프로필에서 관리할 수 있어요.</string>
+    <string name="notifications_trialPrimerTitle" formatted="false">결제 전에 미리 알려 드릴까요?</string>
+    <string name="notifications_trialPrimerBody" formatted="false">체험이 끝나기 2일 전에 알려 드려서 모르는 사이에 갱신되는 일이 없어요. 언제든 프로필에서 취소할 수 있어요.</string>
+    <string name="notifications_trialPrimerAllow" formatted="false">알림 받기</string>
+    <string name="notifications_trialPrimerWhen" formatted="false">5일 후</string>
+    <string name="notifications_trialFirstDayTitle" formatted="false">간직하고 싶은 걸 봤나요?</string>
+    <string name="notifications_trialFirstDayBody" formatted="false">어떤 앱에서든 Shelvr로 공유하거나 여기에 링크를 붙여넣으세요. 제목과 태그가 붙어 책장에 담겨요.</string>
+    <string name="notifications_trialThirdDayTitle" formatted="false">책장이 기다리고 있어요</string>
+    <string name="notifications_trialThirdDayBody" formatted="false">Shelvr를 열어 이번 주에 저장한 항목을 확인하거나 새로 추가해 보세요.</string>
+    <string name="errors_searchTitle" formatted="false">검색하지 못했어요</string>
+    <string name="loading_app" formatted="false">Shelvr 여는 중</string>
+    <string name="digest_backHome" formatted="false">홈으로 돌아가기</string>
+    <string name="common_save" formatted="false">저장</string>
+    <string name="errors_saveTitle" formatted="false">저장하지 못했어요</string>
+    <string name="errors_tryAgain" formatted="false">문제가 발생했어요. 다시 시도해 주세요.</string>
+    <string name="errors_notALink" formatted="false">링크가 아니에요. 확인한 뒤 다시 시도해 주세요.</string>
+    <string name="errors_batchSaveTitle" formatted="false">모든 이미지를 저장하지 못했어요</string>
+    <string name="capture_retryFailed" formatted="false">다시 시도 실패</string>
+    <string name="common_done" formatted="false">완료</string>
+    <string name="common_seeAll" formatted="false">모두 보기</string>
+    <string name="errors_batchUpload" formatted="false">이미지 업로드에 실패했어요. 다시 시도해 주세요.</string>
+    <string name="capture_articleTitle" formatted="false">링크 저장</string>
+    <string name="common_back" formatted="false">뒤로</string>
+    <string name="capture_linkPlaceholder" formatted="false">링크를 붙여넣거나 입력하세요…</string>
+    <string name="capture_linkHint" formatted="false">장소가 나오는 릴스, TikTok, 페이지. Shelvr가 도시별로 정리해요.</string>
+    <string name="capture_linkSaved" formatted="false">링크를 저장했어요. 장소를 찾는 중…</string>
+    <string name="capture_viewSave" formatted="false">저장한 항목 보기</string>
+    <string name="item_note" formatted="false">메모</string>
+    <string name="item_article" formatted="false">링크</string>
+    <string name="errors_upload" formatted="false">업로드에 실패했어요. 다시 시도해 주세요.</string>
+    <string name="errors_captureTitle" formatted="false">촬영 실패</string>
+    <string name="common_retry" formatted="false">재시도</string>
+    <string name="errors_savePhoto" formatted="false">사진을 저장하지 못했어요. 다시 시도해 주세요.</string>
+    <string name="errors_takePhoto" formatted="false">사진을 찍지 못했어요. 다시 시도해 주세요.</string>
+    <string name="spaces_changeFailed" formatted="false">공간을 변경하지 못했어요</string>
+    <string name="spaces_changeFailedBody" formatted="false">이전 선택은 그대로 저장되어 있어요. 다시 시도해 주세요.</string>
+    <string name="navigation_spaces" formatted="false">공간</string>
+    <string name="spaces_membershipHelp" formatted="false">이 항목을 둘 곳을 선택하세요.</string>
+    <string name="spaces_dismissedHelp" formatted="false">제거한 항목은 직접 다시 추가하지 않는 한 해당 공간으로 돌아오지 않아요.</string>
+    <string name="spaces_addedPrefix" formatted="false">추가한 곳</string>
+    <string name="spaces_removedPrefix" formatted="false">제거한 곳</string>
+    <string name="spaces_undoChange" formatted="false">공간 변경 되돌리기</string>
+    <string name="common_undo" formatted="false">되돌리기</string>
+    <string name="common_unavailable" formatted="false">사용할 수 없음</string>
+    <string name="item_unavailable" formatted="false">이 저장 항목은 사용할 수 없어요.</string>
+    <string name="spaces_noneAvailable" formatted="false">아직 공간이 없어요. 공간 탭에서 만들어 보세요.</string>
+    <string name="loading_space" formatted="false">공간 여는 중</string>
+    <string name="spaces_unavailable" formatted="false">이 공간은 더 이상 사용할 수 없어요.</string>
+    <string name="spaces_saveFailed" formatted="false">공간을 저장하지 못했어요</string>
+    <string name="spaces_createFailed" formatted="false">공간을 만들지 못했어요</string>
+    <string name="spaces_editTitle" formatted="false">공간 편집</string>
+    <string name="spaces_newTitle" formatted="false">새 공간</string>
+    <string name="spaces_editorHelp" formatted="false">제목을 지으면 Shelvr가 어울리는 저장 항목을 추천해요. 남길 항목은 직접 선택하세요.</string>
+    <string name="spaces_titlePlaceholder" formatted="false">집 꾸미기 쇼핑 목록</string>
+    <string name="spaces_dynamic" formatted="false">자동 추천</string>
+    <string name="spaces_dynamicHelp" formatted="false">Shelvr가 어울리는 항목을 계속 추천해요</string>
+    <string name="spaces_autoFile" formatted="false">자동으로 추가</string>
+    <string name="spaces_autoFileHelp" formatted="false">어울리는 새 저장 항목이 바로 들어가요. 언제든 뺄 수 있어요.</string>
+    <string name="common_saveChanges" formatted="false">변경 사항 저장</string>
+    <string name="spaces_create" formatted="false">공간 만들기</string>
+    <string name="common_continue" formatted="false">계속</string>
+    <string name="pro_loadFailed" formatted="false">지금 구독 옵션을 불러오지 못했어요. 연결을 확인하고 다시 시도해 주세요. 이미 Pro를 구매했다면 요금제 화면이 뜬 뒤 복원하거나 프로필에서 요금제를 관리하세요.</string>
+    <string name="planGate_title" formatted="false">Shelvr를 열려면 플랜을 선택하세요</string>
+    <string name="planGate_body" formatted="false">저장한 항목은 그대로 남아 있어요.</string>
+    <string name="planGate_seePlans" formatted="false">플랜 보기</string>
+    <string name="paywall_trialOffer" formatted="false">%{zero}로 시작하고, 이후 %{price}/년.</string>
+    <string name="paywallGoal_travelHeadline" formatted="false">저장한 장소로 %{city} 여행을 계획하세요.</string>
+    <string name="paywallGoal_travelHeadlineNoCity" formatted="false">저장한 장소로 다음 여행을 계획하세요.</string>
+    <string name="paywallGoal_travelSubline" formatted="false">저장한 장소를 날짜별 여행 일정으로 만들어요.</string>
+    <string name="paywallGoal_travelPhotoTag" formatted="false">샘플 여행</string>
+    <string name="paywallGoal_travelAnswerOne" formatted="false">여행</string>
+    <string name="paywallGoal_travelAnswerTwo" formatted="false">%{city}</string>
+    <string name="paywallGoal_travelToday" formatted="false">저장한 %{city} 장소가 날짜별 일정이 됩니다.</string>
+    <string name="paywallGoal_travelTodayNoCity" formatted="false">저장한 장소가 날짜별 일정이 됩니다.</string>
+    <string name="paywallGoal_travelPlanTitle" formatted="false">저장 항목으로 %{city} 계획하기</string>
+    <string name="paywallGoal_travelPlanTitleNoCity" formatted="false">저장 항목으로 다음 여행 계획하기</string>
+    <string name="paywallGoal_travelBenefitTitle" formatted="false">저장한 장소로 여행 계획하기</string>
+    <string name="paywallGoal_travelBenefitBody" formatted="false">저장한 장소가 날짜별 일정이 됩니다.</string>
+    <string name="paywallGoal_foodHeadline" formatted="false">다음에 먹으러 갈 곳을 찾아보세요.</string>
+    <string name="paywallGoal_foodHeadlineNoCity" formatted="false">다음에 먹으러 갈 곳을 찾아보세요.</string>
+    <string name="paywallGoal_foodSubline" formatted="false">저장한 식당을 하나의 지도에서 보세요.</string>
+    <string name="paywallGoal_foodPhotoTag" formatted="false">예시 장소</string>
+    <string name="paywallGoal_foodAnswerOne" formatted="false">식사할 곳</string>
+    <string name="paywallGoal_foodAnswerTwo" formatted="false">%{city}</string>
+    <string name="paywallGoal_foodToday" formatted="false">저장한 %{city} 맛집을 이번 주말에 맞게 추렸어요.</string>
+    <string name="paywallGoal_foodTodayNoCity" formatted="false">저장한 맛집을 이번 주말에 맞게 추렸어요.</string>
+    <string name="paywallGoal_foodPlanTitle" formatted="false">다음에 먹으러 갈 곳을 찾아보세요</string>
+    <string name="paywallGoal_foodPlanTitleNoCity" formatted="false">다음에 먹으러 갈 곳을 찾아보세요</string>
+    <string name="paywallGoal_foodBenefitTitle" formatted="false">먹으러 갈 곳 고르기</string>
+    <string name="paywallGoal_foodBenefitBody" formatted="false">저장한 맛집 중 이번 주말에 맞는 몇 곳을 골랐어요.</string>
+    <string name="paywallGoal_dateHeadline" formatted="false">데이트 계획을 쉽게.</string>
+    <string name="paywallGoal_dateSubline" formatted="false">저장한 장소 중에서 갈 곳을 골라보세요.</string>
+    <string name="paywallGoal_datePhotoTag" formatted="false">샘플 데이트</string>
+    <string name="paywallGoal_dateAnswerOne" formatted="false">데이트</string>
+    <string name="paywallGoal_dateAnswerTwo" formatted="false">%{city}</string>
+    <string name="paywallGoal_dateToday" formatted="false">저장한 장소가 하룻밤 일정이 됩니다.</string>
+    <string name="paywallGoal_datePlanTitle" formatted="false">데이트 계획을 쉽게</string>
+    <string name="paywallGoal_dateBenefitTitle" formatted="false">다음 데이트 장소 고르기</string>
+    <string name="paywallGoal_dateBenefitBody" formatted="false">저녁 식사, 술 한잔, 산책까지 모두 저장한 장소예요.</string>
+    <string name="common_notNow" formatted="false">나중에</string>
+    <string name="legal_termsShort" formatted="false">약관</string>
+    <string name="legal_privacyShort" formatted="false">개인정보</string>
+    <string name="pro_trial" formatted="false">Pro — 체험판</string>
+    <string name="pro_lifetime" formatted="false">Pro — 평생 이용</string>
+    <string name="pro_lapsed" formatted="false">Pro — 만료됨</string>
+    <string name="pro_manage" formatted="false">구독 관리</string>
+    <string name="pro_manageHelp" formatted="false">App Store에서 구독을 관리하세요.</string>
+    <string name="pro_openStore" formatted="false">App Store 열기</string>
+    <string name="notifications_disabledTitle" formatted="false">알림이 꺼져 있어요</string>
+    <string name="notifications_disabledBody" formatted="false">주간 책장을 켜려면 기기 설정에서 Shelvr 알림을 허용하세요.</string>
+    <string name="notifications_previousAccount" formatted="false">알림이 다른 Shelvr 계정에 등록되어 있습니다. 이 기기에서 해당 계정으로 로그인한 뒤 로그아웃하고 여기에서 알림을 켜세요.</string>
+    <string name="notifications_updateFailed" formatted="false">알림을 업데이트하지 못했어요</string>
+    <string name="errors_trySoon" formatted="false">잠시 후 다시 시도하세요.</string>
+    <string name="pro_restoredTitle" formatted="false">구매 복원 완료</string>
+    <string name="pro_notFoundTitle" formatted="false">유효한 구매를 찾지 못했어요</string>
+    <string name="pro_restoreFailed" formatted="false">구매를 복원하지 못했어요</string>
+    <string name="account_signOutFailed" formatted="false">로그아웃하지 못했어요</string>
+    <string name="errors_connection" formatted="false">연결을 확인하고 다시 시도해 주세요.</string>
+    <string name="account_deleteTitle" formatted="false">계정을 삭제할까요?</string>
+    <string name="account_deleteIntro" formatted="false">Shelvr 계정과 저장한 모든 항목이 영구 삭제돼요:</string>
+    <string name="account_deleteItems" formatted="false">• 링크, 메모, 이미지</string>
+    <string name="account_deleteSpaces" formatted="false">• 공간과 항목 연결 정보</string>
+    <string name="account_deleteUploads" formatted="false">• 대기 중인 업로드와 계정 식별 정보</string>
+    <string name="account_subscriptionWarning" formatted="false">Shelvr 계정을 삭제해도 App Store 구독은 취소되지 않아요. 필요한 경우 Apple ID 구독 설정에서 Pro를 관리하거나 취소하세요.</string>
+    <string name="account_delete" formatted="false">계정 삭제</string>
+    <string name="account_deleteFailed" formatted="false">계정을 삭제하지 못했어요</string>
+    <string name="errors_contactSupport" formatted="false">문제가 발생했어요. 연결을 확인하고 다시 시도하거나 %{supportEmail}으로 이메일을 보내 주세요.</string>
+    <string name="dev_resetTitle" formatted="false">흐름 테스트 데이터를 초기화할까요?</string>
+    <string name="dev_resetBody" formatted="false">이 익명 개발 계정의 저장 항목과 공간을 미리 정해진 흐름 테스트 데이터로 바꿔요.</string>
+    <string name="dev_reset" formatted="false">초기화</string>
+    <string name="dev_resetSuccess" formatted="false">흐름 테스트 데이터 준비 완료</string>
+    <string name="dev_resetFailed" formatted="false">테스트 데이터를 초기화하지 못했어요</string>
+    <string name="dev_resetHelp" formatted="false">개발 배포 환경에서 익명 계정을 사용해 다시 시도하세요.</string>
+    <string name="profile_close" formatted="false">프로필 닫기</string>
+    <string name="brand_tagline" formatted="false">나중을 위해 저장하세요.</string>
+    <string name="account_signedIn" formatted="false">로그인됨</string>
+    <string name="dev_resetFixtures" formatted="false">흐름 테스트 데이터 초기화</string>
+    <string name="dev_resetting" formatted="false">흐름 테스트 데이터 초기화 중…</string>
+    <string name="profile_ofFragment" formatted="false">중</string>
+    <string name="profile_photosFragment" formatted="false">사진</string>
+    <string name="profile_appearance" formatted="false">화면 모드</string>
+    <string name="profile_settings" formatted="false">설정</string>
+    <string name="notifications_weeklyHelp" formatted="false">매주 일요일 아직 열지 않은 항목 몇 개</string>
+    <string name="notifications_toggleLabel" formatted="false">주간 책장 알림</string>
+    <string name="notifications_remindersLabel" formatted="false">저장 항목 리마인더</string>
+    <string name="notifications_remindersHelp" formatted="false">저장한 장소, 읽지 않은 글, 해 볼 만한 레시피를 하루 최대 한 번</string>
+    <string name="notifications_remindersToggle" formatted="false">저장 항목 리마인더 알림</string>
+    <string name="notifications_remindersChannel" formatted="false">저장 항목 리마인더</string>
+    <string name="notifications_planVotesChannel" formatted="false">플랜 투표</string>
+    <string name="notifications_remindersDisabledBody" formatted="false">저장 항목 리마인더를 받으려면 기기 설정에서 Shelvr 알림을 허용하세요.</string>
+    <string name="feedback_open" formatted="false">의견 보내기</string>
+    <string name="support_contact" formatted="false">고객 지원 문의</string>
+    <string name="pro_restoring" formatted="false">구매 복원 중…</string>
+    <string name="pro_restore" formatted="false">구매 복원</string>
+    <string name="legal_terms" formatted="false">서비스 이용약관</string>
+    <string name="legal_privacy" formatted="false">개인정보 처리방침</string>
+    <string name="account_signingOut" formatted="false">로그아웃 중…</string>
+    <string name="account_signOut" formatted="false">로그아웃</string>
+    <string name="account_deleting" formatted="false">삭제 중…</string>
+    <string name="pro_checking" formatted="false">구독 확인 중…</string>
+    <string name="pro_unlockShelvr" formatted="false">Shelvr Pro 이용하기</string>
+    <string name="share_openToFinish" formatted="false">공유한 후 Shelvr를 열어 저장을 완료하세요.</string>
+    <string name="share_openToSignIn" formatted="false">나중에 저장할 수 있어요. Shelvr를 열고 로그인하면 저장이 완료돼요.</string>
+    <string name="share_copyNote" formatted="false">메모 복사 후 제거</string>
+    <string name="share_longNoteRecovery" formatted="false">메모가 너무 길어 Shelvr에 저장할 수 없습니다. 클립보드에 복사한 후 저장 대기 목록에서 제거하세요.</string>
+    <string name="share_reading" formatted="false">공유받은 콘텐츠 읽는 중…</string>
+    <string name="share_empty" formatted="false">저장할 항목이 없어요</string>
+    <string name="share_pending" formatted="false">일부 항목은 아직 대기 중이에요.</string>
+    <string name="share_singleFailure" formatted="false">한 항목을 저장하지 못했어요.</string>
+    <string name="share_savedFragment" formatted="false">저장됨</string>
+    <string name="share_retryHelp" formatted="false">다시 시도하거나 저장된 항목만 유지할 수 있어요.</string>
+    <string name="share_itemFailure" formatted="false">이 항목을 저장하지 못했어요</string>
+    <string name="share_continueSaved" formatted="false">저장된 항목으로 계속</string>
+    <string name="share_finishFailed" formatted="false">저장했지만 완료하지 못했어요</string>
+    <string name="share_success" formatted="false">Shelvr에 저장됨</string>
+    <string name="account_signingIn" formatted="false">로그인 중</string>
+    <string name="account_signInTitle" formatted="false">로그인하면 저장한 것을 모든 기기에서 안전하게 보관할 수 있어요</string>
+    <string name="account_signInNotFinished" formatted="false">로그인이 완료되지 않았어요. 다시 시도해 주세요.</string>
+    <string name="account_apple" formatted="false">Apple로 계속</string>
+    <string name="account_google" formatted="false">Google로 계속</string>
+    <string name="account_anonymous" formatted="false">계정 없이 계속</string>
+    <string name="addSheet_title" formatted="false">장소 추가</string>
+    <string name="addSheet_pasteLink" formatted="false">링크 붙여넣기</string>
+    <string name="addSheet_pasteLinkHint" formatted="false">릴스, TikTok, 웹페이지</string>
+    <string name="addSheet_howToShare" formatted="false">공유하는 방법</string>
+    <string name="addSheet_googleMapsList" formatted="false">Google 지도 목록</string>
+    <string name="addSheet_saveWithSiri" formatted="false">Siri로 저장</string>
+    <string name="addSheet_organize" formatted="false">정리하기</string>
+    <string name="siri_lead" formatted="false">Siri에게 다음 중 하나를 말해 보세요.</string>
+    <string name="siri_saveLinkTitle" formatted="false">링크 저장</string>
+    <string name="siri_saveLinkBody" formatted="false">웹페이지를 Shelvr에 저장해요. Shelvr가 읽고 태그를 달아 줘요.</string>
+    <string name="siri_saveNoteTitle" formatted="false">메모 저장</string>
+    <string name="siri_saveNoteBody" formatted="false">말한 내용을 메모로 저장해요.</string>
+    <string name="legal_continueFragment" formatted="false">계속하면 다음에 동의하며</string>
+    <string name="legal_privacyFragment" formatted="false">다음 내용을 확인한 것으로 간주돼요</string>
+    <string name="feedback_invitationTitle" formatted="false">지금까지 Shelvr는 어떤가요?</string>
+    <string name="feedback_dismissInvitation" formatted="false">의견 요청 닫기</string>
+    <string name="feedback_close" formatted="false">의견 닫기</string>
+    <string name="feedback_thanks" formatted="false">의견을 보내 주셔서 감사해요!</string>
+    <string name="feedback_sendFailed" formatted="false">지금 의견을 보내지 못했어요.</string>
+    <string name="feedback_unavailable" formatted="false">지금은 의견 기능을 사용할 수 없어요.</string>
+    <string name="feedback_contactFragment" formatted="false">대신 직접 연락할 수 있어요:</string>
+    <string name="support_email" formatted="false">지원팀에 이메일 보내기</string>
+    <string name="common_close" formatted="false">닫기</string>
+    <string name="feedback_prompt" formatted="false">무엇을 하려고 했고, 어떤 점이 방해가 됐나요?</string>
+    <string name="feedback_replyNotice" formatted="false">필요한 경우 Shelvr가 계정 이메일로 회신할 수 있어요.</string>
+    <string name="feedback_messageLabel" formatted="false">의견 내용</string>
+    <string name="feedback_placeholder" formatted="false">의견을 적어 주세요…</string>
+    <string name="feedback_cancel" formatted="false">의견 취소</string>
+    <string name="feedback_sending" formatted="false">보내는 중…</string>
+    <string name="feedback_send" formatted="false">보내기</string>
+    <string name="common_loading" formatted="false">불러오는 중</string>
+    <string name="navigation_home" formatted="false">홈</string>
+    <string name="navigation_library" formatted="false">보관함</string>
+    <string name="navigation_map" formatted="false">지도</string>
+    <string name="navigation_search" formatted="false">검색</string>
+    <string name="digest_loadFailed" formatted="false">주간 책장을 불러오지 못했어요</string>
+    <string name="digest_retryHelp" formatted="false">연결을 확인하고 다시 열어 보세요.</string>
+    <string name="loading_digest" formatted="false">주간 책장 여는 중</string>
+    <string name="digest_emptyTitle" formatted="false">기다리는 항목이 없어요</string>
+    <string name="digest_emptyBody" formatted="false">열지 않은 항목이 몇 개 모이면 주간 책장이 여기에 나타나요.</string>
+    <string name="digest_eyebrow" formatted="false">다시 볼 만한 저장 항목</string>
+    <string name="digest_title" formatted="false">내 주간 책장</string>
+    <string name="digest_unopenedFragment" formatted="false">열지 않은 항목</string>
+    <string name="digest_waitingFragment" formatted="false">기다리고 있어요.</string>
+    <string name="spaces_addFailed" formatted="false">공간에 추가하지 못했어요</string>
+    <string name="errors_pleaseRetry" formatted="false">다시 시도해 주세요.</string>
+    <string name="spaces_undoFailed" formatted="false">되돌리지 못했어요</string>
+    <string name="spaces_undoFailedBody" formatted="false">항목이 아직 이 공간에 있어요. 다시 시도해 주세요.</string>
+    <string name="item_deleteFailed" formatted="false">항목을 삭제하지 못했어요</string>
+    <string name="loading_item" formatted="false">저장 항목 여는 중</string>
+    <string name="item_goneTitle" formatted="false">사라졌어요</string>
+    <string name="item_goneBody" formatted="false">이 저장 항목은 더 이상 존재하지 않아요.</string>
+    <string name="item_copyLink" formatted="false">링크 복사</string>
+    <string name="products_findLinks" formatted="false">링크 찾기</string>
+    <string name="common_dismiss" formatted="false">무시</string>
+    <string name="spaces_undoAdd" formatted="false">공간 추가 되돌리기</string>
+    <string name="spaces_gone" formatted="false">이 공간은 더 이상 존재하지 않아요.</string>
+    <string name="spaces_deleteTitle" formatted="false">공간을 삭제할까요?</string>
+    <string name="spaces_deleteBody" formatted="false">저장한 항목은 홈에 남고 책장만 사라져요.</string>
+    <string name="spaces_actions" formatted="false">공간 작업</string>
+    <string name="spaces_delete" formatted="false">공간 삭제</string>
+    <string name="common_add" formatted="false">추가</string>
+    <string name="spaces_addAll" formatted="false">모두 추가</string>
+    <string name="spaces_emptyTitle" formatted="false">아직 아무것도 없어요</string>
+    <string name="spaces_emptyBody" formatted="false">Shelvr가 이 공간에 어울리는 항목을 찾고 있어요.\n위의 +로 직접 추가할 수도 있어요.</string>
+    <string name="plan_make" formatted="false">계획 세우기</string>
+    <string name="plan_whenTitle" formatted="false">언제 갈까요?</string>
+    <string name="plan_whenBody" formatted="false">%{city}에 저장한 장소로 계획을 만들어요.</string>
+    <string name="plan_whenTonight" formatted="false">오늘 밤</string>
+    <string name="plan_whenDay" formatted="false">날짜 고르기</string>
+    <string name="plan_whenDayDetail" formatted="false">미리 저녁 계획하기</string>
+    <string name="plan_whenDays" formatted="false">며칠 동안</string>
+    <string name="plan_whenPlanDay" formatted="false">이 날로 계획하기</string>
+    <string name="plan_button" formatted="false">계획</string>
+    <string name="plan_pickerTitle" formatted="false">무엇을 계획하나요?</string>
+    <string name="plan_pickerBody" formatted="false">저장한 것만으로 만들어요. 지어낸 건 없어요.</string>
+    <string name="plan_goOut" formatted="false">외출</string>
+    <string name="plan_title" formatted="false">추천 목록</string>
+    <string name="plan_reading" formatted="false">저장한 항목을 읽는 중…</string>
+    <string name="plan_openMaps" formatted="false">지도에서 열기</string>
+    <string name="plan_openMapsFor" formatted="false">지도에서 %{name} 열기</string>
+    <string name="plan_pick" formatted="false">오늘 밤 한 장 뽑기</string>
+    <string name="plan_dealAgain" formatted="false">다시 뽑기</string>
+    <string name="plan_again" formatted="false">다시 섞기</string>
+    <string name="plan_tonight" formatted="false">오늘 밤: %{name}</string>
+    <string name="plan_weWent" formatted="false">다녀왔어요</string>
+    <string name="plan_been" formatted="false">가 봄</string>
+    <string name="plan_beenHint" formatted="false">다음에는 %{name}을(를) 추천하지 않아요.</string>
+    <string name="plan_deckHint" formatted="false">카드를 탭하면 뒤집히고, 넘기면 다음 카드가 나와요.</string>
+    <string name="plan_flipHint" formatted="false">카드를 뒤집어요</string>
+    <string name="plan_nextCard" formatted="false">다음 카드</string>
+    <string name="plan_why" formatted="false">고른 이유</string>
+    <string name="plan_from" formatted="false">‘%{title}’에서</string>
+    <string name="plan_emptyTitle" formatted="false">아직 장소가 없어요</string>
+    <string name="plan_emptyBody" formatted="false">이 플랜에 넣을 아직 가 보지 않은 저장 장소가 없어요. 장소를 더 저장하거나 ‘다녀왔어요’ 표시를 해제하면 다시 추천받을 수 있어요.</string>
+    <string name="plan_emptySpaceBody" formatted="false">먼저 이 스페이스에 장소를 몇 개 저장한 다음 계획을 세워 보세요.</string>
+    <string name="plan_failedTitle" formatted="false">계획을 세우지 못했어요</string>
+    <string name="plan_shareIntro" formatted="false">%{space}에서 고른 추천 목록:</string>
+    <string name="plan_shareFooter" formatted="false">Shelvr로 만듦 %{url}</string>
+    <string name="plan_ask" formatted="false">누군가에게 물어보기</string>
+    <string name="plan_askText" formatted="false">어디로 갈까? 가고 싶은 곳에 ✓를 눌러줘: %{url}</string>
+    <string name="plan_askFailedTitle" formatted="false">투표 링크를 만들지 못했어요</string>
+    <plurals name="plan_voterCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">%{formattedCount}명이 링크에서 투표했어요.</item>
+    </plurals>
+    <plurals name="plan_daysLeft" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">%{formattedCount}일 남았어요.</item>
+    </plurals>
+    <string name="plan_tally" formatted="false">가고 싶음 %{picks}, 패스 %{passes}</string>
+    <string name="plan_votePushTitle" formatted="false">%{city} 추천 목록에 첫 투표가 들어왔어요</string>
+    <string name="plan_wouldGo" formatted="false">%{name}님은 %{place}에 가고 싶어 해요.</string>
+    <string name="plan_wouldPass" formatted="false">%{name}님은 %{place}에는 안 간대요.</string>
+    <string name="plan_someoneWouldGo" formatted="false">누군가 %{place}에 가고 싶어 해요.</string>
+    <string name="plan_someoneWouldPass" formatted="false">누군가 %{place}에는 안 간대요.</string>
+    <string name="plan_askHint" formatted="false">링크를 보내면 상대가 가고 싶은 곳을 골라요.</string>
+    <string name="plan_askBody" formatted="false">최대 %{limit}곳까지 고르세요. 상대가 가고 싶은 곳에 ✓를 누르면 여기에 투표가 표시돼요.</string>
+    <string name="plan_askSend" formatted="false">투표 링크 보내기</string>
+    <string name="plan_newLinkHint" formatted="false">장소를 바꾸면 새 링크가 만들어져요. 이전 링크의 투표는 더 이상 여기에 표시되지 않아요.</string>
+    <string name="plan_shareLink" formatted="false">투표 링크 공유</string>
+    <string name="plan_noVotesYet" formatted="false">아직 투표가 없어요</string>
+    <string name="plan_votedPick" formatted="false">%{name}님이 %{place}에 ✓를 눌렀어요</string>
+    <string name="plan_votedPass" formatted="false">%{name}님이 %{place}에 ✕를 눌렀어요</string>
+    <string name="plan_someoneVotedPick" formatted="false">누군가 %{place}에 ✓를 눌렀어요</string>
+    <string name="plan_someoneVotedPass" formatted="false">누군가 %{place}에 ✕를 눌렀어요</string>
+    <plurals name="plan_votingClosed" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">투표가 끝났어요. %{formattedCount}명이 투표했어요.</item>
+    </plurals>
+    <string name="trip_make" formatted="false">여행 계획하기</string>
+    <string name="trip_pickTitle" formatted="false">여행</string>
+    <string name="trip_pickBody" formatted="false">저장한 장소를 하루하루 일정으로</string>
+    <string name="trip_yourTrip" formatted="false">%{city} 여행</string>
+    <string name="trip_yourTripNoCity" formatted="false">내 여행</string>
+    <string name="trip_loading" formatted="false">여행을 불러오는 중</string>
+    <string name="trip_planTitle" formatted="false">%{city} 여행 계획하기</string>
+    <string name="trip_planTitleNoCity" formatted="false">여행 계획하기</string>
+    <plurals name="trip_planBody" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">저장한 항목 %{formattedCount}개로만 만들어요. 지어낸 건 없어요.</item>
+    </plurals>
+    <string name="trip_whichCity" formatted="false">어느 도시인가요?</string>
+    <string name="trip_howManyDays" formatted="false">며칠</string>
+    <plurals name="trip_dayCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">%{formattedCount}일</item>
+    </plurals>
+    <plurals name="trip_daysFill" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">이 일정 강도로는 저장한 항목으로 약 %{formattedCount}일을 채울 수 있어요.</item>
+    </plurals>
+    <string name="trip_starting" formatted="false">시작일</string>
+    <string name="trip_addDate" formatted="false">날짜 추가</string>
+    <string name="trip_clearDate" formatted="false">날짜 지우기</string>
+    <string name="trip_pace" formatted="false">일정 강도</string>
+    <string name="trip_paceEasy" formatted="false">여유롭게</string>
+    <string name="trip_paceBalanced" formatted="false">적당히</string>
+    <string name="trip_pacePacked" formatted="false">빽빽하게</string>
+    <string name="trip_build" formatted="false">여행 만들기</string>
+    <string name="trip_buildingRead" formatted="false">저장한 항목을 읽는 중…</string>
+    <string name="trip_buildingFind" formatted="false">지도에서 장소를 찾는 중…</string>
+    <string name="trip_buildingGroup" formatted="false">날짜별로 나누는 중…</string>
+    <plurals name="trip_revealSaves" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">저장 %{formattedCount}개</item>
+    </plurals>
+    <string name="trip_revealLanding" formatted="false">%{city}에 착륙 중</string>
+    <string name="trip_revealLandingNoCity" formatted="false">여행을 계획하는 중</string>
+    <string name="trip_revealSkip" formatted="false">탭하여 건너뛰기</string>
+    <string name="trip_dayTab" formatted="false">%{day}일차</string>
+    <string name="trip_dayTitleOne" formatted="false">%{day}일차 · %{area}</string>
+    <string name="trip_dayTitleTwo" formatted="false">%{day}일차 · %{first}, %{second}</string>
+    <plurals name="trip_stopCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">장소 %{formattedCount}곳</item>
+    </plurals>
+    <string name="trip_emptyDay" formatted="false">이 날에 맞는 저장 항목이 아직 없어요. 장소를 몇 군데 더 저장하고 다시 계획해 보세요.</string>
+    <plurals name="trip_wishlistCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">저장한 장소 %{formattedCount}곳이 더 있지만 일정에 넣지 못했어요</item>
+    </plurals>
+    <string name="trip_change" formatted="false">여행 바꾸기</string>
+    <string name="trip_stopEyebrow" formatted="false">%{number}번째 장소</string>
+    <string name="trip_yourSave" formatted="false">내 저장 항목</string>
+    <string name="trip_yourSaveBy" formatted="false">내 저장 항목 · %{creator}</string>
+    <string name="trip_openSave" formatted="false">저장 항목 열기</string>
+    <string name="trip_directions" formatted="false">길찾기</string>
+    <string name="trip_swap" formatted="false">바꾸기</string>
+    <string name="trip_emptyTitle" formatted="false">아직 장소가 없어요</string>
+    <string name="trip_emptyBody" formatted="false">이 플랜에 넣을 아직 가 보지 않은 저장 장소가 없어요. 장소를 더 저장하거나 ‘다녀왔어요’ 표시를 해제하면 다시 추천받을 수 있어요.</string>
+    <string name="trip_failedTitle" formatted="false">여행을 계획하지 못했어요</string>
+    <string name="tripTeaser_cityBarcelona" formatted="false">바르셀로나</string>
+    <string name="tripTeaser_cityLisbon" formatted="false">리스본</string>
+    <string name="tripTeaser_cityLondon" formatted="false">런던</string>
+    <string name="tripTeaser_cityLosAngeles" formatted="false">로스앤젤레스</string>
+    <string name="tripTeaser_cityNewYork" formatted="false">뉴욕</string>
+    <string name="tripTeaser_cityParis" formatted="false">파리</string>
+    <string name="tripTeaser_cityPrague" formatted="false">프라하</string>
+    <string name="tripTeaser_citySanFrancisco" formatted="false">샌프란시스코</string>
+    <string name="tripTeaser_citySeoul" formatted="false">서울</string>
+    <string name="tripTeaser_cityTokyo" formatted="false">도쿄</string>
+    <string name="tripTeaser_cityToronto" formatted="false">토론토</string>
+    <string name="tripTeaser_cityChicago" formatted="false">시카고</string>
+    <string name="tripTeaser_citySeattle" formatted="false">시애틀</string>
+    <string name="tripTeaser_cityAustin" formatted="false">오스틴</string>
+    <string name="tripTeaser_cityDallas" formatted="false">댈러스</string>
+    <string name="tripTeaser_cityLasVegas" formatted="false">라스베이거스</string>
+    <string name="tripTeaser_cityVancouver" formatted="false">밴쿠버</string>
+    <string name="tripTeaser_cityMontreal" formatted="false">몬트리올</string>
+    <string name="tripTeaser_cityMadrid" formatted="false">마드리드</string>
+    <string name="tripTeaser_cityBerlin" formatted="false">베를린</string>
+    <string name="tripTeaser_cityFlorence" formatted="false">피렌체</string>
+    <string name="tripTeaser_cityAmsterdam" formatted="false">암스테르담</string>
+    <string name="tripTeaser_cityRome" formatted="false">로마</string>
+    <string name="tripTeaser_cityCopenhagen" formatted="false">코펜하겐</string>
+    <string name="tripTeaser_cityMilan" formatted="false">밀라노</string>
+    <string name="tripTeaser_sourceArticle" formatted="false">기사</string>
+    <string name="tripTeaser_sourcePlace" formatted="false">저장한 장소</string>
+    <string name="tripTeaser_sourceReel" formatted="false">릴스</string>
+    <string name="tripTeaser_mapLabel" formatted="false">%{city} 지도, 샘플 장소 %{places}곳</string>
+    <string name="tripTeaser_barcelonaDayOne" formatted="false">고딕 지구와 엘 보른</string>
+    <string name="tripTeaser_barcelonaDayTwo" formatted="false">에이샴플레와 그라시아</string>
+    <string name="tripTeaser_lisbonDayOne" formatted="false">카스텔루와 바이샤</string>
+    <string name="tripTeaser_lisbonDayTwo" formatted="false">벨렝</string>
+    <string name="tripTeaser_londonDayOne" formatted="false">소호와 코번트 가든</string>
+    <string name="tripTeaser_londonDayTwo" formatted="false">버로와 버몬지</string>
+    <string name="tripTeaser_losAngelesDayOne" formatted="false">로스 펠리즈와 이스트 할리우드</string>
+    <string name="tripTeaser_losAngelesDayTwo" formatted="false">산타모니카와 베니스</string>
+    <string name="tripTeaser_newYorkDayOne" formatted="false">그리니치 빌리지와 첼시</string>
+    <string name="tripTeaser_newYorkDayTwo" formatted="false">덤보와 브루클린 하이츠</string>
+    <string name="tripTeaser_parisDayOne" formatted="false">마레 지구와 시테섬</string>
+    <string name="tripTeaser_parisDayTwo" formatted="false">라틴 지구와 오데옹</string>
+    <string name="tripTeaser_pragueDayOne" formatted="false">구시가</string>
+    <string name="tripTeaser_pragueDayTwo" formatted="false">흐라트차니와 말라스트라나</string>
+    <string name="tripTeaser_sanFranciscoDayOne" formatted="false">미션 지구</string>
+    <string name="tripTeaser_sanFranciscoDayTwo" formatted="false">러시안 힐과 노스 비치</string>
+    <string name="tripTeaser_seoulDayOne" formatted="false">경복궁과 인사동</string>
+    <string name="tripTeaser_seoulDayTwo" formatted="false">명동과 을지로</string>
+    <string name="tripTeaser_tokyoDayOne" formatted="false">요요기와 시부야</string>
+    <string name="tripTeaser_tokyoDayTwo" formatted="false">아사쿠사와 오시아게</string>
+    <string name="tripTeaser_torontoDayOne" formatted="false">엔터테인먼트 지구와 금융 지구</string>
+    <string name="tripTeaser_torontoDayTwo" formatted="false">켄싱턴 마켓과 차이나타운</string>
+    <string name="tripTeaser_chicagoDayOne" formatted="false">Loop, River North</string>
+    <string name="tripTeaser_chicagoDayTwo" formatted="false">Lincoln Park, Gold Coast</string>
+    <string name="tripTeaser_austinDayOne" formatted="false">Downtown, UT Austin</string>
+    <string name="tripTeaser_austinDayTwo" formatted="false">Zilker, East Austin</string>
+    <string name="tripTeaser_dallasDayOne" formatted="false">West End, Arts District</string>
+    <string name="tripTeaser_dallasDayTwo" formatted="false">University Park, Uptown</string>
+    <string name="tripTeaser_lasVegasDayOne" formatted="false">Chinatown, Strip</string>
+    <string name="tripTeaser_lasVegasDayTwo" formatted="false">Strip, Paradise</string>
+    <string name="tripTeaser_vancouverDayOne" formatted="false">Kitsilano, Downtown</string>
+    <string name="tripTeaser_vancouverDayTwo" formatted="false">Chinatown, Downtown</string>
+    <string name="tripTeaser_montrealDayOne" formatted="false">Côte-des-Neiges, Mount Royal</string>
+    <string name="tripTeaser_montrealDayTwo" formatted="false">Old Montreal, Downtown</string>
+    <string name="tripTeaser_madridDayOne" formatted="false">Lavapiés, Usera</string>
+    <string name="tripTeaser_madridDayTwo" formatted="false">Salamanca, Chueca</string>
+    <string name="tripTeaser_berlinDayOne" formatted="false">Potsdamer Platz, Kreuzberg</string>
+    <string name="tripTeaser_berlinDayTwo" formatted="false">Friedrichshain, Neukölln</string>
+    <string name="tripTeaser_florenceDayOne" formatted="false">Santa Maria Novella, Santa Croce</string>
+    <string name="tripTeaser_florenceDayTwo" formatted="false">San Niccolò, Santo Spirito</string>
+    <string name="tripTeaser_amsterdamDayOne" formatted="false">Museumplein, Canal Ring</string>
+    <string name="tripTeaser_amsterdamDayTwo" formatted="false">Westerpark, Jordaan</string>
+    <string name="tripTeaser_romeDayOne" formatted="false">Trastevere, Monti</string>
+    <string name="tripTeaser_romeDayTwo" formatted="false">Villa Borghese, Nomentano</string>
+    <string name="tripTeaser_copenhagenDayOne" formatted="false">Indre By, Nyhavn</string>
+    <string name="tripTeaser_copenhagenDayTwo" formatted="false">Frederiksberg, Vesterbro</string>
+    <string name="tripTeaser_milanDayOne" formatted="false">Sant\'Ambrogio, Navigli</string>
+    <string name="tripTeaser_milanDayTwo" formatted="false">Porta Venezia, Brera</string>
+    <string name="navigation_profile" formatted="false">프로필</string>
+    <string name="capture_add" formatted="false">저장 항목 추가</string>
+    <string name="loading_home" formatted="false">책장 준비 중</string>
+    <string name="navigation_mapHeader" formatted="false">지도</string>
+    <string name="loading_map" formatted="false">내 지도 여는 중</string>
+    <string name="map_proTitle" formatted="false">지도는 Pro 기능이에요</string>
+    <string name="map_proBody" formatted="false">Shelvr Pro 구독으로 저장한 사진을 위치별로 확인하세요.</string>
+    <string name="loading_places" formatted="false">저장한 장소 불러오는 중</string>
+    <string name="map_emptyTitle" formatted="false">아직 지도에 장소가 없어요</string>
+    <string name="map_emptyBody" formatted="false">장소가 나오는 릴스나 TikTok을 공유하면 여기에 표시돼요.</string>
+    <string name="map_discoverZoomHint" formatted="false">확대하면 더 많은 추천 장소를 볼 수 있어요.</string>
+    <string name="navigation_searchHeader" formatted="false">검색</string>
+    <string name="search_placeholder" formatted="false">저장한 항목 검색</string>
+    <string name="search_clear" formatted="false">검색 지우기</string>
+    <string name="search_resultLimit" formatted="false">검색 결과는 최대 50개까지 표시됩니다. 장소 이름으로 검색하여 결과를 좁혀 보세요.</string>
+    <string name="search_emptyTitle" formatted="false">무엇이든 찾아보세요</string>
+    <string name="search_emptyBody" formatted="false">메모 내용과 Shelvr가 작성한 제목,\n태그, 설명을 검색해요.</string>
+    <string name="search_noResultsTitle" formatted="false">아직 없어요</string>
+    <string name="navigation_spacesHeader" formatted="false">공간</string>
+    <string name="spaces_addFirst" formatted="false">첫 항목 추가</string>
+    <string name="spaces_waitingTitle" formatted="false">아직 비어 있어요</string>
+    <string name="spaces_waitingBody" formatted="false">무언가 저장되면 그리드에 나타나요.</string>
+    <string name="loading_spaces" formatted="false">내 공간 여는 중</string>
+    <string name="spaces_listEmptyTitle" formatted="false">공간을 만들어 보세요</string>
+    <string name="spaces_listEmptyBody" formatted="false">공간은 디자인 영감, 레시피, 선물 아이디어 같은 주제별 책장이에요.\nShelvr가 어울리는 항목을 추천하고\n남길 항목은 직접 선택해요.</string>
+    <string name="permissions_openSettings" formatted="false">설정 열기</string>
+    <string name="errors_photoTooLargeTitle" formatted="false">사진이 너무 커요</string>
+    <string name="errors_photoUnavailableTitle" formatted="false">사진을 사용할 수 없어요</string>
+    <string name="errors_pageNotFoundTitle" formatted="false">페이지를 찾을 수 없어요</string>
+    <string name="errors_readPhotoTitle" formatted="false">사진을 읽지 못했어요</string>
+    <string name="errors_itemFailedTitle" formatted="false">저장하지 못했어요</string>
+    <string name="item_pageGone" formatted="false">이 페이지는 삭제되었거나 링크가 잘못되어 사라졌어요.</string>
+    <string name="item_pageFailed" formatted="false">Shelvr가 이 페이지를 읽지 못했어요.</string>
+    <string name="item_stalled" formatted="false">예상보다 오래 걸리고 있어요.</string>
+    <string name="item_partial" formatted="false">링크만으로 저장했어요. 페이지가 열리지 않아 이 정보는 추정한 내용이에요.</string>
+    <string name="item_detailsMissing" formatted="false">일부 정보를 불러오지 못했어요. 다시 시도하면 처음부터 다시 읽어요.</string>
+    <string name="recipe_ingredients" formatted="false">재료</string>
+    <string name="recipe_steps" formatted="false">만드는 방법</string>
+    <string name="recipe_stepNumber" formatted="false">%{number}단계</string>
+    <plurals name="recipe_serves" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">%{formattedCount}인분</item>
+    </plurals>
+    <string name="presets_articles" formatted="false">글</string>
+    <string name="presets_recipes" formatted="false">레시피</string>
+    <string name="presets_products" formatted="false">상품</string>
+    <string name="presets_homeDecor" formatted="false">집과 인테리어</string>
+    <string name="presets_travel" formatted="false">여행</string>
+    <string name="presets_fitness" formatted="false">피트니스</string>
+    <string name="presets_inspiration" formatted="false">영감</string>
+    <string name="presets_videos" formatted="false">동영상</string>
+    <string name="presets_readLater" formatted="false">나중에 읽기</string>
+    <string name="presets_longReads" formatted="false">긴 글</string>
+    <string name="presets_restaurants" formatted="false">가 보고 싶은 식당</string>
+    <string name="presets_wishlist" formatted="false">위시리스트</string>
+    <string name="presets_gifts" formatted="false">선물 아이디어</string>
+    <string name="presets_decor" formatted="false">인테리어 아이디어</string>
+    <string name="presets_trips" formatted="false">여행 아이디어</string>
+    <string name="presets_workouts" formatted="false">운동</string>
+    <string name="presets_ideas" formatted="false">아이디어</string>
+    <string name="presets_watchLater" formatted="false">나중에 보기</string>
+    <string name="interests_foodRecipes" formatted="false">음식·레시피</string>
+    <string name="interests_homeDesign" formatted="false">홈·디자인</string>
+    <string name="interests_styleShopping" formatted="false">스타일·쇼핑</string>
+    <string name="interests_fitnessWellness" formatted="false">피트니스·웰니스</string>
+    <string name="interests_aiTech" formatted="false">AI·테크</string>
+    <string name="interests_businessProductivity" formatted="false">비즈니스·생산성</string>
+    <string name="interests_filmsBooksMusic" formatted="false">영화·책·음악</string>
+    <string name="interests_cityNotSure" formatted="false">아직 모르겠어요</string>
+    <string name="interests_vibeGoodFood" formatted="false">맛있는 음식</string>
+    <string name="interests_vibeCafes" formatted="false">감성 카페</string>
+    <string name="interests_vibeDateNights" formatted="false">데이트 나이트</string>
+    <string name="interests_vibeHiddenGems" formatted="false">숨은 명소</string>
+    <string name="interests_vibeGoingOut" formatted="false">나이트라이프</string>
+    <string name="appearance_system" formatted="false">시스템</string>
+    <string name="appearance_light" formatted="false">밝게</string>
+    <string name="appearance_warmDark" formatted="false">따뜻한 다크</string>
+    <string name="appearance_neutralDark" formatted="false">다크 (중립)</string>
+    <string name="item_savedItem" formatted="false">저장한 항목</string>
+    <string name="item_link" formatted="false">링크</string>
+    <string name="item_photo" formatted="false">사진</string>
+    <string name="item_openSite" formatted="false">%{site} 열기</string>
+    <string name="item_viewOnSite" formatted="false">%{site}에서 열기</string>
+    <string name="item_watchOnSite" formatted="false">%{site}에서 보기</string>
+    <string name="item_hideTags" formatted="false">태그 숨기기: %{tags}</string>
+    <string name="item_showTags" formatted="false">태그 보기: %{tags}</string>
+    <string name="item_inSpaces" formatted="false">%{spaces}에 있음</string>
+    <string name="item_photoFailed" formatted="false">Shelvr가 이 사진을 읽지 못했어요.</string>
+    <string name="item_noteFailed" formatted="false">Shelvr가 이 메모를 읽지 못했어요.</string>
+    <string name="item_noteTitlePlaceholder" formatted="false">제목</string>
+    <string name="item_noteTitleLabel" formatted="false">메모 제목</string>
+    <string name="item_noteTextLabel" formatted="false">메모 내용</string>
+    <string name="item_details" formatted="false">세부 정보</string>
+    <string name="item_toggleCaption" formatted="false">캡션을 표시하거나 숨깁니다</string>
+    <string name="capture_partialFailure" formatted="false">%{total}개 중 %{saved}개 저장했어요.\n%{reason}\n저장하지 못한 이미지를 다시 시도할까요?</string>
+    <string name="pro_restoredBody" formatted="false">%{store} 구매를 찾았어요. Shelvr Pro 업데이트에 잠시 걸릴 수 있어요.</string>
+    <string name="pro_notFoundBody" formatted="false">이 %{store} 계정에서 유효한 Shelvr Pro 구매를 찾지 못했어요.</string>
+    <string name="pro_restoreFailedBody" formatted="false">연결을 확인하고 다시 시도하세요. %{store}에서 요금제를 관리할 수도 있어요.</string>
+    <string name="profile_appearanceLabel" formatted="false">화면 모드: %{appearance}</string>
+    <string name="share_progress" formatted="false">%{total}개 중 %{saved}개 저장했어요…</string>
+    <plurals name="share_failureCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">항목 %{formattedCount}개를 저장하지 못했어요</item>
+    </plurals>
+    <plurals name="spaces_saveCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">저장 항목 %{formattedCount}개</item>
+    </plurals>
+    <plurals name="item_moreMedia" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">이 게시물에 사진 %{formattedCount}장이 더 있습니다</item>
+    </plurals>
+    <plurals name="spaces_suggestionCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">추천 %{formattedCount}개</item>
+    </plurals>
+    <plurals name="digest_waitingCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">저장 항목 %{formattedCount}개가 기다리고 있어요</item>
+    </plurals>
+    <plurals name="digest_namedCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">\'%{title}\' 외 %{formattedCount}개를 이번 주에 저장했어요</item>
+    </plurals>
+    <string name="digest_namedSingle" formatted="false">이번 주에 저장한 \'%{title}\'</string>
+    <plurals name="digest_namedShelfCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">\'%{title}\' 외 %{formattedCount}개가 책장에서 기다리고 있어요</item>
+    </plurals>
+    <string name="digest_namedShelfSingle" formatted="false">\'%{title}\', 책장에서 기다리고 있어요</string>
+    <string name="reminder_readTitle" formatted="false">나중에 볼 글</string>
+    <string name="reminder_readBody" formatted="false">\'%{title}\', 여유 있을 때 읽어 보세요.</string>
+    <string name="reminder_cookTitle" formatted="false">저장한 레시피에서</string>
+    <string name="reminder_cookBody" formatted="false">오늘 \'%{title}\' 만들어 볼까요?</string>
+    <string name="reminder_visitTitle" formatted="false">저장한 장소에서</string>
+    <string name="reminder_visitBody" formatted="false">\'%{title}\', 아직 가 보고 싶나요?</string>
+    <string name="reminder_tripEveTitle" formatted="false">%{city} 여행이 내일이에요</string>
+    <plurals name="reminder_tripEveBody" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">가 볼 장소를 %{formattedCount}곳 저장했어요.</item>
+    </plurals>
+    <string name="search_noResults" formatted="false">“%{query}”에 맞는 저장 항목이 없어요.</string>
+    <string name="search_noResultsInCity" formatted="false">%{city}에는 “%{query}”에 맞는 저장 항목이 없어요.</string>
+    <string name="spaces_addedTo" formatted="false">%{space}에 추가됨</string>
+    <string name="spaces_removedFrom" formatted="false">%{space}에서 제거됨</string>
+    <string name="errors_saveFallback" formatted="false">저장에 실패했어요. 다시 시도해 주세요.</string>
+    <string name="permissions_photosUsage" formatted="false">Shelvr에서 라이브러리의 사진과 스크린샷을 보관함에 저장하고 사진 라이브러리를 정리할 수 있어요.</string>
+    <string name="permissions_photosAddUsage" formatted="false">Shelvr는 여권 스토리처럼 공유한 이미지를 사진에 저장해요.</string>
+    <string name="permissions_calendarUsage" formatted="false">Shelvr는 저장한 내용에서 일정을 추출해 캘린더에 추가해요.</string>
+    <string name="permissions_locationUsage" formatted="false">저장한 장소를 근처에서 찾을 수 있도록 Shelvr가 지도에 현재 위치를 표시합니다.</string>
+    <string name="share_savedCount" formatted="false">%{total}개 중 %{saved}개 저장했어요</string>
+    <string name="legal_consent" formatted="false">계속하면 %{terms}에 동의하고 %{privacy}을 확인한 것으로 간주돼요.</string>
+    <string name="errors_photoTooLarge" formatted="false">읽기에는 사진이 너무 커요. 더 작은 사본을 저장해 주세요 (14 MB 미만).</string>
+    <string name="errors_photoEmpty" formatted="false">이 사진은 비어 있어요. 다시 저장해 주세요.</string>
+    <string name="errors_photoLimit" formatted="false">사진 한도에 도달했어요 (1,000). 더 저장하려면 사진 일부를 삭제하세요.</string>
+    <string name="errors_spaceNameEmpty" formatted="false">공간 이름을 입력하세요.</string>
+    <string name="errors_spaceNameTooLong" formatted="false">공간 이름은 최대 60자까지 입력할 수 있어요.</string>
+    <string name="feedback_sendFailedContact" formatted="false">지금 의견을 보내지 못했어요. 대신 아래로 직접 연락해 주세요:</string>
+    <string name="feedback_unavailableContact" formatted="false">지금은 의견 기능을 사용할 수 없어요. 대신 아래로 직접 연락해 주세요:</string>
+    <string name="cancelSurvey_title" formatted="false">취소하신 이유가 무엇인가요?</string>
+    <string name="cancelSurvey_body" formatted="false">체험 기간은 아직 유효하지만 자동 갱신은 꺼져 있습니다. 답변은 서비스 개선에 도움이 되며 구독 상태는 변경되지 않습니다.</string>
+    <string name="cancelSurvey_tooExpensive" formatted="false">너무 비싸요</string>
+    <string name="cancelSurvey_notUseful" formatted="false">충분히 유용하지 않아요</string>
+    <string name="cancelSurvey_missingFeature" formatted="false">필요한 기능이 없어요</string>
+    <string name="cancelSurvey_other" formatted="false">기타</string>
+    <string name="cancelSurvey_skipLabel" formatted="false">취소 설문 건너뛰기</string>
+    <string name="cancelSurvey_skip" formatted="false">건너뛰기</string>
+    <string name="onboarding_openerTitle" formatted="false">일주일 뒤 당신의 책장.</string>
+    <string name="onboarding_openerBody" formatted="false">링크, 사진, 메모를 저장하는 순간 Shelvr가 읽고 제목을 붙여요. 맞는 스페이스가 있으면 제안해 드려요.</string>
+    <string name="onboarding_haveAccount" formatted="false">이미 계정이 있나요?</string>
+    <string name="onboarding_signIn" formatted="false">로그인</string>
+    <string name="onboarding_invitedToList" formatted="false">리스트에 초대받았나요?</string>
+    <string name="onboarding_joinList" formatted="false">참여하기</string>
+    <string name="onboarding_noInviteTitle" formatted="false">초대 링크가 없어요</string>
+    <string name="onboarding_noInviteBody" formatted="false">받은 초대 링크를 복사한 다음 참여하기를 다시 탭하세요.</string>
+    <string name="onboarding_sampleTee" formatted="false">두꺼운 티셔츠, 세이지</string>
+    <string name="onboarding_sampleNote" formatted="false">아빠한테 우유 넣은 라구 레시피 물어보기</string>
+    <string name="onboarding_sampleEspresso" formatted="false">La Marzocco, 리퍼비시</string>
+    <string name="onboarding_sampleFinishBook" formatted="false">책을 끝까지 읽는 방법</string>
+    <string name="onboarding_sampleOneThing" formatted="false">한 번에 하나만 읽어야 하는 이유</string>
+    <string name="onboarding_sampleRamen" formatted="false">연어 라멘, 반숙 달걀</string>
+    <string name="onboarding_sampleSofa" formatted="false">벨벳 3인용 소파, 포레스트 그린</string>
+    <string name="onboarding_sampleDiner" formatted="false">빨간 부스 다이너</string>
+    <string name="reveal_keepSaving" formatted="false">Pro로 계속 저장하기</string>
+    <string name="reveal_trialNote" formatted="false">처음 구독하는 분은 연간 플랜에서 7일 무료 체험을 받을 수 있어요. 체험이 끝나기 전에 해지하면 요금이 청구되지 않아요.</string>
+    <string name="weekly_previewTime" formatted="false">일 9:00</string>
+    <string name="weekly_previewTitle" formatted="false">주간 책장</string>
+    <string name="weekly_previewBody" formatted="false">%{title} 외 2개가 기다리고 있어요.</string>
+    <string name="weekly_previewFallback" formatted="false">아직 열어 보지 않은 저장 항목.</string>
+    <string name="weekly_nudgeTitle" formatted="false">저장한 것을 잊지 마세요</string>
+    <string name="weekly_nudgeBody" formatted="false">매주 일요일, 저장하고 아직 열어 보지 않은 것을 Shelvr가 다시 가져다 드려요. 저장한 것이 묻히지 않아요. 저장한 것에 대한 알림을 일주일에 한 번 보내 드려요. 설정에서 언제든 바꿀 수 있어요.</string>
+    <string name="weekly_remindMe" formatted="false">매주 알림 받기</string>
+    <plurals name="home_recallBody" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">방금 추가한 항목과 관련된 이전 저장 항목이 %{formattedCount}개 있어요.</item>
+    </plurals>
+    <string name="home_recallKicker" formatted="false">내 선반에서</string>
+    <plurals name="home_recallStackTitle" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">\'%{title}\'와 관련된 이전 저장 항목 %{formattedCount}개</item>
+    </plurals>
+    <string name="home_recallSavedOn" formatted="false">%{date}에 저장</string>
+    <string name="home_recallOldest" formatted="false">가장 오래된 항목: %{date}</string>
+    <string name="home_nextUpTitle" formatted="false">다음으로 열어 보기</string>
+    <string name="home_nextUpRead" formatted="false">읽으려고 저장함</string>
+    <string name="home_nextUpCook" formatted="false">요리하려고 저장함</string>
+    <string name="home_nextUpWatch" formatted="false">보려고 저장함</string>
+    <string name="home_nextUpOpen" formatted="false">나중에 보려고 저장함</string>
+    <string name="splash_skip" formatted="false">인트로 건너뛰기</string>
+    <string name="splash_tagline" formatted="false">나중을 위해 저장하세요</string>
+    <string name="refundConsent_title" formatted="false">업데이트된 약관</string>
+    <string name="refundConsent_disclosure" formatted="false">Apple 환불 심사에 관한 약관이 업데이트되었습니다. 아래에서 동의하면 업데이트된 약관을 수락하고, 환불 요청 시 Shelvr가 RevenueCat을 통해 구매 및 제공 정보를 Apple과 공유하도록 허용합니다. 최종 결정은 Apple이 내립니다. 저장한 항목과 그 안의 장소는 여기에 포함되지 않습니다.</string>
+    <string name="refundConsent_optional" formatted="false">공유는 선택 사항입니다. 공유에 동의하지 않아도 Shelvr를 계속 사용하고 환불을 요청할 수 있습니다. 프로필에서 선택을 변경할 수 있습니다.</string>
+    <string name="refundConsent_accept" formatted="false">동의하고 공유 허용</string>
+    <string name="refundConsent_later" formatted="false">나중에</string>
+    <string name="refundConsent_error" formatted="false">선택을 저장하지 못했습니다. 다시 시도해 주세요.</string>
+    <string name="refundConsent_setting" formatted="false">Apple 환불 데이터 공유</string>
+    <string name="refundConsent_enabled" formatted="false">환불 심사를 위해 구매 및 제공 정보를 Apple과 공유하도록 허용했습니다.</string>
+    <string name="refundConsent_disabled" formatted="false">환불 데이터 공유가 꺼져 있습니다.</string>
+    <string name="refundConsent_syncPending" formatted="false">선택이 저장되었습니다. RevenueCat을 업데이트하는 중이며, 완료될 때까지 이전 설정이 적용될 수 있습니다.</string>
+    <string name="refundConsent_syncFailed" formatted="false">선택은 저장되었지만 환불 데이터 공유가 켜져 있는지 확인하지 못했습니다. 다시 시도하려면 공유를 끈 다음 다시 허용해 주세요.</string>
+    <string name="refundConsent_withdraw" formatted="false">공유 끄기</string>
+    <string name="refundConsent_review" formatted="false">업데이트된 약관 검토</string>
+    <string name="updates_title" formatted="false">앱 업데이트</string>
+    <string name="updates_check" formatted="false">업데이트 확인</string>
+    <string name="updates_checking" formatted="false">확인 중…</string>
+    <string name="updates_downloading" formatted="false">다운로드 중…</string>
+    <string name="updates_restart" formatted="false">재시작하여 업데이트</string>
+    <string name="updates_latest" formatted="false">최신 버전입니다.</string>
+    <string name="updates_checkFailed" formatted="false">업데이트를 확인하지 못했습니다. 연결을 확인하고 다시 시도하세요.</string>
+    <string name="updates_restartFailed" formatted="false">Shelvr를 재시작하지 못했습니다. 앱을 닫았다가 다시 열어 업데이트를 마치세요.</string>
+    <string name="updates_ready" formatted="false">새 버전이 준비되었습니다. 지금 재시작하거나 다음에 Shelvr를 열 때 설치됩니다.</string>
+    <string name="updates_development" formatted="false">개발 빌드에서는 업데이트가 꺼져 있습니다.</string>
+    <string name="updates_embedded" formatted="false">이 빌드에 포함된 버전을 사용 중입니다.</string>
+    <string name="updates_running" formatted="false">%{date} 업데이트를 사용 중입니다.</string>
+    <string name="plan_dateNight" formatted="false">데이트 나이트</string>
+    <string name="plan_saturday" formatted="false">토요일</string>
+    <string name="plan_sunday" formatted="false">일요일</string>
+    <string name="trip_slotDrinks" formatted="false">한잔</string>
+    <string name="trip_slotDessert" formatted="false">디저트</string>
+    <string name="trip_slotWalk" formatted="false">산책</string>
+    <string name="trip_slotBrunch" formatted="false">브런치</string>
+    <string name="trip_slotCoffee" formatted="false">커피</string>
+    <string name="goal_citySomewhere" formatted="false">다른 곳</string>
+    <string name="goal_citySearch" formatted="false">도시 검색</string>
+    <string name="homePlaces_planWhichCity" formatted="false">어느 도시인가요?</string>
+    <string name="homePlaces_planNeedsPlaces" formatted="false">먼저 한 도시의 장소를 몇 곳 저장한 다음 계획을 세워 보세요.</string>
+    <plurals name="homePlaces_noPlaceYet" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">저장 %{formattedCount}개, 아직 장소 없음</item>
+    </plurals>
+    <string name="homePlaces_noPlaceReading" formatted="false">장소 찾는 중…</string>
+    <string name="homePlaces_noPlaceNone" formatted="false">장소가 없어요</string>
+    <string name="homePlaces_reviewTitle" formatted="false">장소가 없는 저장</string>
+    <string name="homePlaces_reviewBody" formatted="false">Shelvr가 읽을 수 없었거나 장소가 언급되지 않았어요. 다시 시도하거나 삭제하세요.</string>
+    <string name="homePlaces_reviewFailed" formatted="false">이 링크를 읽을 수 없어요</string>
+    <string name="homePlaces_toastNoPlace" formatted="false">이 링크에서 장소를 찾지 못했어요</string>
+    <string name="homePlaces_toastView" formatted="false">보기</string>
+    <plurals name="homePlaces_spotCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">장소 %{formattedCount}곳</item>
+    </plurals>
+    <string name="homePlaces_yourSpaces" formatted="false">내 공간</string>
+    <string name="homePlaces_recents" formatted="false">최근</string>
+    <string name="homePlaces_collections" formatted="false">컬렉션</string>
+    <string name="homePlaces_createCollection" formatted="false">컬렉션 만들기</string>
+    <string name="homePlaces_newCollection" formatted="false">새 컬렉션</string>
+    <string name="homePlaces_allSaves" formatted="false">모든 저장 항목</string>
+    <string name="homePlaces_cities" formatted="false">도시</string>
+    <string name="homePlaces_withoutPlace" formatted="false">장소 없음</string>
+    <string name="homePlaces_rowCount" formatted="false">%{title} (%{n})</string>
+    <string name="homePlaces_today" formatted="false">오늘</string>
+    <string name="homePlaces_yesterday" formatted="false">어제</string>
+    <string name="homePlaces_countAtLeast" formatted="false">%{n}+</string>
+    <string name="homePlaces_emptyTitle" formatted="false">TikTok이나 Instagram에서 장소 저장하기</string>
+    <string name="homePlaces_emptyBody" formatted="false">릴스를 Shelvr에 공유하면 해당 도시에 담겨요.</string>
+    <string name="homePlaces_addSpot" formatted="false">장소 추가</string>
+    <string name="homePlaces_everythingSaved" formatted="false">저장한 모든 것</string>
+    <string name="homePlaces_untitled" formatted="false">제목 없음</string>
+    <string name="homePlaces_planDate" formatted="false">데이트 계획하기</string>
+    <string name="homePlaces_planDateHint" formatted="false">하룻밤, 몇 군데 들르기</string>
+    <string name="homePlaces_planTrip" formatted="false">여행 계획하기</string>
+    <plurals name="cityMap_placesFromSaves" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">저장한 장소 %{formattedCount}곳</item>
+    </plurals>
+    <string name="cityMap_placesList" formatted="false">장소 목록</string>
+    <string name="cityMap_placeDetails" formatted="false">%{name} 장소 정보</string>
+    <string name="cityMap_removePlace" formatted="false">%{name} 삭제</string>
+    <string name="cityMap_removedPlace" formatted="false">%{name} 삭제됨</string>
+    <string name="cityMap_noPlacesLeft" formatted="false">남은 장소가 없어요</string>
+    <string name="cityMap_noPlacesLeftBody" formatted="false">%{city}의 다른 장소를 저장하면 여기에 표시돼요.</string>
+    <plurals name="cityProgress_visited" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">%{formattedCount}곳 중 %{visited}곳 방문</item>
+    </plurals>
+    <string name="cityProgress_markVisited" formatted="false">%{name} 방문함으로 표시</string>
+    <string name="cityProgress_unmarkVisited" formatted="false">%{name} 방문 표시 해제</string>
+    <string name="cityProgress_rateLimited" formatted="false">방문 상태를 너무 많이 변경했어요. 몇 분 후에 다시 시도해 주세요.</string>
+    <string name="cityCard_share" formatted="false">지도 공유</string>
+    <string name="cityCard_title" formatted="false">나의 %{city} 리스트</string>
+    <string name="cityCard_footer" formatted="false">Shelvr에 저장됨</string>
+    <string name="cityCard_legendSaved" formatted="false">가고 싶은 곳</string>
+    <string name="cityCard_legendVisited" formatted="false">가본 곳</string>
+    <string name="cityCard_mapLabel" formatted="false">%{city} 지도 카드</string>
+    <string name="opener_tagline" formatted="false">장소를 저장하세요. 데이트도 여행도 계획은 저희가 할게요.</string>
+    <string name="opener_yourCities" formatted="false">내 도시</string>
+    <string name="opener_datePreviewDescription" formatted="false">두 곳을 잇는 도보 11분 코스와 공유할 수 있는 계획.</string>
+    <string name="opener_tripPreviewDescription" formatted="false">저장한 장소가 포함된 3일 여행 일정.</string>
+    <string name="onboardingQ_skip" formatted="false">건너뛰기</string>
+    <string name="onboardingQ_savedTitle" formatted="false">장소를 얼마나 저장했나요?</string>
+    <string name="onboardingQ_savedFew" formatted="false">몇 개뿐</string>
+    <string name="onboardingQ_savedTenToFifty" formatted="false">10~50개</string>
+    <string name="onboardingQ_savedFiftyToTwoHundred" formatted="false">50~200개</string>
+    <string name="onboardingQ_savedHundreds" formatted="false">수백 개</string>
+    <string name="onboardingQ_savedLostCount" formatted="false">셀 수도 없어요</string>
+    <string name="onboardingQ_goalTitle" formatted="false">무엇을 계획하고 싶나요?</string>
+    <string name="onboardingQ_goalDate" formatted="false">데이트</string>
+    <string name="onboardingQ_goalDateBody" formatted="false">저녁, 술 한잔, 깜짝 이벤트</string>
+    <string name="onboardingQ_goalTravel" formatted="false">여행</string>
+    <string name="onboardingQ_goalTravelBody" formatted="false">저장한 곳으로 하루씩</string>
+    <string name="onboardingQ_goalFood" formatted="false">맛집</string>
+    <string name="onboardingQ_goalFoodBody" formatted="false">내 주변, 이번 주</string>
+    <string name="onboardingQ_goalEverything" formatted="false">조금씩 전부</string>
+    <string name="onboardingQ_cityBody" formatted="false">그 도시의 숨은 명소를 담은 실제 릴로 연습해 볼게요.</string>
+    <string name="onboardingNotify_title" formatted="false">저장한 장소를 놓치지 마세요.</string>
+    <string name="onboardingNotify_sub" formatted="false">여행 전에, 그리고 아직 갈 수 있을 때 Shelvr가 알려 드려요.</string>
+    <string name="onboardingNotify_allow" formatted="false">리마인더 켜기</string>
+    <string name="onboardingNotify_now" formatted="false">지금</string>
+    <string name="aha_shareTitle" formatted="false">이 릴스를 저장해 보세요.</string>
+    <string name="aha_sampleBadge" formatted="false">샘플</string>
+    <string name="aha_shareMessages" formatted="false">메시지</string>
+    <string name="aha_shareCopyLink" formatted="false">링크 복사</string>
+    <string name="aha_coachTapThis" formatted="false">여기를 탭하세요 →</string>
+    <string name="aha_coachShare" formatted="false">공유 대상…을 탭하세요 ↓</string>
+    <string name="aha_coachMore" formatted="false">더 보기를 탭하세요 ↓</string>
+    <string name="aha_coachShelvr" formatted="false">Shelvr를 탭하세요 ↓</string>
+    <string name="aha_reading" formatted="false">장소를 찾는 중…</string>
+    <string name="aha_sheetSearch" formatted="false">검색</string>
+    <string name="aha_sheetStory" formatted="false">스토리에 추가</string>
+    <string name="aha_sheetShareTo" formatted="false">공유 대상…</string>
+    <string name="aha_sheetMail" formatted="false">메일</string>
+    <string name="aha_sheetNotes" formatted="false">메모</string>
+    <string name="aha_sheetMore" formatted="false">더 보기</string>
+    <string name="aha_sheetApps" formatted="false">앱</string>
+    <string name="aha_sheetFavorites" formatted="false">즐겨찾기</string>
+    <string name="aha_sheetSuggestions" formatted="false">제안</string>
+    <string name="aha_addedTo" formatted="false">%{city}에 추가했어요</string>
+    <string name="aha_cityPlaces" formatted="false">%{city} · 3곳</string>
+    <string name="aha_fromReel" formatted="false">%{handle}님의 릴스에서</string>
+    <string name="aha_reelBy" formatted="false">%{handle}님의 샘플 릴스</string>
+    <string name="welcomeLetter_title" formatted="false">계획은 덜, 외출은 더</string>
+    <string name="welcomeLetter_body" formatted="false">Shelvr에 오신 걸 환영해요. 늘 가보고 싶던 장소를 위한 앱이에요. 릴스나 게시물을 공유하면 Shelvr가 장소를 찾아 지도에 핀으로 표시하고 데이트나 여행 계획으로 만들어 드려요. 이번 주에 저장한 곳부터 시작해 보세요.</string>
+    <string name="welcomeLetter_signature" formatted="false">Ashish</string>
+    <string name="welcomeLetter_role" formatted="false">Shelvr를 만든 사람</string>
+    <string name="welcomeLetter_cta" formatted="false">Shelvr 둘러보기</string>
+    <string name="setup_title" formatted="false">시작 준비</string>
+    <string name="setup_progress" formatted="false">%{total}개 중 %{done}개 완료</string>
+    <string name="setup_tiktok" formatted="false">TikTok 공유하기</string>
+    <string name="setup_tiktokBody" formatted="false">TikTok에서 공유를 탭한 다음 Shelvr를 고르세요.</string>
+    <string name="setup_instagram" formatted="false">Instagram 릴스나 스크린샷 추가하기</string>
+    <string name="setup_instagramBody" formatted="false">릴스를 공유하거나 장소 스크린샷을 저장하세요.</string>
+    <string name="setup_paste" formatted="false">목록 붙여넣기</string>
+    <string name="setup_pasteBody" formatted="false">메모에 장소가 있나요? 여기에 붙여넣으세요.</string>
+    <string name="onboarding_openerSaveTitle" formatted="false">저장했다면,</string>
+    <string name="onboarding_openerSaveAccent" formatted="false">이제 가보세요.</string>
+    <string name="onboarding_openerSaveBody" formatted="false">TikTok이나 릴스를 공유하면 Shelvr가 장소를 찾아요.</string>
+    <string name="onboarding_openerFileTitle" formatted="false">저장한 장소를,</string>
+    <string name="onboarding_openerFileAccent" formatted="false">하나의 지도에.</string>
+    <string name="onboarding_openerFileBody" formatted="false">저장한 장소를 도시별로 찾아보세요.</string>
+    <string name="onboarding_openerPlanTitle" formatted="false">저장한 장소로</string>
+    <string name="onboarding_openerPlanAccent" formatted="false">계획을 세워보세요.</string>
+    <string name="onboarding_openerPlanBody" formatted="false">데이트 장소를 고르거나 여행을 계획해 보세요.</string>
+    <string name="onboarding_sceneMessages" formatted="false">메시지</string>
+    <string name="onboarding_sceneNotes" formatted="false">메모</string>
+    <string name="onboarding_sceneMore" formatted="false">더 보기</string>
+    <string name="onboarding_sceneLisbon" formatted="false">리스본</string>
+    <string name="onboarding_sceneSpaceMeta" formatted="false">저장 12개 · 장소 9곳</string>
+    <string name="onboarding_scenePlaceTag" formatted="false">장소</string>
+    <string name="onboarding_scenePasteis" formatted="false">Pastéis de Belém</string>
+    <string name="onboarding_sceneMiradouro" formatted="false">Miradouro da Graça</string>
+    <string name="onboarding_sceneTimeOut" formatted="false">Time Out Market</string>
+    <string name="onboarding_sceneLxFactory" formatted="false">LX Factory</string>
+    <string name="onboarding_sceneFiled" formatted="false">리스본에 정리됨</string>
+    <string name="onboarding_sceneDayTitle" formatted="false">1일차 · 알파마와 강변</string>
+    <string name="onboarding_sceneMorning" formatted="false">아침</string>
+    <string name="onboarding_sceneLunch" formatted="false">점심</string>
+    <string name="onboarding_sceneAfternoon" formatted="false">오후</string>
+    <string name="onboarding_sceneEvening" formatted="false">저녁</string>
+    <string name="signInScene_fromReels" formatted="false">저장한 릴스 3개로</string>
+    <string name="signInScene_dateTitle" formatted="false">데이트 · 알파마</string>
+    <string name="signInScene_sunset" formatted="false">노을</string>
+    <string name="signInScene_dinner" formatted="false">저녁</string>
+    <string name="signInScene_dessert" formatted="false">디저트</string>
+    <string name="opener_getStarted" formatted="false">시작하기</string>
+    <string name="map_kindFood" formatted="false">맛집</string>
+    <string name="map_kindCoffee" formatted="false">카페</string>
+    <string name="map_kindDessert" formatted="false">디저트</string>
+    <string name="map_kindDrinks" formatted="false">술집</string>
+    <string name="map_kindDateNight" formatted="false">데이트</string>
+    <string name="map_kindActivities" formatted="false">놀거리</string>
+    <string name="map_kindShopping" formatted="false">쇼핑</string>
+    <string name="map_kindStay" formatted="false">숙소</string>
+    <string name="map_filters" formatted="false">장소 필터</string>
+    <string name="map_filterAll" formatted="false">전체</string>
+    <string name="map_clearCategoryFilters" formatted="false">초기화</string>
+    <string name="map_visitStatus" formatted="false">방문 상태</string>
+    <string name="map_searchPlaceholder" formatted="false">장소 검색</string>
+    <string name="map_searchNoResults" formatted="false">“%{query}”에 맞는 장소가 없어요.</string>
+    <string name="map_searchMore" formatted="false">%{total}개 중 %{count}개 표시 중. 더 입력하면 좁혀져요.</string>
+    <string name="map_showMyLocation" formatted="false">내 위치 보기</string>
+    <string name="map_closedToday" formatted="false">오늘 휴무</string>
+    <string name="map_openAllDay" formatted="false">24시간 영업</string>
+    <string name="map_hoursToday" formatted="false">오늘 %{hours}</string>
+    <string name="map_showAllCities" formatted="false">내 도시 모두 보기</string>
+    <string name="map_continueTrip" formatted="false">%{name} 계획 이어서 하기</string>
+    <string name="navigation_trips" formatted="false">여행</string>
+    <string name="plans_title" formatted="false">플랜</string>
+    <string name="plans_together" formatted="false">함께</string>
+    <string name="plans_newList" formatted="false">새 리스트</string>
+    <string name="plans_trips" formatted="false">여행</string>
+    <string name="tripPlanner_loading" formatted="false">여행을 불러오는 중</string>
+    <string name="tripPlanner_planTrip" formatted="false">여행 계획하기</string>
+    <string name="tripPlanner_emptyTitle" formatted="false">아직 여행이 없어요</string>
+    <string name="tripPlanner_emptyBody" formatted="false">저장한 장소로 하루 단위 여행 일정을 만들어 보세요.</string>
+    <string name="tripPlanner_tripTitle" formatted="false">%{city} 여행</string>
+    <string name="tripPlanner_dateRange" formatted="false">%{start}~%{end}</string>
+    <string name="tripPlanner_lengthWithDates" formatted="false">%{days} · %{dates}</string>
+    <string name="tripPlanner_plannedDate" formatted="false">%{date}에 계획함</string>
+    <plurals name="tripPlanner_stopsFromSaves" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">%{stops} · 저장한 곳 %{formattedCount}곳</item>
+    </plurals>
+    <string name="tripPlanner_dayWithDate" formatted="false">%{day}일차 · %{date}</string>
+    <string name="tripPlanner_tripActions" formatted="false">여행 작업</string>
+    <string name="tripPlanner_delete" formatted="false">여행 삭제</string>
+    <string name="tripPlanner_deleteTitle" formatted="false">이 여행을 삭제할까요?</string>
+    <string name="tripPlanner_deleteBody" formatted="false">계획만 삭제돼요. 저장한 항목은 그대로 남아요.</string>
+    <string name="tripPlanner_deleteFailed" formatted="false">여행을 삭제하지 못했어요. 다시 시도해 주세요.</string>
+    <string name="tripPlanner_goneTitle" formatted="false">이 여행을 찾을 수 없어요</string>
+    <string name="tripPlanner_goneBody" formatted="false">삭제되었을 수 있어요. 라이브러리의 여행에서 새로 계획해 보세요.</string>
+    <string name="tripPlanner_badgeYours" formatted="false">내 저장</string>
+    <string name="tripPlanner_badgeSuggested" formatted="false">추천</string>
+    <string name="tripPlanner_unplanned" formatted="false">미정</string>
+    <string name="tripPlanner_unplannedHint" formatted="false">일정에 못 넣은 곳과 하루 일정에서 뺀 곳이에요.</string>
+    <string name="tripPlanner_stayingAt" formatted="false">숙소: %{name}</string>
+    <string name="tripPlanner_showDay" formatted="false">%{day}일차를 지도에 표시</string>
+    <string name="tripPlanner_allDays" formatted="false">모든 날</string>
+    <string name="tripPlanner_stopNumber" formatted="false">%{number}번째 장소</string>
+    <string name="tripPlanner_fromSave" formatted="false">‘%{title}’에서</string>
+    <string name="tripPlanner_whereTo" formatted="false">어디로 가세요?</string>
+    <string name="tripPlanner_cityPlaceholder" formatted="false">도시 이름 입력</string>
+    <string name="tripPlanner_fewerDays" formatted="false">하루 줄이기</string>
+    <string name="tripPlanner_moreDays" formatted="false">하루 늘리기</string>
+    <string name="tripPlanner_interests" formatted="false">어떤 걸 좋아하세요?</string>
+    <string name="tripPlanner_interestsHint" formatted="false">하나 이상 골라 주세요.</string>
+    <string name="tripPlanner_interestFood" formatted="false">맛집</string>
+    <string name="tripPlanner_interestCoffee" formatted="false">카페</string>
+    <string name="tripPlanner_interestDrinks" formatted="false">술집</string>
+    <string name="tripPlanner_interestCulture" formatted="false">박물관·문화</string>
+    <string name="tripPlanner_interestSights" formatted="false">명소·랜드마크</string>
+    <string name="tripPlanner_interestOutdoors" formatted="false">공원·야외</string>
+    <string name="tripPlanner_interestShopping" formatted="false">쇼핑</string>
+    <plurals name="tripPlanner_paceStops" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">하루 약 %{formattedCount}곳</item>
+    </plurals>
+    <string name="tripPlanner_stay" formatted="false">숙소</string>
+    <string name="tripPlanner_stayPlaceholder" formatted="false">호텔 또는 동네 (선택)</string>
+    <string name="tripPlanner_cityRequired" formatted="false">도시를 고르거나 입력해 주세요.</string>
+    <string name="tripPlanner_emptyResult" formatted="false">%{city}에서 아직 충분한 장소를 찾지 못했어요. 그곳의 장소를 몇 군데 저장하거나 다른 도시를 골라 보세요.</string>
+    <string name="tripPlanner_rateLimited" formatted="false">방금 여행을 많이 계획했어요. 몇 분 후에 다시 시도해 주세요.</string>
+    <string name="tripPlanner_failed" formatted="false">여행을 계획하지 못했어요. 연결을 확인하고 다시 시도해 주세요.</string>
+    <string name="tripPlanner_revealTitle" formatted="false">%{city} 여행을 계획하는 중</string>
+    <string name="tripPlanner_revealRead" formatted="false">저장한 항목을 읽는 중…</string>
+    <string name="tripPlanner_revealFind" formatted="false">근처 장소를 찾는 중…</string>
+    <string name="tripPlanner_revealBuild" formatted="false">하루하루 일정을 짜는 중…</string>
+    <string name="datePlan_title" formatted="false">%{city}에서 데이트 계획하기</string>
+    <string name="datePlan_classic" formatted="false">클래식</string>
+    <string name="datePlan_classicHint" formatted="false">저녁 식사 후 술 한잔이나 디저트</string>
+    <string name="datePlan_lowkey" formatted="false">편안하게</string>
+    <string name="datePlan_lowkeyHint" formatted="false">커피 후 산책</string>
+    <string name="datePlan_surprise" formatted="false">알아서 골라줘</string>
+    <string name="datePlan_surpriseHint" formatted="false">저장한 곳으로 가능한 데이트를 골라 드려요</string>
+    <string name="datePlan_planning" formatted="false">두 사람의 저녁을 찾는 중</string>
+    <string name="datePlan_eveningTitle" formatted="false">%{city}에서 보내는 저녁</string>
+    <string name="datePlan_changeKindFor" formatted="false">%{kind} 데이트. 다른 유형 고르기</string>
+    <string name="datePlan_changeKind" formatted="false">다른 유형 고르기</string>
+    <string name="datePlan_slotDinner" formatted="false">저녁 식사</string>
+    <string name="datePlan_slotAfter" formatted="false">술 한잔이나 디저트</string>
+    <string name="datePlan_slotCoffee" formatted="false">커피</string>
+    <string name="datePlan_slotWalk" formatted="false">산책</string>
+    <string name="datePlan_walk" formatted="false">걸어서 약 %{minutes}분</string>
+    <string name="datePlan_hours" formatted="false">영업시간 및 정보</string>
+    <string name="datePlan_hoursFor" formatted="false">%{name} 영업시간 및 정보</string>
+    <string name="datePlan_change" formatted="false">바꾸기</string>
+    <string name="datePlan_changeFor" formatted="false">%{name} 바꾸기</string>
+    <string name="datePlan_directions" formatted="false">1번 장소 길찾기</string>
+    <string name="datePlan_send" formatted="false">상대에게 보내기</string>
+    <string name="datePlan_saveToDay" formatted="false">%{day}에 저장</string>
+    <string name="datePlan_savedToDay" formatted="false">%{day}에 저장했어요</string>
+    <string name="datePlan_saveFailed" formatted="false">플랜을 저장하지 못했어요. 다시 시도해 주세요.</string>
+    <string name="datePlan_shareIntro" formatted="false">%{city}에서 데이트할래? 계획은 이거야:</string>
+    <string name="datePlan_noAnchorTitle" formatted="false">아직 저장한 곳이 없어요</string>
+    <string name="datePlan_noAnchorClassic" formatted="false">%{city}의 레스토랑이나 바를 저장한 뒤 다시 계획해 보세요.</string>
+    <string name="datePlan_noAnchorLowkey" formatted="false">%{city}의 카페나 공원을 저장한 뒤 다시 계획해 보세요.</string>
+    <string name="datePlan_noPairTitle" formatted="false">장소들이 서로 멀어요</string>
+    <string name="datePlan_noPairBody" formatted="false">%{city}에 저장한 곳 중 걸어서 갈 만한 두 번째 장소가 있는 곳이 없어요. 근처 장소를 몇 곳 더 저장하거나 다른 유형을 골라 보세요.</string>
+    <string name="datePlan_rateLimited" formatted="false">방금 데이트를 많이 계획했어요. 몇 분 뒤에 다시 시도해 주세요.</string>
+    <string name="datePlan_failed" formatted="false">데이트를 계획하지 못했어요. 연결을 확인하고 다시 시도해 주세요.</string>
+    <string name="tripPlanner_badgeAdded" formatted="false">추가함</string>
+    <string name="tripPlanner_edit" formatted="false">여행 편집</string>
+    <string name="tripPlanner_editHint" formatted="false">장소를 길게 누른 채 끌어서 순서나 날짜를 바꿀 수 있어요.</string>
+    <string name="tripPlanner_nameLabel" formatted="false">여행 이름</string>
+    <string name="tripPlanner_addPlace" formatted="false">장소 추가</string>
+    <string name="tripPlanner_addPlaceTo" formatted="false">%{day}에 장소 추가</string>
+    <string name="tripPlanner_removeStop" formatted="false">%{name} 빼기</string>
+    <string name="tripPlanner_placeStop" formatted="false">%{name}을(를) 일정에 넣기</string>
+    <string name="tripPlanner_moveUp" formatted="false">위로 이동</string>
+    <string name="tripPlanner_moveDown" formatted="false">아래로 이동</string>
+    <string name="tripPlanner_moveToDay" formatted="false">%{day}(으)로 이동</string>
+    <string name="tripPlanner_moveToUnplanned" formatted="false">미정으로 이동</string>
+    <string name="tripPlanner_moved" formatted="false">%{name}을(를) 옮겼어요</string>
+    <string name="tripPlanner_movedTo" formatted="false">%{name}을(를) %{day}(으)로 옮겼어요</string>
+    <string name="tripPlanner_removed" formatted="false">%{name}을(를) 뺐어요</string>
+    <string name="tripPlanner_editFailed" formatted="false">변경 사항을 저장하지 못했어요. 다시 시도해 주세요.</string>
+    <string name="tripPlanner_searchPlaceholder" formatted="false">%{city}에서 장소 검색</string>
+    <string name="tripPlanner_addTo" formatted="false">추가할 곳</string>
+    <string name="tripPlanner_fromSaves" formatted="false">내 저장에서</string>
+    <string name="tripPlanner_onAppleMaps" formatted="false">Apple 지도</string>
+    <string name="tripPlanner_searching" formatted="false">검색 중…</string>
+    <string name="tripPlanner_searchEmpty" formatted="false">찾은 장소가 없어요. 다른 이름으로 검색해 보세요.</string>
+    <string name="tripPlanner_searchUnavailable" formatted="false">지금은 검색을 쓸 수 없어요. 저장한 장소는 계속 추가할 수 있어요.</string>
+    <string name="tripPlanner_noSavesLeft" formatted="false">여기서 저장한 장소는 모두 이 여행에 들어 있어요.</string>
+    <string name="tripPlanner_addFailed" formatted="false">장소를 추가하지 못했어요. 다시 시도해 주세요.</string>
+    <string name="tripPlanner_onTrip" formatted="false">이 여행에 있음</string>
+    <string name="spots_finding" formatted="false">장소를 찾는 중…</string>
+    <string name="spots_addedTo" formatted="false">%{city}에 추가됨</string>
+    <plurals name="spots_count" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">이 저장에서 장소 %{formattedCount}곳</item>
+    </plurals>
+    <string name="spots_openCity" formatted="false">%{city} 열기</string>
+    <string name="spots_removePlace" formatted="false">이 저장에서 %{name} 삭제</string>
+    <string name="spots_noneLeft" formatted="false">이 저장에 남은 장소가 없어요</string>
+    <string name="spots_fixPlaces" formatted="false">장소가 틀리거나 빠졌나요?</string>
+    <string name="placeCategory_restaurant" formatted="false">레스토랑</string>
+    <string name="placeCategory_foodMarket" formatted="false">식료품점</string>
+    <string name="placeCategory_cafe" formatted="false">카페</string>
+    <string name="placeCategory_bakery" formatted="false">베이커리</string>
+    <string name="placeCategory_nightlife" formatted="false">나이트라이프</string>
+    <string name="placeCategory_brewery" formatted="false">브루어리</string>
+    <string name="placeCategory_winery" formatted="false">와이너리</string>
+    <string name="placeCategory_distillery" formatted="false">증류소</string>
+    <string name="placeCategory_museum" formatted="false">박물관</string>
+    <string name="placeCategory_landmark" formatted="false">명소</string>
+    <string name="placeCategory_nationalMonument" formatted="false">기념물</string>
+    <string name="placeCategory_castle" formatted="false">성</string>
+    <string name="placeCategory_fortress" formatted="false">요새</string>
+    <string name="placeCategory_park" formatted="false">공원</string>
+    <string name="placeCategory_nationalPark" formatted="false">국립공원</string>
+    <string name="placeCategory_hiking" formatted="false">하이킹</string>
+    <string name="placeCategory_beach" formatted="false">해변</string>
+    <string name="placeCategory_theater" formatted="false">극장</string>
+    <string name="placeCategory_movieTheater" formatted="false">영화관</string>
+    <string name="placeCategory_musicVenue" formatted="false">공연장</string>
+    <string name="placeCategory_stadium" formatted="false">경기장</string>
+    <string name="placeCategory_zoo" formatted="false">동물원</string>
+    <string name="placeCategory_aquarium" formatted="false">아쿠아리움</string>
+    <string name="placeCategory_planetarium" formatted="false">천문관</string>
+    <string name="placeCategory_spa" formatted="false">스파</string>
+    <string name="placeCategory_fitnessCenter" formatted="false">헬스장</string>
+    <string name="placeCategory_amusementPark" formatted="false">놀이공원</string>
+    <string name="placeCategory_bowling" formatted="false">볼링</string>
+    <string name="placeCategory_goKart" formatted="false">고카트</string>
+    <string name="placeCategory_miniGolf" formatted="false">미니골프</string>
+    <string name="placeCategory_rockClimbing" formatted="false">클라이밍</string>
+    <string name="placeCategory_skating" formatted="false">스케이트</string>
+    <string name="placeCategory_store" formatted="false">상점</string>
+    <string name="placeCategory_hotel" formatted="false">호텔</string>
+    <string name="placeCorrection_title" formatted="false">장소 수정</string>
+    <string name="placeCorrection_hint" formatted="false">잘못된 장소를 수정하거나 누락된 장소를 추가하세요. 기존 여행은 변경되지 않습니다.</string>
+    <string name="placeCorrection_replace" formatted="false">장소 바꾸기</string>
+    <string name="placeCorrection_remove" formatted="false">삭제</string>
+    <string name="placeCorrection_city" formatted="false">도시</string>
+    <string name="placeCorrection_search" formatted="false">장소 검색</string>
+    <string name="placeCorrection_save" formatted="false">장소 저장</string>
+    <string name="placeCorrection_retry" formatted="false">이 저장 항목을 다시 열어 최신 장소를 불러온 후 다시 시도하세요.</string>
+    <string name="placeCorrection_wait" formatted="false">이 저장 항목의 처리가 완료될 때까지 기다려 주세요.</string>
+    <string name="sharedLists_title" formatted="false">공유 목록</string>
+    <string name="sharedLists_dateSurpriseHint" formatted="false">이 목록으로 할 수 있는 걸 골라 드려요</string>
+    <string name="sharedLists_noAnchorClassic" formatted="false">이 목록에 %{city}의 식당이나 바를 추가한 뒤 다시 계획해 보세요.</string>
+    <string name="sharedLists_noAnchorLowkey" formatted="false">이 목록에 %{city}의 카페나 공원을 추가한 뒤 다시 계획해 보세요.</string>
+    <string name="sharedLists_noPairBody" formatted="false">이 목록의 %{city} 장소에는 걸어갈 만한 거리에 두 번째 장소가 없어요. 근처 장소를 더 추가하거나 다른 종류를 골라 보세요.</string>
+    <string name="sharedLists_hint" formatted="false">누군가와 함께 모아 두는 장소</string>
+    <string name="sharedLists_start" formatted="false">공유 목록 만들기</string>
+    <string name="sharedLists_newList" formatted="false">새 공유 목록</string>
+    <string name="sharedLists_with" formatted="false">%{names}와 함께</string>
+    <string name="sharedLists_onlyYou" formatted="false">아직 나만</string>
+    <string name="sharedLists_someone" formatted="false">누군가</string>
+    <plurals name="sharedLists_newCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">새 장소 %{formattedCount}곳</item>
+    </plurals>
+    <plurals name="sharedLists_activityOne" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">%{name}이(가) 장소 %{formattedCount}곳을 추가했어요</item>
+    </plurals>
+    <plurals name="sharedLists_activitySomeone" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">누군가 장소 %{formattedCount}곳을 추가했어요</item>
+    </plurals>
+    <plurals name="sharedLists_activityMany" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">%{names}의 새 장소 %{formattedCount}곳</item>
+    </plurals>
+    <string name="sharedLists_alsoAddTo" formatted="false">여기에도 추가</string>
+    <string name="sharedLists_alsoAddFull" formatted="false">%{name} 목록이 가득 찼어요. 더 추가하려면 장소를 하나 삭제하세요.</string>
+    <string name="sharedLists_alsoAddAlready" formatted="false">이 장소들은 이미 %{name} 목록에 있어요.</string>
+    <plurals name="sharedLists_willSee" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">%{name}에게 이 %{formattedCount}곳이 보여요</item>
+    </plurals>
+    <string name="sharedLists_invite" formatted="false">초대</string>
+    <string name="sharedLists_newFrom" formatted="false">%{name}의 새 장소</string>
+    <string name="sharedLists_everythingElse" formatted="false">나머지</string>
+    <string name="sharedLists_savedBy" formatted="false">%{name}이(가) 저장함</string>
+    <string name="sharedLists_youSaved" formatted="false">내가 저장함</string>
+    <string name="sharedLists_pastMemberSaved" formatted="false">나간 사람이 저장함</string>
+    <string name="sharedLists_someoneSaved" formatted="false">누군가 저장함</string>
+    <string name="sharedLists_notYet" formatted="false">아직</string>
+    <string name="sharedLists_iWent" formatted="false">다녀왔어요</string>
+    <string name="sharedLists_wentYou" formatted="false">내가 다녀왔어요</string>
+    <string name="sharedLists_wentOne" formatted="false">%{name} 님이 다녀왔어요</string>
+    <string name="sharedLists_wentYouAnd" formatted="false">나와 %{name} 님이 다녀왔어요</string>
+    <string name="sharedLists_wentTwo" formatted="false">%{first} 님과 %{second} 님이 다녀왔어요</string>
+    <plurals name="sharedLists_wentYouAndMany" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">나와 다른 %{formattedCount}명이 다녀왔어요</item>
+    </plurals>
+    <plurals name="sharedLists_wentMany" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">%{name} 님과 다른 %{formattedCount}명이 다녀왔어요</item>
+    </plurals>
+    <string name="sharedLists_removeFromList" formatted="false">목록에서 제거</string>
+    <string name="sharedLists_placeActions" formatted="false">장소 작업</string>
+    <string name="sharedLists_listActions" formatted="false">목록 작업</string>
+    <string name="sharedLists_trips" formatted="false">이 목록으로 만든 여행</string>
+    <string name="sharedLists_people" formatted="false">멤버</string>
+    <string name="sharedLists_you" formatted="false">나</string>
+    <string name="sharedLists_leave" formatted="false">목록 나가기</string>
+    <string name="sharedLists_leaveTitle" formatted="false">‘%{name}’에서 나갈까요?</string>
+    <string name="sharedLists_leaveBody" formatted="false">내가 추가한 장소는 목록에 남아요.</string>
+    <string name="sharedLists_removeMember" formatted="false">제거</string>
+    <string name="sharedLists_removeMemberTitle" formatted="false">%{name}을(를) 제거할까요?</string>
+    <string name="sharedLists_removeMemberBody" formatted="false">목록을 더 볼 수 없고 이전 초대 링크도 작동하지 않아요. 그 사람이 추가한 장소는 남아요.</string>
+    <string name="sharedLists_goneTitle" formatted="false">이 목록은 더 이상 없어요</string>
+    <string name="sharedLists_goneBody" formatted="false">나갔거나 삭제되었을 수 있어요.</string>
+    <string name="sharedLists_backHome" formatted="false">홈으로</string>
+    <string name="sharedLists_emptyTitle" formatted="false">아직 아무것도 없어요</string>
+    <string name="sharedLists_emptyBody" formatted="false">장소를 추가하거나, 릴스를 공유하고 그 장소를 이 목록에 추가하세요.</string>
+    <string name="sharedLists_failed" formatted="false">목록을 업데이트하지 못했어요. 다시 시도해 주세요.</string>
+    <string name="sharedLists_newTitle" formatted="false">공유 목록 만들기</string>
+    <string name="sharedLists_newBody" formatted="false">함께 모아 둘 장소를 고르세요. 다른 저장은 내 것으로 남아요.</string>
+    <string name="sharedLists_nameLabel" formatted="false">이름</string>
+    <string name="sharedLists_namePlaceholder" formatted="false">데이트 장소</string>
+    <string name="sharedLists_suggestDate" formatted="false">데이트 장소</string>
+    <string name="sharedLists_suggestWeekend" formatted="false">주말 여행</string>
+    <string name="sharedLists_suggestEat" formatted="false">여기서 먹기</string>
+    <string name="sharedLists_startWith" formatted="false">시작 장소</string>
+    <string name="sharedLists_inviteHint" formatted="false">링크가 있는 사람은 누구나 참여할 수 있어요. 나중에 제거할 수 있어요.</string>
+    <string name="sharedLists_sendInvite" formatted="false">초대 보내기</string>
+    <string name="sharedLists_createFailed" formatted="false">목록을 만들지 못했어요. 다시 시도해 주세요.</string>
+    <string name="sharedLists_joinFailed" formatted="false">이 목록에 참여하지 못했어요. 인원이 가득 찼을 수 있어요. 다시 시도하거나 새 링크를 요청해 보세요.</string>
+    <string name="sharedLists_onList" formatted="false">목록에 있음</string>
+    <string name="sharedLists_notCoveredTitle" formatted="false">검색에는 Pro가 필요해요</string>
+    <string name="sharedLists_notCoveredBody" formatted="false">Apple 지도 검색은 내 계정이나 목록을 만든 사람의 계정에 Pro가 있어야 해요.</string>
+    <string name="sharedLists_joinTitle" formatted="false">%{name}이(가) 함께 장소를 저장하고 싶어 해요</string>
+    <string name="sharedLists_joinTitleNoName" formatted="false">누군가 함께 장소를 저장하고 싶어 해요</string>
+    <string name="sharedLists_joinBody" formatted="false">내가 찾은 곳을 추가하고, 상대가 찾은 곳을 보고, 둘 다로 계획하세요.</string>
+    <string name="sharedLists_joinFree" formatted="false">참여는 무료예요. Pro가 필요하지 않아요.</string>
+    <string name="sharedLists_join" formatted="false">목록 참여</string>
+    <string name="sharedLists_nameTitle" formatted="false">뭐라고 불러 드릴까요?</string>
+    <string name="sharedLists_nameBodyJoin" formatted="false">추가한 장소마다 내 이름이 표시돼서 %{name}님이 누가 찾았는지 알 수 있어요. 이름이 없으면 ‘누군가’로 표시돼요.</string>
+    <string name="sharedLists_nameBodyJoinNoName" formatted="false">추가한 장소마다 내 이름이 표시돼서 누가 찾았는지 알 수 있어요. 이름이 없으면 ‘누군가’로 표시돼요.</string>
+    <string name="sharedLists_nameBodyCreate" formatted="false">초대와 추가한 장소에 내 이름이 표시돼서 누가 보냈는지 알 수 있어요. 이름이 없으면 ‘누군가’로 표시돼요.</string>
+    <string name="sharedLists_firstNamePlaceholder" formatted="false">이름</string>
+    <string name="sharedLists_yourName" formatted="false">내 이름</string>
+    <string name="sharedLists_namePreviewPlace" formatted="false">내가 추가한 장소</string>
+    <string name="sharedLists_nameSkip" formatted="false">나중에</string>
+    <string name="sharedLists_nameFailed" formatted="false">이름을 저장하지 못했어요. 다시 시도해 주세요.</string>
+    <plurals name="sharedLists_andMore" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">외 %{formattedCount}곳</item>
+    </plurals>
+    <string name="sharedLists_deadTitle" formatted="false">이 초대는 더 이상 유효하지 않아요.</string>
+    <string name="sharedLists_deadBody" formatted="false">새 링크를 요청하세요.</string>
+    <string name="sharedLists_gateHint" formatted="false">공유 목록은 계속 열 수 있어요.</string>
+    <string name="tripPlanner_badgeOnList" formatted="false">내 목록</string>
+    <string name="sharedLists_startWithHint" formatted="false">도시를 하나 이상 고르세요. 그곳에 이미 저장한 장소도 함께 들어가요.</string>
+    <string name="sharedLists_cityPlaceholder" formatted="false">또는 도시 입력</string>
+    <string name="sharedLists_typedCity" formatted="false">직접 입력한 도시</string>
+    <string name="passport_wentNoDate" formatted="false">가봄</string>
+    <string name="passport_stampedTitle" formatted="false">스탬프 완료</string>
+    <plurals name="passport_stampedBody" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">%{name}이(가) 여권에 추가됐어요. 지금까지 %{formattedCount}곳에 가봤어요.</item>
+    </plurals>
+    <string name="passport_stampInk" formatted="false">%{city} · %{date}</string>
+    <string name="passport_coverCredit" formatted="false">저장한 게시물의 이미지</string>
+    <string name="passport_removeStamp" formatted="false">스탬프 삭제</string>
+    <string name="passport_momentStamped" formatted="false">%{name}에 스탬프</string>
+    <string name="passport_momentFirstInCity" formatted="false">%{city} 첫 스탬프</string>
+    <plurals name="passport_momentBulk" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">%{formattedCount}곳에 스탬프 완료</item>
+    </plurals>
+    <string name="passport_wantToGo" formatted="false">가고 싶어요</string>
+    <string name="passport_title" formatted="false">여권</string>
+    <string name="passport_beenTitle" formatted="false">이미 가본 곳이 있나요?</string>
+    <string name="passport_beenBody" formatted="false">이미 가본 곳에 스탬프를 찍어요</string>
+    <string name="passport_beenSomewhere" formatted="false">이미 가본 곳이 있나요?</string>
+    <plurals name="passport_placesCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">%{formattedCount}곳</item>
+    </plurals>
+    <plurals name="passport_citiesCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">도시 %{formattedCount}곳</item>
+    </plurals>
+    <plurals name="passport_countriesCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">%{formattedCount}개국</item>
+    </plurals>
+    <string name="passport_heroStamped" formatted="false">스탬프 찍은 장소</string>
+    <string name="passport_heroWhere" formatted="false">%{cities} · %{countries}</string>
+    <string name="passport_heroNext" formatted="false">다음 배지: %{badge}</string>
+    <string name="passport_places" formatted="false">장소</string>
+    <string name="passport_cities" formatted="false">도시</string>
+    <string name="passport_countries" formatted="false">나라</string>
+    <string name="passport_elsewhere" formatted="false">기타</string>
+    <string name="passport_coversCredit" formatted="false">저장한 게시물의 이미지</string>
+    <string name="passport_pickBody" formatted="false">여기에 저장하기 전에 가본 곳을 체크하세요.</string>
+    <string name="passport_nothingToStamp" formatted="false">저장한 장소가 모두 여권에 있어요.</string>
+    <string name="passport_pickNone" formatted="false">가본 곳을 골라 주세요</string>
+    <plurals name="passport_stampCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">%{formattedCount}곳에 스탬프</item>
+    </plurals>
+    <string name="passport_cardKicker" formatted="false">단톡방에서 현실로</string>
+    <plurals name="passport_cardTitle" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">저장해 두고 드디어 간 %{formattedCount}곳</item>
+    </plurals>
+    <string name="passport_cardSub" formatted="false">%{city} · %{month}</string>
+    <plurals name="passport_cardMore" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">외 %{formattedCount}곳</item>
+    </plurals>
+    <string name="passport_cardSavedInstagram" formatted="false">Instagram에 저장.</string>
+    <string name="passport_cardSavedTiktok" formatted="false">TikTok에 저장.</string>
+    <string name="passport_cardSavedBoth" formatted="false">Instagram과 TikTok에 저장.</string>
+    <string name="passport_cardSavedElsewhere" formatted="false">나중을 위해 저장.</string>
+    <string name="passport_cardWent" formatted="false">Shelvr로 다녀옴.</string>
+    <string name="passportStory_screenTitle" formatted="false">내 여권</string>
+    <string name="passportStory_kicker" formatted="false">여권 · %{year}</string>
+    <plurals name="passportStory_titleReels" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">릴스에서 저장한 %{formattedCount}곳에 다녀왔어요.</item>
+    </plurals>
+    <plurals name="passportStory_titleSaved" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">저장한 %{formattedCount}곳에 다녀왔어요.</item>
+    </plurals>
+    <plurals name="passportStory_together" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">친구와 함께 찍은 스탬프 %{formattedCount}곳</item>
+    </plurals>
+    <string name="passportStory_more" formatted="false">+%{more}</string>
+    <string name="passportStory_tagline" formatted="false">지금 저장하고,\n진짜로 가 보세요.</string>
+    <string name="passportStory_scan" formatted="false">스캔해서 여권을 비교해 보세요</string>
+    <string name="passportStory_shareLink" formatted="false">링크로 공유하기</string>
+    <string name="passportStory_linkNotePassportMenu" formatted="false">공유하면 코드를 통해 여권을 열 수 있도록 여권 링크가 활성화됩니다. 여권 메뉴에서 공유를 중지할 수 있습니다.</string>
+    <string name="passportStory_linkNote" formatted="false">공유하면 여권 링크가 켜져서 코드로 열 수 있어요. 공유는 설정에서 언제든 중지할 수 있어요.</string>
+    <string name="passport_shareCity" formatted="false">%{city} 공유</string>
+    <string name="passport_momentCityComplete" formatted="false">%{city} 완성</string>
+    <string name="passport_ringCount" formatted="false">%{visited}/%{total}</string>
+    <plurals name="passport_ringLabel" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">%{city}에서 %{formattedCount}곳 중 %{visited}곳 스탬프</item>
+    </plurals>
+    <plurals name="passport_ringLocked" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">%{city}에 저장한 장소 %{formattedCount}곳</item>
+    </plurals>
+    <string name="passport_ringHint" formatted="false">아직 스탬프하지 않은 장소를 보여줘요</string>
+    <string name="passport_ringLockedHint" formatted="false">Shelvr Pro로 장소에 스탬프</string>
+    <string name="passport_notStampedYet" formatted="false">저장했지만 아직 스탬프 없음</string>
+    <string name="passport_nextTitle" formatted="false">다음 스탬프</string>
+    <plurals name="passport_nextBody" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">%{city}에 스탬프할 곳이 %{formattedCount}곳 남았어요</item>
+    </plurals>
+    <string name="passport_cityAllStamped" formatted="false">%{city}에 저장한 장소에 모두 스탬프를 찍었어요.</string>
+    <string name="passport_nextEmpty" formatted="false">지금은 %{city}에서 보여 줄 장소가 없어요.</string>
+    <string name="passport_stampPlace" formatted="false">스탬프</string>
+    <string name="passport_stampPlaceLabel" formatted="false">%{name}에 스탬프</string>
+    <string name="badges_title" formatted="false">마일스톤</string>
+    <string name="badges_earned" formatted="false">배지 획득</string>
+    <string name="badges_unlocked" formatted="false">\'%{badge}\' 배지 획득</string>
+    <plurals name="badges_moreEarned" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">배지 %{formattedCount}개 더</item>
+    </plurals>
+    <string name="badges_shareMessage" formatted="false">Shelvr 여권에서 \'%{badge}\' 배지를 받았어요.</string>
+    <string name="badges_shareHint" formatted="false">이 배지를 공유해요</string>
+    <string name="badges_lockedHint" formatted="false">Shelvr Pro로 배지 받기</string>
+    <string name="badges_firstStamp" formatted="false">첫 스탬프</string>
+    <string name="badges_explorer" formatted="false">탐험가</string>
+    <string name="badges_wanderer" formatted="false">방랑자</string>
+    <string name="badges_globetrotter" formatted="false">세계 여행자</string>
+    <string name="badges_cityHopper" formatted="false">도시 탐방가</string>
+    <string name="badges_passportHolder" formatted="false">여권 소지자</string>
+    <string name="badges_completionist" formatted="false">컴플리트</string>
+    <string name="badges_coffeeCrawler" formatted="false">카페 투어</string>
+    <string name="badges_foodie" formatted="false">미식가</string>
+    <string name="badges_sweetTooth" formatted="false">디저트 러버</string>
+    <string name="badges_nightOwl" formatted="false">올빼미</string>
+    <string name="badges_outAndAbout" formatted="false">나들이꾼</string>
+    <plurals name="badges_goalPlaces" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">%{formattedCount}곳 스탬프</item>
+    </plurals>
+    <plurals name="badges_goalCities" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">도시 %{formattedCount}곳 스탬프</item>
+    </plurals>
+    <plurals name="badges_goalCountries" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">%{formattedCount}개국 스탬프</item>
+    </plurals>
+    <plurals name="badges_goalCompleteCities" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">도시 %{formattedCount}곳 완성</item>
+    </plurals>
+    <plurals name="badges_goalCoffee" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">카페 %{formattedCount}곳 스탬프</item>
+    </plurals>
+    <plurals name="badges_goalFood" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">맛집 %{formattedCount}곳 스탬프</item>
+    </plurals>
+    <plurals name="badges_goalDessert" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">디저트 가게 %{formattedCount}곳 스탬프</item>
+    </plurals>
+    <plurals name="badges_goalDrinks" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">바 %{formattedCount}곳 스탬프</item>
+    </plurals>
+    <plurals name="badges_goalActivities" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">액티비티 %{formattedCount}개 스탬프</item>
+    </plurals>
+    <plurals name="badges_progressPlaces" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">%{formattedCount}곳 중 %{visited}곳</item>
+    </plurals>
+    <plurals name="badges_progressCities" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">도시 %{formattedCount}곳 중 %{visited}곳</item>
+    </plurals>
+    <plurals name="badges_progressCountries" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">%{formattedCount}개국 중 %{visited}개국</item>
+    </plurals>
+    <plurals name="badges_progressCompleteCities" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">도시 %{formattedCount}곳 중 %{visited}곳 완성</item>
+    </plurals>
+    <plurals name="badges_progressCoffee" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">카페 %{formattedCount}곳 중 %{visited}곳</item>
+    </plurals>
+    <plurals name="badges_progressFood" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">맛집 %{formattedCount}곳 중 %{visited}곳</item>
+    </plurals>
+    <plurals name="badges_progressDessert" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">디저트 가게 %{formattedCount}곳 중 %{visited}곳</item>
+    </plurals>
+    <plurals name="badges_progressDrinks" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">바 %{formattedCount}곳 중 %{visited}곳</item>
+    </plurals>
+    <plurals name="badges_progressActivities" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">액티비티 %{formattedCount}개 중 %{visited}개</item>
+    </plurals>
+    <string name="passportShare_share" formatted="false">여권 공유</string>
+    <string name="passportShare_stopSetting" formatted="false">내 여권 공유 중지</string>
+    <string name="passportShare_stopTitle" formatted="false">여권 공유를 중지할까요?</string>
+    <string name="passportShare_stopBody" formatted="false">보낸 링크가 모두 더 이상 열리지 않아요. 언제든 다시 공유할 수 있어요.</string>
+    <string name="passportShare_stop" formatted="false">공유 중지</string>
+    <string name="passportShare_title" formatted="false">%{name}의 여권</string>
+    <string name="passportShare_titleNoName" formatted="false">친구의 여권</string>
+    <string name="passportShare_compare" formatted="false">내 여권과 비교</string>
+    <string name="passportShare_deadTitle" formatted="false">더 이상 공유되지 않는 여권이에요</string>
+    <string name="passportShare_deadBody" formatted="false">새 링크를 받거나 Shelvr에서 내 여권을 시작해 보세요.</string>
+    <plurals name="passportShare_bothHeader" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">둘 다 가 본 곳 %{formattedCount}곳</item>
+    </plurals>
+    <string name="passportShare_compareSub" formatted="false">나만: %{onlyYou} · %{name}만: %{onlyThem}</string>
+    <string name="passportShare_compareSubNoName" formatted="false">나만: %{onlyYou} · 상대만: %{onlyThem}</string>
+    <string name="passportShare_compareEmpty" formatted="false">가 본 곳에 스탬프를 찍으면 여기서 비교할 수 있어요.</string>
+    <string name="passportShare_both" formatted="false">둘 다</string>
+    <string name="passportShare_onlyThem" formatted="false">%{name}만</string>
+    <string name="passportShare_onlyThemNoName" formatted="false">상대만</string>
+    <string name="passportShare_onlyYou" formatted="false">나만</string>
+    <plurals name="passportShare_save" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">상대의 %{formattedCount}곳 저장</item>
+    </plurals>
+    <plurals name="passportShare_saved" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">%{formattedCount}곳 저장했어요</item>
+    </plurals>
+    <string name="passportShare_savedNone" formatted="false">새로 저장할 장소가 없어요</string>
+    <string name="passportShare_fromFriend" formatted="false">%{name}의 여권에서</string>
+    <string name="passportShare_fromFriendNoName" formatted="false">친구의 여권에서</string>
+    <plurals name="freePlan_leftTitle" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">무료 저장 %{formattedCount}개 남음</item>
+    </plurals>
+    <string name="freePlan_usedTitle" formatted="false">무료 저장 %{limit}개를 모두 사용했어요</string>
+    <string name="freePlan_leftBody" formatted="false">Pro로 장소를 계속 저장하세요.</string>
+    <string name="freePlan_seePlans" formatted="false">요금제 보기</string>
+    <string name="freePlan_outBody" formatted="false">저장한 장소는 계속 볼 수 있어요. Pro로 바꾸면 이 링크를 바로 저장해 드려요. 다른 것을 공유하면 이 링크는 바뀌어요.</string>
+    <string name="freePlan_keepLink" formatted="false">나중을 위해 링크 남기기</string>
+    <string name="freePlan_discardLink" formatted="false">링크 버리기</string>
+    <string name="freePlan_readingTitle" formatted="false">마지막 무료 저장을 아직 읽고 있어요</string>
+    <string name="freePlan_readingBody" formatted="false">장소를 찾지 못하면 그 저장은 돌려드려요. 이 링크는 남겨 두었다가 그때 다시 시도할게요. 다른 것을 공유하면 이 링크는 바뀌어요.</string>
+    <string name="freePlan_ok" formatted="false">확인</string>
+    <string name="freePlan_photosNeedPro" formatted="false">사진은 Pro가 필요해요</string>
+    <string name="freePlan_photosBody" formatted="false">사진은 무료 저장에 포함되지 않아요. Pro로 바꾸면 사진도 저장할 수 있고, 이 사진도 바로 저장해 드려요.</string>
+    <string name="freePlan_discardPhoto" formatted="false">사진 버리기</string>
+    <string name="onboardingQ_cityTitleTrip" formatted="false">다음 여행지는 어디인가요?</string>
+    <string name="onboardingQ_cityTitleOut" formatted="false">주로 어디서 놀아요?</string>
+    <string name="onboardingChart_title" formatted="false">저장한 장소를 활용해 볼까요?</string>
+    <string name="onboardingChart_lost" formatted="false">저장만 하고 잊은 곳들</string>
+    <string name="onboardingChart_goalDate" formatted="false">데이트 계획 완료</string>
+    <string name="onboardingChart_goalTrip" formatted="false">여행 계획 완료</string>
+    <string name="onboardingChart_goalWeekend" formatted="false">주말 계획 완료</string>
+    <string name="onboardingChart_now" formatted="false">지금</string>
+    <string name="onboardingChart_whenWeekend" formatted="false">이번 주말</string>
+    <string name="onboardingChart_whenTrip" formatted="false">다음 여행</string>
+    <string name="onboardingChart_chartLabel" formatted="false">지금의 %{lost}에서 %{goal}까지의 곡선. %{when}</string>
+    <string name="onboardingStatement_cityPicked" formatted="false">%{city}, 좋은 선택이에요.\n\n%{city}의 첫 장소를 저장해 봐요.</string>
+    <string name="onboardingStatement_cityStart" formatted="false">%{city}의 첫 장소를 저장해 봐요.</string>
+    <string name="onboardingStatement_firstSave" formatted="false">첫 저장 완료!\n타고났네요.\n\n이제 지도에서 확인해 볼까요? 🗺️</string>
+    <string name="onboardingCarousel_together" formatted="false">함께하는 사람들과\n같이 계획해요.</string>
+    <string name="onboardingCarousel_eat" formatted="false">‘어디서 먹지?’\n이제 그만.</string>
+    <string name="onboardingCarousel_map" formatted="false">저장한 모든 장소를\n지도 하나에.</string>
+    <string name="onboardingCarousel_next" formatted="false">다음 슬라이드</string>
+    <string name="sharedLists_nameBodyWelcome" formatted="false">공유 목록에 있는 사람들에게 보이고, 내가 공유한 항목이나 내가 소유한 목록, 내가 보낸 추천 목록의 링크가 있는 사람에게도 보여요.</string>
+    <string name="tripSetup_title" formatted="false">다음 여행을 계획해 보세요</string>
+    <string name="tripSetup_cover" formatted="false">커버 사진 추가</string>
+    <string name="tripSetup_coverFailed" formatted="false">커버 사진을 추가할 수 없어요.</string>
+    <string name="tripSetup_countries" formatted="false">국가</string>
+    <string name="tripSetup_addCountries" formatted="false">국가 추가</string>
+    <string name="tripSetup_chooseCountries" formatted="false">국가 선택</string>
+    <string name="tripSetup_searchCountries" formatted="false">국가 검색</string>
+    <string name="tripSetup_noCountries" formatted="false">일치하는 국가가 없어요</string>
+    <string name="tripSetup_dates" formatted="false">여행 날짜</string>
+    <string name="tripSetup_startDate" formatted="false">시작일</string>
+    <string name="tripSetup_endDate" formatted="false">종료일</string>
+    <string name="tripSetup_useDays" formatted="false">여행 일수로 계획하기</string>
+    <string name="tripSetup_useDates" formatted="false">날짜로 계획하기</string>
+    <string name="tripSetup_start" formatted="false">계획 시작</string>
+    <string name="tripSetup_generate" formatted="false">여행 일정 생성</string>
+    <string name="tripSetup_baseCity" formatted="false">거점 도시 (선택 사항)</string>
+    <string name="tripSetup_searchHotel" formatted="false">호텔 검색</string>
+    <string name="tripSetup_decideLater" formatted="false">나중에 결정</string>
+    <string name="tripSetup_emptyDay" formatted="false">아직 일정이 없어요</string>
+    <string name="tripSetup_fillDay" formatted="false">이날 일정 채우기</string>
+    <string name="tripSetup_dropPin" formatted="false">핀 놓기</string>
+    <string name="tripSetup_usePin" formatted="false">이 핀 사용</string>
+    <string name="tripSetup_mapPin" formatted="false">핀으로 지정한 숙소</string>
+    <string name="tripSetup_stayNearSaves" formatted="false">저장한 장소 근처에 머물기</string>
+    <string name="tripSetup_suggestedCountry" formatted="false">추천</string>
+    <string name="tripSetup_popularCountries" formatted="false">인기 여행지</string>
+    <string name="tripSetup_allCountries" formatted="false">모든 국가</string>
+    <string name="tripSetup_removeCountry" formatted="false">%{name} 삭제</string>
+    <string name="tripDay_overview" formatted="false">개요</string>
+    <string name="tripDay_progress" formatted="false">%{total}개 중 %{current}번째</string>
+    <string name="tripDay_selectedStops" formatted="false">추가할 장소</string>
+    <string name="tripDay_noKept" formatted="false">선택한 장소 없음</string>
+    <string name="tripDay_suggestionsChanged" formatted="false">여행 일정이 변경됐어요. 미리보기를 닫고 다시 시도해 주세요.</string>
+    <string name="tripDay_keep" formatted="false">선택</string>
+    <string name="tripDay_skip" formatted="false">건너뛰기</string>
+    <string name="tripDay_addSelected" formatted="false">선택한 장소 추가</string>
+    <string name="tripDay_addSaveToDay" formatted="false">%{day}에 %{name} 추가</string>
+    <string name="cityStamps_add" formatted="false">가 본 도시…</string>
+    <string name="cityStamps_title" formatted="false">가 본 도시</string>
+    <string name="cityStamps_body" formatted="false">가 본 도시를 탭하면 여권에 스탬프가 찍혀요. 다시 탭하면 스탬프를 지워요.</string>
+    <string name="cityStamps_noMatch" formatted="false">아직 없는 도시예요.</string>
+    <string name="cityStamps_label" formatted="false">%{city}, 도시 스탬프</string>
+    <string name="cityStamps_removeHint" formatted="false">여권에서 스탬프를 지워요</string>
+    <string name="cityStamps_removeTitle" formatted="false">여권에서 %{city}을(를) 지울까요?</string>
+    <string name="cityStamps_remove" formatted="false">스탬프 지우기</string>
+    <string name="cityStamps_lockedHint" formatted="false">Shelvr Pro로 도시에 스탬프</string>
+    <string name="cityStamps_saveFailed" formatted="false">도시를 업데이트하지 못했어요</string>
+    <string name="cityStamps_rateLimited" formatted="false">도시 변경이 너무 많아요. 몇 분 후에 다시 시도하세요.</string>
+    <string name="cityStamps_onboardingTitle" formatted="false">어디에 가 봤나요?</string>
+    <string name="cityStamps_onboardingBody" formatted="false">가 본 도시를 탭하세요. 하나하나가 여권의 스탬프가 돼요.</string>
+    <string name="passport_momentCityStamp" formatted="false">%{city}에 가 봤어요</string>
+    <plurals name="passport_paywallHeadline" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">여권에 도시 %{formattedCount}곳</item>
+    </plurals>
+    <string name="mapSheet_groupTitle" formatted="false">%{name} +%{count}</string>
+    <string name="navigation_calendar" formatted="false">캘린더</string>
+    <string name="navigation_explore" formatted="false">둘러보기</string>
+    <string name="cityMap_showList" formatted="false">목록 보기</string>
+    <plurals name="cityMap_seeMore" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">%{formattedCount}개 더 보기</item>
+    </plurals>
+    <string name="placePage_call" formatted="false">전화</string>
+    <string name="placePage_website" formatted="false">웹사이트</string>
+    <string name="placePage_savesTab" formatted="false">저장</string>
+    <string name="placePage_aboutTab" formatted="false">정보</string>
+    <string name="item_savedFrom" formatted="false">%{source}에서 저장</string>
+    <string name="calendar_emptyDay" formatted="false">이 날은 계획이 없어요</string>
+    <string name="calendar_fromYourSaves" formatted="false">저장한 장소에서</string>
+</resources>

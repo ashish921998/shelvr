@@ -5,9 +5,10 @@ The Kotlin app that replaces the Expo client on Android, one milestone at a time
 `apps/ios`, not the Expo code.
 
 - `kit` is plain Kotlin on the JVM, with no Android dependency: `AppEnvironment`, the Convex Auth
-  session (`auth/`), the OAuth callback flow and `Backend`, which owns the signed-in state.
+  session (`auth/`), the OAuth callback flow, `Backend`, which owns the signed-in state, and the
+  map rules (`map/`: Discover boxes, filters, pin emoji, visits, hours, pin density).
   `./gradlew :kit:test` runs it without an emulator. Its tests can read the shared fixtures in
-  `apps/ios/TestData`.
+  `apps/ios/TestData` and the ShelvrKit map fixtures.
 - `app` is Jetpack Compose and Material 3, plus the Android adapters: the Keystore store, the
   Custom Tab and the Convex client (`dev.convex:android-convexmobile`).
 
@@ -65,17 +66,19 @@ Never commit a keystore.
 ## RevenueCat keys
 
 Billing uses RevenueCat (`purchases-android` and `purchases-ui`) with the Convex `users._id` as the
-app user ID. The public SDK keys are read at build time from Gradle properties, environment variables or a
-gitignored `apps/android/revenuecat.properties`:
+app user ID. The public SDK keys are read at build time from Gradle properties, environment
+variables or a gitignored `apps/android/revenuecat.properties`:
 
 ```properties
 REVENUECAT_TEST_KEY=test_...
 REVENUECAT_ANDROID_KEY=goog_...
 ```
 
-Debug uses the Test Store key (`test_`, Development project, entitlement `shelvr_pro`); Release uses
-the Play key (`goog_`, production project, entitlement `Shelvr Pro`). Without the right key the app
-still runs, and the paywall shows its load-failed message.
+Debug uses the Test Store key (`test_`, the same key as `EXPO_PUBLIC_REVENUECAT_TEST_KEY` in
+`apps/native/.example.env`, entitlement `shelvr_pro`); Release uses the Play key (`goog_`,
+production project, entitlement `Shelvr Pro`). The Android workflow passes the
+`REVENUECAT_ANDROID_KEY` secret to the build. Without the right key the app still runs, and the
+paywall shows its load-failed message.
 
 ## Build and test
 
@@ -94,6 +97,27 @@ The Gradle wrapper downloads Gradle 9.6.0 on first run. If Maven Central answers
 egress address can hit its rate limit), add a mirror for that run:
 `-Pshelvr.mavenMirror=https://maven-central.storage-download.googleapis.com/maven2/`.
 
+## Navigation and links
+
+Signed in, the app is a Map tab and a Library tab under a bottom bar (Map or Library, +, Go out),
+with screens pushed on top through Navigation 3 (`app/.../shell`). Every way in goes through one
+parser, `AppLink` in `kit/links`, ported from `ShelvrKit`: App Links on `tryshelvr.app` and
+`shelvr-web.vercel.app` (`/auth/callback`, `/l/`), the `shelvr` and `shelvr-preview` schemes, push
+payloads (`PushNotificationOpen`) and the retired routes, which open the Library. `ShellState`
+decides what a link does to the tabs and the back stack. A screen that has no Kotlin view yet
+shows its route; a milestone adds its screen as a branch in `shell/Destinations.kt`.
+
+A tapped push opens its route only when its `registrationId` is the signed-in session's, so a late
+push for another account, or one sent to the Expo app's registration before an upgrade, opens the
+app where it was.
+
+```sh
+adb shell "am start -a android.intent.action.VIEW -p app.shelvr.save.preview -d 'https://tryshelvr.app/l/tok123'"
+```
+
+A Debug build cannot verify the App Links (`assetlinks.json` lists the Release package only), so
+pass `-p` to open them on it.
+
 ## Emulator checks
 
 `tools/emulator-checks.sh` drives a Debug build on a running emulator with `adb` against the dev
@@ -101,13 +125,13 @@ deployment. It first waits up to three minutes for the emulator to resolve the d
 (`BACKEND_HOST`), and fails as `failure-dns` if it never does, so a runner without DNS is not
 reported as a sign-in failure. CI points the emulator at public DNS servers. It then signs in anonymously, reads `users:getCurrentUser` through an authenticated
 subscription, then checks that the same account still reads after process death, after the
-network drops and comes back, and after process death once more, and saves a screenshot at each
-step. A subscription opened after a trip to the background must come from the same process. After
-the network comes back, the screen's subscription number must be higher than before the outage, so
-a result left over from the old subscription cannot pass. At the
-end it fails on a crash or "not responding" for the app in the logs, or on a StrictMode report of
-main-thread disk access from app code. The one exception is the Convex client loading its native
-library through JNA when the app starts.
+network drops and comes back, and after process death once more. After the network comes back,
+the screen's subscription number must be higher than before the outage, so a result left over from
+the old subscription cannot pass. It then opens every link shape, checks that a push without this session's registration opens nothing, and opens the bottom bar's
+actions, and saves a screenshot at each step. A subscription opened after a trip to the background
+must come from the same process. At the end it fails on a crash or "not responding" for the app in
+the logs, or on a StrictMode report of main-thread disk access from app code. The one exception is
+the Convex client loading its native library through JNA when the app starts.
 
 The checks install over `app.shelvr.save.preview` and clear its data, and the Expo preview build
 uses the same package. So the script runs only against the emulator named in `ANDROID_SERIAL`, and
@@ -124,3 +148,164 @@ ANDROID_SERIAL=emulator-5554 ./tools/emulator-checks.sh app/build/outputs/apk/de
 minutes instead, past the access token's one-hour lifetime. Each run keeps its screenshots, UI dumps
 and logs as the `emulator-checks` artifact, and every failure adds a screenshot and a UI dump named
 after it.
+
+## Copy and analytics
+
+- **Copy.** `app/src/main/res/values*/copy.xml` is written from `apps/native/src/locales/*.json`
+  by `./gradlew :kit:generateStringResources`; do not edit it by hand. A catalog key becomes a
+  resource name with `.` replaced by `_` (`account.apple` is `R.string.account_apple`), and a key
+  with plural forms becomes `<plurals>`. Messages keep their named values (`%{city}`): read them
+  with `copy(R.string.x, "city" to name)` or `copy(R.plurals.x, count)` from
+  `app.shelvr.save.platform`, which fill `%{count}` and `%{formattedCount}` too. `:kit:test` fails
+  when the committed files no longer match the catalogs, and a hand-written string must not reuse
+  a catalog name. `tools/locale-screenshots.sh` checks the sign-in screen in French, German and
+  English on the emulator.
+- **Analytics.** PostHog starts when the build has `POSTHOG_PROJECT_TOKEN` and `POSTHOG_HOST` in
+  its environment, and sends the event names `apps/native/src/lib/analytics.ts` uses. A tapped push
+  records `notification_opened`, with its kind and ID only, once the shell confirms it was sent to
+  this session. The check keeps those properties through process death, and the open is sent only
+  while PostHog is identified as the account the check matched.
+
+## Push notifications
+
+The backend sends every push through the Expo push service, so the Kotlin app registers an
+`ExponentPushToken`, not a raw FCM token. `kit/push` is a port of
+`apps/ios/ShelvrKit/Sources/ShelvrKit/PushRegistration.swift`:
+
+- `ExpoPushRequest` exchanges the FCM token at `exp.host` for an Expo token, with the EAS project
+  ID, the package name and the installation ID. The installation ID is the one the Expo build
+  wrote (`expo_notifications_installation_uuid.txt` in `noBackupFilesDir`), so an in-place update
+  keeps the same Expo token.
+- `PushTokenStore` keeps this phone's registrations. A registration ID is derived from the
+  session (`sub` of the access token) and an install secret, so a new sign-in gets a new one.
+  Registering a token retires every older record; signing out or switching accounts calls
+  `notifications:unregisterInstallation` for each stale record, which needs no session. A sign-out
+  also hands `PushTokenWorker` the departing session's registration ID, worked out from its token,
+  plus any IDs stored at that moment, so a registration still in flight is covered. Each ID gets
+  its own job, and a later sign-out keeps one already pending. A job retries with network until
+  the server confirms, so an offline sign-out is revoked even if Android ends the process before
+  the app is opened again, and a later account's registration is never touched. The call needs
+  the Expo token from the stored record: while the store cannot be decrypted the job keeps
+  retrying, and if it never can again, the registration stays enabled on the server. If neither
+  the install secret nor the store can be read at sign-out, no job is scheduled; the signed-out
+  pass retires the records once the app runs again.
+  A token another account owns stops retries for that session.
+- Expo sends a push with a title as an FCM notification message. While the app is in the
+  background or not running, Android shows it on the push's channel with `ic_notification`, as
+  iOS shows an alert, and the app's check below does not run; revoking the registration is what
+  stops new ones after a sign-out. One Firebase already queued for a phone that was offline can
+  still show, as on iOS. While the app is in the foreground, Android hands the push to
+  `ShelvrMessagingService`, which reads the title and text from the notification part (falling
+  back to Expo's `title` and `message` data fields) and draws it itself.
+- `PushDeliveryState` silences pushes for a token until the server has confirmed it for the
+  current session. `ShelvrMessagingService` shows a push it receives only when
+  `PushRegistrar.permitsPresentation` allows it: in a cold process
+  that means the stored session, read the way session restore reads it (nothing while a sign-out
+  is pending or its marker cannot be read), confirmed the current FCM token. A push must also
+  name that session's registration in its `registrationId` data field, so one Firebase delivers
+  late, after another account took over the token, does not show while the app is open. A push
+  without the field does not show either, so the backend has to send it before this build shows
+  any push in the foreground.
+- The channel IDs are the Expo build's (`weekly-shelf`, `save-reminders`, `plan-votes`,
+  `trial-reminder` and Expo's fallback). `PushChannelTest` fails if the backend sends to a
+  channel the app does not create.
+
+### What a push build needs
+
+None of this is in the repository. Without it the app builds and runs with push turned off.
+
+1. **The Firebase client file.** Use the `google-services.json` the Expo Android build uses (the
+   `GOOGLE_SERVICES_JSON` file variable in EAS). It must have a client for
+   `app.shelvr.save.preview` (Debug) and `app.shelvr.save` (Release); the Gradle build reads the
+   one that matches the package. Put it at `apps/android/app/google-services.json` (gitignored),
+   or point the `GOOGLE_SERVICES_JSON` environment variable (or Gradle property) at it. The Android
+   workflow sets neither, so CI builds have push turned off.
+   Nothing from it is committed; its values end up in `BuildConfig`.
+2. **Expo's FCM credentials for the Debug package.** In EAS credentials for the project
+   (`c6c97aa7-6676-47a1-8ffc-9a1339c2bc19`), assign the FCM v1 service account of that Firebase
+   project to the Android application ID `app.shelvr.save.preview`. Without it Expo issues a
+   token but cannot deliver to it.
+3. **Notification permission** on Android 13 and later. The Debug build asks once after sign-in.
+
+### Send a push from the dev deployment
+
+Sign in on the `.preview` build and allow notifications. The account needs:
+
+- the weekly shelf turned on: its `notificationPreferences` row has `weeklyShelfEnabled: true`,
+  and `nextDigestAt` at or before now (set it in the dashboard if it is still in the future);
+- at least three ready saves it has not opened, none of them on a planned trip or in one of its
+  recent delivered digests;
+- no `weeklyDigests` row for the current week, since a second digest in the same week is
+  skipped.
+
+Run the command from the Convex package (`apps/backend`; `apps/native` before the move) against
+the dev deployment the Debug build talks to: `apps/backend/.env.local` must name
+`amicable-antelope-639` (`pnpm exec convex dev --configure` selects it). Use the user ID the
+Debug placeholder shows and the current time in milliseconds. A later time leaves the digest
+pending until the clock reaches it, and an earlier one than `nextDigestAt` sends nothing:
+
+```sh
+pnpm exec convex run notifications:prepareWeeklyDigest "{\"userId\":\"<user id>\",\"now\":$(date +%s000)}"
+```
+
+Each call moves `nextDigestAt` a week ahead, so reset it before running the command again.
+
+The digest goes out on the `weekly-shelf` channel. `notificationDevices` shows the registered
+row with `platform: "android"` and the `registrationId` the app sent; a failed delivery shows on
+the `weeklyDigests` row. To tell a credentials problem from an app problem, send to the same
+`ExponentPushToken` with Expo's push tool (expo.dev/notifications), with
+`{"registrationId": "<the row's registrationId>"}` as the data: with the app in the foreground it
+drops a push without it (in the background Android shows the push without asking the app).
+Expo reports a missing FCM credential there.
+
+## Saving
+
+`kit/saving` ports the share inbox from `ShelvrKit` (`ShareInbox`, `ShareInboxProcessor`,
+`PastedLink`, `SharedWebLink`). `ShareActivity` takes `ACTION_SEND` and `ACTION_SEND_MULTIPLE`
+text shares within the bounds the Expo build used (20 items, 256 KiB of text), writes each item
+with its `share:<uuid>` operation to `no_backup/share-inbox`, and opens the app, which saves the
+queue once an account is signed in. While the account that received it stays signed in, an item
+stays queued until the server answers, so a retry reuses its operation and saves once. Signing
+out or switching accounts drops that account's unsaved shares. Photo shares arrive with the Pro gate (milestone 7). The
+Library tab has the Save a link sheet and the account's recent saves.
+
+`tools/share-checks.sh` runs after the session checks in CI: a cold share before sign-in, a
+warm and a cold share, a multi-item share with one refused item, a retry after a dropped
+response (the Debug-only `no_backup/drop-next-save-response` flag makes the next link save throw
+after the server commits), and a pasted link. Like `emulator-checks.sh`, it refuses a real
+device or an existing install unless `REPLACE_INSTALL=1`. Its screenshots are in the
+`emulator-checks` artifact under `share/`.
+
+## Library
+
+The Library tab is Library Home (`library/LibraryHomeScreen.kt`): search, All saves, Cities, saves
+without a place and Recents, with the Save a link button and recent saves above them. Its screens
+open through the shell like any other link, using the Expo app's routes: `/saves`
+(`/saves?filter=unplaced` for saves without a place), `/cities`, `/item/<id>` and
+`/edit-save-places?itemId=<id>`. A push or deep link to `/item/<id>` opens the save itself. The
+city photos are the files the Swift app bundles (`apps/ios/Shelvr/CityPictures`), packaged as
+assets, and images load through Coil.
+
+`tools/library-checks.sh` walks the Library on the same emulator after the session checks: it
+signs in anonymously, opens the Library tab, loads the dev fixtures (`devFixtures:resetCurrentUser`)
+when the Library is empty, then screenshots Home, search, All saves, an item, Edit places (where it
+removes a place, saves, and checks the save has one place fewer), Cities and saves without a place,
+and records `dumpsys gfxinfo` while scrolling All saves. Like the other scripts, it refuses a real
+device or an existing install unless `REPLACE_INSTALL=1`. CI keeps its output under `library/` in
+the `emulator-checks` artifact.
+
+## Map
+
+The Map tab is the first tab (`map/MapScreen.kt`). It shows your saved places and the Discover
+places, grouped into clusters where pins crowd, and loads Discover by area from `places:inArea` as
+the camera moves. Category chips and the Went filter narrow the pins. The title is the city in
+view, which opens the city page; when you have saved places in other cities it opens a menu with
+that city and Show all cities. A pin opens the place card, with Open in Maps and, for a saved
+place, View save. The city in view is the one Go out plans for.
+
+`tools/map-checks.sh` runs after `library-checks.sh` on the same emulator and reuses its signed-in,
+fixture-loaded account, so it neither installs nor clears data. It refuses a real device, or a
+device where the package is not installed. It switches to the Map tab and screenshots the opening
+city, a place card, all cities with clusters, a zoomed-in area and a category filter, then checks
+that the Map tab survives process death. CI keeps its output under `map/` in the `emulator-checks`
+artifact.
