@@ -36,16 +36,19 @@ export async function expectPaywall(screen: Screen): Promise<void> {
   const title = paywallTitle(screen);
   const loadFailed = screen.getByText(/^We couldn’t load subscription options/);
   const signIn = screen.getByTestId("dev-login-button");
+  let sawLoadFailed = false;
   await pollUntil(
     async () => {
       if ((await title.isVisible()) || (await signIn.isVisible())) return true;
-      if (await loadFailed.isVisible())
-        await screen.getByLabel("Try again").tap();
+      if (await loadFailed.isVisible()) {
+        sawLoadFailed = true;
+        await screen.getByLabel("Try again").tap({ timeout: 5000 });
+      }
       return false;
     },
     { timeout: PAYWALL_LOAD_MS },
-  ).catch(async (error: unknown) => {
-    if (!(await loadFailed.isVisible())) throw error;
+  ).catch((error: unknown) => {
+    if (!sawLoadFailed) throw error;
     throw new Error(
       `${STORE_DOWN}: the paywall still could not load subscription options`,
       { cause: error },
@@ -66,7 +69,9 @@ export async function continueToPaywall(
   const notNow = screen.getByRole("button", "Not now");
   await pollUntil(
     async () =>
-      (await notNow.isVisible()) || (await paywallTitle(screen).isVisible()),
+      (await notNow.isVisible()) ||
+      (await paywallTitle(screen).isVisible()) ||
+      (await screen.getByTestId("dev-login-button").isVisible()),
     { timeout: 60_000 },
   );
   const asked = await notNow.isVisible();
