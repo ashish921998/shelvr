@@ -33,6 +33,10 @@ class LibraryRepository(private val client: ConvexClientWithAuth<String>) {
 
     suspend fun retry(id: String): Boolean = client.mutation<Boolean>("items:reprocessItem", mapOf("id" to id))
 
+    suspend fun markOpened(id: String) {
+        client.mutation<JsonElement?>("notifications:markItemOpened", mapOf("itemId" to id))
+    }
+
     suspend fun delete(id: String) {
         client.mutation<JsonElement?>("items:deleteItem", mapOf("id" to id))
     }

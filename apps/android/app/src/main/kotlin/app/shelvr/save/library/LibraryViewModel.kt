@@ -38,6 +38,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     private val _canResetFixtures = MutableStateFlow(false)
     private val _resetting = MutableStateFlow(false)
     private val _resetFailed = MutableStateFlow(false)
+    private var resetJob: Job? = null
 
     val feed: StateFlow<LibraryFeed> = _feed.asStateFlow()
     val query: StateFlow<String> = _query.asStateFlow()
@@ -61,6 +62,8 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             app.backend.state.map { (it as? Backend.State.SignedIn)?.userId }.distinctUntilChanged().collectLatest { owner ->
                 _feed.value = LibraryFeed()
                 _query.value = ""
+                resetJob?.cancel()
+                _resetting.value = false
                 _resetFailed.value = false
                 _search.value = LibrarySearch.Loading
                 _unplaced.value = null
@@ -157,7 +160,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     fun resetFixtures() {
         if (_resetting.value) return
-        viewModelScope.launch {
+        resetJob = viewModelScope.launch {
             _resetting.value = true
             _resetFailed.value = false
             try {

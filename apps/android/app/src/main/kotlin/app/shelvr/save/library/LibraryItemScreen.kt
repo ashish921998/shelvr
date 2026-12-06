@@ -1,5 +1,9 @@
 package app.shelvr.save.library
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -48,11 +52,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.withResumed
 import app.shelvr.kit.library.LibrarySave
 import app.shelvr.save.R
 import app.shelvr.save.platform.copy
@@ -93,6 +100,19 @@ fun LibraryItemScreen(
         repository.save(id).collect { result -> state = result.fold({ ItemState.Loaded(it) }, { ItemState.Failed }) }
     }
     val save = (state as? ItemState.Loaded)?.save
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val ready = save?.status == "ready"
+    LaunchedEffect(id, ready) {
+        if (!ready) return@LaunchedEffect
+        lifecycle.withResumed {}
+        try {
+            repository.markOpened(id)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+        }
+    }
 
     fun act(work: suspend () -> Unit) {
         if (busy) return
@@ -118,6 +138,26 @@ fun LibraryItemScreen(
                             Icon(Icons.Filled.MoreVert, stringResource(R.string.item_actions))
                         }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            val untitled = stringResource(R.string.homePlaces_untitled)
+                            val link = webLink(save.url)?.first
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.common_share)) },
+                                onClick = {
+                                    menu = false
+                                    share(context, link ?: save.name(untitled))
+                                },
+                                modifier = Modifier.testTag("item_share"),
+                            )
+                            if (link != null) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.item_copyLink)) },
+                                    onClick = {
+                                        menu = false
+                                        context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(null, link))
+                                    },
+                                    modifier = Modifier.testTag("item_copy_link"),
+                                )
+                            }
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.common_delete), color = MaterialTheme.colorScheme.error) },
                                 enabled = !busy,
@@ -238,6 +278,11 @@ private fun ItemBody(
         }
         message?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("item_message")) }
     }
+}
+
+private fun share(context: Context, text: String) {
+    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+    context.startActivity(Intent.createChooser(send, null))
 }
 
 private fun webLink(raw: String?): Pair<String, String>? {

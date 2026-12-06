@@ -36,24 +36,31 @@ import app.shelvr.save.library.PlaceEditorScreen
 import app.shelvr.save.library.activityLibrary
 
 @Composable
-fun Destination(link: AppLink, session: SessionViewModel, shell: ShellViewModel, account: String, openUrl: (String) -> Unit) {
+fun Destination(
+    link: AppLink,
+    session: SessionViewModel,
+    shell: ShellViewModel,
+    account: String,
+    openUrl: (String) -> Unit,
+    isTop: () -> Boolean,
+) {
     val library = LibraryRoute.from(link)
     val city = PlanLink.parse(link.route)?.let(CityRoute::from)
     when {
         link.path.firstOrNull() == "profile" -> DestinationScaffold(stringResource(R.string.navigation_profile), shell::back) {
             SignedInScreen(session, account) { shell.open("/cities") }
         }
-        library != null -> LibraryDestination(library, link, shell, openUrl)
+        library != null -> LibraryDestination(library, shell, openUrl, isTop)
         city != null -> CityFlow(city, onExit = shell::back, openOther = shell::open)
         else -> PlaceholderDestination(link, shell::back)
     }
 }
 
 @Composable
-private fun LibraryDestination(route: LibraryRoute, link: AppLink, shell: ShellViewModel, openUrl: (String) -> Unit) {
+private fun LibraryDestination(route: LibraryRoute, shell: ShellViewModel, openUrl: (String) -> Unit, isTop: () -> Boolean) {
     val library = activityLibrary()
     val open: (LibraryRoute) -> Unit = { shell.open(it.link) }
-    val leave: () -> Unit = { if (shell.state.value.stack.lastOrNull() == link) shell.back() }
+    val leave: () -> Unit = { if (isTop()) shell.back() }
     when (route) {
         LibraryRoute.Saves -> LibraryListScreen(library, review = false, open, shell::back)
         LibraryRoute.Review -> LibraryListScreen(library, review = true, open, shell::back)

@@ -173,8 +173,9 @@ for ((i = 0; i < 90; i += 2)); do
   if has save_row || has library_empty; then break; fi
   sleep 2
 done
-if has reset_fixtures; then
+if ! has save_row; then
   log "2. empty Library: load the dev fixtures"
+  wait_for reset_fixtures "" 60
   shot 11-library-empty
   tap reset_fixtures
 fi
@@ -205,6 +206,12 @@ tap save_row
 wait_for item_title "" 60
 sleep 3
 shot 15-item-detail
+title=$(text item_title)
+[[ -n $title ]] || { log "FAIL: the opened save shows no title"; exit 1; }
+adb shell "am start -W -a android.intent.action.VIEW -p $PKG -d 'https://tryshelvr.app/auth/callback?code=stale'" >/dev/null
+sleep 3
+wait_for item_title "$title" 10
+log "a stray OAuth callback leaves '$title' open"
 log "6. edit places: remove one and save"
 wait_for edit_places "" 30
 tap edit_places
@@ -252,10 +259,8 @@ for ((i = 0; i < 90; i += 2)); do
   if has save_row || has tab_toggle; then break; fi
   sleep 2
 done
-if ! has library_home; then
-  log "the app reopened on another tab; opening the Library"
-  open_library
-fi
+wait_for library_home "" 30
+log "the Library tab was restored"
 wait_for save_row "" 90
 shot 19-after-process-death
 

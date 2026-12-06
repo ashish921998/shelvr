@@ -185,7 +185,7 @@ fun PlaceEditorScreen(id: String, repository: LibraryRepository, back: () -> Uni
                                 enabled = !busy && PlaceEdits.canSearch(city, query),
                                 modifier = Modifier.testTag("place_search"),
                             ) { Text(stringResource(R.string.placeCorrection_search)) }
-                            if (replacing != null) TextButton(onClick = ::clearSearch) { Text(stringResource(R.string.common_cancel)) }
+                            if (replacing != null) TextButton(onClick = ::clearSearch, enabled = !busy) { Text(stringResource(R.string.common_cancel)) }
                         }
                     }
                 }
