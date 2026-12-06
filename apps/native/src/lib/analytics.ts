@@ -83,6 +83,10 @@ export type AnalyticsEventProperties = {
   };
   onboarding_opener_page_viewed: { page_index: number };
   onboarding_notifications: { action: "allow" | "skip"; granted: boolean };
+  onboarding_look_picked: {
+    accent: "classic" | "coral" | "pink" | "blue" | "green" | "purple";
+    changed: boolean;
+  };
   auth_started: {
     provider: string;
     method: AuthMethod;

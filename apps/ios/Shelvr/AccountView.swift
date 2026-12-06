@@ -34,6 +34,7 @@ struct AccountView: View {
   @State private var signingOut = false
   @State private var signOutFailed = false
   @AppStorage("swift.appearance") private var appearance = "system"
+  @AppStorage(AccentChoice.storageKey) private var accent = AccentChoice.classic.rawValue
   @Environment(\.palette) private var palette
 
   var body: some View {
@@ -57,6 +58,11 @@ struct AccountView: View {
           }
         }
         .onAppear { if appearance == "neutralDark" { appearance = "warmDark" } }
+        Picker(copy("profile.accent"), selection: $accent) {
+          ForEach(AccentChoice.allCases, id: \.rawValue) { choice in
+            Text(copy("accent.\(choice.rawValue)")).tag(choice.rawValue)
+          }
+        }
         if user != nil {
           NavigationLink(copy("feedback.open")) { FeedbackView().scrollContentBackground(.hidden).background(palette.background.ignoresSafeArea()) }
         } else if userLoaded {

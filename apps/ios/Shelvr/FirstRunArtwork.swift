@@ -83,7 +83,7 @@ struct LisbonSignInHero: View {
         }.trim(from: 0, to: drawn || reduced ? 1 : 0).stroke(palette.primaryText, lineWidth: 2)
         ForEach(pins.indices, id: \.self) { i in
           Text(String(i+1)).font(.caption2.bold()).foregroundStyle(Color.black).frame(width: 18,height: 18)
-            .background(Color("AccentColor"), in: Circle()).position(pins[i])
+            .background(palette.accent, in: Circle()).position(pins[i])
         }
       }.clipShape(.rect(cornerRadius: 10))
     }
