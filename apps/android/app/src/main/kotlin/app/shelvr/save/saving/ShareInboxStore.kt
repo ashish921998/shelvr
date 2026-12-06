@@ -37,7 +37,7 @@ object ShareInboxStore {
         if (!share.isShare || !share.withinBounds) return
         val app = context.applicationContext
         work.launch {
-            val refusal = queue(app, share) ?: return@launch
+            val refusal = runCatching { queue(app, share) }.getOrElse { R.string.share_not_queued to Toast.LENGTH_LONG } ?: return@launch
             withContext(Dispatchers.Main) { Toast.makeText(app, refusal.first, refusal.second).show() }
         }
     }

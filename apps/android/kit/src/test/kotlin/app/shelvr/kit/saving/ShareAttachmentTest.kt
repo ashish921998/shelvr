@@ -70,4 +70,15 @@ class ShareAttachmentTest {
         val note = ShareAttachment.payloads(listOf(ShareAttachment.Caption("Write to hello@example.com"))).single()
         assertEquals(InboxPayload.Kind.NOTE, note.kind)
     }
+
+    @Test fun anEmailAddressWithADotBeforeTheAtIsNotALink() {
+        for (text in listOf("Contact support.us@example.com", "Mail jane.doe@bistro.fr tonight")) {
+            val note = ShareAttachment.payloads(listOf(ShareAttachment.Caption(text))).single()
+            assertEquals(text, InboxPayload.Kind.NOTE, note.kind)
+            assertEquals(text, note.value)
+        }
+        val link = ShareAttachment.payloads(listOf(ShareAttachment.Caption("menu at bistro.fr or mail jane.doe@bistro.fr"))).single()
+        assertEquals(InboxPayload.Kind.LINK, link.kind)
+        assertEquals("http://bistro.fr", link.value)
+    }
 }

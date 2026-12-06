@@ -31,11 +31,14 @@ object SharedWebLink {
         if (!requiringScheme) {
             val covered = found.map { it.first until it.first + it.second.length }
             bareLink.findAll(text)
-                .filter { bare -> covered.none { bare.range.first in it } && plausibleBareLink(bare.value) }
+                .filter { bare -> covered.none { bare.range.first in it } && !partOfEmail(text, bare.range.last + 1) && plausibleBareLink(bare.value) }
                 .forEach { found += it.range.first to "http://" + it.value }
         }
         return found.filter { explicit(trimPunctuation(it.second)) != null }.sortedBy { it.first }
     }
+
+    private fun partOfEmail(text: String, from: Int): Boolean =
+        text.substring(from).takeWhile { !it.isWhitespace() }.contains('@')
 
     private fun plausibleBareLink(value: String): Boolean {
         val host = trimPunctuation(value).substringBefore('/').substringBefore('?').substringBefore('#')

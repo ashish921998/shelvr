@@ -24,7 +24,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class RecentSave(@SerialName("_id") val id: String, val url: String? = null, val title: String? = null)
+data class RecentSave(@SerialName("_id") val id: String, val url: String? = null, val title: String? = null, val note: String? = null)
 
 @Serializable
 data class RecentSavesPage(val page: List<RecentSave>)
@@ -53,7 +53,7 @@ fun RecentSaves() {
             )
             saves.take(VISIBLE_SAVES).forEach { save ->
                 Text(
-                    save.url ?: save.title.orEmpty(),
+                    save.url ?: save.title ?: save.note.orEmpty(),
                     style = MaterialTheme.typography.bodyMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
