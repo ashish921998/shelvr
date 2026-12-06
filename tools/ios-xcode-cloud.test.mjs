@@ -82,6 +82,18 @@ test("Xcode Cloud defaults the analytics host", (t) => {
   );
 });
 
+test("Xcode Cloud keeps a host port", (t) => {
+  const ios = copyIos();
+  t.after(() => rmSync(join(ios, ".."), { recursive: true }));
+  const env = { ...VALID, POSTHOG_HOST: "https://ph.example.com:8443/" };
+
+  assert.equal(run(ios, "ci_scripts/ci_post_clone.sh", [], env).status, 0);
+  assert.match(
+    secrets(ios),
+    /^RELEASE_POSTHOG_HOST = https:\/\$\(\)\/ph\.example\.com:8443$/m,
+  );
+});
+
 test("Xcode Cloud refuses bad settings without printing them", (t) => {
   const ios = copyIos();
   t.after(() => rmSync(join(ios, ".."), { recursive: true }));
@@ -99,6 +111,12 @@ test("Xcode Cloud refuses bad settings without printing them", (t) => {
     { POSTHOG_HOST: "https://secret1.example/path" },
     { POSTHOG_HOST: "https://user:secret1@example.com" },
     { POSTHOG_HOST: "https://secret1.example?q=1" },
+    { POSTHOG_HOST: "https://:" },
+    { POSTHOG_HOST: "https://:8443" },
+    { POSTHOG_HOST: "https://secret1.example:abc" },
+    { POSTHOG_HOST: "https://secret1.example:0" },
+    { POSTHOG_HOST: "https://secret1.example:65536" },
+    { POSTHOG_HOST: "https://secret1.example:1:2" },
   ];
 
   for (const change of cases) {

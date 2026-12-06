@@ -16,7 +16,13 @@ case "$token" in '' | *[!A-Za-z0-9_]*) fail 'Set the secret POSTHOG_PROJECT_TOKE
 host=${POSTHOG_HOST:-https://us.i.posthog.com}
 host=${host%/}
 case "$host" in https://*) host=${host#https://} ;; *) fail 'POSTHOG_HOST must be an https origin' ;; esac
-case "$host" in '' | *[!A-Za-z0-9.:-]*) fail 'POSTHOG_HOST must be an origin with no path, query or credentials' ;; esac
+name=${host%%:*}
+case "$name" in '' | *[!A-Za-z0-9.-]*) fail 'POSTHOG_HOST must be an origin with no path, query or credentials' ;; esac
+if [ "$name" != "$host" ]; then
+  port=${host#*:}
+  case "$port" in '' | 0* | *[!0-9]* | ??????*) fail 'POSTHOG_HOST has an invalid port' ;; esac
+  [ "$port" -le 65535 ] || fail 'POSTHOG_HOST has an invalid port'
+fi
 
 umask 077
 {
