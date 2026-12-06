@@ -294,6 +294,7 @@ struct SavedPlacesMap: View {
     let scrollClear = showClear && typeSize.isAccessibilitySize
     let pinClear = showClear && !scrollClear
     let hasActions = pinClear || scene.showsWentSwitch
+    let visitTitled = scene.showsWentSwitch && scene.filters.went != .all && !typeSize.isAccessibilitySize
     if showClear || hasActions || !scene.chips.isEmpty {
       HStack(spacing: 5) {
         ScrollView(.horizontal) {
@@ -325,8 +326,8 @@ struct SavedPlacesMap: View {
         .accessibilityLabel(copy("map.filters"))
         if hasActions {
           HStack(spacing: 5) {
-            if pinClear { clearCategoryButton(palette) }
-            if scene.showsWentSwitch { visitStatusMenu(scene.filters.went, palette: palette) }
+            if pinClear { clearCategoryButton(palette, titled: !visitTitled) }
+            if scene.showsWentSwitch { visitStatusMenu(scene.filters.went, titled: visitTitled, palette: palette) }
           }
           .padding(.trailing, 14)
         }
@@ -447,19 +448,13 @@ struct SavedPlacesMap: View {
     }.accessibilityLabel(label)
   }
 
-  private func visitStatusMenu(_ scope: WentFilter, palette: HomeChromePalette) -> some View {
+  private func visitStatusMenu(_ scope: WentFilter, titled: Bool, palette: HomeChromePalette) -> some View {
     let (title, symbol) = switch scope {
     case .all: (copy("map.filterAll"), "bookmark")
     case .want: (copy("passport.wantToGo"), "bookmark.fill")
     case .went: (copy("passport.wentNoDate"), "checkmark.circle.fill")
     }
-    let chip = ViewThatFits(in: .horizontal) {
-      if scope != .all {
-        chipLabel(title, symbol: symbol, selected: true, palette: palette, tapHeight: false)
-      }
-      chipLabel(nil, symbol: symbol, selected: scope != .all, palette: palette, tapHeight: false)
-    }
-    .frame(maxWidth: 140).fixedSize(horizontal: true, vertical: false)
+    let chip = chipLabel(titled ? title : nil, symbol: symbol, selected: scope != .all, palette: palette, tapHeight: false)
     return chip.accessibilityHidden(true).overlay {
       Menu {
         Button { setWentFilter(.all) } label: {
@@ -487,10 +482,12 @@ struct SavedPlacesMap: View {
     applyFilters(next)
   }
 
-  private func clearCategoryButton(_ palette: HomeChromePalette) -> some View {
-    Button(action: clearCategoryFilters) {
-      chipLabel(copy("map.clearCategoryFilters"), symbol: "xmark", selected: false, palette: palette)
+  private func clearCategoryButton(_ palette: HomeChromePalette, titled: Bool = true) -> some View {
+    let title = copy("map.clearCategoryFilters")
+    return Button(action: clearCategoryFilters) {
+      chipLabel(titled ? title : nil, symbol: "xmark", selected: false, palette: palette)
     }
+    .accessibilityLabel(title)
   }
 
   private func setWentFilter(_ value: WentFilter) {
