@@ -353,7 +353,7 @@ jobs:
           # earlier attempt.
           node -e '
             const run = JSON.parse(require("fs").readFileSync(".e2e/report.json", "utf8")).run;
-            const wedged = /Daemon request timed out|test tool stopped answering|overran its watchdog|runner is wedged|LAUNCH_TIMEOUT|xcrun timed out|Runner did not accept connection/;
+            const wedged = /Daemon request timed out|test tool stopped answering|overran its watchdog|runner is wedged|LAUNCH_TIMEOUT|xcrun timed out|Runner did not accept connection|RevenueCat did not answer|timed out before the device answered|device\.openApp exceeded its timeout/;
             const failed = run.results
               .filter((r) => ["failed", "timed-out", "interrupted"].includes(r.status))
               .map((r) => r.attempts?.at(-1)?.error ?? r.error);
@@ -405,7 +405,7 @@ jobs:
         if: ${{ failure() }}
         working-directory: tools/e2e
         run: |
-          find .e2e/artifacts -path '*/failure/screen.txt' 2>/dev/null | while read -r f; do
+          find .e2e/results -name screen-at-failure.txt 2>/dev/null | while read -r f; do
             echo "::group::$f"; cat "$f"; echo "::endgroup::"
           done
           echo "::group::metro.log (last 200 lines)"; tail -200 .e2e/metro.log 2>/dev/null || true; echo "::endgroup::"
@@ -425,7 +425,7 @@ jobs:
           # Each session keeps its runner's log under the daemon's state; the
           # path, flattened, keeps sessions apart.
           mkdir -p tools/e2e/.e2e/runner-logs
-          find "$HOME/.agent-device" "${TMPDIR:-/tmp}/agent-device" -name '*.xcresult' -prune -o -name '*.log' ! -name daemon.log -print 2>/dev/null |
+          find "$HOME/.agent-device" "${TMPDIR:-/tmp}/agent-device" -name '*.xcresult' -prune -o \( -name '*.log' ! -name daemon.log -o -name '*.ndjson' \) -print 2>/dev/null |
             while read -r log; do cp "$log" "tools/e2e/.e2e/runner-logs/$(echo "${log#"$HOME"/}" | tr '/' '_')"; done || true
 
       - name: Upload the run
