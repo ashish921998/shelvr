@@ -9,6 +9,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.net.toUri
+import app.shelvr.save.push.NotificationPermission
 
 class MainActivity : ComponentActivity() {
     private val session: SessionViewModel by viewModels()
@@ -17,6 +18,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) consume(intent)
+        NotificationPermission.askWhenSignedIn(this)
         setContent {
             ShelvrTheme {
                 ShelvrRoot(session, openBrowser = ::openBrowser)

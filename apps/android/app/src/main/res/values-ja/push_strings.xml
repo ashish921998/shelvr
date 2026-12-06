@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="channel_weekly_shelf">今週のシェルフ</string>
+    <string name="channel_save_reminders">保存アイテムのリマインダー</string>
+    <string name="channel_plan_votes">プランへの投票</string>
+    <string name="channel_trial_reminder">トライアルのリマインダー</string>
+    <string name="channel_fallback">その他</string>
+</resources>
