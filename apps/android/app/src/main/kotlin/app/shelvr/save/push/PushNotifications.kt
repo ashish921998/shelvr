@@ -15,7 +15,6 @@ import java.util.concurrent.ConcurrentHashMap
 
 object PushNotifications {
     const val TAG = "shelvr-remote"
-    const val EXTRA_URL = "app.shelvr.save.push.URL"
     private val issued = ConcurrentHashMap.newKeySet<Int>()
 
     fun ensureChannels(context: Context) {
@@ -41,7 +40,7 @@ object PushNotifications {
         if (!manager.areNotificationsEnabled()) return null
         val open = Intent(context, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            .putExtra(EXTRA_URL, message.url)
+            .apply { message.data.forEach { (name, value) -> putExtra(name, value) } }
         val tag = message.tag ?: id
         val content = PendingIntent.getActivity(
             context,

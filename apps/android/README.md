@@ -79,6 +79,27 @@ The Gradle wrapper downloads Gradle 9.6.0 on first run. If Maven Central answers
 egress address can hit its rate limit), add a mirror for that run:
 `-Pshelvr.mavenMirror=https://maven-central.storage-download.googleapis.com/maven2/`.
 
+## Navigation and links
+
+Signed in, the app is a Map tab and a Library tab under a bottom bar (Map or Library, +, Go out),
+with screens pushed on top through Navigation 3 (`app/.../shell`). Every way in goes through one
+parser, `AppLink` in `kit/links`, ported from `ShelvrKit`: App Links on `tryshelvr.app` and
+`shelvr-web.vercel.app` (`/auth/callback`, `/l/`), the `shelvr` and `shelvr-preview` schemes, push
+payloads (`PushNotificationOpen`) and the retired routes, which open the Library. `ShellState`
+decides what a link does to the tabs and the back stack. A screen that has no Kotlin view yet
+shows its route; a milestone adds its screen as a branch in `shell/Destinations.kt`.
+
+A tapped push opens its route only when its `registrationId` is the signed-in session's, so a late
+push for another account, or one sent to the Expo app's registration before an upgrade, opens the
+app where it was.
+
+```sh
+adb shell "am start -a android.intent.action.VIEW -p app.shelvr.save.preview -d 'https://tryshelvr.app/l/tok123'"
+```
+
+A Debug build cannot verify the App Links (`assetlinks.json` lists the Release package only), so
+pass `-p` to open them on it.
+
 ## Emulator checks
 
 `tools/emulator-checks.sh` drives a Debug build on a running emulator with `adb` against the dev
@@ -86,13 +107,13 @@ deployment. It first waits up to three minutes for the emulator to resolve the d
 (`BACKEND_HOST`), and fails as `failure-dns` if it never does, so a runner without DNS is not
 reported as a sign-in failure. CI points the emulator at public DNS servers. It then signs in anonymously, reads `users:getCurrentUser` through an authenticated
 subscription, then checks that the same account still reads after process death, after the
-network drops and comes back, and after process death once more, and saves a screenshot at each
-step. A subscription opened after a trip to the background must come from the same process. After
-the network comes back, the screen's subscription number must be higher than before the outage, so
-a result left over from the old subscription cannot pass. At the
-end it fails on a crash or "not responding" for the app in the logs, or on a StrictMode report of
-main-thread disk access from app code. The one exception is the Convex client loading its native
-library through JNA when the app starts.
+network drops and comes back, and after process death once more. After the network comes back,
+the screen's subscription number must be higher than before the outage, so a result left over from
+the old subscription cannot pass. It then opens every link shape, checks that a push without this session's registration opens nothing, and opens the bottom bar's
+actions, and saves a screenshot at each step. A subscription opened after a trip to the background
+must come from the same process. At the end it fails on a crash or "not responding" for the app in
+the logs, or on a StrictMode report of main-thread disk access from app code. The one exception is
+the Convex client loading its native library through JNA when the app starts.
 
 The checks install over `app.shelvr.save.preview` and clear its data, and the Expo preview build
 uses the same package. So the script runs only against the emulator named in `ANDROID_SERIAL`, and

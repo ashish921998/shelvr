@@ -30,11 +30,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -50,34 +47,47 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.shelvr.kit.Backend
-import app.shelvr.save.city.CityFlow
-import app.shelvr.save.city.CityRoute
+import app.shelvr.save.shell.ShellViewModel
+import app.shelvr.save.shell.SignedInShell
 import dev.convex.android.WebSocketState
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun ShelvrRoot(session: SessionViewModel, openBrowser: (String) -> Boolean) {
+fun ShelvrRoot(session: SessionViewModel, shell: ShellViewModel, openBrowser: (String) -> Boolean) {
     val state by session.state.collectAsStateWithLifecycle()
-    var cities by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(state) { if (state == Backend.State.SignedOut) cities = false }
+    val pending by shell.pending.collectAsStateWithLifecycle()
+    LaunchedEffect(state, pending) {
+        when (val current = state) {
+            Backend.State.SignedOut -> shell.signedOut()
+            is Backend.State.SignedIn -> {
+                shell.claim(current.userId)
+                if (pending != null) shell.takePending()
+            }
+            else -> Unit
+        }
+    }
     Surface(
         modifier = Modifier.fillMaxSize().semantics { testTagsAsResourceId = true },
         color = MaterialTheme.colorScheme.background,
     ) {
-        AnimatedContent(targetState = state, contentKey = { it::class }, label = "session") { current ->
+        AnimatedContent(targetState = state, contentKey = { it.screen }, label = "session") { current ->
             when (current) {
                 Backend.State.Starting -> Starting()
                 Backend.State.SignedOut -> SignInScreen(session, openBrowser)
-                is Backend.State.SignedIn -> if (cities) {
-                    CityFlow(CityRoute.Cities, onExit = { cities = false })
-                } else {
-                    SignedInScreen(session, current.userId) { cities = true }
-                }
+                is Backend.State.SignedIn -> SignedInShell(session, shell, current.userId)
                 Backend.State.Offline -> Offline(session)
             }
         }
     }
 }
+
+private val Backend.State.screen: String
+    get() = when (this) {
+        Backend.State.Starting -> "starting"
+        Backend.State.SignedOut -> "signed-out"
+        is Backend.State.SignedIn -> "signed-in"
+        Backend.State.Offline -> "offline"
+    }
 
 @Composable
 private fun Starting() {
@@ -192,7 +202,7 @@ private fun SignInScreen(session: SessionViewModel, openBrowser: (String) -> Boo
 }
 
 @Composable
-private fun SignedInScreen(session: SessionViewModel, userId: String, openCities: () -> Unit) {
+fun SignedInScreen(session: SessionViewModel, userId: String, openCities: () -> Unit) {
     val live by session.liveAccount.collectAsStateWithLifecycle()
     val connection by session.connection.collectAsStateWithLifecycle()
     val busy by session.busy.collectAsStateWithLifecycle()

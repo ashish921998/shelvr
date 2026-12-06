@@ -7,9 +7,9 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 sealed interface CityRoute {
-    @Serializable data object Cities : CityRoute
+    @Serializable enum class Pick { CITY, TRIP, GO_OUT }
 
-    @Serializable data object TripCities : CityRoute
+    @Serializable data class Cities(val pick: Pick = Pick.CITY, val listId: String? = null) : CityRoute
 
     @Serializable data class City(val name: String) : CityRoute
 
@@ -33,13 +33,13 @@ sealed interface CityRoute {
             val listId = PlanRoutes.listId(link)
             return when (link.path.firstOrNull()) {
                 "city" -> link.path.getOrNull(1)?.let(::City)
-                "cities" -> Cities
+                "cities" -> Cities()
                 "city-card" -> city.takeIf { it.isNotEmpty() }?.let(::Card)
-                "go-out" -> if (city.isEmpty()) Cities else GoOut(city, listId)
-                "date-plan" -> if (city.isEmpty()) Cities else DatePlan(city, listId)
+                "go-out" -> if (city.isEmpty()) Cities(Pick.GO_OUT, listId) else GoOut(city, listId)
+                "date-plan" -> if (city.isEmpty()) Cities(Pick.GO_OUT, listId) else DatePlan(city, listId)
                 "new-trip" -> when {
                     link.value("mode") != "generate" && listId == null -> BlankTrip(city)
-                    city.isEmpty() -> TripCities
+                    city.isEmpty() -> Cities(Pick.TRIP, listId)
                     else -> NewTrip(city, listId)
                 }
                 "trip-plan" -> link.path.getOrNull(1)?.let { Trip(it) }
