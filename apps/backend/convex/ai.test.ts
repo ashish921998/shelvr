@@ -1702,6 +1702,25 @@ describe("readPage recipe eligibility", () => {
     expect(read).toMatchObject({ status: "ok", askForRecipe: false });
   });
 
+  it("marks a YouTube Short short-form video", async () => {
+    safeFetch.mockImplementation(async (url: string) => ({
+      ok: true,
+      finalUrl: url,
+      status: 200,
+      contentType: "application/json",
+      bytes: new TextEncoder().encode(
+        JSON.stringify({ title: "3 pizza spots in Brooklyn" }),
+      ),
+    }));
+    const read = await readPage("https://www.youtube.com/shorts/bjVIDXPP7Uk");
+    expect(read).toMatchObject({
+      status: "ok",
+      shortForm: { site: "YouTube", video: true },
+    });
+    const watch = await readPage("https://www.youtube.com/watch?v=bjVIDXPP7Uk");
+    expect(watch).not.toHaveProperty("shortForm");
+  });
+
   it("does not ask for an ordinary web page", async () => {
     safeFetch.mockImplementation(async (url: string) => ({
       ok: true,

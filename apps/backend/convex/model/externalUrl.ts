@@ -282,6 +282,15 @@ export function youtubeVideoId(raw: string | undefined): string | undefined {
   }
 }
 
+export function isYouTubeShort(url: string | undefined): boolean {
+  if (!url || !youtubeVideoId(url)) return false;
+  try {
+    return new URL(url).pathname.startsWith("/shorts/");
+  } catch {
+    return false;
+  }
+}
+
 export function isYouTubeUrl(url: string | undefined): boolean {
   if (!url) return false;
   try {

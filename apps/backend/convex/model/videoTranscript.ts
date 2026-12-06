@@ -9,7 +9,7 @@ const MAX_RESPONSE_CHARS = 512 * 1024;
 
 export const MAX_TRANSCRIPT_CHARS = 6000;
 
-export type TranscriptSite = "TikTok" | "Instagram";
+export type TranscriptSite = "TikTok" | "Instagram" | "YouTube";
 
 export type TranscriptResult =
   | { status: "ok"; text: string }
@@ -28,15 +28,23 @@ export function transcriptToken(): string | undefined {
 }
 
 function transcriptEndpoint(site: TranscriptSite, url: string) {
-  return site === "TikTok"
-    ? {
+  switch (site) {
+    case "TikTok":
+      return {
         path: "scrapecreators.x.v1-tiktok-video-transcript",
         params: new URLSearchParams({ url, language: "en" }),
-      }
-    : {
+      };
+    case "Instagram":
+      return {
         path: "scrapecreators.x.v2-instagram-media-transcript",
         params: new URLSearchParams({ url, cache_max_age: "7d" }),
       };
+    case "YouTube":
+      return {
+        path: "scrapecreators.x.v1-youtube-video-transcript",
+        params: new URLSearchParams({ url, cache_max_age: "7d" }),
+      };
+  }
 }
 
 const tikTokSchema = z.object({
@@ -46,6 +54,17 @@ const tikTokSchema = z.object({
 const instagramSchema = z.object({
   transcripts: z.array(z.object({ text: z.string().nullish() })).nullish(),
 });
+
+const youTubeSchema = z.object({
+  transcript: z.array(z.object({ text: z.string().nullish() })).nullish(),
+});
+
+function joinParts(parts: { text?: string | null }[] | null | undefined) {
+  return (parts ?? [])
+    .map((part) => part.text?.trim() ?? "")
+    .filter((text) => text !== "")
+    .join(" ");
+}
 
 export function vttToText(vtt: string): string {
   const raw = vtt.split(/\r?\n/).map((line) => line.trim());
@@ -85,17 +104,20 @@ function providerError(payload: unknown): string | undefined {
 }
 
 function transcriptText(site: TranscriptSite, payload: unknown): string {
-  if (site === "TikTok") {
-    const parsed = tikTokSchema.safeParse(payload);
-    return parsed.success ? vttToText(parsed.data.transcript ?? "") : "";
+  switch (site) {
+    case "TikTok": {
+      const parsed = tikTokSchema.safeParse(payload);
+      return parsed.success ? vttToText(parsed.data.transcript ?? "") : "";
+    }
+    case "Instagram": {
+      const parsed = instagramSchema.safeParse(payload);
+      return parsed.success ? joinParts(parsed.data.transcripts) : "";
+    }
+    case "YouTube": {
+      const parsed = youTubeSchema.safeParse(payload);
+      return parsed.success ? joinParts(parsed.data.transcript) : "";
+    }
   }
-  const parsed = instagramSchema.safeParse(payload);
-  return parsed.success
-    ? (parsed.data.transcripts ?? [])
-        .map((part) => part.text?.trim() ?? "")
-        .filter((text) => text !== "")
-        .join(" ")
-    : "";
 }
 
 export async function callTreg(

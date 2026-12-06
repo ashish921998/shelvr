@@ -9,6 +9,7 @@ import {
   linkSource,
   pinterestPinId,
   isTikTokUrl,
+  isYouTubeShort,
   shortFormSource,
   isUrlPolicyError,
   MAX_URL_LENGTH,
@@ -300,6 +301,26 @@ describe("shortFormSource", () => {
       { site: "Instagram", video: false },
     );
     expect(shortFormSource("https://example.com/reel/abc/")).toBeUndefined();
+  });
+});
+
+describe("isYouTubeShort", () => {
+  it("is true only for a /shorts/ link with a video id", () => {
+    expect(
+      isYouTubeShort("https://www.youtube.com/shorts/abcdefghijk?si=x"),
+    ).toBe(true);
+    expect(isYouTubeShort("https://m.youtube.com/shorts/abcdefghijk")).toBe(
+      true,
+    );
+    expect(isYouTubeShort("https://www.youtube.com/watch?v=abcdefghijk")).toBe(
+      false,
+    );
+    expect(isYouTubeShort("https://youtu.be/abcdefghijk")).toBe(false);
+    expect(isYouTubeShort("https://www.youtube.com/shorts/bad")).toBe(false);
+    expect(isYouTubeShort("https://example.com/shorts/abcdefghijk")).toBe(
+      false,
+    );
+    expect(isYouTubeShort(undefined)).toBe(false);
   });
 });
 

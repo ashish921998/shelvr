@@ -515,6 +515,65 @@ describe("processItem places from a video's speech", () => {
     expect(speechPlacesPrompt()).toContain("Next up is Santelmo");
   });
 
+  it("adds the places a YouTube Short says out loud", async () => {
+    const short = "https://www.youtube.com/shorts/bjVIDXPP7Uk";
+    safeFetch.mockImplementation(async (url: string) =>
+      url.startsWith("https://www.youtube.com/oembed?")
+        ? {
+            ok: true,
+            finalUrl: url,
+            status: 200,
+            contentType: "application/json",
+            bytes: new TextEncoder().encode(
+              JSON.stringify({
+                title: "3 spots in Lisbon",
+                author_name: "eats",
+              }),
+            ),
+          }
+        : { ok: false, code: "http_error", status: 599 },
+    );
+    placesModel(["Santelmo", "Antiga"]);
+    fetchMock.mockImplementation(
+      async () =>
+        new Response(
+          JSON.stringify({
+            success: true,
+            transcript: [
+              { text: "First, Santelmo." },
+              { text: "Then Antiga." },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+    );
+    const t = newConvexTest();
+    const userId = await t.run((ctx) => insertConsentingUser(ctx));
+    const itemId = await t.run((ctx) =>
+      ctx.db.insert("items", {
+        userId,
+        type: "link",
+        url: short,
+        status: "processing",
+        processingRunId: "run-1",
+        processingStartedAt: Date.now(),
+        tags: [],
+        searchText: "",
+      }),
+    );
+    await t.action(internal.ai.processItem, { itemId, runId: "run-1" });
+
+    expect(await t.run((ctx) => ctx.db.get(itemId))).toMatchObject({
+      status: "ready",
+      places: ["Santelmo", "Antiga"],
+    });
+    const url = new URL(fetchMock.mock.calls[0][0] as string);
+    expect(url.pathname).toBe(
+      "/call/scrapecreators.x.v1-youtube-video-transcript",
+    );
+    expect(speechPlacesPrompt()).toContain("First, Santelmo. Then Antiga.");
+  });
+
   it("takes the cities from speech only when the caption names none", async () => {
     placesModel(["Santelmo"], { spokenCities: ["Lisbon"] });
     transcript("Santelmo in Lisbon.");
