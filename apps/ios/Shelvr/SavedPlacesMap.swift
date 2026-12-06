@@ -182,7 +182,7 @@ struct SavedPlacesMap: View {
     palette: HomeChromePalette) -> some View {
     let city = viewport?.city(among: personalPlaces)
     return VStack(spacing: 6) {
-      HomeHeader(palette: palette, open: open) {
+      HomeHeader(palette: palette, open: open, badge: false) {
         if let city {
           let count = personalPlaces.count { $0.city?.caseInsensitiveCompare(city) == .orderedSame }
           cityControl(city, count: count, overviewPlaces: overviewPlaces, palette: palette)
@@ -227,7 +227,7 @@ struct SavedPlacesMap: View {
 
   private func cityTitle(_ city: String, count: Int, palette: HomeChromePalette, showsMenu: Bool) -> some View {
     let countLabel = count > 0 ? copy("passport.placesCount", count: count) : nil
-    return HomeHeaderTitle(title: city, subtitle: countLabel, chevron: showsMenu, palette: palette)
+    return HomeHeaderTitle(title: city, subtitle: nil, chevron: showsMenu, palette: palette)
       .accessibilityElement(children: .ignore)
       .accessibilityLabel([city, countLabel].compactMap { $0 }.joined(separator: ", "))
   }
@@ -449,7 +449,7 @@ struct SavedPlacesMap: View {
 
   private func visitStatusMenu(_ scope: WentFilter, palette: HomeChromePalette) -> some View {
     let (title, symbol) = switch scope {
-    case .all: (copy("map.filterAll"), "clock")
+    case .all: (copy("map.filterAll"), "bookmark")
     case .want: (copy("passport.wantToGo"), "bookmark.fill")
     case .went: (copy("passport.wentNoDate"), "checkmark.circle.fill")
     }
@@ -464,7 +464,7 @@ struct SavedPlacesMap: View {
         Label(copy("passport.wentNoDate"), systemImage: scope == .went ? "checkmark" : "checkmark.circle")
       }
     } label: {
-      chipLabel(nil, symbol: symbol, selected: scope != .all, palette: palette, chevron: true)
+      chipLabel(scope == .all ? nil : title, symbol: symbol, selected: scope != .all, palette: palette)
     }
     .accessibilityLabel(copy("map.visitStatus"))
     .accessibilityValue(title)

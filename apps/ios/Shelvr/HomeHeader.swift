@@ -62,13 +62,14 @@ struct HomeTabBar: View {
 struct HomeHeader<Title: View, Extra: View>: View {
   let palette: HomeChromePalette
   let open: (String) -> Void
+  var badge = true
   @ViewBuilder let title: Title
   @ViewBuilder let extra: Extra
   @Environment(\.copy) private var copy
 
   var body: some View {
     HStack(spacing: 10) {
-      HomeMapBadge(palette: palette).accessibilityHidden(true)
+      if badge { HomeMapBadge(palette: palette).accessibilityHidden(true) }
       title
       Spacer(minLength: 8)
       extra
