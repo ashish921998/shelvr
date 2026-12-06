@@ -9,14 +9,13 @@
  *     pnpm exec vitest run convex/placeExtraction.eval.test.ts
  *
  * Each video is saved through `processItem` (the reader sees the recorded
- * oEmbed or Instagram pages, Treg the recorded transcript), then `makeTrip`
- * runs over a space holding only that save. A labelled place counts as found
- * when a name the save stores (`open_maps`, `places`) or the trip lists contains one of
- * its spellings. The report prints as one `PLACE_EVAL` JSON line;
+ * oEmbed or Instagram pages, Treg the recorded transcript). A labelled place
+ * counts as found when a name the save stores (`open_maps`, `places`) contains
+ * one of its spellings. The report prints as one `PLACE_EVAL` JSON line;
  * PLACE_EVAL_ONLY=<video id> measures one video.
  */
 import { afterAll, describe, expect, it, vi } from "vitest";
-import { api, internal } from "@convex/_generated/api";
+import { internal } from "@convex/_generated/api";
 import { newConvexTest } from "./test.setup";
 import fixture from "./testdata/placeEval/videos.json";
 
@@ -117,11 +116,6 @@ async function seed(video: Video) {
       expiresAt: Date.now() + 3_600_000,
       updatedAt: Date.now(),
     });
-    const spaceId = await ctx.db.insert("spaces", {
-      userId,
-      name: `${video.city} trip`,
-      dynamic: false,
-    });
     const itemId = await ctx.db.insert("items", {
       userId,
       type: "link",
@@ -132,65 +126,29 @@ async function seed(video: Video) {
       tags: [],
       searchText: "",
     });
-    return { userId, spaceId, itemId };
+    return { itemId };
   });
   return { base, ...ids };
 }
 
-async function tripNames(
-  t: ReturnType<ReturnType<typeof newConvexTest>["withIdentity"]>,
-  base: ReturnType<typeof newConvexTest>,
-  spaceId: Awaited<ReturnType<typeof seed>>["spaceId"],
-): Promise<string[]> {
-  const { tripId } = await t.action(api.trips.makeTrip, {
-    spaceId,
-    days: 15,
-    pace: "packed",
-  });
-  const trip = tripId ? await base.run((ctx) => ctx.db.get(tripId)) : null;
-  return trip
-    ? [
-        ...trip.days.flatMap((day) => day.stops.map((stop) => stop.name)),
-        ...trip.wishlist.map((stop) => stop.name),
-      ]
-    : [];
-}
-
 async function measure(video: Video) {
   serve(video);
-  const { base, userId, spaceId, itemId } = await seed(video);
+  const { base, itemId } = await seed(video);
   await base.action(internal.ai.processItem, { itemId, runId: "run-1" });
-  const item = await base.run(async (ctx) => {
-    await ctx.db.insert("spaceItems", {
-      userId,
-      spaceId,
-      itemId,
-      status: "saved",
-    });
-    return await ctx.db.get(itemId);
-  });
+  const item = await base.run((ctx) => ctx.db.get(itemId));
   const stored = [
     ...(item?.intents ?? [])
       .filter((intent) => intent.kind === "open_maps")
       .map((intent) => intent.value),
     ...(item?.places ?? []),
   ];
-  const trip = await tripNames(
-    base.withIdentity({ subject: `${userId}|session-1` }),
-    base,
-    spaceId,
-  );
   return {
     id: video.id,
     status: item?.status,
     cities: item?.cities ?? [],
     labelled: video.places.length,
     storedFound: video.places.filter((p) => found(p, stored)).length,
-    tripFound: video.places.filter((p) => found(p, trip)).length,
-    missedByTrip: video.places.filter((p) => !found(p, trip)).map((p) => p[0]),
-    unlabelled: trip.filter(
-      (name) => !video.places.some((p) => found(p, [name])),
-    ),
+    missed: video.places.filter((p) => !found(p, stored)).map((p) => p[0]),
     stored,
   };
 }
@@ -199,12 +157,11 @@ const report: Awaited<ReturnType<typeof measure>>[][] = [];
 
 afterAll(() => {
   if (report.length === 0) return;
-  const total = (run: number, key: "labelled" | "storedFound" | "tripFound") =>
+  const total = (run: number, key: "labelled" | "storedFound") =>
     report[run].reduce((sum, row) => sum + row[key], 0);
   const runs = report.map((_, run) => ({
     labelled: total(run, "labelled"),
     stored: total(run, "storedFound"),
-    trip: total(run, "tripFound"),
   }));
   // The edge-runtime console does not reach vitest's output.
   process.stdout.write(

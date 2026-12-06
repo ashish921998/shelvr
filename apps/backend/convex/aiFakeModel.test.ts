@@ -2,7 +2,7 @@
 /// <reference types="vite/client" />
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { api, internal } from "./_generated/api";
+import { internal } from "./_generated/api";
 import type { TestConvexForDataModel } from "convex-test";
 import type { DataModel, Doc, Id } from "./_generated/dataModel";
 import { FIXTURE_ORIGIN } from "./model/fakeAi";
@@ -106,8 +106,8 @@ describe("the e2e fake model behind processItem", () => {
   });
 });
 
-describe("the e2e fake model from a saved page to a date plan", () => {
-  it("files the Lisbon fixture under Lisbon and plans its places", async () => {
+describe("the e2e fake model from a saved page to its places", () => {
+  it("files the Lisbon fixture under Lisbon and stores its places", async () => {
     const { t, userId } = await signedInUser(newConvexTest(), { pro: true });
     const itemId = await t.run((ctx) =>
       ctx.db.insert("items", {
@@ -132,11 +132,8 @@ describe("the e2e fake model from a saved page to a date plan", () => {
     );
     expect(scheduled.map((job) => job.name)).toContain("placePins:locateItem");
 
-    const spaceId = await t.mutation(api.spaces.ensureCitySpace, {
-      city: "Lisbon",
-    });
-    const plan = await t.action(api.plans.makePlan, { spaceId });
-    expect(plan.places.map((place) => place.name).sort()).toEqual([
+    const saved = await t.run((ctx) => ctx.db.get(itemId));
+    expect([...(saved?.places ?? [])].sort()).toEqual([
       "Manteigaria",
       "Miradouro da Graça",
       "Taberna da Rua das Flores",
