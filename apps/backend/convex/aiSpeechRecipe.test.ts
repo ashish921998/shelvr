@@ -930,6 +930,28 @@ describe("processItem places from a YouTube Short's speech", () => {
     });
   });
 
+  it("keeps a failed transcript retryable while the switch is off", async () => {
+    const t = newConvexTest();
+    serveShort("Come with me!");
+    placesModel(["Lucali"], { placesVideo: false });
+    fetchMock.mockResolvedValue(new Response("", { status: 503 }));
+    const first = await processShort(t, "run-1");
+    expect(first).toMatchObject({ enrichment: "partial", stepFailed: true });
+
+    vi.stubEnv("VIDEO_TRANSCRIPTS_ENABLED", "false");
+    fetchMock.mockClear();
+    const off = await processShort(t, "run-2", first._id);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(off).toMatchObject({ enrichment: "partial", stepFailed: true });
+
+    vi.stubEnv("VIDEO_TRANSCRIPTS_ENABLED", "true");
+    shortTranscript(["Lucali, the best pie in Brooklyn."]);
+    const item = await processShort(t, "run-3", first._id);
+    expect(item).toMatchObject({ places: ["Lucali"], placesHeard: true });
+    expect(item.enrichment).toBe("no_article");
+    expect(item.stepFailed).toBeUndefined();
+  });
+
   it("clears partial once a failed transcript is read on retry", async () => {
     const t = newConvexTest();
     serveShort("Come with me!");
