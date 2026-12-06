@@ -30,8 +30,9 @@ class PushTokenWorker(context: Context, params: WorkerParameters) : CoroutineWor
 
         fun schedule(context: Context) = enqueue(context, NAME, Data.EMPTY)
 
-        fun scheduleRevocation(context: Context, registrations: Set<String>) =
-            enqueue(context, REVOKE_NAME, workDataOf(REVOKE to registrations.toTypedArray()))
+        fun scheduleRevocation(context: Context, registrations: Set<String>) = registrations.forEach {
+            enqueue(context, "$REVOKE_NAME-$it", workDataOf(REVOKE to arrayOf(it)))
+        }
 
         private fun enqueue(context: Context, name: String, input: Data) {
             val request = OneTimeWorkRequestBuilder<PushTokenWorker>()
