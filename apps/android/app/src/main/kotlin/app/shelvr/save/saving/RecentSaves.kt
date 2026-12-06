@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.shelvr.save.R
 import app.shelvr.save.ShelvrApplication
+import app.shelvr.save.platform.copy
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -47,7 +48,7 @@ fun RecentSaves() {
     ) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
             Text(
-                stringResource(R.string.recent_saves_label, saves.size),
+                copy(R.string.homePlaces_rowCount, "title" to stringResource(R.string.homePlaces_recents), "n" to saves.size.toString()),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
