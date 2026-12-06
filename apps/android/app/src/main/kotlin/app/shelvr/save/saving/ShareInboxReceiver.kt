@@ -51,7 +51,7 @@ fun ShareInboxReceiver(saving: SavingViewModel = viewModel()) {
         }
     }
     if (plans) {
-        BillingSheet(BillingDestination.PAYWALL, activityPro(), onDismiss = { plans = false }, placement = "share", onConfirmed = saving::retry)
+        BillingSheet(BillingDestination.PAYWALL, activityPro(), onDismiss = { plans = false }, placement = "share", onConfirmed = saving::retry, resumeAfterClose = true)
     }
 }
 

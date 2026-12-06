@@ -67,6 +67,7 @@ fun BillingSheet(
     goalVariables: Map<String, String> = emptyMap(),
     onAvailabilityChanged: (Boolean) -> Unit = {},
     onConfirmed: () -> Unit = {},
+    resumeAfterClose: Boolean = false,
 ) {
     val context = LocalContext.current
     val confirmation = remember { BillingConfirmation() }
@@ -92,10 +93,8 @@ fun BillingSheet(
             },
             synchronize = { pro.client.action<Boolean>("subscriptions:syncPurchase") },
             confirmed = {
-                if (shown[0]) {
-                    confirmed()
-                    dismiss()
-                }
+                if (shown[0] || resumeAfterClose) confirmed()
+                if (shown[0]) dismiss()
             },
         ) ?: return
         pro.viewModelScope.launch { run() }

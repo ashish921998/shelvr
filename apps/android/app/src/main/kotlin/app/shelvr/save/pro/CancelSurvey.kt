@@ -13,6 +13,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -72,6 +73,7 @@ fun CancelSurveyCard(pro: ProViewModel, home: Boolean) {
     var eligibility by remember { mutableStateOf(CancelSurveyEligibility.UNCHECKED) }
     var delivering by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf(false) }
+    var refusals by remember { mutableIntStateOf(pro.surveyClaimRefusals) }
     val user = account?.userId
 
     suspend fun deliver(id: String) {
@@ -120,6 +122,7 @@ fun CancelSurveyCard(pro: ProViewModel, home: Boolean) {
     }
 
     LaunchedEffect(home, active, user) {
+        refusals = pro.surveyClaimRefusals
         eligibility = eligibility.forVisit(home, active)
         val id = user ?: return@LaunchedEffect
         if (!active) return@LaunchedEffect
@@ -127,7 +130,6 @@ fun CancelSurveyCard(pro: ProViewModel, home: Boolean) {
         if (home && eligibility == CancelSurveyEligibility.UNCHECKED) consider(id)
     }
 
-    val refusals = remember { pro.surveyClaimRefusals }
     if (pro.surveyClaimRefusals != refusals || eligibility != CancelSurveyEligibility.CANCELLED || !home || !active) return
 
     LaunchedEffect(Unit) {
