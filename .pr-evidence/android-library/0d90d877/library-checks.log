@@ -1,0 +1,28 @@
+[13:55:53] 1. sign in anonymously and open the Library
+[13:56:16] screenshot 10-library-loading.png
+[13:56:23] 2. empty Library: load the dev fixtures
+[13:56:27] screenshot 11-library-empty.png
+[13:56:37] screenshot 12-library-home.png
+[13:56:37] 3. search
+[13:56:46] screenshot 13-search.png
+[13:56:53] 4. All saves, grouped by day, and scroll frame timing
+[13:57:06] screenshot 14-all-saves.png
+[13:57:21] all-saves frames: Total frames rendered: 1;Janky frames: 0 (0.00%);50th percentile: 7ms;90th percentile: 7ms;99th percentile: 7ms;
+[13:57:21] 5. item detail
+[13:57:31] screenshot 15-item-detail.png
+[13:57:40] a stray OAuth callback leaves 'Houston eats' open
+[13:57:45] process 9133 killed
+[13:57:53] after process death the shell reopens 'Houston eats'
+[13:57:53] 6. edit places: remove one and save
+[13:58:07] screenshot 16-edit-places.png
+[13:58:22] screenshot 16b-after-place-edit.png
+[13:58:33] place edit saved: 2 places, now 1
+[13:58:39] 7. Cities
+[13:58:54] screenshot 17-cities.png
+[13:58:56] 8. saves without a place
+[13:59:10] screenshot 18-review.png
+[13:59:12] 9. Library survives process death
+[13:59:17] process 10210 killed
+[13:59:27] the Library tab was restored
+[13:59:31] screenshot 19-after-process-death.png
+[13:59:31] PASS
