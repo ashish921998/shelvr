@@ -115,7 +115,7 @@ wait_for() {
 
 tap() {
   local center
-  dismiss_system_dialog
+  wait_for "$1" "" 30
   center=$(find_node "$1" center)
   [[ -n $center ]] || fail "nothing to tap at $1" "failure-tap-$1"
   adb shell input tap $center

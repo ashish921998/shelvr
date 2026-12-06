@@ -239,3 +239,21 @@ the `weeklyDigests` row. To tell a credentials problem from an app problem, send
 `{"registrationId": "<the row's registrationId>"}` as the data: with the app in the foreground it
 drops a push without it (in the background Android shows the push without asking the app).
 Expo reports a missing FCM credential there.
+
+## Saving
+
+`kit/saving` ports the share inbox from `ShelvrKit` (`ShareInbox`, `ShareInboxProcessor`,
+`PastedLink`, `SharedWebLink`). `ShareActivity` takes `ACTION_SEND` and `ACTION_SEND_MULTIPLE`
+text shares within the bounds the Expo build used (20 items, 256 KiB of text), writes each item
+with its `share:<uuid>` operation to `no_backup/share-inbox`, and opens the app, which saves the
+queue once an account is signed in. While the account that received it stays signed in, an item
+stays queued until the server answers, so a retry reuses its operation and saves once. Signing
+out or switching accounts drops that account's unsaved shares. Photo shares arrive with the Pro gate (milestone 7). The
+Library tab has the Save a link sheet and the account's recent saves.
+
+`tools/share-checks.sh` runs after the session checks in CI: a cold share before sign-in, a
+warm and a cold share, a multi-item share with one refused item, a retry after a dropped
+response (the Debug-only `no_backup/drop-next-save-response` flag makes the next link save throw
+after the server commits), and a pasted link. Like `emulator-checks.sh`, it refuses a real
+device or an existing install unless `REPLACE_INSTALL=1`. Its screenshots are in the
+`emulator-checks` artifact under `share/`.

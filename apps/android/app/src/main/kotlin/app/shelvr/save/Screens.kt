@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.shelvr.kit.Backend
+import app.shelvr.save.saving.ShareInboxReceiver
 import app.shelvr.save.shell.ShellViewModel
 import app.shelvr.save.shell.SignedInShell
 import dev.convex.android.WebSocketState
@@ -78,6 +79,7 @@ fun ShelvrRoot(session: SessionViewModel, shell: ShellViewModel, openBrowser: (S
                 Backend.State.Offline -> Offline(session)
             }
         }
+        ShareInboxReceiver()
     }
 }
 
