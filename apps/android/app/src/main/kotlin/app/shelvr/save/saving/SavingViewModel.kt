@@ -46,6 +46,7 @@ class SavingViewModel(application: Application, private val saved: SavedStateHan
     private val _failure = MutableStateFlow<ShareInboxProcessor.Failure?>(null)
     private val _savedShares = MutableSharedFlow<Int>(extraBufferCapacity = 4)
     private val _paste = MutableStateFlow<PasteState>(PasteState.Idle)
+    private var pasteOpen = false
     private var draining: Job? = null
     private var foreground = false
     private val signedInUser: String? get() = (backend.state.value as? Backend.State.SignedIn)?.userId
@@ -149,7 +150,7 @@ class SavingViewModel(application: Application, private val saved: SavedStateHan
         _paste.value = PasteState.Saving
         viewModelScope.launch {
             val checkpoint = { if (signedInUser != owner) throw CancellationException() }
-            _paste.value = try {
+            val result = try {
                 withContext(Dispatchers.IO) { saver.saveLink(link.url, link.operationId, SaveSource.MANUAL_LINK, checkpoint) }
                 saved.remove<String>(PENDING_URL)
                 saved.remove<String>(PENDING_OPERATION)
@@ -160,7 +161,18 @@ class SavingViewModel(application: Application, private val saved: SavedStateHan
             } catch (error: Exception) {
                 if (SaveRefused.stage(error) == SaveRefused.PRO_REQUIRED) PasteState.ProRequired else PasteState.Failed
             }
+            _paste.value = if (pasteOpen) result else PasteState.Idle
         }
+    }
+
+    fun pasteOpened() {
+        pasteOpen = true
+        pasteShown()
+    }
+
+    fun pasteClosed() {
+        pasteOpen = false
+        pasteShown()
     }
 
     fun pasteShown() {

@@ -20,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,6 +49,10 @@ import app.shelvr.save.saving.SavingViewModel.PasteState
 @Composable
 fun PasteLinkSheet(onDismiss: () -> Unit, saving: SavingViewModel = viewModel()) {
     val context = LocalContext.current
+    DisposableEffect(saving) {
+        saving.pasteOpened()
+        onDispose { saving.pasteClosed() }
+    }
     val state by saving.paste.collectAsStateWithLifecycle()
     var input by rememberSaveable { mutableStateOf("") }
     val focus = remember { FocusRequester() }
@@ -56,15 +61,11 @@ fun PasteLinkSheet(onDismiss: () -> Unit, saving: SavingViewModel = viewModel())
     LaunchedEffect(state) {
         if (state == PasteState.Saved) {
             Toast.makeText(context, R.string.share_success, Toast.LENGTH_SHORT).show()
-            saving.pasteShown()
             onDismiss()
         }
     }
     ModalBottomSheet(
-        onDismissRequest = {
-            saving.pasteShown()
-            onDismiss()
-        },
+        onDismissRequest = onDismiss,
         sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded)),
         modifier = Modifier.semantics { testTagsAsResourceId = true }.testTag("paste_link"),
     ) {
