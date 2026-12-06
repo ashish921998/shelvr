@@ -151,6 +151,7 @@ test("the owner paths cover billing, auth, release and CI", () => {
     "apps/native/released-builds.json",
     "apps/ios/Config/Release.xcconfig",
     "apps/ios/Config/Shelvr.entitlements",
+    "apps/ios/ci_scripts/ci_post_clone.sh",
     "apps/ios/ShelvrKit/Sources/ShelvrKit/Auth/AuthSession.swift",
     "apps/ios/ShelvrKit/Sources/ShelvrKit/Backend.swift",
     "apps/ios/ShelvrKit/Sources/ShelvrKit/AppEnvironment.swift",

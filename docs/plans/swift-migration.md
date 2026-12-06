@@ -77,6 +77,12 @@ search ranking. Showing partial Discover coverage also remains a follow-up.
 The Swift CI workflow runs the package tests and arm64 simulator build on changes to
 `apps/ios`, the shared locale JSON files, or the workflow itself.
 
+Release builds of the Swift app run on Xcode Cloud, not on a Mac: the Release workflow
+archives `main`, signs it with Apple-managed automatic signing and sends it to TestFlight.
+`apps/ios/ci_scripts/ci_post_clone.sh` fills the production SDK settings from the workflow's
+secrets. `apps/ios/Config/release.sh` stays as the fallback. Steps are in
+[the iOS README](../../apps/ios/README.md#release-builds).
+
 ## Risks and how each milestone handles them
 
 - **Signed-out users after the update.** Accepted. The Swift app does not import the Expo
