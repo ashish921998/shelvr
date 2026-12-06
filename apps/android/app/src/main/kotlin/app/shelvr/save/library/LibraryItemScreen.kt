@@ -154,7 +154,7 @@ fun LibraryItemScreen(
                                 text = { Text(stringResource(R.string.common_share)) },
                                 onClick = {
                                     menu = false
-                                    scope.launch { share(context, save, link, save.name(untitled)) }
+                                    scope.launch { if (!share(context, save, link, save.name(untitled))) message = R.string.errors_tryAgain }
                                 },
                                 modifier = Modifier.testTag("item_share"),
                             )
@@ -290,11 +290,10 @@ private fun ItemBody(
     }
 }
 
-private suspend fun share(context: Context, save: LibrarySave, link: String?, name: String) {
+private suspend fun share(context: Context, save: LibrarySave, link: String?, name: String): Boolean {
     val image = save.imageUrl?.takeIf { save.type != "note" && save.type != "link" }
-    val shared = image?.let { imageFile(context, save.id, it) }
-    val send = if (shared != null) {
-        val (file, mime) = shared
+    val send = if (image != null) {
+        val (file, mime) = imageFile(context, save.id, image) ?: return false
         val uri = FileProvider.getUriForFile(context, context.packageName + ".cityshare", file)
         Intent(Intent.ACTION_SEND)
             .setType(mime)
@@ -306,6 +305,7 @@ private suspend fun share(context: Context, save: LibrarySave, link: String?, na
         Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
     }
     context.startActivity(Intent.createChooser(send, null))
+    return true
 }
 
 private suspend fun imageFile(context: Context, id: String, url: String): Pair<File, String>? {

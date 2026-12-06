@@ -143,6 +143,22 @@ open_library() {
   wait_for library_home
 }
 count() { ui | grep -o "resource-id=\"$1\"" | wc -l | tr -d " "; }
+shows() { local dump; dump=$(ui); grep -qF "text=\"$1\"" <<<"$dump"; }
+
+wait_for_search() {
+  local want=$1 gone=$2
+  for ((i = 0; i < 30; i += 2)); do
+    if shows "$want" && ! shows "$gone"; then
+      log "search shows '$want' without '$gone'"
+      return 0
+    fi
+    sleep 2
+  done
+  log "FAIL: search for '$want' did not filter out '$gone'"
+  shot failure-search
+  ui >"$OUT/failure-search.xml"
+  exit 1
+}
 
 frames() {
   adb shell dumpsys gfxinfo "$PKG" reset >/dev/null
@@ -187,7 +203,7 @@ log "3. search"
 tap library_search
 adb shell input text ramen
 adb shell input keyevent KEYCODE_ENTER
-wait_for save_row "" 30
+wait_for_search "Weeknight Miso Ramen" "Houston eats"
 sleep 2
 shot 13-search
 tap library_search_clear
