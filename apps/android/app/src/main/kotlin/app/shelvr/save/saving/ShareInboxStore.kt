@@ -1,6 +1,7 @@
 package app.shelvr.save.saving
 
 import android.content.Context
+import android.os.StrictMode
 import android.widget.Toast
 import app.shelvr.kit.saving.IncomingShare
 import app.shelvr.kit.saving.ShareInbox
@@ -36,7 +37,9 @@ object ShareInboxStore {
     fun receive(context: Context, share: IncomingShare) {
         if (!share.isShare || !share.withinBounds) return
         val app = context.applicationContext
-        val owner = inbox(app).activeOwner
+        val owner = StrictMode.allowThreadDiskReads().let { policy ->
+            try { inbox(app).activeOwner } finally { StrictMode.setThreadPolicy(policy) }
+        }
         work.launch {
             val refusal = runCatching { queue(app, share, owner) }.getOrElse { R.string.share_itemFailure to Toast.LENGTH_LONG } ?: return@launch
             withContext(Dispatchers.Main) { Toast.makeText(app, refusal.first, refusal.second).show() }
