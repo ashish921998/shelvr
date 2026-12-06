@@ -19,7 +19,6 @@ import { useQueuedFirstSave } from "@/lib/queued-first-save";
 import { useResumePendingShare } from "@/lib/share/use-resume-pending-share";
 import { useTrialReminder } from "@/lib/trial-reminder";
 import { useWelcomeSaveTracker } from "@/lib/welcome-save";
-import { RecentSavesWidgetSync } from "@/lib/widget-sync";
 import { listRouteAllowed } from "@/lib/list-gate";
 import { useSharedLists } from "@/lib/shared-lists";
 import { useConvexAuth } from "convex/react";
@@ -89,7 +88,6 @@ export default function AppLayout() {
   return (
     <HomeFeedProvider>
       <StampMomentProvider>
-        <RecentSavesWidgetSync />
         <AppIntentsBridge />
         <TrialReminderPrimerSheet />
         <Stack

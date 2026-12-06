@@ -559,10 +559,6 @@ type MessageParams = {
   "appearance.light": undefined;
   "appearance.warmDark": undefined;
   "appearance.neutralDark": undefined;
-  "widget.emptyTitle": undefined;
-  "widget.emptyBody": undefined;
-  "widget.proTitle": undefined;
-  "widget.proBody": undefined;
   "item.savedItem": undefined;
   "item.link": undefined;
   "item.photo": undefined;
@@ -607,8 +603,6 @@ type MessageParams = {
   "spaces.addedTo": { space: string };
   "spaces.removedFrom": { space: string };
   "errors.saveFallback": undefined;
-  "widget.title": undefined;
-  "widget.description": undefined;
   "permissions.photosUsage": undefined;
   "permissions.photosAddUsage": undefined;
   "permissions.calendarUsage": undefined;

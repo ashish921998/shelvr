@@ -1,5 +1,4 @@
 import { ConvexError } from "convex/values";
-import { widgetClearErrorEvent } from "./widget-clear-error";
 
 function isOwnershipConflict(error: unknown): boolean {
   if (!(error instanceof ConvexError)) return false;
@@ -31,7 +30,6 @@ type SessionDependencies = {
   setSaveReminders: (enabled: boolean) => Promise<unknown>;
   signOut: () => Promise<unknown>;
   deleteAccount: () => Promise<unknown>;
-  clearWidget: () => Promise<unknown>;
   resetAnalytics: () => void;
   reportError: (error: unknown) => void;
 };
@@ -216,9 +214,6 @@ export class NotificationDeviceSession {
         }
         this.stop();
         if (operation === "delete_account") {
-          void this.deps.clearWidget().catch((error) => {
-            this.deps.reportError(new Error(widgetClearErrorEvent(error)));
-          });
           try {
             await this.deps.signOut();
           } catch (error) {

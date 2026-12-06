@@ -6,7 +6,6 @@
       "entry": [
         "src/app/**/*.{ts,tsx}",
         "src/**/*.test.{ts,tsx}",
-        "src/widgets/recent-saves-widget.tsx",
         "src/lib/revenuecat-api-key*.ts",
         "modules/*/index.{ts,tsx}",
         "goldie/goldie.config.ts"

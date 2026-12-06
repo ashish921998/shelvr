@@ -9,9 +9,6 @@ export default defineConfig({
       "progressive-blur": fileURLToPath(
         new URL("./modules/progressive-blur", import.meta.url),
       ),
-      "recent-saves-widget": fileURLToPath(
-        new URL("./modules/recent-saves-widget", import.meta.url),
-      ),
       "subject-lift": fileURLToPath(
         new URL("./modules/subject-lift", import.meta.url),
       ),

@@ -16,6 +16,6 @@ Shelvr saves links and photos, identifies places, and helps people plan dates an
 
 On a test iPhone, keep the current App Store app installed. Note a known save, photo and subscription state before installing the TestFlight build. Sign in with the same Apple or Google account and confirm each one after the update. Share a reel from Safari and check the saved place in Map and Library. Try sharing a link while signed out and sharing plain text.
 
-Use a separate eligible free account to check sandbox purchase, cancellation, and Restore Purchases. After a test operator sends a Shelvr push with a known destination, tap it and confirm the screen. Test a spoken Siri save, the Recent Saves widget, a Spotlight result, and Visual Intelligence where supported.
+Use a separate eligible free account to check sandbox purchase, cancellation, and Restore Purchases. After a test operator sends a Shelvr push with a known destination, tap it and confirm the screen. Test a spoken Siri save, a Spotlight result, and Visual Intelligence where supported.
 
 Report the iOS version, TestFlight build number, steps and observed result. Keep private links, personal saves and account identifiers out of feedback.

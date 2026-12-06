@@ -605,10 +605,6 @@
     <string name="appearance_light" formatted="false">Clair</string>
     <string name="appearance_warmDark" formatted="false">Sombre chaleureux</string>
     <string name="appearance_neutralDark" formatted="false">Sombre (neutre)</string>
-    <string name="widget_emptyTitle" formatted="false">Aucun contenu enregistré</string>
-    <string name="widget_emptyBody" formatted="false">Partagez un reel ou un TikTok avec Shelvr</string>
-    <string name="widget_proTitle" formatted="false">Les enregistrements récents sont une fonction Pro</string>
-    <string name="widget_proBody" formatted="false">Abonnez-vous à Shelvr Pro pour voir vos contenus enregistrés ici</string>
     <string name="item_savedItem" formatted="false">Élément enregistré</string>
     <string name="item_link" formatted="false">Lien</string>
     <string name="item_photo" formatted="false">Photo</string>
@@ -685,8 +681,6 @@
     <string name="spaces_addedTo" formatted="false">Ajouté à %{space}</string>
     <string name="spaces_removedFrom" formatted="false">Retiré de %{space}</string>
     <string name="errors_saveFallback" formatted="false">L\'enregistrement a échoué. Réessayez.</string>
-    <string name="widget_title" formatted="false">Enregistrements récents</string>
-    <string name="widget_description" formatted="false">Vos derniers contenus, en un coup d\'œil.</string>
     <string name="permissions_photosUsage" formatted="false">Shelvr permet d\'enregistrer des photos et captures d\'écran de votre photothèque dans votre bibliothèque, et de trier vos photos.</string>
     <string name="permissions_photosAddUsage" formatted="false">Shelvr enregistre dans vos photos les images que vous partagez, comme votre story Passeport.</string>
     <string name="permissions_calendarUsage" formatted="false">Shelvr ajoute des événements à votre calendrier à partir de vos contenus enregistrés.</string>

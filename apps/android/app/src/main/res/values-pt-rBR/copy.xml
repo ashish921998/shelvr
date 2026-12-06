@@ -605,10 +605,6 @@
     <string name="appearance_light" formatted="false">Claro</string>
     <string name="appearance_warmDark" formatted="false">Escuro acolhedor</string>
     <string name="appearance_neutralDark" formatted="false">Escuro (neutro)</string>
-    <string name="widget_emptyTitle" formatted="false">Ainda não há nada salvo</string>
-    <string name="widget_emptyBody" formatted="false">Compartilhe um reel ou TikTok com o Shelvr</string>
-    <string name="widget_proTitle" formatted="false">Salvos recentes são um recurso Pro</string>
-    <string name="widget_proBody" formatted="false">Assine o Shelvr Pro para ver seus itens salvos aqui</string>
     <string name="item_savedItem" formatted="false">Item salvo</string>
     <string name="item_link" formatted="false">Link</string>
     <string name="item_photo" formatted="false">Foto</string>
@@ -685,8 +681,6 @@
     <string name="spaces_addedTo" formatted="false">Adicionado a %{space}</string>
     <string name="spaces_removedFrom" formatted="false">Removido de %{space}</string>
     <string name="errors_saveFallback" formatted="false">Falha ao salvar. Tente novamente.</string>
-    <string name="widget_title" formatted="false">Salvos recentes</string>
-    <string name="widget_description" formatted="false">Seus últimos conteúdos em um relance.</string>
     <string name="permissions_photosUsage" formatted="false">O Shelvr permite salvar fotos e capturas de tela da fototeca na sua biblioteca e organizar suas fotos.</string>
     <string name="permissions_photosAddUsage" formatted="false">O Shelvr salva nas suas fotos as imagens que você compartilha, como o story do seu Passaporte.</string>
     <string name="permissions_calendarUsage" formatted="false">O Shelvr adiciona eventos ao calendário a partir dos conteúdos que você salvou.</string>

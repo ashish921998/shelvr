@@ -583,10 +583,6 @@
     <string name="appearance_light" formatted="false">ライト</string>
     <string name="appearance_warmDark" formatted="false">暖色ダーク</string>
     <string name="appearance_neutralDark" formatted="false">ダーク（ニュートラル）</string>
-    <string name="widget_emptyTitle" formatted="false">まだ保存されていません</string>
-    <string name="widget_emptyBody" formatted="false">リールやTikTokをShelvrに共有</string>
-    <string name="widget_proTitle" formatted="false">最近の保存はProの機能です</string>
-    <string name="widget_proBody" formatted="false">Shelvr Proに登録すると、保存した項目をここで確認できます</string>
     <string name="item_savedItem" formatted="false">保存した項目</string>
     <string name="item_link" formatted="false">リンク</string>
     <string name="item_photo" formatted="false">写真</string>
@@ -647,8 +643,6 @@
     <string name="spaces_addedTo" formatted="false">%{space}に追加しました</string>
     <string name="spaces_removedFrom" formatted="false">%{space}から取り除きました</string>
     <string name="errors_saveFallback" formatted="false">保存に失敗しました。もう一度お試しください。</string>
-    <string name="widget_title" formatted="false">最近の保存</string>
-    <string name="widget_description" formatted="false">最近保存したものをひと目で確認。</string>
     <string name="permissions_photosUsage" formatted="false">Shelvrでは、ライブラリの写真やスクリーンショットをハブに保存したり、写真ライブラリを整理したりできます。</string>
     <string name="permissions_photosAddUsage" formatted="false">Shelvrは、パスポートのストーリーなど、シェアした画像を写真に保存します。</string>
     <string name="permissions_calendarUsage" formatted="false">Shelvrは保存した内容からカレンダーに予定を追加します。</string>
