@@ -53,12 +53,7 @@ import dev.convex.android.WebSocketState
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun ShelvrRoot(
-    session: SessionViewModel,
-    shell: ShellViewModel,
-    openBrowser: (String) -> Boolean,
-    sentToThisSession: suspend (String) -> Boolean,
-) {
+fun ShelvrRoot(session: SessionViewModel, shell: ShellViewModel, openBrowser: (String) -> Boolean) {
     val state by session.state.collectAsStateWithLifecycle()
     val pending by shell.pending.collectAsStateWithLifecycle()
     LaunchedEffect(state, pending) {
@@ -66,7 +61,7 @@ fun ShelvrRoot(
             Backend.State.SignedOut -> shell.signedOut()
             is Backend.State.SignedIn -> {
                 shell.claim(current.userId)
-                if (pending != null) shell.takePending(sentToThisSession)
+                if (pending != null) shell.takePending()
             }
             else -> Unit
         }

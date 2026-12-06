@@ -17,6 +17,7 @@ import app.shelvr.save.shell.ShellViewModel
 class MainActivity : ComponentActivity() {
     private val session: SessionViewModel by viewModels()
     private val shell: ShellViewModel by viewModels()
+    private val push get() = (application as ShelvrApplication).push
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -25,7 +26,7 @@ class MainActivity : ComponentActivity() {
         NotificationPermission.askWhenSignedIn(this)
         setContent {
             ShelvrTheme {
-                ShelvrRoot(session, shell, openBrowser = ::openBrowser, sentToThisSession = (application as ShelvrApplication).push::sentToThisSession)
+                ShelvrRoot(session, shell, openBrowser = ::openBrowser)
             }
         }
     }
@@ -45,7 +46,7 @@ class MainActivity : ComponentActivity() {
         val link = intent.takeIf { it.action == Intent.ACTION_VIEW }?.dataString
         val handled = when {
             link != null -> session.handleLink(link) || AppLink.parse(link)?.also(shell::receive) != null
-            else -> pushOpen(intent)?.also { shell.receive(it.link, push = true, sentTo = it.registrationId) } != null
+            else -> pushOpen(intent)?.also { shell.receivePush(it.link, it.registrationId, push::accountSentTo) } != null
         }
         if (handled) setIntent(Intent(this, MainActivity::class.java))
     }

@@ -2,67 +2,76 @@ package app.shelvr.save.shell
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import app.shelvr.kit.links.AppLink
 import app.shelvr.kit.links.HomeTab
 import app.shelvr.kit.links.ShellState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-
-data class Pending(val link: AppLink, val sentTo: String?, val id: Int)
+import kotlinx.coroutines.launch
 
 class ShellViewModel(private val saved: SavedStateHandle) : ViewModel() {
     private val _state = MutableStateFlow(ShellState.restore(saved[TAB], saved[ROUTES]))
-    private val _pending = MutableStateFlow(
-        saved.get<String>(PENDING)?.let(AppLink::parse)?.let { Pending(it, saved[PENDING_SENT_TO], saved[PENDING_ID] ?: 0) },
-    )
+    private val _pending = MutableStateFlow(saved.get<String>(PENDING)?.let { AppLink.parse(it) })
     private val _arrival = MutableStateFlow(saved.get<Int>(ARRIVAL) ?: 0)
-    private var signedOut = false
+    private var session = 0
+    private var received = 0
+    private var written = 0
 
     val state: StateFlow<ShellState> = _state.asStateFlow()
-    val pending: StateFlow<Pending?> = _pending.asStateFlow()
+    val pending: StateFlow<AppLink?> = _pending.asStateFlow()
     val arrival: StateFlow<Int> = _arrival.asStateFlow()
 
-    fun receive(link: AppLink, push: Boolean = false, sentTo: String? = null) {
-        if (link.path == listOf("sign-in") || (push && (signedOut || sentTo == null))) return
-        val id = (saved.get<Int>(PENDING_ID) ?: 0) + 1
-        _pending.value = Pending(link, sentTo, id)
+    fun receive(link: AppLink) {
+        if (link.path == listOf("sign-in")) return
+        write(++received, link, pushAccount = null)
+    }
+
+    fun receivePush(link: AppLink, sentTo: String?, accountSentTo: suspend (String) -> String?) {
+        if (sentTo == null || link.path == listOf("sign-in")) return
+        val order = ++received
+        val since = session
+        viewModelScope.launch {
+            val account = accountSentTo(sentTo) ?: return@launch
+            if (since == session) write(order, link, account)
+        }
+    }
+
+    private fun write(order: Int, link: AppLink, pushAccount: String?) {
+        if (order < written) return
+        written = order
+        _pending.value = link
         saved[PENDING] = link.route
-        saved[PENDING_PUSH] = push
-        saved[PENDING_SENT_TO] = sentTo
-        saved[PENDING_ID] = id
+        saved[PENDING_ACCOUNT] = pushAccount
     }
 
     fun claim(account: String) {
-        signedOut = false
         val owner = saved.get<String>(OWNER)
         if (owner != null && owner != account) update(ShellState())
+        if (saved.get<String>(PENDING_ACCOUNT).let { it != null && it != account }) clearPending()
         saved[OWNER] = account
     }
 
     fun signedOut() {
-        signedOut = true
+        session += 1
         saved.remove<String>(OWNER)
-        if (saved.get<Boolean>(PENDING_PUSH) == true) clearPending()
+        if (saved.get<String>(PENDING_ACCOUNT) != null) clearPending()
         update(ShellState())
     }
 
-    suspend fun takePending(sentToThisSession: suspend (String) -> Boolean) {
-        val current = _pending.value ?: return
-        val accepted = current.sentTo?.let { sentToThisSession(it) } ?: true
-        if (_pending.value != current) return
+    fun takePending() {
+        val link = _pending.value ?: return
         clearPending()
-        if (!accepted) return
         _arrival.value += 1
         saved[ARRIVAL] = _arrival.value
-        update(_state.value.navigate(current.link))
+        update(_state.value.navigate(link))
     }
 
     private fun clearPending() {
         _pending.value = null
         saved.remove<String>(PENDING)
-        saved.remove<Boolean>(PENDING_PUSH)
-        saved.remove<String>(PENDING_SENT_TO)
+        saved.remove<String>(PENDING_ACCOUNT)
     }
 
     fun open(route: String) {
@@ -87,9 +96,7 @@ class ShellViewModel(private val saved: SavedStateHandle) : ViewModel() {
         const val TAB = "shell.tab"
         const val ROUTES = "shell.routes"
         const val PENDING = "shell.pending"
-        const val PENDING_PUSH = "shell.pending.push"
-        const val PENDING_SENT_TO = "shell.pending.sent-to"
-        const val PENDING_ID = "shell.pending.id"
+        const val PENDING_ACCOUNT = "shell.pending.account"
         const val ARRIVAL = "shell.arrival"
         const val OWNER = "shell.owner"
     }

@@ -8,6 +8,7 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import app.shelvr.kit.AppEnvironment
 import app.shelvr.kit.Backend
 import app.shelvr.kit.auth.AuthSession
+import app.shelvr.kit.auth.AuthTokens
 import app.shelvr.kit.push.ExpoPushMessage
 import app.shelvr.kit.push.PushDevice
 import app.shelvr.kit.push.PushInstallation
@@ -121,8 +122,8 @@ class PushController(
         }
     }
 
-    suspend fun sentToThisSession(registration: String): Boolean = withContext(Dispatchers.IO) {
-        registrar.sentToSession(session.storedToken(), registration)
+    suspend fun accountSentTo(registration: String): String? = withContext(Dispatchers.IO) {
+        session.storedToken()?.takeIf { registrar.sentToSession(it, registration) }?.let(AuthTokens::ownerId)
     }
 
     suspend fun permitsPresentation(fcmToken: String, message: ExpoPushMessage): Boolean =
