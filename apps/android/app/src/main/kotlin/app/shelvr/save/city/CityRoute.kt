@@ -11,6 +11,8 @@ sealed interface CityRoute {
 
     @Serializable data object TripCities : CityRoute
 
+    @Serializable data object GoOutCities : CityRoute
+
     @Serializable data class City(val name: String) : CityRoute
 
     @Serializable data class Card(val city: String) : CityRoute
@@ -35,8 +37,8 @@ sealed interface CityRoute {
                 "city" -> link.path.getOrNull(1)?.let(::City)
                 "cities" -> Cities
                 "city-card" -> city.takeIf { it.isNotEmpty() }?.let(::Card)
-                "go-out" -> if (city.isEmpty()) Cities else GoOut(city, listId)
-                "date-plan" -> if (city.isEmpty()) Cities else DatePlan(city, listId)
+                "go-out" -> if (city.isEmpty()) GoOutCities else GoOut(city, listId)
+                "date-plan" -> if (city.isEmpty()) GoOutCities else DatePlan(city, listId)
                 "new-trip" -> when {
                     link.value("mode") != "generate" && listId == null -> BlankTrip(city)
                     city.isEmpty() -> TripCities

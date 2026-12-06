@@ -45,7 +45,7 @@ class MainActivity : ComponentActivity() {
         val link = intent.takeIf { it.action == Intent.ACTION_VIEW }?.dataString
         val handled = when {
             link != null -> session.handleLink(link) || AppLink.parse(link)?.also(shell::receive) != null
-            else -> pushOpen(intent)?.also { shell.receive(it.link) } != null
+            else -> pushOpen(intent)?.also { shell.receive(it.link, push = true) } != null
         }
         if (handled) setIntent(Intent(this, MainActivity::class.java))
     }

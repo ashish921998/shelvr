@@ -287,11 +287,16 @@ private fun visitedMarker() = com.google.android.gms.maps.model.BitmapDescriptor
     .defaultMarker(com.google.android.gms.maps.model.BitmapDescriptorFactory.HUE_ORANGE)
 
 @Composable
-fun CitiesScreen(navigator: CityNavigator, trip: Boolean = false) {
+fun CitiesScreen(navigator: CityNavigator, trip: Boolean = false, goOut: Boolean = false) {
     val backend = rememberCityBackend()
     var attempt by remember { mutableIntStateOf(0) }
     val cities by backend.collect<List<CityRow>>(CityCalls.cities(), attempt)
-    CityScaffold(stringResource(if (trip) R.string.plan_trip else R.string.city_cities), navigator.back) { padding ->
+    val title = when {
+        trip -> R.string.plan_trip
+        goOut -> R.string.plan_go_out
+        else -> R.string.city_cities
+    }
+    CityScaffold(stringResource(title), navigator.back) { padding ->
         when (val loaded = cities) {
             Loaded.Loading -> Loading(Modifier.padding(padding))
             is Loaded.Failed -> RetryBox({ attempt++ }, Modifier.padding(padding))
@@ -299,9 +304,9 @@ fun CitiesScreen(navigator: CityNavigator, trip: Boolean = false) {
                 Modifier.fillMaxSize().testTag("cities"),
                 contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding()),
             ) {
-                val rows = if (trip) loaded.value.filter { it.placeCount != 0.0 } else loaded.value
+                val rows = if (trip || goOut) loaded.value.filter { it.placeCount != 0.0 } else loaded.value
                 if (rows.isEmpty()) {
-                    item { EmptyState(Icons.Filled.LocationOn, stringResource(R.string.plan_empty_title), if (trip) stringResource(R.string.plan_needs_places) else null) }
+                    item { EmptyState(Icons.Filled.LocationOn, stringResource(R.string.plan_empty_title), if (trip || goOut) stringResource(R.string.plan_needs_places) else null) }
                 }
                 items(rows, key = { it.city }) { row ->
                     ListItem(
@@ -311,7 +316,13 @@ fun CitiesScreen(navigator: CityNavigator, trip: Boolean = false) {
                             Text(pluralStringResource(R.plurals.city_places_visited, places, visited, places))
                         },
                         leadingContent = { Icon(Icons.Filled.LocationOn, null, tint = MaterialTheme.colorScheme.primary) },
-                        modifier = Modifier.clickable { navigator.open(if (trip) CityRoute.NewTrip(row.city) else CityRoute.City(row.city)) },
+                        modifier = Modifier.clickable {
+                            when {
+                                trip -> navigator.open(CityRoute.NewTrip(row.city))
+                                goOut -> navigator.swap(CityRoute.GoOut(row.city))
+                                else -> navigator.open(CityRoute.City(row.city))
+                            }
+                        },
                     ) { Text(row.city) }
                 }
             }

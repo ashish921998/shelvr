@@ -12,32 +12,46 @@ import kotlinx.coroutines.flow.asStateFlow
 class ShellViewModel(private val saved: SavedStateHandle) : ViewModel() {
     private val _state = MutableStateFlow(ShellState.restore(saved[TAB], saved[ROUTES]))
     private val _pending = MutableStateFlow(saved.get<String>(PENDING)?.let { AppLink.parse(it) })
+    private val _arrival = MutableStateFlow(saved.get<Int>(ARRIVAL) ?: 0)
+    private var signedOut = false
 
     val state: StateFlow<ShellState> = _state.asStateFlow()
     val pending: StateFlow<AppLink?> = _pending.asStateFlow()
+    val arrival: StateFlow<Int> = _arrival.asStateFlow()
 
-    fun receive(link: AppLink) {
-        if (link.path == listOf("sign-in")) return
+    fun receive(link: AppLink, push: Boolean = false) {
+        if (link.path == listOf("sign-in") || (push && signedOut)) return
         _pending.value = link
         saved[PENDING] = link.route
+        saved[PENDING_PUSH] = push
     }
 
     fun claim(account: String) {
+        signedOut = false
         val owner = saved.get<String>(OWNER)
         if (owner != null && owner != account) update(ShellState())
         saved[OWNER] = account
     }
 
     fun signedOut() {
+        signedOut = true
         saved.remove<String>(OWNER)
+        if (saved.get<Boolean>(PENDING_PUSH) == true) clearPending()
         update(ShellState())
     }
 
     fun takePending() {
         val link = _pending.value ?: return
+        clearPending()
+        _arrival.value += 1
+        saved[ARRIVAL] = _arrival.value
+        update(_state.value.navigate(link))
+    }
+
+    private fun clearPending() {
         _pending.value = null
         saved.remove<String>(PENDING)
-        update(_state.value.navigate(link))
+        saved.remove<Boolean>(PENDING_PUSH)
     }
 
     fun open(route: String) {
@@ -62,6 +76,8 @@ class ShellViewModel(private val saved: SavedStateHandle) : ViewModel() {
         const val TAB = "shell.tab"
         const val ROUTES = "shell.routes"
         const val PENDING = "shell.pending"
+        const val PENDING_PUSH = "shell.pending.push"
+        const val ARRIVAL = "shell.arrival"
         const val OWNER = "shell.owner"
     }
 }

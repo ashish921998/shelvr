@@ -312,9 +312,9 @@ open_link "https://tryshelvr.app/auth/callback?code=stale"
 sleep 3
 expect_route /item/before-callback
 log "a stray OAuth callback leaves the open screen in place"
-open_push "/trip-plan/abc"
-wait_for city_title "" 30
-shot 11-push-trip-plan
+open_push "/city/Lisbon"
+wait_for city_title "Lisbon" 30
+shot 11-push-city
 open_push "/digest/d1"
 wait_for library_tab
 tap add_spots
@@ -325,7 +325,7 @@ wait_for library_tab
 tap tab_toggle
 wait_for map_tab
 tap go_out
-wait_for city_title "Cities" 30
+wait_for city_title "Go out" 30
 shot 13-go-out
 adb shell am force-stop "$PKG"
 open_link "shelvr-preview:///item/cold"
