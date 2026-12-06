@@ -90,11 +90,12 @@ class SavingViewModel(application: Application, private val saved: SavedStateHan
     }
 
     fun discard(share: PendingShare) {
+        val owner = signedInUser ?: return
         val failure = _failure.value
         _failure.value = null
         viewModelScope.launch {
             val removed = withContext(Dispatchers.IO) { runCatching { share.discard() }.isSuccess }
-            if (removed) drain() else _failure.value = failure
+            if (removed) drain() else if (signedInUser == owner) _failure.value = failure
         }
     }
 
