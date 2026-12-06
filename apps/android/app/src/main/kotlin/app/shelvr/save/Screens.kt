@@ -75,7 +75,7 @@ fun ShelvrRoot(session: SessionViewModel, shell: ShellViewModel, openBrowser: (S
             when (current) {
                 Backend.State.Starting -> Starting()
                 Backend.State.SignedOut -> SignInScreen(session, openBrowser)
-                is Backend.State.SignedIn -> SignedInShell(session, shell, current.userId)
+                is Backend.State.SignedIn -> SignedInShell(session, shell, current.userId) { openBrowser(it) }
                 Backend.State.Offline -> Offline(session)
             }
         }

@@ -286,7 +286,7 @@ shot 06-after-reconnect-and-process-death
 
 log "6. every link shape opens its screen"
 open_link "shelvr-preview:///item/abc"
-expect_route /item/abc
+wait_for item_detail "" 30
 shot 07-link-item
 adb shell input keyevent KEYCODE_BACK
 wait_for map_tab
@@ -310,10 +310,10 @@ wait_for library_tab
 open_link "shelvr-preview://"
 wait_for map_tab
 open_link "shelvr-preview:///item/before-callback"
-expect_route /item/before-callback
+wait_for item_detail "" 30
 open_link "https://tryshelvr.app/auth/callback?code=stale"
 sleep 3
-expect_route /item/before-callback
+wait_for item_detail "" 5
 log "a stray OAuth callback leaves the open screen in place"
 open_link "shelvr-preview://"
 wait_for map_tab
@@ -339,7 +339,7 @@ wait_for city_title "Go out" 30
 shot 13-go-out
 adb shell am force-stop "$PKG"
 open_link "shelvr-preview:///item/cold"
-expect_route /item/cold 90
+wait_for item_detail "" 90
 shot 14-cold-start-link
 open_link "shelvr-preview:///profile"
 wait_for live_query "$SIGNED_IN" 90

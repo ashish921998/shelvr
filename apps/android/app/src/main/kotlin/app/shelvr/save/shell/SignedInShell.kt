@@ -35,11 +35,16 @@ import app.shelvr.save.SessionViewModel
 private sealed interface ShellKey {
     data object Home : ShellKey
 
-    data class Screen(val arrival: Int, val depth: Int, val link: AppLink) : ShellKey
+    data class Screen(val arrival: Int, val depth: Int, val link: AppLink) : ShellKey {
+        fun isTop(shell: ShellViewModel): Boolean {
+            val stack = shell.state.value.stack
+            return shell.arrival.value == arrival && stack.size == depth + 1 && stack.last() == link
+        }
+    }
 }
 
 @Composable
-fun SignedInShell(session: SessionViewModel, shell: ShellViewModel, account: String) {
+fun SignedInShell(session: SessionViewModel, shell: ShellViewModel, account: String, openUrl: (String) -> Unit) {
     val state by shell.state.collectAsStateWithLifecycle()
     val arrival by shell.arrival.collectAsStateWithLifecycle()
 
@@ -57,7 +62,9 @@ fun SignedInShell(session: SessionViewModel, shell: ShellViewModel, account: Str
         entryProvider = { key ->
             when (key) {
                 ShellKey.Home -> NavEntry<ShellKey>(key) { Home(state, shell) }
-                is ShellKey.Screen -> NavEntry<ShellKey>(key) { Destination(key.link, session, shell, account) }
+                is ShellKey.Screen -> NavEntry<ShellKey>(key) {
+                    Destination(key.link, session, shell, account, openUrl) { key.isTop(shell) }
+                }
             }
         },
     )
