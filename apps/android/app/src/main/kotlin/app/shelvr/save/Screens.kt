@@ -55,12 +55,22 @@ import dev.convex.android.WebSocketState
 @Composable
 fun ShelvrRoot(session: SessionViewModel, shell: ShellViewModel, openBrowser: (String) -> Boolean) {
     val state by session.state.collectAsStateWithLifecycle()
-    LaunchedEffect(state) { if (state == Backend.State.SignedOut) shell.signedOut() }
+    val pending by shell.pending.collectAsStateWithLifecycle()
+    LaunchedEffect(state, pending) {
+        when (val current = state) {
+            Backend.State.SignedOut -> shell.signedOut()
+            is Backend.State.SignedIn -> {
+                shell.claim(current.userId)
+                if (pending != null) shell.takePending()
+            }
+            else -> Unit
+        }
+    }
     Surface(
         modifier = Modifier.fillMaxSize().semantics { testTagsAsResourceId = true },
         color = MaterialTheme.colorScheme.background,
     ) {
-        AnimatedContent(targetState = state, contentKey = { it::class }, label = "session") { current ->
+        AnimatedContent(targetState = state, contentKey = { it.screen }, label = "session") { current ->
             when (current) {
                 Backend.State.Starting -> Starting()
                 Backend.State.SignedOut -> SignInScreen(session, openBrowser)
@@ -70,6 +80,14 @@ fun ShelvrRoot(session: SessionViewModel, shell: ShellViewModel, openBrowser: (S
         }
     }
 }
+
+private val Backend.State.screen: String
+    get() = when (this) {
+        Backend.State.Starting -> "starting"
+        Backend.State.SignedOut -> "signed-out"
+        is Backend.State.SignedIn -> "signed-in"
+        Backend.State.Offline -> "offline"
+    }
 
 @Composable
 private fun Starting() {

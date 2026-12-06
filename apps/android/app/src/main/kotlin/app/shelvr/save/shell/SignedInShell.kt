@@ -11,7 +11,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,13 +41,7 @@ private sealed interface ShellKey {
 @Composable
 fun SignedInShell(session: SessionViewModel, shell: ShellViewModel, account: String) {
     val state by shell.state.collectAsStateWithLifecycle()
-    val pending by shell.pending.collectAsStateWithLifecycle()
     val arrival by shell.arrival.collectAsStateWithLifecycle()
-
-    LaunchedEffect(account, pending) {
-        shell.claim(account)
-        if (pending != null) shell.takePending()
-    }
 
     val keys = remember(state.stack, arrival) {
         listOf<ShellKey>(ShellKey.Home) + state.stack.mapIndexed { depth, link -> ShellKey.Screen(arrival, depth, link) }
