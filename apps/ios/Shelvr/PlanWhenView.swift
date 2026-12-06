@@ -48,7 +48,7 @@ struct PlanWhenView: View {
       .tint(palette.primaryText)
       .padding(8)
       .background(palette.surface, in: RoundedRectangle(cornerRadius: 18))
-    Button { start(.evening(.today(now: day)), when: "day") } label: {
+    Button { start(.evening(.today(now: max(day, .now))), when: "day") } label: {
       Text(copy("plan.whenPlanDay")).bold().frame(maxWidth: .infinity)
     }
     .inkButton(palette)
