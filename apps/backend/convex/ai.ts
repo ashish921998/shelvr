@@ -784,7 +784,7 @@ function speechWants(
     places:
       (result.placesVideo === true ||
         (read.page.incomplete === true && !read.page.content) ||
-        (read.shortForm.site === "YouTube" && !read.page.content)) &&
+        read.page.speechOnly === true) &&
       item.placesHeard !== true,
   };
 }

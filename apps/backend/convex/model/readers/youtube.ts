@@ -12,7 +12,7 @@ import {
   logEvent,
   type PageData,
 } from "../pageReadCore";
-import { youtubeVideoId } from "../externalUrl";
+import { isYouTubeShort, youtubeVideoId } from "../externalUrl";
 
 const OEMBED_REFUSALS = new Set([400, 401, 403, 404]);
 
@@ -106,6 +106,13 @@ function parseYouTubeVideo(body: unknown, id: string): PageData | undefined {
 }
 
 export async function fetchYouTube(url: string): Promise<PageData> {
+  const page = await readYouTube(url);
+  return isYouTubeShort(url) && !page.content
+    ? { ...page, speechOnly: true }
+    : page;
+}
+
+async function readYouTube(url: string): Promise<PageData> {
   const key = env.YOUTUBE_API_KEY;
   const id = youtubeVideoId(url);
   if (!key || !id) return fetchYouTubeOEmbed(url);

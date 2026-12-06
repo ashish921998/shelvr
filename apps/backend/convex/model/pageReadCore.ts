@@ -265,6 +265,7 @@ export type PageData = {
   caption?: true;
   board?: string;
   video?: true;
+  speechOnly?: true;
   linkedTitle?: string;
   linkedUrl?: string;
   postUrl?: string;

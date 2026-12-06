@@ -1716,9 +1716,11 @@ describe("readPage recipe eligibility", () => {
     expect(read).toMatchObject({
       status: "ok",
       shortForm: { site: "YouTube", video: true },
+      page: { speechOnly: true },
     });
     const watch = await readPage("https://www.youtube.com/watch?v=bjVIDXPP7Uk");
     expect(watch).not.toHaveProperty("shortForm");
+    expect(watch.status === "ok" && watch.page.speechOnly).toBeUndefined();
   });
 
   it("does not ask for an ordinary web page", async () => {
