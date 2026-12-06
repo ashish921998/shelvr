@@ -21,7 +21,7 @@ struct TripStopEditor: View {
 
   var body: some View {
     NavigationStack {
-      Form {
+      PaletteForm {
         TextField(copy("tripPlanner.stopTime"), text: $time).keyboardType(.numbersAndPunctuation)
         if !TripEdit.validTime(time) { Text(copy("tripPlanner.stopTimeInvalid")) }
         TextField(copy("tripPlanner.stopNote"), text: $note, axis: .vertical)

@@ -18,6 +18,7 @@ describe("legacy marketing URLs", () => {
         ...ALTERNATIVES.map(alternativePath),
         "/reel-place-finder",
         "/save-places-from-reels",
+        "/save-tiktok-places-to-map",
         "/date-night-planner",
         "/trip-planner",
         "/support",
