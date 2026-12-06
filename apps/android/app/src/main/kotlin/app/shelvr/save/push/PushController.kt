@@ -74,7 +74,10 @@ class PushController(
                 PushTokenWorker.scheduleRevocation(context)
             }
             scope.launch {
-                backend.state.collect { if (it == Backend.State.SignedOut && backend.state.value == it) registrar.suspendEnrollment() }
+                backend.state.collect {
+                    if (it == Backend.State.SignedOut && backend.state.value == it) registrar.suspendEnrollment()
+                    if (it is Backend.State.SignedIn) PushTokenWorker.cancelRevocation(context)
+                }
             }
             scope.launch {
                 combine(backend.state, foreground, wake) { state, active, _ -> state to active }.collectLatest { (state, active) ->

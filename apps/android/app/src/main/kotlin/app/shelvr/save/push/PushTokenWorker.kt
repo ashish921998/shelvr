@@ -30,6 +30,10 @@ class PushTokenWorker(context: Context, params: WorkerParameters) : CoroutineWor
 
         fun scheduleRevocation(context: Context) = enqueue(context, REVOKE_NAME, revoke = true)
 
+        fun cancelRevocation(context: Context) {
+            WorkManager.getInstance(context).cancelUniqueWork(REVOKE_NAME)
+        }
+
         private fun enqueue(context: Context, name: String, revoke: Boolean) {
             val request = OneTimeWorkRequestBuilder<PushTokenWorker>()
                 .setInputData(workDataOf(REVOKE to revoke))

@@ -130,7 +130,9 @@ The backend sends every push through the Expo push service, so the Kotlin app re
 - Expo sends a push with a title as an FCM notification message. While the app is in the
   background or not running, Android shows it on the push's channel with `ic_notification`, as
   iOS shows an alert, and the app's check below does not run; revoking the registration is what
-  stops them after a sign-out. While the app is in the foreground, Android hands the push to
+  stops new ones after a sign-out. One Firebase already queued for a phone that was offline can
+  still show, as on iOS. Signing in cancels a pending revocation job, because that account's own
+  registration retires the old records. While the app is in the foreground, Android hands the push to
   `ShelvrMessagingService`, which reads the title and text from the notification part (falling
   back to Expo's `title` and `message` data fields) and draws it itself.
 - `PushDeliveryState` silences pushes for a token until the server has confirmed it for the
