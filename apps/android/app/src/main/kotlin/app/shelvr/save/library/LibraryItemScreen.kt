@@ -315,7 +315,9 @@ private suspend fun imageFile(context: Context, id: String, url: String): Pair<F
     return withContext(Dispatchers.IO) {
         runCatching {
             val folder = File(context.cacheDir, "save-images").apply { mkdirs() }
-            val file = File(folder, if (png) "$id.png" else "$id.jpg")
+            val stale = System.currentTimeMillis() - 60 * 60 * 1000
+            folder.listFiles()?.filter { it.lastModified() < stale }?.forEach { it.delete() }
+            val file = File(folder, "$id-${System.nanoTime()}." + if (png) "png" else "jpg")
             val format = if (png) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG
             val written = file.outputStream().use { bitmap.compress(format, 92, it) }
             if (written) file to (if (png) "image/png" else "image/jpeg") else null
