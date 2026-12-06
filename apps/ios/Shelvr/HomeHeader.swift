@@ -3,6 +3,10 @@ import SwiftUI
 enum HomeTab: CaseIterable {
   case calendar, map, explore, search
 
+  static func shown(calendar: Bool) -> [HomeTab] {
+    calendar ? allCases : allCases.filter { $0 != .calendar }
+  }
+
   var titleKey: String {
     switch self {
     case .calendar: "navigation.calendar"
@@ -24,13 +28,14 @@ enum HomeTab: CaseIterable {
 
 struct HomeTabBar: View {
   @Binding var selection: HomeTab
+  let tabs: [HomeTab]
   @Environment(\.copy) private var copy
   @Environment(\.dynamicTypeSize) private var typeSize
   @Environment(\.palette) private var palette
 
   var body: some View {
     HStack(spacing: 0) {
-      ForEach(HomeTab.allCases, id: \.self) { tab in
+      ForEach(tabs, id: \.self) { tab in
         let selected = tab == selection
         Button { selection = tab } label: {
           VStack(spacing: 4) {

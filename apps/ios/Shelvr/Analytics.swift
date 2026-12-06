@@ -16,6 +16,15 @@ enum Analytics {
 
   static var available: Bool { enabled && !PostHogSDK.shared.isOptOut() }
 
+  static let flagsChanged = PostHogSDK.didReceiveFeatureFlags
+
+  static var calendarTab: Bool {
+    #if DEBUG
+    if UserDefaults.standard.bool(forKey: "ShelvrCalendarTab") { return true }
+    #endif
+    return enabled && PostHogSDK.shared.isFeatureEnabled("ios-calendar-tab")
+  }
+
   static func start() {
     guard !enabled else { return }
     guard let token = Bundle.main.object(forInfoDictionaryKey: "ShelvrPostHogToken") as? String,
