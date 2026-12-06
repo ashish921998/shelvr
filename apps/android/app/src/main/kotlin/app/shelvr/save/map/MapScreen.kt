@@ -170,7 +170,7 @@ fun MapScreen(userId: String, onCityInView: (String?) -> Unit, open: (String) ->
         }
     }
 
-    LaunchedEffect(cameraState.isMoving, mapLoaded, widthDp, heightDp) {
+    LaunchedEffect(cameraState.isMoving, cameraState.position, mapLoaded, widthDp, heightDp) {
         if (cameraState.isMoving || !mapLoaded || widthDp <= 0f) return@LaunchedEffect
         val position = cameraState.position
         val region = cameraState.projection?.visibleRegion?.latLngBounds ?: return@LaunchedEffect
