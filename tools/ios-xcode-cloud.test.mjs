@@ -19,7 +19,10 @@ const VALID = {
 function copyIos() {
   const root = mkdtempSync(join(tmpdir(), "shelvr-ios-"));
   for (const dir of ["Config", "ci_scripts"]) {
-    cpSync(join(IOS, dir), join(root, "ios", dir), { recursive: true });
+    cpSync(join(IOS, dir), join(root, "ios", dir), {
+      recursive: true,
+      filter: (source) => !source.endsWith("Secrets.xcconfig"),
+    });
   }
   return join(root, "ios");
 }
