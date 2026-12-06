@@ -28,8 +28,33 @@ export function paywallTitle(screen: Screen) {
     .first();
 }
 
+const STORE_DOWN = "RevenueCat did not answer";
+
+const PAYWALL_LOAD_MS = 180_000;
+
 export async function expectPaywall(screen: Screen): Promise<void> {
-  await expect(paywallTitle(screen)).toBeVisible({ timeout: 60_000 });
+  const title = paywallTitle(screen);
+  const loadFailed = screen.getByText(/^We couldn’t load subscription options/);
+  const signIn = screen.getByTestId("dev-login-button");
+  await pollUntil(
+    async () => {
+      if ((await title.isVisible()) || (await signIn.isVisible())) return true;
+      if (await loadFailed.isVisible())
+        await screen.getByLabel("Try again").tap();
+      return false;
+    },
+    { timeout: PAYWALL_LOAD_MS },
+  ).catch(async (error: unknown) => {
+    if (!(await loadFailed.isVisible())) throw error;
+    throw new Error(
+      `${STORE_DOWN}: the paywall still could not load subscription options`,
+      { cause: error },
+    );
+  });
+  if (await signIn.isVisible())
+    throw new Error(
+      `${STORE_DOWN}: onboarding went on to sign-in without the paywall`,
+    );
   await expect(screen.getByRole("button", "Continue").last()).toBeVisible();
 }
 

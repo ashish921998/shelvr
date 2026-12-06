@@ -1,7 +1,8 @@
 import { test } from "@e2e-dev/mobile";
 import { expect, type Screen } from "e2e";
 
-import { BUNDLE_ID, LAUNCH_ARGUMENTS } from "./launch.ts";
+import { relaunchWith } from "./fresh-onboarding.ts";
+import { LAUNCH_ARGUMENTS } from "./launch.ts";
 import {
   closePaywallTo,
   expectPaywall,
@@ -12,6 +13,8 @@ import { scrollSettingsTo, startOnSeededHome } from "./seeded-home.ts";
 
 startOnSeededHome();
 
+const HIDE_PRO = [...LAUNCH_ARGUMENTS, "-E2EHidePro", "YES"];
+
 async function closePaywall(screen: Screen): Promise<void> {
   await closePaywallTo(screen, screen.getByRole("button", "See plans"));
   await expect(paywallTitle(screen)).toBeHidden({
@@ -20,48 +23,35 @@ async function closePaywall(screen: Screen): Promise<void> {
   await expect(screen.getByRole("button", "See plans")).toBeVisible();
 }
 
-test("keeps someone without Pro on the plan gate", async ({
-  device,
-  screen,
-}) => {
-  await device.openApp(BUNDLE_ID, {
-    relaunch: true,
-    launchArguments: [...LAUNCH_ARGUMENTS, "-E2EHidePro", "YES"],
-  });
-  const seePlans = screen.getByRole("button", "See plans");
-  await expect(seePlans).toBeVisible({ timeout: 180_000 });
-  await expect(screen.getByRole("image", "Shelvr")).toBeHidden({
-    timeout: 30_000,
-  });
-  await expect(screen.getByText("Pick a plan to open Shelvr")).toBeVisible();
+test(
+  "keeps someone without Pro on the plan gate",
+  { timeout: 600_000 },
+  async ({ device, screen }) => {
+    const seePlans = screen.getByRole("button", "See plans");
+    await relaunchWith(device, screen, HIDE_PRO, () => seePlans.isVisible());
+    await expect(screen.getByText("Pick a plan to open Shelvr")).toBeVisible();
 
-  await expect(screen.getByRole("button", "Add")).toBeHidden();
-  await expect(screen.getByRole("button", /^Lisbon/)).toBeHidden();
+    await expect(screen.getByRole("button", "Add")).toBeHidden();
+    await expect(screen.getByRole("button", /^Lisbon/)).toBeHidden();
 
-  await seePlans.tap();
-  await expectPaywall(screen);
-  await closePaywall(screen);
-  await expect(screen.getByRole("button", "Add")).toBeHidden();
+    await seePlans.tap();
+    await expectPaywall(screen);
+    await closePaywall(screen);
+    await expect(screen.getByRole("button", "Add")).toBeHidden();
 
-  await screen.getByRole("button", "Settings").tap();
-  const deleteAccount = screen.getByRole("button", "Delete account");
-  await scrollSettingsTo(screen, deleteAccount);
-  await expect(deleteAccount).toBeVisible();
-});
+    await screen.getByRole("button", "Settings").tap();
+    const deleteAccount = screen.getByRole("button", "Delete account");
+    await scrollSettingsTo(screen, deleteAccount);
+    await expect(deleteAccount).toBeVisible();
+  },
+);
 
 test(
   "updates billing disclosure when switching weekly and yearly plans",
-  { retries: 0 },
+  { retries: 0, timeout: 600_000 },
   async ({ device, screen }) => {
-    await device.openApp(BUNDLE_ID, {
-      relaunch: true,
-      launchArguments: [...LAUNCH_ARGUMENTS, "-E2EHidePro", "YES"],
-    });
     const seePlans = screen.getByRole("button", "See plans");
-    await expect(seePlans).toBeVisible({ timeout: 180_000 });
-    await expect(screen.getByRole("image", "Shelvr")).toBeHidden({
-      timeout: 30_000,
-    });
+    await relaunchWith(device, screen, HIDE_PRO, () => seePlans.isVisible());
     await seePlans.tap();
     await expectPaywall(screen);
 

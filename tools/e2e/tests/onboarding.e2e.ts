@@ -2,12 +2,13 @@ import { afterEach, test } from "@e2e-dev/mobile";
 import { expect, type Locator, type Screen } from "e2e";
 
 import {
+  relaunchWith,
   shareTheSampleReel,
   startFreshOnboarding,
   walkToSampleReel,
   walkToCarouselEnd,
 } from "./fresh-onboarding.ts";
-import { BUNDLE_ID, LAUNCH_ARGUMENTS } from "./launch.ts";
+import { LAUNCH_ARGUMENTS } from "./launch.ts";
 import {
   closePaywallTo,
   continueToPaywall,
@@ -50,11 +51,9 @@ test(
     await closeToCarousel(screen, lastSlide);
     await expect(lastSlide).toBeVisible({ timeout: 30_000 });
 
-    await device.openApp(BUNDLE_ID, {
-      relaunch: true,
-      launchArguments: [...LAUNCH_ARGUMENTS, ...hidePro],
-    });
-    await expect(lastSlide).toBeVisible({ timeout: 180_000 });
+    await relaunchWith(device, screen, [...LAUNCH_ARGUMENTS, ...hidePro], () =>
+      lastSlide.isVisible(),
+    );
     await expect(screen.getByTestId("SplashScreenLogo")).toBeHidden({
       timeout: 30_000,
     });

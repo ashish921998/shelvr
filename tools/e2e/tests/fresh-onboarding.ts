@@ -134,7 +134,7 @@ const STALLED_LAUNCH_MS = 75_000;
 
 const LAUNCHER_GRACE_MS = 15_000;
 
-async function relaunchWith(
+export async function relaunchWith(
   device: Device,
   screen: Screen,
   launchArguments: readonly string[],

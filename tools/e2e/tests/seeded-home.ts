@@ -61,7 +61,11 @@ export function startOnSeededHome(options: { reset?: "settings" } = {}): void {
 }
 
 export async function openHome(screen: Screen): Promise<void> {
-  await screen.getByRole("button", "Library").tap({ timeout: 30_000 });
+  await tapUntilVisible(
+    screen.getByRole("button", "Library"),
+    screen.getByTestId("home-search-input"),
+    { waitMs: 10_000, timeout: 60_000 },
+  );
 }
 
 export async function openCities(screen: Screen): Promise<void> {
