@@ -91,6 +91,15 @@ class PushTokenStore(private val store: SecretStore) {
         retireSuperseded(unregister)
     }
 
+    suspend fun retire(registrations: Set<String>, unregister: suspend (PushRegistrationRecord) -> Unit) {
+        val records = read().toMutableList()
+        for (record in records.filter { it.registrationId in registrations }) {
+            unregister(record)
+            records.remove(record)
+            write(records)
+        }
+    }
+
     suspend fun retireSuperseded(unregister: suspend (PushRegistrationRecord) -> Unit) {
         val records = runCatching { read() }.getOrElse { return }.toMutableList()
         for (record in records.filter { it.superseded == true }) {

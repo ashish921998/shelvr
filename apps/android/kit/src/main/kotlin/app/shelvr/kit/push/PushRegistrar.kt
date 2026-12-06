@@ -82,6 +82,11 @@ class PushRegistrar(
         }
     }
 
+    suspend fun revoke(registrations: Set<String>) = lock.withLock {
+        val current = installation()
+        store.retire(registrations) { transport.unregisterInstallation(it, current) }
+    }
+
     private suspend fun retire(bearer: suspend () -> String?): Triple<PushInstallation, String?, Set<String>> {
         try {
             val current = installation()

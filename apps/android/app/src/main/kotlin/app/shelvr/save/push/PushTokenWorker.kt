@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
+import androidx.work.Data
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
@@ -16,7 +17,8 @@ import java.util.concurrent.TimeUnit
 class PushTokenWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val push = (applicationContext as ShelvrApplication).push
-        val done = if (inputData.getBoolean(REVOKE, false)) push.revokeInBackground() else push.registerInBackground()
+        val revoke = inputData.getStringArray(REVOKE)
+        val done = if (revoke != null) push.revokeInBackground(revoke.toSet()) else push.registerInBackground()
         return if (done) Result.success() else Result.retry()
     }
 
@@ -26,17 +28,14 @@ class PushTokenWorker(context: Context, params: WorkerParameters) : CoroutineWor
         private const val REVOKE = "revoke"
         private const val BACKOFF_SECONDS = 30L
 
-        fun schedule(context: Context) = enqueue(context, NAME, revoke = false)
+        fun schedule(context: Context) = enqueue(context, NAME, Data.EMPTY)
 
-        fun scheduleRevocation(context: Context) = enqueue(context, REVOKE_NAME, revoke = true)
+        fun scheduleRevocation(context: Context, registrations: Set<String>) =
+            enqueue(context, REVOKE_NAME, workDataOf(REVOKE to registrations.toTypedArray()))
 
-        fun cancelRevocation(context: Context) {
-            WorkManager.getInstance(context).cancelUniqueWork(REVOKE_NAME)
-        }
-
-        private fun enqueue(context: Context, name: String, revoke: Boolean) {
+        private fun enqueue(context: Context, name: String, input: Data) {
             val request = OneTimeWorkRequestBuilder<PushTokenWorker>()
-                .setInputData(workDataOf(REVOKE to revoke))
+                .setInputData(input)
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, BACKOFF_SECONDS, TimeUnit.SECONDS)
                 .build()

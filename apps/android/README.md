@@ -124,15 +124,15 @@ The backend sends every push through the Expo push service, so the Kotlin app re
   session (`sub` of the access token) and an install secret, so a new sign-in gets a new one.
   Registering a token retires every older record; signing out or switching accounts calls
   `notifications:unregisterInstallation` for each stale record, which needs no session. A sign-out
-  also schedules `PushTokenWorker` to retry that call with network, so an offline sign-out is
-  revoked even if Android ends the process before the app is opened again.
+  also hands the registration IDs stored at that moment to `PushTokenWorker`, which retries that
+  call for those IDs only, with network, so an offline sign-out is revoked even if Android ends the
+  process before the app is opened again, and a later account's registration is never touched.
   A token another account owns stops retries for that session.
 - Expo sends a push with a title as an FCM notification message. While the app is in the
   background or not running, Android shows it on the push's channel with `ic_notification`, as
   iOS shows an alert, and the app's check below does not run; revoking the registration is what
   stops new ones after a sign-out. One Firebase already queued for a phone that was offline can
-  still show, as on iOS. Signing in cancels a pending revocation job, because that account's own
-  registration retires the old records. While the app is in the foreground, Android hands the push to
+  still show, as on iOS. While the app is in the foreground, Android hands the push to
   `ShelvrMessagingService`, which reads the title and text from the notification part (falling
   back to Expo's `title` and `message` data fields) and draws it itself.
 - `PushDeliveryState` silences pushes for a token until the server has confirmed it for the
@@ -192,5 +192,6 @@ The digest goes out on the `weekly-shelf` channel. `notificationDevices` shows t
 row with `platform: "android"` and the `registrationId` the app sent; a failed delivery shows on
 the `weeklyDigests` row. To tell a credentials problem from an app problem, send to the same
 `ExponentPushToken` with Expo's push tool (expo.dev/notifications), with
-`{"registrationId": "<the row's registrationId>"}` as the data: the app drops a push without it.
+`{"registrationId": "<the row's registrationId>"}` as the data: with the app in the foreground it
+drops a push without it (in the background Android shows the push without asking the app).
 Expo reports a missing FCM credential there.

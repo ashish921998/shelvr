@@ -145,6 +145,34 @@ class PushRegistrarTest {
     }
 
     @Test
+    fun aSignOutRevocationRetiresOnlyTheRegistrationsItWasGiven() = runTest {
+        registrar.sync { alice }
+        val signedOut = store.read().map { it.registrationId }.toSet()
+        assertEquals(PushRegistrar.Outcome.REGISTERED, registrar.sync { bob })
+        store.write(store.read() + PushRegistrationRecord("ExponentPushToken[fcm-0]", registrationOf(alice)))
+        http.calls.clear()
+        registrar.revoke(signedOut)
+        assertEquals(listOf(registrationOf(alice)), http.convexCalls.map { it.arg("registrationId") })
+        assertEquals(registrationOf(bob), store.read().single().registrationId)
+        assertTrue(registrar.permitsPresentation("fcm-1", bob, sentTo(bob)))
+    }
+
+    @Test
+    fun aSignOutRevocationKeepsItsRecordUntilTheServerConfirms() = runTest {
+        registrar.sync { alice }
+        val signedOut = store.read().map { it.registrationId }.toSet()
+        http.offline = true
+        assertTrue(runCatching { registrar.revoke(signedOut) }.isFailure)
+        assertEquals(signedOut, store.read().map { it.registrationId }.toSet())
+        http.offline = false
+        http.calls.clear()
+        registrar.revoke(signedOut)
+        assertEquals("notifications:unregisterInstallation", http.convexCalls.single().path)
+        assertEquals(registrationOf(alice), http.convexCalls.single().arg("registrationId"))
+        assertTrue(store.read().isEmpty())
+    }
+
+    @Test
     fun aRegistrationTheServerAcceptedIsKeptWhenLeavingTheAppCancelsThePass() = runTest {
         http.registerGate = kotlinx.coroutines.CompletableDeferred()
         val pass = launch { registrar.sync { alice } }

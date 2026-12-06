@@ -71,13 +71,12 @@ class PushController(
                 .distinctUntilChanged()
             backend.onLocalSignOut {
                 registrar.suspendEnrollment()
-                PushTokenWorker.scheduleRevocation(context)
+                runCatching { registrations.read().map { it.registrationId }.toSet() }.getOrNull()
+                    ?.takeIf { it.isNotEmpty() }
+                    ?.let { PushTokenWorker.scheduleRevocation(context, it) }
             }
             scope.launch {
-                backend.state.collect {
-                    if (it == Backend.State.SignedOut && backend.state.value == it) registrar.suspendEnrollment()
-                    if (it is Backend.State.SignedIn) PushTokenWorker.cancelRevocation(context)
-                }
+                backend.state.collect { if (it == Backend.State.SignedOut && backend.state.value == it) registrar.suspendEnrollment() }
             }
             scope.launch {
                 combine(backend.state, foreground, wake) { state, active, _ -> state to active }.collectLatest { (state, active) ->
@@ -105,19 +104,23 @@ class PushController(
 
     suspend fun registerInBackground(): Boolean {
         if (!configured || session.storedToken() == null) return true
-        return syncInBackground { session.validToken() }
-    }
-
-    suspend fun revokeInBackground(): Boolean {
-        if (!configured) return true
-        return syncInBackground { session.storedToken()?.let { session.validToken() } }
-    }
-
-    private suspend fun syncInBackground(bearer: suspend () -> String?): Boolean {
         val outcome = withTimeoutOrNull(BACKGROUND_BUDGET_MILLIS) {
-            withContext(Dispatchers.IO) { registrar.sync(bearer) }
+            withContext(Dispatchers.IO) { registrar.sync { session.validToken() } }
         }
         return outcome != null && outcome != PushRegistrar.Outcome.SUPERSEDED
+    }
+
+    suspend fun revokeInBackground(registrations: Set<String>): Boolean {
+        if (!configured) return true
+        return try {
+            withTimeoutOrNull(BACKGROUND_BUDGET_MILLIS) {
+                withContext(Dispatchers.IO) { registrar.revoke(registrations) }
+            } != null
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            false
+        }
     }
 
     suspend fun permitsPresentation(fcmToken: String, message: ExpoPushMessage): Boolean =
