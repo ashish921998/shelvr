@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
     <string name="city_cities">Cities</string>
     <string name="city_retry">Retry</string>
     <string name="city_close">Close</string>
@@ -35,7 +35,6 @@
         <item quantity="one">Voting closed. %1$d person voted.</item>
         <item quantity="other">Voting closed. %1$d people voted.</item>
     </plurals>
-    <string name="plan_ask">Ask someone</string>
     <string name="plan_ask_body">Pick up to %1$d places. They tap ✓ on the ones they\'d go to, and the votes show up here.</string>
     <string name="plan_new_link_hint">Changing the places makes a new link. Votes on the old one stop showing here.</string>
     <string name="plan_share_link">Share vote link</string>
@@ -81,7 +80,6 @@
     <string name="trip_how_many_days">How many days</string>
     <string name="trip_fewer_days">One day fewer</string>
     <string name="trip_more_days">One day more</string>
-    <string name="trip_pace">Pace</string>
     <string name="trip_pace_easy">Easy</string>
     <string name="trip_pace_balanced">Balanced</string>
     <string name="trip_pace_packed">Packed</string>

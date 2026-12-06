@@ -13,14 +13,24 @@ import kotlinx.coroutines.launch
 
 data class Pending(val link: AppLink, val order: Int)
 
-private data class PushCheck(val order: Int, val sentTo: String, val route: String) {
-    fun encoded() = "$order\t$sentTo\t$route"
+typealias PushOpened = (properties: Map<String, String>, account: String) -> Unit
+
+private data class PushCheck(val order: Int, val sentTo: String, val route: String, val properties: Map<String, String>) {
+    fun encoded() = "$order\t$sentTo\t${properties.entries.joinToString(",") { "${it.key}=${it.value}" }}\t$route"
 
     companion object {
         fun decode(text: String): PushCheck? {
-            val parts = text.split('\t', limit = 3)
-            return parts.takeIf { it.size == 3 }?.let { (order, sentTo, route) -> order.toIntOrNull()?.let { PushCheck(it, sentTo, route) } }
+            val parts = text.split('\t', limit = 4)
+            val order = parts.first().toIntOrNull() ?: return null
+            return when (parts.size) {
+                3 -> PushCheck(order, parts[1], parts[2], emptyMap())
+                4 -> PushCheck(order, parts[1], parts[3], properties(parts[2]))
+                else -> null
+            }
         }
+
+        private fun properties(text: String): Map<String, String> =
+            text.split(',').filter { '=' in it }.associate { it.substringBefore('=') to it.substringAfter('=') }
     }
 }
 
@@ -48,27 +58,34 @@ class ShellViewModel(private val saved: SavedStateHandle) : ViewModel() {
         publish()
     }
 
-    fun receivePush(next: AppLink, sentTo: String?, accountSentTo: suspend (String) -> String?) {
-        if (sentTo == null || next.path == listOf("sign-in")) return
-        val check = PushCheck(++received, sentTo, next.route)
+    fun receivePush(
+        next: AppLink,
+        sentTo: String?,
+        properties: Map<String, String> = emptyMap(),
+        opened: PushOpened = { _, _ -> },
+        accountSentTo: suspend (String) -> String?,
+    ) {
+        if (sentTo == null || '\t' in sentTo || next.path == listOf("sign-in")) return
+        val check = PushCheck(++received, sentTo, next.route, properties)
         checks += check
         saveChecks()
-        run(check, accountSentTo)
+        run(check, accountSentTo, opened)
     }
 
-    fun resumePushChecks(accountSentTo: suspend (String) -> String?) {
+    fun resumePushChecks(opened: PushOpened = { _, _ -> }, accountSentTo: suspend (String) -> String?) {
         val restored = unresumed
         unresumed = emptyList()
-        restored.forEach { run(it, accountSentTo) }
+        restored.forEach { run(it, accountSentTo, opened) }
     }
 
-    private fun run(check: PushCheck, accountSentTo: suspend (String) -> String?) {
+    private fun run(check: PushCheck, accountSentTo: suspend (String) -> String?, opened: PushOpened) {
         val since = session
         viewModelScope.launch {
             val account = accountSentTo(check.sentTo)
             checks -= check
             saveChecks()
             val next = AppLink.parse(check.route)
+            if (account != null && next != null && since == session && check.properties.isNotEmpty()) opened(check.properties, account)
             if (account == null || next == null || since != session || check.order < written) return@launch
             push = Pending(next, check.order)
             pushAccount = account

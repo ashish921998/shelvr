@@ -131,6 +131,23 @@ minutes instead, past the access token's one-hour lifetime. Each run keeps its s
 and logs as the `emulator-checks` artifact, and every failure adds a screenshot and a UI dump named
 after it.
 
+## Copy and analytics
+
+- **Copy.** `app/src/main/res/values*/copy.xml` is written from `apps/native/src/locales/*.json`
+  by `./gradlew :kit:generateStringResources`; do not edit it by hand. A catalog key becomes a
+  resource name with `.` replaced by `_` (`account.apple` is `R.string.account_apple`), and a key
+  with plural forms becomes `<plurals>`. Messages keep their named values (`%{city}`): read them
+  with `copy(R.string.x, "city" to name)` or `copy(R.plurals.x, count)` from
+  `app.shelvr.save.platform`, which fill `%{count}` and `%{formattedCount}` too. `:kit:test` fails
+  when the committed files no longer match the catalogs, and a hand-written string must not reuse
+  a catalog name. `tools/locale-screenshots.sh` checks the sign-in screen in French, German and
+  English on the emulator.
+- **Analytics.** PostHog starts when the build has `POSTHOG_PROJECT_TOKEN` and `POSTHOG_HOST` in
+  its environment, and sends the event names `apps/native/src/lib/analytics.ts` uses. A tapped push
+  records `notification_opened`, with its kind and ID only, once the shell confirms it was sent to
+  this session. The check keeps those properties through process death, and the open is sent only
+  while PostHog is identified as the account the check matched.
+
 ## Push notifications
 
 The backend sends every push through the Expo push service, so the Kotlin app registers an

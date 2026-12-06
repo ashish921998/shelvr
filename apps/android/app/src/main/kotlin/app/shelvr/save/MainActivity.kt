@@ -11,6 +11,7 @@ import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.net.toUri
 import app.shelvr.kit.links.AppLink
 import app.shelvr.kit.links.PushNotificationOpen
+import app.shelvr.save.platform.Analytics
 import app.shelvr.save.push.NotificationPermission
 import app.shelvr.save.shell.ShellViewModel
 
@@ -22,7 +23,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        shell.resumePushChecks(push::accountSentTo)
+        shell.resumePushChecks(Analytics::notificationOpened, push::accountSentTo)
         if (savedInstanceState == null) consume(intent)
         NotificationPermission.askWhenSignedIn(this)
         setContent {
@@ -47,7 +48,9 @@ class MainActivity : ComponentActivity() {
         val link = intent.takeIf { it.action == Intent.ACTION_VIEW }?.dataString
         val handled = when {
             link != null -> session.handleLink(link) || AppLink.parse(link)?.also(shell::receive) != null
-            else -> pushOpen(intent)?.also { shell.receivePush(it.link, it.registrationId, push::accountSentTo) } != null
+            else -> pushOpen(intent)?.also { open ->
+                shell.receivePush(open.link, open.registrationId, open.properties, Analytics::notificationOpened, push::accountSentTo)
+            } != null
         }
         if (handled) setIntent(Intent(this, MainActivity::class.java))
     }

@@ -8,6 +8,8 @@ on:
       - "apps/ios/TestData/**"
       - "apps/backend/convex/model/tripCountries.json"
       - "apps/native/src/lib/city-plan-rules.test.ts"
+      - "apps/native/src/locales/*.json"
+      - "apps/native/src/lib/analytics.ts"
       - ".github/workflows/android.yml"
   push:
     branches: [main]
@@ -16,6 +18,8 @@ on:
       - "apps/ios/TestData/**"
       - "apps/backend/convex/model/tripCountries.json"
       - "apps/native/src/lib/city-plan-rules.test.ts"
+      - "apps/native/src/locales/*.json"
+      - "apps/native/src/lib/analytics.ts"
       - ".github/workflows/android.yml"
   workflow_dispatch:
 
@@ -110,7 +114,9 @@ jobs:
           profile: pixel_7
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -dns-server 8.8.8.8,1.1.1.1
-          script: bash apps/android/tools/emulator-checks.sh build/app-debug.apk build/emulator-checks
+          script: |
+            bash apps/android/tools/emulator-checks.sh build/app-debug.apk build/emulator-checks
+            REPLACE_INSTALL=1 bash apps/android/tools/locale-screenshots.sh build/app-debug.apk build/emulator-checks/locales
 
       - name: Keep the screenshots and logs
         if: always()

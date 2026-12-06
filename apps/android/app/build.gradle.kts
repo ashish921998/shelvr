@@ -49,6 +49,9 @@ android {
         versionCode = 1
         versionName = "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        val posthog = { name: String -> providers.environmentVariable(name).orElse("").get() }
+        buildConfigField("String", "POSTHOG_PROJECT_TOKEN", "\"${posthog("POSTHOG_PROJECT_TOKEN")}\"")
+        buildConfigField("String", "POSTHOG_HOST", "\"${posthog("POSTHOG_HOST")}\"")
     }
 
     signingConfigs {
@@ -94,6 +97,10 @@ android {
         resValues = true
     }
 
+    androidResources {
+        generateLocaleConfig = true
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -122,6 +129,7 @@ dependencies {
     implementation(libs.lifecycle.process)
     implementation(libs.exifinterface)
     implementation(libs.browser)
+    implementation(libs.posthog.android)
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.messaging)
     implementation(libs.fragment)

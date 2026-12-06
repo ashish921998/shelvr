@@ -28,6 +28,7 @@ class ShellViewModelTest {
 
     private val paris = AppLink.parse("/city/Paris")!!
     private val invite = AppLink.parse("/list-invite/tok")!!
+    private val kindAndId = mapOf("notification_kind" to "trial_reminder", "notification_id" to "shelvr.trial-1")
 
     @Test
     fun aPushSentToThisSessionOpens() {
@@ -37,6 +38,34 @@ class ShellViewModelTest {
         shell.claim("alice")
         shell.takePending()
         assertEquals(paris, shell.state.value.stack.lastOrNull())
+    }
+
+    @Test
+    fun onlyAPushSentToThisSessionCountsAsOpened() {
+        val shell = ShellViewModel(SavedStateHandle())
+        val opened = mutableListOf<Pair<String?, String>>()
+        val record: PushOpened = { properties, account -> opened += properties["notification_id"] to account }
+        val answer = CompletableDeferred<Unit>()
+        shell.receivePush(paris, "alice", mapOf("notification_id" to "a"), record) { "alice".takeIf { _ -> it == "alice" } }
+        shell.receivePush(paris, "bob", mapOf("notification_id" to "b"), record) { "alice".takeIf { _ -> it == "alice" } }
+        shell.receivePush(paris, null, mapOf("notification_id" to "untagged"), record) { "alice" }
+        scheduler.advanceUntilIdle()
+        shell.receivePush(paris, "alice", mapOf("notification_id" to "late"), record) { answer.await(); "alice" }
+        scheduler.advanceUntilIdle()
+        shell.signedOut()
+        answer.complete(Unit)
+        scheduler.advanceUntilIdle()
+        assertEquals(listOf<Pair<String?, String>>("a" to "alice"), opened)
+    }
+
+    @Test
+    fun aRestoredCheckSavedWithoutPropertiesOpensButIsNotCounted() {
+        val saved = SavedStateHandle()
+        saved["shell.push-checks"] = arrayListOf("1\talice\t/city/Paris")
+        val restored = ShellViewModel(saved)
+        restored.resumePushChecks({ _, _ -> error("a legacy check was counted") }) { "alice" }
+        scheduler.advanceUntilIdle()
+        assertEquals(paris, restored.pending.value?.link)
     }
 
     @Test
@@ -78,11 +107,13 @@ class ShellViewModelTest {
     @Test
     fun aPushStillBeingCheckedSurvivesProcessDeath() {
         val saved = SavedStateHandle()
-        ShellViewModel(saved).receivePush(paris, "alice") { CompletableDeferred<String?>().await() }
+        ShellViewModel(saved).receivePush(paris, "alice", kindAndId) { CompletableDeferred<String?>().await() }
         scheduler.advanceUntilIdle()
         val restored = ShellViewModel(saved)
-        restored.resumePushChecks { "alice".takeIf { _ -> it == "alice" } }
+        val opened = mutableListOf<Pair<Map<String, String>, String>>()
+        restored.resumePushChecks({ properties, account -> opened += properties to account }) { "alice".takeIf { _ -> it == "alice" } }
         scheduler.advanceUntilIdle()
+        assertEquals(listOf(kindAndId to "alice"), opened)
         restored.claim("alice")
         restored.takePending()
         assertEquals(paris, restored.state.value.stack.lastOrNull())

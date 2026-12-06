@@ -121,7 +121,7 @@ private fun Offline(session: SessionViewModel) {
             enabled = !busy,
             shape = RoundedCornerShape(12.dp),
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("offline_sign_out"),
-        ) { Text(stringResource(R.string.sign_out), color = MaterialTheme.colorScheme.onBackground) }
+        ) { Text(stringResource(R.string.account_signOut), color = MaterialTheme.colorScheme.onBackground) }
     }
 }
 
@@ -149,14 +149,14 @@ private fun SignInScreen(session: SessionViewModel, openBrowser: (String) -> Boo
         )
         Spacer(Modifier.size(16.dp))
         Text(
-            stringResource(R.string.sign_in_title),
+            stringResource(R.string.account_signInTitle),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.weight(1f))
         if (failed) {
             Text(
-                stringResource(R.string.sign_in_not_finished),
+                stringResource(R.string.account_signInNotFinished),
                 color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp).testTag("sign_in_failed"),
@@ -172,7 +172,7 @@ private fun SignInScreen(session: SessionViewModel, openBrowser: (String) -> Boo
                 contentColor = if (dark) Color.Black else Color.White,
             ),
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("sign_in_apple"),
-        ) { Text(stringResource(R.string.continue_with_apple), style = MaterialTheme.typography.titleMedium) }
+        ) { Text(stringResource(R.string.account_apple), style = MaterialTheme.typography.titleMedium) }
         Spacer(Modifier.size(10.dp))
         OutlinedButton(
             onClick = { session.signIn("google", openBrowser) },
@@ -181,7 +181,7 @@ private fun SignInScreen(session: SessionViewModel, openBrowser: (String) -> Boo
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("sign_in_google"),
         ) {
             Text(
-                stringResource(R.string.continue_with_google),
+                stringResource(R.string.account_google),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onBackground,
             )
@@ -192,7 +192,7 @@ private fun SignInScreen(session: SessionViewModel, openBrowser: (String) -> Boo
                 enabled = !busy,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("sign_in_anonymous"),
             ) {
-                Text(stringResource(R.string.continue_without_account), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.account_anonymous), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         Box(Modifier.fillMaxWidth().heightIn(min = 24.dp), contentAlignment = Alignment.Center) {
@@ -250,7 +250,7 @@ fun SignedInScreen(session: SessionViewModel, userId: String, openCities: () -> 
             enabled = !busy,
             shape = RoundedCornerShape(12.dp),
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("sign_out"),
-        ) { Text(stringResource(R.string.sign_out), color = MaterialTheme.colorScheme.onBackground) }
+        ) { Text(stringResource(R.string.account_signOut), color = MaterialTheme.colorScheme.onBackground) }
     }
 }
 
