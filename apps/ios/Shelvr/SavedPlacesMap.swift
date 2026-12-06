@@ -464,8 +464,8 @@ struct SavedPlacesMap: View {
         Label(copy("passport.wentNoDate"), systemImage: scope == .went ? "checkmark" : "checkmark.circle")
       }
     } label: {
-      chipLabel(scope == .all ? nil : title, symbol: symbol, selected: scope != .all, palette: palette,
-        tapHeight: false)
+      chipLabel(scope == .all || typeSize.isAccessibilitySize ? nil : title, symbol: symbol,
+        selected: scope != .all, palette: palette, tapHeight: false)
     }
     .frame(minHeight: 44)
     .accessibilityLabel(copy("map.visitStatus"))
