@@ -28,19 +28,19 @@ class PushTokenWorker(context: Context, params: WorkerParameters) : CoroutineWor
         private const val REVOKE = "revoke"
         private const val BACKOFF_SECONDS = 30L
 
-        fun schedule(context: Context) = enqueue(context, NAME, Data.EMPTY)
+        fun schedule(context: Context) = enqueue(context, NAME, Data.EMPTY, ExistingWorkPolicy.REPLACE)
 
         fun scheduleRevocation(context: Context, registrations: Set<String>) = registrations.forEach {
-            enqueue(context, "$REVOKE_NAME-$it", workDataOf(REVOKE to arrayOf(it)))
+            enqueue(context, "$REVOKE_NAME-$it", workDataOf(REVOKE to arrayOf(it)), ExistingWorkPolicy.KEEP)
         }
 
-        private fun enqueue(context: Context, name: String, input: Data) {
+        private fun enqueue(context: Context, name: String, input: Data, policy: ExistingWorkPolicy) {
             val request = OneTimeWorkRequestBuilder<PushTokenWorker>()
                 .setInputData(input)
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, BACKOFF_SECONDS, TimeUnit.SECONDS)
                 .build()
-            WorkManager.getInstance(context).enqueueUniqueWork(name, ExistingWorkPolicy.REPLACE, request)
+            WorkManager.getInstance(context).enqueueUniqueWork(name, policy, request)
         }
     }
 }

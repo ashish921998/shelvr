@@ -126,11 +126,13 @@ The backend sends every push through the Expo push service, so the Kotlin app re
   `notifications:unregisterInstallation` for each stale record, which needs no session. A sign-out
   also hands `PushTokenWorker` the departing session's registration ID, worked out from its token,
   plus any IDs stored at that moment, so a registration still in flight is covered. Each ID gets
-  its own job, so a later sign-out never cancels an earlier one. A job retries with network until
+  its own job, and a later sign-out keeps one already pending. A job retries with network until
   the server confirms, so an offline sign-out is revoked even if Android ends the process before
   the app is opened again, and a later account's registration is never touched. The call needs
   the Expo token from the stored record: while the store cannot be decrypted the job keeps
-  retrying, and if it never can again, the registration stays enabled on the server.
+  retrying, and if it never can again, the registration stays enabled on the server. If neither
+  the install secret nor the store can be read at sign-out, no job is scheduled; the signed-out
+  pass retires the records once the app runs again.
   A token another account owns stops retries for that session.
 - Expo sends a push with a title as an FCM notification message. While the app is in the
   background or not running, Android shows it on the push's channel with `ic_notification`, as
