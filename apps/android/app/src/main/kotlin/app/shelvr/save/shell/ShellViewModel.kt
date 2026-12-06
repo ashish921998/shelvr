@@ -65,7 +65,7 @@ class ShellViewModel(private val saved: SavedStateHandle) : ViewModel() {
         opened: PushOpened = { _, _ -> },
         accountSentTo: suspend (String) -> String?,
     ) {
-        if (sentTo == null || next.path == listOf("sign-in")) return
+        if (sentTo == null || '\t' in sentTo || next.path == listOf("sign-in")) return
         val check = PushCheck(++received, sentTo, next.route, properties)
         checks += check
         saveChecks()
@@ -85,7 +85,7 @@ class ShellViewModel(private val saved: SavedStateHandle) : ViewModel() {
             checks -= check
             saveChecks()
             val next = AppLink.parse(check.route)
-            if (account != null && since == session) opened(check.properties, account)
+            if (account != null && next != null && since == session && check.properties.isNotEmpty()) opened(check.properties, account)
             if (account == null || next == null || since != session || check.order < written) return@launch
             push = Pending(next, check.order)
             pushAccount = account

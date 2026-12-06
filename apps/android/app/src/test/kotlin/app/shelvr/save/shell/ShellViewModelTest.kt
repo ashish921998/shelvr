@@ -59,6 +59,16 @@ class ShellViewModelTest {
     }
 
     @Test
+    fun aRestoredCheckSavedWithoutPropertiesOpensButIsNotCounted() {
+        val saved = SavedStateHandle()
+        saved["shell.push-checks"] = arrayListOf("1\talice\t/city/Paris")
+        val restored = ShellViewModel(saved)
+        restored.resumePushChecks({ _, _ -> error("a legacy check was counted") }) { "alice" }
+        scheduler.advanceUntilIdle()
+        assertEquals(paris, restored.pending.value?.link)
+    }
+
+    @Test
     fun aRejectedPushLeavesAPendingLinkInPlace() {
         val shell = ShellViewModel(SavedStateHandle())
         shell.receive(invite)
