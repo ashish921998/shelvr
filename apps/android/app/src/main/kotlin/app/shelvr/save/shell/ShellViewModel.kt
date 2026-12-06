@@ -48,12 +48,12 @@ class ShellViewModel(private val saved: SavedStateHandle) : ViewModel() {
         publish()
     }
 
-    fun receivePush(next: AppLink, sentTo: String?, accountSentTo: suspend (String) -> String?) {
+    fun receivePush(next: AppLink, sentTo: String?, opened: () -> Unit = {}, accountSentTo: suspend (String) -> String?) {
         if (sentTo == null || next.path == listOf("sign-in")) return
         val check = PushCheck(++received, sentTo, next.route)
         checks += check
         saveChecks()
-        run(check, accountSentTo)
+        run(check, accountSentTo, opened)
     }
 
     fun resumePushChecks(accountSentTo: suspend (String) -> String?) {
@@ -62,13 +62,14 @@ class ShellViewModel(private val saved: SavedStateHandle) : ViewModel() {
         restored.forEach { run(it, accountSentTo) }
     }
 
-    private fun run(check: PushCheck, accountSentTo: suspend (String) -> String?) {
+    private fun run(check: PushCheck, accountSentTo: suspend (String) -> String?, opened: () -> Unit = {}) {
         val since = session
         viewModelScope.launch {
             val account = accountSentTo(check.sentTo)
             checks -= check
             saveChecks()
             val next = AppLink.parse(check.route)
+            if (account != null && since == session) opened()
             if (account == null || next == null || since != session || check.order < written) return@launch
             push = Pending(next, check.order)
             pushAccount = account

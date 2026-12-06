@@ -7,9 +7,20 @@ PKG=app.shelvr.save.preview
 ACTIVITY=app.shelvr.save.MainActivity
 mkdir -p "$OUT"
 
+refuse() { echo "locale-screenshots: $*" >&2; exit 2; }
+[[ ${ANDROID_SERIAL:-} == emulator-* ]] ||
+  refuse "set ANDROID_SERIAL to a disposable emulator (adb devices lists it as emulator-NNNN). The script installs over $PKG and clears its data, and the Expo preview build uses the same package."
+export ANDROID_SERIAL
+qemu=$(adb shell 'getprop ro.kernel.qemu; getprop ro.boot.qemu' 2>/dev/null | tr -d '\r' || true)
+[[ $qemu == *1* ]] || refuse "$ANDROID_SERIAL is not a running emulator"
+packages=$(adb shell pm list packages "$PKG" 2>&1) || refuse "could not list the packages on $ANDROID_SERIAL: $packages"
+if grep -qx "package:$PKG" <<<"${packages//$'\r'/}" && [[ ${REPLACE_INSTALL:-} != 1 ]]; then
+  refuse "$PKG is already installed on $ANDROID_SERIAL. Set REPLACE_INSTALL=1 to replace it and erase its data."
+fi
+
 node_text() {
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
-  { adb exec-out cat /sdcard/ui.xml 2>/dev/null || true; } | python3 -c '
+  adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+  { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 && adb exec-out cat /sdcard/ui.xml 2>/dev/null || true; } | python3 -c '
 import sys, xml.etree.ElementTree as ET
 try:
     root = ET.fromstring(sys.stdin.read())

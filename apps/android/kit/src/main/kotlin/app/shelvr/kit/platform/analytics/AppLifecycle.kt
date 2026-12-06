@@ -6,12 +6,12 @@ class AppLifecycle(private val build: String, private val version: String) {
     private var foreground = false
     private var opened = false
 
-    fun foregrounded(previousBuild: String?, expoAnalyticsExists: Boolean): List<Event> {
+    fun foregrounded(previousBuild: String?, expoAnalyticsExists: () -> Boolean): List<Event> {
         if (foreground) return emptyList()
         foreground = true
         val events = mutableListOf<Event>()
         if (previousBuild != build) {
-            val updated = previousBuild != null || expoAnalyticsExists
+            val updated = previousBuild != null || expoAnalyticsExists()
             val name = if (updated) AnalyticsEvent.APPLICATION_UPDATED else AnalyticsEvent.APPLICATION_INSTALLED
             events += Event(name, mapOf("build" to build, "version" to version))
         }

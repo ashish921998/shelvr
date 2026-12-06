@@ -48,9 +48,8 @@ class MainActivity : ComponentActivity() {
         val link = intent.takeIf { it.action == Intent.ACTION_VIEW }?.dataString
         val handled = when {
             link != null -> session.handleLink(link) || AppLink.parse(link)?.also(shell::receive) != null
-            else -> pushOpen(intent)?.also {
-                Analytics.notificationOpened(it.properties)
-                shell.receivePush(it.link, it.registrationId, push::accountSentTo)
+            else -> pushOpen(intent)?.also { open ->
+                shell.receivePush(open.link, open.registrationId, { Analytics.notificationOpened(open.properties) }, push::accountSentTo)
             } != null
         }
         if (handled) setIntent(Intent(this, MainActivity::class.java))

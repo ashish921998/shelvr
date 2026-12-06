@@ -40,6 +40,23 @@ class ShellViewModelTest {
     }
 
     @Test
+    fun onlyAPushSentToThisSessionCountsAsOpened() {
+        val shell = ShellViewModel(SavedStateHandle())
+        val opened = mutableListOf<String>()
+        val answer = CompletableDeferred<Unit>()
+        shell.receivePush(paris, "alice", { opened += "alice" }) { "alice".takeIf { _ -> it == "alice" } }
+        shell.receivePush(paris, "bob", { opened += "bob" }) { "alice".takeIf { _ -> it == "alice" } }
+        shell.receivePush(paris, null, { opened += "untagged" }) { "alice" }
+        scheduler.advanceUntilIdle()
+        shell.receivePush(paris, "alice", { opened += "after sign-out" }) { answer.await(); "alice" }
+        scheduler.advanceUntilIdle()
+        shell.signedOut()
+        answer.complete(Unit)
+        scheduler.advanceUntilIdle()
+        assertEquals(listOf("alice"), opened)
+    }
+
+    @Test
     fun aRejectedPushLeavesAPendingLinkInPlace() {
         val shell = ShellViewModel(SavedStateHandle())
         shell.receive(invite)

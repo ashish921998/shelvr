@@ -51,24 +51,24 @@ class AnalyticsTest {
         val fresh = AppLifecycle(build = "12", version = "1.2.0")
         assertEquals(
             listOf(AnalyticsEvent.APPLICATION_INSTALLED, AnalyticsEvent.APPLICATION_OPENED),
-            fresh.foregrounded(previousBuild = null, expoAnalyticsExists = false).map { it.name },
+            fresh.foregrounded(previousBuild = null) { false }.map { it.name },
         )
-        val overExpo = AppLifecycle(build = "12", version = "1.2.0").foregrounded(previousBuild = null, expoAnalyticsExists = true)
+        val overExpo = AppLifecycle(build = "12", version = "1.2.0").foregrounded(previousBuild = null) { true }
         assertEquals(AnalyticsEvent.APPLICATION_UPDATED, overExpo.first().name)
         assertEquals(mapOf("build" to "12", "version" to "1.2.0"), overExpo.first().properties)
-        val same = AppLifecycle(build = "12", version = "1.2.0").foregrounded(previousBuild = "12", expoAnalyticsExists = true)
+        val same = AppLifecycle(build = "12", version = "1.2.0").foregrounded(previousBuild = "12") { error("the Expo marker is read only for a new build") }
         assertEquals(listOf(AnalyticsEvent.APPLICATION_OPENED), same.map { it.name })
-        assertEquals(AnalyticsEvent.APPLICATION_UPDATED, AppLifecycle("13", "1.3.0").foregrounded("12", false).first().name)
+        assertEquals(AnalyticsEvent.APPLICATION_UPDATED, AppLifecycle("13", "1.3.0").foregrounded("12") { false }.first().name)
     }
 
     @Test
     fun openedAndBackgroundedAlternateAndMarkAResume() {
         val lifecycle = AppLifecycle(build = "12", version = "1.2.0")
         assertEquals(emptyList<AppLifecycle.Event>(), lifecycle.backgrounded())
-        assertEquals(false, lifecycle.foregrounded("12", false).single().properties["from_background"])
-        assertEquals(emptyList<AppLifecycle.Event>(), lifecycle.foregrounded("12", false))
+        assertEquals(false, lifecycle.foregrounded("12") { false }.single().properties["from_background"])
+        assertEquals(emptyList<AppLifecycle.Event>(), lifecycle.foregrounded("12") { false })
         assertEquals(AnalyticsEvent.APPLICATION_BACKGROUNDED, lifecycle.backgrounded().single().name)
-        assertEquals(true, lifecycle.foregrounded("12", false).single().properties["from_background"])
+        assertEquals(true, lifecycle.foregrounded("12") { false }.single().properties["from_background"])
     }
 
     @Test

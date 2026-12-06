@@ -116,14 +116,14 @@ object Analytics {
 
     private fun reconcile() {
         val pending = notificationOpens.reconcile()
-        if (foreground) emit(lifecycle.foregrounded(previousBuild(), expoAnalyticsExists()))
+        if (foreground) emit(lifecycle.foregrounded(previousBuild(), ::expoAnalyticsExists))
         for (properties in pending) capture(AnalyticsEvent.NOTIFICATION_OPENED, properties)
     }
 
     private fun active(active: Boolean) {
         foreground = active
         if (!enabled || !notificationOpens.reconciled) return
-        emit(if (active) lifecycle.foregrounded(previousBuild(), expoAnalyticsExists()) else lifecycle.backgrounded())
+        emit(if (active) lifecycle.foregrounded(previousBuild(), ::expoAnalyticsExists) else lifecycle.backgrounded())
     }
 
     private fun emit(events: List<AppLifecycle.Event>) {
