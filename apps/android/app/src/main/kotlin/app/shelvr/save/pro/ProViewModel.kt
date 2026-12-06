@@ -4,6 +4,10 @@ import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -45,6 +49,8 @@ data class FreeSavesRow(val open: Boolean, val limit: Double, val left: Double) 
 @Composable
 fun activityPro(): ProViewModel = viewModel(LocalActivity.current as ComponentActivity)
 
+enum class SurveyClaim { NONE, CLAIMING, CLAIMED }
+
 data class ProAccount(val userId: String, val session: Long)
 
 private sealed interface Read<out T> {
@@ -61,6 +67,8 @@ class ProViewModel(application: Application) : AndroidViewModel(application) {
     val backend: Backend = app.backend
     val client: ConvexClientWithAuth<String> = app.client
     private val generation = MutableStateFlow(0L)
+    var surveyClaim by mutableStateOf(SurveyClaim.NONE)
+    var surveyClaimRefusals by mutableIntStateOf(0)
     private val retries = MutableStateFlow(0)
 
     val account: StateFlow<ProAccount?> = combine(backend.state, generation) { state, session ->
@@ -74,6 +82,7 @@ class ProViewModel(application: Application) : AndroidViewModel(application) {
                 val now = (state as? Backend.State.SignedIn)?.userId
                 if (owner != null && owner != now) {
                     generation.value += 1
+                    surveyClaim = SurveyClaim.NONE
                     Pro.funnel.reset()
                 }
                 owner = now

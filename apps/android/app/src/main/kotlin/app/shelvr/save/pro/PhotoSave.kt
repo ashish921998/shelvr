@@ -45,6 +45,7 @@ import app.shelvr.kit.pro.BeginImageImport
 import app.shelvr.kit.pro.ImportPhoto
 import app.shelvr.kit.pro.PhotoSave
 import app.shelvr.kit.pro.PhotoSaveBackend
+import app.shelvr.kit.pro.PhotoUploadFailure
 import app.shelvr.kit.pro.SaveFailure
 import app.shelvr.kit.pro.UploadResponse
 import app.shelvr.save.R
@@ -152,8 +153,20 @@ fun SaveFailure.photoMessage(): Int = when (this) {
     SaveFailure.OTHER -> R.string.errors_savePhoto
 }
 
+private const val MAX_PHOTO_INPUT_BYTES = 32 * 1024 * 1024
+
 private fun readPhoto(context: Context, uri: Uri): ByteArray =
-    context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: throw IOException("photo unavailable")
+    context.contentResolver.openInputStream(uri)?.use { input ->
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(64 * 1024)
+        while (true) {
+            val read = input.read(buffer)
+            if (read < 0) break
+            if (output.size() + read > MAX_PHOTO_INPUT_BYTES) throw PhotoUploadFailure(SaveFailure.PHOTO_TOO_LARGE)
+            output.write(buffer, 0, read)
+        }
+        output.toByteArray()
+    } ?: throw IOException("photo unavailable")
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable

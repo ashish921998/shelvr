@@ -19,7 +19,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -35,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
 import app.shelvr.kit.pro.BillingAccount
 import app.shelvr.kit.pro.BillingConfirmation
 import app.shelvr.kit.pro.PaywallAttempt
@@ -69,7 +69,6 @@ fun BillingSheet(
     onConfirmed: () -> Unit = {},
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val confirmation = remember { BillingConfirmation() }
     val confirmationState by confirmation.state.collectAsStateWithLifecycle()
     var attempt by remember { mutableIntStateOf(0) }
@@ -80,6 +79,7 @@ fun BillingSheet(
     var paywall by remember { mutableStateOf<PaywallAttempt?>(null) }
     val confirmed by rememberUpdatedState(onConfirmed)
     val dismiss by rememberUpdatedState(onDismiss)
+    val shown = remember { booleanArrayOf(true) }
     val environment = pro.backend.environment
 
     fun confirm() {
@@ -92,11 +92,13 @@ fun BillingSheet(
             },
             synchronize = { pro.client.action<Boolean>("subscriptions:syncPurchase") },
             confirmed = {
-                confirmed()
-                dismiss()
+                if (shown[0]) {
+                    confirmed()
+                    dismiss()
+                }
             },
         ) ?: return
-        scope.launch { run() }
+        pro.viewModelScope.launch { run() }
     }
 
     fun finish(info: CustomerInfo, restored: Boolean) {
@@ -111,7 +113,10 @@ fun BillingSheet(
     }
 
     DisposableEffect(Unit) {
-        onDispose { Pro.captureAll(paywall?.finish(PaywallAttempt.Outcome.CANCELLED) ?: emptyList()) }
+        onDispose {
+            shown[0] = false
+            Pro.captureAll(paywall?.finish(PaywallAttempt.Outcome.CANCELLED) ?: emptyList())
+        }
     }
 
     LaunchedEffect(attempt) {

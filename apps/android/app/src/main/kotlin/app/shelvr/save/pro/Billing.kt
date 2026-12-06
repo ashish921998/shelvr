@@ -28,8 +28,10 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Currency
 import java.util.Locale
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 object Pro {
     val funnel = PaywallFunnel()
@@ -45,6 +47,10 @@ object BillingIdentity {
     private val lock = Mutex()
 
     suspend fun select(context: Context, userId: String, environment: AppEnvironment) = lock.withLock {
+        withContext(NonCancellable) { switchTo(context, userId, environment) }
+    }
+
+    private suspend fun switchTo(context: Context, userId: String, environment: AppEnvironment) {
         val key = BuildConfig.REVENUECAT_KEY
         val prefix = if (environment.variant == AppEnvironment.Variant.DEVELOPMENT) "test_" else "goog_"
         if (!key.startsWith(prefix)) throw BillingUnavailable()

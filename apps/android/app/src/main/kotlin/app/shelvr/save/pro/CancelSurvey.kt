@@ -26,6 +26,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.currentStateAsState
+import androidx.lifecycle.viewModelScope
 import app.shelvr.kit.pro.CancelSurveyEligibility
 import app.shelvr.kit.pro.CancelSurveyResponse
 import app.shelvr.save.R
@@ -69,7 +70,6 @@ fun CancelSurveyCard(pro: ProViewModel, home: Boolean) {
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val active = lifecycle.isAtLeast(Lifecycle.State.RESUMED)
     var eligibility by remember { mutableStateOf(CancelSurveyEligibility.UNCHECKED) }
-    var claimed by remember { mutableStateOf(false) }
     var delivering by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf(false) }
     val user = account?.userId
@@ -102,7 +102,7 @@ fun CancelSurveyCard(pro: ProViewModel, home: Boolean) {
         try {
             val status = pro.client.subscribe<SurveyStatus>("cancelSurvey:getStatus").first().getOrThrow()
             if (!pro.isCurrent(owner)) return
-            if (status.asked && !claimed) {
+            if (status.asked && pro.surveyClaim == SurveyClaim.NONE) {
                 eligibility = CancelSurveyEligibility.INELIGIBLE
                 return
             }
@@ -127,24 +127,29 @@ fun CancelSurveyCard(pro: ProViewModel, home: Boolean) {
         if (home && eligibility == CancelSurveyEligibility.UNCHECKED) consider(id)
     }
 
-    if (eligibility != CancelSurveyEligibility.CANCELLED || !home || !active) return
+    val refusals = remember { pro.surveyClaimRefusals }
+    if (pro.surveyClaimRefusals != refusals || eligibility != CancelSurveyEligibility.CANCELLED || !home || !active) return
 
     LaunchedEffect(Unit) {
         val owner = account ?: return@LaunchedEffect
-        if (claimed) return@LaunchedEffect
-        try {
-            val result = pro.client.mutation<SurveyResult>("cancelSurvey:markShown")
-            if (!pro.isCurrent(owner)) return@LaunchedEffect
-            if (result.accepted) {
-                claimed = true
+        if (pro.surveyClaim != SurveyClaim.NONE) return@LaunchedEffect
+        pro.surveyClaim = SurveyClaim.CLAIMING
+        pro.viewModelScope.launch {
+            val accepted = try {
+                pro.client.mutation<SurveyResult>("cancelSurvey:markShown").accepted
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                false
+            }
+            if (!pro.isCurrent(owner)) return@launch
+            if (accepted) {
+                pro.surveyClaim = SurveyClaim.CLAIMED
                 Pro.capture("cancel_survey_shown")
             } else {
-                eligibility = CancelSurveyEligibility.INELIGIBLE
+                pro.surveyClaim = SurveyClaim.NONE
+                pro.surveyClaimRefusals += 1
             }
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            eligibility = CancelSurveyEligibility.INELIGIBLE
         }
     }
 
@@ -158,14 +163,14 @@ fun CancelSurveyCard(pro: ProViewModel, home: Boolean) {
             Text(stringResource(R.string.cancelSurvey_body), style = MaterialTheme.typography.bodySmall)
             for (response in CancelSurveyResponse.entries) {
                 TextButton(
-                    enabled = claimed,
+                    enabled = pro.surveyClaim == SurveyClaim.CLAIMED,
                     onClick = {
                         val id = user ?: return@TextButton
-                        claimed = false
+                        pro.surveyClaim = SurveyClaim.NONE
                         scope.launch {
                             if (!responses.save(id, response)) {
                                 error = true
-                                claimed = true
+                                pro.surveyClaim = SurveyClaim.CLAIMED
                                 return@launch
                             }
                             eligibility = CancelSurveyEligibility.INELIGIBLE
