@@ -11,7 +11,6 @@ struct SignedInView: View {
   @Environment(\.palette) private var palette
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var tab = HomeTab.map
-  @State private var calendarTab = Analytics.calendarTab
   @State private var mapSearchFocused = false
   @State private var mapCity: String?
   @State private var librarySearchFocused = false
@@ -25,9 +24,7 @@ struct SignedInView: View {
   private var homeViews: some View {
     return VStack(spacing: 0) {
       TabView(selection: $tab) {
-        if calendarTab {
-          Tab(value: HomeTab.calendar) { tabRoot(.calendar, palette: palette) { CalendarView(palette: palette, city: mapCity) } }
-        }
+        Tab(value: HomeTab.calendar) { tabRoot(.calendar, palette: palette) { CalendarView(palette: palette, city: mapCity) } }
         Tab(value: HomeTab.map) {
           SavedPlacesMap(open: open, plan: { setPath(path + [$0]) }, cityInView: $mapCity, searchFocusChanged: { mapSearchFocused = $0 })
             .toolbar(.hidden, for: .tabBar)
@@ -71,7 +68,7 @@ struct SignedInView: View {
 
   private var homeBarSlot: some View {
     ZStack {
-      if showHomeActions { HomeTabBar(selection: $tab, tabs: HomeTab.shown(calendar: calendarTab)).transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity)) }
+      if showHomeActions { HomeTabBar(selection: $tab).transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity)) }
     }
     .animation(.snappy(duration: 0.3), value: showHomeActions)
     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { homeBarHeight = $0 }
@@ -276,10 +273,6 @@ struct SignedInView: View {
     }
     .onChange(of: tab) { _, destination in
       if destination != .search { librarySearchSeed = nil }
-    }
-    .onReceive(NotificationCenter.default.publisher(for: Analytics.flagsChanged).receive(on: RunLoop.main)) { _ in
-      calendarTab = Analytics.calendarTab
-      if !calendarTab && tab == .calendar { tab = .map }
     }
     .onChange(of: pendingLink, initial: true) { _, link in
       guard let link else { return }
