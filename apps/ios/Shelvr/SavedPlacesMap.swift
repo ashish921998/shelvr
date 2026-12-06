@@ -464,8 +464,10 @@ struct SavedPlacesMap: View {
         Label(copy("passport.wentNoDate"), systemImage: scope == .went ? "checkmark" : "checkmark.circle")
       }
     } label: {
-      chipLabel(scope == .all ? nil : title, symbol: symbol, selected: scope != .all, palette: palette)
+      chipLabel(scope == .all ? nil : title, symbol: symbol, selected: scope != .all, palette: palette,
+        tapHeight: false)
     }
+    .frame(minHeight: 44)
     .accessibilityLabel(copy("map.visitStatus"))
     .accessibilityValue(title)
   }
@@ -516,7 +518,7 @@ struct SavedPlacesMap: View {
   }
 
   private func chipLabel(_ title: String?, symbol: String, selected: Bool, palette: HomeChromePalette,
-    color: Color? = nil, count: Int? = nil, chevron: Bool = false) -> some View {
+    color: Color? = nil, count: Int? = nil, tapHeight: Bool = true) -> some View {
     let glyph = color.map { scheme == .dark ? $0.mix(with: palette.foreground, by: 0.55) : $0 }
     return HStack(spacing: 4) {
       Image(systemName: symbol)
@@ -530,11 +532,6 @@ struct SavedPlacesMap: View {
       }
       if let count {
         Text(count.formatted()).font(.caption.bold()).foregroundStyle(palette.muted)
-      }
-      if chevron {
-        Image(systemName: "chevron.down")
-          .font(.system(size: 8, weight: .bold))
-          .accessibilityHidden(true)
       }
     }
     .foregroundStyle(palette.foreground)
@@ -550,7 +547,7 @@ struct SavedPlacesMap: View {
       if selected { Capsule().strokeBorder(palette.primaryText, lineWidth: 1.25) }
     }
     .mapChrome(Capsule(), palette: palette, solid: selected)
-    .frame(minHeight: 44).contentShape(Rectangle())
+    .frame(minHeight: tapHeight ? 44 : nil).contentShape(Rectangle())
   }
 
   private func updateDiscoverArea(_ area: DiscoverBox) {
