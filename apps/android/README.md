@@ -257,3 +257,21 @@ response (the Debug-only `no_backup/drop-next-save-response` flag makes the next
 after the server commits), and a pasted link. Like `emulator-checks.sh`, it refuses a real
 device or an existing install unless `REPLACE_INSTALL=1`. Its screenshots are in the
 `emulator-checks` artifact under `share/`.
+
+## Library
+
+The Library tab is Library Home (`library/LibraryHomeScreen.kt`): search, All saves, Cities, saves
+without a place and Recents, with the Save a link button and recent saves above them. Its screens
+open through the shell like any other link, using the Expo app's routes: `/saves`
+(`/saves?filter=unplaced` for saves without a place), `/cities`, `/item/<id>` and
+`/edit-save-places?itemId=<id>`. A push or deep link to `/item/<id>` opens the save itself. The
+city photos are the files the Swift app bundles (`apps/ios/Shelvr/CityPictures`), packaged as
+assets, and images load through Coil.
+
+`tools/library-checks.sh` walks the Library on the same emulator after the session checks: it
+signs in anonymously, opens the Library tab, loads the dev fixtures (`devFixtures:resetCurrentUser`)
+when the Library is empty, then screenshots Home, search, All saves, an item, Edit places (where it
+removes a place, saves, and checks the save has one place fewer), Cities and saves without a place,
+and records `dumpsys gfxinfo` while scrolling All saves. Like the other scripts, it refuses a real
+device or an existing install unless `REPLACE_INSTALL=1`. CI keeps its output under `library/` in
+the `emulator-checks` artifact.
