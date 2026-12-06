@@ -43,7 +43,7 @@ const OWNER_PATTERNS = [
   /^apps\/native\/src\/lib\/(entitlement|revenuecat-[\w-]+|paywall-[\w-]+|onboarding-paywall|plan-gate|trial-[\w-]+|purchase-[\w-]+|use-restore-purchases|manage-subscription|list-gate)\.ts$/,
   /^apps\/native\/src\/app\/\(app\)\/(paywall|plan-gate)\.tsx$/,
   /^apps\/native\/(eas\.json|app\.json|app\.config\.js|released-builds\.json)$/,
-  /^apps\/ios\/(Config\/|Shelvr\.xcodeproj\/|ShelvrKit\/(Package(@swift-[\d.]+)?\.swift$|Sources\/ShelvrKit\/(Auth\/|(Backend|AppEnvironment)\.swift$)))/,
+  /^apps\/ios\/(Config\/|ci_scripts\/|Shelvr\.xcodeproj\/|ShelvrKit\/(Package(@swift-[\d.]+)?\.swift$|Sources\/ShelvrKit\/(Auth\/|(Backend|AppEnvironment)\.swift$)))/,
   /^apps\/android\/(settings\.gradle\.kts$|build\.gradle\.kts$|gradle\.properties$|gradlew(\.bat)?$|gradle\/)/,
   /^apps\/android\/app\/(build\.gradle\.kts|proguard-rules\.pro|src\/main\/AndroidManifest\.xml)$/,
   /^apps\/android\/app\/src\/main\/(kotlin\/app\/shelvr\/save\/(KeystoreSecretStore|ConvexSession)\.kt|res\/xml\/data_extraction_rules\.xml)$/,
