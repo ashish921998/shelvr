@@ -5,7 +5,7 @@ enum class HomeTab { MAP, LIBRARY }
 data class ShellState(val tab: HomeTab = HomeTab.MAP, val stack: List<AppLink> = emptyList()) {
     fun navigate(link: AppLink): ShellState = when (link.path) {
         listOf("map"), listOf("share"), listOf("plan-gate") -> ShellState(HomeTab.MAP)
-        listOf("home") -> ShellState(HomeTab.LIBRARY)
+        listOf("home"), listOf("add") -> ShellState(HomeTab.LIBRARY)
         listOf("sign-in") -> this
         else -> withStack(listOf(link))
     }

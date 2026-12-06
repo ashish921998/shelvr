@@ -83,7 +83,7 @@ class ProViewModel(application: Application) : AndroidViewModel(application) {
 
     fun isCurrent(account: ProAccount): Boolean = this.account.value == account
 
-    private val plan: Flow<Read<ServerPlan>> = account.flatMapLatest<ProAccount?, Read<ServerPlan>> { owner ->
+    private val plan: Flow<Read<ServerPlan>> = combine(account, retries) { owner, _ -> owner }.flatMapLatest<ProAccount?, Read<ServerPlan>> { owner ->
         if (owner == null) {
             flowOf(Read.Waiting)
         } else {

@@ -38,6 +38,11 @@ fun ProSection(pro: ProViewModel) {
             Text(planTitle(access), style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("plan_status"))
             if (access.locked) Text(stringResource(R.string.planGate_body), style = MaterialTheme.typography.bodySmall)
             FlowRow {
+                if (access.failed) {
+                    TextButton(onClick = pro::retry, modifier = Modifier.testTag("plan_retry")) {
+                        Text(stringResource(R.string.common_retry))
+                    }
+                }
                 if (!access.pro) {
                     TextButton(onClick = { billing = BillingDestination.PAYWALL }, modifier = Modifier.testTag("see_plans")) {
                         Text(stringResource(R.string.planGate_seePlans))
@@ -73,7 +78,7 @@ private fun planTitle(access: PlanAccess): String {
         access.loading -> stringResource(R.string.pro_checking)
         access.pro && plan?.status == "lifetime" -> stringResource(R.string.pro_lifetime)
         access.pro && plan?.status == "trialing" -> stringResource(R.string.pro_trial)
-        access.pro -> "Shelvr Pro"
+        access.pro -> "Pro"
         allowance != null && allowance.left > 0 -> copy(R.plurals.freePlan_leftTitle, allowance.left)
         allowance != null -> copy(R.string.freePlan_usedTitle, "limit" to allowance.limit.toString())
         plan?.status == "lapsed" -> stringResource(R.string.pro_lapsed)

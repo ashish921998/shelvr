@@ -77,7 +77,8 @@ REVENUECAT_ANDROID_KEY=goog_...
 Debug uses the Test Store key (`test_`, the same key as `EXPO_PUBLIC_REVENUECAT_TEST_KEY` in
 `apps/native/.example.env`, entitlement `shelvr_pro`); Release uses the Play key (`goog_`,
 production project, entitlement `Shelvr Pro`). The Android workflow passes the
-`REVENUECAT_ANDROID_KEY` secret to the build. Without the right key the app still runs, and the
+`REVENUECAT_ANDROID_KEY` secret to the Release build only; Debug CI builds carry no Test Store key,
+so the emulator checks never configure RevenueCat. Without the right key the app still runs, and the
 paywall shows its load-failed message.
 
 ## Build and test
