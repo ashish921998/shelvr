@@ -135,13 +135,13 @@ class AuthSession(
         }
     }
 
-    suspend fun signOut(onLocalSignOut: suspend () -> Unit = {}) {
+    suspend fun signOut(onLocalSignOut: suspend (departing: String?) -> Unit = {}) {
         val token = withContext(confined + NonCancellable) {
             runCatching { signOutMarker?.record() }
             val token = held?.tokens?.token
             refresh = null
             forgetSession()
-            onLocalSignOut()
+            onLocalSignOut(token)
             token
         } ?: return
         try {

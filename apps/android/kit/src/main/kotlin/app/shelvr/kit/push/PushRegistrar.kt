@@ -82,6 +82,12 @@ class PushRegistrar(
         }
     }
 
+    fun departing(bearer: String?): Set<String> {
+        val session = bearer?.let { runCatching { PushTokenStore.registrationId(it, installation().secret) }.getOrNull() }
+        val stored = runCatching { store.read().map { it.registrationId } }.getOrDefault(emptyList())
+        return setOfNotNull(session) + stored
+    }
+
     suspend fun revoke(registrations: Set<String>) = lock.withLock {
         val current = installation()
         store.retire(registrations) { transport.unregisterInstallation(it, current) }

@@ -69,11 +69,9 @@ class PushController(
             val foreground = ProcessLifecycleOwner.get().lifecycle.currentStateFlow
                 .map { it.isAtLeast(Lifecycle.State.STARTED) }
                 .distinctUntilChanged()
-            backend.onLocalSignOut {
+            backend.onLocalSignOut { departing ->
                 registrar.suspendEnrollment()
-                runCatching { registrations.read().map { it.registrationId }.toSet() }.getOrNull()
-                    ?.takeIf { it.isNotEmpty() }
-                    ?.let { PushTokenWorker.scheduleRevocation(context, it) }
+                registrar.departing(departing).takeIf { it.isNotEmpty() }?.let { PushTokenWorker.scheduleRevocation(context, it) }
             }
             scope.launch {
                 backend.state.collect { if (it == Backend.State.SignedOut && backend.state.value == it) registrar.suspendEnrollment() }

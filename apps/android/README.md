@@ -124,8 +124,9 @@ The backend sends every push through the Expo push service, so the Kotlin app re
   session (`sub` of the access token) and an install secret, so a new sign-in gets a new one.
   Registering a token retires every older record; signing out or switching accounts calls
   `notifications:unregisterInstallation` for each stale record, which needs no session. A sign-out
-  also hands the registration IDs stored at that moment to `PushTokenWorker`, which retries that
-  call for those IDs only, with network, so an offline sign-out is revoked even if Android ends the
+  also hands `PushTokenWorker` the departing session's registration ID, worked out from its token,
+  plus any IDs stored at that moment. That covers a registration still in flight and a store that
+  cannot be read. The worker retries that call for those IDs only, with network, so an offline sign-out is revoked even if Android ends the
   process before the app is opened again, and a later account's registration is never touched.
   A token another account owns stops retries for that session.
 - Expo sends a push with a title as an FCM notification message. While the app is in the

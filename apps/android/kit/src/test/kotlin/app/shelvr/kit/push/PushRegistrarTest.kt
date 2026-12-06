@@ -158,6 +158,25 @@ class PushRegistrarTest {
     }
 
     @Test
+    fun aSignOutRevocationCoversARegistrationStillInFlight() = runTest {
+        val signedOut = registrar.departing(alice)
+        assertEquals(setOf(registrationOf(alice)), signedOut)
+        assertEquals(PushRegistrar.Outcome.REGISTERED, registrar.sync { alice })
+        http.calls.clear()
+        registrar.revoke(signedOut)
+        assertEquals(registrationOf(alice), http.convexCalls.single().arg("registrationId"))
+        assertTrue(store.read().isEmpty())
+    }
+
+    @Test
+    fun aSignOutRevocationNamesTheDepartingSessionWhenTheStoreIsUnreadable() = runTest {
+        registrar.sync { alice }
+        records.canDecrypt = false
+        assertEquals(setOf(registrationOf(alice)), registrar.departing(alice))
+        assertTrue(registrar.departing(null).isEmpty())
+    }
+
+    @Test
     fun aSignOutRevocationKeepsItsRecordUntilTheServerConfirms() = runTest {
         registrar.sync { alice }
         val signedOut = store.read().map { it.registrationId }.toSet()

@@ -53,12 +53,12 @@ class Backend(
     private val transitions = Mutex()
     private var signingIn = false
     private var signingOut: Any? = null
-    private val localSignOutListeners = CopyOnWriteArrayList<() -> Unit>()
+    private val localSignOutListeners = CopyOnWriteArrayList<(String?) -> Unit>()
     private var reconnecting: Job? = null
 
     val state: StateFlow<State> = _state.asStateFlow()
 
-    fun onLocalSignOut(listener: () -> Unit) {
+    fun onLocalSignOut(listener: (departing: String?) -> Unit) {
         localSignOutListeners += listener
     }
 
@@ -124,9 +124,9 @@ class Backend(
         signingOut = attempt
         reconnecting?.cancel()
         try {
-            session.signOut {
+            session.signOut { departing ->
                 withContext(confined + NonCancellable) {
-                    localSignOutListeners.forEach { runCatching(it) }
+                    localSignOutListeners.forEach { runCatching { it(departing) } }
                     transitions.withLock { disconnect() }
                 }
             }

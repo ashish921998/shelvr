@@ -205,7 +205,11 @@ class BackendTest {
         backend.start()
         backend.signIn(SignInCredential.Anonymous)
         val seen = mutableListOf<Pair<Backend.State, AuthTokens?>>()
-        backend.onLocalSignOut { seen += backend.state.value to vault.tokens }
+        val departing = mutableListOf<String?>()
+        backend.onLocalSignOut {
+            seen += backend.state.value to vault.tokens
+            departing += it
+        }
         val gate = CompletableDeferred<Unit>()
         connection.logoutGate = gate
         launch { backend.signOut() }
@@ -213,6 +217,7 @@ class BackendTest {
         assertTrue(backend.state.value is Backend.State.SignedIn)
         assertEquals(1, seen.size)
         assertNull(seen.single().second)
+        assertEquals(tokens("a").token, departing.single())
         gate.complete(Unit)
         runCurrent()
         assertEquals(Backend.State.SignedOut, backend.state.value)
