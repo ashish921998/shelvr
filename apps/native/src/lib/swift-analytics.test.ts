@@ -58,8 +58,6 @@ const SWIFT: Record<keyof AnalyticsEventProperties, SwiftStatus> = {
   share_spots_place_restored: "sent",
   share_spots_fix_opened: "sent",
   share_spots_left: "sent",
-  widget_cleared: "sent",
-  widget_sync_failed: "sent",
   map_opened: "sent",
   map_place_opened: "sent",
   map_filter_selected: "sent",

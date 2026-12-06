@@ -13,7 +13,6 @@ import {
   forgetPaywallFunnel,
   hasActiveEntitlement,
   paywallVariables,
-  readPaywallContext,
   readPaywallOffering,
   refreshCustomerInfo,
   recordAccess,
@@ -339,7 +338,6 @@ async function presentPaywallImpl(
   const requestedAt = Date.now();
   const owner = openSheet;
   analytics.capture("paywall_requested", properties);
-  const context = readPaywallContext();
   const failed = (reason: string) =>
     analytics.capture("paywall_failed", {
       ...properties,
@@ -366,17 +364,16 @@ async function presentPaywallImpl(
     return "unavailable";
   }
   try {
-    const [{ offering, trial, eligibility }, customerRead] = await Promise.all([
-      readPaywallOffering(),
-      refreshCustomerInfo(),
-    ]);
+    const [
+      { offering, trial, eligibility, trialOfferEligibility },
+      customerRead,
+    ] = await Promise.all([readPaywallOffering(), refreshCustomerInfo()]);
     if (!customerRead) {
       failed("customer_info_unavailable");
       return "unavailable";
     }
     const enriched = {
       ...properties,
-      ...(await context),
       ...(offering && { offering_id: offering.identifier }),
       ...(eligibility && { trial_eligible: eligibility }),
     };
@@ -384,7 +381,7 @@ async function presentPaywallImpl(
       Date.now(),
       trial,
       offering?.availablePackages.map((pkg) => pkg.product) ?? [],
-      enriched.trial_eligible,
+      trialOfferEligibility,
       goalProgressFor(onboardingAnswers(), placement),
     );
     // A sign-out during those reads must not open a paywall that cannot close.
@@ -625,11 +622,11 @@ export async function readRcTrialCancellation(): Promise<TrialCancellationState>
   return await readFreshTrialCancellation(rc);
 }
 
-/** True only when RevenueCat says "eligible"; a pending sync, failed read or unknown answer reads as false. */
+/** True only when RevenueCat says the yearly free trial is "eligible"; a pending sync, failed read or unknown answer reads as false. */
 export async function readTrialEligible(): Promise<boolean> {
   if (!(await awaitRcSyncReady())) return false;
   try {
-    return (await readPaywallContext()).trial_eligible === "eligible";
+    return (await readPaywallOffering()).trialOfferEligibility === "eligible";
   } catch {
     return false;
   }

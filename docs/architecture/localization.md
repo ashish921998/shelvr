@@ -91,11 +91,7 @@ from the display font. Covered Latin text and ordinary punctuation retain the
 Skia morph. The glyph component unmounts when native shaping takes over, so it
 cannot animate stale letters when the next title switches back to Latin. Navigation
 chevrons follow RTL; photo-swipe hint positions remain tied to the recognizer's
-physical X axis. The widget receives translated fallback text in its snapshot,
-and refreshes when app language changes. Its gallery name and description use
-`WidgetLocalizations.xcstrings`, attached to the extension target by the local
-Expo config plugin. Before its first snapshot it shows the
-brand rather than English instructional copy.
+physical X axis.
 
 ## External localization surfaces
 

@@ -1,0 +1,14 @@
+copy_locale = de
+account_signInTitle = Melde dich an, damit deine gespeicherten Dinge auf jedem Gerät sicher sind
+account_apple = Mit Apple fortfahren
+account_google = Mit Google fortfahren
+account_anonymous = Ohne Konto fortfahren
+account_signInNotFinished = Die Anmeldung wurde nicht abgeschlossen. Versuche es erneut.
+account_signOut = Abmelden
+notifications_weeklyShelf = Wochenregal
+notifications_remindersChannel = Erinnerungen an Gespeichertes
+notifications_planVotesChannel = Abstimmungen zu Plänen
+notifications_trialChannel = Erinnerungen an die Testphase
+common_tryAgain = Erneut versuchen
+spaces_saveCount#one = %{formattedCount} gespeicherter Inhalt
+spaces_saveCount#other = %{formattedCount} gespeicherte Inhalte

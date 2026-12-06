@@ -55,6 +55,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.shelvr.kit.library.LibrarySave
 import app.shelvr.save.R
+import app.shelvr.save.platform.copy
 import java.net.URI
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -151,11 +152,11 @@ fun LibraryItemScreen(
                     retry = {
                         act {
                             message = try {
-                                if (repository.retry(id)) null else R.string.item_still_working
+                                if (repository.retry(id)) null else R.string.item_stillWorking
                             } catch (error: CancellationException) {
                                 throw error
                             } catch (error: Exception) {
-                                if (LibraryRepository.needsPro(error)) R.string.item_needs_pro else R.string.item_retry_failed
+                                if (LibraryRepository.needsPro(error)) R.string.item_needs_pro else R.string.errors_retryTitle
                             }
                         }
                     },
@@ -167,8 +168,8 @@ fun LibraryItemScreen(
     if (confirming) {
         AlertDialog(
             onDismissRequest = { confirming = false },
-            title = { Text(stringResource(R.string.item_delete_title)) },
-            text = { Text(stringResource(R.string.item_delete_body)) },
+            title = { Text(stringResource(R.string.item_deleteTitle)) },
+            text = { Text(stringResource(R.string.item_deleteBody)) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -180,12 +181,12 @@ fun LibraryItemScreen(
                             } catch (error: CancellationException) {
                                 throw error
                             } catch (_: Exception) {
-                                message = R.string.item_delete_failed
+                                message = R.string.item_deleteFailed
                             }
                         }
                     },
                     modifier = Modifier.testTag("confirm_delete"),
-                ) { Text(stringResource(R.string.item_delete_everywhere), color = MaterialTheme.colorScheme.error) }
+                ) { Text(stringResource(R.string.item_deleteEverywhere), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = { TextButton(onClick = { confirming = false }) { Text(stringResource(R.string.common_cancel)) } },
         )
@@ -209,7 +210,7 @@ private fun ItemBody(
             now = System.currentTimeMillis().toDouble()
         }
     }
-    val title = save.name(stringResource(R.string.library_untitled))
+    val title = save.name(stringResource(R.string.homePlaces_untitled))
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
@@ -221,12 +222,12 @@ private fun ItemBody(
             Text(title, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() }.testTag("item_title"))
             webLink(save.url)?.let { (url, host) ->
                 TextButton(onClick = { openUrl(url) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
-                    Text(stringResource(R.string.item_open_site, save.siteName ?: host))
+                    Text(copy(R.string.item_openSite, "site" to (save.siteName ?: host)))
                 }
             }
         }
         if (save.isProcessing) Text(stringResource(R.string.item_reading), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (save.status == "failed") Text(stringResource(R.string.library_read_failed))
+        if (save.status == "failed") Text(stringResource(R.string.homePlaces_reviewFailed))
         if (save.enrichment == "partial") Text(stringResource(R.string.item_partial), style = MaterialTheme.typography.bodyMedium)
         save.note?.let { SelectionContainer { Text(it, style = MaterialTheme.typography.bodyLarge) } }
         PlacesCard(save, editPlaces)
@@ -252,7 +253,7 @@ private fun PlacesCard(save: LibrarySave, editPlaces: () -> Unit) {
     FeaturedCard(Modifier.testTag("item_places")) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
             if (pins.isNotEmpty()) {
-                Text(stringResource(R.string.item_places), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+                Text(stringResource(R.string.passport_places), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
                 pins.forEach { pin ->
                     Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Icon(
@@ -271,7 +272,7 @@ private fun PlacesCard(save: LibrarySave, editPlaces: () -> Unit) {
             if (save.status == "ready") {
                 TextButton(onClick = editPlaces, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp), modifier = Modifier.testTag("edit_places")) {
                     Icon(Icons.Filled.Edit, null, Modifier.size(18.dp))
-                    Text(stringResource(R.string.places_edit_title), Modifier.padding(start = 8.dp))
+                    Text(stringResource(R.string.placeCorrection_title), Modifier.padding(start = 8.dp))
                 }
             }
         }
@@ -290,7 +291,7 @@ private fun ItemContents(save: LibrarySave, openUrl: (String) -> Unit) {
             if (recipe.steps.isNotEmpty()) {
                 Text(stringResource(R.string.recipe_steps), style = MaterialTheme.typography.titleMedium)
                 recipe.steps.forEachIndexed { index, step ->
-                    Text(stringResource(R.string.recipe_step_number, index + 1), style = MaterialTheme.typography.labelLarge)
+                    Text(copy(R.string.recipe_stepNumber, "number" to (index + 1).toString()), style = MaterialTheme.typography.labelLarge)
                     Text(step)
                 }
             }

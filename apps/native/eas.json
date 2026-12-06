@@ -57,6 +57,7 @@
         "image": "macos-tahoe-26.6-xcode-27.0"
       },
       "android": {
+        "resourceClass": "large",
         "gradleCommand": ":app:bundleRelease --max-workers=2 \"-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1536m\""
       }
     },

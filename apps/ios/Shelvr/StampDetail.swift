@@ -11,7 +11,7 @@ struct StampDetail: View {
 
   var body: some View {
     NavigationStack {
-      List {
+      PaletteList {
         if let url = stamp.cover.flatMap(URL.init(string:)) {
           AsyncImage(url: url) { image in image.resizable().scaledToFit() }
             placeholder: { ProgressView() }

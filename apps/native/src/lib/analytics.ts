@@ -49,7 +49,7 @@ export type TrialEligibility =
   | "no_intro"
   | "unknown";
 
-export type PaywallContext = {
+type PaywallContext = {
   offering_id?: string;
   trial_eligible?: TrialEligibility;
 };
@@ -121,8 +121,6 @@ export type AnalyticsEventProperties = {
     auth_attempt_id: string;
   };
   auth_completed: Record<string, never>;
-  widget_cleared: Record<string, never>;
-  widget_sync_failed: { reason: "timeout" | "error" };
   paywall_requested: PaywallAttemptProperties;
   paywall_presentation_started: PaywallAttemptProperties;
   paywall_shown: PaywallOutcomeProperties;

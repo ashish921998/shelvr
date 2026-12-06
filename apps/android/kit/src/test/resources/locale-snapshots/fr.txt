@@ -1,0 +1,15 @@
+copy_locale = fr
+account_signInTitle = Connectez-vous pour garder vos enregistrements en sécurité sur tous vos appareils
+account_apple = Continuer avec Apple
+account_google = Continuer avec Google
+account_anonymous = Continuer sans compte
+account_signInNotFinished = La connexion n'a pas abouti. Réessayez.
+account_signOut = Se déconnecter
+notifications_weeklyShelf = Étagère hebdomadaire
+notifications_remindersChannel = Rappels de contenus
+notifications_planVotesChannel = Votes sur les plans
+notifications_trialChannel = Rappels d’essai
+common_tryAgain = Réessayer
+spaces_saveCount#one = %{formattedCount} contenu enregistré
+spaces_saveCount#many = %{formattedCount} contenus enregistrés
+spaces_saveCount#other = %{formattedCount} contenus enregistrés

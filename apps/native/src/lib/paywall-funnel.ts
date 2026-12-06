@@ -1,9 +1,5 @@
 import { useEffect } from "react";
-import {
-  analytics,
-  type PaywallContext,
-  type TrialEligibility,
-} from "@/lib/analytics";
+import { analytics, type TrialEligibility } from "@/lib/analytics";
 import { trialTimelineVariables, type TrialPeriod } from "@/lib/date";
 import { formattingLocale, t } from "@/lib/i18n";
 import { getPurchases } from "@/lib/revenuecat-module";
@@ -120,26 +116,16 @@ function foldTrialEligibility(
 
 const PAYWALL_CONTEXT_TIMEOUT_MS = 2_000;
 
-export async function readPaywallContext(): Promise<PaywallContext> {
-  const rc = getPurchases();
-  if (!rc) return {};
-  const startedAt = Date.now();
-  const { offering } = await withTimeout(
-    rc.getOfferings().then((offerings) => ({ offering: offerings.current })),
-    PAYWALL_CONTEXT_TIMEOUT_MS,
-  );
-  if (!offering) return {};
-  const ids = offering.availablePackages.map((pkg) => pkg.product.identifier);
-  const eligibility = await withTimeout(
-    rc.checkTrialOrIntroductoryPriceEligibility(ids).then((answers) => ({
-      trial_eligible: foldTrialEligibility(
-        ids.map((id) => answers[id]?.status),
-        rc.INTRO_ELIGIBILITY_STATUS,
-      ),
-    })),
-    Math.max(0, PAYWALL_CONTEXT_TIMEOUT_MS - (Date.now() - startedAt)),
-  );
-  return { offering_id: offering.identifier, ...eligibility };
+async function retryOnce<T>(
+  read: () => Promise<T>,
+  deadline: number,
+): Promise<T> {
+  try {
+    return await read();
+  } catch (error) {
+    if (Date.now() >= deadline) throw error;
+    return read();
+  }
 }
 
 export const NO_TRIAL_OFFERING_ID = "weekly_annual_draft";
@@ -148,39 +134,47 @@ export async function readPaywallOffering(): Promise<{
   offering?: import("react-native-purchases").PurchasesOffering;
   trial?: TrialPeriod;
   eligibility?: TrialEligibility;
+  trialOfferEligibility?: TrialEligibility;
 }> {
   const rc = getPurchases();
   if (!rc) return {};
-  const startedAt = Date.now();
   const offerings = await withTimeout(
-    rc.getOfferings(),
+    retryOnce(() => rc.getOfferings(), Date.now() + PAYWALL_CONTEXT_TIMEOUT_MS),
     PAYWALL_CONTEXT_TIMEOUT_MS,
   );
   const current = offerings.current;
   if (!current) return {};
   const products = current.availablePackages.map((pkg) => pkg.product);
-  const noTrial = offerings.all[NO_TRIAL_OFFERING_ID];
-  if (noTrial && noTrial.identifier !== current.identifier) {
-    const ids = products.map((product) => product.identifier);
-    const { eligibility } = await withTimeout(
-      rc.checkTrialOrIntroductoryPriceEligibility(ids).then((answers) => ({
-        eligibility: foldTrialEligibility(
-          ids.map((id) => answers[id]?.status),
+  const ids = products.map((product) => product.identifier);
+  const yearly = freeTrialYearly(products);
+  const { eligibility, trialOfferEligibility } = await withTimeout(
+    rc.checkTrialOrIntroductoryPriceEligibility(ids).then((answers) => ({
+      eligibility: foldTrialEligibility(
+        ids.map((id) => answers[id]?.status),
+        rc.INTRO_ELIGIBILITY_STATUS,
+      ),
+      ...(yearly && {
+        trialOfferEligibility: foldTrialEligibility(
+          [answers[yearly.identifier]?.status],
           rc.INTRO_ELIGIBILITY_STATUS,
         ),
-      })),
-      Math.max(0, PAYWALL_CONTEXT_TIMEOUT_MS - (Date.now() - startedAt)),
-    );
-    if (eligibility === "ineligible") return { offering: noTrial, eligibility };
-    return {
-      offering: current,
-      trial: singleTrialPeriod(products),
-      ...(eligibility && { eligibility }),
-    };
+      }),
+    })),
+    PAYWALL_CONTEXT_TIMEOUT_MS,
+  );
+  const noTrial = offerings.all[NO_TRIAL_OFFERING_ID];
+  if (
+    eligibility === "ineligible" &&
+    noTrial &&
+    noTrial.identifier !== current.identifier
+  ) {
+    return { offering: noTrial, eligibility };
   }
   return {
     offering: current,
     trial: singleTrialPeriod(products),
+    ...(eligibility && { eligibility }),
+    ...(trialOfferEligibility && { trialOfferEligibility }),
   };
 }
 
@@ -209,13 +203,19 @@ type TrialOfferProduct = {
   introPrice: { price: number } | null;
 };
 
+function freeTrialYearly<
+  T extends Pick<TrialOfferProduct, "subscriptionPeriod" | "introPrice">,
+>(products: T[]): T | undefined {
+  return products.find(
+    (p) => p.subscriptionPeriod === "P1Y" && p.introPrice?.price === 0,
+  );
+}
+
 export function trialOfferVariables(
   products: TrialOfferProduct[],
   eligibility: TrialEligibility | undefined,
 ): Record<string, { type: "string"; value: string }> {
-  const yearly = products.find(
-    (p) => p.subscriptionPeriod === "P1Y" && p.introPrice?.price === 0,
-  );
+  const yearly = freeTrialYearly(products);
   if (eligibility !== "eligible" || !yearly) return {};
   const zero = new Intl.NumberFormat(formattingLocale(), {
     style: "currency",
@@ -291,10 +291,11 @@ const CUSTOMER_INFO_FRESH_MS = 60_000;
 export async function refreshCustomerInfo(): Promise<boolean> {
   const rc = getPurchases();
   if (!rc) return false;
+  const deadline = Date.now() + CUSTOMER_INFO_TIMEOUT_MS;
   const read = async (): Promise<{ read?: true }> => {
     const stale = Date.now() - customerInfoReadAt >= CUSTOMER_INFO_FRESH_MS;
     if (stale) await rc.invalidateCustomerInfoCache();
-    await rc.getCustomerInfo();
+    await retryOnce(() => rc.getCustomerInfo(), deadline);
     if (stale) customerInfoReadAt = Date.now();
     return { read: true };
   };

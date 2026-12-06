@@ -49,7 +49,7 @@ fun LibraryListScreen(library: LibraryViewModel, review: Boolean, open: (Library
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection).testTag(if (review) "library_review_list" else "library_saves"),
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(if (review) R.string.library_review_title else R.string.library_all_saves)) },
+                title = { Text(stringResource(if (review) R.string.homePlaces_reviewTitle else R.string.homePlaces_allSaves)) },
                 navigationIcon = { BackButton(back) },
                 scrollBehavior = scroll,
             )
@@ -67,10 +67,10 @@ fun LibraryListScreen(library: LibraryViewModel, review: Boolean, open: (Library
             }
             if (feed.pages.isNotEmpty()) {
                 if (review && visible.isEmpty() && !feed.hasMore) {
-                    item(key = "done") { Message(stringResource(R.string.library_review_empty), icon = Icons.Filled.CheckCircle) }
+                    item(key = "done") { Message(stringResource(R.string.digest_emptyTitle), icon = Icons.Filled.CheckCircle) }
                 } else if (!review && rows.isEmpty()) {
                     item(key = "empty") {
-                        Message(stringResource(R.string.library_empty_title), body = stringResource(R.string.library_empty_body), icon = ShelvrIcons.Bookmark)
+                        Message(stringResource(R.string.homePlaces_emptyTitle), body = stringResource(R.string.homePlaces_emptyBody), icon = ShelvrIcons.Bookmark)
                     }
                 }
                 for ((day, saves) in days) {

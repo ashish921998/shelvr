@@ -49,4 +49,3 @@ class LibraryRepository(private val client: ConvexClientWithAuth<String>) {
         fun needsPro(error: Throwable): Boolean = ServerError.code((error as? ConvexError)?.data) == "pro_required"
     }
 }
-

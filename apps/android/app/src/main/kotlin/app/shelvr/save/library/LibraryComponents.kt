@@ -67,7 +67,7 @@ fun SaveRow(save: LibrarySave, modifier: Modifier = Modifier, featured: Boolean 
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(if (featured) 4.dp else 2.dp)) {
             Text(
-                save.name(stringResource(R.string.library_untitled)),
+                save.name(stringResource(R.string.homePlaces_untitled)),
                 style = if (featured) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -89,10 +89,10 @@ fun SaveRow(save: LibrarySave, modifier: Modifier = Modifier, featured: Boolean 
 
 @Composable
 private fun subtitle(save: LibrarySave): String {
-    if (save.isProcessing) return stringResource(R.string.library_reading)
+    if (save.isProcessing) return stringResource(R.string.homePlaces_noPlaceReading)
     val city = save.cities?.firstOrNull()
     if (city != null && save.status == "ready") return city
-    return stringResource(if (save.status == "failed" || save.enrichment == "partial") R.string.library_read_failed else R.string.library_no_place)
+    return stringResource(if (save.status == "failed" || save.enrichment == "partial") R.string.homePlaces_reviewFailed else R.string.homePlaces_noPlaceNone)
 }
 
 @Composable
@@ -118,8 +118,8 @@ fun FeaturedCard(modifier: Modifier = Modifier, content: @Composable () -> Unit)
 
 @Composable
 fun dayTitle(day: LocalDate, today: LocalDate = LocalDate.now()): String = when (day) {
-    today -> stringResource(R.string.library_today)
-    today.minusDays(1) -> stringResource(R.string.library_yesterday)
+    today -> stringResource(R.string.homePlaces_today)
+    today.minusDays(1) -> stringResource(R.string.homePlaces_yesterday)
     else -> day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
 }
 
@@ -180,7 +180,7 @@ fun Message(
 }
 
 @Composable
-fun RetryMessage(onRetry: () -> Unit, modifier: Modifier = Modifier, title: String = stringResource(R.string.errors_retry_soon)) {
+fun RetryMessage(onRetry: () -> Unit, modifier: Modifier = Modifier, title: String = stringResource(R.string.errors_retrySoon)) {
     Message(title, modifier, action = stringResource(R.string.common_retry), onAction = onRetry)
 }
 

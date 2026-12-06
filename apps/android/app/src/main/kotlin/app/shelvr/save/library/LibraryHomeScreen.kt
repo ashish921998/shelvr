@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -52,13 +53,19 @@ import app.shelvr.kit.library.LibraryFeed
 import app.shelvr.kit.library.LibrarySave
 import app.shelvr.kit.library.LibrarySearch
 import app.shelvr.save.R
+import app.shelvr.save.platform.copy
 import java.time.ZoneId
 
 private const val RECENTS = 8
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LibraryHomeScreen(library: LibraryViewModel, open: (LibraryRoute) -> Unit, onBack: (() -> Unit)?) {
+fun LibraryHomeScreen(
+    library: LibraryViewModel,
+    open: (LibraryRoute) -> Unit,
+    actions: @Composable RowScope.() -> Unit = {},
+    header: @Composable () -> Unit = {},
+) {
     val feed by library.feed.collectAsStateWithLifecycle()
     val query by library.query.collectAsStateWithLifecycle()
     val search by library.search.collectAsStateWithLifecycle()
@@ -69,8 +76,8 @@ fun LibraryHomeScreen(library: LibraryViewModel, open: (LibraryRoute) -> Unit, o
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection).testTag("library_home"),
         topBar = {
             LargeTopAppBar(
-                title = { Text(stringResource(R.string.library_title), Modifier.semantics { heading() }) },
-                navigationIcon = { if (onBack != null) BackButton(onBack) },
+                title = { Text(stringResource(R.string.navigation_library), Modifier.semantics { heading() }) },
+                actions = actions,
                 scrollBehavior = scroll,
             )
         },
@@ -81,6 +88,7 @@ fun LibraryHomeScreen(library: LibraryViewModel, open: (LibraryRoute) -> Unit, o
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = padding.calculateTopPadding() + 4.dp, bottom = padding.calculateBottomPadding() + 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            item(key = "header", contentType = "header") { header() }
             item(key = "search", contentType = "search") { SearchField(query, library::setQuery) }
             if (term.isEmpty()) {
                 homeSections(library, feed, unplaced, open)
@@ -104,11 +112,11 @@ private fun SearchField(query: String, onChange: (String) -> Unit) {
     TextField(
         value = query,
         onValueChange = onChange,
-        placeholder = { Text(stringResource(R.string.library_search_placeholder)) },
+        placeholder = { Text(stringResource(R.string.search_placeholder)) },
         leadingIcon = { Icon(Icons.Filled.Search, null) },
         trailingIcon = {
             if (query.isNotEmpty()) {
-                IconButton(onClick = { onChange("") }, modifier = Modifier.testTag("library_search_clear")) { Icon(Icons.Filled.Clear, stringResource(R.string.library_search_clear)) }
+                IconButton(onClick = { onChange("") }, modifier = Modifier.testTag("library_search_clear")) { Icon(Icons.Filled.Clear, stringResource(R.string.search_clear)) }
             }
         },
         singleLine = true,
@@ -132,13 +140,13 @@ private fun LazyListScope.homeSections(library: LibraryViewModel, feed: LibraryF
     }
     item(key = "shortcuts", contentType = "shortcuts") {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Shortcut(stringResource(R.string.library_all_saves), ShelvrIcons.Bookmark, "library_all_saves", Modifier.weight(1f)) { open(LibraryRoute.Saves) }
-            Shortcut(stringResource(R.string.library_cities), ShelvrIcons.City, "library_cities", Modifier.weight(1f)) { open(LibraryRoute.Cities) }
+            Shortcut(stringResource(R.string.homePlaces_allSaves), ShelvrIcons.Bookmark, "library_all_saves", Modifier.weight(1f)) { open(LibraryRoute.Saves) }
+            Shortcut(stringResource(R.string.homePlaces_cities), ShelvrIcons.City, "library_cities", Modifier.weight(1f)) { open(LibraryRoute.Cities) }
         }
     }
     if (rows.any { it.needsReview } || feed.hasMore) {
         item(key = "review", contentType = "shortcut") {
-            Shortcut(stringResource(R.string.library_without_place), ShelvrIcons.NoPlace, "library_review", horizontal = true) { open(LibraryRoute.Review) }
+            Shortcut(stringResource(R.string.homePlaces_withoutPlace), ShelvrIcons.NoPlace, "library_review", horizontal = true) { open(LibraryRoute.Review) }
         }
     }
     if (feed.loading) {
@@ -154,7 +162,7 @@ private fun LazyListScope.homeSections(library: LibraryViewModel, feed: LibraryF
     if (recents.isNotEmpty()) {
         item(key = "recents", contentType = "heading") {
             Text(
-                stringResource(R.string.library_recents),
+                stringResource(R.string.homePlaces_recents),
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.padding(top = 8.dp).semantics { heading() },
             )
@@ -175,15 +183,15 @@ private fun LazyListScope.searchResults(term: String, search: LibrarySearch, ret
     when (val display = search.display(term)) {
         LibrarySearch.Display.Loading -> item(key = "search-loading") { CenteredLoading(Modifier.padding(32.dp)) }
         LibrarySearch.Display.Failure -> item(key = "search-failed") {
-            RetryMessage(retry, title = stringResource(R.string.library_search_failed))
+            RetryMessage(retry, title = stringResource(R.string.errors_searchTitle))
         }
         is LibrarySearch.Display.Items -> {
             if (display.rows.isEmpty()) {
-                item(key = "search-none") { Message(stringResource(R.string.library_search_none, term)) }
+                item(key = "search-none") { Message(copy(R.string.search_noResults, "query" to term)) }
             }
             if (display.rows.size >= LibrarySearch.RESULT_LIMIT) {
                 item(key = "search-limit") {
-                    Text(stringResource(R.string.library_search_limit), style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.search_resultLimit), style = MaterialTheme.typography.bodySmall)
                 }
             }
             items(display.rows, key = { "result-${it.id}" }, contentType = { "featured" }) { save ->
@@ -253,7 +261,7 @@ private fun UnplacedToast(onOpen: () -> Unit, onDismiss: () -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Icon(ShelvrIcons.NoPlace, null, Modifier.size(20.dp))
-                Text(stringResource(R.string.library_toast_no_place), style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.homePlaces_toastNoPlace), style = MaterialTheme.typography.bodyMedium)
             }
             IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, stringResource(R.string.common_dismiss)) }
         }
@@ -266,15 +274,14 @@ private fun EmptyLibrary(library: LibraryViewModel) {
     val resetting by library.resetting.collectAsStateWithLifecycle()
     val resetFailed by library.resetFailed.collectAsStateWithLifecycle()
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().testTag("library_empty")) {
-        Message(stringResource(R.string.library_empty_title), body = stringResource(R.string.library_empty_body), icon = ShelvrIcons.Bookmark)
+        Message(stringResource(R.string.homePlaces_emptyTitle), body = stringResource(R.string.homePlaces_emptyBody), icon = ShelvrIcons.Bookmark)
         if (canReset) {
             OutlinedButton(onClick = library::resetFixtures, enabled = !resetting, modifier = Modifier.testTag("reset_fixtures")) {
-                Text(stringResource(if (resetting) R.string.library_resetting_fixtures else R.string.library_reset_fixtures))
+                Text(stringResource(if (resetting) R.string.dev_resetting else R.string.dev_resetFixtures))
             }
             if (resetFailed) {
-                Text(stringResource(R.string.library_reset_failed), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.dev_resetFailed), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
         }
     }
 }
-

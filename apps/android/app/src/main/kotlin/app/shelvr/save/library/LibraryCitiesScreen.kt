@@ -50,7 +50,7 @@ fun LibraryCitiesScreen(library: LibraryViewModel, back: () -> Unit, openCity: (
     val state by library.cities.collectAsStateWithLifecycle()
     Scaffold(
         modifier = Modifier.testTag("library_cities_screen"),
-        topBar = { TopAppBar(title = { Text(stringResource(R.string.library_cities)) }, navigationIcon = { BackButton(back) }) },
+        topBar = { TopAppBar(title = { Text(stringResource(R.string.homePlaces_cities)) }, navigationIcon = { BackButton(back) }) },
     ) { padding ->
         val grid = Modifier.fillMaxSize()
         val contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = padding.calculateBottomPadding() + 16.dp)
@@ -70,7 +70,7 @@ fun LibraryCitiesScreen(library: LibraryViewModel, back: () -> Unit, openCity: (
             }
             is LibraryViewModel.CitiesState.Loaded -> if (current.cities.isEmpty()) {
                 Box(grid.padding(padding), contentAlignment = Alignment.Center) {
-                    Message(stringResource(R.string.library_empty_title), body = stringResource(R.string.library_empty_body), icon = ShelvrIcons.City)
+                    Message(stringResource(R.string.homePlaces_emptyTitle), body = stringResource(R.string.homePlaces_emptyBody), icon = ShelvrIcons.City)
                 }
             } else {
                 LazyVerticalGrid(GridCells.Adaptive(150.dp), grid, contentPadding = contentPadding, horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {

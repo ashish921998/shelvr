@@ -7,11 +7,23 @@ PKG=app.shelvr.save.preview
 ACTIVITY=app.shelvr.save.MainActivity
 mkdir -p "$OUT"
 
+refuse() { echo "library-checks: $*" >&2; exit 2; }
+[[ ${ANDROID_SERIAL:-} == emulator-* ]] ||
+  refuse "set ANDROID_SERIAL to a disposable emulator (adb devices lists it as emulator-NNNN). The script installs over $PKG and clears its data, and the Expo preview build uses the same package."
+export ANDROID_SERIAL
+qemu=$(adb shell 'getprop ro.kernel.qemu; getprop ro.boot.qemu' 2>/dev/null | tr -d '\r' || true)
+[[ $qemu == *1* ]] || refuse "$ANDROID_SERIAL is not a running emulator"
+packages=$(adb shell pm list packages "$PKG" 2>&1) || refuse "could not list the packages on $ANDROID_SERIAL: $packages"
+if grep -qx "package:$PKG" <<<"${packages//$'\r'/}" && [[ ${REPLACE_INSTALL:-} != 1 ]]; then
+  refuse "$PKG is already installed on $ANDROID_SERIAL. Set REPLACE_INSTALL=1 to replace it and erase its data."
+fi
+
 log() { printf '[%s] %s\n' "$(date -u +%H:%M:%S)" "$*" | tee -a "$OUT/checks.log"; }
 
 ui() {
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
-  adb exec-out cat /sdcard/ui.xml 2>/dev/null || true
+  local dump=/sdcard/library-ui-$RANDOM$RANDOM.xml
+  adb shell uiautomator dump "$dump" >/dev/null 2>&1 && adb exec-out cat "$dump" 2>/dev/null || true
+  adb shell rm -f "$dump" >/dev/null 2>&1 || true
 }
 
 find_node() {
@@ -123,6 +135,13 @@ back() {
 }
 
 has() { [[ -n $(find_node "$1" present) ]]; }
+
+open_library() {
+  has library_home && return 0
+  wait_for tab_toggle "" 90
+  tap tab_toggle
+  wait_for library_home
+}
 count() { ui | grep -o "resource-id=\"$1\"" | wc -l | tr -d " "; }
 
 frames() {
@@ -147,9 +166,7 @@ log "1. sign in anonymously and open the Library"
 launch
 wait_for sign_in_anonymous
 tap sign_in_anonymous
-wait_for open_library "" 90
-tap open_library
-wait_for library_home
+open_library
 shot 10-library-loading
 
 for ((i = 0; i < 90; i += 2)); do
@@ -230,12 +247,12 @@ log "9. Library survives process death"
 kill_app
 launch
 for ((i = 0; i < 90; i += 2)); do
-  if has save_row || has open_library; then break; fi
+  if has save_row || has tab_toggle; then break; fi
   sleep 2
 done
-if has open_library; then
-  log "the Library closed with the process; reopening it"
-  tap open_library
+if ! has library_home; then
+  log "the app reopened on another tab; opening the Library"
+  open_library
 fi
 wait_for save_row "" 90
 shot 19-after-process-death

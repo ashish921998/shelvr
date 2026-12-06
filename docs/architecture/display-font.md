@@ -1,8 +1,7 @@
 # Display font
 
 Native headings, animated text, design-sync previews, and the marketing site use
-Crimson Pro at weight 400. Satoshi remains the body and control font. The widget
-uses system fonts.
+Crimson Pro at weight 400. Satoshi remains the body and control font.
 
 Crimson Pro was chosen as the closest free match to the retired Exposure [0]
 face. Measured over the 52 Latin letters at a shared x-height, its letter shapes

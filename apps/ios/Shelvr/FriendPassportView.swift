@@ -23,7 +23,7 @@ struct FriendPassportView: View {
   var body: some View {
     SocialQuery(query: "passportShares:passportPreview", arguments: ["token": token], type: FriendPassport?.self) { passport in
       if let passport, !inactive {
-        List {
+        PaletteList {
           Section {
             LabeledContent(copy("passport.places"), value: passport.places.formatted())
             LabeledContent(copy("passport.cities"), value: passport.cities.formatted())

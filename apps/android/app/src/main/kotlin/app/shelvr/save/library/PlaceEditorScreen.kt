@@ -73,14 +73,14 @@ fun PlaceEditorScreen(id: String, repository: LibraryRepository, back: () -> Uni
             onSuccess = { value ->
                 when {
                     value == null -> loadMessage = R.string.common_unavailable
-                    !value.ready -> loadMessage = R.string.places_wait
+                    !value.ready -> loadMessage = R.string.placeCorrection_wait
                     else -> {
                         edits = PlaceEdits(value)
                         city = value.places.firstOrNull()?.city.orEmpty()
                     }
                 }
             },
-            onFailure = { loadMessage = R.string.errors_retry_soon },
+            onFailure = { loadMessage = R.string.errors_retrySoon },
         )
     }
 
@@ -107,7 +107,7 @@ fun PlaceEditorScreen(id: String, repository: LibraryRepository, back: () -> Uni
 
     Scaffold(
         modifier = Modifier.testTag("place_editor"),
-        topBar = { TopAppBar(title = { Text(stringResource(R.string.places_edit_title)) }, navigationIcon = { BackButton(back) }) },
+        topBar = { TopAppBar(title = { Text(stringResource(R.string.placeCorrection_title)) }, navigationIcon = { BackButton(back) }) },
     ) { padding ->
         val current = edits
         when {
@@ -126,17 +126,17 @@ fun PlaceEditorScreen(id: String, repository: LibraryRepository, back: () -> Uni
                                 city = place.city.orEmpty()
                                 query = place.name
                                 matches = emptyList()
-                            }, enabled = !busy) { Text(stringResource(R.string.places_replace)) }
+                            }, enabled = !busy) { Text(stringResource(R.string.placeCorrection_replace)) }
                             TextButton(onClick = {
                                 edits = current.remove(index)
                                 clearSearch()
-                            }, enabled = !busy, modifier = Modifier.testTag("remove_place")) { Text(stringResource(R.string.places_remove), color = MaterialTheme.colorScheme.error) }
+                            }, enabled = !busy, modifier = Modifier.testTag("remove_place")) { Text(stringResource(R.string.placeCorrection_remove), color = MaterialTheme.colorScheme.error) }
                         }
                         HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                     }
                 }
                 item(key = "hint") {
-                    Text(stringResource(R.string.places_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.placeCorrection_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 item(key = "search") {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -146,7 +146,7 @@ fun PlaceEditorScreen(id: String, repository: LibraryRepository, back: () -> Uni
                                 city = it
                                 matches = emptyList()
                             },
-                            label = { Text(stringResource(R.string.places_city)) },
+                            label = { Text(stringResource(R.string.placeCorrection_city)) },
                             singleLine = true,
                             enabled = !busy,
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
@@ -158,7 +158,7 @@ fun PlaceEditorScreen(id: String, repository: LibraryRepository, back: () -> Uni
                                 query = it
                                 matches = emptyList()
                             },
-                            label = { Text(stringResource(R.string.places_search)) },
+                            label = { Text(stringResource(R.string.placeCorrection_search)) },
                             singleLine = true,
                             enabled = !busy,
                             modifier = Modifier.fillMaxWidth().testTag("place_query"),
@@ -173,18 +173,18 @@ fun PlaceEditorScreen(id: String, repository: LibraryRepository, back: () -> Uni
                                             val result = repository.findPlace(query, city, id)
                                             matches = result.matches
                                             if (matches.isEmpty()) {
-                                                message = if (result.available) R.string.places_search_empty else R.string.places_search_unavailable
+                                                message = if (result.available) R.string.tripPlanner_searchEmpty else R.string.tripPlanner_searchUnavailable
                                             }
                                         } catch (error: CancellationException) {
                                             throw error
                                         } catch (error: Exception) {
-                                            message = if (LibraryRepository.needsPro(error)) R.string.item_needs_pro else R.string.errors_retry_soon
+                                            message = if (LibraryRepository.needsPro(error)) R.string.item_needs_pro else R.string.errors_retrySoon
                                         }
                                     }
                                 },
                                 enabled = !busy && PlaceEdits.canSearch(city, query),
                                 modifier = Modifier.testTag("place_search"),
-                            ) { Text(stringResource(R.string.places_search)) }
+                            ) { Text(stringResource(R.string.placeCorrection_search)) }
                             if (replacing != null) TextButton(onClick = ::clearSearch) { Text(stringResource(R.string.common_cancel)) }
                         }
                     }
@@ -210,13 +210,13 @@ fun PlaceEditorScreen(id: String, repository: LibraryRepository, back: () -> Uni
                                 } catch (error: CancellationException) {
                                     throw error
                                 } catch (error: Exception) {
-                                    message = if (LibraryRepository.needsPro(error)) R.string.item_needs_pro else R.string.places_save_failed
+                                    message = if (LibraryRepository.needsPro(error)) R.string.item_needs_pro else R.string.placeCorrection_retry
                                 }
                             }
                         },
                         enabled = !busy && current.changed,
                         modifier = Modifier.fillMaxWidth().testTag("save_places"),
-                    ) { Text(stringResource(R.string.places_save)) }
+                    ) { Text(stringResource(R.string.placeCorrection_save)) }
                 }
                 message?.let { text ->
                     item(key = "message") { Text(stringResource(text), color = MaterialTheme.colorScheme.onSurfaceVariant) }

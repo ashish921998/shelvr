@@ -7,7 +7,7 @@ import {
   ko,
   pt,
 } from "make-plural/pluralCategories";
-import notificationTranslations from "../../convex/model/notificationTranslations.json";
+import notificationTranslations from "@convex/model/notificationTranslations.json";
 import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import {
@@ -27,7 +27,7 @@ import { resolveLocale } from "./i18n-core";
 import {
   notificationLocale,
   digestCopy,
-} from "../../convex/model/notificationFields";
+} from "@convex/model/notificationFields";
 import { describe, expect, it } from "vitest";
 import config from "../../localization.config.json";
 import en from "@/locales/en.json";
@@ -209,26 +209,6 @@ describe("shipped localization resources", () => {
           );
         if (locale !== "en" && reference.split(/\s+/).length >= 4)
           expect(variant, `${locale}: untranslated ${key}`).not.toBe(reference);
-      }
-    }
-  });
-
-  it("packages every widget gallery label in its native string catalog", () => {
-    const widget = JSON.parse(
-      readFileSync(
-        new URL("../../locales/WidgetLocalizations.xcstrings", import.meta.url),
-        "utf8",
-      ),
-    );
-    for (const key of ["widget.title", "widget.description"] as const) {
-      const nativeKey = en[key];
-      expect(
-        Object.keys(widget.strings[nativeKey].localizations).sort(),
-      ).toEqual(locales);
-      for (const locale of locales) {
-        expect(
-          widget.strings[nativeKey].localizations[locale].stringUnit.value,
-        ).toBe(catalogs[locale][key]);
       }
     }
   });
