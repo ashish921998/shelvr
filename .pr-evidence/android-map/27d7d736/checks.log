@@ -1,0 +1,26 @@
+[19:10:33] 1. open the Map tab
+[19:10:39] switching from the Library tab to the Map
+[19:10:56] 2. wait for the saved and Discover feeds
+[19:11:00] first state: map_filters
+[19:11:06] the map opened on Austin
+[19:11:10] screenshot 10-map-opened.png
+[19:11:10] 3. a saved place's card
+[19:11:12] tapping the Houndstooth Coffee.  marker
+[19:11:23] the card offers View save
+[19:11:23] screenshot 11-place-sheet.png
+[19:11:25] closing map_place_sheet with Back
+[19:11:34] Back closed the card and left the Map tab
+[19:11:34] 4. the city menu and Show all cities
+[19:11:45] screenshot 12-map-city-menu.png
+[19:11:59] no zoom hint at this size
+[19:12:00] screenshot 13-map-all-cities.png
+[19:12:00] 5. zoom in on the centre
+[19:12:17] screenshot 14-map-zoomed.png
+[19:12:17] 6. a category chip, when one shows
+[19:12:19] filtering by map_kind_coffee
+[19:12:25] screenshot 15-map-filtered.png
+[19:12:30] 7. the Map tab survives process death
+[19:12:36] process 11242 killed
+[19:12:56] the Map tab was restored, showing map_city
+[19:12:57] screenshot 16-after-process-death.png
+[19:12:57] PASS
