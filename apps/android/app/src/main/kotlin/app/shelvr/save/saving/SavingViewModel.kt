@@ -90,10 +90,11 @@ class SavingViewModel(application: Application, private val saved: SavedStateHan
     }
 
     fun discard(share: PendingShare) {
+        val failure = _failure.value
         _failure.value = null
         viewModelScope.launch {
-            withContext(Dispatchers.IO) { runCatching { share.discard() } }
-            drain()
+            val removed = withContext(Dispatchers.IO) { runCatching { share.discard() }.isSuccess }
+            if (removed) drain() else _failure.value = failure
         }
     }
 

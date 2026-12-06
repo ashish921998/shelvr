@@ -51,6 +51,11 @@ class IncomingShareTest {
         assertTrue(!share("a".repeat(200_000), "b".repeat(62_145), action = IncomingShare.SEND_MULTIPLE).withinBounds)
     }
 
+    @Test fun aCaptionInAMultipleShareKeepsTheExactURLSharedBesideIt() {
+        val payloads = share("Watch https://example.com/reel!", "https://example.com/reel!", action = IncomingShare.SEND_MULTIPLE).payloads()
+        assertEquals(listOf("https://example.com/reel!"), payloads.map { it.value })
+    }
+
     @Test fun otherActionsAreNotShares() {
         assertTrue(share("https://example.com", action = "android.intent.action.VIEW").payloads().isEmpty())
         assertTrue(share(action = IncomingShare.SEND).payloads().isEmpty())

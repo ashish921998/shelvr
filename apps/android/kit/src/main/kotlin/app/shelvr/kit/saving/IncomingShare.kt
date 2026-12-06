@@ -20,8 +20,10 @@ data class IncomingShare(
     fun payloads(): List<InboxPayload> {
         if (!isShare || !withinBounds) return emptyList()
         val links = mutableSetOf<String>()
-        return attachments()
-            .flatMap { ShareAttachment.payloads(listOf(it)) }
+        val attachments = attachments()
+        val shared = ShareAttachment.explicitLinks(attachments)
+        return attachments
+            .flatMap { ShareAttachment.payloads(listOf(it), shared) }
             .filter { it.kind != InboxPayload.Kind.LINK || links.add(it.value) }
     }
 

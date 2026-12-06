@@ -2,7 +2,7 @@ package app.shelvr.kit.saving
 
 object SharedWebLink {
     private val schemeLink = Regex("""(?i)\bhttps?://[^\s<>"]+""")
-    private val bareLink = Regex("""(?i)(?<![\p{L}\p{N}@._/-])(?:[\p{L}\p{N}](?:[\p{L}\p{N}-]*[\p{L}\p{N}])?\.)+\p{L}{2,}(?:[/?#][^\s<>"]*)?""")
+    private val bareLink = Regex("""(?i)(?<![\p{L}\p{N}@._/-])(?:[\p{L}\p{N}](?:[\p{L}\p{N}-]*[\p{L}\p{N}])?\.)+\p{L}{2,}(?::\d{1,5})?(?:[/?#][^\s<>"]*)?""")
 
     fun explicit(text: String): String? {
         val separator = text.indexOf("://")
@@ -41,9 +41,10 @@ object SharedWebLink {
         text.substring(from).dropWhile { it.isLetterOrDigit() || it in "._%+-" }.startsWith('@')
 
     private fun plausibleBareLink(value: String): Boolean {
-        val host = trimPunctuation(value).substringBefore('/').substringBefore('?').substringBefore('#')
-        if (host != trimPunctuation(value) || host.startsWith("www.", ignoreCase = true)) return true
-        return host.substringAfterLast('.').lowercase() in COMMON_TLDS
+        val trimmed = trimPunctuation(value)
+        val authority = trimmed.substringBefore('/').substringBefore('?').substringBefore('#')
+        if (authority != trimmed || authority.startsWith("www.", ignoreCase = true)) return true
+        return authority.substringBefore(':').substringAfterLast('.').lowercase() in COMMON_TLDS
     }
 
     private val COMMON_TLDS = setOf(
@@ -56,18 +57,17 @@ object SharedWebLink {
     )
 
     private fun trimPunctuation(value: String): String {
-        var link = value
-        while (link.isNotEmpty()) {
-            val last = link.last()
-            if (last in ".,;:!?'") {
-                link = link.dropLast(1)
-            } else if (last == ')' || last == ']') {
-                val open = if (last == ')') '(' else '['
-                if (link.count { it == last } > link.count { it == open }) link = link.dropLast(1) else break
-            } else {
-                break
+        var unmatchedParens = value.count { it == ')' } - value.count { it == '(' }
+        var unmatchedBrackets = value.count { it == ']' } - value.count { it == '[' }
+        var end = value.length
+        while (end > 0) {
+            when (value[end - 1]) {
+                in ".,;:!?'" -> end--
+                ')' -> if (unmatchedParens > 0) { unmatchedParens--; end-- } else break
+                ']' -> if (unmatchedBrackets > 0) { unmatchedBrackets--; end-- } else break
+                else -> break
             }
         }
-        return link
+        return value.substring(0, end)
     }
 }

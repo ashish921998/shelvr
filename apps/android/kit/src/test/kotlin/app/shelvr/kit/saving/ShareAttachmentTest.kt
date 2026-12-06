@@ -71,6 +71,23 @@ class ShareAttachmentTest {
         assertEquals(InboxPayload.Kind.NOTE, note.kind)
     }
 
+    @Test fun aBareLinkKeepsItsPortAndPath() {
+        val cases = mapOf(
+            "Menu at example.com:80/menu" to "http://example.com:80/menu",
+            "Open bistro.fr:8080 tonight" to "http://bistro.fr:8080",
+        )
+        for ((text, url) in cases) {
+            val link = ShareAttachment.payloads(listOf(ShareAttachment.Caption(text))).single()
+            assertEquals(text, InboxPayload.Kind.LINK, link.kind)
+            assertEquals(text, url, link.value)
+        }
+    }
+
+    @Test(timeout = 5_000) fun trailingBracketsAreTrimmedInLinearTime() {
+        val text = "Look https://example.com/" + ")".repeat(100_000)
+        assertEquals("https://example.com/", ShareAttachment.payloads(listOf(ShareAttachment.Caption(text))).single().value)
+    }
+
     @Test fun anEmailAddressWithADotBeforeTheAtIsNotALink() {
         for (text in listOf("Contact support.us@example.com", "Mail jane.doe@bistro.fr tonight")) {
             val note = ShareAttachment.payloads(listOf(ShareAttachment.Caption(text))).single()

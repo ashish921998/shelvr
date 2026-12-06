@@ -24,11 +24,14 @@ sealed interface ShareAttachment {
     data class Caption(val text: String) : ShareAttachment
 
     companion object {
+        fun explicitLinks(attachments: List<ShareAttachment>): List<String> =
+            attachments.mapNotNull { (it as? Payload)?.payload?.takeIf { p -> p.kind == InboxPayload.Kind.LINK }?.value }
+
         fun webLink(text: String): ShareAttachment? =
             SharedWebLink.explicit(text)?.let { Payload(InboxPayload(InboxPayload.Kind.LINK, it)) }
 
-        fun payloads(attachments: List<ShareAttachment>): List<InboxPayload> {
-            val explicit = attachments.mapNotNull { (it as? Payload)?.payload?.takeIf { p -> p.kind == InboxPayload.Kind.LINK }?.value }
+        fun payloads(attachments: List<ShareAttachment>, sharedLinks: List<String> = emptyList()): List<InboxPayload> {
+            val explicit = sharedLinks + explicitLinks(attachments)
             val resolved = attachments.mapNotNull { attachment ->
                 when (attachment) {
                     is Payload -> attachment.payload

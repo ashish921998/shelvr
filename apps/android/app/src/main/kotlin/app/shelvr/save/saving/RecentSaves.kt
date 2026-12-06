@@ -53,7 +53,7 @@ fun RecentSaves() {
             )
             saves.take(VISIBLE_SAVES).forEach { save ->
                 Text(
-                    save.url ?: save.title ?: save.note.orEmpty(),
+                    listOf(save.url, save.title, save.note).firstOrNull { !it.isNullOrBlank() } ?: stringResource(R.string.homePlaces_untitled),
                     style = MaterialTheme.typography.bodyMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

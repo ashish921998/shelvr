@@ -246,8 +246,9 @@ Expo reports a missing FCM credential there.
 `PastedLink`, `SharedWebLink`). `ShareActivity` takes `ACTION_SEND` and `ACTION_SEND_MULTIPLE`
 text shares within the bounds the Expo build used (20 items, 256 KiB of text), writes each item
 with its `share:<uuid>` operation to `no_backup/share-inbox`, and opens the app, which saves the
-queue once an account is signed in. An item stays queued until the server answers, so a retry
-reuses its operation and saves once. Photo shares arrive with the Pro gate (milestone 7). The
+queue once an account is signed in. While the account that received it stays signed in, an item
+stays queued until the server answers, so a retry reuses its operation and saves once. Signing
+out or switching accounts drops that account's unsaved shares. Photo shares arrive with the Pro gate (milestone 7). The
 Library tab has the Save a link sheet and the account's recent saves.
 
 `tools/share-checks.sh` runs after the session checks in CI: a cold share before sign-in, a
