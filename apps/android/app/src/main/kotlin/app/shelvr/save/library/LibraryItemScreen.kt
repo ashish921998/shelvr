@@ -292,11 +292,12 @@ private fun ItemBody(
 
 private suspend fun share(context: Context, save: LibrarySave, link: String?, name: String) {
     val image = save.imageUrl?.takeIf { save.type != "note" && save.type != "link" }
-    val file = image?.let { imageFile(context, save.id, it) }
-    val send = if (file != null) {
+    val shared = image?.let { imageFile(context, save.id, it) }
+    val send = if (shared != null) {
+        val (file, mime) = shared
         val uri = FileProvider.getUriForFile(context, context.packageName + ".cityshare", file)
         Intent(Intent.ACTION_SEND)
-            .setType("image/jpeg")
+            .setType(mime)
             .putExtra(Intent.EXTRA_STREAM, uri)
             .apply { clipData = ClipData.newRawUri(null, uri) }
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -307,13 +308,17 @@ private suspend fun share(context: Context, save: LibrarySave, link: String?, na
     context.startActivity(Intent.createChooser(send, null))
 }
 
-private suspend fun imageFile(context: Context, id: String, url: String): File? {
+private suspend fun imageFile(context: Context, id: String, url: String): Pair<File, String>? {
     val request = ImageRequest.Builder(context).data(url).allowHardware(false).build()
     val bitmap = (context.imageLoader.execute(request) as? SuccessResult)?.image?.toBitmap() ?: return null
+    val png = bitmap.hasAlpha()
     return withContext(Dispatchers.IO) {
         runCatching {
             val folder = File(context.cacheDir, "save-images").apply { mkdirs() }
-            File(folder, "$id.jpg").takeIf { file -> file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 92, it) } }
+            val file = File(folder, if (png) "$id.png" else "$id.jpg")
+            val format = if (png) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG
+            val written = file.outputStream().use { bitmap.compress(format, 92, it) }
+            if (written) file to (if (png) "image/png" else "image/jpeg") else null
         }.getOrNull()
     }
 }
