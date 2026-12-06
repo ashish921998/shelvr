@@ -121,6 +121,18 @@ tap() {
   adb shell input tap $center
 }
 
+tap_until() {
+  local target=$1 next=$2 deadline=$((SECONDS + ${3:-90})) center
+  while ((SECONDS < deadline)); do
+    dismiss_system_dialog
+    if [[ -n $(find_node "$next" present) ]]; then return 0; fi
+    center=$(find_node "$target" center)
+    if [[ -n $center ]]; then adb shell input tap $center; fi
+    sleep 5
+  done
+  wait_for "$next" "" 1
+}
+
 kill_app() {
   local before deadline
   before=$(pid)
@@ -248,7 +260,7 @@ log "2. anonymous sign-in reads users:getCurrentUser"
 tap sign_in_anonymous
 wait_for map_tab "" 90
 shot 02-map-tab
-tap open_profile
+tap_until open_profile live_query
 wait_for live_query "$SIGNED_IN" 90
 wait_for connection "Connected" 60
 ACCOUNT=$(text account_id)

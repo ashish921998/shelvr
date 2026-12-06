@@ -5,9 +5,10 @@ The Kotlin app that replaces the Expo client on Android, one milestone at a time
 `apps/ios`, not the Expo code.
 
 - `kit` is plain Kotlin on the JVM, with no Android dependency: `AppEnvironment`, the Convex Auth
-  session (`auth/`), the OAuth callback flow and `Backend`, which owns the signed-in state.
+  session (`auth/`), the OAuth callback flow, `Backend`, which owns the signed-in state, and the
+  map rules (`map/`: Discover boxes, filters, pin emoji, visits, hours, pin density).
   `./gradlew :kit:test` runs it without an emulator. Its tests can read the shared fixtures in
-  `apps/ios/TestData`.
+  `apps/ios/TestData` and the ShelvrKit map fixtures.
 - `app` is Jetpack Compose and Material 3, plus the Android adapters: the Keystore store, the
   Custom Tab and the Convex client (`dev.convex:android-convexmobile`).
 
@@ -275,3 +276,19 @@ removes a place, saves, and checks the save has one place fewer), Cities and sav
 and records `dumpsys gfxinfo` while scrolling All saves. Like the other scripts, it refuses a real
 device or an existing install unless `REPLACE_INSTALL=1`. CI keeps its output under `library/` in
 the `emulator-checks` artifact.
+
+## Map
+
+The Map tab is the first tab (`map/MapScreen.kt`). It shows your saved places and the Discover
+places, grouped into clusters where pins crowd, and loads Discover by area from `places:inArea` as
+the camera moves. Category chips and the Went filter narrow the pins. The title is the city in
+view, which opens the city page; when you have saved places in other cities it opens a menu with
+that city and Show all cities. A pin opens the place card, with Open in Maps and, for a saved
+place, View save. The city in view is the one Go out plans for.
+
+`tools/map-checks.sh` runs after `library-checks.sh` on the same emulator and reuses its signed-in,
+fixture-loaded account, so it neither installs nor clears data. It refuses a real device, or a
+device where the package is not installed. It switches to the Map tab and screenshots the opening
+city, a place card, all cities with clusters, a zoomed-in area and a category filter, then checks
+that the Map tab survives process death. CI keeps its output under `map/` in the `emulator-checks`
+artifact.

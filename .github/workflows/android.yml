@@ -6,6 +6,7 @@ on:
     paths:
       - "apps/android/**"
       - "apps/ios/TestData/**"
+      - "apps/ios/ShelvrKit/Tests/ShelvrKitTests/Fixtures/**"
       - "apps/ios/Shelvr/CityPictures/**"
       - "apps/native/assets/onboarding/city-*"
       - "apps/backend/convex/model/tripCountries.json"
@@ -18,6 +19,7 @@ on:
     paths:
       - "apps/android/**"
       - "apps/ios/TestData/**"
+      - "apps/ios/ShelvrKit/Tests/ShelvrKitTests/Fixtures/**"
       - "apps/ios/Shelvr/CityPictures/**"
       - "apps/native/assets/onboarding/city-*"
       - "apps/backend/convex/model/tripCountries.json"
@@ -123,6 +125,7 @@ jobs:
             REPLACE_INSTALL=1 bash apps/android/tools/locale-screenshots.sh build/app-debug.apk build/emulator-checks/locales
             REPLACE_INSTALL=1 bash apps/android/tools/share-checks.sh build/app-debug.apk build/emulator-checks/share
             REPLACE_INSTALL=1 bash apps/android/tools/library-checks.sh build/app-debug.apk build/emulator-checks/library
+            bash apps/android/tools/map-checks.sh build/emulator-checks/map
 
       - name: Keep the screenshots and logs
         if: always()

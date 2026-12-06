@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -61,7 +62,7 @@ fun SignedInShell(session: SessionViewModel, shell: ShellViewModel, account: Str
         ),
         entryProvider = { key ->
             when (key) {
-                ShellKey.Home -> NavEntry<ShellKey>(key) { Home(state, shell) }
+                ShellKey.Home -> NavEntry<ShellKey>(key) { Home(state, shell, account) }
                 is ShellKey.Screen -> NavEntry<ShellKey>(key) {
                     Destination(key.link, session, shell, account, openUrl) { key.isTop(shell) }
                 }
@@ -71,7 +72,7 @@ fun SignedInShell(session: SessionViewModel, shell: ShellViewModel, account: Str
 }
 
 @Composable
-private fun Home(state: ShellState, shell: ShellViewModel) {
+private fun Home(state: ShellState, shell: ShellViewModel, account: String) {
     var mapCity by rememberSaveable { mutableStateOf<String?>(null) }
     Scaffold(
         bottomBar = {
@@ -83,10 +84,13 @@ private fun Home(state: ShellState, shell: ShellViewModel) {
             )
         },
     ) { padding ->
+        val tabs = rememberSaveableStateHolder()
         Crossfade(targetState = state.tab, label = "tab") { tab ->
-            when (tab) {
-                HomeTab.MAP -> MapTab(padding, onCityInView = { mapCity = it }, open = shell::open)
-                HomeTab.LIBRARY -> LibraryTab(padding, open = shell::open)
+            tabs.SaveableStateProvider(tab.name) {
+                when (tab) {
+                    HomeTab.MAP -> MapTab(account, padding, onCityInView = { mapCity = it }, open = shell::open)
+                    HomeTab.LIBRARY -> LibraryTab(padding, open = shell::open)
+                }
             }
         }
     }
