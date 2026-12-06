@@ -185,6 +185,7 @@ shot 12-library-home
 log "3. search"
 tap library_search
 adb shell input text ramen
+adb shell input keyevent KEYCODE_ENTER
 wait_for save_row "" 30
 sleep 2
 shot 13-search
@@ -193,6 +194,7 @@ wait_for library_all_saves
 
 log "4. All saves, grouped by day, and scroll frame timing"
 tap library_all_saves
+wait_for library_saves "" 30
 wait_for save_row "" 60
 sleep 2
 shot 14-all-saves
