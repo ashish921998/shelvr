@@ -29,26 +29,27 @@ Use these notes in App Store Connect when submitting Shelvr for review.
    - Every screen after the opener has a back button to the screen before.
    - The reel's link is kept on the device and saved to the account as its first save once the account is signed in, as if the user had shared it. On the free plan it uses one of the 10 free saves. After **Skip** on the sample reel, nothing is saved.
 9. **Paywall:** the RevenueCat paywall, which has three screens. The opener, "Save the link. Shelvr does the filing.", shows a short carousel of what Shelvr does and has **Continue**. The trial explainer, "Get a heads-up before you pay", describes the 7-day trial on the Annual plan, which the paywall labels Yearly: Today, a reminder before the trial ends that is sent only if the user turns it on, and Day 7, when annual billing begins. It says to cancel at least 24 hours before the trial ends to avoid a charge, and where to cancel (Settings > your name > Subscriptions). **See plans** continues. The plan picker, "Pick a plan", offers **Yearly** (7-day trial, then the yearly price) and **Weekly** (no trial), each with its localized price. The buy button reads "Try for $0.00, then <price>/year" for Yearly with the trial (the zero is shown in the storefront's currency), and "Subscribe for <price>/week" for Weekly. The renewal line above the button, **Restore**, **Terms**, and **Privacy** are on this screen. These three screens are the offering for an account that can still start the trial, which includes a fresh sandbox account. An account that has already used its trial is shown a separate no-trial offering instead, which this note does not cover. The paywall fills the screen. Its first screen has a back arrow that closes it; during onboarding, while the free plan is on, closing finishes onboarding and goes on to sign-in, then the Map on the free plan (with it off, closing returns to the screen before). Its second and third screens can go back to the paywall screen before them. Anyone whose paywall cannot load also goes on to sign-in and the Map (with the free plan off, sign-in leads to the plan screen instead), and an account that already has Pro skips the paywall. After a purchase or restore, Shelvr asks for Sign in with Apple or Google, attaches the purchase to the new account, and saves anything the user shared to Shelvr meanwhile. Once a trial has started, a sheet titled "Want a heads-up before you're charged?" offers the trial reminder when notifications are off and iOS can still ask, and its **Remind me** button asks for the iOS notification permission.
-10. **After sign-in:** the app opens on the Map tab; the bar at the bottom switches between Calendar, Map, Explore and Search. Over whichever tab is open, a one-time letter, "Plan less, go out more", greets an account that had no saves when it signed in after onboarding, or that has just started Pro or a trial; **Explore Shelvr** closes it. The letter shows only while the account has Pro or a trial, so a free account sees it once it starts one. After onboarding and sign-in, on the free plan or with Pro, the demonstrated reel is saved through the normal link-reading flow, unless **Skip** was tapped on the sample reel. It appears under "Finding places…" during reading, then under its city when places are found. If Shelvr has no first name for the account, a sheet over the open tab asks "What should we call you?" once; **Skip for now** closes it.
+10. **After sign-in:** the app opens on the Map tab; the bar at the bottom switches between Calendar, Map, Explore and Search. After onboarding and sign-in, on the free plan or with Pro, the demonstrated reel is saved through the normal link-reading flow, unless **Skip** was tapped on the sample reel. It appears under "Finding places…" during reading, then under its city when places are found. The "What should we call you?" sheet appears only when someone starts, joins or opens a shared list without a first name.
 11. Camera and Photo Library read permissions are **not** requested, during onboarding or after. This build cannot use the camera. A photo save, from Photo on the Add spots screen, uses the system photo picker, which needs no permission. Saving a Passport or city card image asks only to add to Photos. The app also reads an optional trip cover: in a new trip, **Add cover photo** opens the system photo picker, which needs no Photo Library permission, and the chosen photo is shrunk and stored with that trip.
 12. Shelvr never asks for an App Store rating. The SwiftUI app (1.0.14) has no rating prompt.
 
 ## Core save loop
 
 - **Link:** tap **+** at the top right of any tab, then **Paste a link**, paste an Instagram Reel or TikTok link (any page link is accepted), and save. While Shelvr reads a save, Explore lists it with "Finding places…". Once reading finishes, its places appear on the Map and under their city, which Explore's "Cities" opens. When a save failed or names no place, Explore shows "Without a place", which opens those saves.
-- **Photo:** **+**, then **Photo**, saves an image picked in the system photo picker. Note saves and the camera are not part of this build.
-- **Free plan:** an account without Pro gets 10 free saves. A save holds a slot while it is being read and keeps it once it finishes with a place in a city; a failed or placeless save gives its slot back, as does deleting a save still being read, but deleting a placed save does not. A shared Google Maps list counts as one save. With 2 or fewer left, Shelvr shows a card with the count and **See plans**. Once all 10 are used, adding a save in the app, Retry and the share sheet open the paywall; the share sheet can keep the link and save it right after a purchase. Existing saves, city pages and Map stay open.
+- **Photo (Pro):** **+**, then **Photo**, saves an image picked in the system photo picker. On the free plan it says photos need Pro and opens the paywall.
+- **Note:** a note saves only through Siri or Shortcuts ("Save a Note"). The camera is not used.
+- **Free plan:** an account without Pro gets 10 free saves. A save holds a slot while it is being read and keeps it once it finishes with a place in a city; a failed or placeless save gives its slot back, as does deleting a save still being read, but deleting a placed save does not. A shared Google Maps list counts as one save. Once all 10 are used, adding a save in the app, Retry and the share sheet open the paywall; the share sheet can keep the link and save it right after a purchase. Existing saves, city pages and Map stay open.
 - **Share Sheet:** From Safari, Instagram or TikTok, share to Shelvr. While signed in, content saves automatically. While signed out, Shelvr preserves the intent and resumes after sign-in. During onboarding, a shared link is held on the device until sign-in. If the app is relaunched or interrupted mid-save, the pending marker and local session resume the flow on the next launch; successful completion or explicit abandonment clears them. If native payload cleanup fails, the completed session stays available for **Try again** or **Cancel**.
 
 ## Shared lists
 
 - A shared list is one list of places that up to 8 people keep together. A person can be on 20 lists, and a list holds up to 200 places.
-- Explore's "Collections" opens the person's shared lists. A list starts from a city page's "Invite" button, beside the city's name, or from "Start a shared list" on the "Add spots" sheet.
+- Explore's "Collections" opens the person's shared lists. A list starts from "Start a shared list" on the "Add spots" sheet, or from the new-list row in Collections.
 - Starting a list needs Pro. The form takes a name and at least one city; places the owner already saved in those cities come along. "Send invite" opens the share sheet with a link to `https://tryshelvr.app/l/<token>`.
 - With Shelvr installed, the link opens the Join screen, which says "Free to join. You don’t need Pro." and has "Join list". Without the app, the web page shows the invite. A person who isn't signed in joins after sign-in, finishing onboarding first if they need to.
 - Joining, opening the list, marking a place "We went" and leaving need no Pro. While the owner has Pro, a member without it can also add places and plan a date or a trip from the list. Everywhere else they still see the plan screen.
 - Members see the list's name, its places with their pins and cities, the first name of whoever added each place, and "We went" marks. They don't see each other's saves, titles or captions. A place's source save opens only for the person who saved it.
-- When another member adds places, the top of the list says who added how many, those places head the list, and their pins drop onto the map one by one. Once the list has been opened, those places are no longer new.
+- When another member adds places, each new place says "New from %{name}" with that member's first name until the list has been opened.
 - The owner can "Remove" a member. That member loses the list, the old invite link stops working, and the places they added stay. Anyone can "Leave list". When the owner leaves, the oldest member whose account isn't being deleted becomes the owner. When no such member is left, the list is deleted.
 - There is no report or block control. A list name is free text, and anyone holding a live link can join until the list is full. Removing a member is the only control, and it also replaces the link.
 
@@ -63,7 +64,7 @@ Use these notes in App Store Connect when submitting Shelvr for review.
 
 ## Pro / subscriptions (RevenueCat sandbox)
 
-- Shelvr Pro gates saves past the 10 free ones, Plan a date, Plan a trip, editing or removing a save's places, starting a shared list, and making a vote link. For free accounts, a gated action opens the paywall when the server refuses it. Plans start from "Make a plan" on the Map or a city page, and from "Plan a date" on a Calendar day.
+- Shelvr Pro gates saves past the 10 free ones, Plan a date, Plan a trip, editing or removing a save's places, starting a shared list, making a vote link, photo saves, and iPhone Search (Spotlight) indexing. For free accounts, a gated action opens the paywall. Plans start from "Make a plan" on the Map or a city page, and from "Plan a date" on a Calendar day.
 - Plans: **Annual** (labelled Yearly on the paywall; 7-day trial, then the yearly price) and **Weekly** (no trial). Both auto-renew until canceled.
 - Lapsed subscribers are on the free plan: their existing saves stay open, and saves made while they had Pro do not count toward the 10.
 - Present paywall from any gated action or Profile → View Pro plans.
@@ -142,7 +143,7 @@ Paste everything after this paragraph into App Review Information's notes. It is
 
 New in 1.0.14: the iOS app is rebuilt in SwiftUI. It uses the same Shelvr account, backend and subscriptions as 1.0.13. People who update sign in once more with the same Apple or Google account to see their saves.
 
-Shelvr is a private save-it-for-later app for Instagram Reels and TikToks. It uses AI to find the places a post names and file them under a city. It has no feed, no messaging and no public profiles. A user can share one save, a plan or a Passport through an unlisted link, or invite people to a shared list.
+Shelvr is a private save-it-for-later app for Instagram Reels and TikToks. It uses AI to find the places a post names and file them under a city. It has no feed, no messaging and no public profiles. A user can share a plan or a Passport through an unlisted link, or invite people to a shared list.
 
 Account access:
 
@@ -160,7 +161,7 @@ Subscription testing:
 Core review flow:
 
 1. Shelvr opens on the Map tab. The bar at the bottom switches between Calendar, Map, Explore and Search. Every tab has + and the Profile button at the top right.
-2. Tap +, then "Paste a link", paste an Instagram Reel or TikTok link and tap "Save". The save shows processing, then its places appear on the Map and under their city in Explore. "Photo" on the same screen saves an image from the system photo picker.
+2. Tap +, then "Paste a link", paste an Instagram Reel or TikTok link and tap "Save". The save shows processing, then its places appear on the Map and under their city in Explore. With Pro, "Photo" on the same screen saves an image from the system photo picker.
 3. In Explore, tap "Cities", then a city to open its page: a map with a pin per place and a list of the places. Tap "Make a plan", then "Tonight", "Pick a day" or "A few days" for a day-by-day trip. Suggested places come from Apple Maps.
 4. Calendar shows the week's trips and saved date plans, and a day from today on offers "Plan a date". Explore also opens "Trips", "Collections" (shared lists), "Passport" and "All saves". Search looks through the user's saves.
 5. Shelvr asks for location only when "Show my location" is tapped on the Map; Map works without it. It asks to add to Photos only when saving a Passport or city card image.
@@ -173,7 +174,7 @@ Share extension, Siri and iPhone Search:
 
 1. In Safari, Instagram or TikTok, tap Share on a post and choose Shelvr.
 2. In the Shortcuts app, run Shelvr's "Save a Link". The same action works through Siri.
-3. Saved items appear in iPhone Search. There is no widget in this version.
+3. With Pro, saved items appear in iPhone Search. There is no widget in this version.
 
 Third-party AI:
 
