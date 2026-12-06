@@ -65,9 +65,7 @@ fun CityFlow(start: CityRoute, onExit: () -> Unit, openOther: ((String) -> Unit)
 @Composable
 private fun CityDestination(route: CityRoute, navigator: CityNavigator, openOther: ((String) -> Unit)?) {
     when (route) {
-        CityRoute.Cities -> CitiesScreen(navigator)
-        CityRoute.TripCities -> CitiesScreen(navigator, trip = true)
-        CityRoute.GoOutCities -> CitiesScreen(navigator, goOut = true)
+        is CityRoute.Cities -> CitiesScreen(navigator, route.pick, route.listId)
         is CityRoute.City -> CityScreen(route.name, navigator, openOther)
         is CityRoute.Card -> CityCardScreen(route.city, navigator)
         is CityRoute.GoOut -> GoOutScreen(route.city, route.listId, navigator)

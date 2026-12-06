@@ -76,6 +76,33 @@ class ShellViewModelTest {
     }
 
     @Test
+    fun aPushStillBeingCheckedSurvivesProcessDeath() {
+        val saved = SavedStateHandle()
+        ShellViewModel(saved).receivePush(paris, "alice") { CompletableDeferred<String?>().await() }
+        scheduler.advanceUntilIdle()
+        val restored = ShellViewModel(saved)
+        restored.resumePushChecks { "alice".takeIf { _ -> it == "alice" } }
+        scheduler.advanceUntilIdle()
+        restored.claim("alice")
+        restored.takePending()
+        assertEquals(paris, restored.state.value.stack.lastOrNull())
+        restored.resumePushChecks { error("a restored check ran twice") }
+        scheduler.advanceUntilIdle()
+    }
+
+    @Test
+    fun aRestoredCheckIsDroppedAtSignOut() {
+        val saved = SavedStateHandle()
+        ShellViewModel(saved).receivePush(paris, "alice") { CompletableDeferred<String?>().await() }
+        scheduler.advanceUntilIdle()
+        val restored = ShellViewModel(saved)
+        restored.signedOut()
+        restored.resumePushChecks { error("a check survived sign-out") }
+        scheduler.advanceUntilIdle()
+        assertNull(restored.pending.value)
+    }
+
+    @Test
     fun aRepeatedTapForTheSameRouteIsANewPendingValue() {
         val shell = ShellViewModel(SavedStateHandle())
         shell.receive(paris)

@@ -13,6 +13,17 @@ import kotlinx.coroutines.launch
 
 data class Pending(val link: AppLink, val order: Int)
 
+private data class PushCheck(val order: Int, val sentTo: String, val route: String) {
+    fun encoded() = "$order\t$sentTo\t$route"
+
+    companion object {
+        fun decode(text: String): PushCheck? {
+            val parts = text.split('\t', limit = 3)
+            return parts.takeIf { it.size == 3 }?.let { (order, sentTo, route) -> order.toIntOrNull()?.let { PushCheck(it, sentTo, route) } }
+        }
+    }
+}
+
 class ShellViewModel(private val saved: SavedStateHandle) : ViewModel() {
     private val _state = MutableStateFlow(ShellState.restore(saved[TAB], saved[ROUTES]))
     private val _arrival = MutableStateFlow(saved.get<Int>(ARRIVAL) ?: 0)
@@ -20,7 +31,9 @@ class ShellViewModel(private val saved: SavedStateHandle) : ViewModel() {
     private var push = restore(PUSH, PUSH_ORDER)
     private var pushAccount = saved.get<String>(PUSH_ACCOUNT)
     private var written = maxOf(link?.order ?: 0, push?.order ?: 0)
-    private var received = written
+    private val checks = saved.get<ArrayList<String>>(CHECKS).orEmpty().mapNotNull(PushCheck::decode).toMutableList()
+    private var unresumed = checks.toList()
+    private var received = maxOf(written, checks.maxOfOrNull { it.order } ?: 0)
     private var session = 0
     private val _pending = MutableStateFlow(newest())
 
@@ -37,16 +50,35 @@ class ShellViewModel(private val saved: SavedStateHandle) : ViewModel() {
 
     fun receivePush(next: AppLink, sentTo: String?, accountSentTo: suspend (String) -> String?) {
         if (sentTo == null || next.path == listOf("sign-in")) return
-        val order = ++received
+        val check = PushCheck(++received, sentTo, next.route)
+        checks += check
+        saveChecks()
+        run(check, accountSentTo)
+    }
+
+    fun resumePushChecks(accountSentTo: suspend (String) -> String?) {
+        val restored = unresumed
+        unresumed = emptyList()
+        restored.forEach { run(it, accountSentTo) }
+    }
+
+    private fun run(check: PushCheck, accountSentTo: suspend (String) -> String?) {
         val since = session
         viewModelScope.launch {
-            val account = accountSentTo(sentTo) ?: return@launch
-            if (since != session || order < written) return@launch
-            push = Pending(next, order)
+            val account = accountSentTo(check.sentTo)
+            checks -= check
+            saveChecks()
+            val next = AppLink.parse(check.route)
+            if (account == null || next == null || since != session || check.order < written) return@launch
+            push = Pending(next, check.order)
             pushAccount = account
-            written = order
+            written = check.order
             publish()
         }
+    }
+
+    private fun saveChecks() {
+        saved[CHECKS] = ArrayList(checks.map { it.encoded() })
     }
 
     fun claim(account: String) {
@@ -58,6 +90,9 @@ class ShellViewModel(private val saved: SavedStateHandle) : ViewModel() {
 
     fun signedOut() {
         session += 1
+        checks.clear()
+        unresumed = emptyList()
+        saveChecks()
         saved.remove<String>(OWNER)
         dropPush()
         update(ShellState())
@@ -124,5 +159,6 @@ class ShellViewModel(private val saved: SavedStateHandle) : ViewModel() {
         const val PUSH_ACCOUNT = "shell.pending.account"
         const val ARRIVAL = "shell.arrival"
         const val OWNER = "shell.owner"
+        const val CHECKS = "shell.push-checks"
     }
 }

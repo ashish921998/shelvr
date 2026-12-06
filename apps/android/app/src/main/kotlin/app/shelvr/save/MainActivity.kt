@@ -22,6 +22,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        shell.resumePushChecks(push::accountSentTo)
         if (savedInstanceState == null) consume(intent)
         NotificationPermission.askWhenSignedIn(this)
         setContent {

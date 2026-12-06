@@ -287,14 +287,20 @@ private fun visitedMarker() = com.google.android.gms.maps.model.BitmapDescriptor
     .defaultMarker(com.google.android.gms.maps.model.BitmapDescriptorFactory.HUE_ORANGE)
 
 @Composable
-fun CitiesScreen(navigator: CityNavigator, trip: Boolean = false, goOut: Boolean = false) {
+fun CitiesScreen(navigator: CityNavigator, pick: CityRoute.Pick, listId: String?) {
     val backend = rememberCityBackend()
     var attempt by remember { mutableIntStateOf(0) }
-    val cities by backend.collect<List<CityRow>>(CityCalls.cities(), attempt)
-    val title = when {
-        trip -> R.string.plan_trip
-        goOut -> R.string.plan_go_out
-        else -> R.string.city_cities
+    val cities by if (listId != null) {
+        val list by backend.collect<SharedListCities?>(CityCalls.goOutList(listId), listId to attempt)
+        remember(list) { mutableStateOf(list.map { shared -> shared?.cities.orEmpty().map { CityRow(it, count = 0.0) } }) }
+    } else {
+        backend.collect<List<CityRow>>(CityCalls.cities(), attempt)
+    }
+    val planning = pick != CityRoute.Pick.CITY
+    val title = when (pick) {
+        CityRoute.Pick.TRIP -> R.string.plan_trip
+        CityRoute.Pick.GO_OUT -> R.string.plan_go_out
+        CityRoute.Pick.CITY -> R.string.city_cities
     }
     CityScaffold(stringResource(title), navigator.back) { padding ->
         when (val loaded = cities) {
@@ -304,24 +310,28 @@ fun CitiesScreen(navigator: CityNavigator, trip: Boolean = false, goOut: Boolean
                 Modifier.fillMaxSize().testTag("cities"),
                 contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding()),
             ) {
-                val rows = if (trip || goOut) loaded.value.filter { it.placeCount != 0.0 } else loaded.value
+                val rows = if (planning && listId == null) loaded.value.filter { it.placeCount != 0.0 } else loaded.value
                 if (rows.isEmpty()) {
-                    item { EmptyState(Icons.Filled.LocationOn, stringResource(R.string.plan_empty_title), if (trip || goOut) stringResource(R.string.plan_needs_places) else null) }
+                    item { EmptyState(Icons.Filled.LocationOn, stringResource(R.string.plan_empty_title), if (planning) stringResource(R.string.plan_needs_places) else null) }
                 }
                 items(rows, key = { it.city }) { row ->
                     ListItem(
                         supportingContent = {
-                            val places = (row.placeCount ?: row.count).toInt()
-                            val visited = row.visitedCount?.toInt() ?: 0
-                            Text(pluralStringResource(R.plurals.city_places_visited, places, visited, places))
+                            if (listId == null) {
+                                val places = (row.placeCount ?: row.count).toInt()
+                                val visited = row.visitedCount?.toInt() ?: 0
+                                Text(pluralStringResource(R.plurals.city_places_visited, places, visited, places))
+                            }
                         },
                         leadingContent = { Icon(Icons.Filled.LocationOn, null, tint = MaterialTheme.colorScheme.primary) },
                         modifier = Modifier.clickable {
-                            when {
-                                trip -> navigator.open(CityRoute.NewTrip(row.city))
-                                goOut -> navigator.open(CityRoute.GoOut(row.city))
-                                else -> navigator.open(CityRoute.City(row.city))
-                            }
+                            navigator.open(
+                                when (pick) {
+                                    CityRoute.Pick.TRIP -> CityRoute.NewTrip(row.city, listId)
+                                    CityRoute.Pick.GO_OUT -> listId?.let { CityRoute.DatePlan(row.city, it) } ?: CityRoute.GoOut(row.city)
+                                    CityRoute.Pick.CITY -> CityRoute.City(row.city)
+                                },
+                            )
                         },
                     ) { Text(row.city) }
                 }
@@ -329,6 +339,9 @@ fun CitiesScreen(navigator: CityNavigator, trip: Boolean = false, goOut: Boolean
         }
     }
 }
+
+@kotlinx.serialization.Serializable
+private data class SharedListCities(val cities: List<String> = emptyList())
 
 @kotlinx.serialization.Serializable
 data class CityRow(val city: String, val count: Double, val placeCount: Double? = null, val visitedCount: Double? = null)
