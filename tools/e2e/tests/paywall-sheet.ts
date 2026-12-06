@@ -39,8 +39,18 @@ const METRO_LOG = new URL("../.e2e/metro.log", import.meta.url);
 
 const REVENUECAT_FAILED = /\[RevenueCat\].*API request failed/;
 
+const REVENUECAT_REQUEST_MS = 60_000;
+
 function metroLogSize(): number {
   return existsSync(METRO_LOG) ? statSync(METRO_LOG).size : 0;
+}
+
+async function revenueCatFailsWithin(offset: number): Promise<boolean> {
+  const deadline = Date.now() + REVENUECAT_REQUEST_MS;
+  while (!revenueCatFailedSince(offset) && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+  return revenueCatFailedSince(offset);
 }
 
 function revenueCatFailedSince(offset: number): boolean {
@@ -79,10 +89,11 @@ async function waitForPaywall(
     throw outage("the paywall never loaded", error) ?? error;
   });
   if (!(await title.isVisible())) {
-    throw (
-      outage("onboarding went on to sign-in without the paywall") ??
-      new Error("Sign-in showed where the paywall was expected")
-    );
+    throw (await revenueCatFailsWithin(logStart))
+      ? new Error(
+          `${STORE_DOWN}: onboarding went on to sign-in without the paywall`,
+        )
+      : new Error("Sign-in showed where the paywall was expected");
   }
   await expect(screen.getByRole("button", "Continue").last()).toBeVisible();
   return prompted;
