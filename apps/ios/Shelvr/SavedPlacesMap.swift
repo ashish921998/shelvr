@@ -5,6 +5,7 @@ import SwiftUI
 
 struct SavedPlacesMap: View {
   let open: (String) -> Void
+  let plan: (AppLink) -> Void
   @Binding var cityInView: String?
   var barHeight: CGFloat = 0
   let searchFocusChanged: (Bool) -> Void
@@ -25,6 +26,7 @@ struct SavedPlacesMap: View {
   @State private var location = MapLocation()
   @State private var selectedLabelID: String?
   @State private var pinSheet: PinSheet?
+  @State private var planning = false
   @State private var errors = Set<String>()
   @State private var retry = 0
   @State private var viewport: MapViewport?
@@ -280,12 +282,25 @@ struct SavedPlacesMap: View {
           discoverRequest = AreaRequest(area: discoverRequest.area)
         }
       }
+      if cityInView != nil {
+        Button { planning = true } label: { Label(copy("plan.make"), systemImage: "sparkles").bold() }
+          .inkButton(palette)
+          .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
+      }
       Spacer()
       roundButton("location", label: copy("map.showMyLocation"), palette: palette) { location.locate() }
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { locateFrame = $0 }
     }
     .padding(.horizontal, 20)
     .frame(maxWidth: .infinity)
+    .sheet(isPresented: $planning) {
+      if let city = cityInView {
+        PlanWhenView(city: city, listID: nil, from: "map") { next in
+          planning = false
+          plan(next)
+        }
+      }
+    }
   }
 
   @ViewBuilder
