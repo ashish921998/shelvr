@@ -29,7 +29,10 @@ data class SignInResponse(
     val tokens: AuthTokens? = null,
     val redirect: String? = null,
     val verifier: String? = null,
-)
+) {
+    override fun toString(): String =
+        "SignInResponse(tokens=$tokens, redirect=${redirect?.let { "redacted" }}, verifier=${verifier?.let { "redacted" }})"
+}
 
 interface AuthTransport {
     suspend fun signIn(request: SignInRequest): SignInResponse
@@ -48,7 +51,8 @@ class ConvexHttpAuthTransport(deployment: URI) : AuthTransport {
 
     override suspend fun signIn(request: SignInRequest): SignInResponse {
         val value = call("auth:signIn", json.encodeToJsonElement(request)) ?: throw ConvexCallException.Server("empty reply")
-        return json.decodeFromJsonElement(SignInResponse.serializer(), value)
+        return runCatching { json.decodeFromJsonElement(SignInResponse.serializer(), value) }
+            .getOrElse { throw ConvexCallException.BadResponse(200) }
     }
 
     override suspend fun signOut(token: String) {

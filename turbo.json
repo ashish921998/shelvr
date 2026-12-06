@@ -16,6 +16,9 @@
     "typecheck": {},
     "clean": {
       "cache": false
+    },
+    "native-app#typecheck": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/backend/convex/**"]
     }
   }
 }

@@ -56,6 +56,18 @@ class OAuthFlowTest {
     }
 
     @Test
+    fun aVerifierThatCannotBeDeletedIsNotExchanged() = runTest {
+        val transport = FakeTransport(startReply(), respond(tokens("a")))
+        val (session, flow) = flow(transport)
+        flow.start("google")
+        pending.canWrite = false
+        val outcome = flow.complete("$redirect?code=code-1") { session.signIn(it) }
+        assertTrue(outcome is OAuthOutcome.Failed)
+        assertEquals(1, transport.requests.size)
+        assertFalse(session.isSignedIn)
+    }
+
+    @Test
     fun aCallbackWithNoPendingVerifierIsIgnored() = runTest {
         val transport = FakeTransport()
         val (session, flow) = flow(transport)

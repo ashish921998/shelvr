@@ -16,7 +16,7 @@ struct PhotoSaveView: View {
   var body: some View {
     let title = copy("item.photo")
     let icon = selection == nil ? "photo" : "checkmark.circle"
-    Form {
+    PaletteForm {
       PhotosPicker(selection: $selection, matching: .images) {
         Label(title, systemImage: icon)
       }

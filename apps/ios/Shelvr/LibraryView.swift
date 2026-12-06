@@ -28,7 +28,7 @@ struct LibraryView: View {
   }
 
   var body: some View {
-    List { libraryRows }
+    PaletteList { libraryRows }
     .scrollContentBackground(.hidden)
     .background(palette.background.ignoresSafeArea())
     .background {
@@ -58,7 +58,6 @@ struct LibraryView: View {
           ForEach(saves) { save in
             let link = AppLink.item(save.id, from: "home")
             NavigationLink(value: link) { LibrarySaveRow(save: save) }
-              .listRowBackground(palette.frame)
           }
         }
       }

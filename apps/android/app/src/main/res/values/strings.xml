@@ -16,6 +16,7 @@
     <string name="live_query_signed_in">Signed in as this account</string>
     <string name="live_query_unauthenticated">The server sees no signed-in account</string>
     <string name="live_query_other_account">The server sees a different account</string>
+    <string name="live_query_subscription_label">Subscription</string>
     <string name="connection_label">Connection</string>
     <string name="connection_connected">Connected</string>
     <string name="connection_connecting">Connecting</string>

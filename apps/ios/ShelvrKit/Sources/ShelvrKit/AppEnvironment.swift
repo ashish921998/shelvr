@@ -47,4 +47,16 @@ public struct AppEnvironment: Sendable, Equatable {
   public var oauthRedirect: URL {
     URL(string: "\(urlScheme)://auth/callback")!
   }
+
+  public static let current: AppEnvironment = {
+    do {
+      return try AppEnvironment(infoDictionary: Bundle.main.infoDictionary ?? [:])
+    } catch {
+      fatalError("Shelvr build configuration is invalid: \(error)")
+    }
+  }()
+}
+
+extension AppEnvironment {
+  @MainActor public static let sharedBackend = Backend(environment: .current)
 }

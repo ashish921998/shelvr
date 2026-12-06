@@ -11,6 +11,17 @@ SIGNED_IN="Signed in as this account"
 BACKEND_HOST=${BACKEND_HOST:-amicable-antelope-639.convex.cloud}
 mkdir -p "$OUT"
 
+refuse() { echo "emulator-checks: $*" >&2; exit 2; }
+[[ ${ANDROID_SERIAL:-} == emulator-* ]] ||
+  refuse "set ANDROID_SERIAL to a disposable emulator (adb devices lists it as emulator-NNNN). The checks install over $PKG and clear its data, and the Expo preview build uses the same package."
+export ANDROID_SERIAL
+qemu=$(adb shell 'getprop ro.kernel.qemu; getprop ro.boot.qemu' 2>/dev/null | tr -d '\r' || true)
+[[ $qemu == *1* ]] || refuse "$ANDROID_SERIAL is not a running emulator"
+packages=$(adb shell pm list packages "$PKG" 2>&1) || refuse "could not list the packages on $ANDROID_SERIAL: $packages"
+if grep -qx "package:$PKG" <<<"${packages//$'\r'/}" && [[ ${REPLACE_INSTALL:-} != 1 ]]; then
+  refuse "$PKG is already installed on $ANDROID_SERIAL. Set REPLACE_INSTALL=1 to replace it and erase its data."
+fi
+
 log() { printf '[%s] %s\n' "$(date -u +%H:%M:%S)" "$*" | tee -a "$OUT/checks.log"; }
 
 ui() {
@@ -136,7 +147,10 @@ open_push() { adb shell "am start -W -n $PKG/$ACTIVITY --es url '$1'" >/dev/null
 
 expect_route() { wait_for destination_route "$1" "${2:-30}"; }
 
-airplane() { adb shell cmd connectivity airplane-mode "$1"; log "airplane mode $1"; }
+AIRPLANE=disable
+airplane() { adb shell cmd connectivity airplane-mode "$1"; AIRPLANE=$1; log "airplane mode $1"; }
+restore_network() { [[ $AIRPLANE == disable ]] || adb shell cmd connectivity airplane-mode disable >/dev/null 2>&1 || true; }
+trap restore_network EXIT
 
 same_account() {
   local account
@@ -144,14 +158,31 @@ same_account() {
   [[ $account == "$ACCOUNT" ]] || fail "account changed from $ACCOUNT to ${account:-nothing} $1" failure-account
 }
 
+wait_for_subscription_after() {
+  local after=$1 seconds=${2:-90} subscription="" live="" deadline
+  deadline=$((SECONDS + seconds))
+  while ((SECONDS < deadline)); do
+    dismiss_system_dialog
+    subscription=$(text live_query_subscription)
+    live=$(text live_query)
+    if [[ $subscription =~ ^[0-9]+$ ]] && ((subscription > after)) && [[ $live == "$SIGNED_IN" ]]; then
+      log "subscription $subscription reads '$live'"
+      return 0
+    fi
+    sleep 2
+  done
+  fail "no subscription after $after read '$SIGNED_IN' within ${seconds}s (subscription '${subscription:-absent}', live query '${live:-absent}')" failure-new-subscription
+}
+
 fresh_subscription() {
-  local before
+  local before after
   before=$(pid)
+  after=$1
   adb shell input keyevent KEYCODE_HOME
   sleep 8
   launch
   [[ $(pid) == "$before" ]] || fail "process $before was replaced by $(pid) while in the background" failure-background
-  wait_for live_query "$SIGNED_IN" 90
+  wait_for_subscription_after "$after" 90
   same_account "in a new subscription"
 }
 
@@ -162,17 +193,18 @@ check_logs() {
   if grep -q "ANR in $PKG" "$OUT/logcat.txt"; then fail "the app stopped responding during the run" failure-anr; fi
   python3 - "$OUT/logcat.txt" "$OUT/strictmode.txt" <<'EOF'
 import re, sys
-blocks, current = [], None
+blocks, current = [], {}
 for line in open(sys.argv[1], errors="replace"):
     if not re.search(r"\bD StrictMode:", line):
-        current = None
         continue
+    thread = re.match(r"\S+\s+\S+\s+(\d+)\s+(\d+)\s", line)
+    key = thread.groups() if thread else None
     body = line.split("StrictMode:", 1)[1].rstrip()
     if "StrictMode policy violation" in body:
-        current = [body]
-        blocks.append(current)
-    elif current is not None:
-        current.append(body)
+        current[key] = [body]
+        blocks.append(current[key])
+    elif key in current:
+        current[key].append(body)
 ours = [b for b in blocks if any("app.shelvr." in l for l in b)]
 jna = [b for b in ours if any("com.sun.jna." in l for l in b) and any("ShelvrApplication.onCreate" in l for l in b)]
 rest = [b for b in ours if b not in jna]
@@ -217,6 +249,7 @@ tap open_profile
 wait_for live_query "$SIGNED_IN" 90
 wait_for connection "Connected" 60
 ACCOUNT=$(text account_id)
+[[ -n $ACCOUNT ]] || fail "no account_id text after sign-in" failure-account-id
 log "signed in as $ACCOUNT"
 shot 02-signed-in-profile
 
@@ -229,14 +262,15 @@ log "new process $(pid) reads the subscription as $ACCOUNT"
 shot 03-after-process-death
 
 log "4. reconnect after ${OFFLINE_SECONDS}s offline"
+BEFORE_OUTAGE=$(text live_query_subscription)
+[[ $BEFORE_OUTAGE =~ ^[0-9]+$ ]] || fail "no subscription number before the outage" failure-subscription
 airplane enable
 wait_for connection "Connecting" 120
 shot 04-offline
 sleep "$OFFLINE_SECONDS"
 airplane disable
 wait_for connection "Connected" 180
-wait_for live_query "$SIGNED_IN" 120
-fresh_subscription
+fresh_subscription "$BEFORE_OUTAGE"
 log "a new subscription after ${OFFLINE_SECONDS}s offline reads $ACCOUNT"
 shot 05-after-reconnect
 
