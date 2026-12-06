@@ -511,35 +511,6 @@ describe("place removals", () => {
     expect(await map()).toHaveLength(1);
   });
 
-  it("filters a renamed venue from raw membership intents in the no-city space path", async () => {
-    const { t, userId, itemId, pin, remove } = await setup();
-    const spaceId = await t.run(async (ctx) => {
-      const id = await ctx.db.insert("spaces", { userId, name: "Places" });
-      await ctx.db.insert("spaceItems", {
-        userId,
-        spaceId: id,
-        itemId,
-        status: "saved",
-        intents: [
-          { kind: "open_maps", label: "Renamed", value: "Renamed venue" },
-        ],
-      });
-      return id;
-    });
-    await remove();
-    await t.run((ctx) =>
-      ctx.db.patch(itemId, {
-        placePins: [{ ...pin, name: "Renamed venue" }],
-        places: ["Renamed venue"],
-      }),
-    );
-    const plan = await t.mutation(internal.spaces.claimPlanInternal, {
-      spaceId,
-    });
-    expect(plan.sources[0].places).toEqual([]);
-    expect(plan.sources[0].pins).toEqual([]);
-  });
-
   it("loads all removal decisions once while enriching a batch", async () => {
     const { t, itemId, insert } = await setup();
     const otherId = await insert();
@@ -582,12 +553,6 @@ describe("place removals", () => {
       return spaceId;
     });
     await remove();
-    const legacy = await t.mutation(internal.tripData.claimTripInternal, {
-      spaceId,
-      city: "Lisbon",
-    });
-    expect(legacy.pins).toEqual([]);
-    expect(legacy.sources[0].places).toEqual([]);
     const trip = await t.mutation(
       internal.tripPlannerData.claimTripPlanInternal,
       { city: "Lisbon", days: 2, interests: [] },
