@@ -272,6 +272,13 @@ class PushRegistrarTest {
     }
 
     @Test
+    fun aTappedPushOpensOnlyForTheSessionItWasSentTo() {
+        assertTrue(registrar.sentToSession(alice, registrationOf(alice)))
+        assertFalse(registrar.sentToSession(bob, registrationOf(alice)))
+        assertFalse(registrar.sentToSession(null, registrationOf(alice)))
+    }
+
+    @Test
     fun aFailedExpoExchangeBacksOffAndRegistersOnceItRecovers() = runTest {
         http.offline = true
         val sync = async { registrar.sync { alice } }

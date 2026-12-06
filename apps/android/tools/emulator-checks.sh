@@ -143,7 +143,10 @@ launch() { adb shell am start -W -n "$PKG/$ACTIVITY" >/dev/null; }
 
 open_link() { adb shell "am start -W -a android.intent.action.VIEW -p $PKG -d '$1'" >/dev/null; log "opened $1"; }
 
-open_push() { adb shell "am start -W -n $PKG/$ACTIVITY --es url '$1'" >/dev/null; log "opened a push for $1"; }
+open_push() {
+  adb shell "am start -W -n $PKG/$ACTIVITY --es url '$1'${2:+ --es registrationId '$2'}" >/dev/null
+  log "opened a push for $1${2:+ sent to $2}"
+}
 
 expect_route() { wait_for destination_route "$1" "${2:-30}"; }
 
@@ -315,6 +318,12 @@ log "a stray OAuth callback leaves the open screen in place"
 open_push "/city/Lisbon"
 wait_for city_title "Lisbon" 30
 shot 11-push-city
+open_link "shelvr-preview://"
+wait_for map_tab
+open_push "/city/Paris" "another-session"
+sleep 5
+[[ -z $(find_node city_title present) ]] || fail "a push sent to another session opened its screen" failure-push-account
+log "a push sent to another session opens nothing"
 open_push "/digest/d1"
 wait_for library_tab
 tap add_spots

@@ -19,11 +19,12 @@ class ShellViewModel(private val saved: SavedStateHandle) : ViewModel() {
     val pending: StateFlow<AppLink?> = _pending.asStateFlow()
     val arrival: StateFlow<Int> = _arrival.asStateFlow()
 
-    fun receive(link: AppLink, push: Boolean = false) {
+    fun receive(link: AppLink, push: Boolean = false, sentTo: String? = null) {
         if (link.path == listOf("sign-in") || (push && signedOut)) return
         _pending.value = link
         saved[PENDING] = link.route
         saved[PENDING_PUSH] = push
+        saved[PENDING_SENT_TO] = sentTo
     }
 
     fun claim(account: String) {
@@ -40,9 +41,12 @@ class ShellViewModel(private val saved: SavedStateHandle) : ViewModel() {
         update(ShellState())
     }
 
-    fun takePending() {
+    suspend fun takePending(sentToThisSession: suspend (String) -> Boolean) {
         val link = _pending.value ?: return
+        val sentTo = saved.get<String>(PENDING_SENT_TO)
+        val accepted = sentTo == null || sentToThisSession(sentTo)
         clearPending()
+        if (!accepted) return
         _arrival.value += 1
         saved[ARRIVAL] = _arrival.value
         update(_state.value.navigate(link))
@@ -52,6 +56,7 @@ class ShellViewModel(private val saved: SavedStateHandle) : ViewModel() {
         _pending.value = null
         saved.remove<String>(PENDING)
         saved.remove<Boolean>(PENDING_PUSH)
+        saved.remove<String>(PENDING_SENT_TO)
     }
 
     fun open(route: String) {
@@ -77,6 +82,7 @@ class ShellViewModel(private val saved: SavedStateHandle) : ViewModel() {
         const val ROUTES = "shell.routes"
         const val PENDING = "shell.pending"
         const val PENDING_PUSH = "shell.pending.push"
+        const val PENDING_SENT_TO = "shell.pending.sent-to"
         const val ARRIVAL = "shell.arrival"
         const val OWNER = "shell.owner"
     }

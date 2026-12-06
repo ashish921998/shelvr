@@ -319,7 +319,7 @@ fun CitiesScreen(navigator: CityNavigator, trip: Boolean = false, goOut: Boolean
                         modifier = Modifier.clickable {
                             when {
                                 trip -> navigator.open(CityRoute.NewTrip(row.city))
-                                goOut -> navigator.swap(CityRoute.GoOut(row.city))
+                                goOut -> navigator.open(CityRoute.GoOut(row.city))
                                 else -> navigator.open(CityRoute.City(row.city))
                             }
                         },

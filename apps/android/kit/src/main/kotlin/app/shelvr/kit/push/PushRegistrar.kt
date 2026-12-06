@@ -39,6 +39,9 @@ class PushRegistrar(
 
     fun blockedFor(generation: String): Boolean = synchronized(delivery) { blocked == generation }
 
+    fun sentToSession(bearer: String?, registration: String): Boolean =
+        bearer?.let { runCatching { PushTokenStore.registrationId(it, installation().secret) }.getOrNull() } == registration
+
     fun permitsPresentation(fcmToken: String, bearer: String?, sentTo: String?): Boolean {
         val generation = bearer?.let { runCatching { PushTokenStore.registrationId(it, installation().secret) }.getOrNull() }
             ?: return false

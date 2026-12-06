@@ -25,7 +25,7 @@ class MainActivity : ComponentActivity() {
         NotificationPermission.askWhenSignedIn(this)
         setContent {
             ShelvrTheme {
-                ShelvrRoot(session, shell, openBrowser = ::openBrowser)
+                ShelvrRoot(session, shell, openBrowser = ::openBrowser, sentToThisSession = (application as ShelvrApplication).push::sentToThisSession)
             }
         }
     }
@@ -45,7 +45,7 @@ class MainActivity : ComponentActivity() {
         val link = intent.takeIf { it.action == Intent.ACTION_VIEW }?.dataString
         val handled = when {
             link != null -> session.handleLink(link) || AppLink.parse(link)?.also(shell::receive) != null
-            else -> pushOpen(intent)?.also { shell.receive(it.link, push = true) } != null
+            else -> pushOpen(intent)?.also { shell.receive(it.link, push = true, sentTo = it.registrationId) } != null
         }
         if (handled) setIntent(Intent(this, MainActivity::class.java))
     }
