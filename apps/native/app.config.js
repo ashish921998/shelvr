@@ -179,8 +179,6 @@ module.exports = ({ config }) => ({
     "./plugins/with-google-services",
     "./plugins/with-android-share-new-intent",
     "./plugins/with-android-accent",
-    // Xcode mods run in reverse registration order; attach strings after Widgets creates its target.
-    "./plugins/with-widget-localization",
     ["expo-localization", { supportedLocales, supportsRTL }],
     // Keep the static plugins from app.json — an inline array here would
     // silently replace them (expo-font, expo-router, expo-sharing, …).
@@ -202,21 +200,6 @@ module.exports = ({ config }) => ({
       "expo-dev-client",
       {
         addGeneratedScheme: isDevelopment,
-      },
-    ],
-    [
-      "expo-widgets",
-      {
-        groupIdentifier: `group.${bundleId}`,
-        widgets: [
-          {
-            name: "RecentSaves",
-            displayName: "Recent Saves",
-            description: "Your latest saves, at a glance.",
-            supportedFamilies: ["systemSmall", "systemMedium"],
-            contentMarginsDisabled: true,
-          },
-        ],
       },
     ],
     ...(uploadsSourceMaps

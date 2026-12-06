@@ -594,10 +594,6 @@
     <string name="appearance_light" formatted="false">Light</string>
     <string name="appearance_warmDark" formatted="false">Warm dark</string>
     <string name="appearance_neutralDark" formatted="false">Dark (neutral)</string>
-    <string name="widget_emptyTitle" formatted="false">Nothing saved yet</string>
-    <string name="widget_emptyBody" formatted="false">Share a reel or TikTok to Shelvr</string>
-    <string name="widget_proTitle" formatted="false">Recent saves are a Pro feature</string>
-    <string name="widget_proBody" formatted="false">Subscribe to Shelvr Pro to see your saves here</string>
     <string name="item_savedItem" formatted="false">Saved item</string>
     <string name="item_link" formatted="false">Link</string>
     <string name="item_photo" formatted="false">Photo</string>
@@ -666,8 +662,6 @@
     <string name="spaces_addedTo" formatted="false">Added to %{space}</string>
     <string name="spaces_removedFrom" formatted="false">Removed from %{space}</string>
     <string name="errors_saveFallback" formatted="false">Save failed. Please try again.</string>
-    <string name="widget_title" formatted="false">Recent Saves</string>
-    <string name="widget_description" formatted="false">Your latest saves, at a glance.</string>
     <string name="permissions_photosUsage" formatted="false">Shelvr lets you save photos and screenshots from your library into your hub, and tidy your photo library.</string>
     <string name="permissions_photosAddUsage" formatted="false">Shelvr saves images you share, like your Passport story, to your photos.</string>
     <string name="permissions_calendarUsage" formatted="false">Shelvr adds events to your calendar from things you\'ve saved.</string>

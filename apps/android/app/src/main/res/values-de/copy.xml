@@ -594,10 +594,6 @@
     <string name="appearance_light" formatted="false">Hell</string>
     <string name="appearance_warmDark" formatted="false">Warmes Dunkel</string>
     <string name="appearance_neutralDark" formatted="false">Dunkel (neutral)</string>
-    <string name="widget_emptyTitle" formatted="false">Noch nichts gespeichert</string>
-    <string name="widget_emptyBody" formatted="false">Teile ein Reel oder TikTok mit Shelvr</string>
-    <string name="widget_proTitle" formatted="false">Letzte Speicherungen sind eine Pro-Funktion</string>
-    <string name="widget_proBody" formatted="false">Abonniere Shelvr Pro, um deine gespeicherten Inhalte hier zu sehen</string>
     <string name="item_savedItem" formatted="false">Gespeicherter Inhalt</string>
     <string name="item_link" formatted="false">Link</string>
     <string name="item_photo" formatted="false">Foto</string>
@@ -666,8 +662,6 @@
     <string name="spaces_addedTo" formatted="false">Zu %{space} hinzugefügt</string>
     <string name="spaces_removedFrom" formatted="false">Aus %{space} entfernt</string>
     <string name="errors_saveFallback" formatted="false">Speichern fehlgeschlagen. Bitte versuche es erneut.</string>
-    <string name="widget_title" formatted="false">Zuletzt gespeichert</string>
-    <string name="widget_description" formatted="false">Deine neuesten Inhalte auf einen Blick.</string>
     <string name="permissions_photosUsage" formatted="false">Mit Shelvr kannst du Fotos und Bildschirmfotos aus deiner Mediathek in deiner Bibliothek speichern und deine Fotomediathek aufräumen.</string>
     <string name="permissions_photosAddUsage" formatted="false">Shelvr speichert Bilder, die du teilst, wie deine Pass-Story, in deinen Fotos.</string>
     <string name="permissions_calendarUsage" formatted="false">Shelvr fügt deinem Kalender Ereignisse aus deinen gespeicherten Inhalten hinzu.</string>

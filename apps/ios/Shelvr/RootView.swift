@@ -55,7 +55,6 @@ struct RootView: View {
       } catch { if !Task.isCancelled { Analytics.failure("analytics_identity_failed") } }
     }
     .modifier(SharedInboxReceiver())
-    .modifier(RecentWidgetSync())
     .modifier(SiriSetup())
     .onOpenURL { url in
       if GIDSignIn.sharedInstance.handle(url) { return }

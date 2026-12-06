@@ -605,10 +605,6 @@
     <string name="appearance_light" formatted="false">Claro</string>
     <string name="appearance_warmDark" formatted="false">Oscuro cálido</string>
     <string name="appearance_neutralDark" formatted="false">Oscuro (neutro)</string>
-    <string name="widget_emptyTitle" formatted="false">Aún no has guardado nada</string>
-    <string name="widget_emptyBody" formatted="false">Comparte un reel o TikTok con Shelvr</string>
-    <string name="widget_proTitle" formatted="false">Tus guardados recientes son una función Pro</string>
-    <string name="widget_proBody" formatted="false">Suscríbete a Shelvr Pro para ver aquí tus contenidos guardados</string>
     <string name="item_savedItem" formatted="false">Elemento guardado</string>
     <string name="item_link" formatted="false">Enlace</string>
     <string name="item_photo" formatted="false">Foto</string>
@@ -685,8 +681,6 @@
     <string name="spaces_addedTo" formatted="false">Agregado a %{space}</string>
     <string name="spaces_removedFrom" formatted="false">Retirado de %{space}</string>
     <string name="errors_saveFallback" formatted="false">No se ha podido guardar. Vuelve a intentarlo.</string>
-    <string name="widget_title" formatted="false">Guardados recientes</string>
-    <string name="widget_description" formatted="false">Tus últimos contenidos de un vistazo.</string>
     <string name="permissions_photosUsage" formatted="false">Shelvr permite guardar fotos y capturas de tu fototeca en tu biblioteca y ordenar tus fotos.</string>
     <string name="permissions_photosAddUsage" formatted="false">Shelvr guarda en tus fotos las imágenes que compartes, como tu historia del Pasaporte.</string>
     <string name="permissions_calendarUsage" formatted="false">Shelvr agrega eventos a tu calendario a partir de contenidos que has guardado.</string>

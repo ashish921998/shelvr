@@ -583,10 +583,6 @@
     <string name="appearance_light" formatted="false">밝게</string>
     <string name="appearance_warmDark" formatted="false">따뜻한 다크</string>
     <string name="appearance_neutralDark" formatted="false">다크 (중립)</string>
-    <string name="widget_emptyTitle" formatted="false">아직 저장한 항목이 없어요</string>
-    <string name="widget_emptyBody" formatted="false">릴스나 TikTok을 Shelvr에 공유하세요</string>
-    <string name="widget_proTitle" formatted="false">최근 저장 항목은 Pro 기능이에요</string>
-    <string name="widget_proBody" formatted="false">Shelvr Pro에 가입하면 저장한 항목을 여기서 볼 수 있어요</string>
     <string name="item_savedItem" formatted="false">저장한 항목</string>
     <string name="item_link" formatted="false">링크</string>
     <string name="item_photo" formatted="false">사진</string>
@@ -647,8 +643,6 @@
     <string name="spaces_addedTo" formatted="false">%{space}에 추가됨</string>
     <string name="spaces_removedFrom" formatted="false">%{space}에서 제거됨</string>
     <string name="errors_saveFallback" formatted="false">저장에 실패했어요. 다시 시도해 주세요.</string>
-    <string name="widget_title" formatted="false">최근 저장 항목</string>
-    <string name="widget_description" formatted="false">최근 저장한 항목을 한눈에 보세요.</string>
     <string name="permissions_photosUsage" formatted="false">Shelvr에서 라이브러리의 사진과 스크린샷을 보관함에 저장하고 사진 라이브러리를 정리할 수 있어요.</string>
     <string name="permissions_photosAddUsage" formatted="false">Shelvr는 여권 스토리처럼 공유한 이미지를 사진에 저장해요.</string>
     <string name="permissions_calendarUsage" formatted="false">Shelvr는 저장한 내용에서 일정을 추출해 캘린더에 추가해요.</string>

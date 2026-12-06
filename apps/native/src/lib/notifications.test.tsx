@@ -17,7 +17,6 @@ const mock = vi.hoisted(() => ({
   register: vi.fn(),
   otherMutation: vi.fn(),
   signOut: vi.fn(),
-  clearWidget: vi.fn(async () => true),
   revokeSiri: vi.fn(async () => {}),
   clearFirstSave: vi.fn(async () => {}),
   clearTrial: vi.fn(async () => {}),
@@ -54,9 +53,6 @@ vi.mock("@/lib/trial-reminder", () => ({
 }));
 vi.mock("@/lib/map-opening-store", () => ({
   clearMapOpening: mock.clearMap,
-}));
-vi.mock("@/lib/widget-sync", () => ({
-  clearRecentSavesWidget: mock.clearWidget,
 }));
 vi.mock("@/lib/app-intents", () => ({
   revokeSiriCapture: mock.revokeSiri,
@@ -145,22 +141,6 @@ function renderSession() {
 }
 
 describe("notification session lifecycle", () => {
-  it("reports the safe file-cleanup category from account deletion", async () => {
-    mock.clearWidget.mockRejectedValueOnce(
-      new Error("widget_thumbnail_cleanup_failed"),
-    );
-    const { result } = renderSession();
-    await waitFor(() =>
-      expect(result.current.session.isRegistered()).toBe(true),
-    );
-    await act(async () => {
-      await result.current.session.deleteAccount();
-    });
-    expect(mock.captureError).toHaveBeenCalledWith(
-      "widget_thumbnail_cleanup_failed",
-      new Error("widget_thumbnail_cleanup_failed"),
-    );
-  });
   it("revokes the Siri capture token before signing out", async () => {
     const order: string[] = [];
     mock.revokeSiri.mockImplementationOnce(async () => {
@@ -252,7 +232,7 @@ describe("notification session lifecycle", () => {
     });
     expect(mock.clearFirstSave).toHaveBeenCalledOnce();
   });
-  it("clears the widget after successful server account deletion", async () => {
+  it("signs out after successful server account deletion", async () => {
     const { result } = renderSession();
     await waitFor(() =>
       expect(result.current.session.isRegistered()).toBe(true),
@@ -260,7 +240,6 @@ describe("notification session lifecycle", () => {
     await act(async () => {
       await result.current.session.deleteAccount();
     });
-    expect(mock.clearWidget).toHaveBeenCalledOnce();
     expect(mock.signOut).toHaveBeenCalledOnce();
   });
   it("sends the same install secret on every registration", async () => {

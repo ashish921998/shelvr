@@ -187,7 +187,7 @@ Contract: remove the Expo path once the gate below opens.
 
 ## Not ported
 
-Siri and App Intents, Spotlight and the Recent Saves widget are iOS features. Passport web URLs
+Siri and App Intents and Spotlight are iOS features. Passport web URLs
 stay web-only, as in the Expo build: its App Link filters claim only `/auth/callback` and `/l/`.
 Old-build backend functions with no current caller stay on the backend and get no Kotlin screen,
 as listed in the Swift plan.
