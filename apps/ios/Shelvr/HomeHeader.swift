@@ -155,7 +155,7 @@ struct HomeHeaderTitle: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
       HStack(spacing: 4) {
-        Text(title).font(font).lineLimit(1).minimumScaleFactor(0.75)
+        Text(title).font(font).lineLimit(1).minimumScaleFactor(0.6)
         if chevron {
           Image(systemName: "chevron.down").font(.system(size: 13, weight: .bold))
             .foregroundStyle(palette.muted).accessibilityHidden(true)
