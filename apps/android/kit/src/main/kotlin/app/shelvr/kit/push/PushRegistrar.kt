@@ -1,10 +1,12 @@
 package app.shelvr.kit.push
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 interface PushDevice {
     val appId: String
@@ -110,12 +112,15 @@ class PushRegistrar(
             throw CancellationException("The account changed")
         }
         try {
-            store.registerFresh(
-                expo,
-                token,
-                generation,
-                register = { transport.registerDevice(it, current, device.locale(), device.timezone(), signedIn) },
-            )
+            withContext(NonCancellable) {
+                store.registerFresh(
+                    expo,
+                    token,
+                    generation,
+                    register = { transport.registerDevice(it, current, device.locale(), device.timezone(), signedIn) },
+                )
+                synchronized(delivery) { delivery.confirm(token, generation) }
+            }
         } catch (refused: PushOwnedByAnotherAccount) {
             val rotated = synchronized(delivery) {
                 val rotated = delivery.token != null && delivery.token != token
@@ -129,7 +134,6 @@ class PushRegistrar(
             suspendEnrollment()
             throw refused
         }
-        synchronized(delivery) { delivery.confirm(token, generation) }
         store.retireSuperseded { transport.unregisterInstallation(it, current) }
         return Outcome.REGISTERED
     }

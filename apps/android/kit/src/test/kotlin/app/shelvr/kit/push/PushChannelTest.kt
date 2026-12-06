@@ -59,6 +59,40 @@ class PushChannelTest {
     }
 
     @Test
+    fun readsTheNotificationMessageTheExpoPushServiceSends() {
+        val message = ExpoPushMessage.parse(
+            mapOf(
+                "body" to """{"url":"/digest/abc","registrationId":"REG-A"}""",
+                "experienceId" to "@shelvr/shelvr",
+            ),
+            mapOf("title" to "Your weekly shelf", "body" to "3 saves to revisit", "channelId" to "weekly-shelf", "tag" to "digest-abc"),
+        )!!
+        assertEquals("Your weekly shelf", message.title)
+        assertEquals("3 saves to revisit", message.text)
+        assertEquals(PushChannel.WEEKLY_SHELF, message.channel)
+        assertEquals("digest-abc", message.tag)
+        assertEquals("REG-A", message.registrationId)
+    }
+
+    @Test
+    fun theNotificationPartWinsOverTheDataFields() {
+        val message = ExpoPushMessage.parse(
+            mapOf("title" to "Old", "message" to "Old text", "channelId" to "plan-votes"),
+            mapOf("title" to "New", "body" to null, "channelId" to "weekly-shelf", "tag" to null),
+        )!!
+        assertEquals("New", message.title)
+        assertEquals("Old text", message.text)
+        assertEquals(PushChannel.WEEKLY_SHELF, message.channel)
+    }
+
+    @Test
+    fun androidShowsPushesWithoutAChannelOnTheFallbackChannelTheAppCreates() {
+        val manifest = source("apps/android/app/src/main/AndroidManifest.xml", "app/src/main/AndroidManifest.xml")
+        val default = quoted(manifest, """default_notification_channel_id"\s*android:value="([^"]+)""")
+        assertEquals(setOf(PushChannel.FALLBACK.id), default)
+    }
+
+    @Test
     fun anUnknownChannelFallsBackToTheExpoFallbackChannel() {
         val message = ExpoPushMessage.parse(mapOf("message" to "Hi", "channelId" to "nope", "body" to "not json"))!!
         assertEquals(PushChannel.FALLBACK, message.channel)

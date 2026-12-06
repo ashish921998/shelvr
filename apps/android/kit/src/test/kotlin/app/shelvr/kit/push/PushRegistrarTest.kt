@@ -125,6 +125,41 @@ class PushRegistrarTest {
     }
 
     @Test
+    fun aSignedOutPassInAFreshProcessRevokesWhatAnOfflineSignOutLeft() = runTest {
+        registrar.sync { alice }
+        http.unregisterFails = { true }
+        val signOut = launch { registrar.sync { null } }
+        advanceTimeBy(15_000)
+        runCurrent()
+        signOut.cancel()
+        assertEquals(1, store.read().size)
+        http.unregisterFails = { false }
+        http.calls.clear()
+        val freshProcess = PushRegistrar({ installation }, PushTokenStore(records), PushTransport(URI("https://x"), http), http, FakeDevice())
+        assertEquals(PushRegistrar.Outcome.SIGNED_OUT, freshProcess.sync { null })
+        val revoke = http.convexCalls.single()
+        assertEquals("notifications:unregisterInstallation", revoke.path)
+        assertEquals(null, revoke.bearer)
+        assertEquals(registrationOf(alice), revoke.arg("registrationId"))
+        assertTrue(store.read().isEmpty())
+    }
+
+    @Test
+    fun aRegistrationTheServerAcceptedIsKeptWhenLeavingTheAppCancelsThePass() = runTest {
+        http.registerGate = kotlinx.coroutines.CompletableDeferred()
+        val pass = launch { registrar.sync { alice } }
+        runCurrent()
+        pass.cancel()
+        http.registerGate!!.complete(Unit)
+        pass.join()
+        assertEquals(1, http.convexCalls.count { it.path == "notifications:registerDevice" })
+        assertEquals(setOf(PushDeliveryState.digest("fcm-1")), store.confirmedDigests(registrationOf(alice)))
+        assertTrue(registrar.permitsPresentation("fcm-1", alice, sentTo(alice)))
+        val coldProcess = PushRegistrar({ installation }, PushTokenStore(records), PushTransport(URI("https://x"), http), http, device)
+        assertTrue(coldProcess.permitsPresentation("fcm-1", alice, sentTo(alice)))
+    }
+
+    @Test
     fun aTokenOwnedByAnotherAccountBlocksThisSessionWithoutRetrying() = runTest {
         http.registerReply = { ownedElsewhere }
         assertEquals(PushRegistrar.Outcome.BLOCKED, registrar.sync { alice })

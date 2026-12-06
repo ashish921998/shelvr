@@ -123,16 +123,25 @@ The backend sends every push through the Expo push service, so the Kotlin app re
 - `PushTokenStore` keeps this phone's registrations. A registration ID is derived from the
   session (`sub` of the access token) and an install secret, so a new sign-in gets a new one.
   Registering a token retires every older record; signing out or switching accounts calls
-  `notifications:unregisterInstallation` for each stale record, which needs no session.
+  `notifications:unregisterInstallation` for each stale record, which needs no session. A sign-out
+  also schedules `PushTokenWorker` to retry that call with network, so an offline sign-out is
+  revoked even if Android ends the process before the app is opened again.
   A token another account owns stops retries for that session.
+- Expo sends a push with a title as an FCM notification message. While the app is in the
+  background or not running, Android shows it on the push's channel with `ic_notification`, as
+  iOS shows an alert, and the app's check below does not run; revoking the registration is what
+  stops them after a sign-out. While the app is in the foreground, Android hands the push to
+  `ShelvrMessagingService`, which reads the title and text from the notification part (falling
+  back to Expo's `title` and `message` data fields) and draws it itself.
 - `PushDeliveryState` silences pushes for a token until the server has confirmed it for the
-  current session. Expo sends Android pushes as data messages, so `ShelvrMessagingService` draws
-  each one and shows it only when `PushRegistrar.permitsPresentation` allows it: in a cold process
+  current session. `ShelvrMessagingService` shows a push it receives only when
+  `PushRegistrar.permitsPresentation` allows it: in a cold process
   that means the stored session, read the way session restore reads it (nothing while a sign-out
   is pending or its marker cannot be read), confirmed the current FCM token. A push must also
   name that session's registration in its `registrationId` data field, so one Firebase delivers
-  late, after another account took over the token, does not show. A push without the field does
-  not show either, so the backend has to send it before this build can show any push.
+  late, after another account took over the token, does not show while the app is open. A push
+  without the field does not show either, so the backend has to send it before this build shows
+  any push in the foreground.
 - The channel IDs are the Expo build's (`weekly-shelf`, `save-reminders`, `plan-votes`,
   `trial-reminder` and Expo's fallback). `PushChannelTest` fails if the backend sends to a
   channel the app does not create.

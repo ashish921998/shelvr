@@ -69,7 +69,10 @@ class PushController(
             val foreground = ProcessLifecycleOwner.get().lifecycle.currentStateFlow
                 .map { it.isAtLeast(Lifecycle.State.STARTED) }
                 .distinctUntilChanged()
-            backend.onLocalSignOut { registrar.suspendEnrollment() }
+            backend.onLocalSignOut {
+                registrar.suspendEnrollment()
+                PushTokenWorker.scheduleRevocation(context)
+            }
             scope.launch {
                 backend.state.collect { if (it == Backend.State.SignedOut && backend.state.value == it) registrar.suspendEnrollment() }
             }
@@ -99,8 +102,17 @@ class PushController(
 
     suspend fun registerInBackground(): Boolean {
         if (!configured || session.storedToken() == null) return true
+        return syncInBackground { session.validToken() }
+    }
+
+    suspend fun revokeInBackground(): Boolean {
+        if (!configured) return true
+        return syncInBackground { session.storedToken()?.let { session.validToken() } }
+    }
+
+    private suspend fun syncInBackground(bearer: suspend () -> String?): Boolean {
         val outcome = withTimeoutOrNull(BACKGROUND_BUDGET_MILLIS) {
-            withContext(Dispatchers.IO) { registrar.sync { session.validToken() } }
+            withContext(Dispatchers.IO) { registrar.sync(bearer) }
         }
         return outcome != null && outcome != PushRegistrar.Outcome.SUPERSEDED
     }

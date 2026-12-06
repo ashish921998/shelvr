@@ -18,7 +18,10 @@ class ShelvrMessagingService : FirebaseMessagingService() {
     }
 
     override fun onMessageReceived(remote: RemoteMessage) {
-        val message = ExpoPushMessage.parse(remote.data) ?: return
+        val notification = remote.notification?.let {
+            mapOf("title" to it.title, "body" to it.body, "channelId" to it.channelId, "tag" to it.tag)
+        }.orEmpty()
+        val message = ExpoPushMessage.parse(remote.data, notification) ?: return
         val token = runCatching {
             Tasks.await(FirebaseMessaging.getInstance().token, TOKEN_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         }.getOrNull() ?: return

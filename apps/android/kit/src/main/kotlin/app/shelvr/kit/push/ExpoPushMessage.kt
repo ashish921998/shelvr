@@ -32,15 +32,17 @@ class ExpoPushMessage(
     val registrationId: String? get() = data["registrationId"]
 
     companion object {
-        fun parse(fields: Map<String, String>): ExpoPushMessage? {
-            val title = fields["title"]?.takeIf { it.isNotEmpty() }
-            val text = fields["message"]?.takeIf { it.isNotEmpty() }
+        fun parse(fields: Map<String, String>, shown: Map<String, String?> = emptyMap()): ExpoPushMessage? {
+            fun field(name: String, dataName: String = name) =
+                shown[name]?.takeIf { it.isNotEmpty() } ?: fields[dataName]?.takeIf { it.isNotEmpty() }
+            val title = field("title")
+            val text = field("body", dataName = "message")
             if (title == null && text == null) return null
             val body = fields["body"]?.let { runCatching { Json.parseToJsonElement(it) as? JsonObject }.getOrNull() }
             val data = body.orEmpty().mapNotNull { (key, value) ->
                 (value as? JsonPrimitive)?.takeIf { it.isString }?.let { key to it.content }
             }.toMap()
-            return ExpoPushMessage(title, text, PushChannel.of(fields["channelId"]), fields["tag"], data)
+            return ExpoPushMessage(title, text, PushChannel.of(field("channelId")), field("tag"), data)
         }
     }
 }
