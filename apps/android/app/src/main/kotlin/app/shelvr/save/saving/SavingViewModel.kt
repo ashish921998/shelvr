@@ -53,6 +53,7 @@ class SavingViewModel(application: Application, private val saved: SavedStateHan
     private var lastOwner: String? = null
     private var ownerSession = 0
     private var drainAgain = false
+    private var missedShare = false
 
     val failure: StateFlow<ShareInboxProcessor.Failure?> = _failure.asStateFlow()
     val savedShares: SharedFlow<Int> = _savedShares
@@ -74,7 +75,12 @@ class SavingViewModel(application: Application, private val saved: SavedStateHan
                 drain()
             }
         }
-        viewModelScope.launch { ShareInboxStore.published.collect { drain() } }
+        viewModelScope.launch {
+            ShareInboxStore.published.collect {
+                missedShare = true
+                drain()
+            }
+        }
     }
 
     fun foregroundChanged(active: Boolean) {
@@ -89,6 +95,7 @@ class SavingViewModel(application: Application, private val saved: SavedStateHan
 
     fun dismiss() {
         _failure.value = null
+        if (missedShare) drain()
     }
 
     fun discard(share: PendingShare) {
@@ -123,6 +130,7 @@ class SavingViewModel(application: Application, private val saved: SavedStateHan
             do {
                 drainAgain = false
                 val owner = signedInUser ?: break
+                missedShare = false
                 val result = drainOnce(owner)
                 if (signedInUser == owner) _failure.value = result
             } while (drainAgain && foreground && _failure.value == null)
