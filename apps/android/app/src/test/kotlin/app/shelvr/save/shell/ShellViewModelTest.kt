@@ -125,10 +125,7 @@ class ShellViewModelTest {
                 }
                 Step.PUSH_ALICE -> push("alice")
                 Step.PUSH_BOB -> push("bob")
-                Step.PUSH_UNTAGGED -> {
-                    ++arrivals
-                    shell.receivePush(route(), null) { error("an untagged push was checked") }
-                }
+                Step.PUSH_UNTAGGED -> shell.receivePush(route(), null) { error("an untagged push was checked") }
                 Step.CONNECT -> if (token == null) signOut() else screen = token
                 Step.SIGN_OUT -> {
                     token = null
