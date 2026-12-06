@@ -783,7 +783,8 @@ function speechWants(
       sanitizeRecipe(result.recipe) === undefined,
     places:
       (result.placesVideo === true ||
-        (read.page.incomplete === true && !read.page.content)) &&
+        (read.page.incomplete === true && !read.page.content) ||
+        read.page.speechOnly === true) &&
       item.placesHeard !== true,
   };
 }
@@ -912,12 +913,14 @@ async function readSpeech(
     read.status === "ok" ? (read.page.postUrl ?? item.url) : undefined;
   if (
     (!wants.recipe && !wants.places) ||
-    token === undefined ||
     site === undefined ||
     !url ||
     read.status !== "ok"
   ) {
     return { spoken: {}, failed: false };
+  }
+  if (token === undefined) {
+    return { spoken: {}, failed: item.stepFailed === true };
   }
   let failed = false;
   const log = (event: SpeechEvent, outcome: string) => {
