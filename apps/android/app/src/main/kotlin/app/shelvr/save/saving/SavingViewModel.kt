@@ -51,6 +51,7 @@ class SavingViewModel(application: Application, private val saved: SavedStateHan
     private var foreground = false
     private val signedInUser: String? get() = (backend.state.value as? Backend.State.SignedIn)?.userId
     private var lastOwner: String? = null
+    private var ownerSession = 0
     private var drainAgain = false
 
     val failure: StateFlow<ShareInboxProcessor.Failure?> = _failure.asStateFlow()
@@ -64,6 +65,7 @@ class SavingViewModel(application: Application, private val saved: SavedStateHan
                     val id = (state as? Backend.State.SignedIn)?.userId
                     if (id != lastOwner) {
                         lastOwner = id
+                        ownerSession++
                         _failure.value = null
                     }
                     withContext(Dispatchers.IO) { runCatching { processor.updateOwner() } }
@@ -90,12 +92,13 @@ class SavingViewModel(application: Application, private val saved: SavedStateHan
     }
 
     fun discard(share: PendingShare) {
-        val owner = signedInUser ?: return
+        if (signedInUser == null) return
+        val session = ownerSession
         val failure = _failure.value
         _failure.value = null
         viewModelScope.launch {
             val removed = withContext(Dispatchers.IO) { runCatching { share.discard() }.isSuccess }
-            if (removed) drain() else if (signedInUser == owner) _failure.value = failure
+            if (removed) drain() else if (ownerSession == session) _failure.value = failure
         }
     }
 
