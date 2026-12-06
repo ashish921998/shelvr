@@ -204,6 +204,7 @@ jobs:
       # destination) gets one more on a fresh daemon and a rebooted simulator.
       - name: Prepare the XCTest runner
         id: prepare-runner
+        timeout-minutes: 35
         run: |
           prepare() {
             node node_modules/agent-device/bin/agent-device.mjs prepare ios-runner \
@@ -257,8 +258,10 @@ jobs:
           for attempt in 1 2 3; do
             npx convex dev --once --local-backend-version "$CONVEX_LOCAL_BACKEND_VERSION" --typecheck disable --codegen disable || true
             test -f .env.local && break
-            echo "::warning title=Local backend retried::attempt $attempt wrote no .env.local"
-            sleep 15
+            if [ "$attempt" -lt 3 ]; then
+              echo "::warning title=Local backend retried::attempt $attempt wrote no .env.local"
+              sleep 15
+            fi
           done
           test -f .env.local
           npx convex env set GOOGLE_GENERATIVE_AI_API_KEY ci-no-model
