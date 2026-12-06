@@ -196,7 +196,10 @@ export function completionPatch(
       : {}),
     status: "ready",
     enrichment:
-      earlier && !reading.content && reading.enrichment === "no_article"
+      earlier &&
+      !earlier.stepFailed &&
+      !reading.content &&
+      reading.enrichment === "no_article"
         ? "partial"
         : reading.enrichment,
     stepFailed: reading.stepFailed,

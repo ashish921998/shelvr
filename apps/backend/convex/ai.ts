@@ -783,7 +783,8 @@ function speechWants(
       sanitizeRecipe(result.recipe) === undefined,
     places:
       (result.placesVideo === true ||
-        (read.page.incomplete === true && !read.page.content)) &&
+        (read.page.incomplete === true && !read.page.content) ||
+        (read.shortForm.site === "YouTube" && !read.page.content)) &&
       item.placesHeard !== true,
   };
 }

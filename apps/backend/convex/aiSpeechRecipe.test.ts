@@ -2,6 +2,7 @@
 /// <reference types="vite/client" />
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { internal } from "@convex/_generated/api";
+import type { Id } from "@convex/_generated/dataModel";
 import {
   newConvexTest,
   insertConsentingUser,
@@ -515,65 +516,6 @@ describe("processItem places from a video's speech", () => {
     expect(speechPlacesPrompt()).toContain("Next up is Santelmo");
   });
 
-  it("adds the places a YouTube Short says out loud", async () => {
-    const short = "https://www.youtube.com/shorts/bjVIDXPP7Uk";
-    safeFetch.mockImplementation(async (url: string) =>
-      url.startsWith("https://www.youtube.com/oembed?")
-        ? {
-            ok: true,
-            finalUrl: url,
-            status: 200,
-            contentType: "application/json",
-            bytes: new TextEncoder().encode(
-              JSON.stringify({
-                title: "3 spots in Lisbon",
-                author_name: "eats",
-              }),
-            ),
-          }
-        : { ok: false, code: "http_error", status: 599 },
-    );
-    placesModel(["Santelmo", "Antiga"]);
-    fetchMock.mockImplementation(
-      async () =>
-        new Response(
-          JSON.stringify({
-            success: true,
-            transcript: [
-              { text: "First, Santelmo." },
-              { text: "Then Antiga." },
-            ],
-          }),
-          { status: 200, headers: { "Content-Type": "application/json" } },
-        ),
-    );
-    const t = newConvexTest();
-    const userId = await t.run((ctx) => insertConsentingUser(ctx));
-    const itemId = await t.run((ctx) =>
-      ctx.db.insert("items", {
-        userId,
-        type: "link",
-        url: short,
-        status: "processing",
-        processingRunId: "run-1",
-        processingStartedAt: Date.now(),
-        tags: [],
-        searchText: "",
-      }),
-    );
-    await t.action(internal.ai.processItem, { itemId, runId: "run-1" });
-
-    expect(await t.run((ctx) => ctx.db.get(itemId))).toMatchObject({
-      status: "ready",
-      places: ["Santelmo", "Antiga"],
-    });
-    const url = new URL(fetchMock.mock.calls[0][0] as string);
-    expect(url.pathname).toBe(
-      "/call/scrapecreators.x.v1-youtube-video-transcript",
-    );
-    expect(speechPlacesPrompt()).toContain("First, Santelmo. Then Antiga.");
-  });
-
   it("takes the cities from speech only when the caption names none", async () => {
     placesModel(["Santelmo"], { spokenCities: ["Lisbon"] });
     transcript("Santelmo in Lisbon.");
@@ -894,5 +836,113 @@ describe("processItem places from a video's speech", () => {
       expect(item?.enrichment).toBeUndefined();
       expect(item?.stepFailed).toBeUndefined();
     });
+  });
+});
+
+const SHORT = "https://www.youtube.com/shorts/bjVIDXPP7Uk";
+
+function serveShort(title: string) {
+  safeFetch.mockImplementation(async (url: string) =>
+    url.startsWith("https://www.youtube.com/oembed?")
+      ? {
+          ok: true,
+          finalUrl: url,
+          status: 200,
+          contentType: "application/json",
+          bytes: new TextEncoder().encode(
+            JSON.stringify({ title, author_name: "eats" }),
+          ),
+        }
+      : { ok: false, code: "http_error", status: 599 },
+  );
+}
+
+function shortTranscript(lines: string[]) {
+  fetchMock.mockImplementation(
+    async () =>
+      new Response(
+        JSON.stringify({
+          success: true,
+          transcript: lines.map((text) => ({ text })),
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+  );
+}
+
+async function processShort(
+  t: ReturnType<typeof newConvexTest>,
+  runId: string,
+  itemId?: Id<"items">,
+) {
+  const id =
+    itemId ??
+    (await t.run(async (ctx) =>
+      ctx.db.insert("items", {
+        userId: await insertConsentingUser(ctx),
+        type: "link",
+        url: SHORT,
+        status: "processing",
+        processingRunId: runId,
+        processingStartedAt: Date.now(),
+        tags: [],
+        searchText: "",
+      }),
+    ));
+  if (itemId) {
+    await t.run((ctx) =>
+      ctx.db.patch(id, { status: "processing", processingRunId: runId }),
+    );
+  }
+  await t.action(internal.ai.processItem, { itemId: id, runId });
+  return (await t.run((ctx) => ctx.db.get(id)))!;
+}
+
+describe("processItem places from a YouTube Short's speech", () => {
+  it("adds the places a Short says out loud", async () => {
+    serveShort("3 spots in Lisbon");
+    placesModel(["Santelmo", "Antiga"]);
+    shortTranscript(["First, Santelmo.", "Then Antiga."]);
+    const item = await processShort(newConvexTest(), "run-1");
+
+    expect(item).toMatchObject({
+      status: "ready",
+      places: ["Santelmo", "Antiga"],
+    });
+    const url = new URL(fetchMock.mock.calls[0][0] as string);
+    expect(url.pathname).toBe(
+      "/call/scrapecreators.x.v1-youtube-video-transcript",
+    );
+    expect(speechPlacesPrompt()).toContain("First, Santelmo. Then Antiga.");
+  });
+
+  it("listens to a Short whose title alone names no places", async () => {
+    serveShort("Come with me!");
+    placesModel(["Lucali", "Di Fara"], { placesVideo: false });
+    shortTranscript(["Lucali first.", "Then Di Fara."]);
+    const item = await processShort(newConvexTest(), "run-1");
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(item).toMatchObject({
+      status: "ready",
+      places: ["Lucali", "Di Fara"],
+      placesHeard: true,
+    });
+  });
+
+  it("clears partial once a failed transcript is read on retry", async () => {
+    const t = newConvexTest();
+    serveShort("Come with me!");
+    placesModel(["Lucali"], { placesVideo: false });
+    fetchMock.mockResolvedValue(new Response("", { status: 503 }));
+    const first = await processShort(t, "run-1");
+    expect(first).toMatchObject({ enrichment: "partial", stepFailed: true });
+
+    shortTranscript(["Lucali, the best pie in Brooklyn."]);
+    const item = await processShort(t, "run-2", first._id);
+
+    expect(item).toMatchObject({ places: ["Lucali"], placesHeard: true });
+    expect(item.enrichment).toBe("no_article");
+    expect(item.stepFailed).toBeUndefined();
   });
 });
