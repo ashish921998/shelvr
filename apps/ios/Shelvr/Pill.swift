@@ -129,3 +129,72 @@ struct CoverWash<Fill: View>: View {
       .accessibilityHidden(true)
   }
 }
+
+struct PaletteList<Content: View>: View {
+  @ViewBuilder let content: Content
+
+  var body: some View {
+    List { content.modifier(PaletteRow()) }
+  }
+}
+
+struct PaletteForm<Content: View>: View {
+  @ViewBuilder let content: Content
+
+  var body: some View {
+    Form { content.modifier(PaletteRow()) }
+  }
+}
+
+extension View {
+  func paletteSheet() -> some View { modifier(PaletteSheet()) }
+}
+
+private struct PaletteSheet: ViewModifier {
+  @Environment(\.colorScheme) private var scheme
+
+  func body(content: Content) -> some View {
+    let palette = HomeChromePalette(scheme).raised
+    content.environment(\.palette, palette).scrollContentBackground(.hidden).presentationBackground(palette.background)
+  }
+}
+
+private struct PaletteRow: ViewModifier {
+  @Environment(\.palette) private var palette
+  @Environment(\.colorScheme) private var scheme
+
+  func body(content: Content) -> some View {
+    content.listRowBackground(scheme == .dark ? RowBackground(rest: palette.frame, pressed: palette.border) : nil)
+  }
+}
+
+private struct RowBackground: UIViewRepresentable {
+  let rest, pressed: Color
+
+  func makeUIView(context: Context) -> RowBackgroundView { RowBackgroundView() }
+
+  func updateUIView(_ view: RowBackgroundView, context: Context) {
+    view.colors = (UIColor(rest), UIColor(pressed))
+  }
+}
+
+private final class RowBackgroundView: UIView {
+  var colors = (rest: UIColor.clear, pressed: UIColor.clear) { didSet { refresh() } }
+  private weak var cell: UICollectionViewCell?
+  private var observations: [NSKeyValueObservation] = []
+
+  override func didMoveToWindow() {
+    super.didMoveToWindow()
+    var view = superview
+    while let current = view, !(current is UICollectionViewCell) { view = current.superview }
+    cell = view as? UICollectionViewCell
+    observations = [cell?.observe(\.isHighlighted) { [weak self] _, _ in MainActor.assumeIsolated { self?.refresh() } },
+                    cell?.observe(\.isSelected) { [weak self] _, _ in MainActor.assumeIsolated { self?.refresh() } }].compactMap { $0 }
+    refresh()
+  }
+
+  private func refresh() {
+    let pressed = cell.map { $0.isHighlighted || $0.isSelected } ?? false
+    backgroundColor = pressed ? colors.pressed : colors.rest
+  }
+}

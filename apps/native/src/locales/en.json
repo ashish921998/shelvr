@@ -1550,11 +1550,11 @@
     "one": "See %{formattedCount} more",
     "other": "See %{formattedCount} more"
   },
-  "homePlaces.recentSaves": "Recent saves",
   "placePage.call": "Call",
   "placePage.website": "Website",
   "placePage.savesTab": "Saves",
   "placePage.aboutTab": "About",
   "item.savedFrom": "Saved from %{source}",
-  "calendar.emptyDay": "Nothing planned this day"
+  "calendar.emptyDay": "Nothing planned this day",
+  "calendar.fromYourSaves": "From your saves"
 }

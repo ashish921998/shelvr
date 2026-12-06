@@ -69,7 +69,7 @@ fun PasteLinkSheet(onDismiss: () -> Unit, saving: SavingViewModel = viewModel())
         modifier = Modifier.semantics { testTagsAsResourceId = true }.testTag("paste_link"),
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 24.dp).imePadding()) {
-            Text(stringResource(R.string.capture_article_title), style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(R.string.capture_articleTitle), style = MaterialTheme.typography.titleLarge)
             Spacer(Modifier.padding(8.dp))
             OutlinedTextField(
                 value = input,
@@ -79,8 +79,8 @@ fun PasteLinkSheet(onDismiss: () -> Unit, saving: SavingViewModel = viewModel())
                 },
                 enabled = !busy,
                 singleLine = true,
-                placeholder = { Text(stringResource(R.string.capture_link_placeholder)) },
-                supportingText = { Text(stringResource(R.string.capture_link_hint)) },
+                placeholder = { Text(stringResource(R.string.capture_linkPlaceholder)) },
+                supportingText = { Text(stringResource(R.string.capture_linkHint)) },
                 isError = error(state) != null,
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.None,
@@ -117,8 +117,8 @@ fun PasteLinkSheet(onDismiss: () -> Unit, saving: SavingViewModel = viewModel())
 }
 
 private fun error(state: PasteState): Int? = when (state) {
-    PasteState.NotALink -> R.string.errors_not_a_link
-    PasteState.ProRequired -> R.string.free_plan_left_body
-    PasteState.Failed -> R.string.errors_try_again
+    PasteState.NotALink -> R.string.errors_notALink
+    PasteState.ProRequired -> R.string.freePlan_leftBody
+    PasteState.Failed -> R.string.errors_tryAgain
     else -> null
 }

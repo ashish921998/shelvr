@@ -34,7 +34,7 @@ struct SaveSpotRevealView: View {
       }
       case let .spots(city, pins):
         let shown = pins.filter { pin in !staged.contains { SpotRemoval.samePin(pin, $0) } }
-        List {
+        PaletteList {
           if !shown.isEmpty {
             Map {
               ForEach(Array(shown.enumerated()), id: \.offset) { _, pin in

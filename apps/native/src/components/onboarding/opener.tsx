@@ -1,4 +1,5 @@
 import { haptics } from "@/lib/haptics";
+import { isMotionStilledForE2E } from "@/lib/e2e-still-motion";
 import {
   FULL_PHONE_HEIGHT,
   FULL_PHONE_WIDTH,
@@ -356,7 +357,13 @@ export function OpenerStep({
             <OpenerCarousel
               key={width}
               width={width}
-              paused={interacted || reducedMotion || screenReader || largeText}
+              paused={
+                interacted ||
+                reducedMotion ||
+                screenReader ||
+                largeText ||
+                isMotionStilledForE2E()
+              }
               onInteract={pause}
               viewedPages={viewedPages}
             />

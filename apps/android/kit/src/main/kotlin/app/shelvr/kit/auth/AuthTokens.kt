@@ -13,7 +13,7 @@ data class AuthTokens(val token: String, val refreshToken: String) {
     companion object {
         fun ownerId(token: String): String? {
             val parts = Jwt.claims(token)?.sub?.split("|", limit = 2) ?: return null
-            return if (parts.size == 2) parts[0] else null
+            return parts.takeIf { it.size == 2 }?.first()?.ifEmpty { null }
         }
     }
 }

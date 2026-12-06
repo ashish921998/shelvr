@@ -13,7 +13,7 @@ struct TripsTabView: View {
   @State private var failed = false
 
   var body: some View {
-    List {
+    PaletteList {
       if let route = AppLink("/new-trip") {
         NavigationLink(value: route) { Label(copy("tripPlanner.planTrip"), systemImage: "plus") }
       }

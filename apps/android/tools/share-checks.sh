@@ -10,11 +10,23 @@ RUN=$(date -u +%Y%m%d%H%M%S)-$RANDOM
 BASE="https://example.com/shelvr-share-check/$RUN"
 mkdir -p "$OUT"
 
+refuse() { echo "share-checks: $*" >&2; exit 2; }
+[[ ${ANDROID_SERIAL:-} == emulator-* ]] ||
+  refuse "set ANDROID_SERIAL to a disposable emulator (adb devices lists it as emulator-NNNN). The script installs over $PKG and clears its data, and the Expo preview build uses the same package."
+export ANDROID_SERIAL
+qemu=$(adb shell 'getprop ro.kernel.qemu; getprop ro.boot.qemu' 2>/dev/null | tr -d '\r' || true)
+[[ $qemu == *1* ]] || refuse "$ANDROID_SERIAL is not a running emulator"
+packages=$(adb shell pm list packages "$PKG" 2>&1) || refuse "could not list the packages on $ANDROID_SERIAL: $packages"
+if grep -qx "package:$PKG" <<<"${packages//$'\r'/}" && [[ ${REPLACE_INSTALL:-} != 1 ]]; then
+  refuse "$PKG is already installed on $ANDROID_SERIAL. Set REPLACE_INSTALL=1 to replace it and erase its data."
+fi
+
 log() { printf '[%s] %s\n' "$(date -u +%H:%M:%S)" "$*" | tee -a "$OUT/checks.log"; }
 
 ui() {
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
-  adb exec-out cat /sdcard/ui.xml 2>/dev/null || true
+  local dump=/sdcard/share-ui-$RANDOM$RANDOM.xml
+  adb shell uiautomator dump "$dump" >/dev/null 2>&1 && adb exec-out cat "$dump" 2>/dev/null || true
+  adb shell rm -f "$dump" >/dev/null 2>&1 || true
 }
 
 nodes() {
@@ -70,12 +82,21 @@ tap() {
   adb shell input tap $center
 }
 
+show_library() {
+  [[ -n $(nodes library_tab text | head -1) ]] && return 0
+  local center
+  center=$(nodes tab_toggle center)
+  [[ -n $center ]] && adb shell input tap $center
+  return 0
+}
+
 saved_count() { nodes recent_save text | grep -cxF "$1" || true; }
 
 wait_saved_once() {
   local url=$1 seconds=${2:-90} count=0
   for ((i = 0; i < seconds; i += 2)); do
     dismiss_system_dialog
+    show_library
     count=$(saved_count "$url")
     [[ $count == 1 ]] && { log "saved once: $url"; return 0; }
     [[ $count -gt 1 ]] && fail "$url saved $count times"
@@ -138,6 +159,8 @@ wait_for sign_in_anonymous 90
 [[ $(queued) == 1 ]] || fail "expected one queued batch before sign-in, found $(queued)"
 shot 01-share-waits-for-sign-in
 tap sign_in_anonymous
+wait_for tab_toggle 120
+show_library
 wait_for recent_saves 120
 wait_saved_once "$BASE/before-sign-in"
 wait_inbox_empty

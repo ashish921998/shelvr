@@ -3,7 +3,7 @@ import Testing
 @testable import ShelvrKit
 
 @Test func countryChoicesMatchTheBackendAndDatesAreInclusiveAcrossClockChanges() throws {
-  let url = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../../../native/convex/model/tripCountries.json")
+  let url = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../../../backend/convex/model/tripCountries.json")
   let supported = try JSONDecoder().decode([String: String].self, from: Data(contentsOf: url))
   #expect(Set(BlankTrip.countryCodes) == Set(supported.keys))
   var calendar = Calendar(identifier: .gregorian)

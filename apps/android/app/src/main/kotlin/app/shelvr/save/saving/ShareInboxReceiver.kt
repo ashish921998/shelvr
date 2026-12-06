@@ -43,17 +43,17 @@ private fun FailureDialog(failure: ShareInboxProcessor.Failure, saving: SavingVi
     AlertDialog(
         onDismissRequest = saving::dismiss,
         modifier = Modifier.semantics { testTagsAsResourceId = true }.testTag("share_failure"),
-        title = { Text(stringResource(R.string.share_single_failure)) },
+        title = { Text(stringResource(R.string.share_singleFailure)) },
         text = { Text(stringResource(message(failure.copyKey))) },
         confirmButton = {
             when {
                 failure.canRecoverNote && share != null -> TextButton(
                     onClick = { saving.copyNote(share) { copyToClipboard(context, it) } },
                     modifier = Modifier.testTag("share_copy_note"),
-                ) { Text(stringResource(R.string.share_copy_note)) }
+                ) { Text(stringResource(R.string.share_copyNote)) }
                 failure.requiresPro -> Unit
                 else -> TextButton(onClick = saving::retry, modifier = Modifier.testTag("share_retry")) {
-                    Text(stringResource(R.string.common_try_again))
+                    Text(stringResource(R.string.common_tryAgain))
                 }
             }
         },
@@ -71,9 +71,9 @@ private fun FailureDialog(failure: ShareInboxProcessor.Failure, saving: SavingVi
 }
 
 private fun message(copyKey: String): Int = when (copyKey) {
-    "share.longNoteRecovery" -> R.string.share_long_note_recovery
-    "freePlan.leftBody" -> R.string.free_plan_left_body
-    else -> R.string.share_retry_help
+    "share.longNoteRecovery" -> R.string.share_longNoteRecovery
+    "freePlan.leftBody" -> R.string.freePlan_leftBody
+    else -> R.string.share_retryHelp
 }
 
 private fun copyToClipboard(context: Context, text: String): Boolean {

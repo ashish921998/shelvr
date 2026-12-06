@@ -6,12 +6,20 @@ on:
     paths:
       - "apps/android/**"
       - "apps/ios/TestData/**"
+      - "apps/backend/convex/model/tripCountries.json"
+      - "apps/native/src/lib/city-plan-rules.test.ts"
+      - "apps/native/src/locales/*.json"
+      - "apps/native/src/lib/analytics.ts"
       - ".github/workflows/android.yml"
   push:
     branches: [main]
     paths:
       - "apps/android/**"
       - "apps/ios/TestData/**"
+      - "apps/backend/convex/model/tripCountries.json"
+      - "apps/native/src/lib/city-plan-rules.test.ts"
+      - "apps/native/src/locales/*.json"
+      - "apps/native/src/lib/analytics.ts"
       - ".github/workflows/android.yml"
   workflow_dispatch:
 
@@ -47,7 +55,7 @@ jobs:
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
 
       - name: Test kit and check it against Android 8 APIs
-        run: ./gradlew :kit:check
+        run: ./gradlew :kit:check :app:testDebugUnitTest
 
       - name: Use the shared debug keystore
         env:
@@ -78,6 +86,7 @@ jobs:
     timeout-minutes: ${{ (github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'android-soak')) && 120 || 45 }}
     env:
       OFFLINE_SECONDS: ${{ (github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'android-soak')) && '3900' || '15' }}
+      ANDROID_SERIAL: emulator-5554
     steps:
       - name: Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -107,7 +116,8 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -dns-server 8.8.8.8,1.1.1.1
           script: |
             bash apps/android/tools/emulator-checks.sh build/app-debug.apk build/emulator-checks
-            bash apps/android/tools/share-checks.sh build/app-debug.apk build/emulator-checks/share
+            REPLACE_INSTALL=1 bash apps/android/tools/locale-screenshots.sh build/app-debug.apk build/emulator-checks/locales
+            REPLACE_INSTALL=1 bash apps/android/tools/share-checks.sh build/app-debug.apk build/emulator-checks/share
 
       - name: Keep the screenshots and logs
         if: always()

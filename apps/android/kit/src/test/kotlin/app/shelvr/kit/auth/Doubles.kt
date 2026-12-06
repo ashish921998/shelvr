@@ -28,8 +28,10 @@ fun jwt(name: String, iatSeconds: Long = 1_000L, lifetimeSeconds: Long = 3_600L,
 
 fun tokens(name: String) = AuthTokens(jwt(name), "refresh-$name")
 
-class MemoryStore(var value: String? = null, var canWrite: Boolean = true) : SecretStore {
-    override fun read(): String? = value
+class MemoryStore(var value: String? = null, var canWrite: Boolean = true, var canDecrypt: Boolean = true) : SecretStore {
+    override fun read(): String? = if (canDecrypt) value else null
+
+    override fun readStrict(): String? = if (canDecrypt) value else throw IOException("undecryptable")
 
     override fun write(value: String?): Boolean {
         if (!canWrite) return false

@@ -6,7 +6,7 @@ struct SaveInstructions: View {
   let siri: Bool
 
   var body: some View {
-    List {
+    PaletteList {
       if siri {
         Section(copy("siri.lead")) {
           LabeledContent(copy("siri.saveLinkTitle"), value: "Save this link to Shelvr")

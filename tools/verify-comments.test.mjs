@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -96,7 +98,7 @@ test("fails a file only when its comment count goes up", () => {
 test("checks app and tool sources, not generated ones", () => {
   assert.equal(isChecked("apps/native/src/lib/a.ts"), true);
   assert.equal(isChecked("tools/verify-comments.mjs"), true);
-  assert.equal(isChecked("apps/native/convex/_generated/api.d.ts"), false);
+  assert.equal(isChecked("apps/backend/convex/_generated/api.d.ts"), false);
   assert.equal(isChecked("apps/native/src/locales/catalogs.ts"), false);
   assert.equal(isChecked("docs/a.ts"), false);
 });
@@ -144,4 +146,33 @@ test("passes one acknowledged by the trailer", () => {
   const result = check("kept");
   assert.equal(result.status, 0, result.stdout + result.stderr);
   assert.match(result.stdout, /Acknowledged/);
+});
+
+const moved = createRepo("verify-comments-moved-");
+after(() => moved.remove());
+const legacyFile = "apps/native/convex/a.ts";
+moved.commit("root", { [legacyFile]: "// kept\nexport const a = 1;\n" });
+moved.git("checkout", "--quiet", "-b", "move", "main");
+mkdirSync(join(moved.dir, "apps/backend"), { recursive: true });
+moved.git("mv", "apps/native/convex", "apps/backend/convex");
+moved.commit("refactor: move convex");
+const checkMoved = (head) =>
+  spawnSync(process.execPath, [checkScript, "main", head], {
+    cwd: moved.dir,
+    encoding: "utf8",
+  });
+
+test("moving a file that keeps its comments adds none", () => {
+  const result = checkMoved("move");
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.match(result.stdout, /No comment added/);
+});
+
+test("a comment added after the move is charged", () => {
+  moved.commit("feat: note", {
+    "apps/backend/convex/a.ts": "// kept\n// new\nexport const a = 1;\n",
+  });
+  const result = checkMoved("move");
+  assert.equal(result.status, 1, result.stdout + result.stderr);
+  assert.match(result.stdout, /apps\/backend\/convex\/a\.ts:2 {2}\/\/ new/);
 });

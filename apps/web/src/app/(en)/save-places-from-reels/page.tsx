@@ -23,7 +23,7 @@ const steps = [
   },
   {
     title: "Choose Shelvr",
-    body: "Tap Shelvr in the app row. If you don’t see it, scroll across to More. You can also copy the video link, open Shelvr, tap +, and choose Paste a link.",
+    body: "Tap Shelvr in the app row. If you don’t see it, scroll across to More. You can also copy the video link, open Shelvr, tap +, and paste the link.",
   },
   {
     title: "Find the places on your map",

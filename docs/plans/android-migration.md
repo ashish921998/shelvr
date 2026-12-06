@@ -2,7 +2,7 @@
 
 Goal: replace the Expo client in `apps/native` on Android with a native Kotlin app in
 `apps/android`, the way `apps/ios` replaces it on iOS ([Swift migration plan](swift-migration.md)).
-The Convex backend in `apps/native/convex` stays as it is. The new app ships as an update to the
+The Convex backend in `apps/backend/convex` stays as it is. The new app ships as an update to the
 same Play Store app.
 
 Why: app feel and polish. The Expo build works; it does not feel like an Android app. The
@@ -55,7 +55,9 @@ closed testing track), so upgrade continuity costs less here than it did on iOS.
   already uses.
 - **No backend changes.** The Kotlin app calls the same public functions with the same argument
   shapes. A backend change, if one is ever needed, follows the expand and contract rule in
-  `CLAUDE.md` and carries the `Convex-Api: changed` trailer.
+  `CLAUDE.md` and carries the `Convex-Api: changed` trailer. Milestone 13 is the one planned:
+  pushes still go through Expo's push service until then, so the Kotlin app (like the Swift app)
+  trades its native token for an `ExponentPushToken`.
 
 ## Milestones
 
@@ -76,6 +78,62 @@ start a Kotlin milestone for an area the Swift app has not finished.
 | 10  | Social and Passport    | Shared lists and invites, Trips tab, Passport, city stamps, passport cards                                                                                                                                 | Two emulator accounts join one list                                                                                                                                                                                     |
 | 11  | Platform               | Notification routing on the existing channel IDs, token rotation, the locales from `en.json`, PostHog events with the current names                                                                        | Push after an in-place update over the Expo build, after token rotation and after switching accounts (the old account gets nothing); locale snapshot in French and German                                               |
 | 12  | Release                | Signed AAB, Play upload to the closed testing track from CI, store metadata                                                                                                                                | Closed-track install over the current Expo build; the Macrobenchmark comparison against the Milestone 1 baseline                                                                                                        |
+| 13  | Direct push            | The backend sends to FCM and APNs itself, and both native apps stop calling Expo. Steps and rules in [Milestone 13](#milestone-13-direct-push) below                                                       | A push from the dev deployment reaches `.preview` with no Expo request, on Android and on both APNs environments, with the same payload as today; each case in the section below                                        |
+
+### Milestone 13: Direct push
+
+An exception to the Swift-first rule above: both native apps move in this milestone.
+
+Expand:
+
+- `notifications:registerDevice` also takes a raw token and its kind: `fcm`, `apns` or
+  `apns-sandbox`. The new `notificationDevices` field is optional and stays declared. A row
+  without it is an Expo token until the contract step.
+- Registering a raw token disables, in the same mutation, the enabled Expo row of the same
+  installation. The app names its `ExponentPushToken`. Both native apps reuse the Expo
+  installation id (milestone 2 here; the Keychain id in the Swift plan), so it is the token
+  the Expo build registered. The app reads it from its own registration store. If that
+  read fails, it asks Expo's token endpoint again for the same id, which returns the same
+  token. If both fail, the app keeps its Expo registration and tries the switch at the next
+  launch. An Expo row stored without a hash, when the Expo build could not read its secret, is
+  found by that token.
+- The backend disables the named row when the caller owns it or its `installSecretHash`
+  matches the caller's, the rule `registerDevice` uses today. A row owned by another account
+  with no matching hash refuses the registration with today's
+  `notification_token_owned_by_another_account` error. A known token is not proof of the
+  installation, so the switch takes over no row that today's rule would refuse. No
+  notification can be claimed while both rows are enabled, so a phone never gets a push twice.
+- The backend sends raw tokens to FCM and APNs itself, with the bundle id as the APNs topic.
+  Each message carries what the Expo message carries today: the title and body, the `data`
+  fields (`url`, `kind`, `notificationId`, and the `registrationId` that #987 adds and the
+  Kotlin app requires), the sound and the Android `channelId`. The APNs collapse id and the
+  Android notification tag are the `notificationId`.
+- Every FCM and APNs error maps to the states delivery already has: `UNREGISTERED` and `410`
+  disable the device; rate limits, `5xx` and timeouts stay pending and retry; any other
+  rejection fails that recipient. A timed-out send may already have been accepted, so a retry
+  can deliver twice. The second arrival replaces the first while it is still shown: iOS merges
+  pushes that share a collapse id, and the Kotlin app posts each push under its tag. If the
+  person has already opened or dismissed the first, the second shows again; the plan accepts
+  that rare repeat rather than keep a list of shown ids on the phone.
+- A notification already claimed keeps reaching a phone that switches. A recipient not yet
+  sent moves to the raw token registered for the same installation, and one already sent
+  through Expo keeps polling its receipt though its row is disabled.
+- The Kotlin and Swift apps register the raw token and stop calling Expo.
+
+Proof:
+
+- A push from the dev deployment reaches `.preview` with no Expo request, on Android and on
+  both APNs environments, and a tap opens the same screen and sends the same analytics event as
+  a push through Expo.
+- An updated phone gets each push once, including a notification claimed during the switch,
+  one mid-retry and one awaiting an Expo receipt, and when its Expo row has no
+  `installSecretHash`, and when its registration store is empty. A retry after a timeout,
+  while the first is still shown, leaves one notification, not two.
+- A raw-token registration over another account's enabled, hashless Expo row is refused and
+  disables nothing, as the Expo registration is today.
+- A test per FCM and APNs error class checks the recipient's state and the device's.
+
+Contract: remove the Expo path once the gate below opens.
 
 ## Gates that wait for Ashish
 
@@ -87,10 +145,24 @@ start a Kotlin milestone for an area the Swift app has not finished.
 - **The upload key.** Export the Android upload keystore from EAS credentials into the release
   workflow's secrets before milestone 12.
 - **Play submission** of the Kotlin build.
+- **Direct push credentials, before milestone 13.** A Firebase service account that can send
+  for the Firebase project, and an APNs key, set as Convex environment variables on the dev and
+  production deployments.
 - **Retiring the Expo client.** Not before the rollback window closes (below). Once both native
   apps are live, nothing ships from `apps/native/src`. That change deletes the Expo client, the
   OTA workflows, the fingerprint tools and `released-builds.json`, and keeps
-  `apps/native/convex`.
+  `apps/backend/convex`.
+- **Removing the Expo push path.** Milestone 13's contract step ends push for every Expo
+  build still installed, including iOS 16.4 to 17 phones, which cannot run the Swift app
+  (Swift plan). Such a phone gets no push from then on, even if it opens the app again later.
+  That is Ashish's call, made only after the Expo client is retired. The count of enabled Expo
+  rows with a recent `lastSeenAt` informs it but is a floor: the Expo build registers at sign-in
+  and on a retry, not on every foreground, so an app kept in memory can be in use with an old
+  `lastSeenAt`. The step runs in order. First, delivery stops claiming Expo rows; a recipient
+  not yet sent becomes `device_unavailable`. Next, it waits for every Expo send already started
+  to record its ticket. Then it waits until no ticket waits on a receipt (up to 24 hours after
+  the last send). Last, it disables the remaining Expo rows, since rows are never deleted
+  outside account deletion, and removes the code.
 
 ## Risks
 
