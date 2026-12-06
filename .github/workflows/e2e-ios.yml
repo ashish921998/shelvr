@@ -204,7 +204,7 @@ jobs:
       # destination) gets one more on a fresh daemon and a rebooted simulator.
       - name: Prepare the XCTest runner
         id: prepare-runner
-        timeout-minutes: 35
+        timeout-minutes: 45
         run: |
           prepare() {
             node node_modules/agent-device/bin/agent-device.mjs prepare ios-runner \
