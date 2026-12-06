@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -58,15 +59,24 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.withResumed
 import app.shelvr.kit.library.LibrarySave
 import app.shelvr.save.R
 import app.shelvr.save.platform.copy
+import coil3.imageLoader
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
+import coil3.request.allowHardware
+import coil3.toBitmap
+import java.io.File
 import java.net.URI
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private sealed interface ItemState {
     data object Loading : ItemState
@@ -144,7 +154,7 @@ fun LibraryItemScreen(
                                 text = { Text(stringResource(R.string.common_share)) },
                                 onClick = {
                                     menu = false
-                                    share(context, link ?: save.name(untitled))
+                                    scope.launch { share(context, save, link, save.name(untitled)) }
                                 },
                                 modifier = Modifier.testTag("item_share"),
                             )
@@ -280,9 +290,32 @@ private fun ItemBody(
     }
 }
 
-private fun share(context: Context, text: String) {
-    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+private suspend fun share(context: Context, save: LibrarySave, link: String?, name: String) {
+    val image = save.imageUrl?.takeIf { save.type != "note" && save.type != "link" }
+    val file = image?.let { imageFile(context, save.id, it) }
+    val send = if (file != null) {
+        val uri = FileProvider.getUriForFile(context, context.packageName + ".cityshare", file)
+        Intent(Intent.ACTION_SEND)
+            .setType("image/jpeg")
+            .putExtra(Intent.EXTRA_STREAM, uri)
+            .apply { clipData = ClipData.newRawUri(null, uri) }
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    } else {
+        val text = if (save.type == "note") save.note ?: save.content ?: save.description ?: name else link ?: name
+        Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+    }
     context.startActivity(Intent.createChooser(send, null))
+}
+
+private suspend fun imageFile(context: Context, id: String, url: String): File? {
+    val request = ImageRequest.Builder(context).data(url).allowHardware(false).build()
+    val bitmap = (context.imageLoader.execute(request) as? SuccessResult)?.image?.toBitmap() ?: return null
+    return withContext(Dispatchers.IO) {
+        runCatching {
+            val folder = File(context.cacheDir, "save-images").apply { mkdirs() }
+            File(folder, "$id.jpg").takeIf { file -> file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 92, it) } }
+        }.getOrNull()
+    }
 }
 
 private fun webLink(raw: String?): Pair<String, String>? {

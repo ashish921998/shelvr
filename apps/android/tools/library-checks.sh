@@ -212,6 +212,10 @@ adb shell "am start -W -a android.intent.action.VIEW -p $PKG -d 'https://tryshel
 sleep 3
 wait_for item_title "$title" 10
 log "a stray OAuth callback leaves '$title' open"
+kill_app
+launch
+wait_for item_title "$title" 90
+log "after process death the shell reopens '$title'"
 log "6. edit places: remove one and save"
 wait_for edit_places "" 30
 tap edit_places
