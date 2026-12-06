@@ -23,7 +23,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        shell.resumePushChecks(push::accountSentTo)
+        shell.resumePushChecks(Analytics::notificationOpened, push::accountSentTo)
         if (savedInstanceState == null) consume(intent)
         NotificationPermission.askWhenSignedIn(this)
         setContent {
@@ -49,7 +49,7 @@ class MainActivity : ComponentActivity() {
         val handled = when {
             link != null -> session.handleLink(link) || AppLink.parse(link)?.also(shell::receive) != null
             else -> pushOpen(intent)?.also { open ->
-                shell.receivePush(open.link, open.registrationId, { Analytics.notificationOpened(open.properties) }, push::accountSentTo)
+                shell.receivePush(open.link, open.registrationId, open.properties, Analytics::notificationOpened, push::accountSentTo)
             } != null
         }
         if (handled) setIntent(Intent(this, MainActivity::class.java))

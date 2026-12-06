@@ -145,7 +145,8 @@ after it.
 - **Analytics.** PostHog starts when the build has `POSTHOG_PROJECT_TOKEN` and `POSTHOG_HOST` in
   its environment, and sends the event names `apps/native/src/lib/analytics.ts` uses. A tapped push
   records `notification_opened`, with its kind and ID only, once the shell confirms it was sent to
-  this session.
+  this session. The check keeps those properties through process death, and the open is sent only
+  while PostHog is identified as the account the check matched.
 
 ## Push notifications
 

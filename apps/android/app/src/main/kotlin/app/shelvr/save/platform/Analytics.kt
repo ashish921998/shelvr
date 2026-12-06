@@ -28,6 +28,7 @@ object Analytics {
     private val identity = AnalyticsIdentity()
     private val notificationOpens = PushNotificationOpenBuffer()
     private var unidentifiedOfflineId: String? = null
+    private var account: String? = null
     private var foreground = false
     private lateinit var lifecycle: AppLifecycle
     private lateinit var context: Application
@@ -79,6 +80,7 @@ object Analytics {
     fun identify(account: String?, authenticated: Boolean) {
         if (!enabled) return
         unidentifiedOfflineId = null
+        this.account = account
         val result = identity.update(account, authenticated)
         val preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
         if (account != null) {
@@ -100,12 +102,13 @@ object Analytics {
             return
         }
         if (unidentifiedOfflineId == null) unidentifiedOfflineId = UUID.randomUUID().toString()
+        this.account = null
         reconcile()
     }
 
-    fun notificationOpened(properties: Map<String, String>) {
+    fun notificationOpened(properties: Map<String, String>, account: String) {
         if (!enabled) return
-        val ready = notificationOpens.record(properties) ?: return
+        val ready = notificationOpens.record(properties, account, this.account) ?: return
         capture(AnalyticsEvent.NOTIFICATION_OPENED, ready)
     }
 
@@ -115,7 +118,7 @@ object Analytics {
     }
 
     private fun reconcile() {
-        val pending = notificationOpens.reconcile()
+        val pending = notificationOpens.reconcile(account)
         if (foreground) emit(lifecycle.foregrounded(previousBuild(), ::expoAnalyticsExists))
         for (properties in pending) capture(AnalyticsEvent.NOTIFICATION_OPENED, properties)
     }

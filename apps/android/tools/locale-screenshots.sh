@@ -19,8 +19,8 @@ if grep -qx "package:$PKG" <<<"${packages//$'\r'/}" && [[ ${REPLACE_INSTALL:-} !
 fi
 
 node_text() {
-  adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
-  { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 && adb exec-out cat /sdcard/ui.xml 2>/dev/null || true; } | python3 -c '
+  local dump=/sdcard/locale-ui-$RANDOM$RANDOM.xml
+  { adb shell uiautomator dump "$dump" >/dev/null 2>&1 && adb exec-out cat "$dump" 2>/dev/null || true; adb shell rm -f "$dump" >/dev/null 2>&1 || true; } | python3 -c '
 import sys, xml.etree.ElementTree as ET
 try:
     root = ET.fromstring(sys.stdin.read())
