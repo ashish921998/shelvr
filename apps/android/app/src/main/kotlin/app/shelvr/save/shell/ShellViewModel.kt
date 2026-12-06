@@ -24,7 +24,7 @@ class ShellViewModel(private val saved: SavedStateHandle) : ViewModel() {
     val arrival: StateFlow<Int> = _arrival.asStateFlow()
 
     fun receive(link: AppLink, push: Boolean = false, sentTo: String? = null) {
-        if (link.path == listOf("sign-in") || (push && signedOut)) return
+        if (link.path == listOf("sign-in") || (push && (signedOut || sentTo == null))) return
         val id = (saved.get<Int>(PENDING_ID) ?: 0) + 1
         _pending.value = Pending(link, sentTo, id)
         saved[PENDING] = link.route

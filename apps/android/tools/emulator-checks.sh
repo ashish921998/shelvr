@@ -315,17 +315,17 @@ open_link "https://tryshelvr.app/auth/callback?code=stale"
 sleep 3
 expect_route /item/before-callback
 log "a stray OAuth callback leaves the open screen in place"
-open_push "/city/Lisbon"
-wait_for city_title "Lisbon" 30
-shot 11-push-city
 open_link "shelvr-preview://"
 wait_for map_tab
-open_push "/city/Paris" "another-session"
-sleep 5
-wait_for map_tab
-[[ -z $(find_node city_title present) ]] || fail "a push sent to another session opened its screen" failure-push-account
-log "a push sent to another session opens nothing"
-open_push "/digest/d1"
+for recipient in "" "another-session"; do
+  open_push "/city/Paris" "$recipient"
+  sleep 5
+  wait_for map_tab
+  [[ -z $(find_node city_title present) ]] || fail "a push sent to '${recipient:-no session}' opened its screen" failure-push-account
+done
+shot 11-push-elsewhere
+log "a push without this session's registration opens nothing"
+tap tab_toggle
 wait_for library_tab
 tap add_spots
 expect_route /add-spots

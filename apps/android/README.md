@@ -89,9 +89,12 @@ payloads (`PushNotificationOpen`) and the retired routes, which open the Library
 decides what a link does to the tabs and the back stack. A screen that has no Kotlin view yet
 shows its route; a milestone adds its screen as a branch in `shell/Destinations.kt`.
 
+A tapped push opens its route only when its `registrationId` is the signed-in session's, so a late
+push for another account, or one sent to the Expo app's registration before an upgrade, opens the
+app where it was.
+
 ```sh
 adb shell "am start -a android.intent.action.VIEW -p app.shelvr.save.preview -d 'https://tryshelvr.app/l/tok123'"
-adb shell "am start -n app.shelvr.save.preview/app.shelvr.save.MainActivity --es url '/trip-plan/abc'"
 ```
 
 A Debug build cannot verify the App Links (`assetlinks.json` lists the Release package only), so
@@ -106,7 +109,7 @@ reported as a sign-in failure. CI points the emulator at public DNS servers. It 
 subscription, then checks that the same account still reads after process death, after the
 network drops and comes back, and after process death once more. After the network comes back,
 the screen's subscription number must be higher than before the outage, so a result left over from
-the old subscription cannot pass. It then opens every link shape, a push and the bottom bar's
+the old subscription cannot pass. It then opens every link shape, checks that a push without this session's registration opens nothing, and opens the bottom bar's
 actions, and saves a screenshot at each step. A subscription opened after a trip to the background
 must come from the same process. At the end it fails on a crash or "not responding" for the app in
 the logs, or on a StrictMode report of main-thread disk access from app code. The one exception is

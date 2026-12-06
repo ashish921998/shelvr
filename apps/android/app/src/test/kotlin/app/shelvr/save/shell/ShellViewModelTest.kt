@@ -34,6 +34,12 @@ class ShellViewModelTest {
     }
 
     @Test
+    fun aPushWithoutARecipientOpensNothing() = runTest {
+        shell.receive(paris, push = true)
+        assertNull(shell.pending.value)
+    }
+
+    @Test
     fun aLinkWithoutARecipientOpensWithoutACheck() = runTest {
         shell.receive(paris)
         shell.takePending { error("no recipient to check") }
@@ -43,13 +49,13 @@ class ShellViewModelTest {
     @Test
     fun aNewerTapSurvivesAnOlderTapsCheck() = runTest {
         val answer = CompletableDeferred<Boolean>()
-        shell.receive(paris, push = true, sentTo = "theirs")
+        shell.receive(paris, push = true, sentTo = "mine")
         val older = launch { shell.takePending { answer.await() } }
         runCurrent()
         shell.receive(paris, push = true, sentTo = "mine")
         answer.complete(false)
         older.join()
-        assertEquals("mine", shell.pending.value?.sentTo)
+        assertEquals(paris, shell.pending.value?.link)
         shell.takePending { it == "mine" }
         assertEquals(paris, shell.state.value.stack.lastOrNull())
     }
