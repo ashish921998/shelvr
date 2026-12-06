@@ -149,12 +149,13 @@ struct HomeHeaderTitle: View {
   let title: String
   let subtitle: String?
   var chevron = false
+  var font = Font.headline.weight(.bold)
   let palette: HomeChromePalette
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
       HStack(spacing: 4) {
-        Text(title).font(.headline.weight(.bold)).lineLimit(1)
+        Text(title).font(font).lineLimit(1).minimumScaleFactor(0.75)
         if chevron {
           Image(systemName: "chevron.down").font(.system(size: 13, weight: .bold))
             .foregroundStyle(palette.muted).accessibilityHidden(true)

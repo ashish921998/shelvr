@@ -187,7 +187,7 @@ struct SavedPlacesMap: View {
           let count = personalPlaces.count { $0.city?.caseInsensitiveCompare(city) == .orderedSame }
           cityControl(city, count: count, overviewPlaces: overviewPlaces, palette: palette)
         } else {
-          HomeHeaderTitle(title: copy("navigation.map"), subtitle: nil, palette: palette)
+          HomeHeaderTitle(title: copy("navigation.map"), subtitle: nil, font: .title.bold(), palette: palette)
         }
       } extra: {
         roundButton("magnifyingglass", label: copy("map.searchPlaceholder"), palette: palette, shape: HomeHeaderShape()) {
@@ -227,7 +227,7 @@ struct SavedPlacesMap: View {
 
   private func cityTitle(_ city: String, count: Int, palette: HomeChromePalette, showsMenu: Bool) -> some View {
     let countLabel = count > 0 ? copy("passport.placesCount", count: count) : nil
-    return HomeHeaderTitle(title: city, subtitle: nil, chevron: showsMenu, palette: palette)
+    return HomeHeaderTitle(title: city, subtitle: nil, chevron: showsMenu, font: .title.bold(), palette: palette)
       .accessibilityElement(children: .ignore)
       .accessibilityLabel([city, countLabel].compactMap { $0 }.joined(separator: ", "))
   }
