@@ -121,8 +121,9 @@ class PushController(
         }
     }
 
-    suspend fun sentToThisSession(registration: String): Boolean =
-        configured && registrar.sentToSession(session.storedToken(), registration)
+    suspend fun sentToThisSession(registration: String): Boolean = withContext(Dispatchers.IO) {
+        registrar.sentToSession(session.storedToken(), registration)
+    }
 
     suspend fun permitsPresentation(fcmToken: String, message: ExpoPushMessage): Boolean =
         registrar.permitsPresentation(fcmToken, session.storedToken(), message.registrationId)

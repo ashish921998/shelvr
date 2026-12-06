@@ -322,6 +322,7 @@ open_link "shelvr-preview://"
 wait_for map_tab
 open_push "/city/Paris" "another-session"
 sleep 5
+wait_for map_tab
 [[ -z $(find_node city_title present) ]] || fail "a push sent to another session opened its screen" failure-push-account
 log "a push sent to another session opens nothing"
 open_push "/digest/d1"

@@ -9,22 +9,28 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+data class Pending(val link: AppLink, val sentTo: String?, val id: Int)
+
 class ShellViewModel(private val saved: SavedStateHandle) : ViewModel() {
     private val _state = MutableStateFlow(ShellState.restore(saved[TAB], saved[ROUTES]))
-    private val _pending = MutableStateFlow(saved.get<String>(PENDING)?.let { AppLink.parse(it) })
+    private val _pending = MutableStateFlow(
+        saved.get<String>(PENDING)?.let(AppLink::parse)?.let { Pending(it, saved[PENDING_SENT_TO], saved[PENDING_ID] ?: 0) },
+    )
     private val _arrival = MutableStateFlow(saved.get<Int>(ARRIVAL) ?: 0)
     private var signedOut = false
 
     val state: StateFlow<ShellState> = _state.asStateFlow()
-    val pending: StateFlow<AppLink?> = _pending.asStateFlow()
+    val pending: StateFlow<Pending?> = _pending.asStateFlow()
     val arrival: StateFlow<Int> = _arrival.asStateFlow()
 
     fun receive(link: AppLink, push: Boolean = false, sentTo: String? = null) {
         if (link.path == listOf("sign-in") || (push && signedOut)) return
-        _pending.value = link
+        val id = (saved.get<Int>(PENDING_ID) ?: 0) + 1
+        _pending.value = Pending(link, sentTo, id)
         saved[PENDING] = link.route
         saved[PENDING_PUSH] = push
         saved[PENDING_SENT_TO] = sentTo
+        saved[PENDING_ID] = id
     }
 
     fun claim(account: String) {
@@ -42,14 +48,14 @@ class ShellViewModel(private val saved: SavedStateHandle) : ViewModel() {
     }
 
     suspend fun takePending(sentToThisSession: suspend (String) -> Boolean) {
-        val link = _pending.value ?: return
-        val sentTo = saved.get<String>(PENDING_SENT_TO)
-        val accepted = sentTo == null || sentToThisSession(sentTo)
+        val current = _pending.value ?: return
+        val accepted = current.sentTo?.let { sentToThisSession(it) } ?: true
+        if (_pending.value != current) return
         clearPending()
         if (!accepted) return
         _arrival.value += 1
         saved[ARRIVAL] = _arrival.value
-        update(_state.value.navigate(link))
+        update(_state.value.navigate(current.link))
     }
 
     private fun clearPending() {
@@ -83,6 +89,7 @@ class ShellViewModel(private val saved: SavedStateHandle) : ViewModel() {
         const val PENDING = "shell.pending"
         const val PENDING_PUSH = "shell.pending.push"
         const val PENDING_SENT_TO = "shell.pending.sent-to"
+        const val PENDING_ID = "shell.pending.id"
         const val ARRIVAL = "shell.arrival"
         const val OWNER = "shell.owner"
     }
