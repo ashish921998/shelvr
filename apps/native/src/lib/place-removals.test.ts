@@ -537,7 +537,7 @@ describe("place removals", () => {
 
   it("filters joined Maps intents and both planning claim paths", async () => {
     const { t, userId, itemId, pin, remove } = await setup();
-    const spaceId = await t.run(async (ctx) => {
+    await t.run(async (ctx) => {
       const spaceId = await ctx.db.insert("spaces", {
         userId,
         name: "Trip",
@@ -550,7 +550,6 @@ describe("place removals", () => {
         status: "saved",
         intents: [{ kind: "open_maps", label: "Tigre", value: pin.name }],
       });
-      return spaceId;
     });
     await remove();
     const trip = await t.mutation(
