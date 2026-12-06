@@ -32,9 +32,13 @@ const STORE_DOWN = "RevenueCat did not answer";
 
 const PAYWALL_LOAD_MS = 180_000;
 
+function paywallLoadFailed(screen: Screen) {
+  return screen.getByText(/^We couldn’t load subscription options/);
+}
+
 export async function expectPaywall(screen: Screen): Promise<void> {
   const title = paywallTitle(screen);
-  const loadFailed = screen.getByText(/^We couldn’t load subscription options/);
+  const loadFailed = paywallLoadFailed(screen);
   const signIn = screen.getByTestId("dev-login-button");
   let sawLoadFailed = false;
   await pollUntil(
@@ -54,7 +58,7 @@ export async function expectPaywall(screen: Screen): Promise<void> {
       { cause: error },
     );
   });
-  if (await signIn.isVisible())
+  if (!(await title.isVisible()) && (await signIn.isVisible()))
     throw new Error(
       `${STORE_DOWN}: onboarding went on to sign-in without the paywall`,
     );
@@ -71,6 +75,7 @@ export async function continueToPaywall(
     async () =>
       (await notNow.isVisible()) ||
       (await paywallTitle(screen).isVisible()) ||
+      (await paywallLoadFailed(screen).isVisible()) ||
       (await screen.getByTestId("dev-login-button").isVisible()),
     { timeout: 60_000 },
   );
