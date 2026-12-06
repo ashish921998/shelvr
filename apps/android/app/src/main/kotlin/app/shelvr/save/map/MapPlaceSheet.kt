@@ -23,6 +23,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -47,12 +48,14 @@ import app.shelvr.kit.map.MapPlace
 import app.shelvr.kit.map.PlaceDayHours
 import app.shelvr.kit.map.PlaceKind
 import app.shelvr.save.R
+import app.shelvr.save.library.LibraryRoute
+import app.shelvr.save.platform.copy
 import java.time.Instant
 import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MapPlaceSheet(place: MapPlace, onDismiss: () -> Unit) {
+fun MapPlaceSheet(place: MapPlace, open: (String) -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
     var unavailable by remember { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
@@ -69,7 +72,7 @@ fun MapPlaceSheet(place: MapPlace, onDismiss: () -> Unit) {
                     }
                 }
                 FilledTonalIconButton(onClick = onDismiss, modifier = Modifier.size(44.dp)) {
-                    Icon(CloseIcon, contentDescription = stringResource(R.string.map_close))
+                    Icon(CloseIcon, contentDescription = stringResource(R.string.common_close))
                 }
             }
             place.todayHours?.let { HoursLine(it) }
@@ -78,9 +81,20 @@ fun MapPlaceSheet(place: MapPlace, onDismiss: () -> Unit) {
                 shape = RoundedCornerShape(15.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("map_open_in_maps"),
-            ) { Text(stringResource(R.string.map_open_in_maps), fontWeight = FontWeight.SemiBold) }
+            ) { Text(stringResource(R.string.plan_openMaps), fontWeight = FontWeight.SemiBold) }
+            val source = place.source
+            if (source is MapPlace.Source.Saved) {
+                OutlinedButton(
+                    onClick = {
+                        onDismiss()
+                        open(LibraryRoute.Item(source.itemId).link)
+                    },
+                    shape = RoundedCornerShape(15.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("map_open_save"),
+                ) { Text(stringResource(R.string.capture_viewSave), fontWeight = FontWeight.SemiBold) }
+            }
             if (unavailable) {
-                Text(stringResource(R.string.map_unavailable), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.common_unavailable), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
         }
     }
@@ -97,9 +111,9 @@ private fun HoursLine(hours: PlaceDayHours) {
         }
     }
     val text = when (val display = hours.display(now, locale)) {
-        PlaceDayHours.Display.Closed -> stringResource(R.string.map_closed_today)
-        PlaceDayHours.Display.AllDay -> stringResource(R.string.map_open_all_day)
-        is PlaceDayHours.Display.Ranges -> stringResource(R.string.map_hours_today, display.text)
+        PlaceDayHours.Display.Closed -> stringResource(R.string.map_closedToday)
+        PlaceDayHours.Display.AllDay -> stringResource(R.string.map_openAllDay)
+        is PlaceDayHours.Display.Ranges -> copy(R.string.map_hoursToday, "hours" to display.text)
         null -> return
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -138,12 +152,12 @@ private fun openInMaps(context: Context, place: MapPlace): Boolean {
 
 val PlaceKind.label: Int
     get() = when (this) {
-        PlaceKind.FOOD -> R.string.map_kind_food
-        PlaceKind.COFFEE -> R.string.map_kind_coffee
-        PlaceKind.DESSERT -> R.string.map_kind_dessert
-        PlaceKind.DRINKS -> R.string.map_kind_drinks
-        PlaceKind.DATE_NIGHT -> R.string.map_kind_date_night
-        PlaceKind.ACTIVITIES -> R.string.map_kind_activities
-        PlaceKind.SHOPPING -> R.string.map_kind_shopping
-        PlaceKind.STAY -> R.string.map_kind_stay
+        PlaceKind.FOOD -> R.string.map_kindFood
+        PlaceKind.COFFEE -> R.string.map_kindCoffee
+        PlaceKind.DESSERT -> R.string.map_kindDessert
+        PlaceKind.DRINKS -> R.string.map_kindDrinks
+        PlaceKind.DATE_NIGHT -> R.string.map_kindDateNight
+        PlaceKind.ACTIVITIES -> R.string.map_kindActivities
+        PlaceKind.SHOPPING -> R.string.map_kindShopping
+        PlaceKind.STAY -> R.string.map_kindStay
     }

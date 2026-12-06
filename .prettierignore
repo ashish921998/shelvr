@@ -1,2 +1,2 @@
 apps/native/assets/world/*.json
-apps/native/convex/testdata/settlement/rows.json
+apps/backend/convex/testdata/settlement/rows.json

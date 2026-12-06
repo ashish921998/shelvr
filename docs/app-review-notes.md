@@ -167,11 +167,10 @@ Shared lists:
 
 A list holds places kept by people its owner invites, at most 8. On a city page, tap "Invite", enter a name, then "Send invite" for a link in the share sheet. Anyone with the link can join; joining needs a second account, the list works with one. Members see the list's name, its places and each other's first names. The owner can "Remove" a member, which also stops the old link. Anyone can "Leave list".
 
-Share extension, Siri and widget:
+Share extension and Siri:
 
 1. In Safari, Instagram or TikTok, tap Share on a post and choose Shelvr. The link saves without leaving that app.
 2. In the Shortcuts app, open Shelvr and run "Save a Link". The same action works through Siri.
-3. The "Recent Saves" widget shows the latest saves.
 
 Third-party AI:
 

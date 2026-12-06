@@ -16,7 +16,7 @@ const UI_PATTERNS = [
   /^apps\/native\/modules\//,
   /^apps\/native\/app-intents\//,
   /^apps\/native\/app\.(json|config\.js)$/,
-  /^apps\/native\/convex\/model\/notificationTranslations\.json$/,
+  /^apps\/backend\/convex\/model\/notificationTranslations\.json$/,
   /^apps\/web\/src\/.+\.(tsx|jsx|css)$/,
   /^apps\/web\/src\/lib\/motion\.ts$/,
   /^apps\/web\/public\//,
@@ -25,22 +25,25 @@ const UI_PATTERNS = [
 
 const NOT_UI = [/\.test\.(ts|tsx|js|jsx)$/, /license[^/]*$/i];
 
+const backendPath = (path) =>
+  path.replace(/^apps\/native\/convex\//, "apps/backend/convex/");
+
 export function isUiFile(path) {
   return (
     !NOT_UI.some((re) => re.test(path)) &&
-    UI_PATTERNS.some((re) => re.test(path))
+    UI_PATTERNS.some((re) => re.test(backendPath(path)))
   );
 }
 
 export const WAIVER_LABEL = "no-ui-change";
 
 const OWNER_PATTERNS = [
-  /^apps\/native\/convex\/(subscriptions|http|auth|auth\.config|users|freeSaves)\.ts$/,
-  /^apps\/native\/convex\/model\/(auth|publicFunctions)\.ts$/,
+  /^apps\/backend\/convex\/(subscriptions|http|auth|auth\.config|users|freeSaves)\.ts$/,
+  /^apps\/backend\/convex\/model\/(auth|publicFunctions)\.ts$/,
   /^apps\/native\/src\/lib\/(entitlement|revenuecat-[\w-]+|paywall-[\w-]+|onboarding-paywall|plan-gate|trial-[\w-]+|purchase-[\w-]+|use-restore-purchases|manage-subscription|list-gate)\.ts$/,
   /^apps\/native\/src\/app\/\(app\)\/(paywall|plan-gate)\.tsx$/,
   /^apps\/native\/(eas\.json|app\.json|app\.config\.js|released-builds\.json)$/,
-  /^apps\/ios\/(Config\/|Shelvr\.xcodeproj\/|ShelvrKit\/Sources\/ShelvrKit\/(Auth\/|Backend\.swift$))/,
+  /^apps\/ios\/(Config\/|ci_scripts\/|Shelvr\.xcodeproj\/|ShelvrKit\/(Package(@swift-[\d.]+)?\.swift$|Sources\/ShelvrKit\/(Auth\/|(Backend|AppEnvironment)\.swift$)))/,
   /^apps\/android\/(settings\.gradle\.kts$|build\.gradle\.kts$|gradle\.properties$|gradlew(\.bat)?$|gradle\/)/,
   /^apps\/android\/app\/(build\.gradle\.kts|proguard-rules\.pro|src\/main\/AndroidManifest\.xml)$/,
   /^apps\/android\/app\/src\/main\/(kotlin\/app\/shelvr\/save\/(KeystoreSecretStore|ConvexSession)\.kt|res\/xml\/data_extraction_rules\.xml)$/,
@@ -50,7 +53,8 @@ const OWNER_PATTERNS = [
   /^tools\/verify-pr-evidence\.mjs$/,
 ];
 
-export const isOwnerFile = (path) => OWNER_PATTERNS.some((re) => re.test(path));
+export const isOwnerFile = (path) =>
+  OWNER_PATTERNS.some((re) => re.test(backendPath(path)));
 
 export const DEPENDENCY_BOTS = ["renovate[bot]", "dependabot[bot]"];
 

@@ -1,0 +1,275 @@
+{
+  "date": {
+    "status": "ready",
+    "city": "Lisbon",
+    "kind": "classic",
+    "stops": [
+      {
+        "slot": "first",
+        "source": "save",
+        "name": "Bar Alto",
+        "lat": 0,
+        "lng": 0
+      },
+      {
+        "slot": "second",
+        "source": "suggested",
+        "name": "Gelato Uno",
+        "lat": 0,
+        "lng": 0.002
+      },
+      {
+        "slot": "first",
+        "source": "save",
+        "name": "Wine Bar",
+        "lat": 0,
+        "lng": 0.003
+      },
+      {
+        "slot": "first",
+        "source": "suggested",
+        "name": "Taberna",
+        "lat": 0,
+        "lng": 0.004
+      },
+      {
+        "slot": "first",
+        "source": "save",
+        "name": "Cafe Luz",
+        "lat": 0,
+        "lng": 0.001,
+        "appleId": "x1"
+      },
+      {
+        "slot": "second",
+        "source": "save",
+        "name": "Cafe Luz Terrace",
+        "lat": 0,
+        "lng": 0.0011,
+        "appleId": "x1"
+      },
+      {
+        "slot": "second",
+        "source": "save",
+        "name": "Bar Alto Rooftop",
+        "lat": 0,
+        "lng": 0.0001
+      },
+      {
+        "slot": "second",
+        "source": "suggested",
+        "name": "Far Place",
+        "lat": 0,
+        "lng": 0.02
+      },
+      {
+        "slot": "second",
+        "source": "save",
+        "name": "Pastelaria",
+        "lat": 0,
+        "lng": 0.005
+      },
+      {
+        "slot": "first",
+        "source": "save",
+        "name": "Mesa",
+        "lat": 0,
+        "lng": 0.0045,
+        "appleId": "y1"
+      }
+    ],
+    "evenings": [
+      {
+        "first": 0,
+        "second": 1
+      }
+    ]
+  },
+  "taps": [
+    "first",
+    "first",
+    "first",
+    "first",
+    "first",
+    "second",
+    "second",
+    "second",
+    "first"
+  ],
+  "pairs": [
+    [
+      0,
+      1
+    ],
+    [
+      0,
+      6
+    ],
+    [
+      4,
+      5
+    ],
+    [
+      3,
+      1
+    ],
+    [
+      0,
+      7
+    ],
+    [
+      2,
+      8
+    ],
+    [
+      9,
+      1
+    ],
+    [
+      0,
+      0
+    ],
+    [
+      2,
+      1
+    ],
+    [
+      9,
+      5
+    ]
+  ],
+  "stamps": {
+    "pins": [
+      {
+        "itemId": "a",
+        "name": "Café Luz",
+        "lat": 38.71,
+        "lng": -9.14
+      },
+      {
+        "itemId": "a",
+        "name": "Taberna",
+        "lat": 38.72,
+        "lng": -9.15,
+        "appleId": "t1"
+      },
+      {
+        "itemId": "b",
+        "name": "Mesa, Lisbon",
+        "lat": 38.73,
+        "lng": -9.16
+      },
+      {
+        "itemId": "c",
+        "name": "Cafe Luz",
+        "lat": 38.75,
+        "lng": -9.14
+      },
+      {
+        "itemId": "d",
+        "name": "Jardim",
+        "lat": 38.7,
+        "lng": -9.13
+      },
+      {
+        "itemId": "e",
+        "name": "Old Spot",
+        "lat": 38.69,
+        "lng": -9.12
+      }
+    ],
+    "visits": [
+      {
+        "key": "cafeluz",
+        "name": "Café Luz",
+        "spots": [
+          {
+            "lat": 38.7101,
+            "lng": -9.1401
+          }
+        ]
+      },
+      {
+        "key": "anything",
+        "spots": [
+          {
+            "lat": 0,
+            "lng": 0,
+            "appleId": "t1"
+          }
+        ]
+      },
+      {
+        "key": "mesa",
+        "name": "Mesa",
+        "spots": [
+          {
+            "lat": 38.73,
+            "lng": -9.16
+          }
+        ]
+      },
+      {
+        "key": "oldspot"
+      }
+    ]
+  },
+  "expected": {
+    "walk": [
+      {
+        "first": 2,
+        "second": 1
+      },
+      {
+        "first": 4,
+        "second": 1
+      },
+      {
+        "first": 9,
+        "second": 1
+      },
+      {
+        "first": 2,
+        "second": 1
+      },
+      {
+        "first": 4,
+        "second": 1
+      },
+      {
+        "first": 4,
+        "second": 6
+      },
+      {
+        "first": 4,
+        "second": 8
+      },
+      {
+        "first": 4,
+        "second": 6
+      },
+      {
+        "first": 2,
+        "second": 6
+      }
+    ],
+    "pairs": [
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      true,
+      true
+    ],
+    "stamps": [
+      0,
+      1,
+      2,
+      5
+    ]
+  }
+}

@@ -11,6 +11,17 @@ SIGNED_IN="Signed in as this account"
 BACKEND_HOST=${BACKEND_HOST:-amicable-antelope-639.convex.cloud}
 mkdir -p "$OUT"
 
+refuse() { echo "emulator-checks: $*" >&2; exit 2; }
+[[ ${ANDROID_SERIAL:-} == emulator-* ]] ||
+  refuse "set ANDROID_SERIAL to a disposable emulator (adb devices lists it as emulator-NNNN). The checks install over $PKG and clear its data, and the Expo preview build uses the same package."
+export ANDROID_SERIAL
+qemu=$(adb shell 'getprop ro.kernel.qemu; getprop ro.boot.qemu' 2>/dev/null | tr -d '\r' || true)
+[[ $qemu == *1* ]] || refuse "$ANDROID_SERIAL is not a running emulator"
+packages=$(adb shell pm list packages "$PKG" 2>&1) || refuse "could not list the packages on $ANDROID_SERIAL: $packages"
+if grep -qx "package:$PKG" <<<"${packages//$'\r'/}" && [[ ${REPLACE_INSTALL:-} != 1 ]]; then
+  refuse "$PKG is already installed on $ANDROID_SERIAL. Set REPLACE_INSTALL=1 to replace it and erase its data."
+fi
+
 log() { printf '[%s] %s\n' "$(date -u +%H:%M:%S)" "$*" | tee -a "$OUT/checks.log"; }
 
 ui() {
@@ -104,6 +115,7 @@ wait_for() {
 
 tap() {
   local center
+  wait_for "$1" "" 30
   center=$(find_node "$1" center)
   [[ -n $center ]] || fail "nothing to tap at $1" "failure-tap-$1"
   adb shell input tap $center
@@ -129,7 +141,19 @@ kill_app() {
 
 launch() { adb shell am start -W -n "$PKG/$ACTIVITY" >/dev/null; }
 
-airplane() { adb shell cmd connectivity airplane-mode "$1"; log "airplane mode $1"; }
+open_link() { adb shell "am start -W -a android.intent.action.VIEW -p $PKG -d '$1'" >/dev/null; log "opened $1"; }
+
+open_push() {
+  adb shell "am start -W -n $PKG/$ACTIVITY --es url '$1'${2:+ --es registrationId '$2'}" >/dev/null
+  log "opened a push for $1${2:+ sent to $2}"
+}
+
+expect_route() { wait_for destination_route "$1" "${2:-30}"; }
+
+AIRPLANE=disable
+airplane() { adb shell cmd connectivity airplane-mode "$1"; AIRPLANE=$1; log "airplane mode $1"; }
+restore_network() { [[ $AIRPLANE == disable ]] || adb shell cmd connectivity airplane-mode disable >/dev/null 2>&1 || true; }
+trap restore_network EXIT
 
 same_account() {
   local account
@@ -137,14 +161,31 @@ same_account() {
   [[ $account == "$ACCOUNT" ]] || fail "account changed from $ACCOUNT to ${account:-nothing} $1" failure-account
 }
 
+wait_for_subscription_after() {
+  local after=$1 seconds=${2:-90} subscription="" live="" deadline
+  deadline=$((SECONDS + seconds))
+  while ((SECONDS < deadline)); do
+    dismiss_system_dialog
+    subscription=$(text live_query_subscription)
+    live=$(text live_query)
+    if [[ $subscription =~ ^[0-9]+$ ]] && ((subscription > after)) && [[ $live == "$SIGNED_IN" ]]; then
+      log "subscription $subscription reads '$live'"
+      return 0
+    fi
+    sleep 2
+  done
+  fail "no subscription after $after read '$SIGNED_IN' within ${seconds}s (subscription '${subscription:-absent}', live query '${live:-absent}')" failure-new-subscription
+}
+
 fresh_subscription() {
-  local before
+  local before after
   before=$(pid)
+  after=$1
   adb shell input keyevent KEYCODE_HOME
   sleep 8
   launch
   [[ $(pid) == "$before" ]] || fail "process $before was replaced by $(pid) while in the background" failure-background
-  wait_for live_query "$SIGNED_IN" 90
+  wait_for_subscription_after "$after" 90
   same_account "in a new subscription"
 }
 
@@ -155,17 +196,18 @@ check_logs() {
   if grep -q "ANR in $PKG" "$OUT/logcat.txt"; then fail "the app stopped responding during the run" failure-anr; fi
   python3 - "$OUT/logcat.txt" "$OUT/strictmode.txt" <<'EOF'
 import re, sys
-blocks, current = [], None
+blocks, current = [], {}
 for line in open(sys.argv[1], errors="replace"):
     if not re.search(r"\bD StrictMode:", line):
-        current = None
         continue
+    thread = re.match(r"\S+\s+\S+\s+(\d+)\s+(\d+)\s", line)
+    key = thread.groups() if thread else None
     body = line.split("StrictMode:", 1)[1].rstrip()
     if "StrictMode policy violation" in body:
-        current = [body]
-        blocks.append(current)
-    elif current is not None:
-        current.append(body)
+        current[key] = [body]
+        blocks.append(current[key])
+    elif key in current:
+        current[key].append(body)
 ours = [b for b in blocks if any("app.shelvr." in l for l in b)]
 jna = [b for b in ours if any("com.sun.jna." in l for l in b) and any("ShelvrApplication.onCreate" in l for l in b)]
 rest = [b for b in ours if b not in jna]
@@ -204,11 +246,15 @@ shot 01-sign-in
 
 log "2. anonymous sign-in reads users:getCurrentUser"
 tap sign_in_anonymous
+wait_for map_tab "" 90
+shot 02-map-tab
+tap open_profile
 wait_for live_query "$SIGNED_IN" 90
 wait_for connection "Connected" 60
 ACCOUNT=$(text account_id)
+[[ -n $ACCOUNT ]] || fail "no account_id text after sign-in" failure-account-id
 log "signed in as $ACCOUNT"
-shot 02-signed-in
+shot 02-signed-in-profile
 
 log "3. process death"
 kill_app
@@ -219,14 +265,15 @@ log "new process $(pid) reads the subscription as $ACCOUNT"
 shot 03-after-process-death
 
 log "4. reconnect after ${OFFLINE_SECONDS}s offline"
+BEFORE_OUTAGE=$(text live_query_subscription)
+[[ $BEFORE_OUTAGE =~ ^[0-9]+$ ]] || fail "no subscription number before the outage" failure-subscription
 airplane enable
 wait_for connection "Connecting" 120
 shot 04-offline
 sleep "$OFFLINE_SECONDS"
 airplane disable
 wait_for connection "Connected" 180
-wait_for live_query "$SIGNED_IN" 120
-fresh_subscription
+fresh_subscription "$BEFORE_OUTAGE"
 log "a new subscription after ${OFFLINE_SECONDS}s offline reads $ACCOUNT"
 shot 05-after-reconnect
 
@@ -237,6 +284,67 @@ wait_for live_query "$SIGNED_IN" 90
 same_account "after the reconnect and process death"
 shot 06-after-reconnect-and-process-death
 
-log "6. app logs"
+log "6. every link shape opens its screen"
+open_link "shelvr-preview:///item/abc"
+wait_for item_detail "" 30
+shot 07-link-item
+adb shell input keyevent KEYCODE_BACK
+wait_for map_tab
+log "back from a link returns to the Map"
+open_link "shelvr-preview://city/New%20York"
+wait_for city_title "New York" 30
+shot 08-link-city
+open_link "https://tryshelvr.app/l/tok123"
+expect_route /list-invite/tok123
+shot 09-app-link-list-invite
+open_link "https://shelvr-web.vercel.app/l/tok456/"
+expect_route /list-invite/tok456
+open_link "shelvr-preview:///digest/d1?from=push"
+wait_for library_tab
+shot 10-retired-digest-opens-library
+adb shell input keyevent KEYCODE_BACK
+wait_for map_tab
+log "back from the Library returns to the Map"
+open_link "shelvr-preview:///(app)/(tabs)/(spaces)"
+wait_for library_tab
+open_link "shelvr-preview://"
+wait_for map_tab
+open_link "shelvr-preview:///item/before-callback"
+wait_for item_detail "" 30
+open_link "https://tryshelvr.app/auth/callback?code=stale"
+sleep 3
+wait_for item_detail "" 5
+log "a stray OAuth callback leaves the open screen in place"
+open_link "shelvr-preview://"
+wait_for map_tab
+for recipient in "" "another-session"; do
+  open_push "/city/Paris" "$recipient"
+  sleep 5
+  wait_for map_tab
+  [[ -z $(find_node city_title present) ]] || fail "a push sent to '${recipient:-no session}' opened its screen" failure-push-account
+done
+shot 11-push-elsewhere
+log "a push without this session's registration opens nothing"
+tap tab_toggle
+wait_for library_tab
+tap add_spots
+expect_route /add-spots
+shot 12-add-spots
+adb shell input keyevent KEYCODE_BACK
+wait_for library_tab
+tap tab_toggle
+wait_for map_tab
+tap go_out
+wait_for city_title "Go out" 30
+shot 13-go-out
+adb shell am force-stop "$PKG"
+open_link "shelvr-preview:///item/cold"
+wait_for item_detail "" 90
+shot 14-cold-start-link
+open_link "shelvr-preview:///profile"
+wait_for live_query "$SIGNED_IN" 90
+same_account "after the link checks"
+
+log "7. app logs"
 check_logs || fail "main-thread disk access in app code (strictmode.txt)" failure-strictmode
 log "PASS"

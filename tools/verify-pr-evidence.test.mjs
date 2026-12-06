@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 
 import { createRepo } from "./temp-repo.mjs";
@@ -67,14 +68,14 @@ test("an empty Review section fails", () => {
 });
 
 test("owner files fail until approved; other files do not", () => {
-  const files = ["apps/native/convex/subscriptions.ts"];
+  const files = ["apps/backend/convex/subscriptions.ts"];
   assert.match(evidenceProblems(filled(), files)[0], /\/approve/);
   assert.deepEqual(
     evidenceProblems(filled(), files, [], { approved: true }),
     [],
   );
   assert.deepEqual(
-    evidenceProblems(filled(), ["apps/native/convex/items.ts"]),
+    evidenceProblems(filled(), ["apps/backend/convex/items.ts"]),
     [],
   );
 });
@@ -127,12 +128,12 @@ test("an approval counts only from the owner and only for the commit it names", 
 
 test("the owner paths cover billing, auth, release and CI", () => {
   for (const path of [
-    "apps/native/convex/subscriptions.ts",
-    "apps/native/convex/http.ts",
-    "apps/native/convex/users.ts",
-    "apps/native/convex/auth.config.ts",
-    "apps/native/convex/model/auth.ts",
-    "apps/native/convex/model/publicFunctions.ts",
+    "apps/backend/convex/subscriptions.ts",
+    "apps/backend/convex/http.ts",
+    "apps/backend/convex/users.ts",
+    "apps/backend/convex/auth.config.ts",
+    "apps/backend/convex/model/auth.ts",
+    "apps/backend/convex/model/publicFunctions.ts",
     "apps/native/src/lib/entitlement.ts",
     "apps/native/src/lib/revenuecat-sync.ts",
     "apps/native/src/lib/paywall-funnel.ts",
@@ -144,14 +145,18 @@ test("the owner paths cover billing, auth, release and CI", () => {
     "apps/native/src/lib/purchase-before-sign-in.ts",
     "apps/native/src/lib/manage-subscription.ts",
     "apps/native/src/lib/list-gate.ts",
-    "apps/native/convex/freeSaves.ts",
+    "apps/backend/convex/freeSaves.ts",
     "apps/native/eas.json",
     "apps/native/app.config.js",
     "apps/native/released-builds.json",
     "apps/ios/Config/Release.xcconfig",
     "apps/ios/Config/Shelvr.entitlements",
+    "apps/ios/ci_scripts/ci_post_clone.sh",
     "apps/ios/ShelvrKit/Sources/ShelvrKit/Auth/AuthSession.swift",
     "apps/ios/ShelvrKit/Sources/ShelvrKit/Backend.swift",
+    "apps/ios/ShelvrKit/Sources/ShelvrKit/AppEnvironment.swift",
+    "apps/ios/ShelvrKit/Package.swift",
+    "apps/ios/ShelvrKit/Package@swift-6.0.swift",
     "apps/ios/Shelvr.xcodeproj/project.pbxproj",
     "apps/android/settings.gradle.kts",
     "apps/android/build.gradle.kts",
@@ -177,15 +182,16 @@ test("the owner paths cover billing, auth, release and CI", () => {
     assert.equal(isOwnerFile(path), true, path);
   }
   for (const path of [
-    "apps/native/convex/items.ts",
-    "apps/native/convex/model/authHelpers.ts",
-    "apps/native/convex/subscriptions.test.ts",
+    "apps/backend/convex/items.ts",
+    "apps/backend/convex/model/authHelpers.ts",
+    "apps/backend/convex/subscriptions.test.ts",
     "apps/native/src/lib/entitlement-copy.ts",
     "apps/native/src/lib/paywall-funnel.test.ts",
     "apps/native/src/app/(app)/settings.tsx",
     "docs/architecture/local-qa.md",
     "apps/ios/ShelvrKit/Sources/ShelvrKit/Copy.swift",
     "apps/ios/ShelvrKit/Tests/ShelvrKitTests/AuthSessionTests.swift",
+    "apps/ios/ShelvrKit/Sources/ShelvrKit/AppEnvironmentX.swift",
     "apps/ios/Shelvr/SignInView.swift",
     "apps/android/app/src/main/kotlin/app/shelvr/save/Screens.kt",
     "apps/android/kit/src/test/kotlin/app/shelvr/kit/auth/AuthSessionTest.kt",
@@ -211,7 +217,7 @@ test("a heading that only starts with the title does not count", () => {
 
 test("a filled-in backend change passes without screenshots", () => {
   assert.deepEqual(
-    evidenceProblems(filled(), ["apps/native/convex/items.ts"]),
+    evidenceProblems(filled(), ["apps/backend/convex/items.ts"]),
     [],
   );
 });
@@ -400,7 +406,7 @@ test("which files count as UI", () => {
     "apps/native/app.config.js",
     "apps/native/modules/progressive-blur/ios/ProgressiveBlurView.swift",
     "apps/native/modules/recent-saves-widget/android/src/main/res/values-fr/strings.xml",
-    "apps/native/convex/model/notificationTranslations.json",
+    "apps/backend/convex/model/notificationTranslations.json",
     "apps/web/src/components/Hero.tsx",
     "apps/ios/Shelvr/SignInView.swift",
     "apps/ios/Shelvr/Assets.xcassets/AppIcon.appiconset/icon.png",
@@ -412,7 +418,7 @@ test("which files count as UI", () => {
     "apps/native/src/locales/message-types.ts",
     "apps/native/assets/fonts/crimson-pro-license.json",
     "apps/native/src/lib/format.ts",
-    "apps/native/convex/items.ts",
+    "apps/backend/convex/items.ts",
     ".github/workflows/ci.yml",
     "apps/ios/ShelvrKit/Sources/ShelvrKit/Copy.swift",
   ]) {
@@ -445,6 +451,46 @@ test("moving an owner file out of its path still lists the owner path", () => {
     commit("move");
     const files = changedFilesSince(base, "HEAD", dir);
     assert.deepEqual(files.sort(), [held, moved]);
+  } finally {
+    remove();
+  }
+});
+
+test("an edit made before the backend move is reported at its own path and needs the owner", () => {
+  const { dir, git, commit, remove } = createRepo("pr-evidence-premove-");
+  try {
+    const owner = "apps/native/convex/model/publicFunctions.ts";
+    const ui = "apps/native/convex/model/notificationTranslations.json";
+    commit("base", { [owner]: "export const A = 1;\n", [ui]: "{}\n" });
+    const base = git("rev-parse", "HEAD").trim();
+    commit("edit", { [owner]: "export const A = 2;\n", [ui]: '{"a":1}\n' });
+    const files = changedFilesSince(base, "HEAD", dir);
+    assert.deepEqual(files.sort(), [ui, owner]);
+    assert.ok(isOwnerFile(owner));
+    assert.ok(isUiFile(ui));
+    assert.match(
+      evidenceProblems(filled(), files)[0],
+      new RegExp(`\\(${owner}\\)`),
+    );
+  } finally {
+    remove();
+  }
+});
+
+test("the backend move names each owner file once, at its real path", () => {
+  const { dir, git, commit, remove } = createRepo("pr-evidence-move-");
+  try {
+    const old = "apps/native/convex/model/publicFunctions.ts";
+    commit("base", { [old]: "export const A = 1;\n".repeat(40) });
+    const base = git("rev-parse", "HEAD").trim();
+    mkdirSync(join(dir, "apps/backend"), { recursive: true });
+    git("mv", "apps/native/convex", "apps/backend/convex");
+    commit("move");
+    const files = changedFilesSince(base, "HEAD", dir);
+    const message = evidenceProblems(filled(), files)[0];
+    const named = message.match(/\(([^)]+)\)/)[1].split(", ");
+    assert.deepEqual(named.sort(), files.sort());
+    assert.equal(new Set(named).size, named.length);
   } finally {
     remove();
   }

@@ -1,22 +1,19 @@
 package app.shelvr.save.map
 
+import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
@@ -29,7 +26,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -44,7 +40,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -55,11 +50,10 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -132,7 +126,7 @@ private val HIDE_POINTS_OF_INTEREST = MapStyleOptions("""[{"featureType":"poi","
 
 @OptIn(MapsComposeExperimentalApi::class)
 @Composable
-fun MapScreen(userId: String) {
+fun MapScreen(userId: String, onCityInView: (String?) -> Unit, open: (String) -> Unit, actions: @Composable RowScope.() -> Unit) {
     val model: MapViewModel = viewModel(key = "map:$userId")
     val state by model.state.collectAsStateWithLifecycle()
     val filters by model.filters.collectAsStateWithLifecycle()
@@ -217,8 +211,8 @@ fun MapScreen(userId: String) {
     }
 
     val pins = remember(scene, idle) { pinsFor(scene, idle) }
-    val systemTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val systemBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val city = idle?.viewport?.city(current?.saved.orEmpty())
+    LaunchedEffect(city) { onCityInView(city) }
 
     Box(
         Modifier.fillMaxSize().testTag("map").onSizeChanged {
@@ -259,24 +253,28 @@ fun MapScreen(userId: String) {
         }
 
         Column(
-            Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding()
-                .onSizeChanged { with(density) { topHeight = it.height.toDp() + systemTop } },
+            Modifier.align(Alignment.TopCenter).fillMaxWidth()
+                .onSizeChanged { with(density) { topHeight = it.height.toDp() } }
+                .statusBarsPadding(),
         ) {
             MapHeader(
-                city = idle?.viewport?.city(current?.saved.orEmpty()),
+                city = city,
                 overview = scene?.visible.orEmpty().filter { it.isSaved },
                 failed = current?.failed == true,
+                onCity = { open("/city/${Uri.encode(it)}") },
                 onOverview = { places ->
                     opened = true
                     camera.fit(places, animated = true)
                 },
                 onRetry = model::retry,
+                actions = actions,
             )
         }
 
         Column(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(bottom = 8.dp)
-                .onSizeChanged { with(density) { bottomHeight = it.height.toDp() + 8.dp + systemBottom } },
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                .onSizeChanged { with(density) { bottomHeight = it.height.toDp() } }
+                .navigationBarsPadding().padding(bottom = 8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             if (current != null) MapFooter(current, filters, ::applyFilters)
@@ -284,7 +282,7 @@ fun MapScreen(userId: String) {
     }
 
     when (val shown = sheet) {
-        is PinSheet.Place -> MapPlaceSheet(shown.place) { sheet = null }
+        is PinSheet.Place -> MapPlaceSheet(shown.place, open) { sheet = null }
         is PinSheet.Cluster -> MapClusterSheet(shown.places, onPick = ::pick) { sheet = null }
         null -> Unit
     }
@@ -313,27 +311,33 @@ private fun MapHeader(
     city: String?,
     overview: List<MapPlace>,
     failed: Boolean,
+    onCity: (String) -> Unit,
     onOverview: (List<MapPlace>) -> Unit,
     onRetry: () -> Unit,
+    actions: @Composable RowScope.() -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 50.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (city != null) {
-                CityTitle(city, overview, onOverview)
-            } else {
-                Text(
-                    stringResource(R.string.wordmark),
-                    fontFamily = FontFamily.Serif,
-                    fontSize = 28.sp,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.semantics { heading() }.testTag("map_wordmark"),
-                )
+            Box(Modifier.weight(1f)) {
+                if (city != null) {
+                    CityTitle(city, overview, onCity, onOverview)
+                } else {
+                    Text(
+                        stringResource(R.string.navigation_map),
+                        fontSize = 30.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.75).sp,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.semantics { heading() }.testTag("map_wordmark"),
+                    )
+                }
             }
+            actions()
         }
         if (failed) {
             Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surface, shadowElevation = 2.dp) {
                 TextButton(onClick = onRetry, modifier = Modifier.heightIn(min = 44.dp).testTag("map_retry")) {
-                    Text(stringResource(R.string.map_retry))
+                    Text(stringResource(R.string.common_retry))
                 }
             }
         }
@@ -341,7 +345,7 @@ private fun MapHeader(
 }
 
 @Composable
-private fun CityTitle(city: String, overview: List<MapPlace>, onOverview: (List<MapPlace>) -> Unit) {
+private fun CityTitle(city: String, overview: List<MapPlace>, onCity: (String) -> Unit, onOverview: (List<MapPlace>) -> Unit) {
     val elsewhere = overview.any { place ->
         val other = place.city
         !other.isNullOrEmpty() && !other.equals(city, ignoreCase = true)
@@ -349,8 +353,7 @@ private fun CityTitle(city: String, overview: List<MapPlace>, onOverview: (List<
     var menu by remember { mutableStateOf(false) }
     Box {
         TextButton(
-            onClick = { menu = true },
-            enabled = elsewhere,
+            onClick = { if (elsewhere) menu = true else onCity(city) },
             contentPadding = PaddingValues(0.dp),
             modifier = Modifier.heightIn(min = 44.dp).testTag("map_city"),
         ) {
@@ -362,7 +365,7 @@ private fun CityTitle(city: String, overview: List<MapPlace>, onOverview: (List<
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.semantics { heading() },
+                modifier = Modifier.weight(1f, fill = false).semantics { heading() },
             )
             if (elsewhere) {
                 Icon(ExpandIcon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
@@ -370,12 +373,21 @@ private fun CityTitle(city: String, overview: List<MapPlace>, onOverview: (List<
         }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             DropdownMenuItem(
-                text = { Text(stringResource(R.string.map_show_all_cities)) },
+                text = { Text(city) },
+                onClick = {
+                    menu = false
+                    onCity(city)
+                },
+                modifier = Modifier.semantics { testTagsAsResourceId = true }.testTag("map_open_city"),
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.map_showAllCities)) },
                 leadingIcon = { Icon(MapIcon, contentDescription = null) },
                 onClick = {
                     menu = false
                     onOverview(overview)
                 },
+                modifier = Modifier.semantics { testTagsAsResourceId = true }.testTag("map_show_all_cities"),
             )
         }
     }
@@ -392,7 +404,7 @@ private fun MapFooter(state: MapUiState, filters: MapFilters, apply: (MapFilters
                 border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline),
             ) {
                 Text(
-                    stringResource(R.string.map_discover_zoom_hint),
+                    stringResource(R.string.map_discoverZoomHint),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center,
@@ -408,8 +420,8 @@ private fun MapFooter(state: MapUiState, filters: MapFilters, apply: (MapFilters
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).testTag("map_empty"),
         ) {
             Column(Modifier.padding(16.dp)) {
-                Text(stringResource(R.string.map_empty_title), fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                Text(stringResource(R.string.map_empty_body), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.map_emptyTitle), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.map_emptyBody), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -438,7 +450,7 @@ private fun FilterStrip(scene: MapScene, filters: MapFilters, apply: (MapFilters
             if (showClear) {
                 ChipSurface(selected = false, onClick = { apply(filters.copy(kinds = emptySet())) }, tag = "map_clear_kinds") {
                     Icon(CloseIcon, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Text(stringResource(R.string.map_clear_category_filters), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.map_clearCategoryFilters), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
             }
             if (scene.showsWentSwitch) VisitMenu(scene.filters.went) { apply(filters.copy(went = it)) }
@@ -493,7 +505,7 @@ private fun ChipSurface(selected: Boolean, onClick: () -> Unit, tag: String, con
 private fun VisitMenu(scope: WentFilter, choose: (WentFilter) -> Unit) {
     var open by remember { mutableStateOf(false) }
     val title = stringResource(visitTitle(scope))
-    val label = stringResource(R.string.map_visit_status)
+    val label = stringResource(R.string.map_visitStatus)
     Box {
         Box(Modifier.semantics { contentDescription = label; stateDescription = title; selected = scope != WentFilter.ALL }) {
             ChipSurface(selected = scope != WentFilter.ALL, onClick = { open = true }, tag = "map_visit_status") {
@@ -517,24 +529,15 @@ private fun VisitMenu(scope: WentFilter, choose: (WentFilter) -> Unit) {
 }
 
 private fun visitTitle(scope: WentFilter): Int = when (scope) {
-    WentFilter.ALL -> R.string.map_filter_all
-    WentFilter.WANT -> R.string.map_want_to_go
-    WentFilter.WENT -> R.string.map_went
+    WentFilter.ALL -> R.string.map_filterAll
+    WentFilter.WANT -> R.string.passport_wantToGo
+    WentFilter.WENT -> R.string.passport_wentNoDate
 }
 
 private fun visitIcon(scope: WentFilter) = when (scope) {
     WentFilter.ALL -> ClockIcon
     WentFilter.WANT -> BookmarkIcon
     WentFilter.WENT -> WentIcon
-}
-
-@Composable
-fun OpenMapButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    OutlinedButton(
-        onClick = onClick,
-        shape = RoundedCornerShape(12.dp),
-        modifier = modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("open_map"),
-    ) { Text(stringResource(R.string.map_open), color = MaterialTheme.colorScheme.onBackground) }
 }
 
 @OptIn(MapsComposeExperimentalApi::class)

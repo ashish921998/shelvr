@@ -4,6 +4,7 @@ import { ReelVideo } from "@/components/onboarding/reel-video";
 import { Coach } from "@/components/onboarding/share-sheets";
 import { AppSymbolIcon } from "@/components/symbol";
 import type { AhaSample } from "@/lib/aha-sample";
+import { isMotionStilledForE2E } from "@/lib/e2e-still-motion";
 import { t } from "@/lib/i18n";
 import { Image } from "expo-image";
 import { useState } from "react";
@@ -48,7 +49,9 @@ export function AhaReel({
           contentFit="cover"
           style={StyleSheet.absoluteFill}
         />
-        <ReelVideo reelCode={sample.videoCode} onPlaying={setPlaying} />
+        {isMotionStilledForE2E() ? null : (
+          <ReelVideo reelCode={sample.videoCode} onPlaying={setPlaying} />
+        )}
         <View style={styles.scrim} />
       </View>
       {dimmed ? <View style={styles.dim} /> : null}

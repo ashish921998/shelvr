@@ -1,0 +1,1639 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated from apps/native/src/locales/pt-BR.json by ./gradlew :kit:generateStringResources. Do not edit. -->
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="copy_locale">pt-BR</string>
+    <string name="tripShare_manage" formatted="false">Links de viagem compartilhados</string>
+    <string name="tripShare_more" formatted="false">Mais links de viagem</string>
+    <string name="tripPlanner_stopActions" formatted="false">Opções de %{name}</string>
+    <string name="tripPlanner_removeFromDay" formatted="false">Remover do dia</string>
+    <string name="tripPlanner_stopDetails" formatted="false">Detalhes da parada</string>
+    <string name="tripPlanner_stopTime" formatted="false">Horário (opcional)</string>
+    <string name="tripPlanner_stopTimeExample" formatted="false">ex.: 18:30</string>
+    <string name="tripPlanner_stopTimeInvalid" formatted="false">Digite um horário no formato de 24 horas, como 18:30.</string>
+    <string name="tripPlanner_stopNote" formatted="false">Nota (opcional)</string>
+    <string name="tripPlanner_stopNoteExample" formatted="false">Adicione uma reserva ou um lembrete</string>
+    <string name="tripShare_title" formatted="false">Compartilhar viagem</string>
+    <string name="tripShare_create" formatted="false">Quem tiver o link pode ver as paradas programadas, seus horários e notas. Você pode revogá-lo quando quiser.</string>
+    <string name="tripShare_active" formatted="false">O link somente para leitura está ativo e mostra as paradas programadas, seus horários e notas.</string>
+    <string name="tripShare_revoke" formatted="false">Revogar link</string>
+    <string name="tripShare_revokeBody" formatted="false">Quem usar este link perderá o acesso à viagem.</string>
+    <string name="datePlan_pickFirst" formatted="false">Escolher o primeiro lugar</string>
+    <string name="datePlan_firstStop" formatted="false">Primeira parada</string>
+    <string name="datePlan_tryAnotherFirst" formatted="false">Experimente outro primeiro lugar</string>
+    <string name="datePlan_firstUnavailable" formatted="false">Escolha outro lugar salvo ou salve mais lugares por perto.</string>
+    <string name="tripPlanner_moveStop" formatted="false">Mover %{name}</string>
+    <string name="goOut_dateDetail" formatted="false">Duas paradas próximas</string>
+    <string name="goOut_tripDetail" formatted="false">Roteiro dia a dia</string>
+    <string name="goOut_quickPick" formatted="false">Escolher um lugar</string>
+    <string name="goOut_quickPickBody" formatted="false">Um lugar aleatório entre os seus salvos</string>
+    <string name="goOut_question" formatted="false">Aonde vamos?</string>
+    <string name="goOut_any" formatted="false">Qualquer um</string>
+    <string name="goOut_roll" formatted="false">Sortear</string>
+    <string name="goOut_rollAgain" formatted="false">Sortear de novo</string>
+    <string name="goOut_yourPick" formatted="false">Sua escolha</string>
+    <string name="errors_unexpectedTitle" formatted="false">Algo deu errado</string>
+    <string name="errors_unexpectedBody" formatted="false">O Shelvr encontrou um erro inesperado. Seus conteúdos salvos ficam armazenados em nossos servidores.</string>
+    <string name="common_tryAgain" formatted="false">Tentar novamente</string>
+    <string name="item_reading" formatted="false">O Shelvr está lendo…</string>
+    <string name="common_hide" formatted="false">Ocultar</string>
+    <string name="common_show" formatted="false">Mostrar</string>
+    <string name="item_tags" formatted="false">Etiquetas</string>
+    <string name="item_similar" formatted="false">Conteúdos semelhantes</string>
+    <string name="item_continueOnX" formatted="false">Continuar lendo no X</string>
+    <string name="spaces_addItem" formatted="false">Adicionar à coleção</string>
+    <string name="spaces_dismissSuggestion" formatted="false">Descartar sugestão</string>
+    <string name="common_share" formatted="false">Compartilhar</string>
+    <string name="spaces_changeMembership" formatted="false">Alterar coleções</string>
+    <string name="spaces_removeFromSpace" formatted="false">Remover desta coleção</string>
+    <string name="common_delete" formatted="false">Excluir</string>
+    <string name="item_actions" formatted="false">Ações do conteúdo</string>
+    <string name="item_deleteTitle" formatted="false">Excluir este conteúdo?</string>
+    <string name="item_deleteBody" formatted="false">Ele será removido do Shelvr e de todas as coleções. Isso não pode ser desfeito.</string>
+    <string name="item_deleteEverywhere" formatted="false">Excluir de tudo</string>
+    <string name="common_cancel" formatted="false">Cancelar</string>
+    <string name="errors_photoUnavailable" formatted="false">Esta foto está indisponível ou vazia. Salve-a novamente.</string>
+    <string name="item_stillWorking" formatted="false">Ainda trabalhando</string>
+    <string name="item_retryLater" formatted="false">Aguarde mais alguns minutos. Se não terminar, a opção de tentar novamente reaparecerá.</string>
+    <string name="errors_retryTitle" formatted="false">Não foi possível tentar novamente</string>
+    <string name="errors_retrySoon" formatted="false">Tente novamente em instantes.</string>
+    <string name="item_savedPhoto" formatted="false">Foto salva</string>
+    <string name="item_untitled" formatted="false">Sem título</string>
+    <string name="pro_viewPlans" formatted="false">Ver planos Pro</string>
+    <string name="errors_productPhoto" formatted="false">Esta foto não pode ser usada na busca de produtos. Salve uma cópia válida menor.</string>
+    <string name="products_finding" formatted="false">Buscando links…</string>
+    <string name="products_shop" formatted="false">Comprar</string>
+    <string name="products_retry" formatted="false">Buscar links — tentar novamente</string>
+    <string name="products_noMatches" formatted="false">Nenhum resultado — buscar novamente</string>
+    <string name="item_untitledItem" formatted="false">Item sem título</string>
+    <string name="notifications_weeklyShelf" formatted="false">Estante semanal</string>
+    <string name="notifications_trialChannel" formatted="false">Lembretes do teste</string>
+    <plurals name="notifications_trialEndingTitle" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">Seu teste grátis termina em %{formattedCount} dia</item>
+        <item quantity="many">Seu teste grátis termina em %{formattedCount} dias</item>
+        <item quantity="other">Seu teste grátis termina em %{formattedCount} dias</item>
+    </plurals>
+    <string name="notifications_trialEndingBody" formatted="false">Continue com o Shelvr Pro ou cancele quando quiser pelo Perfil antes da renovação.</string>
+    <string name="notifications_trialLastDayTitle" formatted="false">Seu teste grátis termina amanhã</string>
+    <string name="notifications_trialLastDayBody" formatted="false">Se você não cancelou, o Shelvr Pro é renovado nesse momento. Gerencie pelo Perfil.</string>
+    <string name="notifications_trialPrimerTitle" formatted="false">Quer um aviso antes da cobrança?</string>
+    <string name="notifications_trialPrimerBody" formatted="false">Vamos te lembrar 2 dias antes do fim do teste, para que ele nunca renove de surpresa. Você pode cancelar quando quiser em Perfil.</string>
+    <string name="notifications_trialPrimerAllow" formatted="false">Me lembre</string>
+    <string name="notifications_trialPrimerWhen" formatted="false">Em 5 dias</string>
+    <string name="notifications_trialFirstDayTitle" formatted="false">Viu algo que vale a pena guardar?</string>
+    <string name="notifications_trialFirstDayBody" formatted="false">Compartilhe com o Shelvr de qualquer app ou cole o link aqui. Ele chega à sua estante com título e tags.</string>
+    <string name="notifications_trialThirdDayTitle" formatted="false">Sua estante está esperando</string>
+    <string name="notifications_trialThirdDayBody" formatted="false">Abra o Shelvr para ver o que você salvou nesta semana ou adicione algo novo.</string>
+    <string name="errors_searchTitle" formatted="false">Não foi possível buscar</string>
+    <string name="loading_app" formatted="false">Abrindo o Shelvr</string>
+    <string name="digest_backHome" formatted="false">Voltar ao início</string>
+    <string name="common_save" formatted="false">Salvar</string>
+    <string name="errors_saveTitle" formatted="false">Não foi possível salvar</string>
+    <string name="errors_tryAgain" formatted="false">Algo deu errado. Tente novamente.</string>
+    <string name="errors_notALink" formatted="false">Isso não é um link. Confira e tente de novo.</string>
+    <string name="errors_batchSaveTitle" formatted="false">Não foi possível salvar todas as imagens</string>
+    <string name="capture_retryFailed" formatted="false">A nova tentativa falhou</string>
+    <string name="common_done" formatted="false">Concluído</string>
+    <string name="common_seeAll" formatted="false">Ver tudo</string>
+    <string name="errors_batchUpload" formatted="false">O envio dessas imagens falhou. Tente novamente.</string>
+    <string name="capture_articleTitle" formatted="false">Salvar um link</string>
+    <string name="common_back" formatted="false">Voltar</string>
+    <string name="capture_linkPlaceholder" formatted="false">Cole ou digite um link…</string>
+    <string name="capture_linkHint" formatted="false">Um reel, TikTok ou página que cite lugares. O Shelvr coloca cada um na sua cidade.</string>
+    <string name="capture_linkSaved" formatted="false">Link salvo. Buscando lugares…</string>
+    <string name="capture_viewSave" formatted="false">Ver link salvo</string>
+    <string name="item_note" formatted="false">Nota</string>
+    <string name="item_article" formatted="false">Link</string>
+    <string name="errors_upload" formatted="false">O envio falhou. Tente novamente.</string>
+    <string name="errors_captureTitle" formatted="false">A captura falhou</string>
+    <string name="common_retry" formatted="false">Tentar de novo</string>
+    <string name="errors_savePhoto" formatted="false">Não foi possível salvar essa foto. Tente novamente.</string>
+    <string name="errors_takePhoto" formatted="false">Não foi possível tirar essa foto. Tente novamente.</string>
+    <string name="spaces_changeFailed" formatted="false">Não foi possível alterar a coleção</string>
+    <string name="spaces_changeFailedBody" formatted="false">Sua escolha anterior continua salva. Tente novamente.</string>
+    <string name="navigation_spaces" formatted="false">Coleções</string>
+    <string name="spaces_membershipHelp" formatted="false">Escolha onde guardar este conteúdo.</string>
+    <string name="spaces_dismissedHelp" formatted="false">Os conteúdos removidos ficam fora desta coleção até que sejam adicionados novamente.</string>
+    <string name="spaces_addedPrefix" formatted="false">Adicionado a</string>
+    <string name="spaces_removedPrefix" formatted="false">Removido de</string>
+    <string name="spaces_undoChange" formatted="false">Desfazer alteração de coleção</string>
+    <string name="common_undo" formatted="false">Desfazer</string>
+    <string name="common_unavailable" formatted="false">Indisponível</string>
+    <string name="item_unavailable" formatted="false">Este conteúdo está indisponível.</string>
+    <string name="spaces_noneAvailable" formatted="false">Ainda não há coleções — crie uma na aba Coleções.</string>
+    <string name="loading_space" formatted="false">Abrindo coleção</string>
+    <string name="spaces_unavailable" formatted="false">Esta coleção não está mais disponível.</string>
+    <string name="spaces_saveFailed" formatted="false">Não foi possível salvar a coleção</string>
+    <string name="spaces_createFailed" formatted="false">Não foi possível criar a coleção</string>
+    <string name="spaces_editTitle" formatted="false">Editar coleção</string>
+    <string name="spaces_newTitle" formatted="false">Nova coleção</string>
+    <string name="spaces_editorHelp" formatted="false">Dê um título — o Shelvr sugerirá conteúdos que combinam. Você escolhe o que fica.</string>
+    <string name="spaces_titlePlaceholder" formatted="false">Lista de compras para o apartamento</string>
+    <string name="spaces_dynamic" formatted="false">Dinâmica</string>
+    <string name="spaces_dynamicHelp" formatted="false">O Shelvr continua sugerindo conteúdos que combinam</string>
+    <string name="spaces_autoFile" formatted="false">Adicionar automaticamente</string>
+    <string name="spaces_autoFileHelp" formatted="false">Novos conteúdos que combinam entram direto. Remova quando quiser.</string>
+    <string name="common_saveChanges" formatted="false">Salvar alterações</string>
+    <string name="spaces_create" formatted="false">Criar coleção</string>
+    <string name="common_continue" formatted="false">Continuar</string>
+    <string name="pro_loadFailed" formatted="false">Não foi possível carregar as opções de assinatura. Verifique sua conexão e tente novamente. Se já comprou o Pro, restaure a compra quando a página de planos carregar ou gerencie a assinatura em Perfil.</string>
+    <string name="planGate_title" formatted="false">Escolha um plano para abrir o Shelvr</string>
+    <string name="planGate_body" formatted="false">Seus conteúdos salvos continuam onde você deixou.</string>
+    <string name="planGate_seePlans" formatted="false">Ver planos</string>
+    <string name="paywall_trialOffer" formatted="false">Comece por %{zero}, depois %{price}/ano.</string>
+    <string name="paywallGoal_travelHeadline" formatted="false">Planeje %{city} com seus lugares salvos.</string>
+    <string name="paywallGoal_travelHeadlineNoCity" formatted="false">Planeje sua próxima viagem com seus lugares salvos.</string>
+    <string name="paywallGoal_travelSubline" formatted="false">Transforme lugares salvos em uma viagem, dia a dia.</string>
+    <string name="paywallGoal_travelPhotoTag" formatted="false">Sua viagem de exemplo</string>
+    <string name="paywallGoal_travelAnswerOne" formatted="false">Viagens</string>
+    <string name="paywallGoal_travelAnswerTwo" formatted="false">%{city}</string>
+    <string name="paywallGoal_travelToday" formatted="false">Seus lugares salvos em %{city} viram um roteiro dia a dia.</string>
+    <string name="paywallGoal_travelTodayNoCity" formatted="false">Seus lugares salvos viram um roteiro dia a dia.</string>
+    <string name="paywallGoal_travelPlanTitle" formatted="false">Planeje %{city} com seus conteúdos salvos</string>
+    <string name="paywallGoal_travelPlanTitleNoCity" formatted="false">Planeje sua próxima viagem com seus conteúdos salvos</string>
+    <string name="paywallGoal_travelBenefitTitle" formatted="false">Monte uma viagem com seus lugares salvos</string>
+    <string name="paywallGoal_travelBenefitBody" formatted="false">Lugares salvos viram um roteiro dia a dia.</string>
+    <string name="paywallGoal_foodHeadline" formatted="false">Saiba onde comer da próxima vez.</string>
+    <string name="paywallGoal_foodHeadlineNoCity" formatted="false">Saiba onde comer da próxima vez.</string>
+    <string name="paywallGoal_foodSubline" formatted="false">Seus restaurantes salvos, juntos em um só mapa.</string>
+    <string name="paywallGoal_foodPhotoTag" formatted="false">Seus lugares de exemplo</string>
+    <string name="paywallGoal_foodAnswerOne" formatted="false">Onde comer</string>
+    <string name="paywallGoal_foodAnswerTwo" formatted="false">%{city}</string>
+    <string name="paywallGoal_foodToday" formatted="false">Seus lugares em %{city}, reduzidos a este fim de semana.</string>
+    <string name="paywallGoal_foodTodayNoCity" formatted="false">Seus lugares, reduzidos a este fim de semana.</string>
+    <string name="paywallGoal_foodPlanTitle" formatted="false">Saiba onde comer da próxima vez</string>
+    <string name="paywallGoal_foodPlanTitleNoCity" formatted="false">Saiba onde comer da próxima vez</string>
+    <string name="paywallGoal_foodBenefitTitle" formatted="false">Escolha onde comer</string>
+    <string name="paywallGoal_foodBenefitBody" formatted="false">Alguns dos seus lugares salvos, escolhidos para este fim de semana.</string>
+    <string name="paywallGoal_dateHeadline" formatted="false">Planeje seu encontro sem complicação.</string>
+    <string name="paywallGoal_dateSubline" formatted="false">Escolha aonde ir entre os lugares que você salvou.</string>
+    <string name="paywallGoal_datePhotoTag" formatted="false">Seu encontro de exemplo</string>
+    <string name="paywallGoal_dateAnswerOne" formatted="false">Encontros</string>
+    <string name="paywallGoal_dateAnswerTwo" formatted="false">%{city}</string>
+    <string name="paywallGoal_dateToday" formatted="false">Seus lugares salvos viram uma noite inteira.</string>
+    <string name="paywallGoal_datePlanTitle" formatted="false">Planeje seu encontro sem complicação</string>
+    <string name="paywallGoal_dateBenefitTitle" formatted="false">Escolha o lugar do seu próximo encontro</string>
+    <string name="paywallGoal_dateBenefitBody" formatted="false">Jantar, drinques e um passeio, todos lugares que você salvou.</string>
+    <string name="common_notNow" formatted="false">Agora não</string>
+    <string name="legal_termsShort" formatted="false">Termos</string>
+    <string name="legal_privacyShort" formatted="false">Privacidade</string>
+    <string name="pro_trial" formatted="false">Pro — Teste</string>
+    <string name="pro_lifetime" formatted="false">Pro — Vitalício</string>
+    <string name="pro_lapsed" formatted="false">Pro — Expirado</string>
+    <string name="pro_manage" formatted="false">Gerenciar assinatura</string>
+    <string name="pro_manageHelp" formatted="false">Gerencie sua assinatura na App Store.</string>
+    <string name="pro_openStore" formatted="false">Abrir App Store</string>
+    <string name="notifications_disabledTitle" formatted="false">As notificações estão desativadas</string>
+    <string name="notifications_disabledBody" formatted="false">Permita notificações do Shelvr nas configurações do dispositivo para ativar a estante semanal.</string>
+    <string name="notifications_previousAccount" formatted="false">As notificações ainda estão vinculadas a outra conta do Shelvr. Entre nessa conta neste dispositivo e saia dela. Depois, ative as notificações aqui.</string>
+    <string name="notifications_updateFailed" formatted="false">Não foi possível atualizar as notificações</string>
+    <string name="errors_trySoon" formatted="false">Tente novamente em instantes.</string>
+    <string name="pro_restoredTitle" formatted="false">Compras restauradas</string>
+    <string name="pro_notFoundTitle" formatted="false">Nenhuma compra ativa encontrada</string>
+    <string name="pro_restoreFailed" formatted="false">Não foi possível restaurar as compras</string>
+    <string name="account_signOutFailed" formatted="false">Não foi possível sair</string>
+    <string name="errors_connection" formatted="false">Verifique sua conexão e tente novamente.</string>
+    <string name="account_deleteTitle" formatted="false">Excluir conta?</string>
+    <string name="account_deleteIntro" formatted="false">Sua conta do Shelvr e todos os seus conteúdos serão excluídos permanentemente:</string>
+    <string name="account_deleteItems" formatted="false">• Links, notas e imagens</string>
+    <string name="account_deleteSpaces" formatted="false">• Coleções e associações</string>
+    <string name="account_deleteUploads" formatted="false">• Envios pendentes e identidade da conta</string>
+    <string name="account_subscriptionWarning" formatted="false">Excluir sua conta do Shelvr não cancela uma assinatura na App Store. Gerencie ou cancele o Pro nas configurações de assinatura do seu Apple ID, se necessário.</string>
+    <string name="account_delete" formatted="false">Excluir conta</string>
+    <string name="account_deleteFailed" formatted="false">Não foi possível excluir a conta</string>
+    <string name="errors_contactSupport" formatted="false">Algo deu errado. Verifique sua conexão e tente novamente ou envie um e-mail para %{supportEmail}.</string>
+    <string name="dev_resetTitle" formatted="false">Redefinir dados de teste do fluxo?</string>
+    <string name="dev_resetBody" formatted="false">Isso substitui os conteúdos e as coleções desta conta anônima de desenvolvimento por dados de fluxo determinísticos.</string>
+    <string name="dev_reset" formatted="false">Redefinir</string>
+    <string name="dev_resetSuccess" formatted="false">Dados de teste do fluxo prontos</string>
+    <string name="dev_resetFailed" formatted="false">Não foi possível redefinir os dados de teste</string>
+    <string name="dev_resetHelp" formatted="false">Use uma conta anônima em uma implantação de desenvolvimento e tente novamente.</string>
+    <string name="profile_close" formatted="false">Fechar perfil</string>
+    <string name="brand_tagline" formatted="false">Salve para depois.</string>
+    <string name="account_signedIn" formatted="false">Conectado</string>
+    <string name="dev_resetFixtures" formatted="false">Redefinir dados de teste do fluxo</string>
+    <string name="dev_resetting" formatted="false">Redefinindo dados de teste do fluxo…</string>
+    <string name="profile_ofFragment" formatted="false">de</string>
+    <string name="profile_photosFragment" formatted="false">fotos</string>
+    <string name="profile_appearance" formatted="false">Aparência</string>
+    <string name="profile_settings" formatted="false">Configurações</string>
+    <string name="notifications_weeklyHelp" formatted="false">Alguns conteúdos não abertos todo domingo</string>
+    <string name="notifications_toggleLabel" formatted="false">Notificações da estante semanal</string>
+    <string name="notifications_remindersLabel" formatted="false">Lembretes dos seus salvos</string>
+    <string name="notifications_remindersHelp" formatted="false">Um lugar salvo, um artigo não lido ou uma receita para testar, no máximo uma vez por dia</string>
+    <string name="notifications_remindersToggle" formatted="false">Notificações de lembretes dos salvos</string>
+    <string name="notifications_remindersChannel" formatted="false">Lembretes dos salvos</string>
+    <string name="notifications_planVotesChannel" formatted="false">Votos em planos</string>
+    <string name="notifications_remindersDisabledBody" formatted="false">Permita notificações do Shelvr nas configurações do dispositivo para receber lembretes dos seus salvos.</string>
+    <string name="feedback_open" formatted="false">Enviar comentários</string>
+    <string name="support_contact" formatted="false">Contatar suporte</string>
+    <string name="pro_restoring" formatted="false">Restaurando compras…</string>
+    <string name="pro_restore" formatted="false">Restaurar compras</string>
+    <string name="legal_terms" formatted="false">Termos de serviço</string>
+    <string name="legal_privacy" formatted="false">Política de privacidade</string>
+    <string name="account_signingOut" formatted="false">Saindo…</string>
+    <string name="account_signOut" formatted="false">Sair</string>
+    <string name="account_deleting" formatted="false">Excluindo…</string>
+    <string name="pro_checking" formatted="false">Verificando assinatura…</string>
+    <string name="pro_unlockShelvr" formatted="false">Desbloquear Shelvr Pro</string>
+    <string name="share_openToFinish" formatted="false">Abra o Shelvr após compartilhar para concluir o salvamento.</string>
+    <string name="share_openToSignIn" formatted="false">Guarde para mais tarde. Abra o Shelvr e entre para concluir o salvamento.</string>
+    <string name="share_copyNote" formatted="false">Copiar e remover a nota</string>
+    <string name="share_longNoteRecovery" formatted="false">Esta nota é muito longa para o Shelvr. Copie-a para a área de transferência e remova-a dos itens pendentes.</string>
+    <string name="share_reading" formatted="false">Lendo conteúdo compartilhado…</string>
+    <string name="share_empty" formatted="false">Nada para salvar</string>
+    <string name="share_pending" formatted="false">Alguns itens ainda estão pendentes.</string>
+    <string name="share_singleFailure" formatted="false">Não foi possível salvar um item.</string>
+    <string name="share_savedFragment" formatted="false">Salvo</string>
+    <string name="share_retryHelp" formatted="false">Tente novamente ou mantenha o que foi salvo.</string>
+    <string name="share_itemFailure" formatted="false">Não foi possível salvar este item</string>
+    <string name="share_continueSaved" formatted="false">Continuar com o que foi salvo</string>
+    <string name="share_finishFailed" formatted="false">Salvo, mas não concluído</string>
+    <string name="share_success" formatted="false">Salvo no Shelvr</string>
+    <string name="account_signingIn" formatted="false">Entrando</string>
+    <string name="account_signInTitle" formatted="false">Entre para manter seus itens salvos seguros em todos os seus dispositivos</string>
+    <string name="account_signInNotFinished" formatted="false">O login não foi concluído. Tente novamente.</string>
+    <string name="account_apple" formatted="false">Continuar com Apple</string>
+    <string name="account_google" formatted="false">Continuar com Google</string>
+    <string name="account_anonymous" formatted="false">Continuar sem conta</string>
+    <string name="addSheet_title" formatted="false">Adicionar lugares</string>
+    <string name="addSheet_pasteLink" formatted="false">Colar um link</string>
+    <string name="addSheet_pasteLinkHint" formatted="false">Um reel, TikTok ou página da web</string>
+    <string name="addSheet_howToShare" formatted="false">Como compartilhar</string>
+    <string name="addSheet_googleMapsList" formatted="false">Lista do Google Maps</string>
+    <string name="addSheet_saveWithSiri" formatted="false">Salvar com a Siri</string>
+    <string name="addSheet_organize" formatted="false">Organizar</string>
+    <string name="siri_lead" formatted="false">Diga uma destas frases para a Siri.</string>
+    <string name="siri_saveLinkTitle" formatted="false">Salvar um link</string>
+    <string name="siri_saveLinkBody" formatted="false">Salva uma página da web no Shelvr, que a lê e adiciona tags para você.</string>
+    <string name="siri_saveNoteTitle" formatted="false">Salvar uma nota</string>
+    <string name="siri_saveNoteBody" formatted="false">Salva o que você diz como uma nota.</string>
+    <string name="legal_continueFragment" formatted="false">Ao continuar, você aceita nossos</string>
+    <string name="legal_privacyFragment" formatted="false">e declara ter lido nossa</string>
+    <string name="feedback_invitationTitle" formatted="false">O que está achando do Shelvr?</string>
+    <string name="feedback_dismissInvitation" formatted="false">Dispensar convite para comentar</string>
+    <string name="feedback_close" formatted="false">Fechar comentários</string>
+    <string name="feedback_thanks" formatted="false">Obrigado pelos comentários!</string>
+    <string name="feedback_sendFailed" formatted="false">Não foi possível enviar os comentários agora.</string>
+    <string name="feedback_unavailable" formatted="false">Os comentários estão indisponíveis no momento.</string>
+    <string name="feedback_contactFragment" formatted="false">Você também pode falar diretamente com a gente:</string>
+    <string name="support_email" formatted="false">Enviar e-mail ao suporte</string>
+    <string name="common_close" formatted="false">Fechar</string>
+    <string name="feedback_prompt" formatted="false">O que você estava tentando fazer e o que atrapalhou?</string>
+    <string name="feedback_replyNotice" formatted="false">A Shelvr pode responder usando o e-mail da sua conta.</string>
+    <string name="feedback_messageLabel" formatted="false">Mensagem de comentários</string>
+    <string name="feedback_placeholder" formatted="false">Seus comentários…</string>
+    <string name="feedback_cancel" formatted="false">Cancelar comentários</string>
+    <string name="feedback_sending" formatted="false">Enviando…</string>
+    <string name="feedback_send" formatted="false">Enviar</string>
+    <string name="common_loading" formatted="false">Carregando</string>
+    <string name="navigation_home" formatted="false">Início</string>
+    <string name="navigation_library" formatted="false">Biblioteca</string>
+    <string name="navigation_map" formatted="false">Mapa</string>
+    <string name="navigation_search" formatted="false">Buscar</string>
+    <string name="digest_loadFailed" formatted="false">Não foi possível carregar sua estante semanal</string>
+    <string name="digest_retryHelp" formatted="false">Verifique sua conexão e tente abrir novamente.</string>
+    <string name="loading_digest" formatted="false">Abrindo sua estante semanal</string>
+    <string name="digest_emptyTitle" formatted="false">Nada esperando</string>
+    <string name="digest_emptyBody" formatted="false">Sua estante semanal aparecerá aqui quando houver alguns conteúdos não abertos.</string>
+    <string name="digest_eyebrow" formatted="false">CONTEÚDOS QUE MERECEM OUTRO OLHAR</string>
+    <string name="digest_title" formatted="false">Sua estante semanal</string>
+    <string name="digest_unopenedFragment" formatted="false">não abertos</string>
+    <string name="digest_waitingFragment" formatted="false">estão esperando por você.</string>
+    <string name="spaces_addFailed" formatted="false">Não foi possível adicionar à coleção</string>
+    <string name="errors_pleaseRetry" formatted="false">Tente novamente.</string>
+    <string name="spaces_undoFailed" formatted="false">Não foi possível desfazer</string>
+    <string name="spaces_undoFailedBody" formatted="false">O conteúdo continua nesta coleção. Tente novamente.</string>
+    <string name="item_deleteFailed" formatted="false">Não foi possível excluir o conteúdo</string>
+    <string name="loading_item" formatted="false">Abrindo conteúdo</string>
+    <string name="item_goneTitle" formatted="false">Removido</string>
+    <string name="item_goneBody" formatted="false">Este conteúdo não existe mais.</string>
+    <string name="item_copyLink" formatted="false">Copiar link</string>
+    <string name="products_findLinks" formatted="false">Buscar links</string>
+    <string name="common_dismiss" formatted="false">Descartar</string>
+    <string name="spaces_undoAdd" formatted="false">Desfazer adição à coleção</string>
+    <string name="spaces_gone" formatted="false">Esta coleção não existe mais.</string>
+    <string name="spaces_deleteTitle" formatted="false">Excluir coleção?</string>
+    <string name="spaces_deleteBody" formatted="false">Seus conteúdos continuam no Início — só a coleção desaparece.</string>
+    <string name="spaces_actions" formatted="false">Ações da coleção</string>
+    <string name="spaces_delete" formatted="false">Excluir coleção</string>
+    <string name="common_add" formatted="false">Adicionar</string>
+    <string name="spaces_addAll" formatted="false">Adicionar todos</string>
+    <string name="spaces_emptyTitle" formatted="false">Ainda não há nada aqui</string>
+    <string name="spaces_emptyBody" formatted="false">O Shelvr está buscando conteúdos que combinam com esta coleção —\nou adicione os seus com o + acima.</string>
+    <string name="plan_make" formatted="false">Fazer um plano</string>
+    <string name="plan_whenTitle" formatted="false">Quando você vai?</string>
+    <string name="plan_whenBody" formatted="false">Vamos montar com os lugares que você salvou em %{city}.</string>
+    <string name="plan_whenTonight" formatted="false">Hoje à noite</string>
+    <string name="plan_whenDay" formatted="false">Escolher um dia</string>
+    <string name="plan_whenDayDetail" formatted="false">Planeje uma noite com antecedência</string>
+    <string name="plan_whenDays" formatted="false">Alguns dias</string>
+    <string name="plan_whenPlanDay" formatted="false">Planejar este dia</string>
+    <string name="plan_button" formatted="false">Planejar</string>
+    <string name="plan_pickerTitle" formatted="false">O que você está planejando?</string>
+    <string name="plan_pickerBody" formatted="false">Feito só com o que você salvou. Nada inventado.</string>
+    <string name="plan_goOut" formatted="false">Sair</string>
+    <string name="plan_title" formatted="false">Sua seleção</string>
+    <string name="plan_reading" formatted="false">Lendo o que você salvou…</string>
+    <string name="plan_openMaps" formatted="false">Abrir no Mapas</string>
+    <string name="plan_openMapsFor" formatted="false">Abrir %{name} no Mapas</string>
+    <string name="plan_pick" formatted="false">Tira uma pra hoje</string>
+    <string name="plan_dealAgain" formatted="false">Tirar de novo</string>
+    <string name="plan_again" formatted="false">Embaralhar de novo</string>
+    <string name="plan_tonight" formatted="false">Hoje à noite: %{name}</string>
+    <string name="plan_weWent" formatted="false">Fomos</string>
+    <string name="plan_been" formatted="false">Já fomos</string>
+    <string name="plan_beenHint" formatted="false">Na próxima vez, %{name} não será sugerido.</string>
+    <string name="plan_deckHint" formatted="false">Toque numa carta pra virar. Deslize pra ver a próxima.</string>
+    <string name="plan_flipHint" formatted="false">Vira a carta</string>
+    <string name="plan_nextCard" formatted="false">Próxima carta</string>
+    <string name="plan_why" formatted="false">Por que este</string>
+    <string name="plan_from" formatted="false">De “%{title}”</string>
+    <string name="plan_emptyTitle" formatted="false">Nenhum lugar ainda</string>
+    <string name="plan_emptyBody" formatted="false">Não há lugares salvos ainda não visitados disponíveis para este plano. Salve mais lugares ou desmarque “Fomos” para incluir um deles de novo.</string>
+    <string name="plan_emptySpaceBody" formatted="false">Primeiro salve alguns lugares neste espaço e depois faça um plano.</string>
+    <string name="plan_failedTitle" formatted="false">Não foi possível fazer o plano</string>
+    <string name="plan_shareIntro" formatted="false">Nossa seleção de %{space}:</string>
+    <string name="plan_shareFooter" formatted="false">Feito com Shelvr %{url}</string>
+    <string name="plan_ask" formatted="false">Perguntar a alguém</string>
+    <string name="plan_askText" formatted="false">Para onde vamos? Toque ✓ nos lugares que você toparia: %{url}</string>
+    <string name="plan_askFailedTitle" formatted="false">Não foi possível criar o link de votação</string>
+    <plurals name="plan_voterCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} pessoa votou no seu link.</item>
+        <item quantity="many">%{formattedCount} pessoas votaram no seu link.</item>
+        <item quantity="other">%{formattedCount} pessoas votaram no seu link.</item>
+    </plurals>
+    <plurals name="plan_daysLeft" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">Falta %{formattedCount} dia.</item>
+        <item quantity="many">Faltam %{formattedCount} dias.</item>
+        <item quantity="other">Faltam %{formattedCount} dias.</item>
+    </plurals>
+    <string name="plan_tally" formatted="false">%{picks} iriam, %{passes} passam</string>
+    <string name="plan_votePushTitle" formatted="false">Primeiro voto na sua seleção de %{city}</string>
+    <string name="plan_wouldGo" formatted="false">%{name} toparia ir a %{place}.</string>
+    <string name="plan_wouldPass" formatted="false">%{name} não toparia ir a %{place}.</string>
+    <string name="plan_someoneWouldGo" formatted="false">Alguém toparia ir a %{place}.</string>
+    <string name="plan_someoneWouldPass" formatted="false">Alguém não toparia ir a %{place}.</string>
+    <string name="plan_askHint" formatted="false">Envie um link. Quem receber escolhe os lugares que toparia.</string>
+    <string name="plan_askBody" formatted="false">Escolha até %{limit} lugares. Quem receber toca ✓ nos que toparia, e os votos aparecem aqui.</string>
+    <string name="plan_askSend" formatted="false">Enviar link de votação</string>
+    <string name="plan_newLinkHint" formatted="false">Mudar os lugares cria um novo link. Os votos do antigo deixam de aparecer aqui.</string>
+    <string name="plan_shareLink" formatted="false">Compartilhar link de votação</string>
+    <string name="plan_noVotesYet" formatted="false">Ainda sem votos</string>
+    <string name="plan_votedPick" formatted="false">%{name} votou ✓ em %{place}</string>
+    <string name="plan_votedPass" formatted="false">%{name} votou ✕ em %{place}</string>
+    <string name="plan_someoneVotedPick" formatted="false">Alguém votou ✓ em %{place}</string>
+    <string name="plan_someoneVotedPass" formatted="false">Alguém votou ✕ em %{place}</string>
+    <plurals name="plan_votingClosed" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">Votação encerrada. %{formattedCount} pessoa votou.</item>
+        <item quantity="many">Votação encerrada. %{formattedCount} pessoas votaram.</item>
+        <item quantity="other">Votação encerrada. %{formattedCount} pessoas votaram.</item>
+    </plurals>
+    <string name="trip_make" formatted="false">Planejar minha viagem</string>
+    <string name="trip_pickTitle" formatted="false">Uma viagem</string>
+    <string name="trip_pickBody" formatted="false">Transforme seus lugares salvos em dias</string>
+    <string name="trip_yourTrip" formatted="false">Sua viagem para %{city}</string>
+    <string name="trip_yourTripNoCity" formatted="false">Sua viagem</string>
+    <string name="trip_loading" formatted="false">Carregando sua viagem</string>
+    <string name="trip_planTitle" formatted="false">Planeje sua viagem para %{city}</string>
+    <string name="trip_planTitleNoCity" formatted="false">Planeje sua viagem</string>
+    <plurals name="trip_planBody" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">Feito só com o seu %{formattedCount} item salvo. Nada inventado.</item>
+        <item quantity="many">Feito só com os seus %{formattedCount} itens salvos. Nada inventado.</item>
+        <item quantity="other">Feito só com os seus %{formattedCount} itens salvos. Nada inventado.</item>
+    </plurals>
+    <string name="trip_whichCity" formatted="false">Qual cidade?</string>
+    <string name="trip_howManyDays" formatted="false">Quantos dias</string>
+    <plurals name="trip_dayCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} dia</item>
+        <item quantity="many">%{formattedCount} dias</item>
+        <item quantity="other">%{formattedCount} dias</item>
+    </plurals>
+    <plurals name="trip_daysFill" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">Seus itens salvos preenchem cerca de %{formattedCount} dia nesse ritmo.</item>
+        <item quantity="many">Seus itens salvos preenchem cerca de %{formattedCount} dias nesse ritmo.</item>
+        <item quantity="other">Seus itens salvos preenchem cerca de %{formattedCount} dias nesse ritmo.</item>
+    </plurals>
+    <string name="trip_starting" formatted="false">Início</string>
+    <string name="trip_addDate" formatted="false">Adicionar uma data</string>
+    <string name="trip_clearDate" formatted="false">Remover a data</string>
+    <string name="trip_pace" formatted="false">Ritmo</string>
+    <string name="trip_paceEasy" formatted="false">Tranquilo</string>
+    <string name="trip_paceBalanced" formatted="false">Equilibrado</string>
+    <string name="trip_pacePacked" formatted="false">Intenso</string>
+    <string name="trip_build" formatted="false">Montar minha viagem</string>
+    <string name="trip_buildingRead" formatted="false">Lendo o que você salvou…</string>
+    <string name="trip_buildingFind" formatted="false">Encontrando cada lugar no mapa…</string>
+    <string name="trip_buildingGroup" formatted="false">Separando tudo em dias…</string>
+    <plurals name="trip_revealSaves" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} item salvo</item>
+        <item quantity="many">%{formattedCount} itens salvos</item>
+        <item quantity="other">%{formattedCount} itens salvos</item>
+    </plurals>
+    <string name="trip_revealLanding" formatted="false">pousando em %{city}</string>
+    <string name="trip_revealLandingNoCity" formatted="false">planejando sua viagem</string>
+    <string name="trip_revealSkip" formatted="false">Toque para pular</string>
+    <string name="trip_dayTab" formatted="false">Dia %{day}</string>
+    <string name="trip_dayTitleOne" formatted="false">Dia %{day} · %{area}</string>
+    <string name="trip_dayTitleTwo" formatted="false">Dia %{day} · %{first} e %{second}</string>
+    <plurals name="trip_stopCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} parada</item>
+        <item quantity="many">%{formattedCount} paradas</item>
+        <item quantity="other">%{formattedCount} paradas</item>
+    </plurals>
+    <string name="trip_emptyDay" formatted="false">Nada salvo cabe neste dia ainda. Salve mais alguns lugares e planeje de novo.</string>
+    <plurals name="trip_wishlistCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">Mais %{formattedCount} lugar salvo não coube</item>
+        <item quantity="many">Mais %{formattedCount} lugares salvos não couberam</item>
+        <item quantity="other">Mais %{formattedCount} lugares salvos não couberam</item>
+    </plurals>
+    <string name="trip_change" formatted="false">Mudar viagem</string>
+    <string name="trip_stopEyebrow" formatted="false">Parada %{number}</string>
+    <string name="trip_yourSave" formatted="false">Seu item salvo</string>
+    <string name="trip_yourSaveBy" formatted="false">Seu item salvo · %{creator}</string>
+    <string name="trip_openSave" formatted="false">Abrir o item salvo</string>
+    <string name="trip_directions" formatted="false">Rotas</string>
+    <string name="trip_swap" formatted="false">Trocar</string>
+    <string name="trip_emptyTitle" formatted="false">Nenhum lugar ainda</string>
+    <string name="trip_emptyBody" formatted="false">Não há lugares salvos ainda não visitados disponíveis para este plano. Salve mais lugares ou desmarque “Fomos” para incluir um deles de novo.</string>
+    <string name="trip_failedTitle" formatted="false">Não foi possível planejar a viagem</string>
+    <string name="tripTeaser_cityBarcelona" formatted="false">Barcelona</string>
+    <string name="tripTeaser_cityLisbon" formatted="false">Lisboa</string>
+    <string name="tripTeaser_cityLondon" formatted="false">Londres</string>
+    <string name="tripTeaser_cityLosAngeles" formatted="false">Los Angeles</string>
+    <string name="tripTeaser_cityNewYork" formatted="false">Nova York</string>
+    <string name="tripTeaser_cityParis" formatted="false">Paris</string>
+    <string name="tripTeaser_cityPrague" formatted="false">Praga</string>
+    <string name="tripTeaser_citySanFrancisco" formatted="false">São Francisco</string>
+    <string name="tripTeaser_citySeoul" formatted="false">Seul</string>
+    <string name="tripTeaser_cityTokyo" formatted="false">Tóquio</string>
+    <string name="tripTeaser_cityToronto" formatted="false">Toronto</string>
+    <string name="tripTeaser_cityChicago" formatted="false">Chicago</string>
+    <string name="tripTeaser_citySeattle" formatted="false">Seattle</string>
+    <string name="tripTeaser_cityAustin" formatted="false">Austin</string>
+    <string name="tripTeaser_cityDallas" formatted="false">Dallas</string>
+    <string name="tripTeaser_cityLasVegas" formatted="false">Las Vegas</string>
+    <string name="tripTeaser_cityVancouver" formatted="false">Vancouver</string>
+    <string name="tripTeaser_cityMontreal" formatted="false">Montreal</string>
+    <string name="tripTeaser_cityMadrid" formatted="false">Madri</string>
+    <string name="tripTeaser_cityBerlin" formatted="false">Berlim</string>
+    <string name="tripTeaser_cityFlorence" formatted="false">Florença</string>
+    <string name="tripTeaser_cityAmsterdam" formatted="false">Amsterdã</string>
+    <string name="tripTeaser_cityRome" formatted="false">Roma</string>
+    <string name="tripTeaser_cityCopenhagen" formatted="false">Copenhague</string>
+    <string name="tripTeaser_cityMilan" formatted="false">Milão</string>
+    <string name="tripTeaser_sourceArticle" formatted="false">Artigo</string>
+    <string name="tripTeaser_sourcePlace" formatted="false">Lugar salvo</string>
+    <string name="tripTeaser_sourceReel" formatted="false">Reel</string>
+    <string name="tripTeaser_mapLabel" formatted="false">Mapa de %{city} com %{places} paradas de exemplo</string>
+    <string name="tripTeaser_barcelonaDayOne" formatted="false">Barri Gòtic e El Born</string>
+    <string name="tripTeaser_barcelonaDayTwo" formatted="false">Eixample e Gràcia</string>
+    <string name="tripTeaser_lisbonDayOne" formatted="false">Castelo e Baixa</string>
+    <string name="tripTeaser_lisbonDayTwo" formatted="false">Belém</string>
+    <string name="tripTeaser_londonDayOne" formatted="false">Soho e Covent Garden</string>
+    <string name="tripTeaser_londonDayTwo" formatted="false">Borough e Bermondsey</string>
+    <string name="tripTeaser_losAngelesDayOne" formatted="false">Los Feliz e East Hollywood</string>
+    <string name="tripTeaser_losAngelesDayTwo" formatted="false">Santa Monica e Venice</string>
+    <string name="tripTeaser_newYorkDayOne" formatted="false">Greenwich Village e Chelsea</string>
+    <string name="tripTeaser_newYorkDayTwo" formatted="false">DUMBO e Brooklyn Heights</string>
+    <string name="tripTeaser_parisDayOne" formatted="false">Le Marais e Île de la Cité</string>
+    <string name="tripTeaser_parisDayTwo" formatted="false">Quartier Latin e Odéon</string>
+    <string name="tripTeaser_pragueDayOne" formatted="false">Staré Město</string>
+    <string name="tripTeaser_pragueDayTwo" formatted="false">Hradčany e Malá Strana</string>
+    <string name="tripTeaser_sanFranciscoDayOne" formatted="false">Mission District</string>
+    <string name="tripTeaser_sanFranciscoDayTwo" formatted="false">Russian Hill e North Beach</string>
+    <string name="tripTeaser_seoulDayOne" formatted="false">Gyeongbokgung e Insadong</string>
+    <string name="tripTeaser_seoulDayTwo" formatted="false">Myeongdong e Euljiro</string>
+    <string name="tripTeaser_tokyoDayOne" formatted="false">Yoyogi e Shibuya</string>
+    <string name="tripTeaser_tokyoDayTwo" formatted="false">Asakusa e Oshiage</string>
+    <string name="tripTeaser_torontoDayOne" formatted="false">Distrito do Entretenimento e Distrito Financeiro</string>
+    <string name="tripTeaser_torontoDayTwo" formatted="false">Kensington Market e Chinatown</string>
+    <string name="tripTeaser_chicagoDayOne" formatted="false">Loop e River North</string>
+    <string name="tripTeaser_chicagoDayTwo" formatted="false">Lincoln Park e Gold Coast</string>
+    <string name="tripTeaser_austinDayOne" formatted="false">Downtown e UT Austin</string>
+    <string name="tripTeaser_austinDayTwo" formatted="false">Zilker e East Austin</string>
+    <string name="tripTeaser_dallasDayOne" formatted="false">West End e Arts District</string>
+    <string name="tripTeaser_dallasDayTwo" formatted="false">University Park e Uptown</string>
+    <string name="tripTeaser_lasVegasDayOne" formatted="false">Chinatown e Strip</string>
+    <string name="tripTeaser_lasVegasDayTwo" formatted="false">Strip e Paradise</string>
+    <string name="tripTeaser_vancouverDayOne" formatted="false">Kitsilano e Downtown</string>
+    <string name="tripTeaser_vancouverDayTwo" formatted="false">Chinatown e Downtown</string>
+    <string name="tripTeaser_montrealDayOne" formatted="false">Côte-des-Neiges e Mount Royal</string>
+    <string name="tripTeaser_montrealDayTwo" formatted="false">Old Montreal e Downtown</string>
+    <string name="tripTeaser_madridDayOne" formatted="false">Lavapiés e Usera</string>
+    <string name="tripTeaser_madridDayTwo" formatted="false">Salamanca e Chueca</string>
+    <string name="tripTeaser_berlinDayOne" formatted="false">Potsdamer Platz e Kreuzberg</string>
+    <string name="tripTeaser_berlinDayTwo" formatted="false">Friedrichshain e Neukölln</string>
+    <string name="tripTeaser_florenceDayOne" formatted="false">Santa Maria Novella e Santa Croce</string>
+    <string name="tripTeaser_florenceDayTwo" formatted="false">San Niccolò e Santo Spirito</string>
+    <string name="tripTeaser_amsterdamDayOne" formatted="false">Museumplein e Canal Ring</string>
+    <string name="tripTeaser_amsterdamDayTwo" formatted="false">Westerpark e Jordaan</string>
+    <string name="tripTeaser_romeDayOne" formatted="false">Trastevere e Monti</string>
+    <string name="tripTeaser_romeDayTwo" formatted="false">Villa Borghese e Nomentano</string>
+    <string name="tripTeaser_copenhagenDayOne" formatted="false">Indre By e Nyhavn</string>
+    <string name="tripTeaser_copenhagenDayTwo" formatted="false">Frederiksberg e Vesterbro</string>
+    <string name="tripTeaser_milanDayOne" formatted="false">Sant\'Ambrogio e Navigli</string>
+    <string name="tripTeaser_milanDayTwo" formatted="false">Porta Venezia e Brera</string>
+    <string name="navigation_profile" formatted="false">Perfil</string>
+    <string name="capture_add" formatted="false">Adicionar conteúdo</string>
+    <string name="loading_home" formatted="false">Preparando sua estante</string>
+    <string name="navigation_mapHeader" formatted="false">mapa</string>
+    <string name="loading_map" formatted="false">Abrindo seu mapa</string>
+    <string name="map_proTitle" formatted="false">O mapa é uma função Pro</string>
+    <string name="map_proBody" formatted="false">Veja suas fotos salvas por localização com uma assinatura do Shelvr Pro.</string>
+    <string name="loading_places" formatted="false">Carregando lugares salvos</string>
+    <string name="map_emptyTitle" formatted="false">Ainda não há lugares no seu mapa</string>
+    <string name="map_emptyBody" formatted="false">Compartilhe um reel ou TikTok que cite lugares e eles aparecem aqui.</string>
+    <string name="map_discoverZoomHint" formatted="false">Amplie o mapa para ver mais sugestões.</string>
+    <string name="navigation_searchHeader" formatted="false">buscar</string>
+    <string name="search_placeholder" formatted="false">Busque seus conteúdos</string>
+    <string name="search_clear" formatted="false">Limpar busca</string>
+    <string name="search_resultLimit" formatted="false">Mostrando até 50 resultados. Busque pelo nome de um lugar para refinar a busca.</string>
+    <string name="search_emptyTitle" formatted="false">Encontre qualquer coisa</string>
+    <string name="search_emptyBody" formatted="false">A busca percorre suas notas e os títulos,\netiquetas e descrições escritos pelo Shelvr.</string>
+    <string name="search_noResultsTitle" formatted="false">Ainda nada</string>
+    <string name="navigation_spacesHeader" formatted="false">coleções</string>
+    <string name="spaces_addFirst" formatted="false">Adicionar primeiro conteúdo</string>
+    <string name="spaces_waitingTitle" formatted="false">Ainda vazias</string>
+    <string name="spaces_waitingBody" formatted="false">Elas aparecem na grade assim que algo for salvo nelas.</string>
+    <string name="loading_spaces" formatted="false">Abrindo suas coleções</string>
+    <string name="spaces_listEmptyTitle" formatted="false">Criar uma coleção</string>
+    <string name="spaces_listEmptyBody" formatted="false">Coleções reúnem um tema — inspiração de design,\nreceitas ou ideias de presentes. O Shelvr sugere conteúdos adequados;\nvocê escolhe o que fica.</string>
+    <string name="permissions_openSettings" formatted="false">Abrir configurações</string>
+    <string name="errors_photoTooLargeTitle" formatted="false">Foto grande demais</string>
+    <string name="errors_photoUnavailableTitle" formatted="false">Foto indisponível</string>
+    <string name="errors_pageNotFoundTitle" formatted="false">Página não encontrada</string>
+    <string name="errors_readPhotoTitle" formatted="false">Não foi possível ler a foto</string>
+    <string name="errors_itemFailedTitle" formatted="false">Não foi possível salvar</string>
+    <string name="item_pageGone" formatted="false">Esta página sumiu — foi excluída ou o link estava errado.</string>
+    <string name="item_pageFailed" formatted="false">O Shelvr não conseguiu ler esta página.</string>
+    <string name="item_stalled" formatted="false">Isso está demorando mais que o esperado.</string>
+    <string name="item_partial" formatted="false">Salvo apenas a partir do link — a página não carregou, então estes detalhes são estimativas.</string>
+    <string name="item_detailsMissing" formatted="false">Alguns detalhes não carregaram. Tente novamente para lê-lo outra vez.</string>
+    <string name="recipe_ingredients" formatted="false">Ingredientes</string>
+    <string name="recipe_steps" formatted="false">Modo de preparo</string>
+    <string name="recipe_stepNumber" formatted="false">Passo %{number}</string>
+    <plurals name="recipe_serves" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">Rende %{formattedCount} porção</item>
+        <item quantity="many">Rende %{formattedCount} porções</item>
+        <item quantity="other">Rende %{formattedCount} porções</item>
+    </plurals>
+    <string name="presets_articles" formatted="false">Artigos</string>
+    <string name="presets_recipes" formatted="false">Receitas</string>
+    <string name="presets_products" formatted="false">Produtos</string>
+    <string name="presets_homeDecor" formatted="false">Casa e decoração</string>
+    <string name="presets_travel" formatted="false">Viagens</string>
+    <string name="presets_fitness" formatted="false">Atividade física</string>
+    <string name="presets_inspiration" formatted="false">Inspiração</string>
+    <string name="presets_videos" formatted="false">Vídeos</string>
+    <string name="presets_readLater" formatted="false">Ler depois</string>
+    <string name="presets_longReads" formatted="false">Leituras longas</string>
+    <string name="presets_restaurants" formatted="false">Restaurantes para conhecer</string>
+    <string name="presets_wishlist" formatted="false">Lista de desejos</string>
+    <string name="presets_gifts" formatted="false">Ideias de presentes</string>
+    <string name="presets_decor" formatted="false">Ideias de decoração</string>
+    <string name="presets_trips" formatted="false">Ideias de viagens</string>
+    <string name="presets_workouts" formatted="false">Treinos</string>
+    <string name="presets_ideas" formatted="false">Ideias</string>
+    <string name="presets_watchLater" formatted="false">Assistir depois</string>
+    <string name="interests_foodRecipes" formatted="false">Comida e receitas</string>
+    <string name="interests_homeDesign" formatted="false">Casa e design</string>
+    <string name="interests_styleShopping" formatted="false">Estilo e compras</string>
+    <string name="interests_fitnessWellness" formatted="false">Fitness e bem-estar</string>
+    <string name="interests_aiTech" formatted="false">IA e tecnologia</string>
+    <string name="interests_businessProductivity" formatted="false">Negócios e produtividade</string>
+    <string name="interests_filmsBooksMusic" formatted="false">Filmes, livros e música</string>
+    <string name="interests_cityNotSure" formatted="false">Ainda não sei</string>
+    <string name="interests_vibeGoodFood" formatted="false">Boa comida</string>
+    <string name="interests_vibeCafes" formatted="false">Cafés charmosos</string>
+    <string name="interests_vibeDateNights" formatted="false">Noites a dois</string>
+    <string name="interests_vibeHiddenGems" formatted="false">Joias escondidas</string>
+    <string name="interests_vibeGoingOut" formatted="false">Sair à noite</string>
+    <string name="appearance_system" formatted="false">Sistema</string>
+    <string name="appearance_light" formatted="false">Claro</string>
+    <string name="appearance_warmDark" formatted="false">Escuro acolhedor</string>
+    <string name="appearance_neutralDark" formatted="false">Escuro (neutro)</string>
+    <string name="item_savedItem" formatted="false">Item salvo</string>
+    <string name="item_link" formatted="false">Link</string>
+    <string name="item_photo" formatted="false">Foto</string>
+    <string name="item_openSite" formatted="false">Abrir %{site}</string>
+    <string name="item_viewOnSite" formatted="false">Abrir em %{site}</string>
+    <string name="item_watchOnSite" formatted="false">Assistir em %{site}</string>
+    <string name="item_hideTags" formatted="false">Ocultar etiquetas: %{tags}</string>
+    <string name="item_showTags" formatted="false">Mostrar etiquetas: %{tags}</string>
+    <string name="item_inSpaces" formatted="false">Em %{spaces}</string>
+    <string name="item_photoFailed" formatted="false">O Shelvr não conseguiu ler esta foto.</string>
+    <string name="item_noteFailed" formatted="false">O Shelvr não conseguiu ler esta nota.</string>
+    <string name="item_noteTitlePlaceholder" formatted="false">Título</string>
+    <string name="item_noteTitleLabel" formatted="false">Título da nota</string>
+    <string name="item_noteTextLabel" formatted="false">Texto da nota</string>
+    <string name="item_details" formatted="false">Detalhes</string>
+    <string name="item_toggleCaption" formatted="false">Mostra ou oculta a legenda</string>
+    <string name="capture_partialFailure" formatted="false">%{saved} de %{total} salvos.\n%{reason}\nTentar novamente as imagens que falharam?</string>
+    <string name="pro_restoredBody" formatted="false">Sua compra na %{store} foi encontrada. O Shelvr Pro pode levar um instante para atualizar.</string>
+    <string name="pro_notFoundBody" formatted="false">Nenhuma compra ativa do Shelvr Pro foi encontrada para esta conta da %{store}.</string>
+    <string name="pro_restoreFailedBody" formatted="false">Verifique sua conexão e tente novamente. Você também pode gerenciar seu plano na %{store}.</string>
+    <string name="profile_appearanceLabel" formatted="false">Aparência: %{appearance}</string>
+    <string name="share_progress" formatted="false">Salvos %{saved} de %{total}…</string>
+    <plurals name="share_failureCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">Não foi possível salvar %{formattedCount} item</item>
+        <item quantity="many">Não foi possível salvar %{formattedCount} itens</item>
+        <item quantity="other">Não foi possível salvar %{formattedCount} itens</item>
+    </plurals>
+    <plurals name="spaces_saveCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} conteúdo salvo</item>
+        <item quantity="many">%{formattedCount} conteúdos salvos</item>
+        <item quantity="other">%{formattedCount} conteúdos salvos</item>
+    </plurals>
+    <plurals name="item_moreMedia" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">Mais %{formattedCount} foto nesta publicação</item>
+        <item quantity="many">Mais %{formattedCount} fotos nesta publicação</item>
+        <item quantity="other">Mais %{formattedCount} fotos nesta publicação</item>
+    </plurals>
+    <plurals name="spaces_suggestionCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} sugestão</item>
+        <item quantity="many">%{formattedCount} sugestões</item>
+        <item quantity="other">%{formattedCount} sugestões</item>
+    </plurals>
+    <plurals name="digest_waitingCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} conteúdo salvo esperando por você</item>
+        <item quantity="many">%{formattedCount} conteúdos salvos esperando por você</item>
+        <item quantity="other">%{formattedCount} conteúdos salvos esperando por você</item>
+    </plurals>
+    <plurals name="digest_namedCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">“%{title}” e mais %{formattedCount} conteúdo salvo esta semana</item>
+        <item quantity="many">“%{title}” e mais %{formattedCount} conteúdos salvos esta semana</item>
+        <item quantity="other">“%{title}” e mais %{formattedCount} conteúdos salvos esta semana</item>
+    </plurals>
+    <string name="digest_namedSingle" formatted="false">“%{title}”, salvo esta semana</string>
+    <plurals name="digest_namedShelfCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">“%{title}” e mais %{formattedCount} conteúdo esperando na sua estante</item>
+        <item quantity="many">“%{title}” e mais %{formattedCount} conteúdos esperando na sua estante</item>
+        <item quantity="other">“%{title}” e mais %{formattedCount} conteúdos esperando na sua estante</item>
+    </plurals>
+    <string name="digest_namedShelfSingle" formatted="false">“%{title}” está esperando na sua estante</string>
+    <string name="reminder_readTitle" formatted="false">Salvo para depois</string>
+    <string name="reminder_readBody" formatted="false">“%{title}” te espera quando você quiser.</string>
+    <string name="reminder_cookTitle" formatted="false">Das suas receitas salvas</string>
+    <string name="reminder_cookBody" formatted="false">Que tal fazer “%{title}” hoje?</string>
+    <string name="reminder_visitTitle" formatted="false">Dos seus lugares salvos</string>
+    <string name="reminder_visitBody" formatted="false">Ainda quer ir a “%{title}”?</string>
+    <string name="reminder_tripEveTitle" formatted="false">Sua viagem para %{city} é amanhã</string>
+    <plurals name="reminder_tripEveBody" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">Você salvou %{formattedCount} lugar para visitar.</item>
+        <item quantity="many">Você salvou %{formattedCount} de lugares para visitar.</item>
+        <item quantity="other">Você salvou %{formattedCount} lugares para visitar.</item>
+    </plurals>
+    <string name="search_noResults" formatted="false">Nenhum conteúdo corresponde a «%{query}».</string>
+    <string name="search_noResultsInCity" formatted="false">Nenhum conteúdo em %{city} corresponde a «%{query}».</string>
+    <string name="spaces_addedTo" formatted="false">Adicionado a %{space}</string>
+    <string name="spaces_removedFrom" formatted="false">Removido de %{space}</string>
+    <string name="errors_saveFallback" formatted="false">Falha ao salvar. Tente novamente.</string>
+    <string name="permissions_photosUsage" formatted="false">O Shelvr permite salvar fotos e capturas de tela da fototeca na sua biblioteca e organizar suas fotos.</string>
+    <string name="permissions_photosAddUsage" formatted="false">O Shelvr salva nas suas fotos as imagens que você compartilha, como o story do seu Passaporte.</string>
+    <string name="permissions_calendarUsage" formatted="false">O Shelvr adiciona eventos ao calendário a partir dos conteúdos que você salvou.</string>
+    <string name="permissions_locationUsage" formatted="false">O Shelvr mostra onde você está no mapa para você encontrar os lugares salvos por perto.</string>
+    <string name="share_savedCount" formatted="false">Salvos %{saved} de %{total}</string>
+    <string name="legal_consent" formatted="false">Ao continuar, você aceita nossos %{terms} e declara ter lido nossa %{privacy}.</string>
+    <string name="errors_photoTooLarge" formatted="false">Esta foto é grande demais para ser lida. Salve uma cópia menor (menos de 14 MB).</string>
+    <string name="errors_photoEmpty" formatted="false">Esta foto está vazia. Salve-a novamente.</string>
+    <string name="errors_photoLimit" formatted="false">Limite de fotos atingido (1.000). Exclua algumas fotos para salvar mais.</string>
+    <string name="errors_spaceNameEmpty" formatted="false">Dê um nome à coleção.</string>
+    <string name="errors_spaceNameTooLong" formatted="false">Os nomes das coleções podem ter até 60 caracteres.</string>
+    <string name="feedback_sendFailedContact" formatted="false">Não foi possível enviar os comentários agora. Você pode falar diretamente com a gente:</string>
+    <string name="feedback_unavailableContact" formatted="false">Os comentários estão indisponíveis no momento. Você pode falar diretamente com a gente:</string>
+    <string name="cancelSurvey_title" formatted="false">Por que você cancelou?</string>
+    <string name="cancelSurvey_body" formatted="false">Seu período de teste ainda está ativo, mas a renovação automática está desativada. Sua resposta nos ajuda e não altera sua assinatura.</string>
+    <string name="cancelSurvey_tooExpensive" formatted="false">Muito caro</string>
+    <string name="cancelSurvey_notUseful" formatted="false">Não é útil o suficiente</string>
+    <string name="cancelSurvey_missingFeature" formatted="false">Falta um recurso</string>
+    <string name="cancelSurvey_other" formatted="false">Outro motivo</string>
+    <string name="cancelSurvey_skipLabel" formatted="false">Pular pesquisa de cancelamento</string>
+    <string name="cancelSurvey_skip" formatted="false">Pular</string>
+    <string name="onboarding_openerTitle" formatted="false">Sua estante em uma semana.</string>
+    <string name="onboarding_openerBody" formatted="false">Links, fotos e notas, lidos e com título no momento em que você salva. O Shelvr sugere um espaço quando houver um que combine.</string>
+    <string name="onboarding_haveAccount" formatted="false">Já tem uma conta?</string>
+    <string name="onboarding_signIn" formatted="false">Entrar</string>
+    <string name="onboarding_invitedToList" formatted="false">Recebeu convite para uma lista?</string>
+    <string name="onboarding_joinList" formatted="false">Entrar</string>
+    <string name="onboarding_noInviteTitle" formatted="false">Nenhum link de convite encontrado</string>
+    <string name="onboarding_noInviteBody" formatted="false">Copie o link de convite que você recebeu e toque em Entrar de novo.</string>
+    <string name="onboarding_sampleTee" formatted="false">Camiseta encorpada, verde-sálvia</string>
+    <string name="onboarding_sampleNote" formatted="false">Pedir ao pai a receita do ragu, aquela com leite</string>
+    <string name="onboarding_sampleEspresso" formatted="false">La Marzocco, recondicionada</string>
+    <string name="onboarding_sampleFinishBook" formatted="false">Como terminar um livro de verdade</string>
+    <string name="onboarding_sampleOneThing" formatted="false">Por que ler uma coisa de cada vez</string>
+    <string name="onboarding_sampleRamen" formatted="false">Lámen de salmão com ovo mole</string>
+    <string name="onboarding_sampleSofa" formatted="false">Sofá de veludo de 3 lugares, verde-floresta</string>
+    <string name="onboarding_sampleDiner" formatted="false">A lanchonete das cabines vermelhas</string>
+    <string name="reveal_keepSaving" formatted="false">Continue salvando com o Pro</string>
+    <string name="reveal_trialNote" formatted="false">Novos assinantes ganham um teste grátis de 7 dias no plano anual. Cancele antes do fim e você não será cobrado.</string>
+    <string name="weekly_previewTime" formatted="false">dom. 9:00</string>
+    <string name="weekly_previewTitle" formatted="false">Sua estante semanal</string>
+    <string name="weekly_previewBody" formatted="false">%{title} e mais 2 esperando por você.</string>
+    <string name="weekly_previewFallback" formatted="false">O que você salvou e ainda não abriu.</string>
+    <string name="weekly_nudgeTitle" formatted="false">Não perca o que você salvou</string>
+    <string name="weekly_nudgeBody" formatted="false">Todo domingo, o Shelvr traz de volta o que você salvou e ainda não abriu, para que nada fique esquecido. Uma notificação semanal sobre o que você salvou. Mude quando quiser em Configurações.</string>
+    <string name="weekly_remindMe" formatted="false">Lembrar toda semana</string>
+    <plurals name="home_recallBody" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} conteúdo salvo antes combina com o que você acabou de adicionar.</item>
+        <item quantity="many">%{formattedCount} conteúdos salvos antes combinam com o que você acabou de adicionar.</item>
+        <item quantity="other">%{formattedCount} conteúdos salvos antes combinam com o que você acabou de adicionar.</item>
+    </plurals>
+    <string name="home_recallKicker" formatted="false">Da sua estante</string>
+    <plurals name="home_recallStackTitle" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} conteúdo mais antigo combina com “%{title}”</item>
+        <item quantity="many">%{formattedCount} conteúdos mais antigos combinam com “%{title}”</item>
+        <item quantity="other">%{formattedCount} conteúdos mais antigos combinam com “%{title}”</item>
+    </plurals>
+    <string name="home_recallSavedOn" formatted="false">Salvo em %{date}</string>
+    <string name="home_recallOldest" formatted="false">O mais antigo é de %{date}</string>
+    <string name="home_nextUpTitle" formatted="false">Abra este agora</string>
+    <string name="home_nextUpRead" formatted="false">Salvo para ler</string>
+    <string name="home_nextUpCook" formatted="false">Salvo para cozinhar</string>
+    <string name="home_nextUpWatch" formatted="false">Salvo para assistir</string>
+    <string name="home_nextUpOpen" formatted="false">Salvo para depois</string>
+    <string name="splash_skip" formatted="false">Pular introdução</string>
+    <string name="splash_tagline" formatted="false">Guarde para depois</string>
+    <string name="refundConsent_title" formatted="false">Termos atualizados</string>
+    <string name="refundConsent_disclosure" formatted="false">Atualizamos nossos termos sobre análises de reembolso da Apple. Ao concordar abaixo, você aceita os termos atualizados e permite que o Shelvr, por meio do RevenueCat, compartilhe informações de compra e entrega com a Apple quando você solicitar um reembolso. A Apple toma a decisão final. Seus itens salvos e os lugares neles não fazem parte disso.</string>
+    <string name="refundConsent_optional" formatted="false">O compartilhamento é opcional. Você pode continuar usando o Shelvr e solicitar reembolsos sem concordar em compartilhar. Você pode mudar sua escolha no Perfil.</string>
+    <string name="refundConsent_accept" formatted="false">Concordar e permitir compartilhamento</string>
+    <string name="refundConsent_later" formatted="false">Agora não</string>
+    <string name="refundConsent_error" formatted="false">Não foi possível salvar sua escolha. Tente novamente.</string>
+    <string name="refundConsent_setting" formatted="false">Dados para reembolsos da Apple</string>
+    <string name="refundConsent_enabled" formatted="false">Você permite compartilhar informações de compra e entrega com a Apple para analisar reembolsos.</string>
+    <string name="refundConsent_disabled" formatted="false">O compartilhamento de dados para reembolsos está desativado.</string>
+    <string name="refundConsent_syncPending" formatted="false">Sua escolha foi salva. Atualizando o RevenueCat; a configuração anterior pode valer até a conclusão.</string>
+    <string name="refundConsent_syncFailed" formatted="false">Sua escolha foi salva, mas não conseguimos confirmar se o compartilhamento de dados para reembolsos está ativado. Desative o compartilhamento e permita-o novamente para tentar de novo.</string>
+    <string name="refundConsent_withdraw" formatted="false">Desativar compartilhamento</string>
+    <string name="refundConsent_review" formatted="false">Revisar termos atualizados</string>
+    <string name="updates_title" formatted="false">Atualizações do app</string>
+    <string name="updates_check" formatted="false">Verificar atualizações</string>
+    <string name="updates_checking" formatted="false">Verificando…</string>
+    <string name="updates_downloading" formatted="false">Baixando…</string>
+    <string name="updates_restart" formatted="false">Reiniciar para atualizar</string>
+    <string name="updates_latest" formatted="false">Você está na versão mais recente.</string>
+    <string name="updates_checkFailed" formatted="false">Não foi possível verificar atualizações. Confira sua conexão e tente de novo.</string>
+    <string name="updates_restartFailed" formatted="false">Não foi possível reiniciar o Shelvr. Feche e abra o app de novo para concluir a atualização.</string>
+    <string name="updates_ready" formatted="false">Uma nova versão está pronta. Reinicie agora ou ela será instalada na próxima vez que você abrir o Shelvr.</string>
+    <string name="updates_development" formatted="false">As atualizações ficam desativadas em builds de desenvolvimento.</string>
+    <string name="updates_embedded" formatted="false">Usando a versão que veio com esta build.</string>
+    <string name="updates_running" formatted="false">Usando a atualização de %{date}.</string>
+    <string name="plan_dateNight" formatted="false">Noite a dois</string>
+    <string name="plan_saturday" formatted="false">Sábado</string>
+    <string name="plan_sunday" formatted="false">Domingo</string>
+    <string name="trip_slotDrinks" formatted="false">Drinks</string>
+    <string name="trip_slotDessert" formatted="false">Sobremesa</string>
+    <string name="trip_slotWalk" formatted="false">Passeio</string>
+    <string name="trip_slotBrunch" formatted="false">Brunch</string>
+    <string name="trip_slotCoffee" formatted="false">Café</string>
+    <string name="goal_citySomewhere" formatted="false">Outro lugar</string>
+    <string name="goal_citySearch" formatted="false">Buscar cidades</string>
+    <string name="homePlaces_planWhichCity" formatted="false">Qual cidade?</string>
+    <string name="homePlaces_planNeedsPlaces" formatted="false">Primeiro salve alguns lugares em uma cidade e depois faça um plano.</string>
+    <plurals name="homePlaces_noPlaceYet" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} item salvo, ainda sem lugar</item>
+        <item quantity="many">%{formattedCount} itens salvos, ainda sem lugar</item>
+        <item quantity="other">%{formattedCount} itens salvos, ainda sem lugar</item>
+    </plurals>
+    <string name="homePlaces_noPlaceReading" formatted="false">Buscando lugares…</string>
+    <string name="homePlaces_noPlaceNone" formatted="false">Nenhum lugar neste</string>
+    <string name="homePlaces_reviewTitle" formatted="false">Itens salvos sem lugar</string>
+    <string name="homePlaces_reviewBody" formatted="false">O Shelvr não conseguiu lê-los, ou eles não citam nenhum lugar. Tente de novo ou exclua.</string>
+    <string name="homePlaces_reviewFailed" formatted="false">Não foi possível ler este link</string>
+    <string name="homePlaces_toastNoPlace" formatted="false">Não encontramos lugares nesse link</string>
+    <string name="homePlaces_toastView" formatted="false">Ver</string>
+    <plurals name="homePlaces_spotCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} lugar</item>
+        <item quantity="many">%{formattedCount} lugares</item>
+        <item quantity="other">%{formattedCount} lugares</item>
+    </plurals>
+    <string name="homePlaces_yourSpaces" formatted="false">Suas coleções</string>
+    <string name="homePlaces_recents" formatted="false">Recentes</string>
+    <string name="homePlaces_collections" formatted="false">Coleções</string>
+    <string name="homePlaces_createCollection" formatted="false">Criar coleção</string>
+    <string name="homePlaces_newCollection" formatted="false">Nova coleção</string>
+    <string name="homePlaces_allSaves" formatted="false">Todos os salvos</string>
+    <string name="homePlaces_cities" formatted="false">Cidades</string>
+    <string name="homePlaces_withoutPlace" formatted="false">Sem lugar</string>
+    <string name="homePlaces_rowCount" formatted="false">%{title} (%{n})</string>
+    <string name="homePlaces_today" formatted="false">Hoje</string>
+    <string name="homePlaces_yesterday" formatted="false">Ontem</string>
+    <string name="homePlaces_countAtLeast" formatted="false">%{n}+</string>
+    <string name="homePlaces_emptyTitle" formatted="false">Salve lugares do TikTok ou Instagram</string>
+    <string name="homePlaces_emptyBody" formatted="false">Compartilhe um reel com o Shelvr e ele vai para a cidade dele.</string>
+    <string name="homePlaces_addSpot" formatted="false">Adicionar um lugar</string>
+    <string name="homePlaces_everythingSaved" formatted="false">Tudo que você salvou</string>
+    <string name="homePlaces_untitled" formatted="false">Sem título</string>
+    <string name="homePlaces_planDate" formatted="false">Planejar um encontro</string>
+    <string name="homePlaces_planDateHint" formatted="false">Uma noite, algumas paradas</string>
+    <string name="homePlaces_planTrip" formatted="false">Planejar uma viagem</string>
+    <plurals name="cityMap_placesFromSaves" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} lugar dos seus salvos</item>
+        <item quantity="many">%{formattedCount} lugares dos seus salvos</item>
+        <item quantity="other">%{formattedCount} lugares dos seus salvos</item>
+    </plurals>
+    <string name="cityMap_placesList" formatted="false">Lista de lugares</string>
+    <string name="cityMap_placeDetails" formatted="false">Detalhes de %{name}</string>
+    <string name="cityMap_removePlace" formatted="false">Remover %{name}</string>
+    <string name="cityMap_removedPlace" formatted="false">%{name} removido</string>
+    <string name="cityMap_noPlacesLeft" formatted="false">Não restam lugares</string>
+    <string name="cityMap_noPlacesLeftBody" formatted="false">Salve outro lugar em %{city} para vê-lo aqui.</string>
+    <plurals name="cityProgress_visited" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{visited} de %{formattedCount} visitado</item>
+        <item quantity="many">%{visited} de %{formattedCount} visitados</item>
+        <item quantity="other">%{visited} de %{formattedCount} visitados</item>
+    </plurals>
+    <string name="cityProgress_markVisited" formatted="false">Marcar %{name} como visitado</string>
+    <string name="cityProgress_unmarkVisited" formatted="false">Desmarcar %{name} como visitado</string>
+    <string name="cityProgress_rateLimited" formatted="false">Você fez muitas alterações nas suas visitas. Tente de novo em alguns minutos.</string>
+    <string name="cityCard_share" formatted="false">Compartilhar mapa</string>
+    <string name="cityCard_title" formatted="false">Minha lista de %{city}</string>
+    <string name="cityCard_footer" formatted="false">Salvo com o Shelvr</string>
+    <string name="cityCard_legendSaved" formatted="false">Quero ir</string>
+    <string name="cityCard_legendVisited" formatted="false">Já fui</string>
+    <string name="cityCard_mapLabel" formatted="false">Cartão do mapa de %{city}</string>
+    <string name="opener_tagline" formatted="false">Salve os lugares. A gente planeja o encontro ou a viagem.</string>
+    <string name="opener_yourCities" formatted="false">Suas cidades</string>
+    <string name="opener_datePreviewDescription" formatted="false">Duas paradas, 11 minutos a pé e um plano para compartilhar.</string>
+    <string name="opener_tripPreviewDescription" formatted="false">Um roteiro de três dias com lugares que você salvou.</string>
+    <string name="onboardingQ_skip" formatted="false">Pular</string>
+    <string name="onboardingQ_savedTitle" formatted="false">Quantos lugares você já salvou?</string>
+    <string name="onboardingQ_savedFew" formatted="false">Só alguns</string>
+    <string name="onboardingQ_savedTenToFifty" formatted="false">De 10 a 50</string>
+    <string name="onboardingQ_savedFiftyToTwoHundred" formatted="false">De 50 a 200</string>
+    <string name="onboardingQ_savedHundreds" formatted="false">Centenas</string>
+    <string name="onboardingQ_savedLostCount" formatted="false">Perdi a conta</string>
+    <string name="onboardingQ_goalTitle" formatted="false">O que você gostaria de planejar?</string>
+    <string name="onboardingQ_goalDate" formatted="false">Encontros</string>
+    <string name="onboardingQ_goalDateBody" formatted="false">Jantares, drinks, surpresas</string>
+    <string name="onboardingQ_goalTravel" formatted="false">Viagens</string>
+    <string name="onboardingQ_goalTravelBody" formatted="false">Dia a dia com o que você salvou</string>
+    <string name="onboardingQ_goalFood" formatted="false">Lugares para comer</string>
+    <string name="onboardingQ_goalFoodBody" formatted="false">Perto de mim, esta semana</string>
+    <string name="onboardingQ_goalEverything" formatted="false">Um pouco de tudo</string>
+    <string name="onboardingQ_cityBody" formatted="false">Vamos praticar com um reel real sobre as joias escondidas de lá.</string>
+    <string name="onboardingNotify_title" formatted="false">Não perca os lugares que você salvou.</string>
+    <string name="onboardingNotify_sub" formatted="false">O Shelvr lembra você antes de uma viagem e enquanto ainda dá para ir.</string>
+    <string name="onboardingNotify_allow" formatted="false">Ativar lembretes</string>
+    <string name="onboardingNotify_now" formatted="false">agora</string>
+    <string name="aha_shareTitle" formatted="false">Experimente salvar este reel.</string>
+    <string name="aha_sampleBadge" formatted="false">Exemplo</string>
+    <string name="aha_shareMessages" formatted="false">Mensagens</string>
+    <string name="aha_shareCopyLink" formatted="false">Copiar link</string>
+    <string name="aha_coachTapThis" formatted="false">Toque aqui →</string>
+    <string name="aha_coachShare" formatted="false">Toque em Compartilhar em… ↓</string>
+    <string name="aha_coachMore" formatted="false">Toque em Mais ↓</string>
+    <string name="aha_coachShelvr" formatted="false">Toque em Shelvr ↓</string>
+    <string name="aha_reading" formatted="false">Procurando os lugares…</string>
+    <string name="aha_sheetSearch" formatted="false">Pesquisar</string>
+    <string name="aha_sheetStory" formatted="false">Adicionar ao story</string>
+    <string name="aha_sheetShareTo" formatted="false">Compartilhar em…</string>
+    <string name="aha_sheetMail" formatted="false">Mail</string>
+    <string name="aha_sheetNotes" formatted="false">Notas</string>
+    <string name="aha_sheetMore" formatted="false">Mais</string>
+    <string name="aha_sheetApps" formatted="false">Apps</string>
+    <string name="aha_sheetFavorites" formatted="false">Favoritos</string>
+    <string name="aha_sheetSuggestions" formatted="false">Sugestões</string>
+    <string name="aha_addedTo" formatted="false">Adicionado a %{city}</string>
+    <string name="aha_cityPlaces" formatted="false">%{city} · 3 lugares</string>
+    <string name="aha_fromReel" formatted="false">Do reel de %{handle}</string>
+    <string name="aha_reelBy" formatted="false">Reel de exemplo de %{handle}</string>
+    <string name="welcomeLetter_title" formatted="false">Planeje menos, saia mais</string>
+    <string name="welcomeLetter_body" formatted="false">Boas-vindas ao Shelvr. Ele é para aqueles lugares que você sempre quer conhecer. Compartilhe um reel ou um post, e o Shelvr encontra os lugares, marca no mapa e transforma tudo em um encontro ou uma viagem. Comece com um que você salvou esta semana.</string>
+    <string name="welcomeLetter_signature" formatted="false">Ashish</string>
+    <string name="welcomeLetter_role" formatted="false">Criador do Shelvr</string>
+    <string name="welcomeLetter_cta" formatted="false">Explorar o Shelvr</string>
+    <string name="setup_title" formatted="false">Comece por aqui</string>
+    <string name="setup_progress" formatted="false">%{done} de %{total} feitos</string>
+    <string name="setup_tiktok" formatted="false">Compartilhe um TikTok</string>
+    <string name="setup_tiktokBody" formatted="false">Toque em Compartilhar no TikTok e depois no Shelvr.</string>
+    <string name="setup_instagram" formatted="false">Adicione um reel do Instagram ou um print</string>
+    <string name="setup_instagramBody" formatted="false">Compartilhe um reel ou salve um print de um lugar.</string>
+    <string name="setup_paste" formatted="false">Cole uma lista</string>
+    <string name="setup_pasteBody" formatted="false">Tem lugares nas suas Notas? Cole aqui.</string>
+    <string name="onboarding_openerSaveTitle" formatted="false">Você salvou.</string>
+    <string name="onboarding_openerSaveAccent" formatted="false">Agora vá conhecer.</string>
+    <string name="onboarding_openerSaveBody" formatted="false">Compartilhe um TikTok ou reel. O Shelvr encontra os lugares.</string>
+    <string name="onboarding_openerFileTitle" formatted="false">Seus lugares,</string>
+    <string name="onboarding_openerFileAccent" formatted="false">em um só mapa.</string>
+    <string name="onboarding_openerFileBody" formatted="false">Encontre seus lugares salvos, cidade por cidade.</string>
+    <string name="onboarding_openerPlanTitle" formatted="false">Faça planos</string>
+    <string name="onboarding_openerPlanAccent" formatted="false">com seus lugares salvos.</string>
+    <string name="onboarding_openerPlanBody" formatted="false">Escolha um lugar para um encontro ou planeje uma viagem.</string>
+    <string name="onboarding_sceneMessages" formatted="false">Mensagens</string>
+    <string name="onboarding_sceneNotes" formatted="false">Notas</string>
+    <string name="onboarding_sceneMore" formatted="false">Mais</string>
+    <string name="onboarding_sceneLisbon" formatted="false">Lisboa</string>
+    <string name="onboarding_sceneSpaceMeta" formatted="false">12 salvos · 9 lugares</string>
+    <string name="onboarding_scenePlaceTag" formatted="false">Lugar</string>
+    <string name="onboarding_scenePasteis" formatted="false">Pastéis de Belém</string>
+    <string name="onboarding_sceneMiradouro" formatted="false">Miradouro da Graça</string>
+    <string name="onboarding_sceneTimeOut" formatted="false">Time Out Market</string>
+    <string name="onboarding_sceneLxFactory" formatted="false">LX Factory</string>
+    <string name="onboarding_sceneFiled" formatted="false">Guardado em Lisboa</string>
+    <string name="onboarding_sceneDayTitle" formatted="false">Dia 1 · Alfama e o rio</string>
+    <string name="onboarding_sceneMorning" formatted="false">Manhã</string>
+    <string name="onboarding_sceneLunch" formatted="false">Almoço</string>
+    <string name="onboarding_sceneAfternoon" formatted="false">Tarde</string>
+    <string name="onboarding_sceneEvening" formatted="false">Noite</string>
+    <string name="signInScene_fromReels" formatted="false">De 3 reels que você salvou</string>
+    <string name="signInScene_dateTitle" formatted="false">Encontro · Alfama</string>
+    <string name="signInScene_sunset" formatted="false">Pôr do sol</string>
+    <string name="signInScene_dinner" formatted="false">Jantar</string>
+    <string name="signInScene_dessert" formatted="false">Sobremesa</string>
+    <string name="opener_getStarted" formatted="false">Começar</string>
+    <string name="map_kindFood" formatted="false">Comida</string>
+    <string name="map_kindCoffee" formatted="false">Café</string>
+    <string name="map_kindDessert" formatted="false">Doces</string>
+    <string name="map_kindDrinks" formatted="false">Drinks</string>
+    <string name="map_kindDateNight" formatted="false">Encontro</string>
+    <string name="map_kindActivities" formatted="false">O que fazer</string>
+    <string name="map_kindShopping" formatted="false">Compras</string>
+    <string name="map_kindStay" formatted="false">Hospedagem</string>
+    <string name="map_filters" formatted="false">Filtrar lugares</string>
+    <string name="map_filterAll" formatted="false">Tudo</string>
+    <string name="map_clearCategoryFilters" formatted="false">Limpar</string>
+    <string name="map_visitStatus" formatted="false">Status da visita</string>
+    <string name="map_searchPlaceholder" formatted="false">Buscar lugares</string>
+    <string name="map_searchNoResults" formatted="false">Nenhum lugar corresponde a «%{query}».</string>
+    <string name="map_searchMore" formatted="false">Mostrando %{count} de %{total}. Continue digitando para filtrar.</string>
+    <string name="map_showMyLocation" formatted="false">Mostrar minha localização</string>
+    <string name="map_closedToday" formatted="false">Fechado hoje</string>
+    <string name="map_openAllDay" formatted="false">Aberto 24 horas</string>
+    <string name="map_hoursToday" formatted="false">Hoje %{hours}</string>
+    <string name="map_showAllCities" formatted="false">Mostrar todas as suas cidades</string>
+    <string name="map_continueTrip" formatted="false">Continuar planejando %{name}</string>
+    <string name="navigation_trips" formatted="false">Viagens</string>
+    <string name="plans_title" formatted="false">Planos</string>
+    <string name="plans_together" formatted="false">Juntos</string>
+    <string name="plans_newList" formatted="false">Nova lista</string>
+    <string name="plans_trips" formatted="false">Viagens</string>
+    <string name="tripPlanner_loading" formatted="false">Carregando suas viagens</string>
+    <string name="tripPlanner_planTrip" formatted="false">Planejar uma viagem</string>
+    <string name="tripPlanner_emptyTitle" formatted="false">Nenhuma viagem ainda</string>
+    <string name="tripPlanner_emptyBody" formatted="false">Monte um roteiro dia a dia com os lugares que você salvou.</string>
+    <string name="tripPlanner_tripTitle" formatted="false">Viagem para %{city}</string>
+    <string name="tripPlanner_dateRange" formatted="false">%{start} – %{end}</string>
+    <string name="tripPlanner_lengthWithDates" formatted="false">%{days} · %{dates}</string>
+    <string name="tripPlanner_plannedDate" formatted="false">Planejado em %{date}</string>
+    <plurals name="tripPlanner_stopsFromSaves" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{stops} · %{formattedCount} dos seus salvos</item>
+        <item quantity="many">%{stops} · %{formattedCount} dos seus salvos</item>
+        <item quantity="other">%{stops} · %{formattedCount} dos seus salvos</item>
+    </plurals>
+    <string name="tripPlanner_dayWithDate" formatted="false">Dia %{day} · %{date}</string>
+    <string name="tripPlanner_tripActions" formatted="false">Ações da viagem</string>
+    <string name="tripPlanner_delete" formatted="false">Excluir viagem</string>
+    <string name="tripPlanner_deleteTitle" formatted="false">Excluir esta viagem?</string>
+    <string name="tripPlanner_deleteBody" formatted="false">Só o plano é excluído. Seus itens salvos continuam onde estão.</string>
+    <string name="tripPlanner_deleteFailed" formatted="false">Não foi possível excluir a viagem. Tente de novo.</string>
+    <string name="tripPlanner_goneTitle" formatted="false">Esta viagem não existe mais</string>
+    <string name="tripPlanner_goneBody" formatted="false">Talvez ela tenha sido excluída. Abra Viagens na biblioteca para planejar uma nova.</string>
+    <string name="tripPlanner_badgeYours" formatted="false">Seu</string>
+    <string name="tripPlanner_badgeSuggested" formatted="false">Sugerido</string>
+    <string name="tripPlanner_unplanned" formatted="false">Sem dia</string>
+    <string name="tripPlanner_unplannedHint" formatted="false">Lugares que não couberam e paradas que você tirou de um dia.</string>
+    <string name="tripPlanner_stayingAt" formatted="false">Hospedagem: %{name}</string>
+    <string name="tripPlanner_showDay" formatted="false">Mostrar o dia %{day} no mapa</string>
+    <string name="tripPlanner_allDays" formatted="false">Todos os dias</string>
+    <string name="tripPlanner_stopNumber" formatted="false">Parada %{number}</string>
+    <string name="tripPlanner_fromSave" formatted="false">De “%{title}”</string>
+    <string name="tripPlanner_whereTo" formatted="false">Para onde?</string>
+    <string name="tripPlanner_cityPlaceholder" formatted="false">Digite qualquer cidade</string>
+    <string name="tripPlanner_fewerDays" formatted="false">Um dia a menos</string>
+    <string name="tripPlanner_moreDays" formatted="false">Um dia a mais</string>
+    <string name="tripPlanner_interests" formatted="false">Do que você gosta?</string>
+    <string name="tripPlanner_interestsHint" formatted="false">Escolha pelo menos um.</string>
+    <string name="tripPlanner_interestFood" formatted="false">Comida</string>
+    <string name="tripPlanner_interestCoffee" formatted="false">Café</string>
+    <string name="tripPlanner_interestDrinks" formatted="false">Drinks</string>
+    <string name="tripPlanner_interestCulture" formatted="false">Museus e cultura</string>
+    <string name="tripPlanner_interestSights" formatted="false">Pontos turísticos</string>
+    <string name="tripPlanner_interestOutdoors" formatted="false">Parques e ar livre</string>
+    <string name="tripPlanner_interestShopping" formatted="false">Compras</string>
+    <plurals name="tripPlanner_paceStops" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">Cerca de %{formattedCount} parada por dia</item>
+        <item quantity="many">Cerca de %{formattedCount} paradas por dia</item>
+        <item quantity="other">Cerca de %{formattedCount} paradas por dia</item>
+    </plurals>
+    <string name="tripPlanner_stay" formatted="false">Onde você vai ficar</string>
+    <string name="tripPlanner_stayPlaceholder" formatted="false">Hotel ou bairro (opcional)</string>
+    <string name="tripPlanner_cityRequired" formatted="false">Escolha uma cidade ou digite uma.</string>
+    <string name="tripPlanner_emptyResult" formatted="false">Ainda não encontramos lugares suficientes em %{city}. Salve alguns lugares de lá ou tente outra cidade.</string>
+    <string name="tripPlanner_rateLimited" formatted="false">Você acabou de planejar muitas viagens. Tente de novo em alguns minutos.</string>
+    <string name="tripPlanner_failed" formatted="false">Não foi possível planejar a viagem. Verifique sua conexão e tente de novo.</string>
+    <string name="tripPlanner_revealTitle" formatted="false">Planejando sua viagem para %{city}</string>
+    <string name="tripPlanner_revealRead" formatted="false">Lendo o que você salvou…</string>
+    <string name="tripPlanner_revealFind" formatted="false">Procurando lugares por perto…</string>
+    <string name="tripPlanner_revealBuild" formatted="false">Montando seus dias…</string>
+    <string name="datePlan_title" formatted="false">Planeje um encontro em %{city}</string>
+    <string name="datePlan_classic" formatted="false">Clássico</string>
+    <string name="datePlan_classicHint" formatted="false">Jantar, depois drinks ou sobremesa</string>
+    <string name="datePlan_lowkey" formatted="false">Tranquilo</string>
+    <string name="datePlan_lowkeyHint" formatted="false">Café, depois uma caminhada</string>
+    <string name="datePlan_surprise" formatted="false">Me surpreenda</string>
+    <string name="datePlan_surpriseHint" formatted="false">A gente escolhe um que seus salvos permitem</string>
+    <string name="datePlan_planning" formatted="false">Procurando a noite de vocês</string>
+    <string name="datePlan_eveningTitle" formatted="false">A noite de vocês em %{city}</string>
+    <string name="datePlan_changeKindFor" formatted="false">Encontro %{kind}. Escolher outro tipo</string>
+    <string name="datePlan_changeKind" formatted="false">Escolher outro tipo</string>
+    <string name="datePlan_slotDinner" formatted="false">Jantar</string>
+    <string name="datePlan_slotAfter" formatted="false">Drinks ou sobremesa</string>
+    <string name="datePlan_slotCoffee" formatted="false">Café</string>
+    <string name="datePlan_slotWalk" formatted="false">Uma caminhada</string>
+    <string name="datePlan_walk" formatted="false">Cerca de %{minutes} min a pé</string>
+    <string name="datePlan_hours" formatted="false">Horários e informações</string>
+    <string name="datePlan_hoursFor" formatted="false">Horários e informações de %{name}</string>
+    <string name="datePlan_change" formatted="false">Trocar</string>
+    <string name="datePlan_changeFor" formatted="false">Trocar %{name}</string>
+    <string name="datePlan_directions" formatted="false">Rota até a parada 1</string>
+    <string name="datePlan_send" formatted="false">Enviar para seu par</string>
+    <string name="datePlan_saveToDay" formatted="false">Salvar para %{day}</string>
+    <string name="datePlan_savedToDay" formatted="false">Salvo para %{day}</string>
+    <string name="datePlan_saveFailed" formatted="false">Não foi possível salvar o plano. Tente de novo.</string>
+    <string name="datePlan_shareIntro" formatted="false">Noite a dois em %{city}? O plano é este:</string>
+    <string name="datePlan_noAnchorTitle" formatted="false">Nada salvo para isso ainda</string>
+    <string name="datePlan_noAnchorClassic" formatted="false">Salve um restaurante ou um bar em %{city} e planeje de novo.</string>
+    <string name="datePlan_noAnchorLowkey" formatted="false">Salve um café ou um parque em %{city} e planeje de novo.</string>
+    <string name="datePlan_noPairTitle" formatted="false">Seus lugares ficam longe um do outro</string>
+    <string name="datePlan_noPairBody" formatted="false">Nenhum dos seus lugares salvos em %{city} tem uma segunda parada a uma curta caminhada. Salve mais alguns por perto ou escolha outro tipo.</string>
+    <string name="datePlan_rateLimited" formatted="false">Você planejou muitos encontros agora há pouco. Tente de novo em alguns minutos.</string>
+    <string name="datePlan_failed" formatted="false">Não foi possível planejar o encontro. Verifique sua conexão e tente de novo.</string>
+    <string name="tripPlanner_badgeAdded" formatted="false">Adicionado</string>
+    <string name="tripPlanner_edit" formatted="false">Editar viagem</string>
+    <string name="tripPlanner_editHint" formatted="false">Toque e segure uma parada e arraste para reordenar ou mudar de dia.</string>
+    <string name="tripPlanner_nameLabel" formatted="false">Nome da viagem</string>
+    <string name="tripPlanner_addPlace" formatted="false">Adicionar um lugar</string>
+    <string name="tripPlanner_addPlaceTo" formatted="false">Adicionar um lugar ao %{day}</string>
+    <string name="tripPlanner_removeStop" formatted="false">Remover %{name}</string>
+    <string name="tripPlanner_placeStop" formatted="false">Colocar %{name} em um dia</string>
+    <string name="tripPlanner_moveUp" formatted="false">Mover para cima</string>
+    <string name="tripPlanner_moveDown" formatted="false">Mover para baixo</string>
+    <string name="tripPlanner_moveToDay" formatted="false">Mover para %{day}</string>
+    <string name="tripPlanner_moveToUnplanned" formatted="false">Mover para Sem dia</string>
+    <string name="tripPlanner_moved" formatted="false">%{name} movido</string>
+    <string name="tripPlanner_movedTo" formatted="false">%{name} movido para %{day}</string>
+    <string name="tripPlanner_removed" formatted="false">%{name} removido</string>
+    <string name="tripPlanner_editFailed" formatted="false">Não foi possível salvar a alteração. Tente de novo.</string>
+    <string name="tripPlanner_searchPlaceholder" formatted="false">Buscar lugares em %{city}</string>
+    <string name="tripPlanner_addTo" formatted="false">Adicionar a</string>
+    <string name="tripPlanner_fromSaves" formatted="false">Dos seus salvos</string>
+    <string name="tripPlanner_onAppleMaps" formatted="false">No Apple Maps</string>
+    <string name="tripPlanner_searching" formatted="false">Buscando…</string>
+    <string name="tripPlanner_searchEmpty" formatted="false">Nenhum lugar encontrado. Tente outro nome.</string>
+    <string name="tripPlanner_searchUnavailable" formatted="false">A busca não está disponível agora. Você ainda pode adicionar lugares salvos.</string>
+    <string name="tripPlanner_noSavesLeft" formatted="false">Todos os lugares que você salvou aqui já estão nesta viagem.</string>
+    <string name="tripPlanner_addFailed" formatted="false">Não foi possível adicionar o lugar. Tente de novo.</string>
+    <string name="tripPlanner_onTrip" formatted="false">Nesta viagem</string>
+    <string name="spots_finding" formatted="false">Procurando os lugares…</string>
+    <string name="spots_addedTo" formatted="false">Adicionado a %{city}</string>
+    <plurals name="spots_count" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} lugar deste salvo</item>
+        <item quantity="many">%{formattedCount} lugares deste salvo</item>
+        <item quantity="other">%{formattedCount} lugares deste salvo</item>
+    </plurals>
+    <string name="spots_openCity" formatted="false">Abrir %{city}</string>
+    <string name="spots_removePlace" formatted="false">Remover %{name} deste salvo</string>
+    <string name="spots_noneLeft" formatted="false">Nenhum lugar restante neste salvo</string>
+    <string name="spots_fixPlaces" formatted="false">Algum lugar está errado ou faltando?</string>
+    <string name="placeCategory_restaurant" formatted="false">Restaurante</string>
+    <string name="placeCategory_foodMarket" formatted="false">Mercado</string>
+    <string name="placeCategory_cafe" formatted="false">Café</string>
+    <string name="placeCategory_bakery" formatted="false">Padaria</string>
+    <string name="placeCategory_nightlife" formatted="false">Vida noturna</string>
+    <string name="placeCategory_brewery" formatted="false">Cervejaria</string>
+    <string name="placeCategory_winery" formatted="false">Vinícola</string>
+    <string name="placeCategory_distillery" formatted="false">Destilaria</string>
+    <string name="placeCategory_museum" formatted="false">Museu</string>
+    <string name="placeCategory_landmark" formatted="false">Ponto turístico</string>
+    <string name="placeCategory_nationalMonument" formatted="false">Monumento</string>
+    <string name="placeCategory_castle" formatted="false">Castelo</string>
+    <string name="placeCategory_fortress" formatted="false">Fortaleza</string>
+    <string name="placeCategory_park" formatted="false">Parque</string>
+    <string name="placeCategory_nationalPark" formatted="false">Parque nacional</string>
+    <string name="placeCategory_hiking" formatted="false">Trilha</string>
+    <string name="placeCategory_beach" formatted="false">Praia</string>
+    <string name="placeCategory_theater" formatted="false">Teatro</string>
+    <string name="placeCategory_movieTheater" formatted="false">Cinema</string>
+    <string name="placeCategory_musicVenue" formatted="false">Casa de shows</string>
+    <string name="placeCategory_stadium" formatted="false">Estádio</string>
+    <string name="placeCategory_zoo" formatted="false">Zoológico</string>
+    <string name="placeCategory_aquarium" formatted="false">Aquário</string>
+    <string name="placeCategory_planetarium" formatted="false">Planetário</string>
+    <string name="placeCategory_spa" formatted="false">Spa</string>
+    <string name="placeCategory_fitnessCenter" formatted="false">Academia</string>
+    <string name="placeCategory_amusementPark" formatted="false">Parque de diversões</string>
+    <string name="placeCategory_bowling" formatted="false">Boliche</string>
+    <string name="placeCategory_goKart" formatted="false">Kart</string>
+    <string name="placeCategory_miniGolf" formatted="false">Minigolfe</string>
+    <string name="placeCategory_rockClimbing" formatted="false">Escalada</string>
+    <string name="placeCategory_skating" formatted="false">Patinação</string>
+    <string name="placeCategory_store" formatted="false">Loja</string>
+    <string name="placeCategory_hotel" formatted="false">Hotel</string>
+    <string name="placeCorrection_title" formatted="false">Editar lugares</string>
+    <string name="placeCorrection_hint" formatted="false">Corrija um resultado ou adicione um lugar que falta. As viagens existentes não mudam.</string>
+    <string name="placeCorrection_replace" formatted="false">Substituir lugar</string>
+    <string name="placeCorrection_remove" formatted="false">Remover</string>
+    <string name="placeCorrection_city" formatted="false">Cidade</string>
+    <string name="placeCorrection_search" formatted="false">Buscar lugares</string>
+    <string name="placeCorrection_save" formatted="false">Salvar lugares</string>
+    <string name="placeCorrection_retry" formatted="false">Reabra este item para carregar os lugares atuais e tente novamente.</string>
+    <string name="placeCorrection_wait" formatted="false">Aguarde o processamento deste item terminar.</string>
+    <string name="sharedLists_title" formatted="false">Listas compartilhadas</string>
+    <string name="sharedLists_dateSurpriseHint" formatted="false">Vamos escolher um que dê certo com esta lista</string>
+    <string name="sharedLists_noAnchorClassic" formatted="false">Adicione a esta lista um restaurante ou bar em %{city} e planeje de novo.</string>
+    <string name="sharedLists_noAnchorLowkey" formatted="false">Adicione a esta lista um café ou parque em %{city} e planeje de novo.</string>
+    <string name="sharedLists_noPairBody" formatted="false">Nada nesta lista em %{city} tem uma segunda parada a uma curta caminhada. Adicione mais alguns por perto ou escolha outro tipo.</string>
+    <string name="sharedLists_hint" formatted="false">Lugares que você guarda com alguém</string>
+    <string name="sharedLists_start" formatted="false">Criar uma lista compartilhada</string>
+    <string name="sharedLists_newList" formatted="false">Nova lista compartilhada</string>
+    <string name="sharedLists_with" formatted="false">Com %{names}</string>
+    <string name="sharedLists_onlyYou" formatted="false">Só você por enquanto</string>
+    <string name="sharedLists_someone" formatted="false">Alguém</string>
+    <plurals name="sharedLists_newCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} novo</item>
+        <item quantity="many">%{formattedCount} novos</item>
+        <item quantity="other">%{formattedCount} novos</item>
+    </plurals>
+    <plurals name="sharedLists_activityOne" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{name} adicionou %{formattedCount} lugar</item>
+        <item quantity="many">%{name} adicionou %{formattedCount} lugares</item>
+        <item quantity="other">%{name} adicionou %{formattedCount} lugares</item>
+    </plurals>
+    <plurals name="sharedLists_activitySomeone" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">Alguém adicionou %{formattedCount} lugar</item>
+        <item quantity="many">Alguém adicionou %{formattedCount} lugares</item>
+        <item quantity="other">Alguém adicionou %{formattedCount} lugares</item>
+    </plurals>
+    <plurals name="sharedLists_activityMany" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} lugar novo de %{names}</item>
+        <item quantity="many">%{formattedCount} lugares novos de %{names}</item>
+        <item quantity="other">%{formattedCount} lugares novos de %{names}</item>
+    </plurals>
+    <string name="sharedLists_alsoAddTo" formatted="false">Adicionar também a</string>
+    <string name="sharedLists_alsoAddFull" formatted="false">%{name} está cheia. Remova um lugar para adicionar mais.</string>
+    <string name="sharedLists_alsoAddAlready" formatted="false">Esses lugares já estão em %{name}.</string>
+    <plurals name="sharedLists_willSee" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{name} vai ver %{formattedCount} lugar</item>
+        <item quantity="many">%{name} vai ver estes %{formattedCount}</item>
+        <item quantity="other">%{name} vai ver estes %{formattedCount}</item>
+    </plurals>
+    <string name="sharedLists_invite" formatted="false">Convidar</string>
+    <string name="sharedLists_newFrom" formatted="false">Novo de %{name}</string>
+    <string name="sharedLists_everythingElse" formatted="false">Tudo o mais</string>
+    <string name="sharedLists_savedBy" formatted="false">%{name} salvou</string>
+    <string name="sharedLists_youSaved" formatted="false">Você salvou</string>
+    <string name="sharedLists_pastMemberSaved" formatted="false">Alguém que saiu salvou</string>
+    <string name="sharedLists_someoneSaved" formatted="false">Alguém salvou</string>
+    <string name="sharedLists_notYet" formatted="false">Ainda não</string>
+    <string name="sharedLists_iWent" formatted="false">Eu fui</string>
+    <string name="sharedLists_wentYou" formatted="false">Você foi</string>
+    <string name="sharedLists_wentOne" formatted="false">%{name} foi</string>
+    <string name="sharedLists_wentYouAnd" formatted="false">Você e %{name} foram</string>
+    <string name="sharedLists_wentTwo" formatted="false">%{first} e %{second} foram</string>
+    <plurals name="sharedLists_wentYouAndMany" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">Você e mais %{formattedCount} pessoa foram</item>
+        <item quantity="many">Você e mais %{formattedCount} pessoas foram</item>
+        <item quantity="other">Você e mais %{formattedCount} pessoas foram</item>
+    </plurals>
+    <plurals name="sharedLists_wentMany" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{name} e mais %{formattedCount} pessoa foram</item>
+        <item quantity="many">%{name} e mais %{formattedCount} pessoas foram</item>
+        <item quantity="other">%{name} e mais %{formattedCount} pessoas foram</item>
+    </plurals>
+    <string name="sharedLists_removeFromList" formatted="false">Remover da lista</string>
+    <string name="sharedLists_placeActions" formatted="false">Ações do lugar</string>
+    <string name="sharedLists_listActions" formatted="false">Ações da lista</string>
+    <string name="sharedLists_trips" formatted="false">Suas viagens desta lista</string>
+    <string name="sharedLists_people" formatted="false">Pessoas</string>
+    <string name="sharedLists_you" formatted="false">Você</string>
+    <string name="sharedLists_leave" formatted="false">Sair da lista</string>
+    <string name="sharedLists_leaveTitle" formatted="false">Sair de %{name}?</string>
+    <string name="sharedLists_leaveBody" formatted="false">Os lugares que você adicionou ficam na lista.</string>
+    <string name="sharedLists_removeMember" formatted="false">Remover</string>
+    <string name="sharedLists_removeMemberTitle" formatted="false">Remover %{name}?</string>
+    <string name="sharedLists_removeMemberBody" formatted="false">A pessoa perde a lista e o link de convite antigo para de funcionar. Os lugares que ela adicionou ficam.</string>
+    <string name="sharedLists_goneTitle" formatted="false">Esta lista não existe mais</string>
+    <string name="sharedLists_goneBody" formatted="false">Você pode ter saído dela, ou ela foi excluída.</string>
+    <string name="sharedLists_backHome" formatted="false">Voltar ao Início</string>
+    <string name="sharedLists_emptyTitle" formatted="false">Nada aqui ainda</string>
+    <string name="sharedLists_emptyBody" formatted="false">Adicione um lugar, ou compartilhe um reel e adicione os lugares dele a esta lista.</string>
+    <string name="sharedLists_failed" formatted="false">Não foi possível atualizar a lista. Tente de novo.</string>
+    <string name="sharedLists_newTitle" formatted="false">Criar uma lista compartilhada</string>
+    <string name="sharedLists_newBody" formatted="false">Escolha os lugares que quer manter juntos. Seus outros salvos continuam seus.</string>
+    <string name="sharedLists_nameLabel" formatted="false">Nome</string>
+    <string name="sharedLists_namePlaceholder" formatted="false">Lugares para um encontro</string>
+    <string name="sharedLists_suggestDate" formatted="false">Lugares para um encontro</string>
+    <string name="sharedLists_suggestWeekend" formatted="false">Viagem de fim de semana</string>
+    <string name="sharedLists_suggestEat" formatted="false">Comer aqui</string>
+    <string name="sharedLists_startWith" formatted="false">Começar com</string>
+    <string name="sharedLists_inviteHint" formatted="false">Qualquer pessoa com o link pode entrar. Você pode removê-la depois.</string>
+    <string name="sharedLists_sendInvite" formatted="false">Enviar convite</string>
+    <string name="sharedLists_createFailed" formatted="false">Não foi possível criar a lista. Tente de novo.</string>
+    <string name="sharedLists_joinFailed" formatted="false">Não foi possível entrar nesta lista. Ela pode estar cheia. Tente de novo ou peça um novo link.</string>
+    <string name="sharedLists_onList" formatted="false">Na lista</string>
+    <string name="sharedLists_notCoveredTitle" formatted="false">A busca precisa do Pro</string>
+    <string name="sharedLists_notCoveredBody" formatted="false">Buscar no Apple Maps precisa do Pro na sua conta ou na de quem criou a lista.</string>
+    <string name="sharedLists_joinTitle" formatted="false">%{name} quer salvar lugares com você</string>
+    <string name="sharedLists_joinTitleNoName" formatted="false">Alguém quer salvar lugares com você</string>
+    <string name="sharedLists_joinBody" formatted="false">Adicione o que você encontrar, veja o que a outra pessoa encontra e planejem com tudo.</string>
+    <string name="sharedLists_joinFree" formatted="false">Entrar é grátis. Você não precisa do Pro.</string>
+    <string name="sharedLists_join" formatted="false">Entrar na lista</string>
+    <string name="sharedLists_nameTitle" formatted="false">Como devemos chamar você?</string>
+    <string name="sharedLists_nameBodyJoin" formatted="false">Seu nome aparece ao lado de cada lugar que você adicionar, para %{name} saber quem encontrou. Sem nome, você aparece como “Alguém”.</string>
+    <string name="sharedLists_nameBodyJoinNoName" formatted="false">Seu nome aparece ao lado de cada lugar que você adicionar, para todos saberem quem encontrou. Sem nome, você aparece como “Alguém”.</string>
+    <string name="sharedLists_nameBodyCreate" formatted="false">Seu convite e cada lugar que você adicionar levam seu nome, para todos saberem de quem vem. Sem nome, você aparece como “Alguém”.</string>
+    <string name="sharedLists_firstNamePlaceholder" formatted="false">Nome</string>
+    <string name="sharedLists_yourName" formatted="false">Seu nome</string>
+    <string name="sharedLists_namePreviewPlace" formatted="false">Um lugar que você adiciona</string>
+    <string name="sharedLists_nameSkip" formatted="false">Agora não</string>
+    <string name="sharedLists_nameFailed" formatted="false">Não foi possível salvar seu nome. Tente de novo.</string>
+    <plurals name="sharedLists_andMore" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">e %{formattedCount} mais</item>
+        <item quantity="many">e %{formattedCount} mais</item>
+        <item quantity="other">e %{formattedCount} mais</item>
+    </plurals>
+    <string name="sharedLists_deadTitle" formatted="false">Este convite não está mais ativo.</string>
+    <string name="sharedLists_deadBody" formatted="false">Peça um link novo.</string>
+    <string name="sharedLists_gateHint" formatted="false">Suas listas compartilhadas continuam abertas.</string>
+    <string name="tripPlanner_badgeOnList" formatted="false">Na sua lista</string>
+    <string name="sharedLists_startWithHint" formatted="false">Escolha ao menos uma cidade. Os lugares que você já salvou lá vêm junto.</string>
+    <string name="sharedLists_cityPlaceholder" formatted="false">Ou digite uma cidade</string>
+    <string name="sharedLists_typedCity" formatted="false">Digitada por você</string>
+    <string name="passport_wentNoDate" formatted="false">Fui</string>
+    <string name="passport_stampedTitle" formatted="false">Carimbado</string>
+    <plurals name="passport_stampedBody" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{name} está no seu passaporte. %{formattedCount} lugar até agora.</item>
+        <item quantity="many">%{name} está no seu passaporte. %{formattedCount} lugares até agora.</item>
+        <item quantity="other">%{name} está no seu passaporte. %{formattedCount} lugares até agora.</item>
+    </plurals>
+    <string name="passport_stampInk" formatted="false">%{city} · %{date}</string>
+    <string name="passport_coverCredit" formatted="false">Imagem do post que você salvou</string>
+    <string name="passport_removeStamp" formatted="false">Remover carimbo</string>
+    <string name="passport_momentStamped" formatted="false">%{name} carimbado</string>
+    <string name="passport_momentFirstInCity" formatted="false">Primeiro carimbo em %{city}</string>
+    <plurals name="passport_momentBulk" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} lugar carimbado</item>
+        <item quantity="many">%{formattedCount} lugares carimbados</item>
+        <item quantity="other">%{formattedCount} lugares carimbados</item>
+    </plurals>
+    <string name="passport_wantToGo" formatted="false">Quero ir</string>
+    <string name="passport_title" formatted="false">Passaporte</string>
+    <string name="passport_beenTitle" formatted="false">Já foi a algum destes?</string>
+    <string name="passport_beenBody" formatted="false">Carimbe os lugares aonde você já foi</string>
+    <string name="passport_beenSomewhere" formatted="false">Já foi a algum lugar?</string>
+    <plurals name="passport_placesCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} lugar</item>
+        <item quantity="many">%{formattedCount} lugares</item>
+        <item quantity="other">%{formattedCount} lugares</item>
+    </plurals>
+    <plurals name="passport_citiesCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} cidade</item>
+        <item quantity="many">%{formattedCount} cidades</item>
+        <item quantity="other">%{formattedCount} cidades</item>
+    </plurals>
+    <plurals name="passport_countriesCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} país</item>
+        <item quantity="many">%{formattedCount} países</item>
+        <item quantity="other">%{formattedCount} países</item>
+    </plurals>
+    <string name="passport_heroStamped" formatted="false">Lugares carimbados</string>
+    <string name="passport_heroWhere" formatted="false">%{cities} · %{countries}</string>
+    <string name="passport_heroNext" formatted="false">Próxima insígnia: %{badge}</string>
+    <string name="passport_places" formatted="false">Lugares</string>
+    <string name="passport_cities" formatted="false">Cidades</string>
+    <string name="passport_countries" formatted="false">Países</string>
+    <string name="passport_elsewhere" formatted="false">Outros lugares</string>
+    <string name="passport_coversCredit" formatted="false">Imagens dos posts que você salvou</string>
+    <string name="passport_pickBody" formatted="false">Marque os lugares aonde você foi antes de salvá-los aqui.</string>
+    <string name="passport_nothingToStamp" formatted="false">Todos os lugares que você salvou já estão no seu passaporte.</string>
+    <string name="passport_pickNone" formatted="false">Escolha os lugares aonde você foi</string>
+    <plurals name="passport_stampCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">Carimbar %{formattedCount} lugar</item>
+        <item quantity="many">Carimbar %{formattedCount} lugares</item>
+        <item quantity="other">Carimbar %{formattedCount} lugares</item>
+    </plurals>
+    <string name="passport_cardKicker" formatted="false">Saiu do grupo</string>
+    <plurals name="passport_cardTitle" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} lugar salvo onde finalmente fomos</item>
+        <item quantity="many">%{formattedCount} lugares salvos onde finalmente fomos</item>
+        <item quantity="other">%{formattedCount} lugares salvos onde finalmente fomos</item>
+    </plurals>
+    <string name="passport_cardSub" formatted="false">%{city} · %{month}</string>
+    <plurals name="passport_cardMore" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">+%{formattedCount} a mais</item>
+        <item quantity="many">+%{formattedCount} a mais</item>
+        <item quantity="other">+%{formattedCount} a mais</item>
+    </plurals>
+    <string name="passport_cardSavedInstagram" formatted="false">Salvo no Instagram.</string>
+    <string name="passport_cardSavedTiktok" formatted="false">Salvo no TikTok.</string>
+    <string name="passport_cardSavedBoth" formatted="false">Salvo no Instagram e no TikTok.</string>
+    <string name="passport_cardSavedElsewhere" formatted="false">Salvo para depois.</string>
+    <string name="passport_cardWent" formatted="false">Fomos com o Shelvr.</string>
+    <string name="passportStory_screenTitle" formatted="false">Seu passaporte</string>
+    <string name="passportStory_kicker" formatted="false">Passaporte · %{year}</string>
+    <plurals name="passportStory_titleReels" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">Fui a %{formattedCount} lugar que salvei de reels.</item>
+        <item quantity="many">Fui a %{formattedCount} lugares que salvei de reels.</item>
+        <item quantity="other">Fui a %{formattedCount} lugares que salvei de reels.</item>
+    </plurals>
+    <plurals name="passportStory_titleSaved" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">Fui a %{formattedCount} lugar que salvei.</item>
+        <item quantity="many">Fui a %{formattedCount} lugares que salvei.</item>
+        <item quantity="other">Fui a %{formattedCount} lugares que salvei.</item>
+    </plurals>
+    <plurals name="passportStory_together" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} carimbado com amigos</item>
+        <item quantity="many">%{formattedCount} carimbados com amigos</item>
+        <item quantity="other">%{formattedCount} carimbados com amigos</item>
+    </plurals>
+    <string name="passportStory_more" formatted="false">+%{more}</string>
+    <string name="passportStory_tagline" formatted="false">Salve agora.\nE vá de verdade.</string>
+    <string name="passportStory_scan" formatted="false">Escaneie para comparar passaportes</string>
+    <string name="passportStory_shareLink" formatted="false">Compartilhar como link</string>
+    <string name="passportStory_linkNotePassportMenu" formatted="false">Ao compartilhar, o link do seu passaporte é ativado para que o código possa abri-lo. Você pode parar de compartilhar pelo menu do passaporte.</string>
+    <string name="passportStory_linkNote" formatted="false">Compartilhar ativa o link do seu passaporte para que o código o abra. Você pode parar de compartilhar quando quiser nos Ajustes.</string>
+    <string name="passport_shareCity" formatted="false">Compartilhar %{city}</string>
+    <string name="passport_momentCityComplete" formatted="false">Você completou %{city}</string>
+    <string name="passport_ringCount" formatted="false">%{visited} de %{total}</string>
+    <plurals name="passport_ringLabel" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{visited} de %{formattedCount} lugar carimbado em %{city}</item>
+        <item quantity="many">%{visited} de %{formattedCount} lugares carimbados em %{city}</item>
+        <item quantity="other">%{visited} de %{formattedCount} lugares carimbados em %{city}</item>
+    </plurals>
+    <plurals name="passport_ringLocked" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} lugar salvo em %{city}</item>
+        <item quantity="many">%{formattedCount} lugares salvos em %{city}</item>
+        <item quantity="other">%{formattedCount} lugares salvos em %{city}</item>
+    </plurals>
+    <string name="passport_ringHint" formatted="false">Mostra os lugares que faltam carimbar</string>
+    <string name="passport_ringLockedHint" formatted="false">Carimbe lugares com o Shelvr Pro</string>
+    <string name="passport_notStampedYet" formatted="false">Salvos, ainda sem carimbo</string>
+    <string name="passport_nextTitle" formatted="false">Para carimbar</string>
+    <plurals name="passport_nextBody" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">Falta carimbar %{formattedCount} lugar em %{city}</item>
+        <item quantity="many">Faltam carimbar %{formattedCount} lugares em %{city}</item>
+        <item quantity="other">Faltam carimbar %{formattedCount} lugares em %{city}</item>
+    </plurals>
+    <string name="passport_cityAllStamped" formatted="false">Todos os lugares que você salvou em %{city} estão carimbados.</string>
+    <string name="passport_nextEmpty" formatted="false">Nenhum lugar para mostrar em %{city} no momento.</string>
+    <string name="passport_stampPlace" formatted="false">Carimbar</string>
+    <string name="passport_stampPlaceLabel" formatted="false">Carimbar %{name}</string>
+    <string name="badges_title" formatted="false">Conquistas</string>
+    <string name="badges_earned" formatted="false">Insígnia conquistada</string>
+    <string name="badges_unlocked" formatted="false">Insígnia %{badge} conquistada</string>
+    <plurals name="badges_moreEarned" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">E mais %{formattedCount} insígnia</item>
+        <item quantity="many">E mais %{formattedCount} insígnias</item>
+        <item quantity="other">E mais %{formattedCount} insígnias</item>
+    </plurals>
+    <string name="badges_shareMessage" formatted="false">Ganhei a insígnia %{badge} no meu passaporte do Shelvr.</string>
+    <string name="badges_shareHint" formatted="false">Compartilha esta insígnia</string>
+    <string name="badges_lockedHint" formatted="false">Ganhe insígnias com o Shelvr Pro</string>
+    <string name="badges_firstStamp" formatted="false">Primeiro carimbo</string>
+    <string name="badges_explorer" formatted="false">Explorador</string>
+    <string name="badges_wanderer" formatted="false">Andarilho</string>
+    <string name="badges_globetrotter" formatted="false">Viajante do mundo</string>
+    <string name="badges_cityHopper" formatted="false">De cidade em cidade</string>
+    <string name="badges_passportHolder" formatted="false">Passaporte na mão</string>
+    <string name="badges_completionist" formatted="false">Completista</string>
+    <string name="badges_coffeeCrawler" formatted="false">Rota do café</string>
+    <string name="badges_foodie" formatted="false">Bom de garfo</string>
+    <string name="badges_sweetTooth" formatted="false">Formiguinha</string>
+    <string name="badges_nightOwl" formatted="false">Notívago</string>
+    <string name="badges_outAndAbout" formatted="false">Bate-perna</string>
+    <plurals name="badges_goalPlaces" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} lugar carimbado</item>
+        <item quantity="many">%{formattedCount} lugares carimbados</item>
+        <item quantity="other">%{formattedCount} lugares carimbados</item>
+    </plurals>
+    <plurals name="badges_goalCities" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} cidade carimbada</item>
+        <item quantity="many">%{formattedCount} cidades carimbadas</item>
+        <item quantity="other">%{formattedCount} cidades carimbadas</item>
+    </plurals>
+    <plurals name="badges_goalCountries" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} país carimbado</item>
+        <item quantity="many">%{formattedCount} países carimbados</item>
+        <item quantity="other">%{formattedCount} países carimbados</item>
+    </plurals>
+    <plurals name="badges_goalCompleteCities" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} cidade completa</item>
+        <item quantity="many">%{formattedCount} cidades completas</item>
+        <item quantity="other">%{formattedCount} cidades completas</item>
+    </plurals>
+    <plurals name="badges_goalCoffee" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} café carimbado</item>
+        <item quantity="many">%{formattedCount} cafés carimbados</item>
+        <item quantity="other">%{formattedCount} cafés carimbados</item>
+    </plurals>
+    <plurals name="badges_goalFood" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} restaurante carimbado</item>
+        <item quantity="many">%{formattedCount} restaurantes carimbados</item>
+        <item quantity="other">%{formattedCount} restaurantes carimbados</item>
+    </plurals>
+    <plurals name="badges_goalDessert" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} doceria carimbada</item>
+        <item quantity="many">%{formattedCount} docerias carimbadas</item>
+        <item quantity="other">%{formattedCount} docerias carimbadas</item>
+    </plurals>
+    <plurals name="badges_goalDrinks" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} bar carimbado</item>
+        <item quantity="many">%{formattedCount} bares carimbados</item>
+        <item quantity="other">%{formattedCount} bares carimbados</item>
+    </plurals>
+    <plurals name="badges_goalActivities" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} atividade carimbada</item>
+        <item quantity="many">%{formattedCount} atividades carimbadas</item>
+        <item quantity="other">%{formattedCount} atividades carimbadas</item>
+    </plurals>
+    <plurals name="badges_progressPlaces" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{visited} de %{formattedCount} lugar</item>
+        <item quantity="many">%{visited} de %{formattedCount} lugares</item>
+        <item quantity="other">%{visited} de %{formattedCount} lugares</item>
+    </plurals>
+    <plurals name="badges_progressCities" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{visited} de %{formattedCount} cidade</item>
+        <item quantity="many">%{visited} de %{formattedCount} cidades</item>
+        <item quantity="other">%{visited} de %{formattedCount} cidades</item>
+    </plurals>
+    <plurals name="badges_progressCountries" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{visited} de %{formattedCount} país</item>
+        <item quantity="many">%{visited} de %{formattedCount} países</item>
+        <item quantity="other">%{visited} de %{formattedCount} países</item>
+    </plurals>
+    <plurals name="badges_progressCompleteCities" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{visited} de %{formattedCount} cidade completa</item>
+        <item quantity="many">%{visited} de %{formattedCount} cidades completas</item>
+        <item quantity="other">%{visited} de %{formattedCount} cidades completas</item>
+    </plurals>
+    <plurals name="badges_progressCoffee" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{visited} de %{formattedCount} café</item>
+        <item quantity="many">%{visited} de %{formattedCount} cafés</item>
+        <item quantity="other">%{visited} de %{formattedCount} cafés</item>
+    </plurals>
+    <plurals name="badges_progressFood" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{visited} de %{formattedCount} restaurante</item>
+        <item quantity="many">%{visited} de %{formattedCount} restaurantes</item>
+        <item quantity="other">%{visited} de %{formattedCount} restaurantes</item>
+    </plurals>
+    <plurals name="badges_progressDessert" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{visited} de %{formattedCount} doceria</item>
+        <item quantity="many">%{visited} de %{formattedCount} docerias</item>
+        <item quantity="other">%{visited} de %{formattedCount} docerias</item>
+    </plurals>
+    <plurals name="badges_progressDrinks" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{visited} de %{formattedCount} bar</item>
+        <item quantity="many">%{visited} de %{formattedCount} bares</item>
+        <item quantity="other">%{visited} de %{formattedCount} bares</item>
+    </plurals>
+    <plurals name="badges_progressActivities" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{visited} de %{formattedCount} atividade</item>
+        <item quantity="many">%{visited} de %{formattedCount} atividades</item>
+        <item quantity="other">%{visited} de %{formattedCount} atividades</item>
+    </plurals>
+    <string name="passportShare_share" formatted="false">Compartilhar passaporte</string>
+    <string name="passportShare_stopSetting" formatted="false">Parar de compartilhar meu passaporte</string>
+    <string name="passportShare_stopTitle" formatted="false">Parar de compartilhar seu passaporte?</string>
+    <string name="passportShare_stopBody" formatted="false">Todos os links que você enviou vão parar de funcionar. Você pode compartilhar de novo quando quiser.</string>
+    <string name="passportShare_stop" formatted="false">Parar de compartilhar</string>
+    <string name="passportShare_title" formatted="false">O passaporte de %{name}</string>
+    <string name="passportShare_titleNoName" formatted="false">O passaporte de um amigo</string>
+    <string name="passportShare_compare" formatted="false">Comparar com o meu</string>
+    <string name="passportShare_deadTitle" formatted="false">Este passaporte não está mais compartilhado</string>
+    <string name="passportShare_deadBody" formatted="false">Peça um link novo ou comece seu próprio passaporte no Shelvr.</string>
+    <plurals name="passportShare_bothHeader" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">Vocês dois foram a %{formattedCount} lugar</item>
+        <item quantity="many">Vocês dois foram a %{formattedCount} lugares</item>
+        <item quantity="other">Vocês dois foram a %{formattedCount} lugares</item>
+    </plurals>
+    <string name="passportShare_compareSub" formatted="false">Só você: %{onlyYou} · Só %{name}: %{onlyThem}</string>
+    <string name="passportShare_compareSubNoName" formatted="false">Só você: %{onlyYou} · Só a outra pessoa: %{onlyThem}</string>
+    <string name="passportShare_compareEmpty" formatted="false">Carimbe os lugares aonde você foi e compare aqui.</string>
+    <string name="passportShare_both" formatted="false">Vocês dois</string>
+    <string name="passportShare_onlyThem" formatted="false">Só %{name}</string>
+    <string name="passportShare_onlyThemNoName" formatted="false">Só a outra pessoa</string>
+    <string name="passportShare_onlyYou" formatted="false">Só você</string>
+    <plurals name="passportShare_save" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">Salvar o %{formattedCount} lugar dessa pessoa</item>
+        <item quantity="many">Salvar os %{formattedCount} lugares dessa pessoa</item>
+        <item quantity="other">Salvar os %{formattedCount} lugares dessa pessoa</item>
+    </plurals>
+    <plurals name="passportShare_saved" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} lugar salvo</item>
+        <item quantity="many">%{formattedCount} lugares salvos</item>
+        <item quantity="other">%{formattedCount} lugares salvos</item>
+    </plurals>
+    <string name="passportShare_savedNone" formatted="false">Nada novo para salvar</string>
+    <string name="passportShare_fromFriend" formatted="false">Do passaporte de %{name}</string>
+    <string name="passportShare_fromFriendNoName" formatted="false">Do passaporte de um amigo</string>
+    <plurals name="freePlan_leftTitle" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">Resta %{formattedCount} salvamento grátis</item>
+        <item quantity="many">Restam %{formattedCount} salvamentos grátis</item>
+        <item quantity="other">Restam %{formattedCount} salvamentos grátis</item>
+    </plurals>
+    <string name="freePlan_usedTitle" formatted="false">Você usou seus %{limit} salvamentos grátis</string>
+    <string name="freePlan_leftBody" formatted="false">Assine o Pro para continuar salvando lugares.</string>
+    <string name="freePlan_seePlans" formatted="false">Ver planos</string>
+    <string name="freePlan_outBody" formatted="false">Você ainda pode ver seus lugares salvos. Assine o Pro e salvaremos este link logo depois. Se você compartilhar outra coisa, ela substitui este link.</string>
+    <string name="freePlan_keepLink" formatted="false">Guardar link para depois</string>
+    <string name="freePlan_discardLink" formatted="false">Descartar link</string>
+    <string name="freePlan_readingTitle" formatted="false">Seu último salvamento grátis ainda está sendo lido</string>
+    <string name="freePlan_readingBody" formatted="false">Se não encontrar nenhum lugar, você recebe esse salvamento de volta. Guardaremos este link e tentaremos de novo nessa hora. Se você compartilhar outra coisa, ela substitui este link.</string>
+    <string name="freePlan_ok" formatted="false">OK</string>
+    <string name="freePlan_photosNeedPro" formatted="false">Fotos exigem Pro</string>
+    <string name="freePlan_photosBody" formatted="false">Fotos não fazem parte dos salvamentos grátis. Assine o Pro para salvar fotos, e salvaremos esta logo depois.</string>
+    <string name="freePlan_discardPhoto" formatted="false">Descartar foto</string>
+    <string name="onboardingQ_cityTitleTrip" formatted="false">Para onde é sua próxima viagem?</string>
+    <string name="onboardingQ_cityTitleOut" formatted="false">Onde você costuma sair?</string>
+    <string name="onboardingChart_title" formatted="false">Vamos usar seus lugares salvos.</string>
+    <string name="onboardingChart_lost" formatted="false">Perdidos nos seus salvos</string>
+    <string name="onboardingChart_goalDate" formatted="false">Encontro planejado</string>
+    <string name="onboardingChart_goalTrip" formatted="false">Viagem planejada</string>
+    <string name="onboardingChart_goalWeekend" formatted="false">Fim de semana planejado</string>
+    <string name="onboardingChart_now" formatted="false">Agora</string>
+    <string name="onboardingChart_whenWeekend" formatted="false">Este fim de semana</string>
+    <string name="onboardingChart_whenTrip" formatted="false">Sua próxima viagem</string>
+    <string name="onboardingChart_chartLabel" formatted="false">Uma curva de %{lost} agora até %{goal}. %{when}</string>
+    <string name="onboardingStatement_cityPicked" formatted="false">%{city}. Ótima escolha.\n\nVamos salvar seus primeiros lugares em %{city}.</string>
+    <string name="onboardingStatement_cityStart" formatted="false">Vamos salvar seus primeiros lugares em %{city}.</string>
+    <string name="onboardingStatement_firstSave" formatted="false">Seu primeiro salvamento!\nQue talento natural.\n\nAgora vamos ver no seu mapa 🗺️</string>
+    <string name="onboardingCarousel_together" formatted="false">Planeje junto\ncom quem você curte.</string>
+    <string name="onboardingCarousel_eat" formatted="false">Chega de “onde\nvamos comer?”</string>
+    <string name="onboardingCarousel_map" formatted="false">Cada lugar que você salvou,\nem um só mapa.</string>
+    <string name="onboardingCarousel_next" formatted="false">Próximo slide</string>
+    <string name="sharedLists_nameBodyWelcome" formatted="false">As pessoas das suas listas compartilhadas veem seu nome, assim como qualquer pessoa com um link para um conteúdo que você compartilha, para uma lista que pertence a você ou para uma seleção que você envia.</string>
+    <string name="tripSetup_title" formatted="false">Planeje sua próxima aventura</string>
+    <string name="tripSetup_cover" formatted="false">Adicionar foto de capa</string>
+    <string name="tripSetup_coverFailed" formatted="false">Não foi possível adicionar a foto de capa.</string>
+    <string name="tripSetup_countries" formatted="false">Países</string>
+    <string name="tripSetup_addCountries" formatted="false">Adicionar países</string>
+    <string name="tripSetup_chooseCountries" formatted="false">Escolher países</string>
+    <string name="tripSetup_searchCountries" formatted="false">Buscar países</string>
+    <string name="tripSetup_noCountries" formatted="false">Nenhum país correspondente</string>
+    <string name="tripSetup_dates" formatted="false">Datas</string>
+    <string name="tripSetup_startDate" formatted="false">Data de início</string>
+    <string name="tripSetup_endDate" formatted="false">Data de término</string>
+    <string name="tripSetup_useDays" formatted="false">Planejar pelo número de dias</string>
+    <string name="tripSetup_useDates" formatted="false">Planejar com datas</string>
+    <string name="tripSetup_start" formatted="false">Começar a planejar</string>
+    <string name="tripSetup_generate" formatted="false">Gerar um roteiro</string>
+    <string name="tripSetup_baseCity" formatted="false">Cidade-base (opcional)</string>
+    <string name="tripSetup_searchHotel" formatted="false">Buscar um hotel</string>
+    <string name="tripSetup_decideLater" formatted="false">Decidir depois</string>
+    <string name="tripSetup_emptyDay" formatted="false">Ainda não há nada planejado</string>
+    <string name="tripSetup_fillDay" formatted="false">Preencher meu dia</string>
+    <string name="tripSetup_dropPin" formatted="false">Marcar no mapa</string>
+    <string name="tripSetup_usePin" formatted="false">Usar este marcador</string>
+    <string name="tripSetup_mapPin" formatted="false">Hospedagem marcada</string>
+    <string name="tripSetup_stayNearSaves" formatted="false">Ficar perto dos meus lugares salvos</string>
+    <string name="tripSetup_suggestedCountry" formatted="false">Sugestão</string>
+    <string name="tripSetup_popularCountries" formatted="false">Destinos populares</string>
+    <string name="tripSetup_allCountries" formatted="false">Todos os países</string>
+    <string name="tripSetup_removeCountry" formatted="false">Remover %{name}</string>
+    <string name="tripDay_overview" formatted="false">Visão geral</string>
+    <string name="tripDay_progress" formatted="false">%{current} de %{total}</string>
+    <string name="tripDay_selectedStops" formatted="false">Paradas para adicionar</string>
+    <string name="tripDay_noKept" formatted="false">Nenhuma parada escolhida</string>
+    <string name="tripDay_suggestionsChanged" formatted="false">A viagem mudou. Feche a prévia e tente novamente.</string>
+    <string name="tripDay_keep" formatted="false">Manter</string>
+    <string name="tripDay_skip" formatted="false">Pular</string>
+    <string name="tripDay_addSelected" formatted="false">Adicionar paradas escolhidas</string>
+    <string name="tripDay_addSaveToDay" formatted="false">Adicionar %{name} a %{day}</string>
+    <string name="cityStamps_add" formatted="false">Já estive em…</string>
+    <string name="cityStamps_title" formatted="false">Cidades onde você já esteve</string>
+    <string name="cityStamps_body" formatted="false">Toque em uma cidade onde você já esteve para carimbá-la no seu passaporte. Toque de novo para tirar o carimbo.</string>
+    <string name="cityStamps_noMatch" formatted="false">Ainda não temos essa cidade.</string>
+    <string name="cityStamps_label" formatted="false">%{city}, carimbo de cidade</string>
+    <string name="cityStamps_removeHint" formatted="false">Tira o carimbo do seu passaporte</string>
+    <string name="cityStamps_removeTitle" formatted="false">Tirar %{city} do seu passaporte?</string>
+    <string name="cityStamps_remove" formatted="false">Tirar carimbo</string>
+    <string name="cityStamps_lockedHint" formatted="false">Carimbe cidades com o Shelvr Pro</string>
+    <string name="cityStamps_saveFailed" formatted="false">Não foi possível atualizar suas cidades</string>
+    <string name="cityStamps_rateLimited" formatted="false">Muitas mudanças de cidades. Tente de novo em alguns minutos.</string>
+    <string name="cityStamps_onboardingTitle" formatted="false">Onde você já esteve?</string>
+    <string name="cityStamps_onboardingBody" formatted="false">Toque nas cidades que você já visitou. Cada uma vira um carimbo no seu passaporte.</string>
+    <string name="passport_momentCityStamp" formatted="false">Você já esteve em %{city}</string>
+    <plurals name="passport_paywallHeadline" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">Seu passaporte tem %{formattedCount} cidade</item>
+        <item quantity="many">Seu passaporte tem %{formattedCount} cidades</item>
+        <item quantity="other">Seu passaporte tem %{formattedCount} cidades</item>
+    </plurals>
+    <string name="mapSheet_groupTitle" formatted="false">%{name} +%{count}</string>
+    <string name="navigation_calendar" formatted="false">Calendário</string>
+    <string name="navigation_explore" formatted="false">Explorar</string>
+    <string name="cityMap_showList" formatted="false">Ver lista</string>
+    <plurals name="cityMap_seeMore" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">Ver mais %{formattedCount}</item>
+        <item quantity="many">Ver mais %{formattedCount}</item>
+        <item quantity="other">Ver mais %{formattedCount}</item>
+    </plurals>
+    <string name="placePage_call" formatted="false">Ligar</string>
+    <string name="placePage_website" formatted="false">Site</string>
+    <string name="placePage_savesTab" formatted="false">Salvos</string>
+    <string name="placePage_aboutTab" formatted="false">Sobre</string>
+    <string name="item_savedFrom" formatted="false">Salvo de %{source}</string>
+    <string name="calendar_emptyDay" formatted="false">Nada planejado neste dia</string>
+    <string name="calendar_fromYourSaves" formatted="false">Dos seus salvos</string>
+</resources>
