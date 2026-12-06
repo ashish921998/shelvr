@@ -30,8 +30,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -184,7 +184,7 @@ private fun SignInScreen(session: SessionViewModel, openBrowser: (String) -> Boo
 }
 
 @Composable
-fun SignedInScreen(session: SessionViewModel, userId: String) {
+fun SignedInScreen(session: SessionViewModel, userId: String, openCities: () -> Unit) {
     val live by session.liveAccount.collectAsStateWithLifecycle()
     val connection by session.connection.collectAsStateWithLifecycle()
     val busy by session.busy.collectAsStateWithLifecycle()
@@ -221,6 +221,12 @@ fun SignedInScreen(session: SessionViewModel, userId: String) {
             )
         }
         Spacer(Modifier.weight(1f))
+        Button(
+            onClick = openCities,
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("open_cities"),
+        ) { Text(stringResource(R.string.city_cities), style = MaterialTheme.typography.titleMedium) }
+        Spacer(Modifier.padding(5.dp))
         OutlinedButton(
             onClick = session::signOut,
             enabled = !busy,

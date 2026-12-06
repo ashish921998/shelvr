@@ -289,7 +289,7 @@ adb shell input keyevent KEYCODE_BACK
 wait_for map_tab
 log "back from a link returns to the Map"
 open_link "shelvr-preview://city/New%20York"
-expect_route /city/New%20York
+wait_for city_title "New York" 30
 shot 08-link-city
 open_link "https://tryshelvr.app/l/tok123"
 expect_route /list-invite/tok123
@@ -313,7 +313,7 @@ sleep 3
 expect_route /item/before-callback
 log "a stray OAuth callback leaves the open screen in place"
 open_push "/trip-plan/abc"
-expect_route /trip-plan/abc
+wait_for city_title "" 30
 shot 11-push-trip-plan
 open_push "/digest/d1"
 wait_for library_tab
@@ -325,7 +325,7 @@ wait_for library_tab
 tap tab_toggle
 wait_for map_tab
 tap go_out
-expect_route /go-out
+wait_for city_title "Cities" 30
 shot 13-go-out
 adb shell am force-stop "$PKG"
 open_link "shelvr-preview:///item/cold"

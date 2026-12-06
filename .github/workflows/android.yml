@@ -6,12 +6,16 @@ on:
     paths:
       - "apps/android/**"
       - "apps/ios/TestData/**"
+      - "apps/backend/convex/model/tripCountries.json"
+      - "apps/native/src/lib/city-plan-rules.test.ts"
       - ".github/workflows/android.yml"
   push:
     branches: [main]
     paths:
       - "apps/android/**"
       - "apps/ios/TestData/**"
+      - "apps/backend/convex/model/tripCountries.json"
+      - "apps/native/src/lib/city-plan-rules.test.ts"
       - ".github/workflows/android.yml"
   workflow_dispatch:
 

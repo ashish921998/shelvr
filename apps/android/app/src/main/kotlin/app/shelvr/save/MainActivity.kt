@@ -11,6 +11,7 @@ import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.net.toUri
 import app.shelvr.kit.links.AppLink
 import app.shelvr.kit.links.PushNotificationOpen
+import app.shelvr.save.push.NotificationPermission
 import app.shelvr.save.shell.ShellViewModel
 
 class MainActivity : ComponentActivity() {
@@ -21,6 +22,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) consume(intent)
+        NotificationPermission.askWhenSignedIn(this)
         setContent {
             ShelvrTheme {
                 ShelvrRoot(session, shell, openBrowser = ::openBrowser)

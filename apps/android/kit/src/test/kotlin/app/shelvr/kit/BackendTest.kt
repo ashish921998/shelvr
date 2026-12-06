@@ -200,6 +200,31 @@ class BackendTest {
     }
 
     @Test
+    fun localSignOutListenersRunBeforeTheServerLogoutFinishes() = runTest {
+        val (backend, connection) = backend(FakeTransport(respond(tokens("a"))))
+        backend.start()
+        backend.signIn(SignInCredential.Anonymous)
+        val seen = mutableListOf<Pair<Backend.State, AuthTokens?>>()
+        val departing = mutableListOf<String?>()
+        backend.onLocalSignOut {
+            seen += backend.state.value to vault.tokens
+            departing += it
+        }
+        val gate = CompletableDeferred<Unit>()
+        connection.logoutGate = gate
+        launch { backend.signOut() }
+        runCurrent()
+        assertTrue(backend.state.value is Backend.State.SignedIn)
+        assertEquals(1, seen.size)
+        assertNull(seen.single().second)
+        assertEquals(tokens("a").token, departing.single())
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals(Backend.State.SignedOut, backend.state.value)
+        assertEquals(1, seen.size)
+    }
+
+    @Test
     fun aFailedDisconnectStillEndsSignedOut() = runTest {
         val transport = FakeTransport(respond(tokens("a")))
         val (backend, connection) = backend(transport)
