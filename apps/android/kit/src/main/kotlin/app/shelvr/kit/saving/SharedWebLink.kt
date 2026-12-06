@@ -38,7 +38,7 @@ object SharedWebLink {
     }
 
     private fun partOfEmail(text: String, from: Int): Boolean =
-        text.substring(from).takeWhile { !it.isWhitespace() }.contains('@')
+        text.substring(from).dropWhile { it.isLetterOrDigit() || it in "._%+-" }.startsWith('@')
 
     private fun plausibleBareLink(value: String): Boolean {
         val host = trimPunctuation(value).substringBefore('/').substringBefore('?').substringBefore('#')

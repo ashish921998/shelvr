@@ -80,5 +80,8 @@ class ShareAttachmentTest {
         val link = ShareAttachment.payloads(listOf(ShareAttachment.Caption("menu at bistro.fr or mail jane.doe@bistro.fr"))).single()
         assertEquals(InboxPayload.Kind.LINK, link.kind)
         assertEquals("http://bistro.fr", link.value)
+        val beforeAnEmail = ShareAttachment.payloads(listOf(ShareAttachment.Caption("bistro.fr,info@example.com"))).single()
+        assertEquals(InboxPayload.Kind.LINK, beforeAnEmail.kind)
+        assertEquals("http://bistro.fr", beforeAnEmail.value)
     }
 }
