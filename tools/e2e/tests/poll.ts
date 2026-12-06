@@ -2,6 +2,8 @@ import { expect } from "e2e";
 
 const TOOL_FAILURE_GRACE_MS = 15_000;
 
+export class ToolStoppedError extends Error {}
+
 // The runner gives engine failures the "infrastructure" category, possibly on a wrapped cause.
 function isToolFailure(error: unknown): boolean {
   let current = error;
@@ -46,6 +48,6 @@ export async function pollUntil(
     const reason =
       toolFailure instanceof Error ? toolFailure.message : String(toolFailure);
     // The runner retries a plain Error (a test failure) but not an infrastructure failure.
-    throw new Error(`The test tool stopped answering: ${reason}`);
+    throw new ToolStoppedError(`The test tool stopped answering: ${reason}`);
   }
 }

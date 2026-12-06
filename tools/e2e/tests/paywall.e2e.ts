@@ -1,8 +1,7 @@
 import { test } from "@e2e-dev/mobile";
 import { expect, type Screen } from "e2e";
 
-import { relaunchWith } from "./fresh-onboarding.ts";
-import { LAUNCH_ARGUMENTS } from "./launch.ts";
+import { LAUNCH_ARGUMENTS, relaunchWith } from "./launch.ts";
 import {
   closePaywallTo,
   expectPaywall,

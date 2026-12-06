@@ -3,8 +3,9 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
 import { beforeEach } from "@e2e-dev/mobile";
-import { type App, expect, type Locator, type Screen } from "e2e";
+import { expect, type Locator, type Screen } from "e2e";
 
+import { openUntilReady } from "./launch.ts";
 import { pollUntil } from "./poll.ts";
 
 const BUNDLE_TIMEOUT = 180_000;
@@ -27,18 +28,14 @@ export function startOnSeededHome(options: { reset?: "settings" } = {}): void {
       "button",
       /^Already have an account\?/,
     );
-    await openApp(
-      app,
+    await openUntilReady(
       screen,
+      () => app.open(),
       async () =>
         (await profile.isVisible()) ||
         (await devLogin.isVisible()) ||
         (await openerSignIn.isVisible()),
     );
-    // Controls under the launch splash show in the accessibility tree before they take touches.
-    await expect(screen.getByRole("image", "Shelvr")).toBeHidden({
-      timeout: 30_000,
-    });
     if (await openerSignIn.isVisible())
       await tapUntilVisible(openerSignIn, devLogin, {
         waitMs: 10_000,
@@ -52,10 +49,11 @@ export function startOnSeededHome(options: { reset?: "settings" } = {}): void {
     if (fromBackend) await resetFixturesFromBackend();
     else await resetThroughSettings(screen, profile);
 
-    await openApp(app, screen, () => profile.isVisible());
-    await expect(screen.getByRole("image", "Shelvr")).toBeHidden({
-      timeout: 30_000,
-    });
+    await openUntilReady(
+      screen,
+      () => app.open(),
+      () => profile.isVisible(),
+    );
     await openHome(screen);
   });
 }
@@ -103,24 +101,6 @@ async function resetThroughSettings(
     timeout: 30_000,
   });
   await screen.getByRole("button", "OK").tap();
-}
-
-async function openApp(
-  app: App,
-  screen: Screen,
-  ready: () => Promise<boolean>,
-): Promise<void> {
-  // The dev launcher shows its server list when Metro is slow to answer for the bundle.
-  const launcher = screen.getByText("Searching for development servers...");
-  await app.open();
-  await pollUntil(
-    async () => {
-      if (await ready()) return true;
-      if (await launcher.isVisible()) await app.open();
-      return false;
-    },
-    { timeout: BUNDLE_TIMEOUT },
-  );
 }
 
 export async function scrollSettingsTo(

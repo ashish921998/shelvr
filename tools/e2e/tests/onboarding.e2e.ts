@@ -2,13 +2,12 @@ import { afterEach, test } from "@e2e-dev/mobile";
 import { expect, type Locator, type Screen } from "e2e";
 
 import {
-  relaunchWith,
   shareTheSampleReel,
   startFreshOnboarding,
   walkToSampleReel,
   walkToCarouselEnd,
 } from "./fresh-onboarding.ts";
-import { LAUNCH_ARGUMENTS } from "./launch.ts";
+import { LAUNCH_ARGUMENTS, relaunchWith } from "./launch.ts";
 import {
   closePaywallTo,
   continueToPaywall,
