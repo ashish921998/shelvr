@@ -29,7 +29,7 @@ struct PlanWhenView: View {
     .presentationDetents(picking ? [.large] : [.medium, .large])
     .presentationDragIndicator(.visible)
     .task {
-      if !opened { opened = true; Analytics.capture("plan_when_opened", ["from": from, "shared": listID != nil]) }
+      if !opened { opened = true; Analytics.capture("go_out_opened", ["shared": listID != nil, "from": from]) }
     }
   }
 

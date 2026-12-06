@@ -26,7 +26,7 @@ struct SavedPlacesMap: View {
   @State private var location = MapLocation()
   @State private var selectedLabelID: String?
   @State private var pinSheet: PinSheet?
-  @State private var planning = false
+  @State private var planCity: String?
   @State private var errors = Set<String>()
   @State private var retry = 0
   @State private var viewport: MapViewport?
@@ -282,8 +282,8 @@ struct SavedPlacesMap: View {
           discoverRequest = AreaRequest(area: discoverRequest.area)
         }
       }
-      if cityInView != nil {
-        Button { planning = true } label: { Label(copy("plan.make"), systemImage: "sparkles").bold() }
+      if let city = cityInView {
+        Button { planCity = city } label: { Label(copy("plan.make"), systemImage: "sparkles").bold() }
           .inkButton(palette)
           .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
       }
@@ -293,10 +293,10 @@ struct SavedPlacesMap: View {
     }
     .padding(.horizontal, 20)
     .frame(maxWidth: .infinity)
-    .sheet(isPresented: $planning) {
-      if let city = cityInView {
-        PlanWhenView(city: city, listID: nil, from: "map") { next in
-          planning = false
+    .sheet(isPresented: Binding(get: { planCity != nil }, set: { if !$0 { planCity = nil } })) {
+      if let planCity {
+        PlanWhenView(city: planCity, listID: nil, from: "map") { next in
+          self.planCity = nil
           plan(next)
         }
       }
