@@ -30,7 +30,7 @@ class ShellViewModel(private val saved: SavedStateHandle) : ViewModel() {
     private var link = restore(LINK, LINK_ORDER)
     private var push = restore(PUSH, PUSH_ORDER)
     private var pushAccount = saved.get<String>(PUSH_ACCOUNT)
-    private var written = maxOf(link?.order ?: 0, push?.order ?: 0)
+    private var written = maxOf(saved.get<Int>(WRITTEN) ?: 0, link?.order ?: 0, push?.order ?: 0)
     private val checks = saved.get<ArrayList<String>>(CHECKS).orEmpty().mapNotNull(PushCheck::decode).toMutableList()
     private var unresumed = checks.toList()
     private var received = maxOf(written, checks.maxOfOrNull { it.order } ?: 0)
@@ -123,6 +123,7 @@ class ShellViewModel(private val saved: SavedStateHandle) : ViewModel() {
         saved[PUSH] = push?.link?.route
         saved[PUSH_ORDER] = push?.order
         saved[PUSH_ACCOUNT] = pushAccount
+        saved[WRITTEN] = written
         _pending.value = newest()
     }
 
@@ -160,5 +161,6 @@ class ShellViewModel(private val saved: SavedStateHandle) : ViewModel() {
         const val ARRIVAL = "shell.arrival"
         const val OWNER = "shell.owner"
         const val CHECKS = "shell.push-checks"
+        const val WRITTEN = "shell.written"
     }
 }

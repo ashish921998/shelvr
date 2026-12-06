@@ -91,6 +91,21 @@ class ShellViewModelTest {
     }
 
     @Test
+    fun aRestoredCheckOlderThanAnOpenedLinkOpensNothing() {
+        val saved = SavedStateHandle()
+        val shell = ShellViewModel(saved)
+        shell.receivePush(paris, "alice") { CompletableDeferred<String?>().await() }
+        shell.receive(invite)
+        shell.claim("alice")
+        shell.takePending()
+        scheduler.advanceUntilIdle()
+        val restored = ShellViewModel(saved)
+        restored.resumePushChecks { "alice" }
+        scheduler.advanceUntilIdle()
+        assertNull(restored.pending.value)
+    }
+
+    @Test
     fun aRestoredCheckIsDroppedAtSignOut() {
         val saved = SavedStateHandle()
         ShellViewModel(saved).receivePush(paris, "alice") { CompletableDeferred<String?>().await() }
