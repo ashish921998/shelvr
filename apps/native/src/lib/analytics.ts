@@ -241,8 +241,12 @@ export type AnalyticsEventProperties = {
   map_filter_selected: { kind: string };
   map_place_opened: { card: boolean; source: "own" | "discover" };
   map_search_result_opened: Record<string, never>;
-  city_plan_started: { kind: "date" | "trip"; from: "go_out" | "direct" };
-  go_out_opened: { shared: boolean };
+  city_plan_started: {
+    kind: "date" | "trip";
+    from: "go_out" | "direct" | "city" | "map";
+    when?: "tonight" | "day" | "days";
+  };
+  go_out_opened: { shared: boolean; from?: "go_out" | "city" | "map" };
   go_out_spot_opened: Record<string, never>;
   trip_blank_created: { days: number; dated: boolean; has_stay: boolean };
   trip_day_suggestions_applied: { day: number; kept: number; reviewed: number };

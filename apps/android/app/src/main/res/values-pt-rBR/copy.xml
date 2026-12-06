@@ -321,6 +321,13 @@
     <string name="spaces_emptyTitle" formatted="false">Ainda não há nada aqui</string>
     <string name="spaces_emptyBody" formatted="false">O Shelvr está buscando conteúdos que combinam com esta coleção —\nou adicione os seus com o + acima.</string>
     <string name="plan_make" formatted="false">Fazer um plano</string>
+    <string name="plan_whenTitle" formatted="false">Quando você vai?</string>
+    <string name="plan_whenBody" formatted="false">Vamos montar com os lugares que você salvou em %{city}.</string>
+    <string name="plan_whenTonight" formatted="false">Hoje à noite</string>
+    <string name="plan_whenDay" formatted="false">Escolher um dia</string>
+    <string name="plan_whenDayDetail" formatted="false">Planeje uma noite com antecedência</string>
+    <string name="plan_whenDays" formatted="false">Alguns dias</string>
+    <string name="plan_whenPlanDay" formatted="false">Planejar este dia</string>
     <string name="plan_button" formatted="false">Planejar</string>
     <string name="plan_pickerTitle" formatted="false">O que você está planejando?</string>
     <string name="plan_pickerBody" formatted="false">Feito só com o que você salvou. Nada inventado.</string>

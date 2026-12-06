@@ -71,3 +71,11 @@ import Testing
   }
   #expect(AppLink.goOut(date: day) == spelled("/go-out", [("date", "2026-12-05")]))
 }
+
+@Test func planStartsOpenTheDatePlannerForAnEveningAndTheTripSetupForDays() throws {
+  let day = try #require(PlanDay("2026-12-05"))
+  #expect(AppLink.plan(.evening(day), city: "New York") == AppLink("/date-plan?city=New%20York&date=2026-12-05"))
+  #expect(AppLink.plan(.trip, city: "Kyoto") == AppLink("/new-trip?city=Kyoto"))
+  #expect(AppLink.plan(.evening(day), city: "Kyoto", listID: "l1") == AppLink("/date-plan?city=Kyoto&date=2026-12-05&listId=l1"))
+  #expect(AppLink.plan(.trip, city: "Kyoto", listID: "l1") == AppLink("/new-trip?city=Kyoto&listId=l1"))
+}

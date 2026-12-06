@@ -184,7 +184,7 @@ struct LibraryItemView: View {
       HStack(spacing: 12) {
         if let plan {
           NavigationLink(value: plan) {
-            Label(copy("homePlaces.planDate"), systemImage: "figure.walk").frame(maxWidth: .infinity)
+            Label(copy("plan.make"), systemImage: "sparkles").frame(maxWidth: .infinity)
           }.inkButton(palette)
         } else if let url {
           Link(destination: url) {

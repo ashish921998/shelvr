@@ -30,8 +30,6 @@ struct AddSpotsView: View {
           let shape = RoundedRectangle(cornerRadius: 16)
           VStack(spacing: 0) {
             organizeRow("/new-shared-list", "sharedLists.newTitle", "person.2", palette: palette)
-            Rectangle().fill(palette.border).frame(height: 1).padding(.horizontal, 16)
-            organizeRow("/new-trip", "homePlaces.planTrip", "suitcase", palette: palette)
           }
           .background(palette.surface, in: shape)
           .overlay { shape.strokeBorder(palette.border) }
