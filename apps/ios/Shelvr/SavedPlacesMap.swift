@@ -453,23 +453,32 @@ struct SavedPlacesMap: View {
     case .want: (copy("passport.wantToGo"), "bookmark.fill")
     case .went: (copy("passport.wentNoDate"), "checkmark.circle.fill")
     }
-    return Menu {
-      Button { setWentFilter(.all) } label: {
-        Label(copy("map.filterAll"), systemImage: scope == .all ? "checkmark" : "map")
+    let chip = ViewThatFits(in: .horizontal) {
+      if scope != .all {
+        chipLabel(title, symbol: symbol, selected: true, palette: palette, tapHeight: false)
       }
-      Button { setWentFilter(.want) } label: {
-        Label(copy("passport.wantToGo"), systemImage: scope == .want ? "checkmark" : "bookmark")
+      chipLabel(nil, symbol: symbol, selected: scope != .all, palette: palette, tapHeight: false)
+    }
+    .frame(maxWidth: 140).fixedSize(horizontal: true, vertical: false)
+    return chip.accessibilityHidden(true).overlay {
+      Menu {
+        Button { setWentFilter(.all) } label: {
+          Label(copy("map.filterAll"), systemImage: scope == .all ? "checkmark" : "map")
+        }
+        Button { setWentFilter(.want) } label: {
+          Label(copy("passport.wantToGo"), systemImage: scope == .want ? "checkmark" : "bookmark")
+        }
+        Button { setWentFilter(.went) } label: {
+          Label(copy("passport.wentNoDate"), systemImage: scope == .went ? "checkmark" : "checkmark.circle")
+        }
+      } label: {
+        Color.clear.contentShape(Rectangle())
       }
-      Button { setWentFilter(.went) } label: {
-        Label(copy("passport.wentNoDate"), systemImage: scope == .went ? "checkmark" : "checkmark.circle")
-      }
-    } label: {
-      chipLabel(scope == .all || typeSize.isAccessibilitySize ? nil : title, symbol: symbol,
-        selected: scope != .all, palette: palette, tapHeight: false)
+      .padding(.vertical, -7)
+      .accessibilityLabel(copy("map.visitStatus"))
+      .accessibilityValue(title)
     }
     .frame(minHeight: 44)
-    .accessibilityLabel(copy("map.visitStatus"))
-    .accessibilityValue(title)
   }
 
   private func clearCategoryFilters() {
