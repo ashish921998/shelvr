@@ -83,6 +83,13 @@ class ShareAttachmentTest {
         }
     }
 
+    @Test fun aBareLinkWithAnOverlongPortIsNotCutToAShorterOne() {
+        val text = "Menu at example.com:000800/menu"
+        val payloads = ShareAttachment.payloads(listOf(ShareAttachment.Caption(text)))
+        assertEquals(listOf(InboxPayload.Kind.NOTE), payloads.map { it.kind })
+        assertEquals(listOf(text), payloads.map { it.value })
+    }
+
     @Test(timeout = 5_000) fun trailingBracketsAreTrimmedInLinearTime() {
         val text = "Look https://example.com/" + ")".repeat(100_000)
         assertEquals("https://example.com/", ShareAttachment.payloads(listOf(ShareAttachment.Caption(text))).single().value)

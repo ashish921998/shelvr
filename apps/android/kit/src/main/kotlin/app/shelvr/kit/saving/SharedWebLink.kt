@@ -2,7 +2,7 @@ package app.shelvr.kit.saving
 
 object SharedWebLink {
     private val schemeLink = Regex("""(?i)\bhttps?://[^\s<>"]+""")
-    private val bareLink = Regex("""(?i)(?<![\p{L}\p{N}@._/-])(?:[\p{L}\p{N}](?:[\p{L}\p{N}-]*[\p{L}\p{N}])?\.)+\p{L}{2,}(?::\d{1,5})?(?:[/?#][^\s<>"]*)?""")
+    private val bareLink = Regex("""(?i)(?<![\p{L}\p{N}@._/-])(?:[\p{L}\p{N}](?:[\p{L}\p{N}-]*[\p{L}\p{N}])?\.)+\p{L}{2,}(?::\d+)?(?:[/?#][^\s<>"]*)?""")
 
     fun explicit(text: String): String? {
         val separator = text.indexOf("://")
@@ -43,6 +43,7 @@ object SharedWebLink {
     private fun plausibleBareLink(value: String): Boolean {
         val trimmed = trimPunctuation(value)
         val authority = trimmed.substringBefore('/').substringBefore('?').substringBefore('#')
+        if (authority.substringAfter(':', "").length > 5) return false
         if (authority != trimmed || authority.startsWith("www.", ignoreCase = true)) return true
         return authority.substringBefore(':').substringAfterLast('.').lowercase() in COMMON_TLDS
     }
