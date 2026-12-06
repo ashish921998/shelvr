@@ -5,7 +5,7 @@ import type { Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
 import { AI_CONSENT_VERSION } from "./model/aiConsent";
 import schema from "./schema";
-import { vi } from "vitest";
+import { expect, vi } from "vitest";
 import type { FunctionArgs } from "convex/server";
 import { internal } from "./_generated/api";
 
@@ -173,6 +173,47 @@ export async function seedNotes(
       });
     }
   });
+}
+
+const SAVE_PLACE_FIELDS = [
+  "tags",
+  "cities",
+  "places",
+  "intents",
+  "placePins",
+  "storageId",
+  "heroImageUrl",
+] as const;
+
+export async function expectSavePlacesMatch(
+  backend: Pick<TestBackend, "run">,
+  userId: string,
+): Promise<void> {
+  const { rows, saves } = await backend.run(async (ctx) => ({
+    rows: await ctx.db
+      .query("savePlaces")
+      .withIndex("by_user_and_savedAt", (q) => q.eq("userId", userId))
+      .collect(),
+    saves: await ctx.db
+      .query("items")
+      .withIndex("by_user_and_status", (q) =>
+        q.eq("userId", userId).eq("status", "ready"),
+      )
+      .collect(),
+  }));
+  const projection = saves.map((save) => ({
+    userId: save.userId,
+    itemId: save._id,
+    savedAt: save._creationTime,
+    ...Object.fromEntries(
+      SAVE_PLACE_FIELDS.flatMap((field) =>
+        save[field] === undefined ? [] : [[field, save[field]]],
+      ),
+    ),
+  }));
+  expect(
+    rows.map(({ _id: _id, _creationTime: _creationTime, ...row }) => row),
+  ).toStrictEqual(projection);
 }
 
 export function gate(): {

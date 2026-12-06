@@ -10,7 +10,7 @@ import app.shelvr.kit.platform.analytics.AnalyticsEvent
 import app.shelvr.kit.platform.analytics.AnalyticsIdentity
 import app.shelvr.kit.platform.analytics.AnalyticsRedaction
 import app.shelvr.kit.platform.analytics.AppLifecycle
-import app.shelvr.kit.platform.push.PushNotificationOpenBuffer
+import app.shelvr.kit.platform.analytics.PushNotificationOpenBuffer
 import app.shelvr.save.BuildConfig
 import com.posthog.PostHog
 import com.posthog.PostHogBeforeSend

@@ -20,6 +20,7 @@ import {
 } from "./model/placeRemovals";
 import { splitSavedPlace } from "./model/plan";
 import { buildSearchText } from "./model/searchText";
+import { syncSavePlace } from "./model/savePlaces";
 import { placesFromAnySource } from "./placePins";
 import { requireProEntitlement } from "./subscriptions";
 import { rateLimiter } from "./model/rateLimiter";
@@ -302,6 +303,7 @@ export const savePlaces = authedMutation({
       ...patch,
       searchText: buildSearchText({ ...item, ...patch }),
     });
+    await syncSavePlace(ctx, item._id);
     if (!removeOnly)
       for (const removal of removalsSince(removals, item._creationTime))
         if (placePins.some((pin) => isRemovedSuggestion([removal], pin)))

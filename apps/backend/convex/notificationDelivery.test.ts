@@ -113,6 +113,99 @@ describe("durable digest delivery", () => {
     expect(second).toMatchObject({ collapseId: digestId, tag: digestId });
   });
 
+  it("tells each device which registration the push was sent to", async () => {
+    const { t, digestId } = await seed(["token-a", "token-b"]);
+    await t.run(async (ctx) => {
+      const device = await ctx.db
+        .query("notificationDevices")
+        .withIndex("by_token", (q) => q.eq("token", "token-a"))
+        .unique();
+      await ctx.db.patch(device!._id, { registrationId: "REG-A" });
+    });
+    const fetchMock = vi.fn().mockResolvedValue(
+      json([
+        { status: "ok", id: "ticket-a" },
+        { status: "ok", id: "ticket-b" },
+      ]),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    await t.action(internal.notificationDelivery.send, { digestId });
+    const payloads = JSON.parse(fetchMock.mock.calls[0][1].body);
+    const sent = (token: string) =>
+      payloads.find((p: { to: string }) => p.to === token);
+    expect(sent("token-a").data).toEqual({
+      url: `/digest/${digestId}`,
+      kind: "weekly_shelf",
+      notificationId: digestId,
+      registrationId: "REG-A",
+    });
+    expect(sent("token-b").data).not.toHaveProperty("registrationId");
+  });
+
+  it("sends a retry to the registration the device holds at that attempt", async () => {
+    const { t, digestId, advance } = await seed();
+    const register = (registrationId: string) =>
+      t.run(async (ctx) => {
+        const device = await ctx.db
+          .query("notificationDevices")
+          .withIndex("by_token", (q) => q.eq("token", "token-a"))
+          .unique();
+        await ctx.db.patch(device!._id, { registrationId });
+      });
+    await register("REG-OLD");
+    const fetchMock = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("The operation timed out"))
+      .mockResolvedValueOnce(json([{ status: "ok", id: "ticket-retry" }]));
+    vi.stubGlobal("fetch", fetchMock);
+    await t.action(internal.notificationDelivery.send, { digestId });
+    const [first] = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(first.data.registrationId).toBe("REG-OLD");
+    await register("REG-NEW");
+    await advance();
+    await t.action(internal.notificationDelivery.send, { digestId });
+    const [second] = JSON.parse(fetchMock.mock.calls[1][1].body);
+    expect(second.data.registrationId).toBe("REG-NEW");
+  });
+
+  it("names the registration again on a resend after a nonterminal receipt error, and stores it nowhere", async () => {
+    const { t, digestId, advance, digest } = await seed();
+    await t.run(async (ctx) => {
+      const device = await ctx.db
+        .query("notificationDevices")
+        .withIndex("by_token", (q) => q.eq("token", "token-a"))
+        .unique();
+      await ctx.db.patch(device!._id, { registrationId: "REG-A" });
+    });
+    const fetchMock = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("The operation timed out"))
+      .mockResolvedValueOnce(json([{ status: "ok", id: "ticket-a" }]))
+      .mockResolvedValueOnce(
+        json({
+          "ticket-a": {
+            status: "error",
+            details: { error: "MessageRateExceeded" },
+          },
+        }),
+      )
+      .mockResolvedValueOnce(json([{ status: "ok", id: "ticket-retry" }]));
+    vi.stubGlobal("fetch", fetchMock);
+    await t.action(internal.notificationDelivery.send, { digestId });
+    expect((await digest())?.deliveryRecipients?.[0]).not.toHaveProperty(
+      "registrationId",
+    );
+    await advance();
+    await t.action(internal.notificationDelivery.send, { digestId });
+    await advance();
+    await t.action(internal.notificationDelivery.send, { digestId });
+    const sends = fetchMock.mock.calls
+      .map(([url, init]) => [String(url), JSON.parse(init.body)])
+      .filter(([url]) => url.endsWith("/send"))
+      .map(([, body]) => body[0].data.registrationId);
+    expect(sends).toEqual(["REG-A", "REG-A", "REG-A"]);
+  });
+
   it("keeps Japanese copy on a resend after a nonterminal receipt error", async () => {
     const { t, digestId, advance, digest } = await seed();
     await t.run(async (ctx) => {
@@ -729,6 +822,26 @@ describe("first-vote push", () => {
     await link.send();
 
     expect(sent(fetchMock)[0]).toMatchObject({ body });
+  });
+
+  it("names the device's registration in the first-vote push", async () => {
+    const link = await voteLink();
+    await link.t.run(async (ctx) => {
+      const device = await ctx.db.query("notificationDevices").unique();
+      await ctx.db.patch(device!._id, { registrationId: "REG-A" });
+    });
+    await link.vote("maya", ["p0"], [], "Maya");
+    const fetchMock = stubExpo();
+
+    await link.send();
+
+    const { _id } = await link.notice();
+    expect(sent(fetchMock)[0].data).toEqual({
+      url: "/city/Austin",
+      kind: "plan_vote",
+      notificationId: _id,
+      registrationId: "REG-A",
+    });
   });
 
   it("speaks the device's language and keeps a city with a space in the link", async () => {

@@ -1484,4 +1484,5 @@
     <string name="placePage_aboutTab" formatted="false">概要</string>
     <string name="item_savedFrom" formatted="false">%{source}から保存</string>
     <string name="calendar_emptyDay" formatted="false">この日の予定はありません</string>
+    <string name="calendar_fromYourSaves" formatted="false">保存したものから</string>
 </resources>

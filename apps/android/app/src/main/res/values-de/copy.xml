@@ -1559,4 +1559,5 @@
     <string name="placePage_aboutTab" formatted="false">Info</string>
     <string name="item_savedFrom" formatted="false">Gespeichert von %{source}</string>
     <string name="calendar_emptyDay" formatted="false">An diesem Tag ist nichts geplant</string>
+    <string name="calendar_fromYourSaves" formatted="false">Aus deinen Inhalten</string>
 </resources>

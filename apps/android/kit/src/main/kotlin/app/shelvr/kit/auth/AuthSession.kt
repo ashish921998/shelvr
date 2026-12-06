@@ -54,11 +54,12 @@ class AuthSession(
     @Volatile private var held: Held? = null
     private var refresh: Deferred<Result<AuthTokens?>>? = null
     private var lastReconnect: Pair<String, Long>? = null
+    private var unsaved = false
 
     val isSignedIn: Boolean get() = held != null
 
     val cachedAccountId: String?
-        get() = held?.let { Jwt.claims(it.tokens.token)?.sub }?.substringBefore("|")
+        get() = held?.let { AuthTokens.ownerId(it.tokens.token) }
 
     suspend fun signIn(credential: SignInCredential, beforeStoring: (AuthTokens) -> Unit = {}) {
         val fresh = transport.signIn(credential.request).tokens ?: throw AuthSessionException.SignInRefused()
@@ -68,8 +69,9 @@ class AuthSession(
             if (signOutMarker?.state == SignOutMarker.State.INACCESSIBLE || !vault.write(fresh)) {
                 throw AuthSessionException.SessionStorageUnavailable()
             }
-            signOutMarker?.clear()
+            if (runCatching { signOutMarker?.clear() }.isFailure) throw AuthSessionException.SessionStorageUnavailable()
             setTokens(fresh)
+            unsaved = false
         }
     }
 
@@ -80,16 +82,29 @@ class AuthSession(
         return OAuthStart(redirect, verifier)
     }
 
-    suspend fun restore() = withContext(confined) {
-        when (signOutMarker?.state ?: SignOutMarker.State.ABSENT) {
-            SignOutMarker.State.PENDING -> forgetSession()
-            SignOutMarker.State.INACCESSIBLE -> Unit
-            SignOutMarker.State.ABSENT -> if (held == null) held = vault.read()?.let { Held(it, null) }
+    suspend fun restore() {
+        withContext(confined) { restoreHeld() }
+    }
+
+    suspend fun storedToken(): String? = withContext(confined) {
+        if (restoreHeld()) held?.tokens?.token else null
+    }
+
+    private fun restoreHeld(): Boolean = when (signOutMarker?.state ?: SignOutMarker.State.ABSENT) {
+        SignOutMarker.State.PENDING -> {
+            forgetSession()
+            true
+        }
+        SignOutMarker.State.INACCESSIBLE -> false
+        SignOutMarker.State.ABSENT -> {
+            if (held == null) held = vault.read()?.let { Held(it, null) }
+            true
         }
     }
 
     suspend fun validToken(reconnecting: Boolean = false): String? = withContext(confined) {
         val current = held ?: return@withContext null
+        if (unsaved) unsaved = !vault.write(current.tokens)
         val force = reconnecting && wasRefused(current.tokens.token)
         val token = token(current, force)
         if (reconnecting) lastReconnect = token?.let { it to now() }
@@ -120,13 +135,13 @@ class AuthSession(
         }
     }
 
-    suspend fun signOut(onLocalSignOut: suspend () -> Unit = {}) {
+    suspend fun signOut(onLocalSignOut: suspend (departing: String?) -> Unit = {}) {
         val token = withContext(confined + NonCancellable) {
-            signOutMarker?.record()
+            runCatching { signOutMarker?.record() }
             val token = held?.tokens?.token
             refresh = null
             forgetSession()
-            onLocalSignOut()
+            onLocalSignOut(token)
             token
         } ?: return
         try {
@@ -139,6 +154,7 @@ class AuthSession(
 
     private fun forgetSession() {
         setTokens(null)
+        unsaved = false
         if (vault.write(null)) runCatching { signOutMarker?.clear() }
     }
 
@@ -160,7 +176,7 @@ class AuthSession(
                 null
             }
             else -> {
-                vault.write(fresh)
+                unsaved = !vault.write(fresh)
                 setTokens(fresh)
                 fresh
             }

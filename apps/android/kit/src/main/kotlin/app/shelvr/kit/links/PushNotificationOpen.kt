@@ -5,7 +5,11 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
-class PushNotificationOpen private constructor(val link: AppLink, val properties: Map<String, String>) {
+class PushNotificationOpen private constructor(
+    val link: AppLink,
+    val properties: Map<String, String>,
+    val registrationId: String?,
+) {
     companion object {
         private val KINDS = setOf(
             "weekly_shelf", "trip_eve", "plan_vote", "read_reminder",
@@ -28,6 +32,7 @@ class PushNotificationOpen private constructor(val link: AppLink, val properties
                     "notification_kind" to if (kind in KINDS) kind else "unknown",
                     "notification_id" to if (safeId) id else "",
                 ),
+                (fields["registrationId"] as? String)?.takeIf { it.isNotEmpty() },
             )
         }
 

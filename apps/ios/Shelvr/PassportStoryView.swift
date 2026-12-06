@@ -83,7 +83,7 @@ struct PassportStoryView: View {
         filter.correctionLevel = "M"
         guard let qr = filter.outputImage,
           let cg = CIContext().createCGImage(qr, from: qr.extent) else { shareFailed = true; return }
-        let renderer = ImageRenderer(content: card(story, together: together, images: selectedPhotos, code: UIImage(cgImage: cg)))
+        let renderer = ImageRenderer(content: card(story, together: together, images: selectedPhotos, code: UIImage(cgImage: cg)).fontDesign(.rounded))
         renderer.scale = 3
         guard let image = renderer.uiImage else { shareFailed = true; return }
         share = Output(items: [image])

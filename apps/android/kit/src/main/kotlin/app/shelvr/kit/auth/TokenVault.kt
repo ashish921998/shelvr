@@ -3,6 +3,8 @@ package app.shelvr.kit.auth
 interface SecretStore {
     fun read(): String?
 
+    fun readStrict(): String? = read()
+
     fun write(value: String?): Boolean
 }
 

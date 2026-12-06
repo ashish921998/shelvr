@@ -14,7 +14,7 @@ import app.shelvr.kit.auth.OAuthFlow
 import app.shelvr.kit.auth.SecretTokenVault
 import app.shelvr.kit.auth.SignOutMarker
 import app.shelvr.save.platform.Analytics
-import app.shelvr.save.platform.Notifications
+import app.shelvr.save.push.PushController
 import dev.convex.android.ConvexClientWithAuth
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
@@ -27,6 +27,8 @@ class ShelvrApplication : Application() {
         private set
     lateinit var client: ConvexClientWithAuth<String>
         private set
+    lateinit var push: PushController
+        private set
 
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -36,23 +38,22 @@ class ShelvrApplication : Application() {
             StrictMode.setThreadPolicy(StrictMode.ThreadPolicy.Builder().detectDiskReads().detectDiskWrites().penaltyLog().build())
         }
         val environment = AppEnvironment.fromBuild(BuildConfig.SHELVR_VARIANT, BuildConfig.CONVEX_URL)
-        val vault = SecretTokenVault(KeystoreSecretStore(this, "tokens"))
         val session = AuthSession(
             transport = ConvexHttpAuthTransport(environment.convexUrl),
-            vault = vault,
-            signOutMarker = SignOutMarker(File(noBackupFilesDir, "pending-sign-out")),
+            vault = SecretTokenVault(KeystoreSecretStore(this, "tokens")),
+            signOutMarker = SignOutMarker(File(applicationInfo.dataDir, "no_backup/pending-sign-out")),
         )
         client = ConvexClientWithAuth(environment.convexUrl.toString(), SessionAuthProvider(session))
         val oauth = OAuthFlow(session, environment.oauthRedirect, KeystoreSecretStore(this, "oauth"))
         backend = Backend(environment, session, oauth, AndroidConvexConnection(client, this), scope)
-        Notifications.ensureChannels(this)
+        push = PushController(this, environment, backend, session, scope)
         Analytics.start(this, BuildConfig.POSTHOG_PROJECT_TOKEN, BuildConfig.POSTHOG_HOST, BuildConfig.SHELVR_VARIANT)
         scope.launch {
             backend.state.collect { state ->
                 when (state) {
                     is Backend.State.SignedIn -> Analytics.identify(state.userId, authenticated = true)
                     Backend.State.SignedOut -> Analytics.identify(null, authenticated = false)
-                    Backend.State.Offline -> Analytics.restoredOffline(vault.read()?.token?.let(AuthTokens::ownerId))
+                    Backend.State.Offline -> Analytics.restoredOffline(session.storedToken()?.let(AuthTokens::ownerId))
                     Backend.State.Starting -> Unit
                 }
             }

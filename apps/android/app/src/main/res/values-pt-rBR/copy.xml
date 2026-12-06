@@ -1634,4 +1634,5 @@
     <string name="placePage_aboutTab" formatted="false">Sobre</string>
     <string name="item_savedFrom" formatted="false">Salvo de %{source}</string>
     <string name="calendar_emptyDay" formatted="false">Nada planejado neste dia</string>
+    <string name="calendar_fromYourSaves" formatted="false">Dos seus salvos</string>
 </resources>

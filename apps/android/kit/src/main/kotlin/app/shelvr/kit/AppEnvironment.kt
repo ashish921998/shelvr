@@ -7,6 +7,7 @@ class AppEnvironment(val variant: Variant, val convexUrl: URI) {
 
     sealed class ConfigError(message: String) : IllegalStateException(message) {
         data object MissingConvexUrl : ConfigError("No Convex URL is configured")
+        data class UnknownVariant(val variant: String) : ConfigError("Unknown build variant $variant")
         data object DevelopmentUsesProduction : ConfigError("A Debug build must not use the production deployment")
         data class ProductionUsesOtherDeployment(val url: String) :
             ConfigError("A Release build must use the production deployment, not $url")
@@ -14,9 +15,10 @@ class AppEnvironment(val variant: Variant, val convexUrl: URI) {
 
     init {
         val isProduction = convexUrl.host?.lowercase() == PRODUCTION_CONVEX_URL.host
+        val isSecure = convexUrl.scheme.equals("https", ignoreCase = true) && convexUrl.port in listOf(-1, 443)
         when (variant) {
             Variant.DEVELOPMENT -> if (isProduction) throw ConfigError.DevelopmentUsesProduction
-            Variant.PRODUCTION -> if (!isProduction) throw ConfigError.ProductionUsesOtherDeployment(convexUrl.toString())
+            Variant.PRODUCTION -> if (!isProduction || !isSecure) throw ConfigError.ProductionUsesOtherDeployment(convexUrl.toString())
         }
     }
 
@@ -32,7 +34,11 @@ class AppEnvironment(val variant: Variant, val convexUrl: URI) {
         fun fromBuild(variant: String, convexUrl: String?): AppEnvironment {
             val url = convexUrl?.takeIf { it.isNotBlank() }?.let { runCatching { URI(it) }.getOrNull() }
             if (url?.host == null) throw ConfigError.MissingConvexUrl
-            val parsed = if (variant == "production") Variant.PRODUCTION else Variant.DEVELOPMENT
+            val parsed = when (variant) {
+                "production" -> Variant.PRODUCTION
+                "development" -> Variant.DEVELOPMENT
+                else -> throw ConfigError.UnknownVariant(variant)
+            }
             return AppEnvironment(parsed, url)
         }
     }

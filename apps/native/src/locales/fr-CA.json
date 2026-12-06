@@ -1630,5 +1630,6 @@
   "placePage.savesTab": "Enregistrements",
   "placePage.aboutTab": "À propos",
   "item.savedFrom": "Enregistré depuis %{source}",
-  "calendar.emptyDay": "Rien de prévu ce jour-là"
+  "calendar.emptyDay": "Rien de prévu ce jour-là",
+  "calendar.fromYourSaves": "De vos enregistrements"
 }

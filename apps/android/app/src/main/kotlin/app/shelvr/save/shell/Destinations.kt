@@ -20,15 +20,22 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import app.shelvr.kit.city.PlanLink
 import app.shelvr.kit.links.AppLink
 import app.shelvr.save.R
 import app.shelvr.save.SessionViewModel
 import app.shelvr.save.SignedInScreen
+import app.shelvr.save.city.CityFlow
+import app.shelvr.save.city.CityRoute
 
 @Composable
 fun Destination(link: AppLink, session: SessionViewModel, shell: ShellViewModel, account: String) {
-    when (link.path.firstOrNull()) {
-        "profile" -> DestinationScaffold(stringResource(R.string.navigation_profile), shell::back) { SignedInScreen(session, account) }
+    val city = PlanLink.parse(link.route)?.let(CityRoute::from)
+    when {
+        link.path.firstOrNull() == "profile" -> DestinationScaffold(stringResource(R.string.navigation_profile), shell::back) {
+            SignedInScreen(session, account) { shell.open("/cities") }
+        }
+        city != null -> CityFlow(city, onExit = shell::back, openOther = shell::open)
         else -> PlaceholderDestination(link, shell::back)
     }
 }

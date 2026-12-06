@@ -8,6 +8,7 @@ import { demoError, MAX_DEMO_RETRIES } from "./model/demoErrors";
 import { isUrlPolicyError, normalizeExternalUrl } from "./model/externalUrl";
 import { isTerminalFailure, MAX_ITEM_TITLE_CHARS } from "./model/itemFields";
 import { emptySummary, insertMembership } from "./model/memberships";
+import { syncSavePlace } from "./model/savePlaces";
 import { validateSpaceName } from "./model/spaceName";
 import { rateLimiter } from "./model/rateLimiter";
 
@@ -131,6 +132,7 @@ export const createDemoItem = authedMutation({
       tags: [],
       searchText: "",
     });
+    await syncSavePlace(ctx, itemId);
     if (destination !== undefined) {
       const spaceId = await findOrCreateDynamicSpace(ctx, userId, destination);
       await insertMembership(ctx, { userId, spaceId, itemId, status: "saved" });
@@ -202,6 +204,7 @@ export const retryDemoItem = authedMutation({
       ...run,
       failureReason: undefined,
     });
+    await syncSavePlace(ctx, item._id);
     await ctx.scheduler.runAfter(0, internal.ai.processItem, {
       itemId: item._id,
       runId: run.processingRunId,

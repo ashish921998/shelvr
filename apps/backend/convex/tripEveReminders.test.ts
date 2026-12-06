@@ -390,6 +390,30 @@ describe("delivering the trip eve push", () => {
     ]);
   });
 
+  it("names the device's registration in the trip eve push", async () => {
+    const { t, reminder, tripId } = await queued({
+      stops: [
+        ["save", 1],
+        ["save", 2],
+      ],
+    });
+    await t.run(async (ctx) => {
+      const device = await ctx.db.query("notificationDevices").unique();
+      await ctx.db.patch(device!._id, { registrationId: "REG-A" });
+    });
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(json([{ status: "ok", id: "ticket-a" }]));
+    vi.stubGlobal("fetch", fetchMock);
+    await send(t, reminder._id);
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)[0].data).toEqual({
+      url: `/trip-plan/${tripId}`,
+      kind: "trip_eve",
+      notificationId: reminder._id,
+      registrationId: "REG-A",
+    });
+  });
+
   it("records one send event once the receipt settles", async () => {
     const { t, reminder, userId } = await queued({
       stops: [
