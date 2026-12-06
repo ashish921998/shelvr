@@ -56,23 +56,20 @@ is not deleted yet.
 | 11  | Platform               | Push through the Expo push service (APNs token exchanged for an `ExponentPushToken`, `notifications:registerDevice`), notification routing, the nine locales from `en.json`, PostHog events with the current names | Push to the dev build; locale snapshot in French and German                                                                                    |
 | 12  | Release                | Signed TestFlight build and store metadata                                                                                                                                                                         | TestFlight install over the current App Store build                                                                                            |
 
-Map follow-ups after milestone 6 are explicit camera commands, simulator verification of
-gesture handling, and shared Expo parity fixtures for the emoji tables, nearby reach and
-search ranking. Showing partial Discover coverage also remains a follow-up.
+The map follow-ups after milestone 6 are done: explicit camera commands, with a pan checked on
+the simulator (#905); partial Discover coverage (#904); and one parity fixture,
+`ShelvrKitTests/Fixtures/map-parity.json`, for the emoji tables, nearby reach and search,
+read by both `MapParityTests.swift` and `apps/native/src/lib/swift-map.test.ts`.
 
 ## Gates that wait for Ashish
 
 - **App Store submission** of the Swift build.
-- **Retiring the Expo client on iOS.** The Expo client stays as the Android app, so
-  `apps/native/src`, the Expo config, the OTA workflows and the fingerprint tools stay. Once the
-  Swift app is live, only the iOS release path for the Expo build stops. A feature that ships
-  in Swift is ported to the Kotlin app, not to Expo, which gets fixes only on Android. In the same change, drop the `ios` and `all`
-  build options from `release.yml`, narrow its OTA verify and publish to `--platform android`,
-  and retire the `production.ios` entry in
-  `apps/native/released-builds.json`. Otherwise the first native change that also moves the iOS
-  fingerprint blocks every production OTA, Android's included, because no iOS Expo store build
-  will come to clear it. Expo installs on iOS 16.4 through 17 then keep whatever bundle they last
-  received.
+- **Retiring the Expo client on iOS.** Done: `release.yml` builds and publishes Android only,
+  `production.ios` in `apps/native/released-builds.json` is `null`, and the pull-request
+  fingerprint warning checks Android only. The Expo client stays as the Android app, so
+  `apps/native/src`, the Expo config, the OTA workflows and the fingerprint tools stay. A feature
+  that ships in Swift is ported to the Kotlin app, not to Expo, which gets fixes only on Android.
+  Expo installs on iOS 16.4 through 17 keep whatever bundle they last received.
 
 The Swift CI workflow runs the package tests and arm64 simulator build on changes to
 `apps/ios`, the shared locale JSON files, or the workflow itself.

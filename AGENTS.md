@@ -255,13 +255,13 @@ Vitest with Node by default and jsdom when browser APIs are needed.
   check, and the pull request's public-contract check hold the line. One-time
   setup is the `CONVEX_DEPLOY_KEY` repo secret. Client updates ship only from
   `release.yml`, which deploys the same commit's backend first.
-- `release.yml` is dispatched manually for EAS store builds (`--auto-submit`
-  requires store credentials on EAS servers) or production-channel OTA.
+- `release.yml` is dispatched manually for Android EAS store builds
+  (`--auto-submit` requires the Play key secret) or Android production-channel
+  OTA. The Expo app no longer ships on iOS.
   Both manual workflows require successful main push CI for the selected
   commit. Release deploys that commit's backend before the client and shares
   Deploy's concurrency group; it also requires `CONVEX_DEPLOY_KEY`.
-  Non-main dispatches fail explicitly. iOS submissions verify the EAS key
-  assignment for the production bundle and Apple team before queueing builds.
+  Non-main dispatches fail explicitly.
 - OTA uses EAS production's plaintext/sensitive variables, never Secret
   values. Both workflows validate readable production Convex URLs and both
   RevenueCat public SDK keys before publishing. Set them with `eas env:set`

@@ -108,7 +108,7 @@ lists the skipped sources and notes the `eas.json` and `.easignore` cases.
 
 Do not predict what moves the fingerprint; run the comparison.
 `pnpm run verify:fingerprint origin/main HEAD` prints `unchanged` or `CHANGED`
-for each platform, and every source that moved. It checks the production
+for Android, and every source that moved. It checks the production
 variant unless `APP_VARIANT` is set, as CI does, and its header line names the
 variant. A change that moves only the development or preview hash reads
 `unchanged` there, so put `APP_VARIANT=preview` or `APP_VARIANT=development` in
@@ -119,9 +119,9 @@ so its hashes can differ from the ones in `apps/native/released-builds.json`.
 After an Expo upgrade, check the list of skipped version fields above once. On a
 scratch branch, commit a change that only bumps `version` in
 `apps/native/app.json`, then run `pnpm run verify:fingerprint HEAD~1 HEAD`.
-Expect `unchanged` on both platforms and exit code 0. It takes about half a
-minute, because it installs the dependencies of both refs. A `CHANGED` on either
-platform means that list is out of date.
+Expect `unchanged` for Android and exit code 0. It takes about half a
+minute, because it installs the dependencies of both refs. A `CHANGED` means that
+list is out of date.
 
 ### Two layers guard OTA compatibility
 
