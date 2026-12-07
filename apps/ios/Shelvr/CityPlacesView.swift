@@ -8,34 +8,40 @@ struct CityPageView: View {
   @Environment(Backend.self) private var backend
   @Environment(\.palette) private var palette
   @State private var headerCity: LibraryCity?
+  @State private var photoKnown = false
   @State private var selected: CityPlace?
   @State private var attempt = 0
 
   var body: some View {
-    let photoCity = headerCity
+    let photoCity = headerCity.flatMap { LibraryCityPhoto.candidates(for: $0).isEmpty ? nil : $0 }
     let picked = selected
     CityPlacesView(city: city, onRetry: { attempt += 1 },
-      onOpen: { Analytics.capture("city_opened", ["count": $0]) }, openPlan: plan, skeleton: SkeletonCityPlaces(palette: palette)) { pins, meta in
-      VStack(alignment: .leading, spacing: 12) {
-        Color.clear.frame(height: 200)
-          .overlay { if let photoCity { LibraryCityPhoto(city: photoCity) } }
-          .background(palette.frame)
-          .clipShape(.rect(cornerRadius: 24, style: .continuous))
-          .accessibilityHidden(true)
-        if let meta {
-          meta
-          mapCard(pins, picked)
+      onOpen: { Analytics.capture("city_opened", ["count": $0]) }, openPlan: plan, ready: photoKnown,
+      skeleton: SkeletonCityPlaces(palette: palette, showsPhoto: !photoKnown || photoCity != nil)) { pins, meta in
+      if photoCity != nil || meta != nil {
+        VStack(alignment: .leading, spacing: 12) {
+          if let photoCity {
+            LibraryCityPhoto(city: photoCity, height: 200)
+              .background(palette.frame)
+              .clipShape(.rect(cornerRadius: 24, style: .continuous))
+              .accessibilityHidden(true)
+          }
+          if let meta {
+            meta
+            mapCard(pins, picked)
+          }
         }
+        .padding(.top, 6)
       }
-      .padding(.top, 6)
     }
     .task(id: attempt) {
       do {
         for try await cities in backend.libraryCities() {
           try Task.checkCancellation()
           headerCity = cities.first { PassportSection.cityKey($0.city) == PassportSection.cityKey(city) }
+          photoKnown = true
         }
-      } catch { if !Task.isCancelled { headerCity = nil } }
+      } catch { if !Task.isCancelled { headerCity = nil; photoKnown = true } }
     }
   }
 
@@ -68,6 +74,7 @@ struct CityPlacesView<Header: View>: View {
   var onRetry: () -> Void = {}
   var onOpen: (_ count: Int) -> Void = { _ in }
   var openPlan: (AppLink) -> Void = { _ in }
+  var ready = true
   let skeleton: SkeletonCityPlaces
   @ViewBuilder let header: (_ pins: [CityPlace], _ meta: MetaLine?) -> Header
   @Environment(Backend.self) private var backend
@@ -85,7 +92,7 @@ struct CityPlacesView<Header: View>: View {
   var body: some View {
     VStack(spacing: 0) {
       if failed { Button(copy("common.retry"), action: retry) }
-      else if let saves {
+      else if let saves, ready {
         cityContent(saves)
       } else { skeleton }
     }
