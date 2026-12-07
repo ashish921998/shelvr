@@ -70,6 +70,7 @@ struct SearchTabView: View {
     .background(palette.background.ignoresSafeArea())
     .scrollDismissesKeyboard(.interactively)
     .buttonStyle(HomeChromePressStyle())
+    .sensoryFeedback(.selection, trigger: city)
     .onAppear {
       if !focusedOnce { focused = true; focusedOnce = true }
     }

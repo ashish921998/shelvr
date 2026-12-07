@@ -75,6 +75,7 @@ struct SavedPlacesMap: View {
       .background(palette.background)
       .ignoresSafeArea(.container)
       .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { mapHeight = $0 }
+      .sensoryFeedback(.selection, trigger: filters.kinds)
       .overlay(alignment: .top) {
         Group {
           if searching {
