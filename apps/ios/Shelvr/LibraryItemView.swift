@@ -75,7 +75,7 @@ struct LibraryItemView: View {
         }
         else { Color.clear.frame(height: 48) }
         VStack(spacing: 8) {
-          Text(save.name(copy: copy))
+          Text(unbrokenAtApostrophes(save.name(copy: copy)))
             .font(.title.bold()).multilineTextAlignment(.center)
             .accessibilityAddTraits(.isHeader)
           MetaLine(parts: metaParts(save, pins: pins))
@@ -255,6 +255,10 @@ struct LibraryItemView: View {
     }
     catch { message = copy("item.deleteFailed") }
   }
+}
+
+private func unbrokenAtApostrophes(_ title: String) -> String {
+  title.replacing(/['’]/) { "\u{2060}\($0.output)\u{2060}" }
 }
 
 private struct PlaceRow: View {
