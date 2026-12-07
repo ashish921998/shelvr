@@ -8,7 +8,7 @@ struct SaveSourceIcons: View {
     let gaps = CGFloat(Self.names.count - 1)
     let middle = gaps / 2
     GeometryReader { box in
-      let tile = min(48, max(0, (box.size.width - Self.spacing * gaps) / gaps))
+      let tile = min(48, max(0, (box.size.width - Self.spacing * gaps) / CGFloat(Self.names.count)))
       HStack(spacing: Self.spacing) {
         ForEach(Array(Self.names.enumerated()), id: \.offset) { index, name in
           let step = CGFloat(index) - middle
