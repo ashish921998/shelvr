@@ -91,18 +91,25 @@ show_library() {
 }
 
 type_into() {
-  local id=$1 text=$2 current=
-  for attempt in 1 2 3; do
-    adb shell input text "'$text'"
-    for ((i = 0; i < 10; i += 2)); do
-      current=$(nodes "$id" text | head -1)
-      [[ $current == "$text" ]] && return 0
-      sleep 2
-    done
-    log "$id holds '$current' after typing (attempt $attempt)"
-    adb shell input keyevent KEYCODE_MOVE_END $(printf 'KEYCODE_DEL %.0s' $(seq $((${#current} + 1))))
+  local id=$1 text=$2 current= cleared=0
+  for ((round = 0; round < 60; round++)); do
+    current=$(nodes "$id" text | head -1)
+    [[ $current == "$text" ]] && return 0
+    if [[ $current == http* && $text == "$current"* ]]; then
+      cleared=0
+    elif ((cleared)); then
+      current=
+    else
+      log "$id holds '$current', clearing it"
+      adb shell input keyevent KEYCODE_MOVE_END $(printf 'KEYCODE_DEL %.0s' $(seq $((${#current} + 1))))
+      cleared=1
+      continue
+    fi
+    adb shell input text "'${text:${#current}:8}'"
+    cleared=0
+    sleep 2
   done
-  fail "$id never held $text"
+  fail "$id never held $text, last '$current'"
 }
 
 saved_count() { nodes recent_save text | grep -cxF "$1" || true; }
