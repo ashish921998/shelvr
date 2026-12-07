@@ -142,31 +142,31 @@ struct OnboardingForm: View {
       .background(palette.background.ignoresSafeArea())
       .foregroundStyle(palette.foreground)
       .safeAreaInset(edge: .bottom) {
-        VStack(spacing: 0) {
-          Button {
-            if progress.step == .ahaShare { practiceShare = true } else { proceed(skip: false) }
-          } label: {
-            Text(copy(progress.step == .ahaShare ? "common.share" : progress.step == .opener ? "opener.getStarted" :
-              progress.step == .notifications ? "onboardingNotify.allow" : "common.continue"))
-              .font(.headline.bold())
-              .frame(maxWidth: .infinity, minHeight: progress.step == .opener ? 52 : 56).foregroundStyle(palette.onInk)
-              .background(palette.ink, in: Capsule())
+        if progress.step != .ahaShare {
+          VStack(spacing: 0) {
+            Button { proceed(skip: false) } label: {
+              Text(copy(progress.step == .opener ? "opener.getStarted" :
+                progress.step == .notifications ? "onboardingNotify.allow" : "common.continue"))
+                .font(.headline.bold())
+                .frame(maxWidth: .infinity, minHeight: progress.step == .opener ? 52 : 56).foregroundStyle(palette.onInk)
+                .background(palette.ink, in: Capsule())
+            }
+            .buttonStyle(FirstRunPillStyle())
+            .disabled(busy || (progress.step == .goal && progress.goals.isEmpty) ||
+              (progress.step == .savedCount && progress.savedCount == nil) || (progress.step == .been && progress.visitedCities.isEmpty) || (progress.step == .city && progress.city == nil))
+            if progress.step == .opener, let onSignIn {
+              WelcomeInviteOffer(palette: palette)
+              Button { onSignIn(.existing) } label: {
+                (Text(copy("onboarding.haveAccount") + " ").foregroundStyle(palette.muted)
+                  + Text(copy("onboarding.signIn")).fontWeight(.bold).foregroundStyle(palette.foreground))
+                  .font(.subheadline)
+                  .frame(maxWidth: .infinity, minHeight: 44)
+              }.buttonStyle(.plain)
+            }
           }
-          .buttonStyle(FirstRunPillStyle())
-          .disabled(busy || (progress.step == .goal && progress.goals.isEmpty) ||
-            (progress.step == .savedCount && progress.savedCount == nil) || (progress.step == .been && progress.visitedCities.isEmpty) || (progress.step == .city && progress.city == nil))
-          if progress.step == .opener, let onSignIn {
-            WelcomeInviteOffer(palette: palette)
-            Button { onSignIn(.existing) } label: {
-              (Text(copy("onboarding.haveAccount") + " ").foregroundStyle(palette.muted)
-                + Text(copy("onboarding.signIn")).fontWeight(.bold).foregroundStyle(palette.foreground))
-                .font(.subheadline)
-                .frame(maxWidth: .infinity, minHeight: 44)
-            }.buttonStyle(.plain)
-          }
+          .padding(.horizontal, progress.step == .opener ? 16 : 24)
+          .padding(.vertical, 8).background(palette.background)
         }
-        .padding(.horizontal, progress.step == .opener ? 16 : 24)
-        .padding(.vertical, 8).background(palette.background)
       }
       .navigationBarTitleDisplayMode(.inline)
       .toolbar(progress.step == .opener ? .hidden : .visible, for: .navigationBar)
@@ -303,7 +303,6 @@ struct OnboardingForm: View {
         OnboardingReelCard(poster: "library-city-" + reel.id, embed: reel.url.appending(path: "embed/"), creator: reel.creator) {
           practiceShare = true
         }
-        Link(destination: reel.url) { Label(copy("aha.reelBy", ["handle": reel.creator]), systemImage: "play.rectangle") }
       }
     case .firstSave:
       Text(copy("onboardingStatement.firstSave")).font(.largeTitle.bold())

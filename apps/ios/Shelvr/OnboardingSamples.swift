@@ -156,7 +156,8 @@ struct OnboardingReelCard: View {
       .font(.title2).foregroundStyle(.white)
       .frame(maxWidth: .infinity, alignment: .trailing).padding(.trailing, 12).padding(.top, 56)
     }
-    .frame(maxWidth: 340).frame(height: 420)
+    .frame(maxWidth: 340)
+    .containerRelativeFrame(.vertical) { height, _ in min(max(height - 140, 320), 604) }
     .clipShape(.rect(cornerRadius: 24))
     .frame(maxWidth: .infinity)
     .onAppear {
