@@ -47,6 +47,8 @@ class SavingViewModel(application: Application, private val saved: SavedStateHan
     private val _savedShares = MutableSharedFlow<Int>(extraBufferCapacity = 4)
     private val _paste = MutableStateFlow<PasteState>(PasteState.Idle)
     private var pasteOpen = false
+    private var heldPaste = 0L
+    private var pasteTickets = 0L
     private var draining: Job? = null
     private var foreground = false
     private val signedInUser: String? get() = (backend.state.value as? Backend.State.SignedIn)?.userId
@@ -170,7 +172,18 @@ class SavingViewModel(application: Application, private val saved: SavedStateHan
         }
     }
 
-    fun resumePastedLink(input: String) {
+    fun holdPastedLink(): Long {
+        heldPaste = ++pasteTickets
+        return heldPaste
+    }
+
+    fun releasePastedLink() {
+        heldPaste = 0
+    }
+
+    fun resumePastedLink(ticket: Long, input: String) {
+        if (ticket != heldPaste) return
+        heldPaste = 0
         if (pasteOpen) savePastedLink(input)
     }
 
