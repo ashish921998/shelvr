@@ -16,21 +16,18 @@ struct CityPageView: View {
     let picked = selected
     CityPlacesView(city: city, onRetry: { attempt += 1 },
       onOpen: { Analytics.capture("city_opened", ["count": $0]) }, openPlan: plan, skeleton: SkeletonCityPlaces(palette: palette)) { pins, meta in
-      if photoCity != nil || meta != nil {
-        VStack(alignment: .leading, spacing: 12) {
-          if let photoCity {
-            LibraryCityPhoto(city: photoCity, height: 200)
-              .background(palette.frame)
-              .clipShape(.rect(cornerRadius: 24, style: .continuous))
-              .accessibilityHidden(true)
-          }
-          if let meta {
-            meta
-            mapCard(pins, picked)
-          }
+      VStack(alignment: .leading, spacing: 12) {
+        Color.clear.frame(height: 200)
+          .overlay { if let photoCity { LibraryCityPhoto(city: photoCity) } }
+          .background(palette.frame)
+          .clipShape(.rect(cornerRadius: 24, style: .continuous))
+          .accessibilityHidden(true)
+        if let meta {
+          meta
+          mapCard(pins, picked)
         }
-        .padding(.top, 6)
       }
+      .padding(.top, 6)
     }
     .task(id: attempt) {
       do {
@@ -200,6 +197,8 @@ struct CityPlacesView<Header: View>: View {
           .accessibilityLabel(visited ? copy("cityProgress.unmarkVisited", ["name": pin.name]) : copy("passport.stampPlaceLabel", ["name": pin.name]))
           .accessibilityAddTraits(visited ? .isSelected : [])
           .padding(.trailing, 10)
+      } else if !visitFailure {
+        Color.clear.frame(width: 44, height: 44).padding(.trailing, 10)
       }
     }
     .pill(palette)

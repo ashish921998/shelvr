@@ -3,7 +3,6 @@ import SwiftUI
 
 struct LibraryCityPhoto: View {
   let city: LibraryCity
-  var height: CGFloat?
   @State private var failures = Set<URL>()
 
   private var candidates: [URL] {
@@ -15,9 +14,7 @@ struct LibraryCityPhoto: View {
 
   var body: some View {
     if let source = candidates.first(where: { !failures.contains($0) }) {
-      if let height {
-        Color.clear.frame(height: height).overlay { photo(source) }
-      } else { photo(source) }
+      photo(source)
     }
   }
 
