@@ -243,6 +243,7 @@
   "share.savedFragment": "Guardado",
   "share.retryHelp": "Puedes reintentar o conservar lo que se ha guardado.",
   "share.itemFailure": "No se ha podido guardar este elemento",
+  "share.notQueued": "No se ha podido conservar lo que has compartido. Vuelve a compartirlo.",
   "share.continueSaved": "Continuar con lo guardado",
   "share.finishFailed": "Guardado, pero sin terminar",
   "share.success": "Guardado en Shelvr",

@@ -246,6 +246,7 @@
     <string name="share_savedFragment" formatted="false">Salvo</string>
     <string name="share_retryHelp" formatted="false">Tente novamente ou mantenha o que foi salvo.</string>
     <string name="share_itemFailure" formatted="false">Não foi possível salvar este item</string>
+    <string name="share_notQueued" formatted="false">Não foi possível guardar o que você compartilhou. Compartilhe de novo.</string>
     <string name="share_continueSaved" formatted="false">Continuar com o que foi salvo</string>
     <string name="share_finishFailed" formatted="false">Salvo, mas não concluído</string>
     <string name="share_success" formatted="false">Salvo no Shelvr</string>

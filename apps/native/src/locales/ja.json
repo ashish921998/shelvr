@@ -241,6 +241,7 @@
   "share.savedFragment": "保存済み",
   "share.retryHelp": "再試行するか、保存できた項目だけ残せます。",
   "share.itemFailure": "この項目を保存できませんでした",
+  "share.notQueued": "共有した内容を保持できませんでした。もう一度共有してください。",
   "share.continueSaved": "保存済みの項目で続ける",
   "share.finishFailed": "保存しましたが、完了できませんでした",
   "share.success": "Shelvrに保存しました",

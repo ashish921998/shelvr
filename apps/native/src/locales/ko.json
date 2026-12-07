@@ -241,6 +241,7 @@
   "share.savedFragment": "저장됨",
   "share.retryHelp": "다시 시도하거나 저장된 항목만 유지할 수 있어요.",
   "share.itemFailure": "이 항목을 저장하지 못했어요",
+  "share.notQueued": "공유한 항목을 보관하지 못했어요. 다시 공유해 주세요.",
   "share.continueSaved": "저장된 항목으로 계속",
   "share.finishFailed": "저장했지만 완료하지 못했어요",
   "share.success": "Shelvr에 저장됨",
