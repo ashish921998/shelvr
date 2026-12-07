@@ -45,7 +45,7 @@ struct NewCityTripView: View {
         if dated { DatePicker(copy("tripSetup.startDate"), selection: $start, displayedComponents: .date) }
         TextField(copy("tripPlanner.stayPlaceholder"), text: $stay)
       }
-      if busy { ProgressView() }
+      if busy { ProgressView(copy("tripPlanner.revealTitle", ["city": city])) }
       else { Button(copy("tripSetup.start")) { generation = Task { await generate() } } }
       if !message.isEmpty { Text(message) }
     }.socialOperation(gate, failure: copy("errors.tryAgain"), close: copy("common.close"))
@@ -106,7 +106,7 @@ struct CityTripView: View {
   @State private var editing: CityTrip.Stop?
   @State private var editFailed = false
   @State private var busy = false
-  @State private var undo: (String, TripPosition, String)?
+  @State private var undo: (String, TripPosition, String, String)?
   @State private var opened = false
   @State private var undoGeneration = 0
   @State private var renaming = false
@@ -142,13 +142,6 @@ struct CityTripView: View {
             }
             add(day: 0)
           }
-          if let undo {
-            Button(copy("common.undo")) { change(clearPrevious: false) {
-              _ = try await backend.moveTripStop(undo.0, day: undo.1.day, index: undo.1.index)
-              Analytics.capture("trip_plan_edit_undone", ["action": undo.2])
-              self.undo = nil
-            } }
-          }
           if editFailed { Text(copy("tripPlanner.editFailed")) }
           if shareFailed {
             Section(copy("tripShare.title")) {
@@ -171,6 +164,19 @@ struct CityTripView: View {
             }
           }
         }.disabled(busy)
+         .safeAreaInset(edge: .bottom) {
+          if let undo {
+            HStack {
+              Text(copy(undo.2 == "remove" ? "tripPlanner.removed" : "tripPlanner.moved", ["name": undo.3]))
+              Spacer()
+              Button(copy("common.undo")) { change(clearPrevious: false) {
+                _ = try await backend.moveTripStop(undo.0, day: undo.1.day, index: undo.1.index)
+                Analytics.capture("trip_plan_edit_undone", ["action": undo.2])
+                self.undo = nil
+              } }.disabled(busy)
+            }.padding().background(.regularMaterial, in: .rect(cornerRadius: 12)).padding()
+          }
+        }
          .task(id: shareAttempt) {
           shareFailed = false
           do {
@@ -254,20 +260,20 @@ struct CityTripView: View {
       Spacer()
       Menu {
         Button(copy("tripPlanner.stopDetails")) { editing = stop }
-        if index > 0 { Button(copy("tripPlanner.moveUp")) { move(stop.id, from: day, day: day, index: index - 1) } }
-        if index + 1 < count { Button(copy("tripPlanner.moveDown")) { move(stop.id, from: day, day: day, index: index + 1) } }
+        if index > 0 { Button(copy("tripPlanner.moveUp")) { move(stop, from: day, day: day, index: index - 1) } }
+        if index + 1 < count { Button(copy("tripPlanner.moveDown")) { move(stop, from: day, day: day, index: index + 1) } }
         ForEach(0...trip.days.count, id: \.self) { target in
           if target != day {
             Button(target == 0 ? copy("tripPlanner.moveToUnplanned") :
               copy("tripPlanner.moveToDay", ["day": copy("trip.dayTab", ["day": target.formatted()])])) {
-              move(stop.id, from: day, day: target, index: target == 0 ? trip.unplanned.count : trip.days[target - 1].count)
+              move(stop, from: day, day: target, index: target == 0 ? trip.unplanned.count : trip.days[target - 1].count)
             }
           }
         }
         if day != 0 {
           Button(copy("tripPlanner.removeStop", ["name": stop.name]), role: .destructive) {
             change {
-              offerUndo(stop.id, try await backend.removeTripStop(stop.id), kind: "remove")
+              offerUndo(stop, try await backend.removeTripStop(stop.id), kind: "remove")
               Analytics.capture("trip_plan_stop_removed", ["source": stop.source ?? "added"])
             }
           }
@@ -277,14 +283,14 @@ struct CityTripView: View {
     }
   }
 
-  private func offerUndo(_ id: String, _ position: TripPosition, kind: String) {
+  private func offerUndo(_ stop: CityTrip.Stop, _ position: TripPosition, kind: String) {
     undoGeneration += 1
-    undo = (id, position, kind)
+    undo = (stop.id, position, kind, stop.name)
   }
 
-  private func move(_ stop: String, from: Int, day: Int, index: Int) {
+  private func move(_ stop: CityTrip.Stop, from: Int, day: Int, index: Int) {
     change {
-      offerUndo(stop, try await backend.moveTripStop(stop, day: day, index: index), kind: "move")
+      offerUndo(stop, try await backend.moveTripStop(stop.id, day: day, index: index), kind: "move")
       Analytics.capture("trip_plan_stop_moved", ["across_days": from != day, "method": "menu"])
     }
   }
