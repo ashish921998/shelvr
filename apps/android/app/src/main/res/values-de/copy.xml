@@ -245,6 +245,7 @@
     <string name="share_savedFragment" formatted="false">Gespeichert</string>
     <string name="share_retryHelp" formatted="false">Versuche es erneut oder behalte die bereits gespeicherten Inhalte.</string>
     <string name="share_itemFailure" formatted="false">Dieser Inhalt konnte nicht gespeichert werden</string>
+    <string name="share_notQueued" formatted="false">Dieser Inhalt konnte nicht übernommen werden. Teilen Sie ihn noch einmal.</string>
     <string name="share_continueSaved" formatted="false">Mit Gespeichertem fortfahren</string>
     <string name="share_finishFailed" formatted="false">Gespeichert, aber nicht abgeschlossen</string>
     <string name="share_success" formatted="false">In Shelvr gespeichert</string>

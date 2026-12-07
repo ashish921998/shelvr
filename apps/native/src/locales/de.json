@@ -242,6 +242,7 @@
   "share.savedFragment": "Gespeichert",
   "share.retryHelp": "Versuche es erneut oder behalte die bereits gespeicherten Inhalte.",
   "share.itemFailure": "Dieser Inhalt konnte nicht gespeichert werden",
+  "share.notQueued": "Dieser Inhalt konnte nicht übernommen werden. Teilen Sie ihn noch einmal.",
   "share.continueSaved": "Mit Gespeichertem fortfahren",
   "share.finishFailed": "Gespeichert, aber nicht abgeschlossen",
   "share.success": "In Shelvr gespeichert",

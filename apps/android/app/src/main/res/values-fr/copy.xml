@@ -246,6 +246,7 @@
     <string name="share_savedFragment" formatted="false">Enregistré</string>
     <string name="share_retryHelp" formatted="false">Vous pouvez réessayer ou garder ce qui a été enregistré.</string>
     <string name="share_itemFailure" formatted="false">Impossible d\'enregistrer cet élément</string>
+    <string name="share_notQueued" formatted="false">Impossible de garder ce partage. Partagez-le à nouveau.</string>
     <string name="share_continueSaved" formatted="false">Continuer avec les éléments enregistrés</string>
     <string name="share_finishFailed" formatted="false">Enregistré, mais traitement inachevé</string>
     <string name="share_success" formatted="false">Enregistré dans Shelvr</string>
