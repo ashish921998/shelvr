@@ -47,20 +47,25 @@ struct SampleMapPicture {
     return SampleMapPicture(image: snapshot.image, points: points)
   }
 
-  static func spread(_ points: [CGPoint], in size: CGSize, top: CGFloat, gap: CGFloat = 88) -> [CGPoint] {
+  static func spread(_ points: [CGPoint], in size: CGSize, top: CGFloat) -> [CGPoint] {
     var points = points
-    let minX = SampleMapPin.width / 2, maxX = size.width - minX
-    let minY = top + SampleMapPin.side / 2, maxY = max(minY, size.height - SampleMapPin.side / 2 - 36)
+    let box = CGSize(width: SampleMapPin.width, height: SampleMapPin.side + 32)
+    let minX = box.width / 2, maxX = max(minX, size.width - box.width / 2)
+    let minY = top + SampleMapPin.side / 2, maxY = max(minY, size.height - box.height + SampleMapPin.side / 2 - 4)
+    let stacks = maxY - minY >= box.height
     for _ in 0..<24 {
       for i in points.indices {
         for j in points.indices where j > i {
           let dx = points[j].x - points[i].x, dy = points[j].y - points[i].y
-          let distance = (dx * dx + dy * dy).squareRoot()
-          guard distance < gap else { continue }
-          let push = (gap - distance) / 2
-          let (ux, uy) = distance > 0.5 ? (dx / distance, dy / distance) : (CGFloat(1), CGFloat(0))
-          points[i].x -= ux * push; points[i].y -= uy * push
-          points[j].x += ux * push; points[j].y += uy * push
+          let overlapX = box.width - abs(dx), overlapY = box.height - abs(dy)
+          guard overlapX > 0, overlapY > 0 else { continue }
+          if stacks && overlapY < overlapX {
+            let push = overlapY / 2 * (dy < 0 ? -1 : 1)
+            points[i].y -= push; points[j].y += push
+          } else {
+            let push = overlapX / 2 * (dx < 0 ? -1 : 1)
+            points[i].x -= push; points[j].x += push
+          }
         }
       }
       points = points.map { CGPoint(x: min(max($0.x, minX), maxX), y: min(max($0.y, minY), maxY)) }

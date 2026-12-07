@@ -207,7 +207,7 @@ struct OnboardingForm: View {
       .task(id: "\(reel?.id ?? "")-\(Int(width))-\(scheme == .dark)-\(mapsDue)") {
         guard let reel, width > 64, mapsDue else { return }
         async let photos = SampleMapPictures.photos(reel.coordinates)
-        for (inset, height, badge) in [(48.0, 360.0, true), (64, 240, false)] {
+        for (inset, height, badge) in [(48.0, 360.0, true), (64, 180, false)] {
           _ = await SampleMapPictures.picture(reel.coordinates, key: reel.id, size: CGSize(width: width - inset, height: height),
             top: OnboardingSampleMap.top(badge: badge), dark: scheme == .dark)
         }
@@ -344,7 +344,7 @@ struct OnboardingForm: View {
     let trip = progress.goals.contains("travel") && !progress.goals.contains("date")
     if kind == "map" {
       Label(copy("map.searchPlaceholder"), systemImage: "magnifyingglass").foregroundStyle(palette.muted)
-      sampleMap(reel)
+      sampleMap(reel, height: 180)
     } else {
       VStack(alignment: .leading, spacing: 14) {
         Text(copy(kind == "together" ? reel.cityKey : trip ? "homePlaces.planTrip" : "homePlaces.planDate"))
