@@ -24,6 +24,7 @@ fragment = "1.9.1"
 work = "2.12.0"
 coil = "3.6.3"
 revenuecat = "11.7.0"
+playPublisher = "4.1.2"
 
 [libraries]
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
@@ -69,3 +70,4 @@ kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 animalsniffer = { id = "ru.vyarus.animalsniffer", version.ref = "animalsniffer" }
+play-publisher = { id = "com.github.triplet.play", version.ref = "playPublisher" }

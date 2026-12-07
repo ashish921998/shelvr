@@ -310,3 +310,95 @@ device where the package is not installed. It switches to the Map tab and screen
 city, a place card, all cities with clusters, a zoomed-in area and a category filter, then checks
 that the Map tab survives process death. CI keeps its output under `map/` in the `emulator-checks`
 artifact.
+
+## Release
+
+`.github/workflows/android-release.yml` builds a signed Release bundle and uploads it to the Play
+closed testing track (`alpha`, where EAS submits the Expo build). Dispatch it from `main` in the
+Actions tab; from any other branch it stops before building. It refuses a commit without a passing
+`main` CI run, or one that `main` has moved past, like `release.yml`.
+
+Like `release.yml`, it deploys the selected commit's backend to Convex production before it
+touches Play, so a tester never gets a build ahead of the functions it calls. The build job shares
+the `deploy` concurrency group with Deploy and `release.yml`: Play invalidates any open edit when
+the same service account opens another, so the two release paths must not reach Play at once.
+`release.yml` holds the group until EAS finishes the Play submission (`eas build --wait` waits for
+`--auto-submit`), unless that run is cancelled or times out mid-submission; then check
+expo.dev (Submissions) before dispatching this one.
+
+A run that joins the group can replace a Deploy still waiting in it. So the commit, input and
+secret checks run first in their own job, outside the group, and the build job deploys the
+backend before anything else that can fail. Once this build replaces Expo on Android, run
+`release.yml` with `platform: ios` only.
+
+Its inputs: the version name testers see, whether the release goes out as a draft you roll out in
+Play Console (the default) or at once, and whether to replace the store listing text as well.
+
+### Version code
+
+Play installs an update only when its version code is higher than the installed build's, and
+refuses an upload whose version code any earlier upload used, even one no track lists any more.
+The release takes the highest of:
+
+- one above the highest version code of any bundle or APK ever uploaded to the app, read from the
+  Play API (`tools/play-version-codes.mjs`, which lists the app's bundles and APKs in a throwaway
+  edit). This covers the Expo builds and this workflow's own earlier uploads, released, discarded
+  or not.
+- one above the last version code EAS assigned to an Expo build (`eas build:version:get`, with the
+  `EXPO_TOKEN` secret), so an Expo build that never reached Play is not reused either.
+- the `ANDROID_VERSION_CODE_FLOOR` variable, if set.
+- one above the highest version code in any Play track release, which the Gradle Play Publisher
+  plugin (`resolutionStrategy = AUTO`) checks again when it builds.
+
+The floor reaches Gradle as `SHELVR_VERSION_CODE_FLOOR`. If Play or EAS cannot be read, the job
+fails, and a check after the build fails if the bundle's version code is below the floor. Builds
+without these settings (CI, local) keep the local `versionCode` and cannot be uploaded.
+
+Going back to the Expo build after this one needs a higher version code again: set the EAS counter
+above the Kotlin build's with `eas build:version:set` before building the rollback.
+
+### Secrets
+
+Repository or `production` environment secrets, unless marked as a variable. The workflow names
+any that are missing and stops.
+
+| Name                                    | What it is                                                                                                                                                                         |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ANDROID_UPLOAD_KEYSTORE_BASE64`        | The upload keystore EAS holds, base64-encoded. `eas credentials -p android`, profile `production`, then download the keystore. Encode it with `base64 -w0` (`base64 -i` on a Mac). |
+| `ANDROID_UPLOAD_STORE_PASSWORD`         | The keystore password `eas credentials` shows                                                                                                                                      |
+| `ANDROID_UPLOAD_KEY_ALIAS`              | The key alias `eas credentials` shows                                                                                                                                              |
+| `ANDROID_UPLOAD_KEY_PASSWORD`           | The key password `eas credentials` shows                                                                                                                                           |
+| `ANDROID_UPLOAD_CERT_SHA256` (variable) | The upload certificate's SHA-256 from Play Console, Test and release, App integrity, App signing. Not secret. The workflow refuses a bundle signed with any other key.             |
+| `EXPO_TOKEN`                            | The Expo robot token `release.yml` already uses, to read the Expo build's version code from EAS.                                                                                   |
+| `ANDROID_VERSION_CODE_FLOOR` (variable) | Optional. A version code the release must reach.                                                                                                                                   |
+| `EAS_GOOGLE_SERVICE_ACCOUNT_KEY`        | Base64 of the Play API service account JSON. The same secret `release.yml` uses to submit the Expo build.                                                                          |
+| `CONVEX_DEPLOY_KEY`                     | The production deploy key Deploy and `release.yml` use, to deploy the selected commit's backend first.                                                                             |
+| `GOOGLE_MAPS_API_KEY`                   | The production Maps key the Release build puts in its manifest. The same secret `android.yml` passes to its Release build.                                                         |
+| `REVENUECAT_ANDROID_KEY`                | The production RevenueCat public SDK key. The same secret `android.yml` passes to its Release build. Without it the paywall cannot load.                                           |
+| `GOOGLE_SERVICES_JSON`                  | The Expo Android build's `google-services.json` (the EAS file variable), as JSON or base64. It needs the `app.shelvr.save` client. Without it push is off.                         |
+| `POSTHOG_PROJECT_TOKEN`                 | The PostHog project token EAS production uses.                                                                                                                                     |
+| `POSTHOG_HOST` (variable)               | The PostHog host EAS production uses. Not secret.                                                                                                                                  |
+
+A milestone whose Release build reads a production key (Maps, Firebase, RevenueCat, PostHog)
+adds that secret here and to the workflow's build step and missing-secrets list.
+
+Nothing here is committed. The workflow decodes the files into the runner's temp folder and
+removes them when the job ends.
+
+To build a signed bundle locally, point the build at the keystore. It is signed only when
+`SHELVR_UPLOAD_KEYSTORE` is set:
+
+```sh
+SHELVR_UPLOAD_KEYSTORE=/path/to/upload.jks SHELVR_UPLOAD_STORE_PASSWORD=... \
+SHELVR_UPLOAD_KEY_ALIAS=... SHELVR_UPLOAD_KEY_PASSWORD=... ./gradlew :app:bundleRelease
+```
+
+### Store metadata
+
+`app/src/main/play` holds the English listing (`listings/en-US`) and the release notes sent with
+every upload (`release-notes/en-US/default.txt`). The listing is uploaded only when the workflow's
+listing input is on, so it never replaces the live text by accident. Before turning it on the
+first time, compare it with Play: `./gradlew :app:bootstrapReleaseListing` with
+`SHELVR_PLAY_CREDENTIALS` pointing at the Play key downloads the current listing into the same
+folder. The upload replaces the whole English listing, so a promo video that is live but has no
+`video-url.txt` here is removed; the bootstrap writes that file. Screenshots and graphics stay in Play Console and `shelvr-notes`.
