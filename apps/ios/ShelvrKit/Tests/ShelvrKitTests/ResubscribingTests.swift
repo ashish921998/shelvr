@@ -47,7 +47,7 @@ final class EarlyFirstValueFFI: UniFFI.MobileConvexClientProtocol, @unchecked Se
       subscriber.onUpdate(value: "1")
     } else {
       nonisolated(unsafe) let subscriber = subscriber
-      Task { [gap] in
+      _ = Task { [gap] in
         try await Task.sleep(for: .milliseconds(20))
         subscriber.onUpdate(value: "2")
         try await Task.sleep(for: gap)
