@@ -197,7 +197,7 @@ struct MapPlaceSheet: View {
   private func tabs(_ palette: HomeChromePalette) -> some View {
     HStack(spacing: 0) {
       ForEach(Tab.allCases, id: \.self) { item in
-        Button { withAnimation(.snappy) { tab = item } } label: {
+        Button { tab = item } label: {
           VStack(spacing: 8) {
             Text(copy(item.key)).font(.subheadline.weight(.semibold))
               .foregroundStyle(tab == item ? palette.foreground : palette.muted)
