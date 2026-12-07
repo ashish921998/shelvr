@@ -1,0 +1,158 @@
+import SwiftUI
+
+struct OnboardingRisingChart: View {
+  let lost, goal, now, when: String
+  let onDrawn: () -> Void
+  @Environment(\.palette) private var palette
+  @Environment(\.copy) private var copy
+  @Environment(\.accessibilityReduceMotion) private var reduced
+  @State private var drawn: CGFloat = 0
+  @State private var areaShown = false
+  @State private var goalShown = false
+  @State private var tick = 0
+
+  private static let height: CGFloat = 230
+  private static let baseline = height - 30
+  private static let draw = 1.1
+  private static let beats = [0, 0.35, 0.6, 0.8].map { $0 * draw }
+
+  var body: some View {
+    GeometryReader { proxy in
+      let width = proxy.size.width
+      let start = CGPoint(x: width * 0.14, y: Self.baseline * 0.71)
+      let end = CGPoint(x: width * 0.84, y: Self.baseline * 0.25)
+      ZStack(alignment: .topLeading) {
+        ForEach([0.25, 0.48, 0.71, 1], id: \.self) { at in
+          Path { $0.move(to: CGPoint(x: 0, y: Self.baseline * at)); $0.addLine(to: CGPoint(x: width, y: Self.baseline * at)) }
+            .stroke(palette.border, lineWidth: 1)
+        }
+        RisingCurve(closed: true, baseline: Self.baseline).fill(Color("AccentColor").opacity(0.18))
+          .opacity(areaShown ? 1 : 0)
+        dashed(from: start, color: .red, dash: [3, 4])
+        dashed(from: end, color: palette.primaryText, dash: [4, 4]).opacity(goalShown ? 1 : 0)
+        RisingCurve(closed: false, baseline: Self.baseline).trim(from: 0, to: drawn)
+          .stroke(Color("AccentColor"), style: StrokeStyle(lineWidth: 4, lineCap: .round))
+        dot(at: start, radius: 6, color: .red)
+        dot(at: end, radius: 7, color: palette.primaryText).scaleEffect(goalShown ? 1 : 0.2, anchor: .init(x: end.x / width, y: end.y / Self.height))
+          .opacity(goalShown ? 1 : 0)
+        pill(lost, color: .red, width: width, alignment: .leading, bottom: start.y - 14)
+        pill(goal, color: palette.primaryText, width: width, alignment: .trailing, bottom: end.y - 14)
+          .scaleEffect(goalShown ? 1 : 0.6, anchor: .bottomTrailing).opacity(goalShown ? 1 : 0)
+        axis(now, color: .red).offset(x: start.x - 14, y: Self.baseline + 8)
+        axis(when, color: palette.primaryText).frame(width: end.x + 14, alignment: .trailing).offset(y: Self.baseline + 8)
+      }
+    }
+    .frame(height: Self.height)
+    .accessibilityElement(children: .ignore)
+    .accessibilityAddTraits(.isImage)
+    .accessibilityLabel(copy("onboardingChart.chartLabel", ["lost": lost, "goal": goal, "when": when]))
+    .sensoryFeedback(trigger: tick) { _, tick in
+      tick > Self.beats.count ? .success : .impact(weight: tick == Self.beats.count ? .medium : .light)
+    }
+    .task {
+      guard tick == 0 else { return }
+      if reduced {
+        drawn = 1; areaShown = true; goalShown = true
+        tick = Self.beats.count + 1
+        onDrawn()
+        return
+      }
+      withAnimation(.easeInOut(duration: Self.draw)) { drawn = 1 }
+      withAnimation(.easeOut(duration: Self.draw * 0.6).delay(Self.draw * 0.4)) { areaShown = true }
+      var elapsed = 0.0
+      for at in Self.beats + [Self.draw] {
+        guard (try? await Task.sleep(for: .seconds(at - elapsed))) != nil else { return }
+        elapsed = at
+        tick += 1
+        if tick == Self.beats.count { withAnimation(.spring(duration: 0.45, bounce: 0.45)) { goalShown = true } }
+      }
+      onDrawn()
+    }
+  }
+
+  private func dashed(from point: CGPoint, color: Color, dash: [CGFloat]) -> some View {
+    Path { $0.move(to: CGPoint(x: point.x, y: point.y + 8)); $0.addLine(to: CGPoint(x: point.x, y: Self.baseline)) }
+      .stroke(color, style: StrokeStyle(lineWidth: 1.5, dash: dash))
+  }
+
+  private func dot(at point: CGPoint, radius: CGFloat, color: Color) -> some View {
+    Circle().fill(color).frame(width: radius * 2, height: radius * 2).offset(x: point.x - radius, y: point.y - radius)
+  }
+
+  private func pill(_ text: String, color: Color, width: CGFloat, alignment: Alignment, bottom: CGFloat) -> some View {
+    Text(text).font(.subheadline.weight(.semibold)).foregroundStyle(palette.background)
+      .lineLimit(1).minimumScaleFactor(0.7)
+      .padding(.vertical, 6).padding(.horizontal, 10)
+      .background(color, in: .rect(cornerRadius: 10, style: .continuous))
+      .frame(maxWidth: width * 0.48, alignment: alignment)
+      .frame(width: width, alignment: alignment)
+      .alignmentGuide(.top) { $0[.bottom] - bottom }
+  }
+
+  private func axis(_ text: String, color: Color) -> some View {
+    Text(text).font(.subheadline.weight(.semibold)).foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.7)
+  }
+}
+
+private struct RisingCurve: Shape {
+  let closed: Bool
+  let baseline: CGFloat
+
+  func path(in rect: CGRect) -> Path {
+    let width = rect.width
+    let start = CGPoint(x: width * 0.14, y: baseline * 0.71)
+    let end = CGPoint(x: width * 0.84, y: baseline * 0.25)
+    var path = Path()
+    path.move(to: start)
+    path.addCurve(to: end, control1: CGPoint(x: width * 0.45, y: start.y - 4), control2: CGPoint(x: width * 0.7, y: baseline * 0.6))
+    if closed {
+      path.addLine(to: CGPoint(x: end.x, y: baseline))
+      path.addLine(to: CGPoint(x: start.x, y: baseline))
+      path.closeSubpath()
+    }
+    return path
+  }
+}
+
+struct OnboardingConfetti: View {
+  let colors: [Color]
+  @Environment(\.accessibilityReduceMotion) private var reduced
+  @State private var start = Date()
+  @State private var done = false
+
+  private struct Piece { let x, size, fall, delay, turn: Double; let tone: Int }
+  private static let pieces: [Piece] = (0..<26).map { index in
+    let x = Double((index * 61) % 380) / 380
+    let size = 8 + Double(index % 3) * 5
+    let fall = 1.6 + Double(index % 7) * 0.26
+    let delay = Double(index % 9) * 0.09
+    return Piece(x: x, size: size, fall: fall, delay: delay, turn: Double((index * 37) % 180), tone: index % 4)
+  }
+
+  var body: some View {
+    if !reduced && !done {
+      TimelineView(.animation) { timeline in
+        Canvas { context, size in
+          let now = timeline.date.timeIntervalSince(start)
+          for piece in Self.pieces {
+            let raw = min(max((now - piece.delay) / piece.fall, 0), 1)
+            let progress = raw * raw
+            guard raw > 0, raw < 1 else { continue }
+            var layer = context
+            layer.opacity = 1 - progress * progress
+            layer.translateBy(x: piece.x * size.width, y: -24 + progress * (size.height + 48))
+            layer.rotate(by: .degrees(piece.turn + progress * 360))
+            let rect = CGRect(x: -piece.size / 2, y: -piece.size * 0.8, width: piece.size, height: piece.size * 1.6)
+            layer.fill(Path(roundedRect: rect, cornerRadius: 2), with: .color(colors[piece.tone % colors.count]))
+          }
+        }
+      }
+      .allowsHitTesting(false).accessibilityHidden(true).ignoresSafeArea()
+      .task {
+        start = Date()
+        try? await Task.sleep(for: .seconds(4))
+        done = true
+      }
+    }
+  }
+}

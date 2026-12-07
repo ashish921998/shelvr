@@ -1,5 +1,4 @@
 import ConvexMobile
-import Charts
 import MapKit
 import ShelvrKit
 import SwiftUI
@@ -104,6 +103,7 @@ struct OnboardingForm: View {
   @State private var width: CGFloat = 0
   @State private var viewport: CGFloat = 0
   @Environment(\.colorScheme) private var scheme
+  @State private var celebrate = false
 
   init(account: String?, onSignIn: ((WelcomeHandoff.Purpose) -> Void)?, onFinished: @escaping () -> Void = {}) {
     self.account = account
@@ -148,6 +148,9 @@ struct OnboardingForm: View {
       }
       .background(palette.background.ignoresSafeArea())
       .foregroundStyle(palette.foreground)
+      .overlay {
+        if celebrate { OnboardingConfetti(colors: [Color("AccentColor"), palette.primaryText, palette.foreground, Color("AccentColor").opacity(0.5)]) }
+      }
       .safeAreaInset(edge: .bottom) {
         if progress.step != .ahaShare {
           VStack(spacing: 0) {
@@ -195,6 +198,7 @@ struct OnboardingForm: View {
       .disabled(busy)
       .onChange(of: progress.step, initial: true) { _, step in
         cityQuery = ""
+        celebrate = false
         entered = Date()
         if progress.viewed?.contains(step) != true {
           progress.viewed = (progress.viewed ?? []).union([step]); persist()
@@ -292,15 +296,13 @@ struct OnboardingForm: View {
       }
     case .chart:
       title("onboardingChart.title")
-      Chart {
-        ForEach(Array([0, 2, 3, 5, 9, 15, 22].enumerated()), id: \.offset) { day, value in
-          AreaMark(x: .value("Day", day), y: .value("Places", value)).interpolationMethod(.monotone)
-            .foregroundStyle(.linearGradient(colors: [.accentColor, .clear], startPoint: .top, endPoint: .bottom))
-        }
-      }.chartXAxis(.hidden).chartYAxis(.hidden).frame(height: 180).accessibilityHidden(true)
-      Label(copy("onboardingChart.lost"), systemImage: "bookmark")
-      Label(copy(progress.goals.contains("date") ? "onboardingChart.goalDate" :
-        progress.goals.contains("travel") ? "onboardingChart.goalTrip" : "onboardingChart.goalWeekend"), systemImage: "calendar")
+      let trip = !progress.goals.contains("date") && progress.goals.contains("travel")
+      OnboardingRisingChart(
+        lost: copy("onboardingChart.lost"),
+        goal: copy(progress.goals.contains("date") ? "onboardingChart.goalDate" : trip ? "onboardingChart.goalTrip" : "onboardingChart.goalWeekend"),
+        now: copy("onboardingChart.now"),
+        when: copy(trip ? "onboardingChart.whenTrip" : "onboardingChart.whenWeekend")
+      ) { celebrate = true }
     case .cityEcho:
       if let reel {
         Text(copy(progress.city == nil ? "onboardingStatement.cityStart" : "onboardingStatement.cityPicked",
