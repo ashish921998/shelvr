@@ -44,6 +44,7 @@ import app.shelvr.save.push.PushNotifications
 import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
@@ -224,7 +225,7 @@ private class PrimerStore(private val context: Context) {
 
     suspend fun owed(owner: String): Boolean = withContext(Dispatchers.IO) { store().getString("trial-primer-$owner", null) == PRIMER_OWED }
 
-    suspend fun ask(owner: String) = withContext(Dispatchers.IO) { store().edit().putString("trial-primer-$owner", PRIMER_ASKED).commit() }
+    suspend fun ask(owner: String) = withContext(NonCancellable + Dispatchers.IO) { store().edit().putString("trial-primer-$owner", PRIMER_ASKED).commit() }
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
