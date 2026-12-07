@@ -52,7 +52,7 @@ struct SampleMapPicture {
     let box = CGSize(width: SampleMapPin.width, height: SampleMapPin.side + 56)
     let minX = box.width / 2, maxX = max(minX, size.width - box.width / 2)
     let minY = top + SampleMapPin.side / 2, maxY = max(minY, size.height - box.height + SampleMapPin.side / 2 - 4)
-    let stacks = maxY - minY >= box.height
+    let stacks = maxY - minY >= box.height * CGFloat(points.count - 1)
     for _ in 0..<24 {
       for i in points.indices {
         for j in points.indices where j > i {
