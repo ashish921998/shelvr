@@ -110,20 +110,33 @@ struct SearchTabView: View {
 
   private var field: some View {
     HStack(spacing: 8) {
-      Image(systemName: "magnifyingglass").foregroundStyle(palette.muted).accessibilityHidden(true)
-      TextField(copy("search.placeholder"), text: $search)
-        .textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.search)
-        .focused($focused).onSubmit { focused = false }
-        .font(.body)
-      if !search.isEmpty {
-        Button { search = "" } label: {
-          Image(systemName: "xmark").font(.footnote.weight(.bold)).foregroundStyle(palette.muted)
-            .frame(width: 44, height: 44)
-        }.accessibilityLabel(copy("search.clear"))
+      HStack(spacing: 8) {
+        Image(systemName: "magnifyingglass").foregroundStyle(palette.muted).accessibilityHidden(true)
+        TextField(copy("search.placeholder"), text: $search)
+          .textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.search)
+          .focused($focused).onSubmit { focused = false }
+          .font(.body)
+        if !search.isEmpty {
+          Button { search = "" } label: {
+            Image(systemName: "xmark").font(.footnote.weight(.bold)).foregroundStyle(palette.muted)
+              .frame(width: 44, height: 44)
+          }.accessibilityLabel(copy("search.clear"))
+        }
+      }
+      .padding(.leading, 16).padding(.trailing, 6).frame(minHeight: 52)
+      .background(palette.frame, in: Capsule())
+      if focused {
+        Button {
+          search = ""
+          focused = false
+        } label: {
+          Text(copy("common.cancel")).font(.body)
+            .padding(.horizontal, 12).frame(minHeight: 52)
+            .background(palette.frame, in: Capsule())
+            .contentShape(Capsule())
+        }
       }
     }
-    .padding(.leading, 16).padding(.trailing, 6).frame(minHeight: 52)
-    .background(palette.frame, in: Capsule())
   }
 
   private var chips: some View {
