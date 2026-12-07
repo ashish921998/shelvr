@@ -15,8 +15,13 @@ struct StampDetail: View {
         if let url = stamp.cover.flatMap(URL.init(string:)) {
           Color.clear.aspectRatio(4 / 3, contentMode: .fit)
             .overlay {
-              AsyncImage(url: url) { image in image.resizable().scaledToFill() }
-                placeholder: { ProgressView() }
+              AsyncImage(url: url) { phase in
+                switch phase {
+                case let .success(image): image.resizable().scaledToFit()
+                case .failure: Image(systemName: "photo").font(.largeTitle).foregroundStyle(.secondary)
+                default: ProgressView()
+                }
+              }
             }
             .clipped()
             .accessibilityElement(children: .ignore)
