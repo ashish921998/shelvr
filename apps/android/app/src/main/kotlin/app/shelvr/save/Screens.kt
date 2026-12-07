@@ -15,7 +15,6 @@ import app.shelvr.kit.onboarding.WelcomePurpose
 import app.shelvr.save.onboarding.OnboardingFlow
 import app.shelvr.save.onboarding.OnboardingGate
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -197,7 +196,7 @@ private fun SignedOutEntry(
 private fun SignInScreen(session: SessionViewModel, openBrowser: (String) -> Boolean, welcome: WelcomePurpose?, back: (() -> Unit)?) {
     val busy by session.busy.collectAsStateWithLifecycle()
     val failed by session.failed.collectAsStateWithLifecycle()
-    val dark = isSystemInDarkTheme()
+    val dark = darkTheme()
     BackHandler(enabled = back != null) { back?.invoke() }
     FillingScroll("sign_in") {
         if (back != null) {

@@ -1,16 +1,19 @@
 package app.shelvr.save.push
 
 import android.Manifest
+import android.app.Activity
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.withStarted
 import app.shelvr.kit.Backend
+import app.shelvr.kit.push.NotificationAccess
 import app.shelvr.save.ShelvrApplication
 import app.shelvr.save.onboarding.OnboardingStore
 import kotlinx.coroutines.Dispatchers
@@ -35,6 +38,15 @@ object NotificationPermission {
 
     private suspend fun decidedInOnboarding(context: Context): Boolean =
         (context.applicationContext as ShelvrApplication).onboarding.io { flag(OnboardingStore.NOTIFICATIONS_DECIDED) }
+
+    suspend fun access(activity: Activity): NotificationAccess = NotificationAccess.of(
+        enabled = enabled(activity),
+        runtimePermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU,
+        granted = granted(activity),
+        asked = withContext(Dispatchers.IO) { preferences(activity).getBoolean(ASKED, false) },
+        rationale = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.POST_NOTIFICATIONS),
+    )
 
     suspend fun markAsked(context: Context) {
         withContext(NonCancellable + Dispatchers.IO) { preferences(context).edit().putBoolean(ASKED, true).commit() }

@@ -233,6 +233,10 @@ SECOND=$(account)
 tap open_settings
 wait_for delete_account 30
 shot 21-settings
+log "Settings switches the app to warm dark"
+tap appearance_warmDark
+sleep 2
+shot 21b-settings-warm-dark
 tap delete_account
 wait_for delete_account_confirm 30
 shot 22-delete-confirm

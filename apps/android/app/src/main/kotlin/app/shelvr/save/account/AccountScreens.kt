@@ -1,7 +1,12 @@
 package app.shelvr.save.account
 
+import android.Manifest
 import android.content.Intent
+import android.os.Build
 import android.provider.Settings
+import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -19,6 +24,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -46,7 +54,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.currentStateAsState
+import app.shelvr.kit.account.Appearance
+import app.shelvr.kit.push.NotificationAccess
+import app.shelvr.kit.push.PushRegistrar
 import app.shelvr.save.AccountDiagnostics
+import app.shelvr.save.AppearanceSetting
 import app.shelvr.save.BuildConfig
 import app.shelvr.save.R
 import app.shelvr.save.ShelvrApplication
@@ -58,6 +70,7 @@ import app.shelvr.save.pro.activityPro
 import app.shelvr.save.push.NotificationPermission
 import java.util.TimeZone
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.serialization.SerialName
@@ -68,6 +81,11 @@ private const val SUPPORT = "mailto:ashish921998@zohomail.in?subject=Shelvr%20Su
 private const val TERMS = "https://tryshelvr.app/terms"
 private const val PRIVACY = "https://tryshelvr.app/privacy"
 private const val FEEDBACK_LIMIT = 1000
+private val APPEARANCES = listOf(
+    Appearance.SYSTEM to R.string.appearance_system,
+    Appearance.LIGHT to R.string.appearance_light,
+    Appearance.WARM_DARK to R.string.appearance_warmDark,
+)
 
 @Serializable
 private data class ProfileUser(@SerialName("_id") val id: String, val email: String? = null)
@@ -150,14 +168,31 @@ private fun ProfileScreen(session: SessionViewModel, account: String, open: (Str
 @Composable
 private fun SettingsScreen(session: SessionViewModel, openUrl: (String) -> Unit) {
     val context = LocalContext.current
+    val activity = LocalActivity.current
+    val push = (context.applicationContext as ShelvrApplication).push
     val deleting by session.deleting.collectAsStateWithLifecycle()
     val deleteFailed by session.deleteFailed.collectAsStateWithLifecycle()
     var confirming by rememberSaveable { mutableStateOf(false) }
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
-    val permitted = remember(lifecycle) { NotificationPermission.enabled(context) }
+    var checks by remember { mutableIntStateOf(0) }
+    val initialAccess = remember { NotificationAccess.ALLOWED.takeIf { NotificationPermission.enabled(context) } }
+    val access by produceState(initialAccess, lifecycle, checks) {
+        value = NotificationPermission.access(activity ?: return@produceState)
+    }
+    val pushOutcome by push.outcome.collectAsStateWithLifecycle()
     Page("settings") {
-        ReminderToggles(activityPro(), permitted)
-        if (!permitted) {
+        AppearancePicker()
+        HorizontalDivider()
+        ReminderToggles(activityPro(), access) { checks += 1 }
+        if (pushOutcome == PushRegistrar.Outcome.BLOCKED) {
+            Text(
+                stringResource(R.string.notifications_previousAccount),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testTag("previous_account_notice"),
+            )
+        }
+        if (access == NotificationAccess.SETTINGS) {
             LinkRow(stringResource(R.string.permissions_openSettings), "open_notification_settings") {
                 context.startActivity(
                     Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
@@ -215,9 +250,30 @@ private fun SettingsScreen(session: SessionViewModel, openUrl: (String) -> Unit)
 }
 
 @Composable
-private fun ReminderToggles(pro: ProViewModel, permitted: Boolean) {
-    val app = LocalContext.current.applicationContext as ShelvrApplication
+private fun AppearancePicker() {
+    val context = LocalContext.current
+    val chosen by remember(context) { AppearanceSetting.value(context) }.collectAsStateWithLifecycle()
+    Text(stringResource(R.string.profile_appearance), style = MaterialTheme.typography.titleSmall)
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().testTag("appearance_picker")) {
+        APPEARANCES.forEachIndexed { index, (appearance, label) ->
+            SegmentedButton(
+                selected = chosen == appearance,
+                onClick = { AppearanceSetting.set(context, appearance) },
+                shape = SegmentedButtonDefaults.itemShape(index, APPEARANCES.size),
+                modifier = Modifier.testTag("appearance_${appearance.key}"),
+            ) { Text(stringResource(label), maxLines = 1) }
+        }
+    }
+}
+
+@Composable
+private fun ReminderToggles(pro: ProViewModel, access: NotificationAccess?, recheck: () -> Unit) {
+    val context = LocalContext.current
+    val app = context.applicationContext as ShelvrApplication
     val scope = rememberCoroutineScope()
+    val permitted = access == NotificationAccess.ALLOWED
+    var answer by remember { mutableStateOf<CompletableDeferred<Boolean>?>(null) }
+    val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> answer?.complete(granted) }
     var attempt by remember { mutableIntStateOf(0) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<Int?>(null) }
@@ -230,6 +286,18 @@ private fun ReminderToggles(pro: ProViewModel, permitted: Boolean) {
         }
     }
 
+    suspend fun allow(): Boolean {
+        if (access != NotificationAccess.REQUESTABLE || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
+        val pending = CompletableDeferred<Boolean>().also { answer = it }
+        NotificationPermission.markAsked(context)
+        request.launch(Manifest.permission.POST_NOTIFICATIONS)
+        val granted = pending.await()
+        Analytics.capture("notification_permission_result", mapOf("outcome" to if (granted) "granted" else "denied"))
+        if (granted) app.push.retryEnrollment() else app.push.refresh()
+        recheck()
+        return granted
+    }
+
     fun set(enabled: Boolean, weekly: Boolean) {
         if (busy) return
         val owner = pro.liveAccount() ?: return
@@ -237,7 +305,7 @@ private fun ReminderToggles(pro: ProViewModel, permitted: Boolean) {
         message = null
         scope.launch {
             try {
-                if (enabled && !permitted) {
+                if (enabled && !permitted && !allow()) {
                     message = if (weekly) R.string.notifications_disabledBody else R.string.notifications_remindersDisabledBody
                     return@launch
                 }
@@ -264,8 +332,10 @@ private fun ReminderToggles(pro: ProViewModel, permitted: Boolean) {
     }
 
     choices?.let { current ->
-        Toggle(stringResource(R.string.notifications_toggleLabel), current.weeklyShelfEnabled, !busy, "weekly_toggle") { set(it, weekly = true) }
-        Toggle(stringResource(R.string.notifications_remindersToggle), current.remindersEnabled, !busy, "reminders_toggle") {
+        Toggle(stringResource(R.string.notifications_toggleLabel), permitted && current.weeklyShelfEnabled, !busy, "weekly_toggle") {
+            set(it, weekly = true)
+        }
+        Toggle(stringResource(R.string.notifications_remindersToggle), permitted && current.remindersEnabled, !busy, "reminders_toggle") {
             set(it, weekly = false)
         }
     }
