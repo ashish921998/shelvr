@@ -77,9 +77,7 @@ class SavingViewModel(application: Application, private val saved: SavedStateHan
                 drain()
             }
         }
-        viewModelScope.launch {
-            ShareInboxStore.published.collect { drain() }
-        }
+        viewModelScope.launch { ShareInboxStore.published.collect { drain() } }
     }
 
     fun foregroundChanged(active: Boolean) {

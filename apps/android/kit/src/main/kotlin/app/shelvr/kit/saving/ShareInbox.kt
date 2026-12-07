@@ -44,8 +44,6 @@ class PendingShare internal constructor(
     }
 }
 
-data class ShareAccount(val owner: String?, val session: Long)
-
 class ShareInbox(val directory: File, private val now: () -> Long = System::currentTimeMillis) {
     class FailedShare(val share: PendingShare, val error: Throwable, val listed: Set<String>)
 
@@ -100,41 +98,6 @@ class ShareInbox(val directory: File, private val now: () -> Long = System::curr
     }
 
     fun queue(payloads: List<InboxPayload>, owner: String?) = queue(payloads, owner) {}
-
-    suspend fun queueForAccount(
-        payloads: List<InboxPayload>,
-        received: ShareAccount,
-        account: () -> ShareAccount?,
-        attempts: Int,
-        pause: suspend () -> Unit,
-    ) = queueForAccount(payloads, received, account, attempts, pause) {}
-
-    internal suspend fun queueForAccount(
-        payloads: List<InboxPayload>,
-        received: ShareAccount,
-        account: () -> ShareAccount?,
-        attempts: Int,
-        pause: suspend () -> Unit,
-        staged: () -> Unit,
-    ) {
-        var owner = received.owner
-        repeat(attempts) {
-            try {
-                queue(payloads, owner, staged)
-                return
-            } catch (error: ShareInboxException.OwnerChanged) {
-                val now = account() ?: throw error
-                owner = when {
-                    owner != null -> if (now.owner == owner) owner else throw error
-                    now.owner == null -> if (now.session == received.session) null else throw error
-                    now.session == received.session + 1 -> now.owner
-                    else -> throw error
-                }
-                pause()
-            }
-        }
-        throw ShareInboxException.OwnerChanged()
-    }
 
     internal fun queue(payloads: List<InboxPayload>, owner: String?, staged: () -> Unit) {
         val stage = stage(owner)
