@@ -69,7 +69,7 @@ fun SocialDestination(route: SocialRoute, open: (String) -> Unit, replace: (Stri
         is SocialRoute.Lists -> SharedListsScreen(route.collections, open, back)
         SocialRoute.NewList -> CreateListScreen(back) { if (isTop()) replace(SocialRoute.list(it)) }
         is SocialRoute.Detail -> SharedListScreen(route.id, route.joined, open, back, leave)
-        is SocialRoute.Join -> JoinListScreen(route.token, back) { if (isTop()) replace(it) }
+        is SocialRoute.Join -> JoinListScreen(route.token, back, joined = { if (isTop()) replace(it) })
         is SocialRoute.AddPlace -> AddListPlaceScreen(route.listId, route.city, back, leave)
         else -> PassportDestination(route, open, replace, back, isTop)
     }
