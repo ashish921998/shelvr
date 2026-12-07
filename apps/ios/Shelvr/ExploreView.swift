@@ -40,12 +40,11 @@ struct ExploreView: View {
   var body: some View {
     ScrollView {
       LazyVStack(alignment: .leading, spacing: 22) {
-        unplacedToast
+        chips
         if page != nil && rows.isEmpty {
           ContentUnavailableView(copy("homePlaces.emptyTitle"), systemImage: "bookmark",
             description: Text(copy("homePlaces.emptyBody")))
         }
-        chips
         if page == nil && !failed { SkeletonSaveRows(count: 3, style: .card(radius: 28)).padding(.horizontal, 20) }
         let recents = rows.filter { !$0.needsReview }.prefix(12)
         if !recents.isEmpty { saveList(recents) }
@@ -64,6 +63,7 @@ struct ExploreView: View {
       }
       .padding(.vertical, 12)
     }
+    .overlay(alignment: .bottom) { unplacedToast.padding(.bottom, 12) }
     .foregroundStyle(palette.foreground)
     .background(palette.background.ignoresSafeArea())
     .buttonStyle(HomeChromePressStyle())
@@ -139,6 +139,7 @@ struct ExploreView: View {
       }
       .padding(.leading, 12)
       .background(palette.surface, in: RoundedRectangle(cornerRadius: 12))
+      .shadow(color: palette.shadow.opacity(0.16), radius: 10, y: 2)
       .padding(.horizontal, 20)
     }
   }
