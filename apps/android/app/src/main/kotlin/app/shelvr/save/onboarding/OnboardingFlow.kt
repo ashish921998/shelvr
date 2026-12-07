@@ -147,6 +147,7 @@ private fun OnboardingForm(
         val finishing = progress
         scope.launch {
             try {
+                NotificationPermission.markAsked(context)
                 store.io {
                     completion.commit(owner, app.backend.currentSession?.userId) { storeHandoff(owner, entry) }?.also {
                         done[0] = true
@@ -157,7 +158,6 @@ private fun OnboardingForm(
                         }
                     }
                 } ?: return@launch
-                NotificationPermission.markAsked(context)
                 Analytics.capture("onboarding_completed", finishing.completedProperties)
                 onFinished()
             } catch (cancelled: CancellationException) {

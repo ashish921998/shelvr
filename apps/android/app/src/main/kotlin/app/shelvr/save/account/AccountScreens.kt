@@ -110,7 +110,7 @@ private fun ProfileScreen(session: SessionViewModel, account: String, open: (Str
     val client = (LocalContext.current.applicationContext as ShelvrApplication).client
     val signingOut by session.signingOut.collectAsStateWithLifecycle()
     val signOutFailed by session.signOutFailed.collectAsStateWithLifecycle()
-    val deleting by session.deleting.collectAsStateWithLifecycle()
+    val signOutHeld by session.signOutHeld.collectAsStateWithLifecycle()
     val user by produceState<Result<ProfileUser?>?>(null, account) {
         client.subscribe<ProfileUser?>("users:getCurrentUser").collect { value = it }
     }
@@ -130,7 +130,7 @@ private fun ProfileScreen(session: SessionViewModel, account: String, open: (Str
         HorizontalDivider()
         OutlinedButton(
             onClick = session::signOut,
-            enabled = !signingOut && !deleting,
+            enabled = !signingOut && !signOutHeld,
             shape = RoundedCornerShape(12.dp),
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("sign_out"),
         ) {

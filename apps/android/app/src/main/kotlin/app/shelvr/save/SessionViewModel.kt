@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -59,6 +60,7 @@ class SessionViewModel(application: Application, private val saved: SavedStateHa
     private val _signingOut = MutableStateFlow(false)
     private val _signOutFailed = MutableStateFlow(false)
     private val _deleting = MutableStateFlow(false)
+    private val _signOutHeld = MutableStateFlow(false)
     private val _deleteFailed = MutableStateFlow(false)
 
     val allowsAnonymousSignIn = backend.environment.allowsAnonymousSignIn
@@ -69,6 +71,7 @@ class SessionViewModel(application: Application, private val saved: SavedStateHa
     val signingOut: StateFlow<Boolean> = _signingOut.asStateFlow()
     val signOutFailed: StateFlow<Boolean> = _signOutFailed.asStateFlow()
     val deleting: StateFlow<Boolean> = _deleting.asStateFlow()
+    val signOutHeld: StateFlow<Boolean> = _signOutHeld.asStateFlow()
     val deleteFailed: StateFlow<Boolean> = _deleteFailed.asStateFlow()
 
     val liveAccount: StateFlow<LiveRead> = backend.state
@@ -120,7 +123,7 @@ class SessionViewModel(application: Application, private val saved: SavedStateHa
     }
 
     fun signOut() {
-        if (_signingOut.value || deletion.isRunning) return
+        if (_signingOut.value || _signOutHeld.value) return
         _signingOut.value = true
         _signOutFailed.value = false
         viewModelScope.launch {
@@ -140,7 +143,12 @@ class SessionViewModel(application: Application, private val saved: SavedStateHa
         if (_deleting.value) return
         val account = backend.currentSession?.userId ?: return
         _deleting.value = true
+        _signOutHeld.value = true
         _deleteFailed.value = false
+        val release = viewModelScope.launch {
+            backend.state.first { it == Backend.State.SignedOut }
+            _signOutHeld.value = false
+        }
         viewModelScope.launch {
             try {
                 deletion.perform(
@@ -153,6 +161,8 @@ class SessionViewModel(application: Application, private val saved: SavedStateHa
             } catch (_: Exception) {
                 _deleteFailed.value = true
             } finally {
+                release.cancel()
+                _signOutHeld.value = false
                 _deleting.value = false
             }
         }
