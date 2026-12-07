@@ -110,6 +110,7 @@ struct SavedPlacesMap: View {
       .onDisappear {
         searchFocusChanged(false)
         pinSheet = nil
+        showingFilters = false
       }
       .alert(copy("common.unavailable"), isPresented: $location.unavailable) {
         Button(copy("common.close")) {}
