@@ -4,6 +4,7 @@
     <string name="tagline">Save the spots. We\'ll plan the date or the trip.</string>
     <string name="account_label">Account</string>
     <string name="live_query_label">Live query</string>
+    <string name="city_stamps_label">City stamps</string>
     <string name="live_query_waiting">Waiting for the server</string>
     <string name="live_query_signed_in">Signed in as this account</string>
     <string name="live_query_unauthenticated">The server sees no signed-in account</string>

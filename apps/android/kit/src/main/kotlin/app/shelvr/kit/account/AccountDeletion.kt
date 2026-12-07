@@ -1,10 +1,7 @@
 package app.shelvr.kit.account
 
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 class AccountDeletion {
@@ -27,16 +24,6 @@ class AccountDeletion {
             throw error
         } finally {
             synchronized(lock) { if (running === task) running = null }
-        }
-    }
-
-    suspend fun wait() {
-        val task = synchronized(lock) { running } ?: return
-        try {
-            task.await()
-        } catch (cancelled: CancellationException) {
-            currentCoroutineContext().ensureActive()
-        } catch (_: Exception) {
         }
     }
 }

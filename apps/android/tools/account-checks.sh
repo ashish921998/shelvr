@@ -124,11 +124,18 @@ skip_onboarding() {
   fail "skipping every step did not finish onboarding" failure-skip
 }
 
+scroll_profile() {
+  if [[ $1 == up ]]; then adb shell input swipe 540 1800 540 600 300; else adb shell input swipe 540 600 540 1800 300; fi
+  sleep 1
+}
+
 account() {
   tap open_profile
   wait_for sign_out 60
   sleep 2
+  scroll_profile up
   find_node account_id text
+  scroll_profile down
 }
 
 adb shell pm clear "$PKG" >/dev/null
@@ -188,22 +195,24 @@ tap sign_in_anonymous
 enter_app 16
 shot 17-map-after-onboarding
 
-log "the practice reel and the chosen city's stamp reach the new account"
+log "the practice reel reaches the new account"
 tap tab_toggle
 wait_for recent_save 120
 shot 17b-practice-reel-saved
-deadline=$((SECONDS + 60))
-until ! adb shell run-as "$PKG" cat shared_prefs/onboarding.xml 2>/dev/null | grep -q 'onboarding.pending.'; do
-  ((SECONDS < deadline)) || fail "the city stamp and practice reel were never claimed" failure-replay
-  sleep 2
-done
-log "the stamp claim and the practice reel both finished"
 tap tab_toggle
 wait_for map_tab 30
 FIRST=$(account)
 [[ -n $FIRST ]] || fail "no account id on Profile" failure-first-account
 log "signed in as $FIRST"
+log "the city picked during onboarding is stamped on the account"
+deadline=$((SECONDS + 90))
+scroll_profile up
+until [[ ,$(find_node city_stamps text), == *,austin,* ]]; do
+  ((SECONDS < deadline)) || fail "the account has no Austin stamp: '$(find_node city_stamps text)'" failure-stamp
+  sleep 2
+done
 shot 18-profile
+scroll_profile down
 
 log "4. sign-out returns to sign-in, not the welcome walk-through"
 tap sign_out

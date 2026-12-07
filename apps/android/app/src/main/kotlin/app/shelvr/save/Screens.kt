@@ -45,6 +45,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -58,6 +59,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.serialization.Serializable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.shelvr.kit.Backend
 import app.shelvr.save.saving.ShareInboxReceiver
@@ -242,6 +244,12 @@ private fun SignInScreen(session: SessionViewModel, openBrowser: (String) -> Boo
 fun AccountDiagnostics(session: SessionViewModel, userId: String) {
     val live by session.liveAccount.collectAsStateWithLifecycle()
     val connection by session.connection.collectAsStateWithLifecycle()
+    val client = (LocalContext.current.applicationContext as ShelvrApplication).client
+    val stamps by produceState("", userId) {
+        client.subscribe<List<CityStampRow>>("cityStamps:listCityStamps").collect { result ->
+            value = result.getOrNull()?.map { it.city }?.sorted()?.joinToString(",").orEmpty()
+        }
+    }
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
         shape = RoundedCornerShape(16.dp),
@@ -258,6 +266,8 @@ fun AccountDiagnostics(session: SessionViewModel, userId: String) {
             stringResource(if (connection == WebSocketState.CONNECTED) R.string.connection_connected else R.string.connection_connecting),
             "connection",
         )
+        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+        Detail(stringResource(R.string.city_stamps_label), stamps, "city_stamps")
     }
 }
 
@@ -283,6 +293,9 @@ private fun liveText(live: LiveAccount): String = when (live) {
     is LiveAccount.Other -> stringResource(R.string.live_query_other_account)
     is LiveAccount.Error -> live.message
 }
+
+@Serializable
+private data class CityStampRow(val city: String)
 
 @Composable
 private fun Detail(label: String, value: String, tag: String) {
