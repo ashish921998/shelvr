@@ -101,6 +101,7 @@ struct OnboardingForm: View {
   @State private var openerPages = Set<Int>()
   @State private var completion = OnboardingCompletion()
   @State private var width: CGFloat = 0
+  @State private var viewport: CGFloat = 0
   @Environment(\.colorScheme) private var scheme
 
   init(account: String?, onSignIn: ((WelcomeHandoff.Purpose) -> Void)?, onFinished: @escaping () -> Void = {}) {
@@ -116,6 +117,8 @@ struct OnboardingForm: View {
     let steps = OnboardingProgress.Step.allCases
     return (steps.firstIndex(of: progress.step) ?? 0) >= (steps.firstIndex(of: .cityEcho) ?? 0)
   }
+
+  private var spotsMapHeight: CGFloat { min(max((viewport - 150).rounded(), 360), 600) }
 
   private var reel: SampleReel? {
     SampleReel.all.first { $0.id == (progress.city ?? "austin") }
@@ -136,6 +139,9 @@ struct OnboardingForm: View {
               content
               if let errorKey { Text(copy(errorKey)).foregroundStyle(.red) }
             }.frame(maxWidth: .infinity, alignment: .leading).padding(24)
+          }
+          .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+            if progress.step != .ahaShare { viewport = height }
           }
         }
       }
@@ -204,10 +210,10 @@ struct OnboardingForm: View {
         }
       }
       .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-      .task(id: "\(reel?.id ?? "")-\(Int(width))-\(scheme == .dark)-\(mapsDue)") {
+      .task(id: "\(reel?.id ?? "")-\(Int(width))-\(Int(spotsMapHeight))-\(scheme == .dark)-\(mapsDue)") {
         guard let reel, width > 64, mapsDue else { return }
         async let photos = SampleMapPictures.photos(reel.coordinates)
-        for (inset, height, badge) in [(48.0, 360.0, true), (64, 180, false)] {
+        for (inset, height, badge) in [(48.0, spotsMapHeight, true), (64, 180, false)] {
           _ = await SampleMapPictures.picture(reel.coordinates, key: reel.id, size: CGSize(width: width - inset, height: height),
             top: OnboardingSampleMap.top(badge: badge), dark: scheme == .dark)
         }
@@ -313,7 +319,7 @@ struct OnboardingForm: View {
     case .ahaSpots:
       if let reel {
         Text(copy("aha.cityPlaces", ["city": copy(reel.cityKey)])).font(.largeTitle.bold())
-        sampleMap(reel, badge: copy("aha.addedTo", ["city": copy(reel.cityKey)]), drop: true, height: 360)
+        sampleMap(reel, badge: copy("aha.addedTo", ["city": copy(reel.cityKey)]), drop: true, height: spotsMapHeight)
         Text(copy("aha.fromReel", ["handle": reel.creator])).font(.footnote)
       }
     case .carousel:
