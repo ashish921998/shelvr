@@ -11,11 +11,11 @@ struct SampleMapPicture {
   private static var done: [String: SampleMapPicture] = [:]
   private static var running: [String: Task<SampleMapPicture?, Never>] = [:]
 
-  static func picture(_ places: [CLLocationCoordinate2D], key: String, size: CGSize, dark: Bool) async -> SampleMapPicture? {
+  static func picture(_ places: [CLLocationCoordinate2D], key: String, size: CGSize, top: CGFloat, dark: Bool) async -> SampleMapPicture? {
     guard !places.isEmpty, size.width > 1, size.height > 1 else { return nil }
-    let id = "\(key)-\(Int(size.width))x\(Int(size.height))-\(dark)"
+    let id = "\(key)-\(Int(size.width))x\(Int(size.height))-\(Int(top))-\(dark)"
     if let picture = done[id] { return picture }
-    let task = running[id] ?? Task { await render(places, size: size, dark: dark) }
+    let task = running[id] ?? Task { await render(places, size: size, top: top, dark: dark) }
     running[id] = task
     let picture = await task.value
     running[id] = nil
@@ -23,34 +23,68 @@ struct SampleMapPicture {
     return picture
   }
 
-  private static func render(_ places: [CLLocationCoordinate2D], size: CGSize, dark: Bool) async -> SampleMapPicture? {
+  static func photos(_ places: [CLLocationCoordinate2D]) async -> [UIImage?] {
+    let tasks = places.map { place in Task { await PlacePhotos.shared.photo(for: .spot(place)) } }
+    var images: [UIImage?] = []
+    for task in tasks { images.append(await task.value) }
+    return images
+  }
+
+  private static func render(_ places: [CLLocationCoordinate2D], size: CGSize, top: CGFloat, dark: Bool) async -> SampleMapPicture? {
     let lats = places.map(\.latitude), lngs = places.map(\.longitude)
     let center = CLLocationCoordinate2D(latitude: (lats.min()! + lats.max()!) / 2, longitude: (lngs.min()! + lngs.max()!) / 2)
     let options = MKMapSnapshotter.Options()
     options.region = MKCoordinateRegion(center: center, span: MKCoordinateSpan(
-      latitudeDelta: max((lats.max()! - lats.min()!) * 1.8, 0.02), longitudeDelta: max((lngs.max()! - lngs.min()!) * 1.8, 0.02)))
+      latitudeDelta: max((lats.max()! - lats.min()!) * 1.8, 0.004), longitudeDelta: max((lngs.max()! - lngs.min()!) * 1.8, 0.004)))
     options.size = size
     options.traitCollection = UITraitCollection(userInterfaceStyle: dark ? .dark : .light)
     let configuration = MKStandardMapConfiguration(emphasisStyle: .muted)
     configuration.pointOfInterestFilter = .excludingAll
     options.preferredConfiguration = configuration
     guard let snapshot = try? await MKMapSnapshotter(options: options).start() else { return nil }
-    let points = places.map { snapshot.point(for: $0) }.map { CGPoint(x: $0.x / size.width, y: $0.y / size.height) }
+    let points = spread(places.map { snapshot.point(for: $0) }, in: size, top: top)
+      .map { CGPoint(x: $0.x / size.width, y: $0.y / size.height) }
     return SampleMapPicture(image: snapshot.image, points: points)
+  }
+
+  static func spread(_ points: [CGPoint], in size: CGSize, top: CGFloat, gap: CGFloat = 88) -> [CGPoint] {
+    var points = points
+    let minX = SampleMapPin.width / 2, maxX = size.width - minX
+    let minY = top + SampleMapPin.side / 2, maxY = max(minY, size.height - SampleMapPin.side / 2 - 36)
+    for _ in 0..<24 {
+      for i in points.indices {
+        for j in points.indices where j > i {
+          let dx = points[j].x - points[i].x, dy = points[j].y - points[i].y
+          let distance = (dx * dx + dy * dy).squareRoot()
+          guard distance < gap else { continue }
+          let push = (gap - distance) / 2
+          let (ux, uy) = distance > 0.5 ? (dx / distance, dy / distance) : (CGFloat(1), CGFloat(0))
+          points[i].x -= ux * push; points[i].y -= uy * push
+          points[j].x += ux * push; points[j].y += uy * push
+        }
+      }
+      points = points.map { CGPoint(x: min(max($0.x, minX), maxX), y: min(max($0.y, minY), maxY)) }
+    }
+    return points
   }
 }
 
 struct OnboardingSampleMap: View {
   let key: String
+  let names: [String]
   let places: [CLLocationCoordinate2D]
   var badge: String?
   var drop = false
+  var height: CGFloat = 240
   @Environment(\.colorScheme) private var scheme
   @Environment(\.accessibilityReduceMotion) private var reduced
   @Environment(\.palette) private var palette
   @State private var picture: SampleMapPicture?
+  @State private var photos: [UIImage?] = []
   @State private var failed = false
   @State private var shown = 0
+
+  static func top(badge: Bool) -> CGFloat { badge ? 64 : 10 }
 
   var body: some View {
     GeometryReader { geometry in
@@ -58,14 +92,14 @@ struct OnboardingSampleMap: View {
         if let picture {
           Image(uiImage: picture.image).resizable().transition(.opacity)
           ForEach(picture.points.indices, id: \.self) { index in
-            SampleMapPin(number: index + 1)
-              .scaleEffect(index < shown ? 1 : 0.2, anchor: .bottom).opacity(index < shown ? 1 : 0)
+            pin(index)
+              .scaleEffect(index < shown ? 1 : 0.2).opacity(index < shown ? 1 : 0)
               .position(x: picture.points[index].x * geometry.size.width, y: picture.points[index].y * geometry.size.height)
           }
         } else if failed {
           Map(initialPosition: .automatic, interactionModes: []) {
             ForEach(places.indices, id: \.self) { index in
-              Annotation("", coordinate: places[index]) { SampleMapPin(number: index + 1) }
+              Annotation("", coordinate: places[index]) { pin(index) }
             }
           }
         } else {
@@ -73,7 +107,8 @@ struct OnboardingSampleMap: View {
         }
       }
       .task(id: "\(key)-\(Int(geometry.size.width))-\(scheme == .dark)") {
-        let loaded = await SampleMapPictures.picture(places, key: key, size: geometry.size, dark: scheme == .dark)
+        let loaded = await SampleMapPictures.picture(places, key: key, size: geometry.size,
+          top: Self.top(badge: badge != nil), dark: scheme == .dark)
         guard !Task.isCancelled else { return }
         withAnimation(.easeOut(duration: 0.25)) { picture = loaded; failed = loaded == nil }
         guard loaded != nil else { shown = places.count; return }
@@ -81,37 +116,73 @@ struct OnboardingSampleMap: View {
           try? await Task.sleep(for: .milliseconds(250))
           for count in 1...places.count {
             guard !Task.isCancelled else { return }
-            withAnimation(.spring(response: 0.38, dampingFraction: 0.55)) { shown = count }
+            withAnimation(.spring(response: 0.38, dampingFraction: 0.6)) { shown = count }
             try? await Task.sleep(for: .milliseconds(260))
           }
         } else { shown = places.count }
       }
     }
-    .frame(height: 240)
+    .task(id: key) {
+      let loaded = await SampleMapPictures.photos(places)
+      guard !Task.isCancelled else { return }
+      withAnimation(.easeOut(duration: 0.25)) { photos = loaded }
+    }
+    .frame(height: height)
     .background(palette.surface)
     .overlay(alignment: .top) {
       if let badge, shown == places.count {
         Label(badge, systemImage: "checkmark.circle.fill").font(.subheadline.bold())
           .padding(.horizontal, 12).padding(.vertical, 7)
           .background(.regularMaterial, in: Capsule()).padding(.top, 12)
-          .transition(.move(edge: .top).combined(with: .opacity))
+          .transition(reduced ? .opacity : .move(edge: .top).combined(with: .opacity))
       }
     }
-    .animation(.spring(response: 0.4, dampingFraction: 0.8), value: shown == places.count)
+    .animation(reduced ? .easeOut(duration: 0.2) : .spring(response: 0.4, dampingFraction: 0.8), value: shown == places.count)
     .clipShape(.rect(cornerRadius: 16))
-    .accessibilityHidden(true)
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(names.formatted(.list(type: .and)))
+  }
+
+  private func pin(_ index: Int) -> SampleMapPin {
+    SampleMapPin(name: index < names.count ? names[index] : "", photo: index < photos.count ? photos[index] : nil)
   }
 }
 
 private struct SampleMapPin: View {
-  let number: Int
+  static let side: CGFloat = 52
+  static let width: CGFloat = 84
+  let name: String
+  let photo: UIImage?
 
   var body: some View {
-    Text(String(number)).font(.subheadline.bold()).foregroundStyle(Color.black)
-      .frame(width: 30, height: 30)
-      .background(Color("AccentColor"), in: Circle())
-      .overlay { Circle().strokeBorder(.white, lineWidth: 2.5) }
-      .shadow(color: .black.opacity(0.25), radius: 3, y: 2)
+    let tint = Color(uiColor: MapPinPalette.color(for: nil))
+    let paper = Color(uiColor: PlaceAnnotationView.paper)
+    let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+    ZStack {
+      tint.opacity(0.25)
+      if let photo {
+        Image(uiImage: photo).resizable().scaledToFill().transition(.opacity)
+      } else {
+        Image(systemName: "mappin").font(.system(size: 18, weight: .semibold)).foregroundStyle(tint)
+      }
+    }
+    .frame(width: Self.side, height: Self.side)
+    .background(paper)
+    .clipShape(shape)
+    .overlay { shape.strokeBorder(paper, lineWidth: 2.5) }
+    .shadow(color: Color(uiColor: PlaceAnnotationView.ink).opacity(0.18), radius: 3, y: 2)
+    .overlay(alignment: .bottomLeading) {
+      Circle().fill(tint).frame(width: 12, height: 12)
+        .overlay { Circle().strokeBorder(paper, lineWidth: 1.5) }.offset(x: -3, y: 1)
+    }
+    .overlay(alignment: .top) {
+      Text(name).font(.system(size: 11, weight: .bold, design: .rounded))
+        .foregroundStyle(Color(uiColor: PlaceAnnotationView.ink))
+        .multilineTextAlignment(.center).lineLimit(2)
+        .shadow(color: paper, radius: 1.5).shadow(color: paper, radius: 1.5)
+        .frame(width: Self.width).fixedSize(horizontal: false, vertical: true)
+        .offset(y: Self.side + 4)
+    }
   }
 }
 

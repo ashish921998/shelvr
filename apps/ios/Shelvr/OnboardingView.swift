@@ -206,9 +206,12 @@ struct OnboardingForm: View {
       .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
       .task(id: "\(reel?.id ?? "")-\(Int(width))-\(scheme == .dark)-\(mapsDue)") {
         guard let reel, width > 64, mapsDue else { return }
-        for inset in [48.0, 64] {
-          _ = await SampleMapPictures.picture(reel.coordinates, key: reel.id, size: CGSize(width: width - inset, height: 240), dark: scheme == .dark)
+        async let photos = SampleMapPictures.photos(reel.coordinates)
+        for (inset, height, badge) in [(48.0, 360.0, true), (64, 240, false)] {
+          _ = await SampleMapPictures.picture(reel.coordinates, key: reel.id, size: CGSize(width: width - inset, height: height),
+            top: OnboardingSampleMap.top(badge: badge), dark: scheme == .dark)
         }
+        _ = await photos
       }
       .sheet(isPresented: $practiceShare) {
         PracticeShareGuide {
@@ -310,12 +313,7 @@ struct OnboardingForm: View {
     case .ahaSpots:
       if let reel {
         Text(copy("aha.cityPlaces", ["city": copy(reel.cityKey)])).font(.largeTitle.bold())
-        sampleMap(reel, badge: copy("aha.addedTo", ["city": copy(reel.cityKey)]), drop: true)
-        ForEach(Array(reel.places.enumerated()), id: \.offset) { i, place in
-          HStack { Text(String(i+1)).font(.caption.bold()).padding(7).background(Color("AccentColor"), in: Circle()).foregroundStyle(Color.black)
-            Text(place.name).font(.body.bold())
-          }
-        }
+        sampleMap(reel, badge: copy("aha.addedTo", ["city": copy(reel.cityKey)]), drop: true, height: 360)
         Text(copy("aha.fromReel", ["handle": reel.creator])).font(.footnote)
       }
     case .carousel:
@@ -374,8 +372,8 @@ struct OnboardingForm: View {
       .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(palette.border) }
   }
 
-  private func sampleMap(_ reel: SampleReel, badge: String? = nil, drop: Bool = false) -> some View {
-    OnboardingSampleMap(key: reel.id, places: reel.coordinates, badge: badge, drop: drop)
+  private func sampleMap(_ reel: SampleReel, badge: String? = nil, drop: Bool = false, height: CGFloat = 240) -> some View {
+    OnboardingSampleMap(key: reel.id, names: reel.places.map(\.name), places: reel.coordinates, badge: badge, drop: drop, height: height)
   }
 
   private func title(_ key: String) -> some View {
