@@ -40,6 +40,7 @@ struct CalendarView: View {
     }
     .task(id: [week.first?.key, String(attempt)]) {
       guard let range = PlanCalendar.tripRange(for: week) else { trips = []; return }
+      trips = nil
       tripsFailed = false
       do {
         for try await next in backend.calendarTrips(from: range.from, to: range.to) { trips = next }
@@ -47,6 +48,7 @@ struct CalendarView: View {
     }
     .task(id: [week.first?.key, String(attempt)]) {
       guard let first = week.first, let last = week.last else { plans = []; return }
+      plans = nil
       plansFailed = false
       do {
         for try await next in backend.savedDatePlans(from: first, to: last) { plans = next }
