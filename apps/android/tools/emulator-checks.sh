@@ -251,8 +251,11 @@ adb shell pm clear "$PKG" >/dev/null
 adb logcat -c || true
 adb logcat -b crash -c || true
 
-log "1. sign-in screen"
+log "1. welcome, then the sign-in screen"
 launch
+wait_for welcome_sign_in 90
+shot 01-welcome
+tap welcome_sign_in
 wait_for sign_in_google
 shot 01-sign-in
 

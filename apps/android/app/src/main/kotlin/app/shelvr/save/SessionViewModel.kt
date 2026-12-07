@@ -5,8 +5,11 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import app.shelvr.kit.Backend
+import app.shelvr.kit.account.AccountDeletion
 import app.shelvr.kit.auth.OAuthOutcome
 import app.shelvr.kit.auth.SignInCredential
+import app.shelvr.kit.onboarding.WelcomeHandoff
+import app.shelvr.kit.onboarding.WelcomePurpose
 import dev.convex.android.WebSocketState
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
@@ -25,6 +28,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 
 @Serializable
 data class CurrentUser(@SerialName("_id") val id: String)
@@ -51,12 +55,21 @@ class SessionViewModel(application: Application, private val saved: SavedStateHa
     private val _failed = MutableStateFlow(false)
     private var running = 0
     private val subscriptions = AtomicInteger()
+    private val deletion = AccountDeletion()
+    private val _signingOut = MutableStateFlow(false)
+    private val _signOutFailed = MutableStateFlow(false)
+    private val _deleting = MutableStateFlow(false)
+    private val _deleteFailed = MutableStateFlow(false)
 
     val allowsAnonymousSignIn = backend.environment.allowsAnonymousSignIn
     val state: StateFlow<Backend.State> = backend.state
     val busy: StateFlow<Boolean> = _busy.asStateFlow()
     val failed: StateFlow<Boolean> = _failed.asStateFlow()
     val connection: StateFlow<WebSocketState> = app.client.webSocketStateFlow
+    val signingOut: StateFlow<Boolean> = _signingOut.asStateFlow()
+    val signOutFailed: StateFlow<Boolean> = _signOutFailed.asStateFlow()
+    val deleting: StateFlow<Boolean> = _deleting.asStateFlow()
+    val deleteFailed: StateFlow<Boolean> = _deleteFailed.asStateFlow()
 
     val liveAccount: StateFlow<LiveRead> = backend.state
         .flatMapLatest { if (it is Backend.State.SignedIn) currentUser(it.userId) else flowOf(LiveRead(LiveAccount.Waiting, 0)) }
@@ -88,8 +101,9 @@ class SessionViewModel(application: Application, private val saved: SavedStateHa
             saved[AWAITING_BROWSER] = value
         }
 
-    fun signIn(provider: String, open: (String) -> Boolean) = run {
+    fun signIn(provider: String, welcome: WelcomePurpose?, open: (String) -> Boolean) = run {
         _failed.value = false
+        stage(welcome)
         val url = backend.startOAuth(provider)
         awaitingBrowser = true
         if (!open(url)) {
@@ -99,20 +113,54 @@ class SessionViewModel(application: Application, private val saved: SavedStateHa
         }
     }
 
-    fun signInAnonymously() = run {
+    fun signInAnonymously(welcome: WelcomePurpose?) = run {
         _failed.value = false
+        stage(welcome)
         backend.signIn(SignInCredential.Anonymous)
     }
 
     fun signOut() {
+        if (_signingOut.value) return
+        _signingOut.value = true
+        _signOutFailed.value = false
         viewModelScope.launch {
             try {
+                deletion.wait()
                 backend.signOut()
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
+                _signOutFailed.value = true
+            } finally {
+                _signingOut.value = false
             }
         }
+    }
+
+    fun deleteAccount() {
+        if (_deleting.value) return
+        val account = backend.currentSession?.userId ?: return
+        _deleting.value = true
+        _deleteFailed.value = false
+        viewModelScope.launch {
+            try {
+                deletion.perform(
+                    allowed = backend.currentSession?.userId == account,
+                    request = { app.client.mutation<JsonElement?>("users:deleteCurrentUserAccount") },
+                    afterAcceptance = { backend.signOut() },
+                )
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                _deleteFailed.value = true
+            } finally {
+                _deleting.value = false
+            }
+        }
+    }
+
+    private suspend fun stage(welcome: WelcomePurpose?) {
+        app.onboarding.io { WelcomeHandoff.stage(welcome, this) }
     }
 
     fun handleLink(uri: String): Boolean {
