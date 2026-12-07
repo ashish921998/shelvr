@@ -21,10 +21,8 @@ permissions:
   actions: read
 
 concurrency:
-  # Never cancel a deploy halfway; queue the next one instead. Release shares
-  # this group, and with GitHub's default single pending slot a queued release
-  # would replace this run, then fail its tip check and leave main undeployed.
-  # queue: max keeps every pending run, so this one still runs in turn.
+  # Never cancel a deploy halfway; queue the next one instead. queue: max keeps
+  # every pending run, so a release joining this group cannot replace this one.
   group: ${{ github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main' && github.run_id || 'deploy' }}
   cancel-in-progress: false
   queue: max
