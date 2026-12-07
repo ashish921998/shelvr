@@ -10,6 +10,9 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
+data class CreatedList(val listId: String, val inviteToken: String)
+
+@Serializable
 data class SharedListSummary(
     @SerialName("_id") val id: String,
     val name: String,

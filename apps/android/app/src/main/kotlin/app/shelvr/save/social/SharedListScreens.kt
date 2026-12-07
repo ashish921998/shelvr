@@ -44,12 +44,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.shelvr.kit.passport.PassportSection
+import app.shelvr.kit.social.CreatedList
 import app.shelvr.kit.social.ListInvite
 import app.shelvr.kit.social.SharedListDetail
 import app.shelvr.kit.social.SharedListSummary
@@ -476,9 +480,9 @@ fun CreateListScreen(back: () -> Unit, created: (String) -> Unit) {
         val title = name.trim()
         val account = backend.userId
         gate.run({
-            val id = backend.mutate<String>(SocialCalls.create(title, options))
+            val list = backend.mutate<CreatedList>(SocialCalls.create(title, options))
             if (account == backend.userId) Analytics.capture("shared_list_created", mapOf("cities" to options.size))
-            created(id)
+            created(list.listId)
         })
     }
     CityScaffold(stringResource(R.string.sharedLists_newTitle), back) { padding ->
@@ -512,6 +516,7 @@ fun CreateListScreen(back: () -> Unit, created: (String) -> Unit) {
     ProGateHost(gate, activityPro())
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun MemberNamePrompt(kind: String, done: () -> Unit) {
     val backend = rememberCityBackend()
@@ -522,6 +527,7 @@ fun MemberNamePrompt(kind: String, done: () -> Unit) {
     val clean = name.trim()
     AlertDialog(
         onDismissRequest = {},
+        modifier = Modifier.semantics { testTagsAsResourceId = true },
         title = { Text(stringResource(R.string.sharedLists_nameTitle)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
