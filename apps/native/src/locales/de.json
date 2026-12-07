@@ -246,6 +246,8 @@
   "share.continueSaved": "Mit Gespeichertem fortfahren",
   "share.finishFailed": "Gespeichert, aber nicht abgeschlossen",
   "share.success": "In Shelvr gespeichert",
+  "share.queued": "Hinzugefügt. Öffnen Sie Shelvr, um das Speichern abzuschließen.",
+  "share.queuedSignIn": "Hinzugefügt. Öffnen Sie Shelvr und melden Sie sich an, um das Speichern abzuschließen.",
   "account.signingIn": "Anmelden",
   "account.signInTitle": "Melde dich an, damit deine gespeicherten Dinge auf jedem Gerät sicher sind",
   "account.signInNotFinished": "Die Anmeldung wurde nicht abgeschlossen. Versuche es erneut.",

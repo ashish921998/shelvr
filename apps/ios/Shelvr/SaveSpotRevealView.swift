@@ -20,7 +20,8 @@ struct SaveSpotRevealView: View {
   @State private var latched: String?
   @State private var left = false
   @State private var editing = false
-  @State private var fixing = false
+  @State private var busy = false
+  @State private var failedExit: Exit?
   @State private var writes = Writes()
 
   var body: some View {
@@ -49,7 +50,7 @@ struct SaveSpotRevealView: View {
               Label(pin.name, systemImage: "mappin")
               Spacer()
               Button { remove(pin, among: pins) } label: { Image(systemName: "xmark") }
-                .buttonStyle(.borderless).foregroundStyle(.secondary).disabled(fixing)
+                .buttonStyle(.borderless).foregroundStyle(.secondary).disabled(busy)
                 .accessibilityLabel(copy("spots.removePlace", ["name": pin.name]))
             }
           }
@@ -57,16 +58,16 @@ struct SaveSpotRevealView: View {
           if !shown.isEmpty {
             Button(copy("spots.openCity", ["city": city])) {
               Analytics.capture("share_spots_city_opened", ["pin_count": shown.count])
-              leave("city")
-              finish(city)
-            }
+              Task { await leaveAfterWrite(.city(city)) }
+            }.disabled(busy)
           }
-          Button(copy("common.done")) {
-            leave("done")
-            finish(nil)
+          Button(copy("common.done")) { Task { await leaveAfterWrite(.done) } }.disabled(busy)
+          Button(copy("spots.fixPlaces")) {
+            Analytics.capture("share_spots_fix_opened", ["pin_count": pinCount, "staged_removals": staged.count])
+            Task { await leaveAfterWrite(.fix) }
           }
-          Button(copy("spots.fixPlaces")) { Task { await openFix() } }
-            .font(.footnote).foregroundStyle(.secondary).disabled(fixing)
+            .font(.footnote).foregroundStyle(.secondary).disabled(busy)
+          if busy { ProgressView() }
         }.navigationTitle(copy("spots.addedTo", ["city": city]))
         .task { latched = city; pinCount = pins.count; report("share_spots_revealed", ["pin_count": pins.count, "waited_ms": waited(context.date)]) }
         .safeAreaInset(edge: .bottom) {
@@ -80,6 +81,12 @@ struct SaveSpotRevealView: View {
               do { try await Task.sleep(for: .seconds(6)) } catch { return }
               self.undo = nil
             }
+          } else if let failedExit {
+            HStack {
+              Text(copy("errors.tryAgain"))
+              Spacer()
+              Button(copy("common.retry")) { Task { await leaveAfterWrite(failedExit) } }.disabled(busy)
+            }.padding().background(.regularMaterial, in: .rect(cornerRadius: 12)).padding()
           }
         }
       }
@@ -117,15 +124,27 @@ struct SaveSpotRevealView: View {
     undo = nil
   }
 
-  private func openFix() async {
-    guard !fixing else { return }
-    fixing = true
-    defer { fixing = false }
-    Analytics.capture("share_spots_fix_opened", ["pin_count": pinCount, "staged_removals": staged.count])
-    _ = await persist().value
-    log("fix")
-    editing = true
-    fix()
+  private func leaveAfterWrite(_ action: Exit) async {
+    guard !busy else { return }
+    busy = true
+    defer { busy = false }
+    failedExit = nil
+    guard await persist().value else {
+      failedExit = action
+      return
+    }
+    switch action {
+    case .done:
+      log("done")
+      finish(nil)
+    case let .city(city):
+      log("city")
+      finish(city)
+    case .fix:
+      log("fix")
+      editing = true
+      fix()
+    }
   }
 
   private func leave(_ via: String) {
@@ -168,6 +187,10 @@ struct SaveSpotRevealView: View {
     reported = true
     Analytics.capture(event, properties)
   }
+}
+
+private enum Exit {
+  case done, city(String), fix
 }
 
 @MainActor private final class Writes {

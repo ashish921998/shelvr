@@ -5,6 +5,7 @@ struct PasteLinkView: View {
   let didSave: (String) -> Void
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
+  @Environment(\.colorScheme) private var scheme
   @State private var input = ""
   @State private var pending: PastedLink?
   @State private var presented = false
@@ -24,15 +25,25 @@ struct PasteLinkView: View {
           .focused($focused)
           .onSubmit(save)
           .disabled(saving)
+        PasteButton(payloadType: String.self) { strings in
+          Task { @MainActor in
+            guard let text = strings.first else { return }
+            input = text
+            save()
+          }
+        }.disabled(saving)
       } footer: {
         Text(copy("capture.linkHint"))
       }
-      if let errorMessage { Text(errorMessage).foregroundStyle(.red) }
+      if let errorMessage { Text(errorMessage).foregroundStyle(danger) }
     }
     .navigationTitle(copy("capture.articleTitle"))
     .toolbar {
-      Button(copy("common.save"), action: save)
-        .disabled(saving || input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+      if saving { ProgressView() }
+      else {
+        Button(copy("common.save"), action: save)
+          .disabled(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+      }
     }
     .sheet(item: $billing, onDismiss: {
       if resumeSave { resumeSave = false; save() }
@@ -71,6 +82,7 @@ struct PasteLinkView: View {
         Analytics.capture("article_saved", sessionProperties, distinctId: owner)
         if let resumed = PaywallFunnel.shared.resume("add") { Analytics.capture("paywall_blocked_action_resumed", resumed) }
         if presented {
+          UINotificationFeedbackGenerator().notificationOccurred(.success)
           focused = false
           didSave(id)
         }
@@ -88,5 +100,10 @@ struct PasteLinkView: View {
         } else { errorMessage = copy("errors.tryAgain") }
       }
     }
+  }
+
+  private var danger: Color {
+    scheme == .dark ? Color(red: 0xE0 / 255, green: 0x7A / 255, blue: 0x58 / 255)
+      : Color(red: 0xB7 / 255, green: 0x52 / 255, blue: 0x32 / 255)
   }
 }

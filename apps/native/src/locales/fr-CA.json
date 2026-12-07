@@ -247,6 +247,8 @@
   "share.continueSaved": "Continuer avec les éléments enregistrés",
   "share.finishFailed": "Enregistré, mais traitement inachevé",
   "share.success": "Enregistré dans Shelvr",
+  "share.queued": "Ajouté. Ouvrez Shelvr pour terminer l’enregistrement.",
+  "share.queuedSignIn": "Ajouté. Ouvrez Shelvr et connectez-vous pour terminer l’enregistrement.",
   "account.signingIn": "Connexion",
   "account.signInTitle": "Connectez-vous pour garder vos enregistrements en sécurité sur tous vos appareils",
   "account.signInNotFinished": "La connexion n'a pas abouti. Réessayez.",
