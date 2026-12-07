@@ -154,13 +154,6 @@ private fun LazyListScope.homeSections(
             Shortcut(stringResource(R.string.homePlaces_cities), ShelvrIcons.City, "library_cities", Modifier.weight(1f)) { open(LibraryRoute.Cities) }
         }
     }
-    item(key = "social", contentType = "shortcuts") {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Shortcut(stringResource(R.string.navigation_trips), Icons.Filled.DateRange, "library_trips", Modifier.weight(1f)) { openLink("/trips") }
-            Shortcut(stringResource(R.string.homePlaces_collections), Icons.Filled.Person, "library_collections", Modifier.weight(1f)) { openLink("/collections") }
-            Shortcut(stringResource(R.string.passport_title), Icons.Filled.Star, "library_passport", Modifier.weight(1f)) { openLink("/passport") }
-        }
-    }
     if (rows.any { it.needsReview } || feed.hasMore) {
         item(key = "review", contentType = "shortcut") {
             Shortcut(stringResource(R.string.homePlaces_withoutPlace), ShelvrIcons.NoPlace, "library_review", horizontal = true) { open(LibraryRoute.Review) }
@@ -189,6 +182,13 @@ private fun LazyListScope.homeSections(
             items(saves, key = { it.id }, contentType = { "featured" }) { save ->
                 FeaturedSave(save, places = false) { open(LibraryRoute.Item(save.id)) }
             }
+        }
+    }
+    item(key = "social", contentType = "shortcuts") {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Shortcut(stringResource(R.string.navigation_trips), Icons.Filled.DateRange, "library_trips", Modifier.weight(1f)) { openLink("/trips") }
+            Shortcut(stringResource(R.string.homePlaces_collections), Icons.Filled.Person, "library_collections", Modifier.weight(1f)) { openLink("/collections") }
+            Shortcut(stringResource(R.string.passport_title), Icons.Filled.Star, "library_passport", Modifier.weight(1f)) { openLink("/passport") }
         }
     }
     if (feed.failed) {
