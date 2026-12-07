@@ -96,6 +96,7 @@ class SavingViewModel(application: Application, private val saved: SavedStateHan
         val failure = _failure.value ?: return
         _failure.value = null
         val owner = signedInUser ?: return
+        if (failure.share == null) return
         viewModelScope.launch {
             val missed = withContext(Dispatchers.IO) { runCatching { inbox.hasUnlisted(owner, failure.listed) }.getOrDefault(false) }
             if (missed) drain()
