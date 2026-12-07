@@ -264,8 +264,8 @@ private fun ReminderToggles(pro: ProViewModel, permitted: Boolean) {
     }
 
     choices?.let { current ->
-        Toggle(stringResource(R.string.notifications_toggleLabel), permitted && current.weeklyShelfEnabled, !busy, "weekly_toggle") { set(it, weekly = true) }
-        Toggle(stringResource(R.string.notifications_remindersToggle), permitted && current.remindersEnabled, !busy, "reminders_toggle") {
+        Toggle(stringResource(R.string.notifications_toggleLabel), current.weeklyShelfEnabled, !busy, "weekly_toggle") { set(it, weekly = true) }
+        Toggle(stringResource(R.string.notifications_remindersToggle), current.remindersEnabled, !busy, "reminders_toggle") {
             set(it, weekly = false)
         }
     }

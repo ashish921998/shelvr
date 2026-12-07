@@ -147,16 +147,18 @@ private fun OnboardingForm(
         val finishing = progress
         scope.launch {
             try {
-                NotificationPermission.markAsked(context)
                 store.io {
-                    completion.commit(owner, app.backend.currentSession?.userId) { storeHandoff(owner, entry) }?.also {
-                        done[0] = true
-                        edit {
-                            putFlag(WelcomeHandoff.completedKey(owner), true)
-                            putFlag(WelcomeHandoff.FINISHED_KEY, true)
-                            remove(WelcomeHandoff.progressKey(owner))
-                        }
-                    }
+                    completion.commit(owner, app.backend.currentSession?.userId) {
+                        check(
+                            commit {
+                                putString(WelcomeHandoff.handoffKey(owner), entry.encode())
+                                putFlag(WelcomeHandoff.completedKey(owner), true)
+                                putFlag(WelcomeHandoff.FINISHED_KEY, true)
+                                putFlag(OnboardingStore.NOTIFICATIONS_DECIDED, true)
+                                remove(WelcomeHandoff.progressKey(owner))
+                            },
+                        )
+                    }?.also { done[0] = true }
                 } ?: return@launch
                 Analytics.capture("onboarding_completed", finishing.completedProperties)
                 onFinished()

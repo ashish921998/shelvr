@@ -12,6 +12,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.withStarted
 import app.shelvr.kit.Backend
 import app.shelvr.save.ShelvrApplication
+import app.shelvr.save.onboarding.OnboardingStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.combine
@@ -30,7 +31,10 @@ object NotificationPermission {
     fun enabled(context: Context): Boolean = NotificationManagerCompat.from(context).areNotificationsEnabled()
 
     suspend fun undecided(context: Context): Boolean =
-        !granted(context) && withContext(Dispatchers.IO) { !preferences(context).getBoolean(ASKED, false) }
+        !granted(context) && !decidedInOnboarding(context) && withContext(Dispatchers.IO) { !preferences(context).getBoolean(ASKED, false) }
+
+    private suspend fun decidedInOnboarding(context: Context): Boolean =
+        (context.applicationContext as ShelvrApplication).onboarding.io { flag(OnboardingStore.NOTIFICATIONS_DECIDED) }
 
     suspend fun markAsked(context: Context) {
         withContext(NonCancellable + Dispatchers.IO) { preferences(context).edit().putBoolean(ASKED, true).commit() }
@@ -50,6 +54,7 @@ object NotificationPermission {
         activity.lifecycleScope.launch {
             while (true) {
                 combine(app.backend.state, app.onboarding.shellAccount) { state, shown -> showingShell(state, shown) }.first { it }
+                if (decidedInOnboarding(app)) return@launch
                 val preferences = withContext(Dispatchers.IO) {
                     app.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).takeUnless { it.getBoolean(ASKED, false) }
                 } ?: return@launch

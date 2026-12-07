@@ -26,6 +26,10 @@ class OnboardingStore(private val context: Context) : OnboardingPreferences {
     override fun flag(key: String): Boolean = preferences.getBoolean(key, false)
 
     override fun edit(changes: OnboardingPreferences.Editor.() -> Unit) {
+        commit(changes)
+    }
+
+    fun commit(changes: OnboardingPreferences.Editor.() -> Unit): Boolean {
         val editor = preferences.edit()
         object : OnboardingPreferences.Editor {
             override fun putString(key: String, value: String) {
@@ -40,7 +44,7 @@ class OnboardingStore(private val context: Context) : OnboardingPreferences {
                 editor.remove(key)
             }
         }.changes()
-        editor.commit()
+        return editor.commit()
     }
 
     suspend fun <T> io(block: OnboardingStore.() -> T): T = withContext(Dispatchers.IO) { lock.withLock { block() } }
@@ -61,6 +65,8 @@ class OnboardingStore(private val context: Context) : OnboardingPreferences {
     }
 
     companion object {
+        const val NOTIFICATIONS_DECIDED = "onboarding.notifications-decided"
+
         fun picture(name: String): String = "file:///android_asset/onboarding/$name"
     }
 }
