@@ -133,7 +133,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Deploy the selected commit to Convex production
-        working-directory: apps/native
+        working-directory: apps/backend
         env:
           CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
         run: pnpm exec convex deploy
@@ -201,10 +201,15 @@ jobs:
           mkdir -m 700 "$keys"
           printf '%s' "$ANDROID_UPLOAD_KEYSTORE_BASE64" | base64 -d > "$keys/upload.keystore"
           printf '%s' "$EAS_GOOGLE_SERVICE_ACCOUNT_KEY" | base64 -d > "$keys/play.json"
-          case "$GOOGLE_SERVICES_JSON" in
-            "{"*) printf '%s' "$GOOGLE_SERVICES_JSON" > "$keys/google-services.json" ;;
-            *) printf '%s' "$GOOGLE_SERVICES_JSON" | base64 -d > "$keys/google-services.json" ;;
-          esac
+          if printf '%s' "$GOOGLE_SERVICES_JSON" | node -e 'JSON.parse(require("fs").readFileSync(0, "utf8"))' 2>/dev/null; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > "$keys/google-services.json"
+          else
+            printf '%s' "$GOOGLE_SERVICES_JSON" | base64 -d > "$keys/google-services.json"
+          fi
+          if ! node -e 'const clients = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).client ?? []; process.exit(clients.some((c) => c?.client_info?.android_client_info?.package_name === "app.shelvr.save" && c.client_info.mobilesdk_app_id) ? 0 : 1)' "$keys/google-services.json" 2>/dev/null; then
+            echo "::error::GOOGLE_SERVICES_JSON must be a google-services.json (raw or base64) with an app.shelvr.save client."
+            exit 1
+          fi
 
       - name: Set up Java
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
