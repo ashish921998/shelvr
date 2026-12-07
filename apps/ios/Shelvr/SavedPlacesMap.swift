@@ -266,6 +266,9 @@ struct SavedPlacesMap: View {
         MapPlacesPanel(places: scene.cityPlaces, selected: selected, visited: scene.visited,
           listHeight: max(160, mapHeight * 0.42), palette: palette, expanded: $panelExpanded, open: openPlace)
           .transition(.move(edge: .bottom))
+      } else if !searching {
+        MapPlacesPanel(places: [], selected: nil, visited: [], listHeight: 0, palette: palette,
+          expanded: .constant(false), open: { _ in }).hidden()
       } else {
         Color.clear.frame(height: 8)
       }
@@ -552,7 +555,7 @@ struct SavedPlacesMap: View {
           .fixedSize(horizontal: true, vertical: false)
       }
       if let count {
-        Text(count.formatted()).font(.caption.bold()).foregroundStyle(palette.muted)
+        Text(count.formatted()).font(.caption.bold()).monospacedDigit().foregroundStyle(palette.muted)
       }
     }
     .foregroundStyle(palette.foreground)
