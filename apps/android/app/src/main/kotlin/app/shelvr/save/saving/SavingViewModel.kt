@@ -96,7 +96,6 @@ class SavingViewModel(application: Application, private val saved: SavedStateHan
         val failure = _failure.value ?: return
         _failure.value = null
         val owner = signedInUser ?: return
-        if (failure.share == null) return
         viewModelScope.launch {
             val missed = withContext(Dispatchers.IO) { runCatching { inbox.hasUnlisted(owner, failure.listed) }.getOrDefault(false) }
             if (missed) drain()
@@ -141,16 +140,20 @@ class SavingViewModel(application: Application, private val saved: SavedStateHan
         }
     }
 
-    private suspend fun drainOnce(owner: String): ShareInboxProcessor.Failure? = try {
-        withContext(Dispatchers.IO) {
-            processor.drain(owner) { if (it is ShareInboxProcessor.Event.Saved) _savedShares.tryEmit(it.count) }
+    private suspend fun drainOnce(owner: String): ShareInboxProcessor.Failure? {
+        var listed = emptySet<String>()
+        return try {
+            withContext(Dispatchers.IO) {
+                listed = runCatching { inbox.batchNames(owner) }.getOrDefault(emptySet())
+                processor.drain(owner) { if (it is ShareInboxProcessor.Event.Saved) _savedShares.tryEmit(it.count) }
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: ShareInboxException.OwnerChanged) {
+            null
+        } catch (_: Exception) {
+            if (signedInUser == owner) ShareInboxProcessor.Failure(listed = listed) else null
         }
-    } catch (error: CancellationException) {
-        throw error
-    } catch (_: ShareInboxException.OwnerChanged) {
-        null
-    } catch (_: Exception) {
-        if (signedInUser == owner) ShareInboxProcessor.Failure() else null
     }
 
     fun savePastedLink(input: String) {

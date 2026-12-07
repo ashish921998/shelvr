@@ -141,6 +141,8 @@ class ShareInbox(val directory: File, private val now: () -> Long = System::curr
         return firstFailure
     }
 
+    fun batchNames(owner: String): Set<String> = owned(owner).mapTo(mutableSetOf()) { it.name }
+
     fun hasUnlisted(owner: String, listed: Set<String>): Boolean = owned(owner).any { it.name !in listed }
 
     private fun owned(owner: String): List<File> = batches().filter { runCatching { ownerOf(it) }.getOrNull() == owner }
