@@ -49,6 +49,14 @@ class ShellStateTest {
     }
 
     @Test
+    fun aSecondCopyOfTheOpenOverlayOpensNothingMore() {
+        val paywall = deep.navigate(link("/paywall"))
+        assertSame(paywall, paywall.navigate(link("/paywall")))
+        val pasting = ShellState().open(link("/add-spots")).open(link("/add"))
+        assertSame(pasting, pasting.open(link("/add")))
+    }
+
+    @Test
     fun onlyPaywallAddAndPhotoOverlayTheScreenBelow() {
         assertEquals(link("/photo"), deep.open(link("/photo")).overlay)
         assertNull(deep.overlay)

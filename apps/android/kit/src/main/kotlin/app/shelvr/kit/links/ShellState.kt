@@ -12,7 +12,7 @@ data class ShellState(val tab: HomeTab = HomeTab.MAP, val stack: List<AppLink> =
         else -> withStack(listOf(link))
     }
 
-    fun open(link: AppLink): ShellState = withStack(stack + link)
+    fun open(link: AppLink): ShellState = if (overlay == link) this else withStack(stack + link)
 
     fun back(): ShellState = when {
         stack.isNotEmpty() -> copy(stack = stack.dropLast(1))
