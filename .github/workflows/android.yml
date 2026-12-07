@@ -130,7 +130,6 @@ jobs:
             REPLACE_INSTALL=1 bash apps/android/tools/share-checks.sh build/app-debug.apk build/emulator-checks/share
             REPLACE_INSTALL=1 bash apps/android/tools/library-checks.sh build/app-debug.apk build/emulator-checks/library
             bash apps/android/tools/map-checks.sh build/emulator-checks/map
-            [ "$SCREENS" != 1 ] || bash apps/android/tools/account-checks.sh build/emulator-checks/account
             [ "$SCREENS" != 1 ] || adb shell cmd uimode night yes
             [ "$SCREENS" != 1 ] || bash apps/android/tools/account-checks.sh build/emulator-checks/account-dark
 
