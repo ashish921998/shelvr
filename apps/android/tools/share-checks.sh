@@ -90,6 +90,28 @@ show_library() {
   return 0
 }
 
+type_into() {
+  local id=$1 text=$2 current= cleared=0
+  for ((round = 0; round < 60; round++)); do
+    current=$(nodes "$id" text | head -1)
+    [[ $current == "$text" ]] && return 0
+    if [[ $current == http* && $text == "$current"* ]]; then
+      cleared=0
+    elif ((cleared)); then
+      current=
+    else
+      log "$id holds '$current', clearing it"
+      adb shell input keyevent KEYCODE_MOVE_END $(printf 'KEYCODE_DEL %.0s' $(seq $((${#current} + 1))))
+      cleared=1
+      continue
+    fi
+    adb shell input text "'${text:${#current}:8}'"
+    cleared=0
+    sleep 2
+  done
+  fail "$id never held $text, last '$current'"
+}
+
 saved_count() { nodes recent_save text | grep -cxF "$1" || true; }
 
 wait_saved_once() {
@@ -105,15 +127,23 @@ wait_saved_once() {
   fail "$url not in recent saves after ${seconds}s"
 }
 
-queued() { adb shell "run-as $PKG sh -c 'ls -d no_backup/share-inbox/*.ready 2>/dev/null'" | tr -d '\r' | grep -c ready || true; }
+queued() {
+  local listing
+  listing=$(adb shell "run-as $PKG sh -c 'ls -d no_backup/share-inbox/*.ready 2>/dev/null; echo end-of-inbox'" 2>&1 | tr -d '\r' || true)
+  [[ $(tail -n 1 <<<"$listing") == end-of-inbox ]] || { echo unreadable; return 0; }
+  grep -c '\.ready$' <<<"$listing" || true
+}
 
-wait_inbox_empty() {
-  for ((i = 0; i < 60; i += 2)); do
-    [[ $(queued) == 0 ]] && { log "share inbox empty"; return 0; }
+wait_queued() {
+  local want=$1 seconds=${2:-60}
+  for ((i = 0; i < seconds; i += 2)); do
+    [[ $(queued) == "$want" ]] && { log "share inbox holds $want batch(es)"; return 0; }
     sleep 2
   done
-  fail "share inbox still holds $(queued) batch(es)"
+  fail "share inbox holds $(queued) batch(es), expected $want"
 }
+
+wait_inbox_empty() { wait_queued 0; }
 
 kill_app() {
   for ((i = 0; i < 30; i += 3)); do
@@ -197,16 +227,24 @@ wait_for share_failure 90
 tap share_retry
 wait_for share_failure 90
 shot 06-retry-still-refused
+share_text "$BASE/while-failed"
+wait_queued 2 30
+wait_for share_failure 30
+tap share_close
+wait_queued 1 90
+wait_for share_failure 90
+shot 07-share-saved-after-close
 tap share_delete
 wait_inbox_empty
+wait_saved_once "$BASE/while-failed"
 [[ $(saved_count "$BASE/many-1") == 1 && $(saved_count "$BASE/many-2") == 1 ]] || fail "saved items changed after delete"
-shot 07-refused-item-deleted
+shot 08-refused-item-deleted
 
 log "5. retry after the server committed but the response was lost"
 adb shell run-as "$PKG" touch no_backup/drop-next-save-response
 share_text "$BASE/lost-response"
 wait_for share_failure 90
-shot 08-response-lost
+shot 09-response-lost
 tap share_close
 wait_saved_once "$BASE/lost-response"
 [[ $(queued) == 1 ]] || fail "expected the share to stay queued after the lost response"
@@ -214,14 +252,15 @@ reopen
 wait_inbox_empty
 wait_saved_once "$BASE/lost-response"
 [[ -z $(nodes share_failure text) ]] || fail "the retry failed"
-shot 09-retry-saved-once
+shot 10-retry-saved-once
 
 log "6. paste a link"
 tap open_paste_link
 wait_for paste_link_field
-adb shell input text "'$BASE/pasted'"
+type_into paste_link_field "$BASE/pasted"
 tap paste_link_save
 wait_saved_once "$BASE/pasted"
-shot 10-pasted-link
+[[ $(saved_count "$BASE/lost-response") == 1 ]] || fail "$BASE/lost-response saved $(saved_count "$BASE/lost-response") times"
+shot 11-pasted-link
 
 log "all share checks passed"
