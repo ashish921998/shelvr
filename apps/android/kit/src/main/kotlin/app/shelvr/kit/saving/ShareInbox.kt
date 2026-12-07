@@ -45,7 +45,7 @@ class PendingShare internal constructor(
 }
 
 class ShareInbox(val directory: File, private val now: () -> Long = System::currentTimeMillis) {
-    class FailedShare(val share: PendingShare, val error: Throwable)
+    class FailedShare(val share: PendingShare, val error: Throwable, val listed: Set<String>)
 
     val activeOwner: String? get() = runCatching { ownerOf(directory) }.getOrNull()
 
@@ -114,10 +114,14 @@ class ShareInbox(val directory: File, private val now: () -> Long = System::curr
         owner: String,
         send: suspend (InboxPayload) -> Unit,
         batchFinished: () -> Unit = {},
+        listed: (Set<String>) -> Unit = {},
     ): FailedShare? {
         if (activeOwner != owner) throw ShareInboxException.OwnerChanged()
         var firstFailure: FailedShare? = null
-        for (batch in batches().filter { runCatching { ownerOf(it) }.getOrNull() == owner }) {
+        val batches = owned(owner)
+        val names = batches.mapTo(mutableSetOf()) { it.name }
+        listed(names)
+        for (batch in batches) {
             for (file in manifests(batch)) {
                 checkOwner(owner, batch)
                 val share = PendingShare(file, this, owner)
@@ -130,7 +134,7 @@ class ShareInbox(val directory: File, private val now: () -> Long = System::curr
                     throw error
                 } catch (error: Exception) {
                     checkOwner(owner, batch)
-                    if (firstFailure == null) firstFailure = FailedShare(share, error)
+                    if (firstFailure == null) firstFailure = FailedShare(share, error, names)
                 }
             }
             if (manifests(batch).isEmpty()) removeIfPresent(batch)
@@ -138,6 +142,12 @@ class ShareInbox(val directory: File, private val now: () -> Long = System::curr
         }
         return firstFailure
     }
+
+    fun batchNames(owner: String): Set<String> = owned(owner).mapTo(mutableSetOf()) { it.name }
+
+    fun hasUnlisted(owner: String, listed: Set<String>): Boolean = owned(owner).any { it.name !in listed }
+
+    private fun owned(owner: String): List<File> = batches().filter { runCatching { ownerOf(it) }.getOrNull() == owner }
 
     internal fun checkOwner(owner: String, batch: File) {
         if (activeOwner != owner || runCatching { ownerOf(batch) }.getOrNull() != owner) {

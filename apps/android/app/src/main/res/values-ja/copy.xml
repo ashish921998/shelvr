@@ -244,6 +244,7 @@
     <string name="share_savedFragment" formatted="false">保存済み</string>
     <string name="share_retryHelp" formatted="false">再試行するか、保存できた項目だけ残せます。</string>
     <string name="share_itemFailure" formatted="false">この項目を保存できませんでした</string>
+    <string name="share_notQueued" formatted="false">共有した内容を保持できませんでした。もう一度共有してください。</string>
     <string name="share_continueSaved" formatted="false">保存済みの項目で続ける</string>
     <string name="share_finishFailed" formatted="false">保存しましたが、完了できませんでした</string>
     <string name="share_success" formatted="false">Shelvrに保存しました</string>

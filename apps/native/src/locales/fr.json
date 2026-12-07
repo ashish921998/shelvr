@@ -243,6 +243,7 @@
   "share.savedFragment": "Enregistré",
   "share.retryHelp": "Vous pouvez réessayer ou garder ce qui a été enregistré.",
   "share.itemFailure": "Impossible d'enregistrer cet élément",
+  "share.notQueued": "Impossible de garder ce partage. Partagez-le à nouveau.",
   "share.continueSaved": "Continuer avec les éléments enregistrés",
   "share.finishFailed": "Enregistré, mais traitement inachevé",
   "share.success": "Enregistré dans Shelvr",
