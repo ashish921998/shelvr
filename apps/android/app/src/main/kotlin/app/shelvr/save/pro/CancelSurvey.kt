@@ -77,10 +77,10 @@ fun CancelSurveyDelivery(pro: ProViewModel) {
 suspend fun ProViewModel.deliverSurvey(owner: ProAccount, responses: PendingSurveyResponses) {
     if (surveyDelivering || !isCurrent(owner)) return
     val id = owner.userId
-    val response = responses.pending(id) ?: return
-    if (!isCurrent(owner)) return
     surveyDelivering = true
     try {
+        val response = responses.pending(id) ?: return
+        if (!isCurrent(owner)) return
         val result = client.mutation<SurveyResult>("cancelSurvey:respond", response.respondArgs)
         if (!isCurrent(owner)) return
         responses.clear(id)

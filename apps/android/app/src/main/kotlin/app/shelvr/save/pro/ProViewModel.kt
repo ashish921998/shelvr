@@ -120,8 +120,11 @@ class ProViewModel(application: Application) : AndroidViewModel(application) {
         emit(owned to pro)
         val expires = row.expiresAt ?: return@transformLatest
         if (!pro) return@transformLatest
-        val remaining = expires.toLong() - System.currentTimeMillis()
-        if (remaining > 0) delay(remaining)
+        while (true) {
+            val remaining = expires.toLong() - System.currentTimeMillis()
+            if (remaining <= 0) break
+            delay(minOf(remaining, 60_000L))
+        }
         val after = row.entitled(System.currentTimeMillis())
         observe(owned.owner, row, after)
         emit(owned to after)

@@ -105,6 +105,8 @@ fun BillingSheet(
 
     fun finish(info: CustomerInfo, restored: Boolean) {
         val entitlement = BillingIdentity.activePro(info, environment) ?: return
+        val account = ready ?: return
+        if (!pro.isCurrent(account) || BillingIdentity.appUserId != account.userId) return
         if (destination == BillingDestination.PAYWALL) {
             val outcome = if (restored) PaywallAttempt.Outcome.RESTORED else PaywallAttempt.Outcome.PURCHASED
             Pro.captureAll(paywall?.finish(outcome, entitlement.productIdentifier) ?: emptyList())
