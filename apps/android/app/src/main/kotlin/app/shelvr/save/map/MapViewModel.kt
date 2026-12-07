@@ -10,6 +10,7 @@ import app.shelvr.kit.map.MapFilters
 import app.shelvr.kit.map.MapPlace
 import app.shelvr.kit.map.MapRows
 import app.shelvr.kit.map.MapScene
+import app.shelvr.kit.map.WentFilter
 import app.shelvr.save.ShelvrApplication
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -109,16 +110,18 @@ class MapViewModel(application: Application) : AndroidViewModel(application) {
         val query = MapRows.catalogQuery(filters)
         val search = catalog.feed.takeIf { query != null && catalog.query == query }
         val results = (search as? Feed.Loaded)?.value
+        val scene = MapScene(own, area.places, marks, filters, results?.places.orEmpty())
+        val searchesCatalog = query != null && scene.filters.went == WentFilter.ALL
         MapUiState(
             requested = filters,
-            scene = MapScene(own, area.places, marks, filters, results?.places.orEmpty()),
+            scene = scene,
             saved = own,
             discover = area.places,
             complete = area.complete,
             discoverLoaded = area.loaded,
-            failed = saved == Feed.Failed || visits == Feed.Failed || area.failed || search == Feed.Failed,
+            failed = saved == Feed.Failed || visits == Feed.Failed || area.failed || (searchesCatalog && search == Feed.Failed),
             discoverFailed = area.failed,
-            catalogLoading = query != null && (search == null || search == Feed.Loading),
+            catalogLoading = searchesCatalog && (search == null || search == Feed.Loading),
             includesOverture = results?.includesOverture == true,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)

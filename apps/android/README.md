@@ -302,13 +302,16 @@ places, grouped into clusters where pins crowd, and loads Discover by area from 
 the camera moves. Category chips and the Went filter narrow the pins. The title is the city in
 view, which opens the city page; when you have saved places in other cities it opens a menu with
 that city and Show all cities. A pin opens the place card, with Open in Maps and, for a saved
-place, View save. The city in view is the one Go out plans for.
+place, View save. The city in view is the one Go out plans for. The search button opens a field
+that matches your places and the place catalog (`places:searchCatalog`, 250 ms after typing stops);
+a result opens its card and moves the camera there.
 
 `tools/map-checks.sh` runs after `library-checks.sh` on the same emulator and reuses its signed-in,
 fixture-loaded account, so it neither installs nor clears data. It refuses a real device, or a
 device where the package is not installed. It switches to the Map tab and screenshots the opening
-city, a place card, all cities with clusters, a zoomed-in area and a category filter, then checks
-that the Map tab survives process death. CI keeps its output under `map/` in the `emulator-checks`
+city, a place card, all cities with clusters, a zoomed-in area, a category filter and a search for
+`houndstooth` with the card of its first result, then checks that the Map tab survives process
+death. CI keeps its output under `map/` in the `emulator-checks`
 artifact.
 
 ## Release

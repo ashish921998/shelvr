@@ -193,6 +193,7 @@ fun MapScreen(userId: String, onCityInView: (String?) -> Unit, open: (String) ->
     LaunchedEffect(cameraState.isMoving) {
         if (cameraState.isMoving && cameraState.cameraMoveStartedReason == CameraMoveStartedReason.GESTURE) {
             opened = true
+            pendingFilterFit = false
             camera.cancel()
         }
     }
@@ -240,6 +241,7 @@ fun MapScreen(userId: String, onCityInView: (String?) -> Unit, open: (String) ->
 
     fun pick(place: MapPlace) {
         camera.cancel()
+        pendingFilterFit = false
         sheet = PinSheet.Place(place)
     }
 
@@ -442,7 +444,7 @@ private fun MapSearchPanel(
                     focusedContainerColor = MaterialTheme.colorScheme.surface,
                     unfocusedContainerColor = MaterialTheme.colorScheme.surface,
                 ),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
                 modifier = Modifier.weight(1f).heightIn(min = 44.dp).focusRequester(focus)
                     .onFocusChanged { if (it.isFocused) resultsOpen = true }.testTag("map_search_field"),

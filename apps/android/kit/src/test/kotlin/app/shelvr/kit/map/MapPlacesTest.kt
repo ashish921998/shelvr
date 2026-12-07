@@ -186,10 +186,10 @@ class MapPlacesTest {
     }
 
     @Test
-    fun catalogQueryIsTheTrimmedSearchOnlyForAllPlaces() {
+    fun catalogQueryIsTheTrimmedSearch() {
         assertEquals("tea house", MapRows.catalogQuery(MapFilters(search = "  tea house \n")))
         assertNull(MapRows.catalogQuery(MapFilters(search = "   ")))
-        assertNull(MapRows.catalogQuery(MapFilters(search = "tea", went = WentFilter.WENT)))
+        assertEquals("tea", MapRows.catalogQuery(MapFilters(search = "tea", went = WentFilter.WENT)))
         assertEquals("tea", MapRows.catalogQuery(MapFilters(search = "tea", kinds = setOf(PlaceKind.FOOD))))
     }
 }
