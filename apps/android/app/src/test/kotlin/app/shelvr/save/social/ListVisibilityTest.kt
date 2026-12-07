@@ -1,22 +1,32 @@
 package app.shelvr.save.social
 
+import androidx.compose.ui.geometry.Rect
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ListVisibilityTest {
+    private val list = Rect(0f, 200f, 1080f, 2000f)
+
     @Test
-    fun aRowCountsWhenItsTopAndHeadlineAreOnScreen() {
-        assertTrue(headlineShown(offset = 100, size = 160, headline = 120, end = 1000))
-        assertTrue(headlineShown(offset = 880, size = 160, headline = 120, end = 1000))
-        assertFalse(headlineShown(offset = 881, size = 160, headline = 120, end = 1000))
-        assertFalse(headlineShown(offset = 999, size = 160, headline = 120, end = 1000))
-        assertFalse(headlineShown(offset = -1, size = 160, headline = 120, end = 1000))
+    fun aHeadlineWhollyInsideTheListCounts() {
+        assertTrue(headlineInside(Rect(48f, 400f, 900f, 520f), list))
+        assertTrue(headlineInside(Rect(48f, 200f, 900f, 2000f), list))
     }
 
     @Test
-    fun aRowTallerThanTheScreenCountsOnlyWithItsTopShowing() {
-        assertFalse(headlineShown(offset = -230, size = 350, headline = 120, end = 200))
-        assertTrue(headlineShown(offset = 0, size = 350, headline = 120, end = 200))
+    fun aHeadlineWithALineClippedAtTheTopDoesNotCount() {
+        assertFalse(headlineInside(Rect(48f, 150f, 900f, 270f), list))
+    }
+
+    @Test
+    fun aHeadlineWithALineClippedAtTheBottomDoesNotCount() {
+        assertFalse(headlineInside(Rect(48f, 1940f, 900f, 2060f), list))
+    }
+
+    @Test
+    fun aRowTallerThanTheListCountsWhenItsHeadlineIsInside() {
+        assertTrue(headlineInside(Rect(48f, 1800f, 900f, 1920f), list))
+        assertFalse(headlineInside(Rect(48f, 1800f, 900f, 1920f), Rect.Zero))
     }
 }

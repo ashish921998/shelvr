@@ -1,4 +1,6 @@
 package app.shelvr.save.social
 
-internal fun headlineShown(offset: Int, size: Int, headline: Int, end: Int): Boolean =
-    offset >= 0 && offset + minOf(size, headline) <= end
+import androidx.compose.ui.geometry.Rect
+
+internal fun headlineInside(headline: Rect, list: Rect): Boolean =
+    !headline.isEmpty && !list.isEmpty && headline.top >= list.top && headline.bottom <= list.bottom

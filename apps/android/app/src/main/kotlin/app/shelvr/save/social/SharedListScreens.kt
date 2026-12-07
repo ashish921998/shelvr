@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
@@ -42,10 +41,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -307,8 +310,6 @@ fun SharedListScreen(id: String, joined: Boolean, open: (String) -> Unit, back: 
     ProGateHost(gate, activityPro())
 }
 
-private val HEADLINE = 40.dp
-
 class Removal(val title: String, val message: String, val confirm: String, val apply: suspend () -> Unit)
 
 @Composable
@@ -329,16 +330,20 @@ private fun ListBody(
     val context = LocalContext.current
     val you = stringResource(R.string.sharedLists_you)
     val someone = stringResource(R.string.sharedLists_someone)
-    val listState = rememberLazyListState()
-    val headline = with(LocalDensity.current) { HEADLINE.roundToPx() }
-    LaunchedEffect(listState, headline) {
-        snapshotFlow {
-            val layout = listState.layoutInfo
-            val end = layout.viewportEndOffset - layout.afterContentPadding
-            layout.visibleItemsInfo.filter { headlineShown(it.offset, it.size, headline, end) }.mapNotNull { (it.key as? String)?.removePrefix("place-") }
-        }.collect { it.forEach(shown) }
-    }
-    LazyColumn(Modifier.fillMaxSize().testTag("shared_list"), state = listState, contentPadding = padding) {
+    val density = LocalDensity.current
+    val viewport = remember { mutableStateOf(Rect.Zero) }
+    val headlines = remember { mutableMapOf<String, Rect>() }
+    val check = { id: String, headline: Rect -> if (headlineInside(headline, viewport.value)) shown(id) }
+    LazyColumn(
+        Modifier.fillMaxSize().onGloballyPositioned { coordinates ->
+            val bounds = coordinates.boundsInWindow()
+            val top = with(density) { padding.calculateTopPadding().toPx() }
+            val bottom = with(density) { padding.calculateBottomPadding().toPx() }
+            viewport.value = Rect(bounds.left, bounds.top + top, bounds.right, bounds.bottom - bottom)
+            headlines.forEach { (id, headline) -> check(id, headline) }
+        }.testTag("shared_list"),
+        contentPadding = padding,
+    ) {
         item(key = "invite") {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 OutlinedButton(onClick = invite, modifier = Modifier.testTag("list_invite_share")) {
@@ -422,7 +427,18 @@ private fun ListBody(
             }
         }
         items(places, key = { "place-" + it.id }) { place ->
-            PlaceRow(place, place.id in writing, went = { went(place) }) {
+            if (place.isNew) DisposableEffect(place.id) { onDispose { headlines.remove(place.id) } }
+            PlaceRow(
+                place,
+                place.id in writing,
+                went = { went(place) },
+                headline = { bounds ->
+                    if (place.isNew) {
+                        headlines[place.id] = bounds
+                        check(place.id, bounds)
+                    }
+                },
+            ) {
                 remove(
                     Removal(place.name, context.getString(R.string.sharedLists_removeFromList), context.getString(R.string.sharedLists_removeFromList)) {
                         cityBackendFor(context).perform(SocialCalls.removePlace(place.id))
@@ -442,13 +458,15 @@ private fun ListBody(
 }
 
 @Composable
-private fun PlaceRow(place: SharedListDetail.Place, busy: Boolean, went: () -> Unit, remove: () -> Unit) {
+private fun PlaceRow(place: SharedListDetail.Place, busy: Boolean, went: () -> Unit, headline: (Rect) -> Unit, remove: () -> Unit) {
     val someone = stringResource(R.string.sharedLists_someone)
     val visitors = place.wentBy?.takeIf { it.isNotEmpty() }?.map {
         if (it.isYou) stringResource(R.string.sharedLists_wentYou) else copy(R.string.sharedLists_wentOne, "name" to (it.firstName ?: someone))
     }?.joinToString(" · ") ?: if (place.visitedAt != null) stringResource(R.string.plan_weWent) else null
     ListItem(
-        headlineContent = { Text(place.name) },
+        headlineContent = {
+            Text(place.name, Modifier.onGloballyPositioned { headline(Rect(it.positionInWindow(), it.size.toSize())) })
+        },
         supportingContent = {
             Column {
                 Text(place.city, style = MaterialTheme.typography.bodySmall)
