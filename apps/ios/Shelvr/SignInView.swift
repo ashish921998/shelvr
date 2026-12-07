@@ -30,9 +30,9 @@ struct SignInView: View {
               .frame(height: max(145, min(345, proxy.size.height - 375)))
           }
           VStack(spacing: 6) {
-            Text("shelvr").font(.custom("CrimsonProRoman-Regular", size: 32, relativeTo: .title))
+            Text("shelvr").brandFont(32)
               .foregroundStyle(palette.primaryText).accessibilityAddTraits(.isHeader)
-            Text(copy("opener.tagline")).font(.custom("CrimsonProRoman-Regular", size: 30, relativeTo: .title))
+            Text(copy("opener.tagline")).brandFont(30)
             Text(copy("account.signInTitle"))
               .font(.body).foregroundStyle(palette.muted)
           }.multilineTextAlignment(.center)
