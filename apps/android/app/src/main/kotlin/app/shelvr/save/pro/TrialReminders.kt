@@ -90,11 +90,12 @@ object TrialReminders {
 
     private fun write(context: Context, owner: String?, notices: List<TrialNotification>) {
         val kept = notices.takeIf { owner != null }.orEmpty()
+        val previous = store(context).getString(OWNER_KEY, null)
         store(context).edit().clear().apply {
             if (kept.isNotEmpty()) putString(OWNER_KEY, owner)
             for (notice in kept) putLong(notice.kind.id, notice.date.toEpochMilli())
         }.commit()
-        if (kept.isEmpty()) {
+        if (kept.isEmpty() || previous != owner) {
             val manager = NotificationManagerCompat.from(context)
             for (kind in TrialNotification.Kind.entries) manager.cancel(kind.id, 0)
         }

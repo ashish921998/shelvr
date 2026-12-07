@@ -16,7 +16,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -102,7 +101,6 @@ suspend fun ProViewModel.deliverSurvey(owner: ProAccount, responses: PendingSurv
 @Composable
 fun CancelSurveyCard(pro: ProViewModel, home: Boolean) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val responses = remember { PendingSurveyResponses(context) }
     val account by pro.account.collectAsStateWithLifecycle()
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
@@ -181,7 +179,7 @@ fun CancelSurveyCard(pro: ProViewModel, home: Boolean) {
                     onClick = {
                         val owner = account ?: return@TextButton
                         pro.surveyClaim = SurveyClaim.NONE
-                        scope.launch {
+                        pro.viewModelScope.launch {
                             val saved = responses.save(owner.userId, response)
                             if (!pro.isCurrent(owner)) return@launch
                             if (!saved) {
