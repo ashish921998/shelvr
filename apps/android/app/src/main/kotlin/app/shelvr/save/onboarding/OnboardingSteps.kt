@@ -350,7 +350,7 @@ private fun CityChoice(city: SampleReel, name: String, selected: Boolean, modifi
             contentScale = ContentScale.Crop,
             modifier = Modifier.matchParentSize(),
         )
-        Box(Modifier.matchParentSize().background(Brush.verticalGradient(0.4f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.68f))))
+        Box(Modifier.matchParentSize().background(Brush.verticalGradient(0.3f to Color.Transparent, 0.6f to Color.Black.copy(alpha = 0.5f), 1f to Color.Black.copy(alpha = 0.72f))))
         Text(
             name,
             color = Color.White,

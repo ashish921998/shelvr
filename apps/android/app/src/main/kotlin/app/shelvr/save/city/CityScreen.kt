@@ -53,6 +53,7 @@ import app.shelvr.kit.city.CityPlace
 import app.shelvr.kit.city.CitySave
 import app.shelvr.kit.city.PlaceVisit
 import app.shelvr.save.R
+import app.shelvr.save.progressTrack
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
@@ -215,6 +216,7 @@ private fun Progress(visited: Int, total: Int) {
         LinearProgressIndicator(
             progress = { if (total == 0) 0f else visited.toFloat() / total },
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)),
+            trackColor = MaterialTheme.colorScheme.progressTrack,
         )
     }
 }

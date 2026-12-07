@@ -4,6 +4,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -12,6 +13,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 
 private val Light = lightColorScheme(
     primary = Color(0xFF935D09),
@@ -31,7 +33,7 @@ private val Light = lightColorScheme(
     onSurfaceVariant = Color(0xFF6F6553),
     secondary = Color(0xFF6F6553),
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFD6C3A3),
+    secondaryContainer = Color(0xFFF7E8CD),
     onSecondaryContainer = Color(0xFF2B2418),
     outline = Color(0xFF857A68),
     outlineVariant = Color(0xFFD9CFBE),
@@ -55,7 +57,7 @@ private val Dark = darkColorScheme(
     onSurfaceVariant = Color(0xFFB8AD99),
     secondary = Color(0xFFB8AD99),
     onSecondary = Color(0xFF2B2418),
-    secondaryContainer = Color(0xFF75633F),
+    secondaryContainer = Color(0xFF3A2F1C),
     onSecondaryContainer = Color(0xFFF4EDDD),
     outline = Color(0xFF8F8573),
     outlineVariant = Color(0xFF3F372B),
@@ -65,6 +67,9 @@ private val Dark = darkColorScheme(
 fun ShelvrTheme(content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = if (isSystemInDarkTheme()) Dark else Light, content = content)
 }
+
+val ColorScheme.progressTrack: Color
+    get() = if (background.luminance() < 0.5f) Color(0xFF75633F) else Color(0xFFD6C3A3)
 
 private val chipCheckIcon: @Composable () -> Unit = {
     Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize))
