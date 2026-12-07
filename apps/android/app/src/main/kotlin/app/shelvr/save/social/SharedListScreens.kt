@@ -143,7 +143,7 @@ fun JoinListScreen(token: String, back: () -> Unit, joined: (String) -> Unit) {
             is Loaded.Ready -> {
                 val row = state.value
                 if (row == null || expired) {
-                    EmptyState(Icons.Filled.Share, stringResource(R.string.sharedLists_deadTitle), stringResource(R.string.sharedLists_deadBody), Modifier.padding(padding))
+                    EmptyState(Icons.Filled.Share, stringResource(R.string.sharedLists_deadTitle), stringResource(R.string.sharedLists_deadBody), Modifier.padding(padding).testTag("list_invite_dead"))
                 } else {
                     LazyColumn(Modifier.fillMaxSize().testTag("list_invite"), contentPadding = padding) {
                         item {

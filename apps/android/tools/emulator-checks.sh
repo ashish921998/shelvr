@@ -307,10 +307,11 @@ open_link "shelvr-preview://city/New%20York"
 wait_for city_title "New York" 30
 shot 08-link-city
 open_link "https://tryshelvr.app/l/tok123"
-expect_route /list-invite/tok123
+wait_for list_invite_dead "" 30
 shot 09-app-link-list-invite
+adb shell input keyevent KEYCODE_BACK
 open_link "https://shelvr-web.vercel.app/l/tok456/"
-expect_route /list-invite/tok456
+wait_for list_invite_dead "" 30
 open_link "shelvr-preview:///digest/d1?from=push"
 wait_for library_tab
 shot 10-retired-digest-opens-library
