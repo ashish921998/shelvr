@@ -65,13 +65,14 @@ object TrialReminders {
     fun watch(context: Context, state: StateFlow<Backend.State>, scope: CoroutineScope) {
         this.state = state
         scope.launch(Dispatchers.IO) {
-            state.collect {
+            state.collect { seen ->
                 synchronized(lock) {
                     val stored = store(context).getString(OWNER_KEY, null)
-                    val clear = when (val current = state.value) {
-                        Backend.State.SignedOut -> true
-                        is Backend.State.SignedIn -> stored != null && stored != current.userId
-                        Backend.State.Starting, Backend.State.Offline -> false
+                    val live = (state.value as? Backend.State.SignedIn)?.userId
+                    val clear = when {
+                        seen == Backend.State.SignedOut -> live == null || stored != live
+                        live != null -> stored != null && stored != live
+                        else -> false
                     }
                     if (clear) write(context, null, emptyList())
                 }
