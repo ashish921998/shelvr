@@ -1,6 +1,19 @@
 package app.shelvr.save
 
 import androidx.compose.animation.AnimatedContent
+import androidx.activity.compose.BackHandler
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import app.shelvr.kit.onboarding.WelcomeHandoff
+import app.shelvr.kit.onboarding.WelcomePurpose
+import app.shelvr.save.onboarding.OnboardingFlow
+import app.shelvr.save.onboarding.OnboardingGate
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -32,6 +45,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -45,10 +59,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.serialization.Serializable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.shelvr.kit.Backend
-import app.shelvr.save.pro.ProSection
-import app.shelvr.save.pro.activityPro
 import app.shelvr.save.saving.ShareInboxReceiver
 import app.shelvr.save.shell.ShellViewModel
 import app.shelvr.save.shell.SignedInShell
@@ -76,8 +89,10 @@ fun ShelvrRoot(session: SessionViewModel, shell: ShellViewModel, openBrowser: (S
         AnimatedContent(targetState = state, contentKey = { it.screen }, label = "session") { current ->
             when (current) {
                 Backend.State.Starting -> Starting()
-                Backend.State.SignedOut -> SignInScreen(session, openBrowser)
-                is Backend.State.SignedIn -> SignedInShell(session, shell, current.userId) { openBrowser(it) }
+                Backend.State.SignedOut -> SignedOutEntry(session, openBrowser)
+                is Backend.State.SignedIn -> OnboardingGate(current.userId) {
+                    SignedInShell(session, shell, current.userId) { openBrowser(it) }
+                }
                 Backend.State.Offline -> Offline(session)
             }
         }
@@ -130,11 +145,31 @@ private fun Offline(session: SessionViewModel) {
 }
 
 @Composable
-private fun SignInScreen(session: SessionViewModel, openBrowser: (String) -> Boolean) {
+private fun SignedOutEntry(session: SessionViewModel, openBrowser: (String) -> Boolean) {
+    val store = (LocalContext.current.applicationContext as ShelvrApplication).onboarding
+    var purpose by rememberSaveable { mutableStateOf<WelcomePurpose?>(null) }
+    var finished by remember { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(Unit) { finished = store.io { flag(WelcomeHandoff.FINISHED_KEY) } }
+    when {
+        finished == null -> Starting()
+        finished == true -> SignInScreen(session, openBrowser, null, null)
+        purpose != null -> SignInScreen(session, openBrowser, purpose) { purpose = null }
+        else -> OnboardingFlow(account = null, onSignIn = { purpose = it })
+    }
+}
+
+@Composable
+private fun SignInScreen(session: SessionViewModel, openBrowser: (String) -> Boolean, welcome: WelcomePurpose?, back: (() -> Unit)?) {
     val busy by session.busy.collectAsStateWithLifecycle()
     val failed by session.failed.collectAsStateWithLifecycle()
     val dark = isSystemInDarkTheme()
+    BackHandler(enabled = back != null) { back?.invoke() }
     FillingScroll("sign_in") {
+        if (back != null) {
+            IconButton(onClick = back, modifier = Modifier.testTag("sign_in_back")) {
+                Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.common_back))
+            }
+        }
         Spacer(Modifier.weight(1f))
         Text(
             stringResource(R.string.wordmark),
@@ -168,7 +203,7 @@ private fun SignInScreen(session: SessionViewModel, openBrowser: (String) -> Boo
             )
         }
         Button(
-            onClick = { session.signIn("apple", openBrowser) },
+            onClick = { session.signIn("apple", welcome, openBrowser) },
             enabled = !busy,
             shape = RoundedCornerShape(12.dp),
             colors = ButtonDefaults.buttonColors(
@@ -179,7 +214,7 @@ private fun SignInScreen(session: SessionViewModel, openBrowser: (String) -> Boo
         ) { Text(stringResource(R.string.account_apple), style = MaterialTheme.typography.titleMedium) }
         Spacer(Modifier.size(10.dp))
         OutlinedButton(
-            onClick = { session.signIn("google", openBrowser) },
+            onClick = { session.signIn("google", welcome, openBrowser) },
             enabled = !busy,
             shape = RoundedCornerShape(12.dp),
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("sign_in_google"),
@@ -192,7 +227,7 @@ private fun SignInScreen(session: SessionViewModel, openBrowser: (String) -> Boo
         }
         if (session.allowsAnonymousSignIn) {
             TextButton(
-                onClick = session::signInAnonymously,
+                onClick = { session.signInAnonymously(welcome) },
                 enabled = !busy,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("sign_in_anonymous"),
             ) {
@@ -206,56 +241,33 @@ private fun SignInScreen(session: SessionViewModel, openBrowser: (String) -> Boo
 }
 
 @Composable
-fun SignedInScreen(session: SessionViewModel, userId: String, openCities: () -> Unit) {
+fun AccountDiagnostics(session: SessionViewModel, userId: String) {
     val live by session.liveAccount.collectAsStateWithLifecycle()
     val connection by session.connection.collectAsStateWithLifecycle()
-    val busy by session.busy.collectAsStateWithLifecycle()
-    FillingScroll("signed_in") {
-        Spacer(Modifier.weight(1f))
-        Text(
-            stringResource(R.string.signed_in_title),
-            fontFamily = FontFamily.Serif,
-            fontSize = 32.sp,
-            modifier = Modifier.semantics { heading() },
-        )
-        Spacer(Modifier.size(8.dp))
-        Text(
-            stringResource(R.string.signed_in_body),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.size(24.dp))
-        Card(
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-            shape = RoundedCornerShape(16.dp),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Detail(stringResource(R.string.account_label), userId, "account_id")
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-            Detail(stringResource(R.string.live_query_label), liveText(live.account), "live_query")
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-            Detail(stringResource(R.string.live_query_subscription_label), live.subscription.toString(), "live_query_subscription")
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-            Detail(
-                stringResource(R.string.connection_label),
-                stringResource(if (connection == WebSocketState.CONNECTED) R.string.connection_connected else R.string.connection_connecting),
-                "connection",
-            )
+    val client = (LocalContext.current.applicationContext as ShelvrApplication).client
+    val stamps by produceState("", userId) {
+        client.subscribe<List<CityStampRow>>("cityStamps:listCityStamps").collect { result ->
+            value = result.getOrNull()?.map { it.city }?.sorted()?.joinToString(",").orEmpty()
         }
-        ProSection(activityPro())
-        Spacer(Modifier.weight(1f))
-        Button(
-            onClick = openCities,
-            shape = RoundedCornerShape(12.dp),
-            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("open_cities"),
-        ) { Text(stringResource(R.string.city_cities), style = MaterialTheme.typography.titleMedium) }
-        Spacer(Modifier.padding(5.dp))
-        OutlinedButton(
-            onClick = session::signOut,
-            enabled = !busy,
-            shape = RoundedCornerShape(12.dp),
-            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("sign_out"),
-        ) { Text(stringResource(R.string.account_signOut), color = MaterialTheme.colorScheme.onBackground) }
+    }
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Detail(stringResource(R.string.account_label), userId, "account_id")
+        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+        Detail(stringResource(R.string.live_query_label), liveText(live.account), "live_query")
+        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+        Detail(stringResource(R.string.live_query_subscription_label), live.subscription.toString(), "live_query_subscription")
+        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+        Detail(
+            stringResource(R.string.connection_label),
+            stringResource(if (connection == WebSocketState.CONNECTED) R.string.connection_connected else R.string.connection_connecting),
+            "connection",
+        )
+        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+        Detail(stringResource(R.string.city_stamps_label), stamps, "city_stamps")
     }
 }
 
@@ -281,6 +293,9 @@ private fun liveText(live: LiveAccount): String = when (live) {
     is LiveAccount.Other -> stringResource(R.string.live_query_other_account)
     is LiveAccount.Error -> live.message
 }
+
+@Serializable
+private data class CityStampRow(val city: String)
 
 @Composable
 private fun Detail(label: String, value: String, tag: String) {

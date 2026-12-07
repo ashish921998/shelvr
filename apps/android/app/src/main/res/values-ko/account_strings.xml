@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="account_play_subscription_warning">Shelvr 계정을 삭제해도 Google Play 구독은 취소되지 않아요. 필요한 경우 Google Play 구독에서 Pro를 관리하거나 취소하세요.</string>
+</resources>

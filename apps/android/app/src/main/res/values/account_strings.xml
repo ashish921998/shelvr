@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="account_play_subscription_warning">Deleting your Shelvr account does not cancel a Google Play subscription. Manage or cancel Pro in your Google Play subscriptions if needed.</string>
+</resources>

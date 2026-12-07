@@ -185,9 +185,11 @@ adb logcat -c || true
 log "1. cold share before sign-in waits for sign-in"
 running && fail "app still running after pm clear"
 share_text "Look at this place $BASE/before-sign-in"
-wait_for sign_in_anonymous 90
+wait_for welcome_sign_in 90
 [[ $(queued) == 1 ]] || fail "expected one queued batch before sign-in, found $(queued)"
 shot 01-share-waits-for-sign-in
+tap welcome_sign_in
+wait_for sign_in_anonymous
 tap sign_in_anonymous
 wait_for tab_toggle 120
 show_library
