@@ -119,6 +119,7 @@ private val Backend.State.screen: String
 private fun SignedOut(session: SessionViewModel, shell: ShellViewModel, openBrowser: (String) -> Boolean) {
     val pending by shell.pending.collectAsStateWithLifecycle()
     var skipped by rememberSaveable { mutableStateOf<Int?>(null) }
+    var purpose by rememberSaveable { mutableStateOf<WelcomePurpose?>(null) }
     val waiting = pending?.takeIf { it.order != skipped }
     val signIn = { skipped = shell.pending.value?.order }
     val dismiss = { shell.dropLink() }
@@ -131,9 +132,9 @@ private fun SignedOut(session: SessionViewModel, shell: ShellViewModel, openBrow
             signIn()
         }
         else -> if (skipped != null && pending?.order == skipped) {
-            SignInScreen(session, openBrowser, null) { skipped = null }
+            SignInScreen(session, openBrowser, purpose) { skipped = null }
         } else {
-            SignedOutEntry(session, openBrowser)
+            SignedOutEntry(session, openBrowser, purpose) { purpose = it }
         }
     }
 }
@@ -175,16 +176,20 @@ private fun Offline(session: SessionViewModel) {
 }
 
 @Composable
-private fun SignedOutEntry(session: SessionViewModel, openBrowser: (String) -> Boolean) {
+private fun SignedOutEntry(
+    session: SessionViewModel,
+    openBrowser: (String) -> Boolean,
+    purpose: WelcomePurpose?,
+    choose: (WelcomePurpose?) -> Unit,
+) {
     val store = (LocalContext.current.applicationContext as ShelvrApplication).onboarding
-    var purpose by rememberSaveable { mutableStateOf<WelcomePurpose?>(null) }
     var finished by remember { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(Unit) { finished = store.io { flag(WelcomeHandoff.FINISHED_KEY) } }
     when {
         finished == null -> Starting()
         finished == true -> SignInScreen(session, openBrowser, null, null)
-        purpose != null -> SignInScreen(session, openBrowser, purpose) { purpose = null }
-        else -> OnboardingFlow(account = null, onSignIn = { purpose = it })
+        purpose != null -> SignInScreen(session, openBrowser, purpose) { choose(null) }
+        else -> OnboardingFlow(account = null, onSignIn = choose)
     }
 }
 
