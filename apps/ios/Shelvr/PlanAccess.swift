@@ -59,6 +59,7 @@ struct ProActionGateView: View {
   let placement: String
   @Environment(\.copy) private var copy
   @Environment(\.dismiss) private var dismiss
+  @Environment(PlanAccess.self) private var access
   @State private var billing: BillingDestination?
   @State private var offered = false
   @State private var purchased = false
@@ -66,7 +67,7 @@ struct ProActionGateView: View {
   var body: some View {
     ProgressView(purchased ? copy("pro.checking") : "")
       .frame(maxWidth: .infinity, maxHeight: .infinity)
-      .sheet(item: $billing, onDismiss: { if !purchased { dismiss() } }) { destination in
+      .sheet(item: $billing, onDismiss: { if !purchased && !access.pro { dismiss() } }) { destination in
         BillingSheet(destination: destination, placement: placement, confirmed: { purchased = true; billing = nil })
       }
       .task {
