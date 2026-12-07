@@ -9,8 +9,8 @@ struct CalendarView: View {
   @Environment(\.locale) private var locale
   @State private var today = PlanDay.today()
   @State private var day = PlanDay.today()
-  @State private var trips: [CalendarTrip] = []
-  @State private var plans: [SavedDatePlan] = []
+  @State private var trips: [CalendarTrip]?
+  @State private var plans: [SavedDatePlan]?
   @State private var cities: [LibraryCity] = []
   @State private var saved: [MapPlace]?
   @State private var visits: [MapVisit]?
@@ -39,14 +39,14 @@ struct CalendarView: View {
       today = PlanDay.today()
     }
     .task(id: [week.first?.key, String(attempt)]) {
-      guard let range = PlanCalendar.tripRange(for: week) else { return }
+      guard let range = PlanCalendar.tripRange(for: week) else { trips = []; return }
       tripsFailed = false
       do {
         for try await next in backend.calendarTrips(from: range.from, to: range.to) { trips = next }
       } catch { if !Task.isCancelled { tripsFailed = true } }
     }
     .task(id: [week.first?.key, String(attempt)]) {
-      guard let first = week.first, let last = week.last else { return }
+      guard let first = week.first, let last = week.last else { plans = []; return }
       plansFailed = false
       do {
         for try await next in backend.savedDatePlans(from: first, to: last) { plans = next }
@@ -111,7 +111,7 @@ struct CalendarView: View {
 
   private func dayCell(_ key: PlanDay) -> some View {
     let selected = key == day
-    let agenda = PlanCalendar.agenda(for: key, trips: trips, plans: plans)
+    let agenda = PlanCalendar.agenda(for: key, trips: trips ?? [], plans: plans ?? [])
     let city = agenda.trips.first.flatMap { trip in cities.first { $0.city == trip.trip.city } }
     let hasPlan = !agenda.isEmpty
     return VStack(spacing: 6) {
@@ -133,7 +133,7 @@ struct CalendarView: View {
   }
 
   private var dayCard: some View {
-    let agenda = PlanCalendar.agenda(for: day, trips: trips, plans: plans)
+    let agenda = PlanCalendar.agenda(for: day, trips: trips ?? [], plans: plans ?? [])
     return VStack(alignment: .leading, spacing: 10) {
       HStack {
         Button { withAnimation(.snappy) { move(-1) } } label: { chevron("chevron.left") }
@@ -188,6 +188,8 @@ struct CalendarView: View {
         Button(copy("common.retry")) { attempt += 1 }
           .font(.subheadline.weight(.semibold))
           .frame(maxWidth: .infinity).padding(.vertical, 28)
+      } else if trips == nil || plans == nil {
+        ProgressView().frame(maxWidth: .infinity).padding(.vertical, 20)
       } else if agenda.isEmpty {
         Text(copy("calendar.emptyDay"))
           .font(.subheadline).foregroundStyle(palette.muted)
