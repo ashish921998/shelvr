@@ -21,8 +21,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -64,6 +67,7 @@ fun LibraryHomeScreen(
     library: LibraryViewModel,
     open: (LibraryRoute) -> Unit,
     actions: @Composable RowScope.() -> Unit = {},
+    openLink: (String) -> Unit = {},
     header: @Composable () -> Unit = {},
 ) {
     val feed by library.feed.collectAsStateWithLifecycle()
@@ -91,7 +95,7 @@ fun LibraryHomeScreen(
             item(key = "header", contentType = "header") { header() }
             item(key = "search", contentType = "search") { SearchField(query, library::setQuery) }
             if (term.isEmpty()) {
-                homeSections(library, feed, unplaced, open)
+                homeSections(library, feed, unplaced, open, openLink)
             } else {
                 searchResults(term, search, library::retrySearch, open)
             }
@@ -133,7 +137,13 @@ private fun SearchField(query: String, onChange: (String) -> Unit) {
     )
 }
 
-private fun LazyListScope.homeSections(library: LibraryViewModel, feed: LibraryFeed, unplaced: String?, open: (LibraryRoute) -> Unit) {
+private fun LazyListScope.homeSections(
+    library: LibraryViewModel,
+    feed: LibraryFeed,
+    unplaced: String?,
+    open: (LibraryRoute) -> Unit,
+    openLink: (String) -> Unit,
+) {
     val rows = feed.rows
     if (unplaced != null && rows.any { it.id == unplaced && it.needsReview }) {
         item(key = "unplaced", contentType = "toast") { UnplacedToast({ open(LibraryRoute.Item(unplaced)) }, library::dismissUnplaced) }
@@ -142,6 +152,13 @@ private fun LazyListScope.homeSections(library: LibraryViewModel, feed: LibraryF
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Shortcut(stringResource(R.string.homePlaces_allSaves), ShelvrIcons.Bookmark, "library_all_saves", Modifier.weight(1f)) { open(LibraryRoute.Saves) }
             Shortcut(stringResource(R.string.homePlaces_cities), ShelvrIcons.City, "library_cities", Modifier.weight(1f)) { open(LibraryRoute.Cities) }
+        }
+    }
+    item(key = "social", contentType = "shortcuts") {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Shortcut(stringResource(R.string.navigation_trips), Icons.Filled.DateRange, "library_trips", Modifier.weight(1f)) { openLink("/trips") }
+            Shortcut(stringResource(R.string.homePlaces_collections), Icons.Filled.Person, "library_collections", Modifier.weight(1f)) { openLink("/collections") }
+            Shortcut(stringResource(R.string.passport_title), Icons.Filled.Star, "library_passport", Modifier.weight(1f)) { openLink("/passport") }
         }
     }
     if (rows.any { it.needsReview } || feed.hasMore) {
