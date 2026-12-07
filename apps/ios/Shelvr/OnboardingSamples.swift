@@ -111,7 +111,7 @@ struct OnboardingSampleMap: View {
           ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
         }
       }
-      .task(id: "\(key)-\(Int(geometry.size.width))-\(scheme == .dark)") {
+      .task(id: "\(key)-\(Int(geometry.size.width))x\(Int(geometry.size.height))-\(scheme == .dark)") {
         let loaded = await SampleMapPictures.picture(places, key: key, size: geometry.size,
           top: Self.top(badge: badge != nil), dark: scheme == .dark)
         guard !Task.isCancelled else { return }
