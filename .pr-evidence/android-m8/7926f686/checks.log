@@ -1,0 +1,33 @@
+[15:36:48] 1. a fresh install opens the welcome walk-through
+[15:36:55] screenshot 01-opener.png
+[15:37:06] screenshot 02-saved-count.png
+[15:37:22] screenshot 03-goal.png
+[15:37:40] screenshot 04-been.png
+[15:37:56] screenshot 05-chart.png
+[15:38:07] screenshot 06-city.png
+[15:38:17] screenshot 07-city-echo.png
+[15:38:28] screenshot 08-share.png
+[15:38:39] screenshot 09-share-guide.png
+[15:39:10] screenshot 10-first-save.png
+[15:39:21] screenshot 11-spots.png
+[15:39:32] screenshot 12-carousel.png
+[15:40:01] screenshot 13-notifications.png
+[15:40:01] 2. the last answer asks for an account, and Back returns to the questions
+[15:40:12] screenshot 14-sign-in-after-questions.png
+[15:40:22] screenshot 15-back-to-questions.png
+[15:40:32] 3. signing in finishes onboarding with the answers
+[15:40:44] screenshot 17-map-after-onboarding.png
+[15:40:44] the practice reel reaches the new account
+[15:40:56] screenshot 17b-practice-reel-saved.png
+[15:41:26] signed in as kn78s62mjqwsqzg3bvsyeh22k58kmvv7
+[15:41:26] the city picked during onboarding is stamped on the account
+[15:41:30] screenshot 18-profile.png
+[15:41:31] 4. sign-out returns to sign-in, not the welcome walk-through
+[15:41:45] screenshot 19-signed-out.png
+[15:41:52] still signed out after process death
+[15:41:52] 5. a new account sees onboarding, and deletion signs it out
+[15:44:16] screenshot 21-settings.png
+[15:44:27] screenshot 22-delete-confirm.png
+[15:44:37] screenshot 23-deleted.png
+[15:44:37] deleting kn77bwphwgdbvzm1b9fkjjr5zx8kmad7 signed it out
+[15:44:37] PASS
