@@ -240,6 +240,7 @@ type MessageParams = {
   "share.savedFragment": undefined;
   "share.retryHelp": undefined;
   "share.itemFailure": undefined;
+  "share.notQueued": undefined;
   "share.continueSaved": undefined;
   "share.finishFailed": undefined;
   "share.success": undefined;

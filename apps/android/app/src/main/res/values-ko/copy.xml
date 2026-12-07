@@ -244,6 +244,7 @@
     <string name="share_savedFragment" formatted="false">저장됨</string>
     <string name="share_retryHelp" formatted="false">다시 시도하거나 저장된 항목만 유지할 수 있어요.</string>
     <string name="share_itemFailure" formatted="false">이 항목을 저장하지 못했어요</string>
+    <string name="share_notQueued" formatted="false">공유한 항목을 보관하지 못했어요. 다시 공유해 주세요.</string>
     <string name="share_continueSaved" formatted="false">저장된 항목으로 계속</string>
     <string name="share_finishFailed" formatted="false">저장했지만 완료하지 못했어요</string>
     <string name="share_success" formatted="false">Shelvr에 저장됨</string>

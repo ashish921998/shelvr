@@ -37,7 +37,7 @@ object ShareInboxStore {
         if (!share.isShare || !share.withinBounds) return
         val app = context.applicationContext
         work.launch {
-            val refusal = runCatching { queue(app, share) }.getOrElse { R.string.share_not_queued to Toast.LENGTH_LONG } ?: return@launch
+            val refusal = runCatching { queue(app, share) }.getOrElse { R.string.share_notQueued to Toast.LENGTH_LONG } ?: return@launch
             withContext(Dispatchers.Main) { Toast.makeText(app, refusal.first, refusal.second).show() }
         }
     }
@@ -47,7 +47,7 @@ object ShareInboxStore {
         if (payloads.isEmpty()) return R.string.share_empty to Toast.LENGTH_SHORT
         val inbox = inbox(context)
         val published = runCatching { inbox.queue(payloads, inbox.activeOwner) }
-        if (published.isFailure) return R.string.share_not_queued to Toast.LENGTH_LONG
+        if (published.isFailure) return R.string.share_notQueued to Toast.LENGTH_LONG
         wake()
         return null
     }

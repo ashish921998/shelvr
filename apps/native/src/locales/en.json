@@ -242,6 +242,7 @@
   "share.savedFragment": "Saved",
   "share.retryHelp": "You can retry, or keep what saved.",
   "share.itemFailure": "Could not save this item",
+  "share.notQueued": "Couldn’t keep this share. Share it again.",
   "share.continueSaved": "Continue with saved",
   "share.finishFailed": "Saved, but couldn’t finish",
   "share.success": "Saved to Shelvr",
