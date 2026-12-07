@@ -245,6 +245,8 @@
   "share.continueSaved": "保存済みの項目で続ける",
   "share.finishFailed": "保存しましたが、完了できませんでした",
   "share.success": "Shelvrに保存しました",
+  "share.queued": "追加しました。Shelvrを開くと保存が完了します。",
+  "share.queuedSignIn": "追加しました。Shelvrを開いてサインインすると、保存が完了します。",
   "account.signingIn": "サインイン中",
   "account.signInTitle": "サインインすると、保存したものをどのデバイスでも安全に保てます",
   "account.signInNotFinished": "サインインが完了しませんでした。もう一度お試しください。",

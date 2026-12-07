@@ -247,6 +247,8 @@
   "share.continueSaved": "Continuar com o que foi salvo",
   "share.finishFailed": "Salvo, mas não concluído",
   "share.success": "Salvo no Shelvr",
+  "share.queued": "Adicionado. Abra o Shelvr para concluir o salvamento.",
+  "share.queuedSignIn": "Adicionado. Abra o Shelvr e entre para concluir o salvamento.",
   "account.signingIn": "Entrando",
   "account.signInTitle": "Entre para manter seus itens salvos seguros em todos os seus dispositivos",
   "account.signInNotFinished": "O login não foi concluído. Tente novamente.",

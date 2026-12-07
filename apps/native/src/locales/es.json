@@ -247,6 +247,8 @@
   "share.continueSaved": "Continuar con lo guardado",
   "share.finishFailed": "Guardado, pero sin terminar",
   "share.success": "Guardado en Shelvr",
+  "share.queued": "Añadido. Abre Shelvr para terminar de guardarlo.",
+  "share.queuedSignIn": "Añadido. Abre Shelvr e inicia sesión para terminar de guardarlo.",
   "account.signingIn": "Iniciando sesión",
   "account.signInTitle": "Inicia sesión para tener tus guardados a salvo en todos tus dispositivos",
   "account.signInNotFinished": "El inicio de sesión no ha terminado. Reintenta.",
