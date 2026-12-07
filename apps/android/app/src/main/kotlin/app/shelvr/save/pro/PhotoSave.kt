@@ -118,6 +118,8 @@ class ConvexPhotoSaveBackend(private val client: ConvexClientWithAuth<String>) :
     override suspend fun upload(url: String, contentType: String, bytes: ByteArray): UploadResponse = withContext(Dispatchers.IO) {
         val connection = URL(url).openConnection() as HttpURLConnection
         try {
+            connection.connectTimeout = 30_000
+            connection.readTimeout = 60_000
             connection.requestMethod = "POST"
             connection.doOutput = true
             connection.setRequestProperty("Content-Type", contentType)
