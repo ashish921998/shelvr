@@ -284,6 +284,7 @@ struct OnboardingForm: View {
       }
     case .ahaShare:
       title("aha.shareTitle")
+      SaveSourceIcons()
       if let reel {
         PracticeReel(url: reel.url.appending(path: "embed/")).frame(height: 280)
         Link(destination: reel.url) { Label(copy("aha.reelBy", ["handle": reel.creator]), systemImage: "play.rectangle") }
@@ -313,7 +314,8 @@ struct OnboardingForm: View {
             }.frame(maxWidth: .infinity, alignment: .leading).padding(8)
           }.tag(index)
         }
-      }.tabViewStyle(.page).frame(height: type.isAccessibilitySize ? 550 : 410)
+      }.tabViewStyle(.page(indexDisplayMode: .never)).frame(height: type.isAccessibilitySize ? 550 : 400)
+      PageDots(count: 3, page: carousel, palette: palette).frame(maxWidth: .infinity)
     case .notifications:
       title("onboardingNotify.title")
       Text(copy("onboardingNotify.sub")).foregroundStyle(palette.muted)
@@ -333,17 +335,33 @@ struct OnboardingForm: View {
       Label(copy("map.searchPlaceholder"), systemImage: "magnifyingglass").foregroundStyle(palette.muted)
       sampleMap(reel)
     } else {
-      VStack(alignment: .leading, spacing: 14) {
-        Text(copy(kind == "together" ? reel.cityKey : trip ? "homePlaces.planTrip" : "homePlaces.planDate"))
-          .font(.title2.bold())
-        if kind == "together" { Label(copy("sharedLists.invite"), systemImage: "person.2") }
-        ForEach(Array(reel.places.prefix(kind == "eat" ? 2 : reel.places.count).enumerated()), id: \.offset) { _, place in
-          Label(place.name, systemImage: "mappin.circle.fill").font(.subheadline)
+      let stops = Array(reel.places.prefix(kind == "eat" ? 2 : reel.places.count).enumerated())
+      VStack(alignment: .leading, spacing: 0) {
+        HStack {
+          Text(copy(kind == "together" ? reel.cityKey : trip ? "homePlaces.planTrip" : "homePlaces.planDate"))
+            .font(.title3.bold())
+          Spacer()
+          if kind == "together" {
+            Label(copy("sharedLists.invite"), systemImage: "person.badge.plus").font(.footnote.bold())
+              .padding(.horizontal, 12).frame(minHeight: 32).background(palette.well, in: Capsule())
+          }
+        }.padding(.bottom, 6)
+        ForEach(stops, id: \.offset) { index, place in
+          HStack(spacing: 12) {
+            Text(String(index + 1)).font(.caption.bold()).foregroundStyle(.black)
+              .frame(width: 24, height: 24).background(Color("AccentColor"), in: Circle())
+            Text(place.name).font(.body.weight(.medium)).lineLimit(1)
+          }.padding(.vertical, 11)
+          if index < stops.count - 1 { Divider().overlay(palette.border).padding(.leading, 36) }
         }
-        if kind == "eat" { Label(copy(progress.goals.contains("date") ? "datePlan.send" : "common.share"), systemImage: "square.and.arrow.up") }
+        if kind == "eat" {
+          Label(copy(progress.goals.contains("date") ? "datePlan.send" : "common.share"), systemImage: "square.and.arrow.up")
+            .font(.subheadline.bold()).foregroundStyle(palette.onInk)
+            .frame(maxWidth: .infinity, minHeight: 44).background(palette.ink, in: Capsule()).padding(.top, 10)
+        }
       }.frame(maxWidth: .infinity, alignment: .leading).padding(18)
-        .background(palette.surface, in: .rect(cornerRadius: 20))
-        .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(palette.border) }
+        .background(palette.surface, in: .rect(cornerRadius: 24))
+        .overlay { RoundedRectangle(cornerRadius: 24).strokeBorder(palette.border) }
     }
   }
 
