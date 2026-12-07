@@ -451,7 +451,7 @@ private fun MapFooter(state: MapUiState, filters: MapFilters, onFilters: () -> U
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.surface,
                     shadowElevation = 2.dp,
-                    modifier = Modifier.size(44.dp).semantics { stateDescription = count.toString() }.testTag("map_filters"),
+                    modifier = Modifier.size(44.dp).semantics { if (count > 0) stateDescription = count.toString() }.testTag("map_filters"),
                 ) {
                     Box(contentAlignment = Alignment.Center) { Icon(FilterIcon, contentDescription = label) }
                 }
@@ -464,7 +464,10 @@ private fun MapFooter(state: MapUiState, filters: MapFilters, onFilters: () -> U
 @Composable
 private fun FilterSheet(scene: MapScene, filters: MapFilters, apply: (MapFilters) -> Unit, onDismiss: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).navigationBarsPadding().verticalScroll(rememberScrollState())) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp).navigationBarsPadding().verticalScroll(rememberScrollState())
+                .semantics { testTagsAsResourceId = true }.testTag("map_filter_sheet"),
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     stringResource(R.string.map_filters),

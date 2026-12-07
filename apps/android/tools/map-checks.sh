@@ -179,13 +179,13 @@ launch() { adb shell am start -W -n "$PKG/$ACTIVITY" >/dev/null; }
 
 close_sheet() {
   local sheet i
-  sheet=$(first_of map_place_sheet map_cluster_sheet)
+  sheet=$(first_of map_place_sheet map_cluster_sheet map_filter_sheet)
   [[ -n $sheet ]] || return 0
   log "closing $sheet with Back"
   adb shell input keyevent KEYCODE_BACK
   for ((i = 0; i < 10; i += 2)); do
     sleep 2
-    if [[ -z $(first_of map_place_sheet map_cluster_sheet) ]]; then return 0; fi
+    if [[ -z $(first_of map_place_sheet map_cluster_sheet map_filter_sheet) ]]; then return 0; fi
   done
   fail "$sheet" "Back left $sheet open"
 }
@@ -276,17 +276,21 @@ close_sheet
 [[ -z $(first_of map_retry) ]] || fail map-retry "a map feed failed after zooming in"
 shot 14-map-zoomed
 
-log "6. a category chip, when one shows"
-chip=$(first_of map_kind_coffee map_kind_food map_kind_drinks map_kind_dessert map_kind_activities map_kind_shopping map_kind_date_night map_kind_stay)
-if [[ -n $chip ]]; then
+log "6. a category in the filter sheet, when the Filters button shows"
+if has map_filters; then
+  tap map_filters
+  wait_for map_filter_sheet "" 10
+  chip=$(first_of map_kind_coffee map_kind_food map_kind_drinks map_kind_dessert map_kind_activities map_kind_shopping map_kind_date_night map_kind_stay)
+  [[ -n $chip ]] || fail map_filter_sheet "the filter sheet lists no category"
   log "filtering by $chip"
   tap "$chip"
   sleep 3
   shot 15-map-filtered
   tap "$chip"
   sleep 2
+  close_sheet
 else
-  log "no category chip in this area"
+  log "no Filters button in this area"
 fi
 
 log "7. the Map tab survives process death"
