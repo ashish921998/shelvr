@@ -61,7 +61,7 @@ print(next((want for want in sys.argv[1:] if want in ids), ""))
 count() { { ui | grep -o "resource-id=\"$1\"" || true; } | wc -l | tr -d " "; }
 
 LIST_ON_SCREEN=0
-redact() { sed -E 's#(list-invite/|/l/)[^"&<> ]+#\1<invite token>#g'; }
+redact() { sed -E 's#(list-invite/|/l/)[^"&<> ]+#\1REDACTED#g'; }
 
 text() { find_node "$1" text; }
 

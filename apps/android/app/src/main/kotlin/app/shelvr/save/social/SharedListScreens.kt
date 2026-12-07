@@ -47,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
@@ -306,6 +307,8 @@ fun SharedListScreen(id: String, joined: Boolean, open: (String) -> Unit, back: 
     ProGateHost(gate, activityPro())
 }
 
+private val HEADLINE = 40.dp
+
 class Removal(val title: String, val message: String, val confirm: String, val apply: suspend () -> Unit)
 
 @Composable
@@ -327,11 +330,12 @@ private fun ListBody(
     val you = stringResource(R.string.sharedLists_you)
     val someone = stringResource(R.string.sharedLists_someone)
     val listState = rememberLazyListState()
-    LaunchedEffect(listState) {
+    val headline = with(LocalDensity.current) { HEADLINE.roundToPx() }
+    LaunchedEffect(listState, headline) {
         snapshotFlow {
             val layout = listState.layoutInfo
             val end = layout.viewportEndOffset - layout.afterContentPadding
-            layout.visibleItemsInfo.filter { mostlyShown(it.offset, it.size, end) }.mapNotNull { (it.key as? String)?.removePrefix("place-") }
+            layout.visibleItemsInfo.filter { headlineShown(it.offset, it.size, headline, end) }.mapNotNull { (it.key as? String)?.removePrefix("place-") }
         }.collect { it.forEach(shown) }
     }
     LazyColumn(Modifier.fillMaxSize().testTag("shared_list"), state = listState, contentPadding = padding) {
