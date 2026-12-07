@@ -75,8 +75,9 @@ struct LibraryItemView: View {
         }
         else { Color.clear.frame(height: 48) }
         VStack(spacing: 8) {
-          Text(save.name(copy: copy))
+          Text(save.heading(copy: copy))
             .font(.title.bold()).multilineTextAlignment(.center)
+            .accessibilityLabel(save.name(copy: copy))
             .accessibilityAddTraits(.isHeader)
           MetaLine(parts: metaParts(save, pins: pins))
         }
