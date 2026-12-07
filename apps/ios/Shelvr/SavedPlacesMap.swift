@@ -418,7 +418,7 @@ struct SavedPlacesMap: View {
       }
       .overlay(alignment: .topTrailing) {
         if count > 0 {
-          Text(count.formatted()).font(.caption2.bold()).foregroundStyle(.white)
+          Text(count.formatted()).font(.caption2.bold()).foregroundStyle(.black)
             .padding(.horizontal, 5).frame(minWidth: 18, minHeight: 18)
             .background(Color("AccentColor"), in: Capsule())
             .allowsHitTesting(false).accessibilityHidden(true)
