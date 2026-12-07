@@ -306,6 +306,11 @@ fun SharedListScreen(id: String, joined: Boolean, open: (String) -> Unit, back: 
     ProGateHost(gate, activityPro())
 }
 
+internal fun mostlyShown(offset: Int, size: Int, end: Int): Boolean {
+    val visible = minOf(offset + size, end) - maxOf(offset, 0)
+    return if (size <= end) visible >= size else visible * 2 >= end
+}
+
 class Removal(val title: String, val message: String, val confirm: String, val apply: suspend () -> Unit)
 
 @Composable
@@ -331,7 +336,7 @@ private fun ListBody(
         snapshotFlow {
             val layout = listState.layoutInfo
             val end = layout.viewportEndOffset - layout.afterContentPadding
-            layout.visibleItemsInfo.filter { it.offset < end && it.offset + it.size > 0 }.mapNotNull { (it.key as? String)?.removePrefix("place-") }
+            layout.visibleItemsInfo.filter { mostlyShown(it.offset, it.size, end) }.mapNotNull { (it.key as? String)?.removePrefix("place-") }
         }.collect { it.forEach(shown) }
     }
     LazyColumn(Modifier.fillMaxSize().testTag("shared_list"), state = listState, contentPadding = padding) {

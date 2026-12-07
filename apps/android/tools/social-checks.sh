@@ -60,8 +60,8 @@ print(next((want for want in sys.argv[1:] if want in ids), ""))
 
 count() { { ui | grep -o "resource-id=\"$1\"" || true; } | wc -l | tr -d " "; }
 
-TOKEN=""
-redact() { if [[ -n $TOKEN ]]; then sed "s#$TOKEN#<invite token>#g"; else cat; fi; }
+LIST_ON_SCREEN=0
+redact() { sed -E 's#(list-invite/|/l/)[^"&<> ]+#\1<invite token>#g'; }
 
 text() { find_node "$1" text; }
 
@@ -89,7 +89,7 @@ shot() { adb exec-out screencap -p >"$OUT/$1.png"; log "screenshot $1.png"; }
 fail() {
   {
     log "FAIL: $2"
-    if [[ -z $TOKEN ]]; then shot "failure-$1"; else log "no failure screenshot: a list on screen may show the invite link"; fi
+    if [[ $LIST_ON_SCREEN == 0 ]]; then shot "failure-$1"; else log "no failure screenshot: a list on screen may show the invite link"; fi
     ui | redact >"$OUT/failure-$1.xml"
     adb logcat -d | redact >"$OUT/logcat.txt" || true
     describe "$OUT/failure-$1.xml" | redact
@@ -218,12 +218,12 @@ wait_for list_name "" 60
 type_into list_name "Austin weekend"
 type_into list_cities "Austin"
 shot 22-new-list
+LIST_ON_SCREEN=1
 tap list_create
 name_if_asked Ana list_invite_link
 wait_for list_invite_link "" 60
 INVITE=$(text list_invite_link)
 [[ $INVITE == shelvr-preview://list-invite/?* ]] || fail invite "the list shows no preview invite link"
-TOKEN=${INVITE#shelvr-preview://list-invite/}
 log "read the invite link; its token stays out of the logs and screenshots"
 sleep 2
 
