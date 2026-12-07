@@ -221,6 +221,7 @@ private fun OnboardingForm(
                         NotificationPermission.markAsked(context)
                         notificationRequest.launch(Manifest.permission.POST_NOTIFICATIONS)
                     } else {
+                        if (skip) NotificationPermission.markAsked(context)
                         val granted = !skip && NotificationPermission.granted(context)
                         Analytics.capture("onboarding_notifications", mapOf("action" to if (skip) "skip" else "allow", "granted" to granted))
                         checkAccess(skip)

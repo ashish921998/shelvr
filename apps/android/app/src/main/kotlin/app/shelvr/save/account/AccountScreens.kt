@@ -153,7 +153,7 @@ private fun SettingsScreen(session: SessionViewModel, openUrl: (String) -> Unit)
     val deleteFailed by session.deleteFailed.collectAsStateWithLifecycle()
     var confirming by rememberSaveable { mutableStateOf(false) }
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
-    val permitted = remember(lifecycle) { NotificationPermission.granted(context) }
+    val permitted = remember(lifecycle) { NotificationPermission.enabled(context) }
     Page("settings") {
         ReminderToggles(activityPro(), permitted)
         if (!permitted) {
@@ -191,7 +191,7 @@ private fun SettingsScreen(session: SessionViewModel, openUrl: (String) -> Unit)
                         R.string.account_deleteItems,
                         R.string.account_deleteSpaces,
                         R.string.account_deleteUploads,
-                        R.string.account_subscriptionWarning,
+                        R.string.account_play_subscription_warning,
                     ).map { stringResource(it) }.joinToString("\n"),
                 )
             },

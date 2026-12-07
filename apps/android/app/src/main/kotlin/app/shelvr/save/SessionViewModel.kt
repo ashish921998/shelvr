@@ -121,12 +121,13 @@ class SessionViewModel(application: Application, private val saved: SavedStateHa
 
     fun signOut() {
         if (_signingOut.value) return
+        val origin = backend.currentSession
         _signingOut.value = true
         _signOutFailed.value = false
         viewModelScope.launch {
             try {
                 deletion.wait()
-                backend.signOut()
+                if (backend.currentSession == origin) backend.signOut()
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {

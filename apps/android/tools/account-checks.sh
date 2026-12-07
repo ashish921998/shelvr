@@ -187,6 +187,19 @@ log "3. signing in finishes onboarding with the answers"
 tap sign_in_anonymous
 enter_app 16
 shot 17-map-after-onboarding
+
+log "the practice reel and the chosen city's stamp reach the new account"
+tap tab_toggle
+wait_for recent_save 120
+shot 17b-practice-reel-saved
+deadline=$((SECONDS + 60))
+until ! adb shell run-as "$PKG" cat shared_prefs/onboarding.xml 2>/dev/null | grep -q 'onboarding.pending.'; do
+  ((SECONDS < deadline)) || fail "the city stamp and practice reel were never claimed" failure-replay
+  sleep 2
+done
+log "the stamp claim and the practice reel both finished"
+tap tab_toggle
+wait_for map_tab 30
 FIRST=$(account)
 [[ -n $FIRST ]] || fail "no account id on Profile" failure-first-account
 log "signed in as $FIRST"
