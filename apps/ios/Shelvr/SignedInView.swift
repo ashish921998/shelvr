@@ -30,7 +30,7 @@ struct SignedInView: View {
             .toolbar(.hidden, for: .tabBar)
         }
         Tab(value: HomeTab.explore) {
-          tabRoot(.explore, palette: palette) { ExploreView() }
+          tabRoot(.explore, palette: palette) { ExploreView(savedLink: $savedLink) }
         }
         Tab(value: HomeTab.search) {
           tabRoot(.search, palette: palette) {

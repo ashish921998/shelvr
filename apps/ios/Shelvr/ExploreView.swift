@@ -2,6 +2,7 @@ import ShelvrKit
 import SwiftUI
 
 struct ExploreView: View {
+  @Binding var savedLink: AppLink?
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
   @Environment(\.palette) private var palette
@@ -9,6 +10,7 @@ struct ExploreView: View {
   @State private var failed = false
   @State private var attempt = 0
   @State private var unplacedID: String?
+  @State private var onScreen = false
   @State private var cities: [LibraryCity] = []
   @State private var citiesFailed = false
   @State private var citiesAttempt = 0
@@ -79,8 +81,12 @@ struct ExploreView: View {
       let reading = Set(previous.filter { $0.status == "processing" }.map(\.id))
       if let finished = current.first(where: { $0.needsReview && reading.contains($0.id) }) {
         unplacedID = finished.id
+        if onScreen { savedLink = nil }
       }
     }
+    .onChange(of: savedLink) { _, link in if link != nil { unplacedID = nil } }
+    .onAppear { onScreen = true }
+    .onDisappear { onScreen = false }
     .task(id: unplacedID) {
       guard unplacedID != nil else { return }
       try? await Task.sleep(for: .seconds(8))
@@ -134,7 +140,7 @@ struct ExploreView: View {
   }
 
   @ViewBuilder private var unplacedToast: some View {
-    if let id = unplacedID, rows.contains(where: { $0.id == id && $0.needsReview }) {
+    if savedLink == nil, let id = unplacedID, rows.contains(where: { $0.id == id && $0.needsReview }) {
       HStack {
         NavigationLink(value: AppLink.item(id, from: "home")) {
           Label(copy("homePlaces.toastNoPlace"), systemImage: "mappin.slash")
