@@ -106,7 +106,7 @@ struct CalendarView: View {
     .contentShape(Rectangle())
     .gesture(DragGesture(minimumDistance: 24).onEnded { drag in
       guard abs(drag.translation.width) > abs(drag.translation.height) else { return }
-      withAnimation(.snappy) { move(drag.translation.width < 0 ? 7 : -7) }
+      move(drag.translation.width < 0 ? 7 : -7)
     })
     .sensoryFeedback(.selection, trigger: day)
   }
@@ -138,7 +138,7 @@ struct CalendarView: View {
     let agenda = PlanCalendar.agenda(for: day, trips: trips ?? [], plans: plans ?? [])
     return VStack(alignment: .leading, spacing: 10) {
       HStack {
-        Button { withAnimation(.snappy) { move(-1) } } label: { chevron("chevron.left") }
+        Button { move(-1) } label: { chevron("chevron.left") }
           .accessibilityHidden(true)
         Spacer(minLength: 4)
         Text(format(day, .dateTime.weekday(.wide).month(.wide).day()))
@@ -152,7 +152,7 @@ struct CalendarView: View {
             }
           }
         Spacer(minLength: 4)
-        Button { withAnimation(.snappy) { move(1) } } label: { chevron("chevron.right") }
+        Button { move(1) } label: { chevron("chevron.right") }
           .accessibilityHidden(true)
       }
       if day >= today {
