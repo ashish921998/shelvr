@@ -114,12 +114,14 @@ class ShareInbox(val directory: File, private val now: () -> Long = System::curr
         owner: String,
         send: suspend (InboxPayload) -> Unit,
         batchFinished: () -> Unit = {},
+        listed: (Set<String>) -> Unit = {},
     ): FailedShare? {
         if (activeOwner != owner) throw ShareInboxException.OwnerChanged()
         var firstFailure: FailedShare? = null
-        val listed = owned(owner)
-        val names = listed.mapTo(mutableSetOf()) { it.name }
-        for (batch in listed) {
+        val batches = owned(owner)
+        val names = batches.mapTo(mutableSetOf()) { it.name }
+        listed(names)
+        for (batch in batches) {
             for (file in manifests(batch)) {
                 checkOwner(owner, batch)
                 val share = PendingShare(file, this, owner)

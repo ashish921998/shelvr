@@ -141,18 +141,18 @@ class SavingViewModel(application: Application, private val saved: SavedStateHan
     }
 
     private suspend fun drainOnce(owner: String): ShareInboxProcessor.Failure? {
-        var listed = emptySet<String>()
+        var listing = emptySet<String>()
         return try {
             withContext(Dispatchers.IO) {
-                listed = runCatching { inbox.batchNames(owner) }.getOrDefault(emptySet())
-                processor.drain(owner) { if (it is ShareInboxProcessor.Event.Saved) _savedShares.tryEmit(it.count) }
+                listing = runCatching { inbox.batchNames(owner) }.getOrDefault(emptySet())
+                processor.drain(owner, listed = { listing = it }) { if (it is ShareInboxProcessor.Event.Saved) _savedShares.tryEmit(it.count) }
             }
         } catch (error: CancellationException) {
             throw error
         } catch (_: ShareInboxException.OwnerChanged) {
             null
         } catch (_: Exception) {
-            if (signedInUser == owner) ShareInboxProcessor.Failure(listed = listed) else null
+            if (signedInUser == owner) ShareInboxProcessor.Failure(listed = listing) else null
         }
     }
 

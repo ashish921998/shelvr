@@ -161,6 +161,16 @@ class ShareInboxTest {
         assertFalse(inbox.hasUnlisted("first", failure.listed))
     }
 
+    @Test fun aDrainThatThrowsHasAlreadyReportedItsListing() = runTest {
+        inbox.queue(listOf(link("https://example.com/first")), "first")
+        var reported = emptySet<String>()
+        assertThrows<ShareInboxException.OwnerChanged> {
+            inbox.drain("first", send = { throw ShareInboxException.OwnerChanged() }, listed = { reported = it })
+        }
+        assertEquals(inbox.batchNames("first"), reported)
+        assertEquals(1, reported.size)
+    }
+
     @Test fun aCorruptManifestCanStillBeDiscardedByItsOwner() = runTest {
         val stage = inbox.stage("first")
         inbox.publish(listOf(link("https://example.com")), stage)
