@@ -258,7 +258,7 @@ struct LibraryItemView: View {
 }
 
 private func unbrokenAtApostrophes(_ title: String) -> String {
-  title.replacing(/['’]/) { "\u{2060}\($0.output)\u{2060}" }
+  title.replacing(/(\w)(['’])(?=\w)/) { "\($0.1)\u{2060}\($0.2)\u{2060}" }
 }
 
 private struct PlaceRow: View {
