@@ -326,10 +326,11 @@ the same service account opens another, so the two release paths must not reach 
 `--auto-submit`), unless that run is cancelled or times out mid-submission; then check
 expo.dev (Submissions) before dispatching this one.
 
-A run that joins the group can replace a Deploy still waiting in it. So the commit, input and
-secret checks run first in their own job, outside the group, and the build job deploys the
-backend before anything else that can fail. Once this build replaces Expo on Android, run
-`release.yml` with `platform: ios` only.
+Every workflow in the group sets `queue: max`, so a run that joins it waits its turn and never
+cancels a Deploy still waiting there. The commit, input and secret checks run first in their own
+job, outside the group, so a run that fails them never holds it. If a release fails before it
+deploys the backend, dispatch Deploy from `main` in the Actions tab, which deploys the current
+tip. Once this build replaces Expo on Android, run `release.yml` with `platform: ios` only.
 
 Its inputs: the version name testers see, whether the release goes out as a draft you roll out in
 Play Console (the default) or at once, and whether to replace the store listing text as well.
@@ -400,5 +401,8 @@ every upload (`release-notes/en-US/default.txt`). The listing is uploaded only w
 listing input is on, so it never replaces the live text by accident. Before turning it on the
 first time, compare it with Play: `./gradlew :app:bootstrapReleaseListing` with
 `SHELVR_PLAY_CREDENTIALS` pointing at the Play key downloads the current listing into the same
-folder. The upload replaces the whole English listing, so a promo video that is live but has no
-`video-url.txt` here is removed; the bootstrap writes that file. Screenshots and graphics stay in Play Console and `shelvr-notes`.
+folder. The bootstrap replaces that folder, so run it in a separate worktree or commit your edits
+first, then compare with `git diff`. The upload replaces the whole English listing, so a promo
+video that is live but has no `video-url.txt` here is removed; the bootstrap writes that file.
+The workflow reads the selected commit, not your checkout, so merge any listing files you keep
+(`video-url.txt` included) into `main` before dispatching with the listing input on. Screenshots and graphics stay in Play Console and `shelvr-notes`.

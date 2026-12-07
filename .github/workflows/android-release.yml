@@ -98,10 +98,11 @@ jobs:
     timeout-minutes: 45
     environment: production
     # Opening a Play edit invalidates any other edit by the same service account, so this job
-    # shares Deploy's group, and a run that joins it can replace a pending Deploy: it deploys first.
+    # shares Deploy's group. queue: max keeps every pending run, so it never replaces a pending Deploy.
     concurrency:
       group: deploy
       cancel-in-progress: false
+      queue: max
     defaults:
       run:
         working-directory: apps/android
