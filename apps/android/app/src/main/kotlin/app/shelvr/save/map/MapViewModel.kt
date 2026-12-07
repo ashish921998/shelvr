@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.shelvr.kit.map.AreaPlaces
+import app.shelvr.kit.map.CatalogPlaces
 import app.shelvr.kit.map.DiscoverBox
 import app.shelvr.kit.map.MapFilters
 import app.shelvr.kit.map.MapPlace
@@ -11,6 +12,7 @@ import app.shelvr.kit.map.MapRows
 import app.shelvr.kit.map.MapScene
 import app.shelvr.save.ShelvrApplication
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -18,7 +20,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.runningFold
@@ -35,6 +41,8 @@ sealed interface Feed<out T> {
 
 data class AreaFeed(val box: DiscoverBox, val places: List<MapPlace>, val complete: Boolean?, val failed: Boolean, val loaded: Boolean)
 
+data class CatalogFeed(val query: String?, val feed: Feed<CatalogPlaces>)
+
 data class MapUiState(
     val requested: MapFilters,
     val scene: MapScene,
@@ -44,6 +52,8 @@ data class MapUiState(
     val discoverLoaded: Boolean,
     val failed: Boolean,
     val discoverFailed: Boolean,
+    val catalogLoading: Boolean,
+    val includesOverture: Boolean,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -52,8 +62,10 @@ class MapViewModel(application: Application) : AndroidViewModel(application) {
     private val retry = MutableStateFlow(0)
     private val area = MutableStateFlow(DiscoverBox.WORLD)
     private val _filters = MutableStateFlow(MapFilters())
+    private val _searching = MutableStateFlow(false)
 
     val filters: StateFlow<MapFilters> = _filters.asStateFlow()
+    val searching: StateFlow<Boolean> = _searching.asStateFlow()
 
     private inline fun <T> feed(name: String, args: Map<String, Any?>?, crossinline decode: (JsonElement) -> T): Flow<Feed<T>> =
         retry.flatMapLatest {
@@ -76,18 +88,38 @@ class MapViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
 
-    val state: StateFlow<MapUiState?> = combine(saved, visits, discover, _filters) { saved, visits, area, filters ->
+    private val catalog: Flow<CatalogFeed> = _filters
+        .map(MapRows::catalogQuery)
+        .distinctUntilChanged()
+        .flatMapLatest { query ->
+            if (query == null) {
+                flowOf(CatalogFeed(null, Feed.Loading))
+            } else {
+                flow<Feed<CatalogPlaces>> {
+                    emit(Feed.Loading)
+                    delay(MapRows.CATALOG_DEBOUNCE_MS)
+                    emitAll(feed(MapRows.SEARCH_CATALOG, MapRows.catalogArgs(query), MapRows::catalog))
+                }.map { CatalogFeed(query, it) }
+            }
+        }
+
+    val state: StateFlow<MapUiState?> = combine(saved, visits, discover, _filters, catalog) { saved, visits, area, filters, catalog ->
         val own = (saved as? Feed.Loaded)?.value
         val marks = (visits as? Feed.Loaded)?.value.orEmpty()
+        val query = MapRows.catalogQuery(filters)
+        val search = catalog.feed.takeIf { query != null && catalog.query == query }
+        val results = (search as? Feed.Loaded)?.value
         MapUiState(
             requested = filters,
-            scene = MapScene(own, area.places, marks, filters),
+            scene = MapScene(own, area.places, marks, filters, results?.places.orEmpty()),
             saved = own,
             discover = area.places,
             complete = area.complete,
             discoverLoaded = area.loaded,
-            failed = saved == Feed.Failed || visits == Feed.Failed || area.failed,
+            failed = saved == Feed.Failed || visits == Feed.Failed || area.failed || search == Feed.Failed,
             discoverFailed = area.failed,
+            catalogLoading = query != null && (search == null || search == Feed.Loading),
+            includesOverture = results?.includesOverture == true,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -97,6 +129,10 @@ class MapViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setFilters(next: MapFilters) {
         _filters.value = next
+    }
+
+    fun setSearching(on: Boolean) {
+        _searching.value = on
     }
 
     fun retry() {

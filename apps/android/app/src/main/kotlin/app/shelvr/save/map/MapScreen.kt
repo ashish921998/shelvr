@@ -1,7 +1,9 @@
 package app.shelvr.save.map
 
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,19 +18,30 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -40,9 +53,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -53,6 +72,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -68,6 +88,8 @@ import app.shelvr.kit.map.MapViewport
 import app.shelvr.kit.map.PlaceKind
 import app.shelvr.kit.map.WentFilter
 import app.shelvr.save.R
+import app.shelvr.save.platform.Analytics
+import app.shelvr.save.platform.copy
 import com.google.android.gms.maps.CameraUpdate
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.CameraPosition
@@ -123,6 +145,10 @@ private class MapCamera(val state: CameraPositionState, private val scope: Corou
     }
 }
 
+private const val OVERTURE = "Overture Maps"
+private const val OVERTURE_ATTRIBUTION = "https://docs.overturemaps.org/attribution/"
+private const val SEARCH_RESULTS = 5
+
 private val HIDE_POINTS_OF_INTEREST = MapStyleOptions("""[{"featureType":"poi","stylers":[{"visibility":"off"}]}]""")
 
 @OptIn(MapsComposeExperimentalApi::class)
@@ -131,6 +157,7 @@ fun MapScreen(userId: String, onCityInView: (String?) -> Unit, open: (String) ->
     val model: MapViewModel = viewModel(key = "map:$userId")
     val state by model.state.collectAsStateWithLifecycle()
     val filters by model.filters.collectAsStateWithLifecycle()
+    val searching by model.searching.collectAsStateWithLifecycle()
     val density = LocalDensity.current
     val cameraState = rememberCameraPositionState { position = CameraPosition.fromLatLngZoom(LatLng(30.0, 0.0), 1.5f) }
     val scope = rememberCoroutineScope()
@@ -196,7 +223,7 @@ fun MapScreen(userId: String, onCityInView: (String?) -> Unit, open: (String) ->
     }
 
     LaunchedEffect(pendingFilterFit, current) {
-        if (!pendingFilterFit || current == null || current.requested != filters) return@LaunchedEffect
+        if (!pendingFilterFit || current == null || current.requested != filters || current.catalogLoading) return@LaunchedEffect
         pendingFilterFit = false
         val visible = current.scene.visible
         val bounds = idle?.bounds
@@ -215,6 +242,13 @@ fun MapScreen(userId: String, onCityInView: (String?) -> Unit, open: (String) ->
         camera.cancel()
         sheet = PinSheet.Place(place)
     }
+
+    fun closeSearch() {
+        model.setSearching(false)
+        applyFilters(filters.copy(search = ""))
+    }
+
+    BackHandler(enabled = searching, onBack = ::closeSearch)
 
     val pins = remember(scene, idle) { pinsFor(scene, idle) }
     val city = idle?.viewport?.city(current?.saved.orEmpty())
@@ -263,18 +297,38 @@ fun MapScreen(userId: String, onCityInView: (String?) -> Unit, open: (String) ->
                 .onSizeChanged { with(density) { topHeight = it.height.toDp() } }
                 .statusBarsPadding(),
         ) {
-            MapHeader(
-                city = city,
-                overview = scene?.visible.orEmpty().filter { it.isSaved },
-                failed = current?.failed == true,
-                onCity = { open("/city/${Uri.encode(it)}") },
-                onOverview = { places ->
-                    opened = true
-                    camera.fit(places, animated = true)
-                },
-                onRetry = model::retry,
-                actions = actions,
-            )
+            if (searching) {
+                MapSearchPanel(
+                    state = current,
+                    query = filters.search,
+                    onQuery = { applyFilters(filters.copy(search = it)) },
+                    onCancel = ::closeSearch,
+                    onRetry = model::retry,
+                    onResult = { place ->
+                        Analytics.capture("map_search_result_opened")
+                        pick(place)
+                        opened = true
+                        camera.fit(listOf(place), animated = true)
+                    },
+                )
+            } else {
+                MapHeader(
+                    city = city,
+                    overview = scene?.visible.orEmpty().filter { it.isSaved },
+                    failed = current?.failed == true,
+                    onCity = { open("/city/${Uri.encode(it)}") },
+                    onOverview = { places ->
+                        opened = true
+                        camera.fit(places, animated = true)
+                    },
+                    onSearch = {
+                        sheet = null
+                        model.setSearching(true)
+                    },
+                    onRetry = model::retry,
+                    actions = actions,
+                )
+            }
         }
 
         Column(
@@ -283,7 +337,7 @@ fun MapScreen(userId: String, onCityInView: (String?) -> Unit, open: (String) ->
                 .navigationBarsPadding().padding(bottom = 8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            if (current != null) MapFooter(current, filters, ::applyFilters)
+            if (current != null) MapFooter(current, filters, searching, ::applyFilters)
         }
     }
 
@@ -319,6 +373,7 @@ private fun MapHeader(
     failed: Boolean,
     onCity: (String) -> Unit,
     onOverview: (List<MapPlace>) -> Unit,
+    onSearch: () -> Unit,
     onRetry: () -> Unit,
     actions: @Composable RowScope.() -> Unit,
 ) {
@@ -338,6 +393,9 @@ private fun MapHeader(
                     )
                 }
             }
+            IconButton(onClick = onSearch, modifier = Modifier.testTag("map_search_open")) {
+                Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.map_searchPlaceholder))
+            }
             actions()
         }
         if (failed) {
@@ -345,6 +403,120 @@ private fun MapHeader(
                 TextButton(onClick = onRetry, modifier = Modifier.heightIn(min = 44.dp).testTag("map_retry")) {
                     Text(stringResource(R.string.common_retry))
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MapSearchPanel(
+    state: MapUiState?,
+    query: String,
+    onQuery: (String) -> Unit,
+    onCancel: () -> Unit,
+    onRetry: () -> Unit,
+    onResult: (MapPlace) -> Unit,
+) {
+    val focus = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+    var resultsOpen by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    LaunchedEffect(state?.requested) { resultsOpen = true }
+    val visible = state?.scene?.visible.orEmpty()
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 50.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            TextField(
+                value = query,
+                onValueChange = onQuery,
+                placeholder = { Text(stringResource(R.string.map_searchPlaceholder)) },
+                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                singleLine = true,
+                shape = CircleShape,
+                colors = TextFieldDefaults.colors(
+                    focusedIndicatorColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent,
+                    focusedContainerColor = MaterialTheme.colorScheme.surface,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                ),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+                modifier = Modifier.weight(1f).heightIn(min = 44.dp).focusRequester(focus)
+                    .onFocusChanged { if (it.isFocused) resultsOpen = true }.testTag("map_search_field"),
+            )
+            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surface, shadowElevation = 2.dp) {
+                TextButton(onClick = onCancel, modifier = Modifier.heightIn(min = 44.dp).testTag("map_search_cancel")) {
+                    Text(stringResource(R.string.common_cancel))
+                }
+            }
+        }
+        if (state?.failed == true) {
+            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surface, shadowElevation = 2.dp) {
+                TextButton(onClick = onRetry, modifier = Modifier.heightIn(min = 44.dp).testTag("map_retry")) {
+                    Text(stringResource(R.string.common_retry))
+                }
+            }
+        }
+        if (state?.includesOverture == true && visible.isNotEmpty()) {
+            val uri = LocalUriHandler.current
+            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surface, shadowElevation = 2.dp) {
+                TextButton(onClick = { runCatching { uri.openUri(OVERTURE_ATTRIBUTION) } }, modifier = Modifier.heightIn(min = 44.dp).testTag("map_search_attribution")) {
+                    Text(OVERTURE, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        if (state != null && state.scene.filters.hasSearch && resultsOpen && (visible.isNotEmpty() || !state.failed)) {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline),
+                shadowElevation = 2.dp,
+                modifier = Modifier.fillMaxWidth().testTag("map_search_results"),
+            ) {
+                Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 6.dp)) {
+                    for (place in visible.take(SEARCH_RESULTS)) {
+                        SearchResult(place) {
+                            focusManager.clearFocus()
+                            resultsOpen = false
+                            onResult(place)
+                        }
+                    }
+                    if (visible.isEmpty()) {
+                        if (state.catalogLoading) {
+                            Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                                Text(stringResource(R.string.common_loading), fontSize = 12.sp)
+                            }
+                        } else {
+                            Text(
+                                copy(R.string.map_searchNoResults, "query" to query),
+                                fontSize = 12.sp,
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).testTag("map_search_empty"),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SearchResult(place: MapPlace, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable(onClick = onClick).testTag("map_search_result"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(if (place.isSaved) BookmarkIcon else Icons.Filled.Place, contentDescription = null, modifier = Modifier.size(18.dp))
+        Column {
+            Text(place.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val city = place.city
+            if (!place.isSaved && city != null) {
+                Text(city, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -400,9 +572,9 @@ private fun CityTitle(city: String, overview: List<MapPlace>, onCity: (String) -
 }
 
 @Composable
-private fun MapFooter(state: MapUiState, filters: MapFilters, apply: (MapFilters) -> Unit) {
+private fun MapFooter(state: MapUiState, filters: MapFilters, searching: Boolean, apply: (MapFilters) -> Unit) {
     val scene = state.scene
-    if (state.complete == false && scene.filters.went == WentFilter.ALL && !state.discoverFailed) {
+    if (!searching && state.complete == false && scene.filters.went == WentFilter.ALL && !state.discoverFailed) {
         Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp), contentAlignment = Alignment.Center) {
             Surface(
                 shape = CircleShape,
@@ -418,7 +590,7 @@ private fun MapFooter(state: MapUiState, filters: MapFilters, apply: (MapFilters
                 )
             }
         }
-    } else if (state.saved?.isEmpty() == true && state.complete == true && state.discover.isEmpty() && !state.failed) {
+    } else if (!searching && state.saved?.isEmpty() == true && state.complete == true && state.discover.isEmpty() && !state.failed) {
         Surface(
             shape = RoundedCornerShape(16.dp),
             color = MaterialTheme.colorScheme.surface,
