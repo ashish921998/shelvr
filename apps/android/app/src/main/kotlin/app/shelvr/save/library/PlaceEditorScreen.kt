@@ -132,7 +132,7 @@ fun PlaceEditorScreen(id: String, repository: LibraryRepository, back: () -> Uni
                                 clearSearch()
                             }, enabled = !busy, modifier = Modifier.testTag("remove_place")) { Text(stringResource(R.string.placeCorrection_remove), color = MaterialTheme.colorScheme.error) }
                         }
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     }
                 }
                 item(key = "hint") {

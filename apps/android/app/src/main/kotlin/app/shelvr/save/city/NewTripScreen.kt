@@ -47,6 +47,7 @@ import app.shelvr.kit.city.BlankTrip
 import app.shelvr.kit.city.CityCalls
 import app.shelvr.kit.city.TripPlanResult
 import app.shelvr.save.R
+import app.shelvr.save.chipCheck
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -114,6 +115,7 @@ fun NewTripScreen(city: String, listId: String?, navigator: CityNavigator) {
                                 interests = if (on && interests.size > 1) interests - value else if (!on) interests + value else interests
                             },
                             label = { Text(stringResource(interestLabel(value))) },
+                            leadingIcon = chipCheck(on),
                         )
                     }
                 }

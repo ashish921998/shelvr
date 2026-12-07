@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.HorizontalDivider
@@ -67,6 +68,7 @@ import app.shelvr.kit.social.SharedListSummary
 import app.shelvr.kit.social.SocialCalls
 import app.shelvr.save.BuildConfig
 import app.shelvr.save.R
+import app.shelvr.save.chipCheck
 import app.shelvr.save.city.CityScaffold
 import app.shelvr.save.city.EmptyState
 import app.shelvr.save.city.Loaded
@@ -381,7 +383,7 @@ private fun ListBody(
             item(key = "cities") {
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     row.cities.forEach { name ->
-                        androidx.compose.material3.FilterChip(selected = name == city, onClick = { choose(name) }, label = { Text(name) })
+                        androidx.compose.material3.FilterChip(selected = name == city, onClick = { choose(name) }, label = { Text(name) }, leadingIcon = chipCheck(name == city))
                     }
                 }
             }
@@ -484,9 +486,9 @@ private fun PlaceRow(place: SharedListDetail.Place, busy: Boolean, went: () -> U
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = went, enabled = !busy) {
                     Icon(
-                        Icons.Filled.CheckCircle,
+                        if (place.went) Icons.Filled.CheckCircle else Icons.Outlined.CheckCircle,
                         copy(R.string.passport_stampPlaceLabel, "name" to place.name),
-                        tint = if (place.went) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                        tint = if (place.went) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
                     )
                 }
                 IconButton(onClick = remove) { Icon(Icons.Filled.Delete, stringResource(R.string.sharedLists_removeFromList)) }

@@ -407,7 +407,7 @@ private fun MapFooter(state: MapUiState, filters: MapFilters, apply: (MapFilters
             Surface(
                 shape = CircleShape,
                 color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline),
+                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant),
             ) {
                 Text(
                     stringResource(R.string.map_discoverZoomHint),
@@ -479,7 +479,7 @@ private fun KindChip(kind: PlaceKind, selected: Boolean, onClick: () -> Unit) {
         border = FilterChipDefaults.filterChipBorder(
             enabled = true,
             selected = selected,
-            borderColor = MaterialTheme.colorScheme.outline,
+            borderColor = MaterialTheme.colorScheme.outlineVariant,
             selectedBorderColor = MaterialTheme.colorScheme.onBackground,
             borderWidth = 0.5.dp,
             selectedBorderWidth = 1.25.dp,
@@ -495,7 +495,7 @@ private fun ChipSurface(selected: Boolean, onClick: () -> Unit, tag: String, con
         onClick = onClick,
         shape = CircleShape,
         color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-        border = BorderStroke(if (selected) 1.25.dp else 0.5.dp, if (selected) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.outline),
+        border = BorderStroke(if (selected) 1.25.dp else 0.5.dp, if (selected) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.outlineVariant),
         shadowElevation = 2.dp,
         modifier = Modifier.heightIn(min = 32.dp).widthIn(min = 44.dp).testTag(tag),
     ) {
