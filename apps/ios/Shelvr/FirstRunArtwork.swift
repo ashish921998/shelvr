@@ -117,6 +117,7 @@ struct OnboardingOpener: View {
         .foregroundStyle(palette.muted).multilineTextAlignment(.center).frame(maxWidth: .infinity)
       GeometryReader { bounds in
         let stride = bounds.size.width * 0.68
+        let sway: Double = reduced ? 0 : 1
         let phoneWidth = min(bounds.size.width * 0.64, bounds.size.height * 0.98 * 236 / 490)
         ScrollViewReader { reader in
           ScrollView(.horizontal) {
@@ -131,9 +132,9 @@ struct OnboardingOpener: View {
                   .shadow(color: palette.shadow.opacity(0.25), radius: 12, y: 8)
                   .frame(width: stride, height: bounds.size.height)
                   .scrollTransition(.interactive, axis: .horizontal) { card, phase in
-                    card.rotationEffect(.degrees(phase.value * 9), anchor: .bottom)
-                      .scaleEffect(1 - abs(phase.value) * 0.12)
-                      .offset(x: -phase.value * 0.42 * stride)
+                    card.rotationEffect(.degrees(sway * phase.value * 9), anchor: .bottom)
+                      .scaleEffect(1 - sway * abs(phase.value) * 0.12)
+                      .offset(x: -sway * phase.value * 0.42 * stride)
                       .opacity(1 - abs(phase.value) * 0.15)
                   }
                   .zIndex(slot == position ? 1 : 0)

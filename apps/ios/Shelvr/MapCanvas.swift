@@ -101,7 +101,7 @@ struct MapCanvas: UIViewControllerRepresentable {
 
     private func refreshPicks() {
       for view in addedViews.allObjects {
-        view.picked = (view.annotation as? Pin).map { $0.place.id == parent.selectedLabelID } ?? false
+        view.setPicked((view.annotation as? Pin).map { $0.place.id == parent.selectedLabelID } ?? false, animated: true)
       }
     }
 
@@ -130,7 +130,8 @@ struct MapCanvas: UIViewControllerRepresentable {
         opened = true
         queryingNearby = true
         map.showsUserLocation = true
-        map.setRegion(.init(center: coordinate, latitudinalMeters: 6000, longitudinalMeters: 6000), animated: true)
+        map.setRegion(.init(center: coordinate, latitudinalMeters: 6000, longitudinalMeters: 6000),
+          animated: !UIAccessibility.isReduceMotionEnabled)
       case let .overview(places):
         opened = true
         queryingNearby = false
@@ -188,7 +189,7 @@ struct MapCanvas: UIViewControllerRepresentable {
       map.setVisibleMapRect(rect.insetBy(dx: -pad, dy: -pad), edgePadding:
         .init(top: min(maxInset, map.safeAreaInsets.top + parent.topControlsHeight + 8), left: 32,
           bottom: min(maxInset, map.safeAreaInsets.bottom + 8), right: 32),
-        animated: animated)
+        animated: animated && !UIAccessibility.isReduceMotionEnabled)
     }
 
     func mapView(_ map: MKMapView, regionWillChangeAnimated animated: Bool) {
@@ -354,7 +355,7 @@ struct MapCanvas: UIViewControllerRepresentable {
           if let map { self?.scheduleNames(on: map) }
         }
         view.configure(copy: parent.copy, compact: compactPins)
-        view.picked = (annotation as? Pin).map { $0.place.id == parent.selectedLabelID } ?? false
+        view.setPicked((annotation as? Pin).map { $0.place.id == parent.selectedLabelID } ?? false, animated: false)
       }
       return view
     }
