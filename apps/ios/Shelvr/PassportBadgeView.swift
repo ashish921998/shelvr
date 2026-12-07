@@ -39,8 +39,8 @@ struct PassportBadgeView: View {
                 } else { ShareLink(item: message) { label(title, state) } }
               } else { label(title, state) }
             }
-          } else if failures.isEmpty { ProgressView() }
-        } else if failures.isEmpty { ProgressView() }
+          } else if failures.isEmpty { placeholderRow }
+        } else if failures.isEmpty { placeholderRow }
         if !failures.isEmpty { Button(copy("common.retry")) { attempt += 1 }.buttonStyle(.bordered) }
       }
       .task(id: attempt) {
@@ -75,6 +75,16 @@ struct PassportBadgeView: View {
         set(value)
       }
     } catch { if !Task.isCancelled { failures.insert(name) } }
+  }
+
+  private var placeholderRow: some View {
+    HStack {
+      Label(copy("badges.title"), systemImage: "medal")
+      Spacer()
+      Text(verbatim: "0 / 0").monospacedDigit()
+    }
+    .redacted(reason: .placeholder)
+    .accessibilityHidden(true)
   }
 
   private func label(_ title: String, _ state: PassportBadge.Progress) -> some View {

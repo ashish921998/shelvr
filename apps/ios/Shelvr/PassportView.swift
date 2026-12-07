@@ -23,7 +23,7 @@ struct PassportView: View {
     let pages = PassportPages(stamps: stamps ?? [], completion: completion, cities: cities ?? [])
     let sections = pages.sections
     Group {
-      if let stamps {
+      if let stamps, cardCity != nil || cities != nil || errors.contains("cityStamps:listCityStamps") {
         if let cardCity {
           if let section = sections.first(where: { $0.id == PassportSection.cityKey(cardCity) }), !section.places.isEmpty {
             PassportCard(section: section)
