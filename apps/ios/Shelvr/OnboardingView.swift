@@ -1,7 +1,6 @@
 import ConvexMobile
 import Charts
 import MapKit
-import WebKit
 import ShelvrKit
 import SwiftUI
 import UserNotifications
@@ -42,6 +41,8 @@ private struct SampleReel: Decodable, Identifiable {
   let id, creator: String
   let url: URL
   let places: [Spot]
+
+  var coordinates: [CLLocationCoordinate2D] { places.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lng) } }
 
   var cityKey: String { "tripTeaser.city" + id.split(separator: "-").map { $0.capitalized }.joined() }
 
@@ -99,6 +100,9 @@ struct OnboardingForm: View {
   @State private var carousel = 0
   @State private var openerPages = Set<Int>()
   @State private var completion = OnboardingCompletion()
+  @State private var width: CGFloat = 0
+  @State private var viewport: CGFloat = 0
+  @Environment(\.colorScheme) private var scheme
 
   init(account: String?, onSignIn: ((WelcomeHandoff.Purpose) -> Void)?, onFinished: @escaping () -> Void = {}) {
     self.account = account
@@ -108,6 +112,13 @@ struct OnboardingForm: View {
     _progress = State(initialValue: data.flatMap { try? JSONDecoder().decode(OnboardingProgress.self, from: $0) }
       ?? OnboardingProgress())
   }
+
+  private var mapsDue: Bool {
+    let steps = OnboardingProgress.Step.allCases
+    return (steps.firstIndex(of: progress.step) ?? 0) >= (steps.firstIndex(of: .cityEcho) ?? 0)
+  }
+
+  private var spotsMapHeight: CGFloat { min(max((viewport - 150).rounded(), 360), 600) }
 
   private var reel: SampleReel? {
     SampleReel.all.first { $0.id == (progress.city ?? "austin") }
@@ -129,36 +140,39 @@ struct OnboardingForm: View {
               if let errorKey { Text(copy(errorKey)).foregroundStyle(.red) }
             }.frame(maxWidth: .infinity, alignment: .leading).padding(24)
           }
+          .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+            if progress.step != .ahaShare { viewport = height }
+          }
         }
       }
       .background(palette.background.ignoresSafeArea())
       .foregroundStyle(palette.foreground)
       .safeAreaInset(edge: .bottom) {
-        VStack(spacing: 0) {
-          Button {
-            if progress.step == .ahaShare { practiceShare = true } else { proceed(skip: false) }
-          } label: {
-            Text(copy(progress.step == .ahaShare ? "common.share" : progress.step == .opener ? "opener.getStarted" :
-              progress.step == .notifications ? "onboardingNotify.allow" : "common.continue"))
-              .font(.headline.bold())
-              .frame(maxWidth: .infinity, minHeight: progress.step == .opener ? 52 : 56).foregroundStyle(palette.onInk)
-              .background(palette.ink, in: Capsule())
+        if progress.step != .ahaShare {
+          VStack(spacing: 0) {
+            Button { proceed(skip: false) } label: {
+              Text(copy(progress.step == .opener ? "opener.getStarted" :
+                progress.step == .notifications ? "onboardingNotify.allow" : "common.continue"))
+                .font(.headline.bold())
+                .frame(maxWidth: .infinity, minHeight: progress.step == .opener ? 52 : 56).foregroundStyle(palette.onInk)
+                .background(palette.ink, in: Capsule())
+            }
+            .buttonStyle(FirstRunPillStyle())
+            .disabled(busy || (progress.step == .goal && progress.goals.isEmpty) ||
+              (progress.step == .savedCount && progress.savedCount == nil) || (progress.step == .been && progress.visitedCities.isEmpty) || (progress.step == .city && progress.city == nil))
+            if progress.step == .opener, let onSignIn {
+              WelcomeInviteOffer(palette: palette)
+              Button { onSignIn(.existing) } label: {
+                (Text(copy("onboarding.haveAccount") + " ").foregroundStyle(palette.muted)
+                  + Text(copy("onboarding.signIn")).fontWeight(.bold).foregroundStyle(palette.foreground))
+                  .font(.subheadline)
+                  .frame(maxWidth: .infinity, minHeight: 44)
+              }.buttonStyle(.plain)
+            }
           }
-          .buttonStyle(FirstRunPillStyle())
-          .disabled(busy || (progress.step == .goal && progress.goals.isEmpty) ||
-            (progress.step == .savedCount && progress.savedCount == nil) || (progress.step == .been && progress.visitedCities.isEmpty) || (progress.step == .city && progress.city == nil))
-          if progress.step == .opener, let onSignIn {
-            WelcomeInviteOffer(palette: palette)
-            Button { onSignIn(.existing) } label: {
-              (Text(copy("onboarding.haveAccount") + " ").foregroundStyle(palette.muted)
-                + Text(copy("onboarding.signIn")).fontWeight(.bold).foregroundStyle(palette.foreground))
-                .font(.subheadline)
-                .frame(maxWidth: .infinity, minHeight: 44)
-            }.buttonStyle(.plain)
-          }
+          .padding(.horizontal, progress.step == .opener ? 16 : 24)
+          .padding(.vertical, 8).background(palette.background)
         }
-        .padding(.horizontal, progress.step == .opener ? 16 : 24)
-        .padding(.vertical, 8).background(palette.background)
       }
       .navigationBarTitleDisplayMode(.inline)
       .toolbar(progress.step == .opener ? .hidden : .visible, for: .navigationBar)
@@ -194,6 +208,16 @@ struct OnboardingForm: View {
           await UNUserNotificationCenter.current().notificationSettings().authorizationStatus != .notDetermined {
           progress.step = .carousel; carousel = 2; persist()
         }
+      }
+      .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+      .task(id: "\(reel?.id ?? "")-\(Int(width))-\(Int(spotsMapHeight))-\(scheme == .dark)-\(mapsDue)") {
+        guard let reel, width > 64, mapsDue else { return }
+        async let photos = SampleMapPictures.photos(reel.coordinates)
+        for (inset, height, badge) in [(48.0, spotsMapHeight, true), (64, 180, false)] {
+          _ = await SampleMapPictures.picture(reel.coordinates, key: reel.id, size: CGSize(width: width - inset, height: height),
+            top: OnboardingSampleMap.top(badge: badge), dark: scheme == .dark)
+        }
+        _ = await photos
       }
       .sheet(isPresented: $practiceShare) {
         PracticeShareGuide {
@@ -285,9 +309,9 @@ struct OnboardingForm: View {
     case .ahaShare:
       title("aha.shareTitle")
       if let reel {
-        PracticeReel(url: reel.url.appending(path: "embed/")).frame(height: 280)
-        Link(destination: reel.url) { Label(copy("aha.reelBy", ["handle": reel.creator]), systemImage: "play.rectangle") }
-        Text(copy("aha.coachShare"))
+        OnboardingReelCard(poster: "library-city-" + reel.id, embed: reel.url.appending(path: "embed/"), creator: reel.creator) {
+          practiceShare = true
+        }
       }
     case .firstSave:
       Text(copy("onboardingStatement.firstSave")).font(.largeTitle.bold())
@@ -295,12 +319,7 @@ struct OnboardingForm: View {
     case .ahaSpots:
       if let reel {
         Text(copy("aha.cityPlaces", ["city": copy(reel.cityKey)])).font(.largeTitle.bold())
-        sampleMap(reel)
-        ForEach(Array(reel.places.enumerated()), id: \.offset) { i, place in
-          HStack { Text(String(i+1)).font(.caption.bold()).padding(7).background(Color("AccentColor"), in: Circle()).foregroundStyle(Color.black)
-            Text(place.name).font(.body.bold())
-          }
-        }
+        sampleMap(reel, badge: copy("aha.addedTo", ["city": copy(reel.cityKey)]), drop: true, height: spotsMapHeight)
         Text(copy("aha.fromReel", ["handle": reel.creator])).font(.footnote)
       }
     case .carousel:
@@ -331,7 +350,7 @@ struct OnboardingForm: View {
     let trip = progress.goals.contains("travel") && !progress.goals.contains("date")
     if kind == "map" {
       Label(copy("map.searchPlaceholder"), systemImage: "magnifyingglass").foregroundStyle(palette.muted)
-      sampleMap(reel)
+      sampleMap(reel, height: 180)
     } else {
       VStack(alignment: .leading, spacing: 14) {
         Text(copy(kind == "together" ? reel.cityKey : trip ? "homePlaces.planTrip" : "homePlaces.planDate"))
@@ -359,12 +378,8 @@ struct OnboardingForm: View {
       .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(palette.border) }
   }
 
-  private func sampleMap(_ reel: SampleReel) -> some View {
-    Map(interactionModes: []) {
-      ForEach(reel.places, id: \.name) { place in
-        Marker(place.name, coordinate: CLLocationCoordinate2D(latitude: place.lat, longitude: place.lng))
-      }
-    }.frame(height: 240).clipShape(.rect(cornerRadius: 16))
+  private func sampleMap(_ reel: SampleReel, badge: String? = nil, drop: Bool = false, height: CGFloat = 240) -> some View {
+    OnboardingSampleMap(key: reel.id, names: reel.places.map(\.name), places: reel.coordinates, badge: badge, drop: drop, height: height)
   }
 
   private func title(_ key: String) -> some View {
@@ -510,17 +525,4 @@ struct OnboardingForm: View {
       UserDefaults.standard.removeObject(forKey: WelcomeHandoff.progressKey(account))
     } catch { errorKey = "errors.tryAgain" }
   }
-}
-
-private struct PracticeReel: UIViewRepresentable {
-  let url: URL
-  func makeUIView(context: Context) -> WKWebView {
-    let config = WKWebViewConfiguration()
-    config.allowsInlineMediaPlayback = true
-    config.websiteDataStore = .nonPersistent()
-    let web = WKWebView(frame: .zero, configuration: config)
-    web.load(URLRequest(url: url))
-    return web
-  }
-  func updateUIView(_ view: WKWebView, context: Context) {}
 }
