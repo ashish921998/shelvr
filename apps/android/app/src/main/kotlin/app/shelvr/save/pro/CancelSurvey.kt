@@ -48,7 +48,7 @@ private data class SurveyStatus(val asked: Boolean)
 @Serializable
 private data class SurveyResult(val accepted: Boolean)
 
-private class PendingSurveyResponses(private val context: Context) {
+class PendingSurveyResponses(private val context: Context) {
     private fun store() = context.getSharedPreferences("cancel-survey", Context.MODE_PRIVATE)
 
     suspend fun save(id: String, response: CancelSurveyResponse): Boolean =
@@ -63,6 +63,42 @@ private class PendingSurveyResponses(private val context: Context) {
 }
 
 @Composable
+fun CancelSurveyDelivery(pro: ProViewModel) {
+    val context = LocalContext.current
+    val responses = remember { PendingSurveyResponses(context) }
+    val account by pro.account.collectAsStateWithLifecycle()
+    val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val active = lifecycle.isAtLeast(Lifecycle.State.RESUMED)
+    LaunchedEffect(active, account) {
+        val owner = account ?: return@LaunchedEffect
+        if (active) pro.deliverSurvey(owner, responses)
+    }
+}
+
+suspend fun ProViewModel.deliverSurvey(owner: ProAccount, responses: PendingSurveyResponses) {
+    if (surveyDelivering || !isCurrent(owner)) return
+    val id = owner.userId
+    val response = responses.pending(id) ?: return
+    surveyDelivering = true
+    try {
+        val result = client.mutation<SurveyResult>("cancelSurvey:respond", response.respondArgs)
+        if (!isCurrent(owner)) return
+        responses.clear(id)
+        if (!result.accepted) return
+        if (response == CancelSurveyResponse.SKIPPED) {
+            Pro.capture("cancel_survey_dismissed")
+        } else {
+            Pro.capture("cancel_survey_submitted", mapOf("reason" to response.raw, "survey_source" to "next_visit_card"))
+        }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+    } finally {
+        surveyDelivering = false
+    }
+}
+
+@Composable
 fun CancelSurveyCard(pro: ProViewModel, home: Boolean) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -71,33 +107,9 @@ fun CancelSurveyCard(pro: ProViewModel, home: Boolean) {
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val active = lifecycle.isAtLeast(Lifecycle.State.RESUMED)
     var eligibility by remember { mutableStateOf(CancelSurveyEligibility.UNCHECKED) }
-    var delivering by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf(false) }
     var refusals by remember { mutableIntStateOf(pro.surveyClaimRefusals) }
     val user = account?.userId
-
-    suspend fun deliver(id: String) {
-        val owner = account ?: return
-        if (delivering || owner.userId != id) return
-        val response = responses.pending(id) ?: return
-        delivering = true
-        try {
-            val result = pro.client.mutation<SurveyResult>("cancelSurvey:respond", response.respondArgs)
-            if (!pro.isCurrent(owner)) return
-            responses.clear(id)
-            if (!result.accepted) return
-            if (response == CancelSurveyResponse.SKIPPED) {
-                Pro.capture("cancel_survey_dismissed")
-            } else {
-                Pro.capture("cancel_survey_submitted", mapOf("reason" to response.raw, "survey_source" to "next_visit_card"))
-            }
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-        } finally {
-            delivering = false
-        }
-    }
 
     suspend fun consider(id: String) {
         val owner = account ?: return
@@ -126,7 +138,6 @@ fun CancelSurveyCard(pro: ProViewModel, home: Boolean) {
         eligibility = eligibility.forVisit(home, active)
         val id = user ?: return@LaunchedEffect
         if (!active) return@LaunchedEffect
-        deliver(id)
         if (home && eligibility == CancelSurveyEligibility.UNCHECKED) consider(id)
     }
 
@@ -167,16 +178,18 @@ fun CancelSurveyCard(pro: ProViewModel, home: Boolean) {
                 TextButton(
                     enabled = pro.surveyClaim == SurveyClaim.CLAIMED,
                     onClick = {
-                        val id = user ?: return@TextButton
+                        val owner = account ?: return@TextButton
                         pro.surveyClaim = SurveyClaim.NONE
                         scope.launch {
-                            if (!responses.save(id, response)) {
+                            val saved = responses.save(owner.userId, response)
+                            if (!pro.isCurrent(owner)) return@launch
+                            if (!saved) {
                                 error = true
                                 pro.surveyClaim = SurveyClaim.CLAIMED
                                 return@launch
                             }
                             eligibility = CancelSurveyEligibility.INELIGIBLE
-                            deliver(id)
+                            pro.deliverSurvey(owner, responses)
                         }
                     },
                 ) { Text(stringResource(response.label())) }

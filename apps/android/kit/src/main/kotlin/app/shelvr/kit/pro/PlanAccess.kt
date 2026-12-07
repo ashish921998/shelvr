@@ -13,6 +13,7 @@ data class PlanAccess(
     val allowance: FreeSaves? = null,
     val receivedAllowance: Boolean = false,
     val failed: Boolean = false,
+    val owner: String? = null,
 ) {
     val loading: Boolean get() = failed || plan == null || (!pro && !receivedAllowance)
     val locked: Boolean get() = !loading && !pro && allowance == null

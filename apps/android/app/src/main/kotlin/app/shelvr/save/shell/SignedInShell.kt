@@ -32,6 +32,7 @@ import app.shelvr.kit.links.HomeTab
 import app.shelvr.kit.links.ShellState
 import app.shelvr.save.R
 import app.shelvr.save.SessionViewModel
+import app.shelvr.save.pro.CancelSurveyDelivery
 import app.shelvr.save.pro.ProViewModel
 import app.shelvr.save.pro.TrialReminderObserver
 import app.shelvr.save.pro.activityPro
@@ -58,6 +59,7 @@ fun SignedInShell(session: SessionViewModel, shell: ShellViewModel, account: Str
     BackHandler(enabled = state.stack.isEmpty() && state.tab != HomeTab.MAP) { shell.back() }
     val pro = activityPro()
     TrialReminderObserver(pro, home = state.tab == HomeTab.LIBRARY && state.stack.isEmpty())
+    CancelSurveyDelivery(pro)
     NavDisplay(
         backStack = keys,
         onBack = { shell.back() },

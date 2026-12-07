@@ -75,6 +75,8 @@ class ProRulesTest {
         assertEquals("errors.photoTooLarge", tooLarge.failure.photoMessage)
         val empty = assertThrows(PhotoUploadFailure::class.java) { PhotoUploadFailure.check(400, """{"error":"image_empty"}""") }
         assertEquals("errors.photoEmpty", empty.failure.photoMessage)
+        val refused = assertThrows(PhotoUploadFailure::class.java) { PhotoUploadFailure.check(402, """{"error":"pro_required"}""") }
+        assertEquals(SaveFailure.PRO_REQUIRED, refused.failure)
         assertEquals(SaveFailure.OTHER, assertThrows(PhotoUploadFailure::class.java) { PhotoUploadFailure.check(500, "") }.failure)
         PhotoUploadFailure.check(200, """{"storageId":"s"}""")
     }

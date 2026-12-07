@@ -413,6 +413,20 @@ class BackendTest {
     }
 
     @Test
+    fun reconnectingTheSameAccountStartsANewSession() = runTest {
+        val (backend, connection) = backend(FakeTransport(respond(tokens("a")), respond(tokens("b"))))
+        backend.start()
+        backend.signIn(SignInCredential.Anonymous)
+        runCurrent()
+        val first = backend.sessions.value
+        connection.authenticated.value = false
+        runCurrent()
+        backend.start()
+        assertEquals(Backend.State.SignedIn("usera"), backend.state.value)
+        assertEquals(first + 1, backend.sessions.value)
+    }
+
+    @Test
     fun losingAuthenticationWhileSignedInSignsOut() = runTest {
         val (backend, connection) = backend(FakeTransport(respond(tokens("a"))))
         backend.start()

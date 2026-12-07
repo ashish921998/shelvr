@@ -50,6 +50,7 @@ class Backend(
     }
 
     private val _state = MutableStateFlow<State>(State.Starting)
+    private val _sessions = MutableStateFlow(0L)
     private val transitions = Mutex()
     private var signingIn = false
     private var signingOut: Any? = null
@@ -57,6 +58,7 @@ class Backend(
     private var reconnecting: Job? = null
 
     val state: StateFlow<State> = _state.asStateFlow()
+    val sessions: StateFlow<Long> = _sessions.asStateFlow()
 
     fun onLocalSignOut(listener: (departing: String?) -> Unit) {
         localSignOutListeners += listener
@@ -164,6 +166,8 @@ class Backend(
             _state.value = State.SignedOut
             return
         }
-        _state.value = account.fold(onSuccess = { State.SignedIn(it) }, onFailure = { State.Offline })
+        val next = account.fold(onSuccess = { State.SignedIn(it) }, onFailure = { State.Offline })
+        if (next is State.SignedIn) _sessions.value += 1
+        _state.value = next
     }
 }

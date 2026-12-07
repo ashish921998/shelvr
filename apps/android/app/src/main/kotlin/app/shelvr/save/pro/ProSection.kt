@@ -13,7 +13,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -28,7 +27,7 @@ import app.shelvr.save.platform.copy
 @Composable
 fun ProSection(pro: ProViewModel) {
     val access by pro.access.collectAsStateWithLifecycle()
-    var billing by remember { mutableStateOf<BillingDestination?>(null) }
+    var billing by rememberSaveable { mutableStateOf<BillingDestination?>(null) }
     var photo by rememberSaveable { mutableStateOf(false) }
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
@@ -76,6 +75,7 @@ private fun planTitle(access: PlanAccess): String {
     val plan = access.plan
     val allowance = access.allowance
     return when {
+        access.failed -> stringResource(R.string.errors_connection)
         access.loading -> stringResource(R.string.pro_checking)
         access.pro && plan?.status == "lifetime" -> stringResource(R.string.pro_lifetime)
         access.pro && plan?.status == "trialing" -> stringResource(R.string.pro_trial)

@@ -231,9 +231,10 @@ fun PhotoSaveScreen(pro: ProViewModel, onDone: () -> Unit) {
     }
 
     val resumed by pro.resumedPhoto.collectAsStateWithLifecycle()
-    LaunchedEffect(resumed) {
+    val idle = request == null
+    LaunchedEffect(resumed, idle) {
         val held = resumed ?: return@LaunchedEffect
-        if (held == offered && held == operationId && selection != null && pro.claimPhotoResume(held)) save()
+        if (idle && held == offered && held == operationId && selection != null && pro.claimPhotoResume(held)) save()
     }
 
     Dialog(onDismissRequest = onDone, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {

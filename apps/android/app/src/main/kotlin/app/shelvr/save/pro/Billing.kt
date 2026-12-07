@@ -28,6 +28,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Currency
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -47,7 +48,7 @@ object BillingIdentity {
     private val lock = Mutex()
 
     suspend fun select(context: Context, userId: String, environment: AppEnvironment) = lock.withLock {
-        withContext(NonCancellable) { switchTo(context, userId, environment) }
+        withContext(NonCancellable + Dispatchers.IO) { switchTo(context, userId, environment) }
     }
 
     private suspend fun switchTo(context: Context, userId: String, environment: AppEnvironment) {

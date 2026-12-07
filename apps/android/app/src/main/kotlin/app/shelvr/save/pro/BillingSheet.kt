@@ -82,6 +82,9 @@ fun BillingSheet(
     val dismiss by rememberUpdatedState(onDismiss)
     val shown = remember { booleanArrayOf(true) }
     val environment = pro.backend.environment
+    val opened = remember { pro.account.value }
+    val account by pro.account.collectAsStateWithLifecycle()
+    LaunchedEffect(account) { if (account != opened) dismiss() }
 
     fun confirm() {
         val account = ready ?: return

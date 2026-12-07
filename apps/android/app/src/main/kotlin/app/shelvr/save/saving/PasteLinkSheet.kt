@@ -88,6 +88,7 @@ fun PasteLinkSheet(onDismiss: () -> Unit, saving: SavingViewModel = viewModel())
                 value = input,
                 onValueChange = {
                     input = it
+                    saving.releasePastedLink()
                     if (state != PasteState.Saving) saving.pasteShown()
                 },
                 enabled = !busy,

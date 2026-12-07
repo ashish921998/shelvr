@@ -53,6 +53,8 @@ enum class SurveyClaim { NONE, CLAIMING, CLAIMED }
 
 data class ProAccount(val userId: String, val session: Long)
 
+private data class Owned<T>(val owner: String?, val value: T)
+
 private sealed interface Read<out T> {
     data object Waiting : Read<Nothing>
 
@@ -66,37 +68,35 @@ class ProViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as ShelvrApplication
     val backend: Backend = app.backend
     val client: ConvexClientWithAuth<String> = app.client
-    private val generation = MutableStateFlow(0L)
     var surveyClaim by mutableStateOf(SurveyClaim.NONE)
     var surveyClaimRefusals by mutableIntStateOf(0)
+    var surveyDelivering = false
     private val retries = MutableStateFlow(0)
 
-    val account: StateFlow<ProAccount?> = combine(backend.state, generation) { state, session ->
+    val account: StateFlow<ProAccount?> = combine(backend.state, backend.sessions) { state, session ->
         (state as? Backend.State.SignedIn)?.let { ProAccount(it.userId, session) }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     init {
         viewModelScope.launch {
-            var owner: String? = null
-            backend.state.collect { state ->
-                val now = (state as? Backend.State.SignedIn)?.userId
-                if (owner != null && owner != now) {
-                    generation.value += 1
+            var held: ProAccount? = null
+            account.collect { now ->
+                if (held != null && held != now) {
                     surveyClaim = SurveyClaim.NONE
                     Pro.funnel.reset()
                 }
-                owner = now
+                held = now
             }
         }
     }
 
     fun isCurrent(account: ProAccount): Boolean = this.account.value == account
 
-    private val plan: Flow<Read<ServerPlan>> = combine(account, retries) { owner, _ -> owner }.flatMapLatest<ProAccount?, Read<ServerPlan>> { owner ->
+    private val plan: Flow<Owned<Read<ServerPlan>>> = combine(account, retries) { owner, _ -> owner }.flatMapLatest { owner ->
         if (owner == null) {
-            flowOf(Read.Waiting)
+            flowOf(Owned(null, Read.Waiting))
         } else {
-            subscribe<EntitlementRow>("subscriptions:getEntitlement").map { it.toPlan() }
+            subscribe<EntitlementRow>("subscriptions:getEntitlement").map { Owned(owner.userId, it.toPlan()) }
         }
     }
 
@@ -106,42 +106,45 @@ class ProViewModel(application: Application) : AndroidViewModel(application) {
         Read.Failed -> Read.Failed
     }
 
-    private val entitled: Flow<Pair<Read<ServerPlan>, Boolean>> = plan.transformLatest { read ->
+    private val entitled: Flow<Pair<Owned<Read<ServerPlan>>, Boolean>> = plan.transformLatest { owned ->
+        val read = owned.value
         if (read !is Read.Value) {
-            emit(read to false)
+            emit(owned to false)
             return@transformLatest
         }
         val row = read.value
         val pro = row.entitled(System.currentTimeMillis())
-        observe(row, pro)
-        emit(read to pro)
+        observe(owned.owner, row, pro)
+        emit(owned to pro)
         val expires = row.expiresAt ?: return@transformLatest
         if (!pro) return@transformLatest
         val remaining = expires.toLong() - System.currentTimeMillis()
         if (remaining > 0) delay(remaining)
         val after = row.entitled(System.currentTimeMillis())
-        observe(row, after)
-        emit(read to after)
+        observe(owned.owner, row, after)
+        emit(owned to after)
     }
 
-    private fun observe(row: ServerPlan, pro: Boolean) {
-        Pro.funnel.observe(account.value?.userId, if (pro) row.status else null)?.let { Pro.capture("entitlement_activated", it) }
+    private fun observe(owner: String?, row: ServerPlan, pro: Boolean) {
+        Pro.funnel.observe(owner, if (pro) row.status else null)?.let { Pro.capture("entitlement_activated", it) }
     }
 
-    val access: StateFlow<PlanAccess> = entitled.flatMapLatest { (read, pro) ->
+    val access: StateFlow<PlanAccess> = entitled.flatMapLatest { (owned, pro) ->
+        val owner = owned.owner
+        val read = owned.value
         when {
-            read is Read.Failed -> flowOf(PlanAccess(failed = true))
-            read !is Read.Value -> flowOf(PlanAccess())
-            pro -> flowOf(PlanAccess(plan = read.value, pro = true))
+            read is Read.Failed -> flowOf(PlanAccess(failed = true, owner = owner))
+            read !is Read.Value -> flowOf(PlanAccess(owner = owner))
+            pro -> flowOf(PlanAccess(plan = read.value, pro = true, owner = owner))
             else -> retries.flatMapLatest {
                 flow {
-                    emit(PlanAccess(plan = read.value))
+                    emit(PlanAccess(plan = read.value, owner = owner))
                     emitAll(
                         subscribe<FreeSavesRow?>("freeSaves:getFreeSaves").map { allowance ->
                             when (allowance) {
-                                is Read.Value -> PlanAccess(plan = read.value, allowance = allowance.value?.allowance, receivedAllowance = true)
-                                Read.Failed -> PlanAccess(plan = read.value, failed = true)
-                                Read.Waiting -> PlanAccess(plan = read.value)
+                                is Read.Value -> PlanAccess(plan = read.value, allowance = allowance.value?.allowance, receivedAllowance = true, owner = owner)
+                                Read.Failed -> PlanAccess(plan = read.value, failed = true, owner = owner)
+                                Read.Waiting -> PlanAccess(plan = read.value, owner = owner)
                             }
                         },
                     )

@@ -37,6 +37,7 @@ class PhotoUploadFailure(val failure: SaveFailure) : Exception(failure.stage) {
         fun check(status: Int, body: String) {
             if (status in 200..299) return
             when (SaveFailure.jsonString(body, "error")) {
+                "pro_required" -> throw PhotoUploadFailure(SaveFailure.PRO_REQUIRED)
                 "image_too_large" -> throw PhotoUploadFailure(SaveFailure.PHOTO_TOO_LARGE)
                 "image_empty" -> throw PhotoUploadFailure(SaveFailure.PHOTO_EMPTY)
                 else -> throw PhotoUploadFailure(SaveFailure.OTHER)

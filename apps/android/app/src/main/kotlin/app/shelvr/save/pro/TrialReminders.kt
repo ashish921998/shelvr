@@ -52,6 +52,7 @@ import kotlinx.serialization.Serializable
 object TrialReminders {
     private const val EXTRA_KIND = "kind"
     private const val EXTRA_OWNER = "owner"
+    private const val EXTRA_AT = "at"
     private const val OWNER_KEY = "owner"
     private const val WINDOW_MILLIS = 10 * 60 * 1000L
 
@@ -122,7 +123,8 @@ object TrialReminders {
             synchronized(lock) {
                 val saved = store(context)
                 val owner = saved.getString(OWNER_KEY, null)
-                when (TrialNotification.onAlarm(userId, owner, intent.getStringExtra(EXTRA_OWNER), saved.contains(kind.id))) {
+                val current = saved.getLong(kind.id, -1L).let { it >= 0 && it == intent.getLongExtra(EXTRA_AT, -2L) }
+                when (TrialNotification.onAlarm(userId, owner, intent.getStringExtra(EXTRA_OWNER), current)) {
                     TrialNotification.Stored.CLEAR -> write(context, null, emptyList())
                     TrialNotification.Stored.POST -> {
                         saved.edit().remove(kind.id).commit()
@@ -136,18 +138,19 @@ object TrialReminders {
 
     private fun schedule(context: Context, owner: String?, notices: List<TrialNotification>) {
         val alarms = context.getSystemService(AlarmManager::class.java)
-        for (kind in TrialNotification.Kind.entries) alarms.cancel(alarm(context, kind, null))
+        for (kind in TrialNotification.Kind.entries) alarms.cancel(alarm(context, kind, null, 0L))
         if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
         PushNotifications.ensureChannels(context)
         for (notice in notices) {
-            alarms.setWindow(AlarmManager.RTC_WAKEUP, notice.date.toEpochMilli(), WINDOW_MILLIS, alarm(context, notice.kind, owner))
+            val at = notice.date.toEpochMilli()
+            alarms.setWindow(AlarmManager.RTC_WAKEUP, at, WINDOW_MILLIS, alarm(context, notice.kind, owner, at))
         }
     }
 
-    private fun alarm(context: Context, kind: TrialNotification.Kind, owner: String?): PendingIntent = PendingIntent.getBroadcast(
+    private fun alarm(context: Context, kind: TrialNotification.Kind, owner: String?, at: Long): PendingIntent = PendingIntent.getBroadcast(
         context,
         kind.ordinal,
-        Intent(context, TrialReminderReceiver::class.java).putExtra(EXTRA_KIND, kind.id).putExtra(EXTRA_OWNER, owner),
+        Intent(context, TrialReminderReceiver::class.java).putExtra(EXTRA_KIND, kind.id).putExtra(EXTRA_OWNER, owner).putExtra(EXTRA_AT, at),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
@@ -218,11 +221,9 @@ private class PrimerStore(private val context: Context) {
         if (primers.getString(key, null) != PRIMER_ASKED) primers.edit().putString(key, PRIMER_OWED).commit()
     }
 
-    suspend fun claim(owner: String): Boolean = withContext(Dispatchers.IO) {
-        val key = "trial-primer-$owner"
-        val primers = store()
-        primers.getString(key, null) == PRIMER_OWED && primers.edit().putString(key, PRIMER_ASKED).commit()
-    }
+    suspend fun owed(owner: String): Boolean = withContext(Dispatchers.IO) { store().getString("trial-primer-$owner", null) == PRIMER_OWED }
+
+    suspend fun ask(owner: String) = withContext(Dispatchers.IO) { store().edit().putString("trial-primer-$owner", PRIMER_ASKED).commit() }
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -242,7 +243,7 @@ fun TrialReminderObserver(pro: ProViewModel, home: Boolean) {
     }
     val primers = remember { PrimerStore(context) }
     var mayAsk by remember { mutableStateOf(false) }
-    var primer by remember { mutableStateOf(false) }
+    var primer by remember { mutableStateOf<String?>(null) }
     var previous by remember { mutableStateOf<Pair<String?, String?>>(null to null) }
     var refreshes by remember { mutableStateOf(0) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -250,8 +251,8 @@ fun TrialReminderObserver(pro: ProViewModel, home: Boolean) {
         (context.applicationContext as ShelvrApplication).push.let { if (granted) it.retryEnrollment() else it.refresh() }
         refreshes += 1
     }
-    val plan = access.plan
     val user = account?.userId
+    val plan = access.plan?.takeIf { access.owner == user }
 
     LaunchedEffect(user, plan, nudges, active, refreshes) {
         val owner = user
@@ -263,7 +264,7 @@ fun TrialReminderObserver(pro: ProViewModel, home: Boolean) {
         val expires = plan.expiresAt
         if (plan.status != "trialing" || expires == null) {
             mayAsk = false
-            primer = false
+            primer = null
             withContext(Dispatchers.IO) { TrialReminders.replace(context, owner, emptyList()) }
             return@LaunchedEffect
         }
@@ -275,32 +276,33 @@ fun TrialReminderObserver(pro: ProViewModel, home: Boolean) {
 
     LaunchedEffect(home, mayAsk, active, user) {
         val owner = user ?: return@LaunchedEffect
-        if (!home || !mayAsk || !active || primer) return@LaunchedEffect
-        if (!primers.claim(owner)) return@LaunchedEffect
+        if (!home || !mayAsk || !active || primer != null) return@LaunchedEffect
+        if (!primers.owed(owner)) return@LaunchedEffect
         val undecided = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        if (undecided) primer = true
+        if (undecided) primer = owner else primers.ask(owner)
     }
 
-    if (primer) {
+    primer?.let { asked ->
+        LaunchedEffect(asked) { primers.ask(asked) }
         AlertDialog(
             modifier = Modifier.semantics { testTagsAsResourceId = true }.testTag("trial_primer"),
             onDismissRequest = {
-                primer = false
+                primer = null
                 Pro.capture("trial_reminder_primer", mapOf("outcome" to "declined"))
             },
             title = { Text(stringResource(R.string.notifications_trialPrimerTitle)) },
             text = { Text(stringResource(R.string.notifications_trialPrimerBody)) },
             confirmButton = {
                 TextButton(onClick = {
-                    primer = false
+                    primer = null
                     Pro.capture("trial_reminder_primer", mapOf("outcome" to "accepted"))
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
                 }) { Text(stringResource(R.string.notifications_trialPrimerAllow)) }
             },
             dismissButton = {
                 TextButton(onClick = {
-                    primer = false
+                    primer = null
                     Pro.capture("trial_reminder_primer", mapOf("outcome" to "declined"))
                 }) { Text(stringResource(R.string.common_notNow)) }
             },
