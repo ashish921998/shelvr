@@ -140,3 +140,9 @@ import Testing
     #expect(try heading(unchanged) == unchanged)
   }
 }
+
+@Test func loadingPlaceholderDecodesWithItsTitleAndCity() {
+  let save = LibrarySave.placeholder(title: "Filler", city: "City name")
+  #expect(save.title == "Filler")
+  #expect(save.cities == ["City name"])
+}
