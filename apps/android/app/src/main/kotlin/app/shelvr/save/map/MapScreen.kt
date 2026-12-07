@@ -27,7 +27,6 @@ import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -446,11 +445,16 @@ private fun MapFooter(state: MapUiState, filters: MapFilters, onFilters: () -> U
         val count = scene.filters.activeCount
         val label = stringResource(R.string.map_filters)
         Box(Modifier.fillMaxWidth().padding(end = 14.dp), contentAlignment = Alignment.CenterEnd) {
-            BadgedBox(badge = { if (count > 0) Badge { Text(count.toString()) } }) {
-                FilledTonalIconButton(
+            BadgedBox(badge = { if (count > 0) Badge(containerColor = MaterialTheme.colorScheme.primary) { Text(count.toString()) } }) {
+                Surface(
                     onClick = onFilters,
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surface,
+                    shadowElevation = 2.dp,
                     modifier = Modifier.size(44.dp).semantics { stateDescription = count.toString() }.testTag("map_filters"),
-                ) { Icon(FilterIcon, contentDescription = label) }
+                ) {
+                    Box(contentAlignment = Alignment.Center) { Icon(FilterIcon, contentDescription = label) }
+                }
             }
         }
     }
