@@ -164,7 +164,7 @@ adb logcat -c || true
 
 log "1. sign in anonymously and open the Library"
 launch
-wait_for welcome_sign_in 90
+wait_for welcome_sign_in "" 90
 tap welcome_sign_in
 wait_for sign_in_anonymous
 tap sign_in_anonymous

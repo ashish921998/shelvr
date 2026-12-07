@@ -253,7 +253,7 @@ adb logcat -b crash -c || true
 
 log "1. welcome, then the sign-in screen"
 launch
-wait_for welcome_sign_in 90
+wait_for welcome_sign_in "" 90
 shot 01-welcome
 tap welcome_sign_in
 wait_for sign_in_google
