@@ -25,7 +25,7 @@ struct PasteLinkView: View {
           .focused($focused)
           .onSubmit(save)
           .disabled(saving)
-        PasteButton(payloadType: String.self) { strings in
+        PasteButton(payloadType: String.self) { @Sendable strings in
           Task { @MainActor in
             guard let text = strings.first else { return }
             input = text

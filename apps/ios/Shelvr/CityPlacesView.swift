@@ -40,7 +40,8 @@ struct CityPageView: View {
         for try await cities in backend.libraryCities() {
           try Task.checkCancellation()
           headerCity = cities.first { PassportSection.cityKey($0.city) == PassportSection.cityKey(city) }
-          if photoSlot == nil { photoSlot = headerCity.map { !LibraryCityPhoto.candidates(for: $0).isEmpty } ?? false }
+          let hasPhoto = headerCity.map { !LibraryCityPhoto.candidates(for: $0).isEmpty } ?? false
+          if photoSlot == nil || (photoSlot == true && !hasPhoto) { photoSlot = hasPhoto }
         }
       } catch { if !Task.isCancelled { headerCity = nil; if photoSlot == nil { photoSlot = false } } }
     }
