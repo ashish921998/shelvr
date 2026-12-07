@@ -109,7 +109,7 @@ final class PlaceAnnotationView: MKAnnotationView {
   }
 
   func setPicked(_ value: Bool, animated: Bool) {
-    guard value != picked else { return }
+    guard value != picked || (!animated && pickAnimator?.state == .active) else { return }
     picked = value
     if pickAnimator?.state == .active { pickAnimator?.stopAnimation(true) }
     pickAnimator = nil
