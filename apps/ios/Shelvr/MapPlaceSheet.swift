@@ -129,8 +129,10 @@ struct MapPlaceSheet: View {
         .accessibilityAddTraits(.isHeader)
         .fixedSize(horizontal: false, vertical: true)
       let line = [address, distanceText].compactMap { $0 }.joined(separator: " · ")
-      if !line.isEmpty { Text(line).font(.subheadline).foregroundStyle(palette.muted).multilineTextAlignment(.center) }
-      else if case .loading = lookup, place.appleId != nil { Text(verbatim: " ").font(.subheadline).accessibilityHidden(true) }
+      if !line.isEmpty || place.appleId != nil {
+        Text(line.isEmpty ? " " : line).font(.subheadline).foregroundStyle(palette.muted).lineLimit(1)
+          .accessibilityHidden(line.isEmpty)
+      }
       if let text = hoursText(hours) {
         Text(text).font(.subheadline).foregroundStyle(palette.muted).multilineTextAlignment(.center)
       }
@@ -178,7 +180,7 @@ struct MapPlaceSheet: View {
 
   private func linkTile(_ symbol: String, _ title: String, _ url: URL?, _ palette: HomeChromePalette) -> some View {
     tile(symbol, title, palette) { if let url { openURL(url) } }
-      .disabled(url == nil).opacity(url == nil ? 0.45 : 1)
+      .disabled(url == nil).opacity(url == nil ? 0 : 1).accessibilityHidden(url == nil)
   }
 
   private func tile(_ symbol: String, _ title: String, _ palette: HomeChromePalette,
