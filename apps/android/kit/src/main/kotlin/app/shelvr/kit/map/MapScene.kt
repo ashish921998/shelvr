@@ -9,6 +9,7 @@ data class MapFilters(
 ) {
     val hasSearch: Boolean get() = search.isNotBlank()
     val isActive: Boolean get() = went != WentFilter.ALL || kinds.isNotEmpty() || hasSearch
+    val activeCount: Int get() = kinds.size + if (went == WentFilter.ALL) 0 else 1
 }
 
 class MapScene(
@@ -21,6 +22,7 @@ class MapScene(
     val filters: MapFilters
     val visible: List<MapPlace>
     val chips: List<PlaceKind>
+    val chipCounts: Map<PlaceKind, Int>
     val visited: Set<String>
     val opening: List<MapPlace>?
 
@@ -40,6 +42,7 @@ class MapScene(
         this.visited = visitedIds
         this.visible = shown
         this.chips = filterKinds(matching, effective.kinds)
+        this.chipCounts = matching.flatMap { it.kinds.toSet() }.groupingBy { it }.eachCount()
         this.opening = saved?.let {
             if (effective.isActive) shown.ifEmpty { null } else busiestCity(it.ifEmpty { discover })
         }

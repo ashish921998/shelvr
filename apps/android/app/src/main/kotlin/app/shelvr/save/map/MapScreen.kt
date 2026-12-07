@@ -15,15 +15,25 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -47,7 +57,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.testTagsAsResourceId
@@ -145,6 +154,7 @@ fun MapScreen(userId: String, onCityInView: (String?) -> Unit, open: (String) ->
     var bottomHeight by remember { mutableStateOf(0.dp) }
     var idle by remember { mutableStateOf<Idle?>(null) }
     var sheet by remember { mutableStateOf<PinSheet?>(null) }
+    var showingFilters by rememberSaveable { mutableStateOf(false) }
     var pendingFilterFit by remember { mutableStateOf(false) }
 
     val current = state
@@ -283,7 +293,7 @@ fun MapScreen(userId: String, onCityInView: (String?) -> Unit, open: (String) ->
                 .navigationBarsPadding().padding(bottom = 8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            if (current != null) MapFooter(current, filters, ::applyFilters)
+            if (current != null) MapFooter(current, filters, onFilters = { sheet = null; showingFilters = true })
         }
     }
 
@@ -292,6 +302,7 @@ fun MapScreen(userId: String, onCityInView: (String?) -> Unit, open: (String) ->
         is PinSheet.Cluster -> MapClusterSheet(shown.places, onPick = ::pick) { sheet = null }
         null -> Unit
     }
+    if (showingFilters && scene != null) FilterSheet(scene, filters, ::applyFilters) { showingFilters = false }
 }
 
 private data class Idle(val viewport: MapViewport, val bounds: LatLngBounds, val compact: Boolean)
@@ -400,7 +411,7 @@ private fun CityTitle(city: String, overview: List<MapPlace>, onCity: (String) -
 }
 
 @Composable
-private fun MapFooter(state: MapUiState, filters: MapFilters, apply: (MapFilters) -> Unit) {
+private fun MapFooter(state: MapUiState, filters: MapFilters, onFilters: () -> Unit) {
     val scene = state.scene
     if (state.complete == false && scene.filters.went == WentFilter.ALL && !state.discoverFailed) {
         Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp), contentAlignment = Alignment.Center) {
@@ -431,105 +442,69 @@ private fun MapFooter(state: MapUiState, filters: MapFilters, apply: (MapFilters
             }
         }
     }
-    FilterStrip(scene, filters, apply)
-}
-
-@Composable
-private fun FilterStrip(scene: MapScene, filters: MapFilters, apply: (MapFilters) -> Unit) {
-    val showClear = filters.kinds.size > 1
-    if (!showClear && !scene.showsWentSwitch && scene.chips.isEmpty()) return
-    val label = stringResource(R.string.map_filters)
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        LazyRow(
-            modifier = Modifier.weight(1f).semantics { contentDescription = label }.testTag("map_filters"),
-            contentPadding = PaddingValues(start = 14.dp, end = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
-        ) {
-            items(scene.chips, key = { it.raw }) { kind ->
-                val selected = kind in filters.kinds
-                KindChip(kind, selected) {
-                    apply(filters.copy(kinds = if (selected) filters.kinds - kind else filters.kinds + kind))
-                }
+    if (scene.chips.isNotEmpty() || scene.showsWentSwitch || filters.kinds.isNotEmpty()) {
+        val count = scene.filters.activeCount
+        val label = stringResource(R.string.map_filters)
+        Box(Modifier.fillMaxWidth().padding(end = 14.dp), contentAlignment = Alignment.CenterEnd) {
+            BadgedBox(badge = { if (count > 0) Badge { Text(count.toString()) } }) {
+                FilledTonalIconButton(
+                    onClick = onFilters,
+                    modifier = Modifier.size(44.dp).semantics { stateDescription = count.toString() }.testTag("map_filters"),
+                ) { Icon(FilterIcon, contentDescription = label) }
             }
-        }
-        Row(Modifier.padding(end = 14.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            if (showClear) {
-                ChipSurface(selected = false, onClick = { apply(filters.copy(kinds = emptySet())) }, tag = "map_clear_kinds") {
-                    Icon(CloseIcon, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Text(stringResource(R.string.map_clearCategoryFilters), fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                }
-            }
-            if (scene.showsWentSwitch) VisitMenu(scene.filters.went) { apply(filters.copy(went = it)) }
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun KindChip(kind: PlaceKind, selected: Boolean, onClick: () -> Unit) {
-    FilterChip(
-        selected = selected,
-        onClick = onClick,
-        label = { Text(stringResource(kind.label), fontSize = 13.sp, fontWeight = FontWeight.Bold) },
-        leadingIcon = { Icon(kind.icon, contentDescription = null, tint = MapPinPalette.color(kind), modifier = Modifier.size(16.dp)) },
-        shape = CircleShape,
-        colors = FilterChipDefaults.filterChipColors(
-            containerColor = MaterialTheme.colorScheme.surface,
-            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-        ),
-        border = FilterChipDefaults.filterChipBorder(
-            enabled = true,
-            selected = selected,
-            borderColor = MaterialTheme.colorScheme.outline,
-            selectedBorderColor = MaterialTheme.colorScheme.onBackground,
-            borderWidth = 0.5.dp,
-            selectedBorderWidth = 1.25.dp,
-        ),
-        elevation = FilterChipDefaults.filterChipElevation(elevation = 2.dp),
-        modifier = Modifier.heightIn(min = 44.dp).testTag("map_kind_${kind.raw}"),
-    )
-}
-
-@Composable
-private fun ChipSurface(selected: Boolean, onClick: () -> Unit, tag: String, content: @Composable () -> Unit) {
-    Surface(
-        onClick = onClick,
-        shape = CircleShape,
-        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-        border = BorderStroke(if (selected) 1.25.dp else 0.5.dp, if (selected) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.outline),
-        shadowElevation = 2.dp,
-        modifier = Modifier.heightIn(min = 32.dp).widthIn(min = 44.dp).testTag(tag),
-    ) {
-        Row(
-            Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) { content() }
-    }
-}
-
-@Composable
-private fun VisitMenu(scope: WentFilter, choose: (WentFilter) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    val title = stringResource(visitTitle(scope))
-    val label = stringResource(R.string.map_visitStatus)
-    Box {
-        Box(Modifier.semantics { contentDescription = label; stateDescription = title; selected = scope != WentFilter.ALL }) {
-            ChipSurface(selected = scope != WentFilter.ALL, onClick = { open = true }, tag = "map_visit_status") {
-                Icon(visitIcon(scope), contentDescription = null, modifier = Modifier.size(16.dp))
-                Icon(ExpandIcon, contentDescription = null, modifier = Modifier.size(14.dp))
-            }
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            for (option in WentFilter.entries) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(visitTitle(option))) },
-                    leadingIcon = { Icon(if (option == scope) CheckIcon else visitIcon(option), contentDescription = null) },
-                    onClick = {
-                        open = false
-                        choose(option)
-                    },
+private fun FilterSheet(scene: MapScene, filters: MapFilters, apply: (MapFilters) -> Unit, onDismiss: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).navigationBarsPadding().verticalScroll(rememberScrollState())) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(R.string.map_filters),
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f).semantics { heading() },
                 )
+                if (scene.filters.activeCount > 0) {
+                    TextButton(onClick = { apply(filters.copy(went = WentFilter.ALL, kinds = emptySet())) }, modifier = Modifier.testTag("map_clear_kinds")) {
+                        Text(stringResource(R.string.map_clearCategoryFilters))
+                    }
+                }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_done), fontWeight = FontWeight.Bold) }
             }
+            if (scene.showsWentSwitch) {
+                Text(stringResource(R.string.map_visitStatus), fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp, bottom = 6.dp))
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().testTag("map_visit_status")) {
+                    WentFilter.entries.forEachIndexed { index, option ->
+                        SegmentedButton(
+                            selected = scene.filters.went == option,
+                            onClick = { apply(filters.copy(went = option)) },
+                            shape = SegmentedButtonDefaults.itemShape(index, WentFilter.entries.size),
+                        ) { Text(stringResource(visitTitle(option))) }
+                    }
+                }
+            }
+            for (kind in scene.chips) {
+                val selected = kind in filters.kinds
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        .toggleable(value = selected, role = Role.Checkbox) {
+                            apply(filters.copy(kinds = if (selected) filters.kinds - kind else filters.kinds + kind))
+                        }
+                        .testTag("map_kind_${kind.raw}"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Icon(kind.icon, contentDescription = null, tint = MapPinPalette.color(kind), modifier = Modifier.size(22.dp))
+                    Text(stringResource(kind.label), fontSize = 16.sp, modifier = Modifier.weight(1f))
+                    Text(scene.chipCounts[kind]?.toString().orEmpty(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Checkbox(checked = selected, onCheckedChange = null)
+                }
+            }
+            Spacer(Modifier.height(16.dp))
         }
     }
 }
@@ -538,12 +513,6 @@ private fun visitTitle(scope: WentFilter): Int = when (scope) {
     WentFilter.ALL -> R.string.map_filterAll
     WentFilter.WANT -> R.string.passport_wantToGo
     WentFilter.WENT -> R.string.passport_wentNoDate
-}
-
-private fun visitIcon(scope: WentFilter) = when (scope) {
-    WentFilter.ALL -> ClockIcon
-    WentFilter.WANT -> BookmarkIcon
-    WentFilter.WENT -> WentIcon
 }
 
 @OptIn(MapsComposeExperimentalApi::class)
