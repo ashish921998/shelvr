@@ -306,11 +306,6 @@ fun SharedListScreen(id: String, joined: Boolean, open: (String) -> Unit, back: 
     ProGateHost(gate, activityPro())
 }
 
-internal fun mostlyShown(offset: Int, size: Int, end: Int): Boolean {
-    val visible = minOf(offset + size, end) - maxOf(offset, 0)
-    return if (size <= end) visible >= size else visible * 2 >= end
-}
-
 class Removal(val title: String, val message: String, val confirm: String, val apply: suspend () -> Unit)
 
 @Composable
