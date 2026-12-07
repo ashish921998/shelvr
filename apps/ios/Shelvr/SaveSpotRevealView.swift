@@ -21,6 +21,7 @@ struct SaveSpotRevealView: View {
   @State private var left = false
   @State private var editing = false
   @State private var busy = false
+  @State private var shown = false
   @State private var failedExit: Exit?
   @State private var writes = Writes()
 
@@ -91,8 +92,8 @@ struct SaveSpotRevealView: View {
         }
       }
     }
-    .onAppear { editing = false }
-    .onDisappear { if !editing { leave("back") } }
+    .onAppear { editing = false; shown = true }
+    .onDisappear { shown = false; if !editing { leave("back") } }
     .task {
       do {
         for try await entry in backend.librarySave(id: id) {
@@ -133,6 +134,7 @@ struct SaveSpotRevealView: View {
       failedExit = action
       return
     }
+    guard shown else { return }
     switch action {
     case .done:
       log("done")

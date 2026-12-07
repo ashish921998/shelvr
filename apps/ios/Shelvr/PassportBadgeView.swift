@@ -39,7 +39,9 @@ struct PassportBadgeView: View {
             } else { label(title, state) }
           }
         } else if failures.isEmpty {
-          ForEach(0..<max(rows, 1), id: \.self) { _ in placeholderRow }
+          VStack(alignment: .leading, spacing: 12) { ForEach(0..<max(rows, 1), id: \.self) { _ in placeholderRow } }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(copy("common.loading"))
         }
         if !failures.isEmpty { Button(copy("common.retry")) { attempt += 1 }.buttonStyle(.bordered) }
       }

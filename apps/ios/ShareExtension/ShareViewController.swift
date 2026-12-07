@@ -71,7 +71,7 @@ final class ShareViewController: UIViewController {
         cancel.alpha = 0
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         UIAccessibility.post(notification: .announcement, argument: message.text)
-        try? await Task.sleep(for: .seconds(1.5))
+        try? await Task.sleep(for: .seconds(UIAccessibility.isVoiceOverRunning ? 5 : 1.5))
         close()
       } catch ShareInboxError.ownerChanged {
         message.text = copy("share.itemFailure")

@@ -41,7 +41,7 @@ struct CityPageView: View {
           try Task.checkCancellation()
           headerCity = cities.first { PassportSection.cityKey($0.city) == PassportSection.cityKey(city) }
           let hasPhoto = headerCity.map { !LibraryCityPhoto.candidates(for: $0).isEmpty } ?? false
-          if photoSlot == nil || (photoSlot == true && !hasPhoto) { photoSlot = hasPhoto }
+          photoSlot = hasPhoto
         }
       } catch { if !Task.isCancelled { headerCity = nil; if photoSlot == nil { photoSlot = false } } }
     }

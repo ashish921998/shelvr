@@ -81,7 +81,7 @@ struct ExploreView: View {
       let reading = Set(previous.filter { $0.status == "processing" }.map(\.id))
       if let finished = current.first(where: { $0.needsReview && reading.contains($0.id) }) {
         unplacedID = finished.id
-        if onScreen { savedLink = nil }
+        if onScreen, savedLink == .item(finished.id) { savedLink = nil }
       }
     }
     .onChange(of: savedLink) { _, link in if link != nil { unplacedID = nil } }
