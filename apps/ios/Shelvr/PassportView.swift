@@ -9,8 +9,6 @@ struct PassportView: View {
   @State private var stamps: [PassportStamp]?
   @State private var cities: [PassportCityStamp]?
   @State private var completion: [PassportCompletion]?
-  @State private var entitlement: PassportEntitlement?
-  @State private var badgeStamps: [BadgeStamp]?
   @State private var selected: PassportStamp?
   @State private var showBooklet = false
   @State private var afterStamp: String?
@@ -39,9 +37,8 @@ struct PassportView: View {
                 return nil
               }
               if !stamped.isEmpty { stampsCard(stamped, palette: palette) }
-              if let cities, let completion, let entitlement, let badgeStamps {
-                PassportBadgeView(cities: cities, completion: completion, entitlement: entitlement, stamps: badgeStamps)
-                  .paperCard(palette)
+              if let cities, let completion {
+                PassportBadgeView(cities: cities, completion: completion).paperCard(palette)
               }
               if let already = AppLink("/already-been") {
                 NavigationLink(value: already) {
@@ -92,25 +89,15 @@ struct PassportView: View {
       await watch("placeVisits:listPassportStamps", [PassportStamp].self) { stamps = $0 }
     }
     .task(id: retry) {
-      cities = nil
       await watch("cityStamps:listCityStamps", [PassportCityStamp].self) { cities = $0 }
     }
     .task(id: retry) {
       await watch("placeVisits:cityCompletion", [PassportCompletion].self) { completion = $0 }
     }
-    .task(id: retry) {
-      guard cardCity == nil else { return }
-      await watch("subscriptions:getEntitlement", PassportEntitlement.self) { entitlement = $0 }
-    }
-    .task(id: retry) {
-      guard cardCity == nil else { return }
-      await watch("placeVisits:listBadgeStamps", [BadgeStamp].self) { badgeStamps = $0 }
-    }
   }
 
   private var settled: Bool {
-    [("cityStamps:listCityStamps", cities != nil), ("placeVisits:cityCompletion", completion != nil),
-     ("subscriptions:getEntitlement", entitlement != nil), ("placeVisits:listBadgeStamps", badgeStamps != nil)]
+    [("cityStamps:listCityStamps", cities != nil), ("placeVisits:cityCompletion", completion != nil)]
       .allSatisfy { name, loaded in loaded || errors.contains(name) }
   }
 
