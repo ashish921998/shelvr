@@ -1,6 +1,7 @@
 package app.shelvr.save
 
 import android.content.Context
+import android.os.Build
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
@@ -10,13 +11,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.core.view.WindowCompat
 import app.shelvr.kit.account.Appearance
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
 
 private val Light = lightColorScheme(
     primary = Color(0xFF935D09),
@@ -69,17 +72,17 @@ private val Dark = darkColorScheme(
 object AppearanceSetting {
     private const val PREFERENCES = "shelvr-appearance"
     private const val KEY = "appearance"
-    private var current: MutableStateFlow<Appearance>? = null
+    private val current = MutableStateFlow(Appearance.SYSTEM)
 
-    @Synchronized
-    private fun state(context: Context): MutableStateFlow<Appearance> =
-        current ?: MutableStateFlow(Appearance.stored(preferences(context).getString(KEY, null))).also { current = it }
+    val value: StateFlow<Appearance> = current.asStateFlow()
 
-    fun value(context: Context): StateFlow<Appearance> = state(context)
+    suspend fun load(context: Context) {
+        current.value = withContext(Dispatchers.IO) { Appearance.stored(preferences(context).getString(KEY, null)) }
+    }
 
-    fun set(context: Context, appearance: Appearance) {
-        state(context).value = appearance
-        preferences(context).edit().putString(KEY, appearance.key).apply()
+    suspend fun set(context: Context, appearance: Appearance) {
+        current.value = appearance
+        withContext(NonCancellable + Dispatchers.IO) { preferences(context).edit().putString(KEY, appearance.key).commit() }
     }
 
     private fun preferences(context: Context) = context.applicationContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
@@ -87,8 +90,7 @@ object AppearanceSetting {
 
 @Composable
 fun darkTheme(): Boolean {
-    val context = LocalContext.current
-    val appearance by remember(context) { AppearanceSetting.value(context) }.collectAsState()
+    val appearance by AppearanceSetting.value.collectAsState()
     return appearance.dark(isSystemInDarkTheme())
 }
 
@@ -100,7 +102,7 @@ fun ShelvrTheme(content: @Composable () -> Unit) {
         window?.let {
             WindowCompat.getInsetsController(it, it.decorView).apply {
                 isAppearanceLightStatusBars = !dark
-                isAppearanceLightNavigationBars = !dark
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) isAppearanceLightNavigationBars = !dark
             }
         }
     }

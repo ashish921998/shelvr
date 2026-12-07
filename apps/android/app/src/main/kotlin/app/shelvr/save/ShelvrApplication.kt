@@ -49,6 +49,7 @@ class ShelvrApplication : Application() {
         client = ConvexClientWithAuth(environment.convexUrl.toString(), SessionAuthProvider(session))
         val oauth = OAuthFlow(session, environment.oauthRedirect, KeystoreSecretStore(this, "oauth"))
         backend = Backend(environment, session, oauth, AndroidConvexConnection(client, this), scope)
+        scope.launch { AppearanceSetting.load(this@ShelvrApplication) }
         TrialReminders.watch(this, backend.state, scope)
         push = PushController(this, environment, backend, session, scope)
         Analytics.start(this, BuildConfig.POSTHOG_PROJECT_TOKEN, BuildConfig.POSTHOG_HOST, BuildConfig.SHELVR_VARIANT)

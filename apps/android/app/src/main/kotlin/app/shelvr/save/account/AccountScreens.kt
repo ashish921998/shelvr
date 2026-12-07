@@ -252,13 +252,14 @@ private fun SettingsScreen(session: SessionViewModel, openUrl: (String) -> Unit)
 @Composable
 private fun AppearancePicker() {
     val context = LocalContext.current
-    val chosen by remember(context) { AppearanceSetting.value(context) }.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    val chosen by AppearanceSetting.value.collectAsStateWithLifecycle()
     Text(stringResource(R.string.profile_appearance), style = MaterialTheme.typography.titleSmall)
     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().testTag("appearance_picker")) {
         APPEARANCES.forEachIndexed { index, (appearance, label) ->
             SegmentedButton(
                 selected = chosen == appearance,
-                onClick = { AppearanceSetting.set(context, appearance) },
+                onClick = { scope.launch { AppearanceSetting.set(context, appearance) } },
                 shape = SegmentedButtonDefaults.itemShape(index, APPEARANCES.size),
                 modifier = Modifier.testTag("appearance_${appearance.key}"),
             ) { Text(stringResource(label), maxLines = 1) }
@@ -273,7 +274,12 @@ private fun ReminderToggles(pro: ProViewModel, access: NotificationAccess?, rech
     val scope = rememberCoroutineScope()
     val permitted = access == NotificationAccess.ALLOWED
     var answer by remember { mutableStateOf<CompletableDeferred<Boolean>?>(null) }
-    val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> answer?.complete(granted) }
+    val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        Analytics.capture("notification_permission_result", mapOf("outcome" to if (granted) "granted" else "denied"))
+        if (granted) app.push.retryEnrollment() else app.push.refresh()
+        recheck()
+        answer?.complete(granted)
+    }
     var attempt by remember { mutableIntStateOf(0) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<Int?>(null) }
@@ -291,11 +297,7 @@ private fun ReminderToggles(pro: ProViewModel, access: NotificationAccess?, rech
         val pending = CompletableDeferred<Boolean>().also { answer = it }
         NotificationPermission.markAsked(context)
         request.launch(Manifest.permission.POST_NOTIFICATIONS)
-        val granted = pending.await()
-        Analytics.capture("notification_permission_result", mapOf("outcome" to if (granted) "granted" else "denied"))
-        if (granted) app.push.retryEnrollment() else app.push.refresh()
-        recheck()
-        return granted
+        return pending.await()
     }
 
     fun set(enabled: Boolean, weekly: Boolean) {
