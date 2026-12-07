@@ -11,8 +11,6 @@ struct SavedPlacesMap: View {
   let searchFocusChanged: (Bool) -> Void
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
-  @Environment(\.colorScheme) private var scheme
-  @Environment(\.dynamicTypeSize) private var typeSize
   @Environment(\.palette) private var palette
   @ScaledMetric(relativeTo: .body) private var searchControlHeight: CGFloat = 44
   @State private var saved: [MapPlace]?
@@ -26,6 +24,7 @@ struct SavedPlacesMap: View {
   @State private var location = MapLocation()
   @State private var selectedLabelID: String?
   @State private var pinSheet: PinSheet?
+  @State private var showingFilters = false
   @State private var planCity: String?
   @State private var errors = Set<String>()
   @State private var retry = 0
@@ -115,6 +114,9 @@ struct SavedPlacesMap: View {
       .alert(copy("common.unavailable"), isPresented: $location.unavailable) {
         Button(copy("common.close")) {}
       }
+      .sheet(isPresented: $showingFilters) {
+        MapFiltersSheet(scene: scene, filters: filters, apply: applyFilters) { showingFilters = false }
+      }
       .sheet(item: $pinSheet) { destination in
         switch destination {
         case .cluster(let places):
@@ -197,8 +199,8 @@ struct SavedPlacesMap: View {
           searching = true
           resultsOpen = true
         }
+        filtersButton(scene, palette: palette)
       }
-      filterStrip(scene, palette: palette).padding(.horizontal, -20)
     }
     .padding(.horizontal, 20)
     .foregroundStyle(palette.foreground)
@@ -303,53 +305,6 @@ struct SavedPlacesMap: View {
     }
   }
 
-  @ViewBuilder
-  private func filterStrip(_ scene: MapScene, palette: HomeChromePalette) -> some View {
-    let showClear = filters.kinds.count > 1
-    let scrollClear = showClear && typeSize.isAccessibilitySize
-    let pinClear = showClear && !scrollClear
-    let hasActions = pinClear || scene.showsWentSwitch
-    let visitTitled = scene.showsWentSwitch && scene.filters.went != .all && !typeSize.isAccessibilitySize
-    if showClear || hasActions || !scene.chips.isEmpty {
-      HStack(spacing: 5) {
-        ScrollView(.horizontal) {
-          HStack(spacing: 5) {
-            ForEach(scene.chips, id: \.self) { kind in
-              let count = scene.chipCounts[kind, default: 0]
-              let title = copy(kind.labelKey)
-              let selected = filters.kinds.contains(kind)
-              Button {
-                var next = filters
-                if next.kinds.insert(kind).inserted {
-                  Analytics.capture("map_filter_selected", ["kind": kind.rawValue])
-                } else { next.kinds.remove(kind) }
-                applyFilters(next)
-              } label: {
-                chipLabel(title, symbol: kind.mapSymbol, selected: selected,
-                  palette: palette, color: Color(uiColor: MapPinPalette.color(for: kind)), count: count)
-              }
-              .accessibilityLabel([title, copy("passport.placesCount", count: count)].joined(separator: ", "))
-              .accessibilityAddTraits(selected ? .isSelected : [])
-            }
-            if scrollClear { clearCategoryButton(palette) }
-          }
-          .padding(.vertical, 2)
-        }
-        .contentMargins(.leading, 14, for: .scrollContent)
-        .contentMargins(.trailing, hasActions ? 3 : 14, for: .scrollContent)
-        .scrollIndicators(.hidden)
-        .accessibilityLabel(copy("map.filters"))
-        if hasActions {
-          HStack(spacing: 5) {
-            if pinClear { clearCategoryButton(palette, titled: !visitTitled) }
-            if scene.showsWentSwitch { visitStatusMenu(scene.filters.went, titled: visitTitled, palette: palette) }
-          }
-          .padding(.trailing, 14)
-        }
-      }
-    }
-  }
-
   private func searchPanel(_ scene: MapScene, palette: HomeChromePalette, catalogLoading: Bool,
     catalogFailed: Bool, showAttribution: Bool) -> some View {
     let controlHeight = max(44, searchControlHeight)
@@ -366,6 +321,7 @@ struct SavedPlacesMap: View {
         }
         .padding(.horizontal, 16).frame(minHeight: controlHeight)
         .background(palette.frame, in: Capsule())
+        filtersButton(scene, palette: palette)
         Button {
           searching = false
           focusedSearch = false
@@ -378,7 +334,6 @@ struct SavedPlacesMap: View {
         }
       }
       .frame(minHeight: 50)
-      if focusedSearch { filterStrip(scene, palette: palette).padding(.horizontal, -20) }
       retryControl(palette, catalogFailed: catalogFailed)
       if showAttribution, !scene.visible.isEmpty, let url = URL(string: "https://docs.overturemaps.org/attribution/") {
         Link("Overture Maps", destination: url)
@@ -453,6 +408,26 @@ struct SavedPlacesMap: View {
     }
   }
 
+  @ViewBuilder
+  private func filtersButton(_ scene: MapScene, palette: HomeChromePalette) -> some View {
+    if !scene.chips.isEmpty || scene.showsWentSwitch || !filters.kinds.isEmpty {
+      let count = scene.filters.activeCount
+      roundButton("line.3.horizontal.decrease", label: copy("map.filters"), palette: palette) {
+        pinSheet = nil
+        showingFilters = true
+      }
+      .overlay(alignment: .topTrailing) {
+        if count > 0 {
+          Text(count.formatted()).font(.caption2.bold()).foregroundStyle(.white)
+            .padding(.horizontal, 5).frame(minWidth: 18, minHeight: 18)
+            .background(Color("AccentColor"), in: Capsule())
+            .allowsHitTesting(false).accessibilityHidden(true)
+        }
+      }
+      .accessibilityValue(count > 0 ? count.formatted() : "")
+    }
+  }
+
   private func roundButton(_ symbol: String, label: String, palette: HomeChromePalette,
     shape: some Shape = Circle(), action: @escaping () -> Void) -> some View {
     Button(action: action) {
@@ -461,54 +436,6 @@ struct SavedPlacesMap: View {
         .frame(width: 44, height: 44).mapChrome(shape, palette: palette)
         .contentShape(Rectangle())
     }.accessibilityLabel(label)
-  }
-
-  private func visitStatusMenu(_ scope: WentFilter, titled: Bool, palette: HomeChromePalette) -> some View {
-    let (title, symbol) = switch scope {
-    case .all: (copy("map.filterAll"), "bookmark")
-    case .want: (copy("passport.wantToGo"), "bookmark.fill")
-    case .went: (copy("passport.wentNoDate"), "checkmark.circle.fill")
-    }
-    let chip = chipLabel(titled ? title : nil, symbol: symbol, selected: scope != .all, palette: palette, tapHeight: false)
-    return chip.accessibilityHidden(true).overlay {
-      Menu {
-        Button { setWentFilter(.all) } label: {
-          Label(copy("map.filterAll"), systemImage: scope == .all ? "checkmark" : "map")
-        }
-        Button { setWentFilter(.want) } label: {
-          Label(copy("passport.wantToGo"), systemImage: scope == .want ? "checkmark" : "bookmark")
-        }
-        Button { setWentFilter(.went) } label: {
-          Label(copy("passport.wentNoDate"), systemImage: scope == .went ? "checkmark" : "checkmark.circle")
-        }
-      } label: {
-        Color.clear.contentShape(Rectangle())
-      }
-      .padding(.vertical, -7)
-      .accessibilityLabel(copy("map.visitStatus"))
-      .accessibilityValue(title)
-    }
-    .frame(minHeight: 44)
-  }
-
-  private func clearCategoryFilters() {
-    var next = filters
-    next.kinds = []
-    applyFilters(next)
-  }
-
-  private func clearCategoryButton(_ palette: HomeChromePalette, titled: Bool = true) -> some View {
-    let title = copy("map.clearCategoryFilters")
-    return Button(action: clearCategoryFilters) {
-      chipLabel(titled ? title : nil, symbol: "xmark", selected: false, palette: palette)
-    }
-    .accessibilityLabel(title)
-  }
-
-  private func setWentFilter(_ value: WentFilter) {
-    var next = filters
-    next.went = value
-    applyFilters(next)
   }
 
   private func cancelCameraRequests() {
@@ -536,39 +463,6 @@ struct SavedPlacesMap: View {
     selectedLabelID = nil
     let request = catalogRequest
     moveCamera(.fitFilteredPlaces, refitWhenCatalogArrives: request != nil && catalogResponse?.request != request)
-  }
-
-  private func chipLabel(_ title: String?, symbol: String, selected: Bool, palette: HomeChromePalette,
-    color: Color? = nil, count: Int? = nil, tapHeight: Bool = true) -> some View {
-    let glyph = color.map { scheme == .dark ? $0.mix(with: palette.foreground, by: 0.55) : $0 }
-    return HStack(spacing: 4) {
-      Image(systemName: symbol)
-        .font(.system(size: 15, weight: .medium))
-        .foregroundStyle(glyph ?? palette.foreground)
-        .frame(width: 18)
-        .accessibilityHidden(true)
-      if let title {
-        Text(title).font(.footnote.bold())
-          .fixedSize(horizontal: true, vertical: false)
-      }
-      if let count {
-        Text(count.formatted()).font(.caption.bold()).foregroundStyle(palette.muted)
-      }
-    }
-    .foregroundStyle(palette.foreground)
-    .padding(.horizontal, 8).padding(.vertical, 4)
-    .frame(minHeight: 30)
-    .background {
-      if selected {
-        Capsule().fill(palette.surface)
-        Capsule().fill(Color("AccentColor").opacity(0.24))
-      }
-    }
-    .overlay {
-      if selected { Capsule().strokeBorder(palette.primaryText, lineWidth: 1.25) }
-    }
-    .mapChrome(Capsule(), palette: palette, solid: selected)
-    .frame(minHeight: tapHeight ? 44 : nil).contentShape(Rectangle())
   }
 
   private func updateDiscoverArea(_ area: DiscoverBox) {

@@ -244,3 +244,11 @@ import Testing
   #expect(MapPlace.suggestions(saved: saved, visits: visits, city: "Porto").isEmpty)
   #expect(MapPlace.suggestions(saved: saved, visits: visits, city: nil).isEmpty)
 }
+
+@Test func mapFiltersCountActiveCategoriesAndVisitStatus() {
+  #expect(MapFilters().activeCount == 0)
+  #expect(MapFilters(kinds: [.food, .dessert]).activeCount == 2)
+  #expect(MapFilters(went: .want, kinds: [.food]).activeCount == 2)
+  let scene = MapScene(saved: [], discover: [], visits: [], filters: .init(went: .went))
+  #expect(scene.filters.activeCount == 0)
+}
