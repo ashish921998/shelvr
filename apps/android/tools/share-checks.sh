@@ -90,6 +90,21 @@ show_library() {
   return 0
 }
 
+type_into() {
+  local id=$1 text=$2 current=
+  for attempt in 1 2 3; do
+    adb shell input text "'$text'"
+    for ((i = 0; i < 10; i += 2)); do
+      current=$(nodes "$id" text | head -1)
+      [[ $current == "$text" ]] && return 0
+      sleep 2
+    done
+    log "$id holds '$current' after typing (attempt $attempt)"
+    adb shell input keyevent KEYCODE_MOVE_END $(printf 'KEYCODE_DEL %.0s' $(seq $((${#current} + 1))))
+  done
+  fail "$id never held $text"
+}
+
 saved_count() { nodes recent_save text | grep -cxF "$1" || true; }
 
 wait_saved_once() {
@@ -233,7 +248,7 @@ shot 10-retry-saved-once
 log "6. paste a link"
 tap open_paste_link
 wait_for paste_link_field
-adb shell input text "'$BASE/pasted'"
+type_into paste_link_field "$BASE/pasted"
 tap paste_link_save
 wait_saved_once "$BASE/pasted"
 [[ $(saved_count "$BASE/lost-response") == 1 ]] || fail "$BASE/lost-response saved $(saved_count "$BASE/lost-response") times"

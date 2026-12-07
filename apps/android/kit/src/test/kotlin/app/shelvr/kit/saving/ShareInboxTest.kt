@@ -7,6 +7,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Test
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 
@@ -135,6 +136,29 @@ class ShareInboxTest {
         inbox.activate("second")
         assertThrows<ShareInboxException.OwnerChanged> { failure.share.discard() }
         assertEquals(listOf(original[0]), inbox.manifests(batch))
+    }
+
+    @Test fun aFailedDrainNamesOnlyTheBatchesItListed() = runTest {
+        val bad = link("https://example.com/bad")
+        inbox.queue(listOf(bad), "first")
+        var sharedDuringTheDrain = false
+        val failure = requireValue(inbox.drain("first", send = {
+            if (!sharedDuringTheDrain) inbox.queue(listOf(link("https://example.com/late")), "first")
+            sharedDuringTheDrain = true
+            throw IOException("refused")
+        }))
+        assertEquals(bad.operationId, failure.share.delivery.getOrThrow().operationId)
+        assertTrue(inbox.hasUnlisted("first", failure.listed))
+        assertEquals(1, failure.listed.size)
+        assertEquals(2, inbox.batches().size)
+        inbox.activate("second")
+        assertFalse(inbox.hasUnlisted("second", emptySet()))
+    }
+
+    @Test fun aSoleFailedShareLeavesNothingUnlisted() = runTest {
+        inbox.queue(listOf(link("https://example.com/bad")), "first")
+        val failure = requireValue(inbox.drain("first", send = { throw IOException("refused") }))
+        assertFalse(inbox.hasUnlisted("first", failure.listed))
     }
 
     @Test fun aCorruptManifestCanStillBeDiscardedByItsOwner() = runTest {

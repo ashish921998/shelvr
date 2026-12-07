@@ -25,6 +25,7 @@ class ShareInboxProcessor(private val inbox: ShareInbox, private val saver: Shar
         val copyKey: String = "share.retryHelp",
         val canRecoverNote: Boolean = false,
         val requiresPro: Boolean = false,
+        val listed: Set<String> = emptySet(),
     )
 
     fun updateOwner() = inbox.activate(saver.userId)
@@ -58,13 +59,14 @@ class ShareInboxProcessor(private val inbox: ShareInbox, private val saver: Shar
             failed = false
         }) ?: return null
         if (refusal.error is ShareInboxException.LongNoteNeedsRecovery) {
-            return Failure(refusal.share, "share.longNoteRecovery", canRecoverNote = true)
+            return Failure(refusal.share, "share.longNoteRecovery", canRecoverNote = true, listed = refusal.listed)
         }
         val requiresPro = SaveRefused.stage(refusal.error) == SaveRefused.PRO_REQUIRED
         return Failure(
             share = refusal.share,
             copyKey = if (requiresPro) "freePlan.leftBody" else "share.retryHelp",
             requiresPro = requiresPro,
+            listed = refusal.listed,
         )
     }
 
