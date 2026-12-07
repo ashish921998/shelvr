@@ -28,6 +28,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -419,11 +420,15 @@ class BackendTest {
         backend.signIn(SignInCredential.Anonymous)
         runCurrent()
         val first = backend.sessions.value
+        val before = backend.currentSession
         connection.authenticated.value = false
         runCurrent()
+        assertNull(backend.currentSession)
         backend.start()
         assertEquals(Backend.State.SignedIn("usera"), backend.state.value)
         assertEquals(first + 1, backend.sessions.value)
+        assertEquals(Backend.Session("usera", first + 1), backend.currentSession)
+        assertNotEquals(before, backend.currentSession)
     }
 
     @Test

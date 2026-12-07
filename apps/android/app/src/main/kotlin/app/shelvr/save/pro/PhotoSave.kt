@@ -199,7 +199,7 @@ fun PhotoSaveScreen(pro: ProViewModel, onDone: () -> Unit) {
 
     fun save() {
         val uri = selection ?: return
-        val owner = pro.account.value ?: return
+        val owner = pro.liveAccount() ?: return
         if (request != null) return
         val saveOperation = PhotoSave.operationId(operationId)
         val properties = mapOf("save_source" to "photo_import", "save_kind" to "image", "operation_id" to saveOperation)

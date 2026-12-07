@@ -49,6 +49,8 @@ class Backend(
         data object Offline : State
     }
 
+    data class Session(val userId: String, val number: Long)
+
     private val _state = MutableStateFlow<State>(State.Starting)
     private val _sessions = MutableStateFlow(0L)
     private val transitions = Mutex()
@@ -59,6 +61,12 @@ class Backend(
 
     val state: StateFlow<State> = _state.asStateFlow()
     val sessions: StateFlow<Long> = _sessions.asStateFlow()
+
+    val currentSession: Session?
+        get() {
+            val signedIn = _state.value as? State.SignedIn ?: return null
+            return Session(signedIn.userId, _sessions.value)
+        }
 
     fun onLocalSignOut(listener: (departing: String?) -> Unit) {
         localSignOutListeners += listener

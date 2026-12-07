@@ -91,7 +91,7 @@ fun BillingSheet(
         val run = confirmation.sync(
             BillingAccount(account.session, account.userId),
             current = {
-                val now = pro.account.value ?: return@sync null
+                val now = pro.liveAccount() ?: return@sync null
                 BillingAccount(now.session, BillingIdentity.appUserId ?: return@sync null)
             },
             synchronize = { pro.client.action<Boolean>("subscriptions:syncPurchase") },
@@ -131,7 +131,7 @@ fun BillingSheet(
         }
         var reason = "identity_not_ready"
         try {
-            val account = pro.account.value ?: throw BillingUnavailable()
+            val account = pro.liveAccount() ?: throw BillingUnavailable()
             BillingIdentity.select(context, account.userId, environment)
             if (destination == BillingDestination.PAYWALL) {
                 reason = "sdk_unavailable"

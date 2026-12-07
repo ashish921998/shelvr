@@ -90,7 +90,9 @@ class ProViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun isCurrent(account: ProAccount): Boolean = this.account.value == account
+    fun liveAccount(): ProAccount? = backend.currentSession?.let { ProAccount(it.userId, it.number) }
+
+    fun isCurrent(account: ProAccount): Boolean = liveAccount() == account
 
     private val plan: Flow<Owned<Read<ServerPlan>>> = combine(account, retries) { owner, _ -> owner }.flatMapLatest { owner ->
         if (owner == null) {
