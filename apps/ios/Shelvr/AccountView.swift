@@ -48,7 +48,7 @@ struct AccountView: View {
             }
           }
         } else if planFailed { Button(copy("common.retry")) { retry += 1 } }
-        else { ProgressView(copy("pro.checking")) }
+        else { Label { Text(copy("pro.checking")) } icon: { ProgressView() } }
       }
       Section {
         Picker(copy("profile.appearance"), selection: $appearance) {
@@ -61,6 +61,8 @@ struct AccountView: View {
           NavigationLink(copy("feedback.open")) { FeedbackView().scrollContentBackground(.hidden).background(palette.background.ignoresSafeArea()) }
         } else if userLoaded {
           Link(copy("support.contact"), destination: FeedbackView.support)
+        } else {
+          Text(copy("feedback.open")).redacted(reason: .placeholder).accessibilityHidden(true)
         }
         NavigationLink(copy("profile.settings")) { AccountSettingsView().scrollContentBackground(.hidden).background(palette.background.ignoresSafeArea()) }
       }
