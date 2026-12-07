@@ -35,13 +35,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: android-${{ github.event_name == 'pull_request' && (github.event.action != 'labeled' || github.event.label.name == 'android-soak') && github.ref || github.run_id }}
+  group: android-${{ github.event_name == 'pull_request' && (github.event.action != 'labeled' || contains(fromJSON('["android-soak", "android-screens"]'), github.event.label.name)) && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
     name: Kit tests and builds
-    if: github.event.action != 'labeled' || github.event.label.name == 'android-soak'
+    if: github.event.action != 'labeled' || contains(fromJSON('["android-soak", "android-screens"]'), github.event.label.name)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -92,8 +92,9 @@ jobs:
     name: Emulator session checks
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ (github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'android-soak')) && 120 || 45 }}
+    timeout-minutes: ${{ (github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'android-soak')) && 120 || contains(github.event.pull_request.labels.*.name, 'android-screens') && 75 || 45 }}
     env:
+      SCREENS: ${{ contains(github.event.pull_request.labels.*.name, 'android-screens') && '1' || '0' }}
       OFFLINE_SECONDS: ${{ (github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'android-soak')) && '3900' || '15' }}
       ANDROID_SERIAL: emulator-5554
     steps:
@@ -129,6 +130,9 @@ jobs:
             REPLACE_INSTALL=1 bash apps/android/tools/share-checks.sh build/app-debug.apk build/emulator-checks/share
             REPLACE_INSTALL=1 bash apps/android/tools/library-checks.sh build/app-debug.apk build/emulator-checks/library
             bash apps/android/tools/map-checks.sh build/emulator-checks/map
+            [ "$SCREENS" != 1 ] || bash apps/android/tools/account-checks.sh build/emulator-checks/account
+            [ "$SCREENS" != 1 ] || adb shell cmd uimode night yes
+            [ "$SCREENS" != 1 ] || bash apps/android/tools/account-checks.sh build/emulator-checks/account-dark
 
       - name: Keep the screenshots and logs
         if: always()

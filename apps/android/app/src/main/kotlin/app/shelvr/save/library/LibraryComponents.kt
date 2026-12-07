@@ -112,7 +112,7 @@ fun FeaturedCard(modifier: Modifier = Modifier, content: @Composable () -> Unit)
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(MaterialTheme.colorScheme.surfaceContainer)
-            .border(0.5.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(16.dp)),
+            .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp)),
     ) { content() }
 }
 
@@ -133,7 +133,7 @@ fun skeletonAlpha(): Float {
 @Composable
 fun SkeletonBlock(width: Dp?, height: Dp, alpha: Float, corner: Dp = 6.dp) {
     val base = if (width != null) Modifier.width(width) else Modifier.fillMaxWidth()
-    Box(base.height(height).alpha(alpha).clip(RoundedCornerShape(corner)).background(MaterialTheme.colorScheme.outline))
+    Box(base.height(height).alpha(alpha).clip(RoundedCornerShape(corner)).background(MaterialTheme.colorScheme.outlineVariant))
 }
 
 @Composable

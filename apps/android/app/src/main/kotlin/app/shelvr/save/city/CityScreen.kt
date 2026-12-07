@@ -177,7 +177,7 @@ private fun CityContent(
             item("pins") {
                 SectionCard {
                     pins.forEachIndexed { index, pin ->
-                        if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                        if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         PinRow(pin, pin in went, canStamp, openItem?.let { open -> { open(pin.itemId) } }) { stamp(pin, it) }
                     }
                 }
@@ -187,7 +187,7 @@ private fun CityContent(
             item("remaining") {
                 SectionCard {
                     remaining.forEachIndexed { index, save ->
-                        if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                        if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
                             modifier = Modifier.clickable(enabled = openItem != null) { openItem?.invoke(save.id) },
@@ -215,7 +215,6 @@ private fun Progress(visited: Int, total: Int) {
         LinearProgressIndicator(
             progress = { if (total == 0) 0f else visited.toFloat() / total },
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)),
-            drawStopIndicator = {},
         )
     }
 }

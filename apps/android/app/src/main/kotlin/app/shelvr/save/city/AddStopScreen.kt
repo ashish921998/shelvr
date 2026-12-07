@@ -40,6 +40,7 @@ import app.shelvr.kit.city.TripPlaceChoice
 import app.shelvr.kit.city.TripSavePlace
 import app.shelvr.kit.city.TripSearchPlace
 import app.shelvr.save.R
+import app.shelvr.save.chipCheck
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -108,7 +109,7 @@ fun AddStopScreen(tripId: String, initialDay: Int, navigator: CityNavigator) {
                     Label(stringResource(R.string.trip_add_to))
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items((0..loadedTrip.days.size).toList()) { value ->
-                            FilterChip(day == value, { day = value }, enabled = !busy, label = {
+                            FilterChip(day == value, { day = value }, enabled = !busy, leadingIcon = chipCheck(day == value), label = {
                                 Text(if (value == 0) stringResource(R.string.trip_unplanned) else stringResource(R.string.trip_day, value))
                             })
                         }
