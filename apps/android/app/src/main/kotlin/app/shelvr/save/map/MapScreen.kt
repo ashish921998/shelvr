@@ -507,7 +507,7 @@ private fun FilterSheet(scene: MapScene, filters: MapFilters, apply: (MapFilters
                 ) {
                     Icon(kind.icon, contentDescription = null, tint = MapPinPalette.color(kind), modifier = Modifier.size(22.dp))
                     Text(stringResource(kind.label), fontSize = 16.sp, modifier = Modifier.weight(1f))
-                    Text(scene.chipCounts[kind]?.toString().orEmpty(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text((scene.chipCounts[kind] ?: 0).toString(), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Checkbox(checked = selected, onCheckedChange = null)
                 }
             }
