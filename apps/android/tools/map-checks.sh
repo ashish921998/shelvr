@@ -302,4 +302,6 @@ adb logcat -d >"$OUT/logcat.txt" || true
 crashes=$(adb logcat -d -b crash | grep -F "$PKG" || true)
 [[ -z $crashes ]] || { log "FAIL: the app crashed"; echo "$crashes"; exit 1; }
 log "PASS"
+
+bash "$(dirname "$0")/social-checks.sh" "$(dirname "$OUT")/social"
 bash "$(dirname "$0")/account-checks.sh" "$(dirname "$OUT")/account"

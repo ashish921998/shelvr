@@ -168,7 +168,7 @@ private fun Legend(color: Color, label: String) {
     }
 }
 
-private suspend fun shareImage(context: Context, city: String, bitmap: Bitmap) {
+internal suspend fun shareImage(context: Context, city: String, bitmap: Bitmap) {
     val file = withContext(Dispatchers.IO) {
         val folder = File(context.cacheDir, "city-cards").apply { mkdirs() }
         val stale = System.currentTimeMillis() - 60 * 60 * 1000

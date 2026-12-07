@@ -52,6 +52,7 @@ fun LibraryTab(padding: PaddingValues, open: (String) -> Unit, pro: ProViewModel
         LibraryHomeScreen(
             activityLibrary(),
             open = { open(it.link) },
+            openLink = open,
             actions = {
                 IconButton(onClick = { open("/profile") }, modifier = Modifier.testTag("open_profile")) {
                     Icon(painterResource(R.drawable.ic_profile), contentDescription = stringResource(R.string.navigation_profile))

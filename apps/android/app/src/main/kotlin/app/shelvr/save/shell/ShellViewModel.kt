@@ -126,6 +126,11 @@ class ShellViewModel(private val saved: SavedStateHandle) : ViewModel() {
         update(_state.value.navigate(next.link))
     }
 
+    fun dropLink() {
+        link = null
+        publish()
+    }
+
     private fun dropPush() {
         push = null
         pushAccount = null

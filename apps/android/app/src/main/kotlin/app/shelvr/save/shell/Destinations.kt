@@ -34,6 +34,8 @@ import app.shelvr.save.library.LibraryListScreen
 import app.shelvr.save.library.LibraryRoute
 import app.shelvr.save.library.PlaceEditorScreen
 import app.shelvr.save.library.activityLibrary
+import app.shelvr.save.social.SocialDestination
+import app.shelvr.save.social.SocialRoute
 
 @Composable
 fun Destination(
@@ -46,6 +48,7 @@ fun Destination(
 ) {
     val library = LibraryRoute.from(link)
     val city = PlanLink.parse(link.route)?.let(CityRoute::from)
+    val social = SocialRoute.from(link)
     when {
         link.path.firstOrNull() == "profile" -> {
             val page = link.path.getOrNull(1)
@@ -60,6 +63,7 @@ fun Destination(
         }
         library != null -> LibraryDestination(library, shell, openUrl, isTop)
         city != null -> CityFlow(city, onExit = shell::back, openOther = shell::open)
+        social != null -> SocialDestination(social, shell::open, { shell.back(); shell.open(it) }, shell::back, isTop)
         else -> PlaceholderDestination(link, shell::back)
     }
 }
