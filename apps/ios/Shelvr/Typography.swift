@@ -40,6 +40,10 @@ extension View {
     font(.custom(UIFont.displayName, size: style.size, relativeTo: style.textStyle)).fontDesign(nil)
   }
 
+  func brandFont(_ size: CGFloat, relativeTo style: Font.TextStyle = .title) -> some View {
+    font(.custom("CrimsonProRoman-Regular", size: size, relativeTo: style)).fontDesign(nil)
+  }
+
   func sheetTitle(_ title: some StringProtocol) -> some View {
     navigationTitle(title).toolbarTitleDisplayMode(.inlineLarge)
   }

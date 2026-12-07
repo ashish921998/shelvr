@@ -3,8 +3,8 @@ import ShelvrKit
 
 final class PlaceAnnotationView: MKAnnotationView {
   static let placeIdentifier = "shelvr-place"
-  private static let ink = UIColor(red: 45/255, green: 35/255, blue: 23/255, alpha: 1)
-  private static let paper = UIColor(red: 255/255, green: 249/255, blue: 234/255, alpha: 1)
+  static let ink = UIColor(red: 45/255, green: 35/255, blue: 23/255, alpha: 1)
+  static let paper = UIColor(red: 255/255, green: 249/255, blue: 234/255, alpha: 1)
   private static let discoverPaper = UIColor(red: 245/255, green: 248/255, blue: 247/255, alpha: 1)
   private static let discoverRim = UIColor(red: 125/255, green: 147/255, blue: 140/255, alpha: 1)
 

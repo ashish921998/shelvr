@@ -98,6 +98,7 @@ struct OnboardingOpener: View {
   @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
   @Environment(\.dynamicTypeSize) private var type
   @Environment(\.scenePhase) private var phase
+  @Environment(\.colorScheme) private var scheme
   @State private var position: Int? = 0
   private var page: Int { ((position ?? 0) + photos.count) % photos.count }
   @State private var interacted = false
@@ -109,35 +110,37 @@ struct OnboardingOpener: View {
 
   var body: some View {
     VStack(spacing: 6) {
-      HStack(spacing: 6) {
-        FirstRunPicture(name: "first-run-icon", ext: "png").frame(width: 25, height: 25).clipShape(.rect(cornerRadius: 6))
-        Text("shelvr").font(.custom("CrimsonProRoman-Regular", size: 32, relativeTo: .largeTitle))
+      HStack(spacing: 8) {
+        FirstRunPicture(name: "first-run-icon", ext: "png").frame(width: 30, height: 30).clipShape(.rect(cornerRadius: 7))
+        Text("shelvr").brandFont(38, relativeTo: .largeTitle)
       }.foregroundStyle(palette.foreground).accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
       Text(copy("opener.tagline")).font(.subheadline)
         .foregroundStyle(palette.muted).multilineTextAlignment(.center).frame(maxWidth: .infinity)
       GeometryReader { bounds in
-        let stride = bounds.size.width * 0.68
+        let bezel: CGFloat = 5
+        let screenWidth = min(bounds.size.width * 0.62, bounds.size.height * 640 / 1391) - bezel * 2
+        let stride = screenWidth + bezel * 2 + 22
         let sway: Double = reduced ? 0 : 1
-        let phoneWidth = min(bounds.size.width * 0.64, bounds.size.height * 0.98 * 236 / 490)
         ScrollViewReader { reader in
           ScrollView(.horizontal) {
             HStack(spacing: 0) {
               ForEach(-1...photos.count, id: \.self) { slot in
                 let i = (slot + photos.count) % photos.count
-                let shape = RoundedRectangle(cornerRadius: phoneWidth * 0.13, style: .continuous)
+                let radius = screenWidth * 0.135
                 FirstRunPicture(name: photos[i], ext: "webp").scaledToFill()
-                  .frame(width: phoneWidth, height: phoneWidth * 490 / 236)
-                  .clipShape(shape)
-                  .overlay { shape.strokeBorder(palette.frame, lineWidth: 3) }
-                  .shadow(color: palette.shadow.opacity(0.25), radius: 12, y: 8)
+                  .frame(width: screenWidth, height: screenWidth * 1391 / 640)
+                  .clipShape(.rect(cornerRadius: radius, style: .continuous))
+                  .padding(bezel)
+                  .background(scheme == .dark ? Color(white: 0.055) : palette.foreground,
+                    in: .rect(cornerRadius: radius + bezel, style: .continuous))
+                  .overlay {
+                    RoundedRectangle(cornerRadius: radius + bezel, style: .continuous)
+                      .strokeBorder(palette.border, lineWidth: scheme == .dark ? 1 : 0)
+                  }
                   .frame(width: stride, height: bounds.size.height)
                   .scrollTransition(.interactive, axis: .horizontal) { card, phase in
-                    card.rotationEffect(.degrees(sway * phase.value * 9), anchor: .bottom)
-                      .scaleEffect(1 - sway * abs(phase.value) * 0.12)
-                      .offset(x: -sway * phase.value * 0.42 * stride)
-                      .opacity(1 - abs(phase.value) * 0.15)
+                    card.scaleEffect(1 - sway * abs(phase.value) * 0.08).opacity(1 - abs(phase.value) * 0.78)
                   }
-                  .zIndex(slot == position ? 1 : 0)
                   .id(slot)
               }
             }.scrollTargetLayout()
@@ -166,13 +169,8 @@ struct OnboardingOpener: View {
           @unknown default: break
           }
         }
-      Text(captions[page]).displayFont(.title).multilineTextAlignment(.center)
-      HStack(spacing: 5) {
-        ForEach(photos.indices, id: \.self) { i in
-          Capsule().fill(i == page ? palette.foreground : palette.muted.opacity(0.28))
-            .frame(width: i == page ? 14 : 5, height: 5)
-        }
-      }.accessibilityHidden(true)
+      Text(captions[page]).displayFont(.title).multilineTextAlignment(.center).padding(.top, 10)
+      PageDots(count: photos.count, page: page, palette: palette).padding(.top, 4)
     }.frame(maxWidth: .infinity)
     .onChange(of: page, initial: true) { _, page in
       if viewedPages.insert(page).inserted { Analytics.capture("onboarding_opener_page_viewed", ["page_index": page]) }
@@ -184,6 +182,21 @@ struct OnboardingOpener: View {
         withAnimation(.easeInOut(duration: 0.3)) { position = page + 1 }
       }
     }
+  }
+}
+
+struct PageDots: View {
+  let count: Int
+  let page: Int
+  let palette: HomeChromePalette
+
+  var body: some View {
+    HStack(spacing: 5) {
+      ForEach(0..<count, id: \.self) { i in
+        Capsule().fill(i == page ? palette.foreground : palette.muted.opacity(0.28))
+          .frame(width: i == page ? 14 : 5, height: 5)
+      }
+    }.animation(.snappy(duration: 0.2), value: page).accessibilityHidden(true)
   }
 }
 

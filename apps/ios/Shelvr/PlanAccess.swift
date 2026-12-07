@@ -56,28 +56,25 @@ final class PlanAccess {
 }
 
 struct ProActionGateView: View {
+  let placement: String
   @Environment(\.copy) private var copy
-  @Environment(\.palette) private var palette
-  @State private var operation: SocialOperation
+  @Environment(\.dismiss) private var dismiss
+  @Environment(PlanAccess.self) private var access
+  @State private var billing: BillingDestination?
   @State private var offered = false
-
-  init(placement: String) {
-    _operation = State(initialValue: SocialOperation(placement: placement))
-  }
+  @State private var purchased = false
 
   var body: some View {
-    ContentUnavailableView {
-      Label(copy("pro.unlockShelvr"), systemImage: "sparkles")
-    } actions: {
-      Button(copy("planGate.seePlans")) { operation.askToPurchase() }
-        .inkButton(palette)
-    }
-    .socialOperation(operation, failure: copy("errors.tryAgain"), close: copy("common.close"))
-    .task {
-      guard !offered else { return }
-      offered = true
-      operation.askToPurchase()
-    }
+    ProgressView(purchased ? copy("pro.checking") : "")
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .sheet(item: $billing, onDismiss: { if !purchased && !access.pro { dismiss() } }) { destination in
+        BillingSheet(destination: destination, placement: placement, confirmed: { purchased = true; billing = nil })
+      }
+      .task {
+        guard !offered else { return }
+        offered = true
+        billing = .paywall
+      }
   }
 }
 
