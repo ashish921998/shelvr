@@ -13,7 +13,7 @@ struct PassportBadgeView: View {
   @State private var now = Date()
   @State private var failures = Set<String>()
   @State private var attempt = 0
-  @AppStorage("swift.passport.badgeRows") private var rows = 1
+  @AppStorage("swift.passport.badgeRowsByAccount") private var savedRows = ""
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
@@ -45,7 +45,9 @@ struct PassportBadgeView: View {
         }
         if !failures.isEmpty { Button(copy("common.retry")) { attempt += 1 }.buttonStyle(.bordered) }
       }
-      .onChange(of: shown?.count) { _, count in if let count { rows = count } }
+      .onChange(of: shown?.count) { _, count in
+        if let count, let id = backend.userID { savedRows = "\(id)=\(count)" }
+      }
       .task(id: attempt) {
         await watch("subscriptions:getEntitlement", PassportEntitlement.self) { entitlement = $0; now = Date() }
       }
@@ -71,6 +73,11 @@ struct PassportBadgeView: View {
   }
 
   private var unlocked: Bool { entitlement?.active(at: now) == true }
+
+  private var rows: Int {
+    guard let id = backend.userID, savedRows.hasPrefix(id + "=") else { return 1 }
+    return Int(savedRows.dropFirst(id.count + 1)) ?? 1
+  }
 
   private var shown: [PassportBadge.Progress]? {
     guard entitlement != nil, let stamps else { return nil }

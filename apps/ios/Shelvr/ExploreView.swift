@@ -87,8 +87,8 @@ struct ExploreView: View {
     .onChange(of: savedLink) { _, link in if link != nil { unplacedID = nil } }
     .onAppear { onScreen = true }
     .onDisappear { onScreen = false }
-    .task(id: unplacedID) {
-      guard unplacedID != nil else { return }
+    .task(id: savedLink == nil ? unplacedID : nil) {
+      guard savedLink == nil, unplacedID != nil else { return }
       try? await Task.sleep(for: .seconds(8))
       if !Task.isCancelled { unplacedID = nil }
     }
