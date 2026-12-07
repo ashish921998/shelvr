@@ -101,7 +101,7 @@ struct MapCanvas: UIViewControllerRepresentable {
 
     private func refreshPicks() {
       for view in addedViews.allObjects {
-        view.picked = (view.annotation as? Pin).map { $0.place.id == parent.selectedLabelID } ?? false
+        view.setPicked((view.annotation as? Pin).map { $0.place.id == parent.selectedLabelID } ?? false, animated: true)
       }
     }
 
@@ -354,7 +354,7 @@ struct MapCanvas: UIViewControllerRepresentable {
           if let map { self?.scheduleNames(on: map) }
         }
         view.configure(copy: parent.copy, compact: compactPins)
-        view.picked = (annotation as? Pin).map { $0.place.id == parent.selectedLabelID } ?? false
+        view.setPicked((annotation as? Pin).map { $0.place.id == parent.selectedLabelID } ?? false, animated: false)
       }
       return view
     }

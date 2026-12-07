@@ -22,9 +22,8 @@ final class PlaceAnnotationView: MKAnnotationView {
   private let check = UIImageView()
   private var copy: Copy?
   private var compact = false
-  var picked = false {
-    didSet { if picked != oldValue { applyPick() } }
-  }
+  private var picked = false
+  private var pickAnimator: UIViewPropertyAnimator?
   private var joinsClusters = false
 
   override init(annotation: (any MKAnnotation)?, reuseIdentifier: String?) {
@@ -106,11 +105,22 @@ final class PlaceAnnotationView: MKAnnotationView {
     syncPhoto(nil)
     photo.isHidden = true
     photoSizeChanged = nil
-    picked = false
+    setPicked(false, animated: false)
   }
 
-  private func applyPick() {
-    transform = picked ? CGAffineTransform(scaleX: 1.35, y: 1.35) : .identity
+  func setPicked(_ value: Bool, animated: Bool) {
+    guard value != picked else { return }
+    picked = value
+    if pickAnimator?.state == .active { pickAnimator?.stopAnimation(true) }
+    pickAnimator = nil
+    let scale = value ? CGAffineTransform(scaleX: 1.35, y: 1.35) : .identity
+    if animated && !UIAccessibility.isReduceMotionEnabled {
+      let animator = UIViewPropertyAnimator(duration: 0.35, dampingRatio: 0.85) { [weak self] in self?.transform = scale }
+      pickAnimator = animator
+      animator.startAnimation()
+    } else {
+      transform = scale
+    }
     zPriority = picked ? .max : .defaultUnselected
     accessibilityTraits = picked ? [.button, .selected] : .button
     syncClustering()
