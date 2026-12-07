@@ -58,7 +58,10 @@ print(next((want for want in sys.argv[1:] if want in ids), ""))
 ' "$@"
 }
 
-count() { ui | grep -o "resource-id=\"$1\"" | wc -l | tr -d " "; }
+count() { { ui | grep -o "resource-id=\"$1\"" || true; } | wc -l | tr -d " "; }
+
+TOKEN=""
+redact() { if [[ -n $TOKEN ]]; then sed "s#$TOKEN#<invite token>#g"; else cat; fi; }
 
 text() { find_node "$1" text; }
 
@@ -87,9 +90,9 @@ fail() {
   {
     log "FAIL: $2"
     shot "failure-$1"
-    ui >"$OUT/failure-$1.xml"
-    adb logcat -d >"$OUT/logcat.txt" || true
-    describe "$OUT/failure-$1.xml"
+    ui | redact >"$OUT/failure-$1.xml"
+    adb logcat -d | redact >"$OUT/logcat.txt" || true
+    describe "$OUT/failure-$1.xml" | redact
   } >&2
   exit 1
 }
@@ -219,10 +222,10 @@ tap list_create
 name_if_asked Ana list_invite_link
 wait_for list_invite_link "" 60
 INVITE=$(text list_invite_link)
-[[ $INVITE == shelvr-preview://list-invite/* ]] || fail invite "the invite link reads '${INVITE:-nothing}'"
-log "invite $INVITE"
+[[ $INVITE == shelvr-preview://list-invite/?* ]] || fail invite "the list shows no preview invite link"
+TOKEN=${INVITE#shelvr-preview://list-invite/}
+log "read the invite link; its token stays out of the logs and screenshots"
 sleep 2
-shot 23-list-owner
 
 log "3. sign out and sign in as a second account"
 open_link "shelvr-preview:///profile"
@@ -242,7 +245,8 @@ MEMBER=$(account)
 log "second account $MEMBER"
 
 log "4. the second account opens the invite and joins"
-open_link "$INVITE"
+adb shell "am start -W -a android.intent.action.VIEW -p $PKG -d '$INVITE'" >/dev/null
+log "opened the invite link"
 wait_for list_join "" 60
 sleep 2
 shot 24-invite
@@ -257,17 +261,14 @@ for ((i = 0; i < 30; i += 2)); do
 done
 [[ $members -eq 2 ]] || fail members "the joined list shows $members members, expected 2"
 log "the joined list shows both members"
-sleep 2
-shot 25-list-joined
 
 log "5. the joined list survives process death"
 kill_app
 launch
 wait_for shared_list "" 90
 [[ $(count list_member) -eq 2 ]] || fail members-restored "the restored list does not show both members"
-shot 26-after-process-death
 
-adb logcat -d >"$OUT/logcat.txt" || true
+adb logcat -d | redact >"$OUT/logcat.txt" || true
 crashes=$(adb logcat -d -b crash | grep -F "$PKG" || true)
 [[ -z $crashes ]] || { log "FAIL: the app crashed"; echo "$crashes"; exit 1; }
 log "PASS"

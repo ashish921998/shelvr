@@ -77,6 +77,7 @@ import app.shelvr.save.city.Loading
 import app.shelvr.save.city.RetryBox
 import app.shelvr.save.city.collect
 import app.shelvr.save.city.perform
+import app.shelvr.save.city.cityBackend
 import app.shelvr.save.city.rememberCityBackend
 import app.shelvr.save.city.shareText
 import app.shelvr.save.city.value
@@ -95,19 +96,22 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 
 object PassportMoments {
-    val message = MutableStateFlow<String?>(null)
+    data class Moment(val account: String?, val text: String)
+
+    val message = MutableStateFlow<Moment?>(null)
 }
 
 private val TILTS = listOf(-6f, 4f, -3f, 7f)
 
 @Composable
 fun PassportDestination(route: SocialRoute, open: (String) -> Unit, replace: (String) -> Unit, back: () -> Unit, isTop: () -> Boolean) {
+    val context = LocalContext.current
     when (route) {
         is SocialRoute.Passport -> route.cardCity?.let { PassportCardScreen(it, back) } ?: PassportScreen(open, back)
         SocialRoute.Story -> PassportStoryScreen(back)
         is SocialRoute.Friend -> FriendPassportScreen(route.token, route.compare, back)
         is SocialRoute.StampPlaces -> StampPlacesScreen(route.city, back) { message ->
-            PassportMoments.message.value = message
+            PassportMoments.message.value = PassportMoments.Moment(cityBackend(context).userId, message)
             if (isTop()) back()
         }
         SocialRoute.CityStamps -> CityStampsScreen(back)
@@ -135,7 +139,7 @@ fun PassportScreen(open: (String) -> Unit, back: () -> Unit) {
     LaunchedEffect(Unit) {
         PassportMoments.message.filterNotNull().collect {
             PassportMoments.message.value = null
-            snackbar.showSnackbar(it)
+            if (it.account == backend.userId) snackbar.showSnackbar(it.text)
         }
     }
     val stamps = stampsState.value

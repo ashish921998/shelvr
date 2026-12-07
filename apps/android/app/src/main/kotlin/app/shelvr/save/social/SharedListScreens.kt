@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
@@ -128,7 +130,7 @@ fun SharedListsScreen(collections: Boolean, open: (String) -> Unit, back: () -> 
 }
 
 @Composable
-fun JoinListScreen(token: String, back: () -> Unit, joined: (String) -> Unit) {
+fun JoinListScreen(token: String, back: () -> Unit, joined: (String) -> Unit, signIn: (() -> Unit)? = null) {
     val backend = rememberCityBackend()
     val scope = rememberCoroutineScope()
     var retry by remember { mutableStateOf(0) }
@@ -161,7 +163,11 @@ fun JoinListScreen(token: String, back: () -> Unit, joined: (String) -> Unit) {
                         item {
                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 PrimaryButton(stringResource(R.string.sharedLists_join), enabled = !busy, modifier = Modifier.testTag("list_join"), onClick = {
-                                    Analytics.capture("shared_list_join_tapped", mapOf("signed_in" to true))
+                                    Analytics.capture("shared_list_join_tapped", mapOf("signed_in" to (signIn == null)))
+                                    if (signIn != null) {
+                                        signIn()
+                                        return@PrimaryButton
+                                    }
                                     busy = true
                                     scope.launch {
                                         try {
@@ -240,10 +246,10 @@ fun SharedListScreen(id: String, joined: Boolean, open: (String) -> Unit, back: 
                         )
                     }
                 }
-                SideEffect { presented += places.filter { it.isNew }.map { it.id } }
                 ListBody(
                     row, city, places, padding, writing,
                     choose = { chosen = it },
+                    shown = { presented += it },
                     open = open,
                     invite = {
                         val link = row.inviteUrl(SocialRoute.preview)
@@ -309,6 +315,7 @@ private fun ListBody(
     padding: PaddingValues,
     writing: Set<String>,
     choose: (String) -> Unit,
+    shown: (String) -> Unit,
     open: (String) -> Unit,
     invite: () -> Unit,
     went: (SharedListDetail.Place) -> Unit,
@@ -354,7 +361,7 @@ private fun ListBody(
         }
         if (row.cities.size > 1) {
             item(key = "cities") {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     row.cities.forEach { name ->
                         androidx.compose.material3.FilterChip(selected = name == city, onClick = { choose(name) }, label = { Text(name) })
                     }
@@ -402,6 +409,7 @@ private fun ListBody(
             }
         }
         items(places, key = { "place-" + it.id }) { place ->
+            if (place.isNew) SideEffect { shown(place.id) }
             PlaceRow(place, place.id in writing, went = { went(place) }) {
                 remove(
                     Removal(place.name, context.getString(R.string.sharedLists_removeFromList), context.getString(R.string.sharedLists_removeFromList)) {

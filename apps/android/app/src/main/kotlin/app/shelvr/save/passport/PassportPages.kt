@@ -3,6 +3,7 @@ package app.shelvr.save.passport
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -60,6 +61,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -409,16 +411,18 @@ fun StampPlacesScreen(city: String?, back: () -> Unit, finished: (String) -> Uni
                                         )
                                     },
                                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                                    modifier = Modifier.clickable(enabled = !busy && (city != null || on || chosen.size < STAMP_LIMIT)) {
-                                        when {
-                                            city != null -> gate.run({
+                                    modifier = if (city != null) {
+                                        Modifier.clickable(enabled = !busy, role = Role.Button) {
+                                            gate.run({
                                                 backend.perform(PassportCalls.stampNow(place))
                                                 finished(context.copy(R.string.passport_momentStamped, "name" to place.name))
                                             })
-                                            on -> picked = picked - place.id
-                                            else -> picked = picked + place.id
-                                        }
-                                    }.testTag("stamp_place"),
+                                        }.testTag("stamp_place")
+                                    } else {
+                                        Modifier.toggleable(value = on, enabled = !busy && (on || chosen.size < STAMP_LIMIT), role = Role.Checkbox) {
+                                            picked = if (it) picked + place.id else picked - place.id
+                                        }.testTag("stamp_place")
+                                    },
                                 )
                             }
                         }
@@ -444,7 +448,7 @@ fun StampPlacesScreen(city: String?, back: () -> Unit, finished: (String) -> Uni
 }
 
 @Composable
-fun FriendPassportScreen(token: String, compareInitially: Boolean, back: () -> Unit) {
+fun FriendPassportScreen(token: String, compareInitially: Boolean, back: () -> Unit, signIn: (() -> Unit)? = null) {
     val backend = rememberCityBackend()
     val context = LocalContext.current
     val gate = rememberProGate("passport_friend_places")
@@ -481,7 +485,7 @@ fun FriendPassportScreen(token: String, compareInitially: Boolean, back: () -> U
                         }
                     }
                     item(key = "compare") {
-                        OutlinedButton(onClick = { compare = !compare }, modifier = Modifier.padding(horizontal = 16.dp).testTag("friend_compare")) {
+                        OutlinedButton(onClick = { if (signIn != null) signIn() else compare = !compare }, modifier = Modifier.padding(horizontal = 16.dp).testTag("friend_compare")) {
                             Text(stringResource(R.string.passportShare_compare))
                         }
                     }

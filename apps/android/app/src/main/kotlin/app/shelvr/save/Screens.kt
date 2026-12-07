@@ -47,6 +47,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.shelvr.kit.Backend
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import app.shelvr.kit.city.PlanLink
+import app.shelvr.kit.links.AppLink
+import app.shelvr.save.passport.FriendPassportScreen
+import app.shelvr.save.social.JoinListScreen
+import app.shelvr.save.social.SocialRoute
 import app.shelvr.save.pro.ProSection
 import app.shelvr.save.pro.activityPro
 import app.shelvr.save.saving.ShareInboxReceiver
@@ -76,7 +84,7 @@ fun ShelvrRoot(session: SessionViewModel, shell: ShellViewModel, openBrowser: (S
         AnimatedContent(targetState = state, contentKey = { it.screen }, label = "session") { current ->
             when (current) {
                 Backend.State.Starting -> Starting()
-                Backend.State.SignedOut -> SignInScreen(session, openBrowser)
+                Backend.State.SignedOut -> SignedOut(session, shell, openBrowser)
                 is Backend.State.SignedIn -> SignedInShell(session, shell, current.userId) { openBrowser(it) }
                 Backend.State.Offline -> Offline(session)
             }
@@ -92,6 +100,22 @@ private val Backend.State.screen: String
         is Backend.State.SignedIn -> "signed-in"
         Backend.State.Offline -> "offline"
     }
+
+@Composable
+private fun SignedOut(session: SessionViewModel, shell: ShellViewModel, openBrowser: (String) -> Boolean) {
+    val pending by shell.pending.collectAsStateWithLifecycle()
+    var skipped by rememberSaveable { mutableStateOf<Int?>(null) }
+    val waiting = pending?.takeIf { it.order != skipped }
+    val signIn = { skipped = shell.pending.value?.order }
+    when (val invite = waiting?.let { SocialRoute.from(it.link) }) {
+        is SocialRoute.Join -> JoinListScreen(invite.token, back = signIn, joined = {}, signIn = signIn)
+        is SocialRoute.Friend -> FriendPassportScreen(invite.token, compareInitially = false, back = signIn) {
+            AppLink.parse("/passport-invite/${PlanLink.encode(invite.token)}?compare=1")?.let(shell::receive)
+            signIn()
+        }
+        else -> SignInScreen(session, openBrowser)
+    }
+}
 
 @Composable
 private fun Starting() {
