@@ -1,7 +1,7 @@
 package app.shelvr.save
 
-import androidx.compose.animation.AnimatedContent
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.mutableStateOf
@@ -62,6 +62,13 @@ import androidx.compose.ui.unit.sp
 import kotlinx.serialization.Serializable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.shelvr.kit.Backend
+import app.shelvr.kit.city.PlanLink
+import app.shelvr.kit.links.AppLink
+import app.shelvr.save.passport.FriendPassportScreen
+import app.shelvr.save.social.JoinListScreen
+import app.shelvr.save.social.SocialRoute
+import app.shelvr.save.pro.ProSection
+import app.shelvr.save.pro.activityPro
 import app.shelvr.save.saving.ShareInboxReceiver
 import app.shelvr.save.shell.ShellViewModel
 import app.shelvr.save.shell.SignedInShell
@@ -89,7 +96,7 @@ fun ShelvrRoot(session: SessionViewModel, shell: ShellViewModel, openBrowser: (S
         AnimatedContent(targetState = state, contentKey = { it.screen }, label = "session") { current ->
             when (current) {
                 Backend.State.Starting -> Starting()
-                Backend.State.SignedOut -> SignedOutEntry(session, openBrowser)
+                Backend.State.SignedOut -> SignedOut(session, shell, openBrowser)
                 is Backend.State.SignedIn -> OnboardingGate(current.userId) {
                     SignedInShell(session, shell, current.userId) { openBrowser(it) }
                 }
@@ -107,6 +114,30 @@ private val Backend.State.screen: String
         is Backend.State.SignedIn -> "signed-in"
         Backend.State.Offline -> "offline"
     }
+
+@Composable
+private fun SignedOut(session: SessionViewModel, shell: ShellViewModel, openBrowser: (String) -> Boolean) {
+    val pending by shell.pending.collectAsStateWithLifecycle()
+    var skipped by rememberSaveable { mutableStateOf<Int?>(null) }
+    var purpose by rememberSaveable { mutableStateOf<WelcomePurpose?>(null) }
+    val waiting = pending?.takeIf { it.order != skipped }
+    val signIn = { skipped = shell.pending.value?.order }
+    val dismiss = { shell.dropLink() }
+    val invite = waiting?.let { SocialRoute.from(it.link) }
+    BackHandler(enabled = invite is SocialRoute.Join || invite is SocialRoute.Friend, onBack = dismiss)
+    when (invite) {
+        is SocialRoute.Join -> JoinListScreen(invite.token, back = dismiss, joined = {}, signIn = signIn)
+        is SocialRoute.Friend -> FriendPassportScreen(invite.token, compareInitially = false, back = dismiss) {
+            AppLink.parse("/passport-invite/${PlanLink.encode(invite.token)}?compare=1")?.let(shell::receive)
+            signIn()
+        }
+        else -> if (skipped != null && pending?.order == skipped) {
+            SignInScreen(session, openBrowser, purpose) { skipped = null }
+        } else {
+            SignedOutEntry(session, openBrowser, purpose) { purpose = it }
+        }
+    }
+}
 
 @Composable
 private fun Starting() {
@@ -145,16 +176,20 @@ private fun Offline(session: SessionViewModel) {
 }
 
 @Composable
-private fun SignedOutEntry(session: SessionViewModel, openBrowser: (String) -> Boolean) {
+private fun SignedOutEntry(
+    session: SessionViewModel,
+    openBrowser: (String) -> Boolean,
+    purpose: WelcomePurpose?,
+    choose: (WelcomePurpose?) -> Unit,
+) {
     val store = (LocalContext.current.applicationContext as ShelvrApplication).onboarding
-    var purpose by rememberSaveable { mutableStateOf<WelcomePurpose?>(null) }
     var finished by remember { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(Unit) { finished = store.io { flag(WelcomeHandoff.FINISHED_KEY) } }
     when {
         finished == null -> Starting()
         finished == true -> SignInScreen(session, openBrowser, null, null)
-        purpose != null -> SignInScreen(session, openBrowser, purpose) { purpose = null }
-        else -> OnboardingFlow(account = null, onSignIn = { purpose = it })
+        purpose != null -> SignInScreen(session, openBrowser, purpose) { choose(null) }
+        else -> OnboardingFlow(account = null, onSignIn = choose)
     }
 }
 

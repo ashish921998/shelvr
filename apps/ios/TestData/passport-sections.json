@@ -1,0 +1,62 @@
+{
+  "stamps": [
+    {
+      "key": "a",
+      "name": "Casa",
+      "city": "Lisboa",
+      "countryCode": "PT",
+      "visitedAt": 5,
+      "cover": null
+    },
+    {
+      "key": "b",
+      "name": "Bistro",
+      "city": "Paris",
+      "countryCode": "US",
+      "visitedAt": 4,
+      "cover": null
+    },
+    { "key": "x", "name": "Nowhere", "visitedAt": 3, "cover": null },
+    {
+      "key": "c",
+      "name": "Bica",
+      "city": " lisboa ",
+      "countryCode": "PT",
+      "visitedAt": 2,
+      "cover": null
+    }
+  ],
+  "completion": [
+    { "city": "Lisboa", "stamped": 2, "total": 3 },
+    { "city": "Tokyo", "stamped": 0, "total": 4 },
+    { "city": "Kyoto", "stamped": 1, "total": 5 }
+  ],
+  "cities": [
+    { "city": "lisbon", "country": "PT", "stampedAt": 1 },
+    { "city": "paris", "country": "FR", "stampedAt": 2 },
+    { "city": "lisbon", "country": "PT", "stampedAt": 3 },
+    { "city": "atlantis", "country": "XX", "stampedAt": 4 },
+    { "city": "tokyo", "country": "JP", "stampedAt": 5 }
+  ],
+  "expected": {
+    "sections": [
+      {
+        "city": "Lisboa",
+        "places": ["Casa", "Bica"],
+        "total": 3,
+        "cityStamp": "lisbon"
+      },
+      {
+        "city": "Paris",
+        "places": ["Bistro"],
+        "total": null,
+        "cityStamp": null
+      },
+      { "city": "Kyoto", "places": [], "total": 5, "cityStamp": null },
+      { "city": null, "places": ["Nowhere"], "total": null, "cityStamp": null },
+      { "city": "Tokyo", "places": [], "total": 4, "cityStamp": null }
+    ],
+    "standalone": ["paris", "tokyo"],
+    "counts": { "cities": 4, "countries": 4 }
+  }
+}
