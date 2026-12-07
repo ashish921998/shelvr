@@ -37,7 +37,6 @@ import androidx.lifecycle.compose.currentStateAsState
 import app.shelvr.kit.Backend
 import app.shelvr.kit.push.PushChannel
 import app.shelvr.kit.pro.TrialNotification
-import app.shelvr.save.MainActivity
 import app.shelvr.save.R
 import app.shelvr.save.ShelvrApplication
 import app.shelvr.save.platform.copy
@@ -166,8 +165,8 @@ object TrialReminders {
             TrialNotification.Kind.DAY_THREE ->
                 context.getString(R.string.notifications_trialThirdDayTitle) to context.getString(R.string.notifications_trialThirdDayBody)
         }
-        val open = Intent(context, MainActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        val open = Intent(context, TrialReminderOpenActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             .putExtra("url", kind.route)
             .putExtra("kind", kind.analyticsKind)
             .putExtra("notificationId", kind.id)

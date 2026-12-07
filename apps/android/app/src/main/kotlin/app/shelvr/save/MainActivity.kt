@@ -9,7 +9,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.net.toUri
-import app.shelvr.kit.Backend
 import app.shelvr.kit.links.AppLink
 import app.shelvr.kit.links.PushNotificationOpen
 import app.shelvr.save.platform.Analytics
@@ -50,13 +49,7 @@ class MainActivity : ComponentActivity() {
         val handled = when {
             link != null -> session.handleLink(link) || AppLink.parse(link)?.also(shell::receive) != null
             else -> pushOpen(intent)?.also { open ->
-                if (open.registrationId == null && open.properties["notification_kind"] in setOf("trial_reminder", "trial_nudge")) {
-                    shell.receive(open.link)
-                    val account = ((application as ShelvrApplication).backend.state.value as? Backend.State.SignedIn)?.userId
-                    if (account != null) Analytics.notificationOpened(open.properties, account)
-                } else {
-                    shell.receivePush(open.link, open.registrationId, open.properties, Analytics::notificationOpened, push::accountSentTo)
-                }
+                shell.receivePush(open.link, open.registrationId, open.properties, Analytics::notificationOpened, push::accountSentTo)
             } != null
         }
         if (handled) setIntent(Intent(this, MainActivity::class.java))
