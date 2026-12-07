@@ -25,6 +25,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,6 +42,7 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.shelvr.kit.pro.BeginImageImport
 import app.shelvr.kit.pro.ImportPhoto
 import app.shelvr.kit.pro.PhotoSave
@@ -228,6 +230,12 @@ fun PhotoSaveScreen(pro: ProViewModel, onDone: () -> Unit) {
         }
     }
 
+    val resumed by pro.resumedPhoto.collectAsStateWithLifecycle()
+    LaunchedEffect(resumed) {
+        val held = resumed ?: return@LaunchedEffect
+        if (held == offered && held == operationId && selection != null && pro.claimPhotoResume(held)) save()
+    }
+
     Dialog(onDismissRequest = onDone, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Surface(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }.testTag("photo_save"), color = MaterialTheme.colorScheme.background) {
             Column(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp)) {
@@ -265,7 +273,8 @@ fun PhotoSaveScreen(pro: ProViewModel, onDone: () -> Unit) {
             pro,
             onDismiss = { billing = null },
             placement = "add",
-            onConfirmed = { if (offered == operationId && selection != null) save() },
+            onConfirmed = { offered?.let(pro::resumePhoto) },
+            resumeAfterClose = true,
         )
     }
 }

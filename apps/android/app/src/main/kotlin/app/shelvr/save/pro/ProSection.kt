@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -28,7 +29,7 @@ import app.shelvr.save.platform.copy
 fun ProSection(pro: ProViewModel) {
     val access by pro.access.collectAsStateWithLifecycle()
     var billing by remember { mutableStateOf<BillingDestination?>(null) }
-    var photo by remember { mutableStateOf(false) }
+    var photo by rememberSaveable { mutableStateOf(false) }
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
         shape = RoundedCornerShape(16.dp),

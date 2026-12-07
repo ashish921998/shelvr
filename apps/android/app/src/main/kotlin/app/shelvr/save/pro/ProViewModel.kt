@@ -150,6 +150,15 @@ class ProViewModel(application: Application) : AndroidViewModel(application) {
         }
     }.distinctUntilChanged().stateIn(viewModelScope, SharingStarted.Eagerly, PlanAccess())
 
+    private val photoResume = MutableStateFlow<String?>(null)
+    val resumedPhoto: StateFlow<String?> = photoResume
+
+    fun resumePhoto(operationId: String) {
+        photoResume.value = operationId
+    }
+
+    fun claimPhotoResume(operationId: String): Boolean = photoResume.compareAndSet(operationId, null)
+
     fun retry() {
         retries.value += 1
     }
