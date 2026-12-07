@@ -51,7 +51,7 @@ class SavingViewModel(application: Application, private val saved: SavedStateHan
     private var pasteTickets = 0L
     private var draining: Job? = null
     private var foreground = false
-    private val signedInUser: String? get() = (backend.state.value as? Backend.State.SignedIn)?.userId
+    private val signedInUser: String? get() = backend.currentSession?.userId
     private var lastOwner: String? = null
     private var ownerSession = 0
     private var drainAgain = false

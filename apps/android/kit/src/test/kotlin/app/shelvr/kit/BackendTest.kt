@@ -15,6 +15,8 @@ import app.shelvr.kit.auth.confined
 import app.shelvr.kit.auth.jwt
 import app.shelvr.kit.auth.respond
 import app.shelvr.kit.auth.tokens
+import app.shelvr.kit.pro.BillingAccount
+import app.shelvr.kit.pro.BillingConfirmation
 import java.net.URI
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -231,15 +233,48 @@ class BackendTest {
         val (backend, connection) = backend(FakeTransport(respond(tokens("b"))))
         backend.start()
         assertEquals("userb", backend.withAccount { it })
-        connection.logoutGate = CompletableDeferred()
+        val logout = CompletableDeferred<Unit>()
+        connection.logoutGate = logout
         val signingOut = launch { backend.signOut() }
-        runCurrent()
-        assertEquals(Backend.State.SignedIn("userb"), backend.state.value)
-        assertNull(backend.withAccount { it })
-        assertNull(backend.currentSession)
-        connection.logoutGate?.complete(Unit)
-        signingOut.join()
+        try {
+            runCurrent()
+            assertEquals(Backend.State.SignedIn("userb"), backend.state.value)
+            assertNull(backend.withAccount { it })
+            assertNull(backend.currentSession)
+        } finally {
+            logout.complete(Unit)
+            signingOut.join()
+        }
         assertEquals(Backend.State.SignedOut, backend.state.value)
+    }
+
+    @Test
+    fun aPurchaseConfirmedDuringAPendingSignOutDoesNotResume() = runTest {
+        vault.tokens = tokens("a")
+        val (backend, connection) = backend(FakeTransport(respond(tokens("b"))))
+        backend.start()
+        val live = { backend.currentSession?.let { BillingAccount(it.number, it.userId) } }
+        val account = checkNotNull(live())
+        val confirmation = BillingConfirmation()
+        val synced = CompletableDeferred<Boolean>()
+        var resumed = 0
+        val run = checkNotNull(confirmation.sync(account, live, { synced.await() }, { resumed += 1 }))
+        val confirming = launch { run() }
+        runCurrent()
+        val logout = CompletableDeferred<Unit>()
+        connection.logoutGate = logout
+        val signingOut = launch { backend.signOut() }
+        try {
+            runCurrent()
+            assertEquals(Backend.State.SignedIn("userb"), backend.state.value)
+            synced.complete(true)
+            confirming.join()
+            assertEquals(0, resumed)
+            assertEquals(BillingConfirmation.State.IDLE, confirmation.state.value)
+        } finally {
+            logout.complete(Unit)
+            signingOut.join()
+        }
     }
 
     @Test
