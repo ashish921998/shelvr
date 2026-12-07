@@ -41,11 +41,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -245,6 +247,8 @@ fun PassportStoryScreen(back: () -> Unit) {
     var retry by remember { mutableStateOf(0) }
     var busy by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
+    var link by remember { mutableStateOf<String?>(null) }
+    val settled = remember { mutableStateMapOf<String?, Boolean>() }
     val stamps by backend.collect<List<PassportStamp>>(PassportCalls.stamps(), "stamps" to retry)
     val cities by backend.collect<List<PassportCityStamp>>(PassportCalls.cityStamps(), "cities" to retry)
     val together by backend.collect<Double>(PassportCalls.together(), "together" to retry)
@@ -264,7 +268,14 @@ fun PassportStoryScreen(back: () -> Unit) {
                     scope.launch {
                         try {
                             val url = PassportCalls.passportUrl(backend.mutate<String>(PassportCalls.share()), SocialRoute.preview)
-                            if (asLink) shareText(context, url) else shareImage(context, "Shelvr", layer.toImageBitmap().asAndroidBitmap())
+                            if (asLink) {
+                                shareText(context, url)
+                            } else {
+                                link = url
+                                withFrameNanos {}
+                                withFrameNanos {}
+                                shareImage(context, "Shelvr", layer.toImageBitmap().asAndroidBitmap())
+                            }
                         } catch (error: Exception) {
                             if (error is kotlinx.coroutines.CancellationException) throw error
                             failed = true
@@ -279,11 +290,11 @@ fun PassportStoryScreen(back: () -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     Box(Modifier.width(320.dp).drawWithContent { layer.record { this@drawWithContent.drawContent() }; drawLayer(layer) }) {
-                        StoryCard(story, totalTogether)
+                        StoryCard(story, totalTogether, link) { settled[it] = true }
                     }
                     PrimaryButton(
                         stringResource(R.string.common_share),
-                        enabled = !busy && story.places > 0 && cityReady && togetherReady,
+                        enabled = !busy && story.places > 0 && cityReady && togetherReady && story.photos.all { settled[it.cover] == true },
                         modifier = Modifier.testTag("passport_story_share"),
                         onClick = { export(false) },
                     )
@@ -297,7 +308,7 @@ fun PassportStoryScreen(back: () -> Unit) {
 }
 
 @Composable
-private fun StoryCard(story: PassportStory, together: Int) {
+private fun StoryCard(story: PassportStory, together: Int, link: String?, loaded: (String?) -> Unit) {
     Column(
         Modifier.fillMaxWidth().height(569.dp).background(CARD_PAPER, RoundedCornerShape(20.dp)).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -325,7 +336,14 @@ private fun StoryCard(story: PassportStory, together: Int) {
         if (story.photos.isNotEmpty()) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 story.photos.forEach { photo ->
-                    AsyncImage(photo.cover, photo.name, Modifier.size(56.dp).clip(CircleShape), contentScale = ContentScale.Crop)
+                    AsyncImage(
+                        photo.cover,
+                        photo.name,
+                        Modifier.size(56.dp).clip(CircleShape),
+                        contentScale = ContentScale.Crop,
+                        onSuccess = { loaded(photo.cover) },
+                        onError = { loaded(photo.cover) },
+                    )
                 }
             }
         }
@@ -339,6 +357,7 @@ private fun StoryCard(story: PassportStory, together: Int) {
         HorizontalDivider(color = Color.Black.copy(alpha = 0.2f))
         Text(stringResource(R.string.passportStory_tagline), color = Color.Black, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Text("Shelvr", color = Color.Black, style = MaterialTheme.typography.titleMedium)
+        if (link != null) Text(link, color = Color.Black, style = MaterialTheme.typography.bodySmall)
     }
 }
 

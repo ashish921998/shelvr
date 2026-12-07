@@ -230,6 +230,7 @@ fun SharedListScreen(id: String, joined: Boolean, open: (String) -> Unit, back: 
                 }
                 val city = row.selectedCity(chosen)
                 val places = row.places(city)
+                LaunchedEffect(city) { if (chosen == null) chosen = city }
                 LaunchedEffect(row.id) {
                     if (!reported) {
                         reported = true

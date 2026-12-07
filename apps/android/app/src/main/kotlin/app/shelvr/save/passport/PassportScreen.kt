@@ -91,6 +91,7 @@ import java.text.DateFormat
 import java.util.Date
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 
 object PassportMoments {
@@ -131,11 +132,11 @@ fun PassportScreen(open: (String) -> Unit, back: () -> Unit) {
     var selected by remember { mutableStateOf<PassportStamp?>(null) }
     var booklet by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
-    val moment by PassportMoments.message.collectAsStateWithLifecycle()
-    LaunchedEffect(moment) {
-        val text = moment ?: return@LaunchedEffect
-        PassportMoments.message.value = null
-        snackbar.showSnackbar(text)
+    LaunchedEffect(Unit) {
+        PassportMoments.message.filterNotNull().collect {
+            PassportMoments.message.value = null
+            snackbar.showSnackbar(it)
+        }
     }
     val stamps = stampsState.value
     val cities = citiesState.value
