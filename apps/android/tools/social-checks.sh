@@ -89,7 +89,7 @@ shot() { adb exec-out screencap -p >"$OUT/$1.png"; log "screenshot $1.png"; }
 fail() {
   {
     log "FAIL: $2"
-    shot "failure-$1"
+    if [[ -z $TOKEN ]]; then shot "failure-$1"; else log "no failure screenshot: a list on screen may show the invite link"; fi
     ui | redact >"$OUT/failure-$1.xml"
     adb logcat -d | redact >"$OUT/logcat.txt" || true
     describe "$OUT/failure-$1.xml" | redact

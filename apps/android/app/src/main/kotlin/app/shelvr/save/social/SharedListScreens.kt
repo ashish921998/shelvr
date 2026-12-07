@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
@@ -34,7 +35,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,6 +42,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -325,7 +326,15 @@ private fun ListBody(
     val context = LocalContext.current
     val you = stringResource(R.string.sharedLists_you)
     val someone = stringResource(R.string.sharedLists_someone)
-    LazyColumn(Modifier.fillMaxSize().testTag("shared_list"), contentPadding = padding) {
+    val listState = rememberLazyListState()
+    LaunchedEffect(listState) {
+        snapshotFlow {
+            val layout = listState.layoutInfo
+            val end = layout.viewportEndOffset - layout.afterContentPadding
+            layout.visibleItemsInfo.filter { it.offset < end && it.offset + it.size > 0 }.mapNotNull { (it.key as? String)?.removePrefix("place-") }
+        }.collect { it.forEach(shown) }
+    }
+    LazyColumn(Modifier.fillMaxSize().testTag("shared_list"), state = listState, contentPadding = padding) {
         item(key = "invite") {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 OutlinedButton(onClick = invite, modifier = Modifier.testTag("list_invite_share")) {
@@ -409,7 +418,6 @@ private fun ListBody(
             }
         }
         items(places, key = { "place-" + it.id }) { place ->
-            if (place.isNew) SideEffect { shown(place.id) }
             PlaceRow(place, place.id in writing, went = { went(place) }) {
                 remove(
                     Removal(place.name, context.getString(R.string.sharedLists_removeFromList), context.getString(R.string.sharedLists_removeFromList)) {

@@ -1,5 +1,6 @@
 package app.shelvr.save
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -107,9 +108,12 @@ private fun SignedOut(session: SessionViewModel, shell: ShellViewModel, openBrow
     var skipped by rememberSaveable { mutableStateOf<Int?>(null) }
     val waiting = pending?.takeIf { it.order != skipped }
     val signIn = { skipped = shell.pending.value?.order }
-    when (val invite = waiting?.let { SocialRoute.from(it.link) }) {
-        is SocialRoute.Join -> JoinListScreen(invite.token, back = signIn, joined = {}, signIn = signIn)
-        is SocialRoute.Friend -> FriendPassportScreen(invite.token, compareInitially = false, back = signIn) {
+    val dismiss = { shell.dropLink() }
+    val invite = waiting?.let { SocialRoute.from(it.link) }
+    BackHandler(enabled = invite is SocialRoute.Join || invite is SocialRoute.Friend, onBack = dismiss)
+    when (invite) {
+        is SocialRoute.Join -> JoinListScreen(invite.token, back = dismiss, joined = {}, signIn = signIn)
+        is SocialRoute.Friend -> FriendPassportScreen(invite.token, compareInitially = false, back = dismiss) {
             AppLink.parse("/passport-invite/${PlanLink.encode(invite.token)}?compare=1")?.let(shell::receive)
             signIn()
         }
