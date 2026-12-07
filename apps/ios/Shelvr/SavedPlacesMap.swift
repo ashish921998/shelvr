@@ -264,6 +264,10 @@ struct SavedPlacesMap: View {
           VStack(alignment: .leading) {
             Text(copy("map.emptyTitle")).font(.headline.bold())
             Text(copy("map.emptyBody")).font(.subheadline)
+            Button(copy("addSheet.howToShare")) { open("/how-to-share") }
+              .font(.subheadline.weight(.semibold))
+              .foregroundStyle(palette.primaryText)
+              .frame(minHeight: 44)
           }
           .foregroundStyle(palette.foreground).padding()
           .frame(maxWidth: .infinity, alignment: .leading)

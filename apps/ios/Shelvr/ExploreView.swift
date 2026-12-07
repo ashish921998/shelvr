@@ -42,8 +42,15 @@ struct ExploreView: View {
       LazyVStack(alignment: .leading, spacing: 22) {
         chips
         if page != nil && rows.isEmpty {
-          ContentUnavailableView(copy("homePlaces.emptyTitle"), systemImage: "bookmark",
-            description: Text(copy("homePlaces.emptyBody")))
+          ContentUnavailableView {
+            Label(copy("homePlaces.emptyTitle"), systemImage: "bookmark")
+          } description: {
+            Text(copy("homePlaces.emptyBody"))
+          } actions: {
+            if let link = AppLink("/how-to-share") {
+              NavigationLink(copy("addSheet.howToShare"), value: link).inkButton(palette)
+            }
+          }
         }
         if page == nil && !failed { SkeletonSaveRows(count: 3, style: .card(radius: 28)).padding(.horizontal, 20) }
         let recents = rows.filter { !$0.needsReview }.prefix(12)
