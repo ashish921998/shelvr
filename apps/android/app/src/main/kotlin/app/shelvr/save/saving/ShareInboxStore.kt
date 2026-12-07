@@ -5,6 +5,7 @@ import android.os.StrictMode
 import android.widget.Toast
 import app.shelvr.kit.Backend
 import app.shelvr.kit.saving.IncomingShare
+import app.shelvr.kit.saving.ShareAccount
 import app.shelvr.kit.saving.ShareInbox
 import app.shelvr.save.BuildConfig
 import app.shelvr.save.R
@@ -42,24 +43,31 @@ object ShareInboxStore {
     fun receive(context: Context, share: IncomingShare) {
         if (!share.isShare || !share.withinBounds) return
         val app = context.applicationContext as ShelvrApplication
-        val owner = when (val state = app.backend.state.value) {
-            is Backend.State.SignedIn -> state.userId
-            Backend.State.SignedOut -> null
+        val session = app.backend.sessions.value
+        val received = when (val state = app.backend.state.value) {
+            is Backend.State.SignedIn -> ShareAccount(state.userId, session)
+            Backend.State.SignedOut -> ShareAccount(null, session)
             else -> StrictMode.allowThreadDiskReads().let { policy ->
-                try { inbox(app).activeOwner } finally { StrictMode.setThreadPolicy(policy) }
+                try { ShareAccount(inbox(app).activeOwner, session) } finally { StrictMode.setThreadPolicy(policy) }
             }
         }
         work.launch {
-            val refusal = runCatching { queue(app, share, owner) }.getOrElse { R.string.share_notQueued to Toast.LENGTH_LONG } ?: return@launch
+            val refusal = runCatching { queue(app, share, received) }.getOrElse { R.string.share_notQueued to Toast.LENGTH_LONG } ?: return@launch
             withContext(Dispatchers.Main) { Toast.makeText(app, refusal.first, refusal.second).show() }
         }
     }
 
-    private suspend fun queue(app: ShelvrApplication, share: IncomingShare, owner: String?): Pair<Int, Int>? {
+    private suspend fun queue(app: ShelvrApplication, share: IncomingShare, received: ShareAccount): Pair<Int, Int>? {
         val payloads = share.payloads()
         if (payloads.isEmpty()) return R.string.share_empty to Toast.LENGTH_SHORT
-        inbox(app).queueForAccount(payloads, owner, { app.backend.state.value }, OWNER_CHECKS) { delay(OWNER_CHECK_INTERVAL_MS) }
+        inbox(app).queueForAccount(payloads, received, { account(app.backend) }, OWNER_CHECKS) { delay(OWNER_CHECK_INTERVAL_MS) }
         wake()
         return null
+    }
+
+    private fun account(backend: Backend): ShareAccount? = when (val state = backend.state.value) {
+        is Backend.State.SignedIn -> ShareAccount(state.userId, backend.sessions.value)
+        Backend.State.SignedOut -> ShareAccount(null, backend.sessions.value)
+        else -> null
     }
 }

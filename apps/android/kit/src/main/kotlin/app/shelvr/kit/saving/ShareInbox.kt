@@ -1,6 +1,5 @@
 package app.shelvr.kit.saving
 
-import app.shelvr.kit.Backend
 import java.io.File
 import java.io.IOException
 import java.nio.file.AtomicMoveNotSupportedException
@@ -44,6 +43,8 @@ class PendingShare internal constructor(
         if (!manifest.delete() && manifest.exists()) throw IOException("could not remove share")
     }
 }
+
+data class ShareAccount(val owner: String?, val session: Long)
 
 class ShareInbox(val directory: File, private val now: () -> Long = System::currentTimeMillis) {
     class FailedShare(val share: PendingShare, val error: Throwable, val listed: Set<String>)
@@ -102,20 +103,31 @@ class ShareInbox(val directory: File, private val now: () -> Long = System::curr
 
     suspend fun queueForAccount(
         payloads: List<InboxPayload>,
-        received: String?,
-        account: () -> Backend.State,
+        received: ShareAccount,
+        account: () -> ShareAccount?,
         attempts: Int,
         pause: suspend () -> Unit,
+    ) = queueForAccount(payloads, received, account, attempts, pause) {}
+
+    internal suspend fun queueForAccount(
+        payloads: List<InboxPayload>,
+        received: ShareAccount,
+        account: () -> ShareAccount?,
+        attempts: Int,
+        pause: suspend () -> Unit,
+        staged: () -> Unit,
     ) {
-        var owner = received
+        var owner = received.owner
         repeat(attempts) {
             try {
-                queue(payloads, owner)
+                queue(payloads, owner, staged)
                 return
             } catch (error: ShareInboxException.OwnerChanged) {
-                owner = when (val state = account()) {
-                    is Backend.State.SignedIn -> if (owner == null || owner == state.userId) state.userId else throw error
-                    Backend.State.SignedOut -> if (owner == null) null else throw error
+                val now = account() ?: throw error
+                owner = when {
+                    owner != null -> if (now.owner == owner) owner else throw error
+                    now.owner == null -> if (now.session == received.session) null else throw error
+                    now.session == received.session + 1 -> now.owner
                     else -> throw error
                 }
                 pause()

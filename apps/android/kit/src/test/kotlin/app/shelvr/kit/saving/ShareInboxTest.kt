@@ -1,6 +1,5 @@
 package app.shelvr.kit.saving
 
-import app.shelvr.kit.Backend
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
@@ -191,17 +190,42 @@ class ShareInboxTest {
         val unsigned = ShareInbox(File(root, "unsigned")).apply { activate(null) }
         val share = link("https://example.com/during-sign-in")
         unsigned.activate("first")
-        unsigned.queueForAccount(listOf(share), null, { Backend.State.SignedIn("first") }, 3) {}
+        unsigned.queueForAccount(listOf(share), ShareAccount(null, 0), { ShareAccount("first", 1) }, 3) {}
         val sent = mutableListOf<String>()
         assertNull(unsigned.drain("first", send = { sent += it.operationId }))
         assertEquals(listOf(share.operationId), sent)
+    }
+
+    @Test fun aShareReceivedWhileSignedOutIsRefusedOnceTheFirstSignInHasEnded() = runTest {
+        val unsigned = ShareInbox(File(root, "unsigned")).apply { activate(null) }
+        var stalled = false
+        assertThrows<ShareInboxException.OwnerChanged> {
+            unsigned.queueForAccount(
+                listOf(link("https://example.com/skipped-first")),
+                ShareAccount(null, 0),
+                { ShareAccount("second", 2) },
+                3,
+                {},
+            ) {
+                if (!stalled) {
+                    unsigned.activate("first")
+                    unsigned.activate(null)
+                    unsigned.activate("second")
+                }
+                stalled = true
+            }
+        }
+        assertTrue(unsigned.batches().isEmpty())
+        assertThrows<ShareInboxException.OwnerChanged> {
+            unsigned.queueForAccount(listOf(link("https://example.com/after-sign-out")), ShareAccount(null, 0), { ShareAccount(null, 1) }, 3) {}
+        }
     }
 
     @Test fun aShareReceivedForOneAccountIsRefusedAfterASwitch() = runTest {
         inbox.activate(null)
         inbox.activate("second")
         assertThrows<ShareInboxException.OwnerChanged> {
-            inbox.queueForAccount(listOf(link("https://example.com/switched")), "first", { Backend.State.SignedIn("second") }, 3) {}
+            inbox.queueForAccount(listOf(link("https://example.com/switched")), ShareAccount("first", 1), { ShareAccount("second", 2) }, 3) {}
         }
         assertTrue(inbox.batches().isEmpty())
     }
@@ -210,7 +234,7 @@ class ShareInboxTest {
         val lagging = ShareInbox(File(root, "lagging")).apply { activate(null) }
         val share = link("https://example.com/after-sign-in")
         var pauses = 0
-        lagging.queueForAccount(listOf(share), "first", { Backend.State.SignedIn("first") }, 3) {
+        lagging.queueForAccount(listOf(share), ShareAccount("first", 1), { ShareAccount("first", 1) }, 3) {
             pauses += 1
             lagging.activate("first")
         }
