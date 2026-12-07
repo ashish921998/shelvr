@@ -49,7 +49,7 @@ struct SampleMapPicture {
 
   static func spread(_ points: [CGPoint], in size: CGSize, top: CGFloat) -> [CGPoint] {
     var points = points
-    let box = CGSize(width: SampleMapPin.width, height: SampleMapPin.side + 32)
+    let box = CGSize(width: SampleMapPin.width, height: SampleMapPin.side + 56)
     let minX = box.width / 2, maxX = max(minX, size.width - box.width / 2)
     let minY = top + SampleMapPin.side / 2, maxY = max(minY, size.height - box.height + SampleMapPin.side / 2 - 4)
     let stacks = maxY - minY >= box.height
@@ -155,7 +155,7 @@ struct OnboardingSampleMap: View {
 
 private struct SampleMapPin: View {
   static let side: CGFloat = 52
-  static let width: CGFloat = 84
+  static let width: CGFloat = 96
   let name: String
   let photo: UIImage?
 
@@ -181,9 +181,9 @@ private struct SampleMapPin: View {
         .overlay { Circle().strokeBorder(paper, lineWidth: 1.5) }.offset(x: -3, y: 1)
     }
     .overlay(alignment: .top) {
-      Text(name).font(.system(size: 11, weight: .bold, design: .rounded))
+      Text(name).font(.system(.caption2, design: .rounded, weight: .bold)).dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .foregroundStyle(Color(uiColor: PlaceAnnotationView.ink))
-        .multilineTextAlignment(.center).lineLimit(2)
+        .multilineTextAlignment(.center).lineLimit(3)
         .shadow(color: paper, radius: 1.5).shadow(color: paper, radius: 1.5)
         .frame(width: Self.width).fixedSize(horizontal: false, vertical: true)
         .offset(y: Self.side + 4)
