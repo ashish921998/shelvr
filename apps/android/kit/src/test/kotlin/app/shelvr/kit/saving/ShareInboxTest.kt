@@ -1,5 +1,6 @@
 package app.shelvr.kit.saving
 
+import app.shelvr.kit.Backend
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
@@ -169,6 +170,54 @@ class ShareInboxTest {
         }
         assertEquals(inbox.batchNames("first"), reported)
         assertEquals(1, reported.size)
+    }
+
+    @Test fun anOrdinaryErrorAfterListingLeavesTheSoleFailedShareListed() = runTest {
+        inbox.queue(listOf(link("https://example.com/bad")), "first")
+        var reported = emptySet<String>()
+        assertThrows<IOException> {
+            inbox.drain(
+                "first",
+                send = { throw IOException("refused") },
+                batchFinished = { throw IOException("disk") },
+                listed = { reported = it },
+            )
+        }
+        assertEquals(1, inbox.batches().size)
+        assertFalse(inbox.hasUnlisted("first", reported))
+    }
+
+    @Test fun aShareReceivedWhileSignedOutFollowsTheFirstSignIn() = runTest {
+        val unsigned = ShareInbox(File(root, "unsigned")).apply { activate(null) }
+        val share = link("https://example.com/during-sign-in")
+        unsigned.activate("first")
+        unsigned.queueForAccount(listOf(share), null, { Backend.State.SignedIn("first") }, 3) {}
+        val sent = mutableListOf<String>()
+        assertNull(unsigned.drain("first", send = { sent += it.operationId }))
+        assertEquals(listOf(share.operationId), sent)
+    }
+
+    @Test fun aShareReceivedForOneAccountIsRefusedAfterASwitch() = runTest {
+        inbox.activate(null)
+        inbox.activate("second")
+        assertThrows<ShareInboxException.OwnerChanged> {
+            inbox.queueForAccount(listOf(link("https://example.com/switched")), "first", { Backend.State.SignedIn("second") }, 3) {}
+        }
+        assertTrue(inbox.batches().isEmpty())
+    }
+
+    @Test fun aShareWaitsForTheMarkerOfTheAccountThatReceivedIt() = runTest {
+        val lagging = ShareInbox(File(root, "lagging")).apply { activate(null) }
+        val share = link("https://example.com/after-sign-in")
+        var pauses = 0
+        lagging.queueForAccount(listOf(share), "first", { Backend.State.SignedIn("first") }, 3) {
+            pauses += 1
+            lagging.activate("first")
+        }
+        assertEquals(1, pauses)
+        val sent = mutableListOf<String>()
+        assertNull(lagging.drain("first", send = { sent += it.operationId }))
+        assertEquals(listOf(share.operationId), sent)
     }
 
     @Test fun aCorruptManifestCanStillBeDiscardedByItsOwner() = runTest {

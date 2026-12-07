@@ -1,5 +1,6 @@
 package app.shelvr.kit.saving
 
+import app.shelvr.kit.Backend
 import java.io.File
 import java.io.IOException
 import java.nio.file.AtomicMoveNotSupportedException
@@ -98,6 +99,30 @@ class ShareInbox(val directory: File, private val now: () -> Long = System::curr
     }
 
     fun queue(payloads: List<InboxPayload>, owner: String?) = queue(payloads, owner) {}
+
+    suspend fun queueForAccount(
+        payloads: List<InboxPayload>,
+        received: String?,
+        account: () -> Backend.State,
+        attempts: Int,
+        pause: suspend () -> Unit,
+    ) {
+        var owner = received
+        repeat(attempts) {
+            try {
+                queue(payloads, owner)
+                return
+            } catch (error: ShareInboxException.OwnerChanged) {
+                owner = when (val state = account()) {
+                    is Backend.State.SignedIn -> if (owner == null || owner == state.userId) state.userId else throw error
+                    Backend.State.SignedOut -> if (owner == null) null else throw error
+                    else -> throw error
+                }
+                pause()
+            }
+        }
+        throw ShareInboxException.OwnerChanged()
+    }
 
     internal fun queue(payloads: List<InboxPayload>, owner: String?, staged: () -> Unit) {
         val stage = stage(owner)

@@ -6,7 +6,6 @@ import android.widget.Toast
 import app.shelvr.kit.Backend
 import app.shelvr.kit.saving.IncomingShare
 import app.shelvr.kit.saving.ShareInbox
-import app.shelvr.kit.saving.ShareInboxException
 import app.shelvr.save.BuildConfig
 import app.shelvr.save.R
 import app.shelvr.save.ShelvrApplication
@@ -59,23 +58,8 @@ object ShareInboxStore {
     private suspend fun queue(app: ShelvrApplication, share: IncomingShare, owner: String?): Pair<Int, Int>? {
         val payloads = share.payloads()
         if (payloads.isEmpty()) return R.string.share_empty to Toast.LENGTH_SHORT
-        repeat(OWNER_CHECKS) {
-            val queued = runCatching { inbox(app).queue(payloads, owner) }
-            if (queued.isSuccess) {
-                wake()
-                return null
-            }
-            if (queued.exceptionOrNull() !is ShareInboxException.OwnerChanged || !stillSignedInAs(app.backend, owner)) {
-                return R.string.share_notQueued to Toast.LENGTH_LONG
-            }
-            delay(OWNER_CHECK_INTERVAL_MS)
-        }
-        return R.string.share_notQueued to Toast.LENGTH_LONG
-    }
-
-    private fun stillSignedInAs(backend: Backend, owner: String?): Boolean = when (val state = backend.state.value) {
-        is Backend.State.SignedIn -> state.userId == owner
-        Backend.State.SignedOut -> owner == null
-        else -> false
+        inbox(app).queueForAccount(payloads, owner, { app.backend.state.value }, OWNER_CHECKS) { delay(OWNER_CHECK_INTERVAL_MS) }
+        wake()
+        return null
     }
 }
