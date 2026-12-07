@@ -250,6 +250,8 @@
     <string name="share_continueSaved" formatted="false">Continuar con lo guardado</string>
     <string name="share_finishFailed" formatted="false">Guardado, pero sin terminar</string>
     <string name="share_success" formatted="false">Guardado en Shelvr</string>
+    <string name="share_queued" formatted="false">Añadido. Abre Shelvr para terminar de guardarlo.</string>
+    <string name="share_queuedSignIn" formatted="false">Añadido. Abre Shelvr e inicia sesión para terminar de guardarlo.</string>
     <string name="account_signingIn" formatted="false">Iniciando sesión</string>
     <string name="account_signInTitle" formatted="false">Inicia sesión para tener tus guardados a salvo en todos tus dispositivos</string>
     <string name="account_signInNotFinished" formatted="false">El inicio de sesión no ha terminado. Reintenta.</string>

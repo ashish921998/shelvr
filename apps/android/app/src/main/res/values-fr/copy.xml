@@ -250,6 +250,8 @@
     <string name="share_continueSaved" formatted="false">Continuer avec les éléments enregistrés</string>
     <string name="share_finishFailed" formatted="false">Enregistré, mais traitement inachevé</string>
     <string name="share_success" formatted="false">Enregistré dans Shelvr</string>
+    <string name="share_queued" formatted="false">Ajouté. Ouvrez Shelvr pour terminer l’enregistrement.</string>
+    <string name="share_queuedSignIn" formatted="false">Ajouté. Ouvrez Shelvr et connectez-vous pour terminer l’enregistrement.</string>
     <string name="account_signingIn" formatted="false">Connexion</string>
     <string name="account_signInTitle" formatted="false">Connectez-vous pour garder vos enregistrements en sécurité sur tous vos appareils</string>
     <string name="account_signInNotFinished" formatted="false">La connexion n\'a pas abouti. Réessayez.</string>

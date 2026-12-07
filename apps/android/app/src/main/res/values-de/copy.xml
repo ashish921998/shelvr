@@ -249,6 +249,8 @@
     <string name="share_continueSaved" formatted="false">Mit Gespeichertem fortfahren</string>
     <string name="share_finishFailed" formatted="false">Gespeichert, aber nicht abgeschlossen</string>
     <string name="share_success" formatted="false">In Shelvr gespeichert</string>
+    <string name="share_queued" formatted="false">Hinzugefügt. Öffnen Sie Shelvr, um das Speichern abzuschließen.</string>
+    <string name="share_queuedSignIn" formatted="false">Hinzugefügt. Öffnen Sie Shelvr und melden Sie sich an, um das Speichern abzuschließen.</string>
     <string name="account_signingIn" formatted="false">Anmelden</string>
     <string name="account_signInTitle" formatted="false">Melde dich an, damit deine gespeicherten Dinge auf jedem Gerät sicher sind</string>
     <string name="account_signInNotFinished" formatted="false">Die Anmeldung wurde nicht abgeschlossen. Versuche es erneut.</string>
