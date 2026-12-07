@@ -33,7 +33,7 @@ final class MapLocation {
     unavailable = true
   }
 
-  @MainActor private final class Attempt: NSObject, CLLocationManagerDelegate {
+  @MainActor private final class Attempt: NSObject, nonisolated CLLocationManagerDelegate {
     let id: UUID
     weak var owner: MapLocation?
     private let manager = CLLocationManager()

@@ -62,7 +62,7 @@ struct PhotoSaveView: View {
         throw CocoaError(.fileReadCorruptFile)
       }
       try Task.checkCancellation()
-      let photo = try await Task.detached { try ImportPhoto(data) }.value
+      let photo = try await ImportPhoto.make(data)
       _ = try await backend.savePhoto(photo, operationID: saveOperation, analyticsSessionID: analyticsSessionID) {
         try Task.checkCancellation()
         guard backend.userID == owner, backend.sessionGeneration == session else { throw CancellationError() }
@@ -82,5 +82,13 @@ struct PhotoSaveView: View {
         }
       }
     }
+  }
+}
+
+extension ImportPhoto {
+  @concurrent static func make(_ data: Data) async throws -> ImportPhoto { try ImportPhoto(data) }
+
+  @concurrent static func make(contentsOf file: URL) async throws -> ImportPhoto {
+    try ImportPhoto(Data(contentsOf: file, options: .mappedIfSafe))
   }
 }

@@ -13,7 +13,7 @@ private enum SiriSave {
   case note(String)
   case image(ImportPhoto, context: String?, sticker: Bool = false)
 
-  func capture(spaceID: String? = nil, account: SiriCredential? = SiriCredential.current()) async throws -> (id: String, dialog: IntentDialog) {
+  @concurrent func capture(spaceID: String? = nil, account: SiriCredential? = SiriCredential.current()) async throws -> (id: String, dialog: IntentDialog) {
     guard let account, SiriCredential.current()?.token == account.token else { throw ShelvrCapture.Failure.signedOut }
     let credential = ShelvrCapture.Credentials(siteUrl: account.siteURL, token: account.token)
     let operation = ShelvrCapture.newOperationId()
@@ -116,17 +116,17 @@ struct SaveNoteIntent {
     async throws -> (id: String, dialog: IntentDialog)
   {
     if images.count == 1, let image = images.first, let target = StickerTarget(words: words),
-      let cut = try? await Task.detached(operation: { try target.cut(from: image.data)?.sticker.png }).value {
-      return try await SiriSave.image(ImportPhoto(cut), context: words, sticker: true).capture(spaceID: folder?.id, account: account)
+      let cut = try? await Self.sticker(target, from: image.data) {
+      return try await SiriSave.image(ImportPhoto.make(cut), context: words, sticker: true).capture(spaceID: folder?.id, account: account)
     }
     var batch = SiriBatch()
     var lastError: Error = CocoaError(.fileReadCorruptFile)
     for image in images {
       guard SiriCredential.current()?.token == account.token else { lastError = ShelvrCapture.Failure.signedOut; break }
       do {
-        guard let prepared = await CaptureRouter.prepare(image) else { throw CocoaError(.fileReadCorruptFile) }
+        guard let prepared = await Self.prepare(image) else { throw CocoaError(.fileReadCorruptFile) }
         let context = [words, prepared.recognizedText].filter { !$0.isEmpty }.joined(separator: "\n")
-        let result = try await SiriSave.image(ImportPhoto(prepared.data), context: context).capture(spaceID: folder?.id, account: account)
+        let result = try await SiriSave.image(ImportPhoto.make(prepared.data), context: context).capture(spaceID: folder?.id, account: account)
         batch.accepted(result.id)
       } catch { lastError = error }
     }
@@ -135,6 +135,13 @@ struct SaveNoteIntent {
     return (firstID, dialog)
   }
 
+  @concurrent private static func sticker(_ target: StickerTarget, from data: Data) async throws -> Data? {
+    try target.cut(from: data)?.sticker.png
+  }
+
+  @concurrent private static func prepare(_ image: CaptureRouter.Attachment) async -> CaptureRouter.PreparedImage? {
+    await CaptureRouter.prepare(image)
+  }
 }
 #endif
 
@@ -150,7 +157,7 @@ struct SavePlainNoteIntent: AppIntent {
 struct SaveImageIntent: AppIntent {
   static let title: LocalizedStringResource = "Save an Image"
   @Parameter(title: "Image", supportedContentTypes: [.image]) var image: IntentFile
-  func perform() async throws -> some IntentResult & ProvidesDialog {
+  @concurrent func perform() async throws -> some IntentResult & ProvidesDialog {
     return .result(dialog: try await SiriSave.image(ImportPhoto(image.data), context: nil).capture().dialog)
   }
 }

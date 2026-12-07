@@ -45,7 +45,7 @@ import UIKit
     return image
   }
 
-  private nonisolated static func thumbnail(_ url: URL) async throws -> UIImage? {
+  @concurrent private static func thumbnail(_ url: URL) async throws -> UIImage? {
     switch await SavedThumbnail.fetch(url, pixels: 120, session: .shared) {
     case .image(let data): return UIImage(data: data)
     case .retry: throw URLError(.networkConnectionLost)

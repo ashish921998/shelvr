@@ -25,7 +25,7 @@ struct SiriInboxDelivery {
         }
       }
     case .image(let file):
-      let photo = try await Task.detached { try ImportPhoto(Data(contentsOf: file, options: .mappedIfSafe)) }.value
+      let photo = try await ImportPhoto.make(contentsOf: file)
       try await withToken(owner: owner, checkpoint: checkpoint) { credentials in
         _ = try await ShelvrCapture.saveImage(photo.data, contentType: photo.contentType, aspectRatio: photo.aspectRatio,
           isSticker: delivery.sticker, spaceId: delivery.spaceID, context: delivery.context,

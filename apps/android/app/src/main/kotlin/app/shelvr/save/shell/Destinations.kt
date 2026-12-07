@@ -25,7 +25,7 @@ import app.shelvr.kit.city.PlanLink
 import app.shelvr.kit.links.AppLink
 import app.shelvr.save.R
 import app.shelvr.save.SessionViewModel
-import app.shelvr.save.SignedInScreen
+import app.shelvr.save.account.AccountDestination
 import app.shelvr.save.city.CityFlow
 import app.shelvr.save.city.CityRoute
 import app.shelvr.save.library.LibraryCitiesScreen
@@ -50,8 +50,16 @@ fun Destination(
     val city = PlanLink.parse(link.route)?.let(CityRoute::from)
     val social = SocialRoute.from(link)
     when {
-        link.path.firstOrNull() == "profile" -> DestinationScaffold(stringResource(R.string.navigation_profile), shell::back) {
-            SignedInScreen(session, account) { shell.open("/cities") }
+        link.path.firstOrNull() == "profile" -> {
+            val page = link.path.getOrNull(1)
+            val title = when (page) {
+                "settings" -> R.string.profile_settings
+                "feedback" -> R.string.feedback_open
+                else -> R.string.navigation_profile
+            }
+            DestinationScaffold(stringResource(title), shell::back) {
+                AccountDestination(page, session, account, shell::open, openUrl)
+            }
         }
         library != null -> LibraryDestination(library, shell, openUrl, isTop)
         city != null -> CityFlow(city, onExit = shell::back, openOther = shell::open)

@@ -173,9 +173,25 @@ type_into() {
 }
 
 signed_in() {
-  local state
-  state=$(wait_any 90 tab_toggle sign_in_anonymous)
+  local state center deadline=$((SECONDS + 180))
+  state=$(wait_any 90 tab_toggle sign_in_anonymous onboarding_opener)
   [[ $state != sign_in_anonymous ]] || fail signed-out "the app is signed out: run library-checks.sh first"
+  [[ $state == onboarding_opener ]] || return 0
+  log "skipping onboarding for the new account"
+  tap onboarding_continue
+  while ((SECONDS < deadline)); do
+    dismiss_system_dialog
+    has tab_toggle && return 0
+    if has billing_sheet; then
+      adb shell input keyevent KEYCODE_BACK
+      sleep 3
+      continue
+    fi
+    center=$(find_node onboarding_skip center)
+    [[ -z $center ]] || adb shell input tap $center
+    sleep 2
+  done
+  fail onboarding "skipping onboarding did not open the app"
 }
 
 account() {

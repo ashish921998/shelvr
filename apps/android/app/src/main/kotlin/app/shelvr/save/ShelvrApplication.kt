@@ -13,6 +13,7 @@ import app.shelvr.kit.auth.ConvexHttpAuthTransport
 import app.shelvr.kit.auth.OAuthFlow
 import app.shelvr.kit.auth.SecretTokenVault
 import app.shelvr.kit.auth.SignOutMarker
+import app.shelvr.save.onboarding.OnboardingStore
 import app.shelvr.save.platform.Analytics
 import app.shelvr.save.pro.TrialReminders
 import app.shelvr.save.push.PushController
@@ -30,6 +31,7 @@ class ShelvrApplication : Application() {
         private set
     lateinit var push: PushController
         private set
+    val onboarding by lazy { OnboardingStore(this) }
 
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
