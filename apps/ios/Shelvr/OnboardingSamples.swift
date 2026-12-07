@@ -121,11 +121,14 @@ struct OnboardingSampleMap: View {
           try? await Task.sleep(for: .milliseconds(250))
           for count in 1...places.count {
             guard !Task.isCancelled else { return }
-            withAnimation(.spring(response: 0.38, dampingFraction: 0.6)) { shown = count }
+            withAnimation(.spring(response: 0.38, dampingFraction: 0.6)) { shown = max(shown, count) }
             try? await Task.sleep(for: .milliseconds(260))
           }
         } else { shown = places.count }
       }
+    }
+    .onChange(of: reduced) { _, reduced in
+      if reduced, picture != nil { shown = places.count }
     }
     .task(id: key) {
       let loaded = await SampleMapPictures.photos(places)
@@ -236,9 +239,8 @@ struct OnboardingReelCard: View {
     .containerRelativeFrame(.vertical) { height, _ in min(max(height - 140, 320), 604) }
     .clipShape(.rect(cornerRadius: 24))
     .frame(maxWidth: .infinity)
-    .onAppear {
-      guard !reduced else { return }
-      withAnimation(.easeInOut(duration: 0.6).repeatForever(autoreverses: true)) { nudge = true }
+    .onChange(of: reduced, initial: true) { _, reduced in
+      withAnimation(reduced ? .easeOut(duration: 0.2) : .easeInOut(duration: 0.6).repeatForever(autoreverses: true)) { nudge = !reduced }
     }
   }
 }
@@ -289,11 +291,10 @@ private struct ReelPlayer: UIViewRepresentable {
     var found = /video_url\\*"\s*:\s*\\*"(.*?)\\*"/.exec(document.documentElement.innerHTML);
     if (!found) { post("missing"); return; }
     var src = found[1].replace(/\\/g, "").replace(/u0026/g, "&");
-    var started = false;
     var failed = false;
     var video = document.createElement("video");
     var fail = function (error) {
-      if (started || failed) return;
+      if (failed) return;
       failed = true;
       post("failed");
     };
@@ -304,7 +305,7 @@ private struct ReelPlayer: UIViewRepresentable {
     video.playsInline = true;
     video.setAttribute("playsinline", "");
     video.style.cssText = "position:fixed;inset:0;width:100%;height:100%;object-fit:cover;background:#000;z-index:2147483647";
-    video.addEventListener("playing", function () { started = true; post("playing"); }, { once: true });
+    video.addEventListener("playing", function () { post("playing"); }, { once: true });
     video.addEventListener("error", fail);
     document.body.appendChild(video);
     var playing = video.play();
