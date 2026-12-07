@@ -4,6 +4,7 @@ import SwiftUI
 
 struct CityPageView: View {
   let city: String
+  let plan: (AppLink) -> Void
   @Environment(Backend.self) private var backend
   @Environment(\.palette) private var palette
   @State private var headerCity: LibraryCity?
@@ -14,7 +15,7 @@ struct CityPageView: View {
     let photoCity = headerCity
     let picked = selected
     CityPlacesView(city: city, onRetry: { attempt += 1 },
-      onOpen: { Analytics.capture("city_opened", ["count": $0]) }, skeleton: SkeletonCityPlaces(palette: palette)) { pins, meta in
+      onOpen: { Analytics.capture("city_opened", ["count": $0]) }, openPlan: plan, skeleton: SkeletonCityPlaces(palette: palette)) { pins, meta in
       if photoCity != nil || meta != nil {
         VStack(alignment: .leading, spacing: 12) {
           if let photoCity {
@@ -69,6 +70,7 @@ struct CityPlacesView<Header: View>: View {
   var push: ((AppLink) -> Void)?
   var onRetry: () -> Void = {}
   var onOpen: (_ count: Int) -> Void = { _ in }
+  var openPlan: (AppLink) -> Void = { _ in }
   let skeleton: SkeletonCityPlaces
   @ViewBuilder let header: (_ pins: [CityPlace], _ meta: MetaLine?) -> Header
   @Environment(Backend.self) private var backend
@@ -81,6 +83,7 @@ struct CityPlacesView<Header: View>: View {
   @State private var attempt = 0
   @State private var failed = false
   @State private var opened = false
+  @State private var planning = false
 
   var body: some View {
     VStack(spacing: 0) {
@@ -123,11 +126,7 @@ struct CityPlacesView<Header: View>: View {
       LazyVStack(alignment: .leading, spacing: 12) {
         header(pins, pins.isEmpty ? nil : MetaLine(parts: metaParts(total: pins.count, visited: went.count)))
         if !pins.isEmpty {
-          CityVotesView(city: city, pins: pins, palette: palette) {
-            link(.goOut(city: city)) {
-              CityActionLabel(title: copy("plan.goOut"), symbol: "figure.walk", palette: palette)
-            }
-          }
+          CityVotesView(city: city, pins: pins, palette: palette) { EmptyView() }
           .padding(.top, 4)
           Text(copy("cityMap.placesList")).font(.title3.bold()).accessibilityAddTraits(.isHeader)
             .padding(.top, 10)
@@ -221,13 +220,15 @@ struct CityPlacesView<Header: View>: View {
 
   private var bottomBar: some View {
     HStack {
-      if let trip = cityLink("/new-trip") {
-        link(trip) {
-          Label(copy("homePlaces.planTrip"), systemImage: "suitcase")
-            .bold().frame(maxWidth: .infinity)
+      Button { planning = true } label: {
+        Label(copy("plan.make"), systemImage: "sparkles").bold().frame(maxWidth: .infinity)
+      }
+      .inkButton(palette)
+      .sheet(isPresented: $planning) {
+        PlanWhenView(city: city, listID: nil, from: "city") { next in
+          planning = false
+          openPlan(next)
         }
-        .inkButton(palette)
-        .simultaneousGesture(TapGesture().onEnded { Analytics.capture("city_plan_started", ["kind": "trip", "from": "direct"]) })
       }
       if let card = cityLink("/city-card") {
         link(card) {

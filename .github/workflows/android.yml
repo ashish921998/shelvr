@@ -6,21 +6,29 @@ on:
     paths:
       - "apps/android/**"
       - "apps/ios/TestData/**"
+      - "apps/ios/ShelvrKit/Tests/ShelvrKitTests/Fixtures/**"
+      - "apps/ios/Shelvr/CityPictures/**"
+      - "apps/native/assets/onboarding/city-*"
       - "apps/backend/convex/model/tripCountries.json"
       - "apps/native/src/lib/city-plan-rules.test.ts"
       - "apps/native/src/locales/*.json"
       - "apps/native/src/lib/analytics.ts"
       - ".github/workflows/android.yml"
+      - ".github/workflows/android-release.yml"
   push:
     branches: [main]
     paths:
       - "apps/android/**"
       - "apps/ios/TestData/**"
+      - "apps/ios/ShelvrKit/Tests/ShelvrKitTests/Fixtures/**"
+      - "apps/ios/Shelvr/CityPictures/**"
+      - "apps/native/assets/onboarding/city-*"
       - "apps/backend/convex/model/tripCountries.json"
       - "apps/native/src/lib/city-plan-rules.test.ts"
       - "apps/native/src/locales/*.json"
       - "apps/native/src/lib/analytics.ts"
       - ".github/workflows/android.yml"
+      - ".github/workflows/android-release.yml"
   workflow_dispatch:
 
 permissions:
@@ -66,11 +74,12 @@ jobs:
             echo "SHELVR_DEBUG_KEYSTORE=$RUNNER_TEMP/android-debug.keystore" >> "$GITHUB_ENV"
           fi
 
-      - name: Build Debug and Release
+      - name: Build Debug and Release, and the unsigned release bundle
         env:
+          REVENUECAT_ANDROID_KEY: ${{ secrets.REVENUECAT_ANDROID_KEY }}
           GOOGLE_MAPS_API_KEY_DEBUG: ${{ secrets.GOOGLE_MAPS_API_KEY_DEBUG }}
           GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
-        run: ./gradlew :app:assembleDebug :app:assembleRelease
+        run: ./gradlew :app:assembleDebug :app:assembleRelease :app:bundleRelease
 
       - name: Keep the Debug build
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -118,6 +127,8 @@ jobs:
             bash apps/android/tools/emulator-checks.sh build/app-debug.apk build/emulator-checks
             REPLACE_INSTALL=1 bash apps/android/tools/locale-screenshots.sh build/app-debug.apk build/emulator-checks/locales
             REPLACE_INSTALL=1 bash apps/android/tools/share-checks.sh build/app-debug.apk build/emulator-checks/share
+            REPLACE_INSTALL=1 bash apps/android/tools/library-checks.sh build/app-debug.apk build/emulator-checks/library
+            bash apps/android/tools/map-checks.sh build/emulator-checks/map
 
       - name: Keep the screenshots and logs
         if: always()

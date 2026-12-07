@@ -319,6 +319,13 @@
     <string name="spaces_emptyTitle" formatted="false">まだ何もありません</string>
     <string name="spaces_emptyBody" formatted="false">Shelvrがこのスペースに合う項目を探しています。\n上の＋から自分で追加することもできます。</string>
     <string name="plan_make" formatted="false">プランを作る</string>
+    <string name="plan_whenTitle" formatted="false">いつ行く？</string>
+    <string name="plan_whenBody" formatted="false">%{city}で保存したスポットからプランを作ります。</string>
+    <string name="plan_whenTonight" formatted="false">今夜</string>
+    <string name="plan_whenDay" formatted="false">日にちを選ぶ</string>
+    <string name="plan_whenDayDetail" formatted="false">先の日の夜を計画</string>
+    <string name="plan_whenDays" formatted="false">数日間</string>
+    <string name="plan_whenPlanDay" formatted="false">この日で計画する</string>
     <string name="plan_button" formatted="false">プラン</string>
     <string name="plan_pickerTitle" formatted="false">何を計画しますか？</string>
     <string name="plan_pickerBody" formatted="false">あなたの保存だけから作ります。作り話はなし。</string>

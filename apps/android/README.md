@@ -5,9 +5,10 @@ The Kotlin app that replaces the Expo client on Android, one milestone at a time
 `apps/ios`, not the Expo code.
 
 - `kit` is plain Kotlin on the JVM, with no Android dependency: `AppEnvironment`, the Convex Auth
-  session (`auth/`), the OAuth callback flow and `Backend`, which owns the signed-in state.
+  session (`auth/`), the OAuth callback flow, `Backend`, which owns the signed-in state, and the
+  map rules (`map/`: Discover boxes, filters, pin emoji, visits, hours, pin density).
   `./gradlew :kit:test` runs it without an emulator. Its tests can read the shared fixtures in
-  `apps/ios/TestData`.
+  `apps/ios/TestData` and the ShelvrKit map fixtures.
 - `app` is Jetpack Compose and Material 3, plus the Android adapters: the Keystore store, the
   Custom Tab and the Convex client (`dev.convex:android-convexmobile`).
 
@@ -61,6 +62,24 @@ GOOGLE_MAPS_API_KEY_DEBUG=...
 `SHELVR_DEBUG_KEYSTORE` (a Gradle property or environment variable) points at another
 keystore. Without either, the build uses the default debug keystore and an empty Maps key.
 Never commit a keystore.
+
+## RevenueCat keys
+
+Billing uses RevenueCat (`purchases-android` and `purchases-ui`) with the Convex `users._id` as the
+app user ID. The public SDK keys are read at build time from Gradle properties, environment
+variables or a gitignored `apps/android/revenuecat.properties`:
+
+```properties
+REVENUECAT_TEST_KEY=test_...
+REVENUECAT_ANDROID_KEY=goog_...
+```
+
+Debug uses the Test Store key (`test_`, the same key as `EXPO_PUBLIC_REVENUECAT_TEST_KEY` in
+`apps/native/.example.env`, entitlement `shelvr_pro`); Release uses the Play key (`goog_`,
+production project, entitlement `Shelvr Pro`). The Android workflow passes the
+`REVENUECAT_ANDROID_KEY` secret to the Release build only; Debug CI builds carry no Test Store key,
+so the emulator checks never configure RevenueCat. Without the right key the app still runs, and the
+paywall shows its load-failed message.
 
 ## Build and test
 
@@ -257,3 +276,134 @@ response (the Debug-only `no_backup/drop-next-save-response` flag makes the next
 after the server commits), and a pasted link. Like `emulator-checks.sh`, it refuses a real
 device or an existing install unless `REPLACE_INSTALL=1`. Its screenshots are in the
 `emulator-checks` artifact under `share/`.
+
+## Library
+
+The Library tab is Library Home (`library/LibraryHomeScreen.kt`): search, All saves, Cities, saves
+without a place and Recents, with the Save a link button and recent saves above them. Its screens
+open through the shell like any other link, using the Expo app's routes: `/saves`
+(`/saves?filter=unplaced` for saves without a place), `/cities`, `/item/<id>` and
+`/edit-save-places?itemId=<id>`. A push or deep link to `/item/<id>` opens the save itself. The
+city photos are the files the Swift app bundles (`apps/ios/Shelvr/CityPictures`), packaged as
+assets, and images load through Coil.
+
+`tools/library-checks.sh` walks the Library on the same emulator after the session checks: it
+signs in anonymously, opens the Library tab, loads the dev fixtures (`devFixtures:resetCurrentUser`)
+when the Library is empty, then screenshots Home, search, All saves, an item, Edit places (where it
+removes a place, saves, and checks the save has one place fewer), Cities and saves without a place,
+and records `dumpsys gfxinfo` while scrolling All saves. Like the other scripts, it refuses a real
+device or an existing install unless `REPLACE_INSTALL=1`. CI keeps its output under `library/` in
+the `emulator-checks` artifact.
+
+## Map
+
+The Map tab is the first tab (`map/MapScreen.kt`). It shows your saved places and the Discover
+places, grouped into clusters where pins crowd, and loads Discover by area from `places:inArea` as
+the camera moves. Category chips and the Went filter narrow the pins. The title is the city in
+view, which opens the city page; when you have saved places in other cities it opens a menu with
+that city and Show all cities. A pin opens the place card, with Open in Maps and, for a saved
+place, View save. The city in view is the one Go out plans for.
+
+`tools/map-checks.sh` runs after `library-checks.sh` on the same emulator and reuses its signed-in,
+fixture-loaded account, so it neither installs nor clears data. It refuses a real device, or a
+device where the package is not installed. It switches to the Map tab and screenshots the opening
+city, a place card, all cities with clusters, a zoomed-in area and a category filter, then checks
+that the Map tab survives process death. CI keeps its output under `map/` in the `emulator-checks`
+artifact.
+
+## Release
+
+`.github/workflows/android-release.yml` builds a signed Release bundle and uploads it to the Play
+closed testing track (`alpha`, where EAS submits the Expo build). Dispatch it from `main` in the
+Actions tab; from any other branch it stops before building. It refuses a commit without a passing
+`main` CI run, or one that `main` has moved past, like `release.yml`.
+
+Like `release.yml`, it deploys the selected commit's backend to Convex production before it
+touches Play, so a tester never gets a build ahead of the functions it calls. The build job shares
+the `deploy` concurrency group with Deploy and `release.yml`: Play invalidates any open edit when
+the same service account opens another, so the two release paths must not reach Play at once.
+`release.yml` holds the group until EAS finishes the Play submission (`eas build --wait` waits for
+`--auto-submit`), unless that run is cancelled or times out mid-submission; then check
+expo.dev (Submissions) before dispatching this one.
+
+Every workflow in the group sets `queue: max`, so a run that joins it waits its turn and never
+cancels a Deploy still waiting there. The commit, input and secret checks run first in their own
+job, outside the group, so a run that fails them never holds it. A release that fails does not
+hold back the backend: the tip's own Deploy still runs. If that Deploy fails, dispatch Deploy from
+`main` in the Actions tab, which deploys the current tip. Once this build replaces Expo on Android, run `release.yml` with `platform: ios` only.
+
+Its inputs: the version name testers see, whether the release goes out as a draft you roll out in
+Play Console (the default) or at once, and whether to replace the store listing text as well.
+
+### Version code
+
+Play installs an update only when its version code is higher than the installed build's, and
+refuses an upload whose version code any earlier upload used, even one no track lists any more.
+The release takes the highest of:
+
+- one above the highest version code of any bundle or APK ever uploaded to the app, read from the
+  Play API (`tools/play-version-codes.mjs`, which lists the app's bundles and APKs in a throwaway
+  edit). This covers the Expo builds and this workflow's own earlier uploads, released, discarded
+  or not.
+- one above the last version code EAS assigned to an Expo build (`eas build:version:get`, with the
+  `EXPO_TOKEN` secret), so an Expo build that never reached Play is not reused either.
+- the `ANDROID_VERSION_CODE_FLOOR` variable, if set.
+- one above the highest version code in any Play track release, which the Gradle Play Publisher
+  plugin (`resolutionStrategy = AUTO`) checks again when it builds.
+
+The floor reaches Gradle as `SHELVR_VERSION_CODE_FLOOR`. If Play or EAS cannot be read, the job
+fails, and a check after the build fails if the bundle's version code is below the floor. Builds
+without these settings (CI, local) keep the local `versionCode` and cannot be uploaded.
+
+Going back to the Expo build after this one needs a higher version code again: set the EAS counter
+above the Kotlin build's with `eas build:version:set` before building the rollback.
+
+### Secrets
+
+Repository or `production` environment secrets, unless marked as a variable. The workflow names
+any that are missing and stops.
+
+| Name                                    | What it is                                                                                                                                                                         |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ANDROID_UPLOAD_KEYSTORE_BASE64`        | The upload keystore EAS holds, base64-encoded. `eas credentials -p android`, profile `production`, then download the keystore. Encode it with `base64 -w0` (`base64 -i` on a Mac). |
+| `ANDROID_UPLOAD_STORE_PASSWORD`         | The keystore password `eas credentials` shows                                                                                                                                      |
+| `ANDROID_UPLOAD_KEY_ALIAS`              | The key alias `eas credentials` shows                                                                                                                                              |
+| `ANDROID_UPLOAD_KEY_PASSWORD`           | The key password `eas credentials` shows                                                                                                                                           |
+| `ANDROID_UPLOAD_CERT_SHA256` (variable) | The upload certificate's SHA-256 from Play Console, Test and release, App integrity, App signing. Not secret. The workflow refuses a bundle signed with any other key.             |
+| `EXPO_TOKEN`                            | The Expo robot token `release.yml` already uses, to read the Expo build's version code from EAS.                                                                                   |
+| `ANDROID_VERSION_CODE_FLOOR` (variable) | Optional. A version code the release must reach.                                                                                                                                   |
+| `EAS_GOOGLE_SERVICE_ACCOUNT_KEY`        | Base64 of the Play API service account JSON. The same secret `release.yml` uses to submit the Expo build.                                                                          |
+| `CONVEX_DEPLOY_KEY`                     | The production deploy key Deploy and `release.yml` use, to deploy the selected commit's backend first.                                                                             |
+| `GOOGLE_MAPS_API_KEY`                   | The production Maps key the Release build puts in its manifest. The same secret `android.yml` passes to its Release build.                                                         |
+| `REVENUECAT_ANDROID_KEY`                | The production RevenueCat public SDK key. The same secret `android.yml` passes to its Release build. Without it the paywall cannot load.                                           |
+| `GOOGLE_SERVICES_JSON`                  | The Expo Android build's `google-services.json` (the EAS file variable), as JSON or base64. It needs the `app.shelvr.save` client. Without it push is off.                         |
+| `POSTHOG_PROJECT_TOKEN`                 | The PostHog project token EAS production uses.                                                                                                                                     |
+| `POSTHOG_HOST` (variable)               | The PostHog host EAS production uses. Not secret.                                                                                                                                  |
+
+A milestone whose Release build reads a production key (Maps, Firebase, RevenueCat, PostHog)
+adds that secret here and to the workflow's build step and missing-secrets list.
+
+Nothing here is committed. The workflow decodes the files into the runner's temp folder and
+removes them when the job ends.
+
+To build a signed bundle locally, point the build at the keystore. It is signed only when
+`SHELVR_UPLOAD_KEYSTORE` is set:
+
+```sh
+SHELVR_UPLOAD_KEYSTORE=/path/to/upload.jks SHELVR_UPLOAD_STORE_PASSWORD=... \
+SHELVR_UPLOAD_KEY_ALIAS=... SHELVR_UPLOAD_KEY_PASSWORD=... ./gradlew :app:bundleRelease
+```
+
+### Store metadata
+
+`app/src/main/play` holds the English listing (`listings/en-US`) and the release notes sent with
+every upload (`release-notes/en-US/default.txt`). The listing is uploaded only when the workflow's
+listing input is on, so it never replaces the live text by accident. Before turning it on the
+first time, compare it with Play: `./gradlew :app:bootstrapReleaseListing` with
+`SHELVR_PLAY_CREDENTIALS` pointing at the Play key downloads the current listing into the same
+folder. The bootstrap replaces that folder, so run it in a separate worktree or commit your edits
+first, then compare with `git diff` and `git status`: only `git status` lists new files such as
+`video-url.txt`. The upload replaces the whole English listing, so a promo video that is live but
+has no `video-url.txt` here is removed; the bootstrap writes that file.
+The workflow reads the selected commit, not your checkout, so merge any listing files you keep
+(`video-url.txt` included) into `main` before dispatching with the listing input on. Screenshots and graphics stay in Play Console and `shelvr-notes`.

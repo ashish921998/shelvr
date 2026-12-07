@@ -102,6 +102,13 @@ class AuthSession(
         }
     }
 
+    suspend fun <T> withAccount(block: (accountId: String?) -> T): T = withContext(confined) {
+        restoreHeld()
+        val marker = signOutMarker?.state ?: SignOutMarker.State.ABSENT
+        val accountId = held?.tokens?.token?.let(AuthTokens::ownerId)?.takeIf { marker == SignOutMarker.State.ABSENT }
+        block(accountId)
+    }
+
     suspend fun validToken(reconnecting: Boolean = false): String? = withContext(confined) {
         val current = held ?: return@withContext null
         if (unsaved) unsaved = !vault.write(current.tokens)

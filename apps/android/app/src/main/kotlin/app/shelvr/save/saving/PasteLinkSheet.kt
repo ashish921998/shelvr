@@ -18,6 +18,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.SheetValue
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -43,11 +44,19 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.shelvr.save.R
+import app.shelvr.save.pro.BillingDestination
+import app.shelvr.save.pro.BillingSheet
+import app.shelvr.save.pro.Pro
+import app.shelvr.save.pro.activityPro
 import app.shelvr.save.saving.SavingViewModel.PasteState
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
 fun PasteLinkSheet(onDismiss: () -> Unit, saving: SavingViewModel = viewModel()) {
+    val close = {
+        saving.releasePastedLink()
+        onDismiss()
+    }
     val context = LocalContext.current
     DisposableEffect(saving) {
         saving.pasteOpened()
@@ -57,15 +66,18 @@ fun PasteLinkSheet(onDismiss: () -> Unit, saving: SavingViewModel = viewModel())
     var input by rememberSaveable { mutableStateOf("") }
     val focus = remember { FocusRequester() }
     val busy = state == PasteState.Saving
+    val pro = activityPro()
+    var plans by remember { mutableStateOf<Long?>(null) }
     LaunchedEffect(Unit) { focus.requestFocus() }
     LaunchedEffect(state) {
         if (state == PasteState.Saved) {
+            Pro.funnel.resume("add")?.let { Pro.capture("paywall_blocked_action_resumed", it) }
             Toast.makeText(context, R.string.share_success, Toast.LENGTH_SHORT).show()
-            onDismiss()
+            close()
         }
     }
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = close,
         sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded)),
         modifier = Modifier.semantics { testTagsAsResourceId = true }.testTag("paste_link"),
     ) {
@@ -76,6 +88,7 @@ fun PasteLinkSheet(onDismiss: () -> Unit, saving: SavingViewModel = viewModel())
                 value = input,
                 onValueChange = {
                     input = it
+                    saving.releasePastedLink()
                     if (state != PasteState.Saving) saving.pasteShown()
                 },
                 enabled = !busy,
@@ -100,6 +113,15 @@ fun PasteLinkSheet(onDismiss: () -> Unit, saving: SavingViewModel = viewModel())
                     modifier = Modifier.padding(top = 4.dp).testTag("paste_link_error"),
                 )
             }
+            if (state == PasteState.ProRequired) {
+                TextButton(
+                    onClick = {
+                        Pro.funnel.block("add")
+                        plans = saving.holdPastedLink()
+                    },
+                    modifier = Modifier.testTag("paste_link_see_plans"),
+                ) { Text(stringResource(R.string.freePlan_seePlans)) }
+            }
             Spacer(Modifier.padding(8.dp))
             Button(
                 onClick = { saving.savePastedLink(input) },
@@ -114,6 +136,16 @@ fun PasteLinkSheet(onDismiss: () -> Unit, saving: SavingViewModel = viewModel())
                 }
             }
         }
+    }
+    plans?.let { ticket ->
+        BillingSheet(
+            BillingDestination.PAYWALL,
+            pro,
+            onDismiss = { plans = null },
+            placement = "add",
+            onConfirmed = { saving.resumePastedLink(ticket, input) },
+            resumeAfterClose = true,
+        )
     }
 }
 

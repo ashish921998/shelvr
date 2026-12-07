@@ -75,8 +75,9 @@ struct LibraryItemView: View {
         }
         else { Color.clear.frame(height: 48) }
         VStack(spacing: 8) {
-          Text(save.name(copy: copy))
+          Text(save.heading(copy: copy))
             .font(.title.bold()).multilineTextAlignment(.center)
+            .accessibilityLabel(save.name(copy: copy))
             .accessibilityAddTraits(.isHeader)
           MetaLine(parts: metaParts(save, pins: pins))
         }
@@ -184,7 +185,7 @@ struct LibraryItemView: View {
       HStack(spacing: 12) {
         if let plan {
           NavigationLink(value: plan) {
-            Label(copy("homePlaces.planDate"), systemImage: "figure.walk").frame(maxWidth: .infinity)
+            Label(copy("plan.make"), systemImage: "sparkles").frame(maxWidth: .infinity)
           }.inkButton(palette)
         } else if let url {
           Link(destination: url) {

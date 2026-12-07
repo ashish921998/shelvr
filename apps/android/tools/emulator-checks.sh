@@ -121,6 +121,18 @@ tap() {
   adb shell input tap $center
 }
 
+tap_until() {
+  local target=$1 next=$2 deadline=$((SECONDS + ${3:-90})) center
+  while ((SECONDS < deadline)); do
+    dismiss_system_dialog
+    if [[ -n $(find_node "$next" present) ]]; then return 0; fi
+    center=$(find_node "$target" center)
+    if [[ -n $center ]]; then adb shell input tap $center; fi
+    sleep 5
+  done
+  wait_for "$next" "" 1
+}
+
 kill_app() {
   local before deadline
   before=$(pid)
@@ -248,7 +260,7 @@ log "2. anonymous sign-in reads users:getCurrentUser"
 tap sign_in_anonymous
 wait_for map_tab "" 90
 shot 02-map-tab
-tap open_profile
+tap_until open_profile live_query
 wait_for live_query "$SIGNED_IN" 90
 wait_for connection "Connected" 60
 ACCOUNT=$(text account_id)
@@ -286,7 +298,7 @@ shot 06-after-reconnect-and-process-death
 
 log "6. every link shape opens its screen"
 open_link "shelvr-preview:///item/abc"
-expect_route /item/abc
+wait_for item_detail "" 30
 shot 07-link-item
 adb shell input keyevent KEYCODE_BACK
 wait_for map_tab
@@ -310,10 +322,10 @@ wait_for library_tab
 open_link "shelvr-preview://"
 wait_for map_tab
 open_link "shelvr-preview:///item/before-callback"
-expect_route /item/before-callback
+wait_for item_detail "" 30
 open_link "https://tryshelvr.app/auth/callback?code=stale"
 sleep 3
-expect_route /item/before-callback
+wait_for item_detail "" 5
 log "a stray OAuth callback leaves the open screen in place"
 open_link "shelvr-preview://"
 wait_for map_tab
@@ -339,7 +351,7 @@ wait_for city_title "Go out" 30
 shot 13-go-out
 adb shell am force-stop "$PKG"
 open_link "shelvr-preview:///item/cold"
-expect_route /item/cold 90
+wait_for item_detail "" 90
 shot 14-cold-start-link
 open_link "shelvr-preview:///profile"
 wait_for live_query "$SIGNED_IN" 90

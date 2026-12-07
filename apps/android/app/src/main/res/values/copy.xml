@@ -320,6 +320,13 @@
     <string name="spaces_emptyTitle" formatted="false">Nothing here yet</string>
     <string name="spaces_emptyBody" formatted="false">Shelvr is looking for saves that fit this space —\nor add your own with the + above.</string>
     <string name="plan_make" formatted="false">Make a plan</string>
+    <string name="plan_whenTitle" formatted="false">When are you going?</string>
+    <string name="plan_whenBody" formatted="false">We\'ll build it from your saved places in %{city}.</string>
+    <string name="plan_whenTonight" formatted="false">Tonight</string>
+    <string name="plan_whenDay" formatted="false">Pick a day</string>
+    <string name="plan_whenDayDetail" formatted="false">Plan an evening ahead</string>
+    <string name="plan_whenDays" formatted="false">A few days</string>
+    <string name="plan_whenPlanDay" formatted="false">Plan this day</string>
     <string name="plan_button" formatted="false">Plan</string>
     <string name="plan_pickerTitle" formatted="false">What are you planning?</string>
     <string name="plan_pickerBody" formatted="false">Built only from your saves. Nothing made up.</string>

@@ -1,7 +1,11 @@
 package app.shelvr.kit.auth
 
 import java.io.File
+import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -361,6 +365,57 @@ class AuthSessionTest {
         directory.writeText("")
         assertNull(auth.storedToken())
         assertTrue(auth.isSignedIn)
+    }
+
+    @Test
+    fun workForTheAccountRunsOnlyWhileTheSessionIsSignedIn() = runTest {
+        val marker = marker()
+        val vault = MemoryVault(tokens("a"), canDelete = false)
+        val transport = FakeTransport().apply { failSignOut = true }
+        val auth = AuthSession(transport, vault, marker, { clock.now }, backgroundScope, confined)
+        assertEquals("usera", auth.withAccount { it })
+        auth.signOut()
+        assertNull(auth.withAccount { it })
+
+        val relaunched = AuthSession(transport, vault, marker, { clock.now }, backgroundScope, confined)
+        assertEquals(SignOutMarker.State.PENDING, marker.state)
+        assertNull(relaunched.withAccount { it })
+    }
+
+    @Test
+    fun aSignInThatStartsDuringWorkThatSawNoAccountWaitsForThatWork() = runBlocking {
+        val thread = Dispatchers.IO.limitedParallelism(1)
+        val auth = AuthSession(FakeTransport(respond(tokens("b"))), MemoryVault(), null, { clock.now }, this, thread)
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val work = async(Dispatchers.Default) {
+            auth.withAccount { account ->
+                entered.countDown()
+                release.await()
+                account to auth.isSignedIn
+            }
+        }
+        entered.await()
+        val signingIn = async(Dispatchers.Default) { auth.signIn(SignInCredential.Anonymous) }
+        try {
+            delay(200)
+            assertFalse(signingIn.isCompleted)
+        } finally {
+            release.countDown()
+        }
+        assertEquals(null to false, work.await())
+        signingIn.await()
+        assertEquals("userb", auth.withAccount { it })
+    }
+
+    @Test
+    fun anUnreadableSignOutMarkerRefusesWorkForAHeldSession() = runTest {
+        val path = File(temporary.newFolder(), "pending-sign-out")
+        vault.tokens = tokens("a")
+        val auth = session(FakeTransport(), SignOutMarker(path))
+        assertEquals("usera", auth.withAccount { it })
+        path.mkdir()
+        assertNull(auth.withAccount { it })
     }
 
     @Test

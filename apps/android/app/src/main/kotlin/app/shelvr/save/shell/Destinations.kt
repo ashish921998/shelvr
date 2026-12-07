@@ -1,5 +1,6 @@
 package app.shelvr.save.shell
 
+import android.net.Uri
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -27,16 +28,45 @@ import app.shelvr.save.SessionViewModel
 import app.shelvr.save.SignedInScreen
 import app.shelvr.save.city.CityFlow
 import app.shelvr.save.city.CityRoute
+import app.shelvr.save.library.LibraryCitiesScreen
+import app.shelvr.save.library.LibraryItemScreen
+import app.shelvr.save.library.LibraryListScreen
+import app.shelvr.save.library.LibraryRoute
+import app.shelvr.save.library.PlaceEditorScreen
+import app.shelvr.save.library.activityLibrary
 
 @Composable
-fun Destination(link: AppLink, session: SessionViewModel, shell: ShellViewModel, account: String) {
+fun Destination(
+    link: AppLink,
+    session: SessionViewModel,
+    shell: ShellViewModel,
+    account: String,
+    openUrl: (String) -> Unit,
+    isTop: () -> Boolean,
+) {
+    val library = LibraryRoute.from(link)
     val city = PlanLink.parse(link.route)?.let(CityRoute::from)
     when {
         link.path.firstOrNull() == "profile" -> DestinationScaffold(stringResource(R.string.navigation_profile), shell::back) {
             SignedInScreen(session, account) { shell.open("/cities") }
         }
+        library != null -> LibraryDestination(library, shell, openUrl, isTop)
         city != null -> CityFlow(city, onExit = shell::back, openOther = shell::open)
         else -> PlaceholderDestination(link, shell::back)
+    }
+}
+
+@Composable
+private fun LibraryDestination(route: LibraryRoute, shell: ShellViewModel, openUrl: (String) -> Unit, isTop: () -> Boolean) {
+    val library = activityLibrary()
+    val open: (LibraryRoute) -> Unit = { shell.open(it.link) }
+    val leave: () -> Unit = { if (isTop()) shell.back() }
+    when (route) {
+        LibraryRoute.Saves -> LibraryListScreen(library, review = false, open, shell::back)
+        LibraryRoute.Review -> LibraryListScreen(library, review = true, open, shell::back)
+        LibraryRoute.Cities -> LibraryCitiesScreen(library, shell::back) { shell.open("/city/${Uri.encode(it)}") }
+        is LibraryRoute.Item -> LibraryItemScreen(route.id, library.repository, open, shell::back, leave, openUrl)
+        is LibraryRoute.EditPlaces -> PlaceEditorScreen(route.id, library.repository, shell::back, leave)
     }
 }
 

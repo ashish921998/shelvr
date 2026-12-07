@@ -5,6 +5,7 @@ import SwiftUI
 
 struct SavedPlacesMap: View {
   let open: (String) -> Void
+  let plan: (AppLink) -> Void
   @Binding var cityInView: String?
   var barHeight: CGFloat = 0
   let searchFocusChanged: (Bool) -> Void
@@ -25,6 +26,7 @@ struct SavedPlacesMap: View {
   @State private var location = MapLocation()
   @State private var selectedLabelID: String?
   @State private var pinSheet: PinSheet?
+  @State private var planCity: String?
   @State private var errors = Set<String>()
   @State private var retry = 0
   @State private var viewport: MapViewport?
@@ -182,12 +184,12 @@ struct SavedPlacesMap: View {
     palette: HomeChromePalette) -> some View {
     let city = viewport?.city(among: personalPlaces)
     return VStack(spacing: 6) {
-      HomeHeader(palette: palette, open: open) {
+      HomeHeader(palette: palette, open: open, badge: false) {
         if let city {
           let count = personalPlaces.count { $0.city?.caseInsensitiveCompare(city) == .orderedSame }
           cityControl(city, count: count, overviewPlaces: overviewPlaces, palette: palette)
         } else {
-          HomeHeaderTitle(title: copy("navigation.map"), subtitle: nil, palette: palette)
+          HomeHeaderTitle(title: copy("navigation.map"), subtitle: nil, font: .title.bold(), palette: palette)
         }
       } extra: {
         roundButton("magnifyingglass", label: copy("map.searchPlaceholder"), palette: palette, shape: HomeHeaderShape()) {
@@ -227,7 +229,7 @@ struct SavedPlacesMap: View {
 
   private func cityTitle(_ city: String, count: Int, palette: HomeChromePalette, showsMenu: Bool) -> some View {
     let countLabel = count > 0 ? copy("passport.placesCount", count: count) : nil
-    return HomeHeaderTitle(title: city, subtitle: countLabel, chevron: showsMenu, palette: palette)
+    return HomeHeaderTitle(title: city, subtitle: nil, chevron: showsMenu, font: .title.bold(), palette: palette)
       .accessibilityElement(children: .ignore)
       .accessibilityLabel([city, countLabel].compactMap { $0 }.joined(separator: ", "))
   }
@@ -280,12 +282,25 @@ struct SavedPlacesMap: View {
           discoverRequest = AreaRequest(area: discoverRequest.area)
         }
       }
+      if let city = cityInView {
+        Button { planCity = city } label: { Label(copy("plan.make"), systemImage: "sparkles").bold() }
+          .inkButton(palette)
+          .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
+      }
       Spacer()
       roundButton("location", label: copy("map.showMyLocation"), palette: palette) { location.locate() }
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { locateFrame = $0 }
     }
     .padding(.horizontal, 20)
     .frame(maxWidth: .infinity)
+    .sheet(isPresented: Binding(get: { planCity != nil }, set: { if !$0 { planCity = nil } })) {
+      if let planCity {
+        PlanWhenView(city: planCity, listID: nil, from: "map") { next in
+          self.planCity = nil
+          plan(next)
+        }
+      }
+    }
   }
 
   @ViewBuilder
@@ -294,6 +309,7 @@ struct SavedPlacesMap: View {
     let scrollClear = showClear && typeSize.isAccessibilitySize
     let pinClear = showClear && !scrollClear
     let hasActions = pinClear || scene.showsWentSwitch
+    let visitTitled = scene.showsWentSwitch && scene.filters.went != .all && !typeSize.isAccessibilitySize
     if showClear || hasActions || !scene.chips.isEmpty {
       HStack(spacing: 5) {
         ScrollView(.horizontal) {
@@ -325,8 +341,8 @@ struct SavedPlacesMap: View {
         .accessibilityLabel(copy("map.filters"))
         if hasActions {
           HStack(spacing: 5) {
-            if pinClear { clearCategoryButton(palette) }
-            if scene.showsWentSwitch { visitStatusMenu(scene.filters.went, palette: palette) }
+            if pinClear { clearCategoryButton(palette, titled: !visitTitled) }
+            if scene.showsWentSwitch { visitStatusMenu(scene.filters.went, titled: visitTitled, palette: palette) }
           }
           .padding(.trailing, 14)
         }
@@ -447,27 +463,32 @@ struct SavedPlacesMap: View {
     }.accessibilityLabel(label)
   }
 
-  private func visitStatusMenu(_ scope: WentFilter, palette: HomeChromePalette) -> some View {
+  private func visitStatusMenu(_ scope: WentFilter, titled: Bool, palette: HomeChromePalette) -> some View {
     let (title, symbol) = switch scope {
-    case .all: (copy("map.filterAll"), "clock")
+    case .all: (copy("map.filterAll"), "bookmark")
     case .want: (copy("passport.wantToGo"), "bookmark.fill")
     case .went: (copy("passport.wentNoDate"), "checkmark.circle.fill")
     }
-    return Menu {
-      Button { setWentFilter(.all) } label: {
-        Label(copy("map.filterAll"), systemImage: scope == .all ? "checkmark" : "map")
+    let chip = chipLabel(titled ? title : nil, symbol: symbol, selected: scope != .all, palette: palette, tapHeight: false)
+    return chip.accessibilityHidden(true).overlay {
+      Menu {
+        Button { setWentFilter(.all) } label: {
+          Label(copy("map.filterAll"), systemImage: scope == .all ? "checkmark" : "map")
+        }
+        Button { setWentFilter(.want) } label: {
+          Label(copy("passport.wantToGo"), systemImage: scope == .want ? "checkmark" : "bookmark")
+        }
+        Button { setWentFilter(.went) } label: {
+          Label(copy("passport.wentNoDate"), systemImage: scope == .went ? "checkmark" : "checkmark.circle")
+        }
+      } label: {
+        Color.clear.contentShape(Rectangle())
       }
-      Button { setWentFilter(.want) } label: {
-        Label(copy("passport.wantToGo"), systemImage: scope == .want ? "checkmark" : "bookmark")
-      }
-      Button { setWentFilter(.went) } label: {
-        Label(copy("passport.wentNoDate"), systemImage: scope == .went ? "checkmark" : "checkmark.circle")
-      }
-    } label: {
-      chipLabel(nil, symbol: symbol, selected: scope != .all, palette: palette, chevron: true)
+      .padding(.vertical, -7)
+      .accessibilityLabel(copy("map.visitStatus"))
+      .accessibilityValue(title)
     }
-    .accessibilityLabel(copy("map.visitStatus"))
-    .accessibilityValue(title)
+    .frame(minHeight: 44)
   }
 
   private func clearCategoryFilters() {
@@ -476,10 +497,12 @@ struct SavedPlacesMap: View {
     applyFilters(next)
   }
 
-  private func clearCategoryButton(_ palette: HomeChromePalette) -> some View {
-    Button(action: clearCategoryFilters) {
-      chipLabel(copy("map.clearCategoryFilters"), symbol: "xmark", selected: false, palette: palette)
+  private func clearCategoryButton(_ palette: HomeChromePalette, titled: Bool = true) -> some View {
+    let title = copy("map.clearCategoryFilters")
+    return Button(action: clearCategoryFilters) {
+      chipLabel(titled ? title : nil, symbol: "xmark", selected: false, palette: palette)
     }
+    .accessibilityLabel(title)
   }
 
   private func setWentFilter(_ value: WentFilter) {
@@ -516,7 +539,7 @@ struct SavedPlacesMap: View {
   }
 
   private func chipLabel(_ title: String?, symbol: String, selected: Bool, palette: HomeChromePalette,
-    color: Color? = nil, count: Int? = nil, chevron: Bool = false) -> some View {
+    color: Color? = nil, count: Int? = nil, tapHeight: Bool = true) -> some View {
     let glyph = color.map { scheme == .dark ? $0.mix(with: palette.foreground, by: 0.55) : $0 }
     return HStack(spacing: 4) {
       Image(systemName: symbol)
@@ -530,11 +553,6 @@ struct SavedPlacesMap: View {
       }
       if let count {
         Text(count.formatted()).font(.caption.bold()).foregroundStyle(palette.muted)
-      }
-      if chevron {
-        Image(systemName: "chevron.down")
-          .font(.system(size: 8, weight: .bold))
-          .accessibilityHidden(true)
       }
     }
     .foregroundStyle(palette.foreground)
@@ -550,7 +568,7 @@ struct SavedPlacesMap: View {
       if selected { Capsule().strokeBorder(palette.primaryText, lineWidth: 1.25) }
     }
     .mapChrome(Capsule(), palette: palette, solid: selected)
-    .frame(minHeight: 44).contentShape(Rectangle())
+    .frame(minHeight: tapHeight ? 44 : nil).contentShape(Rectangle())
   }
 
   private func updateDiscoverArea(_ area: DiscoverBox) {

@@ -320,6 +320,13 @@
     <string name="spaces_emptyTitle" formatted="false">Hier ist noch nichts</string>
     <string name="spaces_emptyBody" formatted="false">Shelvr sucht passende Inhalte für diese Sammlung —\noder füge oben mit + eigene hinzu.</string>
     <string name="plan_make" formatted="false">Plan erstellen</string>
+    <string name="plan_whenTitle" formatted="false">Wann geht\'s los?</string>
+    <string name="plan_whenBody" formatted="false">Wir planen mit deinen gespeicherten Orten in %{city}.</string>
+    <string name="plan_whenTonight" formatted="false">Heute Abend</string>
+    <string name="plan_whenDay" formatted="false">Tag auswählen</string>
+    <string name="plan_whenDayDetail" formatted="false">Einen Abend im Voraus planen</string>
+    <string name="plan_whenDays" formatted="false">Ein paar Tage</string>
+    <string name="plan_whenPlanDay" formatted="false">Diesen Tag planen</string>
     <string name="plan_button" formatted="false">Planen</string>
     <string name="plan_pickerTitle" formatted="false">Was planst du?</string>
     <string name="plan_pickerBody" formatted="false">Nur aus deinen gespeicherten Inhalten. Nichts erfunden.</string>

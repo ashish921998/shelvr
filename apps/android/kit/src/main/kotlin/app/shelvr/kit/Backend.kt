@@ -49,14 +49,25 @@ class Backend(
         data object Offline : State
     }
 
+    data class Session(val userId: String, val number: Long)
+
     private val _state = MutableStateFlow<State>(State.Starting)
+    private val _sessions = MutableStateFlow(0L)
     private val transitions = Mutex()
     private var signingIn = false
-    private var signingOut: Any? = null
+    @Volatile private var signingOut: Any? = null
     private val localSignOutListeners = CopyOnWriteArrayList<(String?) -> Unit>()
     private var reconnecting: Job? = null
 
     val state: StateFlow<State> = _state.asStateFlow()
+    val sessions: StateFlow<Long> = _sessions.asStateFlow()
+
+    val currentSession: Session?
+        get() {
+            val signedIn = _state.value as? State.SignedIn ?: return null
+            if (signingOut != null) return null
+            return Session(signedIn.userId, _sessions.value)
+        }
 
     fun onLocalSignOut(listener: (departing: String?) -> Unit) {
         localSignOutListeners += listener
@@ -105,6 +116,8 @@ class Backend(
             signingIn = false
         }
     }
+
+    suspend fun <T> withAccount(block: (userId: String?) -> T): T = session.withAccount(block)
 
     suspend fun startOAuth(provider: String): String = oauth.start(provider)
 
@@ -162,6 +175,8 @@ class Backend(
             _state.value = State.SignedOut
             return
         }
-        _state.value = account.fold(onSuccess = { State.SignedIn(it) }, onFailure = { State.Offline })
+        val next = account.fold(onSuccess = { State.SignedIn(it) }, onFailure = { State.Offline })
+        if (next is State.SignedIn) _sessions.value += 1
+        _state.value = next
     }
 }

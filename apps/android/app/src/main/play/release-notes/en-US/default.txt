@@ -1,0 +1,1 @@
+Shelvr is now a native Android app: faster to open, smoother to scroll, with Android's own back gesture, share sheet and photo picker. Sign in once after updating.

@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -31,15 +32,24 @@ import app.shelvr.kit.links.HomeTab
 import app.shelvr.kit.links.ShellState
 import app.shelvr.save.R
 import app.shelvr.save.SessionViewModel
+import app.shelvr.save.pro.CancelSurveyDelivery
+import app.shelvr.save.pro.ProViewModel
+import app.shelvr.save.pro.TrialReminderObserver
+import app.shelvr.save.pro.activityPro
 
 private sealed interface ShellKey {
     data object Home : ShellKey
 
-    data class Screen(val arrival: Int, val depth: Int, val link: AppLink) : ShellKey
+    data class Screen(val arrival: Int, val depth: Int, val link: AppLink) : ShellKey {
+        fun isTop(shell: ShellViewModel): Boolean {
+            val stack = shell.state.value.stack
+            return shell.arrival.value == arrival && stack.size == depth + 1 && stack.last() == link
+        }
+    }
 }
 
 @Composable
-fun SignedInShell(session: SessionViewModel, shell: ShellViewModel, account: String) {
+fun SignedInShell(session: SessionViewModel, shell: ShellViewModel, account: String, openUrl: (String) -> Unit) {
     val state by shell.state.collectAsStateWithLifecycle()
     val arrival by shell.arrival.collectAsStateWithLifecycle()
 
@@ -47,6 +57,9 @@ fun SignedInShell(session: SessionViewModel, shell: ShellViewModel, account: Str
         listOf<ShellKey>(ShellKey.Home) + state.stack.mapIndexed { depth, link -> ShellKey.Screen(arrival, depth, link) }
     }
     BackHandler(enabled = state.stack.isEmpty() && state.tab != HomeTab.MAP) { shell.back() }
+    val pro = activityPro()
+    TrialReminderObserver(pro, home = state.tab == HomeTab.LIBRARY && state.stack.isEmpty())
+    CancelSurveyDelivery(pro)
     NavDisplay(
         backStack = keys,
         onBack = { shell.back() },
@@ -56,15 +69,17 @@ fun SignedInShell(session: SessionViewModel, shell: ShellViewModel, account: Str
         ),
         entryProvider = { key ->
             when (key) {
-                ShellKey.Home -> NavEntry<ShellKey>(key) { Home(state, shell) }
-                is ShellKey.Screen -> NavEntry<ShellKey>(key) { Destination(key.link, session, shell, account) }
+                ShellKey.Home -> NavEntry<ShellKey>(key) { Home(state, shell, account, pro) }
+                is ShellKey.Screen -> NavEntry<ShellKey>(key) {
+                    Destination(key.link, session, shell, account, openUrl) { key.isTop(shell) }
+                }
             }
         },
     )
 }
 
 @Composable
-private fun Home(state: ShellState, shell: ShellViewModel) {
+private fun Home(state: ShellState, shell: ShellViewModel, account: String, pro: ProViewModel) {
     var mapCity by rememberSaveable { mutableStateOf<String?>(null) }
     Scaffold(
         bottomBar = {
@@ -76,10 +91,13 @@ private fun Home(state: ShellState, shell: ShellViewModel) {
             )
         },
     ) { padding ->
+        val tabs = rememberSaveableStateHolder()
         Crossfade(targetState = state.tab, label = "tab") { tab ->
-            when (tab) {
-                HomeTab.MAP -> MapTab(padding, onCityInView = { mapCity = it }, open = shell::open)
-                HomeTab.LIBRARY -> LibraryTab(padding, open = shell::open)
+            tabs.SaveableStateProvider(tab.name) {
+                when (tab) {
+                    HomeTab.MAP -> MapTab(account, padding, onCityInView = { mapCity = it }, open = shell::open)
+                    HomeTab.LIBRARY -> LibraryTab(padding, open = shell::open, pro = pro, home = state.stack.isEmpty())
+                }
             }
         }
     }

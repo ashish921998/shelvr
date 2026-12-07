@@ -26,6 +26,7 @@ dependencies {
 sourceSets {
     test {
         resources.srcDir(rootProject.file("../ios/TestData"))
+        resources.srcDir(rootProject.file("../ios/ShelvrKit/Tests/ShelvrKitTests/Fixtures"))
     }
 }
 

@@ -36,9 +36,11 @@ permissions:
   actions: read
 
 concurrency:
-  # Serialize backend deploys and client publication with Deploy.
+  # Serialize backend deploys and client publication with Deploy. queue: max
+  # keeps every pending run, so this one never replaces a pending Deploy.
   group: ${{ github.ref != 'refs/heads/main' && github.run_id || 'deploy' }}
   cancel-in-progress: false
+  queue: max
 
 jobs:
   reject-non-main:

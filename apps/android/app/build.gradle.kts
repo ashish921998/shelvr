@@ -1,7 +1,10 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.play.publisher)
 }
 
 fun setting(name: String): String =
@@ -10,6 +13,12 @@ fun setting(name: String): String =
 val debugKeystore: File? =
     setting("SHELVR_DEBUG_KEYSTORE").ifEmpty { null }?.let(::file)
         ?: File(System.getProperty("user.home"), ".config/shelvr/android-debug.keystore").takeIf { it.isFile }
+
+val revenueCatKeys = Properties().apply {
+    rootProject.file("revenuecat.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+}
+
+fun revenueCatKey(name: String): String = setting(name).ifEmpty { revenueCatKeys.getProperty(name, "") }
 
 val googleServices: String? = setting("GOOGLE_SERVICES_JSON").ifEmpty { null }?.let { path ->
     file(path).takeIf { it.isFile }?.readText() ?: error("GOOGLE_SERVICES_JSON is not a file: $path")
@@ -77,6 +86,7 @@ android {
             manifestPlaceholders["oauthScheme"] = "shelvr-preview"
             resValue("string", "app_name", "Shelvr Preview")
             firebase("app.shelvr.save.preview")
+            buildConfigField("String", "REVENUECAT_KEY", "\"${revenueCatKey("REVENUECAT_TEST_KEY")}\"")
         }
         release {
             isMinifyEnabled = true
@@ -88,6 +98,7 @@ android {
             manifestPlaceholders["mapsApiKey"] = setting("GOOGLE_MAPS_API_KEY")
             resValue("string", "app_name", "Shelvr")
             firebase("app.shelvr.save")
+            buildConfigField("String", "REVENUECAT_KEY", "\"${revenueCatKey("REVENUECAT_ANDROID_KEY")}\"")
         }
     }
 
@@ -106,9 +117,51 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    sourceSets["main"].assets.srcDir("../../ios/Shelvr/CityPictures")
+
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
     }
+}
+
+fun releaseSetting(name: String): String? = providers.environmentVariable(name).orNull?.takeIf { it.isNotBlank() }
+
+val uploadKeystore = releaseSetting("SHELVR_UPLOAD_KEYSTORE")?.let(::file)
+val playCredentials = releaseSetting("SHELVR_PLAY_CREDENTIALS")?.let(::file)
+
+releaseSetting("SHELVR_VERSION_NAME")?.let { android.defaultConfig.versionName = it }
+releaseSetting("SHELVR_VERSION_CODE_FLOOR")?.let {
+    android.defaultConfig.versionCode =
+        it.toIntOrNull()?.takeIf { code -> code > 1 } ?: error("SHELVR_VERSION_CODE_FLOOR must be a whole number above 1")
+}
+
+if (uploadKeystore != null) {
+    val upload = android.signingConfigs.create("upload") {
+        storeFile = uploadKeystore
+        storePassword = releaseSetting("SHELVR_UPLOAD_STORE_PASSWORD") ?: error("SHELVR_UPLOAD_STORE_PASSWORD is not set")
+        keyAlias = releaseSetting("SHELVR_UPLOAD_KEY_ALIAS") ?: error("SHELVR_UPLOAD_KEY_ALIAS is not set")
+        keyPassword = releaseSetting("SHELVR_UPLOAD_KEY_PASSWORD") ?: error("SHELVR_UPLOAD_KEY_PASSWORD is not set")
+    }
+    android.buildTypes.getByName("release").signingConfig = upload
+}
+
+play {
+    enabled.set(playCredentials != null)
+    playCredentials?.let { serviceAccountCredentials.set(it) }
+    track.set("alpha")
+    defaultToAppBundles.set(true)
+    resolutionStrategy.set(com.github.triplet.gradle.androidpublisher.ResolutionStrategy.AUTO)
+    releaseStatus.set(
+        when (releaseSetting("SHELVR_PLAY_RELEASE_STATUS") ?: "draft") {
+            "draft" -> com.github.triplet.gradle.androidpublisher.ReleaseStatus.DRAFT
+            "completed" -> com.github.triplet.gradle.androidpublisher.ReleaseStatus.COMPLETED
+            else -> error("SHELVR_PLAY_RELEASE_STATUS must be draft or completed")
+        },
+    )
+}
+
+android.playConfigs {
+    register("debug") { enabled.set(false) }
 }
 
 kotlin {
@@ -129,6 +182,8 @@ dependencies {
     implementation(libs.lifecycle.process)
     implementation(libs.exifinterface)
     implementation(libs.browser)
+    implementation(libs.revenuecat)
+    implementation(libs.revenuecat.ui)
     implementation(libs.posthog.android)
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.messaging)
@@ -141,7 +196,10 @@ dependencies {
     implementation(libs.compose.material3)
     implementation(libs.compose.ui.tooling.preview)
     implementation(libs.compose.material.icons.core)
+    implementation(libs.coil.compose)
+    implementation(libs.coil.network.okhttp)
     implementation(libs.maps.compose)
+    implementation(libs.maps.compose.utils)
     debugImplementation(libs.compose.ui.tooling)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

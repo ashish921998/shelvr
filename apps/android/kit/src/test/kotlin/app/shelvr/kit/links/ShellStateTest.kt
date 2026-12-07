@@ -23,7 +23,7 @@ class ShellStateTest {
         for (input in listOf("/", "/map", "shelvr://expo-sharing", "/plan-gate")) {
             assertEquals(input, ShellState(HomeTab.MAP), deep.navigate(link(input)))
         }
-        for (input in listOf("/home", "/(home)", "/digest/d1?from=push", "/space/abc", "/plan/abc?city=Lisbon")) {
+        for (input in listOf("/home", "/(home)", "/add", "/digest/d1?from=push", "/space/abc", "/plan/abc?city=Lisbon")) {
             assertEquals(input, ShellState(HomeTab.LIBRARY), ShellState().navigate(link(input)))
         }
     }

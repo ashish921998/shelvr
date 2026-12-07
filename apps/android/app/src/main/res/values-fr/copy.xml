@@ -321,6 +321,13 @@
     <string name="spaces_emptyTitle" formatted="false">Rien ici pour le moment</string>
     <string name="spaces_emptyBody" formatted="false">Shelvr cherche des contenus adaptés à cette collection —\nou ajoutez les vôtres avec le + ci-dessus.</string>
     <string name="plan_make" formatted="false">Faire un plan</string>
+    <string name="plan_whenTitle" formatted="false">Vous y allez quand ?</string>
+    <string name="plan_whenBody" formatted="false">Nous le préparons avec vos lieux enregistrés à %{city}.</string>
+    <string name="plan_whenTonight" formatted="false">Ce soir</string>
+    <string name="plan_whenDay" formatted="false">Choisir un jour</string>
+    <string name="plan_whenDayDetail" formatted="false">Prévoir une soirée à l’avance</string>
+    <string name="plan_whenDays" formatted="false">Quelques jours</string>
+    <string name="plan_whenPlanDay" formatted="false">Planifier ce jour</string>
     <string name="plan_button" formatted="false">Planifier</string>
     <string name="plan_pickerTitle" formatted="false">Qu’est-ce que vous prévoyez ?</string>
     <string name="plan_pickerBody" formatted="false">Créé uniquement à partir de vos enregistrements. Rien d’inventé.</string>

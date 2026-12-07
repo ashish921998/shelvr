@@ -315,6 +315,13 @@ type MessageParams = {
   "spaces.emptyTitle": undefined;
   "spaces.emptyBody": undefined;
   "plan.make": undefined;
+  "plan.whenTitle": undefined;
+  "plan.whenBody": { city: string };
+  "plan.whenTonight": undefined;
+  "plan.whenDay": undefined;
+  "plan.whenDayDetail": undefined;
+  "plan.whenDays": undefined;
+  "plan.whenPlanDay": undefined;
   "plan.button": undefined;
   "plan.pickerTitle": undefined;
   "plan.pickerBody": undefined;

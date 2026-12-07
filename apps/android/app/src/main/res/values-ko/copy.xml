@@ -319,6 +319,13 @@
     <string name="spaces_emptyTitle" formatted="false">아직 아무것도 없어요</string>
     <string name="spaces_emptyBody" formatted="false">Shelvr가 이 공간에 어울리는 항목을 찾고 있어요.\n위의 +로 직접 추가할 수도 있어요.</string>
     <string name="plan_make" formatted="false">계획 세우기</string>
+    <string name="plan_whenTitle" formatted="false">언제 갈까요?</string>
+    <string name="plan_whenBody" formatted="false">%{city}에 저장한 장소로 계획을 만들어요.</string>
+    <string name="plan_whenTonight" formatted="false">오늘 밤</string>
+    <string name="plan_whenDay" formatted="false">날짜 고르기</string>
+    <string name="plan_whenDayDetail" formatted="false">미리 저녁 계획하기</string>
+    <string name="plan_whenDays" formatted="false">며칠 동안</string>
+    <string name="plan_whenPlanDay" formatted="false">이 날로 계획하기</string>
     <string name="plan_button" formatted="false">계획</string>
     <string name="plan_pickerTitle" formatted="false">무엇을 계획하나요?</string>
     <string name="plan_pickerBody" formatted="false">저장한 것만으로 만들어요. 지어낸 건 없어요.</string>
