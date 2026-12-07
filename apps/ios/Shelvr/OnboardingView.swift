@@ -350,7 +350,7 @@ struct OnboardingForm: View {
           HStack(spacing: 12) {
             Text(String(index + 1)).font(.caption.bold()).foregroundStyle(.black)
               .frame(width: 24, height: 24).background(Color("AccentColor"), in: Circle())
-            Text(place.name).font(.body.weight(.medium)).lineLimit(1)
+            Text(place.name).font(.body.weight(.medium))
           }.padding(.vertical, 11)
           if index < stops.count - 1 { Divider().overlay(palette.border).padding(.leading, 36) }
         }
