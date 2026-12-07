@@ -130,6 +130,7 @@ struct MapPlaceSheet: View {
         .fixedSize(horizontal: false, vertical: true)
       let line = [address, distanceText].compactMap { $0 }.joined(separator: " · ")
       if !line.isEmpty { Text(line).font(.subheadline).foregroundStyle(palette.muted).multilineTextAlignment(.center) }
+      else if case .loading = lookup, place.appleId != nil { Text(verbatim: " ").font(.subheadline).accessibilityHidden(true) }
       if let text = hoursText(hours) {
         Text(text).font(.subheadline).foregroundStyle(palette.muted).multilineTextAlignment(.center)
       }
@@ -167,12 +168,17 @@ struct MapPlaceSheet: View {
   private func actionTiles(_ palette: HomeChromePalette) -> some View {
     let openingMaps = mapsRequestSession == backend.sessionGeneration
     return HStack(spacing: 8) {
-      if let phoneURL { tile("phone.fill", copy("placePage.call"), palette) { openURL(phoneURL) } }
+      if place.appleId != nil { linkTile("phone.fill", copy("placePage.call"), phoneURL, palette) }
       tile("location.fill", copy("trip.directions"), palette) { requestMaps(directions: true) }
         .disabled(openingMaps).opacity(openingMaps ? 0.65 : 1)
-      if let websiteURL { tile("globe", copy("placePage.website"), palette) { openURL(websiteURL) } }
+      if place.appleId != nil { linkTile("globe", copy("placePage.website"), websiteURL, palette) }
     }
     .buttonStyle(HomeChromePressStyle())
+  }
+
+  private func linkTile(_ symbol: String, _ title: String, _ url: URL?, _ palette: HomeChromePalette) -> some View {
+    tile(symbol, title, palette) { if let url { openURL(url) } }
+      .disabled(url == nil).opacity(url == nil ? 0.45 : 1)
   }
 
   private func tile(_ symbol: String, _ title: String, _ palette: HomeChromePalette,
@@ -196,6 +202,7 @@ struct MapPlaceSheet: View {
             Text(copy(item.key)).font(.subheadline.weight(.semibold))
               .foregroundStyle(tab == item ? palette.foreground : palette.muted)
             Rectangle().fill(tab == item ? palette.ink : palette.border).frame(height: tab == item ? 2.5 : 1)
+              .frame(height: 2.5, alignment: .bottom)
           }
           .frame(maxWidth: .infinity).frame(minHeight: 44)
           .contentShape(Rectangle())
