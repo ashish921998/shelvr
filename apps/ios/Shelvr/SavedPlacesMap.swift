@@ -14,6 +14,7 @@ struct SavedPlacesMap: View {
   @Environment(\.colorScheme) private var scheme
   @Environment(\.dynamicTypeSize) private var typeSize
   @Environment(\.palette) private var palette
+  @Environment(\.openURL) private var openURL
   @ScaledMetric(relativeTo: .body) private var searchControlHeight: CGFloat = 44
   @State private var saved: [MapPlace]?
   @State private var discoverResponse: AreaResponse?
@@ -74,6 +75,7 @@ struct SavedPlacesMap: View {
       .background(palette.background)
       .ignoresSafeArea(.container)
       .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { mapHeight = $0 }
+      .sensoryFeedback(.selection, trigger: filters.kinds)
       .overlay(alignment: .top) {
         Group {
           if searching {
@@ -113,7 +115,12 @@ struct SavedPlacesMap: View {
         pinSheet = nil
       }
       .alert(copy("common.unavailable"), isPresented: $location.unavailable) {
-        Button(copy("common.close")) {}
+        if locationDenied, let settings = URL(string: UIApplication.openSettingsURLString) {
+          Button(copy("permissions.openSettings")) { openURL(settings) }
+        }
+        Button(copy("common.close"), role: .cancel) {}
+      } message: {
+        if locationDenied { Text(copy("permissions.locationUsage")) }
       }
       .sheet(item: $pinSheet) { destination in
         switch destination {
@@ -153,6 +160,10 @@ struct SavedPlacesMap: View {
         }
       }
       .task(id: search) { await searchCatalog(search) }
+  }
+
+  private var locationDenied: Bool {
+    location.unavailable && CLLocationManager().authorizationStatus == .denied
   }
 
   private func selectPlace(_ place: MapPlace) {
@@ -254,6 +265,10 @@ struct SavedPlacesMap: View {
           VStack(alignment: .leading) {
             Text(copy("map.emptyTitle")).font(.headline.bold())
             Text(copy("map.emptyBody")).font(.subheadline)
+            Button(copy("addSheet.howToShare")) { open("/how-to-share") }
+              .font(.subheadline.weight(.semibold))
+              .foregroundStyle(palette.primaryText)
+              .frame(minHeight: 44)
           }
           .foregroundStyle(palette.foreground).padding()
           .frame(maxWidth: .infinity, alignment: .leading)
