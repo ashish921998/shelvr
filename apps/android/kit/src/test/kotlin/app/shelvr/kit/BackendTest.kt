@@ -236,6 +236,7 @@ class BackendTest {
         runCurrent()
         assertEquals(Backend.State.SignedIn("userb"), backend.state.value)
         assertNull(backend.withAccount { it })
+        assertNull(backend.currentSession)
         connection.logoutGate?.complete(Unit)
         signingOut.join()
         assertEquals(Backend.State.SignedOut, backend.state.value)

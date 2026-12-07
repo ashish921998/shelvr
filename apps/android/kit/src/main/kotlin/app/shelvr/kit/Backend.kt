@@ -55,7 +55,7 @@ class Backend(
     private val _sessions = MutableStateFlow(0L)
     private val transitions = Mutex()
     private var signingIn = false
-    private var signingOut: Any? = null
+    @Volatile private var signingOut: Any? = null
     private val localSignOutListeners = CopyOnWriteArrayList<(String?) -> Unit>()
     private var reconnecting: Job? = null
 
@@ -65,6 +65,7 @@ class Backend(
     val currentSession: Session?
         get() {
             val signedIn = _state.value as? State.SignedIn ?: return null
+            if (signingOut != null) return null
             return Session(signedIn.userId, _sessions.value)
         }
 
