@@ -16,7 +16,6 @@ public struct MapFilters: Equatable, Sendable {
   }
 
   public var hasSearch: Bool { !search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-  public var activeCount: Int { kinds.count + (went == .all ? 0 : 1) }
   var isActive: Bool { went != .all || !kinds.isEmpty || hasSearch }
 }
 
