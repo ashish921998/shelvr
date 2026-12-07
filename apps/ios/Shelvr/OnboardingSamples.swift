@@ -76,7 +76,7 @@ struct OnboardingSampleMap: View {
         let loaded = await SampleMapPictures.picture(places, key: key, size: geometry.size, dark: scheme == .dark)
         guard !Task.isCancelled else { return }
         withAnimation(.easeOut(duration: 0.25)) { picture = loaded; failed = loaded == nil }
-        guard loaded != nil else { return }
+        guard loaded != nil else { shown = places.count; return }
         if drop && !reduced {
           try? await Task.sleep(for: .milliseconds(250))
           for count in 1...places.count {
@@ -200,7 +200,9 @@ private struct ReelPlayer: UIViewRepresentable {
     init(playing: Binding<Bool>) { self.playing = playing }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-      playing.wrappedValue = (message.body as? String) == "playing"
+      let body = message.body as? String
+      playing.wrappedValue = body == "playing"
+      if body == "missing" || body == "failed" { Analytics.failure("onboarding_reel_unavailable") }
     }
   }
 
