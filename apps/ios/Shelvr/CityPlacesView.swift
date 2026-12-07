@@ -8,7 +8,7 @@ struct CityPageView: View {
   @Environment(Backend.self) private var backend
   @Environment(\.palette) private var palette
   @State private var headerCity: LibraryCity?
-  @State private var photoKnown = false
+  @State private var photoSlot: Bool?
   @State private var selected: CityPlace?
   @State private var attempt = 0
 
@@ -16,12 +16,13 @@ struct CityPageView: View {
     let photoCity = headerCity.flatMap { LibraryCityPhoto.candidates(for: $0).isEmpty ? nil : $0 }
     let picked = selected
     CityPlacesView(city: city, onRetry: { attempt += 1 },
-      onOpen: { Analytics.capture("city_opened", ["count": $0]) }, openPlan: plan, ready: photoKnown,
-      skeleton: SkeletonCityPlaces(palette: palette, showsPhoto: !photoKnown || photoCity != nil)) { pins, meta in
-      if photoCity != nil || meta != nil {
+      onOpen: { Analytics.capture("city_opened", ["count": $0]) }, openPlan: plan, ready: photoSlot != nil,
+      skeleton: SkeletonCityPlaces(palette: palette, showsPhoto: photoSlot ?? true)) { pins, meta in
+      if photoSlot == true || meta != nil {
         VStack(alignment: .leading, spacing: 12) {
-          if let photoCity {
-            LibraryCityPhoto(city: photoCity, height: 200)
+          if photoSlot == true {
+            Color.clear.frame(height: 200)
+              .overlay { if let photoCity { LibraryCityPhoto(city: photoCity) } }
               .background(palette.frame)
               .clipShape(.rect(cornerRadius: 24, style: .continuous))
               .accessibilityHidden(true)
@@ -39,9 +40,13 @@ struct CityPageView: View {
         for try await cities in backend.libraryCities() {
           try Task.checkCancellation()
           headerCity = cities.first { PassportSection.cityKey($0.city) == PassportSection.cityKey(city) }
-          photoKnown = true
+          if photoSlot == nil { photoSlot = headerCity.map { !LibraryCityPhoto.candidates(for: $0).isEmpty } ?? false }
         }
-      } catch { if !Task.isCancelled { headerCity = nil; photoKnown = true } }
+      } catch { if !Task.isCancelled { headerCity = nil; if photoSlot == nil { photoSlot = false } } }
+    }
+    .task {
+      try? await Task.sleep(for: .seconds(1))
+      if !Task.isCancelled, photoSlot == nil { photoSlot = true }
     }
   }
 
@@ -204,7 +209,7 @@ struct CityPlacesView<Header: View>: View {
           .accessibilityLabel(visited ? copy("cityProgress.unmarkVisited", ["name": pin.name]) : copy("passport.stampPlaceLabel", ["name": pin.name]))
           .accessibilityAddTraits(visited ? .isSelected : [])
           .padding(.trailing, 10)
-      } else if !visitFailure {
+      } else {
         Color.clear.frame(width: 44, height: 44).padding(.trailing, 10)
       }
     }
