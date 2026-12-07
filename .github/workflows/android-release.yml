@@ -1,0 +1,293 @@
+name: Android release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: Version name testers see, for example 2.0.0
+        type: string
+        required: true
+      release_status:
+        description: >-
+          "draft" leaves the release for you to roll out in Play Console;
+          "completed" rolls it out to the closed testing track at once.
+        type: choice
+        options: [draft, completed]
+        default: draft
+      listing:
+        description: Also replace the Play store listing text with apps/android/app/src/main/play/listings
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  reject-non-main:
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Reject dispatch from a non-main ref
+        run: |
+          echo '::error::Android release must be dispatched from main. Select main in the Run workflow branch selector.'
+          exit 1
+
+  preflight:
+    name: Check the commit, inputs and secrets
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    steps:
+      - name: Check out main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Verify CI, and that main has not moved past the selected commit
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
+        with:
+          script: |
+            const guard = require('./tools/verify-ci.cjs');
+            await guard({ github, context, core });
+            await guard.requireTip({ github, context, core });
+
+      - name: Check the version name
+        env:
+          VERSION_NAME: ${{ inputs.version_name }}
+        run: |
+          if ! printf '%s' "$VERSION_NAME" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::version_name must look like 2.0.0, got '$VERSION_NAME'."
+            exit 1
+          fi
+
+      - name: Check the release secrets
+        env:
+          ANDROID_UPLOAD_KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+          ANDROID_UPLOAD_STORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_STORE_PASSWORD }}
+          ANDROID_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          ANDROID_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+          EAS_GOOGLE_SERVICE_ACCOUNT_KEY: ${{ secrets.EAS_GOOGLE_SERVICE_ACCOUNT_KEY }}
+          ANDROID_UPLOAD_CERT_SHA256: ${{ vars.ANDROID_UPLOAD_CERT_SHA256 }}
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+          GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
+          REVENUECAT_ANDROID_KEY: ${{ secrets.REVENUECAT_ANDROID_KEY }}
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+          POSTHOG_PROJECT_TOKEN: ${{ secrets.POSTHOG_PROJECT_TOKEN }}
+          POSTHOG_HOST: ${{ vars.POSTHOG_HOST }}
+        run: |
+          missing=""
+          for name in ANDROID_UPLOAD_KEYSTORE_BASE64 ANDROID_UPLOAD_STORE_PASSWORD ANDROID_UPLOAD_KEY_ALIAS \
+            ANDROID_UPLOAD_KEY_PASSWORD EAS_GOOGLE_SERVICE_ACCOUNT_KEY ANDROID_UPLOAD_CERT_SHA256 EXPO_TOKEN \
+            CONVEX_DEPLOY_KEY GOOGLE_MAPS_API_KEY REVENUECAT_ANDROID_KEY GOOGLE_SERVICES_JSON \
+            POSTHOG_PROJECT_TOKEN POSTHOG_HOST; do
+            if [ -z "${!name}" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing:$missing. apps/android/README.md (Release) says where each one comes from."
+            exit 1
+          fi
+
+  release:
+    name: Build and upload to closed testing
+    needs: preflight
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: production
+    # Opening a Play edit invalidates any other edit by the same service account, so this job
+    # shares Deploy's group, and a run that joins it can replace a pending Deploy: it deploys first.
+    concurrency:
+      group: deploy
+      cancel-in-progress: false
+    defaults:
+      run:
+        working-directory: apps/android
+    steps:
+      - name: Check out main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Verify main has not moved past the selected commit
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
+        with:
+          script: |
+            await require('./tools/verify-ci.cjs').requireTip({ github, context, core });
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+        with:
+          version: 10.33.0
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        working-directory: .
+        run: pnpm install --frozen-lockfile
+
+      - name: Deploy the selected commit to Convex production
+        working-directory: apps/backend
+        env:
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+        run: pnpm exec convex deploy
+
+      - name: Set up EAS
+        uses: expo/expo-github-action@5273c2136bd09c2a341fe3340d3e767ce5a13015
+        with:
+          eas-version: 24.10.0
+          packager: pnpm
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Read the Expo build's version code from EAS
+        id: eas
+        working-directory: apps/native
+        env:
+          APP_VARIANT: production
+        run: |
+          eas_json="$(eas build:version:get --platform android --profile production --json --non-interactive)"
+          code="$(printf '%s' "$eas_json" | node -e 'const v = JSON.parse(require("fs").readFileSync(0, "utf8")).versionCode; process.stdout.write(/^[1-9][0-9]*$/.test(String(v)) ? String(v) : "")')"
+          if [ -z "$code" ]; then
+            echo "::error::Could not read the Expo build's remote Android version code from EAS (got: $eas_json)."
+            exit 1
+          fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+
+      - name: Read the highest version code ever uploaded to Play
+        id: play
+        env:
+          PLAY_SERVICE_ACCOUNT_KEY: ${{ secrets.EAS_GOOGLE_SERVICE_ACCOUNT_KEY }}
+        run: |
+          code="$(node tools/play-version-codes.mjs)"
+          if ! printf '%s' "$code" | grep -Eq '^[0-9]+$'; then
+            echo "::error::Could not read Play's uploaded version codes."
+            exit 1
+          fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+
+      - name: Find the version code floor
+        id: floor
+        env:
+          EAS_CODE: ${{ steps.eas.outputs.code }}
+          PLAY_CODE: ${{ steps.play.outputs.code }}
+          MANUAL_FLOOR: ${{ vars.ANDROID_VERSION_CODE_FLOOR }}
+        run: |
+          floor=$((EAS_CODE + 1))
+          if [ $((PLAY_CODE + 1)) -gt "$floor" ]; then floor=$((PLAY_CODE + 1)); fi
+          if [ -n "$MANUAL_FLOOR" ]; then
+            if ! printf '%s' "$MANUAL_FLOOR" | grep -Eq '^[1-9][0-9]*$'; then
+              echo "::error::ANDROID_VERSION_CODE_FLOOR must be a whole number, got '$MANUAL_FLOOR'."
+              exit 1
+            fi
+            if [ "$MANUAL_FLOOR" -gt "$floor" ]; then floor="$MANUAL_FLOOR"; fi
+          fi
+          echo "EAS last used $EAS_CODE and Play's highest upload is $PLAY_CODE; the release will be numbered at least $floor."
+          echo "code=$floor" >> "$GITHUB_OUTPUT"
+
+      - name: Write the signing and Play keys
+        env:
+          ANDROID_UPLOAD_KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+          EAS_GOOGLE_SERVICE_ACCOUNT_KEY: ${{ secrets.EAS_GOOGLE_SERVICE_ACCOUNT_KEY }}
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          keys="$RUNNER_TEMP/release-keys"
+          rm -rf "$keys"
+          mkdir -m 700 "$keys"
+          printf '%s' "$ANDROID_UPLOAD_KEYSTORE_BASE64" | base64 -d > "$keys/upload.keystore"
+          printf '%s' "$EAS_GOOGLE_SERVICE_ACCOUNT_KEY" | base64 -d > "$keys/play.json"
+          if printf '%s' "$GOOGLE_SERVICES_JSON" | node -e 'JSON.parse(require("fs").readFileSync(0, "utf8"))' 2>/dev/null; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > "$keys/google-services.json"
+          else
+            printf '%s' "$GOOGLE_SERVICES_JSON" | base64 -d > "$keys/google-services.json"
+          fi
+          if ! node -e 'const clients = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).client ?? []; process.exit(clients.some((c) => c?.client_info?.android_client_info?.package_name === "app.shelvr.save" && c.client_info.mobilesdk_app_id) ? 0 : 1)' "$keys/google-services.json" 2>/dev/null; then
+            echo "::error::GOOGLE_SERVICES_JSON must be a google-services.json (raw or base64) with an app.shelvr.save client."
+            exit 1
+          fi
+
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
+        with:
+          cache-disabled: true
+
+      - name: Test kit
+        run: ./gradlew --no-build-cache --no-configuration-cache :kit:test
+
+      - name: Build the signed bundle, numbered above every build on Play
+        env:
+          SHELVR_UPLOAD_KEYSTORE: ${{ runner.temp }}/release-keys/upload.keystore
+          SHELVR_PLAY_CREDENTIALS: ${{ runner.temp }}/release-keys/play.json
+          SHELVR_UPLOAD_STORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_STORE_PASSWORD }}
+          SHELVR_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          SHELVR_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+          SHELVR_VERSION_NAME: ${{ inputs.version_name }}
+          SHELVR_VERSION_CODE_FLOOR: ${{ steps.floor.outputs.code }}
+          GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
+          REVENUECAT_ANDROID_KEY: ${{ secrets.REVENUECAT_ANDROID_KEY }}
+          GOOGLE_SERVICES_JSON: ${{ runner.temp }}/release-keys/google-services.json
+          POSTHOG_PROJECT_TOKEN: ${{ secrets.POSTHOG_PROJECT_TOKEN }}
+          POSTHOG_HOST: ${{ vars.POSTHOG_HOST }}
+        run: ./gradlew --no-build-cache --no-configuration-cache :app:bundleRelease
+
+      - name: Verify the version code is at or above the floor
+        env:
+          FLOOR: ${{ steps.floor.outputs.code }}
+        run: |
+          manifest=app/build/intermediates/bundle_manifest/release/processApplicationManifestReleaseForBundle/AndroidManifest.xml
+          code="$(sed -n 's/.*android:versionCode="\([0-9]*\)".*/\1/p' "$manifest" | head -n 1)"
+          if [ -z "$code" ] || [ "$code" -lt "$FLOOR" ]; then
+            echo "::error::The bundle's version code is '${code:-unreadable}', below the floor $FLOOR."
+            exit 1
+          fi
+          echo "Version code $code (floor $FLOOR)."
+
+      - name: Verify the bundle is signed with the upload key Play expects
+        env:
+          ANDROID_UPLOAD_CERT_SHA256: ${{ vars.ANDROID_UPLOAD_CERT_SHA256 }}
+        run: |
+          bundle=app/build/outputs/bundle/release/app-release.aab
+          signed="$(keytool -printcert -jarfile "$bundle" | sed -n 's/^[[:space:]]*SHA256: //p' | head -n 1 | tr -d ':' | tr '[:lower:]' '[:upper:]')"
+          expected="$(printf '%s' "$ANDROID_UPLOAD_CERT_SHA256" | tr -d ': ' | tr '[:lower:]' '[:upper:]')"
+          if [ -z "$signed" ] || [ "$signed" != "$expected" ]; then
+            echo "::error::The bundle is signed with '${signed:-nothing}', not the upload certificate Play Console lists ($expected). Play would reject it."
+            exit 1
+          fi
+          echo "Signed with the upload certificate $expected."
+
+      - name: Keep the bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: shelvr-release-aab
+          path: apps/android/app/build/outputs/bundle/release/app-release.aab
+          retention-days: 30
+
+      - name: Upload to the closed testing track
+        env:
+          SHELVR_PLAY_CREDENTIALS: ${{ runner.temp }}/release-keys/play.json
+          SHELVR_PLAY_RELEASE_STATUS: ${{ inputs.release_status }}
+        run: >-
+          ./gradlew --no-build-cache --no-configuration-cache :app:publishReleaseBundle
+          --artifact-dir app/build/outputs/bundle/release
+
+      - name: Replace the store listing text
+        if: inputs.listing
+        env:
+          SHELVR_PLAY_CREDENTIALS: ${{ runner.temp }}/release-keys/play.json
+        run: ./gradlew --no-build-cache --no-configuration-cache :app:publishReleaseListing
+
+      - name: Remove the keys
+        if: always()
+        working-directory: .
+        run: rm -rf "$RUNNER_TEMP/release-keys"
