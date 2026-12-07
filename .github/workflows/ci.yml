@@ -25,6 +25,23 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Dependency files changed
+        id: deps
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          git -c "http.https://github.com/.extraheader=$auth" fetch --no-tags --depth=1 origin "$BASE_SHA"
+          # Captured before matching: a pipe into grep -q can fail git diff
+          # with SIGPIPE under pipefail, and a failed diff must fail the step
+          # rather than skip the audit.
+          changed_files=$(git diff --name-only "$BASE_SHA" HEAD)
+          if grep -qE '(^|/)(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml)$' <<< "$changed_files"; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Set up pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
@@ -49,23 +66,6 @@ jobs:
       # them contains. A pull request is audited only when it changes
       # dependencies; audit.yml covers the rest on a schedule. Not on push to
       # main either: Deploy waits for this workflow to pass.
-      - name: Dependency files changed
-        id: deps
-        if: github.event_name == 'pull_request'
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
-          git -c "http.https://github.com/.extraheader=$auth" fetch --no-tags --depth=1 origin "$BASE_SHA"
-          # Captured before matching: a pipe into grep -q can fail git diff
-          # with SIGPIPE under pipefail, and a failed diff must fail the step
-          # rather than skip the audit.
-          changed_files=$(git diff --name-only "$BASE_SHA" HEAD)
-          if grep -qE '(^|/)(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml)$' <<< "$changed_files"; then
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-          fi
-
       - name: Security audit
         if: github.event_name == 'workflow_dispatch' || steps.deps.outputs.changed == 'true'
         run: pnpm run audit
