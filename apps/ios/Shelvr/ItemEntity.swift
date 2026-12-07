@@ -88,7 +88,7 @@ extension ItemEntity: Transferable {
       guard let url = row.url.flatMap(URL.init(string:)) else { throw CocoaError(.fileNoSuchFile) }
       return url.dataRepresentation
     }.exportingCondition { $0.url != nil }
-    DataRepresentation(exportedContentType: .image) { (item: ItemEntity) in
+    DataRepresentation(exportedContentType: .image) { @concurrent (item: ItemEntity) in
       let row = try await item.authorizedSave()
       guard row.type == "image", let source = row.coverURL,
         source.scheme?.lowercased() == "https" else { throw CocoaError(.fileNoSuchFile) }

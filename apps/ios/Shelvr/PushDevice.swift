@@ -3,7 +3,7 @@ import SwiftUI
 import UserNotifications
 
 @MainActor
-final class PushDevice: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate, ObservableObject {
+final class PushDevice: NSObject, UIApplicationDelegate, nonisolated UNUserNotificationCenterDelegate, nonisolated ObservableObject {
   @Published private(set) var delivery = PushDeliveryState()
   @Published var link: AppLink?
   @Published private(set) var authorizationRevision = 0
