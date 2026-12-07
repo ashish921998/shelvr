@@ -170,6 +170,10 @@ class SavingViewModel(application: Application, private val saved: SavedStateHan
         }
     }
 
+    fun resumePastedLink(input: String) {
+        if (pasteOpen) savePastedLink(input)
+    }
+
     fun pasteOpened() {
         pasteOpen = true
         pasteShown()

@@ -133,7 +133,14 @@ fun PasteLinkSheet(onDismiss: () -> Unit, saving: SavingViewModel = viewModel())
         }
     }
     if (plans) {
-        BillingSheet(BillingDestination.PAYWALL, pro, onDismiss = { plans = false }, placement = "add", onConfirmed = { saving.savePastedLink(input) })
+        BillingSheet(
+            BillingDestination.PAYWALL,
+            pro,
+            onDismiss = { plans = false },
+            placement = "add",
+            onConfirmed = { saving.resumePastedLink(input) },
+            resumeAfterClose = true,
+        )
     }
 }
 
