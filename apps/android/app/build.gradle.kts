@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -10,6 +12,12 @@ fun setting(name: String): String =
 val debugKeystore: File? =
     setting("SHELVR_DEBUG_KEYSTORE").ifEmpty { null }?.let(::file)
         ?: File(System.getProperty("user.home"), ".config/shelvr/android-debug.keystore").takeIf { it.isFile }
+
+val revenueCatKeys = Properties().apply {
+    rootProject.file("revenuecat.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+}
+
+fun revenueCatKey(name: String): String = setting(name).ifEmpty { revenueCatKeys.getProperty(name, "") }
 
 val googleServices: String? = setting("GOOGLE_SERVICES_JSON").ifEmpty { null }?.let { path ->
     file(path).takeIf { it.isFile }?.readText() ?: error("GOOGLE_SERVICES_JSON is not a file: $path")
@@ -77,6 +85,7 @@ android {
             manifestPlaceholders["oauthScheme"] = "shelvr-preview"
             resValue("string", "app_name", "Shelvr Preview")
             firebase("app.shelvr.save.preview")
+            buildConfigField("String", "REVENUECAT_KEY", "\"${revenueCatKey("REVENUECAT_TEST_KEY")}\"")
         }
         release {
             isMinifyEnabled = true
@@ -88,6 +97,7 @@ android {
             manifestPlaceholders["mapsApiKey"] = setting("GOOGLE_MAPS_API_KEY")
             resValue("string", "app_name", "Shelvr")
             firebase("app.shelvr.save")
+            buildConfigField("String", "REVENUECAT_KEY", "\"${revenueCatKey("REVENUECAT_ANDROID_KEY")}\"")
         }
     }
 
@@ -131,6 +141,8 @@ dependencies {
     implementation(libs.lifecycle.process)
     implementation(libs.exifinterface)
     implementation(libs.browser)
+    implementation(libs.revenuecat)
+    implementation(libs.revenuecat.ui)
     implementation(libs.posthog.android)
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.messaging)

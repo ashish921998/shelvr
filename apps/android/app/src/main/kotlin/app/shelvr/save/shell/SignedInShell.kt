@@ -32,6 +32,10 @@ import app.shelvr.kit.links.HomeTab
 import app.shelvr.kit.links.ShellState
 import app.shelvr.save.R
 import app.shelvr.save.SessionViewModel
+import app.shelvr.save.pro.CancelSurveyDelivery
+import app.shelvr.save.pro.ProViewModel
+import app.shelvr.save.pro.TrialReminderObserver
+import app.shelvr.save.pro.activityPro
 
 private sealed interface ShellKey {
     data object Home : ShellKey
@@ -53,6 +57,9 @@ fun SignedInShell(session: SessionViewModel, shell: ShellViewModel, account: Str
         listOf<ShellKey>(ShellKey.Home) + state.stack.mapIndexed { depth, link -> ShellKey.Screen(arrival, depth, link) }
     }
     BackHandler(enabled = state.stack.isEmpty() && state.tab != HomeTab.MAP) { shell.back() }
+    val pro = activityPro()
+    TrialReminderObserver(pro, home = state.tab == HomeTab.LIBRARY && state.stack.isEmpty())
+    CancelSurveyDelivery(pro)
     NavDisplay(
         backStack = keys,
         onBack = { shell.back() },
@@ -62,7 +69,7 @@ fun SignedInShell(session: SessionViewModel, shell: ShellViewModel, account: Str
         ),
         entryProvider = { key ->
             when (key) {
-                ShellKey.Home -> NavEntry<ShellKey>(key) { Home(state, shell, account) }
+                ShellKey.Home -> NavEntry<ShellKey>(key) { Home(state, shell, account, pro) }
                 is ShellKey.Screen -> NavEntry<ShellKey>(key) {
                     Destination(key.link, session, shell, account, openUrl) { key.isTop(shell) }
                 }
@@ -72,7 +79,7 @@ fun SignedInShell(session: SessionViewModel, shell: ShellViewModel, account: Str
 }
 
 @Composable
-private fun Home(state: ShellState, shell: ShellViewModel, account: String) {
+private fun Home(state: ShellState, shell: ShellViewModel, account: String, pro: ProViewModel) {
     var mapCity by rememberSaveable { mutableStateOf<String?>(null) }
     Scaffold(
         bottomBar = {
@@ -89,7 +96,7 @@ private fun Home(state: ShellState, shell: ShellViewModel, account: String) {
             tabs.SaveableStateProvider(tab.name) {
                 when (tab) {
                     HomeTab.MAP -> MapTab(account, padding, onCityInView = { mapCity = it }, open = shell::open)
-                    HomeTab.LIBRARY -> LibraryTab(padding, open = shell::open)
+                    HomeTab.LIBRARY -> LibraryTab(padding, open = shell::open, pro = pro, home = state.stack.isEmpty())
                 }
             }
         }

@@ -47,9 +47,12 @@ class SavingViewModel(application: Application, private val saved: SavedStateHan
     private val _savedShares = MutableSharedFlow<Int>(extraBufferCapacity = 4)
     private val _paste = MutableStateFlow<PasteState>(PasteState.Idle)
     private var pasteOpen = false
+    private var heldPaste = 0L
+    private var resumedPaste: String? = null
+    private var pasteTickets = 0L
     private var draining: Job? = null
     private var foreground = false
-    private val signedInUser: String? get() = (backend.state.value as? Backend.State.SignedIn)?.userId
+    private val signedInUser: String? get() = backend.currentSession?.userId
     private var lastOwner: String? = null
     private var ownerSession = 0
     private var drainAgain = false
@@ -170,9 +173,29 @@ class SavingViewModel(application: Application, private val saved: SavedStateHan
         }
     }
 
+    fun holdPastedLink(): Long {
+        heldPaste = ++pasteTickets
+        return heldPaste
+    }
+
+    fun releasePastedLink() {
+        heldPaste = 0
+        resumedPaste = null
+    }
+
+    fun resumePastedLink(ticket: Long, input: String) {
+        if (ticket != heldPaste) return
+        heldPaste = 0
+        if (pasteOpen) savePastedLink(input) else resumedPaste = input
+    }
+
     fun pasteOpened() {
         pasteOpen = true
         pasteShown()
+        resumedPaste?.let {
+            resumedPaste = null
+            savePastedLink(it)
+        }
     }
 
     fun pasteClosed() {

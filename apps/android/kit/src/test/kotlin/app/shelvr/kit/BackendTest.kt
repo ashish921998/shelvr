@@ -15,6 +15,8 @@ import app.shelvr.kit.auth.confined
 import app.shelvr.kit.auth.jwt
 import app.shelvr.kit.auth.respond
 import app.shelvr.kit.auth.tokens
+import app.shelvr.kit.pro.BillingAccount
+import app.shelvr.kit.pro.BillingConfirmation
 import java.net.URI
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -28,6 +30,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -225,6 +228,73 @@ class BackendTest {
     }
 
     @Test
+    fun aSignOutThatHasNotPublishedYetAlreadyRefusesWorkForTheAccount() = runTest {
+        vault.tokens = tokens("a")
+        val (backend, connection) = backend(FakeTransport(respond(tokens("b"))))
+        backend.start()
+        assertEquals("userb", backend.withAccount { it })
+        val logout = CompletableDeferred<Unit>()
+        connection.logoutGate = logout
+        val signingOut = launch { backend.signOut() }
+        try {
+            runCurrent()
+            assertEquals(Backend.State.SignedIn("userb"), backend.state.value)
+            assertNull(backend.withAccount { it })
+            assertNull(backend.currentSession)
+        } finally {
+            logout.complete(Unit)
+            signingOut.join()
+        }
+        assertEquals(Backend.State.SignedOut, backend.state.value)
+    }
+
+    @Test
+    fun aPurchaseConfirmedDuringAPendingSignOutDoesNotResume() = runTest {
+        vault.tokens = tokens("a")
+        val (backend, connection) = backend(FakeTransport(respond(tokens("b"))))
+        backend.start()
+        val live = { backend.currentSession?.let { BillingAccount(it.number, it.userId) } }
+        val account = checkNotNull(live())
+        val confirmation = BillingConfirmation()
+        val synced = CompletableDeferred<Boolean>()
+        var resumed = 0
+        val run = checkNotNull(confirmation.sync(account, live, { synced.await() }, { resumed += 1 }))
+        val confirming = launch { run() }
+        runCurrent()
+        val logout = CompletableDeferred<Unit>()
+        connection.logoutGate = logout
+        val signingOut = launch { backend.signOut() }
+        try {
+            runCurrent()
+            assertEquals(Backend.State.SignedIn("userb"), backend.state.value)
+            synced.complete(true)
+            confirming.join()
+            assertEquals(0, resumed)
+            assertEquals(BillingConfirmation.State.IDLE, confirmation.state.value)
+        } finally {
+            logout.complete(Unit)
+            signingOut.join()
+        }
+    }
+
+    @Test
+    fun workForTheAccountFinishesBeforeASignOutCanStart() = runTest {
+        vault.tokens = tokens("a")
+        val (backend) = backend(FakeTransport(respond(tokens("b"))))
+        backend.start()
+        val order = mutableListOf<String>()
+        val delivering = async { backend.withAccount { order += "delivered" } }
+        val signingOut = launch {
+            backend.signOut()
+            order += "signed out"
+        }
+        delivering.await()
+        signingOut.join()
+        assertEquals(listOf("delivered", "signed out"), order)
+        assertNull(backend.withAccount { it })
+    }
+
+    @Test
     fun aFailedDisconnectStillEndsSignedOut() = runTest {
         val transport = FakeTransport(respond(tokens("a")))
         val (backend, connection) = backend(transport)
@@ -377,6 +447,24 @@ class BackendTest {
         backend.start()
         backend.signIn(SignInCredential.Anonymous)
         assertEquals(Backend.State.Offline, backend.state.value)
+    }
+
+    @Test
+    fun reconnectingTheSameAccountStartsANewSession() = runTest {
+        val (backend, connection) = backend(FakeTransport(respond(tokens("a")), respond(tokens("b"))))
+        backend.start()
+        backend.signIn(SignInCredential.Anonymous)
+        runCurrent()
+        val first = backend.sessions.value
+        val before = backend.currentSession
+        connection.authenticated.value = false
+        runCurrent()
+        assertNull(backend.currentSession)
+        backend.start()
+        assertEquals(Backend.State.SignedIn("usera"), backend.state.value)
+        assertEquals(first + 1, backend.sessions.value)
+        assertEquals(Backend.Session("usera", first + 1), backend.currentSession)
+        assertNotEquals(before, backend.currentSession)
     }
 
     @Test

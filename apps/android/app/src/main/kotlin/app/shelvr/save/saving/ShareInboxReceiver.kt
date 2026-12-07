@@ -10,6 +10,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -23,22 +26,38 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.shelvr.kit.saving.ShareInboxProcessor
 import app.shelvr.save.R
+import app.shelvr.save.pro.BillingDestination
+import app.shelvr.save.pro.BillingSheet
+import app.shelvr.save.pro.Pro
+import app.shelvr.save.pro.activityPro
 
 @Composable
 fun ShareInboxReceiver(saving: SavingViewModel = viewModel()) {
     val context = LocalContext.current
     val failure by saving.failure.collectAsStateWithLifecycle()
+    var plans by remember { mutableStateOf(false) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { saving.foregroundChanged(true) }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { saving.foregroundChanged(false) }
     LaunchedEffect(saving) {
-        saving.savedShares.collect { Toast.makeText(context, R.string.share_success, Toast.LENGTH_SHORT).show() }
+        saving.savedShares.collect { _ ->
+            Pro.funnel.resume("share")?.let { Pro.capture("paywall_blocked_action_resumed", it) }
+            Toast.makeText(context, R.string.share_success, Toast.LENGTH_SHORT).show()
+        }
     }
-    failure?.let { FailureDialog(it, saving, context) }
+    failure?.let {
+        FailureDialog(it, saving, context) {
+            Pro.funnel.block("share")
+            plans = true
+        }
+    }
+    if (plans) {
+        BillingSheet(BillingDestination.PAYWALL, activityPro(), onDismiss = { plans = false }, placement = "share", onConfirmed = saving::retry, resumeAfterClose = true)
+    }
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun FailureDialog(failure: ShareInboxProcessor.Failure, saving: SavingViewModel, context: Context) {
+private fun FailureDialog(failure: ShareInboxProcessor.Failure, saving: SavingViewModel, context: Context, seePlans: () -> Unit) {
     val share = failure.share
     AlertDialog(
         onDismissRequest = saving::dismiss,
@@ -51,7 +70,9 @@ private fun FailureDialog(failure: ShareInboxProcessor.Failure, saving: SavingVi
                     onClick = { saving.copyNote(share) { copyToClipboard(context, it) } },
                     modifier = Modifier.testTag("share_copy_note"),
                 ) { Text(stringResource(R.string.share_copyNote)) }
-                failure.requiresPro -> Unit
+                failure.requiresPro -> TextButton(onClick = seePlans, modifier = Modifier.testTag("share_see_plans")) {
+                    Text(stringResource(R.string.freePlan_seePlans))
+                }
                 else -> TextButton(onClick = saving::retry, modifier = Modifier.testTag("share_retry")) {
                     Text(stringResource(R.string.common_tryAgain))
                 }

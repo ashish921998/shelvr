@@ -14,6 +14,7 @@ import app.shelvr.kit.auth.OAuthFlow
 import app.shelvr.kit.auth.SecretTokenVault
 import app.shelvr.kit.auth.SignOutMarker
 import app.shelvr.save.platform.Analytics
+import app.shelvr.save.pro.TrialReminders
 import app.shelvr.save.push.PushController
 import dev.convex.android.ConvexClientWithAuth
 import java.io.File
@@ -46,6 +47,7 @@ class ShelvrApplication : Application() {
         client = ConvexClientWithAuth(environment.convexUrl.toString(), SessionAuthProvider(session))
         val oauth = OAuthFlow(session, environment.oauthRedirect, KeystoreSecretStore(this, "oauth"))
         backend = Backend(environment, session, oauth, AndroidConvexConnection(client, this), scope)
+        TrialReminders.watch(this, backend.state, scope)
         push = PushController(this, environment, backend, session, scope)
         Analytics.start(this, BuildConfig.POSTHOG_PROJECT_TOKEN, BuildConfig.POSTHOG_HOST, BuildConfig.SHELVR_VARIANT)
         scope.launch {

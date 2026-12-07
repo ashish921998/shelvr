@@ -23,6 +23,7 @@ firebaseBom = "35.2.0"
 fragment = "1.9.1"
 work = "2.12.0"
 coil = "3.6.3"
+revenuecat = "11.7.0"
 
 [libraries]
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
@@ -59,6 +60,8 @@ firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "fir
 firebase-messaging = { module = "com.google.firebase:firebase-messaging" }
 fragment = { module = "androidx.fragment:fragment", version.ref = "fragment" }
 work-runtime = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
+revenuecat = { module = "com.revenuecat.purchases:purchases", version.ref = "revenuecat" }
+revenuecat-ui = { module = "com.revenuecat.purchases:purchases-ui", version.ref = "revenuecat" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

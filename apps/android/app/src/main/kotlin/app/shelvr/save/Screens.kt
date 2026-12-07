@@ -47,6 +47,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.shelvr.kit.Backend
+import app.shelvr.save.pro.ProSection
+import app.shelvr.save.pro.activityPro
 import app.shelvr.save.saving.ShareInboxReceiver
 import app.shelvr.save.shell.ShellViewModel
 import app.shelvr.save.shell.SignedInShell
@@ -240,6 +242,7 @@ fun SignedInScreen(session: SessionViewModel, userId: String, openCities: () -> 
                 "connection",
             )
         }
+        ProSection(activityPro())
         Spacer(Modifier.weight(1f))
         Button(
             onClick = openCities,

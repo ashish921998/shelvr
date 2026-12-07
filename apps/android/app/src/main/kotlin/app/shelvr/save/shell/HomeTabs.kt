@@ -25,6 +25,8 @@ import app.shelvr.save.R
 import app.shelvr.save.library.LibraryHomeScreen
 import app.shelvr.save.library.activityLibrary
 import app.shelvr.save.map.MapScreen
+import app.shelvr.save.pro.CancelSurveyCard
+import app.shelvr.save.pro.ProViewModel
 import app.shelvr.save.saving.PasteLinkSheet
 import app.shelvr.save.saving.RecentSaves
 
@@ -43,7 +45,7 @@ fun MapTab(account: String, padding: PaddingValues, onCityInView: (String?) -> U
 }
 
 @Composable
-fun LibraryTab(padding: PaddingValues, open: (String) -> Unit) {
+fun LibraryTab(padding: PaddingValues, open: (String) -> Unit, pro: ProViewModel, home: Boolean) {
     var pasting by rememberSaveable { mutableStateOf(false) }
     val bottom = PaddingValues(bottom = padding.calculateBottomPadding())
     Box(Modifier.fillMaxSize().padding(bottom).consumeWindowInsets(bottom).testTag("library_tab")) {
@@ -57,6 +59,7 @@ fun LibraryTab(padding: PaddingValues, open: (String) -> Unit) {
             },
             header = {
                 Column {
+                    CancelSurveyCard(pro, home)
                     Button(
                         onClick = { pasting = true },
                         modifier = Modifier.fillMaxWidth().testTag("open_paste_link"),
