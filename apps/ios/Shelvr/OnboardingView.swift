@@ -1,7 +1,6 @@
 import ConvexMobile
 import Charts
 import MapKit
-import WebKit
 import ShelvrKit
 import SwiftUI
 import UserNotifications
@@ -42,6 +41,8 @@ private struct SampleReel: Decodable, Identifiable {
   let id, creator: String
   let url: URL
   let places: [Spot]
+
+  var coordinates: [CLLocationCoordinate2D] { places.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lng) } }
 
   var cityKey: String { "tripTeaser.city" + id.split(separator: "-").map { $0.capitalized }.joined() }
 
@@ -99,6 +100,8 @@ struct OnboardingForm: View {
   @State private var carousel = 0
   @State private var openerPages = Set<Int>()
   @State private var completion = OnboardingCompletion()
+  @State private var width: CGFloat = 0
+  @Environment(\.colorScheme) private var scheme
 
   init(account: String?, onSignIn: ((WelcomeHandoff.Purpose) -> Void)?, onFinished: @escaping () -> Void = {}) {
     self.account = account
@@ -107,6 +110,11 @@ struct OnboardingForm: View {
     let data = UserDefaults.standard.data(forKey: WelcomeHandoff.progressKey(account))
     _progress = State(initialValue: data.flatMap { try? JSONDecoder().decode(OnboardingProgress.self, from: $0) }
       ?? OnboardingProgress())
+  }
+
+  private var mapsDue: Bool {
+    let steps = OnboardingProgress.Step.allCases
+    return (steps.firstIndex(of: progress.step) ?? 0) >= (steps.firstIndex(of: .cityEcho) ?? 0)
   }
 
   private var reel: SampleReel? {
@@ -193,6 +201,13 @@ struct OnboardingForm: View {
         } else if progress.step == .notifications,
           await UNUserNotificationCenter.current().notificationSettings().authorizationStatus != .notDetermined {
           progress.step = .carousel; carousel = 2; persist()
+        }
+      }
+      .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+      .task(id: "\(reel?.id ?? "")-\(Int(width))-\(scheme == .dark)-\(mapsDue)") {
+        guard let reel, width > 64, mapsDue else { return }
+        for inset in [48.0, 64] {
+          _ = await SampleMapPictures.picture(reel.coordinates, key: reel.id, size: CGSize(width: width - inset, height: 240), dark: scheme == .dark)
         }
       }
       .sheet(isPresented: $practiceShare) {
@@ -285,9 +300,10 @@ struct OnboardingForm: View {
     case .ahaShare:
       title("aha.shareTitle")
       if let reel {
-        PracticeReel(url: reel.url.appending(path: "embed/")).frame(height: 280)
+        OnboardingReelCard(poster: "library-city-" + reel.id, embed: reel.url.appending(path: "embed/"), creator: reel.creator) {
+          practiceShare = true
+        }
         Link(destination: reel.url) { Label(copy("aha.reelBy", ["handle": reel.creator]), systemImage: "play.rectangle") }
-        Text(copy("aha.coachShare"))
       }
     case .firstSave:
       Text(copy("onboardingStatement.firstSave")).font(.largeTitle.bold())
@@ -295,7 +311,7 @@ struct OnboardingForm: View {
     case .ahaSpots:
       if let reel {
         Text(copy("aha.cityPlaces", ["city": copy(reel.cityKey)])).font(.largeTitle.bold())
-        sampleMap(reel)
+        sampleMap(reel, badge: copy("aha.addedTo", ["city": copy(reel.cityKey)]), drop: true)
         ForEach(Array(reel.places.enumerated()), id: \.offset) { i, place in
           HStack { Text(String(i+1)).font(.caption.bold()).padding(7).background(Color("AccentColor"), in: Circle()).foregroundStyle(Color.black)
             Text(place.name).font(.body.bold())
@@ -359,12 +375,8 @@ struct OnboardingForm: View {
       .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(palette.border) }
   }
 
-  private func sampleMap(_ reel: SampleReel) -> some View {
-    Map(interactionModes: []) {
-      ForEach(reel.places, id: \.name) { place in
-        Marker(place.name, coordinate: CLLocationCoordinate2D(latitude: place.lat, longitude: place.lng))
-      }
-    }.frame(height: 240).clipShape(.rect(cornerRadius: 16))
+  private func sampleMap(_ reel: SampleReel, badge: String? = nil, drop: Bool = false) -> some View {
+    OnboardingSampleMap(key: reel.id, places: reel.coordinates, badge: badge, drop: drop)
   }
 
   private func title(_ key: String) -> some View {
@@ -510,17 +522,4 @@ struct OnboardingForm: View {
       UserDefaults.standard.removeObject(forKey: WelcomeHandoff.progressKey(account))
     } catch { errorKey = "errors.tryAgain" }
   }
-}
-
-private struct PracticeReel: UIViewRepresentable {
-  let url: URL
-  func makeUIView(context: Context) -> WKWebView {
-    let config = WKWebViewConfiguration()
-    config.allowsInlineMediaPlayback = true
-    config.websiteDataStore = .nonPersistent()
-    let web = WKWebView(frame: .zero, configuration: config)
-    web.load(URLRequest(url: url))
-    return web
-  }
-  func updateUIView(_ view: WKWebView, context: Context) {}
 }
