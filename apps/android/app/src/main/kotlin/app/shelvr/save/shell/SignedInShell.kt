@@ -12,6 +12,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -32,10 +33,14 @@ import app.shelvr.kit.links.HomeTab
 import app.shelvr.kit.links.ShellState
 import app.shelvr.save.R
 import app.shelvr.save.SessionViewModel
+import app.shelvr.save.pro.BillingDestination
+import app.shelvr.save.pro.BillingSheet
 import app.shelvr.save.pro.CancelSurveyDelivery
+import app.shelvr.save.pro.PhotoSaveScreen
 import app.shelvr.save.pro.ProViewModel
 import app.shelvr.save.pro.TrialReminderObserver
 import app.shelvr.save.pro.activityPro
+import app.shelvr.save.saving.PasteLinkSheet
 
 private sealed interface ShellKey {
     data object Home : ShellKey
@@ -54,7 +59,9 @@ fun SignedInShell(session: SessionViewModel, shell: ShellViewModel, account: Str
     val arrival by shell.arrival.collectAsStateWithLifecycle()
 
     val keys = remember(state.stack, arrival) {
-        listOf<ShellKey>(ShellKey.Home) + state.stack.mapIndexed { depth, link -> ShellKey.Screen(arrival, depth, link) }
+        listOf<ShellKey>(ShellKey.Home) + state.stack.mapIndexedNotNull { depth, link ->
+            ShellKey.Screen(arrival, depth, link).takeUnless { ShellState.isOverlay(link) }
+        }
     }
     BackHandler(enabled = state.stack.isEmpty() && state.tab != HomeTab.MAP) { shell.back() }
     val pro = activityPro()
@@ -76,6 +83,19 @@ fun SignedInShell(session: SessionViewModel, shell: ShellViewModel, account: Str
             }
         },
     )
+    state.overlay?.let { Overlay(it, shell, pro) }
+}
+
+@Composable
+private fun Overlay(link: AppLink, shell: ShellViewModel, pro: ProViewModel) {
+    val close = { shell.close(link) }
+    key(link) {
+        when (link.path.first()) {
+            "add" -> PasteLinkSheet(onDismiss = close)
+            "photo" -> PhotoSaveScreen(pro, onDone = close)
+            else -> BillingSheet(BillingDestination.PAYWALL, pro, onDismiss = close, onConfirmed = pro::retry)
+        }
+    }
 }
 
 @Composable

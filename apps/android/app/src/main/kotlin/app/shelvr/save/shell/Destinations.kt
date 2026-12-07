@@ -34,6 +34,8 @@ import app.shelvr.save.library.LibraryListScreen
 import app.shelvr.save.library.LibraryRoute
 import app.shelvr.save.library.PlaceEditorScreen
 import app.shelvr.save.library.activityLibrary
+import app.shelvr.save.saving.AddSpotsScreen
+import app.shelvr.save.saving.HowToShareScreen
 import app.shelvr.save.social.SocialDestination
 import app.shelvr.save.social.SocialRoute
 
@@ -50,8 +52,8 @@ fun Destination(
     val city = PlanLink.parse(link.route)?.let(CityRoute::from)
     val social = SocialRoute.from(link)
     when {
-        link.path.firstOrNull() == "profile" -> {
-            val page = link.path.getOrNull(1)
+        link.path.firstOrNull() == "profile" || link.path == listOf("settings") -> {
+            val page = if (link.path == listOf("settings")) "settings" else link.path.getOrNull(1)
             val title = when (page) {
                 "settings" -> R.string.profile_settings
                 "feedback" -> R.string.feedback_open
@@ -60,6 +62,12 @@ fun Destination(
             DestinationScaffold(stringResource(title), shell::back) {
                 AccountDestination(page, session, account, shell::open, openUrl)
             }
+        }
+        link.path == listOf("add-spots") -> DestinationScaffold(stringResource(R.string.addSheet_title), shell::back) {
+            AddSpotsScreen(shell::open)
+        }
+        link.path == listOf("how-to-share") -> DestinationScaffold(stringResource(R.string.addSheet_howToShare), shell::back) {
+            HowToShareScreen()
         }
         library != null -> LibraryDestination(library, shell, openUrl, isTop)
         city != null -> CityFlow(city, onExit = shell::back, openOther = shell::open)

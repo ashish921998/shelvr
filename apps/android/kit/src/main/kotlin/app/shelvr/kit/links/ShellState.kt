@@ -5,7 +5,9 @@ enum class HomeTab { MAP, LIBRARY }
 data class ShellState(val tab: HomeTab = HomeTab.MAP, val stack: List<AppLink> = emptyList()) {
     fun navigate(link: AppLink): ShellState = when (link.path) {
         listOf("map"), listOf("share"), listOf("plan-gate") -> ShellState(HomeTab.MAP)
-        listOf("home"), listOf("add") -> ShellState(HomeTab.LIBRARY)
+        listOf("home") -> ShellState(HomeTab.LIBRARY)
+        listOf("add") -> ShellState(HomeTab.LIBRARY, listOf(link))
+        listOf("paywall") -> open(link)
         listOf("sign-in") -> this
         else -> withStack(listOf(link))
     }
@@ -18,6 +20,8 @@ data class ShellState(val tab: HomeTab = HomeTab.MAP, val stack: List<AppLink> =
         else -> this
     }
 
+    fun close(link: AppLink): ShellState = if (stack.lastOrNull() == link) back() else this
+
     fun select(next: HomeTab): ShellState = copy(tab = next)
 
     fun goOut(mapCity: String?): AppLink {
@@ -26,6 +30,8 @@ data class ShellState(val tab: HomeTab = HomeTab.MAP, val stack: List<AppLink> =
     }
 
     val routes: List<String> get() = stack.map { it.route }
+
+    val overlay: AppLink? get() = stack.lastOrNull()?.takeIf { isOverlay(it) }
 
     private fun withStack(next: List<AppLink>): ShellState {
         val last = next.lastOrNull()
@@ -37,6 +43,10 @@ data class ShellState(val tab: HomeTab = HomeTab.MAP, val stack: List<AppLink> =
     }
 
     companion object {
+        fun isOverlay(link: AppLink): Boolean = link.path.firstOrNull() in OVERLAYS
+
+        private val OVERLAYS = setOf("add", "paywall", "photo")
+
         fun restore(tab: String?, routes: List<String>?): ShellState = ShellState(
             HomeTab.entries.firstOrNull { it.name == tab } ?: HomeTab.MAP,
             routes.orEmpty().mapNotNull { AppLink.parse(it) },

@@ -160,8 +160,6 @@ open_push() {
   log "opened a push for $1${2:+ sent to $2}"
 }
 
-expect_route() { wait_for destination_route "$1" "${2:-30}"; }
-
 AIRPLANE=disable
 airplane() { adb shell cmd connectivity airplane-mode "$1"; AIRPLANE=$1; log "airplane mode $1"; }
 restore_network() { [[ $AIRPLANE == disable ]] || adb shell cmd connectivity airplane-mode disable >/dev/null 2>&1 || true; }
@@ -344,8 +342,13 @@ log "a push without this session's registration opens nothing"
 tap tab_toggle
 wait_for library_tab
 tap add_spots
-expect_route /add-spots
+wait_for add_spots_screen
 shot 12-add-spots
+tap add_spots_how_to_share
+wait_for how_to_share
+shot 12-how-to-share
+adb shell input keyevent KEYCODE_BACK
+wait_for add_spots_screen
 adb shell input keyevent KEYCODE_BACK
 wait_for library_tab
 tap tab_toggle
@@ -353,6 +356,9 @@ wait_for map_tab
 tap go_out
 wait_for city_title "Go out" 30
 shot 13-go-out
+open_link "shelvr-preview:///add"
+wait_for paste_link_field "" 30
+shot 13-add-link-opens-paste
 adb shell am force-stop "$PKG"
 open_link "shelvr-preview:///item/cold"
 wait_for item_detail "" 90

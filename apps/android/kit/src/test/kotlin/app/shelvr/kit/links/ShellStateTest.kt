@@ -1,6 +1,7 @@
 package app.shelvr.kit.links
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Test
 
@@ -23,9 +24,42 @@ class ShellStateTest {
         for (input in listOf("/", "/map", "shelvr://expo-sharing", "/plan-gate")) {
             assertEquals(input, ShellState(HomeTab.MAP), deep.navigate(link(input)))
         }
-        for (input in listOf("/home", "/(home)", "/add", "/digest/d1?from=push", "/space/abc", "/plan/abc?city=Lisbon")) {
+        for (input in listOf("/home", "/(home)", "/digest/d1?from=push", "/space/abc", "/plan/abc?city=Lisbon")) {
             assertEquals(input, ShellState(HomeTab.LIBRARY), ShellState().navigate(link(input)))
         }
+    }
+
+    @Test
+    fun addOpensPasteALinkOverTheLibrary() {
+        val pasting = deep.navigate(link("/add"))
+        assertEquals(ShellState(HomeTab.LIBRARY, listOf(link("/add"))), pasting)
+        assertEquals(link("/add"), pasting.overlay)
+        assertEquals(ShellState(HomeTab.LIBRARY), pasting.back())
+        val fromAddSpots = ShellState().open(link("/add-spots")).open(link("/add"))
+        assertEquals(listOf("/add-spots", "/add"), fromAddSpots.routes)
+        assertEquals(listOf("/add-spots"), fromAddSpots.close(link("/add")).routes)
+    }
+
+    @Test
+    fun paywallOpensOverWhateverIsShowing() {
+        val paywall = deep.navigate(link("/paywall"))
+        assertEquals(listOf("/item/a", "/city/Lisbon", "/paywall"), paywall.routes)
+        assertEquals(link("/paywall"), paywall.overlay)
+        assertEquals(deep, paywall.close(link("/paywall")))
+    }
+
+    @Test
+    fun onlyPaywallAddAndPhotoOverlayTheScreenBelow() {
+        assertEquals(link("/photo"), deep.open(link("/photo")).overlay)
+        assertNull(deep.overlay)
+        assertNull(ShellState().open(link("/add-spots")).overlay)
+        assertNull(ShellState().open(link("/settings")).overlay)
+    }
+
+    @Test
+    fun closingALinkThatIsNoLongerOnTopLeavesTheStack() {
+        val covered = deep.open(link("/add")).open(link("/item/b"))
+        assertSame(covered, covered.close(link("/add")))
     }
 
     @Test
