@@ -402,7 +402,8 @@ listing input is on, so it never replaces the live text by accident. Before turn
 first time, compare it with Play: `./gradlew :app:bootstrapReleaseListing` with
 `SHELVR_PLAY_CREDENTIALS` pointing at the Play key downloads the current listing into the same
 folder. The bootstrap replaces that folder, so run it in a separate worktree or commit your edits
-first, then compare with `git diff`. The upload replaces the whole English listing, so a promo
-video that is live but has no `video-url.txt` here is removed; the bootstrap writes that file.
+first, then compare with `git diff` and `git status`: only `git status` lists new files such as
+`video-url.txt`. The upload replaces the whole English listing, so a promo video that is live but
+has no `video-url.txt` here is removed; the bootstrap writes that file.
 The workflow reads the selected commit, not your checkout, so merge any listing files you keep
 (`video-url.txt` included) into `main` before dispatching with the listing input on. Screenshots and graphics stay in Play Console and `shelvr-notes`.
