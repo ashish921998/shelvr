@@ -1,0 +1,50 @@
+[06:56:52] the emulator resolves amicable-antelope-639.convex.cloud
+[06:56:56] 1. sign-in screen
+[06:57:08] screenshot 01-sign-in.png
+[06:57:08] 2. anonymous sign-in reads users:getCurrentUser
+[06:57:25] screenshot 02-map-tab.png
+[06:57:54] signed in as kn75g0cnt6m1kfed3wdchrjtmh8kmr8c
+[06:57:54] screenshot 02-signed-in-profile.png
+[06:57:54] 3. process death
+[06:57:59] process 2676 killed
+[06:58:08] new process 4946 reads the subscription as kn75g0cnt6m1kfed3wdchrjtmh8kmr8c
+[06:58:08] screenshot 03-after-process-death.png
+[06:58:08] 4. reconnect after 15s offline
+[06:58:10] airplane mode enable
+[06:58:15] screenshot 04-offline.png
+[06:58:30] airplane mode disable
+[06:58:55] subscription 2 reads 'Signed in as this account'
+[06:58:57] a new subscription after 15s offline reads kn75g0cnt6m1kfed3wdchrjtmh8kmr8c
+[06:58:57] screenshot 05-after-reconnect.png
+[06:58:57] 5. process death after the reconnect
+[06:59:02] process 4946 killed
+[06:59:11] screenshot 06-after-reconnect-and-process-death.png
+[06:59:11] 6. every link shape opens its screen
+[06:59:11] opened shelvr-preview:///item/abc
+[06:59:15] screenshot 07-link-item.png
+[06:59:21] back from a link returns to the Map
+[06:59:21] opened shelvr-preview://city/New%20York
+[06:59:25] screenshot 08-link-city.png
+[06:59:25] opened https://tryshelvr.app/l/tok123
+[06:59:29] screenshot 09-app-link-list-invite.png
+[06:59:29] opened https://shelvr-web.vercel.app/l/tok456/
+[06:59:34] opened shelvr-preview:///digest/d1?from=push
+[06:59:38] screenshot 10-retired-digest-opens-library.png
+[06:59:43] back from the Library returns to the Map
+[06:59:43] opened shelvr-preview:///(app)/(tabs)/(spaces)
+[06:59:47] opened shelvr-preview://
+[06:59:52] opened shelvr-preview:///item/before-callback
+[06:59:57] opened https://tryshelvr.app/auth/callback?code=stale
+[07:00:04] a stray OAuth callback leaves the open screen in place
+[07:00:04] opened shelvr-preview://
+[07:00:08] opened a push for /city/Paris
+[07:00:20] opened a push for /city/Paris sent to another-session
+[07:00:31] screenshot 11-push-elsewhere.png
+[07:00:31] a push without this session's registration opens nothing
+[07:00:52] screenshot 12-add-spots.png
+[07:01:19] screenshot 13-go-out.png
+[07:01:20] opened shelvr-preview:///item/cold
+[07:01:26] screenshot 14-cold-start-link.png
+[07:01:26] opened shelvr-preview:///profile
+[07:01:32] 7. app logs
+[07:01:33] PASS
