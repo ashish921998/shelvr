@@ -955,6 +955,7 @@
   "map.visitStatus": "Statut de visite",
   "map.searchPlaceholder": "Rechercher des lieux",
   "map.searchNoResults": "Aucun lieu ne correspond à « %{query} ».",
+  "map.overtureAttribution": "Overture Maps",
   "map.searchMore": "%{count} sur %{total} affichés. Continuez à taper pour affiner.",
   "map.showMyLocation": "Afficher ma position",
   "map.closedToday": "Fermé aujourd’hui",

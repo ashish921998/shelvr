@@ -10,11 +10,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,6 +33,7 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.shelvr.kit.pro.PhotoUploadFailure
+import app.shelvr.kit.pro.PlanAccess
 import app.shelvr.kit.pro.ProGate
 import app.shelvr.kit.pro.SaveFailure
 import app.shelvr.kit.saving.SaveRefused
@@ -100,6 +103,35 @@ fun PlanGate(pro: ProViewModel, extra: @Composable () -> Unit = {}) {
     }
     sheet?.let {
         BillingSheet(it, pro, onDismiss = { sheet = null }, placement = "plan_gate", onConfirmed = pro::retry)
+    }
+}
+
+@Composable
+fun PersonalAccess(close: () -> Unit, busy: Boolean = false, pro: ProViewModel = activityPro(), content: @Composable () -> Unit) {
+    val access by pro.access.collectAsStateWithLifecycle()
+    var admitted by rememberSaveable { mutableStateOf(false) }
+    val open = !access.restrictsPersonalAccess
+    SideEffect { if (open) admitted = true }
+    val gated = if (admitted || open) access.locked && !busy else true
+    if (gated) PersonalAccessGate(access, pro, close) else content()
+}
+
+@Composable
+private fun PersonalAccessGate(access: PlanAccess, pro: ProViewModel, close: () -> Unit) {
+    val dismiss: @Composable () -> Unit = {
+        TextButton(onClick = close, modifier = Modifier.testTag("plan_gate_close")) { Text(stringResource(R.string.common_close)) }
+    }
+    if (access.locked) {
+        PlanGate(pro, dismiss)
+    } else {
+        GateMessage(stringResource(R.string.pro_checking), null, "plan_loading") {
+            if (access.failed) {
+                Button(onClick = pro::retry) { Text(stringResource(R.string.common_retry)) }
+            } else {
+                CircularProgressIndicator()
+            }
+            dismiss()
+        }
     }
 }
 

@@ -12,6 +12,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -32,10 +33,14 @@ import app.shelvr.kit.links.HomeTab
 import app.shelvr.kit.links.ShellState
 import app.shelvr.save.R
 import app.shelvr.save.SessionViewModel
+import app.shelvr.save.pro.BillingDestination
+import app.shelvr.save.pro.BillingSheet
 import app.shelvr.save.pro.CancelSurveyDelivery
+import app.shelvr.save.pro.PhotoSaveScreen
 import app.shelvr.save.pro.ProViewModel
 import app.shelvr.save.pro.TrialReminderObserver
 import app.shelvr.save.pro.activityPro
+import app.shelvr.save.saving.PasteLinkSheet
 
 private sealed interface ShellKey {
     data object Home : ShellKey
@@ -45,6 +50,8 @@ private sealed interface ShellKey {
             val stack = shell.state.value.stack
             return shell.arrival.value == arrival && stack.size == depth + 1 && stack.last() == link
         }
+
+        fun leave(shell: ShellViewModel) = shell.leave(arrival, depth, link)
     }
 }
 
@@ -71,11 +78,18 @@ fun SignedInShell(session: SessionViewModel, shell: ShellViewModel, account: Str
             when (key) {
                 ShellKey.Home -> NavEntry<ShellKey>(key) { Home(state, shell, account, pro) }
                 is ShellKey.Screen -> NavEntry<ShellKey>(key) {
-                    Destination(key.link, session, shell, account, openUrl) { key.isTop(shell) }
+                    Destination(key.link, session, shell, account, openUrl, { key.isTop(shell) }) { key.leave(shell) }
                 }
             }
         },
     )
+    state.shownOverlays.forEach { entry ->
+        key(entry.id) {
+            val close = { shell.close(entry.id) }
+            if (entry.link.path.first() == "add") PasteLinkSheet(onDismiss = close) else PhotoSaveScreen(pro, onDone = close)
+        }
+    }
+    if (state.billing) BillingSheet(BillingDestination.PAYWALL, pro, onDismiss = shell::closeBilling, onConfirmed = pro::retry)
 }
 
 @Composable

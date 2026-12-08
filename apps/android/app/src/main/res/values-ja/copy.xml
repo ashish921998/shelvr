@@ -908,6 +908,7 @@
     <string name="map_visitStatus" formatted="false">訪問状況</string>
     <string name="map_searchPlaceholder" formatted="false">場所を検索</string>
     <string name="map_searchNoResults" formatted="false">「%{query}」に一致する場所はありません。</string>
+    <string name="map_overtureAttribution" formatted="false">Overture Maps</string>
     <string name="map_searchMore" formatted="false">%{total}件中%{count}件を表示中。続けて入力すると絞り込めます。</string>
     <string name="map_showMyLocation" formatted="false">現在地を表示</string>
     <string name="map_closedToday" formatted="false">本日休業</string>
