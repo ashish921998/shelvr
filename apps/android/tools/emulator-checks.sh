@@ -364,6 +364,11 @@ shot 14b-go-out-when
 open_link "shelvr-preview:///date-plan?city=Lisbon&date=2030-01-05"
 wait_for date_plan_day "" 30
 shot 14c-dated-date-plan
+log "the calendar shows a week and the chosen day"
+open_link "shelvr-preview:///calendar?city=Lisbon"
+wait_for calendar_week "" 30
+wait_for calendar_day_title "" 30
+shot 14d-calendar
 open_link "shelvr-preview:///profile"
 wait_for live_query "$SIGNED_IN" 90
 same_account "after the link checks"

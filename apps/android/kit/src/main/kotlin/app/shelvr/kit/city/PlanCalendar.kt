@@ -82,8 +82,13 @@ object PlanCalendar {
     fun agenda(day: PlanDay, trips: List<CalendarTrip>, plans: List<SavedDatePlan>): PlanAgenda =
         PlanAgenda(trips(day, trips), plans.filter { it.date == day.key })
 
+    fun calendarTrips(from: PlanDay, to: PlanDay) =
+        ConvexCall("tripPlannerData:listTripsStarting", mapOf("from" to from.key, "to" to to.key))
+
     fun savedDatePlans(from: PlanDay, to: PlanDay) =
         ConvexCall("savedDatePlans:listDatePlansBetween", mapOf("from" to from.key, "to" to to.key))
+
+    fun deleteDatePlan(id: String) = ConvexCall("savedDatePlans:deleteDatePlan", mapOf("planId" to id))
 
     fun saveDatePlan(city: String, day: PlanDay, stops: List<EveningStop>, listId: String? = null) = ConvexCall(
         "savedDatePlans:saveDatePlan",
