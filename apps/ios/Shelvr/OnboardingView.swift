@@ -98,7 +98,7 @@ struct OnboardingForm: View {
   @State private var cityQuery = ""
   @State private var practiceShare = false
   @State private var carousel = 0
-  @State private var carouselHeight: CGFloat = 0
+  @State private var carouselHeights: [Int: CGFloat] = [:]
   @State private var openerPages = Set<Int>()
   @State private var completion = OnboardingCompletion()
   @State private var width: CGFloat = 0
@@ -332,10 +332,10 @@ struct OnboardingForm: View {
               title("onboardingCarousel." + key)
               if let reel { featurePreview(key, reel: reel) }
             }.frame(maxWidth: .infinity, alignment: .leading).padding(8)
-              .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { carouselHeight = max(carouselHeight, $0) }
+              .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { carouselHeights[index] = $0 }
           }.tag(index)
         }
-      }.tabViewStyle(.page(indexDisplayMode: .never)).frame(height: carouselHeight > 0 ? carouselHeight : type.isAccessibilitySize ? 550 : 400)
+      }.tabViewStyle(.page(indexDisplayMode: .never)).frame(height: carouselHeights.values.max() ?? (type.isAccessibilitySize ? 550 : 400))
       PageDots(count: 3, page: carousel, palette: palette).frame(maxWidth: .infinity)
     case .notifications:
       title("onboardingNotify.title")
