@@ -11,16 +11,19 @@ import java.util.UUID
 
 class ShareActivity : Activity() {
     private lateinit var capture: UUID
+    private var owner: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         capture = savedInstanceState?.getString(CAPTURE)?.let(UUID::fromString) ?: UUID.randomUUID()
-        ShareInboxStore.receive(this, capture, incomingShare(intent), streams(intent), intent.type) { if (!isDestroyed) openApp() }
+        owner = if (savedInstanceState?.containsKey(OWNER) == true) savedInstanceState.getString(OWNER) else ShareInboxStore.inbox(this).activeOwner
+        ShareInboxStore.receive(this, capture, owner, incomingShare(intent), streams(intent), intent.type) { if (!isDestroyed) openApp() }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString(CAPTURE, capture.toString())
+        outState.putString(OWNER, owner)
     }
 
     private fun openApp() {
@@ -53,5 +56,6 @@ class ShareActivity : Activity() {
 
     private companion object {
         const val CAPTURE = "capture"
+        const val OWNER = "owner"
     }
 }

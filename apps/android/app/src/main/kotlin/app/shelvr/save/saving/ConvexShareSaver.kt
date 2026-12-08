@@ -41,7 +41,7 @@ class ConvexShareSaver(
         if (file.length() > MAX_PHOTO_INPUT_BYTES) throw PhotoUploadFailure(SaveFailure.PHOTO_TOO_LARGE)
         val photo = withContext(Dispatchers.Default) { PhotoNormalizer.normalize(file.readBytes()) }
         return try {
-            PhotoSave.save(photo, ConvexPhotoSaveBackend(client), operationId, saveSource = source.wire, checkpoint = checkpoint)
+            PhotoSave.save(photo, ConvexPhotoSaveBackend(client), operationId, saveSource = source.wire, analyticsSessionId = Analytics.sessionId(), checkpoint = checkpoint)
         } catch (error: ConvexError) {
             throw PhotoUploadFailure(SaveFailure.fromConvexErrorData(error.data))
         }
