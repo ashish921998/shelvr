@@ -30,6 +30,7 @@ import androidx.lifecycle.viewModelScope
 import app.shelvr.kit.pro.CancelSurveyEligibility
 import app.shelvr.kit.pro.CancelSurveyResponse
 import app.shelvr.save.R
+import app.shelvr.save.platform.Analytics
 import com.revenuecat.purchases.CacheFetchPolicy
 import com.revenuecat.purchases.Purchases
 import com.revenuecat.purchases.awaitCustomerInfo
@@ -93,6 +94,7 @@ suspend fun ProViewModel.deliverSurvey(owner: ProAccount, responses: PendingSurv
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (_: Exception) {
+        if (isCurrent(owner)) Analytics.failure("cancel_survey_response_failed")
     } finally {
         surveyDelivering = false
     }
@@ -128,6 +130,7 @@ fun CancelSurveyCard(pro: ProViewModel, home: Boolean) {
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
+            if (pro.isCurrent(owner)) Analytics.failure("cancel_survey_eligibility_check_failed")
             eligibility = CancelSurveyEligibility.UNCHECKED
         }
     }
@@ -152,6 +155,7 @@ fun CancelSurveyCard(pro: ProViewModel, home: Boolean) {
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
+                if (pro.isCurrent(owner)) Analytics.failure("cancel_survey_claim_failed")
                 false
             }
             if (!pro.isCurrent(owner)) return@launch

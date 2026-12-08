@@ -1,9 +1,11 @@
 package app.shelvr.save.push
 
 import android.Manifest
+import android.app.Activity
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.app.NotificationManagerCompat
@@ -13,6 +15,7 @@ import androidx.lifecycle.withStarted
 import app.shelvr.kit.Backend
 import app.shelvr.save.ShelvrApplication
 import app.shelvr.save.onboarding.OnboardingStore
+import app.shelvr.save.platform.Analytics
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.combine
@@ -23,10 +26,27 @@ import kotlinx.coroutines.withContext
 object NotificationPermission {
     private const val PREFERENCES = "shelvr-push"
     private const val ASKED = "notification-permission-asked"
+    private const val RATIONALE_BEFORE = "notification-rationale-before"
 
     fun granted(context: Context): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+
+    fun rationale(activity: Activity?): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            activity?.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) == true
+
+    fun outcome(wasGranted: Boolean, granted: Boolean, rationaleBefore: Boolean, rationaleAfter: Boolean): String? = when {
+        wasGranted -> null
+        granted -> "granted"
+        rationaleBefore != rationaleAfter -> "denied"
+        else -> null
+    }
+
+    fun captureResult(granted: Boolean, activity: Activity?, rationaleBefore: Boolean, wasGranted: Boolean = false) {
+        val outcome = outcome(wasGranted, granted, rationaleBefore, rationale(activity)) ?: return
+        Analytics.capture("notification_permission_result", mapOf("outcome" to outcome))
+    }
 
     fun enabled(context: Context): Boolean = NotificationManagerCompat.from(context).areNotificationsEnabled()
 
@@ -46,7 +66,11 @@ object NotificationPermission {
 
     fun askWhenSignedIn(activity: ComponentActivity) {
         val app = activity.application as ShelvrApplication
+        val saved = activity.savedStateRegistry
+        var rationaleBefore = saved.consumeRestoredStateForKey(RATIONALE_BEFORE)?.getBoolean(RATIONALE_BEFORE) ?: false
+        saved.registerSavedStateProvider(RATIONALE_BEFORE) { Bundle().apply { putBoolean(RATIONALE_BEFORE, rationaleBefore) } }
         val request = activity.registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            captureResult(granted, activity, rationaleBefore)
             if (granted) app.push.retryEnrollment() else app.push.refresh()
         }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || !app.push.configured) return
@@ -62,7 +86,10 @@ object NotificationPermission {
                     when {
                         !showingShell(app.backend.state.value, app.onboarding.shellAccount.value) -> null
                         ContextCompat.checkSelfPermission(activity, permission) == PackageManager.PERMISSION_GRANTED -> false
-                        else -> true.also { request.launch(permission) }
+                        else -> true.also {
+                            rationaleBefore = rationale(activity)
+                            request.launch(permission)
+                        }
                     }
                 }
                 if (launched == true) withContext(NonCancellable + Dispatchers.IO) { preferences.edit().putBoolean(ASKED, true).commit() }
