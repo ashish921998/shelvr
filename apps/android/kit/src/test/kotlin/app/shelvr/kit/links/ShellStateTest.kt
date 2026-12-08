@@ -34,75 +34,74 @@ class ShellStateTest {
     @Test
     fun addOpensPasteALinkOverTheLibrary() {
         val pasting = deep.navigate(link("/add"))
-        assertEquals(ShellState(HomeTab.LIBRARY, listOf(link("/add"))), pasting)
-        assertEquals(link("/add"), pasting.overlay)
-        assertEquals(ShellState(HomeTab.LIBRARY), pasting.back())
+        assertEquals(HomeTab.LIBRARY, pasting.tab)
+        assertEquals(emptyList<String>(), pasting.routes)
+        assertEquals(listOf(OverlayEntry(0, link("/add"))), pasting.overlays)
+        assertEquals(emptyList<OverlayEntry>(), pasting.back().overlays)
         val fromAddSpots = ShellState().open(link("/add-spots")).open(link("/add"))
-        assertEquals(listOf("/add-spots", "/add"), fromAddSpots.routes)
-        assertEquals(listOf("/add-spots"), fromAddSpots.close(1, link("/add")).routes)
+        assertEquals(listOf("/add-spots"), fromAddSpots.routes)
+        assertEquals(link("/add"), fromAddSpots.overlay)
+        assertEquals(emptyList<OverlayEntry>(), fromAddSpots.close(0).overlays)
+        assertEquals(listOf("/add-spots"), fromAddSpots.close(0).routes)
     }
 
     @Test
-    fun paywallOpensOverWhateverIsShowing() {
-        val paywall = deep.navigate(link("/paywall"))
-        assertEquals(listOf("/item/a", "/city/Lisbon", "/paywall"), paywall.routes)
-        assertEquals(link("/paywall"), paywall.overlay)
-        assertEquals(deep, paywall.close(2, link("/paywall")))
+    fun billingOpensAndClosesWithoutTouchingTheStack() {
+        val pasting = deep.open(link("/add"))
+        val billing = pasting.navigate(link("/paywall"))
+        assertTrue(billing.billing)
+        assertEquals(pasting.copy(billing = true), billing)
+        assertSame(billing, billing.navigate(link("/paywall")))
+        assertEquals(pasting, billing.closeBilling())
+        assertTrue(pasting.keepsScreens(link("/paywall"), billing))
+        assertEquals(listOf("/item/a", "/city/Lisbon", "/new-shared-list"), billing.open(link("/new-shared-list")).routes)
     }
 
     @Test
-    fun aSecondCopyOfTheOpenOverlayOpensNothingMore() {
-        val paywall = deep.navigate(link("/paywall"))
-        assertSame(paywall, paywall.navigate(link("/paywall")))
-        val pasting = ShellState().open(link("/add-spots")).open(link("/add"))
-        assertSame(pasting, pasting.open(link("/add")))
-    }
-
-    @Test
-    fun aRepeatedAddLinkKeepsTheScreenUnderTheSheet() {
-        val pasting = ShellState().open(link("/add-spots")).open(link("/add"))
-        assertSame(pasting, pasting.navigate(link("/add")))
-        assertTrue(pasting.keepsScreens(link("/add"), pasting.navigate(link("/add"))))
+    fun aRepeatedAddUnderBillingIsIgnored() {
+        val billing = ShellState().open(link("/add-spots")).open(link("/add")).navigate(link("/paywall"))
+        assertSame(billing, billing.navigate(link("/add")))
+        assertSame(billing, billing.open(link("/add")))
+        assertTrue(billing.keepsScreens(link("/add"), billing.navigate(link("/add"))))
         assertFalse(ShellState().open(link("/add-spots")).let { it.keepsScreens(link("/add"), it.navigate(link("/add"))) })
     }
 
     @Test
     fun aPhotoLinkOpensOverWhateverIsShowing() {
-        assertEquals(listOf("/item/a", "/city/Lisbon", "/photo"), deep.navigate(link("/photo")).routes)
-        assertEquals(listOf("/photo"), ShellState().navigate(link("/photo")).routes)
-        assertTrue(deep.keepsScreens(link("/photo"), deep.navigate(link("/photo"))))
+        val photo = deep.navigate(link("/photo"))
+        assertEquals(deep.routes, photo.routes)
+        assertEquals(link("/photo"), photo.overlay)
+        assertEquals(link("/photo"), ShellState().navigate(link("/photo")).overlay)
+        assertTrue(deep.keepsScreens(link("/photo"), photo))
         assertFalse(deep.keepsScreens(link("/item/b"), deep.navigate(link("/item/b"))))
     }
 
     @Test
-    fun overlaysCoveredByAnotherOverlayStayListed() {
-        val covered = deep.navigate(link("/photo")).navigate(link("/paywall"))
-        assertEquals(listOf(link("/photo"), link("/paywall")), covered.overlays)
-        assertEquals(emptyList<AppLink>(), deep.overlays)
-        assertEquals(listOf(link("/paywall")), deep.open(link("/photo")).open(link("/item/b")).open(link("/paywall")).overlays)
-    }
-
-    @Test
-    fun onlyPaywallAddAndPhotoOverlayTheScreenBelow() {
-        assertEquals(link("/photo"), deep.open(link("/photo")).overlay)
+    fun onlyAddAndPhotoAreOverlays() {
         assertNull(deep.overlay)
         assertNull(ShellState().open(link("/add-spots")).overlay)
         assertNull(ShellState().open(link("/settings")).overlay)
+        assertNull(deep.open(link("/paywall")).overlay)
     }
 
     @Test
-    fun closingALinkThatIsNoLongerOnTopLeavesTheStack() {
-        val covered = deep.open(link("/add")).open(link("/item/b"))
-        assertSame(covered, covered.close(2, link("/add")))
+    fun closingALowerOverlayKeepsTheNewerOnesId() {
+        val both = deep.open(link("/photo")).open(link("/add")).open(link("/photo"))
+        assertEquals(listOf(0, 1, 2), both.overlays.map { it.id })
+        val lowerClosed = both.close(0)
+        assertEquals(listOf(OverlayEntry(1, link("/add")), OverlayEntry(2, link("/photo"))), lowerClosed.overlays)
+        assertEquals(listOf(OverlayEntry(1, link("/add"))), lowerClosed.close(2).overlays)
+        assertSame(lowerClosed, lowerClosed.close(0))
+        assertEquals(3, lowerClosed.open(link("/add")).overlays.last().id)
     }
 
     @Test
-    fun aCoveredOverlayClosesItselfUnderTheOneOnTop() {
-        val covered = ShellState().navigate(link("/add")).navigate(link("/paywall"))
-        assertEquals(listOf("/paywall"), covered.close(0, link("/add")).routes)
-        assertSame(covered, covered.close(0, link("/paywall")))
-        val photo = deep.navigate(link("/photo")).navigate(link("/paywall"))
-        assertEquals(listOf("/item/a", "/city/Lisbon", "/paywall"), photo.close(2, link("/photo")).routes)
+    fun anIncomingScreenLinkDropsTheOverlaysButKeepsBilling() {
+        val busy = deep.open(link("/photo")).open(link("/paywall"))
+        val arrived = busy.navigate(link("/item/b"))
+        assertEquals(listOf("/item/b"), arrived.routes)
+        assertEquals(emptyList<OverlayEntry>(), arrived.overlays)
+        assertTrue(arrived.billing)
     }
 
     @Test
@@ -136,6 +135,10 @@ class ShellStateTest {
     @Test
     fun restoresFromSavedRoutes() {
         assertEquals(deep, ShellState.restore(deep.tab.name, deep.routes))
+        val covered = deep.open(link("/photo")).open(link("/add")).close(0).open(link("/paywall"))
+        val restored = ShellState.restore(covered.tab.name, covered.routes, covered.savedOverlays, covered.billing)
+        assertEquals(covered.copy(nextOverlay = 2), restored)
+        assertEquals(2, restored.open(link("/photo")).overlays.last().id)
         assertEquals(ShellState(), ShellState.restore(null, null))
         assertEquals(ShellState(HomeTab.MAP, listOf(link("/item/a"))), ShellState.restore("GONE", listOf("/item/a", "random")))
     }

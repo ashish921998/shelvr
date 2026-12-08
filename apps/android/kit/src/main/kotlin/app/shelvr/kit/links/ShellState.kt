@@ -2,30 +2,40 @@ package app.shelvr.kit.links
 
 enum class HomeTab { MAP, LIBRARY }
 
-data class ShellState(val tab: HomeTab = HomeTab.MAP, val stack: List<AppLink> = emptyList()) {
+data class OverlayEntry(val id: Int, val link: AppLink)
+
+data class ShellState(
+    val tab: HomeTab = HomeTab.MAP,
+    val stack: List<AppLink> = emptyList(),
+    val overlays: List<OverlayEntry> = emptyList(),
+    val billing: Boolean = false,
+    val nextOverlay: Int = 0,
+) {
     fun navigate(link: AppLink): ShellState = when (link.path) {
-        listOf("map"), listOf("share"), listOf("plan-gate") -> ShellState(HomeTab.MAP)
-        listOf("home") -> ShellState(HomeTab.LIBRARY)
-        listOf("add") -> if (overlay == link) this else ShellState(HomeTab.LIBRARY, listOf(link))
+        listOf("map"), listOf("share"), listOf("plan-gate") -> showing(HomeTab.MAP)
+        listOf("home") -> showing(HomeTab.LIBRARY)
+        listOf("add") -> if (overlay == link) this else showing(HomeTab.LIBRARY).open(link)
         listOf("paywall"), listOf("photo") -> open(link)
         listOf("sign-in") -> this
-        else -> withStack(listOf(link))
+        else -> showing(tab, listOf(link))
     }
 
-    fun open(link: AppLink): ShellState = if (overlay == link) this else withStack(stack + link)
+    fun open(link: AppLink): ShellState = when {
+        link.path == listOf("paywall") -> if (billing) this else copy(billing = true)
+        isOverlay(link) -> if (overlay == link) this else copy(overlays = overlays + OverlayEntry(nextOverlay, link), nextOverlay = nextOverlay + 1)
+        else -> showing(tab, stack + link, overlays)
+    }
 
     fun back(): ShellState = when {
+        overlays.isNotEmpty() -> copy(overlays = overlays.dropLast(1))
         stack.isNotEmpty() -> copy(stack = stack.dropLast(1))
         tab != HomeTab.MAP -> copy(tab = HomeTab.MAP)
         else -> this
     }
 
-    fun close(index: Int, link: AppLink): ShellState =
-        if (index >= stack.size - overlays.size && stack.getOrNull(index) == link) {
-            copy(stack = stack.toMutableList().apply { removeAt(index) })
-        } else {
-            this
-        }
+    fun close(id: Int): ShellState = if (overlays.any { it.id == id }) copy(overlays = overlays.filterNot { it.id == id }) else this
+
+    fun closeBilling(): ShellState = copy(billing = false)
 
     fun select(next: HomeTab): ShellState = copy(tab = next)
 
@@ -36,29 +46,39 @@ data class ShellState(val tab: HomeTab = HomeTab.MAP, val stack: List<AppLink> =
 
     val routes: List<String> get() = stack.map { it.route }
 
-    val overlays: List<AppLink> get() = stack.takeLastWhile { isOverlay(it) }
+    val overlay: AppLink? get() = overlays.lastOrNull()?.link
 
-    val overlay: AppLink? get() = overlays.lastOrNull()
+    fun keepsScreens(link: AppLink, next: ShellState): Boolean =
+        (isOverlay(link) || link.path == listOf("paywall")) && next.stack == stack && next.tab == tab
 
-    fun keepsScreens(link: AppLink, next: ShellState): Boolean = isOverlay(link) && next.stack.take(stack.size) == stack
-
-    private fun withStack(next: List<AppLink>): ShellState {
-        val last = next.lastOrNull()
-        return if (last != null && last.query.isEmpty() && (last.path == listOf("map") || last.path == listOf("home"))) {
-            ShellState(if (last.path == listOf("map")) HomeTab.MAP else HomeTab.LIBRARY)
-        } else {
-            copy(stack = next)
+    private fun showing(next: HomeTab, screens: List<AppLink> = emptyList(), kept: List<OverlayEntry> = emptyList()): ShellState {
+        val last = screens.lastOrNull()
+        val home = last != null && last.query.isEmpty() && (last.path == listOf("map") || last.path == listOf("home"))
+        return when {
+            home -> copy(tab = if (last?.path == listOf("map")) HomeTab.MAP else HomeTab.LIBRARY, stack = emptyList(), overlays = kept)
+            else -> copy(tab = next, stack = screens, overlays = kept)
         }
     }
 
     companion object {
         fun isOverlay(link: AppLink): Boolean = link.path.firstOrNull() in OVERLAYS
 
-        private val OVERLAYS = setOf("add", "paywall", "photo")
+        private val OVERLAYS = setOf("add", "photo")
 
-        fun restore(tab: String?, routes: List<String>?): ShellState = ShellState(
-            HomeTab.entries.firstOrNull { it.name == tab } ?: HomeTab.MAP,
-            routes.orEmpty().mapNotNull { AppLink.parse(it) },
-        )
+        fun restore(tab: String?, routes: List<String>?, overlays: List<String>? = null, billing: Boolean = false): ShellState {
+            val entries = overlays.orEmpty().mapNotNull { saved ->
+                val id = saved.substringBefore('\t').toIntOrNull() ?: return@mapNotNull null
+                AppLink.parse(saved.substringAfter('\t'))?.let { OverlayEntry(id, it) }
+            }
+            return ShellState(
+                HomeTab.entries.firstOrNull { it.name == tab } ?: HomeTab.MAP,
+                routes.orEmpty().mapNotNull { AppLink.parse(it) },
+                entries,
+                billing,
+                (entries.maxOfOrNull { it.id } ?: -1) + 1,
+            )
+        }
     }
+
+    val savedOverlays: List<String> get() = overlays.map { "${it.id}\t${it.link.route}" }
 }

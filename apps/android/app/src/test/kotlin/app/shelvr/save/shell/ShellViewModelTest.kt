@@ -11,6 +11,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -39,13 +40,47 @@ class ShellViewModelTest {
         repeat(2) {
             shell.receive(paywall)
             shell.takePending()
-            assertEquals(listOf("/new-shared-list", "/paywall"), shell.state.value.routes)
+            assertEquals(listOf("/new-shared-list"), shell.state.value.routes)
+            assertTrue(shell.state.value.billing)
             assertEquals(before, shell.arrival.value)
         }
+        shell.closeBilling()
+        assertEquals(listOf("/new-shared-list"), shell.state.value.routes)
+        assertFalse(shell.state.value.billing)
         shell.receive(paris)
         shell.takePending()
         assertEquals(listOf("/city/Paris"), shell.state.value.routes)
         assertEquals(before + 1, shell.arrival.value)
+    }
+
+    @Test
+    fun aRepeatedAddUnderBillingLeavesEverythingInPlace() {
+        val shell = ShellViewModel(SavedStateHandle())
+        shell.open("/add-spots")
+        shell.open("/add")
+        shell.open("/paywall")
+        val before = shell.state.value
+        val arrival = shell.arrival.value
+        shell.receive(AppLink.parse("/add")!!)
+        shell.takePending()
+        assertEquals(before, shell.state.value)
+        assertEquals(arrival, shell.arrival.value)
+    }
+
+    @Test
+    fun closingALowerOverlayByIdKeepsTheNewerOneAndSurvivesProcessDeath() {
+        val saved = SavedStateHandle()
+        val shell = ShellViewModel(saved)
+        shell.open("/photo")
+        shell.open("/add")
+        val newer = shell.state.value.overlays.last()
+        shell.close(shell.state.value.overlays.first().id)
+        assertEquals(listOf(newer), shell.state.value.overlays)
+        shell.open("/paywall")
+        val restored = ShellViewModel(saved)
+        assertEquals(shell.state.value, restored.state.value)
+        restored.close(newer.id)
+        assertTrue(restored.state.value.overlays.isEmpty())
     }
 
     @Test

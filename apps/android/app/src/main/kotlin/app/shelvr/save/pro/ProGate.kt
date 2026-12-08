@@ -12,11 +12,11 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,8 +32,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import app.shelvr.kit.pro.PhotoUploadFailure
 import app.shelvr.kit.pro.PlanAccess
 import app.shelvr.kit.pro.ProGate
@@ -109,18 +107,13 @@ fun PlanGate(pro: ProViewModel, extra: @Composable () -> Unit = {}) {
 }
 
 @Composable
-fun PersonalAccess(close: () -> Unit, content: @Composable () -> Unit) {
-    val pro = activityPro()
+fun PersonalAccess(close: () -> Unit, busy: Boolean = false, pro: ProViewModel = activityPro(), content: @Composable () -> Unit) {
     val access by pro.access.collectAsStateWithLifecycle()
-    if (access.restrictsPersonalAccess) PersonalAccessGate(access, pro, close) else content()
-}
-
-@OptIn(ExperimentalComposeUiApi::class)
-@Composable
-fun PersonalAccessDialog(access: PlanAccess, pro: ProViewModel, close: () -> Unit) {
-    Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        Surface(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) { PersonalAccessGate(access, pro, close) }
-    }
+    var admitted by rememberSaveable { mutableStateOf(false) }
+    val open = !access.restrictsPersonalAccess
+    SideEffect { if (open) admitted = true }
+    val gated = if (admitted || open) access.locked && !busy else true
+    if (gated) PersonalAccessGate(access, pro, close) else content()
 }
 
 @Composable

@@ -36,7 +36,6 @@ import app.shelvr.save.SessionViewModel
 import app.shelvr.save.pro.BillingDestination
 import app.shelvr.save.pro.BillingSheet
 import app.shelvr.save.pro.CancelSurveyDelivery
-import app.shelvr.save.pro.PersonalAccessDialog
 import app.shelvr.save.pro.PhotoSaveScreen
 import app.shelvr.save.pro.ProViewModel
 import app.shelvr.save.pro.TrialReminderObserver
@@ -60,9 +59,7 @@ fun SignedInShell(session: SessionViewModel, shell: ShellViewModel, account: Str
     val arrival by shell.arrival.collectAsStateWithLifecycle()
 
     val keys = remember(state.stack, arrival) {
-        listOf<ShellKey>(ShellKey.Home) + state.stack.mapIndexedNotNull { depth, link ->
-            ShellKey.Screen(arrival, depth, link).takeUnless { ShellState.isOverlay(link) }
-        }
+        listOf<ShellKey>(ShellKey.Home) + state.stack.mapIndexed { depth, link -> ShellKey.Screen(arrival, depth, link) }
     }
     BackHandler(enabled = state.stack.isEmpty() && state.tab != HomeTab.MAP) { shell.back() }
     val pro = activityPro()
@@ -84,21 +81,13 @@ fun SignedInShell(session: SessionViewModel, shell: ShellViewModel, account: Str
             }
         },
     )
-    val below = state.stack.size - state.overlays.size
-    state.overlays.forEachIndexed { depth, link ->
-        key(link, state.overlays.take(depth).count { it == link }) { Overlay(link, pro) { shell.close(below + depth, link) } }
+    state.overlays.forEach { entry ->
+        key(entry.id) {
+            val close = { shell.close(entry.id) }
+            if (entry.link.path.first() == "add") PasteLinkSheet(onDismiss = close) else PhotoSaveScreen(pro, onDone = close)
+        }
     }
-}
-
-@Composable
-private fun Overlay(link: AppLink, pro: ProViewModel, close: () -> Unit) {
-    val access by pro.access.collectAsStateWithLifecycle()
-    when {
-        link.path.first() == "paywall" -> BillingSheet(BillingDestination.PAYWALL, pro, onDismiss = close, onConfirmed = pro::retry)
-        access.restrictsPersonalAccess -> PersonalAccessDialog(access, pro, close)
-        link.path.first() == "add" -> PasteLinkSheet(onDismiss = close)
-        else -> PhotoSaveScreen(pro, onDone = close)
-    }
+    if (state.billing) BillingSheet(BillingDestination.PAYWALL, pro, onDismiss = shell::closeBilling, onConfirmed = pro::retry)
 }
 
 @Composable
