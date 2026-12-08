@@ -181,9 +181,17 @@ if ! has save_row; then
   shot 11-library-empty
   tap reset_fixtures
 fi
-wait_for save_row "" 120
-sleep 3
+wait_for library_all_saves "" 120
+for ((i = 0; i < 40; i++)); do
+  has save_row && break
+  adb shell input swipe 540 1700 540 1000 300
+  sleep 3
+done
+wait_for save_row "" 10
+sleep 2
 shot 12-library-home
+for ((i = 0; i < 4; i++)); do adb shell input swipe 540 900 540 1800 200; done
+wait_for library_search "" 10
 
 log "3. search"
 tap library_search
