@@ -29,10 +29,4 @@ class CityRouteTest {
         assertEquals(CityRoute.Cities(CityRoute.Pick.GO_OUT, date = "2026-12-05"), route("/go-out?date=2026-12-05"))
         assertEquals(CityRoute.GoOut("Lisbon"), route("/go-out?city=Lisbon&date=2026-12-05"))
     }
-
-    @Test
-    fun theCalendarLinkKeepsItsCity() {
-        assertEquals(CityRoute.Calendar(), route("/calendar"))
-        assertEquals(CityRoute.Calendar("Lisbon"), route("/calendar?city=Lisbon"))
-    }
 }

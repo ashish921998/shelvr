@@ -3,6 +3,7 @@ package app.shelvr.save.city
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.content.IntentFilter
 import android.text.format.DateFormat
 import androidx.compose.foundation.background
@@ -72,6 +73,7 @@ import app.shelvr.kit.city.CityCalls
 import app.shelvr.kit.city.CityTrip
 import app.shelvr.kit.city.PlanCalendar
 import app.shelvr.kit.city.PlanDay
+import app.shelvr.kit.city.PlanLink
 import app.shelvr.kit.city.SavedDatePlan
 import app.shelvr.kit.map.MapPlace
 import app.shelvr.kit.map.MapRows
@@ -88,7 +90,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonElement
 
 @Composable
-fun CalendarScreen(city: String?, navigator: CityNavigator, openOther: ((String) -> Unit)?) {
+fun CalendarScreen(city: String?, open: (String) -> Unit, actions: @Composable () -> Unit) {
     val backend = rememberCityBackend()
     val scope = rememberCoroutineScope()
     val locale = LocalConfiguration.current.locales[0]
@@ -108,7 +110,7 @@ fun CalendarScreen(city: String?, navigator: CityNavigator, openOther: ((String)
     val agenda = PlanCalendar.agenda(day, trips.value.orEmpty(), plans.value.orEmpty())
     val move = { days: Long -> dayKey = day.adding(days).key }
 
-    CityScaffold(stringResource(R.string.navigation_calendar), navigator.back) { padding ->
+    CityScaffold(stringResource(R.string.navigation_calendar), onBack = null, actions = actions) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp).testTag("calendar"),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -129,15 +131,15 @@ fun CalendarScreen(city: String?, navigator: CityNavigator, openOther: ((String)
                     if (day >= today) {
                         CalendarRow(stringResource(R.string.homePlaces_planDate), null, Icons.Filled.Favorite, true, Modifier.testTag("calendar_plan_date")) {
                             if (city.isNullOrEmpty()) {
-                                navigator.open(CityRoute.Cities(CityRoute.Pick.GO_OUT, date = day.key))
+                                open("/go-out?date=${day.key}")
                             } else {
                                 Analytics.capture("city_plan_started", mapOf("kind" to "date", "from" to "direct"))
-                                navigator.open(CityRoute.DatePlan(city, date = day.key))
+                                open("/date-plan?city=${PlanLink.encode(city)}&date=${day.key}")
                             }
                         }
                     }
-                    agenda.trips.forEach { tripDay -> TripDayRows(tripDay) { navigator.open(CityRoute.Trip(tripDay.trip.id)) } }
-                    agenda.plans.forEach { plan -> PlanRows(plan, { navigator.open(CityRoute.City(plan.city)) }) { removing = plan.id } }
+                    agenda.trips.forEach { tripDay -> TripDayRows(tripDay) { open("/trip-plan/${Uri.encode(tripDay.trip.id)}") } }
+                    agenda.plans.forEach { plan -> PlanRows(plan, { open("/city/${Uri.encode(plan.city)}") }) { removing = plan.id } }
                     when {
                         trips is Loaded.Failed || plans is Loaded.Failed -> Retry { attempt++ }
                         agenda.isEmpty -> {
@@ -151,7 +153,7 @@ fun CalendarScreen(city: String?, navigator: CityNavigator, openOther: ((String)
                             val marks = visits.value
                             when {
                                 saved is Loaded.Failed || visits is Loaded.Failed -> Retry { attempt++ }
-                                places != null && marks != null -> Suggestions(places, marks, city, openOther)
+                                places != null && marks != null -> Suggestions(places, marks, city, open)
                             }
                         }
                     }
@@ -302,12 +304,12 @@ private fun PlanRows(plan: SavedDatePlan, open: () -> Unit, delete: () -> Unit) 
 }
 
 @Composable
-private fun Suggestions(saved: List<MapPlace>, visits: List<MapVisit>, city: String?, openOther: ((String) -> Unit)?) {
+private fun Suggestions(saved: List<MapPlace>, visits: List<MapVisit>, city: String?, open: (String) -> Unit) {
     val picks = remember(saved, visits, city) { MapPlace.suggestions(saved, visits, city) }
     if (picks.isEmpty()) {
-        if (saved.isEmpty() && openOther != null) {
+        if (saved.isEmpty()) {
             CalendarRow(stringResource(R.string.addSheet_title), null, Icons.Filled.Add, true, Modifier.testTag("calendar_add_spots")) {
-                openOther("/add-spots")
+                open("/add-spots")
             }
         }
         return
@@ -322,7 +324,7 @@ private fun Suggestions(saved: List<MapPlace>, visits: List<MapVisit>, city: Str
     picks.forEach { place ->
         val itemId = (place.source as? MapPlace.Source.Saved)?.itemId ?: return@forEach
         val subtitle = stringResource(if (place.id in visited) R.string.passport_wentNoDate else R.string.passport_wantToGo)
-        CalendarRow(place.name, subtitle, Icons.Filled.Place, true, Modifier.testTag("calendar_suggestion"), onClick = openOther?.let { open -> { open("/item/$itemId") } })
+        CalendarRow(place.name, subtitle, Icons.Filled.Place, true, Modifier.testTag("calendar_suggestion"), onClick = { open("/item/$itemId") })
     }
 }
 

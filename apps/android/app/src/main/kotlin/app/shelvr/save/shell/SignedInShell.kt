@@ -3,6 +3,8 @@ package app.shelvr.save.shell
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -99,6 +101,7 @@ private fun Home(state: ShellState, shell: ShellViewModel, account: String, pro:
         bottomBar = {
             HomeBar(
                 tab = state.tab,
+                calendar = { shell.select(HomeTab.CALENDAR) },
                 toggle = { shell.select(if (state.tab == HomeTab.MAP) HomeTab.LIBRARY else HomeTab.MAP) },
                 add = { shell.open("/add-spots") },
                 goOut = { shell.goOut(mapCity) },
@@ -109,8 +112,9 @@ private fun Home(state: ShellState, shell: ShellViewModel, account: String, pro:
         Crossfade(targetState = state.tab, label = "tab") { tab ->
             tabs.SaveableStateProvider(tab.name) {
                 when (tab) {
-                    HomeTab.MAP -> MapTab(account, padding, onCityInView = { mapCity = it }, open = shell::open) { shell.open(calendarLink(mapCity)) }
-                    HomeTab.LIBRARY -> LibraryTab(padding, open = shell::open, pro = pro, home = state.stack.isEmpty()) { shell.open(calendarLink(mapCity)) }
+                    HomeTab.MAP -> MapTab(account, padding, onCityInView = { mapCity = it }, open = shell::open)
+                    HomeTab.LIBRARY -> LibraryTab(padding, open = shell::open, pro = pro, home = state.stack.isEmpty())
+                    HomeTab.CALENDAR -> CalendarTab(padding, mapCity, open = shell::open)
                 }
             }
         }
@@ -118,10 +122,17 @@ private fun Home(state: ShellState, shell: ShellViewModel, account: String, pro:
 }
 
 @Composable
-private fun HomeBar(tab: HomeTab, toggle: () -> Unit, add: () -> Unit, goOut: () -> Unit) {
+private fun HomeBar(tab: HomeTab, calendar: () -> Unit, toggle: () -> Unit, add: () -> Unit, goOut: () -> Unit) {
     val other = if (tab == HomeTab.MAP) HomeTab.LIBRARY else HomeTab.MAP
     val otherLabel = stringResource(if (other == HomeTab.MAP) R.string.navigation_map else R.string.navigation_library)
     NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+        NavigationBarItem(
+            selected = tab == HomeTab.CALENDAR,
+            onClick = calendar,
+            icon = { Icon(Icons.Filled.DateRange, contentDescription = null) },
+            label = { Text(stringResource(R.string.navigation_calendar)) },
+            modifier = Modifier.testTag("tab_calendar"),
+        )
         NavigationBarItem(
             selected = false,
             onClick = toggle,

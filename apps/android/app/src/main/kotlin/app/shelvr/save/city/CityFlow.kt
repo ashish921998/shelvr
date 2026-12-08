@@ -69,7 +69,6 @@ fun CityFlow(start: CityRoute, onExit: () -> Unit, openOther: ((String) -> Unit)
 private fun CityDestination(route: CityRoute, navigator: CityNavigator, openOther: ((String) -> Unit)?) {
     when (route) {
         is CityRoute.Cities -> CitiesScreen(navigator, route.pick, route.listId, route.date)
-        is CityRoute.Calendar -> CalendarScreen(route.city, navigator, openOther)
         is CityRoute.City -> CityScreen(route.name, navigator, openOther)
         is CityRoute.Card -> CityCardScreen(route.city, navigator)
         is CityRoute.GoOut -> GoOutScreen(route.city, route.listId, route.from, navigator)

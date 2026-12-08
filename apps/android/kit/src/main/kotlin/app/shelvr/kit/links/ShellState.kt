@@ -1,6 +1,6 @@
 package app.shelvr.kit.links
 
-enum class HomeTab { MAP, LIBRARY }
+enum class HomeTab { MAP, LIBRARY, CALENDAR }
 
 data class OverlayEntry(val id: Int, val link: AppLink)
 
@@ -14,6 +14,7 @@ data class ShellState(
     fun navigate(link: AppLink): ShellState = when (link.path) {
         listOf("map"), listOf("share"), listOf("plan-gate") -> showing(HomeTab.MAP)
         listOf("home") -> showing(HomeTab.LIBRARY)
+        listOf("calendar") -> showing(HomeTab.CALENDAR)
         listOf("add") -> if (overlay == link) this else showing(HomeTab.LIBRARY).open(link)
         listOf("paywall"), listOf("photo") -> open(link)
         listOf("sign-in") -> this

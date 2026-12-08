@@ -29,6 +29,10 @@ class ShellStateTest {
         for (input in listOf("/home", "/(home)", "/digest/d1?from=push", "/space/abc", "/plan/abc?city=Lisbon")) {
             assertEquals(input, ShellState(HomeTab.LIBRARY), ShellState().navigate(link(input)))
         }
+        for (input in listOf("/calendar", "/calendar?city=Lisbon")) {
+            assertEquals(input, ShellState(HomeTab.CALENDAR), deep.navigate(link(input)))
+        }
+        assertEquals(ShellState(HomeTab.MAP), ShellState(HomeTab.CALENDAR).back())
     }
 
     @Test

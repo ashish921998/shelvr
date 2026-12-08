@@ -12,8 +12,6 @@ sealed interface CityRoute {
 
     @Serializable data class Cities(val pick: Pick = Pick.CITY, val listId: String? = null, val date: String? = null) : CityRoute
 
-    @Serializable data class Calendar(val city: String? = null) : CityRoute
-
     @Serializable data class City(val name: String) : CityRoute
 
     @Serializable data class Card(val city: String) : CityRoute
@@ -39,7 +37,6 @@ sealed interface CityRoute {
                 "city" -> link.path.getOrNull(1)?.let(::City)
                 "cities" -> Cities()
                 "city-card" -> city.takeIf { it.isNotEmpty() }?.let(::Card)
-                "calendar" -> Calendar(city.takeIf { it.isNotEmpty() })
                 "go-out" -> if (city.isEmpty()) Cities(Pick.GO_OUT, listId, date) else GoOut(city, listId)
                 "date-plan" -> if (city.isEmpty()) Cities(Pick.GO_OUT, listId, date) else DatePlan(city, listId, date)
                 "new-trip" -> when {
