@@ -33,6 +33,9 @@ data class ShellState(
         else -> this
     }
 
+    fun leave(depth: Int, link: AppLink): ShellState =
+        if (stack.size == depth + 1 && stack.last() == link) copy(stack = stack.dropLast(1)) else this
+
     fun close(id: Int): ShellState = if (overlays.any { it.id == id }) copy(overlays = overlays.filterNot { it.id == id }) else this
 
     fun closeBilling(): ShellState = copy(billing = false)

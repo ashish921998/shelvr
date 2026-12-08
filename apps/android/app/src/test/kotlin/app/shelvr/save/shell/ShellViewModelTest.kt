@@ -84,6 +84,22 @@ class ShellViewModelTest {
     }
 
     @Test
+    fun aScreenFromAnEarlierArrivalCannotLeaveTheNewOne() {
+        val saved = SavedStateHandle()
+        val shell = ShellViewModel(saved)
+        shell.open("/item/a")
+        shell.open("/photo")
+        val arrival = shell.arrival.value
+        shell.leave(arrival, 0, AppLink.parse("/item/a")!!)
+        assertTrue(shell.state.value.stack.isEmpty())
+        assertEquals(AppLink.parse("/photo"), shell.state.value.overlay)
+        shell.open("/item/a")
+        shell.leave(arrival - 1, 0, AppLink.parse("/item/a")!!)
+        assertEquals(listOf(AppLink.parse("/item/a")), shell.state.value.stack)
+        assertEquals(shell.state.value, ShellViewModel(saved).state.value)
+    }
+
+    @Test
     fun aPushSentToThisSessionOpens() {
         val shell = ShellViewModel(SavedStateHandle())
         shell.receivePush(paris, "alice") { "alice".takeIf { _ -> it == "alice" } }
