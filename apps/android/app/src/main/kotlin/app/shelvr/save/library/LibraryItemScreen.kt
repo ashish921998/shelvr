@@ -11,6 +11,7 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -61,6 +62,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -68,6 +70,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -143,10 +146,14 @@ fun LibraryItemScreen(
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val ready = save?.status == "ready"
+    var openSent by remember(id) { mutableStateOf(false) }
     LaunchedEffect(id, ready) {
         if (!ready) return@LaunchedEffect
         lifecycle.withResumed {}
-        save?.let { opened -> ItemAnalytics.properties(opened)?.let { Analytics.capture("item_opened", it + ("source" to ItemAnalytics.source(from))) } }
+        if (!openSent) {
+            save?.let { opened -> ItemAnalytics.properties(opened)?.let { Analytics.capture("item_opened", it + ("source" to ItemAnalytics.source(from))) } }
+            openSent = true
+        }
         try {
             repository.markOpened(id)
         } catch (error: CancellationException) {
@@ -456,25 +463,27 @@ private fun PinsMap(pins: List<EditablePlace>) {
     if (LocalInspectionMode.current) return
     val points = pins.mapNotNull { pin -> pin.lat?.let { lat -> pin.lng?.let { LatLng(lat, it) } } }.distinct()
     val camera = rememberCameraPositionState { position = CameraPosition.fromLatLngZoom(points.first(), 12f) }
-    var loaded by remember { mutableStateOf(false) }
-    LaunchedEffect(points, loaded) {
-        if (!loaded) return@LaunchedEffect
+    var size by remember { mutableStateOf(IntSize.Zero) }
+    LaunchedEffect(points, size) {
+        if (size == IntSize.Zero) return@LaunchedEffect
         if (points.size == 1) {
             camera.move(CameraUpdateFactory.newLatLngZoom(points[0], 14f))
         } else {
-            camera.move(CameraUpdateFactory.newLatLngBounds(LatLngBounds.builder().apply { points.forEach { include(it) } }.build(), 96))
+            val bounds = LatLngBounds.builder().apply { points.forEach { include(it) } }.build()
+            camera.move(CameraUpdateFactory.newLatLngBounds(bounds, size.width, size.height, 96))
         }
     }
-    GoogleMap(
-        modifier = Modifier.fillMaxWidth().height(220.dp).clip(RoundedCornerShape(24.dp)).testTag("item_map"),
-        cameraPositionState = camera,
-        uiSettings = MapUiSettings(zoomControlsEnabled = false, mapToolbarEnabled = false),
-        onMapLoaded = { loaded = true },
-    ) {
-        pins.forEach { pin ->
-            val lat = pin.lat ?: return@forEach
-            val lng = pin.lng ?: return@forEach
-            Marker(state = remember(lat, lng) { MarkerState(LatLng(lat, lng)) }, title = pin.name)
+    Box(Modifier.fillMaxWidth().height(220.dp).clip(RoundedCornerShape(24.dp)).onSizeChanged { size = it }.testTag("item_map")) {
+        GoogleMap(
+            modifier = Modifier.fillMaxSize(),
+            cameraPositionState = camera,
+            uiSettings = MapUiSettings(zoomControlsEnabled = false, mapToolbarEnabled = false),
+        ) {
+            pins.forEach { pin ->
+                val lat = pin.lat ?: return@forEach
+                val lng = pin.lng ?: return@forEach
+                Marker(state = remember(lat, lng) { MarkerState(LatLng(lat, lng)) }, title = pin.name)
+            }
         }
     }
 }
