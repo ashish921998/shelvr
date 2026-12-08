@@ -104,7 +104,7 @@ object Target {
     private fun scrolled(scroll: () -> Boolean) = runCatching(scroll).getOrDefault(false)
 
     private fun libraryList(device: UiDevice) = device.findObject(LIBRARY)?.findObject(By.scrollable(true))
-        ?.apply { setGestureMarginPercentage(0.1f, 0.3f, 0.1f, 0.1f) }
+        ?.apply { setGestureMarginPercentage(0.3f) }
 
     private fun tap(device: UiDevice, selector: BySelector) {
         dismissDialogs(device)
