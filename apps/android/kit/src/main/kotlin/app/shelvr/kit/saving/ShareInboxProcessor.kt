@@ -1,5 +1,8 @@
 package app.shelvr.kit.saving
 
+import app.shelvr.kit.pro.PhotoUploadFailure
+import app.shelvr.kit.pro.SaveFailure
+import java.io.File
 import kotlinx.coroutines.CancellationException
 
 interface ShareSaver {
@@ -7,6 +10,7 @@ interface ShareSaver {
 
     suspend fun saveLink(url: String, operationId: String, source: SaveSource, checkpoint: () -> Unit): String
     suspend fun saveNote(text: String, operationId: String, source: SaveSource, checkpoint: () -> Unit)
+    suspend fun saveImage(file: File, operationId: String, source: SaveSource, checkpoint: () -> Unit): String
 }
 
 class ShareInboxProcessor(private val inbox: ShareInbox, private val saver: ShareSaver) {
@@ -16,7 +20,7 @@ class ShareInboxProcessor(private val inbox: ShareInbox, private val saver: Shar
 
     sealed interface Event {
         data class Started(val attempt: Attempt) : Event
-        data class Failed(val attempt: Attempt, val stage: String) : Event
+        data class Failed(val attempt: Attempt, val stage: String, val imageReason: String = SaveFailure.OTHER.imageReason) : Event
         data class Saved(val count: Int) : Event
     }
 
@@ -49,7 +53,7 @@ class ShareInboxProcessor(private val inbox: ShareInbox, private val saver: Shar
                 throw error
             } catch (error: Exception) {
                 checkpoint()
-                observe(Event.Failed(attempt, SaveRefused.stage(error)))
+                observe(failed(attempt, payload.kind, error))
                 failed = true
                 throw error
             }
@@ -61,6 +65,15 @@ class ShareInboxProcessor(private val inbox: ShareInbox, private val saver: Shar
         if (refusal.error is ShareInboxException.LongNoteNeedsRecovery) {
             return Failure(refusal.share, "share.longNoteRecovery", canRecoverNote = true, listed = refusal.listed)
         }
+        if (refusal.share.delivery.getOrNull()?.kind == InboxPayload.Kind.IMAGE) {
+            val failure = imageFailure(refusal.error)
+            return Failure(
+                share = refusal.share,
+                copyKey = if (failure == SaveFailure.OTHER) "share.retryHelp" else failure.photoMessage,
+                requiresPro = failure == SaveFailure.PRO_REQUIRED,
+                listed = refusal.listed,
+            )
+        }
         val requiresPro = SaveRefused.stage(refusal.error) == SaveRefused.PRO_REQUIRED
         return Failure(
             share = refusal.share,
@@ -70,6 +83,12 @@ class ShareInboxProcessor(private val inbox: ShareInbox, private val saver: Shar
         )
     }
 
+    private fun failed(attempt: Attempt, kind: InboxPayload.Kind, error: Throwable): Event.Failed {
+        if (kind != InboxPayload.Kind.IMAGE) return Event.Failed(attempt, SaveRefused.stage(error))
+        val failure = imageFailure(error)
+        return Event.Failed(attempt, failure.stage, failure.imageReason)
+    }
+
     private suspend fun send(payload: InboxPayload, checkpoint: () -> Unit) {
         when (payload.kind) {
             InboxPayload.Kind.LINK -> saver.saveLink(payload.value, payload.operationId, SaveSource.SHARE_EXTENSION, checkpoint)
@@ -77,10 +96,14 @@ class ShareInboxProcessor(private val inbox: ShareInbox, private val saver: Shar
                 if (!fitsLibrary(payload.value)) throw ShareInboxException.LongNoteNeedsRecovery()
                 saver.saveNote(payload.value, payload.operationId, SaveSource.SHARE_EXTENSION, checkpoint)
             }
+            InboxPayload.Kind.IMAGE -> saver.saveImage(File(payload.value), payload.operationId, SaveSource.SHARE_EXTENSION, checkpoint)
         }
     }
 
     companion object {
         fun fitsLibrary(text: String): Boolean = text.length <= 100_000
+
+        fun imageFailure(error: Throwable): SaveFailure = (error as? PhotoUploadFailure)?.failure
+            ?: if (SaveRefused.stage(error) == SaveRefused.PRO_REQUIRED) SaveFailure.PRO_REQUIRED else SaveFailure.OTHER
     }
 }

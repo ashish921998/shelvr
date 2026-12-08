@@ -263,4 +263,47 @@ wait_saved_once "$BASE/pasted"
 [[ $(saved_count "$BASE/lost-response") == 1 ]] || fail "$BASE/lost-response saved $(saved_count "$BASE/lost-response") times"
 shot 11-pasted-link
 
+log "7. share an image from another app"
+IMAGE=shelvr-share-check-$RUN.png
+python3 - "$OUT/share-image.png" <<'PY'
+import struct, sys, zlib
+width = height = 64
+rows = b"".join(b"\x00" + b"".join(bytes((x * 4, y * 4, 160)) for x in range(width)) for y in range(height))
+def chunk(kind, data):
+    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+png += chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b"")
+open(sys.argv[1], "wb").write(png)
+PY
+adb push "$OUT/share-image.png" "/sdcard/Pictures/$IMAGE" >/dev/null
+adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/Pictures/$IMAGE" >/dev/null || true
+image_uri=
+for ((i = 0; i < 30; i += 2)); do
+  id=$(adb shell "content query --uri content://media/external/images/media --projection _id --where \"_display_name='$IMAGE'\"" | tr -d '\r' | sed -n 's/.*_id=\([0-9]*\).*/\1/p' | head -1 || true)
+  [[ -n $id ]] && { image_uri=content://media/external/images/media/$id; break; }
+  sleep 2
+done
+[[ -n $image_uri ]] || fail "MediaStore never listed $IMAGE"
+log "sharing $image_uri"
+adb shell am start -W -a android.intent.action.SEND -t image/png -d "$image_uri" --grant-read-uri-permission \
+  --eu android.intent.extra.STREAM "$image_uri" -n "$PKG/$SHARE" >/dev/null
+image_failed=
+for ((i = 0; i < 60; i += 2)); do
+  dismiss_system_dialog
+  [[ -n $(nodes share_failure text) ]] && { image_failed=1; break; }
+  sleep 2
+done
+if [[ -n $image_failed ]]; then
+  [[ -n $(nodes share_see_plans text) ]] || fail "the image share failed for a reason other than the free plan"
+  log "the free plan asks for Pro before saving the shared image"
+  shot 12-image-needs-pro
+  tap share_delete
+  wait_inbox_empty
+else
+  wait_inbox_empty
+  log "the shared image saved"
+  shot 12-image-saved
+fi
+adb shell rm -f "/sdcard/Pictures/$IMAGE" >/dev/null 2>&1 || true
+
 log "all share checks passed"

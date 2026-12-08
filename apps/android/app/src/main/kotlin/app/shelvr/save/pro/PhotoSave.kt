@@ -159,7 +159,7 @@ fun SaveFailure.photoMessage(): Int = when (this) {
     SaveFailure.OTHER -> R.string.errors_savePhoto
 }
 
-private const val MAX_PHOTO_INPUT_BYTES = 32 * 1024 * 1024
+internal const val MAX_PHOTO_INPUT_BYTES = 32 * 1024 * 1024
 
 private fun readPhoto(context: Context, uri: Uri): ByteArray =
     context.contentResolver.openInputStream(uri)?.use { input ->

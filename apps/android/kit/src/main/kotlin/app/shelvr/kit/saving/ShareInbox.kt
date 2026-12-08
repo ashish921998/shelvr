@@ -23,7 +23,10 @@ class PendingShare internal constructor(
     private val inbox: ShareInbox,
     private val owner: String,
 ) {
-    val delivery: Result<InboxPayload> = runCatching { ShareInbox.read(manifest) }
+    val delivery: Result<InboxPayload> = runCatching {
+        val payload = ShareInbox.read(manifest)
+        if (payload.kind == InboxPayload.Kind.IMAGE) payload.copy(value = File(manifest.parentFile, payload.value).path) else payload
+    }
 
     fun discard() = removeManifest()
 
@@ -41,6 +44,7 @@ class PendingShare internal constructor(
     internal fun removeManifest() {
         inbox.checkOwner(owner, manifest.parentFile)
         if (!manifest.delete() && manifest.exists()) throw IOException("could not remove share")
+        delivery.getOrNull()?.takeIf { it.kind == InboxPayload.Kind.IMAGE }?.let { File(it.value).delete() }
     }
 }
 
@@ -84,6 +88,11 @@ class ShareInbox(val directory: File, private val now: () -> Long = System::curr
         folder
     }
 
+    fun newImage(stage: File): Pair<File, InboxPayload> {
+        val name = UUID.randomUUID().toString()
+        return File(stage, name) to InboxPayload(InboxPayload.Kind.IMAGE, name)
+    }
+
     fun publish(payloads: List<InboxPayload>, stage: File) {
         if (payloads.isEmpty()) throw ShareInboxException.NothingToSave()
         val owner = ownerOf(stage)
@@ -97,13 +106,10 @@ class ShareInbox(val directory: File, private val now: () -> Long = System::curr
         }
     }
 
-    fun queue(payloads: List<InboxPayload>, owner: String?) = queue(payloads, owner) {}
-
-    internal fun queue(payloads: List<InboxPayload>, owner: String?, staged: () -> Unit) {
+    fun queue(payloads: List<InboxPayload>, owner: String?, attach: (File) -> List<InboxPayload> = { emptyList() }) {
         val stage = stage(owner)
         try {
-            staged()
-            publish(payloads, stage)
+            publish(payloads + attach(stage), stage)
         } catch (error: Exception) {
             stage.deleteRecursively()
             throw error
@@ -227,6 +233,8 @@ class ShareInbox(val directory: File, private val now: () -> Long = System::curr
 
         private val json = Json { ignoreUnknownKeys = true }
 
+        private fun isUuid(value: String): Boolean = runCatching { UUID.fromString(value).toString() == value }.getOrDefault(false)
+
         internal fun write(payload: InboxPayload, file: File) {
             file.writeText(json.encodeToString(InboxPayload.serializer(), payload))
         }
@@ -240,6 +248,7 @@ class ShareInbox(val directory: File, private val now: () -> Long = System::curr
                 throw ShareInboxException.CorruptManifest()
             }
             if (payload.operationId.isBlank()) throw ShareInboxException.CorruptManifest()
+            if (payload.kind == InboxPayload.Kind.IMAGE && !isUuid(payload.value)) throw ShareInboxException.CorruptManifest()
             return payload
         }
     }

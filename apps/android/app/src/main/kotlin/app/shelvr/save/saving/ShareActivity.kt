@@ -11,9 +11,19 @@ import app.shelvr.save.MainActivity
 class ShareActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) ShareInboxStore.receive(this, incomingShare(intent))
+        if (savedInstanceState != null) return openApp()
+        ShareInboxStore.receive(this, incomingShare(intent), streams(intent), intent.type) { if (!isDestroyed) openApp() }
+    }
+
+    private fun openApp() {
         startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         finish()
+    }
+
+    private fun streams(intent: Intent): List<Uri> = if (intent.action == Intent.ACTION_SEND_MULTIPLE) {
+        IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
+    } else {
+        listOfNotNull(IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java))
     }
 
     private fun incomingShare(intent: Intent): IncomingShare {
@@ -30,11 +40,6 @@ class ShareActivity : Activity() {
                 }
             }
         }
-        val streams = if (intent.action == Intent.ACTION_SEND_MULTIPLE) {
-            IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)?.size ?: 0
-        } else {
-            if (IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java) != null) 1 else 0
-        }
-        return IncomingShare(intent.action, texts, streams, intent.clipData?.itemCount ?: 0)
+        return IncomingShare(intent.action, texts, streams(intent).size, intent.clipData?.itemCount ?: 0)
     }
 }

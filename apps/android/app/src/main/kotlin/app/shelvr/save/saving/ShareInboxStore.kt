@@ -1,12 +1,16 @@
 package app.shelvr.save.saving
 
+import android.content.ContentResolver
 import android.content.Context
+import android.net.Uri
 import android.widget.Toast
 import app.shelvr.kit.saving.IncomingShare
 import app.shelvr.kit.saving.ShareInbox
 import app.shelvr.save.BuildConfig
 import app.shelvr.save.R
+import app.shelvr.save.pro.MAX_PHOTO_INPUT_BYTES
 import java.io.File
+import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -33,20 +37,48 @@ object ShareInboxStore {
         wakes.tryEmit(Unit)
     }
 
-    fun receive(context: Context, share: IncomingShare) {
-        if (!share.isShare || !share.withinBounds) return
+    fun receive(context: Context, share: IncomingShare, streams: List<Uri>, type: String?, done: () -> Unit) {
+        if (!share.isShare || !share.withinBounds) return done()
         val app = context.applicationContext
         work.launch {
-            val refusal = runCatching { queue(app, share) }.getOrElse { R.string.share_notQueued to Toast.LENGTH_LONG } ?: return@launch
-            withContext(Dispatchers.Main) { Toast.makeText(app, refusal.first, refusal.second).show() }
+            val refusal = runCatching { queue(app, share, images(app, streams, type)) }.getOrElse { R.string.share_notQueued to Toast.LENGTH_LONG }
+            withContext(Dispatchers.Main) {
+                refusal?.let { Toast.makeText(app, it.first, it.second).show() }
+                done()
+            }
         }
     }
 
-    private fun queue(context: Context, share: IncomingShare): Pair<Int, Int>? {
+    private fun images(context: Context, streams: List<Uri>, type: String?): List<Uri> = streams.filter { uri ->
+        uri.scheme == ContentResolver.SCHEME_CONTENT && uri.authority?.startsWith(context.packageName) != true &&
+            (runCatching { context.contentResolver.getType(uri) }.getOrNull() ?: type)?.startsWith("image/") == true
+    }
+
+    private fun copy(context: Context, uri: Uri, file: File) {
+        val input = context.contentResolver.openInputStream(uri) ?: throw IOException("image unavailable")
+        input.use { source ->
+            file.outputStream().use { target ->
+                val buffer = ByteArray(64 * 1024)
+                var total = 0L
+                while (total <= MAX_PHOTO_INPUT_BYTES) {
+                    val read = source.read(buffer)
+                    if (read < 0) break
+                    target.write(buffer, 0, read)
+                    total += read
+                }
+            }
+        }
+    }
+
+    private fun queue(context: Context, share: IncomingShare, images: List<Uri>): Pair<Int, Int>? {
         val payloads = share.payloads()
-        if (payloads.isEmpty()) return R.string.share_empty to Toast.LENGTH_SHORT
+        if (payloads.isEmpty() && images.isEmpty()) return R.string.share_empty to Toast.LENGTH_SHORT
         val inbox = inbox(context)
-        val published = runCatching { inbox.queue(payloads, inbox.activeOwner) }
+        val published = runCatching {
+            inbox.queue(payloads, inbox.activeOwner) { stage ->
+                images.map { uri -> inbox.newImage(stage).also { (file, _) -> copy(context, uri, file) }.second }
+            }
+        }
         if (published.isFailure) return R.string.share_notQueued to Toast.LENGTH_LONG
         wake()
         return null

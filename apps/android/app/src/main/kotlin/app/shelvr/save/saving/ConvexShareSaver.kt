@@ -1,11 +1,20 @@
 package app.shelvr.save.saving
 
+import app.shelvr.kit.pro.PhotoSave
+import app.shelvr.kit.pro.PhotoUploadFailure
+import app.shelvr.kit.pro.SaveFailure
 import app.shelvr.kit.saving.SaveRefused
 import app.shelvr.kit.saving.SaveSource
 import app.shelvr.kit.saving.ShareSaver
 import dev.convex.android.ConvexClientWithAuth
 import dev.convex.android.ConvexError
+import app.shelvr.save.pro.ConvexPhotoSaveBackend
+import app.shelvr.save.pro.MAX_PHOTO_INPUT_BYTES
+import app.shelvr.save.pro.PhotoNormalizer
+import java.io.File
 import java.io.IOException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class ConvexShareSaver(
     private val client: ConvexClientWithAuth<String>,
@@ -24,6 +33,17 @@ class ConvexShareSaver(
     override suspend fun saveNote(text: String, operationId: String, source: SaveSource, checkpoint: () -> Unit) {
         checkpoint()
         refusing { client.mutation<String>("items:createNoteItem", arguments("text" to text, operationId, source)) }
+    }
+
+    override suspend fun saveImage(file: File, operationId: String, source: SaveSource, checkpoint: () -> Unit): String {
+        checkpoint()
+        if (file.length() > MAX_PHOTO_INPUT_BYTES) throw PhotoUploadFailure(SaveFailure.PHOTO_TOO_LARGE)
+        val photo = withContext(Dispatchers.Default) { PhotoNormalizer.normalize(file.readBytes()) }
+        return try {
+            PhotoSave.save(photo, ConvexPhotoSaveBackend(client), operationId, saveSource = source.wire, checkpoint = checkpoint)
+        } catch (error: ConvexError) {
+            throw PhotoUploadFailure(SaveFailure.fromConvexErrorData(error.data))
+        }
     }
 
     private fun arguments(content: Pair<String, String>, operationId: String, source: SaveSource): Map<String, String> =

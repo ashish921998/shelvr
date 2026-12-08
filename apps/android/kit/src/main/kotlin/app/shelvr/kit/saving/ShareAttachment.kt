@@ -16,6 +16,7 @@ data class InboxPayload(
     enum class Kind(val wire: String) {
         @SerialName("link") LINK("link"),
         @SerialName("note") NOTE("note"),
+        @SerialName("image") IMAGE("image"),
     }
 }
 
@@ -52,6 +53,7 @@ sealed interface ShareAttachment {
                 when (it.kind) {
                     InboxPayload.Kind.LINK -> links.add(it.value)
                     InboxPayload.Kind.NOTE -> !containsLink
+                    InboxPayload.Kind.IMAGE -> true
                 }
             }
         }

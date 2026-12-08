@@ -80,7 +80,7 @@ class ShareInboxTest {
 
     @Test fun aShareBoundToOneAccountIsNotQueuedForTheNextAccount() {
         assertThrows<ShareInboxException.OwnerChanged> {
-            inbox.queue(listOf(link("https://example.com")), "first") { inbox.activate("next") }
+            inbox.queue(listOf(link("https://example.com")), "first") { inbox.activate("next"); emptyList() }
         }
         assertTrue(inbox.batches().isEmpty())
         assertTrue(root.walk().none { it.name.endsWith(".staging") })
@@ -203,6 +203,56 @@ class ShareInboxTest {
         val sent = mutableListOf<String>()
         assertNull(restarted.drain("first", send = { sent += it.operationId }))
         assertEquals(listOf(share.operationId), sent)
+    }
+
+    @Test fun aQueuedImageIsDeliveredFromItsBatchAndRemovedWithItsManifest() = runTest {
+        inbox.queue(emptyList(), "first") { stage ->
+            val (file, payload) = inbox.newImage(stage)
+            file.writeBytes(byteArrayOf(1, 2, 3))
+            listOf(payload)
+        }
+        val batch = inbox.batches().single()
+        val sent = mutableListOf<ByteArray>()
+        assertNull(inbox.drain("first", send = {
+            assertEquals(InboxPayload.Kind.IMAGE, it.kind)
+            assertEquals(batch, File(it.value).parentFile)
+            sent += File(it.value).readBytes()
+        }))
+        assertEquals(listOf(listOf<Byte>(1, 2, 3)), sent.map { it.toList() })
+        assertTrue(inbox.batches().isEmpty())
+    }
+
+    @Test fun aFailedImageKeepsItsFileUntilItIsDiscarded() = runTest {
+        inbox.queue(emptyList(), "first") { stage ->
+            val (file, payload) = inbox.newImage(stage)
+            file.writeBytes(byteArrayOf(7))
+            listOf(payload)
+        }
+        val failure = requireValue(inbox.drain("first", send = { throw IOException("offline") }))
+        val image = File(failure.share.delivery.getOrThrow().value)
+        assertTrue(image.isFile)
+        failure.share.discard()
+        assertFalse(image.exists())
+    }
+
+    @Test fun anImageManifestMustNameAUuidInsideItsBatch() {
+        val file = File(root, "image.json")
+        ShareInbox.write(InboxPayload(InboxPayload.Kind.IMAGE, "../../owner"), file)
+        assertThrows<ShareInboxException.CorruptManifest> { ShareInbox.read(file) }
+        val name = java.util.UUID.randomUUID().toString()
+        ShareInbox.write(InboxPayload(InboxPayload.Kind.IMAGE, name), file)
+        assertEquals(name, ShareInbox.read(file).value)
+    }
+
+    @Test fun aStageIsRemovedWhenCopyingAnImageFails() {
+        assertThrows<IOException> {
+            inbox.queue(emptyList(), "first") { stage ->
+                inbox.newImage(stage).first.writeBytes(byteArrayOf(1))
+                throw IOException("the shared file went away")
+            }
+        }
+        assertTrue(inbox.directory.listFiles { file -> file.name.endsWith(".staging") }.orEmpty().isEmpty())
+        assertTrue(inbox.batches().isEmpty())
     }
 
     @Test fun manifestsKeepUnicodeAndLineBreaks() {
