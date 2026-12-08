@@ -219,8 +219,8 @@ private fun OnboardingForm(
                 busy = true
                 scope.launch {
                     if (!skip && NotificationPermission.undecided(context)) {
-                        NotificationPermission.markAsked(context)
                         notificationRequest()
+                        NotificationPermission.markAsked(context)
                     } else {
                         val granted = !skip && NotificationPermission.granted(context)
                         Analytics.capture("onboarding_notifications", mapOf("action" to if (skip) "skip" else "allow", "granted" to granted))

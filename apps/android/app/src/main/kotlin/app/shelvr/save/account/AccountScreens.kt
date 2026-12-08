@@ -334,10 +334,10 @@ private fun ReminderToggles(pro: ProViewModel, access: NotificationAccess, reche
         pendingWeekly = weekly
         pendingUser = owner.userId
         pendingSession = owner.session
+        request()
         scope.launch {
             NotificationPermission.markAsked(context)
             recheck()
-            request()
         }
     }
 
