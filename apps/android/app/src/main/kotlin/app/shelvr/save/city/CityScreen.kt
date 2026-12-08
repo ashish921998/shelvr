@@ -131,6 +131,16 @@ fun CityScreen(city: String, navigator: CityNavigator, openOther: ((String) -> U
 }
 
 @Composable
+private fun CityCoverImage(cover: LibraryCity?) {
+    var shown by remember(cover) { mutableStateOf(false) }
+    Box(
+        Modifier.fillMaxWidth().height(200.dp).clip(RoundedCornerShape(24.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .then(if (shown) Modifier.testTag("city_cover") else Modifier),
+    ) { cover?.let { CityPhoto(it) { shown = true } } }
+}
+
+@Composable
 private fun CityContent(
     city: String,
     cover: LibraryCity?,
@@ -156,14 +166,7 @@ private fun CityContent(
         ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        cover?.let { photo ->
-            item("cover") {
-                Box(
-                    Modifier.fillMaxWidth().height(200.dp).clip(RoundedCornerShape(24.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainer).testTag("city_cover"),
-                ) { CityPhoto(photo) }
-            }
-        }
+        item("cover") { CityCoverImage(cover) }
         if (pins.isNotEmpty()) {
             item("map") { CityMap(pins, went, selected) { selected = it } }
             selected?.takeIf { it in pins }?.let { pin ->

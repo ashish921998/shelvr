@@ -101,7 +101,7 @@ private fun CityCard(city: LibraryCity, onClick: (() -> Unit)?) {
 }
 
 @Composable
-fun CityPhoto(city: LibraryCity) {
+fun CityPhoto(city: LibraryCity, onLoaded: () -> Unit = {}) {
     val context = LocalContext.current
     val candidates = remember(city) {
         val asset = "library-city-" + LibraryCity.coverName(city.city) + ".jpg"
@@ -115,6 +115,7 @@ fun CityPhoto(city: LibraryCity) {
         contentDescription = null,
         contentScale = ContentScale.Crop,
         onError = { failures += 1 },
+        onSuccess = { onLoaded() },
         modifier = Modifier.fillMaxSize(),
     )
 }
