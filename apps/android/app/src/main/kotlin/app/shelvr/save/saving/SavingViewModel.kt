@@ -157,7 +157,8 @@ class SavingViewModel(application: Application, private val saved: SavedStateHan
 
     fun savePastedLink(input: String) {
         if (_paste.value == PasteState.Saving) return
-        val owner = signedInUser ?: return
+        val session = backend.currentSession ?: return
+        val live = { backend.currentSession == session }
         val prior = saved.get<String>(PENDING_URL)?.let { url -> saved.get<String>(PENDING_OPERATION)?.let { PastedLink(url, it) } }
         val link = PastedLink.parse(input, retrying = prior)
         if (link == null) {
@@ -170,24 +171,28 @@ class SavingViewModel(application: Application, private val saved: SavedStateHan
         val properties = mapOf("save_source" to "manual_link", "save_kind" to "link", "operation_id" to link.operationId)
         Analytics.capture("save_attempt_started", properties)
         viewModelScope.launch {
-            val checkpoint = { if (signedInUser != owner) throw CancellationException() }
+            val checkpoint = { if (!live()) throw CancellationException() }
             val result = try {
                 val id = withContext(Dispatchers.IO) { saver.saveLink(link.url, link.operationId, SaveSource.MANUAL_LINK, checkpoint) }
                 saved.remove<String>(PENDING_URL)
                 saved.remove<String>(PENDING_OPERATION)
-                if (signedInUser != owner) {
+                if (!live()) {
                     PasteState.Idle
                 } else {
                     Analytics.capture("article_saved")
                     PasteState.Saved(id)
                 }
             } catch (error: CancellationException) {
-                if (signedInUser == owner) throw error
+                if (live()) throw error
                 PasteState.Idle
             } catch (error: Exception) {
                 val stage = SaveRefused.stage(error)
-                if (signedInUser == owner) Analytics.capture("save_failed", properties + ("stage" to stage))
-                if (stage == SaveRefused.PRO_REQUIRED) PasteState.ProRequired else PasteState.Failed
+                if (!live()) {
+                    PasteState.Idle
+                } else {
+                    Analytics.capture("save_failed", properties + ("stage" to stage))
+                    if (stage == SaveRefused.PRO_REQUIRED) PasteState.ProRequired else PasteState.Failed
+                }
             }
             _paste.value = if (pasteOpen) result else PasteState.Idle
         }
