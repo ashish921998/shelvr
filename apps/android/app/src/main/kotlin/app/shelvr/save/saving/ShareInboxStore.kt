@@ -34,6 +34,7 @@ object ShareInboxStore {
     private const val DROP_NEXT_RESPONSE = "drop-next-save-response"
     private const val INBOX_BYTE_LIMIT = 256L * 1024 * 1024
     private const val PROVIDER_STALL_MS = 20_000L
+    private const val SHARE_DEADLINE_MS = 120_000L
     private val wakes = MutableSharedFlow<Unit>(replay = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     private val work = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val copyLock = Mutex()
@@ -76,11 +77,14 @@ object ShareInboxStore {
         val stage = inbox.stage(inbox.activeOwner)
         var skipped = 0
         try {
-            val images = copyLock.withLock {
+            val images = if (streams.isEmpty()) emptyList() else copyLock.withLock {
+                val deadline = providers.deadline(SHARE_DEADLINE_MS)
                 var budget = INBOX_BYTE_LIMIT - inbox.directory.walk().filter { it.isFile }.sumOf { it.length() }
-                streams.filter { isImage(context, it, type) }.mapNotNull { uri ->
+                streams.mapNotNull { uri ->
+                    val image = runCatching { isImage(context, uri, type, deadline) }.getOrElse { skipped += 1; false }
+                    if (!image) return@mapNotNull null
                     val (file, payload) = inbox.newImage(stage)
-                    runCatching { copyImage(context, uri, file, budget).also { if (!decodes(file)) throw IOException("not an image") } }.fold(
+                    runCatching { copyImage(context, uri, file, budget, deadline).also { if (!decodes(file)) throw IOException("not an image") } }.fold(
                         onSuccess = { size -> budget -= size; payload },
                         onFailure = { file.delete(); skipped += 1; null },
                     )
@@ -96,9 +100,9 @@ object ShareInboxStore {
         return if (skipped > 0) context.copy(R.plurals.share_failureCount, skipped) to Toast.LENGTH_LONG else null
     }
 
-    private suspend fun isImage(context: Context, uri: Uri, type: String?): Boolean {
+    private suspend fun isImage(context: Context, uri: Uri, type: String?, deadline: Long): Boolean {
         if (uri.scheme != ContentResolver.SCHEME_CONTENT || uri.authority?.startsWith(context.packageName) == true) return false
-        val found = runCatching { providers.run { context.contentResolver.getType(uri) } }.getOrElse { return false }
+        val found = providers.run(deadline) { context.contentResolver.getType(uri) }
         return (found ?: type)?.startsWith("image/") == true
     }
 
@@ -108,7 +112,7 @@ object ShareInboxStore {
         return bounds.outWidth > 0 && bounds.outHeight > 0
     }
 
-    private suspend fun copyImage(context: Context, uri: Uri, file: File, budget: Long): Long = providers.run { call ->
+    private suspend fun copyImage(context: Context, uri: Uri, file: File, budget: Long, deadline: Long): Long = providers.run(deadline) { call ->
         val signal = CancellationSignal()
         call.onAbandon(Closeable { signal.cancel() })
         val descriptor = context.contentResolver.openAssetFileDescriptor(uri, "r", signal) ?: throw IOException("image unavailable")

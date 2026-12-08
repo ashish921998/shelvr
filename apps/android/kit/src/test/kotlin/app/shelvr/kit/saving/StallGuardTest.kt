@@ -67,6 +67,27 @@ class StallGuardTest {
         assertEquals("done", result)
     }
 
+    @Test fun aCallStillProgressingPastItsDeadlineIsAbandoned() = runBlocking {
+        val guard = StallGuard(scope, stallMs = 1_000, maxAbandoned = 2)
+        val deadline = guard.deadline(300)
+        val stillActive = AtomicBoolean(true)
+        assertThrows<StallGuard.Stalled> {
+            runBlocking {
+                guard.run(deadline) { call ->
+                    while (call.active()) {
+                        Thread.sleep(50)
+                        call.progressed()
+                    }
+                    stillActive.set(false)
+                }
+            }
+        }
+        Thread.sleep(200)
+        assertFalse(stillActive.get())
+        assertThrows<StallGuard.Stalled> { runBlocking { guard.run(deadline) { "too late" } } }
+        Unit
+    }
+
     @Test fun aFailureInsideTheCallReachesTheCaller() = runBlocking {
         assertThrows<IllegalStateException> {
             runBlocking { StallGuard(scope, stallMs = 1_000, maxAbandoned = 1).run<String> { throw IllegalStateException("unreadable") } }

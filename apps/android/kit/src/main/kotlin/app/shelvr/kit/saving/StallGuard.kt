@@ -35,13 +35,16 @@ class StallGuard(
 
     private val abandoned = AtomicInteger(0)
 
-    suspend fun <T> run(block: (Call) -> T): T {
+    fun deadline(afterMs: Long): Long = now() + afterMs
+
+    suspend fun <T> run(deadline: Long = Long.MAX_VALUE, block: (Call) -> T): T {
         if (abandoned.get() >= maxAbandoned) throw Busy()
+        if (now() >= deadline) throw Stalled()
         val last = AtomicLong(now())
         val resources = ConcurrentLinkedQueue<Closeable>()
         val job = scope.async { block(Call(last, resources, now) { isActive }) }
         while (withTimeoutOrNull(minOf(500L, stallMs)) { job.join() } == null) {
-            if (now() - last.get() > stallMs) {
+            if (now() - last.get() > stallMs || now() >= deadline) {
                 abandoned.incrementAndGet()
                 job.invokeOnCompletion { abandoned.decrementAndGet() }
                 job.cancel()
