@@ -278,8 +278,9 @@ Library tab has the Save a link sheet and the account's recent saves.
 `tools/share-checks.sh` runs after the session checks in CI: a cold share before sign-in, a
 warm and a cold share, a multi-item share with one refused item, a retry after a dropped
 response (the Debug-only `no_backup/drop-next-save-response` flag makes the next link save throw
-after the server commits), a pasted link, and a PNG shared from MediaStore, which either saves or
-stops at the free plan's photo Pro gate. Like `emulator-checks.sh`, it refuses a real
+after the server commits), a pasted link, and a PNG shared from MediaStore: the share must
+resolve to `ShareActivity` through its intent filter and save for the dev anonymous account,
+which has Pro. Like `emulator-checks.sh`, it refuses a real
 device or an existing install unless `REPLACE_INSTALL=1`. Its screenshots are in the
 `emulator-checks` artifact under `share/`.
 
