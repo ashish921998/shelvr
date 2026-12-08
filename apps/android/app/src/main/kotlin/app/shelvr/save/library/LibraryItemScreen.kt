@@ -5,15 +5,21 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.net.Uri
+import android.text.format.DateFormat
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -22,11 +28,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Place
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
@@ -52,26 +61,49 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.withResumed
+import app.shelvr.kit.library.EditablePlace
+import app.shelvr.kit.library.ItemAnalytics
 import app.shelvr.kit.library.LibrarySave
+import app.shelvr.kit.library.geoUri
+import app.shelvr.kit.library.mappedPins
+import app.shelvr.kit.library.planRoute
 import app.shelvr.save.R
+import app.shelvr.save.platform.Analytics
 import app.shelvr.save.platform.copy
 import coil3.imageLoader
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.toBitmap
+import com.google.android.gms.maps.CameraUpdateFactory
+import com.google.android.gms.maps.model.CameraPosition
+import com.google.android.gms.maps.model.LatLng
+import com.google.android.gms.maps.model.LatLngBounds
+import com.google.maps.android.compose.GoogleMap
+import com.google.maps.android.compose.MapUiSettings
+import com.google.maps.android.compose.Marker
+import com.google.maps.android.compose.MarkerState
+import com.google.maps.android.compose.rememberCameraPositionState
 import java.io.File
 import java.net.URI
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -97,6 +129,8 @@ fun LibraryItemScreen(
     back: () -> Unit,
     leave: () -> Unit,
     openUrl: (String) -> Unit,
+    openLink: (String) -> Unit,
+    from: String? = null,
 ) {
     var attempt by remember { mutableIntStateOf(0) }
     var state by remember { mutableStateOf<ItemState>(ItemState.Loading) }
@@ -113,9 +147,14 @@ fun LibraryItemScreen(
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val ready = save?.status == "ready"
+    var openSent by rememberSaveable(id) { mutableStateOf(false) }
     LaunchedEffect(id, ready) {
         if (!ready) return@LaunchedEffect
         lifecycle.withResumed {}
+        if (!openSent) {
+            save?.let { opened -> ItemAnalytics.properties(opened)?.let { Analytics.capture("item_opened", it + ("source" to ItemAnalytics.source(from))) } }
+            openSent = true
+        }
         try {
             repository.markOpened(id)
         } catch (error: CancellationException) {
@@ -138,6 +177,15 @@ fun LibraryItemScreen(
 
     Scaffold(
         modifier = Modifier.testTag("item_detail"),
+        bottomBar = {
+            save?.planRoute?.let { route ->
+                Button(
+                    onClick = { openLink(route) },
+                    modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp)
+                        .heightIn(min = 52.dp).testTag("item_plan"),
+                ) { Text(stringResource(R.string.plan_make)) }
+            }
+        },
         topBar = {
             TopAppBar(
                 title = {},
@@ -270,6 +318,7 @@ private fun ItemBody(
         }
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(title, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() }.testTag("item_title"))
+            MetaLine(save)
             webLink(save.url)?.let { (url, host) ->
                 TextButton(onClick = { openUrl(url) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
                     Text(copy(R.string.item_openSite, "site" to (save.siteName ?: host)))
@@ -282,6 +331,7 @@ private fun ItemBody(
         save.note?.let { SelectionContainer { Text(it, style = MaterialTheme.typography.bodyLarge) } }
         PlacesCard(save, editPlaces)
         ItemContents(save, openUrl)
+        if (save.mappedPins.isNotEmpty()) PinsMap(save.mappedPins)
         Details(save)
         if (save.canRetry(now)) {
             Button(onClick = retry, enabled = !busy, modifier = Modifier.testTag("item_retry")) { Text(stringResource(R.string.common_retry)) }
@@ -335,6 +385,15 @@ private fun webLink(raw: String?): Pair<String, String>? {
 private fun PlacesCard(save: LibrarySave, editPlaces: () -> Unit) {
     val pins = save.placePins.orEmpty()
     if (pins.isEmpty() && save.status != "ready") return
+    val context = LocalContext.current
+    var mapsUnavailable by remember { mutableStateOf(false) }
+    if (mapsUnavailable) {
+        AlertDialog(
+            onDismissRequest = { mapsUnavailable = false },
+            confirmButton = { TextButton(onClick = { mapsUnavailable = false }) { Text(stringResource(R.string.common_close)) } },
+            title = { Text(stringResource(R.string.common_unavailable)) },
+        )
+    }
     FeaturedCard(Modifier.testTag("item_places")) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
             if (pins.isNotEmpty()) {
@@ -347,9 +406,18 @@ private fun PlacesCard(save: LibrarySave, editPlaces: () -> Unit) {
                             Modifier.size(32.dp).background(MaterialTheme.colorScheme.background, CircleShape).padding(6.dp),
                             tint = MaterialTheme.colorScheme.primary,
                         )
-                        Column {
+                        Column(Modifier.weight(1f)) {
                             Text(pin.name, style = MaterialTheme.typography.titleSmall)
                             pin.city?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        }
+                        pin.geoUri?.let { uri ->
+                            IconButton(
+                                onClick = {
+                                    val shown = runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(uri))) }.isSuccess
+                                    if (!shown) mapsUnavailable = true
+                                },
+                                modifier = Modifier.testTag("item_open_maps"),
+                            ) { Icon(Icons.AutoMirrored.Filled.Send, copy(R.string.plan_openMapsFor, "name" to pin.name)) }
                         }
                     }
                 }
@@ -359,6 +427,63 @@ private fun PlacesCard(save: LibrarySave, editPlaces: () -> Unit) {
                     Icon(Icons.Filled.Edit, null, Modifier.size(18.dp))
                     Text(stringResource(R.string.placeCorrection_title), Modifier.padding(start = 8.dp))
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MetaLine(save: LibrarySave) {
+    val locale = LocalConfiguration.current.locales[0]
+    val date = remember(save.creationTime, locale) {
+        DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "MMMd"), locale)
+            .format(Instant.ofEpochMilli(save.creationTime.toLong()).atZone(ZoneId.systemDefault()))
+    }
+    val count = save.placePins.orEmpty().size
+    FlowRow(
+        Modifier.testTag("item_meta"),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        save.cities?.firstOrNull()?.let { MetaPart(Icons.Filled.LocationOn, it) }
+        if (count > 0) MetaPart(Icons.Filled.Place, copy(R.plurals.passport_placesCount, count))
+        MetaPart(Icons.Filled.DateRange, date)
+    }
+}
+
+@Composable
+private fun MetaPart(icon: ImageVector, text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Icon(icon, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun PinsMap(pins: List<EditablePlace>) {
+    if (LocalInspectionMode.current) return
+    val points = pins.mapNotNull { pin -> pin.lat?.let { lat -> pin.lng?.let { LatLng(lat, it) } } }.distinct()
+    val camera = rememberCameraPositionState { position = CameraPosition.fromLatLngZoom(points.first(), 12f) }
+    var size by remember { mutableStateOf(IntSize.Zero) }
+    Box(Modifier.fillMaxWidth().height(220.dp).clip(RoundedCornerShape(24.dp)).onSizeChanged { size = it }.testTag("item_map")) {
+        GoogleMap(
+            modifier = Modifier.fillMaxSize(),
+            cameraPositionState = camera,
+            uiSettings = MapUiSettings(zoomControlsEnabled = false, mapToolbarEnabled = false),
+        ) {
+            LaunchedEffect(points, size) {
+                if (size == IntSize.Zero) return@LaunchedEffect
+                if (points.size == 1) {
+                    camera.move(CameraUpdateFactory.newLatLngZoom(points[0], 14f))
+                } else {
+                    val bounds = LatLngBounds.builder().apply { points.forEach { include(it) } }.build()
+                    camera.move(CameraUpdateFactory.newLatLngBounds(bounds, size.width, size.height, 96))
+                }
+            }
+            pins.forEach { pin ->
+                val lat = pin.lat ?: return@forEach
+                val lng = pin.lng ?: return@forEach
+                Marker(state = remember(lat, lng) { MarkerState(LatLng(lat, lng)) }, title = pin.name)
             }
         }
     }

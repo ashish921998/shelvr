@@ -85,7 +85,7 @@ fun LibraryListScreen(library: LibraryViewModel, review: Boolean, open: (Library
                             save,
                             Modifier
                                 .fillMaxWidth()
-                                .clickable { open(LibraryRoute.Item(save.id)) }
+                                .clickable { open(LibraryRoute.Item(save.id, from = "home")) }
                                 .heightIn(min = 64.dp)
                                 .padding(horizontal = 16.dp, vertical = 8.dp)
                                 .testTag("save_row"),

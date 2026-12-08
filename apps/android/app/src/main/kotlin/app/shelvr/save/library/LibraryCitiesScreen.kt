@@ -113,21 +113,33 @@ private fun CityCard(city: LibraryCity, onClick: (() -> Unit)?) {
     }
 }
 
+class CityPhotoSource(private val candidates: List<String>) {
+    var failures by mutableIntStateOf(0)
+    val current: String? get() = candidates.getOrNull(failures)
+}
+
 @Composable
-private fun CityPhoto(city: LibraryCity) {
+fun rememberCityPhotoSource(city: LibraryCity): CityPhotoSource {
     val context = LocalContext.current
-    val candidates = remember(city) {
+    return remember(city) {
         val asset = "library-city-" + LibraryCity.coverName(city.city) + ".jpg"
         val bundled = runCatching { context.assets.open(asset).close() }.isSuccess
-        city.coverCandidates(if (bundled) "file:///android_asset/$asset" else null)
+        CityPhotoSource(city.coverCandidates(if (bundled) "file:///android_asset/$asset" else null))
     }
-    var failures by remember(city) { mutableIntStateOf(0) }
-    val source = candidates.getOrNull(failures) ?: return
+}
+
+@Composable
+fun CityPhoto(city: LibraryCity) = CityPhoto(rememberCityPhotoSource(city))
+
+@Composable
+fun CityPhoto(photo: CityPhotoSource, onLoaded: () -> Unit = {}) {
+    val source = photo.current ?: return
     AsyncImage(
         model = source,
         contentDescription = null,
         contentScale = ContentScale.Crop,
-        onError = { failures += 1 },
+        onError = { photo.failures += 1 },
+        onSuccess = { onLoaded() },
         modifier = Modifier.fillMaxSize(),
     )
 }

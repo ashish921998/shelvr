@@ -1,6 +1,5 @@
 package app.shelvr.save.saving
 
-import android.widget.Toast
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,7 +31,6 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
@@ -53,12 +51,11 @@ import app.shelvr.save.saving.SavingViewModel.PasteState
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
-fun PasteLinkSheet(onDismiss: () -> Unit, saving: SavingViewModel = viewModel()) {
+fun PasteLinkSheet(onDismiss: () -> Unit, onSaved: (String) -> Unit, saving: SavingViewModel = viewModel()) {
     val close = {
         saving.releasePastedLink()
         onDismiss()
     }
-    val context = LocalContext.current
     DisposableEffect(saving) {
         saving.pasteOpened()
         onDispose { saving.pasteClosed() }
@@ -70,11 +67,10 @@ fun PasteLinkSheet(onDismiss: () -> Unit, saving: SavingViewModel = viewModel())
     val pro = activityPro()
     var plans by remember { mutableStateOf<Long?>(null) }
     LaunchedEffect(state) {
-        if (state == PasteState.Saved) {
-            Pro.funnel.resume("add")?.let { Pro.capture("paywall_blocked_action_resumed", it) }
-            Toast.makeText(context, R.string.share_success, Toast.LENGTH_SHORT).show()
-            close()
-        }
+        val done = state as? PasteState.Saved ?: return@LaunchedEffect
+        Pro.funnel.resume("add")?.let { Pro.capture("paywall_blocked_action_resumed", it) }
+        onSaved(done.id)
+        close()
     }
     ModalBottomSheet(
         onDismissRequest = close,

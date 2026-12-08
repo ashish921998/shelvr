@@ -14,7 +14,7 @@ sealed interface LibraryRoute {
 
     data object Cities : LibraryRoute
 
-    data class Item(val id: String) : LibraryRoute
+    data class Item(val id: String, val from: String? = null) : LibraryRoute
 
     data class EditPlaces(val id: String) : LibraryRoute
 
@@ -23,7 +23,7 @@ sealed interface LibraryRoute {
             Saves -> "/saves"
             Review -> "/saves?filter=unplaced"
             Cities -> "/cities"
-            is Item -> "/item/${Uri.encode(id)}"
+            is Item -> "/item/${Uri.encode(id)}" + from?.let { "?from=${Uri.encode(it)}" }.orEmpty()
             is EditPlaces -> "/edit-save-places?itemId=${Uri.encode(id)}"
         }
 
@@ -33,7 +33,7 @@ sealed interface LibraryRoute {
             return when (link.path.firstOrNull()) {
                 "saves" -> if (link.parameter("filter") == "unplaced") Review else Saves
                 "cities" -> Cities.takeIf { link.query.isEmpty() && link.path.size == 1 }
-                "item" -> id?.takeIf { it.isNotEmpty() }?.let(::Item)
+                "item" -> id?.takeIf { it.isNotEmpty() }?.let { Item(it, link.parameter("from")) }
                 "edit-save-places" -> link.parameter("itemId")?.takeIf { it.isNotEmpty() }?.let(::EditPlaces)
                 else -> null
             }
