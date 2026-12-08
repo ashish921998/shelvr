@@ -8,6 +8,7 @@ import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 class StallGuard(
@@ -46,9 +47,9 @@ class StallGuard(
         while (withTimeoutOrNull(minOf(500L, stallMs)) { job.join() } == null) {
             if (now() - last.get() > stallMs || now() >= deadline) {
                 abandoned.incrementAndGet()
-                job.invokeOnCompletion { abandoned.decrementAndGet() }
                 job.cancel()
-                resources.forEach { runCatching { it.close() } }
+                val cleanup = scope.launch { resources.forEach { runCatching { it.close() } } }
+                job.invokeOnCompletion { cleanup.invokeOnCompletion { abandoned.decrementAndGet() } }
                 throw Stalled()
             }
         }

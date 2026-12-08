@@ -88,6 +88,22 @@ class StallGuardTest {
         Unit
     }
 
+    @Test fun aCleanupThatBlocksDoesNotHoldTheCaller() = runBlocking {
+        val guard = StallGuard(scope, stallMs = 200, maxAbandoned = 2)
+        val stuck = CountDownLatch(1)
+        val started = System.nanoTime()
+        assertThrows<StallGuard.Stalled> {
+            runBlocking {
+                guard.run { call ->
+                    call.onAbandon(Closeable { stuck.await(5, TimeUnit.SECONDS) })
+                    stuck.await(5, TimeUnit.SECONDS)
+                }
+            }
+        }
+        assertTrue((System.nanoTime() - started) / 1_000_000 < 2_000)
+        stuck.countDown()
+    }
+
     @Test fun aFailureInsideTheCallReachesTheCaller() = runBlocking {
         assertThrows<IllegalStateException> {
             runBlocking { StallGuard(scope, stallMs = 1_000, maxAbandoned = 1).run<String> { throw IllegalStateException("unreadable") } }
