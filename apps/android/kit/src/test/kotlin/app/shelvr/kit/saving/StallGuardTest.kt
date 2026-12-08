@@ -68,8 +68,8 @@ class StallGuardTest {
     }
 
     @Test fun aCallStillProgressingPastItsDeadlineIsAbandoned() = runBlocking {
-        val guard = StallGuard(scope, stallMs = 1_000, maxAbandoned = 2)
-        val deadline = guard.deadline(300)
+        val guard = StallGuard(scope, stallMs = 5_000, maxAbandoned = 2)
+        val deadline = guard.deadline(1_000)
         val stillActive = AtomicBoolean(true)
         assertThrows<StallGuard.Stalled> {
             runBlocking {

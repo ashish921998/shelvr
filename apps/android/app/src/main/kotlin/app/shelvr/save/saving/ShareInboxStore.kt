@@ -34,7 +34,8 @@ object ShareInboxStore {
     private const val DROP_NEXT_RESPONSE = "drop-next-save-response"
     private const val INBOX_BYTE_LIMIT = 256L * 1024 * 1024
     private const val PROVIDER_STALL_MS = 20_000L
-    private const val SHARE_DEADLINE_MS = 120_000L
+    private const val SHARE_BASE_MS = 60_000L
+    private const val SHARE_PER_STREAM_MS = 30_000L
     private val wakes = MutableSharedFlow<Unit>(replay = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     private val work = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val copyLock = Mutex()
@@ -78,10 +79,10 @@ object ShareInboxStore {
         var skipped = 0
         try {
             val images = if (streams.isEmpty()) emptyList() else copyLock.withLock {
-                val deadline = providers.deadline(SHARE_DEADLINE_MS)
+                val deadline = providers.deadline(SHARE_BASE_MS + SHARE_PER_STREAM_MS * streams.size)
                 var budget = INBOX_BYTE_LIMIT - inbox.directory.walk().filter { it.isFile }.sumOf { it.length() }
                 streams.mapNotNull { uri ->
-                    val image = runCatching { isImage(context, uri, type, deadline) }.getOrElse { skipped += 1; false }
+                    val image = runCatching { isImage(context, uri, type, deadline) }.getOrElse { if (type?.startsWith("image/") == true) skipped += 1; false }
                     if (!image) return@mapNotNull null
                     val (file, payload) = inbox.newImage(stage)
                     runCatching { copyImage(context, uri, file, budget, deadline).also { if (!decodes(file)) throw IOException("not an image") } }.fold(
