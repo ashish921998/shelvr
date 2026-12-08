@@ -78,7 +78,7 @@ start a Kotlin milestone for an area the Swift app has not finished.
 | 10  | Social and Passport    | Shared lists and invites, Trips tab, Passport, city stamps, passport cards                                                                                                           | Two emulator accounts join one list                                                                                                                                                                                     |
 | 11  | Platform               | Notification routing on the existing channel IDs, token rotation, the locales from `en.json`, PostHog events with the current names                                                  | Push after an in-place update over the Expo build, after token rotation and after switching accounts (the old account gets nothing); locale snapshot in French and German                                               |
 | 12  | Release                | Signed AAB, Play upload to the closed testing track from CI, store metadata                                                                                                          | Closed-track install over the current Expo build                                                                                                                                                                        |
-| 13  | Direct push            | The backend sends to FCM and APNs itself, and both native apps stop calling Expo. Steps and rules in [Milestone 13](#milestone-13-direct-push) below                                 | A push from the dev deployment reaches `.preview` with no Expo request, on Android and on both APNs environments, with the same payload as today; each case in the section below                                        |
+| 13  | Direct push            | The backend sends to FCM and APNs itself when a row has the raw token and credentials are set; later the apps stop calling Expo. See [Milestone 13](#milestone-13-direct-push)       | A sandbox send from Convex returns a JSON reason; a push from the dev deployment reaches `.preview` straight from FCM and APNs, same payload as today; each case in the section below                                   |
 
 ### Milestone 13: Direct push
 
@@ -86,52 +86,58 @@ An exception to the Swift-first rule above: both native apps move in this milest
 
 Expand:
 
-- `notifications:registerDevice` also takes a raw token and its kind: `fcm`, `apns` or
-  `apns-sandbox`. The new `notificationDevices` field is optional and stays declared. A row
-  without it is an Expo token until the contract step.
-- Registering a raw token disables, in the same mutation, the enabled Expo row of the same
-  installation. The app names its `ExponentPushToken`. Both native apps reuse the Expo
-  installation id (milestone 2 here; the Keychain id in the Swift plan), so it is the token
-  the Expo build registered. The app reads it from its own registration store. If that
-  read fails, it asks Expo's token endpoint again for the same id, which returns the same
-  token. If both fail, the app keeps its Expo registration and tries the switch at the next
-  launch. An Expo row stored without a hash, when the Expo build could not read its secret, is
-  found by that token.
-- The backend disables the named row when the caller owns it or its `installSecretHash`
-  matches the caller's, the rule `registerDevice` uses today. A row owned by another account
-  with no matching hash refuses the registration with today's
-  `notification_token_owned_by_another_account` error. A known token is not proof of the
-  installation, so the switch takes over no row that today's rule would refuse. No
-  notification can be claimed while both rows are enabled, so a phone never gets a push twice.
-- The backend sends raw tokens to FCM and APNs itself, with the bundle id as the APNs topic.
-  Each message carries what the Expo message carries today: the title and body, the `data`
-  fields (`url`, `kind`, `notificationId`, and the `registrationId` that #987 adds and the
-  Kotlin app requires), the sound and the Android `channelId`. The APNs collapse id and the
-  Android notification tag are the `notificationId`.
-- Every FCM and APNs error maps to the states delivery already has: `UNREGISTERED` and `410`
-  disable the device; rate limits, `5xx` and timeouts stay pending and retry; any other
-  rejection fails that recipient. A timed-out send may already have been accepted, so a retry
-  can deliver twice. The second arrival replaces the first while it is still shown: iOS merges
-  pushes that share a collapse id, and the Kotlin app posts each push under its tag. If the
-  person has already opened or dismissed the first, the second shows again; the plan accepts
-  that rare repeat rather than keep a list of shown ids on the phone.
-- A notification already claimed keeps reaching a phone that switches. A recipient not yet
-  sent moves to the raw token registered for the same installation, and one already sent
-  through Expo keeps polling its receipt though its row is disabled.
-- The Kotlin and Swift apps register the raw token and stop calling Expo.
+- Each `notificationDevices` row keeps its `ExponentPushToken` as `token` and can also carry
+  the phone's raw token: `nativeToken`, with `nativeKind` `fcm`, `apns` or `apns-sandbox`. Both
+  fields are optional and stay declared. A later row keyed by a raw token uses the same two
+  fields.
+- `notifications:registerDevice` takes both fields or neither. `fcm` goes only with `android`,
+  and the `apns` kinds only with `ios`. A call without them clears them, so an old build's
+  registration falls back to Expo. The ownership rule and its error do not change.
+- Delivery sends straight to FCM or APNs when a row has a raw token and that kind's credentials
+  are set on the deployment: `APNS_KEY_ID`, `APNS_TEAM_ID` and `APNS_PRIVATE_KEY`, or
+  `FCM_SERVICE_ACCOUNT`. Every other recipient goes through Expo as today, in the same pass.
+  Until the owner sets the credentials nothing changes, and unsetting them returns every row
+  to Expo. A missing or malformed value leaves that kind on Expo and is logged.
+- Each message carries what the Expo message carries today: the title and body, the `data`
+  fields (`url`, `kind`, `notificationId` and `registrationId`), the sound and the Android
+  `channelId`. The APNs collapse id and the Android tag are the `notificationId`. The APNs
+  topic comes from the kind: `app.shelvr.save` for `apns`, `app.shelvr.save.preview` for
+  `apns-sandbox`. The FCM message is data-only, in Expo's envelope, so the Kotlin app reads it
+  unchanged. `apps/backend/convex/testdata/push/` pins both payloads for the app tests.
+- A direct success is delivered at once, with no receipt. FCM `UNREGISTERED` and APNs `410`
+  disable the device, as Expo's `DeviceNotRegistered` does. Any other error response, a failed
+  token mint, or a request that fails without a response sends that recipient through Expo in
+  the same pass. A timeout keeps the recipient pending for the next attempt, with no Expo send,
+  because the push may have been accepted.
+- A retry after a timeout can deliver twice. The second arrival replaces the first while it is
+  still shown: iOS merges pushes that share a collapse id, and the Kotlin app posts each push
+  under its tag. If the person has already opened or dismissed the first, the second shows
+  again; the plan accepts that rare repeat rather than keep a list of shown ids on the phone.
+- The APNs provider token is reused for up to 50 minutes, because Apple throttles token
+  changes, and the FCM access token until five minutes before it expires. Both sit in the
+  internal `pushProviderTokens` table and are never returned, logged or passed to a scheduled
+  job.
+- The app pull requests only add the two fields to their registration, after the backend is
+  live in production. Both apps keep calling Expo and keep their registration stores, so the
+  Expo token stays the fallback.
+- Stopping the Expo calls is a later, separate step. Only an install with an empty
+  registration store then needs a row keyed by its raw token. That step adds the recipient
+  remap, deduplicated by `nativeToken`, and the disable of the installation's Expo row in the
+  same mutation, under today's ownership rule.
 
 Proof:
 
-- A push from the dev deployment reaches `.preview` with no Expo request, on Android and on
-  both APNs environments, and a tap opens the same screen and sends the same analytics event as
-  a push through Expo.
-- An updated phone gets each push once, including a notification claimed during the switch,
-  one mid-retry and one awaiting an Expo receipt, and when its Expo row has no
-  `installSecretHash`, and when its registration store is empty. A retry after a timeout,
-  while the first is still shown, leaves one notification, not two.
-- A raw-token registration over another account's enabled, hashless Expo row is refused and
-  disables nothing, as the Expo registration is today.
+- A sandbox send from Convex returns a JSON reason, which shows the default runtime's `fetch`
+  speaks HTTP/2.
+- With the credentials set on dev, a push reaches `.preview` straight from FCM and from APNs
+  sandbox, with the same payload as today, and a tap opens the same screen and sends the same
+  analytics event as a push through Expo. Unsetting them sends the next push through Expo.
 - A test per FCM and APNs error class checks the recipient's state and the device's.
+- For the later step: a push reaches `.preview` with no Expo request. An updated phone gets each
+  push once, including a notification claimed during the switch, one mid-retry and one awaiting
+  an Expo receipt, and when its Expo row has no `installSecretHash`, and when its registration
+  store is empty. A raw-token registration over another account's enabled, hashless Expo row is
+  refused and disables nothing, as the Expo registration is today.
 
 Contract: remove the Expo path once the gate below opens.
 

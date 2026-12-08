@@ -24,6 +24,8 @@ const MAX_DRAIN_PASSES = 30;
 const UNOWNED_TABLES: Record<string, string> = {
   detachedAppleTokens:
     "a web sign-in's Apple token that landed on an account already deleting; no owner key by design, removed by revokeDetachedToken or forgetDetachedAppleToken",
+  pushProviderTokens:
+    "our own APNs and FCM provider tokens, minted from the deployment's keys; nothing of a person",
   paymentAnalyticsReceipts: "event ids only, no reference to an account",
   cityPhotos:
     "a cache shared by every account of one public photo per city name, with no reference to an account or a save",

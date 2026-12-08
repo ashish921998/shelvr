@@ -1,0 +1,23 @@
+{
+  "url": "https://api.push.apple.com/3/device/a1b2c3d4e5f6",
+  "headers": {
+    "apns-topic": "app.shelvr.save",
+    "apns-push-type": "alert",
+    "apns-priority": "10",
+    "apns-collapse-id": "jd7f3k2m9x8q1w4e5r6t7y8u9i0o1p2a",
+    "apns-expiration": "1767312000"
+  },
+  "body": {
+    "aps": {
+      "alert": {
+        "title": "3 saves are waiting",
+        "body": "Open your weekly shelf"
+      },
+      "sound": "default"
+    },
+    "url": "/digest/jd7f3k2m9x8q1w4e5r6t7y8u9i0o1p2a",
+    "kind": "weekly_shelf",
+    "notificationId": "jd7f3k2m9x8q1w4e5r6t7y8u9i0o1p2a",
+    "registrationId": "6F1C2B3A-4D5E-8F60-9A1B-2C3D4E5F6A7B"
+  }
+}

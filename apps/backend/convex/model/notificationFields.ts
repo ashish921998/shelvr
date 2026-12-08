@@ -9,6 +9,14 @@ const fields = {
   locale: v.optional(v.string()),
 };
 
+export const nativeKindValidator = v.union(
+  v.literal("fcm"),
+  v.literal("apns"),
+  v.literal("apns-sandbox"),
+);
+
+export type NativeKind = Infer<typeof nativeKindValidator>;
+
 export const recipientValidator = v.union(
   v.object({
     ...fields,
