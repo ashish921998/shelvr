@@ -1,10 +1,11 @@
 package app.shelvr.kit.push
 
-data class PermissionHistory(val rationaleSeen: Boolean = false, val unexplainedDenials: Int = 0) {
-    fun observe(rationale: Boolean): PermissionHistory = if (rationale) copy(rationaleSeen = true) else this
-
-    fun denied(rationale: Boolean): PermissionHistory =
-        if (rationale) copy(rationaleSeen = true) else copy(unexplainedDenials = unexplainedDenials + 1)
+data class PermissionHistory(val permanentlyDenied: Boolean = false) {
+    fun answered(granted: Boolean, rationaleBefore: Boolean, rationaleAfter: Boolean): PermissionHistory = when {
+        granted -> PermissionHistory()
+        rationaleBefore && !rationaleAfter -> PermissionHistory(permanentlyDenied = true)
+        else -> this
+    }
 }
 
 enum class NotificationAccess {
@@ -19,7 +20,7 @@ enum class NotificationAccess {
                 enabled -> ALLOWED
                 !runtimePermission || granted -> SETTINGS
                 rationale -> REQUESTABLE
-                history.rationaleSeen || history.unexplainedDenials >= 2 -> SETTINGS
+                history.permanentlyDenied -> SETTINGS
                 else -> REQUESTABLE
             }
     }

@@ -29,8 +29,7 @@ import kotlinx.coroutines.withContext
 object NotificationPermission {
     private const val PREFERENCES = "shelvr-push"
     private const val ASKED = "notification-permission-asked"
-    private const val RATIONALE_SEEN = "notification-rationale-seen"
-    private const val UNEXPLAINED_DENIALS = "notification-unexplained-denials"
+    private const val PERMANENTLY_DENIED = "notification-permanently-denied"
     private val historyLock = Mutex()
 
     fun granted(context: Context): Boolean =
@@ -45,24 +44,21 @@ object NotificationPermission {
     private suspend fun decidedInOnboarding(context: Context): Boolean =
         (context.applicationContext as ShelvrApplication).onboarding.io { flag(OnboardingStore.NOTIFICATIONS_DECIDED) }
 
-    suspend fun access(activity: Activity): NotificationAccess {
-        val rationale = rationale(activity)
-        return NotificationAccess.of(
+    suspend fun access(activity: Activity): NotificationAccess =
+        NotificationAccess.of(
             enabled = enabled(activity),
             runtimePermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU,
             granted = granted(activity),
-            rationale = rationale,
-            history = record(activity) { it.observe(rationale) },
+            rationale = rationale(activity),
+            history = record(activity) { it },
         )
+
+    suspend fun recordResult(activity: Activity, granted: Boolean, rationaleBefore: Boolean) {
+        val rationaleAfter = rationale(activity)
+        record(activity) { it.answered(granted, rationaleBefore, rationaleAfter) }
     }
 
-    suspend fun recordResult(activity: Activity, granted: Boolean) {
-        if (granted) return
-        val rationale = rationale(activity)
-        record(activity) { it.denied(rationale) }
-    }
-
-    private fun rationale(activity: Activity): Boolean =
+    fun rationale(activity: Activity): Boolean =
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.POST_NOTIFICATIONS)
 
@@ -71,10 +67,10 @@ object NotificationPermission {
             historyLock.withLock {
                 withContext(Dispatchers.IO) {
                     val stored = preferences(context)
-                    val before = PermissionHistory(stored.getBoolean(RATIONALE_SEEN, false), stored.getInt(UNEXPLAINED_DENIALS, 0))
+                    val before = PermissionHistory(stored.getBoolean(PERMANENTLY_DENIED, false))
                     change(before).also { after ->
                         if (after != before) {
-                            stored.edit().putBoolean(RATIONALE_SEEN, after.rationaleSeen).putInt(UNEXPLAINED_DENIALS, after.unexplainedDenials).commit()
+                            stored.edit().putBoolean(PERMANENTLY_DENIED, after.permanentlyDenied).commit()
                         }
                     }
                 }

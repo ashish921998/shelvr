@@ -274,11 +274,12 @@ private fun ReminderToggles(pro: ProViewModel, access: NotificationAccess?, rech
     val scope = rememberCoroutineScope()
     val permitted = access == NotificationAccess.ALLOWED
     var answer by remember { mutableStateOf<CompletableDeferred<Boolean>?>(null) }
+    var rationaleBefore by remember { mutableStateOf(false) }
     val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         Analytics.capture("notification_permission_result", mapOf("outcome" to if (granted) "granted" else "denied"))
         if (granted) app.push.retryEnrollment() else app.push.refresh()
         scope.launch {
-            activity?.let { NotificationPermission.recordResult(it, granted) }
+            activity?.let { NotificationPermission.recordResult(it, granted, rationaleBefore) }
             recheck()
             answer?.complete(granted)
         }
@@ -298,6 +299,7 @@ private fun ReminderToggles(pro: ProViewModel, access: NotificationAccess?, rech
     suspend fun allow(): Boolean {
         if (access != NotificationAccess.REQUESTABLE || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
         val pending = CompletableDeferred<Boolean>().also { answer = it }
+        rationaleBefore = activity?.let(NotificationPermission::rationale) ?: false
         NotificationPermission.markAsked(context)
         request.launch(Manifest.permission.POST_NOTIFICATIONS)
         return pending.await()
@@ -337,10 +339,10 @@ private fun ReminderToggles(pro: ProViewModel, access: NotificationAccess?, rech
     }
 
     choices?.let { current ->
-        Toggle(stringResource(R.string.notifications_toggleLabel), current.weeklyShelfEnabled, !busy, "weekly_toggle") {
+        Toggle(stringResource(R.string.notifications_toggleLabel), permitted && current.weeklyShelfEnabled, !busy, "weekly_toggle") {
             set(it, weekly = true)
         }
-        Toggle(stringResource(R.string.notifications_remindersToggle), current.remindersEnabled, !busy, "reminders_toggle") {
+        Toggle(stringResource(R.string.notifications_remindersToggle), permitted && current.remindersEnabled, !busy, "reminders_toggle") {
             set(it, weekly = false)
         }
     }
