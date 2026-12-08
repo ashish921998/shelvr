@@ -7,8 +7,10 @@ import android.widget.Toast
 import app.shelvr.kit.saving.IncomingShare
 import app.shelvr.kit.saving.ShareInbox
 import app.shelvr.kit.saving.ShareInboxException
+import app.shelvr.kit.saving.StallGuard
 import app.shelvr.save.BuildConfig
 import app.shelvr.save.R
+import app.shelvr.save.platform.copy
 import app.shelvr.save.pro.MAX_PHOTO_INPUT_BYTES
 import java.io.File
 import java.io.IOException
@@ -23,8 +25,12 @@ import kotlinx.coroutines.withContext
 
 object ShareInboxStore {
     private const val DROP_NEXT_RESPONSE = "drop-next-save-response"
+    private const val INBOX_BYTE_LIMIT = 256L * 1024 * 1024
+    private const val PROVIDER_STALL_MS = 20_000L
     private val wakes = MutableSharedFlow<Unit>(replay = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
-    private val work = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
+    private val work = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val copying = Dispatchers.IO.limitedParallelism(1)
+    private val providers = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     val published: SharedFlow<Unit> = wakes
 
@@ -42,7 +48,8 @@ object ShareInboxStore {
         if (!share.isShare || !share.withinBounds) return done()
         val app = context.applicationContext
         work.launch {
-            val refusal = runCatching { queue(app, share, streams, type) }.getOrElse { R.string.share_notQueued to Toast.LENGTH_LONG }
+            val refusal = runCatching { queue(app, share, streams, type) }
+                .getOrElse { app.getString(R.string.share_notQueued) to Toast.LENGTH_LONG }
             withContext(Dispatchers.Main) {
                 refusal?.let { Toast.makeText(app, it.first, it.second).show() }
                 done()
@@ -50,42 +57,58 @@ object ShareInboxStore {
         }
     }
 
-    private fun images(context: Context, streams: List<Uri>, type: String?): List<Uri> = streams.filter { uri ->
-        uri.scheme == ContentResolver.SCHEME_CONTENT && uri.authority?.startsWith(context.packageName) != true &&
-            (runCatching { context.contentResolver.getType(uri) }.getOrNull() ?: type)?.startsWith("image/") == true
+    private suspend fun queue(context: Context, share: IncomingShare, streams: List<Uri>, type: String?): Pair<String, Int>? {
+        val payloads = share.payloads()
+        if (payloads.isEmpty() && streams.isEmpty()) return context.getString(R.string.share_empty) to Toast.LENGTH_SHORT
+        val inbox = inbox(context)
+        val stage = inbox.stage(inbox.activeOwner)
+        var skipped = 0
+        try {
+            val images = withContext(copying) {
+                var budget = INBOX_BYTE_LIMIT - inbox.directory.walk().filter { it.isFile }.sumOf { it.length() }
+                streams.filter { isImage(context, it, type) }.mapNotNull { uri ->
+                    val (file, payload) = inbox.newImage(stage)
+                    runCatching { copyImage(context, uri, file, budget) }.fold(
+                        onSuccess = { size -> budget -= size; payload },
+                        onFailure = { file.delete(); skipped += 1; null },
+                    )
+                }
+            }
+            inbox.publish(payloads + images, stage)
+        } catch (error: Exception) {
+            stage.deleteRecursively()
+            if (error is ShareInboxException.NothingToSave && skipped == 0) return context.getString(R.string.share_empty) to Toast.LENGTH_SHORT
+            return context.getString(R.string.share_notQueued) to Toast.LENGTH_LONG
+        }
+        wake()
+        return if (skipped > 0) context.copy(R.plurals.share_failureCount, skipped) to Toast.LENGTH_LONG else null
     }
 
-    private fun copy(context: Context, uri: Uri, file: File) {
+    private suspend fun isImage(context: Context, uri: Uri, type: String?): Boolean {
+        if (uri.scheme != ContentResolver.SCHEME_CONTENT || uri.authority?.startsWith(context.packageName) == true) return false
+        val found = runCatching { StallGuard.run(providers, PROVIDER_STALL_MS) { context.contentResolver.getType(uri) } }.getOrNull()
+        return (found ?: type)?.startsWith("image/") == true
+    }
+
+    private suspend fun copyImage(context: Context, uri: Uri, file: File, budget: Long): Long = StallGuard.run(providers, PROVIDER_STALL_MS) { call ->
         val input = context.contentResolver.openInputStream(uri) ?: throw IOException("image unavailable")
+        call.opened(input)
         input.use { source ->
             file.outputStream().use { target ->
                 val buffer = ByteArray(64 * 1024)
                 var total = 0L
                 while (total <= MAX_PHOTO_INPUT_BYTES) {
+                    if (!call.active()) throw IOException("image read abandoned")
                     val read = source.read(buffer)
                     if (read < 0) break
+                    if (!call.active()) throw IOException("image read abandoned")
+                    if (total + read > budget) throw IOException("share inbox full")
+                    call.progressed()
                     target.write(buffer, 0, read)
                     total += read
                 }
+                total
             }
         }
-    }
-
-    private fun queue(context: Context, share: IncomingShare, streams: List<Uri>, type: String?): Pair<Int, Int>? {
-        val payloads = share.payloads()
-        if (payloads.isEmpty() && streams.isEmpty()) return R.string.share_empty to Toast.LENGTH_SHORT
-        val inbox = inbox(context)
-        val published = runCatching {
-            inbox.queue(payloads, inbox.activeOwner) { stage ->
-                images(context, streams, type).map { uri -> inbox.newImage(stage).also { (file, _) -> copy(context, uri, file) }.second }
-            }
-        }
-        when (published.exceptionOrNull()) {
-            null -> Unit
-            is ShareInboxException.NothingToSave -> return R.string.share_empty to Toast.LENGTH_SHORT
-            else -> return R.string.share_notQueued to Toast.LENGTH_LONG
-        }
-        wake()
-        return null
     }
 }
