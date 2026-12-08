@@ -6,7 +6,7 @@ Convex backend in `apps/backend/convex` stays as it is. The new app ships as an 
 same App Store app, so every installed user keeps their account, saves and subscription.
 
 Each milestone below is one pull request. It lands on `main` only when its checks pass. The
-Expo app keeps shipping on iOS until the Swift app passes final QA, and stays as the Android app
+Expo app no longer ships on iOS: the Swift app replaced it with 1.0.14. It stays as the Android app
 until the Kotlin app replaces it ([Android migration plan](android-migration.md)), so `apps/native`
 is not deleted yet.
 
@@ -63,7 +63,7 @@ read by both `MapParityTests.swift` and `apps/native/src/lib/swift-map.test.ts`.
 
 ## Gates that wait for Ashish
 
-- **App Store submission** of the Swift build.
+- **App Store submission** of the Swift build. Done: 1.0.14 is live.
 - **Retiring the Expo client on iOS.** Done: `release.yml` builds and publishes Android only,
   `production.ios` in `apps/native/released-builds.json` is `null`, and the pull-request
   fingerprint warning checks Android only. The Expo client stays as the Android app, so
