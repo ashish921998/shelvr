@@ -68,7 +68,7 @@ class StallGuardTest {
     }
 
     @Test fun callsStillBlockedAcrossProvidersAreCappedInTotal() = runBlocking {
-        val guard = StallGuard(scope, stallMs = 200, maxCallsPerKey = 4, maxCalls = 2)
+        val guard = StallGuard(scope, stallMs = 200, maxCallsPerKey = 4, maxCalls = 1)
         val release = CountDownLatch(1)
         assertThrows<StallGuard.Stalled> {
             runBlocking { guard.run(key = "first") { release.await(5, TimeUnit.SECONDS) } }
