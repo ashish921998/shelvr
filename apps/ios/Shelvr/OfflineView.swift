@@ -5,6 +5,8 @@ struct OfflineView: View {
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
   @Environment(\.palette) private var palette
+  @State private var signingOut = false
+  @State private var signOutFailed = false
 
   var body: some View {
     VStack(spacing: 16) {
@@ -17,6 +19,19 @@ struct OfflineView: View {
         Task { await backend.start() }
       }
       .buttonStyle(.signIn)
+      Button(copy(signingOut ? "account.signingOut" : "account.signOut")) {
+        guard !signingOut else { return }
+        signingOut = true
+        signOutFailed = false
+        Task {
+          defer { signingOut = false }
+          do { try await backend.signOut() } catch { Analytics.failure("sign_out_failed"); signOutFailed = true }
+        }
+      }
+      .foregroundStyle(palette.muted)
+      .disabled(signingOut)
+      .accessibilityIdentifier("offline_sign_out")
+      if signOutFailed { Text(copy("account.signOutFailed")).foregroundStyle(.red) }
     }
     .padding(24)
   }

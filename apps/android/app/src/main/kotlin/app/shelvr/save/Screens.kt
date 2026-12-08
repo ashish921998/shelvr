@@ -165,6 +165,13 @@ private fun Offline(session: SessionViewModel) {
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.weight(1f))
+        Button(
+            onClick = session::retry,
+            enabled = !busy,
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("offline_retry"),
+        ) { Text(stringResource(R.string.common_tryAgain)) }
+        Spacer(Modifier.size(12.dp))
         OutlinedButton(
             onClick = session::signOut,
             enabled = !busy,

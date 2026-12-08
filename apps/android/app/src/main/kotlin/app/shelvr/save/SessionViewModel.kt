@@ -123,6 +123,8 @@ class SessionViewModel(application: Application, private val saved: SavedStateHa
         backend.signIn(SignInCredential.Anonymous)
     }
 
+    fun retry() = run { backend.start() }
+
     fun signOut() {
         if (_signingOut.value || _signOutHeld.value) return
         _signingOut.value = true
