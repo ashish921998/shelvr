@@ -2,6 +2,8 @@ package app.shelvr.save.library
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.snapping.SnapPosition
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -19,6 +21,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -144,7 +147,8 @@ fun CitiesCarousel(cities: List<LibraryCity>, openAll: () -> Unit, openCity: (St
         }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val columnWidth = maxWidth - 40.dp
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            val row = rememberLazyListState()
+            LazyRow(state = row, horizontalArrangement = Arrangement.spacedBy(10.dp), flingBehavior = rememberSnapFlingBehavior(row, SnapPosition.Start)) {
                 items(cities.chunked(3), key = { column -> column.first().city }) { column ->
                     Column(Modifier.width(columnWidth), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         column.forEach { city -> CarouselCity(city) { openCity(city.city) } }

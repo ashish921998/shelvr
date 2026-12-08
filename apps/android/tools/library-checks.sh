@@ -207,6 +207,7 @@ sleep 2
 shot 13b-search-in-city
 tap library_search_clear
 wait_for city_chip_selected "" 10
+wait_for city_chips_loaded "" 30
 wait_for save_row "" 30
 sleep 2
 shot 13c-city-browse

@@ -102,12 +102,14 @@ fun LibraryHomeScreen(
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = padding.calculateTopPadding() + 4.dp, bottom = padding.calculateBottomPadding() + 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item(key = "header", contentType = "header") { header() }
+            if (term.isEmpty() && city == null) {
+                item(key = "header", contentType = "header") { header() }
+            }
             item(key = "search", contentType = "search") { SearchField(query, library::setQuery) }
             val chipSource = if (term.isEmpty()) feed.rows else (search.display(term) as? LibrarySearch.Display.Items)?.rows.orEmpty()
             val chips = LibraryBrowse.cityChips(chipSource, city)
             if (chips.isNotEmpty()) {
-                item(key = "city-chips", contentType = "chips") { CityChips(chips, city, library::selectCity) }
+                item(key = "city-chips", contentType = "chips") { CityChips(chips, city, browse.loaded?.first == city, library::selectCity) }
             }
             when {
                 term.isNotEmpty() -> searchResults(term, search, city, library::retrySearch, open)
@@ -266,8 +268,8 @@ private fun LazyListScope.searchResults(term: String, search: LibrarySearch, cit
 }
 
 @Composable
-private fun CityChips(chips: List<String>, selected: String?, select: (String) -> Unit) {
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().testTag("city_chips")) {
+private fun CityChips(chips: List<String>, selected: String?, loaded: Boolean, select: (String) -> Unit) {
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().testTag(if (loaded) "city_chips_loaded" else "city_chips")) {
         items(chips, key = { it }) { name ->
             val chosen = name == selected
             FilterChip(

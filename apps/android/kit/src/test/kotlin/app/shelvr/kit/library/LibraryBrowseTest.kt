@@ -26,6 +26,13 @@ class LibraryBrowseTest {
     }
 
     @Test
+    fun rankingFoldsCaseFullySoStrasseMatchesStrasse() {
+        val saves = listOf(save("a", "Strassenfest"), save("b", "Straße"), save("c", "Hauptstraße"))
+        assertEquals(listOf("b", "a", "c"), ids(LibraryBrowse.ranked(saves, "strasse")))
+        assertEquals(listOf("b", "a", "c"), ids(LibraryBrowse.ranked(saves, "STRASSE")))
+    }
+
+    @Test
     fun inCityMatchesTheCityIgnoringCaseAndSpacing() {
         val saves = listOf(save("a", cities = listOf("New  York")), save("b", cities = listOf("Lisbon")), save("c"))
         assertEquals(listOf("a"), ids(LibraryBrowse.inCity(saves, "new york")))
