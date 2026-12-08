@@ -142,6 +142,7 @@ fun CalendarScreen(city: String?, open: (String) -> Unit, actions: @Composable (
                     agenda.plans.forEach { plan -> PlanRows(plan, { open("/city/${Uri.encode(plan.city)}") }) { removing = plan.id } }
                     when {
                         trips is Loaded.Failed || plans is Loaded.Failed -> Retry { attempt++ }
+                        trips is Loaded.Loading || plans is Loaded.Loading -> Loading(Modifier.testTag("calendar_loading"))
                         agenda.isEmpty -> {
                             Text(
                                 stringResource(R.string.calendar_emptyDay),
