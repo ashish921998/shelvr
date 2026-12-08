@@ -33,6 +33,12 @@ class LibraryBrowseTest {
     }
 
     @Test
+    fun rankingTreatsNoBreakSpacesAsSpaces() {
+        val saves = listOf(save("a", "Cafe Lisboa Norte"), save("b", "Cafe\u00A0Lisboa"))
+        assertEquals(listOf("b", "a"), ids(LibraryBrowse.ranked(saves, "cafe lisboa")))
+    }
+
+    @Test
     fun inCityMatchesTheCityIgnoringCaseAndSpacing() {
         val saves = listOf(save("a", cities = listOf("New  York")), save("b", cities = listOf("Lisbon")), save("c"))
         assertEquals(listOf("a"), ids(LibraryBrowse.inCity(saves, "new york")))

@@ -6,7 +6,7 @@ import java.util.Locale
 
 object LibraryBrowse {
     private val MARKS = Regex("\\p{Mn}+")
-    private val WHITESPACE = Regex("\\s+")
+    private val WHITESPACE = Regex("[\\s\\p{Z}]+")
 
     fun ranked(saves: List<LibrarySave>, query: String): List<LibrarySave> {
         val key = searchKey(query)
