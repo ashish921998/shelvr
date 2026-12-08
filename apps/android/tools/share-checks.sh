@@ -284,26 +284,35 @@ for ((i = 0; i < 30; i += 2)); do
   sleep 2
 done
 [[ -n $image_uri ]] || fail "MediaStore never listed $IMAGE"
+show_library
+top_before=$(nodes recent_save text | head -n 1 || true)
 log "sharing $image_uri"
 adb shell am start -W -a android.intent.action.SEND -t image/png -d "$image_uri" --grant-read-uri-permission \
   --eu android.intent.extra.STREAM "$image_uri" -n "$PKG/$SHARE" >/dev/null
-image_failed=
-for ((i = 0; i < 60; i += 2)); do
+outcome=
+for ((i = 0; i < 90; i += 2)); do
   dismiss_system_dialog
-  [[ -n $(nodes share_failure text) ]] && { image_failed=1; break; }
+  [[ -n $(nodes share_failure text) ]] && { outcome=refused; break; }
+  show_library
+  top=$(nodes recent_save text | head -n 1 || true)
+  [[ -n $top && $top != "$top_before" ]] && { outcome=saved; break; }
   sleep 2
 done
-if [[ -n $image_failed ]]; then
-  [[ -n $(nodes share_see_plans text) ]] || fail "the image share failed for a reason other than the free plan"
-  log "the free plan asks for Pro before saving the shared image"
-  shot 12-image-needs-pro
-  tap share_delete
-  wait_inbox_empty
-else
-  wait_inbox_empty
-  log "the shared image saved"
-  shot 12-image-saved
-fi
+case $outcome in
+  refused)
+    [[ -n $(nodes share_see_plans text) ]] || fail "the image share failed for a reason other than the free plan"
+    log "the free plan asks for Pro before saving the shared image"
+    shot 12-image-needs-pro
+    tap share_delete
+    wait_inbox_empty
+    ;;
+  saved)
+    wait_inbox_empty
+    log "the shared image saved as '$top'"
+    shot 12-image-saved
+    ;;
+  *) fail "the shared image neither saved nor stopped at the Pro gate after 90s" ;;
+esac
 adb shell rm -f "/sdcard/Pictures/$IMAGE" >/dev/null 2>&1 || true
 
 log "all share checks passed"

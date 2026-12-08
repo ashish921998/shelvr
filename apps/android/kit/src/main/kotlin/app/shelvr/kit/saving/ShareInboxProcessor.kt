@@ -53,7 +53,7 @@ class ShareInboxProcessor(private val inbox: ShareInbox, private val saver: Shar
                 throw error
             } catch (error: Exception) {
                 checkpoint()
-                observe(failed(attempt, payload.kind, error))
+                observe(failedEvent(attempt, payload.kind, error))
                 failed = true
                 throw error
             }
@@ -83,7 +83,7 @@ class ShareInboxProcessor(private val inbox: ShareInbox, private val saver: Shar
         )
     }
 
-    private fun failed(attempt: Attempt, kind: InboxPayload.Kind, error: Throwable): Event.Failed {
+    private fun failedEvent(attempt: Attempt, kind: InboxPayload.Kind, error: Throwable): Event.Failed {
         if (kind != InboxPayload.Kind.IMAGE) return Event.Failed(attempt, SaveRefused.stage(error))
         val failure = imageFailure(error)
         return Event.Failed(attempt, failure.stage, failure.imageReason)
