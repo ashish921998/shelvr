@@ -16,7 +16,7 @@ sealed interface CityRoute {
 
     @Serializable data class Card(val city: String) : CityRoute
 
-    @Serializable data class GoOut(val city: String, val listId: String? = null) : CityRoute
+    @Serializable data class GoOut(val city: String, val listId: String? = null, val from: String = "go_out") : CityRoute
 
     @Serializable data class DatePlan(val city: String, val listId: String? = null, val date: String? = null) : CityRoute
 

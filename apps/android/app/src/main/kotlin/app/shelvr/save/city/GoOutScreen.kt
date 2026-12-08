@@ -51,8 +51,15 @@ import kotlinx.serialization.json.Json
 private data class GoOutList(val places: List<GoOutPlace>)
 
 @Composable
-fun GoOutScreen(city: String, listId: String?, navigator: CityNavigator) {
+fun GoOutScreen(city: String, listId: String?, from: String, navigator: CityNavigator) {
     var picking by rememberSaveable { mutableStateOf(false) }
+    var opened by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!opened) {
+            opened = true
+            Analytics.capture("go_out_opened", mapOf("shared" to (listId != null), "from" to from))
+        }
+    }
     val title = stringResource(if (picking) R.string.go_out_question else R.string.plan_go_out)
     BackHandler(enabled = picking) { picking = false }
     CityScaffold(title, { if (picking) picking = false else navigator.back() }) { padding ->
@@ -60,24 +67,17 @@ fun GoOutScreen(city: String, listId: String?, navigator: CityNavigator) {
             if (picking) {
                 SpotPicker(city, listId)
             } else {
-                PlanCards(city, listId, navigator) { picking = true }
+                PlanCards(city, listId, from, navigator) { picking = true }
             }
         }
     }
 }
 
 @Composable
-private fun PlanCards(city: String, listId: String?, navigator: CityNavigator, pick: () -> Unit) {
+private fun PlanCards(city: String, listId: String?, from: String, navigator: CityNavigator, pick: () -> Unit) {
     var choosingDay by rememberSaveable { mutableStateOf(false) }
-    var opened by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        if (!opened) {
-            opened = true
-            Analytics.capture("go_out_opened", mapOf("shared" to (listId != null), "from" to "go_out"))
-        }
-    }
     fun start(day: PlanDay?, chosen: String) {
-        Analytics.capture("city_plan_started", mapOf("kind" to if (day == null) "trip" else "date", "when" to chosen, "from" to "go_out"))
+        Analytics.capture("city_plan_started", mapOf("kind" to if (day == null) "trip" else "date", "when" to chosen, "from" to from))
         navigator.open(
             when {
                 day != null -> CityRoute.DatePlan(city, listId, day.key)
