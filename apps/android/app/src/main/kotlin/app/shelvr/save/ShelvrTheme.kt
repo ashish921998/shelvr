@@ -22,11 +22,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.core.view.WindowCompat
 import app.shelvr.kit.account.Appearance
+import app.shelvr.kit.account.StoredChoice
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 
 private val Light = lightColorScheme(
@@ -80,20 +78,20 @@ private val Dark = darkColorScheme(
 object AppearanceSetting {
     private const val PREFERENCES = "shelvr-appearance"
     private const val KEY = "appearance"
-    private val current = MutableStateFlow(Appearance.SYSTEM)
 
-    val value: StateFlow<Appearance> = current.asStateFlow()
+    @Volatile
+    private var choice = StoredChoice(Appearance.SYSTEM) {}
 
-    suspend fun load(context: Context) {
-        current.value = withContext(Dispatchers.IO) { Appearance.stored(preferences(context).getString(KEY, null)) }
+    val value: StateFlow<Appearance> get() = choice.value
+
+    fun load(context: Context) {
+        val preferences = context.applicationContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+        choice = StoredChoice(Appearance.stored(preferences.getString(KEY, null))) { appearance ->
+            withContext(Dispatchers.IO) { preferences.edit().putString(KEY, appearance.key).commit() }
+        }
     }
 
-    suspend fun set(context: Context, appearance: Appearance) {
-        current.value = appearance
-        withContext(NonCancellable + Dispatchers.IO) { preferences(context).edit().putString(KEY, appearance.key).commit() }
-    }
-
-    private fun preferences(context: Context) = context.applicationContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+    suspend fun set(appearance: Appearance) = choice.set(appearance)
 }
 
 @Composable

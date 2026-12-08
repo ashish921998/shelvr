@@ -5,16 +5,16 @@ import org.junit.Test
 
 class NotificationAccessTest {
     private fun access(
+        history: PermissionHistory = PermissionHistory(),
+        rationale: Boolean = false,
         enabled: Boolean = false,
         runtimePermission: Boolean = true,
         granted: Boolean = false,
-        asked: Boolean = false,
-        rationale: Boolean = false,
-    ) = NotificationAccess.of(enabled, runtimePermission, granted, asked, rationale)
+    ) = NotificationAccess.of(enabled, runtimePermission, granted, rationale, history.observe(rationale))
 
     @Test
     fun enabledNotificationsNeedNothing() {
-        assertEquals(NotificationAccess.ALLOWED, access(enabled = true, granted = true, asked = true))
+        assertEquals(NotificationAccess.ALLOWED, access(enabled = true, granted = true))
     }
 
     @Test
@@ -23,13 +23,33 @@ class NotificationAccessTest {
     }
 
     @Test
-    fun oneDenialStillAllowsAnotherRequest() {
-        assertEquals(NotificationAccess.REQUESTABLE, access(asked = true, rationale = true))
+    fun dismissingTheFirstPromptStillAllowsAnotherRequest() {
+        val dismissed = PermissionHistory().denied(rationale = false)
+        assertEquals(NotificationAccess.REQUESTABLE, access(dismissed))
     }
 
     @Test
-    fun aPermanentDenialFallsBackToSettings() {
-        assertEquals(NotificationAccess.SETTINGS, access(asked = true, rationale = false))
+    fun oneDenialStillAllowsAnotherRequest() {
+        val denied = PermissionHistory().denied(rationale = true)
+        assertEquals(NotificationAccess.REQUESTABLE, access(denied, rationale = true))
+    }
+
+    @Test
+    fun aSecondDenialFallsBackToSettings() {
+        val twice = PermissionHistory().denied(rationale = true).denied(rationale = false)
+        assertEquals(NotificationAccess.SETTINGS, access(twice))
+    }
+
+    @Test
+    fun aRationaleSeenOnASettingsVisitMarksTheNextDenialPermanent() {
+        val seen = PermissionHistory().observe(rationale = true)
+        assertEquals(NotificationAccess.SETTINGS, access(seen.denied(rationale = false)))
+    }
+
+    @Test
+    fun twoUnexplainedDenialsFallBackToSettings() {
+        val twice = PermissionHistory().denied(rationale = false).denied(rationale = false)
+        assertEquals(NotificationAccess.SETTINGS, access(twice))
     }
 
     @Test
@@ -39,6 +59,6 @@ class NotificationAccessTest {
 
     @Test
     fun aGrantedPermissionWithNotificationsOffFallsBackToSettings() {
-        assertEquals(NotificationAccess.SETTINGS, access(granted = true, asked = true))
+        assertEquals(NotificationAccess.SETTINGS, access(granted = true))
     }
 }

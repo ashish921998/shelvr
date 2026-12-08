@@ -251,7 +251,6 @@ private fun SettingsScreen(session: SessionViewModel, openUrl: (String) -> Unit)
 
 @Composable
 private fun AppearancePicker() {
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val chosen by AppearanceSetting.value.collectAsStateWithLifecycle()
     Text(stringResource(R.string.profile_appearance), style = MaterialTheme.typography.titleSmall)
@@ -259,7 +258,7 @@ private fun AppearancePicker() {
         APPEARANCES.forEachIndexed { index, (appearance, label) ->
             SegmentedButton(
                 selected = chosen == appearance,
-                onClick = { scope.launch { AppearanceSetting.set(context, appearance) } },
+                onClick = { scope.launch { AppearanceSetting.set(appearance) } },
                 shape = SegmentedButtonDefaults.itemShape(index, APPEARANCES.size),
                 modifier = Modifier.testTag("appearance_${appearance.key}"),
             ) { Text(stringResource(label), maxLines = 1) }
@@ -270,6 +269,7 @@ private fun AppearancePicker() {
 @Composable
 private fun ReminderToggles(pro: ProViewModel, access: NotificationAccess?, recheck: () -> Unit) {
     val context = LocalContext.current
+    val activity = LocalActivity.current
     val app = context.applicationContext as ShelvrApplication
     val scope = rememberCoroutineScope()
     val permitted = access == NotificationAccess.ALLOWED
@@ -277,8 +277,11 @@ private fun ReminderToggles(pro: ProViewModel, access: NotificationAccess?, rech
     val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         Analytics.capture("notification_permission_result", mapOf("outcome" to if (granted) "granted" else "denied"))
         if (granted) app.push.retryEnrollment() else app.push.refresh()
-        recheck()
-        answer?.complete(granted)
+        scope.launch {
+            activity?.let { NotificationPermission.recordResult(it, granted) }
+            recheck()
+            answer?.complete(granted)
+        }
     }
     var attempt by remember { mutableIntStateOf(0) }
     var busy by remember { mutableStateOf(false) }
@@ -334,10 +337,10 @@ private fun ReminderToggles(pro: ProViewModel, access: NotificationAccess?, rech
     }
 
     choices?.let { current ->
-        Toggle(stringResource(R.string.notifications_toggleLabel), permitted && current.weeklyShelfEnabled, !busy, "weekly_toggle") {
+        Toggle(stringResource(R.string.notifications_toggleLabel), current.weeklyShelfEnabled, !busy, "weekly_toggle") {
             set(it, weekly = true)
         }
-        Toggle(stringResource(R.string.notifications_remindersToggle), permitted && current.remindersEnabled, !busy, "reminders_toggle") {
+        Toggle(stringResource(R.string.notifications_remindersToggle), current.remindersEnabled, !busy, "reminders_toggle") {
             set(it, weekly = false)
         }
     }
