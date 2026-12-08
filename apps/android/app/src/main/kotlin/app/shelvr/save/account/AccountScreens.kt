@@ -3,6 +3,7 @@ package app.shelvr.save.account
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -27,6 +28,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -47,9 +49,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.currentStateAsState
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
 import app.shelvr.kit.account.Appearance
 import app.shelvr.kit.push.NotificationAccess
 import app.shelvr.save.AccountDiagnostics
@@ -258,6 +263,11 @@ private fun AppearancePicker() {
     }
 }
 
+internal class ReminderSaving : ViewModel() {
+    var busy by mutableStateOf(false)
+    var message by mutableStateOf<Int?>(null)
+}
+
 @Composable
 private fun ReminderToggles(pro: ProViewModel, access: NotificationAccess, recheck: () -> Unit) {
     val context = LocalContext.current
@@ -265,8 +275,11 @@ private fun ReminderToggles(pro: ProViewModel, access: NotificationAccess, reche
     val scope = rememberCoroutineScope()
     val permitted = access == NotificationAccess.ALLOWED
     var attempt by remember { mutableIntStateOf(0) }
-    var busy by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf<Int?>(null) }
+    val saving = viewModel<ReminderSaving>()
+    val activity = LocalActivity.current
+    DisposableEffect(saving) {
+        onDispose { if (activity?.isChangingConfigurations != true) saving.message = null }
+    }
     var pendingWeekly by rememberSaveable { mutableStateOf<Boolean?>(null) }
     var pendingUser by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingSession by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -282,8 +295,8 @@ private fun ReminderToggles(pro: ProViewModel, access: NotificationAccess, reche
     fun disabled(weekly: Boolean) = if (weekly) R.string.notifications_disabledBody else R.string.notifications_remindersDisabledBody
 
     fun save(enabled: Boolean, weekly: Boolean, owner: ProAccount) {
-        busy = true
-        app.scope.launch {
+        saving.busy = true
+        saving.viewModelScope.launch {
             try {
                 if (!pro.isCurrent(owner)) return@launch
                 val timezone = TimeZone.getDefault().id
@@ -296,13 +309,13 @@ private fun ReminderToggles(pro: ProViewModel, access: NotificationAccess, reche
                 val saved = app.client.subscribe<NotificationChoices>("notifications:getPreferences").first().getOrThrow()
                 if (!pro.isCurrent(owner)) return@launch
                 choices = saved
-                if ((if (weekly) saved.weeklyShelfEnabled else saved.remindersEnabled) != enabled) message = R.string.errors_retrySoon
+                if ((if (weekly) saved.weeklyShelfEnabled else saved.remindersEnabled) != enabled) saving.message = R.string.errors_retrySoon
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                message = R.string.errors_retrySoon
+                if (pro.isCurrent(owner)) saving.message = R.string.errors_retrySoon
             } finally {
-                busy = false
+                saving.busy = false
             }
         }
     }
@@ -317,18 +330,18 @@ private fun ReminderToggles(pro: ProViewModel, access: NotificationAccess, reche
         pendingUser = null
         pendingSession = null
         when {
-            !granted -> message = disabled(weekly)
+            !granted -> saving.message = disabled(weekly)
             pro.isCurrent(owner) -> save(true, weekly, owner)
         }
     }
 
     fun set(enabled: Boolean, weekly: Boolean) {
-        if (busy || pendingWeekly != null) return
+        if (saving.busy || pendingWeekly != null) return
         val owner = pro.liveAccount() ?: return
-        message = null
+        saving.message = null
         if (!enabled || permitted) return save(enabled, weekly, owner)
         if (access != NotificationAccess.REQUESTABLE || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-            message = disabled(weekly)
+            saving.message = disabled(weekly)
             return
         }
         pendingWeekly = weekly
@@ -342,10 +355,10 @@ private fun ReminderToggles(pro: ProViewModel, access: NotificationAccess, reche
     }
 
     choices?.let { current ->
-        Toggle(stringResource(R.string.notifications_toggleLabel), permitted && current.weeklyShelfEnabled, !busy && pendingWeekly == null, "weekly_toggle") {
+        Toggle(stringResource(R.string.notifications_toggleLabel), permitted && current.weeklyShelfEnabled, !saving.busy && pendingWeekly == null, "weekly_toggle") {
             set(it, weekly = true)
         }
-        Toggle(stringResource(R.string.notifications_remindersToggle), permitted && current.remindersEnabled, !busy && pendingWeekly == null, "reminders_toggle") {
+        Toggle(stringResource(R.string.notifications_remindersToggle), permitted && current.remindersEnabled, !saving.busy && pendingWeekly == null, "reminders_toggle") {
             set(it, weekly = false)
         }
     }
@@ -353,7 +366,7 @@ private fun ReminderToggles(pro: ProViewModel, access: NotificationAccess, reche
         Text(stringResource(R.string.errors_retrySoon), style = MaterialTheme.typography.bodySmall)
         TextButton(onClick = { attempt += 1 }) { Text(stringResource(R.string.common_retry)) }
     }
-    message?.let { Text(stringResource(it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    saving.message?.let { Text(stringResource(it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
 }
 
 @Composable
