@@ -19,4 +19,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "shelvr-android"
-include(":kit", ":app")
+include(":kit", ":app", ":benchmark")

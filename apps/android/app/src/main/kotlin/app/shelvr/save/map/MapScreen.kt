@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.ReportDrawnWhen
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -162,6 +163,7 @@ fun MapScreen(userId: String, onCityInView: (String?) -> Unit, open: (String) ->
     camera.padding = with(density) { 48.dp.roundToPx() }
 
     var mapLoaded by remember { mutableStateOf(false) }
+    ReportDrawnWhen { mapLoaded }
     var opened by rememberSaveable { mutableStateOf(false) }
     var reported by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current

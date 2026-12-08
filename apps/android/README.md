@@ -152,6 +152,36 @@ minutes instead, past the access token's one-hour lifetime. `map-checks.sh` ends
 and logs as the `emulator-checks` artifact, and every failure adds a screenshot and a UI dump named
 after it.
 
+## Benchmark
+
+`benchmark/` holds Macrobenchmark tests for the app's speed. Their numbers are a baseline that
+shows when a change makes the app slower.
+
+- `StartupBenchmark.coldStartToMap`: 10 cold starts. It reports time to the first frame and
+  time until the map has drawn (`StartupTimingMetric`; the map calls `reportFullyDrawn` once
+  its projection is ready).
+- `LibraryScrollBenchmark.scrollLibrary`: opens the Library from the Map, then makes three swipes
+  down and three up, 5 times. It reports frame timing (`FrameTimingMetric`). The dev fixtures
+  hold only a few saves, so the feed is short.
+
+The tests run against the `benchmark` build type. It is the Release build (R8, not debuggable,
+profileable) on the dev deployment, signed with the debug key under the `.preview` package. On
+the first run they sign in anonymously and load the dev fixtures, as the emulator checks do.
+
+On a phone with USB debugging on:
+
+```sh
+./gradlew :benchmark:connectedBenchmarkAndroidTest
+```
+
+This installs the benchmark build over `app.shelvr.save.preview`. Results are in
+`benchmark/build/outputs/connected_android_test_additional_output`, with one JSON file per run.
+Compare runs on the same phone only.
+
+In CI, the `android-benchmark` label, or a run started by hand, runs the tests on the emulator and
+keeps the JSON as the `android-benchmark` artifact. That emulator draws in software, so its
+numbers only show that the tests run.
+
 ## Copy and analytics
 
 - **Copy.** `app/src/main/res/values*/copy.xml` is written from `apps/native/src/locales/*.json`
