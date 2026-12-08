@@ -1,5 +1,9 @@
 package app.shelvr.save.city
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.text.format.DateFormat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -34,6 +38,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -49,6 +54,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -59,6 +65,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import app.shelvr.kit.city.CalendarTrip
 import app.shelvr.kit.city.CalendarTripDay
 import app.shelvr.kit.city.CityCalls
@@ -85,7 +92,7 @@ fun CalendarScreen(city: String?, navigator: CityNavigator, openOther: ((String)
     val backend = rememberCityBackend()
     val scope = rememberCoroutineScope()
     val locale = LocalConfiguration.current.locales[0]
-    val today = PlanDay.today()
+    val today = rememberToday()
     var dayKey by rememberSaveable { mutableStateOf(today.key) }
     val day = PlanDay.parse(dayKey) ?: today
     val week = day.week
@@ -110,14 +117,14 @@ fun CalendarScreen(city: String?, navigator: CityNavigator, openOther: ((String)
             SectionCard(Modifier.testTag("calendar_day")) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = { move(-1L) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, null) }
+                        IconButton(onClick = { move(-1L) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, fullDay(day.adding(-1L), locale)) }
                         Text(
                             fullDay(day, locale),
                             style = MaterialTheme.typography.titleMedium,
                             textAlign = TextAlign.Center,
                             modifier = Modifier.weight(1f).semantics { heading() }.testTag("calendar_day_title"),
                         )
-                        IconButton(onClick = { move(1L) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) }
+                        IconButton(onClick = { move(1L) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, fullDay(day.adding(1L), locale)) }
                     }
                     if (day >= today) {
                         CalendarRow(stringResource(R.string.homePlaces_planDate), null, Icons.Filled.Favorite, true, Modifier.testTag("calendar_plan_date")) {
@@ -184,6 +191,29 @@ fun CalendarScreen(city: String?, navigator: CityNavigator, openOther: ((String)
             confirmButton = { TextButton(onClick = { removeFailed = false }) { Text(stringResource(R.string.common_close)) } },
         )
     }
+}
+
+@Composable
+private fun rememberToday(): PlanDay {
+    val context = LocalContext.current
+    var today by remember { mutableStateOf(PlanDay.today()) }
+    DisposableEffect(context) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                today = PlanDay.today()
+            }
+        }
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_TIME_TICK)
+            addAction(Intent.ACTION_DATE_CHANGED)
+            addAction(Intent.ACTION_TIME_CHANGED)
+            addAction(Intent.ACTION_TIMEZONE_CHANGED)
+        }
+        ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        today = PlanDay.today()
+        onDispose { context.unregisterReceiver(receiver) }
+    }
+    return today
 }
 
 private fun fullDay(day: PlanDay, locale: Locale): String =
