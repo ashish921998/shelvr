@@ -235,6 +235,20 @@ sleep 3
 shot 15-item-detail
 title=$(text item_title)
 [[ -n $title ]] || { log "FAIL: the opened save shows no title"; exit 1; }
+has item_meta || { log "FAIL: the opened save shows no city, place count and date line"; shot failure-item-meta; exit 1; }
+for _ in 1 2 3 4 5; do
+  has item_map && break
+  adb shell input swipe 40 1500 40 700 300
+  sleep 1
+done
+has item_map || { log "FAIL: a save with mapped places shows no map"; shot failure-item-map; exit 1; }
+sleep 2
+shot 15b-item-places-map
+has item_plan || { log "FAIL: a save with a city and places shows no Make a plan button"; exit 1; }
+for _ in 1 2 3 4 5; do
+  adb shell input swipe 40 700 40 1500 300
+  sleep 1
+done
 adb shell "am start -W -a android.intent.action.VIEW -p $PKG -d 'https://tryshelvr.app/auth/callback?code=stale'" >/dev/null
 sleep 3
 wait_for item_title "$title" 10

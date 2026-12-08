@@ -10,6 +10,7 @@ import app.shelvr.kit.auth.OAuthOutcome
 import app.shelvr.kit.auth.SignInCredential
 import app.shelvr.kit.onboarding.WelcomeHandoff
 import app.shelvr.kit.onboarding.WelcomePurpose
+import app.shelvr.save.platform.Analytics
 import dev.convex.android.WebSocketState
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
@@ -132,6 +133,7 @@ class SessionViewModel(application: Application, private val saved: SavedStateHa
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
+                Analytics.failure("sign_out_failed")
                 _signOutFailed.value = true
             } finally {
                 _signingOut.value = false
@@ -159,6 +161,7 @@ class SessionViewModel(application: Application, private val saved: SavedStateHa
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
+                Analytics.failure("account_deletion_failed")
                 _deleteFailed.value = true
             } finally {
                 release.cancel()

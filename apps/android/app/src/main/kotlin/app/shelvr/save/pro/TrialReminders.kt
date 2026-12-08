@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.AlertDialog
@@ -19,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -40,6 +42,7 @@ import app.shelvr.kit.pro.TrialNotification
 import app.shelvr.save.R
 import app.shelvr.save.ShelvrApplication
 import app.shelvr.save.platform.copy
+import app.shelvr.save.push.NotificationPermission
 import app.shelvr.save.push.PushNotifications
 import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
@@ -249,8 +252,12 @@ fun TrialReminderObserver(pro: ProViewModel, home: Boolean) {
     var primer by remember { mutableStateOf<String?>(null) }
     var previous by remember { mutableStateOf<Pair<String?, String?>>(null to null) }
     var refreshes by remember { mutableStateOf(0) }
+    val activity = LocalActivity.current
+    var rationaleBefore by rememberSaveable { mutableStateOf(false) }
+    var grantedBefore by rememberSaveable { mutableStateOf(false) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         Pro.capture("trial_reminder_permission", mapOf("granted" to granted))
+        NotificationPermission.captureResult(granted, activity, rationaleBefore, wasGranted = grantedBefore)
         (context.applicationContext as ShelvrApplication).push.let { if (granted) it.retryEnrollment() else it.refresh() }
         refreshes += 1
     }
@@ -300,7 +307,11 @@ fun TrialReminderObserver(pro: ProViewModel, home: Boolean) {
                 TextButton(onClick = {
                     primer = null
                     Pro.capture("trial_reminder_primer", mapOf("outcome" to "accepted"))
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        rationaleBefore = NotificationPermission.rationale(activity)
+                        grantedBefore = NotificationPermission.granted(context)
+                        permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
                 }) { Text(stringResource(R.string.notifications_trialPrimerAllow)) }
             },
             dismissButton = {
