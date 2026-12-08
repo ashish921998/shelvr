@@ -77,6 +77,35 @@ struct ResubscribingTests {
     #expect(ffi.cancels.withLock { $0 } == 1)
   }
 
+  @Test func theFirstValueDeadlineIsNeverLostWhenManyAttemptsExpireTogether() async throws {
+    let delivered = await withTaskGroup(of: Bool.self) { group in
+      for _ in 0..<400 {
+        group.addTask {
+          let ffi = EarlyFirstValueFFI()
+          let client = ConvexClient(ffiClient: ffi)
+          nonisolated(unsafe) let publisher = resubscribing(
+            firstValueWithin: .milliseconds(100), on: DispatchQueue.global()
+          ) { client.subscribe(to: "items:listItemsPage", yielding: Int.self) }
+          return await withTaskGroup(of: Bool.self) { race in
+            race.addTask {
+              var values = publisher.values.makeAsyncIterator()
+              return (try? await values.next()) == 2
+            }
+            race.addTask {
+              try? await Task.sleep(for: .seconds(10))
+              return false
+            }
+            let first = await race.next() ?? false
+            race.cancelAll()
+            return first
+          }
+        }
+      }
+      return await group.reduce(0) { $0 + ($1 ? 1 : 0) }
+    }
+    #expect(delivered == 400)
+  }
+
   @Test func aSubscriptionThatHasDeliveredStaysOpenWhenItGoesQuiet() async throws {
     let ffi = EarlyFirstValueFFI(firstEarly: false, gap: .milliseconds(1500))
     var values = live(client(ffi)).values.makeAsyncIterator()
