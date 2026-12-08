@@ -49,6 +49,8 @@ suspend inline fun <reified T> CityBackend.act(call: ConvexCall): T = client.act
 
 fun Throwable.isProRequired(): Boolean = this is ConvexError && PlanFailure.isProRequired(data)
 
+fun Throwable.planningFailure(): String = PlanFailure.reason((this as? ConvexError)?.data)
+
 @Composable
 fun rememberCityBackend(): CityBackend {
     val context = LocalContext.current.applicationContext

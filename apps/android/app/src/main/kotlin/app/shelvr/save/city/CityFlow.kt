@@ -15,6 +15,7 @@ import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import app.shelvr.kit.city.EntryStack
+import app.shelvr.kit.city.PlanDay
 import app.shelvr.kit.city.PlanLink
 import java.math.BigDecimal
 import kotlinx.serialization.json.Json
@@ -69,7 +70,7 @@ private fun CityDestination(route: CityRoute, navigator: CityNavigator, openOthe
         is CityRoute.City -> CityScreen(route.name, navigator, openOther)
         is CityRoute.Card -> CityCardScreen(route.city, navigator)
         is CityRoute.GoOut -> GoOutScreen(route.city, route.listId, navigator)
-        is CityRoute.DatePlan -> DatePlanScreen(route.city, route.listId, navigator)
+        is CityRoute.DatePlan -> DatePlanScreen(route.city, route.listId, route.date?.let { PlanDay.parse(it) }, navigator)
         is CityRoute.NewTrip -> NewTripScreen(route.city, route.listId, navigator)
         is CityRoute.BlankTrip -> BlankTripScreen(route.city, navigator)
         is CityRoute.Trip -> TripScreen(route.id, route.sharedOnly, navigator)

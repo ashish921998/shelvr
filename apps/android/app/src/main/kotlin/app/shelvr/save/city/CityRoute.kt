@@ -1,5 +1,6 @@
 package app.shelvr.save.city
 
+import app.shelvr.kit.city.PlanDay
 import app.shelvr.kit.city.PlanLink
 import app.shelvr.kit.city.PlanRoutes
 import app.shelvr.kit.city.TripEdit
@@ -17,7 +18,7 @@ sealed interface CityRoute {
 
     @Serializable data class GoOut(val city: String, val listId: String? = null) : CityRoute
 
-    @Serializable data class DatePlan(val city: String, val listId: String? = null) : CityRoute
+    @Serializable data class DatePlan(val city: String, val listId: String? = null, val date: String? = null) : CityRoute
 
     @Serializable data class NewTrip(val city: String, val listId: String? = null) : CityRoute
 
@@ -36,7 +37,7 @@ sealed interface CityRoute {
                 "cities" -> Cities()
                 "city-card" -> city.takeIf { it.isNotEmpty() }?.let(::Card)
                 "go-out" -> if (city.isEmpty()) Cities(Pick.GO_OUT, listId) else GoOut(city, listId)
-                "date-plan" -> if (city.isEmpty()) Cities(Pick.GO_OUT, listId) else DatePlan(city, listId)
+                "date-plan" -> if (city.isEmpty()) Cities(Pick.GO_OUT, listId) else DatePlan(city, listId, link.value("date")?.let { PlanDay.parse(it) }?.key)
                 "new-trip" -> when {
                     link.value("mode") != "generate" && listId == null -> BlankTrip(city)
                     city.isEmpty() -> Cities(Pick.TRIP, listId)
