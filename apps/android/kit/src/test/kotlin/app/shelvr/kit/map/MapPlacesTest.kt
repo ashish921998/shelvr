@@ -194,5 +194,8 @@ class MapPlacesTest {
         assertNull(MapRows.catalogQuery(MapFilters(search = "tea", went = WentFilter.WENT), visited))
         assertEquals("tea", MapRows.catalogQuery(MapFilters(search = "tea", went = WentFilter.WENT), none))
         assertEquals("tea", MapRows.catalogQuery(MapFilters(search = "tea", kinds = setOf(PlaceKind.FOOD)), visited))
+        assertNull(MapRows.catalogQuery(MapFilters(search = "tea", went = WentFilter.WENT), null))
+        assertNull(MapRows.catalogQuery(MapFilters(search = "tea", went = WentFilter.WANT), null))
+        assertEquals("tea", MapRows.catalogQuery(MapFilters(search = "tea"), null))
     }
 }

@@ -344,6 +344,8 @@ if has map_search_attribution; then log "the results credit Overture Maps"; fi
 sleep 2
 shot 16-map-search
 log "opening the $SEARCHED result"
+result=$(named_center map_search_result "$SEARCHED")
+[[ -n $result ]] || fail map-search "the $SEARCHED result left the list before the tap"
 adb shell input tap $result
 wait_for map_place_sheet "" 15
 [[ -n $(named_center map_place_sheet "$SEARCHED") ]] || fail map-search-card "the place card is not $SEARCHED"

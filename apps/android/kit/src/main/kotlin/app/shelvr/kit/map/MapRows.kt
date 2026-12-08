@@ -99,8 +99,8 @@ object MapRows {
             CatalogPlaces(rows.map { it.place }, rows.any { it.source == "overture" })
         }
 
-    fun catalogQuery(filters: MapFilters, visited: Set<String>): String? =
-        filters.search.trim().takeIf { it.isNotEmpty() && (filters.went == WentFilter.ALL || visited.isEmpty()) }
+    fun catalogQuery(filters: MapFilters, visited: Set<String>?): String? =
+        filters.search.trim().takeIf { it.isNotEmpty() && (filters.went == WentFilter.ALL || visited?.isEmpty() == true) }
 
     fun catalogArgs(text: String): Map<String, Any?> = mapOf("text" to text)
 }

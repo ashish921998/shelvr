@@ -167,8 +167,9 @@ fun MapScreen(userId: String, onCityInView: (String?) -> Unit, open: (String) ->
     var placeId by rememberSaveable { mutableStateOf<String?>(null) }
     var placeHeld by remember { mutableStateOf<MapPlace?>(null) }
     var cluster by remember { mutableStateOf<List<MapPlace>?>(null) }
-    var pendingFilterFit by remember { mutableStateOf(false) }
-    var catalogRefit by remember { mutableStateOf(false) }
+    var pendingFilterFit by rememberSaveable { mutableStateOf(false) }
+    var catalogRefit by rememberSaveable { mutableStateOf(false) }
+    var resultsOpen by rememberSaveable { mutableStateOf(true) }
 
     val current = state
     val scene = current?.scene
@@ -220,8 +221,9 @@ fun MapScreen(userId: String, onCityInView: (String?) -> Unit, open: (String) ->
         )
     }
 
-    LaunchedEffect(pendingFilterFit, catalogRefit, current) {
+    LaunchedEffect(pendingFilterFit, catalogRefit, current, idle != null) {
         if (current == null || current.requested != filters) return@LaunchedEffect
+        val bounds = idle?.bounds ?: return@LaunchedEffect
         if (pendingFilterFit) {
             pendingFilterFit = false
             catalogRefit = current.catalogLoading
@@ -231,8 +233,7 @@ fun MapScreen(userId: String, onCityInView: (String?) -> Unit, open: (String) ->
             return@LaunchedEffect
         }
         val visible = current.scene.visible
-        val bounds = idle?.bounds
-        if (opened && visible.isNotEmpty() && bounds != null && visible.none { bounds.contains(LatLng(it.lat, it.lng)) }) {
+        if (opened && visible.isNotEmpty() && visible.none { bounds.contains(LatLng(it.lat, it.lng)) }) {
             camera.fit(visible, animated = true)
         }
     }
@@ -242,6 +243,7 @@ fun MapScreen(userId: String, onCityInView: (String?) -> Unit, open: (String) ->
         model.setFilters(next)
         pendingFilterFit = true
         catalogRefit = false
+        resultsOpen = true
     }
 
     fun pick(place: MapPlace) {
@@ -311,6 +313,8 @@ fun MapScreen(userId: String, onCityInView: (String?) -> Unit, open: (String) ->
                 MapSearchPanel(
                     state = current,
                     query = filters.search,
+                    resultsOpen = resultsOpen,
+                    onResultsOpen = { resultsOpen = it },
                     onQuery = { applyFilters(filters.copy(search = it)) },
                     onCancel = ::closeSearch,
                     onRetry = model::retry,
@@ -334,6 +338,7 @@ fun MapScreen(userId: String, onCityInView: (String?) -> Unit, open: (String) ->
                     onSearch = {
                         placeId = null
                         cluster = null
+                        resultsOpen = true
                         model.setSearching(true)
                     },
                     onRetry = model::retry,
@@ -421,6 +426,8 @@ private fun MapHeader(
 private fun MapSearchPanel(
     state: MapUiState?,
     query: String,
+    resultsOpen: Boolean,
+    onResultsOpen: (Boolean) -> Unit,
     onQuery: (String) -> Unit,
     onCancel: () -> Unit,
     onRetry: () -> Unit,
@@ -428,7 +435,6 @@ private fun MapSearchPanel(
 ) {
     val focus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
-    var resultsOpen by rememberSaveable { mutableStateOf(true) }
     var focusedOnce by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         if (!focusedOnce) {
@@ -446,7 +452,7 @@ private fun MapSearchPanel(
             TextField(
                 value = query,
                 onValueChange = {
-                    resultsOpen = true
+                    onResultsOpen(true)
                     onQuery(it)
                 },
                 placeholder = { Text(stringResource(R.string.map_searchPlaceholder)) },
@@ -462,7 +468,7 @@ private fun MapSearchPanel(
                 keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
                 modifier = Modifier.weight(1f).heightIn(min = 44.dp).focusRequester(focus)
-                    .onFocusChanged { if (it.isFocused) resultsOpen = true }.testTag("map_search_field"),
+                    .onFocusChanged { if (it.isFocused) onResultsOpen(true) }.testTag("map_search_field"),
             )
             Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surface, shadowElevation = 2.dp) {
                 TextButton(onClick = onCancel, modifier = Modifier.heightIn(min = 44.dp).testTag("map_search_cancel")) {
@@ -497,7 +503,7 @@ private fun MapSearchPanel(
                     for (place in visible.take(SEARCH_RESULTS)) {
                         SearchResult(place) {
                             focusManager.clearFocus()
-                            resultsOpen = false
+                            onResultsOpen(false)
                             onResult(place)
                         }
                     }

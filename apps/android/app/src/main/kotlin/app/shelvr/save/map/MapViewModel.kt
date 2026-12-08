@@ -12,6 +12,8 @@ import app.shelvr.kit.map.MapPlace
 import app.shelvr.kit.map.MapRows
 import app.shelvr.kit.map.MapScene
 import app.shelvr.kit.map.MapVisit
+import app.shelvr.kit.map.PlaceKind
+import app.shelvr.kit.map.WentFilter
 import app.shelvr.save.ShelvrApplication
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -30,6 +32,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.runningFold
+import kotlinx.coroutines.flow.runningReduce
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.serialization.json.JsonElement
@@ -64,7 +67,13 @@ class MapViewModel(application: Application, private val handle: SavedStateHandl
     private val client = (application as ShelvrApplication).client
     private val retry = MutableStateFlow(0)
     private val area = MutableStateFlow(DiscoverBox.WORLD)
-    private val _filters = MutableStateFlow(MapFilters(search = handle.get<String>(SEARCH).orEmpty()))
+    private val _filters = MutableStateFlow(
+        MapFilters(
+            went = WentFilter.entries.firstOrNull { it.name == handle.get<String>(WENT) } ?: WentFilter.ALL,
+            kinds = handle.get<ArrayList<String>>(KINDS).orEmpty().mapNotNull(PlaceKind::of).toSet(),
+            search = handle.get<String>(SEARCH).orEmpty(),
+        ),
+    )
 
     val filters: StateFlow<MapFilters> = _filters.asStateFlow()
     val searching: StateFlow<Boolean> = handle.getStateFlow(SEARCHING, false)
@@ -77,16 +86,18 @@ class MapViewModel(application: Application, private val handle: SavedStateHandl
                 .catch { emit(Feed.Failed) }
         }
 
-    private val saved = feed(MapRows.SAVED_PLACES, null, MapRows::saved)
+    private val saved = feed(MapRows.SAVED_PLACES, null, MapRows::saved).keepLoaded()
         .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
-    private val visits = feed(MapRows.VISITS, null, MapRows::visits)
+    private val visits = feed(MapRows.VISITS, null, MapRows::visits).keepLoaded()
         .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
 
-    private fun catalogQuery(filters: MapFilters, saved: Feed<List<MapPlace>>, visits: Feed<List<MapVisit>>): String? =
-        MapRows.catalogQuery(
-            filters,
-            MapVisit.visitedIds((visits as? Feed.Loaded)?.value.orEmpty(), (saved as? Feed.Loaded)?.value.orEmpty()),
-        )
+    private fun <T> Flow<Feed<T>>.keepLoaded(): Flow<Feed<T>> =
+        runningReduce { last, next -> if (next == Feed.Loading && last is Feed.Loaded) last else next }
+
+    private fun catalogQuery(filters: MapFilters, saved: Feed<List<MapPlace>>, visits: Feed<List<MapVisit>>): String? {
+        val visited = if (saved is Feed.Loaded && visits is Feed.Loaded) MapVisit.visitedIds(visits.value, saved.value) else null
+        return MapRows.catalogQuery(filters, visited)
+    }
 
     private val discover: Flow<AreaFeed> = area
         .flatMapLatest { box -> feed(MapRows.DISCOVER_IN_AREA, MapRows.areaArgs(box), MapRows::area).map { box to it } }
@@ -128,7 +139,8 @@ class MapViewModel(application: Application, private val handle: SavedStateHandl
             discoverLoaded = area.loaded,
             failed = saved == Feed.Failed || visits == Feed.Failed || area.failed || search == Feed.Failed,
             discoverFailed = area.failed,
-            catalogLoading = query != null && (search == null || search == Feed.Loading),
+            catalogLoading = (filters.hasSearch && (saved == Feed.Loading || visits == Feed.Loading)) ||
+                (query != null && (search == null || search == Feed.Loading)),
             includesOverture = results?.includesOverture == true,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -140,6 +152,8 @@ class MapViewModel(application: Application, private val handle: SavedStateHandl
     fun setFilters(next: MapFilters) {
         _filters.value = next
         handle[SEARCH] = next.search
+        handle[WENT] = next.went.name
+        handle[KINDS] = ArrayList(next.kinds.map { it.raw })
     }
 
     fun setSearching(on: Boolean) {
@@ -149,6 +163,8 @@ class MapViewModel(application: Application, private val handle: SavedStateHandl
     private companion object {
         const val SEARCH = "search"
         const val SEARCHING = "searching"
+        const val WENT = "went"
+        const val KINDS = "kinds"
     }
 
     fun retry() {
