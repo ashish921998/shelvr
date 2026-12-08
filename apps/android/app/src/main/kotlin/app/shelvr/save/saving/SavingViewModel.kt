@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import app.shelvr.kit.Backend
+import app.shelvr.kit.saving.InboxPayload
 import app.shelvr.kit.saving.PastedLink
 import app.shelvr.kit.saving.PendingShare
 import app.shelvr.kit.saving.SaveRefused
@@ -139,12 +140,22 @@ class SavingViewModel(application: Application, private val saved: SavedStateHan
         }
     }
 
+    private fun observe(event: ShareInboxProcessor.Event) {
+        when (event) {
+            is ShareInboxProcessor.Event.Saved -> _savedShares.tryEmit(event.count)
+            is ShareInboxProcessor.Event.Failed -> if (event.attempt.kind == InboxPayload.Kind.IMAGE.wire) {
+                Analytics.capture("images_save_failed", mapOf("reason" to event.imageReason, "image_count" to 1))
+            }
+            is ShareInboxProcessor.Event.Started -> Unit
+        }
+    }
+
     private suspend fun drainOnce(owner: String): ShareInboxProcessor.Failure? {
         var listing = emptySet<String>()
         return try {
             withContext(Dispatchers.IO) {
                 listing = runCatching { inbox.batchNames(owner) }.getOrDefault(emptySet())
-                processor.drain(owner, listed = { listing = it }) { if (it is ShareInboxProcessor.Event.Saved) _savedShares.tryEmit(it.count) }
+                processor.drain(owner, listed = { listing = it }, observe = ::observe)
             }
         } catch (error: CancellationException) {
             throw error
