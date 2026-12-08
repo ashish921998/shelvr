@@ -109,8 +109,8 @@ private fun Home(state: ShellState, shell: ShellViewModel, account: String, pro:
         Crossfade(targetState = state.tab, label = "tab") { tab ->
             tabs.SaveableStateProvider(tab.name) {
                 when (tab) {
-                    HomeTab.MAP -> MapTab(account, padding, onCityInView = { mapCity = it }, open = shell::open)
-                    HomeTab.LIBRARY -> LibraryTab(padding, open = shell::open, pro = pro, home = state.stack.isEmpty())
+                    HomeTab.MAP -> MapTab(account, padding, onCityInView = { mapCity = it }, open = shell::open) { shell.open(calendarLink(mapCity)) }
+                    HomeTab.LIBRARY -> LibraryTab(padding, open = shell::open, pro = pro, home = state.stack.isEmpty()) { shell.open(calendarLink(mapCity)) }
                 }
             }
         }

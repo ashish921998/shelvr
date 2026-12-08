@@ -314,7 +314,7 @@ private fun visitedMarker() = com.google.android.gms.maps.model.BitmapDescriptor
     .defaultMarker(com.google.android.gms.maps.model.BitmapDescriptorFactory.HUE_ORANGE)
 
 @Composable
-fun CitiesScreen(navigator: CityNavigator, pick: CityRoute.Pick, listId: String?) {
+fun CitiesScreen(navigator: CityNavigator, pick: CityRoute.Pick, listId: String?, date: String? = null) {
     val backend = rememberCityBackend()
     var attempt by remember { mutableIntStateOf(0) }
     val cities by if (listId != null) {
@@ -355,7 +355,7 @@ fun CitiesScreen(navigator: CityNavigator, pick: CityRoute.Pick, listId: String?
                             navigator.open(
                                 when (pick) {
                                     CityRoute.Pick.TRIP -> CityRoute.NewTrip(row.city, listId)
-                                    CityRoute.Pick.GO_OUT -> listId?.let { CityRoute.DatePlan(row.city, it) } ?: CityRoute.GoOut(row.city)
+                                    CityRoute.Pick.GO_OUT -> CityRoute.DatePlan(row.city, listId, date).takeIf { listId != null || date != null } ?: CityRoute.GoOut(row.city)
                                     CityRoute.Pick.CITY -> CityRoute.City(row.city)
                                 },
                             )
