@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.app.NotificationManagerCompat
@@ -25,6 +26,7 @@ import kotlinx.coroutines.withContext
 object NotificationPermission {
     private const val PREFERENCES = "shelvr-push"
     private const val ASKED = "notification-permission-asked"
+    private const val RATIONALE_BEFORE = "notification-rationale-before"
 
     fun granted(context: Context): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
@@ -64,7 +66,9 @@ object NotificationPermission {
 
     fun askWhenSignedIn(activity: ComponentActivity) {
         val app = activity.application as ShelvrApplication
-        var rationaleBefore = false
+        val saved = activity.savedStateRegistry
+        var rationaleBefore = saved.consumeRestoredStateForKey(RATIONALE_BEFORE)?.getBoolean(RATIONALE_BEFORE) ?: false
+        saved.registerSavedStateProvider(RATIONALE_BEFORE) { Bundle().apply { putBoolean(RATIONALE_BEFORE, rationaleBefore) } }
         val request = activity.registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             captureResult(granted, activity, rationaleBefore)
             if (granted) app.push.retryEnrollment() else app.push.refresh()

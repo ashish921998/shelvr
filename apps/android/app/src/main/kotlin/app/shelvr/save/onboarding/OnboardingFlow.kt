@@ -211,9 +211,10 @@ private fun OnboardingForm(
 
     val activity = LocalActivity.current
     var rationaleBefore by rememberSaveable { mutableStateOf(false) }
+    var grantedBefore by rememberSaveable { mutableStateOf(false) }
     val notificationRequest = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         Analytics.capture("onboarding_notifications", mapOf("action" to "allow", "granted" to granted))
-        NotificationPermission.captureResult(granted, activity, rationaleBefore)
+        NotificationPermission.captureResult(granted, activity, rationaleBefore, wasGranted = grantedBefore)
         if (granted) app.push.retryEnrollment() else app.push.refresh()
         scope.launch { checkAccess(skipped = false) }
     }
@@ -229,6 +230,7 @@ private fun OnboardingForm(
                     if (!skip && NotificationPermission.undecided(context)) {
                         NotificationPermission.markAsked(context)
                         rationaleBefore = NotificationPermission.rationale(activity)
+                        grantedBefore = NotificationPermission.granted(context)
                         notificationRequest.launch(Manifest.permission.POST_NOTIFICATIONS)
                     } else {
                         val granted = !skip && NotificationPermission.granted(context)
