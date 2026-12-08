@@ -35,7 +35,7 @@ private data class PushCheck(val order: Int, val sentTo: String, val route: Stri
 }
 
 class ShellViewModel(private val saved: SavedStateHandle) : ViewModel() {
-    private val _state = MutableStateFlow(ShellState.restore(saved[TAB], saved[ROUTES], saved[OVERLAYS], saved.get<Boolean>(BILLING) ?: false))
+    private val _state = MutableStateFlow(ShellState.restore(saved[TAB], saved[ROUTES], saved[OVERLAYS], saved.get<Int>(BILLING_FROM)))
     private val _arrival = MutableStateFlow(saved.get<Int>(ARRIVAL) ?: 0)
     private var link = restore(LINK, LINK_ORDER)
     private var push = restore(PUSH, PUSH_ORDER)
@@ -182,14 +182,14 @@ class ShellViewModel(private val saved: SavedStateHandle) : ViewModel() {
         saved[TAB] = next.tab.name
         saved[ROUTES] = ArrayList(next.routes)
         saved[OVERLAYS] = ArrayList(next.savedOverlays)
-        saved[BILLING] = next.billing
+        saved[BILLING_FROM] = next.billingFrom
     }
 
     private companion object {
         const val TAB = "shell.tab"
         const val ROUTES = "shell.routes"
         const val OVERLAYS = "shell.overlays"
-        const val BILLING = "shell.billing"
+        const val BILLING_FROM = "shell.billing-from"
         const val LINK = "shell.pending"
         const val LINK_ORDER = "shell.pending.order"
         const val PUSH = "shell.pending.push-route"
