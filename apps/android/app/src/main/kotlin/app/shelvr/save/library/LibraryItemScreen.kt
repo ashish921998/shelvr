@@ -464,21 +464,21 @@ private fun PinsMap(pins: List<EditablePlace>) {
     val points = pins.mapNotNull { pin -> pin.lat?.let { lat -> pin.lng?.let { LatLng(lat, it) } } }.distinct()
     val camera = rememberCameraPositionState { position = CameraPosition.fromLatLngZoom(points.first(), 12f) }
     var size by remember { mutableStateOf(IntSize.Zero) }
-    LaunchedEffect(points, size) {
-        if (size == IntSize.Zero) return@LaunchedEffect
-        if (points.size == 1) {
-            camera.move(CameraUpdateFactory.newLatLngZoom(points[0], 14f))
-        } else {
-            val bounds = LatLngBounds.builder().apply { points.forEach { include(it) } }.build()
-            camera.move(CameraUpdateFactory.newLatLngBounds(bounds, size.width, size.height, 96))
-        }
-    }
     Box(Modifier.fillMaxWidth().height(220.dp).clip(RoundedCornerShape(24.dp)).onSizeChanged { size = it }.testTag("item_map")) {
         GoogleMap(
             modifier = Modifier.fillMaxSize(),
             cameraPositionState = camera,
             uiSettings = MapUiSettings(zoomControlsEnabled = false, mapToolbarEnabled = false),
         ) {
+            LaunchedEffect(points, size) {
+                if (size == IntSize.Zero) return@LaunchedEffect
+                if (points.size == 1) {
+                    camera.move(CameraUpdateFactory.newLatLngZoom(points[0], 14f))
+                } else {
+                    val bounds = LatLngBounds.builder().apply { points.forEach { include(it) } }.build()
+                    camera.move(CameraUpdateFactory.newLatLngBounds(bounds, size.width, size.height, 96))
+                }
+            }
             pins.forEach { pin ->
                 val lat = pin.lat ?: return@forEach
                 val lng = pin.lng ?: return@forEach
