@@ -104,6 +104,7 @@ struct OnboardingForm: View {
   @State private var viewport: CGFloat = 0
   @Environment(\.colorScheme) private var scheme
   @State private var celebrate = false
+  @State private var savedCountAdvance: Task<Void, Never>?
 
   init(account: String?, onSignIn: ((WelcomeHandoff.Purpose) -> Void)?, onFinished: @escaping () -> Void = {}) {
     self.account = account
@@ -140,6 +141,7 @@ struct OnboardingForm: View {
               content
               if let errorKey { Text(copy(errorKey)).foregroundStyle(.red) }
             }.frame(maxWidth: .infinity, alignment: .leading).padding(24)
+              .onChange(of: progress.step) { savedCountAdvance?.cancel() }
           }
           .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
             if progress.step != .ahaShare { viewport = height }
@@ -251,9 +253,10 @@ struct OnboardingForm: View {
       ForEach(["Few", "TenToFifty", "FiftyToTwoHundred", "Hundreds", "LostCount"], id: \.self) { count in
         choice(copy("onboardingQ.saved\(count)"), emoji: ["Few": "🌱", "TenToFifty": "📌", "FiftyToTwoHundred": "🗂️", "Hundreds": "🏔️", "LostCount": "🌀"][count], selected: progress.savedCount == count) {
           progress.savedCount = count; persist()
-          Task {
+          savedCountAdvance?.cancel()
+          savedCountAdvance = Task {
             try? await Task.sleep(for: .milliseconds(250))
-            if progress.step == .savedCount { proceed(skip: false) }
+            if !Task.isCancelled, progress.step == .savedCount { proceed(skip: false) }
           }
         }
       }

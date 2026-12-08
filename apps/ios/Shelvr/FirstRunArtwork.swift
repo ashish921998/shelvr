@@ -254,6 +254,7 @@ struct PracticeShareGuide: View {
         }
       }
     }.foregroundStyle(palette.foreground).padding(24).padding(.top, 12).frame(maxWidth: .infinity, alignment: .leading)
+      .fixedSize(horizontal: false, vertical: true)
       .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
       .frame(maxHeight: .infinity, alignment: .top)
       .presentationDetents([.height(height)]).presentationDragIndicator(.visible)
