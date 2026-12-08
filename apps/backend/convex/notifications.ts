@@ -93,6 +93,7 @@ const MAX_ROWS_PER_NATIVE_TOKEN = 20;
 async function retireOtherRowsForNativeToken(
   ctx: MutationCtx,
   nativeToken: string,
+  installSecretHash: string,
   keepToken: string,
 ) {
   const rows = await ctx.db
@@ -102,7 +103,10 @@ async function retireOtherRowsForNativeToken(
     )
     .take(MAX_ROWS_PER_NATIVE_TOKEN);
   for (const row of rows) {
-    if (row.token !== keepToken) {
+    if (
+      row.token !== keepToken &&
+      row.installSecretHash === installSecretHash
+    ) {
       await ctx.db.patch(row._id, { enabled: false });
     }
   }
@@ -294,8 +298,13 @@ export const registerDevice = authedMutation({
           "This device is registered to another account. Sign out of that account on this device first.",
       });
     }
-    if (native.nativeToken !== undefined) {
-      await retireOtherRowsForNativeToken(ctx, native.nativeToken, token);
+    if (native.nativeToken !== undefined && installSecretHash !== undefined) {
+      await retireOtherRowsForNativeToken(
+        ctx,
+        native.nativeToken,
+        installSecretHash,
+        token,
+      );
     }
 
     const existingPreferences = await ctx.db

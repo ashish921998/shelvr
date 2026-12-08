@@ -1138,7 +1138,7 @@ describe("native push tokens on a registration", () => {
     });
   });
 
-  it("disables another account's row that points at the same native token", async () => {
+  it("disables another account's row from the same install that points at the same native token", async () => {
     const t = newConvexTest();
     const first = await signInA(t);
     const second = await signInB(t);
@@ -1147,12 +1147,14 @@ describe("native push tokens on a registration", () => {
       platform: "ios",
       nativeToken: "apns-shared",
       nativeKind: "apns",
+      installSecret: "install-one",
     });
     await second.mutation(api.notifications.registerDevice, {
       token: "ExponentPushToken[new]",
       platform: "ios",
       nativeToken: "apns-shared",
       nativeKind: "apns",
+      installSecret: "install-one",
     });
     const rows = await t.run((ctx) =>
       ctx.db.query("notificationDevices").collect(),
@@ -1172,18 +1174,21 @@ describe("native push tokens on a registration", () => {
       platform: "android",
       nativeToken: "fcm-shared",
       nativeKind: "fcm",
+      installSecret: "install-one",
     });
     await t.mutation(api.notifications.registerDevice, {
       token: "ExponentPushToken[after-reinstall]",
       platform: "android",
       nativeToken: "fcm-shared",
       nativeKind: "fcm",
+      installSecret: "install-one",
     });
     await t.mutation(api.notifications.registerDevice, {
       token: "ExponentPushToken[after-reinstall]",
       platform: "android",
       nativeToken: "fcm-shared",
       nativeKind: "fcm",
+      installSecret: "install-one",
     });
     const rows = await t.run((ctx) =>
       ctx.db.query("notificationDevices").collect(),
@@ -1192,6 +1197,36 @@ describe("native push tokens on a registration", () => {
       { token: "ExponentPushToken[before-reinstall]", enabled: false },
       { token: "ExponentPushToken[after-reinstall]", enabled: true },
     ]);
+  });
+
+  it("leaves another install's row alone when only the native token matches", async () => {
+    const t = newConvexTest();
+    const first = await signInA(t);
+    const second = await signInB(t);
+    await first.mutation(api.notifications.registerDevice, {
+      token: "ExponentPushToken[victim]",
+      platform: "ios",
+      nativeToken: "apns-shared",
+      nativeKind: "apns",
+      installSecret: "victim-install",
+    });
+    await second.mutation(api.notifications.registerDevice, {
+      token: "ExponentPushToken[other]",
+      platform: "ios",
+      nativeToken: "apns-shared",
+      nativeKind: "apns",
+      installSecret: "other-install",
+    });
+    await second.mutation(api.notifications.registerDevice, {
+      token: "ExponentPushToken[no-secret]",
+      platform: "ios",
+      nativeToken: "apns-shared",
+      nativeKind: "apns",
+    });
+    const rows = await t.run((ctx) =>
+      ctx.db.query("notificationDevices").collect(),
+    );
+    expect(rows.every((row) => row.enabled)).toBe(true);
   });
 
   it("leaves rows with other native tokens alone", async () => {
