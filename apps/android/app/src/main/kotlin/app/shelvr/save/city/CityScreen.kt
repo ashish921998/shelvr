@@ -101,6 +101,7 @@ fun CityScreen(city: String, navigator: CityNavigator, openOther: ((String) -> U
                 CityContent(
                     city = city,
                     cover = cover,
+                    coverLoading = cities is Loaded.Loading,
                     pins = pins,
                     went = went,
                     visitsKnown = marks != null,
@@ -131,8 +132,9 @@ fun CityScreen(city: String, navigator: CityNavigator, openOther: ((String) -> U
 }
 
 @Composable
-private fun CityCoverImage(cover: LibraryCity?) {
+private fun CityCoverImage(cover: LibraryCity?, loading: Boolean) {
     var shown by remember(cover) { mutableStateOf(false) }
+    if (cover == null && !loading) return
     Box(
         Modifier.fillMaxWidth().height(200.dp).clip(RoundedCornerShape(24.dp))
             .background(MaterialTheme.colorScheme.surfaceContainer)
@@ -144,6 +146,7 @@ private fun CityCoverImage(cover: LibraryCity?) {
 private fun CityContent(
     city: String,
     cover: LibraryCity?,
+    coverLoading: Boolean,
     pins: List<CityPlace>,
     went: Set<CityPlace>,
     visitsKnown: Boolean,
@@ -166,7 +169,7 @@ private fun CityContent(
         ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item("cover") { CityCoverImage(cover) }
+        item("cover") { CityCoverImage(cover, coverLoading) }
         if (pins.isNotEmpty()) {
             item("map") { CityMap(pins, went, selected) { selected = it } }
             selected?.takeIf { it in pins }?.let { pin ->
