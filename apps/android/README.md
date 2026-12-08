@@ -205,7 +205,8 @@ numbers only show that the tests run.
 ## Push notifications
 
 The backend sends pushes through the Expo push service, so the Kotlin app registers an
-`ExponentPushToken`, not a raw FCM token. `kit/push` is a port of
+`ExponentPushToken`. It also sends the raw FCM token, which the backend uses for direct delivery
+once FCM credentials are set. `kit/push` is a port of
 `apps/ios/ShelvrKit/Sources/ShelvrKit/PushRegistration.swift`:
 
 - `ExpoPushRequest` exchanges the FCM token at `exp.host` for an Expo token, with the EAS project
