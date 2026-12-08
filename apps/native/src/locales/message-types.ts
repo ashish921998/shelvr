@@ -856,6 +856,7 @@ type MessageParams = {
   "map.visitStatus": undefined;
   "map.searchPlaceholder": undefined;
   "map.searchNoResults": { query: string };
+  "map.overtureAttribution": undefined;
   "map.searchMore": { count: number; total: number };
   "map.showMyLocation": undefined;
   "map.closedToday": undefined;

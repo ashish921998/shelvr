@@ -53,12 +53,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.exifinterface.media.ExifInterface
@@ -360,7 +363,9 @@ private fun StayStage(
             }
         }
         item { StayOption(stringResource(R.string.trip_setup_drop_pin), Icons.Filled.LocationOn, !busy) { pinning = true } }
-        item { StayOption(stringResource(R.string.trip_setup_decide_later), Icons.Filled.Check, !busy) { submit(null) } }
+        item {
+            StayOption(stringResource(R.string.trip_setup_decide_later), Icons.Filled.Check, !busy, Modifier.testTag("trip_setup_decide_later")) { submit(null) }
+        }
         if (busy) item { Loading() }
     }
     if (pinning) {
@@ -372,11 +377,17 @@ private fun StayStage(
 }
 
 @Composable
-private fun StayOption(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, enabled: Boolean, onClick: () -> Unit) {
+private fun StayOption(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
     ListItem(
         leadingContent = { Icon(icon, null, tint = MaterialTheme.colorScheme.primary) },
         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        modifier = Modifier.clip(RoundedCornerShape(16.dp)).clickable(enabled = enabled, onClick = onClick),
+        modifier = modifier.clip(RoundedCornerShape(16.dp)).clickable(enabled = enabled, onClick = onClick),
     ) { Text(label) }
 }
 
@@ -410,16 +421,16 @@ private fun PinSheet(center: LatLng?, dismiss: () -> Unit, choose: (LatLng) -> U
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
 private fun CountrySheet(selected: List<String>, dismiss: () -> Unit, change: (List<String>) -> Unit) {
     var query by remember { mutableStateOf("") }
     val sorted = remember { BlankTrip.countryCodes.sortedBy { countryName(it).lowercase(Locale.getDefault()) } }
     ModalBottomSheet(onDismissRequest = dismiss, sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded), { true })) {
-        Column(Modifier.navigationBarsPadding()) {
+        Column(Modifier.navigationBarsPadding().semantics { testTagsAsResourceId = true }) {
             Text(stringResource(R.string.trip_setup_countries), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 20.dp))
             OutlinedTextField(
-                query, { query = it }, Modifier.fillMaxWidth().padding(16.dp), singleLine = true,
+                query, { query = it }, Modifier.fillMaxWidth().padding(16.dp).testTag("trip_country_search"), singleLine = true,
                 leadingIcon = { Icon(Icons.Filled.Search, null) },
                 placeholder = { Text(stringResource(R.string.trip_setup_search_countries)) },
             )
@@ -430,7 +441,7 @@ private fun CountrySheet(selected: List<String>, dismiss: () -> Unit, change: (L
                         trailingContent = if (on) ({ Icon(Icons.Filled.Check, null, tint = MaterialTheme.colorScheme.primary) }) else null,
                         modifier = Modifier.clickable {
                             change(if (on) selected - code else if (selected.size < BlankTrip.MAX_COUNTRIES) selected + code else selected)
-                        },
+                        }.testTag("trip_country_$code"),
                     ) { Text(countryName(code)) }
                 }
             }

@@ -12,11 +12,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -27,7 +23,6 @@ import app.shelvr.save.library.activityLibrary
 import app.shelvr.save.map.MapScreen
 import app.shelvr.save.pro.CancelSurveyCard
 import app.shelvr.save.pro.ProViewModel
-import app.shelvr.save.saving.PasteLinkSheet
 import app.shelvr.save.saving.RecentSaves
 
 @Composable
@@ -46,7 +41,6 @@ fun MapTab(account: String, padding: PaddingValues, onCityInView: (String?) -> U
 
 @Composable
 fun LibraryTab(padding: PaddingValues, open: (String) -> Unit, pro: ProViewModel, home: Boolean) {
-    var pasting by rememberSaveable { mutableStateOf(false) }
     val bottom = PaddingValues(bottom = padding.calculateBottomPadding())
     Box(Modifier.fillMaxSize().padding(bottom).consumeWindowInsets(bottom).testTag("library_tab")) {
         LibraryHomeScreen(
@@ -62,7 +56,7 @@ fun LibraryTab(padding: PaddingValues, open: (String) -> Unit, pro: ProViewModel
                 Column {
                     CancelSurveyCard(pro, home)
                     Button(
-                        onClick = { pasting = true },
+                        onClick = { open("/add") },
                         modifier = Modifier.fillMaxWidth().testTag("open_paste_link"),
                     ) { Text(stringResource(R.string.capture_articleTitle)) }
                     RecentSaves()
@@ -70,5 +64,4 @@ fun LibraryTab(padding: PaddingValues, open: (String) -> Unit, pro: ProViewModel
             },
         )
     }
-    if (pasting) PasteLinkSheet(onDismiss = { pasting = false })
 }

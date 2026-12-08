@@ -53,6 +53,25 @@ for n in root.iter("node"):
 
 text() { find_node "$1" text; }
 
+shown() {
+  local state
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    state=$(ui | python3 -c '
+import sys, xml.etree.ElementTree as ET
+try:
+    nodes = list(ET.fromstring(sys.stdin.read()).iter("node"))
+except ET.ParseError:
+    sys.exit(0)
+if nodes:
+    print("present" if any(n.get("resource-id") == sys.argv[1] for n in nodes) else "absent")
+' "$1")
+    [[ -n $state ]] && break
+    sleep 1
+  done
+  [[ -n $state ]] || fail "no readable UI dump while looking for $1" failure-ui-dump
+  [[ $state == present ]]
+}
+
 describe() {
   echo "--- resumed activity"
   adb shell dumpsys activity activities | grep -m 3 -E 'ResumedActivity|mFocusedApp' || true
@@ -89,14 +108,39 @@ trap 'fail "line $LINENO exited $?: $BASH_COMMAND" failure-error' ERR
 
 pid() { adb shell pidof "$PKG" | tr -d '\r' || true; }
 
+system_dialog() {
+  ui | python3 -c '
+import sys, xml.etree.ElementTree as ET
+try:
+    root = ET.fromstring(sys.stdin.read())
+except ET.ParseError:
+    sys.exit(0)
+found = {}
+for n in root.iter("node"):
+    rid = n.get("resource-id", "")
+    if rid == "android:id/alertTitle":
+        found.setdefault("title", n.get("text", ""))
+    elif rid in ("android:id/aerr_close", "android:id/aerr_wait"):
+        a, b = n.get("bounds").strip("[]").split("][")
+        x1, y1 = map(int, a.split(",")); x2, y2 = map(int, b.split(","))
+        found.setdefault(rid, "%d %d" % ((x1 + x2) // 2, (y1 + y2) // 2))
+if "android:id/aerr_wait" in found:
+    print(found.get("android:id/aerr_close", ""), found["android:id/aerr_wait"], found.get("title", ""), sep="|")
+'
+}
+
 dismiss_system_dialog() {
-  local center title
-  center=$(find_node android:id/aerr_wait center)
-  [[ -n $center ]] || return 0
-  title=$(text android:id/alertTitle)
+  local close wait title
+  IFS='|' read -r close wait title < <(system_dialog) || return 0
+  [[ -n $wait ]] || return 0
   [[ $title != *"$APP_LABEL"* ]] || fail "the system reports the app is not responding: $title" failure-anr
-  log "dismissing a system dialog: $title"
-  adb shell input tap $center
+  if [[ -n $title && $title != *Shelvr* && -n $close ]]; then
+    log "closing a system dialog: $title"
+    adb shell input tap $close
+  else
+    log "waiting on a system dialog: ${title:-untitled}"
+    adb shell input tap $wait
+  fi
 }
 
 wait_for() {
@@ -159,8 +203,6 @@ open_push() {
   adb shell "am start -W -n $PKG/$ACTIVITY --es url '$1'${2:+ --es registrationId '$2'}" >/dev/null
   log "opened a push for $1${2:+ sent to $2}"
 }
-
-expect_route() { wait_for destination_route "$1" "${2:-30}"; }
 
 AIRPLANE=disable
 airplane() { adb shell cmd connectivity airplane-mode "$1"; AIRPLANE=$1; log "airplane mode $1"; }
@@ -344,8 +386,13 @@ log "a push without this session's registration opens nothing"
 tap tab_toggle
 wait_for library_tab
 tap add_spots
-expect_route /add-spots
+wait_for add_spots_screen
 shot 12-add-spots
+tap add_spots_how_to_share
+wait_for how_to_share
+shot 12-how-to-share
+adb shell input keyevent KEYCODE_BACK
+wait_for add_spots_screen
 adb shell input keyevent KEYCODE_BACK
 wait_for library_tab
 tap tab_toggle
@@ -353,10 +400,51 @@ wait_for map_tab
 tap go_out
 wait_for city_title "Go out" 30
 shot 13-go-out
+open_link "shelvr-preview:///add"
+wait_for paste_link_field "" 30
+shot 13-add-link-opens-paste
+for _ in 1 2 3; do
+  shown paste_link_field || break
+  adb shell input keyevent KEYCODE_BACK
+  sleep 2
+done
+shown paste_link_field && fail "the paste sheet stayed open after three Back presses" failure-add-link
+wait_for library_tab
+[[ -z $(find_node city_title present) ]] || fail "Go out is still open under the Library after /add" failure-add-link
+log "a new trip shows its Share trip section"
+open_link "shelvr-preview:///new-trip?city=Lisbon"
+wait_for blank_trip "" 30
+tap trip_setup_countries
+tap trip_country_search
+adb shell input text Portugal
+tap trip_country_PT
+for _ in 1 2 3; do
+  [[ -n $(find_node trip_country_search present) ]] || break
+  adb shell input keyevent KEYCODE_BACK
+  sleep 2
+done
+tap trip_setup_start
+tap trip_setup_decide_later
+wait_for trip "" 60
+for _ in $(seq 1 15); do
+  [[ -n $(find_node trip_share_create present) ]] && break
+  adb shell input swipe 540 1600 540 500 300
+  sleep 1
+done
+wait_for trip_share_create "" 30
+sleep 2
+shot 13b-trip-share
 adb shell am force-stop "$PKG"
 open_link "shelvr-preview:///item/cold"
 wait_for item_detail "" 90
 shot 14-cold-start-link
+log "Go out asks when, and a dated date plan shows its day"
+open_link "shelvr-preview:///go-out?city=Lisbon"
+wait_for go_out_tonight "" 30
+shot 14b-go-out-when
+open_link "shelvr-preview:///date-plan?city=Lisbon&date=2030-01-05"
+wait_for date_plan_day "" 30
+shot 14c-dated-date-plan
 open_link "shelvr-preview:///profile"
 wait_for live_query "$SIGNED_IN" 90
 same_account "after the link checks"

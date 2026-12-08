@@ -46,6 +46,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.shelvr.save.R
 import app.shelvr.save.pro.BillingDestination
 import app.shelvr.save.pro.BillingSheet
+import app.shelvr.save.pro.PersonalAccess
 import app.shelvr.save.pro.Pro
 import app.shelvr.save.pro.activityPro
 import app.shelvr.save.saving.SavingViewModel.PasteState
@@ -68,7 +69,6 @@ fun PasteLinkSheet(onDismiss: () -> Unit, saving: SavingViewModel = viewModel())
     val busy = state == PasteState.Saving
     val pro = activityPro()
     var plans by remember { mutableStateOf<Long?>(null) }
-    LaunchedEffect(Unit) { focus.requestFocus() }
     LaunchedEffect(state) {
         if (state == PasteState.Saved) {
             Pro.funnel.resume("add")?.let { Pro.capture("paywall_blocked_action_resumed", it) }
@@ -81,58 +81,61 @@ fun PasteLinkSheet(onDismiss: () -> Unit, saving: SavingViewModel = viewModel())
         sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded)),
         modifier = Modifier.semantics { testTagsAsResourceId = true }.testTag("paste_link"),
     ) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 24.dp).imePadding()) {
-            Text(stringResource(R.string.capture_articleTitle), style = MaterialTheme.typography.titleLarge)
-            Spacer(Modifier.padding(8.dp))
-            OutlinedTextField(
-                value = input,
-                onValueChange = {
-                    input = it
-                    saving.releasePastedLink()
-                    if (state != PasteState.Saving) saving.pasteShown()
-                },
-                enabled = !busy,
-                singleLine = true,
-                placeholder = { Text(stringResource(R.string.capture_linkPlaceholder)) },
-                supportingText = { Text(stringResource(R.string.capture_linkHint)) },
-                isError = error(state) != null,
-                keyboardOptions = KeyboardOptions(
-                    capitalization = KeyboardCapitalization.None,
-                    autoCorrectEnabled = false,
-                    keyboardType = KeyboardType.Uri,
-                    imeAction = ImeAction.Done,
-                ),
-                keyboardActions = KeyboardActions(onDone = { saving.savePastedLink(input) }),
-                modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("paste_link_field"),
-            )
-            error(state)?.let {
-                Text(
-                    stringResource(it),
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(top = 4.dp).testTag("paste_link_error"),
-                )
-            }
-            if (state == PasteState.ProRequired) {
-                TextButton(
-                    onClick = {
-                        Pro.funnel.block("add")
-                        plans = saving.holdPastedLink()
+        PersonalAccess(close, busy = busy, pro = pro) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 24.dp).imePadding()) {
+                LaunchedEffect(Unit) { focus.requestFocus() }
+                Text(stringResource(R.string.capture_articleTitle), style = MaterialTheme.typography.titleLarge)
+                Spacer(Modifier.padding(8.dp))
+                OutlinedTextField(
+                    value = input,
+                    onValueChange = {
+                        input = it
+                        saving.releasePastedLink()
+                        if (state != PasteState.Saving) saving.pasteShown()
                     },
-                    modifier = Modifier.testTag("paste_link_see_plans"),
-                ) { Text(stringResource(R.string.freePlan_seePlans)) }
-            }
-            Spacer(Modifier.padding(8.dp))
-            Button(
-                onClick = { saving.savePastedLink(input) },
-                enabled = !busy && input.isNotBlank(),
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("paste_link_save"),
-            ) {
-                if (busy) {
-                    CircularProgressIndicator(Modifier.heightIn(max = 20.dp), strokeWidth = 2.dp)
-                } else {
-                    Text(stringResource(R.string.common_save), style = MaterialTheme.typography.titleMedium)
+                    enabled = !busy,
+                    singleLine = true,
+                    placeholder = { Text(stringResource(R.string.capture_linkPlaceholder)) },
+                    supportingText = { Text(stringResource(R.string.capture_linkHint)) },
+                    isError = error(state) != null,
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.None,
+                        autoCorrectEnabled = false,
+                        keyboardType = KeyboardType.Uri,
+                        imeAction = ImeAction.Done,
+                    ),
+                    keyboardActions = KeyboardActions(onDone = { saving.savePastedLink(input) }),
+                    modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("paste_link_field"),
+                )
+                error(state)?.let {
+                    Text(
+                        stringResource(it),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(top = 4.dp).testTag("paste_link_error"),
+                    )
+                }
+                if (state == PasteState.ProRequired) {
+                    TextButton(
+                        onClick = {
+                            Pro.funnel.block("add")
+                            plans = saving.holdPastedLink()
+                        },
+                        modifier = Modifier.testTag("paste_link_see_plans"),
+                    ) { Text(stringResource(R.string.freePlan_seePlans)) }
+                }
+                Spacer(Modifier.padding(8.dp))
+                Button(
+                    onClick = { saving.savePastedLink(input) },
+                    enabled = !busy && input.isNotBlank(),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("paste_link_save"),
+                ) {
+                    if (busy) {
+                        CircularProgressIndicator(Modifier.heightIn(max = 20.dp), strokeWidth = 2.dp)
+                    } else {
+                        Text(stringResource(R.string.common_save), style = MaterialTheme.typography.titleMedium)
+                    }
                 }
             }
         }

@@ -98,6 +98,7 @@ struct OnboardingForm: View {
   @State private var cityQuery = ""
   @State private var practiceShare = false
   @State private var carousel = 0
+  @State private var carouselHeight: CGFloat = 0
   @State private var openerPages = Set<Int>()
   @State private var completion = OnboardingCompletion()
   @State private var width: CGFloat = 0
@@ -331,9 +332,10 @@ struct OnboardingForm: View {
               title("onboardingCarousel." + key)
               if let reel { featurePreview(key, reel: reel) }
             }.frame(maxWidth: .infinity, alignment: .leading).padding(8)
+              .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { carouselHeight = max(carouselHeight, $0) }
           }.tag(index)
         }
-      }.tabViewStyle(.page(indexDisplayMode: .never)).frame(height: type.isAccessibilitySize ? 550 : 400)
+      }.tabViewStyle(.page(indexDisplayMode: .never)).frame(height: carouselHeight > 0 ? carouselHeight : type.isAccessibilitySize ? 550 : 400)
       PageDots(count: 3, page: carousel, palette: palette).frame(maxWidth: .infinity)
     case .notifications:
       title("onboardingNotify.title")
@@ -356,6 +358,8 @@ struct OnboardingForm: View {
     } else {
       let stops = Array(reel.places.prefix(kind == "eat" ? 2 : reel.places.count).enumerated())
       VStack(alignment: .leading, spacing: 0) {
+        sampleMap(reel, height: 180)
+        VStack(alignment: .leading, spacing: 0) {
         HStack {
           Text(copy(kind == "together" ? reel.cityKey : trip ? "homePlaces.planTrip" : "homePlaces.planDate"))
             .font(.title3.bold())
@@ -378,8 +382,10 @@ struct OnboardingForm: View {
             .font(.subheadline.bold()).foregroundStyle(palette.onInk)
             .frame(maxWidth: .infinity, minHeight: 44).background(palette.ink, in: Capsule()).padding(.top, 10)
         }
-      }.frame(maxWidth: .infinity, alignment: .leading).padding(18)
+        }.padding(18)
+      }.frame(maxWidth: .infinity, alignment: .leading)
         .background(palette.surface, in: .rect(cornerRadius: 24))
+        .clipShape(.rect(cornerRadius: 24))
         .overlay { RoundedRectangle(cornerRadius: 24).strokeBorder(palette.border) }
     }
   }
