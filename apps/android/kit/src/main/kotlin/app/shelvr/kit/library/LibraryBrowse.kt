@@ -41,6 +41,6 @@ object LibraryBrowse {
     }
 
     private fun searchKey(text: String): String =
-        Normalizer.normalize(text, Normalizer.Form.NFD).replace(MARKS, "").uppercase(Locale.ROOT).lowercase(Locale.ROOT)
+        Normalizer.normalize(text, Normalizer.Form.NFD).replace(MARKS, "").uppercase(Locale.ROOT).lowercase(Locale.ROOT).replace("ß", "ss")
             .split(WHITESPACE).filter { it.isNotEmpty() }.joinToString(" ")
 }

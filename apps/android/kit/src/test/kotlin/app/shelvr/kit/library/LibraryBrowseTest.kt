@@ -30,6 +30,8 @@ class LibraryBrowseTest {
         val saves = listOf(save("a", "Strassenfest"), save("b", "Straße"), save("c", "Hauptstraße"))
         assertEquals(listOf("b", "a", "c"), ids(LibraryBrowse.ranked(saves, "strasse")))
         assertEquals(listOf("b", "a", "c"), ids(LibraryBrowse.ranked(saves, "STRASSE")))
+        val capital = listOf(save("a", "Strassenfest"), save("b", "STRA\u1E9EE"))
+        assertEquals(listOf("b", "a"), ids(LibraryBrowse.ranked(capital, "strasse")))
     }
 
     @Test
