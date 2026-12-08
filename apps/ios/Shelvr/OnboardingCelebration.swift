@@ -33,7 +33,7 @@ struct OnboardingRisingChart: View {
         RisingCurve(closed: false, baseline: Self.baseline).trim(from: 0, to: drawn)
           .stroke(Color("AccentColor"), style: StrokeStyle(lineWidth: 4, lineCap: .round))
         dot(at: start, radius: 6, color: .red)
-        dot(at: end, radius: 7, color: palette.primaryText).scaleEffect(goalShown ? 1 : 0.2, anchor: .init(x: end.x / width, y: end.y / Self.height))
+        dot(at: end, radius: 7, color: palette.primaryText, scale: goalShown ? 1 : 0.2)
           .opacity(goalShown ? 1 : 0)
         pill(lost, color: .red, width: width, alignment: .leading, bottom: start.y - 14)
         pill(goal, color: palette.primaryText, width: width, alignment: .trailing, bottom: end.y - 14)
@@ -75,8 +75,8 @@ struct OnboardingRisingChart: View {
       .stroke(color, style: StrokeStyle(lineWidth: 1.5, dash: dash))
   }
 
-  private func dot(at point: CGPoint, radius: CGFloat, color: Color) -> some View {
-    Circle().fill(color).frame(width: radius * 2, height: radius * 2).offset(x: point.x - radius, y: point.y - radius)
+  private func dot(at point: CGPoint, radius: CGFloat, color: Color, scale: CGFloat = 1) -> some View {
+    Circle().fill(color).frame(width: radius * 2, height: radius * 2).scaleEffect(scale).offset(x: point.x - radius, y: point.y - radius)
   }
 
   private func pill(_ text: String, color: Color, width: CGFloat, alignment: Alignment, bottom: CGFloat) -> some View {
