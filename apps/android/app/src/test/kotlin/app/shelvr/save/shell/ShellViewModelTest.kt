@@ -31,6 +31,24 @@ class ShellViewModelTest {
     private val kindAndId = mapOf("notification_kind" to "trial_reminder", "notification_id" to "shelvr.trial-1")
 
     @Test
+    fun anOverlayArrivalKeepsTheScreensBelowIt() {
+        val shell = ShellViewModel(SavedStateHandle())
+        shell.open("/new-shared-list")
+        val before = shell.arrival.value
+        val paywall = AppLink.parse("/paywall")!!
+        repeat(2) {
+            shell.receive(paywall)
+            shell.takePending()
+            assertEquals(listOf("/new-shared-list", "/paywall"), shell.state.value.routes)
+            assertEquals(before, shell.arrival.value)
+        }
+        shell.receive(paris)
+        shell.takePending()
+        assertEquals(listOf("/city/Paris"), shell.state.value.routes)
+        assertEquals(before + 1, shell.arrival.value)
+    }
+
+    @Test
     fun aPushSentToThisSessionOpens() {
         val shell = ShellViewModel(SavedStateHandle())
         shell.receivePush(paris, "alice") { "alice".takeIf { _ -> it == "alice" } }

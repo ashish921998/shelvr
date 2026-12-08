@@ -83,18 +83,16 @@ fun SignedInShell(session: SessionViewModel, shell: ShellViewModel, account: Str
             }
         },
     )
-    state.overlay?.let { Overlay(it, shell, pro) }
+    state.overlays.forEachIndexed { depth, link -> key(depth, link) { Overlay(link, shell, pro) } }
 }
 
 @Composable
 private fun Overlay(link: AppLink, shell: ShellViewModel, pro: ProViewModel) {
     val close = { shell.close(link) }
-    key(link) {
-        when (link.path.first()) {
-            "add" -> PasteLinkSheet(onDismiss = close)
-            "photo" -> PhotoSaveScreen(pro, onDone = close)
-            else -> BillingSheet(BillingDestination.PAYWALL, pro, onDismiss = close, onConfirmed = pro::retry)
-        }
+    when (link.path.first()) {
+        "add" -> PasteLinkSheet(onDismiss = close)
+        "photo" -> PhotoSaveScreen(pro, onDone = close)
+        else -> BillingSheet(BillingDestination.PAYWALL, pro, onDismiss = close, onConfirmed = pro::retry)
     }
 }
 

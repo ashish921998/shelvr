@@ -121,9 +121,12 @@ class ShellViewModel(private val saved: SavedStateHandle) : ViewModel() {
         push = null
         pushAccount = null
         publish()
-        _arrival.value += 1
-        saved[ARRIVAL] = _arrival.value
-        update(_state.value.navigate(next.link))
+        val navigated = _state.value.navigate(next.link)
+        if (!_state.value.keepsScreens(next.link, navigated)) {
+            _arrival.value += 1
+            saved[ARRIVAL] = _arrival.value
+        }
+        update(navigated)
     }
 
     fun dropLink() {

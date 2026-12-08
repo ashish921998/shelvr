@@ -6,8 +6,8 @@ data class ShellState(val tab: HomeTab = HomeTab.MAP, val stack: List<AppLink> =
     fun navigate(link: AppLink): ShellState = when (link.path) {
         listOf("map"), listOf("share"), listOf("plan-gate") -> ShellState(HomeTab.MAP)
         listOf("home") -> ShellState(HomeTab.LIBRARY)
-        listOf("add") -> ShellState(HomeTab.LIBRARY, listOf(link))
-        listOf("paywall") -> open(link)
+        listOf("add") -> if (overlay == link) this else ShellState(HomeTab.LIBRARY, listOf(link))
+        listOf("paywall"), listOf("photo") -> open(link)
         listOf("sign-in") -> this
         else -> withStack(listOf(link))
     }
@@ -31,7 +31,11 @@ data class ShellState(val tab: HomeTab = HomeTab.MAP, val stack: List<AppLink> =
 
     val routes: List<String> get() = stack.map { it.route }
 
-    val overlay: AppLink? get() = stack.lastOrNull()?.takeIf { isOverlay(it) }
+    val overlays: List<AppLink> get() = stack.takeLastWhile { isOverlay(it) }
+
+    val overlay: AppLink? get() = overlays.lastOrNull()
+
+    fun keepsScreens(link: AppLink, next: ShellState): Boolean = isOverlay(link) && next.stack.take(stack.size) == stack
 
     private fun withStack(next: List<AppLink>): ShellState {
         val last = next.lastOrNull()

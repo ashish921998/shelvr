@@ -1,8 +1,10 @@
 package app.shelvr.kit.links
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ShellStateTest {
@@ -54,6 +56,30 @@ class ShellStateTest {
         assertSame(paywall, paywall.navigate(link("/paywall")))
         val pasting = ShellState().open(link("/add-spots")).open(link("/add"))
         assertSame(pasting, pasting.open(link("/add")))
+    }
+
+    @Test
+    fun aRepeatedAddLinkKeepsTheScreenUnderTheSheet() {
+        val pasting = ShellState().open(link("/add-spots")).open(link("/add"))
+        assertSame(pasting, pasting.navigate(link("/add")))
+        assertTrue(pasting.keepsScreens(link("/add"), pasting.navigate(link("/add"))))
+        assertFalse(ShellState().open(link("/add-spots")).let { it.keepsScreens(link("/add"), it.navigate(link("/add"))) })
+    }
+
+    @Test
+    fun aPhotoLinkOpensOverWhateverIsShowing() {
+        assertEquals(listOf("/item/a", "/city/Lisbon", "/photo"), deep.navigate(link("/photo")).routes)
+        assertEquals(listOf("/photo"), ShellState().navigate(link("/photo")).routes)
+        assertTrue(deep.keepsScreens(link("/photo"), deep.navigate(link("/photo"))))
+        assertFalse(deep.keepsScreens(link("/item/b"), deep.navigate(link("/item/b"))))
+    }
+
+    @Test
+    fun overlaysCoveredByAnotherOverlayStayListed() {
+        val covered = deep.navigate(link("/photo")).navigate(link("/paywall"))
+        assertEquals(listOf(link("/photo"), link("/paywall")), covered.overlays)
+        assertEquals(emptyList<AppLink>(), deep.overlays)
+        assertEquals(listOf(link("/paywall")), deep.open(link("/photo")).open(link("/item/b")).open(link("/paywall")).overlays)
     }
 
     @Test
