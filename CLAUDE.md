@@ -55,8 +55,9 @@ read [localization](docs/architecture/localization.md); before simulator QA read
 - **Settlement.** `completionPatch` and `failurePatch` in `model/settlement.ts` decide what a
   processing run writes to a save; `finalizeItem` and `failItem` are their adapters. Re-record
   `testdata/settlement/rows.json` only for an intended change, and review its diff.
-- **External fetches** go through `model/safeFetch.ts`; host knowledge lives in the page readers
-  under `model/readers/`, never in `ai.ts`.
+- **External fetches** of a URL a user or a page supplied go through `model/safeFetch.ts`; host
+  knowledge lives in the page readers under `model/readers/`, never in `ai.ts`. Calls to a fixed
+  provider API (Expo, Apple, Google, FCM, APNs) use plain `fetch` with a timeout.
 - **Logging** goes through `logEvent` (`model/log.ts`): one JSON line, scalar fields only.
 - For any edit in `convex/`, prefer the `convex:convex-expert` subagent.
 

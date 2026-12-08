@@ -125,7 +125,8 @@ Backend (`apps/backend/convex`):
 - [ ] Growing tables are read through an index, not `.filter()`.
 - [ ] Logs go through `logEvent` with scalar fields: no messages, URLs, user content or
       secrets.
-- [ ] External fetches go through `safeFetch`.
+- [ ] Fetches of a URL a user or a page supplied go through `safeFetch`; fixed provider APIs use
+      plain `fetch` with a timeout.
 - [ ] Test harnesses come from `newConvexTest()`.
 
 Native app (`apps/native/src`):
