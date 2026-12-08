@@ -78,7 +78,7 @@ private fun PlanCards(city: String, listId: String?, from: String, navigator: Ci
     var choosingDay by rememberSaveable { mutableStateOf(false) }
     fun start(day: PlanDay?, chosen: String) {
         Analytics.capture("city_plan_started", mapOf("kind" to if (day == null) "trip" else "date", "when" to chosen, "from" to from))
-        navigator.open(
+        navigator.swap(
             when {
                 day != null -> CityRoute.DatePlan(city, listId, day.key)
                 listId == null -> CityRoute.BlankTrip(city)

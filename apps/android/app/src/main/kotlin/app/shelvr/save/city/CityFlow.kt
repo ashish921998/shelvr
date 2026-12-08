@@ -28,6 +28,8 @@ private val stackSaver = Saver<EntryStack<CityRoute>, String>(
 class CityNavigator(private val push: (CityRoute) -> Unit, private val replace: (CityRoute) -> Unit, val back: () -> Unit) {
     fun open(route: CityRoute) = push(route)
 
+    fun swap(route: CityRoute) = replace(route)
+
     fun openLink(link: String, replacing: Boolean = false): Boolean {
         val route = PlanLink.parse(link)?.let(CityRoute::from) ?: return false
         if (replacing) replace(route) else push(route)

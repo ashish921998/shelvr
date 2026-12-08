@@ -31,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -115,6 +116,8 @@ fun DatePlanScreen(city: String, listId: String?, day: PlanDay?, navigator: City
     val locale = LocalConfiguration.current.locales[0]
     val dayLabel = day?.date?.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "EEEEMMMMd"), locale))
     var plansAttempt by remember { mutableIntStateOf(0) }
+    val saving = remember { mutableStateOf(false) }
+    val savedStops = remember { mutableStateOf<List<EveningStop>?>(null) }
     val dayPlans = day?.let { backend.collect<List<SavedDatePlan>>(PlanCalendar.savedDatePlans(it, it), it to plansAttempt).value }
     var state by rememberSaveable(stateSaver = dateSaver) { mutableStateOf<DateState>(DateState.Picking()) }
     var picking by remember { mutableStateOf(false) }
@@ -173,7 +176,7 @@ fun DatePlanScreen(city: String, listId: String?, day: PlanDay?, navigator: City
                     { state = current.copy(walk = it) },
                     save = { stops ->
                         if (day != null && dayLabel != null && dayPlans != null) {
-                            SaveToDay(city, listId, day, dayLabel, stops, dayPlans, scope) { plansAttempt++ }
+                            SaveToDay(city, listId, day, dayLabel, stops, dayPlans, saving, savedStops, scope) { plansAttempt++ }
                         }
                     },
                 ) {
@@ -297,18 +300,22 @@ private fun SaveToDay(
     label: String,
     stops: List<EveningStop>,
     plans: Loaded<List<SavedDatePlan>>,
+    savingState: MutableState<Boolean>,
+    savedStops: MutableState<List<EveningStop>?>,
     scope: CoroutineScope,
     retry: () -> Unit,
 ) {
     val backend = rememberCityBackend()
-    var saving by remember { mutableStateOf(false) }
+    var saving by savingState
     var failed by remember(stops) { mutableStateOf(false) }
-    var saved by remember(stops) { mutableStateOf(false) }
+    val saved = savedStops.value == stops
+    val confirmed = plans is Loaded.Ready && plans.value.any { it.matches(stops) }
+    LaunchedEffect(saved, confirmed) { if (saved && confirmed) savedStops.value = null }
     when (plans) {
         Loaded.Loading -> Unit
         is Loaded.Failed -> TextButton(onClick = retry) { Text(stringResource(R.string.common_retry)) }
         is Loaded.Ready -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (saved || plans.value.any { it.matches(stops) }) {
+            if (saved || confirmed) {
                 Row(Modifier.padding(horizontal = 8.dp, vertical = 12.dp).testTag("date_saved_to_day"), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Filled.CheckCircle, null, tint = MaterialTheme.colorScheme.primary)
                     Text(copy(R.string.datePlan_savedToDay, "day" to label), Modifier.padding(start = 8.dp))
@@ -323,7 +330,7 @@ private fun SaveToDay(
                         scope.launch {
                             try {
                                 backend.mutate<String>(PlanCalendar.saveDatePlan(city, day, stops, listId))
-                                saved = true
+                                savedStops.value = stops
                             } catch (error: CancellationException) {
                                 throw error
                             } catch (error: Exception) {
