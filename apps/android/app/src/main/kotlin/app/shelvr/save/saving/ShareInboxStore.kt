@@ -91,10 +91,10 @@ object ShareInboxStore {
         }
         var skipped = 0
         try {
-            val images = if (streams.isEmpty()) emptyList() else copyLock.withLock {
+            if (streams.isEmpty()) inbox.publish(payloads, stage) else copyLock.withLock {
                 val deadline = providers.deadline(SHARE_BASE_MS + SHARE_PER_STREAM_MS * streams.size)
                 var budget = INBOX_BYTE_LIMIT - inbox.directory.walk().filter { it.isFile }.sumOf { it.length() }
-                streams.mapNotNull { uri ->
+                val images = streams.mapNotNull { uri ->
                     val image = runCatching { isImage(context, uri, type, deadline) }.getOrElse { if (type?.startsWith("image/") == true) skipped += 1; false }
                     if (!image) return@mapNotNull null
                     val (file, payload) = inbox.newImage(stage)
@@ -103,8 +103,8 @@ object ShareInboxStore {
                         onFailure = { file.delete(); skipped += 1; null },
                     )
                 }
+                inbox.publish(payloads + images, stage)
             }
-            inbox.publish(payloads + images, stage)
         } catch (error: Exception) {
             stage.deleteRecursively()
             if (error is ShareInboxException.NothingToSave && skipped == 0) return context.getString(R.string.share_empty) to Toast.LENGTH_SHORT
