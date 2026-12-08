@@ -115,4 +115,16 @@ class PlanCalendarTest {
         )
         assertFalse("listId" in PlanCalendar.saveDatePlan("Barcelona", day("2026-12-05"), emptyList()).args)
     }
+
+    @Test
+    fun theCalendarReadsTripsAndPlansForARangeAndDeletesAPlanById() {
+        val (from, to) = requireNotNull(PlanCalendar.tripRange(day("2026-12-03").week))
+        val trips = PlanCalendar.calendarTrips(from, to)
+        assertEquals("tripPlannerData:listTripsStarting", trips.name)
+        assertEquals(mapOf("from" to "2026-11-16", "to" to "2026-12-06"), trips.args)
+        assertEquals(mapOf("from" to "2026-11-30", "to" to "2026-12-06"), PlanCalendar.savedDatePlans(day("2026-11-30"), day("2026-12-06")).args)
+        val delete = PlanCalendar.deleteDatePlan("p1")
+        assertEquals("savedDatePlans:deleteDatePlan", delete.name)
+        assertEquals(mapOf("planId" to "p1"), delete.args)
+    }
 }

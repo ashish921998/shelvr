@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import app.shelvr.save.R
+import app.shelvr.save.city.CalendarScreen
 import app.shelvr.save.library.LibraryHomeScreen
 import app.shelvr.save.library.activityLibrary
 import app.shelvr.save.map.MapScreen
@@ -30,11 +31,7 @@ fun MapTab(account: String, padding: PaddingValues, onCityInView: (String?) -> U
     val bottom = PaddingValues(bottom = padding.calculateBottomPadding())
     Box(Modifier.fillMaxSize().padding(bottom).consumeWindowInsets(bottom).testTag("map_tab")) {
         key(account) {
-            MapScreen(account, onCityInView, open) {
-                IconButton(onClick = { open("/profile") }, modifier = Modifier.testTag("open_profile")) {
-                    Icon(painterResource(R.drawable.ic_profile), contentDescription = stringResource(R.string.navigation_profile))
-                }
-            }
+            MapScreen(account, onCityInView, open) { ProfileButton(open) }
         }
     }
 }
@@ -47,11 +44,7 @@ fun LibraryTab(padding: PaddingValues, open: (String) -> Unit, pro: ProViewModel
             activityLibrary(),
             open = { open(it.link) },
             openLink = open,
-            actions = {
-                IconButton(onClick = { open("/profile") }, modifier = Modifier.testTag("open_profile")) {
-                    Icon(painterResource(R.drawable.ic_profile), contentDescription = stringResource(R.string.navigation_profile))
-                }
-            },
+            actions = { ProfileButton(open) },
             header = {
                 Column {
                     CancelSurveyCard(pro, home)
@@ -63,5 +56,20 @@ fun LibraryTab(padding: PaddingValues, open: (String) -> Unit, pro: ProViewModel
                 }
             },
         )
+    }
+}
+
+@Composable
+fun CalendarTab(padding: PaddingValues, city: String?, open: (String) -> Unit) {
+    val bottom = PaddingValues(bottom = padding.calculateBottomPadding())
+    Box(Modifier.fillMaxSize().padding(bottom).consumeWindowInsets(bottom).testTag("calendar_tab")) {
+        CalendarScreen(city, open) { ProfileButton(open) }
+    }
+}
+
+@Composable
+private fun ProfileButton(open: (String) -> Unit) {
+    IconButton(onClick = { open("/profile") }, modifier = Modifier.testTag("open_profile")) {
+        Icon(painterResource(R.drawable.ic_profile), contentDescription = stringResource(R.string.navigation_profile))
     }
 }

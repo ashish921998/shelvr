@@ -100,7 +100,8 @@ egress address can hit its rate limit), add a mirror for that run:
 
 ## Navigation and links
 
-Signed in, the app is a Map tab and a Library tab under a bottom bar (Map or Library, +, Go out),
+Signed in, the app is a Calendar, Map and Library tab under a bottom bar (Calendar, Map or Library, +,
+Go out),
 with screens pushed on top through Navigation 3 (`app/.../shell`). Every way in goes through one
 parser, `AppLink` in `kit/links`, ported from `ShelvrKit`: App Links on `tryshelvr.app` and
 `shelvr-web.vercel.app` (`/auth/callback`, `/l/`), the `shelvr` and `shelvr-preview` schemes, push
