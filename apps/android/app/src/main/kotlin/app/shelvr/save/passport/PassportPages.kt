@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -60,6 +61,7 @@ import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -404,11 +406,12 @@ fun StampPlacesScreen(city: String?, back: () -> Unit, finished: (String) -> Uni
                                         }
                                     },
                                     trailingContent = {
-                                        Icon(
-                                            if (city != null) Icons.Filled.Star else Icons.Filled.CheckCircle,
-                                            null,
-                                            tint = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                                        )
+                                        val tint = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+                                        when {
+                                            city == null -> Icon(if (on) Icons.Filled.CheckCircle else Icons.Outlined.CheckCircle, null, tint = tint)
+                                            on -> Icon(Icons.Filled.Star, null, tint = tint)
+                                            else -> Icon(painterResource(R.drawable.ic_star_outline), null, tint = tint)
+                                        }
                                     },
                                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                                     modifier = if (city != null) {

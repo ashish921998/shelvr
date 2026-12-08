@@ -42,6 +42,7 @@ import app.shelvr.kit.social.ListSavePlace
 import app.shelvr.kit.social.SharedListDetail
 import app.shelvr.kit.social.SocialCalls
 import app.shelvr.save.R
+import app.shelvr.save.chipCheck
 import app.shelvr.save.city.CityScaffold
 import app.shelvr.save.city.EmptyState
 import app.shelvr.save.city.Loaded
@@ -118,7 +119,7 @@ private fun AddPlaceBody(detail: SharedListDetail, initialCity: String?, done: (
     LazyColumn(modifier.fillMaxSize().testTag("add_list_place")) {
         item(key = "cities") {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                detail.cities.forEach { name -> FilterChip(selected = name == selected, onClick = { city = name }, label = { Text(name) }) }
+                detail.cities.forEach { name -> FilterChip(selected = name == selected, onClick = { city = name }, label = { Text(name) }, leadingIcon = chipCheck(name == selected)) }
             }
         }
         item(key = "search") {

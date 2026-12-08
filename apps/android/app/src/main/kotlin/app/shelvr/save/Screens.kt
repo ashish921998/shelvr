@@ -290,17 +290,17 @@ fun AccountDiagnostics(session: SessionViewModel, userId: String) {
         modifier = Modifier.fillMaxWidth(),
     ) {
         Detail(stringResource(R.string.account_label), userId, "account_id")
-        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Detail(stringResource(R.string.live_query_label), liveText(live.account), "live_query")
-        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Detail(stringResource(R.string.live_query_subscription_label), live.subscription.toString(), "live_query_subscription")
-        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Detail(
             stringResource(R.string.connection_label),
             stringResource(if (connection == WebSocketState.CONNECTED) R.string.connection_connected else R.string.connection_connecting),
             "connection",
         )
-        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Detail(stringResource(R.string.city_stamps_label), stamps, "city_stamps")
     }
 }
