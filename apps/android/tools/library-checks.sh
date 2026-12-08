@@ -167,6 +167,16 @@ open_library() {
   tap tab_toggle
   wait_for library_home
 }
+scroll_to_save_row() {
+  wait_for library_all_saves "" "$1"
+  for ((i = 0; i < 40; i++)); do
+    has save_row && break
+    adb shell input swipe 540 1700 540 1000 300
+    sleep 3
+  done
+  wait_for save_row "" 10
+}
+
 count() { ui | grep -o "resource-id=\"$1\"" | wc -l | tr -d " "; }
 
 frames() {
@@ -206,9 +216,11 @@ if ! has save_row; then
   shot 11-library-empty
   tap reset_fixtures
 fi
-wait_for save_row "" 120
-sleep 3
+scroll_to_save_row 120
+sleep 2
 shot 12-library-home
+for ((i = 0; i < 4; i++)); do adb shell input swipe 540 900 540 1800 200; done
+wait_for library_search "" 10
 
 log "3. search"
 tap library_search
@@ -217,6 +229,33 @@ adb shell input keyevent KEYCODE_ENTER
 wait_for save_row "" 30
 sleep 2
 shot 13-search
+tap library_search_clear
+wait_for library_all_saves
+
+log "3b. city chips: filter results, browse a city, and no results in that city"
+tap library_search
+adb shell input text tower
+adb shell input keyevent KEYCODE_ENTER
+wait_for city_chip "" 30
+tap city_chip
+wait_for city_chip_selected "" 10
+wait_for save_row "" 30
+sleep 2
+shot 13b-search-in-city
+tap library_search_clear
+wait_for city_chip_selected "" 10
+wait_for city_chips_loaded "" 30
+wait_for save_row "" 30
+sleep 2
+shot 13c-city-browse
+tap library_search
+adb shell input text ramen
+adb shell input keyevent KEYCODE_ENTER
+wait_for search_none "" 30
+sleep 1
+shot 13d-no-results-in-city
+tap city_chip_selected
+wait_for save_row "" 30
 tap library_search_clear
 wait_for library_all_saves
 
@@ -281,7 +320,27 @@ back
 back
 back
 
-log "7. Cities"
+log "7. Cities carousel on the Library"
+for ((i = 0; i < 6; i++)); do
+  has carousel_city && break
+  adb shell input swipe 540 1500 540 800 300
+  sleep 1
+done
+has carousel_city || { log "FAIL: the Cities carousel never showed"; shot failure-cities-carousel; exit 1; }
+sleep 3
+shot 17a-cities-carousel
+tap carousel_city
+wait_for city_title "" 60
+sleep 2
+shot 17b-carousel-city
+back
+wait_for carousel_city "" 30
+for ((i = 0; i < 6; i++)); do
+  adb shell input swipe 540 800 540 1500 300
+done
+sleep 1
+
+log "7b. Cities"
 wait_for library_cities
 tap library_cities
 wait_for city_card "" 60
@@ -314,7 +373,7 @@ for ((i = 0; i < 90; i += 2)); do
 done
 wait_for library_home "" 30
 log "the Library tab was restored"
-wait_for save_row "" 90
+scroll_to_save_row 90
 shot 19-after-process-death
 
 adb logcat -d >"$OUT/logcat.txt" || true

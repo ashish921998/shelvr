@@ -2,8 +2,11 @@ package app.shelvr.save.library
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.snapping.SnapPosition
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -12,14 +15,20 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -38,10 +47,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.shelvr.kit.library.LibraryCity
 import app.shelvr.save.R
+import app.shelvr.save.platform.copy
 import coil3.compose.AsyncImage
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -129,4 +142,51 @@ fun CityPhoto(photo: CityPhotoSource, onLoaded: () -> Unit = {}) {
         onSuccess = { onLoaded() },
         modifier = Modifier.fillMaxSize(),
     )
+}
+
+@Composable
+fun CitiesCarousel(cities: List<LibraryCity>, openAll: () -> Unit, openCity: (String) -> Unit) {
+    Column(Modifier.testTag("library_cities_carousel"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.homePlaces_cities),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.weight(1f).semantics { heading() },
+            )
+            IconButton(onClick = openAll, modifier = Modifier.testTag("library_cities_all")) {
+                Icon(Icons.AutoMirrored.Filled.ArrowForward, stringResource(R.string.homePlaces_cities))
+            }
+        }
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val columnWidth = maxWidth - 40.dp
+            val row = rememberLazyListState()
+            LazyRow(state = row, horizontalArrangement = Arrangement.spacedBy(10.dp), flingBehavior = rememberSnapFlingBehavior(row, SnapPosition.Start)) {
+                items(cities.chunked(3), key = { column -> column.first().city }) { column ->
+                    Column(Modifier.width(columnWidth), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        column.forEach { city -> CarouselCity(city) { openCity(city.city) } }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CarouselCity(city: LibraryCity, onClick: () -> Unit) {
+    FeaturedCard(Modifier.clickable(onClick = onClick).testTag("carousel_city")) {
+        Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(
+                Modifier.size(56.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).clearAndSetSemantics { },
+            ) { CityPhoto(city) }
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(city.city, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                city.places?.let { count ->
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Icon(Icons.Filled.LocationOn, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(copy(R.plurals.passport_placesCount, count), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+    }
 }
