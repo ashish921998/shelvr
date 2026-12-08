@@ -85,7 +85,7 @@ fun SignedInShell(session: SessionViewModel, shell: ShellViewModel, account: Str
             }
         },
     )
-    state.overlays.forEach { entry ->
+    state.shownOverlays.forEach { entry ->
         key(entry.id) {
             val close = { shell.close(entry.id) }
             if (entry.link.path.first() == "add") PasteLinkSheet(onDismiss = close, onSaved = shell::linkSaved) else PhotoSaveScreen(pro, onDone = close)

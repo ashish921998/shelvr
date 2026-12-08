@@ -50,7 +50,7 @@ class ShellStateTest {
         val pasting = deep.open(link("/add"))
         val billing = pasting.navigate(link("/paywall"))
         assertTrue(billing.billing)
-        assertEquals(pasting.copy(billing = true), billing)
+        assertEquals(pasting.copy(billingFrom = pasting.nextOverlay), billing)
         assertSame(billing, billing.navigate(link("/paywall")))
         assertEquals(pasting, billing.closeBilling())
         assertTrue(pasting.keepsScreens(link("/paywall"), billing))
@@ -122,6 +122,29 @@ class ShellStateTest {
     }
 
     @Test
+    fun anOverlayThatArrivesUnderBillingWaitsUntilBillingCloses() {
+        val drafting = deep.open(link("/add"))
+        val billing = drafting.open(link("/paywall")).open(link("/photo"))
+        assertEquals(drafting.overlays, billing.shownOverlays)
+        assertEquals(link("/photo"), billing.overlay)
+        val closed = billing.back()
+        assertFalse(closed.billing)
+        assertEquals(closed.overlays, closed.shownOverlays)
+        assertEquals(listOf("/add", "/photo"), closed.shownOverlays.map { it.link.route })
+    }
+
+    @Test
+    fun billingStaysAboveLaterOverlaysAfterARestore() {
+        val billing = deep.open(link("/photo")).close(0).open(link("/paywall")).open(link("/add"))
+        val restored = ShellState.restore(billing.tab.name, billing.routes, billing.savedOverlays, billing.billingFrom)
+        assertEquals(billing, restored)
+        assertEquals(emptyList<OverlayEntry>(), restored.shownOverlays)
+        val reopened = deep.open(link("/photo")).close(0).open(link("/paywall"))
+        val again = ShellState.restore(reopened.tab.name, reopened.routes, reopened.savedOverlays, reopened.billingFrom)
+        assertEquals(emptyList<OverlayEntry>(), again.open(link("/photo")).shownOverlays)
+    }
+
+    @Test
     fun anOAuthCallbackLeavesNavigationAlone() {
         assertSame(deep, deep.navigate(link("https://tryshelvr.app/auth/callback?code=x")))
     }
@@ -153,7 +176,7 @@ class ShellStateTest {
     fun restoresFromSavedRoutes() {
         assertEquals(deep, ShellState.restore(deep.tab.name, deep.routes))
         val covered = deep.open(link("/photo")).open(link("/add")).close(0).open(link("/paywall"))
-        val restored = ShellState.restore(covered.tab.name, covered.routes, covered.savedOverlays, covered.billing)
+        val restored = ShellState.restore(covered.tab.name, covered.routes, covered.savedOverlays, covered.billingFrom)
         assertEquals(covered.copy(nextOverlay = 2), restored)
         assertEquals(2, restored.open(link("/photo")).overlays.last().id)
         assertEquals(ShellState(), ShellState.restore(null, null))
