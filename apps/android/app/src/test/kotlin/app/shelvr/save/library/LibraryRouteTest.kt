@@ -21,6 +21,7 @@ class LibraryRouteTest {
         assertEquals(LibraryRoute.Review, parse("/saves?filter=unplaced"))
         assertEquals(LibraryRoute.Cities, parse("/cities"))
         assertEquals(LibraryRoute.Item("k17abc"), parse("shelvr://item/k17abc"))
+        assertEquals(LibraryRoute.Item("k17abc", from = "home"), parse("/item/k17abc?from=home"))
         assertEquals(LibraryRoute.EditPlaces("k17abc"), parse("/edit-save-places?itemId=k17abc"))
     }
 
