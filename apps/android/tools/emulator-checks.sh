@@ -53,6 +53,25 @@ for n in root.iter("node"):
 
 text() { find_node "$1" text; }
 
+shown() {
+  local state
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    state=$(ui | python3 -c '
+import sys, xml.etree.ElementTree as ET
+try:
+    nodes = list(ET.fromstring(sys.stdin.read()).iter("node"))
+except ET.ParseError:
+    sys.exit(0)
+if nodes:
+    print("present" if any(n.get("resource-id") == sys.argv[1] for n in nodes) else "absent")
+' "$1")
+    [[ -n $state ]] && break
+    sleep 1
+  done
+  [[ -n $state ]] || fail "no readable UI dump while looking for $1" failure-ui-dump
+  [[ $state == present ]]
+}
+
 describe() {
   echo "--- resumed activity"
   adb shell dumpsys activity activities | grep -m 3 -E 'ResumedActivity|mFocusedApp' || true
@@ -159,8 +178,6 @@ open_push() {
   adb shell "am start -W -n $PKG/$ACTIVITY --es url '$1'${2:+ --es registrationId '$2'}" >/dev/null
   log "opened a push for $1${2:+ sent to $2}"
 }
-
-expect_route() { wait_for destination_route "$1" "${2:-30}"; }
 
 AIRPLANE=disable
 airplane() { adb shell cmd connectivity airplane-mode "$1"; AIRPLANE=$1; log "airplane mode $1"; }
@@ -344,8 +361,13 @@ log "a push without this session's registration opens nothing"
 tap tab_toggle
 wait_for library_tab
 tap add_spots
-expect_route /add-spots
+wait_for add_spots_screen
 shot 12-add-spots
+tap add_spots_how_to_share
+wait_for how_to_share
+shot 12-how-to-share
+adb shell input keyevent KEYCODE_BACK
+wait_for add_spots_screen
 adb shell input keyevent KEYCODE_BACK
 wait_for library_tab
 tap tab_toggle
@@ -353,6 +375,17 @@ wait_for map_tab
 tap go_out
 wait_for city_title "Go out" 30
 shot 13-go-out
+open_link "shelvr-preview:///add"
+wait_for paste_link_field "" 30
+shot 13-add-link-opens-paste
+for _ in 1 2 3; do
+  shown paste_link_field || break
+  adb shell input keyevent KEYCODE_BACK
+  sleep 2
+done
+shown paste_link_field && fail "the paste sheet stayed open after three Back presses" failure-add-link
+wait_for library_tab
+[[ -z $(find_node city_title present) ]] || fail "Go out is still open under the Library after /add" failure-add-link
 adb shell am force-stop "$PKG"
 open_link "shelvr-preview:///item/cold"
 wait_for item_detail "" 90
