@@ -349,6 +349,7 @@ result=$(named_center map_search_result "$SEARCHED")
 adb shell input tap $result
 wait_for map_place_sheet "" 15
 [[ -n $(named_center map_place_sheet "$SEARCHED") ]] || fail map-search-card "the place card is not $SEARCHED"
+has map_open_save || fail map-search-card "the $SEARCHED card is not the saved place"
 sleep 2
 shot 17-map-search-place
 close_sheet

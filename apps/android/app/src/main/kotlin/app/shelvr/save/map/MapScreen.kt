@@ -165,6 +165,7 @@ fun MapScreen(userId: String, onCityInView: (String?) -> Unit, open: (String) ->
     var bottomHeight by remember { mutableStateOf(0.dp) }
     var idle by remember { mutableStateOf<Idle?>(null) }
     var placeId by rememberSaveable { mutableStateOf<String?>(null) }
+    var placeAppleId by rememberSaveable { mutableStateOf<String?>(null) }
     var placeHeld by remember { mutableStateOf<MapPlace?>(null) }
     var cluster by remember { mutableStateOf<List<MapPlace>?>(null) }
     var pendingFilterFit by rememberSaveable { mutableStateOf(false) }
@@ -222,7 +223,7 @@ fun MapScreen(userId: String, onCityInView: (String?) -> Unit, open: (String) ->
     }
 
     LaunchedEffect(pendingFilterFit, catalogRefit, current, idle != null) {
-        if (current == null || current.requested != filters) return@LaunchedEffect
+        if (current == null || current.requested != filters || current.searchFailed) return@LaunchedEffect
         val bounds = idle?.bounds ?: return@LaunchedEffect
         if (pendingFilterFit) {
             pendingFilterFit = false
@@ -253,6 +254,7 @@ fun MapScreen(userId: String, onCityInView: (String?) -> Unit, open: (String) ->
         cluster = null
         placeHeld = place
         placeId = place.id
+        placeAppleId = place.appleId
     }
 
     fun closeSearch() {
@@ -357,7 +359,11 @@ fun MapScreen(userId: String, onCityInView: (String?) -> Unit, open: (String) ->
         }
     }
 
-    val shownPlace = placeId?.let { id -> placeHeld?.takeIf { it.id == id } ?: scene?.visible?.firstOrNull { it.id == id } }
+    val shownPlace = placeId?.let { id ->
+        placeHeld?.takeIf { it.id == id } ?: scene?.visible?.let { visible ->
+            visible.firstOrNull { it.id == id } ?: placeAppleId?.let { apple -> visible.firstOrNull { it.appleId == apple } }
+        }
+    }
     if (shownPlace != null) MapPlaceSheet(shownPlace, open) { placeId = null }
     cluster?.let { MapClusterSheet(it, onPick = ::pick) { cluster = null } }
 }

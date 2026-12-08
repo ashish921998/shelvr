@@ -59,6 +59,7 @@ data class MapUiState(
     val failed: Boolean,
     val discoverFailed: Boolean,
     val catalogLoading: Boolean,
+    val searchFailed: Boolean,
     val includesOverture: Boolean,
 )
 
@@ -141,6 +142,7 @@ class MapViewModel(application: Application, private val handle: SavedStateHandl
             discoverFailed = area.failed,
             catalogLoading = (filters.hasSearch && (saved == Feed.Loading || visits == Feed.Loading)) ||
                 (query != null && (search == null || search == Feed.Loading)),
+            searchFailed = saved == Feed.Failed || visits == Feed.Failed || search == Feed.Failed,
             includesOverture = results?.includesOverture == true,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
