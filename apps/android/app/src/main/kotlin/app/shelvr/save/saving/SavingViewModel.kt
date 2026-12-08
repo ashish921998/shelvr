@@ -12,6 +12,7 @@ import app.shelvr.kit.saving.SaveSource
 import app.shelvr.kit.saving.ShareInboxException
 import app.shelvr.kit.saving.ShareInboxProcessor
 import app.shelvr.save.ShelvrApplication
+import app.shelvr.save.platform.Analytics
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -29,7 +30,7 @@ class SavingViewModel(application: Application, private val saved: SavedStateHan
 
         data object Saving : PasteState
 
-        data object Saved : PasteState
+        data class Saved(val id: String) : PasteState
 
         data object NotALink : PasteState
 
@@ -156,7 +157,8 @@ class SavingViewModel(application: Application, private val saved: SavedStateHan
 
     fun savePastedLink(input: String) {
         if (_paste.value == PasteState.Saving) return
-        val owner = signedInUser ?: return
+        val session = backend.currentSession ?: return
+        val live = { backend.currentSession == session }
         val prior = saved.get<String>(PENDING_URL)?.let { url -> saved.get<String>(PENDING_OPERATION)?.let { PastedLink(url, it) } }
         val link = PastedLink.parse(input, retrying = prior)
         if (link == null) {
@@ -166,18 +168,31 @@ class SavingViewModel(application: Application, private val saved: SavedStateHan
         saved[PENDING_URL] = link.url
         saved[PENDING_OPERATION] = link.operationId
         _paste.value = PasteState.Saving
+        val properties = mapOf("save_source" to "manual_link", "save_kind" to "link", "operation_id" to link.operationId)
+        Analytics.capture("save_attempt_started", properties)
         viewModelScope.launch {
-            val checkpoint = { if (signedInUser != owner) throw CancellationException() }
+            val checkpoint = { if (!live()) throw CancellationException() }
             val result = try {
-                withContext(Dispatchers.IO) { saver.saveLink(link.url, link.operationId, SaveSource.MANUAL_LINK, checkpoint) }
+                val id = withContext(Dispatchers.IO) { saver.saveLink(link.url, link.operationId, SaveSource.MANUAL_LINK, checkpoint) }
                 saved.remove<String>(PENDING_URL)
                 saved.remove<String>(PENDING_OPERATION)
-                PasteState.Saved
+                if (!live()) {
+                    PasteState.Idle
+                } else {
+                    Analytics.capture("article_saved")
+                    PasteState.Saved(id)
+                }
             } catch (error: CancellationException) {
-                if (signedInUser == owner) throw error
+                if (live()) throw error
                 PasteState.Idle
             } catch (error: Exception) {
-                if (SaveRefused.stage(error) == SaveRefused.PRO_REQUIRED) PasteState.ProRequired else PasteState.Failed
+                val stage = SaveRefused.stage(error)
+                if (!live()) {
+                    PasteState.Idle
+                } else {
+                    Analytics.capture("save_failed", properties + ("stage" to stage))
+                    if (stage == SaveRefused.PRO_REQUIRED) PasteState.ProRequired else PasteState.Failed
+                }
             }
             _paste.value = if (pasteOpen) result else PasteState.Idle
         }

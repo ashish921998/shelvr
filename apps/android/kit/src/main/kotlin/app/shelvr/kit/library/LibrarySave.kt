@@ -34,6 +34,7 @@ data class LibrarySave(
     val media: List<LibraryMedia>? = null,
     val articleMedia: List<LibraryMedia>? = null,
     val placePins: List<EditablePlace>? = null,
+    val fixtureKey: String? = null,
 ) {
     val needsReview: Boolean
         get() = status == "failed" || (status == "ready" && cities.isNullOrEmpty())

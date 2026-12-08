@@ -10,7 +10,12 @@ func resubscribing<P: Publisher, S: Scheduler>(
   Deferred(createPublisher: open)
     .map(Optional.some)
     .mapError { $0 as any Error }
-    .merge(with: Just(nil).delay(for: wait, scheduler: scheduler).setFailureType(to: (any Error).self))
+    .merge(
+      with: Deferred {
+        Future<P.Output?, any Error> { promise in
+          scheduler.schedule(after: scheduler.now.advanced(by: wait)) { promise(.success(nil)) }
+        }
+      })
     .scan((started: false, value: P.Output?.none)) { state, next in (state.started || next != nil, next) }
     .tryCompactMap { state in
       guard state.started else { throw NoFirstValue() }

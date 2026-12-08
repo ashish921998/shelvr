@@ -30,8 +30,7 @@ struct SignInView: View {
               .frame(height: max(145, min(345, proxy.size.height - 375)))
           }
           VStack(spacing: 6) {
-            Text("shelvr").brandFont(32)
-              .foregroundStyle(palette.primaryText).accessibilityAddTraits(.isHeader)
+            BrandLockup(palette: palette).padding(.bottom, 8)
             Text(copy("opener.tagline")).brandFont(30)
             Text(copy("account.signInTitle"))
               .font(.body).foregroundStyle(palette.muted)
@@ -75,6 +74,7 @@ struct SignInView: View {
         }
       }
       .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
+      .id(colorScheme)
       .frame(height: 52).clipShape(Capsule())
       Button {
         signIn { try await googleSignIn() }
