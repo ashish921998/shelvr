@@ -168,4 +168,34 @@ class MapPlacesTest {
         assertEquals("discover:p", area.places.single().id)
         assertEquals(mapOf("box" to mapOf("west" to -1.0, "south" to -2.0, "east" to 3.0, "north" to 4.0)), MapRows.areaArgs(DiscoverBox(-1.0, -2.0, 3.0, 4.0)))
     }
+
+    @Test
+    fun catalogRowsDecodeOptionalFieldsAndOvertureSource() {
+        val rows = """[
+            {"_id":"o","name":"Tea House","city":"Taipei","lat":25,"lng":121,"kinds":["coffee"],"source":"overture","extra":1},
+            {"_id":"c","name":"Tea Bar","city":"Taipei","lat":25.1,"lng":121.1,"appleId":"a","kinds":[],"features":["matcha"]}
+        ]"""
+        val catalog = MapRows.catalog(json.parseToJsonElement(rows))
+        assertTrue(catalog.includesOverture)
+        assertEquals(listOf("discover:o", "discover:c"), catalog.places.map { it.id })
+        assertNull(catalog.places[0].appleId)
+        assertEquals(listOf(PlaceKind.COFFEE), catalog.places[0].kinds)
+        assertEquals(MapPlace.Source.Discover("c", listOf("matcha")), catalog.places[1].source)
+        assertFalse(MapRows.catalog(json.parseToJsonElement(rows.replace(",\"source\":\"overture\"", ""))).includesOverture)
+        assertEquals(mapOf("text" to "tea"), MapRows.catalogArgs("tea"))
+    }
+
+    @Test
+    fun catalogQueryIsTheTrimmedSearchUnlessAVisitFilterNarrowsThePlaces() {
+        val none = emptySet<String>()
+        val visited = setOf("saved-apple:a")
+        assertEquals("tea house", MapRows.catalogQuery(MapFilters(search = "  tea house \n"), none))
+        assertNull(MapRows.catalogQuery(MapFilters(search = "   "), none))
+        assertNull(MapRows.catalogQuery(MapFilters(search = "tea", went = WentFilter.WENT), visited))
+        assertEquals("tea", MapRows.catalogQuery(MapFilters(search = "tea", went = WentFilter.WENT), none))
+        assertEquals("tea", MapRows.catalogQuery(MapFilters(search = "tea", kinds = setOf(PlaceKind.FOOD)), visited))
+        assertNull(MapRows.catalogQuery(MapFilters(search = "tea", went = WentFilter.WENT), null))
+        assertNull(MapRows.catalogQuery(MapFilters(search = "tea", went = WentFilter.WANT), null))
+        assertEquals("tea", MapRows.catalogQuery(MapFilters(search = "tea"), null))
+    }
 }

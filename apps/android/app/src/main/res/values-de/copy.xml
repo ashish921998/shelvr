@@ -933,6 +933,7 @@
     <string name="map_visitStatus" formatted="false">Besuchsstatus</string>
     <string name="map_searchPlaceholder" formatted="false">Orte durchsuchen</string>
     <string name="map_searchNoResults" formatted="false">Keine Orte passen zu „%{query}“.</string>
+    <string name="map_overtureAttribution" formatted="false">Overture Maps</string>
     <string name="map_searchMore" formatted="false">%{count} von %{total} angezeigt. Tippe weiter, um einzugrenzen.</string>
     <string name="map_showMyLocation" formatted="false">Meinen Standort zeigen</string>
     <string name="map_closedToday" formatted="false">Heute geschlossen</string>
