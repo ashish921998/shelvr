@@ -23,7 +23,7 @@ closed testing track), so upgrade continuity costs less here than it did on iOS.
 - **Expo Android gets fixes only, from now.** A feature that ships in Swift is ported to Kotlin,
   not to Expo. Closed-track testers keep the current Expo feature set until the Kotlin build
   replaces it. The Expo release path, `src/locales` and backend compatibility stay until the
-  rollback window below closes.
+  Expo client is retired (below).
 - **Same identity.** Package `app.shelvr.save`, the App Link filters the Expo build declares
   today (`tryshelvr.app` `/auth/callback` and `/l/`), and the notification channel IDs the Expo
   build created. Play rejects an update signed with a different upload key, so release builds
@@ -148,10 +148,9 @@ Contract: remove the Expo path once the gate below opens.
 - **Direct push credentials, before milestone 13.** A Firebase service account that can send
   for the Firebase project, and an APNs key, set as Convex environment variables on the dev and
   production deployments.
-- **Retiring the Expo client.** Not before the rollback window closes (below). Once both native
-  apps are live, nothing ships from `apps/native/src`. That change deletes the Expo client, the
-  OTA workflows, the fingerprint tools and `released-builds.json`, and keeps
-  `apps/backend/convex`.
+- **Retiring the Expo client.** Once both native apps are live, nothing ships from
+  `apps/native/src`. That change deletes the Expo client, the OTA workflows, the fingerprint
+  tools and `released-builds.json`, and keeps `apps/backend/convex`.
 - **Removing the Expo push path.** Milestone 13's contract step ends push for every Expo
   build still installed, including iOS 16.4 to 17 phones, which cannot run the Swift app
   (Swift plan). Such a phone gets no push from then on, even if it opens the app again later.
@@ -166,10 +165,8 @@ Contract: remove the Expo path once the gate below opens.
 
 ## Risks
 
-- **Rollback needs a higher version code.** Play installs only a higher version code, so going
-  back to Expo after the Kotlin build means a new Expo build numbered above it. Keep the Expo
-  release path buildable, and build that rollback AAB before the cutover, until the Kotlin build
-  has run on the closed track for two weeks without a blocking bug.
+- **No rollback build.** The Expo build is only on the closed testing track, so a blocking bug
+  in the Kotlin build is fixed with a new Kotlin build, not by going back to Expo.
 - **Push to the wrong account.** A token left registered after sign-out or an account switch
   delivers the previous account's notifications. Sign-out revokes the token before clearing the
   session, and milestone 11 tests the switch. Testers who reinstall are not proof: test the

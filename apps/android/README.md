@@ -399,9 +399,6 @@ The floor reaches Gradle as `SHELVR_VERSION_CODE_FLOOR`. If Play or EAS cannot b
 fails, and a check after the build fails if the bundle's version code is below the floor. Builds
 without these settings (CI, local) keep the local `versionCode` and cannot be uploaded.
 
-Going back to the Expo build after this one needs a higher version code again: set the EAS counter
-above the Kotlin build's with `eas build:version:set` before building the rollback.
-
 ### Secrets
 
 Repository or `production` environment secrets, unless marked as a variable. The workflow names
