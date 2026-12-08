@@ -353,6 +353,29 @@ wait_for map_tab
 tap go_out
 wait_for city_title "Go out" 30
 shot 13-go-out
+log "a new trip shows its Share trip section"
+open_link "shelvr-preview:///new-trip?city=Lisbon"
+wait_for blank_trip "" 30
+tap trip_setup_countries
+tap trip_country_search
+adb shell input text Portugal
+tap trip_country_PT
+for _ in 1 2 3; do
+  [[ -n $(find_node trip_country_search present) ]] || break
+  adb shell input keyevent KEYCODE_BACK
+  sleep 2
+done
+tap trip_setup_start
+tap trip_setup_decide_later
+wait_for trip "" 60
+for _ in $(seq 1 15); do
+  [[ -n $(find_node trip_share present) ]] && break
+  adb shell input swipe 540 1600 540 500 300
+  sleep 1
+done
+wait_for trip_share "" 30
+sleep 2
+shot 13b-trip-share
 adb shell am force-stop "$PKG"
 open_link "shelvr-preview:///item/cold"
 wait_for item_detail "" 90
