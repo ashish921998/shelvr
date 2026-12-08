@@ -20,6 +20,7 @@ import app.shelvr.kit.Backend
 import app.shelvr.kit.push.NotificationAccess
 import app.shelvr.save.ShelvrApplication
 import app.shelvr.save.onboarding.OnboardingStore
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
@@ -57,7 +58,7 @@ object NotificationPermission {
         val scope = rememberCoroutineScope()
         val result by rememberUpdatedState(onResult)
         val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            scope.launch { result(granted) }
+            scope.launch(start = CoroutineStart.UNDISPATCHED) { result(granted) }
         }
         return remember(launcher) { { launcher.launch(Manifest.permission.POST_NOTIFICATIONS) } }
     }
