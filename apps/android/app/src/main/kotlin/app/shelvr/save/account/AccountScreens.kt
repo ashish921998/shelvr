@@ -1,12 +1,9 @@
 package app.shelvr.save.account
 
-import android.Manifest
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.LocalActivity
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -269,20 +266,15 @@ private fun AppearancePicker() {
 @Composable
 private fun ReminderToggles(pro: ProViewModel, access: NotificationAccess?, recheck: () -> Unit) {
     val context = LocalContext.current
-    val activity = LocalActivity.current
     val app = context.applicationContext as ShelvrApplication
     val scope = rememberCoroutineScope()
     val permitted = access == NotificationAccess.ALLOWED
     var answer by remember { mutableStateOf<CompletableDeferred<Boolean>?>(null) }
-    var rationaleBefore by remember { mutableStateOf(false) }
-    val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+    val request = NotificationPermission.rememberRequest { granted ->
         Analytics.capture("notification_permission_result", mapOf("outcome" to if (granted) "granted" else "denied"))
         if (granted) app.push.retryEnrollment() else app.push.refresh()
-        scope.launch {
-            activity?.let { NotificationPermission.recordResult(it, granted, rationaleBefore) }
-            recheck()
-            answer?.complete(granted)
-        }
+        recheck()
+        answer?.complete(granted)
     }
     var attempt by remember { mutableIntStateOf(0) }
     var busy by remember { mutableStateOf(false) }
@@ -299,9 +291,8 @@ private fun ReminderToggles(pro: ProViewModel, access: NotificationAccess?, rech
     suspend fun allow(): Boolean {
         if (access != NotificationAccess.REQUESTABLE || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
         val pending = CompletableDeferred<Boolean>().also { answer = it }
-        rationaleBefore = activity?.let(NotificationPermission::rationale) ?: false
         NotificationPermission.markAsked(context)
-        request.launch(Manifest.permission.POST_NOTIFICATIONS)
+        request()
         return pending.await()
     }
 

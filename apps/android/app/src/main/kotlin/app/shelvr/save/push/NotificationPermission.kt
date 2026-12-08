@@ -5,8 +5,16 @@ import android.app.Activity
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -15,6 +23,7 @@ import androidx.lifecycle.withStarted
 import app.shelvr.kit.Backend
 import app.shelvr.kit.push.NotificationAccess
 import app.shelvr.kit.push.PermissionHistory
+import app.shelvr.kit.push.PermissionRequest
 import app.shelvr.save.ShelvrApplication
 import app.shelvr.save.onboarding.OnboardingStore
 import kotlinx.coroutines.Dispatchers
@@ -31,6 +40,7 @@ object NotificationPermission {
     private const val ASKED = "notification-permission-asked"
     private const val PERMANENTLY_DENIED = "notification-permanently-denied"
     private val historyLock = Mutex()
+    private var pending: PermissionRequest? = null
 
     fun granted(context: Context): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
@@ -53,12 +63,37 @@ object NotificationPermission {
             history = record(activity) { it },
         )
 
-    suspend fun recordResult(activity: Activity, granted: Boolean, rationaleBefore: Boolean) {
-        val rationaleAfter = rationale(activity)
-        record(activity) { it.answered(granted, rationaleBefore, rationaleAfter) }
+    @Composable
+    fun rememberRequest(onResult: suspend (granted: Boolean) -> Unit): () -> Unit {
+        val activity = LocalActivity.current
+        val scope = rememberCoroutineScope()
+        val result by rememberUpdatedState(onResult)
+        val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            scope.launch {
+                activity?.let { answered(it, granted) }
+                result(granted)
+            }
+        }
+        return remember(launcher, activity) {
+            {
+                activity?.let { starting(it) }
+                launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
     }
 
-    fun rationale(activity: Activity): Boolean =
+    private fun starting(activity: Activity) {
+        pending = PermissionRequest(rationale(activity), SystemClock.elapsedRealtime())
+    }
+
+    private suspend fun answered(activity: Activity, granted: Boolean) {
+        val request = pending.also { pending = null }
+        val rationaleAfter = rationale(activity)
+        val now = SystemClock.elapsedRealtime()
+        record(activity) { it.answered(granted, request, rationaleAfter, now) }
+    }
+
+    private fun rationale(activity: Activity): Boolean =
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.POST_NOTIFICATIONS)
 
@@ -91,6 +126,7 @@ object NotificationPermission {
         val app = activity.application as ShelvrApplication
         val request = activity.registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             if (granted) app.push.retryEnrollment() else app.push.refresh()
+            activity.lifecycleScope.launch { answered(activity, granted) }
         }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || !app.push.configured) return
         val permission = Manifest.permission.POST_NOTIFICATIONS
@@ -105,7 +141,10 @@ object NotificationPermission {
                     when {
                         !showingShell(app.backend.state.value, app.onboarding.shellAccount.value) -> null
                         ContextCompat.checkSelfPermission(activity, permission) == PackageManager.PERMISSION_GRANTED -> false
-                        else -> true.also { request.launch(permission) }
+                        else -> true.also {
+                            starting(activity)
+                            request.launch(permission)
+                        }
                     }
                 }
                 if (launched == true) withContext(NonCancellable + Dispatchers.IO) { preferences.edit().putBoolean(ASKED, true).commit() }

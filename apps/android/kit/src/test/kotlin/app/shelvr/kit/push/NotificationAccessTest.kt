@@ -1,6 +1,8 @@
 package app.shelvr.kit.push
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NotificationAccessTest {
@@ -12,10 +14,18 @@ class NotificationAccessTest {
         granted: Boolean = false,
     ) = NotificationAccess.of(enabled, runtimePermission, granted, rationale, history)
 
-    private fun PermissionHistory.dismissed() = answered(granted = false, rationaleBefore = false, rationaleAfter = false)
+    private fun PermissionHistory.answer(
+        rationaleBefore: Boolean,
+        rationaleAfter: Boolean,
+        tookMillis: Long = 2_000,
+        granted: Boolean = false,
+    ) = answered(granted, PermissionRequest(rationaleBefore, startedAt = 10_000), rationaleAfter, now = 10_000 + tookMillis)
 
-    private fun PermissionHistory.denied(rationaleBefore: Boolean, rationaleAfter: Boolean) =
-        answered(granted = false, rationaleBefore = rationaleBefore, rationaleAfter = rationaleAfter)
+    private fun PermissionHistory.dismissed() = answer(rationaleBefore = false, rationaleAfter = false)
+
+    private fun PermissionHistory.firstDenial() = answer(rationaleBefore = false, rationaleAfter = true)
+
+    private fun PermissionHistory.secondDenial() = answer(rationaleBefore = true, rationaleAfter = false)
 
     @Test
     fun enabledNotificationsNeedNothing() {
@@ -34,28 +44,48 @@ class NotificationAccessTest {
 
     @Test
     fun oneDenialStillAllowsAnotherRequest() {
-        val denied = PermissionHistory().denied(rationaleBefore = false, rationaleAfter = true)
-        assertEquals(NotificationAccess.REQUESTABLE, access(denied, rationale = true))
+        assertEquals(NotificationAccess.REQUESTABLE, access(PermissionHistory().firstDenial(), rationale = true))
     }
 
     @Test
     fun aSecondDenialFallsBackToSettings() {
-        val twice = PermissionHistory()
-            .denied(rationaleBefore = false, rationaleAfter = true)
-            .denied(rationaleBefore = true, rationaleAfter = false)
-        assertEquals(NotificationAccess.SETTINGS, access(twice))
+        assertEquals(NotificationAccess.SETTINGS, access(PermissionHistory().firstDenial().secondDenial()))
+    }
+
+    @Test
+    fun aDenialInOnboardingThenOneInSettingsFallsBackToSettings() {
+        val onboarding = PermissionHistory().firstDenial()
+        assertEquals(NotificationAccess.REQUESTABLE, access(onboarding, rationale = true))
+        assertEquals(NotificationAccess.SETTINGS, access(onboarding.secondDenial()))
+    }
+
+    @Test
+    fun aDenialFasterThanAnyDialogIsPermanent() {
+        val instant = PermissionHistory().answer(rationaleBefore = false, rationaleAfter = false, tookMillis = 40)
+        assertTrue(instant.permanentlyDenied)
+        assertEquals(NotificationAccess.SETTINGS, access(instant))
+    }
+
+    @Test
+    fun aSlowDismissalIsNotTakenForAnInstantDenial() {
+        val dismissed = PermissionHistory().answer(rationaleBefore = false, rationaleAfter = false, tookMillis = PermissionHistory.INSTANT_DENIAL_MILLIS)
+        assertFalse(dismissed.permanentlyDenied)
     }
 
     @Test
     fun aDismissalAfterAPermanentDenialKeepsSettings() {
-        val permanent = PermissionHistory().denied(rationaleBefore = true, rationaleAfter = false)
-        assertEquals(NotificationAccess.SETTINGS, access(permanent.dismissed()))
+        assertEquals(NotificationAccess.SETTINGS, access(PermissionHistory().secondDenial().dismissed()))
+    }
+
+    @Test
+    fun aResultWithoutItsRequestChangesNothing() {
+        assertEquals(PermissionHistory(), PermissionHistory().answered(false, null, rationaleAfter = false, now = 0))
     }
 
     @Test
     fun aGrantClearsAPermanentDenial() {
-        val permanent = PermissionHistory().denied(rationaleBefore = true, rationaleAfter = false)
-        assertEquals(PermissionHistory(), permanent.answered(granted = true, rationaleBefore = false, rationaleAfter = false))
+        val permanent = PermissionHistory().secondDenial()
+        assertEquals(PermissionHistory(), permanent.answer(rationaleBefore = false, rationaleAfter = false, granted = true))
     }
 
     @Test
