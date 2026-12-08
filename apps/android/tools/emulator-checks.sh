@@ -411,6 +411,29 @@ done
 shown paste_link_field && fail "the paste sheet stayed open after three Back presses" failure-add-link
 wait_for library_tab
 [[ -z $(find_node city_title present) ]] || fail "Go out is still open under the Library after /add" failure-add-link
+log "a new trip shows its Share trip section"
+open_link "shelvr-preview:///new-trip?city=Lisbon"
+wait_for blank_trip "" 30
+tap trip_setup_countries
+tap trip_country_search
+adb shell input text Portugal
+tap trip_country_PT
+for _ in 1 2 3; do
+  [[ -n $(find_node trip_country_search present) ]] || break
+  adb shell input keyevent KEYCODE_BACK
+  sleep 2
+done
+tap trip_setup_start
+tap trip_setup_decide_later
+wait_for trip "" 60
+for _ in $(seq 1 15); do
+  [[ -n $(find_node trip_share_create present) ]] && break
+  adb shell input swipe 540 1600 540 500 300
+  sleep 1
+done
+wait_for trip_share_create "" 30
+sleep 2
+shot 13b-trip-share
 adb shell am force-stop "$PKG"
 open_link "shelvr-preview:///item/cold"
 wait_for item_detail "" 90

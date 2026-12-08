@@ -273,6 +273,14 @@ tap library_cities
 wait_for city_card "" 60
 sleep 4
 shot 17-cities
+log "a city page shows the city's cover photo"
+tap city_card
+wait_for city_page "" 60
+wait_for city_cover "" 30
+sleep 4
+shot 17b-city-page
+back
+wait_for city_card "" 30
 back
 
 log "8. saves without a place"
