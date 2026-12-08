@@ -3,7 +3,6 @@ package app.shelvr.save.account
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
-import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -28,7 +27,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -53,7 +51,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.currentStateAsState
-import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.shelvr.kit.account.Appearance
 import app.shelvr.kit.push.NotificationAccess
@@ -276,10 +273,6 @@ private fun ReminderToggles(pro: ProViewModel, access: NotificationAccess, reche
     val permitted = access == NotificationAccess.ALLOWED
     var attempt by remember { mutableIntStateOf(0) }
     val saving = viewModel<ReminderSaving>()
-    val activity = LocalActivity.current
-    DisposableEffect(saving) {
-        onDispose { if (activity?.isChangingConfigurations != true) saving.message = null }
-    }
     var pendingWeekly by rememberSaveable { mutableStateOf<Boolean?>(null) }
     var pendingUser by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingSession by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -296,7 +289,7 @@ private fun ReminderToggles(pro: ProViewModel, access: NotificationAccess, reche
 
     fun save(enabled: Boolean, weekly: Boolean, owner: ProAccount) {
         saving.busy = true
-        saving.viewModelScope.launch {
+        app.scope.launch {
             try {
                 if (!pro.isCurrent(owner)) return@launch
                 val timezone = TimeZone.getDefault().id
