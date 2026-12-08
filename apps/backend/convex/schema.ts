@@ -348,8 +348,7 @@ export default defineSchema({
     .index("by_user", ["userId"])
     .index("by_user_and_enabled", ["userId", "enabled"])
     .index("by_token", ["token"])
-    .index("by_nativeToken_and_installSecretHash_and_enabled", [
-      "nativeToken",
+    .index("by_installSecretHash_and_enabled", [
       "installSecretHash",
       "enabled",
     ]),

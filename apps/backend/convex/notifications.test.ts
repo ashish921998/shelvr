@@ -1239,7 +1239,7 @@ describe("native push tokens on a registration", () => {
           userId: userA,
           token: `ExponentPushToken[stale-${index}]`,
           platform: "ios",
-          nativeToken: "apns-many",
+          nativeToken: `apns-${index}`,
           nativeKind: "apns",
           installSecretHash,
           enabled: true,
@@ -1265,7 +1265,34 @@ describe("native push tokens on a registration", () => {
     ]);
   });
 
-  it("leaves rows with other native tokens alone", async () => {
+  it("disables an Expo-era row from the same install that has no native token", async () => {
+    const t = newConvexTest();
+    const first = await signInA(t);
+    const second = await signInB(t);
+    await first.mutation(api.notifications.registerDevice, {
+      token: "ExponentPushToken[expo-era]",
+      platform: "ios",
+      installSecret: "install-one",
+    });
+    await second.mutation(api.notifications.registerDevice, {
+      token: "ExponentPushToken[swift]",
+      platform: "ios",
+      nativeToken: "apns-new",
+      nativeKind: "apns",
+      installSecret: "install-one",
+    });
+    const rows = await t.run((ctx) =>
+      ctx.db.query("notificationDevices").collect(),
+    );
+    expect(
+      rows.map(({ userId, token, enabled }) => ({ userId, token, enabled })),
+    ).toEqual([
+      { userId: userA, token: "ExponentPushToken[expo-era]", enabled: false },
+      { userId: userB, token: "ExponentPushToken[swift]", enabled: true },
+    ]);
+  });
+
+  it("leaves rows from other installs alone", async () => {
     const t = newConvexTest();
     const first = await signInA(t);
     const second = await signInB(t);
@@ -1274,12 +1301,14 @@ describe("native push tokens on a registration", () => {
       platform: "ios",
       nativeToken: "apns-a",
       nativeKind: "apns",
+      installSecret: "install-a",
     });
     await second.mutation(api.notifications.registerDevice, {
       token: "ExponentPushToken[b]",
       platform: "ios",
       nativeToken: "apns-b",
       nativeKind: "apns",
+      installSecret: "install-b",
     });
     const rows = await t.run((ctx) =>
       ctx.db.query("notificationDevices").collect(),
