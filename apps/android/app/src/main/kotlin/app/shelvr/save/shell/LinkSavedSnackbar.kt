@@ -14,7 +14,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 private const val LINK_SAVED_MS = 8_000L
 
 @Composable
-fun LinkSavedSnackbar(id: String?, host: SnackbarHostState, shown: () -> Unit, view: (String) -> Unit) {
+fun LinkSavedSnackbar(id: String?, host: SnackbarHostState, shown: (String) -> Unit, view: (String) -> Unit) {
     val message = stringResource(R.string.capture_linkSaved)
     val action = stringResource(R.string.capture_viewSave)
     val timeout = LocalAccessibilityManager.current
@@ -22,10 +22,13 @@ fun LinkSavedSnackbar(id: String?, host: SnackbarHostState, shown: () -> Unit, v
         ?: LINK_SAVED_MS
     LaunchedEffect(id) {
         val saved = id ?: return@LaunchedEffect
-        val result = withTimeoutOrNull(timeout) {
-            host.showSnackbar(message, actionLabel = action, withDismissAction = true, duration = SnackbarDuration.Indefinite)
+        val result = try {
+            withTimeoutOrNull(timeout) {
+                host.showSnackbar(message, actionLabel = action, withDismissAction = true, duration = SnackbarDuration.Indefinite)
+            }
+        } finally {
+            shown(saved)
         }
-        shown()
         if (result == SnackbarResult.ActionPerformed) view(LibraryRoute.Item(saved).link)
     }
 }

@@ -188,8 +188,8 @@ class ShellViewModel(private val saved: SavedStateHandle) : ViewModel() {
         _savedLink.value = id
     }
 
-    fun savedLinkShown() {
-        _savedLink.value = null
+    fun savedLinkShown(id: String) {
+        _savedLink.compareAndSet(id, null)
     }
 
     private fun update(next: ShellState) {
