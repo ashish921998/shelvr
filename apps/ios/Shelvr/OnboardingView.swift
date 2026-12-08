@@ -358,7 +358,7 @@ struct OnboardingForm: View {
     } else {
       let stops = Array(reel.places.prefix(kind == "eat" ? 2 : reel.places.count).enumerated())
       VStack(alignment: .leading, spacing: 0) {
-        sampleMap(reel, height: 96)
+        sampleMap(reel, height: 170)
         VStack(alignment: .leading, spacing: 0) {
         HStack {
           Text(copy(kind == "together" ? reel.cityKey : trip ? "homePlaces.planTrip" : "homePlaces.planDate"))
