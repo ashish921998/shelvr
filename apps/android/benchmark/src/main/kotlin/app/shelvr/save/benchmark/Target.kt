@@ -12,6 +12,7 @@ object Target {
     const val PACKAGE = "app.shelvr.save.preview"
     private const val WAIT_MS = 60_000L
     private val MAP = By.res("map")
+    private val MAP_READY = By.res("map_ready")
     private val SAVES = By.res("save_row")
     private val EMPTY = By.res("library_empty")
     private val WELCOME = By.res("welcome_sign_in")
@@ -47,8 +48,8 @@ object Target {
     }
 
     fun waitForMap(device: UiDevice) {
-        expect(device, MAP, "the map")
-        Thread.sleep(3_000)
+        expect(device, MAP_READY, "the map drawn")
+        device.waitForIdle()
     }
 
     fun openLibrary(scope: MacrobenchmarkScope) {

@@ -303,7 +303,7 @@ fun MapScreen(userId: String, onCityInView: (String?) -> Unit, open: (String) ->
         },
     ) {
         GoogleMap(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().testTag(if (mapLoaded) "map_ready" else "map_loading"),
             cameraPositionState = cameraState,
             properties = MapProperties(mapStyleOptions = HIDE_POINTS_OF_INTEREST, minZoomPreference = 1f),
             uiSettings = MapUiSettings(
