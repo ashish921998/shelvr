@@ -32,6 +32,18 @@ and cannot tell the client that this rejection is permanent.
 - After changing native configuration, build and install a new binary. Android
   builds made without Firebase cannot gain working FCM registration through OTA.
 
+## Direct sends
+
+A device row can carry the phone's raw FCM or APNs token beside its Expo token
+(`nativeToken` and `nativeKind`). Delivery sends such a row straight to FCM or
+APNs once that kind's credentials are set on the Convex deployment, and sends
+every other row through Expo. APNs needs `APNS_KEY_ID`, `APNS_TEAM_ID` and
+`APNS_PRIVATE_KEY` (the `.p8` key); FCM needs `FCM_SERVICE_ACCOUNT`, the Firebase
+service-account JSON as one string. A missing or malformed value keeps that kind
+on Expo. Unsetting the variables returns every row to Expo with no app change.
+A direct send that fails with an error response also goes through Expo in the
+same pass. The rules are in the Android plan's Milestone 13.
+
 ## Fingerprint-compatible OTA
 
 Keep the `fingerprint` runtime policy. Do not restore an old `eas.json` or force

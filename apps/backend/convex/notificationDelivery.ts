@@ -3,12 +3,16 @@ import { z } from "zod";
 import {
   internalAction,
   internalMutation,
+  internalQuery,
+  type ActionCtx,
   type MutationCtx,
 } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { liveOwner } from "./model/auth";
+import { sendDirectPushes, type PushMessage } from "./model/directPush";
 import {
   awaitingOutcome,
+  nativeKindValidator,
   recipientValidator,
   DIGEST_WINDOW_MS,
   digestCopy,
@@ -143,8 +147,13 @@ async function liveRecipients(
       q.eq("userId", userId).eq("enabled", true),
     )
     .take(MAX_DEVICES_PER_NOTIFICATION);
-  const registrations = devices.flatMap(({ token, registrationId }) =>
-    registrationId === undefined ? [] : [{ token, registrationId }],
+  const registrations = devices.map(
+    ({ token, registrationId, nativeToken, nativeKind }) => ({
+      token,
+      registrationId,
+      nativeToken,
+      nativeKind,
+    }),
   );
   const tokens = new Set(devices.map((device) => device.token));
   const recipients = (
@@ -173,7 +182,60 @@ async function liveRecipients(
 
 const registrationValidator = v.object({
   token: v.string(),
-  registrationId: v.string(),
+  registrationId: v.optional(v.string()),
+  nativeToken: v.optional(v.string()),
+  nativeKind: v.optional(nativeKindValidator),
+});
+
+const providerValidator = v.union(v.literal("apns"), v.literal("fcm"));
+
+export const providerToken = internalQuery({
+  args: { provider: providerValidator },
+  returns: v.union(
+    v.null(),
+    v.object({
+      keyId: v.string(),
+      token: v.string(),
+      issuedAt: v.number(),
+      expiresAt: v.number(),
+    }),
+  ),
+  handler: async (ctx, { provider }) => {
+    const row = await ctx.db
+      .query("pushProviderTokens")
+      .withIndex("by_provider", (q) => q.eq("provider", provider))
+      .unique();
+    return row === null
+      ? null
+      : {
+          keyId: row.keyId,
+          token: row.token,
+          issuedAt: row.issuedAt,
+          expiresAt: row.expiresAt,
+        };
+  },
+});
+
+export const storeProviderToken = internalMutation({
+  args: {
+    provider: providerValidator,
+    keyId: v.string(),
+    token: v.string(),
+    issuedAt: v.number(),
+    expiresAt: v.number(),
+  },
+  returns: v.string(),
+  handler: async (ctx, args) => {
+    const row = await ctx.db
+      .query("pushProviderTokens")
+      .withIndex("by_provider", (q) => q.eq("provider", args.provider))
+      .unique();
+    if (row === null) await ctx.db.insert("pushProviderTokens", args);
+    else if (row.keyId === args.keyId && row.expiresAt > Date.now())
+      return row.token;
+    else await ctx.db.replace(row._id, args);
+    return args.token;
+  },
 });
 
 type Registration = Infer<typeof registrationValidator>;
@@ -443,13 +505,76 @@ async function post(path: string, body: unknown): Promise<unknown> {
   return await response.json();
 }
 
+async function sendThroughExpo(
+  recipients: Recipient[],
+  registrations: Registration[],
+  collapseId: string,
+  message: (recipient: Recipient) => PushMessage,
+): Promise<Recipient[]> {
+  const batch = new Set(
+    recipients.flatMap((recipient) =>
+      recipient.state === "pending" ? [recipient.token] : [],
+    ),
+  );
+  if (!batch.size) return recipients;
+  try {
+    const response = z.object({ data: z.array(resultSchema) }).parse(
+      await post(
+        "send",
+        recipients
+          .filter((recipient) => batch.has(recipient.token))
+          .map((recipient) => {
+            const { data, ...fields } = message(recipient);
+            const registrationId = registrations.find(
+              (registration) => registration.token === recipient.token,
+            )?.registrationId;
+            return {
+              to: recipient.token,
+              collapseId,
+              tag: collapseId,
+              ...fields,
+              data:
+                registrationId === undefined
+                  ? data
+                  : { ...data, registrationId },
+            };
+          }),
+      ),
+    );
+    if (response.data.length !== batch.size)
+      throw new Error("expo_ticket_count_mismatch");
+    let index = 0;
+    return recipients.map((recipient): Recipient => {
+      if (!batch.has(recipient.token)) return recipient;
+      const result = response.data[index++];
+      if (result.status === "ok" && result.id) {
+        return {
+          token: recipient.token,
+          locale: recipient.locale,
+          state: "receipt",
+          ticketId: result.id,
+        };
+      }
+      return result.status === "error"
+        ? failedResult(recipient, result)
+        : { ...recipient, error: "expo_missing_ticket_id" };
+    });
+  } catch (error) {
+    return recipients.map((recipient) =>
+      batch.has(recipient.token)
+        ? { ...recipient, error: String(error) }
+        : recipient,
+    );
+  }
+}
+
 async function exchange(
+  ctx: ActionCtx,
   initial: Recipient[],
   registrations: Registration[],
   collapseId: string,
-  message: (
-    recipient: Recipient,
-  ) => { data: Record<string, unknown> } & Record<string, unknown>,
+  maxAgeMs: number,
+  message: (recipient: Recipient) => PushMessage,
 ): Promise<Recipient[]> {
   let recipients = initial;
   const awaiting = recipients.filter(
@@ -488,59 +613,26 @@ async function exchange(
       );
     }
   }
-  const pending = recipients.filter(
-    (recipient) => recipient.state === "pending",
+  const direct = await sendDirectPushes(
+    ctx,
+    recipients,
+    registrations,
+    collapseId,
+    maxAgeMs,
+    message,
   );
-  if (pending.length) {
-    try {
-      const response = z.object({ data: z.array(resultSchema) }).parse(
-        await post(
-          "send",
-          pending.map((recipient) => {
-            const { data, ...fields } = message(recipient);
-            const registrationId = registrations.find(
-              (registration) => registration.token === recipient.token,
-            )?.registrationId;
-            return {
-              to: recipient.token,
-              collapseId,
-              tag: collapseId,
-              ...fields,
-              data:
-                registrationId === undefined
-                  ? data
-                  : { ...data, registrationId },
-            };
-          }),
-        ),
-      );
-      if (response.data.length !== pending.length)
-        throw new Error("expo_ticket_count_mismatch");
-      let index = 0;
-      recipients = recipients.map((recipient): Recipient => {
-        if (recipient.state !== "pending") return recipient;
-        const result = response.data[index++];
-        if (result.status === "ok" && result.id) {
-          return {
-            token: recipient.token,
-            locale: recipient.locale,
-            state: "receipt",
-            ticketId: result.id,
-          };
-        }
-        return result.status === "error"
-          ? failedResult(recipient, result)
-          : { ...recipient, error: "expo_missing_ticket_id" };
-      });
-    } catch (error) {
-      recipients = recipients.map((recipient) =>
-        recipient.state === "pending"
-          ? { ...recipient, error: String(error) }
-          : recipient,
-      );
-    }
-  }
-  return recipients;
+  const expo = await sendThroughExpo(
+    recipients.filter((recipient) => !direct.has(recipient.token)),
+    registrations,
+    collapseId,
+    message,
+  );
+  return recipients.map(
+    (recipient) =>
+      direct.get(recipient.token) ??
+      expo.find((sent) => sent.token === recipient.token) ??
+      recipient,
+  );
 }
 
 export const send = internalAction({
@@ -553,9 +645,11 @@ export const send = internalAction({
     );
     if (!delivery) return null;
     const recipients = await exchange(
+      ctx,
       delivery.recipients,
       delivery.registrations,
       digestId,
+      MAX_AGE_MS,
       (recipient) => ({
         ...digestCopy(
           recipient.locale,
@@ -760,9 +854,11 @@ export const sendReminder = internalAction({
     );
     if (!delivery) return null;
     const recipients = await exchange(
+      ctx,
       delivery.recipients,
       delivery.registrations,
       reminderId,
+      REMINDER_MAX_AGE_MS,
       (recipient) => ({
         ...reminderCopy(recipient.locale, delivery.kind, delivery.subject),
         data: {
@@ -934,9 +1030,11 @@ export const sendTripEve = internalAction({
     );
     if (!delivery) return null;
     const recipients = await exchange(
+      ctx,
       delivery.recipients,
       delivery.registrations,
       reminderId,
+      TRIP_EVE_MAX_AGE_MS,
       (recipient) => ({
         ...tripEveCopy(recipient.locale, delivery.city, delivery.count),
         data: {
@@ -1133,9 +1231,11 @@ export const sendPlanVote = internalAction({
     );
     if (!delivery) return null;
     const recipients = await exchange(
+      ctx,
       delivery.recipients,
       delivery.registrations,
       noticeId,
+      PLAN_VOTE_MAX_AGE_MS,
       (recipient) => ({
         ...planVoteCopy(recipient.locale, delivery.city, delivery.subject),
         data: {

@@ -25,6 +25,9 @@ import type { DataModel } from "./dataModel.js";
  * Typesafe environment variables declared in `convex.config.ts`.
  */
 type Env = {
+  readonly APNS_KEY_ID: string | undefined;
+  readonly APNS_PRIVATE_KEY: string | undefined;
+  readonly APNS_TEAM_ID: string | undefined;
   readonly APPLE_IAP_ISSUER_ID: string | undefined;
   readonly APPLE_IAP_KEY_ID: string | undefined;
   readonly APPLE_IAP_PRIVATE_KEY: string | undefined;
@@ -39,6 +42,7 @@ type Env = {
   readonly AUTH_ENABLE_ANONYMOUS: string | undefined;
   readonly AUTH_GOOGLE_IOS_CLIENT_IDS: string | undefined;
   readonly E2E_FAKE_AI: string | undefined;
+  readonly FCM_SERVICE_ACCOUNT: string | undefined;
   readonly FREE_SAVES_ENABLED: string | undefined;
   readonly GOOGLE_GENERATIVE_AI_API_KEY: string;
   readonly OBSERVABILITY_ENV: string | undefined;

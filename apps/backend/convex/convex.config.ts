@@ -5,6 +5,9 @@ import rateLimiter from "@convex-dev/rate-limiter/convex.config";
 
 const app = defineApp({
   env: {
+    APNS_KEY_ID: v.optional(v.string()),
+    APNS_PRIVATE_KEY: v.optional(v.string()),
+    APNS_TEAM_ID: v.optional(v.string()),
     APPLE_RETENTION_MESSAGE_ID: v.optional(v.string()),
     APPLE_RETENTION_OFFERS: v.optional(v.string()),
     APPLE_IAP_PRIVATE_KEY: v.optional(v.string()),
@@ -34,6 +37,7 @@ const app = defineApp({
     RESEND_FEEDBACK_FROM_EMAIL: v.optional(v.string()),
     SAVE_REMINDERS_ENABLED: v.optional(v.string()),
     PLAN_VOTE_PUSH_ENABLED: v.optional(v.string()),
+    FCM_SERVICE_ACCOUNT: v.optional(v.string()),
     FREE_SAVES_ENABLED: v.optional(v.string()),
     SERPAPI_KEY: v.optional(v.string()),
     YOUTUBE_API_KEY: v.optional(v.string()),

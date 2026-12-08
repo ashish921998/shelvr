@@ -57,6 +57,7 @@ import type * as model_datePlan from "../model/datePlan.js";
 import type * as model_dateRank from "../model/dateRank.js";
 import type * as model_demoErrors from "../model/demoErrors.js";
 import type * as model_deployment from "../model/deployment.js";
+import type * as model_directPush from "../model/directPush.js";
 import type * as model_entitlement from "../model/entitlement.js";
 import type * as model_externalUrl from "../model/externalUrl.js";
 import type * as model_fakeAi from "../model/fakeAi.js";
@@ -214,6 +215,7 @@ declare const fullApi: ApiFromModules<{
   "model/dateRank": typeof model_dateRank;
   "model/demoErrors": typeof model_demoErrors;
   "model/deployment": typeof model_deployment;
+  "model/directPush": typeof model_directPush;
   "model/entitlement": typeof model_entitlement;
   "model/externalUrl": typeof model_externalUrl;
   "model/fakeAi": typeof model_fakeAi;

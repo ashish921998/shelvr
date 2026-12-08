@@ -1,6 +1,8 @@
 import {
   DIGEST_WINDOW_MS,
+  nativeKindValidator,
   notificationLocale,
+  type NativeKind,
 } from "./model/notificationFields";
 import { ConvexError, v } from "convex/values";
 import { internalMutation, mutation, type QueryCtx } from "./_generated/server";
@@ -165,6 +167,25 @@ export const setPreferences = authedMutation({
   },
 });
 
+function nativePushFields(args: {
+  platform: "ios" | "android";
+  nativeToken?: string;
+  nativeKind?: NativeKind;
+}): { nativeToken?: string; nativeKind?: NativeKind } {
+  if (args.nativeToken === undefined && args.nativeKind === undefined)
+    return { nativeToken: undefined, nativeKind: undefined };
+  const nativeToken = args.nativeToken?.trim() ?? "";
+  const platform = args.nativeKind === "fcm" ? "android" : "ios";
+  if (
+    nativeToken.length === 0 ||
+    nativeToken.length > 4096 ||
+    args.nativeKind === undefined ||
+    args.platform !== platform
+  )
+    throw new Error("Invalid native push token");
+  return { nativeToken, nativeKind: args.nativeKind };
+}
+
 export const registerDevice = authedMutation({
   args: {
     locale: v.optional(v.string()),
@@ -174,6 +195,8 @@ export const registerDevice = authedMutation({
     timezone: v.optional(v.string()),
     installSecret: v.optional(v.string()),
     registrationId: v.optional(v.string()),
+    nativeToken: v.optional(v.string()),
+    nativeKind: v.optional(nativeKindValidator),
   },
   returns: v.null(),
   handler: async (ctx, args) => {
@@ -182,6 +205,7 @@ export const registerDevice = authedMutation({
     if (token.length === 0 || token.length > 4096) {
       throw new Error("Invalid notification token");
     }
+    const native = nativePushFields(args);
     if (
       args.installSecret !== undefined &&
       (args.installSecret.length === 0 ||
@@ -215,6 +239,7 @@ export const registerDevice = authedMutation({
         ...languageFields,
         installSecretHash,
         registrationId: args.registrationId,
+        ...native,
         enabled: true,
         lastSeenAt: now,
       });
@@ -234,6 +259,7 @@ export const registerDevice = authedMutation({
             : undefined),
         platform: args.platform,
         ...languageFields,
+        ...native,
         enabled: true,
         lastSeenAt: now,
       });

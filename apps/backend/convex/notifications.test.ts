@@ -1108,3 +1108,100 @@ describe("weekly shelf selection", () => {
     expect(claimed?.olderIncluded).toBe(false);
   });
 });
+
+describe("native push tokens on a registration", () => {
+  const device = (t: TestCtx) =>
+    t.run((ctx) => ctx.db.query("notificationDevices").unique());
+
+  it("stores a trimmed native token with its kind and keeps the Expo token", async () => {
+    const t = await signInA();
+    await t.mutation(api.notifications.registerDevice, {
+      token: "ExponentPushToken[a]",
+      platform: "android",
+      nativeToken: "  fcm-token  ",
+      nativeKind: "fcm",
+    });
+    expect(await device(t)).toMatchObject({
+      token: "ExponentPushToken[a]",
+      nativeToken: "fcm-token",
+      nativeKind: "fcm",
+    });
+    await t.mutation(api.notifications.registerDevice, {
+      token: "ExponentPushToken[a]",
+      platform: "android",
+      nativeToken: "fcm-rotated",
+      nativeKind: "fcm",
+    });
+    expect(await device(t)).toMatchObject({
+      nativeToken: "fcm-rotated",
+      nativeKind: "fcm",
+    });
+  });
+
+  it("clears the native token when an old build registers without it", async () => {
+    const t = await signInA();
+    await t.mutation(api.notifications.registerDevice, {
+      token: "ExponentPushToken[a]",
+      platform: "ios",
+      nativeToken: "abc123",
+      nativeKind: "apns-sandbox",
+    });
+    await t.mutation(api.notifications.registerDevice, {
+      token: "ExponentPushToken[a]",
+      platform: "ios",
+    });
+    const row = await device(t);
+    expect(row?.enabled).toBe(true);
+    expect(row).not.toHaveProperty("nativeToken");
+    expect(row).not.toHaveProperty("nativeKind");
+  });
+
+  it.each([
+    [{ nativeToken: "abc" }, "ios"],
+    [{ nativeKind: "apns" }, "ios"],
+    [{ nativeToken: "   ", nativeKind: "apns" }, "ios"],
+    [{ nativeToken: "a".repeat(4097), nativeKind: "apns" }, "ios"],
+    [{ nativeToken: "abc", nativeKind: "fcm" }, "ios"],
+    [{ nativeToken: "abc", nativeKind: "apns" }, "android"],
+    [{ nativeToken: "abc", nativeKind: "apns-sandbox" }, "android"],
+  ] as const)(
+    "refuses %o on %s and writes nothing",
+    async (native, platform) => {
+      const t = await signInA();
+      await expect(
+        t.mutation(api.notifications.registerDevice, {
+          token: "ExponentPushToken[a]",
+          platform,
+          ...native,
+        }),
+      ).rejects.toThrow("Invalid native push token");
+      expect(await device(t)).toBeNull();
+    },
+  );
+
+  it("keeps refusing another account's enabled token, native token or not", async () => {
+    const backend = newConvexTest();
+    const owner = await signInA(backend);
+    const other = await signInB(backend);
+    await owner.mutation(api.notifications.registerDevice, {
+      token: "ExponentPushToken[a]",
+      platform: "android",
+      nativeToken: "fcm-owner",
+      nativeKind: "fcm",
+    });
+    await expect(
+      other.mutation(api.notifications.registerDevice, {
+        token: "ExponentPushToken[a]",
+        platform: "android",
+        nativeToken: "fcm-other",
+        nativeKind: "fcm",
+      }),
+    ).rejects.toMatchObject({
+      data: { code: "notification_token_owned_by_another_account" },
+    });
+    expect(await device(owner)).toMatchObject({
+      userId: userA,
+      nativeToken: "fcm-owner",
+    });
+  });
+});
