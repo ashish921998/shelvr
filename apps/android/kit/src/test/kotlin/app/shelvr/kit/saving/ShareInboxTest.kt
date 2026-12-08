@@ -255,6 +255,17 @@ class ShareInboxTest {
         assertTrue(inbox.batches().isEmpty())
     }
 
+    @Test fun aCaptureRestartedWithTheSameIdReplacesItsStageAndIsNotQueuedTwice() {
+        val id = java.util.UUID.randomUUID()
+        val abandoned = inbox.stage("first", id)
+        File(abandoned, "partial").writeText("left by a process that died mid-copy")
+        val restarted = inbox.stage("first", id)
+        assertFalse(File(restarted, "partial").exists())
+        inbox.publish(listOf(link("https://example.com")), restarted)
+        assertThrows<ShareInboxException.AlreadyQueued> { inbox.stage("first", id) }
+        assertEquals(1, inbox.batches().size)
+    }
+
     @Test fun manifestsKeepUnicodeAndLineBreaks() {
         val note = InboxPayload(InboxPayload.Kind.NOTE, "Café = près\ndu parc: 🍜 #1 !x")
         val file = File(root, "note.properties")

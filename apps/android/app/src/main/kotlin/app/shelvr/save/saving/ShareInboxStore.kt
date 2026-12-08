@@ -17,8 +17,11 @@ import app.shelvr.save.pro.MAX_PHOTO_INPUT_BYTES
 import java.io.Closeable
 import java.io.File
 import java.io.IOException
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
@@ -39,6 +42,8 @@ object ShareInboxStore {
     private val wakes = MutableSharedFlow<Unit>(replay = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     private val work = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val copyLock = Mutex()
+    private val main = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val captures = ConcurrentHashMap<UUID, Job>()
     private val providerThreads = Executors.newCachedThreadPool { task -> Thread(task, "share-provider").apply { isDaemon = true } }
     private val providers = StallGuard(
         CoroutineScope(SupervisorJob() + providerThreads.asCoroutineDispatcher()),
@@ -58,24 +63,31 @@ object ShareInboxStore {
         wakes.tryEmit(Unit)
     }
 
-    fun receive(context: Context, share: IncomingShare, streams: List<Uri>, type: String?, done: () -> Unit) {
+    fun receive(context: Context, id: UUID, share: IncomingShare, streams: List<Uri>, type: String?, done: () -> Unit) {
         if (!share.isShare || !share.withinBounds) return done()
         val app = context.applicationContext
-        work.launch {
-            val refusal = runCatching { queue(app, share, streams, type) }
-                .getOrElse { app.getString(R.string.share_notQueued) to Toast.LENGTH_LONG }
-            withContext(Dispatchers.Main) {
-                refusal?.let { Toast.makeText(app, it.first, it.second).show() }
-                done()
+        val capture = captures.computeIfAbsent(id) {
+            work.launch {
+                val refusal = runCatching { queue(app, id, share, streams, type) }
+                    .getOrElse { app.getString(R.string.share_notQueued) to Toast.LENGTH_LONG }
+                withContext(Dispatchers.Main) { refusal?.let { Toast.makeText(app, it.first, it.second).show() } }
             }
+        }
+        main.launch {
+            capture.join()
+            done()
         }
     }
 
-    private suspend fun queue(context: Context, share: IncomingShare, streams: List<Uri>, type: String?): Pair<String, Int>? {
+    private suspend fun queue(context: Context, id: UUID, share: IncomingShare, streams: List<Uri>, type: String?): Pair<String, Int>? {
         val payloads = share.payloads()
         if (payloads.isEmpty() && streams.isEmpty()) return context.getString(R.string.share_empty) to Toast.LENGTH_SHORT
         val inbox = inbox(context)
-        val stage = inbox.stage(inbox.activeOwner)
+        val stage = try {
+            inbox.stage(inbox.activeOwner, id)
+        } catch (_: ShareInboxException.AlreadyQueued) {
+            return null
+        }
         var skipped = 0
         try {
             val images = if (streams.isEmpty()) emptyList() else copyLock.withLock {

@@ -16,6 +16,7 @@ sealed class ShareInboxException(message: String) : Exception(message) {
     class NothingToSave : ShareInboxException("nothing_to_save")
     class LongNoteNeedsRecovery : ShareInboxException("long_note_needs_recovery")
     class CorruptManifest : ShareInboxException("corrupt_manifest")
+    class AlreadyQueued : ShareInboxException("already_queued")
 }
 
 class PendingShare internal constructor(
@@ -73,9 +74,11 @@ class ShareInbox(val directory: File, private val now: () -> Long = System::curr
         pruneBatches(keeping ?: UNSIGNED_OWNER)
     }
 
-    fun stage(owner: String?): File = withLock {
+    fun stage(owner: String?, id: UUID = UUID.randomUUID()): File = withLock {
         if (currentOwner() != owner) throw ShareInboxException.OwnerChanged()
-        val folder = File(directory, "${UUID.randomUUID()}$STAGING")
+        if (File(directory, "$id$READY").exists()) throw ShareInboxException.AlreadyQueued()
+        val folder = File(directory, "$id$STAGING")
+        folder.deleteRecursively()
         val session = captureSession()
         if (!folder.mkdir()) throw IOException("could not stage share")
         try {
