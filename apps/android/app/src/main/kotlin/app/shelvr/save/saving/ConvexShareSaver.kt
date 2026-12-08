@@ -17,23 +17,25 @@ class ConvexShareSaver(
 
     override suspend fun saveLink(url: String, operationId: String, source: SaveSource, checkpoint: () -> Unit): String {
         checkpoint()
-        val id = refusing { client.mutation<String>("items:createLinkItem", arguments("url" to url, operationId, source)) }
+        val id = refusing { client.mutation<String>("items:createLinkItem", arguments("url" to url, operationId, source, Analytics.sessionId())) }
         if (dropResponse()) throw IOException("response dropped")
         return id
     }
 
     override suspend fun saveNote(text: String, operationId: String, source: SaveSource, checkpoint: () -> Unit) {
         checkpoint()
-        refusing { client.mutation<String>("items:createNoteItem", arguments("text" to text, operationId, source)) }
+        refusing { client.mutation<String>("items:createNoteItem", arguments("text" to text, operationId, source, Analytics.sessionId())) }
     }
-
-    private fun arguments(content: Pair<String, String>, operationId: String, source: SaveSource): Map<String, String> =
-        mapOf(content, "operationId" to operationId, "saveSource" to source.wire) +
-            listOfNotNull(Analytics.sessionId()?.let { "analyticsSessionId" to it })
 
     private suspend fun <T> refusing(call: suspend () -> T): T = try {
         call()
     } catch (error: ConvexError) {
         throw SaveRefused.fromConvexErrorData(error.data)
+    }
+
+    companion object {
+        internal fun arguments(content: Pair<String, String>, operationId: String, source: SaveSource, sessionId: String?): Map<String, String> =
+            mapOf(content, "operationId" to operationId, "saveSource" to source.wire) +
+                listOfNotNull(sessionId?.let { "analyticsSessionId" to it })
     }
 }
