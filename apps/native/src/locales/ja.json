@@ -845,6 +845,7 @@
   "aha.sheetSuggestions": "候補",
   "aha.addedTo": "%{city}に追加しました",
   "aha.cityPlaces": "%{city}・3スポット",
+  "aha.reelTeaser": "このリールに%{city}のスポットが3つ",
   "aha.fromReel": "%{handle}のリールから",
   "aha.reelBy": "%{handle}のサンプルリール",
   "welcomeLetter.title": "計画は少なく、お出かけは多く",

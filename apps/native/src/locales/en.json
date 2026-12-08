@@ -870,6 +870,7 @@
   "aha.sheetSuggestions": "Suggestions",
   "aha.addedTo": "Added to %{city}",
   "aha.cityPlaces": "%{city} · 3 places",
+  "aha.reelTeaser": "3 %{city} spots hiding in this reel",
   "aha.fromReel": "From %{handle}'s reel",
   "aha.reelBy": "Sample reel by %{handle}",
   "welcomeLetter.title": "Plan less, go out more",

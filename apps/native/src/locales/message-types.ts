@@ -796,6 +796,7 @@ type MessageParams = {
   "aha.sheetSuggestions": undefined;
   "aha.addedTo": { city: string };
   "aha.cityPlaces": { city: string };
+  "aha.reelTeaser": { city: string };
   "aha.fromReel": { handle: string };
   "aha.reelBy": { handle: string };
   "welcomeLetter.title": undefined;

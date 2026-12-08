@@ -845,6 +845,7 @@
   "aha.sheetSuggestions": "제안",
   "aha.addedTo": "%{city}에 추가했어요",
   "aha.cityPlaces": "%{city} · 3곳",
+  "aha.reelTeaser": "이 릴스 속 %{city} 장소 3곳",
   "aha.fromReel": "%{handle}님의 릴스에서",
   "aha.reelBy": "%{handle}님의 샘플 릴스",
   "welcomeLetter.title": "계획은 덜, 외출은 더",

@@ -198,8 +198,10 @@ struct OnboardingReelCard: View {
   let poster: String
   let embed: URL
   let creator: String
+  let result: String
   let onShare: () -> Void
   @Environment(\.copy) private var copy
+  @Environment(\.palette) private var palette
   @Environment(\.accessibilityReduceMotion) private var reduced
   @State private var playing = false
   @State private var nudge = false
@@ -236,8 +238,19 @@ struct OnboardingReelCard: View {
       .frame(maxWidth: .infinity, alignment: .trailing).padding(.trailing, 12).padding(.top, 56)
     }
     .frame(maxWidth: 340)
-    .containerRelativeFrame(.vertical) { height, _ in min(max(height - 250, 320), 604) }
+    .containerRelativeFrame(.vertical) { height, _ in min(max(height - 150, 320), 604) }
     .clipShape(.rect(cornerRadius: 24))
+    .overlay { SaveSourceIcons() }
+    .overlay(alignment: .bottom) {
+      Label { Text(result) } icon: { Image(systemName: "mappin.and.ellipse").foregroundStyle(palette.primaryText) }
+        .font(.subheadline.bold()).foregroundStyle(palette.foreground).lineLimit(1).minimumScaleFactor(0.75)
+        .padding(.horizontal, 14).padding(.vertical, 9)
+        .background(palette.surface, in: Capsule())
+        .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
+        .alignmentGuide(.bottom) { $0[VerticalAlignment.center] }
+        .allowsHitTesting(false)
+    }
+    .padding(.top, 20).padding(.bottom, 22)
     .frame(maxWidth: .infinity)
     .onChange(of: reduced, initial: true) { _, reduced in
       withAnimation(reduced ? .easeOut(duration: 0.2) : .easeInOut(duration: 0.6).repeatForever(autoreverses: true)) { nudge = !reduced }

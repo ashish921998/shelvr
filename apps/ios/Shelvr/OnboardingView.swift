@@ -318,9 +318,9 @@ struct OnboardingForm: View {
       }
     case .ahaShare:
       title("aha.shareTitle")
-      SaveSourceIcons()
       if let reel {
-        OnboardingReelCard(poster: "library-city-" + reel.id, embed: reel.url.appending(path: "embed/"), creator: reel.creator) {
+        OnboardingReelCard(poster: "library-city-" + reel.id, embed: reel.url.appending(path: "embed/"), creator: reel.creator,
+          result: copy("aha.reelTeaser", ["city": copy(reel.cityKey)])) {
           practiceShare = true
         }
       }
