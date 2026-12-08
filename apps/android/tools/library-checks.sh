@@ -195,6 +195,32 @@ shot 13-search
 tap library_search_clear
 wait_for library_all_saves
 
+log "3b. city chips: filter results, browse a city, and no results in that city"
+tap library_search
+adb shell input text tower
+adb shell input keyevent KEYCODE_ENTER
+wait_for city_chip "" 30
+tap city_chip
+wait_for city_chip_selected "" 10
+wait_for save_row "" 30
+sleep 2
+shot 13b-search-in-city
+tap library_search_clear
+wait_for city_chip_selected "" 10
+wait_for save_row "" 30
+sleep 2
+shot 13c-city-browse
+tap library_search
+adb shell input text ramen
+adb shell input keyevent KEYCODE_ENTER
+wait_for search_none "" 30
+sleep 1
+shot 13d-no-results-in-city
+tap city_chip_selected
+wait_for save_row "" 30
+tap library_search_clear
+wait_for library_all_saves
+
 log "4. All saves, grouped by day, and scroll frame timing"
 tap library_all_saves
 wait_for library_saves "" 30
@@ -242,7 +268,27 @@ back
 back
 back
 
-log "7. Cities"
+log "7. Cities carousel on the Library"
+for ((i = 0; i < 6; i++)); do
+  has carousel_city && break
+  adb shell input swipe 540 1500 540 800 300
+  sleep 1
+done
+has carousel_city || { log "FAIL: the Cities carousel never showed"; shot failure-cities-carousel; exit 1; }
+sleep 3
+shot 17a-cities-carousel
+tap carousel_city
+wait_for city_title "" 60
+sleep 2
+shot 17b-carousel-city
+back
+wait_for carousel_city "" 30
+for ((i = 0; i < 6; i++)); do
+  adb shell input swipe 540 800 540 1500 300
+done
+sleep 1
+
+log "7b. Cities"
 wait_for library_cities
 tap library_cities
 wait_for city_card "" 60
