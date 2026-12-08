@@ -52,6 +52,8 @@ private sealed interface ShellKey {
             val stack = shell.state.value.stack
             return shell.arrival.value == arrival && stack.size == depth + 1 && stack.last() == link
         }
+
+        fun leave(shell: ShellViewModel) = shell.leave(arrival, depth, link)
     }
 }
 
@@ -78,7 +80,7 @@ fun SignedInShell(session: SessionViewModel, shell: ShellViewModel, account: Str
             when (key) {
                 ShellKey.Home -> NavEntry<ShellKey>(key) { Home(state, shell, account, pro) }
                 is ShellKey.Screen -> NavEntry<ShellKey>(key) {
-                    Destination(key.link, session, shell, account, openUrl) { key.isTop(shell) }
+                    Destination(key.link, session, shell, account, openUrl, { key.isTop(shell) }) { key.leave(shell) }
                 }
             }
         },

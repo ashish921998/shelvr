@@ -173,6 +173,10 @@ class ShellViewModel(private val saved: SavedStateHandle) : ViewModel() {
 
     fun back() = update(_state.value.back())
 
+    fun leave(arrival: Int, depth: Int, link: AppLink) {
+        if (_arrival.value == arrival) update(_state.value.leave(depth, link))
+    }
+
     fun close(id: Int) = update(_state.value.close(id))
 
     fun closeBilling() = update(_state.value.closeBilling())

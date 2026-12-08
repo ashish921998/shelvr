@@ -67,6 +67,23 @@ class ShellStateTest {
     }
 
     @Test
+    fun aScreenThatFinishesUnderAPhotoLeavesThePhotoOpen() {
+        val photo = deep.navigate(link("/photo")).open(link("/paywall"))
+        val left = photo.leave(1, link("/city/Lisbon"))
+        assertEquals(listOf(link("/item/a")), left.stack)
+        assertEquals(photo.overlays, left.overlays)
+        assertTrue(left.billing)
+        assertEquals(photo.stack, photo.back().stack)
+    }
+
+    @Test
+    fun aScreenNoLongerOnTopCannotLeave() {
+        assertSame(deep, deep.leave(0, link("/item/a")))
+        assertSame(deep, deep.leave(1, link("/city/Paris")))
+        assertSame(deep, deep.leave(2, link("/city/Lisbon")))
+    }
+
+    @Test
     fun aPhotoLinkOpensOverWhateverIsShowing() {
         val photo = deep.navigate(link("/photo"))
         assertEquals(deep.routes, photo.routes)
