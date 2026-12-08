@@ -905,6 +905,7 @@
   "map.visitStatus": "訪問状況",
   "map.searchPlaceholder": "場所を検索",
   "map.searchNoResults": "「%{query}」に一致する場所はありません。",
+  "map.overtureAttribution": "Overture Maps",
   "map.searchMore": "%{total}件中%{count}件を表示中。続けて入力すると絞り込めます。",
   "map.showMyLocation": "現在地を表示",
   "map.closedToday": "本日休業",

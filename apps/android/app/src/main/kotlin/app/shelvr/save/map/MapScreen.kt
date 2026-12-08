@@ -113,12 +113,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private sealed interface PinSheet {
-    data class Place(val place: MapPlace) : PinSheet
-
-    data class Cluster(val places: List<MapPlace>) : PinSheet
-}
-
 private class MapCamera(val state: CameraPositionState, private val scope: CoroutineScope) {
     private var job: Job? = null
     var padding: Int = 0
@@ -145,7 +139,6 @@ private class MapCamera(val state: CameraPositionState, private val scope: Corou
     }
 }
 
-private const val OVERTURE = "Overture Maps"
 private const val OVERTURE_ATTRIBUTION = "https://docs.overturemaps.org/attribution/"
 private const val SEARCH_RESULTS = 5
 
@@ -171,8 +164,11 @@ fun MapScreen(userId: String, onCityInView: (String?) -> Unit, open: (String) ->
     var topHeight by remember { mutableStateOf(0.dp) }
     var bottomHeight by remember { mutableStateOf(0.dp) }
     var idle by remember { mutableStateOf<Idle?>(null) }
-    var sheet by remember { mutableStateOf<PinSheet?>(null) }
+    var placeId by rememberSaveable { mutableStateOf<String?>(null) }
+    var placeHeld by remember { mutableStateOf<MapPlace?>(null) }
+    var cluster by remember { mutableStateOf<List<MapPlace>?>(null) }
     var pendingFilterFit by remember { mutableStateOf(false) }
+    var catalogRefit by remember { mutableStateOf(false) }
 
     val current = state
     val scene = current?.scene
@@ -194,6 +190,7 @@ fun MapScreen(userId: String, onCityInView: (String?) -> Unit, open: (String) ->
         if (cameraState.isMoving && cameraState.cameraMoveStartedReason == CameraMoveStartedReason.GESTURE) {
             opened = true
             pendingFilterFit = false
+            catalogRefit = false
             camera.cancel()
         }
     }
@@ -223,9 +220,16 @@ fun MapScreen(userId: String, onCityInView: (String?) -> Unit, open: (String) ->
         )
     }
 
-    LaunchedEffect(pendingFilterFit, current) {
-        if (!pendingFilterFit || current == null || current.requested != filters || current.catalogLoading) return@LaunchedEffect
-        pendingFilterFit = false
+    LaunchedEffect(pendingFilterFit, catalogRefit, current) {
+        if (current == null || current.requested != filters) return@LaunchedEffect
+        if (pendingFilterFit) {
+            pendingFilterFit = false
+            catalogRefit = current.catalogLoading
+        } else if (catalogRefit && !current.catalogLoading) {
+            catalogRefit = false
+        } else {
+            return@LaunchedEffect
+        }
         val visible = current.scene.visible
         val bounds = idle?.bounds
         if (opened && visible.isNotEmpty() && bounds != null && visible.none { bounds.contains(LatLng(it.lat, it.lng)) }) {
@@ -237,12 +241,16 @@ fun MapScreen(userId: String, onCityInView: (String?) -> Unit, open: (String) ->
         if (next == filters) return
         model.setFilters(next)
         pendingFilterFit = true
+        catalogRefit = false
     }
 
     fun pick(place: MapPlace) {
         camera.cancel()
         pendingFilterFit = false
-        sheet = PinSheet.Place(place)
+        catalogRefit = false
+        cluster = null
+        placeHeld = place
+        placeId = place.id
     }
 
     fun closeSearch() {
@@ -284,7 +292,7 @@ fun MapScreen(userId: String, onCityInView: (String?) -> Unit, open: (String) ->
                 onCluster = { places ->
                     val zoomedIn = cameraState.position.zoom >= CLUSTER_LIST_ZOOM
                     if (zoomedIn || places.distinctBy { it.lat to it.lng }.size == 1) {
-                        sheet = PinSheet.Cluster(places)
+                        cluster = places
                     } else {
                         opened = true
                         camera.fit(places, animated = true)
@@ -324,7 +332,8 @@ fun MapScreen(userId: String, onCityInView: (String?) -> Unit, open: (String) ->
                         camera.fit(places, animated = true)
                     },
                     onSearch = {
-                        sheet = null
+                        placeId = null
+                        cluster = null
                         model.setSearching(true)
                     },
                     onRetry = model::retry,
@@ -343,11 +352,9 @@ fun MapScreen(userId: String, onCityInView: (String?) -> Unit, open: (String) ->
         }
     }
 
-    when (val shown = sheet) {
-        is PinSheet.Place -> MapPlaceSheet(shown.place, open) { sheet = null }
-        is PinSheet.Cluster -> MapClusterSheet(shown.places, onPick = ::pick) { sheet = null }
-        null -> Unit
-    }
+    val shownPlace = placeId?.let { id -> placeHeld?.takeIf { it.id == id } ?: scene?.visible?.firstOrNull { it.id == id } }
+    if (shownPlace != null) MapPlaceSheet(shownPlace, open) { placeId = null }
+    cluster?.let { MapClusterSheet(it, onPick = ::pick) { cluster = null } }
 }
 
 private data class Idle(val viewport: MapViewport, val bounds: LatLngBounds, val compact: Boolean)
@@ -421,9 +428,14 @@ private fun MapSearchPanel(
 ) {
     val focus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
-    var resultsOpen by remember { mutableStateOf(true) }
-    LaunchedEffect(Unit) { focus.requestFocus() }
-    LaunchedEffect(state?.requested) { resultsOpen = true }
+    var resultsOpen by rememberSaveable { mutableStateOf(true) }
+    var focusedOnce by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!focusedOnce) {
+            focusedOnce = true
+            focus.requestFocus()
+        }
+    }
     val visible = state?.scene?.visible.orEmpty()
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
@@ -433,7 +445,10 @@ private fun MapSearchPanel(
         ) {
             TextField(
                 value = query,
-                onValueChange = onQuery,
+                onValueChange = {
+                    resultsOpen = true
+                    onQuery(it)
+                },
                 placeholder = { Text(stringResource(R.string.map_searchPlaceholder)) },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                 singleLine = true,
@@ -466,7 +481,7 @@ private fun MapSearchPanel(
             val uri = LocalUriHandler.current
             Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surface, shadowElevation = 2.dp) {
                 TextButton(onClick = { runCatching { uri.openUri(OVERTURE_ATTRIBUTION) } }, modifier = Modifier.heightIn(min = 44.dp).testTag("map_search_attribution")) {
-                    Text(OVERTURE, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.map_overtureAttribution), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }

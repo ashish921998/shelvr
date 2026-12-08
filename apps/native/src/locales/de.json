@@ -930,6 +930,7 @@
   "map.visitStatus": "Besuchsstatus",
   "map.searchPlaceholder": "Orte durchsuchen",
   "map.searchNoResults": "Keine Orte passen zu „%{query}“.",
+  "map.overtureAttribution": "Overture Maps",
   "map.searchMore": "%{count} von %{total} angezeigt. Tippe weiter, um einzugrenzen.",
   "map.showMyLocation": "Meinen Standort zeigen",
   "map.closedToday": "Heute geschlossen",

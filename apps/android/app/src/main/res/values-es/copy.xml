@@ -958,6 +958,7 @@
     <string name="map_visitStatus" formatted="false">Estado de la visita</string>
     <string name="map_searchPlaceholder" formatted="false">Buscar lugares</string>
     <string name="map_searchNoResults" formatted="false">Ningún lugar coincide con «%{query}».</string>
+    <string name="map_overtureAttribution" formatted="false">Overture Maps</string>
     <string name="map_searchMore" formatted="false">Se muestran %{count} de %{total}. Sigue escribiendo para acotar.</string>
     <string name="map_showMyLocation" formatted="false">Mostrar mi ubicación</string>
     <string name="map_closedToday" formatted="false">Cerrado hoy</string>

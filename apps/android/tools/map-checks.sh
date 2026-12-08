@@ -5,6 +5,7 @@ OUT=${1:-build/map-checks}
 PKG=app.shelvr.save.preview
 ACTIVITY=app.shelvr.save.MainActivity
 MARKERS=("Jo's Coffee" "Houndstooth Coffee" "Lucy's" "Marlowe's")
+SEARCHED="Houndstooth Coffee"
 mkdir -p "$OUT"
 
 refuse() { echo "map-checks: $*" >&2; exit 2; }
@@ -78,6 +79,23 @@ for n in root.iter("node"):
 }
 
 text() { find_node "$1" text; }
+
+named_center() {
+  ui | python3 -c '
+import sys, xml.etree.ElementTree as ET
+want, name = sys.argv[1], sys.argv[2]
+try:
+    root = ET.fromstring(sys.stdin.read())
+except ET.ParseError:
+    sys.exit(0)
+for n in root.iter("node"):
+    if (not want or n.get("resource-id") == want) and any((t := d.get("text") or "") == name or t.startswith(name + ", ") for d in n.iter("node")):
+        a, b = n.get("bounds").strip("[]").split("][")
+        x1, y1 = map(int, a.split(",")); x2, y2 = map(int, b.split(","))
+        print((x1 + x2) // 2, (y1 + y2) // 2)
+        break
+' "$1" "$2"
+}
 
 describe() {
   echo "--- resumed activity"
@@ -315,18 +333,23 @@ log "7. search the map"
 tap map_search_open
 wait_for map_search_field "" 15
 type_into map_search_field houndstooth
-outcome=$(wait_any 30 map_search_result map_search_empty)
-log "the search shows $outcome"
+result=
+for ((i = 0; i < 30; i += 2)); do
+  result=$(named_center map_search_result "$SEARCHED")
+  [[ -n $result ]] && break
+  sleep 2
+done
+[[ -n $result ]] || fail map-search "no $SEARCHED result for 'houndstooth' after 30s"
 if has map_search_attribution; then log "the results credit Overture Maps"; fi
 sleep 2
 shot 16-map-search
-if [[ $outcome == map_search_result ]]; then
-  tap map_search_result
-  wait_any 15 map_place_sheet map_cluster_sheet >/dev/null
-  sleep 2
-  shot 17-map-search-place
-  close_sheet
-fi
+log "opening the $SEARCHED result"
+adb shell input tap $result
+wait_for map_place_sheet "" 15
+[[ -n $(named_center map_place_sheet "$SEARCHED") ]] || fail map-search-card "the place card is not $SEARCHED"
+sleep 2
+shot 17-map-search-place
+close_sheet
 tap map_search_cancel
 title=$(wait_any 30 map_city map_wordmark)
 log "Cancel closed the search, showing $title"

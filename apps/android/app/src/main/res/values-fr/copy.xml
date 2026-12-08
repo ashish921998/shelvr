@@ -958,6 +958,7 @@
     <string name="map_visitStatus" formatted="false">Statut de visite</string>
     <string name="map_searchPlaceholder" formatted="false">Rechercher des lieux</string>
     <string name="map_searchNoResults" formatted="false">Aucun lieu ne correspond à « %{query} ».</string>
+    <string name="map_overtureAttribution" formatted="false">Overture Maps</string>
     <string name="map_searchMore" formatted="false">%{count} sur %{total} affichés. Continuez à taper pour affiner.</string>
     <string name="map_showMyLocation" formatted="false">Afficher ma position</string>
     <string name="map_closedToday" formatted="false">Fermé aujourd’hui</string>

@@ -186,10 +186,13 @@ class MapPlacesTest {
     }
 
     @Test
-    fun catalogQueryIsTheTrimmedSearch() {
-        assertEquals("tea house", MapRows.catalogQuery(MapFilters(search = "  tea house \n")))
-        assertNull(MapRows.catalogQuery(MapFilters(search = "   ")))
-        assertEquals("tea", MapRows.catalogQuery(MapFilters(search = "tea", went = WentFilter.WENT)))
-        assertEquals("tea", MapRows.catalogQuery(MapFilters(search = "tea", kinds = setOf(PlaceKind.FOOD))))
+    fun catalogQueryIsTheTrimmedSearchUnlessAVisitFilterNarrowsThePlaces() {
+        val none = emptySet<String>()
+        val visited = setOf("saved-apple:a")
+        assertEquals("tea house", MapRows.catalogQuery(MapFilters(search = "  tea house \n"), none))
+        assertNull(MapRows.catalogQuery(MapFilters(search = "   "), none))
+        assertNull(MapRows.catalogQuery(MapFilters(search = "tea", went = WentFilter.WENT), visited))
+        assertEquals("tea", MapRows.catalogQuery(MapFilters(search = "tea", went = WentFilter.WENT), none))
+        assertEquals("tea", MapRows.catalogQuery(MapFilters(search = "tea", kinds = setOf(PlaceKind.FOOD)), visited))
     }
 }
