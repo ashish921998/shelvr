@@ -43,6 +43,7 @@ actor AuthSession {
   private var held: (tokens: AuthTokens, receivedAt: Date?)?
   private var refresh: Task<AuthTokens?, Error>?
   private var lastReconnect: (token: String, at: Date)?
+  private var storageUnavailable = false
   private static let refreshMargin: TimeInterval = 300
   private static let reconnectWindow: TimeInterval = 20
   private static let freshTokenAge: TimeInterval = 60
@@ -65,6 +66,7 @@ actor AuthSession {
 
   private var tokens: AuthTokens? { held?.tokens }
   var isSignedIn: Bool { held != nil }
+  var isStorageUnavailable: Bool { held == nil && storageUnavailable }
 
   func signIn(_ credential: SignInCredential, beforeStoring: @Sendable (AuthTokens) -> Void = { _ in }) async throws {
     let response = try await transport.signIn(credential.request)
@@ -92,9 +94,15 @@ actor AuthSession {
     case .pending:
       forgetSession()
     case .inaccessible:
-      break
+      storageUnavailable = held == nil
     case .absent:
-      if held == nil { held = vault.read().map { ($0, nil) } }
+      guard held == nil else { return }
+      do {
+        held = try vault.checkedRead().map { ($0, nil) }
+        storageUnavailable = false
+      } catch {
+        storageUnavailable = true
+      }
     }
   }
 
@@ -149,6 +157,7 @@ actor AuthSession {
   }
 
   private func forgetSession() {
+    storageUnavailable = false
     setTokens(nil)
     try? signOutMarker?.record()
     if vault.write(nil) { try? signOutMarker?.clear() }

@@ -76,7 +76,9 @@ class Backend(
     init {
         scope.launch(confined) {
             connection.authenticated.collect { authenticated ->
-                if (!authenticated && _state.value is State.SignedIn && signingOut == null) _state.value = State.SignedOut
+                if (!authenticated && _state.value is State.SignedIn && signingOut == null) {
+                    _state.value = if (session.isSignedIn) State.Offline else State.SignedOut
+                }
             }
         }
     }

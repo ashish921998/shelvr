@@ -112,6 +112,33 @@ class BackendTest {
     }
 
     @Test
+    fun aDroppedConnectionWithTheSessionStillStoredIsOfflineNotSignedOut() = runTest {
+        vault.tokens = tokens("a")
+        val (backend, connection) = backend(FakeTransport(respond(tokens("b"))))
+        backend.start()
+        assertEquals(Backend.State.SignedIn("userb"), backend.state.value)
+        connection.authenticated.value = false
+        runCurrent()
+        assertEquals(Backend.State.Offline, backend.state.value)
+        assertEquals(tokens("b"), vault.tokens)
+        backend.start()
+        assertEquals(Backend.State.SignedIn("userb"), backend.state.value)
+    }
+
+    @Test
+    fun aDroppedConnectionAfterTheSessionIsForgottenIsSignedOut() = runTest {
+        vault.tokens = tokens("a")
+        val (backend, connection, session) = backend(FakeTransport(respond(tokens("b")), respond(null)))
+        backend.start()
+        assertEquals(Backend.State.SignedIn("userb"), backend.state.value)
+        clock.advance(2 * 3_600 * 1000L)
+        assertNull(session.validToken())
+        connection.authenticated.value = false
+        runCurrent()
+        assertEquals(Backend.State.SignedOut, backend.state.value)
+    }
+
+    @Test
     fun anonymousSignInConnects() = runTest {
         val (backend) = backend(FakeTransport(respond(tokens("a"))))
         backend.start()
