@@ -101,7 +101,7 @@ private fun CityCard(city: LibraryCity, onClick: (() -> Unit)?) {
 }
 
 @Composable
-private fun CityPhoto(city: LibraryCity) {
+fun CityPhoto(city: LibraryCity) {
     val context = LocalContext.current
     val candidates = remember(city) {
         val asset = "library-city-" + LibraryCity.coverName(city.city) + ".jpg"

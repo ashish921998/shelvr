@@ -190,6 +190,7 @@ private fun TripDays(
                 }
             }
         }
+        item("share") { TripShareSection(id) }
     }
 }
 
