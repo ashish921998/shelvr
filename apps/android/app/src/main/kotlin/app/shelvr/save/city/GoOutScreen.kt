@@ -14,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -21,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -37,8 +39,11 @@ import androidx.compose.ui.unit.dp
 import app.shelvr.kit.city.CityCalls
 import app.shelvr.kit.city.CitySave
 import app.shelvr.kit.city.GoOutPlace
+import app.shelvr.kit.city.PlanDay
 import app.shelvr.save.R
 import app.shelvr.save.chipCheck
+import app.shelvr.save.platform.Analytics
+import app.shelvr.save.platform.copy
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -46,8 +51,15 @@ import kotlinx.serialization.json.Json
 private data class GoOutList(val places: List<GoOutPlace>)
 
 @Composable
-fun GoOutScreen(city: String, listId: String?, navigator: CityNavigator) {
+fun GoOutScreen(city: String, listId: String?, from: String, navigator: CityNavigator) {
     var picking by rememberSaveable { mutableStateOf(false) }
+    var opened by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!opened) {
+            opened = true
+            Analytics.capture("go_out_opened", mapOf("shared" to (listId != null), "from" to from))
+        }
+    }
     val title = stringResource(if (picking) R.string.go_out_question else R.string.plan_go_out)
     BackHandler(enabled = picking) { picking = false }
     CityScaffold(title, { if (picking) picking = false else navigator.back() }) { padding ->
@@ -55,29 +67,46 @@ fun GoOutScreen(city: String, listId: String?, navigator: CityNavigator) {
             if (picking) {
                 SpotPicker(city, listId)
             } else {
-                PlanCards(city, listId, navigator) { picking = true }
+                PlanCards(city, listId, from, navigator) { picking = true }
             }
         }
     }
 }
 
 @Composable
-private fun PlanCards(city: String, listId: String?, navigator: CityNavigator, pick: () -> Unit) {
+private fun PlanCards(city: String, listId: String?, from: String, navigator: CityNavigator, pick: () -> Unit) {
+    var choosingDay by rememberSaveable { mutableStateOf(false) }
+    fun start(day: PlanDay?, chosen: String) {
+        Analytics.capture("city_plan_started", mapOf("kind" to if (day == null) "trip" else "date", "when" to chosen, "from" to from))
+        navigator.swap(
+            when {
+                day != null -> CityRoute.DatePlan(city, listId, day.key)
+                listId == null -> CityRoute.BlankTrip(city)
+                else -> CityRoute.NewTrip(city, listId)
+            },
+        )
+    }
     LazyColumn(Modifier.testTag("go_out"), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (city.isNotEmpty()) {
-            item {
-                Text(city, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        item {
+            Column(Modifier.padding(bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(stringResource(R.string.plan_whenTitle), style = MaterialTheme.typography.headlineSmall, fontFamily = FontFamily.Serif)
+                Text(copy(R.string.plan_whenBody, "city" to city), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         item {
-            ActionCard(stringResource(R.string.plan_date), stringResource(R.string.go_out_date_detail), Icons.Filled.Favorite, {
-                navigator.open(CityRoute.DatePlan(city, listId))
-            })
+            ActionCard(stringResource(R.string.plan_whenTonight), stringResource(R.string.homePlaces_planDateHint), Icons.Filled.Favorite, {
+                start(PlanDay.today(), "tonight")
+            }, Modifier.testTag("go_out_tonight"))
         }
         item {
-            ActionCard(stringResource(R.string.plan_trip), stringResource(R.string.go_out_trip_detail), Icons.Filled.DateRange, {
-                if (listId == null) navigator.open(CityRoute.BlankTrip(city)) else navigator.open(CityRoute.NewTrip(city, listId))
-            })
+            ActionCard(stringResource(R.string.plan_whenDay), stringResource(R.string.plan_whenDayDetail), Icons.Filled.DateRange, {
+                choosingDay = true
+            }, Modifier.testTag("go_out_pick_day"))
+        }
+        item {
+            ActionCard(stringResource(R.string.plan_whenDays), stringResource(R.string.goOut_tripDetail), Icons.Filled.Place, {
+                start(null, "days")
+            }, Modifier.testTag("go_out_days"))
         }
         item {
             ActionCard(
@@ -88,6 +117,13 @@ private fun PlanCards(city: String, listId: String?, navigator: CityNavigator, p
                 Modifier.padding(top = 4.dp),
                 emphasized = false,
             )
+        }
+    }
+    if (choosingDay) {
+        val today = PlanDay.today().date
+        DateDialog(today, today, null, { choosingDay = false }) { day ->
+            choosingDay = false
+            start(PlanDay(day), "day")
         }
     }
 }
