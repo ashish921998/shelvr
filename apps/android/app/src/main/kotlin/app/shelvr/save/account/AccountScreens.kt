@@ -314,7 +314,6 @@ private fun ReminderToggles(pro: ProViewModel, access: NotificationAccess, reche
     }
 
     val request = NotificationPermission.rememberRequest { granted ->
-        Analytics.capture("notification_permission_result", mapOf("outcome" to if (granted) "granted" else "denied"))
         if (granted) app.push.retryEnrollment() else app.push.refresh()
         recheck()
         val weekly = pendingWeekly ?: return@rememberRequest
