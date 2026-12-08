@@ -167,6 +167,8 @@ shows when a change makes the app slower.
 The tests run against the `benchmark` build type. It is the Release build (R8, not debuggable,
 profileable) on the dev deployment, signed with the debug key under the `.preview` package. On
 the first run they sign in anonymously and load the dev fixtures, as the emulator checks do.
+The dev fixtures load only for an anonymous account. If the `.preview` app is signed in with
+Google or Apple and its Library is empty, sign out first, or setup fails after a minute.
 
 On a phone with USB debugging on:
 

@@ -1,9 +1,11 @@
 package app.shelvr.save.benchmark
 
 import android.content.Intent
+import android.os.SystemClock
 import androidx.benchmark.macro.MacrobenchmarkScope
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 
@@ -14,6 +16,7 @@ object Target {
     private val SAVES = By.res("save_row")
     private val EMPTY = By.res("library_empty")
     private val WELCOME = By.res("welcome_sign_in")
+    private val SIGN_IN = By.res("sign_in_anonymous")
     private val LIBRARY = By.res("library_home")
     private var ready = false
 
@@ -26,14 +29,18 @@ object Target {
         val device = scope.device
         device.executeShellCommand("pm grant $PACKAGE android.permission.POST_NOTIFICATIONS")
         scope.startActivityAndWait()
-        when (firstOf(device, MAP, WELCOME)) {
+        when (firstOf(device, MAP, WELCOME, SIGN_IN)) {
             MAP -> Unit
             WELCOME -> {
                 tap(device, WELCOME)
-                tap(device, By.res("sign_in_anonymous"))
+                tap(device, SIGN_IN)
                 expect(device, MAP, "the map after signing in")
             }
-            else -> error("$PACKAGE showed neither the map nor the welcome screen")
+            SIGN_IN -> {
+                tap(device, SIGN_IN)
+                expect(device, MAP, "the map after signing in")
+            }
+            else -> error("$PACKAGE showed neither the map nor a sign-in screen")
         }
         loadFixtures(device)
         scope.killProcess()
@@ -50,14 +57,17 @@ object Target {
         expect(scope.device, MAP, "the map")
         tap(scope.device, By.res("tab_toggle"))
         expect(scope.device, LIBRARY, "the Library")
+        check(findInLibrary(scope.device, SAVES) == SAVES) { "$PACKAGE never loaded the saved fixtures" }
+        scrollToTop(scope.device)
+        scope.device.waitForIdle()
     }
 
     private fun loadFixtures(device: UiDevice) {
         tap(device, By.res("tab_toggle"))
         expect(device, LIBRARY, "the Library")
-        if (firstOf(device, SAVES, EMPTY) != SAVES) {
+        if (findInLibrary(device, SAVES, EMPTY) != SAVES) {
             tap(device, By.res("reset_fixtures"))
-            expect(device, SAVES, "the dev fixtures")
+            check(findInLibrary(device, SAVES) == SAVES) { "$PACKAGE never showed the dev fixtures" }
         }
         tap(device, By.res("tab_toggle"))
         expect(device, MAP, "the map after loading fixtures")
@@ -71,6 +81,30 @@ object Target {
         }
         return null
     }
+
+    private fun findInLibrary(device: UiDevice, vararg selectors: BySelector): BySelector? {
+        val deadline = System.currentTimeMillis() + WAIT_MS
+        while (System.currentTimeMillis() < deadline) {
+            dismissDialogs(device)
+            selectors.firstOrNull { device.hasObject(it) }?.let { return it }
+            val list = libraryList(device)
+            if (list == null || !scrolled { list.scroll(Direction.DOWN, 0.5f) }) scrollToTop(device)
+            SystemClock.sleep(500)
+        }
+        return null
+    }
+
+    private fun scrollToTop(device: UiDevice) {
+        repeat(20) {
+            val list = libraryList(device) ?: return
+            if (!scrolled { list.scroll(Direction.UP, 1f) }) return
+        }
+    }
+
+    private fun scrolled(scroll: () -> Boolean) = runCatching(scroll).getOrDefault(false)
+
+    private fun libraryList(device: UiDevice) = device.findObject(LIBRARY)?.findObject(By.scrollable(true))
+        ?.apply { setGestureMarginPercentage(0.1f, 0.3f, 0.1f, 0.1f) }
 
     private fun tap(device: UiDevice, selector: BySelector) {
         dismissDialogs(device)
