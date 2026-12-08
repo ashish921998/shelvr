@@ -97,10 +97,12 @@ async function retireOtherRowsForNativeToken(
 ) {
   const rows = await ctx.db
     .query("notificationDevices")
-    .withIndex("by_nativeToken", (q) => q.eq("nativeToken", nativeToken))
+    .withIndex("by_nativeToken_and_enabled", (q) =>
+      q.eq("nativeToken", nativeToken).eq("enabled", true),
+    )
     .take(MAX_ROWS_PER_NATIVE_TOKEN);
   for (const row of rows) {
-    if (row.token !== keepToken && row.enabled) {
+    if (row.token !== keepToken) {
       await ctx.db.patch(row._id, { enabled: false });
     }
   }

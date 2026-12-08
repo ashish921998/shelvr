@@ -129,8 +129,9 @@ public final class Backend {
   }
 
   public func ownsPushRegistration(_ registrationID: String, installSecret: String) async -> Bool {
-    guard status == .signedIn, !signingOut, let subject = await session.subject, !subject.isEmpty,
-      status == .signedIn, !signingOut
+    let live: Set<Status> = [.signedIn, .offline]
+    guard live.contains(status), !signingOut, let subject = await session.subject, !subject.isEmpty,
+      live.contains(status), !signingOut
     else { return false }
     let ours = PushTokenStore.registrationID(subject: subject, installSecret: installSecret)
     return UUID(uuidString: registrationID) == ours
