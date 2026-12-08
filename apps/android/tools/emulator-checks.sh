@@ -390,6 +390,13 @@ adb shell am force-stop "$PKG"
 open_link "shelvr-preview:///item/cold"
 wait_for item_detail "" 90
 shot 14-cold-start-link
+log "Go out asks when, and a dated date plan shows its day"
+open_link "shelvr-preview:///go-out?city=Lisbon"
+wait_for go_out_tonight "" 30
+shot 14b-go-out-when
+open_link "shelvr-preview:///date-plan?city=Lisbon&date=2030-01-05"
+wait_for date_plan_day "" 30
+shot 14c-dated-date-plan
 open_link "shelvr-preview:///profile"
 wait_for live_query "$SIGNED_IN" 90
 same_account "after the link checks"
