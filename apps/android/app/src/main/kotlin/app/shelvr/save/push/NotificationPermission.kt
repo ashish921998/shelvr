@@ -22,6 +22,8 @@ import app.shelvr.save.ShelvrApplication
 import app.shelvr.save.onboarding.OnboardingStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -64,6 +66,7 @@ object NotificationPermission {
         withContext(NonCancellable) {
             withContext(Dispatchers.IO) { preferences(context).edit().putBoolean(ASKED, true).commit() }
         }
+        currentCoroutineContext().ensureActive()
     }
 
     private fun showingShell(state: Backend.State, shown: String?): Boolean = state is Backend.State.SignedIn && state.userId == shown
