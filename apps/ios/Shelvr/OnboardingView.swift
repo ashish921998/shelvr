@@ -251,6 +251,10 @@ struct OnboardingForm: View {
       ForEach(["Few", "TenToFifty", "FiftyToTwoHundred", "Hundreds", "LostCount"], id: \.self) { count in
         choice(copy("onboardingQ.saved\(count)"), emoji: ["Few": "🌱", "TenToFifty": "📌", "FiftyToTwoHundred": "🗂️", "Hundreds": "🏔️", "LostCount": "🌀"][count], selected: progress.savedCount == count) {
           progress.savedCount = count; persist()
+          Task {
+            try? await Task.sleep(for: .milliseconds(250))
+            if progress.step == .savedCount { proceed(skip: false) }
+          }
         }
       }
     case .goal:
