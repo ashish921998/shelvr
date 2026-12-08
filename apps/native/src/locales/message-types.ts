@@ -796,6 +796,7 @@ type MessageParams = {
   "aha.sheetSuggestions": undefined;
   "aha.addedTo": { city: string };
   "aha.cityPlaces": { city: string };
+  "aha.reelTeaser": { city: string };
   "aha.fromReel": { handle: string };
   "aha.reelBy": { handle: string };
   "welcomeLetter.title": undefined;
@@ -1261,6 +1262,7 @@ type MessageParams = {
   "onboardingQ.cityTitleOut": undefined;
   "onboardingChart.title": undefined;
   "onboardingChart.lost": undefined;
+  "onboardingChart.body": undefined;
   "onboardingChart.goalDate": undefined;
   "onboardingChart.goalTrip": undefined;
   "onboardingChart.goalWeekend": undefined;

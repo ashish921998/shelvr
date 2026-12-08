@@ -873,6 +873,7 @@
     <string name="aha_sheetSuggestions" formatted="false">Suggestions</string>
     <string name="aha_addedTo" formatted="false">Added to %{city}</string>
     <string name="aha_cityPlaces" formatted="false">%{city} · 3 places</string>
+    <string name="aha_reelTeaser" formatted="false">3 %{city} spots hiding in this reel</string>
     <string name="aha_fromReel" formatted="false">From %{handle}\'s reel</string>
     <string name="aha_reelBy" formatted="false">Sample reel by %{handle}</string>
     <string name="welcomeLetter_title" formatted="false">Plan less, go out more</string>
@@ -1478,6 +1479,7 @@
     <string name="onboardingQ_cityTitleOut" formatted="false">Where do you go out?</string>
     <string name="onboardingChart_title" formatted="false">Let’s put your saves to use.</string>
     <string name="onboardingChart_lost" formatted="false">Lost in your saves</string>
+    <string name="onboardingChart_body" formatted="false">Shelvr turns scattered saves into plans you actually go to.</string>
     <string name="onboardingChart_goalDate" formatted="false">Date night planned</string>
     <string name="onboardingChart_goalTrip" formatted="false">Trip planned</string>
     <string name="onboardingChart_goalWeekend" formatted="false">Weekend planned</string>

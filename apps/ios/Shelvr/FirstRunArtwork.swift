@@ -114,11 +114,9 @@ struct OnboardingOpener: View {
   @State private var position: Int? = 0
   private var page: Int { ((position ?? 0) + photos.count) % photos.count }
   @State private var interacted = false
-  private let photos = ["your-cities", "san-francisco-places", "san-francisco-date", "san-francisco-trip"]
-  private var captions: [String] {
-    [copy("opener.yourCities"), copy("onboarding.openerFileTitle") + " " + copy("onboarding.openerFileAccent"),
-      copy("plan.dateNight"), copy("trip.yourTripNoCity")]
-  }
+  private let photos = ["opener-explore", "opener-map", "opener-calendar"]
+  private let pages = ["onboarding.openerSave", "onboarding.openerFile", "onboarding.openerPlan"]
+  private var captions: [String] { pages.map { copy($0 + "Title") + " " + copy($0 + "Accent") } }
 
   var body: some View {
     VStack(spacing: 6) {
@@ -168,7 +166,7 @@ struct OnboardingOpener: View {
       }.frame(minHeight: 304)
         .padding(.horizontal, -24)
         .accessibilityElement(children: .ignore).accessibilityLabel(captions[page])
-        .accessibilityValue(page == 0 ? "" : copy(["", "onboarding.openerFileBody", "opener.datePreviewDescription", "opener.tripPreviewDescription"][page]))
+        .accessibilityValue(copy(pages[page] + "Body"))
         .accessibilityAdjustableAction { direction in
           interacted = true
           switch direction {
@@ -177,7 +175,10 @@ struct OnboardingOpener: View {
           @unknown default: break
           }
         }
-      Text(captions[page]).displayFont(.title).multilineTextAlignment(.center).padding(.top, 10)
+      ZStack {
+        ForEach(captions, id: \.self) { Text($0).hidden() }
+        Text(captions[page])
+      }.displayFont(.title).multilineTextAlignment(.center).padding(.top, 10)
       PageDots(count: photos.count, page: page, palette: palette).padding(.top, 4)
     }.frame(maxWidth: .infinity)
     .onChange(of: page, initial: true) { _, page in
@@ -219,19 +220,23 @@ struct FirstRunPillStyle: ButtonStyle {
 struct PracticeShareGuide: View {
   let complete: () -> Void
   @Environment(\.copy) private var copy
+  @Environment(\.palette) private var palette
   @State private var stage = 0
+  @State private var height: CGFloat = 220
 
   var body: some View {
     VStack(alignment: .leading, spacing: 18) {
       Text(copy(["aha.coachShare", "aha.coachMore", "aha.coachShelvr"][stage]))
         .font(.title2.bold()).accessibilityAddTraits(.isHeader)
       if stage == 2 {
-        Text(copy("aha.sheetApps")).font(.title2.weight(.bold))
+        Text(copy("aha.sheetApps")).font(.subheadline.weight(.semibold)).foregroundStyle(palette.muted)
         Button(action: complete) {
           HStack {
             FirstRunPicture(name: "first-run-icon", ext: "png").frame(width: 40, height: 40).clipShape(.rect(cornerRadius: 10))
             Text("Shelvr").font(.headline)
-          }.frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+          }.frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).padding(10)
+            .background(palette.surface, in: .rect(cornerRadius: 16))
+            .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(Color("AccentColor"), lineWidth: 3) }
         }.buttonStyle(.plain)
       } else {
         let items = stage == 0 ? [("aha.sheetStory","plus"), ("aha.shareMessages","message"), ("aha.sheetShareTo","square.and.arrow.up")] :
@@ -239,16 +244,20 @@ struct PracticeShareGuide: View {
         HStack(alignment: .top) {
           ForEach(items.indices, id: \.self) { i in
             let tile = VStack(spacing: 6) {
-              Image(systemName: items[i].1).font(.title2).frame(width: 50, height: 50)
-                .background(.thinMaterial, in: .rect(cornerRadius: 12))
-              Text(copy(items[i].0)).font(.caption)
+              Image(systemName: items[i].1).font(.title2).frame(width: 56, height: 56)
+                .background(palette.surface, in: .rect(cornerRadius: 14))
+                .overlay { if i == 2 { RoundedRectangle(cornerRadius: 14).strokeBorder(Color("AccentColor"), lineWidth: 3) } }
+              Text(copy(items[i].0)).font(.caption).foregroundStyle(palette.muted)
             }.frame(maxWidth: .infinity)
             if i == 2 { Button { stage += 1 } label: { tile }.buttonStyle(.plain) }
             else { tile.opacity(0.6).accessibilityHidden(true) }
           }
         }
       }
-    }.padding(24).frame(maxWidth: .infinity, alignment: .leading)
-      .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+    }.foregroundStyle(palette.foreground).padding(24).padding(.top, 12).frame(maxWidth: .infinity, alignment: .leading)
+      .fixedSize(horizontal: false, vertical: true)
+      .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+      .frame(maxHeight: .infinity, alignment: .top)
+      .presentationDetents([.height(height)]).presentationDragIndicator(.visible)
   }
 }
