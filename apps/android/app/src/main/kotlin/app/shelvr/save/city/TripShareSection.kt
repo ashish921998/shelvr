@@ -13,10 +13,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -26,29 +24,23 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.shelvr.kit.city.TripShare
+import app.shelvr.kit.pro.ProGate
 import app.shelvr.kit.social.SocialCalls
 import app.shelvr.save.R
 import app.shelvr.save.ShelvrApplication
 import app.shelvr.save.platform.Analytics
-import app.shelvr.save.pro.ProGateHost
-import app.shelvr.save.pro.activityPro
-import app.shelvr.save.pro.rememberProGate
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 @Composable
-fun TripShareSection(id: String) {
+fun TripShareSection(id: String, state: Loaded<String?>, gate: ProGate, scope: CoroutineScope, retry: () -> Unit) {
     val backend = rememberCityBackend()
     val context = LocalContext.current
     val deployment = remember(context) { (context.applicationContext as ShelvrApplication).backend.environment.convexUrl }
-    var attempt by remember { mutableIntStateOf(0) }
-    val loaded by backend.collect<String?>(SocialCalls.shareToken(id), id to attempt)
-    val gate = rememberProGate("trip_share")
     val busy by gate.busy.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
     var revoking by remember { mutableStateOf<String?>(null) }
     var revokeFailed by remember { mutableStateOf(false) }
-    val state = loaded
     if (state != Loaded.Loading) Column(Modifier.fillMaxWidth().padding(top = 20.dp).testTag("trip_share"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             stringResource(R.string.tripShare_title),
@@ -60,7 +52,7 @@ fun TripShareSection(id: String) {
         when {
             state is Loaded.Failed -> {
                 Text(stringResource(R.string.errors_tryAgain), Modifier.padding(horizontal = 4.dp))
-                TextButton(onClick = { attempt++ }) { Text(stringResource(R.string.common_retry)) }
+                TextButton(onClick = retry) { Text(stringResource(R.string.common_retry)) }
             }
             token != null -> {
                 Text(stringResource(R.string.tripShare_active), Modifier.padding(horizontal = 4.dp))
@@ -118,5 +110,4 @@ fun TripShareSection(id: String) {
             dismissButton = { TextButton(onClick = { revoking = null }) { Text(stringResource(R.string.common_cancel)) } },
         )
     }
-    ProGateHost(gate, activityPro())
 }

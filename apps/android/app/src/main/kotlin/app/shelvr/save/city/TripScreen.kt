@@ -46,7 +46,11 @@ import app.shelvr.kit.city.CityTrip
 import app.shelvr.kit.city.ConvexCall
 import app.shelvr.kit.city.TripEdit
 import app.shelvr.kit.city.TripPosition
+import app.shelvr.kit.social.SocialCalls
 import app.shelvr.save.R
+import app.shelvr.save.pro.ProGateHost
+import app.shelvr.save.pro.activityPro
+import app.shelvr.save.pro.rememberProGate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -56,6 +60,9 @@ fun TripScreen(id: String, sharedOnly: Boolean, navigator: CityNavigator) {
     val backend = rememberCityBackend()
     var attempt by remember { mutableIntStateOf(0) }
     val loaded by backend.collect<CityTrip?>(CityCalls.cityTrip(id, sharedOnly), Triple(id, sharedOnly, attempt))
+    var shareAttempt by remember { mutableIntStateOf(0) }
+    val shareToken by backend.collect<String?>(SocialCalls.shareToken(id), id to shareAttempt)
+    val shareGate = rememberProGate("trip_share")
     val trip = loaded.value
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -119,7 +126,11 @@ fun TripScreen(id: String, sharedOnly: Boolean, navigator: CityNavigator) {
                 null,
                 Modifier.padding(padding),
             )
-            else -> TripDays(trip, busy, padding, navigator, id, editing = { editing = it }) { edit ->
+            else -> TripDays(
+                trip, busy, padding, navigator, id,
+                share = { TripShareSection(id, shareToken, shareGate, scope) { shareAttempt++ } },
+                editing = { editing = it },
+            ) { edit ->
                 change {
                     val position = backend.mutate<TripPosition>(edit.call)
                     offerUndo(edit.stop.id, edit.stop.name, position)
@@ -128,6 +139,7 @@ fun TripScreen(id: String, sharedOnly: Boolean, navigator: CityNavigator) {
         }
     }
     editing?.let { stop -> StopEditor(stop, { editing = null }) }
+    ProGateHost(shareGate, activityPro())
     if (renaming && trip != null) RenameDialog(trip.name.orEmpty(), { renaming = false }) { name ->
         renaming = false
         change { backend.perform(CityCalls.renameTrip(id, name)) }
@@ -158,6 +170,7 @@ private fun TripDays(
     padding: PaddingValues,
     navigator: CityNavigator,
     id: String,
+    share: @Composable () -> Unit,
     editing: (CityTrip.Stop) -> Unit,
     move: (StopEdit) -> Unit,
 ) {
@@ -190,7 +203,7 @@ private fun TripDays(
                 }
             }
         }
-        item("share") { TripShareSection(id) }
+        item("share") { share() }
     }
 }
 
