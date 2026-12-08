@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -190,4 +190,22 @@ test("refuses a deploy when main advances while it is queued", async () => {
   const failures = await checkTip("newer-sha");
   assert.equal(failures.length, 1);
   assert.match(failures[0], /newer-sha/);
+});
+
+test("the Expo release workflow never builds, verifies or updates iOS", () => {
+  const workflow = readFileSync(
+    new URL("../.github/workflows/release.yml", import.meta.url),
+    "utf8",
+  );
+  const commands = [
+    ...workflow.matchAll(
+      /(eas build|eas update|verify-ota-compatibility\.mjs)[\s\S]*?--platform (\w+)/g,
+    ),
+  ];
+  assert.equal(commands.length, 3);
+  for (const [, command, platform] of commands) {
+    assert.equal(platform, "android", command);
+  }
+  assert.doesNotMatch(workflow, /--platform (ios|all)\b/);
+  assert.doesNotMatch(workflow, /^\s+platform:/m);
 });
