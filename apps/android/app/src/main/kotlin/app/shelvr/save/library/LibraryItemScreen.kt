@@ -13,6 +13,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -146,7 +147,7 @@ fun LibraryItemScreen(
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val ready = save?.status == "ready"
-    var openSent by remember(id) { mutableStateOf(false) }
+    var openSent by rememberSaveable(id) { mutableStateOf(false) }
     LaunchedEffect(id, ready) {
         if (!ready) return@LaunchedEffect
         lifecycle.withResumed {}
@@ -439,10 +440,10 @@ private fun MetaLine(save: LibrarySave) {
             .format(Instant.ofEpochMilli(save.creationTime.toLong()).atZone(ZoneId.systemDefault()))
     }
     val count = save.placePins.orEmpty().size
-    Row(
+    FlowRow(
         Modifier.testTag("item_meta"),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         save.cities?.firstOrNull()?.let { MetaPart(Icons.Filled.LocationOn, it) }
         if (count > 0) MetaPart(Icons.Filled.Place, copy(R.plurals.passport_placesCount, count))

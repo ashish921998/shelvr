@@ -175,8 +175,12 @@ class SavingViewModel(application: Application, private val saved: SavedStateHan
                 val id = withContext(Dispatchers.IO) { saver.saveLink(link.url, link.operationId, SaveSource.MANUAL_LINK, checkpoint) }
                 saved.remove<String>(PENDING_URL)
                 saved.remove<String>(PENDING_OPERATION)
-                if (signedInUser == owner) Analytics.capture("article_saved")
-                PasteState.Saved(id)
+                if (signedInUser != owner) {
+                    PasteState.Idle
+                } else {
+                    Analytics.capture("article_saved")
+                    PasteState.Saved(id)
+                }
             } catch (error: CancellationException) {
                 if (signedInUser == owner) throw error
                 PasteState.Idle
