@@ -8,6 +8,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -84,7 +86,7 @@ fun SignedInShell(session: SessionViewModel, shell: ShellViewModel, account: Str
     state.overlays.forEach { entry ->
         key(entry.id) {
             val close = { shell.close(entry.id) }
-            if (entry.link.path.first() == "add") PasteLinkSheet(onDismiss = close) else PhotoSaveScreen(pro, onDone = close)
+            if (entry.link.path.first() == "add") PasteLinkSheet(onDismiss = close, onSaved = shell::linkSaved) else PhotoSaveScreen(pro, onDone = close)
         }
     }
     if (state.billing) BillingSheet(BillingDestination.PAYWALL, pro, onDismiss = shell::closeBilling, onConfirmed = pro::retry)
@@ -93,7 +95,11 @@ fun SignedInShell(session: SessionViewModel, shell: ShellViewModel, account: Str
 @Composable
 private fun Home(state: ShellState, shell: ShellViewModel, account: String, pro: ProViewModel) {
     var mapCity by rememberSaveable { mutableStateOf<String?>(null) }
+    val savedLink by shell.savedLink.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    LinkSavedSnackbar(savedLink, snackbar, shown = shell::savedLinkShown, view = shell::open)
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
             HomeBar(
                 tab = state.tab,

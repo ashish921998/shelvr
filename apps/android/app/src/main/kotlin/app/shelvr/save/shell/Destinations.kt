@@ -86,7 +86,7 @@ private fun LibraryDestination(route: LibraryRoute, shell: ShellViewModel, openU
         LibraryRoute.Saves -> LibraryListScreen(library, review = false, open, shell::back)
         LibraryRoute.Review -> LibraryListScreen(library, review = true, open, shell::back)
         LibraryRoute.Cities -> LibraryCitiesScreen(library, shell::back) { shell.open("/city/${Uri.encode(it)}") }
-        is LibraryRoute.Item -> LibraryItemScreen(route.id, library.repository, open, shell::back, leave, openUrl)
+        is LibraryRoute.Item -> LibraryItemScreen(route.id, library.repository, open, shell::back, leave, openUrl, shell::open, route.from)
         is LibraryRoute.EditPlaces -> PlaceEditorScreen(route.id, library.repository, shell::back, leave)
     }
 }

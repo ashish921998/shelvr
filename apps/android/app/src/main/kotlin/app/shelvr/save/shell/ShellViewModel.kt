@@ -50,6 +50,8 @@ class ShellViewModel(private val saved: SavedStateHandle) : ViewModel() {
     val state: StateFlow<ShellState> = _state.asStateFlow()
     val pending: StateFlow<Pending?> = _pending.asStateFlow()
     val arrival: StateFlow<Int> = _arrival.asStateFlow()
+    private val _savedLink = MutableStateFlow<String?>(null)
+    val savedLink: StateFlow<String?> = _savedLink.asStateFlow()
 
     fun receive(next: AppLink) {
         if (next.path == listOf("sign-in")) return
@@ -100,7 +102,10 @@ class ShellViewModel(private val saved: SavedStateHandle) : ViewModel() {
 
     fun claim(account: String) {
         val owner = saved.get<String>(OWNER)
-        if (owner != null && owner != account) update(ShellState())
+        if (owner != null && owner != account) {
+            _savedLink.value = null
+            update(ShellState())
+        }
         saved[OWNER] = account
         if (pushAccount != null && pushAccount != account) dropPush()
     }
@@ -112,6 +117,7 @@ class ShellViewModel(private val saved: SavedStateHandle) : ViewModel() {
         saveChecks()
         saved.remove<String>(OWNER)
         dropPush()
+        _savedLink.value = null
         update(ShellState())
     }
 
@@ -172,6 +178,14 @@ class ShellViewModel(private val saved: SavedStateHandle) : ViewModel() {
     fun closeBilling() = update(_state.value.closeBilling())
 
     fun goOut(mapCity: String?) = open(_state.value.goOut(mapCity))
+
+    fun linkSaved(id: String) {
+        _savedLink.value = id
+    }
+
+    fun savedLinkShown() {
+        _savedLink.value = null
+    }
 
     private fun update(next: ShellState) {
         _state.value = next

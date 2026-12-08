@@ -146,7 +146,7 @@ private fun LazyListScope.homeSections(
 ) {
     val rows = feed.rows
     if (unplaced != null && rows.any { it.id == unplaced && it.needsReview }) {
-        item(key = "unplaced", contentType = "toast") { UnplacedToast({ open(LibraryRoute.Item(unplaced)) }, library::dismissUnplaced) }
+        item(key = "unplaced", contentType = "toast") { UnplacedToast({ open(LibraryRoute.Item(unplaced, from = "home")) }, library::dismissUnplaced) }
     }
     item(key = "shortcuts", contentType = "shortcuts") {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -180,7 +180,7 @@ private fun LazyListScope.homeSections(
         for ((day, saves) in LibrarySave.days(recents, ZoneId.systemDefault())) {
             item(key = "day-$day", contentType = "day") { DayHeading(dayTitle(day)) }
             items(saves, key = { it.id }, contentType = { "featured" }) { save ->
-                FeaturedSave(save, places = false) { open(LibraryRoute.Item(save.id)) }
+                FeaturedSave(save, places = false) { open(LibraryRoute.Item(save.id, from = "home")) }
             }
         }
     }
@@ -212,7 +212,7 @@ private fun LazyListScope.searchResults(term: String, search: LibrarySearch, ret
                 }
             }
             items(display.rows, key = { "result-${it.id}" }, contentType = { "featured" }) { save ->
-                FeaturedSave(save, places = true) { open(LibraryRoute.Item(save.id)) }
+                FeaturedSave(save, places = true) { open(LibraryRoute.Item(save.id, from = "home")) }
             }
         }
     }
