@@ -369,11 +369,11 @@ tap trip_setup_start
 tap trip_setup_decide_later
 wait_for trip "" 60
 for _ in $(seq 1 15); do
-  [[ -n $(find_node trip_share present) ]] && break
+  [[ -n $(find_node trip_share_create present) ]] && break
   adb shell input swipe 540 1600 540 500 300
   sleep 1
 done
-wait_for trip_share "" 30
+wait_for trip_share_create "" 30
 sleep 2
 shot 13b-trip-share
 adb shell am force-stop "$PKG"
