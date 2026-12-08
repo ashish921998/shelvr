@@ -88,7 +88,7 @@ const REMINDER_SCAN_ROWS = 500;
 const REMINDER_SCAN_BYTES = 6 * 1024 * 1024;
 const REMINDER_CHECKS_PER_KIND = 100;
 const MAX_FAILED_REMINDERS = 2;
-const MAX_ROWS_PER_NATIVE_TOKEN = 20;
+const NATIVE_TOKEN_RETIRE_BATCH = 20;
 
 async function retireOtherRowsForNativeToken(
   ctx: MutationCtx,
@@ -96,19 +96,21 @@ async function retireOtherRowsForNativeToken(
   installSecretHash: string,
   keepToken: string,
 ) {
-  const rows = await ctx.db
-    .query("notificationDevices")
-    .withIndex("by_nativeToken_and_enabled", (q) =>
-      q.eq("nativeToken", nativeToken).eq("enabled", true),
-    )
-    .take(MAX_ROWS_PER_NATIVE_TOKEN);
-  for (const row of rows) {
-    if (
-      row.token !== keepToken &&
-      row.installSecretHash === installSecretHash
-    ) {
+  for (;;) {
+    const rows = await ctx.db
+      .query("notificationDevices")
+      .withIndex("by_nativeToken_and_installSecretHash_and_enabled", (q) =>
+        q
+          .eq("nativeToken", nativeToken)
+          .eq("installSecretHash", installSecretHash)
+          .eq("enabled", true),
+      )
+      .take(NATIVE_TOKEN_RETIRE_BATCH + 1);
+    const stale = rows.filter((row) => row.token !== keepToken);
+    for (const row of stale) {
       await ctx.db.patch(row._id, { enabled: false });
     }
+    if (rows.length <= NATIVE_TOKEN_RETIRE_BATCH) return;
   }
 }
 
