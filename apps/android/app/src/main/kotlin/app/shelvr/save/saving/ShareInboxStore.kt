@@ -73,10 +73,10 @@ object ShareInboxStore {
                 withContext(Dispatchers.Main) { refusal?.let { Toast.makeText(app, it.first, it.second).show() } }
             }
         }
-        capture.invokeOnCompletion { captures.remove(id, capture) }
         main.launch {
             capture.join()
             done()
+            captures.remove(id, capture)
         }
     }
 
