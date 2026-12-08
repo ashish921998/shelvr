@@ -1,10 +1,6 @@
 package app.shelvr.save.onboarding
 
-import android.Manifest
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.LocalActivity
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,7 +30,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -209,14 +204,10 @@ private fun OnboardingForm(
         }
     }
 
-    val activity = LocalActivity.current
-    var rationaleBefore by rememberSaveable { mutableStateOf(false) }
-    var grantedBefore by rememberSaveable { mutableStateOf(false) }
-    val notificationRequest = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+    val notificationRequest = NotificationPermission.rememberRequest { granted ->
         Analytics.capture("onboarding_notifications", mapOf("action" to "allow", "granted" to granted))
-        NotificationPermission.captureResult(granted, activity, rationaleBefore, wasGranted = grantedBefore)
         if (granted) app.push.retryEnrollment() else app.push.refresh()
-        scope.launch { checkAccess(skipped = false) }
+        checkAccess(skipped = false)
     }
 
     fun proceed(skip: Boolean) {
@@ -228,10 +219,8 @@ private fun OnboardingForm(
                 busy = true
                 scope.launch {
                     if (!skip && NotificationPermission.undecided(context)) {
+                        notificationRequest()
                         NotificationPermission.markAsked(context)
-                        rationaleBefore = NotificationPermission.rationale(activity)
-                        grantedBefore = NotificationPermission.granted(context)
-                        notificationRequest.launch(Manifest.permission.POST_NOTIFICATIONS)
                     } else {
                         val granted = !skip && NotificationPermission.granted(context)
                         Analytics.capture("onboarding_notifications", mapOf("action" to if (skip) "skip" else "allow", "granted" to granted))

@@ -7,17 +7,32 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.withStarted
 import app.shelvr.kit.Backend
+import app.shelvr.kit.push.NotificationAccess
 import app.shelvr.save.ShelvrApplication
 import app.shelvr.save.onboarding.OnboardingStore
 import app.shelvr.save.platform.Analytics
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -56,8 +71,39 @@ object NotificationPermission {
     private suspend fun decidedInOnboarding(context: Context): Boolean =
         (context.applicationContext as ShelvrApplication).onboarding.io { flag(OnboardingStore.NOTIFICATIONS_DECIDED) }
 
+    fun access(context: Context): NotificationAccess =
+        NotificationAccess.of(
+            enabled = enabled(context),
+            runtimePermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU,
+            granted = granted(context),
+        )
+
+    @Composable
+    fun rememberRequest(onResult: suspend (granted: Boolean) -> Unit): () -> Unit {
+        val scope = rememberCoroutineScope()
+        val result by rememberUpdatedState(onResult)
+        val activity = LocalActivity.current
+        val context = LocalContext.current
+        var rationaleBefore by rememberSaveable { mutableStateOf(false) }
+        var grantedBefore by rememberSaveable { mutableStateOf(false) }
+        val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            captureResult(granted, activity, rationaleBefore, wasGranted = grantedBefore)
+            scope.launch(start = CoroutineStart.UNDISPATCHED) { result(granted) }
+        }
+        return remember(launcher, activity, context) {
+            {
+                rationaleBefore = rationale(activity)
+                grantedBefore = granted(context)
+                launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+    }
+
     suspend fun markAsked(context: Context) {
-        withContext(NonCancellable + Dispatchers.IO) { preferences(context).edit().putBoolean(ASKED, true).commit() }
+        withContext(NonCancellable) {
+            withContext(Dispatchers.IO) { preferences(context).edit().putBoolean(ASKED, true).commit() }
+        }
+        currentCoroutineContext().ensureActive()
     }
 
     private fun showingShell(state: Backend.State, shown: String?): Boolean = state is Backend.State.SignedIn && state.userId == shown

@@ -1,7 +1,6 @@
 package app.shelvr.save.passport
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,13 +34,14 @@ import androidx.compose.ui.unit.sp
 import app.shelvr.kit.passport.ContourLoops
 import app.shelvr.kit.passport.StampCity
 import app.shelvr.kit.passport.StampShape
+import app.shelvr.save.darkTheme
 
 private val LIGHT_INKS = listOf(0xFFB3261E, 0xFF176B3A, 0xFF1F56B8, 0xFF6B3FB0, 0xFF095F63, 0xFF7D5100).map { Color(it) }
 private val DARK_INKS = listOf(0xFFF08B80, 0xFF6FCF8C, 0xFF7FABF5, 0xFFB79AF2, 0xFF52CBD0, 0xFFE3B45A).map { Color(it) }
 
 @Composable
 fun stampInk(index: Int): Color {
-    val inks = if (isSystemInDarkTheme()) DARK_INKS else LIGHT_INKS
+    val inks = if (darkTheme()) DARK_INKS else LIGHT_INKS
     return inks[index % inks.size]
 }
 
