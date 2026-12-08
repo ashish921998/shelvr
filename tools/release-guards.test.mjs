@@ -197,15 +197,24 @@ test("the Expo release workflow never builds, verifies or updates iOS", () => {
     new URL("../.github/workflows/release.yml", import.meta.url),
     "utf8",
   );
-  const commands = [
-    ...workflow.matchAll(
-      /(eas build|eas update|verify-ota-compatibility\.mjs)[\s\S]*?--platform (\w+)/g,
-    ),
-  ];
-  assert.equal(commands.length, 3);
-  for (const [, command, platform] of commands) {
-    assert.equal(platform, "android", command);
+  const code = workflow
+    .split("\n")
+    .filter((line) => !line.trimStart().startsWith("#"))
+    .join("\n");
+  const steps = code.split(/\n\s*- name:/).slice(1);
+  const releaseSteps = steps.filter((step) =>
+    /eas build|eas update|verify-ota-compatibility\.mjs/.test(step),
+  );
+  assert.equal(releaseSteps.length, 3);
+  for (const step of releaseSteps) {
+    const platforms = [...step.matchAll(/--platform\s+["']?(\w+)/g)].map(
+      ([, platform]) => platform,
+    );
+    assert.deepEqual(platforms, ["android"], step);
   }
-  assert.doesNotMatch(workflow, /--platform (ios|all)\b/);
-  assert.doesNotMatch(workflow, /^\s+platform:/m);
+  const allPlatforms = [...code.matchAll(/--platform\s+["']?(\w+)/g)].map(
+    ([, platform]) => platform,
+  );
+  assert.ok(allPlatforms.every((platform) => platform === "android"));
+  assert.doesNotMatch(code, /^\s+platform:/m);
 });
