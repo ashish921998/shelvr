@@ -278,7 +278,8 @@ private fun WeekStrip(
 @Composable
 private fun TripDayRows(tripDay: CalendarTripDay, open: () -> Unit) {
     val backend = rememberCityBackend()
-    val trip by backend.collect<CityTrip?>(CityCalls.cityTrip(tripDay.trip.id), tripDay)
+    var attempt by remember { mutableIntStateOf(0) }
+    val trip by backend.collect<CityTrip?>(CityCalls.cityTrip(tripDay.trip.id), tripDay to attempt)
     val stops = trip.value?.days?.getOrNull(tripDay.day - 1).orEmpty()
     val subtitle = copy(R.string.tripPlanner_dayWithDate, "day" to tripDay.day.toString(), "date" to (tripDay.trip.name ?: tripDay.trip.city))
     Column(Modifier.clickable(onClick = open).testTag("calendar_trip")) {
@@ -288,6 +289,7 @@ private fun TripDayRows(tripDay: CalendarTripDay, open: () -> Unit) {
             stops.forEach { stop -> CalendarRow(stop.name, subtitle, Icons.Filled.DateRange, false, onClick = null) }
         }
     }
+    if (trip is Loaded.Failed) Retry { attempt++ }
 }
 
 @Composable
