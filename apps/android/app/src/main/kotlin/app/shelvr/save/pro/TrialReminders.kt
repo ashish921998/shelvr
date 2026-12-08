@@ -254,11 +254,10 @@ fun TrialReminderObserver(pro: ProViewModel, home: Boolean) {
     var refreshes by remember { mutableStateOf(0) }
     val activity = LocalActivity.current
     var rationaleBefore by rememberSaveable { mutableStateOf(false) }
+    var grantedBefore by rememberSaveable { mutableStateOf(false) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         Pro.capture("trial_reminder_permission", mapOf("granted" to granted))
-        val prompted = granted || rationaleBefore ||
-            activity?.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) == true
-        if (prompted) NotificationPermission.captureResult(granted)
+        NotificationPermission.captureResult(granted, activity, rationaleBefore, wasGranted = grantedBefore)
         (context.applicationContext as ShelvrApplication).push.let { if (granted) it.retryEnrollment() else it.refresh() }
         refreshes += 1
     }
@@ -309,7 +308,8 @@ fun TrialReminderObserver(pro: ProViewModel, home: Boolean) {
                     primer = null
                     Pro.capture("trial_reminder_primer", mapOf("outcome" to "accepted"))
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        rationaleBefore = activity?.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) == true
+                        rationaleBefore = NotificationPermission.rationale(activity)
+                        grantedBefore = NotificationPermission.granted(context)
                         permission.launch(Manifest.permission.POST_NOTIFICATIONS)
                     }
                 }) { Text(stringResource(R.string.notifications_trialPrimerAllow)) }
