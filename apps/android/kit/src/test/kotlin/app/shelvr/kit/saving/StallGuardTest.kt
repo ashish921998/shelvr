@@ -16,14 +16,16 @@ import org.junit.Test
 class StallGuardTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    @Test fun aCallThatStopsProgressingIsAbandonedAndItsStreamClosed() = runBlocking {
+    @Test fun aCallThatStopsProgressingIsAbandonedAndItsResourcesClosed() = runBlocking {
+        val guard = StallGuard(scope, stallMs = 200, maxAbandoned = 2)
         val never = CountDownLatch(1)
-        val closed = CountDownLatch(1)
+        val closed = CountDownLatch(2)
         val stillActive = AtomicBoolean(true)
         assertThrows<StallGuard.Stalled> {
             runBlocking {
-                StallGuard.run(scope, stallMs = 200) { call ->
-                    call.opened(Closeable { closed.countDown() })
+                guard.run { call ->
+                    call.onAbandon(Closeable { closed.countDown() })
+                    call.onAbandon(Closeable { closed.countDown() })
                     never.await(5, TimeUnit.SECONDS)
                     stillActive.set(call.active())
                 }
@@ -35,8 +37,27 @@ class StallGuardTest {
         assertFalse(stillActive.get())
     }
 
+    @Test fun abandonedCallsStillBlockedRefuseNewWorkUntilTheyReturn() = runBlocking {
+        val guard = StallGuard(scope, stallMs = 200, maxAbandoned = 1)
+        val release = CountDownLatch(1)
+        val returned = CountDownLatch(1)
+        assertThrows<StallGuard.Stalled> {
+            runBlocking {
+                guard.run {
+                    release.await(5, TimeUnit.SECONDS)
+                    returned.countDown()
+                }
+            }
+        }
+        assertThrows<StallGuard.Busy> { runBlocking { guard.run { "refused" } } }
+        release.countDown()
+        assertTrue(returned.await(1, TimeUnit.SECONDS))
+        Thread.sleep(100)
+        assertEquals("accepted", guard.run { "accepted" })
+    }
+
     @Test fun aSlowCallThatKeepsProgressingFinishes() = runBlocking {
-        val result = StallGuard.run(scope, stallMs = 300) { call ->
+        val result = StallGuard(scope, stallMs = 300, maxAbandoned = 1).run { call ->
             repeat(6) {
                 Thread.sleep(100)
                 call.progressed()
@@ -48,7 +69,7 @@ class StallGuardTest {
 
     @Test fun aFailureInsideTheCallReachesTheCaller() = runBlocking {
         assertThrows<IllegalStateException> {
-            runBlocking { StallGuard.run<String>(scope, stallMs = 1_000) { throw IllegalStateException("unreadable") } }
+            runBlocking { StallGuard(scope, stallMs = 1_000, maxAbandoned = 1).run<String> { throw IllegalStateException("unreadable") } }
         }
         Unit
     }

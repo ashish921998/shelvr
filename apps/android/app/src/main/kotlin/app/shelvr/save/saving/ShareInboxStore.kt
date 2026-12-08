@@ -3,6 +3,7 @@ package app.shelvr.save.saving
 import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
+import android.os.CancellationSignal
 import android.widget.Toast
 import app.shelvr.kit.saving.IncomingShare
 import app.shelvr.kit.saving.ShareInbox
@@ -12,15 +13,20 @@ import app.shelvr.save.BuildConfig
 import app.shelvr.save.R
 import app.shelvr.save.platform.copy
 import app.shelvr.save.pro.MAX_PHOTO_INPUT_BYTES
+import java.io.Closeable
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.Executors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 object ShareInboxStore {
@@ -29,8 +35,13 @@ object ShareInboxStore {
     private const val PROVIDER_STALL_MS = 20_000L
     private val wakes = MutableSharedFlow<Unit>(replay = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     private val work = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val copying = Dispatchers.IO.limitedParallelism(1)
-    private val providers = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val copyLock = Mutex()
+    private val providerThreads = Executors.newCachedThreadPool { task -> Thread(task, "share-provider").apply { isDaemon = true } }
+    private val providers = StallGuard(
+        CoroutineScope(SupervisorJob() + providerThreads.asCoroutineDispatcher()),
+        PROVIDER_STALL_MS,
+        maxAbandoned = 4,
+    )
 
     val published: SharedFlow<Unit> = wakes
 
@@ -64,7 +75,7 @@ object ShareInboxStore {
         val stage = inbox.stage(inbox.activeOwner)
         var skipped = 0
         try {
-            val images = withContext(copying) {
+            val images = copyLock.withLock {
                 var budget = INBOX_BYTE_LIMIT - inbox.directory.walk().filter { it.isFile }.sumOf { it.length() }
                 streams.filter { isImage(context, it, type) }.mapNotNull { uri ->
                     val (file, payload) = inbox.newImage(stage)
@@ -86,13 +97,16 @@ object ShareInboxStore {
 
     private suspend fun isImage(context: Context, uri: Uri, type: String?): Boolean {
         if (uri.scheme != ContentResolver.SCHEME_CONTENT || uri.authority?.startsWith(context.packageName) == true) return false
-        val found = runCatching { StallGuard.run(providers, PROVIDER_STALL_MS) { context.contentResolver.getType(uri) } }.getOrNull()
+        val found = runCatching { providers.run { context.contentResolver.getType(uri) } }.getOrNull()
         return (found ?: type)?.startsWith("image/") == true
     }
 
-    private suspend fun copyImage(context: Context, uri: Uri, file: File, budget: Long): Long = StallGuard.run(providers, PROVIDER_STALL_MS) { call ->
-        val input = context.contentResolver.openInputStream(uri) ?: throw IOException("image unavailable")
-        call.opened(input)
+    private suspend fun copyImage(context: Context, uri: Uri, file: File, budget: Long): Long = providers.run { call ->
+        val signal = CancellationSignal()
+        call.onAbandon(Closeable { signal.cancel() })
+        val descriptor = context.contentResolver.openAssetFileDescriptor(uri, "r", signal) ?: throw IOException("image unavailable")
+        val input = descriptor.createInputStream()
+        call.onAbandon(input)
         input.use { source ->
             file.outputStream().use { target ->
                 val buffer = ByteArray(64 * 1024)
