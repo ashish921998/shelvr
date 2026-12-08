@@ -219,19 +219,23 @@ struct FirstRunPillStyle: ButtonStyle {
 struct PracticeShareGuide: View {
   let complete: () -> Void
   @Environment(\.copy) private var copy
+  @Environment(\.palette) private var palette
   @State private var stage = 0
+  @State private var height: CGFloat = 220
 
   var body: some View {
     VStack(alignment: .leading, spacing: 18) {
       Text(copy(["aha.coachShare", "aha.coachMore", "aha.coachShelvr"][stage]))
         .font(.title2.bold()).accessibilityAddTraits(.isHeader)
       if stage == 2 {
-        Text(copy("aha.sheetApps")).font(.title2.weight(.bold))
+        Text(copy("aha.sheetApps")).font(.subheadline.weight(.semibold)).foregroundStyle(palette.muted)
         Button(action: complete) {
           HStack {
             FirstRunPicture(name: "first-run-icon", ext: "png").frame(width: 40, height: 40).clipShape(.rect(cornerRadius: 10))
             Text("Shelvr").font(.headline)
-          }.frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+          }.frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).padding(10)
+            .background(palette.surface, in: .rect(cornerRadius: 16))
+            .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(Color("AccentColor"), lineWidth: 3) }
         }.buttonStyle(.plain)
       } else {
         let items = stage == 0 ? [("aha.sheetStory","plus"), ("aha.shareMessages","message"), ("aha.sheetShareTo","square.and.arrow.up")] :
@@ -239,16 +243,19 @@ struct PracticeShareGuide: View {
         HStack(alignment: .top) {
           ForEach(items.indices, id: \.self) { i in
             let tile = VStack(spacing: 6) {
-              Image(systemName: items[i].1).font(.title2).frame(width: 50, height: 50)
-                .background(.thinMaterial, in: .rect(cornerRadius: 12))
-              Text(copy(items[i].0)).font(.caption)
+              Image(systemName: items[i].1).font(.title2).frame(width: 56, height: 56)
+                .background(palette.surface, in: .rect(cornerRadius: 14))
+                .overlay { if i == 2 { RoundedRectangle(cornerRadius: 14).strokeBorder(Color("AccentColor"), lineWidth: 3) } }
+              Text(copy(items[i].0)).font(.caption).foregroundStyle(palette.muted)
             }.frame(maxWidth: .infinity)
             if i == 2 { Button { stage += 1 } label: { tile }.buttonStyle(.plain) }
             else { tile.opacity(0.6).accessibilityHidden(true) }
           }
         }
       }
-    }.padding(24).frame(maxWidth: .infinity, alignment: .leading)
-      .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+    }.foregroundStyle(palette.foreground).padding(24).padding(.top, 12).frame(maxWidth: .infinity, alignment: .leading)
+      .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+      .frame(maxHeight: .infinity, alignment: .top)
+      .presentationDetents([.height(height)]).presentationDragIndicator(.visible)
   }
 }

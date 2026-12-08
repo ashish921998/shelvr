@@ -228,7 +228,7 @@ struct OnboardingForm: View {
         PracticeShareGuide {
           practiceShare = false
           proceed(skip: false)
-        }
+        }.paletteSheet()
       }
       .sheet(isPresented: $paywall, onDismiss: {
         if purchased || free || unavailable { finish() }
