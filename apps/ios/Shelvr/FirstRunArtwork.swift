@@ -114,11 +114,9 @@ struct OnboardingOpener: View {
   @State private var position: Int? = 0
   private var page: Int { ((position ?? 0) + photos.count) % photos.count }
   @State private var interacted = false
-  private let photos = ["your-cities", "san-francisco-places", "san-francisco-date", "san-francisco-trip"]
-  private var captions: [String] {
-    [copy("opener.yourCities"), copy("onboarding.openerFileTitle") + " " + copy("onboarding.openerFileAccent"),
-      copy("plan.dateNight"), copy("trip.yourTripNoCity")]
-  }
+  private let photos = ["opener-explore", "opener-map", "opener-calendar"]
+  private let pages = ["onboarding.openerSave", "onboarding.openerFile", "onboarding.openerPlan"]
+  private var captions: [String] { pages.map { copy($0 + "Title") + " " + copy($0 + "Accent") } }
 
   var body: some View {
     VStack(spacing: 6) {
@@ -168,7 +166,7 @@ struct OnboardingOpener: View {
       }.frame(minHeight: 304)
         .padding(.horizontal, -24)
         .accessibilityElement(children: .ignore).accessibilityLabel(captions[page])
-        .accessibilityValue(page == 0 ? "" : copy(["", "onboarding.openerFileBody", "opener.datePreviewDescription", "opener.tripPreviewDescription"][page]))
+        .accessibilityValue(copy(pages[page] + "Body"))
         .accessibilityAdjustableAction { direction in
           interacted = true
           switch direction {
@@ -177,7 +175,7 @@ struct OnboardingOpener: View {
           @unknown default: break
           }
         }
-      Text(captions[page]).displayFont(.title).multilineTextAlignment(.center).padding(.top, 10)
+      Text(captions[page]).displayFont(.title).lineLimit(1).minimumScaleFactor(0.6).padding(.top, 10)
       PageDots(count: photos.count, page: page, palette: palette).padding(.top, 4)
     }.frame(maxWidth: .infinity)
     .onChange(of: page, initial: true) { _, page in
