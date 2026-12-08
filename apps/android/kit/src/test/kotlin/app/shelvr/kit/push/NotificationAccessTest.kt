@@ -6,95 +6,28 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NotificationAccessTest {
-    private fun access(
-        history: PermissionHistory = PermissionHistory(),
-        rationale: Boolean = false,
-        enabled: Boolean = false,
-        runtimePermission: Boolean = true,
-        granted: Boolean = false,
-    ) = NotificationAccess.of(enabled, runtimePermission, granted, rationale, history)
-
-    private fun PermissionHistory.answer(
-        rationaleBefore: Boolean,
-        rationaleAfter: Boolean,
-        tookMillis: Long = 2_000,
-        granted: Boolean = false,
-    ) = answered(granted, PermissionRequest(rationaleBefore, startedAt = 10_000), rationaleAfter, now = 10_000 + tookMillis)
-
-    private fun PermissionHistory.dismissed() = answer(rationaleBefore = false, rationaleAfter = false)
-
-    private fun PermissionHistory.firstDenial() = answer(rationaleBefore = false, rationaleAfter = true)
-
-    private fun PermissionHistory.secondDenial() = answer(rationaleBefore = true, rationaleAfter = false)
-
     @Test
-    fun enabledNotificationsNeedNothing() {
-        assertEquals(NotificationAccess.ALLOWED, access(enabled = true, granted = true))
+    fun enabledNotificationsAreAllowed() {
+        assertEquals(NotificationAccess.ALLOWED, NotificationAccess.of(enabled = true, runtimePermission = true, granted = true))
+        assertEquals(NotificationAccess.ALLOWED, NotificationAccess.of(enabled = true, runtimePermission = false, granted = true))
     }
 
     @Test
-    fun anUndecidedPermissionIsRequested() {
-        assertEquals(NotificationAccess.REQUESTABLE, access())
+    fun anUngrantedRuntimePermissionCanAlwaysBeRequested() {
+        assertEquals(NotificationAccess.REQUESTABLE, NotificationAccess.of(enabled = false, runtimePermission = true, granted = false))
     }
 
     @Test
-    fun dismissingThePromptTwiceStillAllowsAnotherRequest() {
-        assertEquals(NotificationAccess.REQUESTABLE, access(PermissionHistory().dismissed().dismissed()))
+    fun notificationsOffWithoutARequestToMakeGoToSettings() {
+        assertEquals(NotificationAccess.SETTINGS, NotificationAccess.of(enabled = false, runtimePermission = true, granted = true))
+        assertEquals(NotificationAccess.SETTINGS, NotificationAccess.of(enabled = false, runtimePermission = false, granted = true))
     }
 
     @Test
-    fun oneDenialStillAllowsAnotherRequest() {
-        assertEquals(NotificationAccess.REQUESTABLE, access(PermissionHistory().firstDenial(), rationale = true))
-    }
-
-    @Test
-    fun aSecondDenialFallsBackToSettings() {
-        assertEquals(NotificationAccess.SETTINGS, access(PermissionHistory().firstDenial().secondDenial()))
-    }
-
-    @Test
-    fun aDenialInOnboardingThenOneInSettingsFallsBackToSettings() {
-        val onboarding = PermissionHistory().firstDenial()
-        assertEquals(NotificationAccess.REQUESTABLE, access(onboarding, rationale = true))
-        assertEquals(NotificationAccess.SETTINGS, access(onboarding.secondDenial()))
-    }
-
-    @Test
-    fun aDenialFasterThanAnyDialogIsPermanent() {
-        val instant = PermissionHistory().answer(rationaleBefore = false, rationaleAfter = false, tookMillis = 40)
-        assertTrue(instant.permanentlyDenied)
-        assertEquals(NotificationAccess.SETTINGS, access(instant))
-    }
-
-    @Test
-    fun aSlowDismissalIsNotTakenForAnInstantDenial() {
-        val dismissed = PermissionHistory().answer(rationaleBefore = false, rationaleAfter = false, tookMillis = PermissionHistory.INSTANT_DENIAL_MILLIS)
-        assertFalse(dismissed.permanentlyDenied)
-    }
-
-    @Test
-    fun aDismissalAfterAPermanentDenialKeepsSettings() {
-        assertEquals(NotificationAccess.SETTINGS, access(PermissionHistory().secondDenial().dismissed()))
-    }
-
-    @Test
-    fun aResultWithoutItsRequestChangesNothing() {
-        assertEquals(PermissionHistory(), PermissionHistory().answered(false, null, rationaleAfter = false, now = 0))
-    }
-
-    @Test
-    fun aGrantClearsAPermanentDenial() {
-        val permanent = PermissionHistory().secondDenial()
-        assertEquals(PermissionHistory(), permanent.answer(rationaleBefore = false, rationaleAfter = false, granted = true))
-    }
-
-    @Test
-    fun withoutARuntimePermissionOnlySettingsCanTurnThemOn() {
-        assertEquals(NotificationAccess.SETTINGS, access(runtimePermission = false, granted = true))
-    }
-
-    @Test
-    fun aGrantedPermissionWithNotificationsOffFallsBackToSettings() {
-        assertEquals(NotificationAccess.SETTINGS, access(granted = true))
+    fun settingsAreOfferedBesideTheRequestOnceTheAppHasAsked() {
+        assertFalse(NotificationAccess.REQUESTABLE.offersSettings(asked = false))
+        assertTrue(NotificationAccess.REQUESTABLE.offersSettings(asked = true))
+        assertTrue(NotificationAccess.SETTINGS.offersSettings(asked = false))
+        assertFalse(NotificationAccess.ALLOWED.offersSettings(asked = true))
     }
 }

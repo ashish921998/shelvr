@@ -29,12 +29,13 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -60,9 +61,11 @@ class PushController(
         device = AndroidPushDevice(context),
     )
     private val wake = MutableStateFlow(0)
-    private val _outcome = MutableStateFlow<PushRegistrar.Outcome?>(null)
+    private val blockedSession = MutableStateFlow<Backend.Session?>(null)
 
-    val outcome: StateFlow<PushRegistrar.Outcome?> = _outcome.asStateFlow()
+    val previousAccountBlocked: StateFlow<Boolean> = combine(blockedSession, backend.state, backend.sessions) { blocked, _, _ ->
+        blocked != null && blocked == backend.currentSession
+    }.stateIn(scope, SharingStarted.Eagerly, false)
 
     init {
         if (configured) {
@@ -130,12 +133,14 @@ class PushController(
         registrar.permitsPresentation(fcmToken, session.storedToken(), message.registrationId)
 
     private suspend fun sync() {
+        val owner = backend.currentSession
         try {
-            _outcome.value = withContext(Dispatchers.IO) { registrar.sync(::bearer) }
+            val outcome = withContext(Dispatchers.IO) { registrar.sync(::bearer) }
+            blockedSession.value = owner.takeIf { outcome == PushRegistrar.Outcome.BLOCKED }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
-            _outcome.value = null
+            blockedSession.value = null
         }
     }
 
