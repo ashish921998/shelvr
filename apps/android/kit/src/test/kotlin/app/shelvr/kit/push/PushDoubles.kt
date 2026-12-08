@@ -7,6 +7,8 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 
 class RecordedCall(val url: URI, val body: JsonObject, val bearer: String?) {
     val path: String? get() = body["path"]?.jsonPrimitive?.content
@@ -34,6 +36,8 @@ class FakeHttp(var offline: Boolean = false) : PushHttp {
         }
         return when (call.path) {
             "notifications:registerDevice" -> {
+                assertEquals("fcm", call.arg("nativeKind"))
+                assertFalse(call.arg("nativeToken").isNullOrEmpty())
                 registerGate?.await()
                 registerReply()
             }

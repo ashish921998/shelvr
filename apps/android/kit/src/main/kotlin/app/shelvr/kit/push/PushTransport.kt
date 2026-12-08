@@ -78,6 +78,7 @@ class PushTransport(deployment: URI, private val http: PushHttp = UrlConnectionP
 
     suspend fun registerDevice(
         record: PushRegistrationRecord,
+        fcmToken: String,
         installation: PushInstallation,
         locale: String,
         timezone: String,
@@ -86,6 +87,8 @@ class PushTransport(deployment: URI, private val http: PushHttp = UrlConnectionP
         "notifications:registerDevice",
         mapOf(
             "token" to record.token,
+            "nativeToken" to fcmToken,
+            "nativeKind" to "fcm",
             "installSecret" to installation.secret,
             "registrationId" to record.registrationId,
             "platform" to "android",

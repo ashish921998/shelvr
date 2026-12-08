@@ -204,8 +204,9 @@ numbers only show that the tests run.
 
 ## Push notifications
 
-The backend sends every push through the Expo push service, so the Kotlin app registers an
-`ExponentPushToken`, not a raw FCM token. `kit/push` is a port of
+The backend sends pushes through the Expo push service, so the Kotlin app registers an
+`ExponentPushToken`. It also sends the raw FCM token, which the backend uses for direct delivery
+once FCM credentials are set. `kit/push` is a port of
 `apps/ios/ShelvrKit/Sources/ShelvrKit/PushRegistration.swift`:
 
 - `ExpoPushRequest` exchanges the FCM token at `exp.host` for an Expo token, with the EAS project
@@ -226,6 +227,9 @@ The backend sends every push through the Expo push service, so the Kotlin app re
   the install secret nor the store can be read at sign-out, no job is scheduled; the signed-out
   pass retires the records once the app runs again.
   A token another account owns stops retries for that session.
+- Every `notifications:registerDevice` call also sends the raw FCM token as `nativeToken`, with
+  `nativeKind` `fcm`. When the deployment has FCM credentials the backend sends to it directly, as
+  a data message in Expo's envelope (`PushChannelTest` reads its fixture); otherwise it uses Expo.
 - Expo sends a push with a title as an FCM notification message. While the app is in the
   background or not running, Android shows it on the push's channel with `ic_notification`, as
   iOS shows an alert, and the app's check below does not run; revoking the registration is what

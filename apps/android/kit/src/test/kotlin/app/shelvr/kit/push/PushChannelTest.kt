@@ -1,6 +1,9 @@
 package app.shelvr.kit.push
 
 import java.io.File
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -72,6 +75,19 @@ class PushChannelTest {
         assertEquals(PushChannel.WEEKLY_SHELF, message.channel)
         assertEquals("digest-abc", message.tag)
         assertEquals("REG-A", message.registrationId)
+    }
+
+    @Test
+    fun readsTheDataMessageTheBackendSendsStraightToFcm() {
+        val request = Json.parseToJsonElement(source("apps/backend/convex/testdata/push/fcm-message.json")).jsonObject
+        val data = request["body"]!!.jsonObject["message"]!!.jsonObject["data"]!!.jsonObject
+        val message = ExpoPushMessage.parse(data.mapValues { it.value.jsonPrimitive.content })!!
+        assertEquals("3 saves are waiting", message.title)
+        assertEquals("Open your weekly shelf", message.text)
+        assertEquals(PushChannel.WEEKLY_SHELF, message.channel)
+        assertEquals("jd7f3k2m9x8q1w4e5r6t7y8u9i0o1p2a", message.tag)
+        assertEquals("/digest/jd7f3k2m9x8q1w4e5r6t7y8u9i0o1p2a", message.url)
+        assertEquals("6F1C2B3A-4D5E-8F60-9A1B-2C3D4E5F6A7B", message.registrationId)
     }
 
     @Test
