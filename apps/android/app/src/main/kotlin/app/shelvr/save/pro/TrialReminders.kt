@@ -20,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -252,7 +253,7 @@ fun TrialReminderObserver(pro: ProViewModel, home: Boolean) {
     var previous by remember { mutableStateOf<Pair<String?, String?>>(null to null) }
     var refreshes by remember { mutableStateOf(0) }
     val activity = LocalActivity.current
-    var rationaleBefore by remember { mutableStateOf(false) }
+    var rationaleBefore by rememberSaveable { mutableStateOf(false) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         Pro.capture("trial_reminder_permission", mapOf("granted" to granted))
         val prompted = granted || rationaleBefore ||
