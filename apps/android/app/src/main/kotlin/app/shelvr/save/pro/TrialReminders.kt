@@ -251,7 +251,6 @@ fun TrialReminderObserver(pro: ProViewModel, home: Boolean) {
     val permission = NotificationPermission.rememberRequest { granted ->
         Pro.capture("trial_reminder_permission", mapOf("granted" to granted))
         (context.applicationContext as ShelvrApplication).push.let { if (granted) it.retryEnrollment() else it.refresh() }
-        NotificationPermission.markAsked(context)
         refreshes += 1
     }
     val user = account?.userId
@@ -300,7 +299,11 @@ fun TrialReminderObserver(pro: ProViewModel, home: Boolean) {
                 TextButton(onClick = {
                     primer = null
                     Pro.capture("trial_reminder_primer", mapOf("outcome" to "accepted"))
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) permission()
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        permission()
+                        val app = context.applicationContext as ShelvrApplication
+                        app.scope.launch { NotificationPermission.markAsked(app) }
+                    }
                 }) { Text(stringResource(R.string.notifications_trialPrimerAllow)) }
             },
             dismissButton = {
