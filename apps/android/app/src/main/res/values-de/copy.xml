@@ -1479,6 +1479,7 @@
     <string name="onboardingQ_cityTitleOut" formatted="false">Wo gehst du aus?</string>
     <string name="onboardingChart_title" formatted="false">Nutzen wir deine gespeicherten Orte.</string>
     <string name="onboardingChart_lost" formatted="false">Gespeichert und vergessen</string>
+    <string name="onboardingChart_body" formatted="false">Shelvr macht aus verstreuten Inhalten Pläne, die du wirklich umsetzt.</string>
     <string name="onboardingChart_goalDate" formatted="false">Date-Night geplant</string>
     <string name="onboardingChart_goalTrip" formatted="false">Reise geplant</string>
     <string name="onboardingChart_goalWeekend" formatted="false">Wochenende geplant</string>

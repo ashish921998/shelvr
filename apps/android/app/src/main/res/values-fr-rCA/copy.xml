@@ -1552,6 +1552,7 @@
     <string name="onboardingQ_cityTitleOut" formatted="false">Où sortez-vous ?</string>
     <string name="onboardingChart_title" formatted="false">Profitons de vos lieux enregistrés.</string>
     <string name="onboardingChart_lost" formatted="false">Perdus dans vos enregistrements</string>
+    <string name="onboardingChart_body" formatted="false">Shelvr transforme vos enregistrements éparpillés en sorties que vous faites vraiment.</string>
     <string name="onboardingChart_goalDate" formatted="false">Soirée planifiée</string>
     <string name="onboardingChart_goalTrip" formatted="false">Voyage planifié</string>
     <string name="onboardingChart_goalWeekend" formatted="false">Fin de semaine planifiée</string>

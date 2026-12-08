@@ -1262,6 +1262,7 @@ type MessageParams = {
   "onboardingQ.cityTitleOut": undefined;
   "onboardingChart.title": undefined;
   "onboardingChart.lost": undefined;
+  "onboardingChart.body": undefined;
   "onboardingChart.goalDate": undefined;
   "onboardingChart.goalTrip": undefined;
   "onboardingChart.goalWeekend": undefined;

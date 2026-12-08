@@ -1479,6 +1479,7 @@
     <string name="onboardingQ_cityTitleOut" formatted="false">Where do you go out?</string>
     <string name="onboardingChart_title" formatted="false">Let’s put your saves to use.</string>
     <string name="onboardingChart_lost" formatted="false">Lost in your saves</string>
+    <string name="onboardingChart_body" formatted="false">Shelvr turns scattered saves into plans you actually go to.</string>
     <string name="onboardingChart_goalDate" formatted="false">Date night planned</string>
     <string name="onboardingChart_goalTrip" formatted="false">Trip planned</string>
     <string name="onboardingChart_goalWeekend" formatted="false">Weekend planned</string>

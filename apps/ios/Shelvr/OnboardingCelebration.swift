@@ -26,12 +26,17 @@ struct OnboardingRisingChart: View {
           Path { $0.move(to: CGPoint(x: 0, y: Self.baseline * at)); $0.addLine(to: CGPoint(x: width, y: Self.baseline * at)) }
             .stroke(palette.border, lineWidth: 1)
         }
-        RisingCurve(closed: true, baseline: Self.baseline).fill(Color("AccentColor").opacity(0.18))
+        RisingCurve(closed: true, baseline: Self.baseline)
+          .fill(LinearGradient(colors: [Color("AccentColor").opacity(0.04), Color("AccentColor").opacity(0.34)],
+            startPoint: UnitPoint(x: 0.14, y: 0), endPoint: UnitPoint(x: 0.84, y: 0)))
+          .mask(LinearGradient(colors: [.black, .black.opacity(0.15)], startPoint: .top, endPoint: .bottom))
           .opacity(areaShown ? 1 : 0)
         dashed(from: start, color: .red, dash: [3, 4])
         dashed(from: end, color: palette.primaryText, dash: [4, 4]).opacity(goalShown ? 1 : 0)
         RisingCurve(closed: false, baseline: Self.baseline).trim(from: 0, to: drawn)
-          .stroke(Color("AccentColor"), style: StrokeStyle(lineWidth: 4, lineCap: .round))
+          .stroke(LinearGradient(stops: [.init(color: .red, location: 0.14), .init(color: Color("AccentColor"), location: 0.55),
+            .init(color: palette.primaryText, location: 0.84)], startPoint: .leading, endPoint: .trailing),
+            style: StrokeStyle(lineWidth: 4, lineCap: .round))
         dot(at: start, radius: 6, color: .red)
         dot(at: end, radius: 7, color: palette.primaryText, scale: goalShown ? 1 : 0.2)
           .opacity(goalShown ? 1 : 0)

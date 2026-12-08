@@ -310,6 +310,7 @@ struct OnboardingForm: View {
         now: copy("onboardingChart.now"),
         when: copy(trip ? "onboardingChart.whenTrip" : "onboardingChart.whenWeekend")
       ) { celebrate = true }
+      Text(copy("onboardingChart.body")).font(.body).foregroundStyle(palette.muted).padding(.top, 12)
     case .cityEcho:
       if let reel {
         Text(copy(progress.city == nil ? "onboardingStatement.cityStart" : "onboardingStatement.cityPicked",

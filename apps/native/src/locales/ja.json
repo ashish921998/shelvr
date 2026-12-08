@@ -1403,6 +1403,7 @@
   "onboardingQ.cityTitleOut": "どこへ出かけますか？",
   "onboardingChart.title": "保存した場所を活用しよう。",
   "onboardingChart.lost": "保存したまま埋もれている",
+  "onboardingChart.body": "Shelvrが、散らばった保存を本当に行ける予定に変えます。",
   "onboardingChart.goalDate": "デートが決まった",
   "onboardingChart.goalTrip": "旅行が決まった",
   "onboardingChart.goalWeekend": "週末が決まった",

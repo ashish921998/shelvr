@@ -1549,6 +1549,7 @@
   "onboardingQ.cityTitleOut": "Où sortez-vous ?",
   "onboardingChart.title": "Profitons de vos lieux enregistrés.",
   "onboardingChart.lost": "Perdus dans vos enregistrements",
+  "onboardingChart.body": "Shelvr transforme vos enregistrements éparpillés en sorties que vous faites vraiment.",
   "onboardingChart.goalDate": "Soirée planifiée",
   "onboardingChart.goalTrip": "Voyage planifié",
   "onboardingChart.goalWeekend": "Fin de semaine planifiée",

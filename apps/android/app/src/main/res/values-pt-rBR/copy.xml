@@ -1552,6 +1552,7 @@
     <string name="onboardingQ_cityTitleOut" formatted="false">Onde você costuma sair?</string>
     <string name="onboardingChart_title" formatted="false">Vamos usar seus lugares salvos.</string>
     <string name="onboardingChart_lost" formatted="false">Perdidos nos seus salvos</string>
+    <string name="onboardingChart_body" formatted="false">O Shelvr transforma seus salvos espalhados em planos que você realmente faz.</string>
     <string name="onboardingChart_goalDate" formatted="false">Encontro planejado</string>
     <string name="onboardingChart_goalTrip" formatted="false">Viagem planejada</string>
     <string name="onboardingChart_goalWeekend" formatted="false">Fim de semana planejado</string>

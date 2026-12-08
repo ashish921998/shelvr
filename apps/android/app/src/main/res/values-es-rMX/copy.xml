@@ -1552,6 +1552,7 @@
     <string name="onboardingQ_cityTitleOut" formatted="false">¿Dónde sales?</string>
     <string name="onboardingChart_title" formatted="false">Demos uso a lo que guardas.</string>
     <string name="onboardingChart_lost" formatted="false">Perdidos en tus guardados</string>
+    <string name="onboardingChart_body" formatted="false">Shelvr convierte tus guardados dispersos en planes que de verdad haces.</string>
     <string name="onboardingChart_goalDate" formatted="false">Cita planeada</string>
     <string name="onboardingChart_goalTrip" formatted="false">Viaje planeado</string>
     <string name="onboardingChart_goalWeekend" formatted="false">Fin de semana planeado</string>

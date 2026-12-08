@@ -1406,6 +1406,7 @@
     <string name="onboardingQ_cityTitleOut" formatted="false">주로 어디서 놀아요?</string>
     <string name="onboardingChart_title" formatted="false">저장한 장소를 활용해 볼까요?</string>
     <string name="onboardingChart_lost" formatted="false">저장만 하고 잊은 곳들</string>
+    <string name="onboardingChart_body" formatted="false">Shelvr가 흩어진 저장을 실제로 가는 계획으로 바꿔 드려요.</string>
     <string name="onboardingChart_goalDate" formatted="false">데이트 계획 완료</string>
     <string name="onboardingChart_goalTrip" formatted="false">여행 계획 완료</string>
     <string name="onboardingChart_goalWeekend" formatted="false">주말 계획 완료</string>
