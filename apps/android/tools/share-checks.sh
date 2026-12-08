@@ -286,9 +286,11 @@ done
 [[ -n $image_uri ]] || fail "MediaStore never listed $IMAGE"
 show_library
 top_before=$(nodes recent_save text | head -n 1 || true)
+adb shell cmd package query-activities --brief -a android.intent.action.SEND -t image/png | tr -d '\r' | grep -qE "$PKG/(app\.shelvr\.save)?\.saving\.ShareActivity\b" ||
+  fail "$SHARE does not answer an image/png share, so Shelvr is missing from the share sheet"
 log "sharing $image_uri"
 adb shell am start -W -a android.intent.action.SEND -t image/png -d "$image_uri" --grant-read-uri-permission \
-  --eu android.intent.extra.STREAM "$image_uri" -n "$PKG/$SHARE" >/dev/null
+  --eu android.intent.extra.STREAM "$image_uri" -p "$PKG" >/dev/null
 outcome=
 for ((i = 0; i < 90; i += 2)); do
   dismiss_system_dialog
@@ -299,19 +301,16 @@ for ((i = 0; i < 90; i += 2)); do
   sleep 2
 done
 case $outcome in
-  refused)
-    [[ -n $(nodes share_see_plans text) ]] || fail "the image share failed for a reason other than the free plan"
-    log "the free plan asks for Pro before saving the shared image"
-    shot 12-image-needs-pro
-    tap share_delete
-    wait_inbox_empty
-    ;;
   saved)
     wait_inbox_empty
     log "the shared image saved as '$top'"
     shot 12-image-saved
     ;;
-  *) fail "the shared image neither saved nor stopped at the Pro gate after 90s" ;;
+  refused)
+    shot failure-image-share
+    fail "the shared image was refused; the dev anonymous account has Pro, so it must save"
+    ;;
+  *) fail "the shared image did not save after 90s" ;;
 esac
 adb shell rm -f "/sdcard/Pictures/$IMAGE" >/dev/null 2>&1 || true
 

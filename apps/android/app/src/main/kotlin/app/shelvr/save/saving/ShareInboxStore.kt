@@ -6,6 +6,7 @@ import android.net.Uri
 import android.widget.Toast
 import app.shelvr.kit.saving.IncomingShare
 import app.shelvr.kit.saving.ShareInbox
+import app.shelvr.kit.saving.ShareInboxException
 import app.shelvr.save.BuildConfig
 import app.shelvr.save.R
 import app.shelvr.save.pro.MAX_PHOTO_INPUT_BYTES
@@ -41,7 +42,7 @@ object ShareInboxStore {
         if (!share.isShare || !share.withinBounds) return done()
         val app = context.applicationContext
         work.launch {
-            val refusal = runCatching { queue(app, share, images(app, streams, type)) }.getOrElse { R.string.share_notQueued to Toast.LENGTH_LONG }
+            val refusal = runCatching { queue(app, share, streams, type) }.getOrElse { R.string.share_notQueued to Toast.LENGTH_LONG }
             withContext(Dispatchers.Main) {
                 refusal?.let { Toast.makeText(app, it.first, it.second).show() }
                 done()
@@ -70,16 +71,20 @@ object ShareInboxStore {
         }
     }
 
-    private fun queue(context: Context, share: IncomingShare, images: List<Uri>): Pair<Int, Int>? {
+    private fun queue(context: Context, share: IncomingShare, streams: List<Uri>, type: String?): Pair<Int, Int>? {
         val payloads = share.payloads()
-        if (payloads.isEmpty() && images.isEmpty()) return R.string.share_empty to Toast.LENGTH_SHORT
+        if (payloads.isEmpty() && streams.isEmpty()) return R.string.share_empty to Toast.LENGTH_SHORT
         val inbox = inbox(context)
         val published = runCatching {
             inbox.queue(payloads, inbox.activeOwner) { stage ->
-                images.map { uri -> inbox.newImage(stage).also { (file, _) -> copy(context, uri, file) }.second }
+                images(context, streams, type).map { uri -> inbox.newImage(stage).also { (file, _) -> copy(context, uri, file) }.second }
             }
         }
-        if (published.isFailure) return R.string.share_notQueued to Toast.LENGTH_LONG
+        when (published.exceptionOrNull()) {
+            null -> Unit
+            is ShareInboxException.NothingToSave -> return R.string.share_empty to Toast.LENGTH_SHORT
+            else -> return R.string.share_notQueued to Toast.LENGTH_LONG
+        }
         wake()
         return null
     }
