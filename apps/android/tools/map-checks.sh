@@ -5,6 +5,7 @@ OUT=${1:-build/map-checks}
 PKG=app.shelvr.save.preview
 ACTIVITY=app.shelvr.save.MainActivity
 MARKERS=("Jo's Coffee" "Houndstooth Coffee" "Lucy's" "Marlowe's")
+SEARCHED="Houndstooth Coffee"
 mkdir -p "$OUT"
 
 refuse() { echo "map-checks: $*" >&2; exit 2; }
@@ -78,6 +79,23 @@ for n in root.iter("node"):
 }
 
 text() { find_node "$1" text; }
+
+named_center() {
+  ui | python3 -c '
+import sys, xml.etree.ElementTree as ET
+want, name = sys.argv[1], sys.argv[2]
+try:
+    root = ET.fromstring(sys.stdin.read())
+except ET.ParseError:
+    sys.exit(0)
+for n in root.iter("node"):
+    if (not want or n.get("resource-id") == want) and any((t := d.get("text") or "") == name or t.startswith(name + ", ") for d in n.iter("node")):
+        a, b = n.get("bounds").strip("[]").split("][")
+        x1, y1 = map(int, a.split(",")); x2, y2 = map(int, b.split(","))
+        print((x1 + x2) // 2, (y1 + y2) // 2)
+        break
+' "$1" "$2"
+}
 
 describe() {
   echo "--- resumed activity"
@@ -176,6 +194,28 @@ kill_app() {
 }
 
 launch() { adb shell am start -W -n "$PKG/$ACTIVITY" >/dev/null; }
+
+type_into() {
+  local id=$1 want=$2 current= cleared=0 round
+  for ((round = 0; round < 30; round++)); do
+    current=$(text "$id")
+    [[ $current == "$want" ]] && return 0
+    if [[ -n $current && $want == "$current"* ]]; then
+      cleared=0
+    elif ((cleared)); then
+      current=
+    else
+      log "$id holds '$current', clearing it"
+      adb shell input keyevent KEYCODE_MOVE_END $(printf 'KEYCODE_DEL %.0s' $(seq $((${#current} + 1))))
+      cleared=1
+      continue
+    fi
+    adb shell input text "'${want:${#current}:8}'"
+    cleared=0
+    sleep 2
+  done
+  fail "$id" "$id never held '$want', last '$current'"
+}
 
 close_sheet() {
   local sheet i
@@ -289,14 +329,42 @@ else
   log "no category chip in this area"
 fi
 
-log "7. the Map tab survives process death"
+log "7. search the map"
+tap map_search_open
+wait_for map_search_field "" 15
+type_into map_search_field houndstooth
+result=
+for ((i = 0; i < 30; i += 2)); do
+  result=$(named_center map_search_result "$SEARCHED")
+  [[ -n $result ]] && break
+  sleep 2
+done
+[[ -n $result ]] || fail map-search "no $SEARCHED result for 'houndstooth' after 30s"
+if has map_search_attribution; then log "the results credit Overture Maps"; fi
+sleep 2
+shot 16-map-search
+log "opening the $SEARCHED result"
+result=$(named_center map_search_result "$SEARCHED")
+[[ -n $result ]] || fail map-search "the $SEARCHED result left the list before the tap"
+adb shell input tap $result
+wait_for map_place_sheet "" 15
+[[ -n $(named_center map_place_sheet "$SEARCHED") ]] || fail map-search-card "the place card is not $SEARCHED"
+has map_open_save || fail map-search-card "the $SEARCHED card is not the saved place"
+sleep 2
+shot 17-map-search-place
+close_sheet
+tap map_search_cancel
+title=$(wait_any 30 map_city map_wordmark)
+log "Cancel closed the search, showing $title"
+
+log "8. the Map tab survives process death"
 kill_app
 launch
 signed_in
 wait_for map_tab "" 30
 title=$(wait_any 60 map_city map_wordmark)
 log "the Map tab was restored, showing $title"
-shot 16-after-process-death
+shot 18-after-process-death
 
 adb logcat -d >"$OUT/logcat.txt" || true
 crashes=$(adb logcat -d -b crash | grep -F "$PKG" || true)

@@ -933,6 +933,7 @@
     <string name="map_visitStatus" formatted="false">Visit status</string>
     <string name="map_searchPlaceholder" formatted="false">Search places</string>
     <string name="map_searchNoResults" formatted="false">No places match “%{query}”.</string>
+    <string name="map_overtureAttribution" formatted="false">Overture Maps</string>
     <string name="map_searchMore" formatted="false">Showing %{count} of %{total}. Keep typing to narrow it down.</string>
     <string name="map_showMyLocation" formatted="false">Show my location</string>
     <string name="map_closedToday" formatted="false">Closed today</string>
