@@ -5,7 +5,6 @@ import android.os.SystemClock
 import androidx.benchmark.macro.MacrobenchmarkScope
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
-import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 
@@ -84,27 +83,30 @@ object Target {
 
     private fun findInLibrary(device: UiDevice, vararg selectors: BySelector): BySelector? {
         val deadline = System.currentTimeMillis() + WAIT_MS
+        var swipes = 0
         while (System.currentTimeMillis() < deadline) {
             dismissDialogs(device)
             selectors.firstOrNull { device.hasObject(it) }?.let { return it }
-            val list = libraryList(device)
-            if (list == null || !scrolled { list.scroll(Direction.DOWN, 0.5f) }) scrollToTop(device)
+            if (swipes++ < 8) {
+                swipe(device, from = 0.7f, to = 0.4f)
+            } else {
+                scrollToTop(device)
+                swipes = 0
+            }
             SystemClock.sleep(500)
         }
         return null
     }
 
     private fun scrollToTop(device: UiDevice) {
-        repeat(20) {
-            val list = libraryList(device) ?: return
-            if (!scrolled { list.scroll(Direction.UP, 1f) }) return
-        }
+        repeat(5) { swipe(device, from = 0.35f, to = 0.8f) }
+        device.waitForIdle()
     }
 
-    private fun scrolled(scroll: () -> Boolean) = runCatching(scroll).getOrDefault(false)
-
-    private fun libraryList(device: UiDevice) = device.findObject(LIBRARY)?.findObject(By.scrollable(true))
-        ?.apply { setGestureMarginPercentage(0.3f) }
+    private fun swipe(device: UiDevice, from: Float, to: Float) {
+        val x = device.displayWidth / 2
+        device.swipe(x, (device.displayHeight * from).toInt(), x, (device.displayHeight * to).toInt(), 20)
+    }
 
     private fun tap(device: UiDevice, selector: BySelector) {
         dismissDialogs(device)
