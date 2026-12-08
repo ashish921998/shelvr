@@ -53,6 +53,7 @@ import app.shelvr.kit.city.CityPlace
 import app.shelvr.kit.city.CitySave
 import app.shelvr.kit.city.PlaceVisit
 import app.shelvr.save.R
+import app.shelvr.save.progressTrack
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
@@ -177,7 +178,7 @@ private fun CityContent(
             item("pins") {
                 SectionCard {
                     pins.forEachIndexed { index, pin ->
-                        if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                        if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         PinRow(pin, pin in went, canStamp, openItem?.let { open -> { open(pin.itemId) } }) { stamp(pin, it) }
                     }
                 }
@@ -187,7 +188,7 @@ private fun CityContent(
             item("remaining") {
                 SectionCard {
                     remaining.forEachIndexed { index, save ->
-                        if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                        if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
                             modifier = Modifier.clickable(enabled = openItem != null) { openItem?.invoke(save.id) },
@@ -215,7 +216,7 @@ private fun Progress(visited: Int, total: Int) {
         LinearProgressIndicator(
             progress = { if (total == 0) 0f else visited.toFloat() / total },
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)),
-            drawStopIndicator = {},
+            trackColor = MaterialTheme.colorScheme.progressTrack,
         )
     }
 }

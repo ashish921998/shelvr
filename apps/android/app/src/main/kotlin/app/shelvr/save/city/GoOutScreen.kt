@@ -38,6 +38,7 @@ import app.shelvr.kit.city.CityCalls
 import app.shelvr.kit.city.CitySave
 import app.shelvr.kit.city.GoOutPlace
 import app.shelvr.save.R
+import app.shelvr.save.chipCheck
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -126,10 +127,10 @@ private fun SpotPicker(city: String, listId: String?) {
         item {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 item {
-                    FilterChip(kind == null, { kind = null; current = null }, { Text(stringResource(R.string.go_out_any)) })
+                    FilterChip(kind == null, { kind = null; current = null }, { Text(stringResource(R.string.go_out_any)) }, leadingIcon = chipCheck(kind == null))
                 }
                 items(GoOutPlace.KINDS) { value ->
-                    FilterChip(kind == value, { kind = value; current = null }, { Text(stringResource(kindLabel(value))) })
+                    FilterChip(kind == value, { kind = value; current = null }, { Text(stringResource(kindLabel(value))) }, leadingIcon = chipCheck(kind == value))
                 }
             }
         }

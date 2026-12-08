@@ -60,6 +60,7 @@ import app.shelvr.save.pro.BillingDestination
 import app.shelvr.save.pro.BillingSheet
 import app.shelvr.save.pro.EntitlementRow
 import app.shelvr.save.pro.activityPro
+import app.shelvr.save.progressTrack
 import app.shelvr.save.push.NotificationPermission
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.conflate
@@ -277,6 +278,7 @@ private fun OnboardingForm(
                 LinearProgressIndicator(
                     progress = { progress.step.ordinal.toFloat() / (Step.entries.size - 1) },
                     modifier = Modifier.width(128.dp),
+                    trackColor = MaterialTheme.colorScheme.progressTrack,
                 )
                 Spacer(Modifier.weight(1f))
                 TextButton(onClick = { proceed(skip = true) }, enabled = !busy, modifier = Modifier.testTag("onboarding_skip")) {
