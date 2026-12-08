@@ -95,7 +95,9 @@ dismiss_system_dialog() {
   [[ -n $center ]] || return 0
   title=$(text android:id/alertTitle)
   [[ $title != *"$APP_LABEL"* ]] || fail "the system reports the app is not responding: $title" failure-anr
-  log "dismissing a system dialog: $title"
+  log "closing a system dialog: $title"
+  center=$(find_node android:id/aerr_close center)
+  [[ -n $center ]] || center=$(find_node android:id/aerr_wait center)
   adb shell input tap $center
 }
 

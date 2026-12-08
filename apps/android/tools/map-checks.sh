@@ -144,6 +144,8 @@ dismiss_system_dialog() {
   center=$(find_node android:id/aerr_wait center)
   if [[ -n $center ]]; then
     log "dismissing a system 'isn't responding' dialog"
+    [[ $(text android:id/alertTitle) == *Shelvr* ]] || center=$(find_node android:id/aerr_close center)
+    [[ -n $center ]] || center=$(find_node android:id/aerr_wait center)
     adb shell input tap $center
   fi
 }
