@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.CancellationSignal
 import android.widget.Toast
 import app.shelvr.kit.saving.IncomingShare
+import app.shelvr.kit.saving.InboxBudget
 import app.shelvr.kit.saving.ShareInbox
 import app.shelvr.kit.saving.ShareInboxException
 import app.shelvr.kit.saving.StallGuard
@@ -29,8 +30,6 @@ import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 object ShareInboxStore {
@@ -41,15 +40,16 @@ object ShareInboxStore {
     private const val SHARE_PER_STREAM_MS = 30_000L
     private val wakes = MutableSharedFlow<Unit>(replay = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     private val work = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val copyLock = Mutex()
     private val main = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val captures = ConcurrentHashMap<UUID, Job>()
     private val providerThreads = Executors.newCachedThreadPool { task -> Thread(task, "share-provider").apply { isDaemon = true } }
     private val providers = StallGuard(
         CoroutineScope(SupervisorJob() + providerThreads.asCoroutineDispatcher()),
         PROVIDER_STALL_MS,
-        maxAbandoned = 4,
+        maxCallsPerKey = 4,
+        maxCalls = 16,
     )
+    private val budgets = ConcurrentHashMap<File, InboxBudget>()
 
     val published: SharedFlow<Unit> = wakes
 
@@ -90,25 +90,27 @@ object ShareInboxStore {
             return null
         }
         var skipped = 0
+        var kept = 0L
+        val lease = if (streams.isEmpty()) null else budgets.computeIfAbsent(inbox.directory) { InboxBudget(it, INBOX_BYTE_LIMIT) }.open(stage)
         try {
-            if (streams.isEmpty()) inbox.publish(payloads, stage) else copyLock.withLock {
-                val deadline = providers.deadline(SHARE_BASE_MS + SHARE_PER_STREAM_MS * streams.size)
-                var budget = INBOX_BYTE_LIMIT - inbox.directory.walk().filter { it.isFile }.sumOf { it.length() }
-                val images = streams.mapNotNull { uri ->
-                    val image = runCatching { isImage(context, uri, type, deadline) }.getOrElse { if (type?.startsWith("image/") == true) skipped += 1; false }
-                    if (!image) return@mapNotNull null
-                    val (file, payload) = inbox.newImage(stage)
-                    runCatching { copyImage(context, uri, file, budget, deadline).also { if (!decodes(file)) throw IOException("not an image") } }.fold(
-                        onSuccess = { size -> budget -= size; payload },
-                        onFailure = { file.delete(); skipped += 1; null },
-                    )
-                }
-                inbox.publish(payloads + images, stage)
+            val deadline = providers.deadline(SHARE_BASE_MS + SHARE_PER_STREAM_MS * streams.size)
+            val images = if (lease == null) emptyList() else streams.mapNotNull { uri ->
+                val image = runCatching { isImage(context, uri, type, deadline) }.getOrElse { if (type?.startsWith("image/") == true) skipped += 1; false }
+                if (!image) return@mapNotNull null
+                val (file, payload) = inbox.newImage(stage)
+                runCatching { copyImage(context, uri, file, lease, deadline).also { if (!decodes(file)) throw IOException("not an image") } }.fold(
+                    onSuccess = { size -> kept += size; payload },
+                    onFailure = { file.delete(); skipped += 1; null },
+                )
             }
+            inbox.publish(payloads + images, stage)
         } catch (error: Exception) {
             stage.deleteRecursively()
+            kept = 0
             if (error is ShareInboxException.NothingToSave && skipped == 0) return context.getString(R.string.share_empty) to Toast.LENGTH_SHORT
             return context.getString(R.string.share_notQueued) to Toast.LENGTH_LONG
+        } finally {
+            lease?.close(kept)
         }
         wake()
         return if (skipped > 0) context.copy(R.plurals.share_failureCount, skipped) to Toast.LENGTH_LONG else null
@@ -116,7 +118,7 @@ object ShareInboxStore {
 
     private suspend fun isImage(context: Context, uri: Uri, type: String?, deadline: Long): Boolean {
         if (uri.scheme != ContentResolver.SCHEME_CONTENT || uri.authority?.startsWith(context.packageName) == true) return false
-        val found = providers.run(deadline) { context.contentResolver.getType(uri) }
+        val found = providers.run(deadline, uri.authority.orEmpty()) { context.contentResolver.getType(uri) }
         return (found ?: type)?.startsWith("image/") == true
     }
 
@@ -126,28 +128,34 @@ object ShareInboxStore {
         return bounds.outWidth > 0 && bounds.outHeight > 0
     }
 
-    private suspend fun copyImage(context: Context, uri: Uri, file: File, budget: Long, deadline: Long): Long = providers.run(deadline) { call ->
-        val signal = CancellationSignal()
-        call.onAbandon(Closeable { signal.cancel() })
-        val descriptor = context.contentResolver.openAssetFileDescriptor(uri, "r", signal) ?: throw IOException("image unavailable")
-        val input = descriptor.createInputStream()
-        call.onAbandon(input)
-        input.use { source ->
-            file.outputStream().use { target ->
-                val buffer = ByteArray(64 * 1024)
-                var total = 0L
-                while (total <= MAX_PHOTO_INPUT_BYTES) {
-                    if (!call.active()) throw IOException("image read abandoned")
-                    val read = source.read(buffer)
-                    if (read < 0) break
-                    if (!call.active()) throw IOException("image read abandoned")
-                    if (total + read > budget) throw IOException("share inbox full")
-                    call.progressed()
-                    target.write(buffer, 0, read)
-                    total += read
+    private suspend fun copyImage(context: Context, uri: Uri, file: File, lease: InboxBudget.Lease, deadline: Long): Long =
+        providers.run(deadline, uri.authority.orEmpty()) { call ->
+            if (!lease.hold()) throw IOException("share finished")
+            try {
+                val signal = CancellationSignal()
+                call.onAbandon(Closeable { signal.cancel() })
+                val descriptor = context.contentResolver.openAssetFileDescriptor(uri, "r", signal) ?: throw IOException("image unavailable")
+                val input = descriptor.createInputStream()
+                call.onAbandon(input)
+                input.use { source ->
+                    file.outputStream().use { target ->
+                        val buffer = ByteArray(64 * 1024)
+                        var total = 0L
+                        while (total <= MAX_PHOTO_INPUT_BYTES) {
+                            if (!call.active()) throw IOException("image read abandoned")
+                            val read = source.read(buffer)
+                            if (read < 0) break
+                            if (!call.active()) throw IOException("image read abandoned")
+                            if (!lease.reserve(read.toLong())) throw IOException("share inbox full")
+                            call.progressed()
+                            target.write(buffer, 0, read)
+                            total += read
+                        }
+                        total
+                    }
                 }
-                total
+            } finally {
+                lease.release()
             }
         }
-    }
 }

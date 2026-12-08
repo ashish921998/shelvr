@@ -2,6 +2,7 @@ package app.shelvr.kit.saving
 
 import java.io.Closeable
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
@@ -14,7 +15,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 class StallGuard(
     private val scope: CoroutineScope,
     private val stallMs: Long,
-    private val maxAbandoned: Int,
+    private val maxCallsPerKey: Int,
+    private val maxCalls: Int,
     private val now: () -> Long = { System.nanoTime() / 1_000_000 },
 ) {
     class Stalled : IOException("stalled")
@@ -34,22 +36,35 @@ class StallGuard(
         }
     }
 
-    private val abandoned = AtomicInteger(0)
+    private val calls = AtomicInteger(0)
+    private val callsByKey = ConcurrentHashMap<String, AtomicInteger>()
 
     fun deadline(afterMs: Long): Long = now() + afterMs
 
-    suspend fun <T> run(deadline: Long = Long.MAX_VALUE, block: (Call) -> T): T {
-        if (abandoned.get() >= maxAbandoned) throw Busy()
+    suspend fun <T> run(deadline: Long = Long.MAX_VALUE, key: String = "", block: (Call) -> T): T {
         if (now() >= deadline) throw Stalled()
+        val keyed = callsByKey.computeIfAbsent(key) { AtomicInteger(0) }
+        val finished = {
+            calls.decrementAndGet()
+            keyed.decrementAndGet()
+        }
+        val overKey = keyed.incrementAndGet() > maxCallsPerKey
+        val overAll = calls.incrementAndGet() > maxCalls
+        if (overKey || overAll) {
+            finished()
+            throw Busy()
+        }
         val last = AtomicLong(now())
         val resources = ConcurrentLinkedQueue<Closeable>()
         val job = scope.async { block(Call(last, resources, now) { isActive }) }
+        job.invokeOnCompletion { finished() }
         while (withTimeoutOrNull(minOf(500L, stallMs)) { job.join() } == null) {
             if (now() - last.get() > stallMs || now() >= deadline) {
-                abandoned.incrementAndGet()
+                calls.incrementAndGet()
+                keyed.incrementAndGet()
                 job.cancel()
                 val cleanup = scope.launch { resources.forEach { runCatching { it.close() } } }
-                job.invokeOnCompletion { cleanup.invokeOnCompletion { abandoned.decrementAndGet() } }
+                cleanup.invokeOnCompletion { finished() }
                 throw Stalled()
             }
         }

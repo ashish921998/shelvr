@@ -17,7 +17,7 @@ class StallGuardTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     @Test fun aCallThatStopsProgressingIsAbandonedAndItsResourcesClosed() = runBlocking {
-        val guard = StallGuard(scope, stallMs = 200, maxAbandoned = 2)
+        val guard = StallGuard(scope, stallMs = 200, maxCallsPerKey = 2, maxCalls = 8)
         val never = CountDownLatch(1)
         val closed = CountDownLatch(2)
         val stillActive = AtomicBoolean(true)
@@ -38,7 +38,7 @@ class StallGuardTest {
     }
 
     @Test fun abandonedCallsStillBlockedRefuseNewWorkUntilTheyReturn() = runBlocking {
-        val guard = StallGuard(scope, stallMs = 200, maxAbandoned = 1)
+        val guard = StallGuard(scope, stallMs = 200, maxCallsPerKey = 1, maxCalls = 8)
         val release = CountDownLatch(1)
         val returned = CountDownLatch(1)
         assertThrows<StallGuard.Stalled> {
@@ -56,8 +56,31 @@ class StallGuardTest {
         assertEquals("accepted", guard.run { "accepted" })
     }
 
+    @Test fun aProviderAtItsCapIsRefusedWhileAnotherProviderStillRuns() = runBlocking {
+        val guard = StallGuard(scope, stallMs = 200, maxCallsPerKey = 1, maxCalls = 8)
+        val release = CountDownLatch(1)
+        assertThrows<StallGuard.Stalled> {
+            runBlocking { guard.run(key = "hostile") { release.await(5, TimeUnit.SECONDS) } }
+        }
+        assertThrows<StallGuard.Busy> { runBlocking { guard.run(key = "hostile") { "refused" } } }
+        assertEquals("accepted", guard.run(key = "photos") { "accepted" })
+        release.countDown()
+    }
+
+    @Test fun callsStillBlockedAcrossProvidersAreCappedInTotal() = runBlocking {
+        val guard = StallGuard(scope, stallMs = 200, maxCallsPerKey = 4, maxCalls = 2)
+        val release = CountDownLatch(1)
+        assertThrows<StallGuard.Stalled> {
+            runBlocking { guard.run(key = "first") { release.await(5, TimeUnit.SECONDS) } }
+        }
+        assertThrows<StallGuard.Busy> { runBlocking { guard.run(key = "second") { "refused" } } }
+        release.countDown()
+        Thread.sleep(200)
+        assertEquals("accepted", guard.run(key = "second") { "accepted" })
+    }
+
     @Test fun aSlowCallThatKeepsProgressingFinishes() = runBlocking {
-        val result = StallGuard(scope, stallMs = 300, maxAbandoned = 1).run { call ->
+        val result = StallGuard(scope, stallMs = 300, maxCallsPerKey = 1, maxCalls = 8).run { call ->
             repeat(6) {
                 Thread.sleep(100)
                 call.progressed()
@@ -68,7 +91,7 @@ class StallGuardTest {
     }
 
     @Test fun aCallStillProgressingPastItsDeadlineIsAbandoned() = runBlocking {
-        val guard = StallGuard(scope, stallMs = 5_000, maxAbandoned = 2)
+        val guard = StallGuard(scope, stallMs = 5_000, maxCallsPerKey = 2, maxCalls = 8)
         val deadline = guard.deadline(1_000)
         val stillActive = AtomicBoolean(true)
         assertThrows<StallGuard.Stalled> {
@@ -89,7 +112,7 @@ class StallGuardTest {
     }
 
     @Test fun aCleanupThatBlocksDoesNotHoldTheCaller() = runBlocking {
-        val guard = StallGuard(scope, stallMs = 200, maxAbandoned = 2)
+        val guard = StallGuard(scope, stallMs = 200, maxCallsPerKey = 2, maxCalls = 8)
         val stuck = CountDownLatch(1)
         val started = System.nanoTime()
         assertThrows<StallGuard.Stalled> {
@@ -106,7 +129,7 @@ class StallGuardTest {
 
     @Test fun aFailureInsideTheCallReachesTheCaller() = runBlocking {
         assertThrows<IllegalStateException> {
-            runBlocking { StallGuard(scope, stallMs = 1_000, maxAbandoned = 1).run<String> { throw IllegalStateException("unreadable") } }
+            runBlocking { StallGuard(scope, stallMs = 1_000, maxCallsPerKey = 1, maxCalls = 8).run<String> { throw IllegalStateException("unreadable") } }
         }
         Unit
     }
