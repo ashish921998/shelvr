@@ -249,6 +249,7 @@ fun TrialReminderObserver(pro: ProViewModel, home: Boolean) {
     var previous by remember { mutableStateOf<Pair<String?, String?>>(null to null) }
     var refreshes by remember { mutableStateOf(0) }
     val permission = NotificationPermission.rememberRequest { granted ->
+        NotificationPermission.markAsked(context)
         Pro.capture("trial_reminder_permission", mapOf("granted" to granted))
         (context.applicationContext as ShelvrApplication).push.let { if (granted) it.retryEnrollment() else it.refresh() }
         refreshes += 1
