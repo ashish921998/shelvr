@@ -167,6 +167,16 @@ open_library() {
   tap tab_toggle
   wait_for library_home
 }
+scroll_to_save_row() {
+  wait_for library_all_saves "" "$1"
+  for ((i = 0; i < 40; i++)); do
+    has save_row && break
+    adb shell input swipe 540 1700 540 1000 300
+    sleep 3
+  done
+  wait_for save_row "" 10
+}
+
 count() { ui | grep -o "resource-id=\"$1\"" | wc -l | tr -d " "; }
 
 frames() {
@@ -206,13 +216,7 @@ if ! has save_row; then
   shot 11-library-empty
   tap reset_fixtures
 fi
-wait_for library_all_saves "" 120
-for ((i = 0; i < 40; i++)); do
-  has save_row && break
-  adb shell input swipe 540 1700 540 1000 300
-  sleep 3
-done
-wait_for save_row "" 10
+scroll_to_save_row 120
 sleep 2
 shot 12-library-home
 for ((i = 0; i < 4; i++)); do adb shell input swipe 540 900 540 1800 200; done
@@ -347,7 +351,7 @@ for ((i = 0; i < 90; i += 2)); do
 done
 wait_for library_home "" 30
 log "the Library tab was restored"
-wait_for save_row "" 90
+scroll_to_save_row 90
 shot 19-after-process-death
 
 adb logcat -d >"$OUT/logcat.txt" || true
