@@ -7,6 +7,10 @@ import java.util.Locale
 object LibraryBrowse {
     private val MARKS = Regex("\\p{Mn}+")
     private val WHITESPACE = Regex("[\\s\\p{Z}]+")
+    private val LETTERS = mapOf(
+        'æ' to "ae", 'œ' to "oe", 'ø' to "o", 'ł' to "l", 'đ' to "d", 'ð' to "d",
+        'þ' to "th", 'ß' to "ss", 'ı' to "i", 'ħ' to "h", 'ς' to "σ",
+    )
 
     fun ranked(saves: List<LibrarySave>, query: String): List<LibrarySave> {
         val key = searchKey(query)
@@ -41,6 +45,7 @@ object LibraryBrowse {
     }
 
     private fun searchKey(text: String): String =
-        Normalizer.normalize(text, Normalizer.Form.NFD).replace(MARKS, "").uppercase(Locale.ROOT).lowercase(Locale.ROOT).replace("ß", "ss")
+        Normalizer.normalize(text, Normalizer.Form.NFD).replace(MARKS, "").uppercase(Locale.ROOT).lowercase(Locale.ROOT)
+            .fold(StringBuilder()) { key, letter -> key.append(LETTERS[letter] ?: letter) }.toString()
             .split(WHITESPACE).filter { it.isNotEmpty() }.joinToString(" ")
 }

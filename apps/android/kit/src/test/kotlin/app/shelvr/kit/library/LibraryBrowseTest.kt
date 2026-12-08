@@ -35,6 +35,14 @@ class LibraryBrowseTest {
     }
 
     @Test
+    fun rankingFoldsTheLettersTheBackendFolds() {
+        val polish = listOf(save("a", "Lodz market"), save("b", "Łódź"))
+        assertEquals(listOf("b", "a"), ids(LibraryBrowse.ranked(polish, "lodz")))
+        val greek = listOf(save("a", "Athens guide"), save("b", "ΟΣΛΟ"))
+        assertEquals(listOf("b", "a"), ids(LibraryBrowse.ranked(greek, "οσ")))
+    }
+
+    @Test
     fun rankingTreatsNoBreakSpacesAsSpaces() {
         val saves = listOf(save("a", "Cafe Lisboa Norte"), save("b", "Cafe\u00A0Lisboa"))
         assertEquals(listOf("b", "a"), ids(LibraryBrowse.ranked(saves, "cafe lisboa")))
