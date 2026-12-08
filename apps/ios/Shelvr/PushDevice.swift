@@ -154,12 +154,12 @@ struct PushRegistrationView: ViewModifier {
     guard let token = device.currentToken(generation: generation, verified: verified) else { throw URLError(.resourceUnavailable) }
     let current = { backend.mayRegisterPush(generation) && device.delivery.token == token }
     let development = Bundle.main.object(forInfoDictionaryKey: "ShelvrAPNsEnvironment") as? String == "development"
-    let expo = try await ExpoPushRequest(bundleID: bundle, apns: token, installation: installation.id,
-      development: development).exchange()
+    let exchange = ExpoPushRequest(bundleID: bundle, apns: token, installation: installation.id, development: development)
+    let expo = try await exchange.exchange()
     try Task.checkCancellation()
     guard current() else { throw CancellationError() }
     do {
-      try await backend.registerPush(expo, native: token, installation: installation, locale: copy.locale, generation: generation)
+      try await backend.registerPush(expo, native: token, exchange: exchange, installation: installation, locale: copy.locale, generation: generation)
     } catch PushRegistrationError.ownedByAnotherAccount {
       if !Task.isCancelled, current() { device.rejectOwnership(for: generation) }
       throw PushRegistrationError.ownedByAnotherAccount

@@ -106,7 +106,7 @@ public final class Backend {
 
   private var pushTokens: PushTokenStore { PushTokenStore(serviceURL: environment.convexURL) }
 
-  public func registerPush(_ token: String, native: Data, installation: PushInstallation, locale: String, generation: UUID) async throws {
+  public func registerPush(_ token: String, native: Data, exchange: ExpoPushRequest, installation: PushInstallation, locale: String, generation: UUID) async throws {
     guard mayRegisterPush(generation) else { throw CancellationError() }
     let previous = registeringPush
     let task = Task {
@@ -115,7 +115,7 @@ public final class Backend {
       guard mayRegisterPush(generation) else { throw CancellationError() }
       let identity = try PushTokenStore.registrationID(bearer: bearer, installSecret: installation.secret)
       try await pushTokens.registerFresh(token, native: native, for: identity) { record in
-        try await registerInstallation(record, installation: installation, locale: locale, bearer: bearer)
+        try await registerInstallation(record, exchange: exchange, installation: installation, locale: locale, bearer: bearer)
       } unregister: { old in
         try await unregisterInstallation(old, installation: installation)
       }
@@ -155,11 +155,9 @@ public final class Backend {
     return verified
   }
 
-  private func registerInstallation(_ record: PushRegistrationRecord, installation: PushInstallation, locale: String, bearer: String) async throws {
-    try await PushTransport(deployment: environment.convexURL).call("notifications:registerDevice", args: [
-      "token": record.token, "installSecret": installation.secret, "registrationId": record.registrationId, "platform": "ios",
-      "locale": locale, "timezone": TimeZone.current.identifier
-    ], bearer: bearer)
+  private func registerInstallation(_ record: PushRegistrationRecord, exchange: ExpoPushRequest, installation: PushInstallation, locale: String, bearer: String) async throws {
+    try await PushTransport(deployment: environment.convexURL).registerDevice(record, exchange: exchange,
+      installSecret: installation.secret, locale: locale, bearer: bearer)
   }
 
   private func unregisterInstallation(_ record: PushRegistrationRecord, installation: PushInstallation) async throws {
