@@ -94,7 +94,7 @@ suspend fun ProViewModel.deliverSurvey(owner: ProAccount, responses: PendingSurv
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (_: Exception) {
-        Analytics.failure("cancel_survey_response_failed")
+        if (isCurrent(owner)) Analytics.failure("cancel_survey_response_failed")
     } finally {
         surveyDelivering = false
     }
@@ -155,7 +155,7 @@ fun CancelSurveyCard(pro: ProViewModel, home: Boolean) {
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                Analytics.failure("cancel_survey_claim_failed")
+                if (pro.isCurrent(owner)) Analytics.failure("cancel_survey_claim_failed")
                 false
             }
             if (!pro.isCurrent(owner)) return@launch
