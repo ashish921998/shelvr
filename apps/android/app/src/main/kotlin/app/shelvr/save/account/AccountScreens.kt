@@ -283,7 +283,7 @@ private fun ReminderToggles(pro: ProViewModel, access: NotificationAccess, reche
 
     fun save(enabled: Boolean, weekly: Boolean, owner: ProAccount) {
         busy = true
-        scope.launch {
+        app.scope.launch {
             try {
                 if (!pro.isCurrent(owner)) return@launch
                 val timezone = TimeZone.getDefault().id
