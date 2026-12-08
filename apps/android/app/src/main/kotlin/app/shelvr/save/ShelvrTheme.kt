@@ -1,5 +1,8 @@
 package app.shelvr.save
 
+import android.content.Context
+import android.os.Build
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -11,9 +14,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.core.view.WindowCompat
+import app.shelvr.kit.account.Appearance
+import app.shelvr.kit.account.StoredChoice
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.withContext
 
 private val Light = lightColorScheme(
     primary = Color(0xFF935D09),
@@ -63,9 +75,44 @@ private val Dark = darkColorScheme(
     outlineVariant = Color(0xFF3F372B),
 )
 
+object AppearanceSetting {
+    private const val PREFERENCES = "shelvr-appearance"
+    private const val KEY = "appearance"
+
+    @Volatile
+    private var choice = StoredChoice(Appearance.SYSTEM) {}
+
+    val value: StateFlow<Appearance> get() = choice.value
+
+    fun load(context: Context) {
+        val preferences = context.applicationContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+        choice = StoredChoice(Appearance.stored(preferences.getString(KEY, null))) { appearance ->
+            withContext(Dispatchers.IO) { preferences.edit().putString(KEY, appearance.key).commit() }
+        }
+    }
+
+    suspend fun set(appearance: Appearance) = choice.set(appearance)
+}
+
+@Composable
+fun darkTheme(): Boolean {
+    val appearance by AppearanceSetting.value.collectAsState()
+    return appearance.dark(isSystemInDarkTheme())
+}
+
 @Composable
 fun ShelvrTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = if (isSystemInDarkTheme()) Dark else Light, content = content)
+    val dark = darkTheme()
+    val window = LocalActivity.current?.window
+    SideEffect {
+        window?.let {
+            WindowCompat.getInsetsController(it, it.decorView).apply {
+                isAppearanceLightStatusBars = !dark
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) isAppearanceLightNavigationBars = !dark
+            }
+        }
+    }
+    MaterialTheme(colorScheme = if (dark) Dark else Light, content = content)
 }
 
 val ColorScheme.progressTrack: Color

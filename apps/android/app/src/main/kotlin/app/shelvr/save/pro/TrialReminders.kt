@@ -8,8 +8,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -40,6 +38,7 @@ import app.shelvr.kit.pro.TrialNotification
 import app.shelvr.save.R
 import app.shelvr.save.ShelvrApplication
 import app.shelvr.save.platform.copy
+import app.shelvr.save.push.NotificationPermission
 import app.shelvr.save.push.PushNotifications
 import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
@@ -249,7 +248,7 @@ fun TrialReminderObserver(pro: ProViewModel, home: Boolean) {
     var primer by remember { mutableStateOf<String?>(null) }
     var previous by remember { mutableStateOf<Pair<String?, String?>>(null to null) }
     var refreshes by remember { mutableStateOf(0) }
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+    val permission = NotificationPermission.rememberRequest { granted ->
         Pro.capture("trial_reminder_permission", mapOf("granted" to granted))
         (context.applicationContext as ShelvrApplication).push.let { if (granted) it.retryEnrollment() else it.refresh() }
         refreshes += 1
@@ -300,7 +299,11 @@ fun TrialReminderObserver(pro: ProViewModel, home: Boolean) {
                 TextButton(onClick = {
                     primer = null
                     Pro.capture("trial_reminder_primer", mapOf("outcome" to "accepted"))
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        permission()
+                        val app = context.applicationContext as ShelvrApplication
+                        app.scope.launch { NotificationPermission.markAsked(app) }
+                    }
                 }) { Text(stringResource(R.string.notifications_trialPrimerAllow)) }
             },
             dismissButton = {

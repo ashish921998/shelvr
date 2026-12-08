@@ -1,5 +1,7 @@
 package app.shelvr.save.map
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
@@ -59,6 +61,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
@@ -76,6 +79,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.shelvr.kit.map.DiscoverBox
@@ -159,6 +163,8 @@ fun MapScreen(userId: String, onCityInView: (String?) -> Unit, open: (String) ->
 
     var mapLoaded by remember { mutableStateOf(false) }
     var opened by rememberSaveable { mutableStateOf(false) }
+    var reported by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
     var widthDp by remember { mutableStateOf(0f) }
     var heightDp by remember { mutableStateOf(0f) }
     var topHeight by remember { mutableStateOf(0.dp) }
@@ -174,6 +180,23 @@ fun MapScreen(userId: String, onCityInView: (String?) -> Unit, open: (String) ->
 
     val current = state
     val scene = current?.scene
+
+    val savedPlaces = current?.saved
+    val settled = savedPlaces != null && current != null && (current.discoverLoaded || current.discoverFailed)
+    LaunchedEffect(settled) {
+        if (!settled || reported || savedPlaces == null || current == null) return@LaunchedEffect
+        reported = true
+        val located = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        Analytics.capture(
+            "map_opened",
+            mapOf(
+                "count" to savedPlaces.size,
+                "discover" to current.discover.size,
+                "located" to located,
+                "opening" to if (savedPlaces.isEmpty()) "default" else "fit",
+            ),
+        )
+    }
 
     LaunchedEffect(cameraState) {
         while (cameraState.projection == null) delay(100)
@@ -248,6 +271,7 @@ fun MapScreen(userId: String, onCityInView: (String?) -> Unit, open: (String) ->
     }
 
     fun pick(place: MapPlace) {
+        Analytics.capture("map_place_opened", mapOf("card" to true, "source" to if (place.isSaved) "own" else "discover"))
         camera.cancel()
         pendingFilterFit = false
         catalogRefit = false
@@ -649,6 +673,7 @@ private fun FilterStrip(scene: MapScene, filters: MapFilters, apply: (MapFilters
             items(scene.chips, key = { it.raw }) { kind ->
                 val selected = kind in filters.kinds
                 KindChip(kind, selected) {
+                    if (!selected) Analytics.capture("map_filter_selected", mapOf("kind" to kind.raw))
                     apply(filters.copy(kinds = if (selected) filters.kinds - kind else filters.kinds + kind))
                 }
             }

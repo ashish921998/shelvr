@@ -17,6 +17,14 @@ class ShareAttachmentTest {
         assertEquals(first.operationId, incoming.first().operationId)
     }
 
+    @Test fun everySharedImageIsKeptBesideALink() {
+        val reel = link("https://example.com/reel")
+        val first = InboxPayload(InboxPayload.Kind.IMAGE, "a")
+        val second = InboxPayload(InboxPayload.Kind.IMAGE, "b")
+        val result = ShareAttachment.payloads(listOf(ShareAttachment.Payload(first), ShareAttachment.Payload(reel), ShareAttachment.Payload(second)))
+        assertEquals(listOf(first, reel, second), result)
+    }
+
     @Test fun aPlainCaptionInALinkShareDoesNotCreateAnExtraNote() {
         val reel = link("https://example.com/reel")
         val result = ShareAttachment.payloads(listOf(ShareAttachment.Caption("Check this out"), ShareAttachment.Payload(reel),
