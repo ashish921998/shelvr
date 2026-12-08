@@ -2,6 +2,7 @@ package app.shelvr.save.saving
 
 import android.content.ContentResolver
 import android.content.Context
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.CancellationSignal
 import android.widget.Toast
@@ -79,7 +80,7 @@ object ShareInboxStore {
                 var budget = INBOX_BYTE_LIMIT - inbox.directory.walk().filter { it.isFile }.sumOf { it.length() }
                 streams.filter { isImage(context, it, type) }.mapNotNull { uri ->
                     val (file, payload) = inbox.newImage(stage)
-                    runCatching { copyImage(context, uri, file, budget) }.fold(
+                    runCatching { copyImage(context, uri, file, budget).also { if (!decodes(file)) throw IOException("not an image") } }.fold(
                         onSuccess = { size -> budget -= size; payload },
                         onFailure = { file.delete(); skipped += 1; null },
                     )
@@ -97,8 +98,14 @@ object ShareInboxStore {
 
     private suspend fun isImage(context: Context, uri: Uri, type: String?): Boolean {
         if (uri.scheme != ContentResolver.SCHEME_CONTENT || uri.authority?.startsWith(context.packageName) == true) return false
-        val found = runCatching { providers.run { context.contentResolver.getType(uri) } }.getOrNull()
+        val found = runCatching { providers.run { context.contentResolver.getType(uri) } }.getOrElse { return false }
         return (found ?: type)?.startsWith("image/") == true
+    }
+
+    private fun decodes(file: File): Boolean {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.path, bounds)
+        return bounds.outWidth > 0 && bounds.outHeight > 0
     }
 
     private suspend fun copyImage(context: Context, uri: Uri, file: File, budget: Long): Long = providers.run { call ->
