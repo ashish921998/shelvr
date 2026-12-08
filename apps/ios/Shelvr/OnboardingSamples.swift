@@ -236,7 +236,7 @@ struct OnboardingReelCard: View {
       .frame(maxWidth: .infinity, alignment: .trailing).padding(.trailing, 12).padding(.top, 56)
     }
     .frame(maxWidth: 340)
-    .containerRelativeFrame(.vertical) { height, _ in min(max(height - 140, 320), 604) }
+    .containerRelativeFrame(.vertical) { height, _ in min(max(height - 250, 320), 604) }
     .clipShape(.rect(cornerRadius: 24))
     .frame(maxWidth: .infinity)
     .onChange(of: reduced, initial: true) { _, reduced in
