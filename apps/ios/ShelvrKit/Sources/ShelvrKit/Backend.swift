@@ -156,11 +156,8 @@ public final class Backend {
   }
 
   private func registerInstallation(_ record: PushRegistrationRecord, exchange: ExpoPushRequest, installation: PushInstallation, locale: String, bearer: String) async throws {
-    try await PushTransport(deployment: environment.convexURL).call("notifications:registerDevice", args: [
-      "token": record.token, "installSecret": installation.secret, "registrationId": record.registrationId, "platform": "ios",
-      "locale": locale, "timezone": TimeZone.current.identifier,
-      "nativeToken": exchange.deviceToken, "nativeKind": exchange.nativeKind
-    ], bearer: bearer)
+    try await PushTransport(deployment: environment.convexURL).registerDevice(record, exchange: exchange,
+      installSecret: installation.secret, locale: locale, bearer: bearer)
   }
 
   private func unregisterInstallation(_ record: PushRegistrationRecord, installation: PushInstallation) async throws {

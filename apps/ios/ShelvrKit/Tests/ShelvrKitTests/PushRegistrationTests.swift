@@ -17,6 +17,47 @@ import Testing
   #expect(ExpoPushRequest(bundleID: "app.shelvr.save", apns: Data([1]), installation: "ABC", development: false).nativeKind == "apns")
 }
 
+private final class NativeTokenRegistration: URLProtocol, @unchecked Sendable {
+  override class func canInit(with request: URLRequest) -> Bool { true }
+  override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+  override func stopLoading() {}
+  override func startLoading() {
+    var body = Data()
+    if let stream = request.httpBodyStream {
+      stream.open()
+      var buffer = [UInt8](repeating: 0, count: 1024)
+      while stream.hasBytesAvailable {
+        let count = stream.read(&buffer, maxLength: buffer.count)
+        if count <= 0 { break }
+        body.append(contentsOf: buffer[0..<count])
+      }
+      stream.close()
+    }
+    let object = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any]
+    let args = object?["args"] as? [String: String]
+    let exact = object?["path"] as? String == "notifications:registerDevice"
+      && args?["platform"] == "ios" && args?["nativeToken"] == "000aff" && args?["nativeKind"] == "apns-sandbox"
+    let response = HTTPURLResponse(url: request.url!, statusCode: exact ? 200 : 400, httpVersion: nil, headerFields: nil)!
+    client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+    client?.urlProtocol(self, didLoad: Data((exact ? #"{"status":"success"}"# : #"{"status":"error"}"#).utf8))
+    client?.urlProtocolDidFinishLoading(self)
+  }
+}
+
+@Test func registerDeviceSendsTheLowercaseAPNsTokenAndItsEnvironment() async throws {
+  let config = URLSessionConfiguration.ephemeral
+  config.protocolClasses = [NativeTokenRegistration.self]
+  let transport = PushTransport(deployment: URL(string: "https://example.convex.cloud")!, session: URLSession(configuration: config))
+  let exchange = ExpoPushRequest(bundleID: "app.shelvr.save.preview", apns: Data([0, 10, 255]), installation: "ABC", development: true)
+  try await transport.registerDevice(PushRegistrationRecord(token: "expo", registrationId: UUID().uuidString),
+    exchange: exchange, installSecret: "fixture", locale: "en", bearer: "account")
+  let production = ExpoPushRequest(bundleID: "app.shelvr.save", apns: Data([0, 10, 255]), installation: "ABC", development: false)
+  await #expect(throws: URLError(.badServerResponse)) {
+    try await transport.registerDevice(PushRegistrationRecord(token: "expo", registrationId: UUID().uuidString),
+      exchange: production, installSecret: "fixture", locale: "en", bearer: "account")
+  }
+}
+
 @MainActor @Test func retirementOnlyRemovesTheOldGenerationWhenTwoAccountsReuseAToken() async throws {
   let store = PushTokenStore(serviceURL: URL(string: "https://example.convex.cloud")!, keychainService: "test.shelvr.push.\(UUID().uuidString)")
   defer { try? store.write([]) }
