@@ -165,7 +165,7 @@ private fun CityContent(
             item("actions") {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     ActionCard(stringResource(R.string.plan_go_out), stringResource(R.string.go_out_date_detail), Icons.Filled.Favorite, {
-                        navigator.open(CityRoute.GoOut(city))
+                        navigator.open(CityRoute.GoOut(city, from = "city"))
                     })
                     ActionCard(stringResource(R.string.plan_trip), stringResource(R.string.go_out_trip_detail), Icons.Filled.DateRange, {
                         navigator.open(CityRoute.BlankTrip(city))

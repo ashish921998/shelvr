@@ -35,7 +35,7 @@ private data class PushCheck(val order: Int, val sentTo: String, val route: Stri
 }
 
 class ShellViewModel(private val saved: SavedStateHandle) : ViewModel() {
-    private val _state = MutableStateFlow(ShellState.restore(saved[TAB], saved[ROUTES]))
+    private val _state = MutableStateFlow(ShellState.restore(saved[TAB], saved[ROUTES], saved[OVERLAYS], saved.get<Int>(BILLING_FROM)))
     private val _arrival = MutableStateFlow(saved.get<Int>(ARRIVAL) ?: 0)
     private var link = restore(LINK, LINK_ORDER)
     private var push = restore(PUSH, PUSH_ORDER)
@@ -121,9 +121,12 @@ class ShellViewModel(private val saved: SavedStateHandle) : ViewModel() {
         push = null
         pushAccount = null
         publish()
-        _arrival.value += 1
-        saved[ARRIVAL] = _arrival.value
-        update(_state.value.navigate(next.link))
+        val navigated = _state.value.navigate(next.link)
+        if (!_state.value.keepsScreens(next.link, navigated)) {
+            _arrival.value += 1
+            saved[ARRIVAL] = _arrival.value
+        }
+        update(navigated)
     }
 
     fun dropLink() {
@@ -164,17 +167,29 @@ class ShellViewModel(private val saved: SavedStateHandle) : ViewModel() {
 
     fun back() = update(_state.value.back())
 
+    fun leave(arrival: Int, depth: Int, link: AppLink) {
+        if (_arrival.value == arrival) update(_state.value.leave(depth, link))
+    }
+
+    fun close(id: Int) = update(_state.value.close(id))
+
+    fun closeBilling() = update(_state.value.closeBilling())
+
     fun goOut(mapCity: String?) = open(_state.value.goOut(mapCity))
 
     private fun update(next: ShellState) {
         _state.value = next
         saved[TAB] = next.tab.name
         saved[ROUTES] = ArrayList(next.routes)
+        saved[OVERLAYS] = ArrayList(next.savedOverlays)
+        saved[BILLING_FROM] = next.billingFrom
     }
 
     private companion object {
         const val TAB = "shell.tab"
         const val ROUTES = "shell.routes"
+        const val OVERLAYS = "shell.overlays"
+        const val BILLING_FROM = "shell.billing-from"
         const val LINK = "shell.pending"
         const val LINK_ORDER = "shell.pending.order"
         const val PUSH = "shell.pending.push-route"

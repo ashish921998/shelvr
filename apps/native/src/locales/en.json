@@ -930,6 +930,7 @@
   "map.visitStatus": "Visit status",
   "map.searchPlaceholder": "Search places",
   "map.searchNoResults": "No places match “%{query}”.",
+  "map.overtureAttribution": "Overture Maps",
   "map.searchMore": "Showing %{count} of %{total}. Keep typing to narrow it down.",
   "map.showMyLocation": "Show my location",
   "map.closedToday": "Closed today",

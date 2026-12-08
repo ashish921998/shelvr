@@ -908,6 +908,7 @@
     <string name="map_visitStatus" formatted="false">방문 상태</string>
     <string name="map_searchPlaceholder" formatted="false">장소 검색</string>
     <string name="map_searchNoResults" formatted="false">“%{query}”에 맞는 장소가 없어요.</string>
+    <string name="map_overtureAttribution" formatted="false">Overture Maps</string>
     <string name="map_searchMore" formatted="false">%{total}개 중 %{count}개 표시 중. 더 입력하면 좁혀져요.</string>
     <string name="map_showMyLocation" formatted="false">내 위치 보기</string>
     <string name="map_closedToday" formatted="false">오늘 휴무</string>
