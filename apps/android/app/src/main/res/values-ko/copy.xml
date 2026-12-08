@@ -848,6 +848,7 @@
     <string name="aha_sheetSuggestions" formatted="false">제안</string>
     <string name="aha_addedTo" formatted="false">%{city}에 추가했어요</string>
     <string name="aha_cityPlaces" formatted="false">%{city} · 3곳</string>
+    <string name="aha_reelTeaser" formatted="false">이 릴스 속 %{city} 장소 3곳</string>
     <string name="aha_fromReel" formatted="false">%{handle}님의 릴스에서</string>
     <string name="aha_reelBy" formatted="false">%{handle}님의 샘플 릴스</string>
     <string name="welcomeLetter_title" formatted="false">계획은 덜, 외출은 더</string>

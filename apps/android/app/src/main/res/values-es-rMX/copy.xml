@@ -898,6 +898,7 @@
     <string name="aha_sheetSuggestions" formatted="false">Sugerencias</string>
     <string name="aha_addedTo" formatted="false">Agregado a %{city}</string>
     <string name="aha_cityPlaces" formatted="false">%{city} · 3 lugares</string>
+    <string name="aha_reelTeaser" formatted="false">3 lugares de %{city} escondidos en este reel</string>
     <string name="aha_fromReel" formatted="false">Del reel de %{handle}</string>
     <string name="aha_reelBy" formatted="false">Reel de ejemplo de %{handle}</string>
     <string name="welcomeLetter_title" formatted="false">Planea menos, sal más</string>

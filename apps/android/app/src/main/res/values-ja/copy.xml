@@ -848,6 +848,7 @@
     <string name="aha_sheetSuggestions" formatted="false">候補</string>
     <string name="aha_addedTo" formatted="false">%{city}に追加しました</string>
     <string name="aha_cityPlaces" formatted="false">%{city}・3スポット</string>
+    <string name="aha_reelTeaser" formatted="false">このリールに%{city}のスポットが3つ</string>
     <string name="aha_fromReel" formatted="false">%{handle}のリールから</string>
     <string name="aha_reelBy" formatted="false">%{handle}のサンプルリール</string>
     <string name="welcomeLetter_title" formatted="false">計画は少なく、お出かけは多く</string>
