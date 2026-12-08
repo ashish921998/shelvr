@@ -10,7 +10,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -30,7 +32,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import app.shelvr.kit.pro.PhotoUploadFailure
+import app.shelvr.kit.pro.PlanAccess
 import app.shelvr.kit.pro.ProGate
 import app.shelvr.kit.pro.SaveFailure
 import app.shelvr.kit.saving.SaveRefused
@@ -100,6 +105,40 @@ fun PlanGate(pro: ProViewModel, extra: @Composable () -> Unit = {}) {
     }
     sheet?.let {
         BillingSheet(it, pro, onDismiss = { sheet = null }, placement = "plan_gate", onConfirmed = pro::retry)
+    }
+}
+
+@Composable
+fun PersonalAccess(close: () -> Unit, content: @Composable () -> Unit) {
+    val pro = activityPro()
+    val access by pro.access.collectAsStateWithLifecycle()
+    if (access.restrictsPersonalAccess) PersonalAccessGate(access, pro, close) else content()
+}
+
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+fun PersonalAccessDialog(access: PlanAccess, pro: ProViewModel, close: () -> Unit) {
+    Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        Surface(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) { PersonalAccessGate(access, pro, close) }
+    }
+}
+
+@Composable
+private fun PersonalAccessGate(access: PlanAccess, pro: ProViewModel, close: () -> Unit) {
+    val dismiss: @Composable () -> Unit = {
+        TextButton(onClick = close, modifier = Modifier.testTag("plan_gate_close")) { Text(stringResource(R.string.common_close)) }
+    }
+    if (access.locked) {
+        PlanGate(pro, dismiss)
+    } else {
+        GateMessage(stringResource(R.string.pro_checking), null, "plan_loading") {
+            if (access.failed) {
+                Button(onClick = pro::retry) { Text(stringResource(R.string.common_retry)) }
+            } else {
+                CircularProgressIndicator()
+            }
+            dismiss()
+        }
     }
 }
 

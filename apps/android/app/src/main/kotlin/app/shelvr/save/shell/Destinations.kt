@@ -34,6 +34,7 @@ import app.shelvr.save.library.LibraryListScreen
 import app.shelvr.save.library.LibraryRoute
 import app.shelvr.save.library.PlaceEditorScreen
 import app.shelvr.save.library.activityLibrary
+import app.shelvr.save.pro.PersonalAccess
 import app.shelvr.save.saving.AddSpotsScreen
 import app.shelvr.save.saving.HowToShareScreen
 import app.shelvr.save.social.SocialDestination
@@ -64,10 +65,10 @@ fun Destination(
             }
         }
         link.path == listOf("add-spots") -> DestinationScaffold(stringResource(R.string.addSheet_title), shell::back) {
-            AddSpotsScreen(shell::open)
+            PersonalAccess(shell::back) { AddSpotsScreen(shell::open) }
         }
         link.path == listOf("how-to-share") -> DestinationScaffold(stringResource(R.string.addSheet_howToShare), shell::back) {
-            HowToShareScreen()
+            PersonalAccess(shell::back) { HowToShareScreen() }
         }
         library != null -> LibraryDestination(library, shell, openUrl, isTop)
         city != null -> CityFlow(city, onExit = shell::back, openOther = shell::open)

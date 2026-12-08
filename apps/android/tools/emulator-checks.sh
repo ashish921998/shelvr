@@ -359,6 +359,13 @@ shot 13-go-out
 open_link "shelvr-preview:///add"
 wait_for paste_link_field "" 30
 shot 13-add-link-opens-paste
+for _ in 1 2 3; do
+  [[ -z $(find_node paste_link_field present) ]] && break
+  adb shell input keyevent KEYCODE_BACK
+  sleep 2
+done
+wait_for library_tab
+[[ -z $(find_node city_title present) ]] || fail "Go out is still open under the Library after /add" failure-add-link
 adb shell am force-stop "$PKG"
 open_link "shelvr-preview:///item/cold"
 wait_for item_detail "" 90

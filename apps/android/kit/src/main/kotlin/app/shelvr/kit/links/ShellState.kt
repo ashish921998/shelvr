@@ -20,7 +20,12 @@ data class ShellState(val tab: HomeTab = HomeTab.MAP, val stack: List<AppLink> =
         else -> this
     }
 
-    fun close(link: AppLink): ShellState = if (stack.lastOrNull() == link) back() else this
+    fun close(index: Int, link: AppLink): ShellState =
+        if (index >= stack.size - overlays.size && stack.getOrNull(index) == link) {
+            copy(stack = stack.toMutableList().apply { removeAt(index) })
+        } else {
+            this
+        }
 
     fun select(next: HomeTab): ShellState = copy(tab = next)
 

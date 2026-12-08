@@ -167,7 +167,7 @@ class ShellViewModel(private val saved: SavedStateHandle) : ViewModel() {
 
     fun back() = update(_state.value.back())
 
-    fun close(link: AppLink) = update(_state.value.close(link))
+    fun close(index: Int, link: AppLink) = update(_state.value.close(index, link))
 
     fun goOut(mapCity: String?) = open(_state.value.goOut(mapCity))
 

@@ -36,6 +36,7 @@ import app.shelvr.save.SessionViewModel
 import app.shelvr.save.pro.BillingDestination
 import app.shelvr.save.pro.BillingSheet
 import app.shelvr.save.pro.CancelSurveyDelivery
+import app.shelvr.save.pro.PersonalAccessDialog
 import app.shelvr.save.pro.PhotoSaveScreen
 import app.shelvr.save.pro.ProViewModel
 import app.shelvr.save.pro.TrialReminderObserver
@@ -83,16 +84,20 @@ fun SignedInShell(session: SessionViewModel, shell: ShellViewModel, account: Str
             }
         },
     )
-    state.overlays.forEachIndexed { depth, link -> key(depth, link) { Overlay(link, shell, pro) } }
+    val below = state.stack.size - state.overlays.size
+    state.overlays.forEachIndexed { depth, link ->
+        key(link, state.overlays.take(depth).count { it == link }) { Overlay(link, pro) { shell.close(below + depth, link) } }
+    }
 }
 
 @Composable
-private fun Overlay(link: AppLink, shell: ShellViewModel, pro: ProViewModel) {
-    val close = { shell.close(link) }
-    when (link.path.first()) {
-        "add" -> PasteLinkSheet(onDismiss = close)
-        "photo" -> PhotoSaveScreen(pro, onDone = close)
-        else -> BillingSheet(BillingDestination.PAYWALL, pro, onDismiss = close, onConfirmed = pro::retry)
+private fun Overlay(link: AppLink, pro: ProViewModel, close: () -> Unit) {
+    val access by pro.access.collectAsStateWithLifecycle()
+    when {
+        link.path.first() == "paywall" -> BillingSheet(BillingDestination.PAYWALL, pro, onDismiss = close, onConfirmed = pro::retry)
+        access.restrictsPersonalAccess -> PersonalAccessDialog(access, pro, close)
+        link.path.first() == "add" -> PasteLinkSheet(onDismiss = close)
+        else -> PhotoSaveScreen(pro, onDone = close)
     }
 }
 

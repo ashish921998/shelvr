@@ -39,7 +39,7 @@ class ShellStateTest {
         assertEquals(ShellState(HomeTab.LIBRARY), pasting.back())
         val fromAddSpots = ShellState().open(link("/add-spots")).open(link("/add"))
         assertEquals(listOf("/add-spots", "/add"), fromAddSpots.routes)
-        assertEquals(listOf("/add-spots"), fromAddSpots.close(link("/add")).routes)
+        assertEquals(listOf("/add-spots"), fromAddSpots.close(1, link("/add")).routes)
     }
 
     @Test
@@ -47,7 +47,7 @@ class ShellStateTest {
         val paywall = deep.navigate(link("/paywall"))
         assertEquals(listOf("/item/a", "/city/Lisbon", "/paywall"), paywall.routes)
         assertEquals(link("/paywall"), paywall.overlay)
-        assertEquals(deep, paywall.close(link("/paywall")))
+        assertEquals(deep, paywall.close(2, link("/paywall")))
     }
 
     @Test
@@ -93,7 +93,16 @@ class ShellStateTest {
     @Test
     fun closingALinkThatIsNoLongerOnTopLeavesTheStack() {
         val covered = deep.open(link("/add")).open(link("/item/b"))
-        assertSame(covered, covered.close(link("/add")))
+        assertSame(covered, covered.close(2, link("/add")))
+    }
+
+    @Test
+    fun aCoveredOverlayClosesItselfUnderTheOneOnTop() {
+        val covered = ShellState().navigate(link("/add")).navigate(link("/paywall"))
+        assertEquals(listOf("/paywall"), covered.close(0, link("/add")).routes)
+        assertSame(covered, covered.close(0, link("/paywall")))
+        val photo = deep.navigate(link("/photo")).navigate(link("/paywall"))
+        assertEquals(listOf("/item/a", "/city/Lisbon", "/paywall"), photo.close(2, link("/photo")).routes)
     }
 
     @Test
