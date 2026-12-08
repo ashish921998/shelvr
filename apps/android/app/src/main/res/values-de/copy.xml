@@ -873,6 +873,7 @@
     <string name="aha_sheetSuggestions" formatted="false">Vorschläge</string>
     <string name="aha_addedTo" formatted="false">Zu %{city} hinzugefügt</string>
     <string name="aha_cityPlaces" formatted="false">%{city} · 3 Orte</string>
+    <string name="aha_reelTeaser" formatted="false">3 Orte in %{city} stecken in diesem Reel</string>
     <string name="aha_fromReel" formatted="false">Aus dem Reel von %{handle}</string>
     <string name="aha_reelBy" formatted="false">Beispiel-Reel von %{handle}</string>
     <string name="welcomeLetter_title" formatted="false">Weniger planen, mehr ausgehen</string>
@@ -1478,6 +1479,7 @@
     <string name="onboardingQ_cityTitleOut" formatted="false">Wo gehst du aus?</string>
     <string name="onboardingChart_title" formatted="false">Nutzen wir deine gespeicherten Orte.</string>
     <string name="onboardingChart_lost" formatted="false">Gespeichert und vergessen</string>
+    <string name="onboardingChart_body" formatted="false">Shelvr macht aus verstreuten Inhalten Pläne, die du wirklich umsetzt.</string>
     <string name="onboardingChart_goalDate" formatted="false">Date-Night geplant</string>
     <string name="onboardingChart_goalTrip" formatted="false">Reise geplant</string>
     <string name="onboardingChart_goalWeekend" formatted="false">Wochenende geplant</string>

@@ -122,7 +122,7 @@ function stubFetch(answers: { apns?: Answer; fcm?: Answer } = {}) {
 const hosts = () => calls.map(({ url }) => new URL(url).host);
 const expoTargets = () =>
   calls
-    .filter(({ url }) => url.includes("exp.host"))
+    .filter(({ url }) => new URL(url).hostname === "exp.host")
     .flatMap(({ body }) =>
       (JSON.parse(body) as { to: string }[]).map(({ to }) => to),
     );
@@ -472,11 +472,11 @@ describe("direct push", () => {
     const { t, send } = await seed([fcmDevice, apnsDevice]);
     const apnsAuth = () =>
       calls
-        .filter(({ url }) => url.includes("push.apple.com"))
+        .filter(({ url }) => new URL(url).hostname === "api.push.apple.com")
         .map(({ headers }) => headers.authorization);
     const fcmAuth = () =>
       calls
-        .filter(({ url }) => url.includes("fcm.googleapis.com"))
+        .filter(({ url }) => new URL(url).hostname === "fcm.googleapis.com")
         .map(({ headers }) => headers.authorization);
     await send();
     await send();
