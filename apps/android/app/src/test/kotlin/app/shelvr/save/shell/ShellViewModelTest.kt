@@ -100,6 +100,19 @@ class ShellViewModelTest {
     }
 
     @Test
+    fun aSavedLinkReturnsHomeAndKeepsTheTab() {
+        val shell = ShellViewModel(SavedStateHandle())
+        shell.open("/add-spots")
+        shell.open("/add")
+        shell.linkSaved("item1")
+        assertTrue(shell.state.value.stack.isEmpty())
+        assertEquals(AppLink.parse("/add"), shell.state.value.overlay)
+        assertEquals("item1", shell.savedLink.value)
+        shell.savedLinkShown()
+        assertNull(shell.savedLink.value)
+    }
+
+    @Test
     fun aPushSentToThisSessionOpens() {
         val shell = ShellViewModel(SavedStateHandle())
         shell.receivePush(paris, "alice") { "alice".takeIf { _ -> it == "alice" } }

@@ -184,6 +184,7 @@ class ShellViewModel(private val saved: SavedStateHandle) : ViewModel() {
     fun goOut(mapCity: String?) = open(_state.value.goOut(mapCity))
 
     fun linkSaved(id: String) {
+        update(_state.value.copy(stack = emptyList()))
         _savedLink.value = id
     }
 

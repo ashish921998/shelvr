@@ -17,8 +17,8 @@ val LibrarySave.planRoute: String?
 
 val EditablePlace.geoUri: String?
     get() {
-        val latitude = lat?.toBigDecimal()?.toPlainString() ?: return null
-        val longitude = lng?.toBigDecimal()?.toPlainString() ?: return null
+        val latitude = lat?.toBigDecimal()?.stripTrailingZeros()?.toPlainString() ?: return null
+        val longitude = lng?.toBigDecimal()?.stripTrailingZeros()?.toPlainString() ?: return null
         val label = URLEncoder.encode(name, "UTF-8").replace("+", "%20")
         return "geo:0,0?q=$latitude,$longitude($label)"
     }
