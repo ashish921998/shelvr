@@ -3,6 +3,7 @@ package app.shelvr.save.saving
 import app.shelvr.kit.saving.SaveRefused
 import app.shelvr.kit.saving.SaveSource
 import app.shelvr.kit.saving.ShareSaver
+import app.shelvr.save.platform.Analytics
 import dev.convex.android.ConvexClientWithAuth
 import dev.convex.android.ConvexError
 import java.io.IOException
@@ -27,7 +28,8 @@ class ConvexShareSaver(
     }
 
     private fun arguments(content: Pair<String, String>, operationId: String, source: SaveSource): Map<String, String> =
-        mapOf(content, "operationId" to operationId, "saveSource" to source.wire)
+        mapOf(content, "operationId" to operationId, "saveSource" to source.wire) +
+            listOfNotNull(Analytics.sessionId()?.let { "analyticsSessionId" to it })
 
     private suspend fun <T> refusing(call: suspend () -> T): T = try {
         call()

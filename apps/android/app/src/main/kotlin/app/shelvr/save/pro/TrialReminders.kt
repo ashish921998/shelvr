@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.AlertDialog
@@ -250,9 +251,13 @@ fun TrialReminderObserver(pro: ProViewModel, home: Boolean) {
     var primer by remember { mutableStateOf<String?>(null) }
     var previous by remember { mutableStateOf<Pair<String?, String?>>(null to null) }
     var refreshes by remember { mutableStateOf(0) }
+    val activity = LocalActivity.current
+    var rationaleBefore by remember { mutableStateOf(false) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         Pro.capture("trial_reminder_permission", mapOf("granted" to granted))
-        NotificationPermission.captureResult(granted)
+        val prompted = granted || rationaleBefore ||
+            activity?.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) == true
+        if (prompted) NotificationPermission.captureResult(granted)
         (context.applicationContext as ShelvrApplication).push.let { if (granted) it.retryEnrollment() else it.refresh() }
         refreshes += 1
     }
@@ -302,7 +307,10 @@ fun TrialReminderObserver(pro: ProViewModel, home: Boolean) {
                 TextButton(onClick = {
                     primer = null
                     Pro.capture("trial_reminder_primer", mapOf("outcome" to "accepted"))
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        rationaleBefore = activity?.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) == true
+                        permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
                 }) { Text(stringResource(R.string.notifications_trialPrimerAllow)) }
             },
             dismissButton = {
