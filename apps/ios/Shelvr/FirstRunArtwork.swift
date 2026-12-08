@@ -175,7 +175,10 @@ struct OnboardingOpener: View {
           @unknown default: break
           }
         }
-      Text(captions[page]).displayFont(.title).lineLimit(1).minimumScaleFactor(0.6).padding(.top, 10)
+      ZStack {
+        ForEach(captions, id: \.self) { Text($0).hidden() }
+        Text(captions[page])
+      }.displayFont(.title).multilineTextAlignment(.center).padding(.top, 10)
       PageDots(count: photos.count, page: page, palette: palette).padding(.top, 4)
     }.frame(maxWidth: .infinity)
     .onChange(of: page, initial: true) { _, page in
