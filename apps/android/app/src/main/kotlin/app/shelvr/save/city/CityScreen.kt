@@ -58,6 +58,8 @@ import app.shelvr.kit.city.PlaceVisit
 import app.shelvr.kit.library.LibraryCity
 import app.shelvr.save.R
 import app.shelvr.save.library.CityPhoto
+import app.shelvr.save.library.CityPhotoSource
+import app.shelvr.save.library.rememberCityPhotoSource
 import app.shelvr.save.progressTrack
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.CameraPosition
@@ -132,14 +134,13 @@ fun CityScreen(city: String, navigator: CityNavigator, openOther: ((String) -> U
 }
 
 @Composable
-private fun CityCoverImage(cover: LibraryCity?, loading: Boolean) {
-    var shown by remember(cover) { mutableStateOf(false) }
-    if (cover == null && !loading) return
+private fun CityCoverImage(photo: CityPhotoSource?) {
+    var shown by remember(photo) { mutableStateOf(false) }
     Box(
         Modifier.fillMaxWidth().height(200.dp).clip(RoundedCornerShape(24.dp))
             .background(MaterialTheme.colorScheme.surfaceContainer)
             .then(if (shown) Modifier.testTag("city_cover") else Modifier),
-    ) { cover?.let { CityPhoto(it) { shown = true } } }
+    ) { photo?.let { CityPhoto(it) { shown = true } } }
 }
 
 @Composable
@@ -159,6 +160,8 @@ private fun CityContent(
     stamp: (CityPlace, Boolean) -> Unit,
 ) {
     var selected by remember { mutableStateOf<CityPlace?>(null) }
+    val photo = cover?.let { rememberCityPhotoSource(it) }
+    val showCover = photo?.current != null || (cover == null && coverLoading)
     LazyColumn(
         Modifier.fillMaxSize().testTag("city_page"),
         contentPadding = PaddingValues(
@@ -169,7 +172,7 @@ private fun CityContent(
         ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item("cover") { CityCoverImage(cover, coverLoading) }
+        if (showCover) item("cover") { CityCoverImage(photo) }
         if (pins.isNotEmpty()) {
             item("map") { CityMap(pins, went, selected) { selected = it } }
             selected?.takeIf { it in pins }?.let { pin ->
