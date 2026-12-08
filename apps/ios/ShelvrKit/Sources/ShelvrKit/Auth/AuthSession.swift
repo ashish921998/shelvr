@@ -59,6 +59,8 @@ actor AuthSession {
     self.now = now
   }
 
+  var subject: String? { tokens.flatMap { JWT.claims(of: $0.token)?.sub } }
+
   var cachedAccountID: String? {
     tokens.flatMap { JWT.claims(of: $0.token)?.sub }?.split(separator: "|", maxSplits: 1).first.map(String.init)
   }

@@ -1138,6 +1138,84 @@ describe("native push tokens on a registration", () => {
     });
   });
 
+  it("disables another account's row that points at the same native token", async () => {
+    const t = newConvexTest();
+    const first = await signInA(t);
+    const second = await signInB(t);
+    await first.mutation(api.notifications.registerDevice, {
+      token: "ExponentPushToken[old]",
+      platform: "ios",
+      nativeToken: "apns-shared",
+      nativeKind: "apns",
+    });
+    await second.mutation(api.notifications.registerDevice, {
+      token: "ExponentPushToken[new]",
+      platform: "ios",
+      nativeToken: "apns-shared",
+      nativeKind: "apns",
+    });
+    const rows = await t.run((ctx) =>
+      ctx.db.query("notificationDevices").collect(),
+    );
+    expect(
+      rows.map(({ userId, token, enabled }) => ({ userId, token, enabled })),
+    ).toEqual([
+      { userId: userA, token: "ExponentPushToken[old]", enabled: false },
+      { userId: userB, token: "ExponentPushToken[new]", enabled: true },
+    ]);
+  });
+
+  it("disables the caller's own older row for the same native token", async () => {
+    const t = await signInA();
+    await t.mutation(api.notifications.registerDevice, {
+      token: "ExponentPushToken[before-reinstall]",
+      platform: "android",
+      nativeToken: "fcm-shared",
+      nativeKind: "fcm",
+    });
+    await t.mutation(api.notifications.registerDevice, {
+      token: "ExponentPushToken[after-reinstall]",
+      platform: "android",
+      nativeToken: "fcm-shared",
+      nativeKind: "fcm",
+    });
+    await t.mutation(api.notifications.registerDevice, {
+      token: "ExponentPushToken[after-reinstall]",
+      platform: "android",
+      nativeToken: "fcm-shared",
+      nativeKind: "fcm",
+    });
+    const rows = await t.run((ctx) =>
+      ctx.db.query("notificationDevices").collect(),
+    );
+    expect(rows.map(({ token, enabled }) => ({ token, enabled }))).toEqual([
+      { token: "ExponentPushToken[before-reinstall]", enabled: false },
+      { token: "ExponentPushToken[after-reinstall]", enabled: true },
+    ]);
+  });
+
+  it("leaves rows with other native tokens alone", async () => {
+    const t = newConvexTest();
+    const first = await signInA(t);
+    const second = await signInB(t);
+    await first.mutation(api.notifications.registerDevice, {
+      token: "ExponentPushToken[a]",
+      platform: "ios",
+      nativeToken: "apns-a",
+      nativeKind: "apns",
+    });
+    await second.mutation(api.notifications.registerDevice, {
+      token: "ExponentPushToken[b]",
+      platform: "ios",
+      nativeToken: "apns-b",
+      nativeKind: "apns",
+    });
+    const rows = await t.run((ctx) =>
+      ctx.db.query("notificationDevices").collect(),
+    );
+    expect(rows.every((row) => row.enabled)).toBe(true);
+  });
+
   it("clears the native token when an old build registers without it", async () => {
     const t = await signInA();
     await t.mutation(api.notifications.registerDevice, {

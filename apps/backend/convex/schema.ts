@@ -347,7 +347,8 @@ export default defineSchema({
   })
     .index("by_user", ["userId"])
     .index("by_user_and_enabled", ["userId", "enabled"])
-    .index("by_token", ["token"]),
+    .index("by_token", ["token"])
+    .index("by_nativeToken", ["nativeToken"]),
 
   pushProviderTokens: defineTable({
     provider: v.union(v.literal("apns"), v.literal("fcm")),
