@@ -47,6 +47,8 @@ class PushRegistrarTest {
         assertEquals("notifications:registerDevice", register.path)
         assertEquals(alice, register.bearer)
         assertEquals("ExponentPushToken[fcm-1]", register.arg("token"))
+        assertEquals("fcm-1", register.arg("nativeToken"))
+        assertEquals("fcm", register.arg("nativeKind"))
         assertEquals("android", register.arg("platform"))
         assertEquals("install-secret", register.arg("installSecret"))
         assertEquals(registrationOf(alice), register.arg("registrationId"))
@@ -379,7 +381,9 @@ class PushRegistrarTest {
         registrar.receive("fcm-2")
         device.tokenGate!!.complete(Unit)
         assertEquals(PushRegistrar.Outcome.REGISTERED, registering.await())
-        assertEquals("ExponentPushToken[fcm-2]", http.convexCalls.single { it.path == "notifications:registerDevice" }.arg("token"))
+        val register = http.convexCalls.single { it.path == "notifications:registerDevice" }
+        assertEquals("ExponentPushToken[fcm-2]", register.arg("token"))
+        assertEquals("fcm-2", register.arg("nativeToken"))
         assertTrue(registrar.permitsPresentation("fcm-2", alice, sentTo(alice)))
         assertFalse(registrar.permitsPresentation("fcm-1", alice, sentTo(alice)))
     }

@@ -101,14 +101,16 @@ class PushTokenStoreTest {
         try {
             PushRetry.run(current = { true }, sleep = { fail("Permanent ownership refusals must not retry") }) {
                 store.registerFresh("original", "fcm", generation()) {
-                    transport.registerDevice(it, installation, "en", "UTC", "new-account")
+                    transport.registerDevice(it, "fcm", installation, "en", "UTC", "new-account")
                 }
             }
             fail("The refusal must surface")
         } catch (_: PushOwnedByAnotherAccount) {
         }
         assertTrue(store.read().all { it.nativeDigest == null })
-        assertEquals(1, http.convexCalls.size)
+        val register = http.convexCalls.single()
+        assertEquals("fcm", register.arg("nativeToken"))
+        assertEquals("fcm", register.arg("nativeKind"))
     }
 
     @Test
