@@ -13,6 +13,17 @@ struct FirstRunPicture: View {
   }
 }
 
+struct BrandLockup: View {
+  let palette: HomeChromePalette
+
+  var body: some View {
+    HStack(spacing: 8) {
+      FirstRunPicture(name: "first-run-icon", ext: "png").frame(width: 30, height: 30).clipShape(.rect(cornerRadius: 7))
+      Text("shelvr").brandFont(38, relativeTo: .largeTitle)
+    }.foregroundStyle(palette.foreground).accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+  }
+}
+
 struct LisbonSignInHero: View {
   let palette: HomeChromePalette
   @Environment(\.copy) private var copy
@@ -49,6 +60,7 @@ struct LisbonSignInHero: View {
       .frame(width: min(236, bounds.size.width * 0.82), height: bounds.size.height + 40, alignment: .top)
       .background(palette.background, in: .rect(cornerRadius: 46))
       .overlay { RoundedRectangle(cornerRadius: 46).strokeBorder(bezel, lineWidth: 9) }
+      .overlay { RoundedRectangle(cornerRadius: 46).strokeBorder(palette.border, lineWidth: scheme == .dark ? 1 : 0) }
       .frame(maxWidth: .infinity)
     }
     .clipped()
@@ -110,10 +122,7 @@ struct OnboardingOpener: View {
 
   var body: some View {
     VStack(spacing: 6) {
-      HStack(spacing: 8) {
-        FirstRunPicture(name: "first-run-icon", ext: "png").frame(width: 30, height: 30).clipShape(.rect(cornerRadius: 7))
-        Text("shelvr").brandFont(38, relativeTo: .largeTitle)
-      }.foregroundStyle(palette.foreground).accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+      BrandLockup(palette: palette)
       Text(copy("opener.tagline")).font(.subheadline)
         .foregroundStyle(palette.muted).multilineTextAlignment(.center).frame(maxWidth: .infinity)
       GeometryReader { bounds in
