@@ -319,6 +319,7 @@ private fun FeedbackScreen(openUrl: (String) -> Unit) {
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
+                Analytics.failure("feedback_submit_failed")
                 if (pro.isCurrent(owner)) failed = true
             } finally {
                 sending = false

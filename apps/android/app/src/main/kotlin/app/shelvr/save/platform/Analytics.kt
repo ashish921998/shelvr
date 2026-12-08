@@ -117,6 +117,11 @@ object Analytics {
         PostHog.capture(event, distinctId = unidentifiedOfflineId, properties = properties)
     }
 
+    fun failure(event: String) {
+        if (!enabled) return
+        PostHog.captureException(Throwable(event), mapOf("error_event" to event, "\$exception_fingerprint" to event, "\$issue_name" to event))
+    }
+
     private fun reconcile() {
         val pending = notificationOpens.reconcile(account)
         if (foreground) emit(lifecycle.foregrounded(previousBuild(), ::expoAnalyticsExists))

@@ -13,6 +13,7 @@ import androidx.lifecycle.withStarted
 import app.shelvr.kit.Backend
 import app.shelvr.save.ShelvrApplication
 import app.shelvr.save.onboarding.OnboardingStore
+import app.shelvr.save.platform.Analytics
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.combine
@@ -27,6 +28,9 @@ object NotificationPermission {
     fun granted(context: Context): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+
+    fun captureResult(granted: Boolean) =
+        Analytics.capture("notification_permission_result", mapOf("outcome" to if (granted) "granted" else "denied"))
 
     fun enabled(context: Context): Boolean = NotificationManagerCompat.from(context).areNotificationsEnabled()
 
@@ -47,6 +51,7 @@ object NotificationPermission {
     fun askWhenSignedIn(activity: ComponentActivity) {
         val app = activity.application as ShelvrApplication
         val request = activity.registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            captureResult(granted)
             if (granted) app.push.retryEnrollment() else app.push.refresh()
         }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || !app.push.configured) return

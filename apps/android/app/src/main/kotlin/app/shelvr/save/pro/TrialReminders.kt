@@ -40,6 +40,7 @@ import app.shelvr.kit.pro.TrialNotification
 import app.shelvr.save.R
 import app.shelvr.save.ShelvrApplication
 import app.shelvr.save.platform.copy
+import app.shelvr.save.push.NotificationPermission
 import app.shelvr.save.push.PushNotifications
 import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
@@ -251,6 +252,7 @@ fun TrialReminderObserver(pro: ProViewModel, home: Boolean) {
     var refreshes by remember { mutableStateOf(0) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         Pro.capture("trial_reminder_permission", mapOf("granted" to granted))
+        NotificationPermission.captureResult(granted)
         (context.applicationContext as ShelvrApplication).push.let { if (granted) it.retryEnrollment() else it.refresh() }
         refreshes += 1
     }

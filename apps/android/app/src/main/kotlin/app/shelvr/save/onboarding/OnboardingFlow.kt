@@ -209,6 +209,7 @@ private fun OnboardingForm(
 
     val notificationRequest = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         Analytics.capture("onboarding_notifications", mapOf("action" to "allow", "granted" to granted))
+        NotificationPermission.captureResult(granted)
         if (granted) app.push.retryEnrollment() else app.push.refresh()
         scope.launch { checkAccess(skipped = false) }
     }
