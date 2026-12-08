@@ -1,5 +1,4 @@
 import ConvexMobile
-import Charts
 import MapKit
 import ShelvrKit
 import SwiftUI
@@ -104,6 +103,8 @@ struct OnboardingForm: View {
   @State private var width: CGFloat = 0
   @State private var viewport: CGFloat = 0
   @Environment(\.colorScheme) private var scheme
+  @State private var celebrate = false
+  @State private var savedCountAdvance: Task<Void, Never>?
 
   init(account: String?, onSignIn: ((WelcomeHandoff.Purpose) -> Void)?, onFinished: @escaping () -> Void = {}) {
     self.account = account
@@ -140,6 +141,7 @@ struct OnboardingForm: View {
               content
               if let errorKey { Text(copy(errorKey)).foregroundStyle(.red) }
             }.frame(maxWidth: .infinity, alignment: .leading).padding(24)
+              .onChange(of: progress.step) { savedCountAdvance?.cancel() }
           }
           .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
             if progress.step != .ahaShare { viewport = height }
@@ -148,6 +150,9 @@ struct OnboardingForm: View {
       }
       .background(palette.background.ignoresSafeArea())
       .foregroundStyle(palette.foreground)
+      .overlay {
+        if celebrate { OnboardingConfetti(colors: [Color("AccentColor"), palette.primaryText, palette.foreground, Color("AccentColor").opacity(0.5)]) }
+      }
       .safeAreaInset(edge: .bottom) {
         if progress.step != .ahaShare {
           VStack(spacing: 0) {
@@ -195,6 +200,7 @@ struct OnboardingForm: View {
       .disabled(busy)
       .onChange(of: progress.step, initial: true) { _, step in
         cityQuery = ""
+        celebrate = false
         entered = Date()
         if progress.viewed?.contains(step) != true {
           progress.viewed = (progress.viewed ?? []).union([step]); persist()
@@ -224,7 +230,7 @@ struct OnboardingForm: View {
         PracticeShareGuide {
           practiceShare = false
           proceed(skip: false)
-        }
+        }.paletteSheet()
       }
       .sheet(isPresented: $paywall, onDismiss: {
         if purchased || free || unavailable { finish() }
@@ -247,6 +253,11 @@ struct OnboardingForm: View {
       ForEach(["Few", "TenToFifty", "FiftyToTwoHundred", "Hundreds", "LostCount"], id: \.self) { count in
         choice(copy("onboardingQ.saved\(count)"), emoji: ["Few": "🌱", "TenToFifty": "📌", "FiftyToTwoHundred": "🗂️", "Hundreds": "🏔️", "LostCount": "🌀"][count], selected: progress.savedCount == count) {
           progress.savedCount = count; persist()
+          savedCountAdvance?.cancel()
+          savedCountAdvance = Task {
+            try? await Task.sleep(for: .milliseconds(250))
+            if !Task.isCancelled, progress.step == .savedCount { proceed(skip: false) }
+          }
         }
       }
     case .goal:
@@ -292,15 +303,14 @@ struct OnboardingForm: View {
       }
     case .chart:
       title("onboardingChart.title")
-      Chart {
-        ForEach(Array([0, 2, 3, 5, 9, 15, 22].enumerated()), id: \.offset) { day, value in
-          AreaMark(x: .value("Day", day), y: .value("Places", value)).interpolationMethod(.monotone)
-            .foregroundStyle(.linearGradient(colors: [.accentColor, .clear], startPoint: .top, endPoint: .bottom))
-        }
-      }.chartXAxis(.hidden).chartYAxis(.hidden).frame(height: 180).accessibilityHidden(true)
-      Label(copy("onboardingChart.lost"), systemImage: "bookmark")
-      Label(copy(progress.goals.contains("date") ? "onboardingChart.goalDate" :
-        progress.goals.contains("travel") ? "onboardingChart.goalTrip" : "onboardingChart.goalWeekend"), systemImage: "calendar")
+      let trip = !progress.goals.contains("date") && progress.goals.contains("travel")
+      OnboardingRisingChart(
+        lost: copy("onboardingChart.lost"),
+        goal: copy(progress.goals.contains("date") ? "onboardingChart.goalDate" : trip ? "onboardingChart.goalTrip" : "onboardingChart.goalWeekend"),
+        now: copy("onboardingChart.now"),
+        when: copy(trip ? "onboardingChart.whenTrip" : "onboardingChart.whenWeekend")
+      ) { celebrate = true }
+      Text(copy("onboardingChart.body")).font(.body).foregroundStyle(palette.muted).padding(.top, 12)
     case .cityEcho:
       if let reel {
         Text(copy(progress.city == nil ? "onboardingStatement.cityStart" : "onboardingStatement.cityPicked",
@@ -309,9 +319,9 @@ struct OnboardingForm: View {
       }
     case .ahaShare:
       title("aha.shareTitle")
-      SaveSourceIcons()
       if let reel {
-        OnboardingReelCard(poster: "library-city-" + reel.id, embed: reel.url.appending(path: "embed/"), creator: reel.creator) {
+        OnboardingReelCard(poster: "library-city-" + reel.id, embed: reel.url.appending(path: "embed/"), creator: reel.creator,
+          result: copy("aha.reelTeaser", ["city": copy(reel.cityKey)])) {
           practiceShare = true
         }
       }
