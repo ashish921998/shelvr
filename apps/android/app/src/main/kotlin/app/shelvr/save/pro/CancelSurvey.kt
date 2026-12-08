@@ -130,7 +130,7 @@ fun CancelSurveyCard(pro: ProViewModel, home: Boolean) {
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
-            Analytics.failure("cancel_survey_eligibility_check_failed")
+            if (pro.isCurrent(owner)) Analytics.failure("cancel_survey_eligibility_check_failed")
             eligibility = CancelSurveyEligibility.UNCHECKED
         }
     }
