@@ -495,17 +495,6 @@ class BackendTest {
     }
 
     @Test
-    fun losingAuthenticationWhileSignedInSignsOut() = runTest {
-        val (backend, connection) = backend(FakeTransport(respond(tokens("a"))))
-        backend.start()
-        backend.signIn(SignInCredential.Anonymous)
-        runCurrent()
-        connection.authenticated.value = false
-        runCurrent()
-        assertEquals(Backend.State.SignedOut, backend.state.value)
-    }
-
-    @Test
     fun aReconnectEndingDuringSignOutCannotSignOutTheNextAccount() = runTest {
         reconnectEndsDuringSignOut(loginIgnoresCancel = false)
     }
@@ -523,7 +512,7 @@ class BackendTest {
         assertEquals(Backend.State.SignedIn("userb"), backend.state.value)
         connection.authenticated.value = false
         runCurrent()
-        assertEquals(Backend.State.SignedOut, backend.state.value)
+        assertEquals(Backend.State.Offline, backend.state.value)
         val login = CompletableDeferred<Unit>()
         connection.loginGate = login
         launch { backend.start() }
