@@ -43,6 +43,9 @@ service-account JSON as one string. A missing or malformed value keeps that kind
 on Expo. Unsetting the variables returns every row to Expo with no app change.
 A direct send that fails with an error response also goes through Expo in the
 same pass. The rules are in the Android plan's Milestone 13.
+The SwiftUI app sends its APNs token as lowercase hex with every
+`registerDevice` call, as `apns-sandbox` when `ShelvrAPNsEnvironment` is
+`development` (Debug) and as `apns` otherwise, the same flag its Expo exchange uses.
 
 ## Fingerprint-compatible OTA
 

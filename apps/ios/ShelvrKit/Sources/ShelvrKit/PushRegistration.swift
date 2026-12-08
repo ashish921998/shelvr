@@ -66,6 +66,8 @@ public struct ExpoPushRequest: Encodable, Sendable {
     self.development = development
   }
 
+  public var nativeKind: String { development ? "apns-sandbox" : "apns" }
+
   public func exchange(session: URLSession = .shared) async throws -> String {
     struct Response: Decodable {
       struct Token: Decodable { let expoPushToken: String }

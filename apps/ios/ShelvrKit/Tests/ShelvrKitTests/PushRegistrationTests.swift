@@ -12,6 +12,9 @@ import Testing
   #expect(object["deviceId"] as? String == "abc")
   #expect(object["development"] as? Bool == true)
   #expect(object["projectId"] as? String == "c6c97aa7-6676-47a1-8ffc-9a1339c2bc19")
+  #expect(object["nativeKind"] == nil)
+  #expect(request.nativeKind == "apns-sandbox")
+  #expect(ExpoPushRequest(bundleID: "app.shelvr.save", apns: Data([1]), installation: "ABC", development: false).nativeKind == "apns")
 }
 
 @MainActor @Test func retirementOnlyRemovesTheOldGenerationWhenTwoAccountsReuseAToken() async throws {
@@ -162,7 +165,8 @@ private final class OtherPushOwner: URLProtocol, @unchecked Sendable {
     try await PushRetry.run(while: { true }, sleep: { _ in Issue.record("Permanent ownership refusals must not retry") }) {
       try await store.registerFresh("original", native: Data([1]), for: UUID(), register: { record in
         try await transport.call("notifications:registerDevice", args: ["token": record.token,
-          "installSecret": "fixture", "registrationId": record.registrationId, "platform": "ios"], bearer: "new-account")
+          "installSecret": "fixture", "registrationId": record.registrationId, "platform": "ios",
+          "nativeToken": "01", "nativeKind": "apns"], bearer: "new-account")
       }) { _ in Issue.record("A refused token cannot be revoked as a confirmed registration") }
     }
   }
