@@ -81,19 +81,14 @@ running app, a real device or production data.
 - Each Important finding ends fixed, or answered with a reason. Unanswered blocks merge.
 - Three rounds in a row with something Important means the approach is wrong. Say so.
 
-## Owner-only changes
+## Sensitive changes
 
-Billing, sign-in, account deletion, release config and CI wait for Ashish, whatever the
-review says. Put that in the report's first line. The exact files are `OWNER_PATTERNS` in
-`tools/verify-pr-evidence.mjs`.
+Billing, sign-in, account deletion, release config and CI changes get named in the report's
+first line, so Ashish knows which PRs to read before he merges them. No check holds these PRs,
+and nobody posts an `/approve` comment for them.
 
-The `verification evidence` check fails these PRs until Ashish comments
-`/approve <commit>`, naming the commit he read. It counts only for that commit, so a later
-push needs a new `/approve`. The comment re-runs the check. Bot PRs are held too. An agent
-never posts it.
-
-Removing or narrowing a field in `convex/schema.ts` is owner-only too, but no check can
-see it. Flag it in the report.
+Removing or narrowing a field in `convex/schema.ts` is sensitive too, but no check can see
+it. Flag it in the report.
 
 ## When a review misses something
 

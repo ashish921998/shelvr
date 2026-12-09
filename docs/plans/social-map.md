@@ -353,8 +353,8 @@ instead would change a public return.
 
 `users.ts` gains a `placeSavers` `by_user` batch in `deleteUserOwnedDataBatch`, before items are
 deleted. Its row in `accountDeletion.test.ts` follows the `.agents/skills/account-deletion` skill.
-`placeSaveCounts` holds no user key; the next rollup lowers the count. `users.ts` is an owner path
-(`OWNER_PATTERNS`), so the pull request needs the owner's `/approve <commit>`.
+`placeSaveCounts` holds no user key; the next rollup lowers the count. `users.ts` is account
+deletion, so the review names it in its first line.
 
 ### AI permission
 
@@ -630,8 +630,7 @@ step 2's editorial and creator layer is the better investment.
 ### Size
 
 About 2 to 3 weeks: backend 1 week, client 1 to 1.5 weeks (profile, follow, block, report and
-moderation flows, copy in nine catalogs), plus App Review time and an owner `/approve` for the
-`users.ts` drain.
+moderation flows, copy in nine catalogs), plus App Review time.
 
 ## Open questions
 
