@@ -1,6 +1,8 @@
 package app.shelvr.save
 
 import android.app.Application
+import android.net.ConnectivityManager
+import android.net.Network
 import android.os.StrictMode
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
@@ -63,6 +65,13 @@ class ShelvrApplication : Application() {
                 }
             }
         }
+        getSystemService(ConnectivityManager::class.java)?.registerDefaultNetworkCallback(
+            object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) {
+                    scope.launch { if (backend.state.value == Backend.State.Offline) backend.start() }
+                }
+            },
+        )
         ProcessLifecycleOwner.get().lifecycle.addObserver(
             object : DefaultLifecycleObserver {
                 override fun onStart(owner: LifecycleOwner) {

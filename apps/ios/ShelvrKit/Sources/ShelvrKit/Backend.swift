@@ -191,7 +191,7 @@ public final class Backend {
 
   public func signOut() async throws {
     await deletion.wait()
-    guard status == .signedIn, !signingOut else { return }
+    guard status == .signedIn || status == .offline, !signingOut else { return }
     signingOut = true
     let siri = SiriCredential.current()
     let authorization = KeychainTokenVault().read()?.token
