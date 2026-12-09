@@ -191,7 +191,7 @@ public final class Backend {
 
   public func signOut() async throws {
     await deletion.wait()
-    guard status == .signedIn, !signingOut else { return }
+    guard status == .signedIn || status == .offline, !signingOut else { return }
     signingOut = true
     let siri = SiriCredential.current()
     let authorization = KeychainTokenVault().read()?.token
@@ -268,7 +268,10 @@ public final class Backend {
   }
 
   private func connect() async {
-    switch await client.login() {
+    let generation = sessionGeneration
+    let result = await client.login()
+    guard sessionGeneration == generation, !signingOut else { return }
+    switch result {
     case let .success(token):
       connectedUserID = AuthTokens.ownerID(for: token)
       if let account = connectedUserID, let subject = JWT.claims(of: token)?.sub {
@@ -276,8 +279,10 @@ public final class Backend {
       }
       status = .signedIn
     case .failure:
+      let isSignedIn = await session.isSignedIn
+      guard sessionGeneration == generation, !signingOut else { return }
       connectedUserID = nil
-      status = await session.isSignedIn ? .offline : .signedOut
+      status = isSignedIn ? .offline : .signedOut
     }
   }
 }

@@ -10,6 +10,7 @@ struct OnboardingGate: View {
   @Environment(\.copy) private var copy
   @State private var account: String?
   @State private var failed = false
+  @State private var unreachable = false
   @State private var attempt = 0
 
   var body: some View {
@@ -18,10 +19,17 @@ struct OnboardingGate: View {
         OnboardingAccount(account: account, pendingLink: $pendingLink).id(account)
       } else if failed {
         Button(copy("common.retry")) { attempt += 1 }
+      } else if unreachable {
+        OfflineView { attempt += 1 }
       } else { ProgressView() }
     }
     .task(id: attempt) {
+      try? await Task.sleep(for: .seconds(8))
+      if !Task.isCancelled, account == nil, !failed { unreachable = true }
+    }
+    .task(id: attempt) {
       failed = false
+      unreachable = false
       do {
         for try await user in backend.query("users:getCurrentUser", as: AccountView.CurrentUser?.self) {
           try Task.checkCancellation()
@@ -29,6 +37,7 @@ struct OnboardingGate: View {
             account = id
           } else { account = nil }
           failed = account == nil
+          unreachable = false
         }
       } catch { if !Task.isCancelled { failed = true } }
     }
