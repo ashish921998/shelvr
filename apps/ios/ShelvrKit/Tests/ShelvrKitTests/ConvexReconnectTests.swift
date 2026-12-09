@@ -98,3 +98,47 @@ struct ConvexReconnectTests {
     #expect(try await ffi.reconnect() == tokens("b").token)
   }
 }
+
+final class StalledFFI: UniFFI.MobileConvexClientProtocol, @unchecked Sendable {
+  let connection = Gate()
+
+  func action(name: String, args: [String: String]) async throws -> String { "null" }
+  func mutation(name: String, args: [String: String]) async throws -> String { "null" }
+  func query(name: String, args: [String: String]) async throws -> String { "null" }
+  func setAuth(token: String?) async throws {}
+  func subscribe(name: String, args: [String: String], subscriber: any UniFFI.QuerySubscriber)
+    async throws -> UniFFI.SubscriptionHandle
+  { fatalError("not used") }
+
+  func setAuthCallback(provider: (any AuthTokenProvider)?) async throws {
+    guard let provider else { return }
+    await connection.wait()
+    _ = try await provider.fetchToken(forceRefresh: false)
+  }
+}
+
+@MainActor @Test func aLaunchWithNoConnectionShowsOfflineThenSignsInOnceItConnects() async throws {
+  let session = AuthSession(transport: FakeTransport([.fail]), vault: MemoryVault(tokens("old")))
+  let ffi = StalledFFI()
+  let client = ConvexClientWithAuth(ffiClient: ffi, authProvider: SessionAuthProvider(session: session))
+  let environment = try AppEnvironment(variant: .development, convexURL: URL(string: "http://127.0.0.1:1")!)
+  let backend = Backend(environment: environment, session: session, client: client, connectPatience: .milliseconds(20))
+  let starting = Task { await backend.start() }
+  for _ in 0..<500 where backend.status != .offline { try await Task.sleep(for: .milliseconds(10)) }
+  #expect(backend.status == .offline)
+  ffi.connection.open()
+  await starting.value
+  #expect(backend.status == .signedIn)
+}
+
+@MainActor @Test func aQuickConnectionNeverShowsOffline() async throws {
+  let session = AuthSession(transport: FakeTransport([.fail]), vault: MemoryVault(tokens("old")))
+  let ffi = StalledFFI()
+  ffi.connection.open()
+  let client = ConvexClientWithAuth(ffiClient: ffi, authProvider: SessionAuthProvider(session: session))
+  let environment = try AppEnvironment(variant: .development, convexURL: URL(string: "http://127.0.0.1:1")!)
+  let backend = Backend(environment: environment, session: session, client: client, connectPatience: .milliseconds(20))
+  await backend.start()
+  try await Task.sleep(for: .milliseconds(60))
+  #expect(backend.status == .signedIn)
+}

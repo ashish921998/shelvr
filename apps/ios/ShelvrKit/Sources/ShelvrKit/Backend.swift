@@ -31,6 +31,7 @@ public final class Backend {
   private var signingOut = false
   private var connectedUserID: String?
   @ObservationIgnored private var signingIn = false
+  @ObservationIgnored private let connectPatience: Duration
 
   public var userID: String? { status == .signedIn && !signingOut && !deletion.isRunning ? connectedUserID : nil }
 
@@ -42,13 +43,15 @@ public final class Backend {
     self.init(environment: environment, session: session)
   }
 
-  init(environment: AppEnvironment, session: AuthSession) {
+  init(environment: AppEnvironment, session: AuthSession, client: ConvexClientWithAuth<String>? = nil,
+    connectPatience: Duration = .seconds(8)) {
     self.environment = environment
     self.session = session
-    self.client = ConvexClientWithAuth(
+    self.connectPatience = connectPatience
+    self.client = client ?? ConvexClientWithAuth(
       deploymentUrl: environment.convexURL.absoluteString,
       authProvider: SessionAuthProvider(session: session))
-    authWatch = client.authState
+    authWatch = self.client.authState
       .receive(on: DispatchQueue.main)
       .sink { [weak self] state in
         MainActor.assumeIsolated {
@@ -268,7 +271,14 @@ public final class Backend {
   }
 
   private func connect() async {
-    switch await client.login() {
+    let patience = Task {
+      try? await Task.sleep(for: connectPatience)
+      guard !Task.isCancelled, status == .starting else { return }
+      status = .offline
+    }
+    let result = await client.login()
+    patience.cancel()
+    switch result {
     case let .success(token):
       connectedUserID = AuthTokens.ownerID(for: token)
       if let account = connectedUserID, let subject = JWT.claims(of: token)?.sub {
