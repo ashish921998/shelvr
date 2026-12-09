@@ -20,10 +20,7 @@ struct OnboardingGate: View {
       } else if failed {
         Button(copy("common.retry")) { attempt += 1 }
       } else if unreachable {
-        OfflineView {
-          unreachable = false
-          attempt += 1
-        }
+        OfflineView { attempt += 1 }
       } else { ProgressView() }
     }
     .task(id: attempt) {
@@ -32,6 +29,7 @@ struct OnboardingGate: View {
     }
     .task(id: attempt) {
       failed = false
+      unreachable = false
       do {
         for try await user in backend.query("users:getCurrentUser", as: AccountView.CurrentUser?.self) {
           try Task.checkCancellation()
