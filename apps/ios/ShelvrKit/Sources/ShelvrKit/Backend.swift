@@ -31,8 +31,6 @@ public final class Backend {
   private var signingOut = false
   private var connectedUserID: String?
   @ObservationIgnored private var signingIn = false
-  @ObservationIgnored private let connectPatience: Duration
-  @ObservationIgnored private var pendingConnect: UUID?
 
   public var userID: String? { status == .signedIn && !signingOut && !deletion.isRunning ? connectedUserID : nil }
 
@@ -44,15 +42,13 @@ public final class Backend {
     self.init(environment: environment, session: session)
   }
 
-  init(environment: AppEnvironment, session: AuthSession, client: ConvexClientWithAuth<String>? = nil,
-    connectPatience: Duration = .seconds(8)) {
+  init(environment: AppEnvironment, session: AuthSession) {
     self.environment = environment
     self.session = session
-    self.connectPatience = connectPatience
-    self.client = client ?? ConvexClientWithAuth(
+    self.client = ConvexClientWithAuth(
       deploymentUrl: environment.convexURL.absoluteString,
       authProvider: SessionAuthProvider(session: session))
-    authWatch = self.client.authState
+    authWatch = client.authState
       .receive(on: DispatchQueue.main)
       .sink { [weak self] state in
         MainActor.assumeIsolated {
@@ -234,12 +230,7 @@ public final class Backend {
   }
 
   private func disconnect() async {
-    if pendingConnect == nil {
-      await client.logout()
-    } else {
-      pendingConnect = nil
-      Task { await client.logout() }
-    }
+    await client.logout()
     connectedUserID = nil
     status = .signedOut
     signingOut = false
@@ -277,18 +268,7 @@ public final class Backend {
   }
 
   private func connect() async {
-    let attempt = UUID()
-    pendingConnect = attempt
-    let patience = Task {
-      try? await Task.sleep(for: connectPatience)
-      guard !Task.isCancelled, status == .starting else { return }
-      status = .offline
-    }
-    let result = await client.login()
-    patience.cancel()
-    guard pendingConnect == attempt else { return }
-    pendingConnect = nil
-    switch result {
+    switch await client.login() {
     case let .success(token):
       connectedUserID = AuthTokens.ownerID(for: token)
       if let account = connectedUserID, let subject = JWT.claims(of: token)?.sub {
