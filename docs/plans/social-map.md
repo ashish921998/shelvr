@@ -186,7 +186,7 @@ no pins at all, which should fall toward zero in filled cities.
 ### Size
 
 Backend about 1.5 days (table, two import actions, query, tests). Client about 3 days. Filling: about
-an hour per city. No owner-path files.
+an hour per city.
 
 ### Open question for step 0
 
@@ -375,7 +375,7 @@ The decision on step 2 rests on the empty-map measure under "Measure first", not
   and rollup crons, the drain batch, and tests (one per trigger, plus the drain).
 - Client: about 1 day for the snippet, the city page row, copy in nine catalogs, and analytics
   properties.
-- Also: owner approval for `users.ts`, and a privacy policy update before release.
+- Also: a privacy policy update before release.
 
 ## Step 2: curated reel-sourced places
 
@@ -529,7 +529,6 @@ show that people care who a place comes from, which is the premise of follows.
   ingest action, the status mutation and the map query.
 - Client: about 3 days for the map layer, the card, the chip, empty-state rules, copy and analytics.
 - Curation: 2 to 5 days of the owner's time for 15 cities, after the terms check.
-- No owner-path files.
 
 ## Step 3: profiles and follows, later
 
@@ -591,7 +590,7 @@ reports: defineTable({
 }).index("by_status", ["status"]),
 ```
 
-The names are kept separate from `users` so that the `users.ts` owner file changes only for the drain.
+The names are kept separate from `users` so that `users.ts`, the account deletion drain, changes only for the drain.
 
 ### Public functions (all new)
 
