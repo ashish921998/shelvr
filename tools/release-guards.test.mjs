@@ -1,11 +1,10 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import verifyCi from "./verify-ci.cjs";
-import { verifyIosSubmitCredentials } from "./ios-submit-credentials.mjs";
 
 const validEnv = {
   EXPO_PUBLIC_CONVEX_URL: "https://amiable-setter-120.convex.cloud",
@@ -57,75 +56,6 @@ test("rejects Secret-visibility fingerprint inputs omitted by env:pull", () => {
     assert.equal(result.status, 1);
     assert.match(result.stderr, new RegExp(name));
   }
-});
-
-const iosCredential = {
-  appleAppIdentifier: { bundleIdentifier: "app.fixture" },
-  appleTeam: { appleTeamIdentifier: "fixture-team" },
-  appStoreConnectApiKeyForSubmissions: { id: "fixture-id" },
-};
-
-async function checkIosCredentials(credentials, options = {}) {
-  return verifyIosSubmitCredentials({
-    token: "fixture-token",
-    appId: "fixture-project",
-    bundleIdentifier: "app.fixture",
-    appleTeamId: "fixture-team",
-    fetchImpl: async (url, request) => {
-      assert.equal(url, "https://api.expo.dev/graphql");
-      const body = JSON.parse(request.body);
-      assert.deepEqual(body.variables, { appId: "fixture-project" });
-      assert.ok(!body.query.includes("keyP8"));
-      return {
-        ok: true,
-        json: async () => ({
-          data: { app: { byId: { iosAppCredentials: credentials } } },
-        }),
-      };
-    },
-    ...options,
-  });
-}
-
-test("accepts an EAS submission key assigned to the production app and team", async () => {
-  await checkIosCredentials([iosCredential]);
-});
-
-test("rejects missing iOS keys and keys assigned to other apps or teams", async () => {
-  for (const credentials of [
-    [],
-    undefined,
-    [{ ...iosCredential, appStoreConnectApiKeyForSubmissions: null }],
-    [
-      {
-        ...iosCredential,
-        appleAppIdentifier: { bundleIdentifier: "app.other" },
-      },
-    ],
-    [{ ...iosCredential, appleTeam: { appleTeamIdentifier: "another-team" } }],
-  ]) {
-    await assert.rejects(
-      checkIosCredentials(credentials),
-      /No iOS submission API key/,
-    );
-  }
-});
-
-test("fails closed on missing tokens and credential API failures", async () => {
-  await assert.rejects(checkIosCredentials([], { token: "" }), /EXPO_TOKEN/);
-  await assert.rejects(
-    checkIosCredentials([], { fetchImpl: async () => ({ ok: false }) }),
-    /Unable to verify/,
-  );
-  await assert.rejects(
-    checkIosCredentials([], {
-      fetchImpl: async () => ({
-        ok: true,
-        json: async () => ({ errors: [{ message: "fixture" }] }),
-      }),
-    }),
-    /EAS rejected/,
-  );
 });
 
 for (const name of Object.keys(validEnv)) {
@@ -260,4 +190,31 @@ test("refuses a deploy when main advances while it is queued", async () => {
   const failures = await checkTip("newer-sha");
   assert.equal(failures.length, 1);
   assert.match(failures[0], /newer-sha/);
+});
+
+test("the Expo release workflow never builds, verifies or updates iOS", () => {
+  const workflow = readFileSync(
+    new URL("../.github/workflows/release.yml", import.meta.url),
+    "utf8",
+  );
+  const code = workflow
+    .split("\n")
+    .filter((line) => !line.trimStart().startsWith("#"))
+    .join("\n");
+  const steps = code.split(/\n\s*- name:/).slice(1);
+  const releaseSteps = steps.filter((step) =>
+    /eas build|eas update|verify-ota-compatibility\.mjs/.test(step),
+  );
+  assert.equal(releaseSteps.length, 3);
+  for (const step of releaseSteps) {
+    const platforms = [...step.matchAll(/--platform\s+["']?(\w+)/g)].map(
+      ([, platform]) => platform,
+    );
+    assert.deepEqual(platforms, ["android"], step);
+  }
+  const allPlatforms = [...code.matchAll(/--platform\s+["']?(\w+)/g)].map(
+    ([, platform]) => platform,
+  );
+  assert.ok(allPlatforms.every((platform) => platform === "android"));
+  assert.doesNotMatch(code, /^\s+platform:/m);
 });

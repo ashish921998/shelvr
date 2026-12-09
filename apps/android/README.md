@@ -378,7 +378,7 @@ Every workflow in the group sets `queue: max`, so a run that joins it waits its 
 cancels a Deploy still waiting there. The commit, input and secret checks run first in their own
 job, outside the group, so a run that fails them never holds it. A release that fails does not
 hold back the backend: the tip's own Deploy still runs. If that Deploy fails, dispatch Deploy from
-`main` in the Actions tab, which deploys the current tip. Once this build replaces Expo on Android, run `release.yml` with `platform: ios` only.
+`main` in the Actions tab, which deploys the current tip. `release.yml` now builds and updates only the Expo Android app; once this build replaces Expo on Android, retire it.
 
 Its inputs: the version name testers see, whether the release goes out as a draft you roll out in
 Play Console (the default) or at once, and whether to replace the store listing text as well.
