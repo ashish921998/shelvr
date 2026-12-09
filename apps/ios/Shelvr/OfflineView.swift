@@ -41,3 +41,27 @@ struct OfflineView: View {
     .padding(24)
   }
 }
+
+struct StartingView: View {
+  @Environment(\.copy) private var copy
+  @Environment(\.palette) private var palette
+  @State private var slow = false
+
+  var body: some View {
+    VStack(spacing: 16) {
+      if slow {
+        Image(systemName: "wifi.slash")
+          .font(.system(size: 40))
+          .foregroundStyle(palette.muted)
+        Text(copy("errors.connection"))
+          .multilineTextAlignment(.center)
+      }
+      ProgressView()
+    }
+    .padding(24)
+    .task {
+      try? await Task.sleep(for: .seconds(8))
+      if !Task.isCancelled { slow = true }
+    }
+  }
+}

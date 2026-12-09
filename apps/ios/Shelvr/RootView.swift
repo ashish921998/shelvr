@@ -15,7 +15,7 @@ struct RootView: View {
   var body: some View {
     Group {
       switch backend.status {
-      case .starting: ProgressView()
+      case .starting: StartingView()
       case .signedOut, .signedIn: InviteEntryView(entry: invites, pendingLink: $pendingLink)
       case .offline: OfflineView()
       }
