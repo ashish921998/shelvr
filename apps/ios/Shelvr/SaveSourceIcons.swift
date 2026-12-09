@@ -1,27 +1,28 @@
 import SwiftUI
 
 struct SaveSourceIcons: View {
-  private static let names = ["notes", "substack", "camera", "instagram", "google-maps", "messages", "tiktok", "safari"]
-  private static let spacing: CGFloat = 8
+  @Environment(\.accessibilityReduceMotion) private var reduced
+  private static let tiles: [(name: String, x: CGFloat, y: CGFloat, tilt: Double)] = [
+    ("tiktok", 1, 0, 10), ("instagram", 0, 0.3, -9), ("google-maps", 1, 0.68, 7), ("safari", 0, 0.84, -6),
+  ]
+  private static let side: CGFloat = 52
 
   var body: some View {
-    let gaps = CGFloat(Self.names.count - 1)
-    let middle = gaps / 2
     GeometryReader { box in
-      let tile = min(48, max(0, (box.size.width - Self.spacing * gaps) / CGFloat(Self.names.count)))
-      HStack(spacing: Self.spacing) {
-        ForEach(Array(Self.names.enumerated()), id: \.offset) { index, name in
-          let step = CGFloat(index) - middle
-          FirstRunPicture(name: "source-" + name, ext: "png")
-            .frame(width: tile, height: tile)
-            .clipShape(.rect(cornerRadius: tile * 0.23, style: .continuous))
-            .shadow(color: .black.opacity(0.14), radius: 5, y: 3)
-            .rotationEffect(.degrees(step * 6))
-            .offset(y: step * step * 2.5)
+      TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduced)) { context in
+        let time = reduced ? 0 : context.date.timeIntervalSinceReferenceDate
+        ForEach(Array(Self.tiles.enumerated()), id: \.offset) { index, tile in
+          FirstRunPicture(name: "source-" + tile.name, ext: "png")
+            .frame(width: Self.side, height: Self.side)
+            .clipShape(.rect(cornerRadius: Self.side * 0.23, style: .continuous))
+            .shadow(color: .black.opacity(0.18), radius: 8, y: 5)
+            .rotationEffect(.degrees(tile.tilt))
+            .position(x: tile.x * box.size.width + (tile.x == 0 ? 4 : -4),
+              y: tile.y * box.size.height + (tile.y == 0 ? 2 : 0) + 4 * sin(time * 1.6 + Double(index) * 1.7))
         }
-      }.fixedSize().frame(width: box.size.width).padding(.top, 6)
+      }
     }
-    .frame(height: 60 + middle * middle * 2.5 + 8)
+    .allowsHitTesting(false)
     .accessibilityHidden(true)
   }
 }

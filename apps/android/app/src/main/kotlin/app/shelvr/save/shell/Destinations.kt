@@ -34,6 +34,9 @@ import app.shelvr.save.library.LibraryListScreen
 import app.shelvr.save.library.LibraryRoute
 import app.shelvr.save.library.PlaceEditorScreen
 import app.shelvr.save.library.activityLibrary
+import app.shelvr.save.pro.PersonalAccess
+import app.shelvr.save.saving.AddSpotsScreen
+import app.shelvr.save.saving.HowToShareScreen
 import app.shelvr.save.social.SocialDestination
 import app.shelvr.save.social.SocialRoute
 
@@ -45,40 +48,46 @@ fun Destination(
     account: String,
     openUrl: (String) -> Unit,
     isTop: () -> Boolean,
+    leave: () -> Unit,
 ) {
     val library = LibraryRoute.from(link)
     val city = PlanLink.parse(link.route)?.let(CityRoute::from)
     val social = SocialRoute.from(link)
     when {
-        link.path.firstOrNull() == "profile" -> {
-            val page = link.path.getOrNull(1)
+        link.path.firstOrNull() == "profile" || link.path == listOf("settings") -> {
+            val page = if (link.path == listOf("settings")) "settings" else link.path.getOrNull(1)
             val title = when (page) {
                 "settings" -> R.string.profile_settings
                 "feedback" -> R.string.feedback_open
                 else -> R.string.navigation_profile
             }
-            DestinationScaffold(stringResource(title), shell::back) {
+            DestinationScaffold(stringResource(title), leave) {
                 AccountDestination(page, session, account, shell::open, openUrl)
             }
         }
-        library != null -> LibraryDestination(library, shell, openUrl, isTop)
-        city != null -> CityFlow(city, onExit = shell::back, openOther = shell::open)
-        social != null -> SocialDestination(social, shell::open, { shell.back(); shell.open(it) }, shell::back, isTop)
-        else -> PlaceholderDestination(link, shell::back)
+        link.path == listOf("add-spots") -> DestinationScaffold(stringResource(R.string.addSheet_title), leave) {
+            PersonalAccess(leave) { AddSpotsScreen(shell::open) }
+        }
+        link.path == listOf("how-to-share") -> DestinationScaffold(stringResource(R.string.addSheet_howToShare), leave) {
+            PersonalAccess(leave) { HowToShareScreen() }
+        }
+        library != null -> LibraryDestination(library, shell, openUrl, leave)
+        city != null -> CityFlow(city, onExit = leave, openOther = shell::open)
+        social != null -> SocialDestination(social, shell::open, { leave(); shell.open(it) }, leave, isTop)
+        else -> PlaceholderDestination(link, leave)
     }
 }
 
 @Composable
-private fun LibraryDestination(route: LibraryRoute, shell: ShellViewModel, openUrl: (String) -> Unit, isTop: () -> Boolean) {
+private fun LibraryDestination(route: LibraryRoute, shell: ShellViewModel, openUrl: (String) -> Unit, leave: () -> Unit) {
     val library = activityLibrary()
     val open: (LibraryRoute) -> Unit = { shell.open(it.link) }
-    val leave: () -> Unit = { if (isTop()) shell.back() }
     when (route) {
-        LibraryRoute.Saves -> LibraryListScreen(library, review = false, open, shell::back)
-        LibraryRoute.Review -> LibraryListScreen(library, review = true, open, shell::back)
-        LibraryRoute.Cities -> LibraryCitiesScreen(library, shell::back) { shell.open("/city/${Uri.encode(it)}") }
-        is LibraryRoute.Item -> LibraryItemScreen(route.id, library.repository, open, shell::back, leave, openUrl)
-        is LibraryRoute.EditPlaces -> PlaceEditorScreen(route.id, library.repository, shell::back, leave)
+        LibraryRoute.Saves -> LibraryListScreen(library, review = false, open, leave)
+        LibraryRoute.Review -> LibraryListScreen(library, review = true, open, leave)
+        LibraryRoute.Cities -> LibraryCitiesScreen(library, leave) { shell.open("/city/${Uri.encode(it)}") }
+        is LibraryRoute.Item -> LibraryItemScreen(route.id, library.repository, open, leave, leave, openUrl, shell::open, route.from)
+        is LibraryRoute.EditPlaces -> PlaceEditorScreen(route.id, library.repository, leave, leave)
     }
 }
 

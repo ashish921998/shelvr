@@ -66,6 +66,8 @@ public struct ExpoPushRequest: Encodable, Sendable {
     self.development = development
   }
 
+  public var nativeKind: String { development ? "apns-sandbox" : "apns" }
+
   public func exchange(session: URLSession = .shared) async throws -> String {
     struct Response: Decodable {
       struct Token: Decodable { let expoPushToken: String }
@@ -174,6 +176,10 @@ struct PushTokenStore {
 
   static func registrationID(bearer: String, installSecret: String) throws -> UUID {
     guard let subject = JWT.claims(of: bearer)?.sub, !subject.isEmpty else { throw AuthSessionError.notSignedIn }
+    return registrationID(subject: subject, installSecret: installSecret)
+  }
+
+  static func registrationID(subject: String, installSecret: String) -> UUID {
     let mac = HMAC<SHA256>.authenticationCode(for: Data(subject.utf8), using: SymmetricKey(data: Data(installSecret.utf8)))
     var bytes = Array(mac.prefix(16))
     bytes[6] = (bytes[6] & 0x0f) | 0x80
@@ -292,6 +298,14 @@ public enum PushRegistrationError: Error, Equatable { case ownedByAnotherAccount
 struct PushTransport {
   let deployment: URL
   var session: URLSession = .shared
+
+  func registerDevice(_ record: PushRegistrationRecord, exchange: ExpoPushRequest, installSecret: String, locale: String, bearer: String) async throws {
+    try await call("notifications:registerDevice", args: [
+      "token": record.token, "installSecret": installSecret, "registrationId": record.registrationId, "platform": "ios",
+      "locale": locale, "timezone": TimeZone.current.identifier,
+      "nativeToken": exchange.deviceToken, "nativeKind": exchange.nativeKind
+    ], bearer: bearer)
+  }
 
   func call(_ path: String, args: [String: String], bearer: String? = nil) async throws {
     struct Request: Encodable { let path: String; let args: [String: String]; let format = "json" }

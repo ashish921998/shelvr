@@ -4,8 +4,10 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.shelvr.kit.Backend
+import app.shelvr.kit.library.LibraryBrowse
 import app.shelvr.kit.library.LibraryCity
 import app.shelvr.kit.library.LibraryFeed
+import app.shelvr.kit.library.LibrarySave
 import app.shelvr.kit.library.LibrarySearch
 import app.shelvr.kit.library.UnplacedWatch
 import app.shelvr.save.ShelvrApplication
@@ -32,6 +34,9 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     private val _query = MutableStateFlow("")
     private val searchAttempt = MutableStateFlow(0)
     private val _search = MutableStateFlow<LibrarySearch>(LibrarySearch.Loading)
+    private val _city = MutableStateFlow<String?>(null)
+    private val _browse = MutableStateFlow(CityBrowse())
+    private val browseAttempt = MutableStateFlow(0)
     private val _unplaced = MutableStateFlow<String?>(null)
     private val _cities = MutableStateFlow<CitiesState>(CitiesState.Loading)
     private val citiesAttempt = MutableStateFlow(0)
@@ -43,6 +48,8 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     val feed: StateFlow<LibraryFeed> = _feed.asStateFlow()
     val query: StateFlow<String> = _query.asStateFlow()
     val search: StateFlow<LibrarySearch> = _search.asStateFlow()
+    val city: StateFlow<String?> = _city.asStateFlow()
+    val browse: StateFlow<CityBrowse> = _browse.asStateFlow()
     val unplaced: StateFlow<String?> = _unplaced.asStateFlow()
     val cities: StateFlow<CitiesState> = _cities.asStateFlow()
     val canResetFixtures: StateFlow<Boolean> = _canResetFixtures.asStateFlow()
@@ -57,6 +64,8 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         data class Loaded(val cities: List<LibraryCity>) : CitiesState
     }
 
+    data class CityBrowse(val loaded: Pair<String, List<LibrarySave>>? = null, val failed: Boolean = false)
+
     init {
         viewModelScope.launch {
             app.backend.state.map { (it as? Backend.State.SignedIn)?.userId }.distinctUntilChanged().collectLatest { owner ->
@@ -66,6 +75,8 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                 _resetting.value = false
                 _resetFailed.value = false
                 _search.value = LibrarySearch.Loading
+                _city.value = null
+                _browse.value = CityBrowse()
                 _unplaced.value = null
                 _cities.value = CitiesState.Loading
                 _canResetFixtures.value = false
@@ -77,6 +88,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     private fun kotlinx.coroutines.CoroutineScope.watch() {
         launch { loadPages() }
         launch { runSearch() }
+        launch { browseCity() }
         launch { watchUnplaced() }
         launch { loadCities() }
         if (allowsFixtures) {
@@ -109,7 +121,21 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             }
             delay(SEARCH_DEBOUNCE_MS)
             repository.search(term).collect { result ->
-                _search.value = result.fold({ LibrarySearch.Items(term, it) }, { LibrarySearch.Failure(term) })
+                _search.value = result.fold({ LibrarySearch.Items(term, LibraryBrowse.ranked(it, term)) }, { LibrarySearch.Failure(term) })
+            }
+        }
+    }
+
+    private suspend fun browseCity() {
+        val browsing = combine(_query.map { it.isBlank() }.distinctUntilChanged(), _city) { empty, city -> city.takeIf { empty } }
+        combine(browsing, browseAttempt) { city, _ -> city }.collectLatest { city ->
+            _browse.update { it.copy(failed = false) }
+            if (city == null) return@collectLatest
+            repository.citySaves(city).collect { result ->
+                result.fold(
+                    onSuccess = { saves -> _browse.value = CityBrowse(city to saves) },
+                    onFailure = { _browse.update { it.copy(failed = true) } },
+                )
             }
         }
     }
@@ -142,6 +168,10 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     fun setQuery(value: String) {
         _query.value = value
     }
+
+    fun selectCity(name: String) = _city.update { if (it == name) null else name }
+
+    fun retryBrowse() = browseAttempt.update { it + 1 }
 
     fun retrySearch() {
         _search.value = LibrarySearch.Loading

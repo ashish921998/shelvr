@@ -100,6 +100,20 @@ android {
             firebase("app.shelvr.save")
             buildConfigField("String", "REVENUECAT_KEY", "\"${revenueCatKey("REVENUECAT_ANDROID_KEY")}\"")
         }
+        create("benchmark") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".preview"
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+            isProfileable = true
+            manifestPlaceholders["mapsApiKey"] = setting("GOOGLE_MAPS_API_KEY_DEBUG")
+            manifestPlaceholders["oauthScheme"] = "shelvr-preview"
+            buildConfigField("String", "SHELVR_VARIANT", "\"development\"")
+            buildConfigField("String", "CONVEX_URL", "\"https://amicable-antelope-639.convex.cloud\"")
+            resValue("string", "app_name", "Shelvr Preview")
+            firebase("app.shelvr.save.preview")
+            buildConfigField("String", "REVENUECAT_KEY", "\"${revenueCatKey("REVENUECAT_TEST_KEY")}\"")
+        }
     }
 
     buildFeatures {
@@ -162,6 +176,7 @@ play {
 
 android.playConfigs {
     register("debug") { enabled.set(false) }
+    register("benchmark") { enabled.set(false) }
 }
 
 kotlin {
@@ -184,6 +199,7 @@ dependencies {
     implementation(libs.browser)
     implementation(libs.revenuecat)
     implementation(libs.revenuecat.ui)
+    implementation(libs.play.review)
     implementation(libs.posthog.android)
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.messaging)

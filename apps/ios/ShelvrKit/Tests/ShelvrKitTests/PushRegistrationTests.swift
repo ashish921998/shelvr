@@ -12,6 +12,50 @@ import Testing
   #expect(object["deviceId"] as? String == "abc")
   #expect(object["development"] as? Bool == true)
   #expect(object["projectId"] as? String == "c6c97aa7-6676-47a1-8ffc-9a1339c2bc19")
+  #expect(object["nativeKind"] == nil)
+  #expect(request.nativeKind == "apns-sandbox")
+  #expect(ExpoPushRequest(bundleID: "app.shelvr.save", apns: Data([1]), installation: "ABC", development: false).nativeKind == "apns")
+}
+
+private final class NativeTokenRegistration: URLProtocol, @unchecked Sendable {
+  override class func canInit(with request: URLRequest) -> Bool { true }
+  override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+  override func stopLoading() {}
+  override func startLoading() {
+    var body = Data()
+    if let stream = request.httpBodyStream {
+      stream.open()
+      var buffer = [UInt8](repeating: 0, count: 1024)
+      while stream.hasBytesAvailable {
+        let count = stream.read(&buffer, maxLength: buffer.count)
+        if count <= 0 { break }
+        body.append(contentsOf: buffer[0..<count])
+      }
+      stream.close()
+    }
+    let object = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any]
+    let args = object?["args"] as? [String: String]
+    let exact = object?["path"] as? String == "notifications:registerDevice"
+      && args?["platform"] == "ios" && args?["nativeToken"] == "000aff" && args?["nativeKind"] == "apns-sandbox"
+    let response = HTTPURLResponse(url: request.url!, statusCode: exact ? 200 : 400, httpVersion: nil, headerFields: nil)!
+    client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+    client?.urlProtocol(self, didLoad: Data((exact ? #"{"status":"success"}"# : #"{"status":"error"}"#).utf8))
+    client?.urlProtocolDidFinishLoading(self)
+  }
+}
+
+@Test func registerDeviceSendsTheLowercaseAPNsTokenAndItsEnvironment() async throws {
+  let config = URLSessionConfiguration.ephemeral
+  config.protocolClasses = [NativeTokenRegistration.self]
+  let transport = PushTransport(deployment: URL(string: "https://example.convex.cloud")!, session: URLSession(configuration: config))
+  let exchange = ExpoPushRequest(bundleID: "app.shelvr.save.preview", apns: Data([0, 10, 255]), installation: "ABC", development: true)
+  try await transport.registerDevice(PushRegistrationRecord(token: "expo", registrationId: UUID().uuidString),
+    exchange: exchange, installSecret: "fixture", locale: "en", bearer: "account")
+  let production = ExpoPushRequest(bundleID: "app.shelvr.save", apns: Data([0, 10, 255]), installation: "ABC", development: false)
+  await #expect(throws: URLError(.badServerResponse)) {
+    try await transport.registerDevice(PushRegistrationRecord(token: "expo", registrationId: UUID().uuidString),
+      exchange: production, installSecret: "fixture", locale: "en", bearer: "account")
+  }
 }
 
 @MainActor @Test func retirementOnlyRemovesTheOldGenerationWhenTwoAccountsReuseAToken() async throws {
@@ -59,6 +103,8 @@ import Testing
   let first = try PushTokenStore.registrationID(bearer: bearer("account|session1", expiration: 20), installSecret: "installation")
   #expect(try PushTokenStore.registrationID(bearer: bearer("account|session1", expiration: 40), installSecret: "installation") == first)
   #expect(try PushTokenStore.registrationID(bearer: bearer("account|session2", expiration: 40), installSecret: "installation") != first)
+  #expect(PushTokenStore.registrationID(subject: "account|session1", installSecret: "installation") == first)
+  #expect(PushTokenStore.registrationID(subject: "account|session1", installSecret: "other") != first)
   #expect(try PushTokenStore.registrationID(bearer: bearer("another|session2", expiration: 40), installSecret: "installation") != first)
 }
 
@@ -162,7 +208,8 @@ private final class OtherPushOwner: URLProtocol, @unchecked Sendable {
     try await PushRetry.run(while: { true }, sleep: { _ in Issue.record("Permanent ownership refusals must not retry") }) {
       try await store.registerFresh("original", native: Data([1]), for: UUID(), register: { record in
         try await transport.call("notifications:registerDevice", args: ["token": record.token,
-          "installSecret": "fixture", "registrationId": record.registrationId, "platform": "ios"], bearer: "new-account")
+          "installSecret": "fixture", "registrationId": record.registrationId, "platform": "ios",
+          "nativeToken": "01", "nativeKind": "apns"], bearer: "new-account")
       }) { _ in Issue.record("A refused token cannot be revoked as a confirmed registration") }
     }
   }

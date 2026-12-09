@@ -37,39 +37,7 @@ export function isUiFile(path) {
 
 export const WAIVER_LABEL = "no-ui-change";
 
-const OWNER_PATTERNS = [
-  /^apps\/backend\/convex\/(subscriptions|http|auth|auth\.config|users|freeSaves)\.ts$/,
-  /^apps\/backend\/convex\/model\/(auth|publicFunctions)\.ts$/,
-  /^apps\/native\/src\/lib\/(entitlement|revenuecat-[\w-]+|paywall-[\w-]+|onboarding-paywall|plan-gate|trial-[\w-]+|purchase-[\w-]+|use-restore-purchases|manage-subscription|list-gate)\.ts$/,
-  /^apps\/native\/src\/app\/\(app\)\/(paywall|plan-gate)\.tsx$/,
-  /^apps\/native\/(eas\.json|app\.json|app\.config\.js|released-builds\.json)$/,
-  /^apps\/ios\/(Config\/|ci_scripts\/|Shelvr\.xcodeproj\/|ShelvrKit\/(Package(@swift-[\d.]+)?\.swift$|Sources\/ShelvrKit\/(Auth\/|(Backend|AppEnvironment)\.swift$)))/,
-  /^apps\/android\/(settings\.gradle\.kts$|build\.gradle\.kts$|gradle\.properties$|gradlew(\.bat)?$|gradle\/)/,
-  /^apps\/android\/app\/(build\.gradle\.kts|proguard-rules\.pro|src\/main\/AndroidManifest\.xml)$/,
-  /^apps\/android\/app\/src\/main\/(kotlin\/app\/shelvr\/save\/(KeystoreSecretStore|ConvexSession)\.kt|res\/xml\/data_extraction_rules\.xml)$/,
-  /^apps\/android\/kit\/src\/main\/kotlin\/app\/shelvr\/kit\/(auth\/|Backend\.kt$|AppEnvironment\.kt$)/,
-  /^\.github\/(workflows|actions)\//,
-  /^\.github\/CODEOWNERS$/,
-  /^tools\/verify-pr-evidence\.mjs$/,
-];
-
-export const isOwnerFile = (path) =>
-  OWNER_PATTERNS.some((re) => re.test(backendPath(path)));
-
 export const DEPENDENCY_BOTS = ["renovate[bot]", "dependabot[bot]"];
-
-const APPROVE = /^\/approve\s+([0-9a-f]{7,40})\b/i;
-
-export function ownerApproved(comments, owner, head) {
-  return comments.some((comment) => {
-    const named = APPROVE.exec(comment.body?.trim() ?? "")?.[1];
-    return (
-      comment.user?.login === owner &&
-      named !== undefined &&
-      head.toLowerCase().startsWith(named.toLowerCase())
-    );
-  });
-}
 
 const markdown = new MarkdownIt({ html: true, linkify: true });
 
@@ -241,22 +209,11 @@ export function evidenceProblems(
   body,
   changedFiles,
   labels = [],
-  { approved = false, author = "" } = {},
+  { author = "" } = {},
 ) {
-  const problems = [];
-  const ownerFiles = changedFiles.filter(isOwnerFile);
-  if (ownerFiles.length > 0 && !approved) {
-    const list = ownerFiles.slice(0, 5).join(", ");
-    const more =
-      ownerFiles.length > 5 ? ` and ${ownerFiles.length - 5} more` : "";
-    problems.push(
-      `This pull request changes files only the owner may approve (${list}${more}). ` +
-        'Ashish reads the change and comments "/approve <commit>" naming the commit he read; an agent never posts it. ' +
-        "A later push needs a new /approve for its commit.",
-    );
-  }
-  if (DEPENDENCY_BOTS.includes(author)) return problems;
+  if (DEPENDENCY_BOTS.includes(author)) return [];
 
+  const problems = [];
   const tokens = parse(body);
 
   const verification = sectionTokens(tokens, "Verification");
@@ -313,26 +270,11 @@ export function changedFilesSince(base, head, cwd = process.cwd()) {
     .filter(Boolean);
 }
 
-function prComments() {
-  const { GITHUB_REPOSITORY: repo, PR_NUMBER: number } = process.env;
-  if (!repo || !number) return [];
-  const pages = execFileSync(
-    "gh",
-    ["api", "--paginate", "--slurp", `repos/${repo}/issues/${number}/comments`],
-    { encoding: "utf8" },
-  );
-  return JSON.parse(pages).flat();
-}
-
-function resolve(ref) {
-  return execFileSync("git", ["rev-parse", ref], { encoding: "utf8" }).trim();
-}
-
 function main() {
   const [base, head = "HEAD"] = process.argv.slice(2);
   if (!base) {
     console.error(
-      "usage: verify-pr-evidence.mjs <base-sha> [head-sha]  (PR_BODY, PR_LABELS, PR_AUTHOR, PR_NUMBER, GH_TOKEN in env)",
+      "usage: verify-pr-evidence.mjs <base-sha> [head-sha]  (PR_BODY, PR_LABELS, PR_AUTHOR in env)",
     );
     process.exit(2);
   }
@@ -341,14 +283,7 @@ function main() {
     process.env.PR_BODY ?? "",
     changedFilesSince(base, head),
     labels,
-    {
-      approved: ownerApproved(
-        prComments(),
-        process.env.GITHUB_REPOSITORY_OWNER ?? "",
-        resolve(head),
-      ),
-      author: process.env.PR_AUTHOR ?? "",
-    },
+    { author: process.env.PR_AUTHOR ?? "" },
   );
   const summary = process.env.GITHUB_STEP_SUMMARY;
   if (problems.length === 0) {

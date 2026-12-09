@@ -1,4 +1,6 @@
+import { Confetti } from "@/components/onboarding/first-save";
 import { PillButton } from "@/components/onboarding/parts";
+import { haptics } from "@/lib/haptics";
 import { t, useAppLocale } from "@/lib/i18n";
 import { HEADLINE_MAX_SCALE } from "@/lib/use-large-text";
 import type { PlanKind } from "@/lib/sample-plans";
@@ -11,7 +13,7 @@ import {
   Path,
   Skia,
 } from "@shopify/react-native-skia";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 import Animated, {
   Easing,
@@ -43,6 +45,12 @@ const HEIGHT = 230;
 const BASELINE = HEIGHT - 30;
 const GRID = [0.25, 0.48, 0.71].map((at) => at * BASELINE);
 const DRAW_MS = 1100;
+const RISE: [number, "light" | "medium"][] = [
+  [0, "light"],
+  [DRAW_MS * 0.35, "light"],
+  [DRAW_MS * 0.6, "light"],
+  [DRAW_MS * 0.8, "medium"],
+];
 // The labels sit on fixed points of the curve, so they stay one line and stop
 // growing past this scale; VoiceOver reads them from the chart's own label.
 const LABEL_FIT = {
@@ -58,7 +66,7 @@ function chartPoints(width: number) {
 }
 
 /** A curve from saves lost in the camera roll to the plan the person picked, drawn once on arrival. */
-function Chart({ kind }: { kind: PlanKind }) {
+function Chart({ kind, onDrawn }: { kind: PlanKind; onDrawn: () => void }) {
   const { theme } = useUnistyles();
   const reduced = useReducedMotion();
   const [width, setWidth] = useState(0);
@@ -77,13 +85,25 @@ function Chart({ kind }: { kind: PlanKind }) {
     };
   }, [width, start.x, start.y, end.x, end.y]);
 
+  const ready = width > 0;
   useEffect(() => {
-    if (width === 0 || reduced) return;
+    if (!ready) return;
+    if (reduced) {
+      onDrawn();
+      return;
+    }
     progress.value = withTiming(1, {
       duration: DRAW_MS,
       easing: Easing.inOut(Easing.cubic),
     });
-  }, [width, reduced, progress]);
+    const timers = [
+      ...RISE.map(([at, strength]) =>
+        setTimeout(() => void haptics.impact(strength), at),
+      ),
+      setTimeout(onDrawn, DRAW_MS),
+    ];
+    return () => timers.forEach((timer) => clearTimeout(timer));
+  }, [ready, reduced, progress, onDrawn]);
 
   const areaOpacity = useDerivedValue(() =>
     interpolate(progress.value, [0.4, 1], [0, 1], "clamp"),
@@ -209,6 +229,12 @@ export function ProgressChartStep({
   onContinue: () => void;
 }) {
   useAppLocale();
+  const reduced = useReducedMotion();
+  const [drawn, setDrawn] = useState(false);
+  const celebrate = useCallback(() => {
+    setDrawn(true);
+    void haptics.success();
+  }, []);
   return (
     <View style={styles.wrap}>
       <ScrollView
@@ -223,13 +249,14 @@ export function ProgressChartStep({
         >
           {t("onboardingChart.title")}
         </Text>
-        <Chart kind={kind} />
+        <Chart kind={kind} onDrawn={celebrate} />
       </ScrollView>
       <PillButton
         label={t("common.continue")}
         onPress={onContinue}
         testID="onboarding-chart-continue"
       />
+      {drawn && !reduced ? <Confetti /> : null}
     </View>
   );
 }

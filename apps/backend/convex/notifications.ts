@@ -1,9 +1,16 @@
 import {
   DIGEST_WINDOW_MS,
+  nativeKindValidator,
   notificationLocale,
+  type NativeKind,
 } from "./model/notificationFields";
 import { ConvexError, v } from "convex/values";
-import { internalMutation, mutation, type QueryCtx } from "./_generated/server";
+import {
+  internalMutation,
+  mutation,
+  type MutationCtx,
+  type QueryCtx,
+} from "./_generated/server";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { enrichItems, enrichedItemValidator } from "./items";
@@ -81,6 +88,27 @@ const REMINDER_SCAN_ROWS = 500;
 const REMINDER_SCAN_BYTES = 6 * 1024 * 1024;
 const REMINDER_CHECKS_PER_KIND = 100;
 const MAX_FAILED_REMINDERS = 2;
+const INSTALL_RETIRE_BATCH = 20;
+
+async function retireOtherRowsForInstall(
+  ctx: MutationCtx,
+  installSecretHash: string,
+  keepToken: string,
+) {
+  for (;;) {
+    const rows = await ctx.db
+      .query("notificationDevices")
+      .withIndex("by_installSecretHash_and_enabled", (q) =>
+        q.eq("installSecretHash", installSecretHash).eq("enabled", true),
+      )
+      .take(INSTALL_RETIRE_BATCH + 1);
+    const stale = rows.filter((row) => row.token !== keepToken);
+    for (const row of stale) {
+      await ctx.db.patch(row._id, { enabled: false });
+    }
+    if (rows.length <= INSTALL_RETIRE_BATCH) return;
+  }
+}
 
 export const getPreferences = authedQuery({
   args: {},
@@ -165,6 +193,25 @@ export const setPreferences = authedMutation({
   },
 });
 
+function nativePushFields(args: {
+  platform: "ios" | "android";
+  nativeToken?: string;
+  nativeKind?: NativeKind;
+}): { nativeToken?: string; nativeKind?: NativeKind } {
+  if (args.nativeToken === undefined && args.nativeKind === undefined)
+    return { nativeToken: undefined, nativeKind: undefined };
+  const nativeToken = args.nativeToken?.trim() ?? "";
+  const platform = args.nativeKind === "fcm" ? "android" : "ios";
+  if (
+    nativeToken.length === 0 ||
+    nativeToken.length > 4096 ||
+    args.nativeKind === undefined ||
+    args.platform !== platform
+  )
+    throw new Error("Invalid native push token");
+  return { nativeToken, nativeKind: args.nativeKind };
+}
+
 export const registerDevice = authedMutation({
   args: {
     locale: v.optional(v.string()),
@@ -174,6 +221,8 @@ export const registerDevice = authedMutation({
     timezone: v.optional(v.string()),
     installSecret: v.optional(v.string()),
     registrationId: v.optional(v.string()),
+    nativeToken: v.optional(v.string()),
+    nativeKind: v.optional(nativeKindValidator),
   },
   returns: v.null(),
   handler: async (ctx, args) => {
@@ -182,6 +231,7 @@ export const registerDevice = authedMutation({
     if (token.length === 0 || token.length > 4096) {
       throw new Error("Invalid notification token");
     }
+    const native = nativePushFields(args);
     if (
       args.installSecret !== undefined &&
       (args.installSecret.length === 0 ||
@@ -215,6 +265,7 @@ export const registerDevice = authedMutation({
         ...languageFields,
         installSecretHash,
         registrationId: args.registrationId,
+        ...native,
         enabled: true,
         lastSeenAt: now,
       });
@@ -234,6 +285,7 @@ export const registerDevice = authedMutation({
             : undefined),
         platform: args.platform,
         ...languageFields,
+        ...native,
         enabled: true,
         lastSeenAt: now,
       });
@@ -243,6 +295,9 @@ export const registerDevice = authedMutation({
         message:
           "This device is registered to another account. Sign out of that account on this device first.",
       });
+    }
+    if (installSecretHash !== undefined) {
+      await retireOtherRowsForInstall(ctx, installSecretHash, token);
     }
 
     const existingPreferences = await ctx.db

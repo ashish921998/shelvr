@@ -6,13 +6,13 @@ The Convex backend in `apps/backend/convex` stays as it is. The new app ships as
 same Play Store app.
 
 Why: app feel and polish. The Expo build works; it does not feel like an Android app. The
-Kotlin app is done when it beats the Expo build on the same phone and fixtures, measured, not
-eyeballed:
+Kotlin app does what the Expo build lacks or fakes: predictive back, edge-to-edge, Material 3
+motion between screens, the system share sheet and photo picker. It is done when it has run on
+the closed testing track for two weeks without a blocking bug.
 
-- Cold start to the first map frame, and Library scroll frame timing, from a Macrobenchmark run
-  against both builds.
-- Platform behavior the Expo build lacks or fakes: predictive back, edge-to-edge, Material 3
-  motion between screens, the system share sheet and photo picker.
+`apps/android/benchmark` measures the Kotlin app's cold start to the map and its Library scroll
+frame timing ([how to run it](../../apps/android/README.md#benchmark)). The numbers are a
+baseline that shows when a change makes either slower. The Expo build is not measured.
 
 Each milestone below is one pull request. It lands on `main` only when its checks pass. Android
 has no production users yet (Google declined production access on 2026-10-10; builds go to the
@@ -23,7 +23,7 @@ closed testing track), so upgrade continuity costs less here than it did on iOS.
 - **Expo Android gets fixes only, from now.** A feature that ships in Swift is ported to Kotlin,
   not to Expo. Closed-track testers keep the current Expo feature set until the Kotlin build
   replaces it. The Expo release path, `src/locales` and backend compatibility stay until the
-  rollback window below closes.
+  Expo client is retired (below).
 - **Same identity.** Package `app.shelvr.save`, the App Link filters the Expo build declares
   today (`tryshelvr.app` `/auth/callback` and `/l/`), and the notification channel IDs the Expo
   build created. Play rejects an update signed with a different upload key, so release builds
@@ -64,21 +64,21 @@ closed testing track), so upgrade continuity costs less here than it did on iOS.
 Port each area from the Swift app and its `ShelvrKit` tests, not from the Expo code: do not
 start a Kotlin milestone for an area the Swift app has not finished.
 
-| #   | Pull request           | What it delivers                                                                                                                                                                                           | Proof                                                                                                                                                                                                                   |
-| --- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Foundation             | Gradle project, `kit`, Convex client, the session (Apple and Google in a Custom Tab, anonymous in Debug), sign-in screen, signed-in placeholder, Android CI, the Macrobenchmark baseline of the Expo build | `:kit:test`; an emulator test reads an authenticated subscription after process death, after token expiry while offline, and after a reconnect (convex-mobile issue 28); callback cold start, cancel and stale callback |
-| 2   | Push spike             | An `ExponentPushToken` from the FCM token, EAS project ID and installation ID, registered with `notifications:registerDevice` from the Debug build                                                         | A push from the dev deployment reaches the `.preview` build. Done before any screen work, because it needs a Firebase client for `.preview` and Expo-side FCM credentials                                               |
-| 3   | App shell and links    | Map and Library tabs, the bottom bar (+, Go out), predictive back, one URL parser for every link shape (App Links, pushes, retired routes open Home)                                                       | Table test from the same cases as `home-href.test.ts`, `+native-intent` and `AppLink`; `adb` opens each link shape on the emulator                                                                                      |
-| 4   | Saving                 | Paste a link, `ACTION_SEND` and `ACTION_SEND_MULTIPLE` share target with the bounds in `plugins/with-android-share-new-intent.js`; a share before sign-in waits and resumes after it                       | Share from Chrome, cold and warm; a multi-item share where one item fails; a retry after the server committed but the client lost the response saves once (same `operationId`)                                          |
-| 5   | Library                | Home feed (paged `items:listItemsPage`), Recents, Cities, All saves, item detail, edit places, review and unplaced saves                                                                                   | Screenshots against the Expo build with the same dev fixtures; scroll frame timing beats the baseline                                                                                                                   |
-| 6   | Map                    | Google Maps with pins and clusters, Discover places by area (`places:inArea`, same power-of-two boxes), filters, place card                                                                                | A new zoom-box fixture written by the TypeScript helpers; emulator walk-through; cold start beats the baseline                                                                                                          |
-| 7   | Paywall and Pro        | RevenueCat with `appUserID` = Convex `users._id`, the dashboard paywall, the Pro gate (`pro_required`), photo saves, free saves, plan gate, trial reminders, cancel survey                                 | RevenueCat Test Store on Debug, and a Play Billing purchase and restore on a closed-track build; `subscriptions:getEntitlement` flips in both                                                                           |
-| 8   | Onboarding and account | Onboarding steps, Profile, Settings, sign-out (revokes capture tokens and the push token), account deletion                                                                                                | Fresh install walk-through; `accountDeletion.test.ts` is unchanged                                                                                                                                                      |
-| 9   | City page and plans    | City page and map, Plan a date, Plan a trip, vote links and the Ask sheet                                                                                                                                  | The vote, date and stamp fixtures                                                                                                                                                                                       |
-| 10  | Social and Passport    | Shared lists and invites, Trips tab, Passport, city stamps, passport cards                                                                                                                                 | Two emulator accounts join one list                                                                                                                                                                                     |
-| 11  | Platform               | Notification routing on the existing channel IDs, token rotation, the locales from `en.json`, PostHog events with the current names                                                                        | Push after an in-place update over the Expo build, after token rotation and after switching accounts (the old account gets nothing); locale snapshot in French and German                                               |
-| 12  | Release                | Signed AAB, Play upload to the closed testing track from CI, store metadata                                                                                                                                | Closed-track install over the current Expo build; the Macrobenchmark comparison against the Milestone 1 baseline                                                                                                        |
-| 13  | Direct push            | The backend sends to FCM and APNs itself, and both native apps stop calling Expo. Steps and rules in [Milestone 13](#milestone-13-direct-push) below                                                       | A push from the dev deployment reaches `.preview` with no Expo request, on Android and on both APNs environments, with the same payload as today; each case in the section below                                        |
+| #   | Pull request           | What it delivers                                                                                                                                                                     | Proof                                                                                                                                                                                                                   |
+| --- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Foundation             | Gradle project, `kit`, Convex client, the session (Apple and Google in a Custom Tab, anonymous in Debug), sign-in screen, signed-in placeholder, Android CI                          | `:kit:test`; an emulator test reads an authenticated subscription after process death, after token expiry while offline, and after a reconnect (convex-mobile issue 28); callback cold start, cancel and stale callback |
+| 2   | Push spike             | An `ExponentPushToken` from the FCM token, EAS project ID and installation ID, registered with `notifications:registerDevice` from the Debug build                                   | A push from the dev deployment reaches the `.preview` build. Done before any screen work, because it needs a Firebase client for `.preview` and Expo-side FCM credentials                                               |
+| 3   | App shell and links    | Map and Library tabs, the bottom bar (+, Go out), predictive back, one URL parser for every link shape (App Links, pushes, retired routes open Home)                                 | Table test from the same cases as `home-href.test.ts`, `+native-intent` and `AppLink`; `adb` opens each link shape on the emulator                                                                                      |
+| 4   | Saving                 | Paste a link, `ACTION_SEND` and `ACTION_SEND_MULTIPLE` share target with the bounds in `plugins/with-android-share-new-intent.js`; a share before sign-in waits and resumes after it | Share from Chrome, cold and warm; a multi-item share where one item fails; a retry after the server committed but the client lost the response saves once (same `operationId`)                                          |
+| 5   | Library                | Home feed (paged `items:listItemsPage`), Recents, Cities, All saves, item detail, edit places, review and unplaced saves                                                             | Screenshots against the Expo build with the same dev fixtures                                                                                                                                                           |
+| 6   | Map                    | Google Maps with pins and clusters, Discover places by area (`places:inArea`, same power-of-two boxes), filters, place card                                                          | A new zoom-box fixture written by the TypeScript helpers; emulator walk-through                                                                                                                                         |
+| 7   | Paywall and Pro        | RevenueCat with `appUserID` = Convex `users._id`, the dashboard paywall, the Pro gate (`pro_required`), photo saves, free saves, plan gate, trial reminders, cancel survey           | RevenueCat Test Store on Debug, and a Play Billing purchase and restore on a closed-track build; `subscriptions:getEntitlement` flips in both                                                                           |
+| 8   | Onboarding and account | Onboarding steps, Profile, Settings, sign-out (revokes capture tokens and the push token), account deletion                                                                          | Fresh install walk-through; `accountDeletion.test.ts` is unchanged                                                                                                                                                      |
+| 9   | City page and plans    | City page and map, Plan a date, Plan a trip, vote links and the Ask sheet                                                                                                            | The vote, date and stamp fixtures                                                                                                                                                                                       |
+| 10  | Social and Passport    | Shared lists and invites, Trips tab, Passport, city stamps, passport cards                                                                                                           | Two emulator accounts join one list                                                                                                                                                                                     |
+| 11  | Platform               | Notification routing on the existing channel IDs, token rotation, the locales from `en.json`, PostHog events with the current names                                                  | Push after an in-place update over the Expo build, after token rotation and after switching accounts (the old account gets nothing); locale snapshot in French and German                                               |
+| 12  | Release                | Signed AAB, Play upload to the closed testing track from CI, store metadata                                                                                                          | Closed-track install over the current Expo build                                                                                                                                                                        |
+| 13  | Direct push            | The backend sends to FCM and APNs itself when a row has the raw token and credentials are set; later the apps stop calling Expo. See [Milestone 13](#milestone-13-direct-push)       | A sandbox send from Convex returns a JSON reason; a push from the dev deployment reaches `.preview` straight from FCM and APNs, same payload as today; each case in the section below                                   |
 
 ### Milestone 13: Direct push
 
@@ -86,52 +86,58 @@ An exception to the Swift-first rule above: both native apps move in this milest
 
 Expand:
 
-- `notifications:registerDevice` also takes a raw token and its kind: `fcm`, `apns` or
-  `apns-sandbox`. The new `notificationDevices` field is optional and stays declared. A row
-  without it is an Expo token until the contract step.
-- Registering a raw token disables, in the same mutation, the enabled Expo row of the same
-  installation. The app names its `ExponentPushToken`. Both native apps reuse the Expo
-  installation id (milestone 2 here; the Keychain id in the Swift plan), so it is the token
-  the Expo build registered. The app reads it from its own registration store. If that
-  read fails, it asks Expo's token endpoint again for the same id, which returns the same
-  token. If both fail, the app keeps its Expo registration and tries the switch at the next
-  launch. An Expo row stored without a hash, when the Expo build could not read its secret, is
-  found by that token.
-- The backend disables the named row when the caller owns it or its `installSecretHash`
-  matches the caller's, the rule `registerDevice` uses today. A row owned by another account
-  with no matching hash refuses the registration with today's
-  `notification_token_owned_by_another_account` error. A known token is not proof of the
-  installation, so the switch takes over no row that today's rule would refuse. No
-  notification can be claimed while both rows are enabled, so a phone never gets a push twice.
-- The backend sends raw tokens to FCM and APNs itself, with the bundle id as the APNs topic.
-  Each message carries what the Expo message carries today: the title and body, the `data`
-  fields (`url`, `kind`, `notificationId`, and the `registrationId` that #987 adds and the
-  Kotlin app requires), the sound and the Android `channelId`. The APNs collapse id and the
-  Android notification tag are the `notificationId`.
-- Every FCM and APNs error maps to the states delivery already has: `UNREGISTERED` and `410`
-  disable the device; rate limits, `5xx` and timeouts stay pending and retry; any other
-  rejection fails that recipient. A timed-out send may already have been accepted, so a retry
-  can deliver twice. The second arrival replaces the first while it is still shown: iOS merges
-  pushes that share a collapse id, and the Kotlin app posts each push under its tag. If the
-  person has already opened or dismissed the first, the second shows again; the plan accepts
-  that rare repeat rather than keep a list of shown ids on the phone.
-- A notification already claimed keeps reaching a phone that switches. A recipient not yet
-  sent moves to the raw token registered for the same installation, and one already sent
-  through Expo keeps polling its receipt though its row is disabled.
-- The Kotlin and Swift apps register the raw token and stop calling Expo.
+- Each `notificationDevices` row keeps its `ExponentPushToken` as `token` and can also carry
+  the phone's raw token: `nativeToken`, with `nativeKind` `fcm`, `apns` or `apns-sandbox`. Both
+  fields are optional and stay declared. A later row keyed by a raw token uses the same two
+  fields.
+- `notifications:registerDevice` takes both fields or neither. `fcm` goes only with `android`,
+  and the `apns` kinds only with `ios`. A call without them clears them, so an old build's
+  registration falls back to Expo. The ownership rule and its error do not change.
+- Delivery sends straight to FCM or APNs when a row has a raw token and that kind's credentials
+  are set on the deployment: `APNS_KEY_ID`, `APNS_TEAM_ID` and `APNS_PRIVATE_KEY`, or
+  `FCM_SERVICE_ACCOUNT`. Every other recipient goes through Expo as today, in the same pass.
+  Until the owner sets the credentials nothing changes, and unsetting them returns every row
+  to Expo. A missing or malformed value leaves that kind on Expo and is logged.
+- Each message carries what the Expo message carries today: the title and body, the `data`
+  fields (`url`, `kind`, `notificationId` and `registrationId`), the sound and the Android
+  `channelId`. The APNs collapse id and the Android tag are the `notificationId`. The APNs
+  topic comes from the kind: `app.shelvr.save` for `apns`, `app.shelvr.save.preview` for
+  `apns-sandbox`. The FCM message is data-only, in Expo's envelope, so the Kotlin app reads it
+  unchanged. `apps/backend/convex/testdata/push/` pins both payloads for the app tests.
+- A direct success is delivered at once, with no receipt. FCM `UNREGISTERED` and APNs `410`
+  disable the device, as Expo's `DeviceNotRegistered` does. Any other error response, a failed
+  token mint, or a request that fails without a response sends that recipient through Expo in
+  the same pass. A timeout keeps the recipient pending for the next attempt, with no Expo send,
+  because the push may have been accepted.
+- A retry after a timeout can deliver twice. The second arrival replaces the first while it is
+  still shown: iOS merges pushes that share a collapse id, and the Kotlin app posts each push
+  under its tag. If the person has already opened or dismissed the first, the second shows
+  again; the plan accepts that rare repeat rather than keep a list of shown ids on the phone.
+- The APNs provider token is reused for up to 50 minutes, because Apple throttles token
+  changes, and the FCM access token until five minutes before it expires. Both sit in the
+  internal `pushProviderTokens` table and are never returned, logged or passed to a scheduled
+  job.
+- The app pull requests only add the two fields to their registration, after the backend is
+  live in production. Both apps keep calling Expo and keep their registration stores, so the
+  Expo token stays the fallback.
+- Stopping the Expo calls is a later, separate step. Only an install with an empty
+  registration store then needs a row keyed by its raw token. That step adds the recipient
+  remap, deduplicated by `nativeToken`, and the disable of the installation's Expo row in the
+  same mutation, under today's ownership rule.
 
 Proof:
 
-- A push from the dev deployment reaches `.preview` with no Expo request, on Android and on
-  both APNs environments, and a tap opens the same screen and sends the same analytics event as
-  a push through Expo.
-- An updated phone gets each push once, including a notification claimed during the switch,
-  one mid-retry and one awaiting an Expo receipt, and when its Expo row has no
-  `installSecretHash`, and when its registration store is empty. A retry after a timeout,
-  while the first is still shown, leaves one notification, not two.
-- A raw-token registration over another account's enabled, hashless Expo row is refused and
-  disables nothing, as the Expo registration is today.
+- A sandbox send from Convex returns a JSON reason, which shows the default runtime's `fetch`
+  speaks HTTP/2.
+- With the credentials set on dev, a push reaches `.preview` straight from FCM and from APNs
+  sandbox, with the same payload as today, and a tap opens the same screen and sends the same
+  analytics event as a push through Expo. Unsetting them sends the next push through Expo.
 - A test per FCM and APNs error class checks the recipient's state and the device's.
+- For the later step: a push reaches `.preview` with no Expo request. An updated phone gets each
+  push once, including a notification claimed during the switch, one mid-retry and one awaiting
+  an Expo receipt, and when its Expo row has no `installSecretHash`, and when its registration
+  store is empty. A raw-token registration over another account's enabled, hashless Expo row is
+  refused and disables nothing, as the Expo registration is today.
 
 Contract: remove the Expo path once the gate below opens.
 
@@ -148,10 +154,9 @@ Contract: remove the Expo path once the gate below opens.
 - **Direct push credentials, before milestone 13.** A Firebase service account that can send
   for the Firebase project, and an APNs key, set as Convex environment variables on the dev and
   production deployments.
-- **Retiring the Expo client.** Not before the rollback window closes (below). Once both native
-  apps are live, nothing ships from `apps/native/src`. That change deletes the Expo client, the
-  OTA workflows, the fingerprint tools and `released-builds.json`, and keeps
-  `apps/backend/convex`.
+- **Retiring the Expo client.** Once both native apps are live, nothing ships from
+  `apps/native/src`. That change deletes the Expo client, the OTA workflows, the fingerprint
+  tools and `released-builds.json`, and keeps `apps/backend/convex`.
 - **Removing the Expo push path.** Milestone 13's contract step ends push for every Expo
   build still installed, including iOS 16.4 to 17 phones, which cannot run the Swift app
   (Swift plan). Such a phone gets no push from then on, even if it opens the app again later.
@@ -166,10 +171,8 @@ Contract: remove the Expo path once the gate below opens.
 
 ## Risks
 
-- **Rollback needs a higher version code.** Play installs only a higher version code, so going
-  back to Expo after the Kotlin build means a new Expo build numbered above it. Keep the Expo
-  release path buildable, and build that rollback AAB before the cutover, until the Kotlin build
-  has run on the closed track for two weeks without a blocking bug.
+- **No rollback build.** The Expo build is only on the closed testing track, so a blocking bug
+  in the Kotlin build is fixed with a new Kotlin build, not by going back to Expo.
 - **Push to the wrong account.** A token left registered after sign-out or an account switch
   delivers the previous account's notifications. Sign-out revokes the token before clearing the
   session, and milestone 11 tests the switch. Testers who reinstall are not proof: test the

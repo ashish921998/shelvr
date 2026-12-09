@@ -158,12 +158,35 @@ struct AuthSessionTests {
     let auth = AuthSession(transport: transport, vault: vault, signOutMarker: marker)
     await auth.restore()
     #expect(await auth.isSignedIn == false)
+    #expect(await auth.isStorageUnavailable)
     #expect(vault.tokens == tokens("old"))
 
     try FileManager.default.removeItem(at: marker.url)
     await auth.restore()
     #expect(try await auth.validToken() == tokens("refreshed").token)
     #expect(transport.requests == [SignInRequest(refreshToken: "refresh-old")])
+  }
+
+  @Test func aLockedKeychainIsNotASignOut() async throws {
+    let vault = MemoryVault(tokens("old"))
+    vault.lock(true)
+    let auth = AuthSession(transport: FakeTransport([]), vault: vault)
+    await auth.restore()
+    #expect(await auth.isSignedIn == false)
+    #expect(await auth.isStorageUnavailable)
+    #expect(vault.tokens == tokens("old"))
+
+    vault.lock(false)
+    await auth.restore()
+    #expect(await auth.isSignedIn)
+    #expect(await auth.isStorageUnavailable == false)
+  }
+
+  @Test func anEmptyKeychainIsASignOut() async throws {
+    let auth = AuthSession(transport: FakeTransport([]), vault: MemoryVault())
+    await auth.restore()
+    #expect(await auth.isSignedIn == false)
+    #expect(await auth.isStorageUnavailable == false)
   }
 
   @Test func aRefusedSessionStaysSignedOutWhenItsKeychainCopyCannotBeDeleted() async throws {
@@ -295,4 +318,15 @@ struct AuthSessionTests {
       SignInCredential.googleIDToken(idToken: "t", nonce: "n").request
         == SignInRequest(provider: "google-native", params: ["idToken": "t", "nonce": "n"]))
   }
+}
+
+@MainActor @Test func aLockedKeychainLeavesTheBackendOfflineNotSignedOut() async throws {
+  let vault = MemoryVault(tokens("old"))
+  vault.lock(true)
+  let session = AuthSession(transport: FakeTransport([]), vault: vault)
+  let environment = try AppEnvironment(variant: .development, convexURL: URL(string: "http://127.0.0.1:1")!)
+  let backend = Backend(environment: environment, session: session)
+  await backend.start()
+  #expect(backend.status == .offline)
+  #expect(vault.tokens != nil)
 }

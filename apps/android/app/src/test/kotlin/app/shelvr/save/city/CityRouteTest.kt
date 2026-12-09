@@ -21,4 +21,12 @@ class CityRouteTest {
         assertEquals(CityRoute.DatePlan("Lisbon", "shared-list"), route("/date-plan?city=Lisbon&listId=shared-list"))
         assertEquals(CityRoute.NewTrip("Lisbon", "shared-list"), route("/new-trip?city=Lisbon&listId=shared-list"))
     }
+
+    @Test
+    fun aDatedPlanLinkKeepsAValidDayThroughThePicker() {
+        assertEquals(CityRoute.DatePlan("Lisbon", date = "2026-12-05"), route("/date-plan?city=Lisbon&date=2026-12-05"))
+        assertEquals(CityRoute.DatePlan("Lisbon"), route("/date-plan?city=Lisbon&date=2026-02-30"))
+        assertEquals(CityRoute.Cities(CityRoute.Pick.GO_OUT, date = "2026-12-05"), route("/go-out?date=2026-12-05"))
+        assertEquals(CityRoute.GoOut("Lisbon"), route("/go-out?city=Lisbon&date=2026-12-05"))
+    }
 }

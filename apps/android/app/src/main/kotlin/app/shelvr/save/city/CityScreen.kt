@@ -1,7 +1,9 @@
 package app.shelvr.save.city
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -49,10 +51,16 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.shelvr.kit.city.CityCalls
+import app.shelvr.kit.city.CityCover
 import app.shelvr.kit.city.CityPlace
 import app.shelvr.kit.city.CitySave
 import app.shelvr.kit.city.PlaceVisit
+import app.shelvr.kit.library.LibraryCity
 import app.shelvr.save.R
+import app.shelvr.save.library.CityPhoto
+import app.shelvr.save.library.CityPhotoSource
+import app.shelvr.save.library.rememberCityPhotoSource
+import app.shelvr.save.progressTrack
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
@@ -71,6 +79,8 @@ fun CityScreen(city: String, navigator: CityNavigator, openOther: ((String) -> U
     var attempt by remember { mutableIntStateOf(0) }
     val saves by backend.collect<List<CitySave>>(CityCalls.citySaves(city), city to attempt)
     val visits by backend.collect<List<PlaceVisit>>(CityCalls.visits(), attempt)
+    val cities by backend.collect<List<LibraryCity>>(CityCalls.cities(), attempt)
+    val cover = cities.value?.let { CityCover.of(it, city) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val failedMessage = stringResource(R.string.city_try_again)
@@ -92,6 +102,8 @@ fun CityScreen(city: String, navigator: CityNavigator, openOther: ((String) -> U
                 val remaining = remember(loaded.value, pins) { CityPlace.remainingSaves(loaded.value, pins) }
                 CityContent(
                     city = city,
+                    cover = cover,
+                    coverLoading = cities is Loaded.Loading,
                     pins = pins,
                     went = went,
                     visitsKnown = marks != null,
@@ -122,8 +134,20 @@ fun CityScreen(city: String, navigator: CityNavigator, openOther: ((String) -> U
 }
 
 @Composable
+private fun CityCoverImage(photo: CityPhotoSource?) {
+    var shown by remember(photo) { mutableStateOf(false) }
+    Box(
+        Modifier.fillMaxWidth().height(200.dp).clip(RoundedCornerShape(24.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .then(if (shown) Modifier.testTag("city_cover") else Modifier),
+    ) { photo?.let { CityPhoto(it) { shown = true } } }
+}
+
+@Composable
 private fun CityContent(
     city: String,
+    cover: LibraryCity?,
+    coverLoading: Boolean,
     pins: List<CityPlace>,
     went: Set<CityPlace>,
     visitsKnown: Boolean,
@@ -136,6 +160,8 @@ private fun CityContent(
     stamp: (CityPlace, Boolean) -> Unit,
 ) {
     var selected by remember { mutableStateOf<CityPlace?>(null) }
+    val photo = cover?.let { rememberCityPhotoSource(it) }
+    val showCover = photo?.current != null || (cover == null && coverLoading)
     LazyColumn(
         Modifier.fillMaxSize().testTag("city_page"),
         contentPadding = PaddingValues(
@@ -146,6 +172,7 @@ private fun CityContent(
         ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        if (showCover) item("cover") { CityCoverImage(photo) }
         if (pins.isNotEmpty()) {
             item("map") { CityMap(pins, went, selected) { selected = it } }
             selected?.takeIf { it in pins }?.let { pin ->
@@ -164,7 +191,7 @@ private fun CityContent(
             item("actions") {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     ActionCard(stringResource(R.string.plan_go_out), stringResource(R.string.go_out_date_detail), Icons.Filled.Favorite, {
-                        navigator.open(CityRoute.GoOut(city))
+                        navigator.open(CityRoute.GoOut(city, from = "city"))
                     })
                     ActionCard(stringResource(R.string.plan_trip), stringResource(R.string.go_out_trip_detail), Icons.Filled.DateRange, {
                         navigator.open(CityRoute.BlankTrip(city))
@@ -177,7 +204,7 @@ private fun CityContent(
             item("pins") {
                 SectionCard {
                     pins.forEachIndexed { index, pin ->
-                        if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                        if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         PinRow(pin, pin in went, canStamp, openItem?.let { open -> { open(pin.itemId) } }) { stamp(pin, it) }
                     }
                 }
@@ -187,7 +214,7 @@ private fun CityContent(
             item("remaining") {
                 SectionCard {
                     remaining.forEachIndexed { index, save ->
-                        if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                        if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
                             modifier = Modifier.clickable(enabled = openItem != null) { openItem?.invoke(save.id) },
@@ -215,7 +242,7 @@ private fun Progress(visited: Int, total: Int) {
         LinearProgressIndicator(
             progress = { if (total == 0) 0f else visited.toFloat() / total },
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)),
-            drawStopIndicator = {},
+            trackColor = MaterialTheme.colorScheme.progressTrack,
         )
     }
 }
@@ -287,7 +314,7 @@ private fun visitedMarker() = com.google.android.gms.maps.model.BitmapDescriptor
     .defaultMarker(com.google.android.gms.maps.model.BitmapDescriptorFactory.HUE_ORANGE)
 
 @Composable
-fun CitiesScreen(navigator: CityNavigator, pick: CityRoute.Pick, listId: String?) {
+fun CitiesScreen(navigator: CityNavigator, pick: CityRoute.Pick, listId: String?, date: String? = null) {
     val backend = rememberCityBackend()
     var attempt by remember { mutableIntStateOf(0) }
     val cities by if (listId != null) {
@@ -328,7 +355,7 @@ fun CitiesScreen(navigator: CityNavigator, pick: CityRoute.Pick, listId: String?
                             navigator.open(
                                 when (pick) {
                                     CityRoute.Pick.TRIP -> CityRoute.NewTrip(row.city, listId)
-                                    CityRoute.Pick.GO_OUT -> listId?.let { CityRoute.DatePlan(row.city, it) } ?: CityRoute.GoOut(row.city)
+                                    CityRoute.Pick.GO_OUT -> CityRoute.DatePlan(row.city, listId, date).takeIf { listId != null || date != null } ?: CityRoute.GoOut(row.city)
                                     CityRoute.Pick.CITY -> CityRoute.City(row.city)
                                 },
                             )

@@ -1,5 +1,7 @@
 package app.shelvr.kit.saving
 
+import app.shelvr.kit.pro.PhotoUploadFailure
+import app.shelvr.kit.pro.SaveFailure
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
@@ -9,6 +11,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Test
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 
@@ -25,6 +28,8 @@ private class RecordingSaver(var currentUser: String? = "first", val server: Fak
     var refuseLink: String? = null
     var loseResponses = 0
     var failValue: String? = null
+    var refuseImage: Exception? = null
+    val sentImages = mutableListOf<String>()
     var beforeCommit: (suspend () -> Unit)? = null
 
     override suspend fun saveLink(url: String, operationId: String, source: SaveSource, checkpoint: () -> Unit): String {
@@ -46,6 +51,14 @@ private class RecordingSaver(var currentUser: String? = "first", val server: Fak
         sources += source
         server.commit(operationId, text)
     }
+
+    override suspend fun saveImage(file: File, operationId: String, source: SaveSource, checkpoint: () -> Unit): String {
+        checkpoint()
+        refuseImage?.let { throw it }
+        sentImages += file.readText()
+        sources += source
+        return server.commit(operationId, file.path)
+    }
 }
 
 class ShareInboxProcessorTest {
@@ -55,6 +68,61 @@ class ShareInboxProcessorTest {
     @After fun cleanUp() { root.deleteRecursively() }
 
     private fun link(value: String) = InboxPayload(InboxPayload.Kind.LINK, value)
+
+    private fun queueImage(contents: String): InboxPayload {
+        var queued: InboxPayload? = null
+        inbox.queue(emptyList(), "first") { stage ->
+            val (file, payload) = inbox.newImage(stage)
+            file.writeText(contents)
+            queued = payload
+            listOf(payload)
+        }
+        return requireValue(queued)
+    }
+
+    private suspend fun refusedImage(error: Exception): Pair<ShareInboxProcessor.Failure, ShareInboxProcessor.Event> {
+        val image = queueImage("photo")
+        val events = mutableListOf<ShareInboxProcessor.Event>()
+        val failure = requireValue(ShareInboxProcessor(inbox, RecordingSaver().apply { refuseImage = error }).drain("first") { events += it })
+        assertEquals(image.operationId, failure.share?.delivery?.getOrThrow()?.operationId)
+        return failure to events.single { it is ShareInboxProcessor.Event.Failed }
+    }
+
+    @Test fun aSharedImageSavesFromItsCopyAndLeavesNothingBehind() = runTest {
+        val image = queueImage("photo bytes")
+        val saver = RecordingSaver()
+        val events = mutableListOf<ShareInboxProcessor.Event>()
+        assertNull(ShareInboxProcessor(inbox, saver).drain("first") { events += it })
+        assertEquals(listOf("photo bytes"), saver.sentImages)
+        assertEquals(listOf(SaveSource.SHARE_EXTENSION), saver.sources)
+        assertEquals(listOf(image.operationId), saver.server.items.keys.toList())
+        assertEquals("image", ShareInboxProcessor.Attempt(image).kind)
+        assertEquals(ShareInboxProcessor.Event.Saved(1), events.last())
+        assertTrue(inbox.batches().isEmpty())
+    }
+
+    @Test fun anImageRefusedForProAsksForPlansWithThePhotoCopy() = runTest {
+        val (failure, event) = refusedImage(SaveRefused("pro_required"))
+        assertEquals("freePlan.photosNeedPro", failure.copyKey)
+        assertTrue(failure.requiresPro)
+        assertEquals("pro_required", (event as ShareInboxProcessor.Event.Failed).stage)
+        assertEquals("other", event.imageReason)
+    }
+
+    @Test fun anImageTooLargeExplainsItselfAndReportsItsReason() = runTest {
+        val (failure, event) = refusedImage(PhotoUploadFailure(SaveFailure.PHOTO_TOO_LARGE))
+        assertEquals("errors.photoTooLarge", failure.copyKey)
+        assertFalse(failure.requiresPro)
+        assertEquals("image_too_large", (event as ShareInboxProcessor.Event.Failed).stage)
+        assertEquals("too_large", event.imageReason)
+    }
+
+    @Test fun anImageThatFailsForAnotherReasonOffersARetry() = runTest {
+        val (failure, event) = refusedImage(IOException("offline"))
+        assertEquals("share.retryHelp", failure.copyKey)
+        assertFalse(failure.requiresPro)
+        assertEquals(ShareInboxProcessor.Event.Failed((event as ShareInboxProcessor.Event.Failed).attempt, "other", "other"), event)
+    }
 
     @Test fun signedOutTextShareSavesExactlyOnceAsAShareNote() = runTest {
         inbox.activate(null)

@@ -40,6 +40,9 @@ for n in root.iter("node"):
         elif field == "text":
             texts = [c.get("text") for c in n.iter("node") if c.get("text")]
             print(texts[0] if texts else "")
+        elif field == "selected":
+            if any(c.get("checked") == "true" or c.get("selected") == "true" for c in n.iter("node")):
+                print("selected")
         else:
             print("present")
         break
@@ -233,6 +236,15 @@ SECOND=$(account)
 tap open_settings
 wait_for delete_account 30
 shot 21-settings
+log "Settings switches the app to warm dark"
+tap appearance_warmDark
+deadline=$((SECONDS + 30))
+until [[ -n $(find_node appearance_warmDark selected) ]]; do
+  ((SECONDS < deadline)) || fail "Warm dark is not selected after 30s" failure-warm-dark
+  sleep 1
+done
+sleep 1
+shot 21b-settings-warm-dark
 tap delete_account
 wait_for delete_account_confirm 30
 shot 22-delete-confirm

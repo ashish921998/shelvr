@@ -1,7 +1,10 @@
 import { authTables } from "@convex-dev/auth/server";
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
-import { recipientValidator } from "./model/notificationFields";
+import {
+  nativeKindValidator,
+  recipientValidator,
+} from "./model/notificationFields";
 import {
   articleMediaValidator,
   cuisineValidator,
@@ -337,12 +340,26 @@ export default defineSchema({
     platform: v.union(v.literal("ios"), v.literal("android")),
     installSecretHash: v.optional(v.string()),
     registrationId: v.optional(v.string()),
+    nativeToken: v.optional(v.string()),
+    nativeKind: v.optional(nativeKindValidator),
     enabled: v.boolean(),
     lastSeenAt: v.number(),
   })
     .index("by_user", ["userId"])
     .index("by_user_and_enabled", ["userId", "enabled"])
-    .index("by_token", ["token"]),
+    .index("by_token", ["token"])
+    .index("by_installSecretHash_and_enabled", [
+      "installSecretHash",
+      "enabled",
+    ]),
+
+  pushProviderTokens: defineTable({
+    provider: v.union(v.literal("apns"), v.literal("fcm")),
+    keyId: v.string(),
+    token: v.string(),
+    issuedAt: v.number(),
+    expiresAt: v.number(),
+  }).index("by_provider", ["provider"]),
 
   notificationPreferences: defineTable({
     userId: v.string(),

@@ -100,7 +100,8 @@ egress address can hit its rate limit), add a mirror for that run:
 
 ## Navigation and links
 
-Signed in, the app is a Map tab and a Library tab under a bottom bar (Map or Library, +, Go out),
+Signed in, the app is a Calendar, Map and Library tab under a bottom bar (Calendar, Map or Library, +,
+Go out),
 with screens pushed on top through Navigation 3 (`app/.../shell`). Every way in goes through one
 parser, `AppLink` in `kit/links`, ported from `ShelvrKit`: App Links on `tryshelvr.app` and
 `shelvr-web.vercel.app` (`/auth/callback`, `/l/`), the `shelvr` and `shelvr-preview` schemes, push
@@ -146,9 +147,43 @@ ANDROID_SERIAL=emulator-5554 ./tools/emulator-checks.sh app/build/outputs/apk/de
 `OFFLINE_SECONDS` sets how long the network stays down (15 by default). CI
 (`.github/workflows/android.yml`) runs the checks on every pull request that touches this folder or
 `apps/ios/TestData`. With the `android-soak` label, or when run by hand, it stays offline for 65
-minutes instead, past the access token's one-hour lifetime. Each run keeps its screenshots, UI dumps
+minutes instead, past the access token's one-hour lifetime. `map-checks.sh` ends with
+`tools/account-checks.sh` (onboarding, Profile, Settings and the delete dialog) in light mode; the
+`android-screens` label runs it again in dark mode, for screenshots of a theme change. Each run keeps its screenshots, UI dumps
 and logs as the `emulator-checks` artifact, and every failure adds a screenshot and a UI dump named
 after it.
+
+## Benchmark
+
+`benchmark/` holds Macrobenchmark tests for the app's speed. Their numbers are a baseline that
+shows when a change makes the app slower.
+
+- `StartupBenchmark.coldStartToMap`: 10 cold starts. It reports time to the first frame and
+  time until the map has drawn (`StartupTimingMetric`; the map calls `reportFullyDrawn` once
+  its projection is ready).
+- `LibraryScrollBenchmark.scrollLibrary`: opens the Library from the Map, then makes three swipes
+  down and three up, 5 times. It reports frame timing (`FrameTimingMetric`). The dev fixtures
+  hold only a few saves, so the feed is short.
+
+The tests run against the `benchmark` build type. It is the Release build (R8, not debuggable,
+profileable) on the dev deployment, signed with the debug key under the `.preview` package. On
+the first run they sign in anonymously and load the dev fixtures, as the emulator checks do.
+The dev fixtures load only for an anonymous account. If the `.preview` app is signed in with
+Google or Apple and its Library is empty, sign out first, or setup fails after a minute.
+
+On a phone with USB debugging on:
+
+```sh
+./gradlew :benchmark:connectedBenchmarkAndroidTest
+```
+
+This installs the benchmark build over `app.shelvr.save.preview`. Results are in
+`benchmark/build/outputs/connected_android_test_additional_output`, with one JSON file per run.
+Compare runs on the same phone only.
+
+In CI, the `android-benchmark` label, or a run started by hand, runs the tests on the emulator and
+keeps the JSON as the `android-benchmark` artifact. That emulator draws in software, so its
+numbers only show that the tests run.
 
 ## Copy and analytics
 
@@ -169,8 +204,9 @@ after it.
 
 ## Push notifications
 
-The backend sends every push through the Expo push service, so the Kotlin app registers an
-`ExponentPushToken`, not a raw FCM token. `kit/push` is a port of
+The backend sends pushes through the Expo push service, so the Kotlin app registers an
+`ExponentPushToken`. It also sends the raw FCM token, which the backend uses for direct delivery
+once FCM credentials are set. `kit/push` is a port of
 `apps/ios/ShelvrKit/Sources/ShelvrKit/PushRegistration.swift`:
 
 - `ExpoPushRequest` exchanges the FCM token at `exp.host` for an Expo token, with the EAS project
@@ -191,6 +227,9 @@ The backend sends every push through the Expo push service, so the Kotlin app re
   the install secret nor the store can be read at sign-out, no job is scheduled; the signed-out
   pass retires the records once the app runs again.
   A token another account owns stops retries for that session.
+- Every `notifications:registerDevice` call also sends the raw FCM token as `nativeToken`, with
+  `nativeKind` `fcm`. When the deployment has FCM credentials the backend sends to it directly, as
+  a data message in Expo's envelope (`PushChannelTest` reads its fixture); otherwise it uses Expo.
 - Expo sends a push with a title as an FCM notification message. While the app is in the
   background or not running, Android shows it on the push's channel with `ic_notification`, as
   iOS shows an alert, and the app's check below does not run; revoking the registration is what
@@ -267,13 +306,18 @@ text shares within the bounds the Expo build used (20 items, 256 KiB of text), w
 with its `share:<uuid>` operation to `no_backup/share-inbox`, and opens the app, which saves the
 queue once an account is signed in. While the account that received it stays signed in, an item
 stays queued until the server answers, so a retry reuses its operation and saves once. Signing
-out or switching accounts drops that account's unsaved shares. Photo shares arrive with the Pro gate (milestone 7). The
+out or switching accounts drops that account's unsaved shares. `ShareActivity` also takes `image/*`
+shares (up to 20 images): it copies each readable `content://` image into the share batch before it
+opens the app, and the inbox saves it through the photo import path, behind the same Pro gate as
+Save a photo. The
 Library tab has the Save a link sheet and the account's recent saves.
 
 `tools/share-checks.sh` runs after the session checks in CI: a cold share before sign-in, a
 warm and a cold share, a multi-item share with one refused item, a retry after a dropped
 response (the Debug-only `no_backup/drop-next-save-response` flag makes the next link save throw
-after the server commits), and a pasted link. Like `emulator-checks.sh`, it refuses a real
+after the server commits), a pasted link, and a PNG shared from MediaStore: the share must
+resolve to `ShareActivity` through its intent filter and save for the dev anonymous account,
+which has Pro. Like `emulator-checks.sh`, it refuses a real
 device or an existing install unless `REPLACE_INSTALL=1`. Its screenshots are in the
 `emulator-checks` artifact under `share/`.
 
@@ -302,13 +346,17 @@ places, grouped into clusters where pins crowd, and loads Discover by area from 
 the camera moves. Category chips and the Went filter narrow the pins. The title is the city in
 view, which opens the city page; when you have saved places in other cities it opens a menu with
 that city and Show all cities. A pin opens the place card, with Open in Maps and, for a saved
-place, View save. The city in view is the one Go out plans for.
+place, View save. The city in view is the one Go out plans for. The search button opens a field
+that matches your places and the place catalog (`places:searchCatalog`, 250 ms after typing stops);
+a result opens its card and moves the camera there. The query, search mode and open card survive
+rotation and process death.
 
 `tools/map-checks.sh` runs after `library-checks.sh` on the same emulator and reuses its signed-in,
 fixture-loaded account, so it neither installs nor clears data. It refuses a real device, or a
 device where the package is not installed. It switches to the Map tab and screenshots the opening
-city, a place card, all cities with clusters, a zoomed-in area and a category filter, then checks
-that the Map tab survives process death. CI keeps its output under `map/` in the `emulator-checks`
+city, a place card, all cities with clusters, a zoomed-in area, a category filter and a search for
+`houndstooth`, which must list the saved Houndstooth Coffee and open its card, then checks that the Map tab survives process
+death. CI keeps its output under `map/` in the `emulator-checks`
 artifact.
 
 ## Release
@@ -330,7 +378,7 @@ Every workflow in the group sets `queue: max`, so a run that joins it waits its 
 cancels a Deploy still waiting there. The commit, input and secret checks run first in their own
 job, outside the group, so a run that fails them never holds it. A release that fails does not
 hold back the backend: the tip's own Deploy still runs. If that Deploy fails, dispatch Deploy from
-`main` in the Actions tab, which deploys the current tip. Once this build replaces Expo on Android, run `release.yml` with `platform: ios` only.
+`main` in the Actions tab, which deploys the current tip. `release.yml` now builds and updates only the Expo Android app; once this build replaces Expo on Android, retire it.
 
 Its inputs: the version name testers see, whether the release goes out as a draft you roll out in
 Play Console (the default) or at once, and whether to replace the store listing text as well.
@@ -354,9 +402,6 @@ The release takes the highest of:
 The floor reaches Gradle as `SHELVR_VERSION_CODE_FLOOR`. If Play or EAS cannot be read, the job
 fails, and a check after the build fails if the bundle's version code is below the floor. Builds
 without these settings (CI, local) keep the local `versionCode` and cannot be uploaded.
-
-Going back to the Expo build after this one needs a higher version code again: set the EAS counter
-above the Kotlin build's with `eas build:version:set` before building the rollback.
 
 ### Secrets
 

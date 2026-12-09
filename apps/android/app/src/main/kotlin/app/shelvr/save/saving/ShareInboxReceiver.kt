@@ -24,12 +24,14 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import app.shelvr.kit.pro.SaveFailure
 import app.shelvr.kit.saving.ShareInboxProcessor
 import app.shelvr.save.R
 import app.shelvr.save.pro.BillingDestination
 import app.shelvr.save.pro.BillingSheet
 import app.shelvr.save.pro.Pro
 import app.shelvr.save.pro.activityPro
+import app.shelvr.save.pro.photoMessage
 
 @Composable
 fun ShareInboxReceiver(saving: SavingViewModel = viewModel()) {
@@ -94,7 +96,7 @@ private fun FailureDialog(failure: ShareInboxProcessor.Failure, saving: SavingVi
 private fun message(copyKey: String): Int = when (copyKey) {
     "share.longNoteRecovery" -> R.string.share_longNoteRecovery
     "freePlan.leftBody" -> R.string.freePlan_leftBody
-    else -> R.string.share_retryHelp
+    else -> SaveFailure.entries.firstOrNull { it.photoMessage == copyKey }?.photoMessage() ?: R.string.share_retryHelp
 }
 
 private fun copyToClipboard(context: Context, text: String): Boolean {

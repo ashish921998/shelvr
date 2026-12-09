@@ -3,6 +3,7 @@ package app.shelvr.save.shell
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.shelvr.kit.library.ReviewPrompt
 import app.shelvr.kit.links.AppLink
 import app.shelvr.kit.links.HomeTab
 import app.shelvr.kit.links.ShellState
@@ -35,7 +36,7 @@ private data class PushCheck(val order: Int, val sentTo: String, val route: Stri
 }
 
 class ShellViewModel(private val saved: SavedStateHandle) : ViewModel() {
-    private val _state = MutableStateFlow(ShellState.restore(saved[TAB], saved[ROUTES]))
+    private val _state = MutableStateFlow(ShellState.restore(saved[TAB], saved[ROUTES], saved[OVERLAYS], saved.get<Int>(BILLING_FROM)))
     private val _arrival = MutableStateFlow(saved.get<Int>(ARRIVAL) ?: 0)
     private var link = restore(LINK, LINK_ORDER)
     private var push = restore(PUSH, PUSH_ORDER)
@@ -50,6 +51,10 @@ class ShellViewModel(private val saved: SavedStateHandle) : ViewModel() {
     val state: StateFlow<ShellState> = _state.asStateFlow()
     val pending: StateFlow<Pending?> = _pending.asStateFlow()
     val arrival: StateFlow<Int> = _arrival.asStateFlow()
+    private val _savedLink = MutableStateFlow<String?>(null)
+    val savedLink: StateFlow<String?> = _savedLink.asStateFlow()
+    private val _returnedFromSave = MutableStateFlow(false)
+    val returnedFromSave: StateFlow<Boolean> = _returnedFromSave.asStateFlow()
 
     fun receive(next: AppLink) {
         if (next.path == listOf("sign-in")) return
@@ -100,7 +105,10 @@ class ShellViewModel(private val saved: SavedStateHandle) : ViewModel() {
 
     fun claim(account: String) {
         val owner = saved.get<String>(OWNER)
-        if (owner != null && owner != account) update(ShellState())
+        if (owner != null && owner != account) {
+            _savedLink.value = null
+            update(ShellState())
+        }
         saved[OWNER] = account
         if (pushAccount != null && pushAccount != account) dropPush()
     }
@@ -112,6 +120,7 @@ class ShellViewModel(private val saved: SavedStateHandle) : ViewModel() {
         saveChecks()
         saved.remove<String>(OWNER)
         dropPush()
+        _savedLink.value = null
         update(ShellState())
     }
 
@@ -121,9 +130,12 @@ class ShellViewModel(private val saved: SavedStateHandle) : ViewModel() {
         push = null
         pushAccount = null
         publish()
-        _arrival.value += 1
-        saved[ARRIVAL] = _arrival.value
-        update(_state.value.navigate(next.link))
+        val navigated = _state.value.navigate(next.link)
+        if (!_state.value.keepsScreens(next.link, navigated)) {
+            _arrival.value += 1
+            saved[ARRIVAL] = _arrival.value
+        }
+        update(navigated)
     }
 
     fun dropLink() {
@@ -164,17 +176,44 @@ class ShellViewModel(private val saved: SavedStateHandle) : ViewModel() {
 
     fun back() = update(_state.value.back())
 
+    fun leave(arrival: Int, depth: Int, link: AppLink) {
+        if (_arrival.value == arrival) update(_state.value.leave(depth, link))
+    }
+
+    fun close(id: Int) = update(_state.value.close(id))
+
+    fun closeBilling() = update(_state.value.closeBilling())
+
     fun goOut(mapCity: String?) = open(_state.value.goOut(mapCity))
 
+    fun linkSaved(id: String) {
+        update(_state.value.copy(stack = emptyList()))
+        _savedLink.value = id
+    }
+
+    fun savedLinkShown(id: String) {
+        _savedLink.compareAndSet(id, null)
+    }
+
     private fun update(next: ShellState) {
+        val previous = _state.value
+        if (next.stack != previous.stack) {
+            _returnedFromSave.value = ReviewPrompt.returnedFromSave(previous.stack, next.stack)
+        } else if (next.overlays.size > previous.overlays.size || (next.billing && !previous.billing)) {
+            _returnedFromSave.value = false
+        }
         _state.value = next
         saved[TAB] = next.tab.name
         saved[ROUTES] = ArrayList(next.routes)
+        saved[OVERLAYS] = ArrayList(next.savedOverlays)
+        saved[BILLING_FROM] = next.billingFrom
     }
 
     private companion object {
         const val TAB = "shell.tab"
         const val ROUTES = "shell.routes"
+        const val OVERLAYS = "shell.overlays"
+        const val BILLING_FROM = "shell.billing-from"
         const val LINK = "shell.pending"
         const val LINK_ORDER = "shell.pending.order"
         const val PUSH = "shell.pending.push-route"

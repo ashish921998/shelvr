@@ -900,6 +900,7 @@
     <string name="aha_sheetSuggestions" formatted="false">Sugestões</string>
     <string name="aha_addedTo" formatted="false">Adicionado a %{city}</string>
     <string name="aha_cityPlaces" formatted="false">%{city} · 3 lugares</string>
+    <string name="aha_reelTeaser" formatted="false">3 lugares de %{city} escondidos neste reel</string>
     <string name="aha_fromReel" formatted="false">Do reel de %{handle}</string>
     <string name="aha_reelBy" formatted="false">Reel de exemplo de %{handle}</string>
     <string name="welcomeLetter_title" formatted="false">Planeje menos, saia mais</string>
@@ -960,6 +961,7 @@
     <string name="map_visitStatus" formatted="false">Status da visita</string>
     <string name="map_searchPlaceholder" formatted="false">Buscar lugares</string>
     <string name="map_searchNoResults" formatted="false">Nenhum lugar corresponde a «%{query}».</string>
+    <string name="map_overtureAttribution" formatted="false">Overture Maps</string>
     <string name="map_searchMore" formatted="false">Mostrando %{count} de %{total}. Continue digitando para filtrar.</string>
     <string name="map_showMyLocation" formatted="false">Mostrar minha localização</string>
     <string name="map_closedToday" formatted="false">Fechado hoje</string>
@@ -1552,6 +1554,7 @@
     <string name="onboardingQ_cityTitleOut" formatted="false">Onde você costuma sair?</string>
     <string name="onboardingChart_title" formatted="false">Vamos usar seus lugares salvos.</string>
     <string name="onboardingChart_lost" formatted="false">Perdidos nos seus salvos</string>
+    <string name="onboardingChart_body" formatted="false">O Shelvr transforma seus salvos espalhados em planos que você realmente faz.</string>
     <string name="onboardingChart_goalDate" formatted="false">Encontro planejado</string>
     <string name="onboardingChart_goalTrip" formatted="false">Viagem planejada</string>
     <string name="onboardingChart_goalWeekend" formatted="false">Fim de semana planejado</string>

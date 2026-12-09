@@ -29,7 +29,6 @@
     <string name="city_ring_count">%1$d of %2$d</string>
     <string name="plan_go_out">Go out</string>
     <string name="plan_trip">Plan a trip</string>
-    <string name="plan_date">Plan a date</string>
     <string name="plan_no_votes_yet">No votes yet</string>
     <plurals name="plan_voting_closed">
         <item quantity="one">Voting closed. %1$d person voted.</item>

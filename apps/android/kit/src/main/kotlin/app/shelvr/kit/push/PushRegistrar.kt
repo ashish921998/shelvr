@@ -131,7 +131,7 @@ class PushRegistrar(
                     expo,
                     token,
                     generation,
-                    register = { transport.registerDevice(it, current, device.locale(), device.timezone(), signedIn) },
+                    register = { transport.registerDevice(it, token, current, device.locale(), device.timezone(), signedIn) },
                 )
                 synchronized(delivery) { delivery.confirm(token, generation) }
             }

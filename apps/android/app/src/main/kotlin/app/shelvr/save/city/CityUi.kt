@@ -48,7 +48,7 @@ import app.shelvr.save.R
 @Composable
 fun CityScaffold(
     title: String,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     snackbar: SnackbarHostState? = null,
     actions: @Composable () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
@@ -60,8 +60,10 @@ fun CityScaffold(
             TopAppBar(
                 title = { Text(title, Modifier.testTag("city_title"), fontFamily = FontFamily.Serif, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.city_back))
+                    if (onBack != null) {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.city_back))
+                        }
                     }
                 },
                 actions = { actions() },

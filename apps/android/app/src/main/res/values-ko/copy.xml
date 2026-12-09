@@ -850,6 +850,7 @@
     <string name="aha_sheetSuggestions" formatted="false">제안</string>
     <string name="aha_addedTo" formatted="false">%{city}에 추가했어요</string>
     <string name="aha_cityPlaces" formatted="false">%{city} · 3곳</string>
+    <string name="aha_reelTeaser" formatted="false">이 릴스 속 %{city} 장소 3곳</string>
     <string name="aha_fromReel" formatted="false">%{handle}님의 릴스에서</string>
     <string name="aha_reelBy" formatted="false">%{handle}님의 샘플 릴스</string>
     <string name="welcomeLetter_title" formatted="false">계획은 덜, 외출은 더</string>
@@ -910,6 +911,7 @@
     <string name="map_visitStatus" formatted="false">방문 상태</string>
     <string name="map_searchPlaceholder" formatted="false">장소 검색</string>
     <string name="map_searchNoResults" formatted="false">“%{query}”에 맞는 장소가 없어요.</string>
+    <string name="map_overtureAttribution" formatted="false">Overture Maps</string>
     <string name="map_searchMore" formatted="false">%{total}개 중 %{count}개 표시 중. 더 입력하면 좁혀져요.</string>
     <string name="map_showMyLocation" formatted="false">내 위치 보기</string>
     <string name="map_closedToday" formatted="false">오늘 휴무</string>
@@ -1406,6 +1408,7 @@
     <string name="onboardingQ_cityTitleOut" formatted="false">주로 어디서 놀아요?</string>
     <string name="onboardingChart_title" formatted="false">저장한 장소를 활용해 볼까요?</string>
     <string name="onboardingChart_lost" formatted="false">저장만 하고 잊은 곳들</string>
+    <string name="onboardingChart_body" formatted="false">Shelvr가 흩어진 저장을 실제로 가는 계획으로 바꿔 드려요.</string>
     <string name="onboardingChart_goalDate" formatted="false">데이트 계획 완료</string>
     <string name="onboardingChart_goalTrip" formatted="false">여행 계획 완료</string>
     <string name="onboardingChart_goalWeekend" formatted="false">주말 계획 완료</string>

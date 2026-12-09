@@ -15,6 +15,7 @@ import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import app.shelvr.kit.city.EntryStack
+import app.shelvr.kit.city.PlanDay
 import app.shelvr.kit.city.PlanLink
 import java.math.BigDecimal
 import kotlinx.serialization.json.Json
@@ -26,6 +27,8 @@ private val stackSaver = Saver<EntryStack<CityRoute>, String>(
 
 class CityNavigator(private val push: (CityRoute) -> Unit, private val replace: (CityRoute) -> Unit, val back: () -> Unit) {
     fun open(route: CityRoute) = push(route)
+
+    fun swap(route: CityRoute) = replace(route)
 
     fun openLink(link: String, replacing: Boolean = false): Boolean {
         val route = PlanLink.parse(link)?.let(CityRoute::from) ?: return false
@@ -65,11 +68,11 @@ fun CityFlow(start: CityRoute, onExit: () -> Unit, openOther: ((String) -> Unit)
 @Composable
 private fun CityDestination(route: CityRoute, navigator: CityNavigator, openOther: ((String) -> Unit)?) {
     when (route) {
-        is CityRoute.Cities -> CitiesScreen(navigator, route.pick, route.listId)
+        is CityRoute.Cities -> CitiesScreen(navigator, route.pick, route.listId, route.date)
         is CityRoute.City -> CityScreen(route.name, navigator, openOther)
         is CityRoute.Card -> CityCardScreen(route.city, navigator)
-        is CityRoute.GoOut -> GoOutScreen(route.city, route.listId, navigator)
-        is CityRoute.DatePlan -> DatePlanScreen(route.city, route.listId, navigator)
+        is CityRoute.GoOut -> GoOutScreen(route.city, route.listId, route.from, navigator)
+        is CityRoute.DatePlan -> DatePlanScreen(route.city, route.listId, route.date?.let { PlanDay.parse(it) }, navigator)
         is CityRoute.NewTrip -> NewTripScreen(route.city, route.listId, navigator)
         is CityRoute.BlankTrip -> BlankTripScreen(route.city, navigator)
         is CityRoute.Trip -> TripScreen(route.id, route.sharedOnly, navigator)

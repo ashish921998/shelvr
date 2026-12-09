@@ -850,6 +850,7 @@
     <string name="aha_sheetSuggestions" formatted="false">候補</string>
     <string name="aha_addedTo" formatted="false">%{city}に追加しました</string>
     <string name="aha_cityPlaces" formatted="false">%{city}・3スポット</string>
+    <string name="aha_reelTeaser" formatted="false">このリールに%{city}のスポットが3つ</string>
     <string name="aha_fromReel" formatted="false">%{handle}のリールから</string>
     <string name="aha_reelBy" formatted="false">%{handle}のサンプルリール</string>
     <string name="welcomeLetter_title" formatted="false">計画は少なく、お出かけは多く</string>
@@ -910,6 +911,7 @@
     <string name="map_visitStatus" formatted="false">訪問状況</string>
     <string name="map_searchPlaceholder" formatted="false">場所を検索</string>
     <string name="map_searchNoResults" formatted="false">「%{query}」に一致する場所はありません。</string>
+    <string name="map_overtureAttribution" formatted="false">Overture Maps</string>
     <string name="map_searchMore" formatted="false">%{total}件中%{count}件を表示中。続けて入力すると絞り込めます。</string>
     <string name="map_showMyLocation" formatted="false">現在地を表示</string>
     <string name="map_closedToday" formatted="false">本日休業</string>
@@ -1406,6 +1408,7 @@
     <string name="onboardingQ_cityTitleOut" formatted="false">どこへ出かけますか？</string>
     <string name="onboardingChart_title" formatted="false">保存した場所を活用しよう。</string>
     <string name="onboardingChart_lost" formatted="false">保存したまま埋もれている</string>
+    <string name="onboardingChart_body" formatted="false">Shelvrが、散らばった保存を本当に行ける予定に変えます。</string>
     <string name="onboardingChart_goalDate" formatted="false">デートが決まった</string>
     <string name="onboardingChart_goalTrip" formatted="false">旅行が決まった</string>
     <string name="onboardingChart_goalWeekend" formatted="false">週末が決まった</string>

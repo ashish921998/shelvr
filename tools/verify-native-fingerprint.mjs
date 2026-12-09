@@ -13,7 +13,7 @@ import { isMainModule } from "./main-module.mjs";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const NATIVE_DIR = "apps/native";
-const PLATFORMS = ["ios", "android"];
+const PLATFORMS = ["android"];
 const TRAILER_KEY = "Native-Fingerprint";
 const TRAILER_VALUE = "changed";
 const ACKNOWLEDGEMENT = `${TRAILER_KEY}: ${TRAILER_VALUE}`;

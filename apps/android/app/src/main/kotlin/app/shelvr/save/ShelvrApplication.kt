@@ -37,6 +37,7 @@ class ShelvrApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        AppearanceSetting.load(this)
         if (BuildConfig.DEBUG) {
             StrictMode.setThreadPolicy(StrictMode.ThreadPolicy.Builder().detectDiskReads().detectDiskWrites().penaltyLog().build())
         }

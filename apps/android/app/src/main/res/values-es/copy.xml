@@ -900,6 +900,7 @@
     <string name="aha_sheetSuggestions" formatted="false">Sugerencias</string>
     <string name="aha_addedTo" formatted="false">Añadido a %{city}</string>
     <string name="aha_cityPlaces" formatted="false">%{city} · 3 sitios</string>
+    <string name="aha_reelTeaser" formatted="false">3 sitios de %{city} escondidos en este reel</string>
     <string name="aha_fromReel" formatted="false">Del reel de %{handle}</string>
     <string name="aha_reelBy" formatted="false">Reel de ejemplo de %{handle}</string>
     <string name="welcomeLetter_title" formatted="false">Planea menos, sal más</string>
@@ -960,6 +961,7 @@
     <string name="map_visitStatus" formatted="false">Estado de la visita</string>
     <string name="map_searchPlaceholder" formatted="false">Buscar lugares</string>
     <string name="map_searchNoResults" formatted="false">Ningún lugar coincide con «%{query}».</string>
+    <string name="map_overtureAttribution" formatted="false">Overture Maps</string>
     <string name="map_searchMore" formatted="false">Se muestran %{count} de %{total}. Sigue escribiendo para acotar.</string>
     <string name="map_showMyLocation" formatted="false">Mostrar mi ubicación</string>
     <string name="map_closedToday" formatted="false">Cerrado hoy</string>
@@ -1552,6 +1554,7 @@
     <string name="onboardingQ_cityTitleOut" formatted="false">¿Dónde sales?</string>
     <string name="onboardingChart_title" formatted="false">Demos uso a lo que guardas.</string>
     <string name="onboardingChart_lost" formatted="false">Perdidos en tus guardados</string>
+    <string name="onboardingChart_body" formatted="false">Shelvr convierte tus guardados dispersos en planes que de verdad haces.</string>
     <string name="onboardingChart_goalDate" formatted="false">Cita planeada</string>
     <string name="onboardingChart_goalTrip" formatted="false">Viaje planeado</string>
     <string name="onboardingChart_goalWeekend" formatted="false">Finde planeado</string>

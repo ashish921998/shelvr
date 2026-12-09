@@ -900,6 +900,7 @@
     <string name="aha_sheetSuggestions" formatted="false">Suggestions</string>
     <string name="aha_addedTo" formatted="false">Ajouté à %{city}</string>
     <string name="aha_cityPlaces" formatted="false">%{city} · 3 adresses</string>
+    <string name="aha_reelTeaser" formatted="false">3 adresses à %{city} cachées dans ce reel</string>
     <string name="aha_fromReel" formatted="false">Du reel de %{handle}</string>
     <string name="aha_reelBy" formatted="false">Reel d’exemple de %{handle}</string>
     <string name="welcomeLetter_title" formatted="false">Moins planifier, sortir plus</string>
@@ -960,6 +961,7 @@
     <string name="map_visitStatus" formatted="false">Statut de visite</string>
     <string name="map_searchPlaceholder" formatted="false">Rechercher des lieux</string>
     <string name="map_searchNoResults" formatted="false">Aucun lieu ne correspond à « %{query} ».</string>
+    <string name="map_overtureAttribution" formatted="false">Overture Maps</string>
     <string name="map_searchMore" formatted="false">%{count} sur %{total} affichés. Continuez à taper pour affiner.</string>
     <string name="map_showMyLocation" formatted="false">Afficher ma position</string>
     <string name="map_closedToday" formatted="false">Fermé aujourd’hui</string>
@@ -1552,6 +1554,7 @@
     <string name="onboardingQ_cityTitleOut" formatted="false">Où sortez-vous ?</string>
     <string name="onboardingChart_title" formatted="false">Profitons de vos lieux enregistrés.</string>
     <string name="onboardingChart_lost" formatted="false">Perdus dans vos enregistrements</string>
+    <string name="onboardingChart_body" formatted="false">Shelvr transforme vos enregistrements éparpillés en sorties que vous faites vraiment.</string>
     <string name="onboardingChart_goalDate" formatted="false">Soirée planifiée</string>
     <string name="onboardingChart_goalTrip" formatted="false">Voyage planifié</string>
     <string name="onboardingChart_goalWeekend" formatted="false">Fin de semaine planifiée</string>

@@ -335,7 +335,7 @@ private fun CityChoice(city: SampleReel, name: String, selected: Boolean, modifi
         modifier
             .heightIn(min = 100.dp)
             .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .background(MaterialTheme.colorScheme.surfaceContainer)
             .border(
                 if (selected) 3.dp else 1.dp,
                 if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
@@ -350,7 +350,7 @@ private fun CityChoice(city: SampleReel, name: String, selected: Boolean, modifi
             contentScale = ContentScale.Crop,
             modifier = Modifier.matchParentSize(),
         )
-        Box(Modifier.matchParentSize().background(Brush.verticalGradient(0.4f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.68f))))
+        Box(Modifier.matchParentSize().background(Brush.verticalGradient(0.3f to Color.Transparent, 0.6f to Color.Black.copy(alpha = 0.5f), 1f to Color.Black.copy(alpha = 0.72f))))
         Text(
             name,
             color = Color.White,
@@ -474,7 +474,7 @@ private fun Carousel(progress: OnboardingProgress, reel: SampleReel, cityName: S
                     .padding(horizontal = 3.dp)
                     .size(width = if (index == pager.currentPage) 14.dp else 5.dp, height = 5.dp)
                     .background(
-                        if (index == pager.currentPage) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.outlineVariant,
+                        if (index == pager.currentPage) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.outline,
                         CircleShape,
                     ),
             )
@@ -561,7 +561,7 @@ private fun OnboardingOpener() {
                     Modifier
                         .size(width = if (index == pager.currentPage) 14.dp else 5.dp, height = 5.dp)
                         .background(
-                            if (index == pager.currentPage) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.outlineVariant,
+                            if (index == pager.currentPage) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.outline,
                             CircleShape,
                         ),
                 )
@@ -620,13 +620,13 @@ fun PracticeShareGuide(onDismiss: () -> Unit, complete: () -> Unit) {
                                 Modifier.size(50.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(12.dp)),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Icon(icon, contentDescription = null, tint = if (active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline)
+                                Icon(icon, contentDescription = null, tint = if (active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Text(
                                 stringResource(label),
                                 style = MaterialTheme.typography.labelMedium,
                                 textAlign = TextAlign.Center,
-                                color = if (active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline,
+                                color = if (active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }

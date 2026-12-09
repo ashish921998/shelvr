@@ -51,7 +51,8 @@ fun OnboardingReplay(app: ShelvrApplication, account: String, pro: ProViewModel)
                 if (scope() != OnboardingStampReplay.Scope.ACTIVE) throw IllegalStateException("session not active")
                 app.client.mutation<String>(
                     "items:createLinkItem",
-                    mapOf("url" to url, "operationId" to entry.operation, "saveSource" to "onboarding_demo"),
+                    mapOf("url" to url, "operationId" to entry.operation, "saveSource" to "onboarding_demo") +
+                        listOfNotNull(Analytics.sessionId()?.let { "analyticsSessionId" to it }),
                 )
                 if (scope() != OnboardingStampReplay.Scope.ACTIVE) return@LaunchedEffect
                 val written = store.io {

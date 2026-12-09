@@ -56,9 +56,18 @@ public final class Backend {
             case .unauthenticated = state
           else { return }
           self.connectedUserID = nil
-          self.status = .signedOut
+          self.status = .offline
+          self.settleRefusedSession(self.sessionGeneration)
         }
       }
+  }
+
+  private func settleRefusedSession(_ generation: UUID) {
+    Task {
+      let held = await session.isSignedIn
+      guard !held, status == .offline, sessionGeneration == generation else { return }
+      status = .signedOut
+    }
   }
 
   public func offlineAccountID() async -> String? {
@@ -80,6 +89,10 @@ public final class Backend {
     guard status != .signedIn else { return }
     await session.restore()
     guard await session.isSignedIn else {
+      if await session.isStorageUnavailable {
+        status = .offline
+        return
+      }
       if KeychainTokenVault().isAbsent, let old = SiriCredential.stored() { retireSiri(old) }
       retrySiriRevocations()
       status = .signedOut
@@ -106,7 +119,7 @@ public final class Backend {
 
   private var pushTokens: PushTokenStore { PushTokenStore(serviceURL: environment.convexURL) }
 
-  public func registerPush(_ token: String, native: Data, installation: PushInstallation, locale: String, generation: UUID) async throws {
+  public func registerPush(_ token: String, native: Data, exchange: ExpoPushRequest, installation: PushInstallation, locale: String, generation: UUID) async throws {
     guard mayRegisterPush(generation) else { throw CancellationError() }
     let previous = registeringPush
     let task = Task {
@@ -115,7 +128,7 @@ public final class Backend {
       guard mayRegisterPush(generation) else { throw CancellationError() }
       let identity = try PushTokenStore.registrationID(bearer: bearer, installSecret: installation.secret)
       try await pushTokens.registerFresh(token, native: native, for: identity) { record in
-        try await registerInstallation(record, installation: installation, locale: locale, bearer: bearer)
+        try await registerInstallation(record, exchange: exchange, installation: installation, locale: locale, bearer: bearer)
       } unregister: { old in
         try await unregisterInstallation(old, installation: installation)
       }
@@ -126,6 +139,16 @@ public final class Backend {
 
   public func mayRegisterPush(_ generation: UUID) -> Bool {
     status == .signedIn && sessionGeneration == generation && !signingOut && !deletion.isRunning
+  }
+
+  public func ownsPushRegistration(_ registrationID: String, installSecret: String) async -> Bool {
+    let live: Set<Status> = [.signedIn, .offline]
+    let generation = sessionGeneration
+    guard live.contains(status), !signingOut, let subject = await session.subject, !subject.isEmpty,
+      sessionGeneration == generation, live.contains(status), !signingOut
+    else { return false }
+    let ours = PushTokenStore.registrationID(subject: subject, installSecret: installSecret)
+    return UUID(uuidString: registrationID) == ours
   }
 
   public func finishPushRevocation(installation: PushInstallation, generation: UUID,
@@ -155,11 +178,9 @@ public final class Backend {
     return verified
   }
 
-  private func registerInstallation(_ record: PushRegistrationRecord, installation: PushInstallation, locale: String, bearer: String) async throws {
-    try await PushTransport(deployment: environment.convexURL).call("notifications:registerDevice", args: [
-      "token": record.token, "installSecret": installation.secret, "registrationId": record.registrationId, "platform": "ios",
-      "locale": locale, "timezone": TimeZone.current.identifier
-    ], bearer: bearer)
+  private func registerInstallation(_ record: PushRegistrationRecord, exchange: ExpoPushRequest, installation: PushInstallation, locale: String, bearer: String) async throws {
+    try await PushTransport(deployment: environment.convexURL).registerDevice(record, exchange: exchange,
+      installSecret: installation.secret, locale: locale, bearer: bearer)
   }
 
   private func unregisterInstallation(_ record: PushRegistrationRecord, installation: PushInstallation) async throws {
@@ -170,7 +191,7 @@ public final class Backend {
 
   public func signOut() async throws {
     await deletion.wait()
-    guard status == .signedIn, !signingOut else { return }
+    guard status == .signedIn || status == .offline, !signingOut else { return }
     signingOut = true
     let siri = SiriCredential.current()
     let authorization = KeychainTokenVault().read()?.token
@@ -247,7 +268,10 @@ public final class Backend {
   }
 
   private func connect() async {
-    switch await client.login() {
+    let generation = sessionGeneration
+    let result = await client.login()
+    guard sessionGeneration == generation, !signingOut else { return }
+    switch result {
     case let .success(token):
       connectedUserID = AuthTokens.ownerID(for: token)
       if let account = connectedUserID, let subject = JWT.claims(of: token)?.sub {
@@ -255,8 +279,10 @@ public final class Backend {
       }
       status = .signedIn
     case .failure:
+      let isSignedIn = await session.isSignedIn
+      guard sessionGeneration == generation, !signingOut else { return }
       connectedUserID = nil
-      status = await session.isSignedIn ? .offline : .signedOut
+      status = isSignedIn ? .offline : .signedOut
     }
   }
 }

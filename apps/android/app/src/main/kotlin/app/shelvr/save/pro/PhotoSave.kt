@@ -159,7 +159,7 @@ fun SaveFailure.photoMessage(): Int = when (this) {
     SaveFailure.OTHER -> R.string.errors_savePhoto
 }
 
-private const val MAX_PHOTO_INPUT_BYTES = 32 * 1024 * 1024
+internal const val MAX_PHOTO_INPUT_BYTES = 32 * 1024 * 1024
 
 private fun readPhoto(context: Context, uri: Uri): ByteArray =
     context.contentResolver.openInputStream(uri)?.use { input ->
@@ -241,30 +241,32 @@ fun PhotoSaveScreen(pro: ProViewModel, onDone: () -> Unit) {
 
     Dialog(onDismissRequest = onDone, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Surface(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }.testTag("photo_save"), color = MaterialTheme.colorScheme.background) {
-            Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp)) {
-                Row {
-                    TextButton(onClick = { request?.cancel(); onDone() }) { Text(stringResource(R.string.common_close)) }
-                    Spacer(Modifier.weight(1f))
-                    TextButton(onClick = ::save, enabled = selection != null && request == null, modifier = Modifier.testTag("photo_save_button")) {
-                        Text(stringResource(R.string.common_save))
+            PersonalAccess(onDone, busy = request != null, pro = pro) {
+                Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp)) {
+                    Row {
+                        TextButton(onClick = { request?.cancel(); onDone() }) { Text(stringResource(R.string.common_close)) }
+                        Spacer(Modifier.weight(1f))
+                        TextButton(onClick = ::save, enabled = selection != null && request == null, modifier = Modifier.testTag("photo_save_button")) {
+                            Text(stringResource(R.string.common_save))
+                        }
                     }
-                }
-                Text(stringResource(R.string.item_photo), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(vertical = 16.dp))
-                OutlinedButton(
-                    onClick = { picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) },
-                    enabled = request == null,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("photo_pick"),
-                ) { Text((if (selection == null) "" else "✓ ") + stringResource(R.string.item_photo)) }
-                if (request != null) {
-                    Spacer(Modifier.padding(12.dp))
-                    CircularProgressIndicator()
-                }
-                failure?.let { current ->
-                    Spacer(Modifier.padding(12.dp))
-                    Text(stringResource(current.photoMessage()), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("photo_failure"))
-                    if (current == SaveFailure.PRO_REQUIRED) {
-                        Text(stringResource(R.string.freePlan_photosBody), style = MaterialTheme.typography.bodyMedium)
-                        Button(onClick = ::offerPlans) { Text(stringResource(R.string.freePlan_seePlans)) }
+                    Text(stringResource(R.string.item_photo), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(vertical = 16.dp))
+                    OutlinedButton(
+                        onClick = { picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) },
+                        enabled = request == null,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("photo_pick"),
+                    ) { Text((if (selection == null) "" else "✓ ") + stringResource(R.string.item_photo)) }
+                    if (request != null) {
+                        Spacer(Modifier.padding(12.dp))
+                        CircularProgressIndicator()
+                    }
+                    failure?.let { current ->
+                        Spacer(Modifier.padding(12.dp))
+                        Text(stringResource(current.photoMessage()), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("photo_failure"))
+                        if (current == SaveFailure.PRO_REQUIRED) {
+                            Text(stringResource(R.string.freePlan_photosBody), style = MaterialTheme.typography.bodyMedium)
+                            Button(onClick = ::offerPlans) { Text(stringResource(R.string.freePlan_seePlans)) }
+                        }
                     }
                 }
             }

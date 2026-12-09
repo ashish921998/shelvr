@@ -9,7 +9,12 @@ on:
       - "apps/ios/ShelvrKit/Tests/ShelvrKitTests/Fixtures/**"
       - "apps/ios/Shelvr/CityPictures/**"
       - "apps/native/assets/onboarding/city-*"
+      - "apps/native/assets/onboarding/prague.jpg"
+      - "apps/native/assets/onboarding/san-francisco-*.webp"
+      - "apps/native/assets/onboarding/your-cities.webp"
+      - "apps/ios/Shelvr/OnboardingReels.json"
       - "apps/backend/convex/model/tripCountries.json"
+      - "apps/backend/convex/testdata/push/**"
       - "apps/native/src/lib/city-plan-rules.test.ts"
       - "apps/native/src/locales/*.json"
       - "apps/native/src/lib/analytics.ts"
@@ -23,7 +28,12 @@ on:
       - "apps/ios/ShelvrKit/Tests/ShelvrKitTests/Fixtures/**"
       - "apps/ios/Shelvr/CityPictures/**"
       - "apps/native/assets/onboarding/city-*"
+      - "apps/native/assets/onboarding/prague.jpg"
+      - "apps/native/assets/onboarding/san-francisco-*.webp"
+      - "apps/native/assets/onboarding/your-cities.webp"
+      - "apps/ios/Shelvr/OnboardingReels.json"
       - "apps/backend/convex/model/tripCountries.json"
+      - "apps/backend/convex/testdata/push/**"
       - "apps/native/src/lib/city-plan-rules.test.ts"
       - "apps/native/src/locales/*.json"
       - "apps/native/src/lib/analytics.ts"
@@ -35,13 +45,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: android-${{ github.event_name == 'pull_request' && (github.event.action != 'labeled' || github.event.label.name == 'android-soak') && github.ref || github.run_id }}
+  group: android-${{ github.event_name == 'pull_request' && (github.event.action != 'labeled' || contains(fromJSON('["android-soak", "android-screens", "android-benchmark"]'), github.event.label.name)) && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
     name: Kit tests and builds
-    if: github.event.action != 'labeled' || github.event.label.name == 'android-soak'
+    if: github.event.action != 'labeled' || contains(fromJSON('["android-soak", "android-screens", "android-benchmark"]'), github.event.label.name)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -74,12 +84,12 @@ jobs:
             echo "SHELVR_DEBUG_KEYSTORE=$RUNNER_TEMP/android-debug.keystore" >> "$GITHUB_ENV"
           fi
 
-      - name: Build Debug and Release, and the unsigned release bundle
+      - name: Build Debug, Release, the unsigned release bundle and the benchmark
         env:
           REVENUECAT_ANDROID_KEY: ${{ secrets.REVENUECAT_ANDROID_KEY }}
           GOOGLE_MAPS_API_KEY_DEBUG: ${{ secrets.GOOGLE_MAPS_API_KEY_DEBUG }}
           GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
-        run: ./gradlew :app:assembleDebug :app:assembleRelease :app:bundleRelease
+        run: ./gradlew :app:assembleDebug :app:assembleRelease :app:bundleRelease :app:assembleBenchmark :benchmark:assembleBenchmark
 
       - name: Keep the Debug build
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -92,8 +102,9 @@ jobs:
     name: Emulator session checks
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ (github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'android-soak')) && 120 || 45 }}
+    timeout-minutes: ${{ (github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'android-soak')) && 120 || contains(github.event.pull_request.labels.*.name, 'android-screens') && 75 || 45 }}
     env:
+      SCREENS: ${{ contains(github.event.pull_request.labels.*.name, 'android-screens') && '1' || '0' }}
       OFFLINE_SECONDS: ${{ (github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'android-soak')) && '3900' || '15' }}
       ANDROID_SERIAL: emulator-5554
     steps:
@@ -129,6 +140,8 @@ jobs:
             REPLACE_INSTALL=1 bash apps/android/tools/share-checks.sh build/app-debug.apk build/emulator-checks/share
             REPLACE_INSTALL=1 bash apps/android/tools/library-checks.sh build/app-debug.apk build/emulator-checks/library
             bash apps/android/tools/map-checks.sh build/emulator-checks/map
+            [ "$SCREENS" != 1 ] || adb shell cmd uimode night yes
+            [ "$SCREENS" != 1 ] || bash apps/android/tools/account-checks.sh build/emulator-checks/account-dark
 
       - name: Keep the screenshots and logs
         if: always()
@@ -136,4 +149,72 @@ jobs:
         with:
           name: emulator-checks
           path: build/emulator-checks
+          retention-days: 30
+
+  benchmark:
+    name: Startup and scroll benchmark
+    needs: build
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'android-benchmark')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      ANDROID_SERIAL: emulator-5554
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
+
+      - name: Use the shared debug keystore
+        env:
+          ANDROID_DEBUG_KEYSTORE_BASE64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$ANDROID_DEBUG_KEYSTORE_BASE64" ]; then
+            printf '%s' "$ANDROID_DEBUG_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/android-debug.keystore"
+            echo "SHELVR_DEBUG_KEYSTORE=$RUNNER_TEMP/android-debug.keystore" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build the benchmark app and its tests
+        working-directory: apps/android
+        env:
+          GOOGLE_MAPS_API_KEY_DEBUG: ${{ secrets.GOOGLE_MAPS_API_KEY_DEBUG }}
+        run: ./gradlew :app:assembleBenchmark :benchmark:assembleBenchmark
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run the benchmarks
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        env:
+          GOOGLE_MAPS_API_KEY_DEBUG: ${{ secrets.GOOGLE_MAPS_API_KEY_DEBUG }}
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          working-directory: apps/android
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -dns-server 8.8.8.8,1.1.1.1
+          script: ./gradlew :benchmark:connectedBenchmarkAndroidTest -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR
+
+      - name: Keep the results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: android-benchmark
+          path: |
+            apps/android/benchmark/build/outputs/connected_android_test_additional_output
+            apps/android/benchmark/build/outputs/androidTest-results
+            apps/android/benchmark/build/reports/androidTests
           retention-days: 30

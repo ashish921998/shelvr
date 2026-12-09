@@ -255,13 +255,13 @@ Vitest with Node by default and jsdom when browser APIs are needed.
   check, and the pull request's public-contract check hold the line. One-time
   setup is the `CONVEX_DEPLOY_KEY` repo secret. Client updates ship only from
   `release.yml`, which deploys the same commit's backend first.
-- `release.yml` is dispatched manually for EAS store builds (`--auto-submit`
-  requires store credentials on EAS servers) or production-channel OTA.
+- `release.yml` is dispatched manually for Android EAS store builds
+  (`--auto-submit` requires the Play key secret) or Android production-channel
+  OTA. The Expo app no longer ships on iOS.
   Both manual workflows require successful main push CI for the selected
   commit. Release deploys that commit's backend before the client and shares
   Deploy's concurrency group; it also requires `CONVEX_DEPLOY_KEY`.
-  Non-main dispatches fail explicitly. iOS submissions verify the EAS key
-  assignment for the production bundle and Apple team before queueing builds.
+  Non-main dispatches fail explicitly.
 - OTA uses EAS production's plaintext/sensitive variables, never Secret
   values. Both workflows validate readable production Convex URLs and both
   RevenueCat public SDK keys before publishing. Set them with `eas env:set`
@@ -324,7 +324,7 @@ cannot happen.
 | No new code comments: run `/pstack:no-comments`. A comment on a rule we cannot change takes `Comments: kept` | `tools/verify-comments.mjs` fails a file whose comment count rises from the fork point                           | CI `convex api contract`             |
 | OTA reaches only builds with the same native fingerprint                                                     | `tools/verify-ota-compatibility.mjs` blocks the publish; `tools/verify-native-fingerprint.mjs` only warns on PRs | OTA `before_update`; CI warns        |
 | A PR shows how it was verified; UI shows a screenshot                                                        | `tools/verify-pr-evidence.mjs`                                                                                   | CI `PR evidence`                     |
-| A PR records a REVIEW.md review; owner paths wait for Ashish's `/approve <commit>` naming the head           | `tools/verify-pr-evidence.mjs` (`OWNER_PATTERNS`, `ownerApproved`); `owner-approve.yml` re-runs the check        | CI `PR evidence`                     |
+| A PR records a REVIEW.md review                                                                              | `tools/verify-pr-evidence.mjs` (the `### Review` section)                                                        | CI `PR evidence`                     |
 | No high or critical advisories                                                                               | `pnpm run audit`                                                                                                 | `check`, CI on dependency PRs, daily |
 | Public queries and mutations use the auth builders or are in `PUBLIC_ON_PURPOSE`                             | ESLint on raw `query`/`mutation`; `convex/model/publicFunctions.test.ts`; public actions stay review-only        | `lint`, `check:code`                 |
 | A built function refuses a signed-out and a deleting caller before its handler                               | The same test calls each one with a ctx stub and fails if a builder calls the handler first                      | `check:code`                         |

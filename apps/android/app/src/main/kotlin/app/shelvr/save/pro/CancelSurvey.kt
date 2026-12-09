@@ -11,6 +11,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -30,6 +31,7 @@ import androidx.lifecycle.viewModelScope
 import app.shelvr.kit.pro.CancelSurveyEligibility
 import app.shelvr.kit.pro.CancelSurveyResponse
 import app.shelvr.save.R
+import app.shelvr.save.platform.Analytics
 import com.revenuecat.purchases.CacheFetchPolicy
 import com.revenuecat.purchases.Purchases
 import com.revenuecat.purchases.awaitCustomerInfo
@@ -93,6 +95,7 @@ suspend fun ProViewModel.deliverSurvey(owner: ProAccount, responses: PendingSurv
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (_: Exception) {
+        if (isCurrent(owner)) Analytics.failure("cancel_survey_response_failed")
     } finally {
         surveyDelivering = false
     }
@@ -128,6 +131,7 @@ fun CancelSurveyCard(pro: ProViewModel, home: Boolean) {
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
+            if (pro.isCurrent(owner)) Analytics.failure("cancel_survey_eligibility_check_failed")
             eligibility = CancelSurveyEligibility.UNCHECKED
         }
     }
@@ -140,7 +144,12 @@ fun CancelSurveyCard(pro: ProViewModel, home: Boolean) {
         if (home && eligibility == CancelSurveyEligibility.UNCHECKED) consider(id)
     }
 
-    if (pro.surveyClaimRefusals != refusals || eligibility != CancelSurveyEligibility.CANCELLED || !home || !active) return
+    val showing = pro.surveyClaimRefusals == refusals && eligibility == CancelSurveyEligibility.CANCELLED && home && active
+    DisposableEffect(showing) {
+        pro.surveyShowing = showing
+        onDispose { pro.surveyShowing = false }
+    }
+    if (!showing) return
 
     LaunchedEffect(Unit) {
         val owner = account ?: return@LaunchedEffect
@@ -152,6 +161,7 @@ fun CancelSurveyCard(pro: ProViewModel, home: Boolean) {
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
+                if (pro.isCurrent(owner)) Analytics.failure("cancel_survey_claim_failed")
                 false
             }
             if (!pro.isCurrent(owner)) return@launch

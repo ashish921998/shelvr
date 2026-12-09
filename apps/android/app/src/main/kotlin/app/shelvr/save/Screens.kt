@@ -15,7 +15,6 @@ import app.shelvr.kit.onboarding.WelcomePurpose
 import app.shelvr.save.onboarding.OnboardingFlow
 import app.shelvr.save.onboarding.OnboardingGate
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -197,7 +196,7 @@ private fun SignedOutEntry(
 private fun SignInScreen(session: SessionViewModel, openBrowser: (String) -> Boolean, welcome: WelcomePurpose?, back: (() -> Unit)?) {
     val busy by session.busy.collectAsStateWithLifecycle()
     val failed by session.failed.collectAsStateWithLifecycle()
-    val dark = isSystemInDarkTheme()
+    val dark = darkTheme()
     BackHandler(enabled = back != null) { back?.invoke() }
     FillingScroll("sign_in") {
         if (back != null) {
@@ -291,17 +290,17 @@ fun AccountDiagnostics(session: SessionViewModel, userId: String) {
         modifier = Modifier.fillMaxWidth(),
     ) {
         Detail(stringResource(R.string.account_label), userId, "account_id")
-        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Detail(stringResource(R.string.live_query_label), liveText(live.account), "live_query")
-        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Detail(stringResource(R.string.live_query_subscription_label), live.subscription.toString(), "live_query_subscription")
-        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Detail(
             stringResource(R.string.connection_label),
             stringResource(if (connection == WebSocketState.CONNECTED) R.string.connection_connected else R.string.connection_connecting),
             "connection",
         )
-        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Detail(stringResource(R.string.city_stamps_label), stamps, "city_stamps")
     }
 }

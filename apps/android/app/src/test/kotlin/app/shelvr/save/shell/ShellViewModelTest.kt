@@ -2,6 +2,7 @@ package app.shelvr.save.shell
 
 import androidx.lifecycle.SavedStateHandle
 import app.shelvr.kit.links.AppLink
+import app.shelvr.kit.links.HomeTab
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -11,6 +12,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -29,6 +31,128 @@ class ShellViewModelTest {
     private val paris = AppLink.parse("/city/Paris")!!
     private val invite = AppLink.parse("/list-invite/tok")!!
     private val kindAndId = mapOf("notification_kind" to "trial_reminder", "notification_id" to "shelvr.trial-1")
+
+    @Test
+    fun aReturnFromAnOpenedSaveLastsUntilAnotherScreenOpens() {
+        val shell = ShellViewModel(SavedStateHandle())
+        shell.open("/city/Paris")
+        shell.open("/item/a")
+        assertFalse(shell.returnedFromSave.value)
+        shell.back()
+        assertFalse(shell.returnedFromSave.value)
+        shell.open("/item/a")
+        shell.leave(shell.arrival.value, 1, AppLink.parse("/item/a")!!)
+        shell.back()
+        assertFalse(shell.returnedFromSave.value)
+        shell.open("/item/a")
+        shell.back()
+        assertTrue(shell.returnedFromSave.value)
+        shell.select(HomeTab.LIBRARY)
+        assertTrue(shell.returnedFromSave.value)
+        shell.open("/add")
+        assertFalse(shell.returnedFromSave.value)
+        shell.open("/item/a")
+        shell.back()
+        shell.back()
+        assertTrue(shell.returnedFromSave.value)
+        shell.open("/paywall")
+        assertFalse(shell.returnedFromSave.value)
+        shell.closeBilling()
+        shell.open("/item/a")
+        shell.back()
+        shell.open("/saves")
+        assertFalse(shell.returnedFromSave.value)
+    }
+
+    @Test
+    fun anOverlayArrivalKeepsTheScreensBelowIt() {
+        val shell = ShellViewModel(SavedStateHandle())
+        shell.open("/new-shared-list")
+        val before = shell.arrival.value
+        val paywall = AppLink.parse("/paywall")!!
+        repeat(2) {
+            shell.receive(paywall)
+            shell.takePending()
+            assertEquals(listOf("/new-shared-list"), shell.state.value.routes)
+            assertTrue(shell.state.value.billing)
+            assertEquals(before, shell.arrival.value)
+        }
+        shell.closeBilling()
+        assertEquals(listOf("/new-shared-list"), shell.state.value.routes)
+        assertFalse(shell.state.value.billing)
+        shell.receive(paris)
+        shell.takePending()
+        assertEquals(listOf("/city/Paris"), shell.state.value.routes)
+        assertEquals(before + 1, shell.arrival.value)
+    }
+
+    @Test
+    fun aRepeatedAddUnderBillingLeavesEverythingInPlace() {
+        val shell = ShellViewModel(SavedStateHandle())
+        shell.open("/add-spots")
+        shell.open("/add")
+        shell.open("/paywall")
+        val before = shell.state.value
+        val arrival = shell.arrival.value
+        shell.receive(AppLink.parse("/add")!!)
+        shell.takePending()
+        assertEquals(before, shell.state.value)
+        assertEquals(arrival, shell.arrival.value)
+    }
+
+    @Test
+    fun closingALowerOverlayByIdKeepsTheNewerOneAndSurvivesProcessDeath() {
+        val saved = SavedStateHandle()
+        val shell = ShellViewModel(saved)
+        shell.open("/photo")
+        shell.open("/add")
+        val newer = shell.state.value.overlays.last()
+        shell.close(shell.state.value.overlays.first().id)
+        assertEquals(listOf(newer), shell.state.value.overlays)
+        shell.open("/paywall")
+        val restored = ShellViewModel(saved)
+        assertEquals(shell.state.value, restored.state.value)
+        restored.close(newer.id)
+        assertTrue(restored.state.value.overlays.isEmpty())
+    }
+
+    @Test
+    fun aScreenFromAnEarlierArrivalCannotLeaveTheNewOne() {
+        val saved = SavedStateHandle()
+        val shell = ShellViewModel(saved)
+        shell.open("/item/a")
+        shell.open("/photo")
+        val arrival = shell.arrival.value
+        shell.leave(arrival, 0, AppLink.parse("/item/a")!!)
+        assertTrue(shell.state.value.stack.isEmpty())
+        assertEquals(AppLink.parse("/photo"), shell.state.value.overlay)
+        shell.open("/item/a")
+        shell.leave(arrival - 1, 0, AppLink.parse("/item/a")!!)
+        assertEquals(listOf(AppLink.parse("/item/a")), shell.state.value.stack)
+        assertEquals(shell.state.value, ShellViewModel(saved).state.value)
+    }
+
+    @Test
+    fun aSavedLinkReturnsHomeAndKeepsTheTab() {
+        val shell = ShellViewModel(SavedStateHandle())
+        shell.open("/add-spots")
+        shell.open("/add")
+        shell.linkSaved("item1")
+        assertTrue(shell.state.value.stack.isEmpty())
+        assertEquals(AppLink.parse("/add"), shell.state.value.overlay)
+        assertEquals("item1", shell.savedLink.value)
+        shell.savedLinkShown("item1")
+        assertNull(shell.savedLink.value)
+    }
+
+    @Test
+    fun anEarlierSnackbarLeavesANewerSavedLink() {
+        val shell = ShellViewModel(SavedStateHandle())
+        shell.linkSaved("item1")
+        shell.linkSaved("item2")
+        shell.savedLinkShown("item1")
+        assertEquals("item2", shell.savedLink.value)
+    }
 
     @Test
     fun aPushSentToThisSessionOpens() {

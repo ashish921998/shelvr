@@ -63,7 +63,7 @@ function Piece({
   );
 }
 
-function Confetti() {
+export function Confetti() {
   const { theme } = useUnistyles();
   const { width, height } = useWindowDimensions();
   const colors = [
