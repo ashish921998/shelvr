@@ -127,3 +127,22 @@ import Testing
   #expect(LibrarySave.inCity(saves, "Girona").map(\.id) == ["a"])
   #expect(LibrarySave.inCity(saves, "Rome").isEmpty)
 }
+
+@Test func headingKeepsOnlyInWordLatinApostrophesWhole() throws {
+  let copy = Copy()
+  func heading(_ title: String) throws -> String {
+    let json = #"{"_id":"a","_creationTime":0,"status":"ready","title":"\#(title)"}"#
+    return try JSONDecoder().decode(LibrarySave.self, from: Data(json.utf8)).heading(copy: copy)
+  }
+  #expect(try heading("San Francisco's Prettiest") == "San Francisco\u{2060}'\u{2060}s Prettiest")
+  #expect(try heading("Joe’s") == "Joe\u{2060}’\u{2060}s")
+  for unchanged in ["Where to eat 'Instagrammable' brunch", "rock 'n' roll", "5'10", "東京'寿司'店", "plain"] {
+    #expect(try heading(unchanged) == unchanged)
+  }
+}
+
+@Test func loadingPlaceholderDecodesWithItsTitleAndCity() {
+  let save = LibrarySave.placeholder(title: "Filler", city: "City name")
+  #expect(save.title == "Filler")
+  #expect(save.cities == ["City name"])
+}

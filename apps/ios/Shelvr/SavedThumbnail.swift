@@ -14,7 +14,7 @@ enum SavedThumbnail {
     return nil
   }
 
-  static func fetch(_ url: URL?, pixels: Int, session: URLSession) async -> Fetch {
+  @concurrent static func fetch(_ url: URL?, pixels: Int, session: URLSession) async -> Fetch {
     guard let url, url.scheme?.lowercased() == "https" else { return .unavailable }
     do {
       let (file, response) = try await session.download(for: URLRequest(url: url, timeoutInterval: 8))

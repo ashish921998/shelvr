@@ -7,15 +7,15 @@ the product model, architecture, commands, and conventions. Keep this file
 short and use it as the routing layer rather than duplicating that reference.
 
 Before editing native app code, consult the Expo SDK 58 documentation linked in
-`CLAUDE.md`. Before editing `apps/native/convex/**`, read
-`apps/native/convex/_generated/ai/guidelines.md` and use the Convex-specific
+`CLAUDE.md`. Before editing `apps/backend/convex/**`, read
+`apps/backend/convex/_generated/ai/guidelines.md` and use the Convex-specific
 workflow described there.
 
 ## Repository map
 
-- `apps/native` is the full product: Expo Router client plus Convex backend.
+- `apps/native` is the Expo Router client.
 - `apps/web` is the marketing site and its server-backed waitlist routes.
-- `apps/native/convex` is the backend source of truth.
+- `apps/backend` is the Convex backend package; `apps/backend/convex` is its source of truth.
 - `apps/ios` is the SwiftUI app that replaces the Expo client on iOS, one milestone at a time
   (`docs/plans/swift-migration.md`). The Expo client stays as the Android app. Logic lives in the `ShelvrKit` package, which
   `swift test` runs on the Mac; `Shelvr.xcodeproj` holds the views. Debug builds are
@@ -23,8 +23,8 @@ workflow described there.
 
 ### Where things live
 
-Check here before searching. Paths that start with `src/` or `convex/` are
-under `apps/native`. Paths that start with `apps/`, `docs/`, `tools/` or
+Check here before searching. Paths that start with `src/` are under `apps/native`
+and paths that start with `convex/` are under `apps/backend`. Paths that start with `apps/`, `docs/`, `tools/` or
 `.github/` are relative to the repository root.
 
 - **No `hooks/` or `features/` directory.** Hooks and feature logic sit flat in
@@ -177,7 +177,7 @@ under `apps/native`. Paths that start with `apps/`, `docs/`, `tools/` or
 ESLint enforces file and identifier naming (`eslint-plugin-check-file` and
 `@typescript-eslint/naming-convention`; generated Convex files are exempt).
 
-- `apps/native/convex/**` modules and their co-located tests are
+- `apps/backend/convex/**` modules and their co-located tests are
   lowerCamelCase.
 - `apps/native/src/**` files are kebab-case.
 - `apps/web/src/components/**` are PascalCase, `src/lib` modules are
@@ -225,7 +225,7 @@ against `_generated/api.d.ts` before removing it. Advisories
 with no compatible fix yet are baselined in `pnpm.auditConfig.ignoreGhsas` in
 the root `package.json`; re-evaluate that list when bumping dependencies.
 Use `pnpm run coverage` when iterating on test changes. Tests are co-located
-under `apps/native/convex/**`, `apps/native/src/**`, and `apps/web/src/**`.
+under `apps/backend/convex/**`, `apps/native/src/**`, and `apps/web/src/**`.
 Convex tests use `newConvexTest()` from `convex/test.setup.ts`; web tests use
 Vitest with Node by default and jsdom when browser APIs are needed.
 

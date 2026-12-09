@@ -6,11 +6,13 @@ import UIKit
   enum Source {
     case url(URL)
     case lookAround(MapPlace)
+    case spot(CLLocationCoordinate2D)
 
     var id: String {
       switch self {
       case .url(let url): "url " + url.absoluteString
       case .lookAround(let place): "look " + place.id
+      case .spot(let point): "spot \(point.latitude),\(point.longitude)"
       }
     }
   }
@@ -34,7 +36,8 @@ import UIKit
     let task = Task {
       switch source {
       case .url(let url): try await Self.thumbnail(url)
-      case .lookAround(let place): try await Self.lookAround(place)
+      case .lookAround(let place): try await Self.lookAround(appleId: place.appleId, at: .init(latitude: place.lat, longitude: place.lng))
+      case .spot(let point): try await Self.lookAround(appleId: nil, at: point)
       }
     }
     pending[id] = task
@@ -45,7 +48,7 @@ import UIKit
     return image
   }
 
-  private nonisolated static func thumbnail(_ url: URL) async throws -> UIImage? {
+  @concurrent private static func thumbnail(_ url: URL) async throws -> UIImage? {
     switch await SavedThumbnail.fetch(url, pixels: 120, session: .shared) {
     case .image(let data): return UIImage(data: data)
     case .retry: throw URLError(.networkConnectionLost)
@@ -53,14 +56,14 @@ import UIKit
     }
   }
 
-  private nonisolated static func lookAround(_ place: MapPlace) async throws -> UIImage? {
+  private nonisolated static func lookAround(appleId: String?, at point: CLLocationCoordinate2D) async throws -> UIImage? {
     var scene: MKLookAroundScene?
-    if let raw = place.appleId, let identifier = MKMapItem.Identifier(rawValue: raw),
+    if let raw = appleId, let identifier = MKMapItem.Identifier(rawValue: raw),
       let item = try? await MKMapItemRequest(mapItemIdentifier: identifier).mapItem {
       scene = try? await MKLookAroundSceneRequest(mapItem: item).scene
     }
     if scene == nil {
-      scene = try await MKLookAroundSceneRequest(coordinate: .init(latitude: place.lat, longitude: place.lng)).scene
+      scene = try await MKLookAroundSceneRequest(coordinate: point).scene
     }
     guard let scene else { return nil }
     let options = MKLookAroundSnapshotter.Options()

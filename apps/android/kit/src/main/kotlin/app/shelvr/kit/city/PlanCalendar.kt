@@ -1,0 +1,114 @@
+package app.shelvr.kit.city
+
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeParseException
+import java.time.temporal.ChronoUnit
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class CalendarTrip(
+    @SerialName("_id") val id: String,
+    val name: String? = null,
+    val city: String,
+    val startDate: String? = null,
+    @Serializable(with = WholeNumber::class) val dayCount: Int,
+)
+
+data class CalendarTripDay(val trip: CalendarTrip, val day: Int)
+
+@Serializable
+data class SavedDatePlan(
+    @SerialName("_id") val id: String,
+    val city: String,
+    val date: String,
+    val stops: List<Stop>,
+) {
+    @Serializable
+    data class Stop(val name: String, val lat: Double, val lng: Double, val area: String? = null)
+
+    fun matches(evening: List<EveningStop>): Boolean =
+        stops.size == evening.size && stops.zip(evening).all { (saved, stop) -> saved.lat == stop.lat && saved.lng == stop.lng }
+}
+
+data class PlanDay(val date: LocalDate) : Comparable<PlanDay> {
+    val key: String get() = date.toString()
+
+    val week: List<PlanDay> get() = (0L until 7L).map { adding(it - (date.dayOfWeek.value - 1)) }
+
+    fun adding(days: Long): PlanDay = PlanDay(date.plusDays(days))
+
+    fun daysSince(start: PlanDay): Long = ChronoUnit.DAYS.between(start.date, date)
+
+    override fun compareTo(other: PlanDay): Int = date.compareTo(other.date)
+
+    companion object {
+        private val KEY = Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}")
+
+        fun parse(key: String): PlanDay? {
+            if (!KEY.matches(key)) return null
+            return try {
+                PlanDay(LocalDate.parse(key))
+            } catch (_: DateTimeParseException) {
+                null
+            }
+        }
+
+        fun today(zone: ZoneId = ZoneId.systemDefault(), now: Instant = Instant.now()): PlanDay = PlanDay(now.atZone(zone).toLocalDate())
+    }
+}
+
+data class PlanAgenda(val trips: List<CalendarTripDay>, val plans: List<SavedDatePlan>) {
+    val isEmpty: Boolean get() = trips.isEmpty() && plans.isEmpty()
+}
+
+object PlanCalendar {
+    const val LONGEST_TRIP = 15
+
+    fun tripRange(week: List<PlanDay>): Pair<PlanDay, PlanDay>? {
+        val first = week.firstOrNull() ?: return null
+        return first.adding(-(LONGEST_TRIP - 1L)) to week.last()
+    }
+
+    fun trips(day: PlanDay, trips: List<CalendarTrip>): List<CalendarTripDay> =
+        trips.mapNotNull { trip ->
+            val start = trip.startDate?.let { PlanDay.parse(it) } ?: return@mapNotNull null
+            val offset = day.daysSince(start)
+            if (offset < 0 || offset >= trip.dayCount) null else CalendarTripDay(trip, offset.toInt() + 1)
+        }.sortedWith(compareBy({ it.trip.startDate.orEmpty() }, { it.trip.id }))
+
+    fun agenda(day: PlanDay, trips: List<CalendarTrip>, plans: List<SavedDatePlan>): PlanAgenda =
+        PlanAgenda(trips(day, trips), plans.filter { it.date == day.key })
+
+    fun calendarTrips(from: PlanDay, to: PlanDay) =
+        ConvexCall("tripPlannerData:listTripsStarting", mapOf("from" to from.key, "to" to to.key))
+
+    fun savedDatePlans(from: PlanDay, to: PlanDay) =
+        ConvexCall("savedDatePlans:listDatePlansBetween", mapOf("from" to from.key, "to" to to.key))
+
+    fun deleteDatePlan(id: String) = ConvexCall("savedDatePlans:deleteDatePlan", mapOf("planId" to id))
+
+    fun saveDatePlan(city: String, day: PlanDay, stops: List<EveningStop>, listId: String? = null) = ConvexCall(
+        "savedDatePlans:saveDatePlan",
+        buildMap {
+            put("city", city)
+            put("date", day.key)
+            put(
+                "stops",
+                stops.map { stop ->
+                    buildMap<String, Any?> {
+                        put("name", stop.name)
+                        put("lat", stop.lat)
+                        put("lng", stop.lng)
+                        stop.appleId?.let { put("appleId", it) }
+                        stop.itemId?.let { put("itemId", it) }
+                        stop.area?.let { put("area", it) }
+                    }
+                },
+            )
+            listId?.let { put("listId", it) }
+        },
+    )
+}

@@ -240,6 +240,7 @@ type MessageParams = {
   "share.savedFragment": undefined;
   "share.retryHelp": undefined;
   "share.itemFailure": undefined;
+  "share.notQueued": undefined;
   "share.continueSaved": undefined;
   "share.finishFailed": undefined;
   "share.success": undefined;
@@ -315,6 +316,13 @@ type MessageParams = {
   "spaces.emptyTitle": undefined;
   "spaces.emptyBody": undefined;
   "plan.make": undefined;
+  "plan.whenTitle": undefined;
+  "plan.whenBody": { city: string };
+  "plan.whenTonight": undefined;
+  "plan.whenDay": undefined;
+  "plan.whenDayDetail": undefined;
+  "plan.whenDays": undefined;
+  "plan.whenPlanDay": undefined;
   "plan.button": undefined;
   "plan.pickerTitle": undefined;
   "plan.pickerBody": undefined;
@@ -559,10 +567,6 @@ type MessageParams = {
   "appearance.light": undefined;
   "appearance.warmDark": undefined;
   "appearance.neutralDark": undefined;
-  "widget.emptyTitle": undefined;
-  "widget.emptyBody": undefined;
-  "widget.proTitle": undefined;
-  "widget.proBody": undefined;
   "item.savedItem": undefined;
   "item.link": undefined;
   "item.photo": undefined;
@@ -607,8 +611,6 @@ type MessageParams = {
   "spaces.addedTo": { space: string };
   "spaces.removedFrom": { space: string };
   "errors.saveFallback": undefined;
-  "widget.title": undefined;
-  "widget.description": undefined;
   "permissions.photosUsage": undefined;
   "permissions.photosAddUsage": undefined;
   "permissions.calendarUsage": undefined;
@@ -794,6 +796,7 @@ type MessageParams = {
   "aha.sheetSuggestions": undefined;
   "aha.addedTo": { city: string };
   "aha.cityPlaces": { city: string };
+  "aha.reelTeaser": { city: string };
   "aha.fromReel": { handle: string };
   "aha.reelBy": { handle: string };
   "welcomeLetter.title": undefined;
@@ -854,6 +857,7 @@ type MessageParams = {
   "map.visitStatus": undefined;
   "map.searchPlaceholder": undefined;
   "map.searchNoResults": { query: string };
+  "map.overtureAttribution": undefined;
   "map.searchMore": { count: number; total: number };
   "map.showMyLocation": undefined;
   "map.closedToday": undefined;
@@ -1258,6 +1262,7 @@ type MessageParams = {
   "onboardingQ.cityTitleOut": undefined;
   "onboardingChart.title": undefined;
   "onboardingChart.lost": undefined;
+  "onboardingChart.body": undefined;
   "onboardingChart.goalDate": undefined;
   "onboardingChart.goalTrip": undefined;
   "onboardingChart.goalWeekend": undefined;
@@ -1330,13 +1335,13 @@ type MessageParams = {
   "navigation.explore": undefined;
   "cityMap.showList": undefined;
   "cityMap.seeMore": { count: number };
-  "homePlaces.recentSaves": undefined;
   "placePage.call": undefined;
   "placePage.website": undefined;
   "placePage.savesTab": undefined;
   "placePage.aboutTab": undefined;
   "item.savedFrom": { source: string };
   "calendar.emptyDay": undefined;
+  "calendar.fromYourSaves": undefined;
 };
 export type MessageKey = keyof MessageParams;
 export type TextMessageKey = {

@@ -49,6 +49,10 @@ public struct LibrarySave: Decodable, Identifiable, Sendable, HasCover {
       .first { !$0.isEmpty } ?? copy("homePlaces.untitled")
   }
 
+  public func heading(copy: Copy) -> String {
+    name(copy: copy).replacing(/(\p{Latin})(['’])(?=\p{Latin})/) { "\($0.1)\u{2060}\($0.2)\u{2060}" }
+  }
+
   public static func days(_ saves: [Self], calendar: Calendar = .current) -> [(Date, [Self])] {
     let groups = Dictionary(grouping: saves) { calendar.startOfDay(for: $0.created) }
     return groups.keys.sorted(by: >).map { day in

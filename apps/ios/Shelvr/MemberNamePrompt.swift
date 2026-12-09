@@ -24,7 +24,7 @@ struct MemberNamePrompt: View {
 
   var body: some View {
     NavigationStack {
-      Form {
+      PaletteForm {
         Section {
           TextField(copy("sharedLists.yourName"), text: $name).textContentType(.givenName)
         } footer: {

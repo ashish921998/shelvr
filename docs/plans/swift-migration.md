@@ -2,11 +2,11 @@
 
 Goal: replace the Expo client in `apps/native` on iOS with a native SwiftUI app in `apps/ios`;
 the Expo client stays as the Android app. The
-Convex backend in `apps/native/convex` stays as it is. The new app ships as an update to the
+Convex backend in `apps/backend/convex` stays as it is. The new app ships as an update to the
 same App Store app, so every installed user keeps their account, saves and subscription.
 
 Each milestone below is one pull request. It lands on `main` only when its checks pass. The
-Expo app keeps shipping on iOS until the Swift app passes final QA, and stays as the Android app
+Expo app no longer ships on iOS: the Swift app replaced it with 1.0.14. It stays as the Android app
 until the Kotlin app replaces it ([Android migration plan](android-migration.md)), so `apps/native`
 is not deleted yet.
 
@@ -45,8 +45,8 @@ is not deleted yet.
 | --- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1   | Foundation             | Xcode project, `ShelvrKit`, Convex client, Convex Auth session (Apple, Google, anonymous in Debug), sign-in screen, signed-in placeholder                                                                          | `swift test` (unit tests, a live test and a 65-minute token expiry soak on the dev deployment); simulator screenshots of sign-in and signed-in |
 | 2   | Upgrade continuity     | Dropped. With few users, existing users sign in and onboard again after the update, as with the session, and Siri gets new capture credentials. Milestone 11 reads the Expo push installation id                   | None                                                                                                                                           |
-| 3   | App shell and links    | Map and Library tabs, the tab bar (+, Go out), one URL parser for every link shape old builds, pushes, widgets and Siri use (retired routes open Home)                                                             | Table test ported from `home-href.test.ts` and `+native-intent` cases                                                                          |
-| 4   | Saving                 | Paste a link, native share extension, photo saves (Pro), App Intents and Siri, Recent Saves widget                                                                                                                 | Share a reel from Safari on the simulator; the save settles with a place                                                                       |
+| 3   | App shell and links    | Map and Library tabs, the tab bar (+, Go out), one URL parser for every link shape old builds, pushes and Siri use (retired routes open Home)                                                                      | Table test ported from `home-href.test.ts` and `+native-intent` cases                                                                          |
+| 4   | Saving                 | Paste a link, native share extension, photo saves (Pro), App Intents and Siri                                                                                                                                      | Share a reel from Safari on the simulator; the save settles with a place                                                                       |
 | 5   | Library                | Home feed (paged `items:listItemsPage`), Recents, Cities, All saves, item detail, edit places, review and unplaced saves                                                                                           | Screenshots against the Expo build with the same dev fixtures                                                                                  |
 | 6   | Map                    | MapKit map with pins and clusters, Discover places by area (`places:inArea`, same power-of-two boxes), filters, place card, a redesigned opening camera                                                            | Golden boxes from the TypeScript zoom helpers; simulator walk-through                                                                          |
 | 7   | Paywall and plans      | RevenueCat with `appUserID` = Convex `users._id`, the dashboard paywall with its custom variables, the Pro gate (`pro_required`), free saves, plan gate, Customer Center, trial reminders, cancel survey           | Sandbox purchase on the dev RevenueCat project; `subscriptions:getEntitlement` flips                                                           |
@@ -63,7 +63,7 @@ read by both `MapParityTests.swift` and `apps/native/src/lib/swift-map.test.ts`.
 
 ## Gates that wait for Ashish
 
-- **App Store submission** of the Swift build.
+- **App Store submission** of the Swift build. Done: 1.0.14 is live.
 - **Retiring the Expo client on iOS.** Done: `release.yml` builds and publishes Android only,
   `production.ios` in `apps/native/released-builds.json` is `null`, and the pull-request
   fingerprint warning checks Android only. The Expo client stays as the Android app, so
@@ -74,6 +74,12 @@ read by both `MapParityTests.swift` and `apps/native/src/lib/swift-map.test.ts`.
 The Swift CI workflow runs the package tests and arm64 simulator build on changes to
 `apps/ios`, the shared locale JSON files, or the workflow itself.
 
+Release builds of the Swift app run on Xcode Cloud, not on a Mac: the Release workflow
+archives `main`, signs it with Apple-managed automatic signing and sends it to TestFlight.
+`apps/ios/ci_scripts/ci_post_clone.sh` fills the production SDK settings from the workflow's
+secrets. `apps/ios/Config/release.sh` stays as the fallback. Steps are in
+[the iOS README](../../apps/ios/README.md#release-builds).
+
 ## Risks and how each milestone handles them
 
 - **Signed-out users after the update.** Accepted. The Swift app does not import the Expo
@@ -82,12 +88,13 @@ The Swift CI workflow runs the package tests and arm64 simulator build on change
   Expo token that can replace a newer Swift session. Production builds offer only Apple and
   Google sign-in, so signing in again returns the same account. The Expo refresh token stays
   unused in the Keychain (service `app:no-auth`).
-- **Push stops or doubles.** The backend sends only through Expo. The Swift app must register an
-  `ExponentPushToken`, reuse the Expo installation id so the token does not change, and keep
-  revoking old tokens on sign-out. A new installation id gives a second token for the same
-  phone, and every push arrives twice. Milestone 11 reads the id the Expo build stored
-  before registering: a Keychain generic password with service = bundle id and
-  account = `EXDeviceInstallationUUIDKey` (expo-notifications 58.1.5).
+- **Push stops or doubles.** The backend sends only through Expo until milestone 13 of the [Android
+  plan](android-migration.md) moves both native apps to FCM and APNs. Until then the Swift app must
+  register an `ExponentPushToken`, reuse the Expo installation id so the token does not change, and
+  keep revoking old tokens on sign-out. A new installation id gives a second token for the same
+  phone, and every push arrives twice. Milestone 11 reads the id the Expo build stored before
+  registering: a Keychain generic password with service = bundle id and account =
+  `EXDeviceInstallationUUIDKey` (expo-notifications 58.1.5).
 - **Duplicate saves.** Retries must reuse the same `operationId` (`share:<uuid>`,
   `link:<uuid>`, `image:<uuid>`, `siri:<uuid>`).
 - **Client copies of server rules drift.** Pin dedup, kinds and emoji, visited matching and vote

@@ -26,7 +26,7 @@ struct SignedInView: View {
       TabView(selection: $tab) {
         Tab(value: HomeTab.calendar) { tabRoot(.calendar, palette: palette) { CalendarView(palette: palette, city: mapCity) } }
         Tab(value: HomeTab.map) {
-          SavedPlacesMap(open: open, push: { setPath(path + [$0]) }, cityInView: $mapCity, searchFocusChanged: { mapSearchFocused = $0 })
+          SavedPlacesMap(open: open, plan: { setPath(path + [$0]) }, cityInView: $mapCity, searchFocusChanged: { mapSearchFocused = $0 })
             .toolbar(.hidden, for: .tabBar)
         }
         Tab(value: HomeTab.explore) {
@@ -172,7 +172,7 @@ struct SignedInView: View {
             guard path.last == link, let edit = AppLink("/edit-save-places?itemId=" + link.path[1]) else { return }
             path.append(edit)
           }.id(link)
-        case "city" where link.path.count == 2: CityPageView(city: link.path[1]).id(link.path[1])
+        case "city" where link.path.count == 2: CityPageView(city: link.path[1]) { setPath(path + [$0]) }.id(link.path[1])
         case "cities": LibraryCitiesView()
         case "item" where link.path.count == 2: LibraryItemView(id: link.path[1], from: link.query.first { $0.name == "from" }?.value)
         case "edit-save-places":
@@ -195,11 +195,8 @@ struct SignedInView: View {
                 path[path.count - 1] = created
               }.id(link)
             } else if link.path == ["go-out"] {
-              GoOutView(city: city, listID: listID) { destination in
-                var parts = URLComponents()
-                parts.path = destination
-                parts.queryItems = link.query
-                if path.last == link, let next = parts.string.flatMap({ AppLink($0) }) { path[path.count - 1] = next }
+              PlanWhenView(city: city, listID: listID, from: "go_out") { next in
+                if path.last == link { path[path.count - 1] = next }
               }.id(link)
             } else {
               let date = link.query.first { $0.name == "date" }?.value
@@ -207,7 +204,7 @@ struct SignedInView: View {
             }
           } else if let listID = PlanRoutes.listID(link) {
             SocialQuery(query: "sharedLists:getSharedList", arguments: ["listId": listID], type: SharedListDetail?.self) { list in
-              List(list?.cities ?? [], id: \.self) { city in
+              PaletteList { ForEach(list?.cities ?? [], id: \.self) { city in
                 var route: URLComponents {
                   var parts = URLComponents()
                   parts.path = link.path.first == "new-trip" ? "/new-trip" : "/date-plan"
@@ -215,7 +212,7 @@ struct SignedInView: View {
                   return parts
                 }
                 if let target = route.string.flatMap({ AppLink($0) }) { NavigationLink(city, value: target) }
-              }
+              } }
             }
           } else {
             PlanCityView(trip: link.path.first == "new-trip", date: link.query.first { $0.name == "date" }?.value) { target in
@@ -241,6 +238,9 @@ struct SignedInView: View {
         default: ShellDestination(link: link)
         } }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .scrollContentBackground(.hidden)
+        .background(palette.background.ignoresSafeArea())
         .toolbarTitleDisplayMode(.inline)
       }
     }
@@ -366,10 +366,10 @@ private struct PlanCityView: View {
           ContentUnavailableView(copy("plan.emptyTitle"), systemImage: "mappin",
             description: Text(copy("homePlaces.planNeedsPlaces")))
         } else {
-          List(cities, id: \.city) { city in
+          PaletteList { ForEach(cities, id: \.city) { city in
             var url: URLComponents {
               var parts = URLComponents()
-              parts.path = trip ? "/new-trip" : "/go-out"
+              parts.path = trip ? "/new-trip" : date == nil ? "/go-out" : "/date-plan"
               parts.queryItems = [URLQueryItem(name: "city", value: city.city)]
               if trip { parts.queryItems?.append(URLQueryItem(name: "mode", value: "generate")) }
               else if let date { parts.queryItems?.append(URLQueryItem(name: "date", value: date)) }
@@ -381,13 +381,13 @@ private struct PlanCityView: View {
                   if cities.count == 1 { singleCity(link) }
                 }
             }
-          }
+          } }
         }
       } else {
         ProgressView()
       }
     }
-    .navigationTitle(copy(trip ? "homePlaces.planTrip" : "plan.goOut"))
+    .navigationTitle(copy(trip ? "homePlaces.planTrip" : "plan.make"))
     .task(id: attempt) {
       failed = false
       do {

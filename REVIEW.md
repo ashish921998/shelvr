@@ -25,7 +25,8 @@ file in the prompt.
    `git log $base..HEAD` and the PR description. They say what the change claims to do.
 2. **Read around the diff.** The whole of each changed function, and its callers. A public
    Convex function also has callers you cannot grep: app builds already installed.
-3. **Run the cheap checks.** `pnpm --filter native-app test <changed test files>`, and
+3. **Run the cheap checks.** `pnpm --filter backend test <changed convex/ test files>` and
+   `pnpm --filter native-app test <changed src/ test files>`, and
    `pnpm run verify:convex-api` for a Convex change. A failure is a finding.
 4. **Hunt.** Go through the house rules below. Then ask the four questions this app
    gets wrong most often:
@@ -64,7 +65,7 @@ is a good result; say it plainly.
 Then each finding:
 
 ```
-[Important] apps/native/convex/items.ts:812
+[Important] apps/backend/convex/items.ts:812
 What fails: <what a person would notice>
 How: <the input or caller, and the path to the wrong result>
 Proof: <the command and its output, or the file:line chain>
@@ -103,7 +104,7 @@ see it. Flag it in the report.
 
 ## House rules
 
-Backend (`apps/native/convex`):
+Backend (`apps/backend/convex`):
 
 - [ ] Public queries and mutations use `authedQuery` / `authedMutation` and read
       `ctx.userId`, or sit in `PUBLIC_ON_PURPOSE` with a reason that matches the handler.
@@ -124,7 +125,8 @@ Backend (`apps/native/convex`):
 - [ ] Growing tables are read through an index, not `.filter()`.
 - [ ] Logs go through `logEvent` with scalar fields: no messages, URLs, user content or
       secrets.
-- [ ] External fetches go through `safeFetch`.
+- [ ] Fetches of a URL a user or a page supplied go through `safeFetch`; fixed provider APIs use
+      plain `fetch` with a timeout.
 - [ ] Test harnesses come from `newConvexTest()`.
 
 Native app (`apps/native/src`):

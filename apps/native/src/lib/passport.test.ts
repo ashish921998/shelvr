@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Id } from "@convex/_generated/dataModel";
+import { cityStampCounts } from "@convex/model/cityStamps";
 import {
   CARD_PLACES,
   completionFor,
@@ -221,4 +222,29 @@ describe("next to stamp", () => {
     expect(completionFor(rows, "Kyoto")).toBeUndefined();
     expect(completionFor(undefined, "Lisbon")).toBeUndefined();
   });
+});
+
+it("keeps the native Passport sections vector in sync", async () => {
+  const { default: vector } =
+    await import("../../../ios/TestData/passport-sections.json");
+  const stamps = vector.stamps.map((place) => ({
+    ...place,
+    itemId: ITEM,
+  })) as Stamp[];
+  const { stamped, waiting, cities } = passportSections(
+    stamps,
+    vector.completion,
+    vector.cities,
+  );
+  const counts = cityStampCounts(stamps, vector.cities);
+  expect({
+    sections: [...stamped, ...waiting].map((section) => ({
+      city: section.city,
+      places: section.stamps.map((place) => place.name),
+      total: section.completion?.total ?? null,
+      cityStamp: section.cityStamp?.city ?? null,
+    })),
+    standalone: cities.map((city) => city.city),
+    counts: { cities: counts.cities, countries: counts.countries.size },
+  }).toEqual(vector.expected);
 });

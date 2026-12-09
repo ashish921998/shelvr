@@ -58,8 +58,6 @@ const SWIFT: Record<keyof AnalyticsEventProperties, SwiftStatus> = {
   share_spots_place_restored: "sent",
   share_spots_fix_opened: "sent",
   share_spots_left: "sent",
-  widget_cleared: "sent",
-  widget_sync_failed: "sent",
   map_opened: "sent",
   map_place_opened: "sent",
   map_filter_selected: "sent",
@@ -70,7 +68,10 @@ const SWIFT: Record<keyof AnalyticsEventProperties, SwiftStatus> = {
   city_plan_started: "sent",
   city_card_share_sheet_opened: "sent",
   go_out_opened: "sent",
-  go_out_spot_opened: "sent",
+  go_out_spot_opened: {
+    missing:
+      "Swift plans through the Make a plan sheet, which has no quick pick",
+  },
   date_plan_started: "sent",
   date_plan_made: "sent",
   date_plan_failed: "sent",

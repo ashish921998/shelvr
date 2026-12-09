@@ -53,22 +53,37 @@ describe("Firebase build configuration", () => {
   );
 });
 
-it("isolates the widget group and callback scheme for co-installed variants", () => {
+it("isolates the share extension group and callback scheme for co-installed variants", () => {
   for (const variant of ["development", "preview", "production"]) {
     const config = validate(variant, "ios") as unknown as {
       scheme: string;
-      plugins: (string | [string, { groupIdentifier?: string }])[];
+      extra: {
+        eas: {
+          build: {
+            experimental: {
+              ios: {
+                appExtensions: {
+                  targetName: string;
+                  entitlements: Record<string, string[]>;
+                }[];
+              };
+            };
+          };
+        };
+      };
     };
-    const widget = config.plugins.find(
-      (plugin) => Array.isArray(plugin) && plugin[0] === "expo-widgets",
-    ) as [string, { groupIdentifier: string }];
+    const share = config.extra.eas.build.experimental.ios.appExtensions.find(
+      (ext) => ext.targetName === "expo-sharing-extension",
+    );
     const suffix =
       variant === "production"
         ? ""
         : variant === "preview"
           ? ".preview"
           : ".dev";
-    expect(widget[1].groupIdentifier).toBe(`group.app.shelvr.save${suffix}`);
+    expect(
+      share?.entitlements["com.apple.security.application-groups"],
+    ).toEqual([`group.app.shelvr.save${suffix}`]);
     expect(config.scheme).toBe(
       variant === "production" ? "shelvr" : `shelvr${suffix.replace(".", "-")}`,
     );

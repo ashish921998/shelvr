@@ -3,7 +3,7 @@ import SwiftUI
 import UserNotifications
 
 @MainActor
-final class PushDevice: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate, ObservableObject {
+final class PushDevice: NSObject, UIApplicationDelegate, nonisolated UNUserNotificationCenterDelegate, nonisolated ObservableObject {
   @Published private(set) var delivery = PushDeliveryState()
   @Published var link: AppLink?
   @Published private(set) var authorizationRevision = 0
@@ -84,7 +84,19 @@ final class PushDevice: NSObject, UIApplicationDelegate, UNUserNotificationCente
   nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification)
     async -> UNNotificationPresentationOptions {
     if Self.isLocalTrial(notification.request) { return [.banner, .list] }
-    return await MainActor.run { delivery.permitsPresentation ? [.banner, .list] : [] }
+    let registration = PushNotificationOpen.registrationID(in: notification.request.content.userInfo)
+    guard await MainActor.run(body: { delivery.permitsPresentation }) else { return [] }
+    guard let registration else { return [.banner, .list] }
+    return await Self.isOurs(registration) ? [.banner, .list] : []
+  }
+
+  private static func isOurs(_ registration: String) async -> Bool {
+    let backend = AppEnvironment.sharedBackend
+    if backend.status == .starting { await backend.start() }
+    guard let bundle = Bundle.main.bundleIdentifier, let installation = try? PushInstallation(bundleID: bundle) else {
+      return false
+    }
+    return await backend.ownsPushRegistration(registration, installSecret: installation.secret)
   }
 
   private nonisolated static func isLocalTrial(_ request: UNNotificationRequest) -> Bool {
@@ -98,6 +110,7 @@ final class PushDevice: NSObject, UIApplicationDelegate, UNUserNotificationCente
       let opened = PushNotificationOpen(userInfo: response.notification.request.content.userInfo)
     else { return }
     Task { @MainActor in
+      if let registration = opened.registrationID, !(await Self.isOurs(registration)) { return }
       Analytics.notificationOpened(opened.properties)
       self.link = opened.link
     }
@@ -154,12 +167,12 @@ struct PushRegistrationView: ViewModifier {
     guard let token = device.currentToken(generation: generation, verified: verified) else { throw URLError(.resourceUnavailable) }
     let current = { backend.mayRegisterPush(generation) && device.delivery.token == token }
     let development = Bundle.main.object(forInfoDictionaryKey: "ShelvrAPNsEnvironment") as? String == "development"
-    let expo = try await ExpoPushRequest(bundleID: bundle, apns: token, installation: installation.id,
-      development: development).exchange()
+    let exchange = ExpoPushRequest(bundleID: bundle, apns: token, installation: installation.id, development: development)
+    let expo = try await exchange.exchange()
     try Task.checkCancellation()
     guard current() else { throw CancellationError() }
     do {
-      try await backend.registerPush(expo, native: token, installation: installation, locale: copy.locale, generation: generation)
+      try await backend.registerPush(expo, native: token, exchange: exchange, installation: installation, locale: copy.locale, generation: generation)
     } catch PushRegistrationError.ownedByAnotherAccount {
       if !Task.isCancelled, current() { device.rejectOwnership(for: generation) }
       throw PushRegistrationError.ownedByAnotherAccount

@@ -38,13 +38,17 @@ do not substitute the final-QA device. A new worktree needs its own copy of
 `tools/e2e/.env.local`; use the main checkout's local profile path for any
 SimSlim verification from that worktree.
 
-## A worktree needs three things
+## What a worktree needs
 
 1. **Dependencies.** `pnpm install --frozen-lockfile --prefer-offline` from the
    worktree root.
 2. **`apps/native/.env.local`.** It is gitignored, so a fresh worktree has none.
    Copy it from the main checkout.
-3. **Its own Metro port.** 8081 and its neighbours usually belong to another
+3. **`apps/backend/.env.local`.** Also ignored by Git. The Convex CLI reads its
+   deployment from this file, so copy it too before running `convex` there. A main checkout that predates
+   the move has the `CONVEX_DEPLOYMENT` line in `apps/native/.env.local`: copy
+   that line into a new `apps/backend/.env.local`.
+4. **Its own Metro port.** 8081 and its neighbours usually belong to another
    checkout or session. From `apps/native`:
 
    ```bash
@@ -54,7 +58,7 @@ SimSlim verification from that worktree.
    Do not set `CI=1`. It turns off file watching, so Metro keeps serving the
    code it started with (seen 2026-09-16).
 
-`npx convex dev --once` pushes the checkout's `convex/` to the dev deployment.
+`npx convex dev --once`, run from `apps/backend`, pushes the checkout's `convex/` to the dev deployment.
 That deployment is shared, so a branch with schema changes changes it for every
 other checkout.
 

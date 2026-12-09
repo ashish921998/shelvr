@@ -1,7 +1,5 @@
 import ConvexMobile
-import Charts
 import MapKit
-import WebKit
 import ShelvrKit
 import SwiftUI
 import UserNotifications
@@ -42,6 +40,8 @@ private struct SampleReel: Decodable, Identifiable {
   let id, creator: String
   let url: URL
   let places: [Spot]
+
+  var coordinates: [CLLocationCoordinate2D] { places.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lng) } }
 
   var cityKey: String { "tripTeaser.city" + id.split(separator: "-").map { $0.capitalized }.joined() }
 
@@ -97,8 +97,14 @@ struct OnboardingForm: View {
   @State private var cityQuery = ""
   @State private var practiceShare = false
   @State private var carousel = 0
+  @State private var carouselHeights: [Int: CGFloat] = [:]
   @State private var openerPages = Set<Int>()
   @State private var completion = OnboardingCompletion()
+  @State private var width: CGFloat = 0
+  @State private var viewport: CGFloat = 0
+  @Environment(\.colorScheme) private var scheme
+  @State private var celebrate = false
+  @State private var savedCountAdvance: Task<Void, Never>?
 
   init(account: String?, onSignIn: ((WelcomeHandoff.Purpose) -> Void)?, onFinished: @escaping () -> Void = {}) {
     self.account = account
@@ -108,6 +114,13 @@ struct OnboardingForm: View {
     _progress = State(initialValue: data.flatMap { try? JSONDecoder().decode(OnboardingProgress.self, from: $0) }
       ?? OnboardingProgress())
   }
+
+  private var mapsDue: Bool {
+    let steps = OnboardingProgress.Step.allCases
+    return (steps.firstIndex(of: progress.step) ?? 0) >= (steps.firstIndex(of: .cityEcho) ?? 0)
+  }
+
+  private var spotsMapHeight: CGFloat { min(max((viewport - 150).rounded(), 360), 600) }
 
   private var reel: SampleReel? {
     SampleReel.all.first { $0.id == (progress.city ?? "austin") }
@@ -128,37 +141,44 @@ struct OnboardingForm: View {
               content
               if let errorKey { Text(copy(errorKey)).foregroundStyle(.red) }
             }.frame(maxWidth: .infinity, alignment: .leading).padding(24)
+              .onChange(of: progress.step) { savedCountAdvance?.cancel() }
+          }
+          .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+            if progress.step != .ahaShare { viewport = height }
           }
         }
       }
       .background(palette.background.ignoresSafeArea())
       .foregroundStyle(palette.foreground)
+      .overlay {
+        if celebrate { OnboardingConfetti(colors: [Color("AccentColor"), palette.primaryText, palette.foreground, Color("AccentColor").opacity(0.5)]) }
+      }
       .safeAreaInset(edge: .bottom) {
-        VStack(spacing: 0) {
-          Button {
-            if progress.step == .ahaShare { practiceShare = true } else { proceed(skip: false) }
-          } label: {
-            Text(copy(progress.step == .ahaShare ? "common.share" : progress.step == .opener ? "opener.getStarted" :
-              progress.step == .notifications ? "onboardingNotify.allow" : "common.continue"))
-              .font(.headline.bold())
-              .frame(maxWidth: .infinity, minHeight: progress.step == .opener ? 52 : 56).foregroundStyle(palette.onInk)
-              .background(palette.ink, in: Capsule())
+        if progress.step != .ahaShare {
+          VStack(spacing: 0) {
+            Button { proceed(skip: false) } label: {
+              Text(copy(progress.step == .opener ? "opener.getStarted" :
+                progress.step == .notifications ? "onboardingNotify.allow" : "common.continue"))
+                .font(.headline.bold())
+                .frame(maxWidth: .infinity, minHeight: progress.step == .opener ? 52 : 56).foregroundStyle(palette.onInk)
+                .background(palette.ink, in: Capsule())
+            }
+            .buttonStyle(FirstRunPillStyle())
+            .disabled(busy || (progress.step == .goal && progress.goals.isEmpty) ||
+              (progress.step == .savedCount && progress.savedCount == nil) || (progress.step == .been && progress.visitedCities.isEmpty) || (progress.step == .city && progress.city == nil))
+            if progress.step == .opener, let onSignIn {
+              WelcomeInviteOffer(palette: palette)
+              Button { onSignIn(.existing) } label: {
+                (Text(copy("onboarding.haveAccount") + " ").foregroundStyle(palette.muted)
+                  + Text(copy("onboarding.signIn")).fontWeight(.bold).foregroundStyle(palette.foreground))
+                  .font(.subheadline)
+                  .frame(maxWidth: .infinity, minHeight: 44)
+              }.buttonStyle(.plain)
+            }
           }
-          .buttonStyle(FirstRunPillStyle())
-          .disabled(busy || (progress.step == .goal && progress.goals.isEmpty) ||
-            (progress.step == .savedCount && progress.savedCount == nil) || (progress.step == .been && progress.visitedCities.isEmpty) || (progress.step == .city && progress.city == nil))
-          if progress.step == .opener, let onSignIn {
-            WelcomeInviteOffer(palette: palette)
-            Button { onSignIn(.existing) } label: {
-              (Text(copy("onboarding.haveAccount") + " ").foregroundStyle(palette.muted)
-                + Text(copy("onboarding.signIn")).fontWeight(.bold).foregroundStyle(palette.foreground))
-                .font(.subheadline)
-                .frame(maxWidth: .infinity, minHeight: 44)
-            }.buttonStyle(.plain)
-          }
+          .padding(.horizontal, progress.step == .opener ? 16 : 24)
+          .padding(.vertical, 8).background(palette.background)
         }
-        .padding(.horizontal, progress.step == .opener ? 16 : 24)
-        .padding(.vertical, 8).background(palette.background)
       }
       .navigationBarTitleDisplayMode(.inline)
       .toolbar(progress.step == .opener ? .hidden : .visible, for: .navigationBar)
@@ -180,6 +200,7 @@ struct OnboardingForm: View {
       .disabled(busy)
       .onChange(of: progress.step, initial: true) { _, step in
         cityQuery = ""
+        celebrate = false
         entered = Date()
         if progress.viewed?.contains(step) != true {
           progress.viewed = (progress.viewed ?? []).union([step]); persist()
@@ -195,11 +216,21 @@ struct OnboardingForm: View {
           progress.step = .carousel; carousel = 2; persist()
         }
       }
+      .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+      .task(id: "\(reel?.id ?? "")-\(Int(width))-\(Int(spotsMapHeight))-\(scheme == .dark)-\(mapsDue)") {
+        guard let reel, width > 64, mapsDue else { return }
+        async let photos = SampleMapPictures.photos(reel.coordinates)
+        for (inset, height, badge) in [(48.0, spotsMapHeight, true), (64, 180, false)] {
+          _ = await SampleMapPictures.picture(reel.coordinates, key: reel.id, size: CGSize(width: width - inset, height: height),
+            top: OnboardingSampleMap.top(badge: badge), dark: scheme == .dark)
+        }
+        _ = await photos
+      }
       .sheet(isPresented: $practiceShare) {
         PracticeShareGuide {
           practiceShare = false
           proceed(skip: false)
-        }
+        }.paletteSheet()
       }
       .sheet(isPresented: $paywall, onDismiss: {
         if purchased || free || unavailable { finish() }
@@ -222,6 +253,11 @@ struct OnboardingForm: View {
       ForEach(["Few", "TenToFifty", "FiftyToTwoHundred", "Hundreds", "LostCount"], id: \.self) { count in
         choice(copy("onboardingQ.saved\(count)"), emoji: ["Few": "🌱", "TenToFifty": "📌", "FiftyToTwoHundred": "🗂️", "Hundreds": "🏔️", "LostCount": "🌀"][count], selected: progress.savedCount == count) {
           progress.savedCount = count; persist()
+          savedCountAdvance?.cancel()
+          savedCountAdvance = Task {
+            try? await Task.sleep(for: .milliseconds(250))
+            if !Task.isCancelled, progress.step == .savedCount { proceed(skip: false) }
+          }
         }
       }
     case .goal:
@@ -267,15 +303,14 @@ struct OnboardingForm: View {
       }
     case .chart:
       title("onboardingChart.title")
-      Chart {
-        ForEach(Array([0, 2, 3, 5, 9, 15, 22].enumerated()), id: \.offset) { day, value in
-          AreaMark(x: .value("Day", day), y: .value("Places", value)).interpolationMethod(.monotone)
-            .foregroundStyle(.linearGradient(colors: [.accentColor, .clear], startPoint: .top, endPoint: .bottom))
-        }
-      }.chartXAxis(.hidden).chartYAxis(.hidden).frame(height: 180).accessibilityHidden(true)
-      Label(copy("onboardingChart.lost"), systemImage: "bookmark")
-      Label(copy(progress.goals.contains("date") ? "onboardingChart.goalDate" :
-        progress.goals.contains("travel") ? "onboardingChart.goalTrip" : "onboardingChart.goalWeekend"), systemImage: "calendar")
+      let trip = !progress.goals.contains("date") && progress.goals.contains("travel")
+      OnboardingRisingChart(
+        lost: copy("onboardingChart.lost"),
+        goal: copy(progress.goals.contains("date") ? "onboardingChart.goalDate" : trip ? "onboardingChart.goalTrip" : "onboardingChart.goalWeekend"),
+        now: copy("onboardingChart.now"),
+        when: copy(trip ? "onboardingChart.whenTrip" : "onboardingChart.whenWeekend")
+      ) { celebrate = true }
+      Text(copy("onboardingChart.body")).font(.body).foregroundStyle(palette.muted).padding(.top, 12)
     case .cityEcho:
       if let reel {
         Text(copy(progress.city == nil ? "onboardingStatement.cityStart" : "onboardingStatement.cityPicked",
@@ -285,9 +320,10 @@ struct OnboardingForm: View {
     case .ahaShare:
       title("aha.shareTitle")
       if let reel {
-        PracticeReel(url: reel.url.appending(path: "embed/")).frame(height: 280)
-        Link(destination: reel.url) { Label(copy("aha.reelBy", ["handle": reel.creator]), systemImage: "play.rectangle") }
-        Text(copy("aha.coachShare"))
+        OnboardingReelCard(poster: "library-city-" + reel.id, embed: reel.url.appending(path: "embed/"), creator: reel.creator,
+          result: copy("aha.reelTeaser", ["city": copy(reel.cityKey)])) {
+          practiceShare = true
+        }
       }
     case .firstSave:
       Text(copy("onboardingStatement.firstSave")).font(.largeTitle.bold())
@@ -295,12 +331,7 @@ struct OnboardingForm: View {
     case .ahaSpots:
       if let reel {
         Text(copy("aha.cityPlaces", ["city": copy(reel.cityKey)])).font(.largeTitle.bold())
-        sampleMap(reel)
-        ForEach(Array(reel.places.enumerated()), id: \.offset) { i, place in
-          HStack { Text(String(i+1)).font(.caption.bold()).padding(7).background(Color("AccentColor"), in: Circle()).foregroundStyle(Color.black)
-            Text(place.name).font(.body.bold())
-          }
-        }
+        sampleMap(reel, badge: copy("aha.addedTo", ["city": copy(reel.cityKey)]), drop: true, height: spotsMapHeight)
         Text(copy("aha.fromReel", ["handle": reel.creator])).font(.footnote)
       }
     case .carousel:
@@ -311,9 +342,11 @@ struct OnboardingForm: View {
               title("onboardingCarousel." + key)
               if let reel { featurePreview(key, reel: reel) }
             }.frame(maxWidth: .infinity, alignment: .leading).padding(8)
+              .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { carouselHeights[index] = $0 }
           }.tag(index)
         }
-      }.tabViewStyle(.page).frame(height: type.isAccessibilitySize ? 550 : 410)
+      }.tabViewStyle(.page(indexDisplayMode: .never)).frame(height: carouselHeights.values.max() ?? (type.isAccessibilitySize ? 550 : 400))
+      PageDots(count: 3, page: carousel, palette: palette).frame(maxWidth: .infinity)
     case .notifications:
       title("onboardingNotify.title")
       Text(copy("onboardingNotify.sub")).foregroundStyle(palette.muted)
@@ -331,19 +364,39 @@ struct OnboardingForm: View {
     let trip = progress.goals.contains("travel") && !progress.goals.contains("date")
     if kind == "map" {
       Label(copy("map.searchPlaceholder"), systemImage: "magnifyingglass").foregroundStyle(palette.muted)
-      sampleMap(reel)
+      sampleMap(reel, height: 180)
     } else {
-      VStack(alignment: .leading, spacing: 14) {
-        Text(copy(kind == "together" ? reel.cityKey : trip ? "homePlaces.planTrip" : "homePlaces.planDate"))
-          .font(.title2.bold())
-        if kind == "together" { Label(copy("sharedLists.invite"), systemImage: "person.2") }
-        ForEach(Array(reel.places.prefix(kind == "eat" ? 2 : reel.places.count).enumerated()), id: \.offset) { _, place in
-          Label(place.name, systemImage: "mappin.circle.fill").font(.subheadline)
+      let stops = Array(reel.places.prefix(kind == "eat" ? 2 : reel.places.count).enumerated())
+      VStack(alignment: .leading, spacing: 0) {
+        sampleMap(reel, height: 180)
+        VStack(alignment: .leading, spacing: 0) {
+        HStack {
+          Text(copy(kind == "together" ? reel.cityKey : trip ? "homePlaces.planTrip" : "homePlaces.planDate"))
+            .font(.title3.bold())
+          Spacer()
+          if kind == "together" {
+            Label(copy("sharedLists.invite"), systemImage: "person.badge.plus").font(.footnote.bold())
+              .padding(.horizontal, 12).frame(minHeight: 32).background(palette.well, in: Capsule())
+          }
+        }.padding(.bottom, 6)
+        ForEach(stops, id: \.offset) { index, place in
+          HStack(spacing: 12) {
+            Text(String(index + 1)).font(.caption.bold()).foregroundStyle(.black)
+              .frame(width: 24, height: 24).background(Color("AccentColor"), in: Circle())
+            Text(place.name).font(.body.weight(.medium))
+          }.padding(.vertical, 11)
+          if index < stops.count - 1 { Divider().overlay(palette.border).padding(.leading, 36) }
         }
-        if kind == "eat" { Label(copy(progress.goals.contains("date") ? "datePlan.send" : "common.share"), systemImage: "square.and.arrow.up") }
-      }.frame(maxWidth: .infinity, alignment: .leading).padding(18)
-        .background(palette.surface, in: .rect(cornerRadius: 20))
-        .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(palette.border) }
+        if kind == "eat" {
+          Label(copy(progress.goals.contains("date") ? "datePlan.send" : "common.share"), systemImage: "square.and.arrow.up")
+            .font(.subheadline.bold()).foregroundStyle(palette.onInk)
+            .frame(maxWidth: .infinity, minHeight: 44).background(palette.ink, in: Capsule()).padding(.top, 10)
+        }
+        }.padding(18)
+      }.frame(maxWidth: .infinity, alignment: .leading)
+        .background(palette.surface, in: .rect(cornerRadius: 24))
+        .clipShape(.rect(cornerRadius: 24))
+        .overlay { RoundedRectangle(cornerRadius: 24).strokeBorder(palette.border) }
     }
   }
 
@@ -359,12 +412,8 @@ struct OnboardingForm: View {
       .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(palette.border) }
   }
 
-  private func sampleMap(_ reel: SampleReel) -> some View {
-    Map(interactionModes: []) {
-      ForEach(reel.places, id: \.name) { place in
-        Marker(place.name, coordinate: CLLocationCoordinate2D(latitude: place.lat, longitude: place.lng))
-      }
-    }.frame(height: 240).clipShape(.rect(cornerRadius: 16))
+  private func sampleMap(_ reel: SampleReel, badge: String? = nil, drop: Bool = false, height: CGFloat = 240) -> some View {
+    OnboardingSampleMap(key: reel.id, names: reel.places.map(\.name), places: reel.coordinates, badge: badge, drop: drop, height: height)
   }
 
   private func title(_ key: String) -> some View {
@@ -510,17 +559,4 @@ struct OnboardingForm: View {
       UserDefaults.standard.removeObject(forKey: WelcomeHandoff.progressKey(account))
     } catch { errorKey = "errors.tryAgain" }
   }
-}
-
-private struct PracticeReel: UIViewRepresentable {
-  let url: URL
-  func makeUIView(context: Context) -> WKWebView {
-    let config = WKWebViewConfiguration()
-    config.allowsInlineMediaPlayback = true
-    config.websiteDataStore = .nonPersistent()
-    let web = WKWebView(frame: .zero, configuration: config)
-    web.load(URLRequest(url: url))
-    return web
-  }
-  func updateUIView(_ view: WKWebView, context: Context) {}
 }

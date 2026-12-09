@@ -3,6 +3,7 @@ import Foundation
 public enum SignInCredential: Sendable, Equatable {
   case apple(identityToken: String, nonce: String, name: String?, authorizationCode: String?)
   case oauthCode(provider: String, code: String, verifier: String)
+  case googleIDToken(idToken: String, nonce: String)
   case anonymous
 
   var request: SignInRequest {
@@ -14,6 +15,8 @@ public enum SignInCredential: Sendable, Equatable {
       return SignInRequest(provider: "apple-native", params: params)
     case let .oauthCode(provider, code, verifier):
       return SignInRequest(provider: provider, params: ["code": code], verifier: verifier)
+    case let .googleIDToken(idToken, nonce):
+      return SignInRequest(provider: "google-native", params: ["idToken": idToken, "nonce": nonce])
     case .anonymous:
       return SignInRequest(provider: "anonymous")
     }
@@ -40,6 +43,9 @@ actor AuthSession {
   private var held: (tokens: AuthTokens, receivedAt: Date?)?
   private var refresh: Task<AuthTokens?, Error>?
   private var lastReconnect: (token: String, at: Date)?
+  private static let refreshMargin: TimeInterval = 300
+  private static let reconnectWindow: TimeInterval = 20
+  private static let freshTokenAge: TimeInterval = 60
 
   init(
     transport: any AuthTransport,
@@ -52,6 +58,8 @@ actor AuthSession {
     self.signOutMarker = signOutMarker
     self.now = now
   }
+
+  var subject: String? { tokens.flatMap { JWT.claims(of: $0.token)?.sub } }
 
   var cachedAccountID: String? {
     tokens.flatMap { JWT.claims(of: $0.token)?.sub }?.split(separator: "|", maxSplits: 1).first.map(String.init)
@@ -101,19 +109,19 @@ actor AuthSession {
   }
 
   private func wasRefused(_ token: String) -> Bool {
-    guard let last = lastReconnect, last.token == token, now().timeIntervalSince(last.at) < 20 else {
+    guard let last = lastReconnect, last.token == token, now().timeIntervalSince(last.at) < Self.reconnectWindow else {
       return false
     }
     guard let receivedAt = held?.receivedAt else { return true }
     let age = now().timeIntervalSince(receivedAt)
-    return age > 60 || age < 0
+    return age > Self.freshTokenAge || age < 0
   }
 
   private func token(_ current: (tokens: AuthTokens, receivedAt: Date?), refresh: Bool) async throws
     -> String?
   {
     if !refresh, let receivedAt = current.receivedAt, let lifetime = current.tokens.lifetime,
-      receivedAt.addingTimeInterval(lifetime).timeIntervalSince(now()) > 300
+      receivedAt.addingTimeInterval(lifetime).timeIntervalSince(now()) > Self.refreshMargin
     {
       return current.tokens.token
     }
@@ -137,7 +145,6 @@ actor AuthSession {
   }
 
   func forgetDeletedAccount() {
-    try? signOutMarker?.record()
     refresh?.cancel()
     refresh = nil
     forgetSession()
@@ -145,9 +152,8 @@ actor AuthSession {
 
   private func forgetSession() {
     setTokens(nil)
-    if vault.write(nil) {
-      try? signOutMarker?.clear()
-    }
+    try? signOutMarker?.record()
+    if vault.write(nil) { try? signOutMarker?.clear() }
   }
 
   private func refreshed() async throws -> AuthTokens? {
@@ -157,7 +163,6 @@ actor AuthSession {
       let fresh = try await transport.signIn(SignInRequest(refreshToken: refreshToken)).tokens
       guard tokens?.refreshToken == refreshToken else { return tokens }
       guard let fresh else {
-        try? signOutMarker?.record()
         forgetSession()
         return nil
       }

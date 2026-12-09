@@ -1,0 +1,491 @@
+{
+  "nearbyKm": 50,
+  "cameras": [
+    {
+      "latitude": 38.72,
+      "longitude": -9.14,
+      "zoom": 0,
+      "width": 412,
+      "height": 915,
+      "box": {
+        "west": -180,
+        "south": -85,
+        "east": 180,
+        "north": 85
+      }
+    },
+    {
+      "latitude": 38.72,
+      "longitude": -9.14,
+      "zoom": 2,
+      "width": 412,
+      "height": 915,
+      "box": {
+        "west": -180,
+        "south": -85,
+        "east": 180,
+        "north": 85
+      }
+    },
+    {
+      "latitude": 38.72,
+      "longitude": -9.14,
+      "zoom": 3,
+      "width": 412,
+      "height": 915,
+      "box": {
+        "west": -96,
+        "south": -32,
+        "east": 64,
+        "north": 85
+      }
+    },
+    {
+      "latitude": 38.72,
+      "longitude": -9.14,
+      "zoom": 6.4,
+      "width": 412,
+      "height": 915,
+      "box": {
+        "west": -14,
+        "south": 28,
+        "east": -4,
+        "north": 48
+      }
+    },
+    {
+      "latitude": 38.72,
+      "longitude": -9.14,
+      "zoom": 9,
+      "width": 412,
+      "height": 915,
+      "box": {
+        "west": -10.5,
+        "south": 37.5,
+        "east": -8,
+        "north": 40
+      }
+    },
+    {
+      "latitude": 38.72,
+      "longitude": -9.14,
+      "zoom": 10,
+      "width": 412,
+      "height": 915,
+      "box": {
+        "west": -9.75,
+        "south": 38,
+        "east": -8.5,
+        "north": 39.25
+      }
+    },
+    {
+      "latitude": 38.72,
+      "longitude": -9.14,
+      "zoom": 12.5,
+      "width": 412,
+      "height": 915,
+      "box": {
+        "west": -9.21875,
+        "south": 38.5625,
+        "east": -9.0625,
+        "north": 38.875
+      }
+    },
+    {
+      "latitude": 38.72,
+      "longitude": -9.14,
+      "zoom": 13,
+      "width": 412,
+      "height": 915,
+      "box": {
+        "west": -9.21875,
+        "south": 38.65625,
+        "east": -9.0625,
+        "north": 38.8125
+      }
+    },
+    {
+      "latitude": 38.72,
+      "longitude": -9.14,
+      "zoom": 13.7,
+      "width": 412,
+      "height": 915,
+      "box": {
+        "west": -9.171875,
+        "south": 38.65625,
+        "east": -9.09375,
+        "north": 38.8125
+      }
+    },
+    {
+      "latitude": 38.72,
+      "longitude": -9.14,
+      "zoom": 14,
+      "width": 412,
+      "height": 915,
+      "box": {
+        "west": -9.171875,
+        "south": 38.6875,
+        "east": -9.09375,
+        "north": 38.765625
+      }
+    },
+    {
+      "latitude": 38.72,
+      "longitude": -9.14,
+      "zoom": 16,
+      "width": 412,
+      "height": 915,
+      "box": {
+        "west": -9.15625,
+        "south": 38.703125,
+        "east": -9.109375,
+        "north": 38.75
+      }
+    },
+    {
+      "latitude": 38.72,
+      "longitude": -9.14,
+      "zoom": 18,
+      "width": 412,
+      "height": 915,
+      "box": {
+        "west": -9.15625,
+        "south": 38.703125,
+        "east": -9.109375,
+        "north": 38.75
+      }
+    },
+    {
+      "latitude": 38.72,
+      "longitude": -9.14,
+      "zoom": 20,
+      "width": 412,
+      "height": 915,
+      "box": {
+        "west": -9.15625,
+        "south": 38.703125,
+        "east": -9.109375,
+        "north": 38.75
+      }
+    },
+    {
+      "latitude": 38.72,
+      "longitude": -9.14,
+      "zoom": 21,
+      "width": 412,
+      "height": 915,
+      "box": {
+        "west": -9.15625,
+        "south": 38.703125,
+        "east": -9.109375,
+        "north": 38.75
+      }
+    },
+    {
+      "latitude": 38.7204,
+      "longitude": -9.1404,
+      "zoom": 13.02,
+      "width": 412,
+      "height": 915,
+      "box": {
+        "west": -9.21875,
+        "south": 38.65625,
+        "east": -9.0625,
+        "north": 38.8125
+      }
+    },
+    {
+      "latitude": 38.72,
+      "longitude": -8.84,
+      "zoom": 13,
+      "width": 412,
+      "height": 915,
+      "box": {
+        "west": -8.90625,
+        "south": 38.65625,
+        "east": -8.75,
+        "north": 38.8125
+      }
+    },
+    {
+      "latitude": 38.72,
+      "longitude": -9.14,
+      "zoom": 13,
+      "width": 400,
+      "height": 860,
+      "box": {
+        "west": -9.21875,
+        "south": 38.65625,
+        "east": -9.0625,
+        "north": 38.8125
+      }
+    },
+    {
+      "latitude": 38.72,
+      "longitude": -9.125,
+      "zoom": 13,
+      "latitudeDelta": 0.07,
+      "longitudeDelta": 0.1476,
+      "width": 412,
+      "height": 915,
+      "box": {
+        "west": -9.25,
+        "south": 38.65625,
+        "east": -8.9375,
+        "north": 38.8125
+      }
+    },
+    {
+      "latitude": 38.72,
+      "longitude": -9.125,
+      "zoom": 13,
+      "tilt": 45,
+      "latitudeDelta": 0.25,
+      "longitudeDelta": 0.07,
+      "width": 412,
+      "height": 915,
+      "box": {
+        "west": -9.25,
+        "south": 38.375,
+        "east": -8.9375,
+        "north": 39
+      }
+    },
+    {
+      "latitude": 38.72,
+      "longitude": -9.125,
+      "zoom": 13,
+      "tilt": 0,
+      "latitudeDelta": 0.25,
+      "longitudeDelta": 0.07,
+      "width": 412,
+      "height": 915,
+      "box": {
+        "west": -9.1875,
+        "south": 38.5625,
+        "east": -9.03125,
+        "north": 38.875
+      }
+    },
+    {
+      "latitude": -16.8,
+      "longitude": 179.95,
+      "zoom": 11,
+      "width": 412,
+      "height": 915,
+      "box": {
+        "west": 179.625,
+        "south": -17.5,
+        "east": 180.25,
+        "north": -16.25
+      }
+    },
+    {
+      "latitude": -16.8,
+      "longitude": -179.95,
+      "zoom": 11,
+      "width": 412,
+      "height": 915,
+      "box": {
+        "west": -180.25,
+        "south": -17.5,
+        "east": -179.625,
+        "north": -16.25
+      }
+    },
+    {
+      "latitude": 20,
+      "longitude": 100,
+      "zoom": 2,
+      "width": 412,
+      "height": 915,
+      "box": {
+        "west": -180,
+        "south": -85,
+        "east": 180,
+        "north": 85
+      }
+    },
+    {
+      "latitude": 89,
+      "longitude": 10,
+      "zoom": 4,
+      "width": 412,
+      "height": 915,
+      "box": {
+        "west": -32,
+        "south": 80,
+        "east": 48,
+        "north": 85
+      }
+    },
+    {
+      "latitude": -89,
+      "longitude": -10,
+      "zoom": 6,
+      "width": 412,
+      "height": 915,
+      "box": {
+        "west": -20,
+        "south": -85,
+        "east": 0,
+        "north": -83.5
+      }
+    },
+    {
+      "latitude": -34.6037,
+      "longitude": -58.3816,
+      "zoom": 12,
+      "width": 412,
+      "height": 915,
+      "box": {
+        "west": -58.5625,
+        "south": -34.875,
+        "east": -58.25,
+        "north": -34.25
+      }
+    },
+    {
+      "latitude": 35.6812,
+      "longitude": 139.7671,
+      "zoom": 14.5,
+      "width": 412,
+      "height": 915,
+      "box": {
+        "west": 139.75,
+        "south": 35.640625,
+        "east": 139.796875,
+        "north": 35.71875
+      }
+    },
+    {
+      "latitude": 64.1466,
+      "longitude": -21.9426,
+      "zoom": 11.3,
+      "width": 412,
+      "height": 915,
+      "box": {
+        "west": -22.125,
+        "south": 64,
+        "east": -21.8125,
+        "north": 64.3125
+      }
+    },
+    {
+      "latitude": 0,
+      "longitude": 0,
+      "zoom": 15,
+      "width": 915,
+      "height": 412,
+      "box": {
+        "west": -0.03125,
+        "south": -0.015625,
+        "east": 0.046875,
+        "north": 0.03125
+      }
+    },
+    {
+      "latitude": 51.5072,
+      "longitude": -0.1276,
+      "zoom": 7.75,
+      "width": 600,
+      "height": 960,
+      "box": {
+        "west": -3,
+        "south": 49,
+        "east": 2,
+        "north": 54
+      }
+    },
+    {
+      "latitude": 38.72,
+      "longitude": -9.14,
+      "zoom": 13,
+      "width": 0,
+      "height": 915,
+      "box": null
+    }
+  ],
+  "nearby": [
+    {
+      "latitude": 38.6979,
+      "longitude": -9.4215,
+      "zoom": 13,
+      "width": 412,
+      "height": 915,
+      "box": {
+        "west": -10.5,
+        "south": 38,
+        "east": -8,
+        "north": 39.25
+      }
+    },
+    {
+      "latitude": 38.71,
+      "longitude": -9.43,
+      "zoom": 13,
+      "width": 412,
+      "height": 915,
+      "box": {
+        "west": -10.5,
+        "south": 38,
+        "east": -8,
+        "north": 39.25
+      }
+    },
+    {
+      "latitude": -16.8,
+      "longitude": 179.95,
+      "zoom": 12,
+      "width": 412,
+      "height": 915,
+      "box": {
+        "west": 179.25,
+        "south": -17.5,
+        "east": 180.5,
+        "north": -16.25
+      }
+    },
+    {
+      "latitude": 64.1466,
+      "longitude": -21.9426,
+      "zoom": 10,
+      "width": 412,
+      "height": 915,
+      "box": {
+        "west": -24,
+        "south": 63.5,
+        "east": -19,
+        "north": 64.75
+      }
+    },
+    {
+      "latitude": 40.7128,
+      "longitude": -74.006,
+      "zoom": 4,
+      "width": 412,
+      "height": 915,
+      "box": {
+        "west": -112,
+        "south": 0,
+        "east": -32,
+        "north": 80
+      }
+    },
+    {
+      "latitude": 84.9,
+      "longitude": 30,
+      "zoom": 12,
+      "width": 412,
+      "height": 915,
+      "box": {
+        "west": 20,
+        "south": 84.25,
+        "east": 40,
+        "north": 85
+      }
+    }
+  ]
+}

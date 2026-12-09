@@ -25,6 +25,18 @@ async function loadFunnel() {
   return await import("./paywall-funnel");
 }
 
+function coalescingRead(...answers: (() => Promise<unknown>)[]) {
+  let inFlight: Promise<unknown> | undefined;
+  const native = vi.fn(() => (answers.shift() ?? answers[0])());
+  const read = vi.fn(() => {
+    inFlight ??= native().finally(() => {
+      inFlight = undefined;
+    });
+    return inFlight;
+  });
+  return { read, native };
+}
+
 type Status = "trialing" | "pro" | "lifetime" | null;
 
 function observer(funnel: Awaited<ReturnType<typeof loadFunnel>>) {
@@ -180,6 +192,52 @@ describe("refreshCustomerInfo", () => {
     await expect(funnel.refreshCustomerInfo()).resolves.toBe(false);
   });
 
+  it("reads the customer again once after the first read fails", async () => {
+    const invalidate = vi.fn(async () => {});
+    const customer = coalescingRead(
+      () => Promise.reject(new Error("A TLS error")),
+      () => Promise.resolve({}),
+    );
+    const funnel = await loadWith({
+      invalidateCustomerInfoCache: invalidate,
+      getCustomerInfo: customer.read,
+    });
+    await expect(funnel.refreshCustomerInfo()).resolves.toBe(true);
+    expect(customer.native).toHaveBeenCalledTimes(2);
+    expect(invalidate).toHaveBeenCalledOnce();
+  });
+
+  it("does not read the customer again while the first read stalls", async () => {
+    vi.useFakeTimers();
+    const customer = coalescingRead(() => new Promise(() => {}));
+    const funnel = await loadWith({
+      invalidateCustomerInfoCache: async () => {},
+      getCustomerInfo: customer.read,
+    });
+    const read = funnel.refreshCustomerInfo();
+    await vi.advanceTimersByTimeAsync(10_000);
+    await expect(read).resolves.toBe(false);
+    expect(customer.read).toHaveBeenCalledOnce();
+  });
+
+  it("does not read the customer again when the first read fails after 10s", async () => {
+    vi.useFakeTimers();
+    const customer = coalescingRead(
+      () =>
+        new Promise((_, reject) =>
+          setTimeout(() => reject(new Error("A TLS error")), 10_500),
+        ),
+    );
+    const funnel = await loadWith({
+      invalidateCustomerInfoCache: async () => {},
+      getCustomerInfo: customer.read,
+    });
+    const read = funnel.refreshCustomerInfo();
+    await vi.advanceTimersByTimeAsync(11_000);
+    await expect(read).resolves.toBe(false);
+    expect(customer.read).toHaveBeenCalledOnce();
+  });
+
   it("answers false after 10s when the read stalls", async () => {
     vi.useFakeTimers();
     const funnel = await loadWith({
@@ -272,29 +330,21 @@ describe("paywall offering reads", () => {
     );
   const load = async (rc: object) => {
     vi.doMock("@/lib/revenuecat-module", () => ({
-      getPurchases: () => ({ INTRO_ELIGIBILITY_STATUS, ...rc }),
+      getPurchases: () => ({
+        INTRO_ELIGIBILITY_STATUS,
+        checkTrialOrIntroductoryPriceEligibility: async () => ({}),
+        ...rc,
+      }),
     }));
     return await loadFunnel();
   };
 
   afterEach(() => vi.doUnmock("@/lib/revenuecat-module"));
 
-  it("keeps the offering id when the eligibility read fails", async () => {
-    const funnel = await load({
-      getOfferings: async () => offering(trial("DAY", 7), null),
-      checkTrialOrIntroductoryPriceEligibility: async () => {
-        throw new Error("offline");
-      },
-    });
-    await expect(funnel.readPaywallContext()).resolves.toEqual({
-      offering_id: "default",
-    });
-  });
-
   it("returns the offering with the trial its packages share", async () => {
     const current = offering(trial("WEEK", 2), null);
     const funnel = await load({ getOfferings: async () => current });
-    await expect(funnel.readPaywallOffering()).resolves.toEqual({
+    await expect(funnel.readPaywallOffering()).resolves.toMatchObject({
       offering: current.current,
       trial: { unit: "WEEK", count: 2 },
     });
@@ -363,17 +413,34 @@ describe("paywall offering reads", () => {
     }
   });
 
-  it("skips the eligibility check when no no-trial offering exists", async () => {
-    const check = vi.fn();
+  it("checks trial eligibility when no no-trial offering exists", async () => {
     const current = offering(trial("DAY", 7), null);
     const funnel = await load({
       getOfferings: async () => current,
-      checkTrialOrIntroductoryPriceEligibility: check,
+      checkTrialOrIntroductoryPriceEligibility: async () => answers(2, 3),
     });
-    await expect(funnel.readPaywallOffering()).resolves.toMatchObject({
+    await expect(funnel.readPaywallOffering()).resolves.toEqual({
       offering: current.current,
+      trial: { unit: "DAY", count: 7 },
+      eligibility: "eligible",
     });
-    expect(check).not.toHaveBeenCalled();
+  });
+
+  it("gives the trial check its own 2s after the offerings answer", async () => {
+    vi.useFakeTimers();
+    const current = withNoTrial(offering(trial("DAY", 7), null));
+    const funnel = await load({
+      getOfferings: () =>
+        new Promise((resolve) => setTimeout(() => resolve(current), 1_500)),
+      checkTrialOrIntroductoryPriceEligibility: () =>
+        new Promise((resolve) => setTimeout(() => resolve(answers(1)), 1_900)),
+    });
+    const read = funnel.readPaywallOffering();
+    await vi.advanceTimersByTimeAsync(3_400);
+    await expect(read).resolves.toEqual({
+      offering: noTrial,
+      eligibility: "ineligible",
+    });
   });
 
   it("offers $0.00 on the opener only from an eligible yearly trial", async () => {
@@ -422,12 +489,93 @@ describe("paywall offering reads", () => {
     });
   });
 
+  it("reads the $0.00 offer's answer from the yearly product alone", async () => {
+    const yearly = {
+      identifier: "annual",
+      priceString: "$39.99",
+      currencyCode: "USD",
+      subscriptionPeriod: "P1Y",
+      introPrice: trial("DAY", 7),
+    };
+    const monthly = {
+      ...yearly,
+      identifier: "monthly",
+      priceString: "$4.99",
+      subscriptionPeriod: "P1M",
+    };
+    const current = {
+      identifier: "default",
+      availablePackages: [{ product: monthly }, { product: yearly }],
+    };
+    for (const [annual, month, offered] of [
+      [1, 2, false],
+      [2, 1, true],
+    ] as const) {
+      const funnel = await load({
+        getOfferings: async () => ({ current, all: {} }),
+        checkTrialOrIntroductoryPriceEligibility: async () => ({
+          annual: { status: annual },
+          monthly: { status: month },
+        }),
+      });
+      const read = await funnel.readPaywallOffering();
+      expect(read.eligibility).toBe("eligible");
+      const variables = funnel.paywallVariables(
+        0,
+        read.trial,
+        [monthly, yearly],
+        read.trialOfferEligibility,
+      );
+      expect(variables !== undefined && "trial_offer" in variables).toBe(
+        offered,
+      );
+    }
+  });
+
   it("returns no offering or trial when the offerings read stalls", async () => {
     vi.useFakeTimers();
     const funnel = await load({ getOfferings: () => new Promise(() => {}) });
     const read = funnel.readPaywallOffering();
     await vi.advanceTimersByTimeAsync(2_000);
     await expect(read).resolves.toEqual({});
+  });
+
+  it("reads the offerings again once after the first read fails", async () => {
+    const current = offering(trial("WEEK", 2), null);
+    const offerings = coalescingRead(
+      () => Promise.reject(new Error("A TLS error")),
+      () => Promise.resolve(current),
+    );
+    const funnel = await load({ getOfferings: offerings.read });
+    await expect(funnel.readPaywallOffering()).resolves.toMatchObject({
+      offering: current.current,
+    });
+    expect(offerings.native).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not read the offerings again while the first read stalls", async () => {
+    vi.useFakeTimers();
+    const offerings = coalescingRead(() => new Promise(() => {}));
+    const funnel = await load({ getOfferings: offerings.read });
+    const read = funnel.readPaywallOffering();
+    await vi.advanceTimersByTimeAsync(2_000);
+    await expect(read).resolves.toEqual({});
+    expect(offerings.read).toHaveBeenCalledOnce();
+  });
+
+  it("does not read the offerings again when the first read fails after 2s", async () => {
+    vi.useFakeTimers();
+    const offerings = coalescingRead(
+      () =>
+        new Promise((_, reject) =>
+          setTimeout(() => reject(new Error("A TLS error")), 2_500),
+        ),
+    );
+    const funnel = await load({ getOfferings: offerings.read });
+    const read = funnel.readPaywallOffering();
+    await vi.advanceTimersByTimeAsync(3_000);
+    await expect(read).resolves.toEqual({});
+    expect(offerings.read).toHaveBeenCalledOnce();
   });
 
   it("reports no trial length when packages disagree or none is free", async () => {

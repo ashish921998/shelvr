@@ -372,8 +372,8 @@ describe("useCancelSurvey", () => {
     "retries the saved response on %s after the real server has consumed the ask",
     async (resume) => {
       const { newConvexTest, signedInUser } =
-        await import("../../convex/test.setup");
-      const { api } = await import("../../convex/_generated/api");
+        await import("@convex/test.setup");
+      const { api } = await import("@convex/_generated/api");
       const backend = newConvexTest();
       const { t: user } = await signedInUser(backend);
       mock.surveyStatus = await user.query(api.cancelSurvey.getStatus, {});

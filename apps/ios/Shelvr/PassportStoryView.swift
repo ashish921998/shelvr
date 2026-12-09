@@ -5,6 +5,7 @@ import SwiftUI
 struct PassportStoryView: View {
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
+  @Environment(\.palette) private var palette
   @State private var stamps: [PassportStamp]?
   @State private var cities: [PassportCityStamp]?
   @State private var together: Int?
@@ -32,7 +33,7 @@ struct PassportStoryView: View {
             .scaleEffect(width / 360, anchor: .topLeading)
             .frame(width: width, height: width * 16 / 9, alignment: .topLeading)
           Button(copy("common.share")) { export(story, together: totalTogether, asLink: false) }
-            .buttonStyle(.borderedProminent)
+            .inkButton(palette)
             .disabled(story.places == 0 || !cityReady || !togetherReady || loadedPhotos != story.photos.compactMap(\.cover))
           Button(copy("passportStory.shareLink")) { export(story, together: totalTogether, asLink: true) }
           Text(copy("passportStory.linkNotePassportMenu")).font(.footnote).foregroundStyle(.secondary)
@@ -51,7 +52,7 @@ struct PassportStoryView: View {
       }.frame(maxWidth: .infinity)
     }
     .navigationTitle(copy("passportStory.screenTitle"))
-    .sheet(item: $share) { output in PassportActivity(items: output.items) }
+    .sheet(item: $share) { output in ActivitySheet(items: output.items) }
     .alert(copy("errors.tryAgain"), isPresented: $shareFailed) { Button(copy("common.close")) {} }
     .task(id: retry) { await watch("placeVisits:listPassportStamps", [PassportStamp].self) { stamps = $0 } }
     .task(id: retry) { await watch("cityStamps:listCityStamps", [PassportCityStamp].self) { cities = $0 } }
@@ -82,7 +83,7 @@ struct PassportStoryView: View {
         filter.correctionLevel = "M"
         guard let qr = filter.outputImage,
           let cg = CIContext().createCGImage(qr, from: qr.extent) else { shareFailed = true; return }
-        let renderer = ImageRenderer(content: card(story, together: together, images: selectedPhotos, code: UIImage(cgImage: cg)))
+        let renderer = ImageRenderer(content: card(story, together: together, images: selectedPhotos, code: UIImage(cgImage: cg)).fontDesign(.rounded))
         renderer.scale = 3
         guard let image = renderer.uiImage else { shareFailed = true; return }
         share = Output(items: [image])
@@ -143,7 +144,7 @@ struct PassportStoryView: View {
   }
 }
 
-private struct PassportActivity: UIViewControllerRepresentable {
+struct ActivitySheet: UIViewControllerRepresentable {
   let items: [Any]
   func makeUIViewController(context: Context) -> UIActivityViewController {
     UIActivityViewController(activityItems: items, applicationActivities: nil)

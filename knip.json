@@ -6,14 +6,14 @@
       "entry": [
         "src/app/**/*.{ts,tsx}",
         "src/**/*.test.{ts,tsx}",
-        "src/widgets/recent-saves-widget.tsx",
         "src/lib/revenuecat-api-key*.ts",
-        "convex/*.ts",
-        "convex/**/*.test.ts",
         "modules/*/index.{ts,tsx}",
-        "generateKeys.mjs",
         "goldie/goldie.config.ts"
       ],
+      "project": ["**/*.{js,mjs,ts,tsx}"]
+    },
+    "apps/backend": {
+      "entry": ["convex/*.ts", "convex/**/*.test.ts", "generateKeys.mjs"],
       "project": ["**/*.{js,mjs,ts,tsx}"],
       "ignore": ["convex/_generated/**"]
     },

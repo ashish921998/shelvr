@@ -1,3 +1,4 @@
+import ShelvrInbox
 import SwiftUI
 
 enum HomeTab: CaseIterable {
@@ -62,13 +63,14 @@ struct HomeTabBar: View {
 struct HomeHeader<Title: View, Extra: View>: View {
   let palette: HomeChromePalette
   let open: (String) -> Void
+  var badge = true
   @ViewBuilder let title: Title
   @ViewBuilder let extra: Extra
   @Environment(\.copy) private var copy
 
   var body: some View {
     HStack(spacing: 10) {
-      HomeMapBadge(palette: palette).accessibilityHidden(true)
+      if badge { HomeMapBadge(palette: palette).accessibilityHidden(true) }
       title
       Spacer(minLength: 8)
       extra
@@ -148,12 +150,13 @@ struct HomeHeaderTitle: View {
   let title: String
   let subtitle: String?
   var chevron = false
+  var font = Font.headline.weight(.bold)
   let palette: HomeChromePalette
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
       HStack(spacing: 4) {
-        Text(title).font(.headline.weight(.bold)).lineLimit(1)
+        Text(title).font(font).lineLimit(1).minimumScaleFactor(0.6)
         if chevron {
           Image(systemName: "chevron.down").font(.system(size: 13, weight: .bold))
             .foregroundStyle(palette.muted).accessibilityHidden(true)

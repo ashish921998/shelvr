@@ -20,8 +20,8 @@ their city on Home, and a city page has a map of them plus Plan a date / Plan a 
 no longer shows **spaces**, but the backend keeps them for old builds and for the hidden space
 behind each city's plans.
 
-`apps/native` is the Expo app with its Convex backend in `apps/native/convex` (the source of
-truth); `apps/web` is the marketing site only, with no auth or product UI, whose server routes
+`apps/native` is the Expo app; its Convex backend is the `apps/backend` package, with the
+functions in `apps/backend/convex` (the source of truth); `apps/web` is the marketing site only, with no auth or product UI, whose server routes
 forward to Convex HTTP routes and store nothing. Business notes, marketing assets, metric
 snapshots and store media live in the separate `shelvr-notes` repo; do not add them here.
 
@@ -30,7 +30,7 @@ snapshots and store media live in the separate `shelvr-notes` repo; do not add t
 Use `pnpm`. `pnpm run check` from the repo root runs the full local gate, including the dependency
 audit. GitHub CI runs `check:code`. The pre-push hook runs Git's whitespace and conflict-marker check
 on the branch changes. Use focused local checks while iterating. `pnpm dev` does not start the
-backend: run `pnpm --filter native-app exec convex dev` in a second terminal, which also keeps
+backend: run `pnpm --filter backend exec convex dev` in a second terminal, which also keeps
 `convex/_generated/*` in sync. After changing copy, run `pnpm localization:generate`.
 
 Before UI work read [design system](docs/architecture/design-system.md); before visible copy
@@ -55,8 +55,9 @@ read [localization](docs/architecture/localization.md); before simulator QA read
 - **Settlement.** `completionPatch` and `failurePatch` in `model/settlement.ts` decide what a
   processing run writes to a save; `finalizeItem` and `failItem` are their adapters. Re-record
   `testdata/settlement/rows.json` only for an intended change, and review its diff.
-- **External fetches** go through `model/safeFetch.ts`; host knowledge lives in the page readers
-  under `model/readers/`, never in `ai.ts`.
+- **External fetches** of a URL a user or a page supplied go through `model/safeFetch.ts`; host
+  knowledge lives in the page readers under `model/readers/`, never in `ai.ts`. Calls to a fixed
+  provider API (Expo, Apple, Google, FCM, APNs) use plain `fetch` with a timeout.
 - **Logging** goes through `logEvent` (`model/log.ts`): one JSON line, scalar fields only.
 - For any edit in `convex/`, prefer the `convex:convex-expert` subagent.
 
@@ -71,11 +72,11 @@ read [localization](docs/architecture/localization.md); before simulator QA read
   `users.deleting`, `items.placeLocations`, `tripPlans.listId`, `planVotes.name` and
   `planVotes.last`, `sharedListPlaces.went`, the `placeVisits` `stampPlaces` (and their `listPlaceId` and `alsoListPlaceIds`), `backfilled` and `listPlaceId` fields
   (with `itemId` optional, since a stamp from a shared list has no save), and the
-  `placeRemovals`, `tripEveReminders` and `planVoteNotices` tables.
-- **Run-by-hand backfills** after deploying the change that needs them, from `apps/native`:
+  `placeRemovals`, `tripEveReminders`, `planVoteNotices` and `savePlaces` tables.
+- **Run-by-hand backfills** after deploying the change that needs them, from `apps/backend`:
   `pnpm exec convex run --prod <fn> '{"cursor":null}'` with `items:backfillPlaceSearch`
   (finish it before releasing the search UI, and run it again after any change to `buildSearchText`),
-  `placePins:backfillPage`, `cityPhotos:backfillPage` (looks up a photo for every city already saved, spaced 1.5 s apart; run it once after the deploy that adds `cityPhotos`), `placeVisits:backfillCountries` (old "We went" marks get a city
+  `placePins:backfillPage`, `savePlaces:backfillPage` (copies every ready save's city and place fields into `savePlaces`; run it once after the deploy that adds `savePlaces`, and finish it before releasing the change that reads that table), `cityPhotos:backfillPage` (looks up a photo for every city already saved, spaced 1.5 s apart; run it once after the deploy that adds `cityPhotos`), `placeVisits:backfillCountries` (old "We went" marks get a city
   and country; run it before the Passport client ships) or `places:reindexPage` (puts every Discover place
   in the geospatial index; run it once after the deploy that adds the index, and release the client that reads
   by area only after its last `places_reindexed` log line shows `done: true`; run it again after a dashboard
@@ -105,12 +106,12 @@ The variables are listed in code, not here:
   `apps/native/eas.json`, which set `APP_VARIANT` (and `ANDROID_BUILD_ARCHS` on the
   development profiles)
 - Web app: `apps/web/.env.example`
-- Convex deployment: the `env` block in `apps/native/convex/convex.config.ts`, where the schema
+- Convex deployment: the `env` block in `apps/backend/convex/convex.config.ts`, where the schema
   requires only `GOOGLE_GENERATIVE_AI_API_KEY`. Convex Auth's `JWT_PRIVATE_KEY`, `JWKS`,
   `AUTH_GOOGLE_*` and `AUTH_APPLE_*` are not declared there; `README.md` → Convex Auth sets
   them up
 
-For the app, copy `apps/native/.example.env` to `.env.local`. To see what a variable does,
+The Convex CLI reads and writes `apps/backend/.env.local` (`CONVEX_DEPLOYMENT` and the deployment URLs). For the app, copy `apps/native/.example.env` to `apps/native/.env.local`. To see what a variable does,
 read the code that reads it. Feature switches such as `FREE_SAVES_ENABLED`, `SAVE_REMINDERS_ENABLED`,
 `PLAN_VOTE_PUSH_ENABLED` and `VIDEO_TRANSCRIPTS_ENABLED` stay off until set to `"true"`, so a deploy
 never turns one on.
@@ -171,11 +172,11 @@ reach the released build` step in `.github/workflows/release.yml`, for other pro
 This project uses [Convex](https://convex.dev) as its backend.
 
 When working on Convex code, **always read
-`apps/native/convex/_generated/ai/guidelines.md` first** for important guidelines on
+`apps/backend/convex/_generated/ai/guidelines.md` first** for important guidelines on
 how to correctly use Convex APIs and patterns. The file contains rules that
 override what you may have learned about Convex from training data.
 
 Convex agent skills for common tasks can be installed by running
-`npx convex ai-files install` from `apps/native`.
+`npx convex ai-files install` from `apps/backend`.
 
 <!-- convex-ai-end -->

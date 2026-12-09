@@ -30,9 +30,11 @@ permissions:
   actions: read
 
 concurrency:
-  # Serialize backend deploys and client publication with Deploy.
+  # Serialize backend deploys and client publication with Deploy. queue: max
+  # keeps every pending run, so this one never replaces a pending Deploy.
   group: ${{ github.ref != 'refs/heads/main' && github.run_id || 'deploy' }}
   cancel-in-progress: false
+  queue: max
 
 jobs:
   reject-non-main:
@@ -73,7 +75,7 @@ jobs:
           version: 10.33.0
 
       - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: pnpm
@@ -127,7 +129,7 @@ jobs:
       # Ship the matching backend before either a store build or an OTA.
       # The shared concurrency group prevents Deploy from interleaving.
       - name: Deploy the selected commit to Convex production
-        working-directory: apps/native
+        working-directory: apps/backend
         env:
           CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
         run: |
