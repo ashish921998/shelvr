@@ -15,8 +15,15 @@ final class MemoryVault: TokenVault {
     self.onDelete = onDelete
   }
 
+  private let locked = Mutex(false)
+
   var tokens: AuthTokens? { stored.withLock { $0 } }
-  func read() -> AuthTokens? { tokens }
+  func lock(_ isLocked: Bool) { locked.withLock { $0 = isLocked } }
+  func read() -> AuthTokens? { try? checkedRead() }
+  func checkedRead() throws -> AuthTokens? {
+    if locked.withLock({ $0 }) { throw AuthSessionError.sessionStorageUnavailable }
+    return tokens
+  }
   @discardableResult
   func write(_ tokens: AuthTokens?) -> Bool {
     if tokens == nil { onDelete() }
