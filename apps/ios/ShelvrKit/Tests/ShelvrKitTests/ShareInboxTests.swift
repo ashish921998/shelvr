@@ -85,6 +85,21 @@ func withShareInbox(_ run: (ShareInbox) async throws -> Void) async throws {
   }
 }
 
+@MainActor @Test func discardingAllKeepsGoingPastAShareItCannotRemove() async throws {
+  try await withShareInbox { inbox in
+    for value in ["https://example.com/stuck", "https://example.com/other"] {
+      let stage = try inbox.stage(owner: "first")
+      try inbox.publish([InboxPayload(kind: .link, value: value)], in: stage)
+    }
+    let stuck = try #require(inbox.batches().first)
+    try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: stuck.path)
+    defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: stuck.path) }
+    try inbox.discardAll()
+    #expect(try inbox.batches() == [stuck])
+    #expect(inbox.activeOwner == nil)
+  }
+}
+
 private func backdate(_ url: URL, days: Double) throws {
   try FileManager.default.setAttributes([.creationDate: Date().addingTimeInterval(-days * 86_400)], ofItemAtPath: url.path)
 }
