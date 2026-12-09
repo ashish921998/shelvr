@@ -184,7 +184,9 @@ public struct ShareInbox: Sendable {
       let marker = directory.appending(path: "owner")
       if previous != owner { try removeIfPresent(directory.appending(path: "capture-session")) }
       let pending = try batches().filter { (try? self.owner(of: $0)) == Self.unsignedOwner }
+      let signedOut = directory.appending(path: "signed-out")
       if let owner {
+        try removeIfPresent(signedOut)
         if let previous, previous != owner {
           for batch in pending { try removeIfPresent(batch) }
         }
@@ -194,9 +196,14 @@ public struct ShareInbox: Sendable {
         }
       } else {
         try removeIfPresent(marker)
-        for batch in try batches() where Date().timeIntervalSince(
-          (try? batch.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? Date()) > Self.signedOutLifetime {
-          try removeIfPresent(batch)
+        if !FileManager.default.fileExists(atPath: signedOut.path) { try Data().write(to: signedOut) }
+        let expired = age(of: signedOut) > Self.signedOutLifetime
+        for batch in try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) {
+          switch batch.pathExtension {
+          case "ready" where expired && (try? self.owner(of: batch)) != Self.unsignedOwner: try removeIfPresent(batch)
+          case "staging" where age(of: batch) > Self.stagingLifetime: try removeIfPresent(batch)
+          default: break
+          }
         }
       }
     }
@@ -205,7 +212,7 @@ public struct ShareInbox: Sendable {
   public func discardAll() throws {
     try withLock {
       for entry in try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
-      where entry.lastPathComponent != "inbox.lock" { try removeIfPresent(entry) }
+      where entry.lastPathComponent != "inbox.lock" { try? removeIfPresent(entry) }
     }
   }
 
@@ -216,6 +223,10 @@ public struct ShareInbox: Sendable {
     }
   }
 
+  private func age(of entry: URL) -> TimeInterval {
+    Date().timeIntervalSince((try? entry.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? Date())
+  }
+
   private func pruneBatches(keeping owner: String?) throws {
     let entries = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.creationDateKey])
     for batch in entries {
@@ -223,8 +234,7 @@ public struct ShareInbox: Sendable {
       case "ready":
         if owner == nil || (try? self.owner(of: batch)) != owner { try removeIfPresent(batch) }
       case "staging":
-        if let created = try? batch.resourceValues(forKeys: [.creationDateKey]).creationDate,
-          Date().timeIntervalSince(created) > Self.stagingLifetime { try removeIfPresent(batch) }
+        if age(of: batch) > Self.stagingLifetime { try removeIfPresent(batch) }
       default: break
       }
     }

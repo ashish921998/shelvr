@@ -85,20 +85,51 @@ func withShareInbox(_ run: (ShareInbox) async throws -> Void) async throws {
   }
 }
 
-@MainActor @Test func aSignedOutInboxDropsSharesOlderThanThirtyDays() async throws {
+private func backdate(_ url: URL, days: Double) throws {
+  try FileManager.default.setAttributes([.creationDate: Date().addingTimeInterval(-days * 86_400)], ofItemAtPath: url.path)
+}
+
+private func queuedLinks(_ inbox: ShareInbox) throws -> Set<String> {
+  Set(try inbox.batches().compactMap { try inbox.manifests(in: $0).first }
+    .map { try JSONDecoder().decode(InboxPayload.self, from: Data(contentsOf: $0)).value })
+}
+
+@MainActor @Test func accountSharesExpireThirtyDaysAfterSignOutNotAfterTheyWereMade() async throws {
   try await withShareInbox { inbox in
-    for (value, age) in [("https://example.com/old", 31), ("https://example.com/recent", 29)] {
-      let stage = try inbox.stage(owner: "first")
-      try inbox.publish([InboxPayload(kind: .link, value: value)], in: stage)
-      let batch = try #require(inbox.batches().first { (try? inbox.manifests(in: $0).first.map {
-        try JSONDecoder().decode(InboxPayload.self, from: Data(contentsOf: $0)).value }) == value })
-      try FileManager.default.setAttributes([.creationDate: Date().addingTimeInterval(-Double(age) * 86_400)],
-        ofItemAtPath: batch.path)
-    }
+    let stage = try inbox.stage(owner: "first")
+    try inbox.publish([InboxPayload(kind: .link, value: "https://example.com/account")], in: stage)
+    try backdate(try #require(inbox.batches().first), days: 60)
     try inbox.activate(nil)
-    let kept = try inbox.batches().compactMap { try inbox.manifests(in: $0).first }
-      .map { try JSONDecoder().decode(InboxPayload.self, from: Data(contentsOf: $0)).value }
-    #expect(kept == ["https://example.com/recent"])
+    #expect(try queuedLinks(inbox) == ["https://example.com/account"])
+
+    let unsigned = try inbox.stage(owner: nil)
+    try inbox.publish([InboxPayload(kind: .link, value: "https://example.com/unsigned")], in: unsigned)
+    try backdate(inbox.directory.appending(path: "signed-out"), days: 31)
+    try inbox.activate(nil)
+    #expect(try queuedLinks(inbox) == ["https://example.com/unsigned"])
+  }
+}
+
+@MainActor @Test func signingBackInRestartsTheSignedOutClock() async throws {
+  try await withShareInbox { inbox in
+    let stage = try inbox.stage(owner: "first")
+    try inbox.publish([InboxPayload(kind: .link, value: "https://example.com/account")], in: stage)
+    try inbox.activate(nil)
+    try backdate(inbox.directory.appending(path: "signed-out"), days: 31)
+    try inbox.activate("first")
+    try inbox.activate(nil)
+    #expect(try queuedLinks(inbox) == ["https://example.com/account"])
+  }
+}
+
+@MainActor @Test func aSignedOutInboxRemovesAbandonedStaging() async throws {
+  try await withShareInbox { inbox in
+    let abandoned = try inbox.stage(owner: "first")
+    try backdate(abandoned, days: 2)
+    let fresh = try inbox.stage(owner: "first")
+    try inbox.activate(nil)
+    #expect(!FileManager.default.fileExists(atPath: abandoned.path))
+    #expect(FileManager.default.fileExists(atPath: fresh.path))
   }
 }
 
