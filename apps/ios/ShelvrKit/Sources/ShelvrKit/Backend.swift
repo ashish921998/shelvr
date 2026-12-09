@@ -128,6 +128,16 @@ public final class Backend {
     status == .signedIn && sessionGeneration == generation && !signingOut && !deletion.isRunning
   }
 
+  public func ownsPushRegistration(_ registrationID: String, installSecret: String) async -> Bool {
+    let live: Set<Status> = [.signedIn, .offline]
+    let generation = sessionGeneration
+    guard live.contains(status), !signingOut, let subject = await session.subject, !subject.isEmpty,
+      sessionGeneration == generation, live.contains(status), !signingOut
+    else { return false }
+    let ours = PushTokenStore.registrationID(subject: subject, installSecret: installSecret)
+    return UUID(uuidString: registrationID) == ours
+  }
+
   public func finishPushRevocation(installation: PushInstallation, generation: UUID,
     suspend: @escaping @MainActor () -> Void) async throws -> Set<String> {
     var verified = Set<String>()
