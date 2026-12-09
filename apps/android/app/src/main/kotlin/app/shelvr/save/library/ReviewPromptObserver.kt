@@ -53,10 +53,14 @@ fun ReviewPromptObserver(ready: Boolean) {
         if (prompted) return@LaunchedEffect
         try {
             val manager = ReviewManagerFactory.create(context)
-            val review = manager.requestReviewFlow().outcome()
-            val count = library.repository.page(null)
+            val (count, review) = library.repository.page(null)
                 .map { result -> result.getOrNull()?.let { ReviewPrompt.readyCount(it.page) } }
-                .mapLatest { ready -> ready?.also { delay(ReviewPrompt.SETTLE_MILLIS) } }
+                .mapLatest { ready ->
+                    ready?.let {
+                        delay(ReviewPrompt.SETTLE_MILLIS)
+                        it to manager.requestReviewFlow().outcome()
+                    }
+                }
                 .filterNotNull()
                 .first()
             if (!stillEligible) return@LaunchedEffect
