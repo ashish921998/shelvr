@@ -1,6 +1,6 @@
 # Review notes for the Swift iOS build
 
-The App Review notes for the Swift build (1.0.14, build 75 and later) are the paste-ready block in [App Review notes](app-review-notes.md). Before copying them into App Store Connect, run the walkthrough on the selected TestFlight build.
+The App Review notes for the Swift build (1.0.14 and later) are the paste-ready block in [App Review notes](app-review-notes.md). Before copying them into App Store Connect, run the walkthrough on the selected TestFlight build.
 
 ## TestFlight What to Test
 
