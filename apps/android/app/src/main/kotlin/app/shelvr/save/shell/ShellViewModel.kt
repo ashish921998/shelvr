@@ -3,6 +3,7 @@ package app.shelvr.save.shell
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.shelvr.kit.library.ReviewPrompt
 import app.shelvr.kit.links.AppLink
 import app.shelvr.kit.links.HomeTab
 import app.shelvr.kit.links.ShellState
@@ -52,6 +53,8 @@ class ShellViewModel(private val saved: SavedStateHandle) : ViewModel() {
     val arrival: StateFlow<Int> = _arrival.asStateFlow()
     private val _savedLink = MutableStateFlow<String?>(null)
     val savedLink: StateFlow<String?> = _savedLink.asStateFlow()
+    private val _returnedFromSave = MutableStateFlow(false)
+    val returnedFromSave: StateFlow<Boolean> = _returnedFromSave.asStateFlow()
 
     fun receive(next: AppLink) {
         if (next.path == listOf("sign-in")) return
@@ -193,6 +196,12 @@ class ShellViewModel(private val saved: SavedStateHandle) : ViewModel() {
     }
 
     private fun update(next: ShellState) {
+        val previous = _state.value
+        if (next.stack != previous.stack) {
+            _returnedFromSave.value = ReviewPrompt.returnedFromSave(previous.stack, next.stack)
+        } else if (next.overlays.size > previous.overlays.size || (next.billing && !previous.billing)) {
+            _returnedFromSave.value = false
+        }
         _state.value = next
         saved[TAB] = next.tab.name
         saved[ROUTES] = ArrayList(next.routes)

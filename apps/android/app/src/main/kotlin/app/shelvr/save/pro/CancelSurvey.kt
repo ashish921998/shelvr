@@ -11,6 +11,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -143,7 +144,12 @@ fun CancelSurveyCard(pro: ProViewModel, home: Boolean) {
         if (home && eligibility == CancelSurveyEligibility.UNCHECKED) consider(id)
     }
 
-    if (pro.surveyClaimRefusals != refusals || eligibility != CancelSurveyEligibility.CANCELLED || !home || !active) return
+    val showing = pro.surveyClaimRefusals == refusals && eligibility == CancelSurveyEligibility.CANCELLED && home && active
+    DisposableEffect(showing) {
+        pro.surveyShowing = showing
+        onDispose { pro.surveyShowing = false }
+    }
+    if (!showing) return
 
     LaunchedEffect(Unit) {
         val owner = account ?: return@LaunchedEffect
