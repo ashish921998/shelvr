@@ -56,9 +56,18 @@ public final class Backend {
             case .unauthenticated = state
           else { return }
           self.connectedUserID = nil
-          self.status = .signedOut
+          self.status = .offline
+          self.settleRefusedSession(self.sessionGeneration)
         }
       }
+  }
+
+  private func settleRefusedSession(_ generation: UUID) {
+    Task {
+      let held = await session.isSignedIn
+      guard !held, status == .offline, sessionGeneration == generation else { return }
+      status = .signedOut
+    }
   }
 
   public func offlineAccountID() async -> String? {
@@ -80,6 +89,10 @@ public final class Backend {
     guard status != .signedIn else { return }
     await session.restore()
     guard await session.isSignedIn else {
+      if await session.isStorageUnavailable {
+        status = .offline
+        return
+      }
       if KeychainTokenVault().isAbsent, let old = SiriCredential.stored() { retireSiri(old) }
       retrySiriRevocations()
       status = .signedOut
@@ -126,6 +139,16 @@ public final class Backend {
 
   public func mayRegisterPush(_ generation: UUID) -> Bool {
     status == .signedIn && sessionGeneration == generation && !signingOut && !deletion.isRunning
+  }
+
+  public func ownsPushRegistration(_ registrationID: String, installSecret: String) async -> Bool {
+    let live: Set<Status> = [.signedIn, .offline]
+    let generation = sessionGeneration
+    guard live.contains(status), !signingOut, let subject = await session.subject, !subject.isEmpty,
+      sessionGeneration == generation, live.contains(status), !signingOut
+    else { return false }
+    let ours = PushTokenStore.registrationID(subject: subject, installSecret: installSecret)
+    return UUID(uuidString: registrationID) == ours
   }
 
   public func finishPushRevocation(installation: PushInstallation, generation: UUID,

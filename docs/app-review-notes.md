@@ -139,9 +139,9 @@ Shelvr does **not** record microphone audio and does not request microphone acce
 
 ## Paste-ready App Review notes
 
-Paste everything after this paragraph into App Review Information's notes. It is the text for 1.0.14 (build 75), the SwiftUI rebuild, whose home has four tabs: Calendar, Map, Explore and Search. App Store Connect allows 4,000 characters, and `tools/onboarding-sync.test.mjs` fails when the text after this paragraph is longer.
+Paste everything after this paragraph into App Review Information's notes. It is the text for 1.0.15, the second SwiftUI release, whose home has four tabs: Calendar, Map, Explore and Search. App Store Connect allows 4,000 characters, and `tools/onboarding-sync.test.mjs` fails when the text after this paragraph is longer.
 
-New in 1.0.14: the iOS app is rebuilt in SwiftUI. It uses the same Shelvr account, backend and subscriptions as 1.0.13. People who update sign in once more with the same Apple or Google account to see their saves.
+New in 1.0.15: a refreshed onboarding that shows a sample reel and the places map it makes, and shares that stay queued when the connection drops. 1.0.14 rebuilt the iOS app in SwiftUI on the same Shelvr account, backend and subscriptions.
 
 Shelvr is a private save-it-for-later app for Instagram Reels and TikToks. It uses AI to find the places a post names and file them under a city. It has no feed, no messaging and no public profiles. A user can share a plan or a Passport through an unlisted link, or invite people to a shared list.
 
