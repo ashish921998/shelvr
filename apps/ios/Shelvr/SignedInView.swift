@@ -21,6 +21,7 @@ struct SignedInView: View {
   @State private var savedLink: AppLink?
   @State private var homeBarHeight: CGFloat = 0
   @State private var returnedFromSave = false
+  @State private var cancelSurveyShowing = false
 
   private var homeViews: some View {
     return VStack(spacing: 0) {
@@ -69,7 +70,7 @@ struct SignedInView: View {
 
   private var reviewPromptReady: Bool {
     returnedFromSave && path.isEmpty && billing == nil && !access.loading && !access.locked
-      && !mapSearchFocused && !librarySearchFocused
+      && !mapSearchFocused && !librarySearchFocused && !cancelSurveyShowing
   }
 
   private var homeBarSlot: some View {
@@ -250,7 +251,7 @@ struct SignedInView: View {
         .toolbarTitleDisplayMode(.inline)
       }
     }
-    .modifier(CancelSurveyCard(home: tab == .explore && path.isEmpty))
+    .modifier(CancelSurveyCard(home: tab == .explore && path.isEmpty, showing: $cancelSurveyShowing))
     .modifier(TrialReminderObserver(home: tab == .explore && path.isEmpty))
     .modifier(SiriFolderRefresh(entitled: access.pro))
     .modifier(ReviewPromptObserver(ready: reviewPromptReady))

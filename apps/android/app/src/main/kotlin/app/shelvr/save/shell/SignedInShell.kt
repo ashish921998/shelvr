@@ -73,7 +73,7 @@ fun SignedInShell(session: SessionViewModel, shell: ShellViewModel, account: Str
     val pro = activityPro()
     TrialReminderObserver(pro, home = state.tab == HomeTab.LIBRARY && state.stack.isEmpty())
     CancelSurveyDelivery(pro)
-    ReviewPromptObserver(returnedFromSave && state.stack.isEmpty() && state.overlays.isEmpty() && !state.billing)
+    ReviewPromptObserver(returnedFromSave && state.stack.isEmpty() && state.overlays.isEmpty() && !state.billing && !pro.surveyShowing)
     NavDisplay(
         backStack = keys,
         onBack = { shell.back() },

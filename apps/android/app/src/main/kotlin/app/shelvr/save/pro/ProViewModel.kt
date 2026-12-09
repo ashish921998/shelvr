@@ -71,6 +71,7 @@ class ProViewModel(application: Application) : AndroidViewModel(application) {
     var surveyClaim by mutableStateOf(SurveyClaim.NONE)
     var surveyClaimRefusals by mutableIntStateOf(0)
     var surveyDelivering = false
+    var surveyShowing by mutableStateOf(false)
     private val retries = MutableStateFlow(0)
 
     val account: StateFlow<ProAccount?> = combine(backend.state, backend.sessions) { state, session ->

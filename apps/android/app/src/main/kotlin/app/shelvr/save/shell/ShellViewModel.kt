@@ -196,8 +196,12 @@ class ShellViewModel(private val saved: SavedStateHandle) : ViewModel() {
     }
 
     private fun update(next: ShellState) {
-        val previous = _state.value.stack
-        if (next.stack != previous) _returnedFromSave.value = ReviewPrompt.returnedFromSave(previous, next.stack)
+        val previous = _state.value
+        if (next.stack != previous.stack) {
+            _returnedFromSave.value = ReviewPrompt.returnedFromSave(previous.stack, next.stack)
+        } else if (next.overlays.size > previous.overlays.size || (next.billing && !previous.billing)) {
+            _returnedFromSave.value = false
+        }
         _state.value = next
         saved[TAB] = next.tab.name
         saved[ROUTES] = ArrayList(next.routes)
