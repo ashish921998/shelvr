@@ -155,7 +155,7 @@ const SWIFT: Record<keyof AnalyticsEventProperties, SwiftStatus> = {
   entitlement_activated: "sent",
   trial_reminder_primer: "sent",
   trial_reminder_permission: "sent",
-  review_prompted: { missing: "Swift never asks for an App Store review" },
+  review_prompted: "sent",
   cancel_survey_shown: "sent",
   cancel_survey_dismissed: "sent",
   cancel_survey_submitted: "sent",

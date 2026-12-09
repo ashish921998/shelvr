@@ -4,6 +4,7 @@ import SwiftUI
 
 struct CancelSurveyCard: ViewModifier {
   let home: Bool
+  @Binding var showing: Bool
   private struct Status: Decodable { let asked: Bool }
   private struct Result: Decodable { let accepted: Bool }
   private struct Episode: Equatable { let home: Bool; let active: Bool; let user: String? }
@@ -33,6 +34,7 @@ struct CancelSurveyCard: ViewModifier {
           .task { await claim() }
         }
       }
+      .onChange(of: eligibility == .cancelled && home && phase == .active, initial: true) { _, shown in showing = shown }
       .task {
         do {
           for try await user in backend.query("users:getCurrentUser", as: AccountView.CurrentUser?.self) { userID = user?._id }
