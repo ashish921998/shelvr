@@ -23,13 +23,17 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalCoroutinesApi::class)
 @Composable
 fun ReviewPromptObserver(ready: Boolean) {
     val context = LocalContext.current
@@ -49,16 +53,17 @@ fun ReviewPromptObserver(ready: Boolean) {
         if (prompted) return@LaunchedEffect
         try {
             val count = library.repository.page(null)
-                .mapNotNull { result -> result.getOrNull()?.let { ReviewPrompt.readyCount(it.page) } }
+                .map { result -> result.getOrNull()?.let { ReviewPrompt.readyCount(it.page) } }
+                .mapLatest { ready -> ready?.also { delay(ReviewPrompt.SETTLE_MILLIS) } }
+                .filterNotNull()
                 .first()
-            delay(ReviewPrompt.SETTLE_MILLIS)
             if (!stillEligible) return@LaunchedEffect
             val manager = ReviewManagerFactory.create(context)
             val review = manager.requestReviewFlow().outcome()
             if (!stillEligible) return@LaunchedEffect
-            withContext(Dispatchers.IO) { preferences.edit(commit = true) { putBoolean(PROMPTED, true) } }
             Analytics.capture("review_prompted", mapOf("ready_count" to count))
-            manager.launchReviewFlow(activity, review).outcome()
+            manager.launchReviewFlow(activity, review)
+            withContext(NonCancellable + Dispatchers.IO) { preferences.edit(commit = true) { putBoolean(PROMPTED, true) } }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {

@@ -16,15 +16,19 @@ struct ReviewPromptObserver: ViewModifier {
   func body(content: Content) -> some View {
     content.task(id: eligible) {
       guard eligible else { return }
+      var pending: Task<Void, Never>?
+      defer { pending?.cancel() }
       do {
         for try await page in backend.libraryPage(after: nil) {
+          pending?.cancel()
           guard let count = ReviewPrompt.readyCount(page.page) else { continue }
-          try await Task.sleep(for: ReviewPrompt.settle)
-          guard !Task.isCancelled, stillReady(), phase == .active, !prompted, !Self.sheetShowing else { return }
-          prompted = true
-          Analytics.capture("review_prompted", ["ready_count": count])
-          requestReview()
-          return
+          pending = Task {
+            try? await Task.sleep(for: ReviewPrompt.settle)
+            guard !Task.isCancelled, stillReady(), phase == .active, !prompted, !Self.sheetShowing else { return }
+            prompted = true
+            Analytics.capture("review_prompted", ["ready_count": count])
+            requestReview()
+          }
         }
       } catch {}
     }
