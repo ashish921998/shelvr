@@ -71,6 +71,38 @@ private final class RecordingPhotoMutations: PhotoMutationClient {
   }
 }
 
+@MainActor @Test func aShareQueuedBeforeSignOutIsSavedWhenTheSameAccountSignsBackIn() async throws {
+  try await withShareInbox { inbox in
+    let stage = try inbox.stage(owner: "first")
+    let link = InboxPayload(kind: .link, value: "https://example.com/reel")
+    try inbox.publish([link], in: stage)
+
+    let saver = RecordingShareSaver()
+    let processor = ShareInboxProcessor(inbox: inbox, saver: saver)
+    saver.userID = nil
+    try processor.updateOwner()
+    saver.userID = "first"
+    #expect(try await processor.drain(owner: "first") == nil)
+    #expect(saver.sentLinks == [link.value])
+  }
+}
+
+@MainActor @Test func aShareQueuedBeforeSignOutNeverReachesTheNextAccount() async throws {
+  try await withShareInbox { inbox in
+    let stage = try inbox.stage(owner: "first")
+    try inbox.publish([InboxPayload(kind: .link, value: "https://example.com/reel")], in: stage)
+
+    let saver = RecordingShareSaver()
+    let processor = ShareInboxProcessor(inbox: inbox, saver: saver)
+    saver.userID = nil
+    try processor.updateOwner()
+    saver.userID = "second"
+    #expect(try await processor.drain(owner: "second") == nil)
+    #expect(saver.sentLinks.isEmpty)
+    #expect(try inbox.batches().isEmpty)
+  }
+}
+
 @MainActor @Test func aDrainFinishesAnInterruptedClaimBeforePruningTheInbox() async throws {
   try await withShareInbox { inbox in
     try inbox.activate(nil)

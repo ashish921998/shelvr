@@ -92,10 +92,7 @@ struct SharedInboxReceiver: ViewModifier {
     let processor = ShareInboxProcessor(inbox: inbox, backend: backend)
     for await currentPhase in InboxSignal.shared.events(initialPhase: phase) {
       guard !Task.isCancelled else { return }
-      if backend.status == .signedOut {
-        try? inbox.prune(keeping: nil)
-        continue
-      }
+      guard backend.status != .signedOut else { try? processor.updateOwner(); continue }
       guard currentPhase == .active, failure == nil, billing == nil, let owner = backend.userID else { continue }
       do {
         let result = try await processor.drain(owner: owner, analyticsSessionID: Analytics.sessionID,
