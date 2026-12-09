@@ -2,6 +2,7 @@ package app.shelvr.save.shell
 
 import androidx.lifecycle.SavedStateHandle
 import app.shelvr.kit.links.AppLink
+import app.shelvr.kit.links.HomeTab
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -30,6 +31,29 @@ class ShellViewModelTest {
     private val paris = AppLink.parse("/city/Paris")!!
     private val invite = AppLink.parse("/list-invite/tok")!!
     private val kindAndId = mapOf("notification_kind" to "trial_reminder", "notification_id" to "shelvr.trial-1")
+
+    @Test
+    fun aReturnFromAnOpenedSaveLastsUntilAnotherScreenOpens() {
+        val shell = ShellViewModel(SavedStateHandle())
+        shell.open("/city/Paris")
+        shell.open("/item/a")
+        assertFalse(shell.returnedFromSave.value)
+        shell.back()
+        assertFalse(shell.returnedFromSave.value)
+        shell.open("/item/a")
+        shell.leave(shell.arrival.value, 1, AppLink.parse("/item/a")!!)
+        shell.back()
+        assertFalse(shell.returnedFromSave.value)
+        shell.open("/item/a")
+        shell.back()
+        assertTrue(shell.returnedFromSave.value)
+        shell.select(HomeTab.LIBRARY)
+        assertTrue(shell.returnedFromSave.value)
+        shell.open("/add")
+        assertTrue(shell.returnedFromSave.value)
+        shell.open("/saves")
+        assertFalse(shell.returnedFromSave.value)
+    }
 
     @Test
     fun anOverlayArrivalKeepsTheScreensBelowIt() {

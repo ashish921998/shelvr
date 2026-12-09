@@ -37,6 +37,7 @@ import app.shelvr.kit.links.HomeTab
 import app.shelvr.kit.links.ShellState
 import app.shelvr.save.R
 import app.shelvr.save.SessionViewModel
+import app.shelvr.save.library.ReviewPromptObserver
 import app.shelvr.save.pro.BillingDestination
 import app.shelvr.save.pro.BillingSheet
 import app.shelvr.save.pro.CancelSurveyDelivery
@@ -63,6 +64,7 @@ private sealed interface ShellKey {
 fun SignedInShell(session: SessionViewModel, shell: ShellViewModel, account: String, openUrl: (String) -> Unit) {
     val state by shell.state.collectAsStateWithLifecycle()
     val arrival by shell.arrival.collectAsStateWithLifecycle()
+    val returnedFromSave by shell.returnedFromSave.collectAsStateWithLifecycle()
 
     val keys = remember(state.stack, arrival) {
         listOf<ShellKey>(ShellKey.Home) + state.stack.mapIndexed { depth, link -> ShellKey.Screen(arrival, depth, link) }
@@ -71,6 +73,7 @@ fun SignedInShell(session: SessionViewModel, shell: ShellViewModel, account: Str
     val pro = activityPro()
     TrialReminderObserver(pro, home = state.tab == HomeTab.LIBRARY && state.stack.isEmpty())
     CancelSurveyDelivery(pro)
+    ReviewPromptObserver(returnedFromSave && state.stack.isEmpty() && state.overlays.isEmpty() && !state.billing)
     NavDisplay(
         backStack = keys,
         onBack = { shell.back() },

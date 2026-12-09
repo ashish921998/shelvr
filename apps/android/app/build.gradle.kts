@@ -199,6 +199,7 @@ dependencies {
     implementation(libs.browser)
     implementation(libs.revenuecat)
     implementation(libs.revenuecat.ui)
+    implementation(libs.play.review)
     implementation(libs.posthog.android)
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.messaging)

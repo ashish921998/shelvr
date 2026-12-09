@@ -20,6 +20,7 @@ struct SignedInView: View {
   @State private var stampMessage: String?
   @State private var savedLink: AppLink?
   @State private var homeBarHeight: CGFloat = 0
+  @State private var returnedFromSave = false
 
   private var homeViews: some View {
     return VStack(spacing: 0) {
@@ -64,6 +65,11 @@ struct SignedInView: View {
     case .calendar, .explore: false
     }
     return !access.loading && !access.locked && path.isEmpty && !searching
+  }
+
+  private var reviewPromptReady: Bool {
+    returnedFromSave && path.isEmpty && billing == nil && !access.loading && !access.locked
+      && !mapSearchFocused && !librarySearchFocused
   }
 
   private var homeBarSlot: some View {
@@ -247,6 +253,7 @@ struct SignedInView: View {
     .modifier(CancelSurveyCard(home: tab == .explore && path.isEmpty))
     .modifier(TrialReminderObserver(home: tab == .explore && path.isEmpty))
     .modifier(SiriFolderRefresh(entitled: access.pro))
+    .modifier(ReviewPromptObserver(ready: reviewPromptReady))
     .environment(access)
     .sheet(item: $billing) { BillingSheet(destination: $0, confirmed: { access.retry += 1 }) }
     .task(id: access.retry) { await access.readPlan(backend) }
@@ -265,7 +272,8 @@ struct SignedInView: View {
     .onChange(of: access.loading || access.pro) { _, canSeed in
       if !canSeed { librarySearchSeed = nil }
     }
-    .onChange(of: path) { _, path in
+    .onChange(of: path) { previous, path in
+      returnedFromSave = ReviewPrompt.returnedFromSave(from: previous, to: path)
       if !path.isEmpty {
         librarySearchSeed = nil
         savedLink = nil

@@ -26,6 +26,7 @@ work = "2.12.0"
 coil = "3.6.3"
 revenuecat = "11.7.0"
 playPublisher = "4.1.2"
+playReview = "2.0.2"
 
 [libraries]
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
@@ -65,6 +66,7 @@ fragment = { module = "androidx.fragment:fragment", version.ref = "fragment" }
 work-runtime = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
 revenuecat = { module = "com.revenuecat.purchases:purchases", version.ref = "revenuecat" }
 revenuecat-ui = { module = "com.revenuecat.purchases:purchases-ui", version.ref = "revenuecat" }
+play-review = { module = "com.google.android.play:review", version.ref = "playReview" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
