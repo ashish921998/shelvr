@@ -158,6 +158,7 @@ public struct PendingShare: Sendable {
 public struct ShareInbox: Sendable {
   public static let notification = "app.shelvr.share-inbox.ready"
   private static let stagingLifetime: TimeInterval = 24 * 60 * 60
+  private static let signedOutLifetime: TimeInterval = 30 * 24 * 60 * 60
   private static let unsignedOwner = "awaiting-sign-in"
   let directory: URL
 
@@ -193,15 +194,18 @@ public struct ShareInbox: Sendable {
         }
       } else {
         try removeIfPresent(marker)
+        for batch in try batches() where Date().timeIntervalSince(
+          (try? batch.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? Date()) > Self.signedOutLifetime {
+          try removeIfPresent(batch)
+        }
       }
     }
   }
 
   public func discardAll() throws {
     try withLock {
-      try pruneBatches(keeping: nil)
-      try removeIfPresent(directory.appending(path: "capture-session"))
-      try removeIfPresent(directory.appending(path: "owner"))
+      for entry in try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+      where entry.lastPathComponent != "inbox.lock" { try removeIfPresent(entry) }
     }
   }
 

@@ -77,9 +77,28 @@ func withShareInbox(_ run: (ShareInbox) async throws -> Void) async throws {
   try await withShareInbox { inbox in
     let stage = try inbox.stage(owner: "first")
     try inbox.publish([InboxPayload(kind: .link, value: "https://example.com/reel")], in: stage)
+    let unfinished = try inbox.stage(owner: "first")
     try inbox.discardAll()
     #expect(try inbox.batches().isEmpty)
+    #expect(!FileManager.default.fileExists(atPath: unfinished.path))
     #expect(inbox.activeOwner == nil)
+  }
+}
+
+@MainActor @Test func aSignedOutInboxDropsSharesOlderThanThirtyDays() async throws {
+  try await withShareInbox { inbox in
+    for (value, age) in [("https://example.com/old", 31), ("https://example.com/recent", 29)] {
+      let stage = try inbox.stage(owner: "first")
+      try inbox.publish([InboxPayload(kind: .link, value: value)], in: stage)
+      let batch = try #require(inbox.batches().first { (try? inbox.manifests(in: $0).first.map {
+        try JSONDecoder().decode(InboxPayload.self, from: Data(contentsOf: $0)).value }) == value })
+      try FileManager.default.setAttributes([.creationDate: Date().addingTimeInterval(-Double(age) * 86_400)],
+        ofItemAtPath: batch.path)
+    }
+    try inbox.activate(nil)
+    let kept = try inbox.batches().compactMap { try inbox.manifests(in: $0).first }
+      .map { try JSONDecoder().decode(InboxPayload.self, from: Data(contentsOf: $0)).value }
+    #expect(kept == ["https://example.com/recent"])
   }
 }
 
