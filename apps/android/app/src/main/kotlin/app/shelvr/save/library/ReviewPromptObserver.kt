@@ -10,6 +10,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.core.content.edit
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -36,7 +37,8 @@ fun ReviewPromptObserver(ready: Boolean) {
     val library = activityLibrary()
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val keyboard = WindowInsets.isImeVisible
-    val eligible = ready && !keyboard && activity != null && lifecycle.isAtLeast(Lifecycle.State.RESUMED)
+    val focused = LocalWindowInfo.current.isWindowFocused
+    val eligible = ready && !keyboard && focused && activity != null && lifecycle.isAtLeast(Lifecycle.State.RESUMED)
     val stillEligible by rememberUpdatedState(eligible)
     LaunchedEffect(eligible) {
         if (!eligible) return@LaunchedEffect

@@ -1,6 +1,7 @@
 import ShelvrKit
 import StoreKit
 import SwiftUI
+import UIKit
 
 struct ReviewPromptObserver: ViewModifier {
   let ready: Bool
@@ -19,7 +20,7 @@ struct ReviewPromptObserver: ViewModifier {
         for try await page in backend.libraryPage(after: nil) {
           guard let count = ReviewPrompt.readyCount(page.page) else { continue }
           try await Task.sleep(for: ReviewPrompt.settle)
-          guard !Task.isCancelled, stillReady(), phase == .active, !prompted else { return }
+          guard !Task.isCancelled, stillReady(), phase == .active, !prompted, !Self.sheetShowing else { return }
           prompted = true
           Analytics.capture("review_prompted", ["ready_count": count])
           requestReview()
@@ -27,5 +28,10 @@ struct ReviewPromptObserver: ViewModifier {
         }
       } catch {}
     }
+  }
+
+  @MainActor private static var sheetShowing: Bool {
+    let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
+    return windows.first(where: \.isKeyWindow)?.rootViewController?.presentedViewController != nil
   }
 }
