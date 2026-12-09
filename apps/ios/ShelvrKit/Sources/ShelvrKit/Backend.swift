@@ -32,6 +32,7 @@ public final class Backend {
   private var connectedUserID: String?
   @ObservationIgnored private var signingIn = false
   @ObservationIgnored private let connectPatience: Duration
+  @ObservationIgnored private var pendingConnect: UUID?
 
   public var userID: String? { status == .signedIn && !signingOut && !deletion.isRunning ? connectedUserID : nil }
 
@@ -194,7 +195,7 @@ public final class Backend {
 
   public func signOut() async throws {
     await deletion.wait()
-    guard status == .signedIn, !signingOut else { return }
+    guard status == .signedIn || status == .offline, !signingOut else { return }
     signingOut = true
     let siri = SiriCredential.current()
     let authorization = KeychainTokenVault().read()?.token
@@ -233,7 +234,12 @@ public final class Backend {
   }
 
   private func disconnect() async {
-    await client.logout()
+    if pendingConnect == nil {
+      await client.logout()
+    } else {
+      pendingConnect = nil
+      Task { await client.logout() }
+    }
     connectedUserID = nil
     status = .signedOut
     signingOut = false
@@ -271,6 +277,8 @@ public final class Backend {
   }
 
   private func connect() async {
+    let attempt = UUID()
+    pendingConnect = attempt
     let patience = Task {
       try? await Task.sleep(for: connectPatience)
       guard !Task.isCancelled, status == .starting else { return }
@@ -278,6 +286,8 @@ public final class Backend {
     }
     let result = await client.login()
     patience.cancel()
+    guard pendingConnect == attempt else { return }
+    pendingConnect = nil
     switch result {
     case let .success(token):
       connectedUserID = AuthTokens.ownerID(for: token)

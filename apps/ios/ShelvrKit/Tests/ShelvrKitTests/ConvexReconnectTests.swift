@@ -131,3 +131,21 @@ final class StalledFFI: UniFFI.MobileConvexClientProtocol, @unchecked Sendable {
   #expect(backend.status == .signedIn)
 }
 
+
+@MainActor @Test func signingOutWhileTheLaunchIsStillConnectingStaysSignedOut() async throws {
+  let vault = MemoryVault(tokens("old"))
+  let session = AuthSession(transport: FakeTransport([.fail]), vault: vault)
+  let ffi = StalledFFI()
+  let client = ConvexClientWithAuth(ffiClient: ffi, authProvider: SessionAuthProvider(session: session))
+  let environment = try AppEnvironment(variant: .development, convexURL: URL(string: "http://127.0.0.1:1")!)
+  let backend = Backend(environment: environment, session: session, client: client, connectPatience: .milliseconds(20))
+  let starting = Task { await backend.start() }
+  for _ in 0..<500 where backend.status != .offline { try await Task.sleep(for: .milliseconds(10)) }
+  #expect(backend.status == .offline)
+  try await backend.signOut()
+  #expect(backend.status == .signedOut)
+  #expect(vault.tokens == nil)
+  ffi.connection.open()
+  await starting.value
+  #expect(backend.status == .signedOut)
+}
