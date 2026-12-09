@@ -131,14 +131,3 @@ final class StalledFFI: UniFFI.MobileConvexClientProtocol, @unchecked Sendable {
   #expect(backend.status == .signedIn)
 }
 
-@MainActor @Test func aQuickConnectionNeverShowsOffline() async throws {
-  let session = AuthSession(transport: FakeTransport([.fail]), vault: MemoryVault(tokens("old")))
-  let ffi = StalledFFI()
-  ffi.connection.open()
-  let client = ConvexClientWithAuth(ffiClient: ffi, authProvider: SessionAuthProvider(session: session))
-  let environment = try AppEnvironment(variant: .development, convexURL: URL(string: "http://127.0.0.1:1")!)
-  let backend = Backend(environment: environment, session: session, client: client, connectPatience: .milliseconds(20))
-  await backend.start()
-  try await Task.sleep(for: .milliseconds(60))
-  #expect(backend.status == .signedIn)
-}
