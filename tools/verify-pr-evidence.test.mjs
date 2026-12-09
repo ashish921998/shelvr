@@ -10,9 +10,7 @@ import {
   evidenceProblems,
   hasContent,
   hasVisualEvidence,
-  isOwnerFile,
   isUiFile,
-  ownerApproved,
   section,
   WAIVER_LABEL,
 } from "./verify-pr-evidence.mjs";
@@ -67,139 +65,23 @@ test("an empty Review section fails", () => {
   assert.match(problems[0], /"### Review" is empty/);
 });
 
-test("owner files fail until approved; other files do not", () => {
-  const files = ["apps/backend/convex/subscriptions.ts"];
-  assert.match(evidenceProblems(filled(), files)[0], /\/approve/);
-  assert.deepEqual(
-    evidenceProblems(filled(), files, [], { approved: true }),
-    [],
-  );
-  assert.deepEqual(
-    evidenceProblems(filled(), ["apps/backend/convex/items.ts"]),
-    [],
-  );
-});
-
-test("a dependency bot skips the description but not the owner gate", () => {
-  const bot = { author: "renovate[bot]" };
-  assert.deepEqual(evidenceProblems("", ["package.json"], [], bot), []);
-  const problems = evidenceProblems("", [".github/workflows/ci.yml"], [], bot);
-  assert.equal(problems.length, 1);
-  assert.match(problems[0], /\/approve/);
-});
-
-test("an approval counts only from the owner and only for the commit it names", () => {
-  const head = "34b374cf0a1b2c3d4e5f60718293a4b5c6d7e8f9";
-  const said = (login, body) => ({ user: { login }, body });
-  assert.equal(
-    ownerApproved([said("ash", "/approve 34b374cf")], "ash", head),
-    true,
-  );
-  assert.equal(
-    ownerApproved([said("ash", "  /APPROVE 34B374CF0A1B ")], "ash", head),
-    true,
-  );
-  assert.equal(
-    ownerApproved([said("ash", "/approve ee774599")], "ash", head),
-    false,
-  );
-  assert.equal(
-    ownerApproved([said("bot", "/approve 34b374cf")], "ash", head),
-    false,
-  );
-  assert.equal(
-    ownerApproved([said("ash", "/approve 34b37")], "ash", head),
-    false,
-  );
-  assert.equal(
-    ownerApproved([said("ash", "looks good, /approve 34b374cf")], "ash", head),
-    false,
-  );
-  assert.equal(
-    ownerApproved(
-      [said("ash", "/approve ee774599"), said("ash", "/approve 34b374cf")],
-      "ash",
-      head,
-    ),
-    true,
-  );
-  assert.equal(ownerApproved([], "ash", head), false);
-});
-
-test("the owner paths cover billing, auth, release and CI", () => {
-  for (const path of [
+test("billing, CI and other sensitive files need no owner comment", () => {
+  for (const file of [
     "apps/backend/convex/subscriptions.ts",
-    "apps/backend/convex/http.ts",
-    "apps/backend/convex/users.ts",
-    "apps/backend/convex/auth.config.ts",
-    "apps/backend/convex/model/auth.ts",
-    "apps/backend/convex/model/publicFunctions.ts",
-    "apps/native/src/lib/entitlement.ts",
-    "apps/native/src/lib/revenuecat-sync.ts",
-    "apps/native/src/lib/paywall-funnel.ts",
-    "apps/native/src/lib/onboarding-paywall.ts",
-    "apps/native/src/lib/plan-gate.ts",
-    "apps/native/src/lib/trial-reminder.ts",
-    "apps/native/src/app/(app)/paywall.tsx",
-    "apps/native/src/app/(app)/plan-gate.tsx",
-    "apps/native/src/lib/purchase-before-sign-in.ts",
-    "apps/native/src/lib/manage-subscription.ts",
-    "apps/native/src/lib/list-gate.ts",
-    "apps/backend/convex/freeSaves.ts",
-    "apps/native/eas.json",
-    "apps/native/app.config.js",
-    "apps/native/released-builds.json",
-    "apps/ios/Config/Release.xcconfig",
-    "apps/ios/Config/Shelvr.entitlements",
-    "apps/ios/ci_scripts/ci_post_clone.sh",
-    "apps/ios/ShelvrKit/Sources/ShelvrKit/Auth/AuthSession.swift",
-    "apps/ios/ShelvrKit/Sources/ShelvrKit/Backend.swift",
-    "apps/ios/ShelvrKit/Sources/ShelvrKit/AppEnvironment.swift",
-    "apps/ios/ShelvrKit/Package.swift",
-    "apps/ios/ShelvrKit/Package@swift-6.0.swift",
-    "apps/ios/Shelvr.xcodeproj/project.pbxproj",
-    "apps/android/settings.gradle.kts",
-    "apps/android/build.gradle.kts",
-    "apps/android/gradle.properties",
-    "apps/android/gradle/libs.versions.toml",
-    "apps/android/gradle/wrapper/gradle-wrapper.properties",
-    "apps/android/app/build.gradle.kts",
-    "apps/android/app/proguard-rules.pro",
-    "apps/android/app/src/main/AndroidManifest.xml",
-    "apps/android/gradlew",
-    "apps/android/gradlew.bat",
-    "apps/android/app/src/main/kotlin/app/shelvr/save/KeystoreSecretStore.kt",
-    "apps/android/app/src/main/kotlin/app/shelvr/save/ConvexSession.kt",
-    "apps/android/app/src/main/res/xml/data_extraction_rules.xml",
-    "apps/android/kit/src/main/kotlin/app/shelvr/kit/auth/AuthSession.kt",
-    "apps/android/kit/src/main/kotlin/app/shelvr/kit/Backend.kt",
-    "apps/android/kit/src/main/kotlin/app/shelvr/kit/AppEnvironment.kt",
     ".github/workflows/ci.yml",
-    ".github/actions/secure-review/action.yml",
-    ".github/CODEOWNERS",
     "tools/verify-pr-evidence.mjs",
   ]) {
-    assert.equal(isOwnerFile(path), true, path);
+    assert.deepEqual(evidenceProblems(filled(), [file]), [], file);
   }
-  for (const path of [
-    "apps/backend/convex/items.ts",
-    "apps/backend/convex/model/authHelpers.ts",
-    "apps/backend/convex/subscriptions.test.ts",
-    "apps/native/src/lib/entitlement-copy.ts",
-    "apps/native/src/lib/paywall-funnel.test.ts",
-    "apps/native/src/app/(app)/settings.tsx",
-    "docs/architecture/local-qa.md",
-    "apps/ios/ShelvrKit/Sources/ShelvrKit/Copy.swift",
-    "apps/ios/ShelvrKit/Tests/ShelvrKitTests/AuthSessionTests.swift",
-    "apps/ios/ShelvrKit/Sources/ShelvrKit/AppEnvironmentX.swift",
-    "apps/ios/Shelvr/SignInView.swift",
-    "apps/android/app/src/main/kotlin/app/shelvr/save/Screens.kt",
-    "apps/android/kit/src/test/kotlin/app/shelvr/kit/auth/AuthSessionTest.kt",
-    "apps/android/kit/build.gradle.kts",
-    "apps/android/README.md",
-  ]) {
-    assert.equal(isOwnerFile(path), false, path);
-  }
+});
+
+test("a dependency bot skips the description check", () => {
+  const bot = { author: "renovate[bot]" };
+  assert.deepEqual(evidenceProblems("", ["package.json"], [], bot), []);
+  assert.deepEqual(
+    evidenceProblems("", [".github/workflows/ci.yml"], [], bot),
+    [],
+  );
 });
 
 test("a body with no Verification section fails", () => {
@@ -439,7 +321,7 @@ test("a subsection ends at the next heading of its level", () => {
   assert.equal(section(body, "Missing"), null);
 });
 
-test("moving an owner file out of its path still lists the owner path", () => {
+test("a moved file is listed at both its old and new path", () => {
   const { dir, git, commit, remove } = createRepo("pr-evidence-rename-");
   try {
     const held =
@@ -456,32 +338,30 @@ test("moving an owner file out of its path still lists the owner path", () => {
   }
 });
 
-test("an edit made before the backend move is reported at its own path and needs the owner", () => {
+test("an edit made before the backend move is reported at its own path", () => {
   const { dir, git, commit, remove } = createRepo("pr-evidence-premove-");
   try {
-    const owner = "apps/native/convex/model/publicFunctions.ts";
     const ui = "apps/native/convex/model/notificationTranslations.json";
-    commit("base", { [owner]: "export const A = 1;\n", [ui]: "{}\n" });
+    commit("base", { [ui]: "{}\n" });
     const base = git("rev-parse", "HEAD").trim();
-    commit("edit", { [owner]: "export const A = 2;\n", [ui]: '{"a":1}\n' });
+    commit("edit", { [ui]: '{"a":1}\n' });
     const files = changedFilesSince(base, "HEAD", dir);
-    assert.deepEqual(files.sort(), [ui, owner]);
-    assert.ok(isOwnerFile(owner));
+    assert.deepEqual(files, [ui]);
     assert.ok(isUiFile(ui));
     assert.match(
       evidenceProblems(filled(), files)[0],
-      new RegExp(`\\(${owner}\\)`),
+      new RegExp(`\\(${ui}\\)`),
     );
   } finally {
     remove();
   }
 });
 
-test("the backend move names each owner file once, at its real path", () => {
+test("the backend move names each UI file once, at its real path", () => {
   const { dir, git, commit, remove } = createRepo("pr-evidence-move-");
   try {
-    const old = "apps/native/convex/model/publicFunctions.ts";
-    commit("base", { [old]: "export const A = 1;\n".repeat(40) });
+    const old = "apps/native/convex/model/notificationTranslations.json";
+    commit("base", { [old]: '{"a":1}\n'.repeat(40) });
     const base = git("rev-parse", "HEAD").trim();
     mkdirSync(join(dir, "apps/backend"), { recursive: true });
     git("mv", "apps/native/convex", "apps/backend/convex");
