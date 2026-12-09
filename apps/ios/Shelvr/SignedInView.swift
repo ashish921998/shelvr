@@ -254,7 +254,7 @@ struct SignedInView: View {
     .modifier(CancelSurveyCard(home: tab == .explore && path.isEmpty, showing: $cancelSurveyShowing))
     .modifier(TrialReminderObserver(home: tab == .explore && path.isEmpty))
     .modifier(SiriFolderRefresh(entitled: access.pro))
-    .modifier(ReviewPromptObserver(ready: reviewPromptReady))
+    .modifier(ReviewPromptObserver(ready: reviewPromptReady) { reviewPromptReady })
     .environment(access)
     .sheet(item: $billing) { BillingSheet(destination: $0, confirmed: { access.retry += 1 }) }
     .task(id: access.retry) { await access.readPlan(backend) }

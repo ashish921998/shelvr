@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.edit
 import androidx.lifecycle.Lifecycle
@@ -36,6 +37,7 @@ fun ReviewPromptObserver(ready: Boolean) {
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val keyboard = WindowInsets.isImeVisible
     val eligible = ready && !keyboard && activity != null && lifecycle.isAtLeast(Lifecycle.State.RESUMED)
+    val stillEligible by rememberUpdatedState(eligible)
     LaunchedEffect(eligible) {
         if (!eligible || preferences.getBoolean(PROMPTED, false)) return@LaunchedEffect
         try {
@@ -43,8 +45,10 @@ fun ReviewPromptObserver(ready: Boolean) {
                 .mapNotNull { result -> result.getOrNull()?.let { ReviewPrompt.readyCount(it.page) } }
                 .first()
             delay(ReviewPrompt.SETTLE_MILLIS)
+            if (!stillEligible) return@LaunchedEffect
             val manager = ReviewManagerFactory.create(context)
             val review = manager.requestReviewFlow().outcome()
+            if (!stillEligible) return@LaunchedEffect
             preferences.edit { putBoolean(PROMPTED, true) }
             Analytics.capture("review_prompted", mapOf("ready_count" to count))
             manager.launchReviewFlow(activity, review).outcome()

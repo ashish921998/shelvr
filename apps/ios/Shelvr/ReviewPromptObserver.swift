@@ -4,6 +4,7 @@ import SwiftUI
 
 struct ReviewPromptObserver: ViewModifier {
   let ready: Bool
+  let stillReady: () -> Bool
   @Environment(Backend.self) private var backend
   @Environment(\.requestReview) private var requestReview
   @Environment(\.scenePhase) private var phase
@@ -18,7 +19,7 @@ struct ReviewPromptObserver: ViewModifier {
         for try await page in backend.libraryPage(after: nil) {
           guard let count = ReviewPrompt.readyCount(page.page) else { continue }
           try await Task.sleep(for: ReviewPrompt.settle)
-          guard eligible, !Task.isCancelled else { return }
+          guard !Task.isCancelled, stillReady(), phase == .active, !prompted else { return }
           prompted = true
           Analytics.capture("review_prompted", ["ready_count": count])
           requestReview()
