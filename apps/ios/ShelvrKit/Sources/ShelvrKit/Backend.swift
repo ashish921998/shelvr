@@ -268,7 +268,10 @@ public final class Backend {
   }
 
   private func connect() async {
-    switch await client.login() {
+    let generation = sessionGeneration
+    let result = await client.login()
+    guard sessionGeneration == generation, !signingOut else { return }
+    switch result {
     case let .success(token):
       connectedUserID = AuthTokens.ownerID(for: token)
       if let account = connectedUserID, let subject = JWT.claims(of: token)?.sub {
