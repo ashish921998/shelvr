@@ -279,8 +279,10 @@ public final class Backend {
       }
       status = .signedIn
     case .failure:
+      let isSignedIn = await session.isSignedIn
+      guard sessionGeneration == generation, !signingOut else { return }
       connectedUserID = nil
-      status = await session.isSignedIn ? .offline : .signedOut
+      status = isSignedIn ? .offline : .signedOut
     }
   }
 }
