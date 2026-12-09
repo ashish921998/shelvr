@@ -211,8 +211,12 @@ public struct ShareInbox: Sendable {
 
   public func discardAll() throws {
     try withLock {
+      var failure: (any Error)?
       for entry in try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
-      where entry.lastPathComponent != "inbox.lock" { try? removeIfPresent(entry) }
+      where entry.lastPathComponent != "inbox.lock" {
+        do { try removeIfPresent(entry) } catch { failure = failure ?? error }
+      }
+      if let failure { throw failure }
     }
   }
 

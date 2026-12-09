@@ -94,7 +94,7 @@ func withShareInbox(_ run: (ShareInbox) async throws -> Void) async throws {
     let stuck = try #require(inbox.batches().first)
     try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: stuck.path)
     defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: stuck.path) }
-    try inbox.discardAll()
+    #expect(throws: (any Error).self) { try inbox.discardAll() }
     #expect(try inbox.batches() == [stuck])
     #expect(inbox.activeOwner == nil)
   }

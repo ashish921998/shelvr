@@ -1,3 +1,4 @@
+import ShelvrInbox
 import ShelvrKit
 import SwiftUI
 import UserNotifications
@@ -63,7 +64,10 @@ struct AccountSettingsView: View {
     failure = false
     Task {
       defer { deleting = false }
-      do { try await backend.deleteAccount() } catch { Analytics.failure("account_deletion_failed"); failure = true }
+      do {
+        try await backend.deleteAccount()
+        do { try ShareInbox.system()?.discardAll() } catch { Analytics.failure("share_inbox_discard_failed") }
+      } catch { Analytics.failure("account_deletion_failed"); failure = true }
     }
   }
 }
