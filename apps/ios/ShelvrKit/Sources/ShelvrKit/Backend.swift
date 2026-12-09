@@ -223,6 +223,7 @@ public final class Backend {
       try await self.client.mutation("users:deleteCurrentUserAccount")
     } afterAcceptance: {
       if let credential = SiriCredential.current() { self.retireSiri(credential) }
+      try? ShareInbox.system()?.discardAll()
       await self.session.forgetDeletedAccount()
       await self.disconnect()
       self.retrySiriRevocations()

@@ -192,9 +192,16 @@ public struct ShareInbox: Sendable {
           for batch in pending { try Data(owner.utf8).write(to: batch.appending(path: "owner"), options: .atomic) }
         }
       } else {
-        try pruneBatches(keeping: previous == nil ? Self.unsignedOwner : nil)
         try removeIfPresent(marker)
       }
+    }
+  }
+
+  public func discardAll() throws {
+    try withLock {
+      try pruneBatches(keeping: nil)
+      try removeIfPresent(directory.appending(path: "capture-session"))
+      try removeIfPresent(directory.appending(path: "owner"))
     }
   }
 

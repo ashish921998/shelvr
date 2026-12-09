@@ -47,19 +47,18 @@ func withShareInbox(_ run: (ShareInbox) async throws -> Void) async throws {
   }
 }
 
-@MainActor @Test func sharesQueuedBeforeSignInArePrivateToTheFirstAccountAndClearedAtSignOut() async throws {
+@MainActor @Test func sharesQueuedBeforeSignInArePrivateToTheFirstAccountAndOutliveSignOut() async throws {
   try await withShareInbox { inbox in
     let old = try inbox.stage(owner: "first")
     try inbox.publish([InboxPayload(kind: .link, value: "https://example.com/previous")], in: old)
     try inbox.activate(nil)
-    #expect(try inbox.batches().isEmpty)
+    #expect(try inbox.batches().count == 1)
 
     let stage = try inbox.stage(owner: nil)
     let incoming = InboxPayload(kind: .link, value: "https://example.com/pending")
     try inbox.publish([incoming], in: stage)
-    try inbox.prune(keeping: nil)
     try inbox.activate(nil)
-    #expect(try inbox.batches().count == 1)
+    #expect(try inbox.batches().count == 2)
 
     try inbox.activate("second")
     let failure = try #require(await inbox.drain(owner: "second") { delivery in
@@ -69,7 +68,18 @@ func withShareInbox(_ run: (ShareInbox) async throws -> Void) async throws {
     try inbox.activate(nil)
     try inbox.activate("third")
     #expect(throws: ShareInboxError.ownerChanged) { try failure.share.discard() }
+    try inbox.prune(keeping: "third")
     #expect(try inbox.batches().isEmpty)
+  }
+}
+
+@MainActor @Test func discardingAllRemovesEveryQueuedShareAndTheOwner() async throws {
+  try await withShareInbox { inbox in
+    let stage = try inbox.stage(owner: "first")
+    try inbox.publish([InboxPayload(kind: .link, value: "https://example.com/reel")], in: stage)
+    try inbox.discardAll()
+    #expect(try inbox.batches().isEmpty)
+    #expect(inbox.activeOwner == nil)
   }
 }
 
