@@ -64,7 +64,7 @@ extension MapPlace {
     saves.filter { ($0.placePins ?? []).contains(where: isNamed) }
   }
 
-  func isNamed(by pin: EditablePlace) -> Bool {
+  public func isNamed(by pin: EditablePlace) -> Bool {
     if let appleId, let other = pin.appleId { return appleId == other }
     guard CityPlace.key(pin.name) == CityPlace.key(name) else { return false }
     guard let pinLat = pin.lat, let pinLng = pin.lng else { return false }

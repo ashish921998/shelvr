@@ -76,14 +76,6 @@ struct LibraryItemView: View {
     }
   }
 
-  private func mapPlace(for pin: EditablePlace) -> MapPlace? {
-    guard let lat = pin.lat, let lng = pin.lng else { return nil }
-    return mapPlaces.first { place in
-      if let appleId = pin.appleId, place.appleId == appleId { return true }
-      return place.name == pin.name && abs(place.lat - lat) < 0.0005 && abs(place.lng - lng) < 0.0005
-    }
-  }
-
   private func detail(_ save: LibrarySave, palette: HomeChromePalette) -> some View {
     let pins = save.placePins ?? []
     let coverURL = save.coverURL
@@ -110,7 +102,7 @@ struct LibraryItemView: View {
         if let note = save.note { Text(note).textSelection(.enabled) }
         if let url = save.sourceURL { sourceRow(save, url: url, palette: palette) }
         ForEach(Array(pins.enumerated()), id: \.offset) { _, pin in
-          let place = mapPlace(for: pin)
+          let place = mapPlaces.first { $0.isNamed(by: pin) }
           PlaceRow(pin: pin, palette: palette, open: place.map { place in { openPlace = place } })
         }
         detailsSection(save, palette: palette)
