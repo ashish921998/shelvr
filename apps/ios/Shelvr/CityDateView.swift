@@ -282,6 +282,7 @@ private struct StopPhoto: View {
       else { Color.secondary.opacity(0.15).overlay { Image(systemName: "mappin").foregroundStyle(.secondary) } }
     }
     .task(id: source.id) {
+      image = nil
       let loaded = await PlacePhotos.shared.photo(for: source)
       if !Task.isCancelled { image = loaded }
     }
