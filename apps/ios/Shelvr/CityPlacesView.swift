@@ -93,6 +93,9 @@ struct CityPlacesView<Header: View>: View {
       } else { skeleton }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .safeAreaInset(edge: .top, spacing: 0) {
+      Color.clear.frame(height: 0).background(palette.background.ignoresSafeArea(edges: .top))
+    }
     .foregroundStyle(palette.foreground)
     .background(palette.background.ignoresSafeArea())
     .buttonStyle(HomeChromePressStyle())
