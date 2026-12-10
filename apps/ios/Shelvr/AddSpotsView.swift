@@ -58,7 +58,7 @@ struct AddSpotsView: View {
 
   private func row(_ route: String, _ title: String, detail: String?, symbol: String, palette: HomeChromePalette) -> some View {
     Button { open(route) } label: {
-      TileRow(title: copy(title), subtitle: detail, subtitleLines: nil, palette: palette) {
+      TileRow(title: copy(title), titleLines: nil, subtitle: detail, subtitleLines: nil, palette: palette) {
         Image(systemName: symbol).font(.system(size: 20, weight: .semibold))
           .foregroundStyle(palette.primaryText)
           .frame(maxWidth: .infinity, maxHeight: .infinity)

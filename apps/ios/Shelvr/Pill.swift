@@ -68,6 +68,7 @@ struct MetaLine: View {
 
 struct TileRow<Tile: View, Trailing: View>: View {
   let title: String
+  var titleLines: Int? = 2
   let subtitle: String?
   var subtitleLines: Int? = 1
   let palette: HomeChromePalette
@@ -81,7 +82,7 @@ struct TileRow<Tile: View, Trailing: View>: View {
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .accessibilityHidden(true)
       VStack(alignment: .leading, spacing: 2) {
-        Text(title).font(.subheadline.bold()).lineLimit(2)
+        Text(title).font(.subheadline.bold()).lineLimit(titleLines)
         if let subtitle, !subtitle.isEmpty {
           Text(subtitle).font(.caption.weight(.semibold)).foregroundStyle(palette.muted).lineLimit(subtitleLines)
         }
