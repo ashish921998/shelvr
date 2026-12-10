@@ -115,7 +115,7 @@ struct CityDateView: View {
         VStack(alignment: .leading, spacing: 4) {
           Text(copy("datePlan.title", ["city": city])).font(.title2.bold()).foregroundStyle(palette.foreground)
             .accessibilityAddTraits(.isHeader)
-          Text(dayLabel ?? copy("plan.pickerBody")).font(.subheadline).foregroundStyle(palette.muted)
+          if let dayLabel { Text(dayLabel).font(.subheadline).foregroundStyle(palette.muted) }
         }
         .padding(.bottom, 6)
         if kinds?.isEmpty == true {
