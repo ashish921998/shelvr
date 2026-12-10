@@ -234,7 +234,7 @@ struct CityPlacesView<Header: View>: View {
   private var bottomBar: some View {
     HStack {
       Button { planning = true } label: {
-        Label(copy("plan.make"), systemImage: "sparkles").bold().frame(maxWidth: .infinity)
+        Label(copy("plan.make"), systemImage: "point.3.connected.trianglepath.dotted").bold().frame(maxWidth: .infinity)
       }
       .inkButton(palette)
       .sheet(isPresented: $planning) {

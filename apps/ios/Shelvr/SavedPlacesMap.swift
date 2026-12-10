@@ -283,7 +283,7 @@ struct SavedPlacesMap: View {
         }
       }
       if let city = cityInView {
-        Button { planCity = city } label: { Label(copy("plan.make"), systemImage: "sparkles").bold() }
+        Button { planCity = city } label: { Label(copy("plan.make"), systemImage: "point.3.connected.trianglepath.dotted").bold() }
           .inkButton(palette)
           .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
       }
