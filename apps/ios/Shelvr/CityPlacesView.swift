@@ -44,7 +44,7 @@ struct CityPageView: View {
 
   private func camera(_ pins: [CityPlace]) -> MapCameraPosition {
     let lats = pins.map(\.lat), lngs = pins.map(\.lng)
-    guard let south = lats.min(), let north = lats.max(), let west = lngs.min(), let east = lngs.max() else {
+    guard let south = lats.min(), let north = lats.max(), let west = lngs.min(), let east = lngs.max(), east - west <= 180 else {
       return .automatic
     }
     return .region(MKCoordinateRegion(center: .init(latitude: (south + north) / 2, longitude: (west + east) / 2),
