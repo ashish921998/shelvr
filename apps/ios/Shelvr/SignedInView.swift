@@ -181,7 +181,7 @@ struct SignedInView: View {
           }.id(link)
         case "city" where link.path.count == 2: CityPageView(city: link.path[1]) { setPath(path + [$0]) }.id(link.path[1])
         case "cities": LibraryCitiesView()
-        case "item" where link.path.count == 2: LibraryItemView(id: link.path[1], from: link.query.first { $0.name == "from" }?.value)
+        case "item" where link.path.count == 2: LibraryItemView(id: link.path[1], from: link.query.first { $0.name == "from" }?.value, open: open)
         case "edit-save-places":
           if let id = link.query.first(where: { $0.name == "itemId" })?.value {
             LibraryPlaceEditor(id: id).id(id)

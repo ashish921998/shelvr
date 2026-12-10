@@ -20,30 +20,24 @@ struct HomeBarPressStyle: ButtonStyle {
 }
 
 struct HomeActionCard: View {
-  enum Emphasis { case primary, standard, secondary }
-
   let title: String
   let detail: String
   let symbol: String
   let palette: HomeChromePalette
-  var emphasis: Emphasis = .standard
   let action: () -> Void
 
   var body: some View {
-    let primary = emphasis == .primary
-    let secondary = emphasis == .secondary
     let shape = RoundedRectangle(cornerRadius: 18)
     Button(action: action) {
       HStack(spacing: 14) {
         Image(systemName: symbol)
-          .font(.system(size: secondary ? 19 : 24, weight: .medium))
-          .foregroundStyle(secondary ? palette.muted : palette.primaryText)
-          .frame(width: secondary ? 40 : 52, height: secondary ? 40 : 52)
-          .background(secondary ? palette.background : palette.primaryText.opacity(0.10),
-            in: RoundedRectangle(cornerRadius: 12))
+          .font(.system(size: 24, weight: .medium))
+          .foregroundStyle(palette.primaryText)
+          .frame(width: 52, height: 52)
+          .background(palette.primaryText.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
           .accessibilityHidden(true)
         VStack(alignment: .leading, spacing: 3) {
-          Text(title).font(secondary ? .headline.bold() : .title3.bold())
+          Text(title).font(.title3.bold())
             .foregroundStyle(palette.foreground)
           Text(detail).font(.subheadline)
             .foregroundStyle(palette.muted)
@@ -55,12 +49,9 @@ struct HomeActionCard: View {
           .foregroundStyle(palette.muted)
           .accessibilityHidden(true)
       }
-      .padding(secondary ? 12 : 16)
-      .background {
-        shape.fill(palette.surface)
-        if primary { shape.fill(Color("AccentColor").opacity(0.13)) }
-      }
-      .overlay { shape.strokeBorder(primary ? palette.primaryText.opacity(0.30) : palette.border) }
+      .padding(16)
+      .background { shape.fill(palette.surface) }
+      .overlay { shape.strokeBorder(palette.border) }
       .contentShape(shape)
     }
     .buttonStyle(HomeChromePressStyle())
@@ -77,7 +68,6 @@ struct HomeChromePalette {
   let stampInks: [Color]
   let shadow = Color(rgb: 0x2b2418)
   private let raisedSurface: Color?
-  private let quietIcons: Bool
 
   init(_ scheme: ColorScheme) {
     background = Color(.background)
@@ -98,7 +88,6 @@ struct HomeChromePalette {
       windowText = .white
       mapStyle = .standard
       raisedSurface = nil
-      quietIcons = false
       stampInks = [0xb3261e, 0x176b3a, 0x1f56b8, 0x6b3fb0, 0x095f63, 0x7d5100].map(Color.init(rgb:))
     } else {
       frame = Color(rgb: 0x25221d)
@@ -115,7 +104,6 @@ struct HomeChromePalette {
       windowText = foreground
       mapStyle = .standard(emphasis: .muted, pointsOfInterest: .excludingAll)
       raisedSurface = Color(rgb: 0x2e2a24)
-      quietIcons = true
       stampInks = [0xf08b80, 0x6fcf8c, 0x7fabf5, 0xb79af2, 0x52cbd0, 0xe3b45a].map(Color.init(rgb:))
     }
   }
@@ -128,8 +116,6 @@ struct HomeChromePalette {
     palette.surface = raisedSurface
     return palette
   }
-
-  func icon(_ tint: Color) -> Color { quietIcons ? muted : tint }
 }
 
 extension EnvironmentValues {

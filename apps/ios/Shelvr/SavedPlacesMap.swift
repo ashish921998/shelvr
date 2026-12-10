@@ -131,7 +131,8 @@ struct SavedPlacesMap: View {
         case .place(let place):
           let places = place.isSaved ? personalPlaces : discover
           let hours = places.first { $0.id == place.id }?.todayHours
-          MapPlaceSheet(place: place, todayHours: hours, userCoordinate: location.latestFix?.coordinate, open: open)
+          MapPlaceSheet(place: place, todayHours: hours, userCoordinate: location.latestFix?.coordinate,
+            visitCandidates: place.isSaved ? saved : nil, open: open)
             .environment(\.palette, palette.raised)
         }
       }
@@ -301,7 +302,7 @@ struct SavedPlacesMap: View {
         }
       }
       if let city = cityInView {
-        Button { planCity = city } label: { Label(copy("plan.make"), systemImage: "sparkles").bold() }
+        Button { planCity = city } label: { Label(copy("plan.make"), systemImage: "point.3.connected.trianglepath.dotted").bold() }
           .inkButton(palette)
           .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
       }
@@ -455,6 +456,7 @@ struct SavedPlacesMap: View {
     .foregroundStyle(palette.foreground)
     .buttonStyle(HomeChromePressStyle())
     .padding(.horizontal, 20)
+    .keepsOffWindowTop(16)
     .onChange(of: filters) { resultsOpen = true }
     .task { focusedSearch = true }
   }

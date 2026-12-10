@@ -26,6 +26,7 @@ struct AccountView: View {
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
   @State private var user: CurrentUser?
+  @State private var firstName: String?
   @State private var userLoaded = false
   @State private var billing: BillingDestination?
   @State private var plan: Plan?
@@ -39,12 +40,19 @@ struct AccountView: View {
   var body: some View {
     PaletteList {
       Section {
-        Label(user?.email ?? copy("account.signedIn"), systemImage: "person.crop.circle")
+        Label {
+          VStack(alignment: .leading, spacing: 2) {
+            Text(firstName ?? user?.email ?? copy("account.signedIn"))
+            if firstName != nil, let email = user?.email {
+              Text(email).font(.footnote).foregroundStyle(palette.muted)
+            }
+          }
+        } icon: { Image(systemName: "person.crop.circle") }
           .accessibilityIdentifier("signed-in-user")
         if let plan {
           TimelineView(.periodic(from: .now, by: 60)) { context in
             Button { billing = plan.active(at: .now) ? .manage : .paywall } label: {
-              Label(plan.title(at: context.date, copy: copy), systemImage: "sparkles")
+              SettingsRowLabel(title: plan.title(at: context.date, copy: copy), systemImage: "sparkles")
             }
           }
         } else if planFailed { Button(copy("common.retry")) { retry += 1 } }
@@ -60,20 +68,22 @@ struct AccountView: View {
         if user != nil {
           NavigationLink(copy("feedback.open")) { FeedbackView().scrollContentBackground(.hidden).background(palette.background.ignoresSafeArea()) }
         } else if userLoaded {
-          Link(copy("support.contact"), destination: FeedbackView.support)
+          Link(destination: FeedbackView.support) { SettingsRowLabel(title: copy("support.contact"), external: true) }
         } else {
           Text(copy("feedback.open")).redacted(reason: .placeholder).accessibilityHidden(true)
         }
         NavigationLink(copy("profile.settings")) { AccountSettingsView().scrollContentBackground(.hidden).background(palette.background.ignoresSafeArea()) }
       }
       Section {
-        Button(copy(signingOut ? "account.signingOut" : "account.signOut")) {
+        Button {
           guard !signingOut else { return }
           signingOut = true
           Task {
             defer { signingOut = false }
             do { try await backend.signOut() } catch { Analytics.failure("sign_out_failed"); signOutFailed = true }
           }
+        } label: {
+          Text(copy(signingOut ? "account.signingOut" : "account.signOut")).frame(maxWidth: .infinity)
         }.disabled(signingOut)
         if signOutFailed { Text(copy("account.signOutFailed")).foregroundStyle(.red) }
       }
@@ -85,6 +95,11 @@ struct AccountView: View {
       do {
         for try await user in backend.query("users:getCurrentUser", as: CurrentUser?.self) { self.user = user; userLoaded = true }
       } catch { if !Task.isCancelled { userLoaded = true } }
+    }
+    .task {
+      do {
+        for try await name in backend.query("users:getMyFirstName", as: String?.self) { firstName = name }
+      } catch {}
     }
     .task(id: retry) {
       planFailed = false
@@ -119,7 +134,7 @@ private struct FeedbackView: View {
         Text("\(message.utf16.count) / 1000").font(.caption).foregroundStyle(.secondary)
         if failed {
           Text(copy("feedback.sendFailedContact"))
-          Link(copy("support.contact"), destination: Self.support)
+          Link(destination: Self.support) { SettingsRowLabel(title: copy("support.contact"), external: true) }
         }
       }
     }.navigationTitle(copy("feedback.open"))

@@ -51,8 +51,17 @@ struct CityPageView: View {
     }
   }
 
+  private func camera(_ pins: [CityPlace]) -> MapCameraPosition {
+    let lats = pins.map(\.lat), lngs = pins.map(\.lng)
+    guard let south = lats.min(), let north = lats.max(), let west = lngs.min(), let east = lngs.max(), east - west <= 180 else {
+      return .automatic
+    }
+    return .region(MKCoordinateRegion(center: .init(latitude: (south + north) / 2, longitude: (west + east) / 2),
+      span: .init(latitudeDelta: max(0.01, (north - south) * 2), longitudeDelta: max(0.01, (east - west) * 2))))
+  }
+
   @ViewBuilder private func mapCard(_ pins: [CityPlace], _ selected: CityPlace?) -> some View {
-    Map(selection: $selected) {
+    Map(initialPosition: camera(CityPlace.framed(pins)), selection: $selected) {
       ForEach(pins) { pin in
         Marker(pin.name, coordinate: .init(latitude: pin.lat, longitude: pin.lng)).tag(pin)
       }
@@ -103,6 +112,9 @@ struct CityPlacesView<Header: View>: View {
       } else { skeleton }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .safeAreaInset(edge: .top, spacing: 0) {
+      Color.clear.frame(height: 0).background(palette.background.ignoresSafeArea(edges: .top))
+    }
     .foregroundStyle(palette.foreground)
     .background(palette.background.ignoresSafeArea())
     .buttonStyle(HomeChromePressStyle())
@@ -182,15 +194,16 @@ struct CityPlacesView<Header: View>: View {
   }
 
   @ViewBuilder private func placeRow(_ pin: CityPlace, save: LibrarySave?, visited: Bool) -> some View {
+    let only = save?.placePins?.count == 1 ? save : nil
     HStack(spacing: 0) {
       link(.item(pin.itemID)) {
         HStack(spacing: 12) {
-          thumbnail(save)
+          CityPlacePhoto(source: only?.coverURL.map(PlacePhotos.Source.url) ?? .lookAround(pin.mapPlace), palette: palette)
           VStack(alignment: .leading, spacing: 4) {
             Text(pin.name).bold().lineLimit(2)
-            if let title = save?.name(copy: copy), title != pin.name {
-              MetaLine(parts: [.init(text: title)])
-            }
+            let title = only?.name(copy: copy)
+            let parts = [categoryLabel(pin.category), title == pin.name ? nil : title].compactMap { $0 }
+            if !parts.isEmpty { MetaLine(parts: parts.map { .init(text: $0) }) }
           }
         }
         .multilineTextAlignment(.leading)
@@ -198,16 +211,22 @@ struct CityPlacesView<Header: View>: View {
         .contentShape(Rectangle())
       }
       if marks != nil, !visitFailure {
+        let label = visited ? copy("cityProgress.unmarkVisited", ["name": pin.name]) : copy("passport.stampPlaceLabel", ["name": pin.name])
         Button {
           let next = !visited
           operation.run { try await backend.changeVisit(pin, went: next)
             Analytics.capture("city_place_visited", ["visited": next]) }
         } label: {
-          Image(systemName: visited ? "checkmark.seal.fill" : "seal")
-            .foregroundStyle(visited ? palette.primaryText : palette.foreground)
-            .frame(width: 44, height: 44)
+          VStack(spacing: 2) {
+            Image(systemName: visited ? "checkmark.seal.fill" : "seal")
+            Text(copy(visited ? "passport.stampedTitle" : "passport.stampPlace"))
+              .font(.caption2.weight(.semibold)).lineLimit(1)
+          }
+          .foregroundStyle(visited ? palette.primaryText : palette.foreground)
+          .frame(minWidth: 44, minHeight: 44)
         }.buttonStyle(.borderless).disabled(operation.busy)
-          .accessibilityLabel(visited ? copy("cityProgress.unmarkVisited", ["name": pin.name]) : copy("passport.stampPlaceLabel", ["name": pin.name]))
+          .accessibilityLabel(label)
+          .accessibilityInputLabels([copy(visited ? "passport.stampedTitle" : "passport.stampPlace"), label])
           .accessibilityAddTraits(visited ? .isSelected : [])
           .padding(.trailing, 10)
       } else {
@@ -217,23 +236,17 @@ struct CityPlacesView<Header: View>: View {
     .pill(palette)
   }
 
-  private func thumbnail(_ save: LibrarySave?) -> some View {
-    let url = save?.coverURL
-    return palette.well.frame(width: 56, height: 56)
-      .overlay {
-        AsyncImage(url: url) { phase in
-          if let image = phase.image { image.resizable().scaledToFill() }
-          else { TeardropPin().fill(palette.muted, style: FillStyle(eoFill: true)).frame(width: 15, height: 20) }
-        }
-      }
-      .clipShape(.rect(cornerRadius: 14, style: .continuous))
-      .accessibilityHidden(true)
+  private func categoryLabel(_ category: String?) -> String? {
+    guard let category, let first = category.first else { return nil }
+    let key = "placeCategory." + first.lowercased() + category.dropFirst()
+    let label = copy(key)
+    return label == key ? nil : label
   }
 
   private var bottomBar: some View {
     HStack {
       Button { planning = true } label: {
-        Label(copy("plan.make"), systemImage: "sparkles").bold().frame(maxWidth: .infinity)
+        Label(copy("plan.make"), systemImage: "point.3.connected.trianglepath.dotted").bold().frame(maxWidth: .infinity)
       }
       .inkButton(palette)
       .sheet(isPresented: $planning) {
@@ -258,5 +271,29 @@ struct CityPlacesView<Header: View>: View {
     parts.path = route
     parts.queryItems = [URLQueryItem(name: "city", value: city)]
     return parts.string.flatMap { AppLink($0) }
+  }
+}
+
+private struct CityPlacePhoto: View {
+  let source: PlacePhotos.Source
+  let palette: HomeChromePalette
+  @State private var image: UIImage?
+
+  var body: some View {
+    palette.well.frame(width: 56, height: 56)
+      .overlay {
+        if let image = image ?? PlacePhotos.shared.cached(source) {
+          Image(uiImage: image).resizable().scaledToFill()
+        } else {
+          TeardropPin().fill(palette.muted, style: FillStyle(eoFill: true)).frame(width: 15, height: 20)
+        }
+      }
+      .clipShape(.rect(cornerRadius: 14, style: .continuous))
+      .accessibilityHidden(true)
+      .task(id: source.id) {
+        image = PlacePhotos.shared.cached(source)
+        let loaded = await PlacePhotos.shared.photo(for: source)
+        if !Task.isCancelled { image = loaded }
+      }
   }
 }

@@ -58,6 +58,12 @@ public struct MapPlace: Hashable, Identifiable, Sendable {
     }
   }
 
+  public static func saved(itemID: String, pin: EditablePlace) -> Self? {
+    guard let lat = pin.lat, let lng = pin.lng else { return nil }
+    return MapPlace(source: .saved(itemID: itemID), name: pin.name, lat: lat, lng: lng, appleId: pin.appleId,
+      city: pin.city, category: pin.category, cuisine: nil, kinds: [])
+  }
+
   public var isSaved: Bool {
     if case .saved = source { return true }
     return false

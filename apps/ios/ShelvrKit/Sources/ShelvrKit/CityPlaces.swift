@@ -8,6 +8,7 @@ public struct CityPlace: Decodable, Identifiable, Hashable, Sendable {
   public let lat: Double
   public let lng: Double
   public var appleID: String?
+  public var category: String?
   public var id: Self { self }
 
   static func key(_ name: String) -> String {
@@ -52,7 +53,8 @@ public struct CityPlace: Decodable, Identifiable, Hashable, Sendable {
         }
         if let id = place.appleId { byApple[id] = kept.count }
         byName[key, default: []].append(kept.count)
-        kept.append(Self(itemID: save.id, name: place.name, lat: lat, lng: lng, appleID: place.appleId))
+        kept.append(Self(itemID: save.id, name: place.name, lat: lat, lng: lng, appleID: place.appleId,
+          category: place.category))
       }
     }
     return kept
@@ -64,7 +66,7 @@ extension MapPlace {
     saves.filter { ($0.placePins ?? []).contains(where: isNamed) }
   }
 
-  func isNamed(by pin: EditablePlace) -> Bool {
+  public func isNamed(by pin: EditablePlace) -> Bool {
     if let appleId, let other = pin.appleId { return appleId == other }
     guard CityPlace.key(pin.name) == CityPlace.key(name) else { return false }
     guard let pinLat = pin.lat, let pinLng = pin.lng else { return false }
@@ -79,11 +81,13 @@ extension Backend {
 }
 
 extension CityPlace {
+  public var mapPlace: MapPlace {
+    MapPlace(source: .saved(itemID: itemID), name: name, lat: lat, lng: lng,
+      appleId: appleID, city: nil, category: category, cuisine: nil, kinds: [])
+  }
+
   public static func visited(_ visits: [MapVisit], among pins: [Self]) -> Set<Self> {
-    let mapped = pins.map { pin in
-      MapPlace(source: .saved(itemID: pin.itemID), name: pin.name, lat: pin.lat, lng: pin.lng,
-        appleId: pin.appleID, city: nil, category: nil, cuisine: nil, kinds: [])
-    }
+    let mapped = pins.map(\.mapPlace)
     let ids = MapVisit.visitedIDs(visits, among: mapped)
     return Set(zip(pins, mapped).compactMap { pin, place in ids.contains(place.id) ? pin : nil })
   }
@@ -98,21 +102,31 @@ extension Backend {
   }
 }
 
+extension Backend {
+  public func changeVisit(_ place: MapPlace, went: Bool) async throws {
+    guard case let .saved(itemID) = place.source else { return }
+    try await changeVisit(CityPlace(itemID: itemID, name: place.name, lat: place.lat, lng: place.lng, appleID: place.appleId), went: went)
+  }
+}
+
 extension CityPlace {
   public struct CardPoint: Sendable {
     public let pin: CityPlace
     public let x, y: Double
   }
 
-  public static func cardPoints(_ pins: [CityPlace], visited: Set<CityPlace>, width: Double, height: Double) -> [CardPoint] {
-    guard !pins.isEmpty else { return [] }
+  public static func framed(_ pins: [CityPlace]) -> [CityPlace] {
+    guard pins.count >= 3 else { return pins }
     let mid = pins.count / 2
     let middle = (pins.map(\.lat).sorted()[mid], pins.map(\.lng).sorted()[mid])
     let distances = pins.map { km($0.lat, $0.lng, middle.0, middle.1) }
     let reach = max(10, distances.sorted()[mid] * 3)
-    let nearby = zip(pins, distances).compactMap { pin, d in
-      !visited.contains(pin) && (pins.count < 3 || d <= reach) ? pin : nil
-    }
+    return zip(pins, distances).compactMap { pin, distance in distance <= reach ? pin : nil }
+  }
+
+  public static func cardPoints(_ pins: [CityPlace], visited: Set<CityPlace>, width: Double, height: Double) -> [CardPoint] {
+    guard !pins.isEmpty else { return [] }
+    let nearby = framed(pins).filter { !visited.contains($0) }
     let shown = (pins.filter(visited.contains) + nearby).prefix(40)
     let cosLat = cos(shown.map(\.lat).reduce(0, +) / Double(shown.count) * .pi / 180)
     let xs = shown.map { $0.lng * cosLat }, ys = shown.map { -$0.lat }

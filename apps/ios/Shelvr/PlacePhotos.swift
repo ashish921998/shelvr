@@ -5,13 +5,13 @@ import UIKit
 @MainActor final class PlacePhotos {
   enum Source {
     case url(URL)
-    case lookAround(MapPlace)
+    case lookAround(MapPlace, size: CGFloat = 104)
     case spot(CLLocationCoordinate2D)
 
     var id: String {
       switch self {
       case .url(let url): "url " + url.absoluteString
-      case .lookAround(let place): "look " + place.id
+      case .lookAround(let place, let size): "look \(Int(size)) " + place.id
       case .spot(let point): "spot \(point.latitude),\(point.longitude)"
       }
     }
@@ -36,8 +36,9 @@ import UIKit
     let task = Task {
       switch source {
       case .url(let url): try await Self.thumbnail(url)
-      case .lookAround(let place): try await Self.lookAround(appleId: place.appleId, at: .init(latitude: place.lat, longitude: place.lng))
-      case .spot(let point): try await Self.lookAround(appleId: nil, at: point)
+      case .lookAround(let place, let size):
+        try await Self.lookAround(appleId: place.appleId, at: .init(latitude: place.lat, longitude: place.lng), size: size)
+      case .spot(let point): try await Self.lookAround(appleId: nil, at: point, size: 104)
       }
     }
     pending[id] = task
@@ -56,7 +57,7 @@ import UIKit
     }
   }
 
-  private nonisolated static func lookAround(appleId: String?, at point: CLLocationCoordinate2D) async throws -> UIImage? {
+  private nonisolated static func lookAround(appleId: String?, at point: CLLocationCoordinate2D, size: CGFloat) async throws -> UIImage? {
     var scene: MKLookAroundScene?
     if let raw = appleId, let identifier = MKMapItem.Identifier(rawValue: raw),
       let item = try? await MKMapItemRequest(mapItemIdentifier: identifier).mapItem {
@@ -67,7 +68,7 @@ import UIKit
     }
     guard let scene else { return nil }
     let options = MKLookAroundSnapshotter.Options()
-    options.size = CGSize(width: 104, height: 104)
+    options.size = CGSize(width: size, height: size)
     options.pointOfInterestFilter = .excludingAll
     return try await MKLookAroundSnapshotter(scene: scene, options: options).snapshot.image
   }

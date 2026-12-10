@@ -1,4 +1,5 @@
 import ShelvrInbox
+import ShelvrKit
 import SwiftUI
 
 enum HomeTab: CaseIterable {
@@ -70,7 +71,10 @@ struct HomeHeader<Title: View, Extra: View>: View {
 
   var body: some View {
     HStack(spacing: 10) {
-      if badge { HomeMapBadge(palette: palette).accessibilityHidden(true) }
+      if badge {
+        Button { open("/map") } label: { HomeMapBadge(palette: palette) }
+          .accessibilityLabel(copy("navigation.map"))
+      }
       title
       Spacer(minLength: 8)
       extra
@@ -91,6 +95,8 @@ struct HomeHeader<Title: View, Extra: View>: View {
     }
     .foregroundStyle(palette.foreground)
     .buttonStyle(HomeChromePressStyle())
+    .clearsReservedRegions()
+    .keepsOffWindowTop(16)
   }
 }
 
@@ -169,5 +175,41 @@ struct HomeHeaderTitle: View {
     .frame(minHeight: 44, alignment: .leading)
     .contentShape(Rectangle())
     .accessibilityElement(children: .combine)
+  }
+}
+
+struct ReservedRegionClearance: ViewModifier {
+  @State private var clearance = ReservedClearance()
+
+  func body(content: Content) -> some View {
+    content
+      .padding(.leading, clearance.leading)
+      .padding(.trailing, clearance.trailing)
+      .onGeometryChange(for: ReservedClearance.self) { proxy in
+        #if compiler(>=6.4.2)
+        guard #available(iOS 27.1, *) else { return ReservedClearance() }
+        let occluders = proxy.reservedRegions(kind: .occlusion).map(\.frame)
+        return ReservedClearance(occluders: occluders, in: CGRect(origin: .zero, size: proxy.size), spacing: 8)
+        #else
+        return ReservedClearance()
+        #endif
+      } action: { clearance = $0 }
+  }
+}
+
+extension View {
+  func clearsReservedRegions() -> some View { modifier(ReservedRegionClearance()) }
+
+  func keepsOffWindowTop(_ minimum: CGFloat) -> some View { modifier(WindowTopClearance(minimum: minimum)) }
+}
+
+struct WindowTopClearance: ViewModifier {
+  let minimum: CGFloat
+  @State private var top: CGFloat = 0
+
+  func body(content: Content) -> some View {
+    content
+      .padding(.top, top)
+      .onGeometryChange(for: CGFloat.self) { max(0, minimum - $0.frame(in: .global).minY) } action: { top = $0 }
   }
 }

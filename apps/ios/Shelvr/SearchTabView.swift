@@ -110,6 +110,21 @@ struct SearchTabView: View {
   }
 
   private var field: some View {
+    HStack(spacing: 12) {
+      searchBox
+      if focused {
+        Button(copy("common.cancel")) {
+          search = ""
+          focused = false
+        }
+        .font(.body).foregroundStyle(palette.foreground).frame(minHeight: 44)
+        .transition(.move(edge: .trailing).combined(with: .opacity))
+      }
+    }
+    .animation(.snappy, value: focused)
+  }
+
+  private var searchBox: some View {
     HStack(spacing: 8) {
       HStack(spacing: 8) {
         Image(systemName: "magnifyingglass").foregroundStyle(palette.muted).accessibilityHidden(true)

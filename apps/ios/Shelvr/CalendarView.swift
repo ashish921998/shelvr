@@ -259,7 +259,7 @@ struct CalendarView: View {
       ForEach(picks) { place in
         if case let .saved(itemID) = place.source {
           NavigationLink(value: AppLink.item(itemID)) {
-            row(title: place.name, subtitle: copy(visited.contains(place.id) ? "passport.wentNoDate" : "passport.wantToGo"),
+            row(title: place.name, subtitle: place.listDetail(visited: visited.contains(place.id), copy: copy),
               chevron: true) { MapPlaceThumbnail(place: place, palette: palette) }
           }
         }

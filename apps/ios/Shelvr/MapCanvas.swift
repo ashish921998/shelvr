@@ -29,6 +29,7 @@ struct MapCanvas: UIViewControllerRepresentable {
     map.register(PlaceAnnotationView.self, forAnnotationViewWithReuseIdentifier: MKMapViewDefaultClusterAnnotationViewReuseIdentifier)
     map.pointOfInterestFilter = .excludingAll
     context.coordinator.installNames(on: map)
+    controller.coordinator = context.coordinator
     return controller
   }
 
@@ -41,8 +42,14 @@ struct MapCanvas: UIViewControllerRepresentable {
 
   final class Container: UIViewController {
     let map = MKMapView()
+    weak var coordinator: Coordinator?
 
     override func loadView() { view = map }
+
+    override func viewSafeAreaInsetsDidChange() {
+      super.viewSafeAreaInsetsDidChange()
+      coordinator?.refitIfCovered(on: map)
+    }
   }
 
   final class Pin: NSObject, MKAnnotation {
@@ -62,6 +69,7 @@ struct MapCanvas: UIViewControllerRepresentable {
     var pins: [String: Pin] = [:]
     var opened = false
     var queryingNearby = false
+    private var framing: (rect: MKMapRect, padding: UIEdgeInsets, width: Double?)?
     private var compactPins = true
     private var pinDensity = MapPinDensity(mapPointsPerScreenPoint: MKMapRect.world.width / 390)
     private var nameLayout: Task<Void, Never>?
@@ -130,15 +138,18 @@ struct MapCanvas: UIViewControllerRepresentable {
         opened = true
         queryingNearby = true
         map.showsUserLocation = true
-        map.setRegion(.init(center: coordinate, latitudinalMeters: 6000, longitudinalMeters: 6000),
-          animated: !UIAccessibility.isReduceMotionEnabled)
+        let side = 6000 * MKMapPointsPerMeterAtLatitude(coordinate.latitude)
+        let point = MKMapPoint(coordinate)
+        show(MKMapRect(x: point.x - side / 2, y: point.y - side / 2, width: side, height: side), on: map, animated: true)
       case let .overview(places):
         opened = true
         queryingNearby = false
         fit(places, on: map, animated: true)
       case .fitFilteredPlaces:
+        let padding = edgePadding(on: map)
+        let uncovered = map.bounds.inset(by: .init(top: padding.top, left: 0, bottom: padding.bottom, right: 0))
         guard opened, !parent.places.isEmpty,
-          !parent.places.contains(where: { map.visibleMapRect.contains(MKMapPoint($0.coordinate)) })
+          !parent.places.contains(where: { uncovered.contains(map.convert($0.coordinate, toPointTo: map)) })
         else { return }
         fit(parent.places, on: map, animated: true)
       }
@@ -185,11 +196,29 @@ struct MapCanvas: UIViewControllerRepresentable {
         rect = rect.union(MKMapRect(x: point.x, y: point.y, width: 1, height: 1))
       }
       let pad = 700 * MKMapPointsPerMeterAtLatitude(first.lat)
+      show(rect.insetBy(dx: -pad, dy: -pad), on: map, animated: animated)
+    }
+
+    private func edgePadding(on map: MKMapView) -> UIEdgeInsets {
       let maxInset = map.bounds.height * 0.35
-      map.setVisibleMapRect(rect.insetBy(dx: -pad, dy: -pad), edgePadding:
-        .init(top: min(maxInset, map.safeAreaInsets.top + parent.topControlsHeight + 8), left: 32,
-          bottom: min(maxInset, map.safeAreaInsets.bottom + 8), right: 32),
-        animated: animated && !UIAccessibility.isReduceMotionEnabled)
+      return .init(top: min(maxInset, map.safeAreaInsets.top + parent.topControlsHeight + 8), left: 32,
+        bottom: min(maxInset, map.safeAreaInsets.bottom + 8), right: 32)
+    }
+
+    private func show(_ rect: MKMapRect, on map: MKMapView, animated: Bool) {
+      let padding = edgePadding(on: map)
+      framing = (rect, padding, nil)
+      map.setVisibleMapRect(rect, edgePadding: padding, animated: animated && !UIAccessibility.isReduceMotionEnabled)
+    }
+
+    func refitIfCovered(on map: MKMapView) {
+      guard let framing, edgePadding(on: map).bottom > framing.padding.bottom + 1, let width = framing.width
+      else { return }
+      guard abs(map.visibleMapRect.width - width) <= width * 0.1 else {
+        self.framing = nil
+        return
+      }
+      show(framing.rect, on: map, animated: true)
     }
 
     func mapView(_ map: MKMapView, regionWillChangeAnimated animated: Bool) {
@@ -197,6 +226,7 @@ struct MapCanvas: UIViewControllerRepresentable {
       nameLayout?.cancel()
       nameLayout = nil
       if hasActiveGesture(map) {
+        framing = nil
         opened = true
         queryingNearby = false
         parent.onUserMove()
@@ -211,6 +241,7 @@ struct MapCanvas: UIViewControllerRepresentable {
     }
 
     func mapView(_ map: MKMapView, regionDidChangeAnimated animated: Bool) {
+      if framing?.width == nil { framing?.width = map.visibleMapRect.width }
       let region = map.region
       updatePinScale(on: map)
       scheduleNames(on: map)
