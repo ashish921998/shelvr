@@ -244,3 +244,29 @@ import Testing
   #expect(MapPlace.suggestions(saved: saved, visits: visits, city: "Porto").isEmpty)
   #expect(MapPlace.suggestions(saved: saved, visits: visits, city: nil).isEmpty)
 }
+
+@Test func aPlaceSheetResolvesItsVisitAgainstEverySameNameBranch() throws {
+  let rows = """
+    [{"itemId":"one","name":"Blue Bottle","lat":37.775,"lng":-122.4194,"kinds":[]},
+    {"itemId":"two","name":"Blue Bottle","lat":37.776,"lng":-122.4194,"kinds":[]}]
+    """
+  let marks = """
+    [{"key":"bluebottle","spots":[{"lat":37.775,"lng":-122.4194}]}]
+    """
+  let places = try JSONDecoder().decode([MapPlace.SavedRow].self, from: Data(rows.utf8)).map(\.place)
+  let visits = try JSONDecoder().decode([MapVisit].self, from: Data(marks.utf8))
+  #expect(MapVisit.visitedIDs(visits, among: places) == [places[0].id])
+  #expect(MapVisit.isVisited(places[0], visits, among: places))
+  #expect(!MapVisit.isVisited(places[1], visits, among: places))
+
+  let fromSave = try #require(MapPlace.saved(itemID: "three",
+    pin: EditablePlace(name: "Blue Bottle", city: nil, lat: 37.775, lng: -122.4194, appleId: nil, category: nil)))
+  #expect(MapVisit.isVisited(fromSave, visits, among: places))
+  let otherBranch = try #require(MapPlace.saved(itemID: "three",
+    pin: EditablePlace(name: "Blue Bottle", city: nil, lat: 37.776, lng: -122.4194, appleId: nil, category: nil)))
+  #expect(!MapVisit.isVisited(otherBranch, visits, among: places))
+}
+
+@Test func aSavePinWithoutCoordinatesHasNoPlacePage() {
+  #expect(MapPlace.saved(itemID: "one", pin: EditablePlace(name: "Somewhere", city: nil, lat: nil, lng: 2, appleId: nil, category: nil)) == nil)
+}

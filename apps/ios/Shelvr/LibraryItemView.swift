@@ -21,7 +21,6 @@ struct LibraryItemView: View {
   @State private var recorded = false
   @State private var retryGate = SocialOperation(placement: "item_detail")
   @State private var cover: AsyncImagePhase = .empty
-  @State private var mapPlaces: [MapPlace] = []
   @State private var openPlace: MapPlace?
 
   private var openable: Bool { save?.status == "ready" && phase == .active }
@@ -63,10 +62,6 @@ struct LibraryItemView: View {
         }
       } catch { if !Task.isCancelled { failed = true } }
     }
-    .task(id: save?.placePins?.isEmpty == false) {
-      guard save?.placePins?.isEmpty == false else { return }
-      do { for try await places in backend.savedMapPlaces() { mapPlaces = places } } catch {}
-    }
     .sheet(item: $openPlace) { place in
       MapPlaceSheet(place: place, todayHours: place.todayHours) { route in
         openPlace = nil
@@ -101,7 +96,7 @@ struct LibraryItemView: View {
         if let note = save.note { Text(note).textSelection(.enabled) }
         if let url = save.sourceURL { sourceRow(save, url: url, palette: palette) }
         ForEach(Array(pins.enumerated()), id: \.offset) { _, pin in
-          let place = mapPlaces.first { $0.isNamed(by: pin) }
+          let place = MapPlace.saved(itemID: save.id, pin: pin)
           PlaceRow(pin: pin, palette: palette, open: place.map { place in { openPlace = place } })
         }
         detailsSection(save, palette: palette)

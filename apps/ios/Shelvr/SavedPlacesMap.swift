@@ -124,7 +124,8 @@ struct SavedPlacesMap: View {
         case .place(let place):
           let places = place.isSaved ? personalPlaces : discover
           let hours = places.first { $0.id == place.id }?.todayHours
-          MapPlaceSheet(place: place, todayHours: hours, userCoordinate: location.latestFix?.coordinate, open: open)
+          MapPlaceSheet(place: place, todayHours: hours, userCoordinate: location.latestFix?.coordinate,
+            visitCandidates: place.isSaved ? saved : nil, open: open)
             .environment(\.palette, palette.raised)
         }
       }

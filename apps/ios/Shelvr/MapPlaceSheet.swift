@@ -7,6 +7,7 @@ struct MapPlaceSheet: View {
   let place: MapPlace
   let todayHours: PlaceDayHours?
   var userCoordinate: CLLocationCoordinate2D?
+  var visitCandidates: [MapPlace]?
   var open: (String) -> Void = { _ in }
 
   @Environment(Backend.self) private var backend
@@ -24,7 +25,8 @@ struct MapPlaceSheet: View {
   @State private var savesFailed = false
   @State private var savesAttempt = 0
   @State private var streetPhoto: UIImage?
-  @State private var visited: Bool?
+  @State private var visits: [MapVisit]?
+  @State private var accountPlaces: [MapPlace]?
   @State private var visitOperation = SocialOperation(placement: "mark_visited")
 
   private struct SavesRequest: Equatable { let session: UUID; let attempt: Int }
@@ -53,7 +55,7 @@ struct MapPlaceSheet: View {
     let fullAddress = lookup.fullAddress(in: backend.sessionGeneration)?.trimmingCharacters(in: .whitespacesAndNewlines)
     ScrollView {
       TimelineView(.everyMinute) { time in
-        let hours = todayHours?.display(on: time.date, locale: locale)
+        let hours = shownHours?.display(on: time.date, locale: locale)
         VStack(spacing: 0) {
           hero(palette)
           VStack(spacing: 18) {
@@ -80,6 +82,7 @@ struct MapPlaceSheet: View {
     .task(id: SavesRequest(session: backend.sessionGeneration, attempt: savesAttempt)) { await loadSaves() }
     .task(id: place.id) { await loadStreetPhoto() }
     .task(id: backend.sessionGeneration) { await watchVisit() }
+    .task(id: backend.sessionGeneration) { await watchAccountPlaces() }
     .alert(copy("common.unavailable"), isPresented: $mapsUnavailable) { Button(copy("common.close")) {} }
     .socialOperation(visitOperation, failure: copy("errors.tryAgain"), close: copy("common.close"))
   }
@@ -89,14 +92,27 @@ struct MapPlaceSheet: View {
     streetPhoto = await PlacePhotos.shared.photo(for: .lookAround(place, size: 220))
   }
 
+  private var visited: Bool? {
+    guard place.isSaved, let visits, let candidates = visitCandidates ?? accountPlaces else { return nil }
+    return MapVisit.isVisited(place, visits, among: candidates)
+  }
+
+  private var shownHours: PlaceDayHours? {
+    todayHours ?? accountPlaces?.first { $0.id == place.id }?.todayHours
+  }
+
   private func watchVisit() async {
-    visited = nil
+    visits = nil
     guard place.isSaved else { return }
     do {
-      for try await rows in backend.query("placeVisits:listVisits", as: [MapVisit].self) {
-        visited = MapVisit.visitedIDs(rows, among: [place]).contains(place.id)
-      }
-    } catch { visited = nil }
+      for try await rows in backend.query("placeVisits:listVisits", as: [MapVisit].self) { visits = rows }
+    } catch { visits = nil }
+  }
+
+  private func watchAccountPlaces() async {
+    accountPlaces = nil
+    guard place.isSaved, visitCandidates == nil else { return }
+    do { for try await places in backend.savedMapPlaces() { accountPlaces = places } } catch { accountPlaces = nil }
   }
 
   private var shareURL: URL? {
@@ -148,7 +164,6 @@ struct MapPlaceSheet: View {
             let next = !visited
             visitOperation.run {
               try await backend.changeVisit(place, went: next)
-              self.visited = next
               Analytics.capture("city_place_visited", ["visited": next])
             }
           } label: {
