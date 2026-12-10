@@ -26,6 +26,7 @@ struct AccountView: View {
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
   @State private var user: CurrentUser?
+  @State private var firstName: String?
   @State private var userLoaded = false
   @State private var billing: BillingDestination?
   @State private var plan: Plan?
@@ -39,7 +40,14 @@ struct AccountView: View {
   var body: some View {
     PaletteList {
       Section {
-        Label(user?.email ?? copy("account.signedIn"), systemImage: "person.crop.circle")
+        Label {
+          VStack(alignment: .leading, spacing: 2) {
+            Text(firstName ?? user?.email ?? copy("account.signedIn"))
+            if firstName != nil, let email = user?.email {
+              Text(email).font(.footnote).foregroundStyle(palette.muted)
+            }
+          }
+        } icon: { Image(systemName: "person.crop.circle") }
           .accessibilityIdentifier("signed-in-user")
         if let plan {
           TimelineView(.periodic(from: .now, by: 60)) { context in
@@ -85,6 +93,11 @@ struct AccountView: View {
       do {
         for try await user in backend.query("users:getCurrentUser", as: CurrentUser?.self) { self.user = user; userLoaded = true }
       } catch { if !Task.isCancelled { userLoaded = true } }
+    }
+    .task {
+      do {
+        for try await name in backend.query("users:getMyFirstName", as: String?.self) { firstName = name }
+      } catch {}
     }
     .task(id: retry) {
       planFailed = false
