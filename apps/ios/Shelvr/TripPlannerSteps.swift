@@ -15,27 +15,16 @@ struct TripPlaceStep: View {
   var body: some View {
     TripSearchField(prompt: copy("tripSetup.searchCity"), text: $query, palette: palette)
     if !trimmed.isEmpty {
-      ForEach(matches, id: \.label) { match in
+      ForEach(savedMatches) { city in savedRow(city) }
+      ForEach(matches.filter { match in !savedMatches.contains { $0.city.localizedCaseInsensitiveCompare(match.locality) == .orderedSame } }, id: \.label) { match in
         Button { choose(match.locality, match.location.map { .init(latitude: $0.lat, longitude: $0.lng) }) } label: {
           TripRow(title: match.locality, subtitle: match.label, symbol: "mappin.circle.fill", palette: palette)
         }.buttonStyle(HomeChromePressStyle())
       }
-    } else if let saved = cities?.sorted(by: { ($0.placeCount ?? 0) > ($1.placeCount ?? 0) }).prefix(6), !saved.isEmpty {
+    } else if !saved.isEmpty {
       Text(copy("tripSetup.fromSaves")).font(.caption.weight(.bold)).textCase(.uppercase)
         .foregroundStyle(palette.muted).padding(.top, 4)
-      ForEach(Array(saved)) { city in
-        Button { choose(city.city, nil) } label: {
-          TileRow(title: city.city, subtitle: city.placeCount.map { copy("homePlaces.spotCount", count: $0) }, palette: palette) {
-            Color.secondary.opacity(0.12).overlay { LibraryCityPhoto(city: city) }
-          } trailing: {
-            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(palette.muted)
-          }
-          .padding(10)
-          .background(palette.surface, in: RoundedRectangle(cornerRadius: 16))
-          .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(palette.border) }
-          .contentShape(Rectangle())
-        }.buttonStyle(HomeChromePressStyle())
-      }
+      ForEach(Array(saved.prefix(6))) { city in savedRow(city) }
     }
     Button(action: chooseCountries) {
       Text(copy("tripSetup.severalCities")).font(.subheadline.weight(.semibold)).foregroundStyle(palette.primaryText)
@@ -56,6 +45,28 @@ struct TripPlaceStep: View {
   }
 
   private var trimmed: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+  private var saved: [LibraryCity] {
+    (cities ?? []).filter { ($0.placeCount ?? 0) > 0 }.sorted { ($0.placeCount ?? 0) > ($1.placeCount ?? 0) }
+  }
+
+  private var savedMatches: [LibraryCity] {
+    saved.filter { $0.city.localizedStandardContains(trimmed) }
+  }
+
+  private func savedRow(_ city: LibraryCity) -> some View {
+    Button { choose(city.city, nil) } label: {
+      TileRow(title: city.city, subtitle: city.placeCount.map { copy("homePlaces.spotCount", count: $0) }, palette: palette) {
+        Color.secondary.opacity(0.12).overlay { LibraryCityPhoto(city: city) }
+      } trailing: {
+        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(palette.muted)
+      }
+      .padding(10)
+      .background(palette.surface, in: RoundedRectangle(cornerRadius: 16))
+      .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(palette.border) }
+      .contentShape(Rectangle())
+    }.buttonStyle(HomeChromePressStyle())
+  }
 }
 
 struct TripCityMatch: Decodable, Sendable {
@@ -138,11 +149,10 @@ struct TripHowStep: View {
           ForEach(TripSetup.paces, id: \.self) { pace in Text(copy("trip.pace\(pace.capitalized)")).tag(pace) }
         }.pickerStyle(.segmented)
         Text(copy("tripPlanner.interests")).font(.caption.weight(.bold)).textCase(.uppercase).foregroundStyle(palette.muted)
-        TripChipFlow {
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
           ForEach(TripSetup.interestOptions, id: \.self) { interest in
-            TripChip(label: copy("tripPlanner.interest\(interest.capitalized)"), selected: setup.interests.contains(interest), palette: palette) {
-              setup.toggle(interest)
-            }
+            TripInterestTile(label: copy("tripPlanner.interest\(interest.capitalized)"), symbol: Self.symbol(interest),
+              selected: setup.interests.contains(interest), palette: palette) { setup.toggle(interest) }
           }
         }
       }
@@ -154,7 +164,49 @@ struct TripHowStep: View {
   }
 }
 
+extension TripHowStep {
+  static func symbol(_ interest: String) -> String {
+    switch interest {
+    case "food": "fork.knife"
+    case "coffee": "cup.and.saucer"
+    case "drinks": "wineglass"
+    case "culture": "building.columns"
+    case "sights": "binoculars"
+    case "outdoors": "leaf"
+    default: "bag"
+    }
+  }
+}
+
+private struct TripInterestTile: View {
+  let label: String
+  let symbol: String
+  let selected: Bool
+  let palette: HomeChromePalette
+  let action: () -> Void
+
+  var body: some View {
+    let shape = RoundedRectangle(cornerRadius: 12)
+    Button(action: action) {
+      HStack(spacing: 8) {
+        Image(systemName: symbol).font(.subheadline).frame(width: 20).accessibilityHidden(true)
+        Text(label).font(.subheadline.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.85)
+          .frame(maxWidth: .infinity, alignment: .leading)
+      }
+      .foregroundStyle(selected ? palette.onInk : palette.foreground)
+      .padding(.horizontal, 10).frame(minHeight: 44)
+      .background(selected ? palette.ink : palette.background, in: shape)
+      .overlay { shape.strokeBorder(selected ? palette.ink : palette.border) }
+      .contentShape(shape)
+    }
+    .buttonStyle(HomeChromePressStyle())
+    .accessibilityAddTraits(selected ? .isSelected : [])
+  }
+}
+
 struct TripStayStep: View {
+  static let savesCentre = "saves-centre"
+
   let city: String
   let countries: [String]
   let pins: Bool
@@ -172,7 +224,8 @@ struct TripStayStep: View {
   var body: some View {
     Text(copy("tripSetup.stayHint")).font(.subheadline).foregroundStyle(palette.muted)
     if let stay {
-      TripChoiceCard(title: stay.name, detail: stay.area ?? copy("tripPlanner.stay"), symbol: "bed.double.fill", selected: true, palette: palette) {}
+      TripChoiceCard(title: stay.category == Self.savesCentre ? copy("tripSetup.stayNearSaves") : stay.name,
+        detail: stay.category == Self.savesCentre ? copy("tripSetup.stayNearSavesDetail") : stay.area ?? copy("tripPlanner.stay"), symbol: "bed.double.fill", selected: true, palette: palette) {}
       Button(copy("tripSetup.changeStay")) { self.stay = nil }
         .font(.subheadline.weight(.semibold)).foregroundStyle(palette.primaryText)
         .frame(maxWidth: .infinity).padding(.vertical, 6)
@@ -185,18 +238,22 @@ struct TripStayStep: View {
           }.buttonStyle(HomeChromePressStyle())
         }
       }
-      if pins, query.isEmpty {
+      if query.isEmpty {
         if let savedCenter {
           TripChoiceCard(title: copy("tripSetup.stayNearSaves"), detail: copy("tripSetup.stayNearSavesDetail"), symbol: "mappin.and.ellipse",
-            selected: false, palette: palette) { stay = .init(name: city, lat: savedCenter.latitude, lng: savedCenter.longitude) }
+            selected: false, palette: palette) {
+            stay = .init(name: city, lat: savedCenter.latitude, lng: savedCenter.longitude, category: Self.savesCentre)
+          }
         }
-        TripChoiceCard(title: copy("tripSetup.dropPin"), detail: copy("tripSetup.dropPinDetail"), symbol: "map",
-          selected: false, palette: palette) { pickingPin = true }
+        if pins {
+          TripChoiceCard(title: copy("tripSetup.dropPin"), detail: copy("tripSetup.dropPinDetail"), symbol: "map",
+            selected: false, palette: palette) { pickingPin = true }
+        }
       }
     }
     Color.clear.frame(height: 0)
       .task(id: query) { await search() }
-      .task(id: pins) { await locate() }
+      .task(id: city) { await locate() }
       .sheet(isPresented: $pickingPin) {
         TripStayPin(center: savedCenter ?? cityCenter) { place in pickingPin = false; stay = place }.paletteSheet()
       }
@@ -216,7 +273,7 @@ struct TripStayStep: View {
   }
 
   private func locate() async {
-    guard pins, !city.isEmpty else { return }
+    guard !city.isEmpty else { return }
     do {
       for try await saves in backend.citySaves(city) {
         let points = CityPlace.pins(in: saves)
@@ -366,9 +423,13 @@ private struct TripStayPin: View {
           .padding(.top, 8)
       }
       .safeAreaInset(edge: .bottom) {
-        Button(copy("tripSetup.usePin")) {
+        Button {
           if let point { choose(.init(name: copy("tripSetup.mapPin"), lat: point.latitude, lng: point.longitude)) }
-        }.disabled(point == nil).inkButton(palette).padding()
+        } label: { Text(copy("tripSetup.usePin")).bold().frame(maxWidth: .infinity) }
+        .disabled(point == nil).inkButton(palette)
+        .padding(12)
+        .background(palette.background, in: RoundedRectangle(cornerRadius: 22))
+        .padding()
       }
       .sheetTitle(copy("tripSetup.dropPin"))
       .toolbar { ToolbarItem(placement: .cancellationAction) { Button(copy("common.cancel")) { dismiss() } } }

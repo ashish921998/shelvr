@@ -4,7 +4,7 @@ import Testing
 
 @Test func aNewTripAsksWhereWhenHowAndStayInOrder() {
   var setup = TripSetup(city: "")
-  #expect(setup.steps == [.place, .when, .stay])
+  #expect(setup.steps == [.place, .when, .how, .stay])
   #expect(setup.step == .place)
   #expect(setup.canContinue == false)
   #expect(setup.advance() == false)

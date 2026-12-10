@@ -41,7 +41,7 @@ struct TripPlannerFlow: View {
     }
     .scrollDismissesKeyboard(.interactively)
     .background(palette.background.ignoresSafeArea())
-    .safeAreaInset(edge: .bottom) { footer }
+    .safeAreaInset(edge: .bottom) { if setup.step != .place { footer } }
     .navigationBarBackButtonHidden(true)
     .navigationBarTitleDisplayMode(.inline)
     .toolbar {
@@ -156,11 +156,6 @@ struct TripPlannerFlow: View {
       }
       .inkButton(palette)
       .disabled(!setup.canContinue || busy)
-      if setup.step == .stay, stay == nil {
-        Button(copy("tripSetup.decideLater")) { proceed() }
-          .font(.subheadline.weight(.semibold)).foregroundStyle(palette.muted)
-          .padding(.vertical, 4)
-      }
     }
     .padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 8)
     .frame(maxWidth: 560)
@@ -221,7 +216,7 @@ struct TripPlannerFlow: View {
     guard let days = setup.dayCount else { return }
     busy = true
     defer { busy = false }
-    let stayName = stay?.name ?? ""
+    let stayName = stay.map { $0.category == TripStayStep.savesCentre ? "" : $0.name } ?? ""
     Analytics.capture("trip_plan_started", ["days": days, "pace": setup.pace, "interest_count": setup.interests.count,
       "dated": setup.startDate != nil, "has_stay": !stayName.isEmpty, "from": "steps"])
     do {

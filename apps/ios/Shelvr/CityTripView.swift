@@ -34,7 +34,14 @@ struct CityTripView: View {
       else if loaded && sharedOnly && trip?.listId == nil { TripRevocationView(id: id) }
       else if let trip {
         PaletteList {
-          if !sharedOnly { Section { TripCoverHeader(id: id, cover: trip.cover) } }
+          if !sharedOnly || trip.stay != nil {
+            Section {
+              if !sharedOnly { TripCoverHeader(id: id, cover: trip.cover) }
+              if let stay = trip.stay {
+                Label(copy("tripPlanner.stayingAt", ["name": stay.name]), systemImage: "bed.double")
+              }
+            }
+          }
           ForEach(Array(trip.days.enumerated()), id: \.offset) { index, stops in
             Section(copy("trip.dayTab", ["day": (index + 1).formatted()])) {
               if stops.isEmpty { Text(copy("tripSetup.emptyDay")).foregroundStyle(.secondary) }

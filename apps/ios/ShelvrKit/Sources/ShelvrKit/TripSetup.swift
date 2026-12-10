@@ -31,7 +31,7 @@ public struct TripSetup: Sendable, Equatable {
   }
 
   public var steps: [Step] {
-    (fixedPlace ? [] : [.place]) + [.when] + (city.isEmpty ? [] : [.how]) + [.stay]
+    (fixedPlace ? [] : [.place]) + [.when] + (city.isEmpty && !countries.isEmpty ? [] : [.how]) + [.stay]
   }
 
   public var position: Int { steps.firstIndex(of: step) ?? 0 }
