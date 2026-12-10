@@ -1,4 +1,5 @@
 import ShelvrInbox
+import ShelvrKit
 import SwiftUI
 
 enum HomeTab: CaseIterable {
@@ -91,6 +92,7 @@ struct HomeHeader<Title: View, Extra: View>: View {
     }
     .foregroundStyle(palette.foreground)
     .buttonStyle(HomeChromePressStyle())
+    .clearsReservedRegions()
   }
 }
 
@@ -170,4 +172,23 @@ struct HomeHeaderTitle: View {
     .contentShape(Rectangle())
     .accessibilityElement(children: .combine)
   }
+}
+
+struct ReservedRegionClearance: ViewModifier {
+  @State private var clearance = ReservedClearance()
+
+  func body(content: Content) -> some View {
+    content
+      .padding(.leading, clearance.leading)
+      .padding(.trailing, clearance.trailing)
+      .onGeometryChange(for: ReservedClearance.self) { proxy in
+        guard #available(iOS 27.1, *) else { return ReservedClearance() }
+        let occluders = proxy.reservedRegions(kind: .occlusion).map(\.frame)
+        return ReservedClearance(occluders: occluders, in: CGRect(origin: .zero, size: proxy.size), spacing: 8)
+      } action: { clearance = $0 }
+  }
+}
+
+extension View {
+  func clearsReservedRegions() -> some View { modifier(ReservedRegionClearance()) }
 }
