@@ -44,7 +44,7 @@ struct AccountView: View {
         if let plan {
           TimelineView(.periodic(from: .now, by: 60)) { context in
             Button { billing = plan.active(at: .now) ? .manage : .paywall } label: {
-              Label(plan.title(at: context.date, copy: copy), systemImage: "sparkles")
+              SettingsRowLabel(title: plan.title(at: context.date, copy: copy), systemImage: "sparkles")
             }
           }
         } else if planFailed { Button(copy("common.retry")) { retry += 1 } }
@@ -60,7 +60,7 @@ struct AccountView: View {
         if user != nil {
           NavigationLink(copy("feedback.open")) { FeedbackView().scrollContentBackground(.hidden).background(palette.background.ignoresSafeArea()) }
         } else if userLoaded {
-          Link(copy("support.contact"), destination: FeedbackView.support)
+          Link(destination: FeedbackView.support) { SettingsRowLabel(title: copy("support.contact"), external: true) }
         }
         NavigationLink(copy("profile.settings")) { AccountSettingsView().scrollContentBackground(.hidden).background(palette.background.ignoresSafeArea()) }
       }
@@ -117,7 +117,7 @@ private struct FeedbackView: View {
         Text("\(message.utf16.count) / 1000").font(.caption).foregroundStyle(.secondary)
         if failed {
           Text(copy("feedback.sendFailedContact"))
-          Link(copy("support.contact"), destination: Self.support)
+          Link(destination: Self.support) { SettingsRowLabel(title: copy("support.contact"), external: true) }
         }
       }
     }.navigationTitle(copy("feedback.open"))
