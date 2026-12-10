@@ -5,6 +5,7 @@ import SwiftUI
 struct LibraryItemView: View {
   let id: String
   var from: String?
+  var open: (String) -> Void = { _ in }
   @Environment(\.scenePhase) private var phase
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
@@ -20,6 +21,8 @@ struct LibraryItemView: View {
   @State private var recorded = false
   @State private var retryGate = SocialOperation(placement: "item_detail")
   @State private var cover: AsyncImagePhase = .empty
+  @State private var mapPlaces: [MapPlace] = []
+  @State private var openPlace: MapPlace?
 
   private var openable: Bool { save?.status == "ready" && phase == .active }
 
@@ -60,6 +63,25 @@ struct LibraryItemView: View {
         }
       } catch { if !Task.isCancelled { failed = true } }
     }
+    .task(id: save?.placePins?.isEmpty == false) {
+      guard save?.placePins?.isEmpty == false else { return }
+      do { for try await places in backend.savedMapPlaces() { mapPlaces = places } } catch {}
+    }
+    .sheet(item: $openPlace) { place in
+      MapPlaceSheet(place: place, todayHours: place.todayHours) { route in
+        openPlace = nil
+        if route != "/item/" + id { open(route) }
+      }
+      .environment(\.palette, palette.raised)
+    }
+  }
+
+  private func mapPlace(for pin: EditablePlace) -> MapPlace? {
+    guard let lat = pin.lat, let lng = pin.lng else { return nil }
+    return mapPlaces.first { place in
+      if let appleId = pin.appleId, place.appleId == appleId { return true }
+      return place.name == pin.name && abs(place.lat - lat) < 0.0005 && abs(place.lng - lng) < 0.0005
+    }
   }
 
   private func detail(_ save: LibrarySave, palette: HomeChromePalette) -> some View {
@@ -87,7 +109,10 @@ struct LibraryItemView: View {
         if save.enrichment == "partial" { Text(copy("item.partial")).font(.callout) }
         if let note = save.note { Text(note).textSelection(.enabled) }
         if let url = save.sourceURL { sourceRow(save, url: url, palette: palette) }
-        ForEach(Array(pins.enumerated()), id: \.offset) { _, pin in PlaceRow(pin: pin, palette: palette) }
+        ForEach(Array(pins.enumerated()), id: \.offset) { _, pin in
+          let place = mapPlace(for: pin)
+          PlaceRow(pin: pin, palette: palette, open: place.map { place in { openPlace = place } })
+        }
         detailsSection(save, palette: palette)
         LibraryItemContents(save: save)
         if pins.contains(where: { $0.lat != nil && $0.lng != nil }) { PinsMap(pins: pins) }
@@ -261,6 +286,7 @@ struct LibraryItemView: View {
 private struct PlaceRow: View {
   let pin: EditablePlace
   let palette: HomeChromePalette
+  let open: (() -> Void)?
   @Environment(\.copy) private var copy
   @State private var mapsUnavailable = false
 
@@ -270,11 +296,14 @@ private struct PlaceRow: View {
   }
 
   var body: some View {
-    TileRow(title: pin.name, subtitle: pin.city, subtitleLines: nil, palette: palette) {
-      TeardropPin().fill(palette.primaryText, style: FillStyle(eoFill: true)).frame(width: 15, height: 20)
-        .frame(width: 52, height: 52)
-        .background(palette.background)
-    } trailing: {
+    HStack(spacing: 12) {
+      if let open {
+        Button(action: open) { info.contentShape(Rectangle()) }
+          .buttonStyle(HomeChromePressStyle())
+          .foregroundStyle(palette.foreground)
+      } else {
+        info
+      }
       if let coordinate {
         Button {
           let item = MKMapItem(placemark: MKPlacemark(coordinate: coordinate))
@@ -293,6 +322,16 @@ private struct PlaceRow: View {
     .frame(maxWidth: .infinity, alignment: .leading)
     .pill(palette, radius: 30)
     .alert(copy("common.unavailable"), isPresented: $mapsUnavailable) { Button(copy("common.close")) {} }
+  }
+
+  private var info: some View {
+    TileRow(title: pin.name, subtitle: pin.city, subtitleLines: nil, palette: palette) {
+      TeardropPin().fill(palette.primaryText, style: FillStyle(eoFill: true)).frame(width: 15, height: 20)
+        .frame(width: 52, height: 52)
+        .background(palette.background)
+    } trailing: {
+      EmptyView()
+    }
   }
 }
 
