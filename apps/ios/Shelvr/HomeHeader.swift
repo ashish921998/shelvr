@@ -93,6 +93,7 @@ struct HomeHeader<Title: View, Extra: View>: View {
     .foregroundStyle(palette.foreground)
     .buttonStyle(HomeChromePressStyle())
     .clearsReservedRegions()
+    .keepsOffWindowTop(16)
   }
 }
 
@@ -195,4 +196,17 @@ struct ReservedRegionClearance: ViewModifier {
 
 extension View {
   func clearsReservedRegions() -> some View { modifier(ReservedRegionClearance()) }
+
+  func keepsOffWindowTop(_ minimum: CGFloat) -> some View { modifier(WindowTopClearance(minimum: minimum)) }
+}
+
+struct WindowTopClearance: ViewModifier {
+  let minimum: CGFloat
+  @State private var top: CGFloat = 0
+
+  func body(content: Content) -> some View {
+    content
+      .padding(.top, top)
+      .onGeometryChange(for: CGFloat.self) { max(0, minimum - $0.frame(in: .global).minY) } action: { top = $0 }
+  }
 }
