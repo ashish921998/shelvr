@@ -1,3 +1,4 @@
+import ShelvrInbox
 import SwiftUI
 
 struct OnboardingRisingChart: View {
