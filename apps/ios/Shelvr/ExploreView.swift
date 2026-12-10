@@ -20,20 +20,19 @@ struct ExploreView: View {
     let path: String
     let title: String
     let symbol: String
-    let tint: Color
     var id: String { path }
   }
 
   private var chipRows: [[Chip]] {
     let first = [
-      Chip(path: "/trips", title: "navigation.trips", symbol: "airplane", tint: .blue),
-      Chip(path: "/collections", title: "homePlaces.collections", symbol: "person.2.fill", tint: .purple),
-      Chip(path: "/passport", title: "passport.title", symbol: "book.closed.fill", tint: .orange),
+      Chip(path: "/trips", title: "navigation.trips", symbol: "airplane"),
+      Chip(path: "/collections", title: "homePlaces.collections", symbol: "person.2.fill"),
+      Chip(path: "/passport", title: "passport.title", symbol: "book.closed.fill"),
     ]
     let second = [
-      Chip(path: "/cities", title: "homePlaces.cities", symbol: "building.2.fill", tint: .teal),
-      Chip(path: "/saves", title: "homePlaces.allSaves", symbol: "bookmark.fill", tint: .pink),
-    ] + (showReview ? [Chip(path: "/review-saves", title: "homePlaces.withoutPlace", symbol: "mappin.slash", tint: .red)] : [])
+      Chip(path: "/cities", title: "homePlaces.cities", symbol: "building.2.fill"),
+      Chip(path: "/saves", title: "homePlaces.allSaves", symbol: "bookmark.fill"),
+    ] + (showReview ? [Chip(path: "/review-saves", title: "homePlaces.withoutPlace", symbol: "mappin.slash")] : [])
     return [first, second]
   }
 
@@ -111,11 +110,12 @@ struct ExploreView: View {
               if let link = AppLink(chip.path) {
                 NavigationLink(value: link) {
                   HStack(spacing: 8) {
-                    Image(systemName: chip.symbol).foregroundStyle(palette.icon(chip.tint)).accessibilityHidden(true)
+                    Image(systemName: chip.symbol).accessibilityHidden(true)
                     Text(copy(chip.title)).font(.subheadline.weight(.semibold)).lineLimit(1)
                   }
                   .padding(.horizontal, 16).frame(minHeight: 44)
                   .background(palette.frame, in: Capsule())
+                  .overlay { Capsule().strokeBorder(palette.stroke) }
                 }
               }
             }
