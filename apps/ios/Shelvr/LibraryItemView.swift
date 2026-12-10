@@ -98,7 +98,6 @@ struct LibraryItemView: View {
         .frame(maxWidth: .infinity)
         if save.status == "processing" { Label(copy("item.reading"), systemImage: "clock") }
         if save.status == "failed" { Text(copy("homePlaces.reviewFailed")) }
-        if save.enrichment == "partial" { Text(copy("item.partial")).font(.callout) }
         if let note = save.note { Text(note).textSelection(.enabled) }
         if let url = save.sourceURL { sourceRow(save, url: url, palette: palette) }
         ForEach(Array(pins.enumerated()), id: \.offset) { _, pin in
@@ -106,6 +105,10 @@ struct LibraryItemView: View {
           PlaceRow(pin: pin, palette: palette, open: place.map { place in { openPlace = place } })
         }
         detailsSection(save, palette: palette)
+        if save.enrichment == "partial" {
+          Text(copy("item.partial")).font(.footnote).foregroundStyle(palette.muted)
+            .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 4)
+        }
         LibraryItemContents(save: save)
         if pins.contains(where: { $0.lat != nil && $0.lng != nil }) { PinsMap(pins: pins) }
         TimelineView(.periodic(from: .now, by: 30)) { time in
