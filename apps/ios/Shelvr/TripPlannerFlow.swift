@@ -284,12 +284,12 @@ private struct TripStepDots: View {
     let name = city.trimmingCharacters(in: .whitespacesAndNewlines)
     guard point != nil || !name.isEmpty else { return nil }
     let geocoder = CLGeocoder()
-    let code: String? = await withCheckedContinuation { done in
-      let finish: CLGeocodeCompletionHandler = { places, _ in done.resume(returning: places?.first?.isoCountryCode?.uppercased()) }
-      if let point { geocoder.reverseGeocodeLocation(CLLocation(latitude: point.latitude, longitude: point.longitude), completionHandler: finish) }
-      else { geocoder.geocodeAddressString(name, completionHandler: finish) }
+    let places = if let point {
+      try? await geocoder.reverseGeocodeLocation(CLLocation(latitude: point.latitude, longitude: point.longitude))
+    } else {
+      try? await geocoder.geocodeAddressString(name)
     }
-    withExtendedLifetime(geocoder) {}
+    let code = places?.first?.isoCountryCode?.uppercased()
     return code.flatMap { BlankTrip.countryCodes.contains($0) ? $0 : nil }
   }
 }

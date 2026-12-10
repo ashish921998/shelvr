@@ -12,32 +12,32 @@ import Testing
   setup.chooseCity("Lisbon", country: "PT")
   #expect(setup.steps == [.place, .when, .how, .stay])
   #expect(setup.start == .build)
-  #expect(setup.advance())
+  #expect(setup.advance() == true)
   #expect(setup.step == .when)
   #expect(setup.timing == .days(3))
   setup.timing = nil
   #expect(setup.canContinue == false)
 
   setup.timing = .days(4)
-  #expect(setup.advance())
+  #expect(setup.advance() == true)
   #expect(setup.step == .how)
-  #expect(setup.advance())
+  #expect(setup.advance() == true)
   #expect(setup.step == .stay)
   #expect(setup.isLast)
   #expect(setup.advance() == false)
 
   #expect(setup.answered == [.place, .when, .how])
   #expect(setup.revisit(.stay) == false)
-  #expect(setup.revisit(.when))
+  #expect(setup.revisit(.when) == true)
   #expect(setup.step == .when)
   #expect(setup.answered == [.place])
-  #expect(setup.goBack())
+  #expect(setup.goBack() == true)
   #expect(setup.step == .place)
   #expect(setup.goBack() == false)
 }
 
 @Test func aKnownCitySkipsTheWhereStep() {
-  let setup = TripSetup(city: "  Lisbon ", countries: ["PT"])
+  var setup = TripSetup(city: "  Lisbon ", countries: ["PT"])
   #expect(setup.city == "Lisbon")
   #expect(setup.steps == [.when, .how, .stay])
   #expect(setup.step == .when)

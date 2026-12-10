@@ -15,6 +15,7 @@ struct TripCoverHeader: View {
   @State private var failed = false
 
   var body: some View {
+    let pickTitle = copy(cover == nil ? "tripSetup.cover" : "tripSetup.changeCover")
     VStack(alignment: .leading, spacing: 10) {
       if let image {
         Image(uiImage: image).resizable().scaledToFill()
@@ -24,7 +25,7 @@ struct TripCoverHeader: View {
       }
       HStack {
         PhotosPicker(selection: $picked, matching: .images) {
-          Label(copy(cover == nil ? "tripSetup.cover" : "tripSetup.changeCover"), systemImage: "photo")
+          Label(pickTitle, systemImage: "photo")
         }
         Spacer()
         if busy { ProgressView() }

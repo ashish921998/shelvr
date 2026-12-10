@@ -1450,6 +1450,32 @@
     <string name="tripSetup_popularCountries" formatted="false">인기 여행지</string>
     <string name="tripSetup_allCountries" formatted="false">모든 국가</string>
     <string name="tripSetup_removeCountry" formatted="false">%{name} 삭제</string>
+    <string name="tripSetup_whereTitle" formatted="false">어디로 가나요?</string>
+    <string name="tripSetup_searchCity" formatted="false">도시 검색</string>
+    <string name="tripSetup_fromSaves" formatted="false">저장한 장소에서</string>
+    <string name="tripSetup_severalCities" formatted="false">여러 도시에 가나요? 국가 선택</string>
+    <string name="tripSetup_whichCountry" formatted="false">%{city}은(는) 어느 나라에 있나요?</string>
+    <string name="tripSetup_whenCity" formatted="false">%{city}에 언제 가나요?</string>
+    <string name="tripSetup_flexible" formatted="false">유연하게</string>
+    <string name="tripSetup_specificDates" formatted="false">날짜 지정</string>
+    <string name="tripSetup_changeAnswer" formatted="false">이 답변 변경</string>
+    <string name="tripSetup_howTitle" formatted="false">어떻게 시작할까요?</string>
+    <string name="tripSetup_buildTitle" formatted="false">알아서 만들어 주기</string>
+    <string name="tripSetup_buildDetail" formatted="false">%{city}에서 저장한 장소로 하루하루를 짜 드려요.</string>
+    <string name="tripSetup_buildListDetail" formatted="false">이 리스트의 %{city} 장소로 하루하루를 짜 드려요.</string>
+    <string name="tripSetup_blankTitle" formatted="false">빈 일정으로 시작</string>
+    <string name="tripSetup_blankDetail" formatted="false">빈 날들에 직접 장소를 추가하세요.</string>
+    <string name="tripSetup_stayTitle" formatted="false">어디에 머무나요?</string>
+    <string name="tripSetup_stayHint" formatted="false">매일 숙소 근처에서 시작하고 끝나도록 할게요. 건너뛰어도 돼요.</string>
+    <string name="tripSetup_stayNearSavesDetail" formatted="false">저장한 장소들의 중심</string>
+    <string name="tripSetup_dropPinDetail" formatted="false">지도에서 위치 선택</string>
+    <string name="tripSetup_tapMap" formatted="false">머무는 곳을 지도에서 탭하세요.</string>
+    <string name="tripSetup_createTrip" formatted="false">여행 만들기</string>
+    <string name="tripSetup_creating" formatted="false">여행을 준비하는 중…</string>
+    <string name="tripSetup_stepOf" formatted="false">%{total}단계 중 %{step}단계</string>
+    <string name="tripSetup_changeCover" formatted="false">커버 사진 변경</string>
+    <string name="tripSetup_removeCover" formatted="false">커버 사진 삭제</string>
+    <string name="tripSetup_changeStay" formatted="false">다른 숙소 선택</string>
     <string name="tripDay_overview" formatted="false">개요</string>
     <string name="tripDay_progress" formatted="false">%{total}개 중 %{current}번째</string>
     <string name="tripDay_selectedStops" formatted="false">추가할 장소</string>
