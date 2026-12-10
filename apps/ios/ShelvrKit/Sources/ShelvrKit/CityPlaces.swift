@@ -126,13 +126,7 @@ extension CityPlace {
 
   public static func cardPoints(_ pins: [CityPlace], visited: Set<CityPlace>, width: Double, height: Double) -> [CardPoint] {
     guard !pins.isEmpty else { return [] }
-    let mid = pins.count / 2
-    let middle = (pins.map(\.lat).sorted()[mid], pins.map(\.lng).sorted()[mid])
-    let distances = pins.map { km($0.lat, $0.lng, middle.0, middle.1) }
-    let reach = max(10, distances.sorted()[mid] * 3)
-    let nearby = zip(pins, distances).compactMap { pin, d in
-      !visited.contains(pin) && (pins.count < 3 || d <= reach) ? pin : nil
-    }
+    let nearby = framed(pins).filter { !visited.contains($0) }
     let shown = (pins.filter(visited.contains) + nearby).prefix(40)
     let cosLat = cos(shown.map(\.lat).reduce(0, +) / Double(shown.count) * .pi / 180)
     let xs = shown.map { $0.lng * cosLat }, ys = shown.map { -$0.lat }
