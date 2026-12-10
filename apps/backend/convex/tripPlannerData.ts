@@ -330,11 +330,7 @@ export const createBlankTrip = authedMutation({
     if (args.startDate !== undefined && startDate === undefined)
       throw new Error("Invalid start date");
     const cover = args.cover;
-    if (
-      cover !== undefined &&
-      (cover.length > MAX_TRIP_COVER_CHARS ||
-        !/^\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(cover))
-    )
+    if (cover !== undefined && !validCover(cover))
       throw new Error("Invalid cover");
     const stay = tidyStay(args.stay?.name);
     const at = args.stay;
@@ -967,6 +963,25 @@ export const renameTripPlan = authedMutation({
     return null;
   },
 });
+
+export const setTripCover = authedMutation({
+  args: { tripId: v.id("tripPlans"), cover: v.optional(v.string()) },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    if (args.cover !== undefined && !validCover(args.cover))
+      throw new Error("Invalid cover");
+    const plan = await editablePlan(ctx, args.tripId, ctx.userId);
+    await ctx.db.patch(plan._id, { cover: args.cover });
+    return null;
+  },
+});
+
+function validCover(cover: string): boolean {
+  return (
+    cover.length <= MAX_TRIP_COVER_CHARS &&
+    /^\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(cover)
+  );
+}
 
 /** The trip city's saved places that are not on the trip, for Add a place's "From your saves". */
 export const tripSavePlaces = authedQuery({

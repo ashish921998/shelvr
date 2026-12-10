@@ -187,21 +187,14 @@ struct SignedInView: View {
             LibraryPlaceEditor(id: id).id(id)
           } else { ShellDestination(link: link) }
         case "date-plan", "go-out", "new-trip":
-          if link.path == ["new-trip"], !link.query.contains(where: { $0.name == "listId" || ($0.name == "mode" && $0.value == "generate") }) {
-            let city = link.query.first(where: { $0.name == "city" })?.value ?? ""
-            BlankTripView(city: city) { selectedCity in
-              if let next = BlankTrip.generationLink(city: selectedCity) { path.append(next) }
-            } created: { result in
-              if path.last == link { path[path.count - 1] = result }
-            }
+          if link.path == ["new-trip"], let trip = PlanRoutes.tripSetup(link) {
+            TripPlannerFlow(city: trip.city, listID: trip.listID) { created in
+              guard path.last == link else { return }
+              path[path.count - 1] = created
+            }.id(link)
           } else if let city = link.query.first(where: { $0.name == "city" })?.value, !city.isEmpty {
             let listID = PlanRoutes.listID(link)
-            if link.path.first == "new-trip" {
-              NewCityTripView(city: city, listID: listID) { created in
-                guard path.last == link else { return }
-                path[path.count - 1] = created
-              }.id(link)
-            } else if link.path == ["go-out"] {
+            if link.path == ["go-out"] {
               PlanWhenView(city: city, listID: listID, from: "go_out") { next in
                 if path.last == link { path[path.count - 1] = next }
               }.id(link)
