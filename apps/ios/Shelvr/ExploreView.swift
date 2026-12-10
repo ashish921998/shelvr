@@ -124,6 +124,13 @@ struct ExploreView: View {
       }
       .padding(.horizontal, 20)
     }
+    .mask {
+      HStack(spacing: 0) {
+        LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing).frame(width: 20)
+        Color.black
+        LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: 20)
+      }
+    }
   }
 
   @ViewBuilder private var unplacedToast: some View {
