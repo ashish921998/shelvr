@@ -300,7 +300,8 @@ struct MapPlaceSheet: View {
   }
 
   @ViewBuilder private func about(_ palette: HomeChromePalette, address: String?, hours: PlaceDayHours.Display?) -> some View {
-    let context = [place.kinds.first.map { copy($0.labelKey) }, place.city].compactMap { $0 }.joined(separator: " · ")
+    let city = place.city.flatMap { address?.localizedCaseInsensitiveContains($0) == true ? nil : $0 }
+    let context = [place.kinds.first.map { copy($0.labelKey) }, city].compactMap { $0 }.joined(separator: " · ")
     let rows: [(String, String)] = [
       address.map { ("mappin", $0) }, hoursText(hours).map { ("clock", $0) },
       context.isEmpty ? nil : ("tag", context)
