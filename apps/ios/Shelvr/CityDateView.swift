@@ -10,6 +10,7 @@ struct CityDateView: View {
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
   @Environment(\.locale) private var locale
+  @Environment(\.palette) private var palette
   @State private var result: CityDate?
   @State private var evening: Evening?
   @State private var triedFirst = Set<Int>()
@@ -32,59 +33,10 @@ struct CityDateView: View {
   }
 
   var body: some View {
-    PaletteList {
-      if let dayLabel { Label(dayLabel, systemImage: "calendar").font(.headline) }
-      if busy { ProgressView(copy("datePlan.planning")) }
-      else if let result {
-        if let evening, result.stops.indices.contains(evening.first), result.stops.indices.contains(evening.second) {
-          EveningMap(stops: [result.stops[evening.first], result.stops[evening.second]])
-            .id(evening)
-            .listRowInsets(EdgeInsets())
-          stop(result, evening, first: true)
-          stop(result, evening, first: false)
-          ShareLink(item: [copy("datePlan.shareIntro", ["city": city]), result.stops[evening.first].name, result.stops[evening.second].name].joined(separator: "\n")) {
-            Label(copy("datePlan.send"), systemImage: "square.and.arrow.up")
-          }
-          if let selectedDate, let dayLabel, let dayPlans {
-            let stops = [result.stops[evening.first], result.stops[evening.second]]
-            SaveToDayRow(city: city, listID: listID, day: selectedDate, label: dayLabel, stops: stops, saved: dayPlans.contains { $0.matches(stops) })
-              .id(selectedDate)
-          } else if plansFailed {
-            Button(copy("common.retry")) { plansAttempt += 1 }
-          }
-        } else {
-          let noPair = result.status == "no_pair"
-          ContentUnavailableView(copy(lockedFirst ? "datePlan.tryAnotherFirst" : noPair ? "datePlan.noPairTitle" : "datePlan.noAnchorTitle"), systemImage: "mappin.slash",
-            description: Text(copy(lockedFirst ? "datePlan.firstUnavailable" : noPair ? "datePlan.noPairBody" : result.kind == "classic" ? "datePlan.noAnchorClassic" : "datePlan.noAnchorLowkey", ["city": city])))
-        }
-        Button(copy(lockedFirst && evening == nil ? "datePlan.pickFirst" : "datePlan.changeKind")) {
-          if lockedFirst && evening == nil { picking = true }
-          self.result = nil; self.evening = nil
-          lockedFirst = false
-        }
-      } else {
-        if kinds?.isEmpty == true {
-          ContentUnavailableView(copy("datePlan.noAnchorTitle"), systemImage: "mappin.slash",
-            description: Text(copy("datePlan.noAnchorClassic", ["city": city])))
-        }
-        Button(copy("datePlan.pickFirst")) { picking = true }
-        ForEach([
-          ("classic", copy("datePlan.classic"), copy("datePlan.classicHint")),
-          ("lowkey", copy("datePlan.lowkey"), copy("datePlan.lowkeyHint")),
-          ("surprise", copy("datePlan.surprise"), copy("datePlan.surpriseHint")),
-        ].filter { offered($0.0) }, id: \.0) { kind, title, hint in
-          Button {
-            Task { await generate(kind) }
-          } label: {
-            VStack(alignment: .leading) {
-              Text(title).font(.headline)
-              Text(hint).font(.caption)
-            }
-          }
-        }
-        if failed { Text(copy("datePlan.failed")) }
-      }
-    }.navigationTitle(city)
+    Group {
+      if busy || result != nil { plan } else { kindPicker }
+    }
+    .navigationTitle(city)
       .task(id: PlansRequest(day: selectedDate, attempt: plansAttempt)) {
         dayPlans = nil
         plansFailed = false
@@ -119,6 +71,72 @@ struct CityDateView: View {
         }
       }
       .paletteSheet()
+    }
+  }
+
+  private var plan: some View {
+    PaletteList {
+      if let dayLabel { Label(dayLabel, systemImage: "calendar").font(.headline) }
+      if busy { ProgressView(copy("datePlan.planning")) }
+      else if let result {
+        if let evening, result.stops.indices.contains(evening.first), result.stops.indices.contains(evening.second) {
+          EveningMap(stops: [result.stops[evening.first], result.stops[evening.second]])
+            .id(evening)
+            .listRowInsets(EdgeInsets())
+          stop(result, evening, first: true)
+          stop(result, evening, first: false)
+          ShareLink(item: [copy("datePlan.shareIntro", ["city": city]), result.stops[evening.first].name, result.stops[evening.second].name].joined(separator: "\n")) {
+            Label(copy("datePlan.send"), systemImage: "square.and.arrow.up")
+          }
+          if let selectedDate, let dayLabel, let dayPlans {
+            let stops = [result.stops[evening.first], result.stops[evening.second]]
+            SaveToDayRow(city: city, listID: listID, day: selectedDate, label: dayLabel, stops: stops, saved: dayPlans.contains { $0.matches(stops) })
+              .id(selectedDate)
+          } else if plansFailed {
+            Button(copy("common.retry")) { plansAttempt += 1 }
+          }
+        } else {
+          let noPair = result.status == "no_pair"
+          ContentUnavailableView(copy(lockedFirst ? "datePlan.tryAnotherFirst" : noPair ? "datePlan.noPairTitle" : "datePlan.noAnchorTitle"), systemImage: "mappin.slash",
+            description: Text(copy(lockedFirst ? "datePlan.firstUnavailable" : noPair ? "datePlan.noPairBody" : result.kind == "classic" ? "datePlan.noAnchorClassic" : "datePlan.noAnchorLowkey", ["city": city])))
+        }
+        Button(copy(lockedFirst && evening == nil ? "datePlan.pickFirst" : "datePlan.changeKind")) {
+          if lockedFirst && evening == nil { picking = true }
+          self.result = nil; self.evening = nil
+          lockedFirst = false
+        }
+      }
+    }
+  }
+
+  private var kindPicker: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 4) {
+          Text(copy("datePlan.title", ["city": city])).font(.title2.bold()).foregroundStyle(palette.foreground)
+            .accessibilityAddTraits(.isHeader)
+          Text(dayLabel ?? copy("plan.pickerBody")).font(.subheadline).foregroundStyle(palette.muted)
+        }
+        .padding(.bottom, 6)
+        if kinds?.isEmpty == true {
+          ContentUnavailableView(copy("datePlan.noAnchorTitle"), systemImage: "mappin.slash",
+            description: Text(copy("datePlan.noAnchorClassic", ["city": city])))
+        }
+        ForEach([
+          ("classic", copy("datePlan.classic"), copy("datePlan.classicHint"), "fork.knife"),
+          ("lowkey", copy("datePlan.lowkey"), copy("datePlan.lowkeyHint"), "cup.and.saucer.fill"),
+          ("surprise", copy("datePlan.surprise"), copy("datePlan.surpriseHint"), "sparkles"),
+        ].filter { offered($0.0) }, id: \.0) { kind, title, hint, symbol in
+          HomeActionCard(title: title, detail: hint, symbol: symbol, palette: palette) { Task { await generate(kind) } }
+        }
+        Button { picking = true } label: {
+          Label(copy("datePlan.pickFirst"), systemImage: "mappin.and.ellipse")
+            .font(.subheadline.bold()).frame(maxWidth: .infinity).frame(minHeight: 44)
+        }
+        .buttonStyle(.bordered).buttonBorderShape(.capsule).tint(palette.primaryText)
+        if failed { Text(copy("datePlan.failed")).font(.subheadline).foregroundStyle(palette.muted) }
+      }
+      .padding(20)
     }
   }
 
