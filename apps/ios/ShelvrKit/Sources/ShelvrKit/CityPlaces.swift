@@ -98,6 +98,13 @@ extension Backend {
   }
 }
 
+extension Backend {
+  public func changeVisit(_ place: MapPlace, went: Bool) async throws {
+    guard case let .saved(itemID) = place.source else { return }
+    try await changeVisit(CityPlace(itemID: itemID, name: place.name, lat: place.lat, lng: place.lng, appleID: place.appleId), went: went)
+  }
+}
+
 extension CityPlace {
   public struct CardPoint: Sendable {
     public let pin: CityPlace
