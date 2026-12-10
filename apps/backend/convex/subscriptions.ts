@@ -316,14 +316,17 @@ export const recoverExpiredSubscriptions = internalMutation({
   },
 });
 
+const EXPIRY_JOB_HORIZON_MS = 4 * 365 * 86_400_000;
+
 async function scheduleSubscriptionExpiry(
   ctx: MutationCtx,
   userId: string,
   status: SubscriptionStatus,
   expiresAt: number,
 ): Promise<SubscriptionStatus> {
-  if (!isEntitled(status, expiresAt, Date.now())) return "lapsed";
-  if (status !== "lifetime")
+  const now = Date.now();
+  if (!isEntitled(status, expiresAt, now)) return "lapsed";
+  if (status !== "lifetime" && expiresAt - now <= EXPIRY_JOB_HORIZON_MS)
     await ctx.scheduler.runAt(
       expiresAt,
       internal.subscriptions.expireSubscription,

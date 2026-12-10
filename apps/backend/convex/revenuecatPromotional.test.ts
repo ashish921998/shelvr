@@ -81,7 +81,13 @@ async function fixture(previous?: { expiresAt: number }) {
     });
   const row = () =>
     t.run(async (ctx) => await ctx.db.query("subscriptions").unique());
-  return { grant, save, subscribe, row };
+  const expiryJobs = () =>
+    t.run(async (ctx) =>
+      (await ctx.db.system.query("_scheduled_functions").collect()).filter(
+        (job) => job.name.includes("expireSubscription"),
+      ),
+    );
+  return { grant, save, subscribe, row, expiryJobs };
 }
 
 describe("promotional grant webhook", () => {
@@ -98,6 +104,21 @@ describe("promotional grant webhook", () => {
     stubRevenueCatFetch(lifetimeGrant);
     expect((await f.grant()).status).toBe(200);
     await expect(f.save()).resolves.toBeDefined();
+  });
+
+  it("unlocks a dashboard lifetime grant that RevenueCat dates 200 years out", async () => {
+    const f = await fixture();
+    const farEnd = Date.now() + 200 * 365 * 86_400_000;
+    stubRevenueCatFetch(
+      revenuecatSnapshot({
+        productId: "rc_promo_Shelvr Pro_lifetime",
+        expiresAt: farEnd,
+      }),
+    );
+    expect((await f.grant({ expiration_at_ms: farEnd })).status).toBe(200);
+    await expect(f.save()).resolves.toBeDefined();
+    expect(await f.row()).toMatchObject({ status: "pro", expiresAt: farEnd });
+    expect(await f.expiryJobs()).toEqual([]);
   });
 
   it("takes a dated grant's end from RevenueCat, not the event body", async () => {
