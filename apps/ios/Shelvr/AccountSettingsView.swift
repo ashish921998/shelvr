@@ -41,7 +41,7 @@ struct AccountSettingsView: View {
       RefundSharingPreference()
       Section {
         Button(role: .destructive) { confirming = true } label: {
-          Text(copy(deleting ? "account.deleting" : "account.delete")).frame(maxWidth: .infinity)
+          Text(copy(deleting ? "account.deleting" : "account.delete")).foregroundStyle(.red).frame(maxWidth: .infinity)
         }
         .disabled(deleting)
         if failure { Text(copy("account.deleteFailed")).foregroundStyle(.red) }
