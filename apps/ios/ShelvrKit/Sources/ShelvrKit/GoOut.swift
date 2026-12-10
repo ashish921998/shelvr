@@ -22,8 +22,9 @@ public enum DateKinds: Equatable, Sendable {
 
   @MainActor public static func watch(_ results: some AsyncSequence<[String], any Error>, update: (Self) -> Void) async {
     update(.loading)
-    do { for try await kinds in results { update(.only(kinds)) } }
-    catch { if !Task.isCancelled { update(.all) } }
+    var answered = false
+    do { for try await kinds in results { answered = true; update(.only(kinds)) } }
+    catch { if !Task.isCancelled, !answered { update(.all) } }
   }
 }
 

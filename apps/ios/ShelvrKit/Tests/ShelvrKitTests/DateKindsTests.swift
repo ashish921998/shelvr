@@ -35,3 +35,13 @@ private let everyKind = ["classic", "lowkey", "surprise"]
   await watching.value
   #expect(seen.states == [.loading, .all])
 }
+
+@MainActor @Test func anErrorAfterTheAnswerKeepsTheAnswer() async {
+  let (results, answer) = AsyncThrowingStream<[String], any Error>.makeStream()
+  let seen = Seen()
+  let watching = Task { await DateKinds.watch(results) { seen.states.append($0) } }
+  answer.yield(["lowkey"])
+  answer.finish(throwing: URLError(.notConnectedToInternet))
+  await watching.value
+  #expect(seen.states.last == .only(["lowkey"]))
+}
