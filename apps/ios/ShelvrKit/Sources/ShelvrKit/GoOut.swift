@@ -15,4 +15,8 @@ extension Backend {
     if let listID { args["listId"] = listID }
     return query(listID == nil ? "datePlanData:listDateStarts" : "sharedLists:listDateStarts", with: args, as: [DateStart].self)
   }
+
+  public func dateKinds(city: String) -> some AsyncSequence<[String], any Error> {
+    query("datePlanData:listDateKinds", with: ["city": city], as: [String].self)
+  }
 }
