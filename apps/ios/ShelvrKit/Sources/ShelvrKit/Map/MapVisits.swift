@@ -47,14 +47,23 @@ public struct MapVisit: Decodable, Sendable {
   }
 
   public static func isVisited(_ place: MapPlace, _ visits: [Self], among candidates: [MapPlace]) -> Bool {
-    let others = candidates.filter { other in
-      other.id != place.id && !(other.appleId != nil && other.appleId == place.appleId)
-        && !(MapPlace.key(other.name) == MapPlace.key(place.name) && other.lat == place.lat && other.lng == place.lng)
-    }
-    return visitedIDs(visits, among: others + [place]).contains(place.id)
+    let venue = place.sameVenue(in: candidates)
+    let scope = venue == nil ? candidates + [place] : candidates
+    return visitedIDs(visits, among: scope).contains((venue ?? place).id)
   }
 
   private static func bareKey(_ name: String) -> String {
     MapPlace.key(String(name.prefix(while: { $0 != "," })))
+  }
+}
+
+extension MapPlace {
+  public func sameVenue(in candidates: [MapPlace]) -> MapPlace? {
+    let key = MapPlace.key(name)
+    return candidates.filter { other in
+      if other.id == id { return true }
+      if let appleId, let otherID = other.appleId { return appleId == otherID }
+      return MapPlace.key(other.name) == key && MapPlace.km(lat, lng, other.lat, other.lng) <= 0.3
+    }.min { MapPlace.km(lat, lng, $0.lat, $0.lng) < MapPlace.km(lat, lng, $1.lat, $1.lng) }
   }
 }

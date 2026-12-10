@@ -98,7 +98,7 @@ struct MapPlaceSheet: View {
   }
 
   private var shownHours: PlaceDayHours? {
-    todayHours ?? accountPlaces?.first { $0.id == place.id }?.todayHours
+    todayHours ?? accountPlaces.flatMap(place.sameVenue)?.todayHours
   }
 
   private func watchVisit() async {

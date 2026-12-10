@@ -270,3 +270,16 @@ import Testing
 @Test func aSavePinWithoutCoordinatesHasNoPlacePage() {
   #expect(MapPlace.saved(itemID: "one", pin: EditablePlace(name: "Somewhere", city: nil, lat: nil, lng: 2, appleId: nil, category: nil)) == nil)
 }
+
+@Test func aSavePinMergedIntoAnotherSavesMapRowReadsThatRowsVisit() throws {
+  for apple in ["", #","appleId":"A""#] {
+    let rows = #"[{"itemId":"x","name":"Blue Bottle","lat":37.775,"lng":-122.4194,"kinds":[]\#(apple)}]"#
+    let marks = #"[{"key":"bluebottle","spots":[{"lat":37.775,"lng":-122.4194\#(apple)}]}]"#
+    let saved = try JSONDecoder().decode([MapPlace.SavedRow].self, from: Data(rows.utf8)).map(\.place)
+    let visits = try JSONDecoder().decode([MapVisit].self, from: Data(marks.utf8))
+    let pin = try #require(MapPlace.saved(itemID: "p",
+      pin: EditablePlace(name: "Blue Bottle", city: nil, lat: 37.7755, lng: -122.4194, appleId: nil, category: nil)))
+    #expect(pin.sameVenue(in: saved) == saved[0])
+    #expect(MapVisit.isVisited(pin, visits, among: saved))
+  }
+}
