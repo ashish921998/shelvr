@@ -437,6 +437,7 @@ struct SavedPlacesMap: View {
     .foregroundStyle(palette.foreground)
     .buttonStyle(HomeChromePressStyle())
     .padding(.horizontal, 20)
+    .keepsOffWindowTop(16)
     .onChange(of: filters) { resultsOpen = true }
     .task { focusedSearch = true }
   }
