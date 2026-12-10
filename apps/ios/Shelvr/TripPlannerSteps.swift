@@ -84,7 +84,7 @@ struct TripWhenStep: View {
   var body: some View {
     let shape = RoundedRectangle(cornerRadius: 18)
     VStack(alignment: .leading, spacing: 14) {
-      Picker(copy("tripSetup.dates"), selection: Binding(get: { dates != nil }, set: switchMode)) {
+      Picker(copy("tripSetup.dates"), selection: Binding(get: { dates != nil }, set: { switchMode($0) })) {
         Text(copy("tripSetup.flexible")).tag(false)
         Text(copy("tripSetup.specificDates")).tag(true)
       }
