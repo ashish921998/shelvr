@@ -201,6 +201,7 @@ struct CityPlacesView<Header: View>: View {
         .contentShape(Rectangle())
       }
       if marks != nil, !visitFailure {
+        let label = visited ? copy("cityProgress.unmarkVisited", ["name": pin.name]) : copy("passport.stampPlaceLabel", ["name": pin.name])
         Button {
           let next = !visited
           operation.run { try await backend.changeVisit(pin, went: next)
@@ -214,7 +215,8 @@ struct CityPlacesView<Header: View>: View {
           .foregroundStyle(visited ? palette.primaryText : palette.foreground)
           .frame(minWidth: 44, minHeight: 44)
         }.buttonStyle(.borderless).disabled(operation.busy)
-          .accessibilityLabel(visited ? copy("cityProgress.unmarkVisited", ["name": pin.name]) : copy("passport.stampPlaceLabel", ["name": pin.name]))
+          .accessibilityLabel(label)
+          .accessibilityInputLabels([copy(visited ? "passport.stampedTitle" : "passport.stampPlace"), label])
           .accessibilityAddTraits(visited ? .isSelected : [])
           .padding(.trailing, 10)
       }
