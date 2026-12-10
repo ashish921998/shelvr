@@ -187,7 +187,7 @@ struct ExploreView: View {
           VStack(spacing: 10) {
             ForEach(columns[index]) { row($0) }
           }
-          .containerRelativeFrame(.horizontal) { width, _ in width - 60 }
+          .containerRelativeFrame(.horizontal) { width, _ in columns.count > 1 ? width - 60 : width }
         }
       }
       .scrollTargetLayout()
