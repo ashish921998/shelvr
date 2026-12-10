@@ -24,7 +24,7 @@ struct MapPlaceSheet: View {
   @State private var savesFailed = false
   @State private var savesAttempt = 0
   @State private var streetPhoto: UIImage?
-  @State private var visited = false
+  @State private var visited: Bool?
   @State private var visitOperation = SocialOperation(placement: "mark_visited")
 
   private struct SavesRequest: Equatable { let session: UUID; let attempt: Int }
@@ -40,10 +40,17 @@ struct MapPlaceSheet: View {
       guard case let .finished(item?, resolvedSession) = self, resolvedSession == session else { return nil }
       return item.placemark.postalAddress?.street
     }
+
+    func fullAddress(in session: UUID) -> String? {
+      guard case let .finished(item?, resolvedSession) = self, resolvedSession == session,
+        let postal = item.placemark.postalAddress else { return nil }
+      return CNPostalAddressFormatter.string(from: postal, style: .mailingAddress)
+    }
   }
 
   var body: some View {
     let address = lookup.streetAddress(in: backend.sessionGeneration)?.trimmingCharacters(in: .whitespacesAndNewlines)
+    let fullAddress = lookup.fullAddress(in: backend.sessionGeneration)?.trimmingCharacters(in: .whitespacesAndNewlines)
     ScrollView {
       TimelineView(.everyMinute) { time in
         let hours = todayHours?.display(on: time.date, locale: locale)
@@ -55,7 +62,7 @@ struct MapPlaceSheet: View {
             tabs(palette)
             switch tab {
             case .saves: savesList(palette)
-            case .about: about(palette, address: address?.isEmpty == false ? address : nil, hours: hours)
+            case .about: about(palette, address: fullAddress?.isEmpty == false ? fullAddress : address?.isEmpty == false ? address : nil, hours: hours)
             }
           }
           .padding(.horizontal, 16)
@@ -83,12 +90,13 @@ struct MapPlaceSheet: View {
   }
 
   private func watchVisit() async {
+    visited = nil
     guard place.isSaved else { return }
     do {
       for try await rows in backend.query("placeVisits:listVisits", as: [MapVisit].self) {
         visited = MapVisit.visitedIDs(rows, among: [place]).contains(place.id)
       }
-    } catch {}
+    } catch { visited = nil }
   }
 
   private var shareURL: URL? {
@@ -132,16 +140,16 @@ struct MapPlaceSheet: View {
 
   private func topButtons(_ palette: HomeChromePalette) -> some View {
     HStack {
-      topButton("chevron.left", label: copy("common.close")) { dismiss() }
+      topButton("xmark", label: copy("common.close")) { dismiss() }
       Spacer()
       Menu {
-        if place.isSaved {
+        if let visited {
           Button {
             let next = !visited
             visitOperation.run {
               try await backend.changeVisit(place, went: next)
-              visited = next
-              Analytics.capture("map_place_visited", ["visited": next])
+              self.visited = next
+              Analytics.capture("city_place_visited", ["visited": next])
             }
           } label: {
             Label(copy(visited ? "cityProgress.unmarkVisited" : "cityProgress.markVisited", ["name": place.name]),
