@@ -6,7 +6,7 @@ its See plans opens the RevenueCat paywall.
 
 ## Sub-features
 
-- The plan gate shows See plans, Restore Purchases, Sign out, Settings, Terms
+- The plan gate shows See plans, Restore purchases, Sign out, Settings, Terms
   and Privacy; Home, its saves and `Add` are not reachable.
 - See plans opens the paywall (v3, trial timeline): "How free trial works",
   the 7-day trial plan card, "View all plans", "Start 7-day free trial" and
