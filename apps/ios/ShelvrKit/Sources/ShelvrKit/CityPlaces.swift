@@ -115,6 +115,15 @@ extension CityPlace {
     public let x, y: Double
   }
 
+  public static func framed(_ pins: [CityPlace]) -> [CityPlace] {
+    guard pins.count >= 3 else { return pins }
+    let mid = pins.count / 2
+    let middle = (pins.map(\.lat).sorted()[mid], pins.map(\.lng).sorted()[mid])
+    let distances = pins.map { km($0.lat, $0.lng, middle.0, middle.1) }
+    let reach = max(10, distances.sorted()[mid] * 3)
+    return zip(pins, distances).compactMap { pin, distance in distance <= reach ? pin : nil }
+  }
+
   public static func cardPoints(_ pins: [CityPlace], visited: Set<CityPlace>, width: Double, height: Double) -> [CardPoint] {
     guard !pins.isEmpty else { return [] }
     let mid = pins.count / 2

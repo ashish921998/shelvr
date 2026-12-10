@@ -42,8 +42,17 @@ struct CityPageView: View {
     }
   }
 
+  private func camera(_ pins: [CityPlace]) -> MapCameraPosition {
+    let lats = pins.map(\.lat), lngs = pins.map(\.lng)
+    guard let south = lats.min(), let north = lats.max(), let west = lngs.min(), let east = lngs.max() else {
+      return .automatic
+    }
+    return .region(MKCoordinateRegion(center: .init(latitude: (south + north) / 2, longitude: (west + east) / 2),
+      span: .init(latitudeDelta: max(0.01, (north - south) * 2), longitudeDelta: max(0.01, (east - west) * 2))))
+  }
+
   @ViewBuilder private func mapCard(_ pins: [CityPlace], _ selected: CityPlace?) -> some View {
-    Map(selection: $selected) {
+    Map(initialPosition: camera(CityPlace.framed(pins)), selection: $selected) {
       ForEach(pins) { pin in
         Marker(pin.name, coordinate: .init(latitude: pin.lat, longitude: pin.lng)).tag(pin)
       }

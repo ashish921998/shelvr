@@ -123,3 +123,16 @@ import Testing
   #expect(marked.count == 4)
   #expect(marked.allSatisfy { (15.99...184.01).contains($0.x) && (15.99...284.01).contains($0.y) })
 }
+
+@Test func cityMapOpensOnTheCityAndLeavesAFarPlaceOutOfTheFrame() {
+  let places = { (points: [(Double, Double)]) in
+    points.enumerated().map { i, point in CityPlace(itemID: String(i), name: String(i), lat: point.0, lng: point.1) }
+  }
+  let austin = places([(30.2511, -97.7493), (30.2466, -97.7512), (30.2445, -97.752), (30.2517, -97.7491),
+    (30.2441, -97.7587), (30.3532, -97.7255)])
+  #expect(CityPlace.framed(austin) == Array(austin.prefix(5)))
+  let la = places([(34.0522, -118.2437), (34.0195, -118.4912), (34.1016, -118.3267), (33.985, -118.4695),
+    (34.0736, -118.4004)])
+  #expect(CityPlace.framed(la) == la)
+  #expect(CityPlace.framed([austin[0], austin[5]]) == [austin[0], austin[5]])
+}
