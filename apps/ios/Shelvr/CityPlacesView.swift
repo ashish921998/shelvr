@@ -196,9 +196,13 @@ struct CityPlacesView<Header: View>: View {
           operation.run { try await backend.changeVisit(pin, went: next)
             Analytics.capture("city_place_visited", ["visited": next]) }
         } label: {
-          Image(systemName: visited ? "checkmark.seal.fill" : "seal")
-            .foregroundStyle(visited ? palette.primaryText : palette.foreground)
-            .frame(width: 44, height: 44)
+          VStack(spacing: 2) {
+            Image(systemName: visited ? "checkmark.seal.fill" : "seal")
+            Text(copy(visited ? "passport.stampedTitle" : "passport.stampPlace"))
+              .font(.caption2.weight(.semibold)).lineLimit(1)
+          }
+          .foregroundStyle(visited ? palette.primaryText : palette.foreground)
+          .frame(minWidth: 44, minHeight: 44)
         }.buttonStyle(.borderless).disabled(operation.busy)
           .accessibilityLabel(visited ? copy("cityProgress.unmarkVisited", ["name": pin.name]) : copy("passport.stampPlaceLabel", ["name": pin.name]))
           .accessibilityAddTraits(visited ? .isSelected : [])
