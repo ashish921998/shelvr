@@ -65,13 +65,15 @@ struct AccountView: View {
         NavigationLink(copy("profile.settings")) { AccountSettingsView().scrollContentBackground(.hidden).background(palette.background.ignoresSafeArea()) }
       }
       Section {
-        Button(copy(signingOut ? "account.signingOut" : "account.signOut")) {
+        Button {
           guard !signingOut else { return }
           signingOut = true
           Task {
             defer { signingOut = false }
             do { try await backend.signOut() } catch { Analytics.failure("sign_out_failed"); signOutFailed = true }
           }
+        } label: {
+          Text(copy(signingOut ? "account.signingOut" : "account.signOut")).frame(maxWidth: .infinity)
         }.disabled(signingOut)
         if signOutFailed { Text(copy("account.signOutFailed")).foregroundStyle(.red) }
       }
