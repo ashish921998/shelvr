@@ -37,6 +37,9 @@ struct CityDateView: View {
       if busy { ProgressView(copy("datePlan.planning")) }
       else if let result {
         if let evening, result.stops.indices.contains(evening.first), result.stops.indices.contains(evening.second) {
+          EveningMap(stops: [result.stops[evening.first], result.stops[evening.second]])
+            .id(evening)
+            .listRowInsets(EdgeInsets())
           stop(result, evening, first: true)
           stop(result, evening, first: false)
           ShareLink(item: [copy("datePlan.shareIntro", ["city": city]), result.stops[evening.first].name, result.stops[evening.second].name].joined(separator: "\n")) {
@@ -128,24 +131,43 @@ struct CityDateView: View {
     let index = first ? current.first : current.second
     let spot = date.stops[index]
     let next = date.swap(current, first: first, tried: first ? triedFirst : triedSecond)
-    return VStack(alignment: .leading, spacing: 8) {
-      Text(spot.name).font(.headline)
-      if let why = spot.why { Text(why).font(.subheadline) }
-      Button(copy("plan.openMaps")) {
-        Analytics.capture("date_plan_stop_opened", ["source": spot.source, "action": "maps"])
-        let item = MKMapItem(placemark: MKPlacemark(coordinate: .init(latitude: spot.lat, longitude: spot.lng)))
-        item.name = spot.name
-        item.openInMaps()
+    return VStack(alignment: .leading, spacing: 12) {
+      HStack(alignment: .top, spacing: 12) {
+        StopPhoto(point: .init(latitude: spot.lat, longitude: spot.lng))
+          .frame(width: 72, height: 72)
+          .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+          .overlay(alignment: .topLeading) { StopNumber(number: first ? 1 : 2).offset(x: -6, y: -6) }
+        VStack(alignment: .leading, spacing: 4) {
+          Text(spot.name).font(.headline)
+          if let why = spot.why { Text(why).font(.subheadline).foregroundStyle(.secondary) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
       }
-      if let next, !(first && lockedFirst) {
-        Button(copy("datePlan.changeFor", ["name": spot.name])) {
+      HStack(spacing: 8) {
+        Button {
+          Analytics.capture("date_plan_stop_opened", ["source": spot.source, "action": "maps"])
+          let item = MKMapItem(placemark: MKPlacemark(coordinate: .init(latitude: spot.lat, longitude: spot.lng)))
+          item.name = spot.name
+          item.openInMaps()
+        } label: { Label(copy("plan.openMaps"), systemImage: "map").labelStyle(.iconOnly) }
+          .accessibilityLabel(copy("plan.openMapsFor", ["name": spot.name]))
+        if let next, !(first && lockedFirst) {
+          Button {
           if first { triedFirst = date.nextRound(triedFirst, from: index, to: next.first); triedSecond = [] }
           else { triedSecond = date.nextRound(triedSecond, from: index, to: next.second); triedFirst = [] }
           Analytics.capture("date_plan_swapped", ["slot": first ? "first" : "second", "swapped": true])
           evening = next
+          } label: { Label(copy("datePlan.changeFor", ["name": spot.name]), systemImage: "arrow.triangle.2.circlepath") }
         }
       }
-    }.buttonStyle(.borderless)
+      .font(.subheadline.weight(.semibold))
+      .labelStyle(.titleAndIcon)
+      .buttonStyle(.bordered)
+      .buttonBorderShape(.capsule)
+      .lineLimit(1)
+      .minimumScaleFactor(0.85)
+    }
+    .padding(.vertical, 4)
   }
 
   private func generate(_ kind: String, firstSpot: DateStart? = nil, canOffer: Bool = true) async {
@@ -221,5 +243,48 @@ private struct SaveToDayRow: View {
       Analytics.capture("date_plan_save_failed", ["reason": PastedLink.planningFailure(error)])
       failed = true
     }
+  }
+}
+
+private struct EveningMap: View {
+  let stops: [EveningStop]
+
+  var body: some View {
+    Map(initialPosition: .automatic, interactionModes: []) {
+      ForEach(Array(stops.enumerated()), id: \.offset) { index, stop in
+        Marker(stop.name, monogram: Text("\(index + 1)"), coordinate: .init(latitude: stop.lat, longitude: stop.lng))
+      }
+    }
+    .frame(height: 180)
+    .accessibilityHidden(true)
+  }
+}
+
+private struct StopNumber: View {
+  let number: Int
+
+  var body: some View {
+    Text("\(number)").font(.caption.bold()).foregroundStyle(.white)
+      .frame(width: 24, height: 24).background(Circle().fill(.black))
+      .overlay(Circle().stroke(.white, lineWidth: 2))
+      .accessibilityHidden(true)
+  }
+}
+
+private struct StopPhoto: View {
+  let point: CLLocationCoordinate2D
+  @State private var image: UIImage?
+
+  var body: some View {
+    let source = PlacePhotos.Source.spot(point)
+    Group {
+      if let image = image ?? PlacePhotos.shared.cached(source) { Image(uiImage: image).resizable().scaledToFill() }
+      else { Color.secondary.opacity(0.15).overlay { Image(systemName: "mappin").foregroundStyle(.secondary) } }
+    }
+    .task(id: source.id) {
+      let loaded = await PlacePhotos.shared.photo(for: source)
+      if !Task.isCancelled { image = loaded }
+    }
+    .accessibilityHidden(true)
   }
 }
