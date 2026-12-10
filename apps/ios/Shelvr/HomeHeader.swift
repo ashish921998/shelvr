@@ -182,9 +182,13 @@ struct ReservedRegionClearance: ViewModifier {
       .padding(.leading, clearance.leading)
       .padding(.trailing, clearance.trailing)
       .onGeometryChange(for: ReservedClearance.self) { proxy in
+        #if compiler(>=6.4.2)
         guard #available(iOS 27.1, *) else { return ReservedClearance() }
         let occluders = proxy.reservedRegions(kind: .occlusion).map(\.frame)
         return ReservedClearance(occluders: occluders, in: CGRect(origin: .zero, size: proxy.size), spacing: 8)
+        #else
+        return ReservedClearance()
+        #endif
       } action: { clearance = $0 }
   }
 }
