@@ -1622,6 +1622,7 @@
     <string name="tripSetup_changeCover" formatted="false">Trocar foto de capa</string>
     <string name="tripSetup_removeCover" formatted="false">Remover foto de capa</string>
     <string name="tripSetup_changeStay" formatted="false">Escolher outra hospedagem</string>
+    <string name="tripSetup_stayCountry" formatted="false">Primeiro escolha em que país fica %{city}</string>
     <string name="tripDay_overview" formatted="false">Visão geral</string>
     <string name="tripDay_progress" formatted="false">%{current} de %{total}</string>
     <string name="tripDay_selectedStops" formatted="false">Paradas para adicionar</string>

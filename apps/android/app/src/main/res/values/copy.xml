@@ -1549,6 +1549,7 @@
     <string name="tripSetup_changeCover" formatted="false">Change cover photo</string>
     <string name="tripSetup_removeCover" formatted="false">Remove cover photo</string>
     <string name="tripSetup_changeStay" formatted="false">Choose a different stay</string>
+    <string name="tripSetup_stayCountry" formatted="false">First choose which country %{city} is in</string>
     <string name="tripDay_overview" formatted="false">Overview</string>
     <string name="tripDay_progress" formatted="false">%{current} of %{total}</string>
     <string name="tripDay_selectedStops" formatted="false">Stops to add</string>

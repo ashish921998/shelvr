@@ -82,7 +82,11 @@ struct TripPlannerFlow: View {
     .task(id: setup.city) {
       savedCity = false
       guard !setup.city.isEmpty else { return }
-      do { for try await saves in backend.citySaves(setup.city) { savedCity = !saves.isEmpty; return } } catch {}
+      do { for try await saves in backend.citySaves(setup.city) {
+        savedCity = !saves.isEmpty
+        if !savedCity { setup.startBlankWithoutSaves() }
+        return
+      } } catch {}
     }
   }
 

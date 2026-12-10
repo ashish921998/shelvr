@@ -1622,6 +1622,7 @@
     <string name="tripSetup_changeCover" formatted="false">Changer la photo de couverture</string>
     <string name="tripSetup_removeCover" formatted="false">Retirer la photo de couverture</string>
     <string name="tripSetup_changeStay" formatted="false">Choisir un autre logement</string>
+    <string name="tripSetup_stayCountry" formatted="false">Choisissez d\'abord le pays de %{city}</string>
     <string name="tripDay_overview" formatted="false">Vue d’ensemble</string>
     <string name="tripDay_progress" formatted="false">%{current} sur %{total}</string>
     <string name="tripDay_selectedStops" formatted="false">Étapes à ajouter</string>

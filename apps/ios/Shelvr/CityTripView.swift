@@ -39,6 +39,7 @@ struct CityTripView: View {
               if !sharedOnly { TripCoverHeader(id: id, cover: trip.cover) }
               if let stay = trip.stay {
                 Label(copy("tripPlanner.stayingAt", ["name": stay.name]), systemImage: "bed.double")
+                  .font(.subheadline.weight(.semibold))
               }
             }
           }

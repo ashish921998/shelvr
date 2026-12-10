@@ -126,3 +126,12 @@ import Testing
   #expect(TripSetup.country(inLabel: "Portugal", locale: "en") == nil)
   #expect(TripSetup.country(inLabel: "Atlantis, Lost", locale: "en") == nil)
 }
+
+@Test func aCityWithoutSavesStartsBlankUnlessItIsAList() {
+  var setup = TripSetup(city: "Kyoto", listID: nil, countries: ["JP"])
+  setup.startBlankWithoutSaves()
+  #expect(setup.start == .blank)
+  var list = TripSetup(city: "Kyoto", listID: "list", countries: ["JP"])
+  list.startBlankWithoutSaves()
+  #expect(list.start == .build)
+}

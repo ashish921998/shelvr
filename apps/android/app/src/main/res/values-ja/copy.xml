@@ -1476,6 +1476,7 @@
     <string name="tripSetup_changeCover" formatted="false">カバー写真を変更</string>
     <string name="tripSetup_removeCover" formatted="false">カバー写真を削除</string>
     <string name="tripSetup_changeStay" formatted="false">別の宿を選ぶ</string>
+    <string name="tripSetup_stayCountry" formatted="false">まず%{city}がある国を選んでください</string>
     <string name="tripDay_overview" formatted="false">概要</string>
     <string name="tripDay_progress" formatted="false">%{total}件中%{current}件目</string>
     <string name="tripDay_selectedStops" formatted="false">追加するスポット</string>

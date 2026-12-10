@@ -66,6 +66,10 @@ public struct TripSetup: Sendable, Equatable {
     if start == .blank, listID == nil, !city.isEmpty { start = .build }
   }
 
+  public mutating func startBlankWithoutSaves() {
+    if canStartBlank, step != .how { start = .blank }
+  }
+
   public mutating func chooseCountries(_ codes: [String], keepingCity: Bool) {
     countries = codes
     if !keepingCity, !fixedPlace { city = "" }
