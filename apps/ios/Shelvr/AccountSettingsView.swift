@@ -22,12 +22,16 @@ struct AccountSettingsView: View {
         if denied, let settings = URL(string: UIApplication.openNotificationSettingsURLString) {
           Link(copy("permissions.openSettings"), destination: settings)
         }
-        Button(copy("pro.restore")) { restored = false; billing = .restore }
-        if restored { Text(copy("pro.restoredTitle")).foregroundStyle(.secondary) }
-        Button(copy("pro.manage")) { billing = .manage }
         if pushDevice.blockedSession == backend.sessionGeneration {
           Text(copy("notifications.previousAccount")).foregroundStyle(.secondary)
         }
+      }
+      Section {
+        Button(copy("pro.restore")) { restored = false; billing = .restore }
+        if restored { Text(copy("pro.restoredTitle")).foregroundStyle(.secondary) }
+        Button(copy("pro.manage")) { billing = .manage }
+      }
+      Section {
         Link(copy("support.contact"), destination: URL(string: "mailto:ashish921998@zohomail.in?subject=Shelvr%20Support")!)
         Link(copy("legal.terms"), destination: URL(string: "https://tryshelvr.app/terms")!)
         Link(copy("legal.privacy"), destination: URL(string: "https://tryshelvr.app/privacy")!)
