@@ -26,7 +26,7 @@ struct CityDateView: View {
   @State private var dayPlans: [SavedDatePlan]?
   @State private var plansFailed = false
   @State private var plansAttempt = 0
-  @State private var kinds: [String]?
+  @State private var kinds = DateKinds.loading
 
   private var dayLabel: String? {
     selectedDate?.formatted(.dateTime.weekday(.wide).month(.wide).day().locale(locale))
@@ -45,8 +45,8 @@ struct CityDateView: View {
         catch { if !Task.isCancelled { dayPlans = nil; plansFailed = true } }
       }
       .task(id: city) {
-        guard listID == nil else { return }
-        do { for try await kinds in backend.dateKinds(city: city) { self.kinds = kinds } } catch {}
+        guard listID == nil else { kinds = .all; return }
+        await DateKinds.watch(backend.dateKinds(city: city)) { kinds = $0 }
       }
       .socialOperation(gate, failure: copy("datePlan.failed"), close: copy("common.close"))
     .sheet(isPresented: $picking) {
@@ -118,7 +118,8 @@ struct CityDateView: View {
           if let dayLabel { Text(dayLabel).font(.subheadline).foregroundStyle(palette.muted) }
         }
         .padding(.bottom, 6)
-        if kinds?.isEmpty == true {
+        if kinds == .loading { ProgressView().frame(maxWidth: .infinity, minHeight: 44) }
+        if kinds == .only([]) {
           ContentUnavailableView(copy("datePlan.noAnchorTitle"), systemImage: "mappin.slash",
             description: Text(copy("datePlan.noAnchorClassic", ["city": city])))
         }
@@ -126,7 +127,7 @@ struct CityDateView: View {
           ("classic", copy("datePlan.classic"), copy("datePlan.classicHint"), "fork.knife"),
           ("lowkey", copy("datePlan.lowkey"), copy("datePlan.lowkeyHint"), "cup.and.saucer.fill"),
           ("surprise", copy("datePlan.surprise"), copy("datePlan.surpriseHint"), "sparkles"),
-        ].filter { offered($0.0) }, id: \.0) { kind, title, hint, symbol in
+        ].filter { kinds.offers($0.0) }, id: \.0) { kind, title, hint, symbol in
           HomeActionCard(title: title, detail: hint, symbol: symbol, palette: palette) { Task { await generate(kind) } }
         }
         Button { picking = true } label: {
@@ -138,11 +139,6 @@ struct CityDateView: View {
       }
       .padding(20)
     }
-  }
-
-  private func offered(_ kind: String) -> Bool {
-    guard let kinds else { return true }
-    return kind == "surprise" ? kinds.count > 1 : kinds.contains(kind)
   }
 
   private func stop(_ date: CityDate, _ current: Evening, first: Bool) -> some View {
