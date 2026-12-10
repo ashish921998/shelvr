@@ -15,6 +15,20 @@ import Testing
   #expect(pins.map(\.appleID) == ["a", "b", nil])
 }
 
+@Test func cityPinsKeepTheFirstSavesCategoryAndAppleID() throws {
+  let data = Data("""
+    [{"_id":"guide","_creationTime":0,"status":"ready","placePins":[
+      {"name":"Jo's Coffee","lat":30.2511,"lng":-97.7493,"appleId":"jo","category":"Cafe"}]},
+     {"_id":"itinerary","_creationTime":0,"status":"ready","placePins":[
+      {"name":"Jo's Coffee","lat":30.2511,"lng":-97.7493,"appleId":"jo","category":"Store"},
+      {"name":"Mini Art Austin","lat":30.2441,"lng":-97.7587}]}]
+    """.utf8)
+  let pins = CityPlace.pins(in: try JSONDecoder().decode([LibrarySave].self, from: data))
+  #expect(pins.map(\.itemID) == ["guide", "itinerary"])
+  #expect(pins.map(\.category) == ["Cafe", nil])
+  #expect(pins.map(\.mapPlace.appleId) == ["jo", nil])
+}
+
 @Test func aPlaceSheetListsOnlySavesOfThatBranch() throws {
   let data = Data("""
     [{"_id":"same","_creationTime":0,"status":"ready","placePins":[{"name":"Starbucks","lat":41.39,"lng":2.17,"appleId":"a"}]},

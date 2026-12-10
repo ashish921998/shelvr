@@ -8,6 +8,7 @@ public struct CityPlace: Decodable, Identifiable, Hashable, Sendable {
   public let lat: Double
   public let lng: Double
   public var appleID: String?
+  public var category: String?
   public var id: Self { self }
 
   static func key(_ name: String) -> String {
@@ -52,7 +53,8 @@ public struct CityPlace: Decodable, Identifiable, Hashable, Sendable {
         }
         if let id = place.appleId { byApple[id] = kept.count }
         byName[key, default: []].append(kept.count)
-        kept.append(Self(itemID: save.id, name: place.name, lat: lat, lng: lng, appleID: place.appleId))
+        kept.append(Self(itemID: save.id, name: place.name, lat: lat, lng: lng, appleID: place.appleId,
+          category: place.category))
       }
     }
     return kept
@@ -79,11 +81,13 @@ extension Backend {
 }
 
 extension CityPlace {
+  public var mapPlace: MapPlace {
+    MapPlace(source: .saved(itemID: itemID), name: name, lat: lat, lng: lng,
+      appleId: appleID, city: nil, category: category, cuisine: nil, kinds: [])
+  }
+
   public static func visited(_ visits: [MapVisit], among pins: [Self]) -> Set<Self> {
-    let mapped = pins.map { pin in
-      MapPlace(source: .saved(itemID: pin.itemID), name: pin.name, lat: pin.lat, lng: pin.lng,
-        appleId: pin.appleID, city: nil, category: nil, cuisine: nil, kinds: [])
-    }
+    let mapped = pins.map(\.mapPlace)
     let ids = MapVisit.visitedIDs(visits, among: mapped)
     return Set(zip(pins, mapped).compactMap { pin, place in ids.contains(place.id) ? pin : nil })
   }
