@@ -3,7 +3,7 @@ import ShelvrKit
 import SwiftUI
 
 struct TripPlaceStep: View {
-  let choose: (String, CLLocationCoordinate2D?) -> Void
+  let choose: (String, String?) -> Void
   let chooseCountries: () -> Void
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
@@ -17,7 +17,7 @@ struct TripPlaceStep: View {
     if !trimmed.isEmpty {
       ForEach(savedMatches) { city in savedRow(city) }
       ForEach(matches.filter { match in !savedMatches.contains { $0.city.localizedCaseInsensitiveCompare(match.locality) == .orderedSame } }, id: \.label) { match in
-        Button { choose(match.locality, match.location.map { .init(latitude: $0.lat, longitude: $0.lng) }) } label: {
+        Button { choose(match.locality, match.label) } label: {
           TripRow(title: match.locality, subtitle: match.label, symbol: "mappin.circle.fill", palette: palette)
         }.buttonStyle(HomeChromePressStyle())
       }
@@ -212,6 +212,7 @@ struct TripStayStep: View {
   let pins: Bool
   @Binding var stay: TripSearchPlace?
   @Binding var message: String
+  let chooseCountry: () -> Void
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
   @Environment(\.palette) private var palette
@@ -230,7 +231,10 @@ struct TripStayStep: View {
         .font(.subheadline.weight(.semibold)).foregroundStyle(palette.primaryText)
         .frame(maxWidth: .infinity).padding(.vertical, 6)
     } else {
-      if !countries.isEmpty {
+      if countries.isEmpty {
+        TripChoiceCard(title: copy("tripSetup.searchHotel"), detail: copy("tripSetup.stayCountry", ["city": city]), symbol: "bed.double",
+          selected: false, palette: palette, select: chooseCountry)
+      } else {
         TripSearchField(prompt: copy("tripSetup.searchHotel"), text: $query, palette: palette)
         ForEach(Array(hotels.enumerated()), id: \.offset) { _, place in
           Button { stay = place; query = "" } label: {
@@ -238,17 +242,15 @@ struct TripStayStep: View {
           }.buttonStyle(HomeChromePressStyle())
         }
       }
-      if query.isEmpty {
+      if query.isEmpty, pins {
         if let savedCenter {
           TripChoiceCard(title: copy("tripSetup.stayNearSaves"), detail: copy("tripSetup.stayNearSavesDetail"), symbol: "mappin.and.ellipse",
             selected: false, palette: palette) {
             stay = .init(name: city, lat: savedCenter.latitude, lng: savedCenter.longitude, category: Self.savesCentre)
           }
         }
-        if pins {
-          TripChoiceCard(title: copy("tripSetup.dropPin"), detail: copy("tripSetup.dropPinDetail"), symbol: "map",
-            selected: false, palette: palette) { pickingPin = true }
-        }
+        TripChoiceCard(title: copy("tripSetup.dropPin"), detail: copy("tripSetup.dropPinDetail"), symbol: "map",
+          selected: false, palette: palette) { pickingPin = true }
       }
     }
     Color.clear.frame(height: 0)

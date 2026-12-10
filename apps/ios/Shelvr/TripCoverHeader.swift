@@ -30,7 +30,7 @@ struct TripCoverHeader: View {
         Spacer()
         if busy { ProgressView() }
         else if cover != nil {
-          Button(copy("tripSetup.removeCover"), role: .destructive) { save(nil) }.buttonStyle(.borderless)
+          Button(copy("tripSetup.removeCover"), role: .destructive) { Task { await save(nil) } }.buttonStyle(.borderless)
         }
       }
       .font(.subheadline.weight(.semibold))
@@ -38,26 +38,28 @@ struct TripCoverHeader: View {
     }
     .disabled(busy)
     .task(id: cover) { image = cover.flatMap(TripCoverImage.image) }
-    .task(id: picked) {
-      guard let picked else { return }
-      self.picked = nil
-      do {
-        guard let data = try await picked.loadTransferable(type: Data.self), let jpeg = TripCoverImage.jpeg(data) else { throw CocoaError(.fileReadCorruptFile) }
-        save(jpeg.base64EncodedString())
-      } catch { if !Task.isCancelled { failed = true } }
+    .onChange(of: picked) { _, item in
+      guard let item else { return }
+      busy = true
+      failed = false
+      Task {
+        defer { picked = nil }
+        do {
+          guard let data = try await item.loadTransferable(type: Data.self), let jpeg = TripCoverImage.jpeg(data) else { throw CocoaError(.fileReadCorruptFile) }
+          await save(jpeg.base64EncodedString())
+        } catch {
+          busy = false
+          failed = true
+        }
+      }
     }
   }
 
-  private func save(_ value: String?) {
+  private func save(_ value: String?) async {
     busy = true
     failed = false
-    Task {
-      defer { busy = false }
-      do {
-        try await backend.setTripCover(id, cover: value)
-        Analytics.capture("trip_plan_cover_set", ["cleared": value == nil])
-      } catch { failed = true }
-    }
+    defer { busy = false }
+    do { try await backend.setTripCover(id, cover: value) } catch { failed = true }
   }
 }
 

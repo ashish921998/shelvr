@@ -114,4 +114,17 @@ public struct TripSetup: Sendable, Equatable {
       entry.names.contains { $0.compare(name, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }
     }?.country
   }
+
+  public static func country(inLabel label: String, locale: String) -> String? {
+    guard let last = label.split(separator: ",").last, label.contains(",") else { return nil }
+    let name = last.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !name.isEmpty else { return nil }
+    let locales = [Locale(identifier: locale), Locale(identifier: "en")]
+    return BlankTrip.countryCodes.first { code in
+      locales.contains { place in
+        place.localizedString(forRegionCode: code)?
+          .compare(name, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
+      }
+    }
+  }
 }

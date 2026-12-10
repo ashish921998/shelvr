@@ -1473,6 +1473,7 @@
   "tripSetup.changeCover": "カバー写真を変更",
   "tripSetup.removeCover": "カバー写真を削除",
   "tripSetup.changeStay": "別の宿を選ぶ",
+  "tripSetup.stayCountry": "まず%{city}がある国を選んでください",
   "tripDay.overview": "概要",
   "tripDay.progress": "%{total}件中%{current}件目",
   "tripDay.selectedStops": "追加するスポット",

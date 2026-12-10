@@ -117,3 +117,12 @@ import Testing
   #expect(TripSetup.knownCountry("Montréal") == "CA")
   #expect(TripSetup.knownCountry("Atlantis") == nil)
 }
+
+@Test func aSearchLabelNamesTheCountryOfItsCity() {
+  #expect(TripSetup.country(inLabel: "Porto, Portugal", locale: "en") == "PT")
+  #expect(TripSetup.country(inLabel: "Austin, TX, United States", locale: "fr") == "US")
+  #expect(TripSetup.country(inLabel: "Lyon, France", locale: "de") == "FR")
+  #expect(TripSetup.country(inLabel: "München, Deutschland", locale: "de") == "DE")
+  #expect(TripSetup.country(inLabel: "Portugal", locale: "en") == nil)
+  #expect(TripSetup.country(inLabel: "Atlantis, Lost", locale: "en") == nil)
+}

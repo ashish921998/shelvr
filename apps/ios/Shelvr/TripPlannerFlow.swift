@@ -1,4 +1,3 @@
-import CoreLocation
 import MapKit
 import ShelvrKit
 import SwiftUI
@@ -18,7 +17,7 @@ struct TripPlannerFlow: View {
   @State private var gate = SocialOperation(placement: "plan_trip")
   @State private var request: Task<Void, Never>?
   @State private var visible = false
-  @State private var opened = false
+  @State private var savedCity = false
 
   init(city: String, listID: String?, open: @escaping (AppLink) -> Void) {
     _setup = State(initialValue: TripSetup(city: city, listID: listID, countries: TripSetup.knownCountry(city).map { [$0] } ?? []))
@@ -61,9 +60,10 @@ struct TripPlannerFlow: View {
     .sheet(isPresented: $choosingCountries) {
       TripCountryPicker(title: copy("tripSetup.countries"), selected: setup.countries, limit: 12) { codes in
         choosingCountries = false
+        guard !codes.isEmpty else { return }
         setup.chooseCountries(codes, keepingCity: false)
         stay = nil
-        if !codes.isEmpty { setup.advance() }
+        setup.advance()
       }.paletteSheet()
     }
     .sheet(isPresented: $askingCountry) {
@@ -71,7 +71,6 @@ struct TripPlannerFlow: View {
         askingCountry = false
         guard !codes.isEmpty else { return }
         setup.chooseCountries(codes, keepingCity: true)
-        if setup.step == .place { setup.advance() }
       }.paletteSheet()
     }
     .onAppear { visible = true }
@@ -80,14 +79,10 @@ struct TripPlannerFlow: View {
       request?.cancel()
       gate.dismissed()
     }
-    .task {
-      if !opened {
-        opened = true
-        Analytics.capture("trip_setup_opened", ["has_city": setup.fixedPlace, "shared": setup.listID != nil])
-      }
-      if setup.fixedPlace, setup.countries.isEmpty, let code = await TripCountryLookup.code(city: setup.city, at: nil) {
-        setup.chooseCountries([code], keepingCity: true)
-      }
+    .task(id: setup.city) {
+      savedCity = false
+      guard !setup.city.isEmpty else { return }
+      do { for try await saves in backend.citySaves(setup.city) { savedCity = !saves.isEmpty; return } } catch {}
     }
   }
 
@@ -109,7 +104,9 @@ struct TripPlannerFlow: View {
     case .how:
       TripHowStep(setup: $setup)
     case .stay:
-      TripStayStep(city: setup.city, countries: setup.countries, pins: setup.start == .blank, stay: $stay, message: $message)
+      TripStayStep(city: setup.city, countries: setup.countries, pins: setup.start == .blank, stay: $stay, message: $message) {
+        askingCountry = true
+      }
     }
   }
 
@@ -183,18 +180,12 @@ struct TripPlannerFlow: View {
     if !setup.goBack() { dismiss() }
   }
 
-  private func chooseCity(_ name: String, _ point: CLLocationCoordinate2D?) {
-    setup.chooseCity(name, country: TripSetup.knownCountry(name))
+  private func chooseCity(_ name: String, _ label: String?) {
+    let country = TripSetup.knownCountry(name) ?? label.flatMap { TripSetup.country(inLabel: $0, locale: copy.locale) }
+    setup.chooseCity(name, country: country)
     stay = nil
     message = ""
-    guard setup.countries.isEmpty else { setup.advance(); return }
-    Task {
-      if let code = await TripCountryLookup.code(city: name, at: point) {
-        guard setup.city == name else { return }
-        setup.chooseCountries([code], keepingCity: true)
-        if setup.step == .place { setup.advance() }
-      } else if setup.city == name { askingCountry = true }
-    }
+    setup.advance()
   }
 
   private func proceed() {
@@ -216,9 +207,9 @@ struct TripPlannerFlow: View {
     guard let days = setup.dayCount else { return }
     busy = true
     defer { busy = false }
-    let stayName = stay.map { $0.category == TripStayStep.savesCentre ? "" : $0.name } ?? ""
+    let stayName = stay?.name ?? ""
     Analytics.capture("trip_plan_started", ["days": days, "pace": setup.pace, "interest_count": setup.interests.count,
-      "dated": setup.startDate != nil, "has_stay": !stayName.isEmpty, "from": "steps"])
+      "dated": setup.startDate != nil, "has_stay": !stayName.isEmpty, "saved_city": savedCity])
     do {
       let result = try await backend.planTrip(city: setup.city, days: days, pace: setup.pace, interests: setup.orderedInterests,
         start: setup.startDate.map(BlankTrip.dateKey), stay: stayName, locale: copy.locale, listID: setup.listID)
@@ -244,7 +235,7 @@ struct TripPlannerFlow: View {
       do {
         let id = try await backend.createBlankTrip(name: name, countries: setup.countries, city: setup.city, days: days,
           start: setup.startDate, stay: stay, cover: nil)
-        Analytics.capture("trip_blank_created", ["days": days, "dated": setup.startDate != nil, "has_stay": stay != nil, "from": "steps"])
+        Analytics.capture("trip_blank_created", ["days": days, "dated": setup.startDate != nil, "has_stay": stay != nil])
         if !Task.isCancelled, let link = AppLink("/trip-plan/" + id) { open(link) }
       } catch {
         guard !Task.isCancelled else { return }
@@ -270,22 +261,6 @@ private struct TripStepDots: View {
         Capsule().fill(index <= current ? palette.ink : palette.border).frame(width: 22, height: 4)
       }
     }
-  }
-}
-
-@MainActor enum TripCountryLookup {
-  static func code(city: String, at point: CLLocationCoordinate2D?) async -> String? {
-    if let known = TripSetup.knownCountry(city) { return known }
-    let name = city.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard point != nil || !name.isEmpty else { return nil }
-    let geocoder = CLGeocoder()
-    let places = if let point {
-      try? await geocoder.reverseGeocodeLocation(CLLocation(latitude: point.latitude, longitude: point.longitude))
-    } else {
-      try? await geocoder.geocodeAddressString(name)
-    }
-    let code = places?.first?.isoCountryCode?.uppercased()
-    return code.flatMap { BlankTrip.countryCodes.contains($0) ? $0 : nil }
   }
 }
 

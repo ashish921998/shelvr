@@ -1332,6 +1332,7 @@ type MessageParams = {
   "tripSetup.changeCover": undefined;
   "tripSetup.removeCover": undefined;
   "tripSetup.changeStay": undefined;
+  "tripSetup.stayCountry": { city: string };
   "tripDay.overview": undefined;
   "tripDay.progress": { current: string; total: number };
   "tripDay.selectedStops": undefined;

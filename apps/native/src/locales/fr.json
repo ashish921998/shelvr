@@ -1619,6 +1619,7 @@
   "tripSetup.changeCover": "Changer la photo de couverture",
   "tripSetup.removeCover": "Retirer la photo de couverture",
   "tripSetup.changeStay": "Choisir un autre logement",
+  "tripSetup.stayCountry": "Choisissez d'abord le pays de %{city}",
   "tripDay.overview": "Vue d’ensemble",
   "tripDay.progress": "%{current} sur %{total}",
   "tripDay.selectedStops": "Étapes à ajouter",

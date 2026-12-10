@@ -1546,6 +1546,7 @@
   "tripSetup.changeCover": "Change cover photo",
   "tripSetup.removeCover": "Remove cover photo",
   "tripSetup.changeStay": "Choose a different stay",
+  "tripSetup.stayCountry": "First choose which country %{city} is in",
   "tripDay.overview": "Overview",
   "tripDay.progress": "%{current} of %{total}",
   "tripDay.selectedStops": "Stops to add",
