@@ -52,10 +52,14 @@ extension CityTrip {
   }
 
   public func pins(for focus: TripFocus) -> [TripPin] {
-    let shown = focus.day.map { [$0] } ?? Array(1..<(days.count + 1))
+    let shown = focus.day.map { [$0] } ?? Array(1..<(days.count + 1)) + [0]
     return shown.flatMap { day in
       stops(on: day).enumerated().map { TripPin(stop: $0.element, day: day, number: $0.offset + 1) }
     }
+  }
+
+  public func frameKey(for focus: TripFocus) -> Set<String> {
+    Set(pins(for: valid(focus)).map(\.id))
   }
 
   public func framed(for focus: TripFocus) -> [TripPoint] {

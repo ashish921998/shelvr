@@ -49,6 +49,9 @@ struct CityTripView: View {
             }
             .safeAreaPadding(.bottom, heights[min(detent, .half)])
             .accessibilityHidden(detent == .full)
+            .onChange(of: trip.frameKey(for: focus)) {
+              withAnimation(.snappy) { camera = TripCamera.framing(trip.framed(for: trip.valid(focus))) }
+            }
             .ignoresSafeArea(edges: .bottom)
             TripSheet(detent: $detent, heights: heights) { dayChips(trip) } content: { sheetList(trip) }
           }
@@ -172,6 +175,7 @@ struct CityTripView: View {
           notices
           if let day = shown.day {
             stops(trip, day: day)
+            details(trip)
           } else {
             ForEach(1..<(trip.days.count + 1), id: \.self) { day in daySection(trip, day: day) }
             daySection(trip, day: 0)
@@ -296,6 +300,7 @@ struct CityTripView: View {
     return HStack(alignment: .top, spacing: 4) {
       Button {
         selected = stop.id
+        if detent == .full { detent = .half }
         withAnimation(.snappy) { camera = TripCamera.stop(stop) }
       } label: { row(stop, number: index + 1, day: day, chosen: chosen) }
       .buttonStyle(.plain)

@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import ShelvrKit
 
-private func trip(stay: String = #""stay":{"name":"Hotel","lat":38.71,"lng":-9.14},"#) throws -> CityTrip {
+private func sample(stay: String = #""stay":{"name":"Hotel","lat":38.71,"lng":-9.14},"#) throws -> CityTrip {
   try JSONDecoder().decode(CityTrip.self, from: Data("""
     {"city":"Lisbon",\(stay)"days":[
       [{"_id":"a","name":"A","lat":38.70,"lng":-9.13},{"_id":"b","name":"B","lat":38.72,"lng":-9.15}],
@@ -14,37 +14,51 @@ private func trip(stay: String = #""stay":{"name":"Hotel","lat":38.71,"lng":-9.1
 }
 
 @Test func pinsAreNumberedWithinTheirDay() throws {
-  let trip = try trip()
+  let trip = try sample()
   #expect(trip.pins(for: .day(1)).map { "\($0.id)\($0.day)\($0.number)" } == ["a11", "b12"])
-  #expect(trip.pins(for: .all).map { "\($0.id)\($0.number)" } == ["a1", "b2", "far1", "porto1"])
+  #expect(trip.pins(for: .all).map { "\($0.id)\($0.day)\($0.number)" } == ["a11", "b12", "far31", "porto41", "u01"])
   #expect(trip.pins(for: .unplanned).map { "\($0.id)\($0.day)" } == ["u0"])
   #expect(trip.pins(for: .day(9)).isEmpty)
 }
 
 @Test func theHotelIsFramedOnlyNearTheDay() throws {
-  let trip = try trip()
+  let trip = try sample()
   let hotel = TripPoint(lat: 38.71, lng: -9.14)
   #expect(trip.stayPoint == hotel)
   #expect(trip.framed(for: .day(1)).last == hotel)
   #expect(trip.framed(for: .day(3)) == [TripPoint(lat: 38.80, lng: -9.38)])
   #expect(trip.framed(for: .day(4)) == [TripPoint(lat: 41.15, lng: -8.61)])
   #expect(trip.framed(for: .day(2)) == [hotel])
-  #expect(trip.framed(for: .all).count == 5)
+  #expect(trip.framed(for: .all).count == 6)
 }
 
 @Test func anEmptyDayWithoutAHotelFramesTheWholeTrip() throws {
-  let trip = try trip(stay: #""stay":{"name":"Hotel"},"#)
+  let trip = try sample(stay: #""stay":{"name":"Hotel"},"#)
   #expect(trip.stayPoint == nil)
-  #expect(trip.framed(for: .day(2)).count == 4)
+  #expect(trip.framed(for: .day(2)).count == 5)
   #expect(trip.framed(for: .day(1)).count == 2)
 }
 
 @Test func aFocusThatNoLongerExistsFallsBack() throws {
-  let trip = try trip()
+  let trip = try sample()
   #expect(trip.valid(.day(2)) == .day(2))
   #expect(trip.valid(.day(7)) == .day(4))
   #expect(trip.valid(.unplanned) == .unplanned)
   let empty = try JSONDecoder().decode(CityTrip.self, from: Data(#"{"city":"Lisbon","days":[],"unplanned":[]}"#.utf8))
   #expect(empty.valid(.day(1)) == .all)
   #expect(empty.valid(.unplanned) == .all)
+}
+
+@Test func theFrameKeyChangesOnlyWhenTheFocusedStopsChange() throws {
+  let before = try sample()
+  let reordered = try JSONDecoder().decode(CityTrip.self, from: Data("""
+    {"city":"Lisbon","days":[
+      [{"_id":"b","name":"B","lat":38.72,"lng":-9.15},{"_id":"a","name":"A","lat":38.70,"lng":-9.13}],
+      [],[],[]
+    ],"unplanned":[]}
+    """.utf8))
+  #expect(before.frameKey(for: .day(1)) == reordered.frameKey(for: .day(1)))
+  #expect(before.frameKey(for: .all) != reordered.frameKey(for: .all))
+  #expect(before.frameKey(for: .unplanned) == ["u"])
+  #expect(reordered.frameKey(for: .unplanned) == ["a", "b"])
 }
