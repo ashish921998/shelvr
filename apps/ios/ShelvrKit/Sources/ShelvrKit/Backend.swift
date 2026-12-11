@@ -18,7 +18,10 @@ public final class Backend {
   public private(set) var status = Status.starting {
     didSet {
       if status != oldValue { sessionGeneration = UUID() }
-      if status == .signedOut { cache.keep(only: nil) }
+      if status == .signedOut {
+        cache.keep(only: nil)
+        URLCache.shared.removeAllCachedResponses()
+      }
     }
   }
   public private(set) var socketConnected = false
@@ -289,8 +292,20 @@ public final class Backend {
 
   public func queryPublisher<T: Decodable>(_ name: String, with args: [String: ConvexEncodable?] = [:], as type: T.Type,
     live: Bool = false) -> AnyPublisher<T, any Error> {
-    guard !live, QueryCache.browsing.contains(name), let account = userID, let key = QueryCache.key(name, args: args) else {
+    guard !live else { return client.resubscribing(to: name, with: args, yielding: type) }
+    return fetchedPublisher(name, with: args, as: type).map(\.value).eraseToAnyPublisher()
+  }
+
+  public func fetchedQuery<T: Decodable>(_ name: String, with args: [String: ConvexEncodable?] = [:], as type: T.Type)
+    -> some AsyncSequence<Fetched<T>, any Error> {
+    fetchedPublisher(name, with: args, as: type).values
+  }
+
+  private func fetchedPublisher<T: Decodable>(_ name: String, with args: [String: ConvexEncodable?], as type: T.Type)
+    -> AnyPublisher<Fetched<T>, any Error> {
+    guard QueryCache.browsing.contains(name), let account = userID, let key = QueryCache.key(name, args: args) else {
       return client.resubscribing(to: name, with: args, yielding: type)
+        .map { Fetched(value: $0, cached: false) }.eraseToAnyPublisher()
     }
     let cache = cache
     let cached = Deferred {

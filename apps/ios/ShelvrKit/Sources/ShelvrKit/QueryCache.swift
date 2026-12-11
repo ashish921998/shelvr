@@ -112,18 +112,23 @@ enum JSONValue: Codable, Sendable {
   }
 }
 
+public struct Fetched<Value> {
+  public let value: Value
+  public let cached: Bool
+}
+
 private enum CacheFirstSource<T> {
   case cache(T?)
   case live(T)
 }
 
-func cacheFirst<T>(cached: AnyPublisher<T?, Never>, live: AnyPublisher<T, any Error>) -> AnyPublisher<T, any Error> {
+func cacheFirst<T>(cached: AnyPublisher<T?, Never>, live: AnyPublisher<T, any Error>) -> AnyPublisher<Fetched<T>, any Error> {
   cached.map(CacheFirstSource.cache).setFailureType(to: (any Error).self)
     .merge(with: live.map(CacheFirstSource.live))
-    .scan((live: false, value: T?.none)) { state, next in
+    .scan((live: false, value: Fetched<T>?.none)) { state, next in
       switch next {
-      case let .live(value): (true, value)
-      case let .cache(value): (state.live, state.live ? nil : value)
+      case let .live(value): (true, Fetched(value: value, cached: false))
+      case let .cache(value): (state.live, state.live ? nil : value.map { Fetched(value: $0, cached: true) })
       }
     }
     .compactMap(\.value)

@@ -223,7 +223,7 @@ struct SharedListView: View {
     .task(id: id) {
       guard joined else { return }
       do {
-        for try await name in backend.query("users:getMyFirstName", as: String?.self) {
+        for try await name in backend.query("users:getMyFirstName", as: String?.self, live: true) {
           try Task.checkCancellation()
           if name == nil { askingName = prompts.claim(for: backend.sessionGeneration) }
           break

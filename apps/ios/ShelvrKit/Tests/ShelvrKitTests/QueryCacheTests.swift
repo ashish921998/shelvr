@@ -71,11 +71,13 @@ struct QueryCacheTests {
     let live = PassthroughSubject<Int, any Error>()
     let cached = Just<Int?>(1).eraseToAnyPublisher()
     var received: [Int] = []
+    var sources: [Bool] = []
     let done = cacheFirst(cached: cached, live: live.eraseToAnyPublisher())
-      .sink(receiveCompletion: { _ in }, receiveValue: { received.append($0) })
+      .sink(receiveCompletion: { _ in }, receiveValue: { received.append($0.value); sources.append($0.cached) })
     live.send(2)
     live.send(3)
     #expect(received == [1, 2, 3])
+    #expect(sources == [true, false, false])
     done.cancel()
   }
 
@@ -84,7 +86,7 @@ struct QueryCacheTests {
     let cached = PassthroughSubject<Int?, Never>()
     var received: [Int] = []
     let done = cacheFirst(cached: cached.eraseToAnyPublisher(), live: live.eraseToAnyPublisher())
-      .sink(receiveCompletion: { _ in }, receiveValue: { received.append($0) })
+      .sink(receiveCompletion: { _ in }, receiveValue: { received.append($0.value) })
     live.send(2)
     cached.send(1)
     live.send(3)
@@ -96,7 +98,7 @@ struct QueryCacheTests {
     let live = PassthroughSubject<Int, any Error>()
     var received: [Int] = []
     let done = cacheFirst(cached: Just<Int?>(nil).eraseToAnyPublisher(), live: live.eraseToAnyPublisher())
-      .sink(receiveCompletion: { _ in }, receiveValue: { received.append($0) })
+      .sink(receiveCompletion: { _ in }, receiveValue: { received.append($0.value) })
     #expect(received.isEmpty)
     live.send(2)
     #expect(received == [2])
