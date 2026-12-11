@@ -800,6 +800,12 @@ type MessageParams = {
   "aha.reelTeaser": { city: string };
   "aha.fromReel": { handle: string };
   "aha.reelBy": { handle: string };
+  "starterReels.title": undefined;
+  "starterReels.body": undefined;
+  "starterReels.save": undefined;
+  "starterReels.openReel": undefined;
+  "starterReels.mapTitle": { city: string };
+  "starterReels.mapBody": undefined;
   "welcomeLetter.title": undefined;
   "welcomeLetter.body": undefined;
   "welcomeLetter.signature": undefined;
