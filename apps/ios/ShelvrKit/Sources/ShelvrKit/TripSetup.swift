@@ -67,7 +67,7 @@ public struct TripSetup: Sendable, Equatable {
   }
 
   public mutating func startBlankWithoutSaves() {
-    if canStartBlank, step != .how { start = .blank }
+    if canStartBlank, [.place, .when].contains(step) { start = .blank }
   }
 
   public mutating func chooseCountries(_ codes: [String], keepingCity: Bool) {
