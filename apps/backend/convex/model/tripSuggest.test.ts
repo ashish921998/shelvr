@@ -1354,6 +1354,21 @@ describe("day rhythm", () => {
     });
   });
 
+  it("labels the first of two opening bakeries as the morning stop", () => {
+    const poilane = paris("Poilâne", 48.8645, 2.3476, "Bakery", "save");
+    const plan = layoutTripPlan(
+      [louvre, { ...stohrer, source: "save" }, poilane, comptoir],
+      { days: 1, pace: "easy", stay, interests: ["culture", "food"] },
+    );
+    const day = plan.days[0];
+    expect(day.slice(0, 2).map((stop) => stop.category)).toEqual([
+      "Bakery",
+      "Bakery",
+    ]);
+    expect(day.map((stop) => stop.slot)[0]).toBe("morning");
+    expect(day.filter((stop) => stop.slot === "morning")).toHaveLength(1);
+  });
+
   it("puts two things to do before lunch on a packed day even when a straight line is shorter", () => {
     const along = (name: string, lng: number, category: string) =>
       paris(name, 48.86, 2.3 + lng / 200, category);

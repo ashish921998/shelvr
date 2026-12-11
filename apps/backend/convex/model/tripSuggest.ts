@@ -834,19 +834,16 @@ function rhythmSlots(
   let i = route.length;
   let j = steps.length;
   while (i > 0 && j > 0) {
-    if (
-      steps[j - 1].kind === kinds[i - 1] &&
-      rows[i][j] === rows[i - 1][j - 1]
-    ) {
+    const match =
+      steps[j - 1].kind === kinds[i - 1] && rows[i][j] === rows[i - 1][j - 1];
+    const extra =
+      rows[i][j] === rows[i - 1][j] + extraCost(kinds[i - 1], j, steps);
+    if (match && !(extra && kinds[i - 1] === "breakfast")) {
       const slot = steps[j - 1].slot;
       if (slot !== undefined) slots.set(i - 1, slot);
       i--;
       j--;
-    } else if (
-      rows[i][j] ===
-      rows[i - 1][j] + extraCost(kinds[i - 1], j, steps)
-    )
-      i--;
+    } else if (extra) i--;
     else j--;
   }
   return route.map((stop, at) => {
