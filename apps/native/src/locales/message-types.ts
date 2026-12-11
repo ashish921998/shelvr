@@ -777,6 +777,7 @@ type MessageParams = {
   "onboardingQ.cityBody": undefined;
   "onboardingNotify.title": undefined;
   "onboardingNotify.sub": undefined;
+  "onboardingNotify.subDate": undefined;
   "onboardingNotify.allow": undefined;
   "onboardingNotify.now": undefined;
   "aha.shareTitle": undefined;

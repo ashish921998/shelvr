@@ -851,6 +851,7 @@
   "onboardingQ.cityBody": "Wir üben mit einem echten Reel über ihre Geheimtipps.",
   "onboardingNotify.title": "Verpasse keine gespeicherten Orte.",
   "onboardingNotify.sub": "Shelvr erinnert dich vor einer Reise daran und solange du noch hingehen kannst.",
+  "onboardingNotify.subDate": "Shelvr erinnert dich daran, solange du noch hingehen kannst, genau wenn du einen Abend planst.",
   "onboardingNotify.allow": "Erinnerungen aktivieren",
   "onboardingNotify.now": "jetzt",
   "aha.shareTitle": "Speichere dieses Reel zur Probe.",

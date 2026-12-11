@@ -854,6 +854,7 @@
     <string name="onboardingQ_cityBody" formatted="false">Wir üben mit einem echten Reel über ihre Geheimtipps.</string>
     <string name="onboardingNotify_title" formatted="false">Verpasse keine gespeicherten Orte.</string>
     <string name="onboardingNotify_sub" formatted="false">Shelvr erinnert dich vor einer Reise daran und solange du noch hingehen kannst.</string>
+    <string name="onboardingNotify_subDate" formatted="false">Shelvr erinnert dich daran, solange du noch hingehen kannst, genau wenn du einen Abend planst.</string>
     <string name="onboardingNotify_allow" formatted="false">Erinnerungen aktivieren</string>
     <string name="onboardingNotify_now" formatted="false">jetzt</string>
     <string name="aha_shareTitle" formatted="false">Speichere dieses Reel zur Probe.</string>

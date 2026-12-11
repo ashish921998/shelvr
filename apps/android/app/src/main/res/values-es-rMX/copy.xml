@@ -879,6 +879,7 @@
     <string name="onboardingQ_cityBody" formatted="false">Practicaremos con un reel real sobre sus joyas escondidas.</string>
     <string name="onboardingNotify_title" formatted="false">No te pierdas los lugares que guardaste.</string>
     <string name="onboardingNotify_sub" formatted="false">Shelvr te los recuerda antes de un viaje y cuando todavía puedes ir.</string>
+    <string name="onboardingNotify_subDate" formatted="false">Shelvr te los recuerda mientras todavía puedes ir, justo cuando planeas una salida.</string>
     <string name="onboardingNotify_allow" formatted="false">Activar recordatorios</string>
     <string name="onboardingNotify_now" formatted="false">ahora</string>
     <string name="aha_shareTitle" formatted="false">Prueba a guardar este reel.</string>

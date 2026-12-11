@@ -879,6 +879,7 @@
     <string name="onboardingQ_cityBody" formatted="false">Vamos praticar com um reel real sobre as joias escondidas de lá.</string>
     <string name="onboardingNotify_title" formatted="false">Não perca os lugares que você salvou.</string>
     <string name="onboardingNotify_sub" formatted="false">O Shelvr lembra você antes de uma viagem e enquanto ainda dá para ir.</string>
+    <string name="onboardingNotify_subDate" formatted="false">O Shelvr lembra você enquanto ainda dá para ir, bem na hora de planejar um programa.</string>
     <string name="onboardingNotify_allow" formatted="false">Ativar lembretes</string>
     <string name="onboardingNotify_now" formatted="false">agora</string>
     <string name="aha_shareTitle" formatted="false">Experimente salvar este reel.</string>

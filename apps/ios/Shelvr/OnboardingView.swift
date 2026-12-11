@@ -363,7 +363,7 @@ struct OnboardingForm: View {
       PageDots(count: carouselPages.count, page: carousel, palette: palette).frame(maxWidth: .infinity)
     case .notifications:
       title("onboardingNotify.title")
-      Text(copy("onboardingNotify.sub")).foregroundStyle(palette.muted)
+      Text(copy(progress.plansTrip ? "onboardingNotify.sub" : "onboardingNotify.subDate")).foregroundStyle(palette.muted)
       if let reel {
         if progress.plansTrip {
           notificationPreview(copy("reminder.tripEveTitle", ["city": copy(reel.cityKey)]),
@@ -536,7 +536,10 @@ struct OnboardingForm: View {
           recordCompletion(skipped: skip); progress.advance(); persist(); busy = false
         } else { await checkAccess(skipped: skip) }
       }
-    } else { recordCompletion(skipped: skip); progress.advance(skipping: skip); persist() }
+    } else {
+      if progress.step == .ahaSpots { carousel = 0 }
+      recordCompletion(skipped: skip); progress.advance(skipping: skip); persist()
+    }
   }
 
   private func checkAccess(skipped: Bool) async {
