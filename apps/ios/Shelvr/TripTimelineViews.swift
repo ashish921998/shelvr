@@ -102,6 +102,7 @@ struct TripLegLabel: View {
 
 struct TripFreeTime: View {
   let until: Int
+  var leg: TripLeg?
 
   @Environment(\.copy) private var copy
   @Environment(\.locale) private var locale
@@ -109,15 +110,20 @@ struct TripFreeTime: View {
 
   var body: some View {
     let label = copy("tripTimeline.freeTime", ["clock": TripTimeText.clock(until, locale: locale)])
-    HStack(spacing: 6) {
-      Image(systemName: "cup.and.saucer").font(.caption)
-      Text(label).font(.caption.weight(.medium))
+    HStack(spacing: 4) {
+      Group { if let leg { TripLegLabel(leg: leg) } }
+        .frame(width: 64, alignment: .trailing)
+      HStack(spacing: 6) {
+        Image(systemName: "cup.and.saucer").font(.caption)
+        Text(label).font(.caption.weight(.medium))
+      }
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel(label)
     }
     .foregroundStyle(palette.muted)
     .frame(maxWidth: .infinity, alignment: .leading)
-    .padding(.leading, 80).padding(.vertical, 4)
-    .accessibilityElement(children: .ignore)
-    .accessibilityLabel(label)
+    .padding(.leading, 12).padding(.vertical, 4)
+    .accessibilityElement(children: .combine)
   }
 }
 

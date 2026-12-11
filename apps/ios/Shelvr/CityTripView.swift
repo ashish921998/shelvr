@@ -270,8 +270,9 @@ struct CityTripView: View {
     }
     ForEach(Array(stops.enumerated()), id: \.element.id) { position, stop in
       let timing = timeline?.stops.indices.contains(position) == true ? timeline?.stops[position] : nil
-      if let timing, timing.wait >= TripTimeline.shownWait { TripFreeTime(until: timing.start) }
-      editableRow(stop, trip: trip, day: day, index: position, timing: timing).id(stop.id)
+      let waits = timing.map { $0.wait >= TripTimeline.shownWait } ?? false
+      if let timing, waits { TripFreeTime(until: timing.start, leg: timing.leg) }
+      editableRow(stop, trip: trip, day: day, index: position, timing: timing, legShown: !waits).id(stop.id)
     }
     add(day: day)
   }
@@ -357,11 +358,11 @@ struct CityTripView: View {
     }
   }
 
-  private func editableRow(_ stop: CityTrip.Stop, trip: CityTrip, day: Int, index: Int, timing: TripTimelineStop? = nil) -> some View {
+  private func editableRow(_ stop: CityTrip.Stop, trip: CityTrip, day: Int, index: Int, timing: TripTimelineStop? = nil, legShown: Bool = true) -> some View {
     let count = trip.stops(on: day).count
     let chosen = selected == stop.id
     return HStack(alignment: .top, spacing: 4) {
-      if let timing { clockColumn(timing) }
+      if let timing { clockColumn(timing, leg: legShown) }
       VStack(alignment: .leading, spacing: 6) {
         Button {
           selected = stop.id
@@ -407,9 +408,9 @@ struct CityTripView: View {
     .background(chosen ? palette.frame : .clear)
   }
 
-  private func clockColumn(_ timing: TripTimelineStop) -> some View {
+  private func clockColumn(_ timing: TripTimelineStop, leg shown: Bool) -> some View {
     VStack(alignment: .trailing, spacing: 6) {
-      if let leg = timing.leg { TripLegLabel(leg: leg) }
+      if shown, let leg = timing.leg { TripLegLabel(leg: leg) }
       Text(TripTimeText.clock(timing.start, locale: locale))
         .font(.caption.weight(.semibold).monospacedDigit())
         .foregroundStyle(timing.late || timing.missed ? palette.primaryText : palette.foreground)
