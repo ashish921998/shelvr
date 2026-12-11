@@ -808,13 +808,17 @@ function seedEmptyDays(
   cityDays: number,
   suggestions: PlannedStop[],
 ): void {
-  for (const day of days.slice(0, cityDays)) {
-    if (day.stops.length > 0 || suggestions.length === 0) continue;
-    const centres = days.flatMap((d) => (d.centre === null ? [] : [d.centre]));
-    const grouped = suggestions.filter((s) =>
-      hasNeighbour(s, suggestions, day.reach),
+  const dayTrips = days.slice(cityDays);
+  const forDayTrip = (stop: PlannedStop) =>
+    dayTrips.some(
+      (d) => d.centre !== null && distanceKm(d.centre, stop) <= d.reach,
     );
-    const pool = grouped.length > 0 ? grouped : suggestions;
+  for (const day of days.slice(0, cityDays)) {
+    const free = suggestions.filter((stop) => !forDayTrip(stop));
+    if (day.stops.length > 0 || free.length === 0) continue;
+    const centres = days.flatMap((d) => (d.centre === null ? [] : [d.centre]));
+    const grouped = free.filter((s) => hasNeighbour(s, free, day.reach));
+    const pool = grouped.length > 0 ? grouped : free;
     let seed = pool[0];
     let farthest = -1;
     if (centres.length > 0) {

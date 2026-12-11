@@ -670,6 +670,39 @@ describe("layoutTripPlan", () => {
     expect(trip.unplanned).toEqual([]);
   });
 
+  it("keeps suggestions near a day trip for that day, not to seed an empty city day", () => {
+    const at = (
+      name: string,
+      lat: number,
+      lng: number,
+      source: PlannedStop["source"],
+    ) =>
+      stop(name, lat, {
+        lng,
+        source,
+        ...(source === "save" ? { itemId } : {}),
+      });
+    const trip = layoutTripPlan(
+      [
+        at("Louvre", 48.8606, 2.3376, "save"),
+        at("Orsay", 48.86, 2.3266, "save"),
+        at("Place des Vosges", 48.8556, 2.3655, "save"),
+        at("Versailles", 48.8049, 2.1204, "save"),
+        at("Ore", 48.8045, 2.1212, "suggested"),
+        at("Gardens", 48.8067, 2.1164, "suggested"),
+      ],
+      { days: 5, pace: "balanced" },
+    );
+    const versaillesDay = trip.days.find((day) =>
+      day.some((s) => s.name === "Versailles"),
+    );
+    expect(versaillesDay?.map((s) => s.name).sort()).toEqual([
+      "Gardens",
+      "Ore",
+      "Versailles",
+    ]);
+  });
+
   it("starts and ends each day at the stay when it has a point", () => {
     const stay = { lat: 38.7, lng: -9.14 };
     const trip = layoutTripPlan(
