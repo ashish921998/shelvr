@@ -17,6 +17,11 @@ public final class QueryCache: Sendable {
     "subscriptions:getEntitlement", "freeSaves:getFreeSaves",
   ]
 
+  static let pinned: Set<String> = [
+    "users:getCurrentUser", "users:getMyFirstName", "subscriptions:getEntitlement", "freeSaves:getFreeSaves",
+  ]
+  private static let pinnedPrefix = "pinned-"
+
   private let directory: URL
   private let maxEntries: Int
   private let queue = DispatchQueue(label: "app.shelvr.query-cache", qos: .utility)
@@ -35,7 +40,7 @@ public final class QueryCache: Sendable {
       else { return nil }
       parts.append(field + "=" + String(decoding: canonical, as: UTF8.self))
     }
-    return Self.digest(parts.joined(separator: "\u{0}"))
+    return (pinned.contains(name) ? pinnedPrefix : "") + Self.digest(parts.joined(separator: "\u{0}"))
   }
 
   func read(account: String, key: String) -> Data? {
@@ -90,9 +95,9 @@ public final class QueryCache: Sendable {
 
   private func evict(in folder: URL) {
     let keys: [URLResourceKey] = [.contentModificationDateKey]
-    guard let files = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: keys),
-      files.count > maxEntries
-    else { return }
+    guard let all = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: keys) else { return }
+    let files = all.filter { !$0.lastPathComponent.hasPrefix(Self.pinnedPrefix) }
+    guard files.count > maxEntries else { return }
     let dated = files.map { ($0, (try? $0.resourceValues(forKeys: Set(keys)))?.contentModificationDate ?? .distantPast) }
     for (file, _) in dated.sorted(by: { $0.1 < $1.1 }).prefix(files.count - maxEntries) {
       try? FileManager.default.removeItem(at: file)

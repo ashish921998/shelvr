@@ -14,7 +14,7 @@ final class PlanAccess {
   private(set) var pro = false
   private(set) var confirmed = false
   var checkingPro: Bool { loading || (!pro && !confirmed) }
-  var loading: Bool { failed || plan == nil || (!pro && !receivedAllowance) }
+  var loading: Bool { failed || plan == nil || (!pro && !receivedAllowance && confirmed) }
   var locked: Bool { !loading && !pro && allowance == nil && confirmed }
   var restrictsPersonalAccess: Bool { loading || locked }
 

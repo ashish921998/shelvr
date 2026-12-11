@@ -31,6 +31,7 @@ struct AccountView: View {
   @State private var billing: BillingDestination?
   @State private var plan: Plan?
   @State private var planFailed = false
+  @State private var planConfirmed = false
   @State private var retry = 0
   @State private var signingOut = false
   @State private var signOutFailed = false
@@ -53,7 +54,7 @@ struct AccountView: View {
           TimelineView(.periodic(from: .now, by: 60)) { context in
             Button { billing = plan.active(at: .now) ? .manage : .paywall } label: {
               SettingsRowLabel(title: plan.title(at: context.date, copy: copy), systemImage: "sparkles")
-            }
+            }.disabled(!planConfirmed)
           }
         } else if planFailed { Button(copy("common.retry")) { retry += 1 } }
         else { ProgressView(copy("pro.checking")) }
@@ -101,8 +102,12 @@ struct AccountView: View {
     }
     .task(id: retry) {
       planFailed = false
+      planConfirmed = false
       do {
-        for try await plan in backend.query("subscriptions:getEntitlement", as: Plan.self) { self.plan = plan }
+        for try await fetched in backend.fetchedQuery("subscriptions:getEntitlement", as: Plan.self) {
+          plan = fetched.value
+          planConfirmed = !fetched.cached
+        }
       } catch { if !Task.isCancelled { planFailed = true; plan = nil } }
     }
   }

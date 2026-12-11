@@ -52,6 +52,22 @@ struct QueryCacheTests {
     #expect(cache.read(account: "alice", key: keys[2]) == Data("2".utf8))
   }
 
+  @Test func launchRowsOutliveEviction() throws {
+    let cache = QueryCache(directory: directory, maxEntries: 2)
+    let user = try #require(QueryCache.key("users:getCurrentUser", args: [:]))
+    cache.write(Data("me".utf8), account: "alice", key: user)
+    cache.flush()
+    for index in 0..<4 {
+      let key = try #require(QueryCache.key("items:getItem", args: ["id": "\(index)"]))
+      Thread.sleep(forTimeInterval: 0.02)
+      cache.write(Data("\(index)".utf8), account: "alice", key: key)
+      cache.flush()
+    }
+    #expect(cache.read(account: "alice", key: user) == Data("me".utf8))
+    #expect(cache.read(account: "alice", key: try #require(QueryCache.key("items:getItem", args: ["id": "1"]))) == nil)
+    #expect(cache.read(account: "alice", key: try #require(QueryCache.key("items:getItem", args: ["id": "3"]))) == Data("3".utf8))
+  }
+
   @Test func aRoundTripThroughJSONValueDecodesTheSameRows() throws {
     struct Row: Decodable, Equatable {
       let _id: String
