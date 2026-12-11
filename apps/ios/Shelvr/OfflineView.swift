@@ -93,7 +93,7 @@ struct OfflineBanner: View {
     .animation(.snappy(duration: 0.3), value: shown)
     .task(id: backend.isOffline) {
       guard backend.isOffline else { shown = false; return }
-      try? await Task.sleep(for: .seconds(3))
+      if backend.networkReachable { try? await Task.sleep(for: .seconds(2)) }
       if !Task.isCancelled, backend.isOffline { shown = true }
     }
     .onChange(of: shown) { _, offline in
