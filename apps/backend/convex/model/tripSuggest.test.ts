@@ -719,16 +719,79 @@ describe("layoutTripPlan", () => {
   });
 
   it("starts and ends each day at the stay when it has a point", () => {
-    const stay = { lat: 38.7, lng: -9.14 };
+    const at = (name: string, x: number, y: number) =>
+      stop(name, 38.7 + y * 0.01, { lng: -9.14 + x * 0.0128 });
+    const stops = [at("A", 0, 0), at("B", 2, 0), at("C", 1, 1)];
+    const stay = { lat: 38.73, lng: -9.14 + 0.0128 };
+    const open = layoutTripPlan(stops, { days: 1, pace: "easy" }).days[0];
+    expect(open.map((s) => s.name)).toEqual(["A", "C", "B"]);
+    const loop = layoutTripPlan(stops, { days: 1, pace: "easy", stay }).days[0];
+    expect([loop[0].name, loop[2].name]).toContain("C");
+    expect(dayKm(loop, stay)).toBeLessThan(dayKm(open, stay) - 0.5);
+  });
+
+  it("fills a city day only from near the city's saves, however far the search results reach", () => {
+    const saves = [
+      stop("Save A", 38.71, { lng: -9.14, source: "save", itemId }),
+      stop("Save B", 38.7115, { lng: -9.141, source: "save", itemId }),
+      stop("Save C", 38.712, { lng: -9.1395, source: "save", itemId }),
+    ];
+    const north = stop("12.6 km north", 38.8235, { lng: -9.14 });
+    const distant = [0.15, 0.16, 0.17, 0.18, 0.19, 0.2].map((d, i) =>
+      stop(`Distant ${i}`, 38.71 - d, { lng: -9.14 + (i % 2 ? d : -d) }),
+    );
+    const trip = layoutTripPlan([...saves, north, ...distant], {
+      days: 1,
+      pace: "balanced",
+    });
+    expect(trip.days[0].map((s) => s.name).sort()).toEqual([
+      "Save A",
+      "Save B",
+      "Save C",
+    ]);
+    expect(trip.unplanned).toHaveLength(7);
+  });
+
+  it("keeps a day trip's places on one day even with an empty city day to seed", () => {
+    const sintra = (name: string, lat: number, lng: number, save = false) =>
+      stop(name, lat, { lng, ...(save ? { source: "save", itemId } : {}) });
     const trip = layoutTripPlan(
-      [stop("Far", 38.72), stop("Near", 38.705), stop("Middle", 38.71)],
-      { days: 1, pace: "easy", stay },
+      [
+        sintra("Ramen Shop", 38.712, -9.14, true),
+        sintra("Miradouro", 38.7155, -9.1305, true),
+        sintra("Pena Palace", 38.7876, -9.3906, true),
+        sintra("Regaleira gardens", 38.7963, -9.396),
+        sintra("Tascantiga", 38.7975, -9.3893),
+      ],
+      { days: 4, pace: "balanced" },
     );
-    expect(trip.days[0][1].name).toBe("Middle");
-    expect(dayKm(trip.days[0], stay)).toBeCloseTo(
-      2 * distanceKm(stay, { lat: 38.72, lng: -9.14 }),
-      6,
+    const sintraDays = trip.days.filter((day) => day.some((s) => s.lng < -9.3));
+    expect(sintraDays).toHaveLength(1);
+    expect(sintraDays[0].map((s) => s.name).sort()).toEqual([
+      "Pena Palace",
+      "Regaleira gardens",
+      "Tascantiga",
+    ]);
+  });
+
+  it("moves an earlier suggestion to another day when that lets a later one fit", () => {
+    const saves = [
+      stop("North 1", 38.73, { source: "save", itemId }),
+      stop("North 2", 38.7305, { source: "save", itemId }),
+      stop("South 1", 38.7, { source: "save", itemId }),
+      stop("South 2", 38.7005, { source: "save", itemId }),
+    ];
+    const either = stop("Either day", 38.714);
+    const southOnly = stop("South only", 38.68);
+    const trip = layoutTripPlan([...saves, either, southOnly], {
+      days: 2,
+      pace: "easy",
+    });
+    expect(trip.unplanned).toEqual([]);
+    const south = trip.days.find((day) =>
+      day.some((s) => s.name === "South 1"),
     );
+    expect(south?.map((s) => s.name)).toContain("South only");
   });
 
   it("keeps empty days when there are fewer stops than days", () => {
@@ -824,6 +887,7 @@ describe("planDayTrips", () => {
     const plan = planDayTrips([louvre, orsay, marais, versailles, ...more], {
       days: 2,
       pace: "easy",
+      stay: { lat: 48.859, lng: 2.362 },
     });
     expect(dayTripRoom("easy")).toBe(2);
     expect(names(plan.dayTrips[0].stops)).toEqual([
@@ -832,6 +896,22 @@ describe("planDayTrips", () => {
       "Versailles 2",
     ]);
     expect(dayTripSearches(plan.dayTrips, ["food"], "easy")).toEqual([]);
+  });
+
+  it("tells the city from the day trip by the stay when two saves alone can't", () => {
+    const pair = [louvre, disney];
+    expect(planDayTrips(pair, { days: 2, pace: "balanced" }).dayTrips).toEqual(
+      [],
+    );
+    const plan = planDayTrips(pair, {
+      days: 2,
+      pace: "balanced",
+      stay: { lat: 48.859, lng: 2.362 },
+    });
+    expect(plan.dayTrips.map((o) => names(o.stops))).toEqual([["Disneyland"]]);
+    expect(names(plan.city)).toEqual(["Louvre"]);
+    const [search] = dayTripSearches(plan.dayTrips, ["food"], "balanced");
+    expect(search.at).toEqual({ lat: disney.lat, lng: disney.lng });
   });
 
   it("plans no day trip when the saves are all in town", () => {

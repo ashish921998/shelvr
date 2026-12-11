@@ -454,9 +454,14 @@ export const createTripPlan = action({
     const { stops: saves, centre } =
       claim.from === "list" ? listStops(claim) : await savedStops(claim, maps);
     const stay = await locateStay(claim, maps, centre);
+    const stayPoint =
+      stay?.lat !== undefined && stay.lng !== undefined
+        ? { lat: stay.lat, lng: stay.lng }
+        : undefined;
     const { dayTrips, city } = planDayTrips(saves, {
       days: claim.days,
       pace: args.pace,
+      ...(stayPoint ? { stay: stayPoint } : {}),
     });
     const nearDayTrips =
       maps !== null && interests.length > 0
@@ -505,9 +510,7 @@ export const createTripPlan = action({
     const layout = layoutTripPlan([...saves, ...suggested.stops], {
       days: claim.days,
       pace: args.pace,
-      ...(stay?.lat !== undefined && stay.lng !== undefined
-        ? { stay: { lat: stay.lat, lng: stay.lng } }
-        : {}),
+      ...(stayPoint ? { stay: stayPoint } : {}),
     });
     const stored = (stops: PlannedStop[]): PlannedStop[] =>
       claim.from === "list"

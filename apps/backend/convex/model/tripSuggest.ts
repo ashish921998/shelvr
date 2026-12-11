@@ -729,11 +729,32 @@ function dayTripCount(
   return 0;
 }
 
+function townOf(save: PlannedStop, saves: PlannedStop[]): PlannedStop[] {
+  return saves.filter((other) => distanceKm(other, save) <= OUT_OF_TOWN_MIN_KM);
+}
+
+export function cityMiddle(saves: PlannedStop[], stay?: LatLng): LatLng | null {
+  if (saves.length === 0) return null;
+  const sizes = saves.map((save) => townOf(save, saves).length);
+  const most = Math.max(...sizes);
+  const leaders = saves.filter((_, i) => sizes[i] === most);
+  const split = leaders.some((a) =>
+    leaders.some((b) => distanceKm(a, b) > OUT_OF_TOWN_MIN_KM),
+  );
+  if (split && stay === undefined) return null;
+  const core = split
+    ? leaders.reduce((best, save) =>
+        distanceKm(save, stay!) < distanceKm(best, stay!) ? save : best,
+      )
+    : leaders[0];
+  return middleOf(townOf(core, saves));
+}
+
 export function planDayTrips(
   saves: PlannedStop[],
-  options: { days: number; pace: TripPace },
+  options: { days: number; pace: TripPace; stay?: LatLng },
 ): { dayTrips: DayTrip[]; city: PlannedStop[] } {
-  const middle = middleOf(saves);
+  const middle = cityMiddle(saves, options.stay);
   const none = { dayTrips: [], city: [...saves] };
   if (middle === null) return none;
   const { city, groups } = farGroups(saves, middle);
@@ -797,7 +818,16 @@ type DayPlan = {
   centre: LatLng | null;
   reach: number;
   room: number;
+  away: boolean;
 };
+
+function reaches(day: DayPlan, stop: LatLng): boolean {
+  return day.centre !== null && distanceKm(day.centre, stop) <= day.reach;
+}
+
+function forDayTrip(days: DayPlan[], stop: LatLng): boolean {
+  return days.some((day) => day.away && reaches(day, stop));
+}
 
 function hasNeighbour(
   stop: PlannedStop,
@@ -814,13 +844,8 @@ function seedEmptyDays(
   cityDays: number,
   suggestions: PlannedStop[],
 ): void {
-  const dayTrips = days.slice(cityDays);
-  const forDayTrip = (stop: PlannedStop) =>
-    dayTrips.some(
-      (d) => d.centre !== null && distanceKm(d.centre, stop) <= d.reach,
-    );
   for (const day of days.slice(0, cityDays)) {
-    const free = suggestions.filter((stop) => !forDayTrip(stop));
+    const free = suggestions.filter((stop) => !forDayTrip(days, stop));
     if (day.stops.length > 0 || free.length === 0) continue;
     const centres = days.flatMap((d) => (d.centre === null ? [] : [d.centre]));
     const grouped = free.filter((s) => hasNeighbour(s, free, day.reach));
@@ -842,22 +867,46 @@ function seedEmptyDays(
   }
 }
 
+function eligibleDays(days: DayPlan[], stop: PlannedStop): number[] {
+  const away = forDayTrip(days, stop);
+  return days
+    .map((day, i) => ({ i, day }))
+    .filter(({ day }) => day.away === away && reaches(day, stop))
+    .sort(
+      (a, b) =>
+        distanceKm(a.day.centre!, stop) - distanceKm(b.day.centre!, stop),
+    )
+    .map(({ i }) => i);
+}
+
 function fillDays(days: DayPlan[], suggestions: PlannedStop[]): PlannedStop[] {
-  const left: PlannedStop[] = [];
-  for (const stop of suggestions) {
-    let pick: DayPlan | undefined;
-    let best = Infinity;
-    for (const day of days) {
-      if (day.centre === null || day.stops.length >= day.room) continue;
-      const km = distanceKm(day.centre, stop);
-      if (km <= day.reach && km < best) {
-        best = km;
-        pick = day;
+  const eligible = suggestions.map((stop) => eligibleDays(days, stop));
+  const taken: number[][] = days.map(() => []);
+  const room = (d: number) =>
+    days[d].room - days[d].stops.length - taken[d].length;
+  const place = (s: number, seen: Set<number>): boolean => {
+    const open = eligible[s].find((d) => room(d) > 0);
+    if (open !== undefined) {
+      taken[open].push(s);
+      return true;
+    }
+    for (const d of eligible[s]) {
+      if (seen.has(d)) continue;
+      seen.add(d);
+      const moved = taken[d].findIndex((other) => place(other, seen));
+      if (moved !== -1) {
+        taken[d][moved] = s;
+        return true;
       }
     }
-    if (pick) pick.stops.push(stop);
-    else left.push(stop);
-  }
+    return false;
+  };
+  const left = suggestions.filter((_, s) => !place(s, new Set()));
+  taken.forEach((picked, d) =>
+    days[d].stops.push(
+      ...[...picked].sort((a, b) => a - b).map((s) => suggestions[s]),
+    ),
+  );
   return left;
 }
 
@@ -908,13 +957,13 @@ export function layoutTripPlan(
   const cityDays = options.days - dayTrips.length;
   const room = perDay * cityDays;
   const saveDays = citySaveDays(city.slice(0, room), cityDays, perDay);
-  const middle = middleOf(stops);
+  const middle = middleOf(city);
   const reach =
     middle === null
       ? MIN_CITY_DAY_REACH_KM
       : Math.max(
           MIN_CITY_DAY_REACH_KM,
-          CITY_DAY_REACH_TIMES_TYPICAL * typicalKm(stops, middle),
+          CITY_DAY_REACH_TIMES_TYPICAL * typicalKm(city, middle),
         );
   const days: DayPlan[] = [
     ...saveDays.groups.map((group) => ({
@@ -922,12 +971,14 @@ export function layoutTripPlan(
       centre: middleOf(group),
       reach,
       room: perDay,
+      away: false,
     })),
     ...dayTrips.map((dayTrip) => ({
       stops: [...dayTrip.stops],
       centre: dayTrip.anchor,
       reach: DAY_TRIP_SUGGESTION_KM,
       room: dayTripRoom(options.pace),
+      away: true,
     })),
   ];
   const suggestions = stops.filter(isSuggested);
