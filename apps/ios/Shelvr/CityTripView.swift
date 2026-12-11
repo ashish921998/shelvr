@@ -33,7 +33,8 @@ struct CityTripView: View {
   @State private var selected: String?
   @State private var scrollTarget: String?
   @State private var onScreen = false
-  @State private var reframeOnReturn = false
+  @State private var framedKey: Set<String> = []
+  @State private var appearances = 0
   @Environment(\.palette) private var palette
 
   var body: some View {
@@ -51,14 +52,14 @@ struct CityTripView: View {
             }
             .safeAreaPadding(.bottom, heights[min(detent, .half)])
             .accessibilityHidden(detent == .full)
-            .onChange(of: trip.frameKey(for: focus)) {
-              if onScreen { frame(trip) } else { reframeOnReturn = true }
-            }
-            .onAppear {
-              onScreen = true
-              if reframeOnReturn { reframeOnReturn = false; frame(trip) }
-            }
+            .onChange(of: trip.frameKey(for: focus)) { if onScreen { frame(trip) } }
+            .onAppear { onScreen = true; appearances += 1 }
             .onDisappear { onScreen = false }
+            .task(id: appearances) {
+              guard appearances > 1 else { return }
+              try? await Task.sleep(for: .milliseconds(450))
+              if !Task.isCancelled, onScreen, let trip = self.trip, trip.frameKey(for: focus) != framedKey { frame(trip) }
+            }
             .ignoresSafeArea(edges: .bottom)
             TripSheet(detent: $detent, heights: heights) { dayChips(trip) } content: { sheetList(trip) }
           }
@@ -124,6 +125,7 @@ struct CityTripView: View {
           loaded = true
           if let trip, !opened {
             opened = true
+            framedKey = trip.frameKey(for: focus)
             camera = TripCamera.framing(trip.framed(for: trip.valid(focus)))
             let stops = trip.days.flatMap { $0 }
             Analytics.capture("trip_plan_opened", ["days": trip.days.count, "stops": stops.count,
@@ -283,10 +285,12 @@ struct CityTripView: View {
     focus = next
     if let selected, !trip.pins(for: next).contains(where: { $0.id == selected }) { self.selected = nil }
     if detent == .full { detent = .half }
+    framedKey = trip.frameKey(for: next)
     withAnimation(.snappy) { camera = TripCamera.framing(trip.framed(for: trip.valid(next))) }
   }
 
   private func frame(_ trip: CityTrip) {
+    framedKey = trip.frameKey(for: focus)
     withAnimation(.snappy) { camera = TripCamera.framing(trip.framed(for: trip.valid(focus))) }
   }
 
