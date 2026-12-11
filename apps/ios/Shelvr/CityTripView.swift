@@ -13,6 +13,7 @@ struct CityTripView: View {
   @State private var trip: CityTrip?
   @State private var editing: CityTrip.Stop?
   @State private var editFailed = false
+  @State private var startFailed = false
   @State private var busy = false
   @State private var undo: (String, TripPosition, String)?
   @State private var opened = false
@@ -230,7 +231,7 @@ struct CityTripView: View {
       .font(.subheadline.weight(.semibold)).foregroundStyle(palette.primaryText)
       .padding(.horizontal, 20).padding(.vertical, 8)
     }
-    if editFailed {
+    if editFailed || startFailed {
       Text(copy("tripPlanner.editFailed")).font(.footnote).foregroundStyle(palette.muted)
         .padding(.horizontal, 20).padding(.vertical, 8)
     }
@@ -279,11 +280,11 @@ struct CityTripView: View {
     let previous = startSave
     startSave = Task {
       await previous?.value
-      editFailed = false
+      startFailed = false
       do {
         try await backend.setTripDayStart(id, day: day, time: TripTimeline.text(start))
         Analytics.capture("trip_plan_day_start_set", ["reset": false])
-      } catch { editFailed = true }
+      } catch { startFailed = true }
     }
   }
 
