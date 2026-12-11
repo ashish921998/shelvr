@@ -381,10 +381,20 @@ export async function readyCitySaves(
   removals?: readonly Removal[],
 ): Promise<Doc<"items">[]> {
   if (cityKey(city) === "") return [];
-  return citySaves(
-    await readySavesNewestFirst(ctx, userId, removals),
-    city,
-    limit,
+  const decisions = removals ?? (await userRemovals(ctx, userId));
+  const saves = await readyPlaceSavesNewestFirst(ctx, userId, decisions);
+  const { rows, bytes } = await takeWithinBytes(
+    fullSaves(ctx, citySaves(saves, city, limit)),
+    { maxRows: limit, maxBytes: CITY_SCAN_BYTES },
+  );
+  if (bytes >= CITY_SCAN_BYTES) {
+    logEvent("info", "ready_scan_limit_reached", {
+      rows: rows.length,
+      limit: "bytes",
+    });
+  }
+  return rows.flatMap((item) =>
+    item.status === "ready" ? [visibleCitySave(item, decisions)] : [],
   );
 }
 
@@ -469,29 +479,6 @@ async function cityCovers(
   return covers;
 }
 
-async function readyCityItems(
-  ctx: QueryCtx,
-  userId: string,
-  city: string,
-): Promise<Doc<"items">[]> {
-  if (cityKey(city) === "") return [];
-  const removals = await userRemovals(ctx, userId);
-  const saves = await readyPlaceSavesNewestFirst(ctx, userId, removals);
-  const { rows, bytes } = await takeWithinBytes(
-    fullSaves(ctx, citySaves(saves, city)),
-    { maxRows: CITY_ITEMS_MAX, maxBytes: CITY_SCAN_BYTES },
-  );
-  if (bytes >= CITY_SCAN_BYTES) {
-    logEvent("info", "ready_scan_limit_reached", {
-      rows: rows.length,
-      limit: "bytes",
-    });
-  }
-  return rows.flatMap((item) =>
-    item.status === "ready" ? [visibleCitySave(item, removals)] : [],
-  );
-}
-
 async function* fullSaves(
   ctx: QueryCtx,
   saves: readonly PlaceSave[],
@@ -563,7 +550,7 @@ export const listCityItems = authedQuery({
   args: { city: v.string() },
   returns: v.array(enrichedItemValidator),
   handler: async (ctx, args) => {
-    const items = await readyCityItems(ctx, ctx.userId, args.city);
+    const items = await readyCitySaves(ctx, ctx.userId, args.city);
     return await Promise.all(
       items.map((item) =>
         enrichItem(

@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { insertSave, newConvexTest } from "./test.setup";
 import { syncSavePlace } from "./model/savePlaces";
 import { api } from "./_generated/api";
+import { readyCitySaves } from "./items";
 import { toPlanSource } from "./tripData";
 import type { Id } from "./_generated/dataModel";
 
@@ -462,6 +463,38 @@ describe("listCities", () => {
     expect(await t.query(api.items.listCities, {})).toEqual([
       { city: "Paris", count: 1, placeCount: 2, cover: null },
     ]);
+  });
+});
+
+describe("readyCitySaves", () => {
+  it("finds an older city's saves behind newer saves with long readings", async () => {
+    const { base, save, userId } = await setup();
+    const lisbon = await save(userId, {
+      title: "Old Lisbon",
+      cities: ["Lisbon"],
+    });
+    const content = "x".repeat(100_000);
+    for (let batch = 0; batch < 5; batch += 1) {
+      await base.run(async (ctx) => {
+        for (let i = 0; i < 20; i += 1) {
+          await insertSave(ctx, {
+            userId,
+            type: "link",
+            status: "ready",
+            title: "Paris",
+            cities: ["Paris"],
+            content,
+            tags: [],
+            searchText: "Paris",
+          });
+        }
+      });
+    }
+
+    const saves = await base.run((ctx) =>
+      readyCitySaves(ctx, userId, "Lisbon"),
+    );
+    expect(saves.map((item) => item._id)).toEqual([lisbon]);
   });
 });
 

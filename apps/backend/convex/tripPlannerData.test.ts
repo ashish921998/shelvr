@@ -9,6 +9,7 @@ import {
   setTestConsent,
   signedInUser,
   type TestBackend,
+  insertSave,
 } from "./test.setup";
 
 const LISBON = { lat: 38.7223, lng: -9.1393 };
@@ -20,7 +21,7 @@ async function setup(stops: Seed[], options: { pro?: boolean } = {}) {
   const base = newConvexTest();
   const user = await signedInUser(base, { pro: options.pro ?? true });
   const seeded = await base.run(async (ctx) => {
-    const itemId = await ctx.db.insert("items", {
+    const itemId = await insertSave(ctx, {
       userId: user.userId,
       type: "link",
       status: "ready",
@@ -340,7 +341,7 @@ describe("applying day suggestions", () => {
     const { base, t, tripId, itemId } = await setup([]);
     const other = await signedInUser(base, { pro: true });
     const theirs = await base.run((ctx) =>
-      ctx.db.insert("items", {
+      insertSave(ctx, {
         userId: other.userId,
         type: "link",
         status: "ready",
@@ -936,7 +937,7 @@ async function countryTrip(stay?: typeof PARIS_STAY) {
   const base = newConvexTest();
   const user = await signedInUser(base, { pro: true });
   const itemId = await base.run((ctx) =>
-    ctx.db.insert("items", {
+    insertSave(ctx, {
       userId: user.userId,
       type: "link",
       status: "ready",
