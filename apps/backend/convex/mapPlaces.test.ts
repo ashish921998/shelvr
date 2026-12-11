@@ -2,8 +2,7 @@
 /// <reference types="vite/client" />
 import { describe, expect, it } from "vitest";
 
-import { newConvexTest } from "./test.setup";
-import { syncSavePlace } from "./model/savePlaces";
+import { insertSave, newConvexTest } from "./test.setup";
 import { api } from "./_generated/api";
 
 type Pin = {
@@ -29,7 +28,7 @@ async function setup() {
     options: { tags?: string[]; status?: "ready" | "processing" } = {},
   ) =>
     base.run(async (ctx) => {
-      const id = await ctx.db.insert("items", {
+      return await insertSave(ctx, {
         userId: owner,
         type: "link",
         status: options.status ?? "ready",
@@ -38,8 +37,6 @@ async function setup() {
         tags: options.tags ?? [],
         searchText: "A reel",
       });
-      await syncSavePlace(ctx, id);
-      return id;
     });
   return { t, save, userId, otherId };
 }

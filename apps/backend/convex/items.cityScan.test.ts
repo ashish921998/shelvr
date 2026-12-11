@@ -4,8 +4,7 @@ import { describe, expect, it } from "vitest";
 import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { CITY_SCAN_ROWS } from "./items";
-import { newConvexTest, signedInUser } from "./test.setup";
-import { syncSavePlace } from "./model/savePlaces";
+import { insertSave, newConvexTest, signedInUser } from "./test.setup";
 
 const CITIES = ["Austin", "Chicago", "Lisbon", "Tokyo", "Paris"];
 // About 1.5 KB, the size of a long reel caption.
@@ -38,7 +37,7 @@ async function seedShelf(
               }))
             : undefined;
         pins += placePins?.length ?? 0;
-        const id = await ctx.db.insert("items", {
+        await insertSave(ctx, {
           userId: userId as Id<"users">,
           type: "link",
           status: "ready",
@@ -52,7 +51,6 @@ async function seedShelf(
           content,
           searchText: `reel ${i} ${city}`,
         });
-        await syncSavePlace(ctx, id);
       }
     });
   }
@@ -90,7 +88,7 @@ describe("Home and Map at 1,000 saves", () => {
       const { t, userId } = backend;
       await seedShelf(backend, CITY_SCAN_ROWS);
       await t.run(async (ctx) => {
-        const id = await ctx.db.insert("items", {
+        await insertSave(ctx, {
           userId: userId as Id<"users">,
           type: "link",
           status: "ready",
@@ -99,7 +97,6 @@ describe("Home and Map at 1,000 saves", () => {
           cities: ["Oslo"],
           searchText: "newest reel oslo",
         });
-        await syncSavePlace(ctx, id);
       });
 
       const cities = await t.query(api.items.listCities, {});

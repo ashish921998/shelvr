@@ -3,8 +3,7 @@ import { visibleSave } from "./model/placeRemovals";
 /// <reference types="vite/client" />
 import { describe, expect, it } from "vitest";
 
-import { insertSave, newConvexTest } from "./test.setup";
-import { syncSavePlace } from "./model/savePlaces";
+import { insertSave, newConvexTest, patchSave } from "./test.setup";
 import { api } from "./_generated/api";
 import { readyCitySaves } from "./items";
 import { toPlanSource } from "./tripData";
@@ -44,7 +43,7 @@ async function setup(
   const t = base.withIdentity({ subject: `${seeded.userId}|session-1` });
   const save = (userId: string, s: Save): Promise<Id<"items">> =>
     base.run(async (ctx) => {
-      const id = await ctx.db.insert("items", {
+      return await insertSave(ctx, {
         userId,
         type: "link",
         status: s.status ?? "ready",
@@ -55,8 +54,6 @@ async function setup(
         tags: [],
         searchText: s.title,
       });
-      await syncSavePlace(ctx, id);
-      return id;
     });
   return { base, t, save, ...seeded };
 }
@@ -358,7 +355,7 @@ describe("listCities", () => {
         const storageId = await ctx.storage.store(new Blob([title]));
         const url = await ctx.storage.getUrl(storageId);
         if (gone) await ctx.storage.delete(storageId);
-        const id = await ctx.db.insert("items", {
+        await insertSave(ctx, {
           userId,
           type: "link",
           status: "ready",
@@ -369,7 +366,6 @@ describe("listCities", () => {
           tags: [],
           searchText: title,
         });
-        await syncSavePlace(ctx, id);
         return url;
       });
     const coast = await photoSave("Coast", ["Faro", "Lagos"]);
@@ -452,13 +448,12 @@ describe("listCities", () => {
       { city: "Paris", count: 1, placeCount: 0, cover: null },
     ]);
     await base.run(async (ctx) => {
-      await ctx.db.patch(id, {
+      await patchSave(ctx, id, {
         placePins: [
           { name: "Micho", lat: 48.866, lng: 2.337 },
           { name: "PNY", lat: 48.864, lng: 2.363 },
         ],
       });
-      await syncSavePlace(ctx, id);
     });
     expect(await t.query(api.items.listCities, {})).toEqual([
       { city: "Paris", count: 1, placeCount: 2, cover: null },

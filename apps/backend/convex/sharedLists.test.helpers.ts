@@ -1,6 +1,11 @@
 import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { newConvexTest, signedInUser, type TestBackend } from "./test.setup";
+import {
+  insertSave,
+  newConvexTest,
+  signedInUser,
+  type TestBackend,
+} from "./test.setup";
 
 export const LISBON = { lat: 38.7223, lng: -9.1393 };
 export const near = (steps: number) => ({
@@ -30,7 +35,7 @@ export async function seedSave(
 ): Promise<Id<"items">> {
   const cities = options.cities ?? [options.city ?? "Lisbon"];
   return await base.run(async (ctx) =>
-    ctx.db.insert("items", {
+    insertSave(ctx, {
       userId,
       type: "link",
       status: "ready",

@@ -3,8 +3,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { newConvexTest, setTestConsent, signedInUser } from "./test.setup";
-import { syncSavePlace } from "./model/savePlaces";
+import {
+  insertSave,
+  newConvexTest,
+  setTestConsent,
+  signedInUser,
+} from "./test.setup";
 
 const safeFetch = vi.hoisted(() => vi.fn());
 
@@ -55,7 +59,7 @@ async function readySave(
   heroImageUrl?: string,
 ) {
   return await backend.run(async (ctx) => {
-    const id = await ctx.db.insert("items", {
+    return await insertSave(ctx, {
       userId,
       type: "link",
       status: "ready",
@@ -66,8 +70,6 @@ async function readySave(
       tags: [],
       searchText: "A place",
     });
-    await syncSavePlace(ctx, id);
-    return id;
   });
 }
 

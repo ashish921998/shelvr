@@ -34,7 +34,8 @@ import {
   intentValidator,
   itemCardValidator,
   CITY_SCAN_ROWS,
-  readyCitySaves,
+  citySaves,
+  readyPlaceSavesNewestFirst,
 } from "./items";
 import { deletePlanSharesForSpace } from "./planShares";
 import {
@@ -348,7 +349,11 @@ export const ensureCitySpace = authedMutation({
     const { userId } = ctx;
     const name = validateSpaceName(tidyCity(args.city));
     await requireProEntitlement(ctx, userId);
-    const saves = await readyCitySaves(ctx, userId, args.city, CITY_SCAN_ROWS);
+    const saves = citySaves(
+      await readyPlaceSavesNewestFirst(ctx, userId),
+      args.city,
+      CITY_SCAN_ROWS,
+    );
     if (saves.length === 0) {
       throw new ConvexError({
         code: "city_empty",

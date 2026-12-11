@@ -1,0 +1,133 @@
+// @vitest-environment edge-runtime
+/// <reference types="vite/client" />
+import { describe, expect, it } from "vitest";
+
+import { api } from "./_generated/api";
+import { insertSave, newConvexTest } from "./test.setup";
+
+const READING = "x".repeat(100_000);
+
+async function setup() {
+  const base = newConvexTest({ transactionLimits: true });
+  const userId = await base.run(async (ctx) => {
+    const id = await ctx.db.insert("users", {});
+    await ctx.db.insert("subscriptions", {
+      userId: id,
+      status: "pro",
+      expiresAt: Date.now() + 60_000,
+      updatedAt: Date.now(),
+    });
+    return id;
+  });
+  const t = base.withIdentity({ subject: `${userId}|session-1` });
+  const seed = async (city: string, count: number, lat: number) => {
+    for (let start = 0; start < count; start += 10) {
+      await base.run(async (ctx) => {
+        for (let i = start; i < Math.min(count, start + 10); i += 1) {
+          await insertSave(ctx, {
+            userId,
+            type: "link",
+            status: "ready",
+            title: `${city} ${i}`,
+            cities: [city],
+            content: READING,
+            tags: [],
+            searchText: `${city} ${i}`,
+            placePins: [
+              { name: `${city} spot ${i}`, lat: lat + i / 1000, lng: -9.1 },
+            ],
+          });
+        }
+      });
+    }
+  };
+  return { base, t, userId, seed };
+}
+
+describe("a city of saves with long readings", () => {
+  it("shows every place that Library counts on the city page", async () => {
+    const { t, seed } = await setup();
+    await seed("Lisbon", 60, 38.7);
+
+    const cities = await t.query(api.items.listCities, {});
+    expect(cities).toEqual([
+      expect.objectContaining({ city: "Lisbon", placeCount: 60 }),
+    ]);
+    const items = await t.query(api.items.listCityItems, { city: "Lisbon" });
+    expect(items).toHaveLength(60);
+    expect(items[0].title).toBe("Lisbon 59");
+  });
+
+  it("files every save in the city space, past what one page can read", async () => {
+    const { base, t, seed } = await setup();
+    await seed("Lisbon", 100, 38.7);
+
+    const spaceId = await t.mutation(api.spaces.ensureCitySpace, {
+      city: "Lisbon",
+    });
+    const filed = await base.run(
+      async (ctx) =>
+        await ctx.db
+          .query("spaceItems")
+          .withIndex("by_space", (q) => q.eq("spaceId", spaceId))
+          .collect(),
+    );
+    expect(filed).toHaveLength(100);
+  });
+});
+
+describe("an older city behind newer saves with long readings", () => {
+  async function lisbonBehindParis() {
+    const context = await setup();
+    await context.seed("Lisbon", 1, 38.7);
+    await context.seed("Paris", 59, 48.8);
+    return context;
+  }
+
+  it("puts the older city's place on a new shared list", async () => {
+    const { base, t } = await lisbonBehindParis();
+    const cities = await t.query(api.items.listCities, {});
+    expect(cities.map(({ city }) => city)).toContain("Lisbon");
+    const { listId } = await t.mutation(api.sharedLists.createSharedList, {
+      name: "Lisbon",
+      cities: ["Lisbon"],
+    });
+    const places = await base.run(
+      async (ctx) =>
+        await ctx.db
+          .query("sharedListPlaces")
+          .withIndex("by_list_and_added", (q) => q.eq("listId", listId))
+          .collect(),
+    );
+    expect(places.map(({ name, city }) => ({ name, city }))).toEqual([
+      { name: "Lisbon spot 0", city: "Lisbon" },
+    ]);
+  });
+
+  it("offers the older city's place to stamp, with its save's title", async () => {
+    const { t } = await lisbonBehindParis();
+    const inCity = await t.query(api.placeVisits.listUnstampedPlacesInCity, {
+      city: "Lisbon",
+    });
+    expect(inCity).toEqual([
+      expect.objectContaining({
+        name: "Lisbon spot 0",
+        city: "Lisbon",
+        title: "Lisbon 0",
+      }),
+    ]);
+    const everywhere = await t.query(api.placeVisits.listUnstampedPlaces, {});
+    expect(everywhere).toHaveLength(60);
+    expect(everywhere).toContainEqual(
+      expect.objectContaining({ name: "Lisbon spot 0", city: "Lisbon" }),
+    );
+  });
+
+  it("counts the older city in Passport progress", async () => {
+    const { t } = await lisbonBehindParis();
+    const completion = await t.query(api.placeVisits.cityCompletion, {});
+    expect(completion).toContainEqual(
+      expect.objectContaining({ city: "Lisbon", stamped: 0, total: 1 }),
+    );
+  });
+});

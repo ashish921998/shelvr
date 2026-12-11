@@ -8,7 +8,7 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { aiAllowed } from "./aiConsent";
-import { readySavesNewestFirst } from "./items";
+import { readyPlaceSavesNewestFirst } from "./items";
 import {
   authedMutation,
   authedQuery,
@@ -181,7 +181,7 @@ export const createSharedList = authedMutation({
       seenAt: now,
     });
     const places: NewListPlace[] = [];
-    const saves = await readySavesNewestFirst(ctx, userId);
+    const saves = await readyPlaceSavesNewestFirst(ctx, userId);
     for (const city of cities) {
       const wanted = cityKey(city);
       for (const item of saves) {
