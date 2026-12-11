@@ -793,6 +793,17 @@ describe("createTripPlan with Apple Maps", () => {
               ],
         );
       }
+      if (url.searchParams.get("q") === "museums") {
+        return reply([
+          {
+            name: "Quinta da Regaleira",
+            id: "regaleira",
+            poiCategory: "Museum",
+            latitude: 38.7963,
+            longitude: -9.396,
+          },
+        ]);
+      }
       return lisbon(input);
     });
     vi.stubGlobal("fetch", fetchMock);

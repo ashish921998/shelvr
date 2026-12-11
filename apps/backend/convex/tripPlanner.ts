@@ -486,7 +486,7 @@ export const createTripPlan = action({
           )
         : { stops: [], searches: 0 };
     const suggested = {
-      stops: [...inCity.stops, ...nearDayTrips.stops],
+      stops: [...nearDayTrips.stops, ...inCity.stops],
       searches: inCity.searches + nearDayTrips.searches,
     };
     const fields = {
