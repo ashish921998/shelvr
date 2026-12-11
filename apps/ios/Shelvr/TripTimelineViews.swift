@@ -41,9 +41,7 @@ struct TripDayHeader: View {
   @Environment(\.copy) private var copy
   @Environment(\.locale) private var locale
   @Environment(\.palette) private var palette
-  @State private var pending: Int?
-  @State private var sent: Int?
-  @State private var waiting: Int?
+  @State private var draft = TripStartDraft()
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
@@ -52,8 +50,8 @@ struct TripDayHeader: View {
         Label(copy("tripTimeline.dayStarts"), systemImage: "sunrise").font(.subheadline.weight(.semibold))
         Spacer()
         DatePicker(copy("tripTimeline.dayStarts"), selection: Binding(
-          get: { TripTimeText.date(pending ?? day.start) },
-          set: { pending = TripTimeText.minutes($0) }
+          get: { TripTimeText.date(draft.shown(stored: day.start)) },
+          set: { draft.choose(TripTimeText.minutes($0)) }
         ), displayedComponents: .hourAndMinute)
         .labelsHidden()
         .environment(\.timeZone, .gmt)
@@ -65,25 +63,17 @@ struct TripDayHeader: View {
     }
     .foregroundStyle(palette.foreground)
     .padding(.horizontal, 20).padding(.vertical, 8)
-    .task(id: pending) {
-      guard let pending else { return }
+    .task(id: draft.pending) {
+      guard draft.pending != nil else { return }
       try? await Task.sleep(for: .milliseconds(700))
-      guard !Task.isCancelled, pending != sent, pending != waiting else { return }
-      waiting = nil
-      sent = pending
-      setStart(pending)
+      guard !Task.isCancelled, let start = draft.send() else { return }
+      setStart(start)
     }
     .onChange(of: saving) { _, now in
-      guard !now, let sent else { return }
-      self.sent = nil
-      guard pending == sent else { return }
-      if saved == sent, day.start != sent { waiting = sent } else { pending = nil }
+      if !now { draft.settle(saved: saved, stored: day.start) }
     }
-    .onChange(of: day.start) {
-      if let waiting, pending == waiting, !saving { pending = nil }
-      waiting = nil
-    }
-    .onDisappear { if let pending, pending != sent, pending != waiting { sent = pending; setStart(pending) } }
+    .onChange(of: day.start) { draft.storedChanged(saving: saving) }
+    .onDisappear { if let start = draft.send() { setStart(start) } }
   }
 
   private var summary: String {

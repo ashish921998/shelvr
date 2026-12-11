@@ -115,3 +115,71 @@ private let versailles = #"{"_id":"versailles","name":"Versailles","lat":48.8049
   #expect(TripTimeline.clock("24:00") == nil)
   #expect(TripTimeline.clock(nil) == nil)
 }
+
+@Test func aStartPickedBackBeforeTheTripCatchesUpIsStillSent() {
+  var draft = TripStartDraft()
+  draft.choose(600)
+  #expect(draft.send() == 600)
+  draft.settle(saved: 600, stored: 540)
+  #expect(draft.shown(stored: 540) == 600)
+  draft.choose(540)
+  #expect(draft.send() == 540)
+  draft.storedChanged(saving: true)
+  #expect(draft.shown(stored: 600) == 540)
+  draft.settle(saved: 540, stored: 600)
+  #expect(draft.shown(stored: 600) == 540)
+  draft.storedChanged(saving: false)
+  #expect(draft.pending == nil)
+  #expect(draft.shown(stored: 540) == 540)
+}
+
+@Test func aStaleTripUpdateBeforeTheDebounceKeepsTheNewPick() {
+  var draft = TripStartDraft()
+  draft.choose(600)
+  _ = draft.send()
+  draft.settle(saved: 600, stored: 540)
+  draft.choose(540)
+  draft.storedChanged(saving: false)
+  #expect(draft.shown(stored: 600) == 540)
+  #expect(draft.send() == 540)
+}
+
+@Test func aSavedStartIsShownUntilTheTripReportsIt() {
+  var draft = TripStartDraft()
+  draft.choose(600)
+  _ = draft.send()
+  draft.settle(saved: 600, stored: 540)
+  draft.choose(540)
+  draft.choose(600)
+  #expect(draft.send() == nil)
+  #expect(draft.shown(stored: 540) == 600)
+  draft.storedChanged(saving: false)
+  #expect(draft.pending == nil)
+}
+
+@Test func aSaveThatAlreadyShowsClearsThePick() {
+  var draft = TripStartDraft()
+  draft.choose(600)
+  _ = draft.send()
+  draft.settle(saved: 600, stored: 600)
+  #expect(draft.pending == nil)
+}
+
+@Test func aFailedStartSaveShowsTheStoredStart() {
+  var draft = TripStartDraft()
+  draft.choose(600)
+  _ = draft.send()
+  draft.settle(saved: nil, stored: 540)
+  #expect(draft.shown(stored: 540) == 540)
+  #expect(draft.send() == nil)
+}
+
+@Test func aPickMadeDuringASaveIsSentAfterIt() {
+  var draft = TripStartDraft()
+  draft.choose(600)
+  _ = draft.send()
+  draft.choose(660)
+  draft.settle(saved: 600, stored: 540)
+  #expect(draft.shown(stored: 540) == 660)
+  #expect(draft.send() == 660)
+}
