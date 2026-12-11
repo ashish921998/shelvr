@@ -48,6 +48,7 @@ beforeAll(async () => {
 
 beforeEach(() => {
   vi.useFakeTimers();
+  vi.stubEnv("SAVE_REMINDERS_ENABLED", "true");
   calls = [];
 });
 afterEach(() => {
@@ -131,12 +132,6 @@ async function seed(devices: Device[]) {
   const t = newConvexTest();
   const userId = await t.run((ctx) => ctx.db.insert("users", {}));
   const itemId = await t.run(async (ctx) => {
-    await ctx.db.insert("notificationPreferences", {
-      userId,
-      weeklyShelfEnabled: true,
-      nextDigestAt: Date.now() + 7 * 86400000,
-      updatedAt: Date.now(),
-    });
     for (const device of devices)
       await ctx.db.insert("notificationDevices", {
         userId,
@@ -155,27 +150,31 @@ async function seed(devices: Device[]) {
       searchText: "note",
     });
   });
+  // A save reminder carries these sends: the weekly shelf no longer goes to the Swift iOS
+  // app, the only client that registers a raw APNs token.
   const send = async () => {
-    const digestId = await t.run((ctx) =>
-      ctx.db.insert("weeklyDigests", {
+    const notificationId = await t.run((ctx) =>
+      ctx.db.insert("saveReminders", {
         userId,
-        weekStart: Date.now(),
+        itemId,
+        kind: "read",
         createdAt: Date.now(),
-        itemIds: [itemId],
         deliveryStatus: "pending",
         deliveryNextAttemptAt: Date.now(),
       }),
     );
-    await t.action(internal.notificationDelivery.send, { digestId });
-    return digestId;
+    await t.action(internal.notificationDelivery.sendReminder, {
+      reminderId: notificationId,
+    });
+    return notificationId;
   };
-  const digest = (digestId: Id<"weeklyDigests">) =>
-    t.run((ctx) => ctx.db.get(digestId));
+  const row = (notificationId: Id<"saveReminders">) =>
+    t.run((ctx) => ctx.db.get(notificationId));
   const enabled = async () =>
     (await t.run((ctx) => ctx.db.query("notificationDevices").collect()))
       .filter((device) => device.enabled)
       .map((device) => device.token);
-  return { t, send, digest, enabled };
+  return { t, itemId, send, row, enabled };
 }
 
 const fcmDevice = {
@@ -193,11 +192,11 @@ const expoDevice = { token: "ExponentPushToken[old]" };
 describe("direct push", () => {
   it("sends through Expo only while no credentials are set", async () => {
     stubFetch();
-    const { send, digest } = await seed([fcmDevice, apnsDevice]);
-    const digestId = await send();
+    const { send, row } = await seed([fcmDevice, apnsDevice]);
+    const notificationId = await send();
     expect(hosts()).toEqual(["exp.host"]);
     expect(expoTargets()).toEqual([fcmDevice.token, apnsDevice.token]);
-    expect((await digest(digestId))?.deliveryRecipients).toMatchObject([
+    expect((await row(notificationId))?.deliveryRecipients).toMatchObject([
       { state: "receipt" },
       { state: "receipt" },
     ]);
@@ -206,18 +205,18 @@ describe("direct push", () => {
   it("delivers an FCM row straight to FCM and leaves it out of the Expo batch", async () => {
     configureFcm();
     stubFetch();
-    const { send, digest } = await seed([fcmDevice]);
-    const digestId = await send();
+    const { send, row } = await seed([fcmDevice]);
+    const notificationId = await send();
     expect(hosts()).toEqual(["oauth2.googleapis.com", "fcm.googleapis.com"]);
     expect(calls[1].headers.authorization).toBe("Bearer access-1");
     expect(JSON.parse(calls[1].body)).toMatchObject({
       message: {
         token: "fcm-token",
-        data: { tag: digestId, channelId: "weekly-shelf" },
-        android: { priority: "HIGH", ttl: "86400s" },
+        data: { tag: notificationId, channelId: "save-reminders" },
+        android: { priority: "HIGH", ttl: "21600s" },
       },
     });
-    expect(await digest(digestId)).toMatchObject({
+    expect(await row(notificationId)).toMatchObject({
       deliveryStatus: "complete",
       deliveryRecipients: [
         {
@@ -229,10 +228,46 @@ describe("direct push", () => {
     });
   });
 
+  it("still sends the weekly shelf straight to an FCM row", async () => {
+    configureFcm();
+    stubFetch();
+    const { t } = await seed([fcmDevice]);
+    const digestId = await t.run(async (ctx) => {
+      const userId = (await ctx.db.query("users").first())!._id;
+      await ctx.db.insert("notificationPreferences", {
+        userId,
+        weeklyShelfEnabled: true,
+        nextDigestAt: Date.now() + 7 * 86400000,
+        updatedAt: Date.now(),
+      });
+      const item = await ctx.db.query("items").first();
+      return ctx.db.insert("weeklyDigests", {
+        userId,
+        weekStart: Date.now(),
+        createdAt: Date.now(),
+        itemIds: [item!._id],
+        deliveryStatus: "pending",
+        deliveryNextAttemptAt: Date.now(),
+      });
+    });
+    await t.action(internal.notificationDelivery.send, { digestId });
+    expect(hosts()).toEqual(["oauth2.googleapis.com", "fcm.googleapis.com"]);
+    expect(JSON.parse(calls[1].body)).toMatchObject({
+      message: {
+        token: "fcm-token",
+        data: { tag: digestId, channelId: "weekly-shelf" },
+        android: { ttl: "86400s" },
+      },
+    });
+    expect(await t.run((ctx) => ctx.db.get(digestId))).toMatchObject({
+      deliveryStatus: "complete",
+    });
+  });
+
   it("delivers an APNs row with the bundle topic for its environment", async () => {
     configureApns();
     stubFetch();
-    const { send, digest } = await seed([
+    const { send, row, itemId } = await seed([
       apnsDevice,
       {
         ...apnsDevice,
@@ -240,7 +275,7 @@ describe("direct push", () => {
         nativeKind: "apns-sandbox",
       },
     ]);
-    const digestId = await send();
+    const notificationId = await send();
     expect(calls.map(({ url }) => url)).toEqual([
       "https://api.push.apple.com/3/device/a1b2c3",
       "https://api.sandbox.push.apple.com/3/device/a1b2c3",
@@ -250,14 +285,14 @@ describe("direct push", () => {
       "app.shelvr.save.preview",
     ]);
     expect(calls[0].headers.authorization).toMatch(/^bearer ey/);
-    expect(calls[0].headers["apns-collapse-id"]).toBe(digestId);
+    expect(calls[0].headers["apns-collapse-id"]).toBe(notificationId);
     expect(JSON.parse(calls[0].body)).toMatchObject({
       aps: { sound: "default" },
-      url: `/digest/${digestId}`,
-      kind: "weekly_shelf",
-      notificationId: digestId,
+      url: `/item/${itemId}`,
+      kind: "read_reminder",
+      notificationId: notificationId,
     });
-    expect((await digest(digestId))?.deliveryRecipients).toMatchObject([
+    expect((await row(notificationId))?.deliveryRecipients).toMatchObject([
       { state: "delivered", ticketId: "apns-1" },
       { state: "delivered", ticketId: "apns-1" },
     ]);
@@ -266,15 +301,15 @@ describe("direct push", () => {
   it("sends a kind without credentials through Expo in the same pass", async () => {
     configureFcm();
     stubFetch();
-    const { send, digest } = await seed([fcmDevice, apnsDevice, expoDevice]);
-    const digestId = await send();
+    const { send, row } = await seed([fcmDevice, apnsDevice, expoDevice]);
+    const notificationId = await send();
     expect(hosts()).toEqual([
       "oauth2.googleapis.com",
       "fcm.googleapis.com",
       "exp.host",
     ]);
     expect(expoTargets()).toEqual([apnsDevice.token, expoDevice.token]);
-    expect((await digest(digestId))?.deliveryRecipients).toMatchObject([
+    expect((await row(notificationId))?.deliveryRecipients).toMatchObject([
       { state: "delivered" },
       { state: "receipt" },
       { state: "receipt" },
@@ -285,8 +320,8 @@ describe("direct push", () => {
     configureApns();
     configureFcm();
     stubFetch();
-    const { send, digest } = await seed([fcmDevice, apnsDevice, expoDevice]);
-    const digestId = await send();
+    const { send, row } = await seed([fcmDevice, apnsDevice, expoDevice]);
+    const notificationId = await send();
     expect(hosts().sort()).toEqual(
       [
         "api.push.apple.com",
@@ -296,7 +331,7 @@ describe("direct push", () => {
       ].sort(),
     );
     expect(expoTargets()).toEqual([expoDevice.token]);
-    expect((await digest(digestId))?.deliveryRecipients).toMatchObject([
+    expect((await row(notificationId))?.deliveryRecipients).toMatchObject([
       { state: "delivered" },
       { state: "delivered" },
       { state: "receipt" },
@@ -337,10 +372,10 @@ describe("direct push", () => {
     configureApns();
     configureFcm();
     stubFetch({ apns: answer, fcm: answer });
-    const { send, digest, enabled } = await seed([device, expoDevice]);
-    const digestId = await send();
+    const { send, row, enabled } = await seed([device, expoDevice]);
+    const notificationId = await send();
     expect(expoTargets()).toEqual([expoDevice.token]);
-    expect((await digest(digestId))?.deliveryRecipients?.[0]).toMatchObject({
+    expect((await row(notificationId))?.deliveryRecipients?.[0]).toMatchObject({
       state: "failed",
       error: "DeviceNotRegistered",
     });
@@ -379,10 +414,10 @@ describe("direct push", () => {
       const answer = () => new Response(JSON.stringify(body), { status });
       stubFetch({ apns: answer, fcm: answer });
       const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-      const { send, digest, enabled } = await seed([device]);
-      const digestId = await send();
+      const { send, row, enabled } = await seed([device]);
+      const notificationId = await send();
       expect(expoTargets()).toEqual([device.token]);
-      expect((await digest(digestId))?.deliveryRecipients).toMatchObject([
+      expect((await row(notificationId))?.deliveryRecipients).toMatchObject([
         { state: "receipt", ticketId: `ticket-${device.token}` },
       ]);
       expect(await enabled()).toEqual([device.token]);
@@ -402,10 +437,10 @@ describe("direct push", () => {
         throw new DOMException("The operation timed out.", "TimeoutError");
       },
     });
-    const { send, digest } = await seed([apnsDevice]);
-    const digestId = await send();
+    const { send, row } = await seed([apnsDevice]);
+    const notificationId = await send();
     expect(expoTargets()).toEqual([]);
-    expect(await digest(digestId)).toMatchObject({
+    expect(await row(notificationId)).toMatchObject({
       deliveryStatus: "pending",
       deliveryRecipients: [{ state: "pending", error: "direct_push_timeout" }],
     });
@@ -418,10 +453,10 @@ describe("direct push", () => {
         throw new TypeError("fetch failed");
       },
     });
-    const { send, digest } = await seed([fcmDevice]);
-    const digestId = await send();
+    const { send, row } = await seed([fcmDevice]);
+    const notificationId = await send();
     expect(expoTargets()).toEqual([fcmDevice.token]);
-    expect((await digest(digestId))?.deliveryRecipients).toMatchObject([
+    expect((await row(notificationId))?.deliveryRecipients).toMatchObject([
       { state: "receipt" },
     ]);
   });

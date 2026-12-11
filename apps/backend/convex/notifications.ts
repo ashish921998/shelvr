@@ -3,6 +3,7 @@ import {
   nativeKindValidator,
   notificationLocale,
   type NativeKind,
+  MAX_DEVICES_PER_NOTIFICATION,
 } from "./model/notificationFields";
 import { ConvexError, v } from "convex/values";
 import {
@@ -36,6 +37,7 @@ import {
   chooseRecent,
   composeShelf,
   shelfCandidates,
+  showsWeeklyShelf,
   weekStart,
 } from "./model/weeklyShelf";
 import {
@@ -904,7 +906,18 @@ export const prepareSaveReminder = internalMutation({
         };
       }),
     );
-    const shelf = preferences.weeklyShelfEnabled
+    // A shelf only the Swift iOS app would receive never goes out, so it holds no slot.
+    const shelfReachable =
+      preferences.weeklyShelfEnabled &&
+      (
+        await ctx.db
+          .query("notificationDevices")
+          .withIndex("by_user_and_enabled", (q) =>
+            q.eq("userId", userId).eq("enabled", true),
+          )
+          .take(MAX_DEVICES_PER_NOTIFICATION)
+      ).some(showsWeeklyShelf);
+    const shelf = shelfReachable
       ? {
           nextAt: preferences.nextDigestAt,
           sentThisWeek: shelvesSent.some((at) => now - at < WEEK_MS),

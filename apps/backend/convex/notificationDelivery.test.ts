@@ -120,7 +120,11 @@ describe("durable digest delivery", () => {
         .query("notificationDevices")
         .withIndex("by_token", (q) => q.eq("token", "token-a"))
         .unique();
-      await ctx.db.patch(device!._id, { registrationId: "REG-A" });
+      await ctx.db.patch(device!._id, {
+        registrationId: "REG-A",
+        // Only the native apps send a registration id, and on iOS that app gets no shelf.
+        platform: "android",
+      });
     });
     const fetchMock = vi.fn().mockResolvedValue(
       json([
@@ -150,7 +154,10 @@ describe("durable digest delivery", () => {
           .query("notificationDevices")
           .withIndex("by_token", (q) => q.eq("token", "token-a"))
           .unique();
-        await ctx.db.patch(device!._id, { registrationId });
+        await ctx.db.patch(device!._id, {
+          registrationId,
+          platform: "android",
+        });
       });
     await register("REG-OLD");
     const fetchMock = vi
@@ -175,7 +182,10 @@ describe("durable digest delivery", () => {
         .query("notificationDevices")
         .withIndex("by_token", (q) => q.eq("token", "token-a"))
         .unique();
-      await ctx.db.patch(device!._id, { registrationId: "REG-A" });
+      await ctx.db.patch(device!._id, {
+        registrationId: "REG-A",
+        platform: "android",
+      });
     });
     const fetchMock = vi
       .fn()
@@ -364,6 +374,72 @@ describe("durable digest delivery", () => {
     expect(claimed?.recipients).toEqual([
       { token: "live-a", state: "pending" },
     ]);
+  });
+
+  it("leaves out Swift iOS devices, which have no weekly shelf screen", async () => {
+    const { t, userId, digestId } = await seed(["expo-ios"]);
+    await t.run(async (ctx) => {
+      await ctx.db.insert("notificationDevices", {
+        userId,
+        token: "swift-ios",
+        nativeToken: "a1b2",
+        nativeKind: "apns",
+        enabled: true,
+        platform: "ios",
+        lastSeenAt: Date.now(),
+      });
+      await ctx.db.insert("notificationDevices", {
+        userId,
+        token: "swift-ios-1.0.14",
+        registrationId: "6F1C2B3A-4D5E-8F60-9A1B-2C3D4E5F6A7B",
+        enabled: true,
+        platform: "ios",
+        lastSeenAt: Date.now(),
+      });
+      await ctx.db.insert("notificationDevices", {
+        userId,
+        token: "android",
+        nativeToken: "fcm-token",
+        nativeKind: "fcm",
+        enabled: true,
+        platform: "android",
+        lastSeenAt: Date.now(),
+      });
+    });
+    const claimed = await t.mutation(internal.notificationDelivery.claim, {
+      digestId,
+    });
+    expect(claimed?.recipients.map(({ token }) => token)).toEqual([
+      "expo-ios",
+      "android",
+    ]);
+    expect(claimed?.registrations.map(({ token }) => token)).toEqual([
+      "expo-ios",
+      "android",
+    ]);
+  });
+
+  it("closes the shelf with no_devices when only a Swift iOS device is on", async () => {
+    const { t, userId, digestId, digest } = await seed([]);
+    await t.run((ctx) =>
+      ctx.db.insert("notificationDevices", {
+        userId,
+        token: "swift-ios",
+        nativeToken: "a1b2",
+        nativeKind: "apns-sandbox",
+        enabled: true,
+        platform: "ios",
+        lastSeenAt: Date.now(),
+      }),
+    );
+    expect(
+      await t.mutation(internal.notificationDelivery.claim, { digestId }),
+    ).toBeNull();
+    expect(await digest()).toMatchObject({
+      deliveryStatus: "failed",
+      deliveryError: "no_devices",
+    });
+    expect(await sendJobs(t)).toBe(0);
   });
 
   it("recovers an interrupted attempt after its lease and rejects stale completion", async () => {

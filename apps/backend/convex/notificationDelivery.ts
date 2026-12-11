@@ -8,6 +8,7 @@ import {
   type MutationCtx,
 } from "./_generated/server";
 import { internal } from "./_generated/api";
+import type { Doc } from "./_generated/dataModel";
 import { liveOwner } from "./model/auth";
 import { sendDirectPushes, type PushMessage } from "./model/directPush";
 import {
@@ -22,6 +23,7 @@ import {
   reminderCopy,
   tripEveCopy,
   type Recipient,
+  MAX_DEVICES_PER_NOTIFICATION,
 } from "./model/notificationFields";
 import {
   PLAN_VOTE_KIND,
@@ -40,6 +42,7 @@ import {
 } from "./model/saveReminders";
 import { TRIP_EVE_MAX_AGE_MS, tripSavedStopCount } from "./model/tripEve";
 import { visibleSave } from "./model/placeRemovals";
+import { showsWeeklyShelf } from "./model/weeklyShelf";
 import { userVisits, visitedKeysOnItem } from "./model/placeVisits";
 import { liveSharePlaces, newestCityShare, shareVotes } from "./planShares";
 
@@ -52,7 +55,6 @@ const RECEIPT_DELAY_MS = 15 * 60 * 1000;
 const MAX_ATTEMPTS = 8;
 const MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const REMINDER_MAX_AGE_MS = 6 * 60 * 60 * 1000;
-const MAX_DEVICES_PER_NOTIFICATION = 20;
 const resultSchema = z.object({
   status: z.enum(["ok", "error"]),
   id: z.string().optional(),
@@ -140,13 +142,16 @@ async function liveRecipients(
   ctx: MutationCtx,
   userId: string,
   stored: Recipient[] | undefined,
+  include: (device: Doc<"notificationDevices">) => boolean = () => true,
 ): Promise<{ recipients: Recipient[]; registrations: Registration[] }> {
-  const devices = await ctx.db
-    .query("notificationDevices")
-    .withIndex("by_user_and_enabled", (q) =>
-      q.eq("userId", userId).eq("enabled", true),
-    )
-    .take(MAX_DEVICES_PER_NOTIFICATION);
+  const devices = (
+    await ctx.db
+      .query("notificationDevices")
+      .withIndex("by_user_and_enabled", (q) =>
+        q.eq("userId", userId).eq("enabled", true),
+      )
+      .take(MAX_DEVICES_PER_NOTIFICATION)
+  ).filter(include);
   const registrations = devices.map(
     ({ token, registrationId, nativeToken, nativeKind }) => ({
       token,
@@ -406,6 +411,7 @@ export const claim = internalMutation({
       ctx,
       digest.userId,
       digest.deliveryRecipients,
+      showsWeeklyShelf,
     );
     const items = await Promise.all(digest.itemIds.map((id) => ctx.db.get(id)));
     const ready = items.flatMap((item) =>

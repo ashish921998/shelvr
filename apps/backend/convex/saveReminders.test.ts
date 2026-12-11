@@ -325,6 +325,29 @@ describe("choosing a save reminder", () => {
     expect((await preferencesRow())?.nextReminderAt).toBe(NOW + DAY);
   });
 
+  it("holds no room for a weekly shelf only the Swift iOS app would get", async () => {
+    const { t, userId, prepare, reminders } = await setup({
+      saves: [[2, article]],
+      preferences: {
+        weeklyShelfEnabled: true,
+        nextDigestAt: NOW + 15 * 60 * 60 * 1000,
+      },
+    });
+    await t.run(async (ctx) => {
+      const device = await ctx.db
+        .query("notificationDevices")
+        .withIndex("by_user", (q) => q.eq("userId", userId))
+        .unique();
+      await ctx.db.patch(device!._id, {
+        registrationId: "6F1C2B3A-4D5E-8F60-9A1B-2C3D4E5F6A7B",
+        nativeToken: "a1b2",
+        nativeKind: "apns",
+      });
+    });
+    await prepare();
+    expect(await reminders()).toMatchObject([{ kind: "read" }]);
+  });
+
   it("slows down after three ignored reminders and recovers on an open", async () => {
     const { t, ids, prepare, due, reminders, open, userId } = await setup({
       saves: [
