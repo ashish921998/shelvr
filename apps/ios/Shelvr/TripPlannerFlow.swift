@@ -186,7 +186,7 @@ struct TripPlannerFlow: View {
   }
 
   private func chooseCity(_ name: String, _ label: String?) {
-    let country = TripSetup.knownCountry(name) ?? label.flatMap { TripSetup.country(inLabel: $0, locale: copy.locale) }
+    let country = label.flatMap { TripSetup.country(inLabel: $0, locale: copy.locale) } ?? TripSetup.knownCountry(name)
     setup.chooseCity(name, country: country)
     stay = nil
     message = ""
@@ -351,7 +351,7 @@ struct TripChipFlow: Layout {
     for row in arrange(width: bounds.width, subviews: subviews) {
       var x = bounds.minX
       for index in row.items {
-        let size = subviews[index].sizeThatFits(.unspecified)
+        let size = fit(subviews[index], width: bounds.width)
         subviews[index].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
         x += size.width + spacing
       }
@@ -359,12 +359,16 @@ struct TripChipFlow: Layout {
     }
   }
 
+  private func fit(_ subview: LayoutSubview, width: CGFloat) -> CGSize {
+    subview.sizeThatFits(ProposedViewSize(width: width.isFinite ? width : nil, height: nil))
+  }
+
   private struct Row { var items: [Int] = []; var width: CGFloat = 0; var height: CGFloat = 0 }
 
   private func arrange(width: CGFloat, subviews: Subviews) -> [Row] {
     var rows = [Row()]
     for index in subviews.indices {
-      let size = subviews[index].sizeThatFits(.unspecified)
+      let size = fit(subviews[index], width: width)
       let needed = rows[rows.count - 1].items.isEmpty ? size.width : rows[rows.count - 1].width + spacing + size.width
       if needed > width, !rows[rows.count - 1].items.isEmpty {
         rows.append(Row(items: [index], width: size.width, height: size.height))

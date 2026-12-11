@@ -11,15 +11,19 @@ struct TripPlaceStep: View {
   @State private var query = ""
   @State private var matches = [TripCityMatch]()
   @State private var cities: [LibraryCity]?
+  @State private var searchFailed = false
 
   var body: some View {
     TripSearchField(prompt: copy("tripSetup.searchCity"), text: $query, palette: palette)
     if !trimmed.isEmpty {
       ForEach(savedMatches) { city in savedRow(city) }
-      ForEach(matches.filter { match in !savedMatches.contains { $0.city.localizedCaseInsensitiveCompare(match.locality) == .orderedSame } }, id: \.label) { match in
+      ForEach(matches.filter { !sameAsSaved($0) }, id: \.label) { match in
         Button { choose(match.locality, match.label) } label: {
           TripRow(title: match.locality, subtitle: match.label, symbol: "mappin.circle.fill", palette: palette)
         }.buttonStyle(HomeChromePressStyle())
+      }
+      if searchFailed {
+        Text(copy("errors.tryAgain")).font(.footnote).foregroundStyle(palette.muted)
       }
     } else if !saved.isEmpty {
       Text(copy("tripSetup.fromSaves")).font(.caption.weight(.bold)).textCase(.uppercase)
@@ -35,12 +39,13 @@ struct TripPlaceStep: View {
     }
     .task(id: trimmed) {
       matches = []
+      searchFailed = false
       guard trimmed.count >= 2 else { return }
       do {
         try await Task.sleep(for: .milliseconds(300))
         let found: [TripCityMatch] = try await backend.client.action("tripPlanner:searchTripCities", with: ["query": trimmed, "locale": copy.locale])
         if !Task.isCancelled { matches = found }
-      } catch {}
+      } catch { if !Task.isCancelled { searchFailed = true } }
     }
   }
 
@@ -52,6 +57,14 @@ struct TripPlaceStep: View {
 
   private var savedMatches: [LibraryCity] {
     saved.filter { $0.city.localizedStandardContains(trimmed) }
+  }
+
+  private func sameAsSaved(_ match: TripCityMatch) -> Bool {
+    savedMatches.contains { saved in
+      guard saved.city.localizedCaseInsensitiveCompare(match.locality) == .orderedSame,
+        let country = TripSetup.knownCountry(saved.city) else { return false }
+      return TripSetup.country(inLabel: match.label, locale: copy.locale) == country
+    }
   }
 
   private func savedRow(_ city: LibraryCity) -> some View {
