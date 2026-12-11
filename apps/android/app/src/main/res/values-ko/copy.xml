@@ -1517,4 +1517,14 @@
     <string name="item_savedFrom" formatted="false">%{source}에서 저장</string>
     <string name="calendar_emptyDay" formatted="false">이 날은 계획이 없어요</string>
     <string name="calendar_fromYourSaves" formatted="false">저장한 장소에서</string>
+    <string name="tripTimeline_dayStarts" formatted="false">하루 시작</string>
+    <string name="tripTimeline_walk" formatted="false">걸어서 %{time}</string>
+    <string name="tripTimeline_ride" formatted="false">차나 대중교통으로 %{time}</string>
+    <plurals name="tripTimeline_runsLate" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">이 날은 일정이 늦게 끝나요. %{formattedCount}곳을 다른 날로 옮기세요.</item>
+    </plurals>
+    <string name="tripTimeline_late" formatted="false">늦게 끝남</string>
+    <string name="tripTimeline_length" formatted="false">머무는 시간</string>
+    <string name="tripTimeline_suggestedLength" formatted="false">추천: %{time}</string>
+    <string name="tripTimeline_lengthLabel" formatted="false">%{name}에서 머무는 시간: %{time}</string>
 </resources>

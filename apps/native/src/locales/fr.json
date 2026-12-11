@@ -1663,5 +1663,17 @@
   "placePage.aboutTab": "À propos",
   "item.savedFrom": "Enregistré depuis %{source}",
   "calendar.emptyDay": "Rien de prévu ce jour-là",
-  "calendar.fromYourSaves": "De vos enregistrements"
+  "calendar.fromYourSaves": "De vos enregistrements",
+  "tripTimeline.dayStarts": "Début de la journée",
+  "tripTimeline.walk": "%{time} à pied",
+  "tripTimeline.ride": "%{time} en voiture ou en transports",
+  "tripTimeline.runsLate": {
+    "one": "Cette journée finit tard. Déplacez %{formattedCount} lieu vers un autre jour.",
+    "many": "Cette journée finit tard. Déplacez %{formattedCount} lieux vers un autre jour.",
+    "other": "Cette journée finit tard. Déplacez %{formattedCount} lieux vers un autre jour."
+  },
+  "tripTimeline.late": "Trop tard",
+  "tripTimeline.length": "Temps sur place",
+  "tripTimeline.suggestedLength": "Suggestion : %{time}",
+  "tripTimeline.lengthLabel": "Temps à %{name} : %{time}"
 }

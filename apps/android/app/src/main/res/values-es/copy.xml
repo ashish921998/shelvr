@@ -1667,4 +1667,16 @@
     <string name="item_savedFrom" formatted="false">Guardado de %{source}</string>
     <string name="calendar_emptyDay" formatted="false">Nada planeado este día</string>
     <string name="calendar_fromYourSaves" formatted="false">De tus guardados</string>
+    <string name="tripTimeline_dayStarts" formatted="false">El día empieza</string>
+    <string name="tripTimeline_walk" formatted="false">%{time} a pie</string>
+    <string name="tripTimeline_ride" formatted="false">%{time} en coche o transporte público</string>
+    <plurals name="tripTimeline_runsLate" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">Este día acaba tarde. Mueve %{formattedCount} lugar a otro día.</item>
+        <item quantity="many">Este día acaba tarde. Mueve %{formattedCount} lugares a otro día.</item>
+        <item quantity="other">Este día acaba tarde. Mueve %{formattedCount} lugares a otro día.</item>
+    </plurals>
+    <string name="tripTimeline_late" formatted="false">Acaba tarde</string>
+    <string name="tripTimeline_length" formatted="false">Tiempo aquí</string>
+    <string name="tripTimeline_suggestedLength" formatted="false">Sugerido: %{time}</string>
+    <string name="tripTimeline_lengthLabel" formatted="false">Tiempo en %{name}: %{time}</string>
 </resources>

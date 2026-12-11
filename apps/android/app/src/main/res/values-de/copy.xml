@@ -1592,4 +1592,15 @@
     <string name="item_savedFrom" formatted="false">Gespeichert von %{source}</string>
     <string name="calendar_emptyDay" formatted="false">An diesem Tag ist nichts geplant</string>
     <string name="calendar_fromYourSaves" formatted="false">Aus deinen Inhalten</string>
+    <string name="tripTimeline_dayStarts" formatted="false">Tagesbeginn</string>
+    <string name="tripTimeline_walk" formatted="false">%{time} zu Fuß</string>
+    <string name="tripTimeline_ride" formatted="false">%{time} mit Auto oder ÖPNV</string>
+    <plurals name="tripTimeline_runsLate" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">Dieser Tag wird zu lang. Verschiebe %{formattedCount} Ort auf einen anderen Tag.</item>
+        <item quantity="other">Dieser Tag wird zu lang. Verschiebe %{formattedCount} Orte auf einen anderen Tag.</item>
+    </plurals>
+    <string name="tripTimeline_late" formatted="false">Zu spät</string>
+    <string name="tripTimeline_length" formatted="false">Zeit vor Ort</string>
+    <string name="tripTimeline_suggestedLength" formatted="false">Vorschlag: %{time}</string>
+    <string name="tripTimeline_lengthLabel" formatted="false">Zeit bei %{name}: %{time}</string>
 </resources>

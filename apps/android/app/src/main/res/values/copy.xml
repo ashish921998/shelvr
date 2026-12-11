@@ -1592,4 +1592,15 @@
     <string name="item_savedFrom" formatted="false">Saved from %{source}</string>
     <string name="calendar_emptyDay" formatted="false">Nothing planned this day</string>
     <string name="calendar_fromYourSaves" formatted="false">From your saves</string>
+    <string name="tripTimeline_dayStarts" formatted="false">Day starts</string>
+    <string name="tripTimeline_walk" formatted="false">%{time} on foot</string>
+    <string name="tripTimeline_ride" formatted="false">%{time} by car or transit</string>
+    <plurals name="tripTimeline_runsLate" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">This day runs late. Move %{formattedCount} place to another day.</item>
+        <item quantity="other">This day runs late. Move %{formattedCount} places to another day.</item>
+    </plurals>
+    <string name="tripTimeline_late" formatted="false">Runs late</string>
+    <string name="tripTimeline_length" formatted="false">Time here</string>
+    <string name="tripTimeline_suggestedLength" formatted="false">Suggested: %{time}</string>
+    <string name="tripTimeline_lengthLabel" formatted="false">Time at %{name}: %{time}</string>
 </resources>

@@ -5,6 +5,7 @@ import SwiftUI
 struct CityTripView: View {
   let id: String
   var sharedOnly = false
+  var open: (String) -> Void = { _ in }
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
   @Environment(\.dismiss) private var dismiss
@@ -35,7 +36,9 @@ struct CityTripView: View {
   @State private var onScreen = false
   @State private var framedKey: Set<String> = []
   @State private var appearances = 0
+  @State private var placeSheet: MapPlace?
   @Environment(\.palette) private var palette
+  @Environment(\.locale) private var locale
 
   var body: some View {
     Group {
@@ -102,6 +105,14 @@ struct CityTripView: View {
           Button(copy("common.cancel"), role: .cancel) {}
         }
         .sheet(item: $editing) { stop in TripStopEditor(stop: stop) { undo = nil }.paletteSheet() }
+        .sheet(item: $placeSheet) { place in
+          MapPlaceSheet(place: place, todayHours: nil) { route in
+            placeSheet = nil
+            open(route)
+          }
+          .presentationDetents([.medium, .large])
+          .environment(\.palette, palette.raised)
+        }
         .sheet(item: $sharing) { link in ActivitySheet(items: [link.url]) }
         .socialOperation(shareGate, failure: copy("errors.tryAgain"), close: copy("common.close"))
         .navigationTitle(trip.name ?? copy("tripPlanner.tripTitle", ["city": trip.city]))
@@ -183,7 +194,7 @@ struct CityTripView: View {
         VStack(alignment: .leading, spacing: 0) {
           notices
           if let day = shown.day {
-            stops(trip, day: day)
+            stops(trip, day: day, timed: true)
             details(trip)
           } else {
             ForEach(1..<(trip.days.count + 1), id: \.self) { day in daySection(trip, day: day) }
@@ -240,16 +251,40 @@ struct CityTripView: View {
     }
   }
 
-  @ViewBuilder private func stops(_ trip: CityTrip, day: Int) -> some View {
+  @ViewBuilder private func stops(_ trip: CityTrip, day: Int, timed: Bool = false) -> some View {
     let stops = trip.stops(on: day)
+    let timeline = timed && day > 0 && !stops.isEmpty ? trip.timeline(for: day) : nil
+    if let timeline {
+      TripDayHeader(day: timeline, count: stops.count) { start in setStart(start, day: day) }
+    }
     if stops.isEmpty && day != 0 {
       Text(copy("tripSetup.emptyDay")).font(.subheadline).foregroundStyle(palette.muted)
         .padding(.horizontal, 20).padding(.vertical, 8)
     }
     ForEach(Array(stops.enumerated()), id: \.element.id) { position, stop in
-      editableRow(stop, trip: trip, day: day, index: position).id(stop.id)
+      let timing = timeline?.stops.indices.contains(position) == true ? timeline?.stops[position] : nil
+      editableRow(stop, trip: trip, day: day, index: position, timing: timing).id(stop.id)
     }
     add(day: day)
+  }
+
+  private func setStart(_ start: Int, day: Int) {
+    change {
+      try await backend.setTripDayStart(id, day: day, time: TripTimeline.text(start))
+      Analytics.capture("trip_plan_day_start_set", ["reset": false])
+    }
+  }
+
+  private func setLength(_ minutes: Int?, of stop: CityTrip.Stop) {
+    change {
+      try await backend.setStopMinutes(stop.id, minutes: minutes)
+      Analytics.capture("trip_plan_stop_length_set", ["minutes": minutes ?? TripTimeline.suggestedMinutes(for: stop), "reset": minutes == nil])
+    }
+  }
+
+  private func openPlace(_ stop: CityTrip.Stop, in trip: CityTrip) {
+    Analytics.capture("trip_plan_stop_opened", ["source": stop.source ?? "added", "action": "card"])
+    placeSheet = stop.mapPlace(in: trip.city)
   }
 
   @ViewBuilder private func details(_ trip: CityTrip) -> some View {
@@ -309,17 +344,25 @@ struct CityTripView: View {
     }
   }
 
-  private func editableRow(_ stop: CityTrip.Stop, trip: CityTrip, day: Int, index: Int) -> some View {
+  private func editableRow(_ stop: CityTrip.Stop, trip: CityTrip, day: Int, index: Int, timing: TripTimelineStop? = nil) -> some View {
     let count = trip.stops(on: day).count
     let chosen = selected == stop.id
     return HStack(alignment: .top, spacing: 4) {
-      Button {
-        selected = stop.id
-        if detent == .full { detent = .half }
-        withAnimation(.snappy) { camera = TripCamera.stop(stop) }
-      } label: { row(stop, number: index + 1, day: day, chosen: chosen) }
-      .buttonStyle(.plain)
-      .accessibilityAddTraits(chosen ? .isSelected : [])
+      if let timing { clockColumn(timing) }
+      VStack(alignment: .leading, spacing: 6) {
+        Button {
+          selected = stop.id
+          if detent == .full { detent = .half }
+          withAnimation(.snappy) { camera = TripCamera.stop(stop) }
+          openPlace(stop, in: trip)
+        } label: { row(stop, number: index + 1, day: day, chosen: chosen, timed: timing != nil) }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(chosen ? .isSelected : [])
+        if let timing {
+          TripStopChips(stop: stop, timing: timing, city: trip.city) { minutes in setLength(minutes, of: stop) }
+            .padding(.leading, 38)
+        }
+      }
       Menu {
         Button(copy("plan.openMaps")) { openInMaps(stop) }
         Button(copy("tripPlanner.stopDetails")) { editing = stop }
@@ -347,8 +390,23 @@ struct CityTripView: View {
       }
       .accessibilityLabel(copy("tripPlanner.stopActions", ["name": stop.name]))
     }
-    .padding(.leading, 20).padding(.trailing, 8).padding(.vertical, 6)
+    .padding(.leading, timing == nil ? 20 : 12).padding(.trailing, 8).padding(.vertical, 6)
     .background(chosen ? palette.frame : .clear)
+  }
+
+  private func clockColumn(_ timing: TripTimelineStop) -> some View {
+    VStack(alignment: .trailing, spacing: 6) {
+      if let leg = timing.leg { TripLegLabel(leg: leg) }
+      Text(TripTimeText.clock(timing.start, locale: locale))
+        .font(.caption.weight(.semibold).monospacedDigit())
+        .foregroundStyle(timing.late ? palette.primaryText : palette.foreground)
+      if timing.late {
+        Image(systemName: "exclamationmark.triangle.fill").font(.caption2).foregroundStyle(palette.primaryText)
+          .accessibilityLabel(copy("tripTimeline.late"))
+      }
+    }
+    .frame(width: 64, alignment: .trailing)
+    .padding(.top, 4)
   }
 
   private func openInMaps(_ stop: CityTrip.Stop) {
@@ -381,8 +439,8 @@ struct CityTripView: View {
     }
   }
 
-  private func row(_ stop: CityTrip.Stop, number: Int, day: Int, chosen: Bool) -> some View {
-    let meta = [stop.time, stop.area].compactMap { $0 }.joined(separator: " · ")
+  private func row(_ stop: CityTrip.Stop, number: Int, day: Int, chosen: Bool, timed: Bool = false) -> some View {
+    let meta = (timed ? [stop.area] : [stop.time, stop.area]).compactMap { $0 }.joined(separator: " · ")
     return HStack(alignment: .top, spacing: 12) {
       Text(number.formatted())
         .font(.system(size: 13, weight: .bold, design: .rounded))

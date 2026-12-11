@@ -1,0 +1,72 @@
+import Foundation
+import Testing
+@testable import ShelvrKit
+
+private func trip(_ day: String, stay: String = "", starts: String = "") throws -> CityTrip {
+  try JSONDecoder().decode(CityTrip.self, from: Data("""
+    {"city":"Paris",\(stay)\(starts)"days":[[\(day)]],"unplanned":[]}
+    """.utf8))
+}
+
+private let cafe = #"{"_id":"cafe","name":"Cafe","lat":48.8600,"lng":2.3400,"category":"Cafe"}"#
+private let museum = #"{"_id":"museum","name":"Museum","lat":48.8610,"lng":2.3410,"category":"Museum"}"#
+private let lunch = #"{"_id":"lunch","name":"Bistro","lat":48.8615,"lng":2.3415,"slot":"lunch"}"#
+private let dinner = #"{"_id":"dinner","name":"Dinner","lat":48.8620,"lng":2.3420,"category":"Restaurant","slot":"dinner"}"#
+private let versailles = #"{"_id":"versailles","name":"Versailles","lat":48.8049,"lng":2.1204,"category":"Castle"}"#
+
+@Test func aDayRunsFromItsStartThroughEachStop() throws {
+  let day = try trip([cafe, museum].joined(separator: ",")).timeline(for: 1)
+  #expect(day.start == 9 * 60)
+  #expect(day.stops.map(\.minutes) == [45, 120])
+  #expect(day.stops[0].start == 9 * 60)
+  #expect(day.stops[0].leg == nil)
+  let walk = try #require(day.stops[1].leg)
+  #expect(walk.mode == .walk)
+  #expect(day.stops[1].start == 9 * 60 + 45 + walk.minutes)
+  #expect(day.lateCount == 0)
+}
+
+@Test func aSavedStartAndLengthWin() throws {
+  let set = #"{"_id":"cafe","name":"Cafe","lat":48.86,"lng":2.34,"category":"Cafe","minutes":20}"#
+  let day = try trip(set, starts: #""dayStarts":["07:30"],"#).timeline(for: 1)
+  #expect(day.start == 7 * 60 + 30)
+  #expect(day.stops[0].start == 7 * 60 + 30)
+  #expect(day.stops[0].minutes == 20)
+  #expect(try trip(set, starts: #""dayStarts":[null],"#).timeline(for: 1).start == 9 * 60)
+}
+
+@Test func mealsAndSetTimesWaitForTheirHour() throws {
+  let fixed = #"{"_id":"show","name":"Show","lat":48.8625,"lng":2.3425,"time":"16:00"}"#
+  let day = try trip([cafe, lunch, fixed, dinner].joined(separator: ",")).timeline(for: 1)
+  #expect(day.stops.map(\.start) == [9 * 60, 12 * 60, 16 * 60, 19 * 60])
+  #expect(day.stops[1].minutes == 75)
+}
+
+@Test func farStopsDriveAndTheStayStartsTheDay() throws {
+  let hotel = #""stay":{"name":"Hotel","lat":48.8600,"lng":2.3400},"#
+  let day = try trip([versailles, cafe].joined(separator: ","), stay: hotel).timeline(for: 1)
+  let out = try #require(day.stops[0].leg)
+  #expect(out.mode == .drive)
+  #expect(out.km > 20)
+  #expect(day.stops[0].start == 9 * 60 + out.minutes)
+  #expect(day.km > 40)
+  #expect(try trip(cafe, stay: hotel).timeline(for: 1).stops[0].leg == nil)
+}
+
+@Test func aDayThatRunsPastLateEveningIsFlaggedNotWrapped() throws {
+  let long = (0..<9).map { #"{"_id":"m\#($0)","name":"M","lat":48.86,"lng":2.34,"category":"AmusementPark"}"# }
+  let day = try trip(long.joined(separator: ","), starts: #""dayStarts":["09:00"],"#).timeline(for: 1)
+  #expect(day.lateCount > 0)
+  #expect(day.stops.first?.late == false)
+  #expect(TripTimeline.text(25 * 60 + 5) == "01:05")
+  let bar = #"{"_id":"bar","name":"Bar","lat":48.86,"lng":2.34,"category":"Nightlife"}"#
+  let night = try trip(bar, starts: #""dayStarts":["23:30"],"#).timeline(for: 1)
+  #expect(night.lateCount == 0)
+}
+
+@Test func clockTextIsStrict() {
+  #expect(TripTimeline.clock("08:05") == 8 * 60 + 5)
+  #expect(TripTimeline.clock("8:05") == nil)
+  #expect(TripTimeline.clock("24:00") == nil)
+  #expect(TripTimeline.clock(nil) == nil)
+}

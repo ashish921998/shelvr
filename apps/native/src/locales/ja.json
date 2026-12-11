@@ -1513,5 +1513,15 @@
   "placePage.aboutTab": "概要",
   "item.savedFrom": "%{source}から保存",
   "calendar.emptyDay": "この日の予定はありません",
-  "calendar.fromYourSaves": "保存したものから"
+  "calendar.fromYourSaves": "保存したものから",
+  "tripTimeline.dayStarts": "一日の開始",
+  "tripTimeline.walk": "徒歩%{time}",
+  "tripTimeline.ride": "車または公共交通機関で%{time}",
+  "tripTimeline.runsLate": {
+    "other": "この日は遅くまでかかります。%{formattedCount}か所を別の日に移動してください。"
+  },
+  "tripTimeline.late": "遅すぎます",
+  "tripTimeline.length": "滞在時間",
+  "tripTimeline.suggestedLength": "おすすめ：%{time}",
+  "tripTimeline.lengthLabel": "%{name}での滞在時間：%{time}"
 }

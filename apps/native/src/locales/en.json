@@ -1588,5 +1588,16 @@
   "placePage.aboutTab": "About",
   "item.savedFrom": "Saved from %{source}",
   "calendar.emptyDay": "Nothing planned this day",
-  "calendar.fromYourSaves": "From your saves"
+  "calendar.fromYourSaves": "From your saves",
+  "tripTimeline.dayStarts": "Day starts",
+  "tripTimeline.walk": "%{time} on foot",
+  "tripTimeline.ride": "%{time} by car or transit",
+  "tripTimeline.runsLate": {
+    "one": "This day runs late. Move %{formattedCount} place to another day.",
+    "other": "This day runs late. Move %{formattedCount} places to another day."
+  },
+  "tripTimeline.late": "Runs late",
+  "tripTimeline.length": "Time here",
+  "tripTimeline.suggestedLength": "Suggested: %{time}",
+  "tripTimeline.lengthLabel": "Time at %{name}: %{time}"
 }

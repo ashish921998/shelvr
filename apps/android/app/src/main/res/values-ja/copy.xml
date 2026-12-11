@@ -1517,4 +1517,14 @@
     <string name="item_savedFrom" formatted="false">%{source}から保存</string>
     <string name="calendar_emptyDay" formatted="false">この日の予定はありません</string>
     <string name="calendar_fromYourSaves" formatted="false">保存したものから</string>
+    <string name="tripTimeline_dayStarts" formatted="false">一日の開始</string>
+    <string name="tripTimeline_walk" formatted="false">徒歩%{time}</string>
+    <string name="tripTimeline_ride" formatted="false">車または公共交通機関で%{time}</string>
+    <plurals name="tripTimeline_runsLate" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">この日は遅くまでかかります。%{formattedCount}か所を別の日に移動してください。</item>
+    </plurals>
+    <string name="tripTimeline_late" formatted="false">遅すぎます</string>
+    <string name="tripTimeline_length" formatted="false">滞在時間</string>
+    <string name="tripTimeline_suggestedLength" formatted="false">おすすめ：%{time}</string>
+    <string name="tripTimeline_lengthLabel" formatted="false">%{name}での滞在時間：%{time}</string>
 </resources>

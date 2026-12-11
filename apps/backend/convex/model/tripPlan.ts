@@ -38,6 +38,8 @@ export const UNPLANNED_DAY = 0;
 
 export const MAX_TRIP_STOP_NOTE_CHARS = 500;
 export const TRIP_STOP_TIME = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+export const MIN_TRIP_STOP_MINUTES = 5;
+export const MAX_TRIP_STOP_MINUTES = 720;
 
 export const tripPlanStopValidator = v.object({
   _id: v.id("tripStops"),
@@ -53,6 +55,7 @@ export const tripPlanStopValidator = v.object({
   slot: v.optional(tripSlotValidator),
   time: v.optional(v.string()),
   note: v.optional(v.string()),
+  minutes: v.optional(v.number()),
 });
 export type TripPlanStop = Infer<typeof tripPlanStopValidator>;
 
@@ -87,6 +90,7 @@ export const tripPlanDetailValidator = v.object({
   pace: tripPaceValidator,
   interests: v.array(tripInterestValidator),
   stay: v.optional(tripStayValidator),
+  dayStarts: v.optional(v.array(v.union(v.string(), v.null()))),
   createdAt: v.number(),
   /** `days[0]` is day 1. Stops are in visiting order. */
   days: v.array(v.array(tripPlanStopValidator)),
