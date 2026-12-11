@@ -26,7 +26,7 @@ public struct AppleSignInFailure: Sendable, Equatable {
     immediate = elapsed < Self.quickFailure
     reason =
       switch (authorization, code) {
-      case (true, Self.unknownCode) where immediate: .unavailable
+      case (true, Self.unknownCode): .unavailable
       case (true, Self.notInteractiveCode): .notInteractive
       default: .refused
       }

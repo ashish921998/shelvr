@@ -23,11 +23,11 @@ struct SignInFailureTests {
     #expect(failure.messageKey == "account.appleUnavailable")
   }
 
-  @Test func anUnknownErrorAfterTheSheetShowedIsAPlainFailure() throws {
-    let failure = try #require(AppleSignInFailure(domain: domain, code: 1000, elapsed: 12))
-    #expect(failure.reason == .refused)
+  @Test func anUnknownErrorAfterTheSettingsAlertIsStillUnavailableButNotInstant() throws {
+    let failure = try #require(AppleSignInFailure(domain: domain, code: 1000, elapsed: 5.4))
+    #expect(failure.reason == .unavailable)
     #expect(!failure.immediate)
-    #expect(failure.messageKey == "account.appleFailed")
+    #expect(failure.messageKey == "account.appleUnavailable")
   }
 
   @Test func otherCodesAndDomainsArePlainFailures() throws {
