@@ -1451,6 +1451,33 @@
     <string name="tripSetup_popularCountries" formatted="false">人気の旅行先</string>
     <string name="tripSetup_allCountries" formatted="false">すべての国・地域</string>
     <string name="tripSetup_removeCountry" formatted="false">%{name}を削除</string>
+    <string name="tripSetup_whereTitle" formatted="false">どこへ行く？</string>
+    <string name="tripSetup_searchCity" formatted="false">都市を検索</string>
+    <string name="tripSetup_fromSaves" formatted="false">保存したスポットから</string>
+    <string name="tripSetup_severalCities" formatted="false">複数の都市に行く？国を選ぶ</string>
+    <string name="tripSetup_whichCountry" formatted="false">%{city}はどの国？</string>
+    <string name="tripSetup_whenCity" formatted="false">%{city}にはいつ行く？</string>
+    <string name="tripSetup_flexible" formatted="false">日数で決める</string>
+    <string name="tripSetup_specificDates" formatted="false">日付を指定</string>
+    <string name="tripSetup_changeAnswer" formatted="false">この回答を変更</string>
+    <string name="tripSetup_howTitle" formatted="false">どう始める？</string>
+    <string name="tripSetup_buildTitle" formatted="false">おまかせで作る</string>
+    <string name="tripSetup_buildDetail" formatted="false">%{city}で保存したスポットを日ごとに組み立てます。</string>
+    <string name="tripSetup_buildListDetail" formatted="false">このリストの%{city}のスポットを日ごとに組み立てます。</string>
+    <string name="tripSetup_blankTitle" formatted="false">白紙から始める</string>
+    <string name="tripSetup_blankDetail" formatted="false">空の日程に自分で立ち寄り先を追加します。</string>
+    <string name="tripSetup_stayTitle" formatted="false">どこに泊まる？</string>
+    <string name="tripSetup_stayHint" formatted="false">毎日の始まりと終わりが宿の近くになります。スキップもできます。</string>
+    <string name="tripSetup_stayNearSavesDetail" formatted="false">保存したスポットの中心</string>
+    <string name="tripSetup_dropPinDetail" formatted="false">地図で場所を選ぶ</string>
+    <string name="tripSetup_tapMap" formatted="false">泊まる場所を地図でタップしてください。</string>
+    <string name="tripSetup_createTrip" formatted="false">旅行を作成</string>
+    <string name="tripSetup_creating" formatted="false">旅行を準備しています…</string>
+    <string name="tripSetup_stepOf" formatted="false">ステップ%{step}/%{total}</string>
+    <string name="tripSetup_changeCover" formatted="false">カバー写真を変更</string>
+    <string name="tripSetup_removeCover" formatted="false">カバー写真を削除</string>
+    <string name="tripSetup_changeStay" formatted="false">別の宿を選ぶ</string>
+    <string name="tripSetup_stayCountry" formatted="false">まず%{city}がある国を選んでください</string>
     <string name="tripDay_overview" formatted="false">概要</string>
     <string name="tripDay_progress" formatted="false">%{total}件中%{current}件目</string>
     <string name="tripDay_selectedStops" formatted="false">追加するスポット</string>

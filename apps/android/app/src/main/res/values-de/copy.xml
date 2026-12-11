@@ -1524,6 +1524,33 @@
     <string name="tripSetup_popularCountries" formatted="false">Beliebte Reiseziele</string>
     <string name="tripSetup_allCountries" formatted="false">Alle Länder</string>
     <string name="tripSetup_removeCountry" formatted="false">%{name} entfernen</string>
+    <string name="tripSetup_whereTitle" formatted="false">Wohin geht die Reise?</string>
+    <string name="tripSetup_searchCity" formatted="false">Stadt suchen</string>
+    <string name="tripSetup_fromSaves" formatted="false">Aus deinen gespeicherten Orten</string>
+    <string name="tripSetup_severalCities" formatted="false">Mehrere Städte? Länder auswählen</string>
+    <string name="tripSetup_whichCountry" formatted="false">In welchem Land liegt %{city}?</string>
+    <string name="tripSetup_whenCity" formatted="false">Wann reist du nach %{city}?</string>
+    <string name="tripSetup_flexible" formatted="false">Flexibel</string>
+    <string name="tripSetup_specificDates" formatted="false">Feste Daten</string>
+    <string name="tripSetup_changeAnswer" formatted="false">Diese Antwort ändern</string>
+    <string name="tripSetup_howTitle" formatted="false">Wie sollen wir anfangen?</string>
+    <string name="tripSetup_buildTitle" formatted="false">Plan für mich erstellen</string>
+    <string name="tripSetup_buildDetail" formatted="false">Wir verteilen deine gespeicherten Orte in %{city} auf die Tage.</string>
+    <string name="tripSetup_buildListDetail" formatted="false">Wir verteilen die Orte dieser Liste in %{city} auf die Tage.</string>
+    <string name="tripSetup_blankTitle" formatted="false">Leer beginnen</string>
+    <string name="tripSetup_blankDetail" formatted="false">Leere Tage. Füge selbst Stopps hinzu.</string>
+    <string name="tripSetup_stayTitle" formatted="false">Wo übernachtest du?</string>
+    <string name="tripSetup_stayHint" formatted="false">Damit jeder Tag in deiner Nähe beginnt und endet. Du kannst das überspringen.</string>
+    <string name="tripSetup_stayNearSavesDetail" formatted="false">Die Mitte deiner gespeicherten Orte</string>
+    <string name="tripSetup_dropPinDetail" formatted="false">Wähle den Ort auf einer Karte</string>
+    <string name="tripSetup_tapMap" formatted="false">Tippe auf der Karte auf deine Unterkunft.</string>
+    <string name="tripSetup_createTrip" formatted="false">Reise anlegen</string>
+    <string name="tripSetup_creating" formatted="false">Deine Reise wird angelegt…</string>
+    <string name="tripSetup_stepOf" formatted="false">Schritt %{step} von %{total}</string>
+    <string name="tripSetup_changeCover" formatted="false">Titelbild ändern</string>
+    <string name="tripSetup_removeCover" formatted="false">Titelbild entfernen</string>
+    <string name="tripSetup_changeStay" formatted="false">Andere Unterkunft wählen</string>
+    <string name="tripSetup_stayCountry" formatted="false">Wähle zuerst, in welchem Land %{city} liegt</string>
     <string name="tripDay_overview" formatted="false">Übersicht</string>
     <string name="tripDay_progress" formatted="false">%{current} von %{total}</string>
     <string name="tripDay_selectedStops" formatted="false">Stopps zum Hinzufügen</string>

@@ -95,6 +95,12 @@ extension Backend {
     try await client.mutation("tripPlannerData:renameTripPlan", with: ["tripId": id, "name": name])
   }
 
+  public func setTripCover(_ id: String, cover: String?) async throws {
+    var args: [String: ConvexEncodable?] = ["tripId": id]
+    if let cover { args["cover"] = cover }
+    try await client.mutation("tripPlannerData:setTripCover", with: args)
+  }
+
   public func updateStop(_ stop: CityTrip.Stop, time: String, note: String) async throws {
     var args: [String: ConvexEncodable?] = ["stopId": stop.id]
     if time != (stop.time ?? "") { args.updateValue(time.isEmpty ? nil : time, forKey: "time") }

@@ -6,6 +6,14 @@ public enum PlanRoutes {
     return value
   }
 
+  public static func tripSetup(_ link: AppLink) -> (city: String, listID: String?)? {
+    guard link.path == ["new-trip"] else { return nil }
+    let city = link.query.first(where: { $0.name == "city" })?.value?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    let list = listID(link)
+    if list != nil, city.isEmpty { return nil }
+    return (city, list)
+  }
+
   public static func needsLoadedPlan(_ link: AppLink) -> Bool {
     !allowedWithoutPersonalAccess(link)
   }

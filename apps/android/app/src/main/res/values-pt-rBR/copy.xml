@@ -1597,6 +1597,33 @@
     <string name="tripSetup_popularCountries" formatted="false">Destinos populares</string>
     <string name="tripSetup_allCountries" formatted="false">Todos os países</string>
     <string name="tripSetup_removeCountry" formatted="false">Remover %{name}</string>
+    <string name="tripSetup_whereTitle" formatted="false">Para onde você vai?</string>
+    <string name="tripSetup_searchCity" formatted="false">Buscar uma cidade</string>
+    <string name="tripSetup_fromSaves" formatted="false">Dos seus lugares salvos</string>
+    <string name="tripSetup_severalCities" formatted="false">Vai a várias cidades? Escolha os países</string>
+    <string name="tripSetup_whichCountry" formatted="false">Em que país fica %{city}?</string>
+    <string name="tripSetup_whenCity" formatted="false">Quando você vai para %{city}?</string>
+    <string name="tripSetup_flexible" formatted="false">Flexível</string>
+    <string name="tripSetup_specificDates" formatted="false">Datas definidas</string>
+    <string name="tripSetup_changeAnswer" formatted="false">Mudar esta resposta</string>
+    <string name="tripSetup_howTitle" formatted="false">Como vamos começar?</string>
+    <string name="tripSetup_buildTitle" formatted="false">Monte para mim</string>
+    <string name="tripSetup_buildDetail" formatted="false">Vamos distribuir seus lugares salvos em %{city} pelos dias.</string>
+    <string name="tripSetup_buildListDetail" formatted="false">Vamos distribuir os lugares desta lista em %{city} pelos dias.</string>
+    <string name="tripSetup_blankTitle" formatted="false">Começar do zero</string>
+    <string name="tripSetup_blankDetail" formatted="false">Dias vazios. Adicione as paradas você mesmo.</string>
+    <string name="tripSetup_stayTitle" formatted="false">Onde você vai ficar?</string>
+    <string name="tripSetup_stayHint" formatted="false">Assim cada dia começa e termina perto de você. Você pode pular esta etapa.</string>
+    <string name="tripSetup_stayNearSavesDetail" formatted="false">O centro dos seus lugares salvos</string>
+    <string name="tripSetup_dropPinDetail" formatted="false">Escolha o local no mapa</string>
+    <string name="tripSetup_tapMap" formatted="false">Toque no mapa onde você vai ficar.</string>
+    <string name="tripSetup_createTrip" formatted="false">Criar viagem</string>
+    <string name="tripSetup_creating" formatted="false">Preparando sua viagem…</string>
+    <string name="tripSetup_stepOf" formatted="false">Etapa %{step} de %{total}</string>
+    <string name="tripSetup_changeCover" formatted="false">Trocar foto de capa</string>
+    <string name="tripSetup_removeCover" formatted="false">Remover foto de capa</string>
+    <string name="tripSetup_changeStay" formatted="false">Escolher outra hospedagem</string>
+    <string name="tripSetup_stayCountry" formatted="false">Primeiro escolha em que país fica %{city}</string>
     <string name="tripDay_overview" formatted="false">Visão geral</string>
     <string name="tripDay_progress" formatted="false">%{current} de %{total}</string>
     <string name="tripDay_selectedStops" formatted="false">Paradas para adicionar</string>

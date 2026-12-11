@@ -810,6 +810,37 @@ describe("renameTripPlan", () => {
   });
 });
 
+describe("setTripCover", () => {
+  it("sets a cover photo on a trip, and clears it", async () => {
+    const { t, tripId } = await setup(TRIP);
+    const cover = "/9j/4AAQSkZJRg==";
+    await t.mutation(api.tripPlannerData.setTripCover, { tripId, cover });
+    expect(
+      (await t.query(api.tripPlannerData.getTripPlan, { tripId }))?.cover,
+    ).toBe(cover);
+    await t.mutation(api.tripPlannerData.setTripCover, { tripId });
+    expect(
+      (await t.query(api.tripPlannerData.getTripPlan, { tripId }))?.cover,
+    ).toBeUndefined();
+  });
+
+  it("refuses a cover that is not a small JPEG", async () => {
+    const { t, tripId } = await setup(TRIP);
+    await expect(
+      t.mutation(api.tripPlannerData.setTripCover, {
+        tripId,
+        cover: "iVBORw0KGgo=",
+      }),
+    ).rejects.toThrow("Invalid cover");
+    await expect(
+      t.mutation(api.tripPlannerData.setTripCover, {
+        tripId,
+        cover: "/9j/" + "A".repeat(96_000),
+      }),
+    ).rejects.toThrow("Invalid cover");
+  });
+});
+
 async function testKey(): Promise<string> {
   const pair = await crypto.subtle.generateKey(
     { name: "ECDSA", namedCurve: "P-256" },
