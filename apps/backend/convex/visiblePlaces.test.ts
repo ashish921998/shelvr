@@ -74,6 +74,19 @@ describe("a city of saves with long readings", () => {
     expect(filed).toHaveLength(100);
   });
 
+  it("still reads every save of a space that fits in one read", async () => {
+    const { t, seed } = await setup();
+    await seed("Lisbon", 100, 38.7);
+    const id = await t.mutation(api.spaces.ensureCitySpace, {
+      city: "Lisbon",
+    });
+
+    const cards = await t.query(api.spaces.getSpaceCards, { id });
+    expect(cards?.items).toHaveLength(100);
+    const space = await t.query(api.spaces.getSpace, { id });
+    expect(space?.items).toHaveLength(100);
+  });
+
   it("keeps a city space of long saves readable, newest first", async () => {
     const { t, seed } = await setup();
     await seed("Lisbon", 200, 38.7);

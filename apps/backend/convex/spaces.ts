@@ -63,8 +63,8 @@ const spaceFields = {
   suggestedPreviewItemIds: v.optional(v.array(v.id("items"))),
 };
 
-const SPACE_ITEM_BYTES = 8 * 1024 * 1024;
-const SPACE_PAGE_BYTES = 6 * 1024 * 1024;
+const SPACE_ITEM_BYTES = 13 * 1024 * 1024;
+const SPACE_PAGE_BYTES = 11 * 1024 * 1024;
 const SPACE_SUGGESTION_BYTES = 2 * 1024 * 1024;
 const SPACE_DELETE_BATCH = 500;
 
