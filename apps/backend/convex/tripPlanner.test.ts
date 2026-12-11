@@ -1136,6 +1136,60 @@ describe("createTripPlan with Apple Maps", () => {
     expect(day.some((stop) => stop.name === "Museu do Oriente")).toBe(true);
   });
 
+  it("still finds breakfast for a day when another day holds both saved bakeries", async () => {
+    await stubMaps();
+    let n = 0;
+    const fetchMock = vi.fn(async (input: string) => {
+      const url = new URL(input);
+      if (url.pathname === "/v1/token")
+        return Response.json({ accessToken: "maps", expiresInSeconds: 1800 });
+      if (!url.searchParams.has("includePoiCategories"))
+        return Response.json({ results: [] });
+      const q = url.searchParams.get("q");
+      const category =
+        q === "bakery"
+          ? "Bakery"
+          : url.searchParams.get("includePoiCategories")!.split(",")[0];
+      n++;
+      return reply(
+        [0, 1, 2, 3, 4].map((k) => ({
+          name: `${category} ${n}-${k}`,
+          id: `${category}-${n}-${k}`,
+          poiCategory: category,
+          latitude: 38.708 + k * 0.002,
+          longitude: -9.15 + n * 0.004,
+        })),
+      );
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const pin = (name: string, lng: number, category: string) => ({
+      title: name,
+      places: [name],
+      pins: [{ name, lat: 38.712, lng, appleId: `A-${name}`, category }],
+    });
+    const { t } = await setup([
+      pin("Manteigaria", -9.152, "Bakery"),
+      pin("Pastéis de Belém", -9.1515, "Bakery"),
+      pin("Museu do Oriente", -9.128, "Museum"),
+    ]);
+    const result = await t.action(api.tripPlanner.createTripPlan, {
+      city: "Lisbon",
+      days: 2,
+      pace: "easy",
+      interests: ["culture", "food"],
+      locale: "en-GB",
+    });
+    expect(searches(fetchMock).map((search) => search.q)).toContain("bakery");
+    const trip = await t.query(api.tripPlannerData.getTripPlan, {
+      tripId: result.tripId!,
+    });
+    const bakery = (name: string) =>
+      name === "Manteigaria" ||
+      name === "Pastéis de Belém" ||
+      name.startsWith("Bakery");
+    expect(trip!.days.map((day) => bakery(day[0].name))).toEqual([true, true]);
+  });
+
   it("stores the interests sent and suggests nothing when none are", async () => {
     await stubMaps();
     const fetchMock = fakeApple();

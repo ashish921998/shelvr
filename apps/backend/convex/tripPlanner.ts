@@ -512,11 +512,10 @@ export const createTripPlan = action({
       claim.days - dayTrips.length,
       city.length,
     );
-    const needs = rhythmNeeds(
-      dayRhythm(args.pace, interests),
-      claim.days - dayTrips.length,
-      city,
-    );
+    const needs = rhythmNeeds(dayRhythm(args.pace, interests), city, {
+      days: claim.days - dayTrips.length,
+      pace: args.pace,
+    });
     const inCity =
       maps !== null && cityCentre !== null && wanted > 0 && interests.length > 0
         ? await suggestStops(
