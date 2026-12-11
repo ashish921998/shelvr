@@ -193,6 +193,8 @@ struct SignInView: View {
     case let .failed(domain, code):
       let elapsed = Date.now.timeIntervalSince(browserBegan ?? began)
       guard let failure = AppleSignInFailure(domain: domain, code: code, elapsed: elapsed) else {
+        problem = nil
+        retryPolicy.reset()
         cancelled()
         return
       }
