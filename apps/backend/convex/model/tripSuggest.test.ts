@@ -1327,6 +1327,33 @@ describe("day rhythm", () => {
     });
   });
 
+  it("keeps a bakery first and the bar last when drinks are chosen without food", () => {
+    const orsay = paris("Musée d'Orsay", 48.86, 2.3266, "Museum", "save");
+    const rodin = paris("Musée Rodin", 48.8553, 2.3158, "Museum", "save");
+    const picasso = paris("Musée Picasso", 48.8598, 2.3625, "Museum", "save");
+    const at = { lat: 48.86, lng: 2.3 };
+    const order = (
+      stops: PlannedStop[],
+      pace: "balanced" | "packed",
+    ): string[] =>
+      routeOrder(stops, at, dayRhythm(pace, ["culture", "drinks"]).steps).map(
+        (stop) => stop.name,
+      );
+    expect(
+      order(
+        [louvre, orsay, { ...stohrer, source: "save" }, rodin, bar],
+        "balanced",
+      )[0],
+    ).toBe("Stohrer");
+    expect(order([louvre, orsay, rodin, bar, picasso], "packed").at(-1)).toBe(
+      "Le Mary Celeste",
+    );
+    expect(dayRhythm("packed", ["culture", "drinks"]).steps.at(-1)).toEqual({
+      kind: "drinks",
+      slot: "evening",
+    });
+  });
+
   it("puts two things to do before lunch on a packed day even when a straight line is shorter", () => {
     const along = (name: string, lng: number, category: string) =>
       paris(name, 48.86, 2.3 + lng / 200, category);

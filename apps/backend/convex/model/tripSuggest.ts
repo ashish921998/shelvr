@@ -577,7 +577,18 @@ export function dayRhythm(
   interests: readonly TripInterest[],
 ): DayRhythm {
   const has = (interest: TripInterest) => interests.includes(interest);
-  const steps = RHYTHM[pace].map((beat) => beatStep(beat, has, pace));
+  const beats = RHYTHM[pace].map((beat) => beatStep(beat, has, pace));
+  const bar = beats.findIndex((step) => step.kind === "drinks");
+  const later = beats.slice(bar + 1);
+  const steps =
+    bar === -1
+      ? beats
+      : [
+          ...beats.slice(0, bar),
+          ...later.filter((step) => step.kind === "activity"),
+          beats[bar],
+          ...later.filter((step) => step.kind !== "activity"),
+        ];
   const quota = new Map<StopKind, number>();
   for (const { kind } of steps) quota.set(kind, (quota.get(kind) ?? 0) + 1);
   return { steps, quota };
@@ -716,6 +727,14 @@ function rhythmOrder(
   stay?: LatLng,
 ): PlannedStop[] {
   const kinds = stops.map(kindOf);
+  const outOfHours = (route: PlannedStop[], kind: StopKind) => {
+    const before = route.map(kindOf);
+    const late =
+      (kind === "breakfast" && before.some((k) => k !== "breakfast")) ||
+      ((kind === "activity" || kind === "breakfast") &&
+        before.includes("drinks"));
+    return late ? OUT_OF_HOURS_KM : 0;
+  };
   let best: PlannedStop[] = [];
   let bestCost = Infinity;
   const extend = (
@@ -744,7 +763,7 @@ function rhythmOrder(
       extend(
         [...route, next],
         left.filter((j) => j !== i),
-        km + leg,
+        km + leg + outOfHours(route, kinds[i]),
         nextRow(row, kinds[i], steps),
       );
     }
