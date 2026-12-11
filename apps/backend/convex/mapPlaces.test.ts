@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 
 import { newConvexTest } from "./test.setup";
+import { syncSavePlace } from "./model/savePlaces";
 import { api } from "./_generated/api";
 
 type Pin = {
@@ -27,8 +28,8 @@ async function setup() {
     placePins: Pin[],
     options: { tags?: string[]; status?: "ready" | "processing" } = {},
   ) =>
-    base.run((ctx) =>
-      ctx.db.insert("items", {
+    base.run(async (ctx) => {
+      const id = await ctx.db.insert("items", {
         userId: owner,
         type: "link",
         status: options.status ?? "ready",
@@ -36,8 +37,10 @@ async function setup() {
         placePins,
         tags: options.tags ?? [],
         searchText: "A reel",
-      }),
-    );
+      });
+      await syncSavePlace(ctx, id);
+      return id;
+    });
   return { t, save, userId, otherId };
 }
 

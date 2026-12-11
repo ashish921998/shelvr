@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
-import { readySavesNewestFirst } from "./items";
+import { readyPlaceSavesNewestFirst } from "./items";
 import { authedQuery } from "./model/auth";
 import { cuisineValidator } from "./model/itemFields";
 import {
@@ -46,7 +46,7 @@ export const listMapPlaces = authedQuery({
   returns: v.array(mapPlaceValidator),
   handler: async (ctx) => {
     const pins: MapPlace[] = [];
-    for (const item of await readySavesNewestFirst(ctx, ctx.userId))
+    for (const item of await readyPlaceSavesNewestFirst(ctx, ctx.userId))
       for (const pin of item.placePins ?? [])
         pins.push({
           itemId: item._id,

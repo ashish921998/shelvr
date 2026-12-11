@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { newConvexTest, setTestConsent, signedInUser } from "./test.setup";
+import { syncSavePlace } from "./model/savePlaces";
 
 const safeFetch = vi.hoisted(() => vi.fn());
 
@@ -53,8 +54,8 @@ async function readySave(
   cities: string[],
   heroImageUrl?: string,
 ) {
-  return await backend.run((ctx) =>
-    ctx.db.insert("items", {
+  return await backend.run(async (ctx) => {
+    const id = await ctx.db.insert("items", {
       userId,
       type: "link",
       status: "ready",
@@ -64,8 +65,10 @@ async function readySave(
       placePins: [{ name: "A place", lat: 35, lng: 135.7 }],
       tags: [],
       searchText: "A place",
-    }),
-  );
+    });
+    await syncSavePlace(ctx, id);
+    return id;
+  });
 }
 
 describe("a settled save asks for its cities' photos", () => {

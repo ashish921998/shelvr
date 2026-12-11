@@ -5,6 +5,31 @@ import { liveOwner } from "./auth";
 
 type SavePlace = WithoutSystemFields<Doc<"savePlaces">>;
 
+export type PlaceSave = Pick<
+  Doc<"items">,
+  | "_id"
+  | "_creationTime"
+  | "userId"
+  | "tags"
+  | "cities"
+  | "places"
+  | "intents"
+  | "placePins"
+  | "storageId"
+  | "heroImageUrl"
+>;
+
+export function placeSaveOf(row: Doc<"savePlaces">): PlaceSave {
+  const {
+    _id: _id,
+    _creationTime: _creationTime,
+    itemId,
+    savedAt,
+    ...fields
+  } = row;
+  return { ...fields, _id: itemId, _creationTime: savedAt };
+}
+
 function savePlaceOf(item: Doc<"items">): SavePlace {
   return {
     userId: item.userId,

@@ -13,6 +13,7 @@ import {
 
 import { MAX_PLACE_NAME_CHARS, placeKey } from "./model/plan";
 import { newConvexTest, setTestConsent, signedInUser } from "./test.setup";
+import { syncSavePlace } from "./model/savePlaces";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { visitMatcher } from "./model/placeVisits";
@@ -498,6 +499,7 @@ describe("listVisits", () => {
         places: [name],
         placePins: [pin],
       });
+      await syncSavePlace(ctx, itemId);
       await ctx.db.insert("placeVisits", {
         userId,
         itemId,

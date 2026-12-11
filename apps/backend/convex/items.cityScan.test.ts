@@ -5,6 +5,7 @@ import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { CITY_SCAN_ROWS } from "./items";
 import { newConvexTest, signedInUser } from "./test.setup";
+import { syncSavePlace } from "./model/savePlaces";
 
 const CITIES = ["Austin", "Chicago", "Lisbon", "Tokyo", "Paris"];
 // About 1.5 KB, the size of a long reel caption.
@@ -16,7 +17,11 @@ const CAPTION =
 type Backend = Awaited<ReturnType<typeof signedInUser>>;
 
 /** `count` ready reel saves, oldest first; every third names three mapped places. */
-async function seedShelf({ t, userId }: Backend, count: number) {
+async function seedShelf(
+  { t, userId }: Backend,
+  count: number,
+  content = CAPTION,
+) {
   let pins = 0;
   for (let start = 0; start < count; start += 50) {
     await t.run(async (ctx) => {
@@ -33,7 +38,7 @@ async function seedShelf({ t, userId }: Backend, count: number) {
               }))
             : undefined;
         pins += placePins?.length ?? 0;
-        await ctx.db.insert("items", {
+        const id = await ctx.db.insert("items", {
           userId: userId as Id<"users">,
           type: "link",
           status: "ready",
@@ -44,9 +49,10 @@ async function seedShelf({ t, userId }: Backend, count: number) {
           cities: [city],
           places: placePins?.map((pin) => pin.name),
           placePins,
-          content: CAPTION,
+          content,
           searchText: `reel ${i} ${city}`,
         });
+        await syncSavePlace(ctx, id);
       }
     });
   }
@@ -83,8 +89,8 @@ describe("Home and Map at 1,000 saves", () => {
       const backend = await signedInUser(newConvexTest(), { pro: true });
       const { t, userId } = backend;
       await seedShelf(backend, CITY_SCAN_ROWS);
-      await t.run((ctx) =>
-        ctx.db.insert("items", {
+      await t.run(async (ctx) => {
+        const id = await ctx.db.insert("items", {
           userId: userId as Id<"users">,
           type: "link",
           status: "ready",
@@ -92,14 +98,28 @@ describe("Home and Map at 1,000 saves", () => {
           tags: [],
           cities: ["Oslo"],
           searchText: "newest reel oslo",
-        }),
-      );
+        });
+        await syncSavePlace(ctx, id);
+      });
 
       const cities = await t.query(api.items.listCities, {});
       expect(await savesCounted(t)).toBe(CITY_SCAN_ROWS);
       expect(cities.find((city) => city.city === "Oslo")?.count).toBe(1);
       // The oldest save (an Austin reel) is the one left out.
       expect(cities.find((city) => city.city === "Austin")?.count).toBe(199);
+    },
+  );
+
+  it(
+    "show every save when each one carries a long page reading",
+    { timeout: 120_000 },
+    async () => {
+      const backend = await signedInUser(newConvexTest(), { pro: true });
+      const { t } = backend;
+      const pins = await seedShelf(backend, CITY_SCAN_ROWS, CAPTION.repeat(6));
+
+      expect(await savesCounted(t)).toBe(CITY_SCAN_ROWS);
+      expect(await t.query(api.mapPlaces.listMapPlaces, {})).toHaveLength(pins);
     },
   );
 });
