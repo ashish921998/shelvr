@@ -79,6 +79,17 @@ public struct LibraryCity: Decodable, Identifiable, Sendable {
   public var id: String { city }
 }
 
+extension LibraryCity {
+  public init(named city: String) {
+    self.city = city
+    count = 0
+    placeCount = nil
+    visitedCount = nil
+    cover = nil
+    photo = nil
+  }
+}
+
 public enum LibrarySearchState: Sendable {
   case loading, items(String, [LibrarySave]), failure(String)
 
