@@ -79,6 +79,7 @@ struct TripPlannerFlow: View {
       request?.cancel()
       gate.dismissed()
     }
+    .onChange(of: setup.start) { stay = nil }
     .task(id: setup.city) {
       savedCity = false
       guard !setup.city.isEmpty else { return }
