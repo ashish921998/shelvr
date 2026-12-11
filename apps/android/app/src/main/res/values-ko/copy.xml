@@ -1524,6 +1524,7 @@
         <item quantity="other">이 날은 일정이 늦게 끝나요. %{formattedCount}곳을 다른 날로 옮기세요.</item>
     </plurals>
     <string name="tripTimeline_late" formatted="false">늦게 끝남</string>
+    <string name="tripTimeline_missed" formatted="false">정한 시간보다 늦음</string>
     <string name="tripTimeline_freeTime" formatted="false">%{clock}까지 자유 시간</string>
     <string name="tripTimeline_length" formatted="false">머무는 시간</string>
     <string name="tripTimeline_suggestedLength" formatted="false">추천: %{time}</string>

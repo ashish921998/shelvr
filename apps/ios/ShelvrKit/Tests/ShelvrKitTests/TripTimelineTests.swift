@@ -45,6 +45,18 @@ private let versailles = #"{"_id":"versailles","name":"Versailles","lat":48.8049
   #expect(day.stops[1].wait >= TripTimeline.shownWait)
 }
 
+@Test func aSetTimeTheDayReachesLateIsMarked() throws {
+  let museum = #"{"_id":"museum","name":"Museum","lat":48.86,"lng":2.34,"category":"Museum","minutes":120}"#
+  let early = #"{"_id":"tour","name":"Tour","lat":48.8605,"lng":2.3405,"time":"10:30"}"#
+  let day = try trip([museum, early].joined(separator: ",")).timeline(for: 1)
+  #expect(day.stops[1].missed)
+  #expect(day.stops[1].start > 10 * 60 + 30)
+  #expect(day.stops[1].wait == 0)
+  #expect(day.stops[0].missed == false)
+  let fixed = #"{"_id":"show","name":"Show","lat":48.8625,"lng":2.3425,"time":"16:00"}"#
+  #expect(try trip([cafe, fixed].joined(separator: ",")).timeline(for: 1).stops[1].missed == false)
+}
+
 @Test func farStopsDriveAndTheStayStartsTheDay() throws {
   let hotel = #""stay":{"name":"Hotel","lat":48.8600,"lng":2.3400},"#
   let day = try trip([versailles, cafe].joined(separator: ","), stay: hotel).timeline(for: 1)

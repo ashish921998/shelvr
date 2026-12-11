@@ -1374,6 +1374,7 @@ type MessageParams = {
   "tripTimeline.ride": { time: string };
   "tripTimeline.runsLate": { count: number };
   "tripTimeline.late": undefined;
+  "tripTimeline.missed": undefined;
   "tripTimeline.freeTime": { clock: string };
   "tripTimeline.length": undefined;
   "tripTimeline.suggestedLength": { time: string };

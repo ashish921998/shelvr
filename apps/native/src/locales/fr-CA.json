@@ -1673,6 +1673,7 @@
     "other": "Cette journée finit tard. Déplacez %{formattedCount} lieux vers une autre journée."
   },
   "tripTimeline.late": "Trop tard",
+  "tripTimeline.missed": "Après l’heure prévue",
   "tripTimeline.freeTime": "Libre jusqu’à %{clock}",
   "tripTimeline.length": "Temps sur place",
   "tripTimeline.suggestedLength": "Suggestion : %{time}",

@@ -18,6 +18,7 @@ public struct TripTimelineStop: Identifiable, Sendable {
   public let minutes: Int
   public let late: Bool
   public let wait: Int
+  public let missed: Bool
   public var id: String { stop.id }
   public var end: Int { start + minutes }
 }
@@ -91,12 +92,13 @@ public enum TripTimeline {
       let here = TripPoint(lat: stop.lat, lng: stop.lng)
       let travel = previous.flatMap { Self.leg(from: $0, to: here) }
       let arrival = now + (travel?.minutes ?? 0)
-      let opens = Self.clock(stop.time) ?? stop.slot.flatMap { slotOpens[$0] } ?? 0
+      let fixedAt = Self.clock(stop.time)
+      let opens = fixedAt ?? stop.slot.flatMap { slotOpens[$0] } ?? 0
       let begins = max(arrival, opens)
       let length = Self.minutes(for: stop)
       let night = stop.category.map { nightCategories.contains($0) } ?? false
       shown.append(TripTimelineStop(stop: stop, leg: travel, start: begins, minutes: length,
-        late: begins > (night ? lastNightStart : lastStart), wait: begins - arrival))
+        late: begins > (night ? lastNightStart : lastStart), wait: begins - arrival, missed: fixedAt.map { arrival > $0 } ?? false))
       now = begins + length
       previous = here
     }

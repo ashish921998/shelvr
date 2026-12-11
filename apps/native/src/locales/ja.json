@@ -1521,6 +1521,7 @@
     "other": "この日は遅くまでかかります。%{formattedCount}か所を別の日に移動してください。"
   },
   "tripTimeline.late": "遅すぎます",
+  "tripTimeline.missed": "設定した時刻より遅れています",
   "tripTimeline.freeTime": "%{clock}まで自由時間",
   "tripTimeline.length": "滞在時間",
   "tripTimeline.suggestedLength": "おすすめ：%{time}",

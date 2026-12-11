@@ -259,7 +259,7 @@ struct CityTripView: View {
     let stops = trip.stops(on: day)
     let timeline = timed && day > 0 && !stops.isEmpty ? trip.timeline(for: day) : nil
     if let timeline {
-      TripDayHeader(day: timeline, count: stops.count) { start in setStart(start, day: day) }
+      TripDayHeader(day: timeline, count: stops.count) { start in setStart(start, day: day) }.id(day)
     }
     if stops.isEmpty && day != 0 {
       Text(copy("tripSetup.emptyDay")).font(.subheadline).foregroundStyle(palette.muted)
@@ -360,7 +360,7 @@ struct CityTripView: View {
           if detent == .full { detent = .half }
           withAnimation(.snappy) { camera = TripCamera.stop(stop) }
           openPlace(stop, in: trip)
-        } label: { row(stop, number: index + 1, day: day, chosen: chosen, timed: timing != nil) }
+        } label: { row(stop, number: index + 1, day: day, chosen: chosen, timed: timing.map { !$0.missed } ?? false) }
         .buttonStyle(.plain)
         .accessibilityAddTraits(chosen ? .isSelected : [])
         if let timing {
@@ -404,10 +404,10 @@ struct CityTripView: View {
       if let leg = timing.leg { TripLegLabel(leg: leg) }
       Text(TripTimeText.clock(timing.start, locale: locale))
         .font(.caption.weight(.semibold).monospacedDigit())
-        .foregroundStyle(timing.late ? palette.primaryText : palette.foreground)
-      if timing.late {
+        .foregroundStyle(timing.late || timing.missed ? palette.primaryText : palette.foreground)
+      if timing.late || timing.missed {
         Image(systemName: "exclamationmark.triangle.fill").font(.caption2).foregroundStyle(palette.primaryText)
-          .accessibilityLabel(copy("tripTimeline.late"))
+          .accessibilityLabel(copy(timing.late ? "tripTimeline.late" : "tripTimeline.missed"))
       }
     }
     .frame(width: 64, alignment: .trailing)
