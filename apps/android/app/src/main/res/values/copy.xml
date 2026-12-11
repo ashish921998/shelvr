@@ -877,6 +877,12 @@
     <string name="aha_reelTeaser" formatted="false">3 %{city} spots hiding in this reel</string>
     <string name="aha_fromReel" formatted="false">From %{handle}\'s reel</string>
     <string name="aha_reelBy" formatted="false">Sample reel by %{handle}</string>
+    <string name="starterReels_title" formatted="false">Start with a reel</string>
+    <string name="starterReels_body" formatted="false">Save one and its spots land on your map.</string>
+    <string name="starterReels_save" formatted="false">Save to my map</string>
+    <string name="starterReels_openReel" formatted="false">Watch the reel</string>
+    <string name="starterReels_mapTitle" formatted="false">Spots from a reel in %{city}</string>
+    <string name="starterReels_mapBody" formatted="false">Save the reel to keep them on your map.</string>
     <string name="welcomeLetter_title" formatted="false">Plan less, go out more</string>
     <string name="welcomeLetter_body" formatted="false">Welcome to Shelvr. It\'s for the spots you keep meaning to go to. Share a reel or a post, and Shelvr finds the places, pins them on a map and turns them into a date night or a trip. Start with one you saved this week.</string>
     <string name="welcomeLetter_signature" formatted="false">Ashish</string>
