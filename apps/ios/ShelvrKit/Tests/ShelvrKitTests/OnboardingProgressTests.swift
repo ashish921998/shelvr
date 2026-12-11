@@ -95,6 +95,13 @@ import Testing
   stranded.resume()
   #expect(stranded.step == .chart && stranded.visitedCities.isEmpty)
 
+  var backedUp = OnboardingProgress()
+  backedUp.goals = ["date"]
+  backedUp.step = .goal
+  backedUp.visitedCities = ["paris"]
+  backedUp.resume()
+  #expect(backedUp.step == .goal && backedUp.visitedCities.isEmpty)
+
   var unanswered = OnboardingProgress()
   unanswered.step = .goal
   unanswered.viewed = [.opener, .goal]
