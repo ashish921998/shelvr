@@ -29,6 +29,7 @@ export function placeSaveOf(row: Doc<"savePlaces">): PlaceSave {
     title: _title,
     url: _url,
     siteName: _siteName,
+    author: _author,
     ...fields
   } = row;
   return { ...fields, _id: itemId, _creationTime: savedAt };
@@ -52,6 +53,7 @@ function savePlaceOf(item: Doc<"items">): SavePlace {
     ...(item.title === undefined ? {} : { title: item.title }),
     ...(item.url === undefined ? {} : { url: item.url }),
     ...(item.siteName === undefined ? {} : { siteName: item.siteName }),
+    ...(item.author === undefined ? {} : { author: item.author }),
   };
 }
 

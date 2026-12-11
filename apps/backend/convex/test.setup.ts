@@ -216,6 +216,7 @@ const SAVE_PLACE_FIELDS = [
   "title",
   "url",
   "siteName",
+  "author",
 ] as const;
 
 export async function expectSavePlacesMatch(

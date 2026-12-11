@@ -162,6 +162,44 @@ describe("the slim city page", () => {
     expect(saves).toHaveLength(200);
   });
 
+  it("stops where Library's count stops, at 200 saves", async () => {
+    const { t, seed } = await setup();
+    await seed("Lisbon", 210, 38.7, "x");
+
+    const cities = await t.query(api.items.listCities, {});
+    const saves = await t.query(api.items.listCitySaves, { city: "Lisbon" });
+    expect(cities[0].placeCount).toBe(200);
+    expect(saves).toHaveLength(200);
+    expect(saves[0].title).toBe("Lisbon 209");
+  });
+
+  it("keeps an article's site and author for its source line", async () => {
+    const { base, t, userId } = await setup();
+    await base.run(async (ctx) => {
+      await insertSave(ctx, {
+        userId,
+        type: "link",
+        status: "ready",
+        title: "Article",
+        url: "https://blog.example.com/a",
+        siteName: "Example Blog",
+        author: "Jane Doe",
+        cities: ["Lisbon"],
+        tags: [],
+        searchText: "Article",
+      });
+    });
+
+    const saves = await t.query(api.items.listCitySaves, { city: "Lisbon" });
+    expect(saves).toEqual([
+      expect.objectContaining({
+        url: "https://blog.example.com/a",
+        siteName: "Example Blog",
+        author: "Jane Doe",
+      }),
+    ]);
+  });
+
   it("shows a note's new title once it is renamed", async () => {
     const { base, t, userId } = await setup();
     const id = await base.run(

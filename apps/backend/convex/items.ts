@@ -559,6 +559,7 @@ const citySaveValidator = v.object({
   title: v.optional(v.string()),
   url: v.optional(v.string()),
   siteName: v.optional(v.string()),
+  author: v.optional(v.string()),
   tags: v.array(v.string()),
   cities: v.optional(v.array(v.string())),
   intents: v.optional(v.array(intentValidator)),
@@ -585,6 +586,7 @@ async function citySaveRow(
     ...(row.title === undefined ? {} : { title: row.title }),
     ...(row.url === undefined ? {} : { url: row.url }),
     ...(row.siteName === undefined ? {} : { siteName: row.siteName }),
+    ...(row.author === undefined ? {} : { author: row.author }),
     ...(save.cities === undefined ? {} : { cities: save.cities }),
     ...(save.intents === undefined ? {} : { intents: save.intents }),
     placePins: pinsForCity(save, city),
@@ -612,7 +614,9 @@ export const listCitySaves = authedQuery({
         : [];
     });
     return await Promise.all(
-      picked.map(({ row, save }) => citySaveRow(ctx, row, save, args.city)),
+      picked
+        .slice(0, CITY_ITEMS_MAX)
+        .map(({ row, save }) => citySaveRow(ctx, row, save, args.city)),
     );
   },
 });
