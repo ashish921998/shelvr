@@ -315,10 +315,10 @@ export async function toItemCards(ctx: QueryCtx, items: Doc<"items">[]) {
   );
 }
 
-export async function rawReadyPlaceSavesNewestFirst(
+async function readySavePlaceRows(
   ctx: QueryCtx,
   userId: string,
-): Promise<PlaceSave[]> {
+): Promise<Doc<"savePlaces">[]> {
   const { rows, bytes } = await takeWithinBytes(
     ctx.db
       .query("savePlaces")
@@ -332,7 +332,14 @@ export async function rawReadyPlaceSavesNewestFirst(
       limit: rows.length >= CITY_SCAN_ROWS ? "rows" : "bytes",
     });
   }
-  return rows.map(placeSaveOf);
+  return rows;
+}
+
+export async function rawReadyPlaceSavesNewestFirst(
+  ctx: QueryCtx,
+  userId: string,
+): Promise<PlaceSave[]> {
+  return (await readySavePlaceRows(ctx, userId)).map(placeSaveOf);
 }
 
 export async function readyPlaceSavesNewestFirst(
@@ -541,6 +548,72 @@ export const listCities = authedQuery({
         ...(photo === undefined ? {} : { photo }),
       };
     });
+  },
+});
+
+const citySaveValidator = v.object({
+  _id: v.id("items"),
+  _creationTime: v.number(),
+  type: v.optional(itemTypeValidator),
+  status: v.literal("ready"),
+  title: v.optional(v.string()),
+  url: v.optional(v.string()),
+  siteName: v.optional(v.string()),
+  tags: v.array(v.string()),
+  cities: v.optional(v.array(v.string())),
+  intents: v.optional(v.array(intentValidator)),
+  placePins: v.optional(placePinsValidator),
+  imageUrl: v.union(v.string(), v.null()),
+  heroImageUrl: v.optional(v.string()),
+});
+
+async function citySaveRow(
+  ctx: QueryCtx,
+  row: Doc<"savePlaces">,
+  save: PlaceSave,
+  city: string,
+): Promise<Infer<typeof citySaveValidator>> {
+  const imageUrl = save.storageId
+    ? await ctx.storage.getUrl(save.storageId)
+    : null;
+  return {
+    _id: save._id,
+    _creationTime: save._creationTime,
+    status: "ready",
+    tags: save.tags,
+    ...(row.type === undefined ? {} : { type: row.type }),
+    ...(row.title === undefined ? {} : { title: row.title }),
+    ...(row.url === undefined ? {} : { url: row.url }),
+    ...(row.siteName === undefined ? {} : { siteName: row.siteName }),
+    ...(save.cities === undefined ? {} : { cities: save.cities }),
+    ...(save.intents === undefined ? {} : { intents: save.intents }),
+    placePins: pinsForCity(save, city),
+    imageUrl,
+    ...(row.type === "link" && imageUrl !== null
+      ? { heroImageUrl: imageUrl }
+      : {}),
+  };
+}
+
+export const listCitySaves = authedQuery({
+  args: { city: v.string() },
+  returns: v.array(citySaveValidator),
+  handler: async (ctx, args) => {
+    const wanted = cityKey(args.city);
+    if (wanted === "") return [];
+    const [rows, removals] = await Promise.all([
+      readySavePlaceRows(ctx, ctx.userId),
+      userRemovals(ctx, ctx.userId),
+    ]);
+    const picked = rows.flatMap((row) => {
+      const save = visibleCitySave(placeSaveOf(row), removals);
+      return (save.cities ?? []).some((city) => cityKey(city) === wanted)
+        ? [{ row, save }]
+        : [];
+    });
+    return await Promise.all(
+      picked.map(({ row, save }) => citySaveRow(ctx, row, save, args.city)),
+    );
   },
 });
 
@@ -1994,6 +2067,7 @@ export const updateNoteItem = authedMutation({
         ? { processingStartedAt: Date.now() }
         : {}),
     });
+    await syncSavePlace(ctx, item._id);
     if (refreshRunId !== undefined) {
       await ctx.scheduler.runAfter(
         runDelay ?? NOTE_REFRESH_DELAY_MS,

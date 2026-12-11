@@ -212,6 +212,10 @@ const SAVE_PLACE_FIELDS = [
   "placePins",
   "storageId",
   "heroImageUrl",
+  "type",
+  "title",
+  "url",
+  "siteName",
 ] as const;
 
 export async function expectSavePlacesMatch(

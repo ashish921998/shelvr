@@ -131,6 +131,77 @@ describe("a city of saves with long readings", () => {
   });
 });
 
+describe("the slim city page", () => {
+  it("lists every save that Library counts, with titles and pins", async () => {
+    const { t, seed } = await setup();
+    await seed("Lisbon", 90, 38.7);
+
+    const cities = await t.query(api.items.listCities, {});
+    expect(cities).toEqual([
+      expect.objectContaining({ city: "Lisbon", placeCount: 90 }),
+    ]);
+    const saves = await t.query(api.items.listCitySaves, { city: "Lisbon" });
+    expect(saves).toHaveLength(90);
+    expect(saves[0]).toMatchObject({
+      title: "Lisbon 89",
+      type: "link",
+      status: "ready",
+      placePins: [expect.objectContaining({ name: "Lisbon spot 89" })],
+    });
+    expect(saves.at(-1)?.title).toBe("Lisbon 0");
+    expect(
+      new Set(saves.flatMap(({ placePins }) => placePins ?? [])).size,
+    ).toBe(90);
+  });
+
+  it("lists a city of 200 long saves within one read", async () => {
+    const { t, seed } = await setup();
+    await seed("Lisbon", 200, 38.7);
+
+    const saves = await t.query(api.items.listCitySaves, { city: "lisbon" });
+    expect(saves).toHaveLength(200);
+  });
+
+  it("shows a note's new title once it is renamed", async () => {
+    const { base, t, userId } = await setup();
+    const id = await base.run(
+      async (ctx) =>
+        await insertSave(ctx, {
+          userId,
+          type: "note",
+          status: "ready",
+          title: "Old name",
+          note: "Pastéis in Belém",
+          cities: ["Lisbon"],
+          tags: [],
+          searchText: "Old name",
+        }),
+    );
+
+    await t.mutation(api.items.updateNoteItem, { id, title: "New name" });
+
+    const saves = await t.query(api.items.listCitySaves, { city: "Lisbon" });
+    expect(saves.map(({ title }) => title)).toEqual(["New name"]);
+  });
+
+  it("leaves out a save whose only place in the city was removed", async () => {
+    const { base, t, userId, seed } = await setup();
+    await seed("Lisbon", 2, 38.7);
+    await base.run(async (ctx) => {
+      await ctx.db.insert("placeRemovals", {
+        userId,
+        name: "Lisbon spot 1",
+        city: "Lisbon",
+        lat: 38.701,
+        lng: -9.1,
+      });
+    });
+
+    const saves = await t.query(api.items.listCitySaves, { city: "Lisbon" });
+    expect(saves.map(({ title }) => title)).toEqual(["Lisbon 0"]);
+  });
+});
+
 describe("a city space filed before every save fit", () => {
   it("reads its newest saves first once the older ones are filed", async () => {
     const { base, t, userId, seed } = await setup();
