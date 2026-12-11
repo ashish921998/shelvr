@@ -191,6 +191,7 @@
     <string name="pro_restoreFailed" formatted="false">Couldn’t restore purchases</string>
     <string name="account_signOutFailed" formatted="false">Couldn’t sign out</string>
     <string name="errors_connection" formatted="false">Check your connection and try again.</string>
+    <string name="errors_offlineBanner" formatted="false">You\'re offline. Showing what you last synced.</string>
     <string name="account_deleteTitle" formatted="false">Delete account?</string>
     <string name="account_deleteIntro" formatted="false">This permanently deletes your Shelvr account and all of your saves:</string>
     <string name="account_deleteItems" formatted="false">• Links, notes, and images</string>

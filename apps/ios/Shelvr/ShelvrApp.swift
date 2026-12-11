@@ -10,6 +10,7 @@ struct ShelvrApp: App {
   @Environment(\.scenePhase) private var scenePhase
 
   init() {
+    URLCache.shared = URLCache(memoryCapacity: 32 * 1024 * 1024, diskCapacity: 256 * 1024 * 1024)
     Analytics.start()
     NavigationBarTypography.install()
   }

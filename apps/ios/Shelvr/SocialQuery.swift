@@ -21,7 +21,7 @@ struct SocialQuery<Row: Decodable, Content: View>: View {
   var body: some View {
     Group {
       switch status {
-      case .loading: ProgressView()
+      case .loading: if backend.isOffline { Text(copy("errors.connection")) } else { ProgressView() }
       case .failed: Button(copy("common.retry")) { retry += 1 }
       case let .loaded(row): content(row)
       }
