@@ -192,6 +192,7 @@ struct CityTripView: View {
     return ScrollViewReader { proxy in
       ScrollView {
         VStack(alignment: .leading, spacing: 0) {
+          Color.clear.frame(height: 0).id(Self.listTop)
           notices
           if let day = shown.day {
             stops(trip, day: day, timed: true)
@@ -211,8 +212,11 @@ struct CityTripView: View {
         withAnimation(.snappy) { proxy.scrollTo(target, anchor: .top) }
         scrollTarget = nil
       }
+      .onChange(of: focus) { proxy.scrollTo(Self.listTop, anchor: .top) }
     }
   }
+
+  private static let listTop = "trip-list-top"
 
   @ViewBuilder private var notices: some View {
     if let undo {
