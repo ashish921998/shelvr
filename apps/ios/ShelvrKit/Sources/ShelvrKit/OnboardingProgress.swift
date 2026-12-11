@@ -62,6 +62,7 @@ public struct OnboardingProgress: Codable, Sendable {
     if skipping {
       switch step {
       case .goal: choose(goal: "date")
+      case .savedCount: savedCount = nil
       case .been: visitedCities = []
       case .city: city = nil
       default: break

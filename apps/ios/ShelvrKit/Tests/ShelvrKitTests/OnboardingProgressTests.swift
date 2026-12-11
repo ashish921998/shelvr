@@ -357,3 +357,15 @@ private enum OnboardingReplayTestError: Error { case temporarilyUnavailable }
   #expect(progress.step == .notifications)
   #expect(OnboardingProgress.stepIDs[.summary] == "summary")
 }
+
+@Test func skippingTheSavedCountDropsItsEcho() {
+  var progress = OnboardingProgress()
+  progress.choose(goal: "date")
+  progress.step = .savedCount
+  progress.savedCount = "Hundreds"
+  progress.advance()
+  #expect(progress.payoffKey == "onboardingPayoff.savedHundreds")
+  progress.back()
+  progress.advance(skipping: true)
+  #expect(progress.savedCount == nil && progress.payoffKey == nil)
+}
