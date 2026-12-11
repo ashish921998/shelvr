@@ -66,6 +66,7 @@ private struct OnboardingAccount: View {
   let account: String
   @Binding var pendingLink: AppLink?
   @AppStorage private var complete: Bool
+  @State private var finale: OnboardingAnswers?
 
   init(account: String, pendingLink: Binding<AppLink?>) {
     self.account = account
@@ -77,9 +78,16 @@ private struct OnboardingAccount: View {
     if complete {
       SignedInView(pendingLink: $pendingLink).modifier(OnboardingReplay(account: account))
         .onAppear { UserDefaults.standard.set(true, forKey: WelcomeHandoff.finishedKey) }
+        .overlay {
+          if let finale {
+            OnboardingAllSet(answers: finale) { withAnimation(.easeOut(duration: 0.3)) { self.finale = nil } }
+              .transition(.opacity)
+          }
+        }
     } else {
-      OnboardingForm(account: account, onSignIn: nil) {
+      OnboardingForm(account: account, onSignIn: nil) { answers in
         UserDefaults.standard.set(true, forKey: WelcomeHandoff.finishedKey)
+        finale = answers
         complete = true
       }
     }
@@ -90,7 +98,7 @@ struct OnboardingForm: View {
   @EnvironmentObject private var pushDevice: PushDevice
   let account: String?
   let onSignIn: ((WelcomeHandoff.Purpose) -> Void)?
-  let onFinished: () -> Void
+  let onFinished: (OnboardingAnswers) -> Void
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
   @State private var progress: OnboardingProgress
@@ -115,7 +123,7 @@ struct OnboardingForm: View {
   @State private var celebrate = false
   @State private var autoAdvance: Task<Void, Never>?
 
-  init(account: String?, onSignIn: ((WelcomeHandoff.Purpose) -> Void)?, onFinished: @escaping () -> Void = {}) {
+  init(account: String?, onSignIn: ((WelcomeHandoff.Purpose) -> Void)?, onFinished: @escaping (OnboardingAnswers) -> Void = { _ in }) {
     self.account = account
     self.onSignIn = onSignIn
     self.onFinished = onFinished
@@ -148,6 +156,7 @@ struct OnboardingForm: View {
         } else {
           ScrollView {
             VStack(alignment: .leading, spacing: 14) {
+              if let payoff = progress.payoffKey { payoffLine(payoff).id(payoff) }
               content
               if let errorKey { Text(copy(errorKey)).foregroundStyle(.red) }
             }.frame(maxWidth: .infinity, alignment: .leading).padding(24)
@@ -168,7 +177,8 @@ struct OnboardingForm: View {
           VStack(spacing: 0) {
             Button { proceed(skip: false) } label: {
               Text(copy(progress.step == .opener ? "opener.getStarted" :
-                progress.step == .notifications ? "onboardingNotify.allow" : "common.continue"))
+                progress.step == .notifications ? "onboardingNotify.allow" :
+                progress.step == .summary ? "onboardingSummary.keep" : "common.continue"))
                 .font(.headline.bold())
                 .frame(maxWidth: .infinity, minHeight: progress.step == .opener ? 52 : 56).foregroundStyle(palette.onInk)
                 .background(palette.ink, in: Capsule())
@@ -202,7 +212,7 @@ struct OnboardingForm: View {
             ProgressView(value: Double(steps.firstIndex(of: progress.step) ?? 0), total: Double(steps.count - 1))
               .tint(palette.primaryText).frame(width: 128)
           }
-          if progress.step != .goal {
+          if progress.step != .goal && progress.step != .summary {
             ToolbarItem(placement: .topBarTrailing) {
               Button(copy("onboardingQ.skip")) { proceed(skip: true) }
             }
@@ -232,7 +242,7 @@ struct OnboardingForm: View {
       .task(id: "\(reel?.id ?? "")-\(Int(width))-\(Int(spotsMapHeight))-\(scheme == .dark)-\(mapsDue)") {
         guard let reel, width > 64, mapsDue else { return }
         async let photos = SampleMapPictures.photos(reel.coordinates)
-        for (inset, height, badge) in [(48.0, spotsMapHeight, true), (64, 180, false)] {
+        for (inset, height, badge) in [(48.0, spotsMapHeight, true), (64, 180, false), (48, 180, false)] {
           _ = await SampleMapPictures.picture(reel.coordinates, key: reel.id, size: CGSize(width: width - inset, height: height),
             top: OnboardingSampleMap.top(badge: badge), dark: scheme == .dark)
         }
@@ -263,7 +273,7 @@ struct OnboardingForm: View {
     case .savedCount:
       title("onboardingQ.savedTitle")
       ForEach(["Few", "TenToFifty", "FiftyToTwoHundred", "Hundreds", "LostCount"], id: \.self) { count in
-        choice(copy("onboardingQ.saved\(count)"), emoji: ["Few": "🌱", "TenToFifty": "📌", "FiftyToTwoHundred": "🗂️", "Hundreds": "🏔️", "LostCount": "🌀"][count], selected: progress.savedCount == count) {
+        choice(copy("onboardingQ.saved\(count)"), emoji: OnboardingStickers.savedEmoji[count], selected: progress.savedCount == count) {
           progress.savedCount = count; persist()
           autoAdvance?.cancel()
           autoAdvance = Task {
@@ -373,7 +383,52 @@ struct OnboardingForm: View {
           notificationPreview(copy("reminder.visitTitle"), message: copy("reminder.visitBody", ["title": first.name]))
         }
       }
+    case .summary:
+      if let reel {
+        let city = copy(reel.cityKey)
+        Text(copy(progress.plansTrip ? "onboardingSummary.titleTrip" : "onboardingSummary.titleDate", ["city": city]))
+          .font(.largeTitle.bold()).tracking(-0.6).accessibilityAddTraits(.isHeader)
+        Text(copy("onboardingSummary.body")).foregroundStyle(palette.muted)
+        VStack(alignment: .leading, spacing: 0) {
+          sampleMap(reel, height: 180)
+          OnboardingStickers(answers: answers, city: city).padding(.horizontal, 18).padding(.top, 16)
+          VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(reel.places.enumerated()), id: \.offset) { index, place in
+              HStack(spacing: 12) {
+                Text(String(index + 1)).font(.caption.bold()).foregroundStyle(.black)
+                  .frame(width: 24, height: 24).background(Color("AccentColor"), in: Circle())
+                Text(place.name).font(.body.weight(.medium))
+              }.padding(.vertical, 11)
+              if index < reel.places.count - 1 { Divider().overlay(palette.border).padding(.leading, 36) }
+            }
+          }.padding(.horizontal, 18).padding(.vertical, 8)
+        }.frame(maxWidth: .infinity, alignment: .leading)
+          .background(palette.surface, in: .rect(cornerRadius: 24))
+          .clipShape(.rect(cornerRadius: 24))
+          .overlay { RoundedRectangle(cornerRadius: 24).strokeBorder(palette.border) }
+        if account == nil {
+          Text(copy("onboardingSummary.signIn")).font(.footnote).foregroundStyle(palette.muted)
+        }
+      }
     }
+  }
+
+  private var answers: OnboardingAnswers {
+    OnboardingAnswers(reel: reel?.id ?? "austin", trip: progress.plansTrip, savedCount: progress.savedCount,
+      been: progress.visitedCities.count, saved: !progress.skippedShare && reel != nil)
+  }
+
+  private func payoffLine(_ key: String) -> some View {
+    let emoji = key == "onboardingPayoff.travel" ? "✈️" : key == "onboardingPayoff.date" ? "🍷" : key == "onboardingPayoff.been" ? "🛂" :
+      OnboardingStickers.savedEmoji[String(key.dropFirst("onboardingPayoff.saved".count))] ?? "✨"
+    let text = key == "onboardingPayoff.been" ? copy(key, count: progress.visitedCities.count) : copy(key)
+    return HStack(alignment: .firstTextBaseline, spacing: 8) {
+      Text(emoji).accessibilityHidden(true)
+      Text(text).font(.subheadline.weight(.semibold))
+    }
+    .padding(.horizontal, 14).padding(.vertical, 9)
+    .background(Color("AccentColor").opacity(0.16), in: Capsule())
+    .transition(.move(edge: .top).combined(with: .opacity))
   }
 
   @ViewBuilder private func featurePreview(_ kind: String, reel: SampleReel) -> some View {
@@ -526,15 +581,18 @@ struct OnboardingForm: View {
         let granted = skip ? false : (try? await pushDevice.requestAuthorization()) == true
         Analytics.capture("onboarding_notifications", ["action": skip ? "skip" : "allow", "granted": granted])
         if granted { pushDevice.retryEnrollment() }
-        await checkAccess(skipped: skip)
+        recordCompletion(skipped: skip); progress.advance(); persist(); busy = false
       }
+    } else if progress.step == .summary {
+      busy = true
+      Task { await checkAccess(skipped: skip) }
     } else if progress.step == .carousel {
       busy = true
       Task {
         let settings = await UNUserNotificationCenter.current().notificationSettings()
-        if settings.authorizationStatus == .notDetermined {
-          recordCompletion(skipped: skip); progress.advance(); persist(); busy = false
-        } else { await checkAccess(skipped: skip) }
+        recordCompletion(skipped: skip)
+        if settings.authorizationStatus == .notDetermined { progress.advance() } else { progress.step = .summary }
+        persist(); busy = false
       }
     } else {
       if progress.step == .ahaSpots { carousel = 0 }
@@ -591,13 +649,94 @@ struct OnboardingForm: View {
 
   private func finish() {
     guard let account else { return }
+    let finale = answers
     let entry = OnboardingHandoff(cities: progress.visitedCities.sorted(), url: progress.skippedShare ? nil : reel?.url,
       operation: progress.demoOperationID, space: nil)
     do {
       guard let owner = try completion.commit(for: account, currentAccount: backend.userID, save: { try entry.save(account) }) else { return }
       Analytics.capture("onboarding_completed", progress.completedProperties, distinctId: owner)
-      onFinished()
+      onFinished(finale)
       UserDefaults.standard.removeObject(forKey: WelcomeHandoff.progressKey(account))
     } catch { errorKey = "errors.tryAgain" }
+  }
+}
+
+struct OnboardingAnswers: Equatable {
+  let reel: String
+  let trip: Bool
+  let savedCount: String?
+  let been: Int
+  let saved: Bool
+}
+
+struct OnboardingStickers: View {
+  static let savedEmoji = ["Few": "🌱", "TenToFifty": "📌", "FiftyToTwoHundred": "🗂️", "Hundreds": "🏔️", "LostCount": "🌀"]
+  let answers: OnboardingAnswers
+  let city: String
+  @Environment(\.copy) private var copy
+  @Environment(\.palette) private var palette
+
+  private var items: [(emoji: String, text: String)] {
+    var items = [(answers.trip ? "✈️" : "🍷", copy(answers.trip ? "onboardingQ.goalTravel" : "onboardingQ.goalDate")), ("📍", city)]
+    if let count = answers.savedCount { items.append((Self.savedEmoji[count] ?? "📌", copy("onboardingSticker.saved" + count))) }
+    if answers.been > 0 { items.append(("🛂", copy("onboardingSticker.been", count: answers.been))) }
+    return items
+  }
+
+  var body: some View {
+    TripChipFlow(spacing: 8) {
+      ForEach(Array(items.enumerated()), id: \.offset) { index, item in
+        HStack(spacing: 6) {
+          Text(item.emoji)
+          Text(item.text).font(.subheadline.bold())
+        }
+        .padding(.horizontal, 12).padding(.vertical, 7)
+        .background(palette.background, in: Capsule())
+        .overlay { Capsule().strokeBorder(palette.border) }
+        .shadow(color: .black.opacity(0.08), radius: 2, y: 1)
+        .rotationEffect(.degrees([-2.5, 1.5, -1, 2][index % 4]))
+      }
+    }
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(items.map(\.text).formatted(.list(type: .and)))
+  }
+}
+
+private struct OnboardingAllSet: View {
+  let answers: OnboardingAnswers
+  let done: () -> Void
+  @Environment(\.copy) private var copy
+  @Environment(\.palette) private var palette
+
+  var body: some View {
+    let reel = SampleReel.all.first { $0.id == answers.reel }
+    let city = reel.map { copy($0.cityKey) } ?? ""
+    ScrollView {
+      VStack(alignment: .leading, spacing: 14) {
+        Text(copy("onboardingAllSet.title")).font(.largeTitle.bold()).tracking(-0.6).accessibilityAddTraits(.isHeader)
+        Text(copy(!answers.saved ? "onboardingAllSet.bodyShare" : answers.trip ? "onboardingAllSet.bodyTrip" : "onboardingAllSet.bodyDate",
+          ["city": city])).font(.title3).foregroundStyle(palette.muted)
+        if let reel, answers.saved {
+          OnboardingSampleMap(key: reel.id, names: reel.places.map(\.name), places: reel.coordinates,
+            badge: copy("aha.addedTo", ["city": city]), drop: true, height: 340)
+        }
+        OnboardingStickers(answers: answers, city: city).padding(.top, 4)
+        if answers.saved {
+          Text(copy("onboardingAllSet.reading")).font(.footnote).foregroundStyle(palette.muted)
+        }
+      }.frame(maxWidth: .infinity, alignment: .leading).padding(24)
+    }
+    .background(palette.background.ignoresSafeArea())
+    .foregroundStyle(palette.foreground)
+    .overlay { OnboardingConfetti(colors: [Color("AccentColor"), palette.primaryText, palette.foreground, Color("AccentColor").opacity(0.5)]) }
+    .safeAreaInset(edge: .bottom) {
+      Button(action: done) {
+        Text(copy("onboardingAllSet.open")).font(.headline.bold())
+          .frame(maxWidth: .infinity, minHeight: 56).foregroundStyle(palette.onInk)
+          .background(palette.ink, in: Capsule())
+      }
+      .buttonStyle(FirstRunPillStyle())
+      .padding(.horizontal, 24).padding(.vertical, 8).background(palette.background)
+    }
   }
 }

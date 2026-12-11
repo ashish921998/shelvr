@@ -318,3 +318,42 @@ private enum OnboardingReplayTestError: Error { case temporarilyUnavailable }
   progress.choose(goal: "date")
   #expect(progress.completed == [.opener] && progress.goals == ["date"])
 }
+
+@Test func eachAnswerEchoesOnTheNextScreenOnly() {
+  var progress = OnboardingProgress()
+  progress.step = .goal
+  #expect(progress.payoffKey == nil)
+  progress.choose(goal: "travel")
+  progress.advance()
+  #expect(progress.payoffKey == "onboardingPayoff.travel")
+  progress.savedCount = "Hundreds"
+  progress.advance()
+  #expect(progress.step == .been && progress.payoffKey == "onboardingPayoff.savedHundreds")
+  progress.advance(skipping: true)
+  #expect(progress.step == .chart && progress.payoffKey == nil)
+  progress.back()
+  progress.visitedCities = ["paris"]
+  progress.advance()
+  #expect(progress.payoffKey == "onboardingPayoff.been")
+  progress.advance()
+  #expect(progress.step == .city && progress.payoffKey == nil)
+
+  var dates = OnboardingProgress()
+  dates.step = .savedCount
+  dates.choose(goal: "date")
+  dates.advance()
+  #expect(dates.step == .chart && dates.payoffKey == nil)
+}
+
+@Test func theSummaryFollowsTheReminderAskAndEndsTheFlow() {
+  var progress = OnboardingProgress()
+  progress.choose(goal: "date")
+  progress.step = .notifications
+  progress.advance()
+  #expect(progress.step == .summary)
+  progress.advance()
+  #expect(progress.step == .summary)
+  progress.back()
+  #expect(progress.step == .notifications)
+  #expect(OnboardingProgress.stepIDs[.summary] == "summary")
+}

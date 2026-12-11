@@ -2,14 +2,14 @@ import Foundation
 
 public struct OnboardingProgress: Codable, Sendable {
   public enum Step: String, CaseIterable, Codable, Sendable {
-    case opener, goal, savedCount, been, chart, city, cityEcho, ahaShare, firstSave, ahaSpots, carousel, notifications
+    case opener, goal, savedCount, been, chart, city, cityEcho, ahaShare, firstSave, ahaSpots, carousel, notifications, summary
   }
 
   public static let flowVersion = 27
   public static let stepIDs: [Step: String] = [
     .opener: "opener", .savedCount: "saved_count", .goal: "goal", .been: "been_cities", .chart: "progress_chart",
     .city: "city", .cityEcho: "city_echo", .ahaShare: "aha_share", .firstSave: "first_save", .ahaSpots: "aha_spots",
-    .carousel: "carousel", .notifications: "notification_ask"]
+    .carousel: "carousel", .notifications: "notification_ask", .summary: "summary"]
 
   public var awaitingAccountAccess: Bool?
   public var viewed: Set<Step>?
@@ -27,6 +27,16 @@ public struct OnboardingProgress: Codable, Sendable {
   public var plansTrip: Bool { goals.contains("travel") && !goals.contains("date") }
 
   public var steps: [Step] { Step.allCases.filter { $0 != .been || plansTrip } }
+
+  public var payoffKey: String? {
+    guard let index = steps.firstIndex(of: step), index > 0 else { return nil }
+    switch steps[index - 1] {
+    case .goal: return goals.count == 1 ? goals.first.map { "onboardingPayoff." + $0 } : nil
+    case .savedCount: return savedCount.map { "onboardingPayoff.saved" + $0 }
+    case .been: return visitedCities.isEmpty ? nil : "onboardingPayoff.been"
+    default: return nil
+    }
+  }
 
   public mutating func resume() {
     if goals == ["date"] || goals == ["travel"] {

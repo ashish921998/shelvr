@@ -830,6 +830,35 @@
     <string name="onboardingNotify_title" formatted="false">保存した場所を見逃さないように。</string>
     <string name="onboardingNotify_sub" formatted="false">旅行の前や、まだ行けるうちに、Shelvrがお知らせします。</string>
     <string name="onboardingNotify_subDate" formatted="false">まだ行けるうちに、Shelvrがお知らせします。</string>
+    <string name="onboardingPayoff_date" formatted="false">デートですね。行く価値のあるお店を探します。</string>
+    <string name="onboardingPayoff_travel" formatted="false">旅行ですね。保存したものを日ごとのプランにします。</string>
+    <string name="onboardingPayoff_savedFew" formatted="false">少しでも、いいスタートです。</string>
+    <string name="onboardingPayoff_savedTenToFifty" formatted="false">10〜50件。すべて地図に載せます。</string>
+    <string name="onboardingPayoff_savedFiftyToTwoHundred" formatted="false">50〜200件。都市ごとに整理します。</string>
+    <string name="onboardingPayoff_savedHundreds" formatted="false">数百件。都市ごとに掘り起こします。</string>
+    <string name="onboardingPayoff_savedLostCount" formatted="false">数えきれない？まとめて見つけ直します。</string>
+    <plurals name="onboardingPayoff_been" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">パスポートに%{formattedCount}都市。</item>
+    </plurals>
+    <string name="onboardingSticker_savedFew" formatted="false">保存は少し</string>
+    <string name="onboardingSticker_savedTenToFifty" formatted="false">保存10〜50件</string>
+    <string name="onboardingSticker_savedFiftyToTwoHundred" formatted="false">保存50〜200件</string>
+    <string name="onboardingSticker_savedHundreds" formatted="false">保存数百件</string>
+    <string name="onboardingSticker_savedLostCount" formatted="false">数えきれない保存</string>
+    <plurals name="onboardingSticker_been" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">%{formattedCount}都市に訪問済み</item>
+    </plurals>
+    <string name="onboardingSummary_titleDate" formatted="false">%{city}のデート</string>
+    <string name="onboardingSummary_titleTrip" formatted="false">あなたの%{city}マップ</string>
+    <string name="onboardingSummary_body" formatted="false">あなたの回答から作りました。ここから始まります。</string>
+    <string name="onboardingSummary_signIn" formatted="false">次にサインインすると保存できます。</string>
+    <string name="onboardingSummary_keep" formatted="false">マップを保存</string>
+    <string name="onboardingAllSet_title" formatted="false">準備ができました。</string>
+    <string name="onboardingAllSet_bodyDate" formatted="false">%{city}のデートは、地図から始まります。</string>
+    <string name="onboardingAllSet_bodyTrip" formatted="false">%{city}への旅は、地図から始まります。</string>
+    <string name="onboardingAllSet_bodyShare" formatted="false">リールをShelvrに共有すると、スポットが地図に載ります。</string>
+    <string name="onboardingAllSet_reading" formatted="false">Shelvrがリールを読み取ると、スポットが地図に表示されます。</string>
+    <string name="onboardingAllSet_open" formatted="false">マップを開く</string>
     <string name="onboardingNotify_allow" formatted="false">リマインダーをオンにする</string>
     <string name="onboardingNotify_now" formatted="false">今</string>
     <string name="aha_shareTitle" formatted="false">このリールを保存してみよう。</string>

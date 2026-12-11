@@ -855,6 +855,37 @@
     <string name="onboardingNotify_title" formatted="false">Verpasse keine gespeicherten Orte.</string>
     <string name="onboardingNotify_sub" formatted="false">Shelvr erinnert dich vor einer Reise daran und solange du noch hingehen kannst.</string>
     <string name="onboardingNotify_subDate" formatted="false">Shelvr erinnert dich daran, solange du noch hingehen kannst.</string>
+    <string name="onboardingPayoff_date" formatted="false">Also Date-Abende. Wir finden Orte, die sich lohnen.</string>
+    <string name="onboardingPayoff_travel" formatted="false">Also Reisen. Wir machen aus deinen Inhalten Tage.</string>
+    <string name="onboardingPayoff_savedFew" formatted="false">Ein paar Inhalte sind ein guter Anfang.</string>
+    <string name="onboardingPayoff_savedTenToFifty" formatted="false">10 bis 50 Inhalte. Jeder landet auf deiner Karte.</string>
+    <string name="onboardingPayoff_savedFiftyToTwoHundred" formatted="false">50 bis 200 Inhalte. Wir sortieren sie nach Stadt.</string>
+    <string name="onboardingPayoff_savedHundreds" formatted="false">Hunderte Inhalte. Wir holen sie nach Stadt wieder hervor.</string>
+    <string name="onboardingPayoff_savedLostCount" formatted="false">Den Überblick verloren? Wir finden alles wieder.</string>
+    <plurals name="onboardingPayoff_been" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} Stadt für deinen Pass.</item>
+        <item quantity="other">%{formattedCount} Städte für deinen Pass.</item>
+    </plurals>
+    <string name="onboardingSticker_savedFew" formatted="false">Ein paar Inhalte</string>
+    <string name="onboardingSticker_savedTenToFifty" formatted="false">10 bis 50 Inhalte</string>
+    <string name="onboardingSticker_savedFiftyToTwoHundred" formatted="false">50 bis 200 Inhalte</string>
+    <string name="onboardingSticker_savedHundreds" formatted="false">Hunderte Inhalte</string>
+    <string name="onboardingSticker_savedLostCount" formatted="false">Unzählige Inhalte</string>
+    <plurals name="onboardingSticker_been" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">In %{formattedCount} Stadt gewesen</item>
+        <item quantity="other">In %{formattedCount} Städten gewesen</item>
+    </plurals>
+    <string name="onboardingSummary_titleDate" formatted="false">Deine Date-Abende in %{city}</string>
+    <string name="onboardingSummary_titleTrip" formatted="false">Deine Karte für %{city}</string>
+    <string name="onboardingSummary_body" formatted="false">Aus deinen Antworten gebaut. Hier fängt es an.</string>
+    <string name="onboardingSummary_signIn" formatted="false">Melde dich als Nächstes an, um sie zu behalten.</string>
+    <string name="onboardingSummary_keep" formatted="false">Karte behalten</string>
+    <string name="onboardingAllSet_title" formatted="false">Alles bereit.</string>
+    <string name="onboardingAllSet_bodyDate" formatted="false">Deine Date-Abende in %{city} beginnen auf deiner Karte.</string>
+    <string name="onboardingAllSet_bodyTrip" formatted="false">Deine Reise nach %{city} beginnt auf deiner Karte.</string>
+    <string name="onboardingAllSet_bodyShare" formatted="false">Teile ein Reel mit Shelvr, und seine Orte landen auf deiner Karte.</string>
+    <string name="onboardingAllSet_reading" formatted="false">Die Orte aus deinem Reel erscheinen auf der Karte, sobald Shelvr es gelesen hat.</string>
+    <string name="onboardingAllSet_open" formatted="false">Meine Karte öffnen</string>
     <string name="onboardingNotify_allow" formatted="false">Erinnerungen aktivieren</string>
     <string name="onboardingNotify_now" formatted="false">jetzt</string>
     <string name="aha_shareTitle" formatted="false">Speichere dieses Reel zur Probe.</string>

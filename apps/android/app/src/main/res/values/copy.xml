@@ -855,6 +855,37 @@
     <string name="onboardingNotify_title" formatted="false">Don’t miss the places you saved.</string>
     <string name="onboardingNotify_sub" formatted="false">Shelvr brings them back before a trip, and when you can still go.</string>
     <string name="onboardingNotify_subDate" formatted="false">Shelvr brings them back while you can still go.</string>
+    <string name="onboardingPayoff_date" formatted="false">Date nights it is. We’ll find spots worth a night out.</string>
+    <string name="onboardingPayoff_travel" formatted="false">Trips it is. We’ll turn your saves into days.</string>
+    <string name="onboardingPayoff_savedFew" formatted="false">A few saves is a great start.</string>
+    <string name="onboardingPayoff_savedTenToFifty" formatted="false">10 to 50 saves. Every one goes on your map.</string>
+    <string name="onboardingPayoff_savedFiftyToTwoHundred" formatted="false">50 to 200 saves. We’ll sort them by city.</string>
+    <string name="onboardingPayoff_savedHundreds" formatted="false">Hundreds of saves. We’ll dig them out by city.</string>
+    <string name="onboardingPayoff_savedLostCount" formatted="false">Lost count? We’ll find them again.</string>
+    <plurals name="onboardingPayoff_been" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} city for your passport.</item>
+        <item quantity="other">%{formattedCount} cities for your passport.</item>
+    </plurals>
+    <string name="onboardingSticker_savedFew" formatted="false">A few saves</string>
+    <string name="onboardingSticker_savedTenToFifty" formatted="false">10 to 50 saves</string>
+    <string name="onboardingSticker_savedFiftyToTwoHundred" formatted="false">50 to 200 saves</string>
+    <string name="onboardingSticker_savedHundreds" formatted="false">Hundreds of saves</string>
+    <string name="onboardingSticker_savedLostCount" formatted="false">Too many saves to count</string>
+    <plurals name="onboardingSticker_been" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">Been to %{formattedCount} city</item>
+        <item quantity="other">Been to %{formattedCount} cities</item>
+    </plurals>
+    <string name="onboardingSummary_titleDate" formatted="false">Your date nights in %{city}</string>
+    <string name="onboardingSummary_titleTrip" formatted="false">Your %{city} map</string>
+    <string name="onboardingSummary_body" formatted="false">Built from your answers. Here’s where it starts.</string>
+    <string name="onboardingSummary_signIn" formatted="false">Sign in next to keep it.</string>
+    <string name="onboardingSummary_keep" formatted="false">Keep my map</string>
+    <string name="onboardingAllSet_title" formatted="false">You’re all set.</string>
+    <string name="onboardingAllSet_bodyDate" formatted="false">Your date nights in %{city} start on your map.</string>
+    <string name="onboardingAllSet_bodyTrip" formatted="false">Your %{city} trip starts on your map.</string>
+    <string name="onboardingAllSet_bodyShare" formatted="false">Share a reel to Shelvr and its spots land on your map.</string>
+    <string name="onboardingAllSet_reading" formatted="false">Your reel’s spots appear on the map as soon as Shelvr has read it.</string>
+    <string name="onboardingAllSet_open" formatted="false">Open my map</string>
     <string name="onboardingNotify_allow" formatted="false">Turn on reminders</string>
     <string name="onboardingNotify_now" formatted="false">now</string>
     <string name="aha_shareTitle" formatted="false">Try saving this reel.</string>
