@@ -112,16 +112,62 @@ describe("grantCreatorPro", () => {
     expect(await f.row()).toMatchObject({ status: "lifetime" });
   });
 
-  it("says so when it cannot read the customer back after the grant", async () => {
+  it("does not report success or tag a creator RevenueCat shows without Pro", async () => {
+    vi.stubEnv("POSTHOG_PROJECT_TOKEN", "phc_test");
     const f = await fixture({ email: "creator@example.com" });
-    stubRevenueCatFetch(
-      revenuecatSnapshot({ productId: "yearly", store: "test_store" }),
-    );
+    const fetchMock = stubRevenueCatFetch(revenuecatSnapshot());
 
     await expect(f.grant("creator@example.com")).rejects.toThrow(
-      "could not read this customer back",
+      "could not confirm Pro",
+    );
+    await f.drain();
+
+    expect(await f.row()).toBeNull();
+    expect(
+      fetchMock.mock.calls.filter(([url]) => String(url).includes("/capture/")),
+    ).toHaveLength(0);
+    expect(
+      fetchMock.mock.calls.filter(
+        ([, init]) => (init as RequestInit | undefined)?.method === "POST",
+      ),
+    ).toHaveLength(1);
+  });
+
+  it("confirms and tags later when the read-back fails, without granting twice", async () => {
+    vi.stubEnv("POSTHOG_PROJECT_TOKEN", "phc_test");
+    const f = await fixture({ email: "creator@example.com" });
+    let reads = 0;
+    const fetchMock = vi
+      .fn()
+      .mockImplementation(async (url: string, init?: RequestInit) => {
+        if (String(url).includes("/capture/"))
+          return Response.json({ status: 1 });
+        if (init?.method !== "POST") reads += 1;
+        return reads === 2 && init?.method !== "POST"
+          ? new Response("busy", { status: 503 })
+          : Response.json(promoGrant());
+      });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(f.grant("creator@example.com")).rejects.toThrow(
+      "check again in the background",
     );
     expect(await f.row()).toBeNull();
+    await f.drain();
+
+    expect(await f.row()).toMatchObject({ userId: f.userId, status: "pro" });
+    const calls = fetchMock.mock.calls.map(([url, init]) => ({
+      url: String(url),
+      method: (init as RequestInit | undefined)?.method,
+    }));
+    expect(
+      calls.filter(
+        (call) => call.method === "POST" && !call.url.includes("/capture/"),
+      ),
+    ).toHaveLength(1);
+    expect(calls.filter((call) => call.url.includes("/capture/"))).toHaveLength(
+      1,
+    );
   });
 
   it("reads the customer back with the secret key when it is the only key", async () => {
