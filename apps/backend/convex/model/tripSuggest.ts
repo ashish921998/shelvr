@@ -611,14 +611,16 @@ export function rhythmNeeds(
     options.days,
     perDay,
   );
-  for (const [kind, quota] of rhythm.quota) {
-    const short = groups.reduce(
-      (sum, day) =>
-        sum +
-        Math.max(0, quota - day.filter((stop) => kindOf(stop) === kind).length),
-      0,
-    );
-    needs.set(kind, short);
+  for (const day of groups) {
+    let free = perDay - day.length;
+    for (const kind of KIND_ORDER) {
+      const quota = rhythm.quota.get(kind);
+      if (quota === undefined) continue;
+      const short = quota - day.filter((stop) => kindOf(stop) === kind).length;
+      const take = Math.max(0, Math.min(short, free));
+      free -= take;
+      needs.set(kind, (needs.get(kind) ?? 0) + take);
+    }
   }
   return needs;
 }
@@ -1179,6 +1181,47 @@ type Movable = {
   fits: (stop: PlannedStop, d: number) => boolean;
 };
 
+type Move = { stop: PlannedStop; from: number; to: number };
+
+function moveStop(days: DayPlan[], move: Move): void {
+  const from = days[move.from].stops;
+  from.splice(from.indexOf(move.stop), 1);
+  days[move.to].stops.push(move.stop);
+}
+
+function undoMoves(days: DayPlan[], moves: Move[], mark: number): void {
+  while (moves.length > mark) {
+    const move = moves.pop()!;
+    moveStop(days, { stop: move.stop, from: move.to, to: move.from });
+  }
+}
+
+function freeSlot(
+  days: DayPlan[],
+  d: number,
+  movable: Movable,
+  spare: (d: number) => number,
+  walk: { seen: Set<number>; moves: Move[] },
+): boolean {
+  walk.seen.add(d);
+  for (const stop of [...days[d].stops]) {
+    if (!movable.stops.has(stop)) continue;
+    for (const e of eligibleDays(days, stop)) {
+      if (walk.seen.has(e)) continue;
+      const mark = walk.moves.length;
+      const open = spare(e) > 0 || freeSlot(days, e, movable, spare, walk);
+      if (open && movable.fits(stop, e)) {
+        const move = { stop, from: d, to: e };
+        moveStop(days, move);
+        walk.moves.push(move);
+        return true;
+      }
+      undoMoves(days, walk.moves, mark);
+    }
+  }
+  return false;
+}
+
 function shiftPlaced(
   days: DayPlan[],
   d: number,
@@ -1186,20 +1229,10 @@ function shiftPlaced(
   spare: (d: number) => number,
   room: (d: number) => number,
 ): boolean {
-  const stops = days[d].stops;
-  for (const [i, stop] of stops.entries()) {
-    if (!movable.stops.has(stop)) continue;
-    const to = eligibleDays(days, stop).find(
-      (e) => e !== d && spare(e) > 0 && movable.fits(stop, e),
-    );
-    if (to === undefined) continue;
-    stops.splice(i, 1);
-    days[to].stops.push(stop);
-    if (room(d) > 0) return true;
-    days[to].stops.pop();
-    stops.splice(i, 0, stop);
-    return false;
-  }
+  const walk = { seen: new Set<number>(), moves: [] as Move[] };
+  if (!freeSlot(days, d, movable, spare, walk)) return false;
+  if (room(d) > 0) return true;
+  undoMoves(days, walk.moves, 0);
   return false;
 }
 

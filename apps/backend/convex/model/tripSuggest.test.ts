@@ -1322,9 +1322,57 @@ describe("day rhythm", () => {
     );
     expect(Object.fromEntries(needs)).toEqual({
       breakfast: 1,
-      activity: 1,
+      activity: 0,
       meal: 2,
     });
+  });
+
+  it("asks nothing for a day its saves already fill", () => {
+    const save = (name: string, lng: number, category: string) =>
+      paris(name, 48.86, lng, category, "save");
+    const needs = rhythmNeeds(
+      dayRhythm("easy", ["culture", "food"]),
+      [
+        save("Louvre", 2.3, "Museum"),
+        save("Orsay", 2.301, "Museum"),
+        save("Rodin", 2.302, "Museum"),
+        save("Stohrer", 2.36, "Bakery"),
+        save("Janou", 2.361, "Restaurant"),
+      ],
+      { days: 2, pace: "easy" },
+    );
+    expect(Object.fromEntries(needs)).toEqual({
+      breakfast: 0,
+      activity: 1,
+      meal: 0,
+    });
+  });
+
+  it("moves picks along a chain of days to fit a stop that reaches only one", () => {
+    const at = (name: string, lng: number, category: string, save = false) =>
+      paris(name, 48.86, lng, category, save ? "save" : "suggested");
+    const plan = layoutTripPlan(
+      [
+        at("A one", 2.3, "Museum", true),
+        at("A two", 2.301, "Museum", true),
+        at("B one", 2.35, "Museum", true),
+        at("B two", 2.351, "Museum", true),
+        at("C one", 2.4, "Museum", true),
+        at("C two", 2.401, "Museum", true),
+        at("Between A and B", 2.32, "Restaurant"),
+        at("Between B and C", 2.37, "Restaurant"),
+        at("West Bakery", 2.29, "Bakery"),
+      ],
+      { days: 3, pace: "easy", interests: ["culture", "food"] },
+    );
+    expect(plan.unplanned).toEqual([]);
+    expect(
+      plan.days.map((day) => day.map((stop) => stop.category).sort()),
+    ).toEqual([
+      ["Bakery", "Museum", "Museum"],
+      ["Museum", "Museum", "Restaurant"],
+      ["Museum", "Museum", "Restaurant"],
+    ]);
   });
 
   it("keeps a bakery first and the bar last when drinks are chosen without food", () => {
