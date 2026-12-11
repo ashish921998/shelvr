@@ -19,6 +19,7 @@ function skipped(
 export async function newestSavesFirst(
   ctx: QueryCtx,
   joins: readonly Doc<"spaceItems">[],
+  readReserve = 2 * SPACE_READ_RESERVE,
 ): Promise<Doc<"spaceItems">[]> {
   const byJoin = [...joins].sort((a, b) => b._creationTime - a._creationTime);
   const { databaseQueries } = await ctx.meta.getTransactionMetrics();
@@ -28,7 +29,7 @@ export async function newestSavesFirst(
   const savedAt = new Map<Doc<"spaceItems">["_id"], number>();
   for (const join of byJoin) {
     const { bytesRead } = await ctx.meta.getTransactionMetrics();
-    if (bytesRead.remaining < 2 * SPACE_READ_RESERVE) {
+    if (bytesRead.remaining < readReserve) {
       return skipped(byJoin, "bytes");
     }
     const row = await ctx.db
