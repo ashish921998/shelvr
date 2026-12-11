@@ -71,7 +71,7 @@ struct TripDayHeader: View {
       try? await Task.sleep(for: .seconds(6))
       if !Task.isCancelled, self.pending == pending { self.pending = nil; sent = nil }
     }
-    .onChange(of: day.start) { _, start in if pending == start { pending = nil; sent = nil } }
+    .onChange(of: day.start) { _, start in if pending == start, sent == start { pending = nil; sent = nil } }
     .onDisappear { if let pending, pending != sent, pending != day.start || sent != nil { sent = pending; setStart(pending) } }
   }
 
