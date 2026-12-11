@@ -207,7 +207,8 @@ struct CalendarView: View {
   }
 
   private func heroChevron(_ symbol: String) -> some View {
-    CoverButton(symbol: symbol, size: 38, font: .system(size: 15, weight: .bold), fill: AnyShapeStyle(.black.opacity(0.3)))
+    CoverButton(symbol: symbol, size: 38, font: .system(size: 15, weight: .bold), fill: AnyShapeStyle(.black.opacity(0.45)))
+      .overlay { Circle().strokeBorder(.white.opacity(0.35)).frame(width: 38, height: 38) }
       .frame(minWidth: 44, minHeight: 44)
   }
 
@@ -462,7 +463,11 @@ private struct CalendarStopPhoto: View {
     Color.clear
       .overlay {
         if let image = image ?? PlacePhotos.shared.cached(source) { Image(uiImage: image).resizable().scaledToFill() }
-        else { color.opacity(0.18) }
+        else {
+          color.opacity(0.12).overlay {
+            Image(systemName: "mappin").font(.system(size: 16, weight: .semibold)).foregroundStyle(color.opacity(0.6))
+          }
+        }
       }
       .overlay(alignment: .topLeading) {
         Text("\(number)").font(.caption2.bold()).monospacedDigit().foregroundStyle(onColor)
