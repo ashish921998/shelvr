@@ -5,7 +5,7 @@ public struct OnboardingProgress: Codable, Sendable {
     case opener, goal, savedCount, been, chart, city, cityEcho, ahaShare, firstSave, ahaSpots, carousel, notifications
   }
 
-  public static let flowVersion = 28
+  public static let flowVersion = 27
   public static let stepIDs: [Step: String] = [
     .opener: "opener", .savedCount: "saved_count", .goal: "goal", .been: "been_cities", .chart: "progress_chart",
     .city: "city", .cityEcho: "city_echo", .ahaShare: "aha_share", .firstSave: "first_save", .ahaSpots: "aha_spots",

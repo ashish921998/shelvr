@@ -205,7 +205,7 @@ import Testing
   #expect(properties["travel_vibes"] as? [String] == [])
   #expect(properties["been_count"] as? Int == 2)
   #expect(properties["sample_city"] as? String == "lisbon")
-  #expect(OnboardingProgress.flowVersion == 28)
+  #expect(OnboardingProgress.flowVersion == 27)
 }
 
 private enum OnboardingReplayTestError: Error { case temporarilyUnavailable }
