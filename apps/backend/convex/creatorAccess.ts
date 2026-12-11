@@ -160,7 +160,11 @@ async function grant(
     grantOnly: true,
     apiKey: key,
   });
-  if (read === undefined) return requested;
+  if (read === undefined) {
+    throw new Error(
+      "RevenueCat took the grant, but Shelvr could not read this customer back. Check the customer in RevenueCat.",
+    );
+  }
   return read.status === "lifetime" ? null : read.expiresAt;
 }
 

@@ -112,6 +112,18 @@ describe("grantCreatorPro", () => {
     expect(await f.row()).toMatchObject({ status: "lifetime" });
   });
 
+  it("says so when it cannot read the customer back after the grant", async () => {
+    const f = await fixture({ email: "creator@example.com" });
+    stubRevenueCatFetch(
+      revenuecatSnapshot({ productId: "yearly", store: "test_store" }),
+    );
+
+    await expect(f.grant("creator@example.com")).rejects.toThrow(
+      "could not read this customer back",
+    );
+    expect(await f.row()).toBeNull();
+  });
+
   it("reads the customer back with the secret key when it is the only key", async () => {
     vi.stubEnv("REVENUECAT_API_KEY", "");
     const f = await fixture({ email: "creator@example.com" });
