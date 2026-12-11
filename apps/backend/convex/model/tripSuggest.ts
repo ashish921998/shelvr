@@ -1325,7 +1325,7 @@ function fillByRhythm(
     days,
     [...left.filter(activity), ...left.filter((stop) => !activity(stop))],
     undefined,
-    movable,
+    { stops: placed, fits: () => true },
   );
 }
 
