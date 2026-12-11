@@ -46,7 +46,7 @@ public final class QueryCache: Sendable {
     queue.async { [self] in
       let folder = folder(account)
       try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-      guard (try? data.write(to: file(account: account, key: key), options: .atomic)) != nil else { return }
+      guard (try? data.write(to: file(account: account, key: key), options: Self.writing)) != nil else { return }
       evict(in: folder)
     }
   }
@@ -102,6 +102,12 @@ public final class QueryCache: Sendable {
   private func folder(_ account: String) -> URL { directory.appending(path: Self.digest(account), directoryHint: .isDirectory) }
 
   private func file(account: String, key: String) -> URL { folder(account).appending(path: key + ".json") }
+
+  #if os(iOS)
+    private static let writing: Data.WritingOptions = [.atomic, .completeFileProtection]
+  #else
+    private static let writing: Data.WritingOptions = .atomic
+  #endif
 
   private static func digest(_ text: String) -> String {
     SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
