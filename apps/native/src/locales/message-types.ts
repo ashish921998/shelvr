@@ -772,6 +772,8 @@ type MessageParams = {
   "onboardingQ.goalFood": undefined;
   "onboardingQ.goalFoodBody": undefined;
   "onboardingQ.goalEverything": undefined;
+  "onboardingQ.forkTitle": undefined;
+  "onboardingQ.forkNote": undefined;
   "onboardingQ.cityBody": undefined;
   "onboardingNotify.title": undefined;
   "onboardingNotify.sub": undefined;
@@ -1277,6 +1279,7 @@ type MessageParams = {
   "onboardingCarousel.together": undefined;
   "onboardingCarousel.eat": undefined;
   "onboardingCarousel.map": undefined;
+  "onboardingCarousel.trip": undefined;
   "onboardingCarousel.next": undefined;
   "sharedLists.nameBodyWelcome": undefined;
   "tripSetup.title": undefined;

@@ -18,12 +18,55 @@ import Testing
 
 @Test func skippingReplacesAFormerAnswer() {
   var progress = OnboardingProgress()
-  progress.step = .goal
-  progress.advance(skipping: true)
-  #expect(progress.goals == ["date", "travel", "food"])
+  progress.choose(goal: "travel")
+  progress.step = .been
   progress.visitedCities = ["lisbon"]
   progress.advance(skipping: true)
   #expect(progress.visitedCities.isEmpty)
+  #expect(progress.step == .chart)
+}
+
+@Test func theForkFollowsTheOpenerAndRoutesEachPath() {
+  var dates = OnboardingProgress()
+  dates.advance()
+  #expect(dates.step == .goal)
+  dates.choose(goal: "date")
+  dates.advance()
+  #expect(dates.step == .savedCount)
+  dates.advance()
+  #expect(dates.step == .chart)
+  dates.back()
+  #expect(dates.step == .savedCount)
+  #expect(!dates.steps.contains(.been))
+
+  var trips = OnboardingProgress()
+  trips.step = .goal
+  trips.choose(goal: "travel")
+  trips.advance()
+  trips.advance()
+  #expect(trips.step == .been)
+  #expect(trips.plansTrip && trips.steps.contains(.been))
+}
+
+@Test func switchingToDatesDropsTripOnlyAnswersAndLeavesAStrandedStep() {
+  var progress = OnboardingProgress()
+  progress.choose(goal: "travel")
+  progress.visitedCities = ["lisbon"]
+  progress.step = .been
+  progress.choose(goal: "date")
+  #expect(progress.goals == ["date"] && progress.visitedCities.isEmpty)
+  progress.advance()
+  #expect(progress.step == .chart)
+  progress.step = .been
+  progress.back()
+  #expect(progress.step == .savedCount)
+}
+
+@Test func skippingTheForkTakesTheDatePath() {
+  var progress = OnboardingProgress()
+  progress.step = .goal
+  progress.advance(skipping: true)
+  #expect(progress.goals == ["date"] && progress.step == .savedCount)
 }
 
 @Test func replayPreservesTheOtherPendingWriteInEitherOrder() throws {
@@ -133,7 +176,7 @@ import Testing
   #expect(properties["travel_vibes"] as? [String] == [])
   #expect(properties["been_count"] as? Int == 2)
   #expect(properties["sample_city"] as? String == "lisbon")
-  #expect(OnboardingProgress.flowVersion == 27)
+  #expect(OnboardingProgress.flowVersion == 28)
 }
 
 private enum OnboardingReplayTestError: Error { case temporarilyUnavailable }
