@@ -3,7 +3,7 @@ import { visibleSave } from "./model/placeRemovals";
 /// <reference types="vite/client" />
 import { describe, expect, it } from "vitest";
 
-import { newConvexTest } from "./test.setup";
+import { insertSave, newConvexTest } from "./test.setup";
 import { syncSavePlace } from "./model/savePlaces";
 import { api } from "./_generated/api";
 import { toPlanSource } from "./tripData";
@@ -466,6 +466,33 @@ describe("listCities", () => {
 });
 
 describe("listCityItems", () => {
+  it("stops reading a city's saves at the read budget, newest first", async () => {
+    const { base, t, userId } = await setup({ transactionLimits: true });
+    const content = "x".repeat(100_000);
+    for (let batch = 0; batch < 10; batch += 1) {
+      await base.run(async (ctx) => {
+        for (let i = 0; i < 20; i += 1) {
+          const title = `Long ${batch * 20 + i}`;
+          await insertSave(ctx, {
+            userId,
+            type: "link",
+            status: "ready",
+            title,
+            cities: ["Lisbon"],
+            content,
+            tags: [],
+            searchText: title,
+          });
+        }
+      });
+    }
+
+    const items = await t.query(api.items.listCityItems, { city: "Lisbon" });
+    expect(items.length).toBeGreaterThan(0);
+    expect(items.length).toBeLessThan(200);
+    expect(items[0].title).toBe("Long 199");
+  });
+
   it("returns only the caller's ready saves in that city, newest first", async () => {
     const { t, save, userId, otherId } = await setup();
     const first = await save(userId, { title: "first", cities: ["Lisbon"] });

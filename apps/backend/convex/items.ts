@@ -477,12 +477,29 @@ async function readyCityItems(
   if (cityKey(city) === "") return [];
   const removals = await userRemovals(ctx, userId);
   const saves = await readyPlaceSavesNewestFirst(ctx, userId, removals);
-  const items = await Promise.all(
-    citySaves(saves, city).map((save) => ctx.db.get(save._id)),
+  const { rows, bytes } = await takeWithinBytes(
+    fullSaves(ctx, citySaves(saves, city)),
+    { maxRows: CITY_ITEMS_MAX, maxBytes: CITY_SCAN_BYTES },
   );
-  return items.flatMap((item) =>
-    item?.status === "ready" ? [visibleCitySave(item, removals)] : [],
+  if (bytes >= CITY_SCAN_BYTES) {
+    logEvent("info", "ready_scan_limit_reached", {
+      rows: rows.length,
+      limit: "bytes",
+    });
+  }
+  return rows.flatMap((item) =>
+    item.status === "ready" ? [visibleCitySave(item, removals)] : [],
   );
+}
+
+async function* fullSaves(
+  ctx: QueryCtx,
+  saves: readonly PlaceSave[],
+): AsyncIterable<Doc<"items">> {
+  for (const save of saves) {
+    const item = await ctx.db.get(save._id);
+    if (item !== null) yield item;
+  }
 }
 
 export const listCities = authedQuery({

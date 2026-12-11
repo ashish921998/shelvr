@@ -3,7 +3,12 @@ import { describe, expect, it, vi } from "vitest";
 import { enrichItems } from "@convex/items";
 import { cityPins } from "@/lib/city-pins";
 import { api, internal } from "@convex/_generated/api";
-import { newConvexTest, signedInUser } from "@convex/test.setup";
+import {
+  insertSave,
+  patchSave,
+  newConvexTest,
+  signedInUser,
+} from "@convex/test.setup";
 import { visibleSave, type Removal } from "@convex/model/placeRemovals";
 import { rateLimiter } from "@convex/model/rateLimiter";
 import { toPlanSource } from "@convex/tripData";
@@ -27,7 +32,7 @@ async function setup(pro = true) {
     cities = ["Lisbon"],
   ) =>
     t.run((ctx) =>
-      ctx.db.insert("items", {
+      insertSave(ctx, {
         userId,
         type: "link",
         status,
@@ -66,9 +71,9 @@ describe("place removals", () => {
     const removalId = await remove();
     expect(await map()).toEqual([]);
     expect((await source(unpinned)).places).toEqual([]);
-    await t.run((ctx) => ctx.db.patch(unpinned, { placePins: [pin] }));
+    await t.run((ctx) => patchSave(ctx, unpinned, { placePins: [pin] }));
     expect(await map()).toEqual([]);
-    await t.run((ctx) => ctx.db.patch(processing, { status: "ready" }));
+    await t.run((ctx) => patchSave(ctx, processing, { status: "ready" }));
     expect(await map()).toEqual([]);
     expect(await t.run((ctx) => ctx.db.get(itemId))).toEqual(before);
     expect(
@@ -95,7 +100,7 @@ describe("place removals", () => {
       lat: 41.15,
     };
     await t.run((ctx) =>
-      ctx.db.patch(itemId, {
+      patchSave(ctx, itemId, {
         cities: ["Lisbon", "Porto"],
         places: [
           "Tigre, Alfama, Lisbon",
@@ -110,7 +115,7 @@ describe("place removals", () => {
     );
     const other = await signedInUser(backend, { pro: true });
     await other.t.run((ctx) =>
-      ctx.db.insert("items", {
+      insertSave(ctx, {
         userId: other.userId,
         type: "link",
         status: "ready",
@@ -153,7 +158,7 @@ describe("place removals", () => {
   it("keeps an unpinned other neighborhood while filtering the removed one", async () => {
     const { t, itemId, pin, remove, source } = await setup();
     await t.run((ctx) =>
-      ctx.db.patch(itemId, { places: [pin.name, "Tigre, Baixa"] }),
+      patchSave(ctx, itemId, { places: [pin.name, "Tigre, Baixa"] }),
     );
     await remove();
     expect((await source()).places).toEqual(["Tigre, Baixa"]);
@@ -162,7 +167,7 @@ describe("place removals", () => {
   it("keeps a bare name for a remaining pinned branch", async () => {
     const { t, itemId, pin, remove, source } = await setup();
     await t.run((ctx) =>
-      ctx.db.patch(itemId, {
+      patchSave(ctx, itemId, {
         places: ["Tigre"],
         placePins: [
           pin,
@@ -179,7 +184,7 @@ describe("place removals", () => {
     const removalId = await remove();
     const refreshed = { ...pin, name: "Renamed venue" };
     await t.run((ctx) =>
-      ctx.db.patch(itemId, {
+      patchSave(ctx, itemId, {
         placePins: [refreshed],
         places: [refreshed.name],
       }),
@@ -194,7 +199,7 @@ describe("place removals", () => {
     const { t, itemId, pin, insert, map } = await setup();
     const noId = { name: "Tigre", lat: pin.lat, lng: pin.lng, city: pin.city };
     await t.run((ctx) =>
-      ctx.db.patch(itemId, { placePins: [noId], places: ["Tigre"] }),
+      patchSave(ctx, itemId, { placePins: [noId], places: ["Tigre"] }),
     );
     await insert(
       "ready",
@@ -309,7 +314,7 @@ describe("place removals", () => {
   it("Undo is operation-specific, idempotent, and refuses another account's removal", async () => {
     const { backend, t, itemId, pin, remove, map } = await setup();
     await t.run((ctx) =>
-      ctx.db.patch(itemId, {
+      patchSave(ctx, itemId, {
         placePins: [pin, { ...pin, name: "Other", appleId: "other" }],
         places: [pin.name, "Other"],
       }),
@@ -383,7 +388,7 @@ describe("place removals", () => {
       appleId: `tigre-${i}`,
       lat: pin.lat + i,
     }));
-    await t.run((ctx) => ctx.db.patch(itemId, { placePins: pins }));
+    await t.run((ctx) => patchSave(ctx, itemId, { placePins: pins }));
     const removeAt = (i: number) =>
       t.mutation(api.placeRemovals.removePlace, {
         itemId,
@@ -409,7 +414,7 @@ describe("place removals", () => {
   it("hides a removed place in search, keeps the save findable, and Undo restores it", async () => {
     const { t, itemId, pin, remove } = await setup();
     const places = [pin.name, "Sol, Baixa"];
-    await t.run((ctx) => ctx.db.patch(itemId, { places }));
+    await t.run((ctx) => patchSave(ctx, itemId, { places }));
     const search = async () =>
       (await t.query(api.items.searchItems, { query: "Tigre" }))[0];
     expect((await search())?.places).toEqual(places);
@@ -449,7 +454,7 @@ describe("place removals", () => {
   it("keeps distant idless branches and explicit neighborhoods after a bare-name removal", async () => {
     const { t, itemId, pin, insert, map } = await setup();
     await t.run((ctx) =>
-      ctx.db.patch(itemId, {
+      patchSave(ctx, itemId, {
         places: ["Starbucks"],
         placePins: [
           { name: "Starbucks", lat: pin.lat, lng: pin.lng, city: pin.city },
@@ -462,7 +467,7 @@ describe("place removals", () => {
     });
     for (const lat of [38.74, 38.78])
       await t.run((ctx) =>
-        ctx.db.insert("items", {
+        insertSave(ctx, {
           userId,
           type: "link",
           status: "ready",
@@ -504,7 +509,7 @@ describe("place removals", () => {
     const { t, itemId, pin, remove, map } = await setup();
     await remove();
     await t.run((ctx) =>
-      ctx.db.patch(itemId, {
+      patchSave(ctx, itemId, {
         placePins: [{ name: pin.name, city: pin.city, lat: 39, lng: pin.lng }],
       }),
     );
@@ -528,7 +533,7 @@ describe("place removals", () => {
     });
     await remove();
     await t.run((ctx) =>
-      ctx.db.patch(itemId, {
+      patchSave(ctx, itemId, {
         placePins: [{ ...pin, name: "Renamed venue" }],
         places: ["Renamed venue"],
       }),
@@ -640,7 +645,7 @@ describe("place removals", () => {
         { ...at, name: twin, lat: pin.lat + 0.001 },
       ];
       await t.run((ctx) =>
-        ctx.db.patch(itemId, { placePins: pins, places: [shown, twin] }),
+        patchSave(ctx, itemId, { placePins: pins, places: [shown, twin] }),
       );
       expect(
         cityPins(await t.query(api.items.listCityItems, { city: "Lisbon" })),
@@ -694,7 +699,7 @@ describe("place removals", () => {
     ];
     for (const { removed, kept } of cases) {
       await t.run((ctx) =>
-        ctx.db.patch(itemId, {
+        patchSave(ctx, itemId, {
           placePins: [removed, kept],
           places: [removed.name, kept.name],
         }),
@@ -744,7 +749,7 @@ describe("place removals", () => {
     const { t, itemId, pin, map, source } = await setup();
     const bare = { ...pin, name: "Tigre" };
     const places = ["Tigre, Alfama", "Tigre, Baixa"];
-    await t.run((ctx) => ctx.db.patch(itemId, { placePins: [bare], places }));
+    await t.run((ctx) => patchSave(ctx, itemId, { placePins: [bare], places }));
     await t.mutation(api.placeRemovals.removePlace, {
       itemId,
       name: bare.name,
@@ -760,7 +765,7 @@ describe("place removals", () => {
     const { t, itemId, pin, source } = await setup();
     const bare = { ...pin, name: "Tigre" };
     await t.run((ctx) =>
-      ctx.db.patch(itemId, {
+      patchSave(ctx, itemId, {
         placePins: [bare],
         places: ["Tigre, Alfama"],
         intents: [{ kind: "open_maps", label: "Tigre", value: "Tigre, Baixa" }],
@@ -780,7 +785,7 @@ describe("place removals", () => {
     const { t, itemId, pin, source } = await setup();
     const bare = { ...pin, name: "Tigre" };
     await t.run((ctx) =>
-      ctx.db.patch(itemId, {
+      patchSave(ctx, itemId, {
         placePins: [bare],
         places: ["Tigre, Alfama", "Prado, Chiado"],
       }),
@@ -798,7 +803,7 @@ describe("place removals", () => {
   it("drops only the named branch when the removal came from another save's bare copy", async () => {
     const { t, itemId, pin, insert, source } = await setup();
     await t.run((ctx) =>
-      ctx.db.patch(itemId, { places: ["Tigre, Alfama", "Tigre, Baixa"] }),
+      patchSave(ctx, itemId, { places: ["Tigre, Alfama", "Tigre, Baixa"] }),
     );
     const bare = { ...pin, name: "Tigre" };
     const other = await insert("ready", [bare], [bare.name]);
@@ -816,7 +821,7 @@ describe("place removals", () => {
     const { t, itemId, pin, source } = await setup();
     const bare = { ...pin, name: "Tigre" };
     await t.run((ctx) =>
-      ctx.db.patch(itemId, {
+      patchSave(ctx, itemId, {
         cities: ["Lisbon", "Porto"],
         placePins: [bare],
         places: ["Tigre, Alfama, Lisbon", "Tigre, Ribeira, Porto"],
@@ -836,7 +841,7 @@ describe("place removals", () => {
     const { t, itemId, pin, map, source } = await setup();
     const bare = { ...pin, name: "Tigre" };
     await t.run((ctx) =>
-      ctx.db.patch(itemId, {
+      patchSave(ctx, itemId, {
         placePins: [bare],
         places: ["Tigre", "Tigre, Alfama"],
       }),
@@ -863,7 +868,7 @@ describe("place removals", () => {
       appleId: "porto",
     };
     await t.run((ctx) =>
-      ctx.db.patch(itemId, {
+      patchSave(ctx, itemId, {
         cities: ["Lisbon", "Porto"],
         placePins: [lisbon, porto],
         places: ["Sol, Lisbon", "Sol, Porto"],
@@ -905,7 +910,7 @@ describe("place removals", () => {
 
     it("leaves the city and Home but stays open by id and search, until Undo", async () => {
       const { t, itemId, pin } = await setup();
-      await t.run((ctx) => ctx.db.patch(itemId, { title: "Tigre is great" }));
+      await t.run((ctx) => patchSave(ctx, itemId, { title: "Tigre is great" }));
       expect(await cityNames(t)).toEqual(["Lisbon"]);
       const removalId = await t.mutation(api.placeRemovals.removePlace, {
         itemId,
@@ -933,7 +938,7 @@ describe("place removals", () => {
     it("stays while it still names another place, pinned or not", async () => {
       const { t, itemId, pin, remove } = await setup();
       await t.run((ctx) =>
-        ctx.db.patch(itemId, {
+        patchSave(ctx, itemId, {
           title: "Two spots",
           places: [pin.name, "Prado"],
         }),
@@ -945,7 +950,7 @@ describe("place removals", () => {
     it("keeps a save that never named a place", async () => {
       const { t, insert, remove } = await setup();
       const plain = await insert("ready", [], []);
-      await t.run((ctx) => ctx.db.patch(plain, { title: "Just a link" }));
+      await t.run((ctx) => patchSave(ctx, plain, { title: "Just a link" }));
       await remove();
       expect(await rowTitles(t, "Lisbon")).toEqual(["Just a link"]);
     });
@@ -953,7 +958,7 @@ describe("place removals", () => {
     it("leaves when a pin was all that named the place", async () => {
       const { t, itemId, remove } = await setup();
       await t.run((ctx) =>
-        ctx.db.patch(itemId, { title: "Pin only", places: [], intents: [] }),
+        patchSave(ctx, itemId, { title: "Pin only", places: [], intents: [] }),
       );
       await remove();
       expect(await rowTitles(t, "Lisbon")).toEqual([]);
@@ -962,7 +967,7 @@ describe("place removals", () => {
     it("leaves only the city it emptied on a multi-city save", async () => {
       const { t, itemId, pin, remove } = await setup();
       await t.run((ctx) =>
-        ctx.db.patch(itemId, {
+        patchSave(ctx, itemId, {
           title: "Portugal",
           cities: ["Lisbon", "Porto"],
           places: ["Tigre, Alfama, Lisbon", "Sol, Porto"],
@@ -981,7 +986,7 @@ describe("place removals", () => {
     it("leaves a city when a place with no city in its name is pinned elsewhere", async () => {
       const { t, itemId, pin, remove } = await setup();
       await t.run((ctx) =>
-        ctx.db.patch(itemId, {
+        patchSave(ctx, itemId, {
           title: "Portugal",
           cities: ["Lisbon", "Porto"],
           places: [pin.name, "Sol"],
@@ -1000,7 +1005,7 @@ describe("place removals", () => {
     it("stays for a place with no city in its name and no pin yet", async () => {
       const { t, itemId, pin, remove } = await setup();
       await t.run((ctx) =>
-        ctx.db.patch(itemId, {
+        patchSave(ctx, itemId, {
           title: "Portugal",
           cities: ["Lisbon", "Porto"],
           places: [pin.name, "Sol", "Prado"],
@@ -1017,7 +1022,7 @@ describe("place removals", () => {
     it("stays for an unpinned branch when the same name is pinned in another area", async () => {
       const { t, itemId, pin, remove } = await setup();
       await t.run((ctx) =>
-        ctx.db.patch(itemId, {
+        patchSave(ctx, itemId, {
           title: "Portugal",
           cities: ["Lisbon", "Porto"],
           places: [pin.name, "Sol, Baixa"],
@@ -1034,7 +1039,7 @@ describe("place removals", () => {
     it("leaves a city when a branch is pinned elsewhere in the same area", async () => {
       const { t, itemId, pin, remove } = await setup();
       await t.run((ctx) =>
-        ctx.db.patch(itemId, {
+        patchSave(ctx, itemId, {
           title: "Portugal",
           cities: ["Lisbon", "Porto"],
           places: [pin.name, "Sol, Ribeira"],
@@ -1052,7 +1057,7 @@ describe("place removals", () => {
     it("does not hand a pin with no city to the city that is left", async () => {
       const { t, itemId, pin, remove } = await setup();
       await t.run((ctx) =>
-        ctx.db.patch(itemId, {
+        patchSave(ctx, itemId, {
           title: "Portugal",
           cities: ["Lisbon", "Porto"],
           places: ["Tigre, Alfama, Lisbon", "Sol, Porto"],
@@ -1069,7 +1074,7 @@ describe("place removals", () => {
       const { t, insert, remove } = await setup();
       await remove();
       const fresh = await insert();
-      await t.run((ctx) => ctx.db.patch(fresh, { title: "Again" }));
+      await t.run((ctx) => patchSave(ctx, fresh, { title: "Again" }));
       expect(await rowTitles(t, "Lisbon")).toEqual(["Again"]);
     });
   });
