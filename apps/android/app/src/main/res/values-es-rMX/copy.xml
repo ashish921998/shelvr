@@ -1676,6 +1676,7 @@
         <item quantity="other">Este día termina tarde. Mueve %{formattedCount} lugares a otro día.</item>
     </plurals>
     <string name="tripTimeline_late" formatted="false">Termina tarde</string>
+    <string name="tripTimeline_freeTime" formatted="false">Libre hasta las %{clock}</string>
     <string name="tripTimeline_length" formatted="false">Tiempo aquí</string>
     <string name="tripTimeline_suggestedLength" formatted="false">Sugerido: %{time}</string>
     <string name="tripTimeline_lengthLabel" formatted="false">Tiempo en %{name}: %{time}</string>

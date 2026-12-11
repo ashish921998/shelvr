@@ -1524,6 +1524,7 @@
         <item quantity="other">この日は遅くまでかかります。%{formattedCount}か所を別の日に移動してください。</item>
     </plurals>
     <string name="tripTimeline_late" formatted="false">遅すぎます</string>
+    <string name="tripTimeline_freeTime" formatted="false">%{clock}まで自由時間</string>
     <string name="tripTimeline_length" formatted="false">滞在時間</string>
     <string name="tripTimeline_suggestedLength" formatted="false">おすすめ：%{time}</string>
     <string name="tripTimeline_lengthLabel" formatted="false">%{name}での滞在時間：%{time}</string>

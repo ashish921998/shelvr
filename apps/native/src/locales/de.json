@@ -1597,6 +1597,7 @@
     "other": "Dieser Tag wird zu lang. Verschiebe %{formattedCount} Orte auf einen anderen Tag."
   },
   "tripTimeline.late": "Zu spät",
+  "tripTimeline.freeTime": "Frei bis %{clock}",
   "tripTimeline.length": "Zeit vor Ort",
   "tripTimeline.suggestedLength": "Vorschlag: %{time}",
   "tripTimeline.lengthLabel": "Zeit bei %{name}: %{time}"

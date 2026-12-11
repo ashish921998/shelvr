@@ -95,6 +95,26 @@ struct TripLegLabel: View {
   }
 }
 
+struct TripFreeTime: View {
+  let until: Int
+
+  @Environment(\.copy) private var copy
+  @Environment(\.locale) private var locale
+  @Environment(\.palette) private var palette
+
+  var body: some View {
+    HStack(spacing: 6) {
+      Image(systemName: "cup.and.saucer").font(.caption)
+      Text(copy("tripTimeline.freeTime", ["clock": TripTimeText.clock(until, locale: locale)]))
+        .font(.caption.weight(.medium))
+    }
+    .foregroundStyle(palette.muted)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .padding(.leading, 80).padding(.vertical, 4)
+    .accessibilityElement(children: .combine)
+  }
+}
+
 struct TripStopChips: View {
   let stop: CityTrip.Stop
   let timing: TripTimelineStop

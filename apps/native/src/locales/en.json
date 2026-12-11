@@ -1597,6 +1597,7 @@
     "other": "This day runs late. Move %{formattedCount} places to another day."
   },
   "tripTimeline.late": "Runs late",
+  "tripTimeline.freeTime": "Free until %{clock}",
   "tripTimeline.length": "Time here",
   "tripTimeline.suggestedLength": "Suggested: %{time}",
   "tripTimeline.lengthLabel": "Time at %{name}: %{time}"

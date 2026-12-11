@@ -17,6 +17,7 @@ public struct TripTimelineStop: Identifiable, Sendable {
   public let start: Int
   public let minutes: Int
   public let late: Bool
+  public let wait: Int
   public var id: String { stop.id }
   public var end: Int { start + minutes }
 }
@@ -30,6 +31,7 @@ public struct TripDayTimeline: Sendable {
 
 public enum TripTimeline {
   public static let defaultStart = 9 * 60
+  public static let shownWait = 30
   static let walkLimitKm = 1.5
   static let detour = 1.3
   static let walkKmh = 4.8
@@ -94,7 +96,7 @@ public enum TripTimeline {
       let length = Self.minutes(for: stop)
       let night = stop.category.map { nightCategories.contains($0) } ?? false
       shown.append(TripTimelineStop(stop: stop, leg: travel, start: begins, minutes: length,
-        late: begins > (night ? lastNightStart : lastStart)))
+        late: begins > (night ? lastNightStart : lastStart), wait: begins - arrival))
       now = begins + length
       previous = here
     }

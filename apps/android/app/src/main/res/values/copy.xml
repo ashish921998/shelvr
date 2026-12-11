@@ -1600,6 +1600,7 @@
         <item quantity="other">This day runs late. Move %{formattedCount} places to another day.</item>
     </plurals>
     <string name="tripTimeline_late" formatted="false">Runs late</string>
+    <string name="tripTimeline_freeTime" formatted="false">Free until %{clock}</string>
     <string name="tripTimeline_length" formatted="false">Time here</string>
     <string name="tripTimeline_suggestedLength" formatted="false">Suggested: %{time}</string>
     <string name="tripTimeline_lengthLabel" formatted="false">Time at %{name}: %{time}</string>

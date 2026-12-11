@@ -263,6 +263,7 @@ struct CityTripView: View {
     }
     ForEach(Array(stops.enumerated()), id: \.element.id) { position, stop in
       let timing = timeline?.stops.indices.contains(position) == true ? timeline?.stops[position] : nil
+      if let timing, timing.wait >= TripTimeline.shownWait { TripFreeTime(until: timing.start) }
       editableRow(stop, trip: trip, day: day, index: position, timing: timing).id(stop.id)
     }
     add(day: day)

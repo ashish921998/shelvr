@@ -1521,6 +1521,7 @@
     "other": "이 날은 일정이 늦게 끝나요. %{formattedCount}곳을 다른 날로 옮기세요."
   },
   "tripTimeline.late": "늦게 끝남",
+  "tripTimeline.freeTime": "%{clock}까지 자유 시간",
   "tripTimeline.length": "머무는 시간",
   "tripTimeline.suggestedLength": "추천: %{time}",
   "tripTimeline.lengthLabel": "%{name}에서 머무는 시간: %{time}"

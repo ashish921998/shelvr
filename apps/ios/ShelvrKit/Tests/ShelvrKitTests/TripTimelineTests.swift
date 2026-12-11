@@ -40,6 +40,9 @@ private let versailles = #"{"_id":"versailles","name":"Versailles","lat":48.8049
   let day = try trip([cafe, lunch, fixed, dinner].joined(separator: ",")).timeline(for: 1)
   #expect(day.stops.map(\.start) == [9 * 60, 12 * 60, 16 * 60, 19 * 60])
   #expect(day.stops[1].minutes == 75)
+  #expect(day.stops[0].wait == 0)
+  #expect(day.stops[1].wait == 12 * 60 - day.stops[0].end - (day.stops[1].leg?.minutes ?? 0))
+  #expect(day.stops[1].wait >= TripTimeline.shownWait)
 }
 
 @Test func farStopsDriveAndTheStayStartsTheDay() throws {
