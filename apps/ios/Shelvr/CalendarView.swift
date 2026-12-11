@@ -99,7 +99,8 @@ struct CalendarView: View {
   }
 
   private func libraryCity(_ name: String) -> LibraryCity {
-    cities.first { $0.city == name } ?? LibraryCity(named: name)
+    let key = PassportSection.cityKey(name)
+    return cities.first { PassportSection.cityKey($0.city) == key } ?? LibraryCity(named: name)
   }
 
   private var weekStrip: some View {
