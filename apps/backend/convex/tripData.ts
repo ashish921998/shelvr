@@ -40,7 +40,7 @@ import {
 } from "./model/placeRemovals";
 import { approximateDocBytes } from "./model/readBudget";
 import { placeSaveOf } from "./model/savePlaces";
-import { newestSavesFirst } from "./model/spaceOrder";
+import { newestSavesFirst, SPACE_READ_RESERVE } from "./model/spaceOrder";
 import { logEvent } from "./model/log";
 
 const MAX_CITY_CHARS = 80;
@@ -78,7 +78,11 @@ export async function loadReadySaves(
   const saves: { item: Doc<"items">; join: Doc<"spaceItems"> }[] = [];
   let bytes = 0;
   for (const join of await planJoins(ctx, spaceId)) {
-    if (bytes >= PLAN_SAVE_BYTES) {
+    const { bytesRead } = await ctx.meta.getTransactionMetrics();
+    if (
+      bytes >= PLAN_SAVE_BYTES ||
+      bytesRead.remaining < 2 * SPACE_READ_RESERVE
+    ) {
       logEvent("info", "plan_read_limit_reached", { rows: saves.length });
       break;
     }
