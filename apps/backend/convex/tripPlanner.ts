@@ -54,6 +54,7 @@ import {
   mergeSavedNamesakes,
   nextBatch,
   DAY_TRIP_SUGGESTION_KM,
+  dayTripInterests,
   dayTripRoom,
   dayTripSearches,
   planDayTrips,
@@ -383,7 +384,7 @@ async function suggestDayTripStops(
     stops: dayTrips.flatMap((dayTrip, i) =>
       balanceSuggestions(
         lists[i],
-        interests,
+        dayTripInterests(interests),
         room - dayTrip.stops.length,
         chains,
       ).map(suggestedStop),

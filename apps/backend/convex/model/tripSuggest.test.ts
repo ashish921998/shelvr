@@ -701,6 +701,21 @@ describe("layoutTripPlan", () => {
       "Ore",
       "Versailles",
     ]);
+    const onlyOre = layoutTripPlan(
+      [
+        at("Louvre", 48.8606, 2.3376, "save"),
+        at("Orsay", 48.86, 2.3266, "save"),
+        at("Versailles", 48.8049, 2.1204, "save"),
+        at("Ore", 48.8045, 2.1212, "suggested"),
+      ],
+      { days: 4, pace: "balanced" },
+    );
+    expect(
+      onlyOre.days
+        .find((day) => day.some((s) => s.name === "Versailles"))
+        ?.map((s) => s.name)
+        .sort(),
+    ).toEqual(["Ore", "Versailles"]);
   });
 
   it("starts and ends each day at the stay when it has a point", () => {

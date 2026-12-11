@@ -755,15 +755,21 @@ export function planDayTrips(
   return { dayTrips, city: saves.filter((save) => !away.has(save)) };
 }
 
+export function dayTripInterests(
+  interests: readonly TripInterest[],
+): TripInterest[] {
+  return [...interests].sort(
+    (a, b) => Number(b === "food") - Number(a === "food"),
+  );
+}
+
 export function dayTripSearches(
   dayTrips: DayTrip[],
   interests: readonly TripInterest[],
   pace: TripPace,
 ): (PlannedSearch & { dayTrip: number })[] {
   const room = dayTripRoom(pace);
-  const order = [...interests]
-    .sort((a, b) => Number(b === "food") - Number(a === "food"))
-    .slice(0, SEARCHES_PER_DAY_TRIP);
+  const order = dayTripInterests(interests).slice(0, SEARCHES_PER_DAY_TRIP);
   const queues = dayTrips.map((dayTrip, i) =>
     dayTrip.stops.length >= room
       ? []

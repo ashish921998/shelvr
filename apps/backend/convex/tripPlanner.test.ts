@@ -754,7 +754,7 @@ describe("createTripPlan with Apple Maps", () => {
     expect(summary).toMatchObject({ stopCount: 10, savedCount: 3 });
   });
 
-  it("gives a far save its own day, filled from searches near it, not a leg of a city day", async () => {
+  async function sintraTrip(pace: "easy" | "balanced") {
     await stubMaps();
     const lisbon = fakeApple();
     const fetchMock = vi.fn(async (input: string) => {
@@ -764,22 +764,34 @@ describe("createTripPlan with Apple Maps", () => {
         url.searchParams.has("includePoiCategories") &&
         near === "38.7876,-9.3906"
       ) {
-        return reply([
-          {
-            name: "Tascantiga",
-            id: "sintra-food",
-            poiCategory: "Restaurant",
-            latitude: 38.7975,
-            longitude: -9.3893,
-          },
-          {
-            name: "Cais do Sodré lunch",
-            id: "lisbon-food",
-            poiCategory: "Restaurant",
-            latitude: 38.706,
-            longitude: -9.144,
-          },
-        ]);
+        return reply(
+          url.searchParams.get("q") === "museums"
+            ? [
+                {
+                  name: "Sintra Museum",
+                  id: "sintra-museum",
+                  poiCategory: "Museum",
+                  latitude: 38.7978,
+                  longitude: -9.3881,
+                },
+              ]
+            : [
+                {
+                  name: "Tascantiga",
+                  id: "sintra-food",
+                  poiCategory: "Restaurant",
+                  latitude: 38.7975,
+                  longitude: -9.3893,
+                },
+                {
+                  name: "Cais do Sodré lunch",
+                  id: "lisbon-food",
+                  poiCategory: "Restaurant",
+                  latitude: 38.706,
+                  longitude: -9.144,
+                },
+              ],
+        );
       }
       return lisbon(input);
     });
@@ -795,37 +807,44 @@ describe("createTripPlan with Apple Maps", () => {
       pin("Red Frog", 38.72, -9.145, "Nightlife"),
       pin("Miradouro", 38.7155, -9.1305, "Landmark"),
     ]);
-
     const result = await t.action(api.tripPlanner.createTripPlan, {
       city: "Lisbon",
       days: 2,
-      pace: "balanced",
+      pace,
       interests: ["culture", "food"],
       locale: "en-GB",
     });
     const asked = fetchMock.mock.calls
       .map(([input]) => new URL(input))
-      .filter((url) => url.searchParams.has("includePoiCategories"));
-    expect(
-      asked
-        .filter(
-          (url) => url.searchParams.get("searchLocation") === "38.7876,-9.3906",
-        )
-        .map((url) => url.searchParams.get("q")),
-    ).toEqual(["restaurants", "museums"]);
-
+      .filter(
+        (url) =>
+          url.searchParams.has("includePoiCategories") &&
+          url.searchParams.get("searchLocation") === "38.7876,-9.3906",
+      )
+      .map((url) => url.searchParams.get("q"));
     const trip = await t.query(api.tripPlannerData.getTripPlan, {
       tripId: result.tripId!,
     });
-    const names = trip!.days.map((day) => day.map((stop) => stop.name).sort());
-    expect(names[1]).toEqual(["Pena Palace", "Tascantiga"]);
-    expect(names[0]).toEqual(
+    return {
+      asked,
+      days: trip!.days.map((day) => day.map((stop) => stop.name).sort()),
+    };
+  }
+
+  it("gives a far save its own day, filled from searches near it, not a leg of a city day", async () => {
+    const { asked, days } = await sintraTrip("balanced");
+    expect(asked).toEqual(["restaurants", "museums"]);
+    expect(days[1]).toEqual(["Pena Palace", "Sintra Museum", "Tascantiga"]);
+    expect(days[0]).toEqual(
       expect.arrayContaining(["Miradouro", "Ramen Shop", "Red Frog"]),
     );
-    expect(names[0]).toHaveLength(5);
-    expect(trip!.days.flat().map((stop) => stop.name)).not.toContain(
-      "Cais do Sodré lunch",
-    );
+    expect(days[0]).toHaveLength(5);
+    expect(days.flat()).not.toContain("Cais do Sodré lunch");
+  });
+
+  it("gives a day trip's one free slot to a meal before another interest", async () => {
+    const { days } = await sintraTrip("easy");
+    expect(days[1]).toEqual(["Pena Palace", "Tascantiga"]);
   });
 
   it("stores the interests sent and suggests nothing when none are", async () => {
