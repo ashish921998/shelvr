@@ -79,8 +79,12 @@ struct CalendarView: View {
     day.formatted(style.locale(locale))
   }
 
+  private var dayCity: String? {
+    PlanCalendar.agenda(for: day, trips: trips, plans: plans).city ?? city.flatMap { $0.isEmpty ? nil : $0 }
+  }
+
   private var planLink: AppLink {
-    if let city, !city.isEmpty { .datePlan(city: city, date: day) } else { .goOut(date: day) }
+    if let dayCity { .datePlan(city: dayCity, date: day) } else { .goOut(date: day) }
   }
 
   private func remove(_ plan: SavedDatePlan) {
@@ -142,7 +146,7 @@ struct CalendarView: View {
 
   private var dayHero: some View {
     let agenda = PlanCalendar.agenda(for: day, trips: trips, plans: plans)
-    let place = agenda.city ?? city.flatMap { $0.isEmpty ? nil : $0 }
+    let place = dayCity
     let weekday = format(day, .dateTime.weekday(.wide))
     let kicker = day == today ? copy("homePlaces.today") + " · " + weekday : weekday
     let subtitle = agenda.trips.first.map { tripDay in
@@ -198,7 +202,7 @@ struct CalendarView: View {
         .fixedSize()
     }
     .simultaneousGesture(TapGesture().onEnded {
-      if city?.isEmpty == false { Analytics.capture("city_plan_started", ["kind": "date", "from": "direct"]) }
+      if dayCity != nil { Analytics.capture("city_plan_started", ["kind": "date", "from": "direct"]) }
     })
   }
 
@@ -413,9 +417,19 @@ private struct CalendarPlaceCard: View {
   @ViewBuilder private var photo: some View {
     if let url = place.photo {
       AsyncImage(url: url) { phase in
-        if case let .success(image) = phase { image.resizable().scaledToFill() } else { streetPhoto }
+        switch phase {
+        case let .success(image): image.resizable().scaledToFill()
+        case .failure: streetPhoto
+        default: kindSymbol
+        }
       }
     } else { streetPhoto }
+  }
+
+  private var kindSymbol: some View {
+    Image(systemName: MapPinPalette.primaryKind(for: place)?.mapSymbol ?? "mappin")
+      .font(.system(size: 26, weight: .semibold)).foregroundStyle(.white.opacity(0.7))
+      .padding(.bottom, 30)
   }
 
   private var streetPhoto: some View {
@@ -423,11 +437,7 @@ private struct CalendarPlaceCard: View {
     return Color.clear
       .overlay {
         if let image = street ?? PlacePhotos.shared.cached(source) { Image(uiImage: image).resizable().scaledToFill() }
-        else {
-          Image(systemName: MapPinPalette.primaryKind(for: place)?.mapSymbol ?? "mappin")
-            .font(.system(size: 26, weight: .semibold)).foregroundStyle(.white.opacity(0.7))
-            .padding(.bottom, 30)
-        }
+        else { kindSymbol }
       }
       .task(id: source.id) {
         street = PlacePhotos.shared.cached(source)
