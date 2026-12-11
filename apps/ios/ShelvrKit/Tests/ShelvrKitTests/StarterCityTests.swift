@@ -70,3 +70,23 @@ private let austinSpots = [
   #expect(!StarterCity.isSaved(reel, among: ["https://www.instagram.com/reel/Other/"]))
   #expect(!StarterCity.isSaved(reel, among: ["https://example.com/reel/Da1LtsNRybN/"]))
 }
+
+@Test func theStoredCityPicksOnlyAKnownReel() {
+  #expect(StarterCity.pick(["amsterdam", "austin"], stored: "austin") == "austin")
+  #expect(StarterCity.pick(["amsterdam", "austin"], stored: "atlantis") == nil)
+  #expect(StarterCity.pick(["amsterdam", "austin"], stored: nil) == nil)
+}
+
+@Test func aStarterSaveReusesTheOnboardingOperationOnlyForTheSameReel() throws {
+  let reel = try #require(URL(string: "https://www.instagram.com/reel/Da1LtsNRybN/"))
+  let same = OnboardingHandoff(cities: [], url: URL(string: "https://instagram.com/reel/Da1LtsNRybN/?igsh=x"),
+    operation: "op-1", space: nil)
+  let other = OnboardingHandoff(cities: [], url: URL(string: "https://www.instagram.com/reel/Other/"),
+    operation: "op-2", space: nil)
+  let cityOnly = OnboardingHandoff(cities: ["Austin"], url: nil, operation: "op-3", space: nil)
+  #expect(StarterCity.pendingOperation(for: reel, handoff: try JSONEncoder().encode(same)) == "op-1")
+  #expect(StarterCity.pendingOperation(for: reel, handoff: try JSONEncoder().encode(other)) == nil)
+  #expect(StarterCity.pendingOperation(for: reel, handoff: try JSONEncoder().encode(cityOnly)) == nil)
+  #expect(StarterCity.pendingOperation(for: reel, handoff: nil) == nil)
+  #expect(StarterCity.pendingOperation(for: reel, handoff: Data("{}".utf8)) == nil)
+}

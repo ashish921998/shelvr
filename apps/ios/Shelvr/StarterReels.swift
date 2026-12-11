@@ -22,16 +22,14 @@ struct SampleReel: Decodable, Identifiable {
   }()
 
   static func starter(for account: String?) -> Self? {
-    guard let account else { return nil }
-    let id = UserDefaults.standard.string(forKey: StarterCity.key(account))
+    guard let account,
+      let id = StarterCity.pick(all.map(\.id), stored: UserDefaults.standard.string(forKey: StarterCity.key(account)))
+    else { return nil }
     return all.first { $0.id == id }
   }
 
   func pendingDemoOperation(for account: String) -> String? {
-    guard let data = UserDefaults.standard.data(forKey: OnboardingHandoff.key(account)),
-      let pending = try? JSONDecoder().decode(OnboardingHandoff.self, from: data),
-      let link = pending.url, StarterCity.isSaved(url, among: [link.absoluteString]) else { return nil }
-    return pending.operation
+    StarterCity.pendingOperation(for: url, handoff: UserDefaults.standard.data(forKey: OnboardingHandoff.key(account)))
   }
 
   func mapPlaces(city: String) -> [MapPlace] {

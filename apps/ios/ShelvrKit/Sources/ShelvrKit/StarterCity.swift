@@ -17,6 +17,16 @@ public enum StarterCity {
     return saved.contains { $0.map(linkKey) == target }
   }
 
+  public static func pick(_ ids: [String], stored: String?) -> String? {
+    ids.first { $0 == stored }
+  }
+
+  public static func pendingOperation(for reel: URL, handoff: Data?) -> String? {
+    guard let handoff, let pending = try? JSONDecoder().decode(OnboardingHandoff.self, from: handoff),
+      let link = pending.url, isSaved(reel, among: [link.absoluteString]) else { return nil }
+    return pending.operation
+  }
+
   static func linkKey(_ link: String) -> String {
     guard let parts = URLComponents(string: link), let host = parts.host?.lowercased() else { return link }
     let segments = parts.path.split(separator: "/").map(String.init)
