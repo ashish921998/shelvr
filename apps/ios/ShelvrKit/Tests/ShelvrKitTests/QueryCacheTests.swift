@@ -121,3 +121,40 @@ struct QueryCacheTests {
     done.cancel()
   }
 }
+
+@MainActor private final class FirstSources {
+  var cached: [String: Bool] = [:]
+}
+
+@MainActor @Test func sharedListAndTripDetailsAreNeverServedFromDisk() async throws {
+  let claims = Data(#"{"sub":"alice|s1","iat":1800000000,"exp":1800003600}"#.utf8).base64EncodedString()
+    .replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_")
+    .replacingOccurrences(of: "=", with: "")
+  let vault = MemoryVault(AuthTokens(token: "eyJhbGciOiJSUzI1NiJ9.\(claims).signature", refreshToken: "refresh-alice"))
+  let session = AuthSession(transport: FakeTransport([.held(SignInResponse(tokens: nil), until: Gate())]), vault: vault,
+    launchRefreshWait: .milliseconds(50))
+  let cache = QueryCache(directory: URL.temporaryDirectory.appending(path: "query-cache-\(UUID().uuidString)"))
+  let environment = try AppEnvironment(variant: .development, convexURL: URL(string: "http://127.0.0.1:1")!)
+  let backend = Backend(environment: environment, session: session, cache: cache)
+  await backend.start()
+  #expect(backend.userID == "alice")
+  let names = ["items:getItem", "sharedLists:getSharedList", "tripPlannerData:getSharedTripPlan"]
+  for name in names {
+    cache.write(Data(#"{"name":"Lisbon"}"#.utf8), account: "alice", key: try #require(QueryCache.key(name, args: ["id": "1"])))
+  }
+  cache.flush()
+  let sources = FirstSources()
+  let readers = names.map { name in
+    Task {
+      for try await fetched in backend.fetchedQuery(name, with: ["id": "1"], as: JSONValue.self) {
+        sources.cached[name] = fetched.cached
+        break
+      }
+    }
+  }
+  try await Task.sleep(for: .milliseconds(500))
+  readers.forEach { $0.cancel() }
+  #expect(sources.cached["items:getItem"] == true)
+  #expect(sources.cached["sharedLists:getSharedList"] == nil)
+  #expect(sources.cached["tripPlannerData:getSharedTripPlan"] == nil)
+}

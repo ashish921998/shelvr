@@ -9,10 +9,10 @@ public final class QueryCache: Sendable {
     "mapPlaces:listMapPlaces", "places:inArea",
     "placeVisits:listVisits", "placeVisits:listPassportStamps", "placeVisits:cityCompletion",
     "placeVisits:listBadgeStamps", "placeVisits:passportTogether", "cityStamps:listCityStamps",
-    "tripPlannerData:listTripPlans", "tripPlannerData:getTripPlan", "tripPlannerData:getSharedTripPlan",
+    "tripPlannerData:listTripPlans", "tripPlannerData:getTripPlan",
     "tripPlannerData:tripSavePlaces", "tripPlannerData:listTripsStarting",
     "savedDatePlans:listDatePlansBetween", "datePlanData:listDateKinds", "planShares:cityPlanVotes",
-    "sharedLists:listSharedLists", "sharedLists:getSharedList",
+    "sharedLists:listSharedLists",
     "users:getCurrentUser", "users:getMyFirstName",
     "subscriptions:getEntitlement", "freeSaves:getFreeSaves",
   ]
