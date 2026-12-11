@@ -127,10 +127,7 @@ struct QueryCacheTests {
 }
 
 @MainActor @Test func sharedListAndTripDetailsAreNeverServedFromDisk() async throws {
-  let claims = Data(#"{"sub":"alice|s1","iat":1800000000,"exp":1800003600}"#.utf8).base64EncodedString()
-    .replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_")
-    .replacingOccurrences(of: "=", with: "")
-  let vault = MemoryVault(AuthTokens(token: "eyJhbGciOiJSUzI1NiJ9.\(claims).signature", refreshToken: "refresh-alice"))
+  let vault = MemoryVault(AuthTokens(token: jwt(lifetime: 3600, subject: "alice|s1"), refreshToken: "refresh-alice"))
   let session = AuthSession(transport: FakeTransport([.held(SignInResponse(tokens: nil), until: Gate())]), vault: vault,
     launchRefreshWait: .milliseconds(50))
   let cache = QueryCache(directory: URL.temporaryDirectory.appending(path: "query-cache-\(UUID().uuidString)"))

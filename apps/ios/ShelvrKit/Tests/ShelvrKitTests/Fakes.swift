@@ -129,8 +129,8 @@ final class Clock: Sendable {
   func advance(_ seconds: TimeInterval) { current.withLock { $0 += seconds } }
 }
 
-func jwt(lifetime: TimeInterval, issuedAt: TimeInterval = 1_800_000_000) -> String {
-  let claims = #"{"sub":"user","iat":\#(Int(issuedAt)),"exp":\#(Int(issuedAt + lifetime))}"#
+func jwt(lifetime: TimeInterval, issuedAt: TimeInterval = 1_800_000_000, subject: String = "user") -> String {
+  let claims = #"{"sub":"\#(subject)","iat":\#(Int(issuedAt)),"exp":\#(Int(issuedAt + lifetime))}"#
   let payload = Data(claims.utf8).base64EncodedString()
     .replacingOccurrences(of: "+", with: "-")
     .replacingOccurrences(of: "/", with: "_")
