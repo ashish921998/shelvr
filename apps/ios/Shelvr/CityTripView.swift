@@ -14,6 +14,7 @@ struct CityTripView: View {
   @State private var editing: CityTrip.Stop?
   @State private var editFailed = false
   @State private var startFailed = false
+  @State private var savingStarts: [Int: Int] = [:]
   @State private var busy = false
   @State private var undo: (String, TripPosition, String)?
   @State private var opened = false
@@ -262,7 +263,7 @@ struct CityTripView: View {
     let stops = trip.stops(on: day)
     let timeline = timed && day > 0 && !stops.isEmpty ? trip.timeline(for: day) : nil
     if let timeline {
-      TripDayHeader(day: timeline, count: stops.count) { start in setStart(start, day: day) }.id(day)
+      TripDayHeader(day: timeline, count: stops.count, saving: savingStarts[day, default: 0] > 0) { start in setStart(start, day: day) }.id(day)
     }
     if stops.isEmpty && day != 0 {
       Text(copy("tripSetup.emptyDay")).font(.subheadline).foregroundStyle(palette.muted)
@@ -279,6 +280,7 @@ struct CityTripView: View {
 
   private func setStart(_ start: Int, day: Int) {
     let previous = startSave
+    savingStarts[day, default: 0] += 1
     startSave = Task {
       await previous?.value
       startFailed = false
@@ -286,6 +288,7 @@ struct CityTripView: View {
         try await backend.setTripDayStart(id, day: day, time: TripTimeline.text(start))
         Analytics.capture("trip_plan_day_start_set", ["reset": false])
       } catch { startFailed = true }
+      savingStarts[day, default: 1] -= 1
     }
   }
 

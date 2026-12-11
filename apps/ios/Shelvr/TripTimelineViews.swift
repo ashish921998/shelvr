@@ -34,6 +34,7 @@ enum TripTimeText {
 struct TripDayHeader: View {
   let day: TripDayTimeline
   let count: Int
+  let saving: Bool
   let setStart: (Int) -> Void
 
   @Environment(\.copy) private var copy
@@ -66,13 +67,15 @@ struct TripDayHeader: View {
       guard let pending else { return }
       try? await Task.sleep(for: .milliseconds(700))
       guard !Task.isCancelled else { return }
-      if pending == day.start, sent == nil { self.pending = nil; return }
+      if pending == day.start, !saving { self.pending = nil; return }
       if sent != pending { sent = pending; setStart(pending) }
-      try? await Task.sleep(for: .seconds(6))
-      if !Task.isCancelled, self.pending == pending { self.pending = nil; sent = nil }
     }
-    .onChange(of: day.start) { _, start in if pending == start, sent == start { pending = nil; sent = nil } }
-    .onDisappear { if let pending, pending != sent, pending != day.start || sent != nil { sent = pending; setStart(pending) } }
+    .onChange(of: saving) { _, now in
+      guard !now else { return }
+      if pending == sent { pending = nil }
+      sent = nil
+    }
+    .onDisappear { if let pending, pending != sent, pending != day.start || saving { sent = pending; setStart(pending) } }
   }
 
   private var summary: String {
