@@ -91,6 +91,7 @@ import type * as model_plan from "../model/plan.js";
 import type * as model_planVote from "../model/planVote.js";
 import type * as model_posthogCapture from "../model/posthogCapture.js";
 import type * as model_publicFunctions from "../model/publicFunctions.js";
+import type * as model_pushDevices from "../model/pushDevices.js";
 import type * as model_rateLimiter from "../model/rateLimiter.js";
 import type * as model_readBudget from "../model/readBudget.js";
 import type * as model_readers_googleMaps from "../model/readers/googleMaps.js";
@@ -249,6 +250,7 @@ declare const fullApi: ApiFromModules<{
   "model/planVote": typeof model_planVote;
   "model/posthogCapture": typeof model_posthogCapture;
   "model/publicFunctions": typeof model_publicFunctions;
+  "model/pushDevices": typeof model_pushDevices;
   "model/rateLimiter": typeof model_rateLimiter;
   "model/readBudget": typeof model_readBudget;
   "model/readers/googleMaps": typeof model_readers_googleMaps;

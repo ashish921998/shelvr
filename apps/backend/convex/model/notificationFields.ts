@@ -9,8 +9,6 @@ const fields = {
   locale: v.optional(v.string()),
 };
 
-export const MAX_DEVICES_PER_NOTIFICATION = 20;
-
 export const nativeKindValidator = v.union(
   v.literal("fcm"),
   v.literal("apns"),

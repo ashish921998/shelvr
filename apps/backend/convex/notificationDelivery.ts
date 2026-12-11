@@ -23,8 +23,8 @@ import {
   reminderCopy,
   tripEveCopy,
   type Recipient,
-  MAX_DEVICES_PER_NOTIFICATION,
 } from "./model/notificationFields";
+import { enabledDevices } from "./model/pushDevices";
 import {
   PLAN_VOTE_KIND,
   PLAN_VOTE_MAX_AGE_MS,
@@ -144,14 +144,11 @@ async function liveRecipients(
   stored: Recipient[] | undefined,
   include: (device: Doc<"notificationDevices">) => boolean = () => true,
 ): Promise<{ recipients: Recipient[]; registrations: Registration[] }> {
-  const devices = (
-    await ctx.db
-      .query("notificationDevices")
-      .withIndex("by_user_and_enabled", (q) =>
-        q.eq("userId", userId).eq("enabled", true),
-      )
-      .take(MAX_DEVICES_PER_NOTIFICATION)
-  ).filter(include);
+  const { enabled, selected: devices } = await enabledDevices(
+    ctx,
+    userId,
+    include,
+  );
   const registrations = devices.map(
     ({ token, registrationId, nativeToken, nativeKind }) => ({
       token,
@@ -161,6 +158,7 @@ async function liveRecipients(
     }),
   );
   const tokens = new Set(devices.map((device) => device.token));
+  const ticketed = new Set(enabled.map((device) => device.token));
   const recipients = (
     stored ??
     devices.map((device) => ({
@@ -169,7 +167,8 @@ async function liveRecipients(
       state: "pending" as const,
     }))
   ).map((recipient): Recipient => {
-    if (awaitingOutcome(recipient) && !tokens.has(recipient.token)) {
+    const reachable = recipient.state === "receipt" ? ticketed : tokens;
+    if (awaitingOutcome(recipient) && !reachable.has(recipient.token)) {
       return {
         token: recipient.token,
         locale: recipient.locale,
