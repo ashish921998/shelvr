@@ -31,6 +31,7 @@ public struct OnboardingProgress: Codable, Sendable {
   public mutating func resume() {
     if goals != ["date"] && goals != ["travel"] {
       goals = []
+      awaitingAccountAccess = nil
       if step != .opener { step = .goal }
     } else if !steps.contains(step), let next = neighbor(1) { step = next }
   }

@@ -74,6 +74,13 @@ import Testing
   everything.resume()
   #expect(everything.step == .goal && everything.goals.isEmpty)
 
+  var signingIn = OnboardingProgress()
+  signingIn.goals = ["date", "food"]
+  signingIn.step = .notifications
+  signingIn.awaitingAccountAccess = true
+  signingIn.resume()
+  #expect(signingIn.step == .goal && signingIn.awaitingAccountAccess == nil)
+
   var fresh = OnboardingProgress()
   fresh.resume()
   #expect(fresh.step == .opener)
