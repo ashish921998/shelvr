@@ -39,16 +39,6 @@ private let austinSpots = [
   #expect(scene.starters.count == 2)
 }
 
-@Test func theNearestStarterCityMustBeWithinReach() {
-  let anchors = [
-    StarterCity.Anchor(id: "austin", lat: 30.25, lng: -97.75),
-    StarterCity.Anchor(id: "dallas", lat: 32.8, lng: -96.79),
-  ]
-  #expect(StarterCity.nearest(latitude: 30.4, longitude: -97.7, among: anchors) == "austin")
-  #expect(StarterCity.nearest(latitude: 32.9, longitude: -96.8, among: anchors) == "dallas")
-  #expect(StarterCity.nearest(latitude: 19.07, longitude: 72.88, among: anchors) == nil)
-}
-
 @Test func thePickedCityLeadsTheStarterReels() {
   #expect(StarterCity.ordered(["amsterdam", "austin", "berlin"], first: "berlin") == ["berlin", "amsterdam", "austin"])
   #expect(StarterCity.ordered(["amsterdam", "austin"], first: nil) == ["amsterdam", "austin"])
@@ -65,5 +55,8 @@ private let austinSpots = [
   let reel = try #require(URL(string: "https://www.instagram.com/reel/Da1LtsNRybN/"))
   #expect(StarterCity.isSaved(reel, among: [nil, "https://instagram.com/reel/Da1LtsNRybN"]))
   #expect(StarterCity.isSaved(reel, among: ["https://www.instagram.com/reel/Da1LtsNRybN/?igsh=abc"]))
+  #expect(StarterCity.isSaved(reel, among: ["https://m.instagram.com/reels/Da1LtsNRybN/"]))
+  #expect(StarterCity.isSaved(reel, among: ["https://instagram.com/creator/reel/Da1LtsNRybN/?utm_source=ig"]))
   #expect(!StarterCity.isSaved(reel, among: ["https://www.instagram.com/reel/Other/"]))
+  #expect(!StarterCity.isSaved(reel, among: ["https://example.com/reel/Da1LtsNRybN/"]))
 }

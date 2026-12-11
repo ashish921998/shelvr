@@ -23,16 +23,7 @@ struct SampleReel: Decodable, Identifiable {
 
   static func starter(for account: String?) -> Self? {
     guard let account else { return nil }
-    if let id = UserDefaults.standard.string(forKey: StarterCity.key(account)), let reel = all.first(where: { $0.id == id }) {
-      return reel
-    }
-    let manager = CLLocationManager()
-    guard [.authorizedWhenInUse, .authorizedAlways].contains(manager.authorizationStatus),
-      let here = manager.location?.coordinate else { return nil }
-    let anchors = all.compactMap { reel in
-      reel.places.first.map { StarterCity.Anchor(id: reel.id, lat: $0.lat, lng: $0.lng) }
-    }
-    let id = StarterCity.nearest(latitude: here.latitude, longitude: here.longitude, among: anchors)
+    let id = UserDefaults.standard.string(forKey: StarterCity.key(account))
     return all.first { $0.id == id }
   }
 
@@ -170,6 +161,7 @@ struct StarterReelSheet: View {
   @State private var billing: BillingDestination?
   @State private var resumeSave = false
   @State private var errorMessage: String?
+  @State private var demoOperation: String?
 
   var body: some View {
     let city = copy(reel.cityKey)
@@ -219,6 +211,9 @@ struct StarterReelSheet: View {
     }
     .presentationDetents([.large])
     .presentationDragIndicator(.visible)
+    .onAppear {
+      if demoOperation == nil, let owner = backend.userID { demoOperation = reel.pendingDemoOperation(for: owner) }
+    }
     .sheet(item: $billing, onDismiss: {
       if resumeSave { resumeSave = false; save() }
     }) { destination in
@@ -232,7 +227,7 @@ struct StarterReelSheet: View {
     func ownsSaveSession() -> Bool {
       !Task.isCancelled && backend.userID == owner && backend.sessionGeneration == generation
     }
-    let operationID = reel.pendingDemoOperation(for: owner) ?? link.operationID
+    let operationID = demoOperation ?? reel.pendingDemoOperation(for: owner) ?? link.operationID
     let properties = ["save_source": "manual_link", "save_kind": "link", "operation_id": operationID,
       "starter_city": reel.id, "from": from]
     Analytics.capture("save_attempt_started", properties, distinctId: owner)

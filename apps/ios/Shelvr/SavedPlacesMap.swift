@@ -103,7 +103,8 @@ struct SavedPlacesMap: View {
         if let fix = location.latestFix { moveCamera(.locate(fix.coordinate)) }
       }
       .onChange(of: focusedSearch) { _, focused in searchFocusChanged(focused) }
-      .onChange(of: saved != nil && (discoverResponse != nil || errors.contains("discover")), initial: true) { _, settled in
+      .onChange(of: saved != nil && (starterReel == nil || libraryLinks != nil || errors.contains("library"))
+        && (discoverResponse != nil || errors.contains("discover")), initial: true) { _, settled in
         guard settled, !reportedOpen, let saved else { return }
         reportedOpen = true
         let status = CLLocationManager().authorizationStatus
@@ -142,14 +143,14 @@ struct SavedPlacesMap: View {
           }
         }
       }
-      .task(id: starterReel?.id) {
+      .task(id: LibraryRequest(reel: starterReel?.id, retry: retry)) {
         guard starterReel != nil else { return }
-        do {
+        await subscribe("library") {
           for try await page in backend.libraryPage(after: nil) {
             try Task.checkCancellation()
             libraryLinks = page.page.map(\.url)
           }
-        } catch { if !Task.isCancelled, libraryLinks == nil { libraryLinks = [] } }
+        }
       }
       .task(id: retry) {
         await subscribe("visits") {
@@ -270,7 +271,7 @@ struct SavedPlacesMap: View {
             .padding(.horizontal, 12).padding(.vertical, 7)
             .background(palette.frame, in: Capsule())
             .padding(.horizontal, 20)
-        } else if let starterReel = unsavedStarter, !scene.starters.isEmpty, selected == nil {
+        } else if let starterReel = unsavedStarter, saved?.isEmpty == true, scene.filters.went == .all, selected == nil {
           StarterMapCard(reel: starterReel, palette: palette)
         } else if saved?.isEmpty == true, complete == true, discoverIsEmpty, errors.isEmpty {
           VStack(alignment: .leading) {
@@ -597,6 +598,11 @@ struct SavedPlacesMap: View {
   private func updateDiscoverArea(_ area: DiscoverBox) {
     guard area != discoverRequest.area else { return }
     discoverRequest = AreaRequest(area: area)
+  }
+
+  private struct LibraryRequest: Equatable {
+    let reel: String?
+    let retry: Int
   }
 
   private struct AreaRequest: Equatable {
