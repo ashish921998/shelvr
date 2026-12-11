@@ -31,7 +31,8 @@ struct TripPlaceStep: View {
       Text(copy("tripSetup.fromSaves")).font(.caption.weight(.bold)).textCase(.uppercase)
         .foregroundStyle(palette.muted).padding(.top, 4)
       ForEach(Array(saved.prefix(6))) { city in savedRow(city) }
-    } else if citiesFailed {
+    }
+    if citiesFailed {
       HStack {
         Text(copy("errors.tryAgain")).font(.footnote).foregroundStyle(palette.muted)
         Spacer()
