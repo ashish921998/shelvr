@@ -858,6 +858,78 @@ describe("createTripPlan with Apple Maps", () => {
     expect(days[1]).toEqual(["Pena Palace", "Tascantiga"]);
   });
 
+  it("searches the city around its own saves once a day trip is split off", async () => {
+    await stubMaps();
+    let n = 0;
+    const fetchMock = vi.fn(async (input: string) => {
+      const url = new URL(input);
+      if (url.pathname === "/v1/token")
+        return Response.json({ accessToken: "maps", expiresInSeconds: 1800 });
+      if (!url.searchParams.has("includePoiCategories"))
+        return Response.json({
+          results: [{ coordinate: { latitude: 38.715, longitude: -9.13 } }],
+        });
+      const [lat, lng] = url.searchParams
+        .get("searchLocation")!
+        .split(",")
+        .map(Number);
+      const category = url.searchParams
+        .get("includePoiCategories")!
+        .split(",")[0];
+      n++;
+      return reply([
+        {
+          name: `Venue ${n}`,
+          id: `venue-${n}`,
+          poiCategory: category,
+          latitude: lat + 0.002,
+          longitude: lng + 0.001,
+        },
+        {
+          name: `Place ${n}`,
+          id: `place-${n}`,
+          poiCategory: category,
+          latitude: lat - 0.002,
+          longitude: lng - 0.001,
+        },
+      ]);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const pin = (name: string, lat: number, lng: number, category: string) => ({
+      title: name,
+      places: [name],
+      pins: [{ name, lat, lng, appleId: `A-${name}`, category }],
+    });
+    const { t } = await setup([
+      pin("Ramen Shop", 38.712, -9.14, "Restaurant"),
+      pin("Pena Palace", 38.7876, -9.3906, "Castle"),
+    ]);
+    const result = await t.action(api.tripPlanner.createTripPlan, {
+      city: "Lisbon",
+      days: 2,
+      pace: "balanced",
+      interests: ["culture", "food"],
+      locale: "en-GB",
+      stay: "Hotel Avenida",
+    });
+    const cityAt = fetchMock.mock.calls
+      .map(([input]) => new URL(input))
+      .filter((url) => url.searchParams.has("includePoiCategories"))
+      .map((url) => url.searchParams.get("searchLocation"))
+      .filter((at) => at !== "38.7876,-9.3906");
+    expect(cityAt).toContain("38.712,-9.14");
+    expect(cityAt).not.toContain("38.7876,-9.14");
+    const trip = await t.query(api.tripPlannerData.getTripPlan, {
+      tripId: result.tripId!,
+    });
+    const [cityDay, dayTrip] = trip!.days.map((day) =>
+      day.map((stop) => stop.name),
+    );
+    expect(dayTrip).toContain("Pena Palace");
+    expect(cityDay).toContain("Ramen Shop");
+    expect(cityDay.length).toBeGreaterThan(1);
+  });
+
   it("stores the interests sent and suggests nothing when none are", async () => {
     await stubMaps();
     const fetchMock = fakeApple();

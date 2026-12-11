@@ -474,17 +474,19 @@ export const createTripPlan = action({
             args.pace,
           )
         : { stops: [], searches: 0 };
+    const cityCentre =
+      dayTrips.length > 0 ? (middleOf(city) ?? centre) : centre;
     const wanted = suggestionRoom(
       args.pace,
       claim.days - dayTrips.length,
       city.length,
     );
     const inCity =
-      maps !== null && centre !== null && wanted > 0 && interests.length > 0
+      maps !== null && cityCentre !== null && wanted > 0 && interests.length > 0
         ? await suggestStops(
             claim,
             maps,
-            centre,
+            cityCentre,
             [...saves, ...nearDayTrips.stops],
             wanted,
             interests,
