@@ -1178,12 +1178,18 @@ function eligibleDays(days: DayPlan[], stop: PlannedStop): number[] {
 
 type Movable = {
   stops: Set<PlannedStop>;
+  spare: (d: number) => number;
   fits: (stop: PlannedStop, d: number) => boolean;
 };
 
 type Move = { stop: PlannedStop; from: number; to: number };
 
-type Walk = { seen: Set<number>; moves: Move[]; budget: number };
+type Walk = {
+  path: Set<number>;
+  failed: Set<string>;
+  moves: Move[];
+  budget: number;
+};
 
 const MOVE_SEARCH_LIMIT = 2_000;
 
@@ -1197,53 +1203,57 @@ function undoMoves(days: DayPlan[], walk: Walk, mark: number): void {
   while (walk.moves.length > mark) {
     const move = walk.moves.pop()!;
     moveStop(days, { stop: move.stop, from: move.to, to: move.from });
-    walk.seen.delete(move.from);
   }
 }
 
 function freeSlot(
   days: DayPlan[],
   d: number,
+  ready: () => boolean,
   movable: Movable,
-  spare: (d: number) => number,
   walk: Walk,
 ): boolean {
   if (walk.budget-- <= 0) return false;
-  walk.seen.add(d);
-  for (const stop of [...days[d].stops]) {
-    if (!movable.stops.has(stop)) continue;
-    for (const e of eligibleDays(days, stop)) {
-      if (walk.seen.has(e)) continue;
-      const mark = walk.moves.length;
-      const open = spare(e) > 0 || freeSlot(days, e, movable, spare, walk);
-      if (open && movable.fits(stop, e)) {
-        const move = { stop, from: d, to: e };
-        moveStop(days, move);
-        walk.moves.push(move);
-        return true;
-      }
-      undoMoves(days, walk, mark);
-    }
-  }
-  return false;
+  walk.path.add(d);
+  const freed = [...days[d].stops].some(
+    (stop) =>
+      movable.stops.has(stop) &&
+      eligibleDays(days, stop).some((e) => {
+        if (walk.path.has(e)) return false;
+        const mark = walk.moves.length;
+        const key = `${e}:${kindOf(stop)}`;
+        const fits = () => movable.spare(e) > 0 && movable.fits(stop, e);
+        const open =
+          fits() ||
+          (!walk.failed.has(key) && freeSlot(days, e, fits, movable, walk));
+        if (!open) walk.failed.add(key);
+        if (open) {
+          const move = { stop, from: d, to: e };
+          moveStop(days, move);
+          walk.moves.push(move);
+          if (ready()) return true;
+        }
+        undoMoves(days, walk, mark);
+        return false;
+      }),
+  );
+  walk.path.delete(d);
+  return freed;
 }
 
 function shiftPlaced(
   days: DayPlan[],
   d: number,
   movable: Movable,
-  spare: (d: number) => number,
   room: (d: number) => number,
+  failed: Set<string>,
 ): boolean {
-  const walk: Walk = {
-    seen: new Set<number>(),
+  return freeSlot(days, d, () => room(d) > 0, movable, {
+    path: new Set<number>(),
+    failed,
     moves: [],
     budget: MOVE_SEARCH_LIMIT,
-  };
-  if (!freeSlot(days, d, movable, spare, walk)) return false;
-  if (room(d) > 0) return true;
-  undoMoves(days, walk, 0);
-  return false;
+  });
 }
 
 function fillDays(days: DayPlan[], suggestions: PlannedStop[]): PlannedStop[] {
@@ -1283,19 +1293,20 @@ function placeEach(
   room: (d: number) => number,
   movable: Movable,
 ): PlannedStop[] {
-  const spare = (d: number) => days[d].room - days[d].stops.length;
   const left: PlannedStop[] = [];
+  const failed = new Set<string>();
   for (const stop of stops) {
     const eligible = eligibleDays(days, stop);
     const day =
       eligible.find((d) => room(d) > 0) ??
-      eligible.find((d) => shiftPlaced(days, d, movable, spare, room));
+      eligible.find((d) => shiftPlaced(days, d, movable, room, failed));
     if (day === undefined) {
       left.push(stop);
       continue;
     }
     days[day].stops.push(stop);
     movable.stops.add(stop);
+    failed.clear();
   }
   return left;
 }
@@ -1313,6 +1324,7 @@ function fillByRhythm(
     days[d].stops.filter((stop) => kindOf(stop) === kind).length;
   const movable: Movable = {
     stops: placed,
+    spare: free,
     fits: (stop, d) => days[d].away || under(kindOf(stop), d) > 0,
   };
   for (const kind of KIND_ORDER) {
@@ -1332,7 +1344,7 @@ function fillByRhythm(
     days,
     [...left.filter(activity), ...left.filter((stop) => !activity(stop))],
     free,
-    { stops: placed, fits: () => true },
+    { stops: placed, spare: free, fits: () => true },
   );
 }
 
