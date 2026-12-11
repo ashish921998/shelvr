@@ -1,7 +1,12 @@
 import { internal } from "../_generated/api";
+import type { Id } from "../_generated/dataModel";
 import { env, type ActionCtx } from "../_generated/server";
 import { isDevDeployment } from "./deployment";
 import { grantedByTestStore, parseRevenueCatSnapshot } from "./revenuecat";
+
+type ReconciledSnapshot = {
+  userId: Id<"users">;
+} & ReturnType<typeof parseRevenueCatSnapshot>;
 
 export async function reconcileRevenueCatCustomers(
   ctx: ActionCtx,
@@ -11,14 +16,14 @@ export async function reconcileRevenueCatCustomers(
     grantOnly = false,
     apiKey = env.REVENUECAT_API_KEY,
   }: { grantOnly?: boolean; apiKey?: string } = {},
-): Promise<void> {
+): Promise<ReconciledSnapshot[]> {
   const owners = await ctx.runQuery(internal.subscriptions.liveOwners, {
     userIds: [...new Set(userIds)],
   });
-  if (owners.length === 0) return;
+  if (owners.length === 0) return [];
   if (!apiKey) throw new Error("RevenueCat API key not configured");
   const entitlement = env.REVENUECAT_ENTITLEMENT_ID || "Shelvr Pro";
-  const snapshots = [];
+  const snapshots: ReconciledSnapshot[] = [];
   for (const userId of owners) {
     const response = await fetch(
       `https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(userId)}`,
@@ -38,4 +43,5 @@ export async function reconcileRevenueCatCustomers(
     eventTimestampMs,
     ...(grantOnly ? { grantOnly } : {}),
   });
+  return snapshots;
 }

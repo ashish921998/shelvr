@@ -63,31 +63,6 @@ export const liveUserByEmail = internalQuery({
   },
 });
 
-export const grantedExpiry = internalQuery({
-  args: { userId: v.id("users") },
-  returns: v.union(
-    v.object({ found: v.literal(false) }),
-    v.object({
-      found: v.literal(true),
-      expiresAt: v.union(v.number(), v.null()),
-    }),
-  ),
-  handler: async (
-    ctx,
-    { userId },
-  ): Promise<{ found: false } | { found: true; expiresAt: number | null }> => {
-    const row = await ctx.db
-      .query("subscriptions")
-      .withIndex("by_user", (q) => q.eq("userId", userId))
-      .unique();
-    if (row === null) return { found: false };
-    return {
-      found: true,
-      expiresAt: row.status === "lifetime" ? null : row.expiresAt,
-    };
-  },
-});
-
 function revenueCatSecretKey(): string | undefined {
   if (env.REVENUECAT_SECRET_API_KEY) return env.REVENUECAT_SECRET_API_KEY;
   const shared = env.REVENUECAT_API_KEY;
@@ -181,15 +156,12 @@ async function grant(
       body: { end_time_ms: requested },
     },
   );
-  await reconcileRevenueCatCustomers(ctx, [userId], Date.now(), {
+  const [read] = await reconcileRevenueCatCustomers(ctx, [userId], Date.now(), {
     grantOnly: true,
     apiKey: key,
   });
-  const accepted: { found: false } | { found: true; expiresAt: number | null } =
-    await ctx.runQuery(internal.creatorAccess.grantedExpiry, {
-      userId,
-    });
-  return accepted.found ? accepted.expiresAt : requested;
+  if (read === undefined) return requested;
+  return read.status === "lifetime" ? null : read.expiresAt;
 }
 
 export const grantCreatorPro = internalAction({

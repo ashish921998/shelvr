@@ -75,17 +75,36 @@ describe("grantCreatorPro", () => {
     expect(result.expiresAt).toBe(kept);
   });
 
-  it("reports no expiry for an account that already has lifetime access", async () => {
+  it("returns RevenueCat's expiry even when the stored row runs longer", async () => {
     const f = await fixture({ email: "creator@example.com" });
+    const stored = Date.now() + 90 * 86_400_000;
     await f.t.run(async (ctx) => {
       await ctx.db.insert("subscriptions", {
         userId: f.userId,
-        status: "lifetime",
-        expiresAt: 0,
+        status: "pro",
+        expiresAt: stored,
         updatedAt: Date.now(),
       });
     });
-    stubRevenueCatFetch(promoGrant());
+    const kept = Date.now() + 30 * 86_400_000;
+    stubRevenueCatFetch(promoGrant(kept));
+
+    const result = await f.grant("creator@example.com", 30);
+
+    expect(result.expiresAt).toBe(kept);
+    expect(await f.row()).toMatchObject({ expiresAt: stored });
+  });
+
+  it("reports no expiry when RevenueCat says the access is lifetime", async () => {
+    const f = await fixture({ email: "creator@example.com" });
+    const body = promoGrant();
+    body.subscriber.entitlements = {
+      "Shelvr Pro": {
+        product_identifier: "lifetime",
+        expires_date: null,
+      },
+    } as unknown as typeof body.subscriber.entitlements;
+    stubRevenueCatFetch(body);
 
     const result = await f.grant("creator@example.com");
 
