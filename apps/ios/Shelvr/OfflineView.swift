@@ -65,3 +65,39 @@ struct StartingView: View {
     }
   }
 }
+
+struct OfflineBanner: View {
+  @Environment(Backend.self) private var backend
+  @Environment(\.copy) private var copy
+  @Environment(\.palette) private var palette
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @State private var shown = false
+
+  var body: some View {
+    VStack(spacing: 0) {
+      if shown {
+        Label(copy("errors.offlineBanner"), systemImage: "wifi.slash")
+          .font(.footnote.weight(.medium))
+          .foregroundStyle(palette.muted)
+          .multilineTextAlignment(.center)
+          .padding(.horizontal, 16)
+          .padding(.vertical, 6)
+          .frame(maxWidth: .infinity)
+          .background(palette.surface)
+          .overlay(alignment: .bottom) { Rectangle().fill(palette.border).frame(height: 1) }
+          .accessibilityElement(children: .combine)
+          .accessibilityIdentifier("offline_banner")
+          .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
+      }
+    }
+    .animation(.snappy(duration: 0.3), value: shown)
+    .task(id: backend.isOffline) {
+      guard backend.isOffline else { shown = false; return }
+      try? await Task.sleep(for: .seconds(3))
+      if !Task.isCancelled, backend.isOffline { shown = true }
+    }
+    .onChange(of: shown) { _, offline in
+      if offline { AccessibilityNotification.Announcement(copy("errors.offlineBanner")).post() }
+    }
+  }
+}

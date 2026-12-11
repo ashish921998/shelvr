@@ -20,6 +20,7 @@ struct RootView: View {
       case .offline: OfflineView()
       }
     }
+    .safeAreaInset(edge: .top, spacing: 0) { OfflineBanner() }
     .environment(invites)
     .environment(namePrompts)
     .frame(maxWidth: .infinity, maxHeight: .infinity)

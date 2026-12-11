@@ -1,6 +1,7 @@
 import Combine
 import ConvexMobile
 import Foundation
+import Network
 import Observation
 import ShelvrInbox
 
@@ -15,12 +16,21 @@ public final class Backend {
 
   public private(set) var sessionGeneration = UUID()
   public private(set) var status = Status.starting {
-    didSet { if status != oldValue { sessionGeneration = UUID() } }
+    didSet {
+      if status != oldValue { sessionGeneration = UUID() }
+      if status == .signedOut { cache.keep(only: nil) }
+    }
   }
+  public private(set) var socketConnected = false
+  public private(set) var networkReachable = true
+  public var isOffline: Bool { status == .signedIn && (!networkReachable || !socketConnected) }
+  public let cache: QueryCache
   public let environment: AppEnvironment
   public let client: ConvexClientWithAuth<String>
   private let session: AuthSession
   @ObservationIgnored private var authWatch: AnyCancellable?
+  @ObservationIgnored private var socketWatch: AnyCancellable?
+  @ObservationIgnored private let pathMonitor = NWPathMonitor()
   @ObservationIgnored private var starting: Task<Void, Never>?
   @ObservationIgnored var preparingSiri: (subject: String, task: Task<Void, Error>)?
   @ObservationIgnored var siriDrain: Task<Void, Never>?
@@ -39,12 +49,15 @@ public final class Backend {
       transport: ConvexHTTPAuthTransport(deployment: environment.convexURL),
       vault: KeychainTokenVault(),
       signOutMarker: SignOutMarker(url: URL.applicationSupportDirectory.appending(path: "pending-sign-out")))
-    self.init(environment: environment, session: session)
+    self.init(environment: environment, session: session,
+      cache: QueryCache(directory: URL.cachesDirectory.appending(path: "offline-queries", directoryHint: .isDirectory)))
   }
 
-  init(environment: AppEnvironment, session: AuthSession) {
+  init(environment: AppEnvironment, session: AuthSession,
+    cache: QueryCache = QueryCache(directory: URL.temporaryDirectory.appending(path: "offline-queries-\(UUID().uuidString)"))) {
     self.environment = environment
     self.session = session
+    self.cache = cache
     self.client = ConvexClientWithAuth(
       deploymentUrl: environment.convexURL.absoluteString,
       authProvider: SessionAuthProvider(session: session))
@@ -60,6 +73,16 @@ public final class Backend {
           self.settleRefusedSession(self.sessionGeneration)
         }
       }
+    socketWatch = client.watchWebSocketState()
+      .receive(on: DispatchQueue.main)
+      .sink { [weak self] state in
+        MainActor.assumeIsolated { self?.socketConnected = state == .connected }
+      }
+    pathMonitor.pathUpdateHandler = { [weak self] path in
+      let reachable = path.status == .satisfied
+      Task { @MainActor in self?.networkReachable = reachable }
+    }
+    pathMonitor.start(queue: DispatchQueue(label: "app.shelvr.network-path"))
   }
 
   private func settleRefusedSession(_ generation: UUID) {
@@ -259,12 +282,36 @@ public final class Backend {
     try checkOwner()
   }
 
-  public func query<T: Decodable>(_ name: String, with args: [String: ConvexEncodable?] = [:], as type: T.Type) -> some AsyncSequence<T, any Error> {
-    queryPublisher(name, with: args, as: type).values
+  public func query<T: Decodable>(_ name: String, with args: [String: ConvexEncodable?] = [:], as type: T.Type,
+    live: Bool = false) -> some AsyncSequence<T, any Error> {
+    queryPublisher(name, with: args, as: type, live: live).values
   }
 
-  public func queryPublisher<T: Decodable>(_ name: String, with args: [String: ConvexEncodable?] = [:], as type: T.Type) -> AnyPublisher<T, any Error> {
-    client.resubscribing(to: name, with: args, yielding: type)
+  public func queryPublisher<T: Decodable>(_ name: String, with args: [String: ConvexEncodable?] = [:], as type: T.Type,
+    live: Bool = false) -> AnyPublisher<T, any Error> {
+    guard !live, QueryCache.browsing.contains(name), let account = userID, let key = QueryCache.key(name, args: args) else {
+      return client.resubscribing(to: name, with: args, yielding: type)
+    }
+    let cache = cache
+    let cached = Deferred {
+      Future<T?, Never> { promise in
+        promise(.success(cache.read(account: account, key: key).flatMap { try? JSONDecoder().decode(T.self, from: $0) }))
+      }
+    }
+    .subscribe(on: DispatchQueue.global(qos: .userInitiated))
+    let fresh = client.resubscribing(to: name, with: args, yielding: JSONValue.self)
+      .tryMap { value -> (value: T, data: Data) in
+        let data = try JSONEncoder().encode(value)
+        return (try JSONDecoder().decode(T.self, from: data), data)
+      }
+      .receive(on: DispatchQueue.main)
+      .map { [weak self] row -> T in
+        MainActor.assumeIsolated {
+          if self?.userID == account { cache.write(row.data, account: account, key: key) }
+        }
+        return row.value
+      }
+    return cacheFirst(cached: cached.eraseToAnyPublisher(), live: fresh.eraseToAnyPublisher())
   }
 
   private func connect() async {
@@ -274,6 +321,7 @@ public final class Backend {
     switch result {
     case let .success(token):
       connectedUserID = AuthTokens.ownerID(for: token)
+      cache.keep(only: connectedUserID)
       if let account = connectedUserID, let subject = JWT.claims(of: token)?.sub {
         WelcomeHandoff.consume(subject: subject, account: account, defaults: .standard)
       }

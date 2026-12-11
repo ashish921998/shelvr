@@ -121,7 +121,7 @@ protocol AppIntentEntityRecordConvertible {
     await backend.start()
     guard backend.status == .signedIn else { return nil }
     do {
-      for try await result in backend.query(query, with: args, as: T?.self) { return result }
+      for try await result in backend.query(query, with: args, as: T?.self, live: true) { return result }
     } catch {}
     return nil
   }

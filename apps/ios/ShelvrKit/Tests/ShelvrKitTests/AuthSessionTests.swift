@@ -42,6 +42,36 @@ struct AuthSessionTests {
     #expect(try await auth.validToken() == tokens("b").token)
   }
 
+  @Test func aSlowLaunchRefreshServesTheStoredTokenAndFinishesInTheBackground() async throws {
+    vault.write(tokens("a"))
+    let gate = Gate()
+    let transport = FakeTransport([.held(SignInResponse(tokens: tokens("b")), until: gate)])
+    let auth = AuthSession(transport: transport, vault: vault, now: { [clock] in clock.now },
+      launchRefreshWait: .milliseconds(50))
+    await auth.restore()
+    #expect(try await auth.validToken() == tokens("a").token)
+    #expect(try await auth.validToken() == tokens("a").token)
+    #expect(transport.requests.count == 1)
+    gate.open()
+    try await eventually { vault.tokens == tokens("b") }
+    #expect(try await auth.validToken() == tokens("b").token)
+    #expect(transport.requests.count == 1)
+  }
+
+  @Test func aRefreshRefusedAfterTheLaunchWaitStillSignsOut() async throws {
+    vault.write(tokens("a"))
+    let gate = Gate()
+    let transport = FakeTransport([.held(SignInResponse(tokens: nil), until: gate)])
+    let auth = AuthSession(transport: transport, vault: vault, now: { [clock] in clock.now },
+      launchRefreshWait: .milliseconds(50))
+    await auth.restore()
+    #expect(try await auth.validToken() == tokens("a").token)
+    gate.open()
+    try await eventually { vault.tokens == nil }
+    #expect(await auth.isSignedIn == false)
+    #expect(try await auth.validToken() == nil)
+  }
+
   @Test func concurrentCallersShareOneRefresh() async throws {
     vault.write(tokens("a"))
     let transport = FakeTransport(

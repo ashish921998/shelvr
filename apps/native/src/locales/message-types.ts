@@ -186,6 +186,7 @@ type MessageParams = {
   "pro.restoreFailed": undefined;
   "account.signOutFailed": undefined;
   "errors.connection": undefined;
+  "errors.offlineBanner": undefined;
   "account.deleteTitle": undefined;
   "account.deleteIntro": undefined;
   "account.deleteItems": undefined;

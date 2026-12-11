@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 public enum SignInCredential: Sendable, Equatable {
   case apple(identityToken: String, nonce: String, name: String?, authorizationCode: String?)
@@ -40,8 +41,10 @@ actor AuthSession {
   private let vault: any TokenVault
   private let signOutMarker: SignOutMarker?
   private let now: @Sendable () -> Date
+  private let launchRefreshWait: Duration
   private var held: (tokens: AuthTokens, receivedAt: Date?)?
   private var refresh: Task<AuthTokens?, Error>?
+  private var refreshRun = 0
   private var lastReconnect: (token: String, at: Date)?
   private var storageUnavailable = false
   private static let refreshMargin: TimeInterval = 300
@@ -52,12 +55,14 @@ actor AuthSession {
     transport: any AuthTransport,
     vault: any TokenVault,
     signOutMarker: SignOutMarker? = nil,
-    now: @escaping @Sendable () -> Date = Date.init
+    now: @escaping @Sendable () -> Date = Date.init,
+    launchRefreshWait: Duration = .seconds(4)
   ) {
     self.transport = transport
     self.vault = vault
     self.signOutMarker = signOutMarker
     self.now = now
+    self.launchRefreshWait = launchRefreshWait
   }
 
   var subject: String? { tokens.flatMap { JWT.claims(of: $0.token)?.sub } }
@@ -134,7 +139,11 @@ actor AuthSession {
       return current.tokens.token
     }
     do {
-      return try await refreshed()?.token
+      guard !refresh, current.receivedAt == nil, let task = startRefresh() else { return try await refreshed()?.token }
+      switch try await Self.value(of: task, within: launchRefreshWait) {
+      case let .some(fresh): return fresh?.token
+      case .none: return tokens?.token
+      }
     } catch {
       guard let stale = tokens?.token else { throw error }
       return stale
@@ -146,6 +155,7 @@ actor AuthSession {
     let token = tokens?.token
     refresh?.cancel()
     refresh = nil
+    refreshRun += 1
     forgetSession()
     await onLocalSignOut()
     guard let token else { return }
@@ -155,6 +165,7 @@ actor AuthSession {
   func forgetDeletedAccount() {
     refresh?.cancel()
     refresh = nil
+    refreshRun += 1
     forgetSession()
   }
 
@@ -166,9 +177,16 @@ actor AuthSession {
   }
 
   private func refreshed() async throws -> AuthTokens? {
-    if let refresh { return try await refresh.value }
+    try await startRefresh()?.value
+  }
+
+  private func startRefresh() -> Task<AuthTokens?, Error>? {
+    if let refresh { return refresh }
     guard let refreshToken = tokens?.refreshToken else { return nil }
+    refreshRun += 1
+    let run = refreshRun
     let task = Task { () async throws -> AuthTokens? in
+      defer { if refreshRun == run { refresh = nil } }
       let fresh = try await transport.signIn(SignInRequest(refreshToken: refreshToken)).tokens
       guard tokens?.refreshToken == refreshToken else { return tokens }
       guard let fresh else {
@@ -180,11 +198,34 @@ actor AuthSession {
       return fresh
     }
     refresh = task
-    defer { if refresh == task { refresh = nil } }
-    return try await task.value
+    return task
+  }
+
+  private static func value(of task: Task<AuthTokens?, Error>, within limit: Duration) async throws -> AuthTokens?? {
+    let waiter = FirstResult<AuthTokens??>()
+    return try await withCheckedThrowingContinuation { continuation in
+      waiter.set(continuation)
+      Task { waiter.resume(with: await task.result.map { .some($0) }) }
+      Task {
+        try? await Task.sleep(for: limit)
+        waiter.resume(with: .success(.none))
+      }
+    }
   }
 
   private func setTokens(_ fresh: AuthTokens?) {
     held = fresh.map { ($0, now()) }
+  }
+}
+
+private final class FirstResult<Value: Sendable>: Sendable {
+  private let waiting = Mutex<CheckedContinuation<Value, any Error>?>(nil)
+
+  func set(_ continuation: CheckedContinuation<Value, any Error>) {
+    waiting.withLock { $0 = continuation }
+  }
+
+  func resume(with result: Result<Value, any Error>) {
+    waiting.withLock { $0.take() }?.resume(with: result)
   }
 }
