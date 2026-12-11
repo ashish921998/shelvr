@@ -1,0 +1,157 @@
+import Combine
+import ConvexMobile
+import Foundation
+import Testing
+
+@testable import ShelvrKit
+
+struct QueryCacheTests {
+  let directory = URL.temporaryDirectory.appending(path: "query-cache-\(UUID().uuidString)", directoryHint: .isDirectory)
+
+  @Test func keysIgnoreArgumentAndFieldOrder() throws {
+    let first: [String: ConvexEncodable?] = ["paginationOpts": ["numItems": 30.0, "cursor": nil] as [String: ConvexEncodable?], "city": "Austin"]
+    let second: [String: ConvexEncodable?] = ["city": "Austin", "paginationOpts": ["cursor": nil, "numItems": 30.0] as [String: ConvexEncodable?]]
+    #expect(QueryCache.key("items:listItemsPage", args: first) == QueryCache.key("items:listItemsPage", args: second))
+    #expect(QueryCache.key("items:listItemsPage", args: first) != QueryCache.key("items:listCityItems", args: first))
+    #expect(QueryCache.key("items:listCityItems", args: ["city": "Austin"]) != QueryCache.key("items:listCityItems", args: ["city": "Paris"]))
+  }
+
+  @Test func readsBackOnlyTheAccountThatWroteIt() throws {
+    let cache = QueryCache(directory: directory)
+    let key = try #require(QueryCache.key("items:listCities", args: [:]))
+    cache.write(Data("[1]".utf8), account: "alice", key: key)
+    cache.flush()
+    #expect(cache.read(account: "alice", key: key) == Data("[1]".utf8))
+    #expect(cache.read(account: "bob", key: key) == nil)
+  }
+
+  @Test func keepingOneAccountRemovesTheOthers() throws {
+    let cache = QueryCache(directory: directory)
+    let key = try #require(QueryCache.key("items:listCities", args: [:]))
+    cache.write(Data("[1]".utf8), account: "alice", key: key)
+    cache.write(Data("[2]".utf8), account: "bob", key: key)
+    cache.keep(only: "bob")
+    cache.flush()
+    #expect(cache.read(account: "alice", key: key) == nil)
+    #expect(cache.read(account: "bob", key: key) == Data("[2]".utf8))
+    cache.keep(only: nil)
+    cache.flush()
+    #expect(cache.read(account: "bob", key: key) == nil)
+  }
+
+  @Test func dropsTheOldestEntriesPastTheLimit() throws {
+    let cache = QueryCache(directory: directory, maxEntries: 2)
+    let keys = try (0..<3).map { try #require(QueryCache.key("items:getItem", args: ["id": "\($0)"])) }
+    for (index, key) in keys.enumerated() {
+      cache.write(Data("\(index)".utf8), account: "alice", key: key)
+      cache.flush()
+      Thread.sleep(forTimeInterval: 0.02)
+    }
+    #expect(cache.read(account: "alice", key: keys[0]) == nil)
+    #expect(cache.read(account: "alice", key: keys[1]) == Data("1".utf8))
+    #expect(cache.read(account: "alice", key: keys[2]) == Data("2".utf8))
+  }
+
+  @Test func launchRowsOutliveEviction() throws {
+    let cache = QueryCache(directory: directory, maxEntries: 2)
+    let user = try #require(QueryCache.key("users:getCurrentUser", args: [:]))
+    cache.write(Data("me".utf8), account: "alice", key: user)
+    cache.flush()
+    for index in 0..<4 {
+      let key = try #require(QueryCache.key("items:getItem", args: ["id": "\(index)"]))
+      Thread.sleep(forTimeInterval: 0.02)
+      cache.write(Data("\(index)".utf8), account: "alice", key: key)
+      cache.flush()
+    }
+    #expect(cache.read(account: "alice", key: user) == Data("me".utf8))
+    #expect(cache.read(account: "alice", key: try #require(QueryCache.key("items:getItem", args: ["id": "1"]))) == nil)
+    #expect(cache.read(account: "alice", key: try #require(QueryCache.key("items:getItem", args: ["id": "3"]))) == Data("3".utf8))
+  }
+
+  @Test func aRoundTripThroughJSONValueDecodesTheSameRows() throws {
+    struct Row: Decodable, Equatable {
+      let _id: String
+      let title: String?
+      let lat: Double
+      let tags: [String]
+      let open: Bool
+      let createdAt: Double
+    }
+    let json = #"[{"_id":"k1","title":null,"lat":30.2672,"tags":["food","café"],"open":true,"createdAt":1765432100123.5}]"#
+    let value = try JSONDecoder().decode(JSONValue.self, from: Data(json.utf8))
+    let data = try JSONEncoder().encode(value)
+    #expect(try JSONDecoder().decode([Row].self, from: data) == JSONDecoder().decode([Row].self, from: Data(json.utf8)))
+  }
+
+  @Test func theCachedValueComesFirstAndLiveValuesReplaceIt() throws {
+    let live = PassthroughSubject<Int, any Error>()
+    let cached = Just<Int?>(1).eraseToAnyPublisher()
+    var received: [Int] = []
+    var sources: [Bool] = []
+    let done = cacheFirst(cached: cached, live: live.eraseToAnyPublisher())
+      .sink(receiveCompletion: { _ in }, receiveValue: { received.append($0.value); sources.append($0.cached) })
+    live.send(2)
+    live.send(3)
+    #expect(received == [1, 2, 3])
+    #expect(sources == [true, false, false])
+    done.cancel()
+  }
+
+  @Test func aCachedValueArrivingAfterTheLiveOneIsDropped() throws {
+    let live = PassthroughSubject<Int, any Error>()
+    let cached = PassthroughSubject<Int?, Never>()
+    var received: [Int] = []
+    let done = cacheFirst(cached: cached.eraseToAnyPublisher(), live: live.eraseToAnyPublisher())
+      .sink(receiveCompletion: { _ in }, receiveValue: { received.append($0.value) })
+    live.send(2)
+    cached.send(1)
+    live.send(3)
+    #expect(received == [2, 3])
+    done.cancel()
+  }
+
+  @Test func aMissingCacheWaitsForTheLiveValue() throws {
+    let live = PassthroughSubject<Int, any Error>()
+    var received: [Int] = []
+    let done = cacheFirst(cached: Just<Int?>(nil).eraseToAnyPublisher(), live: live.eraseToAnyPublisher())
+      .sink(receiveCompletion: { _ in }, receiveValue: { received.append($0.value) })
+    #expect(received.isEmpty)
+    live.send(2)
+    #expect(received == [2])
+    done.cancel()
+  }
+}
+
+@MainActor private final class FirstSources {
+  var cached: [String: Bool] = [:]
+}
+
+@MainActor @Test func sharedListAndTripDetailsAreNeverServedFromDisk() async throws {
+  let vault = MemoryVault(AuthTokens(token: jwt(lifetime: 3600, subject: "alice|s1"), refreshToken: "refresh-alice"))
+  let session = AuthSession(transport: FakeTransport([.held(SignInResponse(tokens: nil), until: Gate())]), vault: vault,
+    launchRefreshWait: .milliseconds(50))
+  let cache = QueryCache(directory: URL.temporaryDirectory.appending(path: "query-cache-\(UUID().uuidString)"))
+  let environment = try AppEnvironment(variant: .development, convexURL: URL(string: "http://127.0.0.1:1")!)
+  let backend = Backend(environment: environment, session: session, cache: cache)
+  await backend.start()
+  #expect(backend.userID == "alice")
+  let names = ["items:getItem", "sharedLists:getSharedList", "tripPlannerData:getSharedTripPlan"]
+  for name in names {
+    cache.write(Data(#"{"name":"Lisbon"}"#.utf8), account: "alice", key: try #require(QueryCache.key(name, args: ["id": "1"])))
+  }
+  cache.flush()
+  let sources = FirstSources()
+  let readers = names.map { name in
+    Task {
+      for try await fetched in backend.fetchedQuery(name, with: ["id": "1"], as: JSONValue.self) {
+        sources.cached[name] = fetched.cached
+        break
+      }
+    }
+  }
+  try await Task.sleep(for: .milliseconds(500))
+  readers.forEach { $0.cancel() }
+  #expect(sources.cached["items:getItem"] == true)
+  #expect(sources.cached["sharedLists:getSharedList"] == nil)
+  #expect(sources.cached["tripPlannerData:getSharedTripPlan"] == nil)
+}

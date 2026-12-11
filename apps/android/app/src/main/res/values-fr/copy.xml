@@ -192,6 +192,7 @@
     <string name="pro_restoreFailed" formatted="false">Impossible de restaurer les achats</string>
     <string name="account_signOutFailed" formatted="false">Déconnexion impossible</string>
     <string name="errors_connection" formatted="false">Vérifiez votre connexion et réessayez.</string>
+    <string name="errors_offlineBanner" formatted="false">Vous êtes hors ligne. Voici votre dernière synchronisation.</string>
     <string name="account_deleteTitle" formatted="false">Supprimer le compte ?</string>
     <string name="account_deleteIntro" formatted="false">Votre compte Shelvr et tous vos contenus seront définitivement supprimés :</string>
     <string name="account_deleteItems" formatted="false">• Liens, notes et images</string>
@@ -1598,6 +1599,33 @@
     <string name="tripSetup_popularCountries" formatted="false">Destinations populaires</string>
     <string name="tripSetup_allCountries" formatted="false">Tous les pays</string>
     <string name="tripSetup_removeCountry" formatted="false">Retirer %{name}</string>
+    <string name="tripSetup_whereTitle" formatted="false">Où allez-vous ?</string>
+    <string name="tripSetup_searchCity" formatted="false">Rechercher une ville</string>
+    <string name="tripSetup_fromSaves" formatted="false">Parmi vos lieux enregistrés</string>
+    <string name="tripSetup_severalCities" formatted="false">Plusieurs villes ? Choisissez des pays</string>
+    <string name="tripSetup_whichCountry" formatted="false">Dans quel pays se trouve %{city} ?</string>
+    <string name="tripSetup_whenCity" formatted="false">Quand partez-vous à %{city} ?</string>
+    <string name="tripSetup_flexible" formatted="false">Flexible</string>
+    <string name="tripSetup_specificDates" formatted="false">Dates précises</string>
+    <string name="tripSetup_changeAnswer" formatted="false">Modifier cette réponse</string>
+    <string name="tripSetup_howTitle" formatted="false">Par quoi commencer ?</string>
+    <string name="tripSetup_buildTitle" formatted="false">Créez-le pour moi</string>
+    <string name="tripSetup_buildDetail" formatted="false">Nous répartirons vos lieux enregistrés à %{city} sur chaque jour.</string>
+    <string name="tripSetup_buildListDetail" formatted="false">Nous répartirons les lieux de cette liste à %{city} sur chaque jour.</string>
+    <string name="tripSetup_blankTitle" formatted="false">Partir de zéro</string>
+    <string name="tripSetup_blankDetail" formatted="false">Des jours vides. Ajoutez vos étapes vous-même.</string>
+    <string name="tripSetup_stayTitle" formatted="false">Où logez-vous ?</string>
+    <string name="tripSetup_stayHint" formatted="false">Pour que chaque journée commence et finisse près de chez vous. Vous pouvez passer cette étape.</string>
+    <string name="tripSetup_stayNearSavesDetail" formatted="false">Le centre de vos lieux enregistrés</string>
+    <string name="tripSetup_dropPinDetail" formatted="false">Choisissez l\'endroit sur une carte</string>
+    <string name="tripSetup_tapMap" formatted="false">Touchez la carte là où vous logez.</string>
+    <string name="tripSetup_createTrip" formatted="false">Créer mon voyage</string>
+    <string name="tripSetup_creating" formatted="false">Préparation de votre voyage…</string>
+    <string name="tripSetup_stepOf" formatted="false">Étape %{step} sur %{total}</string>
+    <string name="tripSetup_changeCover" formatted="false">Changer la photo de couverture</string>
+    <string name="tripSetup_removeCover" formatted="false">Retirer la photo de couverture</string>
+    <string name="tripSetup_changeStay" formatted="false">Choisir un autre logement</string>
+    <string name="tripSetup_stayCountry" formatted="false">Choisissez d\'abord le pays de %{city}</string>
     <string name="tripDay_overview" formatted="false">Vue d’ensemble</string>
     <string name="tripDay_progress" formatted="false">%{current} sur %{total}</string>
     <string name="tripDay_selectedStops" formatted="false">Étapes à ajouter</string>

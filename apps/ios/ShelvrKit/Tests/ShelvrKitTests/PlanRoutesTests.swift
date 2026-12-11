@@ -30,3 +30,19 @@ import Testing
     #expect(PlanRoutes.needsLoadedPlan(try #require(AppLink(path))))
   }
 }
+
+@Test func everyNewTripLinkOpensTheStepsExceptAListWithoutACity() throws {
+  func setup(_ path: String) throws -> (city: String, listID: String?)? {
+    PlanRoutes.tripSetup(try #require(AppLink(path)))
+  }
+  let blank = try #require(try setup("/new-trip"))
+  #expect(blank.city.isEmpty && blank.listID == nil)
+  let city = try #require(try setup("/new-trip?city=%20Lisbon%20"))
+  #expect(city.city == "Lisbon" && city.listID == nil)
+  let generate = try #require(try setup("/new-trip?mode=generate&city=Porto"))
+  #expect(generate.city == "Porto")
+  let list = try #require(try setup("/new-trip?city=Lisbon&listId=a"))
+  #expect(list.city == "Lisbon" && list.listID == "a")
+  #expect(try setup("/new-trip?listId=a") == nil)
+  #expect(try setup("/date-plan?city=Lisbon") == nil)
+}

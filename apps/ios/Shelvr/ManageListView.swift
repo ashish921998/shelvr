@@ -39,7 +39,7 @@ struct CreateListView: View {
     .navigationTitle(copy("sharedLists.newTitle"))
     .task {
       do {
-        for try await first in backend.query("users:getMyFirstName", as: String?.self) {
+        for try await first in backend.query("users:getMyFirstName", as: String?.self, live: true) {
           try Task.checkCancellation()
           canAskName = first == nil
         }

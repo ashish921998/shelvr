@@ -191,6 +191,7 @@
     <string name="pro_restoreFailed" formatted="false">Couldn’t restore purchases</string>
     <string name="account_signOutFailed" formatted="false">Couldn’t sign out</string>
     <string name="errors_connection" formatted="false">Check your connection and try again.</string>
+    <string name="errors_offlineBanner" formatted="false">You\'re offline. Showing what you last synced.</string>
     <string name="account_deleteTitle" formatted="false">Delete account?</string>
     <string name="account_deleteIntro" formatted="false">This permanently deletes your Shelvr account and all of your saves:</string>
     <string name="account_deleteItems" formatted="false">• Links, notes, and images</string>
@@ -1525,6 +1526,33 @@
     <string name="tripSetup_popularCountries" formatted="false">Popular destinations</string>
     <string name="tripSetup_allCountries" formatted="false">All countries</string>
     <string name="tripSetup_removeCountry" formatted="false">Remove %{name}</string>
+    <string name="tripSetup_whereTitle" formatted="false">Where are you headed?</string>
+    <string name="tripSetup_searchCity" formatted="false">Search a city</string>
+    <string name="tripSetup_fromSaves" formatted="false">From your saves</string>
+    <string name="tripSetup_severalCities" formatted="false">Going to several cities? Choose countries</string>
+    <string name="tripSetup_whichCountry" formatted="false">Which country is %{city} in?</string>
+    <string name="tripSetup_whenCity" formatted="false">When are you going to %{city}?</string>
+    <string name="tripSetup_flexible" formatted="false">Flexible</string>
+    <string name="tripSetup_specificDates" formatted="false">Specific dates</string>
+    <string name="tripSetup_changeAnswer" formatted="false">Change this answer</string>
+    <string name="tripSetup_howTitle" formatted="false">How should we start?</string>
+    <string name="tripSetup_buildTitle" formatted="false">Build it for me</string>
+    <string name="tripSetup_buildDetail" formatted="false">We\'ll lay out each day from your saves in %{city}.</string>
+    <string name="tripSetup_buildListDetail" formatted="false">We\'ll lay out each day from this list\'s places in %{city}.</string>
+    <string name="tripSetup_blankTitle" formatted="false">Start blank</string>
+    <string name="tripSetup_blankDetail" formatted="false">Empty days. Add stops yourself.</string>
+    <string name="tripSetup_stayTitle" formatted="false">Where are you staying?</string>
+    <string name="tripSetup_stayHint" formatted="false">So each day starts and ends near you. You can skip this.</string>
+    <string name="tripSetup_stayNearSavesDetail" formatted="false">The middle of your saved places</string>
+    <string name="tripSetup_dropPinDetail" formatted="false">Pick the spot on a map</string>
+    <string name="tripSetup_tapMap" formatted="false">Tap the map where you\'re staying.</string>
+    <string name="tripSetup_createTrip" formatted="false">Create my trip</string>
+    <string name="tripSetup_creating" formatted="false">Setting up your trip…</string>
+    <string name="tripSetup_stepOf" formatted="false">Step %{step} of %{total}</string>
+    <string name="tripSetup_changeCover" formatted="false">Change cover photo</string>
+    <string name="tripSetup_removeCover" formatted="false">Remove cover photo</string>
+    <string name="tripSetup_changeStay" formatted="false">Choose a different stay</string>
+    <string name="tripSetup_stayCountry" formatted="false">First choose which country %{city} is in</string>
     <string name="tripDay_overview" formatted="false">Overview</string>
     <string name="tripDay_progress" formatted="false">%{current} of %{total}</string>
     <string name="tripDay_selectedStops" formatted="false">Stops to add</string>
