@@ -63,8 +63,8 @@ struct OnboardingReplay: ViewModifier {
       let entry = read(), let url = entry.url {
       do {
         struct FreeSaves: Decodable { let open: Bool; let left: Int }
-        let plans = backend.queryPublisher("subscriptions:getEntitlement", as: ServerPlan.self)
-        let counts = backend.queryPublisher("freeSaves:getFreeSaves", as: FreeSaves?.self)
+        let plans = backend.queryPublisher("subscriptions:getEntitlement", as: ServerPlan.self, live: true)
+        let counts = backend.queryPublisher("freeSaves:getFreeSaves", as: FreeSaves?.self, live: true)
         for try await (plan, freeSaves) in plans.combineLatest(counts).values {
           guard OnboardingHandoff.canSave(pro: plan.entitled, freeOpen: freeSaves?.open == true,
             remaining: freeSaves?.left ?? 0) else { continue }

@@ -118,6 +118,7 @@ struct SignedInView: View {
       .navigationDestination(for: AppLink.self) { link in
         Group {
         if access.loading && PlanRoutes.needsLoadedPlan(link) { loadingPlan }
+        else if access.checkingPro && PlanRoutes.proPlacement(link) != nil { loadingPlan }
         else if !access.pro, let placement = PlanRoutes.proPlacement(link) { ProActionGateView(placement: placement).id(link) }
         else if access.locked && !PlanRoutes.allowedWithoutPersonalAccess(link) { PlanGateView() }
         else { switch link.path.first {

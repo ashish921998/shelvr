@@ -191,6 +191,7 @@
     <string name="pro_restoreFailed" formatted="false">Käufe konnten nicht wiederhergestellt werden</string>
     <string name="account_signOutFailed" formatted="false">Abmelden fehlgeschlagen</string>
     <string name="errors_connection" formatted="false">Prüfe deine Verbindung und versuche es erneut.</string>
+    <string name="errors_offlineBanner" formatted="false">Du bist offline. Du siehst deinen letzten Stand.</string>
     <string name="account_deleteTitle" formatted="false">Konto löschen?</string>
     <string name="account_deleteIntro" formatted="false">Dein Shelvr-Konto und alle gespeicherten Inhalte werden dauerhaft gelöscht:</string>
     <string name="account_deleteItems" formatted="false">• Links, Notizen und Bilder</string>

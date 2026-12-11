@@ -192,6 +192,7 @@
     <string name="pro_restoreFailed" formatted="false">Impossible de restaurer les achats</string>
     <string name="account_signOutFailed" formatted="false">Déconnexion impossible</string>
     <string name="errors_connection" formatted="false">Vérifiez votre connexion et réessayez.</string>
+    <string name="errors_offlineBanner" formatted="false">Vous êtes hors ligne. Voici votre dernière synchronisation.</string>
     <string name="account_deleteTitle" formatted="false">Supprimer le compte ?</string>
     <string name="account_deleteIntro" formatted="false">Votre compte Shelvr et tous vos contenus seront définitivement supprimés :</string>
     <string name="account_deleteItems" formatted="false">• Liens, notes et images</string>

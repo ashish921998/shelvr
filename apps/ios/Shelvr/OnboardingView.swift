@@ -521,7 +521,7 @@ struct OnboardingForm: View {
     }
     guard backend.userID == account, !Task.isCancelled else { return }
     do {
-      for try await plan in backend.query("subscriptions:getEntitlement", as: ServerPlan.self) {
+      for try await plan in backend.query("subscriptions:getEntitlement", as: ServerPlan.self, live: true) {
         try Task.checkCancellation()
         guard backend.userID == account else { return }
         if plan.entitled { recordCompletion(skipped: skipped); purchased = true; finish(); return }

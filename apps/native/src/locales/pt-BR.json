@@ -189,6 +189,7 @@
   "pro.restoreFailed": "Não foi possível restaurar as compras",
   "account.signOutFailed": "Não foi possível sair",
   "errors.connection": "Verifique sua conexão e tente novamente.",
+  "errors.offlineBanner": "Você está offline. Mostrando a última sincronização.",
   "account.deleteTitle": "Excluir conta?",
   "account.deleteIntro": "Sua conta do Shelvr e todos os seus conteúdos serão excluídos permanentemente:",
   "account.deleteItems": "• Links, notas e imagens",

@@ -131,7 +131,7 @@ struct TrialReminderObserver: ViewModifier {
     do {
       try await PushRetry.run(while: current) {
         guard backend.userID == owner else { throw URLError(.userAuthenticationRequired) }
-        for try await value in backend.query(name, as: type) {
+        for try await value in backend.query(name, as: type, live: true) {
           try Task.checkCancellation()
           guard current() else { throw CancellationError() }
           if backend.userID == owner { receive(value) }
