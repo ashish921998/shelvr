@@ -13,7 +13,7 @@ import { hasProEntitlement, requireProEntitlement } from "./subscriptions";
 import { rateLimiter } from "./model/rateLimiter";
 import { cityKey, tidyCity } from "./model/trip";
 import { logEvent } from "./model/log";
-import { approximateDocBytes, takeWithinBytes } from "./model/readBudget";
+import { approximateDocBytes } from "./model/readBudget";
 import {
   deleteMembershipsForSpace,
   effectiveStatus,
@@ -63,9 +63,7 @@ const spaceFields = {
   suggestedPreviewItemIds: v.optional(v.array(v.id("items"))),
 };
 
-const SPACE_ITEM_BYTES = 13 * 1024 * 1024;
-const SPACE_PAGE_BYTES = 11 * 1024 * 1024;
-const SPACE_SUGGESTION_BYTES = 2 * 1024 * 1024;
+const SPACE_READ_RESERVE = 1024 * 1024;
 const SPACE_DELETE_BATCH = 500;
 
 const BACKFILL_BATCH = 10;
@@ -100,33 +98,25 @@ async function splitJoins(ctx: QueryCtx, spaceId: Id<"spaces">) {
   return { saved, suggested };
 }
 
-async function* joinedItems(
-  ctx: QueryCtx,
-  joins: readonly Doc<"spaceItems">[],
-): AsyncIterable<Doc<"items">> {
-  for (const join of joins) {
-    const item = await ctx.db.get(join.itemId);
-    if (item !== null) yield item;
-  }
-}
-
 async function loadItems(
   ctx: QueryCtx,
   joins: Doc<"spaceItems">[],
-  maxBytes = SPACE_ITEM_BYTES,
 ): Promise<Doc<"items">[]> {
-  const { rows, bytes } = await takeWithinBytes(
-    joinedItems(ctx, [...joins].reverse()),
-    { maxRows: joins.length, maxBytes },
-  );
-  if (bytes >= maxBytes) {
-    logEvent("info", "space_read_limit_reached", {
-      rows: rows.length,
-      joins: joins.length,
-    });
+  const items: Doc<"items">[] = [];
+  for (const join of [...joins].reverse()) {
+    const { bytesRead } = await ctx.meta.getTransactionMetrics();
+    if (bytesRead.remaining < SPACE_READ_RESERVE) {
+      logEvent("info", "space_read_limit_reached", {
+        rows: items.length,
+        joins: joins.length,
+      });
+      break;
+    }
+    const item = await ctx.db.get(join.itemId);
+    if (item !== null) items.push(item);
   }
-  rows.sort((a, b) => b._creationTime - a._creationTime);
-  return rows;
+  items.sort((a, b) => b._creationTime - a._creationTime);
+  return items;
 }
 
 async function readSummary(
@@ -248,19 +238,17 @@ export const getSpace = authedQuery({
     const intentsByItem = new Map(
       saved.map((join) => [join.itemId, join.intents]),
     );
-    const [items, suggestions] = await Promise.all([
-      loadItems(ctx, saved, SPACE_PAGE_BYTES).then((rows) =>
-        Promise.all(
-          rows.map(async (item) => ({
-            ...(await enrichItem(ctx, item, removals)),
-            spaceIntents: intentsByItem.get(item._id),
-          })),
-        ),
+    const items = await Promise.all(
+      (await loadItems(ctx, saved)).map(async (item) => ({
+        ...(await enrichItem(ctx, item, removals)),
+        spaceIntents: intentsByItem.get(item._id),
+      })),
+    );
+    const suggestions = await Promise.all(
+      (await loadItems(ctx, suggested)).map((item) =>
+        enrichItem(ctx, item, removals),
       ),
-      loadItems(ctx, suggested, SPACE_SUGGESTION_BYTES).then((rows) =>
-        Promise.all(rows.map((item) => enrichItem(ctx, item, removals))),
-      ),
-    ]);
+    );
     return { ...space, items, suggestions };
   },
 });
