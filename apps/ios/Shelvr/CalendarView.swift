@@ -344,7 +344,7 @@ private struct CalendarTripStops: View {
             }
           } else {
             calendarRow(title: tripDay.trip.name ?? tripDay.trip.city, subtitle: subtitle, chevron: true, palette: palette) {
-              palette.well.overlay { LibraryCityPhoto(city: city) }
+              CalendarCityCover(city: city)
             }
           }
         }
@@ -370,7 +370,7 @@ private struct CalendarCityCover: View {
   var body: some View {
     LinearGradient(colors: [Color("AccentColor"), Color(red: 0.35, green: 0.23, blue: 0.07)],
       startPoint: .topLeading, endPoint: .bottomTrailing)
-      .overlay { if let city { LibraryCityPhoto(city: city) } }
+      .overlay { if let city { LibraryCityPhoto(city: city, sceneryOnly: true) } }
       .overlay {
         LinearGradient(stops: [
           .init(color: .black.opacity(topShade ? 0.2 : 0), location: 0),
@@ -379,6 +379,7 @@ private struct CalendarCityCover: View {
         ], startPoint: .top, endPoint: .bottom)
       }
       .clipped()
+      .allowsHitTesting(false)
       .accessibilityHidden(true)
   }
 }
@@ -406,6 +407,8 @@ private struct CalendarPlaceCard: View {
         photo
         LinearGradient(colors: [.clear, .black.opacity(0.72)], startPoint: .center, endPoint: .bottom)
       }
+      .clipped()
+      .allowsHitTesting(false)
       .accessibilityHidden(true)
     }
     .clipShape(shape)

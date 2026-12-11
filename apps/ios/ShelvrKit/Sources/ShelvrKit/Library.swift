@@ -160,6 +160,11 @@ extension LibraryCity {
     var seen = Set<URL>()
     return [cover != photo ? cover : nil, curated, photo ?? cover].compactMap { $0 }.filter { seen.insert($0).inserted }
   }
+
+  public func sceneryCandidates(curated: URL?) -> [URL] {
+    var seen = Set<URL>()
+    return [curated, photo.flatMap(URL.init(string:))].compactMap { $0 }.filter { seen.insert($0).inserted }
+  }
 }
 
 extension Backend {
