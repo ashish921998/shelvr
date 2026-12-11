@@ -718,7 +718,6 @@ describe("planDayTrips", () => {
       ["Versailles", "Petit Trianon"],
     ]);
     expect(names(plan.city)).toEqual(["Louvre", "Orsay", "Place des Vosges"]);
-    expect(plan.left).toEqual([]);
     expect(distanceKm(plan.dayTrips[0].anchor, versailles)).toBeLessThan(2);
   });
 
@@ -730,7 +729,12 @@ describe("planDayTrips", () => {
     expect(plan.dayTrips.map((o) => names(o.stops))).toEqual([
       ["Versailles", "Petit Trianon"],
     ]);
-    expect(names(plan.left)).toEqual(["Disneyland"]);
+    expect(names(plan.city)).toEqual([
+      "Louvre",
+      "Disneyland",
+      "Orsay",
+      "Place des Vosges",
+    ]);
     const one = planDayTrips([louvre, versailles, orsay], {
       days: 1,
       pace: "balanced",
@@ -739,7 +743,33 @@ describe("planDayTrips", () => {
     expect(names(one.city)).toEqual(["Louvre", "Versailles", "Orsay"]);
   });
 
-  it("leaves a day trip's overflow unplanned, since the journey takes part of the day", () => {
+  it("plans no day trip when the city's saves would not fit in the days left", () => {
+    const lisbon = Array.from({ length: 7 }, (_, i) =>
+      save(`Lisbon ${i}`, 38.71 + i * 0.002, -9.14),
+    );
+    const pena = save("Pena Palace", 38.7876, -9.3906);
+    const saves = [...lisbon, pena];
+    const plan = planDayTrips(saves, { days: 2, pace: "balanced" });
+    expect(plan.dayTrips).toEqual([]);
+    const sintra = [
+      {
+        ...pena,
+        source: "suggested" as const,
+        itemId: undefined,
+        name: "Tascantiga",
+      },
+    ];
+    const trip = layoutTripPlan([...saves, ...sintra], {
+      days: 2,
+      pace: "balanced",
+    });
+    expect(
+      trip.days.flat().filter((stop) => stop.source === "save"),
+    ).toHaveLength(8);
+    expect(names(trip.unplanned)).toEqual(["Tascantiga"]);
+  });
+
+  it("keeps every save of a day trip up to the pace, leaving no room for suggestions", () => {
     const more = [1, 2].map((i) =>
       save(`Versailles ${i}`, 48.8049 + i * 0.002, 2.1204),
     );
@@ -751,8 +781,9 @@ describe("planDayTrips", () => {
     expect(names(plan.dayTrips[0].stops)).toEqual([
       "Versailles",
       "Versailles 1",
+      "Versailles 2",
     ]);
-    expect(names(plan.left)).toEqual(["Versailles 2"]);
+    expect(dayTripSearches(plan.dayTrips, ["food"], "easy")).toEqual([]);
   });
 
   it("plans no day trip when the saves are all in town", () => {
