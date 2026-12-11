@@ -103,15 +103,16 @@ struct TripFreeTime: View {
   @Environment(\.palette) private var palette
 
   var body: some View {
+    let label = copy("tripTimeline.freeTime", ["clock": TripTimeText.clock(until, locale: locale)])
     HStack(spacing: 6) {
       Image(systemName: "cup.and.saucer").font(.caption)
-      Text(copy("tripTimeline.freeTime", ["clock": TripTimeText.clock(until, locale: locale)]))
-        .font(.caption.weight(.medium))
+      Text(label).font(.caption.weight(.medium))
     }
     .foregroundStyle(palette.muted)
     .frame(maxWidth: .infinity, alignment: .leading)
     .padding(.leading, 80).padding(.vertical, 4)
-    .accessibilityElement(children: .combine)
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(label)
   }
 }
 
