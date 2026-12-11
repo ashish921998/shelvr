@@ -1183,16 +1183,21 @@ type Movable = {
 
 type Move = { stop: PlannedStop; from: number; to: number };
 
+type Walk = { seen: Set<number>; moves: Move[]; budget: number };
+
+const MOVE_SEARCH_LIMIT = 2_000;
+
 function moveStop(days: DayPlan[], move: Move): void {
   const from = days[move.from].stops;
   from.splice(from.indexOf(move.stop), 1);
   days[move.to].stops.push(move.stop);
 }
 
-function undoMoves(days: DayPlan[], moves: Move[], mark: number): void {
-  while (moves.length > mark) {
-    const move = moves.pop()!;
+function undoMoves(days: DayPlan[], walk: Walk, mark: number): void {
+  while (walk.moves.length > mark) {
+    const move = walk.moves.pop()!;
     moveStop(days, { stop: move.stop, from: move.to, to: move.from });
+    walk.seen.delete(move.from);
   }
 }
 
@@ -1201,8 +1206,9 @@ function freeSlot(
   d: number,
   movable: Movable,
   spare: (d: number) => number,
-  walk: { seen: Set<number>; moves: Move[] },
+  walk: Walk,
 ): boolean {
+  if (walk.budget-- <= 0) return false;
   walk.seen.add(d);
   for (const stop of [...days[d].stops]) {
     if (!movable.stops.has(stop)) continue;
@@ -1216,7 +1222,7 @@ function freeSlot(
         walk.moves.push(move);
         return true;
       }
-      undoMoves(days, walk.moves, mark);
+      undoMoves(days, walk, mark);
     }
   }
   return false;
@@ -1229,10 +1235,14 @@ function shiftPlaced(
   spare: (d: number) => number,
   room: (d: number) => number,
 ): boolean {
-  const walk = { seen: new Set<number>(), moves: [] as Move[] };
+  const walk: Walk = {
+    seen: new Set<number>(),
+    moves: [],
+    budget: MOVE_SEARCH_LIMIT,
+  };
   if (!freeSlot(days, d, movable, spare, walk)) return false;
   if (room(d) > 0) return true;
-  undoMoves(days, walk.moves, 0);
+  undoMoves(days, walk, 0);
   return false;
 }
 
@@ -1247,7 +1257,7 @@ function fillDays(
   const room = (d: number) => capacity(d) - taken[d].length;
   const spare = (d: number) =>
     days[d].room - days[d].stops.length - taken[d].length;
-  const place = (s: number, seen: Set<number>): boolean => {
+  const place = (s: number, seen: Set<number>, top = false): boolean => {
     const open = eligible[s].find((d) => room(d) > 0);
     if (open !== undefined) {
       taken[open].push(s);
@@ -1264,13 +1274,15 @@ function fillDays(
     }
     const freed = eligible[s].find(
       (d) =>
-        movable !== undefined && shiftPlaced(days, d, movable, spare, room),
+        top &&
+        movable !== undefined &&
+        shiftPlaced(days, d, movable, spare, room),
     );
     if (freed === undefined) return false;
     taken[freed].push(s);
     return true;
   };
-  const left = suggestions.filter((_, s) => !place(s, new Set()));
+  const left = suggestions.filter((_, s) => !place(s, new Set(), true));
   taken.forEach((picked, d) =>
     days[d].stops.push(
       ...[...picked].sort((a, b) => a - b).map((s) => suggestions[s]),
