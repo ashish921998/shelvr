@@ -1,5 +1,4 @@
 // @vitest-environment edge-runtime
-/// <reference types="vite/client" />
 import { describe, expect, it } from "vitest";
 
 import { api } from "./_generated/api";
@@ -73,6 +72,22 @@ describe("a city of saves with long readings", () => {
           .collect(),
     );
     expect(filed).toHaveLength(100);
+  });
+
+  it("keeps a city space of long saves readable, newest first", async () => {
+    const { t, seed } = await setup();
+    await seed("Lisbon", 200, 38.7);
+    const id = await t.mutation(api.spaces.ensureCitySpace, {
+      city: "Lisbon",
+    });
+
+    const cards = await t.query(api.spaces.getSpaceCards, { id });
+    expect(cards?.items.length).toBeGreaterThan(0);
+    expect(cards?.items.length).toBeLessThan(200);
+    expect(cards?.items[0].title).toBe("Lisbon 199");
+    const space = await t.query(api.spaces.getSpace, { id });
+    expect(space?.items.length).toBeGreaterThan(0);
+    expect(space?.items[0].title).toBe("Lisbon 199");
   });
 });
 

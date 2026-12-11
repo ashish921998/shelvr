@@ -12,7 +12,8 @@ import { validateSpaceDescription, validateSpaceName } from "./model/spaceName";
 import { hasProEntitlement, requireProEntitlement } from "./subscriptions";
 import { rateLimiter } from "./model/rateLimiter";
 import { cityKey, tidyCity } from "./model/trip";
-import { approximateDocBytes } from "./model/readBudget";
+import { logEvent } from "./model/log";
+import { approximateDocBytes, takeWithinBytes } from "./model/readBudget";
 import {
   deleteMembershipsForSpace,
   effectiveStatus,
@@ -62,6 +63,9 @@ const spaceFields = {
   suggestedPreviewItemIds: v.optional(v.array(v.id("items"))),
 };
 
+const SPACE_ITEM_BYTES = 8 * 1024 * 1024;
+const SPACE_PAGE_BYTES = 6 * 1024 * 1024;
+const SPACE_SUGGESTION_BYTES = 2 * 1024 * 1024;
 const SPACE_DELETE_BATCH = 500;
 
 const BACKFILL_BATCH = 10;
@@ -96,19 +100,33 @@ async function splitJoins(ctx: QueryCtx, spaceId: Id<"spaces">) {
   return { saved, suggested };
 }
 
+async function* joinedItems(
+  ctx: QueryCtx,
+  joins: readonly Doc<"spaceItems">[],
+): AsyncIterable<Doc<"items">> {
+  for (const join of joins) {
+    const item = await ctx.db.get(join.itemId);
+    if (item !== null) yield item;
+  }
+}
+
 async function loadItems(
   ctx: QueryCtx,
   joins: Doc<"spaceItems">[],
+  maxBytes = SPACE_ITEM_BYTES,
 ): Promise<Doc<"items">[]> {
-  const items: Doc<"items">[] = [];
-  for (const join of joins) {
-    const item = await ctx.db.get(join.itemId);
-    if (item !== null) {
-      items.push(item);
-    }
+  const { rows, bytes } = await takeWithinBytes(
+    joinedItems(ctx, [...joins].reverse()),
+    { maxRows: joins.length, maxBytes },
+  );
+  if (bytes >= maxBytes) {
+    logEvent("info", "space_read_limit_reached", {
+      rows: rows.length,
+      joins: joins.length,
+    });
   }
-  items.sort((a, b) => b._creationTime - a._creationTime);
-  return items;
+  rows.sort((a, b) => b._creationTime - a._creationTime);
+  return rows;
 }
 
 async function readSummary(
@@ -231,7 +249,7 @@ export const getSpace = authedQuery({
       saved.map((join) => [join.itemId, join.intents]),
     );
     const [items, suggestions] = await Promise.all([
-      loadItems(ctx, saved).then((rows) =>
+      loadItems(ctx, saved, SPACE_PAGE_BYTES).then((rows) =>
         Promise.all(
           rows.map(async (item) => ({
             ...(await enrichItem(ctx, item, removals)),
@@ -239,7 +257,7 @@ export const getSpace = authedQuery({
           })),
         ),
       ),
-      loadItems(ctx, suggested).then((rows) =>
+      loadItems(ctx, suggested, SPACE_SUGGESTION_BYTES).then((rows) =>
         Promise.all(rows.map((item) => enrichItem(ctx, item, removals))),
       ),
     ]);
