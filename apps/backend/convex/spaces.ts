@@ -30,7 +30,7 @@ import {
 } from "./model/memberships";
 import {
   enrichItem,
-  toItemCards,
+  toItemCard,
   enrichedItemValidator,
   intentValidator,
   itemCardValidator,
@@ -270,8 +270,12 @@ export const getSpaceCards = authedQuery({
       return null;
     }
     const { saved } = await splitJoins(ctx, space._id);
-    const rows = await loadItems(ctx, saved);
-    const items = await toItemCards(ctx, rows);
+    const removals = await userRemovals(ctx, ctx.userId);
+    const items = await Promise.all(
+      (await loadItems(ctx, saved)).map((item) =>
+        toItemCard(ctx, item, removals),
+      ),
+    );
     return { ...space, items };
   },
 });

@@ -87,6 +87,28 @@ describe("a city of saves with long readings", () => {
     expect(space?.items).toHaveLength(140);
   });
 
+  it("reads a space's cards near the read limit for someone with many removed places", async () => {
+    const { base, t, userId, seed } = await setup();
+    await base.run(async (ctx) => {
+      for (let i = 0; i < 1500; i += 1) {
+        await ctx.db.insert("placeRemovals", {
+          userId,
+          name: `Gone ${i} ${"x".repeat(1000)}`,
+          city: "Porto",
+          lat: 41.1,
+          lng: -8.6,
+        });
+      }
+    });
+    await seed("Lisbon", 170, 38.7);
+    const id = await t.mutation(api.spaces.ensureCitySpace, {
+      city: "Lisbon",
+    });
+
+    const cards = await t.query(api.spaces.getSpaceCards, { id });
+    expect(cards?.items[0].title).toBe("Lisbon 169");
+  });
+
   it("keeps a city space of long saves readable, newest first", async () => {
     const { t, seed } = await setup();
     await seed("Lisbon", 200, 38.7);
