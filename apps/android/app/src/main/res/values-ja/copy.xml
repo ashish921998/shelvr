@@ -252,6 +252,8 @@
     <string name="account_signingIn" formatted="false">サインイン中</string>
     <string name="account_signInTitle" formatted="false">サインインすると、保存したものをどのデバイスでも安全に保てます</string>
     <string name="account_signInNotFinished" formatted="false">サインインが完了しませんでした。もう一度お試しください。</string>
+    <string name="account_appleUnavailable" formatted="false">現在、このiPhoneでは「Appleでサインイン」を利用できません。設定でAppleアカウントにサインインしているか確認するか、Googleで続けてください。</string>
+    <string name="account_appleFailed" formatted="false">Appleでのサインインを完了できませんでした。もう一度お試しいただくか、Googleで続けてください。</string>
     <string name="account_apple" formatted="false">Appleで続ける</string>
     <string name="account_google" formatted="false">Googleで続ける</string>
     <string name="account_anonymous" formatted="false">アカウントなしで続ける</string>

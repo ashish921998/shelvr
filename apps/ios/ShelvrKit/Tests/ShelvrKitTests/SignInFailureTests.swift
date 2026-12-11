@@ -40,8 +40,8 @@ struct SignInFailureTests {
   @Test func analyticsCarryTheErrorCode() throws {
     let failure = try #require(AppleSignInFailure(domain: domain, code: 1000, elapsed: 0.02))
     let fields = failure.analytics
-    #expect(fields["error_domain"] as? String == domain)
-    #expect(fields["error_code"] as? Int == 1000)
+    #expect(fields["native_error_domain"] as? String == domain)
+    #expect(fields["native_error_code"] as? Int == 1000)
     #expect(fields["failure_reason"] as? String == "unavailable")
     #expect(fields["immediate"] as? Bool == true)
   }

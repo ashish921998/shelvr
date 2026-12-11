@@ -254,6 +254,8 @@
     <string name="account_signingIn" formatted="false">Iniciando sesión</string>
     <string name="account_signInTitle" formatted="false">Inicia sesión para tener tus guardados a salvo en todos tus dispositivos</string>
     <string name="account_signInNotFinished" formatted="false">El inicio de sesión no ha terminado. Reintenta.</string>
+    <string name="account_appleUnavailable" formatted="false">Iniciar sesión con Apple no está disponible ahora en este iPhone. Comprueba en Ajustes que has iniciado sesión con tu cuenta de Apple, o continúa con Google.</string>
+    <string name="account_appleFailed" formatted="false">Apple no ha podido completar el inicio de sesión. Reintenta o continúa con Google.</string>
     <string name="account_apple" formatted="false">Continuar con Apple</string>
     <string name="account_google" formatted="false">Continuar con Google</string>
     <string name="account_anonymous" formatted="false">Continuar sin cuenta</string>

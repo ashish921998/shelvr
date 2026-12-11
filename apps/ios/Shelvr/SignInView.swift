@@ -22,6 +22,7 @@ struct SignInView: View {
   @State private var problem: SignInProblem?
   @State private var retryPolicy = SignInRetryPolicy()
   @State private var retryAfter: Date?
+  @State private var appleInFlight = false
 
   var body: some View {
     GeometryReader { proxy in
@@ -64,7 +65,7 @@ struct SignInView: View {
       .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
       .id(colorScheme)
       .frame(height: 52).clipShape(Capsule())
-      .disabled(retryAfter != nil)
+      .disabled(retryAfter != nil || appleInFlight)
       .opacity(retryAfter != nil ? 0.5 : 1)
       if let problem, !busy { problemCard(problem, palette) }
       Button {
@@ -103,8 +104,8 @@ struct SignInView: View {
           .background(palette.foreground.opacity(0.08), in: Capsule())
       }
       .buttonStyle(.plain)
-      .disabled(retryAfter != nil)
-      .opacity(retryAfter != nil ? 0.5 : 1)
+      .disabled(retryAfter != nil || appleInFlight)
+      .opacity(retryAfter != nil || appleInFlight ? 0.5 : 1)
     }
     .padding(16)
     .background(palette.surface, in: .rect(cornerRadius: 20))
@@ -153,13 +154,16 @@ struct SignInView: View {
 
   private func beginApple() -> AppleNonce {
     begin("apple"); stage = "browser"; browserBegan = .now
+    appleInFlight = true
     nonce = AppleNonce()
     return nonce
   }
 
   private func retry() {
     switch problem?.provider {
-    case "apple": AppleAuthorization.start(nonce: beginApple()) { finishApple($0) }
+    case "apple":
+      guard !appleInFlight else { return }
+      AppleAuthorization.start(nonce: beginApple()) { finishApple($0) }
     case "google": signIn(provider: "google") { try await googleSignIn() }
     default: anonymousSignIn()
     }
@@ -171,6 +175,7 @@ struct SignInView: View {
   }
 
   private func finishApple(_ result: AppleAuthorizationOutcome) {
+    appleInFlight = false
     switch result {
     case let .authorized(credential):
       retryPolicy.reset()

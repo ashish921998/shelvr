@@ -37,7 +37,7 @@ public struct AppleSignInFailure: Sendable, Equatable {
   }
 
   public var analytics: [String: Any] {
-    ["error_domain": domain, "error_code": code, "failure_reason": reason.rawValue, "immediate": immediate]
+    ["native_error_domain": domain, "native_error_code": code, "failure_reason": reason.rawValue, "immediate": immediate]
   }
 }
 

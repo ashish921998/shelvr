@@ -254,6 +254,8 @@
     <string name="account_signingIn" formatted="false">Connexion</string>
     <string name="account_signInTitle" formatted="false">Connectez-vous pour garder vos enregistrements en sécurité sur tous vos appareils</string>
     <string name="account_signInNotFinished" formatted="false">La connexion n\'a pas abouti. Réessayez.</string>
+    <string name="account_appleUnavailable" formatted="false">Se connecter avec Apple n\'est pas disponible sur cet iPhone pour le moment. Vérifiez dans Réglages que vous êtes connecté à votre compte Apple, ou continuez avec Google.</string>
+    <string name="account_appleFailed" formatted="false">Apple n\'a pas pu terminer la connexion. Réessayez ou continuez avec Google.</string>
     <string name="account_apple" formatted="false">Continuer avec Apple</string>
     <string name="account_google" formatted="false">Continuer avec Google</string>
     <string name="account_anonymous" formatted="false">Continuer sans compte</string>
