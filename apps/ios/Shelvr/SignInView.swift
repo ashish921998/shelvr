@@ -104,8 +104,8 @@ struct SignInView: View {
           .background(palette.foreground.opacity(0.08), in: Capsule())
       }
       .buttonStyle(.plain)
-      .disabled(retryAfter != nil || appleInFlight)
-      .opacity(retryAfter != nil || appleInFlight ? 0.5 : 1)
+      .disabled(retryWaits(problem))
+      .opacity(retryWaits(problem) ? 0.5 : 1)
     }
     .padding(16)
     .background(palette.surface, in: .rect(cornerRadius: 20))
@@ -150,6 +150,10 @@ struct SignInView: View {
 
   private func cancelled() {
     outcome("auth_cancelled", ["result": "cancel", "browser_ms": max(0, Int(Date.now.timeIntervalSince(browserBegan ?? began) * 1000))])
+  }
+
+  private func retryWaits(_ problem: SignInProblem) -> Bool {
+    appleInFlight || (problem.provider == "apple" && retryAfter != nil)
   }
 
   private func beginApple() -> AppleNonce {
@@ -219,15 +223,20 @@ struct SignInView: View {
   private func googleSignIn() async throws {
     if let clientID = GoogleNativeSignIn.clientID {
       begin("google"); stage = "browser"; browserBegan = .now
+      var nativeError: String?
       do {
         guard let credential = try await GoogleNativeSignIn.credential(clientID: clientID, nonce: AppleNonce()) else {
           cancelled(); return
         }
         stage = "exchange"
         try await backend.signIn(credential, welcome: welcome)
-      } catch {}
+      } catch {
+        nativeError = SignInFailureCategory.of(error)
+      }
       if backend.status != .signedOut { return }
-      outcome("auth_failed", ["stage": stage])
+      var fields: [String: Any] = ["stage": stage]
+      fields["error_category"] = nativeError
+      outcome("auth_failed", fields)
     }
     begin("google", method: "web")
     guard let credential = try await googleCredential() else { cancelled(); return }
