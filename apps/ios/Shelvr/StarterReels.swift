@@ -36,6 +36,13 @@ struct SampleReel: Decodable, Identifiable {
     return all.first { $0.id == id }
   }
 
+  func pendingDemoOperation(for account: String) -> String? {
+    guard let data = UserDefaults.standard.data(forKey: OnboardingHandoff.key(account)),
+      let pending = try? JSONDecoder().decode(OnboardingHandoff.self, from: data),
+      let link = pending.url, StarterCity.isSaved(url, among: [link.absoluteString]) else { return nil }
+    return pending.operation
+  }
+
   func mapPlaces(city: String) -> [MapPlace] {
     places.enumerated().map { index, spot in
       MapPlace.starter(reel: id, index: index, name: spot.name, lat: spot.lat, lng: spot.lng, city: city)
@@ -225,7 +232,8 @@ struct StarterReelSheet: View {
     func ownsSaveSession() -> Bool {
       !Task.isCancelled && backend.userID == owner && backend.sessionGeneration == generation
     }
-    let properties = ["save_source": "manual_link", "save_kind": "link", "operation_id": link.operationID,
+    let operationID = reel.pendingDemoOperation(for: owner) ?? link.operationID
+    let properties = ["save_source": "manual_link", "save_kind": "link", "operation_id": operationID,
       "starter_city": reel.id, "from": from]
     Analytics.capture("save_attempt_started", properties, distinctId: owner)
     let analyticsSessionID = Analytics.sessionID
@@ -235,7 +243,7 @@ struct StarterReelSheet: View {
     Task {
       defer { saving = false }
       do {
-        _ = try await backend.saveLink(link.url, operationID: link.operationID, source: .manualLink,
+        _ = try await backend.saveLink(link.url, operationID: operationID, source: .manualLink,
           analyticsSessionID: analyticsSessionID) {
           guard ownsSaveSession() else { throw CancellationError() }
         }

@@ -41,6 +41,7 @@ struct SavedPlacesMap: View {
   @State private var mapHeight: CGFloat = 0
   @State private var footerHeight: CGFloat = 48
   @State private var starterReel: SampleReel?
+  @State private var libraryLinks: [String?]?
   @FocusState private var focusedSearch: Bool
 
   private enum PinSheet: Identifiable {
@@ -62,8 +63,9 @@ struct SavedPlacesMap: View {
     let catalog = catalogResponse?.request == search ? catalogResponse?.results : nil
     let catalogFailed = search != nil && failedCatalogRequest == search
     let personalPlaces = saved ?? []
-    let scene = MapScene(saved: saved, discover: discover, visits: visits, filters: filters, catalog: catalog?.places ?? [],
-      city: viewport?.city(among: personalPlaces), starter: starterReel.map { $0.mapPlaces(city: copy($0.cityKey)) } ?? [])
+    let awaitingLibrary = starterReel != nil && saved?.isEmpty == true && libraryLinks == nil
+    let scene = MapScene(saved: awaitingLibrary ? nil : saved, discover: discover, visits: visits, filters: filters, catalog: catalog?.places ?? [],
+      city: viewport?.city(among: personalPlaces), starter: unsavedStarter.map { $0.mapPlaces(city: copy($0.cityKey)) } ?? [])
     let selected = scene.visible.first { $0.id == selectedLabelID }
     let overviewPlaces = scene.visible.filter(\.isSaved)
     MapCanvas(places: scene.visible, cameraCommand: cameraCommand, filters: scene.filters, opening: scene.opening,
@@ -107,8 +109,8 @@ struct SavedPlacesMap: View {
         let status = CLLocationManager().authorizationStatus
         Analytics.capture("map_opened", ["count": saved.count, "discover": discover.count,
           "located": status == .authorizedWhenInUse || status == .authorizedAlways,
-          "opening": saved.isEmpty ? (starterReel == nil ? "default" : "starter") : "fit",
-          "starter_city": starterReel?.id ?? ""])
+          "opening": saved.isEmpty ? (unsavedStarter == nil ? "default" : "starter") : "fit",
+          "starter_city": unsavedStarter?.id ?? ""])
       }
       .onDisappear {
         searchFocusChanged(false)
@@ -140,6 +142,15 @@ struct SavedPlacesMap: View {
           }
         }
       }
+      .task(id: starterReel?.id) {
+        guard starterReel != nil else { return }
+        do {
+          for try await page in backend.libraryPage(after: nil) {
+            try Task.checkCancellation()
+            libraryLinks = page.page.map(\.url)
+          }
+        } catch { if !Task.isCancelled, libraryLinks == nil { libraryLinks = [] } }
+      }
       .task(id: retry) {
         await subscribe("visits") {
           for try await rows in backend.query("placeVisits:listVisits", as: [MapVisit].self) {
@@ -157,6 +168,11 @@ struct SavedPlacesMap: View {
         }
       }
       .task(id: search) { await searchCatalog(search) }
+  }
+
+  private var unsavedStarter: SampleReel? {
+    guard let starterReel, let libraryLinks, !StarterCity.isSaved(starterReel.url, among: libraryLinks) else { return nil }
+    return starterReel
   }
 
   private func selectPlace(_ place: MapPlace) {
@@ -254,7 +270,7 @@ struct SavedPlacesMap: View {
             .padding(.horizontal, 12).padding(.vertical, 7)
             .background(palette.frame, in: Capsule())
             .padding(.horizontal, 20)
-        } else if let starterReel, !scene.starters.isEmpty, selected == nil {
+        } else if let starterReel = unsavedStarter, !scene.starters.isEmpty, selected == nil {
           StarterMapCard(reel: starterReel, palette: palette)
         } else if saved?.isEmpty == true, complete == true, discoverIsEmpty, errors.isEmpty {
           VStack(alignment: .leading) {
