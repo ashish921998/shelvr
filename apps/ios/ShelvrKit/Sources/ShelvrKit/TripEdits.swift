@@ -110,7 +110,9 @@ extension Backend {
 
   public func setStopMinutes(_ stop: String, minutes: Int?) async throws {
     var args: [String: ConvexEncodable?] = ["stopId": stop]
-    args.updateValue(minutes.map { Double($0) }, forKey: "minutes")
+    var length: Double?
+    if let minutes { length = Double(minutes) }
+    args.updateValue(length, forKey: "minutes")
     try await client.mutation("tripPlannerData:updateTripStopDetails", with: args)
   }
 
