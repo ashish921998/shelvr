@@ -390,7 +390,7 @@ private struct CalendarPlaceCard: View {
   let detail: String?
   let palette: HomeChromePalette
   @Environment(\.dynamicTypeSize) private var type
-  @State private var street: UIImage?
+  @State private var image: UIImage?
 
   var body: some View {
     let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -418,36 +418,26 @@ private struct CalendarPlaceCard: View {
     .accessibilityElement(children: .combine)
   }
 
-  @ViewBuilder private var photo: some View {
-    if let url = place.photo {
-      AsyncImage(url: url) { phase in
-        switch phase {
-        case let .success(image): image.resizable().scaledToFill()
-        case .failure: streetPhoto
-        default: kindSymbol
-        }
+  private var photo: some View {
+    Color.clear
+      .overlay {
+        if let image { Image(uiImage: image).resizable().scaledToFill() } else { kindSymbol }
       }
-    } else { streetPhoto }
+      .task(id: place.id) {
+        image = nil
+        if let url = place.photo, let data = await SavedThumbnail.load(url, pixels: 480), let loaded = UIImage(data: data) {
+          if !Task.isCancelled { image = loaded }
+          return
+        }
+        let loaded = await PlacePhotos.shared.photo(for: .lookAround(place, size: 240))
+        if !Task.isCancelled { image = loaded }
+      }
   }
 
   private var kindSymbol: some View {
     Image(systemName: MapPinPalette.primaryKind(for: place)?.mapSymbol ?? "mappin")
       .font(.system(size: 26, weight: .semibold)).foregroundStyle(.white.opacity(0.7))
       .padding(.bottom, 30)
-  }
-
-  private var streetPhoto: some View {
-    let source = PlacePhotos.Source.lookAround(place, size: 240)
-    return Color.clear
-      .overlay {
-        if let image = street ?? PlacePhotos.shared.cached(source) { Image(uiImage: image).resizable().scaledToFill() }
-        else { kindSymbol }
-      }
-      .task(id: source.id) {
-        street = PlacePhotos.shared.cached(source)
-        let loaded = await PlacePhotos.shared.photo(for: source)
-        if !Task.isCancelled { street = loaded }
-      }
   }
 }
 
