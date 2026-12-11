@@ -236,8 +236,8 @@ final class PlaceAnnotationView: MKAnnotationView {
     collisionMode = .circle
     let accent = saved ? color : color.withAlphaComponent(0.66)
     if compact {
-      bounds.size = CGSize(width: 15, height: 15)
-      let diameter: CGFloat = saved ? 12 : 9
+      bounds.size = saved ? CGSize(width: 21, height: 21) : CGSize(width: 15, height: 15)
+      let diameter: CGFloat = saved ? 18 : 9
       badge(width: diameter, height: diameter, fill: accent,
         rim: Self.paper, border: 1.5)
       check.frame = bounds
@@ -295,8 +295,8 @@ final class PlaceAnnotationView: MKAnnotationView {
     joinsClusters = false
     clusteringIdentifier = nil
     collisionMode = .circle
-    let frontSize: CGFloat = compact ? 15 : 20
-    let rearSize: CGFloat = compact ? 13 : 17
+    let frontSize: CGFloat = compact ? (saved ? 18 : 15) : 20
+    let rearSize: CGFloat = compact ? (saved ? 15 : 13) : 17
     let offset: CGFloat = compact ? 4 : 5
     rearDot.layer.borderWidth = 1.5
     bounds.size = CGSize(width: frontSize + 2 * offset + 2, height: frontSize + 2 * offset + 2)

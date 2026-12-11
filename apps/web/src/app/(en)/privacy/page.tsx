@@ -174,7 +174,7 @@ export default function PrivacyPage() {
           automatically unless it is disabled for your account. With AI
           disabled, links still save, but AI place extraction is unavailable.
           Plans can still use places already saved in your account. To request a
-          change to your AI processing preference, use Contact Support in the
+          change to your AI processing preference, use Contact support in the
           app or email <strong>{SUPPORT_EMAIL}</strong>.
         </p>
         <p className="mt-2">

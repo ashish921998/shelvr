@@ -71,7 +71,10 @@ struct HomeHeader<Title: View, Extra: View>: View {
 
   var body: some View {
     HStack(spacing: 10) {
-      if badge { HomeMapBadge(palette: palette).accessibilityHidden(true) }
+      if badge {
+        Button { open("/map") } label: { HomeMapBadge(palette: palette) }
+          .accessibilityLabel(copy("navigation.map"))
+      }
       title
       Spacer(minLength: 8)
       extra

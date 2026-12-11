@@ -516,6 +516,31 @@ describe("makeDatePlan", () => {
     },
   );
 
+  it("lists only the kinds of date a city's saves can start", async () => {
+    const coffee: Save = {
+      title: "Best flat white",
+      places: ["Fábrica"],
+      pins: [{ name: "Fábrica", ...CHIADO, category: "Cafe" }],
+      tags: ["coffee"],
+    };
+    const dinner: Save = {
+      title: "Ramen night",
+      places: ["Ramen Shop"],
+      pins: [{ name: "Ramen Shop", ...near(2), category: "Restaurant" }],
+      tags: ["food"],
+    };
+    const coffeeOnly = await setup([coffee]);
+    expect(
+      await coffeeOnly.t.query(api.datePlanData.listDateKinds, {
+        city: "Lisbon",
+      }),
+    ).toEqual(["lowkey"]);
+    const both = await setup([coffee, dinner]);
+    expect(
+      await both.t.query(api.datePlanData.listDateKinds, { city: "Lisbon" }),
+    ).toEqual(["classic", "lowkey"]);
+  });
+
   it("lists a venue saved twice with slightly different pins once as a first spot", async () => {
     const coffee = (at: { lat: number; lng: number }): Save => ({
       title: "Best flat white",

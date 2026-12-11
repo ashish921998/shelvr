@@ -224,9 +224,9 @@
     <string name="notifications_planVotesChannel" formatted="false">Plan votes</string>
     <string name="notifications_remindersDisabledBody" formatted="false">Allow notifications for Shelvr in your device settings to get reminders about your saves.</string>
     <string name="feedback_open" formatted="false">Send feedback</string>
-    <string name="support_contact" formatted="false">Contact Support</string>
-    <string name="pro_restoring" formatted="false">Restoring Purchases…</string>
-    <string name="pro_restore" formatted="false">Restore Purchases</string>
+    <string name="support_contact" formatted="false">Contact support</string>
+    <string name="pro_restoring" formatted="false">Restoring purchases…</string>
+    <string name="pro_restore" formatted="false">Restore purchases</string>
     <string name="legal_terms" formatted="false">Terms of Service</string>
     <string name="legal_privacy" formatted="false">Privacy Policy</string>
     <string name="account_signingOut" formatted="false">Signing out…</string>

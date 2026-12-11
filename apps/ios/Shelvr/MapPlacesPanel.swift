@@ -62,7 +62,9 @@ struct MapPlacesPanel: View {
           .accessibilityHidden(true)
         VStack(alignment: .leading, spacing: 2) {
           Text(place.name).font(.subheadline.bold()).lineLimit(1)
-          Text(status(place)).font(.caption.weight(.semibold)).foregroundStyle(palette.muted).lineLimit(1)
+          if let detail = place.listDetail(visited: visited.contains(place.id), copy: copy) {
+            Text(detail).font(.caption.weight(.semibold)).foregroundStyle(palette.muted).lineLimit(1)
+          }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold)).foregroundStyle(palette.muted)
@@ -76,10 +78,14 @@ struct MapPlacesPanel: View {
     .foregroundStyle(palette.foreground)
     .accessibilityElement(children: .combine)
   }
+}
 
-  private func status(_ place: MapPlace) -> String {
-    guard place.isSaved else { return copy("tripPlanner.badgeSuggested") }
-    return copy(visited.contains(place.id) ? "passport.wentNoDate" : "passport.wantToGo")
+extension MapPlace {
+  func listDetail(visited: Bool, copy: Copy) -> String? {
+    let kind = [emoji, MapPinPalette.primaryKind(for: self).map { copy($0.labelKey) }].compactMap { $0 }
+    let status = !isSaved ? copy("tripPlanner.badgeSuggested") : visited ? copy("passport.wentNoDate") : nil
+    let parts = [kind.isEmpty ? nil : kind.joined(separator: " "), status].compactMap { $0 }
+    return parts.isEmpty ? nil : parts.joined(separator: " · ")
   }
 }
 

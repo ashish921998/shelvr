@@ -69,7 +69,7 @@ Use these notes in App Store Connect when submitting Shelvr for review.
 - Lapsed subscribers are on the free plan: their existing saves stay open, and saves made while they had Pro do not count toward the 10.
 - Present paywall from any gated action or Profile → View Pro plans.
 - The paywall fills the screen, and the back arrow on its first screen closes it and returns to the screen that opened it. A signed-in account without Pro uses the app on the free plan and does not see the plan screen ("Pick a plan to open Shelvr"); that screen appears only if the free plan is turned off on the server.
-- **Restore Purchases** is available in Profile → Settings and on the plan picker, the last paywall screen. Subscription management is available through Profile → Pro / View Pro plans.
+- **Restore purchases** is available in Profile → Settings and on the plan picker, the last paywall screen. Subscription management is available through Profile → Pro / View Pro plans.
 - Verify sandbox products show localized price, trial, renewal text, Terms, Privacy, and Restore on the plan picker.
 - Backend entitlement is Convex `subscriptions` updated by the RevenueCat webhook, so expect a brief delay after purchase. Pull to refresh or reopen Profile if needed.
 
@@ -90,7 +90,7 @@ Use these notes in App Store Connect when submitting Shelvr for review.
 ## Legal and support
 
 - Sign-in: tappable **Terms** and **Privacy Policy** (https://tryshelvr.app/terms, https://tryshelvr.app/privacy).
-- Profile → Settings: Contact Support, Restore Purchases, Terms, and Privacy.
+- Profile → Settings: Contact support, Restore purchases, Terms, and Privacy.
 - Paywall fallback (only on SDK/network failure): Terms and Privacy links plus retry.
 
 ## Permissions
@@ -182,5 +182,5 @@ To find the places in a saved reel or TikTok, Shelvr sends its caption and spoke
 
 Account and support controls:
 
-- The Profile button opens Profile, which has Sign out. Profile > Settings has Contact Support, Restore Purchases, Manage subscription, Terms of Service, Privacy Policy and Delete account.
+- The Profile button opens Profile, which has Sign out. Profile > Settings has Contact support, Restore purchases, Manage subscription, Terms of Service, Privacy Policy and Delete account.
 - Delete account permanently removes the user's saves, places (shared list additions too), subscription record and authentication identity. It does not cancel an App Store subscription, which Apple manages.
