@@ -67,7 +67,7 @@ const PAGES: Page[] = [
   },
 ];
 
-const AUTO_ADVANCE_MS = 3000;
+const AUTO_ADVANCE_MS = 5000;
 const LEADING_PREVIEWS = 2;
 const DECK = [
   ...PAGES.slice(-LEADING_PREVIEWS),
