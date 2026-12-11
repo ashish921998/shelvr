@@ -1410,6 +1410,25 @@ describe("day rhythm", () => {
     expect(plan.unplanned).toEqual([]);
   });
 
+  it("moves a pick from the same pass along a chain to plan a later stop", () => {
+    const at = (name: string, lng: number, category: string, save = false) =>
+      paris(name, 48.86, lng, category, save ? "save" : "suggested");
+    const plan = layoutTripPlan(
+      [
+        at("West bakery", 2.30125, "Bakery", true),
+        at("Middle museum", 2.33875, "Museum", true),
+        at("East restaurant", 2.4075, "Restaurant", true),
+        at("First restaurant", 2.3325, "Restaurant"),
+        at("Second restaurant", 2.33875, "Restaurant"),
+        at("Third restaurant", 2.3575, "Restaurant"),
+        at("Near museum", 2.3325, "Museum"),
+        at("Far west bakery", 2.27, "Bakery"),
+      ],
+      { days: 3, pace: "easy", interests: ["culture", "food"] },
+    );
+    expect(plan.unplanned).toEqual([]);
+  });
+
   it("keeps a bakery first and the bar last when drinks are chosen without food", () => {
     const orsay = paris("Musée d'Orsay", 48.86, 2.3266, "Museum", "save");
     const rodin = paris("Musée Rodin", 48.8553, 2.3158, "Museum", "save");

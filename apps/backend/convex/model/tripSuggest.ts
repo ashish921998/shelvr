@@ -1177,7 +1177,7 @@ function eligibleDays(days: DayPlan[], stop: PlannedStop): number[] {
 }
 
 type Movable = {
-  stops: ReadonlySet<PlannedStop>;
+  stops: Set<PlannedStop>;
   fits: (stop: PlannedStop, d: number) => boolean;
 };
 
@@ -1246,18 +1246,12 @@ function shiftPlaced(
   return false;
 }
 
-function fillDays(
-  days: DayPlan[],
-  suggestions: PlannedStop[],
-  capacity: (d: number) => number = (d) => days[d].room - days[d].stops.length,
-  movable?: Movable,
-): PlannedStop[] {
+function fillDays(days: DayPlan[], suggestions: PlannedStop[]): PlannedStop[] {
   const eligible = suggestions.map((stop) => eligibleDays(days, stop));
   const taken: number[][] = days.map(() => []);
-  const room = (d: number) => capacity(d) - taken[d].length;
-  const spare = (d: number) =>
+  const room = (d: number) =>
     days[d].room - days[d].stops.length - taken[d].length;
-  const place = (s: number, seen: Set<number>, top = false): boolean => {
+  const place = (s: number, seen: Set<number>): boolean => {
     const open = eligible[s].find((d) => room(d) > 0);
     if (open !== undefined) {
       taken[open].push(s);
@@ -1272,22 +1266,37 @@ function fillDays(
         return true;
       }
     }
-    const freed = eligible[s].find(
-      (d) =>
-        top &&
-        movable !== undefined &&
-        shiftPlaced(days, d, movable, spare, room),
-    );
-    if (freed === undefined) return false;
-    taken[freed].push(s);
-    return true;
+    return false;
   };
-  const left = suggestions.filter((_, s) => !place(s, new Set(), true));
+  const left = suggestions.filter((_, s) => !place(s, new Set()));
   taken.forEach((picked, d) =>
     days[d].stops.push(
       ...[...picked].sort((a, b) => a - b).map((s) => suggestions[s]),
     ),
   );
+  return left;
+}
+
+function placeEach(
+  days: DayPlan[],
+  stops: PlannedStop[],
+  room: (d: number) => number,
+  movable: Movable,
+): PlannedStop[] {
+  const spare = (d: number) => days[d].room - days[d].stops.length;
+  const left: PlannedStop[] = [];
+  for (const stop of stops) {
+    const eligible = eligibleDays(days, stop);
+    const day =
+      eligible.find((d) => room(d) > 0) ??
+      eligible.find((d) => shiftPlaced(days, d, movable, spare, room));
+    if (day === undefined) {
+      left.push(stop);
+      continue;
+    }
+    days[day].stops.push(stop);
+    movable.stops.add(stop);
+  }
   return left;
 }
 
@@ -1298,6 +1307,7 @@ function fillByRhythm(
 ): PlannedStop[] {
   let left = suggestions;
   const placed = new Set<PlannedStop>();
+  const free = (d: number) => days[d].room - days[d].stops.length;
   const under = (kind: StopKind, d: number) =>
     (rhythm.quota.get(kind) ?? 0) -
     days[d].stops.filter((stop) => kindOf(stop) === kind).length;
@@ -1307,24 +1317,21 @@ function fillByRhythm(
   };
   for (const kind of KIND_ORDER) {
     if ((rhythm.quota.get(kind) ?? 0) === 0) continue;
-    const free = (d: number) => days[d].room - days[d].stops.length;
-    const ofKind = left.filter((stop) => kindOf(stop) === kind);
     const missed = new Set(
-      fillDays(
+      placeEach(
         days,
-        ofKind,
+        left.filter((stop) => kindOf(stop) === kind),
         (d) => (days[d].away ? free(d) : Math.min(free(d), under(kind, d))),
         movable,
       ),
     );
-    for (const stop of ofKind) if (!missed.has(stop)) placed.add(stop);
     left = left.filter((stop) => kindOf(stop) !== kind || missed.has(stop));
   }
   const activity = (stop: PlannedStop) => kindOf(stop) === "activity";
-  return fillDays(
+  return placeEach(
     days,
     [...left.filter(activity), ...left.filter((stop) => !activity(stop))],
-    undefined,
+    free,
     { stops: placed, fits: () => true },
   );
 }
