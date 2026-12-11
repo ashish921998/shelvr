@@ -31,7 +31,7 @@ async function fixture(fields: { email: string; deleting?: boolean }) {
   const grant = (email: string, days = 30) =>
     t.action(internal.creatorAccess.grantCreatorPro, { email, days });
   const drain = () => t.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
-  return { userId, row, grant, drain };
+  return { t, userId, row, grant, drain };
 }
 
 function promoGrant(expiresAt = Date.now() + 30 * 86_400_000) {
@@ -73,6 +73,24 @@ describe("grantCreatorPro", () => {
     const result = await f.grant("creator@example.com", 30);
 
     expect(result.expiresAt).toBe(kept);
+  });
+
+  it("reports no expiry for an account that already has lifetime access", async () => {
+    const f = await fixture({ email: "creator@example.com" });
+    await f.t.run(async (ctx) => {
+      await ctx.db.insert("subscriptions", {
+        userId: f.userId,
+        status: "lifetime",
+        expiresAt: 0,
+        updatedAt: Date.now(),
+      });
+    });
+    stubRevenueCatFetch(promoGrant());
+
+    const result = await f.grant("creator@example.com");
+
+    expect(result.expiresAt).toBeNull();
+    expect(await f.row()).toMatchObject({ status: "lifetime" });
   });
 
   it("reads the customer back with the secret key when it is the only key", async () => {

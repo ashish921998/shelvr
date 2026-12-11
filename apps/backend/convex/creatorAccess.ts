@@ -81,7 +81,10 @@ export const grantedExpiry = internalQuery({
       .withIndex("by_user", (q) => q.eq("userId", userId))
       .unique();
     if (row === null) return { found: false };
-    return { found: true, expiresAt: row.expiresAt ?? null };
+    return {
+      found: true,
+      expiresAt: row.status === "lifetime" ? null : row.expiresAt,
+    };
   },
 });
 
