@@ -188,6 +188,7 @@
   "pro.restoreFailed": "Käufe konnten nicht wiederhergestellt werden",
   "account.signOutFailed": "Abmelden fehlgeschlagen",
   "errors.connection": "Prüfe deine Verbindung und versuche es erneut.",
+  "errors.offlineBanner": "Du bist offline. Du siehst deinen letzten Stand.",
   "account.deleteTitle": "Konto löschen?",
   "account.deleteIntro": "Dein Shelvr-Konto und alle gespeicherten Inhalte werden dauerhaft gelöscht:",
   "account.deleteItems": "• Links, Notizen und Bilder",

@@ -54,7 +54,7 @@ struct CityVotesView<Leading: View>: View {
           } label: {
             CityActionLabel(title: copy("plan.ask"), symbol: "person.2.fill", palette: palette)
           }
-          .disabled(access.loading || !loaded || pins.isEmpty)
+          .disabled(access.checkingPro || !loaded || pins.isEmpty)
         }
       }
       TimelineView(.periodic(from: .now, by: 60)) { context in

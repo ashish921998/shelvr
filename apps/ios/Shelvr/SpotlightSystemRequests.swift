@@ -83,7 +83,7 @@ import ShelvrKit
   private func access(account: String, session: UUID, deadline: ContinuousClock.Instant) async throws -> SpotlightPublication.Owner? {
     do {
       let plan = try await SpotlightReindexRead.value(before: deadline) {
-        for try await plan in self.backend.query("subscriptions:getEntitlement", as: ServerPlan.self) { return plan }
+        for try await plan in self.backend.query("subscriptions:getEntitlement", as: ServerPlan.self, live: true) { return plan }
         throw URLError(.cannotParseResponse)
       }
       try Task.checkCancellation()

@@ -187,6 +187,7 @@
   "pro.restoreFailed": "구매를 복원하지 못했어요",
   "account.signOutFailed": "로그아웃하지 못했어요",
   "errors.connection": "연결을 확인하고 다시 시도해 주세요.",
+  "errors.offlineBanner": "오프라인 상태예요. 마지막으로 동기화된 내용을 보여 드려요.",
   "account.deleteTitle": "계정을 삭제할까요?",
   "account.deleteIntro": "Shelvr 계정과 저장한 모든 항목이 영구 삭제돼요:",
   "account.deleteItems": "• 링크, 메모, 이미지",

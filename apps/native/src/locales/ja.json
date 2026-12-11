@@ -187,6 +187,7 @@
   "pro.restoreFailed": "購入を復元できませんでした",
   "account.signOutFailed": "サインアウトできませんでした",
   "errors.connection": "接続を確認して再試行してください。",
+  "errors.offlineBanner": "オフラインです。前回同期した内容を表示しています。",
   "account.deleteTitle": "アカウントを削除しますか？",
   "account.deleteIntro": "Shelvrのアカウントと以下の保存データが完全に削除されます：",
   "account.deleteItems": "• リンク、メモ、画像",

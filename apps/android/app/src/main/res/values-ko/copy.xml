@@ -190,6 +190,7 @@
     <string name="pro_restoreFailed" formatted="false">구매를 복원하지 못했어요</string>
     <string name="account_signOutFailed" formatted="false">로그아웃하지 못했어요</string>
     <string name="errors_connection" formatted="false">연결을 확인하고 다시 시도해 주세요.</string>
+    <string name="errors_offlineBanner" formatted="false">오프라인 상태예요. 마지막으로 동기화된 내용을 보여 드려요.</string>
     <string name="account_deleteTitle" formatted="false">계정을 삭제할까요?</string>
     <string name="account_deleteIntro" formatted="false">Shelvr 계정과 저장한 모든 항목이 영구 삭제돼요:</string>
     <string name="account_deleteItems" formatted="false">• 링크, 메모, 이미지</string>

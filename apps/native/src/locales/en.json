@@ -188,6 +188,7 @@
   "pro.restoreFailed": "Couldn’t restore purchases",
   "account.signOutFailed": "Couldn’t sign out",
   "errors.connection": "Check your connection and try again.",
+  "errors.offlineBanner": "You're offline. Showing what you last synced.",
   "account.deleteTitle": "Delete account?",
   "account.deleteIntro": "This permanently deletes your Shelvr account and all of your saves:",
   "account.deleteItems": "• Links, notes, and images",
