@@ -378,6 +378,29 @@ describe("choosing a save reminder", () => {
     expect(await reminders()).toMatchObject([{ kind: "read" }]);
   });
 
+  it("still counts a shelf whose send is already under way", async () => {
+    const { t, userId, prepare, reminders } = await setup({
+      saves: [[2, article]],
+      preferences: {
+        weeklyShelfEnabled: false,
+        nextDigestAt: NOW + 7 * DAY,
+      },
+    });
+    await t.run((ctx) =>
+      ctx.db.insert("weeklyDigests", {
+        userId,
+        weekStart: NOW,
+        itemIds: [],
+        createdAt: NOW - 60 * 1000,
+        deliveryStatus: "pending",
+        deliveryAttempts: 1,
+        deliveryNextAttemptAt: NOW + 60 * 1000,
+      }),
+    );
+    await prepare();
+    expect(await reminders()).toEqual([]);
+  });
+
   it("slows down after three ignored reminders and recovers on an open", async () => {
     const { t, ids, prepare, due, reminders, open, userId } = await setup({
       saves: [

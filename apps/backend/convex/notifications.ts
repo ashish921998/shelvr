@@ -878,7 +878,8 @@ export const prepareSaveReminder = internalMutation({
           digest.deliveryStatus !== "failed" &&
           (shelfReachable ||
             digest.deliveryStatus !== "pending" ||
-            digest.deliverySentAt !== undefined),
+            digest.deliverySentAt !== undefined ||
+            (digest.deliveryAttempts ?? 0) > 0),
       )
       .map((digest) => digest.createdAt);
     const tripEvesSent = (
