@@ -62,10 +62,13 @@ async function planJoins(
         .take(PLAN_JOIN_SCAN),
     ),
   );
-  return (await newestSavesFirst(ctx, [...saved, ...legacy])).slice(
-    0,
-    MAX_PLAN_ITEMS,
-  );
+  return (
+    await newestSavesFirst(
+      ctx,
+      [...saved, ...legacy],
+      PLAN_SAVE_BYTES + 2 * SPACE_READ_RESERVE,
+    )
+  ).slice(0, MAX_PLAN_ITEMS);
 }
 
 export async function loadReadySaves(

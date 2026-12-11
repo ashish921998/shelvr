@@ -1,5 +1,5 @@
 // @vitest-environment edge-runtime
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { api, internal } from "./_generated/api";
 import { insertSave, newConvexTest } from "./test.setup";
@@ -227,7 +227,7 @@ describe("a space whose saves fill most of one read", () => {
         city: "Lisbon",
       });
       const places = Array.from(
-        { length: 300 },
+        { length: 400 },
         (_, i) => `A long place name number ${i} on a long street`,
       );
       const file = async (
@@ -270,9 +270,15 @@ describe("a space whose saves fill most of one read", () => {
         placePins: [{ name: `Lisbon spot ${i}`, lat: 38.7, lng: -9.1 }],
       }));
 
+      const log = vi.spyOn(console, "log").mockImplementation(() => {});
       const plan = await t.mutation(internal.spaces.claimPlanInternal, {
         spaceId,
       });
+      const events = log.mock.calls.map(([line]) => String(line));
+      log.mockRestore();
+      expect(
+        events.some((line) => line.includes("space_save_order_skipped")),
+      ).toBe(true);
       expect(plan.sources.length).toBeGreaterThan(0);
       expect(plan.sources[0].title).toBe("Lisbon 59");
     },
