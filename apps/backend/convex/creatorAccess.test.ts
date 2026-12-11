@@ -34,10 +34,10 @@ async function fixture(fields: { email: string; deleting?: boolean }) {
   return { userId, row, grant, drain };
 }
 
-function promoGrant() {
+function promoGrant(expiresAt = Date.now() + 30 * 86_400_000) {
   return revenuecatSnapshot({
     productId: "rc_promo_Shelvr_Pro_custom",
-    expiresAt: Date.now() + 30 * 86_400_000,
+    expiresAt,
   });
 }
 
@@ -60,9 +60,53 @@ describe("grantCreatorPro", () => {
       "Bearer sk_test",
     );
     expect(JSON.parse(init.body as string)).toEqual({
-      end_time_ms: result.expiresAt,
+      end_time_ms: Date.now() + 30 * 86_400_000,
     });
     expect(await f.row()).toMatchObject({ userId: f.userId, status: "pro" });
+  });
+
+  it("returns the expiry RevenueCat kept, not the one asked for", async () => {
+    const f = await fixture({ email: "creator@example.com" });
+    const kept = Date.now() + 7 * 86_400_000;
+    stubRevenueCatFetch(promoGrant(kept));
+
+    const result = await f.grant("creator@example.com", 30);
+
+    expect(result.expiresAt).toBe(kept);
+  });
+
+  it("reads the customer back with the secret key when it is the only key", async () => {
+    vi.stubEnv("REVENUECAT_API_KEY", "");
+    const f = await fixture({ email: "creator@example.com" });
+    const fetchMock = stubRevenueCatFetch(promoGrant());
+
+    await f.grant("creator@example.com");
+
+    for (const [, init] of fetchMock.mock.calls) {
+      expect(
+        new Headers((init as RequestInit).headers).get("Authorization"),
+      ).toBe("Bearer sk_test");
+    }
+    expect(await f.row()).toMatchObject({ status: "pro" });
+  });
+
+  it("refuses when too many accounts share the email to check them all", async () => {
+    const t = newConvexTest();
+    await t.run(async (ctx) => {
+      for (let i = 0; i < 9; i++) {
+        await ctx.db.insert("users", {
+          email: "shared@example.com",
+          deleting: true,
+        });
+      }
+      await ctx.db.insert("users", { email: "shared@example.com" });
+    });
+
+    expect(
+      await t.query(internal.creatorAccess.liveUserByEmail, {
+        email: "shared@example.com",
+      }),
+    ).toEqual({ status: "ambiguous" });
   });
 
   it("uses the shared key when it is already a secret key", async () => {

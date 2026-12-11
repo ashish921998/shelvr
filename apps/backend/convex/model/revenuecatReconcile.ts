@@ -7,13 +7,15 @@ export async function reconcileRevenueCatCustomers(
   ctx: ActionCtx,
   userIds: string[],
   eventTimestampMs: number,
-  { grantOnly = false }: { grantOnly?: boolean } = {},
+  {
+    grantOnly = false,
+    apiKey = env.REVENUECAT_API_KEY,
+  }: { grantOnly?: boolean; apiKey?: string } = {},
 ): Promise<void> {
   const owners = await ctx.runQuery(internal.subscriptions.liveOwners, {
     userIds: [...new Set(userIds)],
   });
   if (owners.length === 0) return;
-  const apiKey = env.REVENUECAT_API_KEY;
   if (!apiKey) throw new Error("RevenueCat API key not configured");
   const entitlement = env.REVENUECAT_ENTITLEMENT_ID || "Shelvr Pro";
   const snapshots = [];

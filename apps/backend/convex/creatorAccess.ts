@@ -15,15 +15,17 @@ import { reconcileRevenueCatCustomers } from "./model/revenuecatReconcile";
 const DAY_MS = 86_400_000;
 const MAX_DAYS = 3650;
 const REVENUECAT_TIMEOUT_MS = 10_000;
+const EMAIL_PAGE = 10;
 
 async function liveUsersWithEmail(
   ctx: QueryCtx,
   email: string,
-): Promise<Id<"users">[]> {
+): Promise<Id<"users">[] | "too_many"> {
   const rows = await ctx.db
     .query("users")
     .withIndex("email", (q) => q.eq("email", email))
-    .take(10);
+    .take(EMAIL_PAGE);
+  if (rows.length === EMAIL_PAGE) return "too_many";
   const ids: Id<"users">[] = [];
   for (const row of rows) {
     const owner = await liveOwner(ctx, row._id);
@@ -47,14 +49,39 @@ export const liveUserByEmail = internalQuery({
   handler: async (ctx, { email }): Promise<EmailMatch> => {
     const typed = email.trim();
     const lower = typed.toLowerCase();
-    const ids = new Set(await liveUsersWithEmail(ctx, typed));
-    if (lower !== typed) {
-      for (const id of await liveUsersWithEmail(ctx, lower)) ids.add(id);
+    const forms = lower === typed ? [typed] : [typed, lower];
+    const ids = new Set<Id<"users">>();
+    for (const form of forms) {
+      const found = await liveUsersWithEmail(ctx, form);
+      if (found === "too_many") return { status: "ambiguous" };
+      for (const id of found) ids.add(id);
     }
     const [userId, ...others] = [...ids];
     if (userId === undefined) return { status: "missing" };
     if (others.length > 0) return { status: "ambiguous" };
     return { status: "found", userId };
+  },
+});
+
+export const grantedExpiry = internalQuery({
+  args: { userId: v.id("users") },
+  returns: v.union(
+    v.object({ found: v.literal(false) }),
+    v.object({
+      found: v.literal(true),
+      expiresAt: v.union(v.number(), v.null()),
+    }),
+  ),
+  handler: async (
+    ctx,
+    { userId },
+  ): Promise<{ found: false } | { found: true; expiresAt: number | null }> => {
+    const row = await ctx.db
+      .query("subscriptions")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .unique();
+    if (row === null) return { found: false };
+    return { found: true, expiresAt: row.expiresAt ?? null };
   },
 });
 
@@ -136,34 +163,42 @@ async function grant(
   userId: Id<"users">,
   days: number,
   key: string,
-): Promise<number> {
+): Promise<number | null> {
   const subscriber = `subscribers/${encodeURIComponent(userId)}`;
   const entitlement = encodeURIComponent(
     env.REVENUECAT_ENTITLEMENT_ID || "Shelvr Pro",
   );
-  const expiresAt = Date.now() + days * DAY_MS;
+  const requested = Date.now() + days * DAY_MS;
   await revenueCat(subscriber, key, { method: "GET" });
   await revenueCat(
     `${subscriber}/entitlements/${entitlement}/promotional`,
     key,
     {
       method: "POST",
-      body: { end_time_ms: expiresAt },
+      body: { end_time_ms: requested },
     },
   );
   await reconcileRevenueCatCustomers(ctx, [userId], Date.now(), {
     grantOnly: true,
+    apiKey: key,
   });
-  return expiresAt;
+  const accepted: { found: false } | { found: true; expiresAt: number | null } =
+    await ctx.runQuery(internal.creatorAccess.grantedExpiry, {
+      userId,
+    });
+  return accepted.found ? accepted.expiresAt : requested;
 }
 
 export const grantCreatorPro = internalAction({
   args: { email: v.string(), days: v.number() },
-  returns: v.object({ userId: v.id("users"), expiresAt: v.number() }),
+  returns: v.object({
+    userId: v.id("users"),
+    expiresAt: v.union(v.number(), v.null()),
+  }),
   handler: async (
     ctx,
     { email, days },
-  ): Promise<{ userId: Id<"users">; expiresAt: number }> => {
+  ): Promise<{ userId: Id<"users">; expiresAt: number | null }> => {
     if (!Number.isInteger(days) || days < 1 || days > MAX_DAYS) {
       throw new Error(`days must be a whole number from 1 to ${MAX_DAYS}`);
     }
