@@ -618,6 +618,18 @@ async function exchange(
       );
     }
   }
+  const registered = new Set(registrations.map(({ token }) => token));
+  recipients = recipients.map(
+    (recipient): Recipient =>
+      recipient.state === "pending" && !registered.has(recipient.token)
+        ? {
+            token: recipient.token,
+            locale: recipient.locale,
+            state: "failed",
+            error: "device_unavailable",
+          }
+        : recipient,
+  );
   const direct = await sendDirectPushes(
     ctx,
     recipients,
