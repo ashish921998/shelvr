@@ -47,6 +47,7 @@ import {
   type TripPlace,
 } from "./model/tripPlan";
 import {
+  alreadyTaken,
   balanceSuggestions,
   chainNames,
   keepSuggestion,
@@ -350,9 +351,8 @@ async function suggestDayTripStops(
   );
   const been = new Set(claim.been.map(placeKey));
   const visited = visitAtPin(claim.visitMarks);
-  const kept: { name: string; lat: number; lng: number; appleId?: string }[] = [
-    ...taken,
-  ];
+  const kept: { name: string; lat: number; lng: number; appleId?: string }[][] =
+    dayTrips.map(() => [...taken]);
   const seen: ApplePoi[] = [];
   const lists = dayTrips.map(() => new Map<TripInterest, Suggestion[]>());
   planned.forEach((search, i) => {
@@ -365,7 +365,7 @@ async function suggestDayTripStops(
         !keepSuggestion(suggestion, {
           centre: search.at,
           been,
-          taken: kept,
+          taken: kept[search.dayTrip],
           removed: claim.removed,
         })
       )
@@ -375,20 +375,29 @@ async function suggestDayTripStops(
         ...(list.get(search.interest) ?? []),
         suggestion,
       ]);
-      kept.push(suggestion);
+      kept[search.dayTrip].push(suggestion);
     }
   });
   const chains = chainNames(seen);
   const room = dayTripRoom(pace);
+  const chosen: Suggestion[] = [];
   return {
-    stops: dayTrips.flatMap((dayTrip, i) =>
-      balanceSuggestions(
-        lists[i],
+    stops: dayTrips.flatMap((dayTrip, i) => {
+      const free = new Map(
+        [...lists[i]].map(([interest, list]) => [
+          interest,
+          list.filter((place) => !alreadyTaken(chosen, place)),
+        ]),
+      );
+      const picks = balanceSuggestions(
+        free,
         dayTripInterests(interests),
         room - dayTrip.stops.length,
         chains,
-      ).map(suggestedStop),
-    ),
+      );
+      chosen.push(...picks);
+      return picks.map(suggestedStop);
+    }),
     searches: planned.length,
   };
 }
