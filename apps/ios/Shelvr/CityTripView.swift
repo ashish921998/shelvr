@@ -211,6 +211,7 @@ struct CityTripView: View {
         .socialOperation(shareGate, failure: copy("errors.tryAgain"), close: copy("common.close"))
         .navigationTitle(trip.name ?? copy("tripPlanner.tripTitle", ["city": trip.city]))
       } else if loaded { ContentUnavailableView(copy("tripPlanner.goneTitle"), systemImage: "suitcase") }
+      else if backend.isOffline { Text(copy("errors.connection")) }
       else { ProgressView() }
     }
     .onDisappear { undo = nil }
