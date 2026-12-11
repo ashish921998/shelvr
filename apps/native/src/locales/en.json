@@ -250,6 +250,8 @@
   "account.signingIn": "Signing in",
   "account.signInTitle": "Sign in to keep your saves safe on every device",
   "account.signInNotFinished": "Sign-in didn't finish. Try again.",
+  "account.appleUnavailable": "Sign in with Apple isn't available on this iPhone right now. Check that you're signed in to your Apple Account in Settings, or continue with Google.",
+  "account.appleFailed": "Apple couldn't finish signing you in. Try again, or continue with Google.",
   "account.apple": "Continue with Apple",
   "account.google": "Continue with Google",
   "account.anonymous": "Continue without account",

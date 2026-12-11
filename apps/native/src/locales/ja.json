@@ -249,6 +249,8 @@
   "account.signingIn": "サインイン中",
   "account.signInTitle": "サインインすると、保存したものをどのデバイスでも安全に保てます",
   "account.signInNotFinished": "サインインが完了しませんでした。もう一度お試しください。",
+  "account.appleUnavailable": "現在、このiPhoneでは「Appleでサインイン」を利用できません。設定でAppleアカウントにサインインしているか確認するか、Googleで続けてください。",
+  "account.appleFailed": "Appleでのサインインを完了できませんでした。もう一度お試しいただくか、Googleで続けてください。",
   "account.apple": "Appleで続ける",
   "account.google": "Googleで続ける",
   "account.anonymous": "アカウントなしで続ける",

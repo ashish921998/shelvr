@@ -251,6 +251,8 @@
   "account.signingIn": "Iniciando sesión",
   "account.signInTitle": "Inicia sesión para tener tus guardados a salvo en todos tus dispositivos",
   "account.signInNotFinished": "El inicio de sesión no ha terminado. Reintenta.",
+  "account.appleUnavailable": "Iniciar sesión con Apple no está disponible ahora en este iPhone. Comprueba en Ajustes que has iniciado sesión con tu cuenta de Apple, o continúa con Google.",
+  "account.appleFailed": "Apple no ha podido completar el inicio de sesión. Reintenta o continúa con Google.",
   "account.apple": "Continuar con Apple",
   "account.google": "Continuar con Google",
   "account.anonymous": "Continuar sin cuenta",

@@ -248,6 +248,8 @@ type MessageParams = {
   "account.signingIn": undefined;
   "account.signInTitle": undefined;
   "account.signInNotFinished": undefined;
+  "account.appleUnavailable": undefined;
+  "account.appleFailed": undefined;
   "account.apple": undefined;
   "account.google": undefined;
   "account.anonymous": undefined;

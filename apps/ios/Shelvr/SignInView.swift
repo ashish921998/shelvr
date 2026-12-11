@@ -19,7 +19,9 @@ struct SignInView: View {
   @State private var began = Date()
   @State private var provider = ""
   @State private var method = "native"
-  @State private var failed = false
+  @State private var problem: SignInProblem?
+  @State private var retryPolicy = SignInRetryPolicy()
+  @State private var retryAfter: Date?
 
   var body: some View {
     GeometryReader { proxy in
@@ -55,29 +57,18 @@ struct SignInView: View {
   private func providerButtons(_ palette: HomeChromePalette) -> some View {
     VStack(spacing: 16) {
       SignInWithAppleButton(.continue) { request in
-        begin("apple"); stage = "browser"; browserBegan = .now
-        nonce = AppleNonce()
-        request.requestedScopes = [.fullName, .email]
-        request.nonce = nonce.hashed
+        AppleAuthorization.configure(request, nonce: beginApple())
       } onCompletion: { result in
-        switch result {
-        case let .success(authorization):
-          guard let credential = appleCredential(authorization) else {
-            failed = true; outcome("auth_failed", ["stage": "request"])
-            return
-          }
-          stage = "exchange"
-          signIn { try await backend.signIn(credential, welcome: welcome) }
-        case let .failure(error):
-          failed = (error as? ASAuthorizationError)?.code != .canceled
-          if failed { outcome("auth_failed", ["stage": "browser"]) } else { cancelled() }
-        }
+        finishApple(AppleAuthorizationOutcome(result, nonce: nonce))
       }
       .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
       .id(colorScheme)
       .frame(height: 52).clipShape(Capsule())
+      .disabled(retryAfter != nil)
+      .opacity(retryAfter != nil ? 0.5 : 1)
+      if let problem, !busy { problemCard(problem, palette) }
       Button {
-        signIn { try await googleSignIn() }
+        signIn(provider: "google") { try await googleSignIn() }
       } label: {
         Text(copy("account.google")).font(.headline.bold())
           .frame(maxWidth: .infinity, minHeight: 52)
@@ -85,22 +76,41 @@ struct SignInView: View {
       }
       .buttonStyle(.plain)
       #if DEBUG
-        Button {
-          begin("anonymous")
-          signIn { try await backend.signIn(.anonymous, welcome: welcome) }
-        } label: {
+        Button(action: anonymousSignIn) {
           Text(copy("account.anonymous")).font(.subheadline)
             .foregroundStyle(palette.muted).frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
         }.buttonStyle(.plain)
       #endif
-      if busy {
-        ProgressView()
-      } else if failed {
-        Text(copy("account.signInNotFinished"))
-          .font(.footnote)
-          .foregroundStyle(.red)
-      }
+      if busy { ProgressView() }
     }
+    .task(id: retryAfter) {
+      guard let retryAfter else { return }
+      try? await Task.sleep(for: .seconds(max(0, retryAfter.timeIntervalSinceNow)))
+      guard !Task.isCancelled, self.retryAfter == retryAfter else { return }
+      self.retryAfter = nil
+    }
+  }
+
+  private func problemCard(_ problem: SignInProblem, _ palette: HomeChromePalette) -> some View {
+    VStack(spacing: 12) {
+      Label(copy(problem.messageKey), systemImage: "exclamationmark.circle")
+        .font(.subheadline)
+        .multilineTextAlignment(.leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
+      Button(action: retry) {
+        Text(copy("common.tryAgain")).font(.headline)
+          .frame(maxWidth: .infinity, minHeight: 44)
+          .background(palette.foreground.opacity(0.08), in: Capsule())
+      }
+      .buttonStyle(.plain)
+      .disabled(retryAfter != nil)
+      .opacity(retryAfter != nil ? 0.5 : 1)
+    }
+    .padding(16)
+    .background(palette.surface, in: .rect(cornerRadius: 20))
+    .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(palette.border) }
+    .accessibilityElement(children: .contain)
+    .accessibilityIdentifier("sign-in-problem")
   }
 
   private var consent: AttributedString {
@@ -141,9 +151,53 @@ struct SignInView: View {
     outcome("auth_cancelled", ["result": "cancel", "browser_ms": max(0, Int(Date.now.timeIntervalSince(browserBegan ?? began) * 1000))])
   }
 
-  private func signIn(_ work: @escaping @MainActor () async throws -> Void) {
+  private func beginApple() -> AppleNonce {
+    begin("apple"); stage = "browser"; browserBegan = .now
+    nonce = AppleNonce()
+    return nonce
+  }
+
+  private func retry() {
+    switch problem?.provider {
+    case "apple": AppleAuthorization.start(nonce: beginApple()) { finishApple($0) }
+    case "google": signIn(provider: "google") { try await googleSignIn() }
+    default: anonymousSignIn()
+    }
+  }
+
+  private func anonymousSignIn() {
+    begin("anonymous")
+    signIn(provider: "anonymous") { try await backend.signIn(.anonymous, welcome: welcome) }
+  }
+
+  private func finishApple(_ result: AppleAuthorizationOutcome) {
+    switch result {
+    case let .authorized(credential):
+      retryPolicy.reset()
+      guard let credential else {
+        problem = SignInProblem(messageKey: "account.signInNotFinished", provider: "apple")
+        outcome("auth_failed", ["stage": "request"])
+        return
+      }
+      stage = "exchange"
+      signIn(provider: "apple") { try await backend.signIn(credential, welcome: welcome) }
+    case let .failed(domain, code):
+      let elapsed = Date.now.timeIntervalSince(browserBegan ?? began)
+      guard let failure = AppleSignInFailure(domain: domain, code: code, elapsed: elapsed) else {
+        cancelled()
+        return
+      }
+      let wait = retryPolicy.recordFailure(immediate: failure.immediate)
+      retryAfter = wait == .zero ? nil : Date.now.addingTimeInterval(TimeInterval(wait.components.seconds))
+      problem = SignInProblem(messageKey: failure.messageKey, provider: "apple")
+      outcome("auth_failed", failure.analytics.merging(
+        ["stage": "browser", "quick_failures": retryPolicy.quickFailures]) { $1 })
+    }
+  }
+
+  private func signIn(provider: String, _ work: @escaping @MainActor () async throws -> Void) {
     busy = true
-    failed = false
+    problem = nil
     Task {
       defer { busy = false }
       do {
@@ -151,18 +205,10 @@ struct SignInView: View {
         if backend.status == .signedIn { outcome("auth_succeeded") }
         else if !attemptID.isEmpty { outcome("auth_failed", ["stage": stage]) }
       } catch {
-        outcome("auth_failed", ["stage": stage]); failed = true
+        outcome("auth_failed", ["stage": stage, "error_category": SignInFailureCategory.of(error)])
+        problem = SignInProblem(messageKey: "account.signInNotFinished", provider: provider)
       }
     }
-  }
-
-  private func appleCredential(_ authorization: ASAuthorization) -> SignInCredential? {
-    guard let apple = authorization.credential as? ASAuthorizationAppleIDCredential else {
-      return nil
-    }
-    return .apple(
-      identityToken: apple.identityToken, nonce: nonce.raw, fullName: apple.fullName,
-      authorizationCode: apple.authorizationCode)
   }
 
   private func googleSignIn() async throws {
@@ -198,6 +244,11 @@ struct SignInView: View {
     }
     return try .oauthCode(provider: "google", callback: callback, start: start)
   }
+}
+
+private struct SignInProblem: Equatable {
+  let messageKey: String
+  let provider: String
 }
 
 extension ButtonStyle where Self == SignInButtonStyle {

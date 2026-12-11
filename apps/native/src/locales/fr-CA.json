@@ -251,6 +251,8 @@
   "account.signingIn": "Connexion",
   "account.signInTitle": "Connectez-vous pour garder vos enregistrements en sécurité sur tous vos appareils",
   "account.signInNotFinished": "La connexion n'a pas abouti. Réessayez.",
+  "account.appleUnavailable": "Se connecter avec Apple n'est pas disponible sur cet iPhone pour le moment. Vérifiez dans Réglages que vous êtes connecté à votre compte Apple, ou continuez avec Google.",
+  "account.appleFailed": "Apple n'a pas pu terminer la connexion. Réessayez ou continuez avec Google.",
   "account.apple": "Continuer avec Apple",
   "account.google": "Continuer avec Google",
   "account.anonymous": "Continuer sans compte",
