@@ -13,14 +13,17 @@ struct RootView: View {
   @State private var pendingLink: AppLink?
 
   var body: some View {
-    Group {
-      switch backend.status {
-      case .starting: StartingView()
-      case .signedOut, .signedIn: InviteEntryView(entry: invites, pendingLink: $pendingLink)
-      case .offline: OfflineView()
+    VStack(spacing: 0) {
+      OfflineBanner()
+      Group {
+        switch backend.status {
+        case .starting: StartingView()
+        case .signedOut, .signedIn: InviteEntryView(entry: invites, pendingLink: $pendingLink)
+        case .offline: OfflineView()
+        }
       }
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
-    .safeAreaInset(edge: .top, spacing: 0) { OfflineBanner() }
     .environment(invites)
     .environment(namePrompts)
     .frame(maxWidth: .infinity, maxHeight: .infinity)

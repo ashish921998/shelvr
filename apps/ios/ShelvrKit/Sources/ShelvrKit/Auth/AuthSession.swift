@@ -56,7 +56,7 @@ actor AuthSession {
     vault: any TokenVault,
     signOutMarker: SignOutMarker? = nil,
     now: @escaping @Sendable () -> Date = Date.init,
-    launchRefreshWait: Duration = .seconds(4)
+    launchRefreshWait: Duration = .seconds(2)
   ) {
     self.transport = transport
     self.vault = vault

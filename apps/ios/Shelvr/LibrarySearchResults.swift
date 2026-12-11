@@ -6,6 +6,7 @@ struct LibrarySearchResults: View {
   let state: LibrarySearchState
   var city: String?
   let retry: () -> Void
+  @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
   var body: some View {
     Group {
@@ -21,7 +22,8 @@ struct LibrarySearchResults: View {
         }
         if items.count >= 50 { Text(copy("search.resultLimit")).font(.caption) }
         ForEach(shown) { LibrarySavePill(save: $0) }
-      case .loading: ProgressView(copy("common.loading"))
+      case .loading:
+        if backend.isOffline { Text(copy("errors.connection")) } else { ProgressView(copy("common.loading")) }
       }
     }
   }

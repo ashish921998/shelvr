@@ -83,7 +83,7 @@ struct OfflineBanner: View {
           .padding(.horizontal, 16)
           .padding(.vertical, 6)
           .frame(maxWidth: .infinity)
-          .background(palette.surface)
+          .background(palette.surface.ignoresSafeArea(edges: .top))
           .overlay(alignment: .bottom) { Rectangle().fill(palette.border).frame(height: 1) }
           .accessibilityElement(children: .combine)
           .accessibilityIdentifier("offline_banner")
