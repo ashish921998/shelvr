@@ -13,7 +13,7 @@ private let austinSpots = [
   #expect(scene.opening == austinSpots)
   #expect(scene.visible.map(\.name) == ["Austin Motel", "Heritage Boot", "Jo's Coffee"])
   #expect(scene.starters == austinSpots)
-  #expect(scene.visible.allSatisfy(\.isStarter))
+  #expect(scene.visible.allSatisfy { $0.isStarter })
   #expect(scene.visible.allSatisfy { !$0.isSaved })
 }
 
