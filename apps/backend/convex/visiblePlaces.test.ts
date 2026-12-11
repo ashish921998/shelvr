@@ -175,6 +175,45 @@ describe("a city space filed before every save fit", () => {
   });
 });
 
+describe("a space whose saves fill most of one read", () => {
+  it("still opens when it also holds many suggestions with long place lists", async () => {
+    const { base, t, userId, seed } = await setup();
+    await seed("Lisbon", 150, 38.7);
+    const spaceId = await t.mutation(api.spaces.ensureCitySpace, {
+      city: "Lisbon",
+    });
+    const places = Array.from(
+      { length: 300 },
+      (_, i) => `A long place name number ${i} on a long street`,
+    );
+    for (let start = 0; start < 300; start += 50) {
+      await base.run(async (ctx) => {
+        for (let i = start; i < start + 50; i += 1) {
+          const itemId = await insertSave(ctx, {
+            userId,
+            type: "link",
+            status: "ready",
+            title: `Suggestion ${i}`,
+            cities: ["Porto"],
+            places,
+            tags: [],
+            searchText: `Suggestion ${i}`,
+          });
+          await ctx.db.insert("spaceItems", {
+            userId,
+            spaceId,
+            itemId,
+            status: "suggested",
+          });
+        }
+      });
+    }
+
+    const space = await t.query(api.spaces.getSpace, { id: spaceId });
+    expect(space?.items[0].title).toBe("Lisbon 149");
+  });
+});
+
 describe("a city space of saves with wide-character readings", () => {
   it("counts its cities and plans from it within the read limit", async () => {
     const { t, seed } = await setup();
