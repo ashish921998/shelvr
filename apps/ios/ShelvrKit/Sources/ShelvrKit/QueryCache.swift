@@ -51,6 +51,25 @@ public final class QueryCache: Sendable {
     }
   }
 
+  func cached<T: Decodable>(_ type: T.Type, account: String, key: String) -> AnyPublisher<T?, Never> {
+    Deferred {
+      Future<T?, Never> { [self] promise in
+        promise(.success(read(account: account, key: key).flatMap { try? JSONDecoder().decode(T.self, from: $0) }))
+      }
+    }
+    .subscribe(on: DispatchQueue.global(qos: .userInitiated))
+    .eraseToAnyPublisher()
+  }
+
+  static func decoded<T: Decodable>(_ values: AnyPublisher<JSONValue, any Error>, as type: T.Type)
+    -> AnyPublisher<(value: T, data: Data), any Error> {
+    values.tryMap { value -> (value: T, data: Data) in
+      let data = try JSONEncoder().encode(value)
+      return (try JSONDecoder().decode(T.self, from: data), data)
+    }
+    .eraseToAnyPublisher()
+  }
+
   public func keep(only account: String?) {
     queue.async { [self] in
       let kept = account.map(folder)?.lastPathComponent

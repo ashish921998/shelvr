@@ -1,0 +1,22 @@
+Simulator: iPhone 18 Pro, iOS 27.2 ("Shelvr Swift Development", 175215CA). Build: Debug, Shelvr Preview, commit 42d528e0f.
+Offline method: the Mac stayed online. The same build was rebuilt with SHELVR_CONVEX_URL=https://10.255.255.1 (unreachable) and installed over the signed-in app, so its keychain and cache stayed. Back online = reinstalling the normal dev-backend build.
+
+08:50:58 01-online-map: online baseline after visiting Map, a save, Search, Calendar, a trip plan, Explore, Cities and Barcelona (17 cached results)
+08:53:02 app terminated, unreachable-backend build installed
+08:53:05 cold launch
+08:53:07 02 (+2s) blank
+08:53:09 03 (+4s) blank
+08:53:15 04 (+10s) spinner
+08:53:21 05 (+16s) cached map with the offline banner
+08:53:28 06 map with banner (banner covers the city title, search, + and profile buttons)
+08:53:35 07 Explore offline
+08:53:44 08 Barcelona city page offline
+08:54:04 09 Search with typed "pizza": Loading never ends (items:searchItems is not cached)
+08:54:13 10 save detail offline
+08:54:26 11 trip plan offline
+08:54:28 second offline cold launch; UI poll found the map content at +6.7s
+08:54:41 12 (+13s) cached map with banner
+08:54:45 13 (+17s)
+08:54:46 online build reinstalled, cold launch
+08:54:50 14 (+4s) back online
+08:55:02 15 (+16s) back online, no banner, live data

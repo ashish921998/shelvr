@@ -308,17 +308,7 @@ public final class Backend {
         .map { Fetched(value: $0, cached: false) }.eraseToAnyPublisher()
     }
     let cache = cache
-    let cached = Deferred {
-      Future<T?, Never> { promise in
-        promise(.success(cache.read(account: account, key: key).flatMap { try? JSONDecoder().decode(T.self, from: $0) }))
-      }
-    }
-    .subscribe(on: DispatchQueue.global(qos: .userInitiated))
-    let fresh = client.resubscribing(to: name, with: args, yielding: JSONValue.self)
-      .tryMap { value -> (value: T, data: Data) in
-        let data = try JSONEncoder().encode(value)
-        return (try JSONDecoder().decode(T.self, from: data), data)
-      }
+    let fresh = QueryCache.decoded(client.resubscribing(to: name, with: args, yielding: JSONValue.self), as: type)
       .receive(on: DispatchQueue.main)
       .map { [weak self] row -> T in
         MainActor.assumeIsolated {
@@ -326,7 +316,7 @@ public final class Backend {
         }
         return row.value
       }
-    return cacheFirst(cached: cached.eraseToAnyPublisher(), live: fresh.eraseToAnyPublisher())
+    return cacheFirst(cached: cache.cached(type, account: account, key: key), live: fresh.eraseToAnyPublisher())
   }
 
   private func connect() async {
