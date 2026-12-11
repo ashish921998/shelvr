@@ -3,8 +3,13 @@ import { env, internalAction, internalQuery } from "./_generated/server";
 import type { ActionCtx, QueryCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
+import { liveOwner } from "./model/auth";
 import { logEvent } from "./model/log";
-import { deliverPostHogEvent, newDeliveryId } from "./model/posthogCapture";
+import {
+  deliverPostHogEvent,
+  newDeliveryId,
+  scheduleCaptureRetry,
+} from "./model/posthogCapture";
 import { reconcileRevenueCatCustomers } from "./model/revenuecatReconcile";
 
 const DAY_MS = 86_400_000;
@@ -21,7 +26,8 @@ async function liveUsersWithEmail(
     .take(10);
   const ids: Id<"users">[] = [];
   for (const row of rows) {
-    if (row.deleting !== true) ids.push(row._id);
+    const owner = await liveOwner(ctx, row._id);
+    if (owner !== null) ids.push(owner._id);
   }
   return ids;
 }
@@ -83,21 +89,47 @@ async function revenueCat(
   }
 }
 
-async function tagCreator(userId: Id<"users">, days: number): Promise<void> {
-  const delivery = await deliverPostHogEvent({
-    event: "creator_pro_granted",
-    distinctId: userId,
-    deliveryId: newDeliveryId(),
-    properties: {
-      analytics_version: 1,
-      days,
-      $set: { creator: true },
-    },
-  });
-  if (delivery.status !== "delivered") {
-    logEvent("warn", "creator_tag_not_delivered", { status: delivery.status });
-  }
-}
+const MAX_TAG_ATTEMPTS = 3;
+
+export const tagCreator = internalAction({
+  args: {
+    userId: v.id("users"),
+    days: v.number(),
+    deliveryId: v.string(),
+    attempt: v.optional(v.number()),
+  },
+  returns: v.null(),
+  handler: async (ctx, args): Promise<null> => {
+    const delivery = await deliverPostHogEvent({
+      event: "creator_pro_granted",
+      distinctId: args.userId,
+      deliveryId: args.deliveryId,
+      properties: {
+        analytics_version: 1,
+        days: args.days,
+        $set: { creator: true },
+      },
+    });
+    if (delivery.status === "delivered") return null;
+    const retried =
+      delivery.status === "retryable" &&
+      (await scheduleCaptureRetry(
+        args.attempt ?? 0,
+        MAX_TAG_ATTEMPTS,
+        (delayMs, nextAttempt) =>
+          ctx.scheduler.runAfter(delayMs, internal.creatorAccess.tagCreator, {
+            ...args,
+            attempt: nextAttempt,
+          }),
+      ));
+    if (!retried) {
+      logEvent("warn", "creator_tag_not_delivered", {
+        status: delivery.status,
+      });
+    }
+    return null;
+  },
+});
 
 async function grant(
   ctx: ActionCtx,
@@ -156,7 +188,11 @@ export const grantCreatorPro = internalAction({
       );
     }
     const expiresAt = await grant(ctx, match.userId, days, key);
-    await tagCreator(match.userId, days);
+    await ctx.scheduler.runAfter(0, internal.creatorAccess.tagCreator, {
+      userId: match.userId,
+      days,
+      deliveryId: newDeliveryId(),
+    });
     logEvent("info", "creator_pro_granted", { days });
     return { userId: match.userId, expiresAt };
   },

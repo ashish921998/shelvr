@@ -30,7 +30,8 @@ async function fixture(fields: { email: string; deleting?: boolean }) {
     t.run(async (ctx) => await ctx.db.query("subscriptions").unique());
   const grant = (email: string, days = 30) =>
     t.action(internal.creatorAccess.grantCreatorPro, { email, days });
-  return { userId, row, grant };
+  const drain = () => t.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
+  return { userId, row, grant, drain };
 }
 
 function promoGrant() {
@@ -126,5 +127,39 @@ describe("grantCreatorPro", () => {
 
     await expect(f.grant("creator@example.com")).rejects.toThrow(/HTTP 403/);
     expect(await f.row()).toBeNull();
+  });
+
+  it("tags the creator in PostHog, retrying a failed send", async () => {
+    vi.stubEnv("POSTHOG_PROJECT_TOKEN", "phc_test");
+    const f = await fixture({ email: "creator@example.com" });
+    let posthogCalls = 0;
+    const fetchMock = vi.fn().mockImplementation(async (url: string) => {
+      if (!url.includes("/capture/")) return Response.json(promoGrant());
+      posthogCalls += 1;
+      return posthogCalls === 1
+        ? new Response("busy", { status: 503 })
+        : Response.json({ status: 1 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await f.grant("creator@example.com", 90);
+    await f.drain();
+
+    const captures = fetchMock.mock.calls.filter(([url]) =>
+      String(url).includes("/capture/"),
+    );
+    expect(captures).toHaveLength(2);
+    const bodies = captures.map(([, init]) =>
+      JSON.parse((init as RequestInit).body as string),
+    );
+    expect(bodies[0].uuid).toBe(bodies[1].uuid);
+    expect(bodies[1]).toMatchObject({
+      event: "creator_pro_granted",
+      properties: {
+        distinct_id: f.userId,
+        days: 90,
+        $set: { creator: true },
+      },
+    });
   });
 });
