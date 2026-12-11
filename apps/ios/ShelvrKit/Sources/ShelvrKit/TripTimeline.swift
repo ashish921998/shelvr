@@ -93,7 +93,7 @@ public enum TripTimeline {
       let here = TripPoint(lat: stop.lat, lng: stop.lng)
       let travel = previous.flatMap { Self.leg(from: $0, to: here) }
       let arrival = now + (travel?.minutes ?? 0)
-      let fixedAt = Self.clock(stop.time).map { $0 < first && $0 < afterMidnight ? $0 + 24 * 60 : $0 }
+      let fixedAt = Self.clock(stop.time).map { $0 < afterMidnight && arrival - $0 > 12 * 60 ? $0 + 24 * 60 : $0 }
       let opens = fixedAt ?? stop.slot.flatMap { slotOpens[$0] } ?? 0
       let begins = max(arrival, opens)
       let length = Self.minutes(for: stop)

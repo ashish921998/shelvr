@@ -65,6 +65,14 @@ private let versailles = #"{"_id":"versailles","name":"Versailles","lat":48.8049
   #expect(day.stops[0].late == false)
 }
 
+@Test func anEarlyMorningBookingStaysOnItsOwnDay() throws {
+  let tour = #"{"_id":"tour","name":"Tour","lat":48.86,"lng":2.34,"time":"05:30"}"#
+  let day = try trip(tour, starts: #""dayStarts":["06:00"],"#).timeline(for: 1)
+  #expect(day.stops[0].start == 6 * 60)
+  #expect(day.stops[0].missed)
+  #expect(day.stops[0].wait == 0)
+}
+
 @Test func aSavedStopLoadsItsOwnSaveInThePlaceSheet() throws {
   let saved = #"{"_id":"s","name":"Cafe","lat":48.86,"lng":2.34,"itemId":"item1"}"#
   let stops = try trip([saved, cafe].joined(separator: ",")).stops(on: 1)
