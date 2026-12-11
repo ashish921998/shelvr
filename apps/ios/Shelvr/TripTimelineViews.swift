@@ -35,6 +35,7 @@ struct TripDayHeader: View {
   let day: TripDayTimeline
   let count: Int
   let saving: Bool
+  let saved: Int?
   let setStart: (Int) -> Void
 
   @Environment(\.copy) private var copy
@@ -42,6 +43,7 @@ struct TripDayHeader: View {
   @Environment(\.palette) private var palette
   @State private var pending: Int?
   @State private var sent: Int?
+  @State private var waiting: Int?
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
@@ -66,16 +68,22 @@ struct TripDayHeader: View {
     .task(id: pending) {
       guard let pending else { return }
       try? await Task.sleep(for: .milliseconds(700))
-      guard !Task.isCancelled else { return }
-      if pending == day.start, !saving { self.pending = nil; return }
-      if sent != pending { sent = pending; setStart(pending) }
+      guard !Task.isCancelled, pending != sent, pending != waiting else { return }
+      waiting = nil
+      sent = pending
+      setStart(pending)
     }
     .onChange(of: saving) { _, now in
-      guard !now else { return }
-      if pending == sent { pending = nil }
-      sent = nil
+      guard !now, let sent else { return }
+      self.sent = nil
+      guard pending == sent else { return }
+      if saved == sent, day.start != sent { waiting = sent } else { pending = nil }
     }
-    .onDisappear { if let pending, pending != sent, pending != day.start || saving { sent = pending; setStart(pending) } }
+    .onChange(of: day.start) {
+      if let waiting, pending == waiting, !saving { pending = nil }
+      waiting = nil
+    }
+    .onDisappear { if let pending, pending != sent, pending != waiting { sent = pending; setStart(pending) } }
   }
 
   private var summary: String {
