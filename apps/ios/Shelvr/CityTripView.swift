@@ -277,9 +277,9 @@ struct CityTripView: View {
 
   private func setStart(_ start: Int, day: Int) {
     let previous = startSave
-    editFailed = false
     startSave = Task {
       await previous?.value
+      editFailed = false
       do {
         try await backend.setTripDayStart(id, day: day, time: TripTimeline.text(start))
         Analytics.capture("trip_plan_day_start_set", ["reset": false])
