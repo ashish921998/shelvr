@@ -91,8 +91,15 @@ import Testing
   var stranded = OnboardingProgress()
   stranded.goals = ["date"]
   stranded.step = .been
+  stranded.visitedCities = ["paris"]
   stranded.resume()
-  #expect(stranded.step == .chart)
+  #expect(stranded.step == .chart && stranded.visitedCities.isEmpty)
+
+  var unanswered = OnboardingProgress()
+  unanswered.step = .goal
+  unanswered.viewed = [.opener, .goal]
+  unanswered.resume()
+  #expect(unanswered.step == .goal && unanswered.viewed == [.opener, .goal])
 
   var onTrack = OnboardingProgress()
   onTrack.goals = ["travel"]
@@ -293,4 +300,14 @@ private enum OnboardingReplayTestError: Error { case temporarilyUnavailable }
   }, store: { _ in Issue.record("Ended session must keep the stored handoff") },
     record: { _ in Issue.record("Ended session must not emit a claim event") },
     pause: { _ in Issue.record("Ended session must stop replay") })
+}
+
+@Test func changingTheForkAnswerLetsItBeRecordedAgain() {
+  var progress = OnboardingProgress()
+  progress.choose(goal: "travel")
+  progress.completed = [.opener, .goal]
+  progress.choose(goal: "travel")
+  #expect(progress.completed == [.opener, .goal])
+  progress.choose(goal: "date")
+  #expect(progress.completed == [.opener] && progress.goals == ["date"])
 }

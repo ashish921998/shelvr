@@ -29,16 +29,21 @@ public struct OnboardingProgress: Codable, Sendable {
   public var steps: [Step] { Step.allCases.filter { $0 != .been || plansTrip } }
 
   public mutating func resume() {
-    if goals != ["date"] && goals != ["travel"] {
+    if goals == ["date"] || goals == ["travel"] {
+      guard !steps.contains(step), let next = neighbor(1) else { return }
+      if step == .been { visitedCities = [] }
+      step = next
+    } else if !goals.isEmpty || (step != .opener && step != .goal) {
       goals = []
       awaitingAccountAccess = nil
       viewed?.remove(.goal)
       completed?.remove(.goal)
       if step != .opener { step = .goal }
-    } else if !steps.contains(step), let next = neighbor(1) { step = next }
+    }
   }
 
   public mutating func choose(goal: String) {
+    if goals != [goal] { completed?.remove(.goal) }
     goals = [goal]
     if !plansTrip { visitedCities = [] }
   }
