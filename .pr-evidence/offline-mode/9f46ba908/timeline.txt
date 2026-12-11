@@ -7,7 +7,8 @@ The Mac's network was not touched.
 swift test --package-path apps/ios/ShelvrKit --skip Live: 351 tests in 10 suites passed. No code fixes needed.
 
 Launch timings, offline cold launch
-  Walk run: +2 s blank, +4 s spinner, map shown by the +9 s capture, banner seen about 16 s after launch.
+  Walk run: +2 s blank, +4 s spinner. Shot 04 (named 8s, taken at +9 s) shows the map with no banner yet;
+  shot 05 at +16 s shows the banner. So the banner came between 9 and 16 s in this run.
   Timing run (frame every ~0.75 s): blank or spinner to 5.3 s, "Checking subscription..." at 6.0 s,
   map without banner at 6.8 s, banner shown by 9.1 s.
 
