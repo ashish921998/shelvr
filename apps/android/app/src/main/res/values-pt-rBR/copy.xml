@@ -874,6 +874,8 @@
     <string name="onboardingQ_goalFood" formatted="false">Lugares para comer</string>
     <string name="onboardingQ_goalFoodBody" formatted="false">Perto de mim, esta semana</string>
     <string name="onboardingQ_goalEverything" formatted="false">Um pouco de tudo</string>
+    <string name="onboardingQ_forkTitle" formatted="false">O que você quer planejar primeiro?</string>
+    <string name="onboardingQ_forkNote" formatted="false">Escolha um agora. O outro pode ficar para depois.</string>
     <string name="onboardingQ_cityBody" formatted="false">Vamos praticar com um reel real sobre as joias escondidas de lá.</string>
     <string name="onboardingNotify_title" formatted="false">Não perca os lugares que você salvou.</string>
     <string name="onboardingNotify_sub" formatted="false">O Shelvr lembra você antes de uma viagem e enquanto ainda dá para ir.</string>
@@ -1567,6 +1569,7 @@
     <string name="onboardingCarousel_together" formatted="false">Planeje junto\ncom quem você curte.</string>
     <string name="onboardingCarousel_eat" formatted="false">Chega de “onde\nvamos comer?”</string>
     <string name="onboardingCarousel_map" formatted="false">Cada lugar que você salvou,\nem um só mapa.</string>
+    <string name="onboardingCarousel_trip" formatted="false">Sua viagem,\nplanejada dia a dia.</string>
     <string name="onboardingCarousel_next" formatted="false">Próximo slide</string>
     <string name="sharedLists_nameBodyWelcome" formatted="false">As pessoas das suas listas compartilhadas veem seu nome, assim como qualquer pessoa com um link para um conteúdo que você compartilha, para uma lista que pertence a você ou para uma seleção que você envia.</string>
     <string name="tripSetup_title" formatted="false">Planeje sua próxima aventura</string>

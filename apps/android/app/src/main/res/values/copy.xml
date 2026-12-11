@@ -849,6 +849,8 @@
     <string name="onboardingQ_goalFood" formatted="false">Places to eat</string>
     <string name="onboardingQ_goalFoodBody" formatted="false">Near me, this week</string>
     <string name="onboardingQ_goalEverything" formatted="false">A bit of everything</string>
+    <string name="onboardingQ_forkTitle" formatted="false">What are you planning first?</string>
+    <string name="onboardingQ_forkNote" formatted="false">Pick one now. You can do the other later.</string>
     <string name="onboardingQ_cityBody" formatted="false">We’ll practice with a real reel about its hidden gems.</string>
     <string name="onboardingNotify_title" formatted="false">Don’t miss the places you saved.</string>
     <string name="onboardingNotify_sub" formatted="false">Shelvr brings them back before a trip, and when you can still go.</string>
@@ -1494,6 +1496,7 @@
     <string name="onboardingCarousel_together" formatted="false">Plan it together\nwith your people.</string>
     <string name="onboardingCarousel_eat" formatted="false">No more “where\nshould we eat?”</string>
     <string name="onboardingCarousel_map" formatted="false">Every place you saved,\non one map.</string>
+    <string name="onboardingCarousel_trip" formatted="false">Your trip, planned\nday by day.</string>
     <string name="onboardingCarousel_next" formatted="false">Next slide</string>
     <string name="sharedLists_nameBodyWelcome" formatted="false">People on your shared lists see it, and so does anyone with a link to a save you share, a list you own or a shortlist you send.</string>
     <string name="tripSetup_title" formatted="false">Plan your next adventure</string>

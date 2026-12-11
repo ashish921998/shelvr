@@ -824,6 +824,8 @@
     <string name="onboardingQ_goalFood" formatted="false">맛집</string>
     <string name="onboardingQ_goalFoodBody" formatted="false">내 주변, 이번 주</string>
     <string name="onboardingQ_goalEverything" formatted="false">조금씩 전부</string>
+    <string name="onboardingQ_forkTitle" formatted="false">무엇부터 계획할까요?</string>
+    <string name="onboardingQ_forkNote" formatted="false">지금은 하나만 고르세요. 나머지는 나중에 해도 돼요.</string>
     <string name="onboardingQ_cityBody" formatted="false">그 도시의 숨은 명소를 담은 실제 릴로 연습해 볼게요.</string>
     <string name="onboardingNotify_title" formatted="false">저장한 장소를 놓치지 마세요.</string>
     <string name="onboardingNotify_sub" formatted="false">여행 전에, 그리고 아직 갈 수 있을 때 Shelvr가 알려 드려요.</string>
@@ -1421,6 +1423,7 @@
     <string name="onboardingCarousel_together" formatted="false">함께하는 사람들과\n같이 계획해요.</string>
     <string name="onboardingCarousel_eat" formatted="false">‘어디서 먹지?’\n이제 그만.</string>
     <string name="onboardingCarousel_map" formatted="false">저장한 모든 장소를\n지도 하나에.</string>
+    <string name="onboardingCarousel_trip" formatted="false">여행을\n하루씩 계획해요.</string>
     <string name="onboardingCarousel_next" formatted="false">다음 슬라이드</string>
     <string name="sharedLists_nameBodyWelcome" formatted="false">공유 목록에 있는 사람들에게 보이고, 내가 공유한 항목이나 내가 소유한 목록, 내가 보낸 추천 목록의 링크가 있는 사람에게도 보여요.</string>
     <string name="tripSetup_title" formatted="false">다음 여행을 계획해 보세요</string>

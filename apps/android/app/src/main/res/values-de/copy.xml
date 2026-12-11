@@ -849,6 +849,8 @@
     <string name="onboardingQ_goalFood" formatted="false">Essen gehen</string>
     <string name="onboardingQ_goalFoodBody" formatted="false">In meiner Nähe, diese Woche</string>
     <string name="onboardingQ_goalEverything" formatted="false">Ein bisschen von allem</string>
+    <string name="onboardingQ_forkTitle" formatted="false">Was planst du zuerst?</string>
+    <string name="onboardingQ_forkNote" formatted="false">Wähl jetzt eins. Das andere kannst du später machen.</string>
     <string name="onboardingQ_cityBody" formatted="false">Wir üben mit einem echten Reel über ihre Geheimtipps.</string>
     <string name="onboardingNotify_title" formatted="false">Verpasse keine gespeicherten Orte.</string>
     <string name="onboardingNotify_sub" formatted="false">Shelvr erinnert dich vor einer Reise daran und solange du noch hingehen kannst.</string>
@@ -1494,6 +1496,7 @@
     <string name="onboardingCarousel_together" formatted="false">Plane gemeinsam\nmit deinen Leuten.</string>
     <string name="onboardingCarousel_eat" formatted="false">Nie wieder „Wo\nsollen wir essen?“</string>
     <string name="onboardingCarousel_map" formatted="false">Jeder gespeicherte Ort,\nauf einer Karte.</string>
+    <string name="onboardingCarousel_trip" formatted="false">Deine Reise,\nTag für Tag geplant.</string>
     <string name="onboardingCarousel_next" formatted="false">Nächste Folie</string>
     <string name="sharedLists_nameBodyWelcome" formatted="false">Leute auf deinen geteilten Listen sehen ihn, ebenso alle mit einem Link zu einem Inhalt, den du teilst, zu einer Liste, die dir gehört, oder zu einer Auswahl, die du verschickst.</string>
     <string name="tripSetup_title" formatted="false">Dein nächstes Abenteuer</string>
