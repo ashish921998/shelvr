@@ -32,6 +32,8 @@ struct CityTripView: View {
   @State private var camera = MapCameraPosition.automatic
   @State private var selected: String?
   @State private var scrollTarget: String?
+  @State private var onScreen = false
+  @State private var reframeOnReturn = false
   @Environment(\.palette) private var palette
 
   var body: some View {
@@ -50,8 +52,13 @@ struct CityTripView: View {
             .safeAreaPadding(.bottom, heights[min(detent, .half)])
             .accessibilityHidden(detent == .full)
             .onChange(of: trip.frameKey(for: focus)) {
-              withAnimation(.snappy) { camera = TripCamera.framing(trip.framed(for: trip.valid(focus))) }
+              if onScreen { frame(trip) } else { reframeOnReturn = true }
             }
+            .onAppear {
+              onScreen = true
+              if reframeOnReturn { reframeOnReturn = false; frame(trip) }
+            }
+            .onDisappear { onScreen = false }
             .ignoresSafeArea(edges: .bottom)
             TripSheet(detent: $detent, heights: heights) { dayChips(trip) } content: { sheetList(trip) }
           }
@@ -277,6 +284,10 @@ struct CityTripView: View {
     if let selected, !trip.pins(for: next).contains(where: { $0.id == selected }) { self.selected = nil }
     if detent == .full { detent = .half }
     withAnimation(.snappy) { camera = TripCamera.framing(trip.framed(for: trip.valid(next))) }
+  }
+
+  private func frame(_ trip: CityTrip) {
+    withAnimation(.snappy) { camera = TripCamera.framing(trip.framed(for: trip.valid(focus))) }
   }
 
   private func add(day: Int) -> some View {
