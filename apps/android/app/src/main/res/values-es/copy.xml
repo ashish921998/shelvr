@@ -192,6 +192,7 @@
     <string name="pro_restoreFailed" formatted="false">No se han podido restaurar las compras</string>
     <string name="account_signOutFailed" formatted="false">No se ha podido cerrar sesión</string>
     <string name="errors_connection" formatted="false">Comprueba tu conexión y vuelve a intentarlo.</string>
+    <string name="errors_offlineBanner" formatted="false">Estás sin conexión. Ves lo último que se sincronizó.</string>
     <string name="account_deleteTitle" formatted="false">¿Eliminar cuenta?</string>
     <string name="account_deleteIntro" formatted="false">Se eliminarán de forma permanente tu cuenta de Shelvr y todos tus contenidos:</string>
     <string name="account_deleteItems" formatted="false">• Enlaces, notas e imágenes</string>

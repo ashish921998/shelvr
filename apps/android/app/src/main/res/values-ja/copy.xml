@@ -190,6 +190,7 @@
     <string name="pro_restoreFailed" formatted="false">購入を復元できませんでした</string>
     <string name="account_signOutFailed" formatted="false">サインアウトできませんでした</string>
     <string name="errors_connection" formatted="false">接続を確認して再試行してください。</string>
+    <string name="errors_offlineBanner" formatted="false">オフラインです。前回同期した内容を表示しています。</string>
     <string name="account_deleteTitle" formatted="false">アカウントを削除しますか？</string>
     <string name="account_deleteIntro" formatted="false">Shelvrのアカウントと以下の保存データが完全に削除されます：</string>
     <string name="account_deleteItems" formatted="false">• リンク、メモ、画像</string>
