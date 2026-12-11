@@ -37,7 +37,7 @@ struct CityTripView: View {
   @State private var framedKey: TripFrameKey?
   @State private var appearances = 0
   @State private var placeSheet: MapPlace?
-  @State private var queuedStart: (start: Int, day: Int)?
+  @State private var startSave: Task<Void, Never>?
   @Environment(\.palette) private var palette
   @Environment(\.locale) private var locale
 
@@ -120,9 +120,6 @@ struct CityTripView: View {
       } else if loaded { ContentUnavailableView(copy("tripPlanner.goneTitle"), systemImage: "suitcase") }
       else if backend.isOffline { Text(copy("errors.connection")) }
       else { ProgressView() }
-    }
-    .onChange(of: busy) { _, now in
-      if !now, let next = queuedStart { queuedStart = nil; setStart(next.start, day: next.day) }
     }
     .onDisappear { undo = nil }
     .task(id: undoGeneration) {
@@ -279,10 +276,14 @@ struct CityTripView: View {
   }
 
   private func setStart(_ start: Int, day: Int) {
-    guard !busy else { queuedStart = (start, day); return }
-    change {
-      try await backend.setTripDayStart(id, day: day, time: TripTimeline.text(start))
-      Analytics.capture("trip_plan_day_start_set", ["reset": false])
+    let previous = startSave
+    editFailed = false
+    startSave = Task {
+      await previous?.value
+      do {
+        try await backend.setTripDayStart(id, day: day, time: TripTimeline.text(start))
+        Analytics.capture("trip_plan_day_start_set", ["reset": false])
+      } catch { editFailed = true }
     }
   }
 

@@ -66,7 +66,7 @@ struct TripDayHeader: View {
       guard let pending else { return }
       try? await Task.sleep(for: .milliseconds(700))
       guard !Task.isCancelled else { return }
-      if pending == day.start { self.pending = nil; return }
+      if pending == day.start { self.pending = nil; sent = nil; return }
       if sent != pending { sent = pending; setStart(pending) }
       try? await Task.sleep(for: .seconds(6))
       if !Task.isCancelled, self.pending == pending { self.pending = nil; sent = nil }
@@ -140,7 +140,7 @@ struct TripStopChips: View {
           set: { setLength($0 == 0 ? nil : $0) }
         )) {
           Text(copy("tripTimeline.suggestedLength", ["time": TripTimeText.length(TripTimeline.suggestedMinutes(for: stop), locale: locale)])).tag(0)
-          ForEach(TripTimeline.durationChoices, id: \.self) { Text(TripTimeText.length($0, locale: locale)).tag($0) }
+          ForEach(TripTimeline.durationChoices(keeping: stop.minutes), id: \.self) { Text(TripTimeText.length($0, locale: locale)).tag($0) }
         }
       } label: {
         chip { Label(time, systemImage: "clock").labelStyle(.titleAndIcon) }

@@ -53,6 +53,11 @@ public enum TripTimeline {
   static let slotMinutes = ["lunch": 75, "dinner": 90]
   public static let durationChoices = [15, 30, 45, 60, 75, 90, 120, 150, 180, 240]
 
+  public static func durationChoices(keeping minutes: Int?) -> [Int] {
+    guard let minutes, minutes > 0, !durationChoices.contains(minutes) else { return durationChoices }
+    return (durationChoices + [minutes]).sorted()
+  }
+
   public static func minutes(for stop: CityTrip.Stop) -> Int {
     if let set = stop.minutes, set > 0 { return set }
     return suggestedMinutes(for: stop)

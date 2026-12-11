@@ -73,6 +73,13 @@ private let versailles = #"{"_id":"versailles","name":"Versailles","lat":48.8049
   #expect(day.stops[0].wait == 0)
 }
 
+@Test func aSavedLengthOutsideThePresetsStaysPickable() {
+  #expect(TripTimeline.durationChoices(keeping: 300).last == 300)
+  #expect(TripTimeline.durationChoices(keeping: 5).first == 5)
+  #expect(TripTimeline.durationChoices(keeping: 60) == TripTimeline.durationChoices)
+  #expect(TripTimeline.durationChoices(keeping: nil) == TripTimeline.durationChoices)
+}
+
 @Test func aSavedStopLoadsItsOwnSaveInThePlaceSheet() throws {
   let saved = #"{"_id":"s","name":"Cafe","lat":48.86,"lng":2.34,"itemId":"item1"}"#
   let stops = try trip([saved, cafe].joined(separator: ",")).stops(on: 1)
