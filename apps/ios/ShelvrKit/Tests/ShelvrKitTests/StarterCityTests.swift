@@ -39,6 +39,16 @@ private let austinSpots = [
   #expect(scene.starters.count == 2)
 }
 
+@Test func aCatalogResultReplacesTheStarterSpotItNames() {
+  let motel = MapPlace(source: .discover(placeID: "p1", features: []), name: "Austin Motel", lat: 30.25175, lng: -97.74909,
+    appleId: "A1", city: "Austin", category: nil, cuisine: nil, kinds: [.stay])
+  let scene = MapScene(saved: [], discover: [], visits: [], filters: .init(search: "Austin Motel"), catalog: [motel],
+    starter: austinSpots)
+  #expect(scene.visible.filter { $0.name == "Austin Motel" }.count == 1)
+  #expect(scene.visible.first { $0.name == "Austin Motel" }?.isStarter == false)
+  #expect(scene.opening == [motel])
+}
+
 @Test func thePickedCityLeadsTheStarterReels() {
   #expect(StarterCity.ordered(["amsterdam", "austin", "berlin"], first: "berlin") == ["berlin", "amsterdam", "austin"])
   #expect(StarterCity.ordered(["amsterdam", "austin"], first: nil) == ["amsterdam", "austin"])

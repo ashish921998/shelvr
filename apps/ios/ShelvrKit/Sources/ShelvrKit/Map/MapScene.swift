@@ -34,7 +34,7 @@ public struct MapScene {
   public init(saved: [MapPlace]?, discover: [MapPlace], visits: [MapVisit], filters: MapFilters,
     catalog: [MapPlace] = [], city: String? = nil, starter: [MapPlace] = []) {
     let own = saved ?? []
-    let starters = saved?.isEmpty == true ? MapPlace.starters(starter, besides: discover) : []
+    let starters = saved?.isEmpty == true ? MapPlace.starters(starter, besides: discover + catalog) : []
     let visited = MapVisit.visitedIDs(visits, among: own)
     var effective = filters
     if visited.isEmpty { effective.went = .all }

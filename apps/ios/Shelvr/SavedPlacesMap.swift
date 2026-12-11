@@ -63,9 +63,8 @@ struct SavedPlacesMap: View {
     let catalog = catalogResponse?.request == search ? catalogResponse?.results : nil
     let catalogFailed = search != nil && failedCatalogRequest == search
     let personalPlaces = saved ?? []
-    let awaitingLibrary = starterReel != nil && saved?.isEmpty == true && libraryLinks == nil
-    let scene = MapScene(saved: awaitingLibrary ? nil : saved, discover: discover, visits: visits, filters: filters, catalog: catalog?.places ?? [],
-      city: viewport?.city(among: personalPlaces), starter: unsavedStarter.map { $0.mapPlaces(city: copy($0.cityKey)) } ?? [])
+    let scene = MapScene(saved: saved, discover: discover, visits: visits, filters: filters, catalog: catalog?.places ?? [],
+      city: viewport?.city(among: personalPlaces), starter: starterReel.map { $0.mapPlaces(city: copy($0.cityKey)) } ?? [])
     let selected = scene.visible.first { $0.id == selectedLabelID }
     let overviewPlaces = scene.visible.filter(\.isSaved)
     MapCanvas(places: scene.visible, cameraCommand: cameraCommand, filters: scene.filters, opening: scene.opening,
@@ -103,15 +102,14 @@ struct SavedPlacesMap: View {
         if let fix = location.latestFix { moveCamera(.locate(fix.coordinate)) }
       }
       .onChange(of: focusedSearch) { _, focused in searchFocusChanged(focused) }
-      .onChange(of: saved != nil && (starterReel == nil || libraryLinks != nil || errors.contains("library"))
-        && (discoverResponse != nil || errors.contains("discover")), initial: true) { _, settled in
+      .onChange(of: saved != nil && (discoverResponse != nil || errors.contains("discover")), initial: true) { _, settled in
         guard settled, !reportedOpen, let saved else { return }
         reportedOpen = true
         let status = CLLocationManager().authorizationStatus
         Analytics.capture("map_opened", ["count": saved.count, "discover": discover.count,
           "located": status == .authorizedWhenInUse || status == .authorizedAlways,
-          "opening": saved.isEmpty ? (unsavedStarter == nil ? "default" : "starter") : "fit",
-          "starter_city": unsavedStarter?.id ?? ""])
+          "opening": saved.isEmpty ? (starterReel == nil ? "default" : "starter") : "fit",
+          "starter_city": saved.isEmpty ? starterReel?.id ?? "" : ""])
       }
       .onDisappear {
         searchFocusChanged(false)
@@ -148,7 +146,7 @@ struct SavedPlacesMap: View {
         await subscribe("library") {
           for try await page in backend.libraryPage(after: nil) {
             try Task.checkCancellation()
-            libraryLinks = page.page.map(\.url)
+            libraryLinks = page.isDone ? page.page.map(\.url) : nil
           }
         }
       }
