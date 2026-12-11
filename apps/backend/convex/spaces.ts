@@ -14,6 +14,7 @@ import { rateLimiter } from "./model/rateLimiter";
 import { cityKey, tidyCity } from "./model/trip";
 import { logEvent } from "./model/log";
 import { approximateDocBytes } from "./model/readBudget";
+import { newestSavesFirst, SPACE_QUERY_RESERVE } from "./model/spaceOrder";
 import {
   deleteMembershipsForSpace,
   effectiveStatus,
@@ -103,9 +104,13 @@ async function loadItems(
   joins: Doc<"spaceItems">[],
 ): Promise<Doc<"items">[]> {
   const items: Doc<"items">[] = [];
-  for (const join of [...joins].reverse()) {
-    const { bytesRead } = await ctx.meta.getTransactionMetrics();
-    if (bytesRead.remaining < SPACE_READ_RESERVE) {
+  for (const join of await newestSavesFirst(ctx, joins)) {
+    const { bytesRead, databaseQueries } =
+      await ctx.meta.getTransactionMetrics();
+    if (
+      bytesRead.remaining < SPACE_READ_RESERVE ||
+      databaseQueries.remaining < SPACE_QUERY_RESERVE
+    ) {
       logEvent("info", "space_read_limit_reached", {
         rows: items.length,
         joins: joins.length,

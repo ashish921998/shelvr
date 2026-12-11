@@ -28,22 +28,29 @@ import {
 } from "./model/trip";
 import { requireProEntitlement } from "./subscriptions";
 import { effectiveStatus, getMembership } from "./model/memberships";
-import { rawReadySavesNewestFirst } from "./items";
+import {
+  citySaves,
+  rawFullReadySaves,
+  rawReadyPlaceSavesNewestFirst,
+} from "./items";
 import {
   visibleItemPlaces,
   userRemovals,
   type Removal,
 } from "./model/placeRemovals";
+import { approximateDocBytes } from "./model/readBudget";
+import { placeSaveOf } from "./model/savePlaces";
+import { newestSavesFirst } from "./model/spaceOrder";
+import { logEvent } from "./model/log";
 
 const MAX_CITY_CHARS = 80;
+const PLAN_JOIN_SCAN = 1000;
+const PLAN_SAVE_BYTES = 4 * 1024 * 1024;
 
-export async function loadReadySaves(
+async function planJoins(
   ctx: QueryCtx,
   spaceId: Id<"spaces">,
-  userId: string,
-  removals?: readonly Removal[],
-): Promise<{ item: Doc<"items">; join: Doc<"spaceItems"> }[]> {
-  const decisions = removals ?? (await userRemovals(ctx, userId));
+): Promise<Doc<"spaceItems">[]> {
   const [saved, legacy] = await Promise.all(
     (["saved", undefined] as const).map((status) =>
       ctx.db
@@ -52,17 +59,33 @@ export async function loadReadySaves(
           q.eq("spaceId", spaceId).eq("status", status),
         )
         .order("desc")
-        .take(MAX_PLAN_ITEMS),
+        .take(PLAN_JOIN_SCAN),
     ),
   );
-  const joins = [...saved, ...legacy]
-    .sort((a, b) => b._creationTime - a._creationTime)
-    .slice(0, MAX_PLAN_ITEMS);
+  return (await newestSavesFirst(ctx, [...saved, ...legacy])).slice(
+    0,
+    MAX_PLAN_ITEMS,
+  );
+}
+
+export async function loadReadySaves(
+  ctx: QueryCtx,
+  spaceId: Id<"spaces">,
+  userId: string,
+  removals?: readonly Removal[],
+): Promise<{ item: Doc<"items">; join: Doc<"spaceItems"> }[]> {
+  const decisions = removals ?? (await userRemovals(ctx, userId));
   const saves: { item: Doc<"items">; join: Doc<"spaceItems"> }[] = [];
-  for (const join of joins) {
+  let bytes = 0;
+  for (const join of await planJoins(ctx, spaceId)) {
+    if (bytes >= PLAN_SAVE_BYTES) {
+      logEvent("info", "plan_read_limit_reached", { rows: saves.length });
+      break;
+    }
     const item = await ctx.db.get(join.itemId);
-    if (item === null || item.userId !== userId) continue;
-    if (item.status !== "ready") continue;
+    if (item === null) continue;
+    bytes += approximateDocBytes(item);
+    if (item.userId !== userId || item.status !== "ready") continue;
     saves.push({
       item: visibleItemPlaces(
         {
@@ -90,11 +113,15 @@ export async function planSaves(
     return await loadReadySaves(ctx, spaceId, userId);
   }
   const decisions = await userRemovals(ctx, userId);
-  const items = (await rawReadySavesNewestFirst(ctx, userId))
-    .filter((item) =>
-      (item.cities ?? []).some((value) => cityKey(value) === cityKey(city)),
-    )
-    .slice(0, MAX_PLAN_ITEMS);
+  const items = await rawFullReadySaves(
+    ctx,
+    citySaves(
+      await rawReadyPlaceSavesNewestFirst(ctx, userId),
+      city,
+      MAX_PLAN_ITEMS,
+    ),
+    PLAN_SAVE_BYTES,
+  );
   const saves: PlanSave[] = [];
   for (const item of items) {
     const join = await getMembership(ctx, item._id, spaceId);
@@ -450,7 +477,33 @@ export const tripCities = authedQuery({
     const { userId } = ctx;
     const space = await ctx.db.get(args.spaceId);
     if (space === null || space.userId !== userId) return [];
-    const saves = await loadReadySaves(ctx, args.spaceId, userId);
-    return countCities(saves.map(({ item }) => item));
+    const decisions = await userRemovals(ctx, userId);
+    const joins = await planJoins(ctx, args.spaceId);
+    const rows = await Promise.all(
+      joins.map((join) =>
+        ctx.db
+          .query("savePlaces")
+          .withIndex("by_item", (q) => q.eq("itemId", join.itemId))
+          .first(),
+      ),
+    );
+    return countCities(
+      rows.flatMap((row, i) =>
+        row === null || row.userId !== userId
+          ? []
+          : [
+              visibleItemPlaces(
+                {
+                  ...placeSaveOf(row),
+                  intents: [
+                    ...(row.intents ?? []),
+                    ...(joins[i].intents ?? []),
+                  ],
+                },
+                decisions,
+              ),
+            ],
+      ),
+    );
   },
 });

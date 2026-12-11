@@ -1,7 +1,7 @@
 // @vitest-environment edge-runtime
 import { describe, expect, it } from "vitest";
 
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import { insertSave, newConvexTest } from "./test.setup";
 
 const READING = "x".repeat(100_000);
@@ -19,7 +19,12 @@ async function setup() {
     return id;
   });
   const t = base.withIdentity({ subject: `${userId}|session-1` });
-  const seed = async (city: string, count: number, lat: number) => {
+  const seed = async (
+    city: string,
+    count: number,
+    lat: number,
+    reading = READING,
+  ) => {
     for (let start = 0; start < count; start += 10) {
       await base.run(async (ctx) => {
         for (let i = start; i < Math.min(count, start + 10); i += 1) {
@@ -29,7 +34,7 @@ async function setup() {
             status: "ready",
             title: `${city} ${i}`,
             cities: [city],
-            content: READING,
+            content: reading,
             tags: [],
             searchText: `${city} ${i}`,
             placePins: [
@@ -126,6 +131,68 @@ describe("a city of saves with long readings", () => {
   });
 });
 
+describe("a city space filed before every save fit", () => {
+  it("reads its newest saves first once the older ones are filed", async () => {
+    const { base, t, userId, seed } = await setup();
+    await seed("Lisbon", 200, 38.7);
+    await base.run(async (ctx) => {
+      const spaceId = await ctx.db.insert("spaces", {
+        userId,
+        name: "Lisbon",
+        dynamic: false,
+        autoFile: false,
+      });
+      const newest = await ctx.db
+        .query("savePlaces")
+        .withIndex("by_user_and_savedAt", (q) => q.eq("userId", userId))
+        .order("desc")
+        .take(42);
+      for (const save of newest.reverse()) {
+        await ctx.db.insert("spaceItems", {
+          userId,
+          spaceId,
+          itemId: save.itemId,
+          status: "saved",
+        });
+      }
+    });
+    const id = await t.mutation(api.spaces.ensureCitySpace, {
+      city: "Lisbon",
+    });
+    const newestTitles = Array.from(
+      { length: 42 },
+      (_, i) => `Lisbon ${199 - i}`,
+    );
+
+    const cards = await t.query(api.spaces.getSpaceCards, { id });
+    expect(cards?.items.slice(0, 42).map(({ title }) => title)).toEqual(
+      newestTitles,
+    );
+    const space = await t.query(api.spaces.getSpace, { id });
+    expect(space?.items.slice(0, 42).map(({ title }) => title)).toEqual(
+      newestTitles,
+    );
+  });
+});
+
+describe("a city space of saves with wide-character readings", () => {
+  it("counts its cities and plans from it within the read limit", async () => {
+    const { t, seed } = await setup();
+    await seed("Lisbon", 60, 38.7, "€".repeat(100_000));
+    const spaceId = await t.mutation(api.spaces.ensureCitySpace, {
+      city: "Lisbon",
+    });
+
+    const cities = await t.query(api.tripData.tripCities, { spaceId });
+    expect(cities).toEqual([{ city: "Lisbon", count: 60 }]);
+    const plan = await t.mutation(internal.spaces.claimPlanInternal, {
+      spaceId,
+    });
+    expect(plan.sources.length).toBeGreaterThan(0);
+    expect(plan.sources[0].title).toBe("Lisbon 59");
+  });
+});
+
 describe("an older city behind newer saves with long readings", () => {
   async function lisbonBehindParis() {
     const context = await setup();
@@ -171,6 +238,27 @@ describe("an older city behind newer saves with long readings", () => {
     expect(everywhere).toContainEqual(
       expect.objectContaining({ name: "Lisbon spot 0", city: "Lisbon" }),
     );
+  });
+
+  it("plans a date and a trip in the older city", async () => {
+    const { t } = await lisbonBehindParis();
+    const spaceId = await t.mutation(api.spaces.ensureCitySpace, {
+      city: "Lisbon",
+    });
+
+    const plan = await t.mutation(internal.spaces.claimPlanInternal, {
+      spaceId,
+      city: "Lisbon",
+    });
+    expect(plan.sources.map(({ title }) => title)).toEqual(["Lisbon 0"]);
+    const trip = await t.mutation(internal.tripData.claimTripInternal, {
+      spaceId,
+      city: "Lisbon",
+    });
+    expect(trip.sources.map(({ title }) => title)).toEqual(["Lisbon 0"]);
+    expect(trip.pins).toEqual([
+      expect.objectContaining({ name: "Lisbon spot 0" }),
+    ]);
   });
 
   it("counts the older city in Passport progress", async () => {

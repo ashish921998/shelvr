@@ -315,29 +315,6 @@ export async function toItemCards(ctx: QueryCtx, items: Doc<"items">[]) {
   );
 }
 
-export async function rawReadySavesNewestFirst(
-  ctx: QueryCtx,
-  userId: string,
-): Promise<Doc<"items">[]> {
-  const { rows, bytes } = await takeWithinBytes(
-    ctx.db
-      .query("items")
-      .withIndex("by_user_and_status", (q) =>
-        q.eq("userId", userId).eq("status", "ready"),
-      )
-      .order("desc"),
-    { maxRows: CITY_SCAN_ROWS, maxBytes: CITY_SCAN_BYTES },
-  );
-  // Home, Map and city pages show only these saves, so a cut here hides older cities.
-  if (rows.length >= CITY_SCAN_ROWS || bytes >= CITY_SCAN_BYTES) {
-    logEvent("info", "ready_scan_limit_reached", {
-      rows: rows.length,
-      limit: rows.length >= CITY_SCAN_ROWS ? "rows" : "bytes",
-    });
-  }
-  return rows;
-}
-
 export async function rawReadyPlaceSavesNewestFirst(
   ctx: QueryCtx,
   userId: string,
@@ -390,10 +367,9 @@ export async function readyCitySaves(
   );
 }
 
-export async function fullReadySaves(
+export async function rawFullReadySaves(
   ctx: QueryCtx,
   saves: readonly PlaceSave[],
-  decisions: readonly Removal[],
   maxBytes = CITY_SCAN_BYTES,
 ): Promise<Doc<"items">[]> {
   const { rows, bytes } = await takeWithinBytes(fullSaves(ctx, saves), {
@@ -406,8 +382,17 @@ export async function fullReadySaves(
       limit: "bytes",
     });
   }
-  return rows.flatMap((item) =>
-    item.status === "ready" ? [visibleCitySave(item, decisions)] : [],
+  return rows.filter((item) => item.status === "ready");
+}
+
+export async function fullReadySaves(
+  ctx: QueryCtx,
+  saves: readonly PlaceSave[],
+  decisions: readonly Removal[],
+  maxBytes = CITY_SCAN_BYTES,
+): Promise<Doc<"items">[]> {
+  return (await rawFullReadySaves(ctx, saves, maxBytes)).map((item) =>
+    visibleCitySave(item, decisions),
   );
 }
 
