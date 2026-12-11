@@ -24,7 +24,11 @@ afterEach(() => {
 async function fixture(fields: { email: string; deleting?: boolean }) {
   const t = newConvexTest();
   const userId = await t.run(
-    async (ctx) => await ctx.db.insert("users", fields),
+    async (ctx) =>
+      await ctx.db.insert("users", {
+        ...fields,
+        emailKey: fields.email.toLowerCase(),
+      }),
   );
   const row = () =>
     t.run(async (ctx) => await ctx.db.query("subscriptions").unique());
@@ -191,10 +195,14 @@ describe("grantCreatorPro", () => {
       for (let i = 0; i < 9; i++) {
         await ctx.db.insert("users", {
           email: "shared@example.com",
+          emailKey: "shared@example.com",
           deleting: true,
         });
       }
-      await ctx.db.insert("users", { email: "shared@example.com" });
+      await ctx.db.insert("users", {
+        email: "shared@example.com",
+        emailKey: "shared@example.com",
+      });
     });
 
     expect(
@@ -202,6 +210,21 @@ describe("grantCreatorPro", () => {
         email: "shared@example.com",
       }),
     ).toEqual({ status: "ambiguous" });
+  });
+
+  it("refuses when two live accounts differ only by email case", async () => {
+    const t = newConvexTest();
+    await t.run(async (ctx) => {
+      await ctx.db.insert("users", { email: "Creator@example.com" });
+      await ctx.db.insert("users", { email: "creator@example.com" });
+    });
+    await t.mutation(internal.emailKeys.backfillPage, { cursor: null });
+
+    for (const email of ["creator@example.com", "Creator@example.com"]) {
+      expect(
+        await t.query(internal.creatorAccess.liveUserByEmail, { email }),
+      ).toEqual({ status: "ambiguous" });
+    }
   });
 
   it("uses the shared key when it is already a secret key", async () => {

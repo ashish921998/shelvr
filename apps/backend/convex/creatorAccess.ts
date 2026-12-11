@@ -4,6 +4,7 @@ import type { ActionCtx, QueryCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { liveOwner } from "./model/auth";
+import { emailKey } from "./model/emailKey";
 import { logEvent } from "./model/log";
 import {
   deliverPostHogEvent,
@@ -19,11 +20,11 @@ const EMAIL_PAGE = 10;
 
 async function liveUsersWithEmail(
   ctx: QueryCtx,
-  email: string,
+  key: string,
 ): Promise<Id<"users">[] | "too_many"> {
   const rows = await ctx.db
     .query("users")
-    .withIndex("email", (q) => q.eq("email", email))
+    .withIndex("by_email_key", (q) => q.eq("emailKey", key))
     .take(EMAIL_PAGE);
   if (rows.length === EMAIL_PAGE) return "too_many";
   const ids: Id<"users">[] = [];
@@ -47,16 +48,9 @@ export const liveUserByEmail = internalQuery({
     v.object({ status: v.literal("ambiguous") }),
   ),
   handler: async (ctx, { email }): Promise<EmailMatch> => {
-    const typed = email.trim();
-    const lower = typed.toLowerCase();
-    const forms = lower === typed ? [typed] : [typed, lower];
-    const ids = new Set<Id<"users">>();
-    for (const form of forms) {
-      const found = await liveUsersWithEmail(ctx, form);
-      if (found === "too_many") return { status: "ambiguous" };
-      for (const id of found) ids.add(id);
-    }
-    const [userId, ...others] = [...ids];
+    const found = await liveUsersWithEmail(ctx, emailKey(email));
+    if (found === "too_many") return { status: "ambiguous" };
+    const [userId, ...others] = found;
     if (userId === undefined) return { status: "missing" };
     if (others.length > 0) return { status: "ambiguous" };
     return { status: "found", userId };

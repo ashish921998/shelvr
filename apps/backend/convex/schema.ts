@@ -50,9 +50,11 @@ export default defineSchema({
     appleRefreshToken: v.optional(v.string()),
     deleting: v.optional(v.boolean()),
     cityStampsClaimedAt: v.optional(v.number()),
+    emailKey: v.optional(v.string()),
   })
     .index("email", ["email"])
-    .index("phone", ["phone"]),
+    .index("phone", ["phone"])
+    .index("by_email_key", ["emailKey"]),
 
   appleTokens: defineTable({
     userId: v.id("users"),
