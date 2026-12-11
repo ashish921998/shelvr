@@ -12,6 +12,7 @@ import {
   isKnownChain,
   keepSuggestion,
   dayKm,
+  dayRhythm,
   layoutTripPlan,
   mergeSavedNamesakes,
   namesake,
@@ -22,6 +23,8 @@ import {
   dayTripSearches,
   planDayTrips,
   routeKm,
+  rhythmNeeds,
+  rhythmSuggestions,
   routeOrder,
   saveWhy,
   searchPoints,
@@ -33,7 +36,7 @@ import {
   type PlannedStop,
   type Suggestion,
 } from "./tripSuggest";
-import { TRIP_INTERESTS } from "./tripPlan";
+import { TRIP_INTERESTS, type TripInterest } from "./tripPlan";
 import type { PlanPlace, PlanSource } from "./plan";
 
 const LISBON = { lat: 38.7223, lng: -9.1393 };
@@ -153,13 +156,14 @@ describe("searchQueues", () => {
     expect(food.map((s) => s.query)).toEqual([
       "ramen",
       "restaurants",
+      "bakery",
       "local food",
       "ramen",
       "restaurants",
+      "bakery",
       "local food",
-      "ramen",
     ]);
-    expect(food.slice(0, 3).every((s) => s.at === food[0].at)).toBe(true);
+    expect(food.slice(0, 4).every((s) => s.at === food[0].at)).toBe(true);
     expect(sights[0]).toMatchObject({
       interest: "sights",
       query: "attractions",
@@ -186,7 +190,7 @@ describe("searchQueues", () => {
     ]);
     const second = nextBatch(queues, () => true, 2);
     expect(second.map((s) => [s.interest, s.query])).toEqual([
-      ["food", "local food"],
+      ["food", "bakery"],
       ["coffee", "coffee"],
     ]);
   });
@@ -1056,6 +1060,158 @@ describe("routeOrder", () => {
     expect(routeOrder([...stops])).toEqual(first);
     expect(crossings(first)).toBe(0);
     expect(routeKm(first)).toBeLessThanOrEqual(routeKm(stops));
+  });
+});
+
+describe("day rhythm", () => {
+  const paris = (
+    name: string,
+    lat: number,
+    lng: number,
+    category: string,
+    source: PlannedStop["source"] = "suggested",
+  ): PlannedStop => ({
+    source,
+    name,
+    lat,
+    lng,
+    category,
+    ...(source === "save" ? { itemId: "items|1" as Id<"items"> } : {}),
+  });
+  const louvre = paris("Louvre", 48.8606, 2.3376, "Museum", "save");
+  const orangerie = paris("Musée de l'Orangerie", 48.8638, 2.3227, "Museum");
+  const stohrer = paris("Stohrer", 48.8645, 2.3466, "Bakery");
+  const comptoir = paris(
+    "Le Comptoir du Relais",
+    48.8521,
+    2.3389,
+    "Restaurant",
+  );
+  const janou = paris("Chez Janou", 48.8582, 2.3672, "Restaurant");
+  const bar = paris("Le Mary Celeste", 48.8627, 2.3631, "Nightlife");
+  const pompidou = paris("Centre Pompidou", 48.8607, 2.3522, "Museum");
+  const stay = { lat: 48.859, lng: 2.362 };
+  const names = (day: PlannedStop[]) =>
+    day.map((stop) => `${stop.name}${stop.slot ? ` (${stop.slot})` : ""}`);
+
+  it("asks for breakfast, lunch and dinner only when food is chosen", () => {
+    const counts = (rhythm: ReturnType<typeof dayRhythm>) =>
+      Object.fromEntries(rhythm.quota);
+    expect(counts(dayRhythm("balanced", ["culture", "food"]))).toEqual({
+      breakfast: 1,
+      activity: 2,
+      meal: 2,
+    });
+    expect(dayRhythm("balanced", ["culture", "food"]).meals).toEqual([
+      "lunch",
+      "dinner",
+    ]);
+    expect(counts(dayRhythm("packed", ["food", "drinks"]))).toEqual({
+      breakfast: 1,
+      activity: 3,
+      meal: 2,
+      drinks: 1,
+    });
+    expect(counts(dayRhythm("easy", ["culture", "food"]))).toEqual({
+      breakfast: 1,
+      activity: 1,
+      meal: 1,
+    });
+    expect(counts(dayRhythm("balanced", ["culture", "sights"]))).toEqual({
+      activity: 5,
+    });
+    expect(
+      Object.fromEntries(
+        rhythmNeeds(dayRhythm("balanced", ["culture", "sights"]), 3, []),
+      ),
+    ).toEqual({});
+  });
+
+  it("runs a museum-and-food day as breakfast, a museum, lunch, a museum, then dinner", () => {
+    const plan = layoutTripPlan(
+      [louvre, janou, pompidou, comptoir, orangerie, stohrer],
+      { days: 1, pace: "balanced", stay, interests: ["culture", "food"] },
+    );
+    expect(plan.days[0].map((stop) => stop.category)).toEqual([
+      "Bakery",
+      "Museum",
+      "Restaurant",
+      "Museum",
+      "Restaurant",
+    ]);
+    expect(plan.days[0].map((stop) => stop.slot)).toEqual([
+      "morning",
+      undefined,
+      "lunch",
+      undefined,
+      "dinner",
+    ]);
+    expect(plan.days[0].map((stop) => stop.name)).toContain("Louvre");
+    expect(plan.unplanned.map((stop) => stop.category)).toEqual(["Museum"]);
+  });
+
+  it("puts drinks after the afternoon and before dinner, so the bar keeps its evening slot", () => {
+    const plan = layoutTripPlan(
+      [louvre, bar, janou, comptoir, orangerie, stohrer, pompidou],
+      {
+        days: 1,
+        pace: "packed",
+        stay,
+        interests: ["culture", "food", "drinks"],
+      },
+    );
+    expect(names(plan.days[0])).toEqual([
+      "Stohrer (morning)",
+      expect.any(String),
+      expect.any(String),
+      expect.stringContaining("(lunch)"),
+      expect.any(String),
+      "Le Mary Celeste (evening)",
+      expect.stringContaining("(dinner)"),
+    ]);
+  });
+
+  it("keeps lunch ahead of drinks when a day has only one meal", () => {
+    const plan = layoutTripPlan([louvre, bar, janou, orangerie, stohrer], {
+      days: 1,
+      pace: "balanced",
+      stay,
+      interests: ["culture", "food", "drinks"],
+    });
+    expect(names(plan.days[0])).toEqual([
+      "Stohrer (morning)",
+      expect.any(String),
+      "Chez Janou (lunch)",
+      expect.any(String),
+      "Le Mary Celeste (evening)",
+    ]);
+  });
+
+  it("picks a bakery and enough restaurants for the rhythm even when the lists put museums first", () => {
+    const as = (interest: TripInterest, stops: PlannedStop[]) =>
+      stops.map((stop): Suggestion => ({ ...stop, interest }));
+    const lists = new Map<TripInterest, Suggestion[]>([
+      ["culture", as("culture", [orangerie, pompidou])],
+      ["food", as("food", [comptoir, janou, stohrer])],
+    ]);
+    const needs = rhythmNeeds(dayRhythm("balanced", ["culture", "food"]), 1, [
+      louvre,
+    ]);
+    expect(Object.fromEntries(needs)).toEqual({
+      breakfast: 1,
+      activity: 1,
+      meal: 2,
+    });
+    const picked = rhythmSuggestions(lists, ["culture", "food"], 4, needs);
+    expect(picked.map((stop) => stop.name).sort()).toEqual([
+      "Chez Janou",
+      "Le Comptoir du Relais",
+      "Musée de l'Orangerie",
+      "Stohrer",
+    ]);
+    expect(
+      balanceSuggestions(lists, ["culture", "food"], 4).map((s) => s.name),
+    ).not.toContain("Stohrer");
   });
 });
 

@@ -38,7 +38,7 @@ export const INTEREST_CATEGORIES: Record<TripInterest, readonly string[]> = {
 
 /** Plain words that search an interest when the saves offer no taste of their own. Never the bare word "landmark": it returns junk. */
 export const GENERIC_QUERIES: Record<TripInterest, readonly string[]> = {
-  food: ["restaurants", "local food"],
+  food: ["restaurants", "bakery", "local food"],
   coffee: ["coffee", "cafes"],
   drinks: ["bars", "cocktails"],
   culture: ["museums", "galleries"],
@@ -513,6 +513,132 @@ const isMorning = (stop: PlannedStop) =>
 const isEvening = (stop: PlannedStop) =>
   stop.category !== undefined && EVENING.has(stop.category);
 
+export type StopKind = "breakfast" | "meal" | "drinks" | "activity";
+
+const KIND_ORDER: readonly StopKind[] = [
+  "meal",
+  "breakfast",
+  "activity",
+  "drinks",
+];
+
+export function kindOf(stop: { category?: string }): StopKind {
+  if (stop.category === undefined) return "activity";
+  if (MORNING.has(stop.category)) return "breakfast";
+  if (stop.category === "Restaurant") return "meal";
+  if (EVENING.has(stop.category)) return "drinks";
+  return "activity";
+}
+
+type RhythmStep = "breakfast" | "activity" | "lunch" | "dinner" | "evening";
+
+const RHYTHM: Record<TripPace, readonly RhythmStep[]> = {
+  easy: ["breakfast", "activity", "lunch"],
+  balanced: ["breakfast", "activity", "lunch", "activity", "evening"],
+  packed: [
+    "breakfast",
+    "activity",
+    "activity",
+    "lunch",
+    "activity",
+    "evening",
+    "dinner",
+  ],
+};
+
+export type DayRhythm = {
+  quota: ReadonlyMap<StopKind, number>;
+  meals: TripSlot[];
+};
+
+function stepKind(
+  step: RhythmStep,
+  has: (interest: TripInterest) => boolean,
+  pace: TripPace,
+): { kind: StopKind; meal?: TripSlot } {
+  const meal = (slot: TripSlot) =>
+    has("food") ? { kind: "meal" as const, meal: slot } : null;
+  if (step === "breakfast")
+    return { kind: has("food") || has("coffee") ? "breakfast" : "activity" };
+  if (step === "lunch") return meal("lunch") ?? { kind: "activity" };
+  if (step === "dinner") return meal("dinner") ?? { kind: "activity" };
+  if (step === "evening" && has("drinks")) return { kind: "drinks" };
+  if (step === "evening" && pace === "balanced")
+    return meal("dinner") ?? { kind: "activity" };
+  return { kind: "activity" };
+}
+
+export function dayRhythm(
+  pace: TripPace,
+  interests: readonly TripInterest[],
+): DayRhythm {
+  const has = (interest: TripInterest) => interests.includes(interest);
+  const quota = new Map<StopKind, number>();
+  const meals: TripSlot[] = [];
+  for (const step of RHYTHM[pace]) {
+    const { kind, meal } = stepKind(step, has, pace);
+    quota.set(kind, (quota.get(kind) ?? 0) + 1);
+    if (meal) meals.push(meal);
+  }
+  return { quota, meals };
+}
+
+function typed(rhythm: DayRhythm): boolean {
+  return [...rhythm.quota.keys()].some((kind) => kind !== "activity");
+}
+
+export function rhythmNeeds(
+  rhythm: DayRhythm,
+  days: number,
+  saves: readonly { category?: string }[],
+): Map<StopKind, number> {
+  const needs = new Map<StopKind, number>();
+  if (!typed(rhythm)) return needs;
+  for (const [kind, perDay] of rhythm.quota) {
+    const saved = saves.filter((save) => kindOf(save) === kind).length;
+    needs.set(kind, Math.max(0, perDay * days - saved));
+  }
+  return needs;
+}
+
+export function rhythmSuggestions(
+  lists: ReadonlyMap<TripInterest, Suggestion[]>,
+  interests: readonly TripInterest[],
+  count: number,
+  needs: ReadonlyMap<StopKind, number>,
+  chains: ReadonlySet<string> = new Set(),
+): Suggestion[] {
+  const picked: Suggestion[] = [];
+  const without = (keep: (place: Suggestion) => boolean) =>
+    new Map(
+      [...lists].map(([interest, list]) => [
+        interest,
+        list.filter((place) => keep(place) && !alreadyTaken(picked, place)),
+      ]),
+    );
+  for (const kind of KIND_ORDER) {
+    const want = Math.min(needs.get(kind) ?? 0, count - picked.length);
+    if (want <= 0) continue;
+    picked.push(
+      ...balanceSuggestions(
+        without((place) => kindOf(place) === kind),
+        interests,
+        want,
+        chains,
+      ),
+    );
+  }
+  picked.push(
+    ...balanceSuggestions(
+      without(() => true),
+      interests,
+      count - picked.length,
+      chains,
+    ),
+  );
+  return picked;
+}
+
 /** Walking length of a route in order, in km. */
 export function routeKm(stops: LatLng[]): number {
   let km = 0;
@@ -529,14 +655,107 @@ export function dayKm(stops: LatLng[], stay?: LatLng): number {
 /** Shorter by more than rounding: keeps ties on the earlier order, so the result is deterministic. */
 const EPSILON_KM = 1e-9;
 
+type RouteSoFar = {
+  meals: number;
+  activities: number;
+  afterLunch: number;
+  started: boolean;
+  drinks: boolean;
+  last?: StopKind;
+};
+
+const OFF_RHYTHM_KM = 10_000;
+
+function offRhythm(
+  so: RouteSoFar,
+  kind: StopKind,
+  all: { meals: number; activities: number },
+): number {
+  let off = 0;
+  if (kind === "breakfast" && so.started) off++;
+  if (so.drinks && kind !== "drinks" && kind !== "meal") off++;
+  if (kind === "meal" && so.activities === 0 && all.activities > 0) off++;
+  if (kind === "meal" && so.last === "meal") off++;
+  if (kind === "meal" && so.drinks && so.meals === 0) off++;
+  if (kind === "activity" && all.meals >= 2 && so.meals === all.meals) off++;
+  return off;
+}
+
+function after(so: RouteSoFar, kind: StopKind): RouteSoFar {
+  return {
+    meals: so.meals + (kind === "meal" ? 1 : 0),
+    activities: so.activities + (kind === "activity" ? 1 : 0),
+    afterLunch: so.afterLunch + (kind === "activity" && so.meals > 0 ? 1 : 0),
+    started: so.started || kind !== "breakfast",
+    drinks: so.drinks || kind === "drinks",
+    last: kind,
+  };
+}
+
+function rhythmOrder(stops: PlannedStop[], stay?: LatLng): PlannedStop[] {
+  const kinds = stops.map(kindOf);
+  const all = {
+    meals: kinds.filter((kind) => kind === "meal").length,
+    activities: kinds.filter((kind) => kind === "activity").length,
+  };
+  let best: PlannedStop[] = [];
+  let bestCost = Infinity;
+  const extend = (
+    route: PlannedStop[],
+    left: number[],
+    cost: number,
+    so: RouteSoFar,
+  ) => {
+    if (cost >= bestCost - EPSILON_KM) return;
+    if (left.length === 0) {
+      const last = route[route.length - 1];
+      const idleAfternoon =
+        all.activities >= 2 && all.meals > 0 && so.afterLunch === 0;
+      const total =
+        cost +
+        (stay === undefined ? 0 : distanceKm(last, stay)) +
+        (idleAfternoon ? OFF_RHYTHM_KM : 0);
+      if (total < bestCost - EPSILON_KM) {
+        best = route;
+        bestCost = total;
+      }
+      return;
+    }
+    for (const i of left) {
+      const next = stops[i];
+      const from = route.length === 0 ? stay : route[route.length - 1];
+      const leg = from === undefined ? 0 : distanceKm(from, next);
+      extend(
+        [...route, next],
+        left.filter((j) => j !== i),
+        cost + leg + OFF_RHYTHM_KM * offRhythm(so, kinds[i], all),
+        after(so, kinds[i]),
+      );
+    }
+  };
+  extend(
+    [],
+    stops.map((_, i) => i),
+    0,
+    { meals: 0, activities: 0, afterLunch: 0, started: false, drinks: false },
+  );
+  return best;
+}
+
 /**
  * Orders a day's stops as the shortest route, trying every order (a day holds at most
  * `STOPS_PER_DAY.packed` stops, so at most 5,040). With a stay the route leaves it and comes
  * back to it. A day with a cafe or bakery starts at one, and a day with a bar ends at one;
- * ties go to the earlier order.
+ * ties go to the earlier order. With `rhythm`, the route also keeps the day's rhythm where it
+ * can: breakfast, something to do, lunch, something else, dinner, then drinks.
  */
-export function routeOrder(stops: PlannedStop[], stay?: LatLng): PlannedStop[] {
+export function routeOrder(
+  stops: PlannedStop[],
+  stay?: LatLng,
+  rhythm = false,
+): PlannedStop[] {
   if (stops.length <= 1) return [...stops];
+  if (rhythm) return rhythmOrder(stops, stay);
   const mornings = stops.some(isMorning);
   const evenings = stops.some(isEvening);
   let best: PlannedStop[] = [];
@@ -567,12 +786,35 @@ export function routeOrder(stops: PlannedStop[], stay?: LatLng): PlannedStop[] {
   return best;
 }
 
+function rhythmSlots(route: PlannedStop[], meals: TripSlot[]): PlannedStop[] {
+  let meal = 0;
+  let dinner = false;
+  let evening = false;
+  return route.map((stop, i) => {
+    const { slot: _old, ...plain } = stop;
+    if (i === 0 && isMorning(stop)) return { ...plain, slot: "morning" };
+    if (isEvening(stop) && !dinner && !evening) {
+      evening = true;
+      return { ...plain, slot: "evening" };
+    }
+    if (stop.category !== "Restaurant" || meal >= meals.length) return plain;
+    const slot = meals[meal++];
+    dinner ||= slot === "dinner";
+    return { ...plain, slot };
+  });
+}
+
 /**
  * Slots that agree with the route: a cafe or bakery that opens the day is morning, a bar
  * that closes it is evening, the first restaurant in the first half is lunch and the
  * first in the second half dinner. Any other stop gets no slot rather than a wrong one.
+ * With the day's meals, restaurants take them in order, and a bar after dinner has no slot.
  */
-function slotsAlong(route: PlannedStop[]): PlannedStop[] {
+function slotsAlong(
+  route: PlannedStop[],
+  meals: TripSlot[] = [],
+): PlannedStop[] {
+  if (meals.length > 0) return rhythmSlots(route, meals);
   const mid = (route.length - 1) / 2;
   let lunch = false;
   let dinner = false;
@@ -883,11 +1125,14 @@ function eligibleDays(days: DayPlan[], stop: PlannedStop): number[] {
     .map(({ i }) => i);
 }
 
-function fillDays(days: DayPlan[], suggestions: PlannedStop[]): PlannedStop[] {
+function fillDays(
+  days: DayPlan[],
+  suggestions: PlannedStop[],
+  capacity: (d: number) => number = (d) => days[d].room - days[d].stops.length,
+): PlannedStop[] {
   const eligible = suggestions.map((stop) => eligibleDays(days, stop));
   const taken: number[][] = days.map(() => []);
-  const room = (d: number) =>
-    days[d].room - days[d].stops.length - taken[d].length;
+  const room = (d: number) => capacity(d) - taken[d].length;
   const place = (s: number, seen: Set<number>): boolean => {
     const open = eligible[s].find((d) => room(d) > 0);
     if (open !== undefined) {
@@ -912,6 +1157,39 @@ function fillDays(days: DayPlan[], suggestions: PlannedStop[]): PlannedStop[] {
     ),
   );
   return left;
+}
+
+function fillByRhythm(
+  days: DayPlan[],
+  suggestions: PlannedStop[],
+  rhythm: DayRhythm,
+): PlannedStop[] {
+  let left = suggestions;
+  for (const kind of KIND_ORDER) {
+    const perDay = rhythm.quota.get(kind) ?? 0;
+    if (perDay === 0) continue;
+    const free = (d: number) => days[d].room - days[d].stops.length;
+    const missed = new Set(
+      fillDays(
+        days,
+        left.filter((stop) => kindOf(stop) === kind),
+        (d) =>
+          days[d].away
+            ? free(d)
+            : Math.min(
+                free(d),
+                perDay -
+                  days[d].stops.filter((stop) => kindOf(stop) === kind).length,
+              ),
+      ),
+    );
+    left = left.filter((stop) => kindOf(stop) !== kind || missed.has(stop));
+  }
+  const activity = (stop: PlannedStop) => kindOf(stop) === "activity";
+  return fillDays(days, [
+    ...left.filter(activity),
+    ...left.filter((stop) => !activity(stop)),
+  ]);
 }
 
 function interleave(
@@ -951,9 +1229,16 @@ function citySaveDays(
  */
 export function layoutTripPlan(
   stops: PlannedStop[],
-  options: { days: number; pace: TripPace; stay?: LatLng },
+  options: {
+    days: number;
+    pace: TripPace;
+    stay?: LatLng;
+    interests?: readonly TripInterest[];
+  },
 ): { days: PlannedStop[][]; unplanned: PlannedStop[] } {
   const perDay = STOPS_PER_DAY[options.pace];
+  const rhythm = dayRhythm(options.pace, options.interests ?? []);
+  const rhythmic = typed(rhythm);
   const { dayTrips, city } = planDayTrips(
     stops.filter((stop) => !isSuggested(stop)),
     options,
@@ -990,7 +1275,9 @@ export function layoutTripPlan(
   const unplanned = [
     ...city.slice(room),
     ...saveDays.left,
-    ...fillDays(days, suggestions),
+    ...(rhythmic
+      ? fillByRhythm(days, suggestions, rhythm)
+      : fillDays(days, suggestions)),
   ];
   const rank = new Map(stops.map((stop, i) => [stop, i]));
   const firstRank = (group: PlannedStop[]) =>
@@ -1004,7 +1291,10 @@ export function layoutTripPlan(
   const dayTripDays = days.slice(cityDays).map((day) => day.stops);
   return {
     days: interleave(cityOrder, dayTripDays).map((group) =>
-      slotsAlong(routeOrder(group, options.stay)),
+      slotsAlong(
+        routeOrder(group, options.stay, rhythmic),
+        rhythmic ? rhythm.meals : [],
+      ),
     ),
     unplanned: unplanned.sort(
       (a, b) => (rank.get(a) ?? 0) - (rank.get(b) ?? 0),

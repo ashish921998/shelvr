@@ -998,6 +998,78 @@ describe("createTripPlan with Apple Maps", () => {
     expect(cityDay.length).toBeGreaterThan(1);
   });
 
+  it("starts a museum-and-food day at a bakery, then a museum, lunch, a museum and dinner", async () => {
+    await stubMaps();
+    let n = 0;
+    const fetchMock = vi.fn(async (input: string) => {
+      const url = new URL(input);
+      if (url.pathname === "/v1/token")
+        return Response.json({ accessToken: "maps", expiresInSeconds: 1800 });
+      if (!url.searchParams.has("includePoiCategories"))
+        return Response.json({ results: [] });
+      const q = url.searchParams.get("q");
+      const category =
+        q === "bakery"
+          ? "Bakery"
+          : url.searchParams.get("includePoiCategories")!.split(",")[0];
+      n++;
+      return reply(
+        [0, 1, 2].map((k) => ({
+          name: `${category} ${n}-${k}`,
+          id: `${category}-${n}-${k}`,
+          poiCategory: category,
+          latitude: 38.712 + k * 0.002,
+          longitude: -9.14 + n * 0.001,
+        })),
+      );
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const { t } = await setup([
+      {
+        title: "Museu do Oriente",
+        places: ["Museu do Oriente"],
+        pins: [
+          {
+            name: "Museu do Oriente",
+            lat: 38.713,
+            lng: -9.14,
+            appleId: "A-oriente",
+            category: "Museum",
+          },
+        ],
+      },
+    ]);
+    const result = await t.action(api.tripPlanner.createTripPlan, {
+      city: "Lisbon",
+      days: 1,
+      pace: "balanced",
+      interests: ["culture", "food"],
+      locale: "en-GB",
+    });
+    expect(searches(fetchMock).map((search) => search.q)).toContain("bakery");
+    const trip = await t.query(api.tripPlannerData.getTripPlan, {
+      tripId: result.tripId!,
+    });
+    const [day] = trip!.days;
+    const kind = (name: string) =>
+      name === "Museu do Oriente" ? "Museum" : name.split(" ")[0];
+    expect(day.map((stop) => kind(stop.name))).toEqual([
+      "Bakery",
+      "Museum",
+      "Restaurant",
+      "Museum",
+      "Restaurant",
+    ]);
+    expect(day.map((stop) => stop.slot)).toEqual([
+      "morning",
+      undefined,
+      "lunch",
+      undefined,
+      "dinner",
+    ]);
+    expect(day.some((stop) => stop.name === "Museu do Oriente")).toBe(true);
+  });
+
   it("stores the interests sent and suggests nothing when none are", async () => {
     await stubMaps();
     const fetchMock = fakeApple();
