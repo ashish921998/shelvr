@@ -148,7 +148,7 @@ Shelvr is a private save-it-for-later app for Instagram Reels and TikToks. It us
 Account access:
 
 1. Launch Shelvr and tap "Get started".
-2. Answer or skip the questions about saves, plans and cities, then pick a city to try.
+2. Choose Date nights or Trips (this question has no Skip), answer or skip the questions about saves and cities, then pick a city to try.
 3. On the sample reel, follow the pills to Share, then Shelvr. This is a demonstration drawn inside the app.
 4. Shelvr asks you to sign in: choose Continue with Apple. App Review may use its own Apple account; no invitation or code is needed.
 

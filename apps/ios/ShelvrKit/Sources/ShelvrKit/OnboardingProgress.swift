@@ -32,6 +32,8 @@ public struct OnboardingProgress: Codable, Sendable {
     if goals != ["date"] && goals != ["travel"] {
       goals = []
       awaitingAccountAccess = nil
+      viewed?.remove(.goal)
+      completed?.remove(.goal)
       if step != .opener { step = .goal }
     } else if !steps.contains(step), let next = neighbor(1) { step = next }
   }

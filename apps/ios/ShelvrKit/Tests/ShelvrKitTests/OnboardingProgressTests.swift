@@ -78,8 +78,11 @@ import Testing
   signingIn.goals = ["date", "food"]
   signingIn.step = .notifications
   signingIn.awaitingAccountAccess = true
+  signingIn.viewed = [.opener, .goal]
+  signingIn.completed = [.opener, .goal]
   signingIn.resume()
   #expect(signingIn.step == .goal && signingIn.awaitingAccountAccess == nil)
+  #expect(signingIn.viewed == [.opener] && signingIn.completed == [.opener])
 
   var fresh = OnboardingProgress()
   fresh.resume()

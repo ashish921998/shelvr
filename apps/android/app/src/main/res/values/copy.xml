@@ -854,7 +854,7 @@
     <string name="onboardingQ_cityBody" formatted="false">We’ll practice with a real reel about its hidden gems.</string>
     <string name="onboardingNotify_title" formatted="false">Don’t miss the places you saved.</string>
     <string name="onboardingNotify_sub" formatted="false">Shelvr brings them back before a trip, and when you can still go.</string>
-    <string name="onboardingNotify_subDate" formatted="false">Shelvr brings them back while you can still go, right when you’re planning a night out.</string>
+    <string name="onboardingNotify_subDate" formatted="false">Shelvr brings them back while you can still go.</string>
     <string name="onboardingNotify_allow" formatted="false">Turn on reminders</string>
     <string name="onboardingNotify_now" formatted="false">now</string>
     <string name="aha_shareTitle" formatted="false">Try saving this reel.</string>

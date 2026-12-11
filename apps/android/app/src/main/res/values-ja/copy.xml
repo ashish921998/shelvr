@@ -829,7 +829,7 @@
     <string name="onboardingQ_cityBody" formatted="false">その街の穴場を紹介する実際のリールで練習します。</string>
     <string name="onboardingNotify_title" formatted="false">保存した場所を見逃さないように。</string>
     <string name="onboardingNotify_sub" formatted="false">旅行の前や、まだ行けるうちに、Shelvrがお知らせします。</string>
-    <string name="onboardingNotify_subDate" formatted="false">まだ行けるうちに、お出かけを計画するタイミングでShelvrがお知らせします。</string>
+    <string name="onboardingNotify_subDate" formatted="false">まだ行けるうちに、Shelvrがお知らせします。</string>
     <string name="onboardingNotify_allow" formatted="false">リマインダーをオンにする</string>
     <string name="onboardingNotify_now" formatted="false">今</string>
     <string name="aha_shareTitle" formatted="false">このリールを保存してみよう。</string>
