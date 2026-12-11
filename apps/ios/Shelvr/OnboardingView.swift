@@ -678,7 +678,7 @@ struct OnboardingStickers: View {
 
   private var items: [(emoji: String, text: String)] {
     var items = [(answers.trip ? "✈️" : "🍷", copy(answers.trip ? "onboardingQ.goalTravel" : "onboardingQ.goalDate")), ("📍", city)]
-    if let count = answers.savedCount { items.append((Self.savedEmoji[count] ?? "📌", copy("onboardingSticker.saved" + count))) }
+    if let count = answers.savedCount { items.append((Self.savedEmoji[count] ?? "📌", copy("onboardingSticker.saved\(count)"))) }
     if answers.been > 0 { items.append(("🛂", copy("onboardingSticker.been", count: answers.been))) }
     return items
   }
