@@ -1,0 +1,130 @@
+// @vitest-environment edge-runtime
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { internal } from "./_generated/api";
+import {
+  newConvexTest,
+  revenuecatSnapshot,
+  stubRevenueCatFetch,
+} from "./test.setup";
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.stubEnv("REVENUECAT_API_KEY", "appl_test");
+  vi.stubEnv("REVENUECAT_SECRET_API_KEY", "sk_test");
+  vi.stubEnv("REVENUECAT_ENTITLEMENT_ID", "Shelvr Pro");
+});
+
+afterEach(() => {
+  vi.clearAllTimers();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
+
+async function fixture(fields: { email: string; deleting?: boolean }) {
+  const t = newConvexTest();
+  const userId = await t.run(
+    async (ctx) => await ctx.db.insert("users", fields),
+  );
+  const row = () =>
+    t.run(async (ctx) => await ctx.db.query("subscriptions").unique());
+  const grant = (email: string, days = 30) =>
+    t.action(internal.creatorAccess.grantCreatorPro, { email, days });
+  return { userId, row, grant };
+}
+
+function promoGrant() {
+  return revenuecatSnapshot({
+    productId: "rc_promo_Shelvr_Pro_custom",
+    expiresAt: Date.now() + 30 * 86_400_000,
+  });
+}
+
+describe("grantCreatorPro", () => {
+  it("grants Pro through RevenueCat to the account with that email", async () => {
+    const f = await fixture({ email: "creator@example.com" });
+    const fetchMock = stubRevenueCatFetch(promoGrant());
+
+    const result = await f.grant(" Creator@Example.com ");
+
+    expect(result.userId).toBe(f.userId);
+    const post = fetchMock.mock.calls.find(
+      ([, init]) => (init as RequestInit | undefined)?.method === "POST",
+    );
+    expect(post?.[0]).toBe(
+      `https://api.revenuecat.com/v1/subscribers/${f.userId}/entitlements/Shelvr%20Pro/promotional`,
+    );
+    const init = post?.[1] as RequestInit;
+    expect(new Headers(init.headers).get("Authorization")).toBe(
+      "Bearer sk_test",
+    );
+    expect(JSON.parse(init.body as string)).toEqual({
+      end_time_ms: result.expiresAt,
+    });
+    expect(await f.row()).toMatchObject({ userId: f.userId, status: "pro" });
+  });
+
+  it("uses the shared key when it is already a secret key", async () => {
+    vi.stubEnv("REVENUECAT_SECRET_API_KEY", "");
+    vi.stubEnv("REVENUECAT_API_KEY", "sk_shared");
+    const f = await fixture({ email: "creator@example.com" });
+    const fetchMock = stubRevenueCatFetch(promoGrant());
+
+    await f.grant("creator@example.com");
+
+    const post = fetchMock.mock.calls.find(
+      ([, init]) => (init as RequestInit | undefined)?.method === "POST",
+    );
+    expect(
+      new Headers((post?.[1] as RequestInit).headers).get("Authorization"),
+    ).toBe("Bearer sk_shared");
+  });
+
+  it("refuses an email no live account uses, before calling RevenueCat", async () => {
+    const f = await fixture({ email: "gone@example.com", deleting: true });
+    const fetchMock = stubRevenueCatFetch(promoGrant());
+
+    await expect(f.grant("gone@example.com")).rejects.toThrow(
+      /No account uses this email/,
+    );
+    await expect(f.grant("nobody@example.com")).rejects.toThrow(
+      /No account uses this email/,
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("refuses to grant with only a public RevenueCat key", async () => {
+    vi.stubEnv("REVENUECAT_SECRET_API_KEY", "");
+    const f = await fixture({ email: "creator@example.com" });
+    const fetchMock = stubRevenueCatFetch(promoGrant());
+
+    await expect(f.grant("creator@example.com")).rejects.toThrow(
+      /REVENUECAT_SECRET_API_KEY/,
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("rejects a length that is not a whole number of days", async () => {
+    const f = await fixture({ email: "creator@example.com" });
+    const fetchMock = stubRevenueCatFetch(promoGrant());
+
+    await expect(f.grant("creator@example.com", 0)).rejects.toThrow(/days/);
+    await expect(f.grant("creator@example.com", 1.5)).rejects.toThrow(/days/);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("stops when RevenueCat refuses the grant", async () => {
+    const f = await fixture({ email: "creator@example.com" });
+    const fetchMock = vi
+      .fn()
+      .mockImplementation(async (_url: string, init?: RequestInit) =>
+        init?.method === "POST"
+          ? new Response("forbidden", { status: 403 })
+          : Response.json(promoGrant()),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(f.grant("creator@example.com")).rejects.toThrow(/HTTP 403/);
+    expect(await f.row()).toBeNull();
+  });
+});

@@ -21,6 +21,7 @@ import type * as cancelSurvey from "../cancelSurvey.js";
 import type * as cityPhotoLookup from "../cityPhotoLookup.js";
 import type * as cityPhotos from "../cityPhotos.js";
 import type * as cityStamps from "../cityStamps.js";
+import type * as creatorAccess from "../creatorAccess.js";
 import type * as crons from "../crons.js";
 import type * as datePlanData from "../datePlanData.js";
 import type * as datePlans from "../datePlans.js";
@@ -179,6 +180,7 @@ declare const fullApi: ApiFromModules<{
   cityPhotoLookup: typeof cityPhotoLookup;
   cityPhotos: typeof cityPhotos;
   cityStamps: typeof cityStamps;
+  creatorAccess: typeof creatorAccess;
   crons: typeof crons;
   datePlanData: typeof datePlanData;
   datePlans: typeof datePlans;
