@@ -754,6 +754,80 @@ describe("createTripPlan with Apple Maps", () => {
     expect(summary).toMatchObject({ stopCount: 10, savedCount: 3 });
   });
 
+  it("gives a far save its own day, filled from searches near it, not a leg of a city day", async () => {
+    await stubMaps();
+    const lisbon = fakeApple();
+    const fetchMock = vi.fn(async (input: string) => {
+      const url = new URL(input);
+      const near = url.searchParams.get("searchLocation");
+      if (
+        url.searchParams.has("includePoiCategories") &&
+        near === "38.7876,-9.3906"
+      ) {
+        return reply([
+          {
+            name: "Tascantiga",
+            id: "sintra-food",
+            poiCategory: "Restaurant",
+            latitude: 38.7975,
+            longitude: -9.3893,
+          },
+          {
+            name: "Cais do Sodré lunch",
+            id: "lisbon-food",
+            poiCategory: "Restaurant",
+            latitude: 38.706,
+            longitude: -9.144,
+          },
+        ]);
+      }
+      return lisbon(input);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const pin = (name: string, lat: number, lng: number, category: string) => ({
+      title: name,
+      places: [name],
+      pins: [{ name, lat, lng, appleId: `A-${name}`, category }],
+    });
+    const { t } = await setup([
+      pin("Ramen Shop", 38.712, -9.14, "Restaurant"),
+      pin("Pena Palace", 38.7876, -9.3906, "Castle"),
+      pin("Red Frog", 38.72, -9.145, "Nightlife"),
+      pin("Miradouro", 38.7155, -9.1305, "Landmark"),
+    ]);
+
+    const result = await t.action(api.tripPlanner.createTripPlan, {
+      city: "Lisbon",
+      days: 2,
+      pace: "balanced",
+      interests: ["culture", "food"],
+      locale: "en-GB",
+    });
+    const asked = fetchMock.mock.calls
+      .map(([input]) => new URL(input))
+      .filter((url) => url.searchParams.has("includePoiCategories"));
+    expect(
+      asked
+        .filter(
+          (url) => url.searchParams.get("searchLocation") === "38.7876,-9.3906",
+        )
+        .map((url) => url.searchParams.get("q")),
+    ).toEqual(["restaurants", "museums"]);
+
+    const trip = await t.query(api.tripPlannerData.getTripPlan, {
+      tripId: result.tripId!,
+    });
+    const names = trip!.days.map((day) => day.map((stop) => stop.name).sort());
+    expect(names[1]).toEqual(["Pena Palace", "Tascantiga"]);
+    expect(names[0]).toEqual(
+      expect.arrayContaining(["Miradouro", "Ramen Shop", "Red Frog"]),
+    );
+    expect(names[0]).toHaveLength(5);
+    expect(trip!.days.flat().map((stop) => stop.name)).not.toContain(
+      "Cais do Sodré lunch",
+    );
+  });
+
   it("stores the interests sent and suggests nothing when none are", async () => {
     await stubMaps();
     const fetchMock = fakeApple();
