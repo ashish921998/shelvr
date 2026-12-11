@@ -40,6 +40,7 @@ struct TripDayHeader: View {
   @Environment(\.locale) private var locale
   @Environment(\.palette) private var palette
   @State private var pending: Int?
+  @State private var sent: Int?
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
@@ -66,11 +67,12 @@ struct TripDayHeader: View {
       try? await Task.sleep(for: .milliseconds(700))
       guard !Task.isCancelled else { return }
       if pending == day.start { self.pending = nil; return }
-      setStart(pending)
+      if sent != pending { sent = pending; setStart(pending) }
       try? await Task.sleep(for: .seconds(6))
       if !Task.isCancelled, self.pending == pending { self.pending = nil }
     }
     .onChange(of: day.start) { _, start in if pending == start { pending = nil } }
+    .onDisappear { if let pending, pending != sent, pending != day.start { sent = pending; setStart(pending) } }
   }
 
   private var summary: String {
