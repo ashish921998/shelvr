@@ -1171,6 +1171,80 @@ describe("day rhythm", () => {
     ]);
   });
 
+  it("keeps the bar ahead of dinner even when the bar sits next to the stay", () => {
+    const nearStay = { ...bar, lat: 48.86, lng: 2.35 };
+    const plan = layoutTripPlan(
+      [louvre, nearStay, janou, comptoir, orangerie, stohrer, pompidou],
+      {
+        days: 1,
+        pace: "packed",
+        stay: { lat: 48.859, lng: 2.35 },
+        interests: ["culture", "food", "drinks"],
+      },
+    );
+    const day = names(plan.days[0]);
+    expect(day[5]).toBe("Le Mary Celeste (evening)");
+    expect(day[6]).toMatch(/\(dinner\)$/);
+  });
+
+  it("opens a food-only day at the bakery and keeps dinner for the last restaurant", () => {
+    const bouillon = paris("Bouillon Chartier", 48.872, 2.343, "Restaurant");
+    const septime = paris("Septime", 48.8535, 2.381, "Restaurant");
+    const plan = layoutTripPlan([comptoir, janou, bouillon, septime, stohrer], {
+      days: 1,
+      pace: "balanced",
+      stay,
+      interests: ["food"],
+    });
+    const day = plan.days[0];
+    expect(names(day)[0]).toBe("Stohrer (morning)");
+    expect(day[1].slot).toBe("lunch");
+    expect(day[day.length - 1].slot).toBe("dinner");
+    expect(day.slice(2, -1).every((stop) => stop.slot === undefined)).toBe(
+      true,
+    );
+  });
+
+  it("keeps the bar when saved restaurants already fill the day's meals", () => {
+    const saved = (stop: PlannedStop): PlannedStop => ({
+      ...stop,
+      source: "save",
+      itemId: "items|1" as Id<"items">,
+    });
+    const plan = layoutTripPlan(
+      [
+        saved(janou),
+        saved(comptoir),
+        paris("Musée Picasso", 48.8598, 2.3625, "Museum"),
+        paris("Musée Carnavalet", 48.8576, 2.3626, "Museum"),
+        pompidou,
+        bar,
+        stohrer,
+      ],
+      {
+        days: 1,
+        pace: "balanced",
+        stay,
+        interests: ["culture", "food", "drinks"],
+      },
+    );
+    expect(plan.days[0].map((stop) => stop.name)).toContain("Le Mary Celeste");
+  });
+
+  it("calls an easy day's one restaurant lunch even when it ends the day", () => {
+    const plan = layoutTripPlan([louvre, janou, stohrer], {
+      days: 1,
+      pace: "easy",
+      stay,
+      interests: ["culture", "food"],
+    });
+    expect(names(plan.days[0])).toEqual([
+      "Stohrer (morning)",
+      "Louvre",
+      "Chez Janou (lunch)",
+    ]);
+  });
+
   it("keeps lunch ahead of drinks when a day has only one meal", () => {
     const plan = layoutTripPlan([louvre, bar, janou, orangerie, stohrer], {
       days: 1,

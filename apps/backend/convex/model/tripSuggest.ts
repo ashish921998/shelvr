@@ -518,8 +518,8 @@ export type StopKind = "breakfast" | "meal" | "drinks" | "activity";
 const KIND_ORDER: readonly StopKind[] = [
   "meal",
   "breakfast",
-  "activity",
   "drinks",
+  "activity",
 ];
 
 export function kindOf(stop: { category?: string }): StopKind {
@@ -666,13 +666,18 @@ type RouteSoFar = {
 
 const OFF_RHYTHM_KM = 10_000;
 
+const LATE_BREAKFAST = 10;
+
 function offRhythm(
   so: RouteSoFar,
   kind: StopKind,
-  all: { meals: number; activities: number },
+  all: { meals: number; activities: number; breakfasts: number },
 ): number {
   let off = 0;
+  if (so.last === undefined && kind !== "breakfast" && all.breakfasts > 0)
+    off += LATE_BREAKFAST;
   if (kind === "breakfast" && so.started) off++;
+  if (kind === "drinks" && all.meals >= 2 && so.meals === all.meals) off++;
   if (so.drinks && kind !== "drinks" && kind !== "meal") off++;
   if (kind === "meal" && so.activities === 0 && all.activities > 0) off++;
   if (kind === "meal" && so.last === "meal") off++;
@@ -697,6 +702,7 @@ function rhythmOrder(stops: PlannedStop[], stay?: LatLng): PlannedStop[] {
   const all = {
     meals: kinds.filter((kind) => kind === "meal").length,
     activities: kinds.filter((kind) => kind === "activity").length,
+    breakfasts: kinds.filter((kind) => kind === "breakfast").length,
   };
   let best: PlannedStop[] = [];
   let bestCost = Infinity;
@@ -786,21 +792,47 @@ export function routeOrder(
   return best;
 }
 
+function mealSlots(
+  route: PlannedStop[],
+  meals: TripSlot[],
+): Map<number, TripSlot> {
+  const at = route.flatMap((stop, i) =>
+    stop.category === "Restaurant" ? [i] : [],
+  );
+  const slots = new Map<number, TripSlot>();
+  if (at.length === 0) return slots;
+  const first = at[0];
+  const last = at[at.length - 1];
+  const bar = route.findIndex(isEvening);
+  const secondHalf = (i: number) => i > (route.length - 1) / 2;
+  const afterBar = (i: number) => bar !== -1 && i > bar;
+  if (at.length === 1) {
+    const lunchOnly = meals.includes("lunch") && !meals.includes("dinner");
+    const dinner =
+      afterBar(first) ||
+      (!lunchOnly && first === route.length - 1 && secondHalf(first));
+    slots.set(first, dinner ? "dinner" : "lunch");
+    return slots;
+  }
+  slots.set(first, "lunch");
+  if (meals.includes("dinner") || afterBar(last) || secondHalf(last))
+    slots.set(last, "dinner");
+  return slots;
+}
+
 function rhythmSlots(route: PlannedStop[], meals: TripSlot[]): PlannedStop[] {
-  let meal = 0;
-  let dinner = false;
+  const slots = mealSlots(route, meals);
+  const dinner = [...slots].find(([, slot]) => slot === "dinner")?.[0];
   let evening = false;
   return route.map((stop, i) => {
     const { slot: _old, ...plain } = stop;
     if (i === 0 && isMorning(stop)) return { ...plain, slot: "morning" };
-    if (isEvening(stop) && !dinner && !evening) {
+    if (isEvening(stop) && !evening && (dinner === undefined || i < dinner)) {
       evening = true;
       return { ...plain, slot: "evening" };
     }
-    if (stop.category !== "Restaurant" || meal >= meals.length) return plain;
-    const slot = meals[meal++];
-    dinner ||= slot === "dinner";
-    return { ...plain, slot };
+    const slot = slots.get(i);
+    return slot === undefined ? plain : { ...plain, slot };
   });
 }
 
@@ -808,13 +840,11 @@ function rhythmSlots(route: PlannedStop[], meals: TripSlot[]): PlannedStop[] {
  * Slots that agree with the route: a cafe or bakery that opens the day is morning, a bar
  * that closes it is evening, the first restaurant in the first half is lunch and the
  * first in the second half dinner. Any other stop gets no slot rather than a wrong one.
- * With the day's meals, restaurants take them in order, and a bar after dinner has no slot.
+ * With the day's rhythm, the first restaurant is lunch and the last is dinner, and a bar
+ * after dinner has no slot.
  */
-function slotsAlong(
-  route: PlannedStop[],
-  meals: TripSlot[] = [],
-): PlannedStop[] {
-  if (meals.length > 0) return rhythmSlots(route, meals);
+function slotsAlong(route: PlannedStop[], meals?: TripSlot[]): PlannedStop[] {
+  if (meals !== undefined) return rhythmSlots(route, meals);
   const mid = (route.length - 1) / 2;
   let lunch = false;
   let dinner = false;
@@ -1293,7 +1323,7 @@ export function layoutTripPlan(
     days: interleave(cityOrder, dayTripDays).map((group) =>
       slotsAlong(
         routeOrder(group, options.stay, rhythmic),
-        rhythmic ? rhythm.meals : [],
+        rhythmic ? rhythm.meals : undefined,
       ),
     ),
     unplanned: unplanned.sort(
