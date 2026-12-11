@@ -87,6 +87,8 @@ public struct CityTrip: Decodable, Sendable {
 
   public struct Stay: Decodable, Sendable {
     public let name: String
+    public let lat: Double?
+    public let lng: Double?
   }
 
   public let name: String?
