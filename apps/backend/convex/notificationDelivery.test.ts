@@ -122,7 +122,6 @@ describe("durable digest delivery", () => {
         .unique();
       await ctx.db.patch(device!._id, {
         registrationId: "REG-A",
-        // Only the native apps send a registration id, and on iOS that app gets no shelf.
         platform: "android",
       });
     });
@@ -391,7 +390,7 @@ describe("durable digest delivery", () => {
       await ctx.db.insert("notificationDevices", {
         userId,
         token: "swift-ios-1.0.14",
-        registrationId: "6F1C2B3A-4D5E-8F60-9A1B-2C3D4E5F6A7B",
+        registrationId: "swift-registration",
         enabled: true,
         platform: "ios",
         lastSeenAt: Date.now(),

@@ -41,8 +41,6 @@ struct SaveReminderPreference: View {
     }
   }
 
-  // No weekly shelf switch: this app has no weekly shelf screen, and the backend sends the
-  // weekly shelf push only to devices that can open it.
   private func set(_ enabled: Bool) async {
     guard !busy else { return }
     let session = backend.sessionGeneration

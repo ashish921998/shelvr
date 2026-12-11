@@ -12,20 +12,20 @@ type ShelfItem = Pick<Doc<"items">, "_creationTime" | "status" | "type"> & {
   _id: string;
 };
 
-// The Swift iOS app has no weekly shelf screen, so its devices get no weekly shelf push.
-// It is the only iOS client that registers a raw APNs token or a registration id (1.0.14
-// sent the id alone): the Expo build still installed on iOS 16.4 to 17 sends neither,
-// and it keeps the shelf.
-export function showsWeeklyShelf(
-  device: Pick<
-    Doc<"notificationDevices">,
-    "platform" | "nativeKind" | "registrationId"
-  >,
-): boolean {
+type PushDevice = Pick<
+  Doc<"notificationDevices">,
+  "platform" | "nativeKind" | "registrationId"
+>;
+
+function isSwiftIosApp(device: PushDevice): boolean {
   return (
-    device.platform !== "ios" ||
-    (device.nativeKind === undefined && device.registrationId === undefined)
+    device.platform === "ios" &&
+    (device.nativeKind !== undefined || device.registrationId !== undefined)
   );
+}
+
+export function showsWeeklyShelf(device: PushDevice): boolean {
+  return !isSwiftIosApp(device);
 }
 
 export function weekStart(now: number): number {

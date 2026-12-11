@@ -906,7 +906,6 @@ export const prepareSaveReminder = internalMutation({
         };
       }),
     );
-    // A shelf only the Swift iOS app would receive never goes out, so it holds no slot.
     const shelfReachable =
       preferences.weeklyShelfEnabled &&
       (

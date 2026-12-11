@@ -193,7 +193,7 @@ describe("showsWeeklyShelf", () => {
     expect(
       showsWeeklyShelf({
         ...expoIos,
-        registrationId: "6F1C2B3A-4D5E-8F60-9A1B-2C3D4E5F6A7B",
+        registrationId: "swift-registration",
       }),
     ).toBe(false);
     expect(showsWeeklyShelf({ platform: "android" })).toBe(true);
@@ -201,7 +201,7 @@ describe("showsWeeklyShelf", () => {
       showsWeeklyShelf({
         platform: "android",
         nativeKind: "fcm",
-        registrationId: "6F1C2B3A-4D5E-8F60-9A1B-2C3D4E5F6A7B",
+        registrationId: "swift-registration",
       }),
     ).toBe(true);
   });

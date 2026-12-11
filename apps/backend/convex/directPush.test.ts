@@ -150,8 +150,6 @@ async function seed(devices: Device[]) {
       searchText: "note",
     });
   });
-  // A save reminder carries these sends: the weekly shelf no longer goes to the Swift iOS
-  // app, the only client that registers a raw APNs token.
   const send = async () => {
     const notificationId = await t.run((ctx) =>
       ctx.db.insert("saveReminders", {
