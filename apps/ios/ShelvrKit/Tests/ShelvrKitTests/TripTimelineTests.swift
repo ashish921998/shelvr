@@ -124,11 +124,11 @@ private let versailles = #"{"_id":"versailles","name":"Versailles","lat":48.8049
   #expect(draft.shown(stored: 540) == 600)
   draft.choose(540)
   #expect(draft.send() == 540)
-  draft.storedChanged(saving: true)
+  draft.storedChanged(to: 600)
   #expect(draft.shown(stored: 600) == 540)
   draft.settle(saved: 540, stored: 600)
   #expect(draft.shown(stored: 600) == 540)
-  draft.storedChanged(saving: false)
+  draft.storedChanged(to: 540)
   #expect(draft.pending == nil)
   #expect(draft.shown(stored: 540) == 540)
 }
@@ -139,7 +139,7 @@ private let versailles = #"{"_id":"versailles","name":"Versailles","lat":48.8049
   _ = draft.send()
   draft.settle(saved: 600, stored: 540)
   draft.choose(540)
-  draft.storedChanged(saving: false)
+  draft.storedChanged(to: 600)
   #expect(draft.shown(stored: 600) == 540)
   #expect(draft.send() == 540)
 }
@@ -153,7 +153,7 @@ private let versailles = #"{"_id":"versailles","name":"Versailles","lat":48.8049
   draft.choose(600)
   #expect(draft.send() == nil)
   #expect(draft.shown(stored: 540) == 600)
-  draft.storedChanged(saving: false)
+  draft.storedChanged(to: 600)
   #expect(draft.pending == nil)
 }
 
@@ -182,4 +182,27 @@ private let versailles = #"{"_id":"versailles","name":"Versailles","lat":48.8049
   draft.settle(saved: 600, stored: 540)
   #expect(draft.shown(stored: 540) == 660)
   #expect(draft.send() == 660)
+}
+
+@Test func anOlderSaveReportedLateKeepsTheNewestStart() {
+  var draft = TripStartDraft()
+  draft.choose(600)
+  #expect(draft.send() == 600)
+  draft.choose(660)
+  #expect(draft.send() == 660)
+  draft.settle(saved: 660, stored: 540)
+  draft.storedChanged(to: 600)
+  #expect(draft.shown(stored: 600) == 660)
+  draft.storedChanged(to: 660)
+  #expect(draft.pending == nil)
+}
+
+@Test func aStartChangedElsewhereReplacesTheSavedOne() {
+  var draft = TripStartDraft()
+  draft.choose(600)
+  _ = draft.send()
+  draft.settle(saved: 600, stored: 540)
+  draft.storedChanged(to: 720)
+  #expect(draft.pending == nil)
+  #expect(draft.shown(stored: 720) == 720)
 }

@@ -72,7 +72,7 @@ struct TripDayHeader: View {
     .onChange(of: saving) { _, now in
       if !now { draft.settle(saved: saved, stored: day.start) }
     }
-    .onChange(of: day.start) { draft.storedChanged(saving: saving) }
+    .onChange(of: day.start) { _, start in draft.storedChanged(to: start) }
     .onDisappear { if let start = draft.send() { setStart(start) } }
   }
 
