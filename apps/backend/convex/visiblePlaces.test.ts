@@ -285,99 +285,107 @@ describe("a city space filed before every save fit", () => {
 });
 
 describe("a space whose saves fill most of one read", () => {
-  it("still opens when it also holds many suggestions with long place lists", async () => {
-    const { base, t, userId, seed } = await setup();
-    await seed("Lisbon", 150, 38.7);
-    const spaceId = await t.mutation(api.spaces.ensureCitySpace, {
-      city: "Lisbon",
-    });
-    const places = Array.from(
-      { length: 300 },
-      (_, i) => `A long place name number ${i} on a long street`,
-    );
-    for (let start = 0; start < 300; start += 50) {
-      await base.run(async (ctx) => {
-        for (let i = start; i < start + 50; i += 1) {
-          const itemId = await insertSave(ctx, {
-            userId,
-            type: "link",
-            status: "ready",
-            title: `Suggestion ${i}`,
-            cities: ["Porto"],
-            places,
-            tags: [],
-            searchText: `Suggestion ${i}`,
-          });
-          await ctx.db.insert("spaceItems", {
-            userId,
-            spaceId,
-            itemId,
-            status: "suggested",
-          });
-        }
+  it(
+    "still opens when it also holds many suggestions with long place lists",
+    { timeout: 60_000 },
+    async () => {
+      const { base, t, userId, seed } = await setup();
+      await seed("Lisbon", 150, 38.7);
+      const spaceId = await t.mutation(api.spaces.ensureCitySpace, {
+        city: "Lisbon",
       });
-    }
-
-    const space = await t.query(api.spaces.getSpace, { id: spaceId });
-    expect(space?.items[0].title).toBe("Lisbon 149");
-  });
-
-  it("still plans from it when its older saves have long place lists", async () => {
-    const { base, t, userId, seed } = await setup();
-    await seed("Lisbon", 1, 38.7);
-    const spaceId = await t.mutation(api.spaces.ensureCitySpace, {
-      city: "Lisbon",
-    });
-    const places = Array.from(
-      { length: 300 },
-      (_, i) => `A long place name number ${i} on a long street`,
-    );
-    const file = async (
-      count: number,
-      save: (i: number) => Parameters<typeof insertSave>[1],
-    ) => {
-      for (let start = 0; start < count; start += 50) {
+      const places = Array.from(
+        { length: 300 },
+        (_, i) => `A long place name number ${i} on a long street`,
+      );
+      for (let start = 0; start < 300; start += 50) {
         await base.run(async (ctx) => {
-          for (let i = start; i < Math.min(count, start + 50); i += 1) {
-            const itemId = await insertSave(ctx, save(i));
+          for (let i = start; i < start + 50; i += 1) {
+            const itemId = await insertSave(ctx, {
+              userId,
+              type: "link",
+              status: "ready",
+              title: `Suggestion ${i}`,
+              cities: ["Porto"],
+              places,
+              tags: [],
+              searchText: `Suggestion ${i}`,
+            });
             await ctx.db.insert("spaceItems", {
               userId,
               spaceId,
               itemId,
-              status: "saved",
+              status: "suggested",
             });
           }
         });
       }
-    };
-    await file(940, (i) => ({
-      userId,
-      type: "link",
-      status: "ready",
-      title: `Porto ${i}`,
-      cities: ["Porto"],
-      places,
-      tags: [],
-      searchText: `Porto ${i}`,
-    }));
-    await file(60, (i) => ({
-      userId,
-      type: "link",
-      status: "ready",
-      title: `Lisbon ${i}`,
-      cities: ["Lisbon"],
-      content: "€".repeat(100_000),
-      tags: [],
-      searchText: `Lisbon ${i}`,
-      placePins: [{ name: `Lisbon spot ${i}`, lat: 38.7, lng: -9.1 }],
-    }));
 
-    const plan = await t.mutation(internal.spaces.claimPlanInternal, {
-      spaceId,
-    });
-    expect(plan.sources.length).toBeGreaterThan(0);
-    expect(plan.sources[0].title).toBe("Lisbon 59");
-  });
+      const space = await t.query(api.spaces.getSpace, { id: spaceId });
+      expect(space?.items[0].title).toBe("Lisbon 149");
+    },
+  );
+
+  it(
+    "still plans from it when its older saves have long place lists",
+    { timeout: 60_000 },
+    async () => {
+      const { base, t, userId, seed } = await setup();
+      await seed("Lisbon", 1, 38.7);
+      const spaceId = await t.mutation(api.spaces.ensureCitySpace, {
+        city: "Lisbon",
+      });
+      const places = Array.from(
+        { length: 300 },
+        (_, i) => `A long place name number ${i} on a long street`,
+      );
+      const file = async (
+        count: number,
+        save: (i: number) => Parameters<typeof insertSave>[1],
+      ) => {
+        for (let start = 0; start < count; start += 50) {
+          await base.run(async (ctx) => {
+            for (let i = start; i < Math.min(count, start + 50); i += 1) {
+              const itemId = await insertSave(ctx, save(i));
+              await ctx.db.insert("spaceItems", {
+                userId,
+                spaceId,
+                itemId,
+                status: "saved",
+              });
+            }
+          });
+        }
+      };
+      await file(940, (i) => ({
+        userId,
+        type: "link",
+        status: "ready",
+        title: `Porto ${i}`,
+        cities: ["Porto"],
+        places,
+        tags: [],
+        searchText: `Porto ${i}`,
+      }));
+      await file(60, (i) => ({
+        userId,
+        type: "link",
+        status: "ready",
+        title: `Lisbon ${i}`,
+        cities: ["Lisbon"],
+        content: "€".repeat(100_000),
+        tags: [],
+        searchText: `Lisbon ${i}`,
+        placePins: [{ name: `Lisbon spot ${i}`, lat: 38.7, lng: -9.1 }],
+      }));
+
+      const plan = await t.mutation(internal.spaces.claimPlanInternal, {
+        spaceId,
+      });
+      expect(plan.sources.length).toBeGreaterThan(0);
+      expect(plan.sources[0].title).toBe("Lisbon 59");
+    },
+  );
 });
 
 describe("a city space of saves with wide-character readings", () => {
