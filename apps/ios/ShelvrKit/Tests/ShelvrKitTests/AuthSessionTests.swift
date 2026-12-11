@@ -70,6 +70,12 @@ struct AuthSessionTests {
     try await eventually { vault.tokens == nil }
     #expect(await auth.isSignedIn == false)
     #expect(try await auth.validToken() == nil)
+    var refused = false
+    for await _ in auth.refusals {
+      refused = true
+      break
+    }
+    #expect(refused)
   }
 
   @Test func concurrentCallersShareOneRefresh() async throws {
@@ -359,4 +365,22 @@ struct AuthSessionTests {
   await backend.start()
   #expect(backend.status == .offline)
   #expect(vault.tokens != nil)
+}
+
+@MainActor @Test func aRefusalAfterTheLaunchWaitSignsTheBackendOut() async throws {
+  let vault = MemoryVault(tokens("old"))
+  let gate = Gate()
+  let session = AuthSession(transport: FakeTransport([.held(SignInResponse(tokens: nil), until: gate)]), vault: vault,
+    launchRefreshWait: .milliseconds(50))
+  let environment = try AppEnvironment(variant: .development, convexURL: URL(string: "http://127.0.0.1:1")!)
+  let backend = Backend(environment: environment, session: session)
+  await backend.start()
+  #expect(backend.status == .signedIn)
+  gate.open()
+  let deadline = ContinuousClock.now + .seconds(2)
+  while backend.status != .signedOut, ContinuousClock.now < deadline {
+    try await Task.sleep(for: .milliseconds(10))
+  }
+  #expect(backend.status == .signedOut)
+  #expect(backend.userID == nil)
 }

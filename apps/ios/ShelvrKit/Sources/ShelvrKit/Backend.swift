@@ -33,6 +33,7 @@ public final class Backend {
   private let session: AuthSession
   @ObservationIgnored private var authWatch: AnyCancellable?
   @ObservationIgnored private var socketWatch: AnyCancellable?
+  @ObservationIgnored private var refusalWatch: Task<Void, Never>?
   @ObservationIgnored private let pathMonitor = NWPathMonitor()
   @ObservationIgnored private var starting: Task<Void, Never>?
   @ObservationIgnored var preparingSiri: (subject: String, task: Task<Void, Error>)?
@@ -86,6 +87,20 @@ public final class Backend {
       Task { @MainActor in self?.networkReachable = reachable }
     }
     pathMonitor.start(queue: DispatchQueue(label: "app.shelvr.network-path"))
+    refusalWatch = Task { [weak self, refusals = session.refusals] in
+      for await _ in refusals { await self?.sessionRefused() }
+    }
+  }
+
+  private func sessionRefused() async {
+    let generation = sessionGeneration
+    guard status == .signedIn, !signingOut, await !session.isSignedIn, sessionGeneration == generation, !signingOut
+    else { return }
+    connectedUserID = nil
+    status = .offline
+    let offline = sessionGeneration
+    await client.logout()
+    settleRefusedSession(offline)
   }
 
   private func settleRefusedSession(_ generation: UUID) {
@@ -330,6 +345,7 @@ public final class Backend {
         WelcomeHandoff.consume(subject: subject, account: account, defaults: .standard)
       }
       status = .signedIn
+      await sessionRefused()
     case .failure:
       let isSignedIn = await session.isSignedIn
       guard sessionGeneration == generation, !signingOut else { return }

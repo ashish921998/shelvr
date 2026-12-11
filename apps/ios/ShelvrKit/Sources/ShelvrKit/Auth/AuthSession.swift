@@ -47,6 +47,8 @@ actor AuthSession {
   private var refreshRun = 0
   private var lastReconnect: (token: String, at: Date)?
   private var storageUnavailable = false
+  nonisolated let refusals: AsyncStream<Void>
+  private let refused: AsyncStream<Void>.Continuation
   private static let refreshMargin: TimeInterval = 300
   private static let reconnectWindow: TimeInterval = 20
   private static let freshTokenAge: TimeInterval = 60
@@ -63,6 +65,7 @@ actor AuthSession {
     self.signOutMarker = signOutMarker
     self.now = now
     self.launchRefreshWait = launchRefreshWait
+    (refusals, refused) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
   }
 
   var subject: String? { tokens.flatMap { JWT.claims(of: $0.token)?.sub } }
@@ -191,6 +194,7 @@ actor AuthSession {
       guard tokens?.refreshToken == refreshToken else { return tokens }
       guard let fresh else {
         forgetSession()
+        refused.yield()
         return nil
       }
       vault.write(fresh)
