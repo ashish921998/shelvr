@@ -285,15 +285,21 @@ async function suggestStops(
     ...taken,
   ];
   const total = () => [...lists.values()].reduce((n, l) => n + l.length, 0);
-  const short = (interest: TripInterest) =>
-    [...needs].some(
+  const short = (interest: TripInterest) => {
+    const chains = chainNames(seen);
+    return [...needs].some(
       ([kind, count]) =>
         INTEREST_CATEGORIES[interest].some(
           (category) => kindOf({ category }) === kind,
         ) &&
-        [...lists.values()].flat().filter((place) => kindOf(place) === kind)
-          .length < count,
+        [...lists.values()]
+          .flat()
+          .filter(
+            (place) =>
+              kindOf(place) === kind && !chains.has(placeKey(place.name)),
+          ).length < count,
     );
+  };
   const more = (interest: TripInterest) =>
     (lists.get(interest)?.length ?? 0) < need ||
     total() < wanted ||
