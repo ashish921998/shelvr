@@ -33,6 +33,7 @@ public struct TripDayTimeline: Sendable {
 public enum TripTimeline {
   public static let defaultStart = 9 * 60
   public static let shownWait = 30
+  static let afterMidnight = 6 * 60
   static let walkLimitKm = 1.5
   static let detour = 1.3
   static let walkKmh = 4.8
@@ -92,7 +93,7 @@ public enum TripTimeline {
       let here = TripPoint(lat: stop.lat, lng: stop.lng)
       let travel = previous.flatMap { Self.leg(from: $0, to: here) }
       let arrival = now + (travel?.minutes ?? 0)
-      let fixedAt = Self.clock(stop.time)
+      let fixedAt = Self.clock(stop.time).map { $0 < first && $0 < afterMidnight ? $0 + 24 * 60 : $0 }
       let opens = fixedAt ?? stop.slot.flatMap { slotOpens[$0] } ?? 0
       let begins = max(arrival, opens)
       let length = Self.minutes(for: stop)
@@ -120,6 +121,6 @@ extension CityTrip {
 extension CityTrip.Stop {
   public func mapPlace(in city: String) -> MapPlace {
     MapPlace(source: itemId.map { .saved(itemID: $0) } ?? .discover(placeID: "trip-stop:" + id, features: []),
-      name: name, lat: lat, lng: lng, appleId: appleId, city: city, category: category, cuisine: nil, kinds: [])
+      name: name, lat: lat, lng: lng, appleId: appleId, city: itemId == nil ? city : nil, category: category, cuisine: nil, kinds: [])
   }
 }

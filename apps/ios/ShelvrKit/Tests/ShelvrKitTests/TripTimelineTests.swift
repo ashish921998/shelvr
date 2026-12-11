@@ -57,6 +57,21 @@ private let versailles = #"{"_id":"versailles","name":"Versailles","lat":48.8049
   #expect(try trip([cafe, fixed].joined(separator: ",")).timeline(for: 1).stops[1].missed == false)
 }
 
+@Test func aSetTimeAfterMidnightBelongsToTheSameNight() throws {
+  let bar = #"{"_id":"bar","name":"Bar","lat":48.86,"lng":2.34,"category":"Nightlife","time":"00:15"}"#
+  let day = try trip(bar, starts: #""dayStarts":["21:00"],"#).timeline(for: 1)
+  #expect(day.stops[0].start == 24 * 60 + 15)
+  #expect(day.stops[0].missed == false)
+  #expect(day.stops[0].late == false)
+}
+
+@Test func aSavedStopLoadsItsOwnSaveInThePlaceSheet() throws {
+  let saved = #"{"_id":"s","name":"Cafe","lat":48.86,"lng":2.34,"itemId":"item1"}"#
+  let stops = try trip([saved, cafe].joined(separator: ",")).stops(on: 1)
+  #expect(stops[0].mapPlace(in: "France").city == nil)
+  #expect(stops[1].mapPlace(in: "Paris").city == "Paris")
+}
+
 @Test func farStopsDriveAndTheStayStartsTheDay() throws {
   let hotel = #""stay":{"name":"Hotel","lat":48.8600,"lng":2.3400},"#
   let day = try trip([versailles, cafe].joined(separator: ","), stay: hotel).timeline(for: 1)
