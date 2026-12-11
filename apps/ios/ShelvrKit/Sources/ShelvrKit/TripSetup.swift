@@ -19,6 +19,7 @@ public struct TripSetup: Sendable, Equatable {
   public var pace = "balanced"
   public var interests: Set<String> = ["food", "coffee", "sights"]
   public private(set) var step: Step
+  public private(set) var startAnswered = false
 
   public init(city: String, listID: String? = nil, countries: [String] = []) {
     let place = city.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -63,11 +64,12 @@ public struct TripSetup: Sendable, Equatable {
   public mutating func chooseCity(_ name: String, country: String?) {
     city = name.trimmingCharacters(in: .whitespacesAndNewlines)
     countries = country.map { [$0] } ?? []
+    startAnswered = false
     if start == .blank, listID == nil, !city.isEmpty { start = .build }
   }
 
   public mutating func startBlankWithoutSaves() {
-    if canStartBlank, [.place, .when].contains(step) { start = .blank }
+    if canStartBlank, !startAnswered, [.place, .when].contains(step) { start = .blank }
   }
 
   public mutating func chooseCountries(_ codes: [String], keepingCity: Bool) {
@@ -84,6 +86,7 @@ public struct TripSetup: Sendable, Equatable {
 
   @discardableResult public mutating func advance() -> Bool {
     guard canContinue, let next = steps.dropFirst(position + 1).first else { return false }
+    if step == .how { startAnswered = true }
     step = next
     return true
   }

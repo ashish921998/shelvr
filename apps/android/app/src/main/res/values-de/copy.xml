@@ -1549,7 +1549,7 @@
     <string name="tripSetup_changeCover" formatted="false">Titelbild ändern</string>
     <string name="tripSetup_removeCover" formatted="false">Titelbild entfernen</string>
     <string name="tripSetup_changeStay" formatted="false">Andere Unterkunft wählen</string>
-    <string name="tripSetup_stayCountry" formatted="false">Wählen Sie zuerst, in welchem Land %{city} liegt</string>
+    <string name="tripSetup_stayCountry" formatted="false">Wähle zuerst, in welchem Land %{city} liegt</string>
     <string name="tripDay_overview" formatted="false">Übersicht</string>
     <string name="tripDay_progress" formatted="false">%{current} von %{total}</string>
     <string name="tripDay_selectedStops" formatted="false">Stopps zum Hinzufügen</string>

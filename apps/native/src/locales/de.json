@@ -1546,7 +1546,7 @@
   "tripSetup.changeCover": "Titelbild ändern",
   "tripSetup.removeCover": "Titelbild entfernen",
   "tripSetup.changeStay": "Andere Unterkunft wählen",
-  "tripSetup.stayCountry": "Wählen Sie zuerst, in welchem Land %{city} liegt",
+  "tripSetup.stayCountry": "Wähle zuerst, in welchem Land %{city} liegt",
   "tripDay.overview": "Übersicht",
   "tripDay.progress": "%{current} von %{total}",
   "tripDay.selectedStops": "Stopps zum Hinzufügen",

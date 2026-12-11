@@ -12,6 +12,8 @@ struct TripPlaceStep: View {
   @State private var matches = [TripCityMatch]()
   @State private var cities: [LibraryCity]?
   @State private var searchFailed = false
+  @State private var citiesFailed = false
+  @State private var citiesAttempt = 0
 
   var body: some View {
     TripSearchField(prompt: copy("tripSetup.searchCity"), text: $query, palette: palette)
@@ -29,13 +31,22 @@ struct TripPlaceStep: View {
       Text(copy("tripSetup.fromSaves")).font(.caption.weight(.bold)).textCase(.uppercase)
         .foregroundStyle(palette.muted).padding(.top, 4)
       ForEach(Array(saved.prefix(6))) { city in savedRow(city) }
+    } else if citiesFailed {
+      HStack {
+        Text(copy("errors.tryAgain")).font(.footnote).foregroundStyle(palette.muted)
+        Spacer()
+        Button(copy("common.retry")) { citiesAttempt += 1 }.font(.footnote.weight(.semibold))
+      }
     }
     Button(action: chooseCountries) {
       Text(copy("tripSetup.severalCities")).font(.subheadline.weight(.semibold)).foregroundStyle(palette.primaryText)
         .frame(maxWidth: .infinity).padding(.vertical, 10)
     }
-    .task {
-      do { for try await cities in backend.libraryCities() { self.cities = cities } } catch {}
+    .task(id: citiesAttempt) {
+      citiesFailed = false
+      do {
+        for try await cities in backend.libraryCities() { self.cities = cities }
+      } catch { if !Task.isCancelled { citiesFailed = self.cities == nil } }
     }
     .task(id: trimmed) {
       matches = []
