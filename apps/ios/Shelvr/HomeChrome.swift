@@ -66,6 +66,8 @@ struct HomeChromePalette {
   let action, onAction, stroke, well, window, windowText: Color
   let mapStyle: MapStyle
   let stampInks: [Color]
+  let tripDays: [Color]
+  let onTripDay: Color
   let shadow = Color(rgb: 0x2b2418)
   private let raisedSurface: Color?
 
@@ -89,6 +91,8 @@ struct HomeChromePalette {
       mapStyle = .standard
       raisedSurface = nil
       stampInks = [0xb3261e, 0x176b3a, 0x1f56b8, 0x6b3fb0, 0x095f63, 0x7d5100].map(Color.init(rgb:))
+      tripDays = [0xc25100, 0x15803d, 0x7a45c9, 0x8f6b00, 0x2563c9].map(Color.init(rgb:))
+      onTripDay = .white
     } else {
       frame = Color(rgb: 0x25221d)
       surface = frame
@@ -105,7 +109,13 @@ struct HomeChromePalette {
       mapStyle = .standard(emphasis: .muted, pointsOfInterest: .excludingAll)
       raisedSurface = Color(rgb: 0x2e2a24)
       stampInks = [0xf08b80, 0x6fcf8c, 0x7fabf5, 0xb79af2, 0x52cbd0, 0xe3b45a].map(Color.init(rgb:))
+      tripDays = [0xe8833a, 0x3fae62, 0xa98bf0, 0xe3c24a, 0x6f9cf5].map(Color.init(rgb:))
+      onTripDay = Color(rgb: 0x191510)
     }
+  }
+
+  func tripDay(_ day: Int) -> Color {
+    day < 1 ? muted : tripDays[(day - 1) % tripDays.count]
   }
 
   var raised: HomeChromePalette {

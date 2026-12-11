@@ -406,7 +406,11 @@ export function keepSuggestion(
     return false;
   if (isKnownChain(found.name)) return false;
   if (context.been.has(placeKey(found.name))) return false;
-  return !context.taken.some(
+  return !alreadyTaken(context.taken, found);
+}
+
+export function alreadyTaken(taken: Placed[], found: Placed): boolean {
+  return taken.some(
     (place) => samePlace(place, found) || namesake(place, found),
   );
 }
