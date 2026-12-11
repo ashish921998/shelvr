@@ -633,6 +633,14 @@ export function rhythmSuggestions(
   chains: ReadonlySet<string> = new Set(),
 ): Suggestion[] {
   const picked: Suggestion[] = [];
+  const uncoveredFirst = () => {
+    const covered = (interest: TripInterest) =>
+      picked.some((place) => place.interest === interest);
+    return [
+      ...interests.filter((interest) => !covered(interest)),
+      ...interests.filter(covered),
+    ];
+  };
   const without = (keep: (place: Suggestion) => boolean) =>
     new Map(
       [...lists].map(([interest, list]) => [
@@ -646,7 +654,7 @@ export function rhythmSuggestions(
     picked.push(
       ...balanceSuggestions(
         without((place) => kindOf(place) === kind),
-        interests,
+        uncoveredFirst(),
         want,
         chains,
       ),
@@ -655,7 +663,7 @@ export function rhythmSuggestions(
   picked.push(
     ...balanceSuggestions(
       without(() => true),
-      interests,
+      uncoveredFirst(),
       count - picked.length,
       chains,
     ),
@@ -1276,9 +1284,20 @@ function shiftPlaced(
   });
 }
 
-function fillDays(days: DayPlan[], suggestions: PlannedStop[]): PlannedStop[] {
-  const eligible = suggestions.map((stop) => eligibleDays(days, stop));
+function fillDays(
+  days: DayPlan[],
+  suggestions: PlannedStop[],
+  seeded: ReadonlySet<PlannedStop> = new Set(),
+): PlannedStop[] {
+  const homes = days.flatMap((day, d) =>
+    day.stops.filter((stop) => seeded.has(stop)).map((stop) => ({ stop, d })),
+  );
+  for (const day of days)
+    day.stops = day.stops.filter((stop) => !seeded.has(stop));
+  const all = [...homes.map(({ stop }) => stop), ...suggestions];
+  const eligible = all.map((stop) => eligibleDays(days, stop));
   const taken: number[][] = days.map(() => []);
+  homes.forEach(({ d }, s) => taken[d].push(s));
   const room = (d: number) =>
     days[d].room - days[d].stops.length - taken[d].length;
   const place = (s: number, seen: Set<number>): boolean => {
@@ -1298,11 +1317,11 @@ function fillDays(days: DayPlan[], suggestions: PlannedStop[]): PlannedStop[] {
     }
     return false;
   };
-  const left = suggestions.filter((_, s) => !place(s, new Set()));
+  const left = suggestions.filter(
+    (_, s) => !place(homes.length + s, new Set()),
+  );
   taken.forEach((picked, d) =>
-    days[d].stops.push(
-      ...[...picked].sort((a, b) => a - b).map((s) => suggestions[s]),
-    ),
+    days[d].stops.push(...[...picked].sort((a, b) => a - b).map((s) => all[s])),
   );
   return left;
 }
@@ -1361,11 +1380,10 @@ function fillByRhythm(
     left = left.filter((stop) => kindOf(stop) !== kind || missed.has(stop));
   }
   const activity = (stop: PlannedStop) => kindOf(stop) === "activity";
-  return placeEach(
+  return fillDays(
     days,
     [...left.filter(activity), ...left.filter((stop) => !activity(stop))],
-    free,
-    { stops: placed, spare: free, fits: () => true },
+    placed,
   );
 }
 

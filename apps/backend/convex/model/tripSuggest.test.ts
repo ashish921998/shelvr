@@ -1481,6 +1481,28 @@ describe("day rhythm", () => {
     ).toEqual([true, true, true, true]);
   });
 
+  it("fits every restaurant when the last one needs a pick moved between two other days", () => {
+    const at = (x: number, save = false) =>
+      paris(
+        `Restaurant ${x}${save ? "" : " suggested"}`,
+        48.86,
+        2.3 + x / 73.2,
+        "Restaurant",
+        save ? "save" : "suggested",
+      );
+    const saved = [0, 0.03, 0.06, 0.09, 0.12, 4.6, 7.4];
+    const plan = layoutTripPlan(
+      [
+        ...saved.map((x) => at(x, true)),
+        ...saved.slice(0, 5).flatMap((x) => [at(x), at(x + 0.004)]),
+        ...[5.3, 5.4, 7.3, 1.9].map((x) => at(x)),
+      ],
+      { days: 7, pace: "easy", interests: ["food"] },
+    );
+    expect(plan.unplanned).toEqual([]);
+    expect(plan.days.flat()).toHaveLength(21);
+  });
+
   it("keeps a bakery first and the bar last when drinks are chosen without food", () => {
     const orsay = paris("Musée d'Orsay", 48.86, 2.3266, "Museum", "save");
     const rodin = paris("Musée Rodin", 48.8553, 2.3158, "Museum", "save");
@@ -1564,6 +1586,36 @@ describe("day rhythm", () => {
       "evening",
       "dinner",
     ]);
+  });
+
+  it("picks a café for breakfast when lunch already covers food and coffee is chosen too", () => {
+    const as = (interest: TripInterest, stops: PlannedStop[]) =>
+      stops.map((stop): Suggestion => ({ ...stop, interest }));
+    const cafe: PlannedStop = {
+      source: "suggested",
+      name: "Café Kitsuné",
+      lat: stohrer.lat,
+      lng: stohrer.lng,
+      category: "Cafe",
+    };
+    const lists = new Map<TripInterest, Suggestion[]>([
+      ["food", as("food", [comptoir, stohrer])],
+      ["coffee", as("coffee", [cafe])],
+    ]);
+    const needs = rhythmNeeds(dayRhythm("easy", ["food", "coffee"]), [louvre], {
+      days: 1,
+      pace: "easy",
+    });
+    expect(Object.fromEntries(needs)).toEqual({
+      breakfast: 1,
+      activity: 0,
+      meal: 1,
+    });
+    expect(
+      rhythmSuggestions(lists, ["food", "coffee"], 2, needs)
+        .map((stop) => stop.name)
+        .sort(),
+    ).toEqual(["Café Kitsuné", "Le Comptoir du Relais"]);
   });
 
   it("picks a bakery and enough restaurants for the rhythm even when the lists put museums first", () => {
