@@ -62,6 +62,35 @@ import Testing
   #expect(progress.step == .savedCount)
 }
 
+@Test func aDraftFromTheOldFlowResumesAtTheFork() {
+  var passedIt = OnboardingProgress()
+  passedIt.step = .savedCount
+  passedIt.resume()
+  #expect(passedIt.step == .goal && passedIt.goals.isEmpty)
+
+  var everything = OnboardingProgress()
+  everything.goals = ["date", "travel", "food"]
+  everything.step = .city
+  everything.resume()
+  #expect(everything.step == .goal && everything.goals.isEmpty)
+
+  var fresh = OnboardingProgress()
+  fresh.resume()
+  #expect(fresh.step == .opener)
+
+  var stranded = OnboardingProgress()
+  stranded.goals = ["date"]
+  stranded.step = .been
+  stranded.resume()
+  #expect(stranded.step == .chart)
+
+  var onTrack = OnboardingProgress()
+  onTrack.goals = ["travel"]
+  onTrack.step = .been
+  onTrack.resume()
+  #expect(onTrack.step == .been && onTrack.goals == ["travel"])
+}
+
 @Test func skippingTheForkTakesTheDatePath() {
   var progress = OnboardingProgress()
   progress.step = .goal

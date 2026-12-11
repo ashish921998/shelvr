@@ -28,6 +28,13 @@ public struct OnboardingProgress: Codable, Sendable {
 
   public var steps: [Step] { Step.allCases.filter { $0 != .been || plansTrip } }
 
+  public mutating func resume() {
+    if goals != ["date"] && goals != ["travel"] {
+      goals = []
+      if step != .opener { step = .goal }
+    } else if !steps.contains(step), let next = neighbor(1) { step = next }
+  }
+
   public mutating func choose(goal: String) {
     goals = [goal]
     if !plansTrip { visitedCities = [] }

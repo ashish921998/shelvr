@@ -120,8 +120,9 @@ struct OnboardingForm: View {
     self.onSignIn = onSignIn
     self.onFinished = onFinished
     let data = UserDefaults.standard.data(forKey: WelcomeHandoff.progressKey(account))
-    _progress = State(initialValue: data.flatMap { try? JSONDecoder().decode(OnboardingProgress.self, from: $0) }
-      ?? OnboardingProgress())
+    var draft = data.flatMap { try? JSONDecoder().decode(OnboardingProgress.self, from: $0) } ?? OnboardingProgress()
+    draft.resume()
+    _progress = State(initialValue: draft)
   }
 
   private var mapsDue: Bool {
