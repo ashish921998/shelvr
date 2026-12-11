@@ -926,6 +926,72 @@ describe("createTripPlan with Apple Maps", () => {
     expect(tavern).not.toBe(grill);
   });
 
+  it("never gives two day trips the same venue, and the later one takes its next option", async () => {
+    await stubMaps();
+    const away = ["38.978,-9.146", "39.007,-9.097"];
+    let first: string | null = null;
+    const fetchMock = vi.fn(async (input: string) => {
+      const url = new URL(input);
+      if (url.pathname === "/v1/token")
+        return Response.json({ accessToken: "maps", expiresInSeconds: 1800 });
+      const at = url.searchParams.get("searchLocation") ?? "";
+      if (!url.searchParams.has("includePoiCategories") || !away.includes(at))
+        return Response.json({ results: [] });
+      first ??= at;
+      const [lat, lng] = at.split(",").map(Number);
+      return reply([
+        {
+          name: "Shared Tavern",
+          id: "shared",
+          poiCategory: "Restaurant",
+          latitude: 38.9925,
+          longitude: -9.1215,
+        },
+        {
+          name: at === first ? "First Grill" : "Second Grill",
+          id: at === first ? "first" : "second",
+          poiCategory: "Restaurant",
+          latitude: lat + 0.001,
+          longitude: lng,
+        },
+      ]);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const pin = (name: string, lat: number, lng = -9.14) => ({
+      title: name,
+      places: [name],
+      pins: [{ name, lat, lng, appleId: `A-${name}`, category: "Landmark" }],
+    });
+    const { t } = await setup([
+      pin("Baixa", 38.71),
+      pin("Chiado", 38.711),
+      pin("Alfama", 38.712),
+      pin("Graça", 38.713),
+      pin("Estrela", 38.714),
+      pin("West A", 38.978, -9.193),
+      pin("West B", 38.951, -9.146),
+      pin("East A", 39.007, -9.1),
+      pin("East B", 39.003, -9.097),
+    ]);
+    const result = await t.action(api.tripPlanner.createTripPlan, {
+      city: "Lisbon",
+      days: 4,
+      pace: "balanced",
+      interests: ["food"],
+      locale: "en-GB",
+    });
+    const trip = await t.query(api.tripPlannerData.getTripPlan, {
+      tripId: result.tripId!,
+    });
+    const names = [...trip!.days.flat(), ...trip!.unplanned].map(
+      (stop) => stop.name,
+    );
+    expect(names.filter((name) => name === "Shared Tavern")).toHaveLength(1);
+    expect(trip!.days.flat().map((stop) => stop.name)).toContain(
+      "Second Grill",
+    );
+  });
+
   it("searches the city around its own saves once a day trip is split off", async () => {
     await stubMaps();
     let n = 0;
