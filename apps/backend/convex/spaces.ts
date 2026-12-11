@@ -14,7 +14,11 @@ import { rateLimiter } from "./model/rateLimiter";
 import { cityKey, tidyCity } from "./model/trip";
 import { logEvent } from "./model/log";
 import { approximateDocBytes } from "./model/readBudget";
-import { newestSavesFirst, SPACE_QUERY_RESERVE } from "./model/spaceOrder";
+import {
+  newestSavesFirst,
+  SPACE_QUERY_RESERVE,
+  SPACE_READ_RESERVE,
+} from "./model/spaceOrder";
 import {
   deleteMembershipsForSpace,
   effectiveStatus,
@@ -64,7 +68,6 @@ const spaceFields = {
   suggestedPreviewItemIds: v.optional(v.array(v.id("items"))),
 };
 
-const SPACE_READ_RESERVE = 1024 * 1024;
 const SPACE_DELETE_BATCH = 500;
 
 const BACKFILL_BATCH = 10;
