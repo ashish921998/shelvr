@@ -1370,6 +1370,16 @@ type MessageParams = {
   "item.savedFrom": { source: string };
   "calendar.emptyDay": undefined;
   "calendar.fromYourSaves": undefined;
+  "tripTimeline.dayStarts": undefined;
+  "tripTimeline.walk": { time: string };
+  "tripTimeline.ride": { time: string };
+  "tripTimeline.runsLate": { count: number };
+  "tripTimeline.late": undefined;
+  "tripTimeline.missed": undefined;
+  "tripTimeline.freeTime": { clock: string };
+  "tripTimeline.length": undefined;
+  "tripTimeline.suggestedLength": { time: string };
+  "tripTimeline.lengthLabel": { name: string; time: string };
 };
 export type MessageKey = keyof MessageParams;
 export type TextMessageKey = {

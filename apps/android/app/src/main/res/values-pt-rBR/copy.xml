@@ -1668,4 +1668,18 @@
     <string name="item_savedFrom" formatted="false">Salvo de %{source}</string>
     <string name="calendar_emptyDay" formatted="false">Nada planejado neste dia</string>
     <string name="calendar_fromYourSaves" formatted="false">Dos seus salvos</string>
+    <string name="tripTimeline_dayStarts" formatted="false">Início do dia</string>
+    <string name="tripTimeline_walk" formatted="false">%{time} a pé</string>
+    <string name="tripTimeline_ride" formatted="false">%{time} de carro ou transporte público</string>
+    <plurals name="tripTimeline_runsLate" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">Este dia termina tarde. Mova %{formattedCount} lugar para outro dia.</item>
+        <item quantity="many">Este dia termina tarde. Mova %{formattedCount} lugares para outro dia.</item>
+        <item quantity="other">Este dia termina tarde. Mova %{formattedCount} lugares para outro dia.</item>
+    </plurals>
+    <string name="tripTimeline_late" formatted="false">Termina tarde</string>
+    <string name="tripTimeline_missed" formatted="false">Depois do horário marcado</string>
+    <string name="tripTimeline_freeTime" formatted="false">Livre até %{clock}</string>
+    <string name="tripTimeline_length" formatted="false">Tempo no local</string>
+    <string name="tripTimeline_suggestedLength" formatted="false">Sugestão: %{time}</string>
+    <string name="tripTimeline_lengthLabel" formatted="false">Tempo em %{name}: %{time}</string>
 </resources>

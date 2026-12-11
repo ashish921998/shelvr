@@ -1664,5 +1664,19 @@
   "placePage.aboutTab": "Información",
   "item.savedFrom": "Guardado de %{source}",
   "calendar.emptyDay": "Nada planeado este día",
-  "calendar.fromYourSaves": "De tus guardados"
+  "calendar.fromYourSaves": "De tus guardados",
+  "tripTimeline.dayStarts": "El día empieza",
+  "tripTimeline.walk": "%{time} a pie",
+  "tripTimeline.ride": "%{time} en coche o transporte público",
+  "tripTimeline.runsLate": {
+    "one": "Este día acaba tarde. Mueve %{formattedCount} lugar a otro día.",
+    "many": "Este día acaba tarde. Mueve %{formattedCount} lugares a otro día.",
+    "other": "Este día acaba tarde. Mueve %{formattedCount} lugares a otro día."
+  },
+  "tripTimeline.late": "Acaba tarde",
+  "tripTimeline.missed": "Después de la hora fijada",
+  "tripTimeline.freeTime": "Libre hasta las %{clock}",
+  "tripTimeline.length": "Tiempo aquí",
+  "tripTimeline.suggestedLength": "Sugerido: %{time}",
+  "tripTimeline.lengthLabel": "Tiempo en %{name}: %{time}"
 }

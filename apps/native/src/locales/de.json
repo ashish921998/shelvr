@@ -1589,5 +1589,18 @@
   "placePage.aboutTab": "Info",
   "item.savedFrom": "Gespeichert von %{source}",
   "calendar.emptyDay": "An diesem Tag ist nichts geplant",
-  "calendar.fromYourSaves": "Aus deinen Inhalten"
+  "calendar.fromYourSaves": "Aus deinen Inhalten",
+  "tripTimeline.dayStarts": "Tagesbeginn",
+  "tripTimeline.walk": "%{time} zu Fuß",
+  "tripTimeline.ride": "%{time} mit Auto oder ÖPNV",
+  "tripTimeline.runsLate": {
+    "one": "Dieser Tag wird zu lang. Verschiebe %{formattedCount} Ort auf einen anderen Tag.",
+    "other": "Dieser Tag wird zu lang. Verschiebe %{formattedCount} Orte auf einen anderen Tag."
+  },
+  "tripTimeline.late": "Zu spät",
+  "tripTimeline.missed": "Später als die geplante Zeit",
+  "tripTimeline.freeTime": "Frei bis %{clock}",
+  "tripTimeline.length": "Zeit vor Ort",
+  "tripTimeline.suggestedLength": "Vorschlag: %{time}",
+  "tripTimeline.lengthLabel": "Zeit bei %{name}: %{time}"
 }

@@ -1668,4 +1668,18 @@
     <string name="item_savedFrom" formatted="false">Enregistré depuis %{source}</string>
     <string name="calendar_emptyDay" formatted="false">Rien de prévu ce jour-là</string>
     <string name="calendar_fromYourSaves" formatted="false">De vos enregistrements</string>
+    <string name="tripTimeline_dayStarts" formatted="false">Début de la journée</string>
+    <string name="tripTimeline_walk" formatted="false">%{time} à pied</string>
+    <string name="tripTimeline_ride" formatted="false">%{time} en voiture ou en transport en commun</string>
+    <plurals name="tripTimeline_runsLate" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">Cette journée finit tard. Déplacez %{formattedCount} lieu vers une autre journée.</item>
+        <item quantity="many">Cette journée finit tard. Déplacez %{formattedCount} lieux vers une autre journée.</item>
+        <item quantity="other">Cette journée finit tard. Déplacez %{formattedCount} lieux vers une autre journée.</item>
+    </plurals>
+    <string name="tripTimeline_late" formatted="false">Trop tard</string>
+    <string name="tripTimeline_missed" formatted="false">Après l’heure prévue</string>
+    <string name="tripTimeline_freeTime" formatted="false">Libre jusqu’à %{clock}</string>
+    <string name="tripTimeline_length" formatted="false">Temps sur place</string>
+    <string name="tripTimeline_suggestedLength" formatted="false">Suggestion : %{time}</string>
+    <string name="tripTimeline_lengthLabel" formatted="false">Temps à %{name} : %{time}</string>
 </resources>

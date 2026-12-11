@@ -302,6 +302,8 @@ export type AnalyticsEventProperties = {
   trip_plan_edit_undone: { action: "move" | "remove" };
   trip_plan_place_searched: { results: number; available: boolean };
   trip_plan_renamed: { cleared: boolean };
+  trip_plan_day_start_set: { reset: boolean };
+  trip_plan_stop_length_set: { minutes: number; reset: boolean };
   onboarding_completed: {
     save_pileup: string[];
     interests: string[];
