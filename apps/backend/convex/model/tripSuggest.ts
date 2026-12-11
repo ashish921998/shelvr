@@ -1186,12 +1186,13 @@ type Move = { stop: PlannedStop; from: number; to: number };
 
 type Walk = {
   path: Set<number>;
+  blocked: boolean;
   failed: Set<string>;
   moves: Move[];
-  budget: number;
+  budget: { left: number };
 };
 
-const MOVE_SEARCH_LIMIT = 2_000;
+const MOVE_SEARCH_LIMIT = 500;
 
 function moveStop(days: DayPlan[], move: Move): void {
   const from = days[move.from].stops;
@@ -1206,6 +1207,25 @@ function undoMoves(days: DayPlan[], walk: Walk, mark: number): void {
   }
 }
 
+function roomFor(
+  days: DayPlan[],
+  e: number,
+  stop: PlannedStop,
+  movable: Movable,
+  walk: Walk,
+): boolean {
+  const fits = () => movable.spare(e) > 0 && movable.fits(stop, e);
+  const key = `${e}:${kindOf(stop)}`;
+  if (fits()) return true;
+  if (walk.failed.has(key)) return false;
+  const blocked = walk.blocked;
+  walk.blocked = false;
+  const open = freeSlot(days, e, fits, movable, walk);
+  if (!open && !walk.blocked) walk.failed.add(key);
+  walk.blocked ||= blocked;
+  return open;
+}
+
 function freeSlot(
   days: DayPlan[],
   d: number,
@@ -1213,21 +1233,21 @@ function freeSlot(
   movable: Movable,
   walk: Walk,
 ): boolean {
-  if (walk.budget-- <= 0) return false;
+  if (walk.budget.left-- <= 0) {
+    walk.blocked = true;
+    return false;
+  }
   walk.path.add(d);
   const freed = [...days[d].stops].some(
     (stop) =>
       movable.stops.has(stop) &&
       eligibleDays(days, stop).some((e) => {
-        if (walk.path.has(e)) return false;
+        if (walk.path.has(e)) {
+          walk.blocked = true;
+          return false;
+        }
         const mark = walk.moves.length;
-        const key = `${e}:${kindOf(stop)}`;
-        const fits = () => movable.spare(e) > 0 && movable.fits(stop, e);
-        const open =
-          fits() ||
-          (!walk.failed.has(key) && freeSlot(days, e, fits, movable, walk));
-        if (!open) walk.failed.add(key);
-        if (open) {
+        if (roomFor(days, e, stop, movable, walk)) {
           const move = { stop, from: d, to: e };
           moveStop(days, move);
           walk.moves.push(move);
@@ -1246,13 +1266,13 @@ function shiftPlaced(
   d: number,
   movable: Movable,
   room: (d: number) => number,
-  failed: Set<string>,
+  search: Pick<Walk, "failed" | "budget">,
 ): boolean {
   return freeSlot(days, d, () => room(d) > 0, movable, {
+    ...search,
     path: new Set<number>(),
-    failed,
+    blocked: false,
     moves: [],
-    budget: MOVE_SEARCH_LIMIT,
   });
 }
 
@@ -1297,9 +1317,10 @@ function placeEach(
   const failed = new Set<string>();
   for (const stop of stops) {
     const eligible = eligibleDays(days, stop);
+    const search = { failed, budget: { left: MOVE_SEARCH_LIMIT } };
     const day =
       eligible.find((d) => room(d) > 0) ??
-      eligible.find((d) => shiftPlaced(days, d, movable, room, failed));
+      eligible.find((d) => shiftPlaced(days, d, movable, room, search));
     if (day === undefined) {
       left.push(stop);
       continue;
