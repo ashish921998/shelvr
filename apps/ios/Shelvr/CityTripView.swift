@@ -34,7 +34,7 @@ struct CityTripView: View {
   @State private var selected: String?
   @State private var scrollTarget: String?
   @State private var onScreen = false
-  @State private var framedKey: Set<String> = []
+  @State private var framedKey: TripFrameKey?
   @State private var appearances = 0
   @State private var placeSheet: MapPlace?
   @Environment(\.palette) private var palette

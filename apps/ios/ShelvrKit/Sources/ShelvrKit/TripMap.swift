@@ -21,6 +21,11 @@ public struct TripPin: Identifiable, Sendable {
   public var id: String { stop.id }
 }
 
+public struct TripFrameKey: Equatable, Sendable {
+  public let focus: TripFocus
+  public let stops: Set<String>
+}
+
 public struct TripPoint: Equatable, Sendable {
   public let lat: Double
   public let lng: Double
@@ -58,8 +63,9 @@ extension CityTrip {
     }
   }
 
-  public func frameKey(for focus: TripFocus) -> Set<String> {
-    Set(pins(for: valid(focus)).map(\.id))
+  public func frameKey(for focus: TripFocus) -> TripFrameKey {
+    let shown = valid(focus)
+    return TripFrameKey(focus: shown, stops: Set(pins(for: shown).map(\.id)))
   }
 
   public func framed(for focus: TripFocus) -> [TripPoint] {

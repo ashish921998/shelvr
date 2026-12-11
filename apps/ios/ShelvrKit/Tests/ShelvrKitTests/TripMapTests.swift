@@ -59,6 +59,14 @@ private func sample(stay: String = #""stay":{"name":"Hotel","lat":38.71,"lng":-9
     """.utf8))
   #expect(before.frameKey(for: .day(1)) == reordered.frameKey(for: .day(1)))
   #expect(before.frameKey(for: .all) != reordered.frameKey(for: .all))
-  #expect(before.frameKey(for: .unplanned) == ["u"])
-  #expect(reordered.frameKey(for: .unplanned) == ["a", "b"])
+  #expect(before.frameKey(for: .unplanned).stops == ["u"])
+  #expect(reordered.frameKey(for: .unplanned).stops == ["a", "b"])
+}
+
+@Test func theFrameKeyChangesWhenTheFocusFallsBackToAllDays() throws {
+  let trip = { (json: String) in try JSONDecoder().decode(CityTrip.self, from: Data(json.utf8)) }
+  let before = try trip(#"{"city":"Lisbon","days":[[]],"unplanned":[{"_id":"u","name":"U","lat":38.7,"lng":-9.1}]}"#)
+  let after = try trip(#"{"city":"Lisbon","days":[[{"_id":"u","name":"U","lat":38.7,"lng":-9.1}]],"unplanned":[]}"#)
+  #expect(before.frameKey(for: .unplanned).stops == after.frameKey(for: .unplanned).stops)
+  #expect(before.frameKey(for: .unplanned) != after.frameKey(for: .unplanned))
 }
