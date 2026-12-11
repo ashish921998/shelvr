@@ -70,6 +70,14 @@ public final class QueryCache: Sendable {
     .eraseToAnyPublisher()
   }
 
+  static func live<T>(_ values: AnyPublisher<T, any Error>) -> AnyPublisher<Fetched<T>, any Error> {
+    values.map { Fetched(value: $0, cached: false) }.eraseToAnyPublisher()
+  }
+
+  static func values<T>(of fetched: AnyPublisher<Fetched<T>, any Error>) -> AnyPublisher<T, any Error> {
+    fetched.map { $0.value }.eraseToAnyPublisher()
+  }
+
   public func keep(only account: String?) {
     queue.async { [self] in
       let kept = account.map(folder)?.lastPathComponent
