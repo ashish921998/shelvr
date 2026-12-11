@@ -78,9 +78,11 @@ private struct OnboardingAccount: View {
     if complete {
       SignedInView(pendingLink: $pendingLink).modifier(OnboardingReplay(account: account))
         .onAppear { UserDefaults.standard.set(true, forKey: WelcomeHandoff.finishedKey) }
+        .accessibilityHidden(finale != nil)
         .overlay {
           if let finale {
             OnboardingAllSet(answers: finale) { withAnimation(.easeOut(duration: 0.3)) { self.finale = nil } }
+              .accessibilityAddTraits(.isModal)
               .transition(.opacity)
           }
         }
