@@ -17,7 +17,11 @@ import {
 } from "./model/feedbackFields";
 import { logEvent } from "./model/log";
 import { rateLimiter } from "./model/rateLimiter";
-import { REPLY_MARKER, replyAddress } from "./model/supportChat";
+import {
+  REPLY_MARKER,
+  allowedSenders,
+  replyAddress,
+} from "./model/supportChat";
 import {
   classifyResendError,
   formatResendError,
@@ -49,6 +53,7 @@ function deliveryKey(
 }
 
 const claimedDeliveryValidator = v.object({
+  chat: v.optional(v.boolean()),
   key: v.string(),
   body: v.string(),
   attempt: v.number(),
@@ -61,8 +66,23 @@ type FeedbackInboxConfig = {
   from: string;
 };
 
-function feedbackInboxConfig(): FeedbackInboxConfig | null {
-  const { RESEND_API_KEY: apiKey, RESEND_FEEDBACK_INBOX_EMAIL: to } = env;
+export function supportApiKey() {
+  return env.SUPPORT_RESEND_API_KEY ?? env.RESEND_API_KEY;
+}
+
+export function supportEmailReady(): boolean {
+  return !!(
+    feedbackInboxConfig(true) &&
+    env.SUPPORT_REPLY_DOMAIN?.trim() &&
+    env.RESEND_INBOUND_WEBHOOK_SECRET?.trim() &&
+    allowedSenders(env.SUPPORT_REPLY_SENDERS, env.RESEND_FEEDBACK_INBOX_EMAIL)
+      .size
+  );
+}
+
+function feedbackInboxConfig(chat = false): FeedbackInboxConfig | null {
+  const apiKey = chat ? supportApiKey() : env.RESEND_API_KEY;
+  const to = env.RESEND_FEEDBACK_INBOX_EMAIL;
   const { RESEND_FEEDBACK_FROM_EMAIL: from } = env;
   if (!apiKey || !to || !from) return null;
   return { apiKey, to, from };
@@ -145,6 +165,7 @@ export const claimDelivery = internalMutation({
     const now = Date.now();
     if (
       row === null ||
+      (row.surface === "chat" && row.status === "unconfigured") ||
       row.status === "delivered" ||
       row.status === "expired" ||
       row.status === "exhausted" ||
@@ -176,22 +197,23 @@ export const claimDelivery = internalMutation({
       return null;
     }
     const attempt = row.attempts + 1;
-    const config = feedbackInboxConfig();
+    const chat = row.surface === "chat";
+    const config = feedbackInboxConfig(chat);
+    const token = await chatThreadToken(ctx, row);
+    if (chat && (!supportEmailReady() || !token)) {
+      await ctx.db.patch(row._id, { status: "unconfigured" });
+      return null;
+    }
     const request =
       row.deliveryRequest ??
       (config === null
         ? null
         : {
             key: deliveryKey(row._id, attempt),
-            body: feedbackEmailBody(
-              config,
-              row,
-              user.email,
-              await chatThreadToken(ctx, row),
-            ),
+            body: feedbackEmailBody(config, row, user.email, token),
             startedAt: now,
           });
-    if (!env.RESEND_API_KEY || request === null) {
+    if (!(chat ? supportApiKey() : env.RESEND_API_KEY) || request === null) {
       if (row.status !== "unconfigured") {
         await ctx.db.patch(args.submissionId, { status: "unconfigured" });
       }
@@ -202,7 +224,12 @@ export const claimDelivery = internalMutation({
       deliveryLeaseUntil: now + DELIVERY_LEASE_MS,
       deliveryRequest: request,
     });
-    return { attempt, key: request.key, body: request.body };
+    return {
+      attempt,
+      key: request.key,
+      body: request.body,
+      ...(chat ? { chat } : {}),
+    };
   },
 });
 
@@ -278,7 +305,7 @@ function feedbackEmailBody(
 ): string {
   const chat = row.surface === "chat";
   const threadReplyTo = chatReplyTo(chatToken);
-  const replyTo = threadReplyTo ?? accountEmail;
+  const replyTo = chat ? threadReplyTo : accountEmail;
   const lines = [
     ...(threadReplyTo !== undefined ? [REPLY_MARKER, ""] : []),
     chat
@@ -335,7 +362,7 @@ async function attemptDelivery(
     { submissionId },
   );
   if (claimed === null) return;
-  const apiKey = env.RESEND_API_KEY;
+  const apiKey = claimed.chat ? supportApiKey() : env.RESEND_API_KEY;
   if (!apiKey) return;
   try {
     await sendFeedbackEmail(apiKey, claimed);

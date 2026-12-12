@@ -226,12 +226,14 @@
     <string name="feedback_open" formatted="false">フィードバックを送る</string>
     <string name="support_contact" formatted="false">サポートに問い合わせる</string>
     <string name="support_title" formatted="false">ヘルプとフィードバック</string>
-    <string name="support_intro" formatted="false">こんにちは！Shelvrについて何でも聞いてください。うまくいかないことも教えてください。アシスタントがすぐにお答えし、いつでも担当者と話すこともできます。</string>
-    <string name="support_aiNotice" formatted="false">アシスタントの回答はGoogle Geminiによるものです。</string>
+    <string name="support_intro" formatted="false">質問やお困りのことをお聞かせください。</string>
+    <string name="support_aiNotice" formatted="false">自動応答には Google Gemini を使用します。チームとのやり取りはアシスタントの履歴には含まれません。</string>
     <string name="support_placeholder" formatted="false">メッセージ</string>
     <string name="support_messageLabel" formatted="false">Shelvrサポートへのメッセージ</string>
     <string name="support_talkToPerson" formatted="false">担当者と話す</string>
-    <string name="support_teamBanner" formatted="false">Shelvrチームがメッセージを受け取りました。ここで返信し、通知でお知らせします。</string>
+    <string name="support_teamBanner" formatted="false">Shelvr チームに送信しました。返信はここに表示されます。</string>
+    <string name="support_pending" formatted="false">Shelvr チームに送信中…</string>
+    <string name="support_unavailable" formatted="false">送信を確認できませんでした。チームに直接メールでお問い合わせください。</string>
     <string name="support_assistantName" formatted="false">Shelvrアシスタント</string>
     <string name="support_teamName" formatted="false">Shelvrチーム</string>
     <string name="support_you" formatted="false">あなた</string>

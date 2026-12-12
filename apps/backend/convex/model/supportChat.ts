@@ -1,5 +1,5 @@
 import { v, type Infer } from "convex/values";
-import { decodeEntities, stripTags } from "./pageReadCore";
+import { decodeEntities, stripTags } from "./htmlText";
 import { constantTimeBytesEqual } from "./secureCompare";
 
 export const SUPPORT_MESSAGE_MAX_LENGTH = 2000;
@@ -20,6 +20,7 @@ export type SupportAuthor = Infer<typeof supportAuthorValidator>;
 export const supportModeValidator = v.union(
   v.literal("bot"),
   v.literal("team"),
+  v.literal("email"),
 );
 export type SupportMode = Infer<typeof supportModeValidator>;
 
@@ -46,7 +47,9 @@ export function effectiveMode(
   now: number,
 ): SupportMode {
   if (thread === null || thread.mode === "bot") return "bot";
-  return now - thread.lastActivityAt < TEAM_MODE_WINDOW_MS ? "team" : "bot";
+  return now - thread.lastActivityAt < TEAM_MODE_WINDOW_MS
+    ? thread.mode
+    : "bot";
 }
 
 export function normalizeSupportMessage(raw: string): string | null {

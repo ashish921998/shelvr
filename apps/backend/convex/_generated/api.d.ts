@@ -67,6 +67,7 @@ import type * as model_fakeAi from "../model/fakeAi.js";
 import type * as model_feedbackFields from "../model/feedbackFields.js";
 import type * as model_firstName from "../model/firstName.js";
 import type * as model_googleIdToken from "../model/googleIdToken.js";
+import type * as model_htmlText from "../model/htmlText.js";
 import type * as model_imagePolicy from "../model/imagePolicy.js";
 import type * as model_imageSize from "../model/imageSize.js";
 import type * as model_itemFields from "../model/itemFields.js";
@@ -234,6 +235,7 @@ declare const fullApi: ApiFromModules<{
   "model/feedbackFields": typeof model_feedbackFields;
   "model/firstName": typeof model_firstName;
   "model/googleIdToken": typeof model_googleIdToken;
+  "model/htmlText": typeof model_htmlText;
   "model/imagePolicy": typeof model_imagePolicy;
   "model/imageSize": typeof model_imageSize;
   "model/itemFields": typeof model_itemFields;

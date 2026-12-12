@@ -314,7 +314,9 @@ describe("talking to the team", () => {
       ),
     ).toBe(true);
 
-    await user.mutation(api.support.markRead, {});
+    await user.mutation(api.support.markRead, {
+      messageId: thread.messages.at(-1)!.id,
+    });
     expect(await user.query(api.support.unread, {})).toBe(0);
   });
 
@@ -425,5 +427,157 @@ describe("support chat callers", () => {
     await expect(
       user.mutation(api.support.send, { message: "   " }),
     ).rejects.toThrow(/empty or too long/);
+  });
+});
+
+describe("support handoff boundaries", () => {
+  it.each([
+    "RESEND_API_KEY",
+    "RESEND_FEEDBACK_INBOX_EMAIL",
+    "RESEND_FEEDBACK_FROM_EMAIL",
+    "SUPPORT_REPLY_DOMAIN",
+    "RESEND_INBOUND_WEBHOOK_SECRET",
+  ])("offers direct email when %s is missing", async (key) => {
+    const t = newConvexTest();
+    const { sent } = resendStub();
+    vi.stubEnv(key, undefined);
+    const { t: user } = await signedInUser(t);
+    await user.mutation(api.support.requestHuman, {});
+    await drain(t);
+    expect(await user.query(api.support.thread, {})).toMatchObject({
+      mode: "email",
+      delivery: "unavailable",
+      canHandoff: false,
+    });
+    expect(sent).toHaveLength(0);
+    expect(
+      await t.run((ctx) => ctx.db.query("feedbackSubmissions").first()),
+    ).toBeNull();
+  });
+
+  it("does not promise an in-chat reply when the bot cannot hand off", async () => {
+    const t = newConvexTest();
+    vi.stubEnv("SUPPORT_REPLY_DOMAIN", undefined);
+    botAnswers("Someone will reply here", true);
+    const { t: user } = await signedInUser(t);
+    await user.mutation(api.support.send, { message: "Help with billing" });
+    await drain(t);
+    const thread = await user.query(api.support.thread, {});
+    expect(thread.delivery).toBe("unavailable");
+    expect(thread.messages.map((m) => m.author)).toEqual(["user"]);
+  });
+
+  it("distinguishes pending, rejected and accepted handoff email", async () => {
+    const t = newConvexTest();
+    const { t: user } = await signedInUser(t);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("unavailable", { status: 503 })),
+    );
+    await user.mutation(api.support.requestHuman, {});
+    expect((await user.query(api.support.thread, {})).delivery).toBe("pending");
+    await drain(t);
+    expect((await user.query(api.support.thread, {})).delivery).toBe(
+      "unavailable",
+    );
+    const { sent } = resendStub();
+    await t.action(internal.feedback.retryFailedDeliveries, {});
+    await drain(t);
+    expect(sent).toHaveLength(1);
+    expect((await user.query(api.support.thread, {})).delivery).toBe("sent");
+  });
+
+  it("never sends pre-configuration chat attempts when the mail service comes online", async () => {
+    const t = newConvexTest();
+    const { t: user, userId } = await signedInUser(t);
+    const { sent } = resendStub();
+    await user.mutation(api.support.requestHuman, {});
+    await drain(t);
+    await t.run((ctx) =>
+      ctx.db.insert("feedbackSubmissions", {
+        userId,
+        surface: "chat",
+        message: "Old message",
+        status: "unconfigured",
+        attempts: 0,
+      }),
+    );
+    await t.action(internal.feedback.retryFailedDeliveries, {});
+    await drain(t);
+    expect(sent).toHaveLength(1);
+  });
+
+  it("uses chat credentials without enabling unrelated feedback", async () => {
+    const t = newConvexTest();
+    vi.stubEnv("RESEND_API_KEY", undefined);
+    vi.stubEnv("SUPPORT_RESEND_API_KEY", "chat-test");
+    const { sent } = resendStub();
+    const { t: user } = await signedInUser(t);
+    const other = await user.mutation(api.feedback.submitFeedback, {
+      surface: "profile",
+      message: "Other",
+    });
+    await user.mutation(api.support.requestHuman, {});
+    await drain(t);
+    expect(other.deliveryState).toBe("unconfigured");
+    expect(sent).toHaveLength(1);
+    expect(sent[0].reply_to).toContain(DOMAIN);
+  });
+
+  it("only acknowledges the viewed reply, even when a later reply has the same timestamp", async () => {
+    const t = newConvexTest();
+    resendStub();
+    const { t: user, userId } = await signedInUser(t);
+    const { t: other } = await signedInUser(t);
+    await user.mutation(api.support.requestHuman, {});
+    await drain(t);
+    const token = await threadToken(t, userId);
+    const reply = async (emailId: string) => {
+      await t.mutation(internal.support.recordTeamReply, {
+        token,
+        emailId,
+        body: emailId,
+      });
+      await drain(t);
+      const thread = await user.query(api.support.thread, {});
+      return thread.messages.at(-1)!.id;
+    };
+    const first = await reply("first");
+    const second = await reply("second");
+    await other.mutation(api.support.markRead, { messageId: second });
+    await user.mutation(api.support.send, { message: "An unrelated update" });
+    await drain(t);
+    expect(await user.query(api.support.unread, {})).toBe(2);
+    await user.mutation(api.support.markRead, { messageId: first });
+    expect(await user.query(api.support.unread, {})).toBe(1);
+    expect((await user.query(api.support.thread, {})).unread).toBe(1);
+    await user.mutation(api.support.markRead, { messageId: second });
+    await user.mutation(api.support.markRead, { messageId: first });
+    expect(await user.query(api.support.unread, {})).toBe(0);
+  });
+
+  it("keeps both sides of the human conversation out of the next model call", async () => {
+    const t = newConvexTest();
+    resendStub();
+    botAnswers("Hi");
+    const { t: user, userId } = await signedInUser(t);
+    await user.mutation(api.support.requestHuman, {});
+    await user.mutation(api.support.send, { message: "For a person only" });
+    await drain(t);
+    const token = await threadToken(t, userId);
+    await t.mutation(internal.support.recordTeamReply, {
+      token,
+      emailId: "test",
+      body: "Team response",
+    });
+    await drain(t);
+    expect(generateObject).not.toHaveBeenCalled();
+    vi.setSystemTime(Date.now() + TEAM_MODE_WINDOW_MS + 1);
+    await user.mutation(api.support.send, { message: "New question" });
+    await drain(t);
+    expect(generateObject.mock.calls[0][0].messages).toEqual([
+      { role: "user", content: "New question" },
+    ]);
+    expect((await user.query(api.support.thread, {})).messages).toHaveLength(4);
   });
 });

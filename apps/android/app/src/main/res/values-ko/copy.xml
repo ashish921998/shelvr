@@ -226,12 +226,14 @@
     <string name="feedback_open" formatted="false">의견 보내기</string>
     <string name="support_contact" formatted="false">고객 지원 문의</string>
     <string name="support_title" formatted="false">도움말 및 의견</string>
-    <string name="support_intro" formatted="false">안녕하세요! Shelvr에 대해 무엇이든 물어보시거나 잘 안 되는 점을 알려 주세요. 어시스턴트가 바로 답하고, 언제든 사람과 대화할 수도 있어요.</string>
-    <string name="support_aiNotice" formatted="false">어시스턴트의 답변은 Google Gemini가 작성해요.</string>
+    <string name="support_intro" formatted="false">궁금한 점이나 불편한 점을 알려 주세요.</string>
+    <string name="support_aiNotice" formatted="false">자동 답변은 Google Gemini가 제공합니다. 팀과 주고받은 메시지는 도우미의 대화 기록에 포함되지 않습니다.</string>
     <string name="support_placeholder" formatted="false">메시지</string>
     <string name="support_messageLabel" formatted="false">Shelvr 지원팀에 보내는 메시지</string>
     <string name="support_talkToPerson" formatted="false">사람과 대화하기</string>
-    <string name="support_teamBanner" formatted="false">Shelvr 팀이 메시지를 받았어요. 여기에서 답하고 알림을 보내 드릴게요.</string>
+    <string name="support_teamBanner" formatted="false">Shelvr 팀에 메시지를 보냈습니다. 답변은 여기에 표시됩니다.</string>
+    <string name="support_pending" formatted="false">Shelvr 팀에 메시지를 보내는 중…</string>
+    <string name="support_unavailable" formatted="false">전송을 확인할 수 없습니다. 팀에 이메일로 직접 문의해 주세요.</string>
     <string name="support_assistantName" formatted="false">Shelvr 어시스턴트</string>
     <string name="support_teamName" formatted="false">Shelvr 팀</string>
     <string name="support_you" formatted="false">나</string>

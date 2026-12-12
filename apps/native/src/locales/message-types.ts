@@ -228,6 +228,8 @@ type MessageParams = {
   "support.messageLabel": undefined;
   "support.talkToPerson": undefined;
   "support.teamBanner": undefined;
+  "support.pending": undefined;
+  "support.unavailable": undefined;
   "support.assistantName": undefined;
   "support.teamName": undefined;
   "support.you": undefined;

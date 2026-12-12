@@ -64,6 +64,7 @@ type Env = {
   readonly SERPAPI_KEY: string | undefined;
   readonly SUPPORT_REPLY_DOMAIN: string | undefined;
   readonly SUPPORT_REPLY_SENDERS: string | undefined;
+  readonly SUPPORT_RESEND_API_KEY: string | undefined;
   readonly TREG_API_KEY: string | undefined;
   readonly VIDEO_TRANSCRIPTS_ENABLED: string | undefined;
   readonly WAITLIST_SHARED_SECRET: string | undefined;

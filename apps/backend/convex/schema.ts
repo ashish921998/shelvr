@@ -356,6 +356,8 @@ export default defineSchema({
     handedOffAt: v.optional(v.number()),
     handoffReason: v.optional(handoffReasonValidator),
     userReadAt: v.optional(v.number()),
+    readThrough: v.optional(v.number()),
+    latestDelivery: v.optional(v.id("feedbackSubmissions")),
   })
     .index("by_user", ["userId"])
     .index("by_reply_token", ["replyToken"]),
@@ -363,6 +365,7 @@ export default defineSchema({
   supportMessages: defineTable({
     userId: v.string(),
     author: supportAuthorValidator,
+    botVisible: v.optional(v.boolean()),
     body: v.string(),
     inboundEmailId: v.optional(v.string()),
     createdAt: v.number(),

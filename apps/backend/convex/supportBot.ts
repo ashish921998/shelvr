@@ -6,7 +6,6 @@ import { internalAction } from "./_generated/server";
 import { MODEL, isModelTimeout, modelCallOptions } from "./model/aiProvider";
 import { logEvent } from "./model/log";
 import { SUPPORT_BOT_INSTRUCTIONS } from "./model/supportGuide";
-import type { SupportAuthor } from "./model/supportChat";
 
 const BOT_TIMEOUT_MS = 20_000;
 
@@ -16,16 +15,12 @@ const botAnswerSchema = z.object({
 });
 
 function modelMessages(
-  history: { author: SupportAuthor; body: string }[],
+  history: { author: string; body: string }[],
 ): ModelMessage[] {
-  return history.map(({ author, body }) =>
-    author === "user"
-      ? { role: "user", content: body }
-      : {
-          role: "assistant",
-          content: author === "team" ? `[Shelvr team] ${body}` : body,
-        },
-  );
+  return history.flatMap<ModelMessage>(({ author, body }) => {
+    if (author === "team") return [];
+    return [{ role: author === "user" ? "user" : "assistant", content: body }];
+  });
 }
 
 export const reply = internalAction({

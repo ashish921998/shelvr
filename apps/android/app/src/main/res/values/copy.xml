@@ -227,12 +227,14 @@
     <string name="feedback_open" formatted="false">Send feedback</string>
     <string name="support_contact" formatted="false">Contact support</string>
     <string name="support_title" formatted="false">Help &amp; feedback</string>
-    <string name="support_intro" formatted="false">Hi! Ask anything about Shelvr, or tell us what’s not working. The assistant answers right away, and you can talk to a person anytime.</string>
-    <string name="support_aiNotice" formatted="false">The assistant’s answers come from Google Gemini.</string>
+    <string name="support_intro" formatted="false">Ask a question or tell us what’s not working.</string>
+    <string name="support_aiNotice" formatted="false">Google Gemini answers automated questions. Messages to the team stay out of the assistant’s history.</string>
     <string name="support_placeholder" formatted="false">Message</string>
     <string name="support_messageLabel" formatted="false">Message to Shelvr support</string>
     <string name="support_talkToPerson" formatted="false">Talk to a person</string>
-    <string name="support_teamBanner" formatted="false">The Shelvr team has your messages. They’ll reply here, and you’ll get a notification.</string>
+    <string name="support_teamBanner" formatted="false">Message sent to the Shelvr team. Replies will appear here.</string>
+    <string name="support_pending" formatted="false">Sending your message to the Shelvr team…</string>
+    <string name="support_unavailable" formatted="false">We couldn’t confirm delivery. Email the team directly for help.</string>
     <string name="support_assistantName" formatted="false">Shelvr assistant</string>
     <string name="support_teamName" formatted="false">Shelvr team</string>
     <string name="support_you" formatted="false">You</string>

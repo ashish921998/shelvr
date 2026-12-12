@@ -42,6 +42,7 @@ const app = defineApp({
     FCM_SERVICE_ACCOUNT: v.optional(v.string()),
     FREE_SAVES_ENABLED: v.optional(v.string()),
     SERPAPI_KEY: v.optional(v.string()),
+    SUPPORT_RESEND_API_KEY: v.optional(v.string()),
     SUPPORT_REPLY_DOMAIN: v.optional(v.string()),
     SUPPORT_REPLY_SENDERS: v.optional(v.string()),
     YOUTUBE_API_KEY: v.optional(v.string()),

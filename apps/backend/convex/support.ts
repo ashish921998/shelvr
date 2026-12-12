@@ -9,6 +9,7 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
+import { supportApiKey, supportEmailReady } from "./feedback";
 import { aiAllowed } from "./aiConsent";
 import { authedMutation, authedQuery, liveOwner } from "./model/auth";
 import { feedbackPlatformValidator } from "./model/feedbackFields";
@@ -115,11 +116,8 @@ async function emailTeam(
   userId: string,
   message: string,
   context: ClientContext,
-): Promise<void> {
-  const configured =
-    !!env.RESEND_API_KEY &&
-    !!env.RESEND_FEEDBACK_INBOX_EMAIL &&
-    !!env.RESEND_FEEDBACK_FROM_EMAIL;
+): Promise<Id<"feedbackSubmissions"> | undefined> {
+  if (!supportEmailReady()) return undefined;
   const submissionId = await ctx.db.insert("feedbackSubmissions", {
     userId,
     message,
@@ -131,14 +129,11 @@ async function emailTeam(
     ...(boundContext(context.buildVariant) !== undefined
       ? { buildVariant: boundContext(context.buildVariant) }
       : {}),
-    status: configured ? "pending" : "unconfigured",
+    status: "pending",
     attempts: 0,
   });
-  if (configured) {
-    await ctx.scheduler.runAfter(0, internal.feedback.deliver, {
-      submissionId,
-    });
-  }
+  await ctx.scheduler.runAfter(0, internal.feedback.deliver, { submissionId });
+  return submissionId;
 }
 
 async function handOff(
@@ -146,27 +141,55 @@ async function handOff(
   thread: Doc<"supportThreads">,
   reason: HandoffReason,
   context: ClientContext,
-): Promise<void> {
+) {
   const now = Date.now();
-  await ctx.db.patch(thread._id, {
-    mode: "team",
-    handedOffAt: now,
-    handoffReason: reason,
-    lastActivityAt: now,
-  });
   const history = await recentMessages(
     ctx,
     thread.userId,
     HANDOFF_TRANSCRIPT_MESSAGES,
   );
   const body = transcript(history).slice(-HANDOFF_TRANSCRIPT_CHARS);
-  await emailTeam(
+  const latestDelivery = await emailTeam(
     ctx,
     thread.userId,
     `${HANDOFF_LINES[reason]}\n\n${body}`,
     context,
   );
-  logEvent("info", "support_handoff", { reason });
+  const mode = latestDelivery ? ("team" as const) : ("email" as const);
+  await ctx.db.patch(thread._id, {
+    mode,
+    latestDelivery,
+    handedOffAt: now,
+    handoffReason: reason,
+    lastActivityAt: now,
+  });
+  logEvent("info", "support_handoff", { reason, mode });
+  return mode;
+}
+
+async function deliveryState(ctx: QueryCtx, row: Doc<"supportThreads"> | null) {
+  if (!row || row.mode === "bot") return undefined;
+  if (row.mode === "email" || !supportEmailReady())
+    return "unavailable" as const;
+  if (!row.latestDelivery) {
+    return row.handedOffAt === undefined
+      ? ("sent" as const)
+      : ("unavailable" as const);
+  }
+  const delivery = await ctx.db.get(row.latestDelivery);
+  if (delivery?.status === "delivered") return "sent" as const;
+  if (delivery?.status === "pending") return "pending" as const;
+  return "unavailable" as const;
+}
+
+function isUnread(
+  row: Doc<"supportThreads"> | null,
+  message: Doc<"supportMessages">,
+) {
+  if (message.author !== "team") return false;
+  return row?.readThrough === undefined
+    ? message.createdAt > (row?.userReadAt ?? 0)
+    : message._creationTime > row.readThrough;
 }
 
 export const thread = authedQuery({
@@ -174,6 +197,14 @@ export const thread = authedQuery({
   returns: v.object({
     mode: supportModeValidator,
     teamUntil: v.optional(v.number()),
+    canHandoff: v.boolean(),
+    delivery: v.optional(
+      v.union(
+        v.literal("pending"),
+        v.literal("sent"),
+        v.literal("unavailable"),
+      ),
+    ),
     messages: v.array(messageValidator),
     unread: v.number(),
   }),
@@ -184,11 +215,13 @@ export const thread = authedQuery({
       ctx.userId,
       SUPPORT_HISTORY_LIMIT,
     );
-    const readAt = row?.userReadAt ?? 0;
+
     return {
       mode: row?.mode ?? "bot",
+      canHandoff: supportEmailReady(),
+      delivery: await deliveryState(ctx, row),
       teamUntil:
-        row?.mode === "team"
+        row && row.mode !== "bot"
           ? row.lastActivityAt + TEAM_MODE_WINDOW_MS
           : undefined,
       messages: messages.map((message) => ({
@@ -197,9 +230,7 @@ export const thread = authedQuery({
         body: message.body,
         sentAt: message.createdAt,
       })),
-      unread: messages.filter(
-        (message) => message.author === "team" && message.createdAt > readAt,
-      ).length,
+      unread: messages.filter((message) => isUnread(row, message)).length,
     };
   },
 });
@@ -210,15 +241,13 @@ export const unread = authedQuery({
   handler: async (ctx) => {
     const row = await threadFor(ctx, ctx.userId);
     if (row === null) return 0;
-    const readAt = row.userReadAt ?? 0;
+
     const latest = await ctx.db
       .query("supportMessages")
       .withIndex("by_user", (q) => q.eq("userId", ctx.userId))
       .order("desc")
-      .take(SUPPORT_BOT_HISTORY);
-    return latest.filter(
-      (message) => message.author === "team" && message.createdAt > readAt,
-    ).length;
+      .take(SUPPORT_HISTORY_LIMIT);
+    return latest.filter((message) => isUnread(row, message)).length;
   },
 });
 
@@ -244,26 +273,39 @@ export const send = authedMutation({
     const now = Date.now();
     const row = await ensureThread(ctx, userId, now);
     const mode = effectiveMode(row, now);
+    const botVisible = mode === "bot" && (await aiAllowed(ctx, userId));
     const messageId = await ctx.db.insert("supportMessages", {
       userId,
       author: "user",
+      botVisible,
       body,
       createdAt: now,
     });
-    await ctx.db.patch(row._id, { mode, lastActivityAt: now, userReadAt: now });
+
     const context = {
       platform: args.platform,
       appVersion: args.appVersion,
       buildVariant: args.buildVariant,
     };
-    if (mode === "team") {
-      await emailTeam(ctx, userId, body, context);
-      return { messageId, mode };
+    if (mode !== "bot") {
+      const latestDelivery = await emailTeam(ctx, userId, body, context);
+      const next = latestDelivery ? ("team" as const) : ("email" as const);
+      await ctx.db.patch(row._id, {
+        mode: next,
+        latestDelivery,
+        lastActivityAt: now,
+      });
+      return { messageId, mode: next };
     }
-    if (!(await aiAllowed(ctx, userId))) {
-      await handOff(ctx, { ...row, mode }, "ai_off", context);
-      return { messageId, mode: "team" as const };
+    if (!botVisible) {
+      const next = await handOff(ctx, row, "ai_off", context);
+      return { messageId, mode: next };
     }
+    await ctx.db.patch(row._id, {
+      mode,
+      lastActivityAt: now,
+      latestDelivery: undefined,
+    });
     await ctx.scheduler.runAfter(0, internal.supportBot.reply, {
       userId,
       messageId,
@@ -273,11 +315,17 @@ export const send = authedMutation({
 });
 
 export const markRead = authedMutation({
-  args: {},
+  args: { messageId: v.optional(v.id("supportMessages")) },
   returns: v.null(),
-  handler: async (ctx) => {
+  handler: async (ctx, { messageId }) => {
+    if (!messageId) return null;
+    const message = await ctx.db.get(messageId);
+    if (message?.userId !== ctx.userId || message.author !== "team")
+      return null;
     const row = await threadFor(ctx, ctx.userId);
-    if (row !== null) await ctx.db.patch(row._id, { userReadAt: Date.now() });
+    if (row && isUnread(row, message)) {
+      await ctx.db.patch(row._id, { readThrough: message._creationTime });
+    }
     return null;
   },
 });
@@ -325,7 +373,7 @@ async function botTurnOpen(
   const row = await threadFor(ctx, userId);
   if (row === null || effectiveMode(row, now) !== "bot") return null;
   const latest = await latestUserMessage(ctx, userId);
-  return latest?._id === messageId ? row : null;
+  return latest?._id === messageId && latest.botVisible ? row : null;
 }
 
 export const botContext = internalQuery({
@@ -348,7 +396,12 @@ export const botContext = internalQuery({
     const history = await recentMessages(ctx, userId, SUPPORT_BOT_HISTORY);
     return {
       allowed: await aiAllowed(ctx, userId),
-      history: history.map(({ author, body }) => ({ author, body })),
+      history: history
+        .slice(
+          history.findLastIndex((m) => !m.botVisible || m.author === "team") +
+            1,
+        )
+        .map(({ author, body }) => ({ author, body })),
     };
   },
 });
@@ -370,10 +423,11 @@ export const recordBotReply = internalMutation({
       await handOff(ctx, row, "ai_off", {});
       return null;
     }
-    if (body) {
+    if (body && (!handoff || supportEmailReady())) {
       await ctx.db.insert("supportMessages", {
         userId,
         author: "bot",
+        botVisible: true,
         body,
         createdAt: now,
       });
@@ -414,7 +468,12 @@ export const recordTeamReply = internalMutation({
       deliveryStatus: "pending",
       deliveryNextAttemptAt: now,
     });
-    await ctx.db.patch(row._id, { mode: "team", lastActivityAt: now });
+    await ctx.db.patch(row._id, {
+      mode: "team",
+      lastActivityAt: now,
+      handedOffAt: undefined,
+      latestDelivery: undefined,
+    });
     await ctx.scheduler.runAfter(
       0,
       internal.notificationDelivery.sendSupportReply,
@@ -444,7 +503,7 @@ async function receivedEmailText(
 function inboundConfig() {
   const secret = env.RESEND_INBOUND_WEBHOOK_SECRET;
   const domain = env.SUPPORT_REPLY_DOMAIN;
-  const apiKey = env.RESEND_API_KEY;
+  const apiKey = supportApiKey();
   if (!secret || !domain || !apiKey) return null;
   return {
     secret,
