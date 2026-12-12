@@ -62,6 +62,8 @@ const SWIFT: Record<keyof AnalyticsEventProperties, SwiftStatus> = {
   map_place_opened: "sent",
   map_filter_selected: "sent",
   map_search_result_opened: "sent",
+  starter_reel_opened: "sent",
+  starter_reel_saved: "sent",
   map_trip_continued: { missing: "Swift Map has no continue-trip pill" },
   city_opened: "sent",
   city_place_visited: "sent",
@@ -97,6 +99,8 @@ const SWIFT: Record<keyof AnalyticsEventProperties, SwiftStatus> = {
   trip_plan_opened: "sent",
   trip_plan_deleted: "sent",
   trip_plan_renamed: "sent",
+  trip_plan_day_start_set: "sent",
+  trip_plan_stop_length_set: "sent",
   trip_plan_edit_started: { missing: "Swift trips have no edit mode" },
   trip_plan_edit_undone: "sent",
   trip_plan_stop_added: "sent",
@@ -203,7 +207,7 @@ it("captures only events the Expo map types", () => {
   expect(captured.filter((event) => !(event in SWIFT))).toEqual([]);
 });
 
-it("keeps the Swift onboarding flow version and step ids", () => {
+it("distinguishes the Swift first-plan flow and preserves shared step ids", () => {
   const progress = readFileSync(
     new URL(
       "../../../ios/ShelvrKit/Sources/ShelvrKit/OnboardingProgress.swift",
@@ -211,7 +215,9 @@ it("keeps the Swift onboarding flow version and step ids", () => {
     ),
     "utf8",
   );
-  expect(progress).toContain(`flowVersion = ${ONBOARDING_FLOW_VERSION}`);
+  const swiftVersion = Number(progress.match(/flowVersion = (\d+)/)?.[1]);
+  expect(swiftVersion).toBe(28);
+  expect(swiftVersion).not.toBe(ONBOARDING_FLOW_VERSION);
   for (const [step, id] of Object.entries(ONBOARDING_STEP_IDS))
     expect(progress).toContain(`.${step}: "${id}"`);
 });

@@ -6,6 +6,7 @@ import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { placeKey } from "./model/plan";
 import {
+  insertSave,
   newConvexTest,
   setTestConsent,
   signedInUser,
@@ -62,7 +63,7 @@ async function stamp(
   place: { name: string; city?: string; spot?: Spot; countryCode?: string },
 ) {
   await backend.run(async (ctx) => {
-    const itemId = await ctx.db.insert("items", {
+    const itemId = await insertSave(ctx, {
       userId,
       type: "link",
       status: "ready",
@@ -309,7 +310,7 @@ describe("a shared passport's places", () => {
     },
   ) {
     return await backend.run((ctx) =>
-      ctx.db.insert("items", {
+      insertSave(ctx, {
         userId,
         type: "link",
         status: fields.status ?? "ready",
@@ -610,6 +611,41 @@ describe("comparePassport", () => {
     expect(after?.onlyThem).toHaveLength(3);
   });
 
+  it("counts a place as saved behind newer saves with long readings", async () => {
+    const backend = newConvexTest({ transactionLimits: true });
+    const maya = await sharedMaya(backend);
+    const sam = await person(backend, "Sam");
+    const save = (title: string, city: string, spot: Spot, content?: string) =>
+      backend.run((ctx) =>
+        insertSave(ctx, {
+          userId: sam.userId,
+          type: "link",
+          status: "ready",
+          title,
+          cities: [city],
+          places: [title],
+          placePins: [{ name: title, city, ...spot }],
+          content,
+          tags: [],
+          searchText: title,
+        }),
+      );
+    await save("Bar Alto", "Lisbon", LISBON_BAR);
+    for (let i = 0; i < 59; i += 1) {
+      await save(
+        `Paris ${i}`,
+        "Paris",
+        { lat: 48.85 + i / 1000, lng: 2.34 },
+        "x".repeat(100_000),
+      );
+    }
+
+    const compare = await sam.t.query(api.passportShares.comparePassport, {
+      token: maya.token,
+    });
+    expect(compare?.toSave).toBe(2);
+  });
+
   it("matches a stamp named with its city, and keeps two branches of one name apart", async () => {
     const backend = newConvexTest();
     const maya = await person(backend, "Maya Shah");
@@ -679,7 +715,7 @@ describe("saveFriendPlaces", () => {
       spot: LISBON_CAFE,
     });
     await backend.run((ctx) =>
-      ctx.db.insert("items", {
+      insertSave(ctx, {
         userId: sam.userId,
         type: "link",
         status: "ready",
@@ -773,7 +809,7 @@ describe("saveFriendPlaces", () => {
     const maya = await sharedMaya(backend);
     const sam = await person(backend, "Sam");
     await backend.run((ctx) =>
-      ctx.db.insert("items", {
+      insertSave(ctx, {
         userId: sam.userId,
         type: "link",
         status: "ready",

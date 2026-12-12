@@ -458,20 +458,20 @@ describe("OpenerStep", () => {
     expect(dot(0)).toContain("dotOn");
   });
 
-  it("advances every three seconds and loops continuously", () => {
+  it("advances every five seconds and loops continuously", () => {
     vi.useFakeTimers();
     renderOpener();
-    wait(2999);
+    wait(4999);
     expect(dot(0)).toContain("dotOn");
     wait(1);
     expect(dot(1)).toContain("dotOn");
-    wait(3000);
+    wait(5000);
     expect(dot(2)).toContain("dotOn");
-    wait(3000);
+    wait(5000);
     expect(dot(3)).toContain("dotOn");
-    wait(3000);
+    wait(5000);
     expect(dot(0)).toContain("dotOn");
-    wait(3000);
+    wait(5000);
     expect(dot(1)).toContain("dotOn");
     expect(pageViews()).toEqual([0, 1, 2, 3]);
   });
@@ -506,7 +506,7 @@ describe("OpenerStep", () => {
   it("stops advancing when Reduce Motion is turned on mid-way", () => {
     vi.useFakeTimers();
     renderOpener();
-    wait(3000);
+    wait(5000);
     expect(dot(1)).toContain("dotOn");
     act(() => mock.reduceMotionChanged?.(true));
     wait(20000);

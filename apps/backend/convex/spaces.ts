@@ -12,7 +12,13 @@ import { validateSpaceDescription, validateSpaceName } from "./model/spaceName";
 import { hasProEntitlement, requireProEntitlement } from "./subscriptions";
 import { rateLimiter } from "./model/rateLimiter";
 import { cityKey, tidyCity } from "./model/trip";
+import { logEvent } from "./model/log";
 import { approximateDocBytes } from "./model/readBudget";
+import {
+  newestSavesFirst,
+  SPACE_QUERY_RESERVE,
+  SPACE_READ_RESERVE,
+} from "./model/spaceOrder";
 import {
   deleteMembershipsForSpace,
   effectiveStatus,
@@ -29,12 +35,13 @@ import {
 } from "./model/memberships";
 import {
   enrichItem,
-  toItemCards,
+  toItemCard,
   enrichedItemValidator,
   intentValidator,
   itemCardValidator,
   CITY_SCAN_ROWS,
-  readyCitySaves,
+  citySaves,
+  readyPlaceSavesNewestFirst,
 } from "./items";
 import { deletePlanSharesForSpace } from "./planShares";
 import {
@@ -100,11 +107,21 @@ async function loadItems(
   joins: Doc<"spaceItems">[],
 ): Promise<Doc<"items">[]> {
   const items: Doc<"items">[] = [];
-  for (const join of joins) {
-    const item = await ctx.db.get(join.itemId);
-    if (item !== null) {
-      items.push(item);
+  for (const join of newestSavesFirst(joins)) {
+    const { bytesRead, databaseQueries } =
+      await ctx.meta.getTransactionMetrics();
+    if (
+      bytesRead.remaining < SPACE_READ_RESERVE ||
+      databaseQueries.remaining < SPACE_QUERY_RESERVE
+    ) {
+      logEvent("info", "space_read_limit_reached", {
+        rows: items.length,
+        joins: joins.length,
+      });
+      break;
     }
+    const item = await ctx.db.get(join.itemId);
+    if (item !== null) items.push(item);
   }
   items.sort((a, b) => b._creationTime - a._creationTime);
   return items;
@@ -229,19 +246,17 @@ export const getSpace = authedQuery({
     const intentsByItem = new Map(
       saved.map((join) => [join.itemId, join.intents]),
     );
-    const [items, suggestions] = await Promise.all([
-      loadItems(ctx, saved).then((rows) =>
-        Promise.all(
-          rows.map(async (item) => ({
-            ...(await enrichItem(ctx, item, removals)),
-            spaceIntents: intentsByItem.get(item._id),
-          })),
-        ),
+    const items = await Promise.all(
+      (await loadItems(ctx, saved)).map(async (item) => ({
+        ...(await enrichItem(ctx, item, removals)),
+        spaceIntents: intentsByItem.get(item._id),
+      })),
+    );
+    const suggestions = await Promise.all(
+      (await loadItems(ctx, suggested)).map((item) =>
+        enrichItem(ctx, item, removals),
       ),
-      loadItems(ctx, suggested).then((rows) =>
-        Promise.all(rows.map((item) => enrichItem(ctx, item, removals))),
-      ),
-    ]);
+    );
     return { ...space, items, suggestions };
   },
 });
@@ -263,8 +278,12 @@ export const getSpaceCards = authedQuery({
       return null;
     }
     const { saved } = await splitJoins(ctx, space._id);
-    const rows = await loadItems(ctx, saved);
-    const items = await toItemCards(ctx, rows);
+    const removals = await userRemovals(ctx, ctx.userId);
+    const items = await Promise.all(
+      (await loadItems(ctx, saved)).map((item) =>
+        toItemCard(ctx, item, removals),
+      ),
+    );
     return { ...space, items };
   },
 });
@@ -348,7 +367,11 @@ export const ensureCitySpace = authedMutation({
     const { userId } = ctx;
     const name = validateSpaceName(tidyCity(args.city));
     await requireProEntitlement(ctx, userId);
-    const saves = await readyCitySaves(ctx, userId, args.city, CITY_SCAN_ROWS);
+    const saves = citySaves(
+      await readyPlaceSavesNewestFirst(ctx, userId),
+      args.city,
+      CITY_SCAN_ROWS,
+    );
     if (saves.length === 0) {
       throw new ConvexError({
         code: "city_empty",
@@ -393,6 +416,7 @@ export const ensureCitySpace = authedMutation({
           spaceId,
           itemId: item._id,
           status: "saved",
+          savedAt: item._creationTime,
         });
         filed?.add(item._id);
       }
@@ -575,6 +599,7 @@ export const addItemToSpace = authedMutation({
         spaceId: args.spaceId,
         itemId: args.itemId,
         status: "saved",
+        savedAt: item._creationTime,
       });
     } else if (effectiveStatus(row) !== "saved") {
       await setMembershipStatus(ctx, row, "saved");
@@ -912,6 +937,58 @@ export const setMembershipIntentsInternal = internalMutation({
       await ctx.scheduler.runAfter(0, internal.placePins.locateItem, {
         itemId: args.itemId,
       });
+    }
+    return null;
+  },
+});
+
+const SAVED_AT_PAGE = 100;
+
+async function membershipSavedAt(
+  ctx: MutationCtx,
+  itemId: Id<"items">,
+): Promise<number | null> {
+  const row = await ctx.db
+    .query("savePlaces")
+    .withIndex("by_item", (q) => q.eq("itemId", itemId))
+    .first();
+  if (row !== null) return row.savedAt;
+  return (await ctx.db.get(itemId))?._creationTime ?? null;
+}
+
+export const backfillMembershipSavedAt = internalMutation({
+  args: { cursor: v.union(v.string(), v.null()) },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { page, isDone, continueCursor } = await ctx.db
+      .query("spaceItems")
+      .paginate({ numItems: SAVED_AT_PAGE, cursor: args.cursor });
+    let count = 0;
+    for (const join of page) {
+      if (join.savedAt !== undefined) continue;
+      const { bytesRead } = await ctx.meta.getTransactionMetrics();
+      if (bytesRead.remaining < 2 * SPACE_READ_RESERVE) {
+        logEvent("info", "space_items_backfilled", { count, done: false });
+        await ctx.scheduler.runAfter(
+          0,
+          internal.spaces.backfillMembershipSavedAt,
+          { cursor: args.cursor },
+        );
+        return null;
+      }
+      const savedAt = await membershipSavedAt(ctx, join.itemId);
+      if (savedAt !== null) {
+        await ctx.db.patch(join._id, { savedAt });
+        count += 1;
+      }
+    }
+    logEvent("info", "space_items_backfilled", { count, done: isDone });
+    if (!isDone) {
+      await ctx.scheduler.runAfter(
+        0,
+        internal.spaces.backfillMembershipSavedAt,
+        { cursor: continueCursor },
+      );
     }
     return null;
   },

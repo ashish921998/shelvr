@@ -50,6 +50,12 @@ import {
   alreadyTaken,
   balanceSuggestions,
   chainNames,
+  dayRhythm,
+  INTEREST_CATEGORIES,
+  kindOf,
+  rhythmNeeds,
+  rhythmSuggestions,
+  type StopKind,
   keepSuggestion,
   layoutTripPlan,
   mergeSavedNamesakes,
@@ -262,6 +268,7 @@ async function suggestStops(
   taken: PlannedStop[],
   wanted: number,
   interests: TripInterest[],
+  needs: ReadonlyMap<StopKind, number>,
 ): Promise<{ stops: PlannedStop[]; searches: number }> {
   const taste = claim.aiAllowed
     ? tasteQueries(claim.tastes, interests, claim.city)
@@ -278,8 +285,25 @@ async function suggestStops(
     ...taken,
   ];
   const total = () => [...lists.values()].reduce((n, l) => n + l.length, 0);
+  const short = (interest: TripInterest) => {
+    const chains = chainNames(seen);
+    return [...needs].some(
+      ([kind, count]) =>
+        INTEREST_CATEGORIES[interest].some(
+          (category) => kindOf({ category }) === kind,
+        ) &&
+        [...lists.values()]
+          .flat()
+          .filter(
+            (place) =>
+              kindOf(place) === kind && !chains.has(placeKey(place.name)),
+          ).length < count,
+    );
+  };
   const more = (interest: TripInterest) =>
-    (lists.get(interest)?.length ?? 0) < need || total() < wanted;
+    (lists.get(interest)?.length ?? 0) < need ||
+    total() < wanted ||
+    short(interest);
   let searches = 0;
   for (;;) {
     const batch = nextBatch(
@@ -319,9 +343,13 @@ async function suggestStops(
     });
   }
   return {
-    stops: balanceSuggestions(lists, interests, wanted, chainNames(seen)).map(
-      suggestedStop,
-    ),
+    stops: rhythmSuggestions(
+      lists,
+      interests,
+      wanted,
+      needs,
+      chainNames(seen),
+    ).map(suggestedStop),
     searches,
   };
 }
@@ -490,6 +518,10 @@ export const createTripPlan = action({
       claim.days - dayTrips.length,
       city.length,
     );
+    const needs = rhythmNeeds(dayRhythm(args.pace, interests), city, {
+      days: claim.days - dayTrips.length,
+      pace: args.pace,
+    });
     const inCity =
       maps !== null && cityCentre !== null && wanted > 0 && interests.length > 0
         ? await suggestStops(
@@ -499,6 +531,7 @@ export const createTripPlan = action({
             [...saves, ...nearDayTrips.stops],
             wanted,
             interests,
+            needs,
           )
         : { stops: [], searches: 0 };
     const suggested = {
@@ -521,6 +554,7 @@ export const createTripPlan = action({
     const layout = layoutTripPlan([...saves, ...suggested.stops], {
       days: claim.days,
       pace: args.pace,
+      interests,
       ...(stayPoint ? { stay: stayPoint } : {}),
     });
     const stored = (stops: PlannedStop[]): PlannedStop[] =>

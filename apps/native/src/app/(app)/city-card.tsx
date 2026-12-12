@@ -24,7 +24,7 @@ export default function CityCardScreen() {
   const router = useRouter();
   const { theme, rt } = useUnistyles();
   const { city = "" } = useLocalSearchParams<{ city: string }>();
-  const items = useQuery(convexQuery(api.items.listCityItems, { city }));
+  const items = useQuery(convexQuery(api.items.listCitySaves, { city }));
   const visits = usePlaceVisits();
   const pins = useMemo(() => cityPins(items.data ?? []), [items.data]);
   const visited = useMemo(

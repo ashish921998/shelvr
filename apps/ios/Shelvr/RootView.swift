@@ -3,7 +3,7 @@ import ShelvrKit
 import SwiftUI
 
 struct RootView: View {
-  @EnvironmentObject private var pushDevice: PushDevice
+  @Environment(PushDevice.self) private var pushDevice
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
   @Environment(\.palette) private var palette

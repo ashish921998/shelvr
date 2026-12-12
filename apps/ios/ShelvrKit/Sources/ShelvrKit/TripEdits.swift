@@ -107,4 +107,18 @@ extension Backend {
     if note != (stop.note ?? "") { args.updateValue(note.isEmpty ? nil : note, forKey: "note") }
     try await client.mutation("tripPlannerData:updateTripStopDetails", with: args)
   }
+
+  public func setStopMinutes(_ stop: String, minutes: Int?) async throws {
+    var args: [String: ConvexEncodable?] = ["stopId": stop]
+    var length: Double?
+    if let minutes { length = Double(minutes) }
+    args.updateValue(length, forKey: "minutes")
+    try await client.mutation("tripPlannerData:updateTripStopDetails", with: args)
+  }
+
+  public func setTripDayStart(_ id: String, day: Int, time: String?) async throws {
+    var args: [String: ConvexEncodable?] = ["tripId": id, "day": Double(day)]
+    args.updateValue(time, forKey: "time")
+    try await client.mutation("tripPlannerData:setTripDayStart", with: args)
+  }
 }

@@ -1,7 +1,7 @@
 import ShelvrKit
 import SwiftUI
 
-private struct StampOutline: Shape {
+private nonisolated struct StampOutline: Shape {
   let shape: StampShape
 
   func path(in rect: CGRect) -> Path {

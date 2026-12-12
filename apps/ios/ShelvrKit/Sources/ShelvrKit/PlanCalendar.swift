@@ -127,6 +127,7 @@ public struct PlanAgenda: Sendable {
   public let trips: [CalendarTripDay]
   public let plans: [SavedDatePlan]
   public var isEmpty: Bool { trips.isEmpty && plans.isEmpty }
+  public var city: String? { trips.first?.trip.city ?? plans.first?.city }
 }
 
 public enum PlanCalendar {

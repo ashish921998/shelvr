@@ -149,12 +149,16 @@ export type AnalyticsEventProperties = {
     save_source: SaveSource;
     save_kind: SaveKind;
     operation_id?: string;
+    starter_city?: string;
+    from?: "explore" | "map";
   };
   save_failed: {
     save_source: SaveSource;
     save_kind: SaveKind;
     stage: SaveFailureStage;
     operation_id?: string;
+    starter_city?: string;
+    from?: "explore" | "map";
   };
   article_saved: Record<string, never>;
   note_saved: Record<string, never>;
@@ -236,9 +240,12 @@ export type AnalyticsEventProperties = {
     count: number;
     discover: number;
     located: boolean;
-    opening: OpeningLabel;
+    opening: OpeningLabel | "starter";
+    starter_city?: string;
   };
   map_filter_selected: { kind: string };
+  starter_reel_opened: { city: string; from: "explore" | "map" };
+  starter_reel_saved: { city: string; from: "explore" | "map" };
   map_place_opened: { card: boolean; source: "own" | "discover" };
   map_search_result_opened: Record<string, never>;
   city_plan_started: {
@@ -302,6 +309,8 @@ export type AnalyticsEventProperties = {
   trip_plan_edit_undone: { action: "move" | "remove" };
   trip_plan_place_searched: { results: number; available: boolean };
   trip_plan_renamed: { cleared: boolean };
+  trip_plan_day_start_set: { reset: boolean };
+  trip_plan_stop_length_set: { minutes: number; reset: boolean };
   onboarding_completed: {
     save_pileup: string[];
     interests: string[];

@@ -94,7 +94,7 @@ struct TripPlaceStep: View {
   }
 }
 
-struct TripCityMatch: Decodable, Sendable {
+nonisolated struct TripCityMatch: Decodable, Sendable {
   struct Point: Decodable, Sendable { let lat: Double; let lng: Double }
   let label: String
   let locality: String

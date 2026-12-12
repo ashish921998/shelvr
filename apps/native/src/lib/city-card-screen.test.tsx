@@ -121,7 +121,7 @@ function LaidOutView({
   return <div data-styles={styleNames(style).join(" ")}>{children}</div>;
 }
 
-const ITEMS = "items:listCityItems";
+const ITEMS = "items:listCitySaves";
 const VISITS = "placeVisits:listVisits";
 
 const museum = {

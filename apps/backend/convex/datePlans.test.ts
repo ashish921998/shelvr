@@ -10,6 +10,7 @@ import {
   newConvexTest,
   setTestConsent,
   type TestBackend,
+  insertSave,
 } from "./test.setup";
 
 type Save = {
@@ -129,7 +130,7 @@ async function setup(
     const itemIds: Id<"items">[] = [];
     for (const save of saves) {
       itemIds.push(
-        await ctx.db.insert("items", {
+        await insertSave(ctx, {
           userId,
           type: "link",
           status: "ready",

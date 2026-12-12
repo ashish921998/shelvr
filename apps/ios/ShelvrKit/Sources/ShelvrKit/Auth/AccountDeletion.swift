@@ -8,13 +8,17 @@ final class AccountDeletion {
 
   func wait() async { _ = await pending?.result }
 
-  func perform(allowed: Bool, remove: @escaping @MainActor () async throws -> Void,
+  func perform(account: String?, defaults: UserDefaults = .standard, remove: @escaping @MainActor () async throws -> Void,
     afterAcceptance: @escaping @MainActor () async -> Void) async throws {
     if let pending { return try await pending.value }
-    guard allowed else { throw AuthSessionError.notSignedIn }
+    guard let account else { throw AuthSessionError.notSignedIn }
     let operation = Task {
       try await remove()
       await afterAcceptance()
+      for key in [FirstPlan.key(account), StarterCity.key(account), WelcomeHandoff.progressKey(account),
+        OnboardingHandoff.key(account), "swift.onboarded." + account] {
+        defaults.removeObject(forKey: key)
+      }
     }
     pending = operation
     defer { pending = nil }

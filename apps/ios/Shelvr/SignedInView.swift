@@ -220,7 +220,7 @@ struct SignedInView: View {
               if link.path == ["go-out"], path.last == link { path[path.count - 1] = target }
             }
           }
-        case "trip-plan" where link.path.count == 2: CityTripView(id: link.path[1], sharedOnly: access.restrictsPersonalAccess).id(link.path[1])
+        case "trip-plan" where link.path.count == 2: CityTripView(id: link.path[1], sharedOnly: access.restrictsPersonalAccess, open: open).id(link.path[1])
         case "add-trip-stop":
           if let id = link.query.first(where: { $0.name == "tripId" })?.value {
             let day = link.query.first(where: { $0.name == "day" })?.value.flatMap(Int.init) ?? 1

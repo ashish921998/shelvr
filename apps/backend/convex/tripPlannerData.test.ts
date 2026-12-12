@@ -9,6 +9,7 @@ import {
   setTestConsent,
   signedInUser,
   type TestBackend,
+  insertSave,
 } from "./test.setup";
 
 const LISBON = { lat: 38.7223, lng: -9.1393 };
@@ -20,7 +21,7 @@ async function setup(stops: Seed[], options: { pro?: boolean } = {}) {
   const base = newConvexTest();
   const user = await signedInUser(base, { pro: options.pro ?? true });
   const seeded = await base.run(async (ctx) => {
-    const itemId = await ctx.db.insert("items", {
+    const itemId = await insertSave(ctx, {
       userId: user.userId,
       type: "link",
       status: "ready",
@@ -340,7 +341,7 @@ describe("applying day suggestions", () => {
     const { base, t, tripId, itemId } = await setup([]);
     const other = await signedInUser(base, { pro: true });
     const theirs = await base.run((ctx) =>
-      ctx.db.insert("items", {
+      insertSave(ctx, {
         userId: other.userId,
         type: "link",
         status: "ready",
@@ -369,6 +370,59 @@ describe("applying day suggestions", () => {
       }),
     ).rejects.toThrow("Save not found");
     expect(await layout(t, tripId)).toEqual({ days: [[], []], unplanned: [] });
+  });
+});
+
+describe("timeline", () => {
+  it("keeps a stop's length through a move and clears it", async () => {
+    const { t, tripId, ids } = await setup(TRIP);
+    const update = api.tripPlannerData.updateTripStopDetails;
+    for (const minutes of [4, 721, 30.5]) {
+      await expect(
+        t.mutation(update, { stopId: ids.A, minutes }),
+      ).rejects.toThrow("Invalid stop length");
+    }
+    await t.mutation(update, { stopId: ids.A, minutes: 90, note: "Window" });
+    await t.mutation(api.tripPlannerData.moveTripStop, {
+      stopId: ids.A,
+      day: 2,
+      index: 0,
+    });
+    const get = () => t.query(api.tripPlannerData.getTripPlan, { tripId });
+    expect((await get())?.days[1][0]).toMatchObject({
+      minutes: 90,
+      note: "Window",
+    });
+    await t.mutation(update, { stopId: ids.A, minutes: null });
+    expect((await get())?.days[1][0]).not.toHaveProperty("minutes");
+    expect((await get())?.days[1][0]).toMatchObject({ note: "Window" });
+  });
+
+  it("sets and clears one day's start without touching the others", async () => {
+    const { base, t, tripId } = await setup(TRIP);
+    const start = api.tripPlannerData.setTripDayStart;
+    const get = () => t.query(api.tripPlannerData.getTripPlan, { tripId });
+    expect(await get()).not.toHaveProperty("dayStarts");
+    await t.mutation(start, { tripId, day: 2, time: "08:15" });
+    expect((await get())?.dayStarts).toEqual([null, "08:15"]);
+    await t.mutation(start, { tripId, day: 1, time: "10:00" });
+    expect((await get())?.dayStarts).toEqual(["10:00", "08:15"]);
+    await t.mutation(start, { tripId, day: 1, time: null });
+    await t.mutation(start, { tripId, day: 2, time: null });
+    expect(await get()).not.toHaveProperty("dayStarts");
+    await expect(
+      t.mutation(start, { tripId, day: 3, time: "09:00" }),
+    ).rejects.toThrow("No such day");
+    await expect(
+      t.mutation(start, { tripId, day: 0, time: "09:00" }),
+    ).rejects.toThrow("No such day");
+    await expect(
+      t.mutation(start, { tripId, day: 1, time: "9:00" }),
+    ).rejects.toThrow("Invalid start time");
+    const other = await signedInUser(base, { pro: true });
+    await expect(
+      other.t.mutation(start, { tripId, day: 1, time: "09:00" }),
+    ).rejects.toThrow();
   });
 });
 
@@ -967,7 +1021,7 @@ async function countryTrip(stay?: typeof PARIS_STAY) {
   const base = newConvexTest();
   const user = await signedInUser(base, { pro: true });
   const itemId = await base.run((ctx) =>
-    ctx.db.insert("items", {
+    insertSave(ctx, {
       userId: user.userId,
       type: "link",
       status: "ready",

@@ -122,6 +122,7 @@ import type * as model_sharedListLimits from "../model/sharedListLimits.js";
 import type * as model_sharedLists from "../model/sharedLists.js";
 import type * as model_similarity from "../model/similarity.js";
 import type * as model_spaceName from "../model/spaceName.js";
+import type * as model_spaceOrder from "../model/spaceOrder.js";
 import type * as model_storage from "../model/storage.js";
 import type * as model_storedImage from "../model/storedImage.js";
 import type * as model_trip from "../model/trip.js";
@@ -283,6 +284,7 @@ declare const fullApi: ApiFromModules<{
   "model/sharedLists": typeof model_sharedLists;
   "model/similarity": typeof model_similarity;
   "model/spaceName": typeof model_spaceName;
+  "model/spaceOrder": typeof model_spaceOrder;
   "model/storage": typeof model_storage;
   "model/storedImage": typeof model_storedImage;
   "model/trip": typeof model_trip;

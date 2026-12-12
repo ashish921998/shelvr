@@ -472,6 +472,31 @@
     <string name="tripTeaser_cityAmsterdam" formatted="false">Amsterdam</string>
     <string name="tripTeaser_cityRome" formatted="false">Rom</string>
     <string name="tripTeaser_cityCopenhagen" formatted="false">Kopenhagen</string>
+    <string name="tripTeaser_cityMiami" formatted="false">Miami</string>
+    <string name="tripTeaser_cityBoston" formatted="false">Boston</string>
+    <string name="tripTeaser_citySanDiego" formatted="false">San Diego</string>
+    <string name="tripTeaser_cityHouston" formatted="false">Houston</string>
+    <string name="tripTeaser_cityAtlanta" formatted="false">Atlanta</string>
+    <string name="tripTeaser_cityNashville" formatted="false">Nashville</string>
+    <string name="tripTeaser_cityDenver" formatted="false">Denver</string>
+    <string name="tripTeaser_cityPhiladelphia" formatted="false">Philadelphia</string>
+    <string name="tripTeaser_cityWashingtonDc" formatted="false">Washington, D.C.</string>
+    <string name="tripTeaser_cityPortland" formatted="false">Portland, Oregon</string>
+    <string name="tripTeaser_cityOrlando" formatted="false">Orlando</string>
+    <string name="tripTeaser_citySanAntonio" formatted="false">San Antonio</string>
+    <string name="tripTeaser_cityDubai" formatted="false">Dubai</string>
+    <string name="tripTeaser_cityBangkok" formatted="false">Bangkok</string>
+    <string name="tripTeaser_citySingapore" formatted="false">Singapur</string>
+    <string name="tripTeaser_citySydney" formatted="false">Sydney</string>
+    <string name="tripTeaser_cityMelbourne" formatted="false">Melbourne</string>
+    <string name="tripTeaser_cityIstanbul" formatted="false">Istanbul</string>
+    <string name="tripTeaser_cityVienna" formatted="false">Wien</string>
+    <string name="tripTeaser_cityBudapest" formatted="false">Budapest</string>
+    <string name="tripTeaser_cityDublin" formatted="false">Dublin</string>
+    <string name="tripTeaser_cityMexicoCity" formatted="false">Mexiko-Stadt</string>
+    <string name="tripTeaser_cityBali" formatted="false">Bali</string>
+    <string name="tripTeaser_cityOsaka" formatted="false">Osaka</string>
+    <string name="tripTeaser_cityHongKong" formatted="false">Hongkong</string>
     <string name="tripTeaser_cityMilan" formatted="false">Mailand</string>
     <string name="tripTeaser_sourceArticle" formatted="false">Artikel</string>
     <string name="tripTeaser_sourcePlace" formatted="false">Gespeicherter Ort</string>
@@ -849,9 +874,75 @@
     <string name="onboardingQ_goalFood" formatted="false">Essen gehen</string>
     <string name="onboardingQ_goalFoodBody" formatted="false">In meiner Nähe, diese Woche</string>
     <string name="onboardingQ_goalEverything" formatted="false">Ein bisschen von allem</string>
+    <string name="firstOffer_dateTitle" formatted="false">Dein nächstes Date in %{city}</string>
+    <string name="firstOffer_dateTitleNoCity" formatted="false">Dein nächstes Date</string>
+    <string name="firstOffer_dateBody" formatted="false">Wähle einen gespeicherten Ort. Shelvr findet einen zweiten in der Nähe für dein Date.</string>
+    <string name="firstOffer_datePlans" formatted="false">Dein Date in %{city}</string>
+    <string name="firstOffer_datePlansNoCity" formatted="false">Plane dein nächstes Date</string>
+    <string name="firstOffer_dateBenefit" formatted="false">Kombiniere zwei Orte in der Nähe</string>
+    <string name="firstOffer_travelTitle" formatted="false">%{city}, Tag für Tag</string>
+    <string name="firstOffer_travelTitleNoCity" formatted="false">Deine Reise, Tag für Tag</string>
+    <string name="firstOffer_travelBody" formatted="false">Speichere Orte aus Reels. Shelvr plant nahe Ziele für denselben Tag, damit du weniger Zeit unterwegs bist.</string>
+    <string name="firstOffer_travelPlans" formatted="false">Deine Reise nach %{city}</string>
+    <string name="firstOffer_travelPlansNoCity" formatted="false">Plane deine nächste Reise</string>
+    <string name="firstOffer_travelBenefit" formatted="false">Bündle nahe Ziele pro Tag</string>
+    <string name="firstPlan_style" formatted="false">Was wäre ein tolles Date für dich?</string>
+    <string name="firstPlan_spend" formatted="false">Wie viele Stopps möchtest du?</string>
+    <string name="firstPlan_simple" formatted="false">Einfach halten · zwei Stopps</string>
+    <string name="firstPlan_extra" formatted="false">Etwas Besonderes · drei Stopps</string>
+    <string name="firstPlan_party" formatted="false">Wer kommt mit?</string>
+    <string name="firstPlan_solo" formatted="false">Nur ich</string>
+    <string name="firstPlan_couple" formatted="false">Mein Lieblingsmensch</string>
+    <string name="firstPlan_friends" formatted="false">Freunde</string>
+    <string name="firstPlan_family" formatted="false">Familie</string>
+    <string name="firstPlan_focus" formatted="false">Was ist dir bei dieser Reise am wichtigsten?</string>
+    <string name="firstPlan_date" formatted="false">Dein Date in %{city}</string>
+    <string name="firstPlan_trip" formatted="false">Deine Reise nach %{city}</string>
+    <string name="firstPlan_example" formatted="false">Ein Beispiel für Austin. Prüfe vorher Öffnungszeiten und Preise.</string>
+    <string name="firstPlan_note" formatted="false">Prüfe vorher Öffnungszeiten und Preise.</string>
+    <string name="firstPlan_fromReel" formatted="false">Aus dem Reel</string>
+    <string name="firstPlan_suggested" formatted="false">Vorschlag</string>
+    <string name="firstPlan_keep" formatted="false">Meinen Plan behalten</string>
+    <string name="firstPlan_open" formatted="false">Mein erster Plan</string>
+    <string name="onboardingQ_forkTitle" formatted="false">Was planst du zuerst?</string>
+    <string name="onboardingQ_forkNote" formatted="false">Wähl jetzt eins. Das andere kannst du später machen.</string>
     <string name="onboardingQ_cityBody" formatted="false">Wir üben mit einem echten Reel über ihre Geheimtipps.</string>
     <string name="onboardingNotify_title" formatted="false">Verpasse keine gespeicherten Orte.</string>
     <string name="onboardingNotify_sub" formatted="false">Shelvr erinnert dich vor einer Reise daran und solange du noch hingehen kannst.</string>
+    <string name="onboardingNotify_subDate" formatted="false">Shelvr erinnert dich daran, solange du noch hingehen kannst.</string>
+    <string name="onboardingPayoff_date" formatted="false">Also Date-Abende. Wir finden Orte, die sich lohnen.</string>
+    <string name="onboardingPayoff_travel" formatted="false">Also Reisen. Wir machen aus deinen Inhalten Tage.</string>
+    <string name="onboardingPayoff_savedFew" formatted="false">Ein paar Inhalte sind ein guter Anfang.</string>
+    <string name="onboardingPayoff_savedTenToFifty" formatted="false">10 bis 50 Inhalte. Jeder landet auf deiner Karte.</string>
+    <string name="onboardingPayoff_savedFiftyToTwoHundred" formatted="false">50 bis 200 Inhalte. Wir sortieren sie nach Stadt.</string>
+    <string name="onboardingPayoff_savedHundreds" formatted="false">Hunderte Inhalte. Wir holen sie nach Stadt wieder hervor.</string>
+    <string name="onboardingPayoff_savedLostCount" formatted="false">Den Überblick verloren? Wir finden alles wieder.</string>
+    <plurals name="onboardingPayoff_been" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} Stadt für deinen Pass.</item>
+        <item quantity="other">%{formattedCount} Städte für deinen Pass.</item>
+    </plurals>
+    <string name="onboardingSticker_savedFew" formatted="false">Ein paar Inhalte</string>
+    <string name="onboardingSticker_savedTenToFifty" formatted="false">10 bis 50 Inhalte</string>
+    <string name="onboardingSticker_savedFiftyToTwoHundred" formatted="false">50 bis 200 Inhalte</string>
+    <string name="onboardingSticker_savedHundreds" formatted="false">Hunderte Inhalte</string>
+    <string name="onboardingSticker_savedLostCount" formatted="false">Unzählige Inhalte</string>
+    <plurals name="onboardingSticker_been" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">In %{formattedCount} Stadt gewesen</item>
+        <item quantity="other">In %{formattedCount} Städten gewesen</item>
+    </plurals>
+    <string name="onboardingSummary_titleDate" formatted="false">Deine Date-Abende in %{city}</string>
+    <string name="onboardingSummary_titleTrip" formatted="false">Deine Karte für %{city}</string>
+    <string name="onboardingSummary_body" formatted="false">Aus deinen Antworten gebaut. Hier fängt es an.</string>
+    <string name="onboardingSummary_signIn" formatted="false">Melde dich als Nächstes an, um sie zu behalten.</string>
+    <string name="onboardingSummary_keep" formatted="false">Karte behalten</string>
+    <string name="onboardingSummary_keepPreview" formatted="false">Karte starten</string>
+    <string name="onboardingSummary_bodyPreview" formatted="false">Eine Vorschau deiner Karte. Teile ein Reel mit Shelvr, dann landen seine Orte hier.</string>
+    <string name="onboardingAllSet_title" formatted="false">Alles bereit.</string>
+    <string name="onboardingAllSet_bodyDate" formatted="false">Deine Date-Abende in %{city} beginnen auf deiner Karte.</string>
+    <string name="onboardingAllSet_bodyTrip" formatted="false">Deine Reise nach %{city} beginnt auf deiner Karte.</string>
+    <string name="onboardingAllSet_bodyShare" formatted="false">Teile ein Reel mit Shelvr, und seine Orte landen auf deiner Karte.</string>
+    <string name="onboardingAllSet_reading" formatted="false">Die Orte aus deinem Reel erscheinen auf der Karte, sobald Shelvr es gelesen hat.</string>
+    <string name="onboardingAllSet_open" formatted="false">Meine Karte öffnen</string>
     <string name="onboardingNotify_allow" formatted="false">Erinnerungen aktivieren</string>
     <string name="onboardingNotify_now" formatted="false">jetzt</string>
     <string name="aha_shareTitle" formatted="false">Speichere dieses Reel zur Probe.</string>
@@ -877,6 +968,12 @@
     <string name="aha_reelTeaser" formatted="false">3 Orte in %{city} stecken in diesem Reel</string>
     <string name="aha_fromReel" formatted="false">Aus dem Reel von %{handle}</string>
     <string name="aha_reelBy" formatted="false">Beispiel-Reel von %{handle}</string>
+    <string name="starterReels_title" formatted="false">Starte mit einem Reel</string>
+    <string name="starterReels_body" formatted="false">Speichere eins, und seine Orte landen auf deiner Karte.</string>
+    <string name="starterReels_save" formatted="false">Auf meiner Karte speichern</string>
+    <string name="starterReels_openReel" formatted="false">Reel ansehen</string>
+    <string name="starterReels_mapTitle" formatted="false">Orte aus einem Reel über %{city}</string>
+    <string name="starterReels_mapBody" formatted="false">Speichere das Reel, um sie auf deiner Karte zu behalten.</string>
     <string name="welcomeLetter_title" formatted="false">Weniger planen, mehr ausgehen</string>
     <string name="welcomeLetter_body" formatted="false">Willkommen bei Shelvr. Es ist für die Orte, die du schon lange besuchen willst. Teile ein Reel oder einen Post, und Shelvr findet die Orte, markiert sie auf einer Karte und macht daraus einen Date-Abend oder eine Reise. Fang mit einem an, den du diese Woche gespeichert hast.</string>
     <string name="welcomeLetter_signature" formatted="false">Ashish</string>
@@ -1494,6 +1591,7 @@
     <string name="onboardingCarousel_together" formatted="false">Plane gemeinsam\nmit deinen Leuten.</string>
     <string name="onboardingCarousel_eat" formatted="false">Nie wieder „Wo\nsollen wir essen?“</string>
     <string name="onboardingCarousel_map" formatted="false">Jeder gespeicherte Ort,\nauf einer Karte.</string>
+    <string name="onboardingCarousel_trip" formatted="false">Deine Reise,\nTag für Tag geplant.</string>
     <string name="onboardingCarousel_next" formatted="false">Nächste Folie</string>
     <string name="sharedLists_nameBodyWelcome" formatted="false">Leute auf deinen geteilten Listen sehen ihn, ebenso alle mit einem Link zu einem Inhalt, den du teilst, zu einer Liste, die dir gehört, oder zu einer Auswahl, die du verschickst.</string>
     <string name="tripSetup_title" formatted="false">Dein nächstes Abenteuer</string>
@@ -1593,4 +1691,17 @@
     <string name="item_savedFrom" formatted="false">Gespeichert von %{source}</string>
     <string name="calendar_emptyDay" formatted="false">An diesem Tag ist nichts geplant</string>
     <string name="calendar_fromYourSaves" formatted="false">Aus deinen Inhalten</string>
+    <string name="tripTimeline_dayStarts" formatted="false">Tagesbeginn</string>
+    <string name="tripTimeline_walk" formatted="false">%{time} zu Fuß</string>
+    <string name="tripTimeline_ride" formatted="false">%{time} mit Auto oder ÖPNV</string>
+    <plurals name="tripTimeline_runsLate" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">Dieser Tag wird zu lang. Verschiebe %{formattedCount} Ort auf einen anderen Tag.</item>
+        <item quantity="other">Dieser Tag wird zu lang. Verschiebe %{formattedCount} Orte auf einen anderen Tag.</item>
+    </plurals>
+    <string name="tripTimeline_late" formatted="false">Zu spät</string>
+    <string name="tripTimeline_missed" formatted="false">Später als die geplante Zeit</string>
+    <string name="tripTimeline_freeTime" formatted="false">Frei bis %{clock}</string>
+    <string name="tripTimeline_length" formatted="false">Zeit vor Ort</string>
+    <string name="tripTimeline_suggestedLength" formatted="false">Vorschlag: %{time}</string>
+    <string name="tripTimeline_lengthLabel" formatted="false">Zeit bei %{name}: %{time}</string>
 </resources>
