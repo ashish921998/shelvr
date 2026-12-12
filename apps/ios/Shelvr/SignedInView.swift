@@ -13,8 +13,8 @@ struct SignedInView: View {
   @State private var tab = HomeTab.map
   @State private var mapSearchFocused = false
   @State private var mapCity: String?
-  @State private var librarySearchFocused = false
-  @State private var librarySearchSeed: SearchTabView.SearchSeed?
+  @State private var recentSearches = RecentSearches()
+  @State private var librarySearchSeed: LibrarySearchView.SearchSeed?
   @State private var billing: BillingDestination?
   @State private var path: [AppLink] = []
   @State private var stampMessage: String?
@@ -33,11 +33,6 @@ struct SignedInView: View {
         }
         Tab(value: HomeTab.explore) {
           tabRoot(.explore, palette: palette) { ExploreView() }
-        }
-        Tab(value: HomeTab.search) {
-          tabRoot(.search, palette: palette) {
-            SearchTabView(seed: access.pro ? $librarySearchSeed : .constant(nil), focusChanged: { librarySearchFocused = $0 })
-          }
         }
       }
       .ignoresSafeArea(.container, edges: .top)
@@ -60,17 +55,12 @@ struct SignedInView: View {
   }
 
   private var showHomeActions: Bool {
-    let searching = switch tab {
-    case .map: mapSearchFocused
-    case .search: librarySearchFocused
-    case .calendar, .explore: false
-    }
-    return !access.loading && !access.locked && path.isEmpty && !searching
+    return !access.loading && !access.locked && path.isEmpty && !(tab == .map && mapSearchFocused)
   }
 
   private var reviewPromptReady: Bool {
     returnedFromSave && path.isEmpty && billing == nil && !access.loading && !access.locked
-      && !mapSearchFocused && !librarySearchFocused && !cancelSurveyShowing
+      && !mapSearchFocused && !cancelSurveyShowing
   }
 
   private var homeBarSlot: some View {
@@ -169,6 +159,9 @@ struct SignedInView: View {
             path = []
             savedLink = .item(id)
           }
+        case "library-search":
+          LibrarySearchView(seed: access.pro ? $librarySearchSeed : .constant(nil), history: $recentSearches)
+            .navigationTitle(copy("navigation.search"))
         case "saves": LibraryView(screen: .saves)
         case "review-saves": LibraryView(screen: .review)
         case "spots" where link.path.count == 2:
@@ -269,13 +262,8 @@ struct SignedInView: View {
     }
     .onChange(of: path) { previous, path in
       returnedFromSave = ReviewPrompt.returnedFromSave(from: previous, to: path)
-      if !path.isEmpty {
-        librarySearchSeed = nil
-        savedLink = nil
-      }
-    }
-    .onChange(of: tab) { _, destination in
-      if destination != .search { librarySearchSeed = nil }
+      if path.last != .librarySearch { librarySearchSeed = nil }
+      if !path.isEmpty { savedLink = nil }
     }
     .onChange(of: pendingLink, initial: true) { _, link in
       guard let link else { return }
@@ -297,11 +285,16 @@ struct SignedInView: View {
     librarySearchSeed = nil
     if fromPersonalIntent, access.pro || access.loading, link.path == ["home"],
       let term = link.query.first(where: { $0.name == "query" })?.value {
-      librarySearchSeed = SearchTabView.SearchSeed(term: term)
+      librarySearchSeed = LibrarySearchView.SearchSeed(term: term)
     }
     switch link.path {
     case ["map"], ["share"], ["plan-gate"]: tab = .map; path = []
-    case ["home"]: tab = librarySearchSeed == nil ? .explore : .search; path = []
+    case ["library-search"]:
+      tab = .explore
+      path = [.librarySearch]
+    case ["home"]:
+      tab = .explore
+      path = librarySearchSeed == nil ? [] : [.librarySearch]
     case ["paywall"]: billing = .paywall
     case ["sign-in"]: break
     default: setPath([link])

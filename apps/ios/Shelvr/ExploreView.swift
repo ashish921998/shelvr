@@ -40,6 +40,14 @@ struct ExploreView: View {
   var body: some View {
     ScrollView {
       LazyVStack(alignment: .leading, spacing: 22) {
+        NavigationLink(value: AppLink.librarySearch) {
+          Label(copy("search.placeholder"), systemImage: "magnifyingglass")
+            .font(.body).foregroundStyle(palette.muted)
+            .padding(.horizontal, 16).frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+            .background(palette.frame, in: Capsule())
+            .contentShape(Capsule())
+        }
+        .padding(.horizontal, 20)
         unplacedToast
         if let account = backend.userID, let plan = FirstPlan.kept(for: account) {
           DisclosureGroup(copy("firstPlan.open")) {
