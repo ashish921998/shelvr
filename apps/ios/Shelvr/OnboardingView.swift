@@ -148,7 +148,7 @@ struct OnboardingForm: View {
           ScrollView {
             VStack(alignment: .leading, spacing: 14) {
               content
-              if let errorKey { Text(copy(errorKey)).foregroundStyle(.red) }
+              if let errorKey { Text(copy(errorKey)).foregroundStyle(palette.danger) }
             }.frame(maxWidth: .infinity, alignment: .leading).padding(24)
               .onChange(of: progress.step) { savedCountAdvance?.cancel() }
           }

@@ -98,7 +98,7 @@ struct SignInView: View {
       } else if failed {
         Text(copy("account.signInNotFinished"))
           .font(.footnote)
-          .foregroundStyle(.red)
+          .foregroundStyle(palette.danger)
       }
     }
   }
