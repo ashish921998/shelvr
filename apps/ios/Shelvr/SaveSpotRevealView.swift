@@ -93,7 +93,10 @@ struct SaveSpotRevealView: View {
       }
     }
     .onAppear { editing = false; shown = true }
-    .onChange(of: staged) { failedExit = nil }
+    .onChange(of: staged) {
+      guard case .city(_)? = failedExit, case let .spots(_, pins) = reveal(at: .now) else { return }
+      if pins.allSatisfy({ pin in staged.contains { SpotRemoval.samePin(pin, $0) } }) { failedExit = nil }
+    }
     .onDisappear { shown = false; if !editing { leave("back") } }
     .task {
       do {
