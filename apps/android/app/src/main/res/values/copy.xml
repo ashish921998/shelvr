@@ -255,6 +255,8 @@
     <string name="account_signingIn" formatted="false">Signing in</string>
     <string name="account_signInTitle" formatted="false">Sign in to keep your saves safe on every device</string>
     <string name="account_signInNotFinished" formatted="false">Sign-in didn\'t finish. Try again.</string>
+    <string name="account_appleUnavailable" formatted="false">Sign in with Apple isn\'t available on this iPhone right now. Check that you\'re signed in to your Apple Account in Settings, or continue with Google.</string>
+    <string name="account_appleFailed" formatted="false">Apple couldn\'t finish signing you in. Try again, or continue with Google.</string>
     <string name="account_apple" formatted="false">Continue with Apple</string>
     <string name="account_google" formatted="false">Continue with Google</string>
     <string name="account_anonymous" formatted="false">Continue without account</string>

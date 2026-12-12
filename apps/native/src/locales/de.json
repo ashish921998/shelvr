@@ -252,6 +252,8 @@
   "account.signingIn": "Anmelden",
   "account.signInTitle": "Melde dich an, damit deine gespeicherten Dinge auf jedem Gerät sicher sind",
   "account.signInNotFinished": "Die Anmeldung wurde nicht abgeschlossen. Versuche es erneut.",
+  "account.appleUnavailable": "Mit Apple anmelden ist auf diesem iPhone gerade nicht verfügbar. Prüfe in den Einstellungen, ob du mit deinem Apple Account angemeldet bist, oder fahre mit Google fort.",
+  "account.appleFailed": "Apple konnte die Anmeldung nicht abschließen. Versuche es erneut oder fahre mit Google fort.",
   "account.apple": "Mit Apple fortfahren",
   "account.google": "Mit Google fortfahren",
   "account.anonymous": "Ohne Konto fortfahren",

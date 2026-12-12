@@ -108,6 +108,12 @@ export type AnalyticsEventProperties = {
     auto_retry?: true;
     stage: "request" | "browser" | "exchange";
     error_code?: string;
+    native_error_domain?: string;
+    native_error_code?: number;
+    failure_reason?: "unavailable" | "not_interactive" | "refused";
+    immediate?: boolean;
+    quick_failures?: number;
+    error_category?: "network" | "refused" | "storage" | "server" | "other";
     elapsed_ms: number;
     surface: OAuthSurface;
     auth_attempt_id: string;

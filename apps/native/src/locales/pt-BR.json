@@ -253,6 +253,8 @@
   "account.signingIn": "Entrando",
   "account.signInTitle": "Entre para manter seus itens salvos seguros em todos os seus dispositivos",
   "account.signInNotFinished": "O login não foi concluído. Tente novamente.",
+  "account.appleUnavailable": "Iniciar sessão com a Apple não está disponível neste iPhone agora. Confira em Ajustes se você iniciou sessão na sua Conta Apple ou continue com Google.",
+  "account.appleFailed": "A Apple não conseguiu concluir o login. Tente novamente ou continue com Google.",
   "account.apple": "Continuar com Apple",
   "account.google": "Continuar com Google",
   "account.anonymous": "Continuar sem conta",
