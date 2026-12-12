@@ -227,23 +227,31 @@ struct CityPlacesView<Header: View>: View {
           operation.run { try await backend.changeVisit(pin, went: next)
             Analytics.capture("city_place_visited", ["visited": next]) }
         } label: {
-          VStack(spacing: 2) {
-            Image(systemName: visited ? "checkmark.seal.fill" : "seal")
-            Text(copy(visited ? "passport.stampedTitle" : "passport.stampPlace"))
-              .font(.caption2.weight(.semibold)).lineLimit(1)
-          }
-          .foregroundStyle(visited ? palette.primaryText : palette.foreground)
-          .frame(minWidth: 44, minHeight: 44)
+          visitBadge(visited)
+            .foregroundStyle(visited ? palette.primaryText : palette.foreground)
         }.buttonStyle(.borderless).disabled(operation.busy)
           .accessibilityLabel(label)
           .accessibilityInputLabels([copy(visited ? "passport.stampedTitle" : "passport.stampPlace"), label])
           .accessibilityAddTraits(visited ? .isSelected : [])
           .padding(.trailing, 10)
       } else {
-        Color.clear.frame(width: 44, height: 44).padding(.trailing, 10)
+        visitBadge(false).hidden().accessibilityHidden(true).padding(.trailing, 10)
       }
     }
     .pill(palette)
+  }
+
+  private func visitBadge(_ visited: Bool) -> some View {
+    VStack(spacing: 2) {
+      Image(systemName: visited ? "checkmark.seal.fill" : "seal")
+      ZStack {
+        Text(copy("passport.stampPlace")).hidden()
+        Text(copy("passport.stampedTitle")).hidden()
+        Text(copy(visited ? "passport.stampedTitle" : "passport.stampPlace"))
+      }
+      .font(.caption2.weight(.semibold)).lineLimit(1)
+    }
+    .frame(minWidth: 44, minHeight: 44)
   }
 
   private func categoryLabel(_ category: String?) -> String? {
