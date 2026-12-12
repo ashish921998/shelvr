@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   newConvexTest,
   insertConsentingUser,
+  insertSave,
   setTestConsent,
 } from "./test.setup";
 import { api } from "./_generated/api";
@@ -56,7 +57,7 @@ async function setup(
     });
     const itemIds: Id<"items">[] = [];
     for (const save of saves) {
-      const itemId = await ctx.db.insert("items", {
+      const itemId = await insertSave(ctx, {
         userId,
         type: "link",
         status: save.itemStatus ?? "ready",

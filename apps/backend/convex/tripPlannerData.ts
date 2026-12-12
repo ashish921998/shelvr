@@ -13,7 +13,11 @@ import { internalMutation } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { aiAllowed } from "./aiConsent";
-import { readyCitySaves, readySavesNewestFirst } from "./items";
+import {
+  fullReadySaves,
+  readyCitySaves,
+  readyPlaceSavesNewestFirst,
+} from "./items";
 import { authedMutation, authedQuery, requireUserId } from "./model/auth";
 import {
   MAX_PLACE_NAME_CHARS,
@@ -492,9 +496,11 @@ async function tripSaves(
 ): Promise<Doc<"items">[]> {
   if (hasBaseCity(plan) || centre === null)
     return await readyCitySaves(ctx, userId, plan.city);
-  return (await readySavesNewestFirst(ctx, userId)).filter(
-    (item) => tripPins(item, plan, centre).length > 0,
-  );
+  const removals = await userRemovals(ctx, userId);
+  const nearby = (
+    await readyPlaceSavesNewestFirst(ctx, userId, removals)
+  ).filter((item) => tripPins(item, plan, centre).length > 0);
+  return await fullReadySaves(ctx, nearby, removals);
 }
 
 function stopView(

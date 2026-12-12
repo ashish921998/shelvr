@@ -37,6 +37,20 @@ export function isUiFile(path) {
 
 export const WAIVER_LABEL = "no-ui-change";
 
+const MEDIA = /\.(png|jpe?g|gif|webp|heic|mp4|mov|webm)$/i;
+
+const EVIDENCE_DIR = /(^|\/)\.?pr-evidence\//;
+
+const MEDIA_OUTSIDE_ASSETS =
+  /^(docs|\.github)\/|^[^/]+$|^tools\/(?!e2e\/fixtures\/)/;
+
+export function isCommittedEvidence(path) {
+  return (
+    EVIDENCE_DIR.test(path) ||
+    (MEDIA.test(path) && MEDIA_OUTSIDE_ASSETS.test(path))
+  );
+}
+
 export const DEPENDENCY_BOTS = ["renovate[bot]", "dependabot[bot]"];
 
 const markdown = new MarkdownIt({ html: true, linkify: true });
@@ -209,7 +223,7 @@ export function evidenceProblems(
   body,
   changedFiles,
   labels = [],
-  { author = "" } = {},
+  { author = "", keptFiles = [] } = {},
 ) {
   if (DEPENDENCY_BOTS.includes(author)) return [];
 
@@ -257,17 +271,43 @@ export function evidenceProblems(
     );
   }
 
+  const committed = keptFiles.filter(isCommittedEvidence);
+  if (committed.length > 0) {
+    const list = committed.slice(0, 5).join(", ");
+    const more =
+      committed.length > 5 ? ` and ${committed.length - 5} more` : "";
+    problems.push(
+      `This pull request leaves screenshots or recordings in the repository (${list}${more}). ` +
+        "Link each one by the commit that added it (https://raw.githubusercontent.com/<owner>/<repo>/<sha>/<path>), then delete the files in a later commit. " +
+        "The link keeps working after the merge, because GitHub keeps every pull request's commits.",
+    );
+  }
+
   return problems;
 }
 
-export function changedFilesSince(base, head, cwd = process.cwd()) {
-  return execFileSync(
+const diffNames = (base, head, cwd, ...flags) =>
+  execFileSync(
     "git",
-    ["diff", "--name-only", "--no-renames", `${base}...${head}`],
+    [
+      "diff",
+      "--name-only",
+      "-z",
+      "--no-renames",
+      ...flags,
+      `${base}...${head}`,
+    ],
     { cwd, encoding: "utf8" },
   )
-    .split("\n")
+    .split("\0")
     .filter(Boolean);
+
+export function keptFilesSince(base, head, cwd = process.cwd()) {
+  return diffNames(base, head, cwd, "--diff-filter=d");
+}
+
+export function changedFilesSince(base, head, cwd = process.cwd()) {
+  return diffNames(base, head, cwd);
 }
 
 function main() {
@@ -283,7 +323,10 @@ function main() {
     process.env.PR_BODY ?? "",
     changedFilesSince(base, head),
     labels,
-    { author: process.env.PR_AUTHOR ?? "" },
+    {
+      author: process.env.PR_AUTHOR ?? "",
+      keptFiles: keptFilesSince(base, head),
+    },
   );
   const summary = process.env.GITHUB_STEP_SUMMARY;
   if (problems.length === 0) {

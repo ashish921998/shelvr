@@ -27,18 +27,21 @@ public struct MapScene {
   public let cityPlaces: [MapPlace]
   public let visited: Set<String>
   public let opening: [MapPlace]?
+  public let starters: [MapPlace]
+  public let isEmpty: Bool
 
   public var showsWentSwitch: Bool { !visited.isEmpty }
 
   public init(saved: [MapPlace]?, discover: [MapPlace], visits: [MapVisit], filters: MapFilters,
-    catalog: [MapPlace] = [], city: String? = nil) {
+    catalog: [MapPlace] = [], city: String? = nil, starter: [MapPlace] = []) {
     let own = saved ?? []
+    let starters = saved?.isEmpty == true ? MapPlace.starters(starter, besides: discover + catalog) : []
     let visited = MapVisit.visitedIDs(visits, among: own)
     var effective = filters
     if visited.isEmpty { effective.went = .all }
 
     let allPlaces = effective.went == .all
-    let entries = MapPlace.combined(saved: own, discover: allPlaces ? discover : [])
+    let entries = MapPlace.combined(saved: own, discover: allPlaces ? starters + discover : [])
     let scoped = entries.filter { allPlaces || visited.contains($0.id) == (effective.went == .went) }
     let matching = MapPlace.search(scoped, catalog: allPlaces ? catalog : [], query: effective.search)
     let visible = matching.filter { place in
@@ -46,8 +49,10 @@ public struct MapScene {
     }
 
     self.filters = effective
+    self.starters = allPlaces ? starters : []
     self.visited = visited
     self.visible = visible
+    self.isEmpty = saved?.isEmpty == true && visible.isEmpty
     let key = city.map { PassportSection.cityKey($0) }
     let local = key.map { key in matching.filter { PassportSection.cityKey($0.city) == key } } ?? matching
     if key == nil {
@@ -63,6 +68,7 @@ public struct MapScene {
     }
     self.opening = saved.flatMap { saved in
       if effective.isActive { return visible.isEmpty ? nil : visible }
+      if saved.isEmpty, !starter.isEmpty { return starter }
       return Self.busiestCity(in: saved.isEmpty ? discover : saved)
     }
   }

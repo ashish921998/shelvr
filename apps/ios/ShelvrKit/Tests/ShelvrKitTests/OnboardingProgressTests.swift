@@ -18,12 +18,129 @@ import Testing
 
 @Test func skippingReplacesAFormerAnswer() {
   var progress = OnboardingProgress()
-  progress.step = .goal
-  progress.advance(skipping: true)
-  #expect(progress.goals == ["date", "travel", "food"])
+  progress.choose(goal: "travel")
+  progress.step = .been
   progress.visitedCities = ["lisbon"]
   progress.advance(skipping: true)
   #expect(progress.visitedCities.isEmpty)
+  #expect(progress.step == .chart)
+}
+
+@Test func theForkFollowsTheOpenerAndRoutesEachPath() {
+  var dates = OnboardingProgress()
+  dates.advance()
+  #expect(dates.step == .goal)
+  dates.choose(goal: "date")
+  dates.advance()
+  #expect(dates.step == .savedCount)
+  dates.advance()
+  #expect(dates.step == .chart)
+  dates.back()
+  #expect(dates.step == .savedCount)
+  #expect(!dates.steps.contains(.been))
+
+  var trips = OnboardingProgress()
+  trips.step = .goal
+  trips.choose(goal: "travel")
+  trips.advance()
+  trips.advance()
+  #expect(trips.step == .been)
+  #expect(trips.plansTrip && trips.steps.contains(.been))
+}
+
+@Test func switchingToDatesDropsTripOnlyAnswersAndLeavesAStrandedStep() {
+  var progress = OnboardingProgress()
+  progress.choose(goal: "travel")
+  progress.visitedCities = ["lisbon"]
+  progress.step = .been
+  progress.choose(goal: "date")
+  #expect(progress.goals == ["date"] && progress.visitedCities.isEmpty)
+  progress.advance()
+  #expect(progress.step == .chart)
+  progress.step = .been
+  progress.back()
+  #expect(progress.step == .savedCount)
+}
+
+@Test func aDraftFromTheOldFlowResumesAtTheFork() {
+  var passedIt = OnboardingProgress()
+  passedIt.step = .savedCount
+  passedIt.resume()
+  #expect(passedIt.step == .goal && passedIt.goals.isEmpty)
+
+  var everything = OnboardingProgress()
+  everything.goals = ["date", "travel", "food"]
+  everything.step = .city
+  everything.resume()
+  #expect(everything.step == .goal && everything.goals.isEmpty)
+
+  var signingIn = OnboardingProgress()
+  signingIn.goals = ["date", "food"]
+  signingIn.step = .notifications
+  signingIn.awaitingAccountAccess = true
+  signingIn.viewed = [.opener, .goal]
+  signingIn.completed = [.opener, .goal]
+  signingIn.resume()
+  #expect(signingIn.step == .goal && signingIn.awaitingAccountAccess == nil)
+  #expect(signingIn.viewed == [.opener] && signingIn.completed == [.opener])
+
+  var fresh = OnboardingProgress()
+  fresh.resume()
+  #expect(fresh.step == .opener)
+
+  var stranded = OnboardingProgress()
+  stranded.goals = ["date"]
+  stranded.step = .been
+  stranded.visitedCities = ["paris"]
+  stranded.resume()
+  #expect(stranded.step == .chart && stranded.visitedCities.isEmpty)
+
+  var backedUp = OnboardingProgress()
+  backedUp.goals = ["date"]
+  backedUp.step = .goal
+  backedUp.visitedCities = ["paris"]
+  backedUp.resume()
+  #expect(backedUp.step == .goal && backedUp.visitedCities.isEmpty)
+
+  var unanswered = OnboardingProgress()
+  unanswered.step = .goal
+  unanswered.viewed = [.opener, .goal]
+  unanswered.resume()
+  #expect(unanswered.step == .goal && unanswered.viewed == [.opener, .goal])
+
+  var onTrack = OnboardingProgress()
+  onTrack.goals = ["travel"]
+  onTrack.step = .been
+  onTrack.resume()
+  #expect(onTrack.step == .been && onTrack.goals == ["travel"])
+}
+
+@Test func anOldDateDraftPastTheCityQuestionKeepsItsCities() {
+  var answered = OnboardingProgress()
+  answered.goals = ["date"]
+  answered.step = .chart
+  answered.visitedCities = ["paris", "lisbon"]
+  answered.resume()
+  #expect(answered.step == .chart && answered.visitedCities == ["paris", "lisbon"])
+
+  var signingIn = OnboardingProgress()
+  signingIn.goals = ["date"]
+  signingIn.step = .notifications
+  signingIn.visitedCities = ["paris"]
+  signingIn.resume()
+  #expect(signingIn.visitedCities == ["paris"])
+
+  signingIn.step = .goal
+  signingIn.choose(goal: "travel")
+  signingIn.choose(goal: "date")
+  #expect(signingIn.visitedCities.isEmpty)
+}
+
+@Test func skippingTheForkTakesTheDatePath() {
+  var progress = OnboardingProgress()
+  progress.step = .goal
+  progress.advance(skipping: true)
+  #expect(progress.goals == ["date"] && progress.step == .savedCount)
 }
 
 @Test func replayPreservesTheOtherPendingWriteInEitherOrder() throws {
@@ -211,4 +328,78 @@ private enum OnboardingReplayTestError: Error { case temporarilyUnavailable }
   }, store: { _ in Issue.record("Ended session must keep the stored handoff") },
     record: { _ in Issue.record("Ended session must not emit a claim event") },
     pause: { _ in Issue.record("Ended session must stop replay") })
+}
+
+@Test func changingTheForkAnswerLetsItBeRecordedAgain() {
+  var progress = OnboardingProgress()
+  progress.choose(goal: "travel")
+  progress.completed = [.opener, .goal]
+  progress.choose(goal: "travel")
+  #expect(progress.completed == [.opener, .goal])
+  progress.choose(goal: "date")
+  #expect(progress.completed == [.opener] && progress.goals == ["date"])
+}
+
+@Test func eachAnswerEchoesOnTheNextScreenOnly() {
+  var progress = OnboardingProgress()
+  progress.step = .goal
+  #expect(progress.payoffKey == nil)
+  progress.choose(goal: "travel")
+  progress.advance()
+  #expect(progress.payoffKey == "onboardingPayoff.travel")
+  progress.savedCount = "Hundreds"
+  progress.advance()
+  #expect(progress.step == .been && progress.payoffKey == "onboardingPayoff.savedHundreds")
+  progress.advance(skipping: true)
+  #expect(progress.step == .chart && progress.payoffKey == nil)
+  progress.back()
+  progress.visitedCities = ["paris"]
+  progress.advance()
+  #expect(progress.payoffKey == "onboardingPayoff.been")
+  progress.advance()
+  #expect(progress.step == .city && progress.payoffKey == nil)
+
+  var dates = OnboardingProgress()
+  dates.step = .savedCount
+  dates.choose(goal: "date")
+  dates.advance()
+  #expect(dates.step == .chart && dates.payoffKey == nil)
+}
+
+@Test func theSummaryFollowsTheReminderAskAndEndsTheFlow() {
+  var progress = OnboardingProgress()
+  progress.choose(goal: "date")
+  progress.step = .notifications
+  progress.advance()
+  #expect(progress.step == .summary)
+  progress.advance()
+  #expect(progress.step == .summary)
+  progress.back()
+  #expect(progress.step == .notifications)
+  #expect(OnboardingProgress.stepIDs[.summary] == "summary")
+}
+
+@Test func backFromTheSummarySkipsAnAnsweredReminderAsk() {
+  var progress = OnboardingProgress()
+  progress.choose(goal: "travel")
+  progress.step = .summary
+  progress.back(notificationsAnswered: true)
+  #expect(progress.step == .carousel)
+  progress.step = .summary
+  progress.back(notificationsAnswered: false)
+  #expect(progress.step == .notifications)
+  progress.back(notificationsAnswered: true)
+  #expect(progress.step == .carousel)
+}
+
+@Test func skippingTheSavedCountDropsItsEcho() {
+  var progress = OnboardingProgress()
+  progress.choose(goal: "date")
+  progress.step = .savedCount
+  progress.savedCount = "Hundreds"
+  progress.advance()
+  #expect(progress.payoffKey == "onboardingPayoff.savedHundreds")
+  progress.back()
+  progress.advance(skipping: true)
+  #expect(progress.savedCount == nil && progress.payoffKey == nil)
 }

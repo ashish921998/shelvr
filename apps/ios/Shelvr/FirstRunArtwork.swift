@@ -189,8 +189,8 @@ struct OnboardingOpener: View {
     .task(id: phase == .active && !interacted && !reduced && !voiceOver && !type.isAccessibilitySize) {
       guard phase == .active && !interacted && !reduced && !voiceOver && !type.isAccessibilitySize else { return }
       while !Task.isCancelled {
-        do { try await Task.sleep(for: .seconds(3)) } catch { return }
-        withAnimation(.easeInOut(duration: 0.3)) { position = page + 1 }
+        do { try await Task.sleep(for: .seconds(5)) } catch { return }
+        withAnimation(.easeInOut(duration: 0.6)) { position = page + 1 }
       }
     }
   }

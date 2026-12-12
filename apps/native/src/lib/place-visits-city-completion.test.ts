@@ -9,7 +9,13 @@ import type { Id } from "@convex/_generated/dataModel";
 import { MAX_STORED_CONTENT_CHARS } from "@convex/model/pageReadCore";
 import { placeKey } from "@convex/model/plan";
 import { buildSearchText } from "@convex/model/searchText";
-import { newConvexTest, signedInUser } from "@convex/test.setup";
+import {
+  insertSave,
+  patchSave,
+  deleteSave,
+  newConvexTest,
+  signedInUser,
+} from "@convex/test.setup";
 
 const TIGRE = { name: "Tigre", lat: 38.71, lng: -9.14 };
 const BLEND = { name: "Blend", lat: 38.72, lng: -9.15 };
@@ -24,7 +30,7 @@ async function setup() {
   const { t, userId } = await signedInUser(backend, { pro: true });
   const save = (cities: string[] | undefined, placePins: Pin[]) =>
     t.run((ctx) =>
-      ctx.db.insert("items", {
+      insertSave(ctx, {
         userId,
         type: "link",
         status: "ready",
@@ -92,8 +98,8 @@ describe("cityCompletion", () => {
     vi.advanceTimersByTime(60_000);
     await stamp(gone, MAJESTIC);
     await t.run(async (ctx) => {
-      await ctx.db.patch(kept, { placePins: [BLEND] });
-      await ctx.db.delete(gone);
+      await patchSave(ctx, kept, { placePins: [BLEND] });
+      await deleteSave(ctx, gone);
     });
     expect(await rings()).toEqual([
       { city: "Porto", stamped: 1, total: 1 },
@@ -389,7 +395,7 @@ describe("cityCompletion under Convex's read limit", () => {
           placePins: [pin],
           content,
         };
-        const itemId = await ctx.db.insert("items", {
+        const itemId = await insertSave(ctx, {
           userId,
           type: "link",
           status: "ready",

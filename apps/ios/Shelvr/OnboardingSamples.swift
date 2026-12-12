@@ -259,7 +259,7 @@ struct OnboardingReelCard: View {
   }
 }
 
-private struct ReelPlayer: UIViewRepresentable {
+struct ReelPlayer: UIViewRepresentable {
   let url: URL
   @Binding var playing: Bool
 
