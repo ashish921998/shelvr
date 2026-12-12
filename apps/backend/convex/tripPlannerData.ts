@@ -57,7 +57,9 @@ import {
 } from "./model/tripCountries";
 import {
   MAX_TRIP_NAME_CHARS,
+  MAX_TRIP_STOP_MINUTES,
   MAX_TRIP_STOP_NOTE_CHARS,
+  MIN_TRIP_STOP_MINUTES,
   TRIP_STOP_TIME,
   tripInterestValidator,
   tripPlaceValidator,
@@ -518,6 +520,7 @@ function stopView(
     ...(stop.slot !== undefined ? { slot: stop.slot } : {}),
     ...(stop.time !== undefined ? { time: stop.time } : {}),
     ...(stop.note !== undefined ? { note: stop.note } : {}),
+    ...(stop.minutes !== undefined ? { minutes: stop.minutes } : {}),
   };
 }
 
@@ -566,6 +569,7 @@ async function tripDetails(ctx: QueryCtx, plan: Doc<"tripPlans">) {
     pace: plan.pace,
     interests: plan.interests,
     ...(plan.stay !== undefined ? { stay: plan.stay } : {}),
+    ...(plan.dayStarts !== undefined ? { dayStarts: plan.dayStarts } : {}),
     createdAt: plan._creationTime,
     days,
     unplanned,
@@ -933,12 +937,21 @@ export const updateTripStopDetails = authedMutation({
     stopId: v.id("tripStops"),
     time: v.optional(v.union(v.string(), v.null())),
     note: v.optional(v.union(v.string(), v.null())),
+    minutes: v.optional(v.union(v.number(), v.null())),
   },
   returns: v.null(),
-  handler: async (ctx, { stopId, time, note }) => {
+  handler: async (ctx, { stopId, time, note, minutes }) => {
     await ownedStop(ctx, stopId, ctx.userId);
     if (typeof time === "string" && !TRIP_STOP_TIME.test(time)) {
       throw new Error("Invalid stop time");
+    }
+    if (
+      typeof minutes === "number" &&
+      (!Number.isInteger(minutes) ||
+        minutes < MIN_TRIP_STOP_MINUTES ||
+        minutes > MAX_TRIP_STOP_MINUTES)
+    ) {
+      throw new Error("Invalid stop length");
     }
     if (typeof note === "string" && note.length > MAX_TRIP_STOP_NOTE_CHARS) {
       throw new Error("Stop note is too long");
@@ -946,6 +959,34 @@ export const updateTripStopDetails = authedMutation({
     await ctx.db.patch(stopId, {
       ...(time === undefined ? {} : { time: time ?? undefined }),
       ...(note === undefined ? {} : { note: note?.trim() || undefined }),
+      ...(minutes === undefined ? {} : { minutes: minutes ?? undefined }),
+    });
+    return null;
+  },
+});
+
+export const setTripDayStart = authedMutation({
+  args: {
+    tripId: v.id("tripPlans"),
+    day: v.number(),
+    time: v.union(v.string(), v.null()),
+  },
+  returns: v.null(),
+  handler: async (ctx, { tripId, day, time }) => {
+    const plan = await editablePlan(ctx, tripId, ctx.userId);
+    if (!Number.isInteger(day) || day < 1 || day > plan.dayCount) {
+      throw new Error("No such day");
+    }
+    if (time !== null && !TRIP_STOP_TIME.test(time)) {
+      throw new Error("Invalid start time");
+    }
+    const starts = Array.from(
+      { length: plan.dayCount },
+      (_, index) => plan.dayStarts?.[index] ?? null,
+    );
+    starts[day - 1] = time;
+    await ctx.db.patch(plan._id, {
+      dayStarts: starts.some((start) => start !== null) ? starts : undefined,
     });
     return null;
   },

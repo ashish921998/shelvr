@@ -3,18 +3,22 @@ import SwiftUI
 
 struct LibraryCityPhoto: View {
   let city: LibraryCity
+  var height: CGFloat?
+  var sceneryOnly = false
   @State private var failures = Set<URL>()
 
-  static func candidates(for city: LibraryCity) -> [URL] {
+  static func candidates(for city: LibraryCity, sceneryOnly: Bool = false) -> [URL] {
     let resource = "library-city-" + LibraryCity.coverName(city.city)
     let curated = Bundle.main.url(forResource: resource, withExtension: "jpg")
       ?? Bundle.main.url(forResource: resource, withExtension: "jpg", subdirectory: "CityPictures")
-    return city.coverCandidates(curated: curated)
+    return sceneryOnly ? city.sceneryCandidates(curated: curated) : city.coverCandidates(curated: curated)
   }
 
   var body: some View {
-    if let source = Self.candidates(for: city).first(where: { !failures.contains($0) }) {
-      photo(source)
+    if let source = Self.candidates(for: city, sceneryOnly: sceneryOnly).first(where: { !failures.contains($0) }) {
+      if let height {
+        Color.clear.frame(height: height).overlay { photo(source) }
+      } else { photo(source) }
     }
   }
 
