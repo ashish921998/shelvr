@@ -10,7 +10,9 @@ import {
   evidenceProblems,
   hasContent,
   hasVisualEvidence,
+  isCommittedEvidence,
   isUiFile,
+  keptFilesSince,
   section,
   WAIVER_LABEL,
 } from "./verify-pr-evidence.mjs";
@@ -371,6 +373,61 @@ test("the backend move names each UI file once, at its real path", () => {
     const named = message.match(/\(([^)]+)\)/)[1].split(", ");
     assert.deepEqual(named.sort(), files.sort());
     assert.equal(new Set(named).size, named.length);
+  } finally {
+    remove();
+  }
+});
+
+test("screenshots committed for a pull request count as evidence files", () => {
+  for (const path of [
+    "apps/ios/.pr-evidence/map-panel/2-preview.png",
+    "docs/pr-evidence/seo-site-fixes/footer-phone.jpg",
+    "apps/web/pr-evidence/notes.md",
+    "docs/screens/after.webp",
+    ".github/shot.png",
+    "after.mov",
+    "tools/measure/frame.gif",
+  ]) {
+    assert.ok(isCommittedEvidence(path), path);
+  }
+  for (const path of [
+    "apps/native/assets/map/visited-badge.png",
+    "apps/ios/Shelvr/CityPictures/library-city-rome.jpg",
+    "apps/web/public/images/app/home.webp",
+    "apps/android/app/src/main/res/drawable/pin.png",
+    "tools/e2e/fixtures/photo.jpg",
+    "docs/architecture/design-system.md",
+    "tools/verify-pr-evidence.mjs",
+  ]) {
+    assert.ok(!isCommittedEvidence(path), path);
+  }
+});
+
+test("a pull request that leaves screenshots in the repository fails", () => {
+  const shot = "apps/ios/.pr-evidence/map/after.png";
+  const problems = evidenceProblems(filled(), [shot], [], {
+    keptFiles: [shot],
+  });
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /leaves screenshots/);
+  assert.match(problems[0], /raw\.githubusercontent\.com/);
+  assert.deepEqual(
+    evidenceProblems(filled(), [shot], [], { keptFiles: [] }),
+    [],
+  );
+});
+
+test("screenshots added and then deleted on the branch are not kept", () => {
+  const { dir, git, commit, remove } = createRepo("pr-evidence-kept-");
+  try {
+    const old = "docs/pr-evidence/old.png";
+    commit("base", { [old]: "png", "README.md": "x\n" });
+    const base = git("rev-parse", "HEAD").trim();
+    const shot = "apps/ios/.pr-evidence/map/after.png";
+    commit("add evidence", { [shot]: "png" });
+    git("rm", "--quiet", shot, old);
+    commit("drop evidence", { "README.md": "y\n" });
+    assert.deepEqual(keptFilesSince(base, "HEAD", dir), ["README.md"]);
   } finally {
     remove();
   }
