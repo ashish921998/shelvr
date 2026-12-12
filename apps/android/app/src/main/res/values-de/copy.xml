@@ -874,6 +874,18 @@
     <string name="onboardingQ_goalFood" formatted="false">Essen gehen</string>
     <string name="onboardingQ_goalFoodBody" formatted="false">In meiner Nähe, diese Woche</string>
     <string name="onboardingQ_goalEverything" formatted="false">Ein bisschen von allem</string>
+    <string name="firstOffer_dateTitle" formatted="false">Dein nächstes Date in %{city}</string>
+    <string name="firstOffer_dateTitleNoCity" formatted="false">Dein nächstes Date</string>
+    <string name="firstOffer_dateBody" formatted="false">Wähle einen gespeicherten Ort. Shelvr findet einen zweiten in der Nähe für dein Date.</string>
+    <string name="firstOffer_datePlans" formatted="false">Dein Date in %{city}</string>
+    <string name="firstOffer_datePlansNoCity" formatted="false">Plane dein nächstes Date</string>
+    <string name="firstOffer_dateBenefit" formatted="false">Kombiniere zwei Orte in der Nähe</string>
+    <string name="firstOffer_travelTitle" formatted="false">%{city}, Tag für Tag</string>
+    <string name="firstOffer_travelTitleNoCity" formatted="false">Deine Reise, Tag für Tag</string>
+    <string name="firstOffer_travelBody" formatted="false">Speichere Orte aus Reels. Shelvr plant nahe Ziele für denselben Tag, damit du weniger Zeit unterwegs bist.</string>
+    <string name="firstOffer_travelPlans" formatted="false">Deine Reise nach %{city}</string>
+    <string name="firstOffer_travelPlansNoCity" formatted="false">Plane deine nächste Reise</string>
+    <string name="firstOffer_travelBenefit" formatted="false">Bündle nahe Ziele pro Tag</string>
     <string name="firstPlan_style" formatted="false">Was wäre ein tolles Date für dich?</string>
     <string name="firstPlan_spend" formatted="false">Wie viele Stopps möchtest du?</string>
     <string name="firstPlan_simple" formatted="false">Einfach halten · zwei Stopps</string>
