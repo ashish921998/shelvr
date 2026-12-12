@@ -5,22 +5,28 @@ import UniformTypeIdentifiers
 final class ShareViewController: UIViewController {
   private let copy = Copy()
   private let message = UILabel()
-  private let save = UIButton(type: .system)
-  private let cancel = UIButton(type: .system)
+  private let save = UIButton(configuration: .filled())
+  private let cancel = UIButton(configuration: .plain())
   private var providers: [NSItemProvider] {
     (extensionContext?.inputItems as? [NSExtensionItem] ?? []).flatMap { $0.attachments ?? [] }
   }
 
   override func viewDidLoad() {
     super.viewDidLoad()
-    view.backgroundColor = .systemBackground
+    view.backgroundColor = .shareBackground
     message.numberOfLines = 0
     message.textAlignment = .center
     message.font = .preferredFont(forTextStyle: .headline)
     message.text = copy("share.openToFinish")
-    save.setTitle(copy("common.save"), for: .normal)
+    save.configuration?.title = copy("common.save")
+    save.configuration?.baseBackgroundColor = UIColor(rgb: 0xE6A23C)
+    save.configuration?.baseForegroundColor = UIColor(rgb: 0x2B2418)
+    save.configuration?.cornerStyle = .capsule
+    save.configuration?.buttonSize = .large
     save.addTarget(self, action: #selector(submit), for: .touchUpInside)
-    cancel.setTitle(copy("common.cancel"), for: .normal)
+    cancel.configuration?.title = copy("common.cancel")
+    cancel.configuration?.baseForegroundColor = .label
+    cancel.configuration?.buttonSize = .large
     cancel.addTarget(self, action: #selector(close), for: .touchUpInside)
     let stack = UIStackView(arrangedSubviews: [message, save, cancel])
     stack.axis = .vertical
@@ -60,6 +66,12 @@ final class ShareViewController: UIViewController {
         }
         let payloads = ShareAttachment.payloads(attachments)
         try inbox.publish(payloads, in: stage)
+        message.text = copy(owner == nil ? "share.queuedSignIn" : "share.queued")
+        save.alpha = 0
+        cancel.alpha = 0
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        UIAccessibility.post(notification: .announcement, argument: message.text)
+        try? await Task.sleep(for: .seconds(UIAccessibility.isVoiceOverRunning ? 5 : 1.5))
         close()
       } catch ShareInboxError.ownerChanged {
         message.text = copy("share.itemFailure")
@@ -95,5 +107,13 @@ final class ShareViewController: UIViewController {
         } catch { continuation.resume(throwing: error) }
       }
     }
+  }
+}
+
+private extension UIColor {
+  static var shareBackground: UIColor { UIColor { $0.userInterfaceStyle == .dark ? UIColor(rgb: 0x171512) : UIColor(rgb: 0xF1EBE3) } }
+
+  convenience init(rgb: UInt32) {
+    self.init(red: CGFloat(rgb >> 16 & 0xFF) / 255, green: CGFloat(rgb >> 8 & 0xFF) / 255, blue: CGFloat(rgb & 0xFF) / 255, alpha: 1)
   }
 }

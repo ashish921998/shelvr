@@ -36,7 +36,10 @@ struct SavePhotoPreview: View {
         RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color.secondary.opacity(0.10))
           .aspectRatio(1, contentMode: .fit).overlay { ProgressView() }
       default:
-        EmptyView()
+        RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color.secondary.opacity(0.10))
+          .aspectRatio(1, contentMode: .fit)
+          .overlay { Image(systemName: "photo").font(.title).foregroundStyle(.secondary) }
+          .accessibilityHidden(true)
       }
     }
   }

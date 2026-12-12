@@ -198,8 +198,18 @@ struct MapPlaceSheet: View {
         .multilineTextAlignment(.center)
         .accessibilityAddTraits(.isHeader)
         .fixedSize(horizontal: false, vertical: true)
-      let line = [address, distanceText].compactMap { $0 }.joined(separator: " · ")
-      if !line.isEmpty { Text(line).font(.subheadline).foregroundStyle(palette.muted).multilineTextAlignment(.center) }
+      let distance = distanceText
+      if address != nil || distance != nil {
+        HStack(spacing: 0) {
+          if let address { Text(address).lineLimit(1).truncationMode(.tail) }
+          if address != nil, distance != nil { Text(" · ").fixedSize() }
+          if let distance { Text(distance).lineLimit(1).fixedSize() }
+        }
+        .font(.subheadline).foregroundStyle(palette.muted)
+        .accessibilityElement(children: .combine)
+      } else if place.appleId != nil {
+        Text(" ").font(.subheadline).accessibilityHidden(true)
+      }
       if let text = hoursText(hours) {
         Text(text).font(.subheadline).foregroundStyle(palette.muted).multilineTextAlignment(.center)
       }
@@ -237,12 +247,17 @@ struct MapPlaceSheet: View {
   private func actionTiles(_ palette: HomeChromePalette) -> some View {
     let openingMaps = mapsRequestSession == backend.sessionGeneration
     return HStack(spacing: 8) {
-      if let phoneURL { tile("phone.fill", copy("placePage.call"), palette) { openURL(phoneURL) } }
+      if place.appleId != nil { linkTile("phone.fill", copy("placePage.call"), phoneURL, palette) }
       tile("location.fill", copy("trip.directions"), palette) { requestMaps(directions: true) }
         .disabled(openingMaps).opacity(openingMaps ? 0.65 : 1)
-      if let websiteURL { tile("globe", copy("placePage.website"), palette) { openURL(websiteURL) } }
+      if place.appleId != nil { linkTile("globe", copy("placePage.website"), websiteURL, palette) }
     }
     .buttonStyle(HomeChromePressStyle())
+  }
+
+  private func linkTile(_ symbol: String, _ title: String, _ url: URL?, _ palette: HomeChromePalette) -> some View {
+    tile(symbol, title, palette) { if let url { openURL(url) } }
+      .disabled(url == nil).opacity(url == nil ? 0 : 1).accessibilityHidden(url == nil)
   }
 
   private func tile(_ symbol: String, _ title: String, _ palette: HomeChromePalette,
@@ -261,11 +276,12 @@ struct MapPlaceSheet: View {
   private func tabs(_ palette: HomeChromePalette) -> some View {
     HStack(spacing: 0) {
       ForEach(Tab.allCases, id: \.self) { item in
-        Button { withAnimation(.snappy) { tab = item } } label: {
+        Button { tab = item } label: {
           VStack(spacing: 8) {
             Text(copy(item.key)).font(.subheadline.weight(.semibold))
               .foregroundStyle(tab == item ? palette.foreground : palette.muted)
             Rectangle().fill(tab == item ? palette.ink : palette.border).frame(height: tab == item ? 2.5 : 1)
+              .frame(height: 2.5, alignment: .bottom)
           }
           .frame(maxWidth: .infinity).frame(minHeight: 44)
           .contentShape(Rectangle())

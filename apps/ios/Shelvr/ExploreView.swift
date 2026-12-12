@@ -2,14 +2,18 @@ import ShelvrKit
 import SwiftUI
 
 struct ExploreView: View {
+  @Binding var savedLink: AppLink?
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
   @Environment(\.palette) private var palette
+  @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+  @Environment(\.accessibilitySwitchControlEnabled) private var switchControl
   @State private var page: LibraryPage?
   @State private var pageCached = true
   @State private var failed = false
   @State private var attempt = 0
   @State private var unplacedID: String?
+  @State private var onScreen = false
   @State private var cities: [LibraryCity] = []
   @State private var citiesFailed = false
   @State private var citiesAttempt = 0
@@ -37,21 +41,33 @@ struct ExploreView: View {
     return [first, second]
   }
 
+  private var firstPlan: FirstPlan? { backend.userID.flatMap { FirstPlan.kept(for: $0) } }
+
   var body: some View {
     ScrollView {
       LazyVStack(alignment: .leading, spacing: 22) {
-        unplacedToast
-        if let account = backend.userID, let plan = FirstPlan.kept(for: account) {
+        if let plan = firstPlan {
           DisclosureGroup(copy("firstPlan.open")) {
             FirstPlanCard(plan: plan, interactive: true).padding(.top, 12)
           }
           .font(.headline).padding(16).background(palette.surface, in: .rect(cornerRadius: 22))
           .padding(.horizontal, 20)
-        } else if page != nil && rows.isEmpty && SampleReel.all.isEmpty {
-          ContentUnavailableView(copy("homePlaces.emptyTitle"), systemImage: "bookmark",
-            description: Text(copy("homePlaces.emptyBody")))
         }
         chips
+        if page != nil && !pageCached && rows.isEmpty, let link = AppLink("/how-to-share") {
+          if SampleReel.all.isEmpty && firstPlan == nil {
+            ContentUnavailableView {
+              Label(copy("homePlaces.emptyTitle"), systemImage: "bookmark")
+            } description: {
+              Text(copy("homePlaces.emptyBody"))
+            } actions: {
+              NavigationLink(copy("addSheet.howToShare"), value: link).inkButton(palette)
+            }
+          } else {
+            NavigationLink(copy("addSheet.howToShare"), value: link).inkButton(palette)
+              .frame(maxWidth: .infinity)
+          }
+        }
         if (page == nil || (pageCached && rows.isEmpty)) && !failed { SkeletonSaveRows(count: 3, style: .card(radius: 28)).padding(.horizontal, 20) }
         let recents = rows.filter { !$0.needsReview }.prefix(12)
         if !recents.isEmpty { saveList(recents) }
@@ -71,6 +87,7 @@ struct ExploreView: View {
       }
       .padding(.vertical, 12)
     }
+    .overlay(alignment: .bottom) { unplacedToast.padding(.bottom, 12) }
     .foregroundStyle(palette.foreground)
     .background(palette.background.ignoresSafeArea())
     .buttonStyle(HomeChromePressStyle())
@@ -79,10 +96,14 @@ struct ExploreView: View {
       let reading = Set(previous.filter { $0.status == "processing" }.map(\.id))
       if let finished = current.first(where: { $0.needsReview && reading.contains($0.id) }) {
         unplacedID = finished.id
+        if onScreen, savedLink == .item(finished.id) { savedLink = nil }
       }
     }
-    .task(id: unplacedID) {
-      guard unplacedID != nil else { return }
+    .onChange(of: savedLink) { _, link in if link != nil { unplacedID = nil } }
+    .onAppear { onScreen = true }
+    .onDisappear { onScreen = false }
+    .task(id: savedLink == nil && !voiceOver && !switchControl ? unplacedID : nil) {
+      guard savedLink == nil, !voiceOver, !switchControl, unplacedID != nil else { return }
       try? await Task.sleep(for: .seconds(8))
       if !Task.isCancelled { unplacedID = nil }
     }
@@ -143,7 +164,7 @@ struct ExploreView: View {
   }
 
   @ViewBuilder private var unplacedToast: some View {
-    if let id = unplacedID, rows.contains(where: { $0.id == id && $0.needsReview }) {
+    if savedLink == nil, let id = unplacedID, rows.contains(where: { $0.id == id && $0.needsReview }) {
       HStack {
         NavigationLink(value: AppLink.item(id, from: "home")) {
           Label(copy("homePlaces.toastNoPlace"), systemImage: "mappin.slash")
@@ -155,6 +176,7 @@ struct ExploreView: View {
       }
       .padding(.leading, 12)
       .background(palette.surface, in: RoundedRectangle(cornerRadius: 12))
+      .shadow(color: palette.shadow.opacity(0.16), radius: 10, y: 2)
       .padding(.horizontal, 20)
     }
   }

@@ -249,6 +249,8 @@
     <string name="share_continueSaved" formatted="false">保存済みの項目で続ける</string>
     <string name="share_finishFailed" formatted="false">保存しましたが、完了できませんでした</string>
     <string name="share_success" formatted="false">Shelvrに保存しました</string>
+    <string name="share_queued" formatted="false">追加しました。Shelvrを開くと保存が完了します。</string>
+    <string name="share_queuedSignIn" formatted="false">追加しました。Shelvrを開いてサインインすると、保存が完了します。</string>
     <string name="account_signingIn" formatted="false">サインイン中</string>
     <string name="account_signInTitle" formatted="false">サインインすると、保存したものをどのデバイスでも安全に保てます</string>
     <string name="account_signInNotFinished" formatted="false">サインインが完了しませんでした。もう一度お試しください。</string>

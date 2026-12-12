@@ -13,8 +13,18 @@ struct StampDetail: View {
     NavigationStack {
       PaletteList {
         if let url = stamp.cover.flatMap(URL.init(string:)) {
-          AsyncImage(url: url) { image in image.resizable().scaledToFit() }
-            placeholder: { ProgressView() }
+          Color.clear.aspectRatio(4 / 3, contentMode: .fit)
+            .overlay {
+              AsyncImage(url: url) { phase in
+                switch phase {
+                case let .success(image): image.resizable().scaledToFit()
+                case .failure: Image(systemName: "photo").font(.largeTitle).foregroundStyle(.secondary)
+                default: ProgressView()
+                }
+              }
+            }
+            .clipped()
+            .accessibilityElement(children: .ignore)
             .accessibilityLabel(copy("passport.coverCredit"))
         }
         Section {
