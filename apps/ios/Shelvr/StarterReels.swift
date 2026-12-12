@@ -152,7 +152,6 @@ struct StarterReelSheet: View {
   @Environment(\.copy) private var copy
   @Environment(\.dismiss) private var dismiss
   @Environment(\.openURL) private var openURL
-  @Environment(\.palette) private var palette
   @State private var playing = false
   @State private var pending: PastedLink?
   @State private var saving = false
