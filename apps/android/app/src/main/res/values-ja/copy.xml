@@ -849,6 +849,18 @@
     <string name="onboardingQ_goalFood" formatted="false">食事の場所</string>
     <string name="onboardingQ_goalFoodBody" formatted="false">近くで、今週</string>
     <string name="onboardingQ_goalEverything" formatted="false">ぜんぶ少しずつ</string>
+    <string name="firstOffer_dateTitle" formatted="false">次のデートは%{city}で</string>
+    <string name="firstOffer_dateTitleNoCity" formatted="false">次のデートの予定</string>
+    <string name="firstOffer_dateBody" formatted="false">保存した場所を選ぶと、Shelvrが近くでもう1か所見つけてデートプランを作ります。</string>
+    <string name="firstOffer_datePlans" formatted="false">%{city}でのデートを計画</string>
+    <string name="firstOffer_datePlansNoCity" formatted="false">次のデートを計画</string>
+    <string name="firstOffer_dateBenefit" formatted="false">近くの2か所を組み合わせてデートに</string>
+    <string name="firstOffer_travelTitle" formatted="false">%{city}を楽しむ日別プラン</string>
+    <string name="firstOffer_travelTitleNoCity" formatted="false">日ごとの旅のプラン</string>
+    <string name="firstOffer_travelBody" formatted="false">リールから場所を保存。Shelvrが近いスポットを同じ日にまとめ、移動時間を短くします。</string>
+    <string name="firstOffer_travelPlans" formatted="false">%{city}への旅を計画</string>
+    <string name="firstOffer_travelPlansNoCity" formatted="false">次の旅を計画</string>
+    <string name="firstOffer_travelBenefit" formatted="false">近いスポットを同じ日にまとめる</string>
     <string name="firstPlan_style" formatted="false">どんなデートが理想ですか？</string>
     <string name="firstPlan_spend" formatted="false">何か所に立ち寄りますか？</string>
     <string name="firstPlan_simple" formatted="false">手軽に · 2か所</string>

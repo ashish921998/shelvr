@@ -899,6 +899,18 @@
     <string name="onboardingQ_goalFood" formatted="false">Lugares para comer</string>
     <string name="onboardingQ_goalFoodBody" formatted="false">Perto de mim, esta semana</string>
     <string name="onboardingQ_goalEverything" formatted="false">Um pouco de tudo</string>
+    <string name="firstOffer_dateTitle" formatted="false">Seu próximo encontro em %{city}</string>
+    <string name="firstOffer_dateTitleNoCity" formatted="false">Seu próximo encontro</string>
+    <string name="firstOffer_dateBody" formatted="false">Escolha um lugar salvo. O Shelvr encontra outro por perto para completar o encontro.</string>
+    <string name="firstOffer_datePlans" formatted="false">Um encontro em %{city}</string>
+    <string name="firstOffer_datePlansNoCity" formatted="false">Planeje seu próximo encontro</string>
+    <string name="firstOffer_dateBenefit" formatted="false">Combine dois lugares próximos</string>
+    <string name="firstOffer_travelTitle" formatted="false">%{city}, dia a dia</string>
+    <string name="firstOffer_travelTitleNoCity" formatted="false">Sua viagem, dia a dia</string>
+    <string name="firstOffer_travelBody" formatted="false">Salve lugares dos reels. O Shelvr agrupa paradas próximas por dia para você gastar menos tempo no caminho.</string>
+    <string name="firstOffer_travelPlans" formatted="false">Sua viagem para %{city}</string>
+    <string name="firstOffer_travelPlansNoCity" formatted="false">Planeje sua próxima viagem</string>
+    <string name="firstOffer_travelBenefit" formatted="false">Agrupe paradas próximas por dia</string>
     <string name="firstPlan_style" formatted="false">Como seria seu encontro ideal?</string>
     <string name="firstPlan_spend" formatted="false">Quantas paradas você quer fazer?</string>
     <string name="firstPlan_simple" formatted="false">Algo simples · duas paradas</string>

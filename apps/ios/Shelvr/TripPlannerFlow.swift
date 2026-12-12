@@ -279,7 +279,7 @@ struct TripChoiceCard<Extra: View>: View {
   @ViewBuilder var extra: Extra
 
   var body: some View {
-    let shape = RoundedRectangle(cornerRadius: 18)
+    let shape = RoundedRectangle(cornerRadius: ShelvrStyle.Radius.action)
     VStack(alignment: .leading, spacing: 12) {
       Button(action: select) {
         HStack(spacing: 12) {

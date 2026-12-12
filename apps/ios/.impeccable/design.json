@@ -1,0 +1,397 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-12T07:08:39+00:00",
+  "title": "Design System: Shelvr iOS",
+  "extensions": {
+    "colorMeta": {
+      "paper": {
+        "role": "neutral",
+        "displayName": "Paper",
+        "canonical": "#F1EBE3",
+        "tonalRamp": [
+          "oklch(15% 0.0025 75.36)",
+          "oklch(26% 0.0054 75.36)",
+          "oklch(38% 0.0076 75.36)",
+          "oklch(50% 0.0100 75.36)",
+          "oklch(61% 0.0125 75.36)",
+          "oklch(73% 0.0120 75.36)",
+          "oklch(84% 0.0080 75.36)",
+          "oklch(95% 0.0028 75.36)"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Surface",
+        "canonical": "#FFFDF8",
+        "tonalRamp": [
+          "oklch(15% 0.0014 88.64)",
+          "oklch(26% 0.0030 88.64)",
+          "oklch(38% 0.0042 88.64)",
+          "oklch(50% 0.0055 88.64)",
+          "oklch(61% 0.0069 88.64)",
+          "oklch(73% 0.0066 88.64)",
+          "oklch(84% 0.0044 88.64)",
+          "oklch(95% 0.0015 88.64)"
+        ]
+      },
+      "text": {
+        "role": "neutral",
+        "displayName": "Text",
+        "canonical": "#2B2418",
+        "tonalRamp": [
+          "oklch(15% 0.0047 80.82)",
+          "oklch(26% 0.0101 80.82)",
+          "oklch(38% 0.0143 80.82)",
+          "oklch(50% 0.0187 80.82)",
+          "oklch(61% 0.0234 80.82)",
+          "oklch(73% 0.0225 80.82)",
+          "oklch(84% 0.0150 80.82)",
+          "oklch(95% 0.0052 80.82)"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Muted",
+        "canonical": "#6F6455",
+        "tonalRamp": [
+          "oklch(15% 0.0054 75.60)",
+          "oklch(26% 0.0115 75.60)",
+          "oklch(38% 0.0164 75.60)",
+          "oklch(50% 0.0215 75.60)",
+          "oklch(61% 0.0269 75.60)",
+          "oklch(73% 0.0258 75.60)",
+          "oklch(84% 0.0172 75.60)",
+          "oklch(95% 0.0059 75.60)"
+        ]
+      },
+      "action": {
+        "role": "primary",
+        "displayName": "Action",
+        "canonical": "#1E1B16",
+        "tonalRamp": [
+          "oklch(15% 0.0021 80.58)",
+          "oklch(26% 0.0045 80.58)",
+          "oklch(38% 0.0064 80.58)",
+          "oklch(50% 0.0084 80.58)",
+          "oklch(61% 0.0105 80.58)",
+          "oklch(73% 0.0101 80.58)",
+          "oklch(84% 0.0067 80.58)",
+          "oklch(95% 0.0023 80.58)"
+        ]
+      },
+      "on-action": {
+        "role": "neutral",
+        "displayName": "On Action",
+        "canonical": "#FFFFFF",
+        "tonalRamp": [
+          "oklch(15% 0.0000 89.88)",
+          "oklch(26% 0.0000 89.88)",
+          "oklch(38% 0.0000 89.88)",
+          "oklch(50% 0.0000 89.88)",
+          "oklch(61% 0.0000 89.88)",
+          "oklch(73% 0.0000 89.88)",
+          "oklch(84% 0.0000 89.88)",
+          "oklch(95% 0.0000 89.88)"
+        ]
+      },
+      "honey": {
+        "role": "primary",
+        "displayName": "Honey",
+        "canonical": "#E6A23C",
+        "tonalRamp": [
+          "oklch(15% 0.0278 73.32)",
+          "oklch(26% 0.0599 73.32)",
+          "oklch(38% 0.0849 73.32)",
+          "oklch(50% 0.1114 73.32)",
+          "oklch(61% 0.1392 73.32)",
+          "oklch(73% 0.1336 73.32)",
+          "oklch(84% 0.0891 73.32)",
+          "oklch(95% 0.0306 73.32)"
+        ]
+      },
+      "accent-text": {
+        "role": "secondary",
+        "displayName": "Accent Text",
+        "canonical": "#935D09",
+        "tonalRamp": [
+          "oklch(15% 0.0222 69.52)",
+          "oklch(26% 0.0478 69.52)",
+          "oklch(38% 0.0678 69.52)",
+          "oklch(50% 0.0890 69.52)",
+          "oklch(61% 0.1112 69.52)",
+          "oklch(73% 0.1067 69.52)",
+          "oklch(84% 0.0712 69.52)",
+          "oklch(95% 0.0245 69.52)"
+        ]
+      },
+      "border": {
+        "role": "neutral",
+        "displayName": "Border",
+        "canonical": "#ECE3D1",
+        "tonalRamp": [
+          "oklch(15% 0.0052 84.59)",
+          "oklch(26% 0.0111 84.59)",
+          "oklch(38% 0.0158 84.59)",
+          "oklch(50% 0.0207 84.59)",
+          "oklch(61% 0.0259 84.59)",
+          "oklch(73% 0.0249 84.59)",
+          "oklch(84% 0.0166 84.59)",
+          "oklch(95% 0.0057 84.59)"
+        ]
+      },
+      "night-paper": {
+        "role": "neutral",
+        "displayName": "Night Paper",
+        "canonical": "#171512",
+        "tonalRamp": [
+          "oklch(15% 0.0013 78.16)",
+          "oklch(26% 0.0029 78.16)",
+          "oklch(38% 0.0041 78.16)",
+          "oklch(50% 0.0054 78.16)",
+          "oklch(61% 0.0067 78.16)",
+          "oklch(73% 0.0064 78.16)",
+          "oklch(84% 0.0043 78.16)",
+          "oklch(95% 0.0015 78.16)"
+        ]
+      },
+      "night-surface": {
+        "role": "neutral",
+        "displayName": "Night Surface",
+        "canonical": "#25221D",
+        "tonalRamp": [
+          "oklch(15% 0.0020 80.62)",
+          "oklch(26% 0.0044 80.62)",
+          "oklch(38% 0.0062 80.62)",
+          "oklch(50% 0.0082 80.62)",
+          "oklch(61% 0.0102 80.62)",
+          "oklch(73% 0.0098 80.62)",
+          "oklch(84% 0.0065 80.62)",
+          "oklch(95% 0.0022 80.62)"
+        ]
+      },
+      "night-text": {
+        "role": "neutral",
+        "displayName": "Night Text",
+        "canonical": "#F3EEE6",
+        "tonalRamp": [
+          "oklch(15% 0.0024 79.78)",
+          "oklch(26% 0.0051 79.78)",
+          "oklch(38% 0.0073 79.78)",
+          "oklch(50% 0.0096 79.78)",
+          "oklch(61% 0.0119 79.78)",
+          "oklch(73% 0.0115 79.78)",
+          "oklch(84% 0.0076 79.78)",
+          "oklch(95% 0.0026 79.78)"
+        ]
+      },
+      "night-muted": {
+        "role": "neutral",
+        "displayName": "Night Muted",
+        "canonical": "#A8A093",
+        "tonalRamp": [
+          "oklch(15% 0.0041 80.09)",
+          "oklch(26% 0.0089 80.09)",
+          "oklch(38% 0.0126 80.09)",
+          "oklch(50% 0.0166 80.09)",
+          "oklch(61% 0.0207 80.09)",
+          "oklch(73% 0.0199 80.09)",
+          "oklch(84% 0.0133 80.09)",
+          "oklch(95% 0.0046 80.09)"
+        ]
+      },
+      "night-action": {
+        "role": "primary",
+        "displayName": "Night Action",
+        "canonical": "#F3EEE6",
+        "tonalRamp": [
+          "oklch(15% 0.0024 79.78)",
+          "oklch(26% 0.0051 79.78)",
+          "oklch(38% 0.0073 79.78)",
+          "oklch(50% 0.0096 79.78)",
+          "oklch(61% 0.0119 79.78)",
+          "oklch(73% 0.0115 79.78)",
+          "oklch(84% 0.0076 79.78)",
+          "oklch(95% 0.0026 79.78)"
+        ]
+      },
+      "night-on-action": {
+        "role": "neutral",
+        "displayName": "Night On Action",
+        "canonical": "#171512",
+        "tonalRamp": [
+          "oklch(15% 0.0013 78.16)",
+          "oklch(26% 0.0029 78.16)",
+          "oklch(38% 0.0041 78.16)",
+          "oklch(50% 0.0054 78.16)",
+          "oklch(61% 0.0067 78.16)",
+          "oklch(73% 0.0064 78.16)",
+          "oklch(84% 0.0043 78.16)",
+          "oklch(95% 0.0015 78.16)"
+        ]
+      },
+      "night-accent-text": {
+        "role": "secondary",
+        "displayName": "Night Accent Text",
+        "canonical": "#F0B860",
+        "tonalRamp": [
+          "oklch(15% 0.0247 76.82)",
+          "oklch(26% 0.0532 76.82)",
+          "oklch(38% 0.0754 76.82)",
+          "oklch(50% 0.0989 76.82)",
+          "oklch(61% 0.1236 76.82)",
+          "oklch(73% 0.1187 76.82)",
+          "oklch(84% 0.0791 76.82)",
+          "oklch(95% 0.0272 76.82)"
+        ]
+      },
+      "night-border": {
+        "role": "neutral",
+        "displayName": "Night Border",
+        "canonical": "#3D382F",
+        "tonalRamp": [
+          "oklch(15% 0.0033 82.31)",
+          "oklch(26% 0.0072 82.31)",
+          "oklch(38% 0.0102 82.31)",
+          "oklch(50% 0.0134 82.31)",
+          "oklch(61% 0.0167 82.31)",
+          "oklch(73% 0.0160 82.31)",
+          "oklch(84% 0.0107 82.31)",
+          "oklch(95% 0.0037 82.31)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Destination and section headings."
+      },
+      "wordmark": {
+        "displayName": "Wordmark",
+        "purpose": "Shelvr brand lockup."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Instructions and descriptions."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Short metadata and counts."
+      }
+    },
+    "shadows": [
+      {
+        "name": "map-panel",
+        "value": "0 -2px 10px rgba(43,36,24,0.16)",
+        "purpose": "Separate a floating sheet from the map."
+      }
+    ],
+    "motion": [
+      {
+        "name": "tab-press",
+        "value": "spring(0.3s, 0.45)",
+        "purpose": "Compress on selection when motion is enabled."
+      },
+      {
+        "name": "completion",
+        "value": "1.45s",
+        "purpose": "Local goal and completion bursts with Reduce Motion off."
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Keep my plan",
+      "kind": "button",
+      "refersTo": "primary",
+      "description": "First-run action in an ink capsule.",
+      "html": "<button class=\"ds-primary\">Keep my plan</button>",
+      "css": ".ds-primary{box-sizing:border-box;font:600 17px system-ui;color:#2B2418;background:#1e1b16;color:white;width:100%;min-height:56px;border:0;border-radius:100px;padding:8px 16px}.ds-primary:hover{opacity:.92}.ds-primary:focus-visible{outline:3px solid #935D09;outline-offset:3px}.ds-primary:active{opacity:.7}"
+    },
+    {
+      "name": "Get started",
+      "kind": "button",
+      "refersTo": "primary-compact",
+      "description": "First-run action in an ink capsule.",
+      "html": "<button class=\"ds-primary-compact\">Get started</button>",
+      "css": ".ds-primary-compact{box-sizing:border-box;font:600 17px system-ui;color:#2B2418;background:#1e1b16;color:white;width:100%;min-height:52px;border:0;border-radius:100px;padding:8px 16px}.ds-primary-compact:hover{opacity:.92}.ds-primary-compact:focus-visible{outline:3px solid #935D09;outline-offset:3px}.ds-primary-compact:active{opacity:.7}"
+    },
+    {
+      "name": "Selected choice",
+      "kind": "button",
+      "refersTo": "choice",
+      "description": "A selection remains legible without color.",
+      "html": "<button aria-pressed=\"true\" class=\"ds-choice\">Three days<svg aria-hidden=\"true\" width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\"><path d=\"M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M8 12l3 3 5-6\"/></svg></button>",
+      "css": ".ds-choice{box-sizing:border-box;font:600 17px system-ui;color:#2B2418;display:flex;align-items:center;justify-content:space-between;background:#f1e2cb;width:100%;border:1.5px solid #935d09;border-radius:16px;padding:13px;min-height:54px}.ds-choice:hover{opacity:.92}.ds-choice:focus-visible{outline:3px solid #935D09;outline-offset:3px}.ds-choice:active{opacity:.7}"
+    },
+    {
+      "name": "Goal choice",
+      "kind": "button",
+      "refersTo": "goal",
+      "description": "A leading choice with room for its explanation.",
+      "html": "<button class=\"ds-goal\"><span>Trips<br><small>Day by day from your saves</small></span><svg aria-hidden=\"true\" width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\"><path d=\"M9 6l6 6-6 6\"/></svg></button>",
+      "css": ".ds-goal{box-sizing:border-box;font:600 17px system-ui;color:#2B2418;display:flex;align-items:center;text-align:left;justify-content:space-between;width:100%;border:1.5px solid #ece3d1;background:#fffdf8;border-radius:20px;padding:18px;min-height:104px}.ds-goal:hover{opacity:.92}.ds-goal:focus-visible{outline:3px solid #935D09;outline-offset:3px}.ds-goal:active{opacity:.7}"
+    },
+    {
+      "name": "Place tile",
+      "kind": "custom",
+      "refersTo": "place",
+      "description": "The map fallback uses a teardrop with a circular opening.",
+      "html": "<div class=\"ds-place\"><svg aria-hidden=\"true\" width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\"><path d=\"M12 22C10 17 4 13 4 9a8 8 0 0 1 16 0c0 4-6 8-8 13ZM15 9a3 3 0 1 1-6 0 3 3 0 0 1 6 0\"/></svg></div>",
+      "css": ".ds-place{box-sizing:border-box;font:600 17px system-ui;color:#2B2418;display:grid;place-items:center;width:52px;height:52px;background:#f1ebe3;border-radius:14px}"
+    },
+    {
+      "name": "Action row",
+      "kind": "button",
+      "refersTo": "action-row",
+      "description": "Open one task.",
+      "html": "<button class=\"ds-action-row\">Plan a date<svg aria-hidden=\"true\" width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\"><path d=\"M9 6l6 6-6 6\"/></svg></button>",
+      "css": ".ds-action-row{box-sizing:border-box;font:600 17px system-ui;color:#2B2418;background:#fffdf8;border:1px solid #ece3d1;border-radius:18px;display:flex;align-items:center;justify-content:space-between;width:100%;padding:16px}.ds-action-row:hover{opacity:.92}.ds-action-row:focus-visible{outline:3px solid #935D09;outline-offset:3px}.ds-action-row:active{opacity:.7}"
+    },
+    {
+      "name": "Plan card",
+      "kind": "card",
+      "refersTo": "itinerary",
+      "description": "Day and ordered stops. See the SwiftUI catalog for photographs.",
+      "html": "<section class=\"ds-itinerary\">Day 1 · Lisbon<ol><li>Castelo de São Jorge</li><li>As Bifanas do Afonso</li><li>Praça do Comércio</li></ol></section>",
+      "css": ".ds-itinerary{box-sizing:border-box;font:600 17px system-ui;color:#2B2418;padding:16px;background:#fffdf8;border:1px solid #ece3d1;border-radius:24px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Travel scrapbook",
+    "overview": "A person should recognize their trip from the photos before reading the city name. Put the place, the chosen activity and the day’s sequence in the foreground. Keep maps, selection controls and payment decisions easy to read with one hand.\n\nSave the playful details for moments with meaning. A tilted city stamp records a visit. A colored number orders a day. A brief sparkle marks completion. Leave room around each detail so it can be understood at a glance.",
+    "keyCharacteristics": [
+      "Warm paper and dark ink in daylight, charcoal paper and pale ink at night.",
+      "Real city photographs, locally bundled landmarks and hand-drawn passport shapes.",
+      "Quiet controls with explicit selection states and one clear next action."
+    ],
+    "rules": [
+      {
+        "name": "The Honey Rule.",
+        "body": "Use honey for a highlight with dark ink. Small text on paper uses the darker accent-text role. Never place white body text directly on honey.",
+        "section": "colors"
+      },
+      {
+        "name": "The Day Rule.",
+        "body": "Pair `palette.tripDay(day)` with `palette.onTripDay` and an explicit day or stop number. Keep food, coffee, activities and other category colors in [MapPinPalette](Shelvr/MapPinPalette.swift). A green day is a position in the itinerary, independent of the kind of place.",
+        "section": "colors"
+      },
+      {
+        "name": "The Place Rule.",
+        "body": "Show a specific venue only when the source matches it. A photo of the city belongs on the destination cover. Use the category artwork or map badge for an unknown venue. Use SF Symbols for commands and the shared MapPlace vocabulary for food and activity artwork.",
+        "section": "components"
+      }
+    ],
+    "dos": [
+      "Do start a new screen with the closest catalog example and reuse its roles.",
+      "Do test both appearances, larger text, long translations and missing images.",
+      "Do show the source of a suggestion and label the next action explicitly.",
+      "Do add a catalog example and test when a new shared behavior appears."
+    ],
+    "donts": [
+      "Don't use a screenshot of a map as a substitute for an interactive map.",
+      "Don't put a stamp, confetti or floating illustration over a decision or price.",
+      "Don't introduce a new pin, color or radius when an existing role fits.",
+      "Don't change a permission, subscription or save boundary to demonstrate a visual state."
+    ]
+  }
+}

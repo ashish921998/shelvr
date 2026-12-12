@@ -273,7 +273,7 @@ private struct CityPlacePhoto: View {
         if let image = image ?? PlacePhotos.shared.cached(source) {
           Image(uiImage: image).resizable().scaledToFill()
         } else {
-          TeardropPin().fill(palette.muted, style: FillStyle(eoFill: true)).frame(width: 15, height: 20)
+          PlacePinGlyph().foregroundStyle(palette.muted)
         }
       }
       .clipShape(.rect(cornerRadius: 14, style: .continuous))

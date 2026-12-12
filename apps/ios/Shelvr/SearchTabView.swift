@@ -133,7 +133,7 @@ struct SearchTabView: View {
       if !search.isEmpty {
         Button { search = "" } label: {
           Image(systemName: "xmark").font(.footnote.weight(.bold)).foregroundStyle(palette.muted)
-            .frame(width: 44, height: 44)
+            .frame(width: ShelvrStyle.hitTarget, height: ShelvrStyle.hitTarget)
         }.accessibilityLabel(copy("search.clear"))
       }
     }

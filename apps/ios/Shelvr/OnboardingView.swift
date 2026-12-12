@@ -140,7 +140,7 @@ struct OnboardingForm: View {
               if let payoff = progress.payoffKey { payoffLine(payoff).id(payoff) }
               content
               if let errorKey { Text(copy(errorKey)).foregroundStyle(.red) }
-            }.frame(maxWidth: .infinity, alignment: .leading).padding(24)
+            }.frame(maxWidth: .infinity, alignment: .leading).padding(ShelvrStyle.Space.focus)
               .onChange(of: progress.step) { autoAdvance?.cancel() }
           }
           .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
@@ -157,11 +157,8 @@ struct OnboardingForm: View {
               Text(copy(progress.step == .opener ? "opener.getStarted" :
                 progress.step == .notifications ? "onboardingNotify.allow" :
                 progress.step == .summary ? "firstPlan.keep" : "common.continue"))
-                .font(.headline.bold())
-                .frame(maxWidth: .infinity, minHeight: progress.step == .opener ? 52 : 56).foregroundStyle(palette.onInk)
-                .background(palette.ink, in: Capsule())
             }
-            .buttonStyle(FirstRunPillStyle())
+            .buttonStyle(ShelvrPrimaryStyle(compact: progress.step == .opener))
             .disabled(busy || progress.needsAnswer)
             if progress.step == .opener, let onSignIn {
               WelcomeInviteOffer(palette: palette)
@@ -173,8 +170,8 @@ struct OnboardingForm: View {
               }.buttonStyle(.plain)
             }
           }
-          .padding(.horizontal, progress.step == .opener ? 16 : 24)
-          .padding(.vertical, 8).background(palette.background)
+          .padding(.horizontal, progress.step == .opener ? ShelvrStyle.Space.inset : ShelvrStyle.Space.focus)
+          .padding(.vertical, ShelvrStyle.Space.related).background(palette.background)
         }
       }
       .navigationBarTitleDisplayMode(.inline)
@@ -246,9 +243,9 @@ struct OnboardingForm: View {
     case .savedCount, .been, .carousel: EmptyView()
     case .style:
       title("firstPlan.style")
-      options([(.coffee, "☕️", "trip.slotCoffee"), (.dinner, "🍽️", "datePlan.slotDinner"),
-        (.drinks, "🍸", "trip.slotDrinks"), (.walk, "🌳", "trip.slotWalk"),
-        (.dessert, "🍰", "trip.slotDessert")], selected: $progress.style)
+      photoOptions([(.coffee, "trip.slotCoffee"), (.dinner, "datePlan.slotDinner"),
+        (.drinks, "trip.slotDrinks"), (.walk, "trip.slotWalk"),
+        (.dessert, "trip.slotDessert")], selected: $progress.style)
     case .spend:
       title("firstPlan.spend")
       options([(.simple, "🌱", "firstPlan.simple"), (.extra, "✨", "firstPlan.extra")], selected: $progress.spend)
@@ -258,12 +255,12 @@ struct OnboardingForm: View {
         (.friends, "🤝", "firstPlan.friends"), (.family, "🏡", "firstPlan.family")], selected: $progress.party)
     case .focus:
       title("firstPlan.focus")
-      options([(.sights, "🏛️", "tripPlanner.interestSights"), (.food, "🥘", "tripPlanner.interestFood"),
-        (.outdoors, "🌳", "tripPlanner.interestOutdoors")], selected: $progress.focus)
+      photoOptions([(.sights, "tripPlanner.interestSights"), (.food, "tripPlanner.interestFood"),
+        (.outdoors, "tripPlanner.interestOutdoors")], selected: $progress.focus)
     case .duration:
       title("trip.howManyDays")
       ForEach(1...3, id: \.self) { count in
-        choice(copy("trip.dayCount", count: count), selected: progress.duration == count) {
+        ShelvrChoice(title: copy("trip.dayCount", count: count), selected: progress.duration == count) {
           progress.duration = count
           persist()
           advanceSoon()
@@ -272,7 +269,9 @@ struct OnboardingForm: View {
     case .goal:
       title("onboardingQ.forkTitle")
       ForEach(["date", "travel"], id: \.self) { goal in
-        pathChoice(goal, selected: progress.goals == [goal]) {
+        let key = "onboardingQ.goal" + goal.capitalized
+        ShelvrChoice(title: copy(key), detail: copy(key + "Body"), emoji: goal == "travel" ? "✈️" : "🍷",
+          prominent: true, selected: progress.goals == [goal]) {
           progress.choose(goal: goal); persist()
           advanceSoon()
         }
@@ -290,7 +289,7 @@ struct OnboardingForm: View {
         $0.id.replacingOccurrences(of: "-", with: " ").localizedStandardContains(cityQuery) }
       LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: type.isAccessibilitySize ? 1 : 2), spacing: 12) {
         ForEach(cities.sorted { copy($0.cityKey).localizedStandardCompare(copy($1.cityKey)) == .orderedAscending }) { city in
-          cityChoice(city, selected: progress.city == city.id) {
+          CityPhotoChoice(title: copy(city.cityKey), picture: city.poster, selected: progress.city == city.id) {
             progress.city = city.id
             proceed(skip: false)
           }
@@ -311,9 +310,13 @@ struct OnboardingForm: View {
       Text(copy("onboardingChart.body")).font(.body).foregroundStyle(palette.muted).padding(.top, 12)
     case .cityEcho:
       if let reel {
+        PlanPostcard(plan: answers.plan)
+          .padding(ShelvrStyle.Space.related)
+          .background(palette.surface, in: .rect(cornerRadius: ShelvrStyle.Radius.story))
+          .overlay { RoundedRectangle(cornerRadius: ShelvrStyle.Radius.story).strokeBorder(palette.border) }
+          .padding(.bottom, ShelvrStyle.Space.row)
         Text(copy(progress.city == nil ? "onboardingStatement.cityStart" : "onboardingStatement.cityPicked",
-          ["city": copy(reel.cityKey)])).font(.largeTitle.bold())
-          .frame(minHeight: 280).accessibilityAddTraits(.isHeader)
+          ["city": copy(reel.cityKey)])).firstRunTitle()
       }
     case .ahaShare:
       title("aha.shareTitle")
@@ -324,11 +327,14 @@ struct OnboardingForm: View {
         }
       }
     case .firstSave:
-      Text(copy("onboardingStatement.firstSave")).font(.largeTitle.bold())
-        .multilineTextAlignment(.center).frame(maxWidth: .infinity, minHeight: 300).accessibilityAddTraits(.isHeader)
+      Image(systemName: "bookmark.fill").font(.largeTitle).foregroundStyle(palette.primaryText)
+        .frame(width: 80, height: 80).background(ShelvrStyle.accent.opacity(0.16), in: Circle())
+        .frame(maxWidth: .infinity).padding(.top, 72).accessibilityHidden(true)
+      Text(copy("onboardingStatement.firstSave")).firstRunTitle()
+        .multilineTextAlignment(.center).frame(maxWidth: .infinity)
     case .ahaSpots:
       if let reel {
-        Text(copy("aha.cityPlaces", ["city": copy(reel.cityKey)])).font(.largeTitle.bold())
+        Text(copy("aha.cityPlaces", ["city": copy(reel.cityKey)])).firstRunTitle()
         sampleMap(reel, badge: copy("aha.addedTo", ["city": copy(reel.cityKey)]), drop: true, height: spotsMapHeight)
         Text(copy("aha.fromReel", ["handle": reel.creator])).font(.footnote)
       }
@@ -356,9 +362,19 @@ struct OnboardingForm: View {
     OnboardingAnswers(plan: FirstPlan(progress), saved: !progress.skippedShare && reel != nil)
   }
 
+  private func photoOptions<T: Hashable & RawRepresentable>(_ values: [(T, String)], selected: Binding<T?>) -> some View where T.RawValue == String {
+    ForEach(values, id: \.0) { value, key in
+      ShelvrChoice(title: copy(key), picture: "plan-" + value.rawValue, selected: value == selected.wrappedValue) {
+        selected.wrappedValue = value
+        persist()
+        advanceSoon()
+      }
+    }
+  }
+
   private func options<T: Hashable>(_ values: [(T, String, String)], selected: Binding<T?>) -> some View {
     ForEach(values, id: \.0) { value, emoji, key in
-      choice(copy(key), emoji: emoji, selected: value == selected.wrappedValue) {
+      ShelvrChoice(title: copy(key), emoji: emoji, selected: value == selected.wrappedValue) {
         selected.wrappedValue = value
         persist()
         advanceSoon()
@@ -404,63 +420,7 @@ struct OnboardingForm: View {
   }
 
   private func title(_ key: String) -> some View {
-    Text(copy(key)).font(.largeTitle.bold())
-      .tracking(-0.6).accessibilityAddTraits(.isHeader)
-  }
-
-  private func cityChoice(_ city: SampleReel, selected: Bool, action: @escaping () -> Void) -> some View {
-    Button(action: action) {
-      Text(copy(city.cityKey)).font(.headline.bold())
-        .foregroundStyle(.white).shadow(radius: 2).padding(12)
-        .frame(maxWidth: .infinity, minHeight: type.isAccessibilitySize ? 116 : 100, alignment: .bottomLeading)
-        .background {
-          GeometryReader { geometry in
-            FirstRunPicture(name: "library-city-" + city.id, ext: "jpg").scaledToFill()
-              .frame(width: geometry.size.width, height: geometry.size.height).clipped().accessibilityHidden(true)
-          }.overlay { LinearGradient(colors: [.clear, .black.opacity(0.68)], startPoint: .center, endPoint: .bottom) }
-        }
-        .background(palette.muted)
-        .overlay(alignment: .topTrailing) {
-          if selected { Image(systemName: "checkmark.circle.fill").symbolRenderingMode(.palette)
-            .foregroundStyle(Color.black, Color("AccentColor")).padding(8).accessibilityHidden(true) }
-        }.clipShape(.rect(cornerRadius: 14))
-        .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(selected ? Color("AccentColor") : palette.border, lineWidth: selected ? 3 : 1) }
-        .contentShape(Rectangle())
-    }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
-  }
-
-  private func pathChoice(_ goal: String, selected: Bool, action: @escaping () -> Void) -> some View {
-    let key = "onboardingQ.goal" + goal.capitalized
-    return Button(action: action) {
-      HStack(spacing: 16) {
-        Text(goal == "travel" ? "✈️" : "🍷").font(.system(size: 40)).accessibilityHidden(true)
-        VStack(alignment: .leading, spacing: 4) {
-          Text(copy(key)).font(.title2.bold())
-          Text(copy(key + "Body")).font(.subheadline).foregroundStyle(palette.muted)
-        }
-        Spacer(minLength: 0)
-        Image(systemName: selected ? "checkmark.circle.fill" : "chevron.right").font(.title3)
-          .foregroundStyle(selected ? palette.primaryText : palette.muted).accessibilityHidden(true)
-      }.padding(18).frame(maxWidth: .infinity, minHeight: 104, alignment: .leading)
-        .background(selected ? Color("AccentColor").opacity(0.13) : palette.surface, in: .rect(cornerRadius: 20))
-        .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(selected ? palette.primaryText : palette.border, lineWidth: 1.5) }
-        .contentShape(Rectangle())
-    }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
-  }
-
-  private func choice(_ text: String, emoji: String? = nil, detail: String? = nil, selected: Bool, action: @escaping () -> Void) -> some View {
-    Button(action: action) {
-      HStack(spacing: 12) {
-        if let emoji { Text(emoji).font(.title2).accessibilityHidden(true) }
-        VStack(alignment: .leading, spacing: 3) {
-          Text(text).font(.headline.bold())
-          if let detail { Text(detail).font(.subheadline).foregroundStyle(palette.muted) }
-        }
-        Spacer()
-        Image(systemName: selected ? "checkmark.circle.fill" : "circle").foregroundStyle(selected ? palette.primaryText : palette.muted)
-      }.padding(13).frame(minHeight: 54).background(selected ? Color("AccentColor").opacity(0.13) : palette.surface, in: .rect(cornerRadius: 16))
-        .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(selected ? palette.primaryText : palette.border, lineWidth: 1.5) }
-    }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
+    Text(copy(key)).firstRunTitle()
   }
 
   private func persist() {
@@ -546,23 +506,8 @@ struct OnboardingForm: View {
   }
 
   private var goalVariables: [String: String] {
-    guard let goal = ["date", "travel", "food"].first(where: progress.goals.contains) else { return [:] }
-    let cityName = progress.city.flatMap { id in SampleReel.all.first { $0.id == id } }.map { copy($0.cityKey) }
-    var values = ["goal": goal, "goal_city": progress.city ?? ""]
-    for (key, suffix) in [
-      ("goal_headline", "Headline"), ("goal_subline", "Subline"), ("goal_photo_tag", "PhotoTag"),
-      ("goal_answer_1", "AnswerOne"), ("goal_answer_2", "AnswerTwo"), ("goal_today", "Today"),
-      ("goal_plan_title", "PlanTitle"), ("goal_benefit_title", "BenefitTitle"), ("goal_benefit_body", "BenefitBody")
-    ] {
-      let noCity = cityName == nil && ((goal == "travel" && ["Headline", "Today", "PlanTitle"].contains(suffix))
-        || (goal == "food" && suffix == "Today"))
-      let label = "paywallGoal." + goal + suffix + (noCity ? "NoCity" : "")
-      values[key] = cityName == nil && suffix == "AnswerTwo" ? "" : copy(label, ["city": cityName ?? ""])
-    }
-    if !progress.visitedCities.isEmpty {
-      values["goal_headline"] = copy("passport.paywallHeadline", count: progress.visitedCities.count)
-    }
-    return values
+    let city = SampleReel.all.first { $0.id == progress.city }
+    return progress.paywallVariables(cityName: city.map { copy($0.cityKey) }, copy: copy)
   }
 
   private func finish() {
@@ -598,7 +543,7 @@ private struct OnboardingAllSet: View {
     ScrollView {
       VStack(alignment: .leading, spacing: 14) {
         HStack(spacing: 10) {
-          Text(copy("onboardingAllSet.title")).font(.largeTitle.bold()).tracking(-0.6).accessibilityAddTraits(.isHeader)
+          Text(copy("onboardingAllSet.title")).firstRunTitle()
           Image(systemName: "sparkles").font(.title.bold()).foregroundStyle(Color("AccentColor"))
             .background { OnboardingConfetti(besideTitle: true) }
             .accessibilityHidden(true)
@@ -607,18 +552,14 @@ private struct OnboardingAllSet: View {
         if answers.saved {
           Text(copy("onboardingAllSet.reading")).font(.footnote).foregroundStyle(palette.muted)
         }
-      }.frame(maxWidth: .infinity, alignment: .leading).padding(24)
+      }.frame(maxWidth: .infinity, alignment: .leading).padding(ShelvrStyle.Space.focus)
     }
     .background(palette.background.ignoresSafeArea())
     .foregroundStyle(palette.foreground)
     .safeAreaInset(edge: .bottom) {
-      Button(action: done) {
-        Text(copy("onboardingAllSet.open")).font(.headline.bold())
-          .frame(maxWidth: .infinity, minHeight: 56).foregroundStyle(palette.onInk)
-          .background(palette.ink, in: Capsule())
-      }
-      .buttonStyle(FirstRunPillStyle())
-      .padding(.horizontal, 24).padding(.vertical, 8).background(palette.background)
+      Button(copy("onboardingAllSet.open"), action: done)
+        .buttonStyle(ShelvrPrimaryStyle())
+        .padding(.horizontal, ShelvrStyle.Space.focus).padding(.vertical, ShelvrStyle.Space.related).background(palette.background)
     }
   }
 }
