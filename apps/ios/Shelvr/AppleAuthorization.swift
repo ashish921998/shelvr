@@ -2,7 +2,7 @@ import AuthenticationServices
 import ShelvrKit
 import UIKit
 
-enum AppleAuthorizationOutcome: Sendable {
+nonisolated enum AppleAuthorizationOutcome: Sendable {
   case authorized(SignInCredential?)
   case failed(domain: String, code: Int)
 
