@@ -165,6 +165,7 @@ struct StarterReelSheet: View {
   @State private var resumeSave = false
   @State private var errorMessage: String?
   @State private var earlierOperation: String?
+  @State private var inLibrary = false
 
   var body: some View {
     let city = copy(reel.cityKey)
@@ -198,10 +199,11 @@ struct StarterReelSheet: View {
           OnboardingSampleMap(key: "starter-" + reel.id, names: reel.places.map(\.name), places: reel.coordinates, height: 220)
           if let errorMessage { Text(errorMessage).font(.footnote).foregroundStyle(.red) }
           Button(action: save) {
-            Label(copy("starterReels.save"), systemImage: "bookmark.fill").bold().frame(maxWidth: .infinity)
+            Label(copy(inLibrary ? "sharedLists.youSaved" : "starterReels.save"),
+              systemImage: inLibrary ? "checkmark" : "bookmark.fill").bold().frame(maxWidth: .infinity)
           }
           .inkButton(palette)
-          .disabled(saving)
+          .disabled(saving || inLibrary)
           Button { openURL(reel.url) } label: {
             Label(copy("starterReels.openReel"), systemImage: "arrow.up.right").frame(maxWidth: .infinity, minHeight: 44)
           }
@@ -213,6 +215,13 @@ struct StarterReelSheet: View {
     }
     .presentationDetents([.large])
     .presentationDragIndicator(.visible)
+    .task {
+      do {
+        for try await page in backend.libraryPage(after: nil, live: true) {
+          inLibrary = StarterCity.isSaved(reel.url, among: page.page.map(\.url))
+        }
+      } catch {}
+    }
     .onAppear {
       if earlierOperation == nil, let owner = backend.userID { earlierOperation = reel.earlierOperation(for: owner) }
     }
@@ -224,7 +233,7 @@ struct StarterReelSheet: View {
   }
 
   private func save() {
-    guard !saving, let owner = backend.userID, let link = PastedLink(reel.url.absoluteString, retrying: pending) else { return }
+    guard !saving, !inLibrary, let owner = backend.userID, let link = PastedLink(reel.url.absoluteString, retrying: pending) else { return }
     let generation = backend.sessionGeneration
     func ownsSaveSession() -> Bool {
       !Task.isCancelled && backend.userID == owner && backend.sessionGeneration == generation

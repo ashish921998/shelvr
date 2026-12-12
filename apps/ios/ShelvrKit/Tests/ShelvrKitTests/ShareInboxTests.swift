@@ -323,12 +323,13 @@ private func queuedLinks(_ inbox: ShareInbox) throws -> Set<String> {
   }
 }
 
-@MainActor @Test func queuedLinksListOnlyTheActiveOwnersUnsentLinks() async throws {
+@MainActor @Test func queuedLinksListOnlyTheActiveOwnersUnsentShareSheetLinks() async throws {
   try await withShareInbox { inbox in
     let stage = try inbox.stage(owner: "first")
     let link = InboxPayload(kind: .link, value: "https://www.instagram.com/reel/Da1LtsNRybN/?igsh=abc")
     let note = InboxPayload(kind: .note, value: "fixture")
-    try inbox.publish([link, note], in: stage)
+    let filed = InboxPayload(kind: .link, value: "https://example.com/filed", siri: true, spaceID: "space-fixture")
+    try inbox.publish([link, note, filed], in: stage)
 
     let queued = inbox.queuedLinks(owner: "first")
     #expect(queued.map { $0.link } == [link.value])

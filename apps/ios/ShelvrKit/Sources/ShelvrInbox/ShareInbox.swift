@@ -299,7 +299,7 @@ public struct ShareInbox: Sendable {
     for batch in (try? batches()) ?? [] where (try? self.owner(of: batch)) == owner {
       for manifest in (try? manifests(in: batch)) ?? [] {
         guard case let .success(delivery) = PendingShare(manifest: manifest, inbox: self, owner: owner).delivery,
-          case let .link(link) = delivery.content else { continue }
+          case let .link(link) = delivery.content, !delivery.siri, delivery.spaceID == nil else { continue }
         links.append((link, delivery.operationID))
       }
     }
