@@ -288,3 +288,31 @@ private func tinyPNG() throws -> Data {
     #expect(counts.sorted() == [1, 2])
   }
 }
+
+@Test func cancelledPhotoPreparationStopsBeforeReadingTheFile() async throws {
+  let missing = URL.temporaryDirectory.appending(path: UUID().uuidString)
+  let task = Task {
+    withUnsafeCurrentTask { $0?.cancel() }
+    return try await ImportPhoto.make(contentsOf: missing)
+  }
+  await #expect(throws: CancellationError.self) { _ = try await task.value }
+}
+
+@MainActor @Test func cancellationAtPhotoStartKeepsTheShareQueuedWithoutUploading() async throws {
+  try await withShareInbox { inbox in
+    let stage = try inbox.stage(owner: "first")
+    let image = inbox.newImage(in: stage)
+    try tinyPNG().write(to: image.file)
+    try inbox.publish([image.payload], in: stage)
+    let saver = RecordingShareSaver()
+    let processor = ShareInboxProcessor(inbox: inbox, saver: saver)
+    let drain = Task {
+      try await processor.drain(owner: "first", observe: { event in
+        if case .started = event { withUnsafeCurrentTask { $0?.cancel() } }
+      })
+    }
+    await #expect(throws: CancellationError.self) { _ = try await drain.value }
+    #expect(saver.photoClient.recorded.isEmpty)
+    #expect(try inbox.batches().count == 1)
+  }
+}
