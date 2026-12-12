@@ -2,6 +2,7 @@ import Foundation
 
 public enum StarterCity {
   public static let limit = 3
+  public static let fallback = "austin"
 
   public static func key(_ account: String) -> String { "swift.starterCity." + account }
 
@@ -10,7 +11,9 @@ public enum StarterCity {
     return [first] + ids.filter { $0 != first }
   }
 
-  public static func shows(saveCount: Int) -> Bool { saveCount < limit }
+  public static func previewed(_ city: String?) -> String { city ?? fallback }
+
+  public static func shows(saveCount: Int, cached: Bool) -> Bool { !cached && saveCount < limit }
 
   public static func isSaved(_ url: URL, among saved: [String?]) -> Bool {
     let target = linkKey(url.absoluteString)

@@ -67,9 +67,19 @@ private let austinSpots = [
 }
 
 @Test func starterReelsShowUntilTheLibraryHasAFewSaves() {
-  #expect(StarterCity.shows(saveCount: 0))
-  #expect(StarterCity.shows(saveCount: 2))
-  #expect(!StarterCity.shows(saveCount: 3))
+  #expect(StarterCity.shows(saveCount: 0, cached: false))
+  #expect(StarterCity.shows(saveCount: 2, cached: false))
+  #expect(!StarterCity.shows(saveCount: 3, cached: false))
+}
+
+@Test func starterReelsWaitForAFreshLibrarySoAJustSharedReelIsNotOfferedAgain() {
+  #expect(!StarterCity.shows(saveCount: 0, cached: true))
+  #expect(!StarterCity.shows(saveCount: 2, cached: true))
+}
+
+@Test func onboardingRemembersTheCityItsPreviewShowed() {
+  #expect(StarterCity.previewed(nil) == "austin")
+  #expect(StarterCity.previewed("lisbon") == "lisbon")
 }
 
 @Test func aSavedReelIsRecognisedWhateverItsLinkShape() throws {

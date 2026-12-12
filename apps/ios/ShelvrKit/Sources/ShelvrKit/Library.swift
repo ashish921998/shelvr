@@ -173,8 +173,16 @@ extension Backend {
   }
 
   public func libraryPage(after cursor: String?, live: Bool = false) -> some AsyncSequence<LibraryPage, any Error> {
+    query("items:listItemsPage", with: Self.libraryPageArgs(after: cursor), as: LibraryPage.self, live: live)
+  }
+
+  public func fetchedLibraryPage(after cursor: String?) -> some AsyncSequence<Fetched<LibraryPage>, any Error> {
+    fetchedQuery("items:listItemsPage", with: Self.libraryPageArgs(after: cursor), as: LibraryPage.self)
+  }
+
+  private static func libraryPageArgs(after cursor: String?) -> [String: ConvexEncodable?] {
     let options: [String: ConvexEncodable?] = ["numItems": 40.0, "cursor": cursor]
-    return query("items:listItemsPage", with: ["paginationOpts": options], as: LibraryPage.self, live: live)
+    return ["paginationOpts": options]
   }
 
   public func libraryCities() -> some AsyncSequence<[LibraryCity], any Error> {
