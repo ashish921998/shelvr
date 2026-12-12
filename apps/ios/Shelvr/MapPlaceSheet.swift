@@ -198,10 +198,17 @@ struct MapPlaceSheet: View {
         .multilineTextAlignment(.center)
         .accessibilityAddTraits(.isHeader)
         .fixedSize(horizontal: false, vertical: true)
-      let line = [address, distanceText].compactMap { $0 }.joined(separator: " · ")
-      if !line.isEmpty || place.appleId != nil {
-        Text(line.isEmpty ? " " : line).font(.subheadline).foregroundStyle(palette.muted).lineLimit(1)
-          .accessibilityHidden(line.isEmpty)
+      let distance = distanceText
+      if address != nil || distance != nil {
+        HStack(spacing: 0) {
+          if let address { Text(address).lineLimit(1).truncationMode(.tail) }
+          if address != nil, distance != nil { Text(" · ").fixedSize() }
+          if let distance { Text(distance).lineLimit(1).fixedSize() }
+        }
+        .font(.subheadline).foregroundStyle(palette.muted)
+        .accessibilityElement(children: .combine)
+      } else if place.appleId != nil {
+        Text(" ").font(.subheadline).accessibilityHidden(true)
       }
       if let text = hoursText(hours) {
         Text(text).font(.subheadline).foregroundStyle(palette.muted).multilineTextAlignment(.center)
