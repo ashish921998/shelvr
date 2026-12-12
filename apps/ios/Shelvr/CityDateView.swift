@@ -293,7 +293,11 @@ private struct StopPhoto: View {
     let source = PlacePhotos.Source.spot(point)
     Group {
       if let image = image ?? PlacePhotos.shared.cached(source) { Image(uiImage: image).resizable().scaledToFill() }
-      else { Color.secondary.opacity(0.15).overlay { Image(systemName: "mappin").foregroundStyle(.secondary) } }
+      else {
+        Color.secondary.opacity(0.15).overlay {
+          PlacePinGlyph(width: 18).foregroundStyle(.secondary)
+        }
+      }
     }
     .task(id: source.id) {
       image = nil

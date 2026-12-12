@@ -251,6 +251,8 @@
     <string name="share_continueSaved" formatted="false">Continuer avec les éléments enregistrés</string>
     <string name="share_finishFailed" formatted="false">Enregistré, mais traitement inachevé</string>
     <string name="share_success" formatted="false">Enregistré dans Shelvr</string>
+    <string name="share_queued" formatted="false">Ajouté. Ouvrez Shelvr pour terminer l’enregistrement.</string>
+    <string name="share_queuedSignIn" formatted="false">Ajouté. Ouvrez Shelvr et connectez-vous pour terminer l’enregistrement.</string>
     <string name="account_signingIn" formatted="false">Connexion</string>
     <string name="account_signInTitle" formatted="false">Connectez-vous pour garder vos enregistrements en sécurité sur tous vos appareils</string>
     <string name="account_signInNotFinished" formatted="false">La connexion n\'a pas abouti. Réessayez.</string>
@@ -899,6 +901,18 @@
     <string name="onboardingQ_goalFood" formatted="false">Où manger</string>
     <string name="onboardingQ_goalFoodBody" formatted="false">Proche de chez moi, cette semaine</string>
     <string name="onboardingQ_goalEverything" formatted="false">Un peu de tout</string>
+    <string name="firstOffer_dateTitle" formatted="false">Votre prochaine sortie à %{city}</string>
+    <string name="firstOffer_dateTitleNoCity" formatted="false">Votre prochaine sortie à deux</string>
+    <string name="firstOffer_dateBody" formatted="false">Choisissez un lieu enregistré. Shelvr en trouve un autre à proximité pour votre sortie à deux.</string>
+    <string name="firstOffer_datePlans" formatted="false">Une sortie à %{city}</string>
+    <string name="firstOffer_datePlansNoCity" formatted="false">Préparez votre sortie à deux</string>
+    <string name="firstOffer_dateBenefit" formatted="false">Associez deux lieux proches</string>
+    <string name="firstOffer_travelTitle" formatted="false">%{city}, jour par jour</string>
+    <string name="firstOffer_travelTitleNoCity" formatted="false">Votre voyage, jour par jour</string>
+    <string name="firstOffer_travelBody" formatted="false">Enregistrez des lieux depuis vos reels. Shelvr regroupe les étapes proches par jour pour limiter vos trajets.</string>
+    <string name="firstOffer_travelPlans" formatted="false">Votre voyage à %{city}</string>
+    <string name="firstOffer_travelPlansNoCity" formatted="false">Préparez votre prochain voyage</string>
+    <string name="firstOffer_travelBenefit" formatted="false">Regroupez les étapes proches par jour</string>
     <string name="firstPlan_style" formatted="false">Quel rendez-vous vous ferait plaisir ?</string>
     <string name="firstPlan_spend" formatted="false">Combien d’étapes souhaitez-vous ?</string>
     <string name="firstPlan_simple" formatted="false">Faire simple · deux étapes</string>

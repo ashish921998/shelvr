@@ -7,7 +7,7 @@ struct LibraryCityPhoto: View {
   var sceneryOnly = false
   @State private var failures = Set<URL>()
 
-  private var candidates: [URL] {
+  static func candidates(for city: LibraryCity, sceneryOnly: Bool = false) -> [URL] {
     let resource = "library-city-" + LibraryCity.coverName(city.city)
     let curated = Bundle.main.url(forResource: resource, withExtension: "jpg")
       ?? Bundle.main.url(forResource: resource, withExtension: "jpg", subdirectory: "CityPictures")
@@ -15,7 +15,7 @@ struct LibraryCityPhoto: View {
   }
 
   var body: some View {
-    if let source = candidates.first(where: { !failures.contains($0) }) {
+    if let source = Self.candidates(for: city, sceneryOnly: sceneryOnly).first(where: { !failures.contains($0) }) {
       if let height {
         Color.clear.frame(height: height).overlay { photo(source) }
       } else { photo(source) }

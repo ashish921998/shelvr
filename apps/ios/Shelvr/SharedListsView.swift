@@ -173,7 +173,7 @@ struct SharedListView: View {
                   }
                 } label: {
                   Image(systemName: place.went ? "checkmark.seal.fill" : "seal")
-                    .frame(width: 44, height: 44)
+                    .frame(width: ShelvrStyle.hitTarget, height: ShelvrStyle.hitTarget)
                 }.buttonStyle(.borderless).disabled(writing.contains(place.id))
                   .accessibilityLabel(copy("passport.stampPlaceLabel", ["name": place.name]))
                   .accessibilityAddTraits(place.went ? .isSelected : [])

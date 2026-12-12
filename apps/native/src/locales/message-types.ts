@@ -245,6 +245,8 @@ type MessageParams = {
   "share.continueSaved": undefined;
   "share.finishFailed": undefined;
   "share.success": undefined;
+  "share.queued": undefined;
+  "share.queuedSignIn": undefined;
   "account.signingIn": undefined;
   "account.signInTitle": undefined;
   "account.signInNotFinished": undefined;
@@ -797,6 +799,18 @@ type MessageParams = {
   "onboardingQ.goalFood": undefined;
   "onboardingQ.goalFoodBody": undefined;
   "onboardingQ.goalEverything": undefined;
+  "firstOffer.dateTitle": { city: string };
+  "firstOffer.dateTitleNoCity": undefined;
+  "firstOffer.dateBody": undefined;
+  "firstOffer.datePlans": { city: string };
+  "firstOffer.datePlansNoCity": undefined;
+  "firstOffer.dateBenefit": undefined;
+  "firstOffer.travelTitle": { city: string };
+  "firstOffer.travelTitleNoCity": undefined;
+  "firstOffer.travelBody": undefined;
+  "firstOffer.travelPlans": { city: string };
+  "firstOffer.travelPlansNoCity": undefined;
+  "firstOffer.travelBenefit": undefined;
   "firstPlan.style": undefined;
   "firstPlan.spend": undefined;
   "firstPlan.simple": undefined;

@@ -14,6 +14,7 @@ struct SavedPlacesMap: View {
   @Environment(\.colorScheme) private var scheme
   @Environment(\.dynamicTypeSize) private var typeSize
   @Environment(\.palette) private var palette
+  @Environment(\.openURL) private var openURL
   @ScaledMetric(relativeTo: .body) private var searchControlHeight: CGFloat = 44
   @State private var saved: [MapPlace]?
   @State private var discoverResponse: AreaResponse?
@@ -77,6 +78,7 @@ struct SavedPlacesMap: View {
       .background(palette.background)
       .ignoresSafeArea(.container)
       .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { mapHeight = $0 }
+      .sensoryFeedback(.selection, trigger: filters.kinds)
       .overlay(alignment: .top) {
         Group {
           if searching {
@@ -117,7 +119,12 @@ struct SavedPlacesMap: View {
         pinSheet = nil
       }
       .alert(copy("common.unavailable"), isPresented: $location.unavailable) {
-        Button(copy("common.close")) {}
+        if locationDenied, let settings = URL(string: UIApplication.openSettingsURLString) {
+          Button(copy("permissions.openSettings")) { openURL(settings) }
+        }
+        Button(copy("common.close"), role: .cancel) {}
+      } message: {
+        if locationDenied { Text(copy("permissions.locationUsage")) }
       }
       .sheet(item: $pinSheet) { destination in
         switch destination {
@@ -175,6 +182,10 @@ struct SavedPlacesMap: View {
         }
       }
       .task(id: search) { await searchCatalog(search) }
+  }
+
+  private var locationDenied: Bool {
+    location.unavailable && CLLocationManager().authorizationStatus == .denied
   }
 
   private var unsavedStarter: SampleReel? {
@@ -283,6 +294,10 @@ struct SavedPlacesMap: View {
           VStack(alignment: .leading) {
             Text(copy("map.emptyTitle")).font(.headline.bold())
             Text(copy("map.emptyBody")).font(.subheadline)
+            Button(copy("addSheet.howToShare")) { open("/how-to-share") }
+              .font(.subheadline.weight(.semibold))
+              .foregroundStyle(palette.primaryText)
+              .frame(minHeight: 44)
           }
           .foregroundStyle(palette.foreground).padding()
           .frame(maxWidth: .infinity, alignment: .leading)
@@ -295,6 +310,9 @@ struct SavedPlacesMap: View {
         MapPlacesPanel(places: scene.cityPlaces, selected: selected, visited: scene.visited,
           listHeight: max(160, mapHeight * 0.42), palette: palette, expanded: $panelExpanded, open: openPlace)
           .transition(.move(edge: .bottom))
+      } else if !searching {
+        MapPlacesPanel(places: [], selected: nil, visited: [], listHeight: 0, palette: palette,
+          expanded: .constant(false), open: { _ in }).hidden()
       } else {
         Color.clear.frame(height: 8)
       }
@@ -488,7 +506,7 @@ struct SavedPlacesMap: View {
     Button(action: action) {
       Image(systemName: symbol).font(.system(size: 17, weight: .medium))
         .foregroundStyle(palette.foreground)
-        .frame(width: 44, height: 44).mapChrome(shape, palette: palette)
+        .frame(width: ShelvrStyle.hitTarget, height: ShelvrStyle.hitTarget).mapChrome(shape, palette: palette)
         .contentShape(Rectangle())
     }.accessibilityLabel(label)
   }
@@ -582,7 +600,7 @@ struct SavedPlacesMap: View {
           .fixedSize(horizontal: true, vertical: false)
       }
       if let count {
-        Text(count.formatted()).font(.caption.bold()).foregroundStyle(palette.muted)
+        Text(count.formatted()).font(.caption.bold()).monospacedDigit().foregroundStyle(palette.muted)
       }
     }
     .foregroundStyle(palette.foreground)

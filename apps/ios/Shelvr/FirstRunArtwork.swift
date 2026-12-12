@@ -129,6 +129,7 @@ struct OnboardingOpener: View {
         let bezel: CGFloat = 5
         let screenWidth = min(bounds.size.width * 0.62, bounds.size.height * 640 / 1391) - bezel * 2
         let stride = screenWidth + bezel * 2 + 22
+        let sway: Double = reduced ? 0 : 1
         ScrollViewReader { reader in
           ScrollView(.horizontal) {
             HStack(spacing: 0) {
@@ -147,7 +148,7 @@ struct OnboardingOpener: View {
                   }
                   .frame(width: stride, height: bounds.size.height)
                   .scrollTransition(.interactive, axis: .horizontal) { card, phase in
-                    card.scaleEffect(1 - abs(phase.value) * 0.08).opacity(1 - abs(phase.value) * 0.78)
+                    card.scaleEffect(1 - sway * abs(phase.value) * 0.08).opacity(1 - abs(phase.value) * 0.78)
                   }
                   .id(slot)
               }
@@ -208,14 +209,6 @@ struct PageDots: View {
           .frame(width: i == page ? 14 : 5, height: 5)
       }
     }.animation(.snappy(duration: 0.2), value: page).accessibilityHidden(true)
-  }
-}
-
-struct FirstRunPillStyle: ButtonStyle {
-  @Environment(\.isEnabled) private var enabled
-
-  func makeBody(configuration: Configuration) -> some View {
-    configuration.label.opacity(enabled ? (configuration.isPressed ? 0.78 : 1) : 0.4)
   }
 }
 

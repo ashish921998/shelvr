@@ -11,20 +11,37 @@ struct CalendarView: View {
   @Environment(\.dynamicTypeSize) private var type
   @State private var today = PlanDay.today()
   @State private var day = PlanDay.today()
-  @State private var trips: [CalendarTrip] = []
-  @State private var plans: [SavedDatePlan] = []
+  @State private var trips: WeekAnswer<[CalendarTrip]>?
+  @State private var plans: WeekAnswer<[SavedDatePlan]>?
   @State private var cities: [LibraryCity] = []
   @State private var saved: [MapPlace]?
   @State private var visits: [MapVisit]?
-  @State private var tripsFailed = false
-  @State private var plansFailed = false
   @State private var placesFailed = false
   @State private var visitsFailed = false
   @State private var attempt = 0
+  @State private var suggestionsAttempt = 0
   @State private var removing: String?
   @State private var removeFailed = false
 
   private var week: [PlanDay] { day.week }
+
+  private struct WeekRequest: Hashable { let week: String?; let attempt: Int }
+  private struct WeekAnswer<Rows> { let request: WeekRequest; let rows: Rows? }
+
+  private var request: WeekRequest { WeekRequest(week: week.first?.key, attempt: attempt) }
+
+  private var agendaFailed: Bool {
+    (trips?.request == request && trips?.rows == nil) || (plans?.request == request && plans?.rows == nil)
+  }
+
+  private var loadedTrips: [CalendarTrip]? { trips?.request == request ? trips?.rows : nil }
+
+  private var loadedPlans: [SavedDatePlan]? { plans?.request == request ? plans?.rows : nil }
+
+  private var loaded: (trips: [CalendarTrip], plans: [SavedDatePlan])? {
+    guard let tripRows = loadedTrips, let planRows = loadedPlans else { return nil }
+    return (tripRows, planRows)
+  }
 
   var body: some View {
     ScrollView {
@@ -41,32 +58,38 @@ struct CalendarView: View {
     .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in
       today = PlanDay.today()
     }
-    .task(id: [week.first?.key, String(attempt)]) {
-      guard let range = PlanCalendar.tripRange(for: week) else { return }
-      tripsFailed = false
+    .task(id: request) {
+      let asked = request
+      guard let range = PlanCalendar.tripRange(for: week) else { trips = WeekAnswer(request: asked, rows: []); return }
       do {
-        for try await next in backend.calendarTrips(from: range.from, to: range.to) { trips = next }
-      } catch { if !Task.isCancelled { tripsFailed = true } }
+        for try await next in backend.calendarTrips(from: range.from, to: range.to) {
+          try Task.checkCancellation()
+          trips = WeekAnswer(request: asked, rows: next)
+        }
+      } catch { if !Task.isCancelled { trips = WeekAnswer(request: asked, rows: nil) } }
     }
-    .task(id: [week.first?.key, String(attempt)]) {
-      guard let first = week.first, let last = week.last else { return }
-      plansFailed = false
+    .task(id: request) {
+      let asked = request
+      guard let first = week.first, let last = week.last else { plans = WeekAnswer(request: asked, rows: []); return }
       do {
-        for try await next in backend.savedDatePlans(from: first, to: last) { plans = next }
-      } catch { if !Task.isCancelled { plans = []; plansFailed = true } }
+        for try await next in backend.savedDatePlans(from: first, to: last) {
+          try Task.checkCancellation()
+          plans = WeekAnswer(request: asked, rows: next)
+        }
+      } catch { if !Task.isCancelled { plans = WeekAnswer(request: asked, rows: nil) } }
     }
     .task {
       do {
         for try await next in backend.libraryCities() { cities = next }
       } catch {}
     }
-    .task(id: attempt) {
+    .task(id: suggestionsAttempt) {
       placesFailed = false
       do {
         for try await next in backend.savedMapPlaces() { saved = next }
       } catch { if !Task.isCancelled { placesFailed = true } }
     }
-    .task(id: attempt) {
+    .task(id: suggestionsAttempt) {
       visitsFailed = false
       do {
         for try await next in backend.query("placeVisits:listVisits", as: [MapVisit].self) { visits = next }
@@ -79,7 +102,7 @@ struct CalendarView: View {
     day.formatted(style.locale(locale))
   }
 
-  private var agenda: PlanAgenda { PlanCalendar.agenda(for: day, trips: trips, plans: plans) }
+  private var agenda: PlanAgenda { PlanCalendar.agenda(for: day, trips: loadedTrips ?? [], plans: loadedPlans ?? []) }
 
   private var dayCity: String? {
     agenda.city ?? city.flatMap { $0.isEmpty ? nil : $0 }
@@ -118,14 +141,14 @@ struct CalendarView: View {
     .contentShape(Rectangle())
     .gesture(DragGesture(minimumDistance: 24).onEnded { drag in
       guard abs(drag.translation.width) > abs(drag.translation.height) else { return }
-      withAnimation(.snappy) { move(drag.translation.width < 0 ? 7 : -7) }
+      move(drag.translation.width < 0 ? 7 : -7)
     })
     .sensoryFeedback(.selection, trigger: day)
   }
 
   private func dayCell(_ key: PlanDay) -> some View {
     let selected = key == day
-    let planned = PlanCalendar.agenda(for: key, trips: trips, plans: plans).city
+    let planned = PlanCalendar.agenda(for: key, trips: loadedTrips ?? [], plans: loadedPlans ?? []).city
     let shape = RoundedRectangle(cornerRadius: 13, style: .continuous)
     return VStack(spacing: 6) {
       Text(format(key, .dateTime.weekday(.narrow))).font(.caption.weight(.semibold)).foregroundStyle(palette.muted)
@@ -159,10 +182,10 @@ struct CalendarView: View {
     let shape = RoundedRectangle(cornerRadius: 26, style: .continuous)
     return VStack(alignment: .leading, spacing: 0) {
       HStack {
-        Button { withAnimation(.snappy) { move(-1) } } label: { heroChevron("chevron.left") }
+        Button { move(-1) } label: { heroChevron("chevron.left") }
           .accessibilityHidden(true)
         Spacer()
-        Button { withAnimation(.snappy) { move(1) } } label: { heroChevron("chevron.right") }
+        Button { move(1) } label: { heroChevron("chevron.right") }
           .accessibilityHidden(true)
       }
       Spacer(minLength: 20)
@@ -203,8 +226,9 @@ struct CalendarView: View {
         .background(.white, in: Capsule())
         .fixedSize()
     }
+    .disabled(loaded == nil)
     .simultaneousGesture(TapGesture().onEnded {
-      if dayCity != nil { Analytics.capture("city_plan_started", ["kind": "date", "from": "direct"]) }
+      if loaded != nil, dayCity != nil { Analytics.capture("city_plan_started", ["kind": "date", "from": "direct"]) }
     })
   }
 
@@ -238,16 +262,18 @@ struct CalendarView: View {
         Button(copy("common.cancel"), role: .cancel) {}
       }
     }
-    if tripsFailed || plansFailed {
+    if agendaFailed {
       Button(copy("common.retry")) { attempt += 1 }
         .font(.subheadline.weight(.semibold))
-        .frame(maxWidth: .infinity).padding(.vertical, 28)
+        .frame(maxWidth: .infinity).padding(.vertical, agenda.isEmpty ? 28 : 12)
+    } else if loaded == nil {
+      ProgressView().frame(maxWidth: .infinity).padding(.vertical, 20)
     } else if agenda.isEmpty {
       Text(copy("calendar.emptyDay"))
         .font(.subheadline).foregroundStyle(palette.muted)
         .frame(maxWidth: .infinity).padding(.vertical, 4)
       if placesFailed || visitsFailed {
-        Button(copy("common.retry")) { attempt += 1 }
+        Button(copy("common.retry")) { suggestionsAttempt += 1 }
           .font(.subheadline.weight(.semibold))
           .frame(maxWidth: .infinity).padding(.vertical, 12)
       } else if let saved, let visits {
@@ -466,7 +492,7 @@ private struct CalendarStopPhoto: View {
         if let image = image ?? PlacePhotos.shared.cached(source) { Image(uiImage: image).resizable().scaledToFill() }
         else {
           color.opacity(0.12).overlay {
-            Image(systemName: "mappin").font(.system(size: 16, weight: .semibold)).foregroundStyle(color.opacity(0.6))
+            PlacePinGlyph().foregroundStyle(color)
           }
         }
       }

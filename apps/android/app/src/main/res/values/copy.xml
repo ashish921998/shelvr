@@ -250,6 +250,8 @@
     <string name="share_continueSaved" formatted="false">Continue with saved</string>
     <string name="share_finishFailed" formatted="false">Saved, but couldn’t finish</string>
     <string name="share_success" formatted="false">Saved to Shelvr</string>
+    <string name="share_queued" formatted="false">Added. Open Shelvr to finish saving.</string>
+    <string name="share_queuedSignIn" formatted="false">Added. Open Shelvr and sign in to finish saving.</string>
     <string name="account_signingIn" formatted="false">Signing in</string>
     <string name="account_signInTitle" formatted="false">Sign in to keep your saves safe on every device</string>
     <string name="account_signInNotFinished" formatted="false">Sign-in didn\'t finish. Try again.</string>
@@ -874,6 +876,18 @@
     <string name="onboardingQ_goalFood" formatted="false">Places to eat</string>
     <string name="onboardingQ_goalFoodBody" formatted="false">Near me, this week</string>
     <string name="onboardingQ_goalEverything" formatted="false">A bit of everything</string>
+    <string name="firstOffer_dateTitle" formatted="false">Your next date in %{city}</string>
+    <string name="firstOffer_dateTitleNoCity" formatted="false">Your next date night</string>
+    <string name="firstOffer_dateBody" formatted="false">Pick a spot you saved. Shelvr finds another one nearby to make it a date.</string>
+    <string name="firstOffer_datePlans" formatted="false">Plan a date in %{city}</string>
+    <string name="firstOffer_datePlansNoCity" formatted="false">Plan your next date</string>
+    <string name="firstOffer_dateBenefit" formatted="false">Pair nearby spots for a date</string>
+    <string name="firstOffer_travelTitle" formatted="false">%{city}, day by day</string>
+    <string name="firstOffer_travelTitleNoCity" formatted="false">Your trip, day by day</string>
+    <string name="firstOffer_travelBody" formatted="false">Save places from reels. Shelvr groups nearby stops into days so you spend less time getting around.</string>
+    <string name="firstOffer_travelPlans" formatted="false">Plan your %{city} trip</string>
+    <string name="firstOffer_travelPlansNoCity" formatted="false">Plan your next trip</string>
+    <string name="firstOffer_travelBenefit" formatted="false">Group nearby stops into days</string>
     <string name="firstPlan_style" formatted="false">What sounds like a great date?</string>
     <string name="firstPlan_spend" formatted="false">How many stops would you like?</string>
     <string name="firstPlan_simple" formatted="false">Keep it simple · two stops</string>

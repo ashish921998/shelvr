@@ -36,7 +36,10 @@ struct SavePhotoPreview: View {
         RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color.secondary.opacity(0.10))
           .aspectRatio(1, contentMode: .fit).overlay { ProgressView() }
       default:
-        EmptyView()
+        RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color.secondary.opacity(0.10))
+          .aspectRatio(1, contentMode: .fit)
+          .overlay { Image(systemName: "photo").font(.title).foregroundStyle(.secondary) }
+          .accessibilityHidden(true)
       }
     }
   }
@@ -48,7 +51,7 @@ struct SavePhotoPreview: View {
         .accessibilityLabel(title)
       Button { present(false) } label: {
         Image(systemName: "xmark").font(.headline)
-          .frame(width: 44, height: 44).background(.ultraThinMaterial, in: Circle())
+          .frame(width: ShelvrStyle.hitTarget, height: ShelvrStyle.hitTarget).background(.ultraThinMaterial, in: Circle())
       }.accessibilityLabel(copy("common.close")).padding()
     }.preferredColorScheme(.dark)
   }

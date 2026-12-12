@@ -141,7 +141,7 @@ struct LibraryItemView: View {
     return Link(destination: url) {
       TileRow(title: copy("item.savedFrom", ["source": save.siteName ?? host]), subtitle: host, palette: palette) {
         Image(systemName: "link").font(.title3).foregroundStyle(palette.primaryText)
-          .frame(width: 52, height: 52).background(palette.background, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+          .frame(width: ShelvrStyle.tileSide, height: ShelvrStyle.tileSide).background(palette.background, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
       }
       .padding(10).frame(minHeight: 44)
       .pill(palette, radius: 30)
@@ -316,8 +316,8 @@ private struct PlaceRow: View {
 
   private var info: some View {
     TileRow(title: pin.name, subtitle: pin.city, subtitleLines: nil, palette: palette) {
-      TeardropPin().fill(palette.primaryText, style: FillStyle(eoFill: true)).frame(width: 15, height: 20)
-        .frame(width: 52, height: 52)
+      PlacePinGlyph().foregroundStyle(palette.primaryText)
+        .frame(width: ShelvrStyle.tileSide, height: ShelvrStyle.tileSide)
         .background(palette.background)
     } trailing: {
       EmptyView()

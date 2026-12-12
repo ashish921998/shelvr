@@ -9,7 +9,10 @@ import Observation
 
   public init() {}
 
-  public func requestLibrary() {
+  private var openSearch = false
+
+  public func requestLibrary(search: Bool = false) {
+    openSearch = search
     personal = nil
     pending = UUID()
   }
@@ -39,7 +42,7 @@ import Observation
       guard personal.owner == owner, personal.session == session else { return nil }
       return personal.link
     }
-    return AppLink("/home")
+    return openSearch ? .librarySearch : AppLink("/home")
   }
 }
 

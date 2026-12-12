@@ -12,9 +12,10 @@ struct HomeBarPressStyle: ButtonStyle {
 
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
-      .scaleEffect(configuration.isPressed && !reduceMotion ? 0.86 : 1)
+      .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
       .opacity(configuration.isPressed ? 0.7 : 1)
-      .animation(.spring(duration: 0.3, bounce: 0.45), value: configuration.isPressed)
+      .animation(configuration.isPressed ? .easeOut(duration: 0.12) : .spring(duration: 0.3, bounce: 0),
+        value: configuration.isPressed)
   }
 }
 
@@ -26,13 +27,13 @@ struct HomeActionCard: View {
   let action: () -> Void
 
   var body: some View {
-    let shape = RoundedRectangle(cornerRadius: 18)
+    let shape = RoundedRectangle(cornerRadius: ShelvrStyle.Radius.action)
     Button(action: action) {
       HStack(spacing: 14) {
         Image(systemName: symbol)
           .font(.system(size: 24, weight: .medium))
           .foregroundStyle(palette.primaryText)
-          .frame(width: 52, height: 52)
+          .frame(width: ShelvrStyle.tileSide, height: ShelvrStyle.tileSide)
           .background(palette.primaryText.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
           .accessibilityHidden(true)
         VStack(alignment: .leading, spacing: 3) {

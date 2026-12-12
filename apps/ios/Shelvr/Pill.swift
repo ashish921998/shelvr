@@ -1,7 +1,7 @@
 import SwiftUI
 
 extension View {
-  func pill(_ palette: HomeChromePalette, radius: CGFloat = 20) -> some View {
+  func pill(_ palette: HomeChromePalette, radius: CGFloat = ShelvrStyle.Radius.card) -> some View {
     background(palette.frame, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
       .overlay { RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(palette.stroke) }
   }
@@ -51,7 +51,7 @@ struct MetaLine: View {
         let part = parts[index]
         if index > 0 { Circle().frame(width: 2.5, height: 2.5) }
         switch part.icon {
-        case .pin: TeardropPin().fill(style: FillStyle(eoFill: true)).frame(width: pinWidth, height: pinWidth * 4 / 3)
+        case .pin: PlacePinGlyph(width: pinWidth)
         case let .system(symbol): Image(systemName: symbol).imageScale(.small)
         case nil: EmptyView()
         }
@@ -70,10 +70,12 @@ struct PlanStopBadge: View {
   let number: Int
   let color: Color
   let onColor: Color
+  @ScaledMetric(relativeTo: .caption2) private var side: CGFloat = 20
 
   var body: some View {
     Text("\(number)").font(.caption2.bold()).monospacedDigit().foregroundStyle(onColor)
-      .frame(width: 20, height: 20).background(Circle().fill(color))
+      .frame(width: min(side, 32), height: min(side, 32)).minimumScaleFactor(0.6)
+      .background(Circle().fill(color))
       .overlay(Circle().stroke(.white, lineWidth: 1.5))
   }
 }
@@ -88,10 +90,9 @@ struct TileRow<Tile: View, Trailing: View>: View {
   @ViewBuilder let trailing: Trailing
 
   var body: some View {
-    HStack(spacing: 12) {
+    HStack(spacing: ShelvrStyle.Space.row) {
       tile
-        .frame(width: 52, height: 52)
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .placeTile()
         .accessibilityHidden(true)
       VStack(alignment: .leading, spacing: 2) {
         Text(title).font(.subheadline.bold()).lineLimit(titleLines)

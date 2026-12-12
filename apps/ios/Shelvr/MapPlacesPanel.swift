@@ -25,6 +25,8 @@ struct MapPlacesPanel: View {
         .frame(height: listHeight)
       } else if let place = selected ?? places.first {
         row(place).padding(.bottom, 6)
+      } else {
+        placeholderRow.padding(.bottom, 6)
       }
     }
     .frame(maxWidth: .infinity)
@@ -51,6 +53,19 @@ struct MapPlacesPanel: View {
       withAnimation(.snappy) { expanded = drag.translation.height < 0 }
     })
     .accessibilityLabel(copy(expanded ? "common.hide" : "cityMap.showList"))
+  }
+
+  private var placeholderRow: some View {
+    HStack(spacing: 12) {
+      Color.clear.frame(width: 48, height: 48)
+      VStack(alignment: .leading, spacing: 2) {
+        Text(verbatim: " ").font(.subheadline.bold())
+        Text(verbatim: " ").font(.caption.weight(.semibold))
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+    }
+    .padding(.horizontal, 20).padding(.vertical, 6)
+    .accessibilityHidden(true)
   }
 
   private func row(_ place: MapPlace) -> some View {
@@ -110,13 +125,16 @@ struct MapPlaceThumbnail: View {
     }
   }
 
-  private var icon: some View {
-    let kind = MapPinPalette.primaryKind(for: place)
-    return Image(systemName: kind?.mapSymbol ?? "mappin")
-      .font(.system(size: 18, weight: .semibold))
-      .foregroundStyle(Color(uiColor: MapPinPalette.color(for: kind)))
-      .frame(maxWidth: .infinity, maxHeight: .infinity)
-      .background(palette.surface)
+  @ViewBuilder private var icon: some View {
+    if let kind = MapPinPalette.primaryKind(for: place) {
+      Image(systemName: kind.mapSymbol)
+        .font(.system(size: 18, weight: .semibold))
+        .foregroundStyle(Color(uiColor: MapPinPalette.color(for: kind)))
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(palette.surface)
+    } else {
+      HomeMapBadge(palette: palette, side: 48)
+    }
   }
 }
 

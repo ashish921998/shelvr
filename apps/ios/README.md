@@ -32,3 +32,17 @@ Config/release.sh 200
 ```
 
 The script reads the same production SDK settings from the EAS production environment, so it needs `eas login` and `pnpm install` in the checkout. It archives every target with that build number and uploads the archive. It uses the Apple account signed in to Xcode, or an App Store Connect API key when `APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID` and `APP_STORE_CONNECT_KEY_PATH` are set. Pass `export` as a second argument to write a signed `.ipa` to `build/release-<number>` without uploading it. After a fallback build, set Xcode Cloud's next build number above it (App Store Connect → Xcode Cloud → Settings → Build Number), or the next Xcode Cloud upload collides. The full migration plan and release gates are in [the Swift migration plan](../../docs/plans/swift-migration.md).
+
+## Design system
+
+Read [PRODUCT.md](PRODUCT.md) and [DESIGN.md](DESIGN.md) first. [DesignSystem](Shelvr/DesignSystem) contains shared measurements, controls, place artwork and the native catalog. The Expo guide remains in [docs/architecture/design-system.md](../../docs/architecture/design-system.md).
+
+Open `DesignCatalog.swift` in Xcode for its preview. To exercise real interactions, add `-ShelvrDesign` under **Run → Arguments Passed On Launch** in the Debug scheme. Remove it for normal onboarding. An installed Debug app can also be launched on an already-running development simulator with:
+
+```sh
+xcrun simctl launch --terminate-running-process "$E2E_DEVICE" app.shelvr.save.preview -ShelvrDesign
+```
+
+Style shows live palette values, type, spacing and stamp artwork. Controls sets the goal and walking preference. Places sets the city. Plans uses those selections to render the real preview. The appearance and text menus affect only this catalog. The catalog does not start a backend session or submit a save.
+
+To change the system, update the shared SwiftUI definition first, then its gallery example, the relevant checks and the Impeccable files. Compare a real screen with the catalog in light, dark and accessibility sizes. Keep legacy screen-specific styling until that screen has been checked. RevenueCat’s remote template and Android are separate consumers.

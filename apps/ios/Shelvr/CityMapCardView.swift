@@ -50,7 +50,7 @@ struct CityMapCardView: View {
       Text(copy("cityCard.footer")).font(.headline)
     }
     .padding(24).frame(width: 320, height: 320 * 16 / 9)
-    .foregroundStyle(palette.onTicket).background(palette.ticket, in: .rect(cornerRadius: 20, style: .continuous))
+    .foregroundStyle(palette.onTicket).background(palette.ticket, in: .rect(cornerRadius: ShelvrStyle.Radius.card, style: .continuous))
     .padding(.vertical)
   }
 }

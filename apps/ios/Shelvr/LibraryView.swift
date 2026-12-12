@@ -50,8 +50,15 @@ struct LibraryView: View {
       if screen == .review && visible.isEmpty && pages.last?.isDone == true {
         ContentUnavailableView(copy("digest.emptyTitle"), systemImage: "checkmark.circle")
       } else if rows.isEmpty && screen != .review {
-        ContentUnavailableView(copy("homePlaces.emptyTitle"), systemImage: "bookmark",
-          description: Text(copy("homePlaces.emptyBody")))
+        ContentUnavailableView {
+          Label(copy("homePlaces.emptyTitle"), systemImage: "bookmark")
+        } description: {
+          Text(copy("homePlaces.emptyBody"))
+        } actions: {
+          if let link = AppLink("/how-to-share") {
+            NavigationLink(copy("addSheet.howToShare"), value: link).inkButton(palette)
+          }
+        }
       }
       ForEach(LibrarySave.days(visible), id: \.0) { day, saves in
         Section(dayTitle(day)) {
