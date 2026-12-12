@@ -5,8 +5,8 @@ struct DesignTokenGuardTests {
   static var rules: [String: Regex<Substring>] {
     [
       "rawColor": /Color\(red:/,
-      "systemColor": /\.foregroundStyle\(\.(?:red|orange|black|white|gray)\)/,
-      "secondary": /\.foregroundStyle\(\.secondary\)/,
+      "systemColor": /\.foregroundStyle\(\.(?:red|orange|black|white|gray)(?![A-Za-z])/,
+      "secondary": /\.foregroundStyle\(\.secondary(?![A-Za-z])/,
       "fixedRadius": /cornerRadius: *[0-9]/,
       "fixedFontSize": /\.system\(size:/,
     ]
@@ -23,6 +23,8 @@ struct DesignTokenGuardTests {
   @Test(arguments: [
     ("rawColor", "Color(red: 1, green: 0.95, blue: 0.82)"),
     ("systemColor", "Text(error).foregroundStyle(.red)"),
+    ("systemColor", "Text(time).foregroundStyle(.white.opacity(0.7))"),
+    ("secondary", "Text(hint).foregroundStyle(.secondary.opacity(0.5))"),
     ("secondary", "Text(hint).foregroundStyle(.secondary)"),
     ("fixedRadius", "RoundedRectangle(cornerRadius: 18)"),
     ("fixedRadius", ".rect(cornerRadius:14)"),
