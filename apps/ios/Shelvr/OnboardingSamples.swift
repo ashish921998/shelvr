@@ -227,11 +227,11 @@ struct OnboardingReelCard: View {
           HStack(spacing: 16) {
             Text(copy("aha.coachTapThis")).font(.subheadline.bold()).foregroundStyle(Color.black)
               .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-              .padding(.horizontal, 12).padding(.vertical, 7).background(Color("AccentColor"), in: Capsule())
+              .padding(.horizontal, 12).padding(.vertical, 7).background(ShelvrStyle.accent, in: Capsule())
               .offset(x: nudge ? 0 : 6)
             Image(systemName: "square.and.arrow.up.fill").frame(width: 48, height: 48)
               .background(.black.opacity(0.35), in: Circle())
-              .overlay { Circle().strokeBorder(Color("AccentColor"), lineWidth: 3) }
+              .overlay { Circle().strokeBorder(ShelvrStyle.accent, lineWidth: 3) }
           }
           .contentShape(Rectangle())
         }
@@ -242,10 +242,10 @@ struct OnboardingReelCard: View {
     }
     .frame(maxWidth: 340)
     .containerRelativeFrame(.vertical) { height, _ in min(max(height - 150, 320), 604) }
-    .clipShape(.rect(cornerRadius: 24))
-    .overlay { SaveSourceIcons() }
+    .clipShape(.rect(cornerRadius: ShelvrStyle.Radius.story))
+    .overlay { SaveSourceIcons().allowsHitTesting(false) }
     .overlay(alignment: .bottom) {
-      Label { Text(result) } icon: { Image(systemName: "mappin.and.ellipse").foregroundStyle(palette.primaryText) }
+      Label { Text(result) } icon: { PlacePinGlyph(width: 12).foregroundStyle(palette.primaryText) }
         .font(.subheadline.bold()).foregroundStyle(palette.foreground).lineLimit(1).minimumScaleFactor(0.75)
         .padding(.horizontal, 14).padding(.vertical, 9)
         .background(palette.surface, in: Capsule())

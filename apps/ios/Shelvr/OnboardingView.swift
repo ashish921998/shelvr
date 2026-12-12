@@ -243,9 +243,9 @@ struct OnboardingForm: View {
     case .savedCount, .been, .carousel: EmptyView()
     case .style:
       title("firstPlan.style")
-      options([(.coffee, "☕️", "trip.slotCoffee"), (.dinner, "🍽️", "datePlan.slotDinner"),
-        (.drinks, "🍸", "trip.slotDrinks"), (.walk, "🌳", "trip.slotWalk"),
-        (.dessert, "🍰", "trip.slotDessert")], selected: $progress.style)
+      photoOptions([(.coffee, "trip.slotCoffee"), (.dinner, "datePlan.slotDinner"),
+        (.drinks, "trip.slotDrinks"), (.walk, "trip.slotWalk"),
+        (.dessert, "trip.slotDessert")], selected: $progress.style)
     case .spend:
       title("firstPlan.spend")
       options([(.simple, "🌱", "firstPlan.simple"), (.extra, "✨", "firstPlan.extra")], selected: $progress.spend)
@@ -255,8 +255,8 @@ struct OnboardingForm: View {
         (.friends, "🤝", "firstPlan.friends"), (.family, "🏡", "firstPlan.family")], selected: $progress.party)
     case .focus:
       title("firstPlan.focus")
-      options([(.sights, "🏛️", "tripPlanner.interestSights"), (.food, "🥘", "tripPlanner.interestFood"),
-        (.outdoors, "🌳", "tripPlanner.interestOutdoors")], selected: $progress.focus)
+      photoOptions([(.sights, "tripPlanner.interestSights"), (.food, "tripPlanner.interestFood"),
+        (.outdoors, "tripPlanner.interestOutdoors")], selected: $progress.focus)
     case .duration:
       title("trip.howManyDays")
       ForEach(1...3, id: \.self) { count in
@@ -310,9 +310,13 @@ struct OnboardingForm: View {
       Text(copy("onboardingChart.body")).font(.body).foregroundStyle(palette.muted).padding(.top, 12)
     case .cityEcho:
       if let reel {
+        PlanPostcard(plan: answers.plan)
+          .padding(ShelvrStyle.Space.related)
+          .background(palette.surface, in: .rect(cornerRadius: ShelvrStyle.Radius.story))
+          .overlay { RoundedRectangle(cornerRadius: ShelvrStyle.Radius.story).strokeBorder(palette.border) }
+          .padding(.bottom, ShelvrStyle.Space.row)
         Text(copy(progress.city == nil ? "onboardingStatement.cityStart" : "onboardingStatement.cityPicked",
-          ["city": copy(reel.cityKey)])).font(.largeTitle.bold())
-          .frame(minHeight: 280).accessibilityAddTraits(.isHeader)
+          ["city": copy(reel.cityKey)])).firstRunTitle()
       }
     case .ahaShare:
       title("aha.shareTitle")
@@ -323,11 +327,14 @@ struct OnboardingForm: View {
         }
       }
     case .firstSave:
-      Text(copy("onboardingStatement.firstSave")).font(.largeTitle.bold())
-        .multilineTextAlignment(.center).frame(maxWidth: .infinity, minHeight: 300).accessibilityAddTraits(.isHeader)
+      Image(systemName: "bookmark.fill").font(.largeTitle).foregroundStyle(palette.primaryText)
+        .frame(width: 80, height: 80).background(ShelvrStyle.accent.opacity(0.16), in: Circle())
+        .frame(maxWidth: .infinity).padding(.top, 72).accessibilityHidden(true)
+      Text(copy("onboardingStatement.firstSave")).firstRunTitle()
+        .multilineTextAlignment(.center).frame(maxWidth: .infinity)
     case .ahaSpots:
       if let reel {
-        Text(copy("aha.cityPlaces", ["city": copy(reel.cityKey)])).font(.largeTitle.bold())
+        Text(copy("aha.cityPlaces", ["city": copy(reel.cityKey)])).firstRunTitle()
         sampleMap(reel, badge: copy("aha.addedTo", ["city": copy(reel.cityKey)]), drop: true, height: spotsMapHeight)
         Text(copy("aha.fromReel", ["handle": reel.creator])).font(.footnote)
       }
@@ -353,6 +360,16 @@ struct OnboardingForm: View {
 
   private var answers: OnboardingAnswers {
     OnboardingAnswers(plan: FirstPlan(progress), saved: !progress.skippedShare && reel != nil)
+  }
+
+  private func photoOptions<T: Hashable & RawRepresentable>(_ values: [(T, String)], selected: Binding<T?>) -> some View where T.RawValue == String {
+    ForEach(values, id: \.0) { value, key in
+      ShelvrChoice(title: copy(key), picture: "plan-" + value.rawValue, selected: value == selected.wrappedValue) {
+        selected.wrappedValue = value
+        persist()
+        advanceSoon()
+      }
+    }
   }
 
   private func options<T: Hashable>(_ values: [(T, String, String)], selected: Binding<T?>) -> some View {

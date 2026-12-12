@@ -28,3 +28,37 @@ import ShelvrInbox
     }
   }
 }
+
+@Test func offerArtworkTracksThePlanAcrossBothPathsAndSkips() throws {
+  let copy = Copy(bundle: try #require(Bundle(url: CopyTests.locales)), preferredLanguages: ["en"])
+  var progress = OnboardingProgress()
+  for goal in ["travel", "date"] {
+    progress.choose(goal: goal)
+    for city in ["bali", "miami", nil] {
+      progress.city = city
+      func check() throws {
+        let values = progress.paywallVariables(cityName: city, copy: copy)
+        let activity = try #require(values["goal_activity"])
+        let destination = try #require(values["goal_city"])
+        let pictures = FirstPlan(progress).coverImages
+        #expect(pictures.contains("plan-" + activity))
+        if city != nil {
+          #expect(pictures.contains("library-city-" + destination))
+        } else {
+          #expect(destination.isEmpty)
+        }
+      }
+      if progress.plansTrip {
+        for focus in FirstPlan.Focus.allCases + [nil] {
+          progress.focus = focus
+          try check()
+        }
+      } else {
+        for style in FirstPlan.Style.allCases + [nil] {
+          progress.style = style
+          try check()
+        }
+      }
+    }
+  }
+}

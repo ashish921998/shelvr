@@ -164,6 +164,8 @@ ShelvrChoice(title: title, detail: detail, emoji: artwork, prominent: true,
   selected: isSelected, action: choose)
 ```
 
+**Plan covers.** Reuse `PlanPostcard` for the city confirmation and its compact version in the itinerary. Lead with the chosen activity for dates and the destination for trips. Keep the decorative heart or plane separate from earned passport stamps. For the three-screen offer, match photos to `goal_activity` and `goal_city`. Hide the city photo and label if the person skipped the destination. Keep the timeline and prices clear of artwork.
+
 **The Place Rule.** Show a specific venue only when the source matches it. A photo of the city belongs on the destination cover. Use the category artwork or map badge for an unknown venue. Use SF Symbols for commands and the shared MapPlace vocabulary for food and activity artwork.
 
 Motion follows the action. Keep the tab press spring short (0.3 s), use a single completion burst (1.45 s), and respect Reduce Motion. Give every tappable cue the hit area its appearance promises.

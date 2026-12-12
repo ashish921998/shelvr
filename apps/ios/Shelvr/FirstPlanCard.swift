@@ -43,18 +43,7 @@ struct FirstPlanCard: View {
       }
       if days.indices.contains(day) {
         VStack(alignment: .leading, spacing: 0) {
-          GeometryReader { bounds in
-            HStack(spacing: 3) {
-              ForEach(Array(plan.coverImages.enumerated()), id: \.element) { index, name in
-                Color.clear
-                  .frame(width: (bounds.size.width - 3) * (index == 0 ? 0.6 : 0.4))
-                  .overlay { FirstRunPicture(name: name, ext: "jpg").scaledToFill() }
-                  .clipped()
-              }
-            }
-          }
-          .frame(height: 126)
-          .accessibilityHidden(true)
+          PlanPostcard(plan: plan, compact: true)
           ForEach(Array(days[day].enumerated()), id: \.element.name) { index, stop in
             if index > 0 { Divider().padding(.leading, ShelvrStyle.Space.inset + ShelvrStyle.tileSide + ShelvrStyle.Space.row) }
             if interactive, let url = mapsURL(stop.name) {

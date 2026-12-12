@@ -24,6 +24,7 @@ struct ShelvrChoice: View {
   let title: String
   var detail: String?
   var emoji: String?
+  var picture: String?
   var prominent = false
   let selected: Bool
   let action: () -> Void
@@ -35,7 +36,10 @@ struct ShelvrChoice: View {
       style: .continuous)
     Button(action: action) {
       HStack(spacing: prominent ? ShelvrStyle.Space.inset : ShelvrStyle.Space.row) {
-        if let emoji, !size.isAccessibilitySize {
+        if let picture, !size.isAccessibilitySize {
+          Color.clear.overlay { FirstRunPicture(name: picture, ext: "jpg").scaledToFill() }
+            .placeTile().accessibilityHidden(true)
+        } else if let emoji, !size.isAccessibilitySize {
           Text(emoji).font(prominent ? .system(size: 40) : .title2).accessibilityHidden(true)
         }
         VStack(alignment: .leading, spacing: ShelvrStyle.Space.tight) {
