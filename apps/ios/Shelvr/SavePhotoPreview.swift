@@ -48,7 +48,7 @@ struct SavePhotoPreview: View {
         .accessibilityLabel(title)
       Button { present(false) } label: {
         Image(systemName: "xmark").font(.headline)
-          .frame(width: 44, height: 44).background(.ultraThinMaterial, in: Circle())
+          .frame(width: ShelvrStyle.hitTarget, height: ShelvrStyle.hitTarget).background(.ultraThinMaterial, in: Circle())
       }.accessibilityLabel(copy("common.close")).padding()
     }.preferredColorScheme(.dark)
   }

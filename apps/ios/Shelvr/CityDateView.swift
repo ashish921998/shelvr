@@ -295,7 +295,7 @@ private struct StopPhoto: View {
       if let image = image ?? PlacePhotos.shared.cached(source) { Image(uiImage: image).resizable().scaledToFill() }
       else {
         Color.secondary.opacity(0.15).overlay {
-          TeardropPin().fill(.secondary, style: FillStyle(eoFill: true)).frame(width: 18, height: 24)
+          PlacePinGlyph(width: 18).foregroundStyle(.secondary)
         }
       }
     }

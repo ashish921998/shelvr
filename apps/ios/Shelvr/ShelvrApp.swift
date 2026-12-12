@@ -9,27 +9,47 @@ struct ShelvrApp: App {
   @State private var copy = Copy()
   @Environment(\.scenePhase) private var scenePhase
 
+  private static var showingCatalog: Bool {
+    #if DEBUG
+    ProcessInfo.processInfo.arguments.contains("-ShelvrDesign")
+    #else
+    false
+    #endif
+  }
+
   init() {
     URLCache.shared = URLCache(memoryCapacity: 32 * 1024 * 1024, diskCapacity: 256 * 1024 * 1024)
-    Analytics.start()
+    if !Self.showingCatalog { Analytics.start() }
     NavigationBarTypography.install()
   }
 
   var body: some Scene {
     WindowGroup {
-      RootView()
-        .modifier(PaletteEnvironment())
-        .modifier(SpotlightSync())
-        .environmentObject(pushDevice)
-        .modifier(PushRegistrationView(device: pushDevice))
-        .environment(backend)
-        .environment(\.copy, copy)
-        .task { await backend.start() }
-        .onChange(of: scenePhase) { _, phase in
-          if phase == .active || phase == .background { Analytics.active(phase == .active) }
-          if phase == .active { Task { await backend.start() } }
-        }
+      #if DEBUG
+      if Self.showingCatalog {
+        DesignCatalog().environment(\.copy, copy)
+      } else {
+        product
+      }
+      #else
+      product
+      #endif
     }
+  }
+
+  private var product: some View {
+    RootView()
+      .modifier(PaletteEnvironment())
+      .modifier(SpotlightSync())
+      .environmentObject(pushDevice)
+      .modifier(PushRegistrationView(device: pushDevice))
+      .environment(backend)
+      .environment(\.copy, copy)
+      .task { await backend.start() }
+      .onChange(of: scenePhase) { _, phase in
+        if phase == .active || phase == .background { Analytics.active(phase == .active) }
+        if phase == .active { Task { await backend.start() } }
+      }
   }
 }
 

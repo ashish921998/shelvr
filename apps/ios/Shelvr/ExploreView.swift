@@ -150,7 +150,7 @@ struct ExploreView: View {
         }
         Spacer()
         Button { unplacedID = nil } label: {
-          Image(systemName: "xmark").frame(width: 44, height: 44)
+          Image(systemName: "xmark").frame(width: ShelvrStyle.hitTarget, height: ShelvrStyle.hitTarget)
         }.accessibilityLabel(copy("common.dismiss"))
       }
       .padding(.leading, 12)
@@ -167,7 +167,7 @@ struct ExploreView: View {
         if let link = AppLink(path) {
           NavigationLink(value: link) {
             Image(systemName: "arrow.right").font(.footnote.weight(.bold))
-              .frame(width: 44, height: 44).background(palette.frame, in: Circle())
+              .frame(width: ShelvrStyle.hitTarget, height: ShelvrStyle.hitTarget).background(palette.frame, in: Circle())
           }.accessibilityLabel(copy(label))
         }
       }

@@ -488,7 +488,7 @@ struct SavedPlacesMap: View {
     Button(action: action) {
       Image(systemName: symbol).font(.system(size: 17, weight: .medium))
         .foregroundStyle(palette.foreground)
-        .frame(width: 44, height: 44).mapChrome(shape, palette: palette)
+        .frame(width: ShelvrStyle.hitTarget, height: ShelvrStyle.hitTarget).mapChrome(shape, palette: palette)
         .contentShape(Rectangle())
     }.accessibilityLabel(label)
   }

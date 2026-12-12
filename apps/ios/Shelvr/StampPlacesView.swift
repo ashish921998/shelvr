@@ -54,7 +54,7 @@ struct StampPlacesView: View {
                   .buttonStyle(.borderless)
                   if twins.count > 1, let appleId = place.appleId {
                     Button { inspect = appleId } label: {
-                      Image(systemName: "map").frame(width: 44, height: 44)
+                      Image(systemName: "map").frame(width: ShelvrStyle.hitTarget, height: ShelvrStyle.hitTarget)
                     }
                     .buttonStyle(.borderless)
                     .accessibilityLabel(copy("plan.openMapsFor", ["name": place.name]))

@@ -209,14 +209,6 @@ struct PageDots: View {
   }
 }
 
-struct FirstRunPillStyle: ButtonStyle {
-  @Environment(\.isEnabled) private var enabled
-
-  func makeBody(configuration: Configuration) -> some View {
-    configuration.label.opacity(enabled ? (configuration.isPressed ? 0.78 : 1) : 0.4)
-  }
-}
-
 struct PracticeShareGuide: View {
   let complete: () -> Void
   @Environment(\.copy) private var copy

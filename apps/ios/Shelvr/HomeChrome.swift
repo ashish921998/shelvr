@@ -26,13 +26,13 @@ struct HomeActionCard: View {
   let action: () -> Void
 
   var body: some View {
-    let shape = RoundedRectangle(cornerRadius: 18)
+    let shape = RoundedRectangle(cornerRadius: ShelvrStyle.Radius.action)
     Button(action: action) {
       HStack(spacing: 14) {
         Image(systemName: symbol)
           .font(.system(size: 24, weight: .medium))
           .foregroundStyle(palette.primaryText)
-          .frame(width: 52, height: 52)
+          .frame(width: ShelvrStyle.tileSide, height: ShelvrStyle.tileSide)
           .background(palette.primaryText.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
           .accessibilityHidden(true)
         VStack(alignment: .leading, spacing: 3) {

@@ -32,7 +32,7 @@ struct FirstPlanCard: View {
     let photos = Self.cities[plan.city]?.photos
     let days = Self.cities[plan.city].map { plan.days(in: $0) } ?? []
     VStack(alignment: .leading, spacing: 14) {
-      Text(title).font(.largeTitle.bold()).tracking(-0.6).accessibilityAddTraits(.isHeader)
+      Text(title).firstRunTitle()
       Text(copy(plan.example ? "firstPlan.example" : "firstPlan.note")).foregroundStyle(palette.muted)
       if days.count > 1 {
         Picker(copy("trip.howManyDays"), selection: $day) {
@@ -56,15 +56,15 @@ struct FirstPlanCard: View {
           .frame(height: 126)
           .accessibilityHidden(true)
           ForEach(Array(days[day].enumerated()), id: \.element.name) { index, stop in
-            if index > 0 { Divider().padding(.leading, 80) }
+            if index > 0 { Divider().padding(.leading, ShelvrStyle.Space.inset + ShelvrStyle.tileSide + ShelvrStyle.Space.row) }
             if interactive, let url = mapsURL(stop.name) {
               Button { openURL(url) } label: { row(stop, index) }.buttonStyle(.plain)
             } else { row(stop, index) }
           }
         }
-        .background(palette.surface, in: .rect(cornerRadius: 24))
-        .clipShape(.rect(cornerRadius: 24))
-        .overlay { RoundedRectangle(cornerRadius: 24).strokeBorder(palette.border) }
+        .background(palette.surface, in: .rect(cornerRadius: ShelvrStyle.Radius.story))
+        .clipShape(.rect(cornerRadius: ShelvrStyle.Radius.story))
+        .overlay { RoundedRectangle(cornerRadius: ShelvrStyle.Radius.story).strokeBorder(palette.border) }
         if days[day].contains(where: { photos?[$0.name] == "stop-pamm" }) {
           Text("[PAMM MRD 27](https://commons.wikimedia.org/wiki/File:PAMM_MRD_27.jpg) · © [Phillip Pessar](https://www.flickr.com/photos/southbeachcars/15401350134/) · [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/)")
             .font(.caption2).tint(palette.muted).underline()
@@ -77,7 +77,7 @@ struct FirstPlanCard: View {
   }
 
   private func row(_ stop: FirstPlan.Stop, _ index: Int) -> some View {
-    HStack(spacing: 12) {
+    HStack(spacing: ShelvrStyle.Space.row) {
       FirstPlanThumbnail(places: Self.cities[plan.city], stop: stop, number: index + 1, tripDay: plan.trip ? day + 1 : nil)
       VStack(alignment: .leading, spacing: 3) {
         let fromReel = stop.isFromReel(reelPlaces)
@@ -90,7 +90,7 @@ struct FirstPlanCard: View {
       Spacer(minLength: 0)
       if interactive { Image(systemName: "arrow.up.right").foregroundStyle(palette.muted) }
     }
-    .padding(.horizontal, 16).padding(.vertical, 11).contentShape(Rectangle()).accessibilityElement(children: .combine)
+    .padding(.horizontal, ShelvrStyle.Space.inset).padding(.vertical, 11).contentShape(Rectangle()).accessibilityElement(children: .combine)
   }
 
   private func mapsURL(_ name: String) -> URL? {
@@ -108,19 +108,8 @@ private struct FirstPlanThumbnail: View {
   @Environment(\.palette) private var palette
 
   var body: some View {
-    let tint = Color(uiColor: MapPinPalette.color(for: stop.kind))
-    let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
-    shape.fill(tint.opacity(0.12))
-      .frame(width: 52, height: 52)
-      .overlay {
-        if let photo = places?.photos?[stop.name], let file = Bundle.main.url(forResource: photo, withExtension: "jpg"),
-          let image = UIImage(contentsOfFile: file.path) {
-          Image(uiImage: image).resizable().scaledToFill()
-        } else {
-          Text(stop.icon(in: places)).font(.system(size: 27))
-        }
-      }
-      .clipShape(shape)
+    PlaceArtwork(kind: stop.kind, icon: stop.icon(in: places), picture: places?.photos?[stop.name])
+      .placeTile()
       .overlay(alignment: .topLeading) {
         PlanStopBadge(number: number, color: tripDay.map { palette.tripDay($0) } ?? palette.action,
           onColor: tripDay == nil ? palette.onAction : palette.onTripDay)
