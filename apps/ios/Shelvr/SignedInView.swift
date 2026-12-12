@@ -13,6 +13,7 @@ struct SignedInView: View {
   @State private var tab = HomeTab.map
   @State private var mapSearchFocused = false
   @State private var mapCity: String?
+  @State private var searchRequestID = UUID()
   @State private var recentSearches = RecentSearches()
   @State private var librarySearchSeed: LibrarySearchView.SearchSeed?
   @State private var billing: BillingDestination?
@@ -161,6 +162,7 @@ struct SignedInView: View {
           }
         case "library-search":
           LibrarySearchView(seed: access.pro ? $librarySearchSeed : .constant(nil), history: $recentSearches)
+            .id(searchRequestID)
             .navigationTitle(copy("navigation.search"))
         case "saves": LibraryView(screen: .saves)
         case "review-saves": LibraryView(screen: .review)
@@ -290,6 +292,7 @@ struct SignedInView: View {
     switch link.path {
     case ["map"], ["share"], ["plan-gate"]: tab = .map; path = []
     case ["library-search"]:
+      searchRequestID = UUID()
       tab = .explore
       path = [.librarySearch]
     case ["home"]:
