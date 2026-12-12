@@ -874,9 +874,47 @@
     <string name="onboardingQ_goalFood" formatted="false">Où manger</string>
     <string name="onboardingQ_goalFoodBody" formatted="false">Proche de chez moi, cette semaine</string>
     <string name="onboardingQ_goalEverything" formatted="false">Un peu de tout</string>
+    <string name="onboardingQ_forkTitle" formatted="false">Que voulez-vous organiser d’abord ?</string>
+    <string name="onboardingQ_forkNote" formatted="false">Choisissez-en un maintenant. Vous ferez l’autre plus tard.</string>
     <string name="onboardingQ_cityBody" formatted="false">Nous nous entraînerons avec un vrai reel sur ses pépites cachées.</string>
     <string name="onboardingNotify_title" formatted="false">Ne manquez pas les lieux que vous avez enregistrés.</string>
     <string name="onboardingNotify_sub" formatted="false">Shelvr vous les rappelle avant un voyage, et quand vous pouvez encore y aller.</string>
+    <string name="onboardingNotify_subDate" formatted="false">Shelvr vous les rappelle tant que vous pouvez encore y aller.</string>
+    <string name="onboardingPayoff_date" formatted="false">Soirées en amoureux, donc. Nous trouverons des adresses qui valent le détour.</string>
+    <string name="onboardingPayoff_travel" formatted="false">Voyages, donc. Vos enregistrements deviendront des journées.</string>
+    <string name="onboardingPayoff_savedFew" formatted="false">Quelques enregistrements, c’est un bon début.</string>
+    <string name="onboardingPayoff_savedTenToFifty" formatted="false">10 à 50 enregistrements. Chacun ira sur votre carte.</string>
+    <string name="onboardingPayoff_savedFiftyToTwoHundred" formatted="false">50 à 200 enregistrements. Nous les trierons par ville.</string>
+    <string name="onboardingPayoff_savedHundreds" formatted="false">Des centaines d’enregistrements. Nous les retrouverons par ville.</string>
+    <string name="onboardingPayoff_savedLostCount" formatted="false">Vous ne comptez plus ? Nous les retrouverons.</string>
+    <plurals name="onboardingPayoff_been" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} ville pour votre passeport.</item>
+        <item quantity="many">%{formattedCount} villes pour votre passeport.</item>
+        <item quantity="other">%{formattedCount} villes pour votre passeport.</item>
+    </plurals>
+    <string name="onboardingSticker_savedFew" formatted="false">Quelques enregistrements</string>
+    <string name="onboardingSticker_savedTenToFifty" formatted="false">10 à 50 enregistrements</string>
+    <string name="onboardingSticker_savedFiftyToTwoHundred" formatted="false">50 à 200 enregistrements</string>
+    <string name="onboardingSticker_savedHundreds" formatted="false">Des centaines d’enregistrements</string>
+    <string name="onboardingSticker_savedLostCount" formatted="false">Trop pour les compter</string>
+    <plurals name="onboardingSticker_been" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} ville visitée</item>
+        <item quantity="many">%{formattedCount} villes visitées</item>
+        <item quantity="other">%{formattedCount} villes visitées</item>
+    </plurals>
+    <string name="onboardingSummary_titleDate" formatted="false">Vos soirées à %{city}</string>
+    <string name="onboardingSummary_titleTrip" formatted="false">Votre carte de %{city}</string>
+    <string name="onboardingSummary_body" formatted="false">Construite à partir de vos réponses. Voici le début.</string>
+    <string name="onboardingSummary_signIn" formatted="false">Connectez-vous ensuite pour la garder.</string>
+    <string name="onboardingSummary_keep" formatted="false">Garder ma carte</string>
+    <string name="onboardingSummary_keepPreview" formatted="false">Commencer ma carte</string>
+    <string name="onboardingSummary_bodyPreview" formatted="false">Un aperçu de votre carte. Partagez un reel avec Shelvr et ses adresses arriveront ici.</string>
+    <string name="onboardingAllSet_title" formatted="false">Tout est prêt.</string>
+    <string name="onboardingAllSet_bodyDate" formatted="false">Vos soirées à %{city} commencent sur votre carte.</string>
+    <string name="onboardingAllSet_bodyTrip" formatted="false">Votre voyage à %{city} commence sur votre carte.</string>
+    <string name="onboardingAllSet_bodyShare" formatted="false">Partagez un reel avec Shelvr et ses adresses arriveront sur votre carte.</string>
+    <string name="onboardingAllSet_reading" formatted="false">Les adresses de votre reel apparaîtront sur la carte dès que Shelvr l’aura lu.</string>
+    <string name="onboardingAllSet_open" formatted="false">Ouvrir ma carte</string>
     <string name="onboardingNotify_allow" formatted="false">Activer les rappels</string>
     <string name="onboardingNotify_now" formatted="false">maintenant</string>
     <string name="aha_shareTitle" formatted="false">Essayez d’enregistrer ce reel.</string>
@@ -1567,6 +1605,7 @@
     <string name="onboardingCarousel_together" formatted="false">Planifiez à plusieurs\navec vos proches.</string>
     <string name="onboardingCarousel_eat" formatted="false">Fini le « on mange\noù ? »</string>
     <string name="onboardingCarousel_map" formatted="false">Chaque lieu enregistré,\nsur une seule carte.</string>
+    <string name="onboardingCarousel_trip" formatted="false">Votre voyage,\norganisé jour par jour.</string>
     <string name="onboardingCarousel_next" formatted="false">Diapositive suivante</string>
     <string name="sharedLists_nameBodyWelcome" formatted="false">Les personnes de vos listes partagées le voient, ainsi que toute personne ayant un lien vers un contenu que vous partagez, vers une liste qui vous appartient ou vers une sélection que vous envoyez.</string>
     <string name="tripSetup_title" formatted="false">Planifiez votre prochaine aventure</string>

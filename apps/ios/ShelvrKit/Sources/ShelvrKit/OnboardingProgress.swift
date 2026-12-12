@@ -2,14 +2,14 @@ import Foundation
 
 public struct OnboardingProgress: Codable, Sendable {
   public enum Step: String, CaseIterable, Codable, Sendable {
-    case opener, savedCount, goal, been, chart, city, cityEcho, ahaShare, firstSave, ahaSpots, carousel, notifications
+    case opener, goal, savedCount, been, chart, city, cityEcho, ahaShare, firstSave, ahaSpots, carousel, notifications, summary
   }
 
   public static let flowVersion = 27
   public static let stepIDs: [Step: String] = [
     .opener: "opener", .savedCount: "saved_count", .goal: "goal", .been: "been_cities", .chart: "progress_chart",
     .city: "city", .cityEcho: "city_echo", .ahaShare: "aha_share", .firstSave: "first_save", .ahaSpots: "aha_spots",
-    .carousel: "carousel", .notifications: "notification_ask"]
+    .carousel: "carousel", .notifications: "notification_ask", .summary: "summary"]
 
   public var awaitingAccountAccess: Bool?
   public var viewed: Set<Step>?
@@ -24,10 +24,46 @@ public struct OnboardingProgress: Codable, Sendable {
 
   public init() {}
 
+  public var plansTrip: Bool { goals.contains("travel") && !goals.contains("date") }
+
+  public var steps: [Step] { Step.allCases.filter { $0 != .been || plansTrip } }
+
+  public var payoffKey: String? {
+    guard let index = steps.firstIndex(of: step), index > 0 else { return nil }
+    switch steps[index - 1] {
+    case .goal: return goals.count == 1 ? goals.first.map { "onboardingPayoff." + $0 } : nil
+    case .savedCount: return savedCount.map { "onboardingPayoff.saved" + $0 }
+    case .been: return visitedCities.isEmpty ? nil : "onboardingPayoff.been"
+    default: return nil
+    }
+  }
+
+  public mutating func resume() {
+    if goals == ["date"] || goals == ["travel"] {
+      let all = Step.allCases
+      if !plansTrip, let at = all.firstIndex(of: step), let been = all.firstIndex(of: .been), at <= been { visitedCities = [] }
+      guard !steps.contains(step), let next = neighbor(1) else { return }
+      step = next
+    } else if !goals.isEmpty || (step != .opener && step != .goal) {
+      goals = []
+      awaitingAccountAccess = nil
+      viewed?.remove(.goal)
+      completed?.remove(.goal)
+      if step != .opener { step = .goal }
+    }
+  }
+
+  public mutating func choose(goal: String) {
+    if goals != [goal] { completed?.remove(.goal) }
+    goals = [goal]
+    if !plansTrip { visitedCities = [] }
+  }
+
   public mutating func advance(skipping: Bool = false) {
     if skipping {
       switch step {
-      case .goal: goals = ["date", "travel", "food"]
+      case .goal: choose(goal: "date")
+      case .savedCount: savedCount = nil
       case .been: visitedCities = []
       case .city: city = nil
       default: break
@@ -36,14 +72,20 @@ public struct OnboardingProgress: Codable, Sendable {
     if step == .ahaShare {
       skippedShare = skipping
       step = skipping ? .ahaSpots : .firstSave
-    } else if let index = Step.allCases.firstIndex(of: step), index + 1 < Step.allCases.count {
-      step = Step.allCases[index + 1]
-    }
+    } else if let next = neighbor(1) { step = next }
   }
 
-  public mutating func back() {
+  public mutating func back(notificationsAnswered: Bool = false) {
     if step == .ahaSpots, skippedShare { step = .ahaShare }
-    else if let index = Step.allCases.firstIndex(of: step), index > 0 { step = Step.allCases[index - 1] }
+    else if step == .summary, notificationsAnswered { step = .carousel }
+    else if let previous = neighbor(-1) { step = previous }
+  }
+
+  private func neighbor(_ offset: Int) -> Step? {
+    let all = Step.allCases
+    guard var index = all.firstIndex(of: step) else { return nil }
+    repeat { index += offset } while all.indices.contains(index) && !steps.contains(all[index])
+    return all.indices.contains(index) ? all[index] : nil
   }
 
   public var completedProperties: [String: Any] {
