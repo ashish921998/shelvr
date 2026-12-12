@@ -107,7 +107,7 @@ async function loadItems(
   joins: Doc<"spaceItems">[],
 ): Promise<Doc<"items">[]> {
   const items: Doc<"items">[] = [];
-  for (const join of await newestSavesFirst(ctx, joins)) {
+  for (const join of newestSavesFirst(joins)) {
     const { bytesRead, databaseQueries } =
       await ctx.meta.getTransactionMetrics();
     if (
@@ -416,6 +416,7 @@ export const ensureCitySpace = authedMutation({
           spaceId,
           itemId: item._id,
           status: "saved",
+          savedAt: item._creationTime,
         });
         filed?.add(item._id);
       }
@@ -598,6 +599,7 @@ export const addItemToSpace = authedMutation({
         spaceId: args.spaceId,
         itemId: args.itemId,
         status: "saved",
+        savedAt: item._creationTime,
       });
     } else if (effectiveStatus(row) !== "saved") {
       await setMembershipStatus(ctx, row, "saved");
@@ -935,6 +937,58 @@ export const setMembershipIntentsInternal = internalMutation({
       await ctx.scheduler.runAfter(0, internal.placePins.locateItem, {
         itemId: args.itemId,
       });
+    }
+    return null;
+  },
+});
+
+const SAVED_AT_PAGE = 100;
+
+async function membershipSavedAt(
+  ctx: MutationCtx,
+  itemId: Id<"items">,
+): Promise<number | null> {
+  const row = await ctx.db
+    .query("savePlaces")
+    .withIndex("by_item", (q) => q.eq("itemId", itemId))
+    .first();
+  if (row !== null) return row.savedAt;
+  return (await ctx.db.get(itemId))?._creationTime ?? null;
+}
+
+export const backfillMembershipSavedAt = internalMutation({
+  args: { cursor: v.union(v.string(), v.null()) },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { page, isDone, continueCursor } = await ctx.db
+      .query("spaceItems")
+      .paginate({ numItems: SAVED_AT_PAGE, cursor: args.cursor });
+    let count = 0;
+    for (const join of page) {
+      if (join.savedAt !== undefined) continue;
+      const { bytesRead } = await ctx.meta.getTransactionMetrics();
+      if (bytesRead.remaining < 2 * SPACE_READ_RESERVE) {
+        logEvent("info", "space_items_backfilled", { count, done: false });
+        await ctx.scheduler.runAfter(
+          0,
+          internal.spaces.backfillMembershipSavedAt,
+          { cursor: args.cursor },
+        );
+        return null;
+      }
+      const savedAt = await membershipSavedAt(ctx, join.itemId);
+      if (savedAt !== null) {
+        await ctx.db.patch(join._id, { savedAt });
+        count += 1;
+      }
+    }
+    logEvent("info", "space_items_backfilled", { count, done: isDone });
+    if (!isDone) {
+      await ctx.scheduler.runAfter(
+        0,
+        internal.spaces.backfillMembershipSavedAt,
+        { cursor: continueCursor },
+      );
     }
     return null;
   },

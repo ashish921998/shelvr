@@ -270,6 +270,7 @@ export default defineSchema({
       ),
     ),
     intents: v.optional(v.array(intentValidator)),
+    savedAt: v.optional(v.number()),
   })
     .index("by_space", ["spaceId"])
     .index("by_space_and_status", ["spaceId", "status"])
