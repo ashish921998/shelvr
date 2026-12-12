@@ -482,6 +482,31 @@
     <string name="tripTeaser_cityAmsterdam" formatted="false">Amsterdã</string>
     <string name="tripTeaser_cityRome" formatted="false">Roma</string>
     <string name="tripTeaser_cityCopenhagen" formatted="false">Copenhague</string>
+    <string name="tripTeaser_cityMiami" formatted="false">Miami</string>
+    <string name="tripTeaser_cityBoston" formatted="false">Boston</string>
+    <string name="tripTeaser_citySanDiego" formatted="false">San Diego</string>
+    <string name="tripTeaser_cityHouston" formatted="false">Houston</string>
+    <string name="tripTeaser_cityAtlanta" formatted="false">Atlanta</string>
+    <string name="tripTeaser_cityNashville" formatted="false">Nashville</string>
+    <string name="tripTeaser_cityDenver" formatted="false">Denver</string>
+    <string name="tripTeaser_cityPhiladelphia" formatted="false">Filadélfia</string>
+    <string name="tripTeaser_cityWashingtonDc" formatted="false">Washington, D.C.</string>
+    <string name="tripTeaser_cityPortland" formatted="false">Portland, Oregon</string>
+    <string name="tripTeaser_cityOrlando" formatted="false">Orlando</string>
+    <string name="tripTeaser_citySanAntonio" formatted="false">San Antonio</string>
+    <string name="tripTeaser_cityDubai" formatted="false">Dubai</string>
+    <string name="tripTeaser_cityBangkok" formatted="false">Bangkok</string>
+    <string name="tripTeaser_citySingapore" formatted="false">Singapura</string>
+    <string name="tripTeaser_citySydney" formatted="false">Sydney</string>
+    <string name="tripTeaser_cityMelbourne" formatted="false">Melbourne</string>
+    <string name="tripTeaser_cityIstanbul" formatted="false">Istambul</string>
+    <string name="tripTeaser_cityVienna" formatted="false">Viena</string>
+    <string name="tripTeaser_cityBudapest" formatted="false">Budapeste</string>
+    <string name="tripTeaser_cityDublin" formatted="false">Dublin</string>
+    <string name="tripTeaser_cityMexicoCity" formatted="false">Cidade do México</string>
+    <string name="tripTeaser_cityBali" formatted="false">Bali</string>
+    <string name="tripTeaser_cityOsaka" formatted="false">Osaka</string>
+    <string name="tripTeaser_cityHongKong" formatted="false">Hong Kong</string>
     <string name="tripTeaser_cityMilan" formatted="false">Milão</string>
     <string name="tripTeaser_sourceArticle" formatted="false">Artigo</string>
     <string name="tripTeaser_sourcePlace" formatted="false">Lugar salvo</string>

@@ -1,14 +1,44 @@
 import Foundation
 import Testing
+import ShelvrInbox
 @testable import ShelvrKit
 
 @Test func everyReelCityHasDistinctDateAndTripSuggestions() throws {
   let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
     .appendingPathComponent("../../../Shelvr")
-  struct Reel: Decodable { let id: String }
+  struct Reel: Decodable {
+    struct Place: Decodable {
+      let name: String
+      let lat, lng: Double
+    }
+    let id, creator: String
+    let url: URL
+    let places: [Place]
+  }
   let reels = try JSONDecoder().decode([Reel].self, from: Data(contentsOf: folder.appendingPathComponent("OnboardingReels.json")))
   let cities = try JSONDecoder().decode([String: FirstPlan.City].self, from: Data(contentsOf: folder.appendingPathComponent("FirstPlans.json")))
+  #expect(reels.count == 50)
+  #expect(Set(reels.map(\.url)).count == reels.count)
+  #expect(Set(reels.map(\.id)).count == reels.count)
   #expect(Set(reels.map(\.id)) == Set(cities.keys))
+  for reel in reels {
+    #expect(reel.url.host == "www.instagram.com" && reel.url.path.hasPrefix("/reel/"))
+    #expect(reel.creator.hasPrefix("@") && reel.creator.count > 1)
+    #expect(reel.places.count == 3 && Set(reel.places.map(\.name)).count == 3)
+    for place in reel.places {
+      #expect(!place.name.isEmpty && abs(place.lat) <= 90 && abs(place.lng) <= 180)
+    }
+    let image = try Data(contentsOf: folder.appendingPathComponent("CityPictures/library-city-\(reel.id).jpg"))
+    #expect(image.starts(with: [0xff, 0xd8, 0xff]), "\(reel.id)")
+  }
+  for locale in Copy.supportedLocales {
+    let data = try Data(contentsOf: CopyTests.locales.appending(path: "\(locale).json"))
+    let catalog = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+    for reel in reels {
+      let key = "tripTeaser.city" + reel.id.split(separator: "-").map { $0.capitalized }.joined()
+      #expect((catalog[key] as? String)?.isEmpty == false, "\(locale) \(key)")
+    }
+  }
   for (id, places) in cities {
     var progress = OnboardingProgress()
     progress.choose(goal: "date")

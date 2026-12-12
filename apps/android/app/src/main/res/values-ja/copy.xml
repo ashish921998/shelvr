@@ -462,6 +462,31 @@
     <string name="tripTeaser_cityAmsterdam" formatted="false">アムステルダム</string>
     <string name="tripTeaser_cityRome" formatted="false">ローマ</string>
     <string name="tripTeaser_cityCopenhagen" formatted="false">コペンハーゲン</string>
+    <string name="tripTeaser_cityMiami" formatted="false">マイアミ</string>
+    <string name="tripTeaser_cityBoston" formatted="false">ボストン</string>
+    <string name="tripTeaser_citySanDiego" formatted="false">サンディエゴ</string>
+    <string name="tripTeaser_cityHouston" formatted="false">ヒューストン</string>
+    <string name="tripTeaser_cityAtlanta" formatted="false">アトランタ</string>
+    <string name="tripTeaser_cityNashville" formatted="false">ナッシュビル</string>
+    <string name="tripTeaser_cityDenver" formatted="false">デンバー</string>
+    <string name="tripTeaser_cityPhiladelphia" formatted="false">フィラデルフィア</string>
+    <string name="tripTeaser_cityWashingtonDc" formatted="false">ワシントンD.C.</string>
+    <string name="tripTeaser_cityPortland" formatted="false">ポートランド（オレゴン州）</string>
+    <string name="tripTeaser_cityOrlando" formatted="false">オーランド</string>
+    <string name="tripTeaser_citySanAntonio" formatted="false">サンアントニオ</string>
+    <string name="tripTeaser_cityDubai" formatted="false">ドバイ</string>
+    <string name="tripTeaser_cityBangkok" formatted="false">バンコク</string>
+    <string name="tripTeaser_citySingapore" formatted="false">シンガポール</string>
+    <string name="tripTeaser_citySydney" formatted="false">シドニー</string>
+    <string name="tripTeaser_cityMelbourne" formatted="false">メルボルン</string>
+    <string name="tripTeaser_cityIstanbul" formatted="false">イスタンブール</string>
+    <string name="tripTeaser_cityVienna" formatted="false">ウィーン</string>
+    <string name="tripTeaser_cityBudapest" formatted="false">ブダペスト</string>
+    <string name="tripTeaser_cityDublin" formatted="false">ダブリン</string>
+    <string name="tripTeaser_cityMexicoCity" formatted="false">メキシコシティ</string>
+    <string name="tripTeaser_cityBali" formatted="false">バリ島</string>
+    <string name="tripTeaser_cityOsaka" formatted="false">大阪</string>
+    <string name="tripTeaser_cityHongKong" formatted="false">香港</string>
     <string name="tripTeaser_cityMilan" formatted="false">ミラノ</string>
     <string name="tripTeaser_sourceArticle" formatted="false">記事</string>
     <string name="tripTeaser_sourcePlace" formatted="false">保存した場所</string>
