@@ -93,6 +93,7 @@ struct SaveSpotRevealView: View {
       }
     }
     .onAppear { editing = false; shown = true }
+    .onChange(of: staged) { failedExit = nil }
     .onDisappear { shown = false; if !editing { leave("back") } }
     .task {
       do {
