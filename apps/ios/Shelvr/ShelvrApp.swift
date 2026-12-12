@@ -41,7 +41,7 @@ struct ShelvrApp: App {
     RootView()
       .modifier(PaletteEnvironment())
       .modifier(SpotlightSync())
-      .environmentObject(pushDevice)
+      .environment(pushDevice)
       .modifier(PushRegistrationView(device: pushDevice))
       .environment(backend)
       .environment(\.copy, copy)
