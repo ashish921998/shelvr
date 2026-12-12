@@ -797,6 +797,8 @@ type MessageParams = {
   "onboardingSummary.body": undefined;
   "onboardingSummary.signIn": undefined;
   "onboardingSummary.keep": undefined;
+  "onboardingSummary.keepPreview": undefined;
+  "onboardingSummary.bodyPreview": undefined;
   "onboardingAllSet.title": undefined;
   "onboardingAllSet.bodyDate": { city: string };
   "onboardingAllSet.bodyTrip": { city: string };

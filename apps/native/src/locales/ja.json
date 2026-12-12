@@ -850,6 +850,8 @@
   "onboardingSummary.body": "あなたの回答から作りました。ここから始まります。",
   "onboardingSummary.signIn": "次にサインインすると保存できます。",
   "onboardingSummary.keep": "マップを保存",
+  "onboardingSummary.keepPreview": "マップを始める",
+  "onboardingSummary.bodyPreview": "マップのプレビューです。リールをShelvrに共有すると、そのスポットがここに入ります。",
   "onboardingAllSet.title": "準備ができました。",
   "onboardingAllSet.bodyDate": "%{city}のデートは、地図から始まります。",
   "onboardingAllSet.bodyTrip": "%{city}への旅は、地図から始まります。",

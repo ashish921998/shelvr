@@ -907,6 +907,8 @@
     <string name="onboardingSummary_body" formatted="false">Hecho con tus respuestas. Aquí empieza.</string>
     <string name="onboardingSummary_signIn" formatted="false">Inicia sesión a continuación para conservarlo.</string>
     <string name="onboardingSummary_keep" formatted="false">Conservar mi mapa</string>
+    <string name="onboardingSummary_keepPreview" formatted="false">Empezar mi mapa</string>
+    <string name="onboardingSummary_bodyPreview" formatted="false">Una vista previa de tu mapa. Comparte un reel con Shelvr y sus lugares aparecerán aquí.</string>
     <string name="onboardingAllSet_title" formatted="false">Todo listo.</string>
     <string name="onboardingAllSet_bodyDate" formatted="false">Tus citas en %{city} empiezan en tu mapa.</string>
     <string name="onboardingAllSet_bodyTrip" formatted="false">Tu viaje a %{city} empieza en tu mapa.</string>

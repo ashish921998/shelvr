@@ -74,8 +74,9 @@ public struct OnboardingProgress: Codable, Sendable {
     } else if let next = neighbor(1) { step = next }
   }
 
-  public mutating func back() {
+  public mutating func back(notificationsAnswered: Bool = false) {
     if step == .ahaSpots, skippedShare { step = .ahaShare }
+    else if step == .summary, notificationsAnswered { step = .carousel }
     else if let previous = neighbor(-1) { step = previous }
   }
 

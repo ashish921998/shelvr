@@ -358,6 +358,19 @@ private enum OnboardingReplayTestError: Error { case temporarilyUnavailable }
   #expect(OnboardingProgress.stepIDs[.summary] == "summary")
 }
 
+@Test func backFromTheSummarySkipsAnAnsweredReminderAsk() {
+  var progress = OnboardingProgress()
+  progress.choose(goal: "travel")
+  progress.step = .summary
+  progress.back(notificationsAnswered: true)
+  #expect(progress.step == .carousel)
+  progress.step = .summary
+  progress.back(notificationsAnswered: false)
+  #expect(progress.step == .notifications)
+  progress.back(notificationsAnswered: true)
+  #expect(progress.step == .carousel)
+}
+
 @Test func skippingTheSavedCountDropsItsEcho() {
   var progress = OnboardingProgress()
   progress.choose(goal: "date")

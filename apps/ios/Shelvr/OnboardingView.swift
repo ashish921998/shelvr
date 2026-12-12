@@ -180,7 +180,7 @@ struct OnboardingForm: View {
             Button { proceed(skip: false) } label: {
               Text(copy(progress.step == .opener ? "opener.getStarted" :
                 progress.step == .notifications ? "onboardingNotify.allow" :
-                progress.step == .summary ? "onboardingSummary.keep" : "common.continue"))
+                progress.step == .summary ? (answers.saved ? "onboardingSummary.keep" : "onboardingSummary.keepPreview") : "common.continue"))
                 .font(.headline.bold())
                 .frame(maxWidth: .infinity, minHeight: progress.step == .opener ? 52 : 56).foregroundStyle(palette.onInk)
                 .background(palette.ink, in: Capsule())
@@ -207,7 +207,7 @@ struct OnboardingForm: View {
       .toolbar {
         if progress.step != .opener {
           ToolbarItem(placement: .topBarLeading) {
-            Button { progress.back(); persist() } label: { Label(copy("common.back"), systemImage: "chevron.left") }
+            Button { goBack() } label: { Label(copy("common.back"), systemImage: "chevron.left") }
           }
           ToolbarItem(placement: .principal) {
             let steps = progress.steps
@@ -390,7 +390,7 @@ struct OnboardingForm: View {
         let city = copy(reel.cityKey)
         Text(copy(progress.plansTrip ? "onboardingSummary.titleTrip" : "onboardingSummary.titleDate", ["city": city]))
           .font(.largeTitle.bold()).tracking(-0.6).accessibilityAddTraits(.isHeader)
-        Text(copy("onboardingSummary.body")).foregroundStyle(palette.muted)
+        Text(copy(answers.saved ? "onboardingSummary.body" : "onboardingSummary.bodyPreview")).foregroundStyle(palette.muted)
         VStack(alignment: .leading, spacing: 0) {
           sampleMap(reel, height: 180)
           OnboardingStickers(answers: answers, city: city).padding(.horizontal, 18).padding(.top, 16)
@@ -408,7 +408,7 @@ struct OnboardingForm: View {
           .background(palette.surface, in: .rect(cornerRadius: 24))
           .clipShape(.rect(cornerRadius: 24))
           .overlay { RoundedRectangle(cornerRadius: 24).strokeBorder(palette.border) }
-        if account == nil {
+        if account == nil, answers.saved {
           Text(copy("onboardingSummary.signIn")).font(.footnote).foregroundStyle(palette.muted)
         }
       }
@@ -599,6 +599,17 @@ struct OnboardingForm: View {
     } else {
       if progress.step == .ahaSpots { carousel = 0 }
       recordCompletion(skipped: skip); progress.advance(skipping: skip); persist()
+    }
+  }
+
+  private func goBack() {
+    guard progress.step == .summary else { progress.back(); persist(); return }
+    busy = true
+    Task {
+      let status = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+      progress.back(notificationsAnswered: status != .notDetermined)
+      if progress.step == .carousel { carousel = carouselPages.count - 1 }
+      persist(); busy = false
     }
   }
 

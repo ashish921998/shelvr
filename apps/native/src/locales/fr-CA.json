@@ -904,6 +904,8 @@
   "onboardingSummary.body": "Construite à partir de vos réponses. Voici le début.",
   "onboardingSummary.signIn": "Connectez-vous ensuite pour la garder.",
   "onboardingSummary.keep": "Garder ma carte",
+  "onboardingSummary.keepPreview": "Commencer ma carte",
+  "onboardingSummary.bodyPreview": "Un aperçu de votre carte. Partagez un reel avec Shelvr et ses adresses arriveront ici.",
   "onboardingAllSet.title": "Tout est prêt.",
   "onboardingAllSet.bodyDate": "Vos soirées à %{city} commencent sur votre carte.",
   "onboardingAllSet.bodyTrip": "Votre voyage à %{city} commence sur votre carte.",

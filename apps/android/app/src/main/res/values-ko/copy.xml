@@ -853,6 +853,8 @@
     <string name="onboardingSummary_body" formatted="false">답변으로 만들었어요. 여기서 시작해요.</string>
     <string name="onboardingSummary_signIn" formatted="false">다음 단계에서 로그인하면 저장돼요.</string>
     <string name="onboardingSummary_keep" formatted="false">내 지도 저장</string>
+    <string name="onboardingSummary_keepPreview" formatted="false">내 지도 시작하기</string>
+    <string name="onboardingSummary_bodyPreview" formatted="false">지도 미리보기예요. 릴스를 Shelvr로 공유하면 그 장소가 여기에 담겨요.</string>
     <string name="onboardingAllSet_title" formatted="false">준비가 끝났어요.</string>
     <string name="onboardingAllSet_bodyDate" formatted="false">%{city} 데이트가 지도에서 시작돼요.</string>
     <string name="onboardingAllSet_bodyTrip" formatted="false">%{city} 여행이 지도에서 시작돼요.</string>

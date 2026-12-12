@@ -877,6 +877,8 @@
   "onboardingSummary.body": "Built from your answers. Here’s where it starts.",
   "onboardingSummary.signIn": "Sign in next to keep it.",
   "onboardingSummary.keep": "Keep my map",
+  "onboardingSummary.keepPreview": "Start my map",
+  "onboardingSummary.bodyPreview": "A preview of your map. Share a reel to Shelvr and its spots land here.",
   "onboardingAllSet.title": "You’re all set.",
   "onboardingAllSet.bodyDate": "Your date nights in %{city} start on your map.",
   "onboardingAllSet.bodyTrip": "Your %{city} trip starts on your map.",

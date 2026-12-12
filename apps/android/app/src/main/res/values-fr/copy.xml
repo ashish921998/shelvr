@@ -907,6 +907,8 @@
     <string name="onboardingSummary_body" formatted="false">Construite à partir de vos réponses. Voici le début.</string>
     <string name="onboardingSummary_signIn" formatted="false">Connectez-vous ensuite pour la garder.</string>
     <string name="onboardingSummary_keep" formatted="false">Garder ma carte</string>
+    <string name="onboardingSummary_keepPreview" formatted="false">Commencer ma carte</string>
+    <string name="onboardingSummary_bodyPreview" formatted="false">Un aperçu de votre carte. Partagez un reel avec Shelvr et ses adresses arriveront ici.</string>
     <string name="onboardingAllSet_title" formatted="false">Tout est prêt.</string>
     <string name="onboardingAllSet_bodyDate" formatted="false">Vos soirées à %{city} commencent sur votre carte.</string>
     <string name="onboardingAllSet_bodyTrip" formatted="false">Votre voyage à %{city} commence sur votre carte.</string>

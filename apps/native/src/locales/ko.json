@@ -850,6 +850,8 @@
   "onboardingSummary.body": "답변으로 만들었어요. 여기서 시작해요.",
   "onboardingSummary.signIn": "다음 단계에서 로그인하면 저장돼요.",
   "onboardingSummary.keep": "내 지도 저장",
+  "onboardingSummary.keepPreview": "내 지도 시작하기",
+  "onboardingSummary.bodyPreview": "지도 미리보기예요. 릴스를 Shelvr로 공유하면 그 장소가 여기에 담겨요.",
   "onboardingAllSet.title": "준비가 끝났어요.",
   "onboardingAllSet.bodyDate": "%{city} 데이트가 지도에서 시작돼요.",
   "onboardingAllSet.bodyTrip": "%{city} 여행이 지도에서 시작돼요.",

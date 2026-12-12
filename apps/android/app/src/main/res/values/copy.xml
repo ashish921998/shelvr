@@ -880,6 +880,8 @@
     <string name="onboardingSummary_body" formatted="false">Built from your answers. Here’s where it starts.</string>
     <string name="onboardingSummary_signIn" formatted="false">Sign in next to keep it.</string>
     <string name="onboardingSummary_keep" formatted="false">Keep my map</string>
+    <string name="onboardingSummary_keepPreview" formatted="false">Start my map</string>
+    <string name="onboardingSummary_bodyPreview" formatted="false">A preview of your map. Share a reel to Shelvr and its spots land here.</string>
     <string name="onboardingAllSet_title" formatted="false">You’re all set.</string>
     <string name="onboardingAllSet_bodyDate" formatted="false">Your date nights in %{city} start on your map.</string>
     <string name="onboardingAllSet_bodyTrip" formatted="false">Your %{city} trip starts on your map.</string>

@@ -880,6 +880,8 @@
     <string name="onboardingSummary_body" formatted="false">Aus deinen Antworten gebaut. Hier fängt es an.</string>
     <string name="onboardingSummary_signIn" formatted="false">Melde dich als Nächstes an, um sie zu behalten.</string>
     <string name="onboardingSummary_keep" formatted="false">Karte behalten</string>
+    <string name="onboardingSummary_keepPreview" formatted="false">Karte starten</string>
+    <string name="onboardingSummary_bodyPreview" formatted="false">Eine Vorschau deiner Karte. Teile ein Reel mit Shelvr, dann landen seine Orte hier.</string>
     <string name="onboardingAllSet_title" formatted="false">Alles bereit.</string>
     <string name="onboardingAllSet_bodyDate" formatted="false">Deine Date-Abende in %{city} beginnen auf deiner Karte.</string>
     <string name="onboardingAllSet_bodyTrip" formatted="false">Deine Reise nach %{city} beginnt auf deiner Karte.</string>

@@ -877,6 +877,8 @@
   "onboardingSummary.body": "Aus deinen Antworten gebaut. Hier fängt es an.",
   "onboardingSummary.signIn": "Melde dich als Nächstes an, um sie zu behalten.",
   "onboardingSummary.keep": "Karte behalten",
+  "onboardingSummary.keepPreview": "Karte starten",
+  "onboardingSummary.bodyPreview": "Eine Vorschau deiner Karte. Teile ein Reel mit Shelvr, dann landen seine Orte hier.",
   "onboardingAllSet.title": "Alles bereit.",
   "onboardingAllSet.bodyDate": "Deine Date-Abende in %{city} beginnen auf deiner Karte.",
   "onboardingAllSet.bodyTrip": "Deine Reise nach %{city} beginnt auf deiner Karte.",

@@ -904,6 +904,8 @@
   "onboardingSummary.body": "Feito com as suas respostas. Começa aqui.",
   "onboardingSummary.signIn": "Entre na próxima etapa para guardá-lo.",
   "onboardingSummary.keep": "Guardar meu mapa",
+  "onboardingSummary.keepPreview": "Começar meu mapa",
+  "onboardingSummary.bodyPreview": "Uma prévia do seu mapa. Compartilhe um reel com o Shelvr e os lugares dele aparecem aqui.",
   "onboardingAllSet.title": "Tudo pronto.",
   "onboardingAllSet.bodyDate": "Seus encontros em %{city} começam no seu mapa.",
   "onboardingAllSet.bodyTrip": "Sua viagem para %{city} começa no seu mapa.",
