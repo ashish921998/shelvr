@@ -108,6 +108,6 @@ secrets. `apps/ios/Config/release.sh` stays as the fallback. Steps are in
 ## Not ported
 
 Old-build backend functions with no current caller stay on the backend and get no Swift
-screen: `trips.ts`, `tripData.ts`, `plans.ts`, `places:forMap`, `aiConsent:*`,
+screen: `places:forMap`, `aiConsent:*`,
 `notifications:getDigest`, `demo:createDemoItem` and the space CRUD. Android branches (kept in the Expo app), the
 `expo-updates` settings row, and the retired exit offer are dropped.

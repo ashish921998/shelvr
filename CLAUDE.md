@@ -51,7 +51,6 @@ read [localization](docs/architecture/localization.md); before simulator QA read
   `aiAllowed` / `isAllowed` (`aiConsent.ts`) first, and so do the current Apple Maps lookups
   (pins, Plan a date, Plan a trip). No preference record means allowed. With a legacy decline
   those calls are skipped; the save is still read (`readPage`) and settles from that reading.
-  The old-build `trips.ts` calls Apple Maps without this check.
 - **Settlement.** `completionPatch` and `failurePatch` in `model/settlement.ts` decide what a
   processing run writes to a save; `finalizeItem` and `failItem` are their adapters. Re-record
   `testdata/settlement/rows.json` only for an intended change, and review its diff.
@@ -63,8 +62,7 @@ read [localization](docs/architecture/localization.md); before simulator QA read
 
 ## What grep won't tell you
 
-- **Old-build code looks dead but is a live contract.** `trips.ts`, `tripData.ts`, `plans.ts`,
-  the space CRUD and suggestion functions in `spaces.ts`,
+- **Old-build code looks dead but is a live contract.** The space CRUD and suggestion functions in `spaces.ts`,
   `aiRecommendForSpace.ts` and the `recommendForSpace` wrapper in `ai.ts` have no caller in the
   current app. Installed builds and queued jobs still call them: do not
   delete or narrow them (see the contract rule under Working conventions).

@@ -763,3 +763,25 @@ describe("ensureCitySpace", () => {
     ).rejects.toThrow();
   });
 });
+
+describe("toPlanSource", () => {
+  it("keeps only explicitly city-labelled places from a multi-city save", async () => {
+    const source = await newConvexTest().run(async (ctx) => {
+      const userId = await ctx.db.insert("users", {});
+      const id = await ctx.db.insert("items", {
+        userId,
+        type: "link",
+        title: "Two cities",
+        status: "ready",
+        tags: [],
+        searchText: "",
+        cities: ["Paris", "Lisbon"],
+        places: ["Micho, Paris", "Taberna, Lisbon", "Unassigned Cafe"],
+      });
+      const item = await ctx.db.get(id);
+      if (!item) throw new Error("Missing fixture");
+      return toPlanSource(item, "Lisbon");
+    });
+    expect(source.places).toEqual(["Taberna, Lisbon"]);
+  });
+});

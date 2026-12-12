@@ -6,7 +6,6 @@ import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { authedMutation, authedQuery } from "./model/auth";
 import { aiAllowed } from "./aiConsent";
-import { planSourceValidator } from "./model/plan";
 import { RECOMMEND_CANDIDATES } from "./model/recommend";
 import { validateSpaceDescription, validateSpaceName } from "./model/spaceName";
 import { hasProEntitlement, requireProEntitlement } from "./subscriptions";
@@ -37,13 +36,7 @@ import {
   readyCitySaves,
 } from "./items";
 import { deletePlanSharesForSpace } from "./planShares";
-import {
-  beenPlaces,
-  claimSpaceForPlanning,
-  deleteTripsForSpace,
-  planSaves,
-  toPlanSource,
-} from "./tripData";
+import { deleteTripsForSpace } from "./tripData";
 
 const spaceFields = {
   _id: v.id("spaces"),
@@ -820,33 +813,6 @@ export const survivingCandidates = internalQuery({
         surviving.push(itemId);
     }
     return surviving;
-  },
-});
-
-export const claimPlanInternal = internalMutation({
-  args: { spaceId: v.id("spaces"), city: v.optional(v.string()) },
-  returns: v.object({
-    spaceName: v.string(),
-    sources: v.array(planSourceValidator),
-    been: v.array(v.string()),
-  }),
-  handler: async (ctx, args) => {
-    const { userId, space } = await claimSpaceForPlanning(ctx, args.spaceId);
-    const sources = (await planSaves(ctx, args.spaceId, userId, args.city)).map(
-      ({ item }) => toPlanSource(item, args.city),
-    );
-    if (sources.length === 0) {
-      return { spaceName: space.name, sources, been: [] };
-    }
-    await rateLimiter.limit(ctx, "makePlan", {
-      key: userId,
-      throws: true,
-    });
-    return {
-      spaceName: space.name,
-      sources,
-      been: await beenPlaces(ctx, userId, sources),
-    };
   },
 });
 
