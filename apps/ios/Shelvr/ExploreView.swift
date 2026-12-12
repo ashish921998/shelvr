@@ -41,7 +41,13 @@ struct ExploreView: View {
     ScrollView {
       LazyVStack(alignment: .leading, spacing: 22) {
         unplacedToast
-        if page != nil && rows.isEmpty && SampleReel.all.isEmpty {
+        if let account = backend.userID, let plan = FirstPlan.kept(for: account) {
+          DisclosureGroup(copy("firstPlan.open")) {
+            FirstPlanCard(plan: plan, interactive: true).padding(.top, 12)
+          }
+          .font(.headline).padding(16).background(palette.surface, in: .rect(cornerRadius: 22))
+          .padding(.horizontal, 20)
+        } else if page != nil && rows.isEmpty && SampleReel.all.isEmpty {
           ContentUnavailableView(copy("homePlaces.emptyTitle"), systemImage: "bookmark",
             description: Text(copy("homePlaces.emptyBody")))
         }

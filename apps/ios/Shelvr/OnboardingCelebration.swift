@@ -1,9 +1,9 @@
 import ShelvrInbox
+import ShelvrKit
 import SwiftUI
 
 struct OnboardingRisingChart: View {
   let lost, goal, now, when: String
-  let onDrawn: () -> Void
   @Environment(\.palette) private var palette
   @Environment(\.copy) private var copy
   @Environment(\.accessibilityReduceMotion) private var reduced
@@ -38,6 +38,9 @@ struct OnboardingRisingChart: View {
           .stroke(LinearGradient(stops: [.init(color: .red, location: 0.14), .init(color: Color("AccentColor"), location: 0.55),
             .init(color: palette.primaryText, location: 0.84)], startPoint: .leading, endPoint: .trailing),
             style: StrokeStyle(lineWidth: 4, lineCap: .round))
+        if tick > Self.beats.count {
+          OnboardingConfetti().offset(x: end.x - 120, y: end.y - 120)
+        }
         dot(at: start, radius: 6, color: .red)
         dot(at: end, radius: 7, color: palette.primaryText, scale: goalShown ? 1 : 0.2)
           .opacity(goalShown ? 1 : 0)
@@ -60,7 +63,6 @@ struct OnboardingRisingChart: View {
       if reduced {
         drawn = 1; areaShown = true; goalShown = true
         tick = Self.beats.count + 1
-        onDrawn()
         return
       }
       withAnimation(.easeInOut(duration: Self.draw)) { drawn = 1 }
@@ -72,7 +74,6 @@ struct OnboardingRisingChart: View {
         tick += 1
         if tick == Self.beats.count { withAnimation(.spring(duration: 0.45, bounce: 0.45)) { goalShown = true } }
       }
-      onDrawn()
     }
   }
 
@@ -121,44 +122,58 @@ private nonisolated struct RisingCurve: Shape {
 }
 
 struct OnboardingConfetti: View {
-  let colors: [Color]
+  var besideTitle = false
   @Environment(\.accessibilityReduceMotion) private var reduced
-  @State private var start = Date()
-  @State private var done = false
-
-  private struct Piece { let x, size, fall, delay, turn: Double; let tone: Int }
-  private static let pieces: [Piece] = (0..<26).map { index in
-    let x = Double((index * 61) % 380) / 380
-    let size = 8 + Double(index % 3) * 5
-    let fall = 1.6 + Double(index % 7) * 0.26
-    let delay = Double(index % 9) * 0.09
-    return Piece(x: x, size: size, fall: fall, delay: delay, turn: Double((index * 37) % 180), tone: index % 4)
-  }
+  @Environment(\.palette) private var palette
+  @State private var start: Date?
 
   var body: some View {
-    if !reduced && !done {
-      TimelineView(.animation) { timeline in
-        Canvas { context, size in
-          let now = timeline.date.timeIntervalSince(start)
-          for piece in Self.pieces {
-            let raw = min(max((now - piece.delay) / piece.fall, 0), 1)
-            let progress = raw * raw
-            guard raw > 0, raw < 1 else { continue }
-            var layer = context
-            layer.opacity = 1 - progress * progress
-            layer.translateBy(x: piece.x * size.width, y: -24 + progress * (size.height + 48))
-            layer.rotate(by: .degrees(piece.turn + progress * 360))
-            let rect = CGRect(x: -piece.size / 2, y: -piece.size * 0.8, width: piece.size, height: piece.size * 1.6)
-            layer.fill(Path(roundedRect: rect, cornerRadius: 2), with: .color(colors[piece.tone % colors.count]))
+    ZStack {
+      if let start, !reduced {
+        TimelineView(.animation) { timeline in
+          let elapsed = timeline.date.timeIntervalSince(start)
+          Canvas { context, size in
+            let colors = [Color("AccentColor"), palette.tripDay(1), palette.tripDay(2), Color("AccentColor"), palette.tripDay(3)]
+            for piece in OnboardingBurst.pieces {
+              guard let frame = piece.frame(at: elapsed, besideTitle: besideTitle), frame.opacity > 0 else { continue }
+              var layer = context
+              layer.opacity = frame.opacity
+              layer.translateBy(x: size.width / 2 + frame.x, y: size.height / 2 + frame.y)
+              let color = colors[piece.index % colors.count]
+              layer.scaleBy(x: frame.scale, y: frame.scale)
+              if piece.index.isMultiple(of: 7) {
+                layer.rotate(by: .radians(0.26 * sin(frame.angle)))
+                layer.fill(Self.star, with: .color(Color("AccentColor")))
+              } else if piece.index.isMultiple(of: 3) {
+                layer.fill(Path(ellipseIn: CGRect(x: -2.4, y: -2.4, width: 4.8, height: 4.8)), with: .color(color))
+              } else {
+                layer.rotate(by: .radians(frame.angle))
+                layer.scaleBy(x: 0.3 + 0.7 * abs(cos(frame.angle * 1.7)), y: 1)
+                let length = CGFloat(7 + piece.index % 5)
+                layer.fill(Path(roundedRect: CGRect(x: -2, y: -length / 2, width: 4, height: length), cornerRadius: 1.5),
+                  with: .color(color))
+              }
+            }
           }
         }
       }
-      .allowsHitTesting(false).accessibilityHidden(true).ignoresSafeArea()
-      .task {
-        start = Date()
-        try? await Task.sleep(for: .seconds(4))
-        done = true
-      }
     }
+    .frame(width: 240, height: 240)
+    .allowsHitTesting(false)
+    .accessibilityHidden(true)
+    .task {
+      guard !reduced else { return }
+      start = Date()
+      try? await Task.sleep(for: .seconds(OnboardingBurst.duration))
+      start = nil
+    }
+  }
+
+  private static let star = Path { path in
+    path.move(to: CGPoint(x: 0, y: -7))
+    for point in [CGPoint(x: 5, y: 0), CGPoint(x: 0, y: 7), CGPoint(x: -5, y: 0), CGPoint(x: 0, y: -7)] {
+      path.addQuadCurve(to: point, control: .zero)
+    }
+    path.closeSubpath()
   }
 }
