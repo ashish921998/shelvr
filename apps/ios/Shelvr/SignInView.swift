@@ -169,14 +169,19 @@ struct SignInView: View {
       guard !appleInFlight else { return }
       AppleAuthorization.start(nonce: beginApple()) { finishApple($0) }
     case "google": signIn(provider: "google") { try await googleSignIn() }
-    default: anonymousSignIn()
+    #if DEBUG
+      case "anonymous": anonymousSignIn()
+    #endif
+    default: return
     }
   }
 
+  #if DEBUG
   private func anonymousSignIn() {
     begin("anonymous")
     signIn(provider: "anonymous") { try await backend.signIn(.anonymous, welcome: welcome) }
   }
+  #endif
 
   private func finishApple(_ result: AppleAuthorizationOutcome) {
     appleInFlight = false
