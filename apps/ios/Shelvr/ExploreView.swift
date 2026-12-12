@@ -41,12 +41,21 @@ struct ExploreView: View {
     return [first, second]
   }
 
+  private var firstPlan: FirstPlan? { backend.userID.flatMap { FirstPlan.kept(for: $0) } }
+
   var body: some View {
     ScrollView {
       LazyVStack(alignment: .leading, spacing: 22) {
+        if let plan = firstPlan {
+          DisclosureGroup(copy("firstPlan.open")) {
+            FirstPlanCard(plan: plan, interactive: true).padding(.top, 12)
+          }
+          .font(.headline).padding(16).background(palette.surface, in: .rect(cornerRadius: 22))
+          .padding(.horizontal, 20)
+        }
         chips
         if page != nil && !pageCached && rows.isEmpty, let link = AppLink("/how-to-share") {
-          if SampleReel.all.isEmpty {
+          if SampleReel.all.isEmpty && firstPlan == nil {
             ContentUnavailableView {
               Label(copy("homePlaces.emptyTitle"), systemImage: "bookmark")
             } description: {

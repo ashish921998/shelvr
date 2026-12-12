@@ -8,7 +8,7 @@ internal import SubjectLift
 /// so the capture becomes a die-cut sticker of the chair alone; "save this image" names nothing
 /// and stays a plain image. Asking for a sticker or a cutout lifts the main object even when its
 /// name doesn't match what Vision sees.
-struct StickerTarget {
+nonisolated struct StickerTarget {
   /// The object words, singular, from before any "to", "into", or "for" (which names a space
   /// or a purpose, not the object).
   let nouns: [String]

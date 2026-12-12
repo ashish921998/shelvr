@@ -464,6 +464,31 @@
     <string name="tripTeaser_cityAmsterdam" formatted="false">암스테르담</string>
     <string name="tripTeaser_cityRome" formatted="false">로마</string>
     <string name="tripTeaser_cityCopenhagen" formatted="false">코펜하겐</string>
+    <string name="tripTeaser_cityMiami" formatted="false">마이애미</string>
+    <string name="tripTeaser_cityBoston" formatted="false">보스턴</string>
+    <string name="tripTeaser_citySanDiego" formatted="false">샌디에이고</string>
+    <string name="tripTeaser_cityHouston" formatted="false">휴스턴</string>
+    <string name="tripTeaser_cityAtlanta" formatted="false">애틀랜타</string>
+    <string name="tripTeaser_cityNashville" formatted="false">내슈빌</string>
+    <string name="tripTeaser_cityDenver" formatted="false">덴버</string>
+    <string name="tripTeaser_cityPhiladelphia" formatted="false">필라델피아</string>
+    <string name="tripTeaser_cityWashingtonDc" formatted="false">워싱턴 D.C.</string>
+    <string name="tripTeaser_cityPortland" formatted="false">포틀랜드 (오리건주)</string>
+    <string name="tripTeaser_cityOrlando" formatted="false">올랜도</string>
+    <string name="tripTeaser_citySanAntonio" formatted="false">샌안토니오</string>
+    <string name="tripTeaser_cityDubai" formatted="false">두바이</string>
+    <string name="tripTeaser_cityBangkok" formatted="false">방콕</string>
+    <string name="tripTeaser_citySingapore" formatted="false">싱가포르</string>
+    <string name="tripTeaser_citySydney" formatted="false">시드니</string>
+    <string name="tripTeaser_cityMelbourne" formatted="false">멜버른</string>
+    <string name="tripTeaser_cityIstanbul" formatted="false">이스탄불</string>
+    <string name="tripTeaser_cityVienna" formatted="false">빈</string>
+    <string name="tripTeaser_cityBudapest" formatted="false">부다페스트</string>
+    <string name="tripTeaser_cityDublin" formatted="false">더블린</string>
+    <string name="tripTeaser_cityMexicoCity" formatted="false">멕시코시티</string>
+    <string name="tripTeaser_cityBali" formatted="false">발리</string>
+    <string name="tripTeaser_cityOsaka" formatted="false">오사카</string>
+    <string name="tripTeaser_cityHongKong" formatted="false">홍콩</string>
     <string name="tripTeaser_cityMilan" formatted="false">밀라노</string>
     <string name="tripTeaser_sourceArticle" formatted="false">기사</string>
     <string name="tripTeaser_sourcePlace" formatted="false">저장한 장소</string>
@@ -826,6 +851,24 @@
     <string name="onboardingQ_goalFood" formatted="false">맛집</string>
     <string name="onboardingQ_goalFoodBody" formatted="false">내 주변, 이번 주</string>
     <string name="onboardingQ_goalEverything" formatted="false">조금씩 전부</string>
+    <string name="firstPlan_style" formatted="false">어떤 데이트가 좋으세요?</string>
+    <string name="firstPlan_spend" formatted="false">몇 곳에 들르고 싶으세요?</string>
+    <string name="firstPlan_simple" formatted="false">가볍게 · 두 곳</string>
+    <string name="firstPlan_extra" formatted="false">특별하게 · 세 곳</string>
+    <string name="firstPlan_party" formatted="false">누구와 여행하세요?</string>
+    <string name="firstPlan_solo" formatted="false">혼자</string>
+    <string name="firstPlan_couple" formatted="false">연인</string>
+    <string name="firstPlan_friends" formatted="false">친구</string>
+    <string name="firstPlan_family" formatted="false">가족</string>
+    <string name="firstPlan_focus" formatted="false">여행에서 가장 먼저 하고 싶은 것은요?</string>
+    <string name="firstPlan_date" formatted="false">%{city} 데이트</string>
+    <string name="firstPlan_trip" formatted="false">%{city} 여행</string>
+    <string name="firstPlan_example" formatted="false">오스틴 예시 일정이에요. 방문 전 영업시간과 가격을 확인하세요.</string>
+    <string name="firstPlan_note" formatted="false">방문 전 영업시간과 가격을 확인하세요.</string>
+    <string name="firstPlan_fromReel" formatted="false">릴스에서</string>
+    <string name="firstPlan_suggested" formatted="false">추천</string>
+    <string name="firstPlan_keep" formatted="false">내 일정 저장</string>
+    <string name="firstPlan_open" formatted="false">나의 첫 일정</string>
     <string name="onboardingQ_forkTitle" formatted="false">무엇부터 계획할까요?</string>
     <string name="onboardingQ_forkNote" formatted="false">지금은 하나만 고르세요. 나머지는 나중에 해도 돼요.</string>
     <string name="onboardingQ_cityBody" formatted="false">그 도시의 숨은 명소를 담은 실제 릴로 연습해 볼게요.</string>

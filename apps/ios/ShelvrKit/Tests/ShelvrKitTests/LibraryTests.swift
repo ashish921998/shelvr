@@ -150,8 +150,13 @@ import Testing
   }
 }
 
-@Test func loadingPlaceholderDecodesWithItsTitleAndCity() {
+@Test func loadingPlaceholderHasNoSourceAndNeedsNoReview() {
   let save = LibrarySave.placeholder(title: "Filler", city: "City name")
+  #expect(save.id == "placeholder")
+  #expect(save.status == "ready")
+  #expect(!save.needsReview)
+  #expect(save.sourceURL == nil)
+  #expect(save.coverSource == nil)
   #expect(save.title == "Filler")
   #expect(save.cities == ["City name"])
 }

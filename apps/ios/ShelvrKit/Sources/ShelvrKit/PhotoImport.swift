@@ -53,7 +53,7 @@ public struct ImportPhoto: Sendable {
 }
 
 protocol PhotoMutationClient: Sendable {
-  func mutation<T: Decodable>(_ name: String, with args: [String: ConvexEncodable?]?) async throws -> T
+  @concurrent func mutation<T: Decodable>(_ name: String, with args: [String: ConvexEncodable?]?) async throws -> T
 }
 
 extension ImportPhoto {

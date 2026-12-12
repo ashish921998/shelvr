@@ -451,6 +451,7 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = A10000000000000000000016 /* Debug.xcconfig */;
 			buildSettings = {
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 			};
 			name = Debug;
 		};
@@ -458,6 +459,7 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = A10000000000000000000017 /* Release.xcconfig */;
 			buildSettings = {
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 			};
 			name = Release;
 		};

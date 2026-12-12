@@ -108,8 +108,10 @@ public enum LibrarySearchState: Sendable {
 
 extension LibrarySave {
   public static func placeholder(title: String, city: String) -> Self {
-    let row: [String: Any] = ["_id": "placeholder", "_creationTime": 0, "title": title, "cities": [city], "status": "ready"]
-    return try! JSONDecoder().decode(Self.self, from: JSONSerialization.data(withJSONObject: row))
+    Self(_id: "placeholder", _creationTime: 0, fixtureKey: nil, title: title, siteName: nil, url: nil,
+      cities: [city], places: nil, type: nil, status: "ready", imageUrl: nil, heroImageUrl: nil,
+      failureReason: nil, enrichment: nil, description: nil, content: nil, note: nil, processingStartedAt: nil,
+      recipe: nil, products: nil, media: nil, articleMedia: nil, placePins: nil)
   }
 
   public var sourceURL: URL? {

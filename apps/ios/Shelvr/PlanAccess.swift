@@ -1,9 +1,9 @@
 import ShelvrKit
 import SwiftUI
 
-@MainActor @Observable
+@Observable
 final class PlanAccess {
-  struct Allowance: Decodable { let open: Bool; let limit, left: Int }
+  nonisolated struct Allowance: Decodable { let open: Bool; let limit, left: Int }
   private(set) var plan: ServerPlan?
   private(set) var allowance: Allowance?
   private(set) var receivedAllowance = false

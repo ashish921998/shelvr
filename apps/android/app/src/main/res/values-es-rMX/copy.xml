@@ -484,6 +484,31 @@
     <string name="tripTeaser_cityAmsterdam" formatted="false">Ámsterdam</string>
     <string name="tripTeaser_cityRome" formatted="false">Roma</string>
     <string name="tripTeaser_cityCopenhagen" formatted="false">Copenhague</string>
+    <string name="tripTeaser_cityMiami" formatted="false">Miami</string>
+    <string name="tripTeaser_cityBoston" formatted="false">Boston</string>
+    <string name="tripTeaser_citySanDiego" formatted="false">San Diego</string>
+    <string name="tripTeaser_cityHouston" formatted="false">Houston</string>
+    <string name="tripTeaser_cityAtlanta" formatted="false">Atlanta</string>
+    <string name="tripTeaser_cityNashville" formatted="false">Nashville</string>
+    <string name="tripTeaser_cityDenver" formatted="false">Denver</string>
+    <string name="tripTeaser_cityPhiladelphia" formatted="false">Filadelfia</string>
+    <string name="tripTeaser_cityWashingtonDc" formatted="false">Washington D. C.</string>
+    <string name="tripTeaser_cityPortland" formatted="false">Portland, Oregón</string>
+    <string name="tripTeaser_cityOrlando" formatted="false">Orlando</string>
+    <string name="tripTeaser_citySanAntonio" formatted="false">San Antonio</string>
+    <string name="tripTeaser_cityDubai" formatted="false">Dubái</string>
+    <string name="tripTeaser_cityBangkok" formatted="false">Bangkok</string>
+    <string name="tripTeaser_citySingapore" formatted="false">Singapur</string>
+    <string name="tripTeaser_citySydney" formatted="false">Sydney</string>
+    <string name="tripTeaser_cityMelbourne" formatted="false">Melbourne</string>
+    <string name="tripTeaser_cityIstanbul" formatted="false">Estambul</string>
+    <string name="tripTeaser_cityVienna" formatted="false">Viena</string>
+    <string name="tripTeaser_cityBudapest" formatted="false">Budapest</string>
+    <string name="tripTeaser_cityDublin" formatted="false">Dublín</string>
+    <string name="tripTeaser_cityMexicoCity" formatted="false">Ciudad de México</string>
+    <string name="tripTeaser_cityBali" formatted="false">Bali</string>
+    <string name="tripTeaser_cityOsaka" formatted="false">Osaka</string>
+    <string name="tripTeaser_cityHongKong" formatted="false">Hong Kong</string>
     <string name="tripTeaser_cityMilan" formatted="false">Milán</string>
     <string name="tripTeaser_sourceArticle" formatted="false">Artículo</string>
     <string name="tripTeaser_sourcePlace" formatted="false">Lugar guardado</string>
@@ -876,6 +901,24 @@
     <string name="onboardingQ_goalFood" formatted="false">Lugares para comer</string>
     <string name="onboardingQ_goalFoodBody" formatted="false">Cerca de mí, esta semana</string>
     <string name="onboardingQ_goalEverything" formatted="false">Un poco de todo</string>
+    <string name="firstPlan_style" formatted="false">¿Cómo sería tu cita ideal?</string>
+    <string name="firstPlan_spend" formatted="false">¿Cuántas paradas quieres hacer?</string>
+    <string name="firstPlan_simple" formatted="false">Algo sencillo · dos paradas</string>
+    <string name="firstPlan_extra" formatted="false">Algo especial · tres paradas</string>
+    <string name="firstPlan_party" formatted="false">¿Con quién viajas?</string>
+    <string name="firstPlan_solo" formatted="false">Solo yo</string>
+    <string name="firstPlan_couple" formatted="false">Mi pareja</string>
+    <string name="firstPlan_friends" formatted="false">Amigos</string>
+    <string name="firstPlan_family" formatted="false">Familia</string>
+    <string name="firstPlan_focus" formatted="false">¿Qué prefieres hacer primero?</string>
+    <string name="firstPlan_date" formatted="false">Tu cita en %{city}</string>
+    <string name="firstPlan_trip" formatted="false">Tu viaje a %{city}</string>
+    <string name="firstPlan_example" formatted="false">Un ejemplo en Austin. Consulta horarios y precios antes de ir.</string>
+    <string name="firstPlan_note" formatted="false">Consulta horarios y precios antes de ir.</string>
+    <string name="firstPlan_fromReel" formatted="false">Del reel</string>
+    <string name="firstPlan_suggested" formatted="false">Sugerencia</string>
+    <string name="firstPlan_keep" formatted="false">Guardar mi plan</string>
+    <string name="firstPlan_open" formatted="false">Mi primer plan</string>
     <string name="onboardingQ_forkTitle" formatted="false">¿Qué quieres planear primero?</string>
     <string name="onboardingQ_forkNote" formatted="false">Elige uno ahora. Lo otro puedes hacerlo después.</string>
     <string name="onboardingQ_cityBody" formatted="false">Practicaremos con un reel real sobre sus joyas escondidas.</string>

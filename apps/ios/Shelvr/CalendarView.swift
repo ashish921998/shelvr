@@ -496,9 +496,7 @@ private struct CalendarStopPhoto: View {
         }
       }
       .overlay(alignment: .topLeading) {
-        Text("\(number)").font(.caption2.bold()).monospacedDigit().foregroundStyle(onColor)
-          .frame(width: 20, height: 20).background(Circle().fill(color))
-          .overlay(Circle().stroke(.white, lineWidth: 1.5))
+        PlanStopBadge(number: number, color: color, onColor: onColor)
           .padding(4)
       }
       .task(id: source.id) {

@@ -258,7 +258,7 @@ public final class Backend {
   }
 
   public func deleteAccount() async throws {
-    try await deletion.perform(allowed: status == .signedIn && !signingOut) {
+    try await deletion.perform(account: userID) {
       try await self.client.mutation("users:deleteCurrentUserAccount")
     } afterAcceptance: {
       if let credential = SiriCredential.current() { self.retireSiri(credential) }
@@ -392,19 +392,19 @@ public struct BackendClient: @unchecked Sendable, PhotoMutationClient {
   fileprivate func login() async -> Result<String, Error> { await sdk.login() }
   fileprivate func logout() async { await sdk.logout() }
 
-  public func mutation<T: Decodable>(_ name: String, with args: [String: ConvexEncodable?]? = nil) async throws -> T {
+  @concurrent public func mutation<T: Decodable>(_ name: String, with args: [String: ConvexEncodable?]? = nil) async throws -> T {
     try await sdk.mutation(name, with: args)
   }
 
-  public func mutation(_ name: String, with args: [String: ConvexEncodable?]? = nil) async throws {
+  @concurrent public func mutation(_ name: String, with args: [String: ConvexEncodable?]? = nil) async throws {
     try await sdk.mutation(name, with: args)
   }
 
-  public func action<T: Decodable>(_ name: String, with args: [String: ConvexEncodable?]? = nil) async throws -> T {
+  @concurrent public func action<T: Decodable>(_ name: String, with args: [String: ConvexEncodable?]? = nil) async throws -> T {
     try await sdk.action(name, with: args)
   }
 
-  public func action(_ name: String, with args: [String: ConvexEncodable?]? = nil) async throws {
+  @concurrent public func action(_ name: String, with args: [String: ConvexEncodable?]? = nil) async throws {
     try await sdk.action(name, with: args)
   }
 }

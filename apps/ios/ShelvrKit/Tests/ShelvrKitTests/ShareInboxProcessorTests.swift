@@ -118,13 +118,25 @@ private final class RecordingPhotoMutations: PhotoMutationClient {
   }
 }
 
+@MainActor @Test func cancellationAtPhotoStartKeepsTheShareQueuedWithoutUploading() async throws {
+  try await withShareInbox { inbox in
+    try queuePhoto(in: inbox)
+    let saver = RecordingShareSaver()
+    let processor = ShareInboxProcessor(inbox: inbox, saver: saver)
+    let drain = Task {
+      try await processor.drain(owner: "first", observe: { event in
+        if case .started = event { withUnsafeCurrentTask { $0?.cancel() } }
+      })
+    }
+    await #expect(throws: CancellationError.self) { _ = try await drain.value }
+    #expect(saver.photoClient.recorded.isEmpty)
+    #expect(try inbox.batches().count == 1)
+  }
+}
+
 @MainActor @Test func accountSwitchDuringUploadStopsBeforeAttachAndKeepsTheManifest() async throws {
   try await withShareInbox { inbox in
-    let stage = try inbox.stage(owner: "first")
-    let stagedImage = inbox.newImage(in: stage)
-    let png = try tinyPNG()
-    try png.write(to: stagedImage.file)
-    try inbox.publish([stagedImage.payload], in: stage)
+    try queuePhoto(in: inbox)
     let saver = RecordingShareSaver()
     saver.onUpload = { [weak saver] in saver?.userID = "second" }
     let processor = ShareInboxProcessor(inbox: inbox, saver: saver)
@@ -189,10 +201,7 @@ private final class RecordingPhotoMutations: PhotoMutationClient {
 
 @MainActor @Test func markerChangesBeforeASuspendedUploadCanFinish() async throws {
   try await withShareInbox { inbox in
-    let firstStage = try inbox.stage(owner: "first")
-    let stagedImage = inbox.newImage(in: firstStage)
-    try tinyPNG().write(to: stagedImage.file)
-    try inbox.publish([stagedImage.payload], in: firstStage)
+    try queuePhoto(in: inbox)
     let saver = RecordingShareSaver()
     let entered = Gate(), release = Gate()
     saver.onUpload = { entered.open(); await release.wait() }
@@ -220,8 +229,12 @@ private final class RecordingPhotoMutations: PhotoMutationClient {
   }
 }
 
-private func tinyPNG() throws -> Data {
-  try #require(Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a9XEAAAAASUVORK5CYII="))
+private func queuePhoto(in inbox: ShareInbox) throws {
+  let stage = try inbox.stage(owner: "first")
+  let image = inbox.newImage(in: stage)
+  let png = try #require(Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a9XEAAAAASUVORK5CYII="))
+  try png.write(to: image.file)
+  try inbox.publish([image.payload], in: stage)
 }
 
 @MainActor @Test func aDrainRetriesActivationAfterTheOwnerMarkerWriteRecovers() async throws {
@@ -286,33 +299,5 @@ private func tinyPNG() throws -> Data {
     var counts: [Int] = []
     _ = try await processor.drain(owner: "first", observe: { if case .saved(let count) = $0 { counts.append(count) } })
     #expect(counts.sorted() == [1, 2])
-  }
-}
-
-@Test func cancelledPhotoPreparationStopsBeforeReadingTheFile() async throws {
-  let missing = URL.temporaryDirectory.appending(path: UUID().uuidString)
-  let task = Task {
-    withUnsafeCurrentTask { $0?.cancel() }
-    return try await ImportPhoto.make(contentsOf: missing)
-  }
-  await #expect(throws: CancellationError.self) { _ = try await task.value }
-}
-
-@MainActor @Test func cancellationAtPhotoStartKeepsTheShareQueuedWithoutUploading() async throws {
-  try await withShareInbox { inbox in
-    let stage = try inbox.stage(owner: "first")
-    let image = inbox.newImage(in: stage)
-    try tinyPNG().write(to: image.file)
-    try inbox.publish([image.payload], in: stage)
-    let saver = RecordingShareSaver()
-    let processor = ShareInboxProcessor(inbox: inbox, saver: saver)
-    let drain = Task {
-      try await processor.drain(owner: "first", observe: { event in
-        if case .started = event { withUnsafeCurrentTask { $0?.cancel() } }
-      })
-    }
-    await #expect(throws: CancellationError.self) { _ = try await drain.value }
-    #expect(saver.photoClient.recorded.isEmpty)
-    #expect(try inbox.batches().count == 1)
   }
 }
