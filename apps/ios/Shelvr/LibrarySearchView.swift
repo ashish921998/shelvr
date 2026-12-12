@@ -1,14 +1,14 @@
 import ShelvrKit
 import SwiftUI
 
-struct SearchTabView: View {
+struct LibrarySearchView: View {
   struct SearchSeed: Equatable {
     let id = UUID()
     let term: String
   }
 
   @Binding var seed: SearchSeed?
-  let focusChanged: (Bool) -> Void
+  @Binding var history: RecentSearches
 
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
@@ -48,11 +48,24 @@ struct SearchTabView: View {
   var body: some View {
     ScrollView {
       LazyVStack(alignment: .leading, spacing: 10) {
-        field
         if !cityChips.isEmpty { chips }
         if query.isEmpty {
+          if city == nil {
+            ForEach(history.terms, id: \.self) { term in
+              HStack {
+                Button { history.record(term); search = term; focused = false } label: {
+                  Label(term, systemImage: "clock.arrow.circlepath")
+                    .lineLimit(1).frame(maxWidth: .infinity, minHeight: ShelvrStyle.hitTarget, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                Button { history.remove(term) } label: {
+                  Image(systemName: "xmark").foregroundStyle(palette.muted).frame(width: ShelvrStyle.hitTarget, height: ShelvrStyle.hitTarget).contentShape(Rectangle())
+                }.accessibilityLabel(copy("search.clear") + " " + term)
+              }
+            }
+          }
           if recentsFailed || cityFailed {
-            Button(copy("common.retry")) { browseAttempt += 1 }.frame(minHeight: 44)
+            Button(copy("common.retry")) { browseAttempt += 1 }.frame(minHeight: ShelvrStyle.hitTarget)
           }
           ForEach(browsed) {
             LibrarySavePill(save: $0)
@@ -66,6 +79,9 @@ struct SearchTabView: View {
       }
       .padding(.horizontal, 20).padding(.vertical, 12)
     }
+    .safeAreaInset(edge: .top, spacing: 0) {
+      searchBox.padding(.horizontal, 20).padding(.vertical, 8).background(palette.background)
+    }
     .foregroundStyle(palette.foreground)
     .background(palette.background.ignoresSafeArea())
     .scrollDismissesKeyboard(.interactively)
@@ -74,8 +90,7 @@ struct SearchTabView: View {
     .onAppear {
       if !focusedOnce { focused = true; focusedOnce = true }
     }
-    .onChange(of: focused, initial: true) { focusChanged(focused) }
-    .onDisappear { focusChanged(false) }
+    .onDisappear { focused = false }
     .onChange(of: seed, initial: true) { _, next in
       if let next, seed == next {
         search = next.term
@@ -109,32 +124,17 @@ struct SearchTabView: View {
     }
   }
 
-  private var field: some View {
-    HStack(spacing: 12) {
-      searchBox
-      if focused {
-        Button(copy("common.cancel")) {
-          search = ""
-          focused = false
-        }
-        .font(.body).foregroundStyle(palette.foreground).frame(minHeight: 44)
-        .transition(.move(edge: .trailing).combined(with: .opacity))
-      }
-    }
-    .animation(.snappy, value: focused)
-  }
-
   private var searchBox: some View {
     HStack(spacing: 8) {
       Image(systemName: "magnifyingglass").foregroundStyle(palette.muted).accessibilityHidden(true)
       TextField(copy("search.placeholder"), text: $search)
         .textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.search)
-        .focused($focused).onSubmit { focused = false }
+        .focused($focused).onSubmit { history.record(query); focused = false }
         .font(.body)
       if !search.isEmpty {
-        Button { search = "" } label: {
+        Button { search = ""; focused = true } label: {
           Image(systemName: "xmark").font(.footnote.weight(.bold)).foregroundStyle(palette.muted)
-            .frame(width: ShelvrStyle.hitTarget, height: ShelvrStyle.hitTarget)
+            .frame(width: ShelvrStyle.hitTarget, height: ShelvrStyle.hitTarget).contentShape(Rectangle())
         }.accessibilityLabel(copy("search.clear"))
       }
     }
@@ -148,7 +148,7 @@ struct SearchTabView: View {
         ForEach(cityChips, id: \.self) { name in
           Button { city = city == name ? nil : name } label: {
             Text(name).font(.subheadline.weight(.semibold)).lineLimit(1)
-              .padding(.horizontal, 14).frame(minHeight: 44)
+              .padding(.horizontal, 14).frame(minHeight: ShelvrStyle.hitTarget)
               .foregroundStyle(city == name ? palette.onInk : palette.foreground)
               .background(city == name ? palette.ink : palette.frame, in: Capsule())
           }

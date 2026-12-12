@@ -69,6 +69,8 @@ extension AppLink {
     fragment = nil
   }
 
+  public static let librarySearch = AppLink(path: ["library-search"], query: [])
+
   public static func item(_ id: String, from: String? = nil) -> AppLink {
     AppLink(path: ["item", id], query: from.map { [URLQueryItem(name: "from", value: $0)] } ?? [])
   }
