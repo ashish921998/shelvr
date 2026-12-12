@@ -241,6 +241,39 @@ describe("the slim city page", () => {
   });
 });
 
+describe("Library's city scan over slim rows with titles and links", () => {
+  it(
+    "counts every save it counted before the rows carried titles and links",
+    { timeout: 60_000 },
+    async () => {
+      const { base, t, userId } = await setup();
+      const places = ["p".repeat(3_700)];
+      for (let start = 0; start < 1_000; start += 50) {
+        await base.run(async (ctx) => {
+          for (let i = start; i < start + 50; i += 1) {
+            await insertSave(ctx, {
+              userId,
+              type: "link",
+              status: "ready",
+              title: `Lisbon ${i} ${"t".repeat(300)}`,
+              url: `https://example.com/${i}/${"u".repeat(300)}`,
+              cities: ["Lisbon"],
+              places,
+              tags: [],
+              searchText: `Lisbon ${i}`,
+            });
+          }
+        });
+      }
+
+      const cities = await t.query(api.items.listCities, {});
+      expect(cities).toEqual([
+        expect.objectContaining({ city: "Lisbon", count: 1_000 }),
+      ]);
+    },
+  );
+});
+
 describe("a city space filed before every save fit", () => {
   it("reads its newest saves first once the older ones are filed", async () => {
     const { base, t, userId, seed } = await setup();

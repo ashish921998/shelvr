@@ -36,7 +36,7 @@ import {
 } from "./freeSaves";
 import { logEvent } from "./model/log";
 import { rateLimiter } from "./model/rateLimiter";
-import { takeWithinBytes } from "./model/readBudget";
+import { approximateDocBytes, takeWithinBytes } from "./model/readBudget";
 import { userVisits, visitMatcher } from "./model/placeVisits";
 import {
   cityKey,
@@ -324,7 +324,11 @@ async function readySavePlaceRows(
       .query("savePlaces")
       .withIndex("by_user_and_savedAt", (q) => q.eq("userId", userId))
       .order("desc"),
-    { maxRows: CITY_SCAN_ROWS, maxBytes: CITY_SCAN_BYTES },
+    {
+      maxRows: CITY_SCAN_ROWS,
+      maxBytes: CITY_SCAN_BYTES,
+      sizeOf: (row) => approximateDocBytes(placeSaveOf(row)),
+    },
   );
   if (rows.length >= CITY_SCAN_ROWS || bytes >= CITY_SCAN_BYTES) {
     logEvent("info", "ready_scan_limit_reached", {
