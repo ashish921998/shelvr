@@ -886,6 +886,12 @@
     <string name="aha_reelTeaser" formatted="false">이 릴스 속 %{city} 장소 3곳</string>
     <string name="aha_fromReel" formatted="false">%{handle}님의 릴스에서</string>
     <string name="aha_reelBy" formatted="false">%{handle}님의 샘플 릴스</string>
+    <string name="starterReels_title" formatted="false">릴스로 시작해 보세요</string>
+    <string name="starterReels_body" formatted="false">하나를 저장하면 장소가 지도에 담겨요.</string>
+    <string name="starterReels_save" formatted="false">내 지도에 저장</string>
+    <string name="starterReels_openReel" formatted="false">릴스 보기</string>
+    <string name="starterReels_mapTitle" formatted="false">%{city} 릴스 속 장소</string>
+    <string name="starterReels_mapBody" formatted="false">릴스를 저장하면 지도에 계속 남아요.</string>
     <string name="welcomeLetter_title" formatted="false">계획은 덜, 외출은 더</string>
     <string name="welcomeLetter_body" formatted="false">Shelvr에 오신 걸 환영해요. 늘 가보고 싶던 장소를 위한 앱이에요. 릴스나 게시물을 공유하면 Shelvr가 장소를 찾아 지도에 핀으로 표시하고 데이트나 여행 계획으로 만들어 드려요. 이번 주에 저장한 곳부터 시작해 보세요.</string>
     <string name="welcomeLetter_signature" formatted="false">Ashish</string>
