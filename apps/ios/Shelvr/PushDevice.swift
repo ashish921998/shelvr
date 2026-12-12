@@ -2,12 +2,12 @@ import ShelvrKit
 import SwiftUI
 import UserNotifications
 
-@MainActor
-final class PushDevice: NSObject, UIApplicationDelegate, nonisolated UNUserNotificationCenterDelegate, nonisolated ObservableObject {
-  @Published private(set) var delivery = PushDeliveryState()
-  @Published var link: AppLink?
-  @Published private(set) var authorizationRevision = 0
-  @Published private(set) var blockedSession: UUID?
+@Observable
+final class PushDevice: NSObject, UIApplicationDelegate, nonisolated UNUserNotificationCenterDelegate {
+  private(set) var delivery = PushDeliveryState()
+  var link: AppLink?
+  private(set) var authorizationRevision = 0
+  private(set) var blockedSession: UUID?
 
   func requestAuthorization() async throws -> Bool {
     let center = UNUserNotificationCenter.current()
@@ -118,7 +118,7 @@ final class PushDevice: NSObject, UIApplicationDelegate, nonisolated UNUserNotif
 }
 
 struct PushRegistrationView: ViewModifier {
-  @ObservedObject var device: PushDevice
+  let device: PushDevice
   @Environment(Backend.self) private var backend
   @Environment(\.scenePhase) private var phase
   @Environment(\.copy) private var copy

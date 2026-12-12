@@ -81,10 +81,11 @@ describe("ahaReel", () => {
   });
 });
 
-it("ships the same practice reels and mapped places in Swift", async () => {
+it("ships matching Swift reels and mapped places for every Expo city", async () => {
   const { default: swift } =
     await import("../../../ios/Shelvr/OnboardingReels.json");
-  expect(swift).toEqual(
+  const expoCities = new Set<string>(SAMPLE_CITY_IDS);
+  expect(swift.filter(({ id }) => expoCities.has(id))).toEqual(
     [...SAMPLE_CITY_IDS].sort().map((id) => {
       const reel = ahaReel(id);
       return {

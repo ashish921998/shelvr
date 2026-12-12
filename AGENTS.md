@@ -6,6 +6,9 @@ Read `CLAUDE.md` before changing code. It is the detailed source of truth for
 the product model, architecture, commands, and conventions. Keep this file
 short and use it as the routing layer rather than duplicating that reference.
 
+For Swift changes and reviews, use the `write-swift` skill. Check `swift --version`
+and the target’s isolation settings before applying its concurrency guidance.
+
 Before editing native app code, consult the Expo SDK 58 documentation linked in
 `CLAUDE.md`. Before editing `apps/backend/convex/**`, read
 `apps/backend/convex/_generated/ai/guidelines.md` and use the Convex-specific

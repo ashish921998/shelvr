@@ -66,6 +66,18 @@ struct MetaLine: View {
   }
 }
 
+struct PlanStopBadge: View {
+  let number: Int
+  let color: Color
+  let onColor: Color
+
+  var body: some View {
+    Text("\(number)").font(.caption2.bold()).monospacedDigit().foregroundStyle(onColor)
+      .frame(width: 20, height: 20).background(Circle().fill(color))
+      .overlay(Circle().stroke(.white, lineWidth: 1.5))
+  }
+}
+
 struct TileRow<Tile: View, Trailing: View>: View {
   let title: String
   var titleLines: Int? = 2

@@ -106,7 +106,7 @@ extension HomeHeader where Extra == EmptyView {
   }
 }
 
-struct HomeHeaderShape: Shape {
+nonisolated struct HomeHeaderShape: Shape {
   func path(in rect: CGRect) -> Path {
     RoundedRectangle(cornerRadius: 15, style: .continuous).path(in: rect)
   }
@@ -135,7 +135,7 @@ struct HomeMapBadge: View {
   }
 }
 
-struct TeardropPin: Shape {
+nonisolated struct TeardropPin: Shape {
   func path(in rect: CGRect) -> Path {
     let radius = rect.width / 2
     let center = CGPoint(x: rect.midX, y: rect.minY + radius)
