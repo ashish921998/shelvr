@@ -207,7 +207,7 @@ struct OnboardingForm: View {
         entered = Date()
         if progress.viewed?.contains(step) != true {
           progress.viewed = (progress.viewed ?? []).union([step]); persist()
-          Analytics.capture("onboarding_step_viewed", stepProperties(step))
+          Analytics.capture("onboarding_step_viewed", progress.stepProperties(step))
         }
       }
       .task {
@@ -474,15 +474,10 @@ struct OnboardingForm: View {
     }
   }
 
-  private func stepProperties(_ step: OnboardingProgress.Step) -> [String: Any] {
-    ["step_id": OnboardingProgress.stepIDs[step] ?? step.rawValue, "step_index": progress.steps.firstIndex(of: step) ?? 0,
-      "flow_version": OnboardingProgress.flowVersion]
-  }
-
   private func recordCompletion(skipped skip: Bool) {
     if progress.completed?.contains(progress.step) != true {
       progress.completed = (progress.completed ?? []).union([progress.step]); persist()
-      var properties = stepProperties(progress.step)
+      var properties = progress.stepProperties(progress.step)
       properties["skipped"] = skip
       if progress.step == .goal, let goal = progress.goals.first { properties["goal"] = goal }
       properties["duration_ms"] = max(0, Int(Date().timeIntervalSince(entered) * 1000))
@@ -497,7 +492,8 @@ struct OnboardingForm: View {
       busy = true
       Task {
         let granted = skip ? false : (try? await pushDevice.requestAuthorization()) == true
-        Analytics.capture("onboarding_notifications", ["action": skip ? "skip" : "allow", "granted": granted])
+        Analytics.capture("onboarding_notifications", ["action": skip ? "skip" : "allow", "granted": granted,
+          "flow_version": OnboardingProgress.flowVersion])
         if granted { pushDevice.retryEnrollment() }
         recordCompletion(skipped: skip); progress.advance(); persist(); busy = false
       }

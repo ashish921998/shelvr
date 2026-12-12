@@ -106,3 +106,40 @@ import ShelvrInbox
   let days = FirstPlan(progress).days(in: places)
   #expect(days.flatMap { $0 }.filter { $0.name.lowercased() == "nima sushi" }.map(\.name) == ["NIMA Sushi"])
 }
+
+@Test func onlyWholeReelPlaceNamesAreAttributedToTheReel() {
+  let names = ["Mission San Jose", "Union Station", "Al Seef", "Jo’s Coffee"]
+  #expect(FirstPlan.Stop("morning", "Mission San José").isFromReel(names))
+  #expect(FirstPlan.Stop("morning", "JO'S COFFEE").isFromReel(names))
+  #expect(!FirstPlan.Stop("lunch", "Snooze Union Station").isFromReel(names))
+  #expect(!FirstPlan.Stop("lunch", "Al Fanar Restaurant Al Seef").isFromReel(names))
+  #expect(!FirstPlan.Stop("lunch", "Jo’s Coffee").isFromReel([]))
+}
+
+@Test func miamiReelSourcesSurviveReopeningAndTorontoDoesNotRepeatPai() throws {
+  let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../Shelvr")
+  struct Reel: Decodable {
+    struct Place: Decodable { let name: String }
+    let id: String
+    let places: [Place]
+  }
+  let reels = try JSONDecoder().decode([Reel].self, from: Data(contentsOf: folder.appendingPathComponent("OnboardingReels.json")))
+  let cities = try JSONDecoder().decode([String: FirstPlan.City].self, from: Data(contentsOf: folder.appendingPathComponent("FirstPlans.json")))
+  var progress = OnboardingProgress()
+  progress.choose(goal: "travel")
+  progress.party = .solo
+  progress.focus = .sights
+  progress.duration = 3
+  progress.city = "miami"
+  let reopened = try JSONDecoder().decode(FirstPlan.self, from: JSONEncoder().encode(FirstPlan(progress)))
+  let reel = try #require(reels.first { $0.id == reopened.city })
+  let miami = try #require(cities[reopened.city])
+  let first = try #require(reopened.days(in: miami).first)
+  #expect(first.filter { $0.isFromReel(reel.places.map(\.name)) }.map(\.name) == ["Vizcaya Museum & Gardens"])
+  #expect(first.contains { !$0.isFromReel(reel.places.map(\.name)) })
+  progress.city = "toronto"
+  let toronto = try #require(cities["toronto"])
+  let days = FirstPlan(progress).days(in: toronto)
+  #expect(days.count == 3)
+  #expect(days.flatMap { $0 }.filter { $0.name.lowercased().hasPrefix("pai") }.count == 1)
+}

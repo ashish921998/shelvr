@@ -260,7 +260,7 @@ public final class Backend {
   }
 
   public func deleteAccount() async throws {
-    try await deletion.perform(allowed: status == .signedIn && !signingOut) {
+    try await deletion.perform(account: userID) {
       try await self.client.mutation("users:deleteCurrentUserAccount")
     } afterAcceptance: {
       if let credential = SiriCredential.current() { self.retireSiri(credential) }

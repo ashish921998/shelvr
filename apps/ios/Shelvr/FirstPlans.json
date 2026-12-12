@@ -272,7 +272,7 @@
     "dessert": "Tochal ☆ Downtown",
     "walk": "Ontario Place",
     "lunch": "Raku",
-    "supper": "PAI",
+    "supper": "Pai Northern Thai Kitchen",
     "brunch": "Avenue Open Kitchen",
     "coffee": "Carbonic Coffee (Baldwin)",
     "days": [
@@ -944,14 +944,14 @@
         "Guard and Grace"
       ],
       [
-        "Denver Union Station",
+        "Union Station",
         "Mercantile Dining & Provision",
         "Larimer Square",
         "Rioja"
       ]
     ],
     "photos": {
-      "Denver Union Station": "stop-denver-union-station"
+      "Union Station": "stop-denver-union-station"
     },
     "icons": {
       "Confluence Park": "Park",

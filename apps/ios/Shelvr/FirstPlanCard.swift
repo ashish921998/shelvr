@@ -15,6 +15,10 @@ struct FirstPlanCard: View {
     return (try? JSONDecoder().decode([String: FirstPlan.City].self, from: data)) ?? [:]
   }()
 
+  private var reelPlaces: [String] {
+    SampleReel.all.first { $0.id == plan.city }?.places.map(\.name) ?? []
+  }
+
   private var city: String {
     let key = "tripTeaser.city" + plan.city.split(separator: "-").map { $0.capitalized }.joined()
     return copy(key)
@@ -76,7 +80,11 @@ struct FirstPlanCard: View {
     HStack(spacing: 12) {
       FirstPlanThumbnail(places: Self.cities[plan.city], stop: stop, number: index + 1, tripDay: plan.trip ? day + 1 : nil)
       VStack(alignment: .leading, spacing: 3) {
-        Text(copy(stop.label)).font(.subheadline).foregroundStyle(palette.muted)
+        let fromReel = stop.isFromReel(reelPlaces)
+        (Text(copy(stop.label)) + Text(" · ") +
+          Text(copy(fromReel ? "firstPlan.fromReel" : "firstPlan.suggested"))
+            .foregroundStyle(fromReel ? palette.primaryText : palette.muted))
+          .font(.subheadline).foregroundStyle(palette.muted)
         Text(stop.name).font(.headline).multilineTextAlignment(.leading)
       }
       Spacer(minLength: 0)

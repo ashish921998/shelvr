@@ -811,6 +811,8 @@ type MessageParams = {
   "firstPlan.trip": { city: string };
   "firstPlan.example": undefined;
   "firstPlan.note": undefined;
+  "firstPlan.fromReel": undefined;
+  "firstPlan.suggested": undefined;
   "firstPlan.keep": undefined;
   "firstPlan.open": undefined;
   "onboardingQ.forkTitle": undefined;

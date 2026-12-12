@@ -24,6 +24,15 @@ public struct FirstPlan: Codable, Equatable, Sendable {
     public let label: String
     public let name: String
 
+    public func isFromReel(_ places: [String]) -> Bool {
+      func key(_ value: String) -> String {
+        value.folding(options: [.diacriticInsensitive, .caseInsensitive, .widthInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+          .filter { $0.isLetter || $0.isNumber }
+      }
+      let expected = key(name)
+      return !expected.isEmpty && places.contains { key($0) == expected }
+    }
+
     init(_ label: String, _ name: String) {
       self.label = label
       self.name = name

@@ -13,8 +13,6 @@ struct ServerPlan: Decodable {
 }
 
 extension OnboardingHandoff {
-  static func key(_ account: String) -> String { "swift.onboarding.pending." + account }
-
   func save(_ account: String) throws {
     UserDefaults.standard.set(try JSONEncoder().encode(self), forKey: Self.key(account))
   }

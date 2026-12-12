@@ -5,7 +5,7 @@ public struct OnboardingProgress: Codable, Sendable {
     case opener, goal, savedCount, been, city, party, style, spend, focus, duration, chart, cityEcho, ahaShare, firstSave, ahaSpots, carousel, notifications, summary
   }
 
-  public static let flowVersion = 27
+  public static let flowVersion = 28
   public static let stepIDs: [Step: String] = [
     .opener: "opener", .savedCount: "saved_count", .goal: "goal", .been: "been_cities", .chart: "progress_chart",
     .city: "city", .cityEcho: "city_echo", .ahaShare: "aha_share", .firstSave: "first_save", .ahaSpots: "aha_spots",
@@ -125,11 +125,16 @@ public struct OnboardingProgress: Codable, Sendable {
     return all.indices.contains(index) ? all[index] : nil
   }
 
+  public func stepProperties(_ step: Step) -> [String: Any] {
+    ["step_id": Self.stepIDs[step] ?? step.rawValue, "step_index": steps.firstIndex(of: step) ?? 0,
+      "flow_version": Self.flowVersion]
+  }
+
   public var completedProperties: [String: Any] {
     let goalOrder = ["date", "travel", "food"].filter(goals.contains)
     let spaces = goalOrder.map { ["date": "Date nights", "travel": "Travel", "food": "Restaurants to try"][$0] ?? "" }
     return [
-      "save_pileup": [String](), "interests": spaces.filter { $0 == "Travel" }, "travel_vibes": spaces.filter { $0 == "Date nights" },
+      "flow_version": Self.flowVersion, "save_pileup": [String](), "interests": spaces.filter { $0 == "Travel" }, "travel_vibes": spaces.filter { $0 == "Date nights" },
       "sample_city": city.map { $0 as Any } ?? NSNull(), "goal": goalOrder.first.map { $0 as Any } ?? NSNull(), "goals": goalOrder,
       "saved_count": savedCount.map { $0.prefix(1).lowercased() + String($0.dropFirst()) as Any } ?? NSNull(),
       "been_count": visitedCities.count, "space_count": spaces.count, "space_names": spaces, "custom_space_count": 0,

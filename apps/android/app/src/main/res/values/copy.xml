@@ -887,7 +887,9 @@
     <string name="firstPlan_date" formatted="false">Your date in %{city}</string>
     <string name="firstPlan_trip" formatted="false">Your trip to %{city}</string>
     <string name="firstPlan_example" formatted="false">A sample plan for Austin. Check hours and prices before you go.</string>
-    <string name="firstPlan_note" formatted="false">Suggested stops beyond the reel. Check hours and prices before you go.</string>
+    <string name="firstPlan_note" formatted="false">Check hours and prices before you go.</string>
+    <string name="firstPlan_fromReel" formatted="false">From reel</string>
+    <string name="firstPlan_suggested" formatted="false">Suggested</string>
     <string name="firstPlan_keep" formatted="false">Keep my plan</string>
     <string name="firstPlan_open" formatted="false">My first plan</string>
     <string name="onboardingQ_forkTitle" formatted="false">What are you planning first?</string>

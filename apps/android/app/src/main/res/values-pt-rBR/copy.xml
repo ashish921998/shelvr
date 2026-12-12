@@ -912,7 +912,9 @@
     <string name="firstPlan_date" formatted="false">Seu encontro em %{city}</string>
     <string name="firstPlan_trip" formatted="false">Sua viagem para %{city}</string>
     <string name="firstPlan_example" formatted="false">Um exemplo em Austin. Confira horários e preços antes de ir.</string>
-    <string name="firstPlan_note" formatted="false">Outras sugestões além do reel. Confira horários e preços antes de ir.</string>
+    <string name="firstPlan_note" formatted="false">Confira horários e preços antes de ir.</string>
+    <string name="firstPlan_fromReel" formatted="false">Do reel</string>
+    <string name="firstPlan_suggested" formatted="false">Sugestão</string>
     <string name="firstPlan_keep" formatted="false">Guardar meu plano</string>
     <string name="firstPlan_open" formatted="false">Meu primeiro plano</string>
     <string name="onboardingQ_forkTitle" formatted="false">O que você quer planejar primeiro?</string>

@@ -862,7 +862,9 @@
     <string name="firstPlan_date" formatted="false">%{city}でのデート</string>
     <string name="firstPlan_trip" formatted="false">%{city}への旅</string>
     <string name="firstPlan_example" formatted="false">オースティンでのプラン例です。営業時間と料金は事前にご確認ください。</string>
-    <string name="firstPlan_note" formatted="false">リール以外のおすすめスポットです。営業時間と料金は事前にご確認ください。</string>
+    <string name="firstPlan_note" formatted="false">営業時間と料金は事前にご確認ください。</string>
+    <string name="firstPlan_fromReel" formatted="false">リールから</string>
+    <string name="firstPlan_suggested" formatted="false">おすすめ</string>
     <string name="firstPlan_keep" formatted="false">プランを保存</string>
     <string name="firstPlan_open" formatted="false">最初のプラン</string>
     <string name="onboardingQ_forkTitle" formatted="false">まず何を計画しますか？</string>

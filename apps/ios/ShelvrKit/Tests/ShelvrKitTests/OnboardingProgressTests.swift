@@ -255,7 +255,16 @@ import Testing
   #expect(properties["travel_vibes"] as? [String] == [])
   #expect(properties["been_count"] as? Int == 2)
   #expect(properties["sample_city"] as? String == "lisbon")
-  #expect(OnboardingProgress.flowVersion == 27)
+  #expect(properties["flow_version"] as? Int == 28)
+  for goal in ["date", "travel"] {
+    progress.choose(goal: goal)
+    for (index, step) in progress.steps.enumerated() {
+      let event = progress.stepProperties(step)
+      #expect(event["flow_version"] as? Int == 28)
+      #expect(event["step_index"] as? Int == index)
+      #expect(event["step_id"] as? String == (OnboardingProgress.stepIDs[step] ?? step.rawValue))
+    }
+  }
 }
 
 private enum OnboardingReplayTestError: Error { case temporarilyUnavailable }
