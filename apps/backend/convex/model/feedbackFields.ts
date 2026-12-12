@@ -5,6 +5,12 @@ export const feedbackSurfaceValidator = v.union(
   v.literal("profile"),
 );
 
+export const feedbackStoredSurfaceValidator = v.union(
+  v.literal("home"),
+  v.literal("profile"),
+  v.literal("chat"),
+);
+
 export const feedbackPlatformValidator = v.union(
   v.literal("ios"),
   v.literal("android"),

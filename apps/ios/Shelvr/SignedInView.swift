@@ -115,6 +115,7 @@ struct SignedInView: View {
         else { switch link.path.first {
         case "settings": AccountSettingsView()
         case "profile": AccountView().navigationTitle(copy("navigation.profile"))
+        case "support": SupportChatView()
         case "add-spots": AddSpotsView(open: open)
         case "passport-story": PassportStoryView()
         case "trips": TripsTabView()

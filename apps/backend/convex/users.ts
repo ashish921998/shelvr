@@ -297,7 +297,11 @@ async function deleteUserOwnedDataBatch(
 
   if (!(await deleteSentNotificationsBatch(ctx, userId))) return false;
 
-  if (!(await deleteFeedbackBatch(ctx, userId))) return false;
+  if (
+    !(await deleteFeedbackBatch(ctx, userId)) ||
+    !(await deleteSupportBatch(ctx, userId))
+  )
+    return false;
 
   const sub = await ctx.db
     .query("subscriptions")
@@ -393,6 +397,28 @@ async function deleteFeedbackBatch(
     await ctx.db.delete(submission._id);
   }
   return feedback.length !== DELETE_BATCH;
+}
+
+async function deleteSupportBatch(
+  ctx: MutationCtx,
+  userId: string,
+): Promise<boolean> {
+  const messages = await ctx.db
+    .query("supportMessages")
+    .withIndex("by_user", (q) => q.eq("userId", userId))
+    .take(DELETE_BATCH);
+  for (const message of messages) {
+    await ctx.db.delete(message._id);
+  }
+  if (messages.length === DELETE_BATCH) return false;
+  const threads = await ctx.db
+    .query("supportThreads")
+    .withIndex("by_user", (q) => q.eq("userId", userId))
+    .take(DELETE_BATCH);
+  for (const thread of threads) {
+    await ctx.db.delete(thread._id);
+  }
+  return threads.length !== DELETE_BATCH;
 }
 
 async function deleteCaptureTokensBatch(

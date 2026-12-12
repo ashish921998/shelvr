@@ -6,6 +6,7 @@ import {
   internalMutation,
   internalQuery,
   type ActionCtx,
+  type QueryCtx,
 } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { authedMutation, liveOwner } from "./model/auth";
@@ -16,6 +17,7 @@ import {
 } from "./model/feedbackFields";
 import { logEvent } from "./model/log";
 import { rateLimiter } from "./model/rateLimiter";
+import { REPLY_MARKER, replyAddress } from "./model/supportChat";
 import {
   classifyResendError,
   formatResendError,
@@ -181,7 +183,12 @@ export const claimDelivery = internalMutation({
         ? null
         : {
             key: deliveryKey(row._id, attempt),
-            body: feedbackEmailBody(config, row, user.email),
+            body: feedbackEmailBody(
+              config,
+              row,
+              user.email,
+              await chatThreadToken(ctx, row),
+            ),
             startedAt: now,
           });
     if (!env.RESEND_API_KEY || request === null) {
@@ -244,13 +251,39 @@ export const finishDelivery = internalMutation({
   },
 });
 
+async function chatThreadToken(
+  ctx: QueryCtx,
+  row: Doc<"feedbackSubmissions">,
+): Promise<string | undefined> {
+  if (row.surface !== "chat") return undefined;
+  const thread = await ctx.db
+    .query("supportThreads")
+    .withIndex("by_user", (q) => q.eq("userId", row.userId))
+    .unique();
+  return thread?.replyToken;
+}
+
+function chatReplyTo(token: string | undefined): string | undefined {
+  const domain = env.SUPPORT_REPLY_DOMAIN;
+  return token === undefined || !domain
+    ? undefined
+    : replyAddress(token, domain);
+}
+
 function feedbackEmailBody(
   config: FeedbackInboxConfig,
   row: Doc<"feedbackSubmissions">,
   accountEmail: string | undefined,
+  chatToken: string | undefined,
 ): string {
+  const chat = row.surface === "chat";
+  const threadReplyTo = chatReplyTo(chatToken);
+  const replyTo = threadReplyTo ?? accountEmail;
   const lines = [
-    `New Shelvr feedback from the ${row.surface} form.`,
+    ...(threadReplyTo !== undefined ? [REPLY_MARKER, ""] : []),
+    chat
+      ? "New message in Shelvr support chat."
+      : `New Shelvr feedback from the ${row.surface} form.`,
     "",
     row.message,
     "",
@@ -266,9 +299,11 @@ function feedbackEmailBody(
   return JSON.stringify({
     from: config.from,
     to: config.to,
-    subject: `Shelvr feedback (${row.surface})`,
+    subject: chat
+      ? `Shelvr support chat (${(chatToken ?? row.userId).slice(0, 8)})`
+      : `Shelvr feedback (${row.surface})`,
     text: lines.join("\n"),
-    ...(accountEmail === undefined ? {} : { reply_to: accountEmail }),
+    ...(replyTo === undefined ? {} : { reply_to: replyTo }),
   });
 }
 

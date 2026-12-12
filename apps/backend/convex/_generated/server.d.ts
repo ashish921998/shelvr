@@ -53,6 +53,7 @@ type Env = {
   readonly RESEND_API_KEY: string | undefined;
   readonly RESEND_FEEDBACK_FROM_EMAIL: string | undefined;
   readonly RESEND_FEEDBACK_INBOX_EMAIL: string | undefined;
+  readonly RESEND_INBOUND_WEBHOOK_SECRET: string | undefined;
   readonly RESEND_SEGMENT_ID: string | undefined;
   readonly RESEND_TOPIC_ID: string | undefined;
   readonly REVENUECAT_API_KEY: string | undefined;
@@ -61,6 +62,8 @@ type Env = {
   readonly REVENUECAT_WEBHOOK_SECRET: string | undefined;
   readonly SAVE_REMINDERS_ENABLED: string | undefined;
   readonly SERPAPI_KEY: string | undefined;
+  readonly SUPPORT_REPLY_DOMAIN: string | undefined;
+  readonly SUPPORT_REPLY_SENDERS: string | undefined;
   readonly TREG_API_KEY: string | undefined;
   readonly VIDEO_TRANSCRIPTS_ENABLED: string | undefined;
   readonly WAITLIST_SHARED_SECRET: string | undefined;

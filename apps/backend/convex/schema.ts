@@ -26,8 +26,13 @@ import {
 import {
   feedbackDeliveryStatusValidator,
   feedbackPlatformValidator,
-  feedbackSurfaceValidator,
+  feedbackStoredSurfaceValidator,
 } from "./model/feedbackFields";
+import {
+  handoffReasonValidator,
+  supportAuthorValidator,
+  supportModeValidator,
+} from "./model/supportChat";
 import {
   tripDayValidator,
   tripPaceValidator,
@@ -327,7 +332,7 @@ export default defineSchema({
   feedbackSubmissions: defineTable({
     userId: v.string(),
     message: v.string(),
-    surface: feedbackSurfaceValidator,
+    surface: feedbackStoredSurfaceValidator,
     platform: v.optional(feedbackPlatformValidator),
     appVersion: v.optional(v.string()),
     buildVariant: v.optional(v.string()),
@@ -342,6 +347,41 @@ export default defineSchema({
   })
     .index("by_user", ["userId"])
     .index("by_status_attempts", ["status", "attempts"]),
+
+  supportThreads: defineTable({
+    userId: v.string(),
+    replyToken: v.string(),
+    mode: supportModeValidator,
+    lastActivityAt: v.number(),
+    handedOffAt: v.optional(v.number()),
+    handoffReason: v.optional(handoffReasonValidator),
+    userReadAt: v.optional(v.number()),
+  })
+    .index("by_user", ["userId"])
+    .index("by_reply_token", ["replyToken"]),
+
+  supportMessages: defineTable({
+    userId: v.string(),
+    author: supportAuthorValidator,
+    body: v.string(),
+    inboundEmailId: v.optional(v.string()),
+    createdAt: v.number(),
+    deliveredAt: v.optional(v.number()),
+    deliveryStatus: v.optional(
+      v.union(v.literal("pending"), v.literal("complete"), v.literal("failed")),
+    ),
+    deliveryNextAttemptAt: v.optional(v.number()),
+    deliveryAttempts: v.optional(v.number()),
+    deliveryRecipients: v.optional(v.array(recipientValidator)),
+    deliveryError: v.optional(v.string()),
+    deliverySentAt: v.optional(v.number()),
+  })
+    .index("by_user", ["userId"])
+    .index("by_inbound_email", ["inboundEmailId"])
+    .index("by_delivery_status_and_attempt", [
+      "deliveryStatus",
+      "deliveryNextAttemptAt",
+    ]),
 
   notificationDevices: defineTable({
     userId: v.string(),
