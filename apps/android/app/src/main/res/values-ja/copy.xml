@@ -824,6 +824,22 @@
     <string name="onboardingQ_goalFood" formatted="false">食事の場所</string>
     <string name="onboardingQ_goalFoodBody" formatted="false">近くで、今週</string>
     <string name="onboardingQ_goalEverything" formatted="false">ぜんぶ少しずつ</string>
+    <string name="firstPlan_style" formatted="false">どんなデートが理想ですか？</string>
+    <string name="firstPlan_spend" formatted="false">予算はどのくらいですか？</string>
+    <string name="firstPlan_simple" formatted="false">手軽に · 有料の立ち寄り先は1か所</string>
+    <string name="firstPlan_extra" formatted="false">ちょっと特別に · もう1か所追加</string>
+    <string name="firstPlan_party" formatted="false">誰と旅行しますか？</string>
+    <string name="firstPlan_solo" formatted="false">ひとり</string>
+    <string name="firstPlan_couple" formatted="false">パートナー</string>
+    <string name="firstPlan_friends" formatted="false">友人</string>
+    <string name="firstPlan_family" formatted="false">家族</string>
+    <string name="firstPlan_focus" formatted="false">旅で一番楽しみたいのは？</string>
+    <string name="firstPlan_date" formatted="false">%{city}でのデート</string>
+    <string name="firstPlan_trip" formatted="false">%{city}への旅</string>
+    <string name="firstPlan_example" formatted="false">オースティンでのプラン例です。営業時間と料金は事前にご確認ください。</string>
+    <string name="firstPlan_note" formatted="false">リール以外のおすすめスポットです。営業時間と料金は事前にご確認ください。</string>
+    <string name="firstPlan_keep" formatted="false">プランを保存</string>
+    <string name="firstPlan_open" formatted="false">最初のプラン</string>
     <string name="onboardingQ_forkTitle" formatted="false">まず何を計画しますか？</string>
     <string name="onboardingQ_forkNote" formatted="false">今はひとつ選んでください。もうひとつは後からでもできます。</string>
     <string name="onboardingQ_cityBody" formatted="false">その街の穴場を紹介する実際のリールで練習します。</string>

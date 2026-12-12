@@ -824,6 +824,22 @@
     <string name="onboardingQ_goalFood" formatted="false">맛집</string>
     <string name="onboardingQ_goalFoodBody" formatted="false">내 주변, 이번 주</string>
     <string name="onboardingQ_goalEverything" formatted="false">조금씩 전부</string>
+    <string name="firstPlan_style" formatted="false">어떤 데이트가 좋으세요?</string>
+    <string name="firstPlan_spend" formatted="false">예산은 얼마나 생각하세요?</string>
+    <string name="firstPlan_simple" formatted="false">가볍게 · 유료 장소 한 곳</string>
+    <string name="firstPlan_extra" formatted="false">특별하게 · 한 곳 더 추가</string>
+    <string name="firstPlan_party" formatted="false">누구와 여행하세요?</string>
+    <string name="firstPlan_solo" formatted="false">혼자</string>
+    <string name="firstPlan_couple" formatted="false">연인</string>
+    <string name="firstPlan_friends" formatted="false">친구</string>
+    <string name="firstPlan_family" formatted="false">가족</string>
+    <string name="firstPlan_focus" formatted="false">여행에서 가장 먼저 하고 싶은 것은요?</string>
+    <string name="firstPlan_date" formatted="false">%{city} 데이트</string>
+    <string name="firstPlan_trip" formatted="false">%{city} 여행</string>
+    <string name="firstPlan_example" formatted="false">오스틴 예시 일정이에요. 방문 전 영업시간과 가격을 확인하세요.</string>
+    <string name="firstPlan_note" formatted="false">릴스 외에 추천하는 장소예요. 방문 전 영업시간과 가격을 확인하세요.</string>
+    <string name="firstPlan_keep" formatted="false">내 일정 저장</string>
+    <string name="firstPlan_open" formatted="false">나의 첫 일정</string>
     <string name="onboardingQ_forkTitle" formatted="false">무엇부터 계획할까요?</string>
     <string name="onboardingQ_forkNote" formatted="false">지금은 하나만 고르세요. 나머지는 나중에 해도 돼요.</string>
     <string name="onboardingQ_cityBody" formatted="false">그 도시의 숨은 명소를 담은 실제 릴로 연습해 볼게요.</string>

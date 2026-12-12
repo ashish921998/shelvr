@@ -849,6 +849,22 @@
     <string name="onboardingQ_goalFood" formatted="false">Essen gehen</string>
     <string name="onboardingQ_goalFoodBody" formatted="false">In meiner Nähe, diese Woche</string>
     <string name="onboardingQ_goalEverything" formatted="false">Ein bisschen von allem</string>
+    <string name="firstPlan_style" formatted="false">Was wäre ein tolles Date für dich?</string>
+    <string name="firstPlan_spend" formatted="false">Wie viel möchtest du ausgeben?</string>
+    <string name="firstPlan_simple" formatted="false">Einfach halten · ein bezahlter Stopp</string>
+    <string name="firstPlan_extra" formatted="false">Etwas Besonderes · ein weiterer Stopp</string>
+    <string name="firstPlan_party" formatted="false">Wer kommt mit?</string>
+    <string name="firstPlan_solo" formatted="false">Nur ich</string>
+    <string name="firstPlan_couple" formatted="false">Mein Lieblingsmensch</string>
+    <string name="firstPlan_friends" formatted="false">Freunde</string>
+    <string name="firstPlan_family" formatted="false">Familie</string>
+    <string name="firstPlan_focus" formatted="false">Was ist dir bei dieser Reise am wichtigsten?</string>
+    <string name="firstPlan_date" formatted="false">Dein Date in %{city}</string>
+    <string name="firstPlan_trip" formatted="false">Deine Reise nach %{city}</string>
+    <string name="firstPlan_example" formatted="false">Ein Beispiel für Austin. Prüfe vorher Öffnungszeiten und Preise.</string>
+    <string name="firstPlan_note" formatted="false">Weitere Vorschläge zum Reel. Prüfe vorher Öffnungszeiten und Preise.</string>
+    <string name="firstPlan_keep" formatted="false">Meinen Plan behalten</string>
+    <string name="firstPlan_open" formatted="false">Mein erster Plan</string>
     <string name="onboardingQ_forkTitle" formatted="false">Was planst du zuerst?</string>
     <string name="onboardingQ_forkNote" formatted="false">Wähl jetzt eins. Das andere kannst du später machen.</string>
     <string name="onboardingQ_cityBody" formatted="false">Wir üben mit einem echten Reel über ihre Geheimtipps.</string>

@@ -2,7 +2,7 @@ import Foundation
 
 public struct OnboardingProgress: Codable, Sendable {
   public enum Step: String, CaseIterable, Codable, Sendable {
-    case opener, goal, savedCount, been, chart, city, cityEcho, ahaShare, firstSave, ahaSpots, carousel, notifications, summary
+    case opener, goal, savedCount, been, city, party, style, spend, focus, duration, chart, cityEcho, ahaShare, firstSave, ahaSpots, carousel, notifications, summary
   }
 
   public static let flowVersion = 27
@@ -15,6 +15,11 @@ public struct OnboardingProgress: Codable, Sendable {
   public var viewed: Set<Step>?
   public var completed: Set<Step>?
   public var step: Step = .opener
+  public var style: FirstPlan.Style?
+  public var spend: FirstPlan.Spend?
+  public var party: FirstPlan.Party?
+  public var focus: FirstPlan.Focus?
+  public var duration: Int?
   public var savedCount: String?
   public var goals: Set<String> = []
   public var visitedCities: Set<String> = []
@@ -26,16 +31,33 @@ public struct OnboardingProgress: Codable, Sendable {
 
   public var plansTrip: Bool { goals.contains("travel") && !goals.contains("date") }
 
-  public var steps: [Step] { Step.allCases.filter { $0 != .been || plansTrip } }
+  public var steps: [Step] {
+    Step.allCases.filter { step in
+      switch step {
+      case .savedCount, .been, .carousel: false
+      case .style, .spend: !plansTrip
+      case .party, .focus, .duration: plansTrip
+      default: true
+      }
+    }
+  }
+
+  public var needsAnswer: Bool {
+    switch step {
+    case .goal: goals.isEmpty
+    case .city: city == nil
+    case .style: style == nil
+    case .spend: spend == nil
+    case .party: party == nil
+    case .focus: focus == nil
+    case .duration: duration == nil
+    default: false
+    }
+  }
 
   public var payoffKey: String? {
-    guard let index = steps.firstIndex(of: step), index > 0 else { return nil }
-    switch steps[index - 1] {
-    case .goal: return goals.count == 1 ? goals.first.map { "onboardingPayoff." + $0 } : nil
-    case .savedCount: return savedCount.map { "onboardingPayoff.saved" + $0 }
-    case .been: return visitedCities.isEmpty ? nil : "onboardingPayoff.been"
-    default: return nil
-    }
+    guard step == .city, goals.count == 1 else { return nil }
+    return goals.first.map { "onboardingPayoff." + $0 }
   }
 
   public mutating func resume() {
@@ -54,7 +76,16 @@ public struct OnboardingProgress: Codable, Sendable {
   }
 
   public mutating func choose(goal: String) {
-    if goals != [goal] { completed?.remove(.goal) }
+    if goals != [goal] {
+      completed = completed?.intersection([.opener])
+      viewed = viewed?.intersection([.opener, .goal])
+      style = nil
+      spend = nil
+      party = nil
+      focus = nil
+      duration = nil
+      city = nil
+    }
     goals = [goal]
     if !plansTrip { visitedCities = [] }
   }
@@ -66,6 +97,11 @@ public struct OnboardingProgress: Codable, Sendable {
       case .savedCount: savedCount = nil
       case .been: visitedCities = []
       case .city: city = nil
+      case .style: style = nil
+      case .spend: spend = nil
+      case .party: party = nil
+      case .focus: focus = nil
+      case .duration: duration = nil
       default: break
       }
     }
@@ -76,8 +112,9 @@ public struct OnboardingProgress: Codable, Sendable {
   }
 
   public mutating func back(notificationsAnswered: Bool = false) {
+    awaitingAccountAccess = nil
     if step == .ahaSpots, skippedShare { step = .ahaShare }
-    else if step == .summary, notificationsAnswered { step = .carousel }
+    else if step == .summary, notificationsAnswered { step = .ahaSpots }
     else if let previous = neighbor(-1) { step = previous }
   }
 

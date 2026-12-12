@@ -16,50 +16,47 @@ import Testing
   #expect(restored.step == .firstSave)
 }
 
-@Test func skippingReplacesAFormerAnswer() {
+@Test func theForkAsksOnlyQuestionsUsedInThePlan() {
   var progress = OnboardingProgress()
-  progress.choose(goal: "travel")
-  progress.step = .been
-  progress.visitedCities = ["lisbon"]
-  progress.advance(skipping: true)
-  #expect(progress.visitedCities.isEmpty)
-  #expect(progress.step == .chart)
-}
-
-@Test func theForkFollowsTheOpenerAndRoutesEachPath() {
-  var dates = OnboardingProgress()
-  dates.advance()
-  #expect(dates.step == .goal)
-  dates.choose(goal: "date")
-  dates.advance()
-  #expect(dates.step == .savedCount)
-  dates.advance()
-  #expect(dates.step == .chart)
-  dates.back()
-  #expect(dates.step == .savedCount)
-  #expect(!dates.steps.contains(.been))
-
-  var trips = OnboardingProgress()
-  trips.step = .goal
-  trips.choose(goal: "travel")
-  trips.advance()
-  trips.advance()
-  #expect(trips.step == .been)
-  #expect(trips.plansTrip && trips.steps.contains(.been))
-}
-
-@Test func switchingToDatesDropsTripOnlyAnswersAndLeavesAStrandedStep() {
-  var progress = OnboardingProgress()
-  progress.choose(goal: "travel")
-  progress.visitedCities = ["lisbon"]
-  progress.step = .been
+  let shared: [OnboardingProgress.Step] = [.chart, .cityEcho, .ahaShare, .firstSave, .ahaSpots, .notifications, .summary]
   progress.choose(goal: "date")
-  #expect(progress.goals == ["date"] && progress.visitedCities.isEmpty)
-  progress.advance()
-  #expect(progress.step == .chart)
-  progress.step = .been
-  progress.back()
-  #expect(progress.step == .savedCount)
+  #expect(progress.steps == [.opener, .goal, .city, .style, .spend] + shared)
+  progress.choose(goal: "travel")
+  #expect(progress.steps == [.opener, .goal, .city, .party, .focus, .duration] + shared)
+  for goal in ["date", "travel"] {
+    progress = OnboardingProgress()
+    progress.choose(goal: goal)
+    for step in progress.steps.dropFirst() {
+      progress.advance()
+      #expect(progress.step == step)
+    }
+    for step in progress.steps.dropLast().reversed() {
+      progress.back()
+      #expect(progress.step == step)
+    }
+  }
+}
+
+@Test func switchingPathsClearsPersonalAnswersAndSkippingReplacesAnAnswer() {
+  var progress = OnboardingProgress()
+  progress.choose(goal: "travel")
+  progress.city = "austin"
+  progress.visitedCities = ["lisbon"]
+  progress.party = .friends
+  progress.focus = .food
+  progress.duration = 2
+  progress.step = .duration
+  progress.advance(skipping: true)
+  #expect(progress.duration == nil && progress.step == .chart)
+  progress.choose(goal: "date")
+  #expect(progress.city == nil && progress.party == nil && progress.focus == nil && progress.visitedCities.isEmpty)
+  progress.step = .style
+  progress.style = .dinner
+  progress.advance(skipping: true)
+  #expect(progress.style == nil && progress.step == .spend)
+  progress.spend = .extra
+  progress.choose(goal: "travel")
+  #expect(progress.spend == nil)
 }
 
 @Test func aDraftFromTheOldFlowResumesAtTheFork() {
@@ -93,7 +90,7 @@ import Testing
   stranded.step = .been
   stranded.visitedCities = ["paris"]
   stranded.resume()
-  #expect(stranded.step == .chart && stranded.visitedCities.isEmpty)
+  #expect(stranded.step == .city && stranded.visitedCities.isEmpty)
 
   var backedUp = OnboardingProgress()
   backedUp.goals = ["date"]
@@ -112,7 +109,7 @@ import Testing
   onTrack.goals = ["travel"]
   onTrack.step = .been
   onTrack.resume()
-  #expect(onTrack.step == .been && onTrack.goals == ["travel"])
+  #expect(onTrack.step == .city && onTrack.goals == ["travel"])
 }
 
 @Test func anOldDateDraftPastTheCityQuestionKeepsItsCities() {
@@ -140,7 +137,7 @@ import Testing
   var progress = OnboardingProgress()
   progress.step = .goal
   progress.advance(skipping: true)
-  #expect(progress.goals == ["date"] && progress.step == .savedCount)
+  #expect(progress.goals == ["date"] && progress.step == .city)
 }
 
 @Test func replayPreservesTheOtherPendingWriteInEitherOrder() throws {
@@ -166,14 +163,22 @@ import Testing
   let defaults = try #require(UserDefaults(suiteName: suite))
   defer { defaults.removePersistentDomain(forName: suite) }
   var progress = OnboardingProgress()
+  progress.choose(goal: "travel")
   progress.city = "lisbon"
-  progress.step = .notifications
+  progress.party = .family
+  progress.duration = 3
+  progress.focus = .food
+  progress.step = .summary
   progress.awaitingAccountAccess = true
   let data = try JSONEncoder().encode(progress)
   defaults.set(data, forKey: WelcomeHandoff.progressKey(nil))
   WelcomeHandoff.apply(.afterQuestions, to: "chosen", defaults: defaults)
   let stored = try #require(defaults.data(forKey: WelcomeHandoff.progressKey("chosen")))
   let resumed = try JSONDecoder().decode(OnboardingProgress.self, from: stored)
+  #expect(FirstPlan(resumed) == FirstPlan(progress))
+  try FirstPlan(resumed).keep(for: "chosen", defaults: defaults)
+  #expect(FirstPlan.kept(for: "chosen", defaults: defaults) == FirstPlan(progress))
+  #expect(FirstPlan.kept(for: "other", defaults: defaults) == nil)
   #expect(resumed.city == "lisbon" && resumed.awaitingAccountAccess == true)
   #expect(defaults.data(forKey: WelcomeHandoff.progressKey(nil)) == nil)
   #expect(defaults.data(forKey: WelcomeHandoff.progressKey("other")) == nil)
@@ -340,30 +345,14 @@ private enum OnboardingReplayTestError: Error { case temporarilyUnavailable }
   #expect(progress.completed == [.opener] && progress.goals == ["date"])
 }
 
-@Test func eachAnswerEchoesOnTheNextScreenOnly() {
+@Test func goalEchoAppearsOnlyAtTheCityQuestion() {
   var progress = OnboardingProgress()
   progress.step = .goal
-  #expect(progress.payoffKey == nil)
   progress.choose(goal: "travel")
   progress.advance()
   #expect(progress.payoffKey == "onboardingPayoff.travel")
-  progress.savedCount = "Hundreds"
   progress.advance()
-  #expect(progress.step == .been && progress.payoffKey == "onboardingPayoff.savedHundreds")
-  progress.advance(skipping: true)
-  #expect(progress.step == .chart && progress.payoffKey == nil)
-  progress.back()
-  progress.visitedCities = ["paris"]
-  progress.advance()
-  #expect(progress.payoffKey == "onboardingPayoff.been")
-  progress.advance()
-  #expect(progress.step == .city && progress.payoffKey == nil)
-
-  var dates = OnboardingProgress()
-  dates.step = .savedCount
-  dates.choose(goal: "date")
-  dates.advance()
-  #expect(dates.step == .chart && dates.payoffKey == nil)
+  #expect(progress.payoffKey == nil)
 }
 
 @Test func theSummaryFollowsTheReminderAskAndEndsTheFlow() {
@@ -384,22 +373,10 @@ private enum OnboardingReplayTestError: Error { case temporarilyUnavailable }
   progress.choose(goal: "travel")
   progress.step = .summary
   progress.back(notificationsAnswered: true)
-  #expect(progress.step == .carousel)
+  #expect(progress.step == .ahaSpots)
   progress.step = .summary
   progress.back(notificationsAnswered: false)
   #expect(progress.step == .notifications)
   progress.back(notificationsAnswered: true)
-  #expect(progress.step == .carousel)
-}
-
-@Test func skippingTheSavedCountDropsItsEcho() {
-  var progress = OnboardingProgress()
-  progress.choose(goal: "date")
-  progress.step = .savedCount
-  progress.savedCount = "Hundreds"
-  progress.advance()
-  #expect(progress.payoffKey == "onboardingPayoff.savedHundreds")
-  progress.back()
-  progress.advance(skipping: true)
-  #expect(progress.savedCount == nil && progress.payoffKey == nil)
+  #expect(progress.step == .ahaSpots)
 }

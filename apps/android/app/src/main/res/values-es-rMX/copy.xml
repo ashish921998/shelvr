@@ -874,6 +874,22 @@
     <string name="onboardingQ_goalFood" formatted="false">Lugares para comer</string>
     <string name="onboardingQ_goalFoodBody" formatted="false">Cerca de mí, esta semana</string>
     <string name="onboardingQ_goalEverything" formatted="false">Un poco de todo</string>
+    <string name="firstPlan_style" formatted="false">¿Cómo sería tu cita ideal?</string>
+    <string name="firstPlan_spend" formatted="false">¿Cuánto quieres gastar?</string>
+    <string name="firstPlan_simple" formatted="false">Algo sencillo · una parada de pago</string>
+    <string name="firstPlan_extra" formatted="false">Algo especial · una parada más</string>
+    <string name="firstPlan_party" formatted="false">¿Con quién viajas?</string>
+    <string name="firstPlan_solo" formatted="false">Solo yo</string>
+    <string name="firstPlan_couple" formatted="false">Mi pareja</string>
+    <string name="firstPlan_friends" formatted="false">Amigos</string>
+    <string name="firstPlan_family" formatted="false">Familia</string>
+    <string name="firstPlan_focus" formatted="false">¿Qué prefieres hacer primero?</string>
+    <string name="firstPlan_date" formatted="false">Tu cita en %{city}</string>
+    <string name="firstPlan_trip" formatted="false">Tu viaje a %{city}</string>
+    <string name="firstPlan_example" formatted="false">Un ejemplo en Austin. Consulta horarios y precios antes de ir.</string>
+    <string name="firstPlan_note" formatted="false">Sugerencias adicionales al reel. Consulta horarios y precios antes de ir.</string>
+    <string name="firstPlan_keep" formatted="false">Guardar mi plan</string>
+    <string name="firstPlan_open" formatted="false">Mi primer plan</string>
     <string name="onboardingQ_forkTitle" formatted="false">¿Qué quieres planear primero?</string>
     <string name="onboardingQ_forkNote" formatted="false">Elige uno ahora. Lo otro puedes hacerlo después.</string>
     <string name="onboardingQ_cityBody" formatted="false">Practicaremos con un reel real sobre sus joyas escondidas.</string>

@@ -1,0 +1,602 @@
+{
+  "barcelona": {
+    "dinner": "Feroz Barcelona",
+    "drinks": "Missa Bar",
+    "dessert": "CAUA CACAO ROASTERS",
+    "walk": "Muñoz Ramonet Gardens",
+    "lunch": "FUGAZ",
+    "supper": "O'Retorno",
+    "brunch": "Caravelle",
+    "coffee": "Soul Cafe Barcelona",
+    "days": [
+      [
+        "Catedral de Barcelona",
+        "Bar del Pla",
+        "Basílica de Santa Maria del Mar",
+        "El Xampanyet"
+      ],
+      [
+        "La Sagrada Família",
+        "Cerveceria Catalana",
+        "Park Güell",
+        "Berbena"
+      ]
+    ]
+  },
+  "lisbon": {
+    "dinner": "Plano Restaurante",
+    "drinks": "ROOFTOP Bar - Hotel Mundial",
+    "dessert": "Alfama Doce",
+    "walk": "Jardim do Torel",
+    "lunch": "Loco",
+    "supper": "Âmago",
+    "brunch": "Zenith",
+    "coffee": "Brotéria",
+    "days": [
+      [
+        "Castelo de São Jorge",
+        "As Bifanas do Afonso",
+        "Praça do Comércio",
+        "Prado"
+      ],
+      [
+        "Mosteiro dos Jerónimos",
+        "Pastéis de Belém",
+        "Torre de Belém",
+        "O Frade"
+      ]
+    ]
+  },
+  "london": {
+    "dinner": "Dishoom",
+    "drinks": "Dukes Bar",
+    "dessert": "Gelupo",
+    "walk": "South Bank",
+    "lunch": "Borough Market",
+    "supper": "Barrafina Dean Street",
+    "brunch": "The Breakfast Club Soho",
+    "coffee": "Monmouth Coffee",
+    "days": [
+      [
+        "Covent Garden Market",
+        "Kiln",
+        "Carnaby Street",
+        "Andrew Edmunds"
+      ],
+      [
+        "Southwark Cathedral",
+        "Padella",
+        "Tower Bridge",
+        "José Tapas Bar"
+      ]
+    ]
+  },
+  "los-angeles": {
+    "dinner": "Donna's",
+    "drinks": "Thunderbolt",
+    "dessert": "The Chocolate Dispensary",
+    "walk": "Echo Park Lake",
+    "lunch": "Felix Trattoria",
+    "supper": "Gjelina",
+    "brunch": "Cafe Gratitude",
+    "coffee": "Gjusta",
+    "days": [
+      [
+        "Griffith Observatory",
+        "Kismet",
+        "Hollyhock House",
+        "All Time"
+      ],
+      [
+        "Santa Monica Pier",
+        "Gjusta",
+        "Venice Canals",
+        "Felix Trattoria"
+      ]
+    ]
+  },
+  "new-york": {
+    "dinner": "Via Carota",
+    "drinks": "Employees Only",
+    "dessert": "Morgenstern's Finest Ice Cream",
+    "walk": "Brooklyn Bridge",
+    "lunch": "Katz's Delicatessen",
+    "supper": "Joe's Pizza",
+    "brunch": "Russ & Daughters Cafe",
+    "coffee": "Caffe Reggio",
+    "days": [
+      [
+        "The High Line",
+        "Via Carota",
+        "Washington Square Park",
+        "L'Artusi"
+      ],
+      [
+        "Brooklyn Bridge",
+        "Juliana's",
+        "Brooklyn Bridge Park",
+        "Celestine"
+      ]
+    ]
+  },
+  "paris": {
+    "dinner": "Le Relais de l'Entrecôte",
+    "drinks": "Little Red Door",
+    "dessert": "Berthillon",
+    "walk": "Pont des Arts",
+    "lunch": "Marché des Enfants Rouges",
+    "supper": "Bouillon Chartier",
+    "brunch": "Holybelly",
+    "coffee": "Café de Flore",
+    "days": [
+      [
+        "Notre-Dame de Paris",
+        "Chez Alain Miam Miam",
+        "Place des Vosges",
+        "Chez Janou"
+      ],
+      [
+        "Panthéon",
+        "Bouillon Racine",
+        "Jardin du Luxembourg",
+        "Les Papilles"
+      ]
+    ]
+  },
+  "prague": {
+    "dinner": "Kampa Park",
+    "drinks": "Hemingway Bar",
+    "dessert": "Café Louvre",
+    "walk": "Charles Bridge",
+    "lunch": "U Fleků",
+    "supper": "Lokál Dlouhááá",
+    "brunch": "Café Savoy",
+    "coffee": "Kavárna Slavia",
+    "days": [
+      [
+        "Old Town Square",
+        "Grand Café Orient",
+        "Charles Bridge",
+        "Lokál Dlouhááá"
+      ],
+      [
+        "Prague Castle",
+        "Café Savoy",
+        "Petřín Lookout Tower",
+        "Terasa U Zlaté studně"
+      ]
+    ]
+  },
+  "san-francisco": {
+    "dinner": "Good Good Culture Club",
+    "drinks": "Arcana",
+    "dessert": "Kokak Chocolates",
+    "walk": "Saturn Street Steps",
+    "lunch": "SAN HO WON",
+    "supper": "Flour + Water",
+    "brunch": "Wildseed",
+    "coffee": "Kopiku Indonesian Coffee",
+    "days": [
+      [
+        "Mission Dolores Park",
+        "Tartine Bakery",
+        "Clarion Alley",
+        "Foreign Cinema"
+      ],
+      [
+        "Lombard Street",
+        "Swan Oyster Depot",
+        "Coit Tower",
+        "Cotogna"
+      ]
+    ]
+  },
+  "seoul": {
+    "dinner": "Tosokchon Samgyetang",
+    "drinks": "Bar Cham",
+    "dessert": "Biwon tteokjip",
+    "walk": "Seoul Plaza",
+    "lunch": "Geumdwaeji Sikdang",
+    "supper": "Woo Lae Oak",
+    "brunch": "Grain Seoul",
+    "coffee": "Koriko Cafe",
+    "days": [
+      [
+        "Gyeongbokgung Palace",
+        "Tosokchon Samgyetang",
+        "Bukchon Hanok Village",
+        "Gaeseong Mandu Koong"
+      ],
+      [
+        "N Seoul Tower",
+        "Myeongdong Kyoja",
+        "Dongdaemun Design Plaza",
+        "Woo Lae Oak"
+      ]
+    ]
+  },
+  "tokyo": {
+    "dinner": "Menchirashi",
+    "drinks": "The SG Club",
+    "dessert": "GARIGUETTE",
+    "walk": "Shibuya Fureai Botanical Center",
+    "lunch": "Nihonbashi Kaisen Donburi Tsujihan Nihonbashi",
+    "supper": "Godaime Hanayama Udon Nihonbashi",
+    "brunch": "TASTE THE WORLD Ginza",
+    "coffee": "ATELIER MATCHA",
+    "days": [
+      [
+        "Meiji Jingu",
+        "Fuunji",
+        "Shibuya Scramble Crossing",
+        "Kaikaya by the Sea"
+      ],
+      [
+        "Senso-ji",
+        "Daikokuya Tempura",
+        "Tokyo Skytree",
+        "Otafuku"
+      ]
+    ]
+  },
+  "toronto": {
+    "dinner": "Pizzeria Badiali",
+    "drinks": "Paris Paris",
+    "dessert": "Tochal ☆ Downtown",
+    "walk": "Ontario Place",
+    "lunch": "Raku",
+    "supper": "PAI",
+    "brunch": "Avenue Open Kitchen",
+    "coffee": "Carbonic Coffee (Baldwin)",
+    "days": [
+      [
+        "CN Tower",
+        "Pai Northern Thai Kitchen",
+        "Hockey Hall of Fame",
+        "Richmond Station"
+      ],
+      [
+        "Kensington Market",
+        "Seven Lives Tacos y Mariscos",
+        "Chinatown",
+        "Grey Gardens"
+      ]
+    ]
+  },
+  "chicago": {
+    "dinner": "Cafe Ba-Ba-Reeba!",
+    "drinks": "The Red Lion Pub",
+    "dessert": "Nothing Bundt Cakes",
+    "walk": "North Avenue Beach",
+    "lunch": "Au Cheval",
+    "supper": "Aba",
+    "brunch": "Wishbone",
+    "coffee": "Sawada Coffee",
+    "days": [
+      [
+        "Chicago Architecture Center",
+        "Pizzeria Portofino",
+        "Museum of Illusions Chicago",
+        "Sushi-san"
+      ],
+      [
+        "Peggy Notebaert Nature Museum",
+        "Mon Ami Gabi",
+        "International Museum of Surgical Science",
+        "3 Arts Club Cafe at RH Chicago"
+      ]
+    ]
+  },
+  "seattle": {
+    "dinner": "Momiji Capitol Hill",
+    "drinks": "Quinn's Pub",
+    "dessert": "Lowrider Cookie Company",
+    "walk": "Cal Anderson Park",
+    "lunch": "Umi Sake House",
+    "supper": "Sushi Kashiba",
+    "brunch": "Biscuit Bitch Pike Place",
+    "coffee": "Pegasus Coffee Bar",
+    "days": [
+      [
+        "Pike Place Market",
+        "Umi Sake House",
+        "Olympic Sculpture Park",
+        "Sushi Kashiba"
+      ],
+      [
+        "Seattle Aquarium",
+        "Biscuit Bitch Pike Place",
+        "Overlook Walk",
+        "Momiji Capitol Hill"
+      ]
+    ]
+  },
+  "austin": {
+    "dinner": "Perla's",
+    "drinks": "Cidercade Austin",
+    "dessert": "Sugar Mama's Bakeshop",
+    "walk": "Auditorium Shores at Town Lake Metropolitan Park",
+    "lunch": "Este",
+    "supper": "Nixta Taqueria",
+    "brunch": "Snooze, an A.M. Eatery",
+    "coffee": "The Buzz Mill",
+    "days": [
+      [
+        "Blanton Museum of Art",
+        "Truluck's Ocean's Finest Seafood and Crab",
+        "Bullock Texas State History Museum",
+        "Gabrielas Downtown"
+      ],
+      [
+        "Lora Reynolds Gallery",
+        "TLC Austin",
+        "French Legation State Historic Site",
+        "Suerte"
+      ]
+    ]
+  },
+  "dallas": {
+    "dinner": "Mexican Sugar",
+    "drinks": "Patrick Kennedy's Irish Pub",
+    "dessert": "Van Leeuwen Ice Cream",
+    "walk": "Klyde Warren Park",
+    "lunch": "The Mexican",
+    "supper": "El Carlos Elegante",
+    "brunch": "Little Daisy",
+    "coffee": "San Martin Bakery and Restaurant",
+    "days": [
+      [
+        "The Sixth Floor Museum at Dealey Plaza",
+        "Meso Maya Comida y Copas",
+        "Dallas Museum of Art",
+        "Miriam Cocina Latina"
+      ],
+      [
+        "Meadows Museum",
+        "Anchor Sushi Bar",
+        "Connor Park",
+        "Namo"
+      ]
+    ]
+  },
+  "las-vegas": {
+    "dinner": "Le Cirque",
+    "drinks": "Ghost Donkey",
+    "dessert": "Bellagio Patisserie",
+    "walk": "Bellagio Conservatory & Botanical Gardens",
+    "lunch": "Secret Pizza",
+    "supper": "Partage",
+    "brunch": "Bellagio Patisserie",
+    "coffee": "Bellagio Patisserie",
+    "days": [
+      [
+        "Meow Wolf Las Vegas' Omega Mart",
+        "Partage",
+        "Real Bodies Las Vegas",
+        "Le Cirque"
+      ],
+      [
+        "Arte Museum Las Vegas",
+        "Vanderpump à Paris",
+        "Atomic Museum",
+        "Primal Steakhouse"
+      ]
+    ]
+  },
+  "vancouver": {
+    "dinner": "Alouette Bistro",
+    "drinks": "Is That French",
+    "dessert": "D'oro Gelato e Caffè",
+    "walk": "English Bay Beach",
+    "lunch": "Le Crocodile by Rob Feenie",
+    "supper": "Tableau Bar Bistro",
+    "brunch": "Their There",
+    "coffee": "Pallet Coffee Roasters - West Broadway",
+    "days": [
+      [
+        "Museum of Vancouver",
+        "Café Salade de Fruits",
+        "Vancouver Art Gallery",
+        "Ban Bu Xian Szechuan Cuisine Vancouver Downtown"
+      ],
+      [
+        "Chinese Cultural Centre Museum",
+        "Jollibee",
+        "Chinese Canadian Museum",
+        "The Poke Guy"
+      ]
+    ]
+  },
+  "montreal": {
+    "dinner": "L'Express",
+    "drinks": "Aux Verres Stérilisés Inc",
+    "dessert": "Hof Kelsten",
+    "walk": "La Fontaine Park",
+    "lunch": "Chez Victoire",
+    "supper": "Le Violon",
+    "brunch": "Café St-Barth - Breakfast",
+    "coffee": "Café Castel",
+    "days": [
+      [
+        "Saint Joseph's Oratory of Mount Royal",
+        "Tropical Paradise",
+        "Beaver Lake",
+        "Monteiro Guy Concordia"
+      ],
+      [
+        "Notre-Dame Basilica of Montreal",
+        "Ferreira Café",
+        "Mary, Queen of the World Cathedral",
+        "Campo"
+      ]
+    ]
+  },
+  "madrid": {
+    "dinner": "Saona",
+    "drinks": "Ella Sky Bar Madrid",
+    "dessert": "Demasié",
+    "walk": "Cibeles Fountain",
+    "lunch": "Castizo Velázquez",
+    "supper": "El Perro y La Galleta - Restaurant",
+    "brunch": "Watts Cantina",
+    "coffee": "FELIZ COFFEE TO STAY",
+    "days": [
+      [
+        "Museo Nacional Centro de Arte Reina Sofía",
+        "El Madroño",
+        "Matadero Madrid",
+        "Kuili Korean BBQ Usera 奎梨"
+      ],
+      [
+        "Lázaro Galdiano Museum",
+        "Warehouse@TheHClub",
+        "Fernán Gómez Centro Cultural de la Villa",
+        "La Paella de la Reina"
+      ]
+    ]
+  },
+  "berlin": {
+    "dinner": "3 Sisters",
+    "drinks": "Café Luzia",
+    "dessert": "Duo Sicilian Ice Cream",
+    "walk": "Feuerwehrbrunnen",
+    "lunch": "Holzmarkt 25",
+    "supper": "annelies",
+    "brunch": "Café Morgenrot",
+    "coffee": "Zeit für Brot",
+    "days": [
+      [
+        "German Spy Museum",
+        "LIU 成都味道面馆 Nudelhaus",
+        "Jewish Museum Berlin",
+        "Mustafa's Gemüse Kebap"
+      ],
+      [
+        "The Wall Museum",
+        "Silo Coffee",
+        "Görlitzer Park",
+        "Gazzo"
+      ]
+    ]
+  },
+  "florence": {
+    "dinner": "En cucina casalinga giapponese",
+    "drinks": "Loggia Roof Bar",
+    "dessert": "Bottega di Pasticceria",
+    "walk": "Boboli Gardens",
+    "lunch": "RamenGirl by ENOTECALUCA Firenze",
+    "supper": "Nima Sushi",
+    "brunch": "Todo Modo",
+    "coffee": "La Cité",
+    "days": [
+      [
+        "Basilica of Santa Maria Novella",
+        "Koto Ramen Via Verdi",
+        "Chiesa di Santa Maria del Carmine",
+        "Sushinami Florence"
+      ],
+      [
+        "Piazzale Michelangelo",
+        "NIMA Sushi",
+        "Basilica di Santo Spirito",
+        "Aji Tei"
+      ]
+    ]
+  },
+  "amsterdam": {
+    "dinner": "Foodhallen",
+    "drinks": "Bar Centraal",
+    "dessert": "Massimo Gelato",
+    "walk": "Vondelpark",
+    "lunch": "Staring at Jacob",
+    "supper": "nNea Pizza",
+    "brunch": "Bosco",
+    "coffee": "Back to Black",
+    "days": [
+      [
+        "Rijksmuseum",
+        "Fiaschetteria “Pistoia”",
+        "Van Gogh Museum",
+        "Chun Café Berenstraat"
+      ],
+      [
+        "Banksy Museum Amsterdam",
+        "Oficina",
+        "Museum Villa",
+        "Winkel 43"
+      ]
+    ]
+  },
+  "rome": {
+    "dinner": "Retrobottega",
+    "drinks": "The Court Bar. Palazzo Manfredi",
+    "dessert": "Fatamorgana Monti",
+    "walk": "Giardino degli Aranci",
+    "lunch": "Ristorante Tullio",
+    "supper": "Trattoria della Barchetta dal 1924",
+    "brunch": "Sant' Eustachio Caffè",
+    "coffee": "Ciampini Roma",
+    "days": [
+      [
+        "Capitoline Museums",
+        "Glass Hostaria",
+        "Colle Oppio and Terme di Traiano Park",
+        "Trattoria Vecchia Roma"
+      ],
+      [
+        "Casina delle civette",
+        "Ristorante Gainn",
+        "Galleria Borghese",
+        "Ristorante Il Fellini-Tradizione in Cucina-"
+      ]
+    ]
+  },
+  "copenhagen": {
+    "dinner": "Juju",
+    "drinks": "Jazzhus Montmartre",
+    "dessert": "Østerberg Ice Cream",
+    "walk": "Garden of the Royal Library",
+    "lunch": "SSAM Korean Food Bar",
+    "supper": "Sakura벚꽃",
+    "brunch": "Sonny",
+    "coffee": "Coffee Collective Bernikow",
+    "days": [
+      [
+        "Nikolaj Art Gallery",
+        "District Tonkin",
+        "Kunsthal Charlottenborg",
+        "La Tre Street Kitchen"
+      ],
+      [
+        "Cisterns in Søndermarken",
+        "Banh Mi Cph",
+        "Frederiksberg Have",
+        "Pho Saigon"
+      ]
+    ]
+  },
+  "milan": {
+    "dinner": "Pescherie Riunite - Montenero",
+    "drinks": "SunEleven Rooftop Bar",
+    "dessert": "Alberto Marchetti Gelaterie",
+    "walk": "Duomo di Milano",
+    "lunch": "Langosteria",
+    "supper": "Antica Osteria del Mare",
+    "brunch": "Hygge",
+    "coffee": "NOWHERE - CAFE",
+    "days": [
+      [
+        "Basilica of Sant'Ambrogio",
+        "Pescaria (Milano - Via Solari)",
+        "Basilica di Santa Maria delle Grazie",
+        "Zio Pesce"
+      ],
+      [
+        "Casa museo Boschi di Stefano",
+        "Terrazza Gallia",
+        "Fondazione Luigi Rovati",
+        "Il Ristorante - Niko Romito"
+      ]
+    ]
+  }
+}
