@@ -162,6 +162,7 @@ private struct SampleMapPin: View {
   static let width: CGFloat = 96
   let name: String
   let photo: UIImage?
+  @Environment(\.palette) private var palette
 
   var body: some View {
     let tint = Color(uiColor: MapPinPalette.color(for: nil))
@@ -172,7 +173,7 @@ private struct SampleMapPin: View {
       if let photo {
         Image(uiImage: photo).resizable().scaledToFill().transition(.opacity)
       } else {
-        Image(systemName: "mappin").font(.system(size: 18, weight: .semibold)).foregroundStyle(tint)
+        HomeMapBadge(palette: palette, side: Self.side)
       }
     }
     .frame(width: Self.side, height: Self.side)

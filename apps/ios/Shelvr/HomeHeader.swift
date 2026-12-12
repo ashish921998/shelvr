@@ -114,6 +114,7 @@ struct HomeHeaderShape: Shape {
 
 struct HomeMapBadge: View {
   let palette: HomeChromePalette
+  var side: CGFloat = 44
   @Environment(\.colorScheme) private var scheme
 
   var body: some View {
@@ -129,8 +130,8 @@ struct HomeMapBadge: View {
         }
       }
     }
-    .frame(width: 44, height: 44)
-    .overlay { TeardropPin().fill(palette.foreground, style: FillStyle(eoFill: true)).frame(width: 15, height: 20) }
+    .frame(width: side, height: side)
+    .overlay { TeardropPin().fill(palette.foreground, style: FillStyle(eoFill: true)).frame(width: side * 0.34, height: side * 0.455) }
     .clipShape(HomeHeaderShape())
   }
 }

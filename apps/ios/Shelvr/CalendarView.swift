@@ -466,7 +466,7 @@ private struct CalendarStopPhoto: View {
         if let image = image ?? PlacePhotos.shared.cached(source) { Image(uiImage: image).resizable().scaledToFill() }
         else {
           color.opacity(0.12).overlay {
-            Image(systemName: "mappin").font(.system(size: 16, weight: .semibold)).foregroundStyle(color.opacity(0.6))
+            TeardropPin().fill(color, style: FillStyle(eoFill: true)).frame(width: 15, height: 20)
           }
         }
       }
