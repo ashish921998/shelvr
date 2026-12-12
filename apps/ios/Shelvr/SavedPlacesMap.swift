@@ -42,6 +42,7 @@ struct SavedPlacesMap: View {
   @State private var footerHeight: CGFloat = 48
   @State private var starterReel: SampleReel?
   @State private var libraryLinks: [String?]?
+  @State private var libraryFailed = false
   @FocusState private var focusedSearch: Bool
 
   private enum PinSheet: Identifiable {
@@ -141,13 +142,16 @@ struct SavedPlacesMap: View {
           }
         }
       }
-      .task(id: LibraryRequest(reel: starterReel?.id, retry: retry)) {
-        guard starterReel != nil else { return }
-        await subscribe("library") {
+      .task(id: LibraryRequest(reel: saved?.isEmpty == true ? starterReel?.id : nil, retry: retry)) {
+        libraryFailed = false
+        guard saved?.isEmpty == true, starterReel != nil else { return }
+        do {
           for try await page in backend.libraryPage(after: nil) {
             try Task.checkCancellation()
             libraryLinks = page.isDone ? page.page.map(\.url) : nil
           }
+        } catch {
+          if !Task.isCancelled { libraryFailed = true }
         }
       }
       .task(id: retry) {
@@ -297,7 +301,7 @@ struct SavedPlacesMap: View {
 
   private func bottomRow(_ palette: HomeChromePalette) -> some View {
     HStack(spacing: 12) {
-      if !errors.isEmpty {
+      if !errors.isEmpty || libraryFailed {
         roundButton("arrow.clockwise", label: copy("common.retry"), palette: palette) {
           retry += 1
           discoverRequest = AreaRequest(area: discoverRequest.area)
