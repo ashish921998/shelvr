@@ -271,7 +271,7 @@ struct SavedPlacesMap: View {
             .padding(.horizontal, 20)
         } else if let starterReel = unsavedStarter, saved?.isEmpty == true, scene.filters.went == .all, selected == nil {
           StarterMapCard(reel: starterReel, palette: palette)
-        } else if saved?.isEmpty == true, complete == true, discoverIsEmpty, errors.isEmpty {
+        } else if scene.isEmpty, complete == true, discoverIsEmpty, errors.isEmpty {
           VStack(alignment: .leading) {
             Text(copy("map.emptyTitle")).font(.headline.bold())
             Text(copy("map.emptyBody")).font(.subheadline)

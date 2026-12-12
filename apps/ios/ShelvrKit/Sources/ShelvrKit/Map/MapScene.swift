@@ -28,6 +28,7 @@ public struct MapScene {
   public let visited: Set<String>
   public let opening: [MapPlace]?
   public let starters: [MapPlace]
+  public let isEmpty: Bool
 
   public var showsWentSwitch: Bool { !visited.isEmpty }
 
@@ -51,6 +52,7 @@ public struct MapScene {
     self.starters = allPlaces ? starters : []
     self.visited = visited
     self.visible = visible
+    self.isEmpty = saved?.isEmpty == true && visible.isEmpty
     let key = city.map { PassportSection.cityKey($0) }
     let local = key.map { key in matching.filter { PassportSection.cityKey($0.city) == key } } ?? matching
     if key == nil {

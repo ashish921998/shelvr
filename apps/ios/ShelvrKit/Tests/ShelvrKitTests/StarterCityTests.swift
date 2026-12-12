@@ -30,6 +30,17 @@ private let austinSpots = [
   #expect(scene.opening == [own])
 }
 
+@Test func starterPinsKeepTheMapFromReadingAsEmpty() {
+  let withStarters = MapScene(saved: [], discover: [], visits: [], filters: .init(), starter: austinSpots)
+  #expect(!withStarters.isEmpty)
+
+  let empty = MapScene(saved: [], discover: [], visits: [], filters: .init())
+  #expect(empty.isEmpty)
+
+  let loading = MapScene(saved: nil, discover: [], visits: [], filters: .init(), starter: austinSpots)
+  #expect(!loading.isEmpty)
+}
+
 @Test func aDiscoverPlaceReplacesTheStarterSpotItNames() {
   let motel = MapPlace(source: .discover(placeID: "p1", features: []), name: "Austin Motel", lat: 30.25175, lng: -97.74909,
     appleId: "A1", city: "Austin", category: nil, cuisine: nil, kinds: [.stay])
