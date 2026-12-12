@@ -29,7 +29,8 @@ struct PasteLinkView: View {
         let session = formSession
         PasteButton(payloadType: String.self) { @Sendable strings in
           Task { @MainActor in
-            guard presented, formSession == session, let text = strings.first else { return }
+            guard presented, formSession == session, !saving, billing == nil, !resumeSave,
+              let text = strings.first else { return }
             input = text
             save()
           }
