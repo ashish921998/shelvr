@@ -196,7 +196,7 @@ struct StarterReelSheet: View {
             .padding(.top, 4)
           }
           OnboardingSampleMap(key: "starter-" + reel.id, names: reel.places.map(\.name), places: reel.coordinates, height: 220)
-          if let errorMessage { Text(errorMessage).font(.footnote).foregroundStyle(.red) }
+          if let errorMessage { Text(errorMessage).font(.footnote).foregroundStyle(palette.danger) }
           Button(action: save) {
             Label(copy(inLibrary ? "sharedLists.youSaved" : "starterReels.save"),
               systemImage: inLibrary ? "checkmark" : "bookmark.fill").bold().frame(maxWidth: .infinity)

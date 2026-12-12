@@ -8,6 +8,7 @@ struct AccountSettingsView: View {
   @Environment(PushDevice.self) private var pushDevice
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
+  @Environment(\.palette) private var palette
   @State private var confirming = false
   @State private var deleting = false
   @State private var failure = false
@@ -41,10 +42,10 @@ struct AccountSettingsView: View {
       RefundSharingPreference()
       Section {
         Button(role: .destructive) { confirming = true } label: {
-          Text(copy(deleting ? "account.deleting" : "account.delete")).foregroundStyle(.red).frame(maxWidth: .infinity)
+          Text(copy(deleting ? "account.deleting" : "account.delete")).foregroundStyle(palette.danger).frame(maxWidth: .infinity)
         }
         .disabled(deleting)
-        if failure { Text(copy("account.deleteFailed")).foregroundStyle(.red) }
+        if failure { Text(copy("account.deleteFailed")).foregroundStyle(palette.danger) }
       }
     }
     .navigationTitle(copy("profile.settings"))

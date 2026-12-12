@@ -5,7 +5,7 @@ struct PasteLinkView: View {
   let didSave: (String) -> Void
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
-  @Environment(\.colorScheme) private var scheme
+  @Environment(\.palette) private var palette
   @State private var input = ""
   @State private var pending: PastedLink?
   @State private var presented = false
@@ -38,7 +38,7 @@ struct PasteLinkView: View {
       } footer: {
         Text(copy("capture.linkHint"))
       }
-      if let errorMessage { Text(errorMessage).foregroundStyle(danger) }
+      if let errorMessage { Text(errorMessage).foregroundStyle(palette.danger) }
     }
     .navigationTitle(copy("capture.articleTitle"))
     .toolbar {
@@ -103,10 +103,5 @@ struct PasteLinkView: View {
         } else { errorMessage = copy("errors.tryAgain") }
       }
     }
-  }
-
-  private var danger: Color {
-    scheme == .dark ? Color(red: 0xE0 / 255, green: 0x7A / 255, blue: 0x58 / 255)
-      : Color(red: 0xB7 / 255, green: 0x52 / 255, blue: 0x32 / 255)
   }
 }

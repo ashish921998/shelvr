@@ -86,7 +86,7 @@ struct AccountView: View {
         } label: {
           Text(copy(signingOut ? "account.signingOut" : "account.signOut")).frame(maxWidth: .infinity)
         }.disabled(signingOut)
-        if signOutFailed { Text(copy("account.signOutFailed")).foregroundStyle(.red) }
+        if signOutFailed { Text(copy("account.signOutFailed")).foregroundStyle(palette.danger) }
       }
     }
     .scrollContentBackground(.hidden)

@@ -15,11 +15,13 @@ struct FirstRunPicture: View {
 
 struct BrandLockup: View {
   let palette: HomeChromePalette
+  @ScaledMetric(relativeTo: .largeTitle) private var icon: CGFloat = 34
 
   var body: some View {
-    HStack(spacing: 8) {
-      FirstRunPicture(name: "first-run-icon", ext: "png").frame(width: 30, height: 30).clipShape(.rect(cornerRadius: 7))
-      Text("shelvr").brandFont(38, relativeTo: .largeTitle)
+    HStack(spacing: 9) {
+      FirstRunPicture(name: "first-run-icon", ext: "png").frame(width: icon, height: icon)
+        .clipShape(.rect(cornerRadius: icon * 0.22, style: .continuous))
+      Text("shelvr").wordmarkFont(38)
     }.foregroundStyle(palette.foreground).accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
   }
 }
