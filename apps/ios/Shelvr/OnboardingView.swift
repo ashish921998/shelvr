@@ -102,7 +102,6 @@ struct OnboardingForm: View {
   @State private var width: CGFloat = 0
   @State private var viewport: CGFloat = 0
   @Environment(\.colorScheme) private var scheme
-  @State private var celebrate = false
   @State private var autoAdvance: Task<Void, Never>?
 
   init(account: String?, onSignIn: ((WelcomeHandoff.Purpose) -> Void)?, onFinished: @escaping (OnboardingAnswers) -> Void = { _ in }) {
@@ -151,9 +150,6 @@ struct OnboardingForm: View {
       }
       .background(palette.background.ignoresSafeArea())
       .foregroundStyle(palette.foreground)
-      .overlay {
-        if celebrate { OnboardingConfetti(colors: [Color("AccentColor"), palette.primaryText, palette.foreground, Color("AccentColor").opacity(0.5)]) }
-      }
       .safeAreaInset(edge: .bottom) {
         if progress.step != .ahaShare {
           VStack(spacing: 0) {
@@ -203,7 +199,6 @@ struct OnboardingForm: View {
       .disabled(busy)
       .onChange(of: progress.step, initial: true) { _, step in
         cityQuery = ""
-        celebrate = false
         entered = Date()
         if progress.viewed?.contains(step) != true {
           progress.viewed = (progress.viewed ?? []).union([step]); persist()
@@ -312,7 +307,7 @@ struct OnboardingForm: View {
         goal: copy(progress.goals.contains("date") ? "onboardingChart.goalDate" : trip ? "onboardingChart.goalTrip" : "onboardingChart.goalWeekend"),
         now: copy("onboardingChart.now"),
         when: copy(trip ? "onboardingChart.whenTrip" : "onboardingChart.whenWeekend")
-      ) { celebrate = true }
+      )
       Text(copy("onboardingChart.body")).font(.body).foregroundStyle(palette.muted).padding(.top, 12)
     case .cityEcho:
       if let reel {
@@ -602,7 +597,12 @@ private struct OnboardingAllSet: View {
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 14) {
-        Text(copy("onboardingAllSet.title")).font(.largeTitle.bold()).tracking(-0.6).accessibilityAddTraits(.isHeader)
+        HStack(spacing: 10) {
+          Text(copy("onboardingAllSet.title")).font(.largeTitle.bold()).tracking(-0.6).accessibilityAddTraits(.isHeader)
+          Image(systemName: "sparkles").font(.title.bold()).foregroundStyle(Color("AccentColor"))
+            .background { OnboardingConfetti(besideTitle: true) }
+            .accessibilityHidden(true)
+        }
         FirstPlanCard(plan: answers.plan, interactive: true)
         if answers.saved {
           Text(copy("onboardingAllSet.reading")).font(.footnote).foregroundStyle(palette.muted)
@@ -611,7 +611,6 @@ private struct OnboardingAllSet: View {
     }
     .background(palette.background.ignoresSafeArea())
     .foregroundStyle(palette.foreground)
-    .overlay { OnboardingConfetti(colors: [Color("AccentColor"), palette.primaryText, palette.foreground, Color("AccentColor").opacity(0.5)]) }
     .safeAreaInset(edge: .bottom) {
       Button(action: done) {
         Text(copy("onboardingAllSet.open")).font(.headline.bold())
