@@ -156,9 +156,9 @@ extension Backend {
     self.query("items:searchItems", with: ["query": query], as: [LibrarySave].self)
   }
 
-  public func libraryPage(after cursor: String?) -> some AsyncSequence<LibraryPage, any Error> {
+  public func libraryPage(after cursor: String?, live: Bool = false) -> some AsyncSequence<LibraryPage, any Error> {
     let options: [String: ConvexEncodable?] = ["numItems": 40.0, "cursor": cursor]
-    return query("items:listItemsPage", with: ["paginationOpts": options], as: LibraryPage.self)
+    return query("items:listItemsPage", with: ["paginationOpts": options], as: LibraryPage.self, live: live)
   }
 
   public func libraryCities() -> some AsyncSequence<[LibraryCity], any Error> {

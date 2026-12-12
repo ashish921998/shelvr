@@ -147,12 +147,15 @@ struct SavedPlacesMap: View {
         libraryLinks = nil
         guard saved?.isEmpty == true, starterReel != nil else { return }
         do {
-          for try await page in backend.libraryPage(after: nil) {
+          for try await page in backend.libraryPage(after: nil, live: true) {
             try Task.checkCancellation()
             libraryLinks = page.isDone ? page.page.map(\.url) : nil
           }
         } catch {
-          if !Task.isCancelled { libraryFailed = true }
+          if !Task.isCancelled {
+            libraryLinks = nil
+            libraryFailed = true
+          }
         }
       }
       .task(id: retry) {
