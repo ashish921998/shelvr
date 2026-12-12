@@ -149,11 +149,16 @@ export const tagCreator = internalAction({
   },
 });
 
+type GrantRequest = {
+  outcome: "granted" | "uncertain";
+  coverUntil: number;
+};
+
 async function requestGrant(
   userId: Id<"users">,
   days: number,
   key: string,
-): Promise<"granted" | "uncertain"> {
+): Promise<GrantRequest> {
   const subscriber = `subscribers/${encodeURIComponent(userId)}`;
   const entitlement = encodeURIComponent(
     env.REVENUECAT_ENTITLEMENT_ID || "Shelvr Pro",
@@ -164,27 +169,37 @@ async function requestGrant(
       "RevenueCat could not read this customer. Nothing was granted.",
     );
   }
+  const coverUntil = Date.now() + days * DAY_MS;
   const post = await revenueCat(
     `${subscriber}/entitlements/${entitlement}/promotional`,
     key,
     {
       method: "POST",
-      body: { end_time_ms: Date.now() + days * DAY_MS },
+      body: { end_time_ms: coverUntil },
     },
   );
   if (post === "refused") {
     throw new Error("RevenueCat refused the grant. Nothing was granted.");
   }
-  return post === "ok" ? "granted" : "uncertain";
+  return { outcome: post === "ok" ? "granted" : "uncertain", coverUntil };
 }
+
+const COVER_SLACK_MS = 60_000;
+
+type PendingGrant = {
+  userId: Id<"users">;
+  days: number;
+  promotionOnly: boolean;
+  coverUntil: number;
+};
 
 async function confirmGrant(
   ctx: ActionCtx,
-  userId: Id<"users">,
-  days: number,
+  grant: PendingGrant,
   key: string,
-  promotionOnly: boolean,
 ): Promise<number | null> {
+  const { userId, days, promotionOnly } = grant;
+  const needed = grant.coverUntil - COVER_SLACK_MS;
   const [read] = await reconcileRevenueCatCustomers(ctx, [userId], Date.now(), {
     grantOnly: true,
     apiKey: key,
@@ -195,11 +210,14 @@ async function confirmGrant(
   if (promotionOnly && !read.productId?.startsWith("rc_promo_")) {
     throw new Error("RevenueCat does not show the promotion");
   }
-  const entitled: boolean = await ctx.runQuery(
+  if (read.status !== "lifetime" && read.expiresAt < needed) {
+    throw new Error("RevenueCat does not show the full grant");
+  }
+  const covered: boolean = await ctx.runQuery(
     internal.subscriptions.entitledNow,
-    { userId, now: Date.now() },
+    { userId, now: needed },
   );
-  if (!entitled) throw new Error("Shelvr does not give this account Pro");
+  if (!covered) throw new Error("Shelvr does not give Pro for the full grant");
   await ctx.scheduler.runAfter(0, internal.creatorAccess.tagCreator, {
     userId,
     days,
@@ -213,21 +231,17 @@ const CONFIRM_RETRY_MS = [60_000, 10 * 60_000, 60 * 60_000];
 
 async function retryConfirm(
   ctx: ActionCtx,
-  userId: Id<"users">,
-  days: number,
+  grant: PendingGrant,
   attempt: number,
-  promotionOnly: boolean,
 ): Promise<boolean> {
   const delayMs = CONFIRM_RETRY_MS[attempt];
   if (delayMs === undefined) {
-    logEvent("error", "creator_pro_unconfirmed", { days });
+    logEvent("error", "creator_pro_unconfirmed", { days: grant.days });
     return false;
   }
   await ctx.scheduler.runAfter(delayMs, internal.creatorAccess.confirmLater, {
-    userId,
-    days,
+    ...grant,
     attempt: attempt + 1,
-    promotionOnly,
   });
   return true;
 }
@@ -237,18 +251,17 @@ export const confirmLater = internalAction({
     userId: v.id("users"),
     days: v.number(),
     attempt: v.number(),
-    promotionOnly: v.optional(v.boolean()),
+    promotionOnly: v.boolean(),
+    coverUntil: v.number(),
   },
   returns: v.null(),
-  handler: async (ctx, args): Promise<null> => {
-    const { userId, days, attempt } = args;
-    const promotionOnly = args.promotionOnly ?? false;
+  handler: async (ctx, { attempt, ...grant }): Promise<null> => {
     const key = revenueCatSecretKey();
     try {
       if (key === undefined) throw new Error("RevenueCat secret key missing");
-      await confirmGrant(ctx, userId, days, key, promotionOnly);
+      await confirmGrant(ctx, grant, key);
     } catch {
-      await retryConfirm(ctx, userId, days, attempt, promotionOnly);
+      await retryConfirm(ctx, grant, attempt);
     }
     return null;
   },
@@ -296,25 +309,18 @@ export const grantCreatorPro = internalAction({
       );
     }
     const requested = await requestGrant(match.userId, days, key);
-    const promotionOnly = requested === "uncertain";
+    const grant: PendingGrant = {
+      userId: match.userId,
+      days,
+      promotionOnly: requested.outcome === "uncertain",
+      coverUntil: requested.coverUntil,
+    };
     let expiresAt: number | null;
     try {
-      expiresAt = await confirmGrant(
-        ctx,
-        match.userId,
-        days,
-        key,
-        promotionOnly,
-      );
+      expiresAt = await confirmGrant(ctx, grant, key);
     } catch {
-      const retrying = await retryConfirm(
-        ctx,
-        match.userId,
-        days,
-        0,
-        promotionOnly,
-      );
-      throw new Error(unconfirmedMessage(promotionOnly, retrying));
+      const retrying = await retryConfirm(ctx, grant, 0);
+      throw new Error(unconfirmedMessage(grant.promotionOnly, retrying));
     }
     return { userId: match.userId, expiresAt };
   },

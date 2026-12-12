@@ -69,14 +69,83 @@ describe("grantCreatorPro", () => {
     expect(await f.row()).toMatchObject({ userId: f.userId, status: "pro" });
   });
 
-  it("returns the expiry RevenueCat kept, not the one asked for", async () => {
+  it("returns the longer expiry RevenueCat kept, not the one asked for", async () => {
     const f = await fixture({ email: "creator@example.com" });
-    const kept = Date.now() + 7 * 86_400_000;
+    const kept = Date.now() + 120 * 86_400_000;
     stubRevenueCatFetch(promoGrant(kept));
 
     const result = await f.grant("creator@example.com", 30);
 
     expect(result.expiresAt).toBe(kept);
+  });
+
+  it("does not confirm when RevenueCat kept a shorter expiry than asked", async () => {
+    vi.stubEnv("POSTHOG_PROJECT_TOKEN", "phc_test");
+    const f = await fixture({ email: "creator@example.com" });
+    const fetchMock = stubRevenueCatFetch(
+      promoGrant(Date.now() + 7 * 86_400_000),
+    );
+
+    await expect(f.grant("creator@example.com", 30)).rejects.toThrow(
+      "could not confirm Pro",
+    );
+    await f.drain();
+
+    expect(
+      fetchMock.mock.calls.filter(([url]) => String(url).includes("/capture/")),
+    ).toHaveLength(0);
+  });
+
+  it("keeps an unanswered extension unconfirmed while the old shorter promotion shows", async () => {
+    vi.stubEnv("POSTHOG_PROJECT_TOKEN", "phc_test");
+    const f = await fixture({ email: "creator@example.com" });
+    const fetchMock = vi
+      .fn()
+      .mockImplementation(async (url: string, init?: RequestInit) => {
+        if (String(url).includes("/capture/"))
+          return Response.json({ status: 1 });
+        if (init?.method === "POST")
+          return new Response("busy", { status: 503 });
+        return Response.json(promoGrant(Date.now() + 86_400_000));
+      });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(f.grant("creator@example.com", 90)).rejects.toThrow(
+      "did not answer the grant",
+    );
+    await f.drain();
+
+    expect(
+      fetchMock.mock.calls.filter(([url]) => String(url).includes("/capture/")),
+    ).toHaveLength(0);
+  });
+
+  it("keeps the grant unconfirmed while Shelvr keeps a shorter, newer subscription", async () => {
+    vi.stubEnv("POSTHOG_PROJECT_TOKEN", "phc_test");
+    const f = await fixture({ email: "creator@example.com" });
+    const trialEnd = Date.now() + 86_400_000;
+    await f.t.run(async (ctx) => {
+      await ctx.db.insert("subscriptions", {
+        userId: f.userId,
+        status: "trialing",
+        expiresAt: trialEnd,
+        eventTimestampMs: Date.now() + 86_400_000,
+        updatedAt: Date.now(),
+      });
+    });
+    const fetchMock = stubRevenueCatFetch(
+      promoGrant(Date.now() + 90 * 86_400_000),
+    );
+
+    await expect(f.grant("creator@example.com", 90)).rejects.toThrow(
+      "could not confirm Pro",
+    );
+    await f.drain();
+
+    expect(await f.row()).toMatchObject({ expiresAt: trialEnd });
+    expect(
+      fetchMock.mock.calls.filter(([url]) => String(url).includes("/capture/")),
+    ).toHaveLength(0);
   });
 
   it("returns RevenueCat's expiry even when the stored row runs longer", async () => {
@@ -385,7 +454,8 @@ describe("grantCreatorPro", () => {
     const f = await fixture({ email: "creator@example.com" });
     let posthogCalls = 0;
     const fetchMock = vi.fn().mockImplementation(async (url: string) => {
-      if (!url.includes("/capture/")) return Response.json(promoGrant());
+      if (!url.includes("/capture/"))
+        return Response.json(promoGrant(Date.now() + 90 * 86_400_000));
       posthogCalls += 1;
       return posthogCalls === 1
         ? new Response("busy", { status: 503 })
