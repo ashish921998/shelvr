@@ -102,16 +102,16 @@ struct SupportChatView: View {
     guard let owner = backend.userID, let turn = chat.begin() else { return }
     let session = backend.sessionGeneration
     Task {
-      guard backend.userID == owner, backend.sessionGeneration == session else { return }
+      guard backend.userID == owner, backend.sessionGeneration == session else { return chat.cancel(turn.id) }
       do {
         let reply: String? = try await backend.client.action("support:ask", with: [
           "message": turn.question, "history": history.map { $0 as ConvexEncodable? }
         ])
-        guard backend.userID == owner, backend.sessionGeneration == session else { return }
+        guard backend.userID == owner, backend.sessionGeneration == session else { return chat.cancel(turn.id) }
         chat.finish(turn.id, with: reply.map(SupportConversation.Outcome.answer) ?? .contact)
         Analytics.capture("support_message_sent", ["char_count": turn.question.utf16.count])
       } catch {
-        guard backend.userID == owner, backend.sessionGeneration == session else { return }
+        guard backend.userID == owner, backend.sessionGeneration == session else { return chat.cancel(turn.id) }
         chat.finish(turn.id, with: .failed)
         Analytics.failure("support_send_failed")
       }
