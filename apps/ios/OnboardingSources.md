@@ -29,3 +29,16 @@ These cities use locally bundled photographs from [Unsplash](https://unsplash.co
 | Bali             | [@mrqs_g](https://unsplash.com/photos/brown-and-green-temple-near-body-of-water-under-blue-and-white-cloudy-sky-during-daytime-bnMPFPuSCI0) | [@tworoamingsouls](https://www.instagram.com/reel/DZfk7mdu0eB/)       |
 | Osaka            | [@nomadicjulien](https://unsplash.com/photos/people-walking-on-street-during-daytime-uBfK5i6j1B8)                                           | [@inesdsimao](https://www.instagram.com/reel/DEcDdaVMU4K/)            |
 | Hong Kong        | [@mansonyms](https://unsplash.com/photos/hong-kong-skyline-across-victoria-harbour-4vf1KEkD7Gc)                                             | [@thefoodravellers](https://www.instagram.com/reel/Dfvrr9ETJlR/)      |
+
+## Plan cover photography
+
+These [Unsplash](https://unsplash.com/license) photographs illustrate the activity alongside the destination. Only Apple Look Around imagery is used for individual stops.
+
+- Coffee by [@priscilladupreez](https://unsplash.com/photos/two-people-holding-gray-mugs-at-table-K8XYGbw4Ahg)
+- Dinner by [@nate_dumlao](https://unsplash.com/photos/people-sitting-with-candles-overlooking-city-EdULZpOKsUE)
+- Drinks by [@alyonayankovska](https://unsplash.com/photos/woman-in-black-tank-top-holding-clear-wine-glass-7EbGkOm8pWM)
+- Walk by [@jballa](https://unsplash.com/photos/a-man-and-a-woman-holding-hands-as-the-sun-sets-zQfToEi3z2Y)
+- Dessert by [@americanheritagechocolate](https://unsplash.com/photos/white-cake-with-chocolate-syrup-on-white-ceramic-plate-vdx5hPQhXFk)
+- Food by [@thevernon](https://unsplash.com/photos/woman-cooking-street-foods-QAkqxrH6mvc)
+- Outdoors by [@hollymandarich](https://unsplash.com/photos/women-hiking-mountain-trail-in-crested-butte-7MrXw_o7Eo4)
+- Sights by [@baileymahon](https://unsplash.com/photos/person-holding-black-dslr-camera-2b6K4uy0Hbc)
