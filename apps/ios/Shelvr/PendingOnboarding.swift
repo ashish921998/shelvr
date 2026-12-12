@@ -4,7 +4,7 @@ import Foundation
 import ShelvrKit
 import SwiftUI
 
-struct ServerPlan: Decodable {
+nonisolated struct ServerPlan: Decodable {
   let status: String
   let expiresAt: Double?
   var entitled: Bool {
@@ -62,7 +62,7 @@ struct OnboardingReplay: ViewModifier {
     while !Task.isCancelled, generation == backend.sessionGeneration, backend.userID == account,
       let entry = read(), let url = entry.url {
       do {
-        struct FreeSaves: Decodable { let open: Bool; let left: Int }
+        nonisolated struct FreeSaves: Decodable { let open: Bool; let left: Int }
         let plans = backend.queryPublisher("subscriptions:getEntitlement", as: ServerPlan.self, live: true)
         let counts = backend.queryPublisher("freeSaves:getFreeSaves", as: FreeSaves?.self, live: true)
         for try await (plan, freeSaves) in plans.combineLatest(counts).values {

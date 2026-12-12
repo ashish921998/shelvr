@@ -56,13 +56,13 @@ final class LocalTrialNotifications {
   }
 }
 
-struct TrialNotificationPreferences: Decodable, Equatable {
+nonisolated struct TrialNotificationPreferences: Decodable, Equatable {
   let weeklyShelfEnabled: Bool
   let remindersEnabled: Bool
 }
 
 struct TrialReminderObserver: ViewModifier {
-  private struct Subscription: Decodable, Equatable { let status: String; let expiresAt: Double? }
+  private nonisolated struct Subscription: Decodable, Equatable { let status: String; let expiresAt: Double? }
   private struct Inputs: Equatable {
     let subscription: Subscription?
     let nudges: Bool?

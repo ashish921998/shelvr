@@ -100,7 +100,7 @@ struct OnboardingRisingChart: View {
   }
 }
 
-private struct RisingCurve: Shape {
+private nonisolated struct RisingCurve: Shape {
   let closed: Bool
   let baseline: CGFloat
 
