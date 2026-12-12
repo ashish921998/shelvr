@@ -286,30 +286,28 @@ export function evidenceProblems(
   return problems;
 }
 
-export function keptFilesSince(base, head, cwd = process.cwd()) {
-  return execFileSync(
+const diffNames = (base, head, cwd, ...flags) =>
+  execFileSync(
     "git",
     [
       "diff",
       "--name-only",
+      "-z",
       "--no-renames",
-      "--diff-filter=d",
+      ...flags,
       `${base}...${head}`,
     ],
     { cwd, encoding: "utf8" },
   )
-    .split("\n")
+    .split("\0")
     .filter(Boolean);
+
+export function keptFilesSince(base, head, cwd = process.cwd()) {
+  return diffNames(base, head, cwd, "--diff-filter=d");
 }
 
 export function changedFilesSince(base, head, cwd = process.cwd()) {
-  return execFileSync(
-    "git",
-    ["diff", "--name-only", "--no-renames", `${base}...${head}`],
-    { cwd, encoding: "utf8" },
-  )
-    .split("\n")
-    .filter(Boolean);
+  return diffNames(base, head, cwd);
 }
 
 function main() {

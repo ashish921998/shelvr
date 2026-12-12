@@ -432,3 +432,19 @@ test("screenshots added and then deleted on the branch are not kept", () => {
     remove();
   }
 });
+
+test("a screenshot with an accented name is read at its real path", () => {
+  const { dir, git, commit, remove } = createRepo("pr-evidence-accent-");
+  try {
+    commit("base", { "README.md": "x\n" });
+    const base = git("rev-parse", "HEAD").trim();
+    const shot = "apps/ios/.pr-evidence/café.png";
+    commit("add evidence", { [shot]: "png" });
+    const kept = keptFilesSince(base, "HEAD", dir);
+    assert.deepEqual(kept, [shot]);
+    assert.deepEqual(changedFilesSince(base, "HEAD", dir), [shot]);
+    assert.ok(isCommittedEvidence(kept[0]));
+  } finally {
+    remove();
+  }
+});
