@@ -80,18 +80,19 @@ struct StarterReelsSection: View {
   }
 
   private func card(_ reel: SampleReel) -> some View {
-    ZStack(alignment: .bottomLeading) {
-      Color.black
-      Color.clear.overlay { FirstRunPicture(name: reel.poster, ext: "jpg").scaledToFill() }.clipped()
+    let city = copy(reel.cityKey)
+    let places = copy("passport.placesCount", count: reel.places.count)
+    return ZStack(alignment: .bottomLeading) {
+      StarterPoster(reel: reel)
       LinearGradient(colors: [.clear, .black.opacity(0.72)], startPoint: .center, endPoint: .bottom)
       VStack(alignment: .leading, spacing: 2) {
-        Text(copy(reel.cityKey)).font(.headline.bold()).lineLimit(1)
+        Text(city).font(.headline.bold()).lineLimit(1)
         Text(reel.creator).font(.caption).lineLimit(1).opacity(0.85)
       }
       .foregroundStyle(.white).padding(12)
     }
     .overlay(alignment: .topLeading) {
-      Label(copy("passport.placesCount", count: reel.places.count), systemImage: "mappin.and.ellipse")
+      Label(places, systemImage: "mappin.and.ellipse")
         .font(.caption.bold()).foregroundStyle(.white)
         .padding(.horizontal, 8).padding(.vertical, 4)
         .background(.black.opacity(0.45), in: Capsule())
@@ -104,8 +105,7 @@ struct StarterReelsSection: View {
     .frame(width: 148, height: 236)
     .clipShape(.rect(cornerRadius: 22, style: .continuous))
     .accessibilityElement(children: .ignore)
-    .accessibilityLabel([copy(reel.cityKey), copy("passport.placesCount", count: reel.places.count), reel.creator]
-      .joined(separator: ", "))
+    .accessibilityLabel([city, places, reel.creator].joined(separator: ", "))
   }
 }
 
@@ -121,8 +121,7 @@ struct StarterMapCard: View {
       opened = true
     } label: {
       HStack(spacing: 12) {
-        Color.black
-          .overlay { FirstRunPicture(name: reel.poster, ext: "jpg").scaledToFill() }
+        StarterPoster(reel: reel)
           .overlay { Image(systemName: "play.fill").font(.footnote).foregroundStyle(.white) }
           .frame(width: 44, height: 56)
           .clipShape(.rect(cornerRadius: 10, style: .continuous))
@@ -172,8 +171,7 @@ struct StarterReelSheet: View {
           }
           HStack(alignment: .top, spacing: 14) {
             ZStack {
-              Color.black
-              Color.clear.overlay { FirstRunPicture(name: reel.poster, ext: "jpg").scaledToFill() }.clipped()
+              StarterPoster(reel: reel)
               ReelPlayer(url: reel.url.appending(path: "embed/"), playing: $playing)
                 .opacity(playing ? 1 : 0).allowsHitTesting(false)
             }
@@ -246,16 +244,25 @@ struct StarterReelSheet: View {
         dismiss()
       } catch {
         guard ownsSaveSession() else { return }
+        let proRequired = SaveFailure(error) == .proRequired
         var failure = properties
-        failure["stage"] = SaveFailure(error) == .proRequired ? "pro_required" : "other"
+        failure["stage"] = proRequired ? "pro_required" : "other"
         Analytics.capture("save_failed", failure, distinctId: owner)
-        if SaveFailure(error) == .proRequired {
+        if proRequired {
           errorMessage = copy("freePlan.leftBody")
           PaywallFunnel.shared.block("starter_reel")
           billing = .paywall
         } else { errorMessage = copy("errors.tryAgain") }
       }
     }
+  }
+}
+
+private struct StarterPoster: View {
+  let reel: SampleReel
+
+  var body: some View {
+    Color.black.overlay { FirstRunPicture(name: reel.poster, ext: "jpg").scaledToFill() }.clipped()
   }
 }
 
