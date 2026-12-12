@@ -981,6 +981,12 @@
     <string name="aha_reelTeaser" formatted="false">3 adresses à %{city} cachées dans ce reel</string>
     <string name="aha_fromReel" formatted="false">Du reel de %{handle}</string>
     <string name="aha_reelBy" formatted="false">Reel d’exemple de %{handle}</string>
+    <string name="starterReels_title" formatted="false">Commencez par un reel</string>
+    <string name="starterReels_body" formatted="false">Enregistrez-en un et ses lieux arrivent sur votre carte.</string>
+    <string name="starterReels_save" formatted="false">Enregistrer sur ma carte</string>
+    <string name="starterReels_openReel" formatted="false">Voir le reel</string>
+    <string name="starterReels_mapTitle" formatted="false">Lieux d’un reel sur %{city}</string>
+    <string name="starterReels_mapBody" formatted="false">Enregistrez le reel pour les garder sur votre carte.</string>
     <string name="welcomeLetter_title" formatted="false">Moins planifier, sortir plus</string>
     <string name="welcomeLetter_body" formatted="false">Bienvenue sur Shelvr. C\'est pour les adresses où vous voulez toujours aller. Partagez un reel ou une publication, et Shelvr trouve les lieux, les épingle sur une carte et en fait une soirée en amoureux ou un voyage. Commencez par une adresse enregistrée cette semaine.</string>
     <string name="welcomeLetter_signature" formatted="false">Ashish</string>

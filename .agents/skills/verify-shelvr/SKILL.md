@@ -176,10 +176,14 @@ Every run writes `.e2e/report.json`; a failed test gets its trace under
 an MP4 per attempt (topic `running`). The next run clears `.e2e/artifacts/`,
 Doctor included, so a proof that must outlive it runs with
 `--output .e2e/proof/<name>`. All of `.e2e/` is gitignored
-(`tools/e2e/.gitignore`). Never commit screenshots or videos. A pull request
+(`tools/e2e/.gitignore`). Never leave screenshots or videos in the repository. A pull request
 that touches UI files (`tools/verify-pr-evidence.mjs`) needs a screenshot or
 recording embedded under Verification → Evidence in its description: upload it
-there, quote the run's summary lines beside it, then delete the local copy. When
+there, quote the run's summary lines beside it, then delete the local copy.
+Without a browser to upload with, commit the images under `.pr-evidence/` on the
+branch, link each as `https://raw.githubusercontent.com/<owner>/<repo>/<sha>/<path>`
+at that commit, and delete them in the next commit; the check fails a ready pull
+request that still adds them, and the SHA links keep working after the merge. When
 nothing on screen changed, say why under Evidence and add the `no-ui-change`
 label; the label alone fails the check.
 

@@ -44,24 +44,6 @@ struct OnboardingGate: View {
   }
 }
 
-private struct SampleReel: Decodable, Identifiable {
-  struct Spot: Decodable { let name: String; let lat, lng: Double }
-  let id, creator: String
-  let url: URL
-  let places: [Spot]
-
-  var coordinates: [CLLocationCoordinate2D] { places.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lng) } }
-
-  var cityKey: String { "tripTeaser.city" + id.split(separator: "-").map { $0.capitalized }.joined() }
-
-  static let all: [Self] = {
-    guard let file = Bundle.main.url(forResource: "OnboardingReels", withExtension: "json"),
-      let data = try? Data(contentsOf: file), let reels = try? JSONDecoder().decode([Self].self, from: data)
-    else { return [] }
-    return reels
-  }()
-}
-
 private struct OnboardingAccount: View {
   let account: String
   @Binding var pendingLink: AppLink?
@@ -602,6 +584,7 @@ struct OnboardingForm: View {
         try entry.save(account)
         try finale.plan.keep(for: account)
       }) else { return }
+      UserDefaults.standard.set(progress.city, forKey: StarterCity.key(owner))
       Analytics.capture("onboarding_completed", progress.completedProperties, distinctId: owner)
       onFinished(finale)
       UserDefaults.standard.removeObject(forKey: WelcomeHandoff.progressKey(account))

@@ -927,6 +927,12 @@
     <string name="aha_reelTeaser" formatted="false">このリールに%{city}のスポットが3つ</string>
     <string name="aha_fromReel" formatted="false">%{handle}のリールから</string>
     <string name="aha_reelBy" formatted="false">%{handle}のサンプルリール</string>
+    <string name="starterReels_title" formatted="false">リールから始めよう</string>
+    <string name="starterReels_body" formatted="false">1つ保存すると、その場所が地図に入ります。</string>
+    <string name="starterReels_save" formatted="false">地図に保存</string>
+    <string name="starterReels_openReel" formatted="false">リールを見る</string>
+    <string name="starterReels_mapTitle" formatted="false">%{city}のリールに出てくる場所</string>
+    <string name="starterReels_mapBody" formatted="false">リールを保存すると、地図に残ります。</string>
     <string name="welcomeLetter_title" formatted="false">計画は少なく、お出かけは多く</string>
     <string name="welcomeLetter_body" formatted="false">Shelvrへようこそ。いつか行きたいと思っているスポットのためのアプリです。リールや投稿を共有すると、Shelvrが場所を見つけて地図にピン留めし、デートや旅行のプランにします。まずは今週保存したものから始めてみましょう。</string>
     <string name="welcomeLetter_signature" formatted="false">Ashish</string>

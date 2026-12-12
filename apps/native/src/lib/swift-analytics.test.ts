@@ -62,6 +62,8 @@ const SWIFT: Record<keyof AnalyticsEventProperties, SwiftStatus> = {
   map_place_opened: "sent",
   map_filter_selected: "sent",
   map_search_result_opened: "sent",
+  starter_reel_opened: "sent",
+  starter_reel_saved: "sent",
   map_trip_continued: { missing: "Swift Map has no continue-trip pill" },
   city_opened: "sent",
   city_place_visited: "sent",

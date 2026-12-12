@@ -954,6 +954,12 @@
     <string name="aha_reelTeaser" formatted="false">3 Orte in %{city} stecken in diesem Reel</string>
     <string name="aha_fromReel" formatted="false">Aus dem Reel von %{handle}</string>
     <string name="aha_reelBy" formatted="false">Beispiel-Reel von %{handle}</string>
+    <string name="starterReels_title" formatted="false">Starte mit einem Reel</string>
+    <string name="starterReels_body" formatted="false">Speichere eins, und seine Orte landen auf deiner Karte.</string>
+    <string name="starterReels_save" formatted="false">Auf meiner Karte speichern</string>
+    <string name="starterReels_openReel" formatted="false">Reel ansehen</string>
+    <string name="starterReels_mapTitle" formatted="false">Orte aus einem Reel über %{city}</string>
+    <string name="starterReels_mapBody" formatted="false">Speichere das Reel, um sie auf deiner Karte zu behalten.</string>
     <string name="welcomeLetter_title" formatted="false">Weniger planen, mehr ausgehen</string>
     <string name="welcomeLetter_body" formatted="false">Willkommen bei Shelvr. Es ist für die Orte, die du schon lange besuchen willst. Teile ein Reel oder einen Post, und Shelvr findet die Orte, markiert sie auf einer Karte und macht daraus einen Date-Abend oder eine Reise. Fang mit einem an, den du diese Woche gespeichert hast.</string>
     <string name="welcomeLetter_signature" formatted="false">Ashish</string>

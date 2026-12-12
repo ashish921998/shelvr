@@ -170,6 +170,20 @@ public struct MapPlace: Hashable, Identifiable, Sendable {
     }
   }
 
+  public static func starter(reel: String, index: Int, name: String, lat: Double, lng: Double, city: String?) -> Self {
+    MapPlace(source: .discover(placeID: "starter:\(reel):\(index)", features: []), name: name, lat: lat, lng: lng,
+      appleId: nil, city: city, category: nil, cuisine: nil, kinds: [])
+  }
+
+  public var isStarter: Bool {
+    if case let .discover(placeID, _) = source { return placeID.hasPrefix("starter:") }
+    return false
+  }
+
+  static func starters(_ starters: [Self], besides discover: [Self]) -> [Self] {
+    starters.filter { starter in !discover.contains { $0.isNamesake(of: starter) } }
+  }
+
   public static func combined(saved: [Self], discover: [Self]) -> [Self] {
     let appleIDs = Set(saved.compactMap(\.appleId))
     let bands = Dictionary(grouping: saved) { Int(floor($0.lat * 100)) }

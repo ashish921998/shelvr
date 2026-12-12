@@ -981,6 +981,12 @@
     <string name="aha_reelTeaser" formatted="false">3 lugares de %{city} escondidos neste reel</string>
     <string name="aha_fromReel" formatted="false">Do reel de %{handle}</string>
     <string name="aha_reelBy" formatted="false">Reel de exemplo de %{handle}</string>
+    <string name="starterReels_title" formatted="false">Comece com um reel</string>
+    <string name="starterReels_body" formatted="false">Salve um e os lugares dele vão para o seu mapa.</string>
+    <string name="starterReels_save" formatted="false">Salvar no meu mapa</string>
+    <string name="starterReels_openReel" formatted="false">Ver o reel</string>
+    <string name="starterReels_mapTitle" formatted="false">Lugares de um reel de %{city}</string>
+    <string name="starterReels_mapBody" formatted="false">Salve o reel para mantê-los no seu mapa.</string>
     <string name="welcomeLetter_title" formatted="false">Planeje menos, saia mais</string>
     <string name="welcomeLetter_body" formatted="false">Boas-vindas ao Shelvr. Ele é para aqueles lugares que você sempre quer conhecer. Compartilhe um reel ou um post, e o Shelvr encontra os lugares, marca no mapa e transforma tudo em um encontro ou uma viagem. Comece com um que você salvou esta semana.</string>
     <string name="welcomeLetter_signature" formatted="false">Ashish</string>
