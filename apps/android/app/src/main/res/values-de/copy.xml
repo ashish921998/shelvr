@@ -255,6 +255,8 @@
     <string name="account_signingIn" formatted="false">Anmelden</string>
     <string name="account_signInTitle" formatted="false">Melde dich an, damit deine gespeicherten Dinge auf jedem Gerät sicher sind</string>
     <string name="account_signInNotFinished" formatted="false">Die Anmeldung wurde nicht abgeschlossen. Versuche es erneut.</string>
+    <string name="account_appleUnavailable" formatted="false">Mit Apple anmelden ist auf diesem iPhone gerade nicht verfügbar. Prüfe in den Einstellungen, ob du mit deinem Apple Account angemeldet bist, oder fahre mit Google fort.</string>
+    <string name="account_appleFailed" formatted="false">Apple konnte die Anmeldung nicht abschließen. Versuche es erneut oder fahre mit Google fort.</string>
     <string name="account_apple" formatted="false">Mit Apple fortfahren</string>
     <string name="account_google" formatted="false">Mit Google fortfahren</string>
     <string name="account_anonymous" formatted="false">Ohne Konto fortfahren</string>

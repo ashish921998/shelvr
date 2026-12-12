@@ -256,6 +256,8 @@
     <string name="account_signingIn" formatted="false">Entrando</string>
     <string name="account_signInTitle" formatted="false">Entre para manter seus itens salvos seguros em todos os seus dispositivos</string>
     <string name="account_signInNotFinished" formatted="false">O login não foi concluído. Tente novamente.</string>
+    <string name="account_appleUnavailable" formatted="false">Iniciar sessão com a Apple não está disponível neste iPhone agora. Confira em Ajustes se você iniciou sessão na sua Conta Apple ou continue com Google.</string>
+    <string name="account_appleFailed" formatted="false">A Apple não conseguiu concluir o login. Tente novamente ou continue com Google.</string>
     <string name="account_apple" formatted="false">Continuar com Apple</string>
     <string name="account_google" formatted="false">Continuar com Google</string>
     <string name="account_anonymous" formatted="false">Continuar sem conta</string>
