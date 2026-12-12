@@ -8,19 +8,23 @@ struct CityPageView: View {
   @Environment(Backend.self) private var backend
   @Environment(\.palette) private var palette
   @State private var headerCity: LibraryCity?
+  @State private var hasPhoto: Bool?
   @State private var photoSlot: Bool?
+  @State private var savesLoaded = false
   @State private var selected: CityPlace?
   @State private var attempt = 0
 
   var body: some View {
     let photoCity = headerCity.flatMap { LibraryCityPhoto.candidates(for: $0).isEmpty ? nil : $0 }
     let picked = selected
+    let showsPhoto = photoSlot ?? hasPhoto ?? true
     CityPlacesView(city: city, onRetry: { attempt += 1 },
-      onOpen: { Analytics.capture("city_opened", ["count": $0]) }, openPlan: plan, ready: photoSlot != nil,
-      skeleton: SkeletonCityPlaces(palette: palette, showsPhoto: photoSlot ?? true)) { pins, meta in
-      if photoSlot == true || meta != nil {
+      onOpen: { Analytics.capture("city_opened", ["count": $0]); savesLoaded = true; settleLayout() },
+      openPlan: plan, ready: hasPhoto != nil,
+      skeleton: SkeletonCityPlaces(palette: palette, showsPhoto: showsPhoto)) { pins, meta in
+      if showsPhoto || meta != nil {
         VStack(alignment: .leading, spacing: 12) {
-          if photoSlot == true {
+          if showsPhoto {
             Color.clear.frame(height: 200)
               .overlay { if let photoCity { LibraryCityPhoto(city: photoCity) } }
               .background(palette.frame)
@@ -40,15 +44,21 @@ struct CityPageView: View {
         for try await cities in backend.libraryCities() {
           try Task.checkCancellation()
           headerCity = cities.first { PassportSection.cityKey($0.city) == PassportSection.cityKey(city) }
-          let hasPhoto = headerCity.map { !LibraryCityPhoto.candidates(for: $0).isEmpty } ?? false
-          if photoSlot == nil { photoSlot = hasPhoto }
+          hasPhoto = headerCity.map { !LibraryCityPhoto.candidates(for: $0).isEmpty } ?? false
+          settleLayout()
         }
-      } catch { if !Task.isCancelled { headerCity = nil; if photoSlot == nil { photoSlot = false } } }
+      } catch {
+        if !Task.isCancelled { headerCity = nil; if hasPhoto == nil { hasPhoto = false }; settleLayout() }
+      }
     }
     .task {
       try? await Task.sleep(for: .seconds(1))
-      if !Task.isCancelled, photoSlot == nil { photoSlot = true }
+      if !Task.isCancelled, hasPhoto == nil { hasPhoto = true; settleLayout() }
     }
+  }
+
+  private func settleLayout() {
+    if photoSlot == nil, savesLoaded, let hasPhoto { photoSlot = hasPhoto }
   }
 
   private func camera(_ pins: [CityPlace]) -> MapCameraPosition {
