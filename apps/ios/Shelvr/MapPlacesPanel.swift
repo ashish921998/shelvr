@@ -110,13 +110,16 @@ struct MapPlaceThumbnail: View {
     }
   }
 
-  private var icon: some View {
-    let kind = MapPinPalette.primaryKind(for: place)
-    return Image(systemName: kind?.mapSymbol ?? "mappin")
-      .font(.system(size: 18, weight: .semibold))
-      .foregroundStyle(Color(uiColor: MapPinPalette.color(for: kind)))
-      .frame(maxWidth: .infinity, maxHeight: .infinity)
-      .background(palette.surface)
+  @ViewBuilder private var icon: some View {
+    if let kind = MapPinPalette.primaryKind(for: place) {
+      Image(systemName: kind.mapSymbol)
+        .font(.system(size: 18, weight: .semibold))
+        .foregroundStyle(Color(uiColor: MapPinPalette.color(for: kind)))
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(palette.surface)
+    } else {
+      HomeMapBadge(palette: palette, side: 48)
+    }
   }
 }
 

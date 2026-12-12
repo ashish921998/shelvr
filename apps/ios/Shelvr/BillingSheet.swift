@@ -53,7 +53,7 @@ struct BillingSheet: View {
 
   var body: some View {
     Group {
-      if noPurchase {
+      if noPurchase && destination == .restore {
         ContentUnavailableView(copy("pro.notFoundTitle"), systemImage: "creditcard",
           description: Text(copy("pro.notFoundBody", ["store": "App Store"])))
       } else if failed || confirmation.state == .failed {
@@ -74,7 +74,18 @@ struct BillingSheet: View {
           .customPaywallVariables(offer.variables.merging(goalVariables.mapValues(CustomVariableValue.string)) { $1 })
           .onRequestedDismissal { if confirmation.state != .syncing { dismiss() } }
           .onPurchaseCompleted { info in finish(info, restored: false) }
-          .onRestoreCompleted { info in finish(info, restored: true) }
+          .onRestoreCompleted { info in
+            if info.entitlements.active[proKey] == nil {
+              noPurchase = true
+            } else {
+              finish(info, restored: true)
+            }
+          }
+          .alert(copy("pro.notFoundTitle"), isPresented: $noPurchase) {
+            Button(copy("common.done"), role: .cancel) {}
+          } message: {
+            Text(copy("pro.notFoundBody", ["store": "App Store"]))
+          }
       } else {
         ProgressView()
       }

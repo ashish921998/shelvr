@@ -1,7 +1,7 @@
 import ShelvrKit
 import SwiftUI
 
-@MainActor @Observable
+@Observable
 final class MemberNamePrompts {
   private var asked: UUID?
 

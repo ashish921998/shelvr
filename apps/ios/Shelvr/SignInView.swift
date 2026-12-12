@@ -48,7 +48,7 @@ struct SignInView: View {
         if let back {
           Button(action: back) {
             Image(systemName: "chevron.left").font(.system(size: 20))
-              .frame(width: 44, height: 44)
+              .frame(width: ShelvrStyle.hitTarget, height: ShelvrStyle.hitTarget)
           }.accessibilityLabel(copy("common.back")).padding(.leading, 8)
         }
       }

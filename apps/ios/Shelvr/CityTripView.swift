@@ -408,7 +408,7 @@ struct CityTripView: View {
         }
       } label: {
         Image(systemName: "ellipsis").font(.body.weight(.semibold)).foregroundStyle(palette.muted)
-          .frame(width: 44, height: 44).contentShape(Rectangle())
+          .frame(width: ShelvrStyle.hitTarget, height: ShelvrStyle.hitTarget).contentShape(Rectangle())
       }
       .accessibilityLabel(copy("tripPlanner.stopActions", ["name": stop.name]))
     }

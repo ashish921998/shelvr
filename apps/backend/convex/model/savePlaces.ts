@@ -2,8 +2,44 @@ import type { WithoutSystemFields } from "convex/server";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { liveOwner } from "./auth";
+import { MAX_ITEM_TITLE_CHARS } from "./itemFields";
 
 type SavePlace = WithoutSystemFields<Doc<"savePlaces">>;
+
+export type PlaceSave = Pick<
+  Doc<"items">,
+  | "_id"
+  | "_creationTime"
+  | "userId"
+  | "tags"
+  | "cities"
+  | "places"
+  | "intents"
+  | "placePins"
+  | "storageId"
+  | "heroImageUrl"
+>;
+
+export function placeSaveOf(row: Doc<"savePlaces">): PlaceSave {
+  const {
+    _id: _id,
+    _creationTime: _creationTime,
+    itemId,
+    savedAt,
+    type: _type,
+    title: _title,
+    url: _url,
+    siteName: _siteName,
+    author: _author,
+    ...fields
+  } = row;
+  return { ...fields, _id: itemId, _creationTime: savedAt };
+}
+
+function clipped(text: string): string {
+  if (text.length <= MAX_ITEM_TITLE_CHARS) return text;
+  return text.slice(0, MAX_ITEM_TITLE_CHARS).replace(/[\uD800-\uDBFF]$/, "");
+}
 
 function savePlaceOf(item: Doc<"items">): SavePlace {
   return {
@@ -19,6 +55,13 @@ function savePlaceOf(item: Doc<"items">): SavePlace {
     ...(item.heroImageUrl === undefined
       ? {}
       : { heroImageUrl: item.heroImageUrl }),
+    type: item.type,
+    ...(item.title === undefined ? {} : { title: clipped(item.title) }),
+    ...(item.url === undefined ? {} : { url: item.url }),
+    ...(item.siteName === undefined
+      ? {}
+      : { siteName: clipped(item.siteName) }),
+    ...(item.author === undefined ? {} : { author: clipped(item.author) }),
   };
 }
 

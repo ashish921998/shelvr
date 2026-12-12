@@ -182,13 +182,13 @@ struct OnboardingOpener: View {
       PageDots(count: photos.count, page: page, palette: palette).padding(.top, 4)
     }.frame(maxWidth: .infinity)
     .onChange(of: page, initial: true) { _, page in
-      if viewedPages.insert(page).inserted { Analytics.capture("onboarding_opener_page_viewed", ["page_index": page]) }
+      if viewedPages.insert(page).inserted { Analytics.capture("onboarding_opener_page_viewed", ["page_index": page, "flow_version": OnboardingProgress.flowVersion]) }
     }
     .task(id: phase == .active && !interacted && !reduced && !voiceOver && !type.isAccessibilitySize) {
       guard phase == .active && !interacted && !reduced && !voiceOver && !type.isAccessibilitySize else { return }
       while !Task.isCancelled {
-        do { try await Task.sleep(for: .seconds(3)) } catch { return }
-        withAnimation(.easeInOut(duration: 0.3)) { position = page + 1 }
+        do { try await Task.sleep(for: .seconds(5)) } catch { return }
+        withAnimation(.easeInOut(duration: 0.6)) { position = page + 1 }
       }
     }
   }
@@ -206,14 +206,6 @@ struct PageDots: View {
           .frame(width: i == page ? 14 : 5, height: 5)
       }
     }.animation(.snappy(duration: 0.2), value: page).accessibilityHidden(true)
-  }
-}
-
-struct FirstRunPillStyle: ButtonStyle {
-  @Environment(\.isEnabled) private var enabled
-
-  func makeBody(configuration: Configuration) -> some View {
-    configuration.label.opacity(enabled ? (configuration.isPressed ? 0.78 : 1) : 0.4)
   }
 }
 

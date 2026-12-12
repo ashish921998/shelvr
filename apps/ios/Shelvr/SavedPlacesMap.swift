@@ -40,6 +40,9 @@ struct SavedPlacesMap: View {
   @State private var panelExpanded = false
   @State private var mapHeight: CGFloat = 0
   @State private var footerHeight: CGFloat = 48
+  @State private var starterReel: SampleReel?
+  @State private var libraryLinks: [String?]?
+  @State private var libraryFailed = false
   @FocusState private var focusedSearch: Bool
 
   private enum PinSheet: Identifiable {
@@ -62,7 +65,7 @@ struct SavedPlacesMap: View {
     let catalogFailed = search != nil && failedCatalogRequest == search
     let personalPlaces = saved ?? []
     let scene = MapScene(saved: saved, discover: discover, visits: visits, filters: filters, catalog: catalog?.places ?? [],
-      city: viewport?.city(among: personalPlaces))
+      city: viewport?.city(among: personalPlaces), starter: starterReel.map { $0.mapPlaces(city: copy($0.cityKey)) } ?? [])
     let selected = scene.visible.first { $0.id == selectedLabelID }
     let overviewPlaces = scene.visible.filter(\.isSaved)
     MapCanvas(places: scene.visible, cameraCommand: cameraCommand, filters: scene.filters, opening: scene.opening,
@@ -106,7 +109,8 @@ struct SavedPlacesMap: View {
         let status = CLLocationManager().authorizationStatus
         Analytics.capture("map_opened", ["count": saved.count, "discover": discover.count,
           "located": status == .authorizedWhenInUse || status == .authorizedAlways,
-          "opening": saved.isEmpty ? "default" : "fit"])
+          "opening": saved.isEmpty ? (starterReel == nil ? "default" : "starter") : "fit",
+          "starter_city": saved.isEmpty ? starterReel?.id ?? "" : ""])
       }
       .onDisappear {
         searchFocusChanged(false)
@@ -133,7 +137,24 @@ struct SavedPlacesMap: View {
         await subscribe("saved") {
           for try await rows in backend.savedMapPlaces() {
             try Task.checkCancellation()
+            if saved == nil { starterReel = SampleReel.starter(for: backend.userID) }
             saved = rows
+          }
+        }
+      }
+      .task(id: LibraryRequest(reel: saved?.isEmpty == true ? starterReel?.id : nil, retry: retry)) {
+        libraryFailed = false
+        libraryLinks = nil
+        guard saved?.isEmpty == true, starterReel != nil else { return }
+        do {
+          for try await page in backend.libraryPage(after: nil, live: true) {
+            try Task.checkCancellation()
+            libraryLinks = page.isDone ? page.page.map(\.url) : nil
+          }
+        } catch {
+          if !Task.isCancelled {
+            libraryLinks = nil
+            libraryFailed = true
           }
         }
       }
@@ -154,6 +175,11 @@ struct SavedPlacesMap: View {
         }
       }
       .task(id: search) { await searchCatalog(search) }
+  }
+
+  private var unsavedStarter: SampleReel? {
+    guard let starterReel, let libraryLinks, !StarterCity.isSaved(starterReel.url, among: libraryLinks) else { return nil }
+    return starterReel
   }
 
   private func selectPlace(_ place: MapPlace) {
@@ -251,7 +277,9 @@ struct SavedPlacesMap: View {
             .padding(.horizontal, 12).padding(.vertical, 7)
             .background(palette.frame, in: Capsule())
             .padding(.horizontal, 20)
-        } else if saved?.isEmpty == true, complete == true, discoverIsEmpty, errors.isEmpty {
+        } else if let starterReel = unsavedStarter, saved?.isEmpty == true, scene.filters.went == .all, selected == nil {
+          StarterMapCard(reel: starterReel, palette: palette)
+        } else if scene.isEmpty, complete == true, discoverIsEmpty, errors.isEmpty {
           VStack(alignment: .leading) {
             Text(copy("map.emptyTitle")).font(.headline.bold())
             Text(copy("map.emptyBody")).font(.subheadline)
@@ -277,7 +305,7 @@ struct SavedPlacesMap: View {
 
   private func bottomRow(_ palette: HomeChromePalette) -> some View {
     HStack(spacing: 12) {
-      if !errors.isEmpty {
+      if !errors.isEmpty || libraryFailed {
         roundButton("arrow.clockwise", label: copy("common.retry"), palette: palette) {
           retry += 1
           discoverRequest = AreaRequest(area: discoverRequest.area)
@@ -460,7 +488,7 @@ struct SavedPlacesMap: View {
     Button(action: action) {
       Image(systemName: symbol).font(.system(size: 17, weight: .medium))
         .foregroundStyle(palette.foreground)
-        .frame(width: 44, height: 44).mapChrome(shape, palette: palette)
+        .frame(width: ShelvrStyle.hitTarget, height: ShelvrStyle.hitTarget).mapChrome(shape, palette: palette)
         .contentShape(Rectangle())
     }.accessibilityLabel(label)
   }
@@ -576,6 +604,11 @@ struct SavedPlacesMap: View {
   private func updateDiscoverArea(_ area: DiscoverBox) {
     guard area != discoverRequest.area else { return }
     discoverRequest = AreaRequest(area: area)
+  }
+
+  private struct LibraryRequest: Equatable {
+    let reel: String?
+    let retry: Int
   }
 
   private struct AreaRequest: Equatable {

@@ -464,6 +464,31 @@
     <string name="tripTeaser_cityAmsterdam" formatted="false">アムステルダム</string>
     <string name="tripTeaser_cityRome" formatted="false">ローマ</string>
     <string name="tripTeaser_cityCopenhagen" formatted="false">コペンハーゲン</string>
+    <string name="tripTeaser_cityMiami" formatted="false">マイアミ</string>
+    <string name="tripTeaser_cityBoston" formatted="false">ボストン</string>
+    <string name="tripTeaser_citySanDiego" formatted="false">サンディエゴ</string>
+    <string name="tripTeaser_cityHouston" formatted="false">ヒューストン</string>
+    <string name="tripTeaser_cityAtlanta" formatted="false">アトランタ</string>
+    <string name="tripTeaser_cityNashville" formatted="false">ナッシュビル</string>
+    <string name="tripTeaser_cityDenver" formatted="false">デンバー</string>
+    <string name="tripTeaser_cityPhiladelphia" formatted="false">フィラデルフィア</string>
+    <string name="tripTeaser_cityWashingtonDc" formatted="false">ワシントンD.C.</string>
+    <string name="tripTeaser_cityPortland" formatted="false">ポートランド（オレゴン州）</string>
+    <string name="tripTeaser_cityOrlando" formatted="false">オーランド</string>
+    <string name="tripTeaser_citySanAntonio" formatted="false">サンアントニオ</string>
+    <string name="tripTeaser_cityDubai" formatted="false">ドバイ</string>
+    <string name="tripTeaser_cityBangkok" formatted="false">バンコク</string>
+    <string name="tripTeaser_citySingapore" formatted="false">シンガポール</string>
+    <string name="tripTeaser_citySydney" formatted="false">シドニー</string>
+    <string name="tripTeaser_cityMelbourne" formatted="false">メルボルン</string>
+    <string name="tripTeaser_cityIstanbul" formatted="false">イスタンブール</string>
+    <string name="tripTeaser_cityVienna" formatted="false">ウィーン</string>
+    <string name="tripTeaser_cityBudapest" formatted="false">ブダペスト</string>
+    <string name="tripTeaser_cityDublin" formatted="false">ダブリン</string>
+    <string name="tripTeaser_cityMexicoCity" formatted="false">メキシコシティ</string>
+    <string name="tripTeaser_cityBali" formatted="false">バリ島</string>
+    <string name="tripTeaser_cityOsaka" formatted="false">大阪</string>
+    <string name="tripTeaser_cityHongKong" formatted="false">香港</string>
     <string name="tripTeaser_cityMilan" formatted="false">ミラノ</string>
     <string name="tripTeaser_sourceArticle" formatted="false">記事</string>
     <string name="tripTeaser_sourcePlace" formatted="false">保存した場所</string>
@@ -826,9 +851,73 @@
     <string name="onboardingQ_goalFood" formatted="false">食事の場所</string>
     <string name="onboardingQ_goalFoodBody" formatted="false">近くで、今週</string>
     <string name="onboardingQ_goalEverything" formatted="false">ぜんぶ少しずつ</string>
+    <string name="firstOffer_dateTitle" formatted="false">次のデートは%{city}で</string>
+    <string name="firstOffer_dateTitleNoCity" formatted="false">次のデートの予定</string>
+    <string name="firstOffer_dateBody" formatted="false">保存した場所を選ぶと、Shelvrが近くでもう1か所見つけてデートプランを作ります。</string>
+    <string name="firstOffer_datePlans" formatted="false">%{city}でのデートを計画</string>
+    <string name="firstOffer_datePlansNoCity" formatted="false">次のデートを計画</string>
+    <string name="firstOffer_dateBenefit" formatted="false">近くの2か所を組み合わせてデートに</string>
+    <string name="firstOffer_travelTitle" formatted="false">%{city}を楽しむ日別プラン</string>
+    <string name="firstOffer_travelTitleNoCity" formatted="false">日ごとの旅のプラン</string>
+    <string name="firstOffer_travelBody" formatted="false">リールから場所を保存。Shelvrが近いスポットを同じ日にまとめ、移動時間を短くします。</string>
+    <string name="firstOffer_travelPlans" formatted="false">%{city}への旅を計画</string>
+    <string name="firstOffer_travelPlansNoCity" formatted="false">次の旅を計画</string>
+    <string name="firstOffer_travelBenefit" formatted="false">近いスポットを同じ日にまとめる</string>
+    <string name="firstPlan_style" formatted="false">どんなデートが理想ですか？</string>
+    <string name="firstPlan_spend" formatted="false">何か所に立ち寄りますか？</string>
+    <string name="firstPlan_simple" formatted="false">手軽に · 2か所</string>
+    <string name="firstPlan_extra" formatted="false">ちょっと特別に · 3か所</string>
+    <string name="firstPlan_party" formatted="false">誰と旅行しますか？</string>
+    <string name="firstPlan_solo" formatted="false">ひとり</string>
+    <string name="firstPlan_couple" formatted="false">パートナー</string>
+    <string name="firstPlan_friends" formatted="false">友人</string>
+    <string name="firstPlan_family" formatted="false">家族</string>
+    <string name="firstPlan_focus" formatted="false">旅で一番楽しみたいのは？</string>
+    <string name="firstPlan_date" formatted="false">%{city}でのデート</string>
+    <string name="firstPlan_trip" formatted="false">%{city}への旅</string>
+    <string name="firstPlan_example" formatted="false">オースティンでのプラン例です。営業時間と料金は事前にご確認ください。</string>
+    <string name="firstPlan_note" formatted="false">営業時間と料金は事前にご確認ください。</string>
+    <string name="firstPlan_fromReel" formatted="false">リールから</string>
+    <string name="firstPlan_suggested" formatted="false">おすすめ</string>
+    <string name="firstPlan_keep" formatted="false">プランを保存</string>
+    <string name="firstPlan_open" formatted="false">最初のプラン</string>
+    <string name="onboardingQ_forkTitle" formatted="false">まず何を計画しますか？</string>
+    <string name="onboardingQ_forkNote" formatted="false">今はひとつ選んでください。もうひとつは後からでもできます。</string>
     <string name="onboardingQ_cityBody" formatted="false">その街の穴場を紹介する実際のリールで練習します。</string>
     <string name="onboardingNotify_title" formatted="false">保存した場所を見逃さないように。</string>
     <string name="onboardingNotify_sub" formatted="false">旅行の前や、まだ行けるうちに、Shelvrがお知らせします。</string>
+    <string name="onboardingNotify_subDate" formatted="false">まだ行けるうちに、Shelvrがお知らせします。</string>
+    <string name="onboardingPayoff_date" formatted="false">デートですね。行く価値のあるお店を探します。</string>
+    <string name="onboardingPayoff_travel" formatted="false">旅行ですね。保存したものを日ごとのプランにします。</string>
+    <string name="onboardingPayoff_savedFew" formatted="false">少しでも、いいスタートです。</string>
+    <string name="onboardingPayoff_savedTenToFifty" formatted="false">10〜50件。すべて地図に載せます。</string>
+    <string name="onboardingPayoff_savedFiftyToTwoHundred" formatted="false">50〜200件。都市ごとに整理します。</string>
+    <string name="onboardingPayoff_savedHundreds" formatted="false">数百件。都市ごとに掘り起こします。</string>
+    <string name="onboardingPayoff_savedLostCount" formatted="false">数えきれない？まとめて見つけ直します。</string>
+    <plurals name="onboardingPayoff_been" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">パスポートに%{formattedCount}都市。</item>
+    </plurals>
+    <string name="onboardingSticker_savedFew" formatted="false">保存は少し</string>
+    <string name="onboardingSticker_savedTenToFifty" formatted="false">保存10〜50件</string>
+    <string name="onboardingSticker_savedFiftyToTwoHundred" formatted="false">保存50〜200件</string>
+    <string name="onboardingSticker_savedHundreds" formatted="false">保存数百件</string>
+    <string name="onboardingSticker_savedLostCount" formatted="false">数えきれない保存</string>
+    <plurals name="onboardingSticker_been" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">%{formattedCount}都市に訪問済み</item>
+    </plurals>
+    <string name="onboardingSummary_titleDate" formatted="false">%{city}のデート</string>
+    <string name="onboardingSummary_titleTrip" formatted="false">あなたの%{city}マップ</string>
+    <string name="onboardingSummary_body" formatted="false">あなたの回答から作りました。ここから始まります。</string>
+    <string name="onboardingSummary_signIn" formatted="false">次にサインインすると保存できます。</string>
+    <string name="onboardingSummary_keep" formatted="false">マップを保存</string>
+    <string name="onboardingSummary_keepPreview" formatted="false">マップを始める</string>
+    <string name="onboardingSummary_bodyPreview" formatted="false">マップのプレビューです。リールをShelvrに共有すると、そのスポットがここに入ります。</string>
+    <string name="onboardingAllSet_title" formatted="false">準備ができました。</string>
+    <string name="onboardingAllSet_bodyDate" formatted="false">%{city}のデートは、地図から始まります。</string>
+    <string name="onboardingAllSet_bodyTrip" formatted="false">%{city}への旅は、地図から始まります。</string>
+    <string name="onboardingAllSet_bodyShare" formatted="false">リールをShelvrに共有すると、スポットが地図に載ります。</string>
+    <string name="onboardingAllSet_reading" formatted="false">Shelvrがリールを読み取ると、スポットが地図に表示されます。</string>
+    <string name="onboardingAllSet_open" formatted="false">マップを開く</string>
     <string name="onboardingNotify_allow" formatted="false">リマインダーをオンにする</string>
     <string name="onboardingNotify_now" formatted="false">今</string>
     <string name="aha_shareTitle" formatted="false">このリールを保存してみよう。</string>
@@ -854,6 +943,12 @@
     <string name="aha_reelTeaser" formatted="false">このリールに%{city}のスポットが3つ</string>
     <string name="aha_fromReel" formatted="false">%{handle}のリールから</string>
     <string name="aha_reelBy" formatted="false">%{handle}のサンプルリール</string>
+    <string name="starterReels_title" formatted="false">リールから始めよう</string>
+    <string name="starterReels_body" formatted="false">1つ保存すると、その場所が地図に入ります。</string>
+    <string name="starterReels_save" formatted="false">地図に保存</string>
+    <string name="starterReels_openReel" formatted="false">リールを見る</string>
+    <string name="starterReels_mapTitle" formatted="false">%{city}のリールに出てくる場所</string>
+    <string name="starterReels_mapBody" formatted="false">リールを保存すると、地図に残ります。</string>
     <string name="welcomeLetter_title" formatted="false">計画は少なく、お出かけは多く</string>
     <string name="welcomeLetter_body" formatted="false">Shelvrへようこそ。いつか行きたいと思っているスポットのためのアプリです。リールや投稿を共有すると、Shelvrが場所を見つけて地図にピン留めし、デートや旅行のプランにします。まずは今週保存したものから始めてみましょう。</string>
     <string name="welcomeLetter_signature" formatted="false">Ashish</string>
@@ -1423,6 +1518,7 @@
     <string name="onboardingCarousel_together" formatted="false">大切な人たちと\n一緒に計画しよう。</string>
     <string name="onboardingCarousel_eat" formatted="false">「どこで食べる？」は\nもう終わり。</string>
     <string name="onboardingCarousel_map" formatted="false">保存した場所すべてを、\nひとつの地図に。</string>
+    <string name="onboardingCarousel_trip" formatted="false">旅行を、\n1日ずつ計画。</string>
     <string name="onboardingCarousel_next" formatted="false">次のスライド</string>
     <string name="sharedLists_nameBodyWelcome" formatted="false">共有リストの相手に表示されます。あなたが共有した項目のリンク、あなたが所有するリストのリンク、あなたが送った候補リストのリンクを持つ人にも表示されます。</string>
     <string name="tripSetup_title" formatted="false">次の旅を計画しましょう</string>

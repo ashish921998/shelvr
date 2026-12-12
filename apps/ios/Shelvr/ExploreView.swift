@@ -6,6 +6,7 @@ struct ExploreView: View {
   @Environment(\.copy) private var copy
   @Environment(\.palette) private var palette
   @State private var page: LibraryPage?
+  @State private var pageCached = true
   @State private var failed = false
   @State private var attempt = 0
   @State private var unplacedID: String?
@@ -40,14 +41,21 @@ struct ExploreView: View {
     ScrollView {
       LazyVStack(alignment: .leading, spacing: 22) {
         unplacedToast
-        if page != nil && rows.isEmpty {
+        if let account = backend.userID, let plan = FirstPlan.kept(for: account) {
+          DisclosureGroup(copy("firstPlan.open")) {
+            FirstPlanCard(plan: plan, interactive: true).padding(.top, 12)
+          }
+          .font(.headline).padding(16).background(palette.surface, in: .rect(cornerRadius: 22))
+          .padding(.horizontal, 20)
+        } else if page != nil && rows.isEmpty && SampleReel.all.isEmpty {
           ContentUnavailableView(copy("homePlaces.emptyTitle"), systemImage: "bookmark",
             description: Text(copy("homePlaces.emptyBody")))
         }
         chips
-        if page == nil && !failed { SkeletonSaveRows(count: 3, style: .card(radius: 28)).padding(.horizontal, 20) }
+        if (page == nil || (pageCached && rows.isEmpty)) && !failed { SkeletonSaveRows(count: 3, style: .card(radius: 28)).padding(.horizontal, 20) }
         let recents = rows.filter { !$0.needsReview }.prefix(12)
         if !recents.isEmpty { saveList(recents) }
+        if page != nil && StarterCity.shows(saveCount: rows.count, cached: pageCached) { StarterReelsSection(saved: rows) }
         if !cities.isEmpty {
           section("homePlaces.cities", "/cities", "homePlaces.cities") {
             carousel(Array(cities.prefix(12))) { city in cityRow(city) }
@@ -80,10 +88,11 @@ struct ExploreView: View {
     }
     .task(id: attempt) {
       do {
-        for try await next in backend.libraryPage(after: nil) {
+        for try await next in backend.fetchedLibraryPage(after: nil) {
           guard !Task.isCancelled else { return }
           failed = false
-          page = next
+          page = next.value
+          pageCached = next.cached
         }
       } catch { if !Task.isCancelled { failed = true } }
     }
@@ -141,7 +150,7 @@ struct ExploreView: View {
         }
         Spacer()
         Button { unplacedID = nil } label: {
-          Image(systemName: "xmark").frame(width: 44, height: 44)
+          Image(systemName: "xmark").frame(width: ShelvrStyle.hitTarget, height: ShelvrStyle.hitTarget)
         }.accessibilityLabel(copy("common.dismiss"))
       }
       .padding(.leading, 12)
@@ -158,7 +167,7 @@ struct ExploreView: View {
         if let link = AppLink(path) {
           NavigationLink(value: link) {
             Image(systemName: "arrow.right").font(.footnote.weight(.bold))
-              .frame(width: 44, height: 44).background(palette.frame, in: Circle())
+              .frame(width: ShelvrStyle.hitTarget, height: ShelvrStyle.hitTarget).background(palette.frame, in: Circle())
           }.accessibilityLabel(copy(label))
         }
       }

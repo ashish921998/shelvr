@@ -22,6 +22,7 @@ import {
   verifyAppleIdToken,
 } from "./model/appleIdToken";
 import { keepAppleRefreshToken } from "./model/appleTokens";
+import { keepEmailKey } from "./model/emailKey";
 import type { JSONWebKeySet } from "jose";
 import { GoogleIdTokenError, verifyGoogleIdToken } from "./model/googleIdToken";
 import { isDevDeployment } from "./model/deployment";
@@ -197,6 +198,7 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
     afterUserCreatedOrUpdated: async (ctx, args) => {
       await keepAppleRefreshToken(ctx, args);
       await recordAccountCreated(ctx, args);
+      await keepEmailKey(ctx, args);
     },
     redirect: async ({ redirectTo }) => {
       const allowed = isDevDeployment()

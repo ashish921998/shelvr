@@ -4,6 +4,7 @@ import {
   notificationLocale,
   type NativeKind,
 } from "./model/notificationFields";
+import { enabledDevices } from "./model/pushDevices";
 import { ConvexError, v } from "convex/values";
 import {
   internalMutation,
@@ -36,6 +37,7 @@ import {
   chooseRecent,
   composeShelf,
   shelfCandidates,
+  showsWeeklyShelf,
   weekStart,
 } from "./model/weeklyShelf";
 import {
@@ -867,8 +869,18 @@ export const prepareSaveReminder = internalMutation({
       .withIndex("by_user", (q) => q.eq("userId", userId))
       .order("desc")
       .take(2);
+    const shelfReachable =
+      preferences.weeklyShelfEnabled &&
+      (await enabledDevices(ctx, userId, showsWeeklyShelf)).selected.length > 0;
     const shelvesSent = digests
-      .filter((digest) => digest.deliveryStatus !== "failed")
+      .filter(
+        (digest) =>
+          digest.deliveryStatus !== "failed" &&
+          (shelfReachable ||
+            digest.deliveryStatus !== "pending" ||
+            digest.deliverySentAt !== undefined ||
+            (digest.deliveryAttempts ?? 0) > 0),
+      )
       .map((digest) => digest.createdAt);
     const tripEvesSent = (
       await ctx.db
@@ -904,7 +916,7 @@ export const prepareSaveReminder = internalMutation({
         };
       }),
     );
-    const shelf = preferences.weeklyShelfEnabled
+    const shelf = shelfReachable
       ? {
           nextAt: preferences.nextDigestAt,
           sentThisWeek: shelvesSent.some((at) => now - at < WEEK_MS),

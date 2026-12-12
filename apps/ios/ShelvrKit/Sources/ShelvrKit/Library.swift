@@ -79,6 +79,17 @@ public struct LibraryCity: Decodable, Identifiable, Sendable {
   public var id: String { city }
 }
 
+extension LibraryCity {
+  public init(named city: String) {
+    self.city = city
+    count = 0
+    placeCount = nil
+    visitedCount = nil
+    cover = nil
+    photo = nil
+  }
+}
+
 public enum LibrarySearchState: Sendable {
   case loading, items(String, [LibrarySave]), failure(String)
 
@@ -97,8 +108,10 @@ public enum LibrarySearchState: Sendable {
 
 extension LibrarySave {
   public static func placeholder(title: String, city: String) -> Self {
-    let row: [String: Any] = ["_id": "placeholder", "_creationTime": 0, "title": title, "cities": [city], "status": "ready"]
-    return try! JSONDecoder().decode(Self.self, from: JSONSerialization.data(withJSONObject: row))
+    Self(_id: "placeholder", _creationTime: 0, fixtureKey: nil, title: title, siteName: nil, url: nil,
+      cities: [city], places: nil, type: nil, status: "ready", imageUrl: nil, heroImageUrl: nil,
+      failureReason: nil, enrichment: nil, description: nil, content: nil, note: nil, processingStartedAt: nil,
+      recipe: nil, products: nil, media: nil, articleMedia: nil, placePins: nil)
   }
 
   public var sourceURL: URL? {
@@ -149,6 +162,11 @@ extension LibraryCity {
     var seen = Set<URL>()
     return [cover != photo ? cover : nil, curated, photo ?? cover].compactMap { $0 }.filter { seen.insert($0).inserted }
   }
+
+  public func sceneryCandidates(curated: URL?) -> [URL] {
+    var seen = Set<URL>()
+    return [curated, photo.flatMap(URL.init(string:))].compactMap { $0 }.filter { seen.insert($0).inserted }
+  }
 }
 
 extension Backend {
@@ -156,9 +174,17 @@ extension Backend {
     self.query("items:searchItems", with: ["query": query], as: [LibrarySave].self)
   }
 
-  public func libraryPage(after cursor: String?) -> some AsyncSequence<LibraryPage, any Error> {
+  public func libraryPage(after cursor: String?, live: Bool = false) -> some AsyncSequence<LibraryPage, any Error> {
+    query("items:listItemsPage", with: Self.libraryPageArgs(after: cursor), as: LibraryPage.self, live: live)
+  }
+
+  public func fetchedLibraryPage(after cursor: String?) -> some AsyncSequence<Fetched<LibraryPage>, any Error> {
+    fetchedQuery("items:listItemsPage", with: Self.libraryPageArgs(after: cursor), as: LibraryPage.self)
+  }
+
+  private static func libraryPageArgs(after cursor: String?) -> [String: ConvexEncodable?] {
     let options: [String: ConvexEncodable?] = ["numItems": 40.0, "cursor": cursor]
-    return query("items:listItemsPage", with: ["paginationOpts": options], as: LibraryPage.self)
+    return ["paginationOpts": options]
   }
 
   public func libraryCities() -> some AsyncSequence<[LibraryCity], any Error> {

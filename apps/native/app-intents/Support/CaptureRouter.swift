@@ -7,7 +7,7 @@ import Vision
 /// whatever is on screen, so the note's text and attachments can really hold a web page, a
 /// screenshot, or a photo. In order: a page link Siri passed explicitly, then images, then a
 /// text that is just a URL, then a plain note.
-enum CaptureRouter {
+nonisolated enum CaptureRouter {
   /// One attachment, copied out of `IntentFile` so it can cross actors.
   struct Attachment: Sendable {
     let data: Data

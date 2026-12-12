@@ -115,19 +115,28 @@ extension MapPlace {
     let categoryEmoji = category.flatMap { Self.categories[$0] }
     if category == nil || ["Restaurant", "Cafe", "Bakery", "Nightlife"].contains(category ?? "") {
       if let cuisine, let emoji = Self.cuisines[cuisine] { return emoji }
-      let padded = " " + Self.words(name).joined(separator: " ") + " "
-      var first: (String.Index, String)?
-      for (words, cuisine) in Self.names {
-        for word in words {
-          if let at = padded.range(of: " " + word + " ")?.lowerBound,
-            first.map({ at < $0.0 }) ?? true {
-            first = (at, cuisine)
-          }
-        }
-      }
-      if let first { return Self.cuisines[first.1] }
+      if let icon = Self.cuisineIcon(named: name) { return icon }
     }
     if let categoryEmoji { return categoryEmoji }
     return preferredPinKind.flatMap { Self.kindEmoji[$0] }
+  }
+
+  static func stopIcon(_ key: String) -> String? {
+    categories[key] ?? cuisines[key]
+  }
+
+  static func cuisineIcon(named name: String) -> String? {
+    let padded = " " + Self.words(name).joined(separator: " ") + " "
+    var first: (String.Index, String)?
+    for (words, cuisine) in Self.names {
+      for word in words {
+        if let at = padded.range(of: " " + word + " ")?.lowerBound,
+          first.map({ at < $0.0 }) ?? true {
+          first = (at, cuisine)
+        }
+      }
+    }
+    if let first { return Self.cuisines[first.1] }
+    return nil
   }
 }

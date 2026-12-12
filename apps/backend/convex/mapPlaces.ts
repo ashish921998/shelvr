@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
-import { readySavesNewestFirst } from "./items";
+import { readyPlaceSavesNewestFirst } from "./items";
+import type { QueryCtx } from "./_generated/server";
 import { authedQuery } from "./model/auth";
 import { cuisineValidator } from "./model/itemFields";
 import {
@@ -9,6 +10,7 @@ import {
   type Cuisine,
   type PlaceKind,
 } from "./model/placeKinds";
+import type { PlaceSave } from "./model/savePlaces";
 import { uniquePlacePins } from "./model/trip";
 
 /** Arrays a function returns hold at most 8192 values; a pin is 30 per save at most. */
@@ -26,6 +28,7 @@ const mapPlaceValidator = v.object({
   cuisine: v.optional(cuisineValidator),
   /** Ids from `PLACE_KINDS`; a client skips an id it has no label for. */
   kinds: v.array(v.string()),
+  imageUrl: v.optional(v.string()),
 });
 
 type MapPlace = {
@@ -38,15 +41,36 @@ type MapPlace = {
   category?: string;
   cuisine?: Cuisine;
   kinds: PlaceKind[];
+  imageUrl?: string;
 };
+
+async function saveImages(
+  ctx: QueryCtx,
+  saves: readonly PlaceSave[],
+  shown: ReadonlySet<Id<"items">>,
+): Promise<Map<Id<"items">, string>> {
+  const entries = await Promise.all(
+    saves
+      .filter((save) => shown.has(save._id))
+      .map(async (save) => {
+        const url =
+          save.storageId === undefined
+            ? null
+            : await ctx.storage.getUrl(save.storageId);
+        return url ? ([save._id, url] as const) : null;
+      }),
+  );
+  return new Map(entries.filter((entry) => entry !== null));
+}
 
 /** Every mapped place across the caller's ready saves, newest save first, one entry per spot. */
 export const listMapPlaces = authedQuery({
   args: {},
   returns: v.array(mapPlaceValidator),
   handler: async (ctx) => {
+    const saves = await readyPlaceSavesNewestFirst(ctx, ctx.userId);
     const pins: MapPlace[] = [];
-    for (const item of await readySavesNewestFirst(ctx, ctx.userId))
+    for (const item of saves)
       for (const pin of item.placePins ?? [])
         pins.push({
           itemId: item._id,
@@ -61,6 +85,18 @@ export const listMapPlaces = authedQuery({
         });
     // One venue across saves, by the city page's identity rules: it keeps the newest save and every
     // kind any of its saves gave it, and the first category any of them found.
-    return uniquePlacePins(pins, mergeVenueKinds).slice(0, MAX_MAP_PLACES);
+    const shown = uniquePlacePins(pins, mergeVenueKinds).slice(
+      0,
+      MAX_MAP_PLACES,
+    );
+    const images = await saveImages(
+      ctx,
+      saves,
+      new Set(shown.map((pin) => pin.itemId)),
+    );
+    return shown.map((pin) => {
+      const imageUrl = images.get(pin.itemId);
+      return imageUrl === undefined ? pin : { ...pin, imageUrl };
+    });
   },
 });

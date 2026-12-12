@@ -69,14 +69,14 @@ read [localization](docs/architecture/localization.md); before simulator QA read
   current app. Installed builds and queued jobs still call them: do not
   delete or narrow them (see the contract rule under Working conventions).
 - **Declared because rows carry them.** Keep these in the schema through any rollback:
-  `users.deleting`, `items.placeLocations`, `tripPlans.listId`, `planVotes.name` and
+  `users.deleting`, `users.emailKey`, `items.placeLocations`, `spaceItems.savedAt`, `tripPlans.listId`, `planVotes.name` and
   `planVotes.last`, `sharedListPlaces.went`, the `placeVisits` `stampPlaces` (and their `listPlaceId` and `alsoListPlaceIds`), `backfilled` and `listPlaceId` fields
   (with `itemId` optional, since a stamp from a shared list has no save), and the
   `placeRemovals`, `tripEveReminders`, `planVoteNotices` and `savePlaces` tables.
 - **Run-by-hand backfills** after deploying the change that needs them, from `apps/backend`:
   `pnpm exec convex run --prod <fn> '{"cursor":null}'` with `items:backfillPlaceSearch`
   (finish it before releasing the search UI, and run it again after any change to `buildSearchText`),
-  `placePins:backfillPage`, `savePlaces:backfillPage` (copies every ready save's city and place fields into `savePlaces`; run it once after the deploy that adds `savePlaces`, and finish it before releasing the change that reads that table), `cityPhotos:backfillPage` (looks up a photo for every city already saved, spaced 1.5 s apart; run it once after the deploy that adds `cityPhotos`), `placeVisits:backfillCountries` (old "We went" marks get a city
+  `placePins:backfillPage`, `savePlaces:backfillPage` (copies every ready save's city, place, title, link, site, author and type fields into `savePlaces`; run it once after the deploy that adds `savePlaces`, and finish it before releasing the change that reads that table; run it again after the deploy that adds the title fields, and finish it before releasing the apps that call `items:listCitySaves`), `spaces:backfillMembershipSavedAt` (gives every space membership its save's time, which space pages and planners sort by; run it once after the deploy that adds `spaceItems.savedAt`), `cityPhotos:backfillPage` (looks up a photo for every city already saved, spaced 1.5 s apart; run it once after the deploy that adds `cityPhotos`), `emailKeys:backfillPage` (writes the lowercase `emailKey` that `creatorAccess:grantCreatorPro` looks accounts up by; run it once after the deploy that adds the field, before the first grant), `placeVisits:backfillCountries` (old "We went" marks get a city
   and country; run it before the Passport client ships) or `places:reindexPage` (puts every Discover place
   in the geospatial index; run it once after the deploy that adds the index, and release the client that reads
   by area only after its last `places_reindexed` log line shows `done: true`; run it again after a dashboard
@@ -165,7 +165,12 @@ reach the released build` step in `.github/workflows/release.yml`, for other pro
   changed, say why under Evidence and add the `no-ui-change` label when opening the pull
   request (`gh pr create --label no-ui-change`), or to an open one with
   `gh pr edit --add-label no-ui-change`. The `PR evidence` check fails a ready pull
-  request otherwise.
+  request otherwise. Screenshots never land on `main`: an agent that cannot drag them into
+  the description commits them under `.pr-evidence/`, links each by that commit's SHA
+  (`https://raw.githubusercontent.com/<owner>/<repo>/<sha>/<path>`), and deletes them in a
+  later commit. GitHub keeps every pull request's commits, so the links outlive the merge.
+  The same check fails a ready pull request whose diff still adds a `pr-evidence` file, or
+  an image or video under `docs/`, `.github/`, `tools/` (fixtures aside) or the root.
 
 <!-- convex-ai-start -->
 

@@ -76,7 +76,7 @@ extension MapPlace {
 
 extension Backend {
   public func citySaves(_ city: String) -> some AsyncSequence<[LibrarySave], any Error> {
-    query("items:listCityItems", with: ["city": city], as: [LibrarySave].self)
+    query("items:listCitySaves", with: ["city": city], as: [LibrarySave].self)
   }
 }
 

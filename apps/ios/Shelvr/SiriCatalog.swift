@@ -9,18 +9,18 @@ struct AppIntentEntityRecord: Sendable {
   let metadata: [String: String]
 }
 
-protocol AppIntentEntityRecordConvertible {
+nonisolated protocol AppIntentEntityRecordConvertible: Sendable {
   init(record: AppIntentEntityRecord)
 }
 
 @MainActor enum ShelvrCatalog {
-  struct Folder: Decodable {
+  nonisolated struct Folder: Decodable {
     let _id: String
     let name: String
   }
   private typealias Save = SearchableSave
 
-  private struct Plan: Decodable {
+  private nonisolated struct Plan: Decodable {
     let status: String
     let expiresAt: Double?
     var entitled: Bool {
@@ -75,7 +75,7 @@ protocol AppIntentEntityRecordConvertible {
   }
 
   private static func resolve(_ id: String, owner: String) async -> AppIntentEntityRecord? {
-    struct Operation: Decodable { let itemId: String? }
+    nonisolated struct Operation: Decodable { let itemId: String? }
     var itemID = id
     if id.hasPrefix("queued:") {
       let operation = String(id.dropFirst("queued:".count))
