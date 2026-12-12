@@ -1,4 +1,5 @@
 import { v, type Infer } from "convex/values";
+import { decodeEntities, stripTags } from "./pageReadCore";
 import { constantTimeBytesEqual } from "./secureCompare";
 
 export const SUPPORT_MESSAGE_MAX_LENGTH = 2000;
@@ -109,19 +110,35 @@ function quoteHeaderAt(lines: string[], index: number): boolean {
     .some((line) => /wrote:\s*$/i.test(line.trim()));
 }
 
+function withoutElements(html: string, names: string[]): string {
+  const lower = html.toLowerCase();
+  let text = "";
+  let from = 0;
+  for (;;) {
+    const starts = names
+      .map((name) => ({ name, at: lower.indexOf(`<${name}`, from) }))
+      .filter(({ at }) => at !== -1)
+      .sort((a, b) => a.at - b.at);
+    if (starts.length === 0) return text + html.slice(from);
+    const { name, at } = starts[0];
+    text += html.slice(from, at);
+    const end = lower.indexOf(`</${name}`, at);
+    if (end === -1) return text;
+    const close = lower.indexOf(">", end);
+    if (close === -1) return text;
+    from = close + 1;
+  }
+}
+
 export function htmlToText(html: string): string {
-  return html
-    .replace(/<(script|style)[\s\S]*?<\/\1>/gi, "")
+  const quote = html.search(/<blockquote/i);
+  const body = withoutElements(quote === -1 ? html : html.slice(0, quote), [
+    "script",
+    "style",
+  ])
     .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<\/(p|div|li|tr|h[1-6]|blockquote)>/gi, "\n")
-    .replace(/<blockquote[\s\S]*$/i, "")
-    .replace(/<[^>]+>/g, "")
-    .replace(/&nbsp;/g, " ")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&amp;/g, "&");
+    .replace(/<\/(p|div|li|tr|h[1-6])>/gi, "\n");
+  return decodeEntities(stripTags(body));
 }
 
 export function replyText(text: string): string {

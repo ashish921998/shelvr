@@ -225,6 +225,19 @@
     <string name="notifications_remindersDisabledBody" formatted="false">保存アイテムのリマインダーを受け取るには、端末の設定でShelvrの通知を許可してください。</string>
     <string name="feedback_open" formatted="false">フィードバックを送る</string>
     <string name="support_contact" formatted="false">サポートに問い合わせる</string>
+    <string name="support_title" formatted="false">ヘルプとフィードバック</string>
+    <string name="support_intro" formatted="false">こんにちは！Shelvrについて何でも聞いてください。うまくいかないことも教えてください。アシスタントがすぐにお答えし、いつでも担当者と話すこともできます。</string>
+    <string name="support_aiNotice" formatted="false">アシスタントの回答はGoogle Geminiによるものです。</string>
+    <string name="support_placeholder" formatted="false">メッセージ</string>
+    <string name="support_messageLabel" formatted="false">Shelvrサポートへのメッセージ</string>
+    <string name="support_talkToPerson" formatted="false">担当者と話す</string>
+    <string name="support_teamBanner" formatted="false">Shelvrチームがメッセージを受け取りました。ここで返信し、通知でお知らせします。</string>
+    <string name="support_assistantName" formatted="false">Shelvrアシスタント</string>
+    <string name="support_teamName" formatted="false">Shelvrチーム</string>
+    <string name="support_you" formatted="false">あなた</string>
+    <string name="support_typing" formatted="false">アシスタントが返信を書いています</string>
+    <string name="support_sendFailed" formatted="false">メッセージを送信できませんでした。もう一度お試しください。</string>
+    <string name="support_loadFailed" formatted="false">メッセージを読み込めませんでした。</string>
     <string name="pro_restoring" formatted="false">購入を復元中…</string>
     <string name="pro_restore" formatted="false">購入を復元</string>
     <string name="legal_terms" formatted="false">利用規約</string>

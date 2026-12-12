@@ -1422,7 +1422,6 @@ export const sendSupportReply = internalAction({
           notificationId: messageId,
         },
         sound: "default",
-        channelId: "support",
       }),
     );
     await ctx.runMutation(internal.notificationDelivery.finishSupportReply, {

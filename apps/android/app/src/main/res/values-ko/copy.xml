@@ -225,6 +225,19 @@
     <string name="notifications_remindersDisabledBody" formatted="false">저장 항목 리마인더를 받으려면 기기 설정에서 Shelvr 알림을 허용하세요.</string>
     <string name="feedback_open" formatted="false">의견 보내기</string>
     <string name="support_contact" formatted="false">고객 지원 문의</string>
+    <string name="support_title" formatted="false">도움말 및 의견</string>
+    <string name="support_intro" formatted="false">안녕하세요! Shelvr에 대해 무엇이든 물어보시거나 잘 안 되는 점을 알려 주세요. 어시스턴트가 바로 답하고, 언제든 사람과 대화할 수도 있어요.</string>
+    <string name="support_aiNotice" formatted="false">어시스턴트의 답변은 Google Gemini가 작성해요.</string>
+    <string name="support_placeholder" formatted="false">메시지</string>
+    <string name="support_messageLabel" formatted="false">Shelvr 지원팀에 보내는 메시지</string>
+    <string name="support_talkToPerson" formatted="false">사람과 대화하기</string>
+    <string name="support_teamBanner" formatted="false">Shelvr 팀이 메시지를 받았어요. 여기에서 답하고 알림을 보내 드릴게요.</string>
+    <string name="support_assistantName" formatted="false">Shelvr 어시스턴트</string>
+    <string name="support_teamName" formatted="false">Shelvr 팀</string>
+    <string name="support_you" formatted="false">나</string>
+    <string name="support_typing" formatted="false">어시스턴트가 답변을 작성하고 있어요</string>
+    <string name="support_sendFailed" formatted="false">메시지를 보내지 못했어요. 다시 시도해 주세요.</string>
+    <string name="support_loadFailed" formatted="false">메시지를 불러오지 못했어요.</string>
     <string name="pro_restoring" formatted="false">구매 복원 중…</string>
     <string name="pro_restore" formatted="false">구매 복원</string>
     <string name="legal_terms" formatted="false">서비스 이용약관</string>

@@ -170,4 +170,13 @@ describe("htmlToText", () => {
       htmlToText("<p>Hello &amp; welcome</p><blockquote>old</blockquote>"),
     ).toBe("Hello & welcome\n");
   });
+
+  it("drops scripts, styles and broken tags", () => {
+    expect(
+      htmlToText(
+        "<style>p{color:red}</style><p>Hi<br>there</p><SCRIPT>x()</script ><<b>script>a</b>",
+      ),
+    ).toBe("Hi\nthere\nscript>a");
+    expect(htmlToText("Done<script>never closed")).toBe("Done");
+  });
 });

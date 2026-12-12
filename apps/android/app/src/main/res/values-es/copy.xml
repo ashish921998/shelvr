@@ -227,6 +227,19 @@
     <string name="notifications_remindersDisabledBody" formatted="false">Permite las notificaciones de Shelvr en los ajustes de tu dispositivo para recibir recordatorios de tus guardados.</string>
     <string name="feedback_open" formatted="false">Enviar comentarios</string>
     <string name="support_contact" formatted="false">Contactar con soporte</string>
+    <string name="support_title" formatted="false">Ayuda y comentarios</string>
+    <string name="support_intro" formatted="false">¡Hola! Pregunta lo que quieras sobre Shelvr o cuéntanos qué no funciona. El asistente responde al momento y puedes hablar con una persona cuando quieras.</string>
+    <string name="support_aiNotice" formatted="false">Las respuestas del asistente vienen de Google Gemini.</string>
+    <string name="support_placeholder" formatted="false">Mensaje</string>
+    <string name="support_messageLabel" formatted="false">Mensaje para el soporte de Shelvr</string>
+    <string name="support_talkToPerson" formatted="false">Hablar con una persona</string>
+    <string name="support_teamBanner" formatted="false">El equipo de Shelvr tiene tus mensajes. Te responderá aquí y recibirás una notificación.</string>
+    <string name="support_assistantName" formatted="false">Asistente de Shelvr</string>
+    <string name="support_teamName" formatted="false">Equipo de Shelvr</string>
+    <string name="support_you" formatted="false">Tú</string>
+    <string name="support_typing" formatted="false">El asistente está escribiendo una respuesta</string>
+    <string name="support_sendFailed" formatted="false">No se ha podido enviar tu mensaje. Inténtalo de nuevo.</string>
+    <string name="support_loadFailed" formatted="false">No se han podido cargar tus mensajes.</string>
     <string name="pro_restoring" formatted="false">Restaurando compras…</string>
     <string name="pro_restore" formatted="false">Restaurar compras</string>
     <string name="legal_terms" formatted="false">Condiciones de servicio</string>
