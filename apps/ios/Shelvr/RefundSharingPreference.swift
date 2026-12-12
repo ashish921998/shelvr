@@ -2,7 +2,7 @@ import ShelvrKit
 import SwiftUI
 
 struct RefundSharingPreference: View {
-  private struct Consent: Decodable {
+  private nonisolated struct Consent: Decodable {
     let refundSharing: Bool
     let syncPending: Bool
     let syncFailed: Bool

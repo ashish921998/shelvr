@@ -469,7 +469,7 @@ vi.mock("react-native", () => ({
   View: vi.fn(({ children }: { children: ReactNode }) => <div>{children}</div>),
 }));
 
-const CITY_ITEMS = "items:listCityItems";
+const CITY_ITEMS = "items:listCitySaves";
 const VOTES = "planShares:cityPlanVotes";
 const LIST = "sharedLists:getSharedList";
 const PASSPORT = "placeVisits:listPassportStamps";

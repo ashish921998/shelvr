@@ -3,7 +3,7 @@ import CoreSpotlight
 import Observation
 import ShelvrKit
 
-@MainActor @Observable final class SpotlightSystemRequests {
+@Observable final class SpotlightSystemRequests {
   static let shared = SpotlightSystemRequests()
   private(set) var accessRetry = 0
   @ObservationIgnored private var monitoring = false

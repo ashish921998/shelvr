@@ -15,7 +15,7 @@ public enum StickerCutterError: Error {
 /// (`app-intents/`) lift the one object the user named. No UIKit, so it also runs in a macOS
 /// test harness (Vision can't run on the simulator).
 @available(iOS 17.0, macOS 14.0, *)
-public final class StickerCutter {
+public nonisolated final class StickerCutter {
   public struct Label {
     public let identifier: String
     public let confidence: Float

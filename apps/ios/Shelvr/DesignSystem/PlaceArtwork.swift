@@ -29,7 +29,7 @@ struct PlacePinGlyph: View {
   }
 }
 
-private struct TeardropPin: Shape {
+private nonisolated struct TeardropPin: Shape {
   func path(in rect: CGRect) -> Path {
     let radius = rect.width / 2
     let center = CGPoint(x: rect.midX, y: rect.minY + radius)

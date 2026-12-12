@@ -44,7 +44,7 @@ export default function CityScreen() {
   const { visits } = placeVisits;
   const visit = usePlaceVisit();
   const { stamps } = usePassport();
-  const items = useQuery(convexQuery(api.items.listCityItems, { city }));
+  const items = useQuery(convexQuery(api.items.listCitySaves, { city }));
   const { busy, start } = useCityPlan();
   const link = useVoteLink(city);
   const [selected, setSelected] = useState<string | null>(null);

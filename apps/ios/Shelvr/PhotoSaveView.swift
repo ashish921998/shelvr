@@ -87,8 +87,4 @@ struct PhotoSaveView: View {
 
 extension ImportPhoto {
   @concurrent static func make(_ data: Data) async throws -> ImportPhoto { try ImportPhoto(data) }
-
-  @concurrent static func make(contentsOf file: URL) async throws -> ImportPhoto {
-    try ImportPhoto(Data(contentsOf: file, options: .mappedIfSafe))
-  }
 }

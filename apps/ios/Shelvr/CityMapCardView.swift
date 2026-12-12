@@ -7,7 +7,7 @@ struct CityMapCardView: View {
   @Environment(\.copy) private var copy
 
   var body: some View {
-    SocialQuery(query: "items:listCityItems", arguments: ["city": city], type: [LibrarySave].self) { saves in
+    SocialQuery(query: "items:listCitySaves", arguments: ["city": city], type: [LibrarySave].self) { saves in
       SocialQuery(query: "placeVisits:listVisits", type: [MapVisit].self) { visits in
         let pins = CityPlace.pins(in: saves)
         let went = CityPlace.visited(visits, among: pins)

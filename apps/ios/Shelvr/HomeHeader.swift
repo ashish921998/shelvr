@@ -106,7 +106,7 @@ extension HomeHeader where Extra == EmptyView {
   }
 }
 
-struct HomeHeaderShape: Shape {
+nonisolated struct HomeHeaderShape: Shape {
   func path(in rect: CGRect) -> Path {
     RoundedRectangle(cornerRadius: 15, style: .continuous).path(in: rect)
   }
