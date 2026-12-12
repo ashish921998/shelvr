@@ -121,3 +121,14 @@ private let austinSpots = [
   #expect(StarterCity.pendingOperation(for: reel, handoff: nil) == nil)
   #expect(StarterCity.pendingOperation(for: reel, handoff: Data("{}".utf8)) == nil)
 }
+
+@Test func reopeningAStarterReelBeforeTheLibraryUpdatesReusesTheSaveOperation() throws {
+  let reel = try #require(URL(string: "https://www.instagram.com/reel/first/"))
+  let reopened = try #require(URL(string: "https://instagram.com/p/first/?igsh=abc"))
+  let other = try #require(URL(string: "https://www.instagram.com/reel/second/"))
+  let operation = StarterCity.saveOperation(for: reel, owner: "one")
+  #expect(StarterCity.saveOperation(for: reopened, owner: "one") == operation)
+  #expect(StarterCity.saveOperation(for: other, owner: "one") != operation)
+  #expect(StarterCity.saveOperation(for: reel, owner: "two") != operation)
+  #expect((8...200).contains(operation.count))
+}
