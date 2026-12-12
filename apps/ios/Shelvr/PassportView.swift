@@ -37,7 +37,7 @@ struct PassportView: View {
                 return nil
               }
               if !stamped.isEmpty { stampsCard(stamped, palette: palette) }
-              if let cities, let completion {
+              if let cities, completion != nil || !errors.contains("placeVisits:cityCompletion") {
                 PassportBadgeView(cities: cities, completion: completion).paperCard(palette)
               }
               if let already = AppLink("/already-been") {

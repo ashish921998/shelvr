@@ -3,7 +3,7 @@ import SwiftUI
 
 struct PassportBadgeView: View {
   let cities: [PassportCityStamp]
-  let completion: [PassportCompletion]
+  let completion: [PassportCompletion]?
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
   @State private var operation = SocialOperation(placement: "passport")
@@ -80,7 +80,7 @@ struct PassportBadgeView: View {
   }
 
   private var shown: [PassportBadge.Progress]? {
-    guard entitlement != nil, let stamps else { return nil }
+    guard entitlement != nil, let stamps, let completion else { return nil }
     return PassportBadge.visible(stamps: stamps, cities: cities, completion: completion, locked: !unlocked)
   }
 
