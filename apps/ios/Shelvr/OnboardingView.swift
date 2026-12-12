@@ -277,11 +277,7 @@ struct OnboardingForm: View {
       ForEach(["Few", "TenToFifty", "FiftyToTwoHundred", "Hundreds", "LostCount"], id: \.self) { count in
         choice(copy("onboardingQ.saved\(count)"), emoji: OnboardingStickers.savedEmoji[count], selected: progress.savedCount == count) {
           progress.savedCount = count; persist()
-          autoAdvance?.cancel()
-          autoAdvance = Task {
-            try? await Task.sleep(for: .milliseconds(250))
-            if !Task.isCancelled, progress.step == .savedCount { proceed(skip: false) }
-          }
+          advanceSoon()
         }
       }
     case .goal:
@@ -289,11 +285,7 @@ struct OnboardingForm: View {
       ForEach(["date", "travel"], id: \.self) { goal in
         pathChoice(goal, selected: progress.goals == [goal]) {
           progress.choose(goal: goal); persist()
-          autoAdvance?.cancel()
-          autoAdvance = Task {
-            try? await Task.sleep(for: .milliseconds(250))
-            if !Task.isCancelled, progress.step == .goal { proceed(skip: false) }
-          }
+          advanceSoon()
         }
       }
       Label(copy("onboardingQ.forkNote"), systemImage: "arrow.triangle.branch")
@@ -395,14 +387,7 @@ struct OnboardingForm: View {
           sampleMap(reel, height: 180)
           OnboardingStickers(answers: answers, city: city).padding(.horizontal, 18).padding(.top, 16)
           VStack(alignment: .leading, spacing: 0) {
-            ForEach(Array(reel.places.enumerated()), id: \.offset) { index, place in
-              HStack(spacing: 12) {
-                Text(String(index + 1)).font(.caption.bold()).foregroundStyle(.black)
-                  .frame(width: 24, height: 24).background(Color("AccentColor"), in: Circle())
-                Text(place.name).font(.body.weight(.medium))
-              }.padding(.vertical, 11)
-              if index < reel.places.count - 1 { Divider().overlay(palette.border).padding(.leading, 36) }
-            }
+            numberedPlaces(reel.places.map(\.name))
           }.padding(.horizontal, 18).padding(.vertical, 8)
         }.frame(maxWidth: .infinity, alignment: .leading)
           .background(palette.surface, in: .rect(cornerRadius: 24))
@@ -420,10 +405,20 @@ struct OnboardingForm: View {
       been: progress.visitedCities.count, saved: !progress.skippedShare && reel != nil)
   }
 
+  private func advanceSoon() {
+    let step = progress.step
+    autoAdvance?.cancel()
+    autoAdvance = Task {
+      try? await Task.sleep(for: .milliseconds(250))
+      if !Task.isCancelled, progress.step == step { proceed(skip: false) }
+    }
+  }
+
   private func payoffLine(_ key: String) -> some View {
-    let emoji = key == "onboardingPayoff.travel" ? "✈️" : key == "onboardingPayoff.date" ? "🍷" : key == "onboardingPayoff.been" ? "🛂" :
-      OnboardingStickers.savedEmoji[String(key.dropFirst("onboardingPayoff.saved".count))] ?? "✨"
-    let text = key == "onboardingPayoff.been" ? copy(key, count: progress.visitedCities.count) : copy(key)
+    let answer = String(key.dropFirst("onboardingPayoff.".count))
+    let emoji = answer == "been" ? "🛂" : OnboardingStickers.goalEmoji[answer]
+      ?? OnboardingStickers.savedEmoji[String(answer.dropFirst("saved".count))] ?? "✨"
+    let text = answer == "been" ? copy(key, count: progress.visitedCities.count) : copy(key)
     return HStack(alignment: .firstTextBaseline, spacing: 8) {
       Text(emoji).accessibilityHidden(true)
       Text(text).font(.subheadline.weight(.semibold))
@@ -438,8 +433,7 @@ struct OnboardingForm: View {
       Label(copy("map.searchPlaceholder"), systemImage: "magnifyingglass").foregroundStyle(palette.muted)
       sampleMap(reel, height: 180)
     } else {
-      let stops = Array(reel.places.prefix(kind == "eat" ? 2 : reel.places.count).enumerated())
-      let plan = kind == "eat" || kind == "trip"
+      let stops = reel.places.prefix(kind == "eat" ? 2 : reel.places.count).map(\.name)
       VStack(alignment: .leading, spacing: 0) {
         sampleMap(reel, height: 180)
         VStack(alignment: .leading, spacing: 0) {
@@ -452,15 +446,8 @@ struct OnboardingForm: View {
               .padding(.horizontal, 12).frame(minHeight: 32).background(palette.well, in: Capsule())
           }
         }.padding(.bottom, 6)
-        ForEach(stops, id: \.offset) { index, place in
-          HStack(spacing: 12) {
-            Text(String(index + 1)).font(.caption.bold()).foregroundStyle(.black)
-              .frame(width: 24, height: 24).background(Color("AccentColor"), in: Circle())
-            Text(place.name).font(.body.weight(.medium))
-          }.padding(.vertical, 11)
-          if index < stops.count - 1 { Divider().overlay(palette.border).padding(.leading, 36) }
-        }
-        if plan {
+        numberedPlaces(stops)
+        if kind == "eat" || kind == "trip" {
           Label(copy(kind == "eat" ? "datePlan.send" : "common.share"), systemImage: "square.and.arrow.up")
             .font(.subheadline.bold()).foregroundStyle(palette.onInk)
             .frame(maxWidth: .infinity, minHeight: 44).background(palette.ink, in: Capsule()).padding(.top, 10)
@@ -515,13 +502,24 @@ struct OnboardingForm: View {
     }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
   }
 
+  private func numberedPlaces(_ names: [String]) -> some View {
+    ForEach(Array(names.enumerated()), id: \.offset) { index, name in
+      HStack(spacing: 12) {
+        Text(String(index + 1)).font(.caption.bold()).foregroundStyle(.black)
+          .frame(width: 24, height: 24).background(Color("AccentColor"), in: Circle())
+        Text(name).font(.body.weight(.medium))
+      }.padding(.vertical, 11)
+      if index < names.count - 1 { Divider().overlay(palette.border).padding(.leading, 36) }
+    }
+  }
+
   private var carouselPages: [String] { [progress.plansTrip ? "trip" : "eat", "together", "map"] }
 
   private func pathChoice(_ goal: String, selected: Bool, action: @escaping () -> Void) -> some View {
     let key = "onboardingQ.goal" + goal.capitalized
     return Button(action: action) {
       HStack(spacing: 16) {
-        Text(goal == "date" ? "🍷" : "✈️").font(.system(size: 40)).accessibilityHidden(true)
+        Text(OnboardingStickers.goalEmoji[goal] ?? "").font(.system(size: 40)).accessibilityHidden(true)
         VStack(alignment: .leading, spacing: 4) {
           Text(copy(key)).font(.title2.bold())
           Text(copy(key + "Body")).font(.subheadline).foregroundStyle(palette.muted)
@@ -683,6 +681,7 @@ struct OnboardingAnswers: Equatable {
 }
 
 struct OnboardingStickers: View {
+  static let goalEmoji = ["date": "🍷", "travel": "✈️"]
   static let savedEmoji = ["Few": "🌱", "TenToFifty": "📌", "FiftyToTwoHundred": "🗂️", "Hundreds": "🏔️", "LostCount": "🌀"]
   let answers: OnboardingAnswers
   let city: String
@@ -690,7 +689,8 @@ struct OnboardingStickers: View {
   @Environment(\.palette) private var palette
 
   private var items: [(emoji: String, text: String)] {
-    var items = [(answers.trip ? "✈️" : "🍷", copy(answers.trip ? "onboardingQ.goalTravel" : "onboardingQ.goalDate")), ("📍", city)]
+    let goal = Self.goalEmoji[answers.trip ? "travel" : "date"] ?? ""
+    var items = [(goal, copy(answers.trip ? "onboardingQ.goalTravel" : "onboardingQ.goalDate")), ("📍", city)]
     if let count = answers.savedCount { items.append((Self.savedEmoji[count] ?? "📌", copy("onboardingSticker.saved\(count)"))) }
     if answers.been > 0 { items.append(("🛂", copy("onboardingSticker.been", count: answers.been))) }
     return items
