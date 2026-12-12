@@ -3,14 +3,13 @@ import ShelvrKit
 import SwiftUI
 
 enum HomeTab: CaseIterable {
-  case calendar, map, explore, search
+  case calendar, map, explore
 
   var titleKey: String {
     switch self {
     case .calendar: "navigation.calendar"
     case .map: "navigation.map"
     case .explore: "navigation.explore"
-    case .search: "navigation.search"
     }
   }
 
@@ -19,7 +18,6 @@ enum HomeTab: CaseIterable {
     case .calendar: "calendar"
     case .map: "map"
     case .explore: "square.stack"
-    case .search: "magnifyingglass"
     }
   }
 }

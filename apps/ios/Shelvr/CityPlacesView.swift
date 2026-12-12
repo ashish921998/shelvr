@@ -8,18 +8,25 @@ struct CityPageView: View {
   @Environment(Backend.self) private var backend
   @Environment(\.palette) private var palette
   @State private var headerCity: LibraryCity?
+  @State private var hasPhoto: Bool?
+  @State private var photoSlot: Bool?
+  @State private var savesLoaded = false
   @State private var selected: CityPlace?
   @State private var attempt = 0
 
   var body: some View {
-    let photoCity = headerCity
+    let photoCity = headerCity.flatMap { LibraryCityPhoto.candidates(for: $0).isEmpty ? nil : $0 }
     let picked = selected
+    let showsPhoto = photoSlot ?? hasPhoto ?? true
     CityPlacesView(city: city, onRetry: { attempt += 1 },
-      onOpen: { Analytics.capture("city_opened", ["count": $0]) }, openPlan: plan, skeleton: SkeletonCityPlaces(palette: palette)) { pins, meta in
-      if photoCity != nil || meta != nil {
+      onOpen: { Analytics.capture("city_opened", ["count": $0]); savesLoaded = true; settleLayout() },
+      openPlan: plan, ready: hasPhoto != nil,
+      skeleton: SkeletonCityPlaces(palette: palette, showsPhoto: showsPhoto)) { pins, meta in
+      if showsPhoto || meta != nil {
         VStack(alignment: .leading, spacing: 12) {
-          if let photoCity {
-            LibraryCityPhoto(city: photoCity, height: 200)
+          if showsPhoto {
+            Color.clear.frame(height: 200)
+              .overlay { if let photoCity { LibraryCityPhoto(city: photoCity) } }
               .background(palette.frame)
               .clipShape(.rect(cornerRadius: 24, style: .continuous))
               .accessibilityHidden(true)
@@ -37,9 +44,21 @@ struct CityPageView: View {
         for try await cities in backend.libraryCities() {
           try Task.checkCancellation()
           headerCity = cities.first { PassportSection.cityKey($0.city) == PassportSection.cityKey(city) }
+          hasPhoto = headerCity.map { !LibraryCityPhoto.candidates(for: $0).isEmpty } ?? false
+          settleLayout()
         }
-      } catch { if !Task.isCancelled { headerCity = nil } }
+      } catch {
+        if !Task.isCancelled { headerCity = nil; if hasPhoto == nil { hasPhoto = false }; settleLayout() }
+      }
     }
+    .task {
+      try? await Task.sleep(for: .seconds(1))
+      if !Task.isCancelled, hasPhoto == nil { hasPhoto = true; settleLayout() }
+    }
+  }
+
+  private func settleLayout() {
+    if photoSlot == nil, savesLoaded, let hasPhoto { photoSlot = hasPhoto }
   }
 
   private func camera(_ pins: [CityPlace]) -> MapCameraPosition {
@@ -80,6 +99,7 @@ struct CityPlacesView<Header: View>: View {
   var onRetry: () -> Void = {}
   var onOpen: (_ count: Int) -> Void = { _ in }
   var openPlan: (AppLink) -> Void = { _ in }
+  var ready = true
   let skeleton: SkeletonCityPlaces
   @ViewBuilder let header: (_ pins: [CityPlace], _ meta: MetaLine?) -> Header
   @Environment(Backend.self) private var backend
@@ -97,7 +117,7 @@ struct CityPlacesView<Header: View>: View {
   var body: some View {
     VStack(spacing: 0) {
       if failed { Button(copy("common.retry"), action: retry) }
-      else if let saves {
+      else if let saves, ready {
         cityContent(saves)
       } else { skeleton }
     }
@@ -207,21 +227,31 @@ struct CityPlacesView<Header: View>: View {
           operation.run { try await backend.changeVisit(pin, went: next)
             Analytics.capture("city_place_visited", ["visited": next]) }
         } label: {
-          VStack(spacing: 2) {
-            Image(systemName: visited ? "checkmark.seal.fill" : "seal")
-            Text(copy(visited ? "passport.stampedTitle" : "passport.stampPlace"))
-              .font(.caption2.weight(.semibold)).lineLimit(1)
-          }
-          .foregroundStyle(visited ? palette.primaryText : palette.foreground)
-          .frame(minWidth: 44, minHeight: 44)
+          visitBadge(visited)
+            .foregroundStyle(visited ? palette.primaryText : palette.foreground)
         }.buttonStyle(.borderless).disabled(operation.busy)
           .accessibilityLabel(label)
           .accessibilityInputLabels([copy(visited ? "passport.stampedTitle" : "passport.stampPlace"), label])
           .accessibilityAddTraits(visited ? .isSelected : [])
           .padding(.trailing, 10)
+      } else {
+        visitBadge(false).hidden().accessibilityHidden(true).padding(.trailing, 10)
       }
     }
     .pill(palette)
+  }
+
+  private func visitBadge(_ visited: Bool) -> some View {
+    VStack(spacing: 2) {
+      Image(systemName: visited ? "checkmark.seal.fill" : "seal")
+      ZStack {
+        Text(copy("passport.stampPlace")).hidden()
+        Text(copy("passport.stampedTitle")).hidden()
+        Text(copy(visited ? "passport.stampedTitle" : "passport.stampPlace"))
+      }
+      .font(.caption2.weight(.semibold)).lineLimit(1)
+    }
+    .frame(minWidth: 44, minHeight: 44)
   }
 
   private func categoryLabel(_ category: String?) -> String? {

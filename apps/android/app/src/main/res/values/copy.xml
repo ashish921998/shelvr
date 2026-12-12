@@ -250,6 +250,8 @@
     <string name="share_continueSaved" formatted="false">Continue with saved</string>
     <string name="share_finishFailed" formatted="false">Saved, but couldn’t finish</string>
     <string name="share_success" formatted="false">Saved to Shelvr</string>
+    <string name="share_queued" formatted="false">Added. Open Shelvr to finish saving.</string>
+    <string name="share_queuedSignIn" formatted="false">Added. Open Shelvr and sign in to finish saving.</string>
     <string name="account_signingIn" formatted="false">Signing in</string>
     <string name="account_signInTitle" formatted="false">Sign in to keep your saves safe on every device</string>
     <string name="account_signInNotFinished" formatted="false">Sign-in didn\'t finish. Try again.</string>
