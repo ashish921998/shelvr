@@ -165,7 +165,6 @@ export const claimDelivery = internalMutation({
     const now = Date.now();
     if (
       row === null ||
-      (row.surface === "chat" && row.status === "unconfigured") ||
       row.status === "delivered" ||
       row.status === "expired" ||
       row.status === "exhausted" ||
@@ -200,8 +199,11 @@ export const claimDelivery = internalMutation({
     const chat = row.surface === "chat";
     const config = feedbackInboxConfig(chat);
     const token = await chatThreadToken(ctx, row);
-    if (chat && (!supportEmailReady() || !token)) {
-      await ctx.db.patch(row._id, { status: "unconfigured" });
+    if (
+      chat &&
+      (row.status === "unconfigured" || !supportEmailReady() || !token)
+    ) {
+      await ctx.db.patch(row._id, { status: "expired", ...CLEARED_DELIVERY });
       return null;
     }
     const request =

@@ -487,13 +487,37 @@ describe("support handoff boundaries", () => {
     expect((await user.query(api.support.thread, {})).delivery).toBe("sent");
   });
 
+  it("a delayed reply cannot confirm a failed follow-up", async () => {
+    const t = newConvexTest();
+    const { t: user, userId } = await signedInUser(t);
+    resendStub();
+    await user.mutation(api.support.requestHuman, {});
+    await drain(t);
+    const token = await threadToken(t, userId);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("unavailable", { status: 503 })),
+    );
+    await user.mutation(api.support.send, { message: "Follow-up" });
+    await drain(t);
+    await t.mutation(internal.support.recordTeamReply, {
+      token,
+      emailId: "late",
+      body: "Reply to first message",
+    });
+    await drain(t);
+    expect((await user.query(api.support.thread, {})).delivery).toBe(
+      "unavailable",
+    );
+  });
+
   it("never sends pre-configuration chat attempts when the mail service comes online", async () => {
     const t = newConvexTest();
     const { t: user, userId } = await signedInUser(t);
     const { sent } = resendStub();
     await user.mutation(api.support.requestHuman, {});
     await drain(t);
-    await t.run((ctx) =>
+    const old = await t.run((ctx) =>
       ctx.db.insert("feedbackSubmissions", {
         userId,
         surface: "chat",
@@ -504,6 +528,9 @@ describe("support handoff boundaries", () => {
     );
     await t.action(internal.feedback.retryFailedDeliveries, {});
     await drain(t);
+    expect(
+      await t.query(internal.feedback.listSubmissionsNeedingDelivery, {}),
+    ).not.toContain(old);
     expect(sent).toHaveLength(1);
   });
 

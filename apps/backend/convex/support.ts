@@ -471,8 +471,6 @@ export const recordTeamReply = internalMutation({
     await ctx.db.patch(row._id, {
       mode: "team",
       lastActivityAt: now,
-      handedOffAt: undefined,
-      latestDelivery: undefined,
     });
     await ctx.scheduler.runAfter(
       0,
