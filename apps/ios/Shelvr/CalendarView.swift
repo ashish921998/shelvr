@@ -217,7 +217,8 @@ struct CalendarView: View {
   @ViewBuilder private var dayAgenda: some View {
     let agenda = self.agenda
     ForEach(agenda.trips, id: \.trip._id) { tripDay in
-      CalendarTripStops(tripDay: tripDay, city: libraryCity(tripDay.trip.city), palette: palette)
+      CalendarTripStops(tripDay: tripDay, city: libraryCity(tripDay.trip.city), palette: palette,
+        labeled: agenda.trips.count > 1)
     }
     ForEach(agenda.plans) { plan in
       VStack(alignment: .leading, spacing: 0) {
@@ -319,6 +320,7 @@ private struct CalendarTripStops: View {
   let tripDay: CalendarTripDay
   let city: LibraryCity
   let palette: HomeChromePalette
+  var labeled = false
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
   @Environment(\.locale) private var locale
@@ -333,6 +335,13 @@ private struct CalendarTripStops: View {
       NavigationLink(value: link) {
         VStack(spacing: 0) {
           if let timeline, !timeline.stops.isEmpty {
+            if labeled {
+              Label(subtitle, systemImage: "airplane")
+                .font(.footnote.weight(.semibold)).foregroundStyle(palette.tripDay(tripDay.day))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 8).padding(.top, 6).padding(.bottom, 2)
+                .accessibilityAddTraits(.isHeader)
+            }
             ForEach(Array(timeline.stops.enumerated()), id: \.element.id) { index, timed in
               TileRow(title: timed.stop.name, subtitle: timed.stop.area ?? subtitle, palette: palette) {
                 CalendarStopPhoto(point: .init(latitude: timed.stop.lat, longitude: timed.stop.lng), number: index + 1,
