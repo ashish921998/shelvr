@@ -31,7 +31,7 @@ struct SignInView: View {
           }
           VStack(spacing: 6) {
             BrandLockup(palette: palette).padding(.bottom, 8)
-            Text(copy("opener.tagline")).brandFont(30)
+            Text(copy("opener.tagline")).displayFont(.title)
             Text(copy("account.signInTitle"))
               .font(.body).foregroundStyle(palette.muted)
           }.multilineTextAlignment(.center)
