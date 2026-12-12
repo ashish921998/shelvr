@@ -148,8 +148,8 @@ struct SupportChatView: View {
     .background(palette.background)
   }
 
-  private var clientContext: [String: ConvexEncodable?] {
-    ["platform": "ios", "buildVariant": backend.environment.variant.rawValue,
+  nonisolated private static func clientContext(_ variant: String) -> [String: ConvexEncodable?] {
+    ["platform": "ios", "buildVariant": variant,
      "appVersion": Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String]
   }
 
@@ -159,11 +159,12 @@ struct SupportChatView: View {
     let content = trimmedDraft
     guard !content.isEmpty else { return }
     sending = true; sendFailed = false
-    var args = clientContext
-    args["message"] = content
+    let variant = backend.environment.variant.rawValue
     Task {
       defer { sending = false }
       do {
+        var args = Self.clientContext(variant)
+        args["message"] = content
         nonisolated struct Receipt: Decodable { let mode: String }
         let receipt: Receipt = try await backend.client.mutation("support:send", with: args)
         guard !Task.isCancelled, backend.userID == owner, backend.sessionGeneration == session else { return }
@@ -180,11 +181,11 @@ struct SupportChatView: View {
   private func requestHuman() {
     guard !sending else { return }
     sending = true; sendFailed = false
-    let args = clientContext
+    let variant = backend.environment.variant.rawValue
     Task {
       defer { sending = false }
       do {
-        try await backend.client.mutation("support:requestHuman", with: args)
+        try await backend.client.mutation("support:requestHuman", with: Self.clientContext(variant))
         Analytics.capture("support_human_requested")
       } catch {
         Analytics.failure("support_handoff_failed")
