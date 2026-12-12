@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 public enum StarterCity {
@@ -22,6 +23,11 @@ public enum StarterCity {
 
   public static func pick(_ ids: [String], stored: String?) -> String? {
     ids.first { $0 == stored }
+  }
+
+  public static func saveOperation(for reel: URL, owner: String) -> String {
+    let key = owner + ":" + linkKey(reel.absoluteString)
+    return "link:starter:" + SHA256.hash(data: Data(key.utf8)).map { String(format: "%02x", $0) }.joined()
   }
 
   public static func pendingOperation(for reel: URL, handoff: Data?) -> String? {

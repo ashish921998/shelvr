@@ -159,7 +159,6 @@ struct StarterReelSheet: View {
   @Environment(\.dismiss) private var dismiss
   @Environment(\.openURL) private var openURL
   @State private var playing = false
-  @State private var pending: PastedLink?
   @State private var saving = false
   @State private var billing: BillingDestination?
   @State private var resumeSave = false
@@ -233,24 +232,24 @@ struct StarterReelSheet: View {
   }
 
   private func save() {
-    guard !saving, !inLibrary, let owner = backend.userID, let link = PastedLink(reel.url.absoluteString, retrying: pending) else { return }
+    guard !saving, !inLibrary, let owner = backend.userID else { return }
     let generation = backend.sessionGeneration
     func ownsSaveSession() -> Bool {
       !Task.isCancelled && backend.userID == owner && backend.sessionGeneration == generation
     }
-    let operationID = earlierOperation ?? reel.earlierOperation(for: owner) ?? link.operationID
+    let operationID = earlierOperation ?? reel.earlierOperation(for: owner)
+      ?? StarterCity.saveOperation(for: reel.url, owner: owner)
     earlierOperation = operationID
     let properties = ["save_source": "manual_link", "save_kind": "link", "operation_id": operationID,
       "starter_city": reel.id, "from": from]
     Analytics.capture("save_attempt_started", properties, distinctId: owner)
     let analyticsSessionID = Analytics.sessionID
-    pending = link
     saving = true
     errorMessage = nil
     Task {
       defer { saving = false }
       do {
-        _ = try await backend.saveLink(link.url, operationID: operationID, source: .manualLink,
+        _ = try await backend.saveLink(reel.url.absoluteString, operationID: operationID, source: .manualLink,
           analyticsSessionID: analyticsSessionID) {
           guard ownsSaveSession() else { throw CancellationError() }
         }
