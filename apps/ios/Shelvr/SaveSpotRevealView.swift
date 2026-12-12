@@ -86,7 +86,7 @@ struct SaveSpotRevealView: View {
             HStack {
               Text(copy("errors.tryAgain"))
               Spacer()
-              let retry: Exit = if case .city(_) = failedExit, shown.isEmpty { .done } else { failedExit }
+              let retry: Exit = if case .city(_) = failedExit, save != nil { shown.isEmpty ? .done : .city(city) } else { failedExit }
               Button(copy("common.retry")) { Task { await leaveAfterWrite(retry) } }.disabled(busy)
             }.padding().background(.regularMaterial, in: .rect(cornerRadius: 12)).padding()
           }
