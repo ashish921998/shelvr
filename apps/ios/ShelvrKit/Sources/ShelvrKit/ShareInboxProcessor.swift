@@ -130,7 +130,8 @@ public struct ShareInboxProcessor {
       try await saver.saveNote(text, operationID: delivery.operationID, source: source,
         analyticsSessionID: analyticsSessionID, checkpoint: checkpoint)
     case .image(let file):
-      let photo = try await Task.detached { try ImportPhoto(Data(contentsOf: file, options: .mappedIfSafe)) }.value
+      let photo = try await ImportPhoto.make(contentsOf: file)
+      try checkpoint()
       _ = try await saver.savePhoto(photo, operationID: delivery.operationID, source: source,
         analyticsSessionID: analyticsSessionID, checkpoint: checkpoint)
     }
