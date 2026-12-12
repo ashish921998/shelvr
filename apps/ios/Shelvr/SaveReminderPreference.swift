@@ -3,7 +3,7 @@ import SwiftUI
 import UserNotifications
 
 struct SaveReminderPreference: View {
-  @EnvironmentObject private var pushDevice: PushDevice
+  @Environment(PushDevice.self) private var pushDevice
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
   @Environment(\.scenePhase) private var phase
