@@ -6,6 +6,8 @@ struct ExploreView: View {
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
   @Environment(\.palette) private var palette
+  @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+  @Environment(\.accessibilitySwitchControlEnabled) private var switchControl
   @State private var page: LibraryPage?
   @State private var pageCached = true
   @State private var failed = false
@@ -91,8 +93,8 @@ struct ExploreView: View {
     .onChange(of: savedLink) { _, link in if link != nil { unplacedID = nil } }
     .onAppear { onScreen = true }
     .onDisappear { onScreen = false }
-    .task(id: savedLink == nil ? unplacedID : nil) {
-      guard savedLink == nil, unplacedID != nil else { return }
+    .task(id: savedLink == nil && !voiceOver && !switchControl ? unplacedID : nil) {
+      guard savedLink == nil, !voiceOver, !switchControl, unplacedID != nil else { return }
       try? await Task.sleep(for: .seconds(8))
       if !Task.isCancelled { unplacedID = nil }
     }
