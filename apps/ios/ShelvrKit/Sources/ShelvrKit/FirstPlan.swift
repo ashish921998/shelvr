@@ -49,7 +49,7 @@ public struct FirstPlan: Codable, Equatable, Sendable {
   public let example: Bool
 
   public init(_ progress: OnboardingProgress) {
-    city = progress.city ?? "austin"
+    city = StarterCity.previewed(progress.city)
     trip = progress.plansTrip
     example = progress.city == nil
     style = progress.style

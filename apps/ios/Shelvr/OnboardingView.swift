@@ -123,7 +123,7 @@ struct OnboardingForm: View {
   private var spotsMapHeight: CGFloat { min(max((viewport - 150).rounded(), 360), 600) }
 
   private var reel: SampleReel? {
-    SampleReel.all.first { $0.id == (progress.city ?? "austin") }
+    SampleReel.all.first { $0.id == StarterCity.previewed(progress.city) }
   }
 
   var body: some View {
@@ -580,7 +580,7 @@ struct OnboardingForm: View {
         try entry.save(account)
         try finale.plan.keep(for: account)
       }) else { return }
-      UserDefaults.standard.set(progress.city, forKey: StarterCity.key(owner))
+      UserDefaults.standard.set(reel?.id, forKey: StarterCity.key(owner))
       Analytics.capture("onboarding_completed", progress.completedProperties, distinctId: owner)
       onFinished(finale)
       UserDefaults.standard.removeObject(forKey: WelcomeHandoff.progressKey(account))

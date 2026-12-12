@@ -1,4 +1,5 @@
 import CoreLocation
+import ShelvrInbox
 import ShelvrKit
 import SwiftUI
 
@@ -30,6 +31,11 @@ struct SampleReel: Decodable, Identifiable {
 
   func pendingDemoOperation(for account: String) -> String? {
     StarterCity.pendingOperation(for: url, handoff: UserDefaults.standard.data(forKey: OnboardingHandoff.key(account)))
+  }
+
+  func earlierOperation(for account: String) -> String? {
+    pendingDemoOperation(for: account)
+      ?? StarterCity.queuedOperation(for: url, among: ShareInbox.system()?.queuedLinks(owner: account) ?? [])
   }
 
   func mapPlaces(city: String) -> [MapPlace] {
@@ -158,7 +164,8 @@ struct StarterReelSheet: View {
   @State private var billing: BillingDestination?
   @State private var resumeSave = false
   @State private var errorMessage: String?
-  @State private var demoOperation: String?
+  @State private var earlierOperation: String?
+  @State private var inLibrary = false
 
   var body: some View {
     let city = copy(reel.cityKey)
@@ -192,10 +199,11 @@ struct StarterReelSheet: View {
           OnboardingSampleMap(key: "starter-" + reel.id, names: reel.places.map(\.name), places: reel.coordinates, height: 220)
           if let errorMessage { Text(errorMessage).font(.footnote).foregroundStyle(.red) }
           Button(action: save) {
-            Label(copy("starterReels.save"), systemImage: "bookmark.fill").bold().frame(maxWidth: .infinity)
+            Label(copy(inLibrary ? "sharedLists.youSaved" : "starterReels.save"),
+              systemImage: inLibrary ? "checkmark" : "bookmark.fill").bold().frame(maxWidth: .infinity)
           }
           .inkButton(palette)
-          .disabled(saving)
+          .disabled(saving || inLibrary)
           Button { openURL(reel.url) } label: {
             Label(copy("starterReels.openReel"), systemImage: "arrow.up.right").frame(maxWidth: .infinity, minHeight: 44)
           }
@@ -207,8 +215,15 @@ struct StarterReelSheet: View {
     }
     .presentationDetents([.large])
     .presentationDragIndicator(.visible)
+    .task {
+      do {
+        for try await page in backend.libraryPage(after: nil, live: true) {
+          inLibrary = StarterCity.isSaved(reel.url, among: page.page.map(\.url))
+        }
+      } catch {}
+    }
     .onAppear {
-      if demoOperation == nil, let owner = backend.userID { demoOperation = reel.pendingDemoOperation(for: owner) }
+      if earlierOperation == nil, let owner = backend.userID { earlierOperation = reel.earlierOperation(for: owner) }
     }
     .sheet(item: $billing, onDismiss: {
       if resumeSave { resumeSave = false; save() }
@@ -218,12 +233,13 @@ struct StarterReelSheet: View {
   }
 
   private func save() {
-    guard !saving, let owner = backend.userID, let link = PastedLink(reel.url.absoluteString, retrying: pending) else { return }
+    guard !saving, !inLibrary, let owner = backend.userID, let link = PastedLink(reel.url.absoluteString, retrying: pending) else { return }
     let generation = backend.sessionGeneration
     func ownsSaveSession() -> Bool {
       !Task.isCancelled && backend.userID == owner && backend.sessionGeneration == generation
     }
-    let operationID = demoOperation ?? reel.pendingDemoOperation(for: owner) ?? link.operationID
+    let operationID = earlierOperation ?? reel.earlierOperation(for: owner) ?? link.operationID
+    earlierOperation = operationID
     let properties = ["save_source": "manual_link", "save_kind": "link", "operation_id": operationID,
       "starter_city": reel.id, "from": from]
     Analytics.capture("save_attempt_started", properties, distinctId: owner)
