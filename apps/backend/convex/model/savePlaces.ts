@@ -37,7 +37,8 @@ export function placeSaveOf(row: Doc<"savePlaces">): PlaceSave {
 }
 
 function clipped(text: string): string {
-  return text.slice(0, MAX_ITEM_TITLE_CHARS);
+  if (text.length <= MAX_ITEM_TITLE_CHARS) return text;
+  return text.slice(0, MAX_ITEM_TITLE_CHARS).replace(/[\uD800-\uDBFF]$/, "");
 }
 
 function savePlaceOf(item: Doc<"items">): SavePlace {

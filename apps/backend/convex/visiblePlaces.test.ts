@@ -224,6 +224,24 @@ describe("the slim city page", () => {
     expect(save.author).toBe("A".repeat(200));
   });
 
+  it("clips a long title without splitting an emoji", async () => {
+    const { base, t, userId } = await setup();
+    await base.run(async (ctx) => {
+      await insertSave(ctx, {
+        userId,
+        type: "link",
+        status: "ready",
+        title: `${"T".repeat(199)}🍷 and more`,
+        cities: ["Lisbon"],
+        tags: [],
+        searchText: "Wine",
+      });
+    });
+
+    const [save] = await t.query(api.items.listCitySaves, { city: "Lisbon" });
+    expect(save.title).toBe("T".repeat(199));
+  });
+
   it("shows a note's new title once it is renamed", async () => {
     const { base, t, userId } = await setup();
     const id = await base.run(
