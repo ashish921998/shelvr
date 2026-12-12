@@ -46,7 +46,7 @@ struct ExploreView: View {
             description: Text(copy("homePlaces.emptyBody")))
         }
         chips
-        if page == nil && !failed { SkeletonSaveRows(count: 3, style: .card(radius: 28)).padding(.horizontal, 20) }
+        if (page == nil || (pageCached && rows.isEmpty)) && !failed { SkeletonSaveRows(count: 3, style: .card(radius: 28)).padding(.horizontal, 20) }
         let recents = rows.filter { !$0.needsReview }.prefix(12)
         if !recents.isEmpty { saveList(recents) }
         if page != nil && StarterCity.shows(saveCount: rows.count, cached: pageCached) { StarterReelsSection(saved: rows) }

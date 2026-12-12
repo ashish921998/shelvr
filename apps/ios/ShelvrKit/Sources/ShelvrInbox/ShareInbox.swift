@@ -293,6 +293,19 @@ public struct ShareInbox: Sendable {
     return nil
   }
 
+  public func queuedLinks(owner: String) -> [(link: String, operationID: String)] {
+    guard activeOwner == owner else { return [] }
+    var links: [(link: String, operationID: String)] = []
+    for batch in (try? batches()) ?? [] where (try? self.owner(of: batch)) == owner {
+      for manifest in (try? manifests(in: batch)) ?? [] {
+        guard case let .success(delivery) = PendingShare(manifest: manifest, inbox: self, owner: owner).delivery,
+          case let .link(link) = delivery.content else { continue }
+        links.append((link, delivery.operationID))
+      }
+    }
+    return links
+  }
+
   @MainActor public func drain(owner: String, send: (PendingShare.Delivery) async throws -> Void,
     batchFinished: () -> Void = {}) async throws -> FailedShare? {
     guard activeOwner == owner else { throw ShareInboxError.ownerChanged }

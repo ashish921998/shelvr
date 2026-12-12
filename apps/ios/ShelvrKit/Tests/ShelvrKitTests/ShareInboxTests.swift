@@ -322,3 +322,19 @@ private func queuedLinks(_ inbox: ShareInbox) throws -> Set<String> {
     #expect(try inbox.manifests(in: batch).count == 1)
   }
 }
+
+@MainActor @Test func queuedLinksListOnlyTheActiveOwnersUnsentLinks() async throws {
+  try await withShareInbox { inbox in
+    let stage = try inbox.stage(owner: "first")
+    let link = InboxPayload(kind: .link, value: "https://www.instagram.com/reel/Da1LtsNRybN/?igsh=abc")
+    let note = InboxPayload(kind: .note, value: "fixture")
+    try inbox.publish([link, note], in: stage)
+
+    let queued = inbox.queuedLinks(owner: "first")
+    #expect(queued.map { $0.link } == [link.value])
+    #expect(queued.map { $0.operationID } == [link.operationID])
+    #expect(inbox.queuedLinks(owner: "other").isEmpty)
+    _ = try await inbox.drain(owner: "first") { _ in }
+    #expect(inbox.queuedLinks(owner: "first").isEmpty)
+  }
+}

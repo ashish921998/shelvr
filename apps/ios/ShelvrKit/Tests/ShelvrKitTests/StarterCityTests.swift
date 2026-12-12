@@ -77,6 +77,16 @@ private let austinSpots = [
   #expect(!StarterCity.shows(saveCount: 2, cached: true))
 }
 
+@Test func aStarterSaveReusesTheOperationOfTheSameReelStillQueuedFromTheShareSheet() throws {
+  let reel = try #require(URL(string: "https://www.instagram.com/reel/Da1LtsNRybN/"))
+  let queued = [
+    (link: "https://example.com/menu", operationID: "share:other"),
+    (link: "https://www.instagram.com/reel/Da1LtsNRybN/?igsh=abc", operationID: "share:reel"),
+  ]
+  #expect(StarterCity.queuedOperation(for: reel, among: queued) == "share:reel")
+  #expect(StarterCity.queuedOperation(for: reel, among: Array(queued.prefix(1))) == nil)
+}
+
 @Test func onboardingRemembersTheCityItsPreviewShowed() {
   #expect(StarterCity.previewed(nil) == "austin")
   #expect(StarterCity.previewed("lisbon") == "lisbon")

@@ -30,6 +30,10 @@ public enum StarterCity {
     return pending.operation
   }
 
+  public static func queuedOperation(for reel: URL, among queued: [(link: String, operationID: String)]) -> String? {
+    queued.first { isSaved(reel, among: [$0.link]) }?.operationID
+  }
+
   static func linkKey(_ link: String) -> String {
     guard let parts = URLComponents(string: link), let host = parts.host?.lowercased() else { return link }
     let segments = parts.path.split(separator: "/").map(String.init)

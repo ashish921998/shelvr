@@ -1,4 +1,5 @@
 import CoreLocation
+import ShelvrInbox
 import ShelvrKit
 import SwiftUI
 
@@ -30,6 +31,11 @@ struct SampleReel: Decodable, Identifiable {
 
   func pendingDemoOperation(for account: String) -> String? {
     StarterCity.pendingOperation(for: url, handoff: UserDefaults.standard.data(forKey: OnboardingHandoff.key(account)))
+  }
+
+  func earlierOperation(for account: String) -> String? {
+    pendingDemoOperation(for: account)
+      ?? StarterCity.queuedOperation(for: url, among: ShareInbox.system()?.queuedLinks(owner: account) ?? [])
   }
 
   func mapPlaces(city: String) -> [MapPlace] {
@@ -158,7 +164,7 @@ struct StarterReelSheet: View {
   @State private var billing: BillingDestination?
   @State private var resumeSave = false
   @State private var errorMessage: String?
-  @State private var demoOperation: String?
+  @State private var earlierOperation: String?
 
   var body: some View {
     let city = copy(reel.cityKey)
@@ -208,7 +214,7 @@ struct StarterReelSheet: View {
     .presentationDetents([.large])
     .presentationDragIndicator(.visible)
     .onAppear {
-      if demoOperation == nil, let owner = backend.userID { demoOperation = reel.pendingDemoOperation(for: owner) }
+      if earlierOperation == nil, let owner = backend.userID { earlierOperation = reel.earlierOperation(for: owner) }
     }
     .sheet(item: $billing, onDismiss: {
       if resumeSave { resumeSave = false; save() }
@@ -223,7 +229,8 @@ struct StarterReelSheet: View {
     func ownsSaveSession() -> Bool {
       !Task.isCancelled && backend.userID == owner && backend.sessionGeneration == generation
     }
-    let operationID = demoOperation ?? reel.pendingDemoOperation(for: owner) ?? link.operationID
+    let operationID = earlierOperation ?? reel.earlierOperation(for: owner) ?? link.operationID
+    earlierOperation = operationID
     let properties = ["save_source": "manual_link", "save_kind": "link", "operation_id": operationID,
       "starter_city": reel.id, "from": from]
     Analytics.capture("save_attempt_started", properties, distinctId: owner)
