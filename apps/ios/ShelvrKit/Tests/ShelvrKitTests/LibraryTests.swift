@@ -101,8 +101,17 @@ import Testing
   #expect(city(own, remote).coverCandidates(curated: bundled) == [own, bundled, remote])
   #expect(city(remote, remote).coverCandidates(curated: bundled) == [bundled, remote])
   #expect(city(own, nil).coverCandidates(curated: nil) == [own])
+  #expect(city(own, remote).sceneryCandidates(curated: bundled) == [bundled, remote])
+  #expect(city(own, remote).sceneryCandidates(curated: nil) == [remote])
+  #expect(city(own, nil).sceneryCandidates(curated: nil).isEmpty)
   #expect(LibraryCity.coverName("København") == "copenhagen")
   #expect(LibraryCity.coverName("New York City") == "new-york")
+}
+
+@Test func aNamedCityHasNoCoverOfItsOwn() {
+  let city = LibraryCity(named: "Austin")
+  #expect(city.city == "Austin")
+  #expect(city.coverCandidates(curated: nil).isEmpty)
 }
 
 @Test func aSavesSourceLinkIsOnlyAWebAddressWithAHost() throws {

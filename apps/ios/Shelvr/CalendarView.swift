@@ -1,3 +1,4 @@
+import MapKit
 import ShelvrKit
 import SwiftUI
 
@@ -7,6 +8,7 @@ struct CalendarView: View {
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
   @Environment(\.locale) private var locale
+  @Environment(\.dynamicTypeSize) private var type
   @State private var today = PlanDay.today()
   @State private var day = PlanDay.today()
   @State private var trips: [CalendarTrip] = []
@@ -26,9 +28,10 @@ struct CalendarView: View {
 
   var body: some View {
     ScrollView {
-      VStack(spacing: 16) {
+      VStack(spacing: 14) {
         weekStrip
-        dayCard
+        dayHero
+        dayAgenda
       }
       .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 24)
     }
@@ -76,8 +79,14 @@ struct CalendarView: View {
     day.formatted(style.locale(locale))
   }
 
+  private var agenda: PlanAgenda { PlanCalendar.agenda(for: day, trips: trips, plans: plans) }
+
+  private var dayCity: String? {
+    agenda.city ?? city.flatMap { $0.isEmpty ? nil : $0 }
+  }
+
   private var planLink: AppLink {
-    if let city, !city.isEmpty { .datePlan(city: city, date: day) } else { .goOut(date: day) }
+    if let dayCity { .datePlan(city: dayCity, date: day) } else { .goOut(date: day) }
   }
 
   private func remove(_ plan: SavedDatePlan) {
@@ -91,6 +100,11 @@ struct CalendarView: View {
     day = day.adding(days)
   }
 
+  private func libraryCity(_ name: String) -> LibraryCity {
+    let key = PassportSection.cityKey(name)
+    return cities.first { PassportSection.cityKey($0.city) == key } ?? LibraryCity(named: name)
+  }
+
   private var weekStrip: some View {
     HStack(spacing: 0) {
       ForEach(week, id: \.self) { key in
@@ -99,8 +113,8 @@ struct CalendarView: View {
           .accessibilityAddTraits(key == day ? [.isSelected, .isButton] : .isButton)
       }
     }
-    .padding(.vertical, 12).padding(.horizontal, 4)
-    .pill(palette, radius: 28)
+    .padding(.vertical, 10).padding(.horizontal, 4)
+    .pill(palette, radius: 26)
     .contentShape(Rectangle())
     .gesture(DragGesture(minimumDistance: 24).onEnded { drag in
       guard abs(drag.translation.width) > abs(drag.translation.height) else { return }
@@ -111,112 +125,148 @@ struct CalendarView: View {
 
   private func dayCell(_ key: PlanDay) -> some View {
     let selected = key == day
-    let agenda = PlanCalendar.agenda(for: key, trips: trips, plans: plans)
-    let city = agenda.trips.first.flatMap { trip in cities.first { $0.city == trip.trip.city } }
-    let hasPlan = !agenda.isEmpty
+    let planned = PlanCalendar.agenda(for: key, trips: trips, plans: plans).city
+    let shape = RoundedRectangle(cornerRadius: 13, style: .continuous)
     return VStack(spacing: 6) {
       Text(format(key, .dateTime.weekday(.narrow))).font(.caption.weight(.semibold)).foregroundStyle(palette.muted)
       Text(format(key, .dateTime.day()))
         .font(.callout.weight(.bold))
-        .foregroundStyle(selected ? palette.onAction : city == nil ? palette.foreground : .white)
-        .shadow(color: city == nil || selected ? .clear : .black.opacity(0.5), radius: 2)
-        .frame(width: 40, height: 40)
+        .foregroundStyle(planned != nil ? .white : selected ? palette.onAction : palette.foreground)
+        .shadow(color: planned == nil ? .clear : .black.opacity(0.5), radius: 2)
+        .padding(.bottom, 7)
+        .frame(width: 42, height: 58, alignment: .bottom)
         .background {
-          if selected { Circle().fill(palette.action) }
-          else if let city {
-            LibraryCityPhoto(city: city).clipShape(Circle()).overlay(Circle().fill(.black.opacity(0.15)))
-          }
+          if let planned { CalendarCityCover(city: libraryCity(planned)) }
+          else { shape.fill(selected ? palette.action : palette.well) }
         }
-        .overlay { if key == today && !selected { Circle().strokeBorder(palette.ink, lineWidth: 2) } }
-      Circle().fill(hasPlan && city == nil ? palette.ink : .clear).frame(width: 5, height: 5)
+        .clipShape(shape)
+        .overlay {
+          if selected && planned != nil { shape.strokeBorder(Color("AccentColor"), lineWidth: 3) }
+          else if key == today && !selected { shape.strokeBorder(palette.ink, lineWidth: 2) }
+        }
     }
   }
 
-  private var dayCard: some View {
-    let agenda = PlanCalendar.agenda(for: day, trips: trips, plans: plans)
-    return VStack(alignment: .leading, spacing: 10) {
+  private var dayHero: some View {
+    let place = dayCity
+    let weekday = format(day, .dateTime.weekday(.wide))
+    let kicker = day == today ? copy("homePlaces.today") + " · " + weekday : weekday
+    let subtitle = agenda.trips.first.map { tripDay in
+      copy("tripPlanner.dayWithDate", ["day": tripDay.day.formatted(), "date": tripDay.trip.name ?? tripDay.trip.city])
+    } ?? place
+    let layout = type.isAccessibilitySize
+      ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(alignment: .bottom, spacing: 10))
+    let shape = RoundedRectangle(cornerRadius: 26, style: .continuous)
+    return VStack(alignment: .leading, spacing: 0) {
       HStack {
-        Button { withAnimation(.snappy) { move(-1) } } label: { chevron("chevron.left") }
+        Button { withAnimation(.snappy) { move(-1) } } label: { heroChevron("chevron.left") }
           .accessibilityHidden(true)
-        Spacer(minLength: 4)
-        Text(format(day, .dateTime.weekday(.wide).month(.wide).day()))
-          .font(.headline).multilineTextAlignment(.center)
-          .accessibilityAddTraits(.isHeader)
-          .accessibilityAdjustableAction { direction in
-            switch direction {
-            case .increment: move(1)
-            case .decrement: move(-1)
-            @unknown default: break
+        Spacer()
+        Button { withAnimation(.snappy) { move(1) } } label: { heroChevron("chevron.right") }
+          .accessibilityHidden(true)
+      }
+      Spacer(minLength: 20)
+      layout {
+        VStack(alignment: .leading, spacing: 2) {
+          Text(kicker).font(.caption.weight(.bold)).textCase(.uppercase).tracking(0.8).opacity(0.9)
+          Text(format(day, .dateTime.day().month(.wide)))
+            .displayFont(.title)
+            .accessibilityLabel(format(day, .dateTime.weekday(.wide).month(.wide).day()))
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityAdjustableAction { direction in
+              switch direction {
+              case .increment: move(1)
+              case .decrement: move(-1)
+              @unknown default: break
+              }
             }
-          }
-        Spacer(minLength: 4)
-        Button { withAnimation(.snappy) { move(1) } } label: { chevron("chevron.right") }
-          .accessibilityHidden(true)
-      }
-      if day >= today {
-        NavigationLink(value: planLink) {
-          row(title: copy("homePlaces.planDate"), subtitle: nil, chevron: true) {
-            Image(systemName: "figure.walk").font(.system(size: 20, weight: .semibold))
-              .foregroundStyle(palette.onAction)
-              .frame(maxWidth: .infinity, maxHeight: .infinity).background(palette.action)
-          }
+          if let subtitle { Text(subtitle).font(.subheadline.weight(.semibold)).opacity(0.9).lineLimit(2) }
         }
-        .simultaneousGesture(TapGesture().onEnded {
-          if city?.isEmpty == false { Analytics.capture("city_plan_started", ["kind": "date", "from": "direct"]) }
-        })
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .shadow(color: .black.opacity(0.35), radius: 3)
+        if day >= today { planButton }
       }
-      ForEach(agenda.trips, id: \.trip._id) { tripDay in
-        CalendarTripStops(tripDay: tripDay, city: cities.first { $0.city == tripDay.trip.city }, palette: palette)
+    }
+    .foregroundStyle(.white)
+    .padding(14)
+    .frame(maxWidth: .infinity, minHeight: 196, alignment: .leading)
+    .background { CalendarCityCover(city: place.map(libraryCity), topShade: true) }
+    .clipShape(shape)
+    .overlay { shape.strokeBorder(palette.stroke) }
+  }
+
+  private var planButton: some View {
+    NavigationLink(value: planLink) {
+      Label(copy("homePlaces.planDate"), systemImage: "figure.walk")
+        .font(.subheadline.bold()).foregroundStyle(.black)
+        .padding(.horizontal, 14).padding(.vertical, 10)
+        .background(.white, in: Capsule())
+        .fixedSize()
+    }
+    .simultaneousGesture(TapGesture().onEnded {
+      if dayCity != nil { Analytics.capture("city_plan_started", ["kind": "date", "from": "direct"]) }
+    })
+  }
+
+  private func heroChevron(_ symbol: String) -> some View {
+    CoverButton(symbol: symbol, size: 38, font: .system(size: 15, weight: .bold), fill: AnyShapeStyle(.black.opacity(0.45)))
+      .overlay { Circle().strokeBorder(.white.opacity(0.35)).frame(width: 38, height: 38) }
+      .frame(minWidth: 44, minHeight: 44)
+  }
+
+  @ViewBuilder private var dayAgenda: some View {
+    let agenda = self.agenda
+    ForEach(agenda.trips, id: \.trip._id) { tripDay in
+      CalendarTripStops(tripDay: tripDay, city: libraryCity(tripDay.trip.city), palette: palette,
+        labeled: agenda.trips.count > 1)
+    }
+    ForEach(agenda.plans) { plan in
+      VStack(alignment: .leading, spacing: 0) {
+        ForEach(Array(plan.stops.enumerated()), id: \.offset) { index, stop in
+          planStop(stop, number: index + 1, city: plan.city)
+        }
       }
-      ForEach(agenda.plans) { plan in
-        VStack(alignment: .leading, spacing: 10) {
-          ForEach(Array(plan.stops.enumerated()), id: \.offset) { _, stop in
-            planStop(stop, city: plan.city)
-          }
-        }
-        .contextMenu {
-          Button(copy("common.delete"), systemImage: "trash", role: .destructive) { removing = plan._id }
-        }
-        .confirmationDialog(copy("tripPlanner.deleteBody"),
-          isPresented: Binding(get: { removing == plan._id }, set: { if !$0 { removing = nil } }),
-          titleVisibility: .visible) {
-          Button(copy("common.delete"), role: .destructive) { remove(plan) }
-          Button(copy("common.cancel"), role: .cancel) {}
-        }
+      .padding(6)
+      .pill(palette, radius: 24)
+      .contextMenu {
+        Button(copy("common.delete"), systemImage: "trash", role: .destructive) { removing = plan._id }
       }
-      if tripsFailed || plansFailed {
+      .confirmationDialog(copy("tripPlanner.deleteBody"),
+        isPresented: Binding(get: { removing == plan._id }, set: { if !$0 { removing = nil } }),
+        titleVisibility: .visible) {
+        Button(copy("common.delete"), role: .destructive) { remove(plan) }
+        Button(copy("common.cancel"), role: .cancel) {}
+      }
+    }
+    if tripsFailed || plansFailed {
+      Button(copy("common.retry")) { attempt += 1 }
+        .font(.subheadline.weight(.semibold))
+        .frame(maxWidth: .infinity).padding(.vertical, 28)
+    } else if agenda.isEmpty {
+      Text(copy("calendar.emptyDay"))
+        .font(.subheadline).foregroundStyle(palette.muted)
+        .frame(maxWidth: .infinity).padding(.vertical, 4)
+      if placesFailed || visitsFailed {
         Button(copy("common.retry")) { attempt += 1 }
           .font(.subheadline.weight(.semibold))
-          .frame(maxWidth: .infinity).padding(.vertical, 28)
-      } else if agenda.isEmpty {
-        Text(copy("calendar.emptyDay"))
-          .font(.subheadline).foregroundStyle(palette.muted)
-          .frame(maxWidth: .infinity).padding(.vertical, 20)
-        if placesFailed || visitsFailed {
-          Button(copy("common.retry")) { attempt += 1 }
-            .font(.subheadline.weight(.semibold))
-            .frame(maxWidth: .infinity).padding(.vertical, 12)
-        } else if let saved, let visits {
-          suggestions(from: saved, visits: visits)
-        }
+          .frame(maxWidth: .infinity).padding(.vertical, 12)
+      } else if let saved, let visits {
+        suggestions(from: saved, visits: visits)
       }
     }
-    .padding(12)
-    .pill(palette, radius: 32)
   }
 
-  @ViewBuilder private func planStop(_ stop: SavedDatePlan.Stop, city: String) -> some View {
-    let link = AppLink.city(city)
-    NavigationLink(value: link) {
+  @ViewBuilder private func planStop(_ stop: SavedDatePlan.Stop, number: Int, city: String) -> some View {
+    NavigationLink(value: AppLink.city(city)) {
       row(title: stop.name, subtitle: [stop.area, city].compactMap { $0 }.joined(separator: " · "), chevron: false) {
-        Image(systemName: "figure.walk").font(.system(size: 18, weight: .semibold)).foregroundStyle(palette.primaryText)
-          .frame(maxWidth: .infinity, maxHeight: .infinity).background(palette.well)
+        CalendarStopPhoto(point: .init(latitude: stop.lat, longitude: stop.lng), number: number, color: palette.action,
+          onColor: palette.onAction)
       }
     }
   }
 
   @ViewBuilder private func suggestions(from saved: [MapPlace], visits: [MapVisit]) -> some View {
-    let picks = MapPlace.suggestions(saved: saved, visits: visits, city: city)
+    let picks = MapPlace.suggestions(saved: saved, visits: visits, city: city, limit: 4)
     if picks.isEmpty {
       if saved.isEmpty, let link = AppLink("/add-spots") {
         NavigationLink(value: link) {
@@ -225,28 +275,26 @@ struct CalendarView: View {
               .frame(maxWidth: .infinity, maxHeight: .infinity).background(palette.well)
           }
         }
+        .padding(6)
+        .pill(palette, radius: 24)
       }
     } else {
       let visited = MapVisit.visitedIDs(visits, among: saved)
       Text(copy("calendar.fromYourSaves"))
         .font(.footnote.weight(.semibold)).foregroundStyle(palette.muted)
-        .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 6)
+        .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 4)
         .accessibilityAddTraits(.isHeader)
-      ForEach(picks) { place in
-        if case let .saved(itemID) = place.source {
-          NavigationLink(value: AppLink.item(itemID)) {
-            row(title: place.name, subtitle: place.listDetail(visited: visited.contains(place.id), copy: copy),
-              chevron: true) { MapPlaceThumbnail(place: place, palette: palette) }
+      LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: type.isAccessibilitySize ? 1 : 2), spacing: 12) {
+        ForEach(picks) { place in
+          if case let .saved(itemID) = place.source {
+            NavigationLink(value: AppLink.item(itemID)) {
+              CalendarPlaceCard(place: place, detail: place.listDetail(visited: visited.contains(place.id), copy: copy),
+                palette: palette)
+            }
           }
         }
       }
     }
-  }
-
-  private func chevron(_ symbol: String) -> some View {
-    Image(systemName: symbol).font(.system(size: 15, weight: .bold))
-      .frame(width: 44, height: 44)
-      .background(palette.well, in: Circle())
   }
 
   private func row(title: String, subtitle: String?, chevron: Bool, @ViewBuilder tile: () -> some View) -> some View {
@@ -270,11 +318,13 @@ struct CalendarView: View {
 
 private struct CalendarTripStops: View {
   let tripDay: CalendarTripDay
-  let city: LibraryCity?
+  let city: LibraryCity
   let palette: HomeChromePalette
+  var labeled = false
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
-  @State private var stops: [CityTrip.Stop]?
+  @Environment(\.locale) private var locale
+  @State private var timeline: TripDayTimeline?
 
   private var subtitle: String {
     copy("tripPlanner.dayWithDate", ["day": tripDay.day.formatted(), "date": tripDay.trip.name ?? tripDay.trip.city])
@@ -284,32 +334,152 @@ private struct CalendarTripStops: View {
     if let link = AppLink("/trip-plan/" + tripDay.trip._id) {
       NavigationLink(value: link) {
         VStack(spacing: 0) {
-          if let stops, !stops.isEmpty {
-            ForEach(stops) { stop in
-              calendarRow(title: stop.name, subtitle: subtitle, chevron: false, palette: palette) { cover }
+          if let timeline, !timeline.stops.isEmpty {
+            if labeled {
+              Label(subtitle, systemImage: "airplane")
+                .font(.footnote.weight(.semibold)).foregroundStyle(palette.tripDay(tripDay.day))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 8).padding(.top, 6).padding(.bottom, 2)
+                .accessibilityAddTraits(.isHeader)
+            }
+            ForEach(Array(timeline.stops.enumerated()), id: \.element.id) { index, timed in
+              TileRow(title: timed.stop.name, subtitle: timed.stop.area ?? subtitle, palette: palette) {
+                CalendarStopPhoto(point: .init(latitude: timed.stop.lat, longitude: timed.stop.lng), number: index + 1,
+                  color: palette.tripDay(tripDay.day), onColor: palette.onTripDay)
+              } trailing: {
+                Text(TripTimeText.clock(timed.start, locale: locale))
+                  .font(.caption.weight(.bold)).monospacedDigit().foregroundStyle(palette.muted)
+              }
+              .padding(6)
+              .contentShape(Rectangle())
+              .accessibilityElement(children: .combine)
             }
           } else {
-            calendarRow(title: tripDay.trip.name ?? tripDay.trip.city, subtitle: subtitle, chevron: true, palette: palette) { cover }
+            calendarRow(title: tripDay.trip.name ?? tripDay.trip.city, subtitle: subtitle, chevron: true, palette: palette) {
+              CalendarCityCover(city: city)
+            }
           }
         }
+        .padding(6)
+        .pill(palette, radius: 24)
       }
       .task(id: "\(tripDay.trip._id)-\(tripDay.day)") {
-        stops = nil
+        timeline = nil
         do {
           for try await trip in backend.cityTrip(tripDay.trip._id) {
-            let index = tripDay.day - 1
-            stops = trip.flatMap { $0.days.indices.contains(index) ? $0.days[index] : nil } ?? []
+            timeline = trip.map { $0.timeline(for: tripDay.day) }
           }
         } catch {}
       }
     }
   }
+}
 
-  @ViewBuilder private var cover: some View {
-    if let city { LibraryCityPhoto(city: city) }
-    else {
-      Image(systemName: "airplane").font(.system(size: 18, weight: .semibold)).foregroundStyle(palette.primaryText)
-        .frame(maxWidth: .infinity, maxHeight: .infinity).background(palette.well)
+private struct CalendarCityCover: View {
+  let city: LibraryCity?
+  var topShade = false
+
+  var body: some View {
+    LinearGradient(colors: [Color("AccentColor"), Color(red: 0.35, green: 0.23, blue: 0.07)],
+      startPoint: .topLeading, endPoint: .bottomTrailing)
+      .overlay { if let city { LibraryCityPhoto(city: city, sceneryOnly: true) } }
+      .overlay {
+        LinearGradient(stops: [
+          .init(color: .black.opacity(topShade ? 0.2 : 0), location: 0),
+          .init(color: .clear, location: topShade ? 0.3 : 0.35),
+          .init(color: .black.opacity(topShade ? 0.78 : 0.62), location: 1),
+        ], startPoint: .top, endPoint: .bottom)
+      }
+      .clipped()
+      .allowsHitTesting(false)
+      .accessibilityHidden(true)
+  }
+}
+
+private struct CalendarPlaceCard: View {
+  let place: MapPlace
+  let detail: String?
+  let palette: HomeChromePalette
+  @Environment(\.dynamicTypeSize) private var type
+  @State private var image: UIImage?
+
+  var body: some View {
+    let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+    VStack(alignment: .leading, spacing: 2) {
+      Text(place.name).font(.headline.bold()).lineLimit(type.isAccessibilitySize ? nil : 2)
+        .multilineTextAlignment(.leading)
+      if let detail { Text(detail).font(.caption.weight(.semibold)).opacity(0.9).lineLimit(1) }
     }
+    .foregroundStyle(.white).shadow(color: .black.opacity(0.45), radius: 2)
+    .padding(11)
+    .frame(maxWidth: .infinity, minHeight: type.isAccessibilitySize ? 150 : 118, alignment: .bottomLeading)
+    .background {
+      ZStack {
+        LinearGradient(colors: [palette.muted, palette.shadow], startPoint: .topLeading, endPoint: .bottomTrailing)
+        photo
+        LinearGradient(colors: [.clear, .black.opacity(0.72)], startPoint: .center, endPoint: .bottom)
+      }
+      .clipped()
+      .allowsHitTesting(false)
+      .accessibilityHidden(true)
+    }
+    .clipShape(shape)
+    .overlay { shape.strokeBorder(palette.border) }
+    .contentShape(shape)
+    .accessibilityElement(children: .combine)
+  }
+
+  private var photo: some View {
+    Color.clear
+      .overlay {
+        if let image { Image(uiImage: image).resizable().scaledToFill() } else { kindSymbol }
+      }
+      .task(id: place.id) {
+        image = nil
+        if let url = place.photo, let data = await SavedThumbnail.load(url, pixels: 480), let loaded = UIImage(data: data) {
+          if !Task.isCancelled { image = loaded }
+          return
+        }
+        let loaded = await PlacePhotos.shared.photo(for: .lookAround(place, size: 240))
+        if !Task.isCancelled { image = loaded }
+      }
+  }
+
+  private var kindSymbol: some View {
+    Image(systemName: MapPinPalette.primaryKind(for: place)?.mapSymbol ?? "mappin")
+      .font(.system(size: 26, weight: .semibold)).foregroundStyle(.white.opacity(0.7))
+      .padding(.bottom, 30)
+  }
+}
+
+private struct CalendarStopPhoto: View {
+  let point: CLLocationCoordinate2D
+  let number: Int
+  let color: Color
+  let onColor: Color
+  @State private var image: UIImage?
+
+  var body: some View {
+    let source = PlacePhotos.Source.spot(point)
+    Color.clear
+      .overlay {
+        if let image = image ?? PlacePhotos.shared.cached(source) { Image(uiImage: image).resizable().scaledToFill() }
+        else {
+          color.opacity(0.12).overlay {
+            Image(systemName: "mappin").font(.system(size: 16, weight: .semibold)).foregroundStyle(color.opacity(0.6))
+          }
+        }
+      }
+      .overlay(alignment: .topLeading) {
+        Text("\(number)").font(.caption2.bold()).monospacedDigit().foregroundStyle(onColor)
+          .frame(width: 20, height: 20).background(Circle().fill(color))
+          .overlay(Circle().stroke(.white, lineWidth: 1.5))
+          .padding(4)
+      }
+      .task(id: source.id) {
+        image = PlacePhotos.shared.cached(source)
+        let loaded = await PlacePhotos.shared.photo(for: source)
+        if !Task.isCancelled { image = loaded }
+      }
   }
 }
