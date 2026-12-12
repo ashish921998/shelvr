@@ -84,12 +84,6 @@ private func stop(_ lat: Double, _ lng: Double) -> EveningStop {
   #expect(PlanCalendar.agenda(for: try day("2026-12-07"), trips: [lisbon], plans: plans).city == nil)
 }
 
-@Test func aNamedCityHasNoCoverOfItsOwn() {
-  let city = LibraryCity(named: "Austin")
-  #expect(city.city == "Austin")
-  #expect(city.coverCandidates(curated: nil).isEmpty)
-}
-
 @Test func aSavedPlanMatchesAnEveningByItsStopsPlaces() {
   let saved = plan("p", on: "2026-12-05", stops: [(41.39, 2.17), (41.40, 2.18)])
   #expect(saved.matches([stop(41.39, 2.17), stop(41.40, 2.18)]))

@@ -108,6 +108,12 @@ import Testing
   #expect(LibraryCity.coverName("New York City") == "new-york")
 }
 
+@Test func aNamedCityHasNoCoverOfItsOwn() {
+  let city = LibraryCity(named: "Austin")
+  #expect(city.city == "Austin")
+  #expect(city.coverCandidates(curated: nil).isEmpty)
+}
+
 @Test func aSavesSourceLinkIsOnlyAWebAddressWithAHost() throws {
   func source(_ url: String?) throws -> URL? {
     let field = url.map { ",\"url\":\"\($0)\"" } ?? ""

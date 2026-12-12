@@ -79,8 +79,10 @@ struct CalendarView: View {
     day.formatted(style.locale(locale))
   }
 
+  private var agenda: PlanAgenda { PlanCalendar.agenda(for: day, trips: trips, plans: plans) }
+
   private var dayCity: String? {
-    PlanCalendar.agenda(for: day, trips: trips, plans: plans).city ?? city.flatMap { $0.isEmpty ? nil : $0 }
+    agenda.city ?? city.flatMap { $0.isEmpty ? nil : $0 }
   }
 
   private var planLink: AppLink {
@@ -146,7 +148,6 @@ struct CalendarView: View {
   }
 
   private var dayHero: some View {
-    let agenda = PlanCalendar.agenda(for: day, trips: trips, plans: plans)
     let place = dayCity
     let weekday = format(day, .dateTime.weekday(.wide))
     let kicker = day == today ? copy("homePlaces.today") + " · " + weekday : weekday
@@ -214,7 +215,7 @@ struct CalendarView: View {
   }
 
   @ViewBuilder private var dayAgenda: some View {
-    let agenda = PlanCalendar.agenda(for: day, trips: trips, plans: plans)
+    let agenda = self.agenda
     ForEach(agenda.trips, id: \.trip._id) { tripDay in
       CalendarTripStops(tripDay: tripDay, city: libraryCity(tripDay.trip.city), palette: palette)
     }
