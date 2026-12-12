@@ -154,7 +154,7 @@ private struct BookletPager<Page: View>: UIViewControllerRepresentable {
     guard index != coordinator.current, coordinator.controllers.indices.contains(index) else { return }
     let direction: UIPageViewController.NavigationDirection = index > coordinator.current ? .forward : .reverse
     coordinator.current = index
-    controller.setViewControllers([coordinator.controllers[index]], direction: direction, animated: true)
+    controller.setViewControllers([coordinator.controllers[index]], direction: direction, animated: !reduceMotion)
   }
 
   final class Coordinator: NSObject, UIPageViewControllerDataSource, UIPageViewControllerDelegate {

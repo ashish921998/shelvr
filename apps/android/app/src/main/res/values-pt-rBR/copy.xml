@@ -251,6 +251,8 @@
     <string name="share_continueSaved" formatted="false">Continuar com o que foi salvo</string>
     <string name="share_finishFailed" formatted="false">Salvo, mas não concluído</string>
     <string name="share_success" formatted="false">Salvo no Shelvr</string>
+    <string name="share_queued" formatted="false">Adicionado. Abra o Shelvr para concluir o salvamento.</string>
+    <string name="share_queuedSignIn" formatted="false">Adicionado. Abra o Shelvr e entre para concluir o salvamento.</string>
     <string name="account_signingIn" formatted="false">Entrando</string>
     <string name="account_signInTitle" formatted="false">Entre para manter seus itens salvos seguros em todos os seus dispositivos</string>
     <string name="account_signInNotFinished" formatted="false">O login não foi concluído. Tente novamente.</string>

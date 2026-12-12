@@ -65,15 +65,15 @@ struct SkeletonCityGrid: View {
 
 struct SkeletonCityPlaces: View {
   let palette: HomeChromePalette
-  var showsMedia = true
+  var showsPhoto = true
 
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 12) {
-        if showsMedia { block(height: 200, corner: 24) }
+        if showsPhoto { block(height: 200, corner: 24) }
         Text(verbatim: "12 places · 3 visited").font(.caption.weight(.semibold))
           .redacted(reason: .placeholder).accessibilityHidden(true)
-        if showsMedia { block(height: 220, corner: 20) }
+        block(height: 220, corner: 20)
         SkeletonSaveRows(count: 4, style: .card(radius: 20))
       }
       .padding(.horizontal, 20).padding(.vertical, 12)

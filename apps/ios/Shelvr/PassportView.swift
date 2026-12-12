@@ -8,7 +8,7 @@ struct PassportView: View {
   @Environment(\.copy) private var copy
   @State private var stamps: [PassportStamp]?
   @State private var cities: [PassportCityStamp]?
-  @State private var completion: [PassportCompletion] = []
+  @State private var completion: [PassportCompletion]?
   @State private var selected: PassportStamp?
   @State private var showBooklet = false
   @State private var afterStamp: String?
@@ -20,10 +20,10 @@ struct PassportView: View {
   private static let tilts = [-6.0, 4, -3, 7]
 
   var body: some View {
-    let pages = PassportPages(stamps: stamps ?? [], completion: completion, cities: cities ?? [])
+    let pages = PassportPages(stamps: stamps ?? [], completion: completion ?? [], cities: cities ?? [])
     let sections = pages.sections
     Group {
-      if let stamps {
+      if let stamps, cardCity != nil || settled {
         if let cardCity {
           if let section = sections.first(where: { $0.id == PassportSection.cityKey(cardCity) }), !section.places.isEmpty {
             PassportCard(section: section)
@@ -37,7 +37,7 @@ struct PassportView: View {
                 return nil
               }
               if !stamped.isEmpty { stampsCard(stamped, palette: palette) }
-              if let cities, !errors.contains("placeVisits:cityCompletion") {
+              if let cities, completion != nil || !errors.contains("placeVisits:cityCompletion") {
                 PassportBadgeView(cities: cities, completion: completion).paperCard(palette)
               }
               if let already = AppLink("/already-been") {
@@ -89,12 +89,15 @@ struct PassportView: View {
       await watch("placeVisits:listPassportStamps", [PassportStamp].self) { stamps = $0 }
     }
     .task(id: retry) {
-      cities = nil
       await watch("cityStamps:listCityStamps", [PassportCityStamp].self) { cities = $0 }
     }
     .task(id: retry) {
       await watch("placeVisits:cityCompletion", [PassportCompletion].self) { completion = $0 }
     }
+  }
+
+  private var settled: Bool {
+    cities != nil || errors.contains("cityStamps:listCityStamps")
   }
 
   private func watch<Row: Decodable>(_ name: String, _ type: Row.Type, set: (Row) -> Void) async {

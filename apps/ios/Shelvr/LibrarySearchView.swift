@@ -86,6 +86,7 @@ struct LibrarySearchView: View {
     .background(palette.background.ignoresSafeArea())
     .scrollDismissesKeyboard(.interactively)
     .buttonStyle(HomeChromePressStyle())
+    .sensoryFeedback(.selection, trigger: city) { _, new in new != nil }
     .onAppear {
       if !focusedOnce { focused = true; focusedOnce = true }
     }

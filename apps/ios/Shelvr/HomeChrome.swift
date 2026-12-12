@@ -12,9 +12,10 @@ struct HomeBarPressStyle: ButtonStyle {
 
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
-      .scaleEffect(configuration.isPressed && !reduceMotion ? 0.86 : 1)
+      .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
       .opacity(configuration.isPressed ? 0.7 : 1)
-      .animation(.spring(duration: 0.3, bounce: 0.45), value: configuration.isPressed)
+      .animation(configuration.isPressed ? .easeOut(duration: 0.12) : .spring(duration: 0.3, bounce: 0),
+        value: configuration.isPressed)
   }
 }
 
