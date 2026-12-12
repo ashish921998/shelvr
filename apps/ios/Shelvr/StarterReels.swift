@@ -152,6 +152,7 @@ struct StarterReelSheet: View {
   @Environment(\.copy) private var copy
   @Environment(\.dismiss) private var dismiss
   @Environment(\.openURL) private var openURL
+  @Environment(\.palette) private var palette
   @State private var playing = false
   @State private var pending: PastedLink?
   @State private var saving = false
@@ -190,7 +191,7 @@ struct StarterReelSheet: View {
             .padding(.top, 4)
           }
           OnboardingSampleMap(key: "starter-" + reel.id, names: reel.places.map(\.name), places: reel.coordinates, height: 220)
-          if let errorMessage { Text(errorMessage).font(.footnote).foregroundStyle(.red) }
+          if let errorMessage { Text(errorMessage).font(.footnote).foregroundStyle(palette.danger) }
           Button(action: save) {
             Label(copy("starterReels.save"), systemImage: "bookmark.fill").bold().frame(maxWidth: .infinity)
           }

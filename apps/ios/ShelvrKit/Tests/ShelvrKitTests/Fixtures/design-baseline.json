@@ -1,7 +1,7 @@
 {
   "fixedFontSize": {
     "AddSpotsView.swift": 3,
-    "CalendarView.swift": 6,
+    "CalendarView.swift": 5,
     "CityStampView.swift": 2,
     "CityTripView.swift": 1,
     "FirstRunArtwork.swift": 4,
@@ -11,6 +11,7 @@
     "MapPlacesPanel.swift": 2,
     "OfflineView.swift": 2,
     "OnboardingSamples.swift": 1,
+    "OnboardingView.swift": 1,
     "PassportStoryView.swift": 2,
     "Pill.swift": 1,
     "SavedPlacesMap.swift": 2,
@@ -20,6 +21,7 @@
   },
   "fixedRadius": {
     "AddSpotsView.swift": 2,
+    "CalendarView.swift": 3,
     "CityDateView.swift": 1,
     "CityMapCardView.swift": 1,
     "CityPlacesView.swift": 3,
@@ -36,7 +38,7 @@
     "MapPlacesPanel.swift": 1,
     "OnboardingCelebration.swift": 2,
     "OnboardingSamples.swift": 3,
-    "OnboardingView.swift": 11,
+    "OnboardingView.swift": 16,
     "PassportBookletView.swift": 1,
     "PassportView.swift": 6,
     "Pill.swift": 1,
@@ -46,6 +48,7 @@
     "SaveSpotRevealView.swift": 1,
     "SavedPlacesMap.swift": 3,
     "SignInView.swift": 1,
+    "StarterReels.swift": 4,
     "TripCoverHeader.swift": 1,
     "TripDayMap.swift": 2,
     "TripPlannerFlow.swift": 4,
@@ -53,6 +56,7 @@
     "TripsTabView.swift": 1
   },
   "rawColor": {
+    "CalendarView.swift": 1,
     "MapPinPalette.swift": 1,
     "MapPlaceNameBadge.swift": 2,
     "PlaceAnnotationView.swift": 4
@@ -78,11 +82,13 @@
     "TripsTabView.swift": 1
   },
   "systemColor": {
+    "CalendarView.swift": 3,
     "CityDateView.swift": 1,
     "CityMapCardView.swift": 1,
     "MapPlaceSheet.swift": 1,
     "OnboardingSamples.swift": 2,
     "OnboardingView.swift": 2,
-    "SavePhotoPreview.swift": 1
+    "SavePhotoPreview.swift": 1,
+    "StarterReels.swift": 4
   }
 }
