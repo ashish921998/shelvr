@@ -9,6 +9,7 @@ struct PasteLinkView: View {
   @State private var input = ""
   @State private var pending: PastedLink?
   @State private var presented = false
+  @State private var formSession = 0
   @State private var billing: BillingDestination?
   @State private var resumeSave = false
   @State private var saving = false
@@ -25,9 +26,10 @@ struct PasteLinkView: View {
           .focused($focused)
           .onSubmit(save)
           .disabled(saving)
+        let session = formSession
         PasteButton(payloadType: String.self) { @Sendable strings in
           Task { @MainActor in
-            guard let text = strings.first else { return }
+            guard presented, formSession == session, let text = strings.first else { return }
             input = text
             save()
           }
@@ -50,7 +52,7 @@ struct PasteLinkView: View {
     }) { destination in
       BillingSheet(destination: destination, placement: "add", confirmed: { resumeSave = true })
     }
-    .onAppear { presented = true; focused = true }
+    .onAppear { formSession += 1; presented = true; focused = true }
     .onDisappear { presented = false }
   }
 
