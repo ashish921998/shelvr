@@ -2,7 +2,7 @@
 /// <reference types="vite/client" />
 import { describe, expect, it } from "vitest";
 
-import { newConvexTest } from "./test.setup";
+import { insertSave, newConvexTest } from "./test.setup";
 import { api } from "./_generated/api";
 
 type Pin = {
@@ -27,8 +27,8 @@ async function setup() {
     placePins: Pin[],
     options: { tags?: string[]; status?: "ready" | "processing" } = {},
   ) =>
-    base.run((ctx) =>
-      ctx.db.insert("items", {
+    base.run(async (ctx) => {
+      return await insertSave(ctx, {
         userId: owner,
         type: "link",
         status: options.status ?? "ready",
@@ -36,8 +36,8 @@ async function setup() {
         placePins,
         tags: options.tags ?? [],
         searchText: "A reel",
-      }),
-    );
+      });
+    });
   return { t, save, userId, otherId };
 }
 
