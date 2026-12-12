@@ -1,7 +1,8 @@
 // @vitest-environment edge-runtime
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { api, internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
 import { insertSave, newConvexTest } from "./test.setup";
 
 const READING = "x".repeat(100_000);
@@ -270,15 +271,9 @@ describe("a space whose saves fill most of one read", () => {
         placePins: [{ name: `Lisbon spot ${i}`, lat: 38.7, lng: -9.1 }],
       }));
 
-      const log = vi.spyOn(console, "log").mockImplementation(() => {});
       const plan = await t.mutation(internal.spaces.claimPlanInternal, {
         spaceId,
       });
-      const events = log.mock.calls.map(([line]) => String(line));
-      log.mockRestore();
-      expect(
-        events.some((line) => line.includes("space_save_order_skipped")),
-      ).toBe(true);
       expect(plan.sources.length).toBeGreaterThan(0);
       expect(plan.sources[0].title).toBe("Lisbon 59");
     },
@@ -377,5 +372,189 @@ describe("an older city behind newer saves with long readings", () => {
     expect(completion).toContainEqual(
       expect.objectContaining({ city: "Lisbon", stamped: 0, total: 1 }),
     );
+  });
+});
+
+describe("a space ordered by save time", () => {
+  async function fileSaves(
+    base: Awaited<ReturnType<typeof setup>>["base"],
+    userId: Id<"users">,
+    spaceId: Id<"spaces">,
+    count: number,
+    save: (i: number) => Parameters<typeof insertSave>[1],
+  ) {
+    for (let start = 0; start < count; start += 20) {
+      await base.run(async (ctx) => {
+        for (let i = start; i < Math.min(count, start + 20); i += 1) {
+          const itemId = await insertSave(ctx, save(i));
+          await ctx.db.insert("spaceItems", {
+            userId,
+            spaceId,
+            itemId,
+            status: "saved",
+          });
+        }
+      });
+    }
+  }
+
+  it(
+    "lists every save whose full text fits, however long its place list",
+    {
+      timeout: 60_000,
+    },
+    async () => {
+      const { base, t, userId, seed } = await setup();
+      await seed("Lisbon", 1, 38.7, "short");
+      const spaceId = await t.mutation(api.spaces.ensureCitySpace, {
+        city: "Lisbon",
+      });
+      const places = Array.from(
+        { length: 2_200 },
+        (_, i) => `A long place name number ${i} on a long street`,
+      );
+      await fileSaves(base, userId, spaceId, 39, (i) => ({
+        userId,
+        type: "link",
+        status: "ready",
+        title: `Porto ${i}`,
+        cities: ["Porto"],
+        places,
+        content: "x".repeat(200_000),
+        tags: [],
+        searchText: `Porto ${i}`,
+      }));
+
+      const space = await t.query(api.spaces.getSpace, { id: spaceId });
+      expect(space?.items).toHaveLength(40);
+      expect(space?.items[0].title).toBe("Porto 38");
+    },
+  );
+
+  it(
+    "plans a trip in the city most of its saves are in, past long newer saves",
+    {
+      timeout: 60_000,
+    },
+    async () => {
+      const { base, t, userId, seed } = await setup();
+      await seed("Lisbon", 45, 38.7, "short");
+      const spaceId = await t.mutation(api.spaces.ensureCitySpace, {
+        city: "Lisbon",
+      });
+      await fileSaves(base, userId, spaceId, 15, (i) => ({
+        userId,
+        type: "link",
+        status: "ready",
+        title: `Paris ${i}`,
+        cities: ["Paris"],
+        content: "x".repeat(300_000),
+        tags: [],
+        searchText: `Paris ${i}`,
+        placePins: [{ name: `Paris spot ${i}`, lat: 48.8, lng: 2.3 }],
+      }));
+
+      const cities = await t.query(api.tripData.tripCities, { spaceId });
+      expect(cities[0]).toEqual({ city: "Lisbon", count: 45 });
+      const trip = await t.mutation(internal.tripData.claimTripInternal, {
+        spaceId,
+      });
+      expect(trip.city).toBe("Lisbon");
+      expect(trip.sources).toHaveLength(45);
+    },
+  );
+
+  it(
+    "plans from it with many places to check against the person's visits",
+    {
+      timeout: 60_000,
+    },
+    async () => {
+      const { base, t, userId, seed } = await setup();
+      await seed("Lisbon", 1, 38.7, "short");
+      const spaceId = await t.mutation(api.spaces.ensureCitySpace, {
+        city: "Lisbon",
+      });
+      await fileSaves(base, userId, spaceId, 940, (i) => ({
+        userId,
+        type: "link",
+        status: "ready",
+        title: `Porto ${i}`,
+        cities: ["Porto"],
+        tags: [],
+        searchText: `Porto ${i}`,
+      }));
+      await fileSaves(base, userId, spaceId, 60, (i) => ({
+        userId,
+        type: "link",
+        status: "ready",
+        title: `Lisbon ${i}`,
+        cities: ["Lisbon"],
+        places: Array.from(
+          { length: 30 },
+          (_, k) => `Spot ${k} of save ${i}, Lisbon`,
+        ),
+        tags: [],
+        searchText: `Lisbon ${i}`,
+      }));
+
+      const plan = await t.mutation(internal.spaces.claimPlanInternal, {
+        spaceId,
+      });
+      expect(plan.sources).toHaveLength(60);
+      expect(plan.sources[0].title).toBe("Lisbon 59");
+    },
+  );
+
+  it("files each save with its save time, and the backfill adds it to older rows", async () => {
+    const { base, t, userId, seed } = await setup();
+    await seed("Lisbon", 3, 38.7, "short");
+    const spaceId = await t.mutation(api.spaces.ensureCitySpace, {
+      city: "Lisbon",
+    });
+    const pending = await base.run(async (ctx) => {
+      const itemId = await ctx.db.insert("items", {
+        userId,
+        type: "link",
+        status: "processing",
+        url: "https://example.com/pending",
+        tags: [],
+        searchText: "",
+      });
+      await ctx.db.insert("spaceItems", {
+        userId,
+        spaceId,
+        itemId,
+        status: "saved",
+      });
+      const filed = await ctx.db
+        .query("spaceItems")
+        .withIndex("by_space", (q) => q.eq("spaceId", spaceId))
+        .collect();
+      for (const join of filed.slice(0, 1)) {
+        await ctx.db.patch(join._id, { savedAt: undefined });
+      }
+      return itemId;
+    });
+
+    await t.mutation(internal.spaces.backfillMembershipSavedAt, {
+      cursor: null,
+    });
+
+    const rows = await base.run(async (ctx) => {
+      const joins = await ctx.db
+        .query("spaceItems")
+        .withIndex("by_space", (q) => q.eq("spaceId", spaceId))
+        .collect();
+      return await Promise.all(
+        joins.map(async (join) => ({
+          savedAt: join.savedAt,
+          created: (await ctx.db.get(join.itemId))?._creationTime,
+          pending: join.itemId === pending,
+        })),
+      );
+    });
+    expect(rows).toHaveLength(4);
+    for (const row of rows) expect(row.savedAt).toBe(row.created);
   });
 });

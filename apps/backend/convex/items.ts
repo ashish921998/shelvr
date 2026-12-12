@@ -913,11 +913,13 @@ async function saveIntoSpace(
       message: "Space not found",
     });
   }
+  const item = await ctx.db.get(itemId);
   await insertMembership(ctx, {
     userId,
     spaceId,
     itemId,
     status: "saved",
+    savedAt: item?._creationTime ?? Date.now(),
   });
 }
 
@@ -2744,6 +2746,7 @@ export const setSpacesForItem = internalMutation({
           spaceId,
           itemId: args.itemId,
           status,
+          savedAt: item._creationTime,
         });
         if (status === "saved") autoFiled.push(spaceId);
       }
@@ -2775,6 +2778,7 @@ export const suggestItemsForSpace = internalMutation({
           spaceId: args.spaceId,
           itemId,
           status: "suggested",
+          savedAt: item._creationTime,
         });
       }
     }

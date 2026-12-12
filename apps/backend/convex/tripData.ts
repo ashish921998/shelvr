@@ -39,7 +39,7 @@ import {
   type Removal,
 } from "./model/placeRemovals";
 import { approximateDocBytes } from "./model/readBudget";
-import { placeSaveOf } from "./model/savePlaces";
+import { placeSaveOf, type PlaceSave } from "./model/savePlaces";
 import { newestSavesFirst, SPACE_READ_RESERVE } from "./model/spaceOrder";
 import { logEvent } from "./model/log";
 
@@ -62,13 +62,39 @@ async function planJoins(
         .take(PLAN_JOIN_SCAN),
     ),
   );
-  return (
-    await newestSavesFirst(
-      ctx,
-      [...saved, ...legacy],
-      PLAN_SAVE_BYTES + 2 * SPACE_READ_RESERVE,
-    )
-  ).slice(0, MAX_PLAN_ITEMS);
+  return newestSavesFirst([...saved, ...legacy]).slice(0, MAX_PLAN_ITEMS);
+}
+
+async function spaceSaveRows(
+  ctx: QueryCtx,
+  userId: string,
+  joins: readonly Doc<"spaceItems">[],
+  decisions: readonly Removal[],
+): Promise<{ join: Doc<"spaceItems">; save: PlaceSave }[]> {
+  const rows = await Promise.all(
+    joins.map((join) =>
+      ctx.db
+        .query("savePlaces")
+        .withIndex("by_item", (q) => q.eq("itemId", join.itemId))
+        .first(),
+    ),
+  );
+  return rows.flatMap((row, i) =>
+    row === null || row.userId !== userId
+      ? []
+      : [
+          {
+            join: joins[i],
+            save: visibleItemPlaces(
+              {
+                ...placeSaveOf(row),
+                intents: [...(row.intents ?? []), ...(joins[i].intents ?? [])],
+              },
+              decisions,
+            ),
+          },
+        ],
+  );
 }
 
 export async function loadReadySaves(
@@ -76,11 +102,12 @@ export async function loadReadySaves(
   spaceId: Id<"spaces">,
   userId: string,
   removals?: readonly Removal[],
+  chosen?: readonly Doc<"spaceItems">[],
 ): Promise<{ item: Doc<"items">; join: Doc<"spaceItems"> }[]> {
   const decisions = removals ?? (await userRemovals(ctx, userId));
   const saves: { item: Doc<"items">; join: Doc<"spaceItems"> }[] = [];
   let bytes = 0;
-  for (const join of await planJoins(ctx, spaceId)) {
+  for (const join of chosen ?? (await planJoins(ctx, spaceId))) {
     const { bytesRead } = await ctx.meta.getTransactionMetrics();
     if (
       bytes >= PLAN_SAVE_BYTES ||
@@ -219,6 +246,35 @@ export function toPlanSource(item: Doc<"items">, city?: string): PlanSource {
   };
 }
 
+async function defaultTripSaves(
+  ctx: QueryCtx,
+  spaceId: Id<"spaces">,
+  userId: string,
+): Promise<{ city: string | undefined; initial: PlanSave[] }> {
+  const decisions = await userRemovals(ctx, userId);
+  const rows = await spaceSaveRows(
+    ctx,
+    userId,
+    await planJoins(ctx, spaceId),
+    decisions,
+  );
+  const city = countCities(rows.map(({ save }) => save))[0]?.city;
+  const chosen =
+    city === undefined
+      ? undefined
+      : rows
+          .filter(({ save }) =>
+            (save.cities ?? []).some(
+              (value) => cityKey(value) === cityKey(city),
+            ),
+          )
+          .map(({ join }) => join);
+  return {
+    city,
+    initial: await loadReadySaves(ctx, spaceId, userId, decisions, chosen),
+  };
+}
+
 export const claimTripInternal = internalMutation({
   args: { spaceId: v.id("spaces"), city: v.optional(v.string()) },
   returns: v.object({
@@ -242,11 +298,13 @@ export const claimTripInternal = internalMutation({
         ? tidyCity(args.city).slice(0, MAX_CITY_CHARS)
         : undefined;
     const wanted = asked !== undefined ? cityKey(asked) : "";
-    const initial = await planSaves(ctx, args.spaceId, userId, asked);
-    const city =
+    const { city, initial } =
       wanted !== ""
-        ? asked
-        : countCities(initial.map(({ item }) => item))[0]?.city;
+        ? {
+            city: asked,
+            initial: await planSaves(ctx, args.spaceId, userId, asked),
+          }
+        : await defaultTripSaves(ctx, args.spaceId, userId);
     const saves = city
       ? initial.filter(({ item }) =>
           (item.cities ?? []).some((value) => cityKey(value) === cityKey(city)),
@@ -485,32 +543,12 @@ export const tripCities = authedQuery({
     const space = await ctx.db.get(args.spaceId);
     if (space === null || space.userId !== userId) return [];
     const decisions = await userRemovals(ctx, userId);
-    const joins = await planJoins(ctx, args.spaceId);
-    const rows = await Promise.all(
-      joins.map((join) =>
-        ctx.db
-          .query("savePlaces")
-          .withIndex("by_item", (q) => q.eq("itemId", join.itemId))
-          .first(),
-      ),
+    const rows = await spaceSaveRows(
+      ctx,
+      userId,
+      await planJoins(ctx, args.spaceId),
+      decisions,
     );
-    return countCities(
-      rows.flatMap((row, i) =>
-        row === null || row.userId !== userId
-          ? []
-          : [
-              visibleItemPlaces(
-                {
-                  ...placeSaveOf(row),
-                  intents: [
-                    ...(row.intents ?? []),
-                    ...(joins[i].intents ?? []),
-                  ],
-                },
-                decisions,
-              ),
-            ],
-      ),
-    );
+    return countCities(rows.map(({ save }) => save));
   },
 });
