@@ -201,6 +201,29 @@ describe("the slim city page", () => {
     ]);
   });
 
+  it("keeps a generated title, site and author short in the slim rows", async () => {
+    const { base, t, userId } = await setup();
+    await base.run(async (ctx) => {
+      await insertSave(ctx, {
+        userId,
+        type: "link",
+        status: "ready",
+        title: "T".repeat(10_000),
+        url: "https://blog.example.com/a",
+        siteName: "S".repeat(10_000),
+        author: "A".repeat(10_000),
+        cities: ["Lisbon"],
+        tags: [],
+        searchText: "Article",
+      });
+    });
+
+    const [save] = await t.query(api.items.listCitySaves, { city: "Lisbon" });
+    expect(save.title).toBe("T".repeat(200));
+    expect(save.siteName).toBe("S".repeat(200));
+    expect(save.author).toBe("A".repeat(200));
+  });
+
   it("shows a note's new title once it is renamed", async () => {
     const { base, t, userId } = await setup();
     const id = await base.run(

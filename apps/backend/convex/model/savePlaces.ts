@@ -2,6 +2,7 @@ import type { WithoutSystemFields } from "convex/server";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { liveOwner } from "./auth";
+import { MAX_ITEM_TITLE_CHARS } from "./itemFields";
 
 type SavePlace = WithoutSystemFields<Doc<"savePlaces">>;
 
@@ -35,6 +36,10 @@ export function placeSaveOf(row: Doc<"savePlaces">): PlaceSave {
   return { ...fields, _id: itemId, _creationTime: savedAt };
 }
 
+function clipped(text: string): string {
+  return text.slice(0, MAX_ITEM_TITLE_CHARS);
+}
+
 function savePlaceOf(item: Doc<"items">): SavePlace {
   return {
     userId: item.userId,
@@ -50,10 +55,12 @@ function savePlaceOf(item: Doc<"items">): SavePlace {
       ? {}
       : { heroImageUrl: item.heroImageUrl }),
     type: item.type,
-    ...(item.title === undefined ? {} : { title: item.title }),
+    ...(item.title === undefined ? {} : { title: clipped(item.title) }),
     ...(item.url === undefined ? {} : { url: item.url }),
-    ...(item.siteName === undefined ? {} : { siteName: item.siteName }),
-    ...(item.author === undefined ? {} : { author: item.author }),
+    ...(item.siteName === undefined
+      ? {}
+      : { siteName: clipped(item.siteName) }),
+    ...(item.author === undefined ? {} : { author: clipped(item.author) }),
   };
 }
 
