@@ -147,7 +147,13 @@ export function foundPlace(input: TripPlace & { city: string }): NewListPlace {
   return { ...place, city };
 }
 
-export function savePlaces(item: Doc<"items">, city?: string): NewListPlace[] {
+export function savePlaces(
+  item: Pick<
+    Doc<"items">,
+    "_id" | "cities" | "tags" | "placePins" | "intents" | "places"
+  >,
+  city?: string,
+): NewListPlace[] {
   const only = item.cities?.length === 1 ? item.cities[0] : undefined;
   const tags = namesOneVenue(item) ? item.tags.slice(0, TAGS_PER_PLACE) : [];
   const pins = (

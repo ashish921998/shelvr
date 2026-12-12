@@ -12,8 +12,8 @@ import { aiAllowed } from "./aiConsent";
 import {
   CITY_ITEMS_MAX,
   citySaves,
-  rawReadySavesNewestFirst,
-  readySavesNewestFirst,
+  rawReadyPlaceSavesNewestFirst,
+  readyPlaceSavesNewestFirst,
 } from "./items";
 import {
   appleMapsAccessToken,
@@ -33,6 +33,7 @@ import { type PassportPlace, soleCity } from "./model/passport";
 import { placeKinds } from "./model/placeKinds";
 import { userRemovals, visibleCitySave } from "./model/placeRemovals";
 import { approximateDocBytes } from "./model/readBudget";
+import { type PlaceSave } from "./model/savePlaces";
 import { MAX_PLACE_NAME_CHARS, placeKey } from "./model/plan";
 import {
   barePlaceKey,
@@ -622,6 +623,7 @@ export const listVisits = authedQuery({
 
 const MAX_PASSPORT_STAMPS = 500;
 const PASSPORT_SAVE_BYTES = 4 * 1024 * 1024;
+const UNSTAMPED_TITLE_BYTES = 4 * 1024 * 1024;
 const MAX_UNSTAMPED_PLACES = 200;
 const COUNTRY_SPACING_MS = 1_000;
 const COUNTRY_RETRY_MS = 60_000;
@@ -633,7 +635,7 @@ type StampPlace = NonNullable<Doc<"placeVisits">["stampPlaces"]>[number];
 type Point = { lat: number; lng: number };
 
 function pinCity(
-  item: Doc<"items">,
+  item: { cities?: string[] },
   pin: { city?: string },
 ): string | undefined {
   return pin.city || soleCity(item.cities);
@@ -885,7 +887,7 @@ function reelSource(item: Doc<"items"> | null) {
 
 async function coverOf(
   ctx: QueryCtx,
-  item: Doc<"items"> | null,
+  item: Pick<Doc<"items">, "storageId" | "heroImageUrl"> | null,
 ): Promise<string | null> {
   if (item === null) return null;
   if (item.storageId !== undefined) {
@@ -930,14 +932,12 @@ async function stampSaves(
   ctx: QueryCtx,
   userId: string,
   ids: readonly Id<"items">[],
-  readSaves: readonly Doc<"items">[],
 ): Promise<StampSaves> {
-  const known = new Map(readSaves.map((save) => [save._id, save]));
   const saves: StampSaves = new Map();
   let bytes = 0;
   for (const id of ids) {
     if (bytes >= PASSPORT_SAVE_BYTES) break;
-    const owned = known.get(id) ?? (await ownedSave(ctx, userId, id));
+    const owned = await ownedSave(ctx, userId, id);
     bytes += approximateDocBytes(owned);
     saves.set(id, owned);
   }
@@ -948,7 +948,6 @@ async function stampRows(
   ctx: QueryCtx,
   userId: string,
   options: {
-    readSaves?: readonly Doc<"items">[];
     rows?: readonly Doc<"placeVisits">[];
     lazySaves?: boolean;
   } = {},
@@ -960,7 +959,6 @@ async function stampRows(
     ctx,
     userId,
     stampSaveIds(rows, options.lazySaves === true),
-    options.readSaves ?? [],
   );
   const stamps: StampRow[] = [];
   for (const row of rows) {
@@ -1005,12 +1003,8 @@ async function stampRows(
 export async function passportPlaces(
   ctx: QueryCtx,
   userId: string,
-  readSaves: readonly Doc<"items">[] = [],
 ): Promise<PassportPlace[]> {
-  const { stamps } = await stampRows(ctx, userId, {
-    readSaves,
-    lazySaves: true,
-  });
+  const { stamps } = await stampRows(ctx, userId, { lazySaves: true });
   return stamps.map(({ name, city: raw, lat, lng, countryCode }) => {
     const cities = normalizeCities(raw ? [raw] : []);
     const city = cities.at(0);
@@ -1181,7 +1175,7 @@ export const listBadgeStamps = authedQuery({
 });
 
 async function unstampedPins(ctx: QueryCtx, userId: Id<"users">) {
-  const saves = await readySavesNewestFirst(ctx, userId);
+  const saves = await readyPlaceSavesNewestFirst(ctx, userId);
   const pins = saves.flatMap((item) =>
     (item.placePins ?? []).flatMap((pin) => {
       const city = pinCity(item, pin);
@@ -1205,11 +1199,30 @@ type UnstampedPin = Point & {
   name: string;
   appleId?: string;
   city: string;
-  item: Doc<"items">;
+  item: PlaceSave;
 };
+
+async function saveTitles(
+  ctx: QueryCtx,
+  ids: readonly Id<"items">[],
+): Promise<Map<Id<"items">, string>> {
+  const titles = new Map<Id<"items">, string>();
+  let bytes = 0;
+  for (const id of new Set(ids)) {
+    if (bytes >= UNSTAMPED_TITLE_BYTES) break;
+    const save = await ctx.db.get(id);
+    bytes += approximateDocBytes(save);
+    if (save?.title) titles.set(id, save.title);
+  }
+  return titles;
+}
 
 async function unstampedRows(ctx: QueryCtx, places: readonly UnstampedPin[]) {
   const covers = new Map<Id<"items">, Promise<string | null>>();
+  const titles = await saveTitles(
+    ctx,
+    places.map(({ item }) => item._id),
+  );
   return await Promise.all(
     places.map(async ({ name, city, item, lat, lng, appleId }) => {
       let cover = covers.get(item._id);
@@ -1217,12 +1230,13 @@ async function unstampedRows(ctx: QueryCtx, places: readonly UnstampedPin[]) {
         cover = coverOf(ctx, item);
         covers.set(item._id, cover);
       }
+      const title = titles.get(item._id);
       return {
         itemId: item._id,
         name,
         city,
         spot: { lat, lng, ...(appleId === undefined ? {} : { appleId }) },
-        ...(item.title ? { title: item.title } : {}),
+        ...(title ? { title } : {}),
         cover: await cover,
       };
     }),
@@ -1257,7 +1271,7 @@ async function unstampedPinsInCity(
   city: string,
 ): Promise<UnstampedPin[]> {
   if (cityKey(city) === "") return [];
-  const saves = await rawReadySavesNewestFirst(ctx, userId);
+  const saves = await rawReadyPlaceSavesNewestFirst(ctx, userId);
   const removals = await userRemovals(ctx, userId);
   const visible = saves.map((item) => visibleCitySave(item, removals));
   const pins = uniquePlacePins(
@@ -1291,11 +1305,10 @@ export const cityCompletion = authedQuery({
   returns: v.array(cityCompletionValidator),
   handler: async (ctx) => {
     const { userId } = ctx;
-    const saves = await rawReadySavesNewestFirst(ctx, userId);
+    const saves = await rawReadyPlaceSavesNewestFirst(ctx, userId);
     const removals = await userRemovals(ctx, userId);
     const rows = await visitRows(ctx, userId);
     const { stamps, saves: visitSaves } = await stampRows(ctx, userId, {
-      readSaves: saves,
       rows,
     });
     const owned = [...visitSaves.values()].filter(

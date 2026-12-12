@@ -101,7 +101,12 @@ import {
   runFields,
 } from "./model/settlement";
 import { safeDeleteStorage } from "./model/storage";
-import { syncSavePlace, syncSavePlaceOf } from "./model/savePlaces";
+import {
+  placeSaveOf,
+  syncSavePlace,
+  syncSavePlaceOf,
+  type PlaceSave,
+} from "./model/savePlaces";
 
 export { intentKindValidator, intentValidator, PROCESSING_STALE_MS };
 
@@ -110,6 +115,7 @@ const LIST_CAP = 1000;
 // per-user city count table updated in finalizeItem and deleteItem.
 export const CITY_SCAN_ROWS = 1000;
 const CITY_SCAN_BYTES = 4 * 1024 * 1024;
+const CITY_PAGE_BYTES = 7 * 1024 * 1024;
 export const CITY_ITEMS_MAX = 200;
 
 export const LIST_PAGE_MAX = 100;
@@ -309,38 +315,36 @@ export async function toItemCards(ctx: QueryCtx, items: Doc<"items">[]) {
   );
 }
 
-export async function rawReadySavesNewestFirst(
+export async function rawReadyPlaceSavesNewestFirst(
   ctx: QueryCtx,
   userId: string,
-): Promise<Doc<"items">[]> {
+): Promise<PlaceSave[]> {
   const { rows, bytes } = await takeWithinBytes(
     ctx.db
-      .query("items")
-      .withIndex("by_user_and_status", (q) =>
-        q.eq("userId", userId).eq("status", "ready"),
-      )
+      .query("savePlaces")
+      .withIndex("by_user_and_savedAt", (q) => q.eq("userId", userId))
       .order("desc"),
     { maxRows: CITY_SCAN_ROWS, maxBytes: CITY_SCAN_BYTES },
   );
-  // Home, Map and city pages show only these saves, so a cut here hides older cities.
   if (rows.length >= CITY_SCAN_ROWS || bytes >= CITY_SCAN_BYTES) {
     logEvent("info", "ready_scan_limit_reached", {
       rows: rows.length,
       limit: rows.length >= CITY_SCAN_ROWS ? "rows" : "bytes",
     });
   }
-  return rows;
+  return rows.map(placeSaveOf);
 }
 
-export async function readySavesNewestFirst(
+export async function readyPlaceSavesNewestFirst(
   ctx: QueryCtx,
   userId: string,
   removals?: readonly Removal[],
-): Promise<Doc<"items">[]> {
-  const decisions = removals ?? (await userRemovals(ctx, userId));
-  return (await rawReadySavesNewestFirst(ctx, userId)).map((item) =>
-    visibleCitySave(item, decisions),
-  );
+): Promise<PlaceSave[]> {
+  const [saves, decisions] = await Promise.all([
+    rawReadyPlaceSavesNewestFirst(ctx, userId),
+    removals ?? userRemovals(ctx, userId),
+  ]);
+  return saves.map((save) => visibleCitySave(save, decisions));
 }
 
 /** The user's ready saves in one city, newest first, capped at `limit`. */
@@ -350,20 +354,53 @@ export async function readyCitySaves(
   city: string,
   limit = CITY_ITEMS_MAX,
   removals?: readonly Removal[],
+  maxBytes = CITY_SCAN_BYTES,
 ): Promise<Doc<"items">[]> {
   if (cityKey(city) === "") return [];
-  return citySaves(
-    await readySavesNewestFirst(ctx, userId, removals),
-    city,
-    limit,
+  const decisions = removals ?? (await userRemovals(ctx, userId));
+  const saves = await readyPlaceSavesNewestFirst(ctx, userId, decisions);
+  return await fullReadySaves(
+    ctx,
+    citySaves(saves, city, limit),
+    decisions,
+    maxBytes,
   );
 }
 
-export function citySaves(
-  saves: readonly Doc<"items">[],
+export async function rawFullReadySaves(
+  ctx: QueryCtx,
+  saves: readonly PlaceSave[],
+  maxBytes = CITY_SCAN_BYTES,
+): Promise<Doc<"items">[]> {
+  const { rows, bytes } = await takeWithinBytes(fullSaves(ctx, saves), {
+    maxRows: saves.length,
+    maxBytes,
+  });
+  if (bytes >= maxBytes) {
+    logEvent("info", "ready_scan_limit_reached", {
+      rows: rows.length,
+      limit: "bytes",
+    });
+  }
+  return rows.filter((item) => item.status === "ready");
+}
+
+export async function fullReadySaves(
+  ctx: QueryCtx,
+  saves: readonly PlaceSave[],
+  decisions: readonly Removal[],
+  maxBytes = CITY_SCAN_BYTES,
+): Promise<Doc<"items">[]> {
+  return (await rawFullReadySaves(ctx, saves, maxBytes)).map((item) =>
+    visibleCitySave(item, decisions),
+  );
+}
+
+export function citySaves<T extends { cities?: string[] }>(
+  saves: readonly T[],
   city: string,
   limit = CITY_ITEMS_MAX,
-): Doc<"items">[] {
+): T[] {
   const wanted = cityKey(city);
   if (wanted === "") return [];
   return saves
@@ -371,7 +408,7 @@ export function citySaves(
     .slice(0, limit);
 }
 
-function coverCandidates(items: Doc<"items">[], key: string): Doc<"items">[] {
+function coverCandidates(items: PlaceSave[], key: string): PlaceSave[] {
   return (
     items
       .filter(
@@ -396,11 +433,11 @@ function coverCandidates(items: Doc<"items">[], key: string): Doc<"items">[] {
  */
 async function cityCovers(
   ctx: QueryCtx,
-  items: Doc<"items">[],
+  items: PlaceSave[],
   cities: string[],
 ): Promise<Map<string, string>> {
   const urls = new Map<Id<"items">, string | null>();
-  const photo = async (item: Doc<"items">) => {
+  const photo = async (item: PlaceSave) => {
     if (!urls.has(item._id)) {
       const url = item.storageId
         ? await ctx.storage.getUrl(item.storageId)
@@ -409,7 +446,7 @@ async function cityCovers(
     }
     return urls.get(item._id) ?? null;
   };
-  const order = new Map<string, Doc<"items">[]>();
+  const order = new Map<string, PlaceSave[]>();
   for (const city of cities) {
     const key = cityKey(city);
     if (key !== "" && !order.has(key)) {
@@ -440,6 +477,16 @@ async function cityCovers(
   return covers;
 }
 
+async function* fullSaves(
+  ctx: QueryCtx,
+  saves: readonly PlaceSave[],
+): AsyncIterable<Doc<"items">> {
+  for (const save of saves) {
+    const item = await ctx.db.get(save._id);
+    if (item !== null) yield item;
+  }
+}
+
 export const listCities = authedQuery({
   args: {},
   returns: v.array(
@@ -453,7 +500,7 @@ export const listCities = authedQuery({
     }),
   ),
   handler: async (ctx) => {
-    const items = await readySavesNewestFirst(ctx, ctx.userId);
+    const items = await readyPlaceSavesNewestFirst(ctx, ctx.userId);
     const visits = await userVisits(ctx, ctx.userId, items);
     const cities = countCities(items)
       .map(({ city, count }) => {
@@ -501,7 +548,14 @@ export const listCityItems = authedQuery({
   args: { city: v.string() },
   returns: v.array(enrichedItemValidator),
   handler: async (ctx, args) => {
-    const items = await readyCitySaves(ctx, ctx.userId, args.city);
+    const items = await readyCitySaves(
+      ctx,
+      ctx.userId,
+      args.city,
+      CITY_ITEMS_MAX,
+      undefined,
+      CITY_PAGE_BYTES,
+    );
     return await Promise.all(
       items.map((item) =>
         enrichItem(
@@ -859,11 +913,13 @@ async function saveIntoSpace(
       message: "Space not found",
     });
   }
+  const item = await ctx.db.get(itemId);
   await insertMembership(ctx, {
     userId,
     spaceId,
     itemId,
     status: "saved",
+    savedAt: item?._creationTime ?? Date.now(),
   });
 }
 
@@ -2690,6 +2746,7 @@ export const setSpacesForItem = internalMutation({
           spaceId,
           itemId: args.itemId,
           status,
+          savedAt: item._creationTime,
         });
         if (status === "saved") autoFiled.push(spaceId);
       }
@@ -2721,6 +2778,7 @@ export const suggestItemsForSpace = internalMutation({
           spaceId: args.spaceId,
           itemId,
           status: "suggested",
+          savedAt: item._creationTime,
         });
       }
     }
