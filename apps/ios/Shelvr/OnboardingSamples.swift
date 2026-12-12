@@ -220,21 +220,22 @@ struct OnboardingReelCard: View {
           .padding(.horizontal, 8).padding(.vertical, 3).background(.black.opacity(0.45), in: Capsule())
         if playing { Text(creator).font(.subheadline.bold()) }
       }.foregroundStyle(.white).padding(12).accessibilityHidden(true)
-      VStack(spacing: 22) {
-        Image(systemName: "heart.fill").opacity(0.4).accessibilityHidden(true)
-        Image(systemName: "bubble.right.fill").opacity(0.4).accessibilityHidden(true)
+      VStack(alignment: .trailing, spacing: 22) {
+        Image(systemName: "heart.fill").frame(width: 48).opacity(0.4).accessibilityHidden(true)
+        Image(systemName: "bubble.right.fill").frame(width: 48).opacity(0.4).accessibilityHidden(true)
         Button(action: onShare) {
-          Image(systemName: "square.and.arrow.up.fill").frame(width: 48, height: 48)
-            .background(.black.opacity(0.35), in: Circle())
-            .overlay { Circle().strokeBorder(Color("AccentColor"), lineWidth: 3) }
+          HStack(spacing: 16) {
+            Text(copy("aha.coachTapThis")).font(.subheadline.bold()).foregroundStyle(Color.black)
+              .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+              .padding(.horizontal, 12).padding(.vertical, 7).background(Color("AccentColor"), in: Capsule())
+              .offset(x: nudge ? 0 : 6)
+            Image(systemName: "square.and.arrow.up.fill").frame(width: 48, height: 48)
+              .background(.black.opacity(0.35), in: Circle())
+              .overlay { Circle().strokeBorder(Color("AccentColor"), lineWidth: 3) }
+          }
+          .contentShape(Rectangle())
         }
         .buttonStyle(.plain).accessibilityLabel(copy("common.share"))
-        .overlay(alignment: .leading) {
-          Text(copy("aha.coachTapThis")).font(.subheadline.bold()).foregroundStyle(Color.black).fixedSize()
-            .padding(.horizontal, 12).padding(.vertical, 7).background(Color("AccentColor"), in: Capsule())
-            .alignmentGuide(.leading) { $0[.trailing] + 10 }
-            .offset(x: nudge ? -6 : 0).accessibilityHidden(true)
-        }
       }
       .font(.title2).foregroundStyle(.white)
       .frame(maxWidth: .infinity, alignment: .trailing).padding(.trailing, 12).padding(.top, 56)
