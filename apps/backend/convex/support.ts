@@ -20,6 +20,7 @@ import {
   SUPPORT_BOT_HISTORY,
   SUPPORT_HISTORY_LIMIT,
   SUPPORT_REPLY_MAX_LENGTH,
+  TEAM_MODE_WINDOW_MS,
   allowedSenders,
   effectiveMode,
   emailAddress,
@@ -172,6 +173,7 @@ export const thread = authedQuery({
   args: {},
   returns: v.object({
     mode: supportModeValidator,
+    teamUntil: v.optional(v.number()),
     messages: v.array(messageValidator),
     unread: v.number(),
   }),
@@ -185,6 +187,10 @@ export const thread = authedQuery({
     const readAt = row?.userReadAt ?? 0;
     return {
       mode: row?.mode ?? "bot",
+      teamUntil:
+        row?.mode === "team"
+          ? row.lastActivityAt + TEAM_MODE_WINDOW_MS
+          : undefined,
       messages: messages.map((message) => ({
         id: message._id,
         author: message.author,
@@ -373,7 +379,8 @@ export const recordBotReply = internalMutation({
       });
       await ctx.db.patch(row._id, { lastActivityAt: now });
     }
-    if (handoff !== undefined) await handOff(ctx, row, handoff, {});
+    const reason = handoff ?? (body ? undefined : "bot_error");
+    if (reason !== undefined) await handOff(ctx, row, reason, {});
     return null;
   },
 });

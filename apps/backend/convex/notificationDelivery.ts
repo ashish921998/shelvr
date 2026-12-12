@@ -1341,6 +1341,7 @@ export const claimSupportReply = internalMutation({
       ctx,
       message.userId,
       message.deliveryRecipients,
+      (device) => device.platform === "ios",
     );
     if (recipients.length === 0) {
       await fail("no_devices");

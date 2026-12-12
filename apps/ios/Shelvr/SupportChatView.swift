@@ -10,8 +10,13 @@ nonisolated struct SupportThread: Decodable, Equatable {
     let sentAt: Double
   }
   let mode: String
+  let teamUntil: Double?
   let messages: [Message]
   let unread: Int
+
+  func isTeam(at now: Date) -> Bool {
+    mode == "team" && (teamUntil ?? .infinity) > now.timeIntervalSince1970 * 1000
+  }
 }
 
 struct SupportChatView: View {
@@ -32,9 +37,11 @@ struct SupportChatView: View {
   private static let replyWait: Duration = .seconds(60)
 
   private var awaitingBot: Bool {
-    guard let thread, thread.mode == "bot", let last = thread.messages.last, last.author == "user" else { return false }
+    guard let thread, !thread.isTeam(at: .now), let last = thread.messages.last, last.author == "user" else { return false }
     return waitedOutReply != last.id
   }
+
+  private var teamMode: Bool { thread?.isTeam(at: .now) ?? false }
 
   private var trimmedDraft: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -56,7 +63,7 @@ struct SupportChatView: View {
             ProgressView().frame(maxWidth: .infinity)
           }
           if awaitingBot { SupportTyping().id("typing") }
-          if thread?.mode == "team" {
+          if teamMode {
             Text(copy("support.teamBanner"))
               .font(.footnote)
               .foregroundStyle(palette.muted)
@@ -69,19 +76,26 @@ struct SupportChatView: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
       }
-      .scrollDismissesKeyboard(.interactively)
+      .scrollDismissesKeyboard(.immediately)
+      .simultaneousGesture(TapGesture().onEnded { composing = false })
       .defaultScrollAnchor(.bottom)
       .onChange(of: thread?.messages.last?.id) { _, id in
         guard let id else { return }
         withAnimation(.snappy) { proxy.scrollTo(id, anchor: .bottom) }
+      }
+      .onChange(of: teamMode) { _, team in
+        guard team else { return }
+        withAnimation(.snappy) { proxy.scrollTo("team", anchor: .bottom) }
       }
     }
     .safeAreaInset(edge: .bottom) { composer }
     .background(palette.background.ignoresSafeArea())
     .navigationTitle(copy("support.title"))
     .toolbarTitleDisplayMode(.inline)
+    .toolbarBackground(palette.background, for: .navigationBar)
+    .toolbarBackground(.visible, for: .navigationBar)
     .toolbar {
-      if thread?.mode != "team" {
+      if !teamMode {
         ToolbarItem(placement: .topBarTrailing) {
           Button(copy("support.talkToPerson"), action: requestHuman)
             .disabled(sending || thread == nil)
@@ -115,13 +129,13 @@ struct SupportChatView: View {
     }
     .padding(14)
     .frame(maxWidth: .infinity, alignment: .leading)
-    .background(palette.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+    .background(palette.surface, in: RoundedRectangle(cornerRadius: ShelvrStyle.Radius.card, style: .continuous))
   }
 
   private var composer: some View {
     VStack(spacing: 6) {
       if sendFailed {
-        Text(copy("support.sendFailed")).font(.footnote).foregroundStyle(.red)
+        Text(copy("support.sendFailed")).font(.footnote).foregroundStyle(palette.danger)
       }
       HStack(alignment: .bottom, spacing: 8) {
         TextField(copy("support.placeholder"), text: $draft, axis: .vertical)
@@ -129,7 +143,7 @@ struct SupportChatView: View {
           .focused($composing)
           .padding(.horizontal, 14)
           .padding(.vertical, 10)
-          .background(palette.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+          .background(palette.surface, in: RoundedRectangle(cornerRadius: ShelvrStyle.Radius.card, style: .continuous))
           .accessibilityLabel(copy("support.messageLabel"))
         Button(action: send) {
           Image(systemName: "arrow.up")
@@ -181,6 +195,7 @@ struct SupportChatView: View {
   private func requestHuman() {
     guard !sending else { return }
     sending = true; sendFailed = false
+    composing = false
     let variant = backend.environment.variant.rawValue
     Task {
       defer { sending = false }
@@ -223,7 +238,7 @@ private struct SupportBubble: View {
         .foregroundStyle(mine ? palette.onInk : palette.foreground)
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
-        .background(mine ? palette.ink : palette.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .background(mine ? palette.ink : palette.surface, in: RoundedRectangle(cornerRadius: ShelvrStyle.Radius.action, style: .continuous))
     }
     .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
     .padding(mine ? .leading : .trailing, 48)
@@ -248,7 +263,7 @@ private struct SupportTyping: View {
     }
     .padding(.horizontal, 14)
     .padding(.vertical, 12)
-    .background(palette.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+    .background(palette.surface, in: RoundedRectangle(cornerRadius: ShelvrStyle.Radius.action, style: .continuous))
     .accessibilityElement()
     .accessibilityLabel(copy("support.typing"))
   }

@@ -180,6 +180,21 @@ describe("support chat with the bot", () => {
     expect(sent[0].text).toContain("The bot failed to answer");
   });
 
+  it("hands off when the model returns no answer", async () => {
+    const t = newConvexTest();
+    const { sent } = resendStub();
+    botAnswers("   ");
+    const { t: user } = await signedInUser(t);
+
+    await user.mutation(api.support.send, { message: "Hello?" });
+    await drain(t);
+
+    const thread = await user.query(api.support.thread, {});
+    expect(thread.mode).toBe("team");
+    expect(thread.messages.map(({ author }) => author)).toEqual(["user"]);
+    expect(sent[0].text).toContain("The bot failed to answer");
+  });
+
   it("never sends a declined account's message to the model", async () => {
     const t = newConvexTest();
     const { sent } = resendStub();
@@ -247,6 +262,25 @@ describe("talking to the team", () => {
 
     expect(result.mode).toBe("bot");
     expect(generateObject).toHaveBeenCalledOnce();
+  });
+
+  it("tells the app when the team's turn ends", async () => {
+    const t = newConvexTest();
+    resendStub();
+    const { t: user } = await signedInUser(t);
+    expect((await user.query(api.support.thread, {})).teamUntil).toBe(
+      undefined,
+    );
+
+    await user.mutation(api.support.requestHuman, {});
+    const asked = Date.now();
+    await drain(t);
+
+    const thread = await user.query(api.support.thread, {});
+    expect(thread.mode).toBe("team");
+    expect(thread.teamUntil).toBeGreaterThanOrEqual(
+      asked + TEAM_MODE_WINDOW_MS,
+    );
   });
 
   it("puts the team's email reply in the chat once, without the quoted history", async () => {
@@ -330,6 +364,44 @@ describe("talking to the team", () => {
       ctx.db
         .query("supportMessages")
         .withIndex("by_inbound_email", (q) => q.eq("inboundEmailId", "e3"))
+        .unique(),
+    );
+    expect(reply).toMatchObject({
+      deliveryStatus: "failed",
+      deliveryError: "no_devices",
+    });
+  });
+});
+
+describe("support reply pushes", () => {
+  it("skips Android devices, which have no support screen", async () => {
+    const t = newConvexTest();
+    resendStub({ text: "Hello from the team" });
+    const { t: user, userId } = await signedInUser(t);
+    await t.run((ctx) =>
+      ctx.db.insert("notificationDevices", {
+        userId,
+        token: "ExponentPushToken[android]",
+        platform: "android",
+        enabled: true,
+        lastSeenAt: Date.now(),
+      }),
+    );
+    await user.mutation(api.support.requestHuman, {});
+    await drain(t);
+    const token = await threadToken(t, userId);
+
+    await postInbound(t, {
+      emailId: "e4",
+      from: INBOX,
+      to: `${token}@${DOMAIN}`,
+    });
+    await drain(t);
+
+    const reply = await t.run((ctx) =>
+      ctx.db
+        .query("supportMessages")
+        .withIndex("by_inbound_email", (q) => q.eq("inboundEmailId", "e4"))
         .unique(),
     );
     expect(reply).toMatchObject({

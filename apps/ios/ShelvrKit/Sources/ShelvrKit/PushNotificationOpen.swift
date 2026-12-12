@@ -19,7 +19,7 @@ public struct PushNotificationOpen: Sendable {
     guard let url = payload["url"] as? String, let link = AppLink(url) else { return nil }
 
     let kinds: Set<String> = ["weekly_shelf", "trip_eve", "plan_vote", "read_reminder",
-      "cook_reminder", "visit_reminder", "trial_reminder", "trial_nudge"]
+      "cook_reminder", "visit_reminder", "trial_reminder", "trial_nudge", "support_reply"]
     let kind = payload["kind"] as? String ?? ""
     let id = payload["notificationId"] as? String ?? ""
     let isTrial = kind == "trial_reminder" || kind == "trial_nudge"
