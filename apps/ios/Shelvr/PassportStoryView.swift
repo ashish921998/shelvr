@@ -140,7 +140,7 @@ struct PassportStoryView: View {
       Text("Shelvr").font(.headline)
     }
     .padding(24).frame(width: 360, height: 640, alignment: .topLeading)
-    .foregroundStyle(palette.onTicket).background(palette.ticket, in: .rect(cornerRadius: Radius.lg, style: .continuous))
+    .foregroundStyle(palette.onTicket).background(palette.ticket, in: .rect(cornerRadius: 20, style: .continuous))
   }
 }
 

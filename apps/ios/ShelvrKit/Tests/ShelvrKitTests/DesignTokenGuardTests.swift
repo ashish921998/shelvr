@@ -16,7 +16,7 @@ struct DesignTokenGuardTests {
     "rawColor": "a HomeChromePalette role",
     "systemColor": "a palette role such as palette.danger",
     "secondary": "palette.muted",
-    "fixedRadius": "Radius from DesignTokens.swift",
+    "fixedRadius": "a named radius from the design system",
     "fixedFontSize": "a Dynamic Type text style or displayFont",
   ]
 
@@ -33,7 +33,7 @@ struct DesignTokenGuardTests {
     #expect(line.contains(regex))
   }
 
-  @Test(arguments: ["palette.danger", "Radius.lg", ".rect(cornerRadius: Radius.md, style: .continuous)", ".font(.subheadline)"])
+  @Test(arguments: ["palette.danger", ".rect(cornerRadius: ShelvrStyle.Radius.card, style: .continuous)", ".font(.subheadline)"])
   func tokensPassEveryRule(_ line: String) {
     for regex in Self.rules.values { #expect(line.contains(regex) == false) }
   }

@@ -277,6 +277,6 @@ private struct PassportCard: View {
       Text(copy(section.sourceLabel)).font(.subheadline)
       Text(copy("passport.cardWent")).font(.headline)
     }.frame(maxWidth: .infinity, alignment: .leading).padding(24)
-      .foregroundStyle(palette.onTicket).background(palette.ticket, in: .rect(cornerRadius: Radius.lg, style: .continuous))
+      .foregroundStyle(palette.onTicket).background(palette.ticket, in: .rect(cornerRadius: 20, style: .continuous))
   }
 }
