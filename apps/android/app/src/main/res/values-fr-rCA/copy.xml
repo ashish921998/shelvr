@@ -228,20 +228,16 @@
     <string name="feedback_open" formatted="false">Envoyer des commentaires</string>
     <string name="support_contact" formatted="false">Contacter le soutien</string>
     <string name="support_title" formatted="false">Aide et commentaires</string>
-    <string name="support_intro" formatted="false">Posez une question ou dites-nous ce qui ne fonctionne pas.</string>
-    <string name="support_aiNotice" formatted="false">Google Gemini fournit les réponses automatiques. Les échanges avec l’équipe sont exclus de l’historique de l’assistant.</string>
-    <string name="support_placeholder" formatted="false">Message</string>
-    <string name="support_messageLabel" formatted="false">Message pour le soutien Shelvr</string>
-    <string name="support_talkToPerson" formatted="false">Parler à une personne</string>
-    <string name="support_teamBanner" formatted="false">Message envoyé à l’équipe Shelvr. Les réponses apparaîtront ici.</string>
-    <string name="support_pending" formatted="false">Envoi du message à l’équipe Shelvr…</string>
-    <string name="support_unavailable" formatted="false">Envoi non confirmé. Contactez l’équipe directement par courriel.</string>
+    <string name="support_intro" formatted="false">Comment puis-je vous aider avec Shelvr ?</string>
+    <string name="support_aiNotice" formatted="false">Google Gemini utilise votre question et vos derniers messages pour répondre à partir du guide Shelvr. Contacter l’assistance ouvre votre messagerie sans partager cette conversation.</string>
+    <string name="support_placeholder" formatted="false">Poser une question sur Shelvr</string>
+    <string name="support_messageLabel" formatted="false">Poser une question sur Shelvr</string>
+    <string name="support_unavailable" formatted="false">Je ne peux pas résoudre ce problème ici. Touchez le bouton d’assistance pour écrire à l’équipe.</string>
+    <string name="support_copyAddress" formatted="false">Copier l’adresse courriel</string>
     <string name="support_assistantName" formatted="false">Assistant Shelvr</string>
-    <string name="support_teamName" formatted="false">Équipe Shelvr</string>
     <string name="support_you" formatted="false">Vous</string>
     <string name="support_typing" formatted="false">L’assistant rédige une réponse</string>
     <string name="support_sendFailed" formatted="false">Votre message n’a pas pu être envoyé. Veuillez réessayer.</string>
-    <string name="support_loadFailed" formatted="false">Vos messages n’ont pas pu être chargés.</string>
     <string name="pro_restoring" formatted="false">Restauration des achats…</string>
     <string name="pro_restore" formatted="false">Restaurer les achats</string>
     <string name="legal_terms" formatted="false">Conditions d\'utilisation</string>

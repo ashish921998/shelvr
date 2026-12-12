@@ -17,7 +17,7 @@ export type PushMessage = {
   body: string;
   data: { url: string; kind: string; notificationId: string };
   sound: "default";
-  channelId?: string;
+  channelId: string;
 };
 
 type DirectTarget = {

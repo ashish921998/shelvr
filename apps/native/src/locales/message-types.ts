@@ -226,16 +226,12 @@ type MessageParams = {
   "support.aiNotice": undefined;
   "support.placeholder": undefined;
   "support.messageLabel": undefined;
-  "support.talkToPerson": undefined;
-  "support.teamBanner": undefined;
-  "support.pending": undefined;
   "support.unavailable": undefined;
+  "support.copyAddress": undefined;
   "support.assistantName": undefined;
-  "support.teamName": undefined;
   "support.you": undefined;
   "support.typing": undefined;
   "support.sendFailed": undefined;
-  "support.loadFailed": undefined;
   "pro.restoring": undefined;
   "pro.restore": undefined;
   "legal.terms": undefined;

@@ -227,20 +227,16 @@
     <string name="feedback_open" formatted="false">Send feedback</string>
     <string name="support_contact" formatted="false">Contact support</string>
     <string name="support_title" formatted="false">Help &amp; feedback</string>
-    <string name="support_intro" formatted="false">Ask a question or tell us what’s not working.</string>
-    <string name="support_aiNotice" formatted="false">Google Gemini answers automated questions. Messages to the team stay out of the assistant’s history.</string>
-    <string name="support_placeholder" formatted="false">Message</string>
-    <string name="support_messageLabel" formatted="false">Message to Shelvr support</string>
-    <string name="support_talkToPerson" formatted="false">Talk to a person</string>
-    <string name="support_teamBanner" formatted="false">Message sent to the Shelvr team. Replies will appear here.</string>
-    <string name="support_pending" formatted="false">Sending your message to the Shelvr team…</string>
-    <string name="support_unavailable" formatted="false">We couldn’t confirm delivery. Email the team directly for help.</string>
+    <string name="support_intro" formatted="false">How can I help with Shelvr?</string>
+    <string name="support_aiNotice" formatted="false">Google Gemini uses your question and recent chat to answer from Shelvr’s guide. Contact support opens your email app without sharing this chat.</string>
+    <string name="support_placeholder" formatted="false">Ask about Shelvr</string>
+    <string name="support_messageLabel" formatted="false">Ask about Shelvr</string>
+    <string name="support_unavailable" formatted="false">I can’t help with that here. Tap Contact support to reach the team.</string>
+    <string name="support_copyAddress" formatted="false">Copy email address</string>
     <string name="support_assistantName" formatted="false">Shelvr assistant</string>
-    <string name="support_teamName" formatted="false">Shelvr team</string>
     <string name="support_you" formatted="false">You</string>
     <string name="support_typing" formatted="false">The assistant is writing a reply</string>
     <string name="support_sendFailed" formatted="false">Your message couldn’t be sent. Try again.</string>
-    <string name="support_loadFailed" formatted="false">Your messages couldn’t load.</string>
     <string name="pro_restoring" formatted="false">Restoring purchases…</string>
     <string name="pro_restore" formatted="false">Restore purchases</string>
     <string name="legal_terms" formatted="false">Terms of Service</string>

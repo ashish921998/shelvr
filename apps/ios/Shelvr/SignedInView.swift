@@ -5,6 +5,7 @@ import SwiftUI
 struct SignedInView: View {
   @Environment(Backend.self) private var backend
   @State private var access = PlanAccess()
+  @State private var support = SupportConversation()
   @Binding var pendingLink: AppLink?
   @Environment(InviteEntry.self) private var invites
   @Environment(\.copy) private var copy
@@ -246,6 +247,7 @@ struct SignedInView: View {
     .modifier(SiriFolderRefresh(entitled: access.pro))
     .modifier(ReviewPromptObserver(ready: reviewPromptReady) { reviewPromptReady })
     .environment(access)
+    .environment(support)
     .sheet(item: $billing) { BillingSheet(destination: $0, confirmed: { access.retry += 1 }) }
     .task(id: access.retry) { await access.readPlan(backend) }
     .task(id: "\(access.retry):\(access.plan == nil):\(access.pro)") { await access.readAllowance(backend) }

@@ -35,7 +35,6 @@ struct AccountView: View {
   @State private var retry = 0
   @State private var signingOut = false
   @State private var signOutFailed = false
-  @State private var supportUnread = 0
   @AppStorage("swift.appearance") private var appearance = "system"
   @Environment(\.palette) private var palette
 
@@ -68,9 +67,9 @@ struct AccountView: View {
         }
         .onAppear { if appearance == "neutralDark" { appearance = "warmDark" } }
         if user != nil {
-          NavigationLink { SupportChatView() } label: { Text(copy("support.title")) }.badge(supportUnread)
+          NavigationLink { SupportChatView() } label: { Text(copy("support.title")) }
         } else if userLoaded {
-          Link(destination: SupportChatView.email) { SettingsRowLabel(title: copy("support.contact"), external: true) }
+          Link(destination: SupportConversation.contactURL) { SettingsRowLabel(title: copy("support.contact"), external: true) }
         } else {
           Text(copy("support.title")).redacted(reason: .placeholder).accessibilityHidden(true)
         }
@@ -103,11 +102,6 @@ struct AccountView: View {
         for try await name in backend.query("users:getMyFirstName", as: String?.self) { firstName = name }
       } catch {}
     }
-    .task {
-      do {
-        for try await count in backend.query("support:unread", as: Int.self, live: true) { supportUnread = count }
-      } catch {}
-    }
     .task(id: retry) {
       planFailed = false
       planConfirmed = false
@@ -119,5 +113,4 @@ struct AccountView: View {
       } catch { if !Task.isCancelled { planFailed = true; plan = nil } }
     }
   }
-
 }

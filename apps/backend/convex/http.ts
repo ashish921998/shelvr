@@ -40,7 +40,6 @@ import {
 } from "./model/imagePolicy";
 import { secureCompare } from "./model/secureCompare";
 import { tripSharePage } from "./model/tripSharePage";
-import { receiveSupportEmail } from "./support";
 import {
   WaitlistInputError,
   isWaitlistProduct,
@@ -547,12 +546,6 @@ http.route({
     );
     return new Response(null, { status: 204 });
   }),
-});
-
-http.route({
-  path: "/support/email",
-  method: "POST",
-  handler: httpAction(async (ctx, req) => await receiveSupportEmail(ctx, req)),
 });
 
 http.route({

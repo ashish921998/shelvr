@@ -6,7 +6,6 @@ import {
   internalMutation,
   internalQuery,
   type ActionCtx,
-  type QueryCtx,
 } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { authedMutation, liveOwner } from "./model/auth";
@@ -17,11 +16,6 @@ import {
 } from "./model/feedbackFields";
 import { logEvent } from "./model/log";
 import { rateLimiter } from "./model/rateLimiter";
-import {
-  REPLY_MARKER,
-  allowedSenders,
-  replyAddress,
-} from "./model/supportChat";
 import {
   classifyResendError,
   formatResendError,
@@ -53,7 +47,6 @@ function deliveryKey(
 }
 
 const claimedDeliveryValidator = v.object({
-  chat: v.optional(v.boolean()),
   key: v.string(),
   body: v.string(),
   attempt: v.number(),
@@ -66,23 +59,8 @@ type FeedbackInboxConfig = {
   from: string;
 };
 
-export function supportApiKey() {
-  return env.SUPPORT_RESEND_API_KEY ?? env.RESEND_API_KEY;
-}
-
-export function supportEmailReady(): boolean {
-  return !!(
-    feedbackInboxConfig(true) &&
-    env.SUPPORT_REPLY_DOMAIN?.trim() &&
-    env.RESEND_INBOUND_WEBHOOK_SECRET?.trim() &&
-    allowedSenders(env.SUPPORT_REPLY_SENDERS, env.RESEND_FEEDBACK_INBOX_EMAIL)
-      .size
-  );
-}
-
-function feedbackInboxConfig(chat = false): FeedbackInboxConfig | null {
-  const apiKey = chat ? supportApiKey() : env.RESEND_API_KEY;
-  const to = env.RESEND_FEEDBACK_INBOX_EMAIL;
+function feedbackInboxConfig(): FeedbackInboxConfig | null {
+  const { RESEND_API_KEY: apiKey, RESEND_FEEDBACK_INBOX_EMAIL: to } = env;
   const { RESEND_FEEDBACK_FROM_EMAIL: from } = env;
   if (!apiKey || !to || !from) return null;
   return { apiKey, to, from };
@@ -196,26 +174,17 @@ export const claimDelivery = internalMutation({
       return null;
     }
     const attempt = row.attempts + 1;
-    const chat = row.surface === "chat";
-    const config = feedbackInboxConfig(chat);
-    const token = await chatThreadToken(ctx, row);
-    if (
-      chat &&
-      (row.status === "unconfigured" || !supportEmailReady() || !token)
-    ) {
-      await ctx.db.patch(row._id, { status: "expired", ...CLEARED_DELIVERY });
-      return null;
-    }
+    const config = feedbackInboxConfig();
     const request =
       row.deliveryRequest ??
       (config === null
         ? null
         : {
             key: deliveryKey(row._id, attempt),
-            body: feedbackEmailBody(config, row, user.email, token),
+            body: feedbackEmailBody(config, row, user.email),
             startedAt: now,
           });
-    if (!(chat ? supportApiKey() : env.RESEND_API_KEY) || request === null) {
+    if (!env.RESEND_API_KEY || request === null) {
       if (row.status !== "unconfigured") {
         await ctx.db.patch(args.submissionId, { status: "unconfigured" });
       }
@@ -226,12 +195,7 @@ export const claimDelivery = internalMutation({
       deliveryLeaseUntil: now + DELIVERY_LEASE_MS,
       deliveryRequest: request,
     });
-    return {
-      attempt,
-      key: request.key,
-      body: request.body,
-      ...(chat ? { chat } : {}),
-    };
+    return { attempt, key: request.key, body: request.body };
   },
 });
 
@@ -280,39 +244,13 @@ export const finishDelivery = internalMutation({
   },
 });
 
-async function chatThreadToken(
-  ctx: QueryCtx,
-  row: Doc<"feedbackSubmissions">,
-): Promise<string | undefined> {
-  if (row.surface !== "chat") return undefined;
-  const thread = await ctx.db
-    .query("supportThreads")
-    .withIndex("by_user", (q) => q.eq("userId", row.userId))
-    .unique();
-  return thread?.replyToken;
-}
-
-function chatReplyTo(token: string | undefined): string | undefined {
-  const domain = env.SUPPORT_REPLY_DOMAIN;
-  return token === undefined || !domain
-    ? undefined
-    : replyAddress(token, domain);
-}
-
 function feedbackEmailBody(
   config: FeedbackInboxConfig,
   row: Doc<"feedbackSubmissions">,
   accountEmail: string | undefined,
-  chatToken: string | undefined,
 ): string {
-  const chat = row.surface === "chat";
-  const threadReplyTo = chatReplyTo(chatToken);
-  const replyTo = chat ? threadReplyTo : accountEmail;
   const lines = [
-    ...(threadReplyTo !== undefined ? [REPLY_MARKER, ""] : []),
-    chat
-      ? "New message in Shelvr support chat."
-      : `New Shelvr feedback from the ${row.surface} form.`,
+    `New Shelvr feedback from the ${row.surface} form.`,
     "",
     row.message,
     "",
@@ -328,11 +266,9 @@ function feedbackEmailBody(
   return JSON.stringify({
     from: config.from,
     to: config.to,
-    subject: chat
-      ? `Shelvr support chat (${(chatToken ?? row.userId).slice(0, 8)})`
-      : `Shelvr feedback (${row.surface})`,
+    subject: `Shelvr feedback (${row.surface})`,
     text: lines.join("\n"),
-    ...(replyTo === undefined ? {} : { reply_to: replyTo }),
+    ...(accountEmail === undefined ? {} : { reply_to: accountEmail }),
   });
 }
 
@@ -364,7 +300,7 @@ async function attemptDelivery(
     { submissionId },
   );
   if (claimed === null) return;
-  const apiKey = claimed.chat ? supportApiKey() : env.RESEND_API_KEY;
+  const apiKey = env.RESEND_API_KEY;
   if (!apiKey) return;
   try {
     await sendFeedbackEmail(apiKey, claimed);

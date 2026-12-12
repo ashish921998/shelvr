@@ -227,20 +227,16 @@
     <string name="feedback_open" formatted="false">Feedback senden</string>
     <string name="support_contact" formatted="false">Support kontaktieren</string>
     <string name="support_title" formatted="false">Hilfe &amp; Feedback</string>
-    <string name="support_intro" formatted="false">Stelle eine Frage oder sag uns, was nicht funktioniert.</string>
-    <string name="support_aiNotice" formatted="false">Google Gemini antwortet automatisch. Nachrichten an das Team bleiben aus dem Verlauf des Assistenten ausgeschlossen.</string>
-    <string name="support_placeholder" formatted="false">Nachricht</string>
-    <string name="support_messageLabel" formatted="false">Nachricht an den Shelvr-Support</string>
-    <string name="support_talkToPerson" formatted="false">Mit einer Person sprechen</string>
-    <string name="support_teamBanner" formatted="false">Nachricht an das Shelvr-Team gesendet. Antworten erscheinen hier.</string>
-    <string name="support_pending" formatted="false">Nachricht wird an das Shelvr-Team gesendet…</string>
-    <string name="support_unavailable" formatted="false">Versand nicht bestätigt. Schreib dem Team direkt per E-Mail.</string>
+    <string name="support_intro" formatted="false">Wie kann ich dir bei Shelvr helfen?</string>
+    <string name="support_aiNotice" formatted="false">Google Gemini beantwortet deine Frage anhand des Shelvr-Leitfadens und des letzten Chatverlaufs. „Support kontaktieren“ öffnet deine E-Mail-App, ohne den Chat zu teilen.</string>
+    <string name="support_placeholder" formatted="false">Frage zu Shelvr stellen</string>
+    <string name="support_messageLabel" formatted="false">Frage zu Shelvr stellen</string>
+    <string name="support_unavailable" formatted="false">Hier kann ich dir damit nicht helfen. Tippe auf „Support kontaktieren“, um das Team zu erreichen.</string>
+    <string name="support_copyAddress" formatted="false">E-Mail-Adresse kopieren</string>
     <string name="support_assistantName" formatted="false">Shelvr-Assistent</string>
-    <string name="support_teamName" formatted="false">Shelvr-Team</string>
     <string name="support_you" formatted="false">Du</string>
     <string name="support_typing" formatted="false">Der Assistent schreibt eine Antwort</string>
     <string name="support_sendFailed" formatted="false">Deine Nachricht konnte nicht gesendet werden. Versuch es noch einmal.</string>
-    <string name="support_loadFailed" formatted="false">Deine Nachrichten konnten nicht geladen werden.</string>
     <string name="pro_restoring" formatted="false">Käufe werden wiederhergestellt…</string>
     <string name="pro_restore" formatted="false">Käufe wiederherstellen</string>
     <string name="legal_terms" formatted="false">Nutzungsbedingungen</string>

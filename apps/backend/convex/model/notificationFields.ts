@@ -176,19 +176,6 @@ export function tripEveCopy(
   };
 }
 
-const SUPPORT_PUSH_BODY_LENGTH = 160;
-
-export function supportReplyCopy(reply: string) {
-  const flat = reply.replace(/\s+/g, " ").trim();
-  return {
-    title: "Shelvr",
-    body:
-      flat.length <= SUPPORT_PUSH_BODY_LENGTH
-        ? flat
-        : `${flat.slice(0, SUPPORT_PUSH_BODY_LENGTH - 1).trimEnd()}\u2026`,
-  };
-}
-
 export function planVoteCopy(
   locale: string | undefined,
   city: string,

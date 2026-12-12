@@ -19,7 +19,6 @@ import {
   digestCopy,
   planVoteCopy,
   reachedDevice,
-  supportReplyCopy,
   recipientError,
   reminderCopy,
   tripEveCopy,
@@ -50,8 +49,6 @@ import { liveSharePlaces, newestCityShare, shareVotes } from "./planShares";
 const NOTIFICATION_KIND = "weekly_shelf";
 const reminderNotificationKind = (kind: ReminderKind) => `${kind}_reminder`;
 const TRIP_EVE_KIND = "trip_eve";
-const SUPPORT_REPLY_KIND = "support_reply";
-const SUPPORT_REPLY_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 const LEASE_MS = 5 * 60 * 1000;
 const RECEIPT_DELAY_MS = 15 * 60 * 1000;
@@ -135,19 +132,6 @@ export const recover = internalMutation({
         0,
         internal.notificationDelivery.sendPlanVote,
         { noticeId: notice._id },
-      );
-    }
-    const supportReplies = await ctx.db
-      .query("supportMessages")
-      .withIndex("by_delivery_status_and_attempt", (q) =>
-        q.eq("deliveryStatus", "pending").lte("deliveryNextAttemptAt", now),
-      )
-      .take(50);
-    for (const message of supportReplies) {
-      await ctx.scheduler.runAfter(
-        0,
-        internal.notificationDelivery.sendSupportReply,
-        { messageId: message._id },
       );
     }
     return null;
@@ -1285,149 +1269,6 @@ export const sendPlanVote = internalAction({
       attempt: delivery.attempt,
       recipients,
       voters: delivery.voters,
-    });
-    return null;
-  },
-});
-
-export const claimSupportReply = internalMutation({
-  args: { messageId: v.id("supportMessages") },
-  returns: v.union(
-    v.null(),
-    v.object({
-      attempt: v.number(),
-      recipients: v.array(recipientValidator),
-      registrations: v.array(registrationValidator),
-      body: v.string(),
-    }),
-  ),
-  handler: async (ctx, { messageId }) => {
-    const message = await ctx.db.get(messageId);
-    const now = Date.now();
-    if (
-      !message ||
-      message.author !== "team" ||
-      message.deliveryStatus !== "pending" ||
-      (message.deliveryNextAttemptAt ?? 0) > now
-    )
-      return null;
-    if ((await liveOwner(ctx, message.userId)) === null) {
-      await ctx.db.patch(messageId, OWNER_UNAVAILABLE);
-      return null;
-    }
-    const fail = (deliveryError: string) =>
-      closeBetweenAttempts(
-        ctx,
-        (fields) => ctx.db.patch(messageId, fields),
-        message.deliveryRecipients,
-        deliveryError,
-        {
-          userId: message.userId,
-          notificationId: messageId,
-          kind: SUPPORT_REPLY_KIND,
-          itemCount: 1,
-          sentAt: message.deliverySentAt,
-        },
-      );
-    if ((message.deliveryAttempts ?? 0) >= MAX_ATTEMPTS) {
-      await fail("retry_limit_reached");
-      return null;
-    }
-    if (now - message.createdAt >= SUPPORT_REPLY_MAX_AGE_MS) {
-      await fail("expired");
-      return null;
-    }
-    const { recipients, registrations } = await liveRecipients(
-      ctx,
-      message.userId,
-      message.deliveryRecipients,
-      (device) => device.platform === "ios",
-    );
-    if (recipients.length === 0) {
-      await fail("no_devices");
-      return null;
-    }
-    const attempt = (message.deliveryAttempts ?? 0) + 1;
-    await ctx.db.patch(messageId, {
-      deliveryAttempts: attempt,
-      deliveryRecipients: recipients,
-      deliveryNextAttemptAt: now + LEASE_MS,
-    });
-    return { attempt, recipients, registrations, body: message.body };
-  },
-});
-
-export const finishSupportReply = internalMutation({
-  args: {
-    messageId: v.id("supportMessages"),
-    attempt: v.number(),
-    recipients: v.array(recipientValidator),
-  },
-  returns: v.null(),
-  handler: async (ctx, args) => {
-    const message = await ctx.db.get(args.messageId);
-    if (
-      !message ||
-      message.deliveryStatus !== "pending" ||
-      message.deliveryAttempts !== args.attempt
-    )
-      return null;
-    await releaseUnregistered(ctx, message.userId, args.recipients);
-    const now = Date.now();
-    const { status, fields } = settle(
-      args.recipients,
-      args.attempt,
-      now - message.createdAt,
-      SUPPORT_REPLY_MAX_AGE_MS,
-      now,
-    );
-    const sentAt = firstSendAt(message.deliverySentAt, args.recipients, now);
-    await ctx.db.patch(message._id, {
-      ...fields,
-      ...(sentAt !== undefined && { deliverySentAt: sentAt }),
-    });
-    if (status !== "pending" && (await liveOwner(ctx, message.userId)) !== null)
-      await ctx.scheduler.runAfter(0, internal.analytics.captureNotification, {
-        userId: message.userId,
-        notificationId: message._id,
-        kind: SUPPORT_REPLY_KIND,
-        itemCount: 1,
-        delivered: status === "complete",
-        sentAt: sentAt ?? now,
-      });
-    return null;
-  },
-});
-
-export const sendSupportReply = internalAction({
-  args: { messageId: v.id("supportMessages") },
-  returns: v.null(),
-  handler: async (ctx, { messageId }) => {
-    const delivery = await ctx.runMutation(
-      internal.notificationDelivery.claimSupportReply,
-      { messageId },
-    );
-    if (!delivery) return null;
-    const recipients = await exchange(
-      ctx,
-      delivery.recipients,
-      delivery.registrations,
-      messageId,
-      SUPPORT_REPLY_MAX_AGE_MS,
-      () => ({
-        ...supportReplyCopy(delivery.body),
-        data: {
-          url: "/support",
-          kind: SUPPORT_REPLY_KIND,
-          notificationId: messageId,
-        },
-        sound: "default",
-      }),
-    );
-    await ctx.runMutation(internal.notificationDelivery.finishSupportReply, {
-      messageId,
-      attempt: delivery.attempt,
-      recipients,
     });
     return null;
   },

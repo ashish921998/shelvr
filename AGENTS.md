@@ -88,12 +88,10 @@ and paths that start with `convex/` are under `apps/backend`. Paths that start w
   (`convex/places.ts`, filled by `places:addByName` and `placesImport:importGoogleMapsList`) and
   join the person's own pins in `src/lib/map-discover.ts`. The plan is `docs/plans/social-map.md`;
   the long-term place model is `docs/architecture/place-catalog.md`.
-- **Support chat:** iOS `apps/ios/Shelvr/SupportChatView.swift`, opened from Profile and by
-  `/support` links; backend `convex/support.ts` (chat, handoff, the `/support/email` inbound
-  webhook), the Gemini answer in `convex/supportBot.ts` from the guide in
-  `convex/model/supportGuide.ts`, helpers in `convex/model/supportChat.ts`. Handoff emails go
-  through `convex/feedback.ts`; team replies push through `sendSupportReply` in
-  `convex/notificationDelivery.ts`.
+- **Support chat:** Profile and `/support` open `apps/ios/Shelvr/SupportChatView.swift`.
+  `convex/support.ts` answers from `convex/model/supportGuide.ts`. Update the guide when
+  navigation, labels, plan limits or available features change. Contact support opens
+  the person's mail app without attaching the chat.
 - **Item detail:** route `src/app/(app)/item/[id].tsx`, body
   `src/components/item-detail.tsx`.
 - **Saving:** share flow in `src/lib/share` and `src/app/(app)/share.tsx`;

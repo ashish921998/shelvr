@@ -226,20 +226,16 @@
     <string name="feedback_open" formatted="false">フィードバックを送る</string>
     <string name="support_contact" formatted="false">サポートに問い合わせる</string>
     <string name="support_title" formatted="false">ヘルプとフィードバック</string>
-    <string name="support_intro" formatted="false">質問やお困りのことをお聞かせください。</string>
-    <string name="support_aiNotice" formatted="false">自動応答には Google Gemini を使用します。チームとのやり取りはアシスタントの履歴には含まれません。</string>
-    <string name="support_placeholder" formatted="false">メッセージ</string>
-    <string name="support_messageLabel" formatted="false">Shelvrサポートへのメッセージ</string>
-    <string name="support_talkToPerson" formatted="false">担当者と話す</string>
-    <string name="support_teamBanner" formatted="false">Shelvr チームに送信しました。返信はここに表示されます。</string>
-    <string name="support_pending" formatted="false">Shelvr チームに送信中…</string>
-    <string name="support_unavailable" formatted="false">送信を確認できませんでした。チームに直接メールでお問い合わせください。</string>
+    <string name="support_intro" formatted="false">Shelvr について何をお知りになりたいですか？</string>
+    <string name="support_aiNotice" formatted="false">Google Gemini が質問と直近のやり取りをもとに、Shelvr のガイドに沿って回答します。サポートに問い合わせると、チャットを共有せずにメールアプリが開きます。</string>
+    <string name="support_placeholder" formatted="false">Shelvr について質問</string>
+    <string name="support_messageLabel" formatted="false">Shelvr について質問</string>
+    <string name="support_unavailable" formatted="false">ここでは対応できません。「サポートに問い合わせる」をタップしてチームにご連絡ください。</string>
+    <string name="support_copyAddress" formatted="false">メールアドレスをコピー</string>
     <string name="support_assistantName" formatted="false">Shelvrアシスタント</string>
-    <string name="support_teamName" formatted="false">Shelvrチーム</string>
     <string name="support_you" formatted="false">あなた</string>
     <string name="support_typing" formatted="false">アシスタントが返信を書いています</string>
     <string name="support_sendFailed" formatted="false">メッセージを送信できませんでした。もう一度お試しください。</string>
-    <string name="support_loadFailed" formatted="false">メッセージを読み込めませんでした。</string>
     <string name="pro_restoring" formatted="false">購入を復元中…</string>
     <string name="pro_restore" formatted="false">購入を復元</string>
     <string name="legal_terms" formatted="false">利用規約</string>

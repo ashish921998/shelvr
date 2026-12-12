@@ -38,7 +38,6 @@ const SWIFT: Record<keyof AnalyticsEventProperties, SwiftStatus> = {
   feedback_submitted: { missing: "Swift opens the support chat instead" },
   support_opened: "sent",
   support_message_sent: "sent",
-  support_human_requested: "sent",
   item_opened: "sent",
   item_action: "sent",
   item_deleted: "sent",

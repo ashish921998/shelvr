@@ -33,7 +33,7 @@ struct AccountSettingsView: View {
         Button { billing = .manage } label: { SettingsRowLabel(title: copy("pro.manage")) }
       }
       Section {
-        Link(destination: URL(string: "mailto:ashish921998@zohomail.in?subject=Shelvr%20Support")!) {
+        Link(destination: SupportConversation.contactURL) {
           SettingsRowLabel(title: copy("support.contact"), external: true)
         }
         Link(destination: URL(string: "https://tryshelvr.app/terms")!) { SettingsRowLabel(title: copy("legal.terms"), external: true) }
