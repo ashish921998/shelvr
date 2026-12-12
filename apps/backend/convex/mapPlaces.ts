@@ -54,9 +54,9 @@ async function saveImages(
       .filter((save) => shown.has(save._id))
       .map(async (save) => {
         const url =
-          save.storageId !== undefined
-            ? await ctx.storage.getUrl(save.storageId)
-            : save.heroImageUrl;
+          save.storageId === undefined
+            ? null
+            : await ctx.storage.getUrl(save.storageId);
         return url ? ([save._id, url] as const) : null;
       }),
   );

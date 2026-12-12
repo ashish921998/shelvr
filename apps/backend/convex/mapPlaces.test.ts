@@ -200,11 +200,11 @@ describe("listMapPlaces", () => {
     ]);
   });
 
-  it("returns each save's photo: its stored image, else its link's cover, else none", async () => {
+  it("returns each save's stored photo, never a page-controlled cover URL", async () => {
     const { t, save, photoUrl, userId } = await setup();
     const plain = await save(userId, [{ name: "Plain", lat: 3, lng: 3 }]);
     const cover = await save(userId, [{ name: "Cover", lat: 2, lng: 2 }], {
-      heroImageUrl: "https://cdn.example.com/cover.jpg",
+      heroImageUrl: "http://127.0.0.1/private",
     });
     const photo = await save(userId, [{ name: "Photo", lat: 1, lng: 1 }], {
       photo: true,
@@ -214,25 +214,22 @@ describe("listMapPlaces", () => {
     const places = await t.query(api.mapPlaces.listMapPlaces, {});
     expect(places.map((place) => [place.itemId, place.imageUrl])).toEqual([
       [photo, stored],
-      [cover, "https://cdn.example.com/cover.jpg"],
+      [cover, undefined],
       [plain, undefined],
     ]);
+    expect(places[1]).not.toHaveProperty("imageUrl");
     expect(places[2]).not.toHaveProperty("imageUrl");
   });
 
   it("shows a spot saved twice with the photo of the save it opens", async () => {
-    const { t, save, userId } = await setup();
+    const { t, save, photoUrl, userId } = await setup();
     const pin = { name: "Café Uno", lat: 40.7, lng: -74 };
-    await save(userId, [pin], {
-      heroImageUrl: "https://cdn.example.com/older.jpg",
-    });
-    const newer = await save(userId, [pin], {
-      heroImageUrl: "https://cdn.example.com/newer.jpg",
-    });
+    await save(userId, [pin], { photo: true });
+    const newer = await save(userId, [pin], { photo: true });
     expect(await t.query(api.mapPlaces.listMapPlaces, {})).toEqual([
       expect.objectContaining({
         itemId: newer,
-        imageUrl: "https://cdn.example.com/newer.jpg",
+        imageUrl: await photoUrl(newer),
       }),
     ]);
   });
