@@ -8,6 +8,7 @@ import {
   type MutationCtx,
 } from "./_generated/server";
 import { internal } from "./_generated/api";
+import type { Doc } from "./_generated/dataModel";
 import { liveOwner } from "./model/auth";
 import { sendDirectPushes, type PushMessage } from "./model/directPush";
 import {
@@ -23,6 +24,7 @@ import {
   tripEveCopy,
   type Recipient,
 } from "./model/notificationFields";
+import { enabledDevices } from "./model/pushDevices";
 import {
   PLAN_VOTE_KIND,
   PLAN_VOTE_MAX_AGE_MS,
@@ -40,6 +42,7 @@ import {
 } from "./model/saveReminders";
 import { TRIP_EVE_MAX_AGE_MS, tripSavedStopCount } from "./model/tripEve";
 import { visibleSave } from "./model/placeRemovals";
+import { showsWeeklyShelf } from "./model/weeklyShelf";
 import { userVisits, visitedKeysOnItem } from "./model/placeVisits";
 import { liveSharePlaces, newestCityShare, shareVotes } from "./planShares";
 
@@ -52,7 +55,6 @@ const RECEIPT_DELAY_MS = 15 * 60 * 1000;
 const MAX_ATTEMPTS = 8;
 const MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const REMINDER_MAX_AGE_MS = 6 * 60 * 60 * 1000;
-const MAX_DEVICES_PER_NOTIFICATION = 20;
 const resultSchema = z.object({
   status: z.enum(["ok", "error"]),
   id: z.string().optional(),
@@ -140,13 +142,13 @@ async function liveRecipients(
   ctx: MutationCtx,
   userId: string,
   stored: Recipient[] | undefined,
+  include: (device: Doc<"notificationDevices">) => boolean = () => true,
 ): Promise<{ recipients: Recipient[]; registrations: Registration[] }> {
-  const devices = await ctx.db
-    .query("notificationDevices")
-    .withIndex("by_user_and_enabled", (q) =>
-      q.eq("userId", userId).eq("enabled", true),
-    )
-    .take(MAX_DEVICES_PER_NOTIFICATION);
+  const { enabled, selected: devices } = await enabledDevices(
+    ctx,
+    userId,
+    include,
+  );
   const registrations = devices.map(
     ({ token, registrationId, nativeToken, nativeKind }) => ({
       token,
@@ -156,6 +158,7 @@ async function liveRecipients(
     }),
   );
   const tokens = new Set(devices.map((device) => device.token));
+  const ticketed = new Set(enabled.map((device) => device.token));
   const recipients = (
     stored ??
     devices.map((device) => ({
@@ -164,7 +167,8 @@ async function liveRecipients(
       state: "pending" as const,
     }))
   ).map((recipient): Recipient => {
-    if (awaitingOutcome(recipient) && !tokens.has(recipient.token)) {
+    const reachable = recipient.state === "receipt" ? ticketed : tokens;
+    if (awaitingOutcome(recipient) && !reachable.has(recipient.token)) {
       return {
         token: recipient.token,
         locale: recipient.locale,
@@ -406,6 +410,7 @@ export const claim = internalMutation({
       ctx,
       digest.userId,
       digest.deliveryRecipients,
+      showsWeeklyShelf,
     );
     const items = await Promise.all(digest.itemIds.map((id) => ctx.db.get(id)));
     const ready = items.flatMap((item) =>
@@ -613,6 +618,18 @@ async function exchange(
       );
     }
   }
+  const registered = new Set(registrations.map(({ token }) => token));
+  recipients = recipients.map(
+    (recipient): Recipient =>
+      recipient.state === "pending" && !registered.has(recipient.token)
+        ? {
+            token: recipient.token,
+            locale: recipient.locale,
+            state: "failed",
+            error: "device_unavailable",
+          }
+        : recipient,
+  );
   const direct = await sendDirectPushes(
     ctx,
     recipients,
