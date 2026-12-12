@@ -42,15 +42,18 @@ struct ExploreView: View {
     ScrollView {
       LazyVStack(alignment: .leading, spacing: 22) {
         chips
-        if page != nil && rows.isEmpty && SampleReel.all.isEmpty {
-          ContentUnavailableView {
-            Label(copy("homePlaces.emptyTitle"), systemImage: "bookmark")
-          } description: {
-            Text(copy("homePlaces.emptyBody"))
-          } actions: {
-            if let link = AppLink("/how-to-share") {
+        if page != nil && rows.isEmpty, let link = AppLink("/how-to-share") {
+          if SampleReel.all.isEmpty {
+            ContentUnavailableView {
+              Label(copy("homePlaces.emptyTitle"), systemImage: "bookmark")
+            } description: {
+              Text(copy("homePlaces.emptyBody"))
+            } actions: {
               NavigationLink(copy("addSheet.howToShare"), value: link).inkButton(palette)
             }
+          } else {
+            NavigationLink(copy("addSheet.howToShare"), value: link).inkButton(palette)
+              .frame(maxWidth: .infinity)
           }
         }
         if page == nil && !failed { SkeletonSaveRows(count: 3, style: .card(radius: 28)).padding(.horizontal, 20) }
