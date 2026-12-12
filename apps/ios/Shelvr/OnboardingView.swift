@@ -546,23 +546,8 @@ struct OnboardingForm: View {
   }
 
   private var goalVariables: [String: String] {
-    guard let goal = ["date", "travel", "food"].first(where: progress.goals.contains) else { return [:] }
-    let cityName = progress.city.flatMap { id in SampleReel.all.first { $0.id == id } }.map { copy($0.cityKey) }
-    var values = ["goal": goal, "goal_city": progress.city ?? ""]
-    for (key, suffix) in [
-      ("goal_headline", "Headline"), ("goal_subline", "Subline"), ("goal_photo_tag", "PhotoTag"),
-      ("goal_answer_1", "AnswerOne"), ("goal_answer_2", "AnswerTwo"), ("goal_today", "Today"),
-      ("goal_plan_title", "PlanTitle"), ("goal_benefit_title", "BenefitTitle"), ("goal_benefit_body", "BenefitBody")
-    ] {
-      let noCity = cityName == nil && ((goal == "travel" && ["Headline", "Today", "PlanTitle"].contains(suffix))
-        || (goal == "food" && suffix == "Today"))
-      let label = "paywallGoal." + goal + suffix + (noCity ? "NoCity" : "")
-      values[key] = cityName == nil && suffix == "AnswerTwo" ? "" : copy(label, ["city": cityName ?? ""])
-    }
-    if !progress.visitedCities.isEmpty {
-      values["goal_headline"] = copy("passport.paywallHeadline", count: progress.visitedCities.count)
-    }
-    return values
+    let city = SampleReel.all.first { $0.id == progress.city }
+    return progress.paywallVariables(cityName: city.map { copy($0.cityKey) }, copy: copy)
   }
 
   private func finish() {
