@@ -413,4 +413,21 @@ describe("grantCreatorPro", () => {
       },
     });
   });
+
+  it("does not tag a creator whose account is deleting by the time the tag runs", async () => {
+    vi.stubEnv("POSTHOG_PROJECT_TOKEN", "phc_test");
+    const f = await fixture({ email: "creator@example.com" });
+    const fetchMock = stubRevenueCatFetch(promoGrant());
+
+    await f.grant("creator@example.com");
+    await f.t.run(async (ctx) => {
+      await ctx.db.patch(f.userId, { deleting: true });
+    });
+    await f.drain();
+
+    const captures = fetchMock.mock.calls.filter(([url]) =>
+      String(url).includes("/capture/"),
+    );
+    expect(captures).toHaveLength(0);
+  });
 });

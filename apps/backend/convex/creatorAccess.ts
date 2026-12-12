@@ -95,6 +95,12 @@ async function revenueCat(
 
 const MAX_TAG_ATTEMPTS = 3;
 
+export const isLiveOwner = internalQuery({
+  args: { userId: v.id("users") },
+  returns: v.boolean(),
+  handler: async (ctx, { userId }) => (await liveOwner(ctx, userId)) !== null,
+});
+
 export const tagCreator = internalAction({
   args: {
     userId: v.id("users"),
@@ -104,6 +110,14 @@ export const tagCreator = internalAction({
   },
   returns: v.null(),
   handler: async (ctx, args): Promise<null> => {
+    if (
+      !(await ctx.runQuery(internal.creatorAccess.isLiveOwner, {
+        userId: args.userId,
+      }))
+    ) {
+      logEvent("info", "creator_tag_skipped", { reason: "not_live_owner" });
+      return null;
+    }
     const delivery = await deliverPostHogEvent({
       event: "creator_pro_granted",
       distinctId: args.userId,
