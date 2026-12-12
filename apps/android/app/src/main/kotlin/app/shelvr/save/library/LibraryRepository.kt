@@ -18,7 +18,7 @@ class LibraryRepository(private val client: ConvexClientWithAuth<String>) {
 
     fun search(query: String): Flow<Result<List<LibrarySave>>> = client.subscribe("items:searchItems", mapOf("query" to query))
 
-    fun citySaves(city: String): Flow<Result<List<LibrarySave>>> = client.subscribe("items:listCityItems", mapOf("city" to city))
+    fun citySaves(city: String): Flow<Result<List<LibrarySave>>> = client.subscribe("items:listCitySaves", mapOf("city" to city))
 
     fun save(id: String): Flow<Result<LibrarySave?>> = client.subscribe("items:getItem", mapOf("id" to id))
 

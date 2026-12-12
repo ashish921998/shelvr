@@ -12,8 +12,8 @@ struct QueryCacheTests {
     let first: [String: ConvexEncodable?] = ["paginationOpts": ["numItems": 30.0, "cursor": nil] as [String: ConvexEncodable?], "city": "Austin"]
     let second: [String: ConvexEncodable?] = ["city": "Austin", "paginationOpts": ["cursor": nil, "numItems": 30.0] as [String: ConvexEncodable?]]
     #expect(QueryCache.key("items:listItemsPage", args: first) == QueryCache.key("items:listItemsPage", args: second))
-    #expect(QueryCache.key("items:listItemsPage", args: first) != QueryCache.key("items:listCityItems", args: first))
-    #expect(QueryCache.key("items:listCityItems", args: ["city": "Austin"]) != QueryCache.key("items:listCityItems", args: ["city": "Paris"]))
+    #expect(QueryCache.key("items:listItemsPage", args: first) != QueryCache.key("items:listCitySaves", args: first))
+    #expect(QueryCache.key("items:listCitySaves", args: ["city": "Austin"]) != QueryCache.key("items:listCitySaves", args: ["city": "Paris"]))
   }
 
   @Test func readsBackOnlyTheAccountThatWroteIt() throws {
