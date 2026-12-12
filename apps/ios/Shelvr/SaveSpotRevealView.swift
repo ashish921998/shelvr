@@ -86,17 +86,14 @@ struct SaveSpotRevealView: View {
             HStack {
               Text(copy("errors.tryAgain"))
               Spacer()
-              Button(copy("common.retry")) { Task { await leaveAfterWrite(failedExit) } }.disabled(busy)
+              let retry: Exit = if case .city(_) = failedExit, shown.isEmpty { .done } else { failedExit }
+              Button(copy("common.retry")) { Task { await leaveAfterWrite(retry) } }.disabled(busy)
             }.padding().background(.regularMaterial, in: .rect(cornerRadius: 12)).padding()
           }
         }
       }
     }
     .onAppear { editing = false; shown = true }
-    .onChange(of: staged) {
-      guard case .city(_)? = failedExit, case let .spots(_, pins) = reveal(at: .now) else { return }
-      if pins.allSatisfy({ pin in staged.contains { SpotRemoval.samePin(pin, $0) } }) { failedExit = nil }
-    }
     .onDisappear { shown = false; if !editing { leave("back") } }
     .task {
       do {
