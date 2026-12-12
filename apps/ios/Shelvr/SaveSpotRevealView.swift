@@ -103,7 +103,7 @@ struct SaveSpotRevealView: View {
           save = entry
           loaded = true
         }
-      } catch { if !Task.isCancelled { loaded = true; save = nil } }
+      } catch { if !Task.isCancelled { loaded = true; if save?.status != "ready" { save = nil } } }
     }
   }
 
