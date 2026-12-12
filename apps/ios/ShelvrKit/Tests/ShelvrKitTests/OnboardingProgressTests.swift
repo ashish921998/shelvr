@@ -115,6 +115,27 @@ import Testing
   #expect(onTrack.step == .been && onTrack.goals == ["travel"])
 }
 
+@Test func anOldDateDraftPastTheCityQuestionKeepsItsCities() {
+  var answered = OnboardingProgress()
+  answered.goals = ["date"]
+  answered.step = .chart
+  answered.visitedCities = ["paris", "lisbon"]
+  answered.resume()
+  #expect(answered.step == .chart && answered.visitedCities == ["paris", "lisbon"])
+
+  var signingIn = OnboardingProgress()
+  signingIn.goals = ["date"]
+  signingIn.step = .notifications
+  signingIn.visitedCities = ["paris"]
+  signingIn.resume()
+  #expect(signingIn.visitedCities == ["paris"])
+
+  signingIn.step = .goal
+  signingIn.choose(goal: "travel")
+  signingIn.choose(goal: "date")
+  #expect(signingIn.visitedCities.isEmpty)
+}
+
 @Test func skippingTheForkTakesTheDatePath() {
   var progress = OnboardingProgress()
   progress.step = .goal

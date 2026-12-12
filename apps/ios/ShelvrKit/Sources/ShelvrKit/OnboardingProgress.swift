@@ -40,7 +40,8 @@ public struct OnboardingProgress: Codable, Sendable {
 
   public mutating func resume() {
     if goals == ["date"] || goals == ["travel"] {
-      if !plansTrip { visitedCities = [] }
+      let all = Step.allCases
+      if !plansTrip, let at = all.firstIndex(of: step), let been = all.firstIndex(of: .been), at <= been { visitedCities = [] }
       guard !steps.contains(step), let next = neighbor(1) else { return }
       step = next
     } else if !goals.isEmpty || (step != .opener && step != .goal) {
