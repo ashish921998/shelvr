@@ -97,8 +97,7 @@ struct PassportView: View {
   }
 
   private var settled: Bool {
-    [("cityStamps:listCityStamps", cities != nil), ("placeVisits:cityCompletion", completion != nil)]
-      .allSatisfy { name, loaded in loaded || errors.contains(name) }
+    cities != nil || errors.contains("cityStamps:listCityStamps")
   }
 
   private func watch<Row: Decodable>(_ name: String, _ type: Row.Type, set: (Row) -> Void) async {
