@@ -144,6 +144,7 @@ struct SavedPlacesMap: View {
       }
       .task(id: LibraryRequest(reel: saved?.isEmpty == true ? starterReel?.id : nil, retry: retry)) {
         libraryFailed = false
+        libraryLinks = nil
         guard saved?.isEmpty == true, starterReel != nil else { return }
         do {
           for try await page in backend.libraryPage(after: nil) {
