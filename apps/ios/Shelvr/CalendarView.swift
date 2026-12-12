@@ -34,9 +34,12 @@ struct CalendarView: View {
     (trips?.request == request && trips?.rows == nil) || (plans?.request == request && plans?.rows == nil)
   }
 
+  private var loadedTrips: [CalendarTrip]? { trips?.request == request ? trips?.rows : nil }
+
+  private var loadedPlans: [SavedDatePlan]? { plans?.request == request ? plans?.rows : nil }
+
   private var loaded: (trips: [CalendarTrip], plans: [SavedDatePlan])? {
-    guard trips?.request == request, plans?.request == request,
-      let tripRows = trips?.rows, let planRows = plans?.rows else { return nil }
+    guard let tripRows = loadedTrips, let planRows = loadedPlans else { return nil }
     return (tripRows, planRows)
   }
 
@@ -99,7 +102,7 @@ struct CalendarView: View {
     day.formatted(style.locale(locale))
   }
 
-  private var agenda: PlanAgenda { PlanCalendar.agenda(for: day, trips: loaded?.trips ?? [], plans: loaded?.plans ?? []) }
+  private var agenda: PlanAgenda { PlanCalendar.agenda(for: day, trips: loadedTrips ?? [], plans: loadedPlans ?? []) }
 
   private var dayCity: String? {
     agenda.city ?? city.flatMap { $0.isEmpty ? nil : $0 }
@@ -145,7 +148,7 @@ struct CalendarView: View {
 
   private func dayCell(_ key: PlanDay) -> some View {
     let selected = key == day
-    let planned = PlanCalendar.agenda(for: key, trips: loaded?.trips ?? [], plans: loaded?.plans ?? []).city
+    let planned = PlanCalendar.agenda(for: key, trips: loadedTrips ?? [], plans: loadedPlans ?? []).city
     let shape = RoundedRectangle(cornerRadius: 13, style: .continuous)
     return VStack(spacing: 6) {
       Text(format(key, .dateTime.weekday(.narrow))).font(.caption.weight(.semibold)).foregroundStyle(palette.muted)
@@ -237,46 +240,44 @@ struct CalendarView: View {
 
   @ViewBuilder private var dayAgenda: some View {
     let agenda = self.agenda
+    ForEach(agenda.trips, id: \.trip._id) { tripDay in
+      CalendarTripStops(tripDay: tripDay, city: libraryCity(tripDay.trip.city), palette: palette,
+        labeled: agenda.trips.count > 1)
+    }
+    ForEach(agenda.plans) { plan in
+      VStack(alignment: .leading, spacing: 0) {
+        ForEach(Array(plan.stops.enumerated()), id: \.offset) { index, stop in
+          planStop(stop, number: index + 1, city: plan.city)
+        }
+      }
+      .padding(6)
+      .pill(palette, radius: 24)
+      .contextMenu {
+        Button(copy("common.delete"), systemImage: "trash", role: .destructive) { removing = plan._id }
+      }
+      .confirmationDialog(copy("tripPlanner.deleteBody"),
+        isPresented: Binding(get: { removing == plan._id }, set: { if !$0 { removing = nil } }),
+        titleVisibility: .visible) {
+        Button(copy("common.delete"), role: .destructive) { remove(plan) }
+        Button(copy("common.cancel"), role: .cancel) {}
+      }
+    }
     if agendaFailed {
       Button(copy("common.retry")) { attempt += 1 }
         .font(.subheadline.weight(.semibold))
-        .frame(maxWidth: .infinity).padding(.vertical, 28)
+        .frame(maxWidth: .infinity).padding(.vertical, agenda.isEmpty ? 28 : 12)
     } else if loaded == nil {
       ProgressView().frame(maxWidth: .infinity).padding(.vertical, 20)
-    } else {
-      ForEach(agenda.trips, id: \.trip._id) { tripDay in
-        CalendarTripStops(tripDay: tripDay, city: libraryCity(tripDay.trip.city), palette: palette,
-          labeled: agenda.trips.count > 1)
-      }
-      ForEach(agenda.plans) { plan in
-        VStack(alignment: .leading, spacing: 0) {
-          ForEach(Array(plan.stops.enumerated()), id: \.offset) { index, stop in
-            planStop(stop, number: index + 1, city: plan.city)
-          }
-        }
-        .padding(6)
-        .pill(palette, radius: 24)
-        .contextMenu {
-          Button(copy("common.delete"), systemImage: "trash", role: .destructive) { removing = plan._id }
-        }
-        .confirmationDialog(copy("tripPlanner.deleteBody"),
-          isPresented: Binding(get: { removing == plan._id }, set: { if !$0 { removing = nil } }),
-          titleVisibility: .visible) {
-          Button(copy("common.delete"), role: .destructive) { remove(plan) }
-          Button(copy("common.cancel"), role: .cancel) {}
-        }
-      }
-      if agenda.isEmpty {
-        Text(copy("calendar.emptyDay"))
-          .font(.subheadline).foregroundStyle(palette.muted)
-          .frame(maxWidth: .infinity).padding(.vertical, 4)
-        if placesFailed || visitsFailed {
-          Button(copy("common.retry")) { suggestionsAttempt += 1 }
-            .font(.subheadline.weight(.semibold))
-            .frame(maxWidth: .infinity).padding(.vertical, 12)
-        } else if let saved, let visits {
-          suggestions(from: saved, visits: visits)
-        }
+    } else if agenda.isEmpty {
+      Text(copy("calendar.emptyDay"))
+        .font(.subheadline).foregroundStyle(palette.muted)
+        .frame(maxWidth: .infinity).padding(.vertical, 4)
+      if placesFailed || visitsFailed {
+        Button(copy("common.retry")) { suggestionsAttempt += 1 }
+          .font(.subheadline.weight(.semibold))
+          .frame(maxWidth: .infinity).padding(.vertical, 12)
+      } else if let saved, let visits {
+        suggestions(from: saved, visits: visits)
       }
     }
   }
