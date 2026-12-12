@@ -5,8 +5,8 @@ import SwiftUI
 struct CancelSurveyCard: ViewModifier {
   let home: Bool
   @Binding var showing: Bool
-  private struct Status: Decodable { let asked: Bool }
-  private struct Result: Decodable { let accepted: Bool }
+  private nonisolated struct Status: Decodable { let asked: Bool }
+  private nonisolated struct Result: Decodable { let accepted: Bool }
   private struct Episode: Equatable { let home: Bool; let active: Bool; let user: String? }
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy

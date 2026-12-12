@@ -132,6 +132,189 @@ describe("a city of saves with long readings", () => {
   });
 });
 
+describe("the slim city page", () => {
+  it("lists every save that Library counts, with titles and pins", async () => {
+    const { t, seed } = await setup();
+    await seed("Lisbon", 90, 38.7);
+
+    const cities = await t.query(api.items.listCities, {});
+    expect(cities).toEqual([
+      expect.objectContaining({ city: "Lisbon", placeCount: 90 }),
+    ]);
+    const saves = await t.query(api.items.listCitySaves, { city: "Lisbon" });
+    expect(saves).toHaveLength(90);
+    expect(saves[0]).toMatchObject({
+      title: "Lisbon 89",
+      type: "link",
+      status: "ready",
+      placePins: [expect.objectContaining({ name: "Lisbon spot 89" })],
+    });
+    expect(saves.at(-1)?.title).toBe("Lisbon 0");
+    expect(
+      new Set(saves.flatMap(({ placePins }) => placePins ?? [])).size,
+    ).toBe(90);
+  });
+
+  it("lists a city of 200 long saves within one read", async () => {
+    const { t, seed } = await setup();
+    await seed("Lisbon", 200, 38.7);
+
+    const saves = await t.query(api.items.listCitySaves, { city: "lisbon" });
+    expect(saves).toHaveLength(200);
+  });
+
+  it("stops where Library's count stops, at 200 saves", async () => {
+    const { t, seed } = await setup();
+    await seed("Lisbon", 210, 38.7, "x");
+
+    const cities = await t.query(api.items.listCities, {});
+    const saves = await t.query(api.items.listCitySaves, { city: "Lisbon" });
+    expect(cities[0].placeCount).toBe(200);
+    expect(saves).toHaveLength(200);
+    expect(saves[0].title).toBe("Lisbon 209");
+  });
+
+  it("keeps an article's site and author for its source line", async () => {
+    const { base, t, userId } = await setup();
+    await base.run(async (ctx) => {
+      await insertSave(ctx, {
+        userId,
+        type: "link",
+        status: "ready",
+        title: "Article",
+        url: "https://blog.example.com/a",
+        siteName: "Example Blog",
+        author: "Jane Doe",
+        cities: ["Lisbon"],
+        tags: [],
+        searchText: "Article",
+      });
+    });
+
+    const saves = await t.query(api.items.listCitySaves, { city: "Lisbon" });
+    expect(saves).toEqual([
+      expect.objectContaining({
+        url: "https://blog.example.com/a",
+        siteName: "Example Blog",
+        author: "Jane Doe",
+      }),
+    ]);
+  });
+
+  it("keeps a generated title, site and author short in the slim rows", async () => {
+    const { base, t, userId } = await setup();
+    await base.run(async (ctx) => {
+      await insertSave(ctx, {
+        userId,
+        type: "link",
+        status: "ready",
+        title: "T".repeat(10_000),
+        url: "https://blog.example.com/a",
+        siteName: "S".repeat(10_000),
+        author: "A".repeat(10_000),
+        cities: ["Lisbon"],
+        tags: [],
+        searchText: "Article",
+      });
+    });
+
+    const [save] = await t.query(api.items.listCitySaves, { city: "Lisbon" });
+    expect(save.title).toBe("T".repeat(200));
+    expect(save.siteName).toBe("S".repeat(200));
+    expect(save.author).toBe("A".repeat(200));
+  });
+
+  it("clips a long title without splitting an emoji", async () => {
+    const { base, t, userId } = await setup();
+    await base.run(async (ctx) => {
+      await insertSave(ctx, {
+        userId,
+        type: "link",
+        status: "ready",
+        title: `${"T".repeat(199)}🍷 and more`,
+        cities: ["Lisbon"],
+        tags: [],
+        searchText: "Wine",
+      });
+    });
+
+    const [save] = await t.query(api.items.listCitySaves, { city: "Lisbon" });
+    expect(save.title).toBe("T".repeat(199));
+  });
+
+  it("shows a note's new title once it is renamed", async () => {
+    const { base, t, userId } = await setup();
+    const id = await base.run(
+      async (ctx) =>
+        await insertSave(ctx, {
+          userId,
+          type: "note",
+          status: "ready",
+          title: "Old name",
+          note: "Pastéis in Belém",
+          cities: ["Lisbon"],
+          tags: [],
+          searchText: "Old name",
+        }),
+    );
+
+    await t.mutation(api.items.updateNoteItem, { id, title: "New name" });
+
+    const saves = await t.query(api.items.listCitySaves, { city: "Lisbon" });
+    expect(saves.map(({ title }) => title)).toEqual(["New name"]);
+  });
+
+  it("leaves out a save whose only place in the city was removed", async () => {
+    const { base, t, userId, seed } = await setup();
+    await seed("Lisbon", 2, 38.7);
+    await base.run(async (ctx) => {
+      await ctx.db.insert("placeRemovals", {
+        userId,
+        name: "Lisbon spot 1",
+        city: "Lisbon",
+        lat: 38.701,
+        lng: -9.1,
+      });
+    });
+
+    const saves = await t.query(api.items.listCitySaves, { city: "Lisbon" });
+    expect(saves.map(({ title }) => title)).toEqual(["Lisbon 0"]);
+  });
+});
+
+describe("Library's city scan over slim rows with titles and links", () => {
+  it(
+    "counts every save it counted before the rows carried titles and links",
+    { timeout: 60_000 },
+    async () => {
+      const { base, t, userId } = await setup();
+      const places = ["p".repeat(3_700)];
+      for (let start = 0; start < 1_000; start += 50) {
+        await base.run(async (ctx) => {
+          for (let i = start; i < start + 50; i += 1) {
+            await insertSave(ctx, {
+              userId,
+              type: "link",
+              status: "ready",
+              title: `Lisbon ${i} ${"t".repeat(300)}`,
+              url: `https://example.com/${i}/${"u".repeat(300)}`,
+              cities: ["Lisbon"],
+              places,
+              tags: [],
+              searchText: `Lisbon ${i}`,
+            });
+          }
+        });
+      }
+
+      const cities = await t.query(api.items.listCities, {});
+      expect(cities).toEqual([
+        expect.objectContaining({ city: "Lisbon", count: 1_000 }),
+      ]);
+    },
+  );
+});
+
 describe("a city space filed before every save fit", () => {
   it("reads its newest saves first once the older ones are filed", async () => {
     const { base, t, userId, seed } = await setup();

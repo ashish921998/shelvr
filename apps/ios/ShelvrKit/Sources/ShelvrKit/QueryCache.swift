@@ -5,7 +5,7 @@ import Foundation
 
 public final class QueryCache: Sendable {
   public static let browsing: Set<String> = [
-    "items:listItemsPage", "items:listCities", "items:getItem", "items:listCityItems",
+    "items:listItemsPage", "items:listCities", "items:getItem", "items:listCitySaves",
     "mapPlaces:listMapPlaces", "places:inArea",
     "placeVisits:listVisits", "placeVisits:listPassportStamps", "placeVisits:cityCompletion",
     "placeVisits:listBadgeStamps", "placeVisits:passportTogether", "cityStamps:listCityStamps",

@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { insertSave, newConvexTest } from "./test.setup";
 import { api } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
 
 type Pin = {
   name: string;
@@ -25,20 +26,34 @@ async function setup() {
   const save = (
     owner: string,
     placePins: Pin[],
-    options: { tags?: string[]; status?: "ready" | "processing" } = {},
+    options: {
+      tags?: string[];
+      status?: "ready" | "processing";
+      photo?: boolean;
+      heroImageUrl?: string;
+    } = {},
   ) =>
     base.run(async (ctx) => {
       return await insertSave(ctx, {
         userId: owner,
-        type: "link",
+        type: options.photo ? "image" : "link",
         status: options.status ?? "ready",
         title: "A reel",
         placePins,
         tags: options.tags ?? [],
         searchText: "A reel",
+        ...(options.photo
+          ? { storageId: await ctx.storage.store(new Blob(["photo"])) }
+          : {}),
+        ...(options.heroImageUrl ? { heroImageUrl: options.heroImageUrl } : {}),
       });
     });
-  return { t, save, userId, otherId };
+  const photoUrl = (itemId: Id<"items">) =>
+    base.run(async (ctx) => {
+      const item = await ctx.db.get(itemId);
+      return item?.storageId ? await ctx.storage.getUrl(item.storageId) : null;
+    });
+  return { t, save, photoUrl, userId, otherId };
 }
 
 describe("listMapPlaces", () => {
@@ -182,6 +197,40 @@ describe("listMapPlaces", () => {
     const newest = await save(userId, [pin]);
     expect(await t.query(api.mapPlaces.listMapPlaces, {})).toMatchObject([
       { itemId: newest, cuisine: "coffee", kinds: ["food", "coffee"] },
+    ]);
+  });
+
+  it("returns each save's stored photo, never a page-controlled cover URL", async () => {
+    const { t, save, photoUrl, userId } = await setup();
+    const plain = await save(userId, [{ name: "Plain", lat: 3, lng: 3 }]);
+    const cover = await save(userId, [{ name: "Cover", lat: 2, lng: 2 }], {
+      heroImageUrl: "http://127.0.0.1/private",
+    });
+    const photo = await save(userId, [{ name: "Photo", lat: 1, lng: 1 }], {
+      photo: true,
+    });
+    const stored = await photoUrl(photo);
+    expect(stored).toMatch(/^https?:\/\//);
+    const places = await t.query(api.mapPlaces.listMapPlaces, {});
+    expect(places.map((place) => [place.itemId, place.imageUrl])).toEqual([
+      [photo, stored],
+      [cover, undefined],
+      [plain, undefined],
+    ]);
+    expect(places[1]).not.toHaveProperty("imageUrl");
+    expect(places[2]).not.toHaveProperty("imageUrl");
+  });
+
+  it("shows a spot saved twice with the photo of the save it opens", async () => {
+    const { t, save, photoUrl, userId } = await setup();
+    const pin = { name: "Café Uno", lat: 40.7, lng: -74 };
+    await save(userId, [pin], { photo: true });
+    const newer = await save(userId, [pin], { photo: true });
+    expect(await t.query(api.mapPlaces.listMapPlaces, {})).toEqual([
+      expect.objectContaining({
+        itemId: newer,
+        imageUrl: await photoUrl(newer),
+      }),
     ]);
   });
 });

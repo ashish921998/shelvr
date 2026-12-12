@@ -4,8 +4,8 @@ import ShelvrKit
 import SwiftUI
 
 struct ActiveTripLinksView: View {
-  struct Page: Decodable {
-    struct Trip: Decodable { let _id, city: String; let name: String? }
+  nonisolated struct Page: Decodable {
+    nonisolated struct Trip: Decodable { let _id, city: String; let name: String? }
     let page: [Trip]
     let isDone: Bool
     let continueCursor: String

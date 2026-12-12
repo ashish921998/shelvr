@@ -8,7 +8,7 @@ private struct SiriNoteTooLong: LocalizedError {
   var errorDescription: String? { String(localized: "This note is too long. Shorten it and try again.") }
 }
 
-private enum SiriSave {
+private nonisolated enum SiriSave {
   case link(URL)
   case note(String)
   case image(ImportPhoto, context: String?, sticker: Bool = false)
