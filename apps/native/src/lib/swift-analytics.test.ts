@@ -34,8 +34,10 @@ const SWIFT: Record<keyof AnalyticsEventProperties, SwiftStatus> = {
   feedback_invitation_dismissed: {
     missing: "Swift has no feedback invitation",
   },
-  feedback_opened: "sent",
-  feedback_submitted: "sent",
+  feedback_opened: { missing: "Swift opens the support chat instead" },
+  feedback_submitted: { missing: "Swift opens the support chat instead" },
+  support_opened: "sent",
+  support_message_sent: "sent",
   item_opened: "sent",
   item_action: "sent",
   item_deleted: "sent",

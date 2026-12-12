@@ -339,6 +339,8 @@ export type AnalyticsEventProperties = {
     char_count: number;
     delivery: "scheduled" | "unconfigured";
   };
+  support_opened: Record<string, never>;
+  support_message_sent: { char_count: number };
   onboarding_demo_submitted: Record<string, never>;
   onboarding_share_practice: {
     outcome:

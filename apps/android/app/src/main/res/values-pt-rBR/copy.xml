@@ -227,6 +227,17 @@
     <string name="notifications_remindersDisabledBody" formatted="false">Permita notificações do Shelvr nas configurações do dispositivo para receber lembretes dos seus salvos.</string>
     <string name="feedback_open" formatted="false">Enviar comentários</string>
     <string name="support_contact" formatted="false">Contatar suporte</string>
+    <string name="support_title" formatted="false">Ajuda e comentários</string>
+    <string name="support_intro" formatted="false">Como posso ajudar com o Shelvr?</string>
+    <string name="support_aiNotice" formatted="false">O Google Gemini usa sua pergunta e as mensagens recentes para responder com base no guia do Shelvr. Contatar o suporte abre seu app de e-mail sem compartilhar esta conversa.</string>
+    <string name="support_placeholder" formatted="false">Pergunte sobre o Shelvr</string>
+    <string name="support_messageLabel" formatted="false">Pergunte sobre o Shelvr</string>
+    <string name="support_unavailable" formatted="false">Não consigo ajudar com isso aqui. Toque em Contatar suporte para falar com a equipe.</string>
+    <string name="support_copyAddress" formatted="false">Copiar endereço de e-mail</string>
+    <string name="support_assistantName" formatted="false">Assistente da Shelvr</string>
+    <string name="support_you" formatted="false">Você</string>
+    <string name="support_typing" formatted="false">O assistente está escrevendo uma resposta</string>
+    <string name="support_sendFailed" formatted="false">Não foi possível enviar sua mensagem. Tente de novo.</string>
     <string name="pro_restoring" formatted="false">Restaurando compras…</string>
     <string name="pro_restore" formatted="false">Restaurar compras</string>
     <string name="legal_terms" formatted="false">Termos de serviço</string>

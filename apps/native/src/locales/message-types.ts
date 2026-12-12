@@ -221,6 +221,17 @@ type MessageParams = {
   "notifications.remindersDisabledBody": undefined;
   "feedback.open": undefined;
   "support.contact": undefined;
+  "support.title": undefined;
+  "support.intro": undefined;
+  "support.aiNotice": undefined;
+  "support.placeholder": undefined;
+  "support.messageLabel": undefined;
+  "support.unavailable": undefined;
+  "support.copyAddress": undefined;
+  "support.assistantName": undefined;
+  "support.you": undefined;
+  "support.typing": undefined;
+  "support.sendFailed": undefined;
   "pro.restoring": undefined;
   "pro.restore": undefined;
   "legal.terms": undefined;

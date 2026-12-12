@@ -26,7 +26,7 @@ import {
 import {
   feedbackDeliveryStatusValidator,
   feedbackPlatformValidator,
-  feedbackSurfaceValidator,
+  feedbackStoredSurfaceValidator,
 } from "./model/feedbackFields";
 import {
   tripDayValidator,
@@ -327,7 +327,7 @@ export default defineSchema({
   feedbackSubmissions: defineTable({
     userId: v.string(),
     message: v.string(),
-    surface: feedbackSurfaceValidator,
+    surface: feedbackStoredSurfaceValidator,
     platform: v.optional(feedbackPlatformValidator),
     appVersion: v.optional(v.string()),
     buildVariant: v.optional(v.string()),

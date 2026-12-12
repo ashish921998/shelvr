@@ -226,6 +226,17 @@
     <string name="notifications_remindersDisabledBody" formatted="false">Erlaube Shelvr-Mitteilungen in den Geräteeinstellungen, um Erinnerungen an deine gespeicherten Inhalte zu erhalten.</string>
     <string name="feedback_open" formatted="false">Feedback senden</string>
     <string name="support_contact" formatted="false">Support kontaktieren</string>
+    <string name="support_title" formatted="false">Hilfe &amp; Feedback</string>
+    <string name="support_intro" formatted="false">Wie kann ich dir bei Shelvr helfen?</string>
+    <string name="support_aiNotice" formatted="false">Google Gemini beantwortet deine Frage anhand des Shelvr-Leitfadens und des letzten Chatverlaufs. „Support kontaktieren“ öffnet deine E-Mail-App, ohne den Chat zu teilen.</string>
+    <string name="support_placeholder" formatted="false">Frage zu Shelvr stellen</string>
+    <string name="support_messageLabel" formatted="false">Frage zu Shelvr stellen</string>
+    <string name="support_unavailable" formatted="false">Hier kann ich dir damit nicht helfen. Tippe auf „Support kontaktieren“, um das Team zu erreichen.</string>
+    <string name="support_copyAddress" formatted="false">E-Mail-Adresse kopieren</string>
+    <string name="support_assistantName" formatted="false">Shelvr-Assistent</string>
+    <string name="support_you" formatted="false">Du</string>
+    <string name="support_typing" formatted="false">Der Assistent schreibt eine Antwort</string>
+    <string name="support_sendFailed" formatted="false">Deine Nachricht konnte nicht gesendet werden. Versuch es noch einmal.</string>
     <string name="pro_restoring" formatted="false">Käufe werden wiederhergestellt…</string>
     <string name="pro_restore" formatted="false">Käufe wiederherstellen</string>
     <string name="legal_terms" formatted="false">Nutzungsbedingungen</string>

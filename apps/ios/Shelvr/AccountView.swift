@@ -67,11 +67,11 @@ struct AccountView: View {
         }
         .onAppear { if appearance == "neutralDark" { appearance = "warmDark" } }
         if user != nil {
-          NavigationLink(copy("feedback.open")) { FeedbackView().scrollContentBackground(.hidden).background(palette.background.ignoresSafeArea()) }
+          NavigationLink { SupportChatView() } label: { Text(copy("support.title")) }
         } else if userLoaded {
-          Link(destination: FeedbackView.support) { SettingsRowLabel(title: copy("support.contact"), external: true) }
+          Link(destination: SupportConversation.contactURL) { SettingsRowLabel(title: copy("support.contact"), external: true) }
         } else {
-          Text(copy("feedback.open")).redacted(reason: .placeholder).accessibilityHidden(true)
+          Text(copy("support.title")).redacted(reason: .placeholder).accessibilityHidden(true)
         }
         NavigationLink(copy("profile.settings")) { AccountSettingsView().scrollContentBackground(.hidden).background(palette.background.ignoresSafeArea()) }
       }
@@ -111,65 +111,6 @@ struct AccountView: View {
           planConfirmed = !fetched.cached
         }
       } catch { if !Task.isCancelled { planFailed = true; plan = nil } }
-    }
-  }
-
-}
-
-private struct FeedbackView: View {
-  @Environment(Backend.self) private var backend
-  @Environment(\.copy) private var copy
-  @State private var message = ""
-  @State private var sending = false
-  @State private var sent = false
-  @State private var failed = false
-
-  var body: some View {
-    PaletteForm {
-      if sent { Text(copy("feedback.thanks")) }
-      else {
-        Section {
-          TextField(copy("feedback.placeholder"), text: $message, axis: .vertical)
-            .lineLimit(4...10)
-            .disabled(sending)
-            .accessibilityLabel(copy("feedback.messageLabel"))
-        } header: { Text(copy("feedback.prompt")) } footer: { Text(copy("feedback.replyNotice")) }
-        Button(copy(sending ? "feedback.sending" : "feedback.send"), action: submit)
-          .disabled(sending || message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || message.utf16.count > 1000)
-        Text("\(message.utf16.count) / 1000").font(.caption).foregroundStyle(.secondary)
-        if failed {
-          Text(copy("feedback.sendFailedContact"))
-          Link(destination: Self.support) { SettingsRowLabel(title: copy("support.contact"), external: true) }
-        }
-      }
-    }.navigationTitle(copy("feedback.open"))
-      .onAppear { Analytics.capture("feedback_opened", ["surface": "profile"]) }
-  }
-
-  static let support = URL(string: "mailto:ashish921998@zohomail.in?subject=Shelvr%20Support")!
-
-  private func submit() {
-    guard !sending, let owner = backend.userID else { return }
-    let session = backend.sessionGeneration
-    sending = true; failed = false
-    let content = message.trimmingCharacters(in: .whitespacesAndNewlines)
-    Task {
-      defer { sending = false }
-      guard backend.userID == owner, backend.sessionGeneration == session else { return }
-      do {
-        nonisolated struct Receipt: Decodable { let deliveryState: String }
-        let receipt: Receipt = try await backend.client.mutation("feedback:submitFeedback", with: [
-          "message": content, "platform": "ios", "surface": "profile",
-          "buildVariant": backend.environment.variant.rawValue,
-          "appVersion": Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String])
-        guard !Task.isCancelled, backend.userID == owner, backend.sessionGeneration == session else { return }
-        Analytics.capture("feedback_submitted", ["surface": "profile", "char_count": content.utf16.count, "delivery": receipt.deliveryState])
-        sent = true; message = ""
-      } catch {
-        guard !Task.isCancelled, backend.userID == owner, backend.sessionGeneration == session else { return }
-        Analytics.failure("feedback_submit_failed")
-        failed = true
-      }
     }
   }
 }

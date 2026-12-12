@@ -225,6 +225,17 @@
     <string name="notifications_remindersDisabledBody" formatted="false">저장 항목 리마인더를 받으려면 기기 설정에서 Shelvr 알림을 허용하세요.</string>
     <string name="feedback_open" formatted="false">의견 보내기</string>
     <string name="support_contact" formatted="false">고객 지원 문의</string>
+    <string name="support_title" formatted="false">도움말 및 의견</string>
+    <string name="support_intro" formatted="false">Shelvr에 대해 무엇이 궁금하신가요?</string>
+    <string name="support_aiNotice" formatted="false">Google Gemini가 질문과 최근 대화를 바탕으로 Shelvr 가이드에 따라 답변합니다. 고객 지원 문의를 누르면 대화는 공유되지 않고 이메일 앱이 열립니다.</string>
+    <string name="support_placeholder" formatted="false">Shelvr에 대해 질문하기</string>
+    <string name="support_messageLabel" formatted="false">Shelvr에 대해 질문하기</string>
+    <string name="support_unavailable" formatted="false">여기서는 도와드리기 어려워요. 고객 지원 문의를 눌러 팀에 연락해 주세요.</string>
+    <string name="support_copyAddress" formatted="false">이메일 주소 복사</string>
+    <string name="support_assistantName" formatted="false">Shelvr 어시스턴트</string>
+    <string name="support_you" formatted="false">나</string>
+    <string name="support_typing" formatted="false">어시스턴트가 답변을 작성하고 있어요</string>
+    <string name="support_sendFailed" formatted="false">메시지를 보내지 못했어요. 다시 시도해 주세요.</string>
     <string name="pro_restoring" formatted="false">구매 복원 중…</string>
     <string name="pro_restore" formatted="false">구매 복원</string>
     <string name="legal_terms" formatted="false">서비스 이용약관</string>
