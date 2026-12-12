@@ -2,11 +2,11 @@ import ShelvrKit
 import SwiftUI
 
 struct AccountView: View {
-  struct CurrentUser: Decodable {
+  nonisolated struct CurrentUser: Decodable {
     let _id: String
     let email: String?
   }
-  private struct Plan: Decodable {
+  private nonisolated struct Plan: Decodable {
     let status: String
     let expiresAt: Double?
     func active(at date: Date) -> Bool {
@@ -155,7 +155,7 @@ private struct FeedbackView: View {
       defer { sending = false }
       guard backend.userID == owner, backend.sessionGeneration == session else { return }
       do {
-        struct Receipt: Decodable { let deliveryState: String }
+        nonisolated struct Receipt: Decodable { let deliveryState: String }
         let receipt: Receipt = try await backend.client.mutation("feedback:submitFeedback", with: [
           "message": content, "platform": "ios", "surface": "profile",
           "buildVariant": backend.environment.variant.rawValue,

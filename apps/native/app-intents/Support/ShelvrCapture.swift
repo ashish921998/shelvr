@@ -6,7 +6,7 @@ import Security
 /// `convex/appIntents.ts`); it lives in the keychain, readable after first unlock so a locked
 /// phone can still capture. The server applies the same Pro gate, rate limit, and photo quota as
 /// a save made in the app, and every call carries an operation id so a retry never saves twice.
-enum ShelvrCapture {
+nonisolated enum ShelvrCapture {
   struct Credentials: Codable {
     let siteUrl: String
     let token: String
