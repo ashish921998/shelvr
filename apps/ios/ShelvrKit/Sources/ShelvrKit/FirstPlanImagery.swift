@@ -6,13 +6,31 @@ extension FirstPlan {
     if trip { return [destination, "plan-" + (focus ?? .sights).rawValue] }
     return ["plan-" + (style ?? .coffee).rawValue, destination]
   }
+}
 
-  public static func matchesPhoto(name: String, candidate: String, distanceInMeters: Double) -> Bool {
-    func normalized(_ text: String) -> String {
-      text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: Locale(identifier: "en_US_POSIX"))
-        .filter { $0.isLetter || $0.isNumber }
+extension FirstPlan.Stop {
+  public var kind: PlaceKind {
+    switch label {
+    case "trip.slotWalk", "onboarding.sceneMorning", "onboarding.sceneAfternoon": .activities
+    case "trip.slotDrinks": .drinks
+    case "trip.slotDessert": .dessert
+    case "trip.slotCoffee": .coffee
+    default: .food
     }
-    let expected = normalized(name)
-    return distanceInMeters <= 40_000 && !expected.isEmpty && expected == normalized(candidate)
+  }
+
+  public func icon(in city: FirstPlan.City?) -> String {
+    if let key = city?.icons?[name], let icon = MapPlace.stopIcon(key) { return icon }
+    if kind != .activities, let cuisine = MapPlace.cuisineIcon(named: name) { return cuisine }
+    let key = switch label {
+    case "trip.slotWalk": "Park"
+    case "trip.slotDrinks": "cocktails"
+    case "trip.slotDessert": "dessert"
+    case "trip.slotCoffee": "coffee"
+    case "trip.slotBrunch": "brunch"
+    case "onboarding.sceneMorning", "onboarding.sceneAfternoon": "Landmark"
+    default: "Restaurant"
+    }
+    return MapPlace.stopIcon(key) ?? "📍"
   }
 }

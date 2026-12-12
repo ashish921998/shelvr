@@ -106,7 +106,7 @@ Shelvr does **not** record microphone audio and does not request microphone acce
 
 - Account email via Apple/Google.
 - Saved URLs, extracted page content and spoken words, and the places Gemini finds in them (AI runs automatically unless the account has a previously recorded opt-out).
-- Apple Maps receives place names to pin trip stops. The first plan also searches Apple Maps for each suggested public venue by name and city, using a sample pin as the search center. A unique nearby name match can show a Look Around street preview. Other stops show activity icons. This does not request the person’s location.
+- Apple Maps receives place names to pin trip stops. The first plan uses bundled landmark thumbnails and activity icons. Showing the plan does not request the person’s location or look up its stops online.
 - Shared list members see the list's places and each other's first names.
 - Voters on a vote link: their choices and an optional first name, seen only by the person who sent the link and deleted with the link.
 - Cities the user marks as visited, from a fixed list of 25, stored with the account as Passport city stamps and shown only to that user.

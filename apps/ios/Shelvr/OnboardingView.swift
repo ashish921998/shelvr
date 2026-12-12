@@ -44,7 +44,7 @@ struct OnboardingGate: View {
   }
 }
 
-struct SampleReel: Decodable, Identifiable {
+private struct SampleReel: Decodable, Identifiable {
   struct Spot: Decodable { let name: String; let lat, lng: Double }
   let id, creator: String
   let url: URL

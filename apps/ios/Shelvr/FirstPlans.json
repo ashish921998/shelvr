@@ -16,7 +16,13 @@
         "El Xampanyet"
       ],
       ["La Sagrada Família", "Cerveceria Catalana", "Park Güell", "Berbena"]
-    ]
+    ],
+    "photos": {
+      "La Sagrada Família": "stop-sagrada-familia"
+    },
+    "icons": {
+      "CAUA CACAO ROASTERS": "dessert"
+    }
   },
   "lisbon": {
     "dinner": "Plano Restaurante",
@@ -40,7 +46,13 @@
         "Torre de Belém",
         "O Frade"
       ]
-    ]
+    ],
+    "photos": {
+      "Torre de Belém": "stop-belem-tower"
+    },
+    "icons": {
+      "Castelo de São Jorge": "Castle"
+    }
   },
   "london": {
     "dinner": "Dishoom",
@@ -54,7 +66,16 @@
     "days": [
       ["Covent Garden Market", "Kiln", "Carnaby Street", "Andrew Edmunds"],
       ["Southwark Cathedral", "Padella", "Tower Bridge", "José Tapas Bar"]
-    ]
+    ],
+    "photos": {
+      "Tower Bridge": "stop-tower-bridge"
+    },
+    "icons": {
+      "Gelupo": "ice cream",
+      "Borough Market": "FoodMarket",
+      "Covent Garden Market": "FoodMarket",
+      "Padella": "pasta"
+    }
   },
   "los-angeles": {
     "dinner": "Donna's",
@@ -68,7 +89,15 @@
     "days": [
       ["Griffith Observatory", "Kismet", "Hollyhock House", "All Time"],
       ["Santa Monica Pier", "Gjusta", "Venice Canals", "Felix Trattoria"]
-    ]
+    ],
+    "photos": {
+      "Griffith Observatory": "stop-griffith-observatory"
+    },
+    "icons": {
+      "The Chocolate Dispensary": "dessert",
+      "Felix Trattoria": "pasta",
+      "Santa Monica Pier": "AmusementPark"
+    }
   },
   "new-york": {
     "dinner": "Via Carota",
@@ -82,7 +111,19 @@
     "days": [
       ["The High Line", "Via Carota", "Washington Square Park", "L'Artusi"],
       ["Brooklyn Bridge", "Juliana's", "Brooklyn Bridge Park", "Celestine"]
-    ]
+    ],
+    "photos": {
+      "Brooklyn Bridge": "stop-brooklyn-bridge"
+    },
+    "icons": {
+      "Via Carota": "pasta",
+      "Katz's Delicatessen": "sandwiches",
+      "Joe's Pizza": "pizza",
+      "The High Line": "Park",
+      "Washington Square Park": "Park",
+      "Juliana's": "pizza",
+      "Brooklyn Bridge Park": "Park"
+    }
   },
   "paris": {
     "dinner": "Le Relais de l'Entrecôte",
@@ -101,7 +142,15 @@
         "Chez Janou"
       ],
       ["Panthéon", "Bouillon Racine", "Jardin du Luxembourg", "Les Papilles"]
-    ]
+    ],
+    "photos": {
+      "Notre-Dame de Paris": "stop-notre-dame-paris"
+    },
+    "icons": {
+      "Berthillon": "ice cream",
+      "Panthéon": "Museum",
+      "Jardin du Luxembourg": "Park"
+    }
   },
   "prague": {
     "dinner": "Kampa Park",
@@ -125,7 +174,13 @@
         "Petřín Lookout Tower",
         "Terasa U Zlaté studně"
       ]
-    ]
+    ],
+    "photos": {
+      "Charles Bridge": "stop-charles-bridge"
+    },
+    "icons": {
+      "Prague Castle": "Castle"
+    }
   },
   "san-francisco": {
     "dinner": "Good Good Culture Club",
@@ -144,7 +199,16 @@
         "Foreign Cinema"
       ],
       ["Lombard Street", "Swan Oyster Depot", "Coit Tower", "Cotogna"]
-    ]
+    ],
+    "photos": {
+      "Lombard Street": "stop-lombard-street"
+    },
+    "icons": {
+      "Kokak Chocolates": "dessert",
+      "Flour + Water": "pasta",
+      "Tartine Bakery": "bakery",
+      "Swan Oyster Depot": "seafood"
+    }
   },
   "seoul": {
     "dinner": "Tosokchon Samgyetang",
@@ -168,7 +232,13 @@
         "Dongdaemun Design Plaza",
         "Woo Lae Oak"
       ]
-    ]
+    ],
+    "photos": {
+      "Gyeongbokgung Palace": "stop-gyeongbokgung-palace"
+    },
+    "icons": {
+      "Gaeseong Mandu Koong": "dumplings"
+    }
   },
   "tokyo": {
     "dinner": "Menchirashi",
@@ -187,7 +257,14 @@
         "Kaikaya by the Sea"
       ],
       ["Senso-ji", "Daikokuya Tempura", "Tokyo Skytree", "Otafuku"]
-    ]
+    ],
+    "photos": {
+      "Shibuya Scramble Crossing": "stop-shibuya-crossing",
+      "Senso-ji": "stop-sensoji-temple"
+    },
+    "icons": {
+      "Fuunji": "noodles"
+    }
   },
   "toronto": {
     "dinner": "Pizzeria Badiali",
@@ -211,7 +288,14 @@
         "Chinatown",
         "Grey Gardens"
       ]
-    ]
+    ],
+    "photos": {
+      "CN Tower": "stop-cn-tower"
+    },
+    "icons": {
+      "Pizzeria Badiali": "pizza",
+      "Seven Lives Tacos y Mariscos": "tacos"
+    }
   },
   "chicago": {
     "dinner": "Cafe Ba-Ba-Reeba!",
@@ -235,7 +319,16 @@
         "International Museum of Surgical Science",
         "3 Arts Club Cafe at RH Chicago"
       ]
-    ]
+    ],
+    "icons": {
+      "North Avenue Beach": "Beach",
+      "Au Cheval": "burger",
+      "Pizzeria Portofino": "pizza",
+      "Sushi-san": "sushi",
+      "Museum of Illusions Chicago": "Museum",
+      "Peggy Notebaert Nature Museum": "Museum",
+      "International Museum of Surgical Science": "Museum"
+    }
   },
   "seattle": {
     "dinner": "Momiji Capitol Hill",
@@ -259,7 +352,19 @@
         "Overlook Walk",
         "Momiji Capitol Hill"
       ]
-    ]
+    ],
+    "photos": {
+      "Pike Place Market": "stop-pike-place-market"
+    },
+    "icons": {
+      "Momiji Capitol Hill": "sushi",
+      "Lowrider Cookie Company": "bakery",
+      "Umi Sake House": "sushi",
+      "Sushi Kashiba": "sushi",
+      "Biscuit Bitch Pike Place": "sandwiches",
+      "Olympic Sculpture Park": "Park",
+      "Seattle Aquarium": "Aquarium"
+    }
   },
   "austin": {
     "dinner": "Perla's",
@@ -283,7 +388,16 @@
         "French Legation State Historic Site",
         "Suerte"
       ]
-    ]
+    ],
+    "photos": {
+      "Blanton Museum of Art": "stop-blanton-museum-of-art"
+    },
+    "icons": {
+      "Perla's": "seafood",
+      "Nixta Taqueria": "tacos",
+      "Lora Reynolds Gallery": "Museum",
+      "Bullock Texas State History Museum": "Museum"
+    }
   },
   "dallas": {
     "dinner": "Mexican Sugar",
@@ -302,7 +416,15 @@
         "Miriam Cocina Latina"
       ],
       ["Meadows Museum", "Anchor Sushi Bar", "Connor Park", "Namo"]
-    ]
+    ],
+    "photos": {
+      "The Sixth Floor Museum at Dealey Plaza": "stop-dallas-dealey-plaza"
+    },
+    "icons": {
+      "Dallas Museum of Art": "Museum",
+      "Anchor Sushi Bar": "sushi",
+      "Meadows Museum": "Museum"
+    }
   },
   "las-vegas": {
     "dinner": "Le Cirque",
@@ -326,7 +448,14 @@
         "Atomic Museum",
         "Primal Steakhouse"
       ]
-    ]
+    ],
+    "icons": {
+      "Bellagio Conservatory & Botanical Gardens": "Park",
+      "Secret Pizza": "pizza",
+      "Primal Steakhouse": "steak",
+      "Arte Museum Las Vegas": "Museum",
+      "Atomic Museum": "Museum"
+    }
   },
   "vancouver": {
     "dinner": "Alouette Bistro",
@@ -350,7 +479,16 @@
         "Chinese Canadian Museum",
         "The Poke Guy"
       ]
-    ]
+    ],
+    "photos": {
+      "Vancouver Art Gallery": "stop-vancouver-art-gallery"
+    },
+    "icons": {
+      "English Bay Beach": "Beach",
+      "Museum of Vancouver": "Museum",
+      "Chinese Cultural Centre Museum": "Museum",
+      "Chinese Canadian Museum": "Museum"
+    }
   },
   "montreal": {
     "dinner": "L'Express",
@@ -374,7 +512,10 @@
         "Mary, Queen of the World Cathedral",
         "Campo"
       ]
-    ]
+    ],
+    "photos": {
+      "Notre-Dame Basilica of Montreal": "stop-montreal-notre-dame"
+    }
   },
   "madrid": {
     "dinner": "Saona",
@@ -398,7 +539,11 @@
         "Fernán Gómez Centro Cultural de la Villa",
         "La Paella de la Reina"
       ]
-    ]
+    ],
+    "icons": {
+      "Museo Nacional Centro de Arte Reina Sofía": "Museum",
+      "Lázaro Galdiano Museum": "Museum"
+    }
   },
   "berlin": {
     "dinner": "3 Sisters",
@@ -417,7 +562,13 @@
         "Mustafa's Gemüse Kebap"
       ],
       ["The Wall Museum", "Silo Coffee", "Görlitzer Park", "Gazzo"]
-    ]
+    ],
+    "icons": {
+      "Görlitzer Park": "Park",
+      "German Spy Museum": "Museum",
+      "Jewish Museum Berlin": "Museum",
+      "The Wall Museum": "Museum"
+    }
   },
   "florence": {
     "dinner": "En cucina casalinga giapponese",
@@ -441,7 +592,15 @@
         "Basilica di Santo Spirito",
         "Aji Tei"
       ]
-    ]
+    ],
+    "photos": {
+      "Basilica of Santa Maria Novella": "stop-santa-maria-novella"
+    },
+    "icons": {
+      "Nima Sushi": "sushi",
+      "Koto Ramen Via Verdi": "noodles",
+      "Trattoria Mario": "pasta"
+    }
   },
   "amsterdam": {
     "dinner": "Foodhallen",
@@ -460,7 +619,16 @@
         "Chun Café Berenstraat"
       ],
       ["Banksy Museum Amsterdam", "Oficina", "Museum Villa", "Winkel 43"]
-    ]
+    ],
+    "photos": {
+      "Rijksmuseum": "stop-rijksmuseum"
+    },
+    "icons": {
+      "nNea Pizza": "pizza",
+      "Van Gogh Museum": "Museum",
+      "Banksy Museum Amsterdam": "Museum",
+      "Museum Villa": "Museum"
+    }
   },
   "rome": {
     "dinner": "Retrobottega",
@@ -484,7 +652,14 @@
         "Galleria Borghese",
         "Ristorante Il Fellini-Tradizione in Cucina-"
       ]
-    ]
+    ],
+    "photos": {
+      "Galleria Borghese": "stop-galleria-borghese"
+    },
+    "icons": {
+      "Fatamorgana Monti": "ice cream",
+      "Capitoline Museums": "Museum"
+    }
   },
   "copenhagen": {
     "dinner": "Juju",
@@ -508,7 +683,12 @@
         "Frederiksberg Have",
         "Pho Saigon"
       ]
-    ]
+    ],
+    "icons": {
+      "Banh Mi Cph": "sandwiches",
+      "Frederiksberg Have": "Park",
+      "Nikolaj Art Gallery": "Museum"
+    }
   },
   "milan": {
     "dinner": "Pescherie Riunite - Montenero",
@@ -532,7 +712,14 @@
         "Fondazione Luigi Rovati",
         "Il Ristorante - Niko Romito"
       ]
-    ]
+    ],
+    "photos": {
+      "Duomo di Milano": "stop-duomo-milan",
+      "Basilica di Santa Maria delle Grazie": "stop-santa-maria-delle-grazie"
+    },
+    "icons": {
+      "Casa museo Boschi di Stefano": "Museum"
+    }
   },
   "miami": {
     "dinner": "Mandolin Aegean Bistro",
@@ -556,7 +743,20 @@
         "Pérez Art Museum Miami",
         "Michael's Genuine Food & Drink"
       ]
-    ]
+    ],
+    "photos": {
+      "Vizcaya Museum & Gardens": "stop-vizcaya-museum",
+      "Little Havana": "stop-little-havana",
+      "Wynwood Walls": "stop-wynwood-walls",
+      "Pérez Art Museum Miami": "stop-pamm"
+    },
+    "icons": {
+      "Azucar Ice Cream Company": "ice cream",
+      "Bayfront Park": "Park",
+      "La Sandwicherie": "sandwiches",
+      "Sanguich de Miami": "sandwiches",
+      "Coyo Taco Wynwood": "tacos"
+    }
   },
   "boston": {
     "dinner": "The Daily Catch North End",
@@ -575,7 +775,20 @@
         "Isabella Stewart Gardner Museum",
         "Sweet Cheeks Q"
       ]
-    ]
+    ],
+    "photos": {
+      "Boston Common": "stop-boston-common"
+    },
+    "icons": {
+      "Mike's Pastry": "bakery",
+      "Neptune Oyster": "seafood",
+      "Quincy Market": "FoodMarket",
+      "Faneuil Hall": "FoodMarket",
+      "Museum of Fine Arts Boston": "Museum",
+      "Flour Bakery Fenway": "bakery",
+      "Isabella Stewart Gardner Museum": "Museum",
+      "Sweet Cheeks Q": "steak"
+    }
   },
   "san-diego": {
     "dinner": "Cucina Urbana",
@@ -599,7 +812,17 @@
         "Sunset Cliffs Natural Park",
         "Hodad's Ocean Beach"
       ]
-    ]
+    ],
+    "photos": {
+      "Balboa Park": "stop-balboa-park"
+    },
+    "icons": {
+      "The Taco Stand La Jolla": "tacos",
+      "Ironside Fish & Oyster": "seafood",
+      "Sunset Cliffs Natural Park": "Beach",
+      "Hodad's Ocean Beach": "burger",
+      "San Diego Museum of Art": "Museum"
+    }
   },
   "houston": {
     "dinner": "Xochi",
@@ -623,7 +846,16 @@
         "Hermann Park",
         "Brennan's of Houston"
       ]
-    ]
+    ],
+    "photos": {
+      "Hermann Park": "stop-hermann-park"
+    },
+    "icons": {
+      "Milk + Sugar": "ice cream",
+      "Truth BBQ": "bbq",
+      "The Menil Collection": "Museum",
+      "Houston Museum of Natural Science": "Museum"
+    }
   },
   "atlanta": {
     "dinner": "Canoe",
@@ -647,7 +879,19 @@
         "Historic Fourth Ward Park",
         "Two Urban Licks"
       ]
-    ]
+    ],
+    "photos": {
+      "Piedmont Park": "stop-piedmont-park",
+      "Georgia Aquarium": "stop-georgia-aquarium"
+    },
+    "icons": {
+      "Butter & Cream": "ice cream",
+      "Fox Bros. Bar-B-Q": "bbq",
+      "The Varsity": "burger",
+      "Atlanta Botanical Garden": "Park",
+      "Ponce City Market": "FoodMarket",
+      "Historic Fourth Ward Park": "Park"
+    }
   },
   "nashville": {
     "dinner": "Rolf and Daughters",
@@ -671,7 +915,17 @@
         "Grand Ole Opry",
         "The Pharmacy Burger Parlor"
       ]
-    ]
+    ],
+    "icons": {
+      "Five Daughters Bakery": "donuts",
+      "Centennial Park": "Park",
+      "Country Music Hall of Fame and Museum": "Museum",
+      "Ryman Auditorium": "MusicVenue",
+      "The Parthenon": "Museum",
+      "Martin's Bar-B-Que Joint": "bbq",
+      "Grand Ole Opry": "MusicVenue",
+      "The Pharmacy Burger Parlor": "burger"
+    }
   },
   "denver": {
     "dinner": "Tavernetta",
@@ -695,7 +949,15 @@
         "Larimer Square",
         "Rioja"
       ]
-    ]
+    ],
+    "photos": {
+      "Denver Union Station": "stop-denver-union-station"
+    },
+    "icons": {
+      "Confluence Park": "Park",
+      "Denver Art Museum": "Museum",
+      "Guard and Grace": "steak"
+    }
   },
   "philadelphia": {
     "dinner": "Zahav",
@@ -719,7 +981,16 @@
         "Barnes Foundation",
         "Osteria"
       ]
-    ]
+    ],
+    "photos": {
+      "Independence Hall": "stop-independence-hall-philadelphia"
+    },
+    "icons": {
+      "Reading Terminal Market": "FoodMarket",
+      "Pizzeria Vetri": "pizza",
+      "Barnes Foundation": "Museum",
+      "Philadelphia Museum of Art": "Museum"
+    }
   },
   "washington-dc": {
     "dinner": "Le Diplomate",
@@ -743,7 +1014,14 @@
         "Library of Congress",
         "Rose's Luxury"
       ]
-    ]
+    ],
+    "photos": {
+      "Lincoln Memorial": "stop-lincoln-memorial"
+    },
+    "icons": {
+      "United States Capitol": "Museum",
+      "Eastern Market": "FoodMarket"
+    }
   },
   "portland": {
     "dinner": "Le Pigeon",
@@ -767,7 +1045,15 @@
         "International Rose Test Garden",
         "Papa Haydn"
       ]
-    ]
+    ],
+    "photos": {
+      "Portland Japanese Garden": "stop-portland-japanese-garden"
+    },
+    "icons": {
+      "Salt & Straw NW 23rd": "ice cream",
+      "Lan Su Chinese Garden": "Park",
+      "International Rose Test Garden": "Park"
+    }
   },
   "orlando": {
     "dinner": "The Ravenous Pig",
@@ -786,7 +1072,16 @@
         "The Strand"
       ],
       ["Disney Springs", "The Polite Pig", "ICON Park", "Café Tu Tu Tango"]
-    ]
+    ],
+    "photos": {
+      "Lake Eola Park": "stop-lake-eola"
+    },
+    "icons": {
+      "Harry P. Leu Gardens": "Park",
+      "Disney Springs": "Park",
+      "ICON Park": "AmusementPark",
+      "Orlando Museum of Art": "Museum"
+    }
   },
   "san-antonio": {
     "dinner": "Biga on the Banks",
@@ -800,7 +1095,17 @@
     "days": [
       ["The Alamo", "Schilo's", "San Antonio Museum of Art", "Boudro's"],
       ["Mission San José", "Rosario's", "Confluence Park", "Bliss"]
-    ]
+    ],
+    "photos": {
+      "San Antonio River Walk": "stop-san-antonio-riverwalk",
+      "The Alamo": "stop-the-alamo"
+    },
+    "icons": {
+      "Bakery Lorraine": "bakery",
+      "Mi Tierra Café y Panadería": "tacos",
+      "Confluence Park": "Park",
+      "San Antonio Museum of Art": "Museum"
+    }
   },
   "dubai": {
     "dinner": "Pierchic",
@@ -819,7 +1124,14 @@
         "Ravi Restaurant Satwa"
       ],
       ["Madinat Jumeirah", "Shimmers", "Burj Khalifa", "Thiptara"]
-    ]
+    ],
+    "photos": {
+      "Burj Khalifa": "stop-burj-khalifa"
+    },
+    "icons": {
+      "Mirzam Chocolate Makers": "dessert",
+      "Dubai Gold Souk": "FoodMarket"
+    }
   },
   "bangkok": {
     "dinner": "Supanniga Eating Room Tha Tien",
@@ -838,7 +1150,10 @@
         "The Deck by Arun Residence"
       ],
       ["Wat Arun", "Wang Lang Market", "Jim Thompson House", "Somtum Der Silom"]
-    ]
+    ],
+    "photos": {
+      "Wat Arun": "stop-wat-arun"
+    }
   },
   "singapore": {
     "dinner": "Candlenut",
@@ -857,7 +1172,14 @@
         "Buddha Tooth Relic Temple",
         "Burnt Ends"
       ]
-    ]
+    ],
+    "photos": {
+      "Gardens by the Bay": "stop-gardens-by-the-bay"
+    },
+    "icons": {
+      "Singapore Botanic Gardens": "Park",
+      "National Gallery Singapore": "Museum"
+    }
   },
   "sydney": {
     "dinner": "Bennelong",
@@ -881,7 +1203,16 @@
         "Bondi to Coogee Coastal Walk",
         "Coogee Pavilion"
       ]
-    ]
+    ],
+    "photos": {
+      "Sydney Opera House": "stop-sydney-opera-house",
+      "Bondi Beach": "stop-bondi-beach"
+    },
+    "icons": {
+      "Royal Botanic Garden Sydney": "Park",
+      "Bondi to Coogee Coastal Walk": "Beach",
+      "Museum of Contemporary Art Australia": "Museum"
+    }
   },
   "melbourne": {
     "dinner": "Tipo 00",
@@ -905,7 +1236,16 @@
         "National Gallery of Victoria",
         "Cumulus Inc"
       ]
-    ]
+    ],
+    "photos": {
+      "Queen Victoria Market": "stop-queen-victoria-market"
+    },
+    "icons": {
+      "Tipo 00": "pasta",
+      "Pidapipó Carlton": "ice cream",
+      "Hakata Gensuke Russell Street": "noodles",
+      "National Gallery of Victoria": "Museum"
+    }
   },
   "istanbul": {
     "dinner": "Mikla",
@@ -929,7 +1269,13 @@
         "Basilica Cistern",
         "Hamdi Restaurant Eminönü"
       ]
-    ]
+    ],
+    "photos": {
+      "Hagia Sophia": "stop-hagia-sophia"
+    },
+    "icons": {
+      "Topkapi Palace": "Castle"
+    }
   },
   "vienna": {
     "dinner": "Plachutta Wollzeile",
@@ -948,7 +1294,14 @@
         "Griechenbeisl"
       ],
       ["Schönbrunn Palace", "Café Gloriette", "Belvedere Palace", "Salm Bräu"]
-    ]
+    ],
+    "photos": {
+      "Schönbrunn Palace": "stop-schonbrunn-palace"
+    },
+    "icons": {
+      "Hofburg": "Castle",
+      "Belvedere Palace": "Castle"
+    }
   },
   "budapest": {
     "dinner": "Mazel Tov",
@@ -972,7 +1325,15 @@
         "Buda Castle",
         "Stand25 Bisztró"
       ]
-    ]
+    ],
+    "photos": {
+      "Hungarian Parliament Building": "stop-budapest-parliament"
+    },
+    "icons": {
+      "Gelarto Rosa": "ice cream",
+      "Fisherman's Bastion": "Castle",
+      "Buda Castle": "Castle"
+    }
   },
   "dublin": {
     "dinner": "The Winding Stair",
@@ -996,7 +1357,13 @@
         "Marsh's Library",
         "The Brazen Head"
       ]
-    ]
+    ],
+    "photos": {
+      "Trinity College Dublin": "stop-trinity-college-dublin"
+    },
+    "icons": {
+      "EPIC The Irish Emigration Museum": "Museum"
+    }
   },
   "mexico-city": {
     "dinner": "Contramar",
@@ -1020,7 +1387,14 @@
         "Biblioteca Vasconcelos",
         "Azul Histórico"
       ]
-    ]
+    ],
+    "photos": {
+      "Palacio de Bellas Artes": "stop-palacio-de-bellas-artes"
+    },
+    "icons": {
+      "Taquería Orinoco Roma": "tacos",
+      "Museo Nacional de Antropología": "Museum"
+    }
   },
   "bali": {
     "dinner": "Hujan Locale Ubud",
@@ -1044,7 +1418,15 @@
         "Tegenungan Waterfall",
         "Mozaic Ubud"
       ]
-    ]
+    ],
+    "photos": {
+      "Campuhan Ridge Walk": "stop-campuhan-ridge-walk",
+      "Sacred Monkey Forest Sanctuary": "stop-ubud-monkey-forest",
+      "Tegenungan Waterfall": "stop-tegenungan-waterfall"
+    },
+    "icons": {
+      "Tukies Coconut Shop Ubud": "dessert"
+    }
   },
   "osaka": {
     "dinner": "Mizuno Dotonbori",
@@ -1068,7 +1450,16 @@
         "Shitennoji Temple",
         "Dotonbori Imai"
       ]
-    ]
+    ],
+    "photos": {
+      "Osaka Castle": "stop-osaka-castle"
+    },
+    "icons": {
+      "Harukoma Sushi": "sushi",
+      "Nishinomaru Garden": "Park",
+      "Kuromon Ichiba Market": "FoodMarket",
+      "Ichiran Dotonbori": "noodles"
+    }
   },
   "hong-kong": {
     "dinner": "Yung Kee Restaurant",
@@ -1092,6 +1483,16 @@
         "Avenue of Stars",
         "Hutong"
       ]
-    ]
+    ],
+    "photos": {
+      "Victoria Peak": "stop-victoria-peak"
+    },
+    "icons": {
+      "Bakehouse Soho": "bakery",
+      "Tim Ho Wan Central": "dumplings",
+      "Kau Kee Restaurant": "noodles",
+      "Mak's Noodle Central": "noodles",
+      "Hong Kong Museum of History": "Museum"
+    }
   }
 }

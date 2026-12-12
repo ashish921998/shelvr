@@ -25,6 +25,7 @@ struct FirstPlanCard: View {
   }
 
   var body: some View {
+    let photos = Self.cities[plan.city]?.photos
     let days = Self.cities[plan.city].map { plan.days(in: $0) } ?? []
     VStack(alignment: .leading, spacing: 14) {
       Text(title).font(.largeTitle.bold()).tracking(-0.6).accessibilityAddTraits(.isHeader)
@@ -51,7 +52,7 @@ struct FirstPlanCard: View {
           .frame(height: 126)
           .accessibilityHidden(true)
           ForEach(Array(days[day].enumerated()), id: \.element.name) { index, stop in
-            if index > 0 { Divider().padding(.leading, 76) }
+            if index > 0 { Divider().padding(.leading, 80) }
             if interactive, let url = mapsURL(stop.name) {
               Button { openURL(url) } label: { row(stop, index) }.buttonStyle(.plain)
             } else { row(stop, index) }
@@ -60,6 +61,10 @@ struct FirstPlanCard: View {
         .background(palette.surface, in: .rect(cornerRadius: 24))
         .clipShape(.rect(cornerRadius: 24))
         .overlay { RoundedRectangle(cornerRadius: 24).strokeBorder(palette.border) }
+        if days[day].contains(where: { photos?[$0.name] == "stop-pamm" }) {
+          Text("[PAMM MRD 27](https://commons.wikimedia.org/wiki/File:PAMM_MRD_27.jpg) · © [Phillip Pessar](https://www.flickr.com/photos/southbeachcars/15401350134/) · [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/)")
+            .font(.caption2).tint(palette.muted).underline()
+        }
       } else {
         Text(copy("errors.tryAgain"))
       }
@@ -69,8 +74,7 @@ struct FirstPlanCard: View {
 
   private func row(_ stop: FirstPlan.Stop, _ index: Int) -> some View {
     HStack(spacing: 12) {
-      FirstPlanThumbnail(city: plan.city, stop: stop, number: index + 1)
-        .id(PlacePhotos.Source.planStop(city: plan.city, name: stop.name).id)
+      FirstPlanThumbnail(places: Self.cities[plan.city], stop: stop, number: index + 1, tripDay: plan.trip ? day + 1 : nil)
       VStack(alignment: .leading, spacing: 3) {
         Text(copy(stop.label)).font(.subheadline).foregroundStyle(palette.muted)
         Text(stop.name).font(.headline).multilineTextAlignment(.leading)
@@ -89,45 +93,32 @@ struct FirstPlanCard: View {
 }
 
 private struct FirstPlanThumbnail: View {
-  let city: String
+  let places: FirstPlan.City?
   let stop: FirstPlan.Stop
   let number: Int
-  @State private var photo: UIImage?
+  let tripDay: Int?
   @Environment(\.palette) private var palette
 
-  private var symbol: String {
-    switch stop.label {
-    case "trip.slotWalk": "figure.walk"
-    case "trip.slotDrinks": "wineglass"
-    case "trip.slotDessert": "birthday.cake"
-    case "trip.slotCoffee": "cup.and.saucer"
-    case "onboarding.sceneMorning", "onboarding.sceneAfternoon": "mappin.and.ellipse"
-    default: "fork.knife"
-    }
-  }
-
   var body: some View {
-    let source = PlacePhotos.Source.planStop(city: city, name: stop.name)
-    Color("AccentColor").opacity(0.14)
-      .frame(width: 48, height: 48)
+    let tint = Color(uiColor: MapPinPalette.color(for: stop.kind))
+    let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+    shape.fill(tint.opacity(0.12))
+      .frame(width: 52, height: 52)
       .overlay {
-        if let image = photo ?? PlacePhotos.shared.cached(source) {
+        if let photo = places?.photos?[stop.name], let file = Bundle.main.url(forResource: photo, withExtension: "jpg"),
+          let image = UIImage(contentsOfFile: file.path) {
           Image(uiImage: image).resizable().scaledToFill()
         } else {
-          Image(systemName: symbol).font(.system(size: 19, weight: .medium)).foregroundStyle(palette.foreground)
+          Text(stop.icon(in: places)).font(.system(size: 27))
         }
       }
-      .clipShape(.rect(cornerRadius: 13))
+      .clipShape(shape)
       .overlay(alignment: .topLeading) {
-        Text(String(number)).font(.system(size: 11, weight: .bold)).foregroundStyle(.black)
-          .frame(width: 19, height: 19).background(Color("AccentColor"), in: Circle())
-          .overlay { Circle().stroke(palette.surface, lineWidth: 2) }.offset(x: -5, y: -4)
+        PlanStopBadge(number: number, color: tripDay.map { palette.tripDay($0) } ?? palette.action,
+          onColor: tripDay == nil ? palette.onAction : palette.onTripDay)
+          .offset(x: -5, y: -5)
       }
       .accessibilityElement(children: .ignore)
       .accessibilityLabel(Text(String(number)))
-      .task {
-        let image = await PlacePhotos.shared.photo(for: source)
-        if !Task.isCancelled { photo = image }
-      }
   }
 }

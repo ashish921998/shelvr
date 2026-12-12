@@ -16,6 +16,8 @@ public struct FirstPlan: Codable, Equatable, Sendable {
   public struct City: Decodable, Sendable {
     let dinner, drinks, dessert, walk, lunch, supper, brunch, coffee: String
     let days: [[String]]
+    public private(set) var photos: [String: String]?
+    public private(set) var icons: [String: String]?
   }
 
   public struct Stop: Equatable, Sendable {
