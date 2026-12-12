@@ -63,29 +63,34 @@ function revenueCatSecretKey(): string | undefined {
   return shared?.startsWith("sk_") ? shared : undefined;
 }
 
+type RevenueCatOutcome = "ok" | "refused" | "unanswered";
+
 async function revenueCat(
   path: string,
   key: string,
   init: { method: "GET" } | { method: "POST"; body: unknown },
-): Promise<void> {
-  const response = await fetch(`https://api.revenuecat.com/v1/${path}`, {
-    method: init.method,
-    headers: {
-      Authorization: `Bearer ${key}`,
-      "Content-Type": "application/json",
-    },
-    ...(init.method === "POST" ? { body: JSON.stringify(init.body) } : {}),
-    signal: AbortSignal.timeout(REVENUECAT_TIMEOUT_MS),
-  });
-  if (!response.ok) {
-    logEvent("error", "creator_pro_grant_failed", {
+): Promise<RevenueCatOutcome> {
+  let status: number;
+  try {
+    const response = await fetch(`https://api.revenuecat.com/v1/${path}`, {
       method: init.method,
-      http_status: response.status,
+      headers: {
+        Authorization: `Bearer ${key}`,
+        "Content-Type": "application/json",
+      },
+      ...(init.method === "POST" ? { body: JSON.stringify(init.body) } : {}),
+      signal: AbortSignal.timeout(REVENUECAT_TIMEOUT_MS),
     });
-    throw new Error(
-      `RevenueCat ${init.method} failed with HTTP ${response.status}`,
-    );
+    status = response.status;
+  } catch {
+    status = 0;
   }
+  if (status >= 200 && status < 300) return "ok";
+  logEvent("error", "creator_pro_grant_failed", {
+    method: init.method,
+    http_status: status,
+  });
+  return status >= 400 && status < 500 ? "refused" : "unanswered";
 }
 
 const MAX_TAG_ATTEMPTS = 3;
@@ -134,13 +139,18 @@ async function requestGrant(
   userId: Id<"users">,
   days: number,
   key: string,
-): Promise<void> {
+): Promise<"granted" | "uncertain"> {
   const subscriber = `subscribers/${encodeURIComponent(userId)}`;
   const entitlement = encodeURIComponent(
     env.REVENUECAT_ENTITLEMENT_ID || "Shelvr Pro",
   );
-  await revenueCat(subscriber, key, { method: "GET" });
-  await revenueCat(
+  const read = await revenueCat(subscriber, key, { method: "GET" });
+  if (read !== "ok") {
+    throw new Error(
+      "RevenueCat could not read this customer. Nothing was granted.",
+    );
+  }
+  const post = await revenueCat(
     `${subscriber}/entitlements/${entitlement}/promotional`,
     key,
     {
@@ -148,6 +158,10 @@ async function requestGrant(
       body: { end_time_ms: Date.now() + days * DAY_MS },
     },
   );
+  if (post === "refused") {
+    throw new Error("RevenueCat refused the grant. Nothing was granted.");
+  }
+  return post === "ok" ? "granted" : "uncertain";
 }
 
 async function confirmGrant(
@@ -155,6 +169,7 @@ async function confirmGrant(
   userId: Id<"users">,
   days: number,
   key: string,
+  promotionOnly: boolean,
 ): Promise<number | null> {
   const [read] = await reconcileRevenueCatCustomers(ctx, [userId], Date.now(), {
     grantOnly: true,
@@ -163,6 +178,14 @@ async function confirmGrant(
   if (read === undefined || read.status === "lapsed") {
     throw new Error("RevenueCat does not show Pro for this customer");
   }
+  if (promotionOnly && !read.productId?.startsWith("rc_promo_")) {
+    throw new Error("RevenueCat does not show the promotion");
+  }
+  const entitled: boolean = await ctx.runQuery(
+    internal.subscriptions.entitledNow,
+    { userId, now: Date.now() },
+  );
+  if (!entitled) throw new Error("Shelvr does not give this account Pro");
   await ctx.scheduler.runAfter(0, internal.creatorAccess.tagCreator, {
     userId,
     days,
@@ -179,6 +202,7 @@ async function retryConfirm(
   userId: Id<"users">,
   days: number,
   attempt: number,
+  promotionOnly: boolean,
 ): Promise<boolean> {
   const delayMs = CONFIRM_RETRY_MS[attempt];
   if (delayMs === undefined) {
@@ -189,24 +213,40 @@ async function retryConfirm(
     userId,
     days,
     attempt: attempt + 1,
+    promotionOnly,
   });
   return true;
 }
 
 export const confirmLater = internalAction({
-  args: { userId: v.id("users"), days: v.number(), attempt: v.number() },
+  args: {
+    userId: v.id("users"),
+    days: v.number(),
+    attempt: v.number(),
+    promotionOnly: v.optional(v.boolean()),
+  },
   returns: v.null(),
-  handler: async (ctx, { userId, days, attempt }): Promise<null> => {
+  handler: async (ctx, args): Promise<null> => {
+    const { userId, days, attempt } = args;
+    const promotionOnly = args.promotionOnly ?? false;
     const key = revenueCatSecretKey();
     try {
       if (key === undefined) throw new Error("RevenueCat secret key missing");
-      await confirmGrant(ctx, userId, days, key);
+      await confirmGrant(ctx, userId, days, key, promotionOnly);
     } catch {
-      await retryConfirm(ctx, userId, days, attempt);
+      await retryConfirm(ctx, userId, days, attempt, promotionOnly);
     }
     return null;
   },
 });
+
+function unconfirmedMessage(uncertain: boolean, retrying: boolean): string {
+  const start = uncertain
+    ? "RevenueCat did not answer the grant, and Shelvr could not confirm it landed."
+    : "RevenueCat took the grant, but Shelvr could not confirm Pro for this customer.";
+  const later = retrying ? " Shelvr will check again in the background." : "";
+  return `${start}${later} Check the customer in RevenueCat before running this again.`;
+}
 
 export const grantCreatorPro = internalAction({
   args: { email: v.string(), days: v.number() },
@@ -241,17 +281,26 @@ export const grantCreatorPro = internalAction({
         "Set REVENUECAT_SECRET_API_KEY to a RevenueCat secret API key.",
       );
     }
-    await requestGrant(match.userId, days, key);
+    const requested = await requestGrant(match.userId, days, key);
+    const promotionOnly = requested === "uncertain";
     let expiresAt: number | null;
     try {
-      expiresAt = await confirmGrant(ctx, match.userId, days, key);
-    } catch {
-      const retrying = await retryConfirm(ctx, match.userId, days, 0);
-      throw new Error(
-        `RevenueCat took the grant, but Shelvr could not confirm Pro for this customer.${
-          retrying ? " Shelvr will check again in the background." : ""
-        } Check the customer in RevenueCat.`,
+      expiresAt = await confirmGrant(
+        ctx,
+        match.userId,
+        days,
+        key,
+        promotionOnly,
       );
+    } catch {
+      const retrying = await retryConfirm(
+        ctx,
+        match.userId,
+        days,
+        0,
+        promotionOnly,
+      );
+      throw new Error(unconfirmedMessage(promotionOnly, retrying));
     }
     return { userId: match.userId, expiresAt };
   },

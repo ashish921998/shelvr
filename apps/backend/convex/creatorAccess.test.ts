@@ -174,6 +174,93 @@ describe("grantCreatorPro", () => {
     );
   });
 
+  it("leaves the grant unconfirmed while Shelvr still denies Pro", async () => {
+    vi.stubEnv("POSTHOG_PROJECT_TOKEN", "phc_test");
+    const f = await fixture({ email: "creator@example.com" });
+    await f.t.run(async (ctx) => {
+      await ctx.db.insert("subscriptions", {
+        userId: f.userId,
+        status: "lapsed",
+        expiresAt: 0,
+        eventTimestampMs: Date.now() + 86_400_000,
+        updatedAt: Date.now(),
+      });
+    });
+    const fetchMock = stubRevenueCatFetch(promoGrant());
+
+    await expect(f.grant("creator@example.com")).rejects.toThrow(
+      "could not confirm Pro",
+    );
+    await f.drain();
+
+    expect(await f.row()).toMatchObject({ status: "lapsed" });
+    expect(
+      fetchMock.mock.calls.filter(([url]) => String(url).includes("/capture/")),
+    ).toHaveLength(0);
+  });
+
+  it("confirms an unanswered grant once RevenueCat shows the promotion, without posting again", async () => {
+    vi.stubEnv("POSTHOG_PROJECT_TOKEN", "phc_test");
+    const f = await fixture({ email: "creator@example.com" });
+    const fetchMock = vi
+      .fn()
+      .mockImplementation(async (url: string, init?: RequestInit) => {
+        if (String(url).includes("/capture/"))
+          return Response.json({ status: 1 });
+        if (init?.method === "POST")
+          throw new DOMException("timed out", "TimeoutError");
+        return Response.json(promoGrant());
+      });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await f.grant("creator@example.com");
+    await f.drain();
+
+    expect(result.userId).toBe(f.userId);
+    expect(await f.row()).toMatchObject({ status: "pro" });
+    const calls = fetchMock.mock.calls.map(([url, init]) => ({
+      url: String(url),
+      method: (init as RequestInit | undefined)?.method,
+    }));
+    expect(
+      calls.filter(
+        (call) => call.method === "POST" && !call.url.includes("/capture/"),
+      ),
+    ).toHaveLength(1);
+    expect(calls.filter((call) => call.url.includes("/capture/"))).toHaveLength(
+      1,
+    );
+  });
+
+  it("does not tag after an unanswered grant when only a store purchase shows", async () => {
+    vi.stubEnv("POSTHOG_PROJECT_TOKEN", "phc_test");
+    const f = await fixture({ email: "creator@example.com" });
+    const fetchMock = vi
+      .fn()
+      .mockImplementation(async (url: string, init?: RequestInit) => {
+        if (String(url).includes("/capture/"))
+          return Response.json({ status: 1 });
+        if (init?.method === "POST")
+          return new Response("busy", { status: 503 });
+        return Response.json(
+          revenuecatSnapshot({
+            productId: "yearly",
+            expiresAt: Date.now() + 300 * 86_400_000,
+          }),
+        );
+      });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(f.grant("creator@example.com")).rejects.toThrow(
+      "did not answer the grant",
+    );
+    await f.drain();
+
+    expect(
+      fetchMock.mock.calls.filter(([url]) => String(url).includes("/capture/")),
+    ).toHaveLength(0);
+  });
+
   it("reads the customer back with the secret key when it is the only key", async () => {
     vi.stubEnv("REVENUECAT_API_KEY", "");
     const f = await fixture({ email: "creator@example.com" });
@@ -287,7 +374,9 @@ describe("grantCreatorPro", () => {
       );
     vi.stubGlobal("fetch", fetchMock);
 
-    await expect(f.grant("creator@example.com")).rejects.toThrow(/HTTP 403/);
+    await expect(f.grant("creator@example.com")).rejects.toThrow(
+      "refused the grant",
+    );
     expect(await f.row()).toBeNull();
   });
 
