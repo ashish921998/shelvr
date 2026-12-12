@@ -79,7 +79,7 @@ private struct OnboardingAccount: View {
 }
 
 struct OnboardingForm: View {
-  @EnvironmentObject private var pushDevice: PushDevice
+  @Environment(PushDevice.self) private var pushDevice
   let account: String?
   let onSignIn: ((WelcomeHandoff.Purpose) -> Void)?
   let onFinished: (OnboardingAnswers) -> Void

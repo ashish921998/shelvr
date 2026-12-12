@@ -5,7 +5,7 @@ import UserNotifications
 
 struct AccountSettingsView: View {
   @Environment(\.scenePhase) private var phase
-  @EnvironmentObject private var pushDevice: PushDevice
+  @Environment(PushDevice.self) private var pushDevice
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
   @State private var confirming = false
