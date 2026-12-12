@@ -165,7 +165,12 @@ reach the released build` step in `.github/workflows/release.yml`, for other pro
   changed, say why under Evidence and add the `no-ui-change` label when opening the pull
   request (`gh pr create --label no-ui-change`), or to an open one with
   `gh pr edit --add-label no-ui-change`. The `PR evidence` check fails a ready pull
-  request otherwise.
+  request otherwise. Screenshots never land on `main`: an agent that cannot drag them into
+  the description commits them under `.pr-evidence/`, links each by that commit's SHA
+  (`https://raw.githubusercontent.com/<owner>/<repo>/<sha>/<path>`), and deletes them in a
+  later commit. GitHub keeps every pull request's commits, so the links outlive the merge.
+  The same check fails a ready pull request whose diff still adds a `pr-evidence` file, or
+  an image or video under `docs/`, `.github/`, `tools/` (fixtures aside) or the root.
 
 <!-- convex-ai-start -->
 

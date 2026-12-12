@@ -28,7 +28,10 @@ New or changed visible copy belongs in all nine catalogs, with `pnpm localizatio
 <!--
 Proof a reviewer can open: a CI run link, pasted output, or a read-back of a setting after saving.
 For any change a person can see, screenshots or a recording go here, naming the device, build and
-commit they were taken at. Drag images into this box.
+commit they were taken at. Drag images into this box. Without a browser, commit them under
+`.pr-evidence/` on this branch, link each by that commit
+(https://raw.githubusercontent.com/<owner>/<repo>/<sha>/<path>), then delete them in a later
+commit: CI fails a ready pull request that still adds them.
 CI requires one when the pull request touches UI files (screens, styles, motion, copy, assets,
 native view modules, app intents, app config, push copy, apps/web UI). If those files changed but
 nothing on screen did, say why here and add the "no-ui-change" label when you open the pull
