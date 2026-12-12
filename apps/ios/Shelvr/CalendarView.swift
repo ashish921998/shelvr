@@ -223,8 +223,9 @@ struct CalendarView: View {
         .background(.white, in: Capsule())
         .fixedSize()
     }
+    .disabled(loaded == nil)
     .simultaneousGesture(TapGesture().onEnded {
-      if dayCity != nil { Analytics.capture("city_plan_started", ["kind": "date", "from": "direct"]) }
+      if loaded != nil, dayCity != nil { Analytics.capture("city_plan_started", ["kind": "date", "from": "direct"]) }
     })
   }
 
