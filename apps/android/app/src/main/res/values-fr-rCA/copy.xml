@@ -900,9 +900,9 @@
     <string name="onboardingQ_goalFoodBody" formatted="false">Proche de chez moi, cette semaine</string>
     <string name="onboardingQ_goalEverything" formatted="false">Un peu de tout</string>
     <string name="firstPlan_style" formatted="false">Quel rendez-vous vous ferait plaisir ?</string>
-    <string name="firstPlan_spend" formatted="false">Quel budget prévoyez-vous ?</string>
-    <string name="firstPlan_simple" formatted="false">Faire simple · une étape payante</string>
-    <string name="firstPlan_extra" formatted="false">Se faire plaisir · une étape de plus</string>
+    <string name="firstPlan_spend" formatted="false">Combien d’étapes souhaitez-vous ?</string>
+    <string name="firstPlan_simple" formatted="false">Faire simple · deux étapes</string>
+    <string name="firstPlan_extra" formatted="false">Se faire plaisir · trois étapes</string>
     <string name="firstPlan_party" formatted="false">Qui vous accompagne ?</string>
     <string name="firstPlan_solo" formatted="false">Moi uniquement</string>
     <string name="firstPlan_couple" formatted="false">Mon partenaire</string>

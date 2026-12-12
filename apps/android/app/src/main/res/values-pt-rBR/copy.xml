@@ -900,9 +900,9 @@
     <string name="onboardingQ_goalFoodBody" formatted="false">Perto de mim, esta semana</string>
     <string name="onboardingQ_goalEverything" formatted="false">Um pouco de tudo</string>
     <string name="firstPlan_style" formatted="false">Como seria seu encontro ideal?</string>
-    <string name="firstPlan_spend" formatted="false">Quanto você quer gastar?</string>
-    <string name="firstPlan_simple" formatted="false">Algo simples · uma parada paga</string>
-    <string name="firstPlan_extra" formatted="false">Algo especial · mais uma parada</string>
+    <string name="firstPlan_spend" formatted="false">Quantas paradas você quer fazer?</string>
+    <string name="firstPlan_simple" formatted="false">Algo simples · duas paradas</string>
+    <string name="firstPlan_extra" formatted="false">Algo especial · três paradas</string>
     <string name="firstPlan_party" formatted="false">Com quem você vai viajar?</string>
     <string name="firstPlan_solo" formatted="false">Só eu</string>
     <string name="firstPlan_couple" formatted="false">Meu par</string>

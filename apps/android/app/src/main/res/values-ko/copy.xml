@@ -850,9 +850,9 @@
     <string name="onboardingQ_goalFoodBody" formatted="false">내 주변, 이번 주</string>
     <string name="onboardingQ_goalEverything" formatted="false">조금씩 전부</string>
     <string name="firstPlan_style" formatted="false">어떤 데이트가 좋으세요?</string>
-    <string name="firstPlan_spend" formatted="false">예산은 얼마나 생각하세요?</string>
-    <string name="firstPlan_simple" formatted="false">가볍게 · 유료 장소 한 곳</string>
-    <string name="firstPlan_extra" formatted="false">특별하게 · 한 곳 더 추가</string>
+    <string name="firstPlan_spend" formatted="false">몇 곳에 들르고 싶으세요?</string>
+    <string name="firstPlan_simple" formatted="false">가볍게 · 두 곳</string>
+    <string name="firstPlan_extra" formatted="false">특별하게 · 세 곳</string>
     <string name="firstPlan_party" formatted="false">누구와 여행하세요?</string>
     <string name="firstPlan_solo" formatted="false">혼자</string>
     <string name="firstPlan_couple" formatted="false">연인</string>

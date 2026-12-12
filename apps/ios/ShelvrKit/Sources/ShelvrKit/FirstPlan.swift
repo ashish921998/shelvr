@@ -82,7 +82,7 @@ public struct FirstPlan: Codable, Equatable, Sendable {
       ? [start, afternoon, Stop("datePlan.slotDinner", day[3]), end]
       : [start, lunch, afternoon, end]
     return [first, second, third].prefix(min(3, max(1, duration ?? 1))).map { stops in
-      stops.filter { seen.insert($0.name).inserted }
+      stops.filter { seen.insert($0.name.lowercased()).inserted }
     }
   }
 

@@ -15,12 +15,7 @@
         "Basílica de Santa Maria del Mar",
         "El Xampanyet"
       ],
-      [
-        "La Sagrada Família",
-        "Cerveceria Catalana",
-        "Park Güell",
-        "Berbena"
-      ]
+      ["La Sagrada Família", "Cerveceria Catalana", "Park Güell", "Berbena"]
     ]
   },
   "lisbon": {
@@ -57,18 +52,8 @@
     "brunch": "The Breakfast Club Soho",
     "coffee": "Monmouth Coffee",
     "days": [
-      [
-        "Covent Garden Market",
-        "Kiln",
-        "Carnaby Street",
-        "Andrew Edmunds"
-      ],
-      [
-        "Southwark Cathedral",
-        "Padella",
-        "Tower Bridge",
-        "José Tapas Bar"
-      ]
+      ["Covent Garden Market", "Kiln", "Carnaby Street", "Andrew Edmunds"],
+      ["Southwark Cathedral", "Padella", "Tower Bridge", "José Tapas Bar"]
     ]
   },
   "los-angeles": {
@@ -81,18 +66,8 @@
     "brunch": "Cafe Gratitude",
     "coffee": "Gjusta",
     "days": [
-      [
-        "Griffith Observatory",
-        "Kismet",
-        "Hollyhock House",
-        "All Time"
-      ],
-      [
-        "Santa Monica Pier",
-        "Gjusta",
-        "Venice Canals",
-        "Felix Trattoria"
-      ]
+      ["Griffith Observatory", "Kismet", "Hollyhock House", "All Time"],
+      ["Santa Monica Pier", "Gjusta", "Venice Canals", "Felix Trattoria"]
     ]
   },
   "new-york": {
@@ -105,18 +80,8 @@
     "brunch": "Russ & Daughters Cafe",
     "coffee": "Caffe Reggio",
     "days": [
-      [
-        "The High Line",
-        "Via Carota",
-        "Washington Square Park",
-        "L'Artusi"
-      ],
-      [
-        "Brooklyn Bridge",
-        "Juliana's",
-        "Brooklyn Bridge Park",
-        "Celestine"
-      ]
+      ["The High Line", "Via Carota", "Washington Square Park", "L'Artusi"],
+      ["Brooklyn Bridge", "Juliana's", "Brooklyn Bridge Park", "Celestine"]
     ]
   },
   "paris": {
@@ -135,12 +100,7 @@
         "Place des Vosges",
         "Chez Janou"
       ],
-      [
-        "Panthéon",
-        "Bouillon Racine",
-        "Jardin du Luxembourg",
-        "Les Papilles"
-      ]
+      ["Panthéon", "Bouillon Racine", "Jardin du Luxembourg", "Les Papilles"]
     ]
   },
   "prague": {
@@ -183,12 +143,7 @@
         "Clarion Alley",
         "Foreign Cinema"
       ],
-      [
-        "Lombard Street",
-        "Swan Oyster Depot",
-        "Coit Tower",
-        "Cotogna"
-      ]
+      ["Lombard Street", "Swan Oyster Depot", "Coit Tower", "Cotogna"]
     ]
   },
   "seoul": {
@@ -231,12 +186,7 @@
         "Shibuya Scramble Crossing",
         "Kaikaya by the Sea"
       ],
-      [
-        "Senso-ji",
-        "Daikokuya Tempura",
-        "Tokyo Skytree",
-        "Otafuku"
-      ]
+      ["Senso-ji", "Daikokuya Tempura", "Tokyo Skytree", "Otafuku"]
     ]
   },
   "toronto": {
@@ -351,12 +301,7 @@
         "Dallas Museum of Art",
         "Miriam Cocina Latina"
       ],
-      [
-        "Meadows Museum",
-        "Anchor Sushi Bar",
-        "Connor Park",
-        "Namo"
-      ]
+      ["Meadows Museum", "Anchor Sushi Bar", "Connor Park", "Namo"]
     ]
   },
   "las-vegas": {
@@ -471,12 +416,7 @@
         "Jewish Museum Berlin",
         "Mustafa's Gemüse Kebap"
       ],
-      [
-        "The Wall Museum",
-        "Silo Coffee",
-        "Görlitzer Park",
-        "Gazzo"
-      ]
+      ["The Wall Museum", "Silo Coffee", "Görlitzer Park", "Gazzo"]
     ]
   },
   "florence": {
@@ -497,7 +437,7 @@
       ],
       [
         "Piazzale Michelangelo",
-        "NIMA Sushi",
+        "Trattoria Mario",
         "Basilica di Santo Spirito",
         "Aji Tei"
       ]
@@ -519,12 +459,7 @@
         "Van Gogh Museum",
         "Chun Café Berenstraat"
       ],
-      [
-        "Banksy Museum Amsterdam",
-        "Oficina",
-        "Museum Villa",
-        "Winkel 43"
-      ]
+      ["Banksy Museum Amsterdam", "Oficina", "Museum Villa", "Winkel 43"]
     ]
   },
   "rome": {
@@ -633,12 +568,7 @@
     "brunch": "The Friendly Toast",
     "coffee": "George Howell Coffee",
     "days": [
-      [
-        "Boston Common",
-        "Quincy Market",
-        "Faneuil Hall",
-        "Giacomo's North End"
-      ],
+      ["Boston Common", "Quincy Market", "Faneuil Hall", "Giacomo's North End"],
       [
         "Museum of Fine Arts Boston",
         "Flour Bakery Fenway",
@@ -855,12 +785,7 @@
         "Orlando Museum of Art",
         "The Strand"
       ],
-      [
-        "Disney Springs",
-        "The Polite Pig",
-        "ICON Park",
-        "Café Tu Tu Tango"
-      ]
+      ["Disney Springs", "The Polite Pig", "ICON Park", "Café Tu Tu Tango"]
     ]
   },
   "san-antonio": {
@@ -873,18 +798,8 @@
     "brunch": "The Guenther House",
     "coffee": "Local Coffee Founders",
     "days": [
-      [
-        "The Alamo",
-        "Schilo's",
-        "San Antonio Museum of Art",
-        "Boudro's"
-      ],
-      [
-        "Mission San José",
-        "Rosario's",
-        "Confluence Park",
-        "Bliss"
-      ]
+      ["The Alamo", "Schilo's", "San Antonio Museum of Art", "Boudro's"],
+      ["Mission San José", "Rosario's", "Confluence Park", "Bliss"]
     ]
   },
   "dubai": {
@@ -903,12 +818,7 @@
         "Dubai Gold Souk",
         "Ravi Restaurant Satwa"
       ],
-      [
-        "Madinat Jumeirah",
-        "Shimmers",
-        "Burj Khalifa",
-        "Thiptara"
-      ]
+      ["Madinat Jumeirah", "Shimmers", "Burj Khalifa", "Thiptara"]
     ]
   },
   "bangkok": {
@@ -927,12 +837,7 @@
         "Wat Pho",
         "The Deck by Arun Residence"
       ],
-      [
-        "Wat Arun",
-        "Wang Lang Market",
-        "Jim Thompson House",
-        "Somtum Der Silom"
-      ]
+      ["Wat Arun", "Wang Lang Market", "Jim Thompson House", "Somtum Der Silom"]
     ]
   },
   "singapore": {
@@ -945,12 +850,7 @@
     "brunch": "Wild Honey Mandarin Gallery",
     "coffee": "Common Man Coffee Roasters",
     "days": [
-      [
-        "Merlion Park",
-        "Lau Pa Sat",
-        "Gardens by the Bay",
-        "Satay by the Bay"
-      ],
+      ["Merlion Park", "Lau Pa Sat", "Gardens by the Bay", "Satay by the Bay"],
       [
         "National Gallery Singapore",
         "Chinatown Complex Food Centre",
@@ -1047,12 +947,7 @@
         "Hofburg",
         "Griechenbeisl"
       ],
-      [
-        "Schönbrunn Palace",
-        "Café Gloriette",
-        "Belvedere Palace",
-        "Salm Bräu"
-      ]
+      ["Schönbrunn Palace", "Café Gloriette", "Belvedere Palace", "Salm Bräu"]
     ]
   },
   "budapest": {

@@ -875,9 +875,9 @@
     <string name="onboardingQ_goalFoodBody" formatted="false">In meiner Nähe, diese Woche</string>
     <string name="onboardingQ_goalEverything" formatted="false">Ein bisschen von allem</string>
     <string name="firstPlan_style" formatted="false">Was wäre ein tolles Date für dich?</string>
-    <string name="firstPlan_spend" formatted="false">Wie viel möchtest du ausgeben?</string>
-    <string name="firstPlan_simple" formatted="false">Einfach halten · ein bezahlter Stopp</string>
-    <string name="firstPlan_extra" formatted="false">Etwas Besonderes · ein weiterer Stopp</string>
+    <string name="firstPlan_spend" formatted="false">Wie viele Stopps möchtest du?</string>
+    <string name="firstPlan_simple" formatted="false">Einfach halten · zwei Stopps</string>
+    <string name="firstPlan_extra" formatted="false">Etwas Besonderes · drei Stopps</string>
     <string name="firstPlan_party" formatted="false">Wer kommt mit?</string>
     <string name="firstPlan_solo" formatted="false">Nur ich</string>
     <string name="firstPlan_couple" formatted="false">Mein Lieblingsmensch</string>

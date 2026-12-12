@@ -48,7 +48,7 @@ import ShelvrInbox
       for spend in FirstPlan.Spend.allCases {
         progress.spend = spend
         let names = FirstPlan(progress).days(in: places).flatMap { $0.map(\.name) }
-        #expect(Set(names).count == (spend == .simple ? 2 : 3), "\(id) \(style)")
+        #expect(Set(names.map { $0.lowercased() }).count == (spend == .simple ? 2 : 3), "\(id) \(style)")
       }
     }
     progress.choose(goal: "travel")
@@ -62,7 +62,7 @@ import ShelvrInbox
           let days = FirstPlan(progress).days(in: places)
           #expect(days.count == duration && days.allSatisfy { $0.count >= 2 }, "\(id) \(party) \(focus)")
           let names = days.flatMap { $0.map(\.name) }
-          #expect(names.count == Set(names).count)
+          #expect(names.count == Set(names.map { $0.lowercased() }).count)
         }
       }
     }
@@ -94,4 +94,15 @@ import ShelvrInbox
   #expect(defaults.data(forKey: WelcomeHandoff.progressKey("alice")) == nil)
   progress.back()
   #expect(progress.awaitingAccountAccess == nil)
+}
+
+@Test func threeDayPlansDoNotRepeatAStopWithDifferentCapitalization() {
+  let places = FirstPlan.City(dinner: "Dinner", drinks: "Drinks", dessert: "Dessert", walk: "Park",
+    lunch: "Cafe", supper: "Nima Sushi", brunch: "Brunch", coffee: "Coffee",
+    days: [["Museum", "Lunch", "Gallery", "Bistro"], ["Square", "NIMA Sushi", "Bridge", "Market"]])
+  var progress = OnboardingProgress()
+  progress.choose(goal: "travel")
+  progress.duration = 3
+  let days = FirstPlan(progress).days(in: places)
+  #expect(days.flatMap { $0 }.filter { $0.name.lowercased() == "nima sushi" }.map(\.name) == ["NIMA Sushi"])
 }

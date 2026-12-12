@@ -850,9 +850,9 @@
     <string name="onboardingQ_goalFoodBody" formatted="false">近くで、今週</string>
     <string name="onboardingQ_goalEverything" formatted="false">ぜんぶ少しずつ</string>
     <string name="firstPlan_style" formatted="false">どんなデートが理想ですか？</string>
-    <string name="firstPlan_spend" formatted="false">予算はどのくらいですか？</string>
-    <string name="firstPlan_simple" formatted="false">手軽に · 有料の立ち寄り先は1か所</string>
-    <string name="firstPlan_extra" formatted="false">ちょっと特別に · もう1か所追加</string>
+    <string name="firstPlan_spend" formatted="false">何か所に立ち寄りますか？</string>
+    <string name="firstPlan_simple" formatted="false">手軽に · 2か所</string>
+    <string name="firstPlan_extra" formatted="false">ちょっと特別に · 3か所</string>
     <string name="firstPlan_party" formatted="false">誰と旅行しますか？</string>
     <string name="firstPlan_solo" formatted="false">ひとり</string>
     <string name="firstPlan_couple" formatted="false">パートナー</string>
