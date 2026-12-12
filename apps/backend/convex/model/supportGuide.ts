@@ -11,14 +11,14 @@ The bar at the bottom switches between Calendar, Map and Explore. To search, ope
 - Photo: tap +, then Photo, and pick an image. Photo saves need Pro.
 - Notes: share plain text to Shelvr, or use Siri or the Shortcuts app ("Save a Note"). Siri and Shortcuts also have "Save a Link".
 - While Shelvr reads a save, Explore shows it under "Finding places…". When it is done, its places appear on the Map and under their city (Explore, then Cities).
-- If a save failed or names no place, Explore shows it under "Without a place". Open it to retry, or to add or fix its places yourself (editing places needs Pro).
+- If a save failed or names no place, Explore shows it under "Without a place". Open it and retry if the option appears. For a missing post, save a working public link instead. For an oversized image, save a smaller copy. Only ready saves can have places added or edited, and editing needs Pro.
 - Private or deleted posts cannot be read. Posts that only show a place in the video, without naming it in the caption or speech, may come back without places.
 - A shared Google Maps list counts as one save and brings in its places.
 
 # Plans
 
 - Open a city (Explore, then Cities, then a city). Tap "Make a plan", then Tonight, Pick a day, or A few days for a day-by-day trip. Calendar also offers "Plan a date" on a day from today on. Suggested extra places come from Apple Maps.
-- Plans need Pro.
+- Personal date and trip plans need Pro. For a shared list, you can plan if you or the list owner has Pro.
 - Vote links: on a city page with places, "Ask someone" makes a link where friends tick or cross up to 5 places, without the app. Needs Pro. A link closes after 7 days.
 
 # Shared lists (Collections)
@@ -33,7 +33,7 @@ Explore, then Passport, shows the cities you have marked as visited. You can sav
 # Free plan and Pro
 
 - When the free plan is available, it includes 10 free saves. A failed or placeless save gives its slot back. Deleting a placed save does not.
-- Pro unlocks unlimited saves, Plan a date, Plan a trip, editing a save's places, shared lists, vote links, photo saves and iPhone Search (Spotlight).
+- Pro unlocks unlimited saves, Plan a date, Plan a trip, editing a save's places, starting shared lists, vote links, photo saves and iPhone Search (Spotlight).
 - Plans are Yearly (with a 7-day free trial for accounts that have not had one) and Weekly. Both renew until cancelled. Do not quote prices: the app shows the price for the person's country on the plan picker.
 - To cancel: iPhone Settings, then your name, then Subscriptions, then Shelvr. Cancel at least 24 hours before a trial ends to avoid a charge. Deleting the Shelvr account does not cancel the subscription.
 - Refunds are handled by Apple, not Shelvr: reportaproblem.apple.com.
