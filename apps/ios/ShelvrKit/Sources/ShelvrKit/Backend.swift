@@ -29,7 +29,7 @@ public final class Backend {
   public var isOffline: Bool { status == .signedIn && (!networkReachable || !socketConnected) }
   public let cache: QueryCache
   public let environment: AppEnvironment
-  public let client: ConvexClientWithAuth<String>
+  public let client: BackendClient
   private let session: AuthSession
   @ObservationIgnored private var authWatch: AnyCancellable?
   @ObservationIgnored private var socketWatch: AnyCancellable?
@@ -62,10 +62,8 @@ public final class Backend {
     self.environment = environment
     self.session = session
     self.cache = cache
-    self.client = ConvexClientWithAuth(
-      deploymentUrl: environment.convexURL.absoluteString,
-      authProvider: SessionAuthProvider(session: session))
-    authWatch = client.authState
+    self.client = BackendClient(deploymentURL: environment.convexURL, session: session)
+    authWatch = client.sdk.authState
       .receive(on: DispatchQueue.main)
       .sink { [weak self] state in
         MainActor.assumeIsolated {
@@ -77,7 +75,7 @@ public final class Backend {
           self.settleRefusedSession(self.sessionGeneration)
         }
       }
-    socketWatch = client.watchWebSocketState()
+    socketWatch = client.sdk.watchWebSocketState()
       .receive(on: DispatchQueue.main)
       .sink { [weak self] state in
         MainActor.assumeIsolated { self?.socketConnected = state == .connected }
@@ -307,7 +305,7 @@ public final class Backend {
 
   public func queryPublisher<T: Decodable>(_ name: String, with args: [String: ConvexEncodable?] = [:], as type: T.Type,
     live: Bool = false) -> AnyPublisher<T, any Error> {
-    guard !live else { return client.resubscribing(to: name, with: args, yielding: type) }
+    guard !live else { return client.sdk.resubscribing(to: name, with: args, yielding: type) }
     return QueryCache.values(of: fetchedPublisher(name, with: args, as: type))
   }
 
@@ -319,10 +317,10 @@ public final class Backend {
   private func fetchedPublisher<T: Decodable>(_ name: String, with args: [String: ConvexEncodable?], as type: T.Type)
     -> AnyPublisher<Fetched<T>, any Error> {
     guard QueryCache.browsing.contains(name), let account = userID, let key = QueryCache.key(name, args: args) else {
-      return QueryCache.live(client.resubscribing(to: name, with: args, yielding: type))
+      return QueryCache.live(client.sdk.resubscribing(to: name, with: args, yielding: type))
     }
     let cache = cache
-    let fresh = QueryCache.decoded(client.resubscribing(to: name, with: args, yielding: JSONValue.self), as: type)
+    let fresh = QueryCache.decoded(client.sdk.resubscribing(to: name, with: args, yielding: JSONValue.self), as: type)
       .receive(on: DispatchQueue.main)
       .map { [weak self] row -> T in
         MainActor.assumeIsolated {
@@ -383,4 +381,30 @@ final class SessionAuthProvider: AuthProvider, Sendable {
   func extractIdToken(from authResult: String) -> String { authResult }
 }
 
-extension ConvexClient: @retroactive @unchecked Sendable {}
+public struct BackendClient: @unchecked Sendable, PhotoMutationClient {
+  fileprivate let sdk: ConvexClientWithAuth<String>
+
+  fileprivate init(deploymentURL: URL, session: AuthSession) {
+    sdk = ConvexClientWithAuth(deploymentUrl: deploymentURL.absoluteString,
+      authProvider: SessionAuthProvider(session: session))
+  }
+
+  fileprivate func login() async -> Result<String, Error> { await sdk.login() }
+  fileprivate func logout() async { await sdk.logout() }
+
+  public func mutation<T: Decodable>(_ name: String, with args: [String: ConvexEncodable?]? = nil) async throws -> T {
+    try await sdk.mutation(name, with: args)
+  }
+
+  public func mutation(_ name: String, with args: [String: ConvexEncodable?]? = nil) async throws {
+    try await sdk.mutation(name, with: args)
+  }
+
+  public func action<T: Decodable>(_ name: String, with args: [String: ConvexEncodable?]? = nil) async throws -> T {
+    try await sdk.action(name, with: args)
+  }
+
+  public func action(_ name: String, with args: [String: ConvexEncodable?]? = nil) async throws {
+    try await sdk.action(name, with: args)
+  }
+}

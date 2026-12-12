@@ -127,7 +127,9 @@ export function dateSlotOf(
     : lowkeySlot(category, known);
 }
 
-export function namesOneVenue(item: Doc<"items">): boolean {
+export function namesOneVenue(
+  item: Pick<Doc<"items">, "placePins" | "intents" | "places">,
+): boolean {
   const pins = item.placePins ?? [];
   const keyOf = (name: string) => placeKey(splitSavedPlace(name).name);
   const venueOf = (pin: (typeof pins)[number]) => ({

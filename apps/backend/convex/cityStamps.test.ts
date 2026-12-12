@@ -10,7 +10,12 @@ import {
   MAX_ONBOARDING_CITY_STAMPS,
 } from "./model/cityStamps";
 import { badgeTotals } from "./model/badges";
-import { newConvexTest, signedInUser, type TestBackend } from "./test.setup";
+import {
+  insertSave,
+  newConvexTest,
+  signedInUser,
+  type TestBackend,
+} from "./test.setup";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -270,7 +275,7 @@ describe("city stamps in the passport totals", () => {
     const { t, userId, list, claim } = await setup({ pro: false });
     await claim(["tokyo", "lisbon", "paris", "rome", "seoul"]);
     const itemId = await t.run((ctx) =>
-      ctx.db.insert("items", {
+      insertSave(ctx, {
         userId,
         type: "link",
         status: "ready",

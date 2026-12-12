@@ -7,6 +7,7 @@ struct ExploreView: View {
   @Environment(\.copy) private var copy
   @Environment(\.palette) private var palette
   @State private var page: LibraryPage?
+  @State private var pageCached = true
   @State private var failed = false
   @State private var attempt = 0
   @State private var unplacedID: String?
@@ -42,7 +43,7 @@ struct ExploreView: View {
     ScrollView {
       LazyVStack(alignment: .leading, spacing: 22) {
         chips
-        if page != nil && rows.isEmpty, let link = AppLink("/how-to-share") {
+        if page != nil && !pageCached && rows.isEmpty, let link = AppLink("/how-to-share") {
           if SampleReel.all.isEmpty {
             ContentUnavailableView {
               Label(copy("homePlaces.emptyTitle"), systemImage: "bookmark")
@@ -56,10 +57,10 @@ struct ExploreView: View {
               .frame(maxWidth: .infinity)
           }
         }
-        if page == nil && !failed { SkeletonSaveRows(count: 3, style: .card(radius: 28)).padding(.horizontal, 20) }
+        if (page == nil || (pageCached && rows.isEmpty)) && !failed { SkeletonSaveRows(count: 3, style: .card(radius: 28)).padding(.horizontal, 20) }
         let recents = rows.filter { !$0.needsReview }.prefix(12)
         if !recents.isEmpty { saveList(recents) }
-        if page != nil && StarterCity.shows(saveCount: rows.count) { StarterReelsSection(saved: rows) }
+        if page != nil && StarterCity.shows(saveCount: rows.count, cached: pageCached) { StarterReelsSection(saved: rows) }
         if !cities.isEmpty {
           section("homePlaces.cities", "/cities", "homePlaces.cities") {
             carousel(Array(cities.prefix(12))) { city in cityRow(city) }
@@ -97,10 +98,11 @@ struct ExploreView: View {
     }
     .task(id: attempt) {
       do {
-        for try await next in backend.libraryPage(after: nil) {
+        for try await next in backend.fetchedLibraryPage(after: nil) {
           guard !Task.isCancelled else { return }
           failed = false
-          page = next
+          page = next.value
+          pageCached = next.cached
         }
       } catch { if !Task.isCancelled { failed = true } }
     }

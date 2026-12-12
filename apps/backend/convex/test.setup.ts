@@ -1,13 +1,42 @@
 import { convexTest } from "convex-test";
 import { register as registerGeospatial } from "@convex-dev/geospatial/test";
 import { register as registerRateLimiter } from "@convex-dev/rate-limiter/test";
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
 import { AI_CONSENT_VERSION } from "./model/aiConsent";
 import schema from "./schema";
 import { expect, vi } from "vitest";
-import type { FunctionArgs } from "convex/server";
+import type { FunctionArgs, WithoutSystemFields } from "convex/server";
+import { syncSavePlace } from "./model/savePlaces";
 import { internal } from "./_generated/api";
+
+type SaveFields = WithoutSystemFields<Doc<"items">>;
+
+export async function insertSave(
+  ctx: MutationCtx,
+  save: SaveFields,
+): Promise<Id<"items">> {
+  const id = await ctx.db.insert("items", save);
+  await syncSavePlace(ctx, id);
+  return id;
+}
+
+export async function patchSave(
+  ctx: MutationCtx,
+  id: Id<"items">,
+  fields: Partial<SaveFields>,
+): Promise<void> {
+  await ctx.db.patch(id, fields);
+  await syncSavePlace(ctx, id);
+}
+
+export async function deleteSave(
+  ctx: MutationCtx,
+  id: Id<"items">,
+): Promise<void> {
+  await ctx.db.delete(id);
+  await syncSavePlace(ctx, id);
+}
 
 export async function storeCurrentPins(
   t: ReturnType<typeof newConvexTest>,
@@ -183,6 +212,11 @@ const SAVE_PLACE_FIELDS = [
   "placePins",
   "storageId",
   "heroImageUrl",
+  "type",
+  "title",
+  "url",
+  "siteName",
+  "author",
 ] as const;
 
 export async function expectSavePlacesMatch(

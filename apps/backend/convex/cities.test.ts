@@ -3,8 +3,9 @@ import { visibleSave } from "./model/placeRemovals";
 /// <reference types="vite/client" />
 import { describe, expect, it } from "vitest";
 
-import { newConvexTest } from "./test.setup";
+import { insertSave, newConvexTest, patchSave } from "./test.setup";
 import { api } from "./_generated/api";
+import { readyCitySaves } from "./items";
 import { toPlanSource } from "./tripData";
 import type { Id } from "./_generated/dataModel";
 
@@ -41,8 +42,8 @@ async function setup(
   });
   const t = base.withIdentity({ subject: `${seeded.userId}|session-1` });
   const save = (userId: string, s: Save): Promise<Id<"items">> =>
-    base.run((ctx) =>
-      ctx.db.insert("items", {
+    base.run(async (ctx) => {
+      return await insertSave(ctx, {
         userId,
         type: "link",
         status: s.status ?? "ready",
@@ -52,8 +53,8 @@ async function setup(
         placePins: s.placePins ?? [{ name: s.title, lat: 38.7, lng: -9.1 }],
         tags: [],
         searchText: s.title,
-      }),
-    );
+      });
+    });
   return { base, t, save, ...seeded };
 }
 
@@ -354,7 +355,7 @@ describe("listCities", () => {
         const storageId = await ctx.storage.store(new Blob([title]));
         const url = await ctx.storage.getUrl(storageId);
         if (gone) await ctx.storage.delete(storageId);
-        await ctx.db.insert("items", {
+        await insertSave(ctx, {
           userId,
           type: "link",
           status: "ready",
@@ -446,21 +447,80 @@ describe("listCities", () => {
     expect(await t.query(api.items.listCities, {})).toEqual([
       { city: "Paris", count: 1, placeCount: 0, cover: null },
     ]);
-    await base.run(async (ctx) =>
-      ctx.db.patch(id, {
+    await base.run(async (ctx) => {
+      await patchSave(ctx, id, {
         placePins: [
           { name: "Micho", lat: 48.866, lng: 2.337 },
           { name: "PNY", lat: 48.864, lng: 2.363 },
         ],
-      }),
-    );
+      });
+    });
     expect(await t.query(api.items.listCities, {})).toEqual([
       { city: "Paris", count: 1, placeCount: 2, cover: null },
     ]);
   });
 });
 
+describe("readyCitySaves", () => {
+  it("finds an older city's saves behind newer saves with long readings", async () => {
+    const { base, save, userId } = await setup();
+    const lisbon = await save(userId, {
+      title: "Old Lisbon",
+      cities: ["Lisbon"],
+    });
+    const content = "x".repeat(100_000);
+    for (let batch = 0; batch < 5; batch += 1) {
+      await base.run(async (ctx) => {
+        for (let i = 0; i < 20; i += 1) {
+          await insertSave(ctx, {
+            userId,
+            type: "link",
+            status: "ready",
+            title: "Paris",
+            cities: ["Paris"],
+            content,
+            tags: [],
+            searchText: "Paris",
+          });
+        }
+      });
+    }
+
+    const saves = await base.run((ctx) =>
+      readyCitySaves(ctx, userId, "Lisbon"),
+    );
+    expect(saves.map((item) => item._id)).toEqual([lisbon]);
+  });
+});
+
 describe("listCityItems", () => {
+  it("stops reading a city's saves at the read budget, newest first", async () => {
+    const { base, t, userId } = await setup({ transactionLimits: true });
+    const content = "x".repeat(100_000);
+    for (let batch = 0; batch < 10; batch += 1) {
+      await base.run(async (ctx) => {
+        for (let i = 0; i < 20; i += 1) {
+          const title = `Long ${batch * 20 + i}`;
+          await insertSave(ctx, {
+            userId,
+            type: "link",
+            status: "ready",
+            title,
+            cities: ["Lisbon"],
+            content,
+            tags: [],
+            searchText: title,
+          });
+        }
+      });
+    }
+
+    const items = await t.query(api.items.listCityItems, { city: "Lisbon" });
+    expect(items.length).toBeGreaterThan(0);
+    expect(items.length).toBeLessThan(200);
+    expect(items[0].title).toBe("Long 199");
+  });
+
   it("returns only the caller's ready saves in that city, newest first", async () => {
     const { t, save, userId, otherId } = await setup();
     const first = await save(userId, { title: "first", cities: ["Lisbon"] });

@@ -231,6 +231,13 @@ export default defineSchema({
     placePins: v.optional(placePinsValidator),
     storageId: v.optional(v.id("_storage")),
     heroImageUrl: v.optional(v.string()),
+    type: v.optional(
+      v.union(v.literal("image"), v.literal("link"), v.literal("note")),
+    ),
+    title: v.optional(v.string()),
+    url: v.optional(v.string()),
+    siteName: v.optional(v.string()),
+    author: v.optional(v.string()),
   })
     .index("by_user_and_savedAt", ["userId", "savedAt"])
     .index("by_item", ["itemId"]),
@@ -263,6 +270,7 @@ export default defineSchema({
       ),
     ),
     intents: v.optional(v.array(intentValidator)),
+    savedAt: v.optional(v.number()),
   })
     .index("by_space", ["spaceId"])
     .index("by_space_and_status", ["spaceId", "status"])
