@@ -1,4 +1,5 @@
 import MapKit
+import ShelvrInbox
 import SwiftUI
 import WebKit
 
@@ -258,7 +259,7 @@ struct OnboardingReelCard: View {
   }
 }
 
-private struct ReelPlayer: UIViewRepresentable {
+struct ReelPlayer: UIViewRepresentable {
   let url: URL
   @Binding var playing: Bool
 

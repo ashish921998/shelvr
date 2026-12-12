@@ -373,6 +373,59 @@ describe("applying day suggestions", () => {
   });
 });
 
+describe("timeline", () => {
+  it("keeps a stop's length through a move and clears it", async () => {
+    const { t, tripId, ids } = await setup(TRIP);
+    const update = api.tripPlannerData.updateTripStopDetails;
+    for (const minutes of [4, 721, 30.5]) {
+      await expect(
+        t.mutation(update, { stopId: ids.A, minutes }),
+      ).rejects.toThrow("Invalid stop length");
+    }
+    await t.mutation(update, { stopId: ids.A, minutes: 90, note: "Window" });
+    await t.mutation(api.tripPlannerData.moveTripStop, {
+      stopId: ids.A,
+      day: 2,
+      index: 0,
+    });
+    const get = () => t.query(api.tripPlannerData.getTripPlan, { tripId });
+    expect((await get())?.days[1][0]).toMatchObject({
+      minutes: 90,
+      note: "Window",
+    });
+    await t.mutation(update, { stopId: ids.A, minutes: null });
+    expect((await get())?.days[1][0]).not.toHaveProperty("minutes");
+    expect((await get())?.days[1][0]).toMatchObject({ note: "Window" });
+  });
+
+  it("sets and clears one day's start without touching the others", async () => {
+    const { base, t, tripId } = await setup(TRIP);
+    const start = api.tripPlannerData.setTripDayStart;
+    const get = () => t.query(api.tripPlannerData.getTripPlan, { tripId });
+    expect(await get()).not.toHaveProperty("dayStarts");
+    await t.mutation(start, { tripId, day: 2, time: "08:15" });
+    expect((await get())?.dayStarts).toEqual([null, "08:15"]);
+    await t.mutation(start, { tripId, day: 1, time: "10:00" });
+    expect((await get())?.dayStarts).toEqual(["10:00", "08:15"]);
+    await t.mutation(start, { tripId, day: 1, time: null });
+    await t.mutation(start, { tripId, day: 2, time: null });
+    expect(await get()).not.toHaveProperty("dayStarts");
+    await expect(
+      t.mutation(start, { tripId, day: 3, time: "09:00" }),
+    ).rejects.toThrow("No such day");
+    await expect(
+      t.mutation(start, { tripId, day: 0, time: "09:00" }),
+    ).rejects.toThrow("No such day");
+    await expect(
+      t.mutation(start, { tripId, day: 1, time: "9:00" }),
+    ).rejects.toThrow("Invalid start time");
+    const other = await signedInUser(base, { pro: true });
+    await expect(
+      other.t.mutation(start, { tripId, day: 1, time: "09:00" }),
+    ).rejects.toThrow();
+  });
+});
+
 describe("stop details", () => {
   it("preserves the other field across independent edits and clears", async () => {
     const { t, tripId, ids } = await setup(TRIP);
@@ -808,6 +861,37 @@ describe("renameTripPlan", () => {
     expect(
       (await t.query(api.tripPlannerData.getTripPlan, { tripId }))?.name,
     ).toBeUndefined();
+  });
+});
+
+describe("setTripCover", () => {
+  it("sets a cover photo on a trip, and clears it", async () => {
+    const { t, tripId } = await setup(TRIP);
+    const cover = "/9j/4AAQSkZJRg==";
+    await t.mutation(api.tripPlannerData.setTripCover, { tripId, cover });
+    expect(
+      (await t.query(api.tripPlannerData.getTripPlan, { tripId }))?.cover,
+    ).toBe(cover);
+    await t.mutation(api.tripPlannerData.setTripCover, { tripId });
+    expect(
+      (await t.query(api.tripPlannerData.getTripPlan, { tripId }))?.cover,
+    ).toBeUndefined();
+  });
+
+  it("refuses a cover that is not a small JPEG", async () => {
+    const { t, tripId } = await setup(TRIP);
+    await expect(
+      t.mutation(api.tripPlannerData.setTripCover, {
+        tripId,
+        cover: "iVBORw0KGgo=",
+      }),
+    ).rejects.toThrow("Invalid cover");
+    await expect(
+      t.mutation(api.tripPlannerData.setTripCover, {
+        tripId,
+        cover: "/9j/" + "A".repeat(96_000),
+      }),
+    ).rejects.toThrow("Invalid cover");
   });
 });
 

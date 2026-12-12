@@ -82,11 +82,24 @@ public struct CityTrip: Decodable, Sendable {
     public let lat: Double
     public let lng: Double
     public let source: String?
+    public let itemId: String?
+    public let category: String?
+    public let slot: String?
+    public let minutes: Int?
     public var id: String { _id }
+  }
+
+  public struct Stay: Decodable, Sendable {
+    public let name: String
+    public let lat: Double?
+    public let lng: Double?
   }
 
   public let name: String?
   public let listId: String?
+  public let cover: String?
+  public let stay: Stay?
+  public let dayStarts: [String?]?
   public let city: String
   public let days: [[Stop]]
   public let unplanned: [Stop]

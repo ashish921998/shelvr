@@ -79,6 +79,17 @@ public struct LibraryCity: Decodable, Identifiable, Sendable {
   public var id: String { city }
 }
 
+extension LibraryCity {
+  public init(named city: String) {
+    self.city = city
+    count = 0
+    placeCount = nil
+    visitedCount = nil
+    cover = nil
+    photo = nil
+  }
+}
+
 public enum LibrarySearchState: Sendable {
   case loading, items(String, [LibrarySave]), failure(String)
 
@@ -149,6 +160,11 @@ extension LibraryCity {
     var seen = Set<URL>()
     return [cover != photo ? cover : nil, curated, photo ?? cover].compactMap { $0 }.filter { seen.insert($0).inserted }
   }
+
+  public func sceneryCandidates(curated: URL?) -> [URL] {
+    var seen = Set<URL>()
+    return [curated, photo.flatMap(URL.init(string:))].compactMap { $0 }.filter { seen.insert($0).inserted }
+  }
 }
 
 extension Backend {
@@ -156,9 +172,9 @@ extension Backend {
     self.query("items:searchItems", with: ["query": query], as: [LibrarySave].self)
   }
 
-  public func libraryPage(after cursor: String?) -> some AsyncSequence<LibraryPage, any Error> {
+  public func libraryPage(after cursor: String?, live: Bool = false) -> some AsyncSequence<LibraryPage, any Error> {
     let options: [String: ConvexEncodable?] = ["numItems": 40.0, "cursor": cursor]
-    return query("items:listItemsPage", with: ["paginationOpts": options], as: LibraryPage.self)
+    return query("items:listItemsPage", with: ["paginationOpts": options], as: LibraryPage.self, live: live)
   }
 
   public func libraryCities() -> some AsyncSequence<[LibraryCity], any Error> {

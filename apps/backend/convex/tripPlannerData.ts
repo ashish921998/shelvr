@@ -61,7 +61,9 @@ import {
 } from "./model/tripCountries";
 import {
   MAX_TRIP_NAME_CHARS,
+  MAX_TRIP_STOP_MINUTES,
   MAX_TRIP_STOP_NOTE_CHARS,
+  MIN_TRIP_STOP_MINUTES,
   TRIP_STOP_TIME,
   tripInterestValidator,
   tripPlaceValidator,
@@ -334,11 +336,7 @@ export const createBlankTrip = authedMutation({
     if (args.startDate !== undefined && startDate === undefined)
       throw new Error("Invalid start date");
     const cover = args.cover;
-    if (
-      cover !== undefined &&
-      (cover.length > MAX_TRIP_COVER_CHARS ||
-        !/^\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(cover))
-    )
+    if (cover !== undefined && !validCover(cover))
       throw new Error("Invalid cover");
     const stay = tidyStay(args.stay?.name);
     const at = args.stay;
@@ -528,6 +526,7 @@ function stopView(
     ...(stop.slot !== undefined ? { slot: stop.slot } : {}),
     ...(stop.time !== undefined ? { time: stop.time } : {}),
     ...(stop.note !== undefined ? { note: stop.note } : {}),
+    ...(stop.minutes !== undefined ? { minutes: stop.minutes } : {}),
   };
 }
 
@@ -576,6 +575,7 @@ async function tripDetails(ctx: QueryCtx, plan: Doc<"tripPlans">) {
     pace: plan.pace,
     interests: plan.interests,
     ...(plan.stay !== undefined ? { stay: plan.stay } : {}),
+    ...(plan.dayStarts !== undefined ? { dayStarts: plan.dayStarts } : {}),
     createdAt: plan._creationTime,
     days,
     unplanned,
@@ -943,12 +943,21 @@ export const updateTripStopDetails = authedMutation({
     stopId: v.id("tripStops"),
     time: v.optional(v.union(v.string(), v.null())),
     note: v.optional(v.union(v.string(), v.null())),
+    minutes: v.optional(v.union(v.number(), v.null())),
   },
   returns: v.null(),
-  handler: async (ctx, { stopId, time, note }) => {
+  handler: async (ctx, { stopId, time, note, minutes }) => {
     await ownedStop(ctx, stopId, ctx.userId);
     if (typeof time === "string" && !TRIP_STOP_TIME.test(time)) {
       throw new Error("Invalid stop time");
+    }
+    if (
+      typeof minutes === "number" &&
+      (!Number.isInteger(minutes) ||
+        minutes < MIN_TRIP_STOP_MINUTES ||
+        minutes > MAX_TRIP_STOP_MINUTES)
+    ) {
+      throw new Error("Invalid stop length");
     }
     if (typeof note === "string" && note.length > MAX_TRIP_STOP_NOTE_CHARS) {
       throw new Error("Stop note is too long");
@@ -956,6 +965,34 @@ export const updateTripStopDetails = authedMutation({
     await ctx.db.patch(stopId, {
       ...(time === undefined ? {} : { time: time ?? undefined }),
       ...(note === undefined ? {} : { note: note?.trim() || undefined }),
+      ...(minutes === undefined ? {} : { minutes: minutes ?? undefined }),
+    });
+    return null;
+  },
+});
+
+export const setTripDayStart = authedMutation({
+  args: {
+    tripId: v.id("tripPlans"),
+    day: v.number(),
+    time: v.union(v.string(), v.null()),
+  },
+  returns: v.null(),
+  handler: async (ctx, { tripId, day, time }) => {
+    const plan = await editablePlan(ctx, tripId, ctx.userId);
+    if (!Number.isInteger(day) || day < 1 || day > plan.dayCount) {
+      throw new Error("No such day");
+    }
+    if (time !== null && !TRIP_STOP_TIME.test(time)) {
+      throw new Error("Invalid start time");
+    }
+    const starts = Array.from(
+      { length: plan.dayCount },
+      (_, index) => plan.dayStarts?.[index] ?? null,
+    );
+    starts[day - 1] = time;
+    await ctx.db.patch(plan._id, {
+      dayStarts: starts.some((start) => start !== null) ? starts : undefined,
     });
     return null;
   },
@@ -973,6 +1010,25 @@ export const renameTripPlan = authedMutation({
     return null;
   },
 });
+
+export const setTripCover = authedMutation({
+  args: { tripId: v.id("tripPlans"), cover: v.optional(v.string()) },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    if (args.cover !== undefined && !validCover(args.cover))
+      throw new Error("Invalid cover");
+    const plan = await editablePlan(ctx, args.tripId, ctx.userId);
+    await ctx.db.patch(plan._id, { cover: args.cover });
+    return null;
+  },
+});
+
+function validCover(cover: string): boolean {
+  return (
+    cover.length <= MAX_TRIP_COVER_CHARS &&
+    /^\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(cover)
+  );
+}
 
 /** The trip city's saved places that are not on the trip, for Add a place's "From your saves". */
 export const tripSavePlaces = authedQuery({

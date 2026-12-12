@@ -47,16 +47,23 @@ import {
   type TripPlace,
 } from "./model/tripPlan";
 import {
+  alreadyTaken,
   balanceSuggestions,
   chainNames,
   keepSuggestion,
   layoutTripPlan,
   mergeSavedNamesakes,
   nextBatch,
+  DAY_TRIP_SUGGESTION_KM,
+  dayTripInterests,
+  dayTripRoom,
+  dayTripSearches,
+  planDayTrips,
   saveWhy,
   SEARCH_RADIUS_KM,
   searchQueues,
   tasteQueries,
+  type DayTrip,
   type PlannedStop,
   type Suggestion,
 } from "./model/tripSuggest";
@@ -319,6 +326,82 @@ async function suggestStops(
   };
 }
 
+async function suggestDayTripStops(
+  claim: Claim,
+  maps: Maps,
+  dayTrips: DayTrip[],
+  taken: PlannedStop[],
+  interests: TripInterest[],
+  pace: TripPace,
+): Promise<{ stops: PlannedStop[]; searches: number }> {
+  const planned = dayTripSearches(dayTrips, interests, pace).slice(
+    0,
+    maps.left,
+  );
+  if (planned.length === 0) return { stops: [], searches: 0 };
+  maps.left -= planned.length;
+  const replies = await Promise.all(
+    planned.map((search) =>
+      appleMapsSearchPlaces(maps.token, search.query, {
+        near: search.at,
+        categories: search.categories,
+        ...(maps.lang !== undefined ? { lang: maps.lang } : {}),
+      }),
+    ),
+  );
+  const been = new Set(claim.been.map(placeKey));
+  const visited = visitAtPin(claim.visitMarks);
+  const kept: { name: string; lat: number; lng: number; appleId?: string }[][] =
+    dayTrips.map(() => [...taken]);
+  const seen: ApplePoi[] = [];
+  const lists = dayTrips.map(() => new Map<TripInterest, Suggestion[]>());
+  planned.forEach((search, i) => {
+    for (const found of replies[i]) {
+      seen.push(found);
+      const suggestion = { ...found, interest: search.interest };
+      if (
+        visited(found) ||
+        distanceKm(found, search.at) > DAY_TRIP_SUGGESTION_KM ||
+        !keepSuggestion(suggestion, {
+          centre: search.at,
+          been,
+          taken: kept[search.dayTrip],
+          removed: claim.removed,
+        })
+      )
+        continue;
+      const list = lists[search.dayTrip];
+      list.set(search.interest, [
+        ...(list.get(search.interest) ?? []),
+        suggestion,
+      ]);
+      kept[search.dayTrip].push(suggestion);
+    }
+  });
+  const chains = chainNames(seen);
+  const room = dayTripRoom(pace);
+  const chosen: Suggestion[] = [];
+  return {
+    stops: dayTrips.flatMap((dayTrip, i) => {
+      const free = new Map(
+        [...lists[i]].map(([interest, list]) => [
+          interest,
+          list.filter((place) => !alreadyTaken(chosen, place)),
+        ]),
+      );
+      const picks = balanceSuggestions(
+        free,
+        dayTripInterests(interests),
+        room - dayTrip.stops.length,
+        chains,
+      );
+      chosen.push(...picks);
+      return picks.map(suggestedStop);
+    }),
+    searches: planned.length,
+  };
+}
+
 async function locateStay(
   claim: Claim,
   maps: Maps | null,
@@ -380,13 +463,51 @@ export const createTripPlan = action({
     const { stops: saves, centre } =
       claim.from === "list" ? listStops(claim) : await savedStops(claim, maps);
     const stay = await locateStay(claim, maps, centre);
-    const wanted = suggestionRoom(args.pace, claim.days, saves.length);
-    const suggested =
-      maps !== null && centre !== null && wanted > 0 && interests.length > 0
-        ? await suggestStops(claim, maps, centre, saves, wanted, interests)
+    const stayPoint =
+      stay?.lat !== undefined && stay.lng !== undefined
+        ? { lat: stay.lat, lng: stay.lng }
+        : undefined;
+    const { dayTrips, city } = planDayTrips(saves, {
+      days: claim.days,
+      pace: args.pace,
+      ...(stayPoint ? { stay: stayPoint } : {}),
+    });
+    const nearDayTrips =
+      maps !== null && interests.length > 0
+        ? await suggestDayTripStops(
+            claim,
+            maps,
+            dayTrips,
+            saves,
+            interests,
+            args.pace,
+          )
         : { stops: [], searches: 0 };
+    const cityCentre =
+      dayTrips.length > 0 ? (middleOf(city) ?? centre) : centre;
+    const wanted = suggestionRoom(
+      args.pace,
+      claim.days - dayTrips.length,
+      city.length,
+    );
+    const inCity =
+      maps !== null && cityCentre !== null && wanted > 0 && interests.length > 0
+        ? await suggestStops(
+            claim,
+            maps,
+            cityCentre,
+            [...saves, ...nearDayTrips.stops],
+            wanted,
+            interests,
+          )
+        : { stops: [], searches: 0 };
+    const suggested = {
+      stops: [...nearDayTrips.stops, ...inCity.stops],
+      searches: inCity.searches + nearDayTrips.searches,
+    };
     const fields = {
       days: claim.days,
+      day_trips: dayTrips.length,
       saves: saves.length,
       suggested: suggested.stops.length,
       searches: suggested.searches,
@@ -400,6 +521,7 @@ export const createTripPlan = action({
     const layout = layoutTripPlan([...saves, ...suggested.stops], {
       days: claim.days,
       pace: args.pace,
+      ...(stayPoint ? { stay: stayPoint } : {}),
     });
     const stored = (stops: PlannedStop[]): PlannedStop[] =>
       claim.from === "list"

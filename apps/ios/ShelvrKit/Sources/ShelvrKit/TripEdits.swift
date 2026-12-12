@@ -95,10 +95,30 @@ extension Backend {
     try await client.mutation("tripPlannerData:renameTripPlan", with: ["tripId": id, "name": name])
   }
 
+  public func setTripCover(_ id: String, cover: String?) async throws {
+    var args: [String: ConvexEncodable?] = ["tripId": id]
+    if let cover { args["cover"] = cover }
+    try await client.mutation("tripPlannerData:setTripCover", with: args)
+  }
+
   public func updateStop(_ stop: CityTrip.Stop, time: String, note: String) async throws {
     var args: [String: ConvexEncodable?] = ["stopId": stop.id]
     if time != (stop.time ?? "") { args.updateValue(time.isEmpty ? nil : time, forKey: "time") }
     if note != (stop.note ?? "") { args.updateValue(note.isEmpty ? nil : note, forKey: "note") }
     try await client.mutation("tripPlannerData:updateTripStopDetails", with: args)
+  }
+
+  public func setStopMinutes(_ stop: String, minutes: Int?) async throws {
+    var args: [String: ConvexEncodable?] = ["stopId": stop]
+    var length: Double?
+    if let minutes { length = Double(minutes) }
+    args.updateValue(length, forKey: "minutes")
+    try await client.mutation("tripPlannerData:updateTripStopDetails", with: args)
+  }
+
+  public func setTripDayStart(_ id: String, day: Int, time: String?) async throws {
+    var args: [String: ConvexEncodable?] = ["tripId": id, "day": Double(day)]
+    args.updateValue(time, forKey: "time")
+    try await client.mutation("tripPlannerData:setTripDayStart", with: args)
   }
 }

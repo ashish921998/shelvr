@@ -535,6 +535,7 @@ export default defineSchema({
     pace: tripPaceValidator,
     interests: v.array(tripInterestValidator),
     stay: v.optional(tripStayValidator),
+    dayStarts: v.optional(v.array(v.union(v.string(), v.null()))),
     stopCount: v.number(),
     savedCount: v.number(),
   })
@@ -570,6 +571,7 @@ export default defineSchema({
     slot: v.optional(tripSlotValidator),
     time: v.optional(v.string()),
     note: v.optional(v.string()),
+    minutes: v.optional(v.number()),
   })
     .index("by_trip_and_day", ["tripId", "day", "order"])
     .index("by_user", ["userId"]),

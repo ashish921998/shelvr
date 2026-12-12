@@ -4,13 +4,14 @@ import SwiftUI
 struct LibraryCityPhoto: View {
   let city: LibraryCity
   var height: CGFloat?
+  var sceneryOnly = false
   @State private var failures = Set<URL>()
 
   private var candidates: [URL] {
     let resource = "library-city-" + LibraryCity.coverName(city.city)
     let curated = Bundle.main.url(forResource: resource, withExtension: "jpg")
       ?? Bundle.main.url(forResource: resource, withExtension: "jpg", subdirectory: "CityPictures")
-    return city.coverCandidates(curated: curated)
+    return sceneryOnly ? city.sceneryCandidates(curated: curated) : city.coverCandidates(curated: curated)
   }
 
   var body: some View {

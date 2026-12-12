@@ -406,7 +406,11 @@ export function keepSuggestion(
     return false;
   if (isKnownChain(found.name)) return false;
   if (context.been.has(placeKey(found.name))) return false;
-  return !context.taken.some(
+  return !alreadyTaken(context.taken, found);
+}
+
+export function alreadyTaken(taken: Placed[], found: Placed): boolean {
+  return taken.some(
     (place) => samePlace(place, found) || namesake(place, found),
   );
 }
@@ -517,15 +521,21 @@ export function routeKm(stops: LatLng[]): number {
   return km;
 }
 
+export function dayKm(stops: LatLng[], stay?: LatLng): number {
+  if (stay === undefined || stops.length === 0) return routeKm(stops);
+  return routeKm([stay, ...stops, stay]);
+}
+
 /** Shorter by more than rounding: keeps ties on the earlier order, so the result is deterministic. */
 const EPSILON_KM = 1e-9;
 
 /**
- * Orders a day's stops as the shortest walking route, trying every order (a day holds at most
- * `STOPS_PER_DAY.packed` stops, so at most 5,040). A day with a cafe or bakery starts at one,
- * and a day with a bar ends at one; ties go to the earlier order.
+ * Orders a day's stops as the shortest route, trying every order (a day holds at most
+ * `STOPS_PER_DAY.packed` stops, so at most 5,040). With a stay the route leaves it and comes
+ * back to it. A day with a cafe or bakery starts at one, and a day with a bar ends at one;
+ * ties go to the earlier order.
  */
-export function routeOrder(stops: PlannedStop[]): PlannedStop[] {
+export function routeOrder(stops: PlannedStop[], stay?: LatLng): PlannedStop[] {
   if (stops.length <= 1) return [...stops];
   const mornings = stops.some(isMorning);
   const evenings = stops.some(isEvening);
@@ -534,16 +544,18 @@ export function routeOrder(stops: PlannedStop[]): PlannedStop[] {
   const extend = (route: PlannedStop[], left: PlannedStop[], km: number) => {
     if (km >= bestKm - EPSILON_KM) return;
     if (left.length === 0) {
-      if (!evenings || isEvening(route[route.length - 1])) {
+      const last = route[route.length - 1];
+      const total = km + (stay === undefined ? 0 : distanceKm(last, stay));
+      if (total < bestKm - EPSILON_KM && (!evenings || isEvening(last))) {
         best = route;
-        bestKm = km;
+        bestKm = total;
       }
       return;
     }
     for (const [i, next] of left.entries()) {
       if (route.length === 0 && mornings && !isMorning(next)) continue;
-      const leg =
-        route.length === 0 ? 0 : distanceKm(route[route.length - 1], next);
+      const from = route.length === 0 ? stay : route[route.length - 1];
+      const leg = from === undefined ? 0 : distanceKm(from, next);
       extend(
         [...route, next],
         left.filter((_, j) => j !== i),
@@ -605,14 +617,20 @@ function nearestIndex(
 }
 
 /**
- * Gives every day at least its whole share of the saves (saves ÷ days, rounded down), so
- * one day is not all suggestions. A short day takes the save nearest it from a day with
+ * Gives every day at least its whole share of the saves (saves ÷ days, rounded down, at
+ * most `most`), so one day is not all suggestions. A short day takes the save nearest it from a day with
  * more than its share, and hands that day its own nearest suggestion so day lengths hold.
  */
-export function spreadSaves(groups: PlannedStop[][]): PlannedStop[][] {
+export function spreadSaves(
+  groups: PlannedStop[][],
+  most = Infinity,
+): PlannedStop[][] {
   const days = groups.map((day) => [...day]);
-  const share = Math.floor(
-    days.reduce((n, day) => n + savesIn(day), 0) / Math.max(1, days.length),
+  const share = Math.min(
+    most,
+    Math.floor(
+      days.reduce((n, day) => n + savesIn(day), 0) / Math.max(1, days.length),
+    ),
   );
   for (;;) {
     const short = days.findIndex((day) => savesIn(day) < share);
@@ -644,34 +662,350 @@ export function spreadSaves(groups: PlannedStop[][]): PlannedStop[][] {
   }
 }
 
-/** Lays out ranked stops (saves first) as `days` nearby groups at `pace`, saves spread across them; the rest are unplanned, in rank order. */
+export const OUT_OF_TOWN_MIN_KM = 8;
+const OUT_OF_TOWN_TIMES_TYPICAL = 3;
+export const SAME_DAY_TRIP_KM = 6;
+export const DAY_TRIP_SUGGESTION_KM = 3;
+const DAY_TRIP_JOURNEY_STOPS = 2;
+const SEARCHES_PER_DAY_TRIP = 2;
+export const MAX_DAY_TRIP_SEARCHES = 4;
+const MIN_CITY_DAY_REACH_KM = 3;
+const CITY_DAY_REACH_TIMES_TYPICAL = 1.5;
+
+export type DayTrip = { anchor: LatLng; stops: PlannedStop[] };
+
+const isSuggested = (stop: PlannedStop) => stop.source === "suggested";
+
+export function dayTripRoom(pace: TripPace): number {
+  return Math.max(2, STOPS_PER_DAY[pace] - DAY_TRIP_JOURNEY_STOPS);
+}
+
+function typicalKm(points: LatLng[], middle: LatLng): number {
+  const km = points.map((p) => distanceKm(p, middle)).sort((a, b) => a - b);
+  return km[Math.floor((km.length - 1) / 2)] ?? 0;
+}
+
+type FarGroup = { anchor: LatLng; stops: PlannedStop[]; first: number };
+
+function farGroups(
+  saves: PlannedStop[],
+  middle: LatLng,
+): { city: PlannedStop[]; groups: FarGroup[] } {
+  const farKm = Math.max(
+    OUT_OF_TOWN_MIN_KM,
+    OUT_OF_TOWN_TIMES_TYPICAL * typicalKm(saves, middle),
+  );
+  const city: PlannedStop[] = [];
+  const groups: FarGroup[] = [];
+  saves.forEach((save, i) => {
+    if (distanceKm(save, middle) <= farKm) {
+      city.push(save);
+      return;
+    }
+    const group = groups.find(
+      (g) => distanceKm(g.anchor, save) <= SAME_DAY_TRIP_KM,
+    );
+    if (group) group.stops.push(save);
+    else groups.push({ anchor: save, stops: [save], first: i });
+  });
+  return { city, groups };
+}
+
+function dayTripCount(
+  ranked: FarGroup[],
+  city: number,
+  options: { days: number; pace: TripPace },
+): number {
+  const perDay = STOPS_PER_DAY[options.pace];
+  const saves = (groups: FarGroup[], from: number) =>
+    groups.reduce((n, group) => n + Math.max(0, group.stops.length - from), 0);
+  for (
+    let count = Math.min(Math.floor(options.days / 2), ranked.length);
+    count > 0;
+    count--
+  ) {
+    const inTown =
+      city +
+      saves(ranked.slice(0, count), perDay) +
+      saves(ranked.slice(count), 0);
+    if (inTown <= perDay * (options.days - count)) return count;
+  }
+  return 0;
+}
+
+function townOf(save: PlannedStop, saves: PlannedStop[]): PlannedStop[] {
+  return saves.filter((other) => distanceKm(other, save) <= OUT_OF_TOWN_MIN_KM);
+}
+
+export function cityMiddle(saves: PlannedStop[], stay?: LatLng): LatLng | null {
+  if (saves.length === 0) return null;
+  const sizes = saves.map((save) => townOf(save, saves).length);
+  const most = Math.max(...sizes);
+  const leaders = saves.filter((_, i) => sizes[i] === most);
+  const split = leaders.some((a) =>
+    leaders.some((b) => distanceKm(a, b) > OUT_OF_TOWN_MIN_KM),
+  );
+  if (split && stay === undefined) return null;
+  const core = split
+    ? leaders.reduce((best, save) =>
+        distanceKm(save, stay!) < distanceKm(best, stay!) ? save : best,
+      )
+    : leaders[0];
+  return middleOf(townOf(core, saves));
+}
+
+export function planDayTrips(
+  saves: PlannedStop[],
+  options: { days: number; pace: TripPace; stay?: LatLng },
+): { dayTrips: DayTrip[]; city: PlannedStop[] } {
+  const middle = cityMiddle(saves, options.stay);
+  const none = { dayTrips: [], city: [...saves] };
+  if (middle === null) return none;
+  const { city, groups } = farGroups(saves, middle);
+  if (city.length === 0) return none;
+  const ranked = [...groups].sort(
+    (a, b) => b.stops.length - a.stops.length || a.first - b.first,
+  );
+  const count = dayTripCount(ranked, city.length, options);
+  if (count === 0) return none;
+  const perDay = STOPS_PER_DAY[options.pace];
+  const dayTrips = ranked
+    .slice(0, count)
+    .sort((a, b) => a.first - b.first)
+    .map((group) => {
+      const stops = group.stops.slice(0, perDay);
+      return { anchor: middleOf(stops) ?? group.anchor, stops };
+    });
+  const away = new Set(dayTrips.flatMap((dayTrip) => dayTrip.stops));
+  return { dayTrips, city: saves.filter((save) => !away.has(save)) };
+}
+
+export function dayTripInterests(
+  interests: readonly TripInterest[],
+): TripInterest[] {
+  return [...interests].sort(
+    (a, b) => Number(b === "food") - Number(a === "food"),
+  );
+}
+
+export function dayTripSearches(
+  dayTrips: DayTrip[],
+  interests: readonly TripInterest[],
+  pace: TripPace,
+): (PlannedSearch & { dayTrip: number })[] {
+  const room = dayTripRoom(pace);
+  const order = dayTripInterests(interests).slice(0, SEARCHES_PER_DAY_TRIP);
+  const queues = dayTrips.map((dayTrip, i) =>
+    dayTrip.stops.length >= room
+      ? []
+      : order.map((interest) => ({
+          dayTrip: i,
+          interest,
+          query: GENERIC_QUERIES[interest][0],
+          at: dayTrip.anchor,
+          categories: INTEREST_CATEGORIES[interest],
+        })),
+  );
+  const searches: (PlannedSearch & { dayTrip: number })[] = [];
+  for (let turn = 0; turn < SEARCHES_PER_DAY_TRIP; turn++) {
+    for (const queue of queues) {
+      const next = queue[turn];
+      if (next !== undefined && searches.length < MAX_DAY_TRIP_SEARCHES)
+        searches.push(next);
+    }
+  }
+  return searches;
+}
+
+type DayPlan = {
+  stops: PlannedStop[];
+  centre: LatLng | null;
+  reach: number;
+  room: number;
+  away: boolean;
+};
+
+function reaches(day: DayPlan, stop: LatLng): boolean {
+  return day.centre !== null && distanceKm(day.centre, stop) <= day.reach;
+}
+
+function forDayTrip(days: DayPlan[], stop: LatLng): boolean {
+  return days.some((day) => day.away && reaches(day, stop));
+}
+
+function hasNeighbour(
+  stop: PlannedStop,
+  others: PlannedStop[],
+  reach: number,
+): boolean {
+  return others.some(
+    (other) => other !== stop && distanceKm(other, stop) <= reach,
+  );
+}
+
+function seedEmptyDays(
+  days: DayPlan[],
+  cityDays: number,
+  suggestions: PlannedStop[],
+): void {
+  for (const day of days.slice(0, cityDays)) {
+    const free = suggestions.filter((stop) => !forDayTrip(days, stop));
+    if (day.stops.length > 0 || free.length === 0) continue;
+    const centres = days.flatMap((d) => (d.centre === null ? [] : [d.centre]));
+    const grouped = free.filter((s) => hasNeighbour(s, free, day.reach));
+    const pool = grouped.length > 0 ? grouped : free;
+    let seed = pool[0];
+    let farthest = -1;
+    if (centres.length > 0) {
+      for (const stop of pool) {
+        const near = Math.min(...centres.map((c) => distanceKm(c, stop)));
+        if (near > farthest) {
+          farthest = near;
+          seed = stop;
+        }
+      }
+    }
+    suggestions.splice(suggestions.indexOf(seed), 1);
+    day.stops.push(seed);
+    day.centre = { lat: seed.lat, lng: seed.lng };
+  }
+}
+
+function eligibleDays(days: DayPlan[], stop: PlannedStop): number[] {
+  const away = forDayTrip(days, stop);
+  return days
+    .map((day, i) => ({ i, day }))
+    .filter(({ day }) => day.away === away && reaches(day, stop))
+    .sort(
+      (a, b) =>
+        distanceKm(a.day.centre!, stop) - distanceKm(b.day.centre!, stop),
+    )
+    .map(({ i }) => i);
+}
+
+function fillDays(days: DayPlan[], suggestions: PlannedStop[]): PlannedStop[] {
+  const eligible = suggestions.map((stop) => eligibleDays(days, stop));
+  const taken: number[][] = days.map(() => []);
+  const room = (d: number) =>
+    days[d].room - days[d].stops.length - taken[d].length;
+  const place = (s: number, seen: Set<number>): boolean => {
+    const open = eligible[s].find((d) => room(d) > 0);
+    if (open !== undefined) {
+      taken[open].push(s);
+      return true;
+    }
+    for (const d of eligible[s]) {
+      if (seen.has(d)) continue;
+      seen.add(d);
+      const moved = taken[d].findIndex((other) => place(other, seen));
+      if (moved !== -1) {
+        taken[d][moved] = s;
+        return true;
+      }
+    }
+    return false;
+  };
+  const left = suggestions.filter((_, s) => !place(s, new Set()));
+  taken.forEach((picked, d) =>
+    days[d].stops.push(
+      ...[...picked].sort((a, b) => a - b).map((s) => suggestions[s]),
+    ),
+  );
+  return left;
+}
+
+function interleave(
+  city: PlannedStop[][],
+  dayTrips: PlannedStop[][],
+): PlannedStop[][] {
+  const days: PlannedStop[][] = [];
+  city.forEach((day, i) => {
+    days.push(day);
+    if (i < dayTrips.length) days.push(dayTrips[i]);
+  });
+  return [...days, ...dayTrips.slice(city.length)];
+}
+
+function citySaveDays(
+  saves: PlannedStop[],
+  cityDays: number,
+  perDay: number,
+): { groups: PlannedStop[][]; left: PlannedStop[] } {
+  const groups: PlannedStop[][] = Array.from({ length: cityDays }, () => []);
+  const left: PlannedStop[] = [];
+  const assignment = clusterPlaces(saves, cityDays, perDay);
+  saves.forEach((save, i) => {
+    const day = assignment[i];
+    if (day === undefined || day < 0) left.push(save);
+    else groups[day].push(save);
+  });
+  return { groups: spreadSaves(groups, 1), left };
+}
+
+/**
+ * Lays out ranked stops (saves first) as `days` days at `pace`. Far saves get day trips of
+ * their own (`planDayTrips`); the city's saves are grouped into nearby days, each with its
+ * share; suggestions then fill each day from near its saves, best first, and the ones near
+ * no day with room are unplanned. Each day runs as the shortest route, from and back to the
+ * stay when it has a point.
+ */
 export function layoutTripPlan(
   stops: PlannedStop[],
-  options: { days: number; pace: TripPace },
+  options: { days: number; pace: TripPace; stay?: LatLng },
 ): { days: PlannedStop[][]; unplanned: PlannedStop[] } {
   const perDay = STOPS_PER_DAY[options.pace];
-  const room = perDay * options.days;
-  const chosen = stops.slice(0, room);
-  const unplanned = stops.slice(room);
-  const groups: PlannedStop[][] = Array.from(
-    { length: options.days },
-    () => [],
+  const { dayTrips, city } = planDayTrips(
+    stops.filter((stop) => !isSuggested(stop)),
+    options,
   );
-  const assignment = clusterPlaces(chosen, options.days, perDay);
-  chosen.forEach((stop, i) => {
-    const day = assignment[i];
-    if (day === undefined || day < 0) unplanned.push(stop);
-    else groups[day].push(stop);
-  });
+  const cityDays = options.days - dayTrips.length;
+  const room = perDay * cityDays;
+  const saveDays = citySaveDays(city.slice(0, room), cityDays, perDay);
+  const middle = middleOf(city);
+  const reach =
+    middle === null
+      ? MIN_CITY_DAY_REACH_KM
+      : Math.max(
+          MIN_CITY_DAY_REACH_KM,
+          CITY_DAY_REACH_TIMES_TYPICAL * typicalKm(city, middle),
+        );
+  const days: DayPlan[] = [
+    ...saveDays.groups.map((group) => ({
+      stops: group,
+      centre: middleOf(group),
+      reach,
+      room: perDay,
+      away: false,
+    })),
+    ...dayTrips.map((dayTrip) => ({
+      stops: [...dayTrip.stops],
+      centre: dayTrip.anchor,
+      reach: DAY_TRIP_SUGGESTION_KM,
+      room: dayTripRoom(options.pace),
+      away: true,
+    })),
+  ];
+  const suggestions = stops.filter(isSuggested);
+  seedEmptyDays(days, cityDays, suggestions);
+  const unplanned = [
+    ...city.slice(room),
+    ...saveDays.left,
+    ...fillDays(days, suggestions),
+  ];
   const rank = new Map(stops.map((stop, i) => [stop, i]));
   const firstRank = (group: PlannedStop[]) =>
     group.length === 0
       ? Infinity
       : Math.min(...group.map((stop) => rank.get(stop) ?? Infinity));
+  const cityOrder = days
+    .slice(0, cityDays)
+    .map((day) => day.stops)
+    .sort((a, b) => firstRank(a) - firstRank(b));
+  const dayTripDays = days.slice(cityDays).map((day) => day.stops);
   return {
-    days: spreadSaves(groups)
-      .sort((a, b) => firstRank(a) - firstRank(b))
-      .map((group) => slotsAlong(routeOrder(group))),
+    days: interleave(cityOrder, dayTripDays).map((group) =>
+      slotsAlong(routeOrder(group, options.stay)),
+    ),
     unplanned: unplanned.sort(
       (a, b) => (rank.get(a) ?? 0) - (rank.get(b) ?? 0),
     ),

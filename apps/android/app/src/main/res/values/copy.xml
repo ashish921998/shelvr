@@ -849,9 +849,45 @@
     <string name="onboardingQ_goalFood" formatted="false">Places to eat</string>
     <string name="onboardingQ_goalFoodBody" formatted="false">Near me, this week</string>
     <string name="onboardingQ_goalEverything" formatted="false">A bit of everything</string>
+    <string name="onboardingQ_forkTitle" formatted="false">What are you planning first?</string>
+    <string name="onboardingQ_forkNote" formatted="false">Pick one now. You can do the other later.</string>
     <string name="onboardingQ_cityBody" formatted="false">We’ll practice with a real reel about its hidden gems.</string>
     <string name="onboardingNotify_title" formatted="false">Don’t miss the places you saved.</string>
     <string name="onboardingNotify_sub" formatted="false">Shelvr brings them back before a trip, and when you can still go.</string>
+    <string name="onboardingNotify_subDate" formatted="false">Shelvr brings them back while you can still go.</string>
+    <string name="onboardingPayoff_date" formatted="false">Date nights it is. We’ll find spots worth a night out.</string>
+    <string name="onboardingPayoff_travel" formatted="false">Trips it is. We’ll turn your saves into days.</string>
+    <string name="onboardingPayoff_savedFew" formatted="false">A few saves is a great start.</string>
+    <string name="onboardingPayoff_savedTenToFifty" formatted="false">10 to 50 saves. Every one goes on your map.</string>
+    <string name="onboardingPayoff_savedFiftyToTwoHundred" formatted="false">50 to 200 saves. We’ll sort them by city.</string>
+    <string name="onboardingPayoff_savedHundreds" formatted="false">Hundreds of saves. We’ll dig them out by city.</string>
+    <string name="onboardingPayoff_savedLostCount" formatted="false">Lost count? We’ll find them again.</string>
+    <plurals name="onboardingPayoff_been" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} city for your passport.</item>
+        <item quantity="other">%{formattedCount} cities for your passport.</item>
+    </plurals>
+    <string name="onboardingSticker_savedFew" formatted="false">A few saves</string>
+    <string name="onboardingSticker_savedTenToFifty" formatted="false">10 to 50 saves</string>
+    <string name="onboardingSticker_savedFiftyToTwoHundred" formatted="false">50 to 200 saves</string>
+    <string name="onboardingSticker_savedHundreds" formatted="false">Hundreds of saves</string>
+    <string name="onboardingSticker_savedLostCount" formatted="false">Too many saves to count</string>
+    <plurals name="onboardingSticker_been" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">Been to %{formattedCount} city</item>
+        <item quantity="other">Been to %{formattedCount} cities</item>
+    </plurals>
+    <string name="onboardingSummary_titleDate" formatted="false">Your date nights in %{city}</string>
+    <string name="onboardingSummary_titleTrip" formatted="false">Your %{city} map</string>
+    <string name="onboardingSummary_body" formatted="false">Built from your answers. Here’s where it starts.</string>
+    <string name="onboardingSummary_signIn" formatted="false">Sign in next to keep it.</string>
+    <string name="onboardingSummary_keep" formatted="false">Keep my map</string>
+    <string name="onboardingSummary_keepPreview" formatted="false">Start my map</string>
+    <string name="onboardingSummary_bodyPreview" formatted="false">A preview of your map. Share a reel to Shelvr and its spots land here.</string>
+    <string name="onboardingAllSet_title" formatted="false">You’re all set.</string>
+    <string name="onboardingAllSet_bodyDate" formatted="false">Your date nights in %{city} start on your map.</string>
+    <string name="onboardingAllSet_bodyTrip" formatted="false">Your %{city} trip starts on your map.</string>
+    <string name="onboardingAllSet_bodyShare" formatted="false">Share a reel to Shelvr and its spots land on your map.</string>
+    <string name="onboardingAllSet_reading" formatted="false">Your reel’s spots appear on the map as soon as Shelvr has read it.</string>
+    <string name="onboardingAllSet_open" formatted="false">Open my map</string>
     <string name="onboardingNotify_allow" formatted="false">Turn on reminders</string>
     <string name="onboardingNotify_now" formatted="false">now</string>
     <string name="aha_shareTitle" formatted="false">Try saving this reel.</string>
@@ -877,6 +913,12 @@
     <string name="aha_reelTeaser" formatted="false">3 %{city} spots hiding in this reel</string>
     <string name="aha_fromReel" formatted="false">From %{handle}\'s reel</string>
     <string name="aha_reelBy" formatted="false">Sample reel by %{handle}</string>
+    <string name="starterReels_title" formatted="false">Start with a reel</string>
+    <string name="starterReels_body" formatted="false">Save one and its spots land on your map.</string>
+    <string name="starterReels_save" formatted="false">Save to my map</string>
+    <string name="starterReels_openReel" formatted="false">Watch the reel</string>
+    <string name="starterReels_mapTitle" formatted="false">Spots from a reel in %{city}</string>
+    <string name="starterReels_mapBody" formatted="false">Save the reel to keep them on your map.</string>
     <string name="welcomeLetter_title" formatted="false">Plan less, go out more</string>
     <string name="welcomeLetter_body" formatted="false">Welcome to Shelvr. It\'s for the spots you keep meaning to go to. Share a reel or a post, and Shelvr finds the places, pins them on a map and turns them into a date night or a trip. Start with one you saved this week.</string>
     <string name="welcomeLetter_signature" formatted="false">Ashish</string>
@@ -1494,6 +1536,7 @@
     <string name="onboardingCarousel_together" formatted="false">Plan it together\nwith your people.</string>
     <string name="onboardingCarousel_eat" formatted="false">No more “where\nshould we eat?”</string>
     <string name="onboardingCarousel_map" formatted="false">Every place you saved,\non one map.</string>
+    <string name="onboardingCarousel_trip" formatted="false">Your trip, planned\nday by day.</string>
     <string name="onboardingCarousel_next" formatted="false">Next slide</string>
     <string name="sharedLists_nameBodyWelcome" formatted="false">People on your shared lists see it, and so does anyone with a link to a save you share, a list you own or a shortlist you send.</string>
     <string name="tripSetup_title" formatted="false">Plan your next adventure</string>
@@ -1524,6 +1567,33 @@
     <string name="tripSetup_popularCountries" formatted="false">Popular destinations</string>
     <string name="tripSetup_allCountries" formatted="false">All countries</string>
     <string name="tripSetup_removeCountry" formatted="false">Remove %{name}</string>
+    <string name="tripSetup_whereTitle" formatted="false">Where are you headed?</string>
+    <string name="tripSetup_searchCity" formatted="false">Search a city</string>
+    <string name="tripSetup_fromSaves" formatted="false">From your saves</string>
+    <string name="tripSetup_severalCities" formatted="false">Going to several cities? Choose countries</string>
+    <string name="tripSetup_whichCountry" formatted="false">Which country is %{city} in?</string>
+    <string name="tripSetup_whenCity" formatted="false">When are you going to %{city}?</string>
+    <string name="tripSetup_flexible" formatted="false">Flexible</string>
+    <string name="tripSetup_specificDates" formatted="false">Specific dates</string>
+    <string name="tripSetup_changeAnswer" formatted="false">Change this answer</string>
+    <string name="tripSetup_howTitle" formatted="false">How should we start?</string>
+    <string name="tripSetup_buildTitle" formatted="false">Build it for me</string>
+    <string name="tripSetup_buildDetail" formatted="false">We\'ll lay out each day from your saves in %{city}.</string>
+    <string name="tripSetup_buildListDetail" formatted="false">We\'ll lay out each day from this list\'s places in %{city}.</string>
+    <string name="tripSetup_blankTitle" formatted="false">Start blank</string>
+    <string name="tripSetup_blankDetail" formatted="false">Empty days. Add stops yourself.</string>
+    <string name="tripSetup_stayTitle" formatted="false">Where are you staying?</string>
+    <string name="tripSetup_stayHint" formatted="false">So each day starts and ends near you. You can skip this.</string>
+    <string name="tripSetup_stayNearSavesDetail" formatted="false">The middle of your saved places</string>
+    <string name="tripSetup_dropPinDetail" formatted="false">Pick the spot on a map</string>
+    <string name="tripSetup_tapMap" formatted="false">Tap the map where you\'re staying.</string>
+    <string name="tripSetup_createTrip" formatted="false">Create my trip</string>
+    <string name="tripSetup_creating" formatted="false">Setting up your trip…</string>
+    <string name="tripSetup_stepOf" formatted="false">Step %{step} of %{total}</string>
+    <string name="tripSetup_changeCover" formatted="false">Change cover photo</string>
+    <string name="tripSetup_removeCover" formatted="false">Remove cover photo</string>
+    <string name="tripSetup_changeStay" formatted="false">Choose a different stay</string>
+    <string name="tripSetup_stayCountry" formatted="false">First choose which country %{city} is in</string>
     <string name="tripDay_overview" formatted="false">Overview</string>
     <string name="tripDay_progress" formatted="false">%{current} of %{total}</string>
     <string name="tripDay_selectedStops" formatted="false">Stops to add</string>
@@ -1566,4 +1636,17 @@
     <string name="item_savedFrom" formatted="false">Saved from %{source}</string>
     <string name="calendar_emptyDay" formatted="false">Nothing planned this day</string>
     <string name="calendar_fromYourSaves" formatted="false">From your saves</string>
+    <string name="tripTimeline_dayStarts" formatted="false">Day starts</string>
+    <string name="tripTimeline_walk" formatted="false">%{time} on foot</string>
+    <string name="tripTimeline_ride" formatted="false">%{time} by car or transit</string>
+    <plurals name="tripTimeline_runsLate" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">This day runs late. Move %{formattedCount} place to another day.</item>
+        <item quantity="other">This day runs late. Move %{formattedCount} places to another day.</item>
+    </plurals>
+    <string name="tripTimeline_late" formatted="false">Runs late</string>
+    <string name="tripTimeline_missed" formatted="false">Later than its set time</string>
+    <string name="tripTimeline_freeTime" formatted="false">Free until %{clock}</string>
+    <string name="tripTimeline_length" formatted="false">Time here</string>
+    <string name="tripTimeline_suggestedLength" formatted="false">Suggested: %{time}</string>
+    <string name="tripTimeline_lengthLabel" formatted="false">Time at %{name}: %{time}</string>
 </resources>
