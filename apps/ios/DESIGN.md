@@ -25,9 +25,9 @@ typography:
     fontSize: "34pt"
     fontWeight: 700
   wordmark:
-    fontFamily: "Crimson Pro"
+    fontFamily: "Bricolage Grotesque"
     fontSize: "38pt"
-    fontWeight: 400
+    fontWeight: 700
   body:
     fontFamily: "SF Pro Rounded"
     fontSize: "17pt"
@@ -117,7 +117,7 @@ Read the SwiftUI palette through `@Environment(\.palette)`. The [color assets](S
 
 ## Typography
 
-- **Wordmark** uses Crimson Pro through `BrandLockup`. Keep its spelling and case.
+- **Wordmark** uses Bricolage Grotesque Display Bold through `BrandLockup`. Keep its spelling and case.
 - **Display** uses `displayFont` for Bricolage Grotesque titles at 34, 30 and 22 pt. Use it for destination and section headings.
 - **First-run title** uses `firstRunTitle()`, a rounded large title with -0.6 pt tracking and the header trait. Keep the entire question visible.
 - **Body and metadata** inherit SF Rounded. Use headline for place names, body for instructions, subheadline for explanations and caption for short metadata. Use monospaced digits for ordered badges and times.

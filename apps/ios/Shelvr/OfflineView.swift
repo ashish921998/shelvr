@@ -36,7 +36,7 @@ struct OfflineView: View {
       .foregroundStyle(palette.muted)
       .disabled(signingOut)
       .accessibilityIdentifier("offline_sign_out")
-      if signOutFailed { Text(copy("account.signOutFailed")).foregroundStyle(.red) }
+      if signOutFailed { Text(copy("account.signOutFailed")).foregroundStyle(palette.danger) }
     }
     .padding(24)
   }

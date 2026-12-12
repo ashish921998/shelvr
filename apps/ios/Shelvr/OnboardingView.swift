@@ -139,7 +139,7 @@ struct OnboardingForm: View {
             VStack(alignment: .leading, spacing: 14) {
               if let payoff = progress.payoffKey { payoffLine(payoff).id(payoff) }
               content
-              if let errorKey { Text(copy(errorKey)).foregroundStyle(.red) }
+              if let errorKey { Text(copy(errorKey)).foregroundStyle(palette.danger) }
             }.frame(maxWidth: .infinity, alignment: .leading).padding(ShelvrStyle.Space.focus)
               .onChange(of: progress.step) { autoAdvance?.cancel() }
           }

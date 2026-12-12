@@ -280,6 +280,6 @@ private struct PassportCard: View {
       Text(copy(section.sourceLabel)).font(.subheadline)
       Text(copy("passport.cardWent")).font(.headline)
     }.frame(maxWidth: .infinity, alignment: .leading).padding(24)
-      .foregroundStyle(.black).background(Color(red: 1, green: 0.95, blue: 0.82), in: RoundedRectangle(cornerRadius: 18))
+      .foregroundStyle(palette.onTicket).background(palette.ticket, in: .rect(cornerRadius: ShelvrStyle.Radius.card, style: .continuous))
   }
 }

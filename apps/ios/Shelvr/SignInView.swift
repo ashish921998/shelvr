@@ -34,7 +34,7 @@ struct SignInView: View {
           }
           VStack(spacing: 6) {
             BrandLockup(palette: palette).padding(.bottom, 8)
-            Text(copy("opener.tagline")).brandFont(30)
+            Text(copy("opener.tagline")).displayFont(.title)
             Text(copy("account.signInTitle"))
               .font(.body).foregroundStyle(palette.muted)
           }.multilineTextAlignment(.center)
@@ -108,8 +108,8 @@ struct SignInView: View {
       .opacity(retryWaits(problem) ? 0.5 : 1)
     }
     .padding(16)
-    .background(palette.surface, in: .rect(cornerRadius: 20))
-    .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(palette.border) }
+    .background(palette.surface, in: .rect(cornerRadius: ShelvrStyle.Radius.card))
+    .overlay { RoundedRectangle(cornerRadius: ShelvrStyle.Radius.card).strokeBorder(palette.border) }
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("sign-in-problem")
   }
