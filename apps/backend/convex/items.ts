@@ -838,6 +838,90 @@ export const listLocatedItems = authedQuery({
   },
 });
 
+async function linkOperation(ctx: QueryCtx, item: Doc<"items">) {
+  const op = await ctx.db
+    .query("itemOperations")
+    .withIndex("by_item", (q) => q.eq("itemId", item._id))
+    .first();
+  return op?.kind === "link" && op.userId === item.userId ? op : null;
+}
+
+async function clearSharePreview(ctx: MutationCtx, item: Doc<"items">) {
+  if (item.type !== "link") return;
+  const op = await linkOperation(ctx, item);
+  if (op?.sharePreview) await ctx.db.patch(op._id, { sharePreview: undefined });
+}
+
+export const previewSharePlaces = internalMutation({
+  args: {
+    itemId: v.id("items"),
+    runId: v.string(),
+    names: v.array(v.string()),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const item = await ctx.db.get(args.itemId);
+    if (
+      !item ||
+      item.status !== "processing" ||
+      !ownsRun(item, args.runId) ||
+      !(await aiAllowed(ctx, item.userId))
+    )
+      return null;
+    const op = await linkOperation(ctx, item);
+    const names = normalizePlaces(args.names).slice(0, 3);
+    if (
+      op &&
+      names.length &&
+      (op.sharePreview?.runId !== args.runId ||
+        names.length > op.sharePreview.names.length)
+    ) {
+      await ctx.db.patch(op._id, {
+        sharePreview: { runId: args.runId, names },
+      });
+    }
+    return null;
+  },
+});
+
+export const shareProgress = authedQuery({
+  args: { id: v.id("items") },
+  returns: v.union(
+    v.null(),
+    v.object({
+      status: itemStatusValidator,
+      previewNames: v.optional(v.array(v.string())),
+      places: v.optional(v.array(v.string())),
+      cities: v.optional(v.array(v.string())),
+      placePins: v.optional(placePinsValidator),
+    }),
+  ),
+  handler: async (ctx, { id }) => {
+    const item = await ctx.db.get(id);
+    if (!item || item.userId !== ctx.userId || item.type !== "link")
+      return null;
+    const { status } = item;
+    if (status === "processing") {
+      const preview = (await linkOperation(ctx, item))?.sharePreview;
+      if (
+        preview &&
+        preview.runId === item.processingRunId &&
+        (await aiAllowed(ctx, ctx.userId))
+      ) {
+        const visible = await visibleSave(ctx, {
+          ...item,
+          places: preview.names,
+        });
+        return { status, previewNames: visible.places };
+      }
+      return { status };
+    }
+    if (status !== "ready") return { status };
+    const { places, cities, placePins } = await visibleSave(ctx, item);
+    return { status, places, cities, placePins };
+  },
+});
+
 export const getItem = authedQuery({
   args: { id: v.id("items") },
   returns: v.union(enrichedItemWithSpacesValidator, v.null()),
@@ -1726,6 +1810,11 @@ async function createLinkOrNote(
     itemId,
     runId: run.processingRunId,
     captureContext: options.captureContext,
+    ...(kind === "link" &&
+    options.saveSource === "share_extension" &&
+    options.operationId
+      ? { previewShare: true }
+      : {}),
   });
   await scheduleSaveTelemetry(ctx, itemId, {
     sessionId: options.analyticsSessionId,
@@ -2443,6 +2532,7 @@ export const finalizeItem = internalMutation({
     if (!ownsRun(item, args.runId)) {
       return "stale_run";
     }
+    await clearSharePreview(ctx, item);
     const patch = completionPatch(item, args, allowed);
     await ctx.db.patch(args.itemId, patch);
     await syncSavePlace(ctx, args.itemId);
@@ -2701,6 +2791,7 @@ async function writeFailure(
   patch: ItemPatch,
   reason: Infer<typeof failureReasonValidator>,
 ): Promise<void> {
+  await clearSharePreview(ctx, item);
   await ctx.db.patch(item._id, patch);
   await syncSavePlaceOf(ctx, { ...item, ...patch });
   await settleFreeSave(ctx, item._id);

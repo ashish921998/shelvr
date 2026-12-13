@@ -1203,6 +1203,12 @@
   "tripPlanner.onTrip": "En este viaje",
   "spots.finding": "Buscando los sitios…",
   "spots.addedTo": "Añadido a %{city}",
+  "share.moreSpots": {
+    "one": "+%{formattedCount} lugar más",
+    "many": "+%{formattedCount} lugares más",
+    "other": "+%{formattedCount} lugares más"
+  },
+  "share.showLess": "Ver menos",
   "spots.count": {
     "one": "%{formattedCount} sitio de este guardado",
     "many": "%{formattedCount} sitios de este guardado",

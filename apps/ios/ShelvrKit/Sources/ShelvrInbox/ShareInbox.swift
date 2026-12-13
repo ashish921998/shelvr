@@ -280,6 +280,20 @@ public struct ShareInbox: Sendable {
       CFNotificationName(Self.notification as CFString), nil, nil, true)
   }
 
+  public func acknowledgeLink(_ link: InboxPayload, stagedAt stage: URL, owner: String) throws {
+    let batch = stage.deletingPathExtension().appendingPathExtension("ready")
+    try withLock {
+      guard batch.deletingLastPathComponent().standardizedFileURL.path == directory.standardizedFileURL.path,
+        link.kind == .link else { throw ShareInboxError.nothingToSave }
+      try checkOwner(owner, of: batch)
+      let files = try manifests(in: batch)
+      guard files.count == 1, let file = files.first,
+        case let .success(delivery) = PendingShare(manifest: file, inbox: self, owner: owner).delivery,
+        case .link = delivery.content, delivery.operationID == link.operationID else { throw ShareInboxError.nothingToSave }
+      try removeIfPresent(batch)
+    }
+  }
+
   public func queuedSiriDelivery(operationID: String, owner: String) -> PendingShare.Delivery? {
     guard activeOwner == owner else { return nil }
     for batch in (try? batches()) ?? [] where (try? self.owner(of: batch)) == owner {

@@ -5,7 +5,7 @@ import {
   type DefaultFunctionArgs,
   type RegisteredAction,
 } from "convex/server";
-import { internal } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import type { ActionCtx } from "./_generated/server";
 import { findProductLinks, processItem, steerItemForSpace } from "./ai";
 import { recommendForSpace } from "./aiRecommendForSpace";
@@ -16,6 +16,7 @@ import {
 } from "./test.setup";
 import { aiAllowed } from "./aiConsent";
 
+const streamObject = vi.hoisted(() => vi.fn());
 const generateObject = vi.hoisted(() => vi.fn());
 const readPage = vi.hoisted(() => vi.fn());
 const readStoredImage = vi.hoisted(() => vi.fn());
@@ -23,6 +24,7 @@ const safeFetch = vi.hoisted(() => vi.fn());
 vi.mock("ai", async (original) => ({
   ...(await original<typeof import("ai")>()),
   generateObject,
+  streamObject,
 }));
 vi.mock("./model/pageRead", async (original) => ({
   ...(await original<typeof import("./model/pageRead")>()),
@@ -514,4 +516,91 @@ describe("AI dispatch uses fresh live ownership", () => {
       expect(generateObject).not.toHaveBeenCalled();
     },
   );
+});
+
+async function sharedLink() {
+  const f = await fixture("link");
+  const runId = "preview-run";
+  await f.t.run(async (ctx) => {
+    await ctx.db.patch(f.itemId, {
+      status: "processing",
+      processingRunId: runId,
+      processingStartedAt: Date.now(),
+    });
+    await ctx.db.insert("itemOperations", {
+      userId: f.userId,
+      itemId: f.itemId,
+      operationId: "share:preview",
+      kind: "link",
+      status: "complete",
+      updatedAt: Date.now(),
+    });
+  });
+  const progress = (owner = f.userId) =>
+    f.t
+      .withIdentity({ subject: `${owner}|session` })
+      .query(api.items.shareProgress, { id: f.itemId });
+  return { ...f, runId, progress };
+}
+
+it("shows complete names before the model finishes and clears previews on settlement", async () => {
+  const f = await sharedLink();
+  const observed: unknown[] = [];
+  async function* chunks() {
+    yield { places: ["Par"] };
+    observed.push(await f.progress());
+    yield { places: ["Park", "Ca"] };
+    observed.push(await f.progress());
+    yield { places: ["Park", "Cafe"], title: "Title" };
+    observed.push(await f.progress());
+  }
+  streamObject.mockReturnValueOnce({
+    partialObjectStream: chunks(),
+    object: Promise.resolve({
+      title: "Title",
+      description: "Description",
+      tags: [],
+      spaceNames: [],
+      intents: [],
+      cities: ["Lisbon"],
+      places: ["Park", "Cafe"],
+    }),
+  });
+  await f.t.action(internal.ai.processItem, {
+    itemId: f.itemId,
+    runId: f.runId,
+    previewShare: true,
+  });
+  expect(observed).toEqual([
+    { status: "processing" },
+    { status: "processing", previewNames: ["Park"] },
+    { status: "processing", previewNames: ["Park", "Cafe"] },
+  ]);
+  expect(await f.progress()).toMatchObject({
+    status: "ready",
+    places: ["Park", "Cafe"],
+  });
+  const op = await f.t.run((ctx) => ctx.db.query("itemOperations").first());
+  expect(op?.itemId).toEqual(f.itemId);
+  expect(op?.sharePreview).toBeUndefined();
+});
+
+it("scopes early names to the live owner and run, respecting consent", async () => {
+  const f = await sharedLink();
+  const publish = (runId: string) =>
+    f.t.mutation(internal.items.previewSharePlaces, {
+      itemId: f.itemId,
+      runId,
+      names: ["Park", "Park", "Cafe", "Tower", "Shop"],
+    });
+  await publish("old-run");
+  expect(await f.progress()).toEqual({ status: "processing" });
+  await publish(f.runId);
+  expect(await f.progress(f.foreignId)).toBeNull();
+  expect(await f.progress()).toEqual({
+    status: "processing",
+    previewNames: ["Park", "Cafe", "Tower"],
+  });
+  await invalidate(f, "declined");
+  expect(await f.progress()).toEqual({ status: "processing" });
 });

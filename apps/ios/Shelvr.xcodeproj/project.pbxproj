@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		B1B200000000000000000001 /* icon.png in Resources */ = {isa = PBXBuildFile; fileRef = B1B200000000000000000002 /* icon.png */; };
 		002D613616A1F5130CED2E9F /* ShareExtension.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 704ED90EEF30D691A2613844 /* ShareExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		00BC345C0FB2E35A5207201C /* ko.json in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000047 /* ko.json */; };
 		127E857B903D1536FC1EDFF7 /* ja.json in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000046 /* ja.json */; };
@@ -67,6 +68,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		B1B200000000000000000002 /* icon.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = Shelvr/Assets.xcassets/AppIcon.appiconset/icon.png; sourceTree = SOURCE_ROOT; };
 		1881F177AB278E4320B662A3 /* StickerTarget.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = StickerTarget.swift; path = "../native/app-intents/Support/StickerTarget.swift"; sourceTree = "<group>"; };
 		43BC73B270D794356E1FFDC8 /* StickerCutter.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = StickerCutter.swift; path = "../native/modules/subject-lift/ios/StickerCutter.swift"; sourceTree = "<group>"; };
 		5410CC2A134EE5FF603E0659 /* NotesSchemaEntities.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = NotesSchemaEntities.swift; path = "../native/app-intents/Entities/NotesSchemaEntities.swift"; sourceTree = "<group>"; };
@@ -213,6 +215,7 @@
 			isa = PBXGroup;
 			children = (
 				985944D0E54B7A93E76B5970 /* ShareViewController.swift */,
+				B1B200000000000000000002 /* icon.png */,
 			);
 			name = ShareExtension;
 			path = ShareExtension;
@@ -313,6 +316,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				F7096F0482F684FCB5458973 /* de.json in Resources */,
+				B1B200000000000000000001 /* icon.png in Resources */,
 				5CC0282F2414B8ABB635621F /* en.json in Resources */,
 				3FBA7FAB0E3EEC03ACC0587D /* es-MX.json in Resources */,
 				7FD82543A4DD186B77BD3F7C /* es.json in Resources */,

@@ -15,7 +15,6 @@ struct SaveInstructions: View {
       } else {
         Section(copy("setup.tiktok")) { Text(copy("setup.tiktokBody")) }
         Section(copy("setup.instagram")) { Text(copy("setup.instagramBody")) }
-        Text(copy("share.openToFinish"))
       }
     }
     .navigationTitle(copy(siri ? "addSheet.saveWithSiri" : "addSheet.howToShare"))

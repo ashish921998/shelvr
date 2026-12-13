@@ -340,3 +340,137 @@ private func queuedLinks(_ inbox: ShareInbox) throws -> Set<String> {
     #expect(inbox.queuedLinks(owner: "first").isEmpty)
   }
 }
+
+@Test func automaticSharingRequiresOneSocialLink() {
+  let reel = InboxPayload(kind: .link, value: "https://www.instagram.com/reel/example/")
+  let video = InboxPayload(kind: .link, value: "https://vm.tiktok.com/example/")
+  #expect(InboxPayload.socialLink(in: [reel])?.operationID == reel.operationID)
+  #expect(InboxPayload.socialLink(in: [video])?.operationID == video.operationID)
+  #expect(InboxPayload.socialLink(in: [reel, video]) == nil)
+  #expect(InboxPayload.socialLink(in: [.init(kind: .note, value: reel.value)]) == nil)
+  #expect(InboxPayload.socialLink(in: [.init(kind: .link, value: "https://nottiktok.com")]) == nil)
+  #expect(InboxPayload.socialLink(in: [.init(kind: .link, value: "https://instagram.com.example.org")]) == nil)
+}
+
+@MainActor @Test func confirmedLinkOnlyClearsItsOwnPendingBatch() async throws {
+  try await withShareInbox { inbox in
+    let link = InboxPayload(kind: .link, value: "https://www.instagram.com/reel/example/")
+    let other = InboxPayload(kind: .link, value: link.value)
+    let stage = try inbox.stage(owner: "first")
+    try inbox.publish([link], in: stage)
+    try inbox.publish([other], in: inbox.stage(owner: "first"))
+    #expect(throws: ShareInboxError.nothingToSave) {
+      try inbox.acknowledgeLink(other, stagedAt: stage, owner: "first")
+    }
+    #expect(throws: ShareInboxError.ownerChanged) {
+      try inbox.acknowledgeLink(link, stagedAt: stage, owner: "second")
+    }
+    try inbox.acknowledgeLink(link, stagedAt: stage, owner: "first")
+    var ids: [String] = []
+    _ = try await inbox.drain(owner: "first") { ids.append($0.operationID) }
+    #expect(ids == [other.operationID])
+  }
+}
+
+@Test func onlySettledPlacesAppearInTheShareSheet() throws {
+  func result(_ json: String) throws -> ShareResult {
+    try JSONDecoder().decode(ShareResult.self, from: Data(json.utf8))
+  }
+  #expect(try result(#"{"status":"processing","places":["Park"]}"#).spots.isEmpty)
+  #expect(try result(#"{"status":"failed","places":["Park"]}"#).spots.isEmpty)
+  #expect(try result(#"{"status":"ready","places":["Park"],"cities":["Lisbon"]}"#).spots.first?.city == "Lisbon")
+  let ready = try result(#"{"status":"ready","placePins":[{"name":"Tower","city":"Lisbon"}]}"#)
+  #expect(ready.spots.map(\.name) == ["Tower"])
+}
+
+@MainActor @Test func shareExtensionSubmitsTheQueuedOperationAndReadsOnlyItsResult() async throws {
+  try await withShareInbox { inbox in
+    let deployment = try #require(URL(string: "https://example.org"))
+    let link = InboxPayload(kind: .link, value: "https://www.tiktok.com/example")
+    let client = ShareLinkClient(deployment: deployment, inbox: inbox, owner: "first",
+      token: { $0 == "first" ? "fixture" : nil }) { request in
+      #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer fixture")
+      #expect(request.httpMethod == "POST")
+      let url = try #require(request.url)
+      let data = try #require(request.httpBody)
+      let body = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+      let args = try #require(body["args"] as? [String: String])
+      let response = try #require(HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil))
+      if url.path == "/api/mutation" {
+        #expect(body["path"] as? String == "items:createLinkItem")
+        #expect(args == ["operationId": link.operationID, "url": link.value, "saveSource": "share_extension"])
+        return (Data(#"{"status":"success","value":"item"}"#.utf8), response)
+      }
+      #expect(url.path == "/api/query")
+      #expect(body["path"] as? String == "items:shareProgress")
+      #expect(args == ["id": "item"])
+      return (Data(#"{"status":"success","value":{"status":"ready","places":["Park"]}}"#.utf8), response)
+    }
+    let id = try await client.save(link)
+    let item = try await client.result(id)
+    #expect(item.spots.first?.name == "Park")
+    try inbox.activate("second")
+    await #expect(throws: URLError.self) { try await client.result(id) }
+  }
+}
+
+@Test func spotPreviewPreservesEveryResultAcrossExpansion() throws {
+  for count in [0, 1, 3, 4, 10] {
+    let names = (1..<(count + 1)).map { "Place \($0)" }
+    let data = try JSONSerialization.data(withJSONObject: ["status": "ready", "places": names])
+    let result = try JSONDecoder().decode(ShareResult.self, from: data)
+    #expect(result.hiddenCount == max(count - 3, 0))
+    #expect(result.visibleSpots(expanded: false).map(\.name) == Array(names.prefix(3)))
+    #expect(result.visibleSpots(expanded: true).map(\.name) == names)
+    #expect(result.spots.count == count)
+  }
+}
+
+@Test func sharePreviewReplacesSkeletonsAndUsesOnlyTheSettledNamesAtCompletion() throws {
+  func decode(_ json: String) throws -> ShareResult {
+    try JSONDecoder().decode(ShareResult.self, from: Data(json.utf8))
+  }
+  let first = try decode(#"{"status":"processing","previewNames":["Park"]}"#)
+  #expect(first.spots.map(\.name) == ["Park"])
+  #expect(first.skeletonCount == 2)
+  let second = try decode(#"{"status":"processing","previewNames":["Park","Cafe"]}"#)
+  #expect(second.skeletonCount == 1)
+  let done = try decode(#"{"status":"ready","previewNames":["Park","Cafe"],"places":["Park"]}"#)
+  #expect(done.spots.map(\.name) == ["Park"])
+  #expect(done.skeletonCount == 0)
+  let failed = try decode(#"{"status":"failed","previewNames":["Park"]}"#)
+  #expect(failed.spots.isEmpty)
+  #expect(failed.skeletonCount == 0)
+}
+
+@Test func shareSpotCountsFoldSpellingVariantsEvenBeforePinsArrive() throws {
+  let names = ["Carette", "Angelina", "Cafe de Floré", "Pink Mamma", "Chez André", "Cafe Marly",
+    "Le Train Bleu", "Le Relais de l’Entrecote", "Café de Flore", "Café Marly", "Le Relais de l'Entrecôte"]
+  for pins in [[], [["name": "Café Marly", "city": "Paris"]]] {
+    let data = try JSONSerialization.data(withJSONObject: [
+      "status": "ready", "places": names, "cities": ["Paris"], "placePins": pins
+    ])
+    let result = try JSONDecoder().decode(ShareResult.self, from: data)
+    #expect(result.spots.count == 8)
+    #expect(result.hiddenCount == 5)
+    #expect(result.spots[5].name == (pins.isEmpty ? "Cafe Marly" : "Café Marly"))
+    #expect(result.spots.last?.name == "Le Relais de l’Entrecote")
+  }
+  let partial = Data(#"{"status":"processing","previewNames":["Cafe Marly","Café Marly","Park"]}"#.utf8)
+  let preview = try JSONDecoder().decode(ShareResult.self, from: partial)
+  #expect(preview.spots.map(\.name) == ["Cafe Marly", "Park"])
+  #expect(preview.skeletonCount == 1)
+}
+
+@Test func distinctShareBranchesAndUnpinnedNamesSurviveDeduplication() throws {
+  let data = Data("""
+    {"status":"ready","places":["Cafe","West Branch","Park"],"placePins":[
+      {"name":"Cafe","city":"Paris","appleId":"west"},
+      {"name":"Cafe","city":"Paris","appleId":"east"},
+      {"name":"West Branch","city":"Paris","appleId":"west"},
+      {"name":"Cafe","city":"Lyon"}]}
+    """.utf8)
+  let result = try JSONDecoder().decode(ShareResult.self, from: data)
+  #expect(result.spots.map(\.name) == ["Cafe", "Cafe", "Cafe", "Park"])
+  #expect(result.spots.compactMap(\.city) == ["Paris", "Paris", "Lyon"])
+}

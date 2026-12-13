@@ -1145,6 +1145,10 @@
   "tripPlanner.onTrip": "이 여행에 있음",
   "spots.finding": "장소를 찾는 중…",
   "spots.addedTo": "%{city}에 추가됨",
+  "share.moreSpots": {
+    "other": "장소 %{formattedCount}곳 더 보기"
+  },
+  "share.showLess": "접기",
   "spots.count": {
     "other": "이 저장에서 장소 %{formattedCount}곳"
   },

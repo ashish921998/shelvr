@@ -1174,6 +1174,11 @@
   "tripPlanner.onTrip": "On this trip",
   "spots.finding": "Finding the spots…",
   "spots.addedTo": "Added to %{city}",
+  "share.moreSpots": {
+    "one": "+%{formattedCount} more spot",
+    "other": "+%{formattedCount} more spots"
+  },
+  "share.showLess": "Show less",
   "spots.count": {
     "one": "%{formattedCount} spot from this save",
     "other": "%{formattedCount} spots from this save"

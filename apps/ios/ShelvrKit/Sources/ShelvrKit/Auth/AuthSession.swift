@@ -1,5 +1,6 @@
 import Foundation
 import Synchronization
+import ShelvrInbox
 
 public enum SignInCredential: Sendable, Equatable {
   case apple(identityToken: String, nonce: String, name: String?, authorizationCode: String?)
@@ -218,6 +219,9 @@ actor AuthSession {
   }
 
   private func setTokens(_ fresh: AuthTokens?) {
+    if vault is KeychainTokenVault {
+      ShareAccess.replace(token: fresh?.token, owner: fresh.flatMap { AuthTokens.ownerID(for: $0.token) })
+    }
     held = fresh.map { ($0, now()) }
   }
 }

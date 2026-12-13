@@ -281,6 +281,9 @@ export default defineSchema({
     .index("by_user", ["userId"]),
 
   itemOperations: defineTable({
+    sharePreview: v.optional(
+      v.object({ runId: v.string(), names: v.array(v.string()) }),
+    ),
     userId: v.string(),
     operationId: v.string(),
     kind: v.union(v.literal("image"), v.literal("link"), v.literal("note")),
