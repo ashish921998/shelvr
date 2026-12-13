@@ -17,7 +17,7 @@
     "@convex-dev/rate-limiter": "^0.3.2",
     "@mozilla/readability": "^0.6.0",
     "ai": "7.0.51",
-    "convex": "1.43.0",
+    "convex": "1.48.0",
     "ipaddr.js": "^2.4.0",
     "jose": "^6.2.8",
     "linkedom": "^0.18.12",
