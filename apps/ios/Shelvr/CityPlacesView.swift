@@ -305,7 +305,7 @@ struct CityPlacesView: View {
     let only = save?.placePins?.count == 1 ? save : nil
     return link(.item(pin.itemID)) {
       VStack(alignment: .leading, spacing: ShelvrStyle.Space.related) {
-        CityPlacePhoto(source: only?.coverURL.map(PlacePhotos.Source.url) ?? .lookAround(pin.mapPlace), palette: palette)
+        CityPlacePhoto(source: only?.coverURL.map(PlacePhotos.Source.url) ?? .lookAround(pin.mapPlace, size: 240), palette: palette)
         VStack(alignment: .leading, spacing: 2) {
           Text(pin.name).font(.subheadline.bold()).lineLimit(2)
           let title = only?.name(copy: copy)
