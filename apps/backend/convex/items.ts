@@ -884,42 +884,49 @@ export const previewSharePlaces = internalMutation({
   },
 });
 
+export const shareProgressValidator = v.union(
+  v.null(),
+  v.object({
+    status: itemStatusValidator,
+    previewNames: v.optional(v.array(v.string())),
+    places: v.optional(v.array(v.string())),
+    cities: v.optional(v.array(v.string())),
+    placePins: v.optional(placePinsValidator),
+  }),
+);
+
+export async function readShareProgress(
+  ctx: QueryCtx,
+  userId: Id<"users">,
+  id: Id<"items">,
+) {
+  const item = await ctx.db.get(id);
+  if (!item || item.userId !== userId || item.type !== "link") return null;
+  const { status } = item;
+  if (status === "processing") {
+    const preview = (await linkOperation(ctx, item))?.sharePreview;
+    if (
+      preview &&
+      preview.runId === item.processingRunId &&
+      (await aiAllowed(ctx, userId))
+    ) {
+      const visible = await visibleSave(ctx, {
+        ...item,
+        places: preview.names,
+      });
+      return { status, previewNames: visible.places };
+    }
+    return { status };
+  }
+  if (status !== "ready") return { status };
+  const { places, cities, placePins } = await visibleSave(ctx, item);
+  return { status, places, cities, placePins };
+}
+
 export const shareProgress = authedQuery({
   args: { id: v.id("items") },
-  returns: v.union(
-    v.null(),
-    v.object({
-      status: itemStatusValidator,
-      previewNames: v.optional(v.array(v.string())),
-      places: v.optional(v.array(v.string())),
-      cities: v.optional(v.array(v.string())),
-      placePins: v.optional(placePinsValidator),
-    }),
-  ),
-  handler: async (ctx, { id }) => {
-    const item = await ctx.db.get(id);
-    if (!item || item.userId !== ctx.userId || item.type !== "link")
-      return null;
-    const { status } = item;
-    if (status === "processing") {
-      const preview = (await linkOperation(ctx, item))?.sharePreview;
-      if (
-        preview &&
-        preview.runId === item.processingRunId &&
-        (await aiAllowed(ctx, ctx.userId))
-      ) {
-        const visible = await visibleSave(ctx, {
-          ...item,
-          places: preview.names,
-        });
-        return { status, previewNames: visible.places };
-      }
-      return { status };
-    }
-    if (status !== "ready") return { status };
-    const { places, cities, placePins } = await visibleSave(ctx, item);
-    return { status, places, cities, placePins };
-  },
+  returns: shareProgressValidator,
+  handler: (ctx, { id }) => readShareProgress(ctx, ctx.userId, id),
 });
 
 export const getItem = authedQuery({
@@ -1704,6 +1711,7 @@ export async function createItemWithOperation(
   payload: { url: string } | { note: string },
   options: {
     operationId?: string;
+    shareCredential?: Id<"captureTokens">;
     spaceId?: Id<"spaces">;
     analyticsSessionId?: string;
     saveSource?: SaveSource;
@@ -1736,12 +1744,14 @@ export async function createItemWithOperation(
         kind,
         status: "complete",
         itemId,
+        shareCredential: options.shareCredential,
         updatedAt: now,
       });
     } else {
       await ctx.db.patch(op._id, {
         status: "complete",
         itemId,
+        shareCredential: options.shareCredential,
         updatedAt: now,
       });
     }

@@ -394,24 +394,21 @@ private func queuedLinks(_ inbox: ShareInbox) throws -> Set<String> {
       #expect(request.httpMethod == "POST")
       let url = try #require(request.url)
       let data = try #require(request.httpBody)
-      let body = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
-      let args = try #require(body["args"] as? [String: String])
+      let args = try JSONDecoder().decode([String: String].self, from: data)
       let response = try #require(HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil))
-      if url.path == "/api/mutation" {
-        #expect(body["path"] as? String == "items:createLinkItem")
-        #expect(args == ["operationId": link.operationID, "url": link.value, "saveSource": "share_extension"])
-        return (Data(#"{"status":"success","value":"item"}"#.utf8), response)
+      if url.path == "/share/link" {
+        #expect(args == ["operationId": link.operationID, "url": link.value, "kind": "link"])
+        return (Data(#"{"saved":true}"#.utf8), response)
       }
-      #expect(url.path == "/api/query")
-      #expect(body["path"] as? String == "items:shareProgress")
-      #expect(args == ["id": "item"])
-      return (Data(#"{"status":"success","value":{"status":"ready","places":["Park"]}}"#.utf8), response)
+      #expect(url.path == "/share/progress")
+      #expect(args == ["operationId": link.operationID])
+      return (Data(#"{"status":"ready","places":["Park"]}"#.utf8), response)
     }
-    let id = try await client.save(link)
-    let item = try await client.result(id)
+    try await client.save(link)
+    let item = try await client.result(link.operationID)
     #expect(item.spots.first?.name == "Park")
     try inbox.activate("second")
-    await #expect(throws: URLError.self) { try await client.result(id) }
+    await #expect(throws: URLError.self) { try await client.result(link.operationID) }
   }
 }
 

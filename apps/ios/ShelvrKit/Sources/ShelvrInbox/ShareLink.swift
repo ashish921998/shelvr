@@ -11,24 +11,44 @@ public enum ShareAccess {
     ]
   }
 
-  public static func replace(token: String?, owner: String?) {
-    guard var item = query else { return }
-    SecItemDelete(item as CFDictionary)
-    guard let token, let owner else { return }
-    item[kSecAttrAccount as String] = owner
-    item[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
-    item[kSecValueData as String] = Data(token.utf8)
-    SecItemAdd(item as CFDictionary, nil)
+  private struct Credential: Codable {
+    let subject: String
+    let token: String
   }
 
-  static func token(for owner: String) -> String? {
+  public static func clear() {
+    guard let item = query else { return }
+    SecItemDelete(item as CFDictionary)
+  }
+
+  public static func store(token: String, owner: String, subject: String) throws {
+    guard var item = query, subject.hasPrefix(owner + "|") else { throw URLError(.userAuthenticationRequired) }
+    let data = try JSONEncoder().encode(Credential(subject: subject, token: token))
+    item[kSecAttrAccount as String] = owner
+    let fields: [String: Any] = [
+      kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
+      kSecValueData as String: data
+    ]
+    var status = SecItemUpdate(item as CFDictionary, fields as CFDictionary)
+    if status == errSecItemNotFound { status = SecItemAdd(item.merging(fields) { $1 } as CFDictionary, nil) }
+    guard status == errSecSuccess else { throw NSError(domain: NSOSStatusErrorDomain, code: Int(status)) }
+  }
+
+  public static func token(for owner: String, subject: String? = nil) -> String? {
     guard var item = query else { return nil }
     item[kSecAttrAccount as String] = owner
     item[kSecReturnData as String] = true
     var result: CFTypeRef?
     guard SecItemCopyMatching(item as CFDictionary, &result) == errSecSuccess,
-      let data = result as? Data else { return nil }
-    return String(data: data, encoding: .utf8)
+      let data = result as? Data, let record = try? JSONDecoder().decode(Credential.self, from: data),
+      record.subject.hasPrefix(owner + "|"), subject == nil || subject == record.subject else { return nil }
+    return record.token
+  }
+
+  static func invalidate(token: String, owner: String) {
+    guard var item = query, Self.token(for: owner) == token else { return }
+    item[kSecAttrAccount as String] = owner
+    SecItemDelete(item as CFDictionary)
   }
 }
 
@@ -116,10 +136,19 @@ public struct ShareLinkClient: Sendable {
 
   public init?(inbox: ShareInbox, owner: String) {
     guard let raw = Bundle.main.object(forInfoDictionaryKey: "ShelvrConvexURL") as? String,
-      let url = URL(string: raw), url.scheme == "https" else { return nil }
-    self.init(deployment: url, inbox: inbox, owner: owner, token: ShareAccess.token) {
+      let url = URL(string: raw), let site = Self.site(for: url) else { return nil }
+    self.init(deployment: site, inbox: inbox, owner: owner, token: { ShareAccess.token(for: $0) }) {
       try await URLSession.shared.data(for: $0)
     }
+  }
+
+  static func site(for url: URL) -> URL? {
+    guard let host = url.host() else { return nil }
+    #if DEBUG && targetEnvironment(simulator)
+    if host == "127.0.0.1", url.port == 3210 { return URL(string: "http://127.0.0.1:3211") }
+    #endif
+    guard url.scheme == "https", host.hasSuffix(".convex.cloud") else { return nil }
+    return URL(string: "https://" + host.dropLast(".cloud".count) + ".site")
   }
 
   init(deployment: URL, inbox: ShareInbox, owner: String, token: @escaping @Sendable (String) -> String?,
@@ -131,37 +160,35 @@ public struct ShareLinkClient: Sendable {
     self.inbox = inbox
   }
 
-  public func save(_ link: InboxPayload) async throws -> String {
-    try await call("mutation", "items:createLinkItem", [
-      "url": link.value, "operationId": link.operationID, "saveSource": "share_extension"
+  private struct Acceptance: Decodable { let saved: Bool }
+
+  public func save(_ link: InboxPayload) async throws {
+    let result: Acceptance = try await call("link", [
+      "url": link.value, "operationId": link.operationID, "kind": "link"
     ])
+    guard result.saved else { throw URLError(.badServerResponse) }
   }
 
-  public func result(_ id: String) async throws -> ShareResult {
-    try await call("query", "items:shareProgress", ["id": id])
+  public func result(_ operationID: String) async throws -> ShareResult {
+    try await call("progress", ["operationId": operationID])
   }
 
-  private struct Reply<Value: Decodable>: Decodable {
-    let status: String
-    let value: Value?
-  }
-
-  private func call<Value: Decodable>(_ kind: String, _ path: String, _ args: [String: String]) async throws -> Value {
+  private func call<Value: Decodable>(_ path: String, _ args: [String: String]) async throws -> Value {
     try Task.checkCancellation()
     guard let token = token(owner), inbox.activeOwner == owner else {
       throw URLError(.userAuthenticationRequired)
     }
-    var request = URLRequest(url: deployment.appending(path: "api").appending(path: kind), timeoutInterval: 4)
+    var request = URLRequest(url: deployment.appending(path: "share").appending(path: path), timeoutInterval: 4)
     request.httpMethod = "POST"
     request.setValue("application/json", forHTTPHeaderField: "Content-Type")
     request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
-    request.httpBody = try JSONSerialization.data(withJSONObject: ["path": path, "args": args, "format": "json"])
+    request.httpBody = try JSONEncoder().encode(args)
     let (data, response) = try await send(request)
     try Task.checkCancellation()
     guard inbox.activeOwner == owner else { throw ShareInboxError.ownerChanged }
-    let reply = try JSONDecoder().decode(Reply<Value>.self, from: data)
-    guard (response as? HTTPURLResponse)?.statusCode == 200, reply.status == "success",
-      let value = reply.value else { throw URLError(.badServerResponse) }
-    return value
+    let status = (response as? HTTPURLResponse)?.statusCode
+    if status == 401 { ShareAccess.invalidate(token: token, owner: owner) }
+    guard status == 200 else { throw URLError(.badServerResponse) }
+    return try JSONDecoder().decode(Value.self, from: data)
   }
 }

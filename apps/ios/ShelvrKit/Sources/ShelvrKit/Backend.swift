@@ -36,6 +36,7 @@ public final class Backend {
   @ObservationIgnored private var refusalWatch: Task<Void, Never>?
   @ObservationIgnored private let pathMonitor = NWPathMonitor()
   @ObservationIgnored private var starting: Task<Void, Never>?
+  @ObservationIgnored private var preparingShare: (subject: String, task: Task<Void, Error>)?
   @ObservationIgnored var preparingSiri: (subject: String, task: Task<Void, Error>)?
   @ObservationIgnored var siriDrain: Task<Void, Never>?
   @ObservationIgnored var siriDrainRequested = false
@@ -228,14 +229,42 @@ public final class Backend {
     ])
   }
 
+  public func prepareShare(owner: String) async throws {
+    guard userID == owner, let subject = SiriCredential.currentSubject,
+      subject.hasPrefix(owner + "|"), ShareAccess.token(for: owner, subject: subject) == nil else { return }
+    if let preparingShare, preparingShare.subject == subject { return try await preparingShare.task.value }
+    let task = Task { try await issueShareToken(owner: owner, subject: subject) }
+    preparingShare = (subject, task)
+    defer { if preparingShare?.subject == subject { preparingShare = nil } }
+    try await task.value
+  }
+
+  private func issueShareToken(owner: String, subject: String) async throws {
+    guard userID == owner, subject == SiriCredential.currentSubject else { return }
+    let token: String = try await client.action("appIntents:issueShareToken")
+    do {
+      guard userID == owner, subject == SiriCredential.currentSubject else { throw AuthSessionError.notSignedIn }
+      try ShareAccess.store(token: token, owner: owner, subject: subject)
+    } catch {
+      rememberSiriRevocation(token)
+      retrySiriRevocations()
+      throw error
+    }
+  }
+
   public func signOut() async throws {
     await deletion.wait()
     guard status == .signedIn || status == .offline, !signingOut else { return }
     signingOut = true
+    let share = (connectedUserID ?? ShareInbox.system()?.activeOwner).flatMap { ShareAccess.token(for: $0) }
     let siri = SiriCredential.current()
     let authorization = KeychainTokenVault().read()?.token
     do {
       try await session.signOut {
+        if let share {
+          await self.rememberSiriRevocation(share)
+          await self.retrySiriRevocations()
+        }
         if let siri { await self.retireSiri(siri) }
         await self.disconnect()
         if let siri, let authorization,

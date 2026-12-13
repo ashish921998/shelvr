@@ -23,6 +23,11 @@ struct SharedInboxReceiver: ViewModifier {
         billing = nil
         syncOwner()
       }
+      .task(id: phase == .active ? backend.userID : nil) {
+        guard phase == .active, let owner = backend.userID else { return }
+        do { try await backend.prepareShare(owner: owner) }
+        catch { if !Task.isCancelled { Analytics.failure("share_credential_setup_failed") } }
+      }
       .task { await receive() }
       .sheet(item: $billing, onDismiss: {
         if retryAfterBilling {

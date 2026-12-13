@@ -603,3 +603,133 @@ describe("account deletion", () => {
     );
   });
 });
+
+describe("share extension credentials", () => {
+  const operationId = OP.replace("siri:", "share:");
+  const link = {
+    operationId,
+    kind: "link",
+    url: "https://www.instagram.com/reel/example/",
+  };
+
+  async function shareSetup(pro = true) {
+    const base = newConvexTest();
+    const account = await signedInUser(base, { pro, session: true });
+    const token = await account.t.action(api.appIntents.issueShareToken, {});
+    return { ...account, base, token };
+  }
+
+  it("saves and reads progress without a JWT and retries the same operation once", async () => {
+    const { base, token, userId } = await shareSetup();
+    expect((await post(base, "/share/link", link, token)).status).toBe(200);
+    expect((await post(base, "/share/link", link, token)).status).toBe(200);
+    const items = await base.run((ctx) => ctx.db.query("items").collect());
+    expect(items).toHaveLength(1);
+    expect(items[0].userId).toBe(userId);
+    expect(await scheduledProcessRuns(base)).toHaveLength(1);
+    expect(
+      await (
+        await post(base, "/share/progress", { operationId }, token)
+      ).json(),
+    ).toEqual({ status: "processing" });
+    await base.run((ctx) =>
+      ctx.db.patch(items[0]._id, {
+        status: "ready",
+        cities: ["Paris"],
+        places: ["Park"],
+      }),
+    );
+    expect(
+      await (
+        await post(base, "/share/progress", { operationId }, token)
+      ).json(),
+    ).toEqual({ status: "ready", cities: ["Paris"], places: ["Park"] });
+    const other = await signedInUser(base, { session: true, pro: true });
+    const foreign = await other.t.action(api.appIntents.issueShareToken, {});
+    expect(
+      (await post(base, "/share/progress", { operationId }, foreign)).status,
+    ).toBe(404);
+    const session = await base.run((ctx) =>
+      ctx.db.insert("authSessions", {
+        userId,
+        expirationTime: Date.now() + 60000,
+      }),
+    );
+    const replacement = await base
+      .withIdentity({ subject: `${userId}|${session}` })
+      .action(api.appIntents.issueShareToken, {});
+    expect(
+      (await post(base, "/share/progress", { operationId }, replacement))
+        .status,
+    ).toBe(404);
+    expect(
+      (await post(base, "/share/progress", { operationId }, token)).status,
+    ).toBe(200);
+  });
+
+  it("isolates Siri, rejects unrelated links, and preserves save limits", async () => {
+    const { base, t, token } = await shareSetup(false);
+    const siri = await t.action(api.appIntents.issueCaptureToken, {});
+    expect((await post(base, "/share/link", link, siri)).status).toBe(401);
+    expect((await post(base, "/app-intents/capture", link, token)).status).toBe(
+      401,
+    );
+    expect(
+      (await post(base, "/app-intents/image/begin", { operationId }, token))
+        .status,
+    ).toBe(401);
+    expect(
+      (
+        await post(
+          base,
+          "/share/link",
+          { ...link, url: "https://tiktok.com.example.org" },
+          token,
+        )
+      ).status,
+    ).toBe(401);
+    expect(
+      (
+        await post(
+          base,
+          "/share/link",
+          { ...link, kind: "note", text: "note" },
+          token,
+        )
+      ).status,
+    ).toBe(400);
+    expect((await post(base, "/share/link", link, token)).status).toBe(402);
+  });
+
+  it.each(["rotate", "revoke", "signOut", "expiry", "deletion"])(
+    "rejects saves and reads after %s",
+    async (reason) => {
+      const { base, t, userId, sessionId, token } = await shareSetup();
+      if (!sessionId) throw new Error("Missing session");
+      expect((await post(base, "/share/link", link, token)).status).toBe(200);
+      switch (reason) {
+        case "rotate":
+          await t.action(api.appIntents.issueShareToken, {});
+          break;
+        case "revoke":
+          await post(base, "/app-intents/revoke", {}, token);
+          break;
+        case "signOut":
+          await base.run((ctx) => ctx.db.delete(sessionId));
+          break;
+        case "expiry":
+          await base.run((ctx) =>
+            ctx.db.patch(sessionId, { expirationTime: Date.now() - 1 }),
+          );
+          break;
+        case "deletion":
+          await base.run((ctx) => ctx.db.patch(userId, { deleting: true }));
+          break;
+      }
+      expect((await post(base, "/share/link", link, token)).status).toBe(401);
+      expect(
+        (await post(base, "/share/progress", { operationId }, token)).status,
+      ).toBe(404);
+    },
+  );
+});

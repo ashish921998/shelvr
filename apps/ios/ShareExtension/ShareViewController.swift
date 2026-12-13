@@ -108,13 +108,13 @@ final class ShareViewController: UIViewController {
     sheet.state = .sending
     work = Task {
       do {
-        let id = try await client.save(link)
+        try await client.save(link)
         try? inbox.acknowledgeLink(link, stagedAt: stage, owner: owner)
         sheet.state = .finding(nil)
         var settled: ShareResult?
         let deadline = ContinuousClock.now.advanced(by: .seconds(20))
         while ContinuousClock.now < deadline {
-          guard let result = try? await client.result(id) else { break }
+          guard let result = try? await client.result(link.operationID) else { break }
           if !result.isSearching { settled = result; break }
           sheet.state = .finding(result)
           try await Task.sleep(for: .milliseconds(500))

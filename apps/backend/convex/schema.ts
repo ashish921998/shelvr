@@ -281,6 +281,7 @@ export default defineSchema({
     .index("by_user", ["userId"]),
 
   itemOperations: defineTable({
+    shareCredential: v.optional(v.id("captureTokens")),
     sharePreview: v.optional(
       v.object({ runId: v.string(), names: v.array(v.string()) }),
     ),
@@ -623,6 +624,7 @@ export default defineSchema({
     .index("by_item_and_added_by", ["itemId", "addedBy"]),
 
   captureTokens: defineTable({
+    shareSessionId: v.optional(v.id("authSessions")),
     userId: v.id("users"),
     tokenHash: v.string(),
     createdAt: v.number(),

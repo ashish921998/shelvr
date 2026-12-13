@@ -220,7 +220,9 @@ actor AuthSession {
 
   private func setTokens(_ fresh: AuthTokens?) {
     if vault is KeychainTokenVault {
-      ShareAccess.replace(token: fresh?.token, owner: fresh.flatMap { AuthTokens.ownerID(for: $0.token) })
+      let before = tokens.flatMap { JWT.claims(of: $0.token)?.sub }
+      let after = fresh.flatMap { JWT.claims(of: $0.token)?.sub }
+      if after == nil || before != after { ShareAccess.clear() }
     }
     held = fresh.map { ($0, now()) }
   }
