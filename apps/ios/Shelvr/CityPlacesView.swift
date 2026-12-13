@@ -90,7 +90,7 @@ struct CityPlacesView: View {
     .toolbarBackground(hero && !barShown ? .hidden : .visible, for: .navigationBar)
     .toolbar {
       ToolbarItem(placement: .principal) {
-        Text(city).font(.headline).lineLimit(1).opacity(barShown ? 1 : 0)
+        Text(city).font(.headline).lineLimit(1).opacity(barShown || failed || saves == nil ? 1 : 0)
       }
       if !pins.isEmpty, let card = cityLink("/city-card") {
         ToolbarItem(placement: .topBarTrailing) {
