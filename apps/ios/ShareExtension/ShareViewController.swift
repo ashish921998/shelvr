@@ -168,6 +168,25 @@ final class ShareViewController: UIViewController {
   var state = State.reading
 }
 
+private extension ShelvrStyle.Radius {
+  static let logo: CGFloat = 8
+  static let sheet: CGFloat = 31
+}
+
+private enum SharePalette {
+  static let gold = color(0xEDAD45)
+  static let ink = color(0x2B2418)
+  static let surface = color(0xFFF9EB)
+  static let success = color(0x2F805D)
+  static let paper = color(0xF2E3C2)
+  static let park = color(0xB8CF9E)
+  static let river = color(0x8CC2CF)
+
+  private static func color(_ rgb: UInt32) -> Color {
+    Color(.sRGB, red: Double(rgb >> 16) / 255, green: Double(rgb >> 8 & 255) / 255, blue: Double(rgb & 255) / 255)
+  }
+}
+
 private struct ShareSheet: View {
   let model: SheetModel
   let copy: Copy
@@ -175,8 +194,8 @@ private struct ShareSheet: View {
   let action: () -> Void
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var expanded = false
-  private let gold = Color(red: 0.93, green: 0.68, blue: 0.27)
-  private let ink = Color(red: 0.17, green: 0.14, blue: 0.09)
+  private let gold = SharePalette.gold
+  private let ink = SharePalette.ink
 
   private var result: ShareResult? {
     switch model.state {
@@ -230,7 +249,7 @@ private struct ShareSheet: View {
       VStack(alignment: .leading, spacing: 16) {
         HStack(spacing: 8) {
           if let path = Bundle.main.path(forResource: "icon", ofType: "png"), let icon = UIImage(contentsOfFile: path) {
-            Image(uiImage: icon).resizable().frame(width: 27, height: 27).clipShape(.rect(cornerRadius: 8))
+            Image(uiImage: icon).resizable().frame(width: 27, height: 27).clipShape(.rect(cornerRadius: ShelvrStyle.Radius.logo))
               .accessibilityHidden(true)
           }
           Text(verbatim: "Shelvr").font(.headline)
@@ -256,20 +275,20 @@ private struct ShareSheet: View {
             }
             .font(.subheadline.weight(.semibold))
             .frame(maxWidth: .infinity, minHeight: 44)
-            .background(gold.opacity(0.13), in: .rect(cornerRadius: 14))
+            .background(gold.opacity(0.13), in: .rect(cornerRadius: ShelvrStyle.Radius.tile))
           }
         }
         if let button {
           Button(action: action) {
             Text(button).font(.headline).frame(maxWidth: .infinity, minHeight: 52)
-              .background(gold, in: .rect(cornerRadius: 18))
+              .background(gold, in: .rect(cornerRadius: ShelvrStyle.Radius.action))
           }
         }
       }
       .padding(.horizontal, 22).padding(.top, 12).padding(.bottom, 12)
       .foregroundStyle(ink)
-      .background(Color(red: 1, green: 0.975, blue: 0.92)
-        .clipShape(.rect(topLeadingRadius: 31, topTrailingRadius: 31)).ignoresSafeArea(edges: .bottom)
+      .background(SharePalette.surface
+        .clipShape(.rect(topLeadingRadius: ShelvrStyle.Radius.sheet, topTrailingRadius: ShelvrStyle.Radius.sheet)).ignoresSafeArea(edges: .bottom)
         .shadow(color: ink.opacity(0.15), radius: 16, y: -3))
       .animation(reduceMotion ? nil : .easeOut(duration: 0.24), value: title)
       .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: result?.spots.count)
@@ -305,14 +324,14 @@ private struct ShareSheet: View {
           let spot = spots[index]
           HStack(spacing: 14) {
             Image(systemName: "mappin.and.ellipse").font(.title2).frame(width: 50, height: 50)
-              .background(gold.opacity(0.22), in: .rect(cornerRadius: 14))
+              .background(gold.opacity(0.22), in: .rect(cornerRadius: ShelvrStyle.Radius.tile))
             VStack(alignment: .leading, spacing: 3) {
               Text(spot.name).font(.headline)
               if let city = spot.city { Text(city).font(.subheadline).foregroundStyle(ink.opacity(0.72)) }
             }
             Spacer()
             if !result.isSearching {
-              Image(systemName: "checkmark.circle.fill").foregroundStyle(Color(red: 0.18, green: 0.50, blue: 0.36))
+              Image(systemName: "checkmark.circle.fill").foregroundStyle(SharePalette.success)
             }
           }.accessibilityElement(children: .combine).transition(.opacity)
         }
@@ -325,7 +344,7 @@ private struct ShareSheet: View {
 
   private var skeleton: some View {
     HStack(spacing: 14) {
-      RoundedRectangle(cornerRadius: 14).frame(width: 50, height: 50)
+      RoundedRectangle(cornerRadius: ShelvrStyle.Radius.tile).frame(width: 50, height: 50)
       VStack(alignment: .leading, spacing: 8) {
         Capsule().frame(maxWidth: 160, maxHeight: 13)
         Capsule().frame(maxWidth: 88, maxHeight: 10)
@@ -350,21 +369,21 @@ private struct ShareMapBackdrop: View {
       let width = bounds.size.width
       let center = bounds.size.height * 0.22
       Canvas { context, size in
-        let paper = Color(red: 0.95, green: 0.89, blue: 0.76)
+        let paper = SharePalette.paper
         context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(paper))
         context.translateBy(x: width * 0.5, y: center)
         context.rotate(by: .degrees(-16))
         let scale = width / 390
         context.scaleBy(x: scale, y: scale)
         for (x, y) in [(-215, -165), (55, 58), (-130, 245), (92, -285)] {
-          let park = Path(roundedRect: CGRect(x: x, y: y, width: 122, height: 86), cornerRadius: 16)
-          context.fill(park, with: .color(Color(red: 0.72, green: 0.81, blue: 0.62)))
+          let park = Path(roundedRect: CGRect(x: x, y: y, width: 122, height: 86), cornerRadius: ShelvrStyle.Radius.option)
+          context.fill(park, with: .color(SharePalette.park))
         }
         var river = Path()
         river.move(to: CGPoint(x: 140, y: -400))
         river.addCurve(to: CGPoint(x: 105, y: 25), control1: CGPoint(x: 325, y: -54), control2: CGPoint(x: 42, y: -140))
         river.addCurve(to: CGPoint(x: -230, y: 480), control1: CGPoint(x: 192, y: 277), control2: CGPoint(x: -348, y: 100))
-        context.stroke(river, with: .color(Color(red: 0.55, green: 0.76, blue: 0.81)), lineWidth: 47)
+        context.stroke(river, with: .color(SharePalette.river), lineWidth: 47)
         var streets = Path()
         for x in stride(from: -550, through: 550, by: 64) {
           streets.move(to: CGPoint(x: x, y: -400))
@@ -398,13 +417,13 @@ private struct SpotSearchMap: View {
       let width = bounds.size.width
       ZStack {
         Canvas { context, size in
-          let park = Path(roundedRect: CGRect(x: width * 0.12, y: 18, width: width * 0.26, height: 48), cornerRadius: 12)
-          context.fill(park, with: .color(Color(red: 0.75, green: 0.84, blue: 0.65)))
+          let park = Path(roundedRect: CGRect(x: width * 0.12, y: 18, width: width * 0.26, height: 48), cornerRadius: ShelvrStyle.Radius.tile)
+          context.fill(park, with: .color(SharePalette.park))
           var river = Path()
           river.move(to: CGPoint(x: width * 0.8, y: -15))
           river.addCurve(to: CGPoint(x: width * 0.92, y: size.height + 15),
             control1: CGPoint(x: width * 0.56, y: 55), control2: CGPoint(x: width * 0.96, y: 40))
-          context.stroke(river, with: .color(Color(red: 0.63, green: 0.82, blue: 0.86)), lineWidth: 23)
+          context.stroke(river, with: .color(SharePalette.river), lineWidth: 23)
           var streets = Path()
           for x in stride(from: -40.0, through: Double(width) + 40, by: 54) {
             streets.move(to: CGPoint(x: x, y: 0))
@@ -421,7 +440,7 @@ private struct SpotSearchMap: View {
       }
     }
     .frame(height: 108)
-    .clipShape(.rect(cornerRadius: 18))
+    .clipShape(.rect(cornerRadius: ShelvrStyle.Radius.action))
     .accessibilityHidden(true)
   }
 }
@@ -441,7 +460,7 @@ private struct SearchMarker: View {
           Circle().fill(gold.opacity(active ? 0.18 : 0.5)).frame(width: 62, height: 62)
             .scaleEffect(active ? 1.25 : 0.9)
           marker
-          Image(systemName: "magnifyingglass").font(.system(size: 28, weight: .bold))
+          Image(systemName: "magnifyingglass").font(.title.bold())
             .frame(width: 48, height: 48).background(.white, in: Circle())
             .shadow(color: ink.opacity(0.16), radius: 3, y: 2)
             .offset(x: active ? 56 : -56, y: active ? -9 : 9)
@@ -451,7 +470,7 @@ private struct SearchMarker: View {
   }
 
   private var marker: some View {
-    Image(systemName: "mappin.circle.fill").font(.system(size: 42))
+    Image(systemName: "mappin.circle.fill").font(.largeTitle).imageScale(.large)
       .symbolRenderingMode(.palette).foregroundStyle(ink, gold)
       .background(.white, in: Circle())
   }

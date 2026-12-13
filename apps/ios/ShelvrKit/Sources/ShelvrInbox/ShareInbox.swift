@@ -103,6 +103,7 @@ public struct PendingShare: Sendable {
     public let siri: Bool
     public let spaceID, context: String?
     public let sticker: Bool
+    public let confirmed: Bool
   }
 
   public let delivery: Result<Delivery, any Error>
@@ -127,7 +128,8 @@ public struct PendingShare: Sendable {
         content = .image(manifest.deletingLastPathComponent().appending(path: payload.value))
       }
       return Delivery(content: content, operationID: payload.operationID, siri: payload.siri == true,
-        spaceID: payload.spaceID, context: payload.context, sticker: payload.sticker == true)
+        spaceID: payload.spaceID, context: payload.context, sticker: payload.sticker == true,
+        confirmed: payload.kind == .link && FileManager.default.fileExists(atPath: manifest.appendingPathExtension("confirmed").path))
     }
   }
 
@@ -290,7 +292,7 @@ public struct ShareInbox: Sendable {
       guard files.count == 1, let file = files.first,
         case let .success(delivery) = PendingShare(manifest: file, inbox: self, owner: owner).delivery,
         case .link = delivery.content, delivery.operationID == link.operationID else { throw ShareInboxError.nothingToSave }
-      try removeIfPresent(batch)
+      try Data().write(to: file.appendingPathExtension("confirmed"), options: .atomic)
     }
   }
 
@@ -313,7 +315,7 @@ public struct ShareInbox: Sendable {
     for batch in (try? batches()) ?? [] where (try? self.owner(of: batch)) == owner {
       for manifest in (try? manifests(in: batch)) ?? [] {
         guard case let .success(delivery) = PendingShare(manifest: manifest, inbox: self, owner: owner).delivery,
-          case let .link(link) = delivery.content, delivery.spaceID == nil else { continue }
+          case let .link(link) = delivery.content, !delivery.confirmed, delivery.spaceID == nil else { continue }
         links.append((link, delivery.operationID))
       }
     }

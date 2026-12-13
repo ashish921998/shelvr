@@ -366,8 +366,9 @@ private func queuedLinks(_ inbox: ShareInbox) throws -> Set<String> {
       try inbox.acknowledgeLink(link, stagedAt: stage, owner: "second")
     }
     try inbox.acknowledgeLink(link, stagedAt: stage, owner: "first")
+    #expect(inbox.queuedLinks(owner: "first").map(\.operationID) == [other.operationID])
     var ids: [String] = []
-    _ = try await inbox.drain(owner: "first") { ids.append($0.operationID) }
+    _ = try await inbox.drain(owner: "first") { if !$0.confirmed { ids.append($0.operationID) } }
     #expect(ids == [other.operationID])
   }
 }

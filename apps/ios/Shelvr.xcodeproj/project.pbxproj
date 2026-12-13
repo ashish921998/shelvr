@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		B1B200000000000000000003 /* ShelvrStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1B200000000000000000004 /* ShelvrStyle.swift */; };
 		B1B200000000000000000001 /* icon.png in Resources */ = {isa = PBXBuildFile; fileRef = B1B200000000000000000002 /* icon.png */; };
 		002D613616A1F5130CED2E9F /* ShareExtension.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 704ED90EEF30D691A2613844 /* ShareExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		00BC345C0FB2E35A5207201C /* ko.json in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000047 /* ko.json */; };
@@ -68,6 +69,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		B1B200000000000000000004 /* ShelvrStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shelvr/DesignSystem/ShelvrStyle.swift; sourceTree = SOURCE_ROOT; };
 		B1B200000000000000000002 /* icon.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = Shelvr/Assets.xcassets/AppIcon.appiconset/icon.png; sourceTree = SOURCE_ROOT; };
 		1881F177AB278E4320B662A3 /* StickerTarget.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = StickerTarget.swift; path = "../native/app-intents/Support/StickerTarget.swift"; sourceTree = "<group>"; };
 		43BC73B270D794356E1FFDC8 /* StickerCutter.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = StickerCutter.swift; path = "../native/modules/subject-lift/ios/StickerCutter.swift"; sourceTree = "<group>"; };
@@ -215,6 +217,7 @@
 			isa = PBXGroup;
 			children = (
 				985944D0E54B7A93E76B5970 /* ShareViewController.swift */,
+				B1B200000000000000000004 /* ShelvrStyle.swift */,
 				B1B200000000000000000002 /* icon.png */,
 			);
 			name = ShareExtension;
@@ -369,6 +372,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				D0F379AD41A0134F8BF645B5 /* ShareViewController.swift in Sources */,
+				B1B200000000000000000003 /* ShelvrStyle.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
