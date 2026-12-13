@@ -9,6 +9,7 @@ import { api, internal } from "./_generated/api";
 import type { DataModel, Id } from "./_generated/dataModel";
 import { MAX_CAPTURE_TOKENS_PER_USER } from "./appIntents";
 import { sha256Hex } from "./model/captureTokens";
+import { rateLimiter } from "./model/rateLimiter";
 import { DELETE_BATCH } from "./users";
 
 type TestCtx = TestConvexForDataModel<DataModel>;
@@ -689,6 +690,29 @@ describe("share extension credentials", () => {
       (await post(base, "/share/progress", { operationId: manual }, token))
         .status,
     ).toBe(404);
+  });
+
+  it("limits rejected share bodies and progress polls separately per account", async () => {
+    const { base, token, userId } = await shareSetup();
+    await base.run((ctx) =>
+      rateLimiter.limit(ctx, "captureBody", { key: userId, count: 59 }),
+    );
+    expect((await post(base, "/share/link", {}, token)).status).toBe(400);
+    expect((await post(base, "/share/link", link, token)).status).toBe(429);
+    expect(
+      (await post(base, "/share/progress", { operationId }, token)).status,
+    ).toBe(404);
+    await base.run((ctx) =>
+      rateLimiter.limit(ctx, "shareProgress", { key: userId, count: 79 }),
+    );
+    expect(
+      (await post(base, "/share/progress", { operationId }, token)).status,
+    ).toBe(429);
+    const other = await signedInUser(base, { session: true, pro: true });
+    const otherToken = await other.t.action(api.appIntents.issueShareToken, {});
+    expect((await post(base, "/share/link", link, otherToken)).status).toBe(
+      200,
+    );
   });
 
   it("isolates Siri, rejects unrelated links, and preserves save limits", async () => {

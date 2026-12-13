@@ -331,6 +331,20 @@ async function shareCredential(ctx: QueryCtx, tokenHash: string) {
   return row;
 }
 
+export const authorizeShareBody = internalMutation({
+  args: { tokenHash: v.string(), progress: v.boolean() },
+  returns: v.boolean(),
+  handler: async (ctx, { tokenHash, progress }) => {
+    const credential = await shareCredential(ctx, tokenHash);
+    if (!credential) return false;
+    await rateLimiter.limit(ctx, progress ? "shareProgress" : "captureBody", {
+      key: credential.userId,
+      throws: true,
+    });
+    return true;
+  },
+});
+
 export const saveSharedLink = internalMutation({
   args: { tokenHash: v.string(), operationId: v.string(), url: v.string() },
   returns: v.boolean(),

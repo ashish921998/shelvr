@@ -780,10 +780,22 @@ async function sharedLinkRequest(
 ): Promise<Response> {
   const token = bearerToken(req.headers.get("authorization"));
   if (!token || !/^[a-f0-9]{64}$/.test(token)) return captureUnauthorized();
+  const tokenHash = await sha256Hex(token);
   let body: unknown;
   try {
+    if (
+      !(await ctx.runMutation(internal.appIntents.authorizeShareBody, {
+        tokenHash,
+        progress,
+      }))
+    ) {
+      return progress
+        ? json({ error: "not_found" }, 404)
+        : captureUnauthorized();
+    }
     body = JSON.parse(await readBoundedText(req, 16 * 1024));
   } catch (error) {
+    if (isRateLimitError(error)) return json({ error: "rate_limited" }, 429);
     return json(
       { error: "bad_request" },
       error instanceof BodyTooLargeError ? 413 : 400,
@@ -792,7 +804,6 @@ async function sharedLinkRequest(
   const operationId = parseImageBegin(body)?.operationId;
   if (!operationId || !/^share:[a-f0-9-]{36}$/i.test(operationId))
     return json({ error: "bad_request" }, 400);
-  const tokenHash = await sha256Hex(token);
   if (progress) {
     const result = await ctx.runQuery(internal.appIntents.sharedLinkProgress, {
       tokenHash,
