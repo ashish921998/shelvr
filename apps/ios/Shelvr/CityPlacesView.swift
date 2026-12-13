@@ -90,7 +90,7 @@ struct CityPlacesView: View {
     .toolbarBackground(hero && !barShown ? .hidden : .visible, for: .navigationBar)
     .toolbar {
       ToolbarItem(placement: .principal) {
-        Text(city).font(.headline).lineLimit(1).opacity(barShown || failed || saves == nil ? 1 : 0)
+        Text(city).font(.headline).lineLimit(1).opacity(barShown || failed || saves == nil || !ready ? 1 : 0)
       }
       if !pins.isEmpty, let card = cityLink("/city-card") {
         ToolbarItem(placement: .topBarTrailing) {
@@ -305,7 +305,7 @@ struct CityPlacesView: View {
     let only = save?.placePins?.count == 1 ? save : nil
     return link(.item(pin.itemID)) {
       VStack(alignment: .leading, spacing: ShelvrStyle.Space.related) {
-        CityPlacePhoto(source: only?.coverURL.map(PlacePhotos.Source.url) ?? .lookAround(pin.mapPlace, size: 240), palette: palette)
+        CityPlacePhoto(source: only?.coverURL.map { PlacePhotos.Source.cover($0, pixels: 600) } ?? .lookAround(pin.mapPlace, size: 240), palette: palette)
         VStack(alignment: .leading, spacing: 2) {
           Text(pin.name).font(.subheadline.bold()).lineLimit(2)
           let title = only?.name(copy: copy)

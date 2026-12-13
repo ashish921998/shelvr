@@ -87,8 +87,10 @@ struct ExploreView: View {
             .padding(.horizontal, ShelvrStyle.Space.screen)
         }
         let recents = rows.filter { !$0.needsReview }.prefix(12)
-        if !recents.isEmpty {
-          section("homePlaces.recents", "/saves", "homePlaces.allSaves") { saveList(recents) }
+        if !rows.isEmpty {
+          section("homePlaces.recents", "/saves", "homePlaces.allSaves") {
+            if !recents.isEmpty { saveList(recents) }
+          }
         }
         if page != nil && StarterCity.shows(saveCount: rows.count, cached: pageCached) { StarterReelsSection(saved: rows) }
         if failed || citiesFailed {

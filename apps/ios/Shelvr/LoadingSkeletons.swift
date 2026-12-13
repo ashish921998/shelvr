@@ -74,6 +74,7 @@ struct SkeletonCityGrid: View {
 struct SkeletonCityPlaces: View {
   let palette: HomeChromePalette
   var showsPhoto = true
+  @Environment(\.copy) private var copy
 
   var body: some View {
     ScrollView {
@@ -105,6 +106,8 @@ struct SkeletonCityPlaces: View {
         }
         .padding(.top, showsPhoto ? -ShelvrStyle.Radius.story : 0)
       }
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel(copy("common.loading"))
     }
     .scrollDisabled(true)
     .ignoresSafeArea(.container, edges: showsPhoto ? Edge.Set.top : Edge.Set())
