@@ -48,7 +48,7 @@ Explore, then Passport, shows the cities you have marked as visited. You can sav
 
 # Notifications and permissions
 
-- Reminders about saved places and trips are optional. Turn them on or off in iPhone Settings, then Shelvr, then Notifications.
+- Reminders about saved places and trips are optional. Turn them on or off in Profile, then Settings, then Save reminder notifications. If iPhone blocks Shelvr's notifications, also allow them in iPhone Settings, then Shelvr, then Notifications.
 - Location is used only when you tap "Show my location" on the Map.
 
 # Privacy
