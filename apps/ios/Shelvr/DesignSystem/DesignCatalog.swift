@@ -194,6 +194,7 @@ private struct CatalogControls: View {
       Text("Actions").displayFont(.title3)
       Button("Preview plan") { sheet = true }.buttonStyle(ShelvrPrimaryStyle())
       Button("Continue") {}.buttonStyle(ShelvrPrimaryStyle()).disabled(true)
+      Button("Plan a trip", systemImage: "suitcase.fill") {}.buttonStyle(ShelvrHoneyStyle())
       HomeActionCard(title: "View sample", detail: "Open the selected plan", symbol: "map", palette: palette) { sheet = true }
     }
     VStack(alignment: .leading, spacing: 12) {
@@ -231,6 +232,17 @@ private struct CatalogPlaces: View {
       TileRow(title: "Map", subtitle: "No photo or category", palette: palette) {
         HomeMapBadge(palette: palette, side: ShelvrStyle.tileSide)
       } trailing: { EmptyView() }
+    }
+    VStack(alignment: .leading, spacing: 12) {
+      Text("Clay icons").displayFont(.title3)
+      LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: size.isAccessibilitySize ? 2 : 4), spacing: 12) {
+        ForEach(ClayIcon.allCases, id: \.self) { icon in
+          VStack(spacing: 4) {
+            ClayArtwork(icon: icon, side: ShelvrStyle.tileSide)
+            Text(icon.rawValue.replacingOccurrences(of: "Clay", with: "")).font(.caption).foregroundStyle(palette.muted)
+          }
+        }
+      }
     }
     VStack(alignment: .leading, spacing: 12) {
       Text("Trip days").displayFont(.title3)

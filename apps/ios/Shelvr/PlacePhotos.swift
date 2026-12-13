@@ -5,12 +5,14 @@ import UIKit
 @MainActor final class PlacePhotos {
   enum Source {
     case url(URL)
+    case cover(URL, pixels: Int)
     case lookAround(MapPlace, size: CGFloat = 104)
     case spot(CLLocationCoordinate2D)
 
     var id: String {
       switch self {
       case .url(let url): "url " + url.absoluteString
+      case .cover(let url, let pixels): "url \(pixels) " + url.absoluteString
       case .lookAround(let place, let size): "look \(Int(size)) " + place.id
       case .spot(let point): "spot \(point.latitude),\(point.longitude)"
       }
@@ -36,6 +38,7 @@ import UIKit
     let task = Task {
       switch source {
       case .url(let url): try await Self.thumbnail(url)
+      case .cover(let url, let pixels): try await Self.thumbnail(url, pixels: pixels)
       case .lookAround(let place, let size):
         try await Self.lookAround(appleId: place.appleId, at: .init(latitude: place.lat, longitude: place.lng), size: size)
       case .spot(let point): try await Self.lookAround(appleId: nil, at: point, size: 104)
@@ -49,8 +52,8 @@ import UIKit
     return image
   }
 
-  @concurrent private static func thumbnail(_ url: URL) async throws -> UIImage? {
-    switch await SavedThumbnail.fetch(url, pixels: 120, session: .shared) {
+  @concurrent private static func thumbnail(_ url: URL, pixels: Int = 120) async throws -> UIImage? {
+    switch await SavedThumbnail.fetch(url, pixels: pixels, session: .shared) {
     case .image(let data): return UIImage(data: data)
     case .retry: throw URLError(.networkConnectionLost)
     case .unavailable: return nil
