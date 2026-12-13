@@ -6,6 +6,7 @@ struct ExploreView: View {
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
   @Environment(\.palette) private var palette
+  @Environment(\.dynamicTypeSize) private var typeSize
   @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
   @Environment(\.accessibilitySwitchControlEnabled) private var switchControl
   @State private var page: LibraryPage?
@@ -21,25 +22,19 @@ struct ExploreView: View {
   private var rows: [LibrarySave] { page?.page ?? [] }
   private var showReview: Bool { rows.contains(where: \.needsReview) || page?.isDone == false }
 
-  private struct Chip: Identifiable {
+  private struct Shortcut: Identifiable {
     let path: String
     let title: String
-    let symbol: String
+    let icon: ClayIcon
     var id: String { path }
   }
 
-  private var chipRows: [[Chip]] {
-    let first = [
-      Chip(path: "/trips", title: "navigation.trips", symbol: "airplane"),
-      Chip(path: "/collections", title: "homePlaces.collections", symbol: "person.2.fill"),
-      Chip(path: "/passport", title: "passport.title", symbol: "book.closed.fill"),
-    ]
-    let second = [
-      Chip(path: "/cities", title: "homePlaces.cities", symbol: "building.2.fill"),
-      Chip(path: "/saves", title: "homePlaces.allSaves", symbol: "bookmark.fill"),
-    ] + (showReview ? [Chip(path: "/review-saves", title: "homePlaces.withoutPlace", symbol: "mappin.slash")] : [])
-    return [first, second]
-  }
+  private let shortcuts = [
+    Shortcut(path: "/cities", title: "homePlaces.cities", icon: .city),
+    Shortcut(path: "/trips", title: "navigation.trips", icon: .trip),
+    Shortcut(path: "/collections", title: "homePlaces.collections", icon: .save),
+    Shortcut(path: "/passport", title: "passport.title", icon: .passport),
+  ]
 
   private var firstPlan: FirstPlan? { backend.userID.flatMap { FirstPlan.kept(for: $0) } }
 
@@ -47,13 +42,18 @@ struct ExploreView: View {
     ScrollView {
       LazyVStack(alignment: .leading, spacing: 22) {
         NavigationLink(value: AppLink.librarySearch) {
-          Label(copy("search.placeholder"), systemImage: "magnifyingglass")
-            .font(.body).foregroundStyle(palette.muted)
-            .padding(.horizontal, 16).frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
-            .background(palette.frame, in: Capsule())
-            .contentShape(Capsule())
+          HStack(spacing: ShelvrStyle.Space.row) {
+            Image(systemName: "magnifyingglass").font(.body.weight(.semibold)).foregroundStyle(palette.foreground)
+              .accessibilityHidden(true)
+            Text(copy("search.placeholder")).font(.body.weight(.medium)).foregroundStyle(palette.foreground)
+          }
+          .padding(.horizontal, ShelvrStyle.Space.screen).frame(maxWidth: .infinity, minHeight: ShelvrStyle.primaryHeight, alignment: .leading)
+          .background(palette.frame, in: Capsule())
+          .overlay { Capsule().strokeBorder(palette.stroke) }
+          .shadow(color: palette.shadow.opacity(0.10), radius: 12, y: 4)
+          .contentShape(Capsule())
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, ShelvrStyle.Space.screen)
         if let plan = firstPlan {
           DisclosureGroup(copy("firstPlan.open")) {
             FirstPlanCard(plan: plan, interactive: true).padding(.top, 12)
@@ -61,7 +61,8 @@ struct ExploreView: View {
           .font(.headline).padding(16).background(palette.surface, in: .rect(cornerRadius: 22))
           .padding(.horizontal, 20)
         }
-        chips
+        shortcutRow
+        if showReview, let link = AppLink("/review-saves") { reviewRow(link) }
         if page != nil && !pageCached && rows.isEmpty, let link = AppLink("/how-to-share") {
           if SampleReel.all.isEmpty && firstPlan == nil {
             ContentUnavailableView {
@@ -76,15 +77,20 @@ struct ExploreView: View {
               .frame(maxWidth: .infinity)
           }
         }
-        if (page == nil || (pageCached && rows.isEmpty)) && !failed { SkeletonSaveRows(count: 3, style: .card(radius: 28)).padding(.horizontal, 20) }
-        let recents = rows.filter { !$0.needsReview }.prefix(12)
-        if !recents.isEmpty { saveList(recents) }
-        if page != nil && StarterCity.shows(saveCount: rows.count, cached: pageCached) { StarterReelsSection(saved: rows) }
         if !cities.isEmpty {
-          section("homePlaces.cities", "/cities", "homePlaces.cities") {
-            carousel(Array(cities.prefix(12))) { city in cityRow(city) }
+          section("homePlaces.cities", "/cities", "common.seeAll") {
+            cityCarousel(Array(cities.prefix(12)))
           }
         }
+        if (page == nil || (pageCached && rows.isEmpty)) && !failed {
+          VStack(alignment: .leading, spacing: ShelvrStyle.Space.inset) { SkeletonSaveRows(count: 3, style: .recent) }
+            .padding(.horizontal, ShelvrStyle.Space.screen)
+        }
+        let recents = rows.filter { !$0.needsReview }.prefix(12)
+        if !recents.isEmpty {
+          section("homePlaces.recents", "/saves", "homePlaces.allSaves") { saveList(recents) }
+        }
+        if page != nil && StarterCity.shows(saveCount: rows.count, cached: pageCached) { StarterReelsSection(saved: rows) }
         if failed || citiesFailed {
           Button(copy("common.retry")) {
             if failed { failed = false; attempt += 1 }
@@ -139,36 +145,40 @@ struct ExploreView: View {
     let needsReview: Bool
   }
 
-  private var chips: some View {
-    ScrollView(.horizontal, showsIndicators: false) {
-      VStack(alignment: .leading, spacing: 10) {
-        ForEach(chipRows.indices, id: \.self) { index in
-          HStack(spacing: 10) {
-            ForEach(chipRows[index]) { chip in
-              if let link = AppLink(chip.path) {
-                NavigationLink(value: link) {
-                  HStack(spacing: 8) {
-                    Image(systemName: chip.symbol).accessibilityHidden(true)
-                    Text(copy(chip.title)).font(.subheadline.weight(.semibold)).lineLimit(1)
-                  }
-                  .padding(.horizontal, 16).frame(minHeight: 44)
-                  .background(palette.frame, in: Capsule())
-                  .overlay { Capsule().strokeBorder(palette.stroke) }
-                }
-              }
+  private var shortcutRow: some View {
+    let columns = Array(repeating: GridItem(.flexible(), spacing: ShelvrStyle.Space.related),
+      count: typeSize.isAccessibilitySize ? 2 : shortcuts.count)
+    return LazyVGrid(columns: columns, spacing: ShelvrStyle.Space.inset) {
+      ForEach(shortcuts) { shortcut in
+        if let link = AppLink(shortcut.path) {
+          NavigationLink(value: link) {
+            VStack(spacing: 6) {
+              ClayArtwork(icon: shortcut.icon, side: ShelvrStyle.tileSide)
+              Text(copy(shortcut.title)).font(.footnote.weight(.semibold)).lineLimit(2)
+                .multilineTextAlignment(.center).minimumScaleFactor(0.85)
             }
+            .frame(maxWidth: .infinity, minHeight: ShelvrStyle.hitTarget)
+            .contentShape(Rectangle())
           }
         }
       }
-      .padding(.horizontal, 20)
     }
-    .mask {
-      HStack(spacing: 0) {
-        LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing).frame(width: 20)
-        Color.black
-        LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: 20)
+    .padding(.horizontal, ShelvrStyle.Space.screen)
+  }
+
+  private func reviewRow(_ link: AppLink) -> some View {
+    NavigationLink(value: link) {
+      HStack(spacing: ShelvrStyle.Space.row) {
+        Image(systemName: "mappin.slash").foregroundStyle(palette.primaryText).accessibilityHidden(true)
+        Text(copy("homePlaces.withoutPlace")).font(.subheadline.weight(.semibold))
+        Spacer()
+        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(palette.muted)
+          .accessibilityHidden(true)
       }
+      .padding(.horizontal, ShelvrStyle.Space.inset).frame(minHeight: ShelvrStyle.hitTarget + 8)
+      .pill(palette, radius: ShelvrStyle.Radius.option)
     }
+    .padding(.horizontal, ShelvrStyle.Space.screen)
   }
 
   @ViewBuilder private var unplacedToast: some View {
@@ -190,68 +200,66 @@ struct ExploreView: View {
   }
 
   private func section(_ title: String, _ path: String, _ label: String, @ViewBuilder content: () -> some View) -> some View {
-    VStack(alignment: .leading, spacing: 12) {
-      HStack {
+    VStack(alignment: .leading, spacing: ShelvrStyle.Space.row) {
+      HStack(alignment: .firstTextBaseline) {
         Text(copy(title)).displayFont(.title3).accessibilityAddTraits(.isHeader)
         Spacer()
         if let link = AppLink(path) {
           NavigationLink(value: link) {
-            Image(systemName: "arrow.right").font(.footnote.weight(.bold))
-              .frame(width: ShelvrStyle.hitTarget, height: ShelvrStyle.hitTarget).background(palette.frame, in: Circle())
-          }.accessibilityLabel(copy(label))
+            Text(copy(label)).font(.subheadline.weight(.semibold)).underline()
+              .frame(minHeight: ShelvrStyle.hitTarget)
+          }
         }
       }
-      .padding(.horizontal, 20)
+      .padding(.horizontal, ShelvrStyle.Space.screen)
       content()
     }
   }
 
   private func saveList(_ saves: ArraySlice<LibrarySave>) -> some View {
-    VStack(spacing: 10) {
+    VStack(alignment: .leading, spacing: ShelvrStyle.Space.inset) {
       ForEach(saves) { save in
         let link = AppLink.item(save.id, from: "home")
         NavigationLink(value: link) {
-          SaveCard(save: save)
+          LibrarySaveRow(save: save, featured: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
         }
       }
     }
-    .padding(.horizontal, 20)
+    .padding(.horizontal, ShelvrStyle.Space.screen)
   }
 
-  private func carousel<Item: Identifiable>(_ items: [Item], @ViewBuilder row: @escaping (Item) -> some View) -> some View {
-    let columns = stride(from: 0, to: items.count, by: 3).map { Array(items[$0..<min($0 + 3, items.count)]) }
-    return ScrollView(.horizontal, showsIndicators: false) {
-      LazyHStack(alignment: .top, spacing: 10) {
-        ForEach(columns.indices, id: \.self) { index in
-          VStack(spacing: 10) {
-            ForEach(columns[index]) { row($0) }
-          }
-          .containerRelativeFrame(.horizontal) { width, _ in columns.count > 1 ? width - 60 : width }
-        }
+  private func cityCarousel(_ cities: [LibraryCity]) -> some View {
+    ScrollView(.horizontal, showsIndicators: false) {
+      LazyHStack(alignment: .top, spacing: ShelvrStyle.Space.row) {
+        ForEach(cities) { city in cityCard(city) }
       }
       .scrollTargetLayout()
     }
-    .contentMargins(.horizontal, 20, for: .scrollContent)
+    .contentMargins(.horizontal, ShelvrStyle.Space.screen, for: .scrollContent)
     .scrollTargetBehavior(.viewAligned)
   }
 
-  @ViewBuilder private func cityRow(_ city: LibraryCity) -> some View {
-    let link = AppLink.city(city.city)
-    NavigationLink(value: link) {
-      HStack(spacing: 12) {
-        Color.secondary.opacity(0.12)
-          .frame(width: 56, height: 56)
+  private func cityCard(_ city: LibraryCity) -> some View {
+    NavigationLink(value: AppLink.city(city.city)) {
+      VStack(alignment: .leading, spacing: ShelvrStyle.Space.related) {
+        palette.frame.frame(width: Self.cityCardSide, height: Self.cityCardSide)
           .overlay { LibraryCityPhoto(city: city) }
-          .clipShape(.rect(cornerRadius: 14, style: .continuous))
+          .overlay { if LibraryCityPhoto.candidates(for: city).isEmpty { ClayArtwork(icon: .city, side: 64) } }
+          .clipShape(.rect(cornerRadius: ShelvrStyle.Radius.card, style: .continuous))
           .accessibilityHidden(true)
-        VStack(alignment: .leading, spacing: 4) {
-          Text(city.city).font(.body.bold()).lineLimit(2)
+        VStack(alignment: .leading, spacing: 2) {
+          Text(city.city).font(.headline).lineLimit(1)
           if let count = city.placeCount {
-            MetaLine(parts: [MetaLine.Part(icon: .pin, text: copy("passport.placesCount", count: count))])
+            Text(copy("passport.placesCount", count: count)).font(.subheadline).foregroundStyle(palette.muted).lineLimit(1)
           }
         }
+        .frame(width: Self.cityCardSide, alignment: .leading)
+        .accessibilityElement(children: .combine)
       }
-      .padding(10).frame(maxWidth: .infinity, alignment: .leading).pill(palette, radius: 28)
     }
   }
+
+  private static let cityCardSide: CGFloat = 160
 }
