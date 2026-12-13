@@ -1,5 +1,4 @@
 // @vitest-environment edge-runtime
-/// <reference types="vite/client" />
 import { exportPKCS8, generateKeyPair } from "jose";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -66,12 +65,16 @@ describe("sign-in session length", () => {
     expect(away).toMatchObject({ token: expect.any(String) });
   });
 
-  it("signs out once the year is up", async () => {
+  it("signs out a year after sign-in, even with a newer refresh token", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(Date.UTC(2026, 0, 1));
     const { backend, refreshToken } = await signedIn();
 
+    vi.setSystemTime(Date.UTC(2026, 11, 1));
+    const late = await refresh(backend, refreshToken);
+    expect(late).toMatchObject({ refreshToken: expect.any(String) });
+
     vi.setSystemTime(Date.UTC(2027, 0, 2));
-    expect(await refresh(backend, refreshToken)).toBeNull();
+    expect(await refresh(backend, late?.refreshToken ?? "")).toBeNull();
   });
 });
