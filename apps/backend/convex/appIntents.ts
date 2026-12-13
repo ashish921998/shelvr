@@ -22,6 +22,7 @@ import {
   beginImageImportForUser,
   createItemWithOperation,
   readShareProgress,
+  isShareTarget,
   shareProgressValidator,
   finalizeImageImportForUser,
 } from "./items";
@@ -337,14 +338,7 @@ export const saveSharedLink = internalMutation({
     const credential = await shareCredential(ctx, tokenHash);
     if (!credential) return false;
     const normalized = normalizeExternalUrl(url);
-    const target = new URL(normalized);
-    if (
-      !["instagram.com", "tiktok.com"].some(
-        (host) =>
-          target.hostname === host || target.hostname.endsWith("." + host),
-      )
-    )
-      return false;
+    if (!isShareTarget(normalized)) return false;
     await createItemWithOperation(
       ctx,
       credential.userId,

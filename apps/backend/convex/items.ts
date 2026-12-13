@@ -5,6 +5,7 @@ import {
   userRemovals,
   type Removal,
 } from "./model/placeRemovals";
+import { getAuthSessionId } from "@convex-dev/auth/server";
 import { ConvexError, v, type Infer } from "convex/values";
 import {
   paginationOptsValidator,
@@ -1924,6 +1925,29 @@ async function scheduleProcessedTelemetry(
   });
 }
 
+export function isShareTarget(url: string) {
+  const { hostname } = new URL(url);
+  return ["instagram.com", "tiktok.com"].some(
+    (host) => hostname === host || hostname.endsWith("." + host),
+  );
+}
+
+async function sessionShareCredential(
+  ctx: QueryCtx,
+  userId: Id<"users">,
+  url: string,
+) {
+  if (!isShareTarget(url)) return undefined;
+  const sessionId = await getAuthSessionId(ctx);
+  if (!sessionId) return undefined;
+  const tokens = await ctx.db
+    .query("captureTokens")
+    .withIndex("by_user", (q) => q.eq("userId", userId))
+    .order("desc")
+    .take(50);
+  return tokens.find((token) => token.shareSessionId === sessionId)?._id;
+}
+
 export const createLinkItem = authedMutation({
   args: {
     url: v.string(),
@@ -1936,6 +1960,12 @@ export const createLinkItem = authedMutation({
   handler: async (ctx, args) => {
     const { userId } = ctx;
     const url = normalizeExternalUrl(args.url);
+    const shareCredential =
+      args.saveSource === "share_extension" &&
+      args.operationId?.startsWith("share:") &&
+      !args.spaceId
+        ? await sessionShareCredential(ctx, userId, url)
+        : undefined;
     return await createItemWithOperation(
       ctx,
       userId,
@@ -1943,6 +1973,7 @@ export const createLinkItem = authedMutation({
       { url },
       {
         operationId: args.operationId,
+        shareCredential,
         spaceId: args.spaceId,
         analyticsSessionId: args.analyticsSessionId,
         saveSource: args.saveSource,

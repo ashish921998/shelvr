@@ -667,6 +667,30 @@ describe("share extension credentials", () => {
     ).toBe(200);
   });
 
+  it("keeps progress on the issuing session when the foreground inbox wins the race", async () => {
+    const { base, t, token } = await shareSetup();
+    await t.mutation(api.items.createLinkItem, {
+      url: link.url,
+      operationId,
+      saveSource: "share_extension",
+    });
+    expect((await post(base, "/share/link", link, token)).status).toBe(200);
+    expect(
+      (await post(base, "/share/progress", { operationId }, token)).status,
+    ).toBe(200);
+    expect(await scheduledProcessRuns(base)).toHaveLength(1);
+    const manual = OP_2.replace("siri:", "share:");
+    await t.mutation(api.items.createLinkItem, {
+      url: link.url,
+      operationId: manual,
+      saveSource: "manual_link",
+    });
+    expect(
+      (await post(base, "/share/progress", { operationId: manual }, token))
+        .status,
+    ).toBe(404);
+  });
+
   it("isolates Siri, rejects unrelated links, and preserves save limits", async () => {
     const { base, t, token } = await shareSetup(false);
     const siri = await t.action(api.appIntents.issueCaptureToken, {});
