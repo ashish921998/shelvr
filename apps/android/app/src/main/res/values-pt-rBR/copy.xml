@@ -1206,6 +1206,12 @@
     <string name="tripPlanner_onTrip" formatted="false">Nesta viagem</string>
     <string name="spots_finding" formatted="false">Procurando os lugares…</string>
     <string name="spots_addedTo" formatted="false">Adicionado a %{city}</string>
+    <plurals name="share_moreSpots" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">+%{formattedCount} lugar</item>
+        <item quantity="many">+%{formattedCount} lugares</item>
+        <item quantity="other">+%{formattedCount} lugares</item>
+    </plurals>
+    <string name="share_showLess" formatted="false">Mostrar menos</string>
     <plurals name="spots_count" tools:ignore="ImpliedQuantity,UnusedQuantity">
         <item quantity="one">%{formattedCount} lugar deste salvo</item>
         <item quantity="many">%{formattedCount} lugares deste salvo</item>

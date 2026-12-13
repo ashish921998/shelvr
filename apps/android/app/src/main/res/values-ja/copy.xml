@@ -1148,6 +1148,10 @@
     <string name="tripPlanner_onTrip" formatted="false">この旅行に追加済み</string>
     <string name="spots_finding" formatted="false">スポットを探しています…</string>
     <string name="spots_addedTo" formatted="false">%{city}に追加しました</string>
+    <plurals name="share_moreSpots" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">ほか%{formattedCount}件のスポット</item>
+    </plurals>
+    <string name="share_showLess" formatted="false">閉じる</string>
     <plurals name="spots_count" tools:ignore="ImpliedQuantity,UnusedQuantity">
         <item quantity="other">この保存から%{formattedCount}件のスポット</item>
     </plurals>
