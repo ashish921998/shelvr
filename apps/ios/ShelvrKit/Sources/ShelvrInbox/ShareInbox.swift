@@ -103,7 +103,11 @@ public struct PendingShare: Sendable {
     public let siri: Bool
     public let spaceID, context: String?
     public let sticker: Bool
-    public let confirmed: Bool
+    fileprivate let receipt: URL?
+    public var confirmed: Bool {
+      guard let receipt else { return false }
+      return FileManager.default.fileExists(atPath: receipt.path)
+    }
   }
 
   public let delivery: Result<Delivery, any Error>
@@ -129,7 +133,7 @@ public struct PendingShare: Sendable {
       }
       return Delivery(content: content, operationID: payload.operationID, siri: payload.siri == true,
         spaceID: payload.spaceID, context: payload.context, sticker: payload.sticker == true,
-        confirmed: payload.kind == .link && FileManager.default.fileExists(atPath: manifest.appendingPathExtension("confirmed").path))
+        receipt: payload.kind == .link ? manifest.appendingPathExtension("confirmed") : nil)
     }
   }
 
@@ -291,8 +295,8 @@ public struct ShareInbox: Sendable {
       let files = try manifests(in: batch)
       guard files.count == 1, let file = files.first,
         case let .success(delivery) = PendingShare(manifest: file, inbox: self, owner: owner).delivery,
-        case .link = delivery.content, delivery.operationID == link.operationID else { throw ShareInboxError.nothingToSave }
-      try Data().write(to: file.appendingPathExtension("confirmed"), options: .atomic)
+        let receipt = delivery.receipt, delivery.operationID == link.operationID else { throw ShareInboxError.nothingToSave }
+      try Data().write(to: receipt, options: .atomic)
     }
   }
 

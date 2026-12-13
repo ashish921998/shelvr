@@ -96,6 +96,7 @@ public struct ShareInboxProcessor {
         if !delivery.siri { saved += 1 }
       } catch {
         try checkpoint()
+        if delivery.confirmed { saved += 1; return }
         observe(.failed(attempt, SaveFailure(error)))
         failed = true
         throw error
