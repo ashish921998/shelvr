@@ -330,9 +330,9 @@ final class PlaceAnnotationView: MKAnnotationView {
   }
 
   private func showGroupCheck(_ visited: Bool, top: CGFloat) {
-    check.frame = CGRect(x: disc.frame.maxX - 10, y: top, width: 14, height: 14)
-    check.backgroundColor = Self.ink
-    check.layer.borderWidth = 1
+    check.frame = compact ? disc.frame : CGRect(x: disc.frame.maxX - 10, y: top, width: 14, height: 14)
+    check.backgroundColor = compact ? .clear : Self.ink
+    check.layer.borderWidth = compact ? 0 : 1
     check.isHidden = !visited
   }
 
