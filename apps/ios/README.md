@@ -4,11 +4,17 @@ Open `Shelvr.xcodeproj` in Xcode and run the Shelvr scheme on an iOS 18 or newer
 
 ## Development
 
-Copy `.example.env` to `apps/ios/.env.local` and fill in `POSTHOG_PROJECT_TOKEN` with the development PostHog project's token (`prepare-analytics.sh` stops without one), then prepare the development SDK settings from it or the current environment. The scripts write the gitignored `Config/Secrets.xcconfig`.
+Copy the template once:
 
 ```sh
 cd apps/ios
 cp .example.env .env.local
+```
+
+Then fill in `POSTHOG_PROJECT_TOKEN` in `.env.local` with the development PostHog project's token (`prepare-analytics.sh` stops without one) and prepare the development SDK settings from it or the current environment. The scripts write the gitignored `Config/Secrets.xcconfig`.
+
+```sh
+cd apps/ios
 Config/prepare-billing.sh Debug
 Config/prepare-analytics.sh Debug
 swift test --package-path ShelvrKit --skip Live
