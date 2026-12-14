@@ -38,9 +38,6 @@ struct SavedPlacesMap: View {
   @State private var searching = false
   @State private var resultsOpen = true
   @State private var reportedOpen = false
-  @State private var panelExpanded = false
-  @State private var mapHeight: CGFloat = 0
-  @State private var footerHeight: CGFloat = 48
   @State private var starterReel: SampleReel?
   @State private var libraryLinks: [String?]?
   @State private var libraryFailed = false
@@ -73,11 +70,10 @@ struct SavedPlacesMap: View {
       visited: scene.visited, selectedLabelID: selectedLabelID, copy: copy, topControlsHeight: topControlsHeight,
       bottomControlsHeight: focusedSearch ? 0 : bottomControlsHeight + barHeight, locateFrame: searching ? nil : locateFrame,
       onArea: { updateDiscoverArea($0); viewport = $1 },
-      onUserMove: cancelCameraRequests, onPick: selectPlace, onCluster: { pinSheet = .cluster($0) },
+      onUserMove: cancelCameraRequests, onPick: openPlace, onCluster: { pinSheet = .cluster($0) },
       onEmptyTap: { selectedLabelID = nil })
       .background(palette.background)
       .ignoresSafeArea(.container)
-      .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { mapHeight = $0 }
       .sensoryFeedback(.selection, trigger: filters.kinds)
       .overlay(alignment: .top) {
         Group {
@@ -92,15 +88,10 @@ struct SavedPlacesMap: View {
       .overlay(alignment: .bottom) {
         if !focusedSearch {
           mapFooter(scene, selected: selected, complete: complete, discoverIsEmpty: discover.isEmpty, palette: palette)
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
-              footerHeight = height
-              if !panelExpanded { bottomControlsHeight = height }
-            }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { bottomControlsHeight = $0 }
         }
       }
       .onChange(of: viewport?.city(among: personalPlaces), initial: true) { _, city in cityInView = city }
-      .onChange(of: showsPanel(scene, selected: selected)) { _, shown in if !shown { panelExpanded = false } }
-      .onChange(of: panelExpanded) { _, open in if !open { bottomControlsHeight = footerHeight } }
       .onChange(of: location.latestFix?.id) {
         if let fix = location.latestFix { moveCamera(.locate(fix.coordinate)) }
       }
@@ -197,7 +188,6 @@ struct SavedPlacesMap: View {
     guard backend.userID != nil else { return }
     cancelCameraRequests()
     pinSheet = nil
-    panelExpanded = false
     captureOpened(place)
     selectedLabelID = place.id
   }
@@ -212,10 +202,6 @@ struct SavedPlacesMap: View {
 
   private func captureOpened(_ place: MapPlace) {
     Analytics.capture("map_place_opened", ["card": true, "source": place.isSaved ? "own" : "discover"])
-  }
-
-  private func showsPanel(_ scene: MapScene, selected: MapPlace?) -> Bool {
-    !focusedSearch && (!searching || selected != nil) && (selected != nil || !scene.cityPlaces.isEmpty)
   }
 
   private func mapHeader(_ scene: MapScene, personalPlaces: [MapPlace], overviewPlaces: [MapPlace],
@@ -306,16 +292,7 @@ struct SavedPlacesMap: View {
         }
       }
       if !searching { bottomRow(palette) }
-      if showsPanel(scene, selected: selected) {
-        MapPlacesPanel(places: scene.cityPlaces, selected: selected, visited: scene.visited,
-          listHeight: max(160, mapHeight * 0.42), palette: palette, expanded: $panelExpanded, open: openPlace)
-          .transition(.move(edge: .bottom))
-      } else if !searching {
-        MapPlacesPanel(places: [], selected: nil, visited: [], listHeight: 0, palette: palette,
-          expanded: .constant(false), open: { _ in }).hidden()
-      } else {
-        Color.clear.frame(height: 8)
-      }
+      Color.clear.frame(height: 8)
     }
     .buttonStyle(HomeChromePressStyle())
     .animation(.snappy, value: selected?.id)
