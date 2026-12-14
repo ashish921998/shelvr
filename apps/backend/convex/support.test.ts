@@ -24,7 +24,9 @@ const question = { message: "Where do I search?", history: [] };
 describe("Shelvr help", () => {
   it("keeps navigation guidance aligned with the app", () => {
     for (const label of [
-      en["navigation.explore"],
+      en["navigation.library"],
+      en["common.add"],
+      en["plan.goOut"],
       en["search.placeholder"],
       en["addSheet.pasteLink"],
       en["pro.restore"],
@@ -32,7 +34,9 @@ describe("Shelvr help", () => {
     ]) {
       expect(SUPPORT_GUIDE).toContain(label);
     }
-    expect(SUPPORT_GUIDE).not.toContain("Explore and Search");
+    for (const retired of ["Explore", "Calendar"]) {
+      expect(SUPPORT_GUIDE).not.toContain(retired);
+    }
   });
 
   it("answers using only the guide, recent chat and current question", async () => {

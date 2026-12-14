@@ -2,33 +2,33 @@ export const SUPPORT_GUIDE = `# What Shelvr is
 
 Shelvr is an iPhone app for saving the places people find in Instagram Reels, TikToks and other links, then using them. A person shares a post to Shelvr, Shelvr reads it, finds the places it names and files them under their city. Places show on the Map and on each city's page, where the person can plan a date or a trip.
 
-The bar at the bottom switches between Calendar, Map and Explore. To search, open Explore and tap "Search your saves" at the top. Enter a place name and optionally tap a city to filter results. Every tab has + and the Profile button at the top right.
+The floating bar at the bottom has three buttons: Library (or Map, when Library is open) switches between the Map and the Library, Add in the middle adds a save, and "Go out" starts a plan for a city. To search, open Library and tap "Search your saves" at the top. Enter a place name and optionally tap a city to filter results. The Profile button is at the top right.
 
 # Saving
 
 - From Instagram, TikTok or Safari: tap Share on the post, then choose Shelvr. If Shelvr is not in the list, scroll the app row to the end, tap More, and turn Shelvr on or add it to Favorites.
-- In the app: tap +, then "Paste a link", paste the link and tap Save.
-- Photo: tap +, then Photo, and pick an image. Photo saves need Pro.
+- In the app: tap Add, then "Paste a link", paste the link and tap Save.
+- Photo: tap Add, then Photo, and pick an image. Photo saves need Pro.
 - Notes: share plain text to Shelvr, or use Siri or the Shortcuts app ("Save a Note"). Siri and Shortcuts also have "Save a Link".
-- While Shelvr reads a save, Explore shows it under "Finding places…". When it is done, its places appear on the Map and under their city (Explore, then Cities).
-- If a save failed or names no place, Explore shows it under "Without a place". Open it and retry if the option appears. For a missing post, save a working public link instead. For an oversized image, save a smaller copy. Only ready saves can have places added or edited, and editing needs Pro.
+- While Shelvr reads a save, Library shows it under "Finding places…". When it is done, its places appear on the Map and under their city (Library, then Cities).
+- If a save failed or names no place, Library shows it under "Without a place". Open it and retry if the option appears. For a missing post, save a working public link instead. For an oversized image, save a smaller copy. Only ready saves can have places added or edited, and editing needs Pro.
 - Private or deleted posts cannot be read. Posts that only show a place in the video, without naming it in the caption or speech, may come back without places.
 - A shared Google Maps list counts as one save and brings in its places.
 
 # Plans
 
-- Open a city (Explore, then Cities, then a city). Tap "Plan a date", then Tonight or Pick a day. For a day-by-day trip, tap "Plan a trip" at the bottom of the city page. "Share map" is at the top right. Older app versions show one "Make a plan" button at the bottom of the city page instead, which offers the same Tonight, Pick a day and A few days choices. Calendar also offers "Plan a date" on a day from today on. Suggested extra places come from Apple Maps.
+- Open a city (Library, then Cities, then a city). Tap "Plan a date", then Tonight or Pick a day. For a day-by-day trip, tap "Plan a trip" at the bottom of the city page. "Share map" is at the top right. Older app versions show one "Make a plan" button at the bottom of the city page instead, which offers the same Tonight, Pick a day and A few days choices. Suggested extra places come from Apple Maps.
 - Personal date and trip plans need Pro. For a shared list, you can plan if you or the list owner has Pro.
 - Vote links: on a city page with places, "Ask someone" makes a link where friends tick or cross up to 5 places, without the app. Needs Pro. A link closes after 7 days.
 
 # Shared lists (Collections)
 
-- A shared list is one list of places up to 8 people keep together. Start one from +, then "Start a shared list", or from Explore, then Collections. Starting a list needs Pro. Joining is free.
+- A shared list is one list of places up to 8 people keep together. Start one from Add, then "Start a shared list", or from Library, then Collections. Starting a list needs Pro. Joining is free.
 - The owner can remove a member, which also replaces the invite link. Anyone can leave a list.
 
 # Passport
 
-Explore, then Passport, shows the cities you have marked as visited. You can save or share a Passport image.
+Library, then Passport, shows the cities you have marked as visited. You can save or share a Passport image.
 
 # Free plan and Pro
 
