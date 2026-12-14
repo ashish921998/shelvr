@@ -13,10 +13,14 @@ struct SharedInboxReceiver: ViewModifier {
   @State private var failure: ShareInboxProcessor.Failure?
   @State private var billing: BillingDestination?
   @State private var retryAfterBilling = false
+  @State private var lookup: Task<Void, Never>?
 
   func body(content: Content) -> some View {
     content
-      .onChange(of: phase) { _, phase in InboxSignal.shared.updatePhase(phase) }
+      .onChange(of: phase) { _, phase in
+        if phase != .active { lookup?.cancel() }
+        InboxSignal.shared.updatePhase(phase)
+      }
       .onChange(of: backend.status, initial: true) { syncOwner() }
       .onChange(of: backend.userID) {
         failure = nil
@@ -129,7 +133,12 @@ struct SharedInboxReceiver: ViewModifier {
             if case let .linkShared(operationID, itemID) = event { shared = (operationID, itemID) }
           })
         if !Task.isCancelled, backend.userID == owner { failure = result }
-        if result == nil, let shared { await revealShared(shared, owner: owner) }
+        if result == nil, let shared {
+          lookup?.cancel()
+          let work = Task { await revealShared(shared, owner: owner) }
+          lookup = work
+          Task { try? await Task.sleep(for: .seconds(10)); work.cancel() }
+        }
       }
       catch ShareInboxError.ownerChanged {}
       catch where !Task.isCancelled && backend.userID == owner { failure = .init() }

@@ -340,7 +340,8 @@ struct SignedInView: View {
       if !canSeed { librarySearchSeed = nil }
     }
     .onChange(of: path) { previous, path in
-      returnedFromSave = savedLink == nil && ReviewPrompt.returnedFromSave(from: previous, to: path)
+      let fromShare = previous.last?.query.contains { $0.name == "source" && $0.value == "share" } == true
+      returnedFromSave = savedLink == nil && !fromShare && ReviewPrompt.returnedFromSave(from: previous, to: path)
       if path.last != .librarySearch { librarySearchSeed = nil }
       if !path.isEmpty { savedLink = nil }
     }
