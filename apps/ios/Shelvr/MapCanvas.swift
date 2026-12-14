@@ -74,7 +74,7 @@ struct MapCanvas: UIViewControllerRepresentable {
     private var pinDensity = MapPinDensity(mapPointsPerScreenPoint: MKMapRect.world.width / 390)
     private var nameLayout: Task<Void, Never>?
     private let addedViews = NSHashTable<PlaceAnnotationView>.weakObjects()
-    private var pickTransition: Set<String> = []
+    private var pickAnimations: Set<String> = []
     private let nameOverlay = UIView()
     init(_ parent: MapCanvas) { self.parent = parent }
 
@@ -112,9 +112,9 @@ struct MapCanvas: UIViewControllerRepresentable {
       let previousPick = self.parent.selectedLabelID
       let selectionChanged = previousPick != parent.selectedLabelID
       self.parent = parent
-      pickTransition = selectionChanged ? Set([previousPick, parent.selectedLabelID].compactMap { $0 }) : []
-      synchronizePins(on: map)
-      pickTransition = []
+      let repicked = selectionChanged ? Set([previousPick, parent.selectedLabelID].compactMap { $0 }) : []
+      if selectionChanged { pickAnimations = repicked }
+      synchronizePins(on: map, repicked: repicked)
       applyPendingCamera(on: map)
       if selectionChanged { clearNames(); nameLayout?.cancel(); nameLayout = nil }
       scheduleNames(on: map)
@@ -157,7 +157,7 @@ struct MapCanvas: UIViewControllerRepresentable {
       return compactPins && !filters.hasSearch && filters.kinds.isEmpty && filters.went == .all
     }
 
-    private func synchronizePins(on map: MKMapView, rebuild: Bool = false) {
+    private func synchronizePins(on map: MKMapView, rebuild: Bool = false, repicked: Set<String> = []) {
       var places: [MapPlace]
       if usesOverviewDensity {
         places = pinDensity.representatives(from: parent.places) { place in
@@ -173,7 +173,7 @@ struct MapCanvas: UIViewControllerRepresentable {
       for place in places {
         let went = parent.visited.contains(place.id)
         if let current = pins[place.id] {
-          if !rebuild, !pickTransition.contains(place.id), current.place == place && current.visited == went { continue }
+          if !rebuild, !repicked.contains(place.id), current.place == place && current.visited == went { continue }
           map.removeAnnotation(current)
         }
         let pin = Pin(place, visited: went)
@@ -385,7 +385,7 @@ struct MapCanvas: UIViewControllerRepresentable {
         let id = (annotation as? Pin)?.place.id
         let picked = id != nil && id == parent.selectedLabelID
         view.configure(copy: parent.copy, compact: compactPins, picked: picked)
-        let animated = id.map(pickTransition.contains) ?? false
+        let animated = id.map { pickAnimations.remove($0) != nil } ?? false
         if animated { view.setPicked(!picked, animated: false) }
         view.setPicked(picked, animated: animated)
       }
