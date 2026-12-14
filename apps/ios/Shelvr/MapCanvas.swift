@@ -76,6 +76,7 @@ struct MapCanvas: UIViewControllerRepresentable {
     private var nameLayout: Task<Void, Never>?
     private let addedViews = NSHashTable<PlaceAnnotationView>.weakObjects()
     private var pickAnimations: Set<String> = []
+    private var retiring: [String: Pin] = [:]
     private let nameOverlay = UIView()
     init(_ parent: MapCanvas) { self.parent = parent }
 
@@ -170,12 +171,14 @@ struct MapCanvas: UIViewControllerRepresentable {
       let ids = Set(places.map(\.id))
       let removed = pins.keys.filter { !ids.contains($0) }
       map.removeAnnotations(removed.compactMap { pins.removeValue(forKey: $0) })
+      let stale = rebuild ? Array(retiring.keys) : retiring.keys.filter { !ids.contains($0) }
+      map.removeAnnotations(stale.compactMap { retiring.removeValue(forKey: $0) })
       var added: [Pin] = []
       for place in places {
         let went = parent.visited.contains(place.id)
         if let current = pins[place.id] {
           if !rebuild, !repicked.contains(place.id), current.place == place && current.visited == went { continue }
-          map.removeAnnotation(current)
+          if !rebuild, repicked.contains(place.id) { retire(current, on: map) } else { map.removeAnnotation(current) }
         }
         let pin = Pin(place, visited: went)
         pins[place.id] = pin
@@ -183,6 +186,17 @@ struct MapCanvas: UIViewControllerRepresentable {
       }
       pickAnimations.formIntersection(ids)
       map.addAnnotations(added)
+    }
+
+    private func retire(_ pin: Pin, on map: MKMapView) {
+      if let earlier = retiring.updateValue(pin, forKey: pin.place.id) { map.removeAnnotation(earlier) }
+      Task { [weak self, weak map] in
+        try? await Task.sleep(for: .milliseconds(500))
+        guard let self, let map, self.retiring[pin.place.id] === pin else { return }
+        self.retiring[pin.place.id] = nil
+        map.removeAnnotation(pin)
+        self.relayoutNames(on: map)
+      }
     }
 
     private func fit(_ places: [MapPlace], on map: MKMapView, animated: Bool) {
@@ -256,7 +270,9 @@ struct MapCanvas: UIViewControllerRepresentable {
       }
     }
 
-    func mapViewDidChangeVisibleRegion(_ map: MKMapView) {
+    func mapViewDidChangeVisibleRegion(_ map: MKMapView) { relayoutNames(on: map) }
+
+    private func relayoutNames(on map: MKMapView) {
       clearNames()
       nameLayout?.cancel()
       nameLayout = nil
@@ -265,6 +281,14 @@ struct MapCanvas: UIViewControllerRepresentable {
 
     func mapView(_ map: MKMapView, didAdd views: [MKAnnotationView]) {
       for case let view as PlaceAnnotationView in views { addedViews.add(view) }
+      let shown = views.flatMap { view -> [MKAnnotation] in
+        (view.annotation as? MKClusterAnnotation)?.memberAnnotations ?? view.annotation.map { [$0] } ?? []
+      }
+      let replaced = shown.compactMap { annotation -> Pin? in
+        guard let pin = annotation as? Pin, pins[pin.place.id] === pin else { return nil }
+        return retiring.removeValue(forKey: pin.place.id)
+      }
+      map.removeAnnotations(replaced)
       scheduleNames(on: map)
     }
 
