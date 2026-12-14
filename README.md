@@ -192,10 +192,8 @@ Home-cities, onboarding and the paywall use plain locators and make no model
 call from the test. The paywall flow relaunches the app with `-E2EHidePro YES`,
 which makes a development build show its always-Pro dev user as not Pro.
 `save-link` reads a real page and uses one model call to read the result. It
-is not part of `pnpm run check`. The `e2e ios` workflow runs two shards on main
-and on pull requests that touch the app and carry the `run-e2e` label: a
-(home-cities, onboarding) and b (paywall, plan-city-date, save-link-fixture), against a local
-Convex backend and with no real model, as a check that is not required yet.
+is not part of `pnpm run check`, and no CI job runs the suite: the iOS
+simulator job was retired once iOS moved to the Swift app.
 save-link-fixture and plan-city-date save fixture pages that the deterministic
 fake in `apps/backend/convex/model/fakeAi.ts` serves and classifies (with a city
 and places for the Lisbon page), and the fake also answers the plan call;

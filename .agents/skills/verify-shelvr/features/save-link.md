@@ -18,8 +18,8 @@ Home's Without a place row when the page names no place.
 
 ## Driving it with e2e
 
-`tests/save-link-fixture.e2e.ts` runs in the `e2e ios` CI job with no
-model and no network read: it saves a fixture page from
+`tests/save-link-fixture.e2e.ts` runs against a local backend with the
+fake model (`E2E_FAKE_AI=local-v1`), with no real model and no network read: it saves a fixture page from
 `convex/model/fakeAi.ts` and checks the save appears under Without a place.
 Elsewhere it skips.
 

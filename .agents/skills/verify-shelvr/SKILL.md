@@ -103,8 +103,8 @@ nothing is started by hand. Before a run:
   the dev Convex deployment, with `EXPO_PUBLIC_AUTH_ENABLE_ANONYMOUS=true`.
   The dev deployment must set `AUTH_ENABLE_ANONYMOUS=true`.
   `GOOGLE_GENERATIVE_AI_API_KEY` (an AI Studio key, never committed) is needed
-  by `save-link`, which saves a real page. The `e2e ios` CI job runs with no
-  key: its local backend sets `E2E_FAKE_AI=local-v1`, and the fake in
+  by `save-link`, which saves a real page. A run with no
+  key uses a local backend that sets `E2E_FAKE_AI=local-v1`, and the fake in
   `convex/model/fakeAi.ts` serves a fixture page
   (`https://fixtures.e2e.invalid/...`) for `save-link-fixture`, which skips
   itself unless the runner has `E2E_FAKE_AI=local-v1`. The fake refuses every
