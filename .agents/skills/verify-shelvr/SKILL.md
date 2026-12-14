@@ -109,6 +109,20 @@ nothing is started by hand. Before a run:
   (`https://fixtures.e2e.invalid/...`) for `save-link-fixture`, which skips
   itself unless the runner has `E2E_FAKE_AI=local-v1`. The fake refuses every
   deployment but a local one.
+  To run those two by hand, start a throwaway local backend from `apps/backend`.
+  Back up `apps/backend/.env.local` first: step 1 overwrites it.
+  1. `CONVEX_AGENT_MODE=anonymous npx convex dev --once --typecheck disable --codegen disable`
+     creates the deployment and writes its URLs, then stops at the push.
+  2. Set its env with `npx convex env set`: `GOOGLE_GENERATIVE_AI_API_KEY ci-no-model`
+     (that exact placeholder; a real key turns the fake off), `AUTH_ENABLE_ANONYMOUS true`,
+     `E2E_FAKE_AI local-v1`, and the `JWT_PRIVATE_KEY` and `JWKS` that
+     `node generateKeys.mjs` prints.
+  3. Run `DATABASE_UDF_USER_TIMEOUT_SECONDS=10 npx convex dev --typecheck disable --codegen disable`
+     and wait for "Convex functions ready".
+  4. Point the app at it: in `apps/native/.env.local` set `EXPO_PUBLIC_CONVEX_URL` and
+     `EXPO_PUBLIC_CONVEX_SITE_URL` to the URLs in `apps/backend/.env.local`, and
+     `EXPO_PUBLIC_AUTH_ENABLE_ANONYMOUS=true`.
+  5. Run the tests with `E2E_FAKE_AI=local-v1 E2E_FIXTURE_RESET=backend`.
 - **Data.** Every test's `beforeEach` (`startOnSeededHome` in
   `tests/seeded-home.ts`) signs in as the anonymous dev user and taps Settings >
   "Reset flow fixtures": a set of saves that group into cities
