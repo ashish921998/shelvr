@@ -127,6 +127,12 @@ extension MapPlace {
     return category.flatMap { categories[$0] } ?? "📍"
   }
 
+  public static func spot(itemID: String, _ pin: EditablePlace) -> MapPlace? {
+    guard let lat = pin.lat, let lng = pin.lng else { return nil }
+    return MapPlace(source: .saved(itemID: itemID), name: pin.name, lat: lat, lng: lng, appleId: pin.appleId,
+      city: pin.city, category: pin.category, cuisine: nil, kinds: [kind(category: pin.category)])
+  }
+
   public static func kind(category: String?) -> PlaceKind {
     switch category {
     case "Cafe": .coffee

@@ -42,7 +42,7 @@ struct SaveSpotRevealView: View {
             Map {
               ForEach(Array(shown.enumerated()), id: \.offset) { _, pin in
                 if let lat = pin.lat, let lng = pin.lng {
-                  Annotation(pin.name, coordinate: .init(latitude: lat, longitude: lng)) { SpotsMapPin(pin: pin) }
+                  Annotation("", coordinate: .init(latitude: lat, longitude: lng)) { SpotsMapPin(pin: pin) }
                 }
               }
             }.frame(height: 245).listRowInsets(.init())

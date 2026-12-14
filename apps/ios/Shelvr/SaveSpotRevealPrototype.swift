@@ -27,25 +27,56 @@ struct SpotsPlaceIcon: View {
   let pin: EditablePlace
   var side: CGFloat = 44
 
+  @State private var image: UIImage?
+
   var body: some View {
     PlaceArtwork(kind: MapPlace.kind(category: pin.category), icon: MapPlace.icon(name: pin.name, category: pin.category))
+      .overlay { if let image { Image(uiImage: image).resizable().scaledToFill() } }
       .frame(width: side, height: side)
       .clipShape(.rect(cornerRadius: side * 0.3, style: .continuous))
+      .task(id: pin.appleId ?? pin.name) {
+        guard let place = MapPlace.spot(itemID: "prototype", pin) else { return }
+        image = await PlacePhotos.shared.photo(for: .lookAround(place))
+      }
   }
 }
 
 struct SpotsMapPin: View {
   let pin: EditablePlace
-  var size: CGFloat = 34
-  @Environment(\.palette) private var palette
+  var side: CGFloat = 52
+  @State private var image: UIImage?
+  private static let ink = Color(red: 45 / 255, green: 35 / 255, blue: 23 / 255)
+  private static let paper = Color(red: 1, green: 249 / 255, blue: 234 / 255)
 
   var body: some View {
-    Text(MapPlace.icon(name: pin.name, category: pin.category))
-      .font(.system(size: size * 0.5))
-      .frame(width: size, height: size)
-      .background(Color(uiColor: MapPinPalette.color(for: MapPlace.kind(category: pin.category))), in: Circle())
-      .overlay { Circle().strokeBorder(.white, lineWidth: 2.5) }
-      .shadow(color: palette.shadow.opacity(0.3), radius: 4, y: 2)
+    let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+    VStack(spacing: 4) {
+      ZStack(alignment: .bottomLeading) {
+        Group {
+          if let image {
+            Image(uiImage: image).resizable().scaledToFill()
+          } else {
+            Text(MapPlace.icon(name: pin.name, category: pin.category)).font(.system(size: side * 0.45))
+              .frame(maxWidth: .infinity, maxHeight: .infinity).background(Self.paper)
+          }
+        }
+        .frame(width: side, height: side)
+        .clipShape(shape)
+        .overlay { shape.strokeBorder(Self.paper, lineWidth: 2.5) }
+        .shadow(color: Self.ink.opacity(0.18), radius: 3, y: 2)
+        Circle().fill(Color(uiColor: MapPinPalette.color(for: MapPlace.kind(category: pin.category))))
+          .frame(width: 12, height: 12)
+          .overlay { Circle().strokeBorder(Self.paper, lineWidth: 1.5) }
+          .offset(x: -3, y: 1)
+      }
+      Text(pin.name).font(.system(size: 11, weight: .bold)).foregroundStyle(Self.ink)
+        .lineLimit(2).multilineTextAlignment(.center).frame(width: 84)
+        .shadow(color: Self.paper, radius: 1.5)
+    }
+    .task(id: pin.appleId ?? pin.name) {
+      guard let place = MapPlace.spot(itemID: "prototype", pin) else { return }
+      image = await PlacePhotos.shared.photo(for: .lookAround(place))
+    }
   }
 }
 
@@ -95,7 +126,7 @@ struct SpotsMapFirst: View {
       Map {
         ForEach(Array(model.shown.enumerated()), id: \.offset) { _, pin in
           if let lat = pin.lat, let lng = pin.lng {
-            Annotation(pin.name, coordinate: .init(latitude: lat, longitude: lng)) { SpotsMapPin(pin: pin) }
+            Annotation("", coordinate: .init(latitude: lat, longitude: lng)) { SpotsMapPin(pin: pin) }
           }
         }
       }
@@ -208,7 +239,7 @@ struct SpotsOneAtATime: View {
         VStack(alignment: .leading, spacing: 0) {
           if let lat = pin.lat, let lng = pin.lng {
             Map(initialPosition: .region(.init(center: .init(latitude: lat, longitude: lng), latitudinalMeters: 900, longitudinalMeters: 900)), interactionModes: []) {
-              Annotation(pin.name, coordinate: .init(latitude: lat, longitude: lng)) { SpotsMapPin(pin: pin, size: 44) }
+              Annotation("", coordinate: .init(latitude: lat, longitude: lng)) { SpotsMapPin(pin: pin, side: 64) }
             }
             .frame(height: 260).id(index)
           }
