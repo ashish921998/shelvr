@@ -139,15 +139,16 @@ struct SaveSpotRevealView: View {
             Analytics.capture("share_spots_fix_opened", ["pin_count": pinCount, "staged_removals": staged.count])
             Task { await leaveAfterWrite(.fix) }
           } label: {
-            VStack(spacing: ShelvrStyle.Space.related) {
-              Image(systemName: "plus").font(.title3.weight(.semibold))
-                .frame(width: 40, height: 40).background(palette.well, in: Circle())
+            HStack(spacing: ShelvrStyle.Space.related) {
+              Image(systemName: "plus").font(.subheadline.weight(.semibold))
+                .frame(width: 32, height: 32).background(palette.well, in: Circle())
                 .accessibilityHidden(true)
-              Text(copy("spots.addMissing")).font(.subheadline.weight(.semibold)).multilineTextAlignment(.center)
+              Text(copy("spots.addMissing")).font(.subheadline.weight(.semibold))
+                .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: false)
             }
             .foregroundStyle(palette.primaryText)
-            .padding(ShelvrStyle.Space.row)
-            .frame(width: typeSize.isAccessibilitySize ? 220 : 140)
+            .padding(.horizontal, ShelvrStyle.Space.row)
+            .frame(width: typeSize.isAccessibilitySize ? 240 : nil)
             .frame(maxHeight: .infinity)
             .overlay {
               RoundedRectangle(cornerRadius: ShelvrStyle.Radius.card, style: .continuous)
@@ -282,12 +283,15 @@ private struct SpotCard: View {
   @State private var photo: UIImage?
 
   var body: some View {
-    HStack(alignment: .top, spacing: ShelvrStyle.Space.related) {
+    HStack(alignment: wide ? .top : .center, spacing: 0) {
       Button(action: pick) {
-        VStack(alignment: .leading, spacing: ShelvrStyle.Space.related) {
+        let layout = wide
+          ? AnyLayout(VStackLayout(alignment: .leading, spacing: ShelvrStyle.Space.related))
+          : AnyLayout(HStackLayout(spacing: ShelvrStyle.Space.related))
+        layout {
           artwork
           VStack(alignment: .leading, spacing: 2) {
-            Text(pin.name).font(.headline).lineLimit(2).multilineTextAlignment(.leading)
+            Text(pin.name).font(.subheadline.weight(.semibold)).lineLimit(wide ? 3 : 1)
             if let detail { Text(detail).font(.caption).foregroundStyle(palette.muted).lineLimit(1) }
           }
         }
@@ -299,16 +303,17 @@ private struct SpotCard: View {
       Button(action: remove) {
         Image(systemName: "minus").font(.footnote.weight(.bold)).foregroundStyle(palette.muted)
           .frame(width: 28, height: 28).background(palette.well, in: Circle())
-          .frame(width: ShelvrStyle.hitTarget, height: ShelvrStyle.hitTarget, alignment: .topTrailing)
+          .frame(width: ShelvrStyle.hitTarget, height: ShelvrStyle.hitTarget, alignment: .trailing)
           .contentShape(Rectangle())
       }
       .buttonStyle(.plain)
       .accessibilityLabel(copy("spots.removePlace", ["name": pin.name]))
     }
-    .padding([.leading, .vertical], ShelvrStyle.Space.row)
+    .padding(.leading, ShelvrStyle.Space.related)
     .padding(.trailing, ShelvrStyle.Space.tight)
-    .frame(width: wide ? 280 : 180, alignment: .topLeading)
-    .frame(maxHeight: .infinity, alignment: .top)
+    .padding(.vertical, ShelvrStyle.Space.related)
+    .frame(width: wide ? 300 : 240, alignment: .leading)
+    .frame(maxHeight: .infinity)
     .background(palette.surface, in: .rect(cornerRadius: ShelvrStyle.Radius.card, style: .continuous))
     .overlay {
       RoundedRectangle(cornerRadius: ShelvrStyle.Radius.card, style: .continuous)
@@ -326,7 +331,7 @@ private struct SpotCard: View {
         if let photo { Image(uiImage: photo).resizable().scaledToFill() }
         else { Text(place?.emoji ?? "📍").font(.title3) }
       }
-      .frame(width: 40, height: 40)
+      .frame(width: 48, height: 48)
       .clipShape(.rect(cornerRadius: ShelvrStyle.Radius.tile, style: .continuous))
       .accessibilityHidden(true)
   }
