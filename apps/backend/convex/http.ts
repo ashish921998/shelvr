@@ -805,10 +805,13 @@ async function sharedLinkRequest(
   if (!operationId || !/^share:[a-f0-9-]{36}$/i.test(operationId))
     return json({ error: "bad_request" }, 400);
   if (progress) {
-    const result = await ctx.runQuery(internal.appIntents.sharedLinkProgress, {
-      tokenHash,
-      operationId,
-    });
+    const result = await ctx.runMutation(
+      internal.appIntents.sharedLinkProgress,
+      {
+        tokenHash,
+        operationId,
+      },
+    );
     return result ? json(result, 200) : json({ error: "not_found" }, 404);
   }
   const request = parseLinkOrNote(body);

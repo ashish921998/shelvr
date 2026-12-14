@@ -3,8 +3,6 @@ import { v } from "convex/values";
 import {
   action,
   internalMutation,
-  internalQuery,
-  type QueryCtx,
   type MutationCtx,
 } from "./_generated/server";
 import { internal } from "./_generated/api";
@@ -314,7 +312,7 @@ export const captureLinkOrNote = internalMutation({
   },
 });
 
-async function shareCredential(ctx: QueryCtx, tokenHash: string) {
+async function shareCredential(ctx: MutationCtx, tokenHash: string) {
   const row = await ctx.db
     .query("captureTokens")
     .withIndex("by_token_hash", (q) => q.eq("tokenHash", tokenHash))
@@ -368,7 +366,7 @@ export const saveSharedLink = internalMutation({
   },
 });
 
-export const sharedLinkProgress = internalQuery({
+export const sharedLinkProgress = internalMutation({
   args: { tokenHash: v.string(), operationId: v.string() },
   returns: shareProgressValidator,
   handler: async (ctx, { tokenHash, operationId }) => {

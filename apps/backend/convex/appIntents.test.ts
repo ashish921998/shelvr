@@ -755,6 +755,10 @@ describe("share extension credentials", () => {
       const { base, t, userId, sessionId, token } = await shareSetup();
       if (!sessionId) throw new Error("Missing session");
       expect((await post(base, "/share/link", link, token)).status).toBe(200);
+      const progress = { operationId, tokenHash: await sha256Hex(token) };
+      expect(
+        await base.mutation(internal.appIntents.sharedLinkProgress, progress),
+      ).not.toBeNull();
       switch (reason) {
         case "rotate":
           await t.action(api.appIntents.issueShareToken, {});
@@ -774,6 +778,9 @@ describe("share extension credentials", () => {
           await base.run((ctx) => ctx.db.patch(userId, { deleting: true }));
           break;
       }
+      expect(
+        await base.mutation(internal.appIntents.sharedLinkProgress, progress),
+      ).toBeNull();
       expect((await post(base, "/share/link", link, token)).status).toBe(401);
       expect(
         (await post(base, "/share/progress", { operationId }, token)).status,
