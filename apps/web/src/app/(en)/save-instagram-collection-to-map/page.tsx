@@ -49,8 +49,9 @@ export default function SaveInstagramCollectionToMapPage() {
             </h1>
             <p className="mt-5 max-w-[45ch] text-lg leading-relaxed text-pretty text-muted sm:text-xl">
               A saved collection keeps the reels, but not a map of where they
-              are. Share each reel from the collection to Shelvr without leaving
-              Instagram, and its places land on a map of their city.
+              are. Share each reel from the collection to Shelvr, usually
+              without leaving Instagram, and its places land on a map of their
+              city.
             </p>
             <ol className="mt-8 grid list-decimal gap-5 border-t border-line pt-6 pl-5 marker:font-bold">
               {steps.map((step) => (
