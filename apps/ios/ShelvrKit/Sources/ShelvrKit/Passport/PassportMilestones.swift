@@ -1,5 +1,3 @@
-import Foundation
-
 public protocol PassportLocation {
   var city: String? { get }
   var countryCode: String? { get }
@@ -56,14 +54,5 @@ public struct PassportBadge: Identifiable, Equatable, Sendable {
       next = progress
     }
     return states.filter(\.earned) + (next.map { [$0] } ?? [])
-  }
-}
-
-public struct PassportEntitlement: Decodable {
-  public let status: String
-  public let expiresAt: Double?
-
-  public func active(at date: Date) -> Bool {
-    status == "lifetime" || (["trialing", "pro"].contains(status) && (expiresAt ?? 0) > date.timeIntervalSince1970 * 1000)
   }
 }

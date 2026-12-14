@@ -20,6 +20,26 @@ struct ShelvrPrimaryStyle: ButtonStyle {
   }
 }
 
+struct ShelvrHoneyStyle: ButtonStyle {
+  @Environment(\.palette) private var palette
+  @Environment(\.isEnabled) private var enabled
+
+  func makeBody(configuration: Configuration) -> some View {
+    let shape = RoundedRectangle(cornerRadius: ShelvrStyle.Radius.option, style: .continuous)
+    configuration.label
+      .font(.headline.bold())
+      .lineLimit(2)
+      .multilineTextAlignment(.center)
+      .padding(.horizontal, ShelvrStyle.Space.screen)
+      .padding(.vertical, ShelvrStyle.Space.related)
+      .frame(minHeight: ShelvrStyle.compactPrimaryHeight)
+      .foregroundStyle(palette.onHoney)
+      .background(palette.honey, in: shape)
+      .contentShape(shape)
+      .opacity(enabled ? (configuration.isPressed ? 0.78 : 1) : 0.4)
+  }
+}
+
 struct ShelvrChoice: View {
   let title: String
   var detail: String?

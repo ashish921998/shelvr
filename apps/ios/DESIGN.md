@@ -9,6 +9,7 @@ colors:
   action: "#1E1B16"
   on-action: "#FFFFFF"
   honey: "#E6A23C"
+  on-honey: "#1E1B16"
   accent-text: "#935D09"
   border: "#ECE3D1"
   night-paper: "#171512"
@@ -111,7 +112,7 @@ Read the SwiftUI palette through `@Environment(\.palette)`. The [color assets](S
 | Primary text | accent-text        | night-accent-text              | Links, selected outlines and accent copy |
 | Border       | border             | night-border                   | Nonessential separators and edges        |
 
-**The Honey Rule.** Use honey for a highlight with dark ink. Small text on paper uses the darker accent-text role. Never place white body text directly on honey.
+**The Honey Rule.** Use honey for a highlight with dark ink (`palette.onHoney`). Small text on paper uses the darker accent-text role. Never place white body text directly on honey.
 
 **The Day Rule.** Pair `palette.tripDay(day)` with `palette.onTripDay` and an explicit day or stop number. Keep food, coffee, activities and other category colors in [MapPinPalette](Shelvr/MapPinPalette.swift). A green day is a position in the itinerary, independent of the kind of place.
 
@@ -128,7 +129,7 @@ Sizes are defaults. [Typography.swift](Shelvr/Typography.swift) maps custom face
 
 Use [ShelvrStyle](Shelvr/DesignSystem/ShelvrStyle.swift). Use tight spacing within a label pair, related spacing within a control, row spacing between a tile and its text, inset for card content, screen for shared page margins, and focus for onboarding. Keep map controls at least 44 × 44 pt. The 52 pt compact and 56 pt standard primary heights are minimums.
 
-Give places a two-column photo grid at standard sizes. Switch to one column at accessibility sizes. Align dividers with text after a thumbnail. Keep the primary action in a bottom safe-area inset and let the content scroll above it.
+Give places a two-column photo grid at standard sizes. A city page opens on a full-bleed photo with the content sheet rising over it. Switch to one column at accessibility sizes. Align dividers with text after a thumbnail. Keep the primary action in a bottom safe-area inset and let the content scroll above it.
 
 ## Elevation & Depth
 
@@ -145,6 +146,8 @@ Use continuous corners. Tiles have a 14 pt radius, compact choices 16, action ca
 | Job                  | Component                                    | Behavior                                                                                                                                           |
 | -------------------- | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Move forward         | `ShelvrPrimaryStyle`                         | Full-width ink capsule. Pressed feedback, disabled state and a wrapping label. Use `compact: true` on the opener.                                  |
+| Main city action     | `ShelvrHoneyStyle`                           | Honey fill with on-honey ink. Only the one main action on a photo-first page, such as Plan a trip in the city bar.                                 |
+| Mark a category      | `ClayArtwork`                                | Clay icon for a category, shortcut or empty photo. Line SF Symbols stay on commands. Hidden from VoiceOver beside a visible label.                 |
 | Choose an answer     | `ShelvrChoice`                               | Standard for one answer, prominent for the date/trip fork. A check, an outline and the selected VoiceOver trait agree. The caller owns navigation. |
 | Choose a destination | `CityPhotoChoice`                            | Caption at the lower leading corner. The selected photo gains a check and honey rim.                                                               |
 | Open a task          | `HomeActionCard`                             | A symbol, title, explanation and chevron. Use a button and a meaningful accessibility hint.                                                        |

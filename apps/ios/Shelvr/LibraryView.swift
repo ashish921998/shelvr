@@ -118,20 +118,21 @@ struct LibrarySaveRow: View {
   @Environment(\.copy) private var copy
   @Environment(\.palette) private var palette
   var body: some View {
-    HStack(spacing: featured ? 12 : nil) {
+    let side: CGFloat = featured ? 64 : 48
+    HStack(spacing: featured ? ShelvrStyle.Space.row : nil) {
       if let source = save.imageUrl ?? save.heroImageUrl, let url = URL(string: source) {
-        AsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: { Color.secondary.opacity(0.1) }
-          .frame(width: featured ? 56 : 48, height: featured ? 56 : 48)
-          .clipShape(.rect(cornerRadius: 14, style: .continuous))
+        AsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: { palette.frame }
+          .frame(width: side, height: side)
+          .clipShape(.rect(cornerRadius: ShelvrStyle.Radius.tile, style: .continuous))
           .accessibilityHidden(true)
       } else if featured {
-        Image(systemName: "bookmark").font(.title3).foregroundStyle(palette.muted)
-          .frame(width: 56, height: 56).background(palette.background, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-          .accessibilityHidden(true)
+        ClayArtwork(icon: .pin, side: 40)
+          .frame(width: side, height: side)
+          .background(palette.frame, in: RoundedRectangle(cornerRadius: ShelvrStyle.Radius.tile, style: .continuous))
       }
       VStack(alignment: .leading, spacing: featured ? 4 : nil) {
         Text(save.name(copy: copy)).lineLimit(2)
-          .font(featured ? .body.bold() : .body)
+          .font(featured ? .headline : .body)
         if featured, !metaParts.isEmpty {
           MetaLine(parts: metaParts)
         } else {

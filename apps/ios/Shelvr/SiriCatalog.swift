@@ -20,14 +20,6 @@ nonisolated protocol AppIntentEntityRecordConvertible: Sendable {
   }
   private typealias Save = SearchableSave
 
-  private nonisolated struct Plan: Decodable {
-    let status: String
-    let expiresAt: Double?
-    var entitled: Bool {
-      status == "lifetime" || (["pro", "trialing"].contains(status) && (expiresAt ?? 0) > Date().timeIntervalSince1970 * 1000)
-    }
-  }
-
   static func spaces(matching ids: [String]? = nil) async -> [AppIntentEntityRecord] {
     guard let account = SiriCredential.current(), await permits(account),
       let rows: [Folder] = await first("spaces:listSpaces"), await permits(account) else { return [] }
@@ -112,7 +104,7 @@ nonisolated protocol AppIntentEntityRecordConvertible: Sendable {
   }
 
   static func permits(_ account: SiriCredential) async -> Bool {
-    guard let plan: Plan = await first("subscriptions:getEntitlement") else { return false }
+    guard let plan: ServerPlan = await first("subscriptions:getEntitlement") else { return false }
     return !Task.isCancelled && plan.entitled && AppEnvironment.sharedBackend.userID == account.owner && SiriCredential.current()?.token == account.token
   }
 

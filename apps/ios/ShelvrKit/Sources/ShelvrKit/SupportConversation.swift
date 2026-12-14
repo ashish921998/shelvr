@@ -45,6 +45,11 @@ import Observation
     return turn
   }
 
+  public func cancel(_ id: UUID) {
+    guard let last = turns.last, last.id == id, waiting else { return }
+    turns.removeLast()
+  }
+
   public func finish(_ id: UUID, with outcome: Outcome) {
     guard let last = turns.last, last.id == id, waiting else { return }
     turns[turns.count - 1].outcome = outcome

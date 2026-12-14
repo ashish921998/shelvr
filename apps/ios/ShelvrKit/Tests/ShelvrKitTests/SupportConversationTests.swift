@@ -39,6 +39,23 @@ import Testing
   #expect(SupportConversation.contactURL.query == "subject=Shelvr%20Support")
 }
 
+@MainActor @Test func aCancelledTurnFreesSendWithoutRestoringTheQuestion() throws {
+  let chat = SupportConversation()
+  chat.draft = "Answered"
+  let answered = try #require(chat.begin())
+  chat.finish(answered.id, with: .answer("Yes."))
+  chat.draft = "Dropped"
+  let dropped = try #require(chat.begin())
+  chat.cancel(answered.id)
+  #expect(chat.waiting)
+  chat.cancel(dropped.id)
+  #expect(!chat.waiting)
+  #expect(chat.turns.map(\.question) == ["Answered"])
+  #expect(chat.draft.isEmpty)
+  chat.finish(dropped.id, with: .answer("Late"))
+  #expect(chat.turns.map(\.outcome) == [.answer("Yes.")])
+}
+
 @MainActor @Test func supportChecksLengthInUTF16() {
   let chat = SupportConversation()
   chat.draft = "  "

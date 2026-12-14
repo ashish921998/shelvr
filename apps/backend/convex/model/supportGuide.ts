@@ -17,7 +17,7 @@ The bar at the bottom switches between Calendar, Map and Explore. To search, ope
 
 # Plans
 
-- Open a city (Explore, then Cities, then a city). Tap "Make a plan", then Tonight, Pick a day, or A few days for a day-by-day trip. Calendar also offers "Plan a date" on a day from today on. Suggested extra places come from Apple Maps.
+- Open a city (Explore, then Cities, then a city). Tap "Plan a date", then Tonight or Pick a day. For a day-by-day trip, tap "Plan a trip" at the bottom of the city page. "Share map" is at the top right. Older app versions show one "Make a plan" button at the bottom of the city page instead, which offers the same Tonight, Pick a day and A few days choices. Calendar also offers "Plan a date" on a day from today on. Suggested extra places come from Apple Maps.
 - Personal date and trip plans need Pro. For a shared list, you can plan if you or the list owner has Pro.
 - Vote links: on a city page with places, "Ask someone" makes a link where friends tick or cross up to 5 places, without the app. Needs Pro. A link closes after 7 days.
 
@@ -48,7 +48,7 @@ Explore, then Passport, shows the cities you have marked as visited. You can sav
 
 # Notifications and permissions
 
-- Reminders about saved places and trips are optional. Turn them on or off in iPhone Settings, then Shelvr, then Notifications.
+- Reminders about saved places and trips are optional. Turn them on or off in Profile, then Settings, then Save reminder notifications. If iPhone blocks Shelvr's notifications, also allow them in iPhone Settings, then Shelvr, then Notifications.
 - Location is used only when you tap "Show my location" on the Map.
 
 # Privacy
