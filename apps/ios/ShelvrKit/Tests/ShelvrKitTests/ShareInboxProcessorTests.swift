@@ -175,7 +175,8 @@ private final class RecordingPhotoMutations: PhotoMutationClient {
     saver.refuseLink = false
     events = []
     #expect(try await processor.drain(owner: "first", analyticsSessionID: "fixture", observe: { events.append($0) }) == nil)
-    #expect(events == [.started(attempt), .saved(count: 1)])
+    #expect(events == [.started(attempt), .linkShared(operationID: link.operationID, itemID: link.operationID),
+      .saved(count: 1)])
     #expect(saver.sentLinks == [link.value])
     #expect(saver.linkSessions == ["fixture"])
     #expect(try inbox.batches().isEmpty)
@@ -304,6 +305,20 @@ private func queuePhoto(in inbox: ShareInbox) throws {
   }
 }
 
+@MainActor @Test func onlyLinkSharesReportTheirSave() async throws {
+  try await withShareInbox { inbox in
+    try inbox.activate("first")
+    let stage = try inbox.stage(owner: "first")
+    let link = InboxPayload(kind: .link, value: "https://example.com/a")
+    try inbox.publish([link, InboxPayload(kind: .note, value: "note")], in: stage)
+    var shared: [ShareInboxProcessor.Event] = []
+    _ = try await ShareInboxProcessor(inbox: inbox, saver: RecordingShareSaver()).drain(owner: "first", observe: {
+      if case .linkShared = $0 { shared.append($0) }
+    })
+    #expect(shared == [.linkShared(operationID: link.operationID, itemID: link.operationID)])
+  }
+}
+
 @MainActor @Test func confirmedShareReportsOnceWithoutResubmission() async throws {
   try await withShareInbox { inbox in
     let stage = try inbox.stage(owner: "first")
@@ -317,7 +332,8 @@ private func queuePhoto(in inbox: ShareInbox) throws {
       _ = try await processor.drain(owner: "first", observe: { events.append($0) })
     }
     #expect(saver.sentLinks.isEmpty)
-    #expect(events.count == 2)
+    #expect(events.count == 3)
+    #expect(events.contains(.linkShared(operationID: link.operationID, itemID: nil)))
     guard case .started(let attempt) = events.first else { Issue.record("Missing attempt"); return }
     #expect(attempt.operationID == link.operationID)
     #expect(events.last == .saved(count: 1))
@@ -359,7 +375,8 @@ private func queuePhoto(in inbox: ShareInbox) throws {
     let result = try await ShareInboxProcessor(inbox: inbox, saver: saver)
       .drain(owner: "first", observe: { events.append($0) })
     #expect(result == nil)
-    #expect(events.count == 2)
+    #expect(events.count == 3)
+    #expect(events.contains(.linkShared(operationID: link.operationID, itemID: nil)))
     #expect(events.last == .saved(count: 1))
     #expect(try inbox.batches().isEmpty)
   }

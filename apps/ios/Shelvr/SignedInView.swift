@@ -244,6 +244,7 @@ struct SignedInView: View {
             path.append(edit)
           } skip: { reason in
             guard path.last == link else { return }
+            if link.query.contains(where: { $0.name == "source" && $0.value == "share" }) { path = []; return }
             switch reason {
             case "timeout", "read_failed": path = []; savedLink = .item(link.path[1])
             case "missing": path = []
@@ -339,7 +340,8 @@ struct SignedInView: View {
       if !canSeed { librarySearchSeed = nil }
     }
     .onChange(of: path) { previous, path in
-      returnedFromSave = savedLink == nil && ReviewPrompt.returnedFromSave(from: previous, to: path)
+      let fromShare = previous.last?.query.contains { $0.name == "source" && $0.value == "share" } == true
+      returnedFromSave = savedLink == nil && !fromShare && ReviewPrompt.returnedFromSave(from: previous, to: path)
       if path.last != .librarySearch { librarySearchSeed = nil }
       if !path.isEmpty { savedLink = nil }
     }
