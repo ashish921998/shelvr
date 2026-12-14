@@ -285,9 +285,8 @@ client never reaches anyone ahead of the functions it calls.
 `build` runs an Android `eas build` for the chosen profile (`--auto-submit`
 needs the `EAS_GOOGLE_SERVICE_ACCOUNT_KEY` repo secret, which holds the base64
 of the Play API JSON key), mode `ota` publishes an Android EAS Update to the
-`production` channel. The Expo app no longer ships on iOS: iOS is moving to the
-SwiftUI app in `apps/ios`, and Expo iOS installs keep the last bundle they
-received until that app replaces them.
+`production` channel. The Expo app no longer ships on iOS: iOS ships as the
+SwiftUI app in `apps/ios`.
 Both manual workflows require successful push CI for the selected `main`
 commit. Release deploys that commit's Convex backend before building or
 publishing, and shares Deploy's concurrency group to prevent interleaving.
