@@ -110,19 +110,27 @@ nothing is started by hand. Before a run:
   itself unless the runner has `E2E_FAKE_AI=local-v1`. The fake refuses every
   deployment but a local one.
   To run those two by hand, start a throwaway local backend from `apps/backend`.
-  Back up `apps/backend/.env.local` first: step 1 overwrites it.
-  1. `CONVEX_AGENT_MODE=anonymous npx convex dev --once --typecheck disable --codegen disable`
-     creates the deployment and writes its URLs, then stops at the push.
-  2. Set its env with `npx convex env set`: `GOOGLE_GENERATIVE_AI_API_KEY ci-no-model`
+  Its setup writes deployment env vars, so make sure they land on the local
+  backend and never on the shared dev deployment:
+  1. Move `apps/backend/.env.local` and `apps/native/.env.local` aside (for
+     example to `.env.local.bak`), and `unset CONVEX_DEPLOYMENT CONVEX_DEPLOY_KEY`
+     in the shell. The CLI reads a configured deployment before anything else.
+  2. `CONVEX_AGENT_MODE=anonymous npx convex dev --once --typecheck disable --codegen disable`
+     creates the local deployment and writes a new `apps/backend/.env.local`,
+     then stops at the push.
+  3. Check that new file: its `CONVEX_URL` must be `http://127.0.0.1:...`. If
+     it is anything else, stop and restore the backups.
+  4. Set its env with `npx convex env set`: `GOOGLE_GENERATIVE_AI_API_KEY ci-no-model`
      (that exact placeholder; a real key turns the fake off), `AUTH_ENABLE_ANONYMOUS true`,
      `E2E_FAKE_AI local-v1`, and the `JWT_PRIVATE_KEY` and `JWKS` that
      `node generateKeys.mjs` prints.
-  3. Run `DATABASE_UDF_USER_TIMEOUT_SECONDS=10 npx convex dev --typecheck disable --codegen disable`
+  5. Run `DATABASE_UDF_USER_TIMEOUT_SECONDS=10 npx convex dev --typecheck disable --codegen disable`
      and wait for "Convex functions ready".
-  4. Point the app at it: in `apps/native/.env.local` set `EXPO_PUBLIC_CONVEX_URL` and
-     `EXPO_PUBLIC_CONVEX_SITE_URL` to the URLs in `apps/backend/.env.local`, and
+  6. Write a new `apps/native/.env.local` with `EXPO_PUBLIC_CONVEX_URL` and
+     `EXPO_PUBLIC_CONVEX_SITE_URL` from `apps/backend/.env.local`, and
      `EXPO_PUBLIC_AUTH_ENABLE_ANONYMOUS=true`.
-  5. Run the tests with `E2E_FAKE_AI=local-v1 E2E_FIXTURE_RESET=backend`.
+  7. Run the tests with `E2E_FAKE_AI=local-v1 E2E_FIXTURE_RESET=backend`.
+  8. Stop the backend and move both backed-up `.env.local` files back.
 - **Data.** Every test's `beforeEach` (`startOnSeededHome` in
   `tests/seeded-home.ts`) signs in as the anonymous dev user and taps Settings >
   "Reset flow fixtures": a set of saves that group into cities
@@ -130,7 +138,8 @@ nothing is started by hand. Before a run:
   dev user's data, so never point it at an account you care about. A run against a local fake-model backend
   sets `E2E_FIXTURE_RESET=backend`, which resets through
   `npx convex run devFixtures:resetAnonymousUsersForE2e` instead; that mutation
-  refuses any backend but the local fake-model one, so leave it unset locally.
+  refuses any backend but the local fake-model one, so leave it unset
+  against the dev deployment.
   `tests/onboarding.e2e.ts` does not start on the seeded Home: it launches
   with `-E2EFreshInstall YES` and starts from "Get started".
 
