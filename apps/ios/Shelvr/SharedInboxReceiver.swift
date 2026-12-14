@@ -6,6 +6,7 @@ import UIKit
 import UniformTypeIdentifiers
 
 struct SharedInboxReceiver: ViewModifier {
+  let reveal: (AppLink) -> Void
   @Environment(Backend.self) private var backend
   @Environment(\.scenePhase) private var phase
   @Environment(\.copy) private var copy
@@ -89,6 +90,27 @@ struct SharedInboxReceiver: ViewModifier {
     case .saved(let count):
       Analytics.capture("shared_content_saved", ["item_count": count])
       if let resumed = PaywallFunnel.shared.resume("share") { Analytics.capture("paywall_blocked_action_resumed", resumed) }
+    case .linkShared: break
+    }
+  }
+
+  private func revealShared(_ shared: (operationID: String, itemID: String?), owner: String) async {
+    do { try await openReveal(shared, owner: owner) }
+    catch { if !Task.isCancelled { Analytics.failure("share_reveal_lookup_failed") } }
+  }
+
+  private func openReveal(_ shared: (operationID: String, itemID: String?), owner: String) async throws {
+    var id = shared.itemID
+    if id == nil {
+      for try await found in backend.query("items:itemForOperation", with: ["operationId": shared.operationID],
+        as: String?.self) { id = found; break }
+    }
+    guard let id else { return }
+    for try await save in backend.librarySave(id: id) {
+      guard !Task.isCancelled, backend.userID == owner, SaveSpotReveal.worthOpening(save),
+        let link = AppLink("/spots/\(id)?source=share") else { return }
+      reveal(link)
+      return
     }
   }
 
@@ -100,9 +122,14 @@ struct SharedInboxReceiver: ViewModifier {
       guard backend.status != .signedOut else { try? processor.updateOwner(); continue }
       guard currentPhase == .active, failure == nil, billing == nil, let owner = backend.userID else { continue }
       do {
+        var shared: (operationID: String, itemID: String?)?
         let result = try await processor.drain(owner: owner, analyticsSessionID: Analytics.sessionID,
-          deliverSiri: SiriInboxDelivery(backend: backend).send, observe: capture)
+          deliverSiri: SiriInboxDelivery(backend: backend).send, observe: { event in
+            capture(event)
+            if case let .linkShared(operationID, itemID) = event { shared = (operationID, itemID) }
+          })
         if !Task.isCancelled, backend.userID == owner { failure = result }
+        if result == nil, let shared { await revealShared(shared, owner: owner) }
       }
       catch ShareInboxError.ownerChanged {}
       catch where !Task.isCancelled && backend.userID == owner { failure = .init() }

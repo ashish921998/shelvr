@@ -244,6 +244,7 @@ struct SignedInView: View {
             path.append(edit)
           } skip: { reason in
             guard path.last == link else { return }
+            if link.query.contains(where: { $0.name == "source" && $0.value == "share" }) { path = []; return }
             switch reason {
             case "timeout", "read_failed": path = []; savedLink = .item(link.path[1])
             case "missing": path = []

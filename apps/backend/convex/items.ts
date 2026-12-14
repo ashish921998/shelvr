@@ -930,6 +930,22 @@ export const shareProgress = authedQuery({
   handler: (ctx, { id }) => readShareProgress(ctx, ctx.userId, id),
 });
 
+export const itemForOperation = authedQuery({
+  args: { operationId: v.string() },
+  returns: v.union(v.id("items"), v.null()),
+  handler: async (ctx, { operationId }) => {
+    const op = await ctx.db
+      .query("itemOperations")
+      .withIndex("by_user_operation", (q) =>
+        q.eq("userId", ctx.userId).eq("operationId", operationId),
+      )
+      .unique();
+    if (op?.kind !== "link" || !op.itemId) return null;
+    const item = await ctx.db.get(op.itemId);
+    return item?.userId === ctx.userId ? item._id : null;
+  },
+});
+
 export const getItem = authedQuery({
   args: { id: v.id("items") },
   returns: v.union(enrichedItemWithSpacesValidator, v.null()),

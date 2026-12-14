@@ -21,6 +21,13 @@ public enum SaveSpotReveal: Equatable, Sendable {
     return (save.cities ?? []).isEmpty || readyFor >= 10 ? .map : .finding
   }
 
+  public static func worthOpening(_ save: LibrarySave?) -> Bool {
+    guard let save, save.status != "failed", save.status != "unavailable" else { return false }
+    guard save.status == "ready" else { return true }
+    if case .spots = result(save: save, loaded: true, waited: 0, readyFor: .infinity) { return true }
+    return false
+  }
+
   public static func skipReason(save: LibrarySave?, loaded: Bool, waited: TimeInterval) -> String {
     guard let save else { return loaded ? "missing" : "timeout" }
     if save.status == "failed" || save.status == "unavailable" { return "failed" }
