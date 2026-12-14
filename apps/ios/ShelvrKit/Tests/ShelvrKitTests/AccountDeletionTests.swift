@@ -52,6 +52,7 @@ struct AccountDeletionTests {
       defaults.set(Data([2]), forKey: OnboardingHandoff.key(account))
       defaults.set(true, forKey: "swift.onboarded." + account)
     }
+    defaults.set("deleted=4", forKey: PassportBadgeRows.key)
     let vault = MemoryVault(tokens("deleted"))
     let session = AuthSession(transport: FakeTransport([]), vault: vault)
     await session.restore()
@@ -74,10 +75,20 @@ struct AccountDeletionTests {
     #expect(defaults.data(forKey: WelcomeHandoff.progressKey("deleted")) == nil)
     #expect(defaults.data(forKey: OnboardingHandoff.key("deleted")) == nil)
     #expect(!defaults.bool(forKey: "swift.onboarded.deleted"))
+    #expect(defaults.string(forKey: PassportBadgeRows.key) == nil)
     #expect(FirstPlan.kept(for: "other", defaults: defaults) == plan)
     #expect(defaults.string(forKey: StarterCity.key("other")) == "miami")
     #expect(defaults.data(forKey: WelcomeHandoff.progressKey("other")) == Data([1]))
     #expect(defaults.data(forKey: OnboardingHandoff.key("other")) == Data([2]))
     #expect(defaults.bool(forKey: "swift.onboarded.other"))
+  }
+
+  @Test func deletionKeepsAnotherAccountsBadgeRows() async throws {
+    let suite = UUID().uuidString
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    defaults.set("other=4", forKey: PassportBadgeRows.key)
+    try await AccountDeletion().perform(account: "deleted", defaults: defaults) {} afterAcceptance: {}
+    #expect(defaults.string(forKey: PassportBadgeRows.key) == "other=4")
   }
 }

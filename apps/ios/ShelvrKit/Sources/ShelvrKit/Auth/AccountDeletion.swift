@@ -19,6 +19,9 @@ final class AccountDeletion {
         OnboardingHandoff.key(account), "swift.onboarded." + account] {
         defaults.removeObject(forKey: key)
       }
+      if defaults.string(forKey: PassportBadgeRows.key)?.hasPrefix(account + "=") == true {
+        defaults.removeObject(forKey: PassportBadgeRows.key)
+      }
     }
     pending = operation
     defer { pending = nil }
