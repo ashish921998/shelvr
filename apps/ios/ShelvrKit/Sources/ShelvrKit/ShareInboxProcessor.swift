@@ -96,6 +96,7 @@ public struct ShareInboxProcessor {
         if !delivery.siri { saved += 1 }
       } catch {
         try checkpoint()
+        if delivery.confirmed { saved += 1; return }
         observe(.failed(attempt, SaveFailure(error)))
         failed = true
         throw error
@@ -117,6 +118,7 @@ public struct ShareInboxProcessor {
 
   private func send(_ delivery: PendingShare.Delivery, owner: String, source: SaveSource, analyticsSessionID: String?,
     deliverSiri: SiriDelivery?, checkpoint: () throws -> Void) async throws {
+    if delivery.confirmed { return }
     if delivery.siri, let deliverSiri {
       try await deliverSiri(delivery, owner, checkpoint)
       return

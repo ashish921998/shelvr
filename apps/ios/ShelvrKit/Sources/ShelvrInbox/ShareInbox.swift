@@ -103,6 +103,11 @@ public struct PendingShare: Sendable {
     public let siri: Bool
     public let spaceID, context: String?
     public let sticker: Bool
+    fileprivate let receipt: URL?
+    public var confirmed: Bool {
+      guard let receipt else { return false }
+      return FileManager.default.fileExists(atPath: receipt.path)
+    }
   }
 
   public let delivery: Result<Delivery, any Error>
@@ -127,7 +132,8 @@ public struct PendingShare: Sendable {
         content = .image(manifest.deletingLastPathComponent().appending(path: payload.value))
       }
       return Delivery(content: content, operationID: payload.operationID, siri: payload.siri == true,
-        spaceID: payload.spaceID, context: payload.context, sticker: payload.sticker == true)
+        spaceID: payload.spaceID, context: payload.context, sticker: payload.sticker == true,
+        receipt: payload.kind == .link ? manifest.appendingPathExtension("confirmed") : nil)
     }
   }
 
@@ -278,6 +284,20 @@ public struct ShareInbox: Sendable {
     }
     CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),
       CFNotificationName(Self.notification as CFString), nil, nil, true)
+  }
+
+  public func acknowledgeLink(_ link: InboxPayload, stagedAt stage: URL, owner: String) throws {
+    let batch = stage.deletingPathExtension().appendingPathExtension("ready")
+    try withLock {
+      guard batch.deletingLastPathComponent().standardizedFileURL.path == directory.standardizedFileURL.path,
+        link.kind == .link else { throw ShareInboxError.nothingToSave }
+      try checkOwner(owner, of: batch)
+      let files = try manifests(in: batch)
+      guard files.count == 1, let file = files.first,
+        case let .success(delivery) = PendingShare(manifest: file, inbox: self, owner: owner).delivery,
+        let receipt = delivery.receipt, delivery.operationID == link.operationID else { throw ShareInboxError.nothingToSave }
+      try Data().write(to: receipt, options: .atomic)
+    }
   }
 
   public func queuedSiriDelivery(operationID: String, owner: String) -> PendingShare.Delivery? {

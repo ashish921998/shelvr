@@ -5,6 +5,7 @@ import {
   userRemovals,
   type Removal,
 } from "./model/placeRemovals";
+import { getAuthSessionId } from "@convex-dev/auth/server";
 import { ConvexError, v, type Infer } from "convex/values";
 import {
   paginationOptsValidator,
@@ -838,6 +839,97 @@ export const listLocatedItems = authedQuery({
   },
 });
 
+async function linkOperation(ctx: QueryCtx, item: Doc<"items">) {
+  const op = await ctx.db
+    .query("itemOperations")
+    .withIndex("by_item", (q) => q.eq("itemId", item._id))
+    .first();
+  return op?.kind === "link" && op.userId === item.userId ? op : null;
+}
+
+async function clearSharePreview(ctx: MutationCtx, item: Doc<"items">) {
+  if (item.type !== "link") return;
+  const op = await linkOperation(ctx, item);
+  if (op?.sharePreview) await ctx.db.patch(op._id, { sharePreview: undefined });
+}
+
+export const previewSharePlaces = internalMutation({
+  args: {
+    itemId: v.id("items"),
+    runId: v.string(),
+    names: v.array(v.string()),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const item = await ctx.db.get(args.itemId);
+    if (
+      !item ||
+      item.status !== "processing" ||
+      !ownsRun(item, args.runId) ||
+      !(await aiAllowed(ctx, item.userId))
+    )
+      return null;
+    const op = await linkOperation(ctx, item);
+    const names = normalizePlaces(args.names).slice(0, 3);
+    if (
+      op &&
+      names.length &&
+      (op.sharePreview?.runId !== args.runId ||
+        names.length > op.sharePreview.names.length)
+    ) {
+      await ctx.db.patch(op._id, {
+        sharePreview: { runId: args.runId, names },
+      });
+    }
+    return null;
+  },
+});
+
+export const shareProgressValidator = v.union(
+  v.null(),
+  v.object({
+    status: itemStatusValidator,
+    previewNames: v.optional(v.array(v.string())),
+    places: v.optional(v.array(v.string())),
+    cities: v.optional(v.array(v.string())),
+    placePins: v.optional(placePinsValidator),
+  }),
+);
+
+export async function readShareProgress(
+  ctx: QueryCtx,
+  userId: Id<"users">,
+  id: Id<"items">,
+) {
+  const item = await ctx.db.get(id);
+  if (!item || item.userId !== userId || item.type !== "link") return null;
+  const { status } = item;
+  if (status === "processing") {
+    const preview = (await linkOperation(ctx, item))?.sharePreview;
+    if (
+      preview &&
+      preview.runId === item.processingRunId &&
+      (await aiAllowed(ctx, userId))
+    ) {
+      const visible = await visibleSave(ctx, {
+        ...item,
+        places: preview.names,
+      });
+      return { status, previewNames: visible.places };
+    }
+    return { status };
+  }
+  if (status !== "ready") return { status };
+  const { places, cities, placePins } = await visibleSave(ctx, item);
+  return { status, places, cities, placePins };
+}
+
+export const shareProgress = authedQuery({
+  args: { id: v.id("items") },
+  returns: shareProgressValidator,
+  handler: (ctx, { id }) => readShareProgress(ctx, ctx.userId, id),
+});
+
 export const getItem = authedQuery({
   args: { id: v.id("items") },
   returns: v.union(enrichedItemWithSpacesValidator, v.null()),
@@ -1620,6 +1712,7 @@ export async function createItemWithOperation(
   payload: { url: string } | { note: string },
   options: {
     operationId?: string;
+    shareCredential?: Id<"captureTokens">;
     spaceId?: Id<"spaces">;
     analyticsSessionId?: string;
     saveSource?: SaveSource;
@@ -1652,12 +1745,14 @@ export async function createItemWithOperation(
         kind,
         status: "complete",
         itemId,
+        shareCredential: options.shareCredential,
         updatedAt: now,
       });
     } else {
       await ctx.db.patch(op._id, {
         status: "complete",
         itemId,
+        shareCredential: options.shareCredential,
         updatedAt: now,
       });
     }
@@ -1726,6 +1821,11 @@ async function createLinkOrNote(
     itemId,
     runId: run.processingRunId,
     captureContext: options.captureContext,
+    ...(kind === "link" &&
+    options.saveSource === "share_extension" &&
+    options.operationId
+      ? { previewShare: true }
+      : {}),
   });
   await scheduleSaveTelemetry(ctx, itemId, {
     sessionId: options.analyticsSessionId,
@@ -1825,6 +1925,29 @@ async function scheduleProcessedTelemetry(
   });
 }
 
+export function isShareTarget(url: string) {
+  const { hostname } = new URL(url);
+  return ["instagram.com", "tiktok.com"].some(
+    (host) => hostname === host || hostname.endsWith("." + host),
+  );
+}
+
+async function sessionShareCredential(
+  ctx: QueryCtx,
+  userId: Id<"users">,
+  url: string,
+) {
+  if (!isShareTarget(url)) return undefined;
+  const sessionId = await getAuthSessionId(ctx);
+  if (!sessionId) return undefined;
+  const tokens = await ctx.db
+    .query("captureTokens")
+    .withIndex("by_user", (q) => q.eq("userId", userId))
+    .order("desc")
+    .take(50);
+  return tokens.find((token) => token.shareSessionId === sessionId)?._id;
+}
+
 export const createLinkItem = authedMutation({
   args: {
     url: v.string(),
@@ -1837,6 +1960,12 @@ export const createLinkItem = authedMutation({
   handler: async (ctx, args) => {
     const { userId } = ctx;
     const url = normalizeExternalUrl(args.url);
+    const shareCredential =
+      args.saveSource === "share_extension" &&
+      args.operationId?.startsWith("share:") &&
+      !args.spaceId
+        ? await sessionShareCredential(ctx, userId, url)
+        : undefined;
     return await createItemWithOperation(
       ctx,
       userId,
@@ -1844,6 +1973,7 @@ export const createLinkItem = authedMutation({
       { url },
       {
         operationId: args.operationId,
+        shareCredential,
         spaceId: args.spaceId,
         analyticsSessionId: args.analyticsSessionId,
         saveSource: args.saveSource,
@@ -2443,6 +2573,7 @@ export const finalizeItem = internalMutation({
     if (!ownsRun(item, args.runId)) {
       return "stale_run";
     }
+    await clearSharePreview(ctx, item);
     const patch = completionPatch(item, args, allowed);
     await ctx.db.patch(args.itemId, patch);
     await syncSavePlace(ctx, args.itemId);
@@ -2701,6 +2832,7 @@ async function writeFailure(
   patch: ItemPatch,
   reason: Infer<typeof failureReasonValidator>,
 ): Promise<void> {
+  await clearSharePreview(ctx, item);
   await ctx.db.patch(item._id, patch);
   await syncSavePlaceOf(ctx, { ...item, ...patch });
   await settleFreeSave(ctx, item._id);

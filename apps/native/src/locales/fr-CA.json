@@ -1203,6 +1203,12 @@
   "tripPlanner.onTrip": "Dans ce voyage",
   "spots.finding": "Recherche des adresses…",
   "spots.addedTo": "Ajouté à %{city}",
+  "share.moreSpots": {
+    "one": "+%{formattedCount} adresse de plus",
+    "many": "+%{formattedCount} adresses de plus",
+    "other": "+%{formattedCount} adresses de plus"
+  },
+  "share.showLess": "Voir moins",
   "spots.count": {
     "one": "%{formattedCount} adresse de cet enregistrement",
     "many": "%{formattedCount} adresses de cet enregistrement",

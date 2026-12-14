@@ -11,6 +11,12 @@ export const rateLimiter = new RateLimiter(components.rateLimiter, {
   },
   imageBegin: { kind: "token bucket", rate: 120, period: HOUR, capacity: 30 },
   imageUpload: { kind: "token bucket", rate: 120, period: HOUR, capacity: 30 },
+  shareProgress: {
+    kind: "token bucket",
+    rate: 120,
+    period: MINUTE,
+    capacity: 80,
+  },
   captureBody: { kind: "token bucket", rate: 240, period: HOUR, capacity: 60 },
   itemCreate: { kind: "token bucket", rate: 120, period: HOUR, capacity: 30 },
   findLinks: { kind: "token bucket", rate: 60, period: HOUR, capacity: 15 },

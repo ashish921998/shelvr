@@ -1145,6 +1145,10 @@
   "tripPlanner.onTrip": "この旅行に追加済み",
   "spots.finding": "スポットを探しています…",
   "spots.addedTo": "%{city}に追加しました",
+  "share.moreSpots": {
+    "other": "ほか%{formattedCount}件のスポット"
+  },
+  "share.showLess": "閉じる",
   "spots.count": {
     "other": "この保存から%{formattedCount}件のスポット"
   },

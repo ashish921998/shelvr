@@ -13,10 +13,12 @@ import Testing
   var sentNotes: [String] = []
   var noteSources: [SaveSource] = []
   var refuseLink = false
+  var onLink: (() throws -> Void)?
   var onUpload: (() async -> Void)?
 
   func saveLink(_ url: String, operationID: String, source: SaveSource, analyticsSessionID: String?, checkpoint: () throws -> Void) throws -> String {
     try checkpoint()
+    try onLink?()
     if refuseLink { throw ClientError.ConvexError(data: #"{"code":"pro_required"}"#) }
     #expect(source == .shareExtension)
     sentLinks.append(url)
@@ -299,5 +301,66 @@ private func queuePhoto(in inbox: ShareInbox) throws {
     var counts: [Int] = []
     _ = try await processor.drain(owner: "first", observe: { if case .saved(let count) = $0 { counts.append(count) } })
     #expect(counts.sorted() == [1, 2])
+  }
+}
+
+@MainActor @Test func confirmedShareReportsOnceWithoutResubmission() async throws {
+  try await withShareInbox { inbox in
+    let stage = try inbox.stage(owner: "first")
+    let link = InboxPayload(kind: .link, value: "https://example.com/confirmed")
+    try inbox.publish([link], in: stage)
+    try inbox.acknowledgeLink(link, stagedAt: stage, owner: "first")
+    let saver = RecordingShareSaver()
+    let processor = ShareInboxProcessor(inbox: inbox, saver: saver)
+    var events: [ShareInboxProcessor.Event] = []
+    for _ in 0..<2 {
+      _ = try await processor.drain(owner: "first", observe: { events.append($0) })
+    }
+    #expect(saver.sentLinks.isEmpty)
+    #expect(events.count == 2)
+    guard case .started(let attempt) = events.first else { Issue.record("Missing attempt"); return }
+    #expect(attempt.operationID == link.operationID)
+    #expect(events.last == .saved(count: 1))
+    #expect(try inbox.batches().isEmpty)
+  }
+}
+
+@MainActor @Test func confirmationDuringDeliveryKeepsTheDrainRunning() async throws {
+  try await withShareInbox { inbox in
+    var stages: [String: URL] = [:]
+    for _ in 0..<2 {
+      let stage = try inbox.stage(owner: "first")
+      let link = InboxPayload(kind: .link, value: "https://example.com")
+      stages[link.operationID] = stage
+      try inbox.publish([link], in: stage)
+    }
+    let result = try await inbox.drain(owner: "first") { delivery in
+      let pending = stages.removeValue(forKey: delivery.operationID)
+      let stage = try #require(pending)
+      let link = InboxPayload(kind: .link, value: "https://example.com", operationID: delivery.operationID)
+      try inbox.acknowledgeLink(link, stagedAt: stage, owner: "first")
+    }
+    #expect(result == nil)
+    #expect(stages.isEmpty)
+  }
+}
+
+@MainActor @Test func extensionConfirmationWinsOverAnAppTimeout() async throws {
+  try await withShareInbox { inbox in
+    let stage = try inbox.stage(owner: "first")
+    let link = InboxPayload(kind: .link, value: "https://example.com/timeout")
+    try inbox.publish([link], in: stage)
+    let saver = RecordingShareSaver()
+    saver.onLink = {
+      try inbox.acknowledgeLink(link, stagedAt: stage, owner: "first")
+      throw URLError(.timedOut)
+    }
+    var events: [ShareInboxProcessor.Event] = []
+    let result = try await ShareInboxProcessor(inbox: inbox, saver: saver)
+      .drain(owner: "first", observe: { events.append($0) })
+    #expect(result == nil)
+    #expect(events.count == 2)
+    #expect(events.last == .saved(count: 1))
+    #expect(try inbox.batches().isEmpty)
   }
 }

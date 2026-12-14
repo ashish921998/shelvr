@@ -1177,6 +1177,11 @@
     <string name="tripPlanner_onTrip" formatted="false">On this trip</string>
     <string name="spots_finding" formatted="false">Finding the spots…</string>
     <string name="spots_addedTo" formatted="false">Added to %{city}</string>
+    <plurals name="share_moreSpots" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">+%{formattedCount} more spot</item>
+        <item quantity="other">+%{formattedCount} more spots</item>
+    </plurals>
+    <string name="share_showLess" formatted="false">Show less</string>
     <plurals name="spots_count" tools:ignore="ImpliedQuantity,UnusedQuantity">
         <item quantity="one">%{formattedCount} spot from this save</item>
         <item quantity="other">%{formattedCount} spots from this save</item>

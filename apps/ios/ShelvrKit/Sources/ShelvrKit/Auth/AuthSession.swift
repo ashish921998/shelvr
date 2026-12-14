@@ -1,5 +1,6 @@
 import Foundation
 import Synchronization
+import ShelvrInbox
 
 public enum SignInCredential: Sendable, Equatable {
   case apple(identityToken: String, nonce: String, name: String?, authorizationCode: String?)
@@ -218,6 +219,11 @@ actor AuthSession {
   }
 
   private func setTokens(_ fresh: AuthTokens?) {
+    if vault is KeychainTokenVault {
+      let before = tokens.flatMap { JWT.claims(of: $0.token)?.sub }
+      let after = fresh.flatMap { JWT.claims(of: $0.token)?.sub }
+      if after == nil || before != after { ShareAccess.clear() }
+    }
     held = fresh.map { ($0, now()) }
   }
 }

@@ -1,3 +1,4 @@
+import { getAuthSessionId } from "@convex-dev/auth/server";
 import { v } from "convex/values";
 import {
   action,
@@ -18,6 +19,9 @@ import {
   attachImageUploadForUser,
   beginImageImportForUser,
   createItemWithOperation,
+  readShareProgress,
+  isShareTarget,
+  shareProgressValidator,
   finalizeImageImportForUser,
 } from "./items";
 import { rateLimiter } from "./model/rateLimiter";
@@ -54,12 +58,36 @@ export const issueCaptureToken = action({
   },
 });
 
+export const issueShareToken = action({
+  args: {},
+  returns: v.string(),
+  handler: async (ctx) => {
+    const token = newCaptureToken();
+    await ctx.runMutation(internal.appIntents.storeCaptureToken, {
+      tokenHash: await sha256Hex(token),
+      share: true,
+    });
+    return token;
+  },
+});
+
 export const storeCaptureToken = internalMutation({
-  args: { tokenHash: v.string() },
+  args: { tokenHash: v.string(), share: v.optional(v.boolean()) },
   returns: v.null(),
   handler: async (ctx, args) => {
     const userId = await requireUserId(ctx);
+    const shareSessionId = args.share ? await getAuthSessionId(ctx) : undefined;
+    if (args.share) {
+      const session = shareSessionId && (await ctx.db.get(shareSessionId));
+      if (
+        !session ||
+        session.userId !== userId ||
+        session.expirationTime <= Date.now()
+      )
+        throw new Error("Session unavailable");
+    }
     await ctx.db.insert("captureTokens", {
+      shareSessionId: shareSessionId ?? undefined,
       userId,
       tokenHash: args.tokenHash,
       createdAt: Date.now(),
@@ -69,8 +97,16 @@ export const storeCaptureToken = internalMutation({
       .withIndex("by_user", (q) => q.eq("userId", userId))
       .order("desc")
       .take(50);
-    for (const stale of tokens.slice(MAX_CAPTURE_TOKENS_PER_USER)) {
-      await ctx.db.delete(stale._id);
+    const sameScope = tokens.filter(
+      (row) => Boolean(row.shareSessionId) === Boolean(args.share),
+    );
+    for (const [index, row] of sameScope.entries()) {
+      if (
+        index >= MAX_CAPTURE_TOKENS_PER_USER ||
+        (index > 0 && args.share && row.shareSessionId === shareSessionId)
+      ) {
+        await ctx.db.delete(row._id);
+      }
     }
     return null;
   },
@@ -120,7 +156,7 @@ async function claimCaptureToken(
     .query("captureTokens")
     .withIndex("by_token_hash", (q) => q.eq("tokenHash", tokenHash))
     .first();
-  if (token === null) return null;
+  if (token === null || token.shareSessionId !== undefined) return null;
   if ((await liveOwner(ctx, token.userId)) === null) return null;
   const now = Date.now();
   if (
@@ -273,5 +309,81 @@ export const captureLinkOrNote = internalMutation({
             options,
           );
     return { kind: "saved" as const, itemId };
+  },
+});
+
+async function shareCredential(ctx: MutationCtx, tokenHash: string) {
+  const row = await ctx.db
+    .query("captureTokens")
+    .withIndex("by_token_hash", (q) => q.eq("tokenHash", tokenHash))
+    .unique();
+  if (!row?.shareSessionId) return null;
+  const session = await ctx.db.get(row.shareSessionId);
+  if (
+    !session ||
+    session.userId !== row.userId ||
+    session.expirationTime <= Date.now() ||
+    !(await liveOwner(ctx, row.userId))
+  )
+    return null;
+  return row;
+}
+
+export const authorizeShareBody = internalMutation({
+  args: { tokenHash: v.string(), progress: v.boolean() },
+  returns: v.boolean(),
+  handler: async (ctx, { tokenHash, progress }) => {
+    const credential = await shareCredential(ctx, tokenHash);
+    if (!credential) return false;
+    await rateLimiter.limit(ctx, progress ? "shareProgress" : "captureBody", {
+      key: credential.userId,
+      throws: true,
+    });
+    return true;
+  },
+});
+
+export const saveSharedLink = internalMutation({
+  args: { tokenHash: v.string(), operationId: v.string(), url: v.string() },
+  returns: v.boolean(),
+  handler: async (ctx, { tokenHash, operationId, url }) => {
+    const credential = await shareCredential(ctx, tokenHash);
+    if (!credential) return false;
+    const normalized = normalizeExternalUrl(url);
+    if (!isShareTarget(normalized)) return false;
+    await createItemWithOperation(
+      ctx,
+      credential.userId,
+      "link",
+      { url: normalized },
+      {
+        operationId,
+        saveSource: "share_extension",
+        shareCredential: credential._id,
+      },
+    );
+    return true;
+  },
+});
+
+export const sharedLinkProgress = internalMutation({
+  args: { tokenHash: v.string(), operationId: v.string() },
+  returns: shareProgressValidator,
+  handler: async (ctx, { tokenHash, operationId }) => {
+    const credential = await shareCredential(ctx, tokenHash);
+    if (!credential) return null;
+    const operation = await ctx.db
+      .query("itemOperations")
+      .withIndex("by_user_operation", (q) =>
+        q.eq("userId", credential.userId).eq("operationId", operationId),
+      )
+      .unique();
+    if (
+      !operation?.itemId ||
+      operation.shareCredential !== credential._id ||
+      operation.kind !== "link"
+    )
+      return null;
+    return await readShareProgress(ctx, credential.userId, operation.itemId);
   },
 });

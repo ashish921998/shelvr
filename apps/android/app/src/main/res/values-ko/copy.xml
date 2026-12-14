@@ -1148,6 +1148,10 @@
     <string name="tripPlanner_onTrip" formatted="false">이 여행에 있음</string>
     <string name="spots_finding" formatted="false">장소를 찾는 중…</string>
     <string name="spots_addedTo" formatted="false">%{city}에 추가됨</string>
+    <plurals name="share_moreSpots" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">장소 %{formattedCount}곳 더 보기</item>
+    </plurals>
+    <string name="share_showLess" formatted="false">접기</string>
     <plurals name="spots_count" tools:ignore="ImpliedQuantity,UnusedQuantity">
         <item quantity="other">이 저장에서 장소 %{formattedCount}곳</item>
     </plurals>

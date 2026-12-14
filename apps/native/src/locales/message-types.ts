@@ -1088,6 +1088,8 @@ type MessageParams = {
   "tripPlanner.onTrip": undefined;
   "spots.finding": undefined;
   "spots.addedTo": { city: string };
+  "share.moreSpots": { count: number };
+  "share.showLess": undefined;
   "spots.count": { count: number };
   "spots.openCity": { city: string };
   "spots.removePlace": { name: string };

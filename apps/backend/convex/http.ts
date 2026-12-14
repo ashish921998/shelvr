@@ -773,6 +773,73 @@ http.route({
   }),
 });
 
+async function sharedLinkRequest(
+  req: Request,
+  progress: boolean,
+  ctx: ActionCtx,
+): Promise<Response> {
+  const token = bearerToken(req.headers.get("authorization"));
+  if (!token || !/^[a-f0-9]{64}$/.test(token)) return captureUnauthorized();
+  const tokenHash = await sha256Hex(token);
+  let body: unknown;
+  try {
+    if (
+      !(await ctx.runMutation(internal.appIntents.authorizeShareBody, {
+        tokenHash,
+        progress,
+      }))
+    ) {
+      return progress
+        ? json({ error: "not_found" }, 404)
+        : captureUnauthorized();
+    }
+    body = JSON.parse(await readBoundedText(req, 16 * 1024));
+  } catch (error) {
+    if (isRateLimitError(error)) return json({ error: "rate_limited" }, 429);
+    return json(
+      { error: "bad_request" },
+      error instanceof BodyTooLargeError ? 413 : 400,
+    );
+  }
+  const operationId = parseImageBegin(body)?.operationId;
+  if (!operationId || !/^share:[a-f0-9-]{36}$/i.test(operationId))
+    return json({ error: "bad_request" }, 400);
+  if (progress) {
+    const result = await ctx.runMutation(
+      internal.appIntents.sharedLinkProgress,
+      {
+        tokenHash,
+        operationId,
+      },
+    );
+    return result ? json(result, 200) : json({ error: "not_found" }, 404);
+  }
+  const request = parseLinkOrNote(body);
+  if (request?.kind !== "link" || request.spaceId || !isSavableUrl(request.url))
+    return json({ error: "bad_request" }, 400);
+  try {
+    const saved = await ctx.runMutation(internal.appIntents.saveSharedLink, {
+      tokenHash,
+      operationId,
+      url: request.url,
+    });
+    return saved ? json({ saved }, 200) : captureUnauthorized();
+  } catch (error) {
+    return captureFailure("link", error);
+  }
+}
+
+http.route({
+  path: "/share/link",
+  method: "POST",
+  handler: httpAction((ctx, req) => sharedLinkRequest(req, false, ctx)),
+});
+http.route({
+  path: "/share/progress",
+  method: "POST",
+  handler: httpAction((ctx, req) => sharedLinkRequest(req, true, ctx)),
+});
+
 export default http;
 
 http.route({
