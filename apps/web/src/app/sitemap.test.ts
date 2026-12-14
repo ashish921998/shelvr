@@ -12,6 +12,7 @@ describe("sitemap and robots", () => {
     expect(urls).toContain("https://tryshelvr.app/trip-planner");
     expect(urls).toContain("https://tryshelvr.app/save-places-from-reels");
     expect(urls).toContain("https://tryshelvr.app/save-tiktok-places-to-map");
+    expect(urls).toContain("https://tryshelvr.app/import-google-maps-list");
     expect(urls).toContain("https://tryshelvr.app/privacy");
     expect(urls).toContain("https://tryshelvr.app/copyright");
     expect(urls).not.toContain("https://tryshelvr.app/oracle");
