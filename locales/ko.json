@@ -1156,6 +1156,7 @@
   "spots.removePlace": "이 저장에서 %{name} 삭제",
   "spots.noneLeft": "이 저장에 남은 장소가 없어요",
   "spots.fixPlaces": "장소가 틀리거나 빠졌나요?",
+  "spots.addMissing": "빠진 장소가 있나요?",
   "placeCategory.restaurant": "레스토랑",
   "placeCategory.foodMarket": "식료품점",
   "placeCategory.cafe": "카페",

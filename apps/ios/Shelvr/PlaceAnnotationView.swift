@@ -24,7 +24,6 @@ final class PlaceAnnotationView: MKAnnotationView {
   private var compact = false
   private var picked = false
   private var pickAnimator: UIViewPropertyAnimator?
-  private var joinsClusters = false
 
   override init(annotation: (any MKAnnotation)?, reuseIdentifier: String?) {
     super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
@@ -89,9 +88,10 @@ final class PlaceAnnotationView: MKAnnotationView {
 
   required init?(coder: NSCoder) { nil }
 
-  func configure(copy: Copy, compact: Bool) {
+  func configure(copy: Copy, compact: Bool, picked: Bool) {
     self.copy = copy
     self.compact = compact
+    if annotation is MapCanvas.Pin { clusteringIdentifier = picked ? nil : "places" }
     updatePresentation()
   }
 
@@ -123,11 +123,6 @@ final class PlaceAnnotationView: MKAnnotationView {
     }
     zPriority = picked ? .max : .defaultUnselected
     accessibilityTraits = picked ? [.button, .selected] : .button
-    syncClustering()
-  }
-
-  private func syncClustering() {
-    clusteringIdentifier = joinsClusters && !picked ? "places" : nil
   }
 
   private enum Face {
@@ -203,20 +198,23 @@ final class PlaceAnnotationView: MKAnnotationView {
         title: pin.place.name, status: status, color: color(for: kind, saved: pin.place.isSaved))
     case .cluster(let cluster), .stack(let cluster, _):
       let count = cluster.memberAnnotations.count
-      let members = cluster.memberAnnotations.compactMap { ($0 as? MapCanvas.Pin)?.place }
+      let pins = cluster.memberAnnotations.compactMap { $0 as? MapCanvas.Pin }
+      let members = pins.map(\.place)
       let savedCount = members.count { $0.isSaved }
-      let status = savedCount == 0 ? copy("tripPlanner.badgeSuggested") :
+      let visited = !pins.isEmpty && pins.allSatisfy(\.visited)
+      let saves = savedCount == 0 ? copy("tripPlanner.badgeSuggested") :
         copy("share.savedFragment") + ": " + savedCount.formatted()
+      let status = [saves, visited ? copy("passport.wentNoDate") : nil].compactMap { $0 }.joined(separator: ", ")
       if case .stack(_, let front) = face {
         showStack(title: front.place.name, more: copy("cityMap.seeMore", count: count - 1),
-          label: copy("passport.placesCount", count: count), status: status, saved: savedCount > 0)
+          label: copy("passport.placesCount", count: count), status: status, saved: savedCount > 0, visited: visited)
         return
       }
       let colors = members.sorted(by: Self.placeOrder)
         .prefix(2).map { color(for: MapPinPalette.primaryKind(for: $0), saved: $0.isSaved) }
       let front = colors.first ?? Self.discoverRim
       showCluster(label: copy("passport.placesCount", count: count), status: status, saved: savedCount > 0,
-        front: front, rear: colors.last ?? front)
+        visited: visited, front: front, rear: colors.last ?? front)
     }
   }
 
@@ -241,8 +239,6 @@ final class PlaceAnnotationView: MKAnnotationView {
 
   private func showPlace(emoji: String?, saved: Bool, visited: Bool, photoFace: Bool, title: String, status: String, color: UIColor) {
     displayPriority = saved ? .defaultHigh : .defaultLow
-    joinsClusters = true
-    syncClustering()
     collisionMode = .circle
     let accent = saved ? color : color.withAlphaComponent(0.66)
     if compact {
@@ -304,10 +300,8 @@ final class PlaceAnnotationView: MKAnnotationView {
     photo.isHidden = false
   }
 
-  private func showCluster(label: String, status: String, saved: Bool, front: UIColor, rear: UIColor) {
+  private func showCluster(label: String, status: String, saved: Bool, visited: Bool, front: UIColor, rear: UIColor) {
     displayPriority = saved ? .defaultHigh : .defaultLow
-    joinsClusters = false
-    clusteringIdentifier = nil
     collisionMode = .circle
     let frontSize: CGFloat = compact ? (saved ? 18 : 15) : 20
     let rearSize: CGFloat = compact ? (saved ? 15 : 13) : 17
@@ -321,8 +315,16 @@ final class PlaceAnnotationView: MKAnnotationView {
     rearDot.backgroundColor = rear
     rearDot.layer.cornerRadius = rearSize / 2
     rearDot.isHidden = false
+    showGroupCheck(visited, top: disc.frame.minY - 1)
     accessibilityLabel = label
     accessibilityValue = status
+  }
+
+  private func showGroupCheck(_ visited: Bool, top: CGFloat) {
+    check.frame = compact ? disc.frame : CGRect(x: disc.frame.maxX - 10, y: top, width: 14, height: 14)
+    check.backgroundColor = compact ? .clear : Self.ink
+    check.layer.borderWidth = compact ? 0 : 1
+    check.isHidden = !visited
   }
 
   private func scaledFont(_ weight: UIFont.Weight, _ size: CGFloat, maximum: CGFloat) -> UIFont {
@@ -331,10 +333,8 @@ final class PlaceAnnotationView: MKAnnotationView {
       maximumPointSize: maximum, compatibleWith: traitCollection)
   }
 
-  private func showStack(title: String, more: String, label: String, status: String, saved: Bool) {
+  private func showStack(title: String, more: String, label: String, status: String, saved: Bool, visited: Bool) {
     displayPriority = saved ? .defaultHigh : .defaultLow
-    joinsClusters = false
-    clusteringIdentifier = nil
     collisionMode = .circle
     let side: CGFloat = 52
     let width: CGFloat = 92
@@ -359,6 +359,7 @@ final class PlaceAnnotationView: MKAnnotationView {
     nameLabel.frame = CGRect(x: 0, y: side + 8, width: width, height: labelHeight)
     nameLabel.isHidden = false
     centerOffset = CGPoint(x: 0, y: bounds.midY - disc.center.y)
+    showGroupCheck(visited, top: disc.frame.minY - 4)
     accessibilityLabel = [title, label].joined(separator: ", ")
     accessibilityValue = status
   }

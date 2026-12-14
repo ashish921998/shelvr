@@ -31,4 +31,7 @@ private func saves(_ rows: String) throws -> [LibrarySave] {
   #expect(!ReviewPrompt.returnedFromSave(from: [city], to: []))
   #expect(!ReviewPrompt.returnedFromSave(from: [], to: [item]))
   #expect(!ReviewPrompt.returnedFromSave(from: [], to: []))
+  let spots = AppLink("/spots/abc")!
+  #expect(ReviewPrompt.returnedFromSave(from: [spots], to: []))
+  #expect(!ReviewPrompt.returnedFromSave(from: [spots], to: [city]))
 }

@@ -153,7 +153,7 @@ struct TripStopChips: View {
         chip { Label(time, systemImage: "clock").labelStyle(.titleAndIcon) }
       }
       .accessibilityLabel(copy("tripTimeline.lengthLabel", ["name": stop.name, "time": time]))
-      if let category = categoryLabel {
+      if let category = copy.placeCategory(stop.category) {
         chip { Text([stop.mapPlace(in: city).emoji, category].compactMap { $0 }.joined(separator: " ")) }
           .accessibilityLabel(category)
       }
@@ -167,12 +167,5 @@ struct TripStopChips: View {
       .padding(.horizontal, 10).frame(minHeight: 28)
       .background(palette.frame, in: Capsule())
       .overlay { Capsule().strokeBorder(palette.border) }
-  }
-
-  private var categoryLabel: String? {
-    guard let category = stop.category, let first = category.first else { return nil }
-    let key = "placeCategory." + first.lowercased() + category.dropFirst()
-    let label = copy(key)
-    return label == key ? nil : label
   }
 }

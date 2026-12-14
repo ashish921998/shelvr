@@ -1187,6 +1187,7 @@
   "spots.removePlace": "„%{name}“ aus diesem Inhalt entfernen",
   "spots.noneLeft": "Keine Orte mehr in diesem Inhalt",
   "spots.fixPlaces": "Ort falsch oder fehlt einer?",
+  "spots.addMissing": "Fehlt ein Ort?",
   "placeCategory.restaurant": "Restaurant",
   "placeCategory.foodMarket": "Lebensmittelmarkt",
   "placeCategory.cafe": "Café",

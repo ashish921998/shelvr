@@ -1095,6 +1095,7 @@ type MessageParams = {
   "spots.removePlace": { name: string };
   "spots.noneLeft": undefined;
   "spots.fixPlaces": undefined;
+  "spots.addMissing": undefined;
   "placeCategory.restaurant": undefined;
   "placeCategory.foodMarket": undefined;
   "placeCategory.cafe": undefined;
