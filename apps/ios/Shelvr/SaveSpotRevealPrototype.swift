@@ -23,6 +23,69 @@ struct SpotsPrototypeModel {
   let fix: () -> Void
 }
 
+struct SpotsPlaceIcon: View {
+  let pin: EditablePlace
+  var side: CGFloat = 44
+
+  var body: some View {
+    PlaceArtwork(kind: MapPlace.kind(category: pin.category), icon: MapPlace.icon(name: pin.name, category: pin.category))
+      .frame(width: side, height: side)
+      .clipShape(.rect(cornerRadius: side * 0.3, style: .continuous))
+  }
+}
+
+struct SpotsMapPin: View {
+  let pin: EditablePlace
+  var size: CGFloat = 34
+  @Environment(\.palette) private var palette
+
+  var body: some View {
+    Text(MapPlace.icon(name: pin.name, category: pin.category))
+      .font(.system(size: size * 0.5))
+      .frame(width: size, height: size)
+      .background(Color(uiColor: MapPinPalette.color(for: MapPlace.kind(category: pin.category))), in: Circle())
+      .overlay { Circle().strokeBorder(.white, lineWidth: 2.5) }
+      .shadow(color: palette.shadow.opacity(0.3), radius: 4, y: 2)
+  }
+}
+
+struct SpotsRemoveButton: View {
+  let name: String
+  let action: () -> Void
+  @Environment(\.palette) private var palette
+
+  var body: some View {
+    Button(action: action) {
+      Image(systemName: "minus").font(.footnote.weight(.bold)).foregroundStyle(palette.muted)
+        .frame(width: 30, height: 30).background(palette.well, in: Circle())
+        .frame(width: ShelvrStyle.hitTarget, height: ShelvrStyle.hitTarget)
+        .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel("Remove \(name)")
+  }
+}
+
+struct SpotsListRow: View {
+  let pin: EditablePlace
+  let city: String
+  let busy: Bool
+  let remove: () -> Void
+  @Environment(\.palette) private var palette
+
+  var body: some View {
+    HStack(spacing: ShelvrStyle.Space.row) {
+      SpotsPlaceIcon(pin: pin)
+      VStack(alignment: .leading, spacing: 2) {
+        Text(pin.name).font(.headline)
+        Text(pin.category.map { "\($0) · \(pin.city ?? city)" } ?? (pin.city ?? city)).font(.caption).foregroundStyle(palette.muted)
+      }
+      Spacer()
+      SpotsRemoveButton(name: pin.name, action: remove).disabled(busy)
+    }
+  }
+}
+
 struct SpotsMapFirst: View {
   let model: SpotsPrototypeModel
   @Environment(\.palette) private var palette
@@ -31,7 +94,9 @@ struct SpotsMapFirst: View {
     ZStack(alignment: .bottom) {
       Map {
         ForEach(Array(model.shown.enumerated()), id: \.offset) { _, pin in
-          if let lat = pin.lat, let lng = pin.lng { Marker(pin.name, coordinate: .init(latitude: lat, longitude: lng)) }
+          if let lat = pin.lat, let lng = pin.lng {
+            Annotation(pin.name, coordinate: .init(latitude: lat, longitude: lng)) { SpotsMapPin(pin: pin) }
+          }
         }
       }
       .ignoresSafeArea(edges: .top)
@@ -43,10 +108,9 @@ struct SpotsMapFirst: View {
             ForEach(Array(model.shown.enumerated()), id: \.offset) { _, pin in
               VStack(alignment: .leading, spacing: ShelvrStyle.Space.tight) {
                 HStack(alignment: .top) {
-                  PlacePinGlyph(width: 14).foregroundStyle(ShelvrStyle.accent)
+                  SpotsPlaceIcon(pin: pin, side: 36)
                   Spacer()
-                  Button { model.remove(pin) } label: { Image(systemName: "xmark.circle.fill").font(.title3) }
-                    .foregroundStyle(palette.muted).disabled(model.busy)
+                  SpotsRemoveButton(name: pin.name) { model.remove(pin) }.disabled(model.busy).padding(-7)
                 }
                 Text(pin.name).font(.headline).lineLimit(2)
                 Text(pin.city ?? model.city).font(.caption).foregroundStyle(palette.muted)
@@ -91,15 +155,16 @@ struct SpotsChecklist: View {
           let removed = model.isRemoved(pin)
           Button { removed ? model.restore(pin) : model.remove(pin) } label: {
             HStack(spacing: ShelvrStyle.Space.row) {
-              Image(systemName: removed ? "circle" : "checkmark.circle.fill")
-                .font(.title2).foregroundStyle(removed ? palette.muted : ShelvrStyle.accent)
+              SpotsPlaceIcon(pin: pin).saturation(removed ? 0 : 1)
               VStack(alignment: .leading) {
                 Text(pin.name).font(.headline).strikethrough(removed)
                 Text(removed ? "Removed · tap to keep" : (pin.city ?? model.city)).font(.caption).foregroundStyle(palette.muted)
               }
               Spacer()
+              Image(systemName: removed ? "circle" : "checkmark.circle.fill")
+                .font(.title2).foregroundStyle(removed ? palette.muted : ShelvrStyle.accent)
             }
-            .padding(ShelvrStyle.Space.inset)
+            .padding(ShelvrStyle.Space.row)
             .background(palette.surface, in: .rect(cornerRadius: ShelvrStyle.Radius.option, style: .continuous))
             .opacity(removed ? 0.55 : 1)
           }
@@ -143,14 +208,17 @@ struct SpotsOneAtATime: View {
         VStack(alignment: .leading, spacing: 0) {
           if let lat = pin.lat, let lng = pin.lng {
             Map(initialPosition: .region(.init(center: .init(latitude: lat, longitude: lng), latitudinalMeters: 900, longitudinalMeters: 900)), interactionModes: []) {
-              Marker(pin.name, coordinate: .init(latitude: lat, longitude: lng))
+              Annotation(pin.name, coordinate: .init(latitude: lat, longitude: lng)) { SpotsMapPin(pin: pin, size: 44) }
             }
             .frame(height: 260).id(index)
           }
-          VStack(alignment: .leading, spacing: ShelvrStyle.Space.tight) {
+          HStack(spacing: ShelvrStyle.Space.row) {
+            SpotsPlaceIcon(pin: pin, side: 52)
+            VStack(alignment: .leading, spacing: ShelvrStyle.Space.tight) {
             Text(pin.name).font(.title2.bold())
             Text("Found in this save · \(pin.city ?? model.city)").foregroundStyle(palette.muted)
-          }.padding(ShelvrStyle.Space.screen)
+            }
+          }.frame(maxWidth: .infinity, alignment: .leading).padding(ShelvrStyle.Space.screen)
         }
         .background(palette.surface)
         .clipShape(.rect(cornerRadius: ShelvrStyle.Radius.story, style: .continuous))

@@ -121,6 +121,24 @@ extension MapPlace {
     return preferredPinKind.flatMap { Self.kindEmoji[$0] }
   }
 
+  public static func icon(name: String, category: String?) -> String {
+    if category == nil || ["Restaurant", "Cafe", "Bakery", "Nightlife"].contains(category ?? ""),
+      let icon = cuisineIcon(named: name) { return icon }
+    return category.flatMap { categories[$0] } ?? "📍"
+  }
+
+  public static func kind(category: String?) -> PlaceKind {
+    switch category {
+    case "Cafe": .coffee
+    case "Bakery": .dessert
+    case "Nightlife", "Brewery", "Winery", "Distillery": .drinks
+    case "Hotel": .stay
+    case "Store": .shopping
+    case "Restaurant", "FoodMarket", nil: .food
+    default: .activities
+    }
+  }
+
   static func stopIcon(_ key: String) -> String? {
     categories[key] ?? cuisines[key]
   }

@@ -42,19 +42,13 @@ struct SaveSpotRevealView: View {
             Map {
               ForEach(Array(shown.enumerated()), id: \.offset) { _, pin in
                 if let lat = pin.lat, let lng = pin.lng {
-                  Marker(pin.name, coordinate: .init(latitude: lat, longitude: lng))
+                  Annotation(pin.name, coordinate: .init(latitude: lat, longitude: lng)) { SpotsMapPin(pin: pin) }
                 }
               }
             }.frame(height: 245).listRowInsets(.init())
           }
           ForEach(Array(shown.enumerated()), id: \.offset) { _, pin in
-            HStack {
-              Label(pin.name, systemImage: "mappin")
-              Spacer()
-              Button { remove(pin, among: pins) } label: { Image(systemName: "xmark") }
-                .buttonStyle(.borderless).foregroundStyle(.secondary).disabled(busy)
-                .accessibilityLabel(copy("spots.removePlace", ["name": pin.name]))
-            }
+            SpotsListRow(pin: pin, city: city, busy: busy) { remove(pin, among: pins) }
           }
           if shown.isEmpty { Text(copy("spots.noneLeft")).foregroundStyle(.secondary) }
           if !shown.isEmpty {
