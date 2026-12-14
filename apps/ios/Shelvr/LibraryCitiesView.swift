@@ -5,6 +5,7 @@ struct LibraryCitiesView: View {
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
   @Environment(\.palette) private var palette
+  @Environment(\.dynamicTypeSize) private var typeSize
   @State private var cities: [LibraryCity]?
   @State private var failed = false
   @State private var attempt = 0
@@ -18,7 +19,7 @@ struct LibraryCitiesView: View {
             description: Text(copy("homePlaces.emptyBody")))
         } else {
           ScrollView {
-            LazyVGrid(columns: [.init(.adaptive(minimum: 150), spacing: ShelvrStyle.Space.row)], spacing: ShelvrStyle.Space.screen) {
+            LazyVGrid(columns: typeSize.isAccessibilitySize ? [GridItem(.flexible())] : [.init(.adaptive(minimum: 150), spacing: ShelvrStyle.Space.row)], spacing: ShelvrStyle.Space.screen) {
               ForEach(cities) { city in
                 let link = AppLink.city(city.city)
                 NavigationLink(value: link) {
@@ -29,7 +30,7 @@ struct LibraryCitiesView: View {
                       .clipShape(.rect(cornerRadius: ShelvrStyle.Radius.card, style: .continuous))
                       .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
-                      Text(city.city).font(.headline).lineLimit(2)
+                      Text(city.city).font(.headline).lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                       if let count = city.placeCount {
                         Text(copy("passport.placesCount", count: count)).font(.subheadline).foregroundStyle(palette.muted)
                       }

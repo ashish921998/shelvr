@@ -7,6 +7,7 @@ struct SaveCard<Accessory: View>: View {
   var footnote: String?
   @ViewBuilder let accessory: Accessory
   @Environment(\.palette) private var palette
+  @Environment(\.dynamicTypeSize) private var typeSize
 
   var body: some View {
     VStack(alignment: .leading, spacing: 4) {
@@ -16,7 +17,7 @@ struct SaveCard<Accessory: View>: View {
         accessory
       }
       if let footnote, !footnote.isEmpty {
-        Text(footnote).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+        Text(footnote).font(.caption).foregroundStyle(.secondary).lineLimit(typeSize.isAccessibilitySize ? nil : 2)
       }
     }
     .padding(10).frame(maxWidth: .infinity, alignment: .leading).pill(palette, radius: radius)

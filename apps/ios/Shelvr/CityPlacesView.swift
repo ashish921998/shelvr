@@ -191,7 +191,7 @@ struct CityPlacesView: View {
 
   private func titleBlock(pins: [CityPlace], visited: Int) -> some View {
     VStack(alignment: .leading, spacing: ShelvrStyle.Space.related) {
-      Text(city).displayFont(.title).lineLimit(2).accessibilityAddTraits(.isHeader)
+      Text(city).displayFont(.title).lineLimit(typeSize.isAccessibilitySize ? nil : 2).accessibilityAddTraits(.isHeader)
       if !pins.isEmpty { MetaLine(parts: metaParts(total: pins.count, visited: visited)) }
     }
   }
@@ -307,7 +307,7 @@ struct CityPlacesView: View {
       VStack(alignment: .leading, spacing: ShelvrStyle.Space.related) {
         CityPlacePhoto(source: only?.coverURL.map { PlacePhotos.Source.cover($0, pixels: 600) } ?? .lookAround(pin.mapPlace, size: 240), palette: palette)
         VStack(alignment: .leading, spacing: 2) {
-          Text(pin.name).font(.subheadline.bold()).lineLimit(2)
+          Text(pin.name).font(.subheadline.bold()).lineLimit(typeSize.isAccessibilitySize ? nil : 2)
           let title = only?.name(copy: copy)
           let parts = [categoryLabel(pin.category), title == pin.name ? nil : title].compactMap { $0 }
           if !parts.isEmpty { MetaLine(parts: parts.map { .init(text: $0) }) }

@@ -43,26 +43,43 @@ struct MetaLine: View {
 
   let parts: [Part]
   @Environment(\.palette) private var palette
+  @Environment(\.dynamicTypeSize) private var typeSize
   @ScaledMetric(relativeTo: .caption) private var pinWidth = 8.5
 
   var body: some View {
-    HStack(spacing: 5) {
-      ForEach(parts.indices, id: \.self) { index in
-        let part = parts[index]
-        if index > 0 { Circle().frame(width: 2.5, height: 2.5) }
-        switch part.icon {
-        case .pin: PlacePinGlyph(width: pinWidth)
-        case let .system(symbol): Image(systemName: symbol).imageScale(.small)
-        case nil: EmptyView()
+    Group {
+      if typeSize.isAccessibilitySize {
+        VStack(alignment: .leading, spacing: 2) {
+          ForEach(parts.indices, id: \.self) { index in
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+              icon(parts[index].icon)
+              Text(parts[index].text)
+            }
+          }
         }
-        Text(part.text)
+      } else {
+        HStack(spacing: 5) {
+          ForEach(parts.indices, id: \.self) { index in
+            if index > 0 { Circle().frame(width: 2.5, height: 2.5) }
+            icon(parts[index].icon)
+            Text(parts[index].text)
+          }
+        }
+        .lineLimit(1)
       }
     }
     .font(.caption.weight(.semibold))
     .foregroundStyle(palette.muted)
-    .lineLimit(1)
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(parts.map(\.text).joined(separator: ", "))
+  }
+
+  @ViewBuilder private func icon(_ icon: Icon?) -> some View {
+    switch icon {
+    case .pin: PlacePinGlyph(width: pinWidth)
+    case let .system(symbol): Image(systemName: symbol).imageScale(.small)
+    case nil: EmptyView()
+    }
   }
 }
 

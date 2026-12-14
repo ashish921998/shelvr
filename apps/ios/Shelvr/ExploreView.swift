@@ -156,7 +156,7 @@ struct ExploreView: View {
           NavigationLink(value: link) {
             VStack(spacing: 6) {
               ClayArtwork(icon: shortcut.icon, side: ShelvrStyle.tileSide)
-              Text(copy(shortcut.title)).font(.footnote.weight(.semibold)).lineLimit(2)
+              Text(copy(shortcut.title)).font(.footnote.weight(.semibold)).lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                 .multilineTextAlignment(.center).minimumScaleFactor(0.85)
             }
             .frame(maxWidth: .infinity, minHeight: ShelvrStyle.hitTarget)
@@ -246,19 +246,23 @@ struct ExploreView: View {
   private func cityCard(_ city: LibraryCity) -> some View {
     NavigationLink(value: AppLink.city(city.city)) {
       VStack(alignment: .leading, spacing: ShelvrStyle.Space.related) {
-        palette.frame.frame(width: Self.cityCardSide, height: Self.cityCardSide)
+        palette.frame.aspectRatio(1, contentMode: .fit)
           .overlay { LibraryCityPhoto(city: city) }
           .overlay { if LibraryCityPhoto.candidates(for: city).isEmpty { ClayArtwork(icon: .city, side: 64) } }
           .clipShape(.rect(cornerRadius: ShelvrStyle.Radius.card, style: .continuous))
           .accessibilityHidden(true)
         VStack(alignment: .leading, spacing: 2) {
-          Text(city.city).font(.headline).lineLimit(1)
+          Text(city.city).font(.headline).lineLimit(typeSize.isAccessibilitySize ? nil : 1)
           if let count = city.placeCount {
-            Text(copy("passport.placesCount", count: count)).font(.subheadline).foregroundStyle(palette.muted).lineLimit(1)
+            Text(copy("passport.placesCount", count: count)).font(.subheadline).foregroundStyle(palette.muted)
+              .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
           }
         }
-        .frame(width: Self.cityCardSide, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
+      }
+      .containerRelativeFrame(.horizontal) { width, _ in
+        typeSize.isAccessibilitySize ? width * 0.8 : Self.cityCardSide
       }
     }
   }

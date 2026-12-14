@@ -117,6 +117,7 @@ struct LibrarySaveRow: View {
   var featured = false
   @Environment(\.copy) private var copy
   @Environment(\.palette) private var palette
+  @Environment(\.dynamicTypeSize) private var typeSize
   var body: some View {
     let side: CGFloat = featured ? 64 : 48
     HStack(spacing: featured ? ShelvrStyle.Space.row : nil) {
@@ -131,7 +132,7 @@ struct LibrarySaveRow: View {
           .background(palette.frame, in: RoundedRectangle(cornerRadius: ShelvrStyle.Radius.tile, style: .continuous))
       }
       VStack(alignment: .leading, spacing: featured ? 4 : nil) {
-        Text(save.name(copy: copy)).lineLimit(2)
+        Text(save.name(copy: copy)).lineLimit(typeSize.isAccessibilitySize ? nil : 2)
           .font(featured ? .headline : .body)
         if featured, !metaParts.isEmpty {
           MetaLine(parts: metaParts)
