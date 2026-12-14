@@ -34,9 +34,7 @@ describe("Shelvr help", () => {
     ]) {
       expect(SUPPORT_GUIDE).toContain(label);
     }
-    for (const retired of ["Explore", "Calendar"]) {
-      expect(SUPPORT_GUIDE).not.toContain(retired);
-    }
+    expect(SUPPORT_GUIDE).not.toContain("Explore and Search");
   });
 
   it("answers using only the guide, recent chat and current question", async () => {
