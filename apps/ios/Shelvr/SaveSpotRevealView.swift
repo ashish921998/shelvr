@@ -24,6 +24,7 @@ struct SaveSpotRevealView: View {
   @State private var shown = false
   @State private var failedExit: Exit?
   @State private var writes = Writes()
+  @AppStorage(SpotsPrototype.key) private var spotsVariant = "A"
 
   var body: some View {
     TimelineView(.periodic(from: started, by: 0.5)) { context in
@@ -36,7 +37,7 @@ struct SaveSpotRevealView: View {
       }
       case let .spots(city, pins):
         let shown = pins.filter { pin in !staged.contains { SpotRemoval.samePin(pin, $0) } }
-        PaletteList {
+        Group { if spotsVariant == "A" { PaletteList {
           if !shown.isEmpty {
             Map {
               ForEach(Array(shown.enumerated()), id: \.offset) { _, pin in
@@ -69,7 +70,9 @@ struct SaveSpotRevealView: View {
           }
             .font(.footnote).foregroundStyle(.secondary).disabled(busy)
           if busy { ProgressView() }
-        }.navigationTitle(copy("spots.addedTo", ["city": city]))
+        } } else { prototype(city: city, pins: pins, shown: shown) } }
+        .overlay(alignment: .top) { SpotsPrototypeSwitcher().padding(.top, 4) }
+        .navigationTitle(spotsVariant == "A" ? copy("spots.addedTo", ["city": city]) : "")
         .task { latched = city; pinCount = pins.count; report("share_spots_revealed", ["pin_count": pins.count, "waited_ms": waited(context.date)]) }
         .safeAreaInset(edge: .bottom) {
           if let undo {
@@ -112,6 +115,29 @@ struct SaveSpotRevealView: View {
       readyFor: ready.map { now.timeIntervalSince($0) } ?? 0)
     if case .spots = result { return result }
     return latched.map { .spots($0, []) } ?? result
+  }
+
+  @ViewBuilder private func prototype(city: String, pins: [EditablePlace], shown: [EditablePlace]) -> some View {
+    let model = SpotsPrototypeModel(
+      city: city, pins: pins, shown: shown, busy: busy,
+      isRemoved: { pin in staged.contains { SpotRemoval.samePin(pin, $0) } },
+      remove: { remove($0, among: pins) },
+      restore: { restore($0) },
+      openCity: {
+        Analytics.capture("share_spots_city_opened", ["pin_count": shown.count])
+        Task { await leaveAfterWrite(shown.isEmpty ? .done : .city(city)) }
+      },
+      done: { Task { await leaveAfterWrite(.done) } },
+      fix: {
+        Analytics.capture("share_spots_fix_opened", ["pin_count": pinCount, "staged_removals": staged.count])
+        Task { await leaveAfterWrite(.fix) }
+      }
+    )
+    switch spotsVariant {
+    case "B": SpotsMapFirst(model: model)
+    case "C": SpotsChecklist(model: model)
+    default: SpotsOneAtATime(model: model)
+    }
   }
 
   private func remove(_ pin: EditablePlace, among pins: [EditablePlace]) {
