@@ -1,6 +1,6 @@
 import MapKit
 import ShelvrKit
-import UIKit
+import SwiftUI
 
 @MainActor final class PlacePhotos {
   enum Source {
@@ -8,6 +8,10 @@ import UIKit
     case cover(URL, pixels: Int)
     case lookAround(MapPlace, size: CGFloat = 104)
     case spot(CLLocationCoordinate2D)
+
+    static func thumbnail(for place: MapPlace) -> Self {
+      place.photo.map(Self.url) ?? .lookAround(place)
+    }
 
     var id: String {
       switch self {
@@ -74,5 +78,26 @@ import UIKit
     options.size = CGSize(width: size, height: size)
     options.pointOfInterestFilter = .excludingAll
     return try await MKLookAroundSnapshotter(scene: scene, options: options).snapshot.image
+  }
+}
+
+struct PlacePhoto<Placeholder: View>: View {
+  let source: PlacePhotos.Source
+  @ViewBuilder let placeholder: () -> Placeholder
+  @State private var image: UIImage?
+
+  var body: some View {
+    Group {
+      if let image = image ?? PlacePhotos.shared.cached(source) {
+        Image(uiImage: image).resizable().scaledToFill()
+      } else {
+        placeholder()
+      }
+    }
+    .task(id: source.id) {
+      image = PlacePhotos.shared.cached(source)
+      let loaded = await PlacePhotos.shared.photo(for: source)
+      if !Task.isCancelled { image = loaded }
+    }
   }
 }

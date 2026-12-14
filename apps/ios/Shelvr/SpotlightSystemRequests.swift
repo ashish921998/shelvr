@@ -89,8 +89,7 @@ import ShelvrKit
       try Task.checkCancellation()
       guard backend.userID == account, backend.sessionGeneration == session else { throw CancellationError() }
       guard plan.entitled else { return nil }
-      let expiry = plan.status == "lifetime" ? nil : plan.expiresAt.map { Date(timeIntervalSince1970: $0 / 1000) }
-      return .init(account: account, session: session, expiresAt: expiry)
+      return .init(account: account, session: session, expiresAt: plan.accessExpiry)
     } catch {
       if !Task.isCancelled && backend.userID == account && backend.sessionGeneration == session {
         try await deny(account: account, session: session)

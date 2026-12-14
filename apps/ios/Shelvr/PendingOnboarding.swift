@@ -4,14 +4,6 @@ import Foundation
 import ShelvrKit
 import SwiftUI
 
-nonisolated struct ServerPlan: Decodable {
-  let status: String
-  let expiresAt: Double?
-  var entitled: Bool {
-    status == "lifetime" || (["pro", "trialing"].contains(status) && (expiresAt ?? 0) > Date.now.timeIntervalSince1970 * 1000)
-  }
-}
-
 extension OnboardingHandoff {
   func save(_ account: String) throws {
     UserDefaults.standard.set(try JSONEncoder().encode(self), forKey: Self.key(account))

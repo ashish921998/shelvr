@@ -6,30 +6,13 @@ struct AccountView: View {
     let _id: String
     let email: String?
   }
-  private nonisolated struct Plan: Decodable {
-    let status: String
-    let expiresAt: Double?
-    func active(at date: Date) -> Bool {
-      status == "lifetime" || (["pro", "trialing"].contains(status) && (expiresAt ?? 0) > date.timeIntervalSince1970 * 1000)
-    }
-    func title(at date: Date, copy: Copy) -> String {
-      if active(at: date) {
-        switch status {
-        case "trialing": return copy("pro.trial")
-        case "lifetime": return copy("pro.lifetime")
-        default: return "Pro"
-        }
-      }
-      return copy(status == "none" ? "pro.viewPlans" : "pro.lapsed")
-    }
-  }
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
   @State private var user: CurrentUser?
   @State private var firstName: String?
   @State private var userLoaded = false
   @State private var billing: BillingDestination?
-  @State private var plan: Plan?
+  @State private var plan: ServerPlan?
   @State private var planFailed = false
   @State private var planConfirmed = false
   @State private var retry = 0
@@ -106,11 +89,24 @@ struct AccountView: View {
       planFailed = false
       planConfirmed = false
       do {
-        for try await fetched in backend.fetchedQuery("subscriptions:getEntitlement", as: Plan.self) {
+        for try await fetched in backend.fetchedQuery("subscriptions:getEntitlement", as: ServerPlan.self) {
           plan = fetched.value
           planConfirmed = !fetched.cached
         }
       } catch { if !Task.isCancelled { planFailed = true; plan = nil } }
     }
+  }
+}
+
+private extension ServerPlan {
+  func title(at date: Date, copy: Copy) -> String {
+    if active(at: date) {
+      switch status {
+      case "trialing": return copy("pro.trial")
+      case "lifetime": return copy("pro.lifetime")
+      default: return "Pro"
+      }
+    }
+    return copy(status == "none" ? "pro.viewPlans" : "pro.lapsed")
   }
 }

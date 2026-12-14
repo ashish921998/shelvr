@@ -8,7 +8,7 @@ struct PassportBadgeView: View {
   @Environment(\.copy) private var copy
   @State private var operation = SocialOperation(placement: "passport")
   @State private var token: String?
-  @State private var entitlement: PassportEntitlement?
+  @State private var entitlement: ServerPlan?
   @State private var stamps: [BadgeStamp]?
   @State private var now = Date()
   @State private var failures = Set<String>()
@@ -49,7 +49,7 @@ struct PassportBadgeView: View {
         if let count, let id = backend.userID { savedRows = "\(id)=\(count)" }
       }
       .task(id: attempt) {
-        await watch("subscriptions:getEntitlement", PassportEntitlement.self) { entitlement = $0; now = Date() }
+        await watch("subscriptions:getEntitlement", ServerPlan.self) { entitlement = $0; now = Date() }
       }
       .task(id: attempt) {
         await watch("placeVisits:listBadgeStamps", [BadgeStamp].self) { stamps = $0 }
