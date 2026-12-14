@@ -36,6 +36,7 @@ animalsniffer {
 
 val locales = rootProject.file("../../locales")
 val appResources = rootProject.file("app/src/main/res")
+val swiftApp = rootProject.file("../ios")
 
 tasks.register<JavaExec>("generateStringResources") {
     group = "build"
@@ -48,6 +49,9 @@ tasks.register<JavaExec>("generateStringResources") {
 tasks.test {
     systemProperty("shelvr.locales", locales.path)
     systemProperty("shelvr.appResources", appResources.path)
+    systemProperty("shelvr.swiftApp", swiftApp.path)
     inputs.dir(locales).withPropertyName("locales").withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.dir(appResources).withPropertyName("appResources").withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.files(fileTree(swiftApp) { include("Shelvr/**/*.swift", "ShelvrKit/Sources/**/*.swift") })
+        .withPropertyName("swiftApp").withPathSensitivity(PathSensitivity.RELATIVE)
 }

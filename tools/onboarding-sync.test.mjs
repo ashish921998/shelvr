@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -12,8 +12,7 @@ const STEPS = "apps/ios/ShelvrKit/Sources/ShelvrKit/OnboardingProgress.swift";
 const NOTES = "docs/app-review-notes.md";
 const WALKS = "tools/onboarding-walks.json";
 
-const flowVersion = (source) =>
-  Number(/flowVersion = (\d+)/.exec(source)?.[1]);
+const flowVersion = (source) => Number(/flowVersion = (\d+)/.exec(source)?.[1]);
 
 for (const path of [NOTES]) {
   test(`${path} was walked against the current onboarding`, () => {
@@ -105,16 +104,10 @@ function* catalogStrings(value) {
   }
 }
 
-function* swiftStrings(directory) {
-  for (const entry of readdirSync(join(root, directory), {
-    withFileTypes: true,
-  })) {
-    const path = join(directory, entry.name);
-    if (entry.isDirectory()) yield* swiftStrings(path);
-    else if (entry.name.endsWith(".swift")) {
-      for (const [, text] of read(path).matchAll(/"((?:[^"\\\n]|\\.)+)"/g)) {
-        yield text;
-      }
+function* swiftStrings(files) {
+  for (const path of files) {
+    for (const [, text] of read(path).matchAll(/"((?:[^"\\\n]|\\.)+)"/g)) {
+      yield text;
     }
   }
 }
@@ -158,7 +151,16 @@ test('a lowercase quote is checked; only the emphasis "not" is skipped', () => {
 test("the App Review notes quote only text the app shows", () => {
   const isShown = showing([
     ...catalogStrings(JSON.parse(read(CATALOG))),
-    ...swiftStrings("apps/ios/Shelvr"),
+    ...swiftStrings(
+      [
+        "ItemEntity",
+        "SiriCatalog",
+        "SiriIntents",
+        "SiriNavigation",
+        "SiriSetup",
+        "VisualSearchIntent",
+      ].map((name) => `apps/ios/Shelvr/${name}.swift`),
+    ),
     ...PAYWALL,
   ]);
   const stale = quotedCopy(read(NOTES))

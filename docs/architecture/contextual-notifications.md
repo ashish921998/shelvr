@@ -1,8 +1,8 @@
 # Contextual notifications
 
 What Shelvr sends, when it sends it, and how it is built.
-[Push notification builds and updates](push-notifications.md) stays the
-reference for credentials, EAS profiles and OTA fingerprints.
+[Push notification credentials and delivery](push-notifications.md) stays the
+reference for credentials and how the apps register.
 
 Status: [What ships](#what-ships) is implemented and awaiting deploy.
 Everything under [Beyond V1](#beyond-v1) is parked research, not a plan of
@@ -214,8 +214,7 @@ so turning the switch on announces no vote cast while it was off.
    the next time they open the app, which misses exactly the people a
    reminder is for.
 3. Ship the store build that carries the Profile switch and the Android
-   `save-reminders` channel. The native fingerprint already moved on `main`
-   before this change, so an OTA cannot reach the released builds.
+   `save-reminders` channel.
 4. Once that build is live, turn reminders on:
    `npx convex env set SAVE_REMINDERS_ENABLED true --prod`. To stop them,
    `npx convex env set SAVE_REMINDERS_ENABLED false --prod`.
@@ -226,21 +225,20 @@ Older clients handle reminders without the update:
 - On Android, reminders fall back to the app's default channel.
 - Their Profile screen simply has no reminders switch.
 
-The first-vote push launches the same way, with no store build:
+The first-vote push launches the same way:
 
 1. Merge. CI deploys Convex. Pushes stay off, because `PLAN_VOTE_PUSH_ENABLED`
    is unset and a vote queues nothing.
-2. `release.yml` in `ota` mode publishes the client, which creates the Android
-   `plan-votes` channel.
-3. Before turning pushes on, check the oldest build in use (PostHog app
+2. Before turning pushes on, check the oldest build in use (PostHog app
    version) for the `city/[name]` route. Installed builds that still make deck
    links with a city get the push too, and its tap opens `/city/<city>`.
-4. Once the OTA is live: `npx convex env set PLAN_VOTE_PUSH_ENABLED true --prod`.
+3. Turn pushes on: `npx convex env set PLAN_VOTE_PUSH_ENABLED true --prod`.
    To stop: `npx convex env set PLAN_VOTE_PUSH_ENABLED false --prod`; a notice
    already queued then closes as `pushes_paused`.
 
-Without the OTA, a tap still routes through the `url` handling, and Android
-files the push under the app's default channel.
+The Kotlin app creates the `plan-votes` channel (`PushChannel` in
+`apps/android/kit`). On a build without it, a tap still routes through the
+`url` handling, and Android files the push under the app's default channel.
 
 ## Evidence status
 
@@ -304,19 +302,18 @@ you` is the copy we are replacing.
 
 Verified against the repository.
 
-| Piece                         | State                                                                                  |
-| ----------------------------- | -------------------------------------------------------------------------------------- |
-| Expo Push, APNs, FCM v1       | Working; see `push-notifications.md`                                                   |
-| `notificationDevices`         | One token per device, guarded against takeover                                         |
-| `notificationPreferences`     | `weeklyShelfEnabled`, `remindersEnabled`, `nextDigestAt`, `nextReminderAt`, `timezone` |
-| `weeklyDigests`               | Persisted shelf contents **and** its delivery state                                    |
-| `notificationDelivery.ts`     | claim / finish / recover, 8 attempts, receipt polling, backoff                         |
-| `crons.ts`                    | Hourly `prepareDueWeeklyDigests` and `prepareDueSaveReminders`, 5-minute recovery      |
-| `model/notificationFields.ts` | `digestCopy` plus nine locale catalogs                                                 |
-| `itemReads`                   | Per-user read state; already the digest's unread filter                                |
-| Deep links                    | `data.url` routed by `useNotificationObserver`                                         |
-| Android channel               | `weekly-shelf`, `save-reminders` and `plan-votes`, created in `notification-token.ts`  |
-| Opt-in prompt                 | `WeeklyNudgeSheet`, once, after the first share-sheet save                             |
+| Piece                         | State                                                                                                                  |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Expo Push, APNs, FCM v1       | Working; see `push-notifications.md`                                                                                   |
+| `notificationDevices`         | One token per device, guarded against takeover                                                                         |
+| `notificationPreferences`     | `weeklyShelfEnabled`, `remindersEnabled`, `nextDigestAt`, `nextReminderAt`, `timezone`                                 |
+| `weeklyDigests`               | Persisted shelf contents **and** its delivery state                                                                    |
+| `notificationDelivery.ts`     | claim / finish / recover, 8 attempts, receipt polling, backoff                                                         |
+| `crons.ts`                    | Hourly `prepareDueWeeklyDigests` and `prepareDueSaveReminders`, 5-minute recovery                                      |
+| `model/notificationFields.ts` | `digestCopy` plus nine locale catalogs                                                                                 |
+| `itemReads`                   | Per-user read state; already the digest's unread filter                                                                |
+| Deep links                    | `data.url`, read by `PushNotificationOpen` (`apps/ios/ShelvrKit`)                                                      |
+| Android channel               | `weekly-shelf`, `save-reminders`, `plan-votes` and `trial-reminder` (`PushChannel`), created in `PushNotifications.kt` |
 
 The delivery machine is the strongest part of this system. The design below
 reuses it rather than replacing it.
@@ -370,8 +367,8 @@ Two consequences, both verified against the query:
 An earlier draft of this document claimed adding `"notification"` to the
 `item_opened` source allowlist would make the existing query segmentable with
 no query change. That was wrong. The allowlist change is still necessary but not sufficient.
-`analytics.ts` currently collapses every source outside
-`home`/`space`/`search` to `"direct"`, so notification opens are invisible at
+The Expo app's `analytics.ts` collapsed every source outside
+`home`/`space`/`search` to `"direct"`, so notification opens were invisible at
 the event level too.
 
 ### The notification-anchored metric
@@ -713,13 +710,9 @@ receives nothing at all. The people most likely to churn are the ones the
 system is silent toward. That is a real gap, and earlier drafts of this
 document did not mention it.
 
-One fact softens it. **Onboarding already captures interests.** "What do you
-save?" (`onboarding-goals.ts`) asks for travel ideas, food places, date-night
-spots or something else; each of the first three starts one space, and
-"something else" leads to "What are you into?" (`onboarding-interests.ts`), where
-each picked topic becomes a starter space. Onboarding no longer makes a save of its own: its
-share practice hands one sample post to the share screen, which saves it after
-sign-in only if the user shared it.
+One fact softens it. **Onboarding already captures interests.** The SwiftUI
+app's goal step records what the person saves (`goals` in
+`OnboardingProgress.swift`).
 
 **A push is the wrong instrument.** A user who has saved nothing in their first
 week has an activation problem: they have not learned the share sheet, or they
@@ -732,11 +725,11 @@ in onboarding, because that one is theirs.
 
 ### Using the interest data already captured
 
-The onboarding answers exist and currently only seed spaces. Three uses that
+The onboarding answers exist. Three uses that
 cost little and keep the promise that Shelvr shows a user their own things:
 
-- **Match the practice post to the answer.** Done: someone who picks Food &
-  recipes practises sharing a recipe, so their first item is relevant from the
+- **Match the practice post to the answer.** Someone who picks Food & recipes
+  practises sharing a recipe, so their first item is relevant from the
   first minute.
 - **Rank their own saves.** `resurfacing` and `reading_time` prefer the topics
   the user picked.
@@ -830,19 +823,9 @@ recipe. Two consequences that carry into every rung:
 
 ## Permission
 
-Never at launch. `WeeklyNudgeSheet`, shown once after the first share-sheet save,
-is the right shape and stays.
-
-**Verified:** SDK 57 exposes `allowProvisional` on
-`requestPermissionsAsync` and reports `IosAuthorizationStatus.PROVISIONAL`;
-`push-notifications.md` already records provisional and ephemeral
-authorization as valid for token registration.
-
-```ts
-await Notifications.requestPermissionsAsync({
-  ios: { allowProvisional: true },
-});
-```
+Never at launch. Ask for provisional authorization first.
+`push-notifications.md` records provisional and ephemeral authorization as
+valid for token registration.
 
 Provisional notifications arrive with no prompt, delivered quietly to
 Notification Center with system **Keep** / **Turn off** buttons. The user
@@ -856,7 +839,7 @@ friction outweighs the reduced reach is a **hypothesis**, and the
 If reach turns out to be severe, fall back to a conventional prompt after the
 first opened provisional notification.
 
-Set `provideAppNotificationSettings: true` so iOS links into Shelvr's own
+Request the `.providesAppNotificationSettings` authorization option so iOS links into Shelvr's own
 notification settings.
 
 ## Preferences
@@ -893,9 +876,7 @@ because it hasn't been opened" rather than reading as off.
 
 ### Turning one off from the notification
 
-**Verified:** the push contract supports `categoryId`, and SDK 57 exposes
-`setNotificationCategoryAsync(identifier, actions, options)` with
-`opensAppToForeground` per action.
+Expo's push message format supports `categoryId`.
 
 | Action            | Behaviour                               |
 | ----------------- | --------------------------------------- |
@@ -975,7 +956,7 @@ it is the cutover that needs care.
 
 ### Payload
 
-Verified against the `ExpoPushMessage` type in `expo-server-sdk`:
+The proposed payload, in the fields of an Expo push message:
 
 ```ts
 {
@@ -1006,10 +987,8 @@ Batch in chunks of 100, the documented `pushNotificationChunkLimit`.
 
 ### Rich images need a native extension
 
-**Verified:** `expo-notifications` 57.0.17 contains no Notification Service
-Extension. Its config plugin is `withNotificationsIOS` and
-`withNotificationsAndroid` only: sounds, icons, entitlements, channels. A
-search of the package for `UNNotificationServiceExtension` returns nothing.
+**Verified:** the SwiftUI app has no Notification Service Extension. A search
+of `apps/ios` for `UNNotificationServiceExtension` returns nothing.
 
 **Platform constraint:** displaying a remote image on an iOS push requires
 `mutable-content: 1` **and** a Notification Service Extension inside the app
@@ -1017,7 +996,7 @@ that downloads the image and attaches it. Expo's push service can set the
 flag; it cannot supply the extension.
 
 So `richContent: { image }` is not a copy improvement. It needs a new iOS
-target, a custom config plugin, a fingerprint change and a new binary. It
+target and a new binary. It
 moves out of the first release and into its own piece of work, and the first
 release ships text-only notifications. That is fine, because naming the item
 is where most of the value is.
@@ -1122,9 +1101,6 @@ restrict storing results. Confirm or price an alternative before committing.
 **Platform constraints.** iOS monitors **20 regions per app, hard**; Android 100. iOS needs `Always` location and
 `NSLocationAlwaysAndWhenInUseUsageDescription`; Android needs
 `ACCESS_BACKGROUND_LOCATION` plus a Play declaration **and a demo video**.
-`expo-location` provides `startGeofencingAsync(taskName, regions)`,
-`LocationRegion`, `GeofencingEventType.Enter` and
-`requestBackgroundPermissionsAsync`, verified against the package types.
 
 Design within 20 regions: monitor 19 places plus one large perimeter region
 (5–20 km); exiting the perimeter triggers reselection. Rank by unopened,
@@ -1146,18 +1122,13 @@ in R2, entitlement request filed during R1. Not scheduled until the gate
 passes.
 
 Apple's `FamilyControls` / `DeviceActivity` / `ManagedSettings` stack.
-`react-native-device-activity` (0.6.1, February 2026, peer `expo >= 52`) wraps
-it with `requestAuthorization`, `DeviceActivitySelectionView`,
-`startMonitoring`, `onDeviceActivityMonitorEvent` and a `sendNotification`
-action, verified against the package's types.
 
 Four constraints that shape any estimate:
 
 - **`com.apple.developer.family-controls` requires Apple's approval** for
   distribution. Weeks, and the critical path.
-- **A new native binary**: config plugin, `DeviceActivityMonitor` app
-  extension, App Group. Not OTA-able; changes the fingerprint.
-- **The extension has no network and no JS runtime.** It cannot choose an item
+- **A new native binary**: `DeviceActivityMonitor` app extension, App Group.
+- **The extension has no network.** It cannot choose an item
   when it fires, so the app must pre-stage a candidate into the shared App
   Group container on every foreground. A stale or empty interruption is worse
   than none. The candidate follows the same rule as `reading_time`: a readable
