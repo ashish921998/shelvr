@@ -1,5 +1,6 @@
 package app.shelvr.save.library
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -120,18 +121,22 @@ fun SaveSpotRevealScreen(
         undo = null
         val result = CompletableDeferred<Boolean>()
         app.scope.launch {
-            previous?.await()
-            val saved = pending.isEmpty() || SpotRemoval.write(
-                pending,
-                list = { withTimeoutOrNull(8_000) { repository.places(id).filter { it.getOrNull()?.ready != false }.first().getOrThrow() } },
-            ) { places, version -> repository.savePlaces(PlaceEdits(SavePlaces(version, true, emptyList()), places), id) }
-            if (saved) {
-                written += pending.size
-                staged = staged.filterNot { it in pending }
-            } else {
-                Analytics.failure("spots_removal_failed")
+            try {
+                previous?.await()
+                val saved = pending.isEmpty() || SpotRemoval.write(
+                    pending,
+                    list = { withTimeoutOrNull(8_000) { repository.places(id).filter { it.getOrNull()?.ready != false }.first().getOrThrow() } },
+                ) { places, version -> repository.savePlaces(PlaceEdits(SavePlaces(version, true, emptyList()), places), id) }
+                if (saved) {
+                    written += pending.size
+                    staged = staged.filterNot { it in pending }
+                } else {
+                    Analytics.failure("spots_removal_failed")
+                }
+                result.complete(saved)
+            } finally {
+                result.complete(false)
             }
-            result.complete(saved)
         }
         writes.last = result
         return result
@@ -167,9 +172,12 @@ fun SaveSpotRevealScreen(
         }
     }
 
+    val activity = LocalActivity.current
     val leaveOnDispose by rememberUpdatedState({
-        log("back")
-        persist()
+        if (activity?.isChangingConfigurations != true) {
+            log("back")
+            persist()
+        }
     })
     DisposableEffect(Unit) { onDispose { leaveOnDispose() } }
 
@@ -198,10 +206,12 @@ fun SaveSpotRevealScreen(
     }
 
     when (reveal) {
-        SaveSpotReveal.Finding -> Box(Modifier.fillMaxSize().testTag("spots_finding"), contentAlignment = Alignment.Center) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                CircularProgressIndicator()
-                Text(stringResource(R.string.spots_finding))
+        SaveSpotReveal.Finding -> Scaffold(topBar = { TopAppBar(title = {}, navigationIcon = { BackButton(back) }) }) { padding ->
+            Box(Modifier.fillMaxSize().padding(padding).testTag("spots_finding"), contentAlignment = Alignment.Center) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    CircularProgressIndicator()
+                    Text(stringResource(R.string.spots_finding))
+                }
             }
         }
         SaveSpotReveal.Map -> LaunchedEffect(Unit) {
