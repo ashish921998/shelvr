@@ -6,7 +6,7 @@ struct SaveSpotRevealView: View {
   let id: String
   let finish: (String?) -> Void
   var fix: () -> Void = {}
-  let skip: () -> Void
+  let skip: (String) -> Void
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
   @State private var save: LibrarySave?
@@ -35,21 +35,25 @@ struct SaveSpotRevealView: View {
       switch reveal(at: context.date) {
       case .finding: ProgressView(copy("spots.finding"))
       case .map: Color.clear.task {
-        report("share_spots_skipped", ["reason": SaveSpotReveal.skipReason(save: save, loaded: loaded,
-          waited: context.date.timeIntervalSince(started)), "waited_ms": waited(context.date)])
-        skip()
+        let reason = SaveSpotReveal.skipReason(save: save, loaded: loaded, waited: context.date.timeIntervalSince(started))
+        report("share_spots_skipped", ["reason": reason, "waited_ms": waited(context.date)])
+        skip(reason)
       }
       case let .spots(city, pins):
         let spots = pins.filter { pin in !staged.contains { SpotRemoval.samePin(pin, $0) } }
           .map { Spot(pin: $0, place: MapPlace.saved(itemID: id, pin: $0)) }
-        let places = spots.compactMap(\.place)
+        var seen = Set<String>()
+        let places = spots.compactMap(\.place).filter { seen.insert($0.id).inserted }
         VStack(spacing: 0) {
           MapCanvas(places: places, cameraCommand: camera, filters: MapFilters(), opening: nil, visited: [],
-            selectedLabelID: selected, copy: copy, topControlsHeight: 0, bottomControlsHeight: 0,
-            locateFrame: nil, onArea: { _, _ in }, onUserMove: { userMoved = true }, onPick: { selected = $0.id },
-            onCluster: { selected = $0.first?.id }, onEmptyTap: { selected = nil }, photoPins: true)
+            selectedLabelID: spots.first { $0.id == selected }?.place?.id, copy: copy, topControlsHeight: 0, bottomControlsHeight: 0,
+            locateFrame: nil, onArea: { _, _ in }, onUserMove: { userMoved = true }, onPick: { place in selected = spots.first { $0.place?.id == place.id }?.id },
+            onCluster: { cluster in selected = spots.first { $0.place?.id == cluster.first?.id }?.id }, onEmptyTap: { selected = nil }, photoPins: true)
             .ignoresSafeArea(edges: .top)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { _ in
+              if !userMoved { camera = .init(action: .overview(places)) }
+            }
+            .onChange(of: places.map(\.id)) {
               if !userMoved { camera = .init(action: .overview(places)) }
             }
           sheet(city: city, pins: pins, spots: spots)
@@ -254,7 +258,7 @@ struct SaveSpotRevealView: View {
 private struct Spot: Identifiable {
   let pin: EditablePlace
   let place: MapPlace?
-  var id: String { place?.id ?? "pin:" + pin.name }
+  var id: String { pin.name }
 }
 
 private struct SpotCard: View {

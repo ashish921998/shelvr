@@ -175,10 +175,13 @@ struct SignedInView: View {
           } fix: {
             guard path.last == link, let edit = AppLink("/edit-save-places?itemId=" + link.path[1]) else { return }
             path.append(edit)
-          } skip: {
+          } skip: { reason in
             guard path.last == link else { return }
-            path = []
-            savedLink = .item(link.path[1])
+            switch reason {
+            case "timeout": path = []; savedLink = .item(link.path[1])
+            case "missing": path = []
+            default: path = [.item(link.path[1])]
+            }
           }.id(link)
         case "city" where link.path.count == 2: CityPageView(city: link.path[1]) { setPath(path + [$0]) }.id(link.path[1])
         case "cities": LibraryCitiesView()
@@ -269,7 +272,7 @@ struct SignedInView: View {
       if !canSeed { librarySearchSeed = nil }
     }
     .onChange(of: path) { previous, path in
-      returnedFromSave = ReviewPrompt.returnedFromSave(from: previous, to: path)
+      returnedFromSave = savedLink == nil && ReviewPrompt.returnedFromSave(from: previous, to: path)
       if path.last != .librarySearch { librarySearchSeed = nil }
       if !path.isEmpty { savedLink = nil }
     }
