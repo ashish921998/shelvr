@@ -193,6 +193,7 @@ struct MapCanvas: UIViewControllerRepresentable {
         guard let self, let map, self.retiring[pin.place.id] === pin else { return }
         self.retiring[pin.place.id] = nil
         map.removeAnnotation(pin)
+        self.relayoutNames(on: map)
       }
     }
 
@@ -267,7 +268,9 @@ struct MapCanvas: UIViewControllerRepresentable {
       }
     }
 
-    func mapViewDidChangeVisibleRegion(_ map: MKMapView) {
+    func mapViewDidChangeVisibleRegion(_ map: MKMapView) { relayoutNames(on: map) }
+
+    private func relayoutNames(on map: MKMapView) {
       clearNames()
       nameLayout?.cancel()
       nameLayout = nil
@@ -276,8 +279,11 @@ struct MapCanvas: UIViewControllerRepresentable {
 
     func mapView(_ map: MKMapView, didAdd views: [MKAnnotationView]) {
       for case let view as PlaceAnnotationView in views { addedViews.add(view) }
-      let replaced = views.compactMap { view -> Pin? in
-        guard let pin = view.annotation as? Pin, pins[pin.place.id] === pin else { return nil }
+      let shown = views.flatMap { view -> [MKAnnotation] in
+        (view.annotation as? MKClusterAnnotation)?.memberAnnotations ?? view.annotation.map { [$0] } ?? []
+      }
+      let replaced = shown.compactMap { annotation -> Pin? in
+        guard let pin = annotation as? Pin, pins[pin.place.id] === pin else { return nil }
         return retiring.removeValue(forKey: pin.place.id)
       }
       map.removeAnnotations(replaced)
