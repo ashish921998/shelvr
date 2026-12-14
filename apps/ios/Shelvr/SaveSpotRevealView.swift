@@ -28,6 +28,7 @@ struct SaveSpotRevealView: View {
   @State private var selected: String?
   @State private var camera: MapCameraCommand?
   @State private var userMoved = false
+  @State private var readFailed = false
   @Environment(\.palette) private var palette
 
   var body: some View {
@@ -35,7 +36,8 @@ struct SaveSpotRevealView: View {
       switch reveal(at: context.date) {
       case .finding: ProgressView(copy("spots.finding"))
       case .map: Color.clear.task {
-        let reason = SaveSpotReveal.skipReason(save: save, loaded: loaded, waited: context.date.timeIntervalSince(started))
+        let reason = readFailed && save == nil ? "read_failed"
+          : SaveSpotReveal.skipReason(save: save, loaded: loaded, waited: context.date.timeIntervalSince(started))
         report("share_spots_skipped", ["reason": reason, "waited_ms": waited(context.date)])
         skip(reason)
       }
@@ -82,7 +84,7 @@ struct SaveSpotRevealView: View {
           save = entry
           loaded = true
         }
-      } catch { if !Task.isCancelled { loaded = true; if save?.status != "ready" { save = nil } } }
+      } catch { if !Task.isCancelled { readFailed = true; loaded = true; if save?.status != "ready" { save = nil } } }
     }
   }
 
@@ -185,12 +187,14 @@ struct SaveSpotRevealView: View {
     Analytics.capture("share_spots_place_removed", ["pin_count": pinCount])
     staged.append(SpotRemoval.stage(pin, among: pins))
     undo = pin
+    userMoved = false
   }
 
   private func restore(_ pin: EditablePlace) {
     Analytics.capture("share_spots_place_restored", ["pin_count": pinCount])
     if let index = staged.lastIndex(where: { $0.place == pin }) { staged.remove(at: index) }
     undo = nil
+    userMoved = false
   }
 
   private func leaveAfterWrite(_ action: Exit) async {

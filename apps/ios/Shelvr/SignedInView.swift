@@ -178,7 +178,8 @@ struct SignedInView: View {
           } skip: { reason in
             guard path.last == link else { return }
             switch reason {
-            case "timeout", "missing": path = []; savedLink = .item(link.path[1])
+            case "timeout", "read_failed": path = []; savedLink = .item(link.path[1])
+            case "missing": path = []
             default: path = [.item(link.path[1])]
             }
           }.id(link)
