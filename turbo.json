@@ -18,7 +18,11 @@
       "cache": false
     },
     "native-app#typecheck": {
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/backend/convex/**"]
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/apps/backend/convex/**",
+        "$TURBO_ROOT$/locales/**"
+      ]
     }
   }
 }
