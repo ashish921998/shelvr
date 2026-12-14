@@ -8,12 +8,12 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const read = (path) => readFileSync(join(root, path), "utf8");
 
 const CATALOG = "locales/en.json";
-const STEPS = "apps/native/src/lib/onboarding-steps.ts";
+const STEPS = "apps/ios/ShelvrKit/Sources/ShelvrKit/OnboardingProgress.swift";
 const NOTES = "docs/app-review-notes.md";
 const WALKS = "tools/onboarding-walks.json";
 
 const flowVersion = (source) =>
-  Number(/ONBOARDING_FLOW_VERSION = (\d+)/.exec(source)?.[1]);
+  Number(/flowVersion = (\d+)/.exec(source)?.[1]);
 
 for (const path of [NOTES]) {
   test(`${path} was walked against the current onboarding`, () => {
@@ -158,7 +158,7 @@ test('a lowercase quote is checked; only the emphasis "not" is skipped', () => {
 test("the App Review notes quote only text the app shows", () => {
   const isShown = showing([
     ...catalogStrings(JSON.parse(read(CATALOG))),
-    ...swiftStrings("apps/native/app-intents"),
+    ...swiftStrings("apps/ios/Shelvr"),
     ...PAYWALL,
   ]);
   const stale = quotedCopy(read(NOTES))

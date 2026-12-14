@@ -22,17 +22,10 @@ coverage
 out/
 build
 
-# expo
-.expo
-
 # misc
 .DS_Store
 *.pem
 dist
-
-# Play API key written by release.yml from the
-# EAS_GOOGLE_SERVICE_ACCOUNT_KEY secret; eas.json points at this path.
-apps/native/google-service-account-key.json
 
 # debug
 npm-debug.log*
@@ -73,15 +66,8 @@ yarn-error.log*
 skills-lock.json
 opencode.json
 
-# Argent tool cache (screen recordings, etc.). Keep Goldie's deterministic
-# store flows versioned so the marketing captures remain reproducible.
+# Argent tool cache (screen recordings, etc.).
 .argent/
-!/apps/native/.argent/
-/apps/native/.argent/*
-!/apps/native/.argent/flows/
-/apps/native/.argent/flows/*
-!/apps/native/.argent/flows/store-*.yaml
-!/apps/native/.argent/flows/*-dev.yaml
 .vercel
 
 # Amp orb portal metadata
@@ -97,18 +83,8 @@ tmp/
 .asc/
 
 # Store media and marketing assets live in the shelvr-notes repo
-apps/native/store-assets/
 assets/marketing/
 assets/product-hunt/
-
-# Claude Design sync: staged converter, its node_modules, compiled bundle, and
-# machine state. All regenerate on the next sync; the rest of .design-sync/
-# (config, notes, previews) is committed.
-.ds-sync/
-ds-bundle/
-.design-sync/.cache/
-.design-sync/learnings/
-.design-sync/node_modules
 
 # Design handoffs and scraped research are reference material for shelvr-notes,
 # not product code. Keep local copies out of commits.

@@ -22,7 +22,7 @@ const template = readFileSync(
   "utf8",
 );
 
-const SCREEN = "apps/native/src/components/save-card.tsx";
+const SCREEN = "apps/ios/Shelvr/SignInView.swift";
 const SHOT = "https://github.com/user-attachments/assets/0b1c2d3e-4f50";
 
 const filled = ({
@@ -128,7 +128,7 @@ test("placeholders and nested headings are not content", () => {
 test("a UI change without a screenshot fails and names the files", () => {
   const problems = evidenceProblems(filled(), [SCREEN]);
   assert.equal(problems.length, 1);
-  assert.match(problems[0], /save-card\.tsx/);
+  assert.match(problems[0], /SignInView\.swift/);
 });
 
 test("a UI change with an uploaded screenshot under Evidence passes", () => {
@@ -272,24 +272,8 @@ test("markdown images, video, and media links count as evidence", () => {
 
 test("which files count as UI", () => {
   for (const path of [
-    "apps/native/src/app/(app)/(tabs)/(home)/index.tsx",
-    "apps/native/src/unistyles.ts",
-    "apps/native/src/lib/motion.ts",
-    "apps/native/src/lib/tab-bar-motion.ts",
-    "apps/native/src/lib/header-layout.ts",
-    "apps/native/src/lib/appearance.ts",
-    "apps/native/src/lib/onboarding-labels.ts",
-    "apps/native/src/lib/onboarding-demo.ts",
-    "apps/native/src/lib/tab-stack-chrome.ts",
-    "apps/native/src/components/splash/timeline.ts",
     "apps/web/src/lib/motion.ts",
     "locales/en.json",
-    "apps/native/locales/en.json",
-    "apps/native/assets/icon.png",
-    "apps/native/app.json",
-    "apps/native/app.config.js",
-    "apps/native/modules/progressive-blur/ios/ProgressiveBlurView.swift",
-    "apps/native/modules/recent-saves-widget/android/src/main/res/values-fr/strings.xml",
     "apps/backend/convex/model/notificationTranslations.json",
     "apps/web/src/components/Hero.tsx",
     "apps/ios/Shelvr/SignInView.swift",
@@ -298,10 +282,8 @@ test("which files count as UI", () => {
     assert.ok(isUiFile(path), path);
   }
   for (const path of [
-    "apps/native/src/components/save-card.test.tsx",
-    "apps/native/src/locales/message-types.ts",
-    "apps/native/assets/fonts/crimson-pro-license.json",
-    "apps/native/src/lib/format.ts",
+    "apps/web/src/components/Hero.test.tsx",
+    "apps/ios/Shelvr/Fonts/crimson-pro-license.json",
     "apps/backend/convex/items.ts",
     ".github/workflows/ci.yml",
     "apps/ios/ShelvrKit/Sources/ShelvrKit/Copy.swift",
@@ -391,7 +373,6 @@ test("screenshots committed for a pull request count as evidence files", () => {
     assert.ok(isCommittedEvidence(path), path);
   }
   for (const path of [
-    "apps/native/assets/map/visited-badge.png",
     "apps/ios/Shelvr/CityPictures/library-city-rome.jpg",
     "apps/web/public/images/app/home.webp",
     "apps/android/app/src/main/res/drawable/pin.png",

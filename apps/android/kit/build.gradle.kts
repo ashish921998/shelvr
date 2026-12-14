@@ -36,7 +36,6 @@ animalsniffer {
 
 val locales = rootProject.file("../../locales")
 val appResources = rootProject.file("app/src/main/res")
-val analyticsEvents = rootProject.file("../native/src/lib/analytics.ts")
 
 tasks.register<JavaExec>("generateStringResources") {
     group = "build"
@@ -49,8 +48,6 @@ tasks.register<JavaExec>("generateStringResources") {
 tasks.test {
     systemProperty("shelvr.locales", locales.path)
     systemProperty("shelvr.appResources", appResources.path)
-    systemProperty("shelvr.analytics", analyticsEvents.path)
     inputs.dir(locales).withPropertyName("locales").withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.dir(appResources).withPropertyName("appResources").withPathSensitivity(PathSensitivity.RELATIVE)
-    inputs.file(analyticsEvents).withPropertyName("analytics").withPathSensitivity(PathSensitivity.RELATIVE)
 }

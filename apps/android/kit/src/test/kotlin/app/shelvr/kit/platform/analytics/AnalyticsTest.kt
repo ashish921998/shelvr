@@ -1,6 +1,5 @@
 package app.shelvr.kit.platform.analytics
 
-import java.io.File
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -69,16 +68,6 @@ class AnalyticsTest {
         assertEquals(emptyList<AppLifecycle.Event>(), lifecycle.foregrounded("12") { false })
         assertEquals(AnalyticsEvent.APPLICATION_BACKGROUNDED, lifecycle.backgrounded().single().name)
         assertEquals(true, lifecycle.foregrounded("12") { false }.single().properties["from_background"])
-    }
-
-    @Test
-    fun everyProductEventIsNamedAsTheExpoAppNamesIt() {
-        val source = File(System.getProperty("shelvr.analytics")).readText()
-        val block = source.substringAfter("export type AnalyticsEventProperties = {").substringBefore("\n};")
-        val names = Regex("^  ([a-z_]+):", RegexOption.MULTILINE).findAll(block).map { it.groupValues[1] }.toSet()
-        assertTrue(names.size > 20)
-        for (event in AnalyticsEvent.product) assertTrue("$event is not in analytics.ts", event in names)
-        assertTrue(Regex("notification_opened: \\{ notification_kind: string; notification_id: string \\}").containsMatchIn(block))
     }
 
     private fun encode(value: Any?): JsonElement = when (value) {
