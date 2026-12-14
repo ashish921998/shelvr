@@ -3,59 +3,13 @@ import ShelvrKit
 import SwiftUI
 
 enum HomeTab: CaseIterable {
-  case calendar, map, explore
+  case map, explore
 
   var titleKey: String {
     switch self {
-    case .calendar: "navigation.calendar"
     case .map: "navigation.map"
-    case .explore: "navigation.explore"
+    case .explore: "navigation.library"
     }
-  }
-
-  var symbol: String {
-    switch self {
-    case .calendar: "calendar"
-    case .map: "map"
-    case .explore: "square.stack"
-    }
-  }
-}
-
-struct HomeTabBar: View {
-  @Binding var selection: HomeTab
-  @Environment(\.copy) private var copy
-  @Environment(\.dynamicTypeSize) private var typeSize
-  @Environment(\.palette) private var palette
-
-  var body: some View {
-    HStack(spacing: 0) {
-      ForEach(HomeTab.allCases, id: \.self) { tab in
-        let selected = tab == selection
-        Button { selection = tab } label: {
-          VStack(spacing: 4) {
-            Image(systemName: tab.symbol)
-              .symbolVariant(selected ? .fill : .none)
-              .font(.system(size: 20, weight: .medium))
-              .frame(height: 26)
-            if !typeSize.isAccessibilitySize {
-              Text(copy(tab.titleKey)).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
-            }
-          }
-          .foregroundStyle(selected ? palette.windowText : palette.windowText.opacity(0.55))
-          .frame(maxWidth: .infinity, minHeight: 52)
-          .contentShape(Rectangle())
-        }
-        .buttonStyle(HomeBarPressStyle())
-        .accessibilityLabel(copy(tab.titleKey))
-        .accessibilityAddTraits(selected ? [.isSelected, .isButton] : .isButton)
-        .accessibilityShowsLargeContentViewer { Label(copy(tab.titleKey), systemImage: tab.symbol) }
-      }
-    }
-    .padding(.horizontal, 16)
-    .padding(.top, 8)
-    .padding(.bottom, 2)
-    .sensoryFeedback(.selection, trigger: selection)
   }
 }
 
@@ -76,13 +30,6 @@ struct HomeHeader<Title: View, Extra: View>: View {
       title
       Spacer(minLength: 8)
       extra
-      Button { open("/add-spots") } label: {
-        Image(systemName: "plus").font(.system(size: 18, weight: .bold))
-          .foregroundStyle(palette.onInk)
-          .frame(width: ShelvrStyle.hitTarget, height: ShelvrStyle.hitTarget)
-          .background(palette.ink, in: HomeHeaderShape())
-      }
-      .accessibilityLabel(copy("common.add"))
       Button { open("/profile") } label: {
         Image(systemName: "person.fill").font(.system(size: 18, weight: .semibold))
           .foregroundStyle(palette.muted)
