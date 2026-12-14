@@ -294,8 +294,9 @@ private struct SpotCard: View {
             Text(pin.name).font(.subheadline.weight(.semibold)).lineLimit(wide ? 3 : 1)
             if let detail { Text(detail).font(.caption).foregroundStyle(palette.muted).lineLimit(1) }
           }
+          .frame(maxWidth: wide ? 220 : 130, alignment: .leading)
+          .fixedSize(horizontal: false, vertical: true)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
       }
       .buttonStyle(.plain)
@@ -312,7 +313,6 @@ private struct SpotCard: View {
     .padding(.leading, ShelvrStyle.Space.related)
     .padding(.trailing, ShelvrStyle.Space.tight)
     .padding(.vertical, ShelvrStyle.Space.related)
-    .frame(width: wide ? 300 : 240, alignment: .leading)
     .frame(maxHeight: .infinity)
     .background(palette.surface, in: .rect(cornerRadius: ShelvrStyle.Radius.card, style: .continuous))
     .overlay {
