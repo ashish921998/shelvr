@@ -180,6 +180,7 @@ struct MapCanvas: UIViewControllerRepresentable {
         pins[place.id] = pin
         added.append(pin)
       }
+      pickAnimations.formIntersection(ids)
       map.addAnnotations(added)
     }
 
