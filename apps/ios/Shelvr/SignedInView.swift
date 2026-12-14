@@ -11,6 +11,8 @@ struct SignedInView: View {
   @Environment(\.copy) private var copy
   @Environment(\.palette) private var palette
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.dynamicTypeSize) private var toolbarTextSize
+  @ScaledMetric(relativeTo: .caption2) private var preferredActionWidth: CGFloat = 76
   @State private var tab = HomeTab.map
   @State private var mapSearchFocused = false
   @State private var mapCity: String?
@@ -26,22 +28,18 @@ struct SignedInView: View {
   @State private var cancelSurveyShowing = false
 
   private var homeViews: some View {
-    return VStack(spacing: 0) {
-      TabView(selection: $tab) {
-        Tab(value: HomeTab.calendar) { tabRoot(.calendar, palette: palette) { CalendarView(palette: palette, city: mapCity) } }
-        Tab(value: HomeTab.map) {
-          SavedPlacesMap(open: open, plan: { setPath(path + [$0]) }, cityInView: $mapCity, searchFocusChanged: { mapSearchFocused = $0 })
-            .toolbar(.hidden, for: .tabBar)
-        }
-        Tab(value: HomeTab.explore) {
-          tabRoot(.explore, palette: palette) { ExploreView(savedLink: $savedLink) }
-        }
+    TabView(selection: $tab) {
+      Tab(value: HomeTab.map) {
+        SavedPlacesMap(open: open, plan: { setPath(path + [$0]) }, cityInView: $mapCity, barHeight: homeBarHeight, searchFocusChanged: { mapSearchFocused = $0 })
+          .safeAreaInset(edge: .bottom) { homeBarSlot }
+          .toolbar(.hidden, for: .tabBar)
       }
-      .ignoresSafeArea(.container, edges: .top)
-      .mask { UnevenRoundedRectangle(bottomLeadingRadius: 40, bottomTrailingRadius: 40, style: .continuous).padding(.top, -120) }
-      homeBarSlot
+      Tab(value: HomeTab.explore) {
+        tabRoot(.explore, palette: palette) { ExploreView(savedLink: $savedLink) }
+          .safeAreaInset(edge: .bottom) { homeBarSlot }
+      }
     }
-    .background(palette.window.ignoresSafeArea())
+    .ignoresSafeArea(.container, edges: .top)
   }
 
   private func tabRoot(_ tab: HomeTab, palette: HomeChromePalette, @ViewBuilder content: () -> some View) -> some View {
@@ -67,10 +65,79 @@ struct SignedInView: View {
 
   private var homeBarSlot: some View {
     ZStack {
-      if showHomeActions { HomeTabBar(selection: $tab).transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity)) }
+      if showHomeActions { homeBar.transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity)) }
     }
     .animation(.snappy(duration: 0.3), value: showHomeActions)
     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { homeBarHeight = $0 }
+  }
+
+  private func homeAction(_ key: String, symbol: String, highlighted: Bool = false, action: @escaping () -> Void) -> some View {
+    let title = copy(key)
+    let icon = Image(systemName: symbol)
+      .contentTransition(.symbolEffect(.replace.downUp))
+    return Button(action: action) {
+      Group {
+        if !toolbarTextSize.isAccessibilitySize {
+          VStack(spacing: 3) {
+            Group {
+              if highlighted { addBadge(size: 30) }
+              else { icon.font(.title3.weight(.semibold)) }
+            }
+            .dynamicTypeSize(...DynamicTypeSize.xLarge).frame(height: 30)
+            Text(title).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+              .id(title).transition(.blurReplace)
+          }
+        } else if highlighted {
+          addBadge(size: 40)
+        } else {
+          Text(title).font(.headline).lineLimit(1).minimumScaleFactor(0.45)
+            .id(title).transition(.blurReplace)
+        }
+      }
+      .frame(width: min(96, max(76, preferredActionWidth)), height: 48)
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(HomeBarPressStyle())
+    .accessibilityLabel(title)
+    .accessibilityShowsLargeContentViewer { Label(title, systemImage: symbol) }
+  }
+
+  private var homeBar: some View {
+    let row = HStack(spacing: 4) {
+      homeAction(tab == .map ? "navigation.library" : "navigation.map",
+        symbol: tab == .map ? "books.vertical.fill" : "map.fill") {
+        tab = tab == .map ? .explore : .map
+      }
+      homeAction("common.add", symbol: "plus", highlighted: true) { open("/add-spots") }
+      homeAction("plan.goOut", symbol: "figure.walk", action: goOut)
+    }
+    .imageScale(.large)
+    .padding(.horizontal, 14).padding(.vertical, 6)
+    .foregroundStyle(.primary)
+    .animation(.snappy(duration: 0.3), value: tab)
+    .sensoryFeedback(.selection, trigger: tab)
+    return Group {
+      if #available(iOS 26, *) { row.glassEffect(.regular.interactive(), in: Capsule()) }
+      else { row.background(.regularMaterial, in: Capsule()) }
+    }
+  }
+
+  private func addBadge(size: CGFloat) -> some View {
+    Image(systemName: "plus")
+      .font(size > 30 ? .title3.bold() : .subheadline.bold())
+      .dynamicTypeSize(...DynamicTypeSize.large)
+      .foregroundStyle(palette.onHoney)
+      .frame(width: size, height: size)
+      .background(palette.honey, in: Circle())
+  }
+
+  private func goOut() {
+    var route = URLComponents()
+    route.path = "/go-out"
+    if tab == .map, let mapCity {
+      route.queryItems = [URLQueryItem(name: "city", value: mapCity)]
+    }
+    if let url = route.string { open(url) }
   }
 
   private var readyPersonalRequest: UUID? {
