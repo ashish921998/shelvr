@@ -13,7 +13,7 @@ struct PassportBadgeView: View {
   @State private var now = Date()
   @State private var failures = Set<String>()
   @State private var attempt = 0
-  @AppStorage("swift.passport.badgeRowsByAccount") private var savedRows = ""
+  @AppStorage(PassportBadgeRows.key) private var savedRows = ""
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
