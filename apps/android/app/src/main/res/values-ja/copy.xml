@@ -1159,6 +1159,7 @@
     <string name="spots_removePlace" formatted="false">この保存から%{name}を削除</string>
     <string name="spots_noneLeft" formatted="false">この保存に残っている場所はありません</string>
     <string name="spots_fixPlaces" formatted="false">場所が違う・足りない場合</string>
+    <string name="spots_addMissing" formatted="false">足りない場所がある場合</string>
     <string name="placeCategory_restaurant" formatted="false">レストラン</string>
     <string name="placeCategory_foodMarket" formatted="false">食料品店</string>
     <string name="placeCategory_cafe" formatted="false">カフェ</string>

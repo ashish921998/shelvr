@@ -1159,6 +1159,7 @@
     <string name="spots_removePlace" formatted="false">이 저장에서 %{name} 삭제</string>
     <string name="spots_noneLeft" formatted="false">이 저장에 남은 장소가 없어요</string>
     <string name="spots_fixPlaces" formatted="false">장소가 틀리거나 빠졌나요?</string>
+    <string name="spots_addMissing" formatted="false">빠진 장소가 있나요?</string>
     <string name="placeCategory_restaurant" formatted="false">레스토랑</string>
     <string name="placeCategory_foodMarket" formatted="false">식료품점</string>
     <string name="placeCategory_cafe" formatted="false">카페</string>

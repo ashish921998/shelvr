@@ -1218,6 +1218,7 @@
   "spots.removePlace": "Retirer %{name} de cet enregistrement",
   "spots.noneLeft": "Plus aucune adresse dans cet enregistrement",
   "spots.fixPlaces": "Une adresse erronée ou manquante ?",
+  "spots.addMissing": "Il manque une adresse ?",
   "placeCategory.restaurant": "Restaurant",
   "placeCategory.foodMarket": "Marché",
   "placeCategory.cafe": "Café",

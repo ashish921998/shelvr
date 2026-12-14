@@ -56,6 +56,11 @@ struct SaveSpotRevealView: View {
             .padding(.top, -ShelvrStyle.Radius.story)
         }
           .navigationBarTitleDisplayMode(.inline)
+          .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+              Button(copy("common.done")) { Task { await leaveAfterWrite(.done) } }.disabled(busy)
+            }
+          }
           .task { latched = city; pinCount = pins.count; report("share_spots_revealed", ["pin_count": pins.count, "waited_ms": waited(context.date)]) }
       }
     }
@@ -91,42 +96,18 @@ struct SaveSpotRevealView: View {
         }
       }
       .padding(.horizontal, ShelvrStyle.Space.screen)
-      if !kept.isEmpty { cards(pins: pins, kept: kept) }
-      let stacked = typeSize.isAccessibilitySize
-      let layout = stacked ? AnyLayout(VStackLayout(spacing: ShelvrStyle.Space.related))
-        : AnyLayout(HStackLayout(spacing: ShelvrStyle.Space.related))
-      layout {
+      cards(pins: pins, kept: kept)
+      Group {
         if kept.isEmpty {
           Button(copy("common.done")) { Task { await leaveAfterWrite(.done) } }
-            .buttonStyle(ShelvrPrimaryStyle(compact: true))
         } else {
-          Button(copy("common.done")) { Task { await leaveAfterWrite(.done) } }
-            .buttonStyle(SpotsSecondaryStyle(fill: stacked))
-            .fixedSize(horizontal: !stacked, vertical: false)
           Button(copy("spots.openCity", ["city": city])) {
             Analytics.capture("share_spots_city_opened", ["pin_count": kept.count])
             Task { await leaveAfterWrite(.city(city)) }
           }
-          .buttonStyle(ShelvrPrimaryStyle(compact: true))
         }
       }
-      .padding(.horizontal, ShelvrStyle.Space.screen)
-      Button {
-        Analytics.capture("share_spots_fix_opened", ["pin_count": pinCount, "staged_removals": staged.count])
-        Task { await leaveAfterWrite(.fix) }
-      } label: {
-        HStack(spacing: ShelvrStyle.Space.related) {
-          Image(systemName: "mappin.and.ellipse").foregroundStyle(palette.muted).accessibilityHidden(true)
-          Text(copy("spots.fixPlaces")).foregroundStyle(palette.primaryText)
-          Spacer(minLength: 0)
-          Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(palette.muted)
-            .accessibilityHidden(true)
-        }
-        .font(.body.weight(.medium))
-        .frame(minHeight: ShelvrStyle.hitTarget)
-        .contentShape(Rectangle())
-      }
-      .buttonStyle(.plain)
+      .buttonStyle(ShelvrPrimaryStyle(compact: true))
       .padding(.horizontal, ShelvrStyle.Space.screen)
       if let undo { undoBar(undo) } else if let failedExit { retryBar(failedExit, city: city, kept: kept) }
     }
@@ -144,7 +125,7 @@ struct SaveSpotRevealView: View {
   private func cards(pins: [EditablePlace], kept: [EditablePlace]) -> some View {
     ScrollViewReader { reader in
       ScrollView(.horizontal, showsIndicators: false) {
-        LazyHStack(spacing: ShelvrStyle.Space.related) {
+        HStack(spacing: ShelvrStyle.Space.related) {
           ForEach(Array(kept.enumerated()), id: \.offset) { _, pin in
             let place = MapPlace.saved(itemID: id, pin: pin)
             SpotCard(pin: pin, place: place, picked: place?.id == selected, wide: typeSize.isAccessibilitySize) {
@@ -154,7 +135,29 @@ struct SaveSpotRevealView: View {
             }
             .id(place?.id)
           }
+          Button {
+            Analytics.capture("share_spots_fix_opened", ["pin_count": pinCount, "staged_removals": staged.count])
+            Task { await leaveAfterWrite(.fix) }
+          } label: {
+            VStack(spacing: ShelvrStyle.Space.related) {
+              Image(systemName: "plus").font(.title3.weight(.semibold))
+                .frame(width: 40, height: 40).background(palette.well, in: Circle())
+                .accessibilityHidden(true)
+              Text(copy("spots.addMissing")).font(.subheadline.weight(.semibold)).multilineTextAlignment(.center)
+            }
+            .foregroundStyle(palette.primaryText)
+            .padding(ShelvrStyle.Space.row)
+            .frame(width: typeSize.isAccessibilitySize ? 220 : 140)
+            .frame(maxHeight: .infinity)
+            .overlay {
+              RoundedRectangle(cornerRadius: ShelvrStyle.Radius.card, style: .continuous)
+                .strokeBorder(palette.border, style: StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
+            }
+            .contentShape(RoundedRectangle(cornerRadius: ShelvrStyle.Radius.card, style: .continuous))
+          }
+          .buttonStyle(.plain)
         }
+        .fixedSize(horizontal: false, vertical: true)
         .padding(.horizontal, ShelvrStyle.Space.screen)
       }
       .onChange(of: selected) { _, id in
@@ -305,6 +308,7 @@ private struct SpotCard: View {
     .padding([.leading, .vertical], ShelvrStyle.Space.row)
     .padding(.trailing, ShelvrStyle.Space.tight)
     .frame(width: wide ? 280 : 180, alignment: .topLeading)
+    .frame(maxHeight: .infinity, alignment: .top)
     .background(palette.surface, in: .rect(cornerRadius: ShelvrStyle.Radius.card, style: .continuous))
     .overlay {
       RoundedRectangle(cornerRadius: ShelvrStyle.Radius.card, style: .continuous)
@@ -332,24 +336,6 @@ private struct SpotCard: View {
     let key = "placeCategory." + first.lowercased() + category.dropFirst()
     let label = copy(key)
     return label == key ? pin.city : label
-  }
-}
-
-private struct SpotsSecondaryStyle: ButtonStyle {
-  let fill: Bool
-  @Environment(\.palette) private var palette
-  @Environment(\.isEnabled) private var enabled
-
-  func makeBody(configuration: Configuration) -> some View {
-    configuration.label
-      .font(.headline.bold())
-      .padding(.horizontal, ShelvrStyle.Space.focus)
-      .frame(maxWidth: fill ? .infinity : nil, minHeight: ShelvrStyle.compactPrimaryHeight)
-      .foregroundStyle(palette.primaryText)
-      .background(palette.surface, in: Capsule())
-      .overlay { Capsule().strokeBorder(palette.border, lineWidth: 1) }
-      .contentShape(Capsule())
-      .opacity(enabled ? (configuration.isPressed ? 0.78 : 1) : 0.4)
   }
 }
 
