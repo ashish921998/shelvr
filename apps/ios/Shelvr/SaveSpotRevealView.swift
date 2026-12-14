@@ -56,8 +56,12 @@ struct SaveSpotRevealView: View {
             .onChange(of: places.map(\.id)) {
               if !userMoved { camera = .init(action: .overview(places)) }
             }
-          sheet(city: city, pins: pins, spots: spots)
-            .padding(.top, -ShelvrStyle.Radius.story)
+          ViewThatFits(in: .vertical) {
+            sheet(city: city, pins: pins, spots: spots)
+            ScrollView { sheet(city: city, pins: pins, spots: spots) }
+          }
+          .padding(.top, -ShelvrStyle.Radius.story)
+          .layoutPriority(1)
         }
           .navigationBarTitleDisplayMode(.inline)
           .toolbar {
@@ -258,7 +262,7 @@ struct SaveSpotRevealView: View {
 private struct Spot: Identifiable {
   let pin: EditablePlace
   let place: MapPlace?
-  var id: String { pin.name }
+  var id: String { [pin.name, pin.appleId ?? "", pin.lat.map { "\($0)" } ?? "", pin.lng.map { "\($0)" } ?? ""].joined(separator: "|") }
 }
 
 private struct SpotCard: View {
