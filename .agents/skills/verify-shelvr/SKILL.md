@@ -113,7 +113,7 @@ nothing is started by hand. Before a run:
   `tests/seeded-home.ts`) signs in as the anonymous dev user and taps Settings >
   "Reset flow fixtures": a set of saves that group into cities
   (a Lisbon card is one), and Pro. That wipes the
-  dev user's data, so never point it at an account you care about. The CI job
+  dev user's data, so never point it at an account you care about. A run against a local fake-model backend
   sets `E2E_FIXTURE_RESET=backend`, which resets through
   `npx convex run devFixtures:resetAnonymousUsersForE2e` instead; that mutation
   refuses any backend but the local fake-model one, so leave it unset locally.

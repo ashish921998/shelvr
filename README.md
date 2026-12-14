@@ -207,7 +207,7 @@ It needs a booted iOS simulator with the development build
 Convex deployment, and `AUTH_ENABLE_ANONYMOUS=true` on that deployment. The
 app runs in English whatever the simulator's language. Each
 test signs in as the anonymous dev user and resets its data through Settings >
-"Reset flow fixtures" (in CI, `E2E_FIXTURE_RESET=backend` resets it from the
+"Reset flow fixtures" (against a local fake-model backend, `E2E_FIXTURE_RESET=backend` resets it from the
 Convex CLI instead), so run it only against a throwaway dev user.
 
 ```sh
