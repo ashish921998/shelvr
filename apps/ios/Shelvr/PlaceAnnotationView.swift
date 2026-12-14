@@ -24,7 +24,6 @@ final class PlaceAnnotationView: MKAnnotationView {
   private var compact = false
   private var picked = false
   private var pickAnimator: UIViewPropertyAnimator?
-  private var joinsClusters = false
 
   override init(annotation: (any MKAnnotation)?, reuseIdentifier: String?) {
     super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
@@ -89,9 +88,10 @@ final class PlaceAnnotationView: MKAnnotationView {
 
   required init?(coder: NSCoder) { nil }
 
-  func configure(copy: Copy, compact: Bool) {
+  func configure(copy: Copy, compact: Bool, picked: Bool) {
     self.copy = copy
     self.compact = compact
+    if annotation is MapCanvas.Pin { clusteringIdentifier = picked ? nil : "places" }
     updatePresentation()
   }
 
@@ -123,11 +123,6 @@ final class PlaceAnnotationView: MKAnnotationView {
     }
     zPriority = picked ? .max : .defaultUnselected
     accessibilityTraits = picked ? [.button, .selected] : .button
-    syncClustering()
-  }
-
-  private func syncClustering() {
-    clusteringIdentifier = joinsClusters && !picked ? "places" : nil
   }
 
   private enum Face {
@@ -241,8 +236,6 @@ final class PlaceAnnotationView: MKAnnotationView {
 
   private func showPlace(emoji: String?, saved: Bool, visited: Bool, photoFace: Bool, title: String, status: String, color: UIColor) {
     displayPriority = saved ? .defaultHigh : .defaultLow
-    joinsClusters = true
-    syncClustering()
     collisionMode = .circle
     let accent = saved ? color : color.withAlphaComponent(0.66)
     if compact {
@@ -306,8 +299,6 @@ final class PlaceAnnotationView: MKAnnotationView {
 
   private func showCluster(label: String, status: String, saved: Bool, front: UIColor, rear: UIColor) {
     displayPriority = saved ? .defaultHigh : .defaultLow
-    joinsClusters = false
-    clusteringIdentifier = nil
     collisionMode = .circle
     let frontSize: CGFloat = compact ? (saved ? 18 : 15) : 20
     let rearSize: CGFloat = compact ? (saved ? 15 : 13) : 17
@@ -333,8 +324,6 @@ final class PlaceAnnotationView: MKAnnotationView {
 
   private func showStack(title: String, more: String, label: String, status: String, saved: Bool) {
     displayPriority = saved ? .defaultHigh : .defaultLow
-    joinsClusters = false
-    clusteringIdentifier = nil
     collisionMode = .circle
     let side: CGFloat = 52
     let width: CGFloat = 92
