@@ -27,7 +27,7 @@ const steps = [
   },
   {
     title: "Find the places on your map",
-    body: "Shelvr reads the Short’s title and description and finds the places they name. Open Map to see them as pins under their city, and each save links back to the Short.",
+    body: "Shelvr reads the Short and finds the places it names. Open Map to see them as pins under their city, and each save links back to the Short.",
   },
 ];
 
