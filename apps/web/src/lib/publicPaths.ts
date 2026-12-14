@@ -6,6 +6,7 @@ export const PUBLIC_PATHS = [
   "/trip-planner",
   "/save-places-from-reels",
   "/save-tiktok-places-to-map",
+  "/import-google-maps-list",
   "/alternatives",
   "/alternatives/plotline",
   "/alternatives/feedtrip",

@@ -9,6 +9,7 @@ it("links the guide and both planners from every page that shows the footer", ()
     "/reel-place-finder",
     "/save-places-from-reels",
     "/save-tiktok-places-to-map",
+    "/import-google-maps-list",
     "/date-night-planner",
     "/trip-planner",
     "/alternatives",
