@@ -2,7 +2,7 @@
 set -eu
 dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 case "${1:-}" in
-  Debug) envfile="$dir/../../native/.env.local" ;;
+  Debug) envfile="$dir/../.env.local" ;;
   Release) envfile=/dev/null ;;
   *) echo 'Usage: prepare-analytics.sh Debug|Release' >&2; exit 2 ;;
 esac

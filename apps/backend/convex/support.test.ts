@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "./_generated/api";
 import { newConvexTest, signedInUser, setTestConsent } from "./test.setup";
 import { SUPPORT_GUIDE } from "./model/supportGuide";
-import en from "../../native/src/locales/en.json";
+import en from "../../../locales/en.json";
 
 const generateObject = vi.hoisted(() => vi.fn());
 vi.mock("ai", async (original) => ({

@@ -10,7 +10,7 @@ const UI_PATTERNS = [
   /^apps\/native\/src\/(components|widgets)\/.+\.ts$/,
   /^apps\/native\/src\/unistyles\.ts$/,
   /^apps\/native\/src\/lib\/(appearance|appearance-runtime|color|header-layout|motion|tab-bar-motion|onboarding-labels|onboarding-demo|tab-stack-chrome)\.ts$/,
-  /^apps\/native\/src\/locales\/.+\.json$/,
+  /^locales\/.+\.json$/,
   /^apps\/native\/locales\//,
   /^apps\/native\/assets\//,
   /^apps\/native\/modules\//,
@@ -41,8 +41,7 @@ const MEDIA = /\.(png|jpe?g|gif|webp|heic|mp4|mov|webm)$/i;
 
 const EVIDENCE_DIR = /(^|\/)\.?pr-evidence\//;
 
-const MEDIA_OUTSIDE_ASSETS =
-  /^(docs|\.github)\/|^[^/]+$|^tools\/(?!e2e\/fixtures\/)/;
+const MEDIA_OUTSIDE_ASSETS = /^(docs|\.github|tools)\/|^[^/]+$/;
 
 export function isCommittedEvidence(path) {
   return (

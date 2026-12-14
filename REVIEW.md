@@ -140,5 +140,4 @@ Evidence (the check only sees that each section is filled in; you check it is tr
 - [ ] It was taken on the current commit, or later commits cannot change what it shows.
 - [ ] It shows what it claims: a passing run, the screen described.
 - [ ] "Not verified" names what was skipped, and nothing risky hides there.
-- [ ] A change to a flow in `tools/e2e` says whether that flow was run.
 - [ ] The Review section has a count line, and each Important finding is fixed or answered.

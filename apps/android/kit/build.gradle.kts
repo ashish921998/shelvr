@@ -34,13 +34,13 @@ animalsniffer {
     sourceSets = listOf(project.sourceSets.main.get())
 }
 
-val locales = rootProject.file("../native/src/locales")
+val locales = rootProject.file("../../locales")
 val appResources = rootProject.file("app/src/main/res")
 val analyticsEvents = rootProject.file("../native/src/lib/analytics.ts")
 
 tasks.register<JavaExec>("generateStringResources") {
     group = "build"
-    description = "Writes the app's string resources from apps/native/src/locales."
+    description = "Writes the app's string resources from locales/."
     classpath = sourceSets["main"].runtimeClasspath
     mainClass.set("app.shelvr.kit.platform.copy.StringResources")
     args(locales.path, appResources.path)

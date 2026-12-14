@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Generated from apps/native/src/locales/ja.json by ./gradlew :kit:generateStringResources. Do not edit. -->
+<!-- Generated from locales/ja.json by ./gradlew :kit:generateStringResources. Do not edit. -->
 <resources xmlns:tools="http://schemas.android.com/tools">
     <string name="copy_locale">ja</string>
     <string name="tripShare_manage" formatted="false">共有中の旅行リンク</string>

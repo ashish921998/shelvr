@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import en from "@/locales/en.json";
-import fr from "@/locales/fr.json";
+import en from "../../../../locales/en.json";
+import fr from "../../../../locales/fr.json";
 import { translate } from "./i18n-core";
 
 describe("translate", () => {

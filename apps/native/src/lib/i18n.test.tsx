@@ -5,8 +5,8 @@ import { t, useAppLocale, localizeError, formattingLocale } from "./i18n";
 import { canonicalizeTag, resolveLocale, translate } from "./i18n-core";
 import { formatShortDate } from "./date";
 import { progressLine } from "./city-progress";
-import de from "@/locales/de.json";
-import ja from "@/locales/ja.json";
+import de from "../../../../locales/de.json";
+import ja from "../../../../locales/ja.json";
 
 const device = vi.hoisted(() => ({
   tag: "en-US",

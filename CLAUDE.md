@@ -31,7 +31,7 @@ Use `pnpm`. `pnpm run check` from the repo root runs the full local gate, includ
 audit. GitHub CI runs `check:code`. The pre-push hook runs Git's whitespace and conflict-marker check
 on the branch changes. Use focused local checks while iterating. `pnpm dev` does not start the
 backend: run `pnpm --filter backend exec convex dev` in a second terminal, which also keeps
-`convex/_generated/*` in sync. After changing copy, run `pnpm localization:generate`.
+`convex/_generated/*` in sync. After changing copy in `locales/`, run `pnpm localization:generate`.
 
 Before UI work read [design system](docs/architecture/design-system.md); before visible copy
 read [localization](docs/architecture/localization.md); before simulator QA read
@@ -105,13 +105,14 @@ The variables are listed in code, not here:
 - Native app: `apps/native/.example.env`, plus `apps/native/app.config.js` and the profiles in
   `apps/native/eas.json`, which set `APP_VARIANT` (and `ANDROID_BUILD_ARCHS` on the
   development profiles)
+- Swift app: `apps/ios/.example.env` (Debug SDK settings and the local simulator ids)
 - Web app: `apps/web/.env.example`
 - Convex deployment: the `env` block in `apps/backend/convex/convex.config.ts`, where the schema
   requires only `GOOGLE_GENERATIVE_AI_API_KEY`. Convex Auth's `JWT_PRIVATE_KEY`, `JWKS`,
   `AUTH_GOOGLE_*` and `AUTH_APPLE_*` are not declared there; `README.md` → Convex Auth sets
   them up
 
-The Convex CLI reads and writes `apps/backend/.env.local` (`CONVEX_DEPLOYMENT` and the deployment URLs). For the app, copy `apps/native/.example.env` to `apps/native/.env.local`. To see what a variable does,
+The Convex CLI reads and writes `apps/backend/.env.local` (`CONVEX_DEPLOYMENT` and the deployment URLs). For the Expo app, copy `apps/native/.example.env` to `apps/native/.env.local`; for the Swift app, copy `apps/ios/.example.env` to `apps/ios/.env.local`. To see what a variable does,
 read the code that reads it. Feature switches such as `FREE_SAVES_ENABLED`, `SAVE_REMINDERS_ENABLED`,
 `PLAN_VOTE_PUSH_ENABLED` and `VIDEO_TRANSCRIPTS_ENABLED` stay off until set to `"true"`, so a deploy
 never turns one on.

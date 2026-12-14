@@ -1,13 +1,19 @@
 # Shelvr for iOS
 
-Open `Shelvr.xcodeproj` in Xcode and run the Shelvr scheme on an iOS 18 or newer device. Debug installs Shelvr Preview beside the Expo development app and connects to the development Convex deployment.
+Open `Shelvr.xcodeproj` in Xcode and run the Shelvr scheme on an iOS 18 or newer device. Debug installs Shelvr Preview and connects to the development Convex deployment.
 
 ## Development
 
-Prepare the development SDK settings from `apps/native/.env.local` or the current environment. The scripts write the gitignored `Config/Secrets.xcconfig`.
+Copy the template once:
 
 ```sh
 cd apps/ios
+cp .example.env .env.local
+```
+
+Then fill in `POSTHOG_PROJECT_TOKEN` in `.env.local` with the development PostHog project's token (`prepare-analytics.sh` stops without one) and prepare the development SDK settings from it or the current environment. The scripts write the gitignored `Config/Secrets.xcconfig`.
+
+```sh
 Config/prepare-billing.sh Debug
 Config/prepare-analytics.sh Debug
 swift test --package-path ShelvrKit --skip Live
@@ -21,7 +27,7 @@ Release builds run on Xcode Cloud and upload to TestFlight. Release uses the exi
 
 Setting up the workflow for the first time has to happen in Xcode. Because the bundle identifier comes from `Config/*.xcconfig`, Apple asks for one extra step first: temporarily set the Shelvr target's bundle identifier to `app.shelvr.save` in Signing & Capabilities, then create the workflow. Then discard that project change (`git restore Shelvr.xcodeproj`) so Debug and Release take their identifiers from `Config/*.xcconfig` again; left in place, it gives Debug the production identifier and breaks local builds of its extensions. Xcode then can't list the workflow or its builds, so use App Store Connect (the app → Xcode Cloud) for both.
 
-Before Xcode archives, `ci_scripts/ci_post_clone.sh` writes the gitignored `Config/Secrets.xcconfig` from the workflow's secret environment variables (`EXPO_PUBLIC_REVENUECAT_IOS_KEY`, `POSTHOG_PROJECT_TOKEN` and the optional `POSTHOG_HOST`, the same names as the EAS production environment) and sets `CURRENT_PROJECT_VERSION` to the Xcode Cloud build number. It fails the build when a value is missing or malformed, or when the build number is 73 or lower: 73 is the last build made on a Mac. It never prints the values. The workflow archives the Shelvr scheme for iOS with TestFlight and App Store deployment preparation, and its post-action sends the build to internal testers.
+Before Xcode archives, `ci_scripts/ci_post_clone.sh` writes the gitignored `Config/Secrets.xcconfig` from the workflow's secret environment variables (`EXPO_PUBLIC_REVENUECAT_IOS_KEY`, `POSTHOG_PROJECT_TOKEN` and the optional `POSTHOG_HOST`) and sets `CURRENT_PROJECT_VERSION` to the Xcode Cloud build number. It fails the build when a value is missing or malformed, or when the build number is 73 or lower: 73 is the last build made on a Mac. It never prints the values. The workflow archives the Shelvr scheme for iOS with TestFlight and App Store deployment preparation, and its post-action sends the build to internal testers.
 
 ### Fallback: building on a Mac
 
@@ -31,7 +37,7 @@ If Xcode Cloud is unavailable, run this from `apps/ios` with a build number abov
 Config/release.sh 200
 ```
 
-The script reads the same production SDK settings from the EAS production environment, so it needs `eas login` and `pnpm install` in the checkout. It archives every target with that build number and uploads the archive. It uses the Apple account signed in to Xcode, or an App Store Connect API key when `APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID` and `APP_STORE_CONNECT_KEY_PATH` are set. Pass `export` as a second argument to write a signed `.ipa` to `build/release-<number>` without uploading it. After a fallback build, set Xcode Cloud's next build number above it (App Store Connect → Xcode Cloud → Settings → Build Number), or the next Xcode Cloud upload collides. The full migration plan and release gates are in [the Swift migration plan](../../docs/plans/swift-migration.md).
+Export the production SDK settings first (`EXPO_PUBLIC_REVENUECAT_IOS_KEY`, `POSTHOG_PROJECT_TOKEN` and the optional `POSTHOG_HOST`): Xcode Cloud does not show its secrets again, so copy them from the RevenueCat and PostHog dashboards, or run `eas env:list production --include-sensitive` from `apps/native` while EAS still holds them. Use the production PostHog project, never the Debug one in `.env.local`. The script stops when a value is missing or malformed. It archives every target with that build number and uploads the archive. It uses the Apple account signed in to Xcode, or an App Store Connect API key when `APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID` and `APP_STORE_CONNECT_KEY_PATH` are set. Pass `export` as a second argument to write a signed `.ipa` to `build/release-<number>` without uploading it. After a fallback build, set Xcode Cloud's next build number above it (App Store Connect → Xcode Cloud → Settings → Build Number), or the next Xcode Cloud upload collides. The full migration plan and release gates are in [the Swift migration plan](../../docs/plans/swift-migration.md).
 
 ## Design system
 

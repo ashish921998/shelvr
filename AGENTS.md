@@ -102,7 +102,9 @@ and paths that start with `convex/` are under `apps/backend`. Paths that start w
   `onboarding-steps.ts`, `onboarding-progress.ts` (where the person is in the
   flow: steps, answers, skip and back rules, step analytics) and
   `pending-onboarding.ts` (the handoff finished onboarding leaves).
-- **Copy:** `src/locales/en.json` is the source catalog; `t()` and
+- **Copy:** `locales/en.json` at the repository root is the source catalog
+  for every app and the backend, with the locale list in
+  `locales/localization.config.json`; in the Expo app `t()` and
   `useAppLocale()` come from `src/lib/i18n.ts`. `src/locales/catalogs.ts`,
   `src/locales/message-types.ts` and
   `convex/model/notificationTranslations.json` are written by
@@ -156,15 +158,15 @@ and paths that start with `convex/` are under `apps/backend`. Paths that start w
   setup, the dev client link, sign-in, fixtures, and forcing onboarding or the
   paywall.
   For local development and agent testing, use the `E2E_DEVICE` in the
-  gitignored `tools/e2e/.env.local` when present, including when passing
-  `--device` to an Expo build. Final QA uses its `E2E_QA_DEVICE` explicitly;
+  gitignored `apps/ios/.env.local` when present, including when passing
+  `--device` to a build. Final QA uses its `E2E_QA_DEVICE` explicitly;
   keep that simulator stock and never apply SimSlim to it. An explicit user
   device request takes precedence. If the configured development device is
   missing, report it rather than falling back to the final-QA device.
   New worktrees copy that local file from the main checkout before choosing
   a development device.
 - **Proving a change on the simulator:** `.agents/skills/verify-shelvr`
-  drives the `tools/e2e` suite and maps the core features it covers to their tests.
+  builds the SwiftUI app, installs it and drives it through Argent.
 - **Proving account deletion:** `.agents/skills/account-deletion` runs
   `convex/accountDeletion.test.ts` and says how to read a failure. Use it before
   changing the deletion drain in `convex/users.ts`, a table with a user key, an
@@ -315,7 +317,6 @@ cannot happen.
 | Complexity limits, zero lint warnings                                                                        | ESLint `complexity`, `max-*`, `--max-warnings 0`                                                                 | `lint`                               |
 | No `console.*` in app code outside the loggers                                                               | ESLint `no-console` (native `src/` allows `warn`)                                                                | `lint`                               |
 | GitHub runs the full `check:code` gate                                                                       | CI `Gate` step                                                                                                   | CI `check`                           |
-| Local E2E settings precede launch values; overrides and CI semantics hold                                    | `tools/e2e-config.test.mjs` imports config and launch settings in isolated processes                             | `check:code`                         |
 | Pre-push checks branch diffs with Git and skips deletes and tags                                             | `tools/pre-push.test.mjs` pushes through the real hook                                                           | `check:code`                         |
 | Convex modules the app imports pull in no server-only package (zod, ai, linkedom)                            | `src/lib/client-bundle-imports.test.ts` walks their imports                                                      | `check:code`                         |
 | `_generated/api.d.ts` lists every Convex module                                                              | `tools/verify-convex-codegen.mjs`                                                                                | `check:code`                         |
@@ -324,7 +325,7 @@ cannot happen.
 | No dead code; one version per dependency                                                                     | Knip, Syncpack                                                                                                   | `check:code`                         |
 | `tools/*.test.mjs` that run git use `createRepo()`                                                           | `tools/temp-repo.test.mjs`                                                                                       | `check:code`                         |
 | App Review notes quote only text in `en.json`, the App Intents or the paywall list                           | `tools/onboarding-sync.test.mjs` (bold is read only under Onboarding)                                            | `check:code`                         |
-| Notes and e2e helpers are walked when the onboarding flow version moves                                      | The same test checks their numbers in `tools/onboarding-walks.json`, not the walk                                | `check:code`, number only            |
+| App Review notes are walked when the onboarding flow version moves                                           | The same test checks their numbers in `tools/onboarding-walks.json`, not the walk                                | `check:code`, number only            |
 | The paste-ready App Review notes fit App Store Connect's 4,000 characters                                    | `tools/onboarding-sync.test.mjs` counts the block after the intro, newlines included                             | `check:code`                         |
 | Public Convex `args` and `returns` stay compatible                                                           | `tools/verify-convex-api.mjs` from the fork point; one trailer acknowledges the whole range                      | CI `convex api contract`             |
 | No new code comments: run `/pstack:no-comments`. A comment on a rule we cannot change takes `Comments: kept` | `tools/verify-comments.mjs` fails a file whose comment count rises from the fork point                           | CI `convex api contract`             |

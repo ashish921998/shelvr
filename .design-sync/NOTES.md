@@ -138,7 +138,7 @@ What can go stale without failing loudly:
   follow a change to the colors (`primarySoft` fill, `primary` stroke).
 - Preview copy mirrors app strings that can change: EmptyState titles and messages
   (tab screens), feedback invitation and cancel survey copy, `CANCEL_REASON_LABELS`,
-  and the Profile and Settings rows (`src/locales/en.json`).
+  and the Profile and Settings rows (`locales/en.json` at the repository root).
   The InlineCard preview re-expresses those screens' button styles as CSS.
 - `TagChip`'s `emphasized` variant is previewed but unused by any screen.
 - Only the light palette is visually graded. Dark values were checked as CSS variables

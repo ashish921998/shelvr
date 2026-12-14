@@ -127,7 +127,7 @@ Shelvr does **not** record microphone audio and does not request microphone acce
 ## Before submitting
 
 - Run `pnpm run check` and test the signed production build on a physical iPhone.
-- Confirm `EXPO_PUBLIC_CONVEX_URL` and `EXPO_PUBLIC_REVENUECAT_IOS_KEY` exist in the EAS production environment.
+- Confirm `EXPO_PUBLIC_REVENUECAT_IOS_KEY` and `POSTHOG_PROJECT_TOKEN` are set as secrets on the Xcode Cloud Release workflow.
 - Confirm the production Convex deployment has working Apple/Google OAuth, AI, and RevenueCat webhook configuration.
 - Confirm the Weekly and Annual subscriptions are attached to the submission, available in every intended territory, and render localized prices and renewal periods on the plan picker.
 - Confirm the Annual 7-day trial offer is available in every intended storefront. Generic app actions use **View Pro plans** because the Weekly plan does not include a trial.

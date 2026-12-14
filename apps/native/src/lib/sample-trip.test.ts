@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import en from "@/locales/en.json";
+import en from "../../../../locales/en.json";
 import { isSampleCity, SAMPLE_CITIES, SAMPLE_CITY_IDS } from "./sample-cities";
 import {
   DEFAULT_SAMPLE_CITY,

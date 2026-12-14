@@ -29,8 +29,8 @@ import {
   digestCopy,
 } from "@convex/model/notificationFields";
 import { describe, expect, it } from "vitest";
-import config from "../../localization.config.json";
-import en from "@/locales/en.json";
+import config from "../../../../locales/localization.config.json";
+import en from "../../../../locales/en.json";
 import { catalogs, isSupportedLocale } from "@/locales/catalogs";
 
 const locales = [...new Set(Object.values(config.storeLocales))]
@@ -60,9 +60,12 @@ describe("shipped localization resources", () => {
     ]);
     expect(Object.keys(catalogs).sort()).toEqual(locales);
     expect(Object.keys(notificationTranslations).sort()).toEqual(locales);
-    for (const directory of ["../locales/", "../../locales/"]) {
+    for (const directory of ["../../../../locales/", "../../locales/"]) {
       const files = readdirSync(new URL(directory, import.meta.url))
-        .filter((file) => file.endsWith(".json"))
+        .filter(
+          (file) =>
+            file.endsWith(".json") && file !== "localization.config.json",
+        )
         .map((file) => file.slice(0, -5))
         .sort();
       expect(files).toEqual(locales);
@@ -102,7 +105,7 @@ describe("shipped localization resources", () => {
   it.each(locales)("%s preserves the complete source contract", (locale) => {
     const messages = JSON.parse(
       readFileSync(
-        new URL(`../locales/${locale}.json`, import.meta.url),
+        new URL(`../../../../locales/${locale}.json`, import.meta.url),
         "utf8",
       ),
     ) as Record<string, string | Record<string, string>>;
@@ -261,18 +264,18 @@ it.each([
   const fixture = mkdtempSync(join(tmpdir(), "shelvr-localization-"));
   try {
     mkdirSync(join(fixture, "tools"));
-    mkdirSync(join(fixture, "apps/native/src/locales"), { recursive: true });
+    mkdirSync(join(fixture, "locales"));
     symlinkSync(join(root, "node_modules"), join(fixture, "node_modules"));
     copyFileSync(
       join(root, "tools/generate-localizations.mjs"),
       join(fixture, "tools/generate-localizations.mjs"),
     );
     writeFileSync(
-      join(fixture, "apps/native/localization.config.json"),
+      join(fixture, "locales/localization.config.json"),
       JSON.stringify({ storeLocales: { "en-US": "en" } }),
     );
     writeFileSync(
-      join(fixture, "apps/native/src/locales/en.json"),
+      join(fixture, "locales/en.json"),
       JSON.stringify({
         ...en,
         "digest.waitingCount": { one: body, other: body },
