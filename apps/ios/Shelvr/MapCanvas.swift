@@ -18,6 +18,7 @@ struct MapCanvas: UIViewControllerRepresentable {
   let onPick: (MapPlace) -> Void
   let onCluster: ([MapPlace]) -> Void
   let onEmptyTap: () -> Void
+  var photoPins = false
 
   func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -360,7 +361,7 @@ struct MapCanvas: UIViewControllerRepresentable {
       let start = CLLocation(latitude: west.latitude, longitude: west.longitude)
       let end = CLLocation(latitude: east.latitude, longitude: east.longitude)
       let metersPerPoint = start.distance(from: end) / (2 * halfSample)
-      let nextCompact = compactPins ? metersPerPoint > 8 : metersPerPoint >= 10
+      let nextCompact = !parent.photoPins && (compactPins ? metersPerPoint > 8 : metersPerPoint >= 10)
       let changedStyle = nextCompact != compactPins
       compactPins = nextCompact
       if nextCompact {
