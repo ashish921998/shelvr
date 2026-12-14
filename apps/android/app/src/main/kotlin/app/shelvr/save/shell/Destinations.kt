@@ -33,6 +33,7 @@ import app.shelvr.save.library.LibraryItemScreen
 import app.shelvr.save.library.LibraryListScreen
 import app.shelvr.save.library.LibraryRoute
 import app.shelvr.save.library.PlaceEditorScreen
+import app.shelvr.save.library.SaveSpotRevealScreen
 import app.shelvr.save.library.activityLibrary
 import app.shelvr.save.pro.PersonalAccess
 import app.shelvr.save.saving.AddSpotsScreen
@@ -70,6 +71,17 @@ fun Destination(
         }
         link.path == listOf("how-to-share") -> DestinationScaffold(stringResource(R.string.addSheet_howToShare), leave) {
             PersonalAccess(leave) { HowToShareScreen() }
+        }
+        link.path.size == 2 && link.path[0] == "spots" -> {
+            val id = link.path[1]
+            SaveSpotRevealScreen(
+                id,
+                activityLibrary().repository,
+                back = leave,
+                skip = { shell.spotsSkipped(link) },
+                finish = { shell.spotsFinished(link, it) },
+                fix = { if (isTop()) shell.open(LibraryRoute.EditPlaces(id).link) },
+            )
         }
         library != null -> LibraryDestination(library, shell, openUrl, leave)
         city != null -> CityFlow(city, onExit = leave, openOther = shell::open)

@@ -146,6 +146,30 @@ class ShellViewModelTest {
     }
 
     @Test
+    fun aPastedLinkRevealsItsSpotsThenOpensTheCityOnTheMap() {
+        val shell = ShellViewModel(SavedStateHandle())
+        shell.select(HomeTab.LIBRARY)
+        shell.open("/add")
+        shell.spotsSaved("item1")
+        val spots = AppLink.parse("/spots/item1")!!
+        assertEquals(listOf(spots), shell.state.value.stack)
+        shell.spotsFinished(AppLink.parse("/spots/other")!!, "Paris")
+        assertEquals(listOf(spots), shell.state.value.stack)
+        shell.spotsFinished(spots, "Paris")
+        assertEquals(HomeTab.MAP, shell.state.value.tab)
+        assertEquals(listOf(paris), shell.state.value.stack)
+    }
+
+    @Test
+    fun aRevealWithNoSpotsFallsBackToTheSavedLinkSnackbar() {
+        val shell = ShellViewModel(SavedStateHandle())
+        shell.spotsSaved("item1")
+        shell.spotsSkipped(AppLink.parse("/spots/item1")!!)
+        assertTrue(shell.state.value.stack.isEmpty())
+        assertEquals("item1", shell.savedLink.value)
+    }
+
+    @Test
     fun anEarlierSnackbarLeavesANewerSavedLink() {
         val shell = ShellViewModel(SavedStateHandle())
         shell.linkSaved("item1")

@@ -191,6 +191,18 @@ class ShellViewModel(private val saved: SavedStateHandle) : ViewModel() {
         _savedLink.value = id
     }
 
+    fun spotsSaved(id: String) = update(_state.value.copy(stack = listOf(AppLink(listOf("spots", id)))))
+
+    fun spotsFinished(link: AppLink, city: String?) {
+        if (_state.value.stack.lastOrNull() != link) return
+        val home = _state.value.copy(tab = HomeTab.MAP, stack = emptyList())
+        update(city?.let { home.open(AppLink(listOf("city", it))) } ?: home)
+    }
+
+    fun spotsSkipped(link: AppLink) {
+        if (_state.value.stack.lastOrNull() == link) link.path.getOrNull(1)?.let(::linkSaved)
+    }
+
     fun savedLinkShown(id: String) {
         _savedLink.compareAndSet(id, null)
     }
