@@ -81,7 +81,7 @@ struct SignedInView: View {
           VStack(spacing: 3) {
             Group {
               if highlighted { addBadge(size: 30) }
-              else { icon.font(.system(size: 18, weight: .semibold)) }
+              else { icon.font(.title3.weight(.semibold)) }
             }
             .dynamicTypeSize(...DynamicTypeSize.xLarge).frame(height: 30)
             Text(title).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
@@ -124,10 +124,11 @@ struct SignedInView: View {
 
   private func addBadge(size: CGFloat) -> some View {
     Image(systemName: "plus")
-      .font(.system(size: size * 0.5, weight: .bold))
-      .foregroundStyle(.black.opacity(0.85))
+      .font(size > 30 ? .title3.bold() : .subheadline.bold())
+      .dynamicTypeSize(...DynamicTypeSize.large)
+      .foregroundStyle(palette.onHoney)
       .frame(width: size, height: size)
-      .background(Color("AccentColor"), in: Circle())
+      .background(palette.honey, in: Circle())
   }
 
   private func goOut() {
