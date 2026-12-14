@@ -3,7 +3,6 @@ import SwiftUI
 
 struct CityMapCardView: View {
   let city: String
-  @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
   @Environment(\.palette) private var palette
 

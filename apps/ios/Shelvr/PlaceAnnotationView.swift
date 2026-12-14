@@ -157,7 +157,7 @@ final class PlaceAnnotationView: MKAnnotationView {
   }
 
   private func syncPhoto(_ pin: MapCanvas.Pin?) {
-    let source = pin.map { pin in pin.place.photo.map(PlacePhotos.Source.url) ?? .lookAround(pin.place) }
+    let source = pin.map { PlacePhotos.Source.thumbnail(for: $0.place) }
     guard source?.id != photoID else { return }
     photoTask?.cancel()
     photoTask = nil
@@ -224,14 +224,14 @@ final class PlaceAnnotationView: MKAnnotationView {
     kind == nil && !saved ? Self.discoverRim : MapPinPalette.color(for: kind)
   }
 
-  private func badge(width: CGFloat, height: CGFloat, fill: UIColor, rim: UIColor, border: CGFloat) {
-    disc.bounds = CGRect(x: 0, y: 0, width: width, height: height)
+  private func badge(diameter: CGFloat, fill: UIColor, rim: UIColor, border: CGFloat) {
+    disc.bounds = CGRect(x: 0, y: 0, width: diameter, height: diameter)
     disc.center = CGPoint(x: bounds.midX, y: bounds.midY)
     disc.backgroundColor = fill
-    disc.layer.cornerRadius = height / 2
+    disc.layer.cornerRadius = diameter / 2
     disc.layer.borderWidth = border
     disc.layer.borderColor = rim.cgColor
-    disc.layer.shadowPath = UIBezierPath(roundedRect: disc.bounds, cornerRadius: height / 2).cgPath
+    disc.layer.shadowPath = UIBezierPath(roundedRect: disc.bounds, cornerRadius: diameter / 2).cgPath
     glyph.frame = disc.bounds.insetBy(dx: 3, dy: 2)
     symbol.frame = disc.bounds
     check.frame = CGRect(x: disc.frame.maxX - 10, y: disc.frame.minY - 1, width: 14, height: 14)
@@ -248,7 +248,7 @@ final class PlaceAnnotationView: MKAnnotationView {
     if compact {
       bounds.size = saved ? CGSize(width: 21, height: 21) : CGSize(width: 15, height: 15)
       let diameter: CGFloat = saved ? 18 : 9
-      badge(width: diameter, height: diameter, fill: accent,
+      badge(diameter: diameter, fill: accent,
         rim: Self.paper, border: 1.5)
       check.frame = bounds
       check.backgroundColor = .clear
@@ -257,7 +257,7 @@ final class PlaceAnnotationView: MKAnnotationView {
     } else {
       bounds.size = CGSize(width: 34, height: 34)
       let diameter: CGFloat = saved ? 31 : 24
-      badge(width: diameter, height: diameter, fill: saved ? Self.paper : Self.discoverPaper,
+      badge(diameter: diameter, fill: saved ? Self.paper : Self.discoverPaper,
         rim: accent, border: saved ? 1.5 : 1)
       glyph.font = .systemFont(ofSize: saved ? 17 : 13)
       glyph.textColor = Self.ink
@@ -280,14 +280,7 @@ final class PlaceAnnotationView: MKAnnotationView {
       nameLabel.text = title
       let labelHeight = ceil(nameLabel.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height)
       bounds.size = CGSize(width: width, height: side + 6 + labelHeight)
-      disc.bounds = CGRect(x: 0, y: 0, width: side, height: side)
-      disc.center = CGPoint(x: bounds.midX, y: side / 2 + 2)
-      disc.backgroundColor = .clear
-      disc.layer.borderWidth = 0
-      disc.layer.shadowPath = UIBezierPath(roundedRect: disc.bounds, cornerRadius: 14).cgPath
-      photo.layer.cornerRadius = 14
-      photo.frame = disc.bounds
-      photo.isHidden = false
+      showPhoto(side: side, center: CGPoint(x: bounds.midX, y: side / 2 + 2))
       nameLabel.frame = CGRect(x: 0, y: side + 4, width: width, height: labelHeight)
       nameLabel.isHidden = false
       centerOffset = CGPoint(x: 0, y: bounds.midY - disc.center.y)
@@ -300,6 +293,17 @@ final class PlaceAnnotationView: MKAnnotationView {
     accessibilityValue = status
   }
 
+  private func showPhoto(side: CGFloat, center: CGPoint) {
+    disc.bounds = CGRect(x: 0, y: 0, width: side, height: side)
+    disc.center = center
+    disc.backgroundColor = .clear
+    disc.layer.borderWidth = 0
+    disc.layer.shadowPath = UIBezierPath(roundedRect: disc.bounds, cornerRadius: 14).cgPath
+    photo.layer.cornerRadius = 14
+    photo.frame = disc.bounds
+    photo.isHidden = false
+  }
+
   private func showCluster(label: String, status: String, saved: Bool, front: UIColor, rear: UIColor) {
     displayPriority = saved ? .defaultHigh : .defaultLow
     joinsClusters = false
@@ -310,7 +314,7 @@ final class PlaceAnnotationView: MKAnnotationView {
     let offset: CGFloat = compact ? 4 : 5
     rearDot.layer.borderWidth = 1.5
     bounds.size = CGSize(width: frontSize + 2 * offset + 2, height: frontSize + 2 * offset + 2)
-    badge(width: frontSize, height: frontSize, fill: front, rim: Self.paper, border: 1.5)
+    badge(diameter: frontSize, fill: front, rim: Self.paper, border: 1.5)
     disc.center = CGPoint(x: bounds.midX + offset, y: bounds.midY + offset * 0.75)
     rearDot.bounds = CGRect(x: 0, y: 0, width: rearSize, height: rearSize)
     rearDot.center = CGPoint(x: bounds.midX - offset, y: bounds.midY - offset * 0.75)
@@ -344,14 +348,7 @@ final class PlaceAnnotationView: MKAnnotationView {
     nameLabel.attributedText = text
     let labelHeight = ceil(nameLabel.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height)
     bounds.size = CGSize(width: width, height: side + 10 + labelHeight)
-    disc.bounds = CGRect(x: 0, y: 0, width: side, height: side)
-    disc.center = CGPoint(x: bounds.midX - 3, y: side / 2 + 6)
-    disc.backgroundColor = .clear
-    disc.layer.borderWidth = 0
-    disc.layer.shadowPath = UIBezierPath(roundedRect: disc.bounds, cornerRadius: 14).cgPath
-    photo.layer.cornerRadius = 14
-    photo.frame = disc.bounds
-    photo.isHidden = false
+    showPhoto(side: side, center: CGPoint(x: bounds.midX - 3, y: side / 2 + 6))
     rearDot.bounds = disc.bounds
     rearDot.center = CGPoint(x: disc.center.x + 7, y: disc.center.y - 5)
     rearDot.backgroundColor = Self.paper

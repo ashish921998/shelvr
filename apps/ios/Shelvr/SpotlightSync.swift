@@ -83,8 +83,7 @@ struct SpotlightSync: ViewModifier {
       do {
         for try await plan in backend.query("subscriptions:getEntitlement", as: ServerPlan.self, live: true) {
           guard !Task.isCancelled, backend.userID == account, backend.sessionGeneration == session.generation else { return }
-          let expires = plan.status == "lifetime" ? nil : plan.expiresAt.map { Date(timeIntervalSince1970: $0 / 1000) }
-          apply(plan.entitled ? .init(account: account, session: session.generation, expiresAt: expires) : nil)
+          apply(plan.entitled ? .init(account: account, session: session.generation, expiresAt: plan.accessExpiry) : nil)
           delay = 2
           failed = false
         }

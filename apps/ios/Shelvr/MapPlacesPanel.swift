@@ -107,22 +107,9 @@ extension MapPlace {
 struct MapPlaceThumbnail: View {
   let place: MapPlace
   let palette: HomeChromePalette
-  @State private var image: UIImage?
 
   var body: some View {
-    let source = place.photo.map(PlacePhotos.Source.url) ?? .lookAround(place)
-    Group {
-      if let image = image ?? PlacePhotos.shared.cached(source) {
-        Image(uiImage: image).resizable().scaledToFill()
-      } else {
-        icon
-      }
-    }
-    .task(id: source.id) {
-      image = PlacePhotos.shared.cached(source)
-      let loaded = await PlacePhotos.shared.photo(for: source)
-      if !Task.isCancelled { image = loaded }
-    }
+    PlacePhoto(source: .thumbnail(for: place)) { icon }
   }
 
   @ViewBuilder private var icon: some View {

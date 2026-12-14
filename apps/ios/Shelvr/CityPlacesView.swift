@@ -402,23 +402,15 @@ private struct HeroScrollEdge: ViewModifier {
 private struct CityPlacePhoto: View {
   let source: PlacePhotos.Source
   let palette: HomeChromePalette
-  @State private var image: UIImage?
 
   var body: some View {
     palette.frame.aspectRatio(1.1, contentMode: .fit)
       .overlay {
-        if let image = image ?? PlacePhotos.shared.cached(source) {
-          Image(uiImage: image).resizable().scaledToFill()
-        } else {
+        PlacePhoto(source: source) {
           ClayArtwork(icon: .pin, side: 56)
         }
       }
       .clipShape(.rect(cornerRadius: ShelvrStyle.Radius.card, style: .continuous))
       .accessibilityHidden(true)
-      .task(id: source.id) {
-        image = PlacePhotos.shared.cached(source)
-        let loaded = await PlacePhotos.shared.photo(for: source)
-        if !Task.isCancelled { image = loaded }
-      }
   }
 }
