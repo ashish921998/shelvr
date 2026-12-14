@@ -12,6 +12,6 @@ public enum ReviewPrompt {
   }
 
   public static func returnedFromSave(from previous: [AppLink], to next: [AppLink]) -> Bool {
-    next.isEmpty && previous.last?.path.first == "item"
+    next.isEmpty && ["item", "spots"].contains(previous.last?.path.first)
   }
 }

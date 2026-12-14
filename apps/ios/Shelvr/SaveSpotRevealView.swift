@@ -320,6 +320,7 @@ private struct SpotCard: View {
         .strokeBorder(picked ? palette.ink : .clear, lineWidth: 2)
     }
     .task(id: place?.id) {
+      photo = nil
       guard let place else { return }
       photo = await PlacePhotos.shared.photo(for: .lookAround(place))
     }
