@@ -290,6 +290,13 @@ private struct ShareSheet: View {
       .background(SharePalette.surface
         .clipShape(.rect(topLeadingRadius: ShelvrStyle.Radius.sheet, topTrailingRadius: ShelvrStyle.Radius.sheet)).ignoresSafeArea(edges: .bottom)
         .shadow(color: ink.opacity(0.15), radius: 16, y: -3))
+      .onChange(of: title) { _, status in
+        switch model.state {
+        case .finding, .saved:
+          UIAccessibility.post(notification: .announcement, argument: status)
+        default: break
+        }
+      }
       .animation(reduceMotion ? nil : .easeOut(duration: 0.24), value: title)
       .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: result?.spots.count)
     }

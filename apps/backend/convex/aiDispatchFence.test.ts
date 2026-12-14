@@ -571,6 +571,27 @@ it("shows complete names before the model finishes and clears previews on settle
     runId: f.runId,
     previewShare: true,
   });
+  const log = vi.spyOn(console, "log").mockImplementation(() => {});
+  try {
+    streamObject.mock.calls.at(-1)?.[0].onFinish({
+      usage: {
+        inputTokens: 42,
+        inputTokenDetails: { cacheReadTokens: 7 },
+        outputTokens: 12,
+        outputTokenDetails: { reasoningTokens: 3 },
+      },
+    });
+    expect(log).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(log.mock.calls[0]?.[0]))).toMatchObject({
+      event: "model_usage",
+      input_tokens: 42,
+      cache_read_tokens: 7,
+      output_tokens: 12,
+      reasoning_tokens: 3,
+    });
+  } finally {
+    log.mockRestore();
+  }
   expect(observed).toEqual([
     { status: "processing" },
     { status: "processing", previewNames: ["Park"] },

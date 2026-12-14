@@ -785,6 +785,14 @@ async function streamPlaces<T extends { places: string[] }>(
     ...call,
     schema,
     onError: () => logEvent("warn", "share_stream_error", {}),
+    onFinish: ({ usage }) =>
+      logEvent("info", "model_usage", {
+        model: call.model.modelId,
+        input_tokens: usage.inputTokens,
+        cache_read_tokens: usage.inputTokenDetails.cacheReadTokens,
+        output_tokens: usage.outputTokens,
+        reasoning_tokens: usage.outputTokenDetails.reasoningTokens,
+      }),
   });
   const consume = async () => {
     for await (const partial of stream.partialObjectStream) {

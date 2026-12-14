@@ -2,6 +2,7 @@ import Foundation
 import Testing
 import UniformTypeIdentifiers
 @testable import ShelvrInbox
+import ShelvrKit
 
 @MainActor
 func withShareInbox(_ run: (ShareInbox) async throws -> Void) async throws {
@@ -323,7 +324,7 @@ private func queuedLinks(_ inbox: ShareInbox) throws -> Set<String> {
   }
 }
 
-@MainActor @Test func queuedLinksListOnlyTheActiveOwnersUnsentLinksWithoutASpace() async throws {
+@MainActor @Test func queuedLinksListOnlyTheActiveOwnersLinksWithoutASpace() async throws {
   try await withShareInbox { inbox in
     let stage = try inbox.stage(owner: "first")
     let link = InboxPayload(kind: .link, value: "https://www.instagram.com/reel/Da1LtsNRybN/?igsh=abc")
@@ -352,13 +353,12 @@ private func queuedLinks(_ inbox: ShareInbox) throws -> Set<String> {
   #expect(InboxPayload.socialLink(in: [.init(kind: .link, value: "https://instagram.com.example.org")]) == nil)
 }
 
-@MainActor @Test func confirmedLinkOnlyClearsItsOwnPendingBatch() async throws {
+@MainActor @Test func confirmedLinkKeepsItsStarterOperationWithoutResending() async throws {
   try await withShareInbox { inbox in
     let link = InboxPayload(kind: .link, value: "https://www.instagram.com/reel/example/")
     let other = InboxPayload(kind: .link, value: link.value)
     let stage = try inbox.stage(owner: "first")
     try inbox.publish([link], in: stage)
-    try inbox.publish([other], in: inbox.stage(owner: "first"))
     #expect(throws: ShareInboxError.nothingToSave) {
       try inbox.acknowledgeLink(other, stagedAt: stage, owner: "first")
     }
@@ -366,7 +366,10 @@ private func queuedLinks(_ inbox: ShareInbox) throws -> Set<String> {
       try inbox.acknowledgeLink(link, stagedAt: stage, owner: "second")
     }
     try inbox.acknowledgeLink(link, stagedAt: stage, owner: "first")
-    #expect(inbox.queuedLinks(owner: "first").map(\.operationID) == [other.operationID])
+    let reel = try #require(URL(string: link.value))
+    #expect(StarterCity.queuedOperation(for: reel, among: inbox.queuedLinks(owner: "first")) == link.operationID)
+    #expect(inbox.queuedLinks(owner: "second").isEmpty)
+    try inbox.publish([other], in: inbox.stage(owner: "first"))
     var ids: [String] = []
     _ = try await inbox.drain(owner: "first") { if !$0.confirmed { ids.append($0.operationID) } }
     #expect(ids == [other.operationID])
