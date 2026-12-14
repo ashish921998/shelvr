@@ -94,3 +94,7 @@ design_handoff_*/
 # App Store listing working copy for the asc CLI. App Store Connect is the
 # source of truth; listing history belongs in shelvr-notes.
 metadata/
+
+# A checkout from before the Expo app was retired may still hold its keys and
+# prebuild output here.
+/apps/native/

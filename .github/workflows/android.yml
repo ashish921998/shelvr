@@ -12,6 +12,8 @@ on:
       - "apps/backend/convex/model/tripCountries.json"
       - "apps/backend/convex/testdata/push/**"
       - "locales/*.json"
+      - "apps/ios/Shelvr/Analytics.swift"
+      - "apps/ios/ShelvrKit/Sources/ShelvrKit/PushNotificationOpen.swift"
       - ".github/workflows/android.yml"
       - ".github/workflows/android-release.yml"
   push:
@@ -25,6 +27,8 @@ on:
       - "apps/backend/convex/model/tripCountries.json"
       - "apps/backend/convex/testdata/push/**"
       - "locales/*.json"
+      - "apps/ios/Shelvr/Analytics.swift"
+      - "apps/ios/ShelvrKit/Sources/ShelvrKit/PushNotificationOpen.swift"
       - ".github/workflows/android.yml"
       - ".github/workflows/android-release.yml"
   workflow_dispatch:

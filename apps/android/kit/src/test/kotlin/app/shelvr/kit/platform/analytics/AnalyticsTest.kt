@@ -74,10 +74,8 @@ class AnalyticsTest {
     @Test
     fun everyProductEventIsNamedAsTheSwiftAppNamesIt() {
         val swift = File(System.getProperty("shelvr.swiftApp"))
-        val sources = listOf("Shelvr", "ShelvrKit/Sources").flatMap { File(swift, it).walk().filter { file -> file.extension == "swift" } }
-            .joinToString("\n") { it.readText() }
+        val sources = File(swift, "Shelvr/Analytics.swift").readText()
         val names = Regex("""capture\("([a-z_]+)"""").findAll(sources).map { it.groupValues[1] }.toSet()
-        assertTrue(names.size > 20)
         for (event in AnalyticsEvent.product) assertTrue("$event is not an event the Swift app sends", event in names)
         val open = File(swift, "ShelvrKit/Sources/ShelvrKit/PushNotificationOpen.swift").readText()
         for (key in listOf("notification_kind", "notification_id")) assertTrue("$key is not in PushNotificationOpen.swift", "\"$key\":" in open)

@@ -52,6 +52,6 @@ tasks.test {
     systemProperty("shelvr.swiftApp", swiftApp.path)
     inputs.dir(locales).withPropertyName("locales").withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.dir(appResources).withPropertyName("appResources").withPathSensitivity(PathSensitivity.RELATIVE)
-    inputs.files(fileTree(swiftApp) { include("Shelvr/**/*.swift", "ShelvrKit/Sources/**/*.swift") })
-        .withPropertyName("swiftApp").withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.files(File(swiftApp, "Shelvr/Analytics.swift"), File(swiftApp, "ShelvrKit/Sources/ShelvrKit/PushNotificationOpen.swift"))
+        .withPropertyName("swiftAnalytics").withPathSensitivity(PathSensitivity.RELATIVE)
 }
