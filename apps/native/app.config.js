@@ -4,7 +4,7 @@ const {
   productionSiteOrigin,
   isExactOrigin,
 } = require("./production-origins");
-const localizationConfig = require("./localization.config.json");
+const localizationConfig = require("../../locales/localization.config.json");
 const supportedLocales = [
   ...new Set(Object.values(localizationConfig.storeLocales)),
 ].sort();

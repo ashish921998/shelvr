@@ -61,7 +61,7 @@ A failure is a finding about the code until you can show the test's model is wro
 - The Convex Auth library tables `authVerifiers` and `authRateLimits` are listed as unowned and not audited.
 - Retained rows: only that their removal job is scheduled. Removal itself is covered by `appleRevoke.test.ts` ("keeps the retained token readable for the revoke job after the owner is gone, then forgets it") and `legalConsent.test.ts` ("revokes after account deletion and removes the consent record only after delivery").
 - Data outside Convex is out of scope: PostHog, RevenueCat customers (beyond the consent job), Resend and delivered emails, Expo, Apple.
-- The Settings > Delete account screen. The e2e suite (`tools/e2e`, see `.agents/skills/verify-shelvr`) reaches the button in `paywall.e2e.ts` but nothing taps it. Use that skill if a change touches the screen or its confirmation; this check begins at the mutation.
+- The Settings > Delete account screen. No automated flow taps it. Verify a change to the screen or its confirmation with `.agents/skills/verify-shelvr`; this check begins at the mutation.
 - A test that seeds notification rows needs a real `users` row (`ctx.db.insert("users", {})`). The owner checks treat any other id as not live, so a made-up `"user-a"` makes the function return null without writing and the test sees nothing happen.
 
 ## When a change is intended

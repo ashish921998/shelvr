@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { expect, it } from "vitest";
-import en from "@/locales/en.json";
+import en from "../../../../locales/en.json";
 
 const brands = new Set(["Shelvr", "shelvr", "Shelvr Pro", "Pro", "TikTok"]);
 const visibleProperty =

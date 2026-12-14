@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import de from "@/locales/de.json";
-import frCA from "@/locales/fr-CA.json";
-import fr from "@/locales/fr.json";
+import de from "../../../../locales/de.json";
+import frCA from "../../../../locales/fr-CA.json";
+import fr from "../../../../locales/fr.json";
 
 const tuPronoun =
   /(?<!\p{L})(?:tu|ton|ta|tes|toi|te)(?!\p{L})|(?<!\p{L})t[’']/iu;

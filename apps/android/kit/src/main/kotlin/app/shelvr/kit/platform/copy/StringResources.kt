@@ -49,7 +49,7 @@ object StringResources {
     fun render(locale: String, catalog: Map<String, Message>, english: Map<String, Message>): String {
         val out = StringBuilder()
         out.append("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n")
-        out.append("<!-- Generated from apps/native/src/locales/$locale.json by ./gradlew :kit:generateStringResources. Do not edit. -->\n")
+        out.append("<!-- Generated from locales/$locale.json by ./gradlew :kit:generateStringResources. Do not edit. -->\n")
         out.append("<resources xmlns:tools=\"http://schemas.android.com/tools\">\n")
         out.append("    <string name=\"$LOCALE_NAME\">$locale</string>\n")
         for ((key, source) in english) {

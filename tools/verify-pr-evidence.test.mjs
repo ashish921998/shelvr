@@ -283,7 +283,7 @@ test("which files count as UI", () => {
     "apps/native/src/lib/tab-stack-chrome.ts",
     "apps/native/src/components/splash/timeline.ts",
     "apps/web/src/lib/motion.ts",
-    "apps/native/src/locales/en.json",
+    "locales/en.json",
     "apps/native/locales/en.json",
     "apps/native/assets/icon.png",
     "apps/native/app.json",
@@ -395,7 +395,6 @@ test("screenshots committed for a pull request count as evidence files", () => {
     "apps/ios/Shelvr/CityPictures/library-city-rome.jpg",
     "apps/web/public/images/app/home.webp",
     "apps/android/app/src/main/res/drawable/pin.png",
-    "tools/e2e/fixtures/photo.jpg",
     "docs/architecture/design-system.md",
     "tools/verify-pr-evidence.mjs",
   ]) {

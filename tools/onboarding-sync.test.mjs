@@ -7,20 +7,19 @@ import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("..", import.meta.url));
 const read = (path) => readFileSync(join(root, path), "utf8");
 
-const CATALOG = "apps/native/src/locales/en.json";
+const CATALOG = "locales/en.json";
 const STEPS = "apps/native/src/lib/onboarding-steps.ts";
 const NOTES = "docs/app-review-notes.md";
-const FLOWS = "tools/e2e/tests/fresh-onboarding.ts";
 const WALKS = "tools/onboarding-walks.json";
 
 const flowVersion = (source) =>
   Number(/ONBOARDING_FLOW_VERSION = (\d+)/.exec(source)?.[1]);
 
-for (const path of [NOTES, FLOWS]) {
+for (const path of [NOTES]) {
   test(`${path} was walked against the current onboarding`, () => {
     assert.ok(
       existsSync(join(root, path)),
-      `${path} is gone. Point NOTES and FLOWS in this test, and ${WALKS}, at its new path.`,
+      `${path} is gone. Point NOTES in this test, and ${WALKS}, at its new path.`,
     );
     const walked = JSON.parse(read(WALKS))[path];
     assert.ok(Number.isInteger(walked), `${WALKS} has no number for ${path}.`);

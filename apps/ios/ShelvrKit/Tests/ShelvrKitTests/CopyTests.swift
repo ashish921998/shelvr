@@ -5,7 +5,7 @@ import Testing
 
 struct CopyTests {
   static let locales = URL(filePath: #filePath)
-    .deletingLastPathComponent().appending(path: "../../../../native/src/locales").standardized
+    .deletingLastPathComponent().appending(path: "../../../../../locales").standardized
 
   @Test(arguments: [
     (["en-US"], "en"),
@@ -40,7 +40,7 @@ struct CopyTests {
     let english = try #require(
       try JSONSerialization.jsonObject(with: Data(contentsOf: Self.locales.appending(path: "en.json")))
         as? [String: Any])
-    let app = Self.locales.appending(path: "../../../ios/Shelvr").standardized
+    let app = Self.locales.appending(path: "../apps/ios/Shelvr").standardized
     let files = try #require(FileManager.default.enumerator(at: app, includingPropertiesForKeys: nil))
       .compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" }
     #expect(files.isEmpty == false)

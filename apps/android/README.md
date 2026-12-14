@@ -187,7 +187,7 @@ numbers only show that the tests run.
 
 ## Copy and analytics
 
-- **Copy.** `app/src/main/res/values*/copy.xml` is written from `apps/native/src/locales/*.json`
+- **Copy.** `app/src/main/res/values*/copy.xml` is written from `locales/*.json`
   by `./gradlew :kit:generateStringResources`; do not edit it by hand. A catalog key becomes a
   resource name with `.` replaced by `_` (`account.apple` is `R.string.account_apple`), and a key
   with plural forms becomes `<plurals>`. Messages keep their named values (`%{city}`): read them

@@ -1,6 +1,6 @@
 # Native app localization
 
-The locale contract is `apps/native/localization.config.json`: 12 App Store locale
+The locale contract is `locales/localization.config.json`: 12 App Store locale
 codes map to nine bundled app catalogs (the four English markets share English).
 The launch set is English, Japanese, Korean, French (France/Canada), German,
 Spanish (Spain/Mexico), and Brazilian Portuguese. Other languages are deferred.
@@ -21,13 +21,15 @@ locales and enables RTL layout only when the active catalog set includes an RTL
 language. These changes require a fresh native binary before OTA updates can
 reach installs with the new fingerprint.
 
-`src/locales/en.json` is the source catalog. Stable semantic identifiers such as
+`locales/en.json` at the repository root is the source catalog, shared by the
+Swift app, the Kotlin app, the Expo app and the backend's notification copy.
+Stable semantic identifiers such as
 `spaces.saveCount` are lookup keys; English copy is a value and can change without
 renaming a key. The in-house `translate` in `src/lib/i18n-core.ts` looks these
 identifiers up directly, trying the locale, then its language, then English; it
 fills `%{name}` placeholders and picks plural forms with the CLDR rules in
 `convex/model/localization.ts`. The generator emits
-`src/locales/message-types.ts` from English:
+the Expo app's `src/locales/message-types.ts` from English:
 `t()` accepts only known keys and requires their named interpolation parameters.
 Arrays and maps of dynamic UI keys must use `TextMessageKey` or literal types;
 never cast an arbitrary string into a key.

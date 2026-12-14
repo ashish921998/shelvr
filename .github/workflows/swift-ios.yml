@@ -4,16 +4,14 @@ on:
   pull_request:
     paths:
       - "apps/ios/**"
-      - "apps/native/src/locales/*.json"
-      - "apps/native/assets/onboarding/**"
+      - "locales/*.json"
       - "apps/backend/convex/testdata/push/**"
       - ".github/workflows/swift-ios.yml"
   push:
     branches: [main]
     paths:
       - "apps/ios/**"
-      - "apps/native/src/locales/*.json"
-      - "apps/native/assets/onboarding/**"
+      - "locales/*.json"
       - "apps/backend/convex/testdata/push/**"
       - ".github/workflows/swift-ios.yml"
   workflow_dispatch:

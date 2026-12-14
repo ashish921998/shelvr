@@ -9,41 +9,37 @@ before relying on it.
 
 ## Local simulator defaults
 
-Machine-specific device choices live in the gitignored
-`tools/e2e/.env.local`:
+Machine-specific device choices live in the gitignored `apps/ios/.env.local`
+(template: `apps/ios/.example.env`), beside the Debug SDK settings:
 
 ```dotenv
 E2E_DEVICE=<development-simulator-udid>
 E2E_QA_DEVICE=<stock-final-qa-simulator-udid>
 ```
 
-The shared E2E launch module loads this file before capturing settings for
-the runner or workers. It follows the runner's CI semantics: unset, empty,
-`0` and `false` mean local mode (ignoring case and surrounding whitespace).
-Explicit environment values win, including `E2E_DEVICE` and
-`E2E_METRO_PORT`. Agents use the development device for
-routine development, builds and testing; pass its id explicitly with
-`expo run:ios --device <udid>`. For final QA, pass the stock device explicitly:
-`E2E_DEVICE=<E2E_QA_DEVICE value> pnpm exec e2e run ...` from `tools/e2e`.
-The runner does not automatically expand `E2E_QA_DEVICE` or change a device's
-service profile.
+An exported `E2E_DEVICE` wins over the file. Agents use the development device
+for routine development, builds and testing, and pass the final-QA device
+explicitly for final QA. Nothing expands `E2E_QA_DEVICE` automatically or
+changes a device's service profile.
 
 Keep the QA device stock. Use SimSlim only on the separate development device,
 with its local `.argent/simslim-development.json` profile. Verify that profile
 before relying on its slim state, and reapply it after recreating the device.
 Do not run a global `simslim watch`, which could also slim the QA simulator.
-When no local file exists, device selection follows the runner's normal
-behavior. A configured device that is missing must be resolved explicitly;
-do not substitute the final-QA device. A new worktree needs its own copy of
-`tools/e2e/.env.local`; use the main checkout's local profile path for any
+A configured device that is missing must be resolved explicitly; do not
+substitute the final-QA device. A new worktree needs its own copy of
+`apps/ios/.env.local`; use the main checkout's local profile path for any
 SimSlim verification from that worktree.
 
 ## What a worktree needs
 
 1. **Dependencies.** `pnpm install --frozen-lockfile --prefer-offline` from the
    worktree root.
-2. **`apps/native/.env.local`.** It is gitignored, so a fresh worktree has none.
-   Copy it from the main checkout.
+2. **`apps/ios/.env.local` and `apps/native/.env.local`.** Both are gitignored,
+   so a fresh worktree has neither. Copy them from the main checkout. A main
+   checkout from before the iOS settings moved keeps `EXPO_PUBLIC_REVENUECAT_TEST_KEY`
+   and the PostHog values in `apps/native/.env.local` and the device ids in
+   `tools/e2e/.env.local`: copy those lines into `apps/ios/.env.local`.
 3. **`apps/backend/.env.local`.** Also ignored by Git. The Convex CLI reads its
    deployment from this file, so copy it too before running `convex` there. A main checkout that predates
    the move has the `CONVEX_DEPLOYMENT` line in `apps/native/.env.local`: copy
@@ -152,7 +148,7 @@ changes.
   see the real sheet, either sign in with a real account, or launch the
   development build with the `-E2EHidePro YES` argument
   (`src/lib/e2e-hide-pro.ts`), which makes the client show that user as not
-  Pro, as the paywall flow in `tools/e2e/tests/paywall.e2e.ts` does. The
+  Pro. The
   server still treats them as Pro. The app then opens on the plan gate
   instead of the Map, and its See plans button opens the paywall.
 - **Reduced motion.**

@@ -12,9 +12,8 @@ out="$ios/build/release-$build"
 rm -rf "$out"
 mkdir -p "$out"
 
-(cd "$ios/../native" && eas env:exec production \
-  '../ios/Config/prepare-billing.sh Release && ../ios/Config/prepare-analytics.sh Release' \
-  --non-interactive)
+"$ios/Config/prepare-billing.sh" Release
+"$ios/Config/prepare-analytics.sh" Release
 
 set --
 if [ -n "${APP_STORE_CONNECT_KEY_ID:-}" ]; then

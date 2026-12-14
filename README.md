@@ -26,12 +26,14 @@ for Shelvr.
 
 ## What's inside
 
-| Path           | Purpose                                             |
-| -------------- | --------------------------------------------------- |
-| `apps/web`     | Next.js marketing / landing site                    |
-| `apps/native`  | Expo native client (Android)                        |
-| `apps/backend` | Convex backend (`apps/backend/convex`)              |
-| `tools/e2e`    | End-to-end flow tests for the iOS simulator (pilot) |
+| Path           | Purpose                                           |
+| -------------- | ------------------------------------------------- |
+| `apps/web`     | Next.js marketing / landing site                  |
+| `apps/native`  | Expo native client (Android)                      |
+| `apps/backend` | Convex backend (`apps/backend/convex`)            |
+| `apps/ios`     | SwiftUI app (iOS)                                 |
+| `apps/android` | Kotlin app (Android, replacing `apps/native`)     |
+| `locales`      | Copy catalogs shared by every app and the backend |
 
 ## Quick start
 
@@ -178,60 +180,6 @@ Tests are `*.test.ts` files next to the code under `apps/backend/convex/`,
 and opt into the edge runtime per file with a
 `// @vitest-environment edge-runtime` pragma. Web tests use Vitest's Node
 environment by default and opt into jsdom per file when browser APIs are needed.
-
-#### End-to-end flows on the iOS simulator (pilot)
-
-`tools/e2e` drives the development build through the app's one flow with the
-[e2e](https://github.com/tester-army/e2e) framework: Home's Cities row lists the
-seeded city cards (`tests/home-cities.e2e.ts`), onboarding, the paywall, and
-saving a pasted link, which lands under Without a place when it names no place,
-and planning a date from a city (`tests/plan-city-date.e2e.ts`): it saves a
-Lisbon fixture page, opens Lisbon from Cities and checks Plan a date returns a
-shortlist.
-Home-cities, onboarding and the paywall use plain locators and make no model
-call from the test. The paywall flow relaunches the app with `-E2EHidePro YES`,
-which makes a development build show its always-Pro dev user as not Pro.
-`save-link` reads a real page and uses one model call to read the result. It
-is not part of `pnpm run check`, and no CI job runs the suite: the iOS
-simulator job was retired once iOS moved to the Swift app.
-save-link-fixture and plan-city-date save fixture pages that the deterministic
-fake in `apps/backend/convex/model/fakeAi.ts` serves and classifies (with a city
-and places for the Lisbon page), and the fake also answers the plan call;
-plan-city-date skips itself without that fake. Only a local
-backend with the e2e switch, dev sign-in and the placeholder key turns that
-fake on. Every flow launches with `-E2EHideLogBox YES`, which keeps the
-development error banner from covering the controls the flows tap.
-
-It needs a booted iOS simulator with the development build
-(`app.shelvr.save.dev`) installed, `apps/native/.env.local` and `apps/backend/.env.local` pointing at the dev
-Convex deployment, and `AUTH_ENABLE_ANONYMOUS=true` on that deployment. The
-app runs in English whatever the simulator's language. Each
-test signs in as the anonymous dev user and resets its data through Settings >
-"Reset flow fixtures" (against a local fake-model backend, `E2E_FIXTURE_RESET=backend` resets it from the
-Convex CLI instead), so run it only against a throwaway dev user.
-
-```sh
-cd tools/e2e
-export GOOGLE_GENERATIVE_AI_API_KEY=...   # an AI Studio key; never commit it
-pnpm exec e2e run                         # all flows
-pnpm exec e2e run tests/home-cities.e2e.ts  # one flow
-pnpm exec e2e run --video on              # record an MP4 per test under .e2e/
-```
-
-The run starts its own Metro on port 8091 and stops it afterwards. Set
-`E2E_METRO_PORT` to move it, `E2E_DEVICE` to pick a simulator by name or UDID,
-and `E2E_MODEL` to try another Gemini model.
-
-The first run of a step asks the model how to reach the goal and records the
-taps under `tools/e2e/.e2e/cache/`. Later runs replay that recording without a
-model call, and fall back to the model when the screen has changed. The
-recordings are gitignored for now, so each machine makes its own.
-`pnpm exec e2e run --no-cache` forces every step back through the model.
-
-Checks use plain locators wherever the label is known in advance; seeded
-saves carry `fixture-item-*` test IDs. Only the save a real link makes, whose
-title the model writes, is judged from a screenshot
-(`agent.waitFor` with `vision`), at one model call per run.
 
 ## Domain model (Convex)
 
