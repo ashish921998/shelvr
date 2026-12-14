@@ -309,7 +309,7 @@ struct CityPlacesView: View {
         VStack(alignment: .leading, spacing: 2) {
           Text(pin.name).font(.subheadline.bold()).lineLimit(2)
           let title = only?.name(copy: copy)
-          let parts = [categoryLabel(pin.category), title == pin.name ? nil : title].compactMap { $0 }
+          let parts = [copy.placeCategory(pin.category), title == pin.name ? nil : title].compactMap { $0 }
           if !parts.isEmpty { MetaLine(parts: parts.map { .init(text: $0) }) }
         }
       }
@@ -344,13 +344,6 @@ struct CityPlacesView: View {
       .accessibilityInputLabels([copy(visited ? "passport.stampedTitle" : "passport.stampPlace"), label])
       .accessibilityAddTraits(visited ? .isSelected : [])
     }
-  }
-
-  private func categoryLabel(_ category: String?) -> String? {
-    guard let category, let first = category.first else { return nil }
-    let key = "placeCategory." + first.lowercased() + category.dropFirst()
-    let label = copy(key)
-    return label == key ? nil : label
   }
 
   private func bottomBar(total: Int, visited: Int) -> some View {

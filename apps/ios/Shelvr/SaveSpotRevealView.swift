@@ -6,7 +6,7 @@ struct SaveSpotRevealView: View {
   let id: String
   let finish: (String?) -> Void
   var fix: () -> Void = {}
-  var skip: (() -> Void)?
+  let skip: () -> Void
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
   @State private var save: LibrarySave?
@@ -29,7 +29,6 @@ struct SaveSpotRevealView: View {
   @State private var camera: MapCameraCommand?
   @State private var userMoved = false
   @Environment(\.palette) private var palette
-  @Environment(\.dynamicTypeSize) private var typeSize
 
   var body: some View {
     TimelineView(.periodic(from: started, by: 0.5)) { context in
@@ -38,11 +37,12 @@ struct SaveSpotRevealView: View {
       case .map: Color.clear.task {
         report("share_spots_skipped", ["reason": SaveSpotReveal.skipReason(save: save, loaded: loaded,
           waited: context.date.timeIntervalSince(started)), "waited_ms": waited(context.date)])
-        if let skip { skip() } else { finish(nil) }
+        skip()
       }
       case let .spots(city, pins):
-        let kept = pins.filter { pin in !staged.contains { SpotRemoval.samePin(pin, $0) } }
-        let places = kept.compactMap { MapPlace.saved(itemID: id, pin: $0) }
+        let spots = pins.filter { pin in !staged.contains { SpotRemoval.samePin(pin, $0) } }
+          .map { Spot(pin: $0, place: MapPlace.saved(itemID: id, pin: $0)) }
+        let places = spots.compactMap(\.place)
         VStack(spacing: 0) {
           MapCanvas(places: places, cameraCommand: camera, filters: MapFilters(), opening: nil, visited: [],
             selectedLabelID: selected, copy: copy, topControlsHeight: 0, bottomControlsHeight: 0,
@@ -52,7 +52,7 @@ struct SaveSpotRevealView: View {
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { _ in
               if !userMoved { camera = .init(action: .overview(places)) }
             }
-          sheet(city: city, pins: pins, kept: kept)
+          sheet(city: city, pins: pins, spots: spots)
             .padding(.top, -ShelvrStyle.Radius.story)
         }
           .navigationBarTitleDisplayMode(.inline)
@@ -85,31 +85,31 @@ struct SaveSpotRevealView: View {
     return latched.map { .spots($0, []) } ?? result
   }
 
-  private func sheet(city: String, pins: [EditablePlace], kept: [EditablePlace]) -> some View {
+  private func sheet(city: String, pins: [EditablePlace], spots: [Spot]) -> some View {
     VStack(alignment: .leading, spacing: ShelvrStyle.Space.row) {
       VStack(alignment: .leading, spacing: 2) {
         Text(copy("spots.addedTo", ["city": city])).font(.title3.bold()).accessibilityAddTraits(.isHeader)
-        if kept.isEmpty {
+        if spots.isEmpty {
           Text(copy("spots.noneLeft")).font(.subheadline).foregroundStyle(palette.muted)
         } else {
-          Text(copy("spots.count", count: kept.count)).font(.subheadline).foregroundStyle(palette.muted)
+          Text(copy("spots.count", count: spots.count)).font(.subheadline).foregroundStyle(palette.muted)
         }
       }
       .padding(.horizontal, ShelvrStyle.Space.screen)
-      cards(pins: pins, kept: kept)
+      cards(pins: pins, spots: spots)
       Group {
-        if kept.isEmpty {
+        if spots.isEmpty {
           Button(copy("common.done")) { Task { await leaveAfterWrite(.done) } }
         } else {
           Button(copy("spots.openCity", ["city": city])) {
-            Analytics.capture("share_spots_city_opened", ["pin_count": kept.count])
+            Analytics.capture("share_spots_city_opened", ["pin_count": spots.count])
             Task { await leaveAfterWrite(.city(city)) }
           }
         }
       }
       .buttonStyle(ShelvrPrimaryStyle(compact: true))
       .padding(.horizontal, ShelvrStyle.Space.screen)
-      if let undo { undoBar(undo) } else if let failedExit { retryBar(failedExit, city: city, kept: kept) }
+      if let undo { undoBar(undo) } else if let failedExit { retryBar(failedExit, city: city, empty: spots.isEmpty) }
     }
     .disabled(busy)
     .padding(.vertical, ShelvrStyle.Space.inset)
@@ -122,41 +122,21 @@ struct SaveSpotRevealView: View {
     }
   }
 
-  private func cards(pins: [EditablePlace], kept: [EditablePlace]) -> some View {
+  private func cards(pins: [EditablePlace], spots: [Spot]) -> some View {
     ScrollViewReader { reader in
       ScrollView(.horizontal, showsIndicators: false) {
         HStack(spacing: ShelvrStyle.Space.related) {
-          ForEach(Array(kept.enumerated()), id: \.offset) { _, pin in
-            let place = MapPlace.saved(itemID: id, pin: pin)
-            SpotCard(pin: pin, place: place, picked: place?.id == selected, wide: typeSize.isAccessibilitySize) {
-              selected = place?.id
+          ForEach(spots) { spot in
+            SpotCard(spot: spot, picked: spot.id == selected) {
+              selected = spot.id
             } remove: {
-              remove(pin, among: pins)
+              remove(spot.pin, among: pins)
             }
-            .id(place?.id)
           }
-          Button {
+          MissingPlaceCard {
             Analytics.capture("share_spots_fix_opened", ["pin_count": pinCount, "staged_removals": staged.count])
             Task { await leaveAfterWrite(.fix) }
-          } label: {
-            HStack(spacing: ShelvrStyle.Space.related) {
-              Image(systemName: "plus").font(.subheadline.weight(.semibold))
-                .frame(width: 32, height: 32).background(palette.well, in: Circle())
-                .accessibilityHidden(true)
-              Text(copy("spots.addMissing")).font(.subheadline.weight(.semibold))
-                .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: false)
-            }
-            .foregroundStyle(palette.primaryText)
-            .padding(.horizontal, ShelvrStyle.Space.row)
-            .frame(width: typeSize.isAccessibilitySize ? 240 : nil)
-            .frame(maxHeight: .infinity)
-            .overlay {
-              RoundedRectangle(cornerRadius: ShelvrStyle.Radius.card, style: .continuous)
-                .strokeBorder(palette.border, style: StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
-            }
-            .contentShape(RoundedRectangle(cornerRadius: ShelvrStyle.Radius.card, style: .continuous))
           }
-          .buttonStyle(.plain)
         }
         .fixedSize(horizontal: false, vertical: true)
         .padding(.horizontal, ShelvrStyle.Space.screen)
@@ -182,11 +162,11 @@ struct SaveSpotRevealView: View {
     }
   }
 
-  private func retryBar(_ failedExit: Exit, city: String, kept: [EditablePlace]) -> some View {
+  private func retryBar(_ failedExit: Exit, city: String, empty: Bool) -> some View {
     HStack {
       Text(copy("errors.tryAgain"))
       Spacer()
-      let retry: Exit = if case .city(_) = failedExit, save?.status == "ready" { kept.isEmpty ? .done : .city(city) } else { failedExit }
+      let retry: Exit = if case .city(_) = failedExit, save?.status == "ready" { empty ? .done : .city(city) } else { failedExit }
       Button(copy("common.retry")) { Task { await leaveAfterWrite(retry) } }.bold()
     }
     .padding().background(palette.surface, in: .rect(cornerRadius: ShelvrStyle.Radius.tile))
@@ -271,18 +251,23 @@ struct SaveSpotRevealView: View {
   }
 }
 
-private struct SpotCard: View {
+private struct Spot: Identifiable {
   let pin: EditablePlace
   let place: MapPlace?
+  var id: String { place?.id ?? "pin:" + pin.name }
+}
+
+private struct SpotCard: View {
+  let spot: Spot
   let picked: Bool
-  let wide: Bool
   let pick: () -> Void
   let remove: () -> Void
   @Environment(\.copy) private var copy
   @Environment(\.palette) private var palette
-  @State private var photo: UIImage?
+  @Environment(\.dynamicTypeSize) private var typeSize
 
   var body: some View {
+    let wide = typeSize.isAccessibilitySize
     HStack(alignment: wide ? .top : .center, spacing: 0) {
       Button(action: pick) {
         let layout = wide
@@ -291,8 +276,10 @@ private struct SpotCard: View {
         layout {
           artwork
           VStack(alignment: .leading, spacing: 2) {
-            Text(pin.name).font(.subheadline.weight(.semibold)).lineLimit(wide ? 3 : 1)
-            if let detail { Text(detail).font(.caption).foregroundStyle(palette.muted).lineLimit(1) }
+            Text(spot.pin.name).font(.subheadline.weight(.semibold)).lineLimit(wide ? 3 : 1)
+            if let detail = copy.placeCategory(spot.pin.category) ?? spot.pin.city {
+              Text(detail).font(.caption).foregroundStyle(palette.muted).lineLimit(1)
+            }
           }
           .frame(maxWidth: wide ? 220 : 130, alignment: .leading)
           .fixedSize(horizontal: false, vertical: true)
@@ -308,7 +295,7 @@ private struct SpotCard: View {
           .contentShape(Rectangle())
       }
       .buttonStyle(.plain)
-      .accessibilityLabel(copy("spots.removePlace", ["name": pin.name]))
+      .accessibilityLabel(copy("spots.removePlace", ["name": spot.pin.name]))
     }
     .padding(.leading, ShelvrStyle.Space.related)
     .padding(.trailing, ShelvrStyle.Space.tight)
@@ -319,29 +306,47 @@ private struct SpotCard: View {
       RoundedRectangle(cornerRadius: ShelvrStyle.Radius.card, style: .continuous)
         .strokeBorder(picked ? palette.ink : .clear, lineWidth: 2)
     }
-    .task(id: place?.id) {
-      photo = nil
-      guard let place else { return }
-      photo = await PlacePhotos.shared.photo(for: .lookAround(place))
-    }
   }
 
   private var artwork: some View {
     Color(uiColor: MapPinPalette.color(for: nil)).opacity(0.12)
       .overlay {
-        if let photo { Image(uiImage: photo).resizable().scaledToFill() }
-        else { Text(place?.emoji ?? "📍").font(.title3) }
+        if let place = spot.place {
+          PlacePhoto(source: .lookAround(place)) { Text(place.emoji ?? "📍").font(.title3) }
+        } else {
+          Text("📍").font(.title3)
+        }
       }
       .frame(width: 48, height: 48)
       .clipShape(.rect(cornerRadius: ShelvrStyle.Radius.tile, style: .continuous))
       .accessibilityHidden(true)
   }
+}
 
-  private var detail: String? {
-    guard let category = pin.category, let first = category.first else { return pin.city }
-    let key = "placeCategory." + first.lowercased() + category.dropFirst()
-    let label = copy(key)
-    return label == key ? pin.city : label
+private struct MissingPlaceCard: View {
+  let action: () -> Void
+  @Environment(\.copy) private var copy
+  @Environment(\.palette) private var palette
+  @Environment(\.dynamicTypeSize) private var typeSize
+
+  var body: some View {
+    let card = RoundedRectangle(cornerRadius: ShelvrStyle.Radius.card, style: .continuous)
+    Button(action: action) {
+      HStack(spacing: ShelvrStyle.Space.related) {
+        Image(systemName: "plus").font(.subheadline.weight(.semibold))
+          .frame(width: 32, height: 32).background(palette.well, in: Circle())
+          .accessibilityHidden(true)
+        Text(copy("spots.addMissing")).font(.subheadline.weight(.semibold))
+          .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: false)
+      }
+      .foregroundStyle(palette.primaryText)
+      .padding(.horizontal, ShelvrStyle.Space.row)
+      .frame(width: typeSize.isAccessibilitySize ? 240 : nil)
+      .frame(maxHeight: .infinity)
+      .overlay { card.strokeBorder(palette.border, style: StrokeStyle(lineWidth: 1.5, dash: [6, 4])) }
+      .contentShape(card)
+    }
+    .buttonStyle(.plain)
   }
 }
 
