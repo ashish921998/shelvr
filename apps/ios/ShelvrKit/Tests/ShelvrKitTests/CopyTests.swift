@@ -22,6 +22,15 @@ struct CopyTests {
     #expect(Copy.resolve(tags) == locale)
   }
 
+  @Test func namesAPlaceCategoryOnlyWhenTheCatalogHasIt() {
+    let copy = Copy(locale: "en", messages: ["placeCategory.cafe": "Café"])
+    #expect(copy.placeCategory("Cafe") == "Café")
+    #expect(copy.placeCategory("cafe") == "Café")
+    #expect(copy.placeCategory("Spaceport") == nil)
+    #expect(copy.placeCategory("") == nil)
+    #expect(copy.placeCategory(nil) == nil)
+  }
+
   @Test func fillsNamedValues() {
     let copy = Copy(locale: "en", messages: ["legal.consent": "Agree to %{terms} and %{privacy}."])
     #expect(copy("legal.consent", ["terms": "Terms", "privacy": "Privacy"]) == "Agree to Terms and Privacy.")

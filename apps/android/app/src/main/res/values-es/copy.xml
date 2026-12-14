@@ -1221,6 +1221,7 @@
     <string name="spots_removePlace" formatted="false">Quitar %{name} de este guardado</string>
     <string name="spots_noneLeft" formatted="false">No quedan sitios en este guardado</string>
     <string name="spots_fixPlaces" formatted="false">¿Algún sitio está mal o falta?</string>
+    <string name="spots_addMissing" formatted="false">¿Falta algún sitio?</string>
     <string name="placeCategory_restaurant" formatted="false">Restaurante</string>
     <string name="placeCategory_foodMarket" formatted="false">Mercado</string>
     <string name="placeCategory_cafe" formatted="false">Cafetería</string>

@@ -1221,6 +1221,7 @@
     <string name="spots_removePlace" formatted="false">Retirer %{name} de cet enregistrement</string>
     <string name="spots_noneLeft" formatted="false">Plus aucune adresse dans cet enregistrement</string>
     <string name="spots_fixPlaces" formatted="false">Une adresse erronée ou manquante ?</string>
+    <string name="spots_addMissing" formatted="false">Il manque une adresse ?</string>
     <string name="placeCategory_restaurant" formatted="false">Restaurant</string>
     <string name="placeCategory_foodMarket" formatted="false">Marché</string>
     <string name="placeCategory_cafe" formatted="false">Café</string>
