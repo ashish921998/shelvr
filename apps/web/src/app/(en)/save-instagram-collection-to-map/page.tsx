@@ -23,7 +23,7 @@ const steps = [
   },
   {
     title: "Share a reel to Shelvr",
-    body: "Open a reel and tap Share. If Instagram opens its own sharing menu, tap Share to… to see your iPhone apps, then tap Shelvr. Shelvr saves the reel and starts finding its places. If it says to open Shelvr to finish, open it once before you go on.",
+    body: "Open a reel and tap Share. If Instagram opens its own sharing menu, tap Share to… to see your iPhone apps, then tap Shelvr. Shelvr saves the reel and starts finding its places. If it says to open Shelvr to finish, open it once, then switch back to Instagram.",
   },
   {
     title: "Go on to the next reel",
