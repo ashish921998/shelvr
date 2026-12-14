@@ -23,11 +23,11 @@ const steps = [
   },
   {
     title: "Share a reel to Shelvr",
-    body: "Open a reel and tap Share. If Instagram opens its own sharing menu, tap Share to… to see your iPhone apps, then tap Shelvr. Shelvr saves the reel right there and starts finding its places.",
+    body: "Open a reel and tap Share. If Instagram opens its own sharing menu, tap Share to… to see your iPhone apps, then tap Shelvr. Shelvr saves the reel and starts finding its places. If it says to open Shelvr to finish, open it once before you go on.",
   },
   {
     title: "Go on to the next reel",
-    body: "The Shelvr panel closes on its own after a few seconds, or tap Done. You’re still in Instagram, so go back to the collection and share the next reel the same way.",
+    body: "When Shelvr is done, its panel closes on its own or shows Done, so tap Done if it’s still open. You’re still in Instagram, so go back to the collection and share the next reel the same way.",
   },
   {
     title: "Find the places on your map",
