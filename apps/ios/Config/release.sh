@@ -12,6 +12,12 @@ out="$ios/build/release-$build"
 rm -rf "$out"
 mkdir -p "$out"
 
+debug_token=$(sed -n 's/^POSTHOG_PROJECT_TOKEN=//p' "$ios/.env.local" 2>/dev/null | tail -n 1)
+if [ -n "$debug_token" ] && [ "${POSTHOG_PROJECT_TOKEN:-}" = "$debug_token" ]; then
+  echo 'POSTHOG_PROJECT_TOKEN is the Debug token from .env.local; export the production one' >&2
+  exit 1
+fi
+
 "$ios/Config/prepare-billing.sh" Release
 "$ios/Config/prepare-analytics.sh" Release
 
