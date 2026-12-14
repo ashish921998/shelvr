@@ -103,20 +103,23 @@ nothing is started by hand. Before a run:
   the dev Convex deployment, with `EXPO_PUBLIC_AUTH_ENABLE_ANONYMOUS=true`.
   The dev deployment must set `AUTH_ENABLE_ANONYMOUS=true`.
   `GOOGLE_GENERATIVE_AI_API_KEY` (an AI Studio key, never committed) is needed
-  by `save-link`, which saves a real page. The `e2e ios` CI job runs with no
-  key: its local backend sets `E2E_FAKE_AI=local-v1`, and the fake in
+  by `save-link`, which saves a real page. A run with no
+  key uses a local backend that sets `E2E_FAKE_AI=local-v1`, and the fake in
   `convex/model/fakeAi.ts` serves a fixture page
   (`https://fixtures.e2e.invalid/...`) for `save-link-fixture`, which skips
   itself unless the runner has `E2E_FAKE_AI=local-v1`. The fake refuses every
   deployment but a local one.
+  No setup for that local backend is kept: the Expo app no longer ships on
+  iOS, and those two tests went with the retired iOS CI job.
 - **Data.** Every test's `beforeEach` (`startOnSeededHome` in
   `tests/seeded-home.ts`) signs in as the anonymous dev user and taps Settings >
   "Reset flow fixtures": a set of saves that group into cities
   (a Lisbon card is one), and Pro. That wipes the
-  dev user's data, so never point it at an account you care about. The CI job
+  dev user's data, so never point it at an account you care about. A run against a local fake-model backend
   sets `E2E_FIXTURE_RESET=backend`, which resets through
   `npx convex run devFixtures:resetAnonymousUsersForE2e` instead; that mutation
-  refuses any backend but the local fake-model one, so leave it unset locally.
+  refuses any backend but the local fake-model one, so leave it unset
+  against the dev deployment.
   `tests/onboarding.e2e.ts` does not start on the seeded Home: it launches
   with `-E2EFreshInstall YES` and starts from "Get started".
 

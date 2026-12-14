@@ -10,8 +10,8 @@ city on Cities, and the city page plans a date from those places.
 
 ## Driving it with e2e
 
-`tests/plan-city-date.e2e.ts` runs in the `e2e ios` CI job and skips
-elsewhere. It saves the fixture page `/lisbon-date-night` from
+`tests/plan-city-date.e2e.ts` runs only against a local backend with
+the fake model (`E2E_FAKE_AI=local-v1`) and skips elsewhere. It saves the fixture page `/lisbon-date-night` from
 `convex/model/fakeAi.ts`. The fake model reads Lisbon and three places off
 it, and answers the plan call with every place the saves list, in order.
 Locators: `openCities` taps Home's `Cities` row; the city card is a button
