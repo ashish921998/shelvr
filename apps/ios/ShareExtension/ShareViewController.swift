@@ -151,8 +151,6 @@ private enum SharePalette {
   static let surface = color(0xFFF9EB)
   static let success = color(0x2F805D)
   static let background = color(0xF1EBE3)
-  static let park = color(0xB8CF9E)
-  static let river = color(0x8CC2CF)
 
   private static func color(_ rgb: UInt32) -> Color {
     Color(.sRGB, red: Double(rgb >> 16) / 255, green: Double(rgb >> 8 & 255) / 255, blue: Double(rgb & 255) / 255)
@@ -172,12 +170,6 @@ private struct ShareSheet: View {
 
   private var result: ShareResult? { model.state.result }
 
-  private var searching: Bool {
-    switch model.state {
-    case .sending, .checking, .finding: true
-    default: false
-    }
-  }
 
   private var title: String { model.state.title(copy) }
 
@@ -259,15 +251,12 @@ private struct ShareSheet: View {
     VStack(alignment: .leading, spacing: 14) {
       HStack {
         switch model.state {
-        case .reading: ProgressView().tint(ink)
-        case .finding(_, let progress) where !progress.spots.isEmpty:
-          ProgressView().tint(ink)
+        case .reading, .sending, .checking, .finding: ProgressView().tint(ink)
         default: EmptyView()
         }
         Text(title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
           .contentTransition(.identity)
       }
-      if searching && preview.image != nil && result?.spots.isEmpty != false { SpotSearchMap(gold: gold, ink: ink) }
       if let detail = model.state.detail(copy) { Text(detail) }
       if let result {
         let spots = result.visibleSpots(expanded: expanded)
@@ -307,72 +296,5 @@ private struct ShareSheet: View {
       row.opacity(dim ? 0.45 : 1)
     } animation: { _ in .easeInOut(duration: 0.6) }
     .accessibilityHidden(true)
-  }
-}
-
-private struct SpotSearchMap: View {
-  let gold: Color
-  let ink: Color
-
-  var body: some View {
-    GeometryReader { bounds in
-      let width = bounds.size.width
-      ZStack {
-        Canvas { context, size in
-          let park = Path(roundedRect: CGRect(x: width * 0.12, y: 18, width: width * 0.26, height: 48), cornerRadius: ShelvrStyle.Radius.tile)
-          context.fill(park, with: .color(SharePalette.park))
-          var river = Path()
-          river.move(to: CGPoint(x: width * 0.8, y: -15))
-          river.addCurve(to: CGPoint(x: width * 0.92, y: size.height + 15),
-            control1: CGPoint(x: width * 0.56, y: 55), control2: CGPoint(x: width * 0.96, y: 40))
-          context.stroke(river, with: .color(SharePalette.river), lineWidth: 23)
-          var streets = Path()
-          for x in stride(from: -40.0, through: Double(width) + 40, by: 54) {
-            streets.move(to: CGPoint(x: x, y: 0))
-            streets.addLine(to: CGPoint(x: x + 33, y: size.height))
-          }
-          for y in [17.0, 65, 107] {
-            streets.move(to: CGPoint(x: 0, y: y))
-            streets.addLine(to: CGPoint(x: width, y: y - 39))
-          }
-          context.stroke(streets, with: .color(.white.opacity(0.9)), lineWidth: 6)
-        }
-        .background(gold.opacity(0.19))
-        SearchMarker(gold: gold, ink: ink)
-      }
-    }
-    .frame(height: 108)
-    .clipShape(.rect(cornerRadius: ShelvrStyle.Radius.action))
-    .accessibilityHidden(true)
-  }
-}
-
-private struct SearchMarker: View {
-  let gold: Color
-  let ink: Color
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-  var body: some View {
-    if reduceMotion {
-      marker
-    } else {
-      PhaseAnimator([false, true]) { active in
-        ZStack {
-          Circle().fill(gold.opacity(active ? 0.18 : 0.5)).frame(width: 62, height: 62)
-            .scaleEffect(active ? 1.25 : 0.9)
-          marker
-          Image(systemName: "magnifyingglass").font(.title.bold())
-            .frame(width: 48, height: 48).background(.white, in: Circle())
-            .shadow(color: ink.opacity(0.16), radius: 3, y: 2)
-            .offset(x: active ? 56 : -56, y: active ? -9 : 9)
-        }
-      } animation: { _ in .easeInOut(duration: 0.6) }
-    }
-  }
-
-  private var marker: some View {
-    Image(systemName: "mappin.circle.fill").font(.largeTitle).imageScale(.large)
-      .symbolRenderingMode(.palette).foregroundStyle(ink, gold)
-      .background(.white, in: Circle())
   }
 }
