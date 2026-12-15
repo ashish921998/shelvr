@@ -260,6 +260,19 @@ import Testing
   #expect(setup.timing == .days(5))
 }
 
+@Test func changingThePlaceOnTheFirstWalkGoesBackToThatStep() {
+  var setup = TripSetup(city: "Lisbon", countries: ["PT"])
+  #expect(setup.advance() == true)
+  let origin = setup.step
+  #expect(origin != .when)
+  setup.changePlace()
+  #expect(setup.step == .place)
+  #expect(setup.goBack() == true)
+  #expect(setup.step == origin)
+  #expect(setup.goBack() == true)
+  #expect(setup.step == .when)
+}
+
 @Test func changingThePlaceFromAnEditGoesBackToThatEdit() {
   var setup = TripSetup(city: "Lisbon", countries: ["PT"])
   setup.advance()
