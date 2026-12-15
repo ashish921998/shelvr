@@ -137,12 +137,12 @@ struct LibraryItemView: View {
     .task(id: coverURL) { await loadCover(coverURL) }
     .task {
       do {
-        for try await allowed in backend.aiAllowed() where !Task.isCancelled { aiKnownOn = allowed }
+        for try await allowed in backend.aiAllowed() { aiKnownOn = allowed }
       } catch { aiKnownOn = false }
     }
     .task(id: id) {
       do {
-        for try await names in backend.unplacedPlaces(id) where !Task.isCancelled { someUnplaced = !(names ?? []).isEmpty }
+        for try await names in backend.unplacedPlaces(id) { someUnplaced = !(names ?? []).isEmpty }
       } catch { someUnplaced = false }
     }
     .safeAreaPadding(.top, 52)
