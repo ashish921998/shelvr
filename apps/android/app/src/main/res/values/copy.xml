@@ -1741,6 +1741,56 @@
     <string name="tripTimeline_length" formatted="false">Time here</string>
     <string name="tripTimeline_suggestedLength" formatted="false">Suggested: %{time}</string>
     <string name="tripTimeline_lengthLabel" formatted="false">Time at %{name}: %{time}</string>
+    <string name="tripSetup_previousMonth" formatted="false">Previous month</string>
+    <string name="tripSetup_nextMonth" formatted="false">Next month</string>
+    <string name="tripSetup_pickStart" formatted="false">Tap your first day</string>
+    <string name="tripSetup_pickEnd" formatted="false">Now tap your last day</string>
+    <string name="tripSetup_changePlace" formatted="false">Change</string>
+    <string name="tripSetup_changePlaceLabel" formatted="false">Change destination from %{city}</string>
+    <string name="tripSetup_likesTitle" formatted="false">What do you like?</string>
+    <string name="tripSetup_likesHint" formatted="false">Pick any, or skip and get a bit of everything.</string>
+    <string name="tripSetup_likeFoodCoffee" formatted="false">Food &amp; coffee</string>
+    <string name="tripSetup_likeMuseumsArt" formatted="false">Museums &amp; art</string>
+    <string name="tripSetup_likeWalksOutdoors" formatted="false">Walks &amp; outdoors</string>
+    <string name="tripSetup_likeSights" formatted="false">Sights</string>
+    <string name="tripSetup_likeDrinks" formatted="false">Drinks</string>
+    <string name="tripSetup_likeShopping" formatted="false">Shopping</string>
+    <string name="tripSetup_moreLikes" formatted="false">More</string>
+    <string name="tripSetup_skipLikes" formatted="false">Skip, surprise me</string>
+    <string name="tripSetup_likesSurprise" formatted="false">A bit of everything</string>
+    <string name="tripSetup_stayHotel" formatted="false">Hotel</string>
+    <string name="tripSetup_stayHotelDetail" formatted="false">Search hotels by name</string>
+    <string name="tripSetup_stayRental" formatted="false">Rental</string>
+    <string name="tripSetup_stayRentalDetail" formatted="false">An Airbnb or apartment</string>
+    <string name="tripSetup_stayFriends" formatted="false">Staying with friends</string>
+    <string name="tripSetup_stayFriendsDetail" formatted="false">Add their area or address</string>
+    <string name="tripSetup_otherStay" formatted="false">Other type</string>
+    <string name="tripSetup_searchHotelIn" formatted="false">Search hotels in %{city}</string>
+    <string name="tripSetup_searchAddress" formatted="false">Search an address or area</string>
+    <string name="tripSetup_removeStay" formatted="false">Remove</string>
+    <string name="tripSetup_stayPrivate" formatted="false">Only you see where you\'re staying. It\'s never on a shared trip link.</string>
+    <string name="tripSetup_reviewWhere" formatted="false">Where</string>
+    <string name="tripSetup_reviewWhen" formatted="false">When</string>
+    <string name="tripSetup_reviewLikes" formatted="false">You like</string>
+    <string name="tripSetup_reviewStay" formatted="false">Staying</string>
+    <string name="tripSetup_addStay" formatted="false">Add where you\'re staying</string>
+    <string name="tripSetup_planForMe" formatted="false">Plan it for me</string>
+    <string name="tripSetup_setUpMyself" formatted="false">I\'ll set it up myself</string>
+    <string name="tripSetup_fromList" formatted="false">From your shared list</string>
+    <plurals name="tripSetup_savedHere" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} saved place</item>
+        <item quantity="other">%{formattedCount} saved places</item>
+    </plurals>
+    <string name="tripSetup_noSavesHere" formatted="false">No saves here yet</string>
+    <plurals name="tripSetup_planUsesSaves" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">Uses your %{formattedCount} saved place</item>
+        <item quantity="other">Uses your %{formattedCount} saved places</item>
+    </plurals>
+    <string name="tripSetup_planNoSaves" formatted="false">No saves in %{city} yet, so we\'ll suggest places to start you off.</string>
+    <string name="tripSetup_planningNote" formatted="false">Building your days. This can take a little while.</string>
+    <string name="tripPlanner_overview" formatted="false">Overview</string>
+    <string name="tripPlanner_unplannedCount" formatted="false">Unplanned · %{count}</string>
+    <string name="tripPlanner_editStay" formatted="false">Change where you are staying</string>
     <string name="goOut_title" formatted="false">Go out in %{city}</string>
     <string name="goOut_forDay" formatted="false">For %{day}</string>
     <string name="goOut_viewCalendar" formatted="false">View calendar</string>
@@ -1766,4 +1816,5 @@
     <string name="datePlan_needsSaves" formatted="false">Save a few restaurants, cafés or bars in %{city}, then plan a date.</string>
     <string name="datePlan_savedGone" formatted="false">This date isn\'t in your calendar anymore.</string>
     <string name="datePlan_stop" formatted="false">Stop %{number}</string>
+    <string name="tripPlanner_showUnplanned" formatted="false">Show unplanned places on the map</string>
 </resources>

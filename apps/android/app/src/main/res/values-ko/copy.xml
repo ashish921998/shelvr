@@ -1662,6 +1662,54 @@
     <string name="tripTimeline_length" formatted="false">머무는 시간</string>
     <string name="tripTimeline_suggestedLength" formatted="false">추천: %{time}</string>
     <string name="tripTimeline_lengthLabel" formatted="false">%{name}에서 머무는 시간: %{time}</string>
+    <string name="tripSetup_previousMonth" formatted="false">이전 달</string>
+    <string name="tripSetup_nextMonth" formatted="false">다음 달</string>
+    <string name="tripSetup_pickStart" formatted="false">첫날을 탭하세요</string>
+    <string name="tripSetup_pickEnd" formatted="false">이제 마지막 날을 탭하세요</string>
+    <string name="tripSetup_changePlace" formatted="false">변경</string>
+    <string name="tripSetup_changePlaceLabel" formatted="false">목적지 변경(%{city})</string>
+    <string name="tripSetup_likesTitle" formatted="false">무엇을 좋아하나요?</string>
+    <string name="tripSetup_likesHint" formatted="false">원하는 만큼 고르거나 건너뛰고 골고루 즐기세요.</string>
+    <string name="tripSetup_likeFoodCoffee" formatted="false">음식 &amp; 커피</string>
+    <string name="tripSetup_likeMuseumsArt" formatted="false">박물관 &amp; 미술</string>
+    <string name="tripSetup_likeWalksOutdoors" formatted="false">산책 &amp; 야외</string>
+    <string name="tripSetup_likeSights" formatted="false">명소</string>
+    <string name="tripSetup_likeDrinks" formatted="false">술</string>
+    <string name="tripSetup_likeShopping" formatted="false">쇼핑</string>
+    <string name="tripSetup_moreLikes" formatted="false">더 보기</string>
+    <string name="tripSetup_skipLikes" formatted="false">건너뛰고 맡기기</string>
+    <string name="tripSetup_likesSurprise" formatted="false">골고루</string>
+    <string name="tripSetup_stayHotel" formatted="false">호텔</string>
+    <string name="tripSetup_stayHotelDetail" formatted="false">호텔 이름으로 검색</string>
+    <string name="tripSetup_stayRental" formatted="false">렌털 숙소</string>
+    <string name="tripSetup_stayRentalDetail" formatted="false">에어비앤비나 아파트</string>
+    <string name="tripSetup_stayFriends" formatted="false">친구 집</string>
+    <string name="tripSetup_stayFriendsDetail" formatted="false">동네나 주소 추가</string>
+    <string name="tripSetup_otherStay" formatted="false">다른 유형</string>
+    <string name="tripSetup_searchHotelIn" formatted="false">%{city}의 호텔 검색</string>
+    <string name="tripSetup_searchAddress" formatted="false">주소나 동네 검색</string>
+    <string name="tripSetup_removeStay" formatted="false">삭제</string>
+    <string name="tripSetup_stayPrivate" formatted="false">숙소는 나만 볼 수 있어요. 공유 여행 링크에는 표시되지 않아요.</string>
+    <string name="tripSetup_reviewWhere" formatted="false">어디로</string>
+    <string name="tripSetup_reviewWhen" formatted="false">언제</string>
+    <string name="tripSetup_reviewLikes" formatted="false">좋아하는 것</string>
+    <string name="tripSetup_reviewStay" formatted="false">숙소</string>
+    <string name="tripSetup_addStay" formatted="false">숙소 추가</string>
+    <string name="tripSetup_planForMe" formatted="false">대신 계획해 줘</string>
+    <string name="tripSetup_setUpMyself" formatted="false">직접 짤게요</string>
+    <string name="tripSetup_fromList" formatted="false">공유 리스트에서</string>
+    <plurals name="tripSetup_savedHere" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">저장한 장소 %{formattedCount}곳</item>
+    </plurals>
+    <string name="tripSetup_noSavesHere" formatted="false">아직 저장한 곳이 없어요</string>
+    <plurals name="tripSetup_planUsesSaves" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">저장한 장소 %{formattedCount}곳을 사용해요</item>
+    </plurals>
+    <string name="tripSetup_planNoSaves" formatted="false">%{city}에 저장한 곳이 없어서 시작할 장소를 추천해 드릴게요.</string>
+    <string name="tripSetup_planningNote" formatted="false">일정을 짜는 중이에요. 잠시 걸릴 수 있어요.</string>
+    <string name="tripPlanner_overview" formatted="false">개요</string>
+    <string name="tripPlanner_unplannedCount" formatted="false">미정 · %{count}</string>
+    <string name="tripPlanner_editStay" formatted="false">숙소 변경</string>
     <string name="goOut_title" formatted="false">%{city}에서 외출</string>
     <string name="goOut_forDay" formatted="false">%{day} 일정</string>
     <string name="goOut_viewCalendar" formatted="false">캘린더 보기</string>
@@ -1687,4 +1735,5 @@
     <string name="datePlan_needsSaves" formatted="false">%{city}의 레스토랑, 카페, 바를 몇 곳 저장한 뒤 데이트를 계획해 보세요.</string>
     <string name="datePlan_savedGone" formatted="false">이 데이트는 더 이상 캘린더에 없어요.</string>
     <string name="datePlan_stop" formatted="false">%{number}번째 장소</string>
+    <string name="tripPlanner_showUnplanned" formatted="false">미정 장소를 지도에 표시</string>
 </resources>

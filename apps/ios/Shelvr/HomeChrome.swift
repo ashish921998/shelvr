@@ -74,6 +74,7 @@ struct HomeChromePalette {
   let honey = ShelvrStyle.accent
   let onHoney = Color(rgb: 0x1e1b16)
   let onTicket = Color.black
+  let onPhoto = Color.white
   private let raisedSurface: Color?
 
   init(_ scheme: ColorScheme) {

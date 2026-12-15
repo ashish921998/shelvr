@@ -864,6 +864,44 @@ describe("renameTripPlan", () => {
   });
 });
 
+describe("setTripStay", () => {
+  const setStay = api.tripPlannerData.setTripStay;
+
+  it("sets, moves and clears the stay for the trip's owner", async () => {
+    const { t, tripId } = await setup(TRIP);
+    const stayOf = async () =>
+      (await t.query(api.tripPlannerData.getTripPlan, { tripId }))?.stay;
+    await t.mutation(setStay, {
+      tripId,
+      stay: { name: "  Casa   do Largo ", lat: 38.71, lng: -9.13 },
+    });
+    expect(await stayOf()).toEqual({
+      name: "Casa do Largo",
+      lat: 38.71,
+      lng: -9.13,
+    });
+    await t.mutation(setStay, { tripId, stay: { name: "Friends' flat" } });
+    expect(await stayOf()).toEqual({ name: "Friends' flat" });
+    await t.mutation(setStay, { tripId });
+    expect(await stayOf()).toBeUndefined();
+  });
+
+  it("refuses a half or impossible point and someone else's trip", async () => {
+    const { base, t, tripId } = await setup(TRIP);
+    for (const stay of [
+      { name: "Hotel", lat: 38.7 },
+      { name: "Hotel", lat: 91, lng: 0 },
+    ])
+      await expect(t.mutation(setStay, { tripId, stay })).rejects.toThrow(
+        "Invalid stay",
+      );
+    const other = await signedInUser(base, { pro: true });
+    await expect(
+      other.t.mutation(setStay, { tripId, stay: { name: "Hotel" } }),
+    ).rejects.toThrow("Trip not found");
+  });
+});
+
 describe("setTripDayCount", () => {
   const setDays = api.tripPlannerData.setTripDayCount;
   const dayCount = async (base: TestBackend, tripId: Id<"tripPlans">) =>

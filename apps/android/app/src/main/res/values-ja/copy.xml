@@ -1662,6 +1662,54 @@
     <string name="tripTimeline_length" formatted="false">滞在時間</string>
     <string name="tripTimeline_suggestedLength" formatted="false">おすすめ：%{time}</string>
     <string name="tripTimeline_lengthLabel" formatted="false">%{name}での滞在時間：%{time}</string>
+    <string name="tripSetup_previousMonth" formatted="false">前の月</string>
+    <string name="tripSetup_nextMonth" formatted="false">次の月</string>
+    <string name="tripSetup_pickStart" formatted="false">最初の日をタップ</string>
+    <string name="tripSetup_pickEnd" formatted="false">次に最後の日をタップ</string>
+    <string name="tripSetup_changePlace" formatted="false">変更</string>
+    <string name="tripSetup_changePlaceLabel" formatted="false">行き先を変更（%{city}）</string>
+    <string name="tripSetup_likesTitle" formatted="false">何が好き？</string>
+    <string name="tripSetup_likesHint" formatted="false">好きなものを選ぶか、スキップしていろいろ楽しもう。</string>
+    <string name="tripSetup_likeFoodCoffee" formatted="false">グルメ＆カフェ</string>
+    <string name="tripSetup_likeMuseumsArt" formatted="false">美術館＆アート</string>
+    <string name="tripSetup_likeWalksOutdoors" formatted="false">散歩＆アウトドア</string>
+    <string name="tripSetup_likeSights" formatted="false">名所</string>
+    <string name="tripSetup_likeDrinks" formatted="false">お酒</string>
+    <string name="tripSetup_likeShopping" formatted="false">ショッピング</string>
+    <string name="tripSetup_moreLikes" formatted="false">その他</string>
+    <string name="tripSetup_skipLikes" formatted="false">スキップしておまかせ</string>
+    <string name="tripSetup_likesSurprise" formatted="false">いろいろ</string>
+    <string name="tripSetup_stayHotel" formatted="false">ホテル</string>
+    <string name="tripSetup_stayHotelDetail" formatted="false">ホテル名で検索</string>
+    <string name="tripSetup_stayRental" formatted="false">貸し切り宿</string>
+    <string name="tripSetup_stayRentalDetail" formatted="false">Airbnbやアパート</string>
+    <string name="tripSetup_stayFriends" formatted="false">友達の家</string>
+    <string name="tripSetup_stayFriendsDetail" formatted="false">エリアや住所を追加</string>
+    <string name="tripSetup_otherStay" formatted="false">別の種類</string>
+    <string name="tripSetup_searchHotelIn" formatted="false">%{city}のホテルを検索</string>
+    <string name="tripSetup_searchAddress" formatted="false">住所やエリアを検索</string>
+    <string name="tripSetup_removeStay" formatted="false">削除</string>
+    <string name="tripSetup_stayPrivate" formatted="false">宿泊先はあなただけに表示され、共有リンクには載りません。</string>
+    <string name="tripSetup_reviewWhere" formatted="false">行き先</string>
+    <string name="tripSetup_reviewWhen" formatted="false">いつ</string>
+    <string name="tripSetup_reviewLikes" formatted="false">好きなもの</string>
+    <string name="tripSetup_reviewStay" formatted="false">宿泊先</string>
+    <string name="tripSetup_addStay" formatted="false">宿泊先を追加</string>
+    <string name="tripSetup_planForMe" formatted="false">おまかせで計画</string>
+    <string name="tripSetup_setUpMyself" formatted="false">自分で組み立てる</string>
+    <string name="tripSetup_fromList" formatted="false">共有リストから</string>
+    <plurals name="tripSetup_savedHere" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">保存したスポット%{formattedCount}か所</item>
+    </plurals>
+    <string name="tripSetup_noSavesHere" formatted="false">まだ保存はありません</string>
+    <plurals name="tripSetup_planUsesSaves" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">保存したスポット%{formattedCount}か所を使います</item>
+    </plurals>
+    <string name="tripSetup_planNoSaves" formatted="false">%{city}の保存はまだないので、おすすめのスポットから始めます。</string>
+    <string name="tripSetup_planningNote" formatted="false">日程を組んでいます。少し時間がかかることがあります。</string>
+    <string name="tripPlanner_overview" formatted="false">概要</string>
+    <string name="tripPlanner_unplannedCount" formatted="false">未定 · %{count}</string>
+    <string name="tripPlanner_editStay" formatted="false">宿泊先を変更</string>
     <string name="goOut_title" formatted="false">%{city}でおでかけ</string>
     <string name="goOut_forDay" formatted="false">%{day}の予定</string>
     <string name="goOut_viewCalendar" formatted="false">カレンダーを見る</string>
@@ -1687,4 +1735,5 @@
     <string name="datePlan_needsSaves" formatted="false">%{city}のレストラン、カフェ、バーをいくつか保存してから、デートを計画しましょう。</string>
     <string name="datePlan_savedGone" formatted="false">このデートはもうカレンダーにありません。</string>
     <string name="datePlan_stop" formatted="false">スポット%{number}</string>
+    <string name="tripPlanner_showUnplanned" formatted="false">未定の場所を地図に表示</string>
 </resources>
