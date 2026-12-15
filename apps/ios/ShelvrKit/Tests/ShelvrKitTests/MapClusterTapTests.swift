@@ -65,6 +65,14 @@ private extension MapClusterTap.Response {
   #expect(MapClusterTap.response(to: greenpoint, on: map, edgePadding: phonePadding)?.opensList == false)
 }
 
+@MainActor @Test func aMapWithNoWidthKeepsMeasuringItsVisibleRect() throws {
+  let members = try #require(MapClusterTap.fitRect(for: greenpoint))
+  let map = MKMapView(frame: .zero)
+  map.setVisibleMapRect(widened(members, by: 8), animated: false)
+
+  #expect(MapClusterTap.response(to: greenpoint, on: map, edgePadding: phonePadding)?.opensList == false)
+}
+
 @MainActor @Test func theDecisionMeasuresTheFitWithTheMapsEdgePadding() throws {
   let members = try #require(MapClusterTap.fitRect(for: greenpoint))
   let map = phoneMap(framing: widened(members, by: 1.2))

@@ -39,8 +39,12 @@ public enum MapClusterTap {
   @MainActor
   private static func viewWidth(of map: MKMapView) -> Double {
     let world = MKMapRect.world.width
-    let left = MKMapPoint(map.convert(CGPoint(x: map.bounds.minX, y: map.bounds.midY), toCoordinateFrom: map))
-    let right = MKMapPoint(map.convert(CGPoint(x: map.bounds.maxX, y: map.bounds.midY), toCoordinateFrom: map))
+    let leftEdge = map.convert(CGPoint(x: map.bounds.minX, y: map.bounds.midY), toCoordinateFrom: map)
+    let rightEdge = map.convert(CGPoint(x: map.bounds.maxX, y: map.bounds.midY), toCoordinateFrom: map)
+    guard CLLocationCoordinate2DIsValid(leftEdge), CLLocationCoordinate2DIsValid(rightEdge), map.bounds.width > 0
+    else { return map.visibleMapRect.width }
+    let left = MKMapPoint(leftEdge)
+    let right = MKMapPoint(rightEdge)
     let dx = right.x - left.x
     return hypot(dx - (dx / world).rounded() * world, right.y - left.y)
   }
