@@ -1,11 +1,13 @@
+import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { LEASE_MS } from "./notificationFields";
 import { localHourOnDayAt } from "./notificationSchedule";
-import { MAX_LATE_MS } from "./saveReminders";
+import { MAX_LATE_MS, MIN_GAP_MS } from "./saveReminders";
 
 export const TRIP_EVE_HOUR = 18;
 export const TRIP_EVE_MAX_AGE_MS = 3 * 60 * 60 * 1000;
+export const HELD_OFF_DATE = "date_moved";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MIN_LEAD_MS = 6 * 60 * 60 * 1000;
@@ -82,6 +84,31 @@ export async function countedEves(
   return counted;
 }
 
+export async function pushedRecently(
+  ctx: QueryCtx,
+  userId: string,
+  now: number,
+  except?: Id<"tripEveReminders">,
+): Promise<boolean> {
+  const [eves, reminders] = await Promise.all([
+    ctx.db
+      .query("tripEveReminders")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .order("desc")
+      .take(3)
+      .then((rows) => rows.filter((row) => row._id !== except).slice(0, 2)),
+    ctx.db
+      .query("saveReminders")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .order("desc")
+      .take(2),
+  ]);
+  return [...(await countedEves(ctx, eves)), ...reminders].some(
+    (row) =>
+      row.deliveryStatus !== "failed" && now - row.createdAt < MIN_GAP_MS,
+  );
+}
+
 export async function moveTripEves(
   ctx: MutationCtx,
   trip: Doc<"tripPlans">,
@@ -93,18 +120,25 @@ export async function moveTripEves(
     .withIndex("by_trip", (q) => q.eq("tripId", trip._id))
     .order("desc")
     .take(MAX_EVE_ROWS);
-  const wakeAt = Date.now() + LEASE_MS;
+  const now = Date.now();
+  const wakeAt = now + LEASE_MS;
   for (const row of rows) {
     const startDate = row.startDate ?? trip.startDate;
-    const wake =
-      row.deliveryStatus === "pending" &&
-      startDate === to &&
-      (row.deliveryNextAttemptAt ?? 0) > wakeAt;
-    if (row.startDate === undefined || wake)
+    const restored = row.deliveryStatus === "pending" && startDate === to;
+    const held = restored && row.deliveryError === HELD_OFF_DATE;
+    const wake = restored && (row.deliveryNextAttemptAt ?? 0) > wakeAt;
+    if (row.startDate === undefined || wake || held)
       await ctx.db.patch(row._id, {
         startDate,
         ...(wake && { deliveryNextAttemptAt: wakeAt }),
+        ...(held && { deliveryNextAttemptAt: now }),
       });
+    if (held)
+      await ctx.scheduler.runAfter(
+        0,
+        internal.notificationDelivery.sendTripEve,
+        { reminderId: row._id },
+      );
   }
 }
 
