@@ -20,7 +20,7 @@ struct TripPlannerFlow: View {
   @State private var knownTrips: Set<String>?
   @State private var lostRequest: TripSetup.PlanRequest?
 
-  enum Phase: Equatable { case editing, planning, creating, failed(String), empty }
+  enum Phase: Equatable { case editing, planning, creating, failed(String, manual: Bool = false), empty }
 
   init(city: String, listID: String?, open: @escaping (AppLink) -> Void) {
     _setup = State(initialValue: TripSetup(city: city, listID: listID, countries: TripSetup.knownCountry(city).map { [$0] } ?? []))
@@ -170,9 +170,9 @@ struct TripPlannerFlow: View {
 
   @ViewBuilder private var outcome: some View {
     switch phase {
-    case let .failed(message):
-      TripOutcomeCard(message: message, retry: setup.canPlan ? { planForMe() } : nil,
-        manual: setup.canSetUpMyself ? { setUpMyself() } : nil)
+    case let .failed(message, manual):
+      TripOutcomeCard(message: message, retry: manual ? { setUpMyself() } : setup.canPlan ? { planForMe() } : nil,
+        manual: !manual && setup.canSetUpMyself ? { setUpMyself() } : nil)
     case .empty:
       TripOutcomeCard(message: copy("tripPlanner.emptyResult", ["city": setup.city]), retry: nil,
         manual: setup.canSetUpMyself ? { setUpMyself() } : nil)
@@ -343,7 +343,7 @@ struct TripPlannerFlow: View {
       phase = .editing
       guard !Task.isCancelled else { return }
       if SaveFailure(error) == .proRequired { gate.askToPurchase { await createBlankTrip() } }
-      else { phase = .failed(copy("tripPlanner.editFailed")) }
+      else { phase = .failed(copy("tripPlanner.editFailed"), manual: true) }
     }
   }
 
