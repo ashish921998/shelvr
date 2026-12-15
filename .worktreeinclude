@@ -1,0 +1,9 @@
+.env.local
+apps/native/.env
+apps/native/.env.local
+apps/ios/.env.local
+apps/backend/.env.local
+apps/web/.env.local
+apps/android/local.properties
+.claude/settings.json
+.claude/settings.local.json
