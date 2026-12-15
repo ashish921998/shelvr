@@ -267,6 +267,7 @@
     <string name="share_partialFound" formatted="false">일부 장소가 빠졌을 수 있어요.</string>
     <string name="share_placesSkipped" formatted="false">Shelvr가 이 링크에서 장소를 추가하지 않았어요.</string>
     <string name="share_savedLinkHelp" formatted="false">Shelvr의 %{library} → %{allSaves}에 링크가 있는지 확인해 주세요.</string>
+    <string name="share_savedNoPlaces" formatted="false">링크가 Shelvr의 %{library} → %{allSaves}에 저장되었어요.</string>
     <string name="share_readFailedHelp" formatted="false">Shelvr의 %{library} → %{allSaves}에 링크가 있으면 열어 보세요. ‘%{retry}’ 버튼이 보이면 눌러 주세요.</string>
     <string name="share_queued" formatted="false">추가했어요. Shelvr를 열면 저장이 완료돼요.</string>
     <string name="share_queuedSignIn" formatted="false">추가했어요. Shelvr를 열고 로그인하면 저장이 완료돼요.</string>

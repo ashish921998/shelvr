@@ -108,7 +108,9 @@ public enum ShareSheetState: Sendable {
       return copy("share.placesSkipped")
     case .found(let result) where result.partial:
       return copy("share.partialFound") + " " + retryHelp(copy)
-    case .empty, .pending, .unknown, .progressUnavailable:
+    case .empty:
+      return copy("share.savedNoPlaces", ["library": copy("navigation.library"), "allSaves": copy("homePlaces.allSaves")])
+    case .pending, .unknown, .progressUnavailable:
       return copy("share.savedLinkHelp", ["library": copy("navigation.library"), "allSaves": copy("homePlaces.allSaves")])
     default: return nil
     }

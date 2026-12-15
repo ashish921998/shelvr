@@ -268,6 +268,7 @@
     <string name="share_partialFound" formatted="false">Some places may be missing.</string>
     <string name="share_placesSkipped" formatted="false">Shelvr didn’t add places from this link.</string>
     <string name="share_savedLinkHelp" formatted="false">Check Shelvr under %{library} → %{allSaves} to see if the link is there.</string>
+    <string name="share_savedNoPlaces" formatted="false">The link is saved in Shelvr under %{library} → %{allSaves}.</string>
     <string name="share_readFailedHelp" formatted="false">If the link appears in Shelvr under %{library} → %{allSaves}, open it and tap %{retry} if available.</string>
     <string name="share_queued" formatted="false">Added. Open Shelvr to finish saving.</string>
     <string name="share_queuedSignIn" formatted="false">Added. Open Shelvr and sign in to finish saving.</string>

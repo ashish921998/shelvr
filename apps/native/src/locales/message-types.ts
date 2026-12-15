@@ -263,6 +263,7 @@ type MessageParams = {
   "share.partialFound": undefined;
   "share.placesSkipped": undefined;
   "share.savedLinkHelp": { library: string; allSaves: string };
+  "share.savedNoPlaces": { library: string; allSaves: string };
   "share.readFailedHelp": { library: string; allSaves: string; retry: string };
   "share.queued": undefined;
   "share.queuedSignIn": undefined;

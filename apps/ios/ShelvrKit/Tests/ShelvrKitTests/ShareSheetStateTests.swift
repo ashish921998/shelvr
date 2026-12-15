@@ -62,7 +62,7 @@ struct ShareSheetStateTests {
     let state = try preview().received(result(#"{"status":"ready","places":[]}"#))
     guard case .empty = state else { Issue.record("Expected no places"); return }
     #expect(state.title(keys) == "homePlaces.noPlaceNone")
-    #expect(state.detail(keys) == "share.savedLinkHelp")
+    #expect(state.detail(keys) == "share.savedNoPlaces")
     #expect(state.action == .done)
     #expect(!state.autoCloses(voiceOver: false))
   }
