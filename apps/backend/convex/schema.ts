@@ -696,6 +696,7 @@ export default defineSchema({
   tripEveReminders: defineTable({
     userId: v.string(),
     tripId: v.id("tripPlans"),
+    startDate: v.optional(v.string()),
     createdAt: v.number(),
     deliveredAt: v.optional(v.number()),
     deliveryStatus: v.union(

@@ -1,5 +1,6 @@
 import type { Doc, Id } from "../_generated/dataModel";
-import type { QueryCtx } from "../_generated/server";
+import type { MutationCtx, QueryCtx } from "../_generated/server";
+import { LEASE_MS } from "./notificationFields";
 import { localHourOnDayAt } from "./notificationSchedule";
 import { MAX_LATE_MS } from "./saveReminders";
 
@@ -52,6 +53,71 @@ export function tripEveDateRange(now: number): { from: string; to: string } {
   const day = (offset: number) =>
     new Date(now + offset * DAY_MS).toISOString().slice(0, 10);
   return { from: day(-1), to: day(2) };
+}
+
+const MAX_EVE_ROWS = 20;
+
+type EveRow = Pick<Doc<"tripEveReminders">, "startDate">;
+
+export function remindsTripDate(
+  row: EveRow,
+  trip: Pick<Doc<"tripPlans">, "startDate">,
+): boolean {
+  return (row.startDate ?? trip.startDate) === trip.startDate;
+}
+
+export async function countedEves(
+  ctx: QueryCtx,
+  rows: Doc<"tripEveReminders">[],
+): Promise<Doc<"tripEveReminders">[]> {
+  const counted = [];
+  for (const row of rows) {
+    if (row.deliveryStatus === "failed") continue;
+    if (row.deliveryStatus === "pending" && !row.deliveryAttempts) {
+      const trip = await ctx.db.get(row.tripId);
+      if (trip !== null && !remindsTripDate(row, trip)) continue;
+    }
+    counted.push(row);
+  }
+  return counted;
+}
+
+export async function moveTripEves(
+  ctx: MutationCtx,
+  trip: Doc<"tripPlans">,
+  to: string,
+): Promise<void> {
+  if (trip.startDate === undefined) return;
+  const rows = await ctx.db
+    .query("tripEveReminders")
+    .withIndex("by_trip", (q) => q.eq("tripId", trip._id))
+    .order("desc")
+    .take(MAX_EVE_ROWS);
+  const wakeAt = Date.now() + LEASE_MS;
+  for (const row of rows) {
+    const startDate = row.startDate ?? trip.startDate;
+    const wake =
+      row.deliveryStatus === "pending" &&
+      startDate === to &&
+      (row.deliveryNextAttemptAt ?? 0) > wakeAt;
+    if (row.startDate === undefined || wake)
+      await ctx.db.patch(row._id, {
+        startDate,
+        ...(wake && { deliveryNextAttemptAt: wakeAt }),
+      });
+  }
+}
+
+export async function tripDateReminded(
+  ctx: QueryCtx,
+  trip: Doc<"tripPlans">,
+): Promise<boolean> {
+  const rows = await ctx.db
+    .query("tripEveReminders")
+    .withIndex("by_trip", (q) => q.eq("tripId", trip._id))
+    .order("desc")
+    .take(MAX_EVE_ROWS);
+  return rows.some((row) => remindsTripDate(row, trip));
 }
 
 type PlannedStop = Pick<Doc<"tripStops">, "day" | "source">;

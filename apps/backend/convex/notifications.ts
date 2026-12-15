@@ -58,7 +58,9 @@ import {
 } from "./model/saveReminders";
 import { placeKey } from "./model/plan";
 import {
+  countedEves,
   nextTripEveAt,
+  tripDateReminded,
   tripEveDateRange,
   tripEveDue,
   tripHasSavedStop,
@@ -883,14 +885,15 @@ export const prepareSaveReminder = internalMutation({
       )
       .map((digest) => digest.createdAt);
     const tripEvesSent = (
-      await ctx.db
-        .query("tripEveReminders")
-        .withIndex("by_user", (q) => q.eq("userId", userId))
-        .order("desc")
-        .take(3 * WEEKLY_LIMIT)
-    )
-      .filter((eve) => eve.deliveryStatus !== "failed")
-      .map((eve) => eve.createdAt);
+      await countedEves(
+        ctx,
+        await ctx.db
+          .query("tripEveReminders")
+          .withIndex("by_user", (q) => q.eq("userId", userId))
+          .order("desc")
+          .take(3 * WEEKLY_LIMIT),
+      )
+    ).map((eve) => eve.createdAt);
     const upcomingEveAt = await upcomingTripEveAt(
       ctx,
       userId,
@@ -1050,7 +1053,7 @@ async function pushedRecently(
       .order("desc")
       .take(2),
   ]);
-  return [...eves, ...reminders].some(
+  return [...(await countedEves(ctx, eves)), ...reminders].some(
     (row) =>
       row.deliveryStatus !== "failed" && now - row.createdAt < MIN_GAP_MS,
   );
@@ -1104,11 +1107,11 @@ export const prepareTripEve = internalMutation({
       )
       .first();
     if (device === null) return null;
-    const earlier = await ctx.db
-      .query("tripEveReminders")
-      .withIndex("by_trip", (q) => q.eq("tripId", tripId))
-      .first();
-    if (earlier !== null || !(await tripHasSavedStop(ctx, tripId))) return null;
+    if (
+      (await tripDateReminded(ctx, trip)) ||
+      !(await tripHasSavedStop(ctx, tripId))
+    )
+      return null;
     if (
       (await newerTripTakesEve(ctx, trip, preferences.timezone, now)) ||
       (await pushedRecently(ctx, trip.userId, now))
@@ -1117,6 +1120,7 @@ export const prepareTripEve = internalMutation({
     const reminderId = await ctx.db.insert("tripEveReminders", {
       userId: trip.userId,
       tripId,
+      startDate: trip.startDate,
       createdAt: now,
       deliveryStatus: "pending",
       deliveryNextAttemptAt: now,

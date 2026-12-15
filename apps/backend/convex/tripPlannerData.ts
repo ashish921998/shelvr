@@ -79,6 +79,7 @@ import {
   type TripPlanStop,
   type TripSavePlace,
 } from "./model/tripPlan";
+import { moveTripEves } from "./model/tripEve";
 import { claimListPlan, requirePlanAccess } from "./sharedLists";
 import { requireProEntitlement } from "./subscriptions";
 import { toPlanSource } from "./tripData";
@@ -987,13 +988,44 @@ export const setTripDayStart = authedMutation({
       throw new Error("Invalid start time");
     }
     const starts = Array.from(
-      { length: plan.dayCount },
+      { length: Math.max(plan.dayCount, plan.dayStarts?.length ?? 0) },
       (_, index) => plan.dayStarts?.[index] ?? null,
     );
     starts[day - 1] = time;
     await ctx.db.patch(plan._id, {
       dayStarts: starts.some((start) => start !== null) ? starts : undefined,
     });
+    return null;
+  },
+});
+
+export const setTripStartDate = authedMutation({
+  args: { tripId: v.id("tripPlans"), from: v.string(), to: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { tripId, from, to }) => {
+    const plan = await editablePlan(ctx, tripId, ctx.userId);
+    if (plan.startDate !== from) throw new Error("Trip changed");
+    if (to !== tidyStartDate(to)) throw new Error("Invalid date");
+    if (to === from) return null;
+    await moveTripEves(ctx, plan, to);
+    await ctx.db.patch(plan._id, { startDate: to });
+    return null;
+  },
+});
+
+export const setTripDayCount = authedMutation({
+  args: { tripId: v.id("tripPlans"), from: v.number(), to: v.number() },
+  returns: v.null(),
+  handler: async (ctx, { tripId, from, to }) => {
+    const plan = await editablePlan(ctx, tripId, ctx.userId);
+    if (plan.dayCount !== from) throw new Error("Trip changed");
+    if (to !== tripDays(to)) throw new Error("Invalid duration");
+    for (let day = to + 1; day <= from; day++) {
+      if ((await stopsOnDay(ctx, plan._id, day)).length > 0) {
+        throw new Error("Day not empty");
+      }
+    }
+    await ctx.db.patch(plan._id, { dayCount: to });
     return null;
   },
 });
