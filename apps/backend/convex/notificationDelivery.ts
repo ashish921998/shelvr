@@ -17,6 +17,7 @@ import {
   recipientValidator,
   DIGEST_WINDOW_MS,
   digestCopy,
+  LEASE_MS,
   planVoteCopy,
   reachedDevice,
   recipientError,
@@ -54,7 +55,6 @@ const NOTIFICATION_KIND = "weekly_shelf";
 const reminderNotificationKind = (kind: ReminderKind) => `${kind}_reminder`;
 const TRIP_EVE_KIND = "trip_eve";
 
-const LEASE_MS = 5 * 60 * 1000;
 const RECEIPT_DELAY_MS = 15 * 60 * 1000;
 const MAX_ATTEMPTS = 8;
 const MAX_AGE_MS = 24 * 60 * 60 * 1000;
@@ -1107,12 +1107,11 @@ export const sendTripEve = internalAction({
         sound: "default",
         channelId: "save-reminders",
       }),
-      async () =>
-        !delivery.receiptsOnly &&
-        (await ctx.runQuery(internal.notificationDelivery.tripEveStillDue, {
+      () =>
+        ctx.runQuery(internal.notificationDelivery.tripEveStillDue, {
           reminderId,
           attempt: delivery.attempt,
-        })),
+        }),
     );
     await ctx.runMutation(internal.notificationDelivery.finishTripEve, {
       reminderId,

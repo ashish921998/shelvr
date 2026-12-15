@@ -947,8 +947,7 @@ describe("setTripStartDate", () => {
         dayStarts: ["09:00", null],
       }),
     );
-    const trip = () =>
-      context.base.run((ctx) => ctx.db.get(context.tripId));
+    const trip = () => context.base.run((ctx) => ctx.db.get(context.tripId));
     const eves = () =>
       context.base.run((ctx) =>
         ctx.db.query("tripEveReminders").order("asc").collect(),
@@ -995,6 +994,34 @@ describe("setTripStartDate", () => {
         }),
       ).rejects.toThrow("Invalid date");
     expect((await trip())?.startDate).toBe("2026-10-03");
+  });
+
+  it("brings a waiting reminder forward when the trip moves back to its date, and leaves the others", async () => {
+    const { t, base, tripId, userId, eves } = await dated();
+    const LEASE = 5 * 60 * 1000;
+    const later = Date.now() + 60 * 60 * 1000;
+    await base.run(async (ctx) => {
+      await ctx.db.patch(tripId, { startDate: "2026-10-03" });
+      for (const startDate of [START, "2026-10-10"])
+        await ctx.db.insert("tripEveReminders", {
+          userId,
+          tripId,
+          startDate,
+          createdAt: Date.now(),
+          deliveryStatus: "pending",
+          deliveryNextAttemptAt: later,
+        });
+    });
+    const before = Date.now();
+    await t.mutation(api.tripPlannerData.setTripStartDate, {
+      tripId,
+      from: "2026-10-03",
+      to: START,
+    });
+    const [back, other] = await eves();
+    expect(back.deliveryNextAttemptAt).toBeGreaterThanOrEqual(before + LEASE);
+    expect(back.deliveryNextAttemptAt).toBeLessThanOrEqual(Date.now() + LEASE);
+    expect(other.deliveryNextAttemptAt).toBe(later);
   });
 
   it("refuses a trip without a date", async () => {

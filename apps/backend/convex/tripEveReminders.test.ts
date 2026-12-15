@@ -1227,6 +1227,59 @@ describe("a held reminder", () => {
     },
   );
 
+  it("sends to a pending phone in the same pass when the date moves back while receipts are being checked", async () => {
+    const { t, userId, prepare, rows } = await setup();
+    await t.run((ctx) =>
+      ctx.db.insert("notificationDevices", {
+        userId,
+        token: "token-b",
+        platform: "ios",
+        locale: "en",
+        enabled: true,
+        lastSeenAt: EVE,
+      }),
+    );
+    await prepare();
+    const [queued] = await rows();
+    await t.run((ctx) =>
+      ctx.db.patch(queued._id, {
+        deliveryAttempts: 1,
+        deliverySentAt: EVE,
+        deliveryNextAttemptAt: EVE,
+        deliveryRecipients: [
+          {
+            token: "token-a",
+            locale: "en",
+            state: "receipt",
+            ticketId: "ticket-a",
+          },
+          { token: "token-b", locale: "en", state: "pending" },
+        ],
+      }),
+    );
+    const moveTrip = (startDate: string) =>
+      t.run(async (ctx) => {
+        const trip = await ctx.db.query("tripPlans").unique();
+        await ctx.db.patch(trip!._id, { startDate });
+      });
+    await moveTrip(MOVED);
+    const provider = vi.fn().mockImplementation(async (url: string) => {
+      if (!url.endsWith("/getReceipts"))
+        return json([{ status: "ok", id: "ticket-b" }]);
+      await moveTrip(START);
+      return json({ "ticket-a": { status: "ok" } });
+    });
+    vi.stubGlobal("fetch", provider);
+    vi.setSystemTime(EVE + 1000);
+    await t.action(internal.notificationDelivery.sendTripEve, {
+      reminderId: queued._id,
+    });
+    expect((await rows())[0].deliveryRecipients).toMatchObject([
+      { token: "token-a", state: "delivered" },
+      { token: "token-b", state: "receipt" },
+    ]);
+  });
+
   it("checks receipts already owed while the date is moved, but sends to no pending phone", async () => {
     const { t, userId, prepare, rows } = await setup();
     await t.run((ctx) =>

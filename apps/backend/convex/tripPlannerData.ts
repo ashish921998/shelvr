@@ -79,7 +79,7 @@ import {
   type TripPlanStop,
   type TripSavePlace,
 } from "./model/tripPlan";
-import { stampTripEves } from "./model/tripEve";
+import { moveTripEves } from "./model/tripEve";
 import { claimListPlan, requirePlanAccess } from "./sharedLists";
 import { requireProEntitlement } from "./subscriptions";
 import { toPlanSource } from "./tripData";
@@ -1007,7 +1007,7 @@ export const setTripStartDate = authedMutation({
     if (plan.startDate !== from) throw new Error("Trip changed");
     if (to !== tidyStartDate(to)) throw new Error("Invalid date");
     if (to === from) return null;
-    await stampTripEves(ctx, plan);
+    await moveTripEves(ctx, plan, to);
     await ctx.db.patch(plan._id, { startDate: to });
     return null;
   },

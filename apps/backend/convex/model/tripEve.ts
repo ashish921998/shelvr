@@ -1,5 +1,6 @@
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
+import { LEASE_MS } from "./notificationFields";
 import { localHourOnDayAt } from "./notificationSchedule";
 import { MAX_LATE_MS } from "./saveReminders";
 
@@ -81,18 +82,29 @@ export async function countedEves(
   return counted;
 }
 
-export async function stampTripEves(
+export async function moveTripEves(
   ctx: MutationCtx,
   trip: Doc<"tripPlans">,
+  to: string,
 ): Promise<void> {
   if (trip.startDate === undefined) return;
   const rows = await ctx.db
     .query("tripEveReminders")
     .withIndex("by_trip", (q) => q.eq("tripId", trip._id))
     .take(MAX_EVE_ROWS);
-  for (const row of rows)
-    if (row.startDate === undefined)
-      await ctx.db.patch(row._id, { startDate: trip.startDate });
+  const wakeAt = Date.now() + LEASE_MS;
+  for (const row of rows) {
+    const startDate = row.startDate ?? trip.startDate;
+    const wake =
+      row.deliveryStatus === "pending" &&
+      startDate === to &&
+      (row.deliveryNextAttemptAt ?? 0) > wakeAt;
+    if (row.startDate === undefined || wake)
+      await ctx.db.patch(row._id, {
+        startDate,
+        ...(wake && { deliveryNextAttemptAt: wakeAt }),
+      });
+  }
 }
 
 export async function tripDateReminded(
