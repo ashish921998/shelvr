@@ -95,8 +95,12 @@ export async function pushedRecently(
       .query("tripEveReminders")
       .withIndex("by_user", (q) => q.eq("userId", userId))
       .order("desc")
-      .take(3)
-      .then((rows) => rows.filter((row) => row._id !== except).slice(0, 2)),
+      .take(MAX_EVE_ROWS)
+      .then((rows) =>
+        rows.filter(
+          (row) => row._id !== except && now - row.createdAt < MIN_GAP_MS,
+        ),
+      ),
     ctx.db
       .query("saveReminders")
       .withIndex("by_user", (q) => q.eq("userId", userId))
