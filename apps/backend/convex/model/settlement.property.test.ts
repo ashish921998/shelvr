@@ -117,7 +117,7 @@ describe("completionPatch never overwrites what the person wrote", () => {
 });
 
 describe("failurePatch", () => {
-  it("leaves a settled save alone, for every failure reason (pr203)", () => {
+  it("keeps a settled save ready when a late run fails, for every failure reason (#652)", () => {
     fc.assert(
       fc.property(
         item,
