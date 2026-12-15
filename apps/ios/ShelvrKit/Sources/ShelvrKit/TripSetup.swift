@@ -105,6 +105,19 @@ public struct TripSetup: Sendable, Equatable {
     }
   }
 
+  public struct PlanRequest: Sendable, Equatable {
+    let city: String
+    let timing: Timing?
+    let pace: String
+    let interests: [String]
+    let stay: Stay?
+    let listID: String?
+  }
+
+  public var planRequest: PlanRequest {
+    PlanRequest(city: city, timing: timing, pace: pace, interests: planInterests, stay: stay, listID: listID)
+  }
+
   public var planInterests: [String] {
     interests.isEmpty ? Self.surpriseInterests : Self.interestOptions.filter(interests.contains)
   }

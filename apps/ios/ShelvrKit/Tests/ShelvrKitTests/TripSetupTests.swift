@@ -196,3 +196,21 @@ import Testing
   #expect(TripSetup.country(inLabel: "Portugal", locale: "en") == nil)
   #expect(TripSetup.country(inLabel: "Atlantis, Lost", locale: "en") == nil)
 }
+
+@Test func aChangedAnswerMakesANewPlanRequest() {
+  var setup = TripSetup(city: "Lisbon")
+  let first = setup.planRequest
+  #expect(setup.planRequest == first)
+  setup.pace = "packed"
+  #expect(setup.planRequest != first)
+  setup.pace = "balanced"
+  #expect(setup.planRequest == first)
+  setup.timing = .days(4)
+  #expect(setup.planRequest != first)
+  setup.timing = .days(3)
+  setup.stay = .init(kind: .hotel, name: "Memmo Alfama", lat: 38.71, lng: -9.13)
+  #expect(setup.planRequest != first)
+  setup.stay = nil
+  setup.toggle(TripSetup.mainGroups[0])
+  #expect(setup.planRequest != first)
+}

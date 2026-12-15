@@ -18,7 +18,7 @@ struct TripPlannerFlow: View {
   @State private var visible = false
   @State private var savedCount: Int?
   @State private var knownTrips: Set<String>?
-  @State private var lostAttempt = false
+  @State private var lostRequest: TripSetup.PlanRequest?
 
   enum Phase: Equatable { case editing, planning, creating, failed(String), empty }
 
@@ -271,6 +271,7 @@ struct TripPlannerFlow: View {
 
   private func plan() async throws {
     guard let days = setup.dayCount else { return }
+    let request = setup.planRequest
     phase = .planning
     if let existing = await tripMadeByLostAttempt(days: days) {
       phase = .editing
@@ -284,7 +285,7 @@ struct TripPlannerFlow: View {
         start: setup.startDate.map(BlankTrip.dateKey), stay: setup.stay, locale: copy.locale, listID: setup.listID)
       Analytics.capture("trip_plan_made", ["days": days, "pace": setup.pace, "saves": result.saves,
         "suggested": result.suggested, "made": result.tripId != nil])
-      lostAttempt = false
+      lostRequest = nil
       guard !Task.isCancelled, visible else { return }
       if let id = result.tripId, let route = AppLink("/trip-plan/" + id) {
         phase = .editing
@@ -297,7 +298,7 @@ struct TripPlannerFlow: View {
       Analytics.capture("trip_plan_failed", ["reason": reason])
       phase = .editing
       if SaveFailure(error) == .proRequired { throw error }
-      lostAttempt = reason == "error"
+      lostRequest = reason == "error" ? request : nil
       if !Task.isCancelled {
         phase = .failed(copy(reason == "rate_limited" ? "tripPlanner.rateLimited" : "tripPlanner.failed"))
       }
@@ -307,12 +308,11 @@ struct TripPlannerFlow: View {
   private func tripMadeByLostAttempt(days: Int) async -> String? {
     do {
       for try await page in backend.tripsPage(after: nil) {
-        guard let known = knownTrips else {
-          knownTrips = Set(page.page.map(\.id))
-          return nil
+        if let known = knownTrips, lostRequest == setup.planRequest {
+          return page.madeSince(known, city: setup.city, days: days)?.id
         }
-        guard lostAttempt else { return nil }
-        return page.madeSince(known, city: setup.city, days: days)?.id
+        knownTrips = Set(page.page.map(\.id))
+        return nil
       }
     } catch {}
     return nil
