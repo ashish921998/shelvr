@@ -179,6 +179,7 @@ struct CityTripView: View {
             opened = true
             framedKey = trip.frameKey(for: focus)
             camera = TripCamera.framing(trip.framed(for: trip.valid(focus)))
+            if trip.framed(for: .all).isEmpty { centerOnCity(trip.city) }
             let stops = trip.days.flatMap { $0 }
             Analytics.capture("trip_plan_opened", ["days": trip.days.count, "stops": stops.count,
               "saved": stops.filter { $0.source == "save" }.count])
@@ -264,6 +265,13 @@ struct CityTripView: View {
   private static let listTop = "trip-list-top"
 
   private var changingDays: Bool { busy || savingStarts.values.contains { $0 > 0 } }
+
+  private func centerOnCity(_ city: String) {
+    Task {
+      guard let found = await backend.tripCityCenter(city, locale: copy.locale), trip?.framed(for: .all).isEmpty == true else { return }
+      camera = .region(MKCoordinateRegion(center: found.center, latitudinalMeters: 20_000, longitudinalMeters: 20_000))
+    }
+  }
 
   @ViewBuilder private var notices: some View {
     if let undo {

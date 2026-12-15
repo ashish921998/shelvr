@@ -187,26 +187,8 @@ struct TripStayPicker: View {
   private func locate() async {
     savedCenter = nil
     cityCenter = nil
-    guard !city.isEmpty else { return }
-    do {
-      for try await saves in backend.citySaves(city) {
-        let points = CityPlace.pins(in: saves)
-        if !points.isEmpty {
-          let count = Double(points.count)
-          let base = points[0].lng
-          let lng = points.map { base + remainder($0.lng - base, 360) }.reduce(0, +) / count
-          savedCenter = .init(latitude: points.map(\.lat).reduce(0, +) / count, longitude: remainder(lng, 360))
-        } else {
-          let matches: [TripCityMatch] = try await backend.client.action("tripPlanner:searchTripCities",
-            with: ["query": city, "locale": copy.locale])
-          if !Task.isCancelled,
-            let point = matches.first(where: { $0.locality.localizedCaseInsensitiveCompare(city) == .orderedSame })?.location {
-            cityCenter = .init(latitude: point.lat, longitude: point.lng)
-          }
-        }
-        return
-      }
-    } catch {}
+    guard let found = await backend.tripCityCenter(city, locale: copy.locale), !Task.isCancelled else { return }
+    if found.fromSaves { savedCenter = found.center } else { cityCenter = found.center }
   }
 
   static func titleKey(_ kind: TripSetup.StayKind) -> String {
@@ -299,5 +281,26 @@ struct TripStayEditSheet: View {
         AccessibilityNotification.Announcement(copy("tripPlanner.editFailed")).post()
       }
     }
+  }
+}
+
+extension Backend {
+  func tripCityCenter(_ city: String, locale: String) async -> (center: CLLocationCoordinate2D, fromSaves: Bool)? {
+    guard !city.isEmpty else { return nil }
+    do {
+      for try await saves in citySaves(city) {
+        let points = CityPlace.pins(in: saves)
+        if !points.isEmpty {
+          let count = Double(points.count)
+          let base = points[0].lng
+          let lng = points.map { base + remainder($0.lng - base, 360) }.reduce(0, +) / count
+          return (.init(latitude: points.map(\.lat).reduce(0, +) / count, longitude: remainder(lng, 360)), true)
+        }
+        let matches: [TripCityMatch] = try await client.action("tripPlanner:searchTripCities", with: ["query": city, "locale": locale])
+        guard let point = matches.first(where: { $0.locality.localizedCaseInsensitiveCompare(city) == .orderedSame })?.location else { return nil }
+        return (.init(latitude: point.lat, longitude: point.lng), false)
+      }
+    } catch {}
+    return nil
   }
 }
