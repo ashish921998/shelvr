@@ -131,7 +131,7 @@ struct TripPlannerFlow: View {
       TripLikesStep(setup: $setup)
     case .stay:
       Text(copy("tripSetup.stayHint")).font(.subheadline).foregroundStyle(palette.muted)
-      TripStayPicker(city: setup.city.isEmpty ? countryNames : setup.city, stay: $setup.stay) { setup.decideStayLater() }
+      TripStayPicker(city: setup.city, label: setup.city.isEmpty ? countryNames : nil, stay: $setup.stay) { setup.decideStayLater() }
     case .review:
       review
     }

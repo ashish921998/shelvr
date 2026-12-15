@@ -4,6 +4,7 @@ import SwiftUI
 
 struct TripStayPicker: View {
   let city: String
+  var label: String?
   @Binding var stay: TripSetup.Stay?
   var decideLater: (() -> Void)?
   @Environment(Backend.self) private var backend
@@ -77,7 +78,7 @@ struct TripStayPicker: View {
         .font(.subheadline.weight(.semibold)).foregroundStyle(palette.primaryText)
     }
     if searchAllowed == true {
-      TripSearchField(prompt: copy(kind == .hotel ? "tripSetup.searchHotelIn" : "tripSetup.searchAddress", ["city": city]),
+      TripSearchField(prompt: copy(kind == .hotel ? "tripSetup.searchHotelIn" : "tripSetup.searchAddress", ["city": label ?? city]),
         text: $query, palette: palette)
     }
     if searching && results.isEmpty {
@@ -113,7 +114,7 @@ struct TripStayPicker: View {
     let shape = RoundedRectangle(cornerRadius: ShelvrStyle.Radius.option, style: .continuous)
     return VStack(alignment: .leading, spacing: 12) {
       HStack(alignment: .top, spacing: 12) {
-        Image(systemName: Self.symbol(stay.kind ?? .hotel)).font(.title3).foregroundStyle(palette.primaryText)
+        Image(systemName: stay.kind.map(Self.symbol) ?? "bed.double").font(.title3).foregroundStyle(palette.primaryText)
           .frame(width: 40, height: 40)
           .background(ShelvrStyle.accent.opacity(0.18), in: RoundedRectangle(cornerRadius: ShelvrStyle.Radius.tile))
           .accessibilityHidden(true)
