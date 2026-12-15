@@ -864,6 +864,78 @@ describe("renameTripPlan", () => {
   });
 });
 
+describe("setTripDayCount", () => {
+  const setDays = api.tripPlannerData.setTripDayCount;
+  const dayCount = async (base: TestBackend, tripId: Id<"tripPlans">) =>
+    (await base.run((ctx) => ctx.db.get(tripId)))?.dayCount;
+
+  it("adds days and removes empty ones, keeping every stop where it was", async () => {
+    const { base, t, tripId } = await setup(TRIP);
+    await t.mutation(setDays, { tripId, from: 2, to: 4 });
+    expect(await dayCount(base, tripId)).toBe(4);
+    expect(await layout(t, tripId)).toEqual({
+      days: [["A", "B", "C"], ["D"], [], []],
+      unplanned: ["Extra"],
+    });
+    await t.mutation(setDays, { tripId, from: 4, to: 2 });
+    expect(await dayCount(base, tripId)).toBe(2);
+    expect(await layout(t, tripId)).toEqual({
+      days: [["A", "B", "C"], ["D"]],
+      unplanned: ["Extra"],
+    });
+  });
+
+  it("refuses to remove a day with places, a length it was not shown, and a length a trip cannot have", async () => {
+    const { base, t, tripId } = await setup(TRIP);
+    const before = await layout(t, tripId);
+    await expect(
+      t.mutation(setDays, { tripId, from: 2, to: 1 }),
+    ).rejects.toThrow("Day not empty");
+    await expect(
+      t.mutation(setDays, { tripId, from: 3, to: 4 }),
+    ).rejects.toThrow("Trip changed");
+    for (const to of [0, 16, 2.5, Number.NaN])
+      await expect(
+        t.mutation(setDays, { tripId, from: 2, to }),
+      ).rejects.toThrow("Invalid duration");
+    expect(await dayCount(base, tripId)).toBe(2);
+    expect(await layout(t, tripId)).toEqual(before);
+  });
+
+  it("keeps a removed day's start time through other edits and brings it back with the day", async () => {
+    const { base, t, tripId } = await setup([
+      { name: "A", day: 1 },
+      { name: "Extra", day: 0 },
+    ]);
+    const start = api.tripPlannerData.setTripDayStart;
+    const starts = async () =>
+      (await t.query(api.tripPlannerData.getTripPlan, { tripId }))?.dayStarts;
+    await t.mutation(start, { tripId, day: 2, time: "08:15" });
+    await t.mutation(setDays, { tripId, from: 2, to: 1 });
+    expect(await dayCount(base, tripId)).toBe(1);
+    await expect(
+      t.mutation(start, { tripId, day: 2, time: "09:00" }),
+    ).rejects.toThrow("No such day");
+    await t.mutation(start, { tripId, day: 1, time: "10:00" });
+    await t.mutation(setDays, { tripId, from: 1, to: 2 });
+    expect(await starts()).toEqual(["10:00", "08:15"]);
+  });
+
+  it("lets only the owner with plan access change the length", async () => {
+    const { base, tripId } = await setup(TRIP);
+    const other = await signedInUser(base, { pro: true });
+    await expect(
+      other.t.mutation(setDays, { tripId, from: 2, to: 3 }),
+    ).rejects.toThrow("Trip not found");
+    const free = await setup(TRIP, { pro: false });
+    await expect(
+      free.t.mutation(setDays, { tripId: free.tripId, from: 2, to: 3 }),
+    ).rejects.toMatchObject({ data: { code: "pro_required" } });
+    expect(await dayCount(base, tripId)).toBe(2);
+    expect(await dayCount(free.base, free.tripId)).toBe(2);
+  });
+});
+
 describe("setTripStartDate", () => {
   const START = "2026-09-26";
 
