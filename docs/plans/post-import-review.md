@@ -155,13 +155,15 @@ client events are enough.
 
 **The number to watch:** the share of reveals left with `removed = 0` and no fix tap. Treat it as an
 upper bound on acceptance, for two reasons: it counts people who tapped Done without looking, and
-it covers only the places the reveal shows (pinned places in the main city). Its complement, broken
+it covers only the places the reveal shows (pinned places in the main city on Expo; pinned places
+in every city on iOS, where the reveal events also carry `city_count`). Its complement, broken
 down by `save_source` and by `share_spots_revealed.pin_count`, shows where reading goes wrong.
 
 ### Matching a reveal row to a saved place
 
 The reveal shows a filtered view: pinned places in the main city, without street-address names
-(`revealFor`, `src/lib/spots-reveal.ts:43`). `savePlaces` takes the full list from `getPlaces`.
+(`revealFor`, `src/lib/spots-reveal.ts:43`). The iOS reveal (`SaveSpotReveal.swift`) shows every
+city's pinned places instead, top city first, and leaves out city-less pins in a multi-city save. `savePlaces` takes the full list from `getPlaces`.
 A staged removal is matched to a `getPlaces` entry by `appleId` when both have one, else by name
 plus coordinates. Entries the reveal didn't show are always kept. This matching is the pure
 function the client unit test covers.

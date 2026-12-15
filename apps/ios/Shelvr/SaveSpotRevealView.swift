@@ -18,7 +18,7 @@ struct SaveSpotRevealView: View {
   @State private var undo: EditablePlace?
   @State private var written = 0
   @State private var pinCount = 0
-  @State private var latched: String?
+  @State private var latched: [String]?
   @State private var left = false
   @State private var editing = false
   @State private var busy = false
@@ -41,7 +41,7 @@ struct SaveSpotRevealView: View {
         report("share_spots_skipped", ["reason": reason, "waited_ms": waited(context.date)])
         skip(reason)
       }
-      case let .spots(city, pins):
+      case let .spots(cities, pins):
         let spots = pins.filter { pin in !staged.contains { SpotRemoval.samePin(pin, $0) } }
           .map { Spot(pin: $0, place: MapPlace.saved(itemID: id, pin: $0)) }
         var seen = Set<String>()
@@ -59,8 +59,8 @@ struct SaveSpotRevealView: View {
               if !userMoved { camera = .init(action: .overview(places)) }
             }
           ViewThatFits(in: .vertical) {
-            sheet(city: city, pins: pins, spots: spots)
-            ScrollView { sheet(city: city, pins: pins, spots: spots) }
+            sheet(cities: cities, pins: pins, spots: spots)
+            ScrollView { sheet(cities: cities, pins: pins, spots: spots) }
           }
           .padding(.top, -ShelvrStyle.Radius.story)
           .layoutPriority(1)
@@ -71,7 +71,7 @@ struct SaveSpotRevealView: View {
               Button(copy("common.done")) { Task { await leaveAfterWrite(.done) } }.disabled(busy)
             }
           }
-          .task { latched = city; pinCount = pins.count; report("share_spots_revealed", ["pin_count": pins.count, "waited_ms": waited(context.date)]) }
+          .task { latched = cities; pinCount = pins.count; report("share_spots_revealed", ["pin_count": pins.count, "city_count": cities.count, "waited_ms": waited(context.date)]) }
       }
     }
     .onAppear { editing = false; shown = true }
@@ -95,10 +95,11 @@ struct SaveSpotRevealView: View {
     return latched.map { .spots($0, []) } ?? result
   }
 
-  private func sheet(city: String, pins: [EditablePlace], spots: [Spot]) -> some View {
-    VStack(alignment: .leading, spacing: ShelvrStyle.Space.row) {
+  private func sheet(cities: [String], pins: [EditablePlace], spots: [Spot]) -> some View {
+    let city = SaveSpotReveal.city(of: spots.first { $0.id == selected }?.pin ?? spots.first?.pin, in: cities) ?? ""
+    return VStack(alignment: .leading, spacing: ShelvrStyle.Space.row) {
       VStack(alignment: .leading, spacing: 2) {
-        Text(copy("spots.addedTo", ["city": city])).font(.title3.bold()).accessibilityAddTraits(.isHeader)
+        Text(copy("spots.addedTo", ["city": cities.formatted(.list(type: .and))])).font(.title3.bold()).accessibilityAddTraits(.isHeader)
         if spots.isEmpty {
           Text(copy("spots.noneLeft")).font(.subheadline).foregroundStyle(palette.muted)
         } else {
@@ -106,13 +107,13 @@ struct SaveSpotRevealView: View {
         }
       }
       .padding(.horizontal, ShelvrStyle.Space.screen)
-      cards(pins: pins, spots: spots)
+      cards(pins: pins, spots: spots, showCity: cities.count > 1)
       Group {
         if spots.isEmpty {
           Button(copy("common.done")) { Task { await leaveAfterWrite(.done) } }
         } else {
           Button(copy("spots.openCity", ["city": city])) {
-            Analytics.capture("share_spots_city_opened", ["pin_count": spots.count])
+            Analytics.capture("share_spots_city_opened", ["pin_count": spots.count, "city_count": cities.count])
             Task { await leaveAfterWrite(.city(city)) }
           }
         }
@@ -132,12 +133,12 @@ struct SaveSpotRevealView: View {
     }
   }
 
-  private func cards(pins: [EditablePlace], spots: [Spot]) -> some View {
+  private func cards(pins: [EditablePlace], spots: [Spot], showCity: Bool) -> some View {
     ScrollViewReader { reader in
       ScrollView(.horizontal, showsIndicators: false) {
         HStack(spacing: ShelvrStyle.Space.related) {
           ForEach(spots) { spot in
-            SpotCard(spot: spot, picked: spot.id == selected) {
+            SpotCard(spot: spot, picked: spot.id == selected, showCity: showCity) {
               selected = spot.id
             } remove: {
               remove(spot.pin, among: pins)
@@ -176,7 +177,7 @@ struct SaveSpotRevealView: View {
     HStack {
       Text(copy("errors.tryAgain"))
       Spacer()
-      let retry: Exit = if case .city(_) = failedExit, save?.status == "ready" { empty ? .done : .city(city) } else { failedExit }
+      let retry: Exit = if case .city = failedExit { empty ? .done : .city(city) } else { failedExit }
       Button(copy("common.retry")) { Task { await leaveAfterWrite(retry) } }.bold()
     }
     .padding().background(palette.surface, in: .rect(cornerRadius: ShelvrStyle.Radius.tile))
@@ -272,6 +273,7 @@ private struct Spot: Identifiable {
 private struct SpotCard: View {
   let spot: Spot
   let picked: Bool
+  let showCity: Bool
   let pick: () -> Void
   let remove: () -> Void
   @Environment(\.copy) private var copy
@@ -289,7 +291,7 @@ private struct SpotCard: View {
           artwork
           VStack(alignment: .leading, spacing: 2) {
             Text(spot.pin.name).font(.subheadline.weight(.semibold)).lineLimit(wide ? 3 : 1)
-            if let detail = copy.placeCategory(spot.pin.category) ?? spot.pin.city {
+            if let detail = showCity ? spot.pin.city ?? copy.placeCategory(spot.pin.category) : copy.placeCategory(spot.pin.category) ?? spot.pin.city {
               Text(detail).font(.caption).foregroundStyle(palette.muted).lineLimit(1)
             }
           }
