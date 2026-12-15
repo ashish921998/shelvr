@@ -40,7 +40,11 @@ import {
   saveRemindersLive,
   type ReminderKind,
 } from "./model/saveReminders";
-import { TRIP_EVE_MAX_AGE_MS, tripSavedStopCount } from "./model/tripEve";
+import {
+  remindsTripDate,
+  TRIP_EVE_MAX_AGE_MS,
+  tripSavedStopCount,
+} from "./model/tripEve";
 import { visibleSave } from "./model/placeRemovals";
 import { showsWeeklyShelf } from "./model/weeklyShelf";
 import { userVisits, visitedKeysOnItem } from "./model/placeVisits";
@@ -907,6 +911,7 @@ export const claimTripEve = internalMutation({
       tripId: v.id("tripPlans"),
       city: v.string(),
       count: v.number(),
+      receiptsOnly: v.boolean(),
     }),
   ),
   handler: async (ctx, { reminderId }) => {
@@ -965,6 +970,15 @@ export const claimTripEve = internalMutation({
       );
       return null;
     }
+    const receiptsOnly =
+      trip !== null && count > 0 && !remindsTripDate(reminder, trip);
+    if (
+      receiptsOnly &&
+      !reminder.deliveryRecipients?.some(({ state }) => state === "receipt")
+    ) {
+      await ctx.db.patch(reminderId, { deliveryNextAttemptAt: now + LEASE_MS });
+      return null;
+    }
     const { recipients, registrations } = await liveRecipients(
       ctx,
       reminder.userId,
@@ -987,6 +1001,7 @@ export const claimTripEve = internalMutation({
       tripId: trip._id,
       city: trip.city,
       count,
+      receiptsOnly,
     };
   },
 });
@@ -1046,9 +1061,11 @@ export const sendTripEve = internalAction({
       { reminderId },
     );
     if (!delivery) return null;
-    const recipients = await exchange(
+    const polled = await exchange(
       ctx,
-      delivery.recipients,
+      delivery.recipients.filter(
+        ({ state }) => !delivery.receiptsOnly || state === "receipt",
+      ),
       delivery.registrations,
       reminderId,
       TRIP_EVE_MAX_AGE_MS,
@@ -1062,6 +1079,10 @@ export const sendTripEve = internalAction({
         sound: "default",
         channelId: "save-reminders",
       }),
+    );
+    const recipients = delivery.recipients.map(
+      (recipient) =>
+        polled.find(({ token }) => token === recipient.token) ?? recipient,
     );
     await ctx.runMutation(internal.notificationDelivery.finishTripEve, {
       reminderId,
