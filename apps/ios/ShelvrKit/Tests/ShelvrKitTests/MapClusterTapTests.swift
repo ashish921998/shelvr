@@ -1,0 +1,74 @@
+import MapKit
+import Testing
+@testable import ShelvrKit
+
+private func place(_ id: String, lat: Double, lng: Double) -> MapPlace {
+  MapPlace(source: .saved(itemID: id), name: id, lat: lat, lng: lng, appleId: nil, city: nil,
+    category: nil, cuisine: nil, kinds: [])
+}
+
+private let greenpoint = [
+  place("The Snail", lat: 40.7178, lng: -73.9502),
+  place("Bernie's", lat: 40.7182, lng: -73.9521),
+  place("Chrissy's Pizza", lat: 40.7224, lng: -73.9485),
+]
+
+private let phonePadding = MapClusterTap.Insets(top: 170, left: 32, bottom: 122, right: 32)
+
+@MainActor
+private func phoneMap(framing rect: MKMapRect) -> MKMapView {
+  let map = MKMapView(frame: CGRect(x: 0, y: 0, width: 402, height: 874))
+  map.setVisibleMapRect(rect, edgePadding: phonePadding, animated: false)
+  return map
+}
+
+private func widened(_ rect: MKMapRect, by factor: Double) -> MKMapRect {
+  rect.insetBy(dx: -rect.width * (factor - 1) / 2, dy: -rect.height * (factor - 1) / 2)
+}
+
+private extension MapClusterTap.Response {
+  var opensList: Bool { if case .list = self { true } else { false } }
+}
+
+@MainActor @Test func aClusterSeenFromFarAwayZoomsFirstThenOpensItsListOnceFramed() throws {
+  let members = try #require(MapClusterTap.fitRect(for: greenpoint))
+  let map = phoneMap(framing: widened(members, by: 8))
+
+  guard case .zoom(let target)? = MapClusterTap.response(to: greenpoint, on: map, edgePadding: phonePadding)
+  else { Issue.record("expected the first tap to zoom"); return }
+  #expect(MKMapRectEqualToRect(target, members))
+
+  map.setVisibleMapRect(target, edgePadding: phonePadding, animated: false)
+  #expect(map.region.span.longitudeDelta >= 0.01)
+  #expect(abs(map.mapRectThatFits(members, edgePadding: phonePadding).width / map.visibleMapRect.width - 1) < 0.05)
+  #expect(MapClusterTap.response(to: greenpoint, on: map, edgePadding: phonePadding)?.opensList == true)
+}
+
+@MainActor @Test func theDecisionMeasuresTheFitWithTheMapsEdgePadding() throws {
+  let members = try #require(MapClusterTap.fitRect(for: greenpoint))
+  let map = phoneMap(framing: widened(members, by: 1.2))
+  let unpadded = MapClusterTap.Insets(top: 0, left: 0, bottom: 0, right: 0)
+
+  #expect(MapClusterTap.response(to: greenpoint, on: map, edgePadding: phonePadding)?.opensList == true)
+  #expect(MapClusterTap.response(to: greenpoint, on: map, edgePadding: unpadded)?.opensList == false)
+}
+
+@MainActor @Test func aClusterAtStreetZoomOrAtOnePointOpensItsList() throws {
+  let members = try #require(MapClusterTap.fitRect(for: greenpoint))
+  let street = phoneMap(framing: widened(members, by: 0.25))
+  let city = phoneMap(framing: widened(members, by: 20))
+  let stacked = [place("Upstairs", lat: 40.72, lng: -73.95), place("Downstairs", lat: 40.72, lng: -73.95)]
+
+  #expect(street.region.span.longitudeDelta < 0.01)
+  #expect(MapClusterTap.response(to: greenpoint, on: street, edgePadding: phonePadding)?.opensList == true)
+  #expect(MapClusterTap.response(to: stacked, on: city, edgePadding: phonePadding)?.opensList == true)
+  #expect(MapClusterTap.response(to: [], on: city, edgePadding: phonePadding) == nil)
+}
+
+@Test func framingAClusterKeepsSevenHundredMetresAroundItsMembers() throws {
+  let rect = try #require(MapClusterTap.fitRect(for: [place("Only", lat: 40.72, lng: -73.95)]))
+  let pad = MapClusterTap.paddingMeters * MKMapPointsPerMeterAtLatitude(40.72)
+
+  #expect(abs(rect.width - (1 + 2 * pad)) < 1)
+  #expect(MapClusterTap.fitRect(for: []) == nil)
+}
