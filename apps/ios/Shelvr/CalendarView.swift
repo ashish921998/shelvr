@@ -23,6 +23,12 @@ struct CalendarView: View {
   @State private var removing: String?
   @State private var removeFailed = false
 
+  init(palette: HomeChromePalette, city: String?, initialDay: PlanDay? = nil) {
+    self.palette = palette
+    self.city = city
+    _day = State(initialValue: initialDay ?? PlanDay.today())
+  }
+
   private var week: [PlanDay] { day.week }
 
   private struct WeekRequest: Hashable { let week: String?; let attempt: Int }
@@ -109,7 +115,7 @@ struct CalendarView: View {
   }
 
   private var planLink: AppLink {
-    if let dayCity { .datePlan(city: dayCity, date: day) } else { .goOut(date: day) }
+    .goOut(city: dayCity, date: day)
   }
 
   private func remove(_ plan: SavedDatePlan) {
@@ -220,16 +226,14 @@ struct CalendarView: View {
 
   private var planButton: some View {
     NavigationLink(value: planLink) {
-      Label(copy("homePlaces.planDate"), systemImage: "figure.walk")
+      Label(copy("calendar.planDateOrTrip"), systemImage: "figure.walk")
         .font(.subheadline.bold()).foregroundStyle(.black)
         .padding(.horizontal, 14).padding(.vertical, 10)
         .background(.white, in: Capsule())
         .fixedSize()
     }
     .disabled(loaded == nil)
-    .simultaneousGesture(TapGesture().onEnded {
-      if loaded != nil, dayCity != nil { Analytics.capture("city_plan_started", ["kind": "date", "from": "direct"]) }
-    })
+    .accessibilityLabel(Text(copy("calendar.planDateOrTrip")))
   }
 
   private func heroChevron(_ symbol: String) -> some View {
@@ -247,7 +251,7 @@ struct CalendarView: View {
     ForEach(agenda.plans) { plan in
       VStack(alignment: .leading, spacing: 0) {
         ForEach(Array(plan.stops.enumerated()), id: \.offset) { index, stop in
-          planStop(stop, number: index + 1, city: plan.city)
+          planStop(stop, number: index + 1, plan: plan)
         }
       }
       .padding(6)
@@ -282,9 +286,9 @@ struct CalendarView: View {
     }
   }
 
-  @ViewBuilder private func planStop(_ stop: SavedDatePlan.Stop, number: Int, city: String) -> some View {
-    NavigationLink(value: AppLink.city(city)) {
-      row(title: stop.name, subtitle: [stop.area, city].compactMap { $0 }.joined(separator: " · "), chevron: false) {
+  @ViewBuilder private func planStop(_ stop: SavedDatePlan.Stop, number: Int, plan: SavedDatePlan) -> some View {
+    NavigationLink(value: AppLink.savedDate(plan)) {
+      row(title: stop.name, subtitle: [stop.area.flatMap { $0.caseInsensitiveCompare(plan.city) == .orderedSame ? nil : $0 }, plan.city].compactMap { $0 }.joined(separator: " · "), chevron: false) {
         CalendarStopPhoto(point: .init(latitude: stop.lat, longitude: stop.lng), number: number, color: palette.action,
           onColor: palette.onAction)
       }
