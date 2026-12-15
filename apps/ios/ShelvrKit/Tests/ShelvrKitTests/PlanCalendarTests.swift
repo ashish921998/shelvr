@@ -88,6 +88,8 @@ private func stop(_ lat: Double, _ lng: Double) -> EveningStop {
   let saved = plan("p", on: "2026-12-05", stops: [(41.39, 2.17), (41.40, 2.18)])
   #expect(saved.matches([stop(41.39, 2.17), stop(41.40, 2.18)]))
   #expect(!saved.matches([stop(41.40, 2.18), stop(41.39, 2.17)]))
+  #expect(saved.hasSamePlaces([stop(41.40, 2.18), stop(41.39, 2.17)]))
+  #expect(!saved.hasSamePlaces([stop(41.39, 2.17), stop(41.41, 2.18)]))
   #expect(!saved.matches([stop(41.39, 2.17), stop(41.41, 2.18)]))
   #expect(!saved.matches([stop(41.39, 2.17)]))
 }
