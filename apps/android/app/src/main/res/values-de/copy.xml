@@ -261,6 +261,15 @@
     <string name="share_continueSaved" formatted="false">Mit Gespeichertem fortfahren</string>
     <string name="share_finishFailed" formatted="false">Gespeichert, aber nicht abgeschlossen</string>
     <string name="share_success" formatted="false">In Shelvr gespeichert</string>
+    <string name="share_checking" formatted="false">Orte werden überprüft…</string>
+    <string name="share_checkAgain" formatted="false">Erneut prüfen</string>
+    <string name="share_statusUnknown" formatted="false">Orte konnten nicht überprüft werden</string>
+    <string name="share_progressUnavailable" formatted="false">Ergebnisse für Orte nicht verfügbar</string>
+    <string name="share_partialFound" formatted="false">Möglicherweise fehlen einige Orte.</string>
+    <string name="share_placesSkipped" formatted="false">Shelvr hat aus diesem Link keine Orte übernommen.</string>
+    <string name="share_savedLinkHelp" formatted="false">Prüfen Sie in Shelvr unter „%{library}“ → „%{allSaves}“, ob der Link dort ist.</string>
+    <string name="share_savedNoPlaces" formatted="false">Der Link ist in Shelvr unter „%{library}“ → „%{allSaves}“ gespeichert.</string>
+    <string name="share_readFailedHelp" formatted="false">Wenn der Link in Shelvr unter „%{library}“ → „%{allSaves}“ erscheint, öffnen Sie ihn und tippen Sie auf „%{retry}“, falls verfügbar.</string>
     <string name="share_queued" formatted="false">Hinzugefügt. Öffnen Sie Shelvr, um das Speichern abzuschließen.</string>
     <string name="share_queuedSignIn" formatted="false">Hinzugefügt. Öffnen Sie Shelvr und melden Sie sich an, um das Speichern abzuschließen.</string>
     <string name="account_signingIn" formatted="false">Anmelden</string>
@@ -818,6 +827,7 @@
     </plurals>
     <string name="homePlaces_noPlaceReading" formatted="false">Orte werden gesucht…</string>
     <string name="homePlaces_noPlaceNone" formatted="false">Hier wird kein Ort genannt</string>
+    <string name="homePlaces_noPlaceSkipped" formatted="false">Keine Orte übernommen</string>
     <string name="homePlaces_reviewTitle" formatted="false">Gespeichertes ohne Ort</string>
     <string name="homePlaces_reviewBody" formatted="false">Shelvr konnte diese nicht lesen, oder sie nennen keinen Ort. Versuch es erneut oder lösche sie.</string>
     <string name="homePlaces_reviewFailed" formatted="false">Dieser Link konnte nicht gelesen werden</string>
@@ -1153,6 +1163,12 @@
     <string name="tripPlanner_edit" formatted="false">Reise bearbeiten</string>
     <string name="tripPlanner_editHint" formatted="false">Halte einen Stopp gedrückt und zieh ihn an eine neue Stelle oder auf einen anderen Tag.</string>
     <string name="tripPlanner_nameLabel" formatted="false">Name der Reise</string>
+    <string name="tripPlanner_addDay" formatted="false">Tag hinzufügen</string>
+    <string name="tripPlanner_removeLastDay" formatted="false">Letzten Tag entfernen</string>
+    <string name="tripPlanner_lastDayFull" formatted="false">Verschiebe die Orte von %{day} zuerst auf einen anderen Tag oder zu „Ungeplant“.</string>
+    <string name="tripPlanner_changeStartDate" formatted="false">Startdatum ändern</string>
+    <string name="tripPlanner_startDateNote" formatted="false">Deine Tage, Orte und Startzeiten wandern mit zu den neuen Daten. Buchungen, die du woanders gemacht hast, etwa Hotels oder Tische, ändern sich nicht.</string>
+    <string name="tripPlanner_startDateMoved" formatted="false">Diese Reise beginnt jetzt am %{date}, weil sie auf einem anderen Gerät geändert wurde. Prüf das Datum, bevor du speicherst.</string>
     <string name="tripPlanner_addPlace" formatted="false">Ort hinzufügen</string>
     <string name="tripPlanner_addPlaceTo" formatted="false">Ort zu %{day} hinzufügen</string>
     <string name="tripPlanner_removeStop" formatted="false">%{name} entfernen</string>

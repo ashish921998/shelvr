@@ -256,6 +256,15 @@ type MessageParams = {
   "share.continueSaved": undefined;
   "share.finishFailed": undefined;
   "share.success": undefined;
+  "share.checking": undefined;
+  "share.checkAgain": undefined;
+  "share.statusUnknown": undefined;
+  "share.progressUnavailable": undefined;
+  "share.partialFound": undefined;
+  "share.placesSkipped": undefined;
+  "share.savedLinkHelp": { library: string; allSaves: string };
+  "share.savedNoPlaces": { library: string; allSaves: string };
+  "share.readFailedHelp": { library: string; allSaves: string; retry: string };
   "share.queued": undefined;
   "share.queuedSignIn": undefined;
   "account.signingIn": undefined;
@@ -750,6 +759,7 @@ type MessageParams = {
   "homePlaces.noPlaceYet": { count: number };
   "homePlaces.noPlaceReading": undefined;
   "homePlaces.noPlaceNone": undefined;
+  "homePlaces.noPlaceSkipped": undefined;
   "homePlaces.reviewTitle": undefined;
   "homePlaces.reviewBody": undefined;
   "homePlaces.reviewFailed": undefined;
@@ -1064,6 +1074,12 @@ type MessageParams = {
   "tripPlanner.edit": undefined;
   "tripPlanner.editHint": undefined;
   "tripPlanner.nameLabel": undefined;
+  "tripPlanner.addDay": undefined;
+  "tripPlanner.removeLastDay": undefined;
+  "tripPlanner.lastDayFull": { day: string };
+  "tripPlanner.changeStartDate": undefined;
+  "tripPlanner.startDateNote": undefined;
+  "tripPlanner.startDateMoved": { date: string };
   "tripPlanner.addPlace": undefined;
   "tripPlanner.addPlaceTo": { day: string };
   "tripPlanner.removeStop": { name: string };

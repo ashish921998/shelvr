@@ -29,6 +29,28 @@ import Testing
   #expect(try save(#""status":"processing","processingStartedAt":990000"#).canRetry(at: now) == false)
   #expect(try save(#""status":"processing""#).canRetry(at: now))
   #expect(try save(#""status":"ready","enrichment":"partial""#).canRetry(at: now))
+  #expect(try save(#""status":"ready""#).canRetry(at: now) == false)
+}
+
+@Test func onlyARunningReadSaysTheSaveIsStillWorking() throws {
+  func outcome(_ raw: String) throws -> RetryOutcome {
+    try JSONDecoder().decode(RetryOutcome.self, from: Data("\"\(raw)\"".utf8))
+  }
+  #expect(try outcome("scheduled").messageKey == nil)
+  #expect(try outcome("processing").messageKey == "item.stillWorking")
+  #expect(try outcome("notRetryable").messageKey == nil)
+  #expect(try outcome("somethingNew") == .notRetryable)
+}
+
+@Test func aRowOnlySaysNoPlaceWhenPlacesWereLookedFor() throws {
+  func save(_ fields: String) throws -> LibrarySave {
+    try JSONDecoder().decode(LibrarySave.self, from: Data("{\"_id\":\"a\",\"_creationTime\":1,\(fields)}".utf8))
+  }
+  #expect(try save(#""status":"ready","placesSkipped":true"#).noPlaceKey == "homePlaces.noPlaceSkipped")
+  #expect(try save(#""status":"ready""#).noPlaceKey == "homePlaces.noPlaceNone")
+  #expect(try save(#""status":"ready","places":[]"#).noPlaceKey == "homePlaces.noPlaceNone")
+  #expect(try save(#""status":"ready","enrichment":"partial","placesSkipped":true"#).noPlaceKey == "homePlaces.reviewFailed")
+  #expect(try save(#""status":"failed","placesSkipped":true"#).noPlaceKey == "homePlaces.reviewFailed")
 }
 
 @Test func editingPlacesRoundTripsEveryServerFieldAndOmitsAbsentValues() throws {
