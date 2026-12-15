@@ -568,11 +568,15 @@ private struct TripStartSheet: View {
       }
     }
     .onChange(of: current) { _, latest in
-      guard !busy, let latest, latest != from else { return }
-      from = latest
-      movedElsewhere = true
-      AccessibilityNotification.Announcement(copy("tripPlanner.startDateMoved", ["date": shown(latest)])).post()
+      if !busy { adopt(latest) }
     }
+  }
+
+  private func adopt(_ latest: String?) {
+    guard let latest, latest != from else { return }
+    from = latest
+    movedElsewhere = true
+    AccessibilityNotification.Announcement(copy("tripPlanner.startDateMoved", ["date": shown(latest)])).post()
   }
 
   private func shown(_ key: String) -> String {
@@ -593,6 +597,7 @@ private struct TripStartSheet: View {
       } catch {
         failed = true
         AccessibilityNotification.Announcement(copy("tripPlanner.editFailed")).post()
+        adopt(current)
       }
     }
   }
