@@ -150,7 +150,7 @@ private enum SharePalette {
   static let ink = color(0x2B2418)
   static let surface = color(0xFFF9EB)
   static let success = color(0x2F805D)
-  static let paper = color(0xF2E3C2)
+  static let background = color(0xF1EBE3)
   static let park = color(0xB8CF9E)
   static let river = color(0x8CC2CF)
 
@@ -194,8 +194,7 @@ private struct ShareSheet: View {
         }.ignoresSafeArea().accessibilityHidden(true)
         Color.black.opacity(0.27).ignoresSafeArea()
       } else {
-        ShareMapBackdrop(gold: gold, ink: ink, searching: searching)
-          .ignoresSafeArea().accessibilityHidden(true)
+        SharePalette.background.ignoresSafeArea()
       }
       VStack(alignment: .leading, spacing: 16) {
         HStack(spacing: 8) {
@@ -311,55 +310,6 @@ private struct ShareSheet: View {
   }
 }
 
-private struct ShareMapBackdrop: View {
-  let gold: Color
-  let ink: Color
-  let searching: Bool
-
-  var body: some View {
-    GeometryReader { bounds in
-      let width = bounds.size.width
-      let center = bounds.size.height * 0.22
-      Canvas { context, size in
-        let paper = SharePalette.paper
-        context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(paper))
-        context.translateBy(x: width * 0.5, y: center)
-        context.rotate(by: .degrees(-16))
-        let scale = width / 390
-        context.scaleBy(x: scale, y: scale)
-        for (x, y) in [(-215, -165), (55, 58), (-130, 245), (92, -285)] {
-          let park = Path(roundedRect: CGRect(x: x, y: y, width: 122, height: 86), cornerRadius: ShelvrStyle.Radius.option)
-          context.fill(park, with: .color(SharePalette.park))
-        }
-        var river = Path()
-        river.move(to: CGPoint(x: 140, y: -400))
-        river.addCurve(to: CGPoint(x: 105, y: 25), control1: CGPoint(x: 325, y: -54), control2: CGPoint(x: 42, y: -140))
-        river.addCurve(to: CGPoint(x: -230, y: 480), control1: CGPoint(x: 192, y: 277), control2: CGPoint(x: -348, y: 100))
-        context.stroke(river, with: .color(SharePalette.river), lineWidth: 47)
-        var streets = Path()
-        for x in stride(from: -550, through: 550, by: 64) {
-          streets.move(to: CGPoint(x: x, y: -400))
-          streets.addLine(to: CGPoint(x: x + 110, y: 1000))
-        }
-        for y in stride(from: -400, through: 1000, by: 48) {
-          streets.move(to: CGPoint(x: -550, y: y))
-          streets.addLine(to: CGPoint(x: 550, y: y))
-        }
-        context.stroke(streets, with: .color(.white.opacity(0.72)), lineWidth: 6)
-        var trail = Path()
-        trail.move(to: CGPoint(x: -265, y: 44))
-        trail.addCurve(to: .zero, control1: CGPoint(x: -118, y: -155), control2: CGPoint(x: -124, y: 126))
-        trail.addCurve(to: CGPoint(x: 280, y: -62), control1: CGPoint(x: 76, y: -92), control2: CGPoint(x: 124, y: 120))
-        context.stroke(trail, with: .color(ink.opacity(0.55)), style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: [5, 8]))
-      }
-      SearchMarker(gold: gold, ink: ink, searching: searching)
-        .frame(width: width, height: 110)
-        .scaleEffect(1.3)
-        .position(x: width / 2, y: center)
-    }
-  }
-}
-
 private struct SpotSearchMap: View {
   let gold: Color
   let ink: Color
@@ -388,7 +338,7 @@ private struct SpotSearchMap: View {
           context.stroke(streets, with: .color(.white.opacity(0.9)), lineWidth: 6)
         }
         .background(gold.opacity(0.19))
-        SearchMarker(gold: gold, ink: ink, searching: true)
+        SearchMarker(gold: gold, ink: ink)
       }
     }
     .frame(height: 108)
@@ -400,11 +350,10 @@ private struct SpotSearchMap: View {
 private struct SearchMarker: View {
   let gold: Color
   let ink: Color
-  let searching: Bool
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
-    if reduceMotion || !searching {
+    if reduceMotion {
       marker
     } else {
       PhaseAnimator([false, true]) { active in
