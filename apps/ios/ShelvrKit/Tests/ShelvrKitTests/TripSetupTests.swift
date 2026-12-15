@@ -259,3 +259,31 @@ import Testing
   #expect(setup.goBack() == true)
   #expect(setup.timing == .days(5))
 }
+
+@Test func changingThePlaceFromAnEditGoesBackToThatEdit() {
+  var setup = TripSetup(city: "Lisbon", countries: ["PT"])
+  setup.advance()
+  setup.advance()
+  setup.advance()
+  #expect(setup.revisit(.when) == true)
+  setup.useSpecificDates()
+  setup.changePlace()
+  #expect(setup.step == .place)
+  #expect(setup.goBack() == true)
+  #expect(setup.step == .when)
+  #expect(setup.goBack() == true)
+  #expect(setup.step == .review)
+  #expect(setup.timing == .days(3))
+
+  #expect(setup.revisit(.when) == true)
+  setup.useSpecificDates()
+  setup.changePlace()
+  setup.chooseCity("Porto", country: "PT")
+  #expect(setup.advance() == true)
+  #expect(setup.step == .review)
+  #expect(setup.timing == .days(3))
+
+  setup.changePlace()
+  #expect(setup.goBack() == true)
+  #expect(setup.step == .review)
+}

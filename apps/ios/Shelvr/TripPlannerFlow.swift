@@ -270,10 +270,21 @@ struct TripPlannerFlow: View {
   }
 
   private func plan() async throws {
-    guard let days = setup.dayCount else { return }
+    guard let days = setup.dayCount, let account = backend.userID else { return }
     let request = setup.planRequest
     phase = .planning
-    if let existing = await tripMadeByLostAttempt(days: days) {
+    let existing: String?
+    do {
+      existing = try await tripMadeByLostAttempt(days: days)
+    } catch {
+      phase = Task.isCancelled ? .editing : .failed(copy("tripPlanner.failed"))
+      return
+    }
+    guard backend.userID == account, !Task.isCancelled else {
+      phase = .editing
+      return
+    }
+    if let existing {
       phase = .editing
       if let route = AppLink("/trip-plan/" + existing) { open(route) }
       return
@@ -305,17 +316,15 @@ struct TripPlannerFlow: View {
     }
   }
 
-  private func tripMadeByLostAttempt(days: Int) async -> String? {
-    do {
-      for try await page in backend.tripsPage(after: nil, live: true) {
-        if let known = knownTrips, lostRequest == setup.planRequest {
-          return page.madeSince(known, city: setup.city, days: days, start: setup.startDate.map(BlankTrip.dateKey))?.id
-        }
-        knownTrips = Set(page.page.map(\.id))
-        return nil
+  private func tripMadeByLostAttempt(days: Int) async throws -> String? {
+    for try await page in backend.tripsPage(after: nil, live: true) {
+      if let known = knownTrips, lostRequest == setup.planRequest {
+        return page.madeSince(known, city: setup.city, days: days, start: setup.startDate.map(BlankTrip.dateKey))?.id
       }
-    } catch {}
-    return nil
+      knownTrips = Set(page.page.map(\.id))
+      return nil
+    }
+    throw CancellationError()
   }
 
   private func setUpMyself() {

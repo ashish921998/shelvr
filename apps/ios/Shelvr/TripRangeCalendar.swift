@@ -45,6 +45,10 @@ struct TripRangeCalendar: View {
         }
       }
     }
+    .onChange(of: end) { _, end in
+      guard let end, !calendar.isDate(end, equalTo: month, toGranularity: .month) else { return }
+      withAnimation(.snappy) { month = calendar.dateInterval(of: .month, for: end)?.start ?? end }
+    }
     .simultaneousGesture(DragGesture(minimumDistance: 30).onEnded { drag in
       guard abs(drag.translation.width) > abs(drag.translation.height) * 2 else { return }
       if drag.translation.width < -40 { shift(1) }

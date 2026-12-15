@@ -66,6 +66,7 @@ public struct TripSetup: Sendable, Equatable {
   public private(set) var returnsToReview = false
   public private(set) var pickingEnd = false
   private var timingBeforeEdit: Timing?
+  private var placeOpenedFrom: Step?
 
   public init(city: String, listID: String? = nil, countries: [String] = []) {
     let place = city.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -141,7 +142,8 @@ public struct TripSetup: Sendable, Equatable {
 
   public mutating func changePlace() {
     guard canChangePlace else { return }
-    returnsToReview = step == .review
+    if step == .review { returnsToReview = true }
+    placeOpenedFrom = step == .review ? nil : step
     fixedPlace = false
     step = .place
   }
@@ -157,9 +159,9 @@ public struct TripSetup: Sendable, Equatable {
 
   @discardableResult public mutating func advance() -> Bool {
     guard canContinue else { return false }
+    placeOpenedFrom = nil
     if returnsToReview {
-      returnsToReview = false
-      step = .review
+      returnToReview()
       return true
     }
     guard let next = steps.dropFirst(position + 1).first else { return false }
@@ -182,18 +184,27 @@ public struct TripSetup: Sendable, Equatable {
   }
 
   @discardableResult public mutating func goBack() -> Bool {
+    if step == .place, let origin = placeOpenedFrom {
+      placeOpenedFrom = nil
+      step = origin
+      return true
+    }
     if returnsToReview {
-      if step == .when, !canContinue {
-        timing = timingBeforeEdit
-        pickingEnd = false
-      }
-      returnsToReview = false
-      step = .review
+      returnToReview()
       return true
     }
     guard position > 0 else { return false }
     step = steps[position - 1]
     return true
+  }
+
+  private mutating func returnToReview() {
+    if !(dayCount.map { (1...Self.maxDays).contains($0) } ?? false) {
+      timing = timingBeforeEdit
+      pickingEnd = false
+    }
+    returnsToReview = false
+    step = .review
   }
 
   public mutating func useFlexibleDays() {

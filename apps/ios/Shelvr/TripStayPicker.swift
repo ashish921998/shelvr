@@ -193,7 +193,9 @@ struct TripStayPicker: View {
         let points = CityPlace.pins(in: saves)
         if !points.isEmpty {
           let count = Double(points.count)
-          savedCenter = .init(latitude: points.map(\.lat).reduce(0, +) / count, longitude: points.map(\.lng).reduce(0, +) / count)
+          let base = points[0].lng
+          let lng = points.map { base + remainder($0.lng - base, 360) }.reduce(0, +) / count
+          savedCenter = .init(latitude: points.map(\.lat).reduce(0, +) / count, longitude: remainder(lng, 360))
         } else {
           let matches: [TripCityMatch] = try await backend.client.action("tripPlanner:searchTripCities",
             with: ["query": city, "locale": copy.locale])

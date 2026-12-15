@@ -577,6 +577,7 @@ private struct TripStartSheet: View {
 
   private func adopt(_ latest: PlanDay?) {
     guard let latest, latest != from else { return }
+    if PlanDay(day) == from { day = latest.localDate() }
     from = latest
     movedElsewhere = true
     AccessibilityNotification.Announcement(copy("tripPlanner.startDateMoved", ["date": shown(latest)])).post()
