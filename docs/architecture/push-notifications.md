@@ -5,7 +5,8 @@ sends it, and the budget every notification kind competes for, see
 [contextual notifications](contextual-notifications.md).
 
 Weekly shelf notifications use Expo Push Service, APNs on iOS, and FCM v1 on
-Android. Permission, a registered device token, an enabled weekly shelf preference,
+Android. They go to the Kotlin app and to installed Expo builds, never to the
+SwiftUI app (`showsWeeklyShelf` in `convex/model/weeklyShelf.ts`). Permission, a registered device token, an enabled weekly shelf preference,
 and unread eligible saves are all required for a digest. Token-service failures
 remain errors; they must not be treated as denied permission.
 
@@ -67,13 +68,14 @@ The Kotlin app sends its FCM token with `nativeKind` `fcm`.
 On a physical iPhone and an Android device with Google Play services:
 
 1. Install the new build, sign in, and accept notification permission. Confirm
-   token registration succeeds. The account needs Weekly shelf on: the Kotlin
-   app has the switch, and the SwiftUI app does not call
-   `notifications:setPreferences`.
+   token registration succeeds. On Android the account needs Weekly shelf on,
+   which the Kotlin app's switch sets.
 2. Send a test notification to that test device through Expo, check its receipt,
    and verify receipt in foreground, background, and with the app closed.
-3. Tap a weekly digest notification and confirm it opens Shelvr. Its
-   `/digest/<id>` link is a retired route, which the SwiftUI app opens as Home.
+3. Tap a notification and confirm it opens the right screen: a weekly digest on
+   Android, and on the iPhone, which gets no digests, a save reminder or
+   plan-vote push (each needs `SAVE_REMINDERS_ENABLED` or
+   `PLAN_VOTE_PUSH_ENABLED` set to `"true"` on the deployment).
 4. Deny permission, then enable it in the system Settings. Returning to Shelvr
    must retry registration without restarting the app.
 5. Launch offline, reconnect, and foreground the app. Registration must recover.

@@ -7,7 +7,13 @@ import libraryRetry from "../../../ios/TestData/library-retry.json";
 import passportSections from "../../../ios/TestData/passport-sections.json";
 import sharedListPlaces from "../../../ios/TestData/shared-list-place-identity.json";
 import { cityStampCounts } from "./cityStamps";
-import { pairs, swapStop, type DateStop } from "./datePlan";
+import {
+  pairs,
+  swapStop,
+  type DateEvening,
+  type DateSlot,
+  type DateStop,
+} from "./datePlan";
 import { isStaleProcessing } from "./itemFields";
 import { placeKey } from "./plan";
 import { sameTripPlace } from "./placeIdentity";
@@ -52,6 +58,35 @@ it("pairs date stops as the apps' recorded rules do", () => {
   expect(
     cityPlanRules.pairs.map(([a, b]) => pairs(stops[a]!, stops[b]!)),
   ).toEqual(cityPlanRules.expected.pairs);
+});
+
+it("walks date swaps as the apps' recorded taps do", () => {
+  const stops = dateStops(cityPlanRules.date.stops);
+  let evening: DateEvening = cityPlanRules.date.evenings[0]!;
+  let tried: Record<DateSlot, number[]> = { first: [], second: [] };
+  const walk = cityPlanRules.taps.map((tap) => {
+    const slot: DateSlot = tap === "first" ? "first" : "second";
+    const shown = [...tried[slot], evening[slot]];
+    const next = swapStop(stops, evening, slot, shown);
+    if (next !== null) {
+      const round = shown.includes(next[slot]) ? [] : shown;
+      evening = next;
+      tried =
+        slot === "first"
+          ? { first: round, second: [] }
+          : { first: [], second: round };
+    }
+    return evening;
+  });
+  expect(walk).toEqual(cityPlanRules.expected.walk);
+});
+
+it("stamps the city pins the apps mark as visited", () => {
+  const { pins, visits } = cityPlanRules.stamps;
+  const visited = visitMatcher(visits, pins);
+  expect(pins.flatMap((pin, index) => (visited(pin) ? [index] : []))).toEqual(
+    cityPlanRules.expected.stamps,
+  );
 });
 
 it("keys places and swaps date stops as the apps' recorded rules do", () => {

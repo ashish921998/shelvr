@@ -728,9 +728,10 @@ in onboarding, because that one is theirs.
 The onboarding answers exist. Three uses that
 cost little and keep the promise that Shelvr shows a user their own things:
 
-- **Match the practice post to the answer.** Someone who picks Food & recipes
-  practises sharing a recipe, so their first item is relevant from the
-  first minute.
+- **Match the practice post to the answer.** Not built: the SwiftUI goal step
+  offers only date and travel, and every user practises with the same post. A
+  practice post that follows the goal would make the first item relevant from
+  the first minute.
 - **Rank their own saves.** `resurfacing` and `reading_time` prefer the topics
   the user picked.
 - **Write a specific empty state.** "You said you're into recipes. Here's how to
