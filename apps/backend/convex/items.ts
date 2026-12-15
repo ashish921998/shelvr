@@ -900,7 +900,6 @@ export const shareProgressValidator = v.union(
     placePins: v.optional(placePinsValidator),
     partial: v.optional(v.literal(true)),
     placesSkipped: v.optional(v.literal(true)),
-    aiOff: v.optional(v.literal(true)),
   }),
 );
 
@@ -936,9 +935,6 @@ export async function readShareProgress(
     placePins,
     ...(item.enrichment === "partial" ? { partial: true as const } : {}),
     ...(item.places === undefined ? { placesSkipped: true as const } : {}),
-    ...(item.enrichment === "partial" && !(await aiAllowed(ctx, userId))
-      ? { aiOff: true as const }
-      : {}),
   };
 }
 
@@ -2323,7 +2319,6 @@ const retryOutcomeValidator = v.union(
   v.literal("scheduled"),
   v.literal("processing"),
   v.literal("notRetryable"),
-  v.literal("aiOff"),
 );
 
 async function retrySave(
@@ -2331,21 +2326,14 @@ async function retrySave(
   userId: Id<"users">,
   id: Id<"items">,
 ): Promise<Infer<typeof retryOutcomeValidator>> {
-  const item = await ctx.db.get(id);
-  if (item === null || item.userId !== userId) {
-    throw new Error("Item not found");
-  }
-  if (
-    item.status === "ready" &&
-    item.enrichment === "partial" &&
-    !(await aiAllowed(ctx, userId))
-  ) {
-    return "aiOff";
-  }
   const freeDemo = await freeDemoRetry(ctx, userId, id);
   const freeSave = freeDemo === null && (await isFreeSave(ctx, id));
   if (freeDemo === null && !freeSave) {
     await requireProEntitlement(ctx, userId);
+  }
+  const item = await ctx.db.get(id);
+  if (item === null || item.userId !== userId) {
+    throw new Error("Item not found");
   }
   const stale = isStaleProcessing(item, Date.now());
   const retryable =

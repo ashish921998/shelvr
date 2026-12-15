@@ -652,7 +652,6 @@ it.each([
       status: "ready",
       placesSkipped: true,
       ...(enrichment === "partial" ? { partial: true } : {}),
-      ...(enrichment === "partial" && declined ? { aiOff: true } : {}),
     });
   },
 );

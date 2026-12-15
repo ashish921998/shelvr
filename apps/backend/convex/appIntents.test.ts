@@ -673,7 +673,6 @@ describe("share extension credentials", () => {
       cities: ["Paris"],
       places: [],
       partial: true,
-      aiOff: true,
     });
     await base.run((ctx) => ctx.db.patch(items[0]._id, { places: undefined }));
     expect(
@@ -685,7 +684,6 @@ describe("share extension credentials", () => {
       cities: ["Paris"],
       partial: true,
       placesSkipped: true,
-      aiOff: true,
     });
     const other = await signedInUser(base, { session: true, pro: true });
     const foreign = await other.t.action(api.appIntents.issueShareToken, {});
