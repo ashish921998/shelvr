@@ -645,6 +645,7 @@ async function exchange(
     collapseId,
     maxAgeMs,
     message,
+    maySend,
   );
   if (!(await maySend()))
     return recipients.map(
