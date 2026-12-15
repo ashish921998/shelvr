@@ -2,34 +2,6 @@ package app.shelvr.save.onboarding
 
 import app.shelvr.save.R
 
-val CITY_NAMES: Map<String, Int> = mapOf(
-    "amsterdam" to R.string.tripTeaser_cityAmsterdam,
-    "austin" to R.string.tripTeaser_cityAustin,
-    "barcelona" to R.string.tripTeaser_cityBarcelona,
-    "berlin" to R.string.tripTeaser_cityBerlin,
-    "chicago" to R.string.tripTeaser_cityChicago,
-    "copenhagen" to R.string.tripTeaser_cityCopenhagen,
-    "dallas" to R.string.tripTeaser_cityDallas,
-    "florence" to R.string.tripTeaser_cityFlorence,
-    "las-vegas" to R.string.tripTeaser_cityLasVegas,
-    "lisbon" to R.string.tripTeaser_cityLisbon,
-    "london" to R.string.tripTeaser_cityLondon,
-    "los-angeles" to R.string.tripTeaser_cityLosAngeles,
-    "madrid" to R.string.tripTeaser_cityMadrid,
-    "milan" to R.string.tripTeaser_cityMilan,
-    "montreal" to R.string.tripTeaser_cityMontreal,
-    "new-york" to R.string.tripTeaser_cityNewYork,
-    "paris" to R.string.tripTeaser_cityParis,
-    "prague" to R.string.tripTeaser_cityPrague,
-    "rome" to R.string.tripTeaser_cityRome,
-    "san-francisco" to R.string.tripTeaser_citySanFrancisco,
-    "seattle" to R.string.tripTeaser_citySeattle,
-    "seoul" to R.string.tripTeaser_citySeoul,
-    "tokyo" to R.string.tripTeaser_cityTokyo,
-    "toronto" to R.string.tripTeaser_cityToronto,
-    "vancouver" to R.string.tripTeaser_cityVancouver,
-)
-
 val GOAL_COPY: Map<String, Int> = mapOf(
     "paywallGoal_travelHeadline" to R.string.paywallGoal_travelHeadline,
     "paywallGoal_travelHeadlineNoCity" to R.string.paywallGoal_travelHeadlineNoCity,
