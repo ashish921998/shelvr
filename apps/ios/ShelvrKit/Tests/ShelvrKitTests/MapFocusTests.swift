@@ -49,3 +49,34 @@ private func saved(_ item: String, _ name: String, _ lat: Double, _ lng: Double,
     city: nil, category: nil, cuisine: nil, kinds: [])
   #expect(apple.target(in: [discover]) == .area(apple.place))
 }
+
+private func kinded(_ item: String, _ name: String, _ lat: Double, _ kinds: [PlaceKind]) -> MapPlace {
+  MapPlace(source: .saved(itemID: item), name: name, lat: lat, lng: 1, appleId: nil, city: nil,
+    category: nil, cuisine: nil, kinds: kinds)
+}
+
+@Test func anActiveFilterHidesTheFocusedPinUntilItIsLifted() throws {
+  let target = kinded("mine", "Night Bar", 1, [.drinks])
+  let other = kinded("other", "Morning Cafe", 2, [.coffee])
+  let visits = try JSONDecoder().decode([MapVisit].self, from: Data(#"[{"key":"morningcafe"}]"#.utf8))
+  func shown(_ filters: MapFilters) -> Bool {
+    MapScene(saved: [target, other], discover: [], visits: visits, filters: filters).visible.contains { $0.id == target.id }
+  }
+  for filters in [MapFilters(kinds: [.coffee]), MapFilters(search: "cafe"), MapFilters(went: .went)] {
+    #expect(!shown(filters))
+    let lifted = filters.showing(target.id, saved: [target, other], visits: visits)
+    #expect(shown(lifted))
+  }
+  #expect(MapFilters(kinds: [.coffee], search: "night").showing(target.id, saved: [target, other], visits: visits)
+    == MapFilters(search: "night"))
+  #expect(MapFilters(kinds: [.drinks], search: "cafe").showing(target.id, saved: [target, other], visits: visits)
+    == MapFilters(kinds: [.drinks]))
+  #expect(MapFilters(went: .want, kinds: [.drinks], search: "bar").showing(target.id, saved: [target, other], visits: visits)
+    == MapFilters(went: .want, kinds: [.drinks], search: "bar"))
+  #expect(MapFilters(kinds: [.coffee]).showing("missing", saved: [target, other], visits: visits) == MapFilters(kinds: [.coffee]))
+  for filters in [MapFilters(went: .went, kinds: [.coffee], search: "cafe"), MapFilters(kinds: [.coffee], search: "cafe")] {
+    let lifted = filters.showing(target.id, saved: [target, other], visits: visits)
+    #expect(lifted == MapFilters())
+    #expect(shown(lifted))
+  }
+}

@@ -24,3 +24,17 @@ public struct MapFocus: Hashable, Sendable {
     return .pin(label: label, sheet: place)
   }
 }
+
+extension MapFilters {
+  public func showing(_ label: String, saved: [MapPlace], visits: [MapVisit]) -> MapFilters {
+    guard saved.contains(where: { $0.id == label }) else { return self }
+    func shows(_ filters: MapFilters) -> Bool {
+      MapScene(saved: saved, discover: [], visits: visits, filters: filters).visible.contains { $0.id == label }
+    }
+    var next = self
+    if !shows(MapFilters(kinds: kinds)) { next.kinds = [] }
+    if !shows(MapFilters(search: search)) { next.search = "" }
+    if !shows(MapFilters(went: went)) { next.went = .all }
+    return next
+  }
+}

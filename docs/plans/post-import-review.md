@@ -163,7 +163,11 @@ down by `save_source` and by `share_spots_revealed.pin_count`, shows where readi
 
 The reveal shows a filtered view: pinned places in the main city, without street-address names
 (`revealFor`, `src/lib/spots-reveal.ts:43`). The iOS reveal (`SaveSpotReveal.swift`) shows every
-city's pinned places instead, top city first, and leaves out city-less pins in a multi-city save. `savePlaces` takes the full list from `getPlaces`.
+city's pinned places instead, top city first. A pinned place with no city in a multi-city save
+shows as "City not set", with no remove control (the server needs a city to remove it), and its
+button is Show on map. The Map selects its pin only on an exact match (this save's own pin, or the
+one pin with the same Apple place id), first clearing any chip, search or Went filter that hides
+that pin; otherwise it frames the saved coordinates and selects nothing. `savePlaces` takes the full list from `getPlaces`.
 A staged removal is matched to a `getPlaces` entry by `appleId` when both have one, else by name
 plus coordinates. Entries the reveal didn't show are always kept. This matching is the pure
 function the client unit test covers.
@@ -236,3 +240,11 @@ the client events. The server event and the Add sheet can each follow separately
    (`src/lib/spots-reveal.ts:43`), so a save with places in two cities reveals one. A line such as
    "Also 2 in Paris" that opens Edit places would make the review complete. Is that worth it in the
    first version?
+3. **Show on map, on a device.** Code cannot show whether the place sheet presents while the
+   reveal pops and the tab switches in one update. `SavedPlacesMap.show` consumes the request
+   first, so a dropped presentation is not retried. Before release, check each of these: start on
+   Map and on another tab; a kind chip, a search or Went that hides the pin; the search bar open
+   with the keyboard up; an open search that matches the pin plus a chip that hides it; a cold launch from the share sheet; a pin kept by a newer save with the
+   same Apple id; and no or two exact matches. Expect the sheet to open on this save and stay,
+   the pin to show, `map_focus_shown` `exact` to match, and the last case to frame the spot with
+   no selection or sheet.

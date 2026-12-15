@@ -207,6 +207,13 @@ struct SavedPlacesMap: View {
     location.cancel()
     switch request.target(in: saved ?? []) {
     case let .pin(label, sheet):
+      let lifted = filters.showing(label, saved: saved ?? [], visits: visits)
+      if lifted.search != filters.search {
+        catalogGeneration = UUID()
+        searching = false
+        focusedSearch = false
+      }
+      applyFilters(lifted)
       moveCamera(.overview([sheet]))
       selectedLabelID = label
       pinSheet = .place(sheet)
