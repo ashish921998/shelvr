@@ -265,8 +265,6 @@
     <string name="share_checkAgain" formatted="false">Check again</string>
     <string name="share_statusUnknown" formatted="false">Couldn’t check for places</string>
     <string name="share_progressUnavailable" formatted="false">Place results unavailable</string>
-    <string name="share_noPlaces" formatted="false">No places found</string>
-    <string name="share_partialNone" formatted="false">Couldn’t read all of this post</string>
     <string name="share_partialFound" formatted="false">Some places may be missing.</string>
     <string name="share_placesSkipped" formatted="false">Shelvr didn’t add places from this link.</string>
     <string name="share_savedLinkHelp" formatted="false">Check Shelvr under %{library} → %{allSaves} to see if the link is there.</string>

@@ -266,8 +266,6 @@
     <string name="share_checkAgain" formatted="false">Volver a consultar</string>
     <string name="share_statusUnknown" formatted="false">No se pudieron consultar los lugares</string>
     <string name="share_progressUnavailable" formatted="false">Resultados de lugares no disponibles</string>
-    <string name="share_noPlaces" formatted="false">No se encontraron lugares</string>
-    <string name="share_partialNone" formatted="false">No se pudo leer toda esta publicación</string>
     <string name="share_partialFound" formatted="false">Es posible que falten algunos lugares.</string>
     <string name="share_placesSkipped" formatted="false">Shelvr no añadió lugares de este enlace.</string>
     <string name="share_savedLinkHelp" formatted="false">Revisa si el enlace aparece en Shelvr en %{library} → %{allSaves}.</string>

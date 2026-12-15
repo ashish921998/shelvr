@@ -262,8 +262,6 @@
   "share.checkAgain": "Check again",
   "share.statusUnknown": "Couldn’t check for places",
   "share.progressUnavailable": "Place results unavailable",
-  "share.noPlaces": "No places found",
-  "share.partialNone": "Couldn’t read all of this post",
   "share.partialFound": "Some places may be missing.",
   "share.placesSkipped": "Shelvr didn’t add places from this link.",
   "share.savedLinkHelp": "Check Shelvr under %{library} → %{allSaves} to see if the link is there.",

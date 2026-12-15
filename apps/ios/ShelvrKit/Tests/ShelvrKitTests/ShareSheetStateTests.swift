@@ -61,7 +61,7 @@ struct ShareSheetStateTests {
   @Test func onlyReadyWithoutPlacesIsEmpty() throws {
     let state = try preview().received(result(#"{"status":"ready","places":[]}"#))
     guard case .empty = state else { Issue.record("Expected no places"); return }
-    #expect(state.title(keys) == "share.noPlaces")
+    #expect(state.title(keys) == "homePlaces.noPlaceNone")
     #expect(state.detail(keys) == "share.savedLinkHelp")
     #expect(state.action == .done)
     #expect(!state.autoCloses(voiceOver: false))
@@ -84,7 +84,7 @@ struct ShareSheetStateTests {
 
   @Test func aSkippedPartialSaveOffersRetry() throws {
     let partial = checking.received(try result(#"{"status":"ready","places":[],"partial":true,"placesSkipped":true}"#))
-    guard case .unread = partial else { Issue.record("Expected an incomplete read"); return }
+    guard case .failed = partial else { Issue.record("Expected an incomplete read"); return }
     #expect(partial.detail(keys) == "share.readFailedHelp")
     let whole = checking.received(try result(#"{"status":"ready","places":[],"placesSkipped":true}"#))
     guard case .skipped = whole else { Issue.record("Expected skipped places"); return }
@@ -93,8 +93,8 @@ struct ShareSheetStateTests {
   @Test func partialResultsAdviseRetry() throws {
     for progress in [checking, try preview()] {
       let none = progress.received(try result(#"{"status":"ready","places":[],"partial":true}"#))
-      guard case .unread = none else { Issue.record("Expected an incomplete read"); return }
-      #expect(none.title(keys) == "share.partialNone")
+      guard case .failed = none else { Issue.record("Expected an incomplete read"); return }
+      #expect(none.title(keys) == "homePlaces.reviewFailed")
       #expect(none.detail(keys) == "share.readFailedHelp")
       #expect(!none.autoCloses(voiceOver: false))
       let some = progress.received(try result(#"{"status":"ready","places":["Park"],"partial":true}"#))
@@ -107,14 +107,14 @@ struct ShareSheetStateTests {
   @Test func partialReadWithoutPlacesNeverClaimsNoPlaces() throws {
     for progress in [checking, try preview()] {
       let state = progress.received(try result(#"{"status":"ready","places":[],"partial":true}"#))
-      guard case .unread = state else { Issue.record("Expected an incomplete read"); return }
-      #expect(state.title(keys) == "share.partialNone")
+      guard case .failed = state else { Issue.record("Expected an incomplete read"); return }
+      #expect(state.title(keys) == "homePlaces.reviewFailed")
       #expect(state.detail(keys) == "share.readFailedHelp")
       #expect(state.action == .done)
       #expect(state.pollingID == nil)
       #expect(state.result == nil)
       #expect(!state.autoCloses(voiceOver: false))
-      #expect(state.atDeadline.title(keys) == "share.partialNone")
+      #expect(state.atDeadline.title(keys) == "homePlaces.reviewFailed")
     }
   }
 
@@ -184,12 +184,10 @@ struct ShareSheetStateTests {
     let bundle = try #require(Bundle(url: CopyTests.locales))
     for locale in Copy.supportedLocales {
       let copy = Copy(bundle: bundle, preferredLanguages: [locale])
-      #expect(ShareSheetState.unread.detail(copy) == ShareSheetState.failed.detail(copy))
       let skipped = try #require(ShareSheetState.skipped.detail(copy))
       #expect(skipped != "share.placesSkipped")
       #expect(!skipped.contains(copy("common.retry")))
       #expect(ShareSheetState.skipped.title(copy) != "share.success")
-      #expect(ShareSheetState.unread.title(copy) != "share.partialNone")
       let help = try #require(ShareSheetState.failed.detail(copy))
       #expect(help.contains(copy("common.retry")))
       #expect(help.contains(copy("navigation.library")))
@@ -350,7 +348,7 @@ private actor ProgressServer {
       await clock.waitingForInterval.wait()
       clock.interval.open()
       await session.polling?.value
-      guard case .unread = session.state else { Issue.record("Expected an incomplete read"); return }
+      guard case .failed = session.state else { Issue.record("Expected an incomplete read"); return }
       #expect(session.timeout?.isCancelled == true)
       #expect(session.button?.action == .done)
       #expect(!session.closed)

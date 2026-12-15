@@ -246,7 +246,7 @@ private struct ShareSheet: View {
         .shadow(color: ink.opacity(0.15), radius: 16, y: -3))
       .onChange(of: announcement) { _, status in
         switch model.state {
-        case .finding, .pending, .unknown, .progressUnavailable, .failed, .empty, .unread, .skipped, .found:
+        case .finding, .pending, .unknown, .progressUnavailable, .failed, .empty, .skipped, .found:
           UIAccessibility.post(notification: .announcement, argument: status)
         default: break
         }

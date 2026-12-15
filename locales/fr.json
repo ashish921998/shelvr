@@ -263,8 +263,6 @@
   "share.checkAgain": "Vérifier à nouveau",
   "share.statusUnknown": "Impossible de vérifier les lieux",
   "share.progressUnavailable": "Résultats de recherche de lieux indisponibles",
-  "share.noPlaces": "Aucun lieu trouvé",
-  "share.partialNone": "Impossible de lire toute cette publication",
   "share.partialFound": "Il se peut que certains lieux manquent.",
   "share.placesSkipped": "Shelvr n’a ajouté aucun lieu à partir de ce lien.",
   "share.savedLinkHelp": "Vérifiez si le lien apparaît dans Shelvr sous %{library} → %{allSaves}.",
