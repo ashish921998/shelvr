@@ -200,16 +200,8 @@ struct MapCanvas: UIViewControllerRepresentable {
     }
 
     private func fit(_ places: [MapPlace], on map: MKMapView, animated: Bool) {
-      guard let first = places.first else { return }
-      var rect = MKMapRect.null
-      let origin = MKMapPoint(first.coordinate)
-      for place in places {
-        var point = MKMapPoint(place.coordinate)
-        point.x -= ((point.x - origin.x) / MKMapRect.world.width).rounded() * MKMapRect.world.width
-        rect = rect.union(MKMapRect(x: point.x, y: point.y, width: 1, height: 1))
-      }
-      let pad = 700 * MKMapPointsPerMeterAtLatitude(first.lat)
-      show(rect.insetBy(dx: -pad, dy: -pad), on: map, animated: animated)
+      guard let rect = MapClusterTap.fitRect(for: places) else { return }
+      show(rect, on: map, animated: animated)
     }
 
     private func edgePadding(on map: MKMapView) -> UIEdgeInsets {
@@ -425,10 +417,11 @@ struct MapCanvas: UIViewControllerRepresentable {
       if let cluster = annotation as? MKClusterAnnotation {
         parent.onUserMove()
         let places = cluster.memberAnnotations.compactMap { ($0 as? Pin)?.place }
-        if map.region.span.longitudeDelta < 0.01 ||
-          Set(places.map { MKMapPoint($0.coordinate).x }).count == 1 {
-          parent.onCluster(places)
-        } else { fit(places, on: map, animated: true) }
+        switch MapClusterTap.response(to: places, on: map, edgePadding: edgePadding(on: map)) {
+        case .list: parent.onCluster(places)
+        case .zoom(let rect): show(rect, on: map, animated: true)
+        case nil: break
+        }
       }
     }
   }
