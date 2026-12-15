@@ -36,6 +36,7 @@ struct CityTripView: View {
   @State private var focus = TripFocus.all
   @State private var detent = TripSheetDetent.half
   @State private var camera = MapCameraPosition.automatic
+  @State private var cityRegion: MapCameraPosition?
   @State private var selected: String?
   @State private var scrollTarget: String?
   @State private var onScreen = false
@@ -178,7 +179,7 @@ struct CityTripView: View {
           if let trip, !opened {
             opened = true
             framedKey = trip.frameKey(for: focus)
-            camera = TripCamera.framing(trip.framed(for: trip.valid(focus)))
+            camera = position(trip, focus)
             if trip.framed(for: .all).isEmpty { centerOnCity(trip.city) }
             let stops = trip.days.flatMap { $0 }
             Analytics.capture("trip_plan_opened", ["days": trip.days.count, "stops": stops.count,
@@ -266,11 +267,16 @@ struct CityTripView: View {
 
   private var changingDays: Bool { busy || savingStarts.values.contains { $0 > 0 } }
 
+  private func position(_ trip: CityTrip, _ focus: TripFocus) -> MapCameraPosition {
+    let points = trip.framed(for: trip.valid(focus))
+    return points.isEmpty ? cityRegion ?? .automatic : TripCamera.framing(points)
+  }
+
   private func centerOnCity(_ city: String) {
     Task {
-      guard let found = await backend.tripCityCenter(city, locale: copy.locale), trip?.framed(for: .all).isEmpty == true,
-        !camera.positionedByUser else { return }
-      camera = .region(MKCoordinateRegion(center: found.center, latitudinalMeters: 20_000, longitudinalMeters: 20_000))
+      guard let found = await backend.tripCityCenter(city, locale: copy.locale), trip?.city == city else { return }
+      cityRegion = .region(MKCoordinateRegion(center: found.center, latitudinalMeters: 20_000, longitudinalMeters: 20_000))
+      if let trip, trip.framed(for: trip.valid(focus)).isEmpty, !camera.positionedByUser { camera = position(trip, focus) }
     }
   }
 
@@ -373,12 +379,12 @@ struct CityTripView: View {
     if let selected, !trip.pins(for: next).contains(where: { $0.id == selected }) { self.selected = nil }
     if detent == .full { detent = .half }
     framedKey = trip.frameKey(for: next)
-    withAnimation(.snappy) { camera = TripCamera.framing(trip.framed(for: trip.valid(next))) }
+    withAnimation(.snappy) { camera = position(trip, next) }
   }
 
   private func frame(_ trip: CityTrip) {
     framedKey = trip.frameKey(for: focus)
-    withAnimation(.snappy) { camera = TripCamera.framing(trip.framed(for: trip.valid(focus))) }
+    withAnimation(.snappy) { camera = position(trip, focus) }
   }
 
   private func add(day: Int, empty: Bool) -> some View {
