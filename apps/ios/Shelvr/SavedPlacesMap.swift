@@ -6,6 +6,7 @@ import SwiftUI
 struct SavedPlacesMap: View {
   let open: (String) -> Void
   @Binding var cityInView: String?
+  @Binding var focus: MapFocus?
   var barHeight: CGFloat = 0
   let searchFocusChanged: (Bool) -> Void
   @Environment(Backend.self) private var backend
@@ -94,6 +95,9 @@ struct SavedPlacesMap: View {
         if let fix = location.latestFix { moveCamera(.locate(fix.coordinate)) }
       }
       .onChange(of: focusedSearch) { _, focused in searchFocusChanged(focused) }
+      .onChange(of: saved == nil ? nil : focus, initial: true) { _, request in
+        if let request { show(request) }
+      }
       .onChange(of: saved != nil && (discoverResponse != nil || errors.contains("discover")), initial: true) { _, settled in
         guard settled, !reportedOpen, let saved else { return }
         reportedOpen = true
@@ -195,6 +199,24 @@ struct SavedPlacesMap: View {
     captureOpened(place)
     selectedLabelID = place.id
     pinSheet = .place(place)
+  }
+
+  private func show(_ request: MapFocus) {
+    focus = nil
+    guard backend.userID != nil else { return }
+    location.cancel()
+    switch request.target(in: saved ?? []) {
+    case let .pin(label, sheet):
+      moveCamera(.overview([sheet]))
+      selectedLabelID = label
+      pinSheet = .place(sheet)
+      Analytics.capture("map_focus_shown", ["exact": true])
+    case let .area(place):
+      moveCamera(.overview([place]))
+      selectedLabelID = nil
+      pinSheet = nil
+      Analytics.capture("map_focus_shown", ["exact": false])
+    }
   }
 
   private func captureOpened(_ place: MapPlace) {

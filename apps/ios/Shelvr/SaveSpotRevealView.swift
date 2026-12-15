@@ -6,6 +6,7 @@ struct SaveSpotRevealView: View {
   let id: String
   let finish: (String?) -> Void
   var fix: () -> Void = {}
+  var showMap: (MapFocus) -> Void = { _ in }
   let skip: (String) -> Void
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
@@ -41,9 +42,10 @@ struct SaveSpotRevealView: View {
         report("share_spots_skipped", ["reason": reason, "waited_ms": waited(context.date)])
         skip(reason)
       }
-      case let .spots(cities, pins):
+      case let .spots(cities, pins, unplaced):
         let spots = pins.filter { pin in !staged.contains { SpotRemoval.samePin(pin, $0) } }
-          .map { Spot(pin: $0, place: MapPlace.saved(itemID: id, pin: $0)) }
+          .map { Spot(pin: $0, place: MapPlace.saved(itemID: id, pin: $0), unplaced: false) }
+          + unplaced.map { Spot(pin: $0, place: MapPlace.saved(itemID: id, pin: $0), unplaced: true) }
         var seen = Set<String>()
         let places = spots.compactMap(\.place).filter { seen.insert($0.id).inserted }
         VStack(spacing: 0) {
@@ -71,7 +73,12 @@ struct SaveSpotRevealView: View {
               Button(copy("common.done")) { Task { await leaveAfterWrite(.done) } }.disabled(busy)
             }
           }
-          .task { latched = cities; pinCount = pins.count; report("share_spots_revealed", ["pin_count": pins.count, "city_count": cities.count, "waited_ms": waited(context.date)]) }
+          .task {
+            latched = cities
+            pinCount = pins.count + unplaced.count
+            report("share_spots_revealed", ["pin_count": pinCount, "city_count": cities.count, "unplaced_count": unplaced.count,
+              "waited_ms": waited(context.date)])
+          }
       }
     }
     .onAppear { editing = false; shown = true }
@@ -92,11 +99,11 @@ struct SaveSpotRevealView: View {
     let result = SaveSpotReveal.result(save: save, loaded: loaded, waited: now.timeIntervalSince(started),
       readyFor: ready.map { now.timeIntervalSince($0) } ?? 0)
     if case .spots = result { return result }
-    return latched.map { .spots($0, []) } ?? result
+    return latched.map { .spots($0, [], unplaced: []) } ?? result
   }
 
   private func sheet(cities: [String], pins: [EditablePlace], spots: [Spot]) -> some View {
-    let city = SaveSpotReveal.city(of: spots.first { $0.id == selected }?.pin ?? spots.first?.pin, in: cities) ?? ""
+    let action = primaryExit(for: spots.first { $0.id == selected } ?? spots.first, cities: cities)
     return VStack(alignment: .leading, spacing: ShelvrStyle.Space.row) {
       VStack(alignment: .leading, spacing: 2) {
         Text(copy("spots.addedTo", ["city": cities.formatted(.list(type: .and))])).font(.title3.bold()).accessibilityAddTraits(.isHeader)
@@ -109,18 +116,24 @@ struct SaveSpotRevealView: View {
       .padding(.horizontal, ShelvrStyle.Space.screen)
       cards(pins: pins, spots: spots, showCity: cities.count > 1)
       Group {
-        if spots.isEmpty {
+        switch action {
+        case .done, .fix:
           Button(copy("common.done")) { Task { await leaveAfterWrite(.done) } }
-        } else {
+        case let .city(city):
           Button(copy("spots.openCity", ["city": city])) {
             Analytics.capture("share_spots_city_opened", ["pin_count": spots.count, "city_count": cities.count])
-            Task { await leaveAfterWrite(.city(city)) }
+            Task { await leaveAfterWrite(action) }
+          }
+        case .map:
+          Button(copy("spots.showOnMap")) {
+            Analytics.capture("share_spots_map_opened", ["pin_count": spots.count, "city_count": cities.count])
+            Task { await leaveAfterWrite(action) }
           }
         }
       }
       .buttonStyle(ShelvrPrimaryStyle(compact: true))
       .padding(.horizontal, ShelvrStyle.Space.screen)
-      if let undo { undoBar(undo) } else if let failedExit { retryBar(failedExit, city: city, empty: spots.isEmpty) }
+      if let undo { undoBar(undo) } else if let failedExit { retryBar(failedExit, current: action) }
     }
     .disabled(busy)
     .padding(.vertical, ShelvrStyle.Space.inset)
@@ -138,7 +151,7 @@ struct SaveSpotRevealView: View {
       ScrollView(.horizontal, showsIndicators: false) {
         HStack(spacing: ShelvrStyle.Space.related) {
           ForEach(spots) { spot in
-            SpotCard(spot: spot, picked: spot.id == selected, showCity: showCity) {
+            SpotCard(spot: spot, picked: spot.id == selected, showCity: showCity, removable: !spot.unplaced) {
               selected = spot.id
             } remove: {
               remove(spot.pin, among: pins)
@@ -173,11 +186,20 @@ struct SaveSpotRevealView: View {
     }
   }
 
-  private func retryBar(_ failedExit: Exit, city: String, empty: Bool) -> some View {
+  private func primaryExit(for spot: Spot?, cities: [String]) -> Exit {
+    guard let spot else { return .done }
+    if spot.unplaced { return MapFocus(itemID: id, pin: spot.pin).map(Exit.map) ?? .done }
+    return SaveSpotReveal.city(of: spot.pin, in: cities).map(Exit.city) ?? .done
+  }
+
+  private func retryBar(_ failedExit: Exit, current: Exit) -> some View {
     HStack {
       Text(copy("errors.tryAgain"))
       Spacer()
-      let retry: Exit = if case .city = failedExit { empty ? .done : .city(city) } else { failedExit }
+      let retry: Exit = switch failedExit {
+      case .city, .map: current
+      case .done, .fix: failedExit
+      }
       Button(copy("common.retry")) { Task { await leaveAfterWrite(retry) } }.bold()
     }
     .padding().background(palette.surface, in: .rect(cornerRadius: ShelvrStyle.Radius.tile))
@@ -215,6 +237,9 @@ struct SaveSpotRevealView: View {
     case let .city(city):
       log("city")
       finish(city)
+    case let .map(focus):
+      log("map")
+      showMap(focus)
     case .fix:
       log("fix")
       editing = true
@@ -267,6 +292,7 @@ struct SaveSpotRevealView: View {
 private struct Spot: Identifiable {
   let pin: EditablePlace
   let place: MapPlace?
+  let unplaced: Bool
   var id: String { [pin.name, pin.appleId ?? "", pin.lat.map { "\($0)" } ?? "", pin.lng.map { "\($0)" } ?? ""].joined(separator: "|") }
 }
 
@@ -274,6 +300,7 @@ private struct SpotCard: View {
   let spot: Spot
   let picked: Bool
   let showCity: Bool
+  let removable: Bool
   let pick: () -> Void
   let remove: () -> Void
   @Environment(\.copy) private var copy
@@ -291,7 +318,8 @@ private struct SpotCard: View {
           artwork
           VStack(alignment: .leading, spacing: 2) {
             Text(spot.pin.name).font(.subheadline.weight(.semibold)).lineLimit(wide ? 3 : 1)
-            if let detail = showCity ? spot.pin.city ?? copy.placeCategory(spot.pin.category) : copy.placeCategory(spot.pin.category) ?? spot.pin.city {
+            if let detail = spot.unplaced ? Optional(copy("spots.cityNotSet"))
+              : showCity ? spot.pin.city ?? copy.placeCategory(spot.pin.category) : copy.placeCategory(spot.pin.category) ?? spot.pin.city {
               Text(detail).font(.caption).foregroundStyle(palette.muted).lineLimit(1)
             }
           }
@@ -302,17 +330,19 @@ private struct SpotCard: View {
       }
       .buttonStyle(.plain)
       .accessibilityAddTraits(picked ? .isSelected : [])
-      Button(action: remove) {
-        Image(systemName: "minus").font(.footnote.weight(.bold)).foregroundStyle(palette.muted)
-          .frame(width: 28, height: 28).background(palette.well, in: Circle())
-          .frame(width: ShelvrStyle.hitTarget, height: ShelvrStyle.hitTarget, alignment: .trailing)
-          .contentShape(Rectangle())
+      if removable {
+        Button(action: remove) {
+          Image(systemName: "minus").font(.footnote.weight(.bold)).foregroundStyle(palette.muted)
+            .frame(width: 28, height: 28).background(palette.well, in: Circle())
+            .frame(width: ShelvrStyle.hitTarget, height: ShelvrStyle.hitTarget, alignment: .trailing)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(copy("spots.removePlace", ["name": spot.pin.name]))
       }
-      .buttonStyle(.plain)
-      .accessibilityLabel(copy("spots.removePlace", ["name": spot.pin.name]))
     }
     .padding(.leading, ShelvrStyle.Space.related)
-    .padding(.trailing, ShelvrStyle.Space.tight)
+    .padding(.trailing, removable ? ShelvrStyle.Space.tight : ShelvrStyle.Space.related)
     .padding(.vertical, ShelvrStyle.Space.related)
     .frame(maxHeight: .infinity)
     .background(palette.surface, in: .rect(cornerRadius: ShelvrStyle.Radius.card, style: .continuous))
@@ -365,7 +395,7 @@ private struct MissingPlaceCard: View {
 }
 
 private enum Exit {
-  case done, city(String), fix
+  case done, city(String), map(MapFocus), fix
 }
 
 @MainActor private final class Writes {
