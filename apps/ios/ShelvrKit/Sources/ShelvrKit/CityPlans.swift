@@ -12,6 +12,7 @@ public struct EveningStop: Decodable, Sendable {
   public let appleId: String?
   public let area: String?
   public let why: String?
+  public private(set) var category: String? = nil
 
   private var words: [Substring] {
     name.folding(options: [.diacriticInsensitive, .widthInsensitive], locale: Locale(identifier: "en_US_POSIX"))

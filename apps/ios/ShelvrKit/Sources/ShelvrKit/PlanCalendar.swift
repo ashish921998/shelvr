@@ -28,6 +28,8 @@ public struct SavedDatePlan: Decodable, Identifiable, Sendable {
     public let lat: Double
     public let lng: Double
     public let area: String?
+    public private(set) var itemId: String? = nil
+    public private(set) var appleId: String? = nil
   }
 
   public let _id: String
@@ -38,6 +40,11 @@ public struct SavedDatePlan: Decodable, Identifiable, Sendable {
 
   public func matches(_ evening: [EveningStop]) -> Bool {
     stops.count == evening.count && zip(stops, evening).allSatisfy { $0.lat == $1.lat && $0.lng == $1.lng }
+  }
+
+  public func hasSamePlaces(_ evening: [EveningStop]) -> Bool {
+    func sorted(_ points: [[Double]]) -> [[Double]] { points.sorted { $0.lexicographicallyPrecedes($1) } }
+    return sorted(stops.map { [$0.lat, $0.lng] }) == sorted(evening.map { [$0.lat, $0.lng] })
   }
 }
 
@@ -50,7 +57,8 @@ extension Backend {
     query("savedDatePlans:listDatePlansBetween", with: ["from": from.key, "to": to.key], as: [SavedDatePlan].self)
   }
 
-  public func saveDatePlan(city: String, day: PlanDay, stops: [EveningStop], listID: String? = nil) async throws {
+  @discardableResult
+  public func saveDatePlan(city: String, day: PlanDay, stops: [EveningStop], listID: String? = nil) async throws -> String {
     let stops: [ConvexEncodable?] = stops.map { stop in
       var fields: [String: ConvexEncodable?] = ["name": stop.name, "lat": stop.lat, "lng": stop.lng]
       if let appleId = stop.appleId { fields["appleId"] = appleId }
@@ -60,7 +68,7 @@ extension Backend {
     }
     var args: [String: ConvexEncodable?] = ["city": city, "date": day.key, "stops": stops]
     if let listID { args["listId"] = listID }
-    let _: String = try await client.mutation("savedDatePlans:saveDatePlan", with: args)
+    return try await client.mutation("savedDatePlans:saveDatePlan", with: args)
   }
 
   public func deleteDatePlan(_ id: String) async throws {

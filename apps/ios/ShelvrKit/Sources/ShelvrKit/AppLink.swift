@@ -87,8 +87,17 @@ extension AppLink {
     AppLink(path: ["go-out"], query: (city.map { [URLQueryItem(name: "city", value: $0)] } ?? []) + dateItem(date))
   }
 
+  public static func calendar(_ day: PlanDay? = nil, city: String? = nil) -> AppLink {
+    AppLink(path: ["calendar"], query: (city.map { [URLQueryItem(name: "city", value: $0)] } ?? []) + dateItem(day))
+  }
+
+  public static func savedDate(_ plan: SavedDatePlan) -> AppLink {
+    AppLink(path: ["date-plan"], query: [URLQueryItem(name: "city", value: plan.city), URLQueryItem(name: "date", value: plan.date),
+      URLQueryItem(name: "saved", value: plan._id)])
+  }
+
   public enum PlanStart: Hashable, Sendable {
-    case evening(PlanDay)
+    case evening(PlanDay?)
     case trip
   }
 

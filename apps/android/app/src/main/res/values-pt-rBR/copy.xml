@@ -1873,4 +1873,29 @@
     <string name="tripPlanner_overview" formatted="false">Visão geral</string>
     <string name="tripPlanner_unplannedCount" formatted="false">Sem dia · %{count}</string>
     <string name="tripPlanner_editStay" formatted="false">Alterar hospedagem</string>
+    <string name="goOut_title" formatted="false">Sair em %{city}</string>
+    <string name="goOut_forDay" formatted="false">Para %{day}</string>
+    <string name="goOut_viewCalendar" formatted="false">Ver calendário</string>
+    <string name="goOut_noSpotBody" formatted="false">Primeiro salve alguns lugares em %{city}.</string>
+    <string name="calendar_planDateOrTrip" formatted="false">Planejar um encontro ou uma viagem</string>
+    <string name="datePlan_titleDinner" formatted="false">Jantar a dois</string>
+    <string name="datePlan_titleDrinks" formatted="false">Jantar e drinks</string>
+    <string name="datePlan_titleDessert" formatted="false">Jantar e sobremesa</string>
+    <string name="datePlan_titleWalk" formatted="false">Café e um passeio</string>
+    <string name="datePlan_when" formatted="false">Quando</string>
+    <string name="datePlan_startTime" formatted="false">Horário de início</string>
+    <string name="datePlan_addTime" formatted="false">Adicionar horário</string>
+    <string name="datePlan_timeNote" formatted="false">O horário vai no seu convite. Seu calendário guarda o dia.</string>
+    <string name="datePlan_twoStops" formatted="false">Duas paradas</string>
+    <string name="datePlan_reverse" formatted="false">Inverter a ordem</string>
+    <string name="datePlan_unlockFirst" formatted="false">Liberar a primeira parada</string>
+    <string name="datePlan_fromList" formatted="false">Da lista</string>
+    <string name="datePlan_previewInvite" formatted="false">Ver o convite</string>
+    <string name="datePlan_inviteTitle" formatted="false">Seu convite</string>
+    <string name="datePlan_invite" formatted="false">Vamos sair em %{city}?\n%{when}\n\n%{stops}</string>
+    <string name="datePlan_edit" formatted="false">Editar o plano</string>
+    <string name="datePlan_moveToDay" formatted="false">Mover para %{day}</string>
+    <string name="datePlan_needsSaves" formatted="false">Salve alguns restaurantes, cafés ou bares em %{city} e depois planeje um encontro.</string>
+    <string name="datePlan_savedGone" formatted="false">Este encontro não está mais no seu calendário.</string>
+    <string name="datePlan_stop" formatted="false">Parada %{number}</string>
 </resources>

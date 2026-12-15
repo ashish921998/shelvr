@@ -72,10 +72,7 @@ const SWIFT: Record<keyof AnalyticsEventProperties, SwiftStatus> = {
   city_plan_started: "sent",
   city_card_share_sheet_opened: "sent",
   go_out_opened: "sent",
-  go_out_spot_opened: {
-    missing:
-      "Swift plans through the Make a plan sheet, which has no quick pick",
-  },
+  go_out_spot_opened: "sent",
   date_plan_started: "sent",
   date_plan_made: "sent",
   date_plan_failed: "sent",
