@@ -1,0 +1,38 @@
+import MapKit
+
+public enum MapClusterTap {
+  public enum Response { case list, zoom(MKMapRect) }
+
+  #if canImport(UIKit)
+  public typealias Insets = UIEdgeInsets
+  #else
+  public typealias Insets = NSEdgeInsets
+  #endif
+
+  public static let paddingMeters = 700.0
+
+  public static func fitRect(for places: [MapPlace]) -> MKMapRect? {
+    guard let first = places.first else { return nil }
+    let world = MKMapRect.world.width
+    let origin = MKMapPoint(CLLocationCoordinate2D(latitude: first.lat, longitude: first.lng))
+    var rect = MKMapRect.null
+    for place in places {
+      var point = MKMapPoint(CLLocationCoordinate2D(latitude: place.lat, longitude: place.lng))
+      point.x -= ((point.x - origin.x) / world).rounded() * world
+      rect = rect.union(MKMapRect(x: point.x, y: point.y, width: 1, height: 1))
+    }
+    let pad = paddingMeters * MKMapPointsPerMeterAtLatitude(first.lat)
+    return rect.insetBy(dx: -pad, dy: -pad)
+  }
+
+  @MainActor
+  public static func response(to members: [MapPlace], on map: MKMapView, edgePadding: Insets) -> Response? {
+    guard let rect = fitRect(for: members) else { return nil }
+    let visible = map.visibleMapRect
+    let coincident = Set(members.map { MKMapPoint(CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lng)).x })
+      .count <= 1
+    let longitudeSpan = visible.width / MKMapRect.world.width * 360
+    let barelyZooms = map.mapRectThatFits(rect, edgePadding: edgePadding).width > visible.width * 0.75
+    return coincident || longitudeSpan < 0.01 || barelyZooms ? .list : .zoom(rect)
+  }
+}
