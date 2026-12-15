@@ -1817,4 +1817,5 @@
     <string name="datePlan_needsSaves" formatted="false">Save a few restaurants, cafés or bars in %{city}, then plan a date.</string>
     <string name="datePlan_savedGone" formatted="false">This date isn\'t in your calendar anymore.</string>
     <string name="datePlan_stop" formatted="false">Stop %{number}</string>
+    <string name="tripPlanner_showUnplanned" formatted="false">Show unplanned places on the map</string>
 </resources>

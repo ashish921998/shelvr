@@ -1813,5 +1813,6 @@
   "datePlan.moveToDay": "Move to %{day}",
   "datePlan.needsSaves": "Save a few restaurants, cafés or bars in %{city}, then plan a date.",
   "datePlan.savedGone": "This date isn't in your calendar anymore.",
-  "datePlan.stop": "Stop %{number}"
+  "datePlan.stop": "Stop %{number}",
+  "tripPlanner.showUnplanned": "Show unplanned places on the map"
 }

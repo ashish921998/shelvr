@@ -98,7 +98,7 @@ struct TripDayCard: View {
     }
     .buttonStyle(HomeChromePressStyle())
     .accessibilityElement(children: .combine)
-    .accessibilityHint(copy("tripPlanner.showDay", ["day": day.formatted()]))
+    .accessibilityHint(day == 0 ? copy("tripPlanner.showUnplanned") : copy("tripPlanner.showDay", ["day": day.formatted()]))
   }
 
   private var title: String {

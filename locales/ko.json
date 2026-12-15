@@ -1732,5 +1732,6 @@
   "datePlan.moveToDay": "%{day}(으)로 옮기기",
   "datePlan.needsSaves": "%{city}의 레스토랑, 카페, 바를 몇 곳 저장한 뒤 데이트를 계획해 보세요.",
   "datePlan.savedGone": "이 데이트는 더 이상 캘린더에 없어요.",
-  "datePlan.stop": "%{number}번째 장소"
+  "datePlan.stop": "%{number}번째 장소",
+  "tripPlanner.showUnplanned": "미정 장소를 지도에 표시"
 }

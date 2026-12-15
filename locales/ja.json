@@ -1732,5 +1732,6 @@
   "datePlan.moveToDay": "%{day}に移動",
   "datePlan.needsSaves": "%{city}のレストラン、カフェ、バーをいくつか保存してから、デートを計画しましょう。",
   "datePlan.savedGone": "このデートはもうカレンダーにありません。",
-  "datePlan.stop": "スポット%{number}"
+  "datePlan.stop": "スポット%{number}",
+  "tripPlanner.showUnplanned": "未定の場所を地図に表示"
 }

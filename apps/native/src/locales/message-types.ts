@@ -1576,6 +1576,7 @@ type MessageParams = {
   "datePlan.needsSaves": { city: string };
   "datePlan.savedGone": undefined;
   "datePlan.stop": { number: string };
+  "tripPlanner.showUnplanned": undefined;
 };
 export type MessageKey = keyof MessageParams;
 export type TextMessageKey = {

@@ -1894,5 +1894,6 @@
   "datePlan.moveToDay": "Mover para %{day}",
   "datePlan.needsSaves": "Salve alguns restaurantes, cafés ou bares em %{city} e depois planeje um encontro.",
   "datePlan.savedGone": "Este encontro não está mais no seu calendário.",
-  "datePlan.stop": "Parada %{number}"
+  "datePlan.stop": "Parada %{number}",
+  "tripPlanner.showUnplanned": "Mostrar lugares sem dia no mapa"
 }

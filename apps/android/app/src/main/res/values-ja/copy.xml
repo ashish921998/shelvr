@@ -1736,4 +1736,5 @@
     <string name="datePlan_needsSaves" formatted="false">%{city}のレストラン、カフェ、バーをいくつか保存してから、デートを計画しましょう。</string>
     <string name="datePlan_savedGone" formatted="false">このデートはもうカレンダーにありません。</string>
     <string name="datePlan_stop" formatted="false">スポット%{number}</string>
+    <string name="tripPlanner_showUnplanned" formatted="false">未定の場所を地図に表示</string>
 </resources>
