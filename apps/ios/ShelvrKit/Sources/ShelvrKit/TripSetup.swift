@@ -152,7 +152,7 @@ public struct TripSetup: Sendable, Equatable {
 
   public mutating func toggle(_ group: InterestGroup) {
     if isOn(group) { interests.subtract(group.interests) }
-    else { interests.formUnion(group.interests.filter(Self.interestOptions.contains)) }
+    else { interests.formUnion(group.interests) }
   }
 
   @discardableResult public mutating func advance() -> Bool {

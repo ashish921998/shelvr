@@ -359,14 +359,6 @@ private struct TripReviewRow: View {
   var placeholder = false
   let edit: (() -> Void)?
 
-  init(label: String, value: String, symbol: String, placeholder: Bool = false, edit: (() -> Void)?) {
-    self.label = label
-    self.value = value
-    self.symbol = symbol
-    self.placeholder = placeholder
-    self.edit = edit
-  }
-
   @Environment(\.copy) private var copy
   @Environment(\.palette) private var palette
 

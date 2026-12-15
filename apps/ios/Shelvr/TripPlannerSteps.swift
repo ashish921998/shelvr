@@ -231,7 +231,7 @@ struct TripLikesStep: View {
     Text(copy("tripSetup.likesHint")).font(.subheadline).foregroundStyle(palette.muted)
     VStack(spacing: 10) {
       ForEach(TripSetup.mainGroups) { group in
-        ShelvrChoice(title: copy(TripLikesStep.key(group)), picture: Self.picture(group), selected: setup.isOn(group)) {
+        ShelvrChoice(title: copy(Self.key(group)), picture: Self.picture(group), selected: setup.isOn(group)) {
           setup.toggle(group)
         }
       }
@@ -240,7 +240,7 @@ struct TripLikesStep: View {
       .padding(.top, 4)
     TripChipFlow(spacing: 8) {
       ForEach(TripSetup.moreGroups) { group in
-        TripChip(label: copy(TripLikesStep.key(group)), selected: setup.isOn(group), palette: palette) { setup.toggle(group) }
+        TripChip(label: copy(Self.key(group)), selected: setup.isOn(group), palette: palette) { setup.toggle(group) }
       }
     }
   }
