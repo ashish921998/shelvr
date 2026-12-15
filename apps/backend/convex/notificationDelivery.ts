@@ -646,7 +646,7 @@ async function exchange(
     maxAgeMs,
     message,
   );
-  if (direct.size > 0 && !(await maySend()))
+  if (!(await maySend()))
     return recipients.map(
       (recipient) => direct.get(recipient.token) ?? recipient,
     );

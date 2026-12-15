@@ -1144,71 +1144,88 @@ describe("a held reminder", () => {
     ).toEqual([["token-b"]]);
   });
 
-  it("sends nothing through Expo when the trip's date moves during a direct send", async () => {
-    const ec = await crypto.subtle.generateKey(
-      { name: "ECDSA", namedCurve: "P-256" },
-      true,
-      ["sign", "verify"],
-    );
-    const der = await crypto.subtle.exportKey("pkcs8", ec.privateKey);
-    vi.stubEnv("APNS_KEY_ID", "APNSKEY1");
-    vi.stubEnv("APNS_TEAM_ID", "TEAM123456");
-    vi.stubEnv(
-      "APNS_PRIVATE_KEY",
-      `-----BEGIN PRIVATE KEY-----\n${btoa(String.fromCharCode(...new Uint8Array(der)))}\n-----END PRIVATE KEY-----\n`,
-    );
-    const { t, userId, prepare, rows } = await setup({ device: false });
-    await t.run(async (ctx) => {
-      await ctx.db.insert("notificationDevices", {
-        userId,
-        token: "token-native",
-        nativeToken: "a1b2c3",
-        nativeKind: "apns",
-        registrationId: "native-registration",
-        platform: "ios",
-        locale: "en",
-        enabled: true,
-        lastSeenAt: EVE,
+  it.each([
+    {
+      outcome: "succeeds",
+      native: "delivered",
+      answer: () =>
+        new Response(null, {
+          status: 200,
+          headers: { "apns-id": "apns-1" },
+        }),
+    },
+    {
+      outcome: "fails",
+      native: "pending",
+      answer: () => {
+        throw new TypeError("network down");
+      },
+    },
+  ])(
+    "sends nothing through Expo when the trip's date moves while a direct send $outcome",
+    async ({ native, answer }) => {
+      const ec = await crypto.subtle.generateKey(
+        { name: "ECDSA", namedCurve: "P-256" },
+        true,
+        ["sign", "verify"],
+      );
+      const der = await crypto.subtle.exportKey("pkcs8", ec.privateKey);
+      vi.stubEnv("APNS_KEY_ID", "APNSKEY1");
+      vi.stubEnv("APNS_TEAM_ID", "TEAM123456");
+      vi.stubEnv(
+        "APNS_PRIVATE_KEY",
+        `-----BEGIN PRIVATE KEY-----\n${btoa(String.fromCharCode(...new Uint8Array(der)))}\n-----END PRIVATE KEY-----\n`,
+      );
+      const { t, userId, prepare, rows } = await setup({ device: false });
+      await t.run(async (ctx) => {
+        await ctx.db.insert("notificationDevices", {
+          userId,
+          token: "token-native",
+          nativeToken: "a1b2c3",
+          nativeKind: "apns",
+          registrationId: "native-registration",
+          platform: "ios",
+          locale: "en",
+          enabled: true,
+          lastSeenAt: EVE,
+        });
+        await ctx.db.insert("notificationDevices", {
+          userId,
+          token: "token-expo",
+          platform: "android",
+          locale: "en",
+          enabled: true,
+          lastSeenAt: EVE,
+        });
       });
-      await ctx.db.insert("notificationDevices", {
-        userId,
-        token: "token-expo",
-        platform: "android",
-        locale: "en",
-        enabled: true,
-        lastSeenAt: EVE,
+      const moveTrip = (startDate: string) =>
+        t.run(async (ctx) => {
+          const trip = await ctx.db.query("tripPlans").unique();
+          await ctx.db.patch(trip!._id, { startDate });
+        });
+      const provider = vi.fn().mockImplementation(async (url: string) => {
+        if (new URL(url).hostname === "exp.host")
+          return json([{ status: "ok", id: "ticket-expo" }]);
+        await moveTrip(MOVED);
+        return answer();
       });
-    });
-    const moveTrip = (startDate: string) =>
-      t.run(async (ctx) => {
-        const trip = await ctx.db.query("tripPlans").unique();
-        await ctx.db.patch(trip!._id, { startDate });
+      vi.stubGlobal("fetch", provider);
+      await prepare();
+      const [queued] = await rows();
+      await t.action(internal.notificationDelivery.sendTripEve, {
+        reminderId: queued._id,
       });
-    const provider = vi.fn().mockImplementation(async (url: string) => {
-      if (new URL(url).hostname === "exp.host")
-        return json([{ status: "ok", id: "ticket-expo" }]);
-      await moveTrip(MOVED);
-      return new Response(null, {
-        status: 200,
-        headers: { "apns-id": "apns-1" },
-      });
-    });
-    vi.stubGlobal("fetch", provider);
-    await prepare();
-    const [queued] = await rows();
-    await t.action(internal.notificationDelivery.sendTripEve, {
-      reminderId: queued._id,
-    });
-    expect(
-      provider.mock.calls.map(([url]) => new URL(String(url)).hostname),
-    ).toEqual(["api.push.apple.com"]);
-    const [held] = await rows();
-    expect(held.deliveryStatus).toBe("pending");
-    expect(held.deliveryRecipients).toMatchObject([
-      { token: "token-native", state: "delivered" },
-      { token: "token-expo", state: "pending" },
-    ]);
-  });
+      expect(
+        provider.mock.calls.map(([url]) => new URL(String(url)).hostname),
+      ).toEqual(["api.push.apple.com"]);
+      const [held] = await rows();
+      expect(held.deliveryStatus).toBe("pending");
+      expect(held.deliveryRecipients).toMatchObject([
+        { token: "token-native", state: native },
+        { token: "token-expo", state: "pending" },
+      ]);
+    },
+  );
 
   it("checks receipts already owed while the date is moved, but sends to no pending phone", async () => {
     const { t, userId, prepare, rows } = await setup();
