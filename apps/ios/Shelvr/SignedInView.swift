@@ -30,7 +30,7 @@ struct SignedInView: View {
   private var homeViews: some View {
     TabView(selection: $tab) {
       Tab(value: HomeTab.map) {
-        SavedPlacesMap(open: open, plan: { setPath(path + [$0]) }, cityInView: $mapCity, barHeight: homeBarHeight, searchFocusChanged: { mapSearchFocused = $0 })
+        SavedPlacesMap(open: open, cityInView: $mapCity, barHeight: homeBarHeight, searchFocusChanged: { mapSearchFocused = $0 })
           .safeAreaInset(edge: .bottom) { homeBarSlot }
           .toolbar(.hidden, for: .tabBar)
       }
