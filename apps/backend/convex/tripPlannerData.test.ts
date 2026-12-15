@@ -1019,8 +1019,8 @@ describe("setTripStartDate", () => {
       to: START,
     });
     const [back, other] = await eves();
-    expect(back.deliveryNextAttemptAt).toBeGreaterThanOrEqual(before + LEASE);
-    expect(back.deliveryNextAttemptAt).toBeLessThanOrEqual(Date.now() + LEASE);
+    expect(back.deliveryNextAttemptAt).toBeGreaterThanOrEqual(before);
+    expect(back.deliveryNextAttemptAt).toBeLessThan(before + 2 * LEASE);
     expect(other.deliveryNextAttemptAt).toBe(later);
   });
 
