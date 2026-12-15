@@ -59,6 +59,10 @@ struct CityTripView: View {
               if trip.valid(focus) == .all {
                 choose(pin.day == 0 ? .unplanned : .day(pin.day), in: trip)
                 selected = pin.id
+                Task {
+                  try? await Task.sleep(for: .milliseconds(250))
+                  scrollTarget = pin.id
+                }
                 return
               }
               selected = pin.id
@@ -238,6 +242,7 @@ struct CityTripView: View {
               }
             }
             .padding(.horizontal, 20).padding(.top, 8)
+            if trip.unplanned.isEmpty { add(day: 0, empty: false) }
             details(trip)
           }
         }

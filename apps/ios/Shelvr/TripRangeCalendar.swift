@@ -45,7 +45,8 @@ struct TripRangeCalendar: View {
         }
       }
     }
-    .gesture(DragGesture(minimumDistance: 30).onEnded { drag in
+    .simultaneousGesture(DragGesture(minimumDistance: 30).onEnded { drag in
+      guard abs(drag.translation.width) > abs(drag.translation.height) * 2 else { return }
       if drag.translation.width < -40 { shift(1) }
       else if drag.translation.width > 40, month > thisMonth { shift(-1) }
     })

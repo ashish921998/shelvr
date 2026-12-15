@@ -17,6 +17,7 @@ struct TripStayPicker: View {
   @State private var savedCenter: CLLocationCoordinate2D?
   @State private var cityCenter: CLLocationCoordinate2D?
   @State private var pickingPin = false
+  @State private var searchAllowed: Bool?
 
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
@@ -29,7 +30,12 @@ struct TripStayPicker: View {
       }
     }
     .task(id: city) { await locate() }
-    .task(id: SearchKey(kind: kind, query: query)) { await find() }
+    .task {
+      do {
+        for try await allowed in backend.query("aiConsent:allowed", with: [:], as: Bool.self) { searchAllowed = allowed }
+      } catch { searchAllowed = nil }
+    }
+    .task(id: SearchKey(kind: kind, query: query, allowed: searchAllowed)) { await find() }
     .sheet(isPresented: $pickingPin) {
       TripStayPin(center: savedCenter ?? cityCenter) { place in
         pickingPin = false
@@ -39,7 +45,7 @@ struct TripStayPicker: View {
     }
   }
 
-  private struct SearchKey: Equatable { let kind: TripSetup.StayKind?; let query: String }
+  private struct SearchKey: Equatable { let kind: TripSetup.StayKind?; let query: String; let allowed: Bool? }
 
   private var kinds: some View {
     VStack(alignment: .leading, spacing: 10) {
@@ -70,8 +76,10 @@ struct TripStayPicker: View {
       Button(copy("tripSetup.otherStay")) { self.kind = nil; query = "" }
         .font(.subheadline.weight(.semibold)).foregroundStyle(palette.primaryText)
     }
-    TripSearchField(prompt: copy(kind == .hotel ? "tripSetup.searchHotelIn" : "tripSetup.searchAddress", ["city": city]),
-      text: $query, palette: palette)
+    if searchAllowed == true {
+      TripSearchField(prompt: copy(kind == .hotel ? "tripSetup.searchHotelIn" : "tripSetup.searchAddress", ["city": city]),
+        text: $query, palette: palette)
+    }
     if searching && results.isEmpty {
       ProgressView().frame(maxWidth: .infinity).padding(.vertical, 8)
     }
@@ -87,7 +95,7 @@ struct TripStayPicker: View {
     if query.isEmpty {
       if let savedCenter {
         Button {
-          stay = .init(kind: kind, name: copy("tripSetup.stayNearSaves"), lat: savedCenter.latitude, lng: savedCenter.longitude)
+          stay = .init(kind: kind, name: city, lat: savedCenter.latitude, lng: savedCenter.longitude)
         } label: {
           TripRow(title: copy("tripSetup.stayNearSaves"), subtitle: copy("tripSetup.stayNearSavesDetail"), symbol: "mappin.and.ellipse",
             palette: palette)
@@ -147,7 +155,7 @@ struct TripStayPicker: View {
     results = []
     searchFailed = false
     let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard let kind, text.count >= 2 else { return }
+    guard let kind, text.count >= 2, searchAllowed == true else { return }
     searching = true
     defer { searching = false }
     do {
