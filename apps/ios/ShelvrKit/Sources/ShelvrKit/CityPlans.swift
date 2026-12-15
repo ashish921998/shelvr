@@ -100,6 +100,7 @@ public struct CityTrip: Decodable, Sendable {
   public let cover: String?
   public let stay: Stay?
   public let dayStarts: [String?]?
+  public let startDate: String?
   public let city: String
   public let days: [[Stop]]
   public let unplanned: [Stop]

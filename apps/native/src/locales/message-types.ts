@@ -1077,6 +1077,12 @@ type MessageParams = {
   "tripPlanner.edit": undefined;
   "tripPlanner.editHint": undefined;
   "tripPlanner.nameLabel": undefined;
+  "tripPlanner.addDay": undefined;
+  "tripPlanner.removeLastDay": undefined;
+  "tripPlanner.lastDayFull": { day: string };
+  "tripPlanner.changeStartDate": undefined;
+  "tripPlanner.startDateNote": undefined;
+  "tripPlanner.startDateMoved": { date: string };
   "tripPlanner.addPlace": undefined;
   "tripPlanner.addPlaceTo": { day: string };
   "tripPlanner.removeStop": { name: string };

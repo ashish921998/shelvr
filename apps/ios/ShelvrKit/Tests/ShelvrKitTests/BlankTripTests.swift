@@ -18,3 +18,16 @@ import Testing
   #expect(BlankTrip.limitedName(prefix + "😀") == prefix)
   #expect(BlankTrip.limitedName(String(repeating: "a", count: 78) + "😀").utf16.count == 80)
 }
+
+@Test func startDateKeysRoundTripAcrossClockChangesAndRejectNonDays() throws {
+  for zone in ["America/New_York", "America/Havana", "Pacific/Kiritimati", "Pacific/Pago_Pago", "Asia/Kolkata"] {
+    let timeZone = try #require(TimeZone(identifier: zone))
+    for key in ["2026-03-08", "2026-03-29", "2026-10-25", "2026-11-01", "2028-02-29", "2026-12-31"] {
+      let day = try #require(BlankTrip.day(fromKey: key, timeZone: timeZone))
+      #expect(BlankTrip.dateKey(day, timeZone: timeZone) == key)
+    }
+  }
+  for key in ["2026-02-30", "2026-9-01", "2026-09-1", " 2026-09-01", "2026-09-01 ", "", "2026-13-01", "abcd-ef-gh"] {
+    #expect(BlankTrip.day(fromKey: key) == nil)
+  }
+}

@@ -14,6 +14,7 @@ struct CityTripView: View {
   @State private var editing: CityTrip.Stop?
   @State private var editFailed = false
   @State private var startFailed = false
+  @State private var lastDayFull = false
   @State private var savingStarts: [Int: Int] = [:]
   @State private var savedStarts: [Int: Int] = [:]
   @State private var busy = false
@@ -21,6 +22,7 @@ struct CityTripView: View {
   @State private var opened = false
   @State private var undoGeneration = 0
   @State private var renaming = false
+  @State private var changingStart: TripStartChange?
   @State private var newName = ""
   @State private var loaded = false
   @State private var failed = false
@@ -85,6 +87,21 @@ struct CityTripView: View {
          .toolbar {
           Menu {
             Button(copy("tripPlanner.nameLabel")) { newName = trip.name ?? ""; renaming = true }
+            if let start = trip.startDate, BlankTrip.day(fromKey: start) != nil {
+              Button(copy("tripPlanner.changeStartDate")) { changingStart = TripStartChange(original: start) }
+            }
+            if trip.days.count < TripSetup.maxDays {
+              Button(copy("tripPlanner.addDay")) { setDays(trip.days.count + 1, from: trip.days.count) }
+            }
+            if trip.days.count > 1 {
+              Button(copy("tripPlanner.removeLastDay")) {
+                if trip.days.last?.isEmpty == true { setDays(trip.days.count - 1, from: trip.days.count) }
+                else {
+                  lastDayFull = true
+                  AccessibilityNotification.Announcement(copy("tripPlanner.lastDayFull", ["day": dayTitle(trip.days.count)])).post()
+                }
+              }
+            }
             Button(copy("tripPlanner.delete"), role: .destructive) { confirmingDeletion = true }
           } label: { Label(copy("tripPlanner.tripActions"), systemImage: "ellipsis.circle") }
         }
@@ -109,6 +126,9 @@ struct CityTripView: View {
           Button(copy("common.cancel"), role: .cancel) {}
         }
         .sheet(item: $editing) { stop in TripStopEditor(stop: stop) { undo = nil }.paletteSheet() }
+        .sheet(item: $changingStart) { change in
+          TripStartSheet(tripID: id, from: change.original, current: self.trip?.startDate).paletteSheet()
+        }
         .sheet(item: $placeSheet) { place in
           MapPlaceSheet(place: place, todayHours: nil) { route in
             placeSheet = nil
@@ -139,6 +159,7 @@ struct CityTripView: View {
           try Task.checkCancellation()
           self.trip = trip
           loaded = true
+          if let trip, case .day(let day) = focus, day > trip.days.count, !trip.days.isEmpty { focus = .day(trip.days.count) }
           if let trip, !opened {
             opened = true
             framedKey = trip.frameKey(for: focus)
@@ -232,6 +253,10 @@ struct CityTripView: View {
       } }
       .font(.subheadline.weight(.semibold)).foregroundStyle(palette.primaryText)
       .padding(.horizontal, 20).padding(.vertical, 8)
+    }
+    if lastDayFull, let trip, trip.days.last?.isEmpty == false {
+      Text(copy("tripPlanner.lastDayFull", ["day": dayTitle(trip.days.count)])).font(.footnote).foregroundStyle(palette.muted)
+        .padding(.horizontal, 20).padding(.vertical, 8)
     }
     if editFailed || startFailed {
       Text(copy("tripPlanner.editFailed")).font(.footnote).foregroundStyle(palette.muted)
@@ -450,6 +475,14 @@ struct CityTripView: View {
     }
   }
 
+  private func setDays(_ to: Int, from: Int) {
+    lastDayFull = false
+    change {
+      try await backend.setTripDays(id, from: from, to: to)
+      Analytics.capture("trip_plan_days_changed", ["days": to])
+    }
+  }
+
   private func change(clearPrevious: Bool = true, _ operation: @escaping @MainActor () async throws -> Void) {
     guard !busy else { return }
     busy = true
@@ -483,6 +516,85 @@ struct CityTripView: View {
     .padding(.vertical, 4)
     .foregroundStyle(palette.foreground)
     .contentShape(Rectangle())
+  }
+}
+
+private struct TripStartChange: Identifiable {
+  let original: String
+  var id: String { original }
+}
+
+private struct TripStartSheet: View {
+  let tripID: String
+  let current: String?
+  @Environment(Backend.self) private var backend
+  @Environment(\.copy) private var copy
+  @Environment(\.palette) private var palette
+  @Environment(\.locale) private var locale
+  @Environment(\.dismiss) private var dismiss
+  @State private var from: String
+  @State private var day: Date
+  @State private var busy = false
+  @State private var failed = false
+  @State private var movedElsewhere = false
+
+  init(tripID: String, from: String, current: String?) {
+    self.tripID = tripID
+    self.current = current
+    _from = State(initialValue: from)
+    _day = State(initialValue: BlankTrip.day(fromKey: from) ?? .now)
+  }
+
+  var body: some View {
+    NavigationStack {
+      PaletteForm {
+        DatePicker(copy("tripSetup.startDate"), selection: $day, displayedComponents: .date)
+          .datePickerStyle(.graphical)
+        Section {
+          Text(copy("tripPlanner.startDateNote"))
+          if movedElsewhere { Text(copy("tripPlanner.startDateMoved", ["date": shown(from)])) }
+          if failed { Text(copy("tripPlanner.editFailed")) }
+        }
+        .font(.footnote)
+        .foregroundStyle(palette.muted)
+      }
+      .disabled(busy)
+      .sheetTitle(copy("tripPlanner.changeStartDate"))
+      .toolbar {
+        ToolbarItem(placement: .cancellationAction) { Button(copy("common.cancel")) { dismiss() } }
+        ToolbarItem(placement: .confirmationAction) {
+          Button(copy("common.save")) { save() }.disabled(busy || BlankTrip.dateKey(day) == from)
+        }
+      }
+    }
+    .onChange(of: current) { _, latest in
+      guard !busy, let latest, latest != from else { return }
+      from = latest
+      movedElsewhere = true
+      AccessibilityNotification.Announcement(copy("tripPlanner.startDateMoved", ["date": shown(latest)])).post()
+    }
+  }
+
+  private func shown(_ key: String) -> String {
+    BlankTrip.day(fromKey: key)?.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).year().locale(locale)) ?? key
+  }
+
+  private func save() {
+    let to = BlankTrip.dateKey(day)
+    busy = true
+    failed = false
+    Task {
+      defer { busy = false }
+      do {
+        try await backend.setTripStartDate(tripID, from: from, to: to)
+        from = to
+        Analytics.capture("trip_plan_start_changed")
+        dismiss()
+      } catch {
+        failed = true
+        AccessibilityNotification.Announcement(copy("tripPlanner.editFailed")).post()
+      }
+    }
   }
 }
 
