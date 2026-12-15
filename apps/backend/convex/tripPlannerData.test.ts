@@ -2,7 +2,7 @@
 /// <reference types="vite/client" />
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import {
   newConvexTest,
@@ -861,6 +861,167 @@ describe("renameTripPlan", () => {
     expect(
       (await t.query(api.tripPlannerData.getTripPlan, { tripId }))?.name,
     ).toBeUndefined();
+  });
+});
+
+describe("setTripStartDate", () => {
+  const START = "2026-09-26";
+
+  async function dated(options: { pro?: boolean } = {}) {
+    const context = await setup(TRIP, options);
+    await context.base.run((ctx) =>
+      ctx.db.patch(context.tripId, {
+        startDate: START,
+        dayStarts: ["09:00", null],
+      }),
+    );
+    const trip = () =>
+      context.base.run((ctx) => ctx.db.get(context.tripId));
+    const eves = () =>
+      context.base.run((ctx) =>
+        ctx.db.query("tripEveReminders").order("asc").collect(),
+      );
+    return { ...context, trip, eves };
+  }
+
+  it("moves the start date and keeps the days, stops and start times", async () => {
+    const { t, tripId, trip } = await dated();
+    const before = await layout(t, tripId);
+    await t.mutation(api.tripPlannerData.setTripStartDate, {
+      tripId,
+      from: START,
+      to: "2026-10-03",
+    });
+    expect(await trip()).toMatchObject({
+      startDate: "2026-10-03",
+      dayCount: 2,
+      dayStarts: ["09:00", null],
+    });
+    expect(await layout(t, tripId)).toEqual(before);
+  });
+
+  it("refuses a date it was not shown, and a date that is not a calendar day, writing nothing", async () => {
+    const { t, tripId, trip } = await dated();
+    await t.mutation(api.tripPlannerData.setTripStartDate, {
+      tripId,
+      from: START,
+      to: "2026-10-03",
+    });
+    await expect(
+      t.mutation(api.tripPlannerData.setTripStartDate, {
+        tripId,
+        from: START,
+        to: "2026-10-10",
+      }),
+    ).rejects.toThrow("Trip changed");
+    for (const to of ["2026-02-30", "2026-9-01", " 2026-10-04", ""])
+      await expect(
+        t.mutation(api.tripPlannerData.setTripStartDate, {
+          tripId,
+          from: "2026-10-03",
+          to,
+        }),
+      ).rejects.toThrow("Invalid date");
+    expect((await trip())?.startDate).toBe("2026-10-03");
+  });
+
+  it("refuses a trip without a date", async () => {
+    const { t, tripId } = await setup(TRIP);
+    await expect(
+      t.mutation(api.tripPlannerData.setTripStartDate, {
+        tripId,
+        from: START,
+        to: "2026-10-03",
+      }),
+    ).rejects.toThrow("Trip changed");
+  });
+
+  it("refuses someone else's trip and an account without Pro", async () => {
+    const { base, tripId } = await dated();
+    const other = await signedInUser(base, { pro: true });
+    await expect(
+      other.t.mutation(api.tripPlannerData.setTripStartDate, {
+        tripId,
+        from: START,
+        to: "2026-10-03",
+      }),
+    ).rejects.toThrow("Trip not found");
+    const free = await dated({ pro: false });
+    await expect(
+      free.t.mutation(api.tripPlannerData.setTripStartDate, {
+        tripId: free.tripId,
+        from: START,
+        to: "2026-10-03",
+      }),
+    ).rejects.toMatchObject({ data: { code: "pro_required" } });
+    expect((await free.trip())?.startDate).toBe(START);
+  });
+
+  it("stamps an older undated reminder with the old date and leaves dated ones alone", async () => {
+    const { base, t, tripId, userId, eves } = await dated();
+    await base.run(async (ctx) => {
+      for (const startDate of [undefined, "2026-09-12"])
+        await ctx.db.insert("tripEveReminders", {
+          userId,
+          tripId,
+          ...(startDate ? { startDate } : {}),
+          createdAt: 0,
+          deliveryStatus: "complete",
+        });
+    });
+    await t.mutation(api.tripPlannerData.setTripStartDate, {
+      tripId,
+      from: START,
+      to: START,
+    });
+    expect((await eves())[0].startDate).toBeUndefined();
+    await t.mutation(api.tripPlannerData.setTripStartDate, {
+      tripId,
+      from: START,
+      to: "2026-10-03",
+    });
+    expect((await eves()).map((eve) => eve.startDate)).toEqual([
+      START,
+      "2026-09-12",
+    ]);
+  });
+
+  it("holds an older undated reminder queued for the old date instead of sending it", async () => {
+    vi.stubEnv("SAVE_REMINDERS_ENABLED", "true");
+    const { base, t, tripId, userId, eves } = await dated();
+    const reminderId = await base.run(async (ctx) => {
+      await ctx.db.insert("tripStops", {
+        tripId,
+        userId,
+        day: 1,
+        order: 9,
+        source: "save",
+        name: "Saved",
+        lat: LISBON.lat,
+        lng: LISBON.lng,
+      });
+      return await ctx.db.insert("tripEveReminders", {
+        userId,
+        tripId,
+        createdAt: Date.now(),
+        deliveryStatus: "pending",
+        deliveryNextAttemptAt: Date.now(),
+      });
+    });
+    await t.mutation(api.tripPlannerData.setTripStartDate, {
+      tripId,
+      from: START,
+      to: "2026-10-03",
+    });
+    expect(
+      await base.mutation(internal.notificationDelivery.claimTripEve, {
+        reminderId,
+      }),
+    ).toBeNull();
+    expect(await eves()).toMatchObject([
+      { startDate: START, deliveryStatus: "pending" },
+    ]);
+    expect((await eves())[0].deliveryAttempts).toBeUndefined();
   });
 });
 
