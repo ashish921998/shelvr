@@ -57,11 +57,12 @@ struct CityTripView: View {
           ZStack(alignment: .bottom) {
             TripDayMap(trip: trip, focus: trip.valid(focus), selected: selected, position: $camera) { pin in
               if trip.valid(focus) == .all {
-                choose(pin.day == 0 ? .unplanned : .day(pin.day), in: trip)
+                let target: TripFocus = pin.day == 0 ? .unplanned : .day(pin.day)
+                choose(target, in: trip)
                 selected = pin.id
                 Task {
                   try? await Task.sleep(for: .milliseconds(250))
-                  scrollTarget = pin.id
+                  if selected == pin.id, focus == target { scrollTarget = pin.id }
                 }
                 return
               }

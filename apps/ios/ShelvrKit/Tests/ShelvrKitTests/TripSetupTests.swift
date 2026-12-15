@@ -225,3 +225,37 @@ import Testing
   #expect(setup.stay == nil)
   #expect(setup.countries == ["JP"])
 }
+
+@Test func choosingTheSameCityInAnotherCountryClearsTheStay() {
+  var setup = TripSetup(city: "")
+  setup.chooseCity("Cambridge", country: "GB")
+  setup.stay = .init(kind: .hotel, name: "University Arms", lat: 52.2, lng: 0.12)
+  setup.chooseCity("Cambridge", country: "GB")
+  #expect(setup.stay != nil)
+  setup.chooseCity("Cambridge", country: nil)
+  #expect(setup.stay != nil)
+  setup.chooseCity("Cambridge", country: "GB")
+  setup.chooseCity("Cambridge", country: "US")
+  #expect(setup.stay == nil)
+  #expect(setup.countries == ["US"])
+}
+
+@Test func backingOutOfUnfinishedDatesKeepsTheEarlierTiming() {
+  var setup = TripSetup(city: "Lisbon", countries: ["PT"])
+  setup.advance()
+  setup.advance()
+  setup.advance()
+  #expect(setup.step == .review)
+
+  #expect(setup.revisit(.when) == true)
+  setup.useSpecificDates()
+  #expect(setup.timing == nil)
+  #expect(setup.goBack() == true)
+  #expect(setup.step == .review)
+  #expect(setup.timing == .days(3))
+
+  #expect(setup.revisit(.when) == true)
+  setup.timing = .days(5)
+  #expect(setup.goBack() == true)
+  #expect(setup.timing == .days(5))
+}

@@ -92,7 +92,7 @@ struct TripStayPicker: View {
     if searchFailed {
       Text(copy("tripPlanner.searchEmpty")).font(.footnote).foregroundStyle(palette.muted)
     }
-    if query.isEmpty {
+    if query.isEmpty || searchAllowed != true {
       if let savedCenter {
         Button {
           stay = .init(kind: kind, name: city, lat: savedCenter.latitude, lng: savedCenter.longitude)

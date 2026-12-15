@@ -778,9 +778,11 @@ describe("createTripPlan with Apple Maps", () => {
       lat: 38.71,
       lng: -9.14,
     });
-    expect(searches(fetchMock).map((asked) => asked.q)).not.toContain(
-      "Near my saves",
-    );
+    expect(
+      fetchMock.mock.calls.filter(([input]) =>
+        new URL(input).searchParams.get("q")?.includes("Near my saves"),
+      ),
+    ).toEqual([]);
 
     await expect(
       t.action(api.tripPlanner.createTripPlan, {

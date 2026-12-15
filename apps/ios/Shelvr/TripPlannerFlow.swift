@@ -307,7 +307,7 @@ struct TripPlannerFlow: View {
 
   private func tripMadeByLostAttempt(days: Int) async -> String? {
     do {
-      for try await page in backend.tripsPage(after: nil) {
+      for try await page in backend.tripsPage(after: nil, live: true) {
         if let known = knownTrips, lostRequest == setup.planRequest {
           return page.madeSince(known, city: setup.city, days: days, start: setup.startDate.map(BlankTrip.dateKey))?.id
         }

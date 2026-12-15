@@ -65,6 +65,7 @@ public struct TripSetup: Sendable, Equatable {
   public private(set) var step: Step
   public private(set) var returnsToReview = false
   public private(set) var pickingEnd = false
+  private var timingBeforeEdit: Timing?
 
   public init(city: String, listID: String? = nil, countries: [String] = []) {
     let place = city.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -124,9 +125,10 @@ public struct TripSetup: Sendable, Equatable {
 
   public mutating func chooseCity(_ name: String, country: String?) {
     let place = name.trimmingCharacters(in: .whitespacesAndNewlines)
-    if place != city { stay = nil }
+    let known = country.map { [$0] } ?? []
+    if place != city || (!known.isEmpty && !countries.isEmpty && Set(known) != Set(countries)) { stay = nil }
     city = place
-    countries = country.map { [$0] } ?? []
+    countries = known
   }
 
   public mutating func chooseCountries(_ codes: [String], keepingCity: Bool) {
@@ -174,12 +176,17 @@ public struct TripSetup: Sendable, Equatable {
   @discardableResult public mutating func revisit(_ target: Step) -> Bool {
     guard target != .review, let index = steps.firstIndex(of: target), index < position else { return false }
     returnsToReview = step == .review
+    timingBeforeEdit = timing
     step = target
     return true
   }
 
   @discardableResult public mutating func goBack() -> Bool {
     if returnsToReview {
+      if step == .when, !canContinue {
+        timing = timingBeforeEdit
+        pickingEnd = false
+      }
       returnsToReview = false
       step = .review
       return true

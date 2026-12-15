@@ -27,9 +27,9 @@ public struct TripsPage: Decodable {
 }
 
 extension Backend {
-  public func tripsPage(after cursor: String?) -> some AsyncSequence<TripsPage, any Error> {
+  public func tripsPage(after cursor: String?, live: Bool = false) -> some AsyncSequence<TripsPage, any Error> {
     let options: [String: ConvexEncodable?] = ["numItems": 20.0, "cursor": cursor]
-    return query("tripPlannerData:listTripPlans", with: ["paginationOpts": options], as: TripsPage.self)
+    return query("tripPlannerData:listTripPlans", with: ["paginationOpts": options], as: TripsPage.self, live: live)
   }
 
   public func deleteTrip(_ id: String) async throws {
