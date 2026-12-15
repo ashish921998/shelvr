@@ -62,14 +62,6 @@ public enum RetryOutcome: String, CaseIterable, Decodable, Sendable {
 }
 
 extension Backend {
-  public func aiAllowed() -> some AsyncSequence<Bool, any Error> {
-    query("aiConsent:allowed", as: Bool.self)
-  }
-
-  public func unplacedPlaces(_ itemID: String) -> some AsyncSequence<[String]?, any Error> {
-    query("placePins:unplacedPlaces", with: ["itemId": itemID], as: [String]?.self)
-  }
-
   public func retrySave(_ id: String) async throws -> RetryOutcome {
     try await client.mutation("items:retryItem", with: ["id": id])
   }
