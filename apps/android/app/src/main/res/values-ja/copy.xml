@@ -260,6 +260,15 @@
     <string name="share_continueSaved" formatted="false">保存済みの項目で続ける</string>
     <string name="share_finishFailed" formatted="false">保存しましたが、完了できませんでした</string>
     <string name="share_success" formatted="false">Shelvrに保存しました</string>
+    <string name="share_checking" formatted="false">場所を確認中…</string>
+    <string name="share_checkAgain" formatted="false">もう一度確認</string>
+    <string name="share_statusUnknown" formatted="false">場所を確認できませんでした</string>
+    <string name="share_progressUnavailable" formatted="false">場所の検索結果を確認できません</string>
+    <string name="share_partialFound" formatted="false">一部の場所が含まれていない可能性があります。</string>
+    <string name="share_placesSkipped" formatted="false">Shelvr はこのリンクから場所を追加しませんでした。</string>
+    <string name="share_savedLinkHelp" formatted="false">Shelvr の「%{library}」→「%{allSaves}」にリンクがあるか確認してください。</string>
+    <string name="share_savedNoPlaces" formatted="false">リンクは Shelvr の「%{library}」→「%{allSaves}」に保存されています。</string>
+    <string name="share_readFailedHelp" formatted="false">Shelvr の「%{library}」→「%{allSaves}」にリンクがあれば開き、「%{retry}」が表示されたらタップしてください。</string>
     <string name="share_queued" formatted="false">追加しました。Shelvrを開くと保存が完了します。</string>
     <string name="share_queuedSignIn" formatted="false">追加しました。Shelvrを開いてサインインすると、保存が完了します。</string>
     <string name="account_signingIn" formatted="false">サインイン中</string>
@@ -796,6 +805,7 @@
     </plurals>
     <string name="homePlaces_noPlaceReading" formatted="false">場所を検索中…</string>
     <string name="homePlaces_noPlaceNone" formatted="false">場所の記載がありません</string>
+    <string name="homePlaces_noPlaceSkipped" formatted="false">場所は追加されていません</string>
     <string name="homePlaces_reviewTitle" formatted="false">場所のない保存</string>
     <string name="homePlaces_reviewBody" formatted="false">Shelvrで読み取れなかったか、場所が書かれていませんでした。もう一度試すか、削除してください。</string>
     <string name="homePlaces_reviewFailed" formatted="false">このリンクを読み取れませんでした</string>
@@ -1124,6 +1134,12 @@
     <string name="tripPlanner_edit" formatted="false">旅行を編集</string>
     <string name="tripPlanner_editHint" formatted="false">場所を長押ししてドラッグすると、順番や日付を変えられます。</string>
     <string name="tripPlanner_nameLabel" formatted="false">旅行の名前</string>
+    <string name="tripPlanner_addDay" formatted="false">日を追加</string>
+    <string name="tripPlanner_removeLastDay" formatted="false">最終日を削除</string>
+    <string name="tripPlanner_lastDayFull" formatted="false">先に%{day}の場所を別の日か「未定」に移動してください。</string>
+    <string name="tripPlanner_changeStartDate" formatted="false">開始日を変更</string>
+    <string name="tripPlanner_startDateNote" formatted="false">日ごとの場所と開始時刻は、新しい日程に合わせて移動します。ホテルやお店など、ほかで行った予約は変わりません。</string>
+    <string name="tripPlanner_startDateMoved" formatted="false">別のデバイスで変更されたため、この旅行は%{date}開始になりました。保存する前に日付を確認してください。</string>
     <string name="tripPlanner_addPlace" formatted="false">場所を追加</string>
     <string name="tripPlanner_addPlaceTo" formatted="false">%{day}に場所を追加</string>
     <string name="tripPlanner_removeStop" formatted="false">%{name}を外す</string>

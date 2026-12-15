@@ -97,11 +97,23 @@ public struct PlanDay: Hashable, Comparable, Sendable {
     self.date = date
   }
 
-  public static func today(timeZone: TimeZone = .current, now: Date = .now) -> PlanDay {
+  public init(_ day: Date, timeZone: TimeZone = .current) {
     var calendar = Calendar(identifier: .gregorian)
     calendar.timeZone = timeZone
-    let parts = calendar.dateComponents([.year, .month, .day], from: now)
-    return PlanDay(utcMidnight: utc.date(from: parts) ?? now)
+    let parts = calendar.dateComponents([.year, .month, .day], from: day)
+    self.init(utcMidnight: Self.utc.date(from: parts) ?? day)
+  }
+
+  public static func today(timeZone: TimeZone = .current, now: Date = .now) -> PlanDay {
+    PlanDay(now, timeZone: timeZone)
+  }
+
+  public func localDate(timeZone: TimeZone = .current) -> Date {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = timeZone
+    var parts = Self.utc.dateComponents([.year, .month, .day], from: date)
+    parts.hour = 12
+    return calendar.date(from: parts) ?? date
   }
 
   public var key: String {
