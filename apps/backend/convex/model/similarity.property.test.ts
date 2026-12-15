@@ -78,48 +78,47 @@ describe("rankSimilar", () => {
   });
 
   it("never returns the save itself, a save not ready, or more than the limit", () => {
-    const candidate = fc.record({
-      id: fc.constantFrom(
-        "a",
-        "b",
-        "c",
-        "d",
-        "e",
-        "f",
-        "g",
-        "h",
-        "i",
-        "j",
-        "k",
-        "l",
-      ),
-      tags,
-      status: fc.constantFrom("ready", "processing", "failed"),
-      age: fc.nat({ max: 400 * 24 * 60 * 60 * 1000 }),
-    });
-    fc.assert(
-      fc.property(
-        tags,
-        fc.array(candidate, { maxLength: 30 }),
-        (itemTags, rows) => {
-          const item = save("a", { tags: itemTags });
-          const candidates = rows.map((row, index) =>
-            save(`${row.id}${index}`, {
-              tags: row.tags,
-              status: row.status,
-              _creationTime: NOW - row.age,
+    const rows = fc
+      .array(tag, { minLength: 1, maxLength: 4 })
+      .chain((itemTags) =>
+        fc.tuple(
+          fc.constant(itemTags),
+          fc.array(
+            fc.record({
+              shared: fc.subarray(itemTags),
+              other: tags,
+              status: fc.constantFrom("ready", "ready", "processing", "failed"),
+              age: fc.nat({ max: 400 * 24 * 60 * 60 * 1000 }),
             }),
-          );
-          candidates.push(item);
-          const ranked = rankSimilar(item, candidates);
-          expect(ranked.length).toBeLessThanOrEqual(SIMILAR_LIMIT);
-          for (const match of ranked) {
-            expect(match._id).not.toBe(item._id);
-            expect(match.status).toBe("ready");
-          }
-          expect(new Set(ranked.map((s) => s._id)).size).toBe(ranked.length);
-        },
-      ),
+            { maxLength: 40, size: "max" },
+          ),
+        ),
+      );
+    let overLimit = 0;
+    fc.assert(
+      fc.property(rows, ([itemTags, candidateRows]) => {
+        const item = save("a", { tags: itemTags });
+        const candidates = candidateRows.map((row, index) =>
+          save(`c${index}`, {
+            tags: [...row.shared, ...row.other],
+            status: row.status,
+            _creationTime: NOW - row.age,
+          }),
+        );
+        candidates.push(item);
+        const ranked = rankSimilar(item, candidates);
+        const readyMatches = candidateRows.filter(
+          (row) => row.status === "ready" && row.shared.length > 0,
+        ).length;
+        if (readyMatches > SIMILAR_LIMIT) overLimit++;
+        expect(ranked.length).toBe(Math.min(readyMatches, SIMILAR_LIMIT));
+        for (const match of ranked) {
+          expect(match._id).not.toBe(item._id);
+          expect(match.status).toBe("ready");
+        }
+        expect(new Set(ranked.map((s) => s._id)).size).toBe(ranked.length);
+      }),
     );
+    expect(overLimit).toBeGreaterThan(0);
   });
 });
