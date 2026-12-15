@@ -97,14 +97,18 @@ public struct ShareResult: Decodable, Sendable {
 
   public let status: String
   public let spots: [Spot]
+  public let partial: Bool
+  public let placesSkipped: Bool
   public var isSearching: Bool { status == "processing" }
   public var skeletonCount: Int { isSearching && !spots.isEmpty ? max(0, Self.previewLimit - spots.count) : 0 }
 
-  private enum CodingKeys: CodingKey { case status, previewNames, places, cities, placePins }
+  private enum CodingKeys: CodingKey { case status, previewNames, places, cities, placePins, partial, placesSkipped }
 
   public init(from decoder: Decoder) throws {
     let values = try decoder.container(keyedBy: CodingKeys.self)
     status = try values.decode(String.self, forKey: .status)
+    partial = try status == "ready" && values.decodeIfPresent(Bool.self, forKey: .partial) == true
+    placesSkipped = try status == "ready" && values.decodeIfPresent(Bool.self, forKey: .placesSkipped) == true
     guard status == "processing" || status == "ready" else { spots = []; return }
     let searching = status == "processing"
     let names = try values.decodeIfPresent([String].self, forKey: searching ? .previewNames : .places) ?? []
@@ -128,11 +132,16 @@ public struct ShareResult: Decodable, Sendable {
 }
 
 public struct ShareLinkClient: Sendable {
+  struct ProgressUnavailable: Error {}
+
   private let deployment: URL
   private let owner: String
   private let inbox: ShareInbox
   private let token: @Sendable (String) -> String?
+  private let invalidate: @Sendable (String, String) -> Void
   private let send: @Sendable (URLRequest) async throws -> (Data, URLResponse)
+
+  var isCurrentOwner: Bool { inbox.activeOwner == owner }
 
   public init?(inbox: ShareInbox, owner: String) {
     guard let raw = Bundle.main.object(forInfoDictionaryKey: "ShelvrConvexURL") as? String,
@@ -152,9 +161,11 @@ public struct ShareLinkClient: Sendable {
   }
 
   init(deployment: URL, inbox: ShareInbox, owner: String, token: @escaping @Sendable (String) -> String?,
+    invalidate: @escaping @Sendable (String, String) -> Void = ShareAccess.invalidate,
     send: @escaping @Sendable (URLRequest) async throws -> (Data, URLResponse)) {
     self.deployment = deployment
     self.token = token
+    self.invalidate = invalidate
     self.send = send
     self.owner = owner
     self.inbox = inbox
@@ -187,7 +198,10 @@ public struct ShareLinkClient: Sendable {
     try Task.checkCancellation()
     guard inbox.activeOwner == owner else { throw ShareInboxError.ownerChanged }
     let status = (response as? HTTPURLResponse)?.statusCode
-    if status == 401 { ShareAccess.invalidate(token: token, owner: owner) }
+    if status == 401 { invalidate(token, owner) }
+    if path == "progress", let status, [400, 401, 403, 404, 410].contains(status) {
+      throw ProgressUnavailable()
+    }
     guard status == 200 else { throw URLError(.badServerResponse) }
     return try JSONDecoder().decode(Value.self, from: data)
   }

@@ -1,0 +1,122 @@
+import Foundation
+
+public enum ShareSheetState: Sendable {
+  case reading, confirm(signedIn: Bool), sending, queued(signedIn: Bool), inputFailed, unavailable
+  case checking(operationID: String), finding(operationID: String, ShareResult)
+  case pending(operationID: String), unknown(operationID: String)
+  case progressUnavailable, failed, empty, unread, skipped, found(ShareResult)
+
+  public var pollingID: String? {
+    switch self {
+    case .checking(let id), .finding(let id, _): id
+    default: nil
+    }
+  }
+
+  public enum Action: Equatable, Sendable {
+    case publish, retryInput, checkAgain(String), done
+
+    public func label(_ copy: Copy) -> String {
+      switch self {
+      case .publish: copy("common.save")
+      case .retryInput: copy("common.tryAgain")
+      case .checkAgain: copy("share.checkAgain")
+      case .done: copy("common.done")
+      }
+    }
+  }
+
+  public var action: Action? {
+    switch self {
+    case .reading, .sending: nil
+    case .confirm: .publish
+    case .inputFailed: .retryInput
+    case .pending(let id), .unknown(let id): .checkAgain(id)
+    case .checking, .finding, .queued, .unavailable, .progressUnavailable, .empty, .unread, .skipped, .failed, .found: .done
+    }
+  }
+
+  func poll(using client: ShareLinkClient) async -> Self {
+    guard let id = pollingID else { return self }
+    do {
+      return received(try await client.result(id))
+    } catch is ShareLinkClient.ProgressUnavailable {
+      return .progressUnavailable
+    } catch URLError.userAuthenticationRequired {
+      return .progressUnavailable
+    } catch {
+      return received(nil)
+    }
+  }
+
+  func received(_ result: ShareResult?) -> Self {
+    guard let id = pollingID else { return self }
+    guard let result else { return .unknown(operationID: id) }
+    switch result.status {
+    case "processing": return .finding(operationID: id, result)
+    case "failed": return .failed
+    case "ready" where result.spots.isEmpty: return result.partial ? .unread : result.placesSkipped ? .skipped : .empty
+    case "ready": return .found(result)
+    default: return .unknown(operationID: id)
+    }
+  }
+
+  public var atDeadline: Self {
+    switch self {
+    case .finding(let id, _): .pending(operationID: id)
+    case .checking(let id): .unknown(operationID: id)
+    default: self
+    }
+  }
+
+  public var result: ShareResult? {
+    switch self {
+    case .finding(_, let result), .found(let result): result
+    default: nil
+    }
+  }
+
+  public func autoCloses(voiceOver: Bool) -> Bool {
+    guard case .found(let result) = self else { return false }
+    return !voiceOver && !result.partial && result.hiddenCount == 0
+  }
+
+  public func title(_ copy: Copy) -> String {
+    switch self {
+    case .reading: copy("share.reading")
+    case .confirm: copy("capture.add")
+    case .sending: copy("spots.finding")
+    case .checking: copy("share.checking")
+    case .finding, .pending: copy("capture.linkSaved")
+    case .unknown: copy("share.statusUnknown")
+    case .progressUnavailable: copy("share.progressUnavailable")
+    case .failed: copy("homePlaces.reviewFailed")
+    case .empty: copy("share.noPlaces")
+    case .unread: copy("share.partialNone")
+    case .skipped: copy("share.success")
+    case .found(let result): copy("spots.count", count: result.spots.count)
+    case .queued(let signedIn): copy(signedIn ? "share.queued" : "share.queuedSignIn")
+    case .inputFailed, .unavailable: copy("share.itemFailure")
+    }
+  }
+
+  public func detail(_ copy: Copy) -> String? {
+    switch self {
+    case .confirm(let signedIn): return copy(signedIn ? "share.openToFinish" : "share.openToSignIn")
+    case .failed, .unread:
+      return retryHelp(copy)
+    case .skipped:
+      return copy("share.placesSkipped")
+    case .found(let result) where result.partial:
+      return copy("share.partialFound") + " " + retryHelp(copy)
+    case .empty, .pending, .unknown, .progressUnavailable:
+      return copy("share.savedLinkHelp", ["library": copy("navigation.library"), "allSaves": copy("homePlaces.allSaves")])
+    default: return nil
+    }
+  }
+
+  private func retryHelp(_ copy: Copy) -> String {
+    copy("share.readFailedHelp", ["library": copy("navigation.library"), "allSaves": copy("homePlaces.allSaves"),
+      "retry": copy("common.retry")])
+  }
+}

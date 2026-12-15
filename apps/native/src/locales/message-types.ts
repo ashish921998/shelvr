@@ -256,6 +256,16 @@ type MessageParams = {
   "share.continueSaved": undefined;
   "share.finishFailed": undefined;
   "share.success": undefined;
+  "share.checking": undefined;
+  "share.checkAgain": undefined;
+  "share.statusUnknown": undefined;
+  "share.progressUnavailable": undefined;
+  "share.noPlaces": undefined;
+  "share.partialNone": undefined;
+  "share.partialFound": undefined;
+  "share.placesSkipped": undefined;
+  "share.savedLinkHelp": { library: string; allSaves: string };
+  "share.readFailedHelp": { library: string; allSaves: string; retry: string };
   "share.queued": undefined;
   "share.queuedSignIn": undefined;
   "account.signingIn": undefined;
@@ -568,6 +578,8 @@ type MessageParams = {
   "item.pageFailed": undefined;
   "item.stalled": undefined;
   "item.partial": undefined;
+  "item.unplacedPlaces": undefined;
+  "item.fixPlaces": undefined;
   "item.detailsMissing": undefined;
   "recipe.ingredients": undefined;
   "recipe.steps": undefined;
@@ -750,6 +762,7 @@ type MessageParams = {
   "homePlaces.noPlaceYet": { count: number };
   "homePlaces.noPlaceReading": undefined;
   "homePlaces.noPlaceNone": undefined;
+  "homePlaces.noPlaceSkipped": undefined;
   "homePlaces.reviewTitle": undefined;
   "homePlaces.reviewBody": undefined;
   "homePlaces.reviewFailed": undefined;

@@ -22,6 +22,8 @@ struct LibraryItemView: View {
   @State private var retryGate = SocialOperation(placement: "item_detail")
   @State private var cover: AsyncImagePhase = .empty
   @State private var openPlace: MapPlace?
+  @State private var someUnplaced = false
+  @State private var aiKnownOn = false
 
   private var openable: Bool { save?.status == "ready" && phase == .active }
 
@@ -99,6 +101,15 @@ struct LibraryItemView: View {
           let place = MapPlace.saved(itemID: save.id, pin: pin)
           PlaceRow(pin: pin, palette: palette, open: place.map { place in { openPlace = place } })
         }
+        if someUnplaced, aiKnownOn, save.status == "ready", let link = AppLink("/edit-save-places?itemId=" + id) {
+          HStack {
+            Label(copy("item.unplacedPlaces"), systemImage: "mappin.slash").font(.subheadline)
+            Spacer()
+            NavigationLink(value: link) { Text(copy("item.fixPlaces")).bold() }
+              .accessibilityHint(copy("placeCorrection.title"))
+          }
+          .foregroundStyle(palette.muted).padding(.horizontal, 4)
+        }
         detailsSection(save, palette: palette)
         if save.enrichment == "partial" {
           Text(copy("item.partial")).font(.footnote).foregroundStyle(palette.muted)
@@ -124,6 +135,16 @@ struct LibraryItemView: View {
       }
     }
     .task(id: coverURL) { await loadCover(coverURL) }
+    .task {
+      do {
+        for try await allowed in backend.aiAllowed() where !Task.isCancelled { aiKnownOn = allowed }
+      } catch { aiKnownOn = false }
+    }
+    .task(id: id) {
+      do {
+        for try await names in backend.unplacedPlaces(id) where !Task.isCancelled { someUnplaced = !(names ?? []).isEmpty }
+      } catch { someUnplaced = false }
+    }
     .safeAreaPadding(.top, 52)
     .safeAreaInset(edge: .bottom) { bottomBar(save, pins: pins, palette: palette) }
   }
@@ -231,9 +252,9 @@ struct LibraryItemView: View {
     busy = true
     defer { busy = false }
     do {
-      let scheduled = try await backend.retrySave(id)
+      let outcome = try await backend.retrySave(id)
       guard !Task.isCancelled, backend.userID == owner, backend.sessionGeneration == session else { return }
-      message = scheduled ? "" : copy("item.stillWorking")
+      message = outcome.messageKey.map { copy($0) } ?? ""
     } catch {
       guard !Task.isCancelled, backend.userID == owner, backend.sessionGeneration == session else { return }
       throw error

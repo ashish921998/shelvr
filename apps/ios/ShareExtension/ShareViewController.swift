@@ -10,15 +10,16 @@ final class ShareViewController: UIViewController {
   private var staging: URL?
   private var owner: String?
   private var pending: [InboxPayload] = []
-  private var closed = false
-  private let sheet = SheetModel()
+  private let preview = SharePreview()
+  private lazy var sheet = ShareSheetSession(voiceOver: { UIAccessibility.isVoiceOverRunning },
+    onClose: { [weak self] in self?.finish() })
 
   override func viewDidLoad() {
     super.viewDidLoad()
     view.isOpaque = false
     view.backgroundColor = .clear
-    let host = UIHostingController(rootView: ShareSheet(model: sheet, copy: copy,
-      close: { [weak self] in self?.close() }, action: { [weak self] in self?.act() }))
+    let host = UIHostingController(rootView: ShareSheet(model: sheet, preview: preview, copy: copy,
+      publish: { [weak self] in self?.publish() }, retryInput: { [weak self] in self?.read() }))
     addChild(host)
     host.view.isOpaque = false
     host.view.backgroundColor = .clear
@@ -30,17 +31,7 @@ final class ShareViewController: UIViewController {
     read()
   }
 
-  private func act() {
-    switch sheet.state {
-    case .confirm: publish()
-    case .failed: read()
-    default: close()
-    }
-  }
-
-  private func close() {
-    guard !closed else { return }
-    closed = true
+  private func finish() {
     work?.cancel()
     clearStage()
     extensionContext?.completeRequest(returningItems: nil)
@@ -59,7 +50,7 @@ final class ShareViewController: UIViewController {
     if let provider = providers.first, providers.count == 1 {
       provider.loadPreviewImage(options: [NSItemProviderPreferredImageSizeKey: NSValue(cgSize: CGSize(width: 390, height: 780))]) { [weak self] item, _ in
         guard let image = item as? UIImage, image.size.width >= 180 else { return }
-        Task { @MainActor in self?.sheet.preview = image }
+        Task { @MainActor in self?.preview.image = image }
       }
     }
     work = Task {
@@ -82,7 +73,7 @@ final class ShareViewController: UIViewController {
 
   private func fail(_ error: Error) {
     clearStage()
-    sheet.state = error as? ShareInboxError == .ownerChanged ? .unavailable : .failed
+    sheet.state = error as? ShareInboxError == .ownerChanged ? .unavailable : .inputFailed
   }
 
   private func showQueued(signedIn: Bool) {
@@ -91,7 +82,7 @@ final class ShareViewController: UIViewController {
     UIAccessibility.post(notification: .announcement, argument: copy(signedIn ? "share.queued" : "share.queuedSignIn"))
     work = Task {
       try? await Task.sleep(for: .seconds(UIAccessibility.isVoiceOverRunning ? 5 : 1.5))
-      if !Task.isCancelled { close() }
+      if !Task.isCancelled { sheet.close() }
     }
   }
 
@@ -110,25 +101,11 @@ final class ShareViewController: UIViewController {
       do {
         try await client.save(link)
         try? inbox.acknowledgeLink(link, stagedAt: stage, owner: owner)
-        sheet.state = .finding(nil)
-        var settled: ShareResult?
-        let deadline = ContinuousClock.now.advanced(by: .seconds(20))
-        while ContinuousClock.now < deadline {
-          guard let result = try? await client.result(link.operationID) else { break }
-          if !result.isSearching { settled = result; break }
-          sheet.state = .finding(result)
-          try await Task.sleep(for: .milliseconds(500))
-        }
-        try Task.checkCancellation()
-        guard inbox.activeOwner == owner else { close(); return }
-        sheet.state = .saved(settled)
-        if !UIAccessibility.isVoiceOverRunning && (settled?.hiddenCount ?? 0) == 0 {
-          try await Task.sleep(for: .seconds(4))
-          close()
-        }
+        guard !Task.isCancelled else { return }
+        sheet.accepted(link.operationID, client: client)
       } catch {
         if Task.isCancelled { return }
-        if inbox.activeOwner != owner { close(); return }
+        if inbox.activeOwner != owner { sheet.close(); return }
         showQueued(signedIn: true)
       }
     }
@@ -159,13 +136,8 @@ final class ShareViewController: UIViewController {
   }
 }
 
-@Observable @MainActor private final class SheetModel {
-  enum State {
-    case reading, confirm(signedIn: Bool), sending, finding(ShareResult?), saved(ShareResult?)
-    case queued(signedIn: Bool), failed, unavailable
-  }
-  var preview: UIImage?
-  var state = State.reading
+@Observable @MainActor private final class SharePreview {
+  var image: UIImage?
 }
 
 private extension ShelvrStyle.Radius {
@@ -188,55 +160,34 @@ private enum SharePalette {
 }
 
 private struct ShareSheet: View {
-  let model: SheetModel
+  let model: ShareSheetSession
+  let preview: SharePreview
   let copy: Copy
-  let close: () -> Void
-  let action: () -> Void
+  let publish: () -> Void
+  let retryInput: () -> Void
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var expanded = false
   private let gold = SharePalette.gold
   private let ink = SharePalette.ink
 
-  private var result: ShareResult? {
-    switch model.state {
-    case .finding(let result), .saved(let result): result
-    default: nil
-    }
-  }
+  private var result: ShareResult? { model.state.result }
 
   private var searching: Bool {
     switch model.state {
-    case .sending, .finding: true
+    case .sending, .checking, .finding: true
     default: false
     }
   }
 
-  private var title: String {
-    switch model.state {
-    case .reading: copy("share.reading")
-    case .sending: copy("spots.finding")
-    case .confirm: copy("capture.add")
-    case .finding: copy("capture.linkSaved")
-    case .saved(let result):
-      if let result, !result.spots.isEmpty { copy("spots.count", count: result.spots.count) }
-      else { copy("share.success") }
-    case .queued(let signedIn): copy(signedIn ? "share.queued" : "share.queuedSignIn")
-    case .failed, .unavailable: copy("share.itemFailure")
-    }
-  }
+  private var title: String { model.state.title(copy) }
 
-  private var button: String? {
-    switch model.state {
-    case .reading, .sending: nil
-    case .confirm: copy("common.save")
-    case .failed: copy("common.tryAgain")
-    default: copy("common.done")
-    }
+  private var announcement: String {
+    [title, model.state.detail(copy)].compactMap { $0 }.joined(separator: " ")
   }
 
   var body: some View {
     ZStack(alignment: .bottom) {
-      if let preview = model.preview {
+      if let preview = preview.image {
         GeometryReader { bounds in
           Image(uiImage: preview).resizable().scaledToFill()
             .frame(width: bounds.size.width, height: bounds.size.height).clipped()
@@ -254,7 +205,7 @@ private struct ShareSheet: View {
           }
           Text(verbatim: "Shelvr").font(.headline)
           Spacer()
-          Button(action: close) {
+          Button(action: model.close) {
             Image(systemName: "xmark").font(.subheadline.bold())
               .frame(width: 32, height: 32).background(ink.opacity(0.07), in: Circle())
               .frame(width: 44, height: 44)
@@ -265,7 +216,7 @@ private struct ShareSheet: View {
           ScrollView { details }
         }
         .clipped()
-        if case .saved(let result?) = model.state, result.hiddenCount > 0 {
+        if case .found(let result) = model.state, result.hiddenCount > 0 {
           Button {
             withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { expanded.toggle() }
           } label: {
@@ -278,11 +229,14 @@ private struct ShareSheet: View {
             .background(gold.opacity(0.13), in: .rect(cornerRadius: ShelvrStyle.Radius.tile))
           }
         }
-        if let button {
-          Button(action: action) {
-            Text(button).font(.headline).frame(maxWidth: .infinity, minHeight: 52)
+        if let button = model.button {
+          Button { model.dispatch(button, publish: publish, retryInput: retryInput) } label: {
+            Text(button.action.label(copy)).font(.headline).frame(maxWidth: .infinity, minHeight: 52)
               .background(gold, in: .rect(cornerRadius: ShelvrStyle.Radius.action))
           }
+        }
+        if case .checkAgain = model.state.action {
+          Button(copy("common.done"), action: model.close).frame(minHeight: ShelvrStyle.hitTarget)
         }
       }
       .padding(.horizontal, 22).padding(.top, 12).padding(.bottom, 12)
@@ -290,9 +244,9 @@ private struct ShareSheet: View {
       .background(SharePalette.surface
         .clipShape(.rect(topLeadingRadius: ShelvrStyle.Radius.sheet, topTrailingRadius: ShelvrStyle.Radius.sheet)).ignoresSafeArea(edges: .bottom)
         .shadow(color: ink.opacity(0.15), radius: 16, y: -3))
-      .onChange(of: title) { _, status in
+      .onChange(of: announcement) { _, status in
         switch model.state {
-        case .finding, .saved:
+        case .finding, .pending, .unknown, .progressUnavailable, .failed, .empty, .unread, .skipped, .found:
           UIAccessibility.post(notification: .announcement, argument: status)
         default: break
         }
@@ -307,24 +261,15 @@ private struct ShareSheet: View {
       HStack {
         switch model.state {
         case .reading: ProgressView().tint(ink)
-        case .finding(let progress?) where !progress.spots.isEmpty:
+        case .finding(_, let progress) where !progress.spots.isEmpty:
           ProgressView().tint(ink)
         default: EmptyView()
         }
         Text(title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
           .contentTransition(.identity)
       }
-      switch model.state {
-      case .sending, .finding:
-        if model.preview != nil && result?.spots.isEmpty != false { SpotSearchMap(gold: gold, ink: ink) }
-      case .confirm(let signedIn):
-        Text(copy(signedIn ? "share.openToFinish" : "share.openToSignIn"))
-      case .saved(let result):
-        if let result, result.spots.isEmpty {
-          Text(copy(result.status == "failed" ? "homePlaces.reviewFailed" : "homePlaces.noPlaceNone"))
-        }
-      default: EmptyView()
-      }
+      if searching && preview.image != nil && result?.spots.isEmpty != false { SpotSearchMap(gold: gold, ink: ink) }
+      if let detail = model.state.detail(copy) { Text(detail) }
       if let result {
         let spots = result.visibleSpots(expanded: expanded)
         ForEach(spots.indices, id: \.self) { index in

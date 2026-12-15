@@ -39,11 +39,39 @@ extension LibrarySave {
     if status == "failed" { return !["not_found", "image_too_large"].contains(failureReason) }
     return status == "ready" && enrichment == "partial"
   }
+
+  public var noPlaceKey: String {
+    if status == "failed" || enrichment == "partial" { return "homePlaces.reviewFailed" }
+    return placesSkipped == true ? "homePlaces.noPlaceSkipped" : "homePlaces.noPlaceNone"
+  }
+}
+
+public enum RetryOutcome: String, CaseIterable, Decodable, Sendable {
+  case scheduled, processing, notRetryable
+
+  public init(from decoder: Decoder) throws {
+    self = Self(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .notRetryable
+  }
+
+  public var messageKey: String? {
+    switch self {
+    case .processing: "item.stillWorking"
+    case .scheduled, .notRetryable: nil
+    }
+  }
 }
 
 extension Backend {
-  public func retrySave(_ id: String) async throws -> Bool {
-    try await client.mutation("items:reprocessItem", with: ["id": id])
+  public func aiAllowed() -> some AsyncSequence<Bool, any Error> {
+    query("aiConsent:allowed", as: Bool.self)
+  }
+
+  public func unplacedPlaces(_ itemID: String) -> some AsyncSequence<[String]?, any Error> {
+    query("placePins:unplacedPlaces", with: ["itemId": itemID], as: [String]?.self)
+  }
+
+  public func retrySave(_ id: String) async throws -> RetryOutcome {
+    try await client.mutation("items:retryItem", with: ["id": id])
   }
 
   public func deleteSave(_ id: String) async throws {
