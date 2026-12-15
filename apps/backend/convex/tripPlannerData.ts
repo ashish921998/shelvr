@@ -339,15 +339,7 @@ export const createBlankTrip = authedMutation({
     const cover = args.cover;
     if (cover !== undefined && !validCover(cover))
       throw new Error("Invalid cover");
-    const stay = tidyStay(args.stay?.name);
-    const at = args.stay;
-    if (
-      (at?.lat !== undefined || at?.lng !== undefined) &&
-      (at.lat === undefined ||
-        at.lng === undefined ||
-        !validPoint(at.lat, at.lng))
-    )
-      throw new Error("Invalid stay");
+    const stay = storedStay(args.stay);
     await requireProEntitlement(ctx, ctx.userId);
     await rateLimiter.limit(ctx, "createTripPlan", {
       key: ctx.userId,
@@ -365,19 +357,27 @@ export const createBlankTrip = authedMutation({
       savedCount: 0,
       ...(startDate ? { startDate } : {}),
       ...(cover ? { cover } : {}),
-      ...(stay
-        ? {
-            stay: {
-              name: stay,
-              ...(at?.lat !== undefined && at.lng !== undefined
-                ? { lat: at.lat, lng: at.lng }
-                : {}),
-            },
-          }
-        : {}),
+      ...(stay ? { stay } : {}),
     });
   },
 });
+
+function storedStay(
+  input: { name: string; lat?: number; lng?: number } | undefined,
+): { name: string; lat?: number; lng?: number } | undefined {
+  if (
+    (input?.lat !== undefined || input?.lng !== undefined) &&
+    (input.lat === undefined ||
+      input.lng === undefined ||
+      !validPoint(input.lat, input.lng))
+  )
+    throw new Error("Invalid stay");
+  const name = tidyStay(input?.name);
+  if (name === undefined) return undefined;
+  return input?.lat !== undefined && input.lng !== undefined
+    ? { name, lat: input.lat, lng: input.lng }
+    : { name };
+}
 
 export const listTripPlans = authedQuery({
   args: { paginationOpts: paginationOptsValidator },
@@ -1026,6 +1026,17 @@ export const setTripDayCount = authedMutation({
       }
     }
     await ctx.db.patch(plan._id, { dayCount: to });
+    return null;
+  },
+});
+
+export const setTripStay = authedMutation({
+  args: { tripId: v.id("tripPlans"), stay: v.optional(tripStayValidator) },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const stay = storedStay(args.stay);
+    const plan = await editablePlan(ctx, args.tripId, ctx.userId);
+    await ctx.db.patch(plan._id, { stay });
     return null;
   },
 });

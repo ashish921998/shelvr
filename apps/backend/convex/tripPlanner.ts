@@ -16,6 +16,7 @@ import {
   type ApplePoi,
 } from "./model/appleMaps";
 import { logEvent } from "./model/log";
+import { validPoint } from "./model/tripPlace";
 import { countryName, MAX_TRIP_COUNTRIES } from "./model/tripCountries";
 import { isRemovedSuggestion, removalsSince } from "./model/placeRemovals";
 import {
@@ -434,8 +435,10 @@ async function locateStay(
   claim: Claim,
   maps: Maps | null,
   centre: LatLng | null,
+  at: LatLng | undefined,
 ): Promise<{ name: string; lat?: number; lng?: number } | undefined> {
   if (claim.stay === undefined) return undefined;
+  if (at !== undefined) return { name: claim.stay, lat: at.lat, lng: at.lng };
   if (centre === null || !spend(maps, SEARCH_LOOKUP_CALLS))
     return { name: claim.stay };
   const found = await appleMapsLookup(maps.token, "search", claim.stay, centre);
@@ -457,6 +460,7 @@ export const createTripPlan = action({
     pace: tripPaceValidator,
     interests: v.array(tripInterestValidator),
     stay: v.optional(v.string()),
+    stayAt: v.optional(v.object({ lat: v.number(), lng: v.number() })),
     locale: v.optional(v.string()),
     listId: v.optional(v.id("sharedLists")),
   },
@@ -470,6 +474,11 @@ export const createTripPlan = action({
     saves: number;
     suggested: number;
   }> => {
+    if (
+      args.stayAt !== undefined &&
+      !validPoint(args.stayAt.lat, args.stayAt.lng)
+    )
+      throw new Error("Invalid stay");
     const claim = await ctx.runMutation(
       internal.tripPlannerData.claimTripPlanInternal,
       {
@@ -490,7 +499,7 @@ export const createTripPlan = action({
       : null;
     const { stops: saves, centre } =
       claim.from === "list" ? listStops(claim) : await savedStops(claim, maps);
-    const stay = await locateStay(claim, maps, centre);
+    const stay = await locateStay(claim, maps, centre, args.stayAt);
     const stayPoint =
       stay?.lat !== undefined && stay.lng !== undefined
         ? { lat: stay.lat, lng: stay.lng }

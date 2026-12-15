@@ -755,6 +755,45 @@ describe("createTripPlan with Apple Maps", () => {
     expect(summary).toMatchObject({ stopCount: 10, savedCount: 3 });
   });
 
+  it("keeps a stay's own point instead of looking its name up", async () => {
+    await stubMaps();
+    const fetchMock = fakeApple();
+    vi.stubGlobal("fetch", fetchMock);
+    const { t } = await setup();
+
+    const { tripId } = await t.action(api.tripPlanner.createTripPlan, {
+      city: "Lisbon",
+      days: 1,
+      pace: "balanced",
+      interests: [],
+      stay: "Near my saves",
+      stayAt: { lat: 38.71, lng: -9.14 },
+      locale: "en-GB",
+    });
+    const trip = await t.query(api.tripPlannerData.getTripPlan, {
+      tripId: tripId!,
+    });
+    expect(trip!.stay).toEqual({
+      name: "Near my saves",
+      lat: 38.71,
+      lng: -9.14,
+    });
+    expect(searches(fetchMock).map((asked) => asked.q)).not.toContain(
+      "Near my saves",
+    );
+
+    await expect(
+      t.action(api.tripPlanner.createTripPlan, {
+        city: "Lisbon",
+        days: 1,
+        pace: "balanced",
+        interests: [],
+        stay: "Somewhere",
+        stayAt: { lat: 120, lng: 0 },
+      }),
+    ).rejects.toThrow("Invalid stay");
+  });
+
   async function sintraTrip(pace: "easy" | "balanced") {
     await stubMaps();
     const lisbon = fakeApple();
