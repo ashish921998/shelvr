@@ -309,7 +309,7 @@ struct TripPlannerFlow: View {
     do {
       for try await page in backend.tripsPage(after: nil) {
         if let known = knownTrips, lostRequest == setup.planRequest {
-          return page.madeSince(known, city: setup.city, days: days)?.id
+          return page.madeSince(known, city: setup.city, days: days, start: setup.startDate.map(BlankTrip.dateKey))?.id
         }
         knownTrips = Set(page.page.map(\.id))
         return nil
@@ -319,28 +319,31 @@ struct TripPlannerFlow: View {
   }
 
   private func setUpMyself() {
-    guard !busy, visible, setup.canSetUpMyself, let days = setup.dayCount else { return }
+    guard !busy, visible, setup.canSetUpMyself else { return }
     if setup.countries.isEmpty {
       manualAfterCountry = true
       askingCountry = true
       return
     }
     manualAfterCountry = false
+    request = Task { await createBlankTrip() }
+  }
+
+  private func createBlankTrip() async {
+    guard visible, let days = setup.dayCount, !setup.countries.isEmpty else { return }
     phase = .creating
     let name = BlankTrip.limitedName(copy("tripPlanner.tripTitle", ["city": placeName]))
-    request = Task {
-      do {
-        let id = try await backend.createBlankTrip(name: name, countries: setup.countries, city: setup.city, days: days,
-          start: setup.startDate, stay: setup.stay, cover: nil)
-        Analytics.capture("trip_blank_created", ["days": days, "dated": setup.startDate != nil, "has_stay": setup.stay != nil])
-        phase = .editing
-        if !Task.isCancelled, let link = AppLink("/trip-plan/" + id) { open(link) }
-      } catch {
-        phase = .editing
-        guard !Task.isCancelled else { return }
-        if SaveFailure(error) == .proRequired { gate.askToPurchase { setUpMyself() } }
-        else { phase = .failed(copy("tripPlanner.editFailed")) }
-      }
+    do {
+      let id = try await backend.createBlankTrip(name: name, countries: setup.countries, city: setup.city, days: days,
+        start: setup.startDate, stay: setup.stay, cover: nil)
+      Analytics.capture("trip_blank_created", ["days": days, "dated": setup.startDate != nil, "has_stay": setup.stay != nil])
+      phase = .editing
+      if !Task.isCancelled, let link = AppLink("/trip-plan/" + id) { open(link) }
+    } catch {
+      phase = .editing
+      guard !Task.isCancelled else { return }
+      if SaveFailure(error) == .proRequired { gate.askToPurchase { await createBlankTrip() } }
+      else { phase = .failed(copy("tripPlanner.editFailed")) }
     }
   }
 

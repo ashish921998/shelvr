@@ -30,6 +30,7 @@ public struct TripRoute: Identifiable, Equatable, Sendable {
 public struct TripFrameKey: Equatable, Sendable {
   public let focus: TripFocus
   public let stops: Set<String>
+  public let stay: TripPoint?
 }
 
 public struct TripPoint: Equatable, Sendable {
@@ -87,7 +88,7 @@ extension CityTrip {
 
   public func frameKey(for focus: TripFocus) -> TripFrameKey {
     let shown = valid(focus)
-    return TripFrameKey(focus: shown, stops: Set(pins(for: shown).map(\.id)))
+    return TripFrameKey(focus: shown, stops: Set(pins(for: shown).map(\.id)), stay: stayPoint)
   }
 
   public func framed(for focus: TripFocus) -> [TripPoint] {

@@ -18,8 +18,11 @@ public struct TripsPage: Decodable {
     return page.filter { ids.insert($0.id).inserted }
   }
 
-  public func madeSince(_ seen: Set<String>, city: String, days: Int) -> Trip? {
-    page.first { !seen.contains($0.id) && $0.dayCount == days && $0.city.localizedCaseInsensitiveCompare(city) == .orderedSame }
+  public func madeSince(_ seen: Set<String>, city: String, days: Int, start: String?) -> Trip? {
+    page.first {
+      !seen.contains($0.id) && $0.dayCount == days && $0.startDate == start
+        && $0.city.localizedCaseInsensitiveCompare(city) == .orderedSame
+    }
   }
 }
 

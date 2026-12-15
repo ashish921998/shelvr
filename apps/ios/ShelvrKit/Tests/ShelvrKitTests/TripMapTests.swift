@@ -52,7 +52,7 @@ private func sample(stay: String = #""stay":{"name":"Hotel","lat":38.71,"lng":-9
 @Test func theFrameKeyChangesOnlyWhenTheFocusedStopsChange() throws {
   let before = try sample()
   let reordered = try JSONDecoder().decode(CityTrip.self, from: Data("""
-    {"city":"Lisbon","days":[
+    {"city":"Lisbon","stay":{"name":"Hotel","lat":38.71,"lng":-9.14},"days":[
       [{"_id":"b","name":"B","lat":38.72,"lng":-9.15},{"_id":"a","name":"A","lat":38.70,"lng":-9.13}],
       [],[],[]
     ],"unplanned":[]}
@@ -90,4 +90,13 @@ private func sample(stay: String = #""stay":{"name":"Hotel","lat":38.71,"lng":-9
   #expect(dated.date(ofDay: 1)?.key == "2027-03-30")
   #expect(dated.date(ofDay: 3)?.key == "2027-04-01")
   #expect(dated.date(ofDay: 0) == nil)
+}
+
+@Test func theFrameKeyChangesWhenTheStayMoves() throws {
+  let hotel = try sample()
+  let moved = try sample(stay: #""stay":{"name":"Other","lat":38.75,"lng":-9.10},"#)
+  let none = try sample(stay: "")
+  #expect(hotel.frameKey(for: .day(1)) != moved.frameKey(for: .day(1)))
+  #expect(hotel.frameKey(for: .day(1)) != none.frameKey(for: .day(1)))
+  #expect(hotel.frameKey(for: .day(1)) == (try sample()).frameKey(for: .day(1)))
 }
