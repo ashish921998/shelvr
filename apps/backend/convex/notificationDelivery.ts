@@ -622,8 +622,10 @@ async function exchange(
   collapseId: string,
   maxAgeMs: number,
   message: (recipient: Recipient) => PushMessage,
+  maySend: () => Promise<boolean> = async () => true,
 ): Promise<Recipient[]> {
   let recipients = await pollReceipts(initial);
+  if (!(await maySend())) return recipients;
   const registered = new Set(registrations.map(({ token }) => token));
   recipients = recipients.map(
     (recipient): Recipient =>
@@ -1054,6 +1056,16 @@ export const finishTripEve = internalMutation({
   },
 });
 
+export const tripEveStillDue = internalQuery({
+  args: { reminderId: v.id("tripEveReminders") },
+  returns: v.boolean(),
+  handler: async (ctx, { reminderId }) => {
+    const reminder = await ctx.db.get(reminderId);
+    const trip = reminder && (await ctx.db.get(reminder.tripId));
+    return !!reminder && !!trip && remindsTripDate(reminder, trip);
+  },
+});
+
 export const sendTripEve = internalAction({
   args: { reminderId: v.id("tripEveReminders") },
   returns: v.null(),
@@ -1063,25 +1075,28 @@ export const sendTripEve = internalAction({
       { reminderId },
     );
     if (!delivery) return null;
-    const recipients = delivery.receiptsOnly
-      ? await pollReceipts(delivery.recipients)
-      : await exchange(
-          ctx,
-          delivery.recipients,
-          delivery.registrations,
+    const recipients = await exchange(
+      ctx,
+      delivery.recipients,
+      delivery.registrations,
+      reminderId,
+      TRIP_EVE_MAX_AGE_MS,
+      (recipient) => ({
+        ...tripEveCopy(recipient.locale, delivery.city, delivery.count),
+        data: {
+          url: `/trip-plan/${delivery.tripId}`,
+          kind: TRIP_EVE_KIND,
+          notificationId: reminderId,
+        },
+        sound: "default",
+        channelId: "save-reminders",
+      }),
+      async () =>
+        !delivery.receiptsOnly &&
+        (await ctx.runQuery(internal.notificationDelivery.tripEveStillDue, {
           reminderId,
-          TRIP_EVE_MAX_AGE_MS,
-          (recipient) => ({
-            ...tripEveCopy(recipient.locale, delivery.city, delivery.count),
-            data: {
-              url: `/trip-plan/${delivery.tripId}`,
-              kind: TRIP_EVE_KIND,
-              notificationId: reminderId,
-            },
-            sound: "default",
-            channelId: "save-reminders",
-          }),
-        );
+        })),
+    );
     await ctx.runMutation(internal.notificationDelivery.finishTripEve, {
       reminderId,
       attempt: delivery.attempt,
