@@ -1,5 +1,6 @@
 package app.shelvr.kit.city
 
+import app.shelvr.kit.map.MapVisit
 import app.shelvr.kit.map.Text
 import kotlinx.serialization.Serializable
 import org.junit.Assert.assertEquals
@@ -20,7 +21,7 @@ class CityRulesFixtureTest {
     }
 
     @Serializable
-    private data class Stamps(val pins: List<StampPin>, val visits: List<PlaceVisit>)
+    private data class Stamps(val pins: List<StampPin>, val visits: List<MapVisit>)
 
     @Serializable
     private data class StampPin(val itemId: String, val name: String, val lat: Double, val lng: Double, val appleId: String? = null)
