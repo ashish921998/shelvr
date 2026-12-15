@@ -1,5 +1,6 @@
 package app.shelvr.kit.city
 
+import app.shelvr.kit.map.Text
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -21,10 +22,10 @@ data class CityVotes(
     fun isOpen(nowMillis: Long): Boolean = expiresAt > nowMillis.toDouble()
 
     fun match(pin: CityPlace, pins: List<CityPlace>): Place? {
-        val key = CityPlace.key(pin.name)
-        places.firstOrNull { it.itemId == pin.itemId && CityPlace.key(it.name) == key }?.let { return it }
-        if (pins.count { CityPlace.key(it.name) == key } != 1) return null
-        return places.firstOrNull { CityPlace.key(it.name) == key }
+        val key = Text.key(pin.name)
+        places.firstOrNull { it.itemId == pin.itemId && Text.key(it.name) == key }?.let { return it }
+        if (pins.count { Text.key(it.name) == key } != 1) return null
+        return places.firstOrNull { Text.key(it.name) == key }
     }
 
     fun sameSelection(selected: List<CityPlace>, pins: List<CityPlace>): Boolean {
@@ -38,7 +39,7 @@ data class CityVotes(
 
         fun unique(pins: List<CityPlace>): List<CityPlace> {
             val seen = mutableSetOf<String>()
-            return pins.filter { seen.add(it.itemId + "\n" + CityPlace.key(it.name)) }
+            return pins.filter { seen.add(it.itemId + "\n" + Text.key(it.name)) }
         }
 
         fun initialSelection(open: CityVotes?, pins: List<CityPlace>): List<CityPlace> {

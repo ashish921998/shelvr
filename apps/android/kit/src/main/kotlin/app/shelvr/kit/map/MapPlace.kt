@@ -1,12 +1,6 @@
 package app.shelvr.kit.map
 
-import kotlin.math.asin
-import kotlin.math.cos
 import kotlin.math.floor
-import kotlin.math.min
-import kotlin.math.pow
-import kotlin.math.sin
-import kotlin.math.sqrt
 
 data class MapPlace(
     val source: Source,
@@ -36,33 +30,17 @@ data class MapPlace(
 
     private val features: List<String> get() = (source as? Source.Discover)?.features.orEmpty()
 
-    private fun isNamesake(place: MapPlace): Boolean {
-        if (km(lat, lng, place.lat, place.lng) > 0.3) return false
-        if (Text.key(name) == Text.key(place.name)) return true
-        val a = Text.words(name)
-        val b = Text.words(place.name)
-        val (short, long) = if (a.size <= b.size) a to b else b to a
-        if (short.isEmpty()) return false
-        return (0..(long.size - short.size)).any { long.subList(it, it + short.size) == short }
-    }
-
     private fun catalogRepresentative(candidates: List<MapPlace>): MapPlace? =
         candidates.firstOrNull { it.id == id || (appleId != null && it.appleId == appleId) }
 
     companion object {
-        fun km(lat1: Double, lng1: Double, lat2: Double, lng2: Double): Double {
-            val r = Math.PI / 180
-            val h = sin((lat2 - lat1) * r / 2).pow(2) + cos(lat1 * r) * cos(lat2 * r) * sin((lng2 - lng1) * r / 2).pow(2)
-            return 12742 * asin(min(1.0, sqrt(h)))
-        }
-
         fun combined(saved: List<MapPlace>, discover: List<MapPlace>): List<MapPlace> {
             val appleIds = saved.mapNotNull { it.appleId }.toSet()
             val bands = saved.groupBy { floor(it.lat * 100).toInt() }
             return saved + discover.filter { place ->
                 if (place.appleId != null && place.appleId in appleIds) return@filter false
                 val band = floor(place.lat * 100).toInt()
-                ((band - 1)..(band + 1)).none { k -> bands[k]?.any { it.isNamesake(place) } == true }
+                ((band - 1)..(band + 1)).none { k -> bands[k]?.any { PlaceIdentity.nearNamesake(it.name, it.lat, it.lng, place.name, place.lat, place.lng) } == true }
             }
         }
 
