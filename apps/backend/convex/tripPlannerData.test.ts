@@ -1002,6 +1002,14 @@ describe("setTripStartDate", () => {
     const later = Date.now() + 60 * 60 * 1000;
     await base.run(async (ctx) => {
       await ctx.db.patch(tripId, { startDate: "2026-10-03" });
+      for (let day = 1; day <= 25; day++)
+        await ctx.db.insert("tripEveReminders", {
+          userId,
+          tripId,
+          startDate: `2026-08-${String(day).padStart(2, "0")}`,
+          createdAt: Date.now(),
+          deliveryStatus: "complete",
+        });
       for (const startDate of [START, "2026-10-10"])
         await ctx.db.insert("tripEveReminders", {
           userId,
@@ -1018,7 +1026,7 @@ describe("setTripStartDate", () => {
       from: "2026-10-03",
       to: START,
     });
-    const [back, other] = await eves();
+    const [back, other] = (await eves()).slice(-2);
     expect(back.deliveryNextAttemptAt).toBeGreaterThanOrEqual(before);
     expect(back.deliveryNextAttemptAt).toBeLessThan(before + 2 * LEASE);
     expect(other.deliveryNextAttemptAt).toBe(later);

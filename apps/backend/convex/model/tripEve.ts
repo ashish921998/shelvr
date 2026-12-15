@@ -91,6 +91,7 @@ export async function moveTripEves(
   const rows = await ctx.db
     .query("tripEveReminders")
     .withIndex("by_trip", (q) => q.eq("tripId", trip._id))
+    .order("desc")
     .take(MAX_EVE_ROWS);
   const wakeAt = Date.now() + LEASE_MS;
   for (const row of rows) {
