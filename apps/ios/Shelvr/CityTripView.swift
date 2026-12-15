@@ -537,12 +537,14 @@ private struct TripStartSheet: View {
   @State private var busy = false
   @State private var failed = false
   @State private var movedElsewhere = false
+  @State private var latest: String?
 
   init(tripID: String, from: String, current: String?) {
     self.tripID = tripID
     self.current = current
     _from = State(initialValue: from)
     _day = State(initialValue: BlankTrip.day(fromKey: from) ?? .now)
+    _latest = State(initialValue: current)
   }
 
   var body: some View {
@@ -567,8 +569,9 @@ private struct TripStartSheet: View {
         }
       }
     }
-    .onChange(of: current) { _, latest in
-      if !busy { adopt(latest) }
+    .onChange(of: current) { _, current in
+      latest = current
+      if !busy { adopt(current) }
     }
   }
 
@@ -597,7 +600,7 @@ private struct TripStartSheet: View {
       } catch {
         failed = true
         AccessibilityNotification.Announcement(copy("tripPlanner.editFailed")).post()
-        adopt(current)
+        adopt(latest)
       }
     }
   }
