@@ -46,6 +46,8 @@ struct TripStayPicker: View {
     }
   }
 
+  private var searchPlace: String { label ?? city }
+
   private struct SearchKey: Equatable { let kind: TripSetup.StayKind?; let query: String; let allowed: Bool? }
 
   private var kinds: some View {
@@ -78,7 +80,7 @@ struct TripStayPicker: View {
         .font(.subheadline.weight(.semibold)).foregroundStyle(palette.primaryText)
     }
     if searchAllowed == true {
-      TripSearchField(prompt: copy(kind == .hotel ? "tripSetup.searchHotelIn" : "tripSetup.searchAddress", ["city": label ?? city]),
+      TripSearchField(prompt: copy(kind == .hotel ? "tripSetup.searchHotelIn" : "tripSetup.searchAddress", ["city": searchPlace]),
         text: $query, palette: palette)
     }
     if searching && results.isEmpty {
@@ -162,7 +164,7 @@ struct TripStayPicker: View {
     do {
       try await Task.sleep(for: .milliseconds(300))
       let request = MKLocalSearch.Request()
-      request.naturalLanguageQuery = city.isEmpty ? text : text + " " + city
+      request.naturalLanguageQuery = searchPlace.isEmpty ? text : text + " " + searchPlace
       if let center = savedCenter ?? cityCenter {
         request.region = MKCoordinateRegion(center: center, latitudinalMeters: 30_000, longitudinalMeters: 30_000)
       }
