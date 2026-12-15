@@ -317,6 +317,9 @@ export type AnalyticsEventProperties = {
   trip_plan_renamed: { cleared: boolean };
   trip_plan_day_start_set: { reset: boolean };
   trip_plan_stop_length_set: { minutes: number; reset: boolean };
+  trip_plan_days_changed: { days: number };
+  trip_plan_start_changed: Record<string, never>;
+  trip_plan_stay_set: { removed: boolean; pinned: boolean };
   onboarding_completed: {
     save_pileup: string[];
     interests: string[];

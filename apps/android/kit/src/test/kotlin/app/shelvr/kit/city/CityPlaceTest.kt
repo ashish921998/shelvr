@@ -1,5 +1,6 @@
 package app.shelvr.kit.city
 
+import app.shelvr.kit.map.Text
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -49,10 +50,10 @@ class CityPlaceTest {
 
     @Test
     fun keysFoldWidthAccentsAndCaseAndClipLongNames() {
-        assertEquals("cafe", CityPlace.key("  Ｃａｆé "))
-        assertEquals("field", CityPlace.key("ﬁeld"))
-        assertEquals("barlisboa", CityPlace.key("Bar, Lisboa!"))
-        assertEquals(79, CityPlace.key("a".repeat(100)).length)
+        assertEquals("cafe", Text.key("  Ｃａｆé "))
+        assertEquals("field", Text.key("ﬁeld"))
+        assertEquals("barlisboa", Text.key("Bar, Lisboa!"))
+        assertEquals(79, Text.key("a".repeat(100)).length)
     }
 
     @Test

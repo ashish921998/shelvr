@@ -231,9 +231,9 @@ struct LibraryItemView: View {
     busy = true
     defer { busy = false }
     do {
-      let scheduled = try await backend.retrySave(id)
+      let outcome = try await backend.retrySave(id)
       guard !Task.isCancelled, backend.userID == owner, backend.sessionGeneration == session else { return }
-      message = scheduled ? "" : copy("item.stillWorking")
+      message = outcome.messageKey.map { copy($0) } ?? ""
     } catch {
       guard !Task.isCancelled, backend.userID == owner, backend.sessionGeneration == session else { return }
       throw error

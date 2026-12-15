@@ -217,11 +217,13 @@ const runWriteOutcomeValidator = v.union(
 export const enrichedItemValidator = v.object({
   ...itemFields,
   imageUrl: v.union(v.string(), v.null()),
+  placesSkipped: v.optional(v.literal(true)),
 });
 
 const enrichedItemWithSpacesValidator = v.object({
   ...itemFields,
   imageUrl: v.union(v.string(), v.null()),
+  placesSkipped: v.optional(v.literal(true)),
   spaces: v.array(
     v.object({
       _id: v.id("spaces"),
@@ -281,6 +283,9 @@ export async function enrichItem(
     ...withoutServerFields(await visibleSave(ctx, item, removals)),
     imageUrl,
     heroImageUrl: item.type === "link" ? (imageUrl ?? undefined) : undefined,
+    ...(item.status === "ready" && item.places === undefined
+      ? { placesSkipped: true as const }
+      : {}),
   };
 }
 
@@ -893,6 +898,8 @@ export const shareProgressValidator = v.union(
     places: v.optional(v.array(v.string())),
     cities: v.optional(v.array(v.string())),
     placePins: v.optional(placePinsValidator),
+    partial: v.optional(v.literal(true)),
+    placesSkipped: v.optional(v.literal(true)),
   }),
 );
 
@@ -921,7 +928,14 @@ export async function readShareProgress(
   }
   if (status !== "ready") return { status };
   const { places, cities, placePins } = await visibleSave(ctx, item);
-  return { status, places, cities, placePins };
+  return {
+    status,
+    places,
+    cities,
+    placePins,
+    ...(item.enrichment === "partial" ? { partial: true as const } : {}),
+    ...(item.places === undefined ? { placesSkipped: true as const } : {}),
+  };
 }
 
 export const shareProgress = authedQuery({
@@ -2301,52 +2315,71 @@ async function freeDemoRetry(
   return demo;
 }
 
+const retryOutcomeValidator = v.union(
+  v.literal("scheduled"),
+  v.literal("processing"),
+  v.literal("notRetryable"),
+);
+
+async function retrySave(
+  ctx: MutationCtx,
+  userId: Id<"users">,
+  id: Id<"items">,
+): Promise<Infer<typeof retryOutcomeValidator>> {
+  const freeDemo = await freeDemoRetry(ctx, userId, id);
+  const freeSave = freeDemo === null && (await isFreeSave(ctx, id));
+  if (freeDemo === null && !freeSave) {
+    await requireProEntitlement(ctx, userId);
+  }
+  const item = await ctx.db.get(id);
+  if (item === null || item.userId !== userId) {
+    throw new Error("Item not found");
+  }
+  const stale = isStaleProcessing(item, Date.now());
+  const retryable =
+    (item.status === "failed" && !isTerminalFailure(item.failureReason)) ||
+    (item.status === "ready" && item.enrichment === "partial") ||
+    stale;
+  if (!retryable) {
+    return item.status === "processing" ? "processing" : "notRetryable";
+  }
+  if (freeSave) await reclaimFreeSave(ctx, userId, id);
+  if (freeDemo !== null) {
+    await rateLimiter.limit(ctx, "demoRetry", { key: userId, throws: true });
+    await ctx.db.patch(freeDemo._id, {
+      retryCount: (freeDemo.retryCount ?? 0) + 1,
+    });
+  } else {
+    await rateLimiter.limit(ctx, "reprocessItem", {
+      key: userId,
+      throws: true,
+    });
+  }
+  const run = beginProcessingRun();
+  await ctx.db.patch(id, {
+    ...run,
+    failureReason: undefined,
+  });
+  await syncSavePlace(ctx, id);
+  await ctx.scheduler.runAfter(0, internal.ai.processItem, {
+    itemId: id,
+    runId: run.processingRunId,
+  });
+  return "scheduled";
+}
+
 export const reprocessItem = authedMutation({
   args: { id: v.id("items") },
   // True when a new run was scheduled; false when the server does not consider the item retryable.
   returns: v.boolean(),
-  handler: async (ctx, args) => {
-    const { userId } = ctx;
-    const freeDemo = await freeDemoRetry(ctx, userId, args.id);
-    const freeSave = freeDemo === null && (await isFreeSave(ctx, args.id));
-    if (freeDemo === null && !freeSave) {
-      await requireProEntitlement(ctx, userId);
-    }
-    const item = await ctx.db.get(args.id);
-    if (item === null || item.userId !== userId) {
-      throw new Error("Item not found");
-    }
-    const retryable =
-      (item.status === "failed" && !isTerminalFailure(item.failureReason)) ||
-      (item.status === "ready" && item.enrichment === "partial") ||
-      isStaleProcessing(item, Date.now());
-    if (!retryable) {
-      return false;
-    }
-    if (freeSave) await reclaimFreeSave(ctx, userId, args.id);
-    if (freeDemo !== null) {
-      await rateLimiter.limit(ctx, "demoRetry", { key: userId, throws: true });
-      await ctx.db.patch(freeDemo._id, {
-        retryCount: (freeDemo.retryCount ?? 0) + 1,
-      });
-    } else {
-      await rateLimiter.limit(ctx, "reprocessItem", {
-        key: userId,
-        throws: true,
-      });
-    }
-    const run = beginProcessingRun();
-    await ctx.db.patch(args.id, {
-      ...run,
-      failureReason: undefined,
-    });
-    await syncSavePlace(ctx, args.id);
-    await ctx.scheduler.runAfter(0, internal.ai.processItem, {
-      itemId: args.id,
-      runId: run.processingRunId,
-    });
-    return true;
-  },
+  handler: async (ctx, args) =>
+    (await retrySave(ctx, ctx.userId, args.id)) === "scheduled",
+});
+
+export const retryItem = authedMutation({
+  args: { id: v.id("items") },
+  returns: retryOutcomeValidator,
+  handler: async (ctx, args) => await retrySave(ctx, ctx.userId, args.id),
 });
 
 export const deleteItem = authedMutation({

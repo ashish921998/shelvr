@@ -1,5 +1,6 @@
 package app.shelvr.kit.city
 
+import app.shelvr.kit.map.PlaceIdentity
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -16,26 +17,10 @@ data class EveningStop(
     val why: String? = null,
 ) {
     fun pairs(other: EveningStop): Boolean {
-        val distance = CityPlace.km(lat, lng, other.lat, other.lng)
+        val distance = PlaceIdentity.km(lat, lng, other.lat, other.lng)
         if (slot == other.slot || (source == "suggested" && other.source == "suggested") || distance > 1.5) return false
         if (appleId != null && other.appleId != null) return appleId != other.appleId
-        if (distance > 0.3) return true
-        if (CityPlace.key(name) == CityPlace.key(other.name)) return false
-        return !containsRun(words(name), words(other.name))
-    }
-
-    companion object {
-        internal fun words(name: String): List<String> =
-            CityPlace.stripMarks(name).lowercase(java.util.Locale.ROOT)
-                .filter { it !in "'’ʼ" }
-                .split(Regex("[^\\p{L}\\p{N}]+"))
-                .filter { it.isNotEmpty() }
-
-        internal fun containsRun(a: List<String>, b: List<String>): Boolean {
-            val (short, long) = if (a.size <= b.size) a to b else b to a
-            if (short.isEmpty()) return false
-            return (0..long.size - short.size).any { index -> long.subList(index, index + short.size) == short }
-        }
+        return !PlaceIdentity.nearNamesake(name, lat, lng, other.name, other.lat, other.lng)
     }
 }
 
@@ -66,7 +51,7 @@ data class CityDate(
         val options = stops.indices
             .filter { it != currentIndex && stops[it].slot == slot && stops[it].pairs(kept) }
             .sortedWith(
-                compareBy<Int> { CityPlace.km(stops[it].lat, stops[it].lng, kept.lat, kept.lng) }.thenBy { it },
+                compareBy<Int> { PlaceIdentity.km(stops[it].lat, stops[it].lng, kept.lat, kept.lng) }.thenBy { it },
             )
         val next = options.firstOrNull { it !in tried } ?: options.firstOrNull() ?: return null
         return if (first) evening.copy(first = next) else evening.copy(second = next)

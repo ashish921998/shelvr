@@ -1,7 +1,7 @@
 import Foundation
 
 extension MapPlace {
-  private static let categories = [
+  static let categories = [
     "Restaurant": "🍽️",
     "FoodMarket": "🛒",
     "Cafe": "☕",
@@ -38,7 +38,7 @@ extension MapPlace {
     "Hotel": "🛏️",
   ]
 
-  private static let kindEmoji: [PlaceKind: String] = [
+  static let kindEmoji: [PlaceKind: String] = [
     .food: "🍽️",
     .coffee: "☕",
     .dessert: "🍰",

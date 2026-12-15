@@ -51,6 +51,7 @@ import app.shelvr.kit.onboarding.WelcomePurpose
 import app.shelvr.kit.platform.copy.CopyTemplate
 import app.shelvr.save.R
 import app.shelvr.save.ShelvrApplication
+import app.shelvr.save.passport.PassportCopy
 import app.shelvr.save.platform.Analytics
 import app.shelvr.save.platform.copy
 import app.shelvr.save.pro.BillingDestination
@@ -110,8 +111,8 @@ private fun OnboardingForm(
     val completion = remember { OnboardingCompletion() }
     val done = remember { booleanArrayOf(false) }
     val reel = reels.firstOrNull { it.id == (progress.city ?: SampleReel.DEFAULT_CITY) }
-    val cityName = reel?.let { CITY_NAMES[it.id] }?.let { stringResource(it) }
-    val chosenCityName = progress.city?.let(CITY_NAMES::get)?.let { stringResource(it) }
+    val cityName = reel?.let { PassportCopy.cities[it.id] }?.let { stringResource(it) }
+    val chosenCityName = progress.city?.let(PassportCopy.cities::get)?.let { stringResource(it) }
     val goalCopy = GOAL_COPY.mapValues { (_, id) -> stringResource(id) }
     val passportHeadline = copy(R.plurals.passport_paywallHeadline, progress.visitedCities.size)
     val locale = stringResource(R.string.copy_locale)

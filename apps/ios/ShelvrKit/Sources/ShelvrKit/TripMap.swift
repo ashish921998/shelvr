@@ -21,9 +21,16 @@ public struct TripPin: Identifiable, Sendable {
   public var id: String { stop.id }
 }
 
+public struct TripRoute: Identifiable, Equatable, Sendable {
+  public let day: Int
+  public let points: [TripPoint]
+  public var id: Int { day }
+}
+
 public struct TripFrameKey: Equatable, Sendable {
   public let focus: TripFocus
   public let stops: Set<String>
+  public let stay: TripPoint?
 }
 
 public struct TripPoint: Equatable, Sendable {
@@ -63,9 +70,25 @@ extension CityTrip {
     }
   }
 
+  public func routes(for focus: TripFocus) -> [TripRoute] {
+    (1..<(days.count + 1)).compactMap { day in
+      guard focus.day == nil || focus.day == day else { return nil }
+      let stops = stops(on: day)
+      guard stops.count > 1 else { return nil }
+      return TripRoute(day: day, points: stops.map { TripPoint(lat: $0.lat, lng: $0.lng) })
+    }
+  }
+
+  public func date(ofDay day: Int) -> PlanDay? {
+    guard day > 0 else { return nil }
+    return startDay?.adding(day - 1)
+  }
+
+  public var placeCount: Int { days.reduce(0) { $0 + $1.count } }
+
   public func frameKey(for focus: TripFocus) -> TripFrameKey {
     let shown = valid(focus)
-    return TripFrameKey(focus: shown, stops: Set(pins(for: shown).map(\.id)))
+    return TripFrameKey(focus: shown, stops: Set(pins(for: shown).map(\.id)), stay: stayPoint)
   }
 
   public func framed(for focus: TripFocus) -> [TripPoint] {

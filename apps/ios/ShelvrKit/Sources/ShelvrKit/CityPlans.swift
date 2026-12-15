@@ -12,6 +12,7 @@ public struct EveningStop: Decodable, Sendable {
   public let appleId: String?
   public let area: String?
   public let why: String?
+  public private(set) var category: String? = nil
 
   private var words: [Substring] {
     name.folding(options: [.diacriticInsensitive, .widthInsensitive], locale: Locale(identifier: "en_US_POSIX"))
@@ -100,6 +101,8 @@ public struct CityTrip: Decodable, Sendable {
   public let cover: String?
   public let stay: Stay?
   public let dayStarts: [String?]?
+  public let startDate: String?
+  public var startDay: PlanDay? { startDate.flatMap(PlanDay.init) }
   public let city: String
   public let days: [[Stop]]
   public let unplanned: [Stop]
@@ -113,11 +116,14 @@ extension Backend {
     return try await client.action("datePlans:makeDatePlan", with: args)
   }
 
-  public func planTrip(city: String, days: Int, pace: String, interests: [String], start: String?, stay: String, locale: String, listID: String?) async throws -> TripPlanResult {
+  public func planTrip(city: String, days: Int, pace: String, interests: [String], start: String?, stay: TripSetup.Stay?, locale: String, listID: String?) async throws -> TripPlanResult {
     var args: [String: ConvexEncodable?] = ["city": city, "days": Double(days), "pace": pace,
       "interests": interests.map { $0 as ConvexEncodable? }, "locale": locale]
     if let start { args["startDate"] = start }
-    if !stay.isEmpty { args["stay"] = stay }
+    if let stay {
+      args["stay"] = stay.name
+      if let point = stay.point { args["stayAt"] = ["lat": point.lat, "lng": point.lng] as [String: ConvexEncodable?] }
+    }
     if let listID { args["listId"] = listID }
     return try await client.action("tripPlanner:createTripPlan", with: args)
   }
