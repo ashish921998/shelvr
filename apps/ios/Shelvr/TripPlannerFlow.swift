@@ -9,15 +9,18 @@ struct TripPlannerFlow: View {
   @Environment(\.palette) private var palette
   @Environment(\.dismiss) private var dismiss
   @State private var setup: TripSetup
-  @State private var stay: TripSearchPlace?
+  @State private var phase = Phase.editing
   @State private var askingCountry = false
   @State private var choosingCountries = false
-  @State private var busy = false
-  @State private var message = ""
+  @State private var manualAfterCountry = false
   @State private var gate = SocialOperation(placement: "plan_trip")
   @State private var request: Task<Void, Never>?
   @State private var visible = false
-  @State private var savedCity = false
+  @State private var savedCount: Int?
+  @State private var knownTrips: Set<String>?
+  @State private var lostAttempt = false
+
+  enum Phase: Equatable { case editing, planning, creating, failed(String), empty }
 
   init(city: String, listID: String?, open: @escaping (AppLink) -> Void) {
     _setup = State(initialValue: TripSetup(city: city, listID: listID, countries: TripSetup.knownCountry(city).map { [$0] } ?? []))
@@ -25,52 +28,48 @@ struct TripPlannerFlow: View {
   }
 
   var body: some View {
-    ScrollView {
-      VStack(alignment: .leading, spacing: 14) {
-        if !setup.answered.isEmpty { answers }
-        Text(title).displayFont(.title).foregroundStyle(palette.foreground)
-          .fixedSize(horizontal: false, vertical: true)
-          .accessibilityAddTraits(.isHeader)
-        step
-        if !message.isEmpty { Text(message).font(.subheadline).foregroundStyle(palette.muted) }
+    Group {
+      if phase == .planning {
+        TripPlanningView(city: setup.city, days: setup.dayCount ?? 1, savedCount: savedCount, fromList: setup.listID != nil,
+          likes: likesSummary, stay: setup.stay?.name)
+      } else {
+        form
       }
-      .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 24)
-      .frame(maxWidth: 560, alignment: .leading)
-      .frame(maxWidth: .infinity)
     }
-    .scrollDismissesKeyboard(.interactively)
     .background(palette.background.ignoresSafeArea())
-    .safeAreaInset(edge: .bottom) { if setup.step != .place { footer } }
     .navigationBarBackButtonHidden(true)
     .navigationBarTitleDisplayMode(.inline)
     .toolbar {
       ToolbarItem(placement: .topBarLeading) {
         Button { back() } label: { Image(systemName: "chevron.left") }
           .accessibilityLabel(copy("common.back"))
+          .disabled(busy)
       }
-      ToolbarItem(placement: .principal) { TripStepDots(count: setup.steps.count, current: setup.position, palette: palette)
-        .accessibilityElement()
-        .accessibilityLabel(copy("tripSetup.stepOf", ["step": (setup.position + 1).formatted(), "total": setup.steps.count.formatted()]))
+      ToolbarItem(placement: .principal) {
+        if !busy {
+          TripStepDots(count: setup.steps.count, current: setup.position, palette: palette)
+            .accessibilityElement()
+            .accessibilityLabel(copy("tripSetup.stepOf", ["step": (setup.position + 1).formatted(), "total": setup.steps.count.formatted()]))
+        }
       }
     }
-    .disabled(busy)
-    .overlay { if busy { building } }
     .animation(.snappy, value: setup.step)
+    .animation(.snappy, value: phase)
     .socialOperation(gate, failure: copy("tripPlanner.editFailed"), close: copy("common.close"))
     .sheet(isPresented: $choosingCountries) {
       TripCountryPicker(title: copy("tripSetup.countries"), selected: setup.countries, limit: 12) { codes in
         choosingCountries = false
         guard !codes.isEmpty else { return }
         setup.chooseCountries(codes, keepingCity: false)
-        stay = nil
         setup.advance()
       }.paletteSheet()
     }
-    .sheet(isPresented: $askingCountry) {
+    .sheet(isPresented: $askingCountry, onDismiss: { manualAfterCountry = false }) {
       TripCountryPicker(title: copy("tripSetup.whichCountry", ["city": setup.city]), selected: setup.countries, limit: 1) { codes in
         askingCountry = false
         guard !codes.isEmpty else { return }
         setup.chooseCountries(codes, keepingCity: true)
+        if manualAfterCountry { setUpMyself() }
       }.paletteSheet()
     }
     .onAppear { visible = true }
@@ -79,24 +78,45 @@ struct TripPlannerFlow: View {
       request?.cancel()
       gate.dismissed()
     }
-    .onChange(of: setup.start) { stay = nil }
     .task(id: setup.city) {
-      savedCity = false
+      savedCount = nil
       guard !setup.city.isEmpty else { return }
       do { for try await saves in backend.citySaves(setup.city) {
-        savedCity = !saves.isEmpty
-        if !savedCity { setup.startBlankWithoutSaves() }
+        savedCount = CityPlace.pins(in: saves).count
         return
       } } catch {}
     }
   }
 
+  private var busy: Bool { phase == .planning || phase == .creating || gate.busy }
+
+  private var form: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: 14) {
+        if setup.step == .when, !setup.city.isEmpty {
+          TripDestinationCard(city: setup.city, detail: savedDetail, change: setup.canChangePlace ? { setup.changePlace() } : nil)
+        }
+        Text(title).displayFont(.title).foregroundStyle(palette.foreground)
+          .fixedSize(horizontal: false, vertical: true)
+          .accessibilityAddTraits(.isHeader)
+        step
+      }
+      .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 24)
+      .frame(maxWidth: 560, alignment: .leading)
+      .frame(maxWidth: .infinity)
+    }
+    .scrollDismissesKeyboard(.interactively)
+    .safeAreaInset(edge: .bottom) { footer }
+    .disabled(busy)
+  }
+
   private var title: String {
     switch setup.step {
     case .place: copy("tripSetup.whereTitle")
-    case .when: setup.city.isEmpty ? copy("plan.whenTitle") : copy("tripSetup.whenCity", ["city": setup.city])
-    case .how: copy("tripSetup.howTitle")
+    case .when: copy("plan.whenTitle")
+    case .likes: copy("tripSetup.likesTitle")
     case .stay: copy("tripSetup.stayTitle")
+    case .review: setup.city.isEmpty ? copy("trip.yourTripNoCity") : copy("trip.yourTrip", ["city": setup.city])
     }
   }
 
@@ -105,153 +125,304 @@ struct TripPlannerFlow: View {
     case .place:
       TripPlaceStep(choose: chooseCity) { choosingCountries = true }
     case .when:
-      TripWhenStep(timing: $setup.timing)
-    case .how:
-      TripHowStep(setup: $setup)
+      TripWhenStep(setup: $setup)
+    case .likes:
+      TripLikesStep(setup: $setup)
     case .stay:
-      TripStayStep(city: setup.city, countries: setup.countries, pins: setup.start == .blank, stay: $stay, message: $message) {
-        askingCountry = true
-      }
+      Text(copy("tripSetup.stayHint")).font(.subheadline).foregroundStyle(palette.muted)
+      TripStayPicker(city: setup.city.isEmpty ? countryNames : setup.city, stay: $setup.stay) { setup.decideStayLater() }
+    case .review:
+      review
     }
   }
 
-  private var answers: some View {
-    TripChipFlow(spacing: 6) {
-      ForEach(setup.answered, id: \.self) { answered in
-        Button { message = ""; setup.revisit(answered) } label: {
-          Label(answer(answered), systemImage: "checkmark.circle.fill")
-            .font(.footnote.weight(.semibold))
-            .foregroundStyle(palette.foreground)
-            .padding(.horizontal, 10).padding(.vertical, 6)
-            .background(palette.surface, in: Capsule())
-            .overlay { Capsule().strokeBorder(palette.border) }
+  private var review: some View {
+    VStack(alignment: .leading, spacing: 10) {
+      VStack(spacing: 0) {
+        TripReviewRow(label: copy("tripSetup.reviewWhere"), value: placeName, symbol: "mappin.and.ellipse",
+          edit: setup.canChangePlace ? { setup.changePlace() } : nil)
+        Divider().overlay(palette.border)
+        TripReviewRow(label: copy("tripSetup.reviewWhen"), value: whenSummary, symbol: "calendar") { setup.revisit(.when) }
+        if setup.canPlan {
+          Divider().overlay(palette.border)
+          TripReviewRow(label: copy("tripSetup.reviewLikes"), value: likesSummary, symbol: "heart") { setup.revisit(.likes) }
         }
-        .buttonStyle(HomeChromePressStyle())
-        .accessibilityHint(copy("tripSetup.changeAnswer"))
+        Divider().overlay(palette.border)
+        TripReviewRow(label: copy("tripSetup.reviewStay"), value: setup.stay?.name ?? copy("tripSetup.addStay"),
+          symbol: "bed.double", placeholder: setup.stay == nil) { setup.revisit(.stay) }
       }
-    }
-  }
-
-  private func answer(_ step: TripSetup.Step) -> String {
-    switch step {
-    case .place: setup.city.isEmpty ? setup.countries.map(countryName).joined(separator: ", ") : setup.city
-    case .when:
-      switch setup.timing {
-      case let .dates(start, end):
-        start.formatted(Self.day(copy.locale)) + " – " + end.formatted(Self.day(copy.locale))
-      case let .days(count): copy("trip.dayCount", count: count)
-      case nil: ""
+      .background(palette.surface, in: RoundedRectangle(cornerRadius: ShelvrStyle.Radius.card, style: .continuous))
+      .overlay { RoundedRectangle(cornerRadius: ShelvrStyle.Radius.card, style: .continuous).strokeBorder(palette.border) }
+      if setup.canPlan {
+        Text(copy("trip.pace")).font(.caption.weight(.bold)).textCase(.uppercase).foregroundStyle(palette.muted).padding(.top, 6)
+        Picker(copy("trip.pace"), selection: $setup.pace) {
+          ForEach(TripSetup.paces, id: \.self) { pace in Text(copy("trip.pace\(pace.capitalized)")).tag(pace) }
+        }
+        .pickerStyle(.segmented)
+        if let note = planNote {
+          Text(note).font(.footnote).foregroundStyle(palette.muted).padding(.top, 4)
+        }
       }
-    case .how: copy(setup.start == .build ? "tripSetup.buildTitle" : "tripSetup.blankTitle")
-    case .stay: stay?.name ?? ""
+      outcome
     }
   }
 
-  private static func day(_ locale: String) -> Date.FormatStyle {
-    Date.FormatStyle.dateTime.month(.abbreviated).day().locale(Locale(identifier: locale))
+  @ViewBuilder private var outcome: some View {
+    switch phase {
+    case let .failed(message):
+      TripOutcomeCard(message: message, retry: setup.canPlan ? { planForMe() } : nil,
+        manual: setup.canSetUpMyself ? { setUpMyself() } : nil)
+    case .empty:
+      TripOutcomeCard(message: copy("tripPlanner.emptyResult", ["city": setup.city]), retry: nil,
+        manual: setup.canSetUpMyself ? { setUpMyself() } : nil)
+    default:
+      EmptyView()
+    }
   }
 
-  private var footer: some View {
-    VStack(spacing: 6) {
-      Button { proceed() } label: {
-        Text(primaryLabel).bold().frame(maxWidth: .infinity)
+  @ViewBuilder private var footer: some View {
+    if setup.step != .place, !(setup.step == .stay && setup.stay == nil) {
+      VStack(spacing: 4) {
+        if setup.step == .review {
+          if setup.canPlan {
+            Button { planForMe() } label: {
+              Label(copy("tripSetup.planForMe"), systemImage: "sparkles").bold().frame(maxWidth: .infinity)
+            }
+            .inkButton(palette)
+          }
+          if setup.canSetUpMyself {
+            Button { setUpMyself() } label: {
+              Text(copy("tripSetup.setUpMyself")).font(.headline).frame(maxWidth: .infinity, minHeight: 44)
+            }
+            .foregroundStyle(setup.canPlan ? palette.foreground : palette.onInk)
+            .modifier(TripSecondaryButton(primary: !setup.canPlan, palette: palette))
+          }
+        } else {
+          Button { setup.advance() } label: { Text(continueLabel).bold().frame(maxWidth: .infinity) }
+            .inkButton(palette)
+            .disabled(!setup.canContinue)
+        }
       }
-      .inkButton(palette)
-      .disabled(!setup.canContinue || busy)
+      .disabled(busy)
+      .padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 8)
+      .frame(maxWidth: 560)
+      .frame(maxWidth: .infinity)
+      .background(palette.background.opacity(0.96).ignoresSafeArea())
     }
-    .padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 8)
-    .frame(maxWidth: 560)
-    .frame(maxWidth: .infinity)
-    .background(palette.background.opacity(0.96).ignoresSafeArea())
   }
 
-  private var primaryLabel: String {
-    guard setup.isLast else { return copy("common.continue") }
-    return copy(setup.start == .build ? "trip.build" : "tripSetup.createTrip")
+  private var continueLabel: String {
+    setup.step == .likes && setup.interests.isEmpty ? copy("tripSetup.skipLikes") : copy("common.continue")
   }
 
-  private var building: some View {
-    VStack(spacing: 12) {
-      ProgressView().controlSize(.large)
-      Text(copy(setup.start == .build ? "trip.buildingGroup" : "tripSetup.creating")).font(.headline)
+  private var placeName: String {
+    setup.city.isEmpty ? countryNames : setup.city
+  }
+
+  private var countryNames: String {
+    setup.countries.map(countryName).joined(separator: ", ")
+  }
+
+  private var savedDetail: String {
+    if setup.listID != nil { return copy("tripSetup.fromList") }
+    guard let savedCount else { return " " }
+    return savedCount > 0 ? copy("tripSetup.savedHere", count: savedCount) : copy("tripSetup.noSavesHere")
+  }
+
+  private var planNote: String? {
+    guard setup.listID == nil, let savedCount else { return nil }
+    return savedCount > 0 ? copy("tripSetup.planUsesSaves", count: savedCount) : copy("tripSetup.planNoSaves", ["city": setup.city])
+  }
+
+  private var whenSummary: String {
+    switch setup.timing {
+    case let .dates(start, end):
+      let style = Date.FormatStyle.dateTime.month(.abbreviated).day().locale(Locale(identifier: copy.locale))
+      return copy("tripPlanner.lengthWithDates", ["days": copy("trip.dayCount", count: setup.dayCount ?? 1),
+        "dates": copy("tripPlanner.dateRange", ["start": start.formatted(style), "end": end.formatted(style)])])
+    case let .days(count): return copy("trip.dayCount", count: count)
+    case nil: return ""
     }
-    .padding(28)
-    .background(palette.surface, in: RoundedRectangle(cornerRadius: 22))
-    .overlay { RoundedRectangle(cornerRadius: 22).strokeBorder(palette.border) }
+  }
+
+  private var likesSummary: String {
+    let chosen = (TripSetup.mainGroups + TripSetup.moreGroups).filter(setup.isOn)
+    if chosen.isEmpty { return copy("tripSetup.likesSurprise") }
+    return chosen.map { copy(TripLikesStep.key($0)) }.formatted(.list(type: .and).locale(Locale(identifier: copy.locale)))
   }
 
   private func back() {
-    message = ""
+    if phase != .editing, !busy { phase = .editing }
     if !setup.goBack() { dismiss() }
   }
 
   private func chooseCity(_ name: String, _ label: String?) {
     let country = label.flatMap { TripSetup.country(inLabel: $0, locale: copy.locale) } ?? TripSetup.knownCountry(name)
     setup.chooseCity(name, country: country)
-    stay = nil
-    message = ""
+    phase = .editing
     setup.advance()
   }
 
-  private func proceed() {
-    message = ""
-    if setup.step == .how, setup.start == .blank, setup.countries.isEmpty {
+  private func planForMe() {
+    guard !busy, visible, setup.canPlan else { return }
+    gate.run { try await plan() }
+  }
+
+  private func plan() async throws {
+    guard let days = setup.dayCount else { return }
+    phase = .planning
+    if let existing = await tripMadeByLostAttempt(days: days) {
+      phase = .editing
+      if let route = AppLink("/trip-plan/" + existing) { open(route) }
+      return
+    }
+    Analytics.capture("trip_plan_started", ["days": days, "pace": setup.pace, "interest_count": setup.planInterests.count,
+      "dated": setup.startDate != nil, "has_stay": setup.stay != nil, "saved_city": (savedCount ?? 0) > 0])
+    do {
+      let result = try await backend.planTrip(city: setup.city, days: days, pace: setup.pace, interests: setup.planInterests,
+        start: setup.startDate.map(BlankTrip.dateKey), stay: setup.stay, locale: copy.locale, listID: setup.listID)
+      Analytics.capture("trip_plan_made", ["days": days, "pace": setup.pace, "saves": result.saves,
+        "suggested": result.suggested, "made": result.tripId != nil])
+      lostAttempt = false
+      guard !Task.isCancelled, visible else { return }
+      if let id = result.tripId, let route = AppLink("/trip-plan/" + id) {
+        phase = .editing
+        open(route)
+      } else {
+        phase = .empty
+      }
+    } catch {
+      let reason = PastedLink.planningFailure(error)
+      Analytics.capture("trip_plan_failed", ["reason": reason])
+      phase = .editing
+      if SaveFailure(error) == .proRequired { throw error }
+      lostAttempt = reason == "error"
+      if !Task.isCancelled {
+        phase = .failed(copy(reason == "rate_limited" ? "tripPlanner.rateLimited" : "tripPlanner.failed"))
+      }
+    }
+  }
+
+  private func tripMadeByLostAttempt(days: Int) async -> String? {
+    do {
+      for try await page in backend.tripsPage(after: nil) {
+        guard let known = knownTrips else {
+          knownTrips = Set(page.page.map(\.id))
+          return nil
+        }
+        guard lostAttempt else { return nil }
+        return page.madeSince(known, city: setup.city, days: days)?.id
+      }
+    } catch {}
+    return nil
+  }
+
+  private func setUpMyself() {
+    guard !busy, visible, setup.canSetUpMyself, let days = setup.dayCount else { return }
+    if setup.countries.isEmpty {
+      manualAfterCountry = true
       askingCountry = true
       return
     }
-    if setup.isLast { submit() } else { setup.advance() }
-  }
-
-  private func submit() {
-    guard !busy, visible else { return }
-    if setup.start == .build { gate.run { try await build() } }
-    else { createBlank() }
-  }
-
-  private func build() async throws {
-    guard let days = setup.dayCount else { return }
-    busy = true
-    defer { busy = false }
-    let stayName = stay?.name ?? ""
-    Analytics.capture("trip_plan_started", ["days": days, "pace": setup.pace, "interest_count": setup.interests.count,
-      "dated": setup.startDate != nil, "has_stay": !stayName.isEmpty, "saved_city": savedCity])
-    do {
-      let result = try await backend.planTrip(city: setup.city, days: days, pace: setup.pace, interests: setup.orderedInterests,
-        start: setup.startDate.map(BlankTrip.dateKey), stay: stayName, locale: copy.locale, listID: setup.listID)
-      Analytics.capture("trip_plan_made", ["days": days, "pace": setup.pace, "saves": result.saves,
-        "suggested": result.suggested, "made": result.tripId != nil])
-      guard !Task.isCancelled, visible else { return }
-      if let id = result.tripId, let route = AppLink("/trip-plan/" + id) { open(route) }
-      else { message = copy("tripPlanner.emptyResult", ["city": setup.city]) }
-    } catch {
-      Analytics.capture("trip_plan_failed", ["reason": PastedLink.planningFailure(error)])
-      if SaveFailure(error) == .proRequired { throw error }
-      if !Task.isCancelled { message = copy("errors.retrySoon") }
-    }
-  }
-
-  private func createBlank() {
-    guard let days = setup.dayCount else { return }
-    busy = true
-    let place = setup.city.isEmpty ? setup.countries.map(countryName).joined(separator: ", ") : setup.city
-    let name = BlankTrip.limitedName(copy("tripPlanner.tripTitle", ["city": place]))
+    manualAfterCountry = false
+    phase = .creating
+    let name = BlankTrip.limitedName(copy("tripPlanner.tripTitle", ["city": placeName]))
     request = Task {
-      defer { busy = false }
       do {
         let id = try await backend.createBlankTrip(name: name, countries: setup.countries, city: setup.city, days: days,
-          start: setup.startDate, stay: stay, cover: nil)
-        Analytics.capture("trip_blank_created", ["days": days, "dated": setup.startDate != nil, "has_stay": stay != nil])
+          start: setup.startDate, stay: setup.stay, cover: nil)
+        Analytics.capture("trip_blank_created", ["days": days, "dated": setup.startDate != nil, "has_stay": setup.stay != nil])
+        phase = .editing
         if !Task.isCancelled, let link = AppLink("/trip-plan/" + id) { open(link) }
       } catch {
+        phase = .editing
         guard !Task.isCancelled else { return }
-        if SaveFailure(error) == .proRequired { gate.askToPurchase() }
-        else { message = copy("tripPlanner.editFailed") }
+        if SaveFailure(error) == .proRequired { gate.askToPurchase { setUpMyself() } }
+        else { phase = .failed(copy("tripPlanner.editFailed")) }
       }
     }
   }
 
   private func countryName(_ code: String) -> String {
     Locale(identifier: copy.locale).localizedString(forRegionCode: code) ?? code
+  }
+}
+
+private struct TripReviewRow: View {
+  let label: String
+  let value: String
+  let symbol: String
+  var placeholder = false
+  let edit: (() -> Void)?
+
+  init(label: String, value: String, symbol: String, placeholder: Bool = false, edit: (() -> Void)?) {
+    self.label = label
+    self.value = value
+    self.symbol = symbol
+    self.placeholder = placeholder
+    self.edit = edit
+  }
+
+  @Environment(\.copy) private var copy
+  @Environment(\.palette) private var palette
+
+  var body: some View {
+    Button { edit?() } label: {
+      HStack(spacing: 12) {
+        Image(systemName: symbol).font(.body.weight(.medium)).foregroundStyle(palette.primaryText).frame(width: 28)
+          .accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: 2) {
+          Text(label).font(.caption.weight(.bold)).textCase(.uppercase).foregroundStyle(palette.muted)
+          Text(value).font(.body.weight(placeholder ? .regular : .semibold))
+            .foregroundStyle(placeholder ? palette.primaryText : palette.foreground)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        if edit != nil {
+          Image(systemName: placeholder ? "plus" : "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(palette.muted)
+            .accessibilityHidden(true)
+        }
+      }
+      .padding(.horizontal, 14).padding(.vertical, 12)
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(HomeChromePressStyle())
+    .disabled(edit == nil)
+    .accessibilityElement(children: .combine)
+    .accessibilityHint(edit == nil ? "" : copy("tripSetup.changeAnswer"))
+  }
+}
+
+private struct TripOutcomeCard: View {
+  let message: String
+  let retry: (() -> Void)?
+  let manual: (() -> Void)?
+  @Environment(\.copy) private var copy
+  @Environment(\.palette) private var palette
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 10) {
+      Text(message).font(.subheadline).foregroundStyle(palette.foreground).fixedSize(horizontal: false, vertical: true)
+      HStack(spacing: 8) {
+        if let retry { Button(copy("common.retry"), action: retry).buttonStyle(.bordered) }
+        if let manual { Button(copy("tripSetup.setUpMyself"), action: manual).buttonStyle(.bordered) }
+      }
+      .font(.subheadline.weight(.semibold))
+      .tint(palette.foreground)
+    }
+    .padding(14)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(ShelvrStyle.accent.opacity(0.14), in: RoundedRectangle(cornerRadius: ShelvrStyle.Radius.option, style: .continuous))
+    .accessibilityElement(children: .contain)
+  }
+}
+
+private struct TripSecondaryButton: ViewModifier {
+  let primary: Bool
+  let palette: HomeChromePalette
+
+  func body(content: Content) -> some View {
+    if primary { content.inkButton(palette) } else { content.buttonStyle(HomeChromePressStyle()) }
   }
 }
 
@@ -266,54 +437,6 @@ private struct TripStepDots: View {
         Capsule().fill(index <= current ? palette.ink : palette.border).frame(width: 22, height: 4)
       }
     }
-  }
-}
-
-struct TripChoiceCard<Extra: View>: View {
-  let title: String
-  let detail: String
-  let symbol: String
-  let selected: Bool
-  let palette: HomeChromePalette
-  let select: () -> Void
-  @ViewBuilder var extra: Extra
-
-  var body: some View {
-    let shape = RoundedRectangle(cornerRadius: ShelvrStyle.Radius.action)
-    VStack(alignment: .leading, spacing: 12) {
-      Button(action: select) {
-        HStack(spacing: 12) {
-          Image(systemName: symbol)
-            .font(.system(size: 19, weight: .medium))
-            .foregroundStyle(palette.primaryText)
-            .frame(width: 40, height: 40)
-            .background(palette.primaryText.opacity(0.10), in: RoundedRectangle(cornerRadius: 11))
-            .accessibilityHidden(true)
-          VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.headline).foregroundStyle(palette.foreground)
-            Text(detail).font(.subheadline).foregroundStyle(palette.muted)
-          }
-          .fixedSize(horizontal: false, vertical: true)
-          .frame(maxWidth: .infinity, alignment: .leading)
-          if selected {
-            Image(systemName: "checkmark.circle.fill").foregroundStyle(palette.ink).accessibilityHidden(true)
-          }
-        }
-        .contentShape(Rectangle())
-      }
-      .buttonStyle(HomeChromePressStyle())
-      .accessibilityAddTraits(selected ? .isSelected : [])
-      if selected { extra }
-    }
-    .padding(14)
-    .background(palette.surface, in: shape)
-    .overlay { shape.strokeBorder(selected ? palette.ink : palette.border, lineWidth: selected ? 2 : 1) }
-  }
-}
-
-extension TripChoiceCard where Extra == EmptyView {
-  init(title: String, detail: String, symbol: String, selected: Bool, palette: HomeChromePalette, select: @escaping () -> Void) {
-    self.init(title: title, detail: detail, symbol: symbol, selected: selected, palette: palette, select: select) { EmptyView() }
   }
 }
 

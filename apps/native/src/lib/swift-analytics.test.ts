@@ -105,6 +105,7 @@ const SWIFT: Record<keyof AnalyticsEventProperties, SwiftStatus> = {
   trip_plan_stop_length_set: "sent",
   trip_plan_days_changed: "sent",
   trip_plan_start_changed: "sent",
+  trip_plan_stay_set: "sent",
   trip_plan_edit_started: { missing: "Swift trips have no edit mode" },
   trip_plan_edit_undone: "sent",
   trip_plan_stop_added: "sent",

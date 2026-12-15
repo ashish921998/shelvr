@@ -2,69 +2,91 @@ import Foundation
 import Testing
 @testable import ShelvrKit
 
-@Test func aNewTripAsksWhereWhenHowAndStayInOrder() {
+@Test func aNewTripAsksWhereWhenLikesStayThenReviews() {
   var setup = TripSetup(city: "")
-  #expect(setup.steps == [.place, .when, .how, .stay])
+  #expect(setup.steps == [.place, .when, .stay, .review])
   #expect(setup.step == .place)
-  #expect(setup.canContinue == false)
   #expect(setup.advance() == false)
 
   setup.chooseCity("Lisbon", country: "PT")
-  #expect(setup.steps == [.place, .when, .how, .stay])
-  #expect(setup.start == .build)
+  #expect(setup.steps == [.place, .when, .likes, .stay, .review])
   #expect(setup.advance() == true)
   #expect(setup.step == .when)
   #expect(setup.timing == .days(3))
   setup.timing = nil
   #expect(setup.canContinue == false)
-
   setup.timing = .days(4)
   #expect(setup.advance() == true)
-  #expect(setup.step == .how)
+  #expect(setup.step == .likes)
   #expect(setup.advance() == true)
   #expect(setup.step == .stay)
-  #expect(setup.isLast)
-  #expect(setup.advance() == false)
-
-  #expect(setup.answered == [.place, .when, .how])
-  #expect(setup.revisit(.stay) == false)
-  #expect(setup.revisit(.when) == true)
-  #expect(setup.step == .when)
-  #expect(setup.answered == [.place])
-  #expect(setup.goBack() == true)
-  #expect(setup.step == .place)
-  #expect(setup.goBack() == false)
-}
-
-@Test func aKnownCitySkipsTheWhereStep() {
-  var setup = TripSetup(city: "  Lisbon ", countries: ["PT"])
-  #expect(setup.city == "Lisbon")
-  #expect(setup.steps == [.when, .how, .stay])
-  #expect(setup.step == .when)
-  #expect(setup.goBack() == false)
-}
-
-@Test func aSharedListTripCanOnlyBeBuiltFromTheList() {
-  var setup = TripSetup(city: "Lisbon", listID: "list1")
-  setup.timing = .days(3)
-  setup.advance()
-  #expect(setup.step == .how)
-  #expect(setup.canStartBlank == false)
-  setup.start = .blank
+  #expect(setup.decideStayLater() == true)
+  #expect(setup.step == .review)
+  #expect(setup.stay == nil)
   #expect(setup.canContinue == false)
-  setup.start = .build
-  #expect(setup.canContinue)
+  #expect(setup.advance() == false)
 }
 
-@Test func aCountryOnlyTripStartsBlankAndSkipsHow() {
+@Test func editingAnAnswerFromTheReviewComesStraightBack() {
+  var setup = TripSetup(city: "Lisbon", countries: ["PT"])
+  setup.advance()
+  setup.advance()
+  setup.stay = .init(kind: .hotel, name: "Hotel Avenida", lat: 38.71, lng: -9.14)
+  setup.advance()
+  #expect(setup.step == .review)
+
+  #expect(setup.revisit(.review) == false)
+  #expect(setup.revisit(.when) == true)
+  setup.timing = .days(5)
+  #expect(setup.advance() == true)
+  #expect(setup.step == .review)
+  #expect(setup.dayCount == 5)
+  #expect(setup.stay?.name == "Hotel Avenida")
+
+  #expect(setup.revisit(.likes) == true)
+  #expect(setup.goBack() == true)
+  #expect(setup.step == .review)
+}
+
+@Test func changingTheDestinationKeepsAnswersButDropsTheOldStay() {
+  var setup = TripSetup(city: "Lisbon", countries: ["PT"])
+  #expect(setup.steps == [.when, .likes, .stay, .review])
+  #expect(setup.goBack() == false)
+  setup.advance()
+  setup.advance()
+  setup.stay = .init(kind: .rental, name: "Alfama flat")
+  setup.advance()
+  setup.changePlace()
+  #expect(setup.step == .place)
+  #expect(setup.steps.first == .place)
+  setup.chooseCity("Lisbon", country: "PT")
+  #expect(setup.stay?.name == "Alfama flat")
+  setup.chooseCity("Porto", country: "PT")
+  #expect(setup.stay == nil)
+  #expect(setup.advance() == true)
+  #expect(setup.step == .review)
+  #expect(setup.city == "Porto")
+  #expect(setup.dayCount == 3)
+}
+
+@Test func aSharedListTripKeepsItsCityAndCanOnlyBePlanned() {
+  var setup = TripSetup(city: "Lisbon", listID: "list1")
+  #expect(setup.canSetUpMyself == false)
+  #expect(setup.canChangePlace == false)
+  setup.changePlace()
+  #expect(setup.step == .when)
+  #expect(setup.canPlan)
+}
+
+@Test func aCountryOnlyTripSkipsLikesAndCanOnlyBeSetUpByHand() {
   var setup = TripSetup(city: "")
   setup.chooseCity("Lisbon", country: "PT")
   setup.chooseCountries(["PT", "ES"], keepingCity: false)
   #expect(setup.city.isEmpty)
   #expect(setup.countries == ["PT", "ES"])
-  #expect(setup.start == .blank)
-  #expect(setup.canBuild == false)
-  #expect(setup.steps == [.place, .when, .stay])
+  #expect(setup.canPlan == false)
+  #expect(setup.canSetUpMyself)
+  #expect(setup.steps == [.place, .when, .stay, .review])
   #expect(setup.canContinue)
 }
 
@@ -72,22 +94,71 @@ import Testing
   var setup = TripSetup(city: "Porto")
   setup.chooseCountries(["PT"], keepingCity: true)
   #expect(setup.city == "Porto")
-  #expect(setup.start == .build)
+  #expect(setup.canPlan)
 }
 
-@Test func buildingNeedsAtLeastOneInterestAndKeepsTheirOrder() {
+@Test func likesAreOptionalAndSkippingMeansAMixOfEverything() {
   var setup = TripSetup(city: "Lisbon", countries: ["PT"])
-  setup.timing = .days(2)
   setup.advance()
-  for interest in ["food", "coffee"] { setup.toggle(interest) }
-  #expect(setup.interests == ["sights"])
-  setup.toggle("sights")
-  #expect(setup.interests == ["sights"])
-  setup.toggle("shopping")
-  setup.toggle("drinks")
-  setup.toggle("nightlife")
-  #expect(setup.orderedInterests == ["drinks", "sights", "shopping"])
+  #expect(setup.step == .likes)
+  #expect(setup.interests.isEmpty)
   #expect(setup.canContinue)
+  #expect(setup.planInterests == TripSetup.surpriseInterests)
+
+  let food = TripSetup.mainGroups[0]
+  setup.toggle(food)
+  #expect(setup.isOn(food))
+  #expect(setup.planInterests == ["food", "coffee"])
+  setup.toggle(TripSetup.moreGroups[2])
+  setup.toggle(TripSetup.mainGroups[2])
+  #expect(setup.planInterests == ["food", "coffee", "outdoors", "shopping"])
+  setup.toggle(food)
+  #expect(setup.isOn(food) == false)
+  #expect(setup.planInterests == ["outdoors", "shopping"])
+
+  setup.advance()
+  setup.goBack()
+  #expect(setup.step == .likes)
+  #expect(setup.planInterests == ["outdoors", "shopping"])
+}
+
+@Test func everyInterestTheBackendKnowsHasATile() {
+  let tiled = (TripSetup.mainGroups + TripSetup.moreGroups).flatMap(\.interests)
+  #expect(Set(tiled) == Set(TripSetup.interestOptions))
+  #expect(Set(TripSetup.surpriseInterests).isSubset(of: Set(TripSetup.interestOptions)))
+}
+
+@Test func pickingDaysOnTheCalendarMakesARangeOfAtMostFifteenDays() throws {
+  var calendar = Calendar(identifier: .gregorian)
+  calendar.timeZone = try #require(TimeZone(identifier: "Europe/Lisbon"))
+  func day(_ month: Int, _ day: Int) throws -> Date {
+    try #require(calendar.date(from: .init(year: 2027, month: month, day: day)))
+  }
+  var setup = TripSetup(city: "Lisbon")
+  setup.useSpecificDates()
+  #expect(setup.timing == nil)
+  #expect(setup.canContinue == false)
+
+  setup.pickDay(try day(3, 12), calendar: calendar)
+  #expect(setup.dayCount == 1)
+  #expect(setup.pickingEnd)
+  setup.pickDay(try day(3, 15), calendar: calendar)
+  #expect(setup.timing == .dates(start: try day(3, 12), end: try day(3, 15)))
+  #expect(setup.pickingEnd == false)
+  #expect(setup.canContinue)
+
+  setup.pickDay(try day(3, 20), calendar: calendar)
+  #expect(setup.timing == .dates(start: try day(3, 20), end: try day(3, 20)))
+  setup.pickDay(try day(3, 18), calendar: calendar)
+  #expect(setup.timing == .dates(start: try day(3, 18), end: try day(3, 18)))
+  setup.pickDay(try day(5, 30), calendar: calendar)
+  #expect(setup.dayCount == 15)
+
+  setup.useSpecificDates()
+  #expect(setup.dayCount == 15)
+  setup.useFlexibleDays()
+  #expect(setup.timing == .days(15))
+  #expect(setup.startDate == nil)
 }
 
 @Test func tripLengthComesFromDatesOrDaysWithinFifteenDays() throws {
@@ -125,26 +196,4 @@ import Testing
   #expect(TripSetup.country(inLabel: "München, Deutschland", locale: "de") == "DE")
   #expect(TripSetup.country(inLabel: "Portugal", locale: "en") == nil)
   #expect(TripSetup.country(inLabel: "Atlantis, Lost", locale: "en") == nil)
-}
-
-@Test func aCityWithoutSavesStartsBlankUnlessItIsAList() {
-  var setup = TripSetup(city: "Kyoto", listID: nil, countries: ["JP"])
-  setup.startBlankWithoutSaves()
-  #expect(setup.start == .blank)
-  var answered = TripSetup(city: "Kyoto", listID: nil, countries: ["JP"])
-  answered.advance()
-  answered.advance()
-  #expect(answered.step == .stay)
-  answered.startBlankWithoutSaves()
-  #expect(answered.start == .build)
-  let revisited = answered.revisit(.when)
-  #expect(revisited)
-  answered.startBlankWithoutSaves()
-  #expect(answered.start == .build)
-  answered.chooseCity("Osaka", country: "JP")
-  answered.startBlankWithoutSaves()
-  #expect(answered.start == .blank)
-  var list = TripSetup(city: "Kyoto", listID: "list", countries: ["JP"])
-  list.startBlankWithoutSaves()
-  #expect(list.start == .build)
 }
