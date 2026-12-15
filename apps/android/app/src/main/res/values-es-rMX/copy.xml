@@ -262,6 +262,16 @@
     <string name="share_continueSaved" formatted="false">Continuar con lo guardado</string>
     <string name="share_finishFailed" formatted="false">Guardado, pero sin terminar</string>
     <string name="share_success" formatted="false">Guardado en Shelvr</string>
+    <string name="share_checking" formatted="false">Consultando lugares…</string>
+    <string name="share_checkAgain" formatted="false">Volver a consultar</string>
+    <string name="share_statusUnknown" formatted="false">No se pudieron consultar los lugares</string>
+    <string name="share_progressUnavailable" formatted="false">Resultados de lugares no disponibles</string>
+    <string name="share_noPlaces" formatted="false">No se encontraron lugares</string>
+    <string name="share_partialNone" formatted="false">No se pudo leer toda esta publicación</string>
+    <string name="share_partialFound" formatted="false">Es posible que falten algunos lugares.</string>
+    <string name="share_placesSkipped" formatted="false">Shelvr no agregó lugares de este enlace.</string>
+    <string name="share_savedLinkHelp" formatted="false">Revisa si el enlace aparece en Shelvr en %{library} → %{allSaves}.</string>
+    <string name="share_readFailedHelp" formatted="false">Si el enlace aparece en Shelvr en %{library} → %{allSaves}, ábrelo y toca «%{retry}» si está disponible.</string>
     <string name="share_queued" formatted="false">Agregado. Abre Shelvr para terminar de guardarlo.</string>
     <string name="share_queuedSignIn" formatted="false">Agregado. Abre Shelvr e inicia sesión para terminar de guardarlo.</string>
     <string name="account_signingIn" formatted="false">Iniciando sesión</string>
@@ -840,6 +850,7 @@
     </plurals>
     <string name="homePlaces_noPlaceReading" formatted="false">Buscando lugares…</string>
     <string name="homePlaces_noPlaceNone" formatted="false">Aquí no se menciona ningún lugar</string>
+    <string name="homePlaces_noPlaceSkipped" formatted="false">No se agregaron lugares</string>
     <string name="homePlaces_reviewTitle" formatted="false">Guardados sin lugar</string>
     <string name="homePlaces_reviewBody" formatted="false">Shelvr no pudo leerlos o no mencionan ningún lugar. Vuelve a intentarlo o elimínalos.</string>
     <string name="homePlaces_reviewFailed" formatted="false">No se pudo leer este enlace</string>
@@ -1182,6 +1193,12 @@
     <string name="tripPlanner_edit" formatted="false">Editar viaje</string>
     <string name="tripPlanner_editHint" formatted="false">Mantén presionada una parada y arrástrala para reordenarla o pasarla a otro día.</string>
     <string name="tripPlanner_nameLabel" formatted="false">Nombre del viaje</string>
+    <string name="tripPlanner_addDay" formatted="false">Agregar un día</string>
+    <string name="tripPlanner_removeLastDay" formatted="false">Quitar el último día</string>
+    <string name="tripPlanner_lastDayFull" formatted="false">Primero mueve los lugares de %{day} a otro día o a Sin planificar.</string>
+    <string name="tripPlanner_changeStartDate" formatted="false">Cambiar fecha de inicio</string>
+    <string name="tripPlanner_startDateNote" formatted="false">Tus días, lugares y horas de inicio se mueven a las nuevas fechas. Las reservaciones que hiciste en otro lado, como hoteles o mesas, no cambian.</string>
+    <string name="tripPlanner_startDateMoved" formatted="false">Este viaje ahora empieza el %{date} por un cambio en otro dispositivo. Revisa la fecha antes de guardar.</string>
     <string name="tripPlanner_addPlace" formatted="false">Agregar un lugar</string>
     <string name="tripPlanner_addPlaceTo" formatted="false">Agregar un lugar al %{day}</string>
     <string name="tripPlanner_removeStop" formatted="false">Quitar %{name}</string>

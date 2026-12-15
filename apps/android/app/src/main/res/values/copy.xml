@@ -261,6 +261,16 @@
     <string name="share_continueSaved" formatted="false">Continue with saved</string>
     <string name="share_finishFailed" formatted="false">Saved, but couldn’t finish</string>
     <string name="share_success" formatted="false">Saved to Shelvr</string>
+    <string name="share_checking" formatted="false">Checking for places…</string>
+    <string name="share_checkAgain" formatted="false">Check again</string>
+    <string name="share_statusUnknown" formatted="false">Couldn’t check for places</string>
+    <string name="share_progressUnavailable" formatted="false">Place results unavailable</string>
+    <string name="share_noPlaces" formatted="false">No places found</string>
+    <string name="share_partialNone" formatted="false">Couldn’t read all of this post</string>
+    <string name="share_partialFound" formatted="false">Some places may be missing.</string>
+    <string name="share_placesSkipped" formatted="false">Shelvr didn’t add places from this link.</string>
+    <string name="share_savedLinkHelp" formatted="false">Check Shelvr under %{library} → %{allSaves} to see if the link is there.</string>
+    <string name="share_readFailedHelp" formatted="false">If the link appears in Shelvr under %{library} → %{allSaves}, open it and tap %{retry} if available.</string>
     <string name="share_queued" formatted="false">Added. Open Shelvr to finish saving.</string>
     <string name="share_queuedSignIn" formatted="false">Added. Open Shelvr and sign in to finish saving.</string>
     <string name="account_signingIn" formatted="false">Signing in</string>
@@ -818,6 +828,7 @@
     </plurals>
     <string name="homePlaces_noPlaceReading" formatted="false">Finding places…</string>
     <string name="homePlaces_noPlaceNone" formatted="false">No place in this one</string>
+    <string name="homePlaces_noPlaceSkipped" formatted="false">No places added</string>
     <string name="homePlaces_reviewTitle" formatted="false">Saves without a place</string>
     <string name="homePlaces_reviewBody" formatted="false">Shelvr couldn\'t read these, or they didn\'t name a place. Try one again or delete it.</string>
     <string name="homePlaces_reviewFailed" formatted="false">Couldn\'t read this link</string>
@@ -1153,6 +1164,12 @@
     <string name="tripPlanner_edit" formatted="false">Edit trip</string>
     <string name="tripPlanner_editHint" formatted="false">Hold a stop and drag it to reorder, or onto another day.</string>
     <string name="tripPlanner_nameLabel" formatted="false">Trip name</string>
+    <string name="tripPlanner_addDay" formatted="false">Add a day</string>
+    <string name="tripPlanner_removeLastDay" formatted="false">Remove last day</string>
+    <string name="tripPlanner_lastDayFull" formatted="false">Move %{day}’s places to another day or Unplanned first.</string>
+    <string name="tripPlanner_changeStartDate" formatted="false">Change start date</string>
+    <string name="tripPlanner_startDateNote" formatted="false">Your days, places and start times move to the new dates. Bookings you made elsewhere, like hotels or tables, don’t change.</string>
+    <string name="tripPlanner_startDateMoved" formatted="false">This trip now starts on %{date} after a change on another device. Check the date before you save.</string>
     <string name="tripPlanner_addPlace" formatted="false">Add a place</string>
     <string name="tripPlanner_addPlaceTo" formatted="false">Add a place to %{day}</string>
     <string name="tripPlanner_removeStop" formatted="false">Remove %{name}</string>
