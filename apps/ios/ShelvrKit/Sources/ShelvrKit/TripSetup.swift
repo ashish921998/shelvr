@@ -130,11 +130,11 @@ public struct TripSetup: Sendable, Equatable {
   }
 
   public mutating func chooseCountries(_ codes: [String], keepingCity: Bool) {
-    countries = codes
     if !keepingCity, !fixedPlace {
-      if !city.isEmpty { stay = nil }
+      if !city.isEmpty || Set(codes) != Set(countries) { stay = nil }
       city = ""
     }
+    countries = codes
   }
 
   public mutating func changePlace() {

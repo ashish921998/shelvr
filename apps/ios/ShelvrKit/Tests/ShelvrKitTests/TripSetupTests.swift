@@ -214,3 +214,14 @@ import Testing
   setup.toggle(TripSetup.mainGroups[0])
   #expect(setup.planRequest != first)
 }
+
+@Test func changingCountriesClearsTheStay() {
+  var setup = TripSetup(city: "")
+  setup.chooseCountries(["PT"], keepingCity: false)
+  setup.stay = .init(kind: .hotel, name: "Memmo Alfama", lat: 38.71, lng: -9.13)
+  setup.chooseCountries(["PT"], keepingCity: false)
+  #expect(setup.stay != nil)
+  setup.chooseCountries(["JP"], keepingCity: false)
+  #expect(setup.stay == nil)
+  #expect(setup.countries == ["JP"])
+}
