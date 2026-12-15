@@ -3,7 +3,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { TestConvexForDataModel } from "convex-test";
-import { newConvexTest, seedNotes, signedInUser } from "./test.setup";
+import {
+  newConvexTest,
+  seedNotes,
+  setTestConsent,
+  signedInUser,
+} from "./test.setup";
 
 import { api, internal } from "./_generated/api";
 import type { DataModel, Id } from "./_generated/dataModel";
@@ -645,6 +650,43 @@ describe("share extension credentials", () => {
         await post(base, "/share/progress", { operationId }, token)
       ).json(),
     ).toEqual({ status: "ready", cities: ["Paris"], places: ["Park"] });
+    await base.run((ctx) =>
+      ctx.db.patch(items[0]._id, { places: [], enrichment: "partial" }),
+    );
+    expect(
+      await (
+        await post(base, "/share/progress", { operationId }, token)
+      ).json(),
+    ).toEqual({
+      status: "ready",
+      cities: ["Paris"],
+      places: [],
+      partial: true,
+    });
+    await base.run((ctx) => setTestConsent(ctx, userId, "declined"));
+    expect(
+      await (
+        await post(base, "/share/progress", { operationId }, token)
+      ).json(),
+    ).toEqual({
+      status: "ready",
+      cities: ["Paris"],
+      places: [],
+      partial: true,
+      aiOff: true,
+    });
+    await base.run((ctx) => ctx.db.patch(items[0]._id, { places: undefined }));
+    expect(
+      await (
+        await post(base, "/share/progress", { operationId }, token)
+      ).json(),
+    ).toEqual({
+      status: "ready",
+      cities: ["Paris"],
+      partial: true,
+      placesSkipped: true,
+      aiOff: true,
+    });
     const other = await signedInUser(base, { session: true, pro: true });
     const foreign = await other.t.action(api.appIntents.issueShareToken, {});
     expect(

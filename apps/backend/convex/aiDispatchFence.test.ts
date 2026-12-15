@@ -606,6 +606,84 @@ it("shows complete names before the model finishes and clears previews on settle
   expect(op?.sharePreview).toBeUndefined();
 });
 
+it.each([
+  ["partial", [], true],
+  ["partial", ["Park"], true],
+  ["no_article", [], false],
+  [undefined, [], false],
+] as const)(
+  "marks a %s ready save with places %j as partial only when its read was incomplete",
+  async (enrichment, places, partial) => {
+    const f = await sharedLink();
+    await f.t.run((ctx) =>
+      ctx.db.patch(f.itemId, {
+        status: "ready",
+        enrichment,
+        places: [...places],
+      }),
+    );
+    const progress = await f.progress();
+    expect(progress).toEqual({
+      status: "ready",
+      places: [...places],
+      ...(partial ? { partial: true } : {}),
+    });
+    if (!partial) expect(progress).not.toHaveProperty("partial");
+  },
+);
+
+it.each([
+  [undefined, false],
+  [undefined, true],
+  ["partial", true],
+] as const)(
+  "reports skipped places for a %s ready save never classified (declined %s)",
+  async (enrichment, declined) => {
+    const f = await sharedLink();
+    await f.t.run((ctx) =>
+      ctx.db.patch(f.itemId, {
+        status: "ready",
+        enrichment,
+        places: undefined,
+      }),
+    );
+    if (declined) await invalidate(f, "declined");
+    expect(await f.progress()).toEqual({
+      status: "ready",
+      placesSkipped: true,
+      ...(enrichment === "partial" ? { partial: true } : {}),
+      ...(enrichment === "partial" && declined ? { aiOff: true } : {}),
+    });
+  },
+);
+
+it.each([{ places: [] }, { places: ["Park"] }])(
+  "never reports skipped places for a classified save with places $places after a decline",
+  async ({ places }) => {
+    const f = await sharedLink();
+    await f.t.run((ctx) => ctx.db.patch(f.itemId, { status: "ready", places }));
+    await invalidate(f, "declined");
+    expect(await f.progress()).toEqual({ status: "ready", places });
+  },
+);
+
+it("never reports skipped places while a declined account's save is processing", async () => {
+  const f = await sharedLink();
+  await invalidate(f, "declined");
+  expect(await f.progress()).toEqual({ status: "processing" });
+});
+
+it.each(["processing", "failed"] as const)(
+  "never reports partial while a save is %s",
+  async (status) => {
+    const f = await sharedLink();
+    await f.t.run((ctx) =>
+      ctx.db.patch(f.itemId, { status, enrichment: "partial" }),
+    );
+    expect(await f.progress()).toEqual({ status });
+  },
+);
+
 it("scopes early names to the live owner and run, respecting consent", async () => {
   const f = await sharedLink();
   const publish = (runId: string) =>
