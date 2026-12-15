@@ -268,7 +268,8 @@ struct CityTripView: View {
 
   private func centerOnCity(_ city: String) {
     Task {
-      guard let found = await backend.tripCityCenter(city, locale: copy.locale), trip?.framed(for: .all).isEmpty == true else { return }
+      guard let found = await backend.tripCityCenter(city, locale: copy.locale), trip?.framed(for: .all).isEmpty == true,
+        !camera.positionedByUser else { return }
       camera = .region(MKCoordinateRegion(center: found.center, latitudinalMeters: 20_000, longitudinalMeters: 20_000))
     }
   }
