@@ -261,6 +261,9 @@ struct TripStayEditSheet: View {
     NavigationStack {
       ScrollView {
         VStack(alignment: .leading, spacing: 10) {
+          Text(copy("tripSetup.stayTitle")).displayFont(.title).foregroundStyle(palette.foreground)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityAddTraits(.isHeader)
           TripStayPicker(city: city, stay: $draft)
           if failed {
             Text(copy("tripPlanner.editFailed")).font(.footnote).foregroundStyle(palette.muted)
@@ -269,7 +272,9 @@ struct TripStayEditSheet: View {
         .padding(20)
       }
       .disabled(busy)
-      .sheetTitle(copy("tripSetup.stayTitle"))
+      .navigationTitle(copy("tripSetup.stayTitle"))
+      .toolbarTitleDisplayMode(.inline)
+      .toolbar(removing: .title)
       .toolbar {
         ToolbarItem(placement: .cancellationAction) { Button(copy("common.cancel")) { dismiss() } }
         ToolbarItem(placement: .confirmationAction) { Button(copy("common.save")) { save() }.disabled(busy) }

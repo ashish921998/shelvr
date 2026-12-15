@@ -55,6 +55,7 @@ struct TripPlannerFlow: View {
     }
     .animation(.snappy, value: setup.step)
     .animation(.snappy, value: phase)
+    .onChange(of: setup.step) { if !busy { phase = .editing } }
     .socialOperation(gate, failure: copy("tripPlanner.editFailed"), close: copy("common.close"))
     .sheet(isPresented: $choosingCountries) {
       TripCountryPicker(title: copy("tripSetup.countries"), selected: setup.countries, limit: 12) { codes in
