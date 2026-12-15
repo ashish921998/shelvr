@@ -577,6 +577,44 @@ async function sendThroughExpo(
   }
 }
 
+async function pollReceipts(recipients: Recipient[]): Promise<Recipient[]> {
+  const awaiting = recipients.filter(
+    (recipient) => recipient.state === "receipt",
+  );
+  if (!awaiting.length) return recipients;
+  try {
+    const response = z
+      .object({ data: z.record(z.string(), resultSchema) })
+      .parse(
+        await post("getReceipts", {
+          ids: awaiting.map((recipient) => recipient.ticketId),
+        }),
+      );
+    return recipients.map((recipient): Recipient => {
+      if (recipient.state !== "receipt") return recipient;
+      const result = response.data[recipient.ticketId];
+      if (!result) {
+        return { ...recipient, error: "receipt_pending" };
+      }
+      if (result.status === "ok") {
+        return {
+          token: recipient.token,
+          locale: recipient.locale,
+          state: "delivered",
+          ticketId: recipient.ticketId,
+        };
+      }
+      return failedResult(recipient, result);
+    });
+  } catch (error) {
+    return recipients.map((recipient) =>
+      recipient.state === "receipt"
+        ? { ...recipient, error: String(error) }
+        : recipient,
+    );
+  }
+}
+
 async function exchange(
   ctx: ActionCtx,
   initial: Recipient[],
@@ -585,43 +623,7 @@ async function exchange(
   maxAgeMs: number,
   message: (recipient: Recipient) => PushMessage,
 ): Promise<Recipient[]> {
-  let recipients = initial;
-  const awaiting = recipients.filter(
-    (recipient) => recipient.state === "receipt",
-  );
-  if (awaiting.length) {
-    try {
-      const response = z
-        .object({ data: z.record(z.string(), resultSchema) })
-        .parse(
-          await post("getReceipts", {
-            ids: awaiting.map((recipient) => recipient.ticketId),
-          }),
-        );
-      recipients = recipients.map((recipient): Recipient => {
-        if (recipient.state !== "receipt") return recipient;
-        const result = response.data[recipient.ticketId];
-        if (!result) {
-          return { ...recipient, error: "receipt_pending" };
-        }
-        if (result.status === "ok") {
-          return {
-            token: recipient.token,
-            locale: recipient.locale,
-            state: "delivered",
-            ticketId: recipient.ticketId,
-          };
-        }
-        return failedResult(recipient, result);
-      });
-    } catch (error) {
-      recipients = recipients.map((recipient) =>
-        recipient.state === "receipt"
-          ? { ...recipient, error: String(error) }
-          : recipient,
-      );
-    }
-  }
+  let recipients = await pollReceipts(initial);
   const registered = new Set(registrations.map(({ token }) => token));
   recipients = recipients.map(
     (recipient): Recipient =>
@@ -1061,29 +1063,25 @@ export const sendTripEve = internalAction({
       { reminderId },
     );
     if (!delivery) return null;
-    const polled = await exchange(
-      ctx,
-      delivery.recipients.filter(
-        ({ state }) => !delivery.receiptsOnly || state === "receipt",
-      ),
-      delivery.registrations,
-      reminderId,
-      TRIP_EVE_MAX_AGE_MS,
-      (recipient) => ({
-        ...tripEveCopy(recipient.locale, delivery.city, delivery.count),
-        data: {
-          url: `/trip-plan/${delivery.tripId}`,
-          kind: TRIP_EVE_KIND,
-          notificationId: reminderId,
-        },
-        sound: "default",
-        channelId: "save-reminders",
-      }),
-    );
-    const recipients = delivery.recipients.map(
-      (recipient) =>
-        polled.find(({ token }) => token === recipient.token) ?? recipient,
-    );
+    const recipients = delivery.receiptsOnly
+      ? await pollReceipts(delivery.recipients)
+      : await exchange(
+          ctx,
+          delivery.recipients,
+          delivery.registrations,
+          reminderId,
+          TRIP_EVE_MAX_AGE_MS,
+          (recipient) => ({
+            ...tripEveCopy(recipient.locale, delivery.city, delivery.count),
+            data: {
+              url: `/trip-plan/${delivery.tripId}`,
+              kind: TRIP_EVE_KIND,
+              notificationId: reminderId,
+            },
+            sound: "default",
+            channelId: "save-reminders",
+          }),
+        );
     await ctx.runMutation(internal.notificationDelivery.finishTripEve, {
       reminderId,
       attempt: delivery.attempt,

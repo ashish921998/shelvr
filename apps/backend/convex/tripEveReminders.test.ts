@@ -948,6 +948,69 @@ describe("a held reminder", () => {
   const MOVED = "2026-09-27";
   const LEASE = 5 * 60 * 1000;
 
+  it("sends nothing when a held reminder's receipt comes back with a retryable error, and reaches that phone once the date is back", async () => {
+    const { t, prepare, rows } = await setup();
+    await prepare();
+    const [queued] = await rows();
+    await t.run(async (ctx) => {
+      await ctx.db.patch(queued._id, {
+        deliveryAttempts: 1,
+        deliverySentAt: EVE,
+        deliveryNextAttemptAt: EVE,
+        deliveryRecipients: [
+          {
+            token: "token-a",
+            locale: "en",
+            state: "receipt",
+            ticketId: "ticket-a",
+          },
+        ],
+      });
+      const trip = await ctx.db.query("tripPlans").unique();
+      await ctx.db.patch(trip!._id, { startDate: MOVED });
+    });
+    const provider = vi.fn().mockImplementation(async (url: string) =>
+      url.endsWith("/getReceipts")
+        ? json({
+            "ticket-a": {
+              status: "error",
+              message: "rate",
+              details: { error: "MessageRateExceeded" },
+            },
+          })
+        : json([{ status: "ok", id: "ticket-a2" }]),
+    );
+    vi.stubGlobal("fetch", provider);
+    vi.setSystemTime(EVE + 1000);
+    await t.action(internal.notificationDelivery.sendTripEve, {
+      reminderId: queued._id,
+    });
+    expect(provider.mock.calls.map(([url]) => url)).toEqual([
+      expect.stringMatching(/getReceipts$/),
+    ]);
+    const [held] = await rows();
+    expect(held.deliveryStatus).toBe("pending");
+    expect(held.deliveryRecipients).toMatchObject([
+      { token: "token-a", state: "pending" },
+    ]);
+    await t.run(async (ctx) => {
+      const trip = await ctx.db.query("tripPlans").unique();
+      await ctx.db.patch(trip!._id, { startDate: START });
+    });
+    vi.setSystemTime(held.deliveryNextAttemptAt! + LEASE);
+    await t.action(internal.notificationDelivery.sendTripEve, {
+      reminderId: queued._id,
+    });
+    const sends = provider.mock.calls.filter(([url]) =>
+      String(url).endsWith("/send"),
+    );
+    expect(
+      sends.map(([, init]) =>
+        JSON.parse(init.body).map((message: { to: string }) => message.to),
+      ),
+    ).toEqual([["token-a"]]);
+  });
+
   it("checks receipts already owed while the date is moved, but sends to no pending phone", async () => {
     const { t, userId, prepare, rows } = await setup();
     await t.run((ctx) =>
