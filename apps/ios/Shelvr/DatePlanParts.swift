@@ -132,6 +132,7 @@ struct DateWhenSheet: View {
         VStack(alignment: .leading, spacing: ShelvrStyle.Space.inset) {
           DatePicker(copy("datePlan.when"), selection: dayDate, in: PlanDay.today().date..., displayedComponents: .date)
             .datePickerStyle(.graphical)
+            .environment(\.timeZone, .gmt)
             .tint(palette.primaryText)
           if minutes != nil {
             DatePicker(copy("datePlan.startTime"), selection: time, displayedComponents: .hourAndMinute)
@@ -155,7 +156,7 @@ struct DateWhenSheet: View {
   }
 
   private var dayDate: Binding<Date> {
-    Binding { day.date } set: { day = PlanDay.today(now: $0) }
+    Binding { day.date } set: { day = PlanDay.today(timeZone: .gmt, now: $0) }
   }
 
   private var time: Binding<Date> {

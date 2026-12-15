@@ -85,6 +85,7 @@ struct CityDateView: View {
         for try await plans in backend.savedDatePlans(from: day, to: day) {
           let first = dayPlans == nil
           dayPlans = plans
+          savedHere.subtract(plans.map { saveKey($0.evening, on: day) })
           if first { matchSavedOrder() }
         }
       }
@@ -376,7 +377,7 @@ struct CityDateView: View {
     let match = dayPlans?.first { $0.matches(stops) }
     if let match, replacing != nil {
       Button(copy("common.done")) { Task { await finishMatchingEdit(at: match._id) } }.buttonStyle(ShelvrPrimaryStyle(compact: true))
-    } else if match != nil || savedHere.contains(saveKey(stops)) {
+    } else if match != nil || savedHere.contains(saveKey(stops, on: day)) {
       let saved = Label(copy("datePlan.savedToDay", ["day": shortDay]), systemImage: "checkmark.circle.fill")
         .font(.headline).foregroundStyle(palette.primaryText)
       let calendar = Button(copy("goOut.viewCalendar")) { open(.calendar(day, city: city)) }.font(.subheadline.bold()).tint(palette.primaryText)
@@ -445,7 +446,7 @@ struct CityDateView: View {
     return DateInvite.message(copy: copy, city: city, when: when, stops: names)
   }
 
-  private func saveKey(_ stops: [EveningStop]) -> String {
+  private func saveKey(_ stops: [EveningStop], on day: PlanDay) -> String {
     day.key + stops.map { "\($0.lat),\($0.lng)" }.joined(separator: ";")
   }
 
@@ -548,15 +549,12 @@ struct CityDateView: View {
     do {
       let id = try await backend.saveDatePlan(city: city, day: day, stops: stops, listID: listID)
       guard backend.userID == owner, backend.sessionGeneration == session else { return }
-      savedHere.insert(saveKey(stops))
+      savedHere.insert(saveKey(stops, on: day))
       if let replaced {
-        savedHere.remove(saveKey(replaced.evening))
+        savedHere.remove(saveKey(replaced.evening, on: day))
         try? await backend.deleteDatePlan(replaced._id)
       }
-      if editing {
-        savedDay = day
-        finishEdit(at: id)
-      }
+      if editing { finishEdit(at: id, on: day) }
     } catch {
       guard backend.userID == owner, backend.sessionGeneration == session else { return }
       let reason = PastedLink.planningFailure(error)
@@ -604,10 +602,10 @@ struct CityDateView: View {
 
   private func finishMatchingEdit(at id: String) async {
     if let replacing, replacing._id != id { try? await backend.deleteDatePlan(replacing._id) }
-    finishEdit(at: id)
+    finishEdit(at: id, on: day)
   }
 
-  private func finishEdit(at id: String) {
+  private func finishEdit(at id: String, on day: PlanDay) {
     replacing = nil
     minutes = nil
     timeEdited = false
