@@ -646,6 +646,10 @@ async function exchange(
     maxAgeMs,
     message,
   );
+  if (direct.size > 0 && !(await maySend()))
+    return recipients.map(
+      (recipient) => direct.get(recipient.token) ?? recipient,
+    );
   const expo = await sendThroughExpo(
     recipients.filter((recipient) => !direct.has(recipient.token)),
     registrations,

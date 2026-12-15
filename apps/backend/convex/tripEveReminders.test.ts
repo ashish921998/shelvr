@@ -786,7 +786,9 @@ describe("moving a trip's start date", () => {
   it("queues in the new time zone when no reminder exists yet", async () => {
     const { t, prepare, rows } = await dated();
     await t.run(async (ctx) => {
-      const preferences = await ctx.db.query("notificationPreferences").unique();
+      const preferences = await ctx.db
+        .query("notificationPreferences")
+        .unique();
       await ctx.db.patch(preferences!._id, { timezone: "America/Los_Angeles" });
     });
     await prepare(Date.parse("2026-09-26T01:00:00Z"));
@@ -843,7 +845,9 @@ describe("moving a trip's start date", () => {
     await prepare();
     const [queued] = await rows();
     await sendAt(EVE + 1000, queued._id);
-    await t.run((ctx) => ctx.db.patch(queued._id, { deliveryStatus: "failed" }));
+    await t.run((ctx) =>
+      ctx.db.patch(queued._id, { deliveryStatus: "failed" }),
+    );
     await moveTo(MOVED);
     await moveTo(START);
     await prepare(EVE + HOUR);
@@ -1138,6 +1142,72 @@ describe("a held reminder", () => {
           JSON.parse(init.body).map((message: { to: string }) => message.to),
         ),
     ).toEqual([["token-b"]]);
+  });
+
+  it("sends nothing through Expo when the trip's date moves during a direct send", async () => {
+    const ec = await crypto.subtle.generateKey(
+      { name: "ECDSA", namedCurve: "P-256" },
+      true,
+      ["sign", "verify"],
+    );
+    const der = await crypto.subtle.exportKey("pkcs8", ec.privateKey);
+    vi.stubEnv("APNS_KEY_ID", "APNSKEY1");
+    vi.stubEnv("APNS_TEAM_ID", "TEAM123456");
+    vi.stubEnv(
+      "APNS_PRIVATE_KEY",
+      `-----BEGIN PRIVATE KEY-----\n${btoa(String.fromCharCode(...new Uint8Array(der)))}\n-----END PRIVATE KEY-----\n`,
+    );
+    const { t, userId, prepare, rows } = await setup({ device: false });
+    await t.run(async (ctx) => {
+      await ctx.db.insert("notificationDevices", {
+        userId,
+        token: "token-native",
+        nativeToken: "a1b2c3",
+        nativeKind: "apns",
+        registrationId: "native-registration",
+        platform: "ios",
+        locale: "en",
+        enabled: true,
+        lastSeenAt: EVE,
+      });
+      await ctx.db.insert("notificationDevices", {
+        userId,
+        token: "token-expo",
+        platform: "android",
+        locale: "en",
+        enabled: true,
+        lastSeenAt: EVE,
+      });
+    });
+    const moveTrip = (startDate: string) =>
+      t.run(async (ctx) => {
+        const trip = await ctx.db.query("tripPlans").unique();
+        await ctx.db.patch(trip!._id, { startDate });
+      });
+    const provider = vi.fn().mockImplementation(async (url: string) => {
+      if (new URL(url).hostname === "exp.host")
+        return json([{ status: "ok", id: "ticket-expo" }]);
+      await moveTrip(MOVED);
+      return new Response(null, {
+        status: 200,
+        headers: { "apns-id": "apns-1" },
+      });
+    });
+    vi.stubGlobal("fetch", provider);
+    await prepare();
+    const [queued] = await rows();
+    await t.action(internal.notificationDelivery.sendTripEve, {
+      reminderId: queued._id,
+    });
+    expect(
+      provider.mock.calls.map(([url]) => new URL(String(url)).hostname),
+    ).toEqual(["api.push.apple.com"]);
+    const [held] = await rows();
+    expect(held.deliveryStatus).toBe("pending");
+    expect(held.deliveryRecipients).toMatchObject([
+      { token: "token-native", state: "delivered" },
+      { token: "token-expo", state: "pending" },
+    ]);
   });
 
   it("checks receipts already owed while the date is moved, but sends to no pending phone", async () => {
