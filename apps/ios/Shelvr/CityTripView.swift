@@ -102,7 +102,7 @@ struct CityTripView: View {
               Button(copy("tripPlanner.changeStartDate")) { changingStart = TripStartChange(original: start) }
             }
             if trip.days.count < TripSetup.maxDays {
-              Button(copy("tripPlanner.addDay")) { setDays(trip.days.count + 1, from: trip.days.count) }.disabled(busy)
+              Button(copy("tripPlanner.addDay")) { setDays(trip.days.count + 1, from: trip.days.count) }.disabled(changingDays)
             }
             if trip.days.count > 1 {
               Button(copy("tripPlanner.removeLastDay")) {
@@ -112,7 +112,7 @@ struct CityTripView: View {
                   AccessibilityNotification.Announcement(copy("tripPlanner.lastDayFull", ["day": dayTitle(trip.days.count)])).post()
                 }
               }
-              .disabled(busy)
+              .disabled(changingDays)
             }
             Button(copy("tripPlanner.delete"), role: .destructive) { confirmingDeletion = true }
           } label: { Label(copy("tripPlanner.tripActions"), systemImage: "ellipsis.circle") }
@@ -262,6 +262,8 @@ struct CityTripView: View {
   }
 
   private static let listTop = "trip-list-top"
+
+  private var changingDays: Bool { busy || savingStarts.values.contains { $0 > 0 } }
 
   @ViewBuilder private var notices: some View {
     if let undo {
