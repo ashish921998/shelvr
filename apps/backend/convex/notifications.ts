@@ -45,7 +45,6 @@ import {
   HOUR_SAMPLE_WINDOW_MS,
   IGNORED_STREAK,
   MAX_LATE_MS,
-  MIN_GAP_MS,
   WEEK_MS,
   WEEKLY_LIMIT,
   openedTooRecently,
@@ -58,8 +57,9 @@ import {
 } from "./model/saveReminders";
 import { placeKey } from "./model/plan";
 import {
-  countedEves,
+  recentEves,
   nextTripEveAt,
+  pushedRecently,
   tripDateReminded,
   tripEveDateRange,
   tripEveDue,
@@ -884,16 +884,9 @@ export const prepareSaveReminder = internalMutation({
             (digest.deliveryAttempts ?? 0) > 0),
       )
       .map((digest) => digest.createdAt);
-    const tripEvesSent = (
-      await countedEves(
-        ctx,
-        await ctx.db
-          .query("tripEveReminders")
-          .withIndex("by_user", (q) => q.eq("userId", userId))
-          .order("desc")
-          .take(3 * WEEKLY_LIMIT),
-      )
-    ).map((eve) => eve.createdAt);
+    const tripEvesSent = (await recentEves(ctx, userId, now, WEEK_MS)).map(
+      (eve) => eve.createdAt,
+    );
     const upcomingEveAt = await upcomingTripEveAt(
       ctx,
       userId,
@@ -1035,29 +1028,6 @@ export const prepareDueTripEves = internalMutation({
     return null;
   },
 });
-
-async function pushedRecently(
-  ctx: QueryCtx,
-  userId: string,
-  now: number,
-): Promise<boolean> {
-  const [eves, reminders] = await Promise.all([
-    ctx.db
-      .query("tripEveReminders")
-      .withIndex("by_user", (q) => q.eq("userId", userId))
-      .order("desc")
-      .take(2),
-    ctx.db
-      .query("saveReminders")
-      .withIndex("by_user", (q) => q.eq("userId", userId))
-      .order("desc")
-      .take(2),
-  ]);
-  return [...(await countedEves(ctx, eves)), ...reminders].some(
-    (row) =>
-      row.deliveryStatus !== "failed" && now - row.createdAt < MIN_GAP_MS,
-  );
-}
 
 async function newerTripTakesEve(
   ctx: QueryCtx,

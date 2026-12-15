@@ -1,5 +1,7 @@
 package app.shelvr.kit.city
 
+import app.shelvr.kit.map.PlaceIdentity
+import app.shelvr.kit.map.Text
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -39,12 +41,10 @@ object TripEdit {
     fun alreadyOnTrip(place: TripSearchPlace, trip: CityTrip): Boolean =
         (trip.days.flatten() + trip.unplanned).any { stop ->
             if (stop.appleId != null && place.appleId != null) return@any stop.appleId == place.appleId
-            if (CityPlace.km(stop.lat, stop.lng, place.lat, place.lng) > 0.3) return@any false
-            if (CityPlace.key(stop.name) == CityPlace.key(place.name)) return@any true
-            EveningStop.containsRun(EveningStop.words(stop.name), EveningStop.words(place.name))
+            PlaceIdentity.nearNamesake(stop.name, stop.lat, stop.lng, place.name, place.lat, place.lng)
         }
 
-    fun renamed(input: String, current: String?): Boolean = CityPlace.collapseWhitespace(input) != (current ?: "")
+    fun renamed(input: String, current: String?): Boolean = Text.whitespaceWords(input).joinToString(" ") != (current ?: "")
 
     fun validTime(input: String): Boolean = input.isEmpty() || TIME.matches(input)
 }

@@ -1,10 +1,10 @@
 package app.shelvr.kit.social
 
-import app.shelvr.kit.city.CityPlace
 import app.shelvr.kit.city.ConvexCall
-import app.shelvr.kit.city.EveningStop
 import app.shelvr.kit.city.PlanLink
 import app.shelvr.kit.city.WholeNumber
+import app.shelvr.kit.map.PlaceIdentity
+import app.shelvr.kit.map.Text
 import app.shelvr.kit.passport.PassportSection
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -63,14 +63,10 @@ data class SharedListDetail(
 
         fun matches(name: String, lat: Double, lng: Double, apple: String?, item: String?): Boolean {
             if (apple != null && appleId != null) return apple == appleId
-            val key = CityPlace.key(this.name)
-            val next = CityPlace.key(name)
-            if (item != null && itemId == item && key == next) return true
+            if (item != null && itemId == item && Text.key(this.name) == Text.key(name)) return true
             val a = this.lat ?: return false
             val b = this.lng ?: return false
-            if (CityPlace.km(a, b, lat, lng) > 0.3) return false
-            if (key == next) return true
-            return EveningStop.containsRun(EveningStop.words(this.name), EveningStop.words(name))
+            return PlaceIdentity.nearNamesake(this.name, a, b, name, lat, lng)
         }
     }
 

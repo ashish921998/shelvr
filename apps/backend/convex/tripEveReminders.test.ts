@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
+import { moveTripEves } from "./model/tripEve";
 import { newConvexTest, signedInUser } from "./test.setup";
 
 const HOUR = 60 * 60 * 1000;
@@ -36,6 +37,7 @@ async function setup({
   article = false,
   newerTrip = false,
   newerTripAt = createdAt,
+  moreTrips = 0,
 }: {
   device?: boolean;
   preferences?: Partial<Doc<"notificationPreferences">>;
@@ -47,6 +49,7 @@ async function setup({
   article?: boolean;
   newerTrip?: boolean;
   newerTripAt?: number;
+  moreTrips?: number;
 } = {}) {
   const t = newConvexTest();
   vi.setSystemTime(EVE - 10 * DAY);
@@ -89,31 +92,34 @@ async function setup({
     return id;
   });
   vi.setSystemTime(newerTripAt);
-  const newerTripId = !newerTrip
-    ? undefined
-    : await t.run(async (ctx) => {
-        const id = await ctx.db.insert("tripPlans", {
-          userId,
-          city: "Porto",
-          startDate: START,
-          dayCount: 2,
-          pace: "balanced",
-          interests: [],
-          stopCount: 1,
-          savedCount: 1,
-        });
-        await ctx.db.insert("tripStops", {
-          tripId: id,
-          userId,
-          day: 1,
-          order: 0,
-          source: "save",
-          name: "Place",
-          lat: 38.7,
-          lng: -9.1,
-        });
-        return id;
+  const insertTrip = () =>
+    t.run(async (ctx) => {
+      const id = await ctx.db.insert("tripPlans", {
+        userId,
+        city: "Porto",
+        startDate: START,
+        dayCount: 2,
+        pace: "balanced",
+        interests: [],
+        stopCount: 1,
+        savedCount: 1,
       });
+      await ctx.db.insert("tripStops", {
+        tripId: id,
+        userId,
+        day: 1,
+        order: 0,
+        source: "save",
+        name: "Place",
+        lat: 38.7,
+        lng: -9.1,
+      });
+      return id;
+    });
+  const newerTripId = newerTrip ? await insertTrip() : undefined;
+  const moreTripIds = [];
+  for (let index = 0; index < moreTrips; index++)
+    moreTripIds.push(await insertTrip());
   vi.setSystemTime(EVE);
   await t.run(async (ctx) => {
     if (withPreferences)
@@ -143,7 +149,17 @@ async function setup({
     t
       .run((ctx) => ctx.db.system.query("_scheduled_functions").collect())
       .then((all) => all.filter((job) => pattern.test(job.name)));
-  return { t, user, userId, tripId, newerTripId, prepare, rows, jobs };
+  return {
+    t,
+    user,
+    userId,
+    tripId,
+    newerTripId,
+    moreTripIds,
+    prepare,
+    rows,
+    jobs,
+  };
 }
 
 describe("choosing the trip eve push", () => {
@@ -1481,4 +1497,297 @@ describe("a held reminder", () => {
       ).toHaveLength(expected);
     },
   );
+});
+
+describe("a reminder held by a date change", () => {
+  const MOVED = "2026-09-27";
+  const LEASE = 5 * 60 * 1000;
+  type Context = Awaited<ReturnType<typeof setup>>;
+
+  const moveTrip = (
+    { t }: Context,
+    tripId: Id<"tripPlans">,
+    startDate: string,
+  ) => t.run((ctx) => ctx.db.patch(tripId, { startDate }));
+  const editStartDate = (
+    { t }: Context,
+    tripId: Id<"tripPlans">,
+    startDate: string,
+  ) =>
+    t.run(async (ctx) => {
+      const trip = await ctx.db.get(tripId);
+      await moveTripEves(ctx, trip!, startDate);
+      await ctx.db.patch(tripId, { startDate });
+    });
+  const sendAt = async (
+    { t }: Context,
+    at: number,
+    reminderId: Id<"tripEveReminders">,
+  ) => {
+    vi.setSystemTime(at);
+    await t.action(internal.notificationDelivery.sendTripEve, { reminderId });
+  };
+  const prepareAt = ({ t }: Context, tripId: Id<"tripPlans">, now: number) =>
+    t.mutation(internal.notifications.prepareTripEve, { tripId, now });
+  const expoSends = (provider: ReturnType<typeof vi.fn>) =>
+    provider.mock.calls.filter(([url]) => String(url).endsWith("/send"));
+
+  it.each([
+    ["stopped before building a push", "oauth2.googleapis.com", 1],
+    ["may have reached the provider", "fcm.googleapis.com", 0],
+  ] as const)(
+    "lets an older trip take the evening when the newer trip's claimed reminder %s only if nothing was sent",
+    async (_, movesAt, olderRows) => {
+      const rsa = await crypto.subtle.generateKey(
+        {
+          name: "RSASSA-PKCS1-v1_5",
+          modulusLength: 2048,
+          publicExponent: new Uint8Array([1, 0, 1]),
+          hash: "SHA-256",
+        },
+        true,
+        ["sign", "verify"],
+      );
+      const der = await crypto.subtle.exportKey("pkcs8", rsa.privateKey);
+      vi.stubEnv(
+        "FCM_SERVICE_ACCOUNT",
+        JSON.stringify({
+          project_id: "shelvr-test",
+          client_email: "push@shelvr-test.iam.gserviceaccount.com",
+          private_key: `-----BEGIN PRIVATE KEY-----\n${btoa(String.fromCharCode(...new Uint8Array(der)))}\n-----END PRIVATE KEY-----\n`,
+        }),
+      );
+      const context = await setup({ device: false, newerTrip: true });
+      const { t, userId, tripId, rows } = context;
+      const newerTripId = context.newerTripId!;
+      await t.run((ctx) =>
+        ctx.db.insert("notificationDevices", {
+          userId,
+          token: "token-native",
+          nativeToken: "fcm-token",
+          nativeKind: "fcm",
+          registrationId: "native-registration",
+          platform: "android",
+          locale: "en",
+          enabled: true,
+          lastSeenAt: EVE,
+        }),
+      );
+      const provider = vi.fn().mockImplementation(async (url: string) => {
+        const host = new URL(url).hostname;
+        if (host === movesAt) await moveTrip(context, newerTripId, MOVED);
+        if (host === "oauth2.googleapis.com")
+          return new Response(
+            JSON.stringify({ access_token: "google-token", expires_in: 3600 }),
+            { status: 200 },
+          );
+        throw new TypeError("network down");
+      });
+      vi.stubGlobal("fetch", provider);
+      await prepareAt(context, newerTripId, EVE);
+      const [newer] = await rows();
+      await sendAt(context, EVE + 1000, newer._id);
+      expect(await rows()).toMatchObject([{ deliveryStatus: "pending" }]);
+      await prepareAt(context, tripId, EVE + 2000);
+      expect(
+        (await rows()).filter((row) => row.tripId === tripId),
+      ).toHaveLength(olderRows);
+    },
+  );
+
+  it("sends a held reminder whose date is restored in the last minutes of its window", async () => {
+    const context = await setup();
+    const { tripId, prepare, rows, jobs } = context;
+    const provider = vi
+      .fn()
+      .mockResolvedValue(json([{ status: "ok", id: "ticket-a" }]));
+    vi.stubGlobal("fetch", provider);
+    await prepare();
+    const [queued] = await rows();
+    await moveTrip(context, tripId, MOVED);
+    const late = EVE + 178 * 60 * 1000;
+    await sendAt(context, late, queued._id);
+    expect((await rows())[0].deliveryNextAttemptAt).toBe(late + LEASE);
+    vi.setSystemTime(late + 60 * 1000);
+    await editStartDate(context, tripId, START);
+    expect(await jobs(/notificationDelivery:sendTripEve/)).toHaveLength(2);
+    await sendAt(context, late + 61 * 1000, queued._id);
+    expect(expoSends(provider)).toHaveLength(1);
+  });
+
+  it("leaves a restored reminder alone while its send is under way when its date moves away and back", async () => {
+    const context = await setup();
+    const { t, tripId, prepare, rows, jobs } = context;
+    await prepare();
+    const [queued] = await rows();
+    await moveTrip(context, tripId, MOVED);
+    await sendAt(context, EVE + 1000, queued._id);
+    await editStartDate(context, tripId, START);
+    vi.setSystemTime(EVE + 2000);
+    await t.mutation(internal.notificationDelivery.claimTripEve, {
+      reminderId: queued._id,
+    });
+    await editStartDate(context, tripId, MOVED);
+    await editStartDate(context, tripId, START);
+    expect(await rows()).toMatchObject([
+      { deliveryAttempts: 1, deliveryNextAttemptAt: EVE + 2000 + LEASE },
+    ]);
+    expect(await jobs(/notificationDelivery:sendTripEve/)).toHaveLength(2);
+  });
+
+  it("does not send a newer restored reminder after an older one took the evening", async () => {
+    const context = await setup({ newerTrip: true });
+    const { tripId, rows } = context;
+    const newerTripId = context.newerTripId!;
+    const provider = vi
+      .fn()
+      .mockResolvedValue(json([{ status: "ok", id: "ticket-a" }]));
+    vi.stubGlobal("fetch", provider);
+    await prepareAt(context, newerTripId, EVE);
+    const [first] = await rows();
+    await moveTrip(context, newerTripId, MOVED);
+    await prepareAt(context, tripId, EVE + 1000);
+    const second = (await rows()).find((row) => row.tripId === tripId)!;
+    await editStartDate(context, newerTripId, START);
+    await moveTrip(context, tripId, MOVED);
+    await sendAt(context, EVE + 2000, first._id);
+    expect(expoSends(provider)).toHaveLength(1);
+    await editStartDate(context, tripId, START);
+    await sendAt(context, EVE + 3000, second._id);
+    expect(expoSends(provider)).toHaveLength(1);
+  });
+
+  it("does not send a restored reminder after a save reminder took the evening", async () => {
+    const context = await setup({ article: true });
+    const { t, userId, tripId, prepare, rows } = context;
+    const provider = vi
+      .fn()
+      .mockResolvedValue(json([{ status: "ok", id: "ticket-a" }]));
+    vi.stubGlobal("fetch", provider);
+    await prepare();
+    const [queued] = await rows();
+    await moveTrip(context, tripId, MOVED);
+    vi.setSystemTime(EVE + 1000);
+    await t.run(async (ctx) => {
+      const row = await ctx.db
+        .query("notificationPreferences")
+        .withIndex("by_user", (q) => q.eq("userId", userId))
+        .unique();
+      await ctx.db.patch(row!._id, { nextReminderAt: EVE + 1000 });
+    });
+    await t.mutation(internal.notifications.prepareSaveReminder, {
+      userId,
+      now: EVE + 1000,
+    });
+    expect(
+      await t.run((ctx) => ctx.db.query("saveReminders").collect()),
+    ).toHaveLength(1);
+    vi.setSystemTime(EVE + 2000);
+    await editStartDate(context, tripId, START);
+    await sendAt(context, EVE + 3000, queued._id);
+    expect(expoSends(provider)).toHaveLength(0);
+    expect(await rows()).toMatchObject([
+      { deliveryStatus: "failed", deliveryError: "pushed_recently" },
+    ]);
+  });
+
+  it("does not send a save reminder when newer held trip eves sit between it and the trip eve that took the evening", async () => {
+    const context = await setup({
+      article: true,
+      newerTrip: true,
+      moreTrips: 11,
+    });
+    const { t, userId, tripId, rows } = context;
+    const trips = [
+      tripId,
+      context.newerTripId!,
+      ...context.moreTripIds,
+    ].reverse();
+    const provider = vi
+      .fn()
+      .mockResolvedValue(json([{ status: "ok", id: "ticket-a" }]));
+    vi.stubGlobal("fetch", provider);
+    for (const [index, trip] of trips.entries()) {
+      await prepareAt(context, trip, EVE + index * 1000);
+      await moveTrip(context, trip, MOVED);
+    }
+    const queued = await rows();
+    expect(queued).toHaveLength(13);
+    await editStartDate(context, trips[0], START);
+    await sendAt(context, EVE + 20_000, queued[0]._id);
+    expect(expoSends(provider)).toHaveLength(1);
+    await moveTrip(context, trips[0], MOVED);
+    vi.setSystemTime(EVE + 21_000);
+    await t.run(async (ctx) => {
+      const row = await ctx.db
+        .query("notificationPreferences")
+        .withIndex("by_user", (q) => q.eq("userId", userId))
+        .unique();
+      await ctx.db.patch(row!._id, { nextReminderAt: EVE + 21_000 });
+    });
+    await t.mutation(internal.notifications.prepareSaveReminder, {
+      userId,
+      now: EVE + 21_000,
+    });
+    expect(
+      await t.run((ctx) => ctx.db.query("saveReminders").collect()),
+    ).toHaveLength(0);
+  });
+
+  it("does not send a restored reminder after another trip's push took the evening", async () => {
+    const context = await setup({ newerTrip: true });
+    const { tripId, rows } = context;
+    const newerTripId = context.newerTripId!;
+    const provider = vi
+      .fn()
+      .mockResolvedValue(json([{ status: "ok", id: "ticket-a" }]));
+    vi.stubGlobal("fetch", provider);
+    await prepareAt(context, newerTripId, EVE);
+    const [newer] = await rows();
+    await moveTrip(context, newerTripId, MOVED);
+    await sendAt(context, EVE + 1000, newer._id);
+    await prepareAt(context, tripId, EVE + 2000);
+    const older = (await rows()).find((row) => row.tripId === tripId)!;
+    await sendAt(context, EVE + 3000, older._id);
+    expect(expoSends(provider)).toHaveLength(1);
+    vi.setSystemTime(EVE + 4000);
+    await editStartDate(context, newerTripId, START);
+    await sendAt(context, EVE + 1000 + LEASE, newer._id);
+    expect(expoSends(provider)).toHaveLength(1);
+    expect((await rows()).find((row) => row._id === newer._id)).toMatchObject({
+      deliveryStatus: "failed",
+    });
+  });
+  it("does not send a restored reminder when newer held reminders sit between it and the push that took the evening", async () => {
+    const context = await setup({ newerTrip: true, moreTrips: 2 });
+    const { tripId, rows } = context;
+    const trips = [
+      tripId,
+      context.newerTripId!,
+      ...context.moreTripIds,
+    ].reverse();
+    const provider = vi
+      .fn()
+      .mockResolvedValue(json([{ status: "ok", id: "ticket-a" }]));
+    vi.stubGlobal("fetch", provider);
+    for (const [index, trip] of trips.entries()) {
+      await prepareAt(context, trip, EVE + index * 1000);
+      await moveTrip(context, trip, MOVED);
+    }
+    const queued = await rows();
+    expect(queued.map((row) => row.tripId)).toEqual(trips);
+    await editStartDate(context, trips[0], START);
+    await sendAt(context, EVE + 5000, queued[0]._id);
+    expect(expoSends(provider)).toHaveLength(1);
+    await moveTrip(context, trips[0], MOVED);
+    await editStartDate(context, trips[1], START);
+    await sendAt(context, EVE + 6000, queued[1]._id);
+    expect(expoSends(provider)).toHaveLength(1);
+    expect(await rows()).toMatchObject([
+      { deliveryStatus: "pending", deliveryAttempts: 1 },
+      { deliveryStatus: "failed", deliveryError: "pushed_recently" },
+      {},
+      {},
+    ]);
+  });
 });
