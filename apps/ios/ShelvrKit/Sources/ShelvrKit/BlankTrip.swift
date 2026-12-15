@@ -19,25 +19,11 @@ public enum BlankTrip {
   }
 
   public static func dateKey(_ value: Date) -> String {
-    dateKey(value, timeZone: .current)
-  }
-
-  public static func dateKey(_ value: Date, timeZone: TimeZone) -> String {
     let formatter = DateFormatter()
     formatter.locale = Locale(identifier: "en_US_POSIX")
     formatter.calendar = Calendar(identifier: .gregorian)
-    formatter.timeZone = timeZone
     formatter.dateFormat = "yyyy-MM-dd"
     return formatter.string(from: value)
-  }
-
-  public static func day(fromKey key: String, timeZone: TimeZone = .current) -> Date? {
-    let parts = key.split(separator: "-", omittingEmptySubsequences: false).map { Int($0) }
-    guard key.count == 10, parts.count == 3, let year = parts[0], let month = parts[1], let day = parts[2] else { return nil }
-    var calendar = Calendar(identifier: .gregorian)
-    calendar.timeZone = timeZone
-    guard let noon = calendar.date(from: DateComponents(year: year, month: month, day: day, hour: 12)) else { return nil }
-    return dateKey(noon, timeZone: timeZone) == key ? noon : nil
   }
 }
 

@@ -10,6 +10,16 @@ private func day(_ key: String) throws -> PlanDay { try #require(PlanDay(key)) }
   #expect(try day("2026-11-30").week.first?.key == "2026-11-30")
 }
 
+@Test func aPickedDayKeepsItsKeyAcrossClockChanges() throws {
+  for zone in ["America/New_York", "America/Havana", "Pacific/Kiritimati", "Pacific/Pago_Pago", "Asia/Kolkata"] {
+    let timeZone = try #require(TimeZone(identifier: zone))
+    for key in ["2026-03-08", "2026-03-29", "2026-10-25", "2026-11-01", "2028-02-29", "2026-12-31"] {
+      let day = try #require(PlanDay(key))
+      #expect(PlanDay(day.localDate(timeZone: timeZone), timeZone: timeZone) == day)
+    }
+  }
+}
+
 @Test func invalidDayKeysAreRejected() {
   #expect(PlanDay("2026-02-30") == nil)
   #expect(PlanDay("2026-13-01") == nil)

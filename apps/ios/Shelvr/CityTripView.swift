@@ -87,7 +87,7 @@ struct CityTripView: View {
          .toolbar {
           Menu {
             Button(copy("tripPlanner.nameLabel")) { newName = trip.name ?? ""; renaming = true }
-            if let start = trip.startDate, BlankTrip.day(fromKey: start) != nil {
+            if let start = trip.startDay {
               Button(copy("tripPlanner.changeStartDate")) { changingStart = TripStartChange(original: start) }
             }
             if trip.days.count < TripSetup.maxDays {
@@ -127,7 +127,7 @@ struct CityTripView: View {
         }
         .sheet(item: $editing) { stop in TripStopEditor(stop: stop) { undo = nil }.paletteSheet() }
         .sheet(item: $changingStart) { change in
-          TripStartSheet(tripID: id, from: change.original, current: self.trip?.startDate).paletteSheet()
+          TripStartSheet(tripID: id, from: change.original, current: self.trip?.startDay).paletteSheet()
         }
         .sheet(item: $placeSheet) { place in
           MapPlaceSheet(place: place, todayHours: nil) { route in
@@ -520,30 +520,30 @@ struct CityTripView: View {
 }
 
 private struct TripStartChange: Identifiable {
-  let original: String
-  var id: String { original }
+  let original: PlanDay
+  var id: String { original.key }
 }
 
 private struct TripStartSheet: View {
   let tripID: String
-  let current: String?
+  let current: PlanDay?
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
   @Environment(\.palette) private var palette
   @Environment(\.locale) private var locale
   @Environment(\.dismiss) private var dismiss
-  @State private var from: String
+  @State private var from: PlanDay
   @State private var day: Date
   @State private var busy = false
   @State private var failed = false
   @State private var movedElsewhere = false
-  @State private var latest: String?
+  @State private var latest: PlanDay?
 
-  init(tripID: String, from: String, current: String?) {
+  init(tripID: String, from: PlanDay, current: PlanDay?) {
     self.tripID = tripID
     self.current = current
     _from = State(initialValue: from)
-    _day = State(initialValue: BlankTrip.day(fromKey: from) ?? .now)
+    _day = State(initialValue: from.localDate())
     _latest = State(initialValue: current)
   }
 
@@ -565,7 +565,7 @@ private struct TripStartSheet: View {
       .toolbar {
         ToolbarItem(placement: .cancellationAction) { Button(copy("common.cancel")) { dismiss() } }
         ToolbarItem(placement: .confirmationAction) {
-          Button(copy("common.save")) { save() }.disabled(busy || BlankTrip.dateKey(day) == from)
+          Button(copy("common.save")) { save() }.disabled(busy || PlanDay(day) == from)
         }
       }
     }
@@ -575,25 +575,25 @@ private struct TripStartSheet: View {
     }
   }
 
-  private func adopt(_ latest: String?) {
+  private func adopt(_ latest: PlanDay?) {
     guard let latest, latest != from else { return }
     from = latest
     movedElsewhere = true
     AccessibilityNotification.Announcement(copy("tripPlanner.startDateMoved", ["date": shown(latest)])).post()
   }
 
-  private func shown(_ key: String) -> String {
-    BlankTrip.day(fromKey: key)?.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).year().locale(locale)) ?? key
+  private func shown(_ day: PlanDay) -> String {
+    day.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).year().locale(locale))
   }
 
   private func save() {
-    let to = BlankTrip.dateKey(day)
+    let to = PlanDay(day)
     busy = true
     failed = false
     Task {
       defer { busy = false }
       do {
-        try await backend.setTripStartDate(tripID, from: from, to: to)
+        try await backend.setTripStartDate(tripID, from: from.key, to: to.key)
         from = to
         Analytics.capture("trip_plan_start_changed")
         dismiss()
