@@ -1821,4 +1821,56 @@
     <string name="tripTimeline_length" formatted="false">Tiempo aquí</string>
     <string name="tripTimeline_suggestedLength" formatted="false">Sugerido: %{time}</string>
     <string name="tripTimeline_lengthLabel" formatted="false">Tiempo en %{name}: %{time}</string>
+    <string name="tripSetup_previousMonth" formatted="false">Mes anterior</string>
+    <string name="tripSetup_nextMonth" formatted="false">Mes siguiente</string>
+    <string name="tripSetup_pickStart" formatted="false">Toca tu primer día</string>
+    <string name="tripSetup_pickEnd" formatted="false">Ahora toca tu último día</string>
+    <string name="tripSetup_changePlace" formatted="false">Cambiar</string>
+    <string name="tripSetup_changePlaceLabel" formatted="false">Cambiar destino (%{city})</string>
+    <string name="tripSetup_likesTitle" formatted="false">¿Qué te gusta?</string>
+    <string name="tripSetup_likesHint" formatted="false">Elige lo que quieras o sáltalo para un poco de todo.</string>
+    <string name="tripSetup_likeFoodCoffee" formatted="false">Comida y café</string>
+    <string name="tripSetup_likeMuseumsArt" formatted="false">Museos y arte</string>
+    <string name="tripSetup_likeWalksOutdoors" formatted="false">Paseos y aire libre</string>
+    <string name="tripSetup_likeSights" formatted="false">Lugares de interés</string>
+    <string name="tripSetup_likeDrinks" formatted="false">Copas</string>
+    <string name="tripSetup_likeShopping" formatted="false">Compras</string>
+    <string name="tripSetup_moreLikes" formatted="false">Más</string>
+    <string name="tripSetup_skipLikes" formatted="false">Saltar, sorpréndeme</string>
+    <string name="tripSetup_likesSurprise" formatted="false">Un poco de todo</string>
+    <string name="tripSetup_stayHotel" formatted="false">Hotel</string>
+    <string name="tripSetup_stayHotelDetail" formatted="false">Busca hoteles por nombre</string>
+    <string name="tripSetup_stayRental" formatted="false">Alquiler</string>
+    <string name="tripSetup_stayRentalDetail" formatted="false">Un Airbnb o apartamento</string>
+    <string name="tripSetup_stayFriends" formatted="false">Con amigos</string>
+    <string name="tripSetup_stayFriendsDetail" formatted="false">Añade su zona o dirección</string>
+    <string name="tripSetup_otherStay" formatted="false">Otro tipo</string>
+    <string name="tripSetup_searchHotelIn" formatted="false">Busca hoteles en %{city}</string>
+    <string name="tripSetup_searchAddress" formatted="false">Busca una dirección o zona</string>
+    <string name="tripSetup_removeStay" formatted="false">Quitar</string>
+    <string name="tripSetup_stayPrivate" formatted="false">Solo tú ves dónde te alojas. Nunca aparece en un enlace compartido del viaje.</string>
+    <string name="tripSetup_reviewWhere" formatted="false">Dónde</string>
+    <string name="tripSetup_reviewWhen" formatted="false">Cuándo</string>
+    <string name="tripSetup_reviewLikes" formatted="false">Te gusta</string>
+    <string name="tripSetup_reviewStay" formatted="false">Alojamiento</string>
+    <string name="tripSetup_addStay" formatted="false">Añade dónde te alojas</string>
+    <string name="tripSetup_planForMe" formatted="false">Planéalo por mí</string>
+    <string name="tripSetup_setUpMyself" formatted="false">Lo armo yo</string>
+    <string name="tripSetup_fromList" formatted="false">De tu lista compartida</string>
+    <plurals name="tripSetup_savedHere" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} lugar guardado</item>
+        <item quantity="many">%{formattedCount} lugares guardados</item>
+        <item quantity="other">%{formattedCount} lugares guardados</item>
+    </plurals>
+    <string name="tripSetup_noSavesHere" formatted="false">Aún no hay guardados aquí</string>
+    <plurals name="tripSetup_planUsesSaves" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">Usa tu %{formattedCount} lugar guardado</item>
+        <item quantity="many">Usa tus %{formattedCount} lugares guardados</item>
+        <item quantity="other">Usa tus %{formattedCount} lugares guardados</item>
+    </plurals>
+    <string name="tripSetup_planNoSaves" formatted="false">Aún no tienes guardados en %{city}, así que te sugeriremos lugares para empezar.</string>
+    <string name="tripSetup_planningNote" formatted="false">Armando tus días. Puede tardar un poco.</string>
+    <string name="tripPlanner_overview" formatted="false">Resumen</string>
+    <string name="tripPlanner_unplannedCount" formatted="false">Sin planificar · %{count}</string>
+    <string name="tripPlanner_editStay" formatted="false">Cambiar alojamiento</string>
 </resources>
