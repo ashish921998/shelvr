@@ -1,5 +1,7 @@
 package app.shelvr.kit.city
 
+import app.shelvr.kit.map.PlaceIdentity
+import app.shelvr.kit.map.Text
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -17,7 +19,7 @@ data class PlaceVisit(
             val appleIds = mutableSetOf<String>()
             val visited = mutableSetOf<String>()
             val scoped = mutableMapOf<String, MutableList<Spot>>()
-            val groups = pins.groupBy { CityPlace.key(it.name) }
+            val groups = pins.groupBy { Text.key(it.name) }
             for (visit in visits) {
                 val key = visit.key
                 val spots = visit.spots
@@ -36,7 +38,7 @@ data class PlaceVisit(
                     var distance = Double.POSITIVE_INFINITY
                     var nearest: CityPlace? = null
                     for (pin in groups[key].orEmpty()) {
-                        val km = CityPlace.km(spot.lat, spot.lng, pin.lat, pin.lng)
+                        val km = PlaceIdentity.km(spot.lat, spot.lng, pin.lat, pin.lng)
                         if (km <= 0.3 && km < distance) {
                             distance = km
                             nearest = pin
@@ -46,7 +48,7 @@ data class PlaceVisit(
                 }
             }
             for (pin in pins) {
-                val key = CityPlace.key(pin.name)
+                val key = Text.key(pin.name)
                 if (key in names || pin.appleId?.let { it in appleIds } == true) {
                     visited.add(pin.visitId)
                 } else if (listOf(key, bareKey(pin.name)).any { candidate ->
@@ -62,6 +64,6 @@ data class PlaceVisit(
             return visited
         }
 
-        private fun bareKey(name: String): String = CityPlace.key(name.substringBefore(','))
+        private fun bareKey(name: String): String = Text.key(name.substringBefore(','))
     }
 }

@@ -1,5 +1,6 @@
 package app.shelvr.kit.city
 
+import app.shelvr.kit.map.Text
 import kotlinx.serialization.Serializable
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -39,7 +40,7 @@ class CityRulesFixtureTest {
     @Test
     fun kotlinUsesTheCityVoteAndDateResultsGeneratedByExpo() {
         val vectors = fixture<CityRules>("city-rules.json")
-        assertEquals(vectors.expected.keys, vectors.pins.map { CityPlace.key(it.name) })
+        assertEquals(vectors.expected.keys, vectors.pins.map { Text.key(it.name) })
         assertEquals(
             vectors.expected.same,
             vectors.cases.map { indices -> vectors.link.sameSelection(indices.map { vectors.pins[it] }, vectors.pins) },
