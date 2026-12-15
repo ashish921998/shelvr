@@ -68,7 +68,7 @@ export function remindsTripDate(
   return (row.startDate ?? trip.startDate) === trip.startDate;
 }
 
-export async function countedEves(
+async function countedEves(
   ctx: QueryCtx,
   rows: Doc<"tripEveReminders">[],
 ): Promise<Doc<"tripEveReminders">[]> {
@@ -84,6 +84,24 @@ export async function countedEves(
   return counted;
 }
 
+export async function recentEves(
+  ctx: QueryCtx,
+  userId: string,
+  now: number,
+  withinMs: number,
+  except?: Id<"tripEveReminders">,
+): Promise<Doc<"tripEveReminders">[]> {
+  const rows = await ctx.db
+    .query("tripEveReminders")
+    .withIndex("by_user", (q) => q.eq("userId", userId))
+    .order("desc")
+    .take(MAX_EVE_ROWS);
+  return countedEves(
+    ctx,
+    rows.filter((row) => row._id !== except && now - row.createdAt < withinMs),
+  );
+}
+
 export async function pushedRecently(
   ctx: QueryCtx,
   userId: string,
@@ -91,23 +109,14 @@ export async function pushedRecently(
   except?: Id<"tripEveReminders">,
 ): Promise<boolean> {
   const [eves, reminders] = await Promise.all([
-    ctx.db
-      .query("tripEveReminders")
-      .withIndex("by_user", (q) => q.eq("userId", userId))
-      .order("desc")
-      .take(MAX_EVE_ROWS)
-      .then((rows) =>
-        rows.filter(
-          (row) => row._id !== except && now - row.createdAt < MIN_GAP_MS,
-        ),
-      ),
+    recentEves(ctx, userId, now, MIN_GAP_MS, except),
     ctx.db
       .query("saveReminders")
       .withIndex("by_user", (q) => q.eq("userId", userId))
       .order("desc")
       .take(2),
   ]);
-  return [...(await countedEves(ctx, eves)), ...reminders].some(
+  return [...eves, ...reminders].some(
     (row) =>
       row.deliveryStatus !== "failed" && now - row.createdAt < MIN_GAP_MS,
   );

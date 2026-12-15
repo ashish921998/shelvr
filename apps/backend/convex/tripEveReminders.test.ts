@@ -1691,6 +1691,49 @@ describe("a reminder held by a date change", () => {
     ]);
   });
 
+  it("does not send a save reminder when newer held trip eves sit between it and the trip eve that took the evening", async () => {
+    const context = await setup({
+      article: true,
+      newerTrip: true,
+      moreTrips: 11,
+    });
+    const { t, userId, tripId, rows } = context;
+    const trips = [
+      tripId,
+      context.newerTripId!,
+      ...context.moreTripIds,
+    ].reverse();
+    const provider = vi
+      .fn()
+      .mockResolvedValue(json([{ status: "ok", id: "ticket-a" }]));
+    vi.stubGlobal("fetch", provider);
+    for (const [index, trip] of trips.entries()) {
+      await prepareAt(context, trip, EVE + index * 1000);
+      await moveTrip(context, trip, MOVED);
+    }
+    const queued = await rows();
+    expect(queued).toHaveLength(13);
+    await editStartDate(context, trips[0], START);
+    await sendAt(context, EVE + 20_000, queued[0]._id);
+    expect(expoSends(provider)).toHaveLength(1);
+    await moveTrip(context, trips[0], MOVED);
+    vi.setSystemTime(EVE + 21_000);
+    await t.run(async (ctx) => {
+      const row = await ctx.db
+        .query("notificationPreferences")
+        .withIndex("by_user", (q) => q.eq("userId", userId))
+        .unique();
+      await ctx.db.patch(row!._id, { nextReminderAt: EVE + 21_000 });
+    });
+    await t.mutation(internal.notifications.prepareSaveReminder, {
+      userId,
+      now: EVE + 21_000,
+    });
+    expect(
+      await t.run((ctx) => ctx.db.query("saveReminders").collect()),
+    ).toHaveLength(0);
+  });
+
   it("does not send a restored reminder after another trip's push took the evening", async () => {
     const context = await setup({ newerTrip: true });
     const { tripId, rows } = context;

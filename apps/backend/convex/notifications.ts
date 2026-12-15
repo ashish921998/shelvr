@@ -57,7 +57,7 @@ import {
 } from "./model/saveReminders";
 import { placeKey } from "./model/plan";
 import {
-  countedEves,
+  recentEves,
   nextTripEveAt,
   pushedRecently,
   tripDateReminded,
@@ -884,16 +884,9 @@ export const prepareSaveReminder = internalMutation({
             (digest.deliveryAttempts ?? 0) > 0),
       )
       .map((digest) => digest.createdAt);
-    const tripEvesSent = (
-      await countedEves(
-        ctx,
-        await ctx.db
-          .query("tripEveReminders")
-          .withIndex("by_user", (q) => q.eq("userId", userId))
-          .order("desc")
-          .take(3 * WEEKLY_LIMIT),
-      )
-    ).map((eve) => eve.createdAt);
+    const tripEvesSent = (await recentEves(ctx, userId, now, WEEK_MS)).map(
+      (eve) => eve.createdAt,
+    );
     const upcomingEveAt = await upcomingTripEveAt(
       ctx,
       userId,
