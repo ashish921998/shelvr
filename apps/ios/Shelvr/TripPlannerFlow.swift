@@ -297,7 +297,10 @@ struct TripPlannerFlow: View {
       Analytics.capture("trip_plan_made", ["days": days, "pace": setup.pace, "saves": result.saves,
         "suggested": result.suggested, "made": result.tripId != nil])
       lostRequest = nil
-      guard !Task.isCancelled, visible else { return }
+      guard !Task.isCancelled, visible else {
+        phase = .editing
+        return
+      }
       if let id = result.tripId, let route = AppLink("/trip-plan/" + id) {
         phase = .editing
         open(route)
