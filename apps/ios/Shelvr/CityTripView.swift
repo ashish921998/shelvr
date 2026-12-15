@@ -43,6 +43,7 @@ struct CityTripView: View {
   @State private var appearances = 0
   @State private var placeSheet: MapPlace?
   @State private var startSave: Task<Void, Never>?
+  @State private var editingStay = false
   @Environment(\.palette) private var palette
   @Environment(\.locale) private var locale
 
@@ -55,6 +56,11 @@ struct CityTripView: View {
           let heights = TripSheetHeights(total: geo.size.height)
           ZStack(alignment: .bottom) {
             TripDayMap(trip: trip, focus: trip.valid(focus), selected: selected, position: $camera) { pin in
+              if trip.valid(focus) == .all {
+                choose(pin.day == 0 ? .unplanned : .day(pin.day), in: trip)
+                selected = pin.id
+                return
+              }
               selected = pin.id
               scrollTarget = pin.id
               withAnimation(.snappy) { camera = TripCamera.stop(pin.stop) }
@@ -126,6 +132,9 @@ struct CityTripView: View {
           Button(copy("common.cancel"), role: .cancel) {}
         }
         .sheet(item: $editing) { stop in TripStopEditor(stop: stop) { undo = nil }.paletteSheet() }
+        .sheet(isPresented: $editingStay) {
+          TripStayEditSheet(tripID: id, city: trip.city, current: trip.stay).paletteSheet()
+        }
         .sheet(item: $changingStart) { change in
           TripStartSheet(tripID: id, from: change.original, current: self.trip?.startDay).paletteSheet()
         }
@@ -176,19 +185,15 @@ struct CityTripView: View {
   private func dayChips(_ trip: CityTrip) -> some View {
     let shown = trip.valid(focus)
     return VStack(alignment: .leading, spacing: 8) {
-      if let stay = trip.stay {
-        Label(copy("tripPlanner.stayingAt", ["name": stay.name]), systemImage: "bed.double")
-          .font(.subheadline.weight(.semibold)).foregroundStyle(palette.muted).lineLimit(1)
-          .padding(.horizontal, 20)
-      }
+      TripSummaryHeader(trip: trip, editStay: sharedOnly ? nil : { editingStay = true })
       ScrollView(.horizontal, showsIndicators: false) {
         HStack(spacing: 8) {
-          chip(copy("tripPlanner.allDays"), color: nil, on: shown == .all) { choose(.all, in: trip) }
+          chip(copy("tripPlanner.overview"), color: nil, on: shown == .all) { choose(.all, in: trip) }
           ForEach(1..<(trip.days.count + 1), id: \.self) { day in
             chip(dayTitle(day), color: palette.tripDay(day), on: shown == .day(day)) { choose(.day(day), in: trip) }
           }
           if !trip.unplanned.isEmpty {
-            chip(dayTitle(0), color: palette.tripDay(0), on: shown == .unplanned) { choose(.unplanned, in: trip) }
+            chip(copy("tripPlanner.unplannedCount", ["count": trip.unplanned.count.formatted()]), color: palette.tripDay(0), on: shown == .unplanned) { choose(.unplanned, in: trip) }
           }
         }
         .padding(.horizontal, 20)
@@ -224,8 +229,15 @@ struct CityTripView: View {
             stops(trip, day: day, timed: true)
             details(trip)
           } else {
-            ForEach(1..<(trip.days.count + 1), id: \.self) { day in daySection(trip, day: day) }
-            daySection(trip, day: 0)
+            VStack(spacing: 10) {
+              ForEach(1..<(trip.days.count + 1), id: \.self) { day in
+                TripDayCard(trip: trip, day: day) { choose(.day(day), in: trip) }
+              }
+              if !trip.unplanned.isEmpty {
+                TripDayCard(trip: trip, day: 0) { choose(.unplanned, in: trip) }
+              }
+            }
+            .padding(.horizontal, 20).padding(.top, 8)
             details(trip)
           }
         }
@@ -264,36 +276,11 @@ struct CityTripView: View {
     }
   }
 
-  private func daySection(_ trip: CityTrip, day: Int) -> some View {
-    VStack(alignment: .leading, spacing: 0) {
-      Button { choose(day == 0 ? .unplanned : .day(day), in: trip) } label: {
-        HStack(spacing: 8) {
-          Circle().fill(palette.tripDay(day)).frame(width: 10, height: 10).accessibilityHidden(true)
-          Text(dayTitle(day)).font(.headline)
-          Spacer()
-          if !trip.stops(on: day).isEmpty {
-            Image(systemName: "map").font(.subheadline).foregroundStyle(palette.muted).accessibilityHidden(true)
-          }
-        }
-        .padding(.horizontal, 20).padding(.top, 16).padding(.bottom, 4)
-        .contentShape(Rectangle())
-      }
-      .buttonStyle(.plain)
-      .allowsHitTesting(!trip.stops(on: day).isEmpty)
-      .accessibilityAddTraits(.isHeader)
-      stops(trip, day: day)
-    }
-  }
-
   @ViewBuilder private func stops(_ trip: CityTrip, day: Int, timed: Bool = false) -> some View {
     let stops = trip.stops(on: day)
     let timeline = timed && day > 0 && !stops.isEmpty ? trip.timeline(for: day) : nil
     if let timeline {
       TripDayHeader(day: timeline, count: stops.count, saving: savingStarts[day, default: 0] > 0, saved: savedStarts[day]) { start in setStart(start, day: day) }.id(day)
-    }
-    if stops.isEmpty && day != 0 {
-      Text(copy("tripSetup.emptyDay")).font(.subheadline).foregroundStyle(palette.muted)
-        .padding(.horizontal, 20).padding(.vertical, 8)
     }
     ForEach(Array(stops.enumerated()), id: \.element.id) { position, stop in
       let timing = timeline?.stops.indices.contains(position) == true ? timeline?.stops[position] : nil
@@ -301,7 +288,7 @@ struct CityTripView: View {
       if let timing, waits { TripFreeTime(until: timing.start, leg: timing.leg) }
       editableRow(stop, trip: trip, day: day, index: position, timing: timing, legShown: !waits).id(stop.id)
     }
-    add(day: day)
+    add(day: day, empty: stops.isEmpty && day != 0)
   }
 
   private func setStart(_ start: Int, day: Int) {
@@ -376,15 +363,19 @@ struct CityTripView: View {
     withAnimation(.snappy) { camera = TripCamera.framing(trip.framed(for: trip.valid(focus))) }
   }
 
-  private func add(day: Int) -> some View {
+  private func add(day: Int, empty: Bool) -> some View {
     Group {
       if let link = AppLink("/add-trip-stop?tripId=\(id)&day=\(day)") {
         NavigationLink(value: link) {
-          Label(copy("tripPlanner.addPlace"), systemImage: "plus")
-            .font(.subheadline.weight(.semibold)).foregroundStyle(palette.primaryText)
-            .padding(.horizontal, 20).padding(.vertical, 10)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
+          if empty {
+            TripEmptyDayAdd(title: copy("tripSetup.emptyDay"), action: copy("tripPlanner.addPlace"))
+          } else {
+            Label(copy("tripPlanner.addPlace"), systemImage: "plus")
+              .font(.subheadline.weight(.semibold)).foregroundStyle(palette.primaryText)
+              .padding(.horizontal, 20).padding(.vertical, 10)
+              .frame(maxWidth: .infinity, alignment: .leading)
+              .contentShape(Rectangle())
+          }
         }
         .buttonStyle(.plain)
       }
@@ -505,7 +496,10 @@ struct CityTripView: View {
         .padding(.top, 2)
         .accessibilityHidden(true)
       VStack(alignment: .leading, spacing: 2) {
-        Text(stop.name).font(.subheadline.bold())
+        HStack(spacing: 6) {
+          Text(stop.name).font(.subheadline.bold())
+          TripSourceTag(source: stop.source)
+        }
         if !meta.isEmpty { Text(meta).font(.caption.weight(.semibold)).foregroundStyle(palette.muted) }
         if let why = stop.why {
           Text(why).font(.footnote).foregroundStyle(palette.muted).lineLimit(chosen ? nil : 2)
