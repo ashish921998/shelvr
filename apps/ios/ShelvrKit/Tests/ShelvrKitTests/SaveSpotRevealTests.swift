@@ -2,19 +2,79 @@ import Foundation
 import Testing
 @testable import ShelvrKit
 
-@Test func spotRevealKeepsOnlyVenuesInTheWinningCity() throws {
-  let data = Data("""
-    {"_id":"a","_creationTime":1,"status":"ready","cities":["A","B"],"placePins":[
-      {"name":"12 Main Street","city":"A","lat":0,"lng":1},{"name":"First","city":"B","lat":1,"lng":1},
-      {"name":"Second","city":"B","lat":1,"lng":2},{"name":"Legacy","lat":2,"lng":1}]}
-    """.utf8)
-  let save = try JSONDecoder().decode(LibrarySave.self, from: data)
-  let reveal = SaveSpotReveal.result(save: save, loaded: true, waited: 20, readyFor: 0)
-  guard case let .spots(city, pins) = reveal else { Issue.record("Missing spots"); return }
-  #expect(city == "B")
-  #expect(pins.map(\.name) == ["First", "Second"])
+private func readySave(_ cities: [String], _ pins: String) throws -> LibrarySave {
+  let names = cities.map { "\"\($0)\"" }.joined(separator: ",")
+  return try JSONDecoder().decode(LibrarySave.self, from: Data(#"{"_id":"a","_creationTime":1,"status":"ready","cities":[\#(names)],"placePins":[\#(pins)]}"#.utf8))
+}
+
+@Test func spotRevealShowsEveryPlaceAcrossCitiesTopCityFirst() throws {
+  let save = try readySave(["A", "B"], """
+    {"name":"12 Main Street","city":"A","lat":0,"lng":1},{"name":"Solo","city":"A","lat":0,"lng":2},
+    {"name":"First","city":"B","lat":1,"lng":1},{"name":"Legacy","lat":2,"lng":1},{"name":"Second","city":"b ","lat":1,"lng":2}
+    """)
+  guard case let .spots(cities, pins, unplaced) = SaveSpotReveal.result(save: save, loaded: true, waited: 20, readyFor: 0) else {
+    Issue.record("Missing spots"); return
+  }
+  #expect(cities == ["B", "A"])
+  #expect(pins.map(\.name) == ["First", "Second", "Solo"])
+  #expect(unplaced.map(\.name) == ["Legacy"])
+  #expect(SaveSpotReveal.city(of: pins[1], in: cities) == "B")
+  #expect(SaveSpotReveal.city(of: pins[2], in: cities) == "A")
+  #expect(SaveSpotReveal.city(of: unplaced[0], in: cities) == nil)
   #expect(SaveSpotReveal.result(save: nil, loaded: false, waited: 24, readyFor: 0) == .finding)
   #expect(SaveSpotReveal.result(save: nil, loaded: false, waited: 25, readyFor: 0) == .map)
+}
+
+@Test func spotRevealKeepsASingleCitySaveAsItWas() throws {
+  let save = try readySave(["Lisbon"], """
+    {"name":"Cafe","city":"Lisbon","lat":1,"lng":1},{"name":"No city","lat":1,"lng":2},{"name":"Bar","city":"lisbon","lat":1,"lng":3}
+    """)
+  #expect(SaveSpotReveal.result(save: save, loaded: true, waited: 0, readyFor: 0)
+    == .spots(["Lisbon"], save.placePins ?? [], unplaced: []))
+  guard case let .spots(cities, pins, _) = SaveSpotReveal.result(save: save, loaded: true, waited: 0, readyFor: 0) else {
+    Issue.record("Missing spots"); return
+  }
+  #expect(pins.map { SaveSpotReveal.city(of: $0, in: cities) } == ["Lisbon", "Lisbon", "Lisbon"])
+}
+
+@Test func spotRevealWaitsForPlacesWithoutCoordinates() throws {
+  let save = try readySave(["A", "B"], #"{"name":"Unmapped","city":"A"},{"name":"Half","city":"B","lat":1},{"name":"Bare"}"#)
+  #expect(SaveSpotReveal.result(save: save, loaded: true, waited: 0, readyFor: 5) == .finding)
+  #expect(SaveSpotReveal.result(save: save, loaded: true, waited: 0, readyFor: 10) == .map)
+  #expect(!SaveSpotReveal.worthOpening(save))
+}
+
+@Test func spotRevealShowsACitylessPlaceOfAMultiCitySaveWithoutGuessingItsCity() throws {
+  let save = try readySave(["A", "B"], #"{"name":"Somewhere","lat":1,"lng":1},{"name":"Elsewhere","lat":2,"lng":2}"#)
+  let reveal = SaveSpotReveal.result(save: save, loaded: true, waited: 0, readyFor: 0)
+  #expect(reveal == .spots(["A", "B"], [], unplaced: save.placePins ?? []))
+  #expect((save.placePins ?? []).allSatisfy { SaveSpotReveal.city(of: $0, in: ["A", "B"]) == nil })
+  #expect(SaveSpotReveal.worthOpening(save))
+}
+
+@Test func spotRevealShowsAnExactRepeatOnceAndKeepsNearbyNamesakes() throws {
+  let save = try readySave(["A", "B"], """
+    {"name":"Cafe","city":"A","lat":1,"lng":1},{"name":"cafe ","city":"A","lat":1,"lng":1},
+    {"name":"Cafe","city":"A","lat":1,"lng":1.001},{"name":"Cafe","city":"B","lat":1,"lng":1},
+    {"name":"Kiosk","lat":5,"lng":5},{"name":"Kiosk","lat":5,"lng":5},{"name":"Kiosk","lat":5,"lng":5,"appleId":"k"}
+    """)
+  guard case let .spots(cities, pins, unplaced) = SaveSpotReveal.result(save: save, loaded: true, waited: 0, readyFor: 0) else {
+    Issue.record("Missing spots"); return
+  }
+  #expect(cities == ["A", "B"])
+  #expect(pins.map { [$0.name, $0.city ?? "", "\($0.lng ?? 0)"] } == [["Cafe", "A", "1.0"], ["Cafe", "A", "1.001"], ["Cafe", "B", "1.0"]])
+  #expect(unplaced.map { $0.appleId ?? "" } == ["", "k"])
+}
+
+@Test func spotRevealGivesTheSameAnswerWhenReopened() throws {
+  let save = try readySave(["A", "B", "C"], """
+    {"name":"One","city":"C","lat":3,"lng":1},{"name":"Two","city":"A","lat":1,"lng":1},
+    {"name":"Three","city":"B","lat":2,"lng":1},{"name":"Four","city":"A","lat":1,"lng":2}
+    """)
+  let first = SaveSpotReveal.result(save: save, loaded: true, waited: 0, readyFor: 0)
+  for _ in 0..<20 { #expect(SaveSpotReveal.result(save: save, loaded: true, waited: 30, readyFor: 30) == first) }
+  #expect(first == .spots(["A", "C", "B"], [1, 3, 0, 2].map { (save.placePins ?? [])[$0] }, unplaced: []))
+  #expect(SaveSpotReveal.worthOpening(save))
 }
 
 @Test func aSharedSaveIsWorthOpeningOnlyWhileReadingOrWithSpots() throws {

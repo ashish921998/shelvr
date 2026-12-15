@@ -16,6 +16,7 @@ struct SignedInView: View {
   @State private var tab = HomeTab.map
   @State private var mapSearchFocused = false
   @State private var mapCity: String?
+  @State private var mapFocus: MapFocus?
   @State private var searchRequestID = UUID()
   @State private var recentSearches = RecentSearches()
   @State private var librarySearchSeed: LibrarySearchView.SearchSeed?
@@ -30,7 +31,7 @@ struct SignedInView: View {
   private var homeViews: some View {
     TabView(selection: $tab) {
       Tab(value: HomeTab.map) {
-        SavedPlacesMap(open: open, cityInView: $mapCity, barHeight: homeBarHeight, searchFocusChanged: { mapSearchFocused = $0 })
+        SavedPlacesMap(open: open, cityInView: $mapCity, focus: $mapFocus, barHeight: homeBarHeight, searchFocusChanged: { mapSearchFocused = $0 })
           .safeAreaInset(edge: .bottom) { homeBarSlot }
           .toolbar(.hidden, for: .tabBar)
       }
@@ -242,6 +243,11 @@ struct SignedInView: View {
           } fix: {
             guard path.last == link, let edit = AppLink("/edit-save-places?itemId=" + link.path[1]) else { return }
             path.append(edit)
+          } showMap: { focus in
+            guard path.last == link else { return }
+            tab = .map
+            path = []
+            mapFocus = focus
           } skip: { reason in
             guard path.last == link else { return }
             if link.query.contains(where: { $0.name == "source" && $0.value == "share" }) { path = []; return }

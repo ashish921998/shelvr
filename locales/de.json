@@ -1204,6 +1204,8 @@
   "spots.noneLeft": "Keine Orte mehr in diesem Inhalt",
   "spots.fixPlaces": "Ort falsch oder fehlt einer?",
   "spots.addMissing": "Fehlt ein Ort?",
+  "spots.cityNotSet": "Stadt nicht angegeben",
+  "spots.showOnMap": "Auf der Karte zeigen",
   "placeCategory.restaurant": "Restaurant",
   "placeCategory.foodMarket": "Lebensmittelmarkt",
   "placeCategory.cafe": "Café",

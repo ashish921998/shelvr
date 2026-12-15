@@ -1235,6 +1235,8 @@
   "spots.noneLeft": "Plus aucune adresse dans cet enregistrement",
   "spots.fixPlaces": "Une adresse erronée ou manquante ?",
   "spots.addMissing": "Il manque une adresse ?",
+  "spots.cityNotSet": "Ville non renseignée",
+  "spots.showOnMap": "Voir sur la carte",
   "placeCategory.restaurant": "Restaurant",
   "placeCategory.foodMarket": "Marché",
   "placeCategory.cafe": "Café",

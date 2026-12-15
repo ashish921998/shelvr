@@ -1204,6 +1204,8 @@
   "spots.noneLeft": "No places left in this save",
   "spots.fixPlaces": "Wrong or missing a place?",
   "spots.addMissing": "Missing a place?",
+  "spots.cityNotSet": "City not set",
+  "spots.showOnMap": "Show on map",
   "placeCategory.restaurant": "Restaurant",
   "placeCategory.foodMarket": "Food market",
   "placeCategory.cafe": "Café",

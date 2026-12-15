@@ -1235,6 +1235,8 @@
   "spots.noneLeft": "Nenhum lugar restante neste salvo",
   "spots.fixPlaces": "Algum lugar está errado ou faltando?",
   "spots.addMissing": "Falta algum lugar?",
+  "spots.cityNotSet": "Cidade não definida",
+  "spots.showOnMap": "Ver no mapa",
   "placeCategory.restaurant": "Restaurante",
   "placeCategory.foodMarket": "Mercado",
   "placeCategory.cafe": "Café",
