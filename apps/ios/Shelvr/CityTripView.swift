@@ -538,6 +538,7 @@ private struct TripStartSheet: View {
   @State private var failed = false
   @State private var movedElsewhere = false
   @State private var latest: PlanDay?
+  @State private var picked = false
 
   init(tripID: String, from: PlanDay, current: PlanDay?) {
     self.tripID = tripID
@@ -550,7 +551,8 @@ private struct TripStartSheet: View {
   var body: some View {
     NavigationStack {
       PaletteForm {
-        DatePicker(copy("tripSetup.startDate"), selection: $day, displayedComponents: .date)
+        DatePicker(copy("tripSetup.startDate"), selection: Binding(get: { day }, set: { day = $0; picked = true }),
+          displayedComponents: .date)
           .datePickerStyle(.graphical)
         Section {
           Text(copy("tripPlanner.startDateNote"))
@@ -577,7 +579,7 @@ private struct TripStartSheet: View {
 
   private func adopt(_ latest: PlanDay?) {
     guard let latest, latest != from else { return }
-    if PlanDay(day) == from { day = latest.localDate() }
+    if !picked { day = latest.localDate() }
     from = latest
     movedElsewhere = true
     AccessibilityNotification.Announcement(copy("tripPlanner.startDateMoved", ["date": shown(latest)])).post()
