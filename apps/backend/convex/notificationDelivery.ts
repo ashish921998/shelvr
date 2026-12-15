@@ -42,6 +42,8 @@ import {
   type ReminderKind,
 } from "./model/saveReminders";
 import {
+  HELD_OFF_DATE,
+  pushedRecently,
   remindsTripDate,
   TRIP_EVE_MAX_AGE_MS,
   tripSavedStopCount,
@@ -985,7 +987,10 @@ export const claimTripEve = internalMutation({
       receiptsOnly &&
       !reminder.deliveryRecipients?.some(({ state }) => state === "receipt")
     ) {
-      await ctx.db.patch(reminderId, { deliveryNextAttemptAt: now + LEASE_MS });
+      await ctx.db.patch(reminderId, {
+        deliveryNextAttemptAt: now + LEASE_MS,
+        deliveryError: HELD_OFF_DATE,
+      });
       return null;
     }
     const { recipients, registrations } = await liveRecipients(
@@ -997,11 +1002,19 @@ export const claimTripEve = internalMutation({
       await fail(trip === null || count === 0 ? "no_items" : "no_devices");
       return null;
     }
+    if (
+      attempts === 0 &&
+      (await pushedRecently(ctx, reminder.userId, now, reminderId))
+    ) {
+      await fail("pushed_recently");
+      return null;
+    }
     const attempt = attempts + 1;
     await ctx.db.patch(reminderId, {
       deliveryAttempts: attempt,
       deliveryRecipients: recipients,
       deliveryNextAttemptAt: now + LEASE_MS,
+      deliveryError: undefined,
     });
     return {
       attempt,
@@ -1021,6 +1034,7 @@ export const finishTripEve = internalMutation({
     attempt: v.number(),
     recipients: v.array(recipientValidator),
     count: v.number(),
+    unsent: v.optional(v.boolean()),
   },
   returns: v.null(),
   handler: async (ctx, args) => {
@@ -1050,7 +1064,13 @@ export const finishTripEve = internalMutation({
     await ctx.db.patch(reminder._id, {
       ...fields,
       ...(sentAt !== undefined && { deliverySentAt: sentAt }),
-      ...(held && { deliveryNextAttemptAt: now + LEASE_MS }),
+      ...(held && {
+        deliveryNextAttemptAt: now + LEASE_MS,
+        deliveryError: HELD_OFF_DATE,
+      }),
+      ...(held &&
+        args.unsent === true &&
+        args.attempt === 1 && { deliveryAttempts: undefined }),
     });
     if (
       status !== "pending" &&
@@ -1092,22 +1112,26 @@ export const sendTripEve = internalAction({
       { reminderId },
     );
     if (!delivery) return null;
+    let unsent = true;
     const recipients = await exchange(
       ctx,
       delivery.recipients,
       delivery.registrations,
       reminderId,
       TRIP_EVE_MAX_AGE_MS,
-      (recipient) => ({
-        ...tripEveCopy(recipient.locale, delivery.city, delivery.count),
-        data: {
-          url: `/trip-plan/${delivery.tripId}`,
-          kind: TRIP_EVE_KIND,
-          notificationId: reminderId,
-        },
-        sound: "default",
-        channelId: "save-reminders",
-      }),
+      (recipient) => {
+        unsent = false;
+        return {
+          ...tripEveCopy(recipient.locale, delivery.city, delivery.count),
+          data: {
+            url: `/trip-plan/${delivery.tripId}`,
+            kind: TRIP_EVE_KIND,
+            notificationId: reminderId,
+          },
+          sound: "default",
+          channelId: "save-reminders",
+        };
+      },
       () =>
         ctx.runQuery(internal.notificationDelivery.tripEveStillDue, {
           reminderId,
@@ -1119,6 +1143,7 @@ export const sendTripEve = internalAction({
       attempt: delivery.attempt,
       recipients,
       count: delivery.count,
+      unsent,
     });
     return null;
   },
