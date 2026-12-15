@@ -65,6 +65,16 @@ private extension MapClusterTap.Response {
   #expect(MapClusterTap.response(to: [], on: city, edgePadding: phonePadding) == nil)
 }
 
+@MainActor @Test func placesOnOneLongitudeKilometresApartZoomRatherThanCountAsOnePoint() throws {
+  let column = [place("North", lat: 40.80, lng: -73.95), place("South", lat: 40.72, lng: -73.95)]
+  let members = try #require(MapClusterTap.fitRect(for: column))
+  let map = phoneMap(framing: widened(members, by: 20))
+
+  guard case .zoom(let target)? = MapClusterTap.response(to: column, on: map, edgePadding: phonePadding)
+  else { Issue.record("expected places 9 km apart on one longitude to zoom"); return }
+  #expect(MKMapRectEqualToRect(target, members))
+}
+
 @Test func framingAClusterKeepsSevenHundredMetresAroundItsMembers() throws {
   let rect = try #require(MapClusterTap.fitRect(for: [place("Only", lat: 40.72, lng: -73.95)]))
   let pad = MapClusterTap.paddingMeters * MKMapPointsPerMeterAtLatitude(40.72)
