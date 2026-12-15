@@ -1194,7 +1194,7 @@
     <string name="tripPlanner_nameLabel" formatted="false">Nombre del viaje</string>
     <string name="tripPlanner_addDay" formatted="false">Agregar un día</string>
     <string name="tripPlanner_removeLastDay" formatted="false">Quitar el último día</string>
-    <string name="tripPlanner_lastDayFull" formatted="false">Primero mueve los lugares de %{day} a otro día o a Sin planificar.</string>
+    <string name="tripPlanner_lastDayFull" formatted="false">Primero mueve los lugares de %{day} a otro día o a Sin planear.</string>
     <string name="tripPlanner_changeStartDate" formatted="false">Cambiar fecha de inicio</string>
     <string name="tripPlanner_startDateNote" formatted="false">Tus días, lugares y horas de inicio se mueven a las nuevas fechas. Las reservaciones que hiciste en otro lado, como hoteles o mesas, no cambian.</string>
     <string name="tripPlanner_startDateMoved" formatted="false">Este viaje ahora empieza el %{date} por un cambio en otro dispositivo. Revisa la fecha antes de guardar.</string>
