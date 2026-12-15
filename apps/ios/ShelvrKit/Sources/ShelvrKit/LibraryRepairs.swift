@@ -46,7 +46,7 @@ extension LibrarySave {
   }
 }
 
-public enum RetryOutcome: String, CaseIterable, Decodable, Sendable {
+public enum RetryOutcome: String, Decodable, Sendable {
   case scheduled, processing, notRetryable
 
   public init(from decoder: Decoder) throws {

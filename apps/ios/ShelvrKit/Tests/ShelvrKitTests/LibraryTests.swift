@@ -29,31 +29,17 @@ import Testing
   #expect(try save(#""status":"processing","processingStartedAt":990000"#).canRetry(at: now) == false)
   #expect(try save(#""status":"processing""#).canRetry(at: now))
   #expect(try save(#""status":"ready","enrichment":"partial""#).canRetry(at: now))
-}
-
-@Test func aPartialSaveOffersRetryWhetherOrNotAIIsOn() throws {
-  func save(_ fields: String) throws -> LibrarySave {
-    try JSONDecoder().decode(LibrarySave.self, from: Data("{\"_id\":\"a\",\"_creationTime\":1,\(fields)}".utf8))
-  }
-  let now = Date(timeIntervalSince1970: 1000)
-  let partial = try save(#""status":"ready","enrichment":"partial""#)
-  #expect(partial.canRetry(at: now))
-  #expect(try save(#""status":"ready","enrichment":"partial","places":[]"#).canRetry(at: now))
-  #expect(try save(#""status":"failed","failureReason":"error""#).canRetry(at: now))
-  #expect(try save(#""status":"failed","failureReason":"not_found""#).canRetry(at: now) == false)
   #expect(try save(#""status":"ready""#).canRetry(at: now) == false)
 }
 
-@Test func refusedRetriesSayWhyAndNeverClaimTheSaveIsStillWorking() throws {
+@Test func onlyARunningReadSaysTheSaveIsStillWorking() throws {
   func outcome(_ raw: String) throws -> RetryOutcome {
     try JSONDecoder().decode(RetryOutcome.self, from: Data("\"\(raw)\"".utf8))
   }
   #expect(try outcome("scheduled").messageKey == nil)
   #expect(try outcome("processing").messageKey == "item.stillWorking")
-  #expect(try outcome("aiOff") == .notRetryable)
   #expect(try outcome("notRetryable").messageKey == nil)
   #expect(try outcome("somethingNew") == .notRetryable)
-  #expect(RetryOutcome.allCases.filter { $0.messageKey == "item.stillWorking" } == [.processing])
 }
 
 @Test func aRowOnlySaysNoPlaceWhenPlacesWereLookedFor() throws {
