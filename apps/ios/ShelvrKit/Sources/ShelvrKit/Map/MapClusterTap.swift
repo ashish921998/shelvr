@@ -28,11 +28,20 @@ public enum MapClusterTap {
   @MainActor
   public static func response(to members: [MapPlace], on map: MKMapView, edgePadding: Insets) -> Response? {
     guard let rect = fitRect(for: members) else { return nil }
-    let visible = map.visibleMapRect
+    let visibleWidth = viewWidth(of: map)
     let coincident = Set(members.map { MKMapPoint(CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lng)).x })
       .count <= 1
-    let longitudeSpan = visible.width / MKMapRect.world.width * 360
-    let barelyZooms = map.mapRectThatFits(rect, edgePadding: edgePadding).width > visible.width * 0.75
+    let longitudeSpan = visibleWidth / MKMapRect.world.width * 360
+    let barelyZooms = map.mapRectThatFits(rect, edgePadding: edgePadding).width > visibleWidth * 0.75
     return coincident || longitudeSpan < 0.01 || barelyZooms ? .list : .zoom(rect)
+  }
+
+  @MainActor
+  private static func viewWidth(of map: MKMapView) -> Double {
+    let world = MKMapRect.world.width
+    let left = MKMapPoint(map.convert(CGPoint(x: map.bounds.minX, y: map.bounds.midY), toCoordinateFrom: map))
+    let right = MKMapPoint(map.convert(CGPoint(x: map.bounds.maxX, y: map.bounds.midY), toCoordinateFrom: map))
+    let dx = right.x - left.x
+    return hypot(dx - (dx / world).rounded() * world, right.y - left.y)
   }
 }

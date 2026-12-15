@@ -44,6 +44,27 @@ private extension MapClusterTap.Response {
   #expect(MapClusterTap.response(to: greenpoint, on: map, edgePadding: phonePadding)?.opensList == true)
 }
 
+@MainActor @Test func aFramedClusterOpensItsListOnARotatedMapToo() throws {
+  let members = try #require(MapClusterTap.fitRect(for: greenpoint))
+  let map = phoneMap(framing: members)
+  let camera = map.camera.copy() as! MKMapCamera
+  camera.heading = 54
+  map.setCamera(camera, animated: false)
+
+  #expect(abs(map.camera.heading - 54) < 1)
+  #expect(MapClusterTap.response(to: greenpoint, on: map, edgePadding: phonePadding)?.opensList == true)
+}
+
+@MainActor @Test func aRotatedMapStillZoomsToAClusterSeenFromFarAway() throws {
+  let members = try #require(MapClusterTap.fitRect(for: greenpoint))
+  let map = phoneMap(framing: widened(members, by: 8))
+  let camera = map.camera.copy() as! MKMapCamera
+  camera.heading = 54
+  map.setCamera(camera, animated: false)
+
+  #expect(MapClusterTap.response(to: greenpoint, on: map, edgePadding: phonePadding)?.opensList == false)
+}
+
 @MainActor @Test func theDecisionMeasuresTheFitWithTheMapsEdgePadding() throws {
   let members = try #require(MapClusterTap.fitRect(for: greenpoint))
   let map = phoneMap(framing: widened(members, by: 1.2))
