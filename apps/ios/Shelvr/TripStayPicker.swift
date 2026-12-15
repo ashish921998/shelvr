@@ -5,6 +5,7 @@ import SwiftUI
 struct TripStayPicker: View {
   let city: String
   var label: String?
+  var country: String?
   @Binding var stay: TripSetup.Stay?
   var decideLater: (() -> Void)?
   @Environment(Backend.self) private var backend
@@ -164,7 +165,8 @@ struct TripStayPicker: View {
     do {
       try await Task.sleep(for: .milliseconds(300))
       let request = MKLocalSearch.Request()
-      request.naturalLanguageQuery = searchPlace.isEmpty ? text : text + " " + searchPlace
+      let place = city.isEmpty ? country ?? "" : city
+      request.naturalLanguageQuery = place.isEmpty ? text : text + " " + place
       if let center = savedCenter ?? cityCenter {
         request.region = MKCoordinateRegion(center: center, latitudinalMeters: 30_000, longitudinalMeters: 30_000)
       }
