@@ -1600,21 +1600,24 @@ describe("a reminder held by a date change", () => {
     expect(expoSends(provider)).toHaveLength(1);
   });
 
-  it("leaves a reminder alone while a send is under way when its date moves away and back", async () => {
+  it("leaves a restored reminder alone while its send is under way when its date moves away and back", async () => {
     const context = await setup();
     const { t, tripId, prepare, rows, jobs } = context;
     await prepare();
     const [queued] = await rows();
-    vi.setSystemTime(EVE + 1000);
+    await moveTrip(context, tripId, MOVED);
+    await sendAt(context, EVE + 1000, queued._id);
+    await editStartDate(context, tripId, START);
+    vi.setSystemTime(EVE + 2000);
     await t.mutation(internal.notificationDelivery.claimTripEve, {
       reminderId: queued._id,
     });
-    await moveTrip(context, tripId, MOVED);
+    await editStartDate(context, tripId, MOVED);
     await editStartDate(context, tripId, START);
     expect(await rows()).toMatchObject([
-      { deliveryAttempts: 1, deliveryNextAttemptAt: EVE + 1000 + LEASE },
+      { deliveryAttempts: 1, deliveryNextAttemptAt: EVE + 2000 + LEASE },
     ]);
-    expect(await jobs(/notificationDelivery:sendTripEve/)).toHaveLength(1);
+    expect(await jobs(/notificationDelivery:sendTripEve/)).toHaveLength(2);
   });
 
   it("does not send a newer restored reminder after an older one took the evening", async () => {
@@ -1637,6 +1640,40 @@ describe("a reminder held by a date change", () => {
     await editStartDate(context, tripId, START);
     await sendAt(context, EVE + 3000, second._id);
     expect(expoSends(provider)).toHaveLength(1);
+  });
+
+  it("does not send a restored reminder after a save reminder took the evening", async () => {
+    const context = await setup({ article: true });
+    const { t, userId, tripId, prepare, rows } = context;
+    const provider = vi
+      .fn()
+      .mockResolvedValue(json([{ status: "ok", id: "ticket-a" }]));
+    vi.stubGlobal("fetch", provider);
+    await prepare();
+    const [queued] = await rows();
+    await moveTrip(context, tripId, MOVED);
+    vi.setSystemTime(EVE + 1000);
+    await t.run(async (ctx) => {
+      const row = await ctx.db
+        .query("notificationPreferences")
+        .withIndex("by_user", (q) => q.eq("userId", userId))
+        .unique();
+      await ctx.db.patch(row!._id, { nextReminderAt: EVE + 1000 });
+    });
+    await t.mutation(internal.notifications.prepareSaveReminder, {
+      userId,
+      now: EVE + 1000,
+    });
+    expect(
+      await t.run((ctx) => ctx.db.query("saveReminders").collect()),
+    ).toHaveLength(1);
+    vi.setSystemTime(EVE + 2000);
+    await editStartDate(context, tripId, START);
+    await sendAt(context, EVE + 3000, queued._id);
+    expect(expoSends(provider)).toHaveLength(0);
+    expect(await rows()).toMatchObject([
+      { deliveryStatus: "failed", deliveryError: "pushed_recently" },
+    ]);
   });
 
   it("does not send a restored reminder after another trip's push took the evening", async () => {
