@@ -266,11 +266,10 @@
     <string name="share_checkAgain" formatted="false">Volver a consultar</string>
     <string name="share_statusUnknown" formatted="false">No se pudieron consultar los lugares</string>
     <string name="share_progressUnavailable" formatted="false">Resultados de lugares no disponibles</string>
-    <string name="share_noPlaces" formatted="false">No se encontraron lugares</string>
-    <string name="share_partialNone" formatted="false">No se pudo leer toda esta publicación</string>
     <string name="share_partialFound" formatted="false">Es posible que falten algunos lugares.</string>
     <string name="share_placesSkipped" formatted="false">Shelvr no agregó lugares de este enlace.</string>
     <string name="share_savedLinkHelp" formatted="false">Revisa si el enlace aparece en Shelvr en %{library} → %{allSaves}.</string>
+    <string name="share_savedNoPlaces" formatted="false">El enlace está guardado en Shelvr en %{library} → %{allSaves}.</string>
     <string name="share_readFailedHelp" formatted="false">Si el enlace aparece en Shelvr en %{library} → %{allSaves}, ábrelo y toca «%{retry}» si está disponible.</string>
     <string name="share_queued" formatted="false">Agregado. Abre Shelvr para terminar de guardarlo.</string>
     <string name="share_queuedSignIn" formatted="false">Agregado. Abre Shelvr e inicia sesión para terminar de guardarlo.</string>
@@ -1195,7 +1194,7 @@
     <string name="tripPlanner_nameLabel" formatted="false">Nombre del viaje</string>
     <string name="tripPlanner_addDay" formatted="false">Agregar un día</string>
     <string name="tripPlanner_removeLastDay" formatted="false">Quitar el último día</string>
-    <string name="tripPlanner_lastDayFull" formatted="false">Primero mueve los lugares de %{day} a otro día o a Sin planificar.</string>
+    <string name="tripPlanner_lastDayFull" formatted="false">Primero mueve los lugares de %{day} a otro día o a Sin planear.</string>
     <string name="tripPlanner_changeStartDate" formatted="false">Cambiar fecha de inicio</string>
     <string name="tripPlanner_startDateNote" formatted="false">Tus días, lugares y horas de inicio se mueven a las nuevas fechas. Las reservaciones que hiciste en otro lado, como hoteles o mesas, no cambian.</string>
     <string name="tripPlanner_startDateMoved" formatted="false">Este viaje ahora empieza el %{date} por un cambio en otro dispositivo. Revisa la fecha antes de guardar.</string>

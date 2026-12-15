@@ -266,11 +266,10 @@
     <string name="share_checkAgain" formatted="false">Vérifier à nouveau</string>
     <string name="share_statusUnknown" formatted="false">Impossible de vérifier les lieux</string>
     <string name="share_progressUnavailable" formatted="false">Résultats de recherche de lieux indisponibles</string>
-    <string name="share_noPlaces" formatted="false">Aucun lieu trouvé</string>
-    <string name="share_partialNone" formatted="false">Impossible de lire toute cette publication</string>
     <string name="share_partialFound" formatted="false">Il se peut que certains lieux manquent.</string>
     <string name="share_placesSkipped" formatted="false">Shelvr n’a ajouté aucun lieu à partir de ce lien.</string>
     <string name="share_savedLinkHelp" formatted="false">Vérifiez si le lien apparaît dans Shelvr sous %{library} → %{allSaves}.</string>
+    <string name="share_savedNoPlaces" formatted="false">Le lien est enregistré dans Shelvr sous %{library} → %{allSaves}.</string>
     <string name="share_readFailedHelp" formatted="false">Si le lien apparaît dans Shelvr sous %{library} → %{allSaves}, ouvrez-le et touchez « %{retry} » si cette option est disponible.</string>
     <string name="share_queued" formatted="false">Ajouté. Ouvrez Shelvr pour terminer l’enregistrement.</string>
     <string name="share_queuedSignIn" formatted="false">Ajouté. Ouvrez Shelvr et connectez-vous pour terminer l’enregistrement.</string>

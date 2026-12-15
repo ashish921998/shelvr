@@ -4,7 +4,7 @@ public enum ShareSheetState: Sendable {
   case reading, confirm(signedIn: Bool), sending, queued(signedIn: Bool), inputFailed, unavailable
   case checking(operationID: String), finding(operationID: String, ShareResult)
   case pending(operationID: String), unknown(operationID: String)
-  case progressUnavailable, failed, empty, unread, skipped, found(ShareResult)
+  case progressUnavailable, failed, empty, skipped, found(ShareResult)
 
   public var pollingID: String? {
     switch self {
@@ -32,7 +32,7 @@ public enum ShareSheetState: Sendable {
     case .confirm: .publish
     case .inputFailed: .retryInput
     case .pending(let id), .unknown(let id): .checkAgain(id)
-    case .checking, .finding, .queued, .unavailable, .progressUnavailable, .empty, .unread, .skipped, .failed, .found: .done
+    case .checking, .finding, .queued, .unavailable, .progressUnavailable, .empty, .skipped, .failed, .found: .done
     }
   }
 
@@ -55,7 +55,7 @@ public enum ShareSheetState: Sendable {
     switch result.status {
     case "processing": return .finding(operationID: id, result)
     case "failed": return .failed
-    case "ready" where result.spots.isEmpty: return result.partial ? .unread : result.placesSkipped ? .skipped : .empty
+    case "ready" where result.spots.isEmpty: return result.partial ? .failed : result.placesSkipped ? .skipped : .empty
     case "ready": return .found(result)
     default: return .unknown(operationID: id)
     }
@@ -91,8 +91,7 @@ public enum ShareSheetState: Sendable {
     case .unknown: copy("share.statusUnknown")
     case .progressUnavailable: copy("share.progressUnavailable")
     case .failed: copy("homePlaces.reviewFailed")
-    case .empty: copy("share.noPlaces")
-    case .unread: copy("share.partialNone")
+    case .empty: copy("homePlaces.noPlaceNone")
     case .skipped: copy("share.success")
     case .found(let result): copy("spots.count", count: result.spots.count)
     case .queued(let signedIn): copy(signedIn ? "share.queued" : "share.queuedSignIn")
@@ -103,13 +102,15 @@ public enum ShareSheetState: Sendable {
   public func detail(_ copy: Copy) -> String? {
     switch self {
     case .confirm(let signedIn): return copy(signedIn ? "share.openToFinish" : "share.openToSignIn")
-    case .failed, .unread:
+    case .failed:
       return retryHelp(copy)
     case .skipped:
       return copy("share.placesSkipped")
     case .found(let result) where result.partial:
       return copy("share.partialFound") + " " + retryHelp(copy)
-    case .empty, .pending, .unknown, .progressUnavailable:
+    case .empty:
+      return copy("share.savedNoPlaces", ["library": copy("navigation.library"), "allSaves": copy("homePlaces.allSaves")])
+    case .pending, .unknown, .progressUnavailable:
       return copy("share.savedLinkHelp", ["library": copy("navigation.library"), "allSaves": copy("homePlaces.allSaves")])
     default: return nil
     }

@@ -260,11 +260,10 @@ type MessageParams = {
   "share.checkAgain": undefined;
   "share.statusUnknown": undefined;
   "share.progressUnavailable": undefined;
-  "share.noPlaces": undefined;
-  "share.partialNone": undefined;
   "share.partialFound": undefined;
   "share.placesSkipped": undefined;
   "share.savedLinkHelp": { library: string; allSaves: string };
+  "share.savedNoPlaces": { library: string; allSaves: string };
   "share.readFailedHelp": { library: string; allSaves: string; retry: string };
   "share.queued": undefined;
   "share.queuedSignIn": undefined;

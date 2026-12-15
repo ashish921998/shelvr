@@ -264,11 +264,10 @@
     <string name="share_checkAgain" formatted="false">もう一度確認</string>
     <string name="share_statusUnknown" formatted="false">場所を確認できませんでした</string>
     <string name="share_progressUnavailable" formatted="false">場所の検索結果を確認できません</string>
-    <string name="share_noPlaces" formatted="false">場所が見つかりませんでした</string>
-    <string name="share_partialNone" formatted="false">この投稿をすべて読み取れませんでした</string>
     <string name="share_partialFound" formatted="false">一部の場所が含まれていない可能性があります。</string>
     <string name="share_placesSkipped" formatted="false">Shelvr はこのリンクから場所を追加しませんでした。</string>
     <string name="share_savedLinkHelp" formatted="false">Shelvr の「%{library}」→「%{allSaves}」にリンクがあるか確認してください。</string>
+    <string name="share_savedNoPlaces" formatted="false">リンクは Shelvr の「%{library}」→「%{allSaves}」に保存されています。</string>
     <string name="share_readFailedHelp" formatted="false">Shelvr の「%{library}」→「%{allSaves}」にリンクがあれば開き、「%{retry}」が表示されたらタップしてください。</string>
     <string name="share_queued" formatted="false">追加しました。Shelvrを開くと保存が完了します。</string>
     <string name="share_queuedSignIn" formatted="false">追加しました。Shelvrを開いてサインインすると、保存が完了します。</string>
