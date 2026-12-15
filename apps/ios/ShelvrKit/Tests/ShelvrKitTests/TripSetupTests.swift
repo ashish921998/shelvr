@@ -129,8 +129,7 @@ import Testing
 }
 
 @Test func pickingDaysOnTheCalendarMakesARangeOfAtMostFifteenDays() throws {
-  var calendar = Calendar(identifier: .gregorian)
-  calendar.timeZone = try #require(TimeZone(identifier: "Europe/Lisbon"))
+  let calendar = Calendar.current
   func day(_ month: Int, _ day: Int) throws -> Date {
     try #require(calendar.date(from: .init(year: 2027, month: month, day: day)))
   }

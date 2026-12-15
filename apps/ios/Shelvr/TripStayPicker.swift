@@ -115,7 +115,7 @@ struct TripStayPicker: View {
       HStack(alignment: .top, spacing: 12) {
         Image(systemName: Self.symbol(stay.kind ?? .hotel)).font(.title3).foregroundStyle(palette.primaryText)
           .frame(width: 40, height: 40)
-          .background(ShelvrStyle.accent.opacity(0.18), in: RoundedRectangle(cornerRadius: 11))
+          .background(ShelvrStyle.accent.opacity(0.18), in: RoundedRectangle(cornerRadius: ShelvrStyle.Radius.tile))
           .accessibilityHidden(true)
         VStack(alignment: .leading, spacing: 2) {
           if let kind = stay.kind {
@@ -246,6 +246,7 @@ struct TripStayEditSheet: View {
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
   @Environment(\.dismiss) private var dismiss
+  @Environment(\.palette) private var palette
   @State private var draft: TripSetup.Stay?
   @State private var busy = false
   @State private var failed = false
@@ -262,7 +263,7 @@ struct TripStayEditSheet: View {
         VStack(alignment: .leading, spacing: 10) {
           TripStayPicker(city: city, stay: $draft)
           if failed {
-            Text(copy("tripPlanner.editFailed")).font(.footnote).foregroundStyle(.secondary)
+            Text(copy("tripPlanner.editFailed")).font(.footnote).foregroundStyle(palette.muted)
           }
         }
         .padding(20)

@@ -13,7 +13,7 @@ struct TripSummaryHeader: View {
         Color.secondary.opacity(0.12)
           .overlay { LibraryCityPhoto(city: LibraryCity(named: trip.city), height: 52, sceneryOnly: true) }
           .frame(width: 52, height: 52)
-          .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+          .clipShape(RoundedRectangle(cornerRadius: ShelvrStyle.Radius.tile, style: .continuous))
           .accessibilityHidden(true)
         VStack(alignment: .leading, spacing: 2) {
           Text(trip.name ?? copy("tripPlanner.tripTitle", ["city": trip.city]))
@@ -43,7 +43,7 @@ struct TripSummaryHeader: View {
             .accessibilityHidden(true)
         }
         .padding(.horizontal, 12).padding(.vertical, 10)
-        .background(palette.frame, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(palette.frame, in: RoundedRectangle(cornerRadius: ShelvrStyle.Radius.tile, style: .continuous))
         .contentShape(Rectangle())
       }
       .buttonStyle(HomeChromePressStyle())
@@ -114,8 +114,8 @@ struct TripDayCard: View {
           }
         }
         .frame(width: 52, height: 52)
-        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay { RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(palette.surface, lineWidth: 2) }
+        .clipShape(RoundedRectangle(cornerRadius: ShelvrStyle.Radius.tile, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: ShelvrStyle.Radius.tile, style: .continuous).strokeBorder(palette.surface, lineWidth: 2) }
       }
     }
     .accessibilityHidden(true)

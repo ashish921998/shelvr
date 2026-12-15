@@ -15,8 +15,7 @@
     "SavedPlacesMap.swift": 2,
     "ShelvrControls.swift": 1,
     "SignInView.swift": 1,
-    "TripDayMap.swift": 2,
-    "TripPlannerFlow.swift": 1
+    "TripDayMap.swift": 2
   },
   "fixedRadius": {
     "AddSpotsView.swift": 2,
@@ -45,8 +44,6 @@
     "StarterReels.swift": 4,
     "TripCoverHeader.swift": 1,
     "TripDayMap.swift": 2,
-    "TripPlannerFlow.swift": 3,
-    "TripPlannerSteps.swift": 9,
     "TripsTabView.swift": 1
   },
   "rawColor": {

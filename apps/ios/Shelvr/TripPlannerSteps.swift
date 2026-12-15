@@ -87,8 +87,8 @@ struct TripPlaceStep: View {
         Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(palette.muted)
       }
       .padding(10)
-      .background(palette.surface, in: RoundedRectangle(cornerRadius: 16))
-      .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(palette.border) }
+      .background(palette.surface, in: RoundedRectangle(cornerRadius: ShelvrStyle.Radius.option))
+      .overlay { RoundedRectangle(cornerRadius: ShelvrStyle.Radius.option).strokeBorder(palette.border) }
       .contentShape(Rectangle())
     }.buttonStyle(HomeChromePressStyle())
   }
@@ -115,8 +115,8 @@ struct TripDestinationCard: View {
       LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .center, endPoint: .bottom)
       HStack(alignment: .bottom) {
         VStack(alignment: .leading, spacing: 2) {
-          Text(city).font(.title2.bold()).foregroundStyle(.white)
-          Text(detail).font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.9))
+          Text(city).font(.title2.bold()).foregroundStyle(palette.onPhoto)
+          Text(detail).font(.subheadline.weight(.semibold)).foregroundStyle(palette.onPhoto.opacity(0.9))
         }
         .accessibilityElement(children: .combine)
         Spacer()
@@ -273,8 +273,8 @@ struct TripSearchField: View {
       }
     }
     .padding(.horizontal, 14).padding(.vertical, 12)
-    .background(palette.surface, in: RoundedRectangle(cornerRadius: 14))
-    .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(palette.border) }
+    .background(palette.surface, in: RoundedRectangle(cornerRadius: ShelvrStyle.Radius.tile))
+    .overlay { RoundedRectangle(cornerRadius: ShelvrStyle.Radius.tile).strokeBorder(palette.border) }
   }
 }
 
@@ -294,8 +294,8 @@ struct TripRow: View {
       .frame(maxWidth: .infinity, alignment: .leading)
     }
     .padding(12)
-    .background(palette.surface, in: RoundedRectangle(cornerRadius: 14))
-    .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(palette.border) }
+    .background(palette.surface, in: RoundedRectangle(cornerRadius: ShelvrStyle.Radius.tile))
+    .overlay { RoundedRectangle(cornerRadius: ShelvrStyle.Radius.tile).strokeBorder(palette.border) }
     .contentShape(Rectangle())
     .accessibilityElement(children: .combine)
   }
@@ -394,7 +394,7 @@ struct TripStayPin: View {
         } label: { Text(copy("tripSetup.usePin")).bold().frame(maxWidth: .infinity) }
         .disabled(point == nil).inkButton(palette)
         .padding(12)
-        .background(palette.background, in: RoundedRectangle(cornerRadius: 22))
+        .background(palette.background, in: RoundedRectangle(cornerRadius: ShelvrStyle.Radius.card))
         .padding()
       }
       .sheetTitle(copy("tripSetup.dropPin"))
