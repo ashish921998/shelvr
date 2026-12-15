@@ -1662,4 +1662,29 @@
     <string name="tripTimeline_length" formatted="false">滞在時間</string>
     <string name="tripTimeline_suggestedLength" formatted="false">おすすめ：%{time}</string>
     <string name="tripTimeline_lengthLabel" formatted="false">%{name}での滞在時間：%{time}</string>
+    <string name="goOut_title" formatted="false">%{city}でおでかけ</string>
+    <string name="goOut_forDay" formatted="false">%{day}の予定</string>
+    <string name="goOut_viewCalendar" formatted="false">カレンダーを見る</string>
+    <string name="goOut_noSpotBody" formatted="false">まず%{city}のスポットをいくつか保存しましょう。</string>
+    <string name="calendar_planDateOrTrip" formatted="false">デートか旅行を計画</string>
+    <string name="datePlan_titleDinner" formatted="false">ディナーデート</string>
+    <string name="datePlan_titleDrinks" formatted="false">ディナーと一杯</string>
+    <string name="datePlan_titleDessert" formatted="false">ディナーとデザート</string>
+    <string name="datePlan_titleWalk" formatted="false">コーヒーと散歩</string>
+    <string name="datePlan_when" formatted="false">日時</string>
+    <string name="datePlan_startTime" formatted="false">開始時刻</string>
+    <string name="datePlan_addTime" formatted="false">時刻を追加</string>
+    <string name="datePlan_timeNote" formatted="false">時刻は招待メッセージに入ります。カレンダーには日付が残ります。</string>
+    <string name="datePlan_twoStops" formatted="false">2つのスポット</string>
+    <string name="datePlan_reverse" formatted="false">順番を入れ替え</string>
+    <string name="datePlan_unlockFirst" formatted="false">最初のスポットの固定を解除</string>
+    <string name="datePlan_fromList" formatted="false">リストから</string>
+    <string name="datePlan_previewInvite" formatted="false">招待をプレビュー</string>
+    <string name="datePlan_inviteTitle" formatted="false">招待メッセージ</string>
+    <string name="datePlan_invite" formatted="false">%{city}でデートしない？\n%{when}\n\n%{stops}</string>
+    <string name="datePlan_edit" formatted="false">プランを編集</string>
+    <string name="datePlan_moveToDay" formatted="false">%{day}に移動</string>
+    <string name="datePlan_needsSaves" formatted="false">%{city}のレストラン、カフェ、バーをいくつか保存してから、デートを計画しましょう。</string>
+    <string name="datePlan_savedGone" formatted="false">このデートはもうカレンダーにありません。</string>
+    <string name="datePlan_stop" formatted="false">スポット%{number}</string>
 </resources>

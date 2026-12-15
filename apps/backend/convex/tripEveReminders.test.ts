@@ -1227,6 +1227,69 @@ describe("a held reminder", () => {
     },
   );
 
+  it("sends nothing natively when the trip's date moves while the provider token is fetched", async () => {
+    const rsa = await crypto.subtle.generateKey(
+      {
+        name: "RSASSA-PKCS1-v1_5",
+        modulusLength: 2048,
+        publicExponent: new Uint8Array([1, 0, 1]),
+        hash: "SHA-256",
+      },
+      true,
+      ["sign", "verify"],
+    );
+    const der = await crypto.subtle.exportKey("pkcs8", rsa.privateKey);
+    vi.stubEnv(
+      "FCM_SERVICE_ACCOUNT",
+      JSON.stringify({
+        project_id: "shelvr-test",
+        client_email: "push@shelvr-test.iam.gserviceaccount.com",
+        private_key: `-----BEGIN PRIVATE KEY-----\n${btoa(String.fromCharCode(...new Uint8Array(der)))}\n-----END PRIVATE KEY-----\n`,
+      }),
+    );
+    const { t, userId, prepare, rows } = await setup({ device: false });
+    await t.run((ctx) =>
+      ctx.db.insert("notificationDevices", {
+        userId,
+        token: "token-native",
+        nativeToken: "fcm-token",
+        nativeKind: "fcm",
+        registrationId: "native-registration",
+        platform: "android",
+        locale: "en",
+        enabled: true,
+        lastSeenAt: EVE,
+      }),
+    );
+    const provider = vi.fn().mockImplementation(async (url: string) => {
+      if (new URL(url).hostname === "oauth2.googleapis.com") {
+        await t.run(async (ctx) => {
+          const trip = await ctx.db.query("tripPlans").unique();
+          await ctx.db.patch(trip!._id, { startDate: MOVED });
+        });
+        return new Response(
+          JSON.stringify({ access_token: "google-token", expires_in: 3600 }),
+          { status: 200 },
+        );
+      }
+      return json([{ status: "ok", id: "ticket-expo" }]);
+    });
+    vi.stubGlobal("fetch", provider);
+    await prepare();
+    const [queued] = await rows();
+    await t.action(internal.notificationDelivery.sendTripEve, {
+      reminderId: queued._id,
+    });
+    expect(
+      provider.mock.calls.map(([url]) => new URL(String(url)).hostname),
+    ).toEqual(["oauth2.googleapis.com"]);
+    const [held] = await rows();
+    expect(held.deliveryStatus).toBe("pending");
+    expect(held.deliveryRecipients).toMatchObject([
+      { token: "token-native", state: "pending" },
+    ]);
+  });
+
   it("sends to a pending phone in the same pass when the date moves back while receipts are being checked", async () => {
     const { t, userId, prepare, rows } = await setup();
     await t.run((ctx) =>

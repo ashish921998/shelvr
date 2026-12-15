@@ -266,13 +266,14 @@ struct SignedInView: View {
             }.id(link)
           } else if let city = link.query.first(where: { $0.name == "city" })?.value, !city.isEmpty {
             let listID = PlanRoutes.listID(link)
+            let date = link.query.first { $0.name == "date" }?.value.flatMap(PlanDay.init)
             if link.path == ["go-out"] {
-              PlanWhenView(city: city, listID: listID, from: "go_out") { next in
+              GoOutView(city: city, listID: listID, date: date, from: "go_out") { next in
                 if path.last == link { path[path.count - 1] = next }
               }.id(link)
             } else {
-              let date = link.query.first { $0.name == "date" }?.value
-              CityDateView(city: city, listID: listID, selectedDate: date.flatMap(PlanDay.init)).id(link)
+              CityDateView(city: city, listID: listID, selectedDate: date, savedID: PlanRoutes.savedDateID(link)) { setPath(path + [$0]) }
+                .id(link)
             }
           } else if let listID = PlanRoutes.listID(link) {
             SocialQuery(query: "sharedLists:getSharedList", arguments: ["listId": listID], type: SharedListDetail?.self) { list in
@@ -287,7 +288,7 @@ struct SignedInView: View {
               } }
             }
           } else {
-            PlanCityView(trip: link.path.first == "new-trip", date: link.query.first { $0.name == "date" }?.value) { target in
+            PlanCityView(trip: link.path.first == "new-trip", goOut: link.path == ["go-out"], date: link.query.first { $0.name == "date" }?.value) { target in
               if link.path == ["go-out"], path.last == link { path[path.count - 1] = target }
             }
           }
@@ -303,6 +304,9 @@ struct SignedInView: View {
               }
             } else { AddTripStopView(id: id, initialDay: day).id(link) }
           } else { ShellDestination(link: link) }
+        case "calendar":
+          CalendarView(palette: palette, city: link.query.first { $0.name == "city" }?.value,
+            initialDay: link.query.first { $0.name == "date" }?.value.flatMap(PlanDay.init))
         case "photo": PhotoSaveView()
         case "how-to-share": SaveInstructions(siri: false)
         case "save-with-siri": SaveInstructions(siri: true)
@@ -426,6 +430,7 @@ private struct ShellDestination: View {
 
 private struct PlanCityView: View {
   let trip: Bool
+  let goOut: Bool
   let date: String?
   let singleCity: (AppLink) -> Void
   @Environment(Backend.self) private var backend
@@ -446,7 +451,7 @@ private struct PlanCityView: View {
           PaletteList { ForEach(cities, id: \.city) { city in
             var url: URLComponents {
               var parts = URLComponents()
-              parts.path = trip ? "/new-trip" : date == nil ? "/go-out" : "/date-plan"
+              parts.path = trip ? "/new-trip" : goOut ? "/go-out" : "/date-plan"
               parts.queryItems = [URLQueryItem(name: "city", value: city.city)]
               if trip { parts.queryItems?.append(URLQueryItem(name: "mode", value: "generate")) }
               else if let date { parts.queryItems?.append(URLQueryItem(name: "date", value: date)) }

@@ -1741,4 +1741,29 @@
     <string name="tripTimeline_length" formatted="false">Time here</string>
     <string name="tripTimeline_suggestedLength" formatted="false">Suggested: %{time}</string>
     <string name="tripTimeline_lengthLabel" formatted="false">Time at %{name}: %{time}</string>
+    <string name="goOut_title" formatted="false">Go out in %{city}</string>
+    <string name="goOut_forDay" formatted="false">For %{day}</string>
+    <string name="goOut_viewCalendar" formatted="false">View calendar</string>
+    <string name="goOut_noSpotBody" formatted="false">Save a few places in %{city} first.</string>
+    <string name="calendar_planDateOrTrip" formatted="false">Plan a date or trip</string>
+    <string name="datePlan_titleDinner" formatted="false">Dinner date</string>
+    <string name="datePlan_titleDrinks" formatted="false">Dinner &amp; drinks</string>
+    <string name="datePlan_titleDessert" formatted="false">Dinner &amp; dessert</string>
+    <string name="datePlan_titleWalk" formatted="false">Coffee &amp; a walk</string>
+    <string name="datePlan_when" formatted="false">When</string>
+    <string name="datePlan_startTime" formatted="false">Start time</string>
+    <string name="datePlan_addTime" formatted="false">Add a time</string>
+    <string name="datePlan_timeNote" formatted="false">The time goes in your invite. Your calendar keeps the day.</string>
+    <string name="datePlan_twoStops" formatted="false">Two stops</string>
+    <string name="datePlan_reverse" formatted="false">Swap order</string>
+    <string name="datePlan_unlockFirst" formatted="false">Unlock first stop</string>
+    <string name="datePlan_fromList" formatted="false">From the list</string>
+    <string name="datePlan_previewInvite" formatted="false">Preview invite</string>
+    <string name="datePlan_inviteTitle" formatted="false">Your invite</string>
+    <string name="datePlan_invite" formatted="false">Want to go out in %{city}?\n%{when}\n\n%{stops}</string>
+    <string name="datePlan_edit" formatted="false">Edit plan</string>
+    <string name="datePlan_moveToDay" formatted="false">Move to %{day}</string>
+    <string name="datePlan_needsSaves" formatted="false">Save a few restaurants, cafés or bars in %{city}, then plan a date.</string>
+    <string name="datePlan_savedGone" formatted="false">This date isn\'t in your calendar anymore.</string>
+    <string name="datePlan_stop" formatted="false">Stop %{number}</string>
 </resources>
