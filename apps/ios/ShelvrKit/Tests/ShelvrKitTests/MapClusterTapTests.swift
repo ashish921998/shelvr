@@ -73,6 +73,19 @@ private extension MapClusterTap.Response {
   #expect(MapClusterTap.response(to: greenpoint, on: map, edgePadding: phonePadding)?.opensList == false)
 }
 
+@Test func aQuarterOfTheWorldMeasuresTheSameEitherSideOfTheAntimeridian() {
+  let world = MKMapRect.world.width
+  let quarter = world / 4
+  let middle = MKMapPoint(x: world / 2, y: world / 2)
+  let nearSeam = MKMapPoint(x: world - quarter / 2, y: world / 2)
+  let pastSeam = MKMapPoint(x: quarter / 2, y: world / 2)
+
+  #expect(abs(MapClusterTap.distance(from: middle, to: MKMapPoint(x: middle.x + quarter, y: middle.y)) - quarter) < 1)
+  #expect(abs(MapClusterTap.distance(from: middle, to: MKMapPoint(x: middle.x - quarter, y: middle.y)) - quarter) < 1)
+  #expect(abs(MapClusterTap.distance(from: nearSeam, to: pastSeam) - quarter) < 1)
+  #expect(abs(4 * MapClusterTap.distance(from: middle, to: MKMapPoint(x: middle.x + quarter, y: middle.y)) - world) < 1)
+}
+
 @MainActor @Test func aMapWithNoWidthKeepsMeasuringItsVisibleRect() throws {
   let members = try #require(MapClusterTap.fitRect(for: greenpoint))
   let map = MKMapView(frame: .zero)
