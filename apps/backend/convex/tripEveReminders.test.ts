@@ -1011,6 +1011,65 @@ describe("a held reminder", () => {
     ).toEqual([["token-a"]]);
   });
 
+  it("checks a held reminder again within minutes, so a date restored late in its window still sends", async () => {
+    const { t, prepare, rows } = await setup();
+    await prepare();
+    const [queued] = await rows();
+    const moveTrip = (startDate: string) =>
+      t.run(async (ctx) => {
+        const trip = await ctx.db.query("tripPlans").unique();
+        await ctx.db.patch(trip!._id, { startDate });
+      });
+    const late = EVE + 165 * 60 * 1000;
+    await t.run((ctx) =>
+      ctx.db.patch(queued._id, {
+        deliveryAttempts: 5,
+        deliverySentAt: EVE,
+        deliveryNextAttemptAt: late,
+        deliveryRecipients: [
+          {
+            token: "token-a",
+            locale: "en",
+            state: "receipt",
+            ticketId: "ticket-a",
+          },
+        ],
+      }),
+    );
+    await moveTrip(MOVED);
+    const provider = vi.fn().mockImplementation(async (url: string) =>
+      url.endsWith("/getReceipts")
+        ? json({
+            "ticket-a": {
+              status: "error",
+              message: "rate",
+              details: { error: "MessageRateExceeded" },
+            },
+          })
+        : json([{ status: "ok", id: "ticket-a2" }]),
+    );
+    vi.stubGlobal("fetch", provider);
+    vi.setSystemTime(late);
+    await t.action(internal.notificationDelivery.sendTripEve, {
+      reminderId: queued._id,
+    });
+    const [held] = await rows();
+    expect(held.deliveryNextAttemptAt).toBeLessThanOrEqual(late + LEASE);
+    vi.setSystemTime(late + 60 * 1000);
+    await moveTrip(START);
+    vi.setSystemTime(held.deliveryNextAttemptAt!);
+    await t.action(internal.notificationDelivery.sendTripEve, {
+      reminderId: queued._id,
+    });
+    expect(
+      provider.mock.calls
+        .filter(([url]) => String(url).endsWith("/send"))
+        .map(([, init]) =>
+          JSON.parse(init.body).map((message: { to: string }) => message.to),
+        ),
+    ).toEqual([["token-a"]]);
+  });
+
   it("sends nothing when the trip's date moves while receipts are being checked", async () => {
     const { t, userId, prepare, rows } = await setup();
     await t.run((ctx) =>

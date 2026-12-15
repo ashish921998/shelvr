@@ -1036,9 +1036,16 @@ export const finishTripEve = internalMutation({
       now,
     );
     const sentAt = firstSendAt(reminder.deliverySentAt, args.recipients, now);
+    const trip = await ctx.db.get(reminder.tripId);
+    const held =
+      status === "pending" &&
+      trip !== null &&
+      !remindsTripDate(reminder, trip) &&
+      !args.recipients.some(({ state }) => state === "receipt");
     await ctx.db.patch(reminder._id, {
       ...fields,
       ...(sentAt !== undefined && { deliverySentAt: sentAt }),
+      ...(held && { deliveryNextAttemptAt: now + LEASE_MS }),
     });
     if (
       status !== "pending" &&
@@ -1057,12 +1064,17 @@ export const finishTripEve = internalMutation({
 });
 
 export const tripEveStillDue = internalQuery({
-  args: { reminderId: v.id("tripEveReminders") },
+  args: { reminderId: v.id("tripEveReminders"), attempt: v.number() },
   returns: v.boolean(),
-  handler: async (ctx, { reminderId }) => {
+  handler: async (ctx, { reminderId, attempt }) => {
     const reminder = await ctx.db.get(reminderId);
-    const trip = reminder && (await ctx.db.get(reminder.tripId));
-    return !!reminder && !!trip && remindsTripDate(reminder, trip);
+    if (
+      reminder?.deliveryStatus !== "pending" ||
+      reminder.deliveryAttempts !== attempt
+    )
+      return false;
+    const trip = await ctx.db.get(reminder.tripId);
+    return trip !== null && remindsTripDate(reminder, trip);
   },
 });
 
@@ -1095,6 +1107,7 @@ export const sendTripEve = internalAction({
         !delivery.receiptsOnly &&
         (await ctx.runQuery(internal.notificationDelivery.tripEveStillDue, {
           reminderId,
+          attempt: delivery.attempt,
         })),
     );
     await ctx.runMutation(internal.notificationDelivery.finishTripEve, {
