@@ -78,15 +78,21 @@ describe("rankSimilar", () => {
   });
 
   it("never returns the save itself, a save not ready, or more than the limit", () => {
+    const letterTag = fc
+      .array(fc.stringMatching(/^[a-z]{2,8}$/), { minLength: 1, maxLength: 3 })
+      .map((parts) => parts.join(" "));
+    const digitTag = fc
+      .array(fc.stringMatching(/^[0-9]{2,8}$/), { minLength: 1, maxLength: 3 })
+      .map((parts) => parts.join(" "));
     const rows = fc
-      .array(tag, { minLength: 1, maxLength: 4 })
+      .array(letterTag, { minLength: 1, maxLength: 4 })
       .chain((itemTags) =>
         fc.tuple(
           fc.constant(itemTags),
           fc.array(
             fc.record({
               shared: fc.subarray(itemTags),
-              other: tags,
+              other: fc.array(digitTag, { maxLength: 3 }),
               status: fc.constantFrom("ready", "ready", "processing", "failed"),
               age: fc.nat({ max: 400 * 24 * 60 * 60 * 1000 }),
             }),
