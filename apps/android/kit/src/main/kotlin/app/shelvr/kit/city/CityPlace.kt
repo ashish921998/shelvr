@@ -1,5 +1,7 @@
 package app.shelvr.kit.city
 
+import app.shelvr.kit.map.MapPlace
+import app.shelvr.kit.map.MapVisit
 import app.shelvr.kit.map.PlaceIdentity
 import app.shelvr.kit.map.Text
 import kotlin.math.cos
@@ -78,8 +80,8 @@ data class CityPlace(
             return kept
         }
 
-        fun visited(visits: List<PlaceVisit>, pins: List<CityPlace>): Set<CityPlace> {
-            val ids = PlaceVisit.visitedIds(visits, pins)
+        fun visited(visits: List<MapVisit>, pins: List<CityPlace>): Set<CityPlace> {
+            val ids = MapVisit.visitedIds(visits, pins.map { MapPlace(MapPlace.Source.Saved(it.itemId), it.name, it.lat, it.lng, it.appleId) })
             return pins.filter { it.visitId in ids }.toSet()
         }
 
