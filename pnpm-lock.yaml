@@ -71,8 +71,8 @@ importers:
         specifier: 0.41.3
         version: 0.41.3
       '@convex-dev/auth':
-        specifier: 0.0.98
-        version: 0.0.98(@auth/core@0.41.3)(convex@1.48.0(@clerk/react@6.12.10(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(bufferutil@4.1.0)(react@19.3.0))(react@19.3.0)
+        specifier: 0.0.100
+        version: 0.0.100(@auth/core@0.41.3)(convex@1.48.0(@clerk/react@6.12.10(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(bufferutil@4.1.0)(react@19.3.0))(react@19.3.0)
       '@convex-dev/geospatial':
         specifier: 0.2.1
         version: 0.2.1(convex@1.48.0(@clerk/react@6.12.10(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(bufferutil@4.1.0)(react@19.3.0))
@@ -379,9 +379,8 @@ packages:
       react-dom:
         optional: true
 
-  '@convex-dev/auth@0.0.98':
-    resolution: {integrity: sha512-lcgZ0V7z6bcvqTFsXjFa/ZsZclanmltGBaJMJtcdp+x7VeFv7h3+CWE+JGv402C+71itMBkQXONZxBaMe/7ocQ==}
-    deprecated: 'This version of Convex Auth has known security vulnerabilities: GHSA-jrf4-9rqv-jq54, GHSA-8294-qrgq-r2pw, GHSA-v5f6-vr9p-5pr6, GHSA-2rvq-qw9x-f762, GHSA-m367-7cq4-92jj. Upgrade to 0.0.100 or later. Details: https://github.com/convex/convex-auth/security/advisories'
+  '@convex-dev/auth@0.0.100':
+    resolution: {integrity: sha512-QNZcSLvu0h2lSJhr00NsZF+7Kj49JPYT/uh7rl4d7tY+2o1FTUTNcMKs04ZVsG6W/9MXP5/lOtRpvxRxlm0fCg==}
     hasBin: true
     peerDependencies:
       '@auth/core': ^0.41.1
@@ -4189,7 +4188,7 @@ snapshots:
       react-dom: 19.3.0(react@19.3.0)
     optional: true
 
-  '@convex-dev/auth@0.0.98(@auth/core@0.41.3)(convex@1.48.0(@clerk/react@6.12.10(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(bufferutil@4.1.0)(react@19.3.0))(react@19.3.0)':
+  '@convex-dev/auth@0.0.100(@auth/core@0.41.3)(convex@1.48.0(@clerk/react@6.12.10(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(bufferutil@4.1.0)(react@19.3.0))(react@19.3.0)':
     dependencies:
       '@auth/core': 0.41.3
       '@oslojs/crypto': 1.0.1

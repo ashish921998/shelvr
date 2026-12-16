@@ -12,7 +12,7 @@
   "dependencies": {
     "@ai-sdk/google": "^4.0.39",
     "@auth/core": "0.41.3",
-    "@convex-dev/auth": "0.0.98",
+    "@convex-dev/auth": "0.0.100",
     "@convex-dev/geospatial": "0.2.1",
     "@convex-dev/rate-limiter": "^0.3.2",
     "@mozilla/readability": "^0.6.0",
