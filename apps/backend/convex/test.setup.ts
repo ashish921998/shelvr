@@ -124,7 +124,7 @@ export async function insertConsentingUser(
   return userId;
 }
 
-/** Replaces the account's Gemini answer, as setConsent would. */
+/** Replaces the account's Gemini answer. */
 export async function setTestConsent(
   ctx: MutationCtx,
   userId: string,
@@ -138,6 +138,28 @@ export async function setTestConsent(
   const values = { status, version, updatedAt: Date.now() };
   if (row === null) await ctx.db.insert("aiConsents", { userId, ...values });
   else await ctx.db.patch(row._id, values);
+}
+
+export async function latestDigest(
+  t: { run: TestBackend["run"] },
+  userId: string,
+): Promise<(Doc<"weeklyDigests"> & { items: Doc<"items">[] }) | null> {
+  return await t.run(async (ctx) => {
+    const digest = await ctx.db
+      .query("weeklyDigests")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .order("desc")
+      .first();
+    if (digest === null) return null;
+    const items: Doc<"items">[] = [];
+    for (const itemId of digest.itemIds) {
+      const item = await ctx.db.get(itemId);
+      if (item !== null && item.userId === userId && item.status === "ready") {
+        items.push(item);
+      }
+    }
+    return { ...digest, items };
+  });
 }
 
 export async function signedInUser(

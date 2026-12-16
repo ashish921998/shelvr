@@ -428,10 +428,9 @@ describe("saves made ready at once", () => {
     });
     await expectSavePlacesMatch(backend, userId);
 
-    expect(await t.mutation(api.demo.retryDemoItem, {})).toEqual({
-      scheduled: true,
-      status: "processing",
-    });
+    expect(await t.mutation(api.items.reprocessItem, { id: itemId })).toBe(
+      true,
+    );
     await expectSavePlacesMatch(backend, userId);
     expect(await rowsOf(backend, userId)).toEqual([]);
 

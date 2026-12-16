@@ -19,7 +19,6 @@ import {
   MAX_PLAN_PLACES,
   MAX_WHY_CHARS,
   PLAN_SHARE_TTL_MS,
-  placeKey,
 } from "./model/plan";
 import {
   latestVote,
@@ -27,7 +26,6 @@ import {
   planVotePushLive,
   voterFields,
 } from "./model/planVote";
-import { userVisits, visitedKeysOnItem } from "./model/placeVisits";
 import { rateLimiter } from "./model/rateLimiter";
 import { cityKey } from "./model/trip";
 import { requireProEntitlement } from "./subscriptions";
@@ -171,77 +169,6 @@ export const createPlanShare = authedMutation({
       expiresAt: Date.now() + PLAN_SHARE_TTL_MS,
     });
     return token;
-  },
-});
-
-export const latestPlanShare = authedQuery({
-  args: { spaceId: v.id("spaces") },
-  returns: v.union(
-    v.object({
-      token: v.string(),
-      city: v.optional(v.string()),
-      expiresAt: v.number(),
-      voters: v.number(),
-      places: v.array(
-        v.object({
-          key: v.string(),
-          name: v.string(),
-          area: v.optional(v.string()),
-          why: v.string(),
-          itemId: v.id("items"),
-          been: v.optional(v.boolean()),
-          picks: v.number(),
-          passes: v.number(),
-        }),
-      ),
-    }),
-    v.null(),
-  ),
-  handler: async (ctx, args) => {
-    const { userId } = ctx;
-    const space = await ctx.db.get(args.spaceId);
-    if (space === null || space.userId !== userId) return null;
-    const share = await ctx.db
-      .query("planShares")
-      .withIndex("by_space", (q) => q.eq("spaceId", args.spaceId))
-      .order("desc")
-      .first();
-    if (
-      share === null ||
-      share.userId !== userId ||
-      share.expiresAt <= Date.now()
-    ) {
-      return null;
-    }
-    const votes = await ctx.db
-      .query("planVotes")
-      .withIndex("by_share_and_voter", (q) => q.eq("shareId", share._id))
-      .take(MAX_VOTE_ROWS);
-    const places = [];
-    const visits = await userVisits(ctx, userId);
-    for (const place of share.places) {
-      const item = await ctx.db.get(place.itemId);
-      if (item === null || item.userId !== userId) continue;
-      const been = visitedKeysOnItem(visits, item).has(placeKey(place.name));
-      places.push({
-        key: place.key,
-        name: place.name,
-        ...(place.area !== undefined ? { area: place.area } : {}),
-        why: place.why,
-        itemId: place.itemId,
-        ...(been ? { been: true } : {}),
-        picks: votes.filter((vote) => vote.picks.includes(place.key)).length,
-        passes: votes.filter((vote) => vote.passes.includes(place.key)).length,
-      });
-    }
-    if (places.length === 0) return null;
-    return {
-      token: share.token,
-      city: share.city,
-      expiresAt: share.expiresAt,
-      voters: votes.filter(hasVote).length,
-      places,
-    };
   },
 });
 
