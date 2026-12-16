@@ -30,6 +30,7 @@ struct CityTripView: View {
   @State private var shareToken: String?
   @State private var shareLoaded = false
   @State private var shareGate = SocialOperation(placement: "trip_share")
+  @State private var editGate = SocialOperation(placement: "trip_edit")
   @State private var sharing: SharedTripLink?
   @State private var shareFailed = false
   @State private var shareAttempt = 0
@@ -155,6 +156,7 @@ struct CityTripView: View {
         }
         .sheet(item: $sharing) { link in ActivitySheet(items: [link.url]) }
         .socialOperation(shareGate, failure: copy("errors.tryAgain"), close: copy("common.close"))
+        .socialOperation(editGate, failure: copy("tripPlanner.editFailed"), close: copy("common.close"))
         .navigationTitle(trip.name ?? copy("tripPlanner.tripTitle", ["city": trip.city]))
       } else if loaded { ContentUnavailableView(copy("tripPlanner.goneTitle"), systemImage: "suitcase") }
       else if backend.isOffline { Text(copy("errors.connection")) }
@@ -505,7 +507,9 @@ struct CityTripView: View {
     if clearPrevious { undo = nil }
     Task {
       defer { busy = false }
-      do { try await operation() } catch { editFailed = true }
+      do { try await operation() } catch {
+        if SaveFailure(error) == .proRequired { editGate.askToPurchase(then: operation) } else { editFailed = true }
+      }
     }
   }
 
@@ -557,6 +561,7 @@ private struct TripStartSheet: View {
   @State private var movedElsewhere = false
   @State private var latest: PlanDay?
   @State private var picked = false
+  @State private var gate = SocialOperation(placement: "trip_edit")
 
   init(tripID: String, from: PlanDay, current: PlanDay?) {
     self.tripID = tripID
@@ -589,6 +594,7 @@ private struct TripStartSheet: View {
         }
       }
     }
+    .socialOperation(gate, failure: copy("tripPlanner.editFailed"), close: copy("common.close"))
     .onChange(of: current) { _, current in
       latest = current
       if !busy { adopt(current) }
@@ -619,6 +625,7 @@ private struct TripStartSheet: View {
         Analytics.capture("trip_plan_start_changed")
         dismiss()
       } catch {
+        if SaveFailure(error) == .proRequired { return gate.askToPurchase() }
         failed = true
         AccessibilityNotification.Announcement(copy("tripPlanner.editFailed")).post()
         adopt(latest)

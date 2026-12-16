@@ -8,6 +8,7 @@ struct TripStayPicker: View {
   var country: String?
   @Binding var stay: TripSetup.Stay?
   var decideLater: (() -> Void)?
+  var removed: (() -> Void)?
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
   @Environment(\.palette) private var palette
@@ -143,6 +144,7 @@ struct TripStayPicker: View {
         Button(copy("tripSetup.removeStay"), role: .destructive) {
           kind = nil
           self.stay = nil
+          removed?()
         }
         .buttonStyle(.bordered)
       }
@@ -239,6 +241,8 @@ struct TripStayEditSheet: View {
   @State private var draft: TripSetup.Stay?
   @State private var busy = false
   @State private var failed = false
+  @State private var removed = false
+  @State private var gate = SocialOperation(placement: "trip_edit")
 
   init(tripID: String, city: String, current: CityTrip.Stay?) {
     self.tripID = tripID
@@ -253,7 +257,7 @@ struct TripStayEditSheet: View {
           Text(copy("tripSetup.stayTitle")).displayFont(.title).foregroundStyle(palette.foreground)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityAddTraits(.isHeader)
-          TripStayPicker(city: city, stay: $draft)
+          TripStayPicker(city: city, stay: $draft, removed: { removed = true })
           if failed {
             Text(copy("tripPlanner.editFailed")).font(.footnote).foregroundStyle(palette.muted)
           }
@@ -269,9 +273,11 @@ struct TripStayEditSheet: View {
         ToolbarItem(placement: .confirmationAction) { Button(copy("common.save")) { save() }.disabled(busy) }
       }
     }
+    .socialOperation(gate, failure: copy("tripPlanner.editFailed"), close: copy("common.close"))
   }
 
   private func save() {
+    guard draft != nil || removed else { return dismiss() }
     busy = true
     failed = false
     let stay = draft
@@ -282,6 +288,7 @@ struct TripStayEditSheet: View {
         Analytics.capture("trip_plan_stay_set", ["removed": stay == nil, "pinned": stay?.point != nil])
         dismiss()
       } catch {
+        if SaveFailure(error) == .proRequired { return gate.askToPurchase() }
         failed = true
         AccessibilityNotification.Announcement(copy("tripPlanner.editFailed")).post()
       }

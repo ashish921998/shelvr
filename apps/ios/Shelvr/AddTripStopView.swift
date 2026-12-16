@@ -17,6 +17,7 @@ struct AddTripStopView: View {
   @State private var searchMessage = ""
   @State private var busy = false
   @State private var adding: Task<Void, Never>?
+  @State private var gate = SocialOperation(placement: "trip_edit")
 
   init(id: String, initialDay: Int, sharedTrip: CityTrip? = nil) {
     self.id = id
@@ -89,6 +90,7 @@ struct AddTripStopView: View {
       } catch { if !Task.isCancelled { searchMessage = copy("tripPlanner.searchUnavailable") } }
     }
     .onDisappear { adding?.cancel() }
+    .socialOperation(gate, failure: copy("tripPlanner.editFailed"), close: copy("common.close"))
   }
 
   private func dayLabel(_ value: Int) -> String {
@@ -106,7 +108,10 @@ struct AddTripStopView: View {
         switch place { case .saved: from = "save"; case .search: from = "search" }
         Analytics.capture("trip_plan_stop_added", ["from": from, "unplanned": day == 0])
         if !Task.isCancelled { dismiss() }
-      } catch { if !Task.isCancelled { searchMessage = copy("tripPlanner.addFailed") } }
+      } catch {
+        if SaveFailure(error) == .proRequired { gate.askToPurchase() }
+        else if !Task.isCancelled { searchMessage = copy("tripPlanner.addFailed") }
+      }
     }
   }
 }
