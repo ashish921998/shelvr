@@ -31,6 +31,7 @@ public final class Backend {
   public let environment: AppEnvironment
   public let client: BackendClient
   private let session: AuthSession
+  private let gate = LoginGate()
   @ObservationIgnored private var authWatch: AnyCancellable?
   @ObservationIgnored private var socketWatch: AnyCancellable?
   @ObservationIgnored private var refusalWatch: Task<Void, Never>?
@@ -63,12 +64,12 @@ public final class Backend {
     self.environment = environment
     self.session = session
     self.cache = cache
-    self.client = BackendClient(deploymentURL: environment.convexURL, session: session)
+    self.client = BackendClient(deploymentURL: environment.convexURL, session: session, gate: gate)
     authWatch = client.sdk.authState
       .receive(on: DispatchQueue.main)
       .sink { [weak self] state in
         MainActor.assumeIsolated {
-          guard let self, self.status == .signedIn, !self.signingOut,
+          guard let self, self.status == .signedIn, !self.signingOut, !self.gate.isHolding,
             case .unauthenticated = state
           else { return }
           self.connectedUserID = nil
@@ -87,7 +88,7 @@ public final class Backend {
     }
     pathMonitor.start(queue: DispatchQueue(label: "app.shelvr.network-path"))
     refusalWatch = Task { [weak self, refusals = session.refusals] in
-      for await _ in refusals { await self?.sessionRefused() }
+      for await _ in refusals where self?.gate.isHolding == false { await self?.sessionRefused() }
     }
   }
 
@@ -138,7 +139,8 @@ public final class Backend {
       status = .signedOut
       return
     }
-    await connect()
+    let account = await session.cachedAccountID
+    await connect(adopting: status == .starting ? account : nil)
   }
 
   public func signIn(_ credential: SignInCredential, welcome: WelcomeHandoff.Purpose? = nil) async throws {
@@ -334,7 +336,7 @@ public final class Backend {
 
   public func queryPublisher<T: Decodable>(_ name: String, with args: [String: ConvexEncodable?] = [:], as type: T.Type,
     live: Bool = false) -> AnyPublisher<T, any Error> {
-    guard !live else { return client.sdk.resubscribing(to: name, with: args, yielding: type) }
+    guard !live else { return client.resubscribing(to: name, with: args, yielding: type) }
     return QueryCache.values(of: fetchedPublisher(name, with: args, as: type))
   }
 
@@ -346,10 +348,10 @@ public final class Backend {
   private func fetchedPublisher<T: Decodable>(_ name: String, with args: [String: ConvexEncodable?], as type: T.Type)
     -> AnyPublisher<Fetched<T>, any Error> {
     guard QueryCache.browsing.contains(name), let account = userID, let key = QueryCache.key(name, args: args) else {
-      return QueryCache.live(client.sdk.resubscribing(to: name, with: args, yielding: type))
+      return QueryCache.live(client.resubscribing(to: name, with: args, yielding: type))
     }
     let cache = cache
-    let fresh = QueryCache.decoded(client.sdk.resubscribing(to: name, with: args, yielding: JSONValue.self), as: type)
+    let fresh = QueryCache.decoded(client.resubscribing(to: name, with: args, yielding: JSONValue.self), as: type)
       .receive(on: DispatchQueue.main)
       .map { [weak self] row -> T in
         MainActor.assumeIsolated {
@@ -360,21 +362,33 @@ public final class Backend {
     return cacheFirst(cached: cache.cached(type, account: account, key: key), live: fresh.eraseToAnyPublisher())
   }
 
-  private func connect() async {
+  private func connect(adopting account: String? = nil) async {
+    gate.hold()
+    if let account {
+      connectedUserID = account
+      cache.keep(only: account)
+      status = .signedIn
+    }
     let generation = sessionGeneration
     let result = await client.login()
-    guard sessionGeneration == generation, !signingOut else { return }
+    guard sessionGeneration == generation, !signingOut else { return gate.release() }
     switch result {
     case let .success(token):
-      connectedUserID = AuthTokens.ownerID(for: token)
-      cache.keep(only: connectedUserID)
-      if let account = connectedUserID, let subject = JWT.claims(of: token)?.sub {
-        WelcomeHandoff.consume(subject: subject, account: account, defaults: .standard)
+      let owner = AuthTokens.ownerID(for: token)
+      let adopted = status == .signedIn && connectedUserID == owner
+      if !adopted {
+        connectedUserID = owner
+        cache.keep(only: owner)
       }
-      status = .signedIn
+      if let owner, let subject = JWT.claims(of: token)?.sub {
+        WelcomeHandoff.consume(subject: subject, account: owner, defaults: .standard)
+      }
+      if status != .signedIn { status = .signedIn } else if !adopted { sessionGeneration = UUID() }
+      gate.release()
       await sessionRefused()
     case .failure:
       let isSignedIn = await session.isSignedIn
+      defer { gate.release() }
       guard sessionGeneration == generation, !signingOut else { return }
       connectedUserID = nil
       status = isSignedIn ? .offline : .signedOut
@@ -412,28 +426,43 @@ final class SessionAuthProvider: AuthProvider, Sendable {
 
 public struct BackendClient: @unchecked Sendable, PhotoMutationClient {
   fileprivate let sdk: ConvexClientWithAuth<String>
+  private let gate: LoginGate
 
-  fileprivate init(deploymentURL: URL, session: AuthSession) {
+  fileprivate init(deploymentURL: URL, session: AuthSession, gate: LoginGate) {
     sdk = ConvexClientWithAuth(deploymentUrl: deploymentURL.absoluteString,
       authProvider: SessionAuthProvider(session: session))
+    self.gate = gate
   }
 
   fileprivate func login() async -> Result<String, Error> { await sdk.login() }
-  fileprivate func logout() async { await sdk.logout() }
+
+  fileprivate func logout() async {
+    await gate.wait()
+    await sdk.logout()
+  }
+
+  fileprivate func resubscribing<T: Decodable>(to name: String, with args: [String: ConvexEncodable?], yielding type: T.Type)
+    -> AnyPublisher<T, any Error> {
+    gate.after(sdk.resubscribing(to: name, with: args, yielding: type))
+  }
 
   @concurrent public func mutation<T: Decodable>(_ name: String, with args: [String: ConvexEncodable?]? = nil) async throws -> T {
-    try await sdk.mutation(name, with: args)
+    await gate.wait()
+    return try await sdk.mutation(name, with: args)
   }
 
   @concurrent public func mutation(_ name: String, with args: [String: ConvexEncodable?]? = nil) async throws {
+    await gate.wait()
     try await sdk.mutation(name, with: args)
   }
 
   @concurrent public func action<T: Decodable>(_ name: String, with args: [String: ConvexEncodable?]? = nil) async throws -> T {
-    try await sdk.action(name, with: args)
+    await gate.wait()
+    return try await sdk.action(name, with: args)
   }
 
   @concurrent public func action(_ name: String, with args: [String: ConvexEncodable?]? = nil) async throws {
+    await gate.wait()
     try await sdk.action(name, with: args)
   }
 }
