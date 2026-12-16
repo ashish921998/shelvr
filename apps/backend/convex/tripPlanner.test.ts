@@ -1659,6 +1659,28 @@ describe("createTripPlan with an operation id", () => {
     (await t.query(api.tripPlannerData.listTripPlans, FIRST_PAGE)).page.map(
       (trip) => trip._id,
     );
+  const holdFirstRun = () => {
+    const apple = fakeApple();
+    let reached!: () => void;
+    let release!: () => void;
+    const started = new Promise<void>((resolve) => (reached = resolve));
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    let held = false;
+    vi.stubGlobal("fetch", async (input: string) => {
+      if (!held) {
+        held = true;
+        reached();
+        await gate;
+      }
+      return await apple(input);
+    });
+    return { started, release };
+  };
+  const answeredOrWaiting = (run: Promise<unknown>) =>
+    Promise.race([
+      run.catch(() => undefined),
+      new Promise((resolve) => setTimeout(resolve, 100)),
+    ]);
 
   it("makes one trip for a repeated id and a new one for each other call", async () => {
     const { t } = await setup();
@@ -1839,6 +1861,57 @@ describe("createTripPlan with an operation id", () => {
       }),
     ).toBe(made.tripId);
     expect(await trips(t)).toEqual([]);
+  });
+
+  it("answers a resend with the first run's trip when the resend alone would find nothing", async () => {
+    await stubMaps();
+    const { base, t, itemIds } = await setup();
+    const first = holdFirstRun();
+    const firstRun = t.action(
+      api.tripPlanner.createTripPlan,
+      plan("operation-1"),
+    );
+    await first.started;
+    await base.run(async (ctx) => {
+      for (const itemId of itemIds) await ctx.db.delete(itemId);
+    });
+    const resend = t.action(
+      api.tripPlanner.createTripPlan,
+      plan("operation-1"),
+    );
+    await answeredOrWaiting(resend);
+    first.release();
+    const made = await firstRun;
+    expect(made.tripId).not.toBeNull();
+    expect(await resend).toEqual(made);
+    expect(await trips(t)).toEqual([made.tripId]);
+  });
+
+  it("does not charge a resend while the first run is still planning", async () => {
+    await stubMaps();
+    const { t } = await setup();
+    const first = holdFirstRun();
+    const firstRun = t.action(
+      api.tripPlanner.createTripPlan,
+      plan("operation-1"),
+    );
+    await first.started;
+    await expect(async () => {
+      for (let i = 0; i < 10; i++)
+        await t.mutation(internal.tripPlannerData.claimTripPlanInternal, {
+          city: "Lisbon",
+          days: 2,
+          interests: [],
+        });
+    }).rejects.toThrow();
+    const resend = t.action(
+      api.tripPlanner.createTripPlan,
+      plan("operation-1"),
+    );
+    await answeredOrWaiting(resend);
+    first.release();
+    const made = await firstRun;
+    expect(await resend).toEqual(made);
   });
 
   it("refuses a too short or too long id", async () => {
