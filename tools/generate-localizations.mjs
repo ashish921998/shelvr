@@ -91,6 +91,10 @@ const catalogs = locales.map((locale) => {
           `${locale}: invalid translation or placeholders for ${key}`,
         );
       }
+      if (/[﻿\x1C-\x1F]/.test(variant))
+        throw new Error(
+          `${locale}: ${key} contains a byte order mark or control character`,
+        );
     }
   }
   return { locale, messages };
