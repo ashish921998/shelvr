@@ -337,7 +337,7 @@ struct SavedPlacesMap: View {
           .font(.footnote.bold())
           .foregroundStyle(palette.foreground)
           .padding(.horizontal, 16)
-          .background(palette.frame, in: RoundedRectangle(cornerRadius: 22))
+          .background(palette.frame, in: RoundedRectangle(cornerRadius: ShelvrStyle.Radius.card, style: .continuous))
           .padding(.horizontal, 20)
         } else if let starterReel = unsavedStarter, saved?.isEmpty == true, scene.filters.went == .all, selected == nil {
           StarterMapCard(reel: starterReel, palette: palette)
