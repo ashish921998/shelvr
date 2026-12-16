@@ -94,8 +94,8 @@ Check here before searching. Paths that start with `convex/` are under `apps/bac
 - **State machines:** `docs/architecture/state-machines.md` lists every status
   field and flag machine, which are explicit, and the patterns their bugs
   follow. Read it before adding a status value, flag, retry or lease.
-- **Large files:** `convex/items.ts` (about 2,600 lines), `convex/ai.ts` (about 1,650)
-  and `convex/model/pageReadCore.ts` (about 500). The recommendation action
+- **Large files:** `convex/items.ts`, `convex/ai.ts`
+  and `convex/model/pageReadCore.ts`. The recommendation action
   lives in `convex/aiRecommendForSpace.ts`.
   Search for the export name first and read that range, not the whole file.
 - **Dev fixtures:** `convex/devFixtures.ts` seeds items, spaces and a Pro
@@ -156,11 +156,10 @@ error; fix it or justify a targeted disable comment.
 
 ## Execution loop
 
-1. Inspect the relevant files and preserve existing user changes.
-2. Make the smallest complete change that matches nearby patterns.
-3. Add or update behavior-focused tests for changed entry points and regressions.
-4. Run the narrowest relevant local check and use GitHub CI for the full code gate.
-5. Report the files changed, checks run, warnings, and anything intentionally skipped.
+Preserve existing user changes and make the smallest complete change that matches nearby
+patterns. Add or update behavior-focused tests for changed entry points and regressions; run the
+narrowest relevant local check and leave the full code gate to GitHub CI. Report the files
+changed, checks run, warnings, and anything intentionally skipped.
 
 `pnpm run check` is `check:code` (lint, typecheck, codegen drift,
 tooling tests, coverage thresholds, Knip, Syncpack) followed by the dependency
@@ -191,7 +190,7 @@ Vitest with Node by default and jsdom when browser APIs are needed.
   emits one JSON line per event into the Convex log stream. Fields are scalars
   only (categories, codes, ids, counts), never messages, URLs, or user content.
 - Web: server code uses `serverLog` from `apps/web/src/lib/serverLog.ts`; client
-  render failures report via `captureWebException` from `app/error.tsx` and
+  render failures report via `captureWebException` from `app/(en)/error.tsx` and
   `app/global-error.tsx`.
 - `GET /health` on the Convex site URL answers 200/503 for uptime monitors.
 - ESLint `no-console` blocks ad-hoc logging outside those logger modules and
