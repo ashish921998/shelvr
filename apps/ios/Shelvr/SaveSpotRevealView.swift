@@ -54,7 +54,7 @@ struct SaveSpotRevealView: View {
             locateFrame: nil, onArea: { _, _ in }, onUserMove: { userMoved = true }, onPick: { place in
               if spots.first(where: { $0.id == selected })?.place?.id != place.id { selected = spots.first { $0.place?.id == place.id }?.id }
             },
-            onCluster: { cluster in selected = spots.first { $0.place?.id == cluster.first?.id }?.id }, onEmptyTap: { selected = nil }, photoPins: true)
+            onCluster: { cluster in selected = spots.first { $0.place?.id == cluster.first?.id }?.id }, onEmptyTap: { selected = nil })
             .ignoresSafeArea(edges: .top)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { _ in
               if !userMoved { camera = .init(action: .overview(places)) }
