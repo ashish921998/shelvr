@@ -251,11 +251,7 @@ describe("a user who declined", () => {
         description: "A short shopping list",
       }),
     );
-    await t.action(internal.ai.processItem, {
-      itemId,
-      runId: "run-1",
-      refresh: true,
-    });
+    await t.action(internal.ai.processItem, { itemId, runId: "run-1" });
     expect(await t.run((ctx) => ctx.db.get(itemId))).toMatchObject({
       status: "ready",
       tags: ["groceries"],

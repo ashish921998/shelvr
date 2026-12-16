@@ -118,40 +118,4 @@ describe("classification after an edit", () => {
     expect(note?.title).toBe("Dairy restock plan");
     expect(note?.searchText).toContain("dairy restock plan");
   });
-
-  it("lets only the latest edit's run claim a refresh", async () => {
-    const t = newConvexTest();
-    const id = await readyNote(t, "claimer", { processingRunId: "run-latest" });
-
-    expect(
-      await t.mutation(internal.items.claimNoteRefresh, {
-        itemId: id,
-        runId: "run-older",
-      }),
-    ).toBe(false);
-    expect(
-      await t.mutation(internal.items.claimNoteRefresh, {
-        itemId: id,
-        runId: "run-latest",
-      }),
-    ).toBe(true);
-  });
-
-  it("stops claiming refreshes once the bucket is spent", async () => {
-    const t = newConvexTest();
-    const id = await readyNote(t, "busy", { processingRunId: "run-busy" });
-
-    const claims: boolean[] = [];
-    for (let i = 0; i < 30; i++) {
-      claims.push(
-        await t.mutation(internal.items.claimNoteRefresh, {
-          itemId: id,
-          runId: "run-busy",
-        }),
-      );
-    }
-
-    expect(claims[0]).toBe(true);
-    expect(claims.at(-1)).toBe(false);
-  });
 });

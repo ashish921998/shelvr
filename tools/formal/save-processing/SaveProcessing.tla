@@ -2,7 +2,7 @@
 (***************************************************************************)
 (* One save's processing in apps/backend/convex/items.ts. Every action is  *)
 (* one Convex mutation (one serializable transaction): beginProcessingRun  *)
-(* through retrySave and the note editor, finalizeItem, failItem,          *)
+(* through retrySave, finalizeItem, failItem,                             *)
 (* failStaleProcessingItems. A run is the processItem action; it ends by   *)
 (* calling finalizeItem or failItem with its run id, or dies without a     *)
 (* word. Time is one flag: stale means processingStartedAt is older than   *)
@@ -15,8 +15,7 @@
 EXTENDS Naturals, Sequences, FiniteSets
 
 CONSTANTS
-    MaxRuns,  \* bound on runs, so retries and note edits stop
-    IsNote    \* notes also start runs from an edit
+    MaxRuns   \* bound on runs, so retries stop
 
 VARIABLES
     status,    \* items.status
@@ -122,20 +121,11 @@ Retry ==
     /\ status' = "processing" /\ stale' = FALSE /\ terminal' = FALSE
     /\ UNCHANGED <<partial, events, writes>>
 
-\* updateNote: an edit to a note that is not failed takes a new run id and
-\* schedules a run; the status stays, and a processing save restarts its clock.
-NoteEdit ==
-    /\ IsNote
-    /\ status /= "failed"
-    /\ StartRun
-    /\ stale' = IF status = "processing" THEN FALSE ELSE stale
-    /\ UNCHANGED <<status, partial, terminal, events, writes>>
-
 Next ==
     \/ \E r \in Runs : Finalize(r) \/ Fail(r) \/ Die(r)
-    \/ Tick \/ Sweep \/ Retry \/ NoteEdit
+    \/ Tick \/ Sweep \/ Retry
 
-\* Runs end, time passes and the cron sweeps; people need not retry or edit.
+\* Runs end, time passes and the cron sweeps; people need not retry.
 Fairness ==
     /\ \A r \in Runs : WF_vars(Finalize(r) \/ Fail(r) \/ Die(r))
     /\ WF_vars(Tick)
