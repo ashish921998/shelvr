@@ -8,7 +8,12 @@ import { sha256Hex } from "./model/captureTokens";
 import { nextWeeklyDigestAt } from "./model/notificationSchedule";
 import { DUE_DIGEST_BATCH_SIZE } from "./notifications";
 import { archiveCheckOrder, shelfCandidates } from "./model/weeklyShelf";
-import { newConvexTest, signedInUser, type TestBackend } from "./test.setup";
+import {
+  latestDigest,
+  newConvexTest,
+  signedInUser,
+  type TestBackend,
+} from "./test.setup";
 
 type TestCtx = TestConvexForDataModel<DataModel>;
 
@@ -604,8 +609,8 @@ describe("weekly shelf notifications", () => {
       now,
     });
 
-    const digest = await t.query(api.notifications.getDigest, {});
-    expect(digest?.itemCount).toBe(3);
+    const digest = await latestDigest(t, userA);
+    expect(digest?.items).toHaveLength(3);
     expect(digest?.items.map((item) => item._id)).not.toContain(itemIds[3]);
     expect(digest?.items.map((item) => item.type)).toEqual(
       expect.arrayContaining(["link", "image", "note"]),
@@ -630,7 +635,7 @@ describe("weekly shelf notifications", () => {
       now,
     });
 
-    expect(await t.query(api.notifications.getDigest, {})).toBeNull();
+    expect(await latestDigest(t, userA)).toBeNull();
   });
 });
 
@@ -662,7 +667,7 @@ describe("weekly shelf archive saves", () => {
       userId: userA,
       now,
     });
-    return await t.query(api.notifications.getDigest, {});
+    return await latestDigest(t, userA);
   }
 
   it("sends a shelf of older unopened saves when nothing was saved this week", async () => {
@@ -886,7 +891,7 @@ describe("weekly shelf selection", () => {
       userId: userA,
       now: NOW,
     });
-    return await t.query(api.notifications.getDigest, {});
+    return await latestDigest(t, userA);
   }
 
   const shelfIds = (digest: { items: { _id: string }[] } | null) =>

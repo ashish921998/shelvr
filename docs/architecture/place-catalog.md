@@ -173,8 +173,7 @@ the raw-name index for rows awaiting backfill. Discover remains limited to curat
 
 `places:inArea({ box })` returns up to 300 Discover places inside a map area, and `complete`, which is
 true only when it read the whole area. It reads in one of two ways, and both stay far below Convex's
-limit of 4,096 index ranges for each query. `places:forMap({})`, kept for the phase 1 client, still
-returns up to 3,000 live rows for the whole world, as it did in phase 1.
+limit of 4,096 index ranges for each query.
 
 - A box narrower than 90° of longitude reads a geospatial index (`@convex-dev/geospatial`). The index
   holds only the rows that Discover can show, so a save never writes to it, and it grows only as large
@@ -382,7 +381,7 @@ reasons. Each one is a constraint on this design:
 1. **Hand-picked Discover places (PR #789, merged).** `places`, the two imports, and `forMap`
    returning up to 3,000 live rows (`MAX_MAP_PLACES`).
 2. **Discover by area.** The geospatial index and `inArea({ box })`, which the Map reads.
-   `forMap({})` keeps its arguments for the phase 1 client.
+   `forMap` was removed once no client called it.
 3. **`savedPlaces`.** Copy every save's pins into it. Saving writes it and adds or links `places`
    rows. The Map reads it.
 4. **Everything else moves.** City pages, trips, shared lists, visits, removals and corrections

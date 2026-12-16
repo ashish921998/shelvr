@@ -8,9 +8,7 @@ import { newConvexTest, seedNotes, signedInUser } from "./test.setup";
 import { api, internal } from "./_generated/api";
 import type { DataModel, Id } from "./_generated/dataModel";
 import { pageGone } from "./model/pageRead";
-import { rateLimiter } from "./model/rateLimiter";
 import {
-  IMPORT_STAGGER_MS,
   LIST_PAGE_MAX,
   ORPHAN_SWEEP_WINDOW_MS,
   PROCESSING_STALE_MS,
@@ -67,7 +65,7 @@ async function seedFeed(
   });
 }
 
-describe("listItems (installed builds)", () => {
+describe("searchItems (installed builds)", () => {
   it("does not expose existing page-controlled preview URLs", async () => {
     const { t, userId } = await as();
     await t.run(async (ctx) => {
@@ -75,34 +73,14 @@ describe("listItems (installed builds)", () => {
         userId,
         type: "link",
         tags: [],
-        searchText: "",
+        searchText: "save",
         status: "ready",
         heroImageUrl: "http://127.0.0.1/private",
       });
     });
     expect(
-      (await t.query(api.items.listItems, {}))[0].heroImageUrl,
+      (await t.query(api.items.searchItems, { query: "save" }))[0].heroImageUrl,
     ).toBeUndefined();
-  });
-  it("still returns every item as a full row, newest first", async () => {
-    const { t, userId } = await as();
-    const ids = await seedFeed(t, userId, 3);
-
-    const items = await t.query(api.items.listItems, {});
-    expect(items.map((item) => item._id)).toEqual([...ids].reverse());
-    expect(items[0].content).toContain("Article body 2");
-    expect(items[0]).toHaveProperty("imageUrl");
-  });
-
-  it("only returns the caller's items", async () => {
-    const backend = newConvexTest();
-    const { t: ta, userId: aId } = await signedInUser(backend);
-    const { t: tb, userId: bId } = await signedInUser(backend);
-    const aIds = await seedFeed(ta, aId, 2);
-    await seedFeed(tb, bId, 1);
-
-    const mine = await ta.query(api.items.listItems, {});
-    expect(mine.map((item) => item._id)).toEqual([...aIds].reverse());
   });
 
   it("searchItems keeps the article body on the row those builds open from", async () => {
@@ -422,420 +400,6 @@ describe("listRecentItems", () => {
         now: Date.now(),
       }),
     ).toHaveLength(1);
-  });
-});
-
-describe("nextUp", () => {
-  const DAY = 24 * 60 * 60 * 1000;
-  const later = (days: number) => Date.now() + days * DAY;
-
-  async function markOpened(
-    t: TestCtx,
-    userId: string,
-    itemId: Id<"items">,
-    at: number,
-  ) {
-    await t.run(async (ctx) => {
-      await ctx.db.insert("itemReads", {
-        userId,
-        itemId,
-        firstOpenedAt: at,
-        lastOpenedAt: at,
-      });
-    });
-  }
-
-  it("suggests the newest article the user has not opened", async () => {
-    const { t, userId } = await as();
-    const ids = await seedFeed(t, userId, 3);
-    await markOpened(t, userId, ids[2], Date.now());
-
-    const next = await t.query(api.items.nextUp, { now: later(2), skip: [] });
-    expect(next?.kind).toBe("read");
-    expect(next?.item._id).toBe(ids[1]);
-    expect(next?.item).not.toHaveProperty("content");
-  });
-
-  it("finds an unread article behind many opened ones", async () => {
-    const { t, userId } = await as();
-    const ids = await seedFeed(t, userId, 12);
-    for (const id of ids.slice(1)) {
-      await markOpened(t, userId, id, Date.now());
-    }
-
-    const next = await t.query(api.items.nextUp, { now: later(2), skip: [] });
-    expect(next?.item._id).toBe(ids[0]);
-  });
-
-  it("waits a day before suggesting a fresh save", async () => {
-    const { t, userId } = await as();
-    await seedFeed(t, userId, 1);
-
-    await expect(
-      t.query(api.items.nextUp, { now: Date.now(), skip: [] }),
-    ).resolves.toBeNull();
-  });
-
-  it("suggests a recipe not looked at in the last week", async () => {
-    const { t, userId } = await as();
-    const recipeId = await t.run(async (ctx) =>
-      ctx.db.insert("items", {
-        userId,
-        type: "link",
-        status: "ready",
-        title: "Lasagna page",
-        url: "https://example.com/lasagna",
-        recipe: { name: "Lasagna", ingredients: ["pasta"], steps: ["bake"] },
-        tags: [],
-        searchText: "lasagna",
-      }),
-    );
-    const now = later(10);
-    await markOpened(t, userId, recipeId, now - 2 * DAY);
-    await expect(
-      t.query(api.items.nextUp, { now, skip: [] }),
-    ).resolves.toBeNull();
-
-    await t.run(async (ctx) => {
-      const read = await ctx.db
-        .query("itemReads")
-        .withIndex("by_user_and_item", (q) =>
-          q.eq("userId", userId).eq("itemId", recipeId),
-        )
-        .unique();
-      await ctx.db.patch(read!._id, { lastOpenedAt: now - 8 * DAY });
-    });
-    const next = await t.query(api.items.nextUp, { now, skip: [] });
-    expect(next?.kind).toBe("cook");
-    expect(next?.item._id).toBe(recipeId);
-  });
-
-  it("moves on to the next save when told to skip one", async () => {
-    const { t, userId } = await as();
-    const ids = await seedFeed(t, userId, 3);
-
-    const next = await t.query(api.items.nextUp, {
-      now: later(2),
-      skip: [ids[2]],
-    });
-    expect(next?.item._id).toBe(ids[1]);
-  });
-
-  it("names a recipe by its dish", async () => {
-    const { t, userId } = await as();
-    await t.run(async (ctx) =>
-      ctx.db.insert("items", {
-        userId,
-        type: "link",
-        status: "ready",
-        url: "https://example.com/dish",
-        recipe: { name: "Lasagna", ingredients: ["pasta"], steps: ["bake"] },
-        tags: [],
-        searchText: "dish",
-      }),
-    );
-    const next = await t.query(api.items.nextUp, {
-      now: later(4),
-      skip: [],
-    });
-    expect(next?.subject).toBe("Lasagna");
-  });
-
-  it("suggests every kind of save, newest first", async () => {
-    const { t, userId } = await as();
-    const base = {
-      userId,
-      status: "ready" as const,
-      tags: [],
-      searchText: "",
-    };
-    const [demo, note, photo, video, reel] = await t.run(async (ctx) => [
-      await ctx.db.insert("items", {
-        ...base,
-        type: "link",
-        title: "The sample",
-        url: "https://example.com/sample",
-      }),
-      await ctx.db.insert("items", {
-        ...base,
-        type: "note",
-        title: "Gift ideas",
-        note: "A scarf",
-      }),
-      await ctx.db.insert("items", { ...base, type: "image", title: "Menu" }),
-      await ctx.db.insert("items", {
-        ...base,
-        type: "link",
-        title: "How to fold a shirt",
-        url: "https://www.youtube.com/watch?v=abc",
-      }),
-      await ctx.db.insert("items", {
-        ...base,
-        type: "link",
-        title: "A reel",
-        url: "https://www.instagram.com/reel/abc/",
-        content: "The caption",
-        media: [
-          { kind: "video", imageUrl: "https://x.test/a.jpg", aspectRatio: 1 },
-        ],
-      }),
-    ]);
-    await t.run(async (ctx) => {
-      await ctx.db.insert("onboardingDemos", {
-        userId,
-        itemId: demo,
-        createdAt: Date.now(),
-      });
-    });
-    const now = later(2);
-    const pick = async (skip: Id<"items">[]) => {
-      const next = await t.query(api.items.nextUp, { now, skip });
-      return next && { kind: next.kind, id: next.item._id };
-    };
-
-    expect(await pick([])).toEqual({ kind: "watch", id: reel });
-    expect(await pick([reel])).toEqual({ kind: "watch", id: video });
-    expect(await pick([reel, video])).toEqual({ kind: "open", id: photo });
-    await markOpened(t, userId, photo, now);
-    expect(await pick([reel, video])).toEqual({ kind: "open", id: note });
-    await markOpened(t, userId, note, now);
-    expect(await pick([reel, video])).toBeNull();
-  });
-
-  it("calls a captioned social post a save for later, not an article", async () => {
-    const { t, userId } = await as();
-    const base = {
-      userId,
-      status: "ready" as const,
-      tags: [],
-      searchText: "",
-      type: "link" as const,
-      content: "The caption",
-    };
-    const [post, photo] = await t.run(async (ctx) => [
-      await ctx.db.insert("items", {
-        ...base,
-        title: "A post",
-        url: "https://x.com/someone/status/123",
-      }),
-      await ctx.db.insert("items", {
-        ...base,
-        title: "A photo",
-        url: "https://www.instagram.com/p/abc/",
-      }),
-    ]);
-    const now = later(2);
-    const pick = async (skip: Id<"items">[]) => {
-      const next = await t.query(api.items.nextUp, { now, skip });
-      return next && { kind: next.kind, id: next.item._id };
-    };
-
-    expect(await pick([])).toEqual({ kind: "open", id: photo });
-    expect(await pick([photo])).toEqual({ kind: "open", id: post });
-  });
-
-  it("suggests nothing without Pro", async () => {
-    const { t, userId } = await signedInUser(newConvexTest());
-    await seedFeed(t, userId, 2);
-
-    await expect(
-      t.query(api.items.nextUp, { now: later(2), skip: [] }),
-    ).resolves.toBeNull();
-  });
-
-  it("never suggests another account's saves", async () => {
-    const { t } = await as();
-    await seedFeed(t, "someone-else", 2);
-
-    await expect(
-      t.query(api.items.nextUp, { now: later(2), skip: [] }),
-    ).resolves.toBeNull();
-  });
-});
-
-describe("listLocatedItems", () => {
-  it("returns only the caller's photos that carry coordinates", async () => {
-    const { t, userId } = await as();
-    const { located, unlocated } = await t.run(async (ctx) => {
-      const located = await ctx.db.insert("items", {
-        userId,
-        type: "image",
-        status: "ready",
-        title: "Belém Tower",
-        latitude: 38.6916,
-        longitude: -9.216,
-        tags: [],
-        searchText: "",
-      });
-      const unlocated = await ctx.db.insert("items", {
-        userId,
-        type: "image",
-        status: "ready",
-        tags: [],
-        searchText: "",
-      });
-      await ctx.db.insert("items", {
-        userId: "other-user",
-        type: "image",
-        status: "ready",
-        latitude: 1,
-        longitude: 1,
-        tags: [],
-        searchText: "",
-      });
-      return { located, unlocated };
-    });
-
-    const markers = await t.query(api.items.listLocatedItems, {});
-    expect(markers).toEqual([
-      {
-        _id: located,
-        title: "Belém Tower",
-        latitude: 38.6916,
-        longitude: -9.216,
-        imageUrl: null,
-      },
-    ]);
-    expect(markers.map((m) => m._id)).not.toContain(unlocated);
-  });
-});
-
-describe("similarItems", () => {
-  async function insertItem(
-    t: TestCtx,
-    userId: string,
-    fields: { title: string; tags: string[]; status?: "ready" | "processing" },
-  ): Promise<Id<"items">> {
-    return await t.run(async (ctx) =>
-      ctx.db.insert("items", {
-        userId,
-        type: "link",
-        status: fields.status ?? "ready",
-        title: fields.title,
-        url: `https://example.com/${encodeURIComponent(fields.title)}`,
-        tags: fields.tags,
-        searchText: [fields.title, ...fields.tags].join(" ").toLowerCase(),
-      }),
-    );
-  }
-
-  it("finds a related save older than the newest-items window", async () => {
-    const { t, userId } = await as();
-    const old = await insertItem(t, userId, {
-      title: "Walnut floor lamp",
-      tags: ["lighting", "furniture"],
-    });
-    await seedFeed(t, userId, 320);
-    const fresh = await insertItem(t, userId, {
-      title: "Brass reading lamp",
-      tags: ["lighting", "furniture"],
-    });
-
-    const similar = await t.query(api.items.similarItems, { id: fresh });
-    expect(similar.map((item) => item._id)).toEqual([old]);
-    expect(similar[0]).not.toHaveProperty("searchText");
-  });
-
-  it("searches on short tags like art and diy", async () => {
-    const { t, userId } = await as();
-    const old = await insertItem(t, userId, {
-      title: "Linocut prints",
-      tags: ["art", "diy"],
-    });
-    await seedFeed(t, userId, 320);
-    const fresh = await insertItem(t, userId, {
-      title: "Watercolour washes",
-      tags: ["art", "diy"],
-    });
-
-    const similar = await t.query(api.items.similarItems, { id: fresh });
-    expect(similar.map((item) => item._id)).toEqual([old]);
-  });
-
-  it("searches for older saves with non-Latin tags and titles", async () => {
-    const { t, userId } = await as();
-    const old = await insertItem(t, userId, {
-      title: "真鍮のフロアランプ",
-      tags: ["照明", "家具"],
-    });
-    await seedFeed(t, userId, 320);
-    const fresh = await insertItem(t, userId, {
-      title: "読書用ランプ",
-      tags: ["照明", "家具"],
-    });
-
-    const similar = await t.query(api.items.similarItems, { id: fresh });
-    expect(similar.map((item) => item._id)).toEqual([old]);
-  });
-
-  it("scores shared non-Latin title words without a shared tag", async () => {
-    const { t, userId } = await as();
-    const old = await insertItem(t, userId, {
-      title: "北欧 照明 スタンド 真鍮",
-      tags: ["インテリア"],
-    });
-    const fresh = await insertItem(t, userId, {
-      title: "北欧 照明 スタンド 木製",
-      tags: ["読書"],
-    });
-
-    const similar = await t.query(api.items.similarItems, { id: fresh });
-    expect(similar.map((item) => item._id)).toEqual([old]);
-  });
-
-  it("skips unready matches and never reads another user's saves", async () => {
-    const backend = newConvexTest();
-    const { t: mine, userId: mineId } = await signedInUser(backend);
-    const { t: theirs, userId: theirsId } = await signedInUser(backend);
-    await insertItem(theirs, theirsId, {
-      title: "Ceramic table lamp",
-      tags: ["lighting", "furniture"],
-    });
-    await insertItem(mine, mineId, {
-      title: "Paper pendant lamp",
-      tags: ["lighting", "furniture"],
-      status: "processing",
-    });
-    const fresh = await insertItem(mine, mineId, {
-      title: "Brass reading lamp",
-      tags: ["lighting", "furniture"],
-    });
-
-    expect(await mine.query(api.items.similarItems, { id: fresh })).toEqual([]);
-  });
-
-  describe("reserves old matches ahead of the score cut", () => {
-    beforeEach(() => {
-      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
-      vi.setSystemTime(new Date("2026-09-10T12:00:00Z"));
-    });
-
-    it("keeps a strong old match out of a burst of higher-scoring newer saves", async () => {
-      const start = Date.now();
-      const oldAgeMs = 8 * 24 * 60 * 60 * 1000;
-
-      vi.setSystemTime(start - oldAgeMs);
-      const { t, userId } = await signedInUser(newConvexTest());
-      const old = await insertItem(t, userId, {
-        title: "Walnut floor lamp",
-        tags: ["lighting", "furniture", "walnut"],
-      });
-
-      vi.setSystemTime(start);
-      for (let i = 0; i < 12; i++) {
-        await insertItem(t, userId, {
-          title: `Recent lamp ${i}`,
-          tags: ["lighting", "furniture", "brass", "reading"],
-        });
-      }
-      const fresh = await insertItem(t, userId, {
-        title: "Brass reading lamp",
-        tags: ["lighting", "furniture", "brass", "reading"],
-      });
-
-      const similar = await t.query(api.items.similarItems, { id: fresh });
-      expect(similar.map((item) => item._id)).toContain(old);
-    });
   });
 });
 
@@ -1240,8 +804,17 @@ async function expectSaveRefusal(
   expect((error as { data: { message: string } }).data.message).toBe(message);
 }
 
+async function photoCount(t: TestCtx) {
+  return await t.run(
+    async (ctx) =>
+      (await ctx.db.query("items").collect()).filter(
+        (item) => item.type === "image",
+      ).length,
+  );
+}
+
 describe("photo quota", () => {
-  it("refuses a new photo at the cap, reports usage, and frees the slot on delete", async () => {
+  it("refuses a new photo at the cap and frees the slot on delete", async () => {
     const { t, userId } = await as();
     await t.run(async (ctx) => {
       for (let i = 0; i < MAX_PHOTOS_PER_ACCOUNT - 1; i++) {
@@ -1269,10 +842,7 @@ describe("photo quota", () => {
     const lastId = await t.mutation(api.items.finalizeImageImport, {
       operationId: OP_ID,
     });
-    expect(await t.query(api.items.photoUsage, {})).toEqual({
-      count: MAX_PHOTOS_PER_ACCOUNT,
-      limit: MAX_PHOTOS_PER_ACCOUNT,
-    });
+    expect(await photoCount(t)).toBe(MAX_PHOTOS_PER_ACCOUNT);
 
     await expectSaveRefusal(
       t.mutation(api.items.beginImageImport, { operationId: OP_ID_2 }),
@@ -1284,9 +854,7 @@ describe("photo quota", () => {
     ).toBe(lastId);
 
     await t.mutation(api.items.deleteItem, { id: lastId });
-    expect((await t.query(api.items.photoUsage, {})).count).toBe(
-      MAX_PHOTOS_PER_ACCOUNT - 1,
-    );
+    expect(await photoCount(t)).toBe(MAX_PHOTOS_PER_ACCOUNT - 1);
     expect(
       (await t.mutation(api.items.beginImageImport, { operationId: OP_ID_2 }))
         .kind,
@@ -2214,31 +1782,6 @@ describe("Pro entitlement gate", () => {
     ).rejects.toThrow(/Pro required/);
   });
 
-  it("blocks Find links for a lapsed user", async () => {
-    const { t, userId } = await signedInUser(newConvexTest());
-    await t.run(async (ctx) => {
-      await ctx.db.insert("subscriptions", {
-        userId,
-        status: "lapsed",
-        expiresAt: Date.now() - 1000,
-        updatedAt: Date.now(),
-      });
-    });
-    const itemId = await t.run(async (ctx) => {
-      return await ctx.db.insert("items", {
-        userId,
-        type: "link",
-        status: "ready",
-        url: "https://example.com",
-        tags: [],
-        searchText: "",
-      });
-    });
-    await expect(
-      t.mutation(api.items.findLinks, { id: itemId }),
-    ).rejects.toThrow(/Pro required/);
-  });
-
   it("allows saves for an active trial", async () => {
     const { t, userId } = await signedInUser(newConvexTest());
     await t.run(async (ctx) => {
@@ -2789,153 +2332,6 @@ describe("rate limiting", () => {
   });
 });
 
-describe("importLinks", () => {
-  const processRuns = (t: TestCtx) =>
-    t.run(async (ctx) =>
-      (await ctx.db.system.query("_scheduled_functions").collect())
-        .filter((job) => job.name === "ai:processItem")
-        .sort((a, b) => a.scheduledTime - b.scheduledTime),
-    );
-
-  it("creates run-fenced items whose processing continues the stagger offset", async () => {
-    const { t, userId } = await as();
-    const before = Date.now();
-    const res = await t.mutation(api.items.importLinks, {
-      urls: ["https://example.com/one", "example.com/two", " "],
-      staggerOffset: 5,
-    });
-    expect(res).toEqual({
-      created: 2,
-      skipped: 0,
-      invalid: 0,
-      notProcessed: 0,
-      rateLimited: false,
-    });
-    const items = await t.run((ctx) =>
-      ctx.db
-        .query("items")
-        .withIndex("by_user", (q) => q.eq("userId", userId))
-        .collect(),
-    );
-    expect(items.map((item) => item.url)).toEqual([
-      "https://example.com/one",
-      "https://example.com/two",
-    ]);
-    const runs = await processRuns(t);
-    expect(runs).toHaveLength(2);
-    expect(runs[0].scheduledTime).toBeGreaterThanOrEqual(
-      before + 5 * IMPORT_STAGGER_MS,
-    );
-    expect(
-      runs[1].scheduledTime - runs[0].scheduledTime,
-    ).toBeGreaterThanOrEqual(IMPORT_STAGGER_MS);
-    for (const run of runs) {
-      const { itemId, runId } = run.args[0] as {
-        itemId: string;
-        runId: string;
-      };
-      expect(items.find((item) => item._id === itemId)?.processingRunId).toBe(
-        runId,
-      );
-    }
-  });
-
-  it("skips a link saved long before the latest 1,000 through the URL index", async () => {
-    const { t, userId } = await as();
-    await seedFeed(t, userId, 1);
-    await t.run(async (ctx) => {
-      for (let i = 1; i <= 5; i++) {
-        await ctx.db.insert("items", {
-          userId,
-          type: "link",
-          status: "ready",
-          url: `https://newer.example/${i}`,
-          tags: [],
-          searchText: "",
-        });
-      }
-    });
-    const res = await t.mutation(api.items.importLinks, {
-      urls: [
-        "https://EXAMPLE.com/0",
-        "https://example.com/Fresh",
-        "https://example.com/Fresh",
-        "https://example.com/fresh",
-        "ftp://example.com/nope",
-      ],
-    });
-    expect(res).toEqual({
-      created: 2,
-      skipped: 2,
-      invalid: 1,
-      notProcessed: 0,
-      rateLimited: false,
-    });
-  });
-
-  it("rejects an oversized batch instead of truncating it", async () => {
-    const { t } = await as();
-    const urls = Array.from(
-      { length: 51 },
-      (_, i) => `https://example.com/${i}`,
-    );
-    await expect(t.mutation(api.items.importLinks, { urls })).rejects.toThrow(
-      /at most 50 URLs/,
-    );
-  });
-
-  it("draws from its own bucket, not the single-save itemCreate burst", async () => {
-    const { t } = await as();
-    for (let i = 0; i < 30; i++) {
-      await t.mutation(api.items.createNoteItem, { text: `note ${i}` });
-    }
-    const res = await t.mutation(api.items.importLinks, {
-      urls: Array.from({ length: 50 }, (_, i) => `https://example.com/${i}`),
-    });
-    expect(res.created).toBe(50);
-    expect(res.rateLimited).toBe(false);
-  });
-
-  it("stops at the bulkImport limit and resumes free over saved links", async () => {
-    const { t, userId } = await as();
-    const batch = Array.from(
-      { length: 10 },
-      (_, i) => `https://example.com/${i}`,
-    );
-    await t.mutation(api.items.importLinks, { urls: batch });
-    await t.run(async (ctx) => {
-      const { ok } = await rateLimiter.limit(ctx, "bulkImport", {
-        key: userId,
-        count: 585,
-      });
-      expect(ok).toBe(true);
-    });
-    const limited = await t.mutation(api.items.importLinks, {
-      urls: [
-        ...batch,
-        ...Array.from({ length: 6 }, (_, i) => `https://more.example/${i}`),
-      ],
-    });
-    expect(limited).toEqual({
-      created: 0,
-      skipped: 10,
-      invalid: 0,
-      notProcessed: 6,
-      rateLimited: true,
-    });
-    const resumed = await t.mutation(api.items.importLinks, {
-      urls: [...batch, "https://more.example/0"],
-    });
-    expect(resumed).toEqual({
-      created: 1,
-      skipped: 10,
-      invalid: 0,
-      notProcessed: 0,
-      rateLimited: false,
-    });
-  });
-});
-
 describe("photo rejection before classification", () => {
   const OVERSIZED = 14 * 1024 * 1024 + 1;
 
@@ -3007,97 +2403,6 @@ describe("photo rejection before classification", () => {
       ).toHaveLength(0);
     },
   );
-
-  it("does not charge or queue product-search retries for missing photos", async () => {
-    const { t, userId } = await as();
-    const id = await t.run((ctx) =>
-      ctx.db.insert("items", {
-        userId,
-        type: "image",
-        status: "ready",
-        tags: [],
-        searchText: "",
-      }),
-    );
-    for (let i = 0; i < 20; i++) {
-      await t.mutation(api.items.findLinks, { id });
-    }
-    expect(await t.run((ctx) => ctx.db.get(id))).toMatchObject({
-      productsStatus: "unavailable",
-    });
-    expect(
-      await t.run((ctx) =>
-        ctx.db.system.query("_scheduled_functions").collect(),
-      ),
-    ).toHaveLength(0);
-
-    await t.run((ctx) =>
-      ctx.db.patch(id, {
-        type: "note",
-        note: "chair",
-        productsStatus: undefined,
-      }),
-    );
-    await t.mutation(api.items.findLinks, { id });
-    expect(await t.run((ctx) => ctx.db.get(id))).toMatchObject({
-      productsStatus: "searching",
-    });
-  });
-
-  it("lets a product search whose action died be pressed again", async () => {
-    const { t, userId } = await as();
-    const id = await t.run((ctx) =>
-      ctx.db.insert("items", {
-        userId,
-        type: "note",
-        status: "ready",
-        note: "chair",
-        tags: [],
-        searchText: "",
-      }),
-    );
-    await t.mutation(api.items.findLinks, { id });
-    await t.run(async (ctx) => {
-      for (const job of await ctx.db.system
-        .query("_scheduled_functions")
-        .collect()) {
-        if (job.name.includes("findProductLinks")) {
-          await ctx.scheduler.cancel(job._id);
-        }
-      }
-    });
-    await t.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
-    expect(await t.run((ctx) => ctx.db.get(id))).toMatchObject({
-      productsStatus: "failed",
-    });
-
-    await t.mutation(api.items.findLinks, { id });
-    expect(await t.run((ctx) => ctx.db.get(id))).toMatchObject({
-      productsStatus: "searching",
-    });
-  });
-
-  it("leaves a newer product search alone when an older one expires", async () => {
-    const { t, userId } = await as();
-    const id = await t.run((ctx) =>
-      ctx.db.insert("items", {
-        userId,
-        type: "note",
-        status: "ready",
-        tags: [],
-        searchText: "",
-        productsStatus: "searching",
-        productsSearchStartedAt: 2,
-      }),
-    );
-    await t.mutation(internal.items.expireProductSearch, {
-      itemId: id,
-      startedAt: 1,
-    });
-    expect(await t.run((ctx) => ctx.db.get(id))).toMatchObject({
-      productsStatus: "searching",
-    });
-  });
 
   it("does not delete an oversized photo referenced by another item", async () => {
     const { t } = await as();
