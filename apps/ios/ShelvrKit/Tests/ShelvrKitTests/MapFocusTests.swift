@@ -128,3 +128,16 @@ private func kinded(_ item: String, _ name: String, _ lat: Double, _ kinds: [Pla
   #expect(overview.overviewItemID == "first")
   #expect(try #require(MapFocus(itemID: "first", pin: pin("Bar Uno", 1, 1))).overviewItemID == nil)
 }
+
+@Test func aReviewedSaveKeepsAPinANewerSaveRepresents() {
+  let bar = saved("old", "Bar Uno", 1, 1)
+  let cafe = saved("new", "Cafe", 1.01, 1, apple: "x")
+  let shown = [bar, cafe]
+  let focus = MapFocus(itemID: "old", overview: [pin("Bar Uno", 1, 1), pin("Cafe", 1.01, 1, apple: "x")])
+  guard case let .overview(labels, _)? = focus?.target(in: shown) else { Issue.record("no overview"); return }
+  #expect(Set(labels) == [bar.id, cafe.id])
+  let lifted = MapFilters().showing(labels, in: .save("old"), saved: shown, visits: [])
+  #expect(lifted.scope == .all)
+  #expect(Set(MapScene(saved: shown, discover: [], visits: [], filters: lifted).visible.map(\.id)) == [bar.id, cafe.id])
+  #expect(MapFilters().showing([bar.id], in: .save("old"), saved: shown, visits: []).scope == .save("old"))
+}

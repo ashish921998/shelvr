@@ -236,8 +236,8 @@ struct SavedPlacesMap: View {
   }
 
   private func reveal(_ labels: [String], framing places: [MapPlace], scope: MapScope? = nil) {
-    var lifted = filters.showing(labels, saved: saved ?? [], visits: visits)
-    if let scope { lifted.scope = scope }
+    var lifted = scope.map { filters.showing(labels, in: $0, saved: saved ?? [], visits: visits) }
+      ?? filters.showing(labels, saved: saved ?? [], visits: visits)
     if searching || lifted.search != filters.search {
       lifted.search = ""
       catalogGeneration = UUID()

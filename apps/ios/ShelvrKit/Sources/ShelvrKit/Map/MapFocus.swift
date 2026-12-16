@@ -65,6 +65,14 @@ extension MapFilters {
     showing([label], saved: saved, visits: visits)
   }
 
+  public func showing(_ labels: [String], in scope: MapScope, saved: [MapPlace], visits: [MapVisit]) -> MapFilters {
+    let next = showing(labels, saved: saved, visits: visits)
+    var scoped = next
+    scoped.scope = scope
+    let visible = Set(MapScene(saved: saved, discover: [], visits: visits, filters: scoped).visible.map(\.id))
+    return Set(labels).isSubset(of: visible) ? scoped : next
+  }
+
   public func showing(_ labels: [String], saved: [MapPlace], visits: [MapVisit]) -> MapFilters {
     let labels = Set(labels.filter { label in saved.contains { $0.id == label } })
     guard !labels.isEmpty else { return self }
