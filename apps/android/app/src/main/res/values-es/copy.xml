@@ -1039,6 +1039,21 @@
     <string name="setup_instagramBody" formatted="false">Comparte un reel o guarda una captura de un sitio.</string>
     <string name="setup_paste" formatted="false">Pega una lista</string>
     <string name="setup_pasteBody" formatted="false">¿Tienes sitios en tus Notas? Pégalos aquí.</string>
+    <string name="howToShare_title" formatted="false">Guarda desde cualquier app</string>
+    <string name="howToShare_lead" formatted="false">¿Has encontrado un sitio? Envíalo a Shelvr desde el menú de compartir. Encontramos los lugares y los ponemos en tu mapa.</string>
+    <string name="howToShare_share" formatted="false">Toca Compartir</string>
+    <string name="howToShare_shareBody" formatted="false">La flecha o el avión de papel en la mayoría de apps.</string>
+    <string name="howToShare_more" formatted="false">¿No ves Shelvr? Toca Más</string>
+    <string name="howToShare_moreBody" formatted="false">Desliza hasta el final de la fila de apps.</string>
+    <string name="howToShare_pick" formatted="false">Toca Shelvr</string>
+    <string name="howToShare_pickBody" formatted="false">Listo. Los sitios aparecen en tu mapa.</string>
+    <string name="howToShare_sourcesTitle" formatted="false">Funciona con</string>
+    <string name="howToShare_tiktokBody" formatted="false">Toca la flecha de Compartir junto al vídeo.</string>
+    <string name="howToShare_instagramBody" formatted="false">Toca el avión de papel y luego Compartir en…</string>
+    <string name="howToShare_screenshot" formatted="false">Captura de pantalla</string>
+    <string name="howToShare_screenshotBody" formatted="false">Compártela desde Fotos. Leemos el nombre del sitio en la imagen.</string>
+    <string name="howToShare_mapsBody" formatted="false">Comparte un lugar o pega una lista entera.</string>
+    <string name="howToShare_addScreenshot" formatted="false">Añadir una captura</string>
     <string name="onboarding_openerSaveTitle" formatted="false">Lo guardaste.</string>
     <string name="onboarding_openerSaveAccent" formatted="false">Ahora ve.</string>
     <string name="onboarding_openerSaveBody" formatted="false">Comparte un TikTok o reel. Shelvr encuentra los lugares.</string>

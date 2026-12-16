@@ -1012,6 +1012,21 @@
     <string name="setup_instagramBody" formatted="false">Teile ein Reel oder speichere einen Screenshot von einem Ort.</string>
     <string name="setup_paste" formatted="false">Füge eine Liste ein</string>
     <string name="setup_pasteBody" formatted="false">Orte in deinen Notizen? Füge sie hier ein.</string>
+    <string name="howToShare_title" formatted="false">Aus jeder App speichern</string>
+    <string name="howToShare_lead" formatted="false">Einen Ort entdeckt? Schick ihn über das Teilen-Menü an Shelvr. Wir finden die Orte und setzen sie auf deine Karte.</string>
+    <string name="howToShare_share" formatted="false">Tippe auf Teilen</string>
+    <string name="howToShare_shareBody" formatted="false">Der Pfeil oder Papierflieger in den meisten Apps.</string>
+    <string name="howToShare_more" formatted="false">Kein Shelvr? Tippe auf Mehr</string>
+    <string name="howToShare_moreBody" formatted="false">Wisch ans Ende der App-Reihe.</string>
+    <string name="howToShare_pick" formatted="false">Tippe auf Shelvr</string>
+    <string name="howToShare_pickBody" formatted="false">Fertig. Die Orte landen auf deiner Karte.</string>
+    <string name="howToShare_sourcesTitle" formatted="false">Funktioniert mit</string>
+    <string name="howToShare_tiktokBody" formatted="false">Tippe auf den Teilen-Pfeil neben dem Video.</string>
+    <string name="howToShare_instagramBody" formatted="false">Tippe auf den Papierflieger, dann auf Teilen mit …</string>
+    <string name="howToShare_screenshot" formatted="false">Screenshot</string>
+    <string name="howToShare_screenshotBody" formatted="false">Teile ihn aus Fotos. Wir lesen den Namen des Ortes aus dem Bild.</string>
+    <string name="howToShare_mapsBody" formatted="false">Teile einen Ort oder füge eine ganze Liste ein.</string>
+    <string name="howToShare_addScreenshot" formatted="false">Screenshot hinzufügen</string>
     <string name="onboarding_openerSaveTitle" formatted="false">Gespeichert.</string>
     <string name="onboarding_openerSaveAccent" formatted="false">Jetzt hin.</string>
     <string name="onboarding_openerSaveBody" formatted="false">Teile ein TikTok oder Reel. Shelvr findet die Orte.</string>

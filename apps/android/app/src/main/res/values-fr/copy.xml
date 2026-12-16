@@ -1039,6 +1039,21 @@
     <string name="setup_instagramBody" formatted="false">Partagez un reel ou enregistrez une capture d\'une adresse.</string>
     <string name="setup_paste" formatted="false">Collez une liste</string>
     <string name="setup_pasteBody" formatted="false">Des adresses dans vos Notes ? Collez-les ici.</string>
+    <string name="howToShare_title" formatted="false">Enregistrez depuis n\'importe quelle app</string>
+    <string name="howToShare_lead" formatted="false">Vous avez repéré une adresse ? Envoyez-la à Shelvr depuis le menu de partage. Nous trouvons les lieux et les plaçons sur votre carte.</string>
+    <string name="howToShare_share" formatted="false">Touchez Partager</string>
+    <string name="howToShare_shareBody" formatted="false">La flèche ou l\'avion en papier dans la plupart des apps.</string>
+    <string name="howToShare_more" formatted="false">Pas de Shelvr ? Touchez Plus</string>
+    <string name="howToShare_moreBody" formatted="false">Faites défiler la rangée d\'apps jusqu\'au bout.</string>
+    <string name="howToShare_pick" formatted="false">Touchez Shelvr</string>
+    <string name="howToShare_pickBody" formatted="false">C\'est tout. Les adresses arrivent sur votre carte.</string>
+    <string name="howToShare_sourcesTitle" formatted="false">Compatible avec</string>
+    <string name="howToShare_tiktokBody" formatted="false">Touchez la flèche Partager à côté de la vidéo.</string>
+    <string name="howToShare_instagramBody" formatted="false">Touchez l\'avion en papier, puis Partager sur…</string>
+    <string name="howToShare_screenshot" formatted="false">Capture d\'écran</string>
+    <string name="howToShare_screenshotBody" formatted="false">Partagez-la depuis Photos. Nous lisons le nom du lieu sur l\'image.</string>
+    <string name="howToShare_mapsBody" formatted="false">Partagez un lieu ou collez une liste entière.</string>
+    <string name="howToShare_addScreenshot" formatted="false">Ajouter une capture</string>
     <string name="onboarding_openerSaveTitle" formatted="false">Enregistré.</string>
     <string name="onboarding_openerSaveAccent" formatted="false">Il reste à y aller.</string>
     <string name="onboarding_openerSaveBody" formatted="false">Partagez un TikTok ou un reel. Shelvr retrouve les lieux.</string>

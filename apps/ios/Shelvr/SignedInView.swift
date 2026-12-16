@@ -308,8 +308,8 @@ struct SignedInView: View {
           CalendarView(palette: palette, city: link.query.first { $0.name == "city" }?.value,
             initialDay: link.query.first { $0.name == "date" }?.value.flatMap(PlanDay.init))
         case "photo": PhotoSaveView()
-        case "how-to-share": SaveInstructions(siri: false)
-        case "save-with-siri": SaveInstructions(siri: true)
+        case "how-to-share": HowToShareView(open: open)
+        case "save-with-siri": SaveInstructions()
         case "plan-gate", "paywall": PlanGateView()
         default: ShellDestination(link: link)
         } }
