@@ -541,6 +541,7 @@ struct CityDateView: View {
     guard !saving, let owner = backend.userID else { return }
     let session = backend.sessionGeneration
     let day = day
+    let kind = result?.kind
     let replaced = replacing ?? dayPlans?.first { $0.hasSamePlaces(stops) && !$0.matches(stops) }
     let editing = replacing != nil
     saving = true
@@ -549,6 +550,10 @@ struct CityDateView: View {
     do {
       let id = try await backend.saveDatePlan(city: city, day: day, stops: stops, listID: listID)
       guard backend.userID == owner, backend.sessionGeneration == session else { return }
+      if let kind {
+        Analytics.capture("date_plan_saved", ["kind": kind, "stops": stops.count,
+          "day_chosen": day != DateClock.defaultDay(now: .now)])
+      }
       savedHere.insert(saveKey(stops, on: day))
       if let replaced {
         savedHere.remove(saveKey(replaced.evening, on: day))

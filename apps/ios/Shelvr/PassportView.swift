@@ -14,6 +14,7 @@ struct PassportView: View {
   @State private var afterStamp: String?
   @State private var errors = Set<String>()
   @State private var retry = 0
+  @State private var opened = false
   @Environment(\.palette) private var palette
   @Environment(\.dynamicTypeSize) private var dynamicType
 
@@ -86,7 +87,10 @@ struct PassportView: View {
       }
     }
     .task(id: retry) {
-      await watch("placeVisits:listPassportStamps", [PassportStamp].self) { stamps = $0 }
+      await watch("placeVisits:listPassportStamps", [PassportStamp].self) {
+        if cardCity == nil, !opened { opened = true; Analytics.capture("passport_opened", ["places": $0.count]) }
+        stamps = $0
+      }
     }
     .task(id: retry) {
       await watch("cityStamps:listCityStamps", [PassportCityStamp].self) { cities = $0 }
