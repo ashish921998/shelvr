@@ -215,13 +215,15 @@ import Testing
   #expect(setup.planRequest != first)
   setup.toggle(TripSetup.mainGroups[0])
   #expect(setup.planRequest == first)
+  let blank = setup.blankRequest
   setup.chooseCountries(["PT"], keepingCity: true)
-  #expect(setup.planRequest != first)
+  #expect(setup.planRequest == first)
+  #expect(setup.blankRequest != blank)
 }
 
 @Test func aSubmissionKeepsItsOperationIDUntilTheFormChangesOrSucceeds() {
   var setup = TripSetup(city: "Lisbon")
-  var submission = TripSetup.Submission()
+  var submission = TripSetup.Submission<TripSetup.PlanRequest>()
   let first = submission.operationID(for: setup.planRequest)
   #expect(submission.operationID(for: setup.planRequest) == first)
   setup.pace = "packed"
@@ -232,7 +234,7 @@ import Testing
   let kept = submission.operationID(for: setup.planRequest)
   submission.finish()
   #expect(submission.operationID(for: setup.planRequest) != kept)
-  var other = TripSetup.Submission()
+  var other = TripSetup.Submission<TripSetup.PlanRequest>()
   #expect(other.operationID(for: setup.planRequest) != submission.operationID(for: setup.planRequest))
 }
 

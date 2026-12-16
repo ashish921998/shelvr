@@ -16,8 +16,8 @@ struct TripPlannerFlow: View {
   @State private var request: Task<Void, Never>?
   @State private var visible = false
   @State private var savedCount: Int?
-  @State private var planning = TripSetup.Submission()
-  @State private var creating = TripSetup.Submission()
+  @State private var planning = TripSetup.Submission<TripSetup.PlanRequest>()
+  @State private var creating = TripSetup.Submission<TripSetup.BlankRequest>()
 
   enum Phase: Equatable { case editing, planning, creating, failed(String, manual: Bool = false), empty }
 
@@ -323,7 +323,7 @@ struct TripPlannerFlow: View {
       phase = .failed(copy("errors.connection"), manual: true)
       return
     }
-    let operationID = creating.operationID(for: setup.planRequest)
+    let operationID = creating.operationID(for: setup.blankRequest)
     phase = .creating
     let name = BlankTrip.limitedName(copy("tripPlanner.tripTitle", ["city": placeName]))
     do {

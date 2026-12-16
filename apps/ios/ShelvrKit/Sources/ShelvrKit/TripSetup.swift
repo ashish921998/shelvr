@@ -113,7 +113,6 @@ public struct TripSetup: Sendable, Equatable {
 
   public struct PlanRequest: Sendable, Equatable {
     let city: String
-    let countries: [String]
     let timing: Timing?
     let pace: String
     let interests: [String]
@@ -122,16 +121,23 @@ public struct TripSetup: Sendable, Equatable {
   }
 
   public var planRequest: PlanRequest {
-    PlanRequest(city: city, countries: countries, timing: timing, pace: pace, interests: planInterests, stay: stay, listID: listID)
+    PlanRequest(city: city, timing: timing, pace: pace, interests: planInterests, stay: stay, listID: listID)
   }
 
-  public struct Submission: Sendable {
-    private var form: PlanRequest?
+  public struct BlankRequest: Sendable, Equatable {
+    let plan: PlanRequest
+    let countries: [String]
+  }
+
+  public var blankRequest: BlankRequest { BlankRequest(plan: planRequest, countries: countries) }
+
+  public struct Submission<Form: Sendable & Equatable>: Sendable {
+    private var form: Form?
     private var current = UUID().uuidString
 
     public init() {}
 
-    public mutating func operationID(for form: PlanRequest) -> String {
+    public mutating func operationID(for form: Form) -> String {
       if form != self.form {
         self.form = form
         current = UUID().uuidString
