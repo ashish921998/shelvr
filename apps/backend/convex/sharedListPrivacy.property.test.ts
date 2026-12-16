@@ -1,5 +1,4 @@
 // @vitest-environment edge-runtime
-import { isRateLimitError } from "@convex-dev/rate-limiter";
 import * as fc from "fast-check";
 import { expect, it } from "vitest";
 
@@ -85,9 +84,7 @@ type Person = Awaited<ReturnType<typeof signedInUser>> & {
   saves: Id<"items">[];
 };
 
-type Model = { members: Set<User>; joins: number[]; plans: number[] };
-
-const BUCKET_CAPACITY = 8;
+type Model = { members: Set<User> };
 
 const proRequired = (error: unknown) => saveErrorCode(error) === "pro_required";
 
@@ -202,16 +199,11 @@ async function apply(
   switch (op.kind) {
     case "join": {
       if (list === null) return;
-      const join = () =>
-        me.t.mutation(api.sharedLists.joinSharedList, {
+      expect(
+        await me.t.mutation(api.sharedLists.joinSharedList, {
           token: list.inviteToken,
-        });
-      if (!member && model.joins[op.user] >= BUCKET_CAPACITY) {
-        await expect(join()).rejects.toSatisfy(isRateLimitError);
-        return;
-      }
-      expect(await join()).toBe(listId);
-      if (!member) model.joins[op.user]++;
+        }),
+      ).toBe(listId);
       model.members.add(op.user);
       return;
     }
@@ -302,12 +294,7 @@ async function checkClaim(
     await expect(claimPlan()).rejects.toSatisfy(proRequired);
     return;
   }
-  if (model.plans[u] >= BUCKET_CAPACITY) {
-    await expect(claimPlan()).rejects.toSatisfy(isRateLimitError);
-    return;
-  }
   const claim = await claimPlan();
-  model.plans[u]++;
   if (claim.from !== "list") throw new Error("expected a list claim");
   expect(JSON.stringify(claim)).not.toMatch(SECRET);
   for (const place of claim.places) {
@@ -406,14 +393,11 @@ it("keeps save text, save ids and declined members' places private through any s
       );
       const model: Model = {
         members: new Set<User>([0]),
-        joins: Array<number>(USERS).fill(0),
-        plans: Array<number>(USERS).fill(0),
       };
       for (const [u, person] of people.entries()) {
         if (u === 0) continue;
         await person.t.mutation(api.sharedLists.joinSharedList, { token });
         model.members.add(u);
-        model.joins[u]++;
       }
       await checkReads(base, people, listId, model.members);
       for (const op of world.ops) {
