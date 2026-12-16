@@ -4,6 +4,8 @@ import SwiftUI
 
 struct TripStayPicker: View {
   let city: String
+  var label: String?
+  var country: String?
   @Binding var stay: TripSetup.Stay?
   var decideLater: (() -> Void)?
   @Environment(Backend.self) private var backend
@@ -45,6 +47,8 @@ struct TripStayPicker: View {
     }
   }
 
+  private var searchPlace: String { label ?? city }
+
   private struct SearchKey: Equatable { let kind: TripSetup.StayKind?; let query: String; let allowed: Bool? }
 
   private var kinds: some View {
@@ -77,7 +81,7 @@ struct TripStayPicker: View {
         .font(.subheadline.weight(.semibold)).foregroundStyle(palette.primaryText)
     }
     if searchAllowed == true {
-      TripSearchField(prompt: copy(kind == .hotel ? "tripSetup.searchHotelIn" : "tripSetup.searchAddress", ["city": city]),
+      TripSearchField(prompt: copy(kind == .hotel ? "tripSetup.searchHotelIn" : "tripSetup.searchAddress", ["city": searchPlace]),
         text: $query, palette: palette)
     }
     if searching && results.isEmpty {
@@ -113,7 +117,7 @@ struct TripStayPicker: View {
     let shape = RoundedRectangle(cornerRadius: ShelvrStyle.Radius.option, style: .continuous)
     return VStack(alignment: .leading, spacing: 12) {
       HStack(alignment: .top, spacing: 12) {
-        Image(systemName: Self.symbol(stay.kind ?? .hotel)).font(.title3).foregroundStyle(palette.primaryText)
+        Image(systemName: stay.kind.map(Self.symbol) ?? "bed.double").font(.title3).foregroundStyle(palette.primaryText)
           .frame(width: 40, height: 40)
           .background(ShelvrStyle.accent.opacity(0.18), in: RoundedRectangle(cornerRadius: ShelvrStyle.Radius.tile))
           .accessibilityHidden(true)
@@ -161,7 +165,8 @@ struct TripStayPicker: View {
     do {
       try await Task.sleep(for: .milliseconds(300))
       let request = MKLocalSearch.Request()
-      request.naturalLanguageQuery = city.isEmpty ? text : text + " " + city
+      let place = city.isEmpty ? country ?? "" : city
+      request.naturalLanguageQuery = place.isEmpty ? text : text + " " + place
       if let center = savedCenter ?? cityCenter {
         request.region = MKCoordinateRegion(center: center, latitudinalMeters: 30_000, longitudinalMeters: 30_000)
       }

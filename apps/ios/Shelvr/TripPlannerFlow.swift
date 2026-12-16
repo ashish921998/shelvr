@@ -12,7 +12,6 @@ struct TripPlannerFlow: View {
   @State private var phase = Phase.editing
   @State private var askingCountry = false
   @State private var choosingCountries = false
-  @State private var manualAfterCountry = false
   @State private var gate = SocialOperation(placement: "plan_trip")
   @State private var request: Task<Void, Never>?
   @State private var visible = false
@@ -65,12 +64,12 @@ struct TripPlannerFlow: View {
         setup.advance()
       }.paletteSheet()
     }
-    .sheet(isPresented: $askingCountry, onDismiss: { manualAfterCountry = false }) {
+    .sheet(isPresented: $askingCountry) {
       TripCountryPicker(title: copy("tripSetup.whichCountry", ["city": setup.city]), selected: setup.countries, limit: 1) { codes in
         askingCountry = false
         guard !codes.isEmpty else { return }
         setup.chooseCountries(codes, keepingCity: true)
-        if manualAfterCountry { setUpMyself() }
+        setUpMyself()
       }.paletteSheet()
     }
     .onAppear { visible = true }
@@ -131,7 +130,8 @@ struct TripPlannerFlow: View {
       TripLikesStep(setup: $setup)
     case .stay:
       Text(copy("tripSetup.stayHint")).font(.subheadline).foregroundStyle(palette.muted)
-      TripStayPicker(city: setup.city.isEmpty ? countryNames : setup.city, stay: $setup.stay) { setup.decideStayLater() }
+      TripStayPicker(city: setup.city, label: setup.city.isEmpty ? countryNames : nil,
+        country: setup.countries.count == 1 ? countryNames : nil, stay: $setup.stay) { setup.decideStayLater() }
     case .review:
       review
     }
@@ -286,7 +286,7 @@ struct TripPlannerFlow: View {
     }
     if let existing {
       phase = .editing
-      if let route = AppLink("/trip-plan/" + existing) { open(route) }
+      if visible, let route = AppLink("/trip-plan/" + existing) { open(route) }
       return
     }
     Analytics.capture("trip_plan_started", ["days": days, "pace": setup.pace, "interest_count": setup.planInterests.count,
@@ -297,7 +297,10 @@ struct TripPlannerFlow: View {
       Analytics.capture("trip_plan_made", ["days": days, "pace": setup.pace, "saves": result.saves,
         "suggested": result.suggested, "made": result.tripId != nil])
       lostRequest = nil
-      guard !Task.isCancelled, visible else { return }
+      guard !Task.isCancelled, visible else {
+        phase = .editing
+        return
+      }
       if let id = result.tripId, let route = AppLink("/trip-plan/" + id) {
         phase = .editing
         open(route)
@@ -330,11 +333,9 @@ struct TripPlannerFlow: View {
   private func setUpMyself() {
     guard !busy, visible, setup.canSetUpMyself else { return }
     if setup.countries.isEmpty {
-      manualAfterCountry = true
       askingCountry = true
       return
     }
-    manualAfterCountry = false
     request = Task { await createBlankTrip() }
   }
 
@@ -347,7 +348,7 @@ struct TripPlannerFlow: View {
         start: setup.startDate, stay: setup.stay, cover: nil)
       Analytics.capture("trip_blank_created", ["days": days, "dated": setup.startDate != nil, "has_stay": setup.stay != nil])
       phase = .editing
-      if !Task.isCancelled, let link = AppLink("/trip-plan/" + id) { open(link) }
+      if !Task.isCancelled, visible, let link = AppLink("/trip-plan/" + id) { open(link) }
     } catch {
       phase = .editing
       guard !Task.isCancelled else { return }

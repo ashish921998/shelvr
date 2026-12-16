@@ -72,13 +72,13 @@ class AnalyticsTest {
     }
 
     @Test
-    fun everyProductEventIsNamedAsTheExpoAppNamesIt() {
-        val source = File(System.getProperty("shelvr.analytics")).readText()
-        val block = source.substringAfter("export type AnalyticsEventProperties = {").substringBefore("\n};")
-        val names = Regex("^  ([a-z_]+):", RegexOption.MULTILINE).findAll(block).map { it.groupValues[1] }.toSet()
-        assertTrue(names.size > 20)
-        for (event in AnalyticsEvent.product) assertTrue("$event is not in analytics.ts", event in names)
-        assertTrue(Regex("notification_opened: \\{ notification_kind: string; notification_id: string \\}").containsMatchIn(block))
+    fun everyProductEventIsNamedAsTheSwiftAppNamesIt() {
+        val swift = File(System.getProperty("shelvr.swiftApp"))
+        val sources = File(swift, "Shelvr/Analytics.swift").readText()
+        val names = Regex("""capture\("([a-z_]+)"""").findAll(sources).map { it.groupValues[1] }.toSet()
+        for (event in AnalyticsEvent.product) assertTrue("$event is not an event the Swift app sends", event in names)
+        val open = File(swift, "ShelvrKit/Sources/ShelvrKit/PushNotificationOpen.swift").readText()
+        for (key in listOf("notification_kind", "notification_id")) assertTrue("$key is not in PushNotificationOpen.swift", "\"$key\":" in open)
     }
 
     private fun encode(value: Any?): JsonElement = when (value) {

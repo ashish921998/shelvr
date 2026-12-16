@@ -8,10 +8,6 @@ for a module.
 To review a change, follow `REVIEW.md` in full, including when a `/code-review` command is
 running: its findings must meet `REVIEW.md`'s proof rule and use its tags and report format.
 
-> Expo docs change quickly. Before writing native app code, read the versioned docs
-> for the SDK pinned in `apps/native/package.json` (currently Expo SDK 58):
-> https://docs.expo.dev/versions/v58.0.0/
-
 ## What this is
 
 **Shelvr** is a "save-it-for-later" app. A user saves a link, image or note (most often a reel or
@@ -20,8 +16,9 @@ their city on Home, and a city page has a map of them plus Plan a date / Plan a 
 no longer shows **spaces**, but the backend keeps them for old builds and for the hidden space
 behind each city's plans.
 
-`apps/native` is the Expo app; its Convex backend is the `apps/backend` package, with the
-functions in `apps/backend/convex` (the source of truth); `apps/web` is the marketing site only, with no auth or product UI, whose server routes
+`apps/ios` is the SwiftUI iOS app and `apps/android` the Kotlin Android app. Their Convex
+backend is the `apps/backend` package, with the functions in `apps/backend/convex` (the source
+of truth); `apps/web` is the marketing site only, with no auth or product UI, whose server routes
 forward to Convex HTTP routes and store nothing. Business notes, marketing assets, metric
 snapshots and store media live in the separate `shelvr-notes` repo; do not add them here.
 
@@ -31,9 +28,10 @@ Use `pnpm`. `pnpm run check` from the repo root runs the full local gate, includ
 audit. GitHub CI runs `check:code`. The pre-push hook runs Git's whitespace and conflict-marker check
 on the branch changes. Use focused local checks while iterating. `pnpm dev` does not start the
 backend: run `pnpm --filter backend exec convex dev` in a second terminal, which also keeps
-`convex/_generated/*` in sync. After changing copy in `locales/`, run `pnpm localization:generate`.
+`convex/_generated/*` in sync. After changing copy in `locales/`, run `pnpm localization:generate`;
+it writes every generated copy file, the Android `copy.xml` resources included.
 
-Before UI work read [design system](docs/architecture/design-system.md); before visible copy
+Before iOS UI work read [`apps/ios/DESIGN.md`](apps/ios/DESIGN.md); before visible copy
 read [localization](docs/architecture/localization.md); before simulator QA read
 [local QA](docs/architecture/local-qa.md).
 
@@ -57,9 +55,8 @@ read [localization](docs/architecture/localization.md); before simulator QA read
   `testdata/settlement/rows.json` only for an intended change, and review its diff.
 - **External fetches** of a URL a user or a page supplied go through `model/safeFetch.ts`; host
   knowledge lives in the page readers under `model/readers/`, never in `ai.ts`. Calls to a fixed
-  provider API (Expo, Apple, Google, FCM, APNs) use plain `fetch` with a timeout.
+  provider API (Expo push, Apple, Google, FCM, APNs) use plain `fetch` with a timeout.
 - **Logging** goes through `logEvent` (`model/log.ts`): one JSON line, scalar fields only.
-- For any edit in `convex/`, prefer the `convex:convex-expert` subagent.
 
 ## What grep won't tell you
 
@@ -94,17 +91,14 @@ read [localization](docs/architecture/localization.md); before simulator QA read
 - **Rows outlive saves.** Deleting a save keeps its `tripStops` and `sharedListPlaces` rows.
 - **Google Maps lists** are read through Google's undocumented list endpoint
   (`model/readers/googleMaps.ts`). A format change fails quietly to a plain page read.
-- **Retired screens' links** open Home through `src/lib/home-href.ts` and
-  `src/app/+native-intent.ts`, so an old link or notification never lands on a missing screen.
-  A bare `/` link opens the Map tab, where the app starts.
+- **Retired screens' links** open Home through the retired-route list in
+  `apps/ios/ShelvrKit/Sources/ShelvrKit/AppLink.swift`, so an old link or notification never
+  lands on a missing screen.
 
 ## Environment variables
 
 The variables are listed in code, not here:
 
-- Native app: `apps/native/.example.env`, plus `apps/native/app.config.js` and the profiles in
-  `apps/native/eas.json`, which set `APP_VARIANT` (and `ANDROID_BUILD_ARCHS` on the
-  development profiles)
 - Swift app: `apps/ios/.example.env` (Debug SDK settings and the local simulator ids)
 - Web app: `apps/web/.env.example`
 - Convex deployment: the `env` block in `apps/backend/convex/convex.config.ts`, where the schema
@@ -112,7 +106,7 @@ The variables are listed in code, not here:
   `AUTH_GOOGLE_*` and `AUTH_APPLE_*` are not declared there; `README.md` → Convex Auth sets
   them up
 
-The Convex CLI reads and writes `apps/backend/.env.local` (`CONVEX_DEPLOYMENT` and the deployment URLs). For the Expo app, copy `apps/native/.example.env` to `apps/native/.env.local`; for the Swift app, copy `apps/ios/.example.env` to `apps/ios/.env.local`. To see what a variable does,
+The Convex CLI reads and writes `apps/backend/.env.local` (`CONVEX_DEPLOYMENT` and the deployment URLs). For the Swift app, copy `apps/ios/.example.env` to `apps/ios/.env.local`. To see what a variable does,
 read the code that reads it. Feature switches such as `FREE_SAVES_ENABLED`, `SAVE_REMINDERS_ENABLED`,
 `PLAN_VOTE_PUSH_ENABLED` and `VIDEO_TRANSCRIPTS_ENABLED` stay off until set to `"true"`, so a deploy
 never turns one on.
@@ -126,8 +120,8 @@ anywhere else.
 enforces most of them, and `REVIEW.md` covers the review-only ones. These rules need more
 than a line:
 
-- **Public Convex functions are contracts.** The backend deploys on its own, OTA updates
-  land one launch later and store builds lag for weeks, so an installed app keeps calling
+- **Public Convex functions are contracts.** The backend deploys on its own and store
+  builds lag for weeks (retired Expo builds included), so an installed app keeps calling
   old shapes. Never change a public function's `args` or `returns` in the release that
   moves the client: expand (add a function or accept both shapes), deploy, move the
   client, then contract once the production channel shows no old bundle calling it.
@@ -148,17 +142,6 @@ than a line:
   against the schema on deploy and rejects an undeclared field, so reverting the commit
   that added a field some row now carries fails the deploy. To back one out, stop writing it, keep it declared `v.optional(...)`,
   and drop the declaration once no row has it.
-- **A moved native fingerprint strands OTA updates.** A change to a native module, a
-  config plugin, `app.json` or `app.config.js` may move it, and the diff does not show
-  it. Run `pnpm run verify:fingerprint origin/main HEAD` instead of guessing, and
-  acknowledge an intended move with a `Native-Fingerprint: changed` trailer.
-  `tools/verify-ota-compatibility.mjs` blocks a publish whose fingerprint does not match
-  `apps/native/released-builds.json`: for production it runs as the `Verify the update can
-reach the released build` step in `.github/workflows/release.yml`, for other profiles as
-  the `before_update` hook in `apps/native/.eas/workflows/native-update.yml`. The fix is a store build, then recording
-  the release. The pull-request check covers only the production
-  variant and cannot see `eas.json` build fields, `.easignore` edits or pnpm patches.
-  Details: [push notification builds and updates](docs/architecture/push-notifications.md#what-the-fingerprint-hashes).
 - **Every pull request shows how it was verified** in the template's Verification section
   (Renovate and Dependabot aside): what ran and its result, evidence a reviewer can open,
   and what was not verified. A pull request that touches UI files (`UI_PATTERNS` in

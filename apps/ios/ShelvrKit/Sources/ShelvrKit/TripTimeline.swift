@@ -68,7 +68,7 @@ public enum TripTimeline {
   }
 
   public static func leg(from a: TripPoint, to b: TripPoint) -> TripLeg? {
-    let straight = CityPlace.km(a.lat, a.lng, b.lat, b.lng)
+    let straight = PlaceIdentity.km(a.lat, a.lng, b.lat, b.lng)
     guard straight >= 0.05 else { return nil }
     let road = straight * detour
     if straight <= walkLimitKm {
