@@ -11,7 +11,7 @@ extension MapPlace {
     var appleIds = Set<String>()
     var names = [String: Bool]()
     let unique = (wanted + went).filter { place in
-      let name = key(place.name)
+      let name = PlaceIdentity.key(place.name)
       if let appleId = place.appleId {
         guard !appleIds.contains(appleId), names[name] != true else { return false }
         appleIds.insert(appleId)
