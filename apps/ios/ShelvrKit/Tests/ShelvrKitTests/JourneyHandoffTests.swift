@@ -132,6 +132,10 @@ private func mine(_ pin: EditablePlace, item: String = "s1") throws -> MapPlace 
   #expect(plain.matching(in: [DateStart(name: "Wynwood Walls", lat: 25.82, lng: -80.1994, appleId: nil)]) == nil)
   #expect(plain.matching(in: listed) == nil)
   #expect(start.matching(in: []) == nil)
+  let otherBranch = DateStart(name: "Wynwood Walls", lat: 25.8013, lng: -80.1992, appleId: "w2")
+  #expect(start.matching(in: [otherBranch]) == nil)
+  #expect(plain.matching(in: [otherBranch]) == otherBranch)
+  #expect(start.matching(in: [DateStart(name: "Wynwood Walls", lat: 25.8011, lng: -80.1994, appleId: nil)]) != nil)
 }
 
 @Test func aCalendarDaySurvivesIntoTheTripPlanner() throws {

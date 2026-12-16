@@ -68,7 +68,7 @@ public enum SaveSpotReveal: Equatable, Sendable {
   private static func distinct(pins: [EditablePlace]) -> [EditablePlace] {
     var seen = Set<[String]>()
     return pins.filter { pin in
-      seen.insert([key(pin.name), pin.city.map(key) ?? "", pin.appleId ?? "", "\(pin.lat ?? 0)", "\(pin.lng ?? 0)"]).inserted
+      seen.insert([pin.name, pin.city.map(key) ?? "", pin.appleId ?? "", "\(pin.lat ?? 0)", "\(pin.lng ?? 0)"]).inserted
     }
   }
 

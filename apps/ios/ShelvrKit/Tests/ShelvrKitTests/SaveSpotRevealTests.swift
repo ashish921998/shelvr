@@ -62,8 +62,27 @@ private func readySave(_ cities: [String], _ pins: String) throws -> LibrarySave
     Issue.record("Missing spots"); return
   }
   #expect(cities == ["A", "B"])
-  #expect(pins.map { [$0.name, $0.city ?? "", "\($0.lng ?? 0)"] } == [["Cafe", "A", "1.0"], ["Cafe", "A", "1.001"], ["Cafe", "B", "1.0"]])
+  #expect(pins.map { [$0.name, $0.city ?? "", "\($0.lng ?? 0)"] } == [["Cafe", "A", "1.0"], ["cafe ", "A", "1.0"], ["Cafe", "A", "1.001"], ["Cafe", "B", "1.0"]])
   #expect(unplaced.map { $0.appleId ?? "" } == ["", "k"])
+}
+
+@Test func aRemovedRevealCardStaysGoneOnceTheSaveRefreshes() throws {
+  let save = try readySave(["A"], """
+    {"name":"Cafe","city":"A","lat":1,"lng":1},{"name":"Cafe","city":"A","lat":1,"lng":1},{"name":"cafe ","city":"A","lat":1,"lng":1},
+    {"name":"Bar","city":"A","lat":1,"lng":2,"appleId":"b"},{"name":"Bar","city":"a","lat":1,"lng":2,"appleId":"b"}
+    """)
+  guard case let .spots(_, shown, _) = SaveSpotReveal.result(save: save, loaded: true, waited: 0, readyFor: 0) else {
+    Issue.record("Missing spots"); return
+  }
+  #expect(shown.map(\.name) == ["Cafe", "cafe ", "Bar"])
+  for card in shown {
+    let kept = SpotRemoval.kept(save.placePins ?? [], removing: [SpotRemoval.stage(card, among: shown)])
+    let pins = try String(decoding: JSONEncoder().encode(kept), as: UTF8.self).dropFirst().dropLast()
+    guard case let .spots(_, refreshed, _) = SaveSpotReveal.result(save: try readySave(["A"], String(pins)), loaded: true, waited: 0, readyFor: 0) else {
+      Issue.record("Missing spots after removing \(card.name)"); continue
+    }
+    #expect(refreshed == shown.filter { $0 != card }, "removing \(card.name)")
+  }
 }
 
 @Test func spotRevealGivesTheSameAnswerWhenReopened() throws {

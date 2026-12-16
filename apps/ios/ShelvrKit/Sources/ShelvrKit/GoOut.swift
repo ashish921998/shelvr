@@ -29,7 +29,7 @@ public struct DateStart: Codable, ConvexEncodable, Hashable, Sendable {
     if let appleId, let same = starts.first(where: { $0.appleId == appleId }) { return same }
     let key = MapPlace.key(name)
     let here = CLLocation(latitude: lat, longitude: lng)
-    return starts.filter { MapPlace.key($0.name) == key && here.distance(from: CLLocation(latitude: $0.lat, longitude: $0.lng)) <= 250 }
+    return starts.filter { (appleId == nil || $0.appleId == nil) && MapPlace.key($0.name) == key && here.distance(from: CLLocation(latitude: $0.lat, longitude: $0.lng)) <= 250 }
       .min { here.distance(from: CLLocation(latitude: $0.lat, longitude: $0.lng)) < here.distance(from: CLLocation(latitude: $1.lat, longitude: $1.lng)) }
   }
 }
