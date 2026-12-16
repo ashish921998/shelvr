@@ -141,3 +141,20 @@ private func kinded(_ item: String, _ name: String, _ lat: Double, _ kinds: [Pla
   #expect(Set(MapScene(saved: shown, discover: [], visits: [], filters: lifted).visible.map(\.id)) == [bar.id, cafe.id])
   #expect(MapFilters().showing([bar.id], in: .save("old"), saved: shown, visits: []).scope == .save("old"))
 }
+
+@Test func discoverSearchLeavesOutACatalogTwinOfASave() {
+  let mine = saved("first", "Cafe Uno", 1, 1, apple: "x")
+  let twin = MapPlace(source: .discover(placeID: "p", features: []), name: "Cafe Uno", lat: 1, lng: 1, appleId: "x",
+    city: nil, category: nil, cuisine: nil, kinds: [])
+  let other = MapPlace(source: .discover(placeID: "q", features: []), name: "Cafe Dos", lat: 1.01, lng: 1, appleId: "y",
+    city: nil, category: nil, cuisine: nil, kinds: [])
+  let scene = MapScene(saved: [mine], discover: [], visits: [], filters: .init(search: "cafe", scope: .discover),
+    catalog: [twin, other])
+  #expect(scene.visible.map(\.id) == [other.id])
+}
+
+@Test func choosingDiscoverClearsTheVisitFilter() {
+  let went = MapFilters(went: .went, scope: .all)
+  #expect(went.scoped(.discover) == MapFilters(went: .all, scope: .discover))
+  #expect(went.scoped(.mine) == MapFilters(went: .went, scope: .mine))
+}

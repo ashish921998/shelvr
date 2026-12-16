@@ -611,8 +611,7 @@ struct SavedPlacesMap: View {
   }
 
   private func setScope(_ scope: MapScope) {
-    var next = filters
-    next.scope = scope
+    let next = filters.scoped(scope)
     let name = switch scope {
     case .all: "all"
     case .mine: "mine"

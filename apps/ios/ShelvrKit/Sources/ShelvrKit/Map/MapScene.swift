@@ -30,6 +30,13 @@ public struct MapFilters: Equatable, Sendable {
     self.scope = scope
   }
 
+  public func scoped(_ scope: MapScope) -> MapFilters {
+    var next = self
+    next.scope = scope
+    if scope == .discover { next.went = .all }
+    return next
+  }
+
   public var hasSearch: Bool { !search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
   var isActive: Bool { went != .all || !kinds.isEmpty || hasSearch || scope != .all }
 }
@@ -60,11 +67,11 @@ public struct MapScene {
 
     let allPlaces = effective.went == .all
     let showsDiscover = allPlaces && (effective.scope == .all || effective.scope == .discover)
-    var entries = MapPlace.combined(saved: effective.scope == .discover ? all : own,
+    let entries = MapPlace.combined(saved: effective.scope == .discover ? all : own,
       discover: showsDiscover ? starters + discover : [])
-    if effective.scope == .discover { entries.removeAll(where: \.isSaved) }
     let scoped = entries.filter { allPlaces || visited.contains($0.id) == (effective.went == .went) }
-    let matching = MapPlace.search(scoped, catalog: showsDiscover ? catalog : [], query: effective.search)
+    var matching = MapPlace.search(scoped, catalog: showsDiscover ? catalog : [], query: effective.search)
+    if effective.scope == .discover { matching.removeAll(where: \.isSaved) }
     let visible = matching.filter { place in
       effective.kinds.isEmpty || !effective.kinds.isDisjoint(with: place.kinds)
     }
