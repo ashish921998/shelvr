@@ -895,7 +895,7 @@ cadence reduction deliberately does not infer.
 ### Generalising the outbox
 
 `weeklyDigests` holds both shelf **contents** and **delivery state**. Split
-them. Contents stay, because `/digest/{id}` and `getDigest` are contracts with every
+them. Contents stay, because `/digest/{id}` is a contract with every
 shipped build.
 
 ```ts

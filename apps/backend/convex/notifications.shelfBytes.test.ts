@@ -3,7 +3,7 @@
 import { expect, it, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import { SHELF_SIZE } from "./model/weeklyShelf";
-import { newConvexTest, signedInUser } from "./test.setup";
+import { latestDigest, newConvexTest, signedInUser } from "./test.setup";
 
 // convex-test does not enforce Convex's per-transaction read limit, so a small budget stands in for it.
 vi.mock("./model/weeklyShelf", async (importOriginal) => ({
@@ -50,7 +50,7 @@ it("stops reading saves once the scan reaches its byte budget", async () => {
   await t.mutation(internal.notifications.prepareWeeklyDigest, { userId, now });
 
   // The long read alone spends the budget, so the older saves are never read into a shelf.
-  expect(await t.query(api.notifications.getDigest, {})).toBeNull();
+  expect(await latestDigest(t, userId)).toBeNull();
   const preferences = await t.run((ctx) =>
     ctx.db
       .query("notificationPreferences")
@@ -97,7 +97,7 @@ it("spends the budget only on ready saves, so failed or processing ones can't cr
 
   await t.mutation(internal.notifications.prepareWeeklyDigest, { userId, now });
 
-  const digest = await t.query(api.notifications.getDigest, {});
+  const digest = await latestDigest(t, userId);
   expect(digest?.items.map((item) => item._id).sort()).toEqual(
     [...ready].sort(),
   );

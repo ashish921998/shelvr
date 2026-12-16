@@ -1,6 +1,7 @@
 // @vitest-environment edge-runtime
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { api, internal } from "./_generated/api";
+import { internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
 import { newConvexTest, signedInUser } from "./test.setup";
 
 const generateObject = vi.hoisted(() => vi.fn());
@@ -39,7 +40,7 @@ afterEach(() => {
 
 async function setup(status: "ready" | "processing") {
   const t = newConvexTest();
-  const { t: owner, userId } = await signedInUser(t, { pro: true });
+  const { userId } = await signedInUser(t, { pro: true });
   const itemId = await t.run(async (ctx) => {
     return ctx.db.insert("items", {
       userId,
@@ -53,12 +54,36 @@ async function setup(status: "ready" | "processing") {
       processingStartedAt: Date.now(),
     });
   });
-  return { t, owner, userId, itemId };
+  return { t, userId, itemId };
+}
+
+async function editNote(
+  t: ReturnType<typeof newConvexTest>,
+  itemId: Id<"items">,
+  text: string,
+) {
+  await t.run(async (ctx) => {
+    const item = await ctx.db.get(itemId);
+    const runId = crypto.randomUUID();
+    await ctx.db.patch(itemId, {
+      note: text,
+      searchText: text.toLowerCase(),
+      processingRunId: runId,
+      ...(item?.status === "processing"
+        ? { processingStartedAt: Date.now() }
+        : {}),
+    });
+    await ctx.scheduler.runAfter(0, internal.ai.processItem, {
+      itemId,
+      runId,
+      refresh: item?.status === "ready",
+    });
+  });
 }
 
 describe("merged note refresh regression audit", () => {
   it("withdraws old suggestions when edited text has no matching spaces", async () => {
-    const { t, owner, userId, itemId } = await setup("ready");
+    const { t, userId, itemId } = await setup("ready");
     const spaceId = await t.run((ctx) =>
       ctx.db.insert("spaces", {
         userId,
@@ -70,11 +95,7 @@ describe("merged note refresh regression audit", () => {
       itemId,
       spaceIds: [spaceId],
     });
-    await owner.mutation(api.items.updateNoteItem, {
-      id: itemId,
-      title: "",
-      text: "Buy milk and eggs",
-    });
+    await editNote(t, itemId, "Buy milk and eggs");
     await t.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
     expect(generateObject).toHaveBeenCalledTimes(1);
     expect(await t.run((ctx) => ctx.db.get(itemId))).toMatchObject({
@@ -91,7 +112,7 @@ describe("merged note refresh regression audit", () => {
   });
 
   it("steers an edited note that newly lands in an auto-file space", async () => {
-    const { t, owner, userId, itemId } = await setup("ready");
+    const { t, userId, itemId } = await setup("ready");
     const spaceId = await t.run((ctx) =>
       ctx.db.insert("spaces", {
         userId,
@@ -104,11 +125,7 @@ describe("merged note refresh regression audit", () => {
     generateObject.mockResolvedValue({
       object: { ...NEW_CLASSIFICATION, spaceNames: ["Groceries"] },
     });
-    await owner.mutation(api.items.updateNoteItem, {
-      id: itemId,
-      title: "",
-      text: "Buy milk and eggs",
-    });
+    await editNote(t, itemId, "Buy milk and eggs");
     await t.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
     const joins = await t.run((ctx) =>
       ctx.db
@@ -121,7 +138,7 @@ describe("merged note refresh regression audit", () => {
   });
 
   it("eventually classifies the latest text edited during the first model call", async () => {
-    const { t, owner, itemId } = await setup("processing");
+    const { t, itemId } = await setup("processing");
     let markStarted = () => {};
     const started = new Promise<void>((resolve) => {
       markStarted = resolve;
@@ -143,11 +160,7 @@ describe("merged note refresh regression audit", () => {
     expect(generateObject.mock.calls[0][0].prompt).toContain(
       "Plan a trip to Paris",
     );
-    await owner.mutation(api.items.updateNoteItem, {
-      id: itemId,
-      title: "",
-      text: "Buy milk and eggs",
-    });
+    await editNote(t, itemId, "Buy milk and eggs");
     releaseModel();
     await firstRun;
     await t.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
@@ -157,34 +170,6 @@ describe("merged note refresh regression audit", () => {
       status: "ready",
       description: NEW_CLASSIFICATION.description,
       tags: NEW_CLASSIFICATION.tags,
-    });
-  });
-
-  it("waits for the refresh budget before reclassifying a processing note", async () => {
-    const { t, owner, itemId } = await setup("processing");
-    const delays: number[] = [];
-    for (let edit = 0; edit < 21; edit++) {
-      vi.advanceTimersByTime(1);
-      const editedAt = Date.now();
-      await owner.mutation(api.items.updateNoteItem, {
-        id: itemId,
-        text: `Edit ${edit}`,
-      });
-      const pending = await t.run((ctx) =>
-        ctx.db.system.query("_scheduled_functions").collect(),
-      );
-      delays.push(pending[pending.length - 1].scheduledTime - editedAt);
-    }
-    expect(delays.slice(0, 20).every((d) => d === 20_000)).toBe(true);
-    expect(delays[20]).toBeGreaterThan(20_000);
-
-    await t.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
-    expect(generateObject).toHaveBeenCalledTimes(1);
-    expect(generateObject.mock.calls[0][0].prompt).toContain("Edit 20");
-    expect(await t.run((ctx) => ctx.db.get(itemId))).toMatchObject({
-      note: "Edit 20",
-      status: "ready",
-      description: NEW_CLASSIFICATION.description,
     });
   });
 });

@@ -5,7 +5,7 @@ import type { TestConvexForDataModel } from "convex-test";
 import { api, internal } from "./_generated/api";
 import type { DataModel, Id } from "./_generated/dataModel";
 import { SHELF_SCAN_ITEMS, SHELF_SIZE } from "./model/weeklyShelf";
-import { newConvexTest, signedInUser } from "./test.setup";
+import { latestDigest, newConvexTest, signedInUser } from "./test.setup";
 
 type TestCtx = TestConvexForDataModel<DataModel>;
 
@@ -59,7 +59,7 @@ it("excludes opened candidates when reads outnumber the scan window, and never r
       userId,
       now,
     });
-    return await t.query(api.notifications.getDigest, {});
+    return await latestDigest(t, userId);
   };
 
   await saveNotes(t, userId, SHELF_SIZE, { opened: false });
