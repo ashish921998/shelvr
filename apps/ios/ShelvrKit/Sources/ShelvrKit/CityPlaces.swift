@@ -11,14 +11,6 @@ public struct CityPlace: Decodable, Identifiable, Hashable, Sendable {
   public var category: String?
   public var id: Self { self }
 
-  static func key(_ name: String) -> String {
-    let trimmed = name.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-    let clipped = trimmed.utf16.count > 80 ? String(decoding: trimmed.utf16.prefix(79), as: UTF16.self) : trimmed
-    let decomposed = clipped.decomposedStringWithCompatibilityMapping
-    return String(decomposed.unicodeScalars.filter { !CharacterSet.nonBaseCharacters.contains($0) })
-      .lowercased().filter { $0.isLetter || $0.isNumber }
-  }
-
   public static func remainingSaves(_ saves: [LibrarySave], pins: [Self]) -> [LibrarySave] {
     let represented = Set(pins.map(\.itemID))
     return saves.filter { !represented.contains($0.id) }
@@ -31,7 +23,7 @@ public struct CityPlace: Decodable, Identifiable, Hashable, Sendable {
     for save in saves {
       for place in save.placePins ?? [] {
         guard let lat = place.lat, let lng = place.lng else { continue }
-        let key = key(place.name)
+        let key = PlaceIdentity.key(place.name)
         if let id = place.appleId, let index = byApple[id] {
           if !(byName[key] ?? []).contains(index) { byName[key, default: []].append(index) }
           continue
@@ -61,7 +53,7 @@ extension MapPlace {
 
   public func isNamed(by pin: EditablePlace) -> Bool {
     if let appleId, let other = pin.appleId { return appleId == other }
-    guard CityPlace.key(pin.name) == CityPlace.key(name) else { return false }
+    guard PlaceIdentity.key(pin.name) == PlaceIdentity.key(name) else { return false }
     guard let pinLat = pin.lat, let pinLng = pin.lng else { return false }
     return PlaceIdentity.km(lat, lng, pinLat, pinLng) <= 0.3
   }

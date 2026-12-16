@@ -14,20 +14,11 @@ public struct EveningStop: Decodable, Sendable {
   public let why: String?
   public private(set) var category: String? = nil
 
-  private var words: [Substring] {
-    name.folding(options: [.diacriticInsensitive, .widthInsensitive], locale: Locale(identifier: "en_US_POSIX"))
-      .lowercased().filter { !"'’ʼ".contains($0) }.split { !$0.isLetter && !$0.isNumber }
-  }
-
   func pairs(with other: Self) -> Bool {
-    let distance = PlaceIdentity.km(lat, lng, other.lat, other.lng)
-    guard slot != other.slot, source != "suggested" || other.source != "suggested", distance <= 1.5 else { return false }
+    guard slot != other.slot, source != "suggested" || other.source != "suggested",
+      PlaceIdentity.km(lat, lng, other.lat, other.lng) <= 1.5 else { return false }
     if let appleId, let theirs = other.appleId { return appleId != theirs }
-    if distance > 0.3 { return true }
-    if CityPlace.key(name) == CityPlace.key(other.name) { return false }
-    let (short, long) = words.count <= other.words.count ? (words, other.words) : (other.words, words)
-    guard !short.isEmpty else { return true }
-    return !(0...(long.count - short.count)).contains { index in long[index...].starts(with: short) }
+    return !PlaceIdentity.nearNamesake(name, lat, lng, other.name, other.lat, other.lng)
   }
 }
 
