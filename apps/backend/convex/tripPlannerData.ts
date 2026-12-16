@@ -26,6 +26,7 @@ import {
   MAX_PLAN_ITEMS,
   placeKey,
   planSourceValidator,
+  splitSavedPlace,
 } from "./model/plan";
 import { sameTripPlace, type TripPlaceRef } from "./model/placeIdentity";
 import {
@@ -1100,7 +1101,11 @@ function sameChosenPin(stop: Doc<"tripStops">, next: NewStop): boolean {
     (stop.appleId !== undefined && next.appleId !== undefined)
   )
     return true;
-  return stop.lat === next.lat && stop.lng === next.lng;
+  const sameName = (a: string, b: string) =>
+    placeKey(splitSavedPlace(a).name) === placeKey(splitSavedPlace(b).name);
+  return sameName(stop.name, next.name)
+    ? distanceKm(stop, next) <= SAME_PLACE_KM
+    : stop.lat === next.lat && stop.lng === next.lng;
 }
 
 export const updateTripStopDetails = authedMutation({

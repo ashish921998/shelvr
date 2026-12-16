@@ -41,6 +41,23 @@ public struct MapFocus: Hashable, Sendable {
     return Self.label(of: place, in: saved).map { .pin(label: $0, sheet: place) } ?? .area(place)
   }
 
+  public func scope(in saved: [MapPlace]) -> MapScope? {
+    overviewItemID.map { heldByAnotherSave(in: saved) ? .all : .save($0) }
+  }
+
+  func heldByAnotherSave(in saved: [MapPlace]) -> Bool {
+    guard saved.contains(where: { $0.source == place.source }) else { return false }
+    return places.contains { place in
+      if let label = Self.label(of: place, in: saved) { return saved.first { $0.id == label }?.source != place.source }
+      let key = PlaceIdentity.key(place.name)
+      return saved.contains { row in
+        row.source != place.source && PlaceIdentity.key(row.name) == key
+          && (row.appleId == nil || place.appleId == nil || row.appleId == place.appleId)
+          && PlaceIdentity.km(row.lat, row.lng, place.lat, place.lng) <= 0.3
+      }
+    }
+  }
+
   public func reshows(after shown: Target, in saved: [MapPlace]) -> Bool {
     switch (shown, target(in: saved)) {
     case (.area, .pin): true
@@ -71,6 +88,13 @@ extension MapFilters {
     scoped.scope = scope
     let visible = Set(MapScene(saved: saved, discover: [], visits: visits, filters: scoped).visible.map(\.id))
     return Set(labels).isSubset(of: visible) ? scoped : next
+  }
+
+  public func keepingScope(of review: MapFocus, saved: [MapPlace]) -> MapFilters {
+    guard let itemID = review.overviewItemID, scope == .save(itemID), review.heldByAnotherSave(in: saved) else { return self }
+    var next = self
+    next.scope = .all
+    return next
   }
 
   public func showing(_ labels: [String], saved: [MapPlace], visits: [MapVisit]) -> MapFilters {

@@ -26,6 +26,7 @@ struct SavedPlacesMap: View {
   @State private var discoverRequest = AreaRequest(area: .world)
   @State private var filters = MapFilters()
   @State private var thisSave: String?
+  @State private var scopedReview: MapFocus?
   @State private var location = MapLocation()
   @State private var selectedLabelID: String?
   @State private var pinSheet: PinSheet?
@@ -103,6 +104,10 @@ struct SavedPlacesMap: View {
       }
       .onChange(of: selectedLabelID.flatMap { id in saved?.first { $0.id == id } }, initial: true) { _, place in inspected = place }
       .onChange(of: saved) {
+        if let review = scopedReview {
+          let kept = filters.keepingScope(of: review, saved: saved ?? [])
+          if kept != filters { filters = kept }
+        }
         guard let pending = unsettledFocus, pending.request.reshows(after: pending.shown, in: saved ?? []) else { return }
         show(pending.request)
       }
@@ -119,6 +124,7 @@ struct SavedPlacesMap: View {
         searchFocusChanged(false)
         pinSheet = nil
         dropFocus()
+        scopedReview = nil
       }
       .alert(copy("common.unavailable"), isPresented: $location.unavailable) {
         if locationDenied, let settings = URL(string: UIApplication.openSettingsURLString) {
@@ -229,7 +235,8 @@ struct SavedPlacesMap: View {
       Analytics.capture("map_focus_shown", ["exact": false])
     case let .overview(labels, places):
       if let itemID = request.overviewItemID { thisSave = itemID }
-      reveal(labels, framing: places, scope: request.overviewItemID.map(MapScope.save))
+      scopedReview = request.overviewItemID == nil ? nil : request
+      reveal(labels, framing: places, scope: request.scope(in: saved ?? []))
       pinSheet = nil
       Analytics.capture("map_focus_shown", ["exact": labels.count == places.count, "overview": true])
     }
@@ -619,6 +626,7 @@ struct SavedPlacesMap: View {
     case .save: "save"
     }
     Analytics.capture("map_scope_selected", ["scope": name])
+    scopedReview = nil
     applyFilters(next)
   }
 

@@ -153,10 +153,59 @@ private func kinded(_ item: String, _ name: String, _ lat: Double, _ kinds: [Pla
   #expect(scene.visible.map(\.id) == [other.id])
 }
 
-@Test func choosingDiscoverClearsTheVisitFilter() {
+@Test func suggestionsIgnoreTheVisitFilterAndKeepItForLater() throws {
+  let bar = saved("first", "Bar Uno", 1, 1)
+  let json = #"{"key":"\#(PlaceIdentity.key("Bar Uno"))","spots":[{"lat":1,"lng":1}]}"#
+  let visit = try JSONDecoder().decode(MapVisit.self, from: Data(json.utf8))
   let went = MapFilters(went: .went, scope: .all)
-  #expect(went.scoped(.discover) == MapFilters(went: .all, scope: .discover))
+  #expect(went.effective(saved: [bar], visits: [visit]).went == .went)
+  #expect(went.scoped(.discover).effective(saved: [bar], visits: [visit]).went == .all)
+  #expect(went.scoped(.discover).scoped(.all).effective(saved: [bar], visits: [visit]).went == .went)
   #expect(went.scoped(.mine) == MapFilters(went: .went, scope: .mine))
+}
+
+@Test func doneShowsAllPlacesWhenANewerSaveHoldsAReviewedPlace() throws {
+  let bar = saved("old", "Bar Uno", 1, 1)
+  let cafe = saved("new", "Cafe", 1.001, 1)
+  let shown = [bar, cafe]
+  let focus = try #require(MapFocus(itemID: "old", overview: [pin("Bar Uno", 1, 1), pin("Cafe", 1.0011, 1)]))
+  #expect(!focus.target(in: shown).matchedEveryPlace)
+  #expect(focus.scope(in: shown) == .all)
+  #expect(try #require(MapFocus(itemID: "old", overview: [pin("Bar Uno", 1, 1)])).scope(in: shown) == .save("old"))
+}
+
+@Test func doneKeepsThisSaveForAPlaceWithNoRowElsewhere() throws {
+  let first = saved("old", "Bar Uno", 1, 1)
+  let branches = try #require(MapFocus(itemID: "old", overview: [pin("Bar Uno", 1, 1), pin("Bar Uno", 1.001, 1)]))
+  #expect(!branches.target(in: [first]).matchedEveryPlace)
+  #expect(branches.scope(in: [first]) == .save("old"))
+  let pending = try #require(MapFocus(itemID: "old", overview: [pin("Bar Uno", 1, 1), pin("Cafe", 1.01, 1)]))
+  #expect(pending.scope(in: [first, saved("new", "Deli", 1.01, 1)]) == .save("old"))
+  let other = try #require(MapFocus(itemID: "old", overview: [pin("Bar Uno", 1, 1), pin("Cafe", 1.01, 1, apple: "x")]))
+  #expect(other.scope(in: [first, saved("new", "Cafe", 1.01, 1, apple: "y")]) == .save("old"))
+}
+
+@Test func aResaveWaitsForItsOwnRowsBeforeChoosingTheScope() throws {
+  let focus = try #require(MapFocus(itemID: "new", overview: [pin("Joe's Pizza", 1, 1, apple: "J")]))
+  let stale = [saved("older", "Joe's Pizza", 1, 1, apple: "J")]
+  #expect(focus.target(in: stale).matchedEveryPlace)
+  #expect(focus.scope(in: stale) == .save("new"))
+  let fresh = [saved("new", "Joe's Pizza", 1, 1, apple: "J")]
+  #expect(MapFilters(scope: .save("new")).keepingScope(of: focus, saved: fresh).scope == .save("new"))
+}
+
+@Test func thisSaveShowsAllPlacesWhenANewerSaveTakesAReviewedPlaceLater() throws {
+  let focus = try #require(MapFocus(itemID: "old", overview: [pin("Bar Uno", 1, 1), pin("Cafe", 1.01, 1, apple: "x")]))
+  let scoped = MapFilters(went: .want, scope: .save("old"))
+  let before = [saved("old", "Bar Uno", 1, 1), saved("old", "Cafe", 1.01, 1, apple: "x")]
+  #expect(scoped.keepingScope(of: focus, saved: before) == scoped)
+  let taken = [saved("old", "Bar Uno", 1, 1), saved("new", "Cafe", 1.01, 1, apple: "x")]
+  #expect(scoped.keepingScope(of: focus, saved: taken) == MapFilters(went: .want, scope: .all))
+  let merged = [saved("old", "Bar Uno", 1, 1), saved("new", "Cafe", 1.0101, 1)]
+  #expect(scoped.keepingScope(of: focus, saved: merged).scope == .all)
+  let removed = [saved("old", "Bar Uno", 1, 1)]
+  #expect(scoped.keepingScope(of: focus, saved: removed) == scoped)
+  #expect(MapFilters(scope: .mine).keepingScope(of: focus, saved: taken).scope == .mine)
 }
 
 @Test func aSaveWithNoPlacesLeftSearchesLikeAllPlaces() {

@@ -507,6 +507,96 @@ describe("createTripPlan without Apple Maps", () => {
     expect(trip?.days[0].map((stop) => stop.name)).toEqual(["Red Frog"]);
   });
 
+  it.each([
+    ["Santa Joana", "Locke de Santa Joana"],
+    ["Santa Joana, Lisbon", "Locke de Santa Joana, Lisbon"],
+  ])(
+    "puts a chosen place on the trip once when the planner kept it at its namesake's pin (%s)",
+    async (restaurant, hotel) => {
+      const { t, itemIds } = await setup([
+        {
+          title: "Lisbon stay",
+          places: [restaurant, hotel],
+          pins: [
+            { name: restaurant, lat: 38.72, lng: -9.145 },
+            {
+              name: hotel,
+              lat: 38.721,
+              lng: -9.144,
+              appleId: "locke",
+              category: "Hotel",
+            },
+          ],
+        },
+      ]);
+      const { tripId } = await t.action(api.tripPlanner.createTripPlan, {
+        city: "Lisbon",
+        days: 1,
+        pace: "easy",
+        interests: [],
+        include: {
+          itemId: itemIds[0],
+          name: restaurant,
+          lat: 38.72,
+          lng: -9.145,
+        },
+      });
+      const trip = await t.query(api.tripPlannerData.getTripPlan, {
+        tripId: tripId!,
+      });
+      expect(
+        trip?.days[0].filter((stop) => stop.name.startsWith("Santa Joana")),
+      ).toHaveLength(1);
+    },
+  );
+
+  it("puts the chosen place on day 1, not a longer-named neighbour from the same save", async () => {
+    const { t, itemIds } = await setup([
+      {
+        title: "Lisbon list",
+        places: [
+          "Ramen Shop",
+          "Red Frog",
+          "Cafe Lisboa",
+          "Tasca Lisboa",
+          "Prado Mercearia",
+          "Prado",
+        ],
+        pins: [
+          { name: "Ramen Shop", lat: 38.725, lng: -9.149 },
+          { name: "Red Frog", lat: 38.726, lng: -9.15 },
+          { name: "Cafe Lisboa", lat: 38.727, lng: -9.151 },
+          { name: "Tasca Lisboa", lat: 38.726, lng: -9.151 },
+          { name: "Prado Mercearia", lat: 38.7106, lng: -9.1343 },
+          { name: "Prado", lat: 38.7104, lng: -9.1341 },
+        ],
+      },
+    ]);
+    const random = vi.spyOn(Math, "random").mockReturnValue(0.999);
+    try {
+      const { tripId } = await t.action(api.tripPlanner.createTripPlan, {
+        city: "Lisbon",
+        days: 1,
+        pace: "easy",
+        interests: [],
+        include: {
+          itemId: itemIds[0],
+          name: "Prado",
+          lat: 38.7104,
+          lng: -9.1341,
+        },
+      });
+      const trip = await t.query(api.tripPlannerData.getTripPlan, {
+        tripId: tripId!,
+      });
+      expect(trip?.days[0].map((stop) => `${stop.name}@${stop.lat}`)).toContain(
+        "Prado@38.7104",
+      );
+    } finally {
+      random.mockRestore();
+    }
+  });
+
   it("keeps a distinct venue when repeated saves would fill the trip limit", async () => {
     const days = 1;
     const repeated = Array.from(

@@ -33,7 +33,6 @@ public struct MapFilters: Equatable, Sendable {
   public func scoped(_ scope: MapScope) -> MapFilters {
     var next = self
     next.scope = scope
-    if scope == .discover { next.went = .all }
     return next
   }
 
