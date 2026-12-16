@@ -61,7 +61,10 @@ const opArb: fc.Arbitrary<Op> = fc.oneof(
 );
 
 const worldArb = fc.record({
-  declined: fc.array(fc.boolean(), { minLength: USERS, maxLength: USERS }),
+  declined: fc.array(
+    fc.integer({ min: 0, max: 3 }).map((n) => n === 0),
+    { minLength: USERS, maxLength: USERS },
+  ),
   pro: fc.array(fc.boolean(), { minLength: USERS, maxLength: USERS }),
   saves: fc.array(
     fc.array(fc.uniqueArray(pin, { minLength: 1, maxLength: 3 }), {
@@ -129,7 +132,10 @@ async function setUp(base: TestBackend, world: World): Promise<Person[]> {
             cities: ["Lisbon"],
             places: pins.map((p) => p.name),
             placePins: pins,
-            url: `https://www.tiktok.com/@u${u}/video/${s}`,
+            url: `https://www.tiktok.com/@${secret}/video/${s}`,
+            siteName: `${secret} site`,
+            author: `${secret} author`,
+            heroImageUrl: `https://example.com/${secret}.jpg`,
             tags: ["food"],
           }),
         ),
@@ -160,6 +166,7 @@ async function apply(
   base: TestBackend,
   people: Person[],
   listId: Id<"sharedLists">,
+  expected: Set<User>,
   op: Op,
 ): Promise<void> {
   const me = people[op.user];
@@ -169,13 +176,15 @@ async function apply(
   switch (op.kind) {
     case "join":
       if (list !== null) {
-        await me.t.mutation(api.sharedLists.joinSharedList, {
+        const joined = await me.t.mutation(api.sharedLists.joinSharedList, {
           token: list.inviteToken,
         });
+        if (joined === listId) expected.add(op.user);
       }
       return;
     case "leave":
       await me.t.mutation(api.sharedLists.leaveSharedList, { listId });
+      expected.delete(op.user);
       return;
     case "remove": {
       const owner = people.find((p) => p.userId === list?.ownerId);
@@ -184,6 +193,7 @@ async function apply(
           listId,
           memberId: me.userId,
         });
+        expected.delete(op.user);
       }
       return;
     }
@@ -219,7 +229,7 @@ async function apply(
       await setConsent(base, me.userId, op.declined);
       return;
     case "claim":
-      await checkClaim(base, people, listId, op.user);
+      await checkClaim(base, people, listId, expected, op.user);
       return;
   }
 }
@@ -228,9 +238,19 @@ async function checkClaim(
   base: TestBackend,
   people: Person[],
   listId: Id<"sharedLists">,
+  expected: Set<User>,
   u: User,
 ): Promise<void> {
   const me = people[u];
+  if (!expected.has(u)) {
+    await expect(
+      me.t.mutation(internal.datePlanData.claimDatePlanInternal, {
+        city: "Lisbon",
+        listId,
+      }),
+    ).rejects.toThrow("List not found");
+    return;
+  }
   let claim;
   try {
     claim = await me.t.mutation(internal.datePlanData.claimDatePlanInternal, {
@@ -245,14 +265,15 @@ async function checkClaim(
   for (const place of claim.places) {
     if (place.itemId !== undefined) expect(me.saves).toContain(place.itemId);
   }
-  const { members, places, consents } = await listState(base, listId);
+  const { places, consents } = await listState(base, listId);
   const rowOf = (place: { name: string; lat: number; lng: number }) =>
     places.find(
       (r) =>
         r.name === place.name && r.lat === place.lat && r.lng === place.lng,
     );
   const adders = claim.places.flatMap((place) => rowOf(place)?.addedBy ?? []);
-  if (adders.some((id) => !members.some((m) => m.userId === id))) {
+  const indexOf = (id: Id<"users">) => people.findIndex((p) => p.userId === id);
+  if (adders.some((id) => !expected.has(indexOf(id)))) {
     reached.add("claim with a former member's place");
   }
   if (!claim.aiAllowed) {
@@ -274,8 +295,12 @@ async function checkReads(
   base: TestBackend,
   people: Person[],
   listId: Id<"sharedLists">,
+  expected: Set<User>,
 ): Promise<void> {
   const { list, members, places } = await listState(base, listId);
+  expect(
+    members.map((m) => people.findIndex((p) => p.userId === m.userId)).sort(),
+  ).toEqual([...expected].sort());
   expect(JSON.stringify(places)).not.toMatch(SECRET);
   if (list !== null) {
     const preview = await base.query(api.sharedLists.invitePreview, {
@@ -283,15 +308,20 @@ async function checkReads(
     });
     expect(JSON.stringify(preview)).not.toMatch(SECRET);
   }
-  for (const person of people) {
-    const member = members.some((m) => m.userId === person.userId);
+  for (const [u, person] of people.entries()) {
+    const member = expected.has(u);
     const detail = await person.t.query(api.sharedLists.getSharedList, {
       listId,
     });
     const summaries = await person.t.query(api.sharedLists.listSharedLists, {});
-    expect(JSON.stringify([detail, summaries])).not.toMatch(SECRET);
+    const starts = await person.t.query(api.sharedLists.listDateStarts, {
+      listId,
+      city: "Lisbon",
+    });
+    expect(JSON.stringify([detail, summaries, starts])).not.toMatch(SECRET);
     if (!member) {
       expect(detail).toBeNull();
+      expect(starts).toEqual([]);
       expect(summaries.map((s) => s._id)).not.toContain(listId);
       continue;
     }
@@ -319,20 +349,23 @@ it("keeps save text, save ids and declined members' places private through any s
       const { inviteToken: token } = await base.run(
         async (ctx) => (await ctx.db.get(listId))!,
       );
-      for (const person of people.slice(1)) {
+      const expected = new Set<User>([0]);
+      for (const [u, person] of people.entries()) {
+        if (u === 0) continue;
         await person.t.mutation(api.sharedLists.joinSharedList, { token });
+        expected.add(u);
       }
-      await checkReads(base, people, listId);
+      await checkReads(base, people, listId, expected);
       for (const op of world.ops) {
         try {
-          await apply(base, people, listId, op);
+          await apply(base, people, listId, expected, op);
         } catch (error) {
           if (op.kind === "claim") throw error;
         }
-        await checkReads(base, people, listId);
+        await checkReads(base, people, listId, expected);
       }
       for (let u = 0; u < USERS; u++) {
-        await checkClaim(base, people, listId, u);
+        await checkClaim(base, people, listId, expected, u);
       }
     }),
     { numRuns: 40 },
