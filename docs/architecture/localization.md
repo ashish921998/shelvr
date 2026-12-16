@@ -23,9 +23,9 @@ and can change without renaming a key.
   a key up in that locale, then its language, then English. It fills
   `%{name}` placeholders and picks the plural form for a count.
 - **Kotlin app.** `apps/android/app/src/main/res/values*/copy.xml` is written from
-  `locales/*.json` by `./gradlew :kit:generateStringResources`; do not edit it
-  by hand. `:kit:test` fails when the committed files no longer match the
-  catalogs. [`apps/android/README.md`](../../apps/android/README.md#copy-and-analytics)
+  `locales/*.json` by `pnpm localization:generate`; do not edit it by hand.
+  `pnpm run check` and `:kit:test` fail when the committed files no longer match
+  the catalogs. [`apps/android/README.md`](../../apps/android/README.md#copy-and-analytics)
   covers how to read them.
 
 Use complete sentences with named `%{values}`; never concatenate translated
