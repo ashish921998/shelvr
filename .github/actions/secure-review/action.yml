@@ -28,7 +28,7 @@ runs:
       uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       with:
         repository: anthropics/claude-code-action
-        ref: ed670b4cf9de2a5a570d130d2f6197b9e543cd64
+        ref: 6ecb39ef105a633e22b4d25fe2739fa3dcad4367
         path: .secure-review-tooling/runtime/claude
         persist-credentials: false
     - name: Harden transitive executable dependencies

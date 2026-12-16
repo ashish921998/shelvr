@@ -30,6 +30,7 @@ struct CityTripView: View {
   @State private var shareToken: String?
   @State private var shareLoaded = false
   @State private var shareGate = SocialOperation(placement: "trip_share")
+  @State private var editGate = SocialOperation(placement: "trip_edit")
   @State private var sharing: SharedTripLink?
   @State private var shareFailed = false
   @State private var shareAttempt = 0
@@ -155,6 +156,7 @@ struct CityTripView: View {
         }
         .sheet(item: $sharing) { link in ActivitySheet(items: [link.url]) }
         .socialOperation(shareGate, failure: copy("errors.tryAgain"), close: copy("common.close"))
+        .socialOperation(editGate, failure: copy("tripPlanner.editFailed"), close: copy("common.close"))
         .navigationTitle(trip.name ?? copy("tripPlanner.tripTitle", ["city": trip.city]))
       } else if loaded { ContentUnavailableView(copy("tripPlanner.goneTitle"), systemImage: "suitcase") }
       else if backend.isOffline { Text(copy("errors.connection")) }
@@ -253,7 +255,7 @@ struct CityTripView: View {
         .padding(.bottom, 24)
       }
       .scrollBounceBehavior(.basedOnSize)
-      .disabled(busy)
+      .disabled(writing)
       .onChange(of: scrollTarget) { _, target in
         guard let target else { return }
         withAnimation(.snappy) { proxy.scrollTo(target, anchor: .top) }
@@ -265,7 +267,9 @@ struct CityTripView: View {
 
   private static let listTop = "trip-list-top"
 
-  private var changingDays: Bool { busy || savingStarts.values.contains { $0 > 0 } }
+  private var writing: Bool { busy || editGate.busy }
+
+  private var changingDays: Bool { writing || savingStarts.values.contains { $0 > 0 } }
 
   private func position(_ trip: CityTrip, _ focus: TripFocus) -> MapCameraPosition {
     let points = trip.framed(for: trip.valid(focus))
@@ -327,7 +331,8 @@ struct CityTripView: View {
         Analytics.capture("trip_plan_day_start_set", ["reset": false])
       } catch {
         savedStarts[day] = nil
-        startFailed = true
+        if SaveFailure(error) == .proRequired { editGate.askToPurchase { setStart(start, day: day) } }
+        else { startFailed = true }
       }
       savingStarts[day, default: 1] -= 1
     }
@@ -499,13 +504,18 @@ struct CityTripView: View {
   }
 
   private func change(clearPrevious: Bool = true, _ operation: @escaping @MainActor () async throws -> Void) {
-    guard !busy else { return }
+    guard !writing else { return }
     busy = true
     editFailed = false
     if clearPrevious { undo = nil }
     Task {
       defer { busy = false }
-      do { try await operation() } catch { editFailed = true }
+      do { try await operation() } catch {
+        if SaveFailure(error) == .proRequired { return editGate.askToPurchase(then: operation) }
+        editFailed = true
+        scrollTarget = Self.listTop
+        AccessibilityNotification.Announcement(copy("tripPlanner.editFailed")).post()
+      }
     }
   }
 
@@ -557,6 +567,7 @@ private struct TripStartSheet: View {
   @State private var movedElsewhere = false
   @State private var latest: PlanDay?
   @State private var picked = false
+  @State private var gate = SocialOperation(placement: "trip_edit")
 
   init(tripID: String, from: PlanDay, current: PlanDay?) {
     self.tripID = tripID
@@ -589,6 +600,7 @@ private struct TripStartSheet: View {
         }
       }
     }
+    .socialOperation(gate, failure: copy("tripPlanner.editFailed"), close: copy("common.close"))
     .onChange(of: current) { _, current in
       latest = current
       if !busy { adopt(current) }
@@ -619,6 +631,7 @@ private struct TripStartSheet: View {
         Analytics.capture("trip_plan_start_changed")
         dismiss()
       } catch {
+        if SaveFailure(error) == .proRequired { return gate.askToPurchase { save() } }
         failed = true
         AccessibilityNotification.Announcement(copy("tripPlanner.editFailed")).post()
         adopt(latest)

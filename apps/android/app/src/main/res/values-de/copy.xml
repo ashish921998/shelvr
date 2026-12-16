@@ -585,6 +585,7 @@
     <string name="map_emptyTitle" formatted="false">Noch keine Orte auf deiner Karte</string>
     <string name="map_emptyBody" formatted="false">Teile ein Reel oder TikTok, das Orte nennt, und sie erscheinen hier.</string>
     <string name="map_discoverZoomHint" formatted="false">Zoome näher heran, um weitere Vorschläge zu sehen.</string>
+    <string name="map_discoverEmpty" formatted="false">Hier gibt es noch keine Vorschläge.</string>
     <string name="navigation_searchHeader" formatted="false">suche</string>
     <string name="search_placeholder" formatted="false">Deine Inhalte durchsuchen</string>
     <string name="search_clear" formatted="false">Suche löschen</string>
@@ -1012,6 +1013,21 @@
     <string name="setup_instagramBody" formatted="false">Teile ein Reel oder speichere einen Screenshot von einem Ort.</string>
     <string name="setup_paste" formatted="false">Füge eine Liste ein</string>
     <string name="setup_pasteBody" formatted="false">Orte in deinen Notizen? Füge sie hier ein.</string>
+    <string name="howToShare_title" formatted="false">Aus jeder App speichern</string>
+    <string name="howToShare_lead" formatted="false">Einen Ort entdeckt? Schick ihn über das Teilen-Menü an Shelvr. Wir finden die Orte und setzen sie auf deine Karte.</string>
+    <string name="howToShare_share" formatted="false">Tippe auf Teilen</string>
+    <string name="howToShare_shareBody" formatted="false">Der Pfeil oder Papierflieger in den meisten Apps.</string>
+    <string name="howToShare_more" formatted="false">Kein Shelvr? Tippe auf Mehr</string>
+    <string name="howToShare_moreBody" formatted="false">Wisch ans Ende der App-Reihe.</string>
+    <string name="howToShare_pick" formatted="false">Tippe auf Shelvr</string>
+    <string name="howToShare_pickBody" formatted="false">Fertig. Die Orte landen auf deiner Karte.</string>
+    <string name="howToShare_sourcesTitle" formatted="false">Funktioniert mit</string>
+    <string name="howToShare_tiktokBody" formatted="false">Tippe auf den Teilen-Pfeil neben dem Video.</string>
+    <string name="howToShare_instagramBody" formatted="false">Tippe auf den Papierflieger, dann auf Teilen mit …</string>
+    <string name="howToShare_screenshot" formatted="false">Screenshot</string>
+    <string name="howToShare_screenshotBody" formatted="false">Teile ihn aus Fotos. Wir lesen den Namen des Ortes aus dem Bild.</string>
+    <string name="howToShare_mapsBody" formatted="false">Teile einen Ort oder füge eine ganze Liste ein.</string>
+    <string name="howToShare_addScreenshot" formatted="false">Screenshot hinzufügen</string>
     <string name="onboarding_openerSaveTitle" formatted="false">Gespeichert.</string>
     <string name="onboarding_openerSaveAccent" formatted="false">Jetzt hin.</string>
     <string name="onboarding_openerSaveBody" formatted="false">Teile ein TikTok oder Reel. Shelvr findet die Orte.</string>
@@ -1052,6 +1068,11 @@
     <string name="map_kindShopping" formatted="false">Shopping</string>
     <string name="map_kindStay" formatted="false">Unterkünfte</string>
     <string name="map_filters" formatted="false">Orte filtern</string>
+    <string name="map_scope" formatted="false">Anzeigen</string>
+    <string name="map_scopeAll" formatted="false">Alle Orte</string>
+    <string name="map_scopeThisSave" formatted="false">Dieser Inhalt</string>
+    <string name="map_scopeMine" formatted="false">Meine Inhalte</string>
+    <string name="map_scopeDiscover" formatted="false">Vorschläge</string>
     <string name="map_filterAll" formatted="false">Alle</string>
     <string name="map_clearCategoryFilters" formatted="false">Zurücksetzen</string>
     <string name="map_visitStatus" formatted="false">Besuchsstatus</string>
@@ -1207,6 +1228,8 @@
     <string name="spots_noneLeft" formatted="false">Keine Orte mehr in diesem Inhalt</string>
     <string name="spots_fixPlaces" formatted="false">Ort falsch oder fehlt einer?</string>
     <string name="spots_addMissing" formatted="false">Fehlt ein Ort?</string>
+    <string name="spots_cityNotSet" formatted="false">Stadt nicht angegeben</string>
+    <string name="spots_showOnMap" formatted="false">Auf der Karte zeigen</string>
     <string name="placeCategory_restaurant" formatted="false">Restaurant</string>
     <string name="placeCategory_foodMarket" formatted="false">Lebensmittelmarkt</string>
     <string name="placeCategory_cafe" formatted="false">Café</string>
@@ -1773,6 +1796,8 @@
     <string name="tripSetup_reviewWhen" formatted="false">Wann</string>
     <string name="tripSetup_reviewLikes" formatted="false">Du magst</string>
     <string name="tripSetup_reviewStay" formatted="false">Unterkunft</string>
+    <string name="tripSetup_reviewInclude" formatted="false">Fest eingeplant</string>
+    <string name="tripSetup_removeInclude" formatted="false">Plant die Reise ohne diesen Ort</string>
     <string name="tripSetup_addStay" formatted="false">Unterkunft hinzufügen</string>
     <string name="tripSetup_planForMe" formatted="false">Plan es für mich</string>
     <string name="tripSetup_setUpMyself" formatted="false">Ich plane selbst</string>
@@ -1793,6 +1818,10 @@
     <string name="tripPlanner_editStay" formatted="false">Unterkunft ändern</string>
     <string name="goOut_title" formatted="false">Ausgehen in %{city}</string>
     <string name="goOut_forDay" formatted="false">Für %{day}</string>
+    <string name="goOut_include" formatted="false">%{name} einplanen</string>
+    <string name="goOut_includeBoth" formatted="false">Erster Stopp eines Dates oder ein Tag deiner Reise.</string>
+    <string name="goOut_includeDateOnly" formatted="false">Erster Stopp eines Dates.</string>
+    <string name="goOut_includeTripOnly" formatted="false">Deine Reise plant den Ort an einem Tag ein. Ein Date kann hier nicht beginnen.</string>
     <string name="goOut_viewCalendar" formatted="false">Kalender ansehen</string>
     <string name="goOut_noSpotBody" formatted="false">Speichere zuerst ein paar Orte in %{city}.</string>
     <string name="calendar_planDateOrTrip" formatted="false">Date oder Reise planen</string>

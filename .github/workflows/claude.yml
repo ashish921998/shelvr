@@ -71,7 +71,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ github.repository }}
-          ref: 754266328766453337830533266339f30a368749
+          ref: ddbead826a31f8e4b85dde60503539a71934cec0
           path: .secure-review-tooling
           persist-credentials: false
           sparse-checkout: |

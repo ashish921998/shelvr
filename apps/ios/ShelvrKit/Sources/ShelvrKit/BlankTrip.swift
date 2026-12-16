@@ -28,17 +28,20 @@ public enum BlankTrip {
 }
 
 extension Backend {
-  public func createBlankTrip(name: String, countries: [String], city: String, days: Int, start: Date?, stay: TripSetup.Stay?, cover: String?) async throws -> String {
-    var args: [String: ConvexEncodable?] = ["name": name, "countries": countries.map { $0 as ConvexEncodable? }, "dayCount": Double(days)]
+  public func createBlankTrip(name: String, countries: [String], city: String, days: Int, start: Date?, stay: TripSetup.Stay?, cover: String?,
+    include: TripInclude? = nil, operationID: String) async throws -> String {
+    var args: [String: ConvexEncodable?] = ["name": name, "countries": countries.map { $0 as ConvexEncodable? }, "dayCount": Double(days),
+      "operationId": operationID]
     if !city.isEmpty { args["city"] = city }
     if let start { args["startDate"] = BlankTrip.dateKey(start) }
     if let stay { args["stay"] = stay.arguments }
     if let cover { args["cover"] = cover }
+    if let include { args["include"] = include.arguments }
     return try await client.mutation("tripPlannerData:createBlankTrip", with: args)
   }
 
   public func tripStays(_ query: String, countries: [String], city: String, locale: String) async throws -> TripMatches {
     let args: [String: ConvexEncodable?] = ["query": query, "countries": countries.map { $0 as ConvexEncodable? }, "city": city, "locale": locale]
-    return try await client.action("tripPlanner:searchTripStays", with: args)
+    return try await client.readOnlyAction("tripPlanner:searchTripStays", with: args)
   }
 }

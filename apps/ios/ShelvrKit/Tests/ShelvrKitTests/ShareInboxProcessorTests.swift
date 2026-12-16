@@ -13,13 +13,14 @@ import Testing
   var sentNotes: [String] = []
   var noteSources: [SaveSource] = []
   var refuseLink = false
+  var refusalCode = "pro_required"
   var onLink: (() throws -> Void)?
   var onUpload: (() async -> Void)?
 
   func saveLink(_ url: String, operationID: String, source: SaveSource, analyticsSessionID: String?, checkpoint: () throws -> Void) throws -> String {
     try checkpoint()
     try onLink?()
-    if refuseLink { throw ClientError.ConvexError(data: #"{"code":"pro_required"}"#) }
+    if refuseLink { throw ClientError.ConvexError(data: #"{"code":"\#(refusalCode)"}"#) }
     #expect(source == .shareExtension)
     sentLinks.append(url)
     linkSessions.append(analyticsSessionID)
@@ -166,6 +167,7 @@ private final class RecordingPhotoMutations: PhotoMutationClient {
     let refusal = try #require(await processor.drain(owner: "first", observe: { events.append($0) }))
     #expect(refusal.copyKey == "freePlan.leftBody")
     #expect(refusal.requiresPro)
+    #expect(!refusal.canRetry)
     let delivery = try #require(refusal.share).delivery.get()
     #expect(delivery.operationID == link.operationID)
     let attempt = ShareInboxProcessor.Attempt(delivery)
@@ -379,5 +381,48 @@ private func queuePhoto(in inbox: ShareInbox) throws {
     #expect(events.contains(.linkShared(operationID: link.operationID, itemID: nil)))
     #expect(events.last == .saved(count: 1))
     #expect(try inbox.batches().isEmpty)
+  }
+}
+
+@MainActor @Test func savedLinksAreReportedInShareOrderEvenWhenAnotherShareFails() async throws {
+  try await withShareInbox { inbox in
+    for name in ["one", "two", "three"] {
+      try inbox.publish([InboxPayload(kind: .link, value: "https://example.com/" + name)], in: inbox.stage(owner: "first"))
+    }
+    var shareOrder: [String] = []
+    for (offset, batch) in try inbox.batches().sorted(by: { $0.lastPathComponent > $1.lastPathComponent }).enumerated() {
+      try FileManager.default.setAttributes([.creationDate: Date(timeIntervalSince1970: 1_000_000 + Double(offset))], ofItemAtPath: batch.path)
+      let manifest = try #require(inbox.manifests(in: batch).first)
+      shareOrder.append(try JSONDecoder().decode(InboxPayload.self, from: Data(contentsOf: manifest)).operationID)
+    }
+    let saver = RecordingShareSaver()
+    var calls = 0
+    saver.onLink = {
+      calls += 1
+      if calls == 2 { throw URLError(.notConnectedToInternet) }
+    }
+    var reported: [String] = []
+    let failure = try await ShareInboxProcessor(inbox: inbox, saver: saver).drain(owner: "first", observe: {
+      if case let .linkShared(operationID, _) = $0 { reported.append(operationID) }
+    })
+    #expect(failure != nil)
+    #expect(reported == [shareOrder[0], shareOrder[2]])
+  }
+}
+
+@MainActor @Test func onlyARefusalThatCanSucceedLaterOffersTryAgain() async throws {
+  try await withShareInbox { inbox in
+    try inbox.activate("first")
+    let stage = try inbox.stage(owner: "first")
+    try inbox.publish([InboxPayload(kind: .link, value: "https://example.com/first")], in: stage)
+    let saver = RecordingShareSaver()
+    let processor = ShareInboxProcessor(inbox: inbox, saver: saver)
+    saver.refuseLink = true
+    for (code, retry) in [("image_too_large", false), ("image_empty", false), ("photo_limit", false), ("boom", true)] {
+      saver.refusalCode = code
+      let refusal = try #require(await processor.drain(owner: "first", observe: { _ in }))
+      #expect(refusal.canRetry == retry, "\(code)")
+      #expect(!refusal.requiresPro)
+    }
   }
 }

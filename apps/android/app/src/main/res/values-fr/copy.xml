@@ -595,6 +595,7 @@
     <string name="map_emptyTitle" formatted="false">Aucun lieu sur votre carte pour l’instant</string>
     <string name="map_emptyBody" formatted="false">Partagez un reel ou un TikTok qui cite des lieux, et ils apparaîtront ici.</string>
     <string name="map_discoverZoomHint" formatted="false">Zoomez pour voir d’autres suggestions.</string>
+    <string name="map_discoverEmpty" formatted="false">Pas encore de suggestions ici.</string>
     <string name="navigation_searchHeader" formatted="false">recherche</string>
     <string name="search_placeholder" formatted="false">Rechercher dans vos contenus</string>
     <string name="search_clear" formatted="false">Effacer la recherche</string>
@@ -1039,6 +1040,21 @@
     <string name="setup_instagramBody" formatted="false">Partagez un reel ou enregistrez une capture d\'une adresse.</string>
     <string name="setup_paste" formatted="false">Collez une liste</string>
     <string name="setup_pasteBody" formatted="false">Des adresses dans vos Notes ? Collez-les ici.</string>
+    <string name="howToShare_title" formatted="false">Enregistrez depuis n\'importe quelle app</string>
+    <string name="howToShare_lead" formatted="false">Vous avez repéré une adresse ? Envoyez-la à Shelvr depuis le menu de partage. Nous trouvons les lieux et les plaçons sur votre carte.</string>
+    <string name="howToShare_share" formatted="false">Touchez Partager</string>
+    <string name="howToShare_shareBody" formatted="false">La flèche ou l\'avion en papier dans la plupart des apps.</string>
+    <string name="howToShare_more" formatted="false">Pas de Shelvr ? Touchez Plus</string>
+    <string name="howToShare_moreBody" formatted="false">Faites défiler la rangée d\'apps jusqu\'au bout.</string>
+    <string name="howToShare_pick" formatted="false">Touchez Shelvr</string>
+    <string name="howToShare_pickBody" formatted="false">C\'est tout. Les adresses arrivent sur votre carte.</string>
+    <string name="howToShare_sourcesTitle" formatted="false">Compatible avec</string>
+    <string name="howToShare_tiktokBody" formatted="false">Touchez la flèche Partager à côté de la vidéo.</string>
+    <string name="howToShare_instagramBody" formatted="false">Touchez l\'avion en papier, puis Partager sur…</string>
+    <string name="howToShare_screenshot" formatted="false">Capture d\'écran</string>
+    <string name="howToShare_screenshotBody" formatted="false">Partagez-la depuis Photos. Nous lisons le nom du lieu sur l\'image.</string>
+    <string name="howToShare_mapsBody" formatted="false">Partagez un lieu ou collez une liste entière.</string>
+    <string name="howToShare_addScreenshot" formatted="false">Ajouter une capture</string>
     <string name="onboarding_openerSaveTitle" formatted="false">Enregistré.</string>
     <string name="onboarding_openerSaveAccent" formatted="false">Il reste à y aller.</string>
     <string name="onboarding_openerSaveBody" formatted="false">Partagez un TikTok ou un reel. Shelvr retrouve les lieux.</string>
@@ -1079,6 +1095,11 @@
     <string name="map_kindShopping" formatted="false">Shopping</string>
     <string name="map_kindStay" formatted="false">Hébergements</string>
     <string name="map_filters" formatted="false">Filtrer les lieux</string>
+    <string name="map_scope" formatted="false">Afficher</string>
+    <string name="map_scopeAll" formatted="false">Tous les lieux</string>
+    <string name="map_scopeThisSave" formatted="false">Ce contenu</string>
+    <string name="map_scopeMine" formatted="false">Mes contenus</string>
+    <string name="map_scopeDiscover" formatted="false">Suggestions</string>
     <string name="map_filterAll" formatted="false">Tout</string>
     <string name="map_clearCategoryFilters" formatted="false">Effacer</string>
     <string name="map_visitStatus" formatted="false">Statut de visite</string>
@@ -1238,6 +1259,8 @@
     <string name="spots_noneLeft" formatted="false">Plus aucune adresse dans cet enregistrement</string>
     <string name="spots_fixPlaces" formatted="false">Une adresse erronée ou manquante ?</string>
     <string name="spots_addMissing" formatted="false">Il manque une adresse ?</string>
+    <string name="spots_cityNotSet" formatted="false">Ville non renseignée</string>
+    <string name="spots_showOnMap" formatted="false">Voir sur la carte</string>
     <string name="placeCategory_restaurant" formatted="false">Restaurant</string>
     <string name="placeCategory_foodMarket" formatted="false">Marché</string>
     <string name="placeCategory_cafe" formatted="false">Café</string>
@@ -1852,6 +1875,8 @@
     <string name="tripSetup_reviewWhen" formatted="false">Quand</string>
     <string name="tripSetup_reviewLikes" formatted="false">Vous aimez</string>
     <string name="tripSetup_reviewStay" formatted="false">Hébergement</string>
+    <string name="tripSetup_reviewInclude" formatted="false">À inclure</string>
+    <string name="tripSetup_removeInclude" formatted="false">Le voyage sera planifié sans ce lieu</string>
     <string name="tripSetup_addStay" formatted="false">Ajoutez votre hébergement</string>
     <string name="tripSetup_planForMe" formatted="false">Planifiez-le pour moi</string>
     <string name="tripSetup_setUpMyself" formatted="false">Je m\'en occupe moi-même</string>
@@ -1874,6 +1899,10 @@
     <string name="tripPlanner_editStay" formatted="false">Modifier l’hébergement</string>
     <string name="goOut_title" formatted="false">Sortir à %{city}</string>
     <string name="goOut_forDay" formatted="false">Pour %{day}</string>
+    <string name="goOut_include" formatted="false">Inclure %{name}</string>
+    <string name="goOut_includeBoth" formatted="false">Première étape d’un rendez-vous, ou une journée de votre voyage.</string>
+    <string name="goOut_includeDateOnly" formatted="false">Première étape d’un rendez-vous.</string>
+    <string name="goOut_includeTripOnly" formatted="false">Votre voyage le garde sur une journée. Un rendez-vous ne peut pas commencer ici.</string>
     <string name="goOut_viewCalendar" formatted="false">Voir le calendrier</string>
     <string name="goOut_noSpotBody" formatted="false">Enregistrez d’abord quelques lieux à %{city}.</string>
     <string name="calendar_planDateOrTrip" formatted="false">Planifier un rendez-vous ou un voyage</string>

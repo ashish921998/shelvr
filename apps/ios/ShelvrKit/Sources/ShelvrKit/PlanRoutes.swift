@@ -11,12 +11,29 @@ public enum PlanRoutes {
     return value
   }
 
-  public static func tripSetup(_ link: AppLink) -> (city: String, listID: String?)? {
+  public static func tripSetup(_ link: AppLink) -> (city: String, listID: String?, start: PlanDay?)? {
     guard link.path == ["new-trip"] else { return nil }
     let city = link.query.first(where: { $0.name == "city" })?.value?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
     let list = listID(link)
     if list != nil, city.isEmpty { return nil }
-    return (city, list)
+    return (city, list, link.query.first { $0.name == "date" }?.value.flatMap(PlanDay.init))
+  }
+
+  public static func tripInclude(_ link: AppLink) -> TripInclude? {
+    guard link.path == ["new-trip"] || link.path == ["go-out"], listID(link) == nil,
+      let item = link.query.first(where: { $0.name == "includeItem" })?.value,
+      let name = link.query.first(where: { $0.name == "includeName" })?.value else { return nil }
+    func number(_ key: String) -> Double? { link.query.first { $0.name == key }?.value.flatMap(Double.init) }
+    return TripInclude(itemID: item, name: name, lat: number("includeLat"), lng: number("includeLng"))
+  }
+
+  public static func firstSpot(_ link: AppLink) -> DateStart? {
+    guard link.path == ["date-plan"] || link.path == ["go-out"] else { return nil }
+    func value(_ name: String) -> String? { link.query.first { $0.name == name }?.value }
+    guard let name = value("first")?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty,
+      let lat = value("firstLat").flatMap(Double.init), let lng = value("firstLng").flatMap(Double.init),
+      (-90...90).contains(lat), (-180...180).contains(lng) else { return nil }
+    return DateStart(name: name, lat: lat, lng: lng, appleId: value("firstApple").flatMap { $0.isEmpty ? nil : $0 })
   }
 
   public static func needsLoadedPlan(_ link: AppLink) -> Bool {

@@ -138,6 +138,6 @@ func jwt(lifetime: TimeInterval, issuedAt: TimeInterval = 1_800_000_000, subject
   return "eyJhbGciOiJSUzI1NiJ9.\(payload).signature"
 }
 
-func tokens(_ name: String, lifetime: TimeInterval = 3600) -> AuthTokens {
-  AuthTokens(token: jwt(lifetime: lifetime) + name, refreshToken: "refresh-\(name)")
+func tokens(_ name: String, lifetime: TimeInterval = 3600, subject: String = "user") -> AuthTokens {
+  AuthTokens(token: jwt(lifetime: lifetime, subject: subject) + name, refreshToken: "refresh-\(name)")
 }

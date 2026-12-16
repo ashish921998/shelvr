@@ -62,19 +62,26 @@ public struct TripSetup: Sendable, Equatable {
   public var pace = "balanced"
   public private(set) var interests: Set<String> = []
   public var stay: Stay?
+  public var include: TripInclude?
   public private(set) var step: Step
   public private(set) var returnsToReview = false
   public private(set) var pickingEnd = false
   private var timingBeforeEdit: Timing?
   private var placeOpenedFrom: Step?
 
-  public init(city: String, listID: String? = nil, countries: [String] = []) {
+  public init(city: String, listID: String? = nil, countries: [String] = [], start: Date? = nil, include: TripInclude? = nil,
+    calendar: Calendar = .current) {
     let place = city.trimmingCharacters(in: .whitespacesAndNewlines)
     self.city = place
     self.listID = listID
+    self.include = listID == nil && !place.isEmpty ? include : nil
     self.countries = countries
     fixedPlace = !place.isEmpty
     step = place.isEmpty ? .place : .when
+    if let start {
+      let first = calendar.startOfDay(for: start)
+      timing = .dates(start: first, end: calendar.date(byAdding: .day, value: 2, to: first) ?? first)
+    }
   }
 
   public var steps: [Step] {
@@ -114,10 +121,35 @@ public struct TripSetup: Sendable, Equatable {
     let interests: [String]
     let stay: Stay?
     let listID: String?
+    let include: TripInclude?
   }
 
   public var planRequest: PlanRequest {
-    PlanRequest(city: city, timing: timing, pace: pace, interests: planInterests, stay: stay, listID: listID)
+    PlanRequest(city: city, timing: timing, pace: pace, interests: planInterests, stay: stay, listID: listID, include: include)
+  }
+
+  public struct BlankRequest: Sendable, Equatable {
+    let plan: PlanRequest
+    let countries: [String]
+  }
+
+  public var blankRequest: BlankRequest { BlankRequest(plan: planRequest, countries: countries) }
+
+  public struct Submission<Form: Sendable & Equatable>: Sendable {
+    private var form: Form?
+    private var current = UUID().uuidString
+
+    public init() {}
+
+    public mutating func operationID(for form: Form) -> String {
+      if form != self.form {
+        self.form = form
+        current = UUID().uuidString
+      }
+      return current
+    }
+
+    public mutating func finish() { form = nil }
   }
 
   public var planInterests: [String] {
@@ -127,7 +159,10 @@ public struct TripSetup: Sendable, Equatable {
   public mutating func chooseCity(_ name: String, country: String?) {
     let place = name.trimmingCharacters(in: .whitespacesAndNewlines)
     let known = country.map { [$0] } ?? []
-    if place != city || (!known.isEmpty && !countries.isEmpty && Set(known) != Set(countries)) { stay = nil }
+    if place != city || (!known.isEmpty && !countries.isEmpty && Set(known) != Set(countries)) {
+      stay = nil
+      include = nil
+    }
     city = place
     countries = known
   }
@@ -136,6 +171,7 @@ public struct TripSetup: Sendable, Equatable {
     if !keepingCity, !fixedPlace {
       if !city.isEmpty || Set(codes) != Set(countries) { stay = nil }
       city = ""
+      include = nil
     }
     countries = codes
   }

@@ -11,6 +11,7 @@ struct TripStopEditor: View {
   @State private var note: String
   @State private var busy = false
   @State private var failed = false
+  @State private var gate = SocialOperation(placement: "trip_edit")
 
   init(stop: CityTrip.Stop, changed: @escaping () -> Void) {
     self.changed = changed
@@ -35,6 +36,7 @@ struct TripStopEditor: View {
         }
       }
       .disabled(busy).interactiveDismissDisabled(busy)
+      .socialOperation(gate, failure: copy("tripPlanner.editFailed"), close: copy("common.close"))
     }
   }
 
@@ -43,6 +45,6 @@ struct TripStopEditor: View {
     busy = true
     defer { busy = false }
     do { try await backend.updateStop(stop, time: time, note: note); changed(); dismiss() }
-    catch { failed = true }
+    catch { if SaveFailure(error) == .proRequired { gate.askToPurchase { await save() } } else { failed = true } }
   }
 }

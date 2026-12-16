@@ -129,3 +129,9 @@ private actor Writes {
   #expect(ok)
   #expect(await writes.saved == [[other]])
 }
+
+@Test func removalMatchesASingleCitySavesCitylessPinToItsFilledInCity() {
+  let shown = place("Cafe", lat: 1, lng: 1)
+  let listed = [place("Cafe", city: "Lisbon", lat: 1, lng: 1), place("Bar", city: "Lisbon", lat: 1, lng: 2)]
+  #expect(SpotRemoval.kept(listed, removing: [SpotRemoval.stage(shown, among: [shown])]) == [listed[1]])
+}

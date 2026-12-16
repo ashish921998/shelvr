@@ -63,7 +63,7 @@ public struct AppLink: Hashable, Sendable {
 }
 
 extension AppLink {
-  private init(path: [String], query: [URLQueryItem]) {
+  init(path: [String], query: [URLQueryItem]) {
     self.path = path
     self.query = query
     fragment = nil
@@ -83,8 +83,16 @@ extension AppLink {
     AppLink(path: ["date-plan"], query: [URLQueryItem(name: "city", value: city)] + dateItem(date))
   }
 
-  public static func goOut(city: String? = nil, date: PlanDay? = nil) -> AppLink {
-    AppLink(path: ["go-out"], query: (city.map { [URLQueryItem(name: "city", value: $0)] } ?? []) + dateItem(date))
+  public static func goOut(city: String? = nil, date: PlanDay? = nil, first: DateStart? = nil, include: TripInclude? = nil) -> AppLink {
+    AppLink(path: ["go-out"], query: (city.map { [URLQueryItem(name: "city", value: $0)] } ?? []) + dateItem(date)
+      + (city == nil ? [] : (first?.queryItems ?? []) + includeItem(first == nil ? nil : include)))
+  }
+
+  public static func goOut(inView city: String?, inspected: MapPlace?) -> AppLink {
+    guard let inspected, inspected.isSaved, let place = inspected.city, !place.isEmpty else { return goOut(city: city) }
+    let chosen = city ?? place
+    guard PassportSection.cityKey(chosen) == PassportSection.cityKey(place) else { return goOut(city: chosen) }
+    return goOut(city: chosen, first: DateStart(place: inspected), include: TripInclude(place: inspected))
   }
 
   public static func calendar(_ day: PlanDay? = nil, city: String? = nil) -> AppLink {
@@ -98,16 +106,21 @@ extension AppLink {
 
   public enum PlanStart: Hashable, Sendable {
     case evening(PlanDay?)
-    case trip
+    case trip(PlanDay?)
   }
 
-  public static func plan(_ start: PlanStart, city: String, listID: String? = nil) -> AppLink {
+  public static func plan(_ start: PlanStart, city: String, listID: String? = nil, first: DateStart? = nil,
+    include: TripInclude? = nil) -> AppLink {
     let query = [URLQueryItem(name: "city", value: city)]
     let list = listID.map { [URLQueryItem(name: "listId", value: $0)] } ?? []
     switch start {
-    case .evening(let day): return AppLink(path: ["date-plan"], query: query + dateItem(day) + list)
-    case .trip: return AppLink(path: ["new-trip"], query: query + list)
+    case .evening(let day): return AppLink(path: ["date-plan"], query: query + dateItem(day) + list + (first?.queryItems ?? []))
+    case .trip(let day): return AppLink(path: ["new-trip"], query: query + dateItem(day) + list + includeItem(listID == nil ? include : nil))
     }
+  }
+
+  private static func includeItem(_ include: TripInclude?) -> [URLQueryItem] {
+    include?.queryItems ?? []
   }
 
   private static func dateItem(_ date: PlanDay?) -> [URLQueryItem] {

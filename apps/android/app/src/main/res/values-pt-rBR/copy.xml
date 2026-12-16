@@ -595,6 +595,7 @@
     <string name="map_emptyTitle" formatted="false">Ainda não há lugares no seu mapa</string>
     <string name="map_emptyBody" formatted="false">Compartilhe um reel ou TikTok que cite lugares e eles aparecem aqui.</string>
     <string name="map_discoverZoomHint" formatted="false">Amplie o mapa para ver mais sugestões.</string>
+    <string name="map_discoverEmpty" formatted="false">Ainda não há sugestões aqui.</string>
     <string name="navigation_searchHeader" formatted="false">buscar</string>
     <string name="search_placeholder" formatted="false">Busque seus conteúdos</string>
     <string name="search_clear" formatted="false">Limpar busca</string>
@@ -1039,6 +1040,21 @@
     <string name="setup_instagramBody" formatted="false">Compartilhe um reel ou salve um print de um lugar.</string>
     <string name="setup_paste" formatted="false">Cole uma lista</string>
     <string name="setup_pasteBody" formatted="false">Tem lugares nas suas Notas? Cole aqui.</string>
+    <string name="howToShare_title" formatted="false">Salve de qualquer app</string>
+    <string name="howToShare_lead" formatted="false">Achou um lugar? Envie para o Shelvr pelo menu de compartilhar. A gente encontra os lugares e marca no seu mapa.</string>
+    <string name="howToShare_share" formatted="false">Toque em Compartilhar</string>
+    <string name="howToShare_shareBody" formatted="false">A seta ou o aviãozinho de papel na maioria dos apps.</string>
+    <string name="howToShare_more" formatted="false">Sem Shelvr? Toque em Mais</string>
+    <string name="howToShare_moreBody" formatted="false">Deslize até o fim da fileira de apps.</string>
+    <string name="howToShare_pick" formatted="false">Toque em Shelvr</string>
+    <string name="howToShare_pickBody" formatted="false">Pronto. Os lugares aparecem no seu mapa.</string>
+    <string name="howToShare_sourcesTitle" formatted="false">Funciona com</string>
+    <string name="howToShare_tiktokBody" formatted="false">Toque na seta de Compartilhar ao lado do vídeo.</string>
+    <string name="howToShare_instagramBody" formatted="false">Toque no aviãozinho de papel e depois em Compartilhar em…</string>
+    <string name="howToShare_screenshot" formatted="false">Print</string>
+    <string name="howToShare_screenshotBody" formatted="false">Compartilhe pelo Fotos. A gente lê o nome do lugar na imagem.</string>
+    <string name="howToShare_mapsBody" formatted="false">Compartilhe um lugar ou cole uma lista inteira.</string>
+    <string name="howToShare_addScreenshot" formatted="false">Adicionar um print</string>
     <string name="onboarding_openerSaveTitle" formatted="false">Você salvou.</string>
     <string name="onboarding_openerSaveAccent" formatted="false">Agora vá conhecer.</string>
     <string name="onboarding_openerSaveBody" formatted="false">Compartilhe um TikTok ou reel. O Shelvr encontra os lugares.</string>
@@ -1079,6 +1095,11 @@
     <string name="map_kindShopping" formatted="false">Compras</string>
     <string name="map_kindStay" formatted="false">Hospedagem</string>
     <string name="map_filters" formatted="false">Filtrar lugares</string>
+    <string name="map_scope" formatted="false">Mostrar</string>
+    <string name="map_scopeAll" formatted="false">Todos os lugares</string>
+    <string name="map_scopeThisSave" formatted="false">Este conteúdo</string>
+    <string name="map_scopeMine" formatted="false">Meus salvos</string>
+    <string name="map_scopeDiscover" formatted="false">Sugestões</string>
     <string name="map_filterAll" formatted="false">Tudo</string>
     <string name="map_clearCategoryFilters" formatted="false">Limpar</string>
     <string name="map_visitStatus" formatted="false">Status da visita</string>
@@ -1238,6 +1259,8 @@
     <string name="spots_noneLeft" formatted="false">Nenhum lugar restante neste salvo</string>
     <string name="spots_fixPlaces" formatted="false">Algum lugar está errado ou faltando?</string>
     <string name="spots_addMissing" formatted="false">Falta algum lugar?</string>
+    <string name="spots_cityNotSet" formatted="false">Cidade não definida</string>
+    <string name="spots_showOnMap" formatted="false">Ver no mapa</string>
     <string name="placeCategory_restaurant" formatted="false">Restaurante</string>
     <string name="placeCategory_foodMarket" formatted="false">Mercado</string>
     <string name="placeCategory_cafe" formatted="false">Café</string>
@@ -1852,6 +1875,8 @@
     <string name="tripSetup_reviewWhen" formatted="false">Quando</string>
     <string name="tripSetup_reviewLikes" formatted="false">Você curte</string>
     <string name="tripSetup_reviewStay" formatted="false">Hospedagem</string>
+    <string name="tripSetup_reviewInclude" formatted="false">Obrigatório</string>
+    <string name="tripSetup_removeInclude" formatted="false">Planeja a viagem sem este lugar</string>
     <string name="tripSetup_addStay" formatted="false">Adicione onde vai ficar</string>
     <string name="tripSetup_planForMe" formatted="false">Planeje pra mim</string>
     <string name="tripSetup_setUpMyself" formatted="false">Eu mesmo monto</string>
@@ -1874,6 +1899,10 @@
     <string name="tripPlanner_editStay" formatted="false">Alterar hospedagem</string>
     <string name="goOut_title" formatted="false">Sair em %{city}</string>
     <string name="goOut_forDay" formatted="false">Para %{day}</string>
+    <string name="goOut_include" formatted="false">Incluir %{name}</string>
+    <string name="goOut_includeBoth" formatted="false">Primeira parada de um encontro ou um dia da sua viagem.</string>
+    <string name="goOut_includeDateOnly" formatted="false">Primeira parada de um encontro.</string>
+    <string name="goOut_includeTripOnly" formatted="false">Sua viagem mantém o lugar em um dia. Um encontro não pode começar aqui.</string>
     <string name="goOut_viewCalendar" formatted="false">Ver calendário</string>
     <string name="goOut_noSpotBody" formatted="false">Primeiro salve alguns lugares em %{city}.</string>
     <string name="calendar_planDateOrTrip" formatted="false">Planejar um encontro ou uma viagem</string>

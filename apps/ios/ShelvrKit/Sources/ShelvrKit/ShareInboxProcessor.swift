@@ -43,17 +43,20 @@ public struct ShareInboxProcessor {
     public let copyKey: String
     public let canRecoverNote: Bool
     public let requiresPro: Bool
+    public let canRetry: Bool
 
     public init(
       share: PendingShare? = nil,
       copyKey: String = "share.retryHelp",
       canRecoverNote: Bool = false,
-      requiresPro: Bool = false
+      requiresPro: Bool = false,
+      canRetry: Bool = true
     ) {
       self.share = share
       self.copyKey = copyKey
       self.canRecoverNote = canRecoverNote
       self.requiresPro = requiresPro
+      self.canRetry = canRetry
     }
   }
 
@@ -118,11 +121,11 @@ public struct ShareInboxProcessor {
     })
     return refusal.map {
       if ($0.error as? ShareInboxError) == .longNoteNeedsRecovery {
-        return Failure(share: $0.share, copyKey: "share.longNoteRecovery", canRecoverNote: true)
+        return Failure(share: $0.share, copyKey: "share.longNoteRecovery", canRecoverNote: true, canRetry: false)
       }
       let failure = SaveFailure($0.error)
       return Failure(share: $0.share, copyKey: Self.copyKey(for: $0.share, failure: failure),
-        requiresPro: failure == .proRequired)
+        requiresPro: failure == .proRequired, canRetry: failure == .other)
     }
   }
 

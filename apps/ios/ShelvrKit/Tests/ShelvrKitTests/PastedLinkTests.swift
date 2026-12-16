@@ -25,3 +25,11 @@ import Testing
   #expect(SaveFailure(ClientError.ConvexError(data: #"{"code":"pro_required","message":"Pro required"}"#)) == .proRequired)
   #expect(SaveFailure(ClientError.ServerError(msg: "network")) == .other)
 }
+
+@Test func aPlanCutOffByTheConnectionIsAConnectionFailure() {
+  for message in ["Connection lost while action was in flight", "Authentication changed before the request completed"] {
+    #expect(PastedLink.planningFailure(ClientError.ServerError(msg: message)) == "connection")
+  }
+  #expect(PastedLink.planningFailure(ClientError.ServerError(msg: "network")) == "error")
+  #expect(PastedLink.planningFailure(ClientError.ConvexError(data: #"{"kind":"RateLimited"}"#)) == "rate_limited")
+}

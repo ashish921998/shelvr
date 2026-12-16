@@ -55,7 +55,7 @@ struct TripPlaceStep: View {
       guard trimmed.count >= 2 else { return }
       do {
         try await Task.sleep(for: .milliseconds(300))
-        let found: [TripCityMatch] = try await backend.client.action("tripPlanner:searchTripCities", with: ["query": trimmed, "locale": copy.locale])
+        let found: [TripCityMatch] = try await backend.client.readOnlyAction("tripPlanner:searchTripCities", with: ["query": trimmed, "locale": copy.locale])
         if !Task.isCancelled { matches = found }
       } catch { if !Task.isCancelled { searchFailed = true } }
     }

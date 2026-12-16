@@ -575,6 +575,7 @@
     <string name="map_emptyTitle" formatted="false">まだ地図に場所がありません</string>
     <string name="map_emptyBody" formatted="false">場所が紹介されているリールやTikTokを共有すると、ここに表示されます。</string>
     <string name="map_discoverZoomHint" formatted="false">拡大すると、ほかのおすすめスポットが表示されます。</string>
+    <string name="map_discoverEmpty" formatted="false">このエリアにはまだおすすめがありません。</string>
     <string name="navigation_searchHeader" formatted="false">検索</string>
     <string name="search_placeholder" formatted="false">保存した項目を検索</string>
     <string name="search_clear" formatted="false">検索をクリア</string>
@@ -985,6 +986,21 @@
     <string name="setup_instagramBody" formatted="false">リールを共有するか、スポットのスクリーンショットを保存します。</string>
     <string name="setup_paste" formatted="false">リストを貼り付ける</string>
     <string name="setup_pasteBody" formatted="false">メモにスポットがある？ここに貼り付けましょう。</string>
+    <string name="howToShare_title" formatted="false">どのアプリからでも保存</string>
+    <string name="howToShare_lead" formatted="false">気になるスポットを見つけたら、共有メニューからShelvrに送りましょう。スポットを見つけてマップにピンを立てます。</string>
+    <string name="howToShare_share" formatted="false">共有をタップ</string>
+    <string name="howToShare_shareBody" formatted="false">多くのアプリでは矢印か紙飛行機のアイコンです。</string>
+    <string name="howToShare_more" formatted="false">Shelvrがない場合は「その他」</string>
+    <string name="howToShare_moreBody" formatted="false">アプリの列を最後までスワイプします。</string>
+    <string name="howToShare_pick" formatted="false">Shelvrをタップ</string>
+    <string name="howToShare_pickBody" formatted="false">これで完了。スポットがマップに追加されます。</string>
+    <string name="howToShare_sourcesTitle" formatted="false">対応アプリ</string>
+    <string name="howToShare_tiktokBody" formatted="false">動画の横にある共有の矢印をタップします。</string>
+    <string name="howToShare_instagramBody" formatted="false">紙飛行機をタップし、「共有先…」を選びます。</string>
+    <string name="howToShare_screenshot" formatted="false">スクリーンショット</string>
+    <string name="howToShare_screenshotBody" formatted="false">写真アプリから共有します。画像からスポット名を読み取ります。</string>
+    <string name="howToShare_mapsBody" formatted="false">スポットを共有するか、リストをまるごと貼り付けます。</string>
+    <string name="howToShare_addScreenshot" formatted="false">スクリーンショットを追加</string>
     <string name="onboarding_openerSaveTitle" formatted="false">保存したら、</string>
     <string name="onboarding_openerSaveAccent" formatted="false">出かけよう。</string>
     <string name="onboarding_openerSaveBody" formatted="false">TikTokやリールをシェア。Shelvrが場所を見つけます。</string>
@@ -1025,6 +1041,11 @@
     <string name="map_kindShopping" formatted="false">ショッピング</string>
     <string name="map_kindStay" formatted="false">宿泊</string>
     <string name="map_filters" formatted="false">場所を絞り込む</string>
+    <string name="map_scope" formatted="false">表示</string>
+    <string name="map_scopeAll" formatted="false">すべての場所</string>
+    <string name="map_scopeThisSave" formatted="false">この項目</string>
+    <string name="map_scopeMine" formatted="false">保存した場所</string>
+    <string name="map_scopeDiscover" formatted="false">おすすめ</string>
     <string name="map_filterAll" formatted="false">すべて</string>
     <string name="map_clearCategoryFilters" formatted="false">クリア</string>
     <string name="map_visitStatus" formatted="false">訪問状況</string>
@@ -1176,6 +1197,8 @@
     <string name="spots_noneLeft" formatted="false">この保存に残っている場所はありません</string>
     <string name="spots_fixPlaces" formatted="false">場所が違う・足りない場合</string>
     <string name="spots_addMissing" formatted="false">足りない場所がある場合</string>
+    <string name="spots_cityNotSet" formatted="false">都市が未設定</string>
+    <string name="spots_showOnMap" formatted="false">地図で見る</string>
     <string name="placeCategory_restaurant" formatted="false">レストラン</string>
     <string name="placeCategory_foodMarket" formatted="false">食料品店</string>
     <string name="placeCategory_cafe" formatted="false">カフェ</string>
@@ -1694,6 +1717,8 @@
     <string name="tripSetup_reviewWhen" formatted="false">いつ</string>
     <string name="tripSetup_reviewLikes" formatted="false">好きなもの</string>
     <string name="tripSetup_reviewStay" formatted="false">宿泊先</string>
+    <string name="tripSetup_reviewInclude" formatted="false">必ず含める</string>
+    <string name="tripSetup_removeInclude" formatted="false">この場所なしで旅行を計画します</string>
     <string name="tripSetup_addStay" formatted="false">宿泊先を追加</string>
     <string name="tripSetup_planForMe" formatted="false">おまかせで計画</string>
     <string name="tripSetup_setUpMyself" formatted="false">自分で組み立てる</string>
@@ -1712,6 +1737,10 @@
     <string name="tripPlanner_editStay" formatted="false">宿泊先を変更</string>
     <string name="goOut_title" formatted="false">%{city}でおでかけ</string>
     <string name="goOut_forDay" formatted="false">%{day}の予定</string>
+    <string name="goOut_include" formatted="false">%{name}を含める</string>
+    <string name="goOut_includeBoth" formatted="false">デートの最初のスポット、または旅行のいずれかの日に入ります。</string>
+    <string name="goOut_includeDateOnly" formatted="false">デートの最初のスポットに入ります。</string>
+    <string name="goOut_includeTripOnly" formatted="false">旅行ではいずれかの日に入ります。デートはここから始められません。</string>
     <string name="goOut_viewCalendar" formatted="false">カレンダーを見る</string>
     <string name="goOut_noSpotBody" formatted="false">まず%{city}のスポットをいくつか保存しましょう。</string>
     <string name="calendar_planDateOrTrip" formatted="false">デートか旅行を計画</string>
