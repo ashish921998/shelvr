@@ -1646,3 +1646,172 @@ describe("a personal trip", () => {
     expect(trip?.listId).toBeUndefined();
   });
 });
+
+describe("createTripPlan with an operation id", () => {
+  const plan = (operationId?: string) => ({
+    city: "Lisbon",
+    days: 2,
+    pace: "easy" as const,
+    interests: [],
+    ...(operationId !== undefined ? { operationId } : {}),
+  });
+  const trips = async (t: Awaited<ReturnType<typeof setup>>["t"]) =>
+    (await t.query(api.tripPlannerData.listTripPlans, FIRST_PAGE)).page.map(
+      (trip) => trip._id,
+    );
+
+  it("makes one trip for a repeated id and a new one for each other call", async () => {
+    const { t } = await setup();
+    const first = await t.action(
+      api.tripPlanner.createTripPlan,
+      plan("operation-1"),
+    );
+    expect(first.tripId).not.toBeNull();
+    expect(first.saves).toBeGreaterThan(0);
+    expect(
+      await t.action(api.tripPlanner.createTripPlan, plan("operation-1")),
+    ).toEqual(first);
+    expect(await trips(t)).toEqual([first.tripId]);
+    const other = await t.action(
+      api.tripPlanner.createTripPlan,
+      plan("operation-2"),
+    );
+    const plain = await t.action(api.tripPlanner.createTripPlan, plan());
+    const again = await t.action(api.tripPlanner.createTripPlan, plan());
+    expect(
+      new Set([first, other, plain, again].map((r) => r.tripId)).size,
+    ).toBe(4);
+    expect(
+      await t.query(api.tripPlannerData.getTripPlan, { tripId: first.tripId! }),
+    ).toMatchObject({ city: "Lisbon", dayCount: 2 });
+  });
+
+  it("never returns another account's trip for the same id", async () => {
+    const { base, t } = await setup();
+    const mine = await t.action(
+      api.tripPlanner.createTripPlan,
+      plan("operation-1"),
+    );
+    const other = await addUser(base, SAVES);
+    const theirs = await other.t.action(
+      api.tripPlanner.createTripPlan,
+      plan("operation-1"),
+    );
+    expect(theirs.tripId).not.toBe(mine.tripId);
+    expect(await trips(other.t)).toEqual([theirs.tripId]);
+    expect(await trips(t)).toEqual([mine.tripId]);
+  });
+
+  it("returns the trip once the rate limit is spent, and refuses a deleting account", async () => {
+    const { base, t, userId } = await setup();
+    const made = await t.action(
+      api.tripPlanner.createTripPlan,
+      plan("operation-1"),
+    );
+    await expect(async () => {
+      for (let i = 0; i < 10; i++)
+        await t.mutation(internal.tripPlannerData.claimTripPlanInternal, {
+          city: "Lisbon",
+          days: 2,
+          interests: [],
+        });
+    }).rejects.toThrow();
+    expect(
+      await t.action(api.tripPlanner.createTripPlan, plan("operation-1")),
+    ).toEqual(made);
+    await base.run((ctx) => ctx.db.patch(userId, { deleting: true }));
+    await expect(
+      t.action(api.tripPlanner.createTripPlan, plan("operation-1")),
+    ).rejects.toThrow("Not authenticated");
+  });
+
+  it("keeps the first save's trip and counts when a second save brings other stops", async () => {
+    const { t } = await setup();
+    const save = (name: string, saves: number, suggested: number) =>
+      t.mutation(internal.tripPlannerData.saveTripPlanInternal, {
+        city: "Lisbon",
+        dayCount: 1,
+        pace: "easy",
+        interests: [],
+        days: [[{ source: "suggested", name, lat: 38.7, lng: -9.1 }]],
+        unplanned: [],
+        operation: { operationId: "operation-1", saves, suggested },
+      });
+    const tripId = await save("Market", 0, 1);
+    expect(await save("Museum", 2, 5)).toBe(tripId);
+    expect(await trips(t)).toEqual([tripId]);
+    expect(
+      (await t.query(api.tripPlannerData.getTripPlan, { tripId }))?.days,
+    ).toEqual([[expect.objectContaining({ name: "Market" })]]);
+    expect(
+      await t.action(api.tripPlanner.createTripPlan, plan("operation-1")),
+    ).toEqual({ tripId, saves: 0, suggested: 1 });
+  });
+
+  it("returns the stored trip's counts to a run that lost the race", async () => {
+    await stubMaps();
+    const { base, t, userId } = await setup();
+    const apple = fakeApple();
+    let raced: Id<"tripPlans"> | undefined;
+    vi.stubGlobal("fetch", async (input: string) => {
+      raced ??= await base.run(async (ctx) => {
+        const tripId = await ctx.db.insert("tripPlans", {
+          userId,
+          city: "Lisbon",
+          dayCount: 2,
+          pace: "easy",
+          interests: [],
+          stopCount: 0,
+          savedCount: 0,
+        });
+        await ctx.db.insert("tripOperations", {
+          userId,
+          operationId: "operation-1",
+          tripId,
+          saves: 7,
+          suggested: 3,
+        });
+        return tripId;
+      });
+      return await apple(input);
+    });
+    expect(
+      await t.action(api.tripPlanner.createTripPlan, plan("operation-1")),
+    ).toEqual({ tripId: raced, saves: 7, suggested: 3 });
+    expect(await trips(t)).toEqual([raced]);
+  });
+
+  it("does not bring back a trip the user deleted", async () => {
+    const { t } = await setup();
+    const made = await t.action(
+      api.tripPlanner.createTripPlan,
+      plan("operation-1"),
+    );
+    await t.mutation(api.tripPlannerData.deleteTripPlan, {
+      tripId: made.tripId!,
+    });
+    expect(
+      await t.action(api.tripPlanner.createTripPlan, plan("operation-1")),
+    ).toEqual(made);
+    expect(
+      await t.mutation(internal.tripPlannerData.saveTripPlanInternal, {
+        city: "Lisbon",
+        dayCount: 1,
+        pace: "easy",
+        interests: [],
+        days: [[{ source: "suggested", name: "Late", lat: 38.7, lng: -9.1 }]],
+        unplanned: [],
+        operation: { operationId: "operation-1", saves: 0, suggested: 1 },
+      }),
+    ).toBe(made.tripId);
+    expect(await trips(t)).toEqual([]);
+  });
+
+  it("refuses a too short or too long id", async () => {
+    const { t } = await setup();
+    for (const operationId of ["", "x".repeat(201)])
+      await expect(
+        t.action(api.tripPlanner.createTripPlan, plan(operationId)),
+      ).rejects.toThrow("Invalid operationId");
+  });
+});

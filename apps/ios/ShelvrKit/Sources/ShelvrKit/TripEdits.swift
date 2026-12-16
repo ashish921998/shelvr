@@ -63,7 +63,7 @@ extension Backend {
   }
 
   public func searchTripPlaces(_ id: String, query: String, locale: String) async throws -> TripMatches {
-    try await client.action("tripPlanner:searchTripPlaces", with: ["tripId": id, "query": query, "locale": locale])
+    try await client.readOnlyAction("tripPlanner:searchTripPlaces", with: ["tripId": id, "query": query, "locale": locale])
   }
 
   public func addTripStop(_ id: String, day: Int, choice: TripPlaceChoice) async throws {

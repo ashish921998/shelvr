@@ -88,7 +88,7 @@ extension Backend {
   }
 
   public func findPlace(_ query: String, city: String, id: String) async throws -> PlaceMatches {
-    try await client.action("placeCorrectionSearch:search", with: ["itemId": id, "city": city, "query": query])
+    try await client.readOnlyAction("placeCorrectionSearch:search", with: ["itemId": id, "city": city, "query": query])
   }
 
   public func savePlaces(_ places: [EditablePlace], version: String, id: String) async throws {

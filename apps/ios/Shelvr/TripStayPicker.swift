@@ -301,7 +301,7 @@ extension Backend {
           let lng = points.map { base + remainder($0.lng - base, 360) }.reduce(0, +) / count
           return (.init(latitude: points.map(\.lat).reduce(0, +) / count, longitude: remainder(lng, 360)), true)
         }
-        let matches: [TripCityMatch] = try await client.action("tripPlanner:searchTripCities", with: ["query": city, "locale": locale])
+        let matches: [TripCityMatch] = try await client.readOnlyAction("tripPlanner:searchTripCities", with: ["query": city, "locale": locale])
         guard let point = matches.first(where: { $0.locality.localizedCaseInsensitiveCompare(city) == .orderedSame })?.location else { return nil }
         return (.init(latitude: point.lat, longitude: point.lng), false)
       }
