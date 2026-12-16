@@ -60,28 +60,20 @@ struct TripSummaryHeader: View {
   }
 
   @ViewBuilder private var stayRow: some View {
-    let label = trip.stay.map { copy("tripPlanner.stayingAt", ["name": $0.name]) } ?? copy("tripSetup.addStay")
-    let row = Label(label, systemImage: trip.stay == nil ? "plus" : "bed.double")
-      .font(.subheadline.weight(.semibold))
-      .foregroundStyle(trip.stay == nil ? palette.primaryText : palette.foreground)
-      .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
-      .fixedSize(horizontal: false, vertical: true)
-      .frame(maxWidth: .infinity, alignment: .leading)
-    if let editStay {
-      Button(action: editStay) {
-        HStack {
-          row
-          Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(palette.muted)
-            .accessibilityHidden(true)
-        }
-        .padding(.horizontal, 12).padding(.vertical, 10)
-        .background(palette.frame, in: RoundedRectangle(cornerRadius: ShelvrStyle.Radius.tile, style: .continuous))
-        .contentShape(Rectangle())
+    if let stay = trip.stay {
+      let row = Label(copy("tripPlanner.stayingAt", ["name": stay.name]), systemImage: "bed.double")
+        .font(.subheadline.weight(.semibold))
+        .foregroundStyle(palette.foreground)
+        .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+      if let editStay {
+        Button(action: editStay) { row.contentShape(Rectangle()) }
+          .buttonStyle(HomeChromePressStyle())
+          .accessibilityHint(copy("tripPlanner.editStay"))
+      } else {
+        row
       }
-      .buttonStyle(HomeChromePressStyle())
-      .accessibilityHint(copy("tripPlanner.editStay"))
-    } else if trip.stay != nil {
-      row
     }
   }
 
