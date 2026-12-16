@@ -316,11 +316,24 @@ struct TripPlannerFlow: View {
 
   private func setUpMyself() {
     guard !busy, visible, setup.canSetUpMyself else { return }
-    if setup.countries.isEmpty {
-      askingCountry = true
-      return
+    request = Task {
+      if setup.countries.isEmpty {
+        guard !backend.isOffline else {
+          phase = .failed(copy("errors.connection"), manual: true)
+          return
+        }
+        phase = .creating
+        let code = await backend.tripCityCountry(setup.city, locale: copy.locale)
+        phase = .editing
+        guard !Task.isCancelled, visible else { return }
+        guard let code else {
+          askingCountry = true
+          return
+        }
+        setup.chooseCountries([code], keepingCity: true)
+      }
+      await createBlankTrip()
     }
-    request = Task { await createBlankTrip() }
   }
 
   private func createBlankTrip() async {

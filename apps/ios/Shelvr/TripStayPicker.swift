@@ -315,4 +315,14 @@ extension Backend {
     } catch {}
     return nil
   }
+
+  func tripCityCountry(_ city: String, locale: String) async -> String? {
+    guard !city.isEmpty,
+      let matches: [TripCityMatch] = try? await client.readOnlyAction("tripPlanner:searchTripCities", with: ["query": city, "locale": locale])
+    else { return nil }
+    let found = matches.map { (label: $0.label, locality: $0.locality, lat: $0.location?.lat, lng: $0.location?.lng) }
+    if let code = TripSetup.country(of: city, matches: found, savedNear: nil, locale: locale) { return code }
+    guard let near = await tripCityCenter(city, locale: locale), near.fromSaves else { return nil }
+    return TripSetup.country(of: city, matches: found, savedNear: (near.center.latitude, near.center.longitude), locale: locale)
+  }
 }

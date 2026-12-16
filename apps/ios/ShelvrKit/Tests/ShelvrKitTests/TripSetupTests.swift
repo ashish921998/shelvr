@@ -197,6 +197,21 @@ import Testing
   #expect(TripSetup.country(inLabel: "Atlantis, Lost", locale: "en") == nil)
 }
 
+@Test func aCitysCountryComesFromItsSearchMatches() {
+  let miami: [(label: String, locality: String, lat: Double?, lng: Double?)] = [
+    ("Miami, FL, United States", "Miami", 25.77, -80.19),
+    ("Miami, MB, Canada", "Miami", 49.37, -98.24),
+    ("Miami Beach, FL, United States", "Miami Beach", 25.79, -80.13),
+    ("Miami, OK, United States", "Miami", 36.87, -94.88),
+  ]
+  #expect(TripSetup.country(of: "Miami", matches: miami, savedNear: (25.76, -80.25), locale: "en") == "US")
+  #expect(TripSetup.country(of: "Miami", matches: miami, savedNear: (49.4, -98.3), locale: "en") == "CA")
+  #expect(TripSetup.country(of: "Miami", matches: miami, savedNear: nil, locale: "en") == nil)
+  #expect(TripSetup.country(of: "Miami", matches: miami, savedNear: (48.85, 2.35), locale: "en") == nil)
+  #expect(TripSetup.country(of: "miami beach", matches: miami, savedNear: nil, locale: "en") == "US")
+  #expect(TripSetup.country(of: "Porto", matches: miami, savedNear: nil, locale: "en") == nil)
+}
+
 @Test func aChangedAnswerMakesANewPlanRequest() {
   var setup = TripSetup(city: "Lisbon")
   let first = setup.planRequest
