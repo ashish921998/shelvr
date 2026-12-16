@@ -508,7 +508,10 @@ struct CityTripView: View {
     Task {
       defer { busy = false }
       do { try await operation() } catch {
-        if SaveFailure(error) == .proRequired { editGate.askToPurchase(then: operation) } else { editFailed = true }
+        if SaveFailure(error) == .proRequired { return editGate.askToPurchase(then: operation) }
+        editFailed = true
+        scrollTarget = Self.listTop
+        AccessibilityNotification.Announcement(copy("tripPlanner.editFailed")).post()
       }
     }
   }
