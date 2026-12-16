@@ -32,8 +32,8 @@ struct HowToShareView: View {
         ForEach(Array(Self.fan.enumerated()), id: \.offset) { index, name in
           FirstRunPicture(name: "source-" + name, ext: "png")
             .frame(width: 40, height: 40)
-            .clipShape(.rect(cornerRadius: 10, style: .continuous))
-            .overlay { RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(palette.background, lineWidth: 2) }
+            .clipShape(.rect(cornerRadius: ShelvrStyle.Radius.tile, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: ShelvrStyle.Radius.tile, style: .continuous).strokeBorder(palette.background, lineWidth: 2) }
             .rotationEffect(.degrees(index.isMultiple(of: 2) ? -6 : 6))
             .zIndex(Double(Self.fan.count - index))
         }
@@ -67,7 +67,7 @@ struct HowToShareView: View {
         Group {
           switch glyph {
           case .symbol(let name):
-            Image(systemName: name).font(.system(size: 21, weight: .semibold))
+            Image(systemName: name).font(.title2.weight(.semibold))
               .foregroundStyle(palette.primaryText)
               .frame(width: 48, height: 48)
               .background(palette.well, in: .rect(cornerRadius: ShelvrStyle.Radius.tile, style: .continuous))
