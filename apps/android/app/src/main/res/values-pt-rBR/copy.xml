@@ -1901,6 +1901,7 @@
     <string name="goOut_forDay" formatted="false">Para %{day}</string>
     <string name="goOut_include" formatted="false">Incluir %{name}</string>
     <string name="goOut_includeBoth" formatted="false">Primeira parada de um encontro ou um dia da sua viagem.</string>
+    <string name="goOut_includeDateOnly" formatted="false">Primeira parada de um encontro.</string>
     <string name="goOut_includeTripOnly" formatted="false">Sua viagem mantém o lugar em um dia. Um encontro não pode começar aqui.</string>
     <string name="goOut_viewCalendar" formatted="false">Ver calendário</string>
     <string name="goOut_noSpotBody" formatted="false">Primeiro salve alguns lugares em %{city}.</string>

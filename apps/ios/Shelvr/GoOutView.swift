@@ -36,7 +36,7 @@ struct GoOutView: View {
           Toggle(isOn: $startHere) {
             VStack(alignment: .leading, spacing: 2) {
               Text(copy("goOut.include", ["name": chosen])).font(.subheadline.weight(.semibold))
-              Text(copy(startable == nil ? "goOut.includeTripOnly" : "goOut.includeBoth"))
+              Text(copy(startable == nil ? "goOut.includeTripOnly" : tripInclude == nil ? "goOut.includeDateOnly" : "goOut.includeBoth"))
                 .font(.footnote).foregroundStyle(palette.muted)
             }
           }

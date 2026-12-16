@@ -159,8 +159,10 @@ public struct TripSetup: Sendable, Equatable {
   public mutating func chooseCity(_ name: String, country: String?) {
     let place = name.trimmingCharacters(in: .whitespacesAndNewlines)
     let known = country.map { [$0] } ?? []
-    if place != city || (!known.isEmpty && !countries.isEmpty && Set(known) != Set(countries)) { stay = nil }
-    if place != city { include = nil }
+    if place != city || (!known.isEmpty && !countries.isEmpty && Set(known) != Set(countries)) {
+      stay = nil
+      include = nil
+    }
     city = place
     countries = known
   }

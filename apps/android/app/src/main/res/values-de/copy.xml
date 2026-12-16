@@ -1820,6 +1820,7 @@
     <string name="goOut_forDay" formatted="false">Für %{day}</string>
     <string name="goOut_include" formatted="false">%{name} einplanen</string>
     <string name="goOut_includeBoth" formatted="false">Erster Stopp eines Dates oder ein Tag deiner Reise.</string>
+    <string name="goOut_includeDateOnly" formatted="false">Erster Stopp eines Dates.</string>
     <string name="goOut_includeTripOnly" formatted="false">Deine Reise plant den Ort an einem Tag ein. Ein Date kann hier nicht beginnen.</string>
     <string name="goOut_viewCalendar" formatted="false">Kalender ansehen</string>
     <string name="goOut_noSpotBody" formatted="false">Speichere zuerst ein paar Orte in %{city}.</string>

@@ -1820,6 +1820,7 @@
     <string name="goOut_forDay" formatted="false">For %{day}</string>
     <string name="goOut_include" formatted="false">Include %{name}</string>
     <string name="goOut_includeBoth" formatted="false">First stop of a date, or a day of your trip.</string>
+    <string name="goOut_includeDateOnly" formatted="false">First stop of a date.</string>
     <string name="goOut_includeTripOnly" formatted="false">Your trip keeps it on a day. A date can\'t start here.</string>
     <string name="goOut_viewCalendar" formatted="false">View calendar</string>
     <string name="goOut_noSpotBody" formatted="false">Save a few places in %{city} first.</string>

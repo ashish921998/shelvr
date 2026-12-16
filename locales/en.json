@@ -1817,6 +1817,7 @@
   "goOut.forDay": "For %{day}",
   "goOut.include": "Include %{name}",
   "goOut.includeBoth": "First stop of a date, or a day of your trip.",
+  "goOut.includeDateOnly": "First stop of a date.",
   "goOut.includeTripOnly": "Your trip keeps it on a day. A date can't start here.",
   "goOut.viewCalendar": "View calendar",
   "goOut.noSpotBody": "Save a few places in %{city} first.",

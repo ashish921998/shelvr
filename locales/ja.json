@@ -1736,6 +1736,7 @@
   "goOut.forDay": "%{day}の予定",
   "goOut.include": "%{name}を含める",
   "goOut.includeBoth": "デートの最初のスポット、または旅行のいずれかの日に入ります。",
+  "goOut.includeDateOnly": "デートの最初のスポットに入ります。",
   "goOut.includeTripOnly": "旅行ではいずれかの日に入ります。デートはここから始められません。",
   "goOut.viewCalendar": "カレンダーを見る",
   "goOut.noSpotBody": "まず%{city}のスポットをいくつか保存しましょう。",

@@ -1898,6 +1898,7 @@
   "goOut.forDay": "Pour %{day}",
   "goOut.include": "Inclure %{name}",
   "goOut.includeBoth": "Premier arrêt d’une sortie à deux, ou une journée de votre voyage.",
+  "goOut.includeDateOnly": "Premier arrêt d’une sortie à deux.",
   "goOut.includeTripOnly": "Votre voyage le garde sur une journée. Une sortie à deux ne peut pas commencer ici.",
   "goOut.viewCalendar": "Voir le calendrier",
   "goOut.noSpotBody": "Enregistrez d’abord quelques lieux à %{city}.",

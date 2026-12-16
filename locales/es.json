@@ -1898,6 +1898,7 @@
   "goOut.forDay": "Para el %{day}",
   "goOut.include": "Incluir %{name}",
   "goOut.includeBoth": "Primera parada de una cita o un día de tu viaje.",
+  "goOut.includeDateOnly": "Primera parada de una cita.",
   "goOut.includeTripOnly": "Tu viaje lo mantiene en un día. Una cita no puede empezar aquí.",
   "goOut.viewCalendar": "Ver calendario",
   "goOut.noSpotBody": "Primero guarda algunos lugares en %{city}.",

@@ -194,6 +194,11 @@ private func mine(_ pin: EditablePlace, item: String = "s1") throws -> MapPlace 
   #expect(setup.include == include)
   setup.chooseCity("Orlando", country: nil)
   #expect(setup.include == nil)
+  var abroad = TripSetup(city: "Miami", countries: ["US"], include: include)
+  abroad.chooseCity("Miami", country: "US")
+  #expect(abroad.include == include)
+  abroad.chooseCity("Miami", country: "PE")
+  #expect(abroad.include == nil)
   #expect(TripSetup(city: "Miami", listID: "l1", include: include).include == nil)
   #expect(TripSetup(city: "", include: include).include == nil)
 }

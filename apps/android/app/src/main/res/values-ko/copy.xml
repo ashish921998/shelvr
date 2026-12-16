@@ -1739,6 +1739,7 @@
     <string name="goOut_forDay" formatted="false">%{day} 일정</string>
     <string name="goOut_include" formatted="false">%{name} 포함하기</string>
     <string name="goOut_includeBoth" formatted="false">데이트의 첫 장소, 또는 여행의 하루 일정에 들어가요.</string>
+    <string name="goOut_includeDateOnly" formatted="false">데이트의 첫 장소에 들어가요.</string>
     <string name="goOut_includeTripOnly" formatted="false">여행에서는 하루 일정에 들어가요. 데이트는 여기서 시작할 수 없어요.</string>
     <string name="goOut_viewCalendar" formatted="false">캘린더 보기</string>
     <string name="goOut_noSpotBody" formatted="false">먼저 %{city}의 장소를 몇 곳 저장해 보세요.</string>

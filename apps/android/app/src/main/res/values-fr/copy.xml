@@ -1901,6 +1901,7 @@
     <string name="goOut_forDay" formatted="false">Pour %{day}</string>
     <string name="goOut_include" formatted="false">Inclure %{name}</string>
     <string name="goOut_includeBoth" formatted="false">Première étape d’un rendez-vous, ou une journée de votre voyage.</string>
+    <string name="goOut_includeDateOnly" formatted="false">Première étape d’un rendez-vous.</string>
     <string name="goOut_includeTripOnly" formatted="false">Votre voyage le garde sur une journée. Un rendez-vous ne peut pas commencer ici.</string>
     <string name="goOut_viewCalendar" formatted="false">Voir le calendrier</string>
     <string name="goOut_noSpotBody" formatted="false">Enregistrez d’abord quelques lieux à %{city}.</string>

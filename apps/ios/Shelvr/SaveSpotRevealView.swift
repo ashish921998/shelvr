@@ -89,10 +89,11 @@ struct SaveSpotRevealView: View {
     .onDisappear { shown = false; if !editing { leave("back") } }
     .onChange(of: scenePhase) { _, phase in
       guard phase == .background, !staged.isEmpty else { return }
-      let background = UIApplication.shared.beginBackgroundTask()
+      let assertion = BackgroundAssertion()
+      assertion.id = UIApplication.shared.beginBackgroundTask { assertion.end() }
       Task {
         _ = await persist().value
-        UIApplication.shared.endBackgroundTask(background)
+        assertion.end()
       }
     }
     .navigationBarBackButtonHidden(writesBeforeBack)
@@ -434,4 +435,14 @@ private enum Exit {
 
 @MainActor private final class Writes {
   var last: Task<Bool, Never>?
+}
+
+@MainActor private final class BackgroundAssertion {
+  var id = UIBackgroundTaskIdentifier.invalid
+
+  func end() {
+    guard id != .invalid else { return }
+    UIApplication.shared.endBackgroundTask(id)
+    id = .invalid
+  }
 }
