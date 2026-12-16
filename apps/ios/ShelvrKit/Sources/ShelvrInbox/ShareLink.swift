@@ -77,6 +77,10 @@ public struct ShareResult: Decodable, Sendable {
     fileprivate var appleId: String?
     fileprivate var lat: Double?
     fileprivate var lng: Double?
+    fileprivate var category: String?
+    fileprivate var cuisine: String?
+
+    public var emoji: String? { PlaceGlyph.emoji(category: category, cuisine: cuisine) }
 
     fileprivate var nameKey: String {
       let key = name.decomposedStringWithCompatibilityMapping.lowercased()
@@ -100,6 +104,7 @@ public struct ShareResult: Decodable, Sendable {
   public let partial: Bool
   public let placesSkipped: Bool
   public var isSearching: Bool { status == "processing" }
+  var awaitsPins: Bool { !spots.contains { $0.lat != nil } }
   public var skeletonCount: Int { isSearching && !spots.isEmpty ? max(0, Self.previewLimit - spots.count) : 0 }
 
   private enum CodingKeys: CodingKey { case status, previewNames, places, cities, placePins, partial, placesSkipped }

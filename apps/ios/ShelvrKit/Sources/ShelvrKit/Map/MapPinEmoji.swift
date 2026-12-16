@@ -1,42 +1,8 @@
 import Foundation
+import ShelvrInbox
 
 extension MapPlace {
-  static let categories = [
-    "Restaurant": "🍽️",
-    "FoodMarket": "🛒",
-    "Cafe": "☕",
-    "Bakery": "🥐",
-    "Nightlife": "🍸",
-    "Brewery": "🍺",
-    "Winery": "🍷",
-    "Distillery": "🥃",
-    "Museum": "🏛️",
-    "Landmark": "📸",
-    "NationalMonument": "🏛️",
-    "Castle": "🏰",
-    "Fortress": "🏰",
-    "Park": "🌳",
-    "NationalPark": "🏞️",
-    "Hiking": "🥾",
-    "Beach": "🏖️",
-    "Theater": "🎭",
-    "MovieTheater": "🎬",
-    "MusicVenue": "🎵",
-    "Stadium": "🏟️",
-    "Zoo": "🦁",
-    "Aquarium": "🐠",
-    "Planetarium": "🔭",
-    "Spa": "💆",
-    "FitnessCenter": "🏋️",
-    "AmusementPark": "🎢",
-    "Bowling": "🎳",
-    "GoKart": "🏎️",
-    "MiniGolf": "⛳",
-    "RockClimbing": "🧗",
-    "Skating": "⛸️",
-    "Store": "🛍️",
-    "Hotel": "🛏️",
-  ]
+  static let categories = PlaceGlyph.categories
 
   static let kindEmoji: [PlaceKind: String] = [
     .food: "🍽️",
@@ -49,33 +15,7 @@ extension MapPlace {
     .stay: "🛏️",
   ]
 
-  private static let cuisines = [
-    "burger": "🍔",
-    "pizza": "🍕",
-    "tacos": "🌮",
-    "sushi": "🍣",
-    "noodles": "🍜",
-    "dumplings": "🥟",
-    "bbq": "🍖",
-    "steak": "🥩",
-    "seafood": "🦞",
-    "curry": "🍛",
-    "pasta": "🍝",
-    "donuts": "🍩",
-    "ice cream": "🍨",
-    "bakery": "🥐",
-    "bagels": "🥯",
-    "dessert": "🍰",
-    "coffee": "☕",
-    "tea": "🍵",
-    "beer": "🍺",
-    "wine": "🍷",
-    "cocktails": "🍸",
-    "brunch": "🥞",
-    "sandwiches": "🥪",
-    "salad": "🥗",
-    "chicken": "🍗",
-  ]
+  private static let cuisines = PlaceGlyph.cuisines
 
   private static let names: [([String], String)] = [
     (["burger", "burgers", "smash"], "burger"),
@@ -112,13 +52,8 @@ extension MapPlace {
   }
 
   public var emoji: String? {
-    let categoryEmoji = category.flatMap { Self.categories[$0] }
-    if category == nil || ["Restaurant", "Cafe", "Bakery", "Nightlife"].contains(category ?? "") {
-      if let cuisine, let emoji = Self.cuisines[cuisine] { return emoji }
-      if let icon = Self.cuisineIcon(named: name) { return icon }
-    }
-    if let categoryEmoji { return categoryEmoji }
-    return preferredPinKind.flatMap { Self.kindEmoji[$0] }
+    PlaceGlyph.emoji(category: category, cuisine: cuisine, nameIcon: Self.cuisineIcon(named: name))
+      ?? preferredPinKind.flatMap { Self.kindEmoji[$0] }
   }
 
   static func stopIcon(_ key: String) -> String? {
