@@ -75,11 +75,16 @@ public enum SaveSpotReveal: Equatable, Sendable {
     link.path.count == 2 && link.path.first == "spots" && link.query.contains { $0.name == "source" && $0.value == "share" }
   }
 
-  public static func worthOpening(_ save: LibrarySave?) -> Bool {
-    guard let save, save.status != "failed", save.status != "unavailable" else { return false }
-    guard save.status == "ready" else { return true }
-    if case .spots = result(save: save, loaded: true, waited: 0, readyFor: .infinity) { return true }
-    return false
+  public enum Lookup: Equatable, Sendable { case open, wait, skip }
+
+  public static func lookup(_ save: LibrarySave?) -> Lookup {
+    guard let save, save.status != "failed", save.status != "unavailable" else { return .skip }
+    guard save.status == "ready" else { return .open }
+    switch result(save: save, loaded: true, waited: 0, readyFor: 0) {
+    case .spots: return .open
+    case .finding: return .wait
+    case .map: return .skip
+    }
   }
 
   public static func skipReason(save: LibrarySave?, loaded: Bool, waited: TimeInterval) -> String {

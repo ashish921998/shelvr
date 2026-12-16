@@ -13,13 +13,14 @@ import Testing
   var sentNotes: [String] = []
   var noteSources: [SaveSource] = []
   var refuseLink = false
+  var refusalCode = "pro_required"
   var onLink: (() throws -> Void)?
   var onUpload: (() async -> Void)?
 
   func saveLink(_ url: String, operationID: String, source: SaveSource, analyticsSessionID: String?, checkpoint: () throws -> Void) throws -> String {
     try checkpoint()
     try onLink?()
-    if refuseLink { throw ClientError.ConvexError(data: #"{"code":"pro_required"}"#) }
+    if refuseLink { throw ClientError.ConvexError(data: #"{"code":"\#(refusalCode)"}"#) }
     #expect(source == .shareExtension)
     sentLinks.append(url)
     linkSessions.append(analyticsSessionID)
@@ -166,6 +167,7 @@ private final class RecordingPhotoMutations: PhotoMutationClient {
     let refusal = try #require(await processor.drain(owner: "first", observe: { events.append($0) }))
     #expect(refusal.copyKey == "freePlan.leftBody")
     #expect(refusal.requiresPro)
+    #expect(!refusal.canRetry)
     let delivery = try #require(refusal.share).delivery.get()
     #expect(delivery.operationID == link.operationID)
     let attempt = ShareInboxProcessor.Attempt(delivery)
@@ -405,5 +407,22 @@ private func queuePhoto(in inbox: ShareInbox) throws {
     })
     #expect(failure != nil)
     #expect(reported == [shareOrder[0], shareOrder[2]])
+  }
+}
+
+@MainActor @Test func onlyARefusalThatCanSucceedLaterOffersTryAgain() async throws {
+  try await withShareInbox { inbox in
+    try inbox.activate("first")
+    let stage = try inbox.stage(owner: "first")
+    try inbox.publish([InboxPayload(kind: .link, value: "https://example.com/first")], in: stage)
+    let saver = RecordingShareSaver()
+    let processor = ShareInboxProcessor(inbox: inbox, saver: saver)
+    saver.refuseLink = true
+    for (code, retry) in [("image_too_large", false), ("image_empty", false), ("photo_limit", false), ("boom", true)] {
+      saver.refusalCode = code
+      let refusal = try #require(await processor.drain(owner: "first", observe: { _ in }))
+      #expect(refusal.canRetry == retry, "\(code)")
+      #expect(!refusal.requiresPro)
+    }
   }
 }

@@ -10,6 +10,8 @@ struct SaveSpotRevealView: View {
   let skip: (String) -> Void
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
+  @Environment(\.dismiss) private var dismiss
+  @Environment(\.scenePhase) private var scenePhase
   @State private var save: LibrarySave?
   @State private var loaded = false
   @State private var started = Date()
@@ -85,6 +87,18 @@ struct SaveSpotRevealView: View {
     }
     .onAppear { editing = false; shown = true }
     .onDisappear { shown = false; if !editing { leave("back") } }
+    .onChange(of: scenePhase) { _, phase in if phase == .background { _ = persist() } }
+    .navigationBarBackButtonHidden(!staged.isEmpty)
+    .toolbar {
+      if !staged.isEmpty {
+        ToolbarItem(placement: .topBarLeading) {
+          Button { Task { await leaveAfterWrite(.back) } } label: {
+            Label(copy("common.back"), systemImage: "chevron.backward")
+          }
+          .disabled(busy)
+        }
+      }
+    }
     .task {
       do {
         for try await entry in backend.librarySave(id: id) {
@@ -119,7 +133,7 @@ struct SaveSpotRevealView: View {
       cards(pins: pins, spots: spots, showCity: cities.count > 1)
       Group {
         switch action {
-        case .done, .fix:
+        case .done, .fix, .back:
           Button(copy("common.done")) { Task { await leaveAfterWrite(doneExit(spots, cities: cities)) } }
         case let .city(city):
           Button(copy("spots.openCity", ["city": city])) {
@@ -206,7 +220,7 @@ struct SaveSpotRevealView: View {
       let retry: Exit = switch failedExit {
       case .city, .map: current
       case .done: done
-      case .fix: failedExit
+      case .fix, .back: failedExit
       }
       Button(copy("common.retry")) { Task { await leaveAfterWrite(retry) } }.bold()
     }
@@ -252,6 +266,8 @@ struct SaveSpotRevealView: View {
       log("fix")
       editing = true
       fix()
+    case .back:
+      dismiss()
     }
   }
 
@@ -403,7 +419,7 @@ private struct MissingPlaceCard: View {
 }
 
 private enum Exit {
-  case done(MapFocus?), city(String), map(MapFocus), fix
+  case done(MapFocus?), city(String), map(MapFocus), fix, back
 }
 
 @MainActor private final class Writes {

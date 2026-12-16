@@ -41,7 +41,7 @@ private func readySave(_ cities: [String], _ pins: String) throws -> LibrarySave
   let save = try readySave(["A", "B"], #"{"name":"Unmapped","city":"A"},{"name":"Half","city":"B","lat":1},{"name":"Bare"}"#)
   #expect(SaveSpotReveal.result(save: save, loaded: true, waited: 0, readyFor: 5) == .finding)
   #expect(SaveSpotReveal.result(save: save, loaded: true, waited: 0, readyFor: 10) == .map)
-  #expect(!SaveSpotReveal.worthOpening(save))
+  #expect(SaveSpotReveal.lookup(save) == .wait)
 }
 
 @Test func spotRevealShowsACitylessPlaceOfAMultiCitySaveWithoutGuessingItsCity() throws {
@@ -49,7 +49,7 @@ private func readySave(_ cities: [String], _ pins: String) throws -> LibrarySave
   let reveal = SaveSpotReveal.result(save: save, loaded: true, waited: 0, readyFor: 0)
   #expect(reveal == .spots(["A", "B"], [], unplaced: save.placePins ?? []))
   #expect((save.placePins ?? []).allSatisfy { SaveSpotReveal.city(of: $0, in: ["A", "B"]) == nil })
-  #expect(SaveSpotReveal.worthOpening(save))
+  #expect(SaveSpotReveal.lookup(save) == .open)
 }
 
 @Test func spotRevealShowsAnExactRepeatOnceAndKeepsNearbyNamesakes() throws {
@@ -93,18 +93,19 @@ private func readySave(_ cities: [String], _ pins: String) throws -> LibrarySave
   let first = SaveSpotReveal.result(save: save, loaded: true, waited: 0, readyFor: 0)
   for _ in 0..<20 { #expect(SaveSpotReveal.result(save: save, loaded: true, waited: 30, readyFor: 30) == first) }
   #expect(first == .spots(["A", "C", "B"], [1, 3, 0, 2].map { (save.placePins ?? [])[$0] }, unplaced: []))
-  #expect(SaveSpotReveal.worthOpening(save))
+  #expect(SaveSpotReveal.lookup(save) == .open)
 }
 
-@Test func aSharedSaveIsWorthOpeningOnlyWhileReadingOrWithSpots() throws {
+@Test func aSharedSaveOpensWhileReadingOrWithSpotsAndWaitsForPinsStillComing() throws {
   func save(_ json: String) throws -> LibrarySave {
     try JSONDecoder().decode(LibrarySave.self, from: Data(#"{"_id":"a","_creationTime":1,"# .utf8 + Data(json.utf8)))
   }
-  #expect(SaveSpotReveal.worthOpening(try save(#""status":"processing"}"#)))
-  #expect(SaveSpotReveal.worthOpening(try save(#""status":"ready","cities":["B"],"placePins":[{"name":"First","city":"B","lat":1,"lng":1}]}"#)))
-  #expect(!SaveSpotReveal.worthOpening(try save(#""status":"ready","cities":["B"]}"#)))
-  #expect(!SaveSpotReveal.worthOpening(try save(#""status":"failed"}"#)))
-  #expect(!SaveSpotReveal.worthOpening(nil))
+  #expect(SaveSpotReveal.lookup(try save(#""status":"processing"}"#)) == .open)
+  #expect(SaveSpotReveal.lookup(try save(#""status":"ready","cities":["B"],"placePins":[{"name":"First","city":"B","lat":1,"lng":1}]}"#)) == .open)
+  #expect(SaveSpotReveal.lookup(try save(#""status":"ready","cities":["B"]}"#)) == .wait)
+  #expect(SaveSpotReveal.lookup(try save(#""status":"ready"}"#)) == .skip)
+  #expect(SaveSpotReveal.lookup(try save(#""status":"failed"}"#)) == .skip)
+  #expect(SaveSpotReveal.lookup(nil) == .skip)
 }
 
 @Test func severalSharesOpenTheNewestAndQueueTheRestBehindTheBanner() throws {
