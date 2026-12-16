@@ -194,9 +194,10 @@ struct CityTripView: View {
 
   private func dayChips(_ trip: CityTrip) -> some View {
     let shown = trip.valid(focus)
+    let inviteAction: (() -> Void)? = sharedOnly || shareFailed || !shareLoaded ? nil : { invite() }
     return VStack(alignment: .leading, spacing: 8) {
       TripSummaryHeader(trip: trip, editStay: sharedOnly ? nil : { editingStay = true },
-        invite: sharedOnly || shareFailed || !shareLoaded ? nil : invite, inviting: shareGate.busy)
+        invite: inviteAction, inviting: shareGate.busy)
       ScrollView(.horizontal, showsIndicators: false) {
         HStack(spacing: 8) {
           chip(copy("tripPlanner.overview"), color: nil, on: shown == .all) { choose(.all, in: trip) }
