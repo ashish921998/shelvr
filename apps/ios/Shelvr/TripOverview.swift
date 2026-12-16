@@ -93,6 +93,7 @@ struct TripDayCard: View {
   let day: Int
   let open: () -> Void
   @Environment(\.copy) private var copy
+  @Environment(\.locale) private var locale
   @Environment(\.palette) private var palette
 
   var body: some View {
@@ -105,7 +106,7 @@ struct TripDayCard: View {
             Circle().fill(palette.tripDay(day)).frame(width: 10, height: 10).accessibilityHidden(true)
             Text(title).font(.headline).foregroundStyle(palette.foreground)
           }
-          Text(stops.isEmpty ? copy("tripSetup.emptyDay") : copy("homePlaces.spotCount", count: stops.count))
+          Text(stops.isEmpty ? copy("tripSetup.emptyDay") : details(stops))
             .font(.subheadline).foregroundStyle(palette.muted)
           if let date = trip.date(ofDay: day) {
             Text(date.formatted(.dateTime.weekday(.wide).month(.abbreviated).day().locale(Locale(identifier: copy.locale))))
@@ -123,6 +124,13 @@ struct TripDayCard: View {
     .buttonStyle(HomeChromePressStyle())
     .accessibilityElement(children: .combine)
     .accessibilityHint(day == 0 ? copy("tripPlanner.showUnplanned") : copy("tripPlanner.showDay", ["day": day.formatted()]))
+  }
+
+  private func details(_ stops: [CityTrip.Stop]) -> String {
+    let spots = copy("homePlaces.spotCount", count: stops.count)
+    let km = day > 0 ? trip.timeline(for: day).km : 0
+    guard km >= 0.1 else { return spots }
+    return TripTimeText.distance(km, locale: locale) + " · " + spots
   }
 
   private var title: String {
