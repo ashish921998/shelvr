@@ -2,9 +2,13 @@ import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
 import {
+  isValidTimezone,
   localHour,
+  localHourOnDayAt,
   nextLocalHourAt,
   nextWeeklyDigestAt,
+  parseTimezoneInput,
+  resolveTimezone,
 } from "./notificationSchedule";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -74,6 +78,48 @@ describe("daily reminder slot", () => {
           expect(at).toBeGreaterThan(now);
           expect(at - now).toBeLessThanOrEqual(DAY_MS + 2 * 60 * 60 * 1000);
           expect(localHour(at, tz)).toBe(hour);
+        },
+      ),
+    );
+  });
+});
+
+describe("a time zone a client sent", () => {
+  const anyZone = fc.oneof(
+    fc.string({ maxLength: 80 }),
+    zone,
+    zone.map((tz) => ` ${tz.toLowerCase()} `),
+    fc.constantFrom("", "Mars/Olympus", "+05:30", "Etc/GMT+99", "x".repeat(65)),
+  );
+
+  it("is refused on the way in or stored as a zone Intl accepts", () => {
+    fc.assert(
+      fc.property(anyZone, (tz) => {
+        let stored: string | undefined;
+        try {
+          stored = parseTimezoneInput(tz);
+        } catch {
+          return;
+        }
+        expect(stored !== undefined && isValidTimezone(stored)).toBe(true);
+      }),
+    );
+  });
+
+  it("never makes scheduling throw, even when it is garbage (pr21b)", () => {
+    fc.assert(
+      fc.property(
+        instant,
+        anyZone,
+        fc.integer({ min: 0, max: 23 }),
+        (now, tz, hour) => {
+          expect(isValidTimezone(resolveTimezone(tz))).toBe(true);
+          expect(nextWeeklyDigestAt(now, tz)).toBeGreaterThan(now);
+          expect(nextLocalHourAt(now, tz, hour)).toBeGreaterThan(now);
+          expect(localHour(now, tz)).toBeGreaterThanOrEqual(0);
+          expect(
+            Number.isFinite(localHourOnDayAt("2026-03-08", 1, hour, tz)),
+          ).toBe(true);
         },
       ),
     );

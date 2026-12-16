@@ -128,7 +128,7 @@ Check here before searching. Paths that start with `convex/` are under `apps/bac
 - **Proving save processing settles once:** `tools/formal/save-processing`
   model-checks one save's runs, Retry, note edits, the stale sweep,
   `finalizeItem` and `failItem` in TLA+ (one `item_processed` event per run, no
-  write from a superseded run, every processing save settles). Run
+  finalize or fail from a superseded run, every processing save settles). Run
   `tools/formal/run-tlc.sh tools/formal/save-processing/SaveProcessing.tla`
   before changing who owns a run or when those functions send telemetry.
 - **Pull requests:** fill in `.github/pull_request_template.md`.
