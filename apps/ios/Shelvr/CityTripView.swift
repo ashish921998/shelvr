@@ -120,13 +120,13 @@ struct CityTripView: View {
               .disabled(changingDays)
             }
             if !sharedOnly {
-              Button(copy(trip.cover == nil ? "tripSetup.cover" : "tripSetup.changeCover")) { pickingCover = true }
+              Button(copy(trip.cover == nil ? "tripSetup.cover" : "tripSetup.changeCover")) { pickingCover = true }.disabled(writing)
               if trip.cover != nil {
-                Button(copy("tripSetup.removeCover"), role: .destructive) { change { try await backend.setTripCover(id, cover: nil) } }
+                Button(copy("tripSetup.removeCover"), role: .destructive) { change(clearPrevious: false) { try await backend.setTripCover(id, cover: nil) } }.disabled(writing)
               }
             }
             if shareToken != nil {
-              Button(copy("tripShare.revoke"), role: .destructive) { confirmingRevoke = true }
+              Button(copy("tripShare.revoke"), role: .destructive) { confirmingRevoke = true }.disabled(writing)
             }
             Button(copy("tripPlanner.delete"), role: .destructive) { confirmingDeletion = true }
           } label: { Label(copy("tripPlanner.tripActions"), systemImage: "ellipsis.circle") }
@@ -135,7 +135,7 @@ struct CityTripView: View {
         .onChange(of: coverItem) { _, item in
           guard let item else { return }
           coverItem = nil
-          change {
+          change(clearPrevious: false) {
             guard let data = try await item.loadTransferable(type: Data.self), let jpeg = TripCoverImage.jpeg(data) else { throw CocoaError(.fileReadCorruptFile) }
             try await backend.setTripCover(id, cover: jpeg.base64EncodedString())
           }
@@ -144,7 +144,7 @@ struct CityTripView: View {
           Button(copy("common.cancel"), role: .cancel) {}
           Button(copy("tripShare.revoke"), role: .destructive) {
             guard let token = shareToken else { return }
-            change { try await backend.client.mutation("tripShares:revokeShare", with: ["tripId": id, "token": token]) }
+            change(clearPrevious: false) { try await backend.client.mutation("tripShares:revokeShare", with: ["tripId": id, "token": token]) }
           }
         } message: { Text(copy("tripShare.revokeBody")) }
         .confirmationDialog(copy("tripPlanner.deleteTitle"), isPresented: $confirmingDeletion, titleVisibility: .visible) {
