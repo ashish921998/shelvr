@@ -7,6 +7,9 @@ import Testing
   #expect(PlaceIdentity.words("Café² ①") == ["cafe2", "1"])
   #expect(PlaceIdentity.words("ร้านกาแฟ") == ["รานกาแฟ"])
   #expect(PlaceIdentity.key("Ca🅐fe") == "cafe")
+  #expect(PlaceIdentity.key("ΤΑΒΕΡΝΑ ΝΙΚΟΣ") == "ταβερνανικος")
+  #expect(PlaceIdentity.key("ΤΑΒΕΡΝΑ ΝΙΚΟΣ") == PlaceIdentity.key("Ταβέρνα Νίκος"))
+  #expect(PlaceIdentity.words("Ab\0cd ef") == ["ab", "cd", "ef"])
   #expect(PlaceIdentity.nameWithin("ﬁore", "Hotel Fiore"))
   #expect(!PlaceIdentity.nameWithin("", "Hotel Fiore"))
 }

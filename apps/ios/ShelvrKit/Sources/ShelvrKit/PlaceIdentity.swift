@@ -4,11 +4,11 @@ enum PlaceIdentity {
   static func key(_ name: String) -> String {
     let trimmed = name.split(whereSeparator: \.isWhitespace).joined(separator: " ")
     let clipped = trimmed.utf16.count > 80 ? String(decoding: trimmed.utf16.prefix(79), as: UTF16.self) : trimmed
-    return String(String(unmarked(clipped)).lowercased().unicodeScalars.filter(letterOrNumber))
+    return String(lower(String(unmarked(clipped))).unicodeScalars.filter(letterOrNumber))
   }
 
   static func words(_ name: String) -> [String] {
-    let normalized = String(unmarked(name)).lowercased().replacing(/['’ʼ]/, with: "")
+    let normalized = lower(String(unmarked(name))).replacing(/['’ʼ]/, with: "")
     return normalized.unicodeScalars.split(whereSeparator: { !letterOrNumber($0) }).map(String.init)
   }
 
@@ -30,6 +30,10 @@ enum PlaceIdentity {
     _ otherName: String, _ otherLat: Double, _ otherLng: Double) -> Bool {
     guard km(lat, lng, otherLat, otherLng) <= 0.3 else { return false }
     return key(name) == key(otherName) || nameWithin(name, otherName)
+  }
+
+  private static func lower(_ text: String) -> String {
+    text.replacing("\0", with: " ").lowercased(with: nil)
   }
 
   private static func unmarked(_ text: String) -> String.UnicodeScalarView {
