@@ -1012,6 +1012,21 @@
     <string name="setup_instagramBody" formatted="false">Share a reel, or save a screenshot of a spot.</string>
     <string name="setup_paste" formatted="false">Paste a list</string>
     <string name="setup_pasteBody" formatted="false">Got spots in your Notes? Paste them in.</string>
+    <string name="howToShare_title" formatted="false">Save from any app</string>
+    <string name="howToShare_lead" formatted="false">Found a spot? Send it to Shelvr from the share sheet. We find the places and pin them on your map.</string>
+    <string name="howToShare_share" formatted="false">Tap Share</string>
+    <string name="howToShare_shareBody" formatted="false">The arrow or paper plane in most apps.</string>
+    <string name="howToShare_more" formatted="false">No Shelvr? Tap More</string>
+    <string name="howToShare_moreBody" formatted="false">Swipe to the end of the app row.</string>
+    <string name="howToShare_pick" formatted="false">Tap Shelvr</string>
+    <string name="howToShare_pickBody" formatted="false">That\'s it. The spots land on your map.</string>
+    <string name="howToShare_sourcesTitle" formatted="false">Works with</string>
+    <string name="howToShare_tiktokBody" formatted="false">Tap the Share arrow beside the video.</string>
+    <string name="howToShare_instagramBody" formatted="false">Tap the paper plane, then Share to…</string>
+    <string name="howToShare_screenshot" formatted="false">Screenshot</string>
+    <string name="howToShare_screenshotBody" formatted="false">Share it from Photos. We read the place name off the picture.</string>
+    <string name="howToShare_mapsBody" formatted="false">Share a place, or paste a whole list.</string>
+    <string name="howToShare_addScreenshot" formatted="false">Add a screenshot</string>
     <string name="onboarding_openerSaveTitle" formatted="false">Saved it.</string>
     <string name="onboarding_openerSaveAccent" formatted="false">Now go there.</string>
     <string name="onboarding_openerSaveBody" formatted="false">Share a TikTok or reel. Shelvr finds the places.</string>

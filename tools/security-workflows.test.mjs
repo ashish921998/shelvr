@@ -32,7 +32,7 @@ test("Claude review verifies the published Bun checksum inside its download retr
   assert.ok(retryLoop);
   assert.match(
     retryLoop,
-    /--clobber &&\s+echo "951ee2aee855f08595aeec6225226a298d3fea83a3dcd6465c09cbccdf7e848f  \$RUNNER_TEMP\/review-bun\.zip" \| sha256sum --check --status; then\s+break/,
+    /--clobber &&\s+echo "bf8ccbfb2b0b80159e0f9a6d15c55317add8077534dbc6130a3edb52fccb395c  \$RUNNER_TEMP\/review-bun\.zip" \| sha256sum --check --status; then\s+break/,
   );
 });
 
