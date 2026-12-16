@@ -81,10 +81,9 @@ private func mine(_ pin: EditablePlace, item: String = "s1") throws -> MapPlace 
   let single = try #require(MapFocus(itemID: "s1", pin: kept[0]))
   #expect(single.target(in: onMap).matchedEveryPlace)
   #expect(!single.target(in: []).matchedEveryPlace)
-  #expect(focus.awaitsFresherList([]))
-  #expect(focus.awaitsFresherList([elsewhere]))
-  #expect(!focus.awaitsFresherList([onMap[0], elsewhere]))
-  #expect(!focus.awaitsFresherList(onMap))
+  #expect(focus.reshows(after: focus.target(in: [onMap[0], elsewhere]), in: onMap))
+  #expect(!focus.reshows(after: focus.target(in: [onMap[0]]), in: [onMap[0], elsewhere]))
+  #expect(!focus.reshows(after: focus.target(in: onMap), in: []))
 }
 
 @Test func goOutFromTheMapKeepsTheCityInViewAndOffersOnlyASavedPlaceInIt() throws {

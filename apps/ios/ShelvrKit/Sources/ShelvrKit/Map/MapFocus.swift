@@ -37,8 +37,12 @@ public struct MapFocus: Hashable, Sendable {
     return Self.label(of: place, in: saved).map { .pin(label: $0, sheet: place) } ?? .area(place)
   }
 
-  public func awaitsFresherList(_ saved: [MapPlace]) -> Bool {
-    !target(in: saved).matchedEveryPlace && !saved.contains { $0.source == place.source }
+  public func reshows(after shown: Target, in saved: [MapPlace]) -> Bool {
+    switch (shown, target(in: saved)) {
+    case (.area, .pin): true
+    case let (.overview(before, _), .overview(after, _)): after.count > before.count
+    default: false
+    }
   }
 
   private static func label(of place: MapPlace, in saved: [MapPlace]) -> String? {

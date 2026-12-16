@@ -32,7 +32,7 @@ struct SavedPlacesMap: View {
   @State private var retry = 0
   @State private var viewport: MapViewport?
   @State private var cameraCommand: MapCameraCommand?
-  @State private var unsettledFocus: MapFocus?
+  @State private var unsettledFocus: (request: MapFocus, shown: MapFocus.Target)?
   @State private var topControlsHeight: CGFloat = 50
   @State private var bottomControlsHeight: CGFloat = 48
   @State private var locateFrame: CGRect?
@@ -102,8 +102,8 @@ struct SavedPlacesMap: View {
       }
       .onChange(of: selectedLabelID.flatMap { id in saved?.first { $0.id == id } }, initial: true) { _, place in inspected = place }
       .onChange(of: saved) {
-        guard let pending = unsettledFocus, !pending.awaitsFresherList(saved ?? []) else { return }
-        show(pending)
+        guard let pending = unsettledFocus, pending.request.reshows(after: pending.shown, in: saved ?? []) else { return }
+        show(pending.request)
       }
       .onChange(of: saved != nil && (discoverResponse != nil || errors.contains("discover")), initial: true) { _, settled in
         guard settled, !reportedOpen, let saved else { return }
@@ -213,8 +213,9 @@ struct SavedPlacesMap: View {
     focus = nil
     guard backend.userID != nil else { return }
     location.cancel()
-    defer { unsettledFocus = request.awaitsFresherList(saved ?? []) ? request : nil }
-    switch request.target(in: saved ?? []) {
+    let target = request.target(in: saved ?? [])
+    defer { unsettledFocus = target.matchedEveryPlace ? nil : (request, target) }
+    switch target {
     case let .pin(label, sheet):
       reveal([label], framing: [sheet])
       selectedLabelID = label
