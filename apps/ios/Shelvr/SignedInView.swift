@@ -26,6 +26,7 @@ struct SignedInView: View {
   @State private var savedLink: AppLink?
   @State private var parkedShares: [AppLink] = []
   @State private var returnedTo: [AppLink]?
+  @State private var returnedTab: HomeTab?
   @Environment(\.scenePhase) private var scenePhase
   @State private var inspected: MapPlace?
   @State private var homeBarHeight: CGFloat = 0
@@ -64,7 +65,7 @@ struct SignedInView: View {
   }
 
   private var reviewPromptReady: Bool {
-    returnedFromSave && path.isEmpty && billing == nil && !access.loading && !access.locked
+    returnedFromSave && parkedShares.isEmpty && path.isEmpty && billing == nil && !access.loading && !access.locked
       && !mapSearchFocused && !cancelSurveyShowing
   }
 
@@ -353,18 +354,25 @@ struct SignedInView: View {
     }
     .onChange(of: path) { previous, path in
       let fromShare = previous.last?.query.contains { $0.name == "source" && $0.value == "share" } == true
-      returnedFromSave = savedLink == nil && parkedShares.isEmpty && !fromShare && ReviewPrompt.returnedFromSave(from: previous, to: path)
+      returnedFromSave = savedLink == nil && !fromShare && ReviewPrompt.returnedFromSave(from: previous, to: path)
       if path.last != .librarySearch { librarySearchSeed = nil }
       if !path.isEmpty { savedLink = nil }
       parkedShares.removeAll { parked in path.contains { $0.path == parked.path } }
     }
     .onChange(of: scenePhase, initial: true) { _, phase in
-      if phase == .background { returnedTo = nil } else if phase == .active, returnedTo == nil { returnedTo = path }
+      if phase == .background {
+        returnedTo = nil
+        returnedTab = nil
+      } else if phase == .active, returnedTo == nil {
+        returnedTo = path
+        returnedTab = tab
+      }
     }
     .onChange(of: backend.userID) {
       savedLink = nil
       parkedShares = []
       returnedTo = nil
+      returnedTab = nil
       inspected = nil
     }
     .onChange(of: pendingLink, initial: true) { _, link in
@@ -401,7 +409,8 @@ struct SignedInView: View {
     case ["paywall"]: billing = .paywall
     case ["sign-in"]: break
     case _ where SaveSpotReveal.fromShare(link):
-      let landed = SaveSpotReveal.arrive(link, over: path, returnedTo: returnedTo, parked: parkedShares)
+      let landed = SaveSpotReveal.arrive(link, over: path, returnedTo: returnedTo, sameTab: returnedTab.map { $0 == tab } ?? true,
+        parked: parkedShares)
       parkedShares = landed.parked
       if let open = landed.open { setPath([open]) }
     default: setPath([link])

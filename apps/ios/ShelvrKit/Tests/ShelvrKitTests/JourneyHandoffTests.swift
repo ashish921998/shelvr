@@ -47,6 +47,9 @@ private func mine(_ pin: EditablePlace, item: String = "s1") throws -> MapPlace 
   let fixing = [AppLink.item("s9"), try #require(AppLink("/edit-save-places?itemId=s9"))]
   #expect(SaveSpotReveal.arrival(of: second, over: fixing, returnedTo: fixing) == .park(parkedSecond))
   #expect(SaveSpotReveal.arrival(of: share, over: [.city("Miami"), share], returnedTo: []) == .ignore)
+  #expect(SaveSpotReveal.arrival(of: share, over: [], returnedTo: [], sameTab: false) == .park(review))
+  let switched = SaveSpotReveal.arrive(share, over: [], returnedTo: [], sameTab: false, parked: [])
+  #expect(switched.open == nil && switched.parked == [review])
 }
 
 @Test func doneFramesOnlyTheKeptPlacesOfTheChosenCity() throws {
