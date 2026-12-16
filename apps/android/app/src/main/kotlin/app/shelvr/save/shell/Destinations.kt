@@ -69,7 +69,7 @@ fun Destination(
             PersonalAccess(leave) { AddSpotsScreen(shell::open) }
         }
         link.path == listOf("how-to-share") -> DestinationScaffold(stringResource(R.string.addSheet_howToShare), leave) {
-            PersonalAccess(leave) { HowToShareScreen() }
+            PersonalAccess(leave) { HowToShareScreen(shell::open) }
         }
         library != null -> LibraryDestination(library, shell, openUrl, leave)
         city != null -> CityFlow(city, onExit = leave, openOther = shell::open)
