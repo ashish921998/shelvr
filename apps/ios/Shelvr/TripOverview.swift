@@ -17,7 +17,10 @@ struct TripSummaryHeader: View {
       HStack(spacing: 12) {
         if !typeSize.isAccessibilitySize {
           Color.secondary.opacity(0.12)
-            .overlay { LibraryCityPhoto(city: LibraryCity(named: trip.city), height: 52, sceneryOnly: true) }
+            .overlay {
+              if let cover = trip.cover { TripCover(base64: cover, side: 52) }
+              else { LibraryCityPhoto(city: LibraryCity(named: trip.city), height: 52, sceneryOnly: true) }
+            }
             .frame(width: 52, height: 52)
             .clipShape(RoundedRectangle(cornerRadius: ShelvrStyle.Radius.tile, style: .continuous))
             .accessibilityHidden(true)
