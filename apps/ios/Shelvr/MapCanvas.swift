@@ -225,9 +225,14 @@ struct MapCanvas: UIViewControllerRepresentable {
 
     private func hasActiveGesture(_ view: UIView) -> Bool {
       for gesture in view.gestureRecognizers ?? [] {
-        if gesture.state == .began || gesture.state == .changed { return true }
+        if gesture.state == .began || gesture.state == .changed || isZoomTap(gesture) { return true }
       }
       return view.subviews.contains(where: hasActiveGesture)
+    }
+
+    private func isZoomTap(_ gesture: UIGestureRecognizer) -> Bool {
+      guard let tap = gesture as? UITapGestureRecognizer, tap.state == .ended else { return false }
+      return tap.numberOfTapsRequired > 1 || tap.numberOfTouchesRequired > 1
     }
 
     func mapView(_ map: MKMapView, regionDidChangeAnimated animated: Bool) {
