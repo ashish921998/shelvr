@@ -5,7 +5,7 @@ import {
   type DefaultFunctionArgs,
   type RegisteredAction,
 } from "convex/server";
-import { api, internal } from "./_generated/api";
+import { internal } from "./_generated/api";
 import type { ActionCtx } from "./_generated/server";
 import { findProductLinks, processItem, steerItemForSpace } from "./ai";
 import { recommendForSpace } from "./aiRecommendForSpace";
@@ -15,6 +15,7 @@ import {
   setTestConsent,
 } from "./test.setup";
 import { aiAllowed } from "./aiConsent";
+import { readShareProgress } from "./items";
 
 const streamObject = vi.hoisted(() => vi.fn());
 const generateObject = vi.hoisted(() => vi.fn());
@@ -537,9 +538,7 @@ async function sharedLink() {
     });
   });
   const progress = (owner = f.userId) =>
-    f.t
-      .withIdentity({ subject: `${owner}|session` })
-      .query(api.items.shareProgress, { id: f.itemId });
+    f.t.run((ctx) => readShareProgress(ctx, owner, f.itemId));
   return { ...f, runId, progress };
 }
 

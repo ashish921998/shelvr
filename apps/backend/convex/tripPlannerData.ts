@@ -796,47 +796,6 @@ async function savedStop(
   return savedStopFromPin(item, pin);
 }
 
-export const fillBlankTripDay = authedMutation({
-  args: { tripId: v.id("tripPlans"), day: v.number() },
-  returns: v.number(),
-  handler: async (ctx, args) => {
-    const plan = await editablePlan(ctx, args.tripId, ctx.userId);
-    const day = checkedDay(plan, args.day);
-    if (!plan.countries?.length || day === UNPLANNED_DAY) return 0;
-    const stops = await stopsOf(ctx, plan._id);
-    if (stops.some((stop) => stop.day === day)) return 0;
-    const limit = Math.min(
-      MAX_TRIP_STOPS - stops.length,
-      STOPS_PER_DAY[plan.pace],
-    );
-    const picks: NewStop[] = [];
-    const centre = tripCentre(plan, stops);
-    for (const item of await tripSaves(ctx, plan, ctx.userId, centre)) {
-      for (const pin of tripPins(item, plan, centre)) {
-        if (picks.length >= limit) break;
-        const place = savedStopFromPin(item, pin);
-        if (
-          stops.some((stop) => sameTripPlace(stop, place)) ||
-          picks.some((stop) => sameTripPlace(stop, place))
-        )
-          continue;
-        picks.push(place);
-      }
-      if (picks.length >= limit) break;
-    }
-    for (const [order, place] of picks.entries())
-      await ctx.db.insert("tripStops", {
-        ...place,
-        tripId: plan._id,
-        userId: ctx.userId,
-        day,
-        order,
-      });
-    if (picks.length > 0) await recount(ctx, plan);
-    return picks.length;
-  },
-});
-
 export const applyTripDaySuggestions = authedMutation({
   args: {
     tripId: v.id("tripPlans"),
