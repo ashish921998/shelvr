@@ -392,7 +392,7 @@ struct CityDateView: View {
     } else if plansFailed {
       Button(copy("common.retry")) { plansAttempt += 1 }.buttonStyle(ShelvrPrimaryStyle(compact: true))
     } else {
-      Button { Task { await save(stops) } } label: {
+      Button { Task { await save(stops, kind: result?.kind) } } label: {
         if saving { ProgressView().tint(palette.onInk) } else { Text(copy("datePlan.saveToDay", ["day": shortDay])) }
       }
       .buttonStyle(ShelvrPrimaryStyle(compact: true))
@@ -540,11 +540,10 @@ struct CityDateView: View {
     }
   }
 
-  private func save(_ stops: [EveningStop], canOffer: Bool = true) async {
+  private func save(_ stops: [EveningStop], kind: String?, canOffer: Bool = true) async {
     guard !saving, let owner = backend.userID else { return }
     let session = backend.sessionGeneration
     let day = day
-    let kind = result?.kind
     let replaced = replacing ?? dayPlans?.first { $0.hasSamePlaces(stops) && !$0.matches(stops) }
     let editing = replacing != nil
     saving = true
@@ -564,7 +563,7 @@ struct CityDateView: View {
       guard backend.userID == owner, backend.sessionGeneration == session else { return }
       let reason = PastedLink.planningFailure(error)
       Analytics.capture("date_plan_save_failed", ["reason": reason])
-      if canOffer, reason == "pro_required" { gate.askToPurchase { await save(stops, canOffer: false) } }
+      if canOffer, reason == "pro_required" { gate.askToPurchase { await save(stops, kind: kind, canOffer: false) } }
       else { saveFailure = reason == "rate_limited" ? .rateLimited : .failed }
     }
   }
