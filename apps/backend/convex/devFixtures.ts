@@ -14,7 +14,6 @@ import {
   authedMutation,
 } from "./model/auth";
 import { CITY_STAMP_CITIES } from "./model/cityStamps";
-import { fakeAiLocks } from "./model/fakeAi";
 import { insertMembership } from "./model/memberships";
 import { syncSavePlace } from "./model/savePlaces";
 import {
@@ -24,7 +23,6 @@ import {
   listPlaces,
   MAX_LISTS_PER_USER,
 } from "./model/sharedLists";
-import { buildTrip, type TripCandidate } from "./model/trip";
 import { safeDeleteStorage } from "./model/storage";
 import { deletePlanSharesForUser } from "./planShares";
 import { deleteTripsForSpace } from "./tripData";
@@ -126,41 +124,6 @@ export const resetCurrentUser = authedMutation({
     const { userId } = ctx;
     await requireDevelopmentAnonymousUser(ctx, userId);
     return await seedFixtures(ctx, userId);
-  },
-});
-
-const BACKEND_RESET_ACCOUNTS = 25;
-
-export const resetAnonymousUsersForE2e = internalMutation({
-  args: {},
-  returns: v.number(),
-  handler: async (ctx) => {
-    const locks = fakeAiLocks({
-      E2E_FAKE_AI: env.E2E_FAKE_AI,
-      AUTH_ENABLE_ANONYMOUS: env.AUTH_ENABLE_ANONYMOUS,
-      GOOGLE_GENERATIVE_AI_API_KEY: env.GOOGLE_GENERATIVE_AI_API_KEY,
-      CONVEX_CLOUD_URL: process.env.CONVEX_CLOUD_URL,
-    });
-    if (!locks.enabled) {
-      throw new Error(`Backend fixture reset refused: ${locks.refusedBy}`);
-    }
-    const accounts = await ctx.db
-      .query("authAccounts")
-      .withIndex("providerAndAccountId", (q) => q.eq("provider", "anonymous"))
-      .take(BACKEND_RESET_ACCOUNTS + 1);
-    if (accounts.length > BACKEND_RESET_ACCOUNTS) {
-      throw new Error(
-        `Backend fixture reset refused: more than ${BACKEND_RESET_ACCOUNTS} anonymous accounts`,
-      );
-    }
-    let reset = 0;
-    for (const account of accounts) {
-      if ((await liveOwner(ctx, account.userId)) === null) continue;
-      await requireDevelopmentAnonymousUser(ctx, account.userId);
-      await seedFixtures(ctx, account.userId);
-      reset++;
-    }
-    return reset;
   },
 });
 
@@ -673,44 +636,5 @@ export const simulateSharedListActivity = internalMutation({
     });
     await ctx.db.patch(list._id, { placeCount: list.placeCount + 1 });
     return next.name;
-  },
-});
-
-export const locateTripStops = internalMutation({
-  args: {
-    spaceId: v.id("spaces"),
-    places: v.array(
-      v.object({ name: v.string(), lat: v.number(), lng: v.number() }),
-    ),
-  },
-  returns: v.number(),
-  handler: async (ctx, args) => {
-    const trip = await ctx.db
-      .query("trips")
-      .withIndex("by_space", (q) => q.eq("spaceId", args.spaceId))
-      .first();
-    if (trip === null) throw new Error("Trip not found");
-    await requireDevelopmentAnonymousUser(ctx, trip.userId as Id<"users">);
-    const points = new Map(
-      args.places.map((place) => [place.name.trim().toLowerCase(), place]),
-    );
-    let located = 0;
-    const candidates: TripCandidate[] = [
-      ...trip.days.flatMap((day) => day.stops),
-      ...trip.wishlist,
-    ].map(({ lat: _lat, lng: _lng, ...stop }) => {
-      const point = points.get(stop.name.trim().toLowerCase());
-      if (point) located++;
-      return {
-        ...stop,
-        ...(point ? { location: { lat: point.lat, lng: point.lng } } : {}),
-      };
-    });
-    const laid = buildTrip(candidates, {
-      days: trip.days.length,
-      pace: trip.pace,
-    });
-    await ctx.db.patch(trip._id, laid);
-    return located;
   },
 });

@@ -1,7 +1,7 @@
 "use node";
 
 import { visitAtPin, visitMatcher } from "./model/placeVisits";
-import type { FunctionReturnType } from "convex/server";
+import type { FunctionArgs, FunctionReturnType } from "convex/server";
 import { v, type Infer } from "convex/values";
 import { action, env, type ActionCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
@@ -36,6 +36,7 @@ import {
   STOPS_PER_DAY,
   tripPaceValidator,
   tripPlaceCap,
+  TRIP_PLAN_LEASE_MS,
   uniquePlacePins,
   type LatLng,
   type TripPace,
@@ -82,11 +83,13 @@ const MAX_APPLE_CALLS = 24;
 const MAX_SAVE_LOOKUPS = 6;
 /** Suggestions past the days' room, left unplanned to swap in. */
 const EXTRA_SUGGESTIONS = 5;
+const CLAIM_POLL_MS = 1_000;
 
 /** What claimTripPlanInternal returns, read off its validator so the two cannot drift. */
-type Claim = FunctionReturnType<
+type ClaimAnswer = FunctionReturnType<
   typeof internal.tripPlannerData.claimTripPlanInternal
 >;
+type Claim = Extract<ClaimAnswer, { from: "saves" | "list" }>;
 type SavesClaim = Extract<Claim, { from: "saves" }>;
 type ListClaim = Extract<Claim, { from: "list" }>;
 type SavedPin = SavesClaim["pins"][number];
@@ -484,6 +487,147 @@ async function madeFor(
   });
 }
 
+type PlannedTrip = {
+  tripId: Id<"tripPlans"> | null;
+  saves: number;
+  suggested: number;
+};
+
+async function claimPlan(
+  ctx: ActionCtx,
+  args: FunctionArgs<typeof internal.tripPlannerData.claimTripPlanInternal>,
+): Promise<Exclude<ClaimAnswer, { from: "running" }>> {
+  for (let waited = 0; ; waited += CLAIM_POLL_MS) {
+    const claim = await ctx.runMutation(
+      internal.tripPlannerData.claimTripPlanInternal,
+      args,
+    );
+    if (claim.from !== "running") return claim;
+    if (waited >= TRIP_PLAN_LEASE_MS) throw new Error("Trip still planning");
+    await new Promise((resolve) => setTimeout(resolve, CLAIM_POLL_MS));
+  }
+}
+
+async function planTrip(
+  ctx: ActionCtx,
+  args: {
+    pace: TripPace;
+    stayAt?: LatLng;
+    locale?: string;
+    listId?: Id<"sharedLists">;
+    operationId?: string;
+    include?: Infer<typeof tripIncludeValidator>;
+  },
+  claim: Claim,
+): Promise<PlannedTrip> {
+  // No interests means no suggestions: the trip is planned from the saves alone.
+  const interests = claim.interests;
+  // The city, the stay and points from the saves would all reach Apple, so a declined
+  // account plans from its stored pins alone, as pin lookup does.
+  const maps = claim.aiAllowed ? await openMaps(appleLang(args.locale)) : null;
+  const { stops: saves, centre } =
+    claim.from === "list" ? listStops(claim) : await savedStops(claim, maps);
+  const stay = await locateStay(claim, maps, centre, args.stayAt);
+  const stayPoint =
+    stay?.lat !== undefined && stay.lng !== undefined
+      ? { lat: stay.lat, lng: stay.lng }
+      : undefined;
+  const { dayTrips, city } = planDayTrips(saves, {
+    days: claim.days,
+    pace: args.pace,
+    ...(stayPoint ? { stay: stayPoint } : {}),
+  });
+  const nearDayTrips =
+    maps !== null && interests.length > 0
+      ? await suggestDayTripStops(
+          claim,
+          maps,
+          dayTrips,
+          saves,
+          interests,
+          args.pace,
+        )
+      : { stops: [], searches: 0 };
+  const cityCentre = dayTrips.length > 0 ? (middleOf(city) ?? centre) : centre;
+  const wanted = suggestionRoom(
+    args.pace,
+    claim.days - dayTrips.length,
+    city.length,
+  );
+  const needs = rhythmNeeds(dayRhythm(args.pace, interests), city, {
+    days: claim.days - dayTrips.length,
+    pace: args.pace,
+  });
+  const inCity =
+    maps !== null && cityCentre !== null && wanted > 0 && interests.length > 0
+      ? await suggestStops(
+          claim,
+          maps,
+          cityCentre,
+          [...saves, ...nearDayTrips.stops],
+          wanted,
+          interests,
+          needs,
+        )
+      : { stops: [], searches: 0 };
+  const suggested = {
+    stops: [...nearDayTrips.stops, ...inCity.stops],
+    searches: inCity.searches + nearDayTrips.searches,
+  };
+  const fields = {
+    days: claim.days,
+    day_trips: dayTrips.length,
+    saves: saves.length,
+    suggested: suggested.stops.length,
+    searches: suggested.searches,
+    apple_calls: maps === null ? 0 : MAX_APPLE_CALLS - maps.left,
+    ai_allowed: claim.aiAllowed,
+  };
+  if (nothingToPlan(saves.length + suggested.stops.length, args)) {
+    logEvent("info", "trip_plan_empty", fields);
+    return (
+      (await madeFor(ctx, args.operationId)) ?? {
+        tripId: null,
+        saves: 0,
+        suggested: 0,
+      }
+    );
+  }
+  const layout = layoutTripPlan([...saves, ...suggested.stops], {
+    days: claim.days,
+    pace: args.pace,
+    interests,
+    ...(stayPoint ? { stay: stayPoint } : {}),
+  });
+  const stored = (stops: PlannedStop[]): PlannedStop[] =>
+    claim.from === "list"
+      ? stops.map((stop) =>
+          stop.source === "save" ? { ...stop, source: "list" } : stop,
+        )
+      : stops;
+  const counts = { saves: saves.length, suggested: suggested.stops.length };
+  const tripId: Id<"tripPlans"> = await ctx.runMutation(
+    internal.tripPlannerData.saveTripPlanInternal,
+    {
+      city: claim.city,
+      ...(args.listId !== undefined ? { listId: args.listId } : {}),
+      dayCount: claim.days,
+      pace: args.pace,
+      interests,
+      ...(claim.startDate !== undefined ? { startDate: claim.startDate } : {}),
+      ...(stay !== undefined ? { stay } : {}),
+      days: layout.days.map(stored),
+      unplanned: stored(layout.unplanned),
+      ...chosenSave(args),
+      ...(args.operationId !== undefined
+        ? { operation: { operationId: args.operationId, ...counts } }
+        : {}),
+    },
+  );
+  logEvent("info", "trip_plan_created", fields);
+  return (await madeFor(ctx, args.operationId)) ?? { tripId, ...counts };
+}
+
 export const createTripPlan = action({
   args: {
     city: v.string(),
@@ -500,143 +644,37 @@ export const createTripPlan = action({
   },
   returns: createTripPlanResultValidator,
   // Annotated: inferring through `internal` is circular for an action.
-  handler: async (
-    ctx,
-    args,
-  ): Promise<{
-    tripId: Id<"tripPlans"> | null;
-    saves: number;
-    suggested: number;
-  }> => {
+  handler: async (ctx, args): Promise<PlannedTrip> => {
     if (
       args.stayAt !== undefined &&
       !validPoint(args.stayAt.lat, args.stayAt.lng)
     )
       throw new Error("Invalid stay");
-    const earlier = await madeFor(ctx, args.operationId);
-    if (earlier !== null) return earlier;
-    const claim = await ctx.runMutation(
-      internal.tripPlannerData.claimTripPlanInternal,
-      {
-        city: args.city,
-        days: args.days,
-        interests: args.interests,
-        ...(args.startDate !== undefined ? { startDate: args.startDate } : {}),
-        ...(args.stay !== undefined ? { stay: args.stay } : {}),
-        ...(args.listId !== undefined ? { listId: args.listId } : {}),
-      },
-    );
-    // No interests means no suggestions: the trip is planned from the saves alone.
-    const interests = claim.interests;
-    // The city, the stay and points from the saves would all reach Apple, so a declined
-    // account plans from its stored pins alone, as pin lookup does.
-    const maps = claim.aiAllowed
-      ? await openMaps(appleLang(args.locale))
-      : null;
-    const { stops: saves, centre } =
-      claim.from === "list" ? listStops(claim) : await savedStops(claim, maps);
-    const stay = await locateStay(claim, maps, centre, args.stayAt);
-    const stayPoint =
-      stay?.lat !== undefined && stay.lng !== undefined
-        ? { lat: stay.lat, lng: stay.lng }
-        : undefined;
-    const { dayTrips, city } = planDayTrips(saves, {
-      days: claim.days,
-      pace: args.pace,
-      ...(stayPoint ? { stay: stayPoint } : {}),
+    const claim = await claimPlan(ctx, {
+      city: args.city,
+      days: args.days,
+      interests: args.interests,
+      ...(args.startDate !== undefined ? { startDate: args.startDate } : {}),
+      ...(args.stay !== undefined ? { stay: args.stay } : {}),
+      ...(args.listId !== undefined ? { listId: args.listId } : {}),
+      ...(args.operationId !== undefined
+        ? { operationId: args.operationId }
+        : {}),
     });
-    const nearDayTrips =
-      maps !== null && interests.length > 0
-        ? await suggestDayTripStops(
-            claim,
-            maps,
-            dayTrips,
-            saves,
-            interests,
-            args.pace,
-          )
-        : { stops: [], searches: 0 };
-    const cityCentre =
-      dayTrips.length > 0 ? (middleOf(city) ?? centre) : centre;
-    const wanted = suggestionRoom(
-      args.pace,
-      claim.days - dayTrips.length,
-      city.length,
-    );
-    const needs = rhythmNeeds(dayRhythm(args.pace, interests), city, {
-      days: claim.days - dayTrips.length,
-      pace: args.pace,
-    });
-    const inCity =
-      maps !== null && cityCentre !== null && wanted > 0 && interests.length > 0
-        ? await suggestStops(
-            claim,
-            maps,
-            cityCentre,
-            [...saves, ...nearDayTrips.stops],
-            wanted,
-            interests,
-            needs,
-          )
-        : { stops: [], searches: 0 };
-    const suggested = {
-      stops: [...nearDayTrips.stops, ...inCity.stops],
-      searches: inCity.searches + nearDayTrips.searches,
-    };
-    const fields = {
-      days: claim.days,
-      day_trips: dayTrips.length,
-      saves: saves.length,
-      suggested: suggested.stops.length,
-      searches: suggested.searches,
-      apple_calls: maps === null ? 0 : MAX_APPLE_CALLS - maps.left,
-      ai_allowed: claim.aiAllowed,
-    };
-    if (nothingToPlan(saves.length + suggested.stops.length, args)) {
-      logEvent("info", "trip_plan_empty", fields);
-      return (
-        (await madeFor(ctx, args.operationId)) ?? {
-          tripId: null,
-          saves: 0,
-          suggested: 0,
-        }
-      );
+    if (claim.from === "made") {
+      const { from: _from, ...made } = claim;
+      return made;
     }
-    const layout = layoutTripPlan([...saves, ...suggested.stops], {
-      days: claim.days,
-      pace: args.pace,
-      interests,
-      ...(stayPoint ? { stay: stayPoint } : {}),
-    });
-    const stored = (stops: PlannedStop[]): PlannedStop[] =>
-      claim.from === "list"
-        ? stops.map((stop) =>
-            stop.source === "save" ? { ...stop, source: "list" } : stop,
-          )
-        : stops;
-    const counts = { saves: saves.length, suggested: suggested.stops.length };
-    const tripId: Id<"tripPlans"> = await ctx.runMutation(
-      internal.tripPlannerData.saveTripPlanInternal,
-      {
-        city: claim.city,
-        ...(args.listId !== undefined ? { listId: args.listId } : {}),
-        dayCount: claim.days,
-        pace: args.pace,
-        interests,
-        ...(claim.startDate !== undefined
-          ? { startDate: claim.startDate }
-          : {}),
-        ...(stay !== undefined ? { stay } : {}),
-        days: layout.days.map(stored),
-        unplanned: stored(layout.unplanned),
-        ...chosenSave(args),
-        ...(args.operationId !== undefined
-          ? { operation: { operationId: args.operationId, ...counts } }
-          : {}),
-      },
-    );
-    logEvent("info", "trip_plan_created", fields);
-    return (await madeFor(ctx, args.operationId)) ?? { tripId, ...counts };
+    const lease = claim.lease;
+    try {
+      return await planTrip(ctx, args, claim);
+    } finally {
+      if (lease !== undefined)
+        await ctx.runMutation(
+          internal.tripPlannerData.releaseTripPlanLeaseInternal,
+          { lease },
+        );
+    }
   },
 });
 
