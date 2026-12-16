@@ -28,7 +28,7 @@ public struct DateStart: Codable, ConvexEncodable, Hashable, Sendable {
     if let appleId, let same = starts.first(where: { $0.appleId == appleId }) { return same }
     let key = PlaceIdentity.key(name)
     func km(_ start: DateStart) -> Double { PlaceIdentity.km(lat, lng, start.lat, start.lng) }
-    return starts.filter { (appleId == nil || $0.appleId == nil) && PlaceIdentity.key($0.name) == key && km($0) <= 0.25 }
+    return starts.filter { (appleId == nil || $0.appleId == nil) && PlaceIdentity.key($0.name) == key && km($0) <= 0.3 }
       .min { km($0) < km($1) }
   }
 }
