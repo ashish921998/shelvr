@@ -335,6 +335,18 @@ describe("a place chosen before planning", () => {
     ]);
   });
 
+  it("includes nothing when the chosen branch is gone and only a far namesake is left", async () => {
+    const { t, itemId } = await setup([]);
+    const tripId = await t.mutation(api.tripPlannerData.createBlankTrip, {
+      name: "Lisbon",
+      countries: ["PT"],
+      city: "Lisbon",
+      dayCount: 1,
+      include: { itemId, name: "Manteigaria", lat: 38.722, lng: -9.139 },
+    });
+    expect(await layout(t, tripId)).toEqual({ days: [[]], unplanned: [] });
+  });
+
   it("puts the chosen branch on day 1 when the planner kept its namesake", async () => {
     const { base, t, itemId } = await setup([]);
     await base.run(async (ctx) => {

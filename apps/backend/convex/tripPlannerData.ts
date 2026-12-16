@@ -40,6 +40,7 @@ import {
   calendarDay,
   cityKey,
   distanceKm,
+  SAME_PLACE_KM,
   MAX_CITY_CHARS,
   MAX_TRIP_DAYS,
   middleOf,
@@ -925,14 +926,11 @@ async function savedStop(
   const pin =
     near === undefined
       ? named[0]
-      : named.reduce<(typeof named)[number] | undefined>(
-          (best, candidate) =>
-            best === undefined ||
-            distanceKm(candidate, near) < distanceKm(best, near)
-              ? candidate
-              : best,
-          undefined,
-        );
+      : named
+          .filter((candidate) => distanceKm(candidate, near) <= SAME_PLACE_KM)
+          .reduce<
+            (typeof named)[number] | undefined
+          >((best, candidate) => (best === undefined || distanceKm(candidate, near) < distanceKm(best, near) ? candidate : best), undefined);
   if (pin === undefined) throw new Error("Place not found");
   return savedStopFromPin(item, pin);
 }

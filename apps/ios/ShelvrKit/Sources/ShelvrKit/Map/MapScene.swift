@@ -41,7 +41,7 @@ public struct MapFilters: Equatable, Sendable {
     var next = self
     let all = saved ?? []
     if next.scope != .discover, saved != nil, next.scope.places(in: all).isEmpty { next.scope = .all }
-    if MapVisit.visitedIDs(visits, among: next.scope.places(in: all)).isEmpty { next.went = .all }
+    if MapVisit.visitedIDs(visits, among: all, in: next.scope).isEmpty { next.went = .all }
     return next
   }
 
@@ -71,14 +71,16 @@ public struct MapScene {
     let starters = saved?.isEmpty == true ? MapPlace.starters(starter, besides: discover + catalog) : []
     let effective = filters.effective(saved: saved, visits: visits)
     let own = effective.scope.places(in: all)
-    let visited = MapVisit.visitedIDs(visits, among: own)
+    let visited = MapVisit.visitedIDs(visits, among: all, in: effective.scope)
 
     let allPlaces = effective.went == .all
     let showsDiscover = effective.showsDiscover
     let entries = MapPlace.combined(saved: effective.scope == .discover ? all : own,
       discover: showsDiscover ? starters + discover : [])
     let scoped = entries.filter { allPlaces || visited.contains($0.id) == (effective.went == .went) }
-    var matching = MapPlace.search(scoped, catalog: showsDiscover ? catalog : [], query: effective.search)
+    let suggestions = effective.scope == .discover
+      ? MapPlace.combined(saved: all, discover: catalog).filter { !$0.isSaved } : catalog
+    var matching = MapPlace.search(scoped, catalog: showsDiscover ? suggestions : [], query: effective.search)
     if effective.scope == .discover { matching.removeAll(where: \.isSaved) }
     let visible = matching.filter { place in
       effective.kinds.isEmpty || !effective.kinds.isDisjoint(with: place.kinds)

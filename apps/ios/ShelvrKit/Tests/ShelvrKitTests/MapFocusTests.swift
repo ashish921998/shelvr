@@ -167,3 +167,22 @@ private func kinded(_ item: String, _ name: String, _ lat: Double, _ kinds: [Pla
   #expect(gone.effective(saved: [pin], visits: []).showsDiscover)
   #expect(!MapFilters(went: .all, scope: .save("s1")).effective(saved: [pin], visits: []).showsDiscover)
 }
+
+@Test func suggestionsLeaveOutACatalogNamesakeOfASaveWithoutAppleIDs() {
+  let mine = saved("first", "Cafe Uno", 1, 1)
+  let twin = MapPlace(source: .discover(placeID: "p", features: []), name: "Cafe Uno", lat: 1, lng: 1, appleId: nil,
+    city: nil, category: nil, cuisine: nil, kinds: [])
+  let scene = MapScene(saved: [mine], discover: [], visits: [], filters: .init(search: "cafe", scope: .discover),
+    catalog: [twin])
+  #expect(scene.visible.isEmpty)
+}
+
+@Test func aVisitToOneBranchDoesNotMarkItsNamesakeInThisSave() throws {
+  let a = saved("a", "Cafe Uno", 1, 1, apple: "A")
+  let b = saved("b", "Cafe Uno", 1.001, 1, apple: "B")
+  let json = #"{"key":"\#(PlaceIdentity.key("Cafe Uno"))","spots":[{"lat":1.001,"lng":1}]}"#
+  let visit = try JSONDecoder().decode(MapVisit.self, from: Data(json.utf8))
+  #expect(MapVisit.visitedIDs([visit], among: [a, b]) == [b.id])
+  let scene = MapScene(saved: [a, b], discover: [], visits: [visit], filters: .init(scope: .save("a")))
+  #expect(scene.visited.isEmpty)
+}
