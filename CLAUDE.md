@@ -57,7 +57,6 @@ read [localization](docs/architecture/localization.md); before simulator QA read
   knowledge lives in the page readers under `model/readers/`, never in `ai.ts`. Calls to a fixed
   provider API (Expo push, Apple, Google, FCM, APNs) use plain `fetch` with a timeout.
 - **Logging** goes through `logEvent` (`model/log.ts`): one JSON line, scalar fields only.
-- For any edit in `convex/`, prefer the `convex:convex-expert` subagent.
 
 ## What grep won't tell you
 

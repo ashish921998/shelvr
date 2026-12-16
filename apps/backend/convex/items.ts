@@ -2643,7 +2643,7 @@ export const finalizeItem = internalMutation({
     ) {
       await safeDeleteStorage(ctx, item.storageId);
     }
-    if (item.status !== "ready") {
+    if (item.status === "processing") {
       await scheduleProcessedTelemetry(ctx, item, {
         status: "ready",
         enrichment,
