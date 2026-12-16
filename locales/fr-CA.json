@@ -12,6 +12,8 @@
   "tripShare.title": "Partager le voyage",
   "tripShare.invite": "Inviter",
   "tripShare.inviteHint": "Partager un lien en lecture seule vers ce voyage.",
+  "tripShare.confirmTitle": "Partager un lien en lecture seule ?",
+  "tripShare.confirmAction": "Créer le lien",
   "tripShare.create": "Toute personne ayant le lien peut voir les arrêts prévus, leurs heures et leurs notes. Vous pouvez le révoquer à tout moment.",
   "tripShare.active": "Ce lien en lecture seule est actif et affiche les arrêts prévus, leurs heures et leurs notes.",
   "tripShare.revoke": "Révoquer le lien",

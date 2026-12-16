@@ -12,6 +12,8 @@
   "tripShare.title": "Share trip",
   "tripShare.invite": "Invite",
   "tripShare.inviteHint": "Shares a view-only link to this trip.",
+  "tripShare.confirmTitle": "Share a view-only link?",
+  "tripShare.confirmAction": "Create link",
   "tripShare.create": "Anyone with the link can see the scheduled stops, times, and notes. You can revoke it anytime.",
   "tripShare.active": "This view-only link is active. It shows the scheduled stops, times, and notes.",
   "tripShare.revoke": "Revoke link",

@@ -42,3 +42,8 @@ import Testing
   let url = try await backend.tripInviteURL("trip", existing: "abc123")
   #expect(url.absoluteString == "https://quiet-otter-123.convex.site/trip/shared/abc123")
 }
+
+@Test func inviteConfirmsOnlyBeforeMakingANewPublicLink() {
+  #expect(TripEdit.confirmsInvite(existing: nil))
+  #expect(!TripEdit.confirmsInvite(existing: "abc123"))
+}

@@ -15,6 +15,8 @@
     <string name="tripShare_title" formatted="false">旅行を共有</string>
     <string name="tripShare_invite" formatted="false">招待</string>
     <string name="tripShare_inviteHint" formatted="false">この旅行の閲覧専用リンクを共有します。</string>
+    <string name="tripShare_confirmTitle" formatted="false">閲覧専用リンクを共有しますか？</string>
+    <string name="tripShare_confirmAction" formatted="false">リンクを作成</string>
     <string name="tripShare_create" formatted="false">リンクを知っている人は予定の立ち寄り先、時刻、メモを閲覧できます。リンクはいつでも無効にできます。</string>
     <string name="tripShare_active" formatted="false">閲覧専用リンクは有効です。予定の立ち寄り先、時刻、メモを表示します。</string>
     <string name="tripShare_revoke" formatted="false">リンクを無効にする</string>

@@ -12,6 +12,8 @@
   "tripShare.title": "Compartilhar viagem",
   "tripShare.invite": "Convidar",
   "tripShare.inviteHint": "Compartilha um link somente para visualização desta viagem.",
+  "tripShare.confirmTitle": "Compartilhar um link somente para visualização?",
+  "tripShare.confirmAction": "Criar link",
   "tripShare.create": "Quem tiver o link pode ver as paradas programadas, seus horários e notas. Você pode revogá-lo quando quiser.",
   "tripShare.active": "O link somente para leitura está ativo e mostra as paradas programadas, seus horários e notas.",
   "tripShare.revoke": "Revogar link",

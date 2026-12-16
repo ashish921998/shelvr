@@ -15,6 +15,8 @@
     <string name="tripShare_title" formatted="false">Share trip</string>
     <string name="tripShare_invite" formatted="false">Invite</string>
     <string name="tripShare_inviteHint" formatted="false">Shares a view-only link to this trip.</string>
+    <string name="tripShare_confirmTitle" formatted="false">Share a view-only link?</string>
+    <string name="tripShare_confirmAction" formatted="false">Create link</string>
     <string name="tripShare_create" formatted="false">Anyone with the link can see the scheduled stops, times, and notes. You can revoke it anytime.</string>
     <string name="tripShare_active" formatted="false">This view-only link is active. It shows the scheduled stops, times, and notes.</string>
     <string name="tripShare_revoke" formatted="false">Revoke link</string>

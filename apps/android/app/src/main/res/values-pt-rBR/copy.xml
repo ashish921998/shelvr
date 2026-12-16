@@ -15,6 +15,8 @@
     <string name="tripShare_title" formatted="false">Compartilhar viagem</string>
     <string name="tripShare_invite" formatted="false">Convidar</string>
     <string name="tripShare_inviteHint" formatted="false">Compartilha um link somente para visualização desta viagem.</string>
+    <string name="tripShare_confirmTitle" formatted="false">Compartilhar um link somente para visualização?</string>
+    <string name="tripShare_confirmAction" formatted="false">Criar link</string>
     <string name="tripShare_create" formatted="false">Quem tiver o link pode ver as paradas programadas, seus horários e notas. Você pode revogá-lo quando quiser.</string>
     <string name="tripShare_active" formatted="false">O link somente para leitura está ativo e mostra as paradas programadas, seus horários e notas.</string>
     <string name="tripShare_revoke" formatted="false">Revogar link</string>

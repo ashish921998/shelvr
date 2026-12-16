@@ -6,6 +6,8 @@ struct TripSummaryHeader: View {
   let editStay: (() -> Void)?
   var invite: (() -> Void)?
   var inviting = false
+  var confirmingInvite: Binding<Bool> = .constant(false)
+  var confirmInvite: () -> Void = {}
   @Environment(\.copy) private var copy
   @Environment(\.palette) private var palette
 
@@ -44,6 +46,10 @@ struct TripSummaryHeader: View {
     .buttonStyle(HomeChromePressStyle())
     .disabled(inviting)
     .accessibilityHint(copy("tripShare.inviteHint"))
+    .confirmationDialog(copy("tripShare.confirmTitle"), isPresented: confirmingInvite, titleVisibility: .visible) {
+      Button(copy("tripShare.confirmAction"), action: confirmInvite)
+      Button(copy("common.cancel"), role: .cancel) {}
+    } message: { Text(copy("tripShare.create")) }
   }
 
   @ViewBuilder private var stayRow: some View {

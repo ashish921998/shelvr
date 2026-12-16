@@ -47,6 +47,8 @@ public enum TripEdit {
     }
   }
 
+  public static func confirmsInvite(existing token: String?) -> Bool { token == nil }
+
   public static func renamed(_ input: String, from current: String?) -> Bool {
     let name = input.split(whereSeparator: \.isWhitespace).joined(separator: " ")
     return name != (current ?? "")

@@ -12,6 +12,8 @@
   "tripShare.title": "Reise teilen",
   "tripShare.invite": "Einladen",
   "tripShare.inviteHint": "Teilt einen Link, über den die Reise nur angesehen werden kann.",
+  "tripShare.confirmTitle": "Link zum Ansehen teilen?",
+  "tripShare.confirmAction": "Link erstellen",
   "tripShare.create": "Alle mit dem Link sehen geplante Stopps, Uhrzeiten und Notizen. Du kannst ihn jederzeit widerrufen.",
   "tripShare.active": "Der Link ist aktiv und zeigt geplante Stopps, Uhrzeiten und Notizen. Änderungen sind nur in der App möglich.",
   "tripShare.revoke": "Link widerrufen",

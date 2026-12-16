@@ -10,6 +10,7 @@ struct CityTripView: View {
   @Environment(\.copy) private var copy
   @Environment(\.dismiss) private var dismiss
   @State private var confirmingDeletion = false
+  @State private var confirmingInvite = false
   @State private var trip: CityTrip?
   @State private var editing: CityTrip.Stop?
   @State private var editFailed = false
@@ -197,7 +198,10 @@ struct CityTripView: View {
     let inviteAction: (() -> Void)? = sharedOnly || shareFailed || !shareLoaded ? nil : { invite() }
     return VStack(alignment: .leading, spacing: 8) {
       TripSummaryHeader(trip: trip, editStay: sharedOnly ? nil : { editingStay = true },
-        invite: inviteAction, inviting: shareGate.busy)
+        invite: inviteAction, inviting: shareGate.busy, confirmingInvite: $confirmingInvite) {
+        Analytics.capture("trip_invite_confirmed")
+        sendInvite()
+      }
       ScrollView(.horizontal, showsIndicators: false) {
         HStack(spacing: 8) {
           chip(copy("tripPlanner.overview"), color: nil, on: shown == .all) { choose(.all, in: trip) }
@@ -378,8 +382,12 @@ struct CityTripView: View {
   }
 
   private func invite() {
+    Analytics.capture("trip_invite_tapped", ["had_link": shareToken != nil])
+    if TripEdit.confirmsInvite(existing: shareToken) { confirmingInvite = true } else { sendInvite() }
+  }
+
+  private func sendInvite() {
     let existing = shareToken
-    Analytics.capture("trip_invite_tapped", ["had_link": existing != nil])
     shareGate.run { sharing = SharedTripLink(url: try await backend.tripInviteURL(id, existing: existing)) }
   }
 
