@@ -106,8 +106,9 @@ struct TripsTabView: View {
   }
 }
 
-private struct TripCover: View {
+struct TripCover: View {
   let base64: String
+  var side: CGFloat = 64
   @State private var image: UIImage?
 
   var body: some View {
@@ -115,7 +116,7 @@ private struct TripCover: View {
       if let image { Image(uiImage: image).resizable().scaledToFill() }
       else { Color.secondary.opacity(0.12) }
     }
-    .frame(width: 64, height: 64)
+    .frame(width: side, height: side)
     .clipShape(RoundedRectangle(cornerRadius: 10))
     .task(id: base64) {
       guard let data = Data(base64Encoded: base64),
