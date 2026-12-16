@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 import { api } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
 import { newConvexTest, signedInUser } from "./test.setup";
 
 const STOPS = [
@@ -324,7 +325,7 @@ describe("saved date plans", () => {
 
   it("edits a plan on a day that already holds five", async () => {
     const { a } = await setup();
-    const ids = [];
+    const ids: Id<"savedDatePlans">[] = [];
     for (let i = 0; i < 5; i++) {
       ids.push(
         await save(a, "2026-12-05", [{ ...STOPS[0], lat: 38 + i / 100 }]),
