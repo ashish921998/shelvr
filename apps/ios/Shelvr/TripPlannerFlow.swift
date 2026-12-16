@@ -43,7 +43,7 @@ struct TripPlannerFlow: View {
       ToolbarItem(placement: .topBarLeading) {
         Button { back() } label: { Image(systemName: "chevron.left") }
           .accessibilityLabel(copy("common.back"))
-          .disabled(busy)
+          .disabled(busy && !stoppable)
       }
       ToolbarItem(placement: .principal) {
         if !busy {
@@ -77,6 +77,7 @@ struct TripPlannerFlow: View {
     .onDisappear {
       visible = false
       request?.cancel()
+      if phase == .creating { phase = .editing }
       gate.dismissed()
     }
     .task(id: setup.city) {
@@ -90,6 +91,7 @@ struct TripPlannerFlow: View {
   }
 
   private var busy: Bool { phase == .planning || phase == .creating || gate.busy }
+  private var stoppable: Bool { phase == .planning || phase == .creating }
 
   private var form: some View {
     ScrollView {
@@ -254,6 +256,12 @@ struct TripPlannerFlow: View {
   }
 
   private func back() {
+    if stoppable {
+      gate.cancel()
+      request?.cancel()
+      phase = .editing
+      return
+    }
     if phase != .editing, !busy { phase = .editing }
     if !setup.goBack() { dismiss() }
   }
@@ -278,10 +286,11 @@ struct TripPlannerFlow: View {
     do {
       existing = try await tripMadeByLostAttempt(days: days)
     } catch {
-      phase = Task.isCancelled ? .editing : .failed(copy("tripPlanner.failed"))
+      if !Task.isCancelled { phase = .failed(copy("tripPlanner.failed")) }
       return
     }
-    guard backend.userID == account, !Task.isCancelled else {
+    guard !Task.isCancelled else { return }
+    guard backend.userID == account else {
       phase = .editing
       return
     }
@@ -292,13 +301,15 @@ struct TripPlannerFlow: View {
     }
     Analytics.capture("trip_plan_started", ["days": days, "pace": setup.pace, "interest_count": setup.planInterests.count,
       "dated": setup.startDate != nil, "has_stay": setup.stay != nil, "saved_city": (savedCount ?? 0) > 0])
+    lostRequest = request
     do {
       let result = try await backend.planTrip(city: setup.city, days: days, pace: setup.pace, interests: setup.planInterests,
         start: setup.startDate.map(BlankTrip.dateKey), stay: setup.stay, locale: copy.locale, listID: setup.listID)
       Analytics.capture("trip_plan_made", ["days": days, "pace": setup.pace, "saves": result.saves,
         "suggested": result.suggested, "made": result.tripId != nil])
+      guard !Task.isCancelled else { return }
       lostRequest = nil
-      guard !Task.isCancelled, visible else {
+      guard visible else {
         phase = .editing
         return
       }
@@ -309,14 +320,13 @@ struct TripPlannerFlow: View {
         phase = .empty
       }
     } catch {
+      guard !Task.isCancelled else { return }
       let reason = PastedLink.planningFailure(error)
       Analytics.capture("trip_plan_failed", ["reason": reason])
+      lostRequest = reason == "error" ? request : nil
       phase = .editing
       if SaveFailure(error) == .proRequired { throw error }
-      lostRequest = reason == "error" ? request : nil
-      if !Task.isCancelled {
-        phase = .failed(copy(reason == "rate_limited" ? "tripPlanner.rateLimited" : "tripPlanner.failed"))
-      }
+      phase = .failed(copy(reason == "rate_limited" ? "tripPlanner.rateLimited" : "tripPlanner.failed"))
     }
   }
 
@@ -348,11 +358,12 @@ struct TripPlannerFlow: View {
       let id = try await backend.createBlankTrip(name: name, countries: setup.countries, city: setup.city, days: days,
         start: setup.startDate, stay: setup.stay, cover: nil)
       Analytics.capture("trip_blank_created", ["days": days, "dated": setup.startDate != nil, "has_stay": setup.stay != nil])
-      phase = .editing
-      if !Task.isCancelled, visible, let link = AppLink("/trip-plan/" + id) { open(link) }
-    } catch {
-      phase = .editing
       guard !Task.isCancelled else { return }
+      phase = .editing
+      if visible, let link = AppLink("/trip-plan/" + id) { open(link) }
+    } catch {
+      guard !Task.isCancelled else { return }
+      phase = .editing
       if SaveFailure(error) == .proRequired { gate.askToPurchase { await createBlankTrip() } }
       else { phase = .failed(copy("tripPlanner.editFailed"), manual: true) }
     }
