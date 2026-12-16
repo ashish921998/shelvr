@@ -20,15 +20,15 @@ public struct CityVotes: Decodable, Sendable {
   public func isOpen(at date: Date) -> Bool { expiresAt > date.timeIntervalSince1970 * 1000 }
 
   public func match(_ pin: CityPlace, among pins: [CityPlace]) -> Place? {
-    let key = CityPlace.key(pin.name)
-    if let exact = places.first(where: { $0.itemId == pin.itemID && CityPlace.key($0.name) == key }) { return exact }
-    guard pins.filter({ CityPlace.key($0.name) == key }).count == 1 else { return nil }
-    return places.first { CityPlace.key($0.name) == key }
+    let key = PlaceIdentity.key(pin.name)
+    if let exact = places.first(where: { $0.itemId == pin.itemID && PlaceIdentity.key($0.name) == key }) { return exact }
+    guard pins.filter({ PlaceIdentity.key($0.name) == key }).count == 1 else { return nil }
+    return places.first { PlaceIdentity.key($0.name) == key }
   }
 
   public static func unique(_ pins: [CityPlace]) -> [CityPlace] {
     var seen = Set<String>()
-    return pins.filter { seen.insert($0.itemID + "\n" + CityPlace.key($0.name)).inserted }
+    return pins.filter { seen.insert($0.itemID + "\n" + PlaceIdentity.key($0.name)).inserted }
   }
 
   public func sameSelection(_ selected: [CityPlace], among pins: [CityPlace]) -> Bool {

@@ -95,7 +95,7 @@ extension CityTrip {
     let points = pins(for: focus).map { TripPoint(lat: $0.stop.lat, lng: $0.stop.lng) }
     guard let stay = stayPoint else { return points.isEmpty && focus != .all ? framed(for: .all) : points }
     if points.isEmpty { return [stay] }
-    let near = focus == .all || points.contains { CityPlace.km($0.lat, $0.lng, stay.lat, stay.lng) <= Self.stayFitKm }
+    let near = focus == .all || points.contains { PlaceIdentity.km($0.lat, $0.lng, stay.lat, stay.lng) <= Self.stayFitKm }
     return near ? points + [stay] : points
   }
 }

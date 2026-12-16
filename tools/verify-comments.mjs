@@ -10,8 +10,7 @@ const TRAILER_KEY = "Comments";
 const TRAILER_VALUE = "kept";
 const ACKNOWLEDGEMENT = `${TRAILER_KEY}: ${TRAILER_VALUE}`;
 const SOURCE = /^(apps|tools)\/.*\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$/;
-const SKIPPED =
-  /\/(_generated|node_modules)\/|\/locales\/(catalogs|message-types)\.ts$/;
+const SKIPPED = /\/(_generated|node_modules)\//;
 const PRAGMA =
   /^(?:\/\/\/\s*<reference|(?:\/\/+|\/\*+(?:\s*\*)?)\s*(?:eslint-(?:disable|enable)|@ts-(?:expect-error|ignore|nocheck)|@vitest-environment|prettier-ignore|[#@]__PURE__|istanbul ignore|c8 ignore))/;
 

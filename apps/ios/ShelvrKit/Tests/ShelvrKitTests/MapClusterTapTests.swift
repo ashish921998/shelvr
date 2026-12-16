@@ -44,6 +44,56 @@ private extension MapClusterTap.Response {
   #expect(MapClusterTap.response(to: greenpoint, on: map, edgePadding: phonePadding)?.opensList == true)
 }
 
+@MainActor @Test func aFramedClusterOpensItsListOnARotatedMapToo() throws {
+  let members = try #require(MapClusterTap.fitRect(for: greenpoint))
+  let map = phoneMap(framing: members)
+  let camera = map.camera.copy() as! MKMapCamera
+  camera.heading = 54
+  map.setCamera(camera, animated: false)
+
+  #expect(abs(map.camera.heading - 54) < 1)
+  #expect(MapClusterTap.response(to: greenpoint, on: map, edgePadding: phonePadding)?.opensList == true)
+}
+
+@MainActor @Test func aRotatedMapStillZoomsToAClusterSeenFromFarAway() throws {
+  let members = try #require(MapClusterTap.fitRect(for: greenpoint))
+  let map = phoneMap(framing: widened(members, by: 8))
+  let camera = map.camera.copy() as! MKMapCamera
+  camera.heading = 54
+  map.setCamera(camera, animated: false)
+
+  #expect(MapClusterTap.response(to: greenpoint, on: map, edgePadding: phonePadding)?.opensList == false)
+}
+
+@MainActor @Test func aClusterTappedOnTheWholeWorldZoomsIn() {
+  let map = MKMapView(frame: CGRect(x: 0, y: 0, width: 402, height: 874))
+  map.setVisibleMapRect(MKMapRect.world, animated: false)
+
+  #expect(map.visibleMapRect.width > MKMapRect.world.width / 5)
+  #expect(MapClusterTap.response(to: greenpoint, on: map, edgePadding: phonePadding)?.opensList == false)
+}
+
+@Test func aQuarterOfTheWorldMeasuresTheSameEitherSideOfTheAntimeridian() {
+  let world = MKMapRect.world.width
+  let quarter = world / 4
+  let middle = MKMapPoint(x: world / 2, y: world / 2)
+  let nearSeam = MKMapPoint(x: world - quarter / 2, y: world / 2)
+  let pastSeam = MKMapPoint(x: quarter / 2, y: world / 2)
+
+  #expect(abs(MapClusterTap.distance(from: middle, to: MKMapPoint(x: middle.x + quarter, y: middle.y)) - quarter) < 1)
+  #expect(abs(MapClusterTap.distance(from: middle, to: MKMapPoint(x: middle.x - quarter, y: middle.y)) - quarter) < 1)
+  #expect(abs(MapClusterTap.distance(from: nearSeam, to: pastSeam) - quarter) < 1)
+  #expect(abs(4 * MapClusterTap.distance(from: middle, to: MKMapPoint(x: middle.x + quarter, y: middle.y)) - world) < 1)
+}
+
+@MainActor @Test func aMapWithNoWidthKeepsMeasuringItsVisibleRect() throws {
+  let members = try #require(MapClusterTap.fitRect(for: greenpoint))
+  let map = MKMapView(frame: .zero)
+  map.setVisibleMapRect(widened(members, by: 8), animated: false)
+
+  #expect(MapClusterTap.response(to: greenpoint, on: map, edgePadding: phonePadding)?.opensList == false)
+}
+
 @MainActor @Test func theDecisionMeasuresTheFitWithTheMapsEdgePadding() throws {
   let members = try #require(MapClusterTap.fitRect(for: greenpoint))
   let map = phoneMap(framing: widened(members, by: 1.2))

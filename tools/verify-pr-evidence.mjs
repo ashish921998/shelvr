@@ -6,16 +6,7 @@ import MarkdownIt from "markdown-it";
 import { isMainModule } from "./main-module.mjs";
 
 const UI_PATTERNS = [
-  /^apps\/native\/src\/.+\.(tsx|jsx)$/,
-  /^apps\/native\/src\/(components|widgets)\/.+\.ts$/,
-  /^apps\/native\/src\/unistyles\.ts$/,
-  /^apps\/native\/src\/lib\/(appearance|appearance-runtime|color|header-layout|motion|tab-bar-motion|onboarding-labels|onboarding-demo|tab-stack-chrome)\.ts$/,
   /^locales\/.+\.json$/,
-  /^apps\/native\/locales\//,
-  /^apps\/native\/assets\//,
-  /^apps\/native\/modules\//,
-  /^apps\/native\/app-intents\//,
-  /^apps\/native\/app\.(json|config\.js)$/,
   /^apps\/backend\/convex\/model\/notificationTranslations\.json$/,
   /^apps\/web\/src\/.+\.(tsx|jsx|css)$/,
   /^apps\/web\/src\/lib\/motion\.ts$/,

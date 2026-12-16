@@ -131,7 +131,7 @@ Shelvr does **not** record microphone audio and does not request microphone acce
 - Confirm the production Convex deployment has working Apple/Google OAuth, AI, and RevenueCat webhook configuration.
 - Confirm the Weekly and Annual subscriptions are attached to the submission, available in every intended territory, and render localized prices and renewal periods on the plan picker.
 - Confirm the Annual 7-day trial offer is available in every intended storefront. Generic app actions use **View Pro plans** because the Weekly plan does not include a trial.
-- Confirm App Privacy is published and matches `apps/native/privacy.json`, `ios.privacyManifests`, and the hosted Privacy Policy.
+- Confirm App Privacy is published and matches `apps/ios/Shelvr/PrivacyInfo.xcprivacy` and the hosted Privacy Policy.
 - Add complete contact information and the notes below to App Review Information.
 - Attach the preview video from `shelvr-notes/store-assets/preview/` as the review demo if it reflects the submitted build; otherwise record a fresh walkthrough of sign-in, onboarding, paywall, saving a reel link, a city page, restore, and account deletion.
 - Remove every unresolved review issue or mark it resolved before resubmitting.
