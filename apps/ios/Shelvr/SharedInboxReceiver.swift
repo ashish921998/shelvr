@@ -107,26 +107,26 @@ struct SharedInboxReceiver: ViewModifier {
     unrevealed += shared
     let newestFirst = Array(unrevealed.reversed())
     lookup = Task {
-      await SaveSpotReveal.lookUp(newestFirst, deadline: .seconds(10), attempt: { try await openReveal($0, owner: owner) },
+      await SaveSpotReveal.lookUp(newestFirst, deadline: .seconds(10),
+        attempt: { try await openReveal($0, owner: owner, open: $1) },
         failed: { Analytics.failure("share_reveal_lookup_failed") },
         settled: { shared in unrevealed.removeAll { $0.operationID == shared.operationID } })
     }
   }
 
-  private func openReveal(_ shared: Shared, owner: String) async throws -> Bool {
+  private func openReveal(_ shared: Shared, owner: String, open: () -> Bool) async throws {
     var id = shared.itemID
     if id == nil {
       for try await found in backend.query("items:itemForOperation", with: ["operationId": shared.operationID],
         as: String?.self) { id = found; break }
     }
-    guard let id else { return false }
+    guard let id else { return }
     for try await save in backend.librarySave(id: id) {
-      guard !Task.isCancelled, backend.userID == owner, SaveSpotReveal.worthOpening(save),
-        let link = AppLink("/spots/\(id)?source=share") else { return false }
+      guard backend.userID == owner, SaveSpotReveal.worthOpening(save),
+        let link = AppLink("/spots/\(id)?source=share"), open() else { return }
       reveal(link)
-      return true
+      return
     }
-    return false
   }
 
   private func receive() async {
