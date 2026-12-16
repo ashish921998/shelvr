@@ -55,3 +55,7 @@ func lostConnection(_ error: any Error) -> Bool {
   return message.contains("Connection lost while action was in flight")
     || message.contains("Authentication changed before the request completed")
 }
+
+func retryingLostConnection<T>(_ call: () async throws -> T) async throws -> T {
+  do { return try await call() } catch let error where lostConnection(error) { return try await call() }
+}

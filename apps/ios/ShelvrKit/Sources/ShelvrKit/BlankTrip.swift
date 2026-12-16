@@ -41,6 +41,6 @@ extension Backend {
 
   public func tripStays(_ query: String, countries: [String], city: String, locale: String) async throws -> TripMatches {
     let args: [String: ConvexEncodable?] = ["query": query, "countries": countries.map { $0 as ConvexEncodable? }, "city": city, "locale": locale]
-    return try await client.action("tripPlanner:searchTripStays", with: args)
+    return try await client.readOnlyAction("tripPlanner:searchTripStays", with: args)
   }
 }

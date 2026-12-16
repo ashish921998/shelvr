@@ -436,4 +436,8 @@ public struct BackendClient: @unchecked Sendable, PhotoMutationClient {
   @concurrent public func action(_ name: String, with args: [String: ConvexEncodable?]? = nil) async throws {
     try await sdk.action(name, with: args)
   }
+
+  @concurrent public func readOnlyAction<T: Decodable>(_ name: String, with args: [String: ConvexEncodable?]? = nil) async throws -> T {
+    try await retryingLostConnection { try await sdk.action(name, with: args) }
+  }
 }
