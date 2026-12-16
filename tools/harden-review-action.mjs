@@ -7,9 +7,9 @@ const droidUrl =
 const droidChecksum =
   "824b15b892316e5e6714b8b675166278944105fd1b2959e6398d3c203a4125ac";
 const claudeUrl =
-  "https://downloads.claude.ai/claude-code-releases/2.1.288/linux-x64/claude";
+  "https://downloads.claude.ai/claude-code-releases/2.1.348/linux-x64/claude";
 const claudeChecksum =
-  "0298068b686e7fdbaf9402a7a587bb7f49c0b0e084de09f69145a0719207640c";
+  "4b9d91c439fe61367d06c797a894a59838b82b8b381425660361cf04cfcc5257";
 const githubMcpDigest =
   "ghcr.io/github/github-mcp-server@sha256:6727a2e0306cec549d15be51c6b89dd967cb25750596c7154fb2c8f0c3943960";
 
@@ -67,7 +67,7 @@ export function hardenClaudeInstaller(source) {
   return replaceExact(
     source,
     "return `set -o pipefail; curl -fsSL https://claude.ai/install.sh | bash -s -- ${version}`;",
-    `if (version !== "2.1.288") throw new Error("Review the new Claude artifact and checksum first");\n  return ${JSON.stringify(`set -euo pipefail; ${installer}`)};`,
+    `if (version !== "2.1.348") throw new Error("Review the new Claude artifact and checksum first");\n  return ${JSON.stringify(`set -euo pipefail; ${installer}`)};`,
   );
 }
 
