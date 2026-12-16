@@ -180,6 +180,18 @@ struct ShareSheetStateTests {
     #expect(ShareSheetState.failed.action == .done)
   }
 
+  @Test func spotsShowTheirPinCategoryEmojiAndFallBackWithoutOne() throws {
+    let ready = try result(#"""
+      {"status":"ready","places":["Blue Bottle","Nakazawa","Diner","Corner Pharmacy","Sushi Bar"],"placePins":[
+        {"name":"Blue Bottle","lat":1,"lng":1,"category":"Cafe"},
+        {"name":"Nakazawa","lat":2,"lng":2,"category":"Restaurant","cuisine":"sushi"},
+        {"name":"Diner","lat":3,"lng":3,"category":"Restaurant"},
+        {"name":"Corner Pharmacy","lat":4,"lng":4,"category":"Pharmacy"}]}
+      """#)
+    #expect(ready.spots.map(\.emoji) == ["☕", "🍣", "🍽️", nil, nil])
+    #expect(try preview().result?.spots.map(\.emoji) == [nil])
+  }
+
   @Test func recoveryUsesLocalizedLibraryAndRetryLabels() throws {
     let bundle = try #require(Bundle(url: CopyTests.locales))
     for locale in Copy.supportedLocales {
@@ -206,7 +218,7 @@ struct ShareSheetStateTests {
 
 private actor ProgressServer {
   enum Reply: Sendable {
-    case http(Int), timeout, processing, ready, partial, skipped, suspended(Gate, Gate), suspendedPartial(Gate, Gate)
+    case http(Int), timeout, processing, ready, located, partial, skipped, suspended(Gate, Gate), suspendedPartial(Gate, Gate)
   }
 
   private var replies: [Reply]
@@ -244,6 +256,9 @@ private actor ProgressServer {
     case .ready:
       status = 200
       json = #"{"status":"ready","places":["Garden"]}"#
+    case .located:
+      status = 200
+      json = #"{"status":"ready","places":["Garden"],"placePins":[{"name":"Garden","lat":1,"lng":2,"category":"Park"}]}"#
     case .partial:
       status = 200
       json = #"{"status":"ready","places":[],"partial":true}"#
@@ -520,6 +535,64 @@ private actor ProgressServer {
       #expect(session.state.result?.spots.first?.name == "Late")
       #expect(session.closed == !enableVoiceOver)
       #expect(clock.closes == (enableVoiceOver ? 0 : 1))
+    }
+  }
+
+  @Test func pinsThatLandDuringTheCountdownSwapInTheirEmoji() async throws {
+    try await withShareInbox { inbox in
+      let clock = SheetClock()
+      clock.voiceOver = false
+      let server = ProgressServer([.ready, .ready, .located])
+      let session = try start(inbox, server, clock: clock)
+      await clock.waitingForDismissal.wait()
+      #expect(session.state.result?.spots.map(\.emoji) == [nil])
+      await clock.waitingForInterval.wait()
+      clock.interval.open()
+      try await eventually { session.state.result?.spots.first?.emoji == "🌳" }
+      #expect(!session.closed)
+      clock.dismissal.open()
+      await session.polling?.value
+      #expect(session.closed)
+      #expect(clock.closes == 1)
+      #expect(await server.requests == 3)
+    }
+  }
+
+  @Test func anInFlightPinCheckNeverHoldsTheSheetOpen() async throws {
+    try await withShareInbox { inbox in
+      let entered = Gate(), release = Gate(), clock = SheetClock()
+      clock.voiceOver = false
+      let server = ProgressServer([.ready, .suspended(entered, release)])
+      let session = try start(inbox, server, clock: clock)
+      await clock.waitingForInterval.wait()
+      clock.interval.open()
+      await entered.wait()
+      clock.dismissal.open()
+      try await eventually { session.closed }
+      #expect(clock.closes == 1)
+      release.open()
+      await session.polling?.value
+      #expect(session.state.result?.spots.map(\.name) == ["Garden"])
+      #expect(await server.requests == 2)
+    }
+  }
+
+  @Test func pinChecksStopWhenTheCountdownEnds() async throws {
+    try await withShareInbox { inbox in
+      let clock = SheetClock()
+      clock.voiceOver = false
+      let server = ProgressServer([.ready])
+      let session = try start(inbox, server, clock: clock)
+      await clock.waitingForInterval.wait()
+      await clock.waitingForDismissal.wait()
+      clock.now = clock.now.advanced(by: .seconds(4))
+      clock.interval.open()
+      clock.voiceOver = true
+      clock.dismissal.open()
+      await session.polling?.value
+      #expect(!session.closed)
+      #expect(session.state.result?.spots.map(\.emoji) == [nil])
+      #expect(await server.requests == 1)
     }
   }
 }

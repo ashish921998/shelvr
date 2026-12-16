@@ -56,7 +56,7 @@ final class Gate: Sendable {
   }
 }
 
-func eventually(_ condition: () -> Bool) async throws {
+func eventually(isolation: isolated (any Actor)? = #isolation, _ condition: () -> Bool) async throws {
   for _ in 0..<5000 where !condition() {
     try await Task.sleep(for: .milliseconds(1))
   }
