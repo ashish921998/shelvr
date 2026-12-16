@@ -4,6 +4,10 @@ public struct MapFocus: Hashable, Sendable {
   public let places: [MapPlace]
   public let opensSheet: Bool
   public var place: MapPlace { places[0] }
+  public var overviewItemID: String? {
+    guard !opensSheet, case let .saved(itemID) = place.source else { return nil }
+    return itemID
+  }
 
   public init?(itemID: String, pin: EditablePlace) {
     guard let place = MapPlace.saved(itemID: itemID, pin: pin) else { return nil }
@@ -71,6 +75,7 @@ extension MapFilters {
     if !shows(MapFilters(kinds: kinds)) { next.kinds = [] }
     if !shows(MapFilters(search: search)) { next.search = "" }
     if !shows(MapFilters(went: went)) { next.went = .all }
+    if !shows(MapFilters(scope: scope)) { next.scope = .all }
     return next
   }
 }

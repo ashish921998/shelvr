@@ -1067,6 +1067,11 @@
     <string name="map_kindShopping" formatted="false">Shopping</string>
     <string name="map_kindStay" formatted="false">Unterkünfte</string>
     <string name="map_filters" formatted="false">Orte filtern</string>
+    <string name="map_scope" formatted="false">Anzeigen</string>
+    <string name="map_scopeAll" formatted="false">Alle Orte</string>
+    <string name="map_scopeThisSave" formatted="false">Dieser Inhalt</string>
+    <string name="map_scopeMine" formatted="false">Meine Inhalte</string>
+    <string name="map_scopeDiscover" formatted="false">Vorschläge</string>
     <string name="map_filterAll" formatted="false">Alle</string>
     <string name="map_clearCategoryFilters" formatted="false">Zurücksetzen</string>
     <string name="map_visitStatus" formatted="false">Besuchsstatus</string>

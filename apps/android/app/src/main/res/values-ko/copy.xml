@@ -1040,6 +1040,11 @@
     <string name="map_kindShopping" formatted="false">쇼핑</string>
     <string name="map_kindStay" formatted="false">숙소</string>
     <string name="map_filters" formatted="false">장소 필터</string>
+    <string name="map_scope" formatted="false">보기</string>
+    <string name="map_scopeAll" formatted="false">모든 장소</string>
+    <string name="map_scopeThisSave" formatted="false">이 항목</string>
+    <string name="map_scopeMine" formatted="false">저장한 장소</string>
+    <string name="map_scopeDiscover" formatted="false">추천 장소</string>
     <string name="map_filterAll" formatted="false">전체</string>
     <string name="map_clearCategoryFilters" formatted="false">초기화</string>
     <string name="map_visitStatus" formatted="false">방문 상태</string>

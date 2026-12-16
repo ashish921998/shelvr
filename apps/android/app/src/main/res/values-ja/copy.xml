@@ -1040,6 +1040,11 @@
     <string name="map_kindShopping" formatted="false">ショッピング</string>
     <string name="map_kindStay" formatted="false">宿泊</string>
     <string name="map_filters" formatted="false">場所を絞り込む</string>
+    <string name="map_scope" formatted="false">表示</string>
+    <string name="map_scopeAll" formatted="false">すべての場所</string>
+    <string name="map_scopeThisSave" formatted="false">この項目</string>
+    <string name="map_scopeMine" formatted="false">保存した場所</string>
+    <string name="map_scopeDiscover" formatted="false">おすすめ</string>
     <string name="map_filterAll" formatted="false">すべて</string>
     <string name="map_clearCategoryFilters" formatted="false">クリア</string>
     <string name="map_visitStatus" formatted="false">訪問状況</string>

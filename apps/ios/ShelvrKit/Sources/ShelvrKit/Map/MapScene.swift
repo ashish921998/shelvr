@@ -4,19 +4,34 @@ public enum WentFilter: Equatable, Hashable, Sendable {
   case all, want, went
 }
 
+public enum MapScope: Hashable, Sendable {
+  case all, mine, discover
+  case save(String)
+
+  func places(in saved: [MapPlace]) -> [MapPlace] {
+    switch self {
+    case .all, .mine: saved
+    case .discover: []
+    case let .save(itemID): saved.filter { $0.source == .saved(itemID: itemID) }
+    }
+  }
+}
+
 public struct MapFilters: Equatable, Sendable {
   public var went: WentFilter
   public var kinds: Set<PlaceKind>
   public var search: String
+  public var scope: MapScope
 
-  public init(went: WentFilter = .all, kinds: Set<PlaceKind> = [], search: String = "") {
+  public init(went: WentFilter = .all, kinds: Set<PlaceKind> = [], search: String = "", scope: MapScope = .all) {
     self.went = went
     self.kinds = kinds
     self.search = search
+    self.scope = scope
   }
 
   public var hasSearch: Bool { !search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-  var isActive: Bool { went != .all || !kinds.isEmpty || hasSearch }
+  var isActive: Bool { went != .all || !kinds.isEmpty || hasSearch || scope != .all }
 }
 
 public struct MapScene {
@@ -29,27 +44,34 @@ public struct MapScene {
   public let opening: [MapPlace]?
   public let starters: [MapPlace]
   public let isEmpty: Bool
+  public let showsDiscover: Bool
 
   public var showsWentSwitch: Bool { !visited.isEmpty }
 
   public init(saved: [MapPlace]?, discover: [MapPlace], visits: [MapVisit], filters: MapFilters,
     catalog: [MapPlace] = [], city: String? = nil, starter: [MapPlace] = []) {
-    let own = saved ?? []
+    let all = saved ?? []
     let starters = saved?.isEmpty == true ? MapPlace.starters(starter, besides: discover + catalog) : []
-    let visited = MapVisit.visitedIDs(visits, among: own)
     var effective = filters
+    if case .save = effective.scope, saved != nil, effective.scope.places(in: all).isEmpty { effective.scope = .all }
+    let own = effective.scope.places(in: all)
+    let visited = MapVisit.visitedIDs(visits, among: own)
     if visited.isEmpty { effective.went = .all }
 
     let allPlaces = effective.went == .all
-    let entries = MapPlace.combined(saved: own, discover: allPlaces ? starters + discover : [])
+    let showsDiscover = allPlaces && (effective.scope == .all || effective.scope == .discover)
+    var entries = MapPlace.combined(saved: effective.scope == .discover ? all : own,
+      discover: showsDiscover ? starters + discover : [])
+    if effective.scope == .discover { entries.removeAll(where: \.isSaved) }
     let scoped = entries.filter { allPlaces || visited.contains($0.id) == (effective.went == .went) }
-    let matching = MapPlace.search(scoped, catalog: allPlaces ? catalog : [], query: effective.search)
+    let matching = MapPlace.search(scoped, catalog: showsDiscover ? catalog : [], query: effective.search)
     let visible = matching.filter { place in
       effective.kinds.isEmpty || !effective.kinds.isDisjoint(with: place.kinds)
     }
 
     self.filters = effective
-    self.starters = allPlaces ? starters : []
+    self.starters = showsDiscover ? starters : []
+    self.showsDiscover = showsDiscover
     self.visited = visited
     self.visible = visible
     self.isEmpty = saved?.isEmpty == true && visible.isEmpty

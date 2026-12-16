@@ -80,3 +80,46 @@ private func kinded(_ item: String, _ name: String, _ lat: Double, _ kinds: [Pla
     #expect(shown(lifted))
   }
 }
+
+@Test func eachMapScopeShowsOnlyItsOwnPlaces() throws {
+  let first = saved("first", "Bar Uno", 1, 1)
+  let second = saved("first", "Cafe Dos", 1.01, 1)
+  let other = saved("other", "Deli", 2, 2)
+  let shared = MapPlace(source: .discover(placeID: "p", features: []), name: "Park", lat: 3, lng: 3, appleId: nil,
+    city: nil, category: nil, cuisine: nil, kinds: [])
+  let twin = MapPlace(source: .discover(placeID: "q", features: []), name: "Deli", lat: 2, lng: 2, appleId: nil,
+    city: nil, category: nil, cuisine: nil, kinds: [])
+  func ids(_ scope: MapScope) -> Set<String> {
+    Set(MapScene(saved: [first, second, other], discover: [shared, twin], visits: [], filters: .init(scope: scope)).visible.map(\.id))
+  }
+  #expect(ids(.all) == [first.id, second.id, other.id, shared.id])
+  #expect(ids(.mine) == [first.id, second.id, other.id])
+  #expect(ids(.discover) == [shared.id])
+  #expect(ids(.save("first")) == [first.id, second.id])
+
+  let thisSave = MapScene(saved: [first, second, other], discover: [shared], visits: [], filters: .init(scope: .save("first")))
+  #expect(Set(try #require(thisSave.opening).map(\.id)) == [first.id, second.id])
+  #expect(!thisSave.showsDiscover)
+  #expect(MapScene(saved: [first], discover: [shared], visits: [], filters: .init(scope: .discover)).showsDiscover)
+}
+
+@Test func aScopeForASaveThatIsGoneFallsBackToEverything() {
+  let other = saved("other", "Deli", 2, 2)
+  let scene = MapScene(saved: [other], discover: [], visits: [], filters: .init(scope: .save("deleted")))
+  #expect(scene.filters.scope == .all)
+  #expect(scene.visible.map(\.id) == [other.id])
+  let loading = MapScene(saved: nil, discover: [], visits: [], filters: .init(scope: .save("first")))
+  #expect(loading.filters.scope == .save("first"))
+}
+
+@Test func showingAnotherSavesPinLiftsTheScope() throws {
+  let first = saved("first", "Bar Uno", 1, 1)
+  let other = saved("other", "Deli", 2, 2)
+  let scoped = MapFilters(scope: .save("first"))
+  #expect(scoped.showing(first.id, saved: [first, other], visits: []).scope == .save("first"))
+  #expect(scoped.showing(other.id, saved: [first, other], visits: []).scope == .all)
+  #expect(MapFilters(scope: .discover).showing(other.id, saved: [first, other], visits: []).scope == .all)
+  let overview = try #require(MapFocus(itemID: "first", overview: [pin("Bar Uno", 1, 1)]))
+  #expect(overview.overviewItemID == "first")
+  #expect(try #require(MapFocus(itemID: "first", pin: pin("Bar Uno", 1, 1))).overviewItemID == nil)
+}
