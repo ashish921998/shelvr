@@ -35,6 +35,7 @@ struct CityTripView: View {
   @State private var editGate = SocialOperation(placement: "trip_edit")
   @State private var sharing: SharedTripLink?
   @State private var shareFailed = false
+  @State private var shareAttempt = 0
   @State private var confirmingRevoke = false
   @State private var pickingCover = false
   @State private var coverItem: PhotosPickerItem?
@@ -92,7 +93,8 @@ struct CityTripView: View {
         }
         .toolbarBackground(.visible, for: .navigationBar)
         .navigationBarTitleDisplayMode(.inline)
-         .task {
+         .task(id: shareAttempt) {
+          shareFailed = false
           do {
             for try await token in backend.socialQuery("tripShares:getShareToken", arguments: ["tripId": id], as: String?.self) {
               shareToken = token
@@ -222,7 +224,7 @@ struct CityTripView: View {
 
   private func dayChips(_ trip: CityTrip) -> some View {
     let shown = trip.valid(focus)
-    let inviteAction: (() -> Void)? = sharedOnly || shareFailed || !shareLoaded ? nil : { invite() }
+    let inviteAction: (() -> Void)? = sharedOnly || !(shareLoaded || shareFailed) ? nil : { invite() }
     return VStack(alignment: .leading, spacing: 8) {
       TripSummaryHeader(trip: trip, editStay: sharedOnly ? nil : { editingStay = true },
         invite: inviteAction, inviting: shareGate.busy, confirmingInvite: $confirmingInvite) {
@@ -383,6 +385,7 @@ struct CityTripView: View {
 
   private func invite() {
     Analytics.capture("trip_invite_tapped", ["had_link": shareToken != nil])
+    if shareFailed { shareAttempt += 1 }
     if TripEdit.confirmsInvite(existing: shareToken) { confirmingInvite = true } else { sendInvite() }
   }
 
