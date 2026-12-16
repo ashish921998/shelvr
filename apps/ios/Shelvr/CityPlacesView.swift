@@ -357,7 +357,7 @@ struct CityPlacesView: View {
       .accessibilityElement(children: .combine)
       Button {
         Analytics.capture("city_plan_started", ["kind": "trip", "when": "days", "from": "city"])
-        openPlan(.plan(.trip, city: city))
+        openPlan(.plan(.trip(nil), city: city))
       } label: {
         Label(copy("homePlaces.planTrip"), systemImage: "suitcase.fill")
       }

@@ -21,8 +21,9 @@ struct TripPlannerFlow: View {
 
   enum Phase: Equatable { case editing, planning, creating, failed(String, manual: Bool = false), empty }
 
-  init(city: String, listID: String?, open: @escaping (AppLink) -> Void) {
-    _setup = State(initialValue: TripSetup(city: city, listID: listID, countries: TripSetup.knownCountry(city).map { [$0] } ?? []))
+  init(city: String, listID: String?, start: PlanDay? = nil, open: @escaping (AppLink) -> Void) {
+    _setup = State(initialValue: TripSetup(city: city, listID: listID, countries: TripSetup.knownCountry(city).map { [$0] } ?? [],
+      start: start?.localDate()))
     self.open = open
   }
 
@@ -271,6 +272,10 @@ struct TripPlannerFlow: View {
 
   private func plan() async throws {
     guard let days = setup.dayCount, let account = backend.userID else { return }
+    guard !backend.isOffline else {
+      phase = .failed(copy("errors.connection"))
+      return
+    }
     let request = setup.planRequest
     phase = .planning
     let existing: String?
@@ -341,6 +346,10 @@ struct TripPlannerFlow: View {
 
   private func createBlankTrip() async {
     guard visible, let days = setup.dayCount, !setup.countries.isEmpty else { return }
+    guard !backend.isOffline else {
+      phase = .failed(copy("errors.connection"), manual: true)
+      return
+    }
     phase = .creating
     let name = BlankTrip.limitedName(copy("tripPlanner.tripTitle", ["city": placeName]))
     do {

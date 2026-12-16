@@ -1222,6 +1222,8 @@
     <string name="spots_noneLeft" formatted="false">Keine Orte mehr in diesem Inhalt</string>
     <string name="spots_fixPlaces" formatted="false">Ort falsch oder fehlt einer?</string>
     <string name="spots_addMissing" formatted="false">Fehlt ein Ort?</string>
+    <string name="spots_cityNotSet" formatted="false">Stadt nicht angegeben</string>
+    <string name="spots_showOnMap" formatted="false">Auf der Karte zeigen</string>
     <string name="placeCategory_restaurant" formatted="false">Restaurant</string>
     <string name="placeCategory_foodMarket" formatted="false">Lebensmittelmarkt</string>
     <string name="placeCategory_cafe" formatted="false">Café</string>
@@ -1808,6 +1810,7 @@
     <string name="tripPlanner_editStay" formatted="false">Unterkunft ändern</string>
     <string name="goOut_title" formatted="false">Ausgehen in %{city}</string>
     <string name="goOut_forDay" formatted="false">Für %{day}</string>
+    <string name="goOut_startAt" formatted="false">Date bei %{name} beginnen</string>
     <string name="goOut_viewCalendar" formatted="false">Kalender ansehen</string>
     <string name="goOut_noSpotBody" formatted="false">Speichere zuerst ein paar Orte in %{city}.</string>
     <string name="calendar_planDateOrTrip" formatted="false">Date oder Reise planen</string>

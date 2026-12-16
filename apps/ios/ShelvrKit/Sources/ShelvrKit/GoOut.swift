@@ -7,6 +7,30 @@ public struct DateStart: Codable, ConvexEncodable, Hashable, Sendable {
   public let lat: Double
   public let lng: Double
   public let appleId: String?
+
+  public init(place: MapPlace) {
+    self.init(name: place.name, lat: place.lat, lng: place.lng, appleId: place.appleId)
+  }
+
+  init(name: String, lat: Double, lng: Double, appleId: String?) {
+    self.name = name
+    self.lat = lat
+    self.lng = lng
+    self.appleId = appleId
+  }
+
+  var queryItems: [URLQueryItem] {
+    [URLQueryItem(name: "first", value: name), URLQueryItem(name: "firstLat", value: "\(lat)"),
+      URLQueryItem(name: "firstLng", value: "\(lng)")] + (appleId.map { [URLQueryItem(name: "firstApple", value: $0)] } ?? [])
+  }
+
+  public func matching(in starts: [DateStart]) -> DateStart? {
+    if let appleId, let same = starts.first(where: { $0.appleId == appleId }) { return same }
+    let key = PlaceIdentity.key(name)
+    func km(_ start: DateStart) -> Double { PlaceIdentity.km(lat, lng, start.lat, start.lng) }
+    return starts.filter { (appleId == nil || $0.appleId == nil) && PlaceIdentity.key($0.name) == key && km($0) <= 0.3 }
+      .min { km($0) < km($1) }
+  }
 }
 
 public enum DateKinds: Equatable, Sendable {

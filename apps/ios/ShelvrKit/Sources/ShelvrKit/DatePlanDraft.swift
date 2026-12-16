@@ -126,3 +126,9 @@ extension SavedDatePlan {
     }
   }
 }
+
+extension Collection where Element == SavedDatePlan {
+  public func holdsOtherOrder(of stops: [EveningStop], firstLocked: Bool) -> Bool {
+    !firstLocked && !contains { $0.matches(stops) } && contains { $0.hasSamePlaces(stops) }
+  }
+}

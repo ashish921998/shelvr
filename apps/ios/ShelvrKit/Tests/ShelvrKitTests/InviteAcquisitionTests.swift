@@ -265,3 +265,16 @@ import Testing
   #expect(restored.destination(account: "member", session: session) == nil)
   #expect(launch().accepted == nil)
 }
+
+@MainActor @Test func sharesRevealedDuringAJoinComeBackNewestFirstWithTheRestQueued() throws {
+  let invitation = try #require(AppLink("/list-invite/one"))
+  var disk: AcceptedInvite?
+  let entry = InviteEntry(read: { disk }, write: { disk = $0 })
+  #expect(entry.route(invitation))
+  entry.accept(try #require(PublicInvite(invitation)))
+  for id in ["c", "b", "a"] { #expect(entry.route(try #require(AppLink("/spots/\(id)?source=share")))) }
+  let handed = try #require(entry.cancel())
+  let landed = SaveSpotReveal.arrive(handed, over: [], returnedTo: [], parked: [])
+  #expect(landed.open?.path == ["spots", "c"])
+  #expect(landed.parked.map(\.path) == [["spots", "b"], ["spots", "a"]])
+}

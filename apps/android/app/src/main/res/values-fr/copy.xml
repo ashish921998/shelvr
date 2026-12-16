@@ -1253,6 +1253,8 @@
     <string name="spots_noneLeft" formatted="false">Plus aucune adresse dans cet enregistrement</string>
     <string name="spots_fixPlaces" formatted="false">Une adresse erronée ou manquante ?</string>
     <string name="spots_addMissing" formatted="false">Il manque une adresse ?</string>
+    <string name="spots_cityNotSet" formatted="false">Ville non renseignée</string>
+    <string name="spots_showOnMap" formatted="false">Voir sur la carte</string>
     <string name="placeCategory_restaurant" formatted="false">Restaurant</string>
     <string name="placeCategory_foodMarket" formatted="false">Marché</string>
     <string name="placeCategory_cafe" formatted="false">Café</string>
@@ -1889,6 +1891,7 @@
     <string name="tripPlanner_editStay" formatted="false">Modifier l’hébergement</string>
     <string name="goOut_title" formatted="false">Sortir à %{city}</string>
     <string name="goOut_forDay" formatted="false">Pour %{day}</string>
+    <string name="goOut_startAt" formatted="false">Commencer le rendez-vous à %{name}</string>
     <string name="goOut_viewCalendar" formatted="false">Voir le calendrier</string>
     <string name="goOut_noSpotBody" formatted="false">Enregistrez d’abord quelques lieux à %{city}.</string>
     <string name="calendar_planDateOrTrip" formatted="false">Planifier un rendez-vous ou un voyage</string>
