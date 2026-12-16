@@ -123,6 +123,12 @@ struct TripFreeTime: View {
   }
 }
 
+enum TripCard {
+  static let clock: CGFloat = 44
+  static let photo: CGFloat = 56
+  static let inset: CGFloat = 10
+}
+
 struct TripTravelGap<Note: View>: View {
   let leg: TripLeg?
   let day: Int
@@ -131,17 +137,21 @@ struct TripTravelGap<Note: View>: View {
   @Environment(\.palette) private var palette
 
   var body: some View {
-    HStack(spacing: 4) {
-      Group { if let leg { TripLegLabel(leg: leg) } }
-        .frame(width: 64, alignment: .trailing)
+    HStack(spacing: 10) {
       TripDots().stroke(palette.tripDay(day), style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: [0.1, 7]))
-        .frame(width: 26, height: 26)
+        .frame(width: TripCard.photo, height: 30)
         .accessibilityHidden(true)
-      note.padding(.leading, 8)
+      if let leg {
+        TripLegLabel(leg: leg)
+          .padding(.horizontal, 10).padding(.vertical, 5)
+          .background(palette.frame, in: Capsule())
+          .overlay { Capsule().strokeBorder(palette.border) }
+      }
+      note
     }
     .foregroundStyle(palette.muted)
     .frame(maxWidth: .infinity, alignment: .leading)
-    .padding(.leading, 12)
+    .padding(.leading, 12 + TripCard.clock + 8 + TripCard.inset)
   }
 }
 

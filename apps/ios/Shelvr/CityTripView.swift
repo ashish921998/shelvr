@@ -440,66 +440,73 @@ struct CityTripView: View {
   private func editableRow(_ stop: CityTrip.Stop, trip: CityTrip, day: Int, index: Int, timing: TripTimelineStop? = nil) -> some View {
     let count = trip.stops(on: day).count
     let chosen = selected == stop.id
-    return HStack(alignment: .top, spacing: 4) {
+    return HStack(alignment: .top, spacing: 8) {
       if let timing { clockColumn(timing) }
-      VStack(alignment: .leading, spacing: 6) {
-        Button {
-          selected = stop.id
-          if detent == .full { detent = .half }
-          withAnimation(.snappy) { camera = TripCamera.stop(stop) }
-          openPlace(stop, in: trip)
-        } label: { row(stop, number: index + 1, day: day, chosen: chosen, timed: timing.map { !$0.missed } ?? false) }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(chosen ? .isSelected : [])
-        if let timing {
-          TripStopChips(stop: stop, timing: timing, city: trip.city) { minutes in setLength(minutes, of: stop) }
-            .padding(.leading, 38)
-        }
-      }
-      Menu {
-        Button(copy("plan.openMaps")) { openInMaps(stop) }
-        Button(copy("tripPlanner.stopDetails")) { editing = stop }
-        if index > 0 { Button(copy("tripPlanner.moveUp")) { move(stop.id, from: day, day: day, index: index - 1) } }
-        if index + 1 < count { Button(copy("tripPlanner.moveDown")) { move(stop.id, from: day, day: day, index: index + 1) } }
-        ForEach(0...trip.days.count, id: \.self) { target in
-          if target != day {
-            Button(target == 0 ? copy("tripPlanner.moveToUnplanned") :
-              copy("tripPlanner.moveToDay", ["day": dayTitle(target)])) {
-              move(stop.id, from: day, day: target, index: trip.stops(on: target).count)
-            }
+      HStack(alignment: .top, spacing: 4) {
+        VStack(alignment: .leading, spacing: 8) {
+          Button {
+            selected = stop.id
+            if detent == .full { detent = .half }
+            withAnimation(.snappy) { camera = TripCamera.stop(stop) }
+            openPlace(stop, in: trip)
+          } label: { row(stop, city: trip.city, number: index + 1, day: day, chosen: chosen, timed: timing.map { !$0.missed } ?? false) }
+          .buttonStyle(.plain)
+          .accessibilityAddTraits(chosen ? .isSelected : [])
+          if let timing {
+            TripStopChips(stop: stop, timing: timing, city: trip.city) { minutes in setLength(minutes, of: stop) }
+              .padding(.leading, TripCard.photo + 12)
           }
         }
-        if day != 0 {
-          Button(copy("tripPlanner.removeStop", ["name": stop.name]), role: .destructive) {
-            change {
-              offerUndo(stop.id, try await backend.removeTripStop(stop.id), kind: "remove")
-              Analytics.capture("trip_plan_stop_removed", ["source": stop.source ?? "added"])
+        Menu {
+          Button(copy("plan.openMaps")) { openInMaps(stop) }
+          Button(copy("tripPlanner.stopDetails")) { editing = stop }
+          if index > 0 { Button(copy("tripPlanner.moveUp")) { move(stop.id, from: day, day: day, index: index - 1) } }
+          if index + 1 < count { Button(copy("tripPlanner.moveDown")) { move(stop.id, from: day, day: day, index: index + 1) } }
+          ForEach(0...trip.days.count, id: \.self) { target in
+            if target != day {
+              Button(target == 0 ? copy("tripPlanner.moveToUnplanned") :
+                copy("tripPlanner.moveToDay", ["day": dayTitle(target)])) {
+                move(stop.id, from: day, day: target, index: trip.stops(on: target).count)
+              }
             }
           }
+          if day != 0 {
+            Button(copy("tripPlanner.removeStop", ["name": stop.name]), role: .destructive) {
+              change {
+                offerUndo(stop.id, try await backend.removeTripStop(stop.id), kind: "remove")
+                Analytics.capture("trip_plan_stop_removed", ["source": stop.source ?? "added"])
+              }
+            }
+          }
+        } label: {
+          Image(systemName: "ellipsis").font(.body.weight(.semibold)).foregroundStyle(palette.muted)
+            .frame(width: ShelvrStyle.hitTarget, height: ShelvrStyle.hitTarget).contentShape(Rectangle())
         }
-      } label: {
-        Image(systemName: "ellipsis").font(.body.weight(.semibold)).foregroundStyle(palette.muted)
-          .frame(width: ShelvrStyle.hitTarget, height: ShelvrStyle.hitTarget).contentShape(Rectangle())
+        .accessibilityLabel(copy("tripPlanner.stopActions", ["name": stop.name]))
+        .padding(.top, -8).padding(.trailing, -8)
       }
-      .accessibilityLabel(copy("tripPlanner.stopActions", ["name": stop.name]))
+      .padding(TripCard.inset)
+      .background(palette.frame, in: RoundedRectangle(cornerRadius: ShelvrStyle.Radius.card, style: .continuous))
+      .overlay {
+        RoundedRectangle(cornerRadius: ShelvrStyle.Radius.card, style: .continuous)
+          .strokeBorder(chosen ? palette.tripDay(day) : palette.border, lineWidth: chosen ? 2 : 1)
+      }
     }
-    .padding(.leading, timing == nil ? 20 : 12).padding(.trailing, 8).padding(.vertical, 6)
-    .background(chosen ? palette.frame : .clear)
+    .padding(.leading, timing == nil ? 16 : 12).padding(.trailing, 16).padding(.vertical, 4)
   }
 
   private func clockColumn(_ timing: TripTimelineStop) -> some View {
-    VStack(alignment: .trailing, spacing: 2) {
+    VStack(alignment: .trailing, spacing: 4) {
       Text(TripTimeText.clock(timing.start, locale: locale))
         .font(.caption.weight(.semibold).monospacedDigit())
         .foregroundStyle(timing.late || timing.missed ? palette.primaryText : palette.foreground)
-        .frame(minHeight: 26)
       if timing.late || timing.missed {
         Image(systemName: "exclamationmark.triangle.fill").font(.caption2).foregroundStyle(palette.primaryText)
           .accessibilityLabel(copy(timing.late ? "tripTimeline.late" : "tripTimeline.missed"))
       }
     }
-    .frame(width: 64, alignment: .trailing)
-    .padding(.top, 6)
+    .frame(width: TripCard.clock, alignment: .trailing)
+    .padding(.top, TripCard.inset + 2)
   }
 
   private func openInMaps(_ stop: CityTrip.Stop) {
@@ -545,29 +552,36 @@ struct CityTripView: View {
     }
   }
 
-  private func row(_ stop: CityTrip.Stop, number: Int, day: Int, chosen: Bool, timed: Bool = false) -> some View {
+  private func row(_ stop: CityTrip.Stop, city: String, number: Int, day: Int, chosen: Bool, timed: Bool = false) -> some View {
     let meta = (timed ? [stop.area] : [stop.time, stop.area]).compactMap { $0 }.joined(separator: " · ")
     return HStack(alignment: .top, spacing: 12) {
-      Text(number.formatted())
-        .font(.system(size: 13, weight: .bold, design: .rounded))
-        .foregroundStyle(palette.onTripDay)
-        .frame(width: 26, height: 26)
-        .background(palette.tripDay(day), in: Circle())
-        .padding(.top, 2)
-        .accessibilityHidden(true)
+      PlacePhoto(source: .lookAround(stop.mapPlace(in: city), size: TripCard.photo)) {
+        palette.tripDay(day).opacity(0.22)
+      }
+      .frame(width: TripCard.photo, height: TripCard.photo)
+      .clipShape(RoundedRectangle(cornerRadius: ShelvrStyle.Radius.tile, style: .continuous))
+      .overlay(alignment: .topLeading) {
+        Text(number.formatted())
+          .font(.system(size: 12, weight: .bold, design: .rounded))
+          .foregroundStyle(palette.onTripDay)
+          .frame(width: 22, height: 22)
+          .background(palette.tripDay(day), in: Circle())
+          .overlay { Circle().strokeBorder(palette.frame, lineWidth: 2) }
+          .offset(x: -6, y: -6)
+      }
+      .accessibilityHidden(true)
       VStack(alignment: .leading, spacing: 2) {
+        Text(stop.name).font(.subheadline.bold())
         HStack(spacing: 6) {
-          Text(stop.name).font(.subheadline.bold())
+          if !meta.isEmpty { Text(meta).font(.caption.weight(.semibold)).foregroundStyle(palette.muted) }
           TripSourceTag(source: stop.source)
         }
-        if !meta.isEmpty { Text(meta).font(.caption.weight(.semibold)).foregroundStyle(palette.muted) }
         if let why = stop.why {
           Text(why).font(.footnote).foregroundStyle(palette.muted).lineLimit(chosen ? nil : 2)
         }
       }
       .frame(maxWidth: .infinity, alignment: .leading)
     }
-    .padding(.vertical, 4)
     .foregroundStyle(palette.foreground)
     .contentShape(Rectangle())
   }
