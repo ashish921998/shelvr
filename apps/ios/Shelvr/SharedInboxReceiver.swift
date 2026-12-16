@@ -148,8 +148,13 @@ struct SharedInboxReceiver: ViewModifier {
       catch ShareInboxError.ownerChanged {}
       catch where !Task.isCancelled && backend.userID == owner { failure = .init() }
       catch {}
-      let resumes = lookup?.isCancelled == true && !unrevealed.isEmpty
-      if !shared.isEmpty || resumes, !Task.isCancelled, backend.userID == owner { lookUp(shared, owner: owner) }
+      guard !Task.isCancelled, backend.userID == owner else { continue }
+      if InboxSignal.shared.phase == .background {
+        unrevealed += shared
+        lookup?.cancel()
+      } else if !shared.isEmpty || lookup?.isCancelled != false && !unrevealed.isEmpty {
+        lookUp(shared, owner: owner)
+      }
     }
   }
 }
@@ -157,7 +162,7 @@ struct SharedInboxReceiver: ViewModifier {
 @MainActor private final class InboxSignal {
   static let shared = InboxSignal()
   private var continuation: AsyncStream<ScenePhase>.Continuation?
-  private var phase = ScenePhase.inactive
+  private(set) var phase = ScenePhase.inactive
 
   private init() {
     CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(),
