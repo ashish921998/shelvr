@@ -487,8 +487,7 @@ struct CityDateView: View {
   }
 
   private func matchSavedOrder() {
-    guard let stops = shownStops, let dayPlans, !dayPlans.contains(where: { $0.matches(stops) }),
-      dayPlans.contains(where: { $0.hasSamePlaces(stops) }) else { return }
+    guard let stops = shownStops, dayPlans?.holdsOtherOrder(of: stops, firstLocked: anchor != nil) == true else { return }
     reversed.toggle()
   }
 

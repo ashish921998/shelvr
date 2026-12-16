@@ -144,3 +144,13 @@ func titlesADinnerByWhatComesAfter(category: String?, name: String, title: Strin
   #expect(walk.canReverse(evening))
   #expect(!drinks.canReverse(Evening(first: 0, second: 7)))
 }
+
+@Test func aLockedFirstStopKeepsItsPlaceWhenASavedPlanHoldsTheOtherOrder() throws {
+  let date = try plan(kind: "lowkey", [stop("first", "Cafe A", lat: 1), stop("second", "Park B", lat: 2)])
+  let saved = [SavedDatePlan(_id: "p", city: "Miami", date: "2026-12-19", stops: [
+    .init(name: "Park B", lat: 2, lng: -80.2, area: nil), .init(name: "Cafe A", lat: 1, lng: -80.2, area: nil),
+  ])]
+  let stops = try #require(date.stops(Evening(first: 0, second: 1), reversed: false))
+  #expect(saved.holdsOtherOrder(of: stops, firstLocked: false))
+  #expect(!saved.holdsOtherOrder(of: stops, firstLocked: true))
+}
