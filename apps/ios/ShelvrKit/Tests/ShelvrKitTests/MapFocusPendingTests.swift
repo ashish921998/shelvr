@@ -74,3 +74,14 @@ private func filtersAfterShows(_ focus: MapFocus, start: MapFilters, lists: [[Ma
   let lists = [[row(cafe, [.coffee])], [row(cafe, item: "s2", [.coffee])], [row(cafe, [.coffee])]]
   #expect(filtersAfterShows(focus, start: MapFilters(), lists: lists).shows == 1)
 }
+
+@Test func aPlaceThatStartsMatchingWhileAnotherStopsIsStillShown() throws {
+  let cafe = EditablePlace(name: "Joe's Cafe", city: "Miami", lat: 25.70, lng: -80.30, appleId: nil, category: nil)
+  let tacos = EditablePlace(name: "Taco Stand", city: "Miami", lat: 25.71, lng: -80.31, appleId: nil, category: nil)
+  let focus = try #require(MapFocus(itemID: "s1", overview: [cafe, tacos]))
+  let retained = [row(cafe, [.coffee])]
+  let live = [row(cafe, item: "s2", [.coffee]), row(tacos, [.food])]
+  let (filters, shows) = filtersAfterShows(focus, start: MapFilters(kinds: [.coffee]), lists: [retained, live])
+  #expect(MapScene(saved: live, discover: [], visits: [], filters: filters).visible.contains { $0.id == live[1].id })
+  #expect(shows == 2)
+}

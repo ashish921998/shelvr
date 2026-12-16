@@ -22,7 +22,7 @@ struct SharedInboxReceiver: ViewModifier {
   func body(content: Content) -> some View {
     content
       .onChange(of: phase) { _, phase in
-        if phase != .active { lookup?.cancel() }
+        if phase == .background { lookup?.cancel() }
         InboxSignal.shared.updatePhase(phase)
       }
       .onChange(of: backend.status, initial: true) { syncOwner() }
