@@ -760,6 +760,43 @@ describe("addTripStop", () => {
     ).toEqual(["Time Out Market"]);
   });
 
+  it("refuses a saved place the person removed and ignores another account's removal", async () => {
+    const { base, t, userId, tripId, itemId } = await setup(TRIP);
+    const other = await signedInUser(base, { pro: true });
+    await base.run(async (ctx) => {
+      await ctx.db.insert("placeRemovals", {
+        userId,
+        name: "Manteigaria",
+        city: "lisbon",
+        lat: 38.711,
+        lng: -9.143,
+        appleId: "A-mant",
+      });
+      await ctx.db.insert("placeRemovals", {
+        userId: other.userId,
+        name: "Time Out Market",
+        city: "lisbon",
+        lat: 38.707,
+        lng: -9.146,
+      });
+    });
+    await expect(
+      t.mutation(api.tripPlannerData.addTripStop, {
+        tripId,
+        day: 1,
+        place: { kind: "save", itemId, name: "Manteigaria" },
+      }),
+    ).rejects.toThrow("Place not found");
+    await t.mutation(api.tripPlannerData.addTripStop, {
+      tripId,
+      day: 1,
+      place: { kind: "save", itemId, name: "Time Out Market" },
+    });
+    const trip = await t.query(api.tripPlannerData.getTripPlan, { tripId });
+    expect(trip?.days[0].map((stop) => stop.name)).toContain("Time Out Market");
+    expect(trip?.days[0].map((stop) => stop.name)).not.toContain("Manteigaria");
+  });
+
   it("moves a place already on the trip instead of adding it twice", async () => {
     const { t, tripId } = await setup(TRIP);
     const place = {
