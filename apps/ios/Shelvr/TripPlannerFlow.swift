@@ -11,7 +11,6 @@ struct TripPlannerFlow: View {
   @State private var setup: TripSetup
   @State private var phase = Phase.editing
   @State private var askingCountry = false
-  @State private var findingCountry = false
   @State private var choosingCountries = false
   @State private var gate = SocialOperation(placement: "plan_trip")
   @State private var request: Task<Void, Never>?
@@ -90,7 +89,7 @@ struct TripPlannerFlow: View {
     }
   }
 
-  private var busy: Bool { findingCountry || phase == .planning || phase == .creating || gate.busy }
+  private var busy: Bool { phase == .planning || phase == .creating || gate.busy }
 
   private var form: some View {
     ScrollView {
@@ -317,27 +316,24 @@ struct TripPlannerFlow: View {
 
   private func setUpMyself() {
     guard !busy, visible, setup.canSetUpMyself else { return }
-    if setup.countries.isEmpty {
-      guard !backend.isOffline else {
-        askingCountry = true
-        return
-      }
-      findingCountry = true
-      let city = setup.city
-      request = Task {
-        let code = await CityCountry.code(of: city, backend: backend)
-        findingCountry = false
-        guard !Task.isCancelled, visible, setup.step == .review, setup.city == city, setup.countries.isEmpty else { return }
+    request = Task {
+      if setup.countries.isEmpty {
+        guard !backend.isOffline else {
+          phase = .failed(copy("errors.connection"), manual: true)
+          return
+        }
+        phase = .creating
+        let code = await backend.tripCityCountry(setup.city, locale: copy.locale)
+        phase = .editing
+        guard !Task.isCancelled, visible else { return }
         guard let code else {
           askingCountry = true
           return
         }
         setup.chooseCountries([code], keepingCity: true)
-        await createBlankTrip()
       }
-      return
+      await createBlankTrip()
     }
-    request = Task { await createBlankTrip() }
   }
 
   private func createBlankTrip() async {
@@ -517,36 +513,5 @@ struct TripChipFlow: Layout {
       }
     }
     return rows
-  }
-}
-
-@MainActor private enum CityCountry {
-  static func code(of city: String, backend: Backend) async -> String? {
-    await withTaskGroup(of: String?.self) { group in
-      group.addTask { await lookUp(city, backend: backend) }
-      group.addTask {
-        try? await Task.sleep(for: .seconds(4))
-        return nil
-      }
-      let first = await group.next() ?? nil
-      group.cancelAll()
-      return first
-    }
-  }
-
-  private static func lookUp(_ city: String, backend: Backend) async -> String? {
-    var allowed = false
-    do {
-      for try await answer in backend.query("aiConsent:allowed", with: [:], as: Bool.self) {
-        allowed = answer
-        break
-      }
-    } catch { return nil }
-    guard allowed, !Task.isCancelled else { return nil }
-    let request = MKLocalSearch.Request()
-    request.naturalLanguageQuery = city
-    request.resultTypes = .address
-    guard let place = try? await MKLocalSearch(request: request).start().mapItems.first?.placemark else { return nil }
-    return TripSetup.lookedUpCountry(city: city, locality: place.locality, code: place.isoCountryCode)
   }
 }

@@ -1,4 +1,5 @@
 import ConvexMobile
+import CoreLocation
 import Foundation
 
 public struct TripSetup: Sendable, Equatable {
@@ -280,11 +281,17 @@ public struct TripSetup: Sendable, Equatable {
     }?.country
   }
 
-  public static func lookedUpCountry(city: String, locality: String?, code: String?) -> String? {
-    guard let locality, let code = code?.uppercased(), BlankTrip.countryCodes.contains(code),
-      locality.compare(city.trimmingCharacters(in: .whitespacesAndNewlines), options: [.caseInsensitive, .diacriticInsensitive])
-        == .orderedSame else { return nil }
-    return code
+  public static func country(of city: String, matches: [(label: String, locality: String, lat: Double?, lng: Double?)],
+    savedNear near: (lat: Double, lng: Double)?, locale: String) -> String? {
+    let found = matches.filter { $0.locality.compare(city, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }
+      .compactMap { match in country(inLabel: match.label, locale: locale).map { (code: $0, lat: match.lat, lng: match.lng) } }
+    if Set(found.map(\.code)).count == 1 { return found.first?.code }
+    guard let near else { return nil }
+    let saves = CLLocation(latitude: near.lat, longitude: near.lng)
+    return found.compactMap { match -> (code: String, metres: Double)? in
+      guard let lat = match.lat, let lng = match.lng else { return nil }
+      return (match.code, CLLocation(latitude: lat, longitude: lng).distance(from: saves))
+    }.filter { $0.metres < 100_000 }.min { $0.metres < $1.metres }?.code
   }
 
   public static func country(inLabel label: String, locale: String) -> String? {

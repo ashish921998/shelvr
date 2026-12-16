@@ -188,15 +188,6 @@ import Testing
   #expect(TripSetup.knownCountry("Atlantis") == nil)
 }
 
-@Test func aLookedUpCountryCountsOnlyForThatCity() {
-  #expect(TripSetup.lookedUpCountry(city: "Kyoto", locality: "Kyoto", code: "jp") == "JP")
-  #expect(TripSetup.lookedUpCountry(city: " montreal ", locality: "Montréal", code: "CA") == "CA")
-  #expect(TripSetup.lookedUpCountry(city: "Springfield", locality: "Chicago", code: "US") == nil)
-  #expect(TripSetup.lookedUpCountry(city: "Kyoto", locality: nil, code: "JP") == nil)
-  #expect(TripSetup.lookedUpCountry(city: "Kyoto", locality: "Kyoto", code: nil) == nil)
-  #expect(TripSetup.lookedUpCountry(city: "Kyoto", locality: "Kyoto", code: "EU") == nil)
-}
-
 @Test func undoStaysUntilUsedWhileAssistiveTechnologyRuns() {
   #expect(TripUndo.hideAfter(assistiveTechnology: false) == .seconds(10))
   #expect(TripUndo.hideAfter(assistiveTechnology: true) == nil)
@@ -209,6 +200,21 @@ import Testing
   #expect(TripSetup.country(inLabel: "München, Deutschland", locale: "de") == "DE")
   #expect(TripSetup.country(inLabel: "Portugal", locale: "en") == nil)
   #expect(TripSetup.country(inLabel: "Atlantis, Lost", locale: "en") == nil)
+}
+
+@Test func aCitysCountryComesFromItsSearchMatches() {
+  let miami: [(label: String, locality: String, lat: Double?, lng: Double?)] = [
+    ("Miami, FL, United States", "Miami", 25.77, -80.19),
+    ("Miami, MB, Canada", "Miami", 49.37, -98.24),
+    ("Miami Beach, FL, United States", "Miami Beach", 25.79, -80.13),
+    ("Miami, OK, United States", "Miami", 36.87, -94.88),
+  ]
+  #expect(TripSetup.country(of: "Miami", matches: miami, savedNear: (25.76, -80.25), locale: "en") == "US")
+  #expect(TripSetup.country(of: "Miami", matches: miami, savedNear: (49.4, -98.3), locale: "en") == "CA")
+  #expect(TripSetup.country(of: "Miami", matches: miami, savedNear: nil, locale: "en") == nil)
+  #expect(TripSetup.country(of: "Miami", matches: miami, savedNear: (48.85, 2.35), locale: "en") == nil)
+  #expect(TripSetup.country(of: "miami beach", matches: miami, savedNear: nil, locale: "en") == "US")
+  #expect(TripSetup.country(of: "Porto", matches: miami, savedNear: nil, locale: "en") == nil)
 }
 
 @Test func aChangedAnswerMakesANewPlanRequest() {
