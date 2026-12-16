@@ -1,8 +1,8 @@
 # Shelvr for Android
 
-The Kotlin app that replaces the Expo client on Android, one milestone at a time
-([Android migration plan](../../docs/plans/android-migration.md)). It ports the Swift app in
-`apps/ios`, not the Expo code.
+The Android app. It replaced the retired Expo client
+([Android migration plan](../../docs/plans/android-migration.md)) and ports the Swift app in
+`apps/ios`.
 
 - `kit` is plain Kotlin on the JVM, with no Android dependency: `AppEnvironment`, the Convex Auth
   session (`auth/`), the OAuth callback flow, `Backend`, which owns the signed-in state, and the
@@ -17,9 +17,8 @@ The Kotlin app that replaces the Expo client on Android, one milestone at a time
 | Debug   | `app.shelvr.save.preview` | `amicable-antelope-639` | `shelvr-preview://auth/callback` |
 | Release | `app.shelvr.save`         | `amiable-setter-120`    | `shelvr://auth/callback`         |
 
-Debug has the same package and scheme as the Expo preview build (`APP_VARIANT=preview` in
-`apps/native/app.config.js`), and Release the same as the Expo production build, so the two never
-install side by side on one phone. One replaces the other only when both are signed with the same
+Debug has the same package and scheme as the retired Expo preview build, and Release the same as
+the Expo production build, so the two never install side by side on one phone. One replaces the other only when both are signed with the same
 certificate; otherwise Android refuses the install until the other is uninstalled.
 
 The app stops at launch if a Debug build points at production or a Release build points anywhere
@@ -75,7 +74,7 @@ REVENUECAT_ANDROID_KEY=goog_...
 ```
 
 Debug uses the Test Store key (`test_`, the same key as `EXPO_PUBLIC_REVENUECAT_TEST_KEY` in
-`apps/native/.example.env`, entitlement `shelvr_pro`); Release uses the Play key (`goog_`,
+`apps/ios/.example.env`, entitlement `shelvr_pro`); Release uses the Play key (`goog_`,
 production project, entitlement `Shelvr Pro`). The Android workflow passes the
 `REVENUECAT_ANDROID_KEY` secret to the Release build only; Debug CI builds carry no Test Store key,
 so the emulator checks never configure RevenueCat. Without the right key the app still runs, and the
@@ -187,17 +186,19 @@ numbers only show that the tests run.
 
 ## Copy and analytics
 
-- **Copy.** `app/src/main/res/values*/copy.xml` is written from `locales/*.json`
-  by `./gradlew :kit:generateStringResources`; do not edit it by hand. A catalog key becomes a
-  resource name with `.` replaced by `_` (`account.apple` is `R.string.account_apple`), and a key
-  with plural forms becomes `<plurals>`. Messages keep their named values (`%{city}`): read them
-  with `copy(R.string.x, "city" to name)` or `copy(R.plurals.x, count)` from
-  `app.shelvr.save.platform`, which fill `%{count}` and `%{formattedCount}` too. `:kit:test` fails
-  when the committed files no longer match the catalogs, and a hand-written string must not reuse
-  a catalog name. `tools/locale-screenshots.sh` checks the sign-in screen in French, German and
-  English on the emulator.
+- **Copy.** `app/src/main/res/values*/copy.xml` is written from `locales/*.json` by
+  `pnpm localization:generate` at the repository root, with the rest of the generated copy; do not
+  edit it by hand. A catalog key becomes a resource name with `.` replaced by `_` (`account.apple`
+  is `R.string.account_apple`), and a key with plural forms becomes `<plurals>`. Messages keep
+  their named values (`%{city}`): read them with `copy(R.string.x, "city" to name)` or
+  `copy(R.plurals.x, count)` from `app.shelvr.save.platform`, which fill `%{count}` and
+  `%{formattedCount}` too. `pnpm run check` fails when the committed files no longer match the
+  catalogs, and so does `:kit:test`, which renders them again with `StringResources` in `kit`, so
+  that renderer and the generator must agree. A hand-written string must not reuse a catalog name.
+  `tools/locale-screenshots.sh` checks the sign-in screen in French, German and English on the
+  emulator.
 - **Analytics.** PostHog starts when the build has `POSTHOG_PROJECT_TOKEN` and `POSTHOG_HOST` in
-  its environment, and sends the event names `apps/native/src/lib/analytics.ts` uses. A tapped push
+  its environment, and sends the event names the Swift app uses. A tapped push
   records `notification_opened`, with its kind and ID only, once the shell confirms it was sent to
   this session. The check keeps those properties through process death, and the open is sent only
   while PostHog is identified as the account the check matched.
@@ -278,7 +279,7 @@ Sign in on the `.preview` build and allow notifications. The account needs:
 - no `weeklyDigests` row for the current week, since a second digest in the same week is
   skipped.
 
-Run the command from the Convex package (`apps/backend`; `apps/native` before the move) against
+Run the command from the Convex package (`apps/backend`) against
 the dev deployment the Debug build talks to: `apps/backend/.env.local` must name
 `amicable-antelope-639` (`pnpm exec convex dev --configure` selects it). Use the user ID the
 Debug placeholder shows and the current time in milliseconds. A later time leaves the digest
@@ -362,23 +363,19 @@ artifact.
 ## Release
 
 `.github/workflows/android-release.yml` builds a signed Release bundle and uploads it to the Play
-closed testing track (`alpha`, where EAS submits the Expo build). Dispatch it from `main` in the
+closed testing track (`alpha`). Dispatch it from `main` in the
 Actions tab; from any other branch it stops before building. It refuses a commit without a passing
-`main` CI run, or one that `main` has moved past, like `release.yml`.
+`main` CI run, or one that `main` has moved past.
 
-Like `release.yml`, it deploys the selected commit's backend to Convex production before it
+It deploys the selected commit's backend to Convex production before it
 touches Play, so a tester never gets a build ahead of the functions it calls. The build job shares
-the `deploy` concurrency group with Deploy and `release.yml`: Play invalidates any open edit when
-the same service account opens another, so the two release paths must not reach Play at once.
-`release.yml` holds the group until EAS finishes the Play submission (`eas build --wait` waits for
-`--auto-submit`), unless that run is cancelled or times out mid-submission; then check
-expo.dev (Submissions) before dispatching this one.
+the `deploy` concurrency group with Deploy, so a Play upload and a backend deploy never interleave.
 
 Every workflow in the group sets `queue: max`, so a run that joins it waits its turn and never
 cancels a Deploy still waiting there. The commit, input and secret checks run first in their own
 job, outside the group, so a run that fails them never holds it. A release that fails does not
 hold back the backend: the tip's own Deploy still runs. If that Deploy fails, dispatch Deploy from
-`main` in the Actions tab, which deploys the current tip. `release.yml` now builds and updates only the Expo Android app; once this build replaces Expo on Android, retire it.
+`main` in the Actions tab, which deploys the current tip.
 
 Its inputs: the version name testers see, whether the release goes out as a draft you roll out in
 Play Console (the default) or at once, and whether to replace the store listing text as well.
@@ -391,15 +388,13 @@ The release takes the highest of:
 
 - one above the highest version code of any bundle or APK ever uploaded to the app, read from the
   Play API (`tools/play-version-codes.mjs`, which lists the app's bundles and APKs in a throwaway
-  edit). This covers the Expo builds and this workflow's own earlier uploads, released, discarded
+  edit). This covers the retired Expo builds and this workflow's own earlier uploads, released, discarded
   or not.
-- one above the last version code EAS assigned to an Expo build (`eas build:version:get`, with the
-  `EXPO_TOKEN` secret), so an Expo build that never reached Play is not reused either.
 - the `ANDROID_VERSION_CODE_FLOOR` variable, if set.
 - one above the highest version code in any Play track release, which the Gradle Play Publisher
   plugin (`resolutionStrategy = AUTO`) checks again when it builds.
 
-The floor reaches Gradle as `SHELVR_VERSION_CODE_FLOOR`. If Play or EAS cannot be read, the job
+The floor reaches Gradle as `SHELVR_VERSION_CODE_FLOOR`. If Play cannot be read, the job
 fails, and a check after the build fails if the bundle's version code is below the floor. Builds
 without these settings (CI, local) keep the local `versionCode` and cannot be uploaded.
 
@@ -415,10 +410,9 @@ any that are missing and stops.
 | `ANDROID_UPLOAD_KEY_ALIAS`              | The key alias `eas credentials` shows                                                                                                                                              |
 | `ANDROID_UPLOAD_KEY_PASSWORD`           | The key password `eas credentials` shows                                                                                                                                           |
 | `ANDROID_UPLOAD_CERT_SHA256` (variable) | The upload certificate's SHA-256 from Play Console, Test and release, App integrity, App signing. Not secret. The workflow refuses a bundle signed with any other key.             |
-| `EXPO_TOKEN`                            | The Expo robot token `release.yml` already uses, to read the Expo build's version code from EAS.                                                                                   |
 | `ANDROID_VERSION_CODE_FLOOR` (variable) | Optional. A version code the release must reach.                                                                                                                                   |
-| `EAS_GOOGLE_SERVICE_ACCOUNT_KEY`        | Base64 of the Play API service account JSON. The same secret `release.yml` uses to submit the Expo build.                                                                          |
-| `CONVEX_DEPLOY_KEY`                     | The production deploy key Deploy and `release.yml` use, to deploy the selected commit's backend first.                                                                             |
+| `EAS_GOOGLE_SERVICE_ACCOUNT_KEY`        | Base64 of the Play API service account JSON. The name dates from the retired Expo release.                                                                                         |
+| `CONVEX_DEPLOY_KEY`                     | The production deploy key Deploy uses, to deploy the selected commit's backend first.                                                                                              |
 | `GOOGLE_MAPS_API_KEY`                   | The production Maps key the Release build puts in its manifest. The same secret `android.yml` passes to its Release build.                                                         |
 | `REVENUECAT_ANDROID_KEY`                | The production RevenueCat public SDK key. The same secret `android.yml` passes to its Release build. Without it the paywall cannot load.                                           |
 | `GOOGLE_SERVICES_JSON`                  | The Expo Android build's `google-services.json` (the EAS file variable), as JSON or base64. It needs the `app.shelvr.save` client. Without it push is off.                         |

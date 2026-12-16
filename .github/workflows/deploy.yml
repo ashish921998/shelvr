@@ -6,9 +6,9 @@ on:
   # configured, so do not read it as an approval gate. What holds the line is
   # CI passing, the freshness checks in every job that acts, and the
   # convex-api contract check on the pull request that got the commit here.
-  # Only the backend deploys here. A client update ships from release.yml,
-  # which deploys the same commit's backend before publishing, so a client can
-  # never reach anyone ahead of the functions it calls.
+  # Only the backend deploys here. The Android release deploys the same
+  # commit's backend before uploading, so a client can never reach anyone
+  # ahead of the functions it calls.
   workflow_run:
     workflows: [CI]
     branches: [main]

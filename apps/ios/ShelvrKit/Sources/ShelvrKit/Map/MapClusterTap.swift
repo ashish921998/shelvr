@@ -28,11 +28,26 @@ public enum MapClusterTap {
   @MainActor
   public static func response(to members: [MapPlace], on map: MKMapView, edgePadding: Insets) -> Response? {
     guard let rect = fitRect(for: members) else { return nil }
-    let visible = map.visibleMapRect
-    let coincident = Set(members.map { MKMapPoint(CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lng)).x })
-      .count <= 1
-    let longitudeSpan = visible.width / MKMapRect.world.width * 360
-    let barelyZooms = map.mapRectThatFits(rect, edgePadding: edgePadding).width > visible.width * 0.75
+    let visibleWidth = viewWidth(of: map)
+    let coincident = Set(members.map { [$0.lat, $0.lng] }).count <= 1
+    let longitudeSpan = visibleWidth / MKMapRect.world.width * 360
+    let barelyZooms = map.mapRectThatFits(rect, edgePadding: edgePadding).width > visibleWidth * 0.75
     return coincident || longitudeSpan < 0.01 || barelyZooms ? .list : .zoom(rect)
+  }
+
+  @MainActor
+  private static func viewWidth(of map: MKMapView) -> Double {
+    let quarter = map.bounds.width / 4
+    let center = map.convert(CGPoint(x: map.bounds.midX, y: map.bounds.midY), toCoordinateFrom: map)
+    let aside = map.convert(CGPoint(x: map.bounds.midX + quarter, y: map.bounds.midY), toCoordinateFrom: map)
+    guard CLLocationCoordinate2DIsValid(center), CLLocationCoordinate2DIsValid(aside), quarter > 0
+    else { return map.visibleMapRect.width }
+    return 4 * distance(from: MKMapPoint(center), to: MKMapPoint(aside))
+  }
+
+  static func distance(from: MKMapPoint, to: MKMapPoint) -> Double {
+    let world = MKMapRect.world.width
+    let dx = to.x - from.x
+    return hypot(dx - (dx / world).rounded() * world, to.y - from.y)
   }
 }

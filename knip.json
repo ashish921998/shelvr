@@ -1,17 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "ignore": [".design-sync/**"],
   "workspaces": {
-    "apps/native": {
-      "entry": [
-        "src/app/**/*.{ts,tsx}",
-        "src/**/*.test.{ts,tsx}",
-        "src/lib/revenuecat-api-key*.ts",
-        "modules/*/index.{ts,tsx}",
-        "goldie/goldie.config.ts"
-      ],
-      "project": ["**/*.{js,mjs,ts,tsx}"]
-    },
     "apps/backend": {
       "entry": ["convex/*.ts", "convex/**/*.test.ts", "generateKeys.mjs"],
       "project": ["**/*.{js,mjs,ts,tsx}"],
@@ -26,16 +15,12 @@
       "entry": [
         "tools/git-trailer.test.mjs",
         "tools/main-module.test.mjs",
-        "tools/measure-header-morph.mjs",
         "tools/release-guards.test.mjs",
         "tools/verify-ci.cjs",
         "tools/verify-convex-api.test.mjs",
-        "tools/verify-convex-codegen.test.mjs",
-        "tools/verify-native-fingerprint.test.mjs",
-        "tools/verify-ota-compatibility.test.mjs"
+        "tools/verify-convex-codegen.test.mjs"
       ],
-      "project": ["tools/**/*.{mjs,cjs}"],
-      "ignoreDependencies": ["expo-updates"]
+      "project": ["tools/**/*.{mjs,cjs}"]
     }
   }
 }

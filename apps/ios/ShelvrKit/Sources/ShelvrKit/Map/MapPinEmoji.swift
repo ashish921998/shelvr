@@ -126,7 +126,7 @@ extension MapPlace {
   }
 
   static func cuisineIcon(named name: String) -> String? {
-    let padded = " " + Self.words(name).joined(separator: " ") + " "
+    let padded = " " + PlaceIdentity.words(name).joined(separator: " ") + " "
     var first: (String.Index, String)?
     for (words, cuisine) in Self.names {
       for word in words {
