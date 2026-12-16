@@ -53,7 +53,7 @@ public struct MapScene {
     let all = saved ?? []
     let starters = saved?.isEmpty == true ? MapPlace.starters(starter, besides: discover + catalog) : []
     var effective = filters
-    if case .save = effective.scope, saved != nil, effective.scope.places(in: all).isEmpty { effective.scope = .all }
+    if effective.scope != .discover, saved != nil, effective.scope.places(in: all).isEmpty { effective.scope = .all }
     let own = effective.scope.places(in: all)
     let visited = MapVisit.visitedIDs(visits, among: own)
     if visited.isEmpty { effective.went = .all }

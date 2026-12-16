@@ -103,11 +103,16 @@ private func kinded(_ item: String, _ name: String, _ lat: Double, _ kinds: [Pla
   #expect(MapScene(saved: [first], discover: [shared], visits: [], filters: .init(scope: .discover)).showsDiscover)
 }
 
-@Test func aScopeForASaveThatIsGoneFallsBackToEverything() {
+@Test func aScopeWithNoSavesLeftFallsBackToEverything() {
   let other = saved("other", "Deli", 2, 2)
   let scene = MapScene(saved: [other], discover: [], visits: [], filters: .init(scope: .save("deleted")))
   #expect(scene.filters.scope == .all)
   #expect(scene.visible.map(\.id) == [other.id])
+  let park = MapPlace(source: .discover(placeID: "p", features: []), name: "Park", lat: 3, lng: 3, appleId: nil,
+    city: nil, category: nil, cuisine: nil, kinds: [])
+  let noneLeft = MapScene(saved: [], discover: [park], visits: [], filters: .init(scope: .mine))
+  #expect(noneLeft.filters.scope == .all)
+  #expect(noneLeft.visible.map(\.id) == [park.id])
   let loading = MapScene(saved: nil, discover: [], visits: [], filters: .init(scope: .save("first")))
   #expect(loading.filters.scope == .save("first"))
 }

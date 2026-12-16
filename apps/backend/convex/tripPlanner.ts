@@ -453,6 +453,16 @@ function suggestionRoom(pace: TripPace, days: number, saves: number): number {
   return missing > 0 ? missing + EXTRA_SUGGESTIONS : 0;
 }
 
+function nothingToPlan(
+  stops: number,
+  args: {
+    include?: Infer<typeof tripIncludeValidator>;
+    listId?: Id<"sharedLists">;
+  },
+): boolean {
+  return stops === 0 && chosenSave(args).include === undefined;
+}
+
 function chosenSave(args: {
   include?: Infer<typeof tripIncludeValidator>;
   listId?: Id<"sharedLists">;
@@ -582,7 +592,7 @@ export const createTripPlan = action({
       apple_calls: maps === null ? 0 : MAX_APPLE_CALLS - maps.left,
       ai_allowed: claim.aiAllowed,
     };
-    if (saves.length + suggested.stops.length === 0) {
+    if (nothingToPlan(saves.length + suggested.stops.length, args)) {
       logEvent("info", "trip_plan_empty", fields);
       return (
         (await madeFor(ctx, args.operationId)) ?? {

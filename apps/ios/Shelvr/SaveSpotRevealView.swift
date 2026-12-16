@@ -87,15 +87,23 @@ struct SaveSpotRevealView: View {
     }
     .onAppear { editing = false; shown = true }
     .onDisappear { shown = false; if !editing { leave("back") } }
-    .onChange(of: scenePhase) { _, phase in if phase == .background { _ = persist() } }
-    .navigationBarBackButtonHidden(!staged.isEmpty)
+    .onChange(of: scenePhase) { _, phase in
+      guard phase == .background, !staged.isEmpty else { return }
+      let background = UIApplication.shared.beginBackgroundTask()
+      Task {
+        _ = await persist().value
+        UIApplication.shared.endBackgroundTask(background)
+      }
+    }
+    .navigationBarBackButtonHidden(writesBeforeBack)
     .toolbar {
-      if !staged.isEmpty {
+      if writesBeforeBack {
         ToolbarItem(placement: .topBarLeading) {
-          Button { Task { await leaveAfterWrite(.back) } } label: {
+          Button {
+            if busy { dismiss() } else { Task { await leaveAfterWrite(.back) } }
+          } label: {
             Label(copy("common.back"), systemImage: "chevron.backward")
           }
-          .disabled(busy)
         }
       }
     }
@@ -110,6 +118,8 @@ struct SaveSpotRevealView: View {
       } catch { if !Task.isCancelled { readFailed = true; loaded = true; if save?.status != "ready" { save = nil } } }
     }
   }
+
+  private var writesBeforeBack: Bool { !staged.isEmpty && failedExit == nil }
 
   private func reveal(at now: Date) -> SaveSpotReveal {
     let result = SaveSpotReveal.result(save: save, loaded: loaded, waited: now.timeIntervalSince(started),

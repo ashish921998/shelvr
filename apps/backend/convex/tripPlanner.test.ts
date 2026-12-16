@@ -476,6 +476,37 @@ describe("createTripPlan without Apple Maps", () => {
     expect(await names(chosen.tripId)).toEqual(["Ramen Shop", "Red Frog"]);
   });
 
+  it("makes a trip around a chosen place even when it is the only save and was visited", async () => {
+    const spot = { lat: 38.72, lng: -9.145 };
+    const { t, itemIds } = await setup([
+      {
+        title: "Red Frog",
+        places: ["Red Frog"],
+        pins: [{ name: "Red Frog", ...spot }],
+      },
+    ]);
+    await t.mutation(api.placeVisits.setVisited, {
+      itemId: itemIds[0],
+      name: "Red Frog",
+      visited: true,
+      spot,
+    });
+    const plan = (include?: { itemId: Id<"items">; name: string }) =>
+      t.action(api.tripPlanner.createTripPlan, {
+        city: "Lisbon",
+        days: 1,
+        pace: "easy",
+        interests: [],
+        ...(include ? { include } : {}),
+      });
+    expect((await plan()).tripId).toBeNull();
+    const { tripId } = await plan({ itemId: itemIds[0], name: "Red Frog" });
+    const trip = await t.query(api.tripPlannerData.getTripPlan, {
+      tripId: tripId!,
+    });
+    expect(trip?.days[0].map((stop) => stop.name)).toEqual(["Red Frog"]);
+  });
+
   it("keeps a distinct venue when repeated saves would fill the trip limit", async () => {
     const days = 1;
     const repeated = Array.from(
