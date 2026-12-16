@@ -125,6 +125,12 @@ Check here before searching. Paths that start with `convex/` are under `apps/bac
   model-checks the image import and upload receiver in TLA+
   (`tools/formal/image-import`). Use it before changing those functions, the
   storage cleanup crons, or any code that deletes a `_storage` blob.
+- **Proving save processing settles once:** `tools/formal/save-processing`
+  model-checks one save's runs, Retry, note edits, the stale sweep,
+  `finalizeItem` and `failItem` in TLA+ (one `item_processed` event per run, no
+  write from a superseded run, every processing save settles). Run
+  `tools/formal/run-tlc.sh tools/formal/save-processing/SaveProcessing.tla`
+  before changing who owns a run or when those functions send telemetry.
 - **Pull requests:** fill in `.github/pull_request_template.md`.
 - **Reviewing a pull request:** follow `REVIEW.md`. It is the whole
   procedure, so any agent can review without a review bot.
