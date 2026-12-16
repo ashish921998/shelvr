@@ -268,7 +268,7 @@ struct SignedInView: View {
           } else { ShellDestination(link: link) }
         case "date-plan", "go-out", "new-trip":
           if link.path == ["new-trip"], let trip = PlanRoutes.tripSetup(link) {
-            TripPlannerFlow(city: trip.city, listID: trip.listID, start: trip.start) { created in
+            TripPlannerFlow(city: trip.city, listID: trip.listID, start: trip.start, include: PlanRoutes.tripInclude(link)) { created in
               guard path.last == link else { return }
               path[path.count - 1] = created
             }.id(link)
@@ -276,7 +276,8 @@ struct SignedInView: View {
             let listID = PlanRoutes.listID(link)
             let date = link.query.first { $0.name == "date" }?.value.flatMap(PlanDay.init)
             if link.path == ["go-out"] {
-              GoOutView(city: city, listID: listID, date: date, first: PlanRoutes.firstSpot(link), from: "go_out") { next in
+              GoOutView(city: city, listID: listID, date: date, first: PlanRoutes.firstSpot(link), include: PlanRoutes.tripInclude(link),
+                from: "go_out") { next in
                 if path.last == link { path[path.count - 1] = next }
               }.id(link)
             } else {

@@ -51,7 +51,7 @@ struct SharedInboxReceiver: ViewModifier {
           Button(copy("freePlan.seePlans")) { PaywallFunnel.shared.block("share"); billing = .paywall }
         } else if let failure, failure.canRecoverNote, let share = failure.share {
           Button(copy("share.copyNote")) { copyRecoveredNote(share) }
-        } else {
+        } else if failure?.canRetry != false {
           Button(copy("common.tryAgain")) { failure = nil; InboxSignal.shared.wake() }
         }
         if let failure, !failure.canRecoverNote, let share = failure.share {
@@ -122,10 +122,15 @@ struct SharedInboxReceiver: ViewModifier {
     }
     guard let id else { return }
     for try await save in backend.librarySave(id: id) {
-      guard backend.userID == owner, SaveSpotReveal.worthOpening(save),
-        let link = AppLink("/spots/\(id)?source=share"), open() else { return }
-      reveal(link)
-      return
+      guard backend.userID == owner else { return }
+      switch SaveSpotReveal.lookup(save) {
+      case .wait: continue
+      case .skip: return
+      case .open:
+        guard let link = AppLink("/spots/\(id)?source=share"), open() else { return }
+        reveal(link)
+        return
+      }
     }
   }
 

@@ -10,6 +10,8 @@ struct SaveSpotRevealView: View {
   let skip: (String) -> Void
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
+  @Environment(\.dismiss) private var dismiss
+  @Environment(\.scenePhase) private var scenePhase
   @State private var save: LibrarySave?
   @State private var loaded = false
   @State private var started = Date()
@@ -85,6 +87,27 @@ struct SaveSpotRevealView: View {
     }
     .onAppear { editing = false; shown = true }
     .onDisappear { shown = false; if !editing { leave("back") } }
+    .onChange(of: scenePhase) { _, phase in
+      guard phase == .background, !staged.isEmpty else { return }
+      let assertion = BackgroundAssertion()
+      assertion.id = UIApplication.shared.beginBackgroundTask { assertion.end() }
+      Task {
+        _ = await persist().value
+        assertion.end()
+      }
+    }
+    .navigationBarBackButtonHidden(writesBeforeBack)
+    .toolbar {
+      if writesBeforeBack {
+        ToolbarItem(placement: .topBarLeading) {
+          Button {
+            if busy { dismiss() } else { Task { await leaveAfterWrite(.back) } }
+          } label: {
+            Label(copy("common.back"), systemImage: "chevron.backward")
+          }
+        }
+      }
+    }
     .task {
       do {
         for try await entry in backend.librarySave(id: id) {
@@ -96,6 +119,8 @@ struct SaveSpotRevealView: View {
       } catch { if !Task.isCancelled { readFailed = true; loaded = true; if save?.status != "ready" { save = nil } } }
     }
   }
+
+  private var writesBeforeBack: Bool { !staged.isEmpty && failedExit == nil }
 
   private func reveal(at now: Date) -> SaveSpotReveal {
     let result = SaveSpotReveal.result(save: save, loaded: loaded, waited: now.timeIntervalSince(started),
@@ -119,7 +144,7 @@ struct SaveSpotRevealView: View {
       cards(pins: pins, spots: spots, showCity: cities.count > 1)
       Group {
         switch action {
-        case .done, .fix:
+        case .done, .fix, .back:
           Button(copy("common.done")) { Task { await leaveAfterWrite(doneExit(spots, cities: cities)) } }
         case let .city(city):
           Button(copy("spots.openCity", ["city": city])) {
@@ -206,7 +231,7 @@ struct SaveSpotRevealView: View {
       let retry: Exit = switch failedExit {
       case .city, .map: current
       case .done: done
-      case .fix: failedExit
+      case .fix, .back: failedExit
       }
       Button(copy("common.retry")) { Task { await leaveAfterWrite(retry) } }.bold()
     }
@@ -252,6 +277,8 @@ struct SaveSpotRevealView: View {
       log("fix")
       editing = true
       fix()
+    case .back:
+      dismiss()
     }
   }
 
@@ -403,9 +430,19 @@ private struct MissingPlaceCard: View {
 }
 
 private enum Exit {
-  case done(MapFocus?), city(String), map(MapFocus), fix
+  case done(MapFocus?), city(String), map(MapFocus), fix, back
 }
 
 @MainActor private final class Writes {
   var last: Task<Bool, Never>?
+}
+
+@MainActor private final class BackgroundAssertion {
+  var id = UIBackgroundTaskIdentifier.invalid
+
+  func end() {
+    guard id != .invalid else { return }
+    UIApplication.shared.endBackgroundTask(id)
+    id = .invalid
+  }
 }

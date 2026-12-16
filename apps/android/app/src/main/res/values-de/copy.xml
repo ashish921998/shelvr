@@ -585,6 +585,7 @@
     <string name="map_emptyTitle" formatted="false">Noch keine Orte auf deiner Karte</string>
     <string name="map_emptyBody" formatted="false">Teile ein Reel oder TikTok, das Orte nennt, und sie erscheinen hier.</string>
     <string name="map_discoverZoomHint" formatted="false">Zoome näher heran, um weitere Vorschläge zu sehen.</string>
+    <string name="map_discoverEmpty" formatted="false">Hier gibt es noch keine Vorschläge.</string>
     <string name="navigation_searchHeader" formatted="false">suche</string>
     <string name="search_placeholder" formatted="false">Deine Inhalte durchsuchen</string>
     <string name="search_clear" formatted="false">Suche löschen</string>
@@ -1067,6 +1068,11 @@
     <string name="map_kindShopping" formatted="false">Shopping</string>
     <string name="map_kindStay" formatted="false">Unterkünfte</string>
     <string name="map_filters" formatted="false">Orte filtern</string>
+    <string name="map_scope" formatted="false">Anzeigen</string>
+    <string name="map_scopeAll" formatted="false">Alle Orte</string>
+    <string name="map_scopeThisSave" formatted="false">Dieser Inhalt</string>
+    <string name="map_scopeMine" formatted="false">Meine Inhalte</string>
+    <string name="map_scopeDiscover" formatted="false">Vorschläge</string>
     <string name="map_filterAll" formatted="false">Alle</string>
     <string name="map_clearCategoryFilters" formatted="false">Zurücksetzen</string>
     <string name="map_visitStatus" formatted="false">Besuchsstatus</string>
@@ -1790,6 +1796,8 @@
     <string name="tripSetup_reviewWhen" formatted="false">Wann</string>
     <string name="tripSetup_reviewLikes" formatted="false">Du magst</string>
     <string name="tripSetup_reviewStay" formatted="false">Unterkunft</string>
+    <string name="tripSetup_reviewInclude" formatted="false">Fest eingeplant</string>
+    <string name="tripSetup_removeInclude" formatted="false">Plant die Reise ohne diesen Ort</string>
     <string name="tripSetup_addStay" formatted="false">Unterkunft hinzufügen</string>
     <string name="tripSetup_planForMe" formatted="false">Plan es für mich</string>
     <string name="tripSetup_setUpMyself" formatted="false">Ich plane selbst</string>
@@ -1810,7 +1818,10 @@
     <string name="tripPlanner_editStay" formatted="false">Unterkunft ändern</string>
     <string name="goOut_title" formatted="false">Ausgehen in %{city}</string>
     <string name="goOut_forDay" formatted="false">Für %{day}</string>
-    <string name="goOut_startAt" formatted="false">Date bei %{name} beginnen</string>
+    <string name="goOut_include" formatted="false">%{name} einplanen</string>
+    <string name="goOut_includeBoth" formatted="false">Erster Stopp eines Dates oder ein Tag deiner Reise.</string>
+    <string name="goOut_includeDateOnly" formatted="false">Erster Stopp eines Dates.</string>
+    <string name="goOut_includeTripOnly" formatted="false">Deine Reise plant den Ort an einem Tag ein. Ein Date kann hier nicht beginnen.</string>
     <string name="goOut_viewCalendar" formatted="false">Kalender ansehen</string>
     <string name="goOut_noSpotBody" formatted="false">Speichere zuerst ein paar Orte in %{city}.</string>
     <string name="calendar_planDateOrTrip" formatted="false">Date oder Reise planen</string>

@@ -9,6 +9,10 @@ public struct MapVisit: Decodable, Sendable {
   let name: String?
   let spots: [Spot]?
 
+  static func visitedIDs(_ visits: [Self], among saved: [MapPlace], in scope: MapScope) -> Set<String> {
+    visitedIDs(visits, among: saved).intersection(scope.places(in: saved).map(\.id))
+  }
+
   public static func visitedIDs(_ visits: [Self], among pins: [MapPlace]) -> Set<String> {
     var names = Set<String>(), appleIDs = Set<String>(), visited = Set<String>()
     var scoped: [String: [Spot]] = [:]

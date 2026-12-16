@@ -19,6 +19,14 @@ public enum PlanRoutes {
     return (city, list, link.query.first { $0.name == "date" }?.value.flatMap(PlanDay.init))
   }
 
+  public static func tripInclude(_ link: AppLink) -> TripInclude? {
+    guard link.path == ["new-trip"] || link.path == ["go-out"], listID(link) == nil,
+      let item = link.query.first(where: { $0.name == "includeItem" })?.value,
+      let name = link.query.first(where: { $0.name == "includeName" })?.value else { return nil }
+    func number(_ key: String) -> Double? { link.query.first { $0.name == key }?.value.flatMap(Double.init) }
+    return TripInclude(itemID: item, name: name, lat: number("includeLat"), lng: number("includeLng"))
+  }
+
   public static func firstSpot(_ link: AppLink) -> DateStart? {
     guard link.path == ["date-plan"] || link.path == ["go-out"] else { return nil }
     func value(_ name: String) -> String? { link.query.first { $0.name == name }?.value }

@@ -6,6 +6,7 @@ struct GoOutView: View {
   let listID: String?
   let date: PlanDay?
   var first: DateStart?
+  var include: TripInclude?
   let from: String
   let open: (AppLink) -> Void
   @Environment(Backend.self) private var backend
@@ -31,9 +32,15 @@ struct GoOutView: View {
           }
         }
         .padding(.bottom, ShelvrStyle.Space.related)
-        if let startable {
-          Toggle(copy("goOut.startAt", ["name": startable.name]), isOn: $startHere)
-            .font(.subheadline.weight(.semibold)).tint(palette.honey)
+        if let chosen = startable?.name ?? tripInclude?.name {
+          Toggle(isOn: $startHere) {
+            VStack(alignment: .leading, spacing: 2) {
+              Text(copy("goOut.include", ["name": chosen])).font(.subheadline.weight(.semibold))
+              Text(copy(startable == nil ? "goOut.includeTripOnly" : tripInclude == nil ? "goOut.includeDateOnly" : "goOut.includeBoth"))
+                .font(.footnote).foregroundStyle(palette.muted)
+            }
+          }
+          .tint(palette.honey)
         }
         choice(.date, copy("homePlaces.planDate"), copy("goOut.dateDetail")) {
           let anchor = startHere ? startable : nil
@@ -42,8 +49,10 @@ struct GoOutView: View {
           open(.plan(.evening(date), city: city, listID: listID, first: anchor))
         }
         choice(.trip, copy("homePlaces.planTrip"), copy("goOut.tripDetail")) {
-          Analytics.capture("city_plan_started", ["kind": "trip", "when": "days", "from": from, "dated": date != nil])
-          open(.plan(.trip(date), city: city, listID: listID))
+          let chosen = startHere ? tripInclude : nil
+          Analytics.capture("city_plan_started", ["kind": "trip", "when": "days", "from": from, "dated": date != nil,
+            "first_spot": chosen != nil])
+          open(.plan(.trip(date), city: city, listID: listID, include: chosen))
         }
         if listID == nil {
           choice(.pin, copy("goOut.quickPick"), copy("goOut.quickPickBody"), busy: picking) { Task { await pickSpot() } }
@@ -71,6 +80,8 @@ struct GoOutView: View {
       catch { if !Task.isCancelled { Analytics.failure("go_out_first_spot_failed") } }
     }
   }
+
+  private var tripInclude: TripInclude? { listID == nil ? include : nil }
 
   private func choice(_ icon: ClayIcon, _ title: String, _ detail: String, busy: Bool = false, action: @escaping () -> Void) -> some View {
     let shape = RoundedRectangle(cornerRadius: ShelvrStyle.Radius.action, style: .continuous)

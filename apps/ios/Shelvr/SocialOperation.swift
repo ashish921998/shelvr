@@ -26,16 +26,22 @@ final class SocialOperation {
       } catch {
         if allowPurchase && SaveFailure(error) == .proRequired {
           PaywallFunnel.shared.block(placement)
-          resume = action
           blockedHere = true
-          billing = .paywall
+          askToPurchase(then: action)
         } else { failed = true }
       }
     }
   }
 
   func askToPurchase(then action: (@MainActor () async throws -> Void)? = nil) {
-    resume = action
+    if let held = resume, let action {
+      resume = {
+        try await held()
+        try await action()
+      }
+    } else if let action {
+      resume = action
+    }
     billing = .paywall
   }
 

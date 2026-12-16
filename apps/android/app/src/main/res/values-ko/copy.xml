@@ -575,6 +575,7 @@
     <string name="map_emptyTitle" formatted="false">아직 지도에 장소가 없어요</string>
     <string name="map_emptyBody" formatted="false">장소가 나오는 릴스나 TikTok을 공유하면 여기에 표시돼요.</string>
     <string name="map_discoverZoomHint" formatted="false">확대하면 더 많은 추천 장소를 볼 수 있어요.</string>
+    <string name="map_discoverEmpty" formatted="false">이 지역에는 아직 추천 장소가 없어요.</string>
     <string name="navigation_searchHeader" formatted="false">검색</string>
     <string name="search_placeholder" formatted="false">저장한 항목 검색</string>
     <string name="search_clear" formatted="false">검색 지우기</string>
@@ -1040,6 +1041,11 @@
     <string name="map_kindShopping" formatted="false">쇼핑</string>
     <string name="map_kindStay" formatted="false">숙소</string>
     <string name="map_filters" formatted="false">장소 필터</string>
+    <string name="map_scope" formatted="false">보기</string>
+    <string name="map_scopeAll" formatted="false">모든 장소</string>
+    <string name="map_scopeThisSave" formatted="false">이 항목</string>
+    <string name="map_scopeMine" formatted="false">저장한 장소</string>
+    <string name="map_scopeDiscover" formatted="false">추천 장소</string>
     <string name="map_filterAll" formatted="false">전체</string>
     <string name="map_clearCategoryFilters" formatted="false">초기화</string>
     <string name="map_visitStatus" formatted="false">방문 상태</string>
@@ -1711,6 +1717,8 @@
     <string name="tripSetup_reviewWhen" formatted="false">언제</string>
     <string name="tripSetup_reviewLikes" formatted="false">좋아하는 것</string>
     <string name="tripSetup_reviewStay" formatted="false">숙소</string>
+    <string name="tripSetup_reviewInclude" formatted="false">꼭 포함</string>
+    <string name="tripSetup_removeInclude" formatted="false">이 장소 없이 여행을 계획해요</string>
     <string name="tripSetup_addStay" formatted="false">숙소 추가</string>
     <string name="tripSetup_planForMe" formatted="false">대신 계획해 줘</string>
     <string name="tripSetup_setUpMyself" formatted="false">직접 짤게요</string>
@@ -1729,7 +1737,10 @@
     <string name="tripPlanner_editStay" formatted="false">숙소 변경</string>
     <string name="goOut_title" formatted="false">%{city}에서 외출</string>
     <string name="goOut_forDay" formatted="false">%{day} 일정</string>
-    <string name="goOut_startAt" formatted="false">%{name}에서 데이트 시작하기</string>
+    <string name="goOut_include" formatted="false">%{name} 포함하기</string>
+    <string name="goOut_includeBoth" formatted="false">데이트의 첫 장소, 또는 여행의 하루 일정에 들어가요.</string>
+    <string name="goOut_includeDateOnly" formatted="false">데이트의 첫 장소에 들어가요.</string>
+    <string name="goOut_includeTripOnly" formatted="false">여행에서는 하루 일정에 들어가요. 데이트는 여기서 시작할 수 없어요.</string>
     <string name="goOut_viewCalendar" formatted="false">캘린더 보기</string>
     <string name="goOut_noSpotBody" formatted="false">먼저 %{city}의 장소를 몇 곳 저장해 보세요.</string>
     <string name="calendar_planDateOrTrip" formatted="false">데이트나 여행 계획하기</string>

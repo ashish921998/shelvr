@@ -62,16 +62,19 @@ public struct TripSetup: Sendable, Equatable {
   public var pace = "balanced"
   public private(set) var interests: Set<String> = []
   public var stay: Stay?
+  public var include: TripInclude?
   public private(set) var step: Step
   public private(set) var returnsToReview = false
   public private(set) var pickingEnd = false
   private var timingBeforeEdit: Timing?
   private var placeOpenedFrom: Step?
 
-  public init(city: String, listID: String? = nil, countries: [String] = [], start: Date? = nil, calendar: Calendar = .current) {
+  public init(city: String, listID: String? = nil, countries: [String] = [], start: Date? = nil, include: TripInclude? = nil,
+    calendar: Calendar = .current) {
     let place = city.trimmingCharacters(in: .whitespacesAndNewlines)
     self.city = place
     self.listID = listID
+    self.include = listID == nil && !place.isEmpty ? include : nil
     self.countries = countries
     fixedPlace = !place.isEmpty
     step = place.isEmpty ? .place : .when
@@ -118,10 +121,11 @@ public struct TripSetup: Sendable, Equatable {
     let interests: [String]
     let stay: Stay?
     let listID: String?
+    let include: TripInclude?
   }
 
   public var planRequest: PlanRequest {
-    PlanRequest(city: city, timing: timing, pace: pace, interests: planInterests, stay: stay, listID: listID)
+    PlanRequest(city: city, timing: timing, pace: pace, interests: planInterests, stay: stay, listID: listID, include: include)
   }
 
   public struct BlankRequest: Sendable, Equatable {
@@ -155,7 +159,10 @@ public struct TripSetup: Sendable, Equatable {
   public mutating func chooseCity(_ name: String, country: String?) {
     let place = name.trimmingCharacters(in: .whitespacesAndNewlines)
     let known = country.map { [$0] } ?? []
-    if place != city || (!known.isEmpty && !countries.isEmpty && Set(known) != Set(countries)) { stay = nil }
+    if place != city || (!known.isEmpty && !countries.isEmpty && Set(known) != Set(countries)) {
+      stay = nil
+      include = nil
+    }
     city = place
     countries = known
   }
@@ -164,6 +171,7 @@ public struct TripSetup: Sendable, Equatable {
     if !keepingCity, !fixedPlace {
       if !city.isEmpty || Set(codes) != Set(countries) { stay = nil }
       city = ""
+      include = nil
     }
     countries = codes
   }

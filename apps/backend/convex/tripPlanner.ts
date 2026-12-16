@@ -2,7 +2,7 @@
 
 import { visitAtPin, visitMatcher } from "./model/placeVisits";
 import type { FunctionArgs, FunctionReturnType } from "convex/server";
-import { v } from "convex/values";
+import { v, type Infer } from "convex/values";
 import { action, env, type ActionCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
@@ -43,6 +43,7 @@ import {
 } from "./model/trip";
 import {
   createTripPlanResultValidator,
+  tripIncludeValidator,
   searchTripPlacesResultValidator,
   tripInterestValidator,
   type TripInterest,
@@ -455,6 +456,25 @@ function suggestionRoom(pace: TripPace, days: number, saves: number): number {
   return missing > 0 ? missing + EXTRA_SUGGESTIONS : 0;
 }
 
+function nothingToPlan(
+  stops: number,
+  args: {
+    include?: Infer<typeof tripIncludeValidator>;
+    listId?: Id<"sharedLists">;
+  },
+): boolean {
+  return stops === 0 && chosenSave(args).include === undefined;
+}
+
+function chosenSave(args: {
+  include?: Infer<typeof tripIncludeValidator>;
+  listId?: Id<"sharedLists">;
+}): { include?: Infer<typeof tripIncludeValidator> } {
+  return args.include !== undefined && args.listId === undefined
+    ? { include: args.include }
+    : {};
+}
+
 async function madeFor(
   ctx: ActionCtx,
   operationId: string | undefined,
@@ -496,6 +516,7 @@ async function planTrip(
     locale?: string;
     listId?: Id<"sharedLists">;
     operationId?: string;
+    include?: Infer<typeof tripIncludeValidator>;
   },
   claim: Claim,
 ): Promise<PlannedTrip> {
@@ -562,7 +583,7 @@ async function planTrip(
     apple_calls: maps === null ? 0 : MAX_APPLE_CALLS - maps.left,
     ai_allowed: claim.aiAllowed,
   };
-  if (saves.length + suggested.stops.length === 0) {
+  if (nothingToPlan(saves.length + suggested.stops.length, args)) {
     logEvent("info", "trip_plan_empty", fields);
     return (
       (await madeFor(ctx, args.operationId)) ?? {
@@ -585,7 +606,7 @@ async function planTrip(
         )
       : stops;
   const counts = { saves: saves.length, suggested: suggested.stops.length };
-  const tripId: Id<"tripPlans"> = await ctx.runMutation(
+  const tripId: Id<"tripPlans"> | null = await ctx.runMutation(
     internal.tripPlannerData.saveTripPlanInternal,
     {
       city: claim.city,
@@ -597,11 +618,16 @@ async function planTrip(
       ...(stay !== undefined ? { stay } : {}),
       days: layout.days.map(stored),
       unplanned: stored(layout.unplanned),
+      ...chosenSave(args),
       ...(args.operationId !== undefined
         ? { operation: { operationId: args.operationId, ...counts } }
         : {}),
     },
   );
+  if (tripId === null) {
+    logEvent("info", "trip_plan_empty", fields);
+    return { tripId: null, saves: 0, suggested: 0 };
+  }
   logEvent("info", "trip_plan_created", fields);
   return (await madeFor(ctx, args.operationId)) ?? { tripId, ...counts };
 }
@@ -617,6 +643,7 @@ export const createTripPlan = action({
     stayAt: v.optional(v.object({ lat: v.number(), lng: v.number() })),
     locale: v.optional(v.string()),
     listId: v.optional(v.id("sharedLists")),
+    include: v.optional(tripIncludeValidator),
     operationId: v.optional(v.string()),
   },
   returns: createTripPlanResultValidator,

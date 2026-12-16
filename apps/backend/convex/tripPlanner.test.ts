@@ -437,6 +437,166 @@ describe("createTripPlan without Apple Maps", () => {
     },
   );
 
+  it("keeps a place chosen before planning even after a visit would leave it out", async () => {
+    const spot = { lat: 38.72, lng: -9.145 };
+    const { t, itemIds } = await setup([
+      {
+        title: "Red Frog",
+        places: ["Red Frog"],
+        pins: [{ name: "Red Frog", ...spot }],
+      },
+      {
+        title: "Ramen Shop",
+        places: ["Ramen Shop"],
+        pins: [{ name: "Ramen Shop", lat: 38.712, lng: -9.14 }],
+      },
+    ]);
+    await t.mutation(api.placeVisits.setVisited, {
+      itemId: itemIds[0],
+      name: "Red Frog",
+      visited: true,
+      spot,
+    });
+    const plan = (include?: { itemId: Id<"items">; name: string }) =>
+      t.action(api.tripPlanner.createTripPlan, {
+        city: "Lisbon",
+        days: 1,
+        pace: "easy",
+        interests: [],
+        ...(include ? { include } : {}),
+      });
+    const names = async (tripId: Id<"tripPlans"> | null) => {
+      const trip = await t.query(api.tripPlannerData.getTripPlan, {
+        tripId: tripId!,
+      });
+      return trip?.days[0].map((stop) => stop.name).sort();
+    };
+    expect(await names((await plan()).tripId)).toEqual(["Ramen Shop"]);
+    const chosen = await plan({ itemId: itemIds[0], name: "Red Frog" });
+    expect(await names(chosen.tripId)).toEqual(["Ramen Shop", "Red Frog"]);
+  });
+
+  it("makes a trip around a chosen place even when it is the only save and was visited", async () => {
+    const spot = { lat: 38.72, lng: -9.145 };
+    const { t, itemIds } = await setup([
+      {
+        title: "Red Frog",
+        places: ["Red Frog"],
+        pins: [{ name: "Red Frog", ...spot }],
+      },
+    ]);
+    await t.mutation(api.placeVisits.setVisited, {
+      itemId: itemIds[0],
+      name: "Red Frog",
+      visited: true,
+      spot,
+    });
+    const plan = (include?: { itemId: Id<"items">; name: string }) =>
+      t.action(api.tripPlanner.createTripPlan, {
+        city: "Lisbon",
+        days: 1,
+        pace: "easy",
+        interests: [],
+        ...(include ? { include } : {}),
+      });
+    expect((await plan()).tripId).toBeNull();
+    const { tripId } = await plan({ itemId: itemIds[0], name: "Red Frog" });
+    const trip = await t.query(api.tripPlannerData.getTripPlan, {
+      tripId: tripId!,
+    });
+    expect(trip?.days[0].map((stop) => stop.name)).toEqual(["Red Frog"]);
+  });
+
+  it.each([
+    ["Santa Joana", "Locke de Santa Joana"],
+    ["Santa Joana, Lisbon", "Locke de Santa Joana, Lisbon"],
+  ])(
+    "puts a chosen place on the trip once when the planner kept it at its namesake's pin (%s)",
+    async (restaurant, hotel) => {
+      const { t, itemIds } = await setup([
+        {
+          title: "Lisbon stay",
+          places: [restaurant, hotel],
+          pins: [
+            { name: restaurant, lat: 38.72, lng: -9.145 },
+            {
+              name: hotel,
+              lat: 38.721,
+              lng: -9.144,
+              appleId: "locke",
+              category: "Hotel",
+            },
+          ],
+        },
+      ]);
+      const { tripId } = await t.action(api.tripPlanner.createTripPlan, {
+        city: "Lisbon",
+        days: 1,
+        pace: "easy",
+        interests: [],
+        include: {
+          itemId: itemIds[0],
+          name: restaurant,
+          lat: 38.72,
+          lng: -9.145,
+        },
+      });
+      const trip = await t.query(api.tripPlannerData.getTripPlan, {
+        tripId: tripId!,
+      });
+      expect(
+        trip?.days[0].filter((stop) => stop.name.startsWith("Santa Joana")),
+      ).toHaveLength(1);
+    },
+  );
+
+  it("puts the chosen place on day 1, not a longer-named neighbour from the same save", async () => {
+    const { t, itemIds } = await setup([
+      {
+        title: "Lisbon list",
+        places: [
+          "Ramen Shop",
+          "Red Frog",
+          "Cafe Lisboa",
+          "Tasca Lisboa",
+          "Prado Mercearia",
+          "Prado",
+        ],
+        pins: [
+          { name: "Ramen Shop", lat: 38.725, lng: -9.149 },
+          { name: "Red Frog", lat: 38.726, lng: -9.15 },
+          { name: "Cafe Lisboa", lat: 38.727, lng: -9.151 },
+          { name: "Tasca Lisboa", lat: 38.726, lng: -9.151 },
+          { name: "Prado Mercearia", lat: 38.7106, lng: -9.1343 },
+          { name: "Prado", lat: 38.7104, lng: -9.1341 },
+        ],
+      },
+    ]);
+    const random = vi.spyOn(Math, "random").mockReturnValue(0.999);
+    try {
+      const { tripId } = await t.action(api.tripPlanner.createTripPlan, {
+        city: "Lisbon",
+        days: 1,
+        pace: "easy",
+        interests: [],
+        include: {
+          itemId: itemIds[0],
+          name: "Prado",
+          lat: 38.7104,
+          lng: -9.1341,
+        },
+      });
+      const trip = await t.query(api.tripPlannerData.getTripPlan, {
+        tripId: tripId!,
+      });
+      expect(trip?.days[0].map((stop) => `${stop.name}@${stop.lat}`)).toContain(
+        "Prado@38.7104",
+      );
+    } finally {
+      random.mockRestore();
+    }
+  });
+
   it("keeps a distinct venue when repeated saves would fill the trip limit", async () => {
     const days = 1;
     const repeated = Array.from(
@@ -1520,7 +1680,7 @@ describe("trip ownership", () => {
 
   it("pages My trips newest first, so no trip falls off the end", async () => {
     const { t } = await setup();
-    const saved: Id<"tripPlans">[] = [];
+    const saved: (Id<"tripPlans"> | null)[] = [];
     for (let i = 0; i < 3; i++) {
       saved.push(
         await t.mutation(internal.tripPlannerData.saveTripPlanInternal, {
@@ -1591,7 +1751,9 @@ describe("trip ownership", () => {
         unplanned: [],
       },
     );
-    const trip = await t.query(api.tripPlannerData.getTripPlan, { tripId });
+    const trip = await t.query(api.tripPlannerData.getTripPlan, {
+      tripId: tripId!,
+    });
     expect(trip!.days[0].map((stop) => stop.name)).toEqual([
       "Ramen Shop",
       "Somewhere",
@@ -1763,7 +1925,8 @@ describe("createTripPlan with an operation id", () => {
     expect(await save("Museum", 2, 5)).toBe(tripId);
     expect(await trips(t)).toEqual([tripId]);
     expect(
-      (await t.query(api.tripPlannerData.getTripPlan, { tripId }))?.days,
+      (await t.query(api.tripPlannerData.getTripPlan, { tripId: tripId! }))
+        ?.days,
     ).toEqual([[expect.objectContaining({ name: "Market" })]]);
     expect(
       await t.action(api.tripPlanner.createTripPlan, plan("operation-1")),

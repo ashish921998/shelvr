@@ -156,3 +156,52 @@ private func mine(_ pin: EditablePlace, item: String = "s1") throws -> MapPlace 
   #expect(trip.timing == .dates(start: day.date, end: day.adding(2).date))
   #expect(TripSetup(city: "Miami").timing == .days(3))
 }
+
+@Test func aSavedPlaceChosenOnTheMapCarriesIntoTheTripPlannerLink() throws {
+  let (_, pins) = try revealed()
+  let wynwood = try mine(pins[0])
+  let include = try #require(TripInclude(place: wynwood))
+  let goOut = AppLink.goOut(inView: "Miami", inspected: wynwood)
+  #expect(PlanRoutes.tripInclude(goOut) == include)
+  #expect(include.itemID == "s1")
+  #expect(include.name == wynwood.name)
+  #expect(include.lat == wynwood.lat && include.lng == wynwood.lng)
+  #expect(PlanRoutes.tripInclude(AppLink.goOut(inView: "New York", inspected: wynwood)) == nil)
+  let day = try #require(PlanDay("2026-12-18"))
+  let chosen = AppLink.plan(.trip(day), city: "Miami", include: include)
+  #expect(PlanRoutes.tripInclude(chosen) == include)
+  #expect(PlanRoutes.tripSetup(chosen)?.start == day)
+  #expect(PlanRoutes.tripInclude(AppLink.plan(.trip(day), city: "Miami")) == nil)
+  #expect(PlanRoutes.tripInclude(AppLink.plan(.trip(day), city: "Miami", listID: "l1", include: include)) == nil)
+  #expect(PlanRoutes.tripInclude(AppLink.plan(.evening(day), city: "Miami", include: include)) == nil)
+  let discover = MapPlace(source: .discover(placeID: "p", features: []), name: "Wynwood Walls", lat: 25.8010, lng: -80.1994,
+    appleId: "w1", city: "Miami", category: nil, cuisine: nil, kinds: [])
+  #expect(TripInclude(place: discover) == nil)
+  let typed = try #require(AppLink("/new-trip?city=Miami&includeItem=&includeName=Bar"))
+  #expect(PlanRoutes.tripInclude(typed) == nil)
+  let named = try #require(AppLink("/new-trip?city=Miami&includeItem=s1&includeName=Bar&includeLat=91&includeLng=1"))
+  #expect(PlanRoutes.tripInclude(named)?.lat == nil)
+}
+
+@Test func aChosenPlaceIsPartOfTheTripRequestAndLeavesWithItsCity() throws {
+  let (_, pins) = try revealed()
+  let include = try #require(TripInclude(place: try mine(pins[0])))
+  var setup = TripSetup(city: "Miami", include: include)
+  var planning = TripSetup.Submission<TripSetup.PlanRequest>()
+  let with = planning.operationID(for: setup.planRequest)
+  #expect(planning.operationID(for: setup.planRequest) == with)
+  setup.include = nil
+  #expect(planning.operationID(for: setup.planRequest) != with)
+  setup.include = include
+  setup.chooseCity("Miami", country: nil)
+  #expect(setup.include == include)
+  setup.chooseCity("Orlando", country: nil)
+  #expect(setup.include == nil)
+  var abroad = TripSetup(city: "Miami", countries: ["US"], include: include)
+  abroad.chooseCity("Miami", country: "US")
+  #expect(abroad.include == include)
+  abroad.chooseCity("Miami", country: "PE")
+  #expect(abroad.include == nil)
+  #expect(TripSetup(city: "Miami", listID: "l1", include: include).include == nil)
+  #expect(TripSetup(city: "", include: include).include == nil)
+}

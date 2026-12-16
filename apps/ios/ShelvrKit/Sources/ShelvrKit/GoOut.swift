@@ -33,6 +33,46 @@ public struct DateStart: Codable, ConvexEncodable, Hashable, Sendable {
   }
 }
 
+public struct TripInclude: Hashable, Sendable {
+  public let itemID: String
+  public let name: String
+  public let lat: Double?
+  public let lng: Double?
+
+  public init?(place: MapPlace) {
+    guard case let .saved(itemID) = place.source else { return nil }
+    self.init(itemID: itemID, name: place.name, lat: place.lat, lng: place.lng)
+  }
+
+  init?(itemID: String, name: String, lat: Double? = nil, lng: Double? = nil) {
+    let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !itemID.isEmpty, !name.isEmpty else { return nil }
+    self.itemID = itemID
+    self.name = name
+    if let lat, let lng, (-90...90).contains(lat), (-180...180).contains(lng) {
+      self.lat = lat
+      self.lng = lng
+    } else {
+      self.lat = nil
+      self.lng = nil
+    }
+  }
+
+  var arguments: [String: ConvexEncodable?] {
+    var args: [String: ConvexEncodable?] = ["itemId": itemID, "name": name]
+    if let lat, let lng {
+      args["lat"] = lat
+      args["lng"] = lng
+    }
+    return args
+  }
+
+  var queryItems: [URLQueryItem] {
+    [URLQueryItem(name: "includeItem", value: itemID), URLQueryItem(name: "includeName", value: name)]
+      + (lat.flatMap { lat in lng.map { [URLQueryItem(name: "includeLat", value: "\(lat)"), URLQueryItem(name: "includeLng", value: "\($0)")] } } ?? [])
+  }
+}
+
 public enum DateKinds: Equatable, Sendable {
   case loading, only([String]), all
 
