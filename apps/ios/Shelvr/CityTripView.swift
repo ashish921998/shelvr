@@ -349,8 +349,12 @@ struct CityTripView: View {
     ForEach(Array(stops.enumerated()), id: \.element.id) { position, stop in
       let timing = timeline?.stops.indices.contains(position) == true ? timeline?.stops[position] : nil
       let waits = timing.map { $0.wait >= TripTimeline.shownWait } ?? false
-      if let timing, waits { TripFreeTime(until: timing.start, leg: timing.leg) }
-      editableRow(stop, trip: trip, day: day, index: position, timing: timing, legShown: !waits).id(stop.id)
+      if let timing, waits {
+        TripFreeTime(until: timing.start, leg: timing.leg, day: day)
+      } else if let leg = timing?.leg {
+        TripTravelGap(leg: leg, day: day) { EmptyView() }
+      }
+      editableRow(stop, trip: trip, day: day, index: position, timing: timing).id(stop.id)
     }
     add(day: day, empty: stops.isEmpty && day != 0)
   }
@@ -433,11 +437,11 @@ struct CityTripView: View {
     }
   }
 
-  private func editableRow(_ stop: CityTrip.Stop, trip: CityTrip, day: Int, index: Int, timing: TripTimelineStop? = nil, legShown: Bool = true) -> some View {
+  private func editableRow(_ stop: CityTrip.Stop, trip: CityTrip, day: Int, index: Int, timing: TripTimelineStop? = nil) -> some View {
     let count = trip.stops(on: day).count
     let chosen = selected == stop.id
     return HStack(alignment: .top, spacing: 4) {
-      if let timing { clockColumn(timing, leg: legShown) }
+      if let timing { clockColumn(timing) }
       VStack(alignment: .leading, spacing: 6) {
         Button {
           selected = stop.id
@@ -483,19 +487,19 @@ struct CityTripView: View {
     .background(chosen ? palette.frame : .clear)
   }
 
-  private func clockColumn(_ timing: TripTimelineStop, leg shown: Bool) -> some View {
-    VStack(alignment: .trailing, spacing: 6) {
-      if shown, let leg = timing.leg { TripLegLabel(leg: leg) }
+  private func clockColumn(_ timing: TripTimelineStop) -> some View {
+    VStack(alignment: .trailing, spacing: 2) {
       Text(TripTimeText.clock(timing.start, locale: locale))
         .font(.caption.weight(.semibold).monospacedDigit())
         .foregroundStyle(timing.late || timing.missed ? palette.primaryText : palette.foreground)
+        .frame(minHeight: 26)
       if timing.late || timing.missed {
         Image(systemName: "exclamationmark.triangle.fill").font(.caption2).foregroundStyle(palette.primaryText)
           .accessibilityLabel(copy(timing.late ? "tripTimeline.late" : "tripTimeline.missed"))
       }
     }
     .frame(width: 64, alignment: .trailing)
-    .padding(.top, 4)
+    .padding(.top, 6)
   }
 
   private func openInMaps(_ stop: CityTrip.Stop) {
