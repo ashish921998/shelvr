@@ -47,7 +47,6 @@ import {
   middleOf,
   MIN_TRIP_DAYS,
   pinsForCity,
-  STOPS_PER_DAY,
   tidyCity,
   TRIP_PLAN_LEASE_MS,
   tripPaceValidator,
@@ -555,21 +554,6 @@ export const listTripsStarting = authedQuery({
   },
 });
 
-export const countTripPlans = authedQuery({
-  args: {},
-  returns: v.object({ count: v.number(), more: v.boolean() }),
-  handler: async (ctx) => {
-    const plans = await ctx.db
-      .query("tripPlans")
-      .withIndex("by_user", (q) => q.eq("userId", ctx.userId))
-      .take(LIST_PAGE_MAX + 1);
-    return {
-      count: Math.min(plans.length, LIST_PAGE_MAX),
-      more: plans.length > LIST_PAGE_MAX,
-    };
-  },
-});
-
 async function ownedPlan(
   ctx: QueryCtx,
   tripId: Id<"tripPlans">,
@@ -935,54 +919,6 @@ async function savedStop(
   if (pin === undefined) throw new Error("Place not found");
   return savedStopFromPin(item, pin);
 }
-
-export const applyTripDaySuggestions = authedMutation({
-  args: {
-    tripId: v.id("tripPlans"),
-    day: v.number(),
-    places: v.array(v.object({ itemId: v.id("items"), name: v.string() })),
-  },
-  returns: v.boolean(),
-  handler: async (ctx, args) => {
-    const plan = await editablePlan(ctx, args.tripId, ctx.userId);
-    await requireProEntitlement(ctx, ctx.userId);
-    const day = checkedDay(plan, args.day);
-    if (
-      day === UNPLANNED_DAY ||
-      args.places.length === 0 ||
-      args.places.length > STOPS_PER_DAY[plan.pace]
-    )
-      return false;
-    const stops = await stopsOf(ctx, plan._id);
-    if (
-      stops.some((stop) => stop.day === day) ||
-      stops.length + args.places.length > MAX_TRIP_STOPS
-    )
-      return false;
-    const removals = await userRemovals(ctx, plan.userId);
-    const picks: NewStop[] = [];
-    for (const { itemId, name } of args.places) {
-      const place = await savedStop(ctx, plan, itemId, name, stops, removals);
-      if (
-        stops.some((stop) => sameTripPlace(stop, place)) ||
-        picks.some((stop) => sameTripPlace(stop, place))
-      )
-        return false;
-      picks.push(place);
-    }
-    for (const [order, place] of picks.entries()) {
-      await ctx.db.insert("tripStops", {
-        ...place,
-        tripId: plan._id,
-        userId: ctx.userId,
-        day,
-        order,
-      });
-    }
-    await recount(ctx, plan);
-    return true;
-  },
-});
 
 /**
  * Adds a place to `day` at `index` (the end when left out): a search result from

@@ -145,7 +145,6 @@ import type * as paymentTelemetry from "../paymentTelemetry.js";
 import type * as placeCorrectionSearch from "../placeCorrectionSearch.js";
 import type * as placeCorrections from "../placeCorrections.js";
 import type * as placePins from "../placePins.js";
-import type * as placeRemovals from "../placeRemovals.js";
 import type * as placeVisits from "../placeVisits.js";
 import type * as places from "../places.js";
 import type * as placesImport from "../placesImport.js";
@@ -310,7 +309,6 @@ declare const fullApi: ApiFromModules<{
   placeCorrectionSearch: typeof placeCorrectionSearch;
   placeCorrections: typeof placeCorrections;
   placePins: typeof placePins;
-  placeRemovals: typeof placeRemovals;
   placeVisits: typeof placeVisits;
   places: typeof places;
   placesImport: typeof placesImport;
