@@ -234,8 +234,9 @@ struct SavedPlacesMap: View {
   }
 
   private func reveal(_ labels: [String], framing places: [MapPlace]) {
-    let lifted = filters.showing(labels, saved: saved ?? [], visits: visits)
-    if lifted.search != filters.search {
+    var lifted = filters.showing(labels, saved: saved ?? [], visits: visits)
+    if searching || lifted.search != filters.search {
+      lifted.search = ""
       catalogGeneration = UUID()
       searching = false
       focusedSearch = false
