@@ -560,6 +560,12 @@ export default defineSchema({
     suggested: v.optional(v.number()),
   }).index("by_user_and_operation_id", ["userId", "operationId"]),
 
+  tripPlanLeases: defineTable({
+    userId: v.string(),
+    operationId: v.string(),
+    expiresAt: v.number(),
+  }).index("by_user_and_operation_id", ["userId", "operationId"]),
+
   savedDatePlans: defineTable({
     userId: v.string(),
     city: v.string(),

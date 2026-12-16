@@ -115,6 +115,7 @@ export function tripPlaceCap(days: number): number {
 }
 
 export const MAX_CITY_CHARS = 80;
+export const TRIP_PLAN_LEASE_MS = 3 * 60_000;
 
 export function tidyCity(city: string): string {
   return city.replace(/\s+/g, " ").trim();
