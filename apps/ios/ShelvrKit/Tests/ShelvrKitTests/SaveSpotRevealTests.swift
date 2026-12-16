@@ -133,3 +133,69 @@ private func readySave(_ cities: [String], _ pins: String) throws -> LibrarySave
   #expect(SaveSpotReveal.merge(newest, into: elsewhere) == newest)
   #expect(SaveSpotReveal.merge(newest, into: nil) == newest)
 }
+
+private func encode(_ pins: [EditablePlace]) throws -> String {
+  String(String(decoding: try JSONEncoder().encode(pins), as: UTF8.self).dropFirst().dropLast())
+}
+
+@Test func revealCardsKeepOneIdentityPerCard() throws {
+  let save = try readySave(["A", "B"], """
+    {"name":"Cafe","city":"A","lat":1,"lng":1},{"name":"Cafe","city":"a ","lat":1,"lng":1},
+    {"name":"Cafe","city":"A","lat":1,"lng":1.001},{"name":"Cafe","city":"B","lat":1,"lng":1},
+    {"name":"Cafe","lat":1,"lng":1},{"name":"Kiosk","lat":5,"lng":5},{"name":"Kiosk","lat":5,"lng":5,"appleId":"k"}
+    """)
+  guard case let .spots(cities, pins, unplaced) = SaveSpotReveal.result(save: save, loaded: true, waited: 0, readyFor: 0) else {
+    Issue.record("Missing spots"); return
+  }
+  let cards = pins + unplaced
+  #expect(Set(cards.map { SaveSpotReveal.cardID($0) }).count == cards.count)
+  let tapped = try #require(pins.first { $0.city == "B" })
+  let picked = try #require(cards.first { SaveSpotReveal.cardID($0) == SaveSpotReveal.cardID(tapped) })
+  #expect(SaveSpotReveal.city(of: picked, in: cities) == "B")
+}
+
+@Test func removingOneCitysCardKeepsTheSamePointNamesakeInAnotherCity() throws {
+  let save = try readySave(["A", "B"], """
+    {"name":"Cafe","city":"A","lat":1,"lng":1},{"name":"Cafe","city":"a ","lat":1,"lng":1},
+    {"name":"Cafe","city":"B","lat":1,"lng":1},{"name":"Cafe","city":"B","lat":1,"lng":1},{"name":"Cafe","lat":1,"lng":1}
+    """)
+  guard case let .spots(_, shown, unplaced) = SaveSpotReveal.result(save: save, loaded: true, waited: 0, readyFor: 0) else {
+    Issue.record("Missing spots"); return
+  }
+  #expect(shown.map { $0.city ?? "" } == ["A", "B"])
+  for card in shown {
+    let staged = SpotRemoval.stage(card, among: shown)
+    #expect(shown.filter { !SpotRemoval.samePin($0, staged) } == shown.filter { $0 != card }, "display after removing \(card.city ?? "")")
+    let kept = SpotRemoval.kept(save.placePins ?? [], removing: [staged])
+    guard case let .spots(_, refreshed, left) = SaveSpotReveal.result(save: try readySave(["A", "B"], try encode(kept)), loaded: true, waited: 0, readyFor: 0) else {
+      Issue.record("Missing spots after removing \(card.city ?? "")"); continue
+    }
+    #expect(refreshed == shown.filter { $0 != card }, "persisted after removing \(card.city ?? "")")
+    #expect(left == unplaced, "unplaced twin after removing \(card.city ?? "")")
+  }
+}
+
+private func singleCityScreenMatchesServer(_ city: String, _ raw: String, shows expected: [String]) throws {
+  let save = try readySave([city], raw)
+  let pins = save.placePins ?? []
+  let filled = pins.map { EditablePlace(name: $0.name, city: $0.city ?? city, lat: $0.lat, lng: $0.lng, appleId: $0.appleId, category: $0.category) }
+  guard case let .spots(_, shown, _) = SaveSpotReveal.result(save: save, loaded: true, waited: 0, readyFor: 0) else {
+    Issue.record("Missing spots"); return
+  }
+  #expect(shown.map { "\($0.name)/\($0.city ?? "-")" } == expected)
+  for card in shown {
+    let staged = SpotRemoval.stage(card, among: shown)
+    let screen = shown.filter { !SpotRemoval.samePin($0, staged) }
+    let kept = SpotRemoval.kept(filled, removing: [staged])
+    let survivors = pins.indices.filter { kept.contains(filled[$0]) }.map { pins[$0] }
+    var refreshed: [EditablePlace] = []
+    if case let .spots(_, after, _) = SaveSpotReveal.result(save: try readySave([city], try encode(survivors)), loaded: true, waited: 0, readyFor: 0) { refreshed = after }
+    #expect(screen == refreshed, "removing \(card.name)/\(card.city ?? "-")")
+  }
+}
+
+@Test func aSingleCitySaveShowsWhatTheServerKeepsAfterARemoval() throws {
+  try singleCityScreenMatchesServer("A", #"{"name":"Cafe","city":"A","lat":1,"lng":1},{"name":"Cafe","lat":1,"lng":1},{"name":"Bar","city":"A","lat":1,"lng":2}"#, shows: ["Cafe/A", "Bar/A"])
+  try singleCityScreenMatchesServer("A", #"{"name":"Cafe","lat":1,"lng":1},{"name":"Cafe","city":"a ","lat":1,"lng":1},{"name":"Bar","city":"A","lat":1,"lng":2}"#, shows: ["Cafe/-", "Bar/A"])
+  try singleCityScreenMatchesServer("Lisbon", #"{"name":"Cafe","city":"Sintra","lat":1,"lng":1},{"name":"Cafe","lat":1,"lng":1},{"name":"Bar","lat":1,"lng":2}"#, shows: ["Cafe/Sintra", "Cafe/-", "Bar/-"])
+}

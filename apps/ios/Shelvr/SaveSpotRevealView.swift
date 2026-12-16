@@ -26,7 +26,7 @@ struct SaveSpotRevealView: View {
   @State private var shown = false
   @State private var failedExit: Exit?
   @State private var writes = Writes()
-  @State private var selected: String?
+  @State private var selected: [String]?
   @State private var camera: MapCameraCommand?
   @State private var userMoved = false
   @State private var readFailed = false
@@ -299,7 +299,7 @@ private struct Spot: Identifiable {
   let pin: EditablePlace
   let place: MapPlace?
   let unplaced: Bool
-  var id: String { [pin.name, pin.appleId ?? "", pin.lat.map { "\($0)" } ?? "", pin.lng.map { "\($0)" } ?? ""].joined(separator: "|") }
+  var id: [String] { SaveSpotReveal.cardID(pin) }
 }
 
 private struct SpotCard: View {
