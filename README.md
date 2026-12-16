@@ -178,7 +178,7 @@ environment by default and opt into jsdom per file when browser APIs are needed.
 
 Public product APIs live in `items.ts`, `spaces.ts`, `subscriptions.ts`,
 `notifications.ts`, and `users.ts`. The Node action pipeline is in `ai.ts`
-(`processItem`, `recommendForSpace`, `steerItemForSpace`, `findProductLinks`).
+(`processItem`, `recommendForSpace`, `steerItemForSpace`).
 Auth always derives `userId` from Convex Auth via
 `model/auth.ts` (the stable users-table id extracted from the session-bearing
 JWT `sub`), never from a client argument.

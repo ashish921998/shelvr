@@ -164,6 +164,12 @@ async function names(
   return result.places.map((place) => place.name).sort();
 }
 
+async function allPlaces(
+  user: ReturnType<ReturnType<typeof newConvexTest>["withIdentity"]>,
+) {
+  return (await user.query(api.places.inArea, { box: WORLD })).places;
+}
+
 async function indexed(t: ReturnType<typeof newConvexTest>, key: string) {
   return await t.run((ctx) =>
     ctx.runQuery(components.geospatial.document.get, { key }),
@@ -347,9 +353,6 @@ describe("places:searchCatalog", () => {
     expect(await indexed(base, shared._id)).toBeNull();
     expect(await names(user, LISBON_BOX)).toEqual(["Curated Café"]);
     expect(await names(user, WORLD)).toEqual(["Curated Café"]);
-    expect(
-      (await user.query(api.places.forMap, {})).map((row) => row.name),
-    ).toEqual(["Curated Café"]);
   });
 
   it("excludes hidden rows and supports a one-character prefix", async () => {
@@ -609,7 +612,7 @@ describe("places:storeCatalog", () => {
         city: place.city,
         places: [{ ...cafe("apple-a", place.name), ...LISBON, category }],
       });
-      expect(await user.query(api.places.forMap, {})).toMatchObject([
+      expect(await allPlaces(user)).toMatchObject([
         { appleId: "apple-a", kinds: ["coffee"] },
       ]);
     },
@@ -650,14 +653,14 @@ describe("places:storeCatalog", () => {
   });
 });
 
-describe("places:forMap", () => {
+describe("places:inArea live rows", () => {
   it("returns live rows with kinds", async () => {
     const { base, user } = await signedIn();
     await base.mutation(internal.places.store, {
       city: "Lisbon",
       places: [{ ...cafe("A", "Live Cafe"), category: "Cafe" }],
     });
-    const result = await user.query(api.places.forMap, {});
+    const result = await allPlaces(user);
     expect(result).toHaveLength(1);
     expect(result[0]).toMatchObject({
       name: "Live Cafe",
@@ -691,7 +694,7 @@ describe("places:forMap", () => {
     ).toEqual(["Tokyo"]);
   });
 
-  it("answers a caller that sends no box with the live places", async () => {
+  it("leaves out a hidden place", async () => {
     const { base, user } = await signedIn();
     await storeAll(base, [
       venue("Keep", 38.7, -9.1),
@@ -699,7 +702,7 @@ describe("places:forMap", () => {
     ]);
     const hidden = (await rows(base)).find((r) => r.appleId === "Hide")!;
     await base.run((ctx) => ctx.db.patch(hidden._id, { status: "hidden" }));
-    const result = await user.query(api.places.forMap, {});
+    const result = await allPlaces(user);
     expect(result.map((place) => place.name)).toEqual(["Keep"]);
   });
 
@@ -867,7 +870,7 @@ describe("places:forMap", () => {
   });
 });
 
-describe("places:forMap read limits", () => {
+describe("places:inArea read limits", () => {
   it("answers wide and narrow boxes over a dense city and many cells", async () => {
     const base = newConvexTest({ transactionLimits: true });
     const userId = await base.run((ctx) => ctx.db.insert("users", {}));
@@ -889,11 +892,8 @@ describe("places:forMap read limits", () => {
         );
       }),
     ]);
-    const count = async (box?: typeof WORLD) =>
-      box
-        ? (await user.query(api.places.inArea, { box })).places.length
-        : (await user.query(api.places.forMap, {})).length;
-    expect(await count()).toBe(1860);
+    const count = async (box: typeof WORLD) =>
+      (await user.query(api.places.inArea, { box })).places.length;
     expect(await count(WORLD)).toBe(300);
     expect(await count({ west: -45, south: -40, east: 45, north: 70 })).toBe(
       300,
@@ -937,14 +937,14 @@ describe("places:curate", () => {
       kind: "drinks",
       features: ["rooftop", "in hotel", "rooftop"],
     });
-    const [place] = await user.query(api.places.forMap, {});
+    const [place] = await allPlaces(user);
     expect(place).not.toHaveProperty("category");
     expect(place.kinds).toEqual(["drinks"]);
     expect(place.features).toEqual(["rooftop", "in hotel"]);
     expect((await rows(base))[0].category).toBe("Hotel");
 
     await base.mutation(internal.places.curate, { id: row._id, kind: null });
-    const [restored] = await user.query(api.places.forMap, {});
+    const [restored] = await allPlaces(user);
     expect(restored).toMatchObject({ category: "Hotel", kinds: ["stay"] });
   });
 
@@ -963,7 +963,7 @@ describe("places:curate", () => {
       id: row._id,
       cuisine: "coffee",
     });
-    const [place] = await user.query(api.places.forMap, {});
+    const [place] = await allPlaces(user);
     expect(place).toMatchObject({
       category: "Cafe",
       cuisine: "coffee",

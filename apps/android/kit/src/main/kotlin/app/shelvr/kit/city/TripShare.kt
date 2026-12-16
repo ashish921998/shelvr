@@ -7,6 +7,8 @@ import java.net.URI
 object TripShare {
     fun create(trip: String) = ConvexCall("tripShares:createShare", mapOf("tripId" to trip))
 
+    fun confirmsInvite(existing: String?) = existing == null
+
     fun url(deployment: URI, token: String): String? {
         val host = deployment.host?.takeIf { it.endsWith(".convex.cloud") } ?: return null
         return URI("https", host.removeSuffix(".cloud") + ".site", "/trip/shared/$token", null).toASCIIString()

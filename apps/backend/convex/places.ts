@@ -14,7 +14,6 @@ import {
   placeKindValidator,
 } from "./model/itemFields";
 import { logEvent } from "./model/log";
-import { MAX_MAP_PLACES } from "./mapPlaces";
 import { boxValidator, discoverPlaces, indexPlace } from "./model/placeIndex";
 import {
   cityCentre,
@@ -211,18 +210,6 @@ export const searchCatalog = authedQuery({
       ...(row.source ? { source: row.source } : {}),
     }));
   },
-});
-
-export const forMap = authedQuery({
-  args: {},
-  returns: v.array(mapPlaceValidator),
-  handler: async (ctx) =>
-    discoverCards(
-      await ctx.db
-        .query("places")
-        .withIndex("by_status", (q) => q.eq("status", "live"))
-        .take(MAX_MAP_PLACES),
-    ),
 });
 
 export const inArea = authedQuery({

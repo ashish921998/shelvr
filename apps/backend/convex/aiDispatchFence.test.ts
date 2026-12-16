@@ -7,7 +7,7 @@ import {
 } from "convex/server";
 import { internal } from "./_generated/api";
 import type { ActionCtx } from "./_generated/server";
-import { findProductLinks, processItem, steerItemForSpace } from "./ai";
+import { processItem, steerItemForSpace } from "./ai";
 import { recommendForSpace } from "./aiRecommendForSpace";
 import {
   newConvexTest,
@@ -237,35 +237,31 @@ describe("AI dispatch uses fresh live ownership", () => {
     ).rejects.toThrow("No candidates");
   });
 
-  it.each(["note", "text product"] as const)(
-    "uses one consent query before the %s model call",
-    async (path) => {
-      const f = await fixture();
-      let checks = 0;
-      generateObject.mockImplementation(async () => {
-        expect(checks).toBe(1);
-        return {
-          object: {
-            title: "Synthetic title",
-            description: "",
-            tags: [],
-            spaceNames: [],
-            intents: [],
-            query: "",
-          },
-        };
-      });
-      await f.t.action(async (ctx) => {
-        const runQuery: ActionCtx["runQuery"] = async (ref, ...args) => {
-          if (getFunctionName(ref) === "aiConsent:isAllowed") checks++;
-          return await ctx.runQuery(ref, ...args);
-        };
-        const action = path === "note" ? processItem : findProductLinks;
-        await handler(action)({ ...ctx, runQuery }, { itemId: f.itemId });
-      });
-      expect(generateObject).toHaveBeenCalledOnce();
-    },
-  );
+  it("uses one consent query before the note model call", async () => {
+    const f = await fixture();
+    let checks = 0;
+    generateObject.mockImplementation(async () => {
+      expect(checks).toBe(1);
+      return {
+        object: {
+          title: "Synthetic title",
+          description: "",
+          tags: [],
+          spaceNames: [],
+          intents: [],
+          query: "",
+        },
+      };
+    });
+    await f.t.action(async (ctx) => {
+      const runQuery: ActionCtx["runQuery"] = async (ref, ...args) => {
+        if (getFunctionName(ref) === "aiConsent:isAllowed") checks++;
+        return await ctx.runQuery(ref, ...args);
+      };
+      await handler(processItem)({ ...ctx, runQuery }, { itemId: f.itemId });
+    });
+    expect(generateObject).toHaveBeenCalledOnce();
+  });
 
   it.each(["removed owner", "deleting owner", "declined"] as const)(
     "rejects %s even without an item identity",
@@ -358,31 +354,6 @@ describe("AI dispatch uses fresh live ownership", () => {
     resume.resolve();
     await running;
     expect(generateObject).not.toHaveBeenCalled();
-  });
-
-  it("blocks a hydrated text product query before its single consent check", async () => {
-    const f = await fixture();
-    await paused(
-      f,
-      "aiConsent:isAllowed",
-      (ctx) => handler(findProductLinks)(ctx, { itemId: f.itemId }),
-      () => invalidate(f, "deleted item"),
-      1,
-      true,
-    );
-    expect(generateObject).not.toHaveBeenCalled();
-    expect(safeFetch).not.toHaveBeenCalled();
-  });
-
-  it("preserves a live text product search", async () => {
-    const f = await fixture();
-    generateObject.mockResolvedValue({ object: { query: "" } });
-    await f.t.action(internal.ai.findProductLinks, { itemId: f.itemId });
-    expect(generateObject).toHaveBeenCalledOnce();
-    expect(await f.t.run((ctx) => ctx.db.get(f.itemId))).toMatchObject({
-      productsStatus: "ready",
-      products: [],
-    });
   });
 
   it.each(["deleted item", "deleting owner", "foreign item"] as const)(

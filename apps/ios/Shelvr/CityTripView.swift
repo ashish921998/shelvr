@@ -123,6 +123,9 @@ struct CityTripView: View {
               }
               .disabled(changingDays)
             }
+            if !sharedOnly, trip.stay == nil {
+              Button(copy("tripSetup.addStay")) { editingStay = true }
+            }
             if !sharedOnly {
               Button(copy(trip.cover == nil ? "tripSetup.cover" : "tripSetup.changeCover")) { pickingCover = true }.disabled(writing)
               if trip.cover != nil {
