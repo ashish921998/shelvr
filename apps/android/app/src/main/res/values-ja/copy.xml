@@ -1191,6 +1191,8 @@
     <string name="spots_noneLeft" formatted="false">この保存に残っている場所はありません</string>
     <string name="spots_fixPlaces" formatted="false">場所が違う・足りない場合</string>
     <string name="spots_addMissing" formatted="false">足りない場所がある場合</string>
+    <string name="spots_cityNotSet" formatted="false">都市が未設定</string>
+    <string name="spots_showOnMap" formatted="false">地図で見る</string>
     <string name="placeCategory_restaurant" formatted="false">レストラン</string>
     <string name="placeCategory_foodMarket" formatted="false">食料品店</string>
     <string name="placeCategory_cafe" formatted="false">カフェ</string>
@@ -1727,6 +1729,7 @@
     <string name="tripPlanner_editStay" formatted="false">宿泊先を変更</string>
     <string name="goOut_title" formatted="false">%{city}でおでかけ</string>
     <string name="goOut_forDay" formatted="false">%{day}の予定</string>
+    <string name="goOut_startAt" formatted="false">%{name}からデートを始める</string>
     <string name="goOut_viewCalendar" formatted="false">カレンダーを見る</string>
     <string name="goOut_noSpotBody" formatted="false">まず%{city}のスポットをいくつか保存しましょう。</string>
     <string name="calendar_planDateOrTrip" formatted="false">デートか旅行を計画</string>

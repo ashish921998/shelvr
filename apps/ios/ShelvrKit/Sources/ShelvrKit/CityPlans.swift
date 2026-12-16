@@ -107,9 +107,10 @@ extension Backend {
     return try await client.action("datePlans:makeDatePlan", with: args)
   }
 
-  public func planTrip(city: String, days: Int, pace: String, interests: [String], start: String?, stay: TripSetup.Stay?, locale: String, listID: String?) async throws -> TripPlanResult {
+  public func planTrip(city: String, days: Int, pace: String, interests: [String], start: String?, stay: TripSetup.Stay?, locale: String, listID: String?,
+    operationID: String) async throws -> TripPlanResult {
     var args: [String: ConvexEncodable?] = ["city": city, "days": Double(days), "pace": pace,
-      "interests": interests.map { $0 as ConvexEncodable? }, "locale": locale]
+      "interests": interests.map { $0 as ConvexEncodable? }, "locale": locale, "operationId": operationID]
     if let start { args["startDate"] = start }
     if let stay {
       args["stay"] = stay.name

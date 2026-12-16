@@ -40,7 +40,7 @@ extension Backend {
   }
 
   public func searchList(_ list: String, city: String, text: String, locale: String) async throws -> ListPlaceSearch {
-    try await client.action("tripPlanner:searchListPlaces", with: ["listId": list, "city": city, "query": text, "locale": locale])
+    try await client.readOnlyAction("tripPlanner:searchListPlaces", with: ["listId": list, "city": city, "query": text, "locale": locale])
   }
 
   public func addSavedPlace(_ place: ListSavePlace, to list: String) async throws -> Bool {

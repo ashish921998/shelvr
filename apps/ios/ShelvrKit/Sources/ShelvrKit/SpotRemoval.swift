@@ -17,6 +17,7 @@ public enum SpotRemoval {
   public static func samePin(_ place: EditablePlace, _ staged: StagedPin) -> Bool {
     let removed = staged.place
     if let id = removed.appleId { return place.appleId == id }
+    if let city = removed.city, place.city.map(key) != key(city) { return false }
     return place.name == removed.name && place.lat == removed.lat && place.lng == removed.lng
       && !(place.appleId.map(staged.otherVenues.contains) ?? false)
   }

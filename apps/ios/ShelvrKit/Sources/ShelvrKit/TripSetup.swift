@@ -68,13 +68,17 @@ public struct TripSetup: Sendable, Equatable {
   private var timingBeforeEdit: Timing?
   private var placeOpenedFrom: Step?
 
-  public init(city: String, listID: String? = nil, countries: [String] = []) {
+  public init(city: String, listID: String? = nil, countries: [String] = [], start: Date? = nil, calendar: Calendar = .current) {
     let place = city.trimmingCharacters(in: .whitespacesAndNewlines)
     self.city = place
     self.listID = listID
     self.countries = countries
     fixedPlace = !place.isEmpty
     step = place.isEmpty ? .place : .when
+    if let start {
+      let first = calendar.startOfDay(for: start)
+      timing = .dates(start: first, end: calendar.date(byAdding: .day, value: 2, to: first) ?? first)
+    }
   }
 
   public var steps: [Step] {
@@ -118,6 +122,30 @@ public struct TripSetup: Sendable, Equatable {
 
   public var planRequest: PlanRequest {
     PlanRequest(city: city, timing: timing, pace: pace, interests: planInterests, stay: stay, listID: listID)
+  }
+
+  public struct BlankRequest: Sendable, Equatable {
+    let plan: PlanRequest
+    let countries: [String]
+  }
+
+  public var blankRequest: BlankRequest { BlankRequest(plan: planRequest, countries: countries) }
+
+  public struct Submission<Form: Sendable & Equatable>: Sendable {
+    private var form: Form?
+    private var current = UUID().uuidString
+
+    public init() {}
+
+    public mutating func operationID(for form: Form) -> String {
+      if form != self.form {
+        self.form = form
+        current = UUID().uuidString
+      }
+      return current
+    }
+
+    public mutating func finish() { form = nil }
   }
 
   public var planInterests: [String] {

@@ -51,7 +51,8 @@ struct CityDateView: View {
   @State private var confirmingDelete = false
   @State private var deleteFailed = false
 
-  init(city: String, listID: String?, selectedDate: PlanDay?, savedID: String? = nil, open: @escaping (AppLink) -> Void) {
+  init(city: String, listID: String?, selectedDate: PlanDay?, savedID: String? = nil, firstSpot: DateStart? = nil,
+    open: @escaping (AppLink) -> Void) {
     self.city = city
     self.listID = listID
     self.open = open
@@ -61,6 +62,7 @@ struct CityDateView: View {
     _defaultDay = State(initialValue: defaultDay)
     _savedDay = State(initialValue: day)
     _openID = State(initialValue: savedID)
+    _anchor = State(initialValue: savedID == nil ? firstSpot : nil)
   }
 
   private var showsSaved: Bool { openID != nil && replacing == nil }
@@ -456,7 +458,7 @@ struct CityDateView: View {
 
   private func startIfReady() {
     guard ask == nil, openID == nil, kinds != .loading else { return }
-    ask = DateAsk.suggested(by: kinds, day: day, now: .now)
+    ask = DateAsk.suggested(by: kinds, day: day, now: .now) ?? (anchor == nil ? nil : .surprise)
     if ask != nil { Task { await refresh() } }
   }
 
@@ -488,8 +490,7 @@ struct CityDateView: View {
   }
 
   private func matchSavedOrder() {
-    guard let stops = shownStops, let dayPlans, !dayPlans.contains(where: { $0.matches(stops) }),
-      dayPlans.contains(where: { $0.hasSamePlaces(stops) }) else { return }
+    guard let stops = shownStops, dayPlans?.holdsOtherOrder(of: stops, firstLocked: anchor != nil) == true else { return }
     reversed.toggle()
   }
 

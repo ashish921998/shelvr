@@ -381,3 +381,29 @@ private func queuePhoto(in inbox: ShareInbox) throws {
     #expect(try inbox.batches().isEmpty)
   }
 }
+
+@MainActor @Test func savedLinksAreReportedInShareOrderEvenWhenAnotherShareFails() async throws {
+  try await withShareInbox { inbox in
+    for name in ["one", "two", "three"] {
+      try inbox.publish([InboxPayload(kind: .link, value: "https://example.com/" + name)], in: inbox.stage(owner: "first"))
+    }
+    var shareOrder: [String] = []
+    for (offset, batch) in try inbox.batches().sorted(by: { $0.lastPathComponent > $1.lastPathComponent }).enumerated() {
+      try FileManager.default.setAttributes([.creationDate: Date(timeIntervalSince1970: 1_000_000 + Double(offset))], ofItemAtPath: batch.path)
+      let manifest = try #require(inbox.manifests(in: batch).first)
+      shareOrder.append(try JSONDecoder().decode(InboxPayload.self, from: Data(contentsOf: manifest)).operationID)
+    }
+    let saver = RecordingShareSaver()
+    var calls = 0
+    saver.onLink = {
+      calls += 1
+      if calls == 2 { throw URLError(.notConnectedToInternet) }
+    }
+    var reported: [String] = []
+    let failure = try await ShareInboxProcessor(inbox: inbox, saver: saver).drain(owner: "first", observe: {
+      if case let .linkShared(operationID, _) = $0 { reported.append(operationID) }
+    })
+    #expect(failure != nil)
+    #expect(reported == [shareOrder[0], shareOrder[2]])
+  }
+}

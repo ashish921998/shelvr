@@ -9,7 +9,7 @@ import {
   paginationResultValidator,
 } from "convex/server";
 import { v } from "convex/values";
-import { internalMutation } from "./_generated/server";
+import { internalMutation, internalQuery } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { aiAllowed } from "./aiConsent";
@@ -17,6 +17,7 @@ import {
   fullReadySaves,
   readyCitySaves,
   readyPlaceSavesNewestFirst,
+  requireOperationId,
 } from "./items";
 import { authedMutation, authedQuery, requireUserId } from "./model/auth";
 import {
@@ -148,6 +149,28 @@ const plannedTripFields = {
   tastes: v.array(saveTasteValidator),
 };
 
+export const operationTripInternal = internalQuery({
+  args: { operationId: v.string() },
+  returns: v.union(
+    v.null(),
+    v.object({
+      tripId: v.id("tripPlans"),
+      saves: v.number(),
+      suggested: v.number(),
+    }),
+  ),
+  handler: async (ctx, args) => {
+    const userId = await requireUserId(ctx);
+    const made = await operationFor(ctx, userId, args.operationId);
+    if (made === null) return null;
+    return {
+      tripId: made.tripId,
+      saves: made.saves ?? 0,
+      suggested: made.suggested ?? 0,
+    };
+  },
+});
+
 /** Checks the caller may plan, spends one plan from the rate limit, and reads what the plan is made from. */
 export const claimTripPlanInternal = internalMutation({
   args: {
@@ -265,10 +288,19 @@ export const saveTripPlanInternal = internalMutation({
     stay: v.optional(tripStayValidator),
     days: v.array(v.array(stopInputValidator)),
     unplanned: v.array(stopInputValidator),
+    operation: v.optional(
+      v.object({
+        operationId: v.string(),
+        saves: v.number(),
+        suggested: v.number(),
+      }),
+    ),
   },
   returns: v.id("tripPlans"),
   handler: async (ctx, args) => {
     const userId = await requireUserId(ctx);
+    const made = await operationFor(ctx, userId, args.operation?.operationId);
+    if (made !== null) return made.tripId;
     // The claim already tidied the city, clamped the days and deduplicated the interests.
     let room = MAX_TRIP_STOPS;
     const placed: { day: number; stops: StopInput[] }[] = [];
@@ -287,7 +319,7 @@ export const saveTripPlanInternal = internalMutation({
     const planned = placed
       .filter(({ day }) => day !== UNPLANNED_DAY)
       .flatMap(({ stops }) => stops);
-    const { days: _days, unplanned: _unplanned, ...trip } = args;
+    const { days: _days, unplanned: _unplanned, operation, ...trip } = args;
     const tripId = await ctx.db.insert("tripPlans", {
       ...trip,
       userId,
@@ -305,6 +337,8 @@ export const saveTripPlanInternal = internalMutation({
         });
       }
     }
+    if (operation !== undefined)
+      await ctx.db.insert("tripOperations", { ...operation, userId, tripId });
     return tripId;
   },
 });
@@ -318,6 +352,7 @@ export const createBlankTrip = authedMutation({
     startDate: v.optional(v.string()),
     stay: v.optional(tripStayValidator),
     cover: v.optional(v.string()),
+    operationId: v.optional(v.string()),
   },
   returns: v.id("tripPlans"),
   handler: async (ctx, args) => {
@@ -340,12 +375,14 @@ export const createBlankTrip = authedMutation({
     if (cover !== undefined && !validCover(cover))
       throw new Error("Invalid cover");
     const stay = storedStay(args.stay);
+    const made = await operationFor(ctx, ctx.userId, args.operationId);
+    if (made !== null) return made.tripId;
     await requireProEntitlement(ctx, ctx.userId);
     await rateLimiter.limit(ctx, "createTripPlan", {
       key: ctx.userId,
       throws: true,
     });
-    return await ctx.db.insert("tripPlans", {
+    const tripId = await ctx.db.insert("tripPlans", {
       userId: ctx.userId,
       name,
       countries,
@@ -359,8 +396,30 @@ export const createBlankTrip = authedMutation({
       ...(cover ? { cover } : {}),
       ...(stay ? { stay } : {}),
     });
+    if (args.operationId !== undefined)
+      await ctx.db.insert("tripOperations", {
+        userId: ctx.userId,
+        operationId: args.operationId,
+        tripId,
+      });
+    return tripId;
   },
 });
+
+async function operationFor(
+  ctx: QueryCtx,
+  userId: string,
+  operationId: string | undefined,
+): Promise<Doc<"tripOperations"> | null> {
+  if (operationId === undefined) return null;
+  requireOperationId(operationId);
+  return await ctx.db
+    .query("tripOperations")
+    .withIndex("by_user_and_operation_id", (q) =>
+      q.eq("userId", userId).eq("operationId", operationId),
+    )
+    .unique();
+}
 
 function storedStay(
   input: { name: string; lat?: number; lng?: number } | undefined,

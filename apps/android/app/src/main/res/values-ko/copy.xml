@@ -1191,6 +1191,8 @@
     <string name="spots_noneLeft" formatted="false">이 저장에 남은 장소가 없어요</string>
     <string name="spots_fixPlaces" formatted="false">장소가 틀리거나 빠졌나요?</string>
     <string name="spots_addMissing" formatted="false">빠진 장소가 있나요?</string>
+    <string name="spots_cityNotSet" formatted="false">도시 미설정</string>
+    <string name="spots_showOnMap" formatted="false">지도에서 보기</string>
     <string name="placeCategory_restaurant" formatted="false">레스토랑</string>
     <string name="placeCategory_foodMarket" formatted="false">식료품점</string>
     <string name="placeCategory_cafe" formatted="false">카페</string>
@@ -1727,6 +1729,7 @@
     <string name="tripPlanner_editStay" formatted="false">숙소 변경</string>
     <string name="goOut_title" formatted="false">%{city}에서 외출</string>
     <string name="goOut_forDay" formatted="false">%{day} 일정</string>
+    <string name="goOut_startAt" formatted="false">%{name}에서 데이트 시작하기</string>
     <string name="goOut_viewCalendar" formatted="false">캘린더 보기</string>
     <string name="goOut_noSpotBody" formatted="false">먼저 %{city}의 장소를 몇 곳 저장해 보세요.</string>
     <string name="calendar_planDateOrTrip" formatted="false">데이트나 여행 계획하기</string>

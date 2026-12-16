@@ -32,7 +32,7 @@ import Testing
 }
 
 @Test func everyNewTripLinkOpensTheStepsExceptAListWithoutACity() throws {
-  func setup(_ path: String) throws -> (city: String, listID: String?)? {
+  func setup(_ path: String) throws -> (city: String, listID: String?, start: PlanDay?)? {
     PlanRoutes.tripSetup(try #require(AppLink(path)))
   }
   let blank = try #require(try setup("/new-trip"))
