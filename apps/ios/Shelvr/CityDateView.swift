@@ -394,7 +394,8 @@ struct CityDateView: View {
     } else if plansFailed {
       Button(copy("common.retry")) { plansAttempt += 1 }.buttonStyle(ShelvrPrimaryStyle(compact: true))
     } else {
-      Button { Task { await save(stops, kind: result?.kind) } } label: {
+      let kind = result?.kind
+      Button { Task { await save(stops, kind: kind) } } label: {
         if saving { ProgressView().tint(palette.onInk) } else { Text(copy("datePlan.saveToDay", ["day": shortDay])) }
       }
       .buttonStyle(ShelvrPrimaryStyle(compact: true))
