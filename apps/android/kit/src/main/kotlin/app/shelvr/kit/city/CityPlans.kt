@@ -73,6 +73,8 @@ data class CityTrip(
     val days: List<List<Stop>>,
     val unplanned: List<Stop>,
 ) {
+    val placeCount: Int get() = days.sumOf { it.size }
+
     @Serializable
     data class Stop(
         @SerialName("_id") val id: String,

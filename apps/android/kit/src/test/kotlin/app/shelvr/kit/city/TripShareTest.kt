@@ -3,7 +3,9 @@ package app.shelvr.kit.city
 import app.shelvr.kit.library.LibraryCity
 import java.net.URI
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TripShareTest {
@@ -19,6 +21,12 @@ class TripShareTest {
     @Test
     fun createSendsTheTripId() {
         assertEquals(ConvexCall("tripShares:createShare", mapOf("tripId" to "t1")), TripShare.create("t1"))
+    }
+
+    @Test
+    fun inviteConfirmsOnlyBeforeMakingANewPublicLink() {
+        assertTrue(TripShare.confirmsInvite(existing = null))
+        assertFalse(TripShare.confirmsInvite(existing = "abc123"))
     }
 
     @Test
