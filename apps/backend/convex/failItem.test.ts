@@ -114,6 +114,19 @@ it("counts a save the sweep failed once when its run fails late", async () => {
   );
 });
 
+it("counts a save the sweep failed once when its run finishes late", async () => {
+  const t = newConvexTest();
+  const { itemId } = await seed(t, "retried", STALE);
+  await t.mutation(internal.items.failStaleProcessingItems, {});
+  await t.mutation(internal.items.finalizeItem, {
+    itemId,
+    runId: RUN_ID,
+    reading: { title: "Late title" },
+  });
+  expect(await telemetry(t, itemId)).toEqual(["failed:error"]);
+  expect((await t.run((ctx) => ctx.db.get(itemId)))?.status).toBe("ready");
+});
+
 it("puts a retried partial save back as it was when the run fails", async () => {
   const t = newConvexTest();
   for (const reason of REASONS) {

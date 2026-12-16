@@ -40,7 +40,7 @@ public struct MapFocus: Hashable, Sendable {
   public func reshows(after shown: Target, in saved: [MapPlace]) -> Bool {
     switch (shown, target(in: saved)) {
     case (.area, .pin): true
-    case let (.overview(before, _), .overview(after, _)): after.count > before.count
+    case let (.overview(before, _), .overview(after, _)): !Set(after).isSubset(of: before)
     default: false
     }
   }

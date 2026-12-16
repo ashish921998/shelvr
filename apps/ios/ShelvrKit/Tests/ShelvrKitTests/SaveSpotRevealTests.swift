@@ -200,9 +200,11 @@ private func singleCityScreenMatchesServer(_ city: String, _ raw: String, shows 
   try singleCityScreenMatchesServer("A", #"{"name":"Cafe","lat":1,"lng":1},{"name":"Cafe","city":"a ","lat":1,"lng":1},{"name":"Bar","city":"A","lat":1,"lng":2}"#, shows: ["Cafe/A", "Bar/A"])
   try singleCityScreenMatchesServer("Lisbon", #"{"name":"Cafe","city":"Sintra","lat":1,"lng":1},{"name":"Cafe","lat":1,"lng":1},{"name":"Bar","lat":1,"lng":2}"#, shows: ["Cafe/Lisbon", "Bar/Lisbon", "Cafe/Sintra"])
   let save = try readySave(["Lisbon"], #"{"name":"Cafe","city":"Sintra","lat":1,"lng":1},{"name":"Cafe","lat":1,"lng":1}"#)
-  guard case let .spots(_, shown, _) = SaveSpotReveal.result(save: save, loaded: true, waited: 0, readyFor: 0) else {
+  guard case let .spots(cities, shown, _) = SaveSpotReveal.result(save: save, loaded: true, waited: 0, readyFor: 0) else {
     Issue.record("Missing spots"); return
   }
+  #expect(cities == ["Sintra", "Lisbon"])
+  #expect(shown.map { SaveSpotReveal.city(of: $0, in: cities) } == ["Sintra", "Lisbon"])
   let cityless = try #require(shown.first { $0.city == "Lisbon" })
   let staged = SpotRemoval.stage(cityless, among: shown)
   #expect(shown.filter { !SpotRemoval.samePin($0, staged) }.map(\.city) == ["Sintra"])
