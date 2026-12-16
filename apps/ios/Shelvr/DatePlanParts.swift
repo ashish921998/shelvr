@@ -187,6 +187,7 @@ struct DateInviteSheet: View {
             .background(palette.surface, in: RoundedRectangle(cornerRadius: ShelvrStyle.Radius.card, style: .continuous))
           ShareLink(item: text) { Label(copy("datePlan.send"), systemImage: "square.and.arrow.up") }
             .buttonStyle(ShelvrPrimaryStyle())
+            .simultaneousGesture(TapGesture().onEnded { Analytics.capture("date_plan_sent") })
         }
         .padding(ShelvrStyle.Space.screen)
       }
