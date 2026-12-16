@@ -70,20 +70,6 @@ const spaceFields = {
 
 const SPACE_DELETE_BATCH = 500;
 
-const BACKFILL_BATCH = 10;
-const BACKFILL_SCAN_LIMIT = 8000;
-const BACKFILL_READ_BUDGET = BACKFILL_SCAN_LIMIT + 1;
-
-function knob(
-  value: number | undefined,
-  min: number,
-  fallback: number,
-): number {
-  return value !== undefined && Number.isFinite(value) && value >= min
-    ? Math.floor(value)
-    : fallback;
-}
-
 async function splitJoins(ctx: QueryCtx, spaceId: Id<"spaces">) {
   const joins = await ctx.db
     .query("spaceItems")
@@ -698,82 +684,6 @@ export const acceptAllSuggestions = authedMutation({
       }
     }
     return suggested.length;
-  },
-});
-
-export const backfillSpaceCounters = internalMutation({
-  args: {
-    cursor: v.optional(v.union(v.id("spaces"), v.null())),
-    batchSize: v.optional(v.number()),
-    readBudget: v.optional(v.number()),
-    force: v.optional(v.boolean()),
-  },
-  returns: v.object({
-    processed: v.number(),
-    updated: v.number(),
-    skipped: v.array(v.id("spaces")),
-    done: v.boolean(),
-    cursor: v.union(v.id("spaces"), v.null()),
-  }),
-  handler: async (ctx, args) => {
-    const batchSize = knob(args.batchSize, 1, BACKFILL_BATCH);
-    const readBudget = knob(args.readBudget, 2, BACKFILL_READ_BUDGET);
-    const after = args.cursor ?? null;
-    const candidates = await ctx.db
-      .query("spaces")
-      .withIndex("by_id", (q) => (after === null ? q : q.gt("_id", after)))
-      .take(batchSize + 1);
-    const batch = candidates.slice(0, batchSize);
-    let moreAfterBatch = candidates.length > batchSize;
-
-    let processed = 0;
-    let updated = 0;
-    let remaining = readBudget;
-    let cursor: Id<"spaces"> | null = after;
-    const skipped: Id<"spaces">[] = [];
-    for (const space of batch) {
-      if (hasSummary(space) && args.force !== true) {
-        processed += 1;
-        cursor = space._id;
-        continue;
-      }
-      const first = remaining === readBudget;
-      if (!first && remaining <= 1) {
-        moreAfterBatch = true;
-        break;
-      }
-      const scanLimit = Math.min(BACKFILL_SCAN_LIMIT, remaining - 1);
-      const summary = await summarizeMemberships(ctx, space._id, scanLimit);
-      remaining -= summary.scanned;
-      if (!summary.complete && !first && scanLimit < BACKFILL_SCAN_LIMIT) {
-        moreAfterBatch = true;
-        break;
-      }
-      processed += 1;
-      cursor = space._id;
-      if (!summary.complete) {
-        skipped.push(space._id);
-        continue;
-      }
-      await ctx.db.patch(space._id, toSummaryPatch(summary));
-      updated += 1;
-    }
-    const done = !moreAfterBatch;
-    if (!done) {
-      await ctx.scheduler.runAfter(0, internal.spaces.backfillSpaceCounters, {
-        cursor,
-        batchSize,
-        readBudget,
-        force: args.force,
-      });
-    }
-    return {
-      processed,
-      updated,
-      skipped,
-      done,
-      cursor: done ? null : cursor,
-    };
   },
 });
 
