@@ -48,7 +48,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ github.repository }}
-          ref: 754266328766453337830533266339f30a368749
+          ref: ddbead826a31f8e4b85dde60503539a71934cec0
           path: .secure-review-tooling
           persist-credentials: false
           sparse-checkout: |
@@ -64,9 +64,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           for attempt in 1 2 3; do
-            if gh release download bun-v1.3.14 --repo oven-sh/bun --pattern bun-linux-x64.zip \
+            if gh release download bun-v1.4.4 --repo oven-sh/bun --pattern bun-linux-x64.zip \
               --output "$RUNNER_TEMP/review-bun.zip" --clobber &&
-              echo "951ee2aee855f08595aeec6225226a298d3fea83a3dcd6465c09cbccdf7e848f  $RUNNER_TEMP/review-bun.zip" | sha256sum --check --status; then
+              echo "bf8ccbfb2b0b80159e0f9a6d15c55317add8077534dbc6130a3edb52fccb395c  $RUNNER_TEMP/review-bun.zip" | sha256sum --check --status; then
               break
             fi
             if [ "$attempt" -eq 3 ]; then exit 1; fi
