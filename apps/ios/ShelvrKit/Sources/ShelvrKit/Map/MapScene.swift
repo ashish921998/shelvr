@@ -79,7 +79,7 @@ public struct MapScene {
       discover: showsDiscover ? starters + discover : [])
     let scoped = entries.filter { allPlaces || visited.contains($0.id) == (effective.went == .went) }
     let suggestions = effective.scope == .discover
-      ? MapPlace.combined(saved: all, discover: catalog).filter { !$0.isSaved } : catalog
+      ? MapPlace.suggestions(catalog, besides: all) : catalog
     var matching = MapPlace.search(scoped, catalog: showsDiscover ? suggestions : [], query: effective.search)
     if effective.scope == .discover { matching.removeAll(where: \.isSaved) }
     let visible = matching.filter { place in

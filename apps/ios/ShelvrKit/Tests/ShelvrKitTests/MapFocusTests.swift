@@ -175,6 +175,11 @@ private func kinded(_ item: String, _ name: String, _ lat: Double, _ kinds: [Pla
   let scene = MapScene(saved: [mine], discover: [], visits: [], filters: .init(search: "cafe", scope: .discover),
     catalog: [twin])
   #expect(scene.visible.isEmpty)
+  let branch = MapPlace(source: .discover(placeID: "b", features: []), name: "Cafe Uno", lat: 1.001, lng: 1,
+    appleId: "B", city: nil, category: nil, cuisine: nil, kinds: [])
+  let known = MapScene(saved: [saved("first", "Cafe Uno", 1, 1, apple: "A")], discover: [], visits: [],
+    filters: .init(search: "cafe", scope: .discover), catalog: [branch])
+  #expect(known.visible.map(\.id) == [branch.id])
 }
 
 @Test func aVisitToOneBranchDoesNotMarkItsNamesakeInThisSave() throws {
