@@ -156,10 +156,10 @@ error; fix it or justify a targeted disable comment.
 
 ## Execution loop
 
-Preserve existing user changes and make the smallest complete change that matches nearby
-patterns. Add or update behavior-focused tests for changed entry points and regressions; run the
-narrowest relevant local check and leave the full code gate to GitHub CI. Report the files
-changed, checks run, warnings, and anything intentionally skipped.
+Inspect the relevant files and preserve existing user changes. Make the smallest complete change
+that matches nearby patterns. Add or update behavior-focused tests for changed entry points and
+regressions; run the narrowest relevant local check and leave the full code gate to GitHub CI.
+Report the files changed, checks run, warnings, and anything intentionally skipped.
 
 `pnpm run check` is `check:code` (lint, typecheck, codegen drift,
 tooling tests, coverage thresholds, Knip, Syncpack) followed by the dependency
