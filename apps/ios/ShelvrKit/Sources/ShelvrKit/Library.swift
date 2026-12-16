@@ -28,6 +28,7 @@ public struct LibrarySave: Decodable, Identifiable, Sendable, HasCover {
   public let heroImageUrl: String?
   public let failureReason: String?
   public let enrichment: String?
+  public let placesSkipped: Bool?
   public let description: String?
   public let content: String?
   public let note: String?
@@ -110,7 +111,7 @@ extension LibrarySave {
   public static func placeholder(title: String, city: String) -> Self {
     Self(_id: "placeholder", _creationTime: 0, fixtureKey: nil, title: title, siteName: nil, url: nil,
       cities: [city], places: nil, type: nil, status: "ready", imageUrl: nil, heroImageUrl: nil,
-      failureReason: nil, enrichment: nil, description: nil, content: nil, note: nil, processingStartedAt: nil,
+      failureReason: nil, enrichment: nil, placesSkipped: nil, description: nil, content: nil, note: nil, processingStartedAt: nil,
       recipe: nil, products: nil, media: nil, articleMedia: nil, placePins: nil)
   }
 

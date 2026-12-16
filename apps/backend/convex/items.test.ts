@@ -1909,6 +1909,28 @@ const LINK_OP = "link:33333333-3333-4333-8333-333333333333";
 const NOTE_OP = "note:44444444-4444-4444-8444-444444444444";
 
 describe("shared link/note operation idempotency", () => {
+  it("finds the link a share operation saved, only for its owner", async () => {
+    const { t } = await as();
+    expect(
+      await t.query(api.items.itemForOperation, { operationId: LINK_OP }),
+    ).toBeNull();
+    const id = await t.mutation(api.items.createLinkItem, {
+      url: "example.com/share",
+      operationId: LINK_OP,
+    });
+    expect(
+      await t.query(api.items.itemForOperation, { operationId: LINK_OP }),
+    ).toBe(id);
+    const other = await signedInUser(newConvexTest(), { pro: true });
+    expect(
+      await other.t.query(api.items.itemForOperation, { operationId: LINK_OP }),
+    ).toBeNull();
+    await t.run(async (ctx) => ctx.db.delete(id));
+    expect(
+      await t.query(api.items.itemForOperation, { operationId: LINK_OP }),
+    ).toBeNull();
+  });
+
   it("creates one link for a repeated shared operation and returns the same id", async () => {
     const { t, userId } = await as();
     const firstId = await t.mutation(api.items.createLinkItem, {

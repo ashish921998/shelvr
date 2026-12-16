@@ -74,10 +74,10 @@ import Testing
 }
 
 @Test func modifierLetterApostrophesRemainInLegacyVisitKeys() throws {
-  #expect(MapPlace.key("Kaʼa Café") == "kaʼacafe")
-  #expect(MapPlace.key("L’Atelier") == "latelier")
-  #expect(MapPlace.key("a\u{200C}b") == "ab")
-  #expect(MapPlace.words("Kaʼa Café") == ["kaa", "cafe"])
+  #expect(PlaceIdentity.key("Kaʼa Café") == "kaʼacafe")
+  #expect(PlaceIdentity.key("L’Atelier") == "latelier")
+  #expect(PlaceIdentity.key("a\u{200C}b") == "ab")
+  #expect(PlaceIdentity.words("Kaʼa Café") == ["kaa", "cafe"])
 }
 
 @Test func openingWithAnActiveSearchFitsTheMatchingCityWhenSavedDataArrives() throws {

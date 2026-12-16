@@ -14,7 +14,7 @@ data class MapViewport(val latitude: Double, val longitude: Double, val zoom: Do
         var closest = CITY_REACH_KM
         for (place in places) {
             val city = place.city?.takeIf { it.isNotEmpty() } ?: continue
-            val distance = MapPlace.km(latitude, longitude, place.lat, place.lng)
+            val distance = PlaceIdentity.km(latitude, longitude, place.lat, place.lng)
             if (distance <= closest) {
                 closest = distance
                 nearest = city

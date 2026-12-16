@@ -6,6 +6,11 @@ public enum PlanRoutes {
     return value
   }
 
+  public static func savedDateID(_ link: AppLink) -> String? {
+    guard link.path == ["date-plan"], let value = link.query.first(where: { $0.name == "saved" })?.value, !value.isEmpty else { return nil }
+    return value
+  }
+
   public static func tripSetup(_ link: AppLink) -> (city: String, listID: String?)? {
     guard link.path == ["new-trip"] else { return nil }
     let city = link.query.first(where: { $0.name == "city" })?.value?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -21,7 +26,7 @@ public enum PlanRoutes {
   public static func proPlacement(_ link: AppLink) -> String? {
     switch link.path {
     case ["edit-save-places"]: "edit_places"
-    case ["date-plan"] where listID(link) == nil: "make_plan"
+    case ["date-plan"] where listID(link) == nil && savedDateID(link) == nil: "make_plan"
     case ["new-trip"] where listID(link) == nil: "plan_trip"
     default: nil
     }

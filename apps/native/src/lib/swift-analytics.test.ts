@@ -72,10 +72,7 @@ const SWIFT: Record<keyof AnalyticsEventProperties, SwiftStatus> = {
   city_plan_started: "sent",
   city_card_share_sheet_opened: "sent",
   go_out_opened: "sent",
-  go_out_spot_opened: {
-    missing:
-      "Swift plans through the Make a plan sheet, which has no quick pick",
-  },
+  go_out_spot_opened: "sent",
   date_plan_started: "sent",
   date_plan_made: "sent",
   date_plan_failed: "sent",
@@ -103,6 +100,9 @@ const SWIFT: Record<keyof AnalyticsEventProperties, SwiftStatus> = {
   trip_plan_renamed: "sent",
   trip_plan_day_start_set: "sent",
   trip_plan_stop_length_set: "sent",
+  trip_plan_days_changed: "sent",
+  trip_plan_start_changed: "sent",
+  trip_plan_stay_set: "sent",
   trip_plan_edit_started: { missing: "Swift trips have no edit mode" },
   trip_plan_edit_undone: "sent",
   trip_plan_stop_added: "sent",

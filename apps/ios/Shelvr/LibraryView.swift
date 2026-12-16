@@ -153,6 +153,6 @@ struct LibrarySaveRow: View {
   private var subtitle: String {
     if save.status == "processing" { return copy("homePlaces.noPlaceReading") }
     if let city = save.cities?.first, save.status == "ready" { return city }
-    return copy(save.status == "failed" || save.enrichment == "partial" ? "homePlaces.reviewFailed" : "homePlaces.noPlaceNone")
+    return copy(save.noPlaceKey)
   }
 }

@@ -528,3 +528,37 @@ describe("a decline that lands while a run is still out", () => {
     );
   });
 });
+
+describe("a partial save after AI is turned off", () => {
+  it("is retried, and the rerun completes it from the page without AI", async () => {
+    const t = await signedIn();
+    await seedPro(t);
+    await t.mutation(api.aiConsent.setConsent, { granted: false });
+    const itemId = await processing(t, {
+      type: "link",
+      url: "https://example.com/soup",
+    });
+    await t.action(internal.ai.processItem, { itemId, runId: "run-1" });
+    expect(await t.run((ctx) => ctx.db.get(itemId))).toMatchObject({
+      status: "ready",
+      enrichment: "partial",
+    });
+    safeFetch.mockResolvedValue({
+      ok: true,
+      finalUrl: "https://example.com/soup",
+      status: 200,
+      contentType: "text/html; charset=utf-8",
+      bytes: new TextEncoder().encode(
+        `<html><head><title>Lentil soup</title></head><body><article><p>${"Simmer the lentils. ".repeat(40)}</p></article></body></html>`,
+      ),
+    });
+    expect(await t.mutation(api.items.retryItem, { id: itemId })).toBe(
+      "scheduled",
+    );
+    await t.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
+    const rerun = await t.run((ctx) => ctx.db.get(itemId));
+    expect(rerun).toMatchObject({ status: "ready", title: "Lentil soup" });
+    expect(rerun?.enrichment).toBeUndefined();
+    await expectNoThirdPartyCall();
+  });
+});

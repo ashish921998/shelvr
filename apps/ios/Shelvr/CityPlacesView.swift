@@ -66,7 +66,6 @@ struct CityPlacesView: View {
   @State private var attempt = 0
   @State private var failed = false
   @State private var opened = false
-  @State private var planning = false
   @State private var selected: CityPlace?
   @State private var showsAll = false
   @State private var barShown = false
@@ -199,7 +198,10 @@ struct CityPlacesView: View {
   private var planRows: some View {
     VStack(spacing: 0) {
       Divider().overlay(palette.border)
-      Button { planning = true } label: {
+      Button {
+        Analytics.capture("city_plan_started", ["kind": "date", "from": "city"])
+        openPlan(.plan(.evening(nil), city: city))
+      } label: {
         HStack(spacing: ShelvrStyle.Space.row) {
           ClayArtwork(icon: .date, side: ShelvrStyle.tileSide)
           VStack(alignment: .leading, spacing: 2) {
@@ -216,12 +218,6 @@ struct CityPlacesView: View {
       }
       .accessibilityLabel(copy("homePlaces.planDate"))
       .accessibilityHint(copy("homePlaces.planDateHint"))
-      .sheet(isPresented: $planning) {
-        PlanWhenView(city: city, listID: nil, from: "city") { next in
-          planning = false
-          openPlan(next)
-        }
-      }
       Divider().overlay(palette.border)
     }
   }
