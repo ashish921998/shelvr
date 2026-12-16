@@ -88,4 +88,4 @@ jobs:
           # or https://code.claude.com/docs/en/cli-reference for available options
       - name: Show the error of a run that stopped before any model call
         if: failure()
-        run: jq -r '.[] | select(.type == "result" and .is_error and (.total_cost_usd // 0) == 0) | [.subtype, (.result // ""), ((.errors // []) | tostring)] | join(" | ") | .[0:500]' "$RUNNER_TEMP/claude-execution-output.json" || true
+        run: jq -r '.[] | select(.type == "result" and .is_error and (.total_cost_usd // 0) == 0) | [.subtype, (.result // ""), ((.errors // []) | tostring)] | join(" | ") | gsub("sk-ant-[A-Za-z0-9_%-]+|[A-Za-z0-9_%+/=-]{32,}"; "[redacted]") | .[0:500]' "$RUNNER_TEMP/claude-execution-output.json" || true
