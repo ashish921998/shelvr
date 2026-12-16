@@ -11,21 +11,6 @@ public struct CityPlace: Decodable, Identifiable, Hashable, Sendable {
   public var category: String?
   public var id: Self { self }
 
-  static func key(_ name: String) -> String {
-    let trimmed = name.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-    let clipped = trimmed.utf16.count > 80 ? String(decoding: trimmed.utf16.prefix(79), as: UTF16.self) : trimmed
-    let decomposed = clipped.decomposedStringWithCompatibilityMapping
-    return String(decomposed.unicodeScalars.filter { !CharacterSet.nonBaseCharacters.contains($0) })
-      .lowercased().filter { $0.isLetter || $0.isNumber }
-  }
-
-  static func km(_ lat: Double, _ lng: Double, _ otherLat: Double, _ otherLng: Double) -> Double {
-    let rad = Double.pi / 180
-    let a = pow(sin((otherLat - lat) * rad / 2), 2)
-      + cos(lat * rad) * cos(otherLat * rad) * pow(sin((otherLng - lng) * rad / 2), 2)
-    return 6371 * 2 * asin(sqrt(min(1, a)))
-  }
-
   public static func remainingSaves(_ saves: [LibrarySave], pins: [Self]) -> [LibrarySave] {
     let represented = Set(pins.map(\.itemID))
     return saves.filter { !represented.contains($0.id) }
@@ -38,7 +23,7 @@ public struct CityPlace: Decodable, Identifiable, Hashable, Sendable {
     for save in saves {
       for place in save.placePins ?? [] {
         guard let lat = place.lat, let lng = place.lng else { continue }
-        let key = key(place.name)
+        let key = PlaceIdentity.key(place.name)
         if let id = place.appleId, let index = byApple[id] {
           if !(byName[key] ?? []).contains(index) { byName[key, default: []].append(index) }
           continue
@@ -46,7 +31,7 @@ public struct CityPlace: Decodable, Identifiable, Hashable, Sendable {
         if let index = byName[key]?.first(where: { index in
           let old = kept[index]
           return (old.appleID == nil || place.appleId == nil || place.appleId == old.appleID)
-            && km(lat, lng, old.lat, old.lng) <= 0.3
+            && PlaceIdentity.km(lat, lng, old.lat, old.lng) <= 0.3
         }) {
           if let id = place.appleId { kept[index].appleID = id; byApple[id] = index }
           continue
@@ -68,9 +53,9 @@ extension MapPlace {
 
   public func isNamed(by pin: EditablePlace) -> Bool {
     if let appleId, let other = pin.appleId { return appleId == other }
-    guard CityPlace.key(pin.name) == CityPlace.key(name) else { return false }
+    guard PlaceIdentity.key(pin.name) == PlaceIdentity.key(name) else { return false }
     guard let pinLat = pin.lat, let pinLng = pin.lng else { return false }
-    return CityPlace.km(lat, lng, pinLat, pinLng) <= 0.3
+    return PlaceIdentity.km(lat, lng, pinLat, pinLng) <= 0.3
   }
 }
 
@@ -119,7 +104,7 @@ extension CityPlace {
     guard pins.count >= 3 else { return pins }
     let mid = pins.count / 2
     let middle = (pins.map(\.lat).sorted()[mid], pins.map(\.lng).sorted()[mid])
-    let distances = pins.map { km($0.lat, $0.lng, middle.0, middle.1) }
+    let distances = pins.map { PlaceIdentity.km($0.lat, $0.lng, middle.0, middle.1) }
     let reach = max(10, distances.sorted()[mid] * 3)
     return zip(pins, distances).compactMap { pin, distance in distance <= reach ? pin : nil }
   }

@@ -32,7 +32,7 @@ data class MapVisit(val key: String, val name: String? = null, val spots: List<S
                     var distance = Double.POSITIVE_INFINITY
                     var nearest: MapPlace? = null
                     for (pin in groups[key].orEmpty()) {
-                        val km = MapPlace.km(spot.lat, spot.lng, pin.lat, pin.lng)
+                        val km = PlaceIdentity.km(spot.lat, spot.lng, pin.lat, pin.lng)
                         if (km <= 0.3 && km < distance) {
                             distance = km
                             nearest = pin

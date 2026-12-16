@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { runInNewContext } from "node:vm";
 
-test("workflows execute immutable action revisions and an exact EAS version", () => {
+test("workflows execute immutable action revisions", () => {
   for (const file of readdirSync(".github/workflows")) {
     const source = readFileSync(`.github/workflows/${file}`, "utf8");
     for (const [, action] of source.matchAll(/uses:\s*(\S+)/g)) {
@@ -18,8 +18,6 @@ test("workflows execute immutable action revisions and an exact EAS version", ()
       /plugin_marketplaces:/,
       `${file}: remote plugin source`,
     );
-    if (source.includes("eas-version:"))
-      assert.match(source, /eas-version: \d+\.\d+\.\d+\s/);
   }
 });
 

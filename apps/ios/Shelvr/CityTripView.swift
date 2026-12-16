@@ -14,6 +14,7 @@ struct CityTripView: View {
   @State private var editing: CityTrip.Stop?
   @State private var editFailed = false
   @State private var startFailed = false
+  @State private var lastDayFull = false
   @State private var savingStarts: [Int: Int] = [:]
   @State private var savedStarts: [Int: Int] = [:]
   @State private var busy = false
@@ -21,6 +22,7 @@ struct CityTripView: View {
   @State private var opened = false
   @State private var undoGeneration = 0
   @State private var renaming = false
+  @State private var changingStart: TripStartChange?
   @State private var newName = ""
   @State private var loaded = false
   @State private var failed = false
@@ -34,6 +36,7 @@ struct CityTripView: View {
   @State private var focus = TripFocus.all
   @State private var detent = TripSheetDetent.half
   @State private var camera = MapCameraPosition.automatic
+  @State private var cityRegion: MapCameraPosition?
   @State private var selected: String?
   @State private var scrollTarget: String?
   @State private var onScreen = false
@@ -41,6 +44,7 @@ struct CityTripView: View {
   @State private var appearances = 0
   @State private var placeSheet: MapPlace?
   @State private var startSave: Task<Void, Never>?
+  @State private var editingStay = false
   @Environment(\.palette) private var palette
   @Environment(\.locale) private var locale
 
@@ -53,6 +57,16 @@ struct CityTripView: View {
           let heights = TripSheetHeights(total: geo.size.height)
           ZStack(alignment: .bottom) {
             TripDayMap(trip: trip, focus: trip.valid(focus), selected: selected, position: $camera) { pin in
+              if trip.valid(focus) == .all {
+                let target: TripFocus = pin.day == 0 ? .unplanned : .day(pin.day)
+                choose(target, in: trip)
+                selected = pin.id
+                Task {
+                  try? await Task.sleep(for: .milliseconds(250))
+                  if selected == pin.id, focus == target { scrollTarget = pin.id }
+                }
+                return
+              }
               selected = pin.id
               scrollTarget = pin.id
               withAnimation(.snappy) { camera = TripCamera.stop(pin.stop) }
@@ -85,6 +99,22 @@ struct CityTripView: View {
          .toolbar {
           Menu {
             Button(copy("tripPlanner.nameLabel")) { newName = trip.name ?? ""; renaming = true }
+            if let start = trip.startDay {
+              Button(copy("tripPlanner.changeStartDate")) { changingStart = TripStartChange(original: start) }
+            }
+            if trip.days.count < TripSetup.maxDays {
+              Button(copy("tripPlanner.addDay")) { setDays(trip.days.count + 1, from: trip.days.count) }.disabled(changingDays)
+            }
+            if trip.days.count > 1 {
+              Button(copy("tripPlanner.removeLastDay")) {
+                if trip.days.last?.isEmpty == true { setDays(trip.days.count - 1, from: trip.days.count) }
+                else {
+                  lastDayFull = true
+                  AccessibilityNotification.Announcement(copy("tripPlanner.lastDayFull", ["day": dayTitle(trip.days.count)])).post()
+                }
+              }
+              .disabled(changingDays)
+            }
             Button(copy("tripPlanner.delete"), role: .destructive) { confirmingDeletion = true }
           } label: { Label(copy("tripPlanner.tripActions"), systemImage: "ellipsis.circle") }
         }
@@ -109,6 +139,12 @@ struct CityTripView: View {
           Button(copy("common.cancel"), role: .cancel) {}
         }
         .sheet(item: $editing) { stop in TripStopEditor(stop: stop) { undo = nil }.paletteSheet() }
+        .sheet(isPresented: $editingStay) {
+          TripStayEditSheet(tripID: id, city: trip.city, current: trip.stay).paletteSheet()
+        }
+        .sheet(item: $changingStart) { change in
+          TripStartSheet(tripID: id, from: change.original, current: self.trip?.startDay).paletteSheet()
+        }
         .sheet(item: $placeSheet) { place in
           MapPlaceSheet(place: place, todayHours: nil) { route in
             placeSheet = nil
@@ -139,10 +175,12 @@ struct CityTripView: View {
           try Task.checkCancellation()
           self.trip = trip
           loaded = true
+          if let trip, case .day(let day) = focus, day > trip.days.count, !trip.days.isEmpty { focus = .day(trip.days.count) }
           if let trip, !opened {
             opened = true
             framedKey = trip.frameKey(for: focus)
-            camera = TripCamera.framing(trip.framed(for: trip.valid(focus)))
+            camera = position(trip, focus)
+            if trip.framed(for: .all).isEmpty { centerOnCity(trip.city) }
             let stops = trip.days.flatMap { $0 }
             Analytics.capture("trip_plan_opened", ["days": trip.days.count, "stops": stops.count,
               "saved": stops.filter { $0.source == "save" }.count])
@@ -155,19 +193,15 @@ struct CityTripView: View {
   private func dayChips(_ trip: CityTrip) -> some View {
     let shown = trip.valid(focus)
     return VStack(alignment: .leading, spacing: 8) {
-      if let stay = trip.stay {
-        Label(copy("tripPlanner.stayingAt", ["name": stay.name]), systemImage: "bed.double")
-          .font(.subheadline.weight(.semibold)).foregroundStyle(palette.muted).lineLimit(1)
-          .padding(.horizontal, 20)
-      }
+      TripSummaryHeader(trip: trip, editStay: sharedOnly ? nil : { editingStay = true })
       ScrollView(.horizontal, showsIndicators: false) {
         HStack(spacing: 8) {
-          chip(copy("tripPlanner.allDays"), color: nil, on: shown == .all) { choose(.all, in: trip) }
+          chip(copy("tripPlanner.overview"), color: nil, on: shown == .all) { choose(.all, in: trip) }
           ForEach(1..<(trip.days.count + 1), id: \.self) { day in
             chip(dayTitle(day), color: palette.tripDay(day), on: shown == .day(day)) { choose(.day(day), in: trip) }
           }
           if !trip.unplanned.isEmpty {
-            chip(dayTitle(0), color: palette.tripDay(0), on: shown == .unplanned) { choose(.unplanned, in: trip) }
+            chip(copy("tripPlanner.unplannedCount", ["count": trip.unplanned.count.formatted()]), color: palette.tripDay(0), on: shown == .unplanned) { choose(.unplanned, in: trip) }
           }
         }
         .padding(.horizontal, 20)
@@ -203,8 +237,16 @@ struct CityTripView: View {
             stops(trip, day: day, timed: true)
             details(trip)
           } else {
-            ForEach(1..<(trip.days.count + 1), id: \.self) { day in daySection(trip, day: day) }
-            daySection(trip, day: 0)
+            VStack(spacing: 10) {
+              ForEach(1..<(trip.days.count + 1), id: \.self) { day in
+                TripDayCard(trip: trip, day: day) { choose(.day(day), in: trip) }
+              }
+              if !trip.unplanned.isEmpty {
+                TripDayCard(trip: trip, day: 0) { choose(.unplanned, in: trip) }
+              }
+            }
+            .padding(.horizontal, 20).padding(.top, 8)
+            if trip.unplanned.isEmpty { add(day: 0, empty: false) }
             details(trip)
           }
         }
@@ -223,6 +265,21 @@ struct CityTripView: View {
 
   private static let listTop = "trip-list-top"
 
+  private var changingDays: Bool { busy || savingStarts.values.contains { $0 > 0 } }
+
+  private func position(_ trip: CityTrip, _ focus: TripFocus) -> MapCameraPosition {
+    let points = trip.framed(for: trip.valid(focus))
+    return points.isEmpty ? cityRegion ?? .automatic : TripCamera.framing(points)
+  }
+
+  private func centerOnCity(_ city: String) {
+    Task {
+      guard let found = await backend.tripCityCenter(city, locale: copy.locale), trip?.city == city else { return }
+      cityRegion = .region(MKCoordinateRegion(center: found.center, latitudinalMeters: 20_000, longitudinalMeters: 20_000))
+      if let trip, trip.framed(for: trip.valid(focus)).isEmpty, !camera.positionedByUser { camera = position(trip, focus) }
+    }
+  }
+
   @ViewBuilder private var notices: some View {
     if let undo {
       Button(copy("common.undo")) { change(clearPrevious: false) {
@@ -233,30 +290,13 @@ struct CityTripView: View {
       .font(.subheadline.weight(.semibold)).foregroundStyle(palette.primaryText)
       .padding(.horizontal, 20).padding(.vertical, 8)
     }
+    if lastDayFull, let trip, trip.days.last?.isEmpty == false {
+      Text(copy("tripPlanner.lastDayFull", ["day": dayTitle(trip.days.count)])).font(.footnote).foregroundStyle(palette.muted)
+        .padding(.horizontal, 20).padding(.vertical, 8)
+    }
     if editFailed || startFailed {
       Text(copy("tripPlanner.editFailed")).font(.footnote).foregroundStyle(palette.muted)
         .padding(.horizontal, 20).padding(.vertical, 8)
-    }
-  }
-
-  private func daySection(_ trip: CityTrip, day: Int) -> some View {
-    VStack(alignment: .leading, spacing: 0) {
-      Button { choose(day == 0 ? .unplanned : .day(day), in: trip) } label: {
-        HStack(spacing: 8) {
-          Circle().fill(palette.tripDay(day)).frame(width: 10, height: 10).accessibilityHidden(true)
-          Text(dayTitle(day)).font(.headline)
-          Spacer()
-          if !trip.stops(on: day).isEmpty {
-            Image(systemName: "map").font(.subheadline).foregroundStyle(palette.muted).accessibilityHidden(true)
-          }
-        }
-        .padding(.horizontal, 20).padding(.top, 16).padding(.bottom, 4)
-        .contentShape(Rectangle())
-      }
-      .buttonStyle(.plain)
-      .allowsHitTesting(!trip.stops(on: day).isEmpty)
-      .accessibilityAddTraits(.isHeader)
-      stops(trip, day: day)
     }
   }
 
@@ -266,17 +306,13 @@ struct CityTripView: View {
     if let timeline {
       TripDayHeader(day: timeline, count: stops.count, saving: savingStarts[day, default: 0] > 0, saved: savedStarts[day]) { start in setStart(start, day: day) }.id(day)
     }
-    if stops.isEmpty && day != 0 {
-      Text(copy("tripSetup.emptyDay")).font(.subheadline).foregroundStyle(palette.muted)
-        .padding(.horizontal, 20).padding(.vertical, 8)
-    }
     ForEach(Array(stops.enumerated()), id: \.element.id) { position, stop in
       let timing = timeline?.stops.indices.contains(position) == true ? timeline?.stops[position] : nil
       let waits = timing.map { $0.wait >= TripTimeline.shownWait } ?? false
       if let timing, waits { TripFreeTime(until: timing.start, leg: timing.leg) }
       editableRow(stop, trip: trip, day: day, index: position, timing: timing, legShown: !waits).id(stop.id)
     }
-    add(day: day)
+    add(day: day, empty: stops.isEmpty && day != 0)
   }
 
   private func setStart(_ start: Int, day: Int) {
@@ -343,23 +379,27 @@ struct CityTripView: View {
     if let selected, !trip.pins(for: next).contains(where: { $0.id == selected }) { self.selected = nil }
     if detent == .full { detent = .half }
     framedKey = trip.frameKey(for: next)
-    withAnimation(.snappy) { camera = TripCamera.framing(trip.framed(for: trip.valid(next))) }
+    withAnimation(.snappy) { camera = position(trip, next) }
   }
 
   private func frame(_ trip: CityTrip) {
     framedKey = trip.frameKey(for: focus)
-    withAnimation(.snappy) { camera = TripCamera.framing(trip.framed(for: trip.valid(focus))) }
+    withAnimation(.snappy) { camera = position(trip, focus) }
   }
 
-  private func add(day: Int) -> some View {
+  private func add(day: Int, empty: Bool) -> some View {
     Group {
       if let link = AppLink("/add-trip-stop?tripId=\(id)&day=\(day)") {
         NavigationLink(value: link) {
-          Label(copy("tripPlanner.addPlace"), systemImage: "plus")
-            .font(.subheadline.weight(.semibold)).foregroundStyle(palette.primaryText)
-            .padding(.horizontal, 20).padding(.vertical, 10)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
+          if empty {
+            TripEmptyDayAdd(title: copy("tripSetup.emptyDay"), action: copy("tripPlanner.addPlace"))
+          } else {
+            Label(copy("tripPlanner.addPlace"), systemImage: "plus")
+              .font(.subheadline.weight(.semibold)).foregroundStyle(palette.primaryText)
+              .padding(.horizontal, 20).padding(.vertical, 10)
+              .frame(maxWidth: .infinity, alignment: .leading)
+              .contentShape(Rectangle())
+          }
         }
         .buttonStyle(.plain)
       }
@@ -450,6 +490,14 @@ struct CityTripView: View {
     }
   }
 
+  private func setDays(_ to: Int, from: Int) {
+    lastDayFull = false
+    change {
+      try await backend.setTripDays(id, from: from, to: to)
+      Analytics.capture("trip_plan_days_changed", ["days": to])
+    }
+  }
+
   private func change(clearPrevious: Bool = true, _ operation: @escaping @MainActor () async throws -> Void) {
     guard !busy else { return }
     busy = true
@@ -472,7 +520,10 @@ struct CityTripView: View {
         .padding(.top, 2)
         .accessibilityHidden(true)
       VStack(alignment: .leading, spacing: 2) {
-        Text(stop.name).font(.subheadline.bold())
+        HStack(spacing: 6) {
+          Text(stop.name).font(.subheadline.bold())
+          TripSourceTag(source: stop.source)
+        }
         if !meta.isEmpty { Text(meta).font(.caption.weight(.semibold)).foregroundStyle(palette.muted) }
         if let why = stop.why {
           Text(why).font(.footnote).foregroundStyle(palette.muted).lineLimit(chosen ? nil : 2)
@@ -483,6 +534,96 @@ struct CityTripView: View {
     .padding(.vertical, 4)
     .foregroundStyle(palette.foreground)
     .contentShape(Rectangle())
+  }
+}
+
+private struct TripStartChange: Identifiable {
+  let original: PlanDay
+  var id: String { original.key }
+}
+
+private struct TripStartSheet: View {
+  let tripID: String
+  let current: PlanDay?
+  @Environment(Backend.self) private var backend
+  @Environment(\.copy) private var copy
+  @Environment(\.palette) private var palette
+  @Environment(\.locale) private var locale
+  @Environment(\.dismiss) private var dismiss
+  @State private var from: PlanDay
+  @State private var day: Date
+  @State private var busy = false
+  @State private var failed = false
+  @State private var movedElsewhere = false
+  @State private var latest: PlanDay?
+  @State private var picked = false
+
+  init(tripID: String, from: PlanDay, current: PlanDay?) {
+    self.tripID = tripID
+    self.current = current
+    _from = State(initialValue: from)
+    _day = State(initialValue: from.localDate())
+    _latest = State(initialValue: current)
+  }
+
+  var body: some View {
+    NavigationStack {
+      PaletteForm {
+        DatePicker(copy("tripSetup.startDate"), selection: Binding(get: { day }, set: { day = $0; picked = true }),
+          displayedComponents: .date)
+          .datePickerStyle(.graphical)
+        Section {
+          Text(copy("tripPlanner.startDateNote"))
+          if movedElsewhere { Text(copy("tripPlanner.startDateMoved", ["date": shown(from)])) }
+          if failed { Text(copy("tripPlanner.editFailed")) }
+        }
+        .font(.footnote)
+        .foregroundStyle(palette.muted)
+      }
+      .disabled(busy)
+      .sheetTitle(copy("tripPlanner.changeStartDate"))
+      .toolbar {
+        ToolbarItem(placement: .cancellationAction) { Button(copy("common.cancel")) { dismiss() } }
+        ToolbarItem(placement: .confirmationAction) {
+          Button(copy("common.save")) { save() }.disabled(busy || PlanDay(day) == from)
+        }
+      }
+    }
+    .onChange(of: current) { _, current in
+      latest = current
+      if !busy { adopt(current) }
+    }
+  }
+
+  private func adopt(_ latest: PlanDay?) {
+    guard let latest, latest != from else { return }
+    if !picked { day = latest.localDate() }
+    from = latest
+    movedElsewhere = true
+    AccessibilityNotification.Announcement(copy("tripPlanner.startDateMoved", ["date": shown(latest)])).post()
+  }
+
+  private func shown(_ day: PlanDay) -> String {
+    day.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).year().locale(locale))
+  }
+
+  private func save() {
+    let to = PlanDay(day)
+    busy = true
+    failed = false
+    Task {
+      defer { busy = false }
+      do {
+        try await backend.setTripStartDate(tripID, from: from.key, to: to.key)
+        from = to
+        Analytics.capture("trip_plan_start_changed")
+        dismiss()
+      } catch {
+        failed = true
+        AccessibilityNotification.Announcement(copy("tripPlanner.editFailed")).post()
+        adopt(latest)
+      }
+    }
   }
 }
 

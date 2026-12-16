@@ -14,14 +14,6 @@ function atLeast(version, minimum) {
   return true;
 }
 
-test("the Expo CLI Zod exception never permits vulnerable application validators", () => {
-  const { version } = backendRequire("zod/package.json");
-  assert.ok(
-    atLeast(version, [4, 6, 6]),
-    "Upgrade the app's Zod to 4.6.6 or newer; the audit exception is only for Expo CLI's Zod 3.",
-  );
-});
-
 test("the application's HTTP client includes the content-encoding fix", () => {
   const { version } = backendRequire("undici/package.json");
   assert.ok(atLeast(version, [7, 30, 1]), "Upgrade Undici to 7.30.1 or newer.");

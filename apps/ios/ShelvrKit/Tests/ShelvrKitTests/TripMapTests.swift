@@ -52,7 +52,7 @@ private func sample(stay: String = #""stay":{"name":"Hotel","lat":38.71,"lng":-9
 @Test func theFrameKeyChangesOnlyWhenTheFocusedStopsChange() throws {
   let before = try sample()
   let reordered = try JSONDecoder().decode(CityTrip.self, from: Data("""
-    {"city":"Lisbon","days":[
+    {"city":"Lisbon","stay":{"name":"Hotel","lat":38.71,"lng":-9.14},"days":[
       [{"_id":"b","name":"B","lat":38.72,"lng":-9.15},{"_id":"a","name":"A","lat":38.70,"lng":-9.13}],
       [],[],[]
     ],"unplanned":[]}
@@ -69,4 +69,34 @@ private func sample(stay: String = #""stay":{"name":"Hotel","lat":38.71,"lng":-9
   let after = try trip(#"{"city":"Lisbon","days":[[{"_id":"u","name":"U","lat":38.7,"lng":-9.1}]],"unplanned":[]}"#)
   #expect(before.frameKey(for: .unplanned).stops == after.frameKey(for: .unplanned).stops)
   #expect(before.frameKey(for: .unplanned) != after.frameKey(for: .unplanned))
+}
+
+@Test func routesJoinEachDaysStopsInOrderAndSkipUnplannedAndSingleStops() throws {
+  let trip = try sample()
+  let first = [TripPoint(lat: 38.70, lng: -9.13), TripPoint(lat: 38.72, lng: -9.15)]
+  #expect(trip.routes(for: .all) == [TripRoute(day: 1, points: first)])
+  #expect(trip.routes(for: .day(1)).map(\.day) == [1])
+  #expect(trip.routes(for: .day(3)).isEmpty)
+  #expect(trip.routes(for: .unplanned).isEmpty)
+  #expect(trip.placeCount == 4)
+}
+
+@Test func onlyADatedTripNamesTheDateOfEachDay() throws {
+  let undated = try sample()
+  #expect(undated.date(ofDay: 1) == nil)
+  let dated = try JSONDecoder().decode(CityTrip.self, from: Data("""
+    {"city":"Lisbon","startDate":"2027-03-30","days":[[],[],[]],"unplanned":[]}
+    """.utf8))
+  #expect(dated.date(ofDay: 1)?.key == "2027-03-30")
+  #expect(dated.date(ofDay: 3)?.key == "2027-04-01")
+  #expect(dated.date(ofDay: 0) == nil)
+}
+
+@Test func theFrameKeyChangesWhenTheStayMoves() throws {
+  let hotel = try sample()
+  let moved = try sample(stay: #""stay":{"name":"Other","lat":38.75,"lng":-9.10},"#)
+  let none = try sample(stay: "")
+  #expect(hotel.frameKey(for: .day(1)) != moved.frameKey(for: .day(1)))
+  #expect(hotel.frameKey(for: .day(1)) != none.frameKey(for: .day(1)))
+  #expect(hotel.frameKey(for: .day(1)) == (try sample()).frameKey(for: .day(1)))
 }

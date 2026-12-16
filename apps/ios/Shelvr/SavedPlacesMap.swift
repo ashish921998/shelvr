@@ -5,7 +5,6 @@ import SwiftUI
 
 struct SavedPlacesMap: View {
   let open: (String) -> Void
-  let plan: (AppLink) -> Void
   @Binding var cityInView: String?
   var barHeight: CGFloat = 0
   let searchFocusChanged: (Bool) -> Void
@@ -27,7 +26,6 @@ struct SavedPlacesMap: View {
   @State private var location = MapLocation()
   @State private var selectedLabelID: String?
   @State private var pinSheet: PinSheet?
-  @State private var planCity: String?
   @State private var errors = Set<String>()
   @State private var retry = 0
   @State private var viewport: MapViewport?
@@ -38,9 +36,6 @@ struct SavedPlacesMap: View {
   @State private var searching = false
   @State private var resultsOpen = true
   @State private var reportedOpen = false
-  @State private var panelExpanded = false
-  @State private var mapHeight: CGFloat = 0
-  @State private var footerHeight: CGFloat = 48
   @State private var starterReel: SampleReel?
   @State private var libraryLinks: [String?]?
   @State private var libraryFailed = false
@@ -73,11 +68,10 @@ struct SavedPlacesMap: View {
       visited: scene.visited, selectedLabelID: selectedLabelID, copy: copy, topControlsHeight: topControlsHeight,
       bottomControlsHeight: focusedSearch ? 0 : bottomControlsHeight + barHeight, locateFrame: searching ? nil : locateFrame,
       onArea: { updateDiscoverArea($0); viewport = $1 },
-      onUserMove: cancelCameraRequests, onPick: selectPlace, onCluster: { pinSheet = .cluster($0) },
+      onUserMove: cancelCameraRequests, onPick: openPlace, onCluster: { pinSheet = .cluster($0) },
       onEmptyTap: { selectedLabelID = nil })
       .background(palette.background)
       .ignoresSafeArea(.container)
-      .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { mapHeight = $0 }
       .sensoryFeedback(.selection, trigger: filters.kinds)
       .overlay(alignment: .top) {
         Group {
@@ -92,15 +86,10 @@ struct SavedPlacesMap: View {
       .overlay(alignment: .bottom) {
         if !focusedSearch {
           mapFooter(scene, selected: selected, complete: complete, discoverIsEmpty: discover.isEmpty, palette: palette)
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
-              footerHeight = height
-              if !panelExpanded { bottomControlsHeight = height }
-            }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { bottomControlsHeight = $0 }
         }
       }
       .onChange(of: viewport?.city(among: personalPlaces), initial: true) { _, city in cityInView = city }
-      .onChange(of: showsPanel(scene, selected: selected)) { _, shown in if !shown { panelExpanded = false } }
-      .onChange(of: panelExpanded) { _, open in if !open { bottomControlsHeight = footerHeight } }
       .onChange(of: location.latestFix?.id) {
         if let fix = location.latestFix { moveCamera(.locate(fix.coordinate)) }
       }
@@ -197,25 +186,19 @@ struct SavedPlacesMap: View {
     guard backend.userID != nil else { return }
     cancelCameraRequests()
     pinSheet = nil
-    panelExpanded = false
-    captureOpened(place)
     selectedLabelID = place.id
   }
 
   private func openPlace(_ place: MapPlace) {
     guard backend.userID != nil else { return }
     cancelCameraRequests()
-    if selectedLabelID != place.id { captureOpened(place) }
+    captureOpened(place)
     selectedLabelID = place.id
     pinSheet = .place(place)
   }
 
   private func captureOpened(_ place: MapPlace) {
     Analytics.capture("map_place_opened", ["card": true, "source": place.isSaved ? "own" : "discover"])
-  }
-
-  private func showsPanel(_ scene: MapScene, selected: MapPlace?) -> Bool {
-    !focusedSearch && (!searching || selected != nil) && (selected != nil || !scene.cityPlaces.isEmpty)
   }
 
   private func mapHeader(_ scene: MapScene, personalPlaces: [MapPlace], overviewPlaces: [MapPlace],
@@ -306,16 +289,7 @@ struct SavedPlacesMap: View {
         }
       }
       if !searching { bottomRow(palette) }
-      if showsPanel(scene, selected: selected) {
-        MapPlacesPanel(places: scene.cityPlaces, selected: selected, visited: scene.visited,
-          listHeight: max(160, mapHeight * 0.42), palette: palette, expanded: $panelExpanded, open: openPlace)
-          .transition(.move(edge: .bottom))
-      } else if !searching {
-        MapPlacesPanel(places: [], selected: nil, visited: [], listHeight: 0, palette: palette,
-          expanded: .constant(false), open: { _ in }).hidden()
-      } else {
-        Color.clear.frame(height: 8)
-      }
+      Color.clear.frame(height: 8)
     }
     .buttonStyle(HomeChromePressStyle())
     .animation(.snappy, value: selected?.id)
@@ -329,25 +303,12 @@ struct SavedPlacesMap: View {
           discoverRequest = AreaRequest(area: discoverRequest.area)
         }
       }
-      if let city = cityInView {
-        Button { planCity = city } label: { Label(copy("plan.make"), systemImage: "point.3.connected.trianglepath.dotted").bold() }
-          .inkButton(palette)
-          .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
-      }
       Spacer()
       roundButton("location", label: copy("map.showMyLocation"), palette: palette) { location.locate() }
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { locateFrame = $0 }
     }
     .padding(.horizontal, 20)
     .frame(maxWidth: .infinity)
-    .sheet(isPresented: Binding(get: { planCity != nil }, set: { if !$0 { planCity = nil } })) {
-      if let planCity {
-        PlanWhenView(city: planCity, listID: nil, from: "map") { next in
-          self.planCity = nil
-          plan(next)
-        }
-      }
-    }
   }
 
   @ViewBuilder

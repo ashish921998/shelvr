@@ -35,6 +35,7 @@ public struct ShareInboxProcessor {
     case started(Attempt)
     case failed(Attempt, SaveFailure)
     case saved(count: Int)
+    case linkShared(operationID: String, itemID: String?)
   }
 
   public struct Failure: Sendable {
@@ -90,13 +91,22 @@ public struct ShareInboxProcessor {
       let attempt = Attempt(delivery)
       observe(.started(attempt))
       do {
-        try await send(delivery, owner: owner, source: attempt.source, analyticsSessionID: analyticsSessionID,
+        let itemID = try await send(delivery, owner: owner, source: attempt.source, analyticsSessionID: analyticsSessionID,
           deliverSiri: deliverSiri, checkpoint: checkpoint)
         try checkpoint()
         if !delivery.siri { saved += 1 }
+        if !delivery.siri, case .link = delivery.content {
+          observe(.linkShared(operationID: delivery.operationID, itemID: itemID))
+        }
       } catch {
         try checkpoint()
-        if delivery.confirmed { saved += 1; return }
+        if delivery.confirmed {
+          saved += 1
+          if !delivery.siri, case .link = delivery.content {
+            observe(.linkShared(operationID: delivery.operationID, itemID: nil))
+          }
+          return
+        }
         observe(.failed(attempt, SaveFailure(error)))
         failed = true
         throw error
@@ -117,15 +127,15 @@ public struct ShareInboxProcessor {
   }
 
   private func send(_ delivery: PendingShare.Delivery, owner: String, source: SaveSource, analyticsSessionID: String?,
-    deliverSiri: SiriDelivery?, checkpoint: () throws -> Void) async throws {
-    if delivery.confirmed { return }
+    deliverSiri: SiriDelivery?, checkpoint: () throws -> Void) async throws -> String? {
+    if delivery.confirmed { return nil }
     if delivery.siri, let deliverSiri {
       try await deliverSiri(delivery, owner, checkpoint)
-      return
+      return nil
     }
     switch delivery.content {
     case .link(let url):
-      _ = try await saver.saveLink(url, operationID: delivery.operationID, source: source,
+      return try await saver.saveLink(url, operationID: delivery.operationID, source: source,
         analyticsSessionID: analyticsSessionID, checkpoint: checkpoint)
     case .note(let text):
       guard SiriText.fitsLibrary(text) else { throw ShareInboxError.longNoteNeedsRecovery }
@@ -137,6 +147,7 @@ public struct ShareInboxProcessor {
       _ = try await saver.savePhoto(photo, operationID: delivery.operationID, source: source,
         analyticsSessionID: analyticsSessionID, checkpoint: checkpoint)
     }
+    return nil
   }
 
   private static func copyKey(for share: PendingShare, failure: SaveFailure) -> String {
