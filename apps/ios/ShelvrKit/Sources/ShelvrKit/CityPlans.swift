@@ -20,7 +20,7 @@ public struct EveningStop: Decodable, Sendable {
   }
 
   func pairs(with other: Self) -> Bool {
-    let distance = CityPlace.km(lat, lng, other.lat, other.lng)
+    let distance = PlaceIdentity.km(lat, lng, other.lat, other.lng)
     guard slot != other.slot, source != "suggested" || other.source != "suggested", distance <= 1.5 else { return false }
     if let appleId, let theirs = other.appleId { return appleId != theirs }
     if distance > 0.3 { return true }
@@ -56,8 +56,8 @@ public struct CityDate: Decodable, Sendable {
     let options = stops.indices.filter {
       $0 != currentIndex && stops[$0].slot == (first ? "first" : "second") && stops[$0].pairs(with: kept)
     }.sorted { a, b in
-      let da = CityPlace.km(stops[a].lat, stops[a].lng, kept.lat, kept.lng)
-      let db = CityPlace.km(stops[b].lat, stops[b].lng, kept.lat, kept.lng)
+      let da = PlaceIdentity.km(stops[a].lat, stops[a].lng, kept.lat, kept.lng)
+      let db = PlaceIdentity.km(stops[b].lat, stops[b].lng, kept.lat, kept.lng)
       return da == db ? a < b : da < db
     }
     guard let next = options.first(where: { !tried.contains($0) }) ?? options.first else { return nil }

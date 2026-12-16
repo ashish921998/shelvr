@@ -19,13 +19,6 @@ public struct CityPlace: Decodable, Identifiable, Hashable, Sendable {
       .lowercased().filter { $0.isLetter || $0.isNumber }
   }
 
-  static func km(_ lat: Double, _ lng: Double, _ otherLat: Double, _ otherLng: Double) -> Double {
-    let rad = Double.pi / 180
-    let a = pow(sin((otherLat - lat) * rad / 2), 2)
-      + cos(lat * rad) * cos(otherLat * rad) * pow(sin((otherLng - lng) * rad / 2), 2)
-    return 6371 * 2 * asin(sqrt(min(1, a)))
-  }
-
   public static func remainingSaves(_ saves: [LibrarySave], pins: [Self]) -> [LibrarySave] {
     let represented = Set(pins.map(\.itemID))
     return saves.filter { !represented.contains($0.id) }
@@ -46,7 +39,7 @@ public struct CityPlace: Decodable, Identifiable, Hashable, Sendable {
         if let index = byName[key]?.first(where: { index in
           let old = kept[index]
           return (old.appleID == nil || place.appleId == nil || place.appleId == old.appleID)
-            && km(lat, lng, old.lat, old.lng) <= 0.3
+            && PlaceIdentity.km(lat, lng, old.lat, old.lng) <= 0.3
         }) {
           if let id = place.appleId { kept[index].appleID = id; byApple[id] = index }
           continue
@@ -70,7 +63,7 @@ extension MapPlace {
     if let appleId, let other = pin.appleId { return appleId == other }
     guard CityPlace.key(pin.name) == CityPlace.key(name) else { return false }
     guard let pinLat = pin.lat, let pinLng = pin.lng else { return false }
-    return CityPlace.km(lat, lng, pinLat, pinLng) <= 0.3
+    return PlaceIdentity.km(lat, lng, pinLat, pinLng) <= 0.3
   }
 }
 
@@ -119,7 +112,7 @@ extension CityPlace {
     guard pins.count >= 3 else { return pins }
     let mid = pins.count / 2
     let middle = (pins.map(\.lat).sorted()[mid], pins.map(\.lng).sorted()[mid])
-    let distances = pins.map { km($0.lat, $0.lng, middle.0, middle.1) }
+    let distances = pins.map { PlaceIdentity.km($0.lat, $0.lng, middle.0, middle.1) }
     let reach = max(10, distances.sorted()[mid] * 3)
     return zip(pins, distances).compactMap { pin, distance in distance <= reach ? pin : nil }
   }
