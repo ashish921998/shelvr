@@ -9,6 +9,7 @@ import {
   paginationResultValidator,
 } from "convex/server";
 import { v } from "convex/values";
+import { getAuthUserId } from "@convex-dev/auth/server";
 import { internalMutation, internalQuery } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
@@ -45,6 +46,7 @@ import {
   pinsForCity,
   STOPS_PER_DAY,
   tidyCity,
+  TRIP_PLAN_LEASE_MS,
   tripPaceValidator,
   type LatLng,
 } from "./model/trip";
@@ -147,7 +149,16 @@ const plannedTripFields = {
   startDate: v.optional(v.string()),
   stay: v.optional(v.string()),
   tastes: v.array(saveTasteValidator),
+  lease: v.optional(v.id("tripPlanLeases")),
 };
+
+function operationResult(made: Doc<"tripOperations">) {
+  return {
+    tripId: made.tripId,
+    saves: made.saves ?? 0,
+    suggested: made.suggested ?? 0,
+  };
+}
 
 export const operationTripInternal = internalQuery({
   args: { operationId: v.string() },
@@ -162,12 +173,7 @@ export const operationTripInternal = internalQuery({
   handler: async (ctx, args) => {
     const userId = await requireUserId(ctx);
     const made = await operationFor(ctx, userId, args.operationId);
-    if (made === null) return null;
-    return {
-      tripId: made.tripId,
-      saves: made.saves ?? 0,
-      suggested: made.suggested ?? 0,
-    };
+    return made === null ? null : operationResult(made);
   },
 });
 
@@ -180,8 +186,16 @@ export const claimTripPlanInternal = internalMutation({
     startDate: v.optional(v.string()),
     stay: v.optional(v.string()),
     listId: v.optional(v.id("sharedLists")),
+    operationId: v.optional(v.string()),
   },
   returns: v.union(
+    v.object({
+      from: v.literal("made"),
+      tripId: v.id("tripPlans"),
+      saves: v.number(),
+      suggested: v.number(),
+    }),
+    v.object({ from: v.literal("running") }),
     v.object({
       from: v.literal("saves"),
       ...plannedTripFields,
@@ -200,6 +214,11 @@ export const claimTripPlanInternal = internalMutation({
   ),
   handler: async (ctx, args) => {
     const userId = await requireUserId(ctx);
+    const made = await operationFor(ctx, userId, args.operationId);
+    if (made !== null)
+      return { from: "made" as const, ...operationResult(made) };
+    const lease = await takeLease(ctx, userId, args.operationId);
+    if (lease === "running") return { from: "running" as const };
     const city = tidyCity(args.city).slice(0, MAX_CITY_CHARS);
     if (city === "") throw new Error("City required");
     const startDate = tidyStartDate(args.startDate);
@@ -210,6 +229,7 @@ export const claimTripPlanInternal = internalMutation({
       interests: tripInterests(args.interests),
       ...(startDate !== undefined ? { startDate } : {}),
       ...(stay !== undefined ? { stay } : {}),
+      ...(lease !== null ? { lease } : {}),
     };
     if (args.listId !== undefined) {
       const claim = await claimListPlan(ctx, args.listId, userId, city, {
@@ -265,6 +285,38 @@ export const claimTripPlanInternal = internalMutation({
       tastes: allowed ? saves.map((item) => tasteOf(item, city)) : [],
       aiAllowed: allowed,
     };
+  },
+});
+
+async function takeLease(
+  ctx: MutationCtx,
+  userId: string,
+  operationId: string | undefined,
+): Promise<Id<"tripPlanLeases"> | "running" | null> {
+  if (operationId === undefined) return null;
+  const held = await ctx.db
+    .query("tripPlanLeases")
+    .withIndex("by_user_and_operation_id", (q) =>
+      q.eq("userId", userId).eq("operationId", operationId),
+    )
+    .unique();
+  if (held !== null && held.expiresAt > Date.now()) return "running";
+  if (held !== null) await ctx.db.delete(held._id);
+  return await ctx.db.insert("tripPlanLeases", {
+    userId,
+    operationId,
+    expiresAt: Date.now() + TRIP_PLAN_LEASE_MS,
+  });
+}
+
+export const releaseTripPlanLeaseInternal = internalMutation({
+  args: { lease: v.id("tripPlanLeases") },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    const lease = await ctx.db.get(args.lease);
+    if (lease?.userId === userId) await ctx.db.delete(lease._id);
+    return null;
   },
 });
 

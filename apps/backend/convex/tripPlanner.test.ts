@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, internal } from "./_generated/api";
 import { placeKey } from "./model/plan";
-import { tripPlaceCap } from "./model/trip";
+import { TRIP_PLAN_LEASE_MS, tripPlaceCap } from "./model/trip";
 import type { Id } from "./_generated/dataModel";
 import {
   insertConsentingUser,
@@ -315,15 +315,14 @@ describe("claimTripPlanInternal", () => {
 
   it("keeps only a start date that is a real calendar day", async () => {
     const { t } = await setup();
-    const startDate = async (date: string) =>
-      (
-        await t.mutation(internal.tripPlannerData.claimTripPlanInternal, {
-          city: "Lisbon",
-          days: 2,
-          interests: [],
-          startDate: date,
-        })
-      ).startDate;
+    const startDate = async (date: string) => {
+      const claim = await t.mutation(
+        internal.tripPlannerData.claimTripPlanInternal,
+        { city: "Lisbon", days: 2, interests: [], startDate: date },
+      );
+      if (claim.from !== "saves") throw new Error("expected a saves claim");
+      return claim.startDate;
+    };
     expect(await startDate("2026-02-30")).toBeUndefined();
     expect(await startDate("2026-13-01")).toBeUndefined();
     expect(await startDate(" 2028-02-29 ")).toBe("2028-02-29");
@@ -385,6 +384,7 @@ describe("claimTripPlanInternal", () => {
       internal.tripPlannerData.claimTripPlanInternal,
       { city: "Lisbon", days: 1, interests: ["food"] },
     );
+    if (claim.from !== "saves") throw new Error("expected a saves claim");
     expect(claim.aiAllowed).toBe(false);
     expect(claim.tastes).toEqual([]);
   });
@@ -1659,6 +1659,28 @@ describe("createTripPlan with an operation id", () => {
     (await t.query(api.tripPlannerData.listTripPlans, FIRST_PAGE)).page.map(
       (trip) => trip._id,
     );
+  const holdFirstRun = () => {
+    const apple = fakeApple();
+    let reached!: () => void;
+    let release!: () => void;
+    const started = new Promise<void>((resolve) => (reached = resolve));
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    let held = false;
+    vi.stubGlobal("fetch", async (input: string) => {
+      if (!held) {
+        held = true;
+        reached();
+        await gate;
+      }
+      return await apple(input);
+    });
+    return { started, release };
+  };
+  const answeredOrWaiting = (run: Promise<unknown>) =>
+    Promise.race([
+      run.catch(() => undefined),
+      new Promise((resolve) => setTimeout(resolve, 100)),
+    ]);
 
   it("makes one trip for a repeated id and a new one for each other call", async () => {
     const { t } = await setup();
@@ -1838,6 +1860,161 @@ describe("createTripPlan with an operation id", () => {
         operation: { operationId: "operation-1", saves: 0, suggested: 1 },
       }),
     ).toBe(made.tripId);
+    expect(await trips(t)).toEqual([]);
+  });
+
+  it("answers a resend with the first run's trip when the resend alone would find nothing", async () => {
+    await stubMaps();
+    const { base, t, itemIds } = await setup();
+    const first = holdFirstRun();
+    const firstRun = t.action(
+      api.tripPlanner.createTripPlan,
+      plan("operation-1"),
+    );
+    await first.started;
+    await base.run(async (ctx) => {
+      for (const itemId of itemIds) await ctx.db.delete(itemId);
+    });
+    const resend = t.action(
+      api.tripPlanner.createTripPlan,
+      plan("operation-1"),
+    );
+    await answeredOrWaiting(resend);
+    first.release();
+    const made = await firstRun;
+    expect(made.tripId).not.toBeNull();
+    expect(await resend).toEqual(made);
+    expect(await trips(t)).toEqual([made.tripId]);
+  });
+
+  it("does not charge a resend while the first run is still planning", async () => {
+    await stubMaps();
+    const { t } = await setup();
+    const first = holdFirstRun();
+    const firstRun = t.action(
+      api.tripPlanner.createTripPlan,
+      plan("operation-1"),
+    );
+    await first.started;
+    await expect(async () => {
+      for (let i = 0; i < 10; i++)
+        await t.mutation(internal.tripPlannerData.claimTripPlanInternal, {
+          city: "Lisbon",
+          days: 2,
+          interests: [],
+        });
+    }).rejects.toThrow();
+    const resend = t.action(
+      api.tripPlanner.createTripPlan,
+      plan("operation-1"),
+    );
+    await answeredOrWaiting(resend);
+    first.release();
+    const made = await firstRun;
+    expect(await resend).toEqual(made);
+  });
+
+  it("lets a request that found nothing be sent again at once", async () => {
+    const { t } = await setup([]);
+    const empty = { tripId: null, saves: 0, suggested: 0 };
+    for (let i = 0; i < 2; i++)
+      expect(
+        await t.action(api.tripPlanner.createTripPlan, plan("operation-1")),
+      ).toEqual(empty);
+  });
+
+  it("plans and charges again once a stopped run's hold runs out", async () => {
+    const { base, t, userId } = await setup();
+    await base.run((ctx) =>
+      ctx.db.insert("tripPlanLeases", {
+        userId,
+        operationId: "operation-1",
+        expiresAt: Date.now() - 1,
+      }),
+    );
+    const made = await t.action(
+      api.tripPlanner.createTripPlan,
+      plan("operation-1"),
+    );
+    expect(made.tripId).not.toBeNull();
+    expect(await trips(t)).toEqual([made.tripId]);
+    const spend = () =>
+      t.mutation(internal.tripPlannerData.claimTripPlanInternal, {
+        city: "Lisbon",
+        days: 2,
+        interests: [],
+      });
+    for (let i = 0; i < 4; i++) await spend();
+    await expect(spend()).rejects.toThrow("RateLimited");
+  });
+
+  it("keeps a run's hold when a stopped run or another account lets go of it", async () => {
+    const { base, t, userId } = await setup();
+    const stale = await base.run((ctx) =>
+      ctx.db.insert("tripPlanLeases", {
+        userId,
+        operationId: "operation-1",
+        expiresAt: Date.now() - 1,
+      }),
+    );
+    const claim = () =>
+      t.mutation(internal.tripPlannerData.claimTripPlanInternal, {
+        city: "Lisbon",
+        days: 2,
+        interests: [],
+        operationId: "operation-1",
+      });
+    const taken = await claim();
+    if (taken.from !== "saves" || taken.lease === undefined)
+      throw new Error("expected a held saves claim");
+    const release = (caller: typeof t, lease: Id<"tripPlanLeases">) =>
+      caller.mutation(internal.tripPlannerData.releaseTripPlanLeaseInternal, {
+        lease,
+      });
+    await release(t, stale);
+    expect(await claim()).toEqual({ from: "running" });
+    const other = await addUser(base, []);
+    await release(other.t, taken.lease);
+    expect(await claim()).toEqual({ from: "running" });
+    await release(t, taken.lease);
+    expect((await claim()).from).toBe("saves");
+  });
+
+  it("lets go of a hold without an error once the account is deleting", async () => {
+    const { base, t, userId } = await setup();
+    const taken = await t.mutation(
+      internal.tripPlannerData.claimTripPlanInternal,
+      { city: "Lisbon", days: 2, interests: [], operationId: "operation-1" },
+    );
+    if (taken.from !== "saves" || taken.lease === undefined)
+      throw new Error("expected a held saves claim");
+    await base.run((ctx) => ctx.db.patch(userId, { deleting: true }));
+    await expect(
+      t.mutation(internal.tripPlannerData.releaseTripPlanLeaseInternal, {
+        lease: taken.lease,
+      }),
+    ).resolves.toBeNull();
+  });
+
+  it("stops waiting with an error once the operation stays held past its hold", async () => {
+    const { base, t, userId } = await setup();
+    await base.run((ctx) =>
+      ctx.db.insert("tripPlanLeases", {
+        userId,
+        operationId: "operation-1",
+        expiresAt: Date.now() + 60 * TRIP_PLAN_LEASE_MS,
+      }),
+    );
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const answered = expect(
+        t.action(api.tripPlanner.createTripPlan, plan("operation-1")),
+      ).rejects.toThrow("Trip still planning");
+      await vi.advanceTimersByTimeAsync(TRIP_PLAN_LEASE_MS + 2_000);
+      await answered;
+    } finally {
+      vi.useRealTimers();
+    }
     expect(await trips(t)).toEqual([]);
   });
 

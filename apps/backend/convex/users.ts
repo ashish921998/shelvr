@@ -420,6 +420,7 @@ async function deleteSharingAndPlansBatch(
     (await deletePlaceRemovalsBatch(ctx, userId)) &&
     (await deleteTripsBatch(ctx, userId)) &&
     (await deleteTripOperationsBatch(ctx, userId)) &&
+    (await deleteTripPlanLeasesBatch(ctx, userId)) &&
     (await deleteTripPlansBatch(ctx, userId)) &&
     (await deleteSavedDatePlansBatch(ctx, userId)) &&
     (await deletePlanSharesForUser(ctx, userId)) &&
@@ -523,6 +524,20 @@ async function deleteTripOperationsBatch(
     await ctx.db.delete(operation._id);
   }
   return operations.length !== DELETE_BATCH;
+}
+
+async function deleteTripPlanLeasesBatch(
+  ctx: MutationCtx,
+  userId: string,
+): Promise<boolean> {
+  const leases = await ctx.db
+    .query("tripPlanLeases")
+    .withIndex("by_user_and_operation_id", (q) => q.eq("userId", userId))
+    .take(DELETE_BATCH);
+  for (const lease of leases) {
+    await ctx.db.delete(lease._id);
+  }
+  return leases.length !== DELETE_BATCH;
 }
 
 /** Stops first, so no stop outlives its trip between passes. */
