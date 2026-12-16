@@ -124,6 +124,30 @@ public struct TripSetup: Sendable, Equatable {
     PlanRequest(city: city, timing: timing, pace: pace, interests: planInterests, stay: stay, listID: listID)
   }
 
+  public struct BlankRequest: Sendable, Equatable {
+    let plan: PlanRequest
+    let countries: [String]
+  }
+
+  public var blankRequest: BlankRequest { BlankRequest(plan: planRequest, countries: countries) }
+
+  public struct Submission<Form: Sendable & Equatable>: Sendable {
+    private var form: Form?
+    private var current = UUID().uuidString
+
+    public init() {}
+
+    public mutating func operationID(for form: Form) -> String {
+      if form != self.form {
+        self.form = form
+        current = UUID().uuidString
+      }
+      return current
+    }
+
+    public mutating func finish() { form = nil }
+  }
+
   public var planInterests: [String] {
     interests.isEmpty ? Self.surpriseInterests : Self.interestOptions.filter(interests.contains)
   }

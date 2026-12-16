@@ -52,6 +52,16 @@ registration publishes a confirmed proof. Ownership refusal clears the
 digest from every matching record. An interrupted refresh leaves that digest
 untrusted on relaunch until registration succeeds.
 
+`readOnlyAction` in `apps/ios/ShelvrKit/Sources/ShelvrKit/Backend.swift`
+sends a read-only search action at most twice. It retries only when
+convex-swift fails the first attempt with a lost connection or an auth
+change (`lostConnection` in `SaveFailure.swift`). Any other error, or a
+second failure, goes to the caller's own message. Only searches use it:
+trip cities, stays and places, place corrections and shared-list places.
+An action that changes something is never replayed this way. It shows its
+error with Retry, and the trip planner's operation id makes that Retry
+safe. Tested in `ConvexReconnectTests.swift`.
+
 ## Patterns behind past bugs
 
 - **Stale writers.** Anything that finishes later than it started (a run, a sync,
