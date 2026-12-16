@@ -5,6 +5,7 @@ import cityPlanRules from "../../../ios/TestData/city-plan-rules.json";
 import cityRules from "../../../ios/TestData/city-rules.json";
 import libraryRetry from "../../../ios/TestData/library-retry.json";
 import passportSections from "../../../ios/TestData/passport-sections.json";
+import placeIdentity from "../../../ios/TestData/place-identity.json";
 import sharedListPlaces from "../../../ios/TestData/shared-list-place-identity.json";
 import { cityStampCounts } from "./cityStamps";
 import {
@@ -16,7 +17,7 @@ import {
 } from "./datePlan";
 import { isStaleProcessing } from "./itemFields";
 import { placeKey } from "./plan";
-import { sameTripPlace } from "./placeIdentity";
+import { nameWords, samePlace, sameTripPlace } from "./placeIdentity";
 import { CUISINES } from "./placeKinds";
 import { visitMatcher } from "./placeVisits";
 
@@ -38,6 +39,15 @@ const dateStops = (
 it("matches the shared-list place identity the Swift and Kotlin pickers use", () => {
   for (const { existing, candidate, matches } of sharedListPlaces) {
     expect(sameTripPlace(existing, candidate)).toBe(matches);
+  }
+});
+
+it("splits and keys place names as the Swift and Kotlin apps do", () => {
+  for (const { name, words, key } of placeIdentity.names) {
+    expect([nameWords(name), placeKey(name)]).toEqual([words, key]);
+  }
+  for (const { a, b, same } of placeIdentity.namesakes) {
+    expect(samePlace(a, b)).toBe(same);
   }
 });
 

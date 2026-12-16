@@ -1,0 +1,309 @@
+{
+  "names": [
+    {
+      "name": "Café de Flore",
+      "words": ["cafe", "de", "flore"],
+      "key": "cafedeflore"
+    },
+    {
+      "name": "  Le   Bistrot\tdu Coin ",
+      "words": ["le", "bistrot", "du", "coin"],
+      "key": "lebistrotducoin"
+    },
+    {
+      "name": "Saint-Germain Bakery",
+      "words": ["saint", "germain", "bakery"],
+      "key": "saintgermainbakery"
+    },
+    {
+      "name": "L'Avant Comptoir",
+      "words": ["lavant", "comptoir"],
+      "key": "lavantcomptoir"
+    },
+    {
+      "name": "Joe’s Pizza",
+      "words": ["joes", "pizza"],
+      "key": "joespizza"
+    },
+    {
+      "name": "Aʼlo Café",
+      "words": ["alo", "cafe"],
+      "key": "aʼlocafe"
+    },
+    {
+      "name": "Hotel ﬁore",
+      "words": ["hotel", "fiore"],
+      "key": "hotelfiore"
+    },
+    {
+      "name": "Café² ①",
+      "words": ["cafe2", "1"],
+      "key": "cafe21"
+    },
+    {
+      "name": "ǄEMAL ĳssel",
+      "words": ["dzemal", "ijssel"],
+      "key": "dzemalijssel"
+    },
+    {
+      "name": "Straße 21",
+      "words": ["straße", "21"],
+      "key": "straße21"
+    },
+    {
+      "name": "İstanbul Kebap",
+      "words": ["istanbul", "kebap"],
+      "key": "istanbulkebap"
+    },
+    {
+      "name": "ΤΑΒΕΡΝΑ ΝΙΚΟΣ",
+      "words": ["ταβερνα", "νικος"],
+      "key": "ταβερνανικος"
+    },
+    {
+      "name": "Ταβέρνα Νίκος",
+      "words": ["ταβερνα", "νικος"],
+      "key": "ταβερνανικος"
+    },
+    {
+      "name": "ΟΔΟΣ ΣΟΦΙΑΣ",
+      "words": ["οδος", "σοφιας"],
+      "key": "οδοςσοφιας"
+    },
+    {
+      "name": "ร้านกาแฟ",
+      "words": ["รานกาแฟ"],
+      "key": "รานกาแฟ"
+    },
+    {
+      "name": "चाय की दुकान",
+      "words": ["चय", "क", "दकन"],
+      "key": "चयकदकन"
+    },
+    {
+      "name": "مَقْهَى",
+      "words": ["مقهى"],
+      "key": "مقهى"
+    },
+    {
+      "name": "東京 ラーメン",
+      "words": ["東京", "ラーメン"],
+      "key": "東京ラーメン"
+    },
+    {
+      "name": "서울 카페",
+      "words": ["서울", "카페"],
+      "key": "서울카페"
+    },
+    {
+      "name": "Ca🅐fe",
+      "words": ["ca", "fe"],
+      "key": "cafe"
+    },
+    {
+      "name": "Pizza 🍕 Place",
+      "words": ["pizza", "place"],
+      "key": "pizzaplace"
+    },
+    {
+      "name": "Bar​celona Tapas",
+      "words": ["bar", "celona", "tapas"],
+      "key": "barcelonatapas"
+    },
+    {
+      "name": "———",
+      "words": [],
+      "key": ""
+    },
+    {
+      "name": "",
+      "words": [],
+      "key": ""
+    },
+    {
+      "name": "Brasserie Lipp Lipp Lipp Lipp Lipp Lipp Lipp Lipp Lipp Lipp Lipp Lipp Lipp Lipp Lipp Lipp Lipp Lipp Lipp Lipp ",
+      "words": [
+        "brasserie",
+        "lipp",
+        "lipp",
+        "lipp",
+        "lipp",
+        "lipp",
+        "lipp",
+        "lipp",
+        "lipp",
+        "lipp",
+        "lipp",
+        "lipp",
+        "lipp",
+        "lipp",
+        "lipp",
+        "lipp",
+        "lipp",
+        "lipp",
+        "lipp",
+        "lipp",
+        "lipp"
+      ],
+      "key": "brasserielipplipplipplipplipplipplipplipplipplipplipplipplipplipp"
+    }
+  ],
+  "namesakes": [
+    {
+      "a": {
+        "name": "Hotel Fiore",
+        "lat": 38.72,
+        "lng": -9.14
+      },
+      "b": {
+        "name": "ﬁore",
+        "lat": 38.72,
+        "lng": -9.139100000000001
+      },
+      "same": true
+    },
+    {
+      "a": {
+        "name": "Hotel Fiore",
+        "lat": 38.72,
+        "lng": -9.14
+      },
+      "b": {
+        "name": "ﬁore",
+        "lat": 38.72,
+        "lng": -9.134
+      },
+      "same": false
+    },
+    {
+      "a": {
+        "name": "ΤΑΒΕΡΝΑ ΝΙΚΟΣ",
+        "lat": 38.72,
+        "lng": -9.14
+      },
+      "b": {
+        "name": "Ταβέρνα Νίκος",
+        "lat": 38.72,
+        "lng": -9.139100000000001
+      },
+      "same": true
+    },
+    {
+      "a": {
+        "name": "Ca🅐fe",
+        "lat": 38.72,
+        "lng": -9.14
+      },
+      "b": {
+        "name": "Cafe",
+        "lat": 38.72,
+        "lng": -9.139100000000001
+      },
+      "same": true
+    },
+    {
+      "a": {
+        "name": "Joe’s Pizza",
+        "lat": 38.72,
+        "lng": -9.14
+      },
+      "b": {
+        "name": "Joes Pizza",
+        "lat": 38.72,
+        "lng": -9.139100000000001
+      },
+      "same": true
+    },
+    {
+      "a": {
+        "name": "Café de Flore",
+        "lat": 38.72,
+        "lng": -9.14
+      },
+      "b": {
+        "name": "Flore",
+        "lat": 38.72,
+        "lng": -9.139100000000001
+      },
+      "same": true
+    },
+    {
+      "a": {
+        "name": "Café de Flore",
+        "lat": 38.72,
+        "lng": -9.14
+      },
+      "b": {
+        "name": "Flo",
+        "lat": 38.72,
+        "lng": -9.139100000000001
+      },
+      "same": false
+    },
+    {
+      "a": {
+        "name": "Saint-Germain Bakery",
+        "lat": 38.72,
+        "lng": -9.14
+      },
+      "b": {
+        "name": "Saint Germain",
+        "lat": 38.72,
+        "lng": -9.139100000000001
+      },
+      "same": true
+    },
+    {
+      "a": {
+        "name": "ร้านกาแฟ",
+        "lat": 38.72,
+        "lng": -9.14
+      },
+      "b": {
+        "name": "รานกาแฟ",
+        "lat": 38.72,
+        "lng": -9.139100000000001
+      },
+      "same": true
+    },
+    {
+      "a": {
+        "name": "———",
+        "lat": 38.72,
+        "lng": -9.14
+      },
+      "b": {
+        "name": "———",
+        "lat": 38.72,
+        "lng": -9.139100000000001
+      },
+      "same": true
+    },
+    {
+      "a": {
+        "name": "Pizza 🍕 Place",
+        "lat": 38.72,
+        "lng": -9.14
+      },
+      "b": {
+        "name": "Pizza Place",
+        "lat": 38.72,
+        "lng": -9.139100000000001
+      },
+      "same": true
+    },
+    {
+      "a": {
+        "name": "Taberna",
+        "lat": 38.72,
+        "lng": -9.14
+      },
+      "b": {
+        "name": "Hotel Fiore",
+        "lat": 38.72,
+        "lng": -9.139100000000001
+      },
+      "same": false
+    }
+  ]
+}
