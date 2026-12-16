@@ -23,9 +23,8 @@ class PushChannelTest {
 
     @Test
     fun keepsEveryChannelIdTheExpoBuildCreatedAndTheBackendSends() {
-        val sent = quoted(source("apps/backend/convex/notificationDelivery.ts", "apps/native/convex/notificationDelivery.ts"), """channelId:\s*"([^"]+)"""")
-        val created = quoted(source("apps/native/src/lib/notification-token.ts"), """setNotificationChannelAsync\("([^"]+)"""") +
-            quoted(source("apps/native/src/lib/trial-reminder.ts"), """CHANNEL_ID = "([^"]+)"""")
+        val sent = quoted(source("apps/backend/convex/notificationDelivery.ts"), """channelId:\s*"([^"]+)"""")
+        val created = setOf("weekly-shelf", "save-reminders", "plan-votes", "trial-reminder")
         val ours = PushChannel.entries.map { it.id }.toSet()
         assertTrue("The backend sends to $sent", sent.isNotEmpty() && ours.containsAll(sent))
         assertEquals(created, ours - PushChannel.FALLBACK.id)

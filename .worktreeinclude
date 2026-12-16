@@ -1,6 +1,4 @@
 .env.local
-apps/native/.env
-apps/native/.env.local
 apps/ios/.env.local
 apps/backend/.env.local
 apps/web/.env.local

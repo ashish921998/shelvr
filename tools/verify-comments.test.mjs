@@ -96,10 +96,9 @@ test("fails a file only when its comment count goes up", () => {
 });
 
 test("checks app and tool sources, not generated ones", () => {
-  assert.equal(isChecked("apps/native/src/lib/a.ts"), true);
+  assert.equal(isChecked("apps/web/src/lib/a.ts"), true);
   assert.equal(isChecked("tools/verify-comments.mjs"), true);
   assert.equal(isChecked("apps/backend/convex/_generated/api.d.ts"), false);
-  assert.equal(isChecked("apps/native/src/locales/catalogs.ts"), false);
   assert.equal(isChecked("docs/a.ts"), false);
 });
 

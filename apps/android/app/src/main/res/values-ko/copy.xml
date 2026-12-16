@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Generated from locales/ko.json by ./gradlew :kit:generateStringResources. Do not edit. -->
+<!-- Generated from locales/ko.json by pnpm localization:generate. Do not edit. -->
 <resources xmlns:tools="http://schemas.android.com/tools">
     <string name="copy_locale">ko</string>
     <string name="tripShare_manage" formatted="false">공유 중인 여행 링크</string>
