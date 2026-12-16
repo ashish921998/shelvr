@@ -573,7 +573,13 @@ export const createTripPlan = action({
     };
     if (saves.length + suggested.stops.length === 0) {
       logEvent("info", "trip_plan_empty", fields);
-      return { tripId: null, saves: 0, suggested: 0 };
+      return (
+        (await madeFor(ctx, args.operationId)) ?? {
+          tripId: null,
+          saves: 0,
+          suggested: 0,
+        }
+      );
     }
     const layout = layoutTripPlan([...saves, ...suggested.stops], {
       days: claim.days,
