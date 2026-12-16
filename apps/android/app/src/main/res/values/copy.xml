@@ -1207,6 +1207,8 @@
     <string name="spots_noneLeft" formatted="false">No places left in this save</string>
     <string name="spots_fixPlaces" formatted="false">Wrong or missing a place?</string>
     <string name="spots_addMissing" formatted="false">Missing a place?</string>
+    <string name="spots_cityNotSet" formatted="false">City not set</string>
+    <string name="spots_showOnMap" formatted="false">Show on map</string>
     <string name="placeCategory_restaurant" formatted="false">Restaurant</string>
     <string name="placeCategory_foodMarket" formatted="false">Food market</string>
     <string name="placeCategory_cafe" formatted="false">Café</string>
@@ -1793,6 +1795,7 @@
     <string name="tripPlanner_editStay" formatted="false">Change where you are staying</string>
     <string name="goOut_title" formatted="false">Go out in %{city}</string>
     <string name="goOut_forDay" formatted="false">For %{day}</string>
+    <string name="goOut_startAt" formatted="false">Start the date at %{name}</string>
     <string name="goOut_viewCalendar" formatted="false">View calendar</string>
     <string name="goOut_noSpotBody" formatted="false">Save a few places in %{city} first.</string>
     <string name="calendar_planDateOrTrip" formatted="false">Plan a date or trip</string>

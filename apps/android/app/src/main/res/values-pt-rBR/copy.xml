@@ -1238,6 +1238,8 @@
     <string name="spots_noneLeft" formatted="false">Nenhum lugar restante neste salvo</string>
     <string name="spots_fixPlaces" formatted="false">Algum lugar está errado ou faltando?</string>
     <string name="spots_addMissing" formatted="false">Falta algum lugar?</string>
+    <string name="spots_cityNotSet" formatted="false">Cidade não definida</string>
+    <string name="spots_showOnMap" formatted="false">Ver no mapa</string>
     <string name="placeCategory_restaurant" formatted="false">Restaurante</string>
     <string name="placeCategory_foodMarket" formatted="false">Mercado</string>
     <string name="placeCategory_cafe" formatted="false">Café</string>
@@ -1874,6 +1876,7 @@
     <string name="tripPlanner_editStay" formatted="false">Alterar hospedagem</string>
     <string name="goOut_title" formatted="false">Sair em %{city}</string>
     <string name="goOut_forDay" formatted="false">Para %{day}</string>
+    <string name="goOut_startAt" formatted="false">Começar o encontro em %{name}</string>
     <string name="goOut_viewCalendar" formatted="false">Ver calendário</string>
     <string name="goOut_noSpotBody" formatted="false">Primeiro salve alguns lugares em %{city}.</string>
     <string name="calendar_planDateOrTrip" formatted="false">Planejar um encontro ou uma viagem</string>
