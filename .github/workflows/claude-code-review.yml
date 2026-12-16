@@ -86,3 +86,6 @@ jobs:
           claude_args: '--allowedTools "mcp__github_inline_comment__create_inline_comment"'
           # See https://github.com/anthropics/claude-code-action/blob/main/docs/usage.md
           # or https://code.claude.com/docs/en/cli-reference for available options
+      - name: Show the error of a run that stopped before any model call
+        if: failure()
+        run: jq -r '.[] | select(.type == "result" and .is_error and (.total_cost_usd // 0) == 0) | [.subtype, (.result // ""), ((.errors // []) | tostring)] | join(" | ") | .[0:500]' "$RUNNER_TEMP/claude-execution-output.json" || true
