@@ -575,6 +575,7 @@
     <string name="map_emptyTitle" formatted="false">아직 지도에 장소가 없어요</string>
     <string name="map_emptyBody" formatted="false">장소가 나오는 릴스나 TikTok을 공유하면 여기에 표시돼요.</string>
     <string name="map_discoverZoomHint" formatted="false">확대하면 더 많은 추천 장소를 볼 수 있어요.</string>
+    <string name="map_discoverEmpty" formatted="false">이 지역에는 아직 추천 장소가 없어요.</string>
     <string name="navigation_searchHeader" formatted="false">검색</string>
     <string name="search_placeholder" formatted="false">저장한 항목 검색</string>
     <string name="search_clear" formatted="false">검색 지우기</string>

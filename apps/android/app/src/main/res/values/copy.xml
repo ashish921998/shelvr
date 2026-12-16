@@ -585,6 +585,7 @@
     <string name="map_emptyTitle" formatted="false">No places on your map yet</string>
     <string name="map_emptyBody" formatted="false">Share a reel or TikTok that names places, and they show up here.</string>
     <string name="map_discoverZoomHint" formatted="false">Zoom in to see more suggestions.</string>
+    <string name="map_discoverEmpty" formatted="false">No suggestions here yet.</string>
     <string name="navigation_searchHeader" formatted="false">search</string>
     <string name="search_placeholder" formatted="false">Search your saves</string>
     <string name="search_clear" formatted="false">Clear search</string>

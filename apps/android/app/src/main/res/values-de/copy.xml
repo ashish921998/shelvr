@@ -585,6 +585,7 @@
     <string name="map_emptyTitle" formatted="false">Noch keine Orte auf deiner Karte</string>
     <string name="map_emptyBody" formatted="false">Teile ein Reel oder TikTok, das Orte nennt, und sie erscheinen hier.</string>
     <string name="map_discoverZoomHint" formatted="false">Zoome näher heran, um weitere Vorschläge zu sehen.</string>
+    <string name="map_discoverEmpty" formatted="false">Hier gibt es noch keine Vorschläge.</string>
     <string name="navigation_searchHeader" formatted="false">suche</string>
     <string name="search_placeholder" formatted="false">Deine Inhalte durchsuchen</string>
     <string name="search_clear" formatted="false">Suche löschen</string>

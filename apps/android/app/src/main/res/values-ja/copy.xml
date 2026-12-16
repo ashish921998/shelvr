@@ -575,6 +575,7 @@
     <string name="map_emptyTitle" formatted="false">まだ地図に場所がありません</string>
     <string name="map_emptyBody" formatted="false">場所が紹介されているリールやTikTokを共有すると、ここに表示されます。</string>
     <string name="map_discoverZoomHint" formatted="false">拡大すると、ほかのおすすめスポットが表示されます。</string>
+    <string name="map_discoverEmpty" formatted="false">このエリアにはまだおすすめがありません。</string>
     <string name="navigation_searchHeader" formatted="false">検索</string>
     <string name="search_placeholder" formatted="false">保存した項目を検索</string>
     <string name="search_clear" formatted="false">検索をクリア</string>

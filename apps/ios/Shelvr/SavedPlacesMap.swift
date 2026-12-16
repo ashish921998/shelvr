@@ -325,6 +325,20 @@ struct SavedPlacesMap: View {
             .padding(.horizontal, 12).padding(.vertical, 7)
             .background(palette.frame, in: Capsule())
             .padding(.horizontal, 20)
+        } else if scene.filters.scope == .discover, scene.visible.isEmpty, complete == true, errors.isEmpty {
+          let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+            : AnyLayout(HStackLayout(spacing: 4))
+          layout {
+            Text(copy("map.discoverEmpty")).padding(.top, typeSize.isAccessibilitySize ? 12 : 0)
+            Button(copy("map.scopeAll")) { setScope(.all) }
+              .foregroundStyle(palette.primaryText)
+              .frame(minHeight: 44)
+          }
+          .font(.footnote.bold())
+          .foregroundStyle(palette.foreground)
+          .padding(.horizontal, 16)
+          .background(palette.frame, in: RoundedRectangle(cornerRadius: 22))
+          .padding(.horizontal, 20)
         } else if let starterReel = unsavedStarter, saved?.isEmpty == true, scene.filters.went == .all, selected == nil {
           StarterMapCard(reel: starterReel, palette: palette)
         } else if scene.isEmpty, complete == true, discoverIsEmpty, errors.isEmpty {

@@ -592,6 +592,7 @@
   "map.emptyTitle": "Ainda não há lugares no seu mapa",
   "map.emptyBody": "Compartilhe um reel ou TikTok que cite lugares e eles aparecem aqui.",
   "map.discoverZoomHint": "Amplie o mapa para ver mais sugestões.",
+  "map.discoverEmpty": "Ainda não há sugestões aqui.",
   "navigation.searchHeader": "buscar",
   "search.placeholder": "Busque seus conteúdos",
   "search.clear": "Limpar busca",

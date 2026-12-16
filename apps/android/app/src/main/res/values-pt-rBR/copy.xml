@@ -595,6 +595,7 @@
     <string name="map_emptyTitle" formatted="false">Ainda não há lugares no seu mapa</string>
     <string name="map_emptyBody" formatted="false">Compartilhe um reel ou TikTok que cite lugares e eles aparecem aqui.</string>
     <string name="map_discoverZoomHint" formatted="false">Amplie o mapa para ver mais sugestões.</string>
+    <string name="map_discoverEmpty" formatted="false">Ainda não há sugestões aqui.</string>
     <string name="navigation_searchHeader" formatted="false">buscar</string>
     <string name="search_placeholder" formatted="false">Busque seus conteúdos</string>
     <string name="search_clear" formatted="false">Limpar busca</string>

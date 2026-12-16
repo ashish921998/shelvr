@@ -582,6 +582,7 @@
   "map.emptyTitle": "Noch keine Orte auf deiner Karte",
   "map.emptyBody": "Teile ein Reel oder TikTok, das Orte nennt, und sie erscheinen hier.",
   "map.discoverZoomHint": "Zoome näher heran, um weitere Vorschläge zu sehen.",
+  "map.discoverEmpty": "Hier gibt es noch keine Vorschläge.",
   "navigation.searchHeader": "suche",
   "search.placeholder": "Deine Inhalte durchsuchen",
   "search.clear": "Suche löschen",
