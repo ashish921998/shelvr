@@ -3,6 +3,7 @@ import SwiftUI
 
 struct ExploreView: View {
   @Binding var savedLink: AppLink?
+  var bannerHeld = false
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
   @Environment(\.palette) private var palette
@@ -118,8 +119,8 @@ struct ExploreView: View {
     .onChange(of: savedLink) { _, link in if link != nil { unplacedID = nil } }
     .onAppear { onScreen = true }
     .onDisappear { onScreen = false }
-    .task(id: savedLink == nil && !voiceOver && !switchControl ? unplacedID : nil) {
-      guard savedLink == nil, !voiceOver, !switchControl, unplacedID != nil else { return }
+    .task(id: bannerFree && !voiceOver && !switchControl ? unplacedID : nil) {
+      guard bannerFree, !voiceOver, !switchControl, unplacedID != nil else { return }
       try? await Task.sleep(for: .seconds(8))
       if !Task.isCancelled { unplacedID = nil }
     }
@@ -183,8 +184,10 @@ struct ExploreView: View {
     .padding(.horizontal, ShelvrStyle.Space.screen)
   }
 
+  private var bannerFree: Bool { savedLink == nil && !bannerHeld }
+
   @ViewBuilder private var unplacedToast: some View {
-    if savedLink == nil, let id = unplacedID, rows.contains(where: { $0.id == id && $0.needsReview }) {
+    if bannerFree, let id = unplacedID, rows.contains(where: { $0.id == id && $0.needsReview }) {
       HStack {
         NavigationLink(value: AppLink.item(id, from: "home")) {
           Label(copy("homePlaces.toastNoPlace"), systemImage: "mappin.slash")

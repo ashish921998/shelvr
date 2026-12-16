@@ -68,13 +68,17 @@ public struct TripSetup: Sendable, Equatable {
   private var timingBeforeEdit: Timing?
   private var placeOpenedFrom: Step?
 
-  public init(city: String, listID: String? = nil, countries: [String] = []) {
+  public init(city: String, listID: String? = nil, countries: [String] = [], start: Date? = nil, calendar: Calendar = .current) {
     let place = city.trimmingCharacters(in: .whitespacesAndNewlines)
     self.city = place
     self.listID = listID
     self.countries = countries
     fixedPlace = !place.isEmpty
     step = place.isEmpty ? .place : .when
+    if let start {
+      let first = calendar.startOfDay(for: start)
+      timing = .dates(start: first, end: calendar.date(byAdding: .day, value: 2, to: first) ?? first)
+    }
   }
 
   public var steps: [Step] {

@@ -32,6 +32,21 @@ public enum SaveSpotReveal: Equatable, Sendable {
     return cities.first { key($0) == key(city) }
   }
 
+  public static func overview(itemID: String, kept pins: [EditablePlace], cities: [String], around chosen: EditablePlace?) -> MapFocus? {
+    let home = chosen.flatMap { city(of: $0, in: cities) } ?? pins.lazy.compactMap { city(of: $0, in: cities) }.first
+    return MapFocus(itemID: itemID, overview: pins.filter { pin in home.map { city(of: pin, in: cities) == $0 } ?? true })
+  }
+
+  public enum Arrival: Equatable, Sendable {
+    case open, park(AppLink), ignore
+  }
+
+  public static func arrival(of link: AppLink, over path: [AppLink], returnedTo: [AppLink]?) -> Arrival {
+    if path.contains(where: { $0.path == link.path }) { return .ignore }
+    let reviewing = path.contains { ["spots", "edit-save-places"].contains($0.path.first) }
+    return path.isEmpty || (path == returnedTo && !reviewing) ? .open : .park(AppLink(path: link.path, query: []))
+  }
+
   public static func worthOpening(_ save: LibrarySave?) -> Bool {
     guard let save, save.status != "failed", save.status != "unavailable" else { return false }
     guard save.status == "ready" else { return true }

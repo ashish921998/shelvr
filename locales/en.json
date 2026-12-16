@@ -1792,6 +1792,7 @@
   "tripPlanner.editStay": "Change where you are staying",
   "goOut.title": "Go out in %{city}",
   "goOut.forDay": "For %{day}",
+  "goOut.startAt": "Start the date at %{name}",
   "goOut.viewCalendar": "View calendar",
   "goOut.noSpotBody": "Save a few places in %{city} first.",
   "calendar.planDateOrTrip": "Plan a date or trip",

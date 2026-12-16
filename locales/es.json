@@ -1873,6 +1873,7 @@
   "tripPlanner.editStay": "Cambiar alojamiento",
   "goOut.title": "Salir en %{city}",
   "goOut.forDay": "Para el %{day}",
+  "goOut.startAt": "Empezar la cita en %{name}",
   "goOut.viewCalendar": "Ver calendario",
   "goOut.noSpotBody": "Primero guarda algunos lugares en %{city}.",
   "calendar.planDateOrTrip": "Planear una cita o un viaje",

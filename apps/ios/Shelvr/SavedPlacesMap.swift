@@ -7,6 +7,7 @@ struct SavedPlacesMap: View {
   let open: (String) -> Void
   @Binding var cityInView: String?
   @Binding var focus: MapFocus?
+  @Binding var inspected: MapPlace?
   var barHeight: CGFloat = 0
   let searchFocusChanged: (Bool) -> Void
   @Environment(Backend.self) private var backend
@@ -31,6 +32,7 @@ struct SavedPlacesMap: View {
   @State private var retry = 0
   @State private var viewport: MapViewport?
   @State private var cameraCommand: MapCameraCommand?
+  @State private var unsettledFocus: MapFocus?
   @State private var topControlsHeight: CGFloat = 50
   @State private var bottomControlsHeight: CGFloat = 48
   @State private var locateFrame: CGRect?
@@ -98,6 +100,11 @@ struct SavedPlacesMap: View {
       .onChange(of: saved == nil ? nil : focus, initial: true) { _, request in
         if let request { show(request) }
       }
+      .onChange(of: selectedLabelID.flatMap { id in saved?.first { $0.id == id } }, initial: true) { _, place in inspected = place }
+      .onChange(of: saved) {
+        guard let pending = unsettledFocus, !pending.awaitsFresherList(saved ?? []) else { return }
+        show(pending)
+      }
       .onChange(of: saved != nil && (discoverResponse != nil || errors.contains("discover")), initial: true) { _, settled in
         guard settled, !reportedOpen, let saved else { return }
         reportedOpen = true
@@ -110,6 +117,7 @@ struct SavedPlacesMap: View {
       .onDisappear {
         searchFocusChanged(false)
         pinSheet = nil
+        unsettledFocus = nil
       }
       .alert(copy("common.unavailable"), isPresented: $location.unavailable) {
         if locationDenied, let settings = URL(string: UIApplication.openSettingsURLString) {
@@ -205,16 +213,10 @@ struct SavedPlacesMap: View {
     focus = nil
     guard backend.userID != nil else { return }
     location.cancel()
+    defer { unsettledFocus = request.awaitsFresherList(saved ?? []) ? request : nil }
     switch request.target(in: saved ?? []) {
     case let .pin(label, sheet):
-      let lifted = filters.showing(label, saved: saved ?? [], visits: visits)
-      if lifted.search != filters.search {
-        catalogGeneration = UUID()
-        searching = false
-        focusedSearch = false
-      }
-      applyFilters(lifted)
-      moveCamera(.overview([sheet]))
+      reveal([label], framing: [sheet])
       selectedLabelID = label
       pinSheet = .place(sheet)
       Analytics.capture("map_focus_shown", ["exact": true])
@@ -223,7 +225,23 @@ struct SavedPlacesMap: View {
       selectedLabelID = nil
       pinSheet = nil
       Analytics.capture("map_focus_shown", ["exact": false])
+    case let .overview(labels, places):
+      reveal(labels, framing: places)
+      pinSheet = nil
+      Analytics.capture("map_focus_shown", ["exact": labels.count == places.count, "overview": true])
     }
+  }
+
+  private func reveal(_ labels: [String], framing places: [MapPlace]) {
+    let lifted = filters.showing(labels, saved: saved ?? [], visits: visits)
+    if lifted.search != filters.search {
+      catalogGeneration = UUID()
+      searching = false
+      focusedSearch = false
+    }
+    applyFilters(lifted)
+    moveCamera(.overview(places))
+    selectedLabelID = nil
   }
 
   private func captureOpened(_ place: MapPlace) {
@@ -265,6 +283,7 @@ struct SavedPlacesMap: View {
         Button { openCity(city) } label: { Label(city, systemImage: "building.2") }
         Button {
           location.cancel()
+          unsettledFocus = nil
           moveCamera(.overview(overviewPlaces))
         } label: {
           Label(copy("map.showAllCities"), systemImage: "map")
@@ -333,7 +352,10 @@ struct SavedPlacesMap: View {
         }
       }
       Spacer()
-      roundButton("location", label: copy("map.showMyLocation"), palette: palette) { location.locate() }
+      roundButton("location", label: copy("map.showMyLocation"), palette: palette) {
+        unsettledFocus = nil
+        location.locate()
+      }
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { locateFrame = $0 }
     }
     .padding(.horizontal, 20)
@@ -552,6 +574,7 @@ struct SavedPlacesMap: View {
   private func cancelCameraRequests() {
     location.cancel()
     cameraCommand?.cancel()
+    unsettledFocus = nil
   }
 
   private func moveCamera(_ action: MapCameraCommand.Action, refitWhenCatalogArrives: Bool = false) {
@@ -570,6 +593,7 @@ struct SavedPlacesMap: View {
   private func applyFilters(_ next: MapFilters) {
     guard filters != next else { return }
     location.cancel()
+    unsettledFocus = nil
     filters = next
     selectedLabelID = nil
     let request = catalogRequest

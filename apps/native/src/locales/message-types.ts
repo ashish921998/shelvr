@@ -1112,6 +1112,8 @@ type MessageParams = {
   "spots.noneLeft": undefined;
   "spots.fixPlaces": undefined;
   "spots.addMissing": undefined;
+  "spots.cityNotSet": undefined;
+  "spots.showOnMap": undefined;
   "placeCategory.restaurant": undefined;
   "placeCategory.foodMarket": undefined;
   "placeCategory.cafe": undefined;
@@ -1552,6 +1554,7 @@ type MessageParams = {
   "tripPlanner.editStay": undefined;
   "goOut.title": { city: string };
   "goOut.forDay": { day: string };
+  "goOut.startAt": { name: string };
   "goOut.viewCalendar": undefined;
   "goOut.noSpotBody": { city: string };
   "calendar.planDateOrTrip": undefined;

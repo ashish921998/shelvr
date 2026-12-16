@@ -70,7 +70,7 @@ struct SaveSpotRevealView: View {
           .navigationBarTitleDisplayMode(.inline)
           .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-              Button(copy("common.done")) { Task { await leaveAfterWrite(.done) } }.disabled(busy)
+              Button(copy("common.done")) { Task { await leaveAfterWrite(doneExit(spots, cities: cities)) } }.disabled(busy)
             }
           }
           .task {
@@ -118,7 +118,7 @@ struct SaveSpotRevealView: View {
       Group {
         switch action {
         case .done, .fix:
-          Button(copy("common.done")) { Task { await leaveAfterWrite(.done) } }
+          Button(copy("common.done")) { Task { await leaveAfterWrite(doneExit(spots, cities: cities)) } }
         case let .city(city):
           Button(copy("spots.openCity", ["city": city])) {
             Analytics.capture("share_spots_city_opened", ["pin_count": spots.count, "city_count": cities.count])
@@ -133,7 +133,7 @@ struct SaveSpotRevealView: View {
       }
       .buttonStyle(ShelvrPrimaryStyle(compact: true))
       .padding(.horizontal, ShelvrStyle.Space.screen)
-      if let undo { undoBar(undo) } else if let failedExit { retryBar(failedExit, current: action) }
+      if let undo { undoBar(undo) } else if let failedExit { retryBar(failedExit, current: action, done: doneExit(spots, cities: cities)) }
     }
     .disabled(busy)
     .padding(.vertical, ShelvrStyle.Space.inset)
@@ -187,18 +187,24 @@ struct SaveSpotRevealView: View {
   }
 
   private func primaryExit(for spot: Spot?, cities: [String]) -> Exit {
-    guard let spot else { return .done }
-    if spot.unplaced { return MapFocus(itemID: id, pin: spot.pin).map(Exit.map) ?? .done }
-    return SaveSpotReveal.city(of: spot.pin, in: cities).map(Exit.city) ?? .done
+    guard let spot else { return .done(nil) }
+    if spot.unplaced { return MapFocus(itemID: id, pin: spot.pin).map(Exit.map) ?? .done(nil) }
+    return SaveSpotReveal.city(of: spot.pin, in: cities).map(Exit.city) ?? .done(nil)
   }
 
-  private func retryBar(_ failedExit: Exit, current: Exit) -> some View {
+  private func doneExit(_ spots: [Spot], cities: [String]) -> Exit {
+    .done(SaveSpotReveal.overview(itemID: id, kept: spots.filter { !$0.unplaced }.map(\.pin), cities: cities,
+      around: spots.first { $0.id == selected }?.pin))
+  }
+
+  private func retryBar(_ failedExit: Exit, current: Exit, done: Exit) -> some View {
     HStack {
       Text(copy("errors.tryAgain"))
       Spacer()
       let retry: Exit = switch failedExit {
       case .city, .map: current
-      case .done, .fix: failedExit
+      case .done: done
+      case .fix: failedExit
       }
       Button(copy("common.retry")) { Task { await leaveAfterWrite(retry) } }.bold()
     }
@@ -231,9 +237,9 @@ struct SaveSpotRevealView: View {
     }
     guard shown else { return }
     switch action {
-    case .done:
+    case let .done(overview):
       log("done")
-      finish(nil)
+      if let overview { showMap(overview) } else { finish(nil) }
     case let .city(city):
       log("city")
       finish(city)
@@ -395,7 +401,7 @@ private struct MissingPlaceCard: View {
 }
 
 private enum Exit {
-  case done, city(String), map(MapFocus), fix
+  case done(MapFocus?), city(String), map(MapFocus), fix
 }
 
 @MainActor private final class Writes {
