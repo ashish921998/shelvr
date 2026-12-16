@@ -47,6 +47,28 @@ public enum SaveSpotReveal: Equatable, Sendable {
     return path.isEmpty || (path == returnedTo && !reviewing) ? .open : .park(AppLink(path: link.path, query: []))
   }
 
+  public static func merge(_ link: AppLink, into pending: AppLink?) -> AppLink {
+    guard let pending, fromShare(pending), fromShare(link), let id = link.path.last else { return link }
+    return AppLink(path: pending.path, query: pending.query + [URLQueryItem(name: "also", value: id)] + link.query.filter { $0.name == "also" })
+  }
+
+  public static func arrive(_ link: AppLink, over path: [AppLink], returnedTo: [AppLink]?, parked: [AppLink]) -> (open: AppLink?, parked: [AppLink]) {
+    let reveal = AppLink(path: link.path, query: link.query.filter { $0.name != "also" })
+    let earlier = link.query.filter { $0.name == "also" }.compactMap(\.value).map { AppLink(path: ["spots", $0], query: []) }
+    var open: AppLink?, queue = parked
+    switch arrival(of: reveal, over: path, returnedTo: returnedTo) {
+    case .open: open = reveal
+    case let .park(waiting): queue.append(waiting)
+    case .ignore: break
+    }
+    var seen = Set((open.map { [$0] } ?? path).map(\.path))
+    return (open, (queue + earlier).filter { seen.insert($0.path).inserted })
+  }
+
+  public static func fromShare(_ link: AppLink) -> Bool {
+    link.path.count == 2 && link.path.first == "spots" && link.query.contains { $0.name == "source" && $0.value == "share" }
+  }
+
   public static func worthOpening(_ save: LibrarySave?) -> Bool {
     guard let save, save.status != "failed", save.status != "unavailable" else { return false }
     guard save.status == "ready" else { return true }

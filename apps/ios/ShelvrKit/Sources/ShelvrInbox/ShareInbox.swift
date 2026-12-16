@@ -358,8 +358,11 @@ public struct ShareInbox: Sendable {
   }
 
   func batches() throws -> [URL] {
-    try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+    try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.creationDateKey])
       .filter { $0.pathExtension == "ready" }
+      .map { ($0, (try? $0.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? .distantPast) }
+      .sorted { ($0.1, $0.0.lastPathComponent) < ($1.1, $1.0.lastPathComponent) }
+      .map(\.0)
   }
 
   private func owner(of batch: URL) throws -> String {

@@ -70,7 +70,7 @@ struct RootView: View {
     .animation(.default, value: backend.status)
   }
   private func route(_ link: AppLink) {
-    if !invites.route(link) { pendingLink = link }
+    if !invites.route(link) { pendingLink = SaveSpotReveal.merge(link, into: pendingLink) }
   }
 
 }

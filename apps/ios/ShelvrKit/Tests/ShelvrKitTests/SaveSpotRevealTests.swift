@@ -106,3 +106,30 @@ private func readySave(_ cities: [String], _ pins: String) throws -> LibrarySave
   #expect(!SaveSpotReveal.worthOpening(try save(#""status":"failed"}"#)))
   #expect(!SaveSpotReveal.worthOpening(nil))
 }
+
+@Test func severalSharesOpenTheNewestAndQueueTheRestBehindTheBanner() throws {
+  let newest = try #require(AppLink("/spots/c?source=share"))
+  let pending = SaveSpotReveal.merge(try #require(AppLink("/spots/a?source=share")),
+    into: SaveSpotReveal.merge(try #require(AppLink("/spots/b?source=share")), into: newest))
+  let landed = SaveSpotReveal.arrive(pending, over: [], returnedTo: [], parked: [])
+  let open = try #require(landed.open)
+  #expect(open == newest)
+  #expect(landed.parked.map(\.path) == [["spots", "b"], ["spots", "a"]])
+  let queries = landed.parked.flatMap(\.query)
+  #expect(queries.isEmpty)
+
+  let later = SaveSpotReveal.arrive(try #require(AppLink("/spots/d?source=share")), over: [open], returnedTo: [], parked: landed.parked)
+  #expect(later.open == nil)
+  #expect(later.parked.map(\.path) == [["spots", "b"], ["spots", "a"], ["spots", "d"]])
+  let repeated = SaveSpotReveal.arrive(pending, over: [open], returnedTo: [], parked: later.parked)
+  #expect(repeated.open == nil && repeated.parked == later.parked)
+
+  let elsewhere = try #require(AppLink("/item/x"))
+  let away = SaveSpotReveal.arrive(pending, over: [elsewhere], returnedTo: [], parked: [])
+  #expect(away.open == nil)
+  #expect(away.parked.map(\.path) == [["spots", "c"], ["spots", "b"], ["spots", "a"]])
+
+  #expect(SaveSpotReveal.merge(elsewhere, into: newest) == elsewhere)
+  #expect(SaveSpotReveal.merge(newest, into: elsewhere) == newest)
+  #expect(SaveSpotReveal.merge(newest, into: nil) == newest)
+}

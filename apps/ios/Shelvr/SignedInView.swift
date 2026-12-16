@@ -24,7 +24,7 @@ struct SignedInView: View {
   @State private var path: [AppLink] = []
   @State private var stampMessage: String?
   @State private var savedLink: AppLink?
-  @State private var parkedShare: AppLink?
+  @State private var parkedShares: [AppLink] = []
   @State private var returnedTo: [AppLink]?
   @Environment(\.scenePhase) private var scenePhase
   @State private var inspected: MapPlace?
@@ -40,7 +40,7 @@ struct SignedInView: View {
           .toolbar(.hidden, for: .tabBar)
       }
       Tab(value: HomeTab.explore) {
-        tabRoot(.explore, palette: palette) { ExploreView(savedLink: $savedLink, bannerHeld: parkedShare != nil) }
+        tabRoot(.explore, palette: palette) { ExploreView(savedLink: $savedLink, bannerHeld: !parkedShares.isEmpty) }
           .safeAreaInset(edge: .bottom) { homeBarSlot }
       }
     }
@@ -154,7 +154,7 @@ struct SignedInView: View {
         else { homeViews }
       }
       .overlay(alignment: .bottom) {
-        if let banner = savedLink ?? parkedShare, path.isEmpty, !access.loading, !access.locked {
+        if let banner = savedLink ?? parkedShares.first, path.isEmpty, !access.loading, !access.locked {
           LinkSavedBanner {
             clearBanner()
             setPath([banner])
@@ -353,17 +353,17 @@ struct SignedInView: View {
     }
     .onChange(of: path) { previous, path in
       let fromShare = previous.last?.query.contains { $0.name == "source" && $0.value == "share" } == true
-      returnedFromSave = savedLink == nil && parkedShare == nil && !fromShare && ReviewPrompt.returnedFromSave(from: previous, to: path)
+      returnedFromSave = savedLink == nil && parkedShares.isEmpty && !fromShare && ReviewPrompt.returnedFromSave(from: previous, to: path)
       if path.last != .librarySearch { librarySearchSeed = nil }
       if !path.isEmpty { savedLink = nil }
-      if let parked = parkedShare, path.contains(where: { $0.path == parked.path }) { parkedShare = nil }
+      parkedShares.removeAll { parked in path.contains { $0.path == parked.path } }
     }
     .onChange(of: scenePhase, initial: true) { _, phase in
       if phase == .background { returnedTo = nil } else if phase == .active, returnedTo == nil { returnedTo = path }
     }
     .onChange(of: backend.userID) {
       savedLink = nil
-      parkedShare = nil
+      parkedShares = []
       returnedTo = nil
       inspected = nil
     }
@@ -400,18 +400,16 @@ struct SignedInView: View {
       path = librarySearchSeed == nil ? [] : [.librarySearch]
     case ["paywall"]: billing = .paywall
     case ["sign-in"]: break
-    case let route where route.first == "spots" && link.query.contains { $0.name == "source" && $0.value == "share" }:
-      switch SaveSpotReveal.arrival(of: link, over: path, returnedTo: returnedTo) {
-      case .open: setPath([link])
-      case let .park(review): parkedShare = review
-      case .ignore: break
-      }
+    case _ where SaveSpotReveal.fromShare(link):
+      let landed = SaveSpotReveal.arrive(link, over: path, returnedTo: returnedTo, parked: parkedShares)
+      parkedShares = landed.parked
+      if let open = landed.open { setPath([open]) }
     default: setPath([link])
     }
   }
 
   private func clearBanner() {
-    if savedLink != nil { savedLink = nil } else { parkedShare = nil }
+    if savedLink != nil { savedLink = nil } else if !parkedShares.isEmpty { parkedShares.removeFirst() }
   }
 
   @ViewBuilder private var loadingPlan: some View {
