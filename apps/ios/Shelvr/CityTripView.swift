@@ -255,7 +255,7 @@ struct CityTripView: View {
         .padding(.bottom, 24)
       }
       .scrollBounceBehavior(.basedOnSize)
-      .disabled(busy)
+      .disabled(writing)
       .onChange(of: scrollTarget) { _, target in
         guard let target else { return }
         withAnimation(.snappy) { proxy.scrollTo(target, anchor: .top) }
@@ -267,7 +267,9 @@ struct CityTripView: View {
 
   private static let listTop = "trip-list-top"
 
-  private var changingDays: Bool { busy || savingStarts.values.contains { $0 > 0 } }
+  private var writing: Bool { busy || editGate.busy }
+
+  private var changingDays: Bool { writing || savingStarts.values.contains { $0 > 0 } }
 
   private func position(_ trip: CityTrip, _ focus: TripFocus) -> MapCameraPosition {
     let points = trip.framed(for: trip.valid(focus))
@@ -329,7 +331,8 @@ struct CityTripView: View {
         Analytics.capture("trip_plan_day_start_set", ["reset": false])
       } catch {
         savedStarts[day] = nil
-        startFailed = true
+        if SaveFailure(error) == .proRequired { editGate.askToPurchase { setStart(start, day: day) } }
+        else { startFailed = true }
       }
       savingStarts[day, default: 1] -= 1
     }
@@ -501,7 +504,7 @@ struct CityTripView: View {
   }
 
   private func change(clearPrevious: Bool = true, _ operation: @escaping @MainActor () async throws -> Void) {
-    guard !busy else { return }
+    guard !writing else { return }
     busy = true
     editFailed = false
     if clearPrevious { undo = nil }
@@ -628,7 +631,7 @@ private struct TripStartSheet: View {
         Analytics.capture("trip_plan_start_changed")
         dismiss()
       } catch {
-        if SaveFailure(error) == .proRequired { return gate.askToPurchase() }
+        if SaveFailure(error) == .proRequired { return gate.askToPurchase { save() } }
         failed = true
         AccessibilityNotification.Announcement(copy("tripPlanner.editFailed")).post()
         adopt(latest)

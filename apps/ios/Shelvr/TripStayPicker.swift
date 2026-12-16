@@ -288,7 +288,7 @@ struct TripStayEditSheet: View {
         Analytics.capture("trip_plan_stay_set", ["removed": stay == nil, "pinned": stay?.point != nil])
         dismiss()
       } catch {
-        if SaveFailure(error) == .proRequired { return gate.askToPurchase() }
+        if SaveFailure(error) == .proRequired { return gate.askToPurchase { save() } }
         failed = true
         AccessibilityNotification.Announcement(copy("tripPlanner.editFailed")).post()
       }

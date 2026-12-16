@@ -45,6 +45,6 @@ struct TripStopEditor: View {
     busy = true
     defer { busy = false }
     do { try await backend.updateStop(stop, time: time, note: note); changed(); dismiss() }
-    catch { if SaveFailure(error) == .proRequired { gate.askToPurchase() } else { failed = true } }
+    catch { if SaveFailure(error) == .proRequired { gate.askToPurchase { await save() } } else { failed = true } }
   }
 }

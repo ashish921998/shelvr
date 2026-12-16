@@ -109,7 +109,7 @@ struct AddTripStopView: View {
         Analytics.capture("trip_plan_stop_added", ["from": from, "unplanned": day == 0])
         if !Task.isCancelled { dismiss() }
       } catch {
-        if SaveFailure(error) == .proRequired { gate.askToPurchase() }
+        if SaveFailure(error) == .proRequired { gate.askToPurchase { add(place) } }
         else if !Task.isCancelled { searchMessage = copy("tripPlanner.addFailed") }
       }
     }
