@@ -1192,6 +1192,8 @@
     <string name="tripPlanner_removeLastDay" formatted="false">Remove last day</string>
     <string name="tripPlanner_lastDayFull" formatted="false">Move %{day}’s places to another day or Unplanned first.</string>
     <string name="tripPlanner_changeStartDate" formatted="false">Change start date</string>
+    <string name="tripPlanner_addStartDate" formatted="false">Add start date</string>
+    <string name="tripPlanner_undoAvailable" formatted="false">Undo is available at the top of the trip.</string>
     <string name="tripPlanner_startDateNote" formatted="false">Your days, places and start times move to the new dates. Bookings you made elsewhere, like hotels or tables, don’t change.</string>
     <string name="tripPlanner_startDateMoved" formatted="false">This trip now starts on %{date} after a change on another device. Check the date before you save.</string>
     <string name="tripPlanner_addPlace" formatted="false">Add a place</string>

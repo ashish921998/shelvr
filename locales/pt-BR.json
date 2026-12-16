@@ -1218,6 +1218,8 @@
   "tripPlanner.removeLastDay": "Remover último dia",
   "tripPlanner.lastDayFull": "Primeiro mova os lugares do %{day} para outro dia ou para Sem dia.",
   "tripPlanner.changeStartDate": "Alterar data de início",
+  "tripPlanner.addStartDate": "Adicionar data de início",
+  "tripPlanner.undoAvailable": "Você pode desfazer no topo da viagem.",
   "tripPlanner.startDateNote": "Seus dias, lugares e horários de início acompanham as novas datas. Reservas feitas em outro lugar, como hotéis ou mesas, não mudam.",
   "tripPlanner.startDateMoved": "Esta viagem agora começa em %{date} depois de uma alteração em outro aparelho. Confira a data antes de salvar.",
   "tripPlanner.addPlace": "Adicionar um lugar",

@@ -1160,6 +1160,8 @@
   "tripPlanner.removeLastDay": "最終日を削除",
   "tripPlanner.lastDayFull": "先に%{day}の場所を別の日か「未定」に移動してください。",
   "tripPlanner.changeStartDate": "開始日を変更",
+  "tripPlanner.addStartDate": "開始日を追加",
+  "tripPlanner.undoAvailable": "旅行の上部から元に戻せます。",
   "tripPlanner.startDateNote": "日ごとの場所と開始時刻は、新しい日程に合わせて移動します。ホテルやお店など、ほかで行った予約は変わりません。",
   "tripPlanner.startDateMoved": "別のデバイスで変更されたため、この旅行は%{date}開始になりました。保存する前に日付を確認してください。",
   "tripPlanner.addPlace": "場所を追加",

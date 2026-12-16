@@ -2,6 +2,12 @@ import Combine
 import ConvexMobile
 import Foundation
 
+public enum TripUndo {
+  public static func hideAfter(assistiveTechnology: Bool) -> Duration? {
+    assistiveTechnology ? nil : .seconds(10)
+  }
+}
+
 public struct TripSavePlace: Decodable, Sendable {
   public let itemId: String
   public let name: String
@@ -95,8 +101,10 @@ extension Backend {
     try await client.mutation("tripPlannerData:setTripStay", with: args)
   }
 
-  public func setTripStartDate(_ id: String, from: String, to: String) async throws {
-    try await client.mutation("tripPlannerData:setTripStartDate", with: ["tripId": id, "from": from, "to": to])
+  public func setTripStartDate(_ id: String, from: String?, to: String) async throws {
+    var args: [String: ConvexEncodable?] = ["tripId": id, "to": to]
+    if let from { args["from"] = from }
+    try await client.mutation("tripPlannerData:setTripStartDate", with: args)
   }
 
   public func setTripDays(_ id: String, from: Int, to: Int) async throws {

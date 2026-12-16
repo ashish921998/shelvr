@@ -1192,6 +1192,8 @@
     <string name="tripPlanner_removeLastDay" formatted="false">Letzten Tag entfernen</string>
     <string name="tripPlanner_lastDayFull" formatted="false">Verschiebe die Orte von %{day} zuerst auf einen anderen Tag oder zu „Ungeplant“.</string>
     <string name="tripPlanner_changeStartDate" formatted="false">Startdatum ändern</string>
+    <string name="tripPlanner_addStartDate" formatted="false">Startdatum hinzufügen</string>
+    <string name="tripPlanner_undoAvailable" formatted="false">Rückgängig ist oben in der Reise verfügbar.</string>
     <string name="tripPlanner_startDateNote" formatted="false">Deine Tage, Orte und Startzeiten wandern mit zu den neuen Daten. Buchungen, die du woanders gemacht hast, etwa Hotels oder Tische, ändern sich nicht.</string>
     <string name="tripPlanner_startDateMoved" formatted="false">Diese Reise beginnt jetzt am %{date}, weil sie auf einem anderen Gerät geändert wurde. Prüf das Datum, bevor du speicherst.</string>
     <string name="tripPlanner_addPlace" formatted="false">Ort hinzufügen</string>

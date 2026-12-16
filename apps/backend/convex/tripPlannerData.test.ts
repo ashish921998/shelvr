@@ -1163,6 +1163,36 @@ describe("setTripStartDate", () => {
     ).rejects.toThrow("Trip changed");
   });
 
+  it("gives a trip without a date its first start date, once, keeping its days and stops", async () => {
+    const { t, base, tripId } = await setup(TRIP);
+    const before = await layout(t, tripId);
+    const add = { tripId, to: "2026-10-03" };
+    await t.mutation(api.tripPlannerData.setTripStartDate, add);
+    await t.mutation(api.tripPlannerData.setTripStartDate, {
+      ...add,
+      from: "2026-10-03",
+    });
+    await expect(
+      t.mutation(api.tripPlannerData.setTripStartDate, {
+        tripId,
+        to: "2026-10-10",
+      }),
+    ).rejects.toThrow("Trip changed");
+    expect((await base.run((ctx) => ctx.db.get(tripId)))?.startDate).toBe(
+      "2026-10-03",
+    );
+    expect(await layout(t, tripId)).toEqual(before);
+    expect(
+      await t.query(api.tripPlannerData.listTripsStarting, {
+        from: "2026-10-01",
+        to: "2026-10-31",
+      }),
+    ).toMatchObject([{ _id: tripId, startDate: "2026-10-03" }]);
+    expect(
+      await base.run((ctx) => ctx.db.query("tripEveReminders").collect()),
+    ).toEqual([]);
+  });
+
   it("refuses someone else's trip and an account without Pro", async () => {
     const { base, tripId } = await dated();
     const other = await signedInUser(base, { pro: true });

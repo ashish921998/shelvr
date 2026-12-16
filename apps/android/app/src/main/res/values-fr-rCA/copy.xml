@@ -1221,6 +1221,8 @@
     <string name="tripPlanner_removeLastDay" formatted="false">Retirer le dernier jour</string>
     <string name="tripPlanner_lastDayFull" formatted="false">Déplacez d’abord les lieux du %{day} vers un autre jour ou vers Non planifié.</string>
     <string name="tripPlanner_changeStartDate" formatted="false">Modifier la date de début</string>
+    <string name="tripPlanner_addStartDate" formatted="false">Ajouter une date de début</string>
+    <string name="tripPlanner_undoAvailable" formatted="false">Vous pouvez annuler en haut du voyage.</string>
     <string name="tripPlanner_startDateNote" formatted="false">Vos jours, lieux et heures de début suivent les nouvelles dates. Les réservations faites ailleurs, comme les hôtels ou les tables, ne changent pas.</string>
     <string name="tripPlanner_startDateMoved" formatted="false">Ce voyage commence désormais le %{date} après une modification sur un autre appareil. Vérifiez la date avant d’enregistrer.</string>
     <string name="tripPlanner_addPlace" formatted="false">Ajouter un lieu</string>

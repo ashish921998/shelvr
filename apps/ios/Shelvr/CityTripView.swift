@@ -103,6 +103,8 @@ struct CityTripView: View {
             Button(copy("tripPlanner.nameLabel")) { newName = trip.name ?? ""; renaming = true }
             if let start = trip.startDay {
               Button(copy("tripPlanner.changeStartDate")) { changingStart = TripStartChange(original: start) }
+            } else {
+              Button(copy("tripPlanner.addStartDate")) { changingStart = TripStartChange(original: nil) }
             }
             if trip.days.count < TripSetup.maxDays {
               Button(copy("tripPlanner.addDay")) { setDays(trip.days.count + 1, from: trip.days.count) }.disabled(changingDays)
@@ -165,8 +167,9 @@ struct CityTripView: View {
     }
     .onDisappear { undo = nil }
     .task(id: undoGeneration) {
-      guard undo != nil else { return }
-      try? await Task.sleep(for: .seconds(10))
+      let assistive = UIAccessibility.isVoiceOverRunning || UIAccessibility.isSwitchControlRunning
+      guard undo != nil, let wait = TripUndo.hideAfter(assistiveTechnology: assistive) else { return }
+      try? await Task.sleep(for: wait)
       if !Task.isCancelled { undo = nil }
     }
     .task(id: "\(attempt):\(sharedOnly)") {
@@ -214,6 +217,7 @@ struct CityTripView: View {
         }
         .padding(.horizontal, 20)
       }
+      undoButton
     }
     .padding(.bottom, 8)
   }
@@ -290,16 +294,23 @@ struct CityTripView: View {
     }
   }
 
-  @ViewBuilder private var notices: some View {
+  @ViewBuilder private var undoButton: some View {
     if let undo {
-      Button(copy("common.undo")) { change(clearPrevious: false) {
+      Button { change(clearPrevious: false) {
         _ = try await backend.moveTripStop(undo.0, day: undo.1.day, index: undo.1.index)
         Analytics.capture("trip_plan_edit_undone", ["action": undo.2])
         self.undo = nil
-      } }
-      .font(.subheadline.weight(.semibold)).foregroundStyle(palette.primaryText)
-      .padding(.horizontal, 20).padding(.vertical, 8)
+      } } label: {
+        Label(copy("common.undo"), systemImage: "arrow.uturn.backward")
+          .font(.subheadline.weight(.semibold)).frame(minHeight: ShelvrStyle.hitTarget)
+      }
+      .foregroundStyle(palette.primaryText)
+      .disabled(writing)
+      .padding(.horizontal, 20)
     }
+  }
+
+  @ViewBuilder private var notices: some View {
     if lastDayFull, let trip, trip.days.last?.isEmpty == false {
       Text(copy("tripPlanner.lastDayFull", ["day": dayTitle(trip.days.count)])).font(.footnote).foregroundStyle(palette.muted)
         .padding(.horizontal, 20).padding(.vertical, 8)
@@ -502,6 +513,7 @@ struct CityTripView: View {
   private func offerUndo(_ id: String, _ position: TripPosition, kind: String) {
     undoGeneration += 1
     undo = (id, position, kind)
+    AccessibilityNotification.Announcement(copy("tripPlanner.undoAvailable")).post()
   }
 
   private func move(_ stop: String, from: Int, day: Int, index: Int) {
@@ -564,8 +576,8 @@ struct CityTripView: View {
 }
 
 private struct TripStartChange: Identifiable {
-  let original: PlanDay
-  var id: String { original.key }
+  let original: PlanDay?
+  var id: String { original?.key ?? "" }
 }
 
 private struct TripStartSheet: View {
@@ -576,7 +588,7 @@ private struct TripStartSheet: View {
   @Environment(\.palette) private var palette
   @Environment(\.locale) private var locale
   @Environment(\.dismiss) private var dismiss
-  @State private var from: PlanDay
+  @State private var from: PlanDay?
   @State private var day: Date
   @State private var busy = false
   @State private var failed = false
@@ -585,11 +597,11 @@ private struct TripStartSheet: View {
   @State private var picked = false
   @State private var gate = SocialOperation(placement: "trip_edit")
 
-  init(tripID: String, from: PlanDay, current: PlanDay?) {
+  init(tripID: String, from: PlanDay?, current: PlanDay?) {
     self.tripID = tripID
     self.current = current
     _from = State(initialValue: from)
-    _day = State(initialValue: from.localDate())
+    _day = State(initialValue: (from ?? PlanDay.today()).localDate())
     _latest = State(initialValue: current)
   }
 
@@ -600,15 +612,15 @@ private struct TripStartSheet: View {
           displayedComponents: .date)
           .datePickerStyle(.graphical)
         Section {
-          Text(copy("tripPlanner.startDateNote"))
-          if movedElsewhere { Text(copy("tripPlanner.startDateMoved", ["date": shown(from)])) }
+          if from != nil { Text(copy("tripPlanner.startDateNote")) }
+          if movedElsewhere, let from { Text(copy("tripPlanner.startDateMoved", ["date": shown(from)])) }
           if failed { Text(copy("tripPlanner.editFailed")) }
         }
         .font(.footnote)
         .foregroundStyle(palette.muted)
       }
       .disabled(busy)
-      .sheetTitle(copy("tripPlanner.changeStartDate"))
+      .sheetTitle(copy(from == nil ? "tripPlanner.addStartDate" : "tripPlanner.changeStartDate"))
       .toolbar {
         ToolbarItem(placement: .cancellationAction) { Button(copy("common.cancel")) { dismiss() } }
         ToolbarItem(placement: .confirmationAction) {
@@ -642,9 +654,10 @@ private struct TripStartSheet: View {
     Task {
       defer { busy = false }
       do {
-        try await backend.setTripStartDate(tripID, from: from.key, to: to.key)
+        let added = from == nil
+        try await backend.setTripStartDate(tripID, from: from?.key, to: to.key)
         from = to
-        Analytics.capture("trip_plan_start_changed")
+        Analytics.capture("trip_plan_start_changed", ["added": added])
         dismiss()
       } catch {
         if SaveFailure(error) == .proRequired { return gate.askToPurchase { save() } }

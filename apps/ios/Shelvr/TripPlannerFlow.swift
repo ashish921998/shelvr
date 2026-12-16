@@ -11,6 +11,7 @@ struct TripPlannerFlow: View {
   @State private var setup: TripSetup
   @State private var phase = Phase.editing
   @State private var askingCountry = false
+  @State private var findingCountry = false
   @State private var choosingCountries = false
   @State private var gate = SocialOperation(placement: "plan_trip")
   @State private var request: Task<Void, Never>?
@@ -204,6 +205,7 @@ struct TripPlannerFlow: View {
             }
             .foregroundStyle(setup.canPlan ? palette.foreground : palette.onInk)
             .modifier(TripSecondaryButton(primary: !setup.canPlan, palette: palette))
+            .disabled(findingCountry)
           }
         } else {
           Button { setup.advance() } label: { Text(continueLabel).bold().frame(maxWidth: .infinity) }
@@ -315,9 +317,21 @@ struct TripPlannerFlow: View {
   }
 
   private func setUpMyself() {
-    guard !busy, visible, setup.canSetUpMyself else { return }
+    guard !busy, !findingCountry, visible, setup.canSetUpMyself else { return }
     if setup.countries.isEmpty {
-      askingCountry = true
+      findingCountry = true
+      let city = setup.city
+      request = Task {
+        let code = await CityCountry.code(of: city, backend: backend)
+        findingCountry = false
+        guard !Task.isCancelled, visible, setup.city == city, setup.countries.isEmpty else { return }
+        guard let code else {
+          askingCountry = true
+          return
+        }
+        setup.chooseCountries([code], keepingCity: true)
+        await createBlankTrip()
+      }
       return
     }
     request = Task { await createBlankTrip() }
@@ -500,5 +514,23 @@ struct TripChipFlow: Layout {
       }
     }
     return rows
+  }
+}
+
+@MainActor private enum CityCountry {
+  static func code(of city: String, backend: Backend) async -> String? {
+    var allowed = false
+    do {
+      for try await answer in backend.query("aiConsent:allowed", with: [:], as: Bool.self) {
+        allowed = answer
+        break
+      }
+    } catch { return nil }
+    guard allowed, !Task.isCancelled else { return nil }
+    let request = MKLocalSearch.Request()
+    request.naturalLanguageQuery = city
+    request.resultTypes = .address
+    guard let place = try? await MKLocalSearch(request: request).start().mapItems.first?.placemark else { return nil }
+    return TripSetup.lookedUpCountry(city: city, locality: place.locality, code: place.isoCountryCode)
   }
 }

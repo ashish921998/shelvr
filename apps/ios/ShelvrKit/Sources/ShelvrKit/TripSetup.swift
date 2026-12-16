@@ -280,6 +280,13 @@ public struct TripSetup: Sendable, Equatable {
     }?.country
   }
 
+  public static func lookedUpCountry(city: String, locality: String?, code: String?) -> String? {
+    guard let locality, let code = code?.uppercased(), BlankTrip.countryCodes.contains(code),
+      locality.compare(city.trimmingCharacters(in: .whitespacesAndNewlines), options: [.caseInsensitive, .diacriticInsensitive])
+        == .orderedSame else { return nil }
+    return code
+  }
+
   public static func country(inLabel label: String, locale: String) -> String? {
     guard let last = label.split(separator: ",").last, label.contains(",") else { return nil }
     let name = last.trimmingCharacters(in: .whitespacesAndNewlines)

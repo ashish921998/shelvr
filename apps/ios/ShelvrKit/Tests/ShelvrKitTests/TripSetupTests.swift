@@ -188,6 +188,20 @@ import Testing
   #expect(TripSetup.knownCountry("Atlantis") == nil)
 }
 
+@Test func aLookedUpCountryCountsOnlyForThatCity() {
+  #expect(TripSetup.lookedUpCountry(city: "Kyoto", locality: "Kyoto", code: "jp") == "JP")
+  #expect(TripSetup.lookedUpCountry(city: " montreal ", locality: "Montréal", code: "CA") == "CA")
+  #expect(TripSetup.lookedUpCountry(city: "Springfield", locality: "Chicago", code: "US") == nil)
+  #expect(TripSetup.lookedUpCountry(city: "Kyoto", locality: nil, code: "JP") == nil)
+  #expect(TripSetup.lookedUpCountry(city: "Kyoto", locality: "Kyoto", code: nil) == nil)
+  #expect(TripSetup.lookedUpCountry(city: "Kyoto", locality: "Kyoto", code: "EU") == nil)
+}
+
+@Test func undoStaysUntilUsedWhileAssistiveTechnologyRuns() {
+  #expect(TripUndo.hideAfter(assistiveTechnology: false) == .seconds(10))
+  #expect(TripUndo.hideAfter(assistiveTechnology: true) == nil)
+}
+
 @Test func aSearchLabelNamesTheCountryOfItsCity() {
   #expect(TripSetup.country(inLabel: "Porto, Portugal", locale: "en") == "PT")
   #expect(TripSetup.country(inLabel: "Austin, TX, United States", locale: "fr") == "US")
