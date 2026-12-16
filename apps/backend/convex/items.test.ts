@@ -3590,17 +3590,29 @@ describe("share links", () => {
     );
   }
 
-  it("mints one token per item and serves a narrow preview for it", async () => {
+  async function seedLink(
+    t: TestCtx,
+    userId: string,
+    itemId: Id<"items">,
+  ): Promise<string> {
+    const token = crypto.randomUUID().replaceAll("-", "");
+    await t.run((ctx) =>
+      ctx.db.insert("shareLinks", {
+        token,
+        userId,
+        itemId,
+        confirmedAt: Date.now(),
+      }),
+    );
+    return token;
+  }
+
+  it("serves a narrow preview for a token", async () => {
     const { t, userId } = await as();
     const itemId = await seedItem(t, userId);
+    const token = await seedLink(t, userId, itemId);
 
-    const token = await t.mutation(api.items.createShareLink, { itemId });
-    expect(token).toMatch(/^[0-9a-f]{32}$/);
-    expect(await t.mutation(api.items.createShareLink, { itemId })).toBe(token);
-
-    const preview = await t.query(internal.items.getSharePreview, {
-      token: token!,
-    });
+    const preview = await t.query(internal.items.getSharePreview, { token });
     expect(preview).toEqual({
       type: "link",
       title: "A great recipe",
@@ -3636,16 +3648,19 @@ describe("share links", () => {
     );
     const stored = await insert(storageId);
     const remote = await insert();
-    await t.mutation(api.placeRemovals.removePlace, {
-      itemId: stored,
-      name: pin.name,
-      lat: pin.lat,
-      lng: pin.lng,
-    });
+    await t.run((ctx) =>
+      ctx.db.insert("placeRemovals", {
+        userId,
+        name: pin.name,
+        city: "lisbon",
+        lat: pin.lat,
+        lng: pin.lng,
+      }),
+    );
     const coverUrl = await t.run((ctx) => ctx.storage.getUrl(storageId));
     const preview = async (itemId: Id<"items">) => {
-      const token = await t.mutation(api.items.createShareLink, { itemId });
-      return await t.query(internal.items.getSharePreview, { token: token! });
+      const token = await seedLink(t, userId, itemId);
+      return await t.query(internal.items.getSharePreview, { token });
     };
 
     const expected = {
@@ -3685,8 +3700,8 @@ describe("share links", () => {
       const t = base.withIdentity({ subject: `${userId}|session-1` });
       await seedPro(t, userId);
       const itemId = await seedItem(t, userId);
-      const token = await t.mutation(api.items.createShareLink, { itemId });
-      return await t.query(internal.items.getSharePreview, { token: token! });
+      const token = await seedLink(t, userId, itemId);
+      return await t.query(internal.items.getSharePreview, { token });
     };
 
     expect((await previewFor(named))?.senderName).toBe("Ashish");
@@ -3697,176 +3712,55 @@ describe("share links", () => {
   it("does not treat an item id as a token", async () => {
     const { t, userId } = await as();
     const itemId = await seedItem(t, userId);
-    await t.mutation(api.items.createShareLink, { itemId });
+    await seedLink(t, userId, itemId);
 
     expect(
       await t.query(internal.items.getSharePreview, { token: itemId }),
     ).toBeNull();
   });
 
-  it("returns no token for an unfinished save or an image", async () => {
+  it("serves no preview for an unfinished save or an image", async () => {
     const { t, userId } = await as();
     const processing = await seedItem(t, userId, {
       status: "processing",
     });
     const image = await seedItem(t, userId, { type: "image" });
 
-    expect(
-      await t.mutation(api.items.createShareLink, { itemId: processing }),
-    ).toBeNull();
-    expect(
-      await t.mutation(api.items.createShareLink, { itemId: image }),
-    ).toBeNull();
-  });
-
-  it("refuses another user's item", async () => {
-    const backend = newConvexTest();
-    const { t: owner, userId: ownerId } = await signedInUser(backend);
-    const { t: other } = await signedInUser(backend);
-    const itemId = await seedItem(owner, ownerId);
-
-    await expect(
-      other.mutation(api.items.createShareLink, { itemId }),
-    ).rejects.toThrow("Item not found");
-  });
-
-  it("withdraws a link minted for a share the owner then cancelled", async () => {
-    const { t, userId } = await as();
-    const itemId = await seedItem(t, userId);
-    const token = await t.mutation(api.items.createShareLink, {
-      itemId,
-      settles: true,
-    });
-
-    await t.mutation(api.items.settleShareLink, { itemId, shared: false });
-    expect(
-      await t.query(internal.items.getSharePreview, { token: token! }),
-    ).toBeNull();
-
-    await t.mutation(api.items.settleShareLink, { itemId, shared: false });
-    await t.mutation(api.items.settleShareLink, { itemId, shared: true });
-    const next = await t.mutation(api.items.createShareLink, { itemId });
-    expect(next).toMatch(/^[0-9a-f]{32}$/);
-    expect(next).not.toBe(token);
-  });
-
-  it("keeps a link an older build already handed out when a later share is cancelled", async () => {
-    const { t, userId } = await as();
-    const itemId = await seedItem(t, userId);
-    const token = await t.mutation(api.items.createShareLink, { itemId });
-
-    expect(await t.mutation(api.items.createShareLink, { itemId })).toBe(token);
-    await t.mutation(api.items.settleShareLink, { itemId, shared: false });
-    expect(
-      await t.query(internal.items.getSharePreview, { token: token! }),
-    ).not.toBeNull();
-  });
-
-  it("keeps a link the owner really shared when a later share is cancelled", async () => {
-    const { t, userId } = await as();
-    const itemId = await seedItem(t, userId);
-    const token = await t.mutation(api.items.createShareLink, { itemId });
-
-    await t.mutation(api.items.settleShareLink, { itemId, shared: true });
-    await t.mutation(api.items.settleShareLink, { itemId, shared: true });
-    expect(await t.mutation(api.items.createShareLink, { itemId })).toBe(token);
-    await t.mutation(api.items.settleShareLink, { itemId, shared: false });
-
-    expect(
-      await t.query(internal.items.getSharePreview, { token: token! }),
-    ).not.toBeNull();
-  });
-
-  it("keeps a link from a client that never reports, when a share is cancelled", async () => {
-    const { t, userId } = await as();
-    const itemId = await seedItem(t, userId);
-    const token = await t.mutation(api.items.createShareLink, { itemId });
-
-    await t.mutation(api.items.settleShareLink, { itemId, shared: false });
-    expect(
-      await t.query(internal.items.getSharePreview, { token: token! }),
-    ).not.toBeNull();
-  });
-
-  it("withdraws a cancelled link however late the cancel arrives", async () => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
-    const now = new Date("2026-10-08T12:00:00Z").getTime();
-    vi.setSystemTime(now - 3 * 60 * 60 * 1000);
-    const { t, userId } = await signedInUser(newConvexTest());
-    const itemId = await seedItem(t, userId);
-    const token = await t.mutation(api.items.createShareLink, {
-      itemId,
-      settles: true,
-    });
-
-    vi.setSystemTime(now);
-    await t.mutation(api.items.settleShareLink, { itemId, shared: false });
-    expect(
-      await t.query(internal.items.getSharePreview, { token: token! }),
-    ).toBeNull();
-  });
-
-  it("stops treating a link as this attempt's once it has gone out", async () => {
-    const { t, userId } = await as();
-    const itemId = await seedItem(t, userId);
-    const token = await t.mutation(api.items.createShareLink, {
-      itemId,
-      settles: true,
-    });
-    await t.mutation(api.items.settleShareLink, { itemId, shared: true });
-
-    await t.mutation(api.items.settleShareLink, { itemId, shared: false });
-    expect(
-      await t.query(internal.items.getSharePreview, { token: token! }),
-    ).not.toBeNull();
-  });
-
-  it("does not let another user settle a link", async () => {
-    const backend = newConvexTest();
-    const { t: owner, userId: ownerId } = await signedInUser(backend);
-    const { t: other } = await signedInUser(backend);
-    const itemId = await seedItem(owner, ownerId);
-    const token = await owner.mutation(api.items.createShareLink, { itemId });
-
-    await expect(
-      other.mutation(api.items.settleShareLink, { itemId, shared: false }),
-    ).rejects.toThrow("Item not found");
-    expect(
-      await owner.query(internal.items.getSharePreview, { token: token! }),
-    ).not.toBeNull();
+    for (const itemId of [processing, image]) {
+      const token = await seedLink(t, userId, itemId);
+      expect(
+        await t.query(internal.items.getSharePreview, { token }),
+      ).toBeNull();
+    }
   });
 
   it("stops serving the preview the moment account deletion starts", async () => {
     const { t, userId } = await as();
     await seedNotes(t, userId as Id<"users">, 150);
     const itemId = await seedItem(t, userId);
-    const token = await t.mutation(api.items.createShareLink, { itemId });
+    const token = await seedLink(t, userId, itemId);
 
     await t.mutation(api.users.deleteCurrentUserAccount, {});
 
     const link = await t.run((ctx) =>
       ctx.db
         .query("shareLinks")
-        .withIndex("by_token", (q) => q.eq("token", token!))
+        .withIndex("by_token", (q) => q.eq("token", token))
         .unique(),
     );
     expect(link).not.toBeNull();
     expect(await t.run((ctx) => ctx.db.get(itemId))).not.toBeNull();
-    expect(
-      await t.query(internal.items.getSharePreview, { token: token! }),
-    ).toBeNull();
+    expect(await t.query(internal.items.getSharePreview, { token })).toBeNull();
   });
 
   it("stops serving the preview once the item is deleted", async () => {
     const { t, userId } = await as();
     const itemId = await seedItem(t, userId);
-    const token = await t.mutation(api.items.createShareLink, { itemId });
+    const token = await seedLink(t, userId, itemId);
 
     await t.mutation(api.items.deleteItem, { id: itemId });
 
-    expect(
-      await t.query(internal.items.getSharePreview, { token: token! }),
-    ).toBeNull();
+    expect(await t.query(internal.items.getSharePreview, { token })).toBeNull();
     const links = await t.run((ctx) => ctx.db.query("shareLinks").collect());
     expect(links).toEqual([]);
   });

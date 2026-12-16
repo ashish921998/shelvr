@@ -397,21 +397,6 @@ export const setSaveReminders = authedMutation({
   },
 });
 
-export const unregisterDevice = authedMutation({
-  args: { token: v.string() },
-  returns: v.null(),
-  handler: async (ctx, args) => {
-    const { userId } = ctx;
-    const device = await ctx.db
-      .query("notificationDevices")
-      .withIndex("by_token", (q) => q.eq("token", args.token))
-      .unique();
-    if (device?.userId === userId)
-      await ctx.db.patch(device._id, { enabled: false });
-    return null;
-  },
-});
-
 export const unregisterInstallation = mutation({
   args: {
     token: v.string(),

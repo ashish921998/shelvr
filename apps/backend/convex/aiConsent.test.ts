@@ -425,9 +425,16 @@ describe("the onboarding demo save", () => {
   it("finishes without the model for a user who declined", async () => {
     const t = await signedIn();
     await t.mutation(api.aiConsent.setConsent, { granted: false });
-    const { itemId } = await t.mutation(api.demo.createDemoItem, {
+    const itemId = await processing(t, {
+      type: "link",
       url: "https://example.com/blocked",
     });
+    await t.run((ctx) =>
+      ctx.scheduler.runAfter(0, internal.ai.processItem, {
+        itemId,
+        runId: "run-1",
+      }),
+    );
     await t.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
     expect((await t.run((ctx) => ctx.db.get(itemId)))?.status).toBe("ready");
     await expectNoThirdPartyCall();

@@ -10,15 +10,18 @@ struct TripSummaryHeader: View {
   var confirmInvite: () -> Void = {}
   @Environment(\.copy) private var copy
   @Environment(\.palette) private var palette
+  @Environment(\.dynamicTypeSize) private var typeSize
 
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
       HStack(spacing: 12) {
-        Color.secondary.opacity(0.12)
-          .overlay { LibraryCityPhoto(city: LibraryCity(named: trip.city), height: 52, sceneryOnly: true) }
-          .frame(width: 52, height: 52)
-          .clipShape(RoundedRectangle(cornerRadius: ShelvrStyle.Radius.tile, style: .continuous))
-          .accessibilityHidden(true)
+        if !typeSize.isAccessibilitySize {
+          Color.secondary.opacity(0.12)
+            .overlay { LibraryCityPhoto(city: LibraryCity(named: trip.city), height: 52, sceneryOnly: true) }
+            .frame(width: 52, height: 52)
+            .clipShape(RoundedRectangle(cornerRadius: ShelvrStyle.Radius.tile, style: .continuous))
+            .accessibilityHidden(true)
+        }
         VStack(alignment: .leading, spacing: 2) {
           Text(trip.name ?? copy("tripPlanner.tripTitle", ["city": trip.city]))
             .font(.title3.bold()).foregroundStyle(palette.foreground).lineLimit(2)
@@ -26,8 +29,9 @@ struct TripSummaryHeader: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
-        if let invite { inviteButton(invite) }
+        if let invite, !typeSize.isAccessibilitySize { inviteButton(invite) }
       }
+      if let invite, typeSize.isAccessibilitySize { inviteButton(invite) }
       stayRow
     }
     .padding(.horizontal, 20)
@@ -57,7 +61,8 @@ struct TripSummaryHeader: View {
     let row = Label(label, systemImage: trip.stay == nil ? "plus" : "bed.double")
       .font(.subheadline.weight(.semibold))
       .foregroundStyle(trip.stay == nil ? palette.primaryText : palette.foreground)
-      .lineLimit(1)
+      .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+      .fixedSize(horizontal: false, vertical: true)
       .frame(maxWidth: .infinity, alignment: .leading)
     if let editStay {
       Button(action: editStay) {
