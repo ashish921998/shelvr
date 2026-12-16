@@ -254,6 +254,7 @@ export type AnalyticsEventProperties = {
   starter_reel_saved: { city: string; from: "explore" | "map" };
   map_place_opened: { card: boolean; source: "own" | "discover" };
   map_search_result_opened: Record<string, never>;
+  map_focus_shown: { exact: boolean; overview?: boolean };
   city_plan_started: {
     kind: "date" | "trip";
     from: "go_out" | "direct" | "city" | "map";
@@ -361,6 +362,7 @@ export type AnalyticsEventProperties = {
     waited_ms: number;
   };
   share_spots_city_opened: { pin_count: number };
+  share_spots_map_opened: { pin_count: number; city_count: number };
   share_spots_place_removed: { pin_count: number };
   share_spots_place_restored: { pin_count: number };
   share_spots_fix_opened: { pin_count: number; staged_removals: number };
