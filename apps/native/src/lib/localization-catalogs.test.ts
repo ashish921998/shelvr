@@ -255,11 +255,7 @@ it("commits reproducible catalogs, message types and native resources", () => {
   ).not.toThrow();
 });
 
-it.each([
-  "%{formattedCount} saves, %{formattedCount} waiting",
-  "Saved things are waiting",
-  "%{formattedCount} saves in %{space}",
-])("rejects unsupported digest placeholders before writing: %s", (body) => {
+function generateFrom(english: Record<string, unknown>) {
   const root = fileURLToPath(new URL("../../../../", import.meta.url));
   const fixture = mkdtempSync(join(tmpdir(), "shelvr-localization-"));
   try {
@@ -274,24 +270,49 @@ it.each([
       join(fixture, "locales/localization.config.json"),
       JSON.stringify({ storeLocales: { "en-US": "en" } }),
     );
-    writeFileSync(
-      join(fixture, "locales/en.json"),
-      JSON.stringify({
-        ...en,
-        "digest.waitingCount": { one: body, other: body },
-      }),
-    );
+    writeFileSync(join(fixture, "locales/en.json"), JSON.stringify(english));
     const result = spawnSync(
       process.execPath,
       [join(fixture, "tools/generate-localizations.mjs")],
       { encoding: "utf8" },
     );
-    expect(result.status).toBe(1);
-    expect(result.stderr).toContain(
-      "digest.waitingCount must contain exactly these placeholders: %{formattedCount}",
-    );
-    expect(existsSync(join(fixture, "apps/native/locales"))).toBe(false);
+    return {
+      status: result.status,
+      stderr: result.stderr,
+      wrote: existsSync(join(fixture, "apps")),
+    };
   } finally {
     rmSync(fixture, { recursive: true, force: true });
   }
+}
+
+it.each([
+  "%{formattedCount} saves, %{formattedCount} waiting",
+  "Saved things are waiting",
+  "%{formattedCount} saves in %{space}",
+])("rejects unsupported digest placeholders before writing: %s", (body) => {
+  const result = generateFrom({
+    ...en,
+    "digest.waitingCount": { one: body, other: body },
+  });
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain(
+    "digest.waitingCount must contain exactly these placeholders: %{formattedCount}",
+  );
+  expect(result.wrote).toBe(false);
 });
+
+it.each(["\uFEFF", "\x1C", "\x1F"])(
+  "rejects a byte order mark or control character before writing: %j",
+  (character) => {
+    const result = generateFrom({
+      ...en,
+      "tripShare.manage": `${en["tripShare.manage"]}${character}`,
+    });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(
+      "en: tripShare.manage contains a byte order mark or control character",
+    );
+    expect(result.wrote).toBe(false);
+  },
+);
