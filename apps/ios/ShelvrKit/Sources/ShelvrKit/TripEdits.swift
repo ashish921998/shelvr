@@ -43,15 +43,7 @@ public enum TripEdit {
   public static func alreadyOnTrip(_ place: TripSearchPlace, trip: CityTrip) -> Bool {
     (trip.days.flatMap { $0 } + trip.unplanned).contains { stop in
       if let first = stop.appleId, let second = place.appleId { return first == second }
-      guard CityPlace.km(stop.lat, stop.lng, place.lat, place.lng) <= 0.3 else { return false }
-      if CityPlace.key(stop.name) == CityPlace.key(place.name) { return true }
-      func words(_ name: String) -> [Substring] {
-        name.folding(options: [.widthInsensitive, .diacriticInsensitive], locale: nil)
-          .lowercased().filter { !"'’ʼ".contains($0) }.split { !$0.isLetter && !$0.isNumber }
-      }
-      let a = words(stop.name), b = words(place.name)
-      let (short, long) = a.count <= b.count ? (a, b) : (b, a)
-      return !short.isEmpty && (0...(long.count - short.count)).contains { long[$0...].starts(with: short) }
+      return PlaceIdentity.nearNamesake(stop.name, stop.lat, stop.lng, place.name, place.lat, place.lng)
     }
   }
 
