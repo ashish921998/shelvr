@@ -128,7 +128,7 @@ struct CityDateView: View {
       }
     }
     .sheet(isPresented: $editingWhen, onDismiss: { if showsSaved, day == savedDay { Task { await saveTime() } } }) {
-      DateWhenSheet(day: $day, minutes: $minutes) { timeEdited = true }
+      DateWhenSheet(day: $day, minutes: $minutes, city: city) { timeEdited = true }
     }
     .sheet(isPresented: $previewing) { DateInviteSheet(text: inviteText) }
     .confirmationDialog(copy("common.delete"), isPresented: $confirmingDelete, titleVisibility: .visible) {
@@ -649,7 +649,9 @@ struct CityDateView: View {
   }
 
   private func finishMatchingEdit(at id: String, stops: [EveningStop], kind: String?) async {
-    if let replacing, replacing._id != id { await save(stops, kind: kind) } else { finishEdit(at: id, on: day) }
+    guard let replacing else { return finishEdit(at: id, on: day) }
+    let timeChanged = timeEdited && chosenTime?.minute != replacing.time?.minute
+    if replacing._id != id || timeChanged { await save(stops, kind: kind) } else { finishEdit(at: id, on: day) }
   }
 
   private func finishEdit(at id: String, on day: PlanDay) {

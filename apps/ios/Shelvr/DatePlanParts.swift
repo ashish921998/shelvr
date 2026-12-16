@@ -121,6 +121,7 @@ struct DateEveningMap: View {
 struct DateWhenSheet: View {
   @Binding var day: PlanDay
   @Binding var minutes: Int?
+  let city: String
   let timeEdited: () -> Void
   @Environment(\.copy) private var copy
   @Environment(\.palette) private var palette
@@ -144,7 +145,7 @@ struct DateWhenSheet: View {
             }
             .buttonStyle(.bordered).buttonBorderShape(.capsule).tint(palette.primaryText)
           }
-          Text(copy("datePlan.timeNote")).font(.footnote).foregroundStyle(palette.muted)
+          Text(copy("datePlan.timeNote", ["city": city])).font(.footnote).foregroundStyle(palette.muted)
         }
         .padding(ShelvrStyle.Space.screen)
       }
