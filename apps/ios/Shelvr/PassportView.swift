@@ -88,15 +88,15 @@ struct PassportView: View {
     }
     .task(id: retry) {
       await watch("placeVisits:listPassportStamps", [PassportStamp].self) {
-        if cardCity == nil, !opened { opened = true; Analytics.capture("passport_opened", ["places": $0.count]) }
-        stamps = $0
+        if cardCity == nil, !opened, !$0.cached { opened = true; Analytics.capture("passport_opened", ["places": $0.value.count]) }
+        stamps = $0.value
       }
     }
     .task(id: retry) {
-      await watch("cityStamps:listCityStamps", [PassportCityStamp].self) { cities = $0 }
+      await watch("cityStamps:listCityStamps", [PassportCityStamp].self) { cities = $0.value }
     }
     .task(id: retry) {
-      await watch("placeVisits:cityCompletion", [PassportCompletion].self) { completion = $0 }
+      await watch("placeVisits:cityCompletion", [PassportCompletion].self) { completion = $0.value }
     }
   }
 
@@ -104,10 +104,10 @@ struct PassportView: View {
     cities != nil || errors.contains("cityStamps:listCityStamps")
   }
 
-  private func watch<Row: Decodable>(_ name: String, _ type: Row.Type, set: (Row) -> Void) async {
+  private func watch<Row: Decodable>(_ name: String, _ type: Row.Type, set: (Fetched<Row>) -> Void) async {
     errors.remove(name)
     do {
-      for try await row in backend.query(name, as: type) {
+      for try await row in backend.fetchedQuery(name, as: type) {
         try Task.checkCancellation()
         set(row)
       }
