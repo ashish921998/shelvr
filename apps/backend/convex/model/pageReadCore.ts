@@ -381,7 +381,7 @@ export const PAGE_FETCH_OPTIONS = {
   },
 } as const;
 
-function recipeFromMarkup(
+export function recipeFromMarkup(
   html: string,
   truncated: true | undefined,
 ): Recipe | undefined {

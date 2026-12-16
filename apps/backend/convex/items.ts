@@ -938,12 +938,6 @@ export async function readShareProgress(
   };
 }
 
-export const shareProgress = authedQuery({
-  args: { id: v.id("items") },
-  returns: shareProgressValidator,
-  handler: (ctx, { id }) => readShareProgress(ctx, ctx.userId, id),
-});
-
 export const itemForOperation = authedQuery({
   args: { operationId: v.string() },
   returns: v.union(v.id("items"), v.null()),
@@ -2649,7 +2643,7 @@ export const finalizeItem = internalMutation({
     ) {
       await safeDeleteStorage(ctx, item.storageId);
     }
-    if (item.status !== "ready") {
+    if (item.status === "processing") {
       await scheduleProcessedTelemetry(ctx, item, {
         status: "ready",
         enrichment,

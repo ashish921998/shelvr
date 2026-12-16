@@ -168,22 +168,6 @@ describe("blank trip setup", () => {
       days: [[], ["Time Out Market"], []],
       unplanned: [],
     });
-    expect(
-      await t.mutation(api.tripPlannerData.fillBlankTripDay, {
-        tripId,
-        day: 1,
-      }),
-    ).toBe(1);
-    expect(
-      await t.mutation(api.tripPlannerData.fillBlankTripDay, {
-        tripId,
-        day: 1,
-      }),
-    ).toBe(0);
-    expect(await layout(t, tripId)).toEqual({
-      days: [["Manteigaria"], ["Time Out Market"], []],
-      unplanned: [],
-    });
     const other = await signedInUser(base, { pro: true });
     expect(
       await other.t.query(api.tripPlannerData.getTripPlan, { tripId }),
@@ -1359,19 +1343,13 @@ async function countryTrip(stay?: typeof PARIS_STAY) {
 }
 
 describe("a trip with no base city", () => {
-  it("finds saves near the stay for Fill my day, From your saves and adding a stop", async () => {
+  it("finds saves near the stay for From your saves and adding a stop", async () => {
     const { t, itemId, tripId } = await countryTrip(PARIS_STAY);
     expect(
       (await t.query(api.tripPlannerData.tripSavePlaces, { tripId })).map(
         (place) => place.name,
       ),
     ).toEqual(["Du Pain et des Idées"]);
-    expect(
-      await t.mutation(api.tripPlannerData.fillBlankTripDay, {
-        tripId,
-        day: 1,
-      }),
-    ).toBe(1);
     await expect(
       t.mutation(api.tripPlannerData.addTripStop, {
         tripId,
@@ -1380,7 +1358,7 @@ describe("a trip with no base city", () => {
       }),
     ).rejects.toThrow("Place not found");
     expect(await layout(t, tripId)).toEqual({
-      days: [["Du Pain et des Idées"], []],
+      days: [[], []],
       unplanned: [],
     });
   });
@@ -1453,12 +1431,6 @@ describe("a trip with no base city", () => {
     expect(
       await t.query(api.tripPlannerData.tripSavePlaces, { tripId }),
     ).toEqual([]);
-    expect(
-      await t.mutation(api.tripPlannerData.fillBlankTripDay, {
-        tripId,
-        day: 1,
-      }),
-    ).toBe(0);
   });
 });
 
