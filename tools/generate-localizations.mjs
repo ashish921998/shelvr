@@ -1,19 +1,24 @@
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import { format } from "prettier";
 import * as pluralCategories from "make-plural/pluralCategories";
 
 async function writeGenerated(path, contents) {
-  const formatted = await format(contents, {
-    filepath: path,
-    parser: path.endsWith(".ts") ? "typescript" : "json",
-    printWidth: 80,
-  });
+  const formatted = path.endsWith(".xml")
+    ? contents
+    : await format(contents, {
+        filepath: path,
+        parser: path.endsWith(".ts") ? "typescript" : "json",
+        printWidth: 80,
+      });
   if (process.argv.includes("--check")) {
     if (readFileSync(path, "utf8") !== formatted)
       throw new Error(`Stale generated localization: ${path}`);
-  } else writeFileSync(path, formatted);
+  } else {
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, formatted);
+  }
 }
 
 const native = fileURLToPath(new URL("../apps/native/", import.meta.url));
@@ -95,7 +100,6 @@ const photos = "permissions.photosUsage";
 const photosAdd = "permissions.photosAddUsage";
 const calendar = "permissions.calendarUsage";
 const location = "permissions.locationUsage";
-mkdirSync(resolve(native, "locales"), { recursive: true });
 for (const { locale, messages } of catalogs) {
   const nativeStrings = {
     ios: {
@@ -203,3 +207,61 @@ export type TextMessageKey = { [K in MessageKey]: MessageParams[K] extends undef
 export type MessageArgs<K extends MessageKey> = MessageParams[K] extends undefined ? [] : [values: MessageParams[K]];
 `,
 );
+
+const androidRes = fileURLToPath(
+  new URL("../apps/android/app/src/main/res/", import.meta.url),
+);
+const quantities = ["zero", "one", "two", "few", "many", "other"];
+const androidEscapes = {
+  "\\": "\\\\",
+  "'": "\\'",
+  '"': '\\"',
+  "\n": "\\n",
+  "\t": "\\t",
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+};
+const androidText = (text) => {
+  const escaped =
+    (/^[@?]/.test(text) ? "\\" : "") +
+    text.replace(/[\\'"\n\t&<>]/g, (char) => androidEscapes[char]);
+  return escaped !== escaped.trim() || escaped.includes("  ")
+    ? `"${escaped}"`
+    : escaped;
+};
+for (const { locale, messages } of catalogs) {
+  const resources = Object.keys(source).map((key) => {
+    const name = key.replaceAll(".", "_");
+    const message = messages[key];
+    if (typeof message === "string")
+      return `    <string name="${name}" formatted="false">${androidText(message)}</string>`;
+    const items = quantities
+      .filter((quantity) => Object.hasOwn(message, quantity))
+      .map(
+        (quantity) =>
+          `        <item quantity="${quantity}">${androidText(message[quantity])}</item>`,
+      );
+    return [
+      `    <plurals name="${name}" tools:ignore="ImpliedQuantity,UnusedQuantity">`,
+      ...items,
+      "    </plurals>",
+    ].join("\n");
+  });
+  const [language, region] = locale.split("-");
+  const directory =
+    locale === "en"
+      ? "values"
+      : `values-${language}${region ? `-r${region}` : ""}`;
+  await writeGenerated(
+    resolve(androidRes, `${directory}/copy.xml`),
+    [
+      '<?xml version="1.0" encoding="utf-8"?>',
+      `<!-- Generated from locales/${locale}.json by pnpm localization:generate. Do not edit. -->`,
+      '<resources xmlns:tools="http://schemas.android.com/tools">',
+      `    <string name="copy_locale">${locale}</string>`,
+      ...resources,
+      "</resources>\n",
+    ].join("\n"),
+  );
+}

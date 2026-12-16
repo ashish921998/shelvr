@@ -31,7 +31,8 @@ Use `pnpm`. `pnpm run check` from the repo root runs the full local gate, includ
 audit. GitHub CI runs `check:code`. The pre-push hook runs Git's whitespace and conflict-marker check
 on the branch changes. Use focused local checks while iterating. `pnpm dev` does not start the
 backend: run `pnpm --filter backend exec convex dev` in a second terminal, which also keeps
-`convex/_generated/*` in sync. After changing copy in `locales/`, run `pnpm localization:generate`.
+`convex/_generated/*` in sync. After changing copy in `locales/`, run `pnpm localization:generate`;
+it writes every generated copy file, the Android `copy.xml` resources included.
 
 Before UI work read [design system](docs/architecture/design-system.md); before visible copy
 read [localization](docs/architecture/localization.md); before simulator QA read

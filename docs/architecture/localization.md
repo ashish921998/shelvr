@@ -68,13 +68,14 @@ pnpm run check
 ```
 
 The generator validates full key and placeholder parity before changing any
-outputs, then emits the static Metro catalog imports and iOS permission resources
-under `apps/native/locales/`. Do not hand-edit these generated outputs. Native
-permission prompts use the same translations as the app catalog. Catalog tests
-check completeness, CLDR categories, protected brand names, untranslated sentences
-and resources. A generator `--check` run in the tests verifies committed generated
-outputs are reproducible. Source checks inspect visible JSX text, custom label
-props, navigation option titles and alert copy. These checks complement typed keys;
+outputs, then emits the static Metro catalog imports, the iOS permission
+resources under `apps/native/locales/` and the Android app's `copy.xml` string
+resources. Do not hand-edit these generated outputs. Native permission prompts
+use the same translations as the app catalog. Catalog tests check completeness,
+CLDR categories, protected brand names, untranslated sentences and resources. A
+generator `--check` run in the tests verifies committed generated outputs are
+reproducible. Source checks inspect visible JSX text, custom label props,
+navigation option titles and alert copy. These checks complement typed keys;
 they do not prove that every user-facing string or translation is correct.
 The localization tests cover Hermes without `Intl.Locale`, ordered preferences,
 supported regional variants, number formatting, callback freshness and draft

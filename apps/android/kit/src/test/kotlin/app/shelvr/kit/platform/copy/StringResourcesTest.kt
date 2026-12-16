@@ -63,8 +63,8 @@ class StringResourcesTest {
     fun theCommittedResourcesMatchTheCatalogs() {
         for ((path, xml) in StringResources.generate(locales)) {
             val file = File(resources, path)
-            assertTrue("$path is missing: run ./gradlew :kit:generateStringResources", file.exists())
-            assertEquals("$path is stale: run ./gradlew :kit:generateStringResources", xml, file.readText())
+            assertTrue("$path is missing: run pnpm localization:generate", file.exists())
+            assertEquals("$path is stale: run pnpm localization:generate, which must render as StringResources.render does", xml, file.readText())
         }
     }
 

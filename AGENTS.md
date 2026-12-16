@@ -106,8 +106,9 @@ and paths that start with `convex/` are under `apps/backend`. Paths that start w
   for every app and the backend, with the locale list in
   `locales/localization.config.json`; in the Expo app `t()` and
   `useAppLocale()` come from `src/lib/i18n.ts`. `src/locales/catalogs.ts`,
-  `src/locales/message-types.ts` and
-  `convex/model/notificationTranslations.json` are written by
+  `src/locales/message-types.ts`,
+  `convex/model/notificationTranslations.json` and the Android app's
+  `apps/android/app/src/main/res/values*/copy.xml` are written by
   `pnpm localization:generate` (a root script). Do not edit them by hand.
 - **Analytics:** `src/lib/analytics.ts` holds the typed client event map
   (`AnalyticsEventProperties`); server capture is `convex/analytics.ts`. Read
@@ -320,7 +321,7 @@ cannot happen.
 | Pre-push checks branch diffs with Git and skips deletes and tags                                             | `tools/pre-push.test.mjs` pushes through the real hook                                                           | `check:code`                         |
 | Convex modules the app imports pull in no server-only package (zod, ai, linkedom)                            | `src/lib/client-bundle-imports.test.ts` walks their imports                                                      | `check:code`                         |
 | `_generated/api.d.ts` lists every Convex module                                                              | `tools/verify-convex-codegen.mjs`                                                                                | `check:code`                         |
-| Copy lives in `en.json`; generated catalogs untouched                                                        | `localization-source.test.ts`, `localization-catalogs.test.ts`                                                   | `check:code`                         |
+| Copy lives in `en.json`; generated catalogs and Android `copy.xml` untouched                                 | `localization-source.test.ts`, `localization-catalogs.test.ts`; Android `StringResourcesTest`                    | `check:code`, Android CI `:kit:test` |
 | French app copy says vous; German says Inhalte, not Saves                                                    | `src/lib/localization-register.test.ts` (exceptions keyed by message, with a reason)                             | `check:code`                         |
 | No dead code; one version per dependency                                                                     | Knip, Syncpack                                                                                                   | `check:code`                         |
 | `tools/*.test.mjs` that run git use `createRepo()`                                                           | `tools/temp-repo.test.mjs`                                                                                       | `check:code`                         |
