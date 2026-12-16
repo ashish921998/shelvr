@@ -70,14 +70,20 @@ extension Backend {
 
   public func updateDatePlan(_ id: String, day: PlanDay, stops: [EveningStop]? = nil, time: SavedDateTime? = nil,
     listID: String? = nil) async throws {
-    var args: [String: ConvexEncodable?] = ["planId": id, "date": day.key]
-    if let stops { args["stops"] = Self.dateStops(stops) }
-    if let time { args["time"] = time.arguments }
-    if let listID { args["listId"] = listID }
-    try await client.mutation("savedDatePlans:updateDatePlan", with: args)
+    try await client.mutation("savedDatePlans:updateDatePlan",
+      with: Self.updateArguments(id, day: day, stops: stops, time: time, listID: listID))
   }
 
-  private static func dateStops(_ stops: [EveningStop]) -> [ConvexEncodable?] {
+  nonisolated private static func updateArguments(_ id: String, day: PlanDay, stops: [EveningStop]?, time: SavedDateTime?,
+    listID: String?) -> [String: ConvexEncodable?] {
+    var args: [String: ConvexEncodable?] = ["planId": id, "date": day.key]
+    if let stops { args["stops"] = dateStops(stops) }
+    if let time { args["time"] = time.arguments }
+    if let listID { args["listId"] = listID }
+    return args
+  }
+
+  nonisolated private static func dateStops(_ stops: [EveningStop]) -> [ConvexEncodable?] {
     stops.map { stop in
       var fields: [String: ConvexEncodable?] = ["name": stop.name, "lat": stop.lat, "lng": stop.lng]
       if let appleId = stop.appleId { fields["appleId"] = appleId }
