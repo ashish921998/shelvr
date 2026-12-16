@@ -39,7 +39,10 @@ import {
   tripStayValidator,
   tripStopSourceValidator,
 } from "./model/tripPlan";
-import { savedDateStopValidator } from "./model/datePlan";
+import {
+  savedDateStopValidator,
+  savedDateTimeValidator,
+} from "./model/datePlan";
 import { visitSpotValidator } from "./model/placeVisits";
 
 export default defineSchema({
@@ -572,6 +575,8 @@ export default defineSchema({
     date: v.string(),
     stops: v.array(savedDateStopValidator),
     createdAt: v.optional(v.number()),
+    listId: v.optional(v.id("sharedLists")),
+    time: v.optional(savedDateTimeValidator),
   }).index("by_user_and_date", ["userId", "date"]),
 
   tripStops: defineTable({

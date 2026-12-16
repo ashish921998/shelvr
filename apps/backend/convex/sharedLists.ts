@@ -694,16 +694,24 @@ export async function requireCoveredList(
   return list;
 }
 
+export async function requireListOrPro(
+  ctx: MutationCtx,
+  listId: Id<"sharedLists"> | undefined,
+  userId: Id<"users">,
+): Promise<void> {
+  if (listId !== undefined) {
+    const found = await memberList(ctx, listId, userId);
+    if (found !== null && (await coveredNow(ctx, found.list, userId))) return;
+  }
+  await requireProEntitlement(ctx, userId);
+}
+
 export async function requirePlanAccess(
   ctx: MutationCtx,
   plan: Doc<"tripPlans">,
   userId: Id<"users">,
 ): Promise<void> {
-  if (plan.listId !== undefined) {
-    const found = await memberList(ctx, plan.listId, userId);
-    if (found !== null && (await coveredNow(ctx, found.list, userId))) return;
-  }
-  await requireProEntitlement(ctx, userId);
+  await requireListOrPro(ctx, plan.listId, userId);
 }
 
 async function ownSaveId(

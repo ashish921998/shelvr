@@ -199,14 +199,14 @@ describe("saved date plans", () => {
 
   it("caps plans per day and range length so a list never drops a plan", async () => {
     const { a } = await setup();
-    const save = () =>
+    const save = (i: number) =>
       a.t.mutation(api.savedDatePlans.saveDatePlan, {
         city: "Lisbon",
         date: "2026-12-05",
-        stops: STOPS,
+        stops: [{ ...STOPS[0], lat: 38 + i / 100 }],
       });
-    for (let i = 0; i < 5; i++) await save();
-    await expect(save()).rejects.toThrow("at most 5 plans");
+    for (let i = 0; i < 5; i++) await save(i);
+    await expect(save(5)).rejects.toThrow("at most 5 plans");
     const list = (from: string, to: string) =>
       a.t.query(api.savedDatePlans.listDatePlansBetween, { from, to });
     expect(await list("2026-12-01", "2026-12-31")).toHaveLength(5);
@@ -218,4 +218,288 @@ describe("saved date plans", () => {
       "on or after its start",
     );
   });
+
+  it("returns the first plan when a save is retried, and keeps its time and list", async () => {
+    const { owner, member, listId } = await listSetup();
+    const plan = {
+      city: "Lisbon",
+      date: "2026-12-05",
+      stops: STOPS,
+      listId,
+      time: { minute: 19 * 60, timeZone: "Europe/Lisbon" },
+    };
+    const first = await member.t.mutation(
+      api.savedDatePlans.saveDatePlan,
+      plan,
+    );
+    const retried = await member.t.mutation(
+      api.savedDatePlans.saveDatePlan,
+      plan,
+    );
+    const android = await member.t.mutation(api.savedDatePlans.saveDatePlan, {
+      city: "Lisbon",
+      date: "2026-12-05",
+      stops: STOPS,
+      listId,
+    });
+    expect([retried, android]).toEqual([first, first]);
+    expect(await onDay(member, "2026-12-05")).toEqual([
+      {
+        _id: first,
+        city: "Lisbon",
+        date: "2026-12-05",
+        stops: STOPS,
+        listId,
+        time: { minute: 19 * 60, timeZone: "Europe/Lisbon" },
+      },
+    ]);
+    expect(await onDay(owner, "2026-12-05")).toEqual([]);
+  });
+
+  it("refuses a start time outside the day or an unknown time zone", async () => {
+    const { a } = await setup();
+    const save = (time: { minute: number; timeZone?: string }) =>
+      a.t.mutation(api.savedDatePlans.saveDatePlan, {
+        city: "Lisbon",
+        date: "2026-12-05",
+        stops: STOPS,
+        time,
+      });
+    await expect(save({ minute: 24 * 60 })).rejects.toThrow(
+      "minute of the day",
+    );
+    await expect(save({ minute: -1 })).rejects.toThrow("minute of the day");
+    await expect(save({ minute: 19.5 })).rejects.toThrow("minute of the day");
+    await expect(
+      save({ minute: 60, timeZone: "Mars/Olympus" }),
+    ).rejects.toThrow("Invalid timezone");
+    await save({ minute: 0 });
+    expect((await onDay(a, "2026-12-05"))[0].time).toEqual({ minute: 0 });
+  });
+
+  it("moves a plan in place, keeping its stops, time and list", async () => {
+    const { member, listId } = await listSetup();
+    const planId = await member.t.mutation(api.savedDatePlans.saveDatePlan, {
+      city: "Lisbon",
+      date: "2026-12-05",
+      stops: STOPS,
+      listId,
+      time: { minute: 20 * 60, timeZone: "Europe/Lisbon" },
+    });
+    const move = { planId, date: "2026-12-06" };
+    await member.t.mutation(api.savedDatePlans.updateDatePlan, move);
+    await member.t.mutation(api.savedDatePlans.updateDatePlan, move);
+    expect(await onDay(member, "2026-12-05")).toEqual([]);
+    expect(await onDay(member, "2026-12-06")).toEqual([
+      {
+        _id: planId,
+        city: "Lisbon",
+        date: "2026-12-06",
+        stops: STOPS,
+        listId,
+        time: { minute: 20 * 60, timeZone: "Europe/Lisbon" },
+      },
+    ]);
+  });
+
+  it("changes and clears the start time without touching the stops", async () => {
+    const { a } = await setup();
+    const planId = await save(a, "2026-12-05", STOPS);
+    await a.t.mutation(api.savedDatePlans.updateDatePlan, {
+      planId,
+      date: "2026-12-05",
+      time: { minute: 18 * 60 + 30, timeZone: "America/New_York" },
+    });
+    expect((await onDay(a, "2026-12-05"))[0]).toMatchObject({
+      stops: STOPS,
+      time: { minute: 18 * 60 + 30, timeZone: "America/New_York" },
+    });
+    await a.t.mutation(api.savedDatePlans.updateDatePlan, {
+      planId,
+      date: "2026-12-05",
+      time: null,
+    });
+    expect((await onDay(a, "2026-12-05"))[0].time).toBeUndefined();
+  });
+
+  it("edits a plan on a day that already holds five", async () => {
+    const { a } = await setup();
+    const ids = [];
+    for (let i = 0; i < 5; i++) {
+      ids.push(
+        await save(a, "2026-12-05", [{ ...STOPS[0], lat: 38 + i / 100 }]),
+      );
+    }
+    await a.t.mutation(api.savedDatePlans.updateDatePlan, {
+      planId: ids[0],
+      date: "2026-12-05",
+      stops: STOPS,
+    });
+    const day = await onDay(a, "2026-12-05");
+    expect(day).toHaveLength(5);
+    expect(day.find((plan) => plan._id === ids[0])?.stops).toEqual(STOPS);
+    const other = await save(a, "2026-12-06", [{ ...STOPS[1], lat: 37 }]);
+    await expect(
+      a.t.mutation(api.savedDatePlans.updateDatePlan, {
+        planId: other,
+        date: "2026-12-05",
+      }),
+    ).rejects.toThrow("at most 5 plans");
+    expect(await onDay(a, "2026-12-06")).toHaveLength(1);
+  });
+
+  it("keeps one plan when an edit reverses or repeats another on that day", async () => {
+    const { a } = await setup();
+    const kept = await save(a, "2026-12-05", STOPS);
+    const edited = await save(a, "2026-12-06", [{ ...STOPS[1], lat: 37 }]);
+    const reversed = [STOPS[1], STOPS[0]];
+    const edit = { planId: edited, date: "2026-12-05", stops: reversed };
+    await a.t.mutation(api.savedDatePlans.updateDatePlan, edit);
+    await a.t.mutation(api.savedDatePlans.updateDatePlan, edit);
+    const day = await onDay(a, "2026-12-05");
+    expect(day.map((plan) => plan._id)).toEqual([edited]);
+    expect(day[0].stops).toEqual(reversed);
+    expect(await onDay(a, "2026-12-06")).toEqual([]);
+    expect(kept).not.toEqual(edited);
+  });
+
+  it("moves a plan whose saved place was deleted, but refuses a new foreign save", async () => {
+    const { a, b } = await setup();
+    const itemId = await a.t.run((ctx) =>
+      ctx.db.insert("items", {
+        userId: a.userId,
+        type: "note",
+        status: "ready",
+        tags: [],
+        searchText: "",
+      }),
+    );
+    const withSave = [{ ...STOPS[0], itemId }, STOPS[1]];
+    const planId = await save(a, "2026-12-05", withSave);
+    await a.t.run((ctx) => ctx.db.delete(itemId));
+    await a.t.mutation(api.savedDatePlans.updateDatePlan, {
+      planId,
+      date: "2026-12-07",
+    });
+    await a.t.mutation(api.savedDatePlans.updateDatePlan, {
+      planId,
+      date: "2026-12-07",
+      stops: [STOPS[1], { ...STOPS[0], itemId }],
+    });
+    expect((await onDay(a, "2026-12-07"))[0].stops).toEqual([
+      STOPS[1],
+      { ...STOPS[0], itemId },
+    ]);
+    const foreign = await b.t.run((ctx) =>
+      ctx.db.insert("items", {
+        userId: b.userId,
+        type: "note",
+        status: "ready",
+        tags: [],
+        searchText: "",
+      }),
+    );
+    await expect(
+      a.t.mutation(api.savedDatePlans.updateDatePlan, {
+        planId,
+        date: "2026-12-07",
+        stops: [{ ...STOPS[1], itemId: foreign }],
+      }),
+    ).rejects.toThrow("Save not found");
+  });
+
+  it("checks the plan's own list, then Pro, before a change", async () => {
+    const { owner, member, stranger, listId } = await listSetup();
+    const planId = await member.t.mutation(api.savedDatePlans.saveDatePlan, {
+      city: "Lisbon",
+      date: "2026-12-05",
+      stops: STOPS,
+      listId,
+    });
+    await expect(
+      stranger.t.mutation(api.savedDatePlans.updateDatePlan, {
+        planId,
+        date: "2026-12-06",
+      }),
+    ).rejects.toThrow("Plan not found");
+    await member.t.mutation(api.sharedLists.leaveSharedList, { listId });
+    await expect(
+      member.t.mutation(api.savedDatePlans.updateDatePlan, {
+        planId,
+        date: "2026-12-06",
+      }),
+    ).rejects.toThrow("pro_required");
+    const ownerPlan = await save(owner, "2026-12-05", STOPS);
+    await owner.t.mutation(api.savedDatePlans.updateDatePlan, {
+      planId: ownerPlan,
+      date: "2026-12-06",
+    });
+    expect(await onDay(owner, "2026-12-06")).toHaveLength(1);
+  });
+
+  it("gives an older plan the list it was opened from, only for a covered member", async () => {
+    const { member, stranger, listId } = await listSetup();
+    const legacy = await member.t.run((ctx) =>
+      ctx.db.insert("savedDatePlans", {
+        userId: member.userId,
+        city: "Lisbon",
+        date: "2026-12-05",
+        stops: STOPS,
+      }),
+    );
+    await member.t.mutation(api.savedDatePlans.updateDatePlan, {
+      planId: legacy,
+      date: "2026-12-06",
+      listId,
+    });
+    expect((await onDay(member, "2026-12-06"))[0].listId).toEqual(listId);
+    const strangerPlan = await save(stranger, "2026-12-05", STOPS);
+    await expect(
+      stranger.t.mutation(api.savedDatePlans.updateDatePlan, {
+        planId: strangerPlan,
+        date: "2026-12-06",
+        listId,
+      }),
+    ).rejects.toThrow("List not found");
+    expect((await onDay(stranger, "2026-12-05"))[0].listId).toBeUndefined();
+  });
 });
+
+type Signed = Awaited<ReturnType<typeof signedInUser>>;
+
+async function listSetup() {
+  const base = newConvexTest();
+  const owner = await signedInUser(base, { email: "o@example.com", pro: true });
+  const member = await signedInUser(base, { email: "m@example.com" });
+  const stranger = await signedInUser(base, {
+    email: "s@example.com",
+    pro: true,
+  });
+  const { listId, inviteToken } = await owner.t.mutation(
+    api.sharedLists.createSharedList,
+    { name: "Lisbon plans", cities: ["Lisbon"] },
+  );
+  await member.t.mutation(api.sharedLists.joinSharedList, {
+    token: inviteToken,
+  });
+  return { base, owner, member, stranger, listId };
+}
+
+function onDay(user: Signed, date: string) {
+  return user.t.query(api.savedDatePlans.listDatePlansBetween, {
+    from: date,
+    to: date,
+  });
+}
+
+function save(
+  user: Signed,
+  date: string,
+  stops: { name: string; lat: number; lng: number }[],
+) {
+  return user.t.mutation(api.savedDatePlans.saveDatePlan, {
+    city: "Lisbon",
+    date,
+    stops,
+  });
+}

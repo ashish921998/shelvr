@@ -53,6 +53,12 @@ export const savedDateStopValidator = dateStopValidator.pick(
   "area",
 );
 
+export const savedDateTimeValidator = v.object({
+  minute: v.number(),
+  timeZone: v.optional(v.string()),
+});
+export type SavedDateTime = Infer<typeof savedDateTimeValidator>;
+
 export const dateStartValidator = dateStopValidator.pick(
   "name",
   "lat",
