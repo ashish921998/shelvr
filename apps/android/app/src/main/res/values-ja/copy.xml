@@ -985,6 +985,21 @@
     <string name="setup_instagramBody" formatted="false">リールを共有するか、スポットのスクリーンショットを保存します。</string>
     <string name="setup_paste" formatted="false">リストを貼り付ける</string>
     <string name="setup_pasteBody" formatted="false">メモにスポットがある？ここに貼り付けましょう。</string>
+    <string name="howToShare_title" formatted="false">どのアプリからでも保存</string>
+    <string name="howToShare_lead" formatted="false">気になるスポットを見つけたら、共有メニューからShelvrに送りましょう。スポットを見つけてマップにピンを立てます。</string>
+    <string name="howToShare_share" formatted="false">共有をタップ</string>
+    <string name="howToShare_shareBody" formatted="false">多くのアプリでは矢印か紙飛行機のアイコンです。</string>
+    <string name="howToShare_more" formatted="false">Shelvrがない場合は「その他」</string>
+    <string name="howToShare_moreBody" formatted="false">アプリの列を最後までスワイプします。</string>
+    <string name="howToShare_pick" formatted="false">Shelvrをタップ</string>
+    <string name="howToShare_pickBody" formatted="false">これで完了。スポットがマップに追加されます。</string>
+    <string name="howToShare_sourcesTitle" formatted="false">対応アプリ</string>
+    <string name="howToShare_tiktokBody" formatted="false">動画の横にある共有の矢印をタップします。</string>
+    <string name="howToShare_instagramBody" formatted="false">紙飛行機をタップし、「共有先…」を選びます。</string>
+    <string name="howToShare_screenshot" formatted="false">スクリーンショット</string>
+    <string name="howToShare_screenshotBody" formatted="false">写真アプリから共有します。画像からスポット名を読み取ります。</string>
+    <string name="howToShare_mapsBody" formatted="false">スポットを共有するか、リストをまるごと貼り付けます。</string>
+    <string name="howToShare_addScreenshot" formatted="false">スクリーンショットを追加</string>
     <string name="onboarding_openerSaveTitle" formatted="false">保存したら、</string>
     <string name="onboarding_openerSaveAccent" formatted="false">出かけよう。</string>
     <string name="onboarding_openerSaveBody" formatted="false">TikTokやリールをシェア。Shelvrが場所を見つけます。</string>
