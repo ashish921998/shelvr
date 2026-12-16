@@ -9,18 +9,14 @@ final class SocialOperation {
   private(set) var busy = false
   private var resume: (@MainActor () async throws -> Void)?
   private var blockedHere = false
-  private var task: Task<Void, Never>?
-  private var generation = 0
 
   init(placement: String = "pro_gate") { self.placement = placement }
 
   func run(_ action: @escaping @MainActor () async throws -> Void, allowPurchase: Bool = true) {
     guard !busy, billing == nil else { return }
     busy = true
-    generation += 1
-    let mine = generation
-    task = Task {
-      defer { if generation == mine { busy = false } }
+    Task {
+      defer { busy = false }
       do {
         try await action()
         if blockedHere, let event = PaywallFunnel.shared.resume(placement) {
@@ -28,7 +24,6 @@ final class SocialOperation {
           Analytics.capture("paywall_blocked_action_resumed", event)
         }
       } catch {
-        guard generation == mine else { return }
         if allowPurchase && SaveFailure(error) == .proRequired {
           PaywallFunnel.shared.block(placement)
           resume = action
@@ -52,12 +47,6 @@ final class SocialOperation {
   }
 
   func dismissed() { resume = nil }
-
-  func cancel() {
-    generation += 1
-    task?.cancel()
-    busy = false
-  }
 }
 
 extension View {
