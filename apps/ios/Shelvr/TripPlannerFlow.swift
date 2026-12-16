@@ -272,6 +272,10 @@ struct TripPlannerFlow: View {
 
   private func plan() async throws {
     guard let days = setup.dayCount, let account = backend.userID else { return }
+    guard !backend.isOffline else {
+      phase = .failed(copy("errors.connection"))
+      return
+    }
     let request = setup.planRequest
     phase = .planning
     let existing: String?
@@ -342,6 +346,10 @@ struct TripPlannerFlow: View {
 
   private func createBlankTrip() async {
     guard visible, let days = setup.dayCount, !setup.countries.isEmpty else { return }
+    guard !backend.isOffline else {
+      phase = .failed(copy("errors.connection"), manual: true)
+      return
+    }
     phase = .creating
     let name = BlankTrip.limitedName(copy("tripPlanner.tripTitle", ["city": placeName]))
     do {
