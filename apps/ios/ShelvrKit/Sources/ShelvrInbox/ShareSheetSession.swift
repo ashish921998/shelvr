@@ -89,9 +89,24 @@ import Observation
       guard !Task.isCancelled else { return }
       timeout?.cancel()
       if state.autoCloses(voiceOver: voiceOver()) {
-        do { try await sleepUntil(now().advanced(by: .seconds(4))) } catch { return }
-        if !Task.isCancelled && !voiceOver() { close() }
+        let closesAt = now().advanced(by: .seconds(4))
+        await withDiscardingTaskGroup { group in
+          group.addTask { await self.awaitPins(id, client: client, until: closesAt) }
+          do { try await sleepUntil(closesAt) } catch { return }
+          if !Task.isCancelled && !voiceOver() { close() }
+          group.cancelAll()
+        }
       }
+    }
+  }
+
+  private func awaitPins(_ id: String, client: ShareLinkClient, until closesAt: ContinuousClock.Instant) async {
+    while case .found(let shown) = state, shown.awaitsPins {
+      do { try await sleepUntil(now().advanced(by: .milliseconds(500))) } catch { return }
+      guard now() < closesAt, let next = try? await client.result(id), !Task.isCancelled else { return }
+      let located = ShareSheetState.checking(operationID: id).received(next)
+      guard located.autoCloses(voiceOver: false) else { return }
+      state = located
     }
   }
 

@@ -263,8 +263,11 @@ private struct ShareSheet: View {
         ForEach(spots.indices, id: \.self) { index in
           let spot = spots[index]
           HStack(spacing: 14) {
-            Image(systemName: "mappin.and.ellipse").font(.title2).frame(width: 50, height: 50)
-              .background(gold.opacity(0.22), in: .rect(cornerRadius: ShelvrStyle.Radius.tile))
+            Group {
+              if let emoji = spot.emoji { Text(emoji).accessibilityHidden(true) } else { Image(systemName: "mappin.and.ellipse") }
+            }
+            .font(.title2).frame(width: 50, height: 50)
+            .background(gold.opacity(0.22), in: .rect(cornerRadius: ShelvrStyle.Radius.tile))
             VStack(alignment: .leading, spacing: 3) {
               Text(spot.name).font(.headline)
               if let city = spot.city { Text(city).font(.subheadline).foregroundStyle(ink.opacity(0.72)) }
