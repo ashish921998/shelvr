@@ -58,8 +58,9 @@ Check here before searching. Paths that start with `convex/` are under `apps/bac
 - **Copy:** `locales/en.json` at the repository root is the source catalog
   for every app and the backend, with the locale list in
   `locales/localization.config.json`. `pnpm localization:generate` (a root script)
-  validates the catalogs and writes `convex/model/notificationTranslations.json`; do
-  not edit that file by hand. `tools/localization.test.mjs` checks the catalogs.
+  validates the catalogs and writes `convex/model/notificationTranslations.json` and
+  the Android app's `apps/android/app/src/main/res/values*/copy.xml`; do not edit
+  those files by hand. `tools/localization.test.mjs` checks the catalogs.
 - **Analytics:** server capture is `convex/analytics.ts`; the Swift app's client is
   `apps/ios/Shelvr/Analytics.swift`.
 - **Marketing site buttons and samples:** the App Store buttons in the site
@@ -249,6 +250,7 @@ cannot happen.
 | Pre-push checks branch diffs with Git and skips deletes and tags                                             | `tools/pre-push.test.mjs` pushes through the real hook                                                    | `check:code`                         |
 | `_generated/api.d.ts` lists every Convex module                                                              | `tools/verify-convex-codegen.mjs`                                                                         | `check:code`                         |
 | Copy lives in `en.json`; generated catalogs untouched                                                        | `tools/localization.test.mjs` runs the generator's `--check`; ShelvrKit `CopyTests`                       | `check:code`, `swift test`           |
+| Android `copy.xml` matches the catalogs                                                                      | `tools/localization.test.mjs` runs the generator's `--check`; Android `StringResourcesTest`               | `check:code`, Android CI `:kit:test` |
 | French app copy says vous; German says Inhalte, not Saves                                                    | `tools/localization.test.mjs` (exceptions keyed by message, with a reason)                                | `check:code`                         |
 | No dead code; one version per dependency                                                                     | Knip, Syncpack                                                                                            | `check:code`                         |
 | `tools/*.test.mjs` that run git use `createRepo()`                                                           | `tools/temp-repo.test.mjs`                                                                                | `check:code`                         |

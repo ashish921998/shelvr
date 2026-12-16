@@ -23,9 +23,9 @@ and can change without renaming a key.
   a key up in that locale, then its language, then English. It fills
   `%{name}` placeholders and picks the plural form for a count.
 - **Kotlin app.** `apps/android/app/src/main/res/values*/copy.xml` is written from
-  `locales/*.json` by `./gradlew :kit:generateStringResources`; do not edit it
-  by hand. `:kit:test` fails when the committed files no longer match the
-  catalogs. [`apps/android/README.md`](../../apps/android/README.md#copy-and-analytics)
+  `locales/*.json` by `pnpm localization:generate`; do not edit it by hand.
+  `pnpm run check` and `:kit:test` fail when the committed files no longer match
+  the catalogs. [`apps/android/README.md`](../../apps/android/README.md#copy-and-analytics)
   covers how to read them.
 
 Use complete sentences with named `%{values}`; never concatenate translated
@@ -50,9 +50,10 @@ pnpm run check
 
 The generator (`tools/generate-localizations.mjs`) validates key, plural-category
 and placeholder parity across every catalog before writing anything, then writes
-`convex/model/notificationTranslations.json`. Do not hand-edit that file.
+`convex/model/notificationTranslations.json` and the Android app's `copy.xml`
+string resources. Do not hand-edit those files.
 `tools/localization.test.mjs` runs the generator with `--check` to verify the
-committed output is reproducible, and checks protected brand names, untranslated
+committed outputs are reproducible, and checks protected brand names, untranslated
 sentences and each locale's register. These checks do not prove that every
 user-facing string or translation is correct.
 

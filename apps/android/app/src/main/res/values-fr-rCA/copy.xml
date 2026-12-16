@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Generated from locales/fr-CA.json by ./gradlew :kit:generateStringResources. Do not edit. -->
+<!-- Generated from locales/fr-CA.json by pnpm localization:generate. Do not edit. -->
 <resources xmlns:tools="http://schemas.android.com/tools">
     <string name="copy_locale">fr-CA</string>
     <string name="tripShare_manage" formatted="false">Liens de voyage partagés</string>
