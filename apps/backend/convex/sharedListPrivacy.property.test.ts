@@ -1,10 +1,11 @@
 // @vitest-environment edge-runtime
-/// <reference types="vite/client" />
+import { isRateLimitError } from "@convex-dev/rate-limiter";
 import * as fc from "fast-check";
 import { expect, it } from "vitest";
 
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
+import { saveErrorCode } from "./model/saveErrors";
 import { LISBON } from "./sharedLists.test.helpers";
 import {
   insertSave,
@@ -257,8 +258,11 @@ async function checkClaim(
       city: "Lisbon",
       listId,
     });
-  } catch {
-    return;
+  } catch (error) {
+    if (isRateLimitError(error) || saveErrorCode(error) === "pro_required") {
+      return;
+    }
+    throw error;
   }
   if (claim.from !== "list") throw new Error("expected a list claim");
   expect(JSON.stringify(claim)).not.toMatch(SECRET);
@@ -325,7 +329,9 @@ async function checkReads(
       expect(summaries.map((s) => s._id)).not.toContain(listId);
       continue;
     }
-    for (const place of detail?.places ?? []) {
+    if (detail === null) throw new Error("a member lost read access");
+    expect(summaries.map((s) => s._id)).toContain(listId);
+    for (const place of detail.places) {
       const row = places.find((r) => r._id === place._id);
       if (row?.itemId !== undefined && row.addedBy !== person.userId) {
         reached.add("another member's save-backed place");
