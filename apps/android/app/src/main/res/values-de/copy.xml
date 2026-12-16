@@ -1836,7 +1836,7 @@
     <string name="datePlan_when" formatted="false">Wann</string>
     <string name="datePlan_startTime" formatted="false">Beginn</string>
     <string name="datePlan_addTime" formatted="false">Uhrzeit hinzufügen</string>
-    <string name="datePlan_timeNote" formatted="false">Die Uhrzeit steht in deiner Einladung. Im Kalender bleibt der Tag.</string>
+    <string name="datePlan_timeNote" formatted="false">Uhrzeiten gelten vor Ort in %{city}. Die Uhrzeit steht in deiner Einladung und bleibt bei diesem Date.</string>
     <string name="datePlan_twoStops" formatted="false">Zwei Stopps</string>
     <string name="datePlan_reverse" formatted="false">Reihenfolge tauschen</string>
     <string name="datePlan_unlockFirst" formatted="false">Ersten Stopp freigeben</string>

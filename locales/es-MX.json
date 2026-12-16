@@ -1914,7 +1914,7 @@
   "datePlan.when": "Cuándo",
   "datePlan.startTime": "Hora de inicio",
   "datePlan.addTime": "Agregar una hora",
-  "datePlan.timeNote": "La hora va en tu invitación. Tu calendario guarda el día.",
+  "datePlan.timeNote": "Las horas son las de %{city}. La hora va en tu invitación y se guarda con esta cita.",
   "datePlan.twoStops": "Dos paradas",
   "datePlan.reverse": "Cambiar el orden",
   "datePlan.unlockFirst": "Desbloquear la primera parada",

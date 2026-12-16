@@ -50,6 +50,7 @@ struct CityDateView: View {
   @State private var replacing: SavedDatePlan?
   @State private var confirmingDelete = false
   @State private var deleteFailed = false
+  @State private var cityZone: String?
 
   init(city: String, listID: String?, selectedDate: PlanDay?, savedID: String? = nil, firstSpot: DateStart? = nil,
     open: @escaping (AppLink) -> Void) {
@@ -66,6 +67,10 @@ struct CityDateView: View {
   }
 
   private var showsSaved: Bool { openID != nil && replacing == nil }
+  private var planListID: String? { listID ?? replacing?.listId ?? saved?.listId }
+  private var chosenTime: SavedDateTime? {
+    minutes.map { SavedDateTime(minute: $0, timeZone: (replacing ?? saved)?.time?.timeZone ?? cityZone) }
+  }
 
   var body: some View {
     ScrollView {
@@ -104,9 +109,11 @@ struct CityDateView: View {
         for try await plans in backend.savedDatePlans(from: savedDay, to: savedDay) {
           saved = plans.first { $0._id == openID }
           savedMissing = saved == nil
+          if !timeEdited, replacing == nil { minutes = saved?.time?.minute }
         }
       } catch { if !Task.isCancelled { savedFailed = true } }
     }
+    .task(id: city) { cityZone = await CityClock.zone(of: city, backend: backend) }
     .onChange(of: kinds, initial: true) {
       startIfReady()
       if replacing != nil, result == nil, failure == nil { Task { await refresh() } }
@@ -120,7 +127,9 @@ struct CityDateView: View {
         Task { await refresh() }
       }
     }
-    .sheet(isPresented: $editingWhen) { DateWhenSheet(day: $day, minutes: $minutes) { timeEdited = true } }
+    .sheet(isPresented: $editingWhen, onDismiss: { if showsSaved, day == savedDay { Task { await saveTime() } } }) {
+      DateWhenSheet(day: $day, minutes: $minutes) { timeEdited = true }
+    }
     .sheet(isPresented: $previewing) { DateInviteSheet(text: inviteText) }
     .confirmationDialog(copy("common.delete"), isPresented: $confirmingDelete, titleVisibility: .visible) {
       Button(copy("common.delete"), role: .destructive) { Task { await deleteSaved() } }
@@ -135,14 +144,14 @@ struct CityDateView: View {
       cover(DateLook(titleKey: "homePlaces.planDate", cover: "plan-dinner"))
       ContentUnavailableView {
         Label { Text(copy("datePlan.noAnchorTitle")) } icon: { ClayArtwork(icon: .date, side: ShelvrStyle.tileSide) }
-      } description: { Text(copy("datePlan.needsSaves", ["city": city])) }
+      } description: { Text(copy("datePlan.needsSaves", ["city": city])) } actions: { addSpotsButton }
     } else {
       cover(look)
       if anchor == nil { chips }
       stopsSection
       VStack(alignment: .leading, spacing: ShelvrStyle.Space.related) {
         whenRow
-        if minutes != nil { Text(copy("datePlan.timeNote")).font(.footnote).foregroundStyle(palette.muted) }
+        if minutes != nil { Text(copy("datePlan.timeNote", ["city": city])).font(.footnote).foregroundStyle(palette.muted) }
       }
       if let result, let evening, let stops = result.stops(evening, reversed: reversed), failure == nil {
         DateEveningMap(stops: stops.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lng) }, names: stops.map(\.name))
@@ -243,11 +252,11 @@ struct CityDateView: View {
         if anchor != nil {
           Button(copy("datePlan.pickFirst")) { picking = true }.inkButton(palette)
           Button(copy("datePlan.unlockFirst")) { unlock() }
-        }
+        } else { addSpotsButton }
       }
     } else if let ask, kinds != .loading, !kinds.offers(ask.rawValue), anchor == nil {
       message(copy("datePlan.noAnchorTitle"), detail: copy(ask == .lowkey ? "datePlan.noAnchorLowkey" : "datePlan.noAnchorClassic", ["city": city]),
-        symbol: "mappin.slash") { EmptyView() }
+        symbol: "mappin.slash") { addSpotsButton }
     } else {
       HStack(spacing: ShelvrStyle.Space.related) {
         ProgressView()
@@ -298,6 +307,12 @@ struct CityDateView: View {
     }
   }
 
+  @ViewBuilder private var addSpotsButton: some View {
+    if listID == nil, let link = AppLink("/add-spots") {
+      Button(copy("addSheet.title")) { open(link) }.inkButton(palette)
+    }
+  }
+
   private var pickFirstButton: some View {
     Button { picking = true } label: {
       Label(copy("datePlan.pickFirst"), systemImage: "mappin.and.ellipse").font(.subheadline.bold())
@@ -325,7 +340,7 @@ struct CityDateView: View {
       cover(DateLook(titleKey: "homePlaces.planDate", cover: "plan-dinner"))
       VStack(alignment: .leading, spacing: ShelvrStyle.Space.related) {
         whenRow
-        if minutes != nil { Text(copy("datePlan.timeNote")).font(.footnote).foregroundStyle(palette.muted) }
+        if minutes != nil { Text(copy("datePlan.timeNote", ["city": city])).font(.footnote).foregroundStyle(palette.muted) }
       }
       Text(copy("datePlan.twoStops")).font(.title3.bold()).foregroundStyle(palette.foreground).accessibilityAddTraits(.isHeader)
       ForEach(Array(saved.stops.enumerated()), id: \.offset) { position, stop in
@@ -339,7 +354,7 @@ struct CityDateView: View {
       DateEveningMap(stops: saved.stops.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lng) }, names: saved.stops.map(\.name))
     } else if savedMissing {
       message(copy("datePlan.savedGone"), symbol: "calendar.badge.exclamationmark") {
-        Button(copy("goOut.viewCalendar")) { open(.calendar(savedDay, city: city)) }.inkButton(palette)
+        Button(copy("goOut.viewCalendar")) { open(.calendar(savedDay, city: city, listID: planListID)) }.inkButton(palette)
       }
       .padding(.top, ShelvrStyle.Space.focus)
     } else if savedFailed {
@@ -381,11 +396,13 @@ struct CityDateView: View {
   @ViewBuilder private func planActions(_ stops: [EveningStop]) -> some View {
     let match = dayPlans?.first { $0.matches(stops) }
     if let match, replacing != nil {
-      Button(copy("common.done")) { Task { await finishMatchingEdit(at: match._id) } }.buttonStyle(ShelvrPrimaryStyle(compact: true))
+      let kind = result?.kind
+      Button(copy("common.done")) { Task { await finishMatchingEdit(at: match._id, stops: stops, kind: kind) } }
+        .buttonStyle(ShelvrPrimaryStyle(compact: true))
     } else if match != nil || savedHere.contains(saveKey(stops, on: day)) {
       let saved = Label(copy("datePlan.savedToDay", ["day": shortDay]), systemImage: "checkmark.circle.fill")
         .font(.headline).foregroundStyle(palette.primaryText)
-      let calendar = Button(copy("goOut.viewCalendar")) { open(.calendar(day, city: city)) }.font(.subheadline.bold()).tint(palette.primaryText)
+      let calendar = Button(copy("goOut.viewCalendar")) { open(.calendar(day, city: city, listID: listID)) }.font(.subheadline.bold()).tint(palette.primaryText)
       ViewThatFits(in: .horizontal) {
         HStack(spacing: ShelvrStyle.Space.row) { saved.fixedSize(); Spacer(minLength: 0); calendar.fixedSize() }
         VStack(alignment: .leading, spacing: ShelvrStyle.Space.related) { saved; calendar }
@@ -548,18 +565,23 @@ struct CityDateView: View {
     let day = day
     let replaced = replacing ?? dayPlans?.first { $0.hasSamePlaces(stops) && !$0.matches(stops) }
     let editing = replacing != nil
+    let time = chosenTime
+    let list = planListID
     saving = true
     saveFailure = nil
     defer { saving = false }
     do {
-      let id = try await backend.saveDatePlan(city: city, day: day, stops: stops, listID: listID)
+      let id: String
+      if let replaced {
+        try await backend.updateDatePlan(replaced._id, day: day, stops: stops, time: time, listID: list)
+        id = replaced._id
+      } else {
+        id = try await backend.saveDatePlan(city: city, day: day, stops: stops, listID: listID, time: time)
+      }
       guard backend.userID == owner, backend.sessionGeneration == session else { return }
       if let kind { Analytics.capture("date_plan_saved", ["kind": kind, "stops": stops.count, "day_chosen": day != defaultDay]) }
       savedHere.insert(saveKey(stops, on: day))
-      if let replaced {
-        savedHere.remove(saveKey(replaced.evening, on: day))
-        try? await backend.deleteDatePlan(replaced._id)
-      }
+      if let replaced { savedHere.remove(saveKey(replaced.evening, on: day)) }
       if editing { finishEdit(at: id, on: day) }
     } catch {
       guard backend.userID == owner, backend.sessionGeneration == session else { return }
@@ -574,19 +596,16 @@ struct CityDateView: View {
     guard !saving, let owner = backend.userID else { return }
     let session = backend.sessionGeneration
     let target = day
+    let time = timeEdited ? chosenTime : nil
+    let list = planListID
     saving = true
     saveFailure = nil
     defer { saving = false }
     do {
-      let existing = dayPlans?.first { $0.hasSamePlaces(plan.evening) }?._id
-      let id: String
-      if let existing { id = existing } else { id = try await backend.saveDatePlan(city: plan.city, day: target, stops: plan.evening, listID: listID) }
+      try await backend.updateDatePlan(plan._id, day: target, time: time, listID: list)
       guard backend.userID == owner, backend.sessionGeneration == session else { return }
-      try? await backend.deleteDatePlan(plan._id)
       saved = nil
       savedDay = target
-      openID = id
-      minutes = nil
       timeEdited = false
     } catch {
       guard backend.userID == owner, backend.sessionGeneration == session else { return }
@@ -597,8 +616,31 @@ struct CityDateView: View {
     }
   }
 
+  private func saveTime(canOffer: Bool = true) async {
+    guard !saving, timeEdited, let saved, let time = chosenTime, time.minute != saved.time?.minute,
+      let owner = backend.userID else { return }
+    let session = backend.sessionGeneration
+    let list = planListID
+    saving = true
+    saveFailure = nil
+    defer { saving = false }
+    do {
+      try await backend.updateDatePlan(saved._id, day: savedDay, time: time, listID: list)
+      guard backend.userID == owner, backend.sessionGeneration == session else { return }
+      timeEdited = false
+    } catch {
+      guard backend.userID == owner, backend.sessionGeneration == session else { return }
+      let reason = PastedLink.planningFailure(error)
+      Analytics.capture("date_plan_save_failed", ["reason": reason])
+      if canOffer, reason == "pro_required" { gate.askToPurchase { await saveTime(canOffer: false) } }
+      else { saveFailure = reason == "rate_limited" ? .rateLimited : .failed }
+    }
+  }
+
   private func edit(_ plan: SavedDatePlan) {
     replacing = plan
+    minutes = plan.time?.minute
+    timeEdited = plan.time != nil
     saveFailure = nil
     anchor = plan.firstSpot
     result = nil; evening = nil
@@ -606,14 +648,12 @@ struct CityDateView: View {
     if anchor == nil, let ask, let cached = cache[ask] { show(cached) } else { Task { await refresh() } }
   }
 
-  private func finishMatchingEdit(at id: String) async {
-    if let replacing, replacing._id != id { try? await backend.deleteDatePlan(replacing._id) }
-    finishEdit(at: id, on: day)
+  private func finishMatchingEdit(at id: String, stops: [EveningStop], kind: String?) async {
+    if let replacing, replacing._id != id { await save(stops, kind: kind) } else { finishEdit(at: id, on: day) }
   }
 
   private func finishEdit(at id: String, on day: PlanDay) {
     replacing = nil
-    minutes = nil
     timeEdited = false
     anchor = nil
     result = nil; evening = nil

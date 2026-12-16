@@ -1914,7 +1914,7 @@
   "datePlan.when": "Quand",
   "datePlan.startTime": "Heure de début",
   "datePlan.addTime": "Ajouter une heure",
-  "datePlan.timeNote": "L’heure figure dans votre invitation. Votre calendrier garde la journée.",
+  "datePlan.timeNote": "Les heures sont celles de %{city}. L’heure figure dans votre invitation et reste avec cette sortie.",
   "datePlan.twoStops": "Deux arrêts",
   "datePlan.reverse": "Inverser l’ordre",
   "datePlan.unlockFirst": "Libérer le premier arrêt",

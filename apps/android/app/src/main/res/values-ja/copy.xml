@@ -1755,7 +1755,7 @@
     <string name="datePlan_when" formatted="false">日時</string>
     <string name="datePlan_startTime" formatted="false">開始時刻</string>
     <string name="datePlan_addTime" formatted="false">時刻を追加</string>
-    <string name="datePlan_timeNote" formatted="false">時刻は招待メッセージに入ります。カレンダーには日付が残ります。</string>
+    <string name="datePlan_timeNote" formatted="false">時刻は%{city}の現地時間です。時刻は招待メッセージに入り、このデートに保存されます。</string>
     <string name="datePlan_twoStops" formatted="false">2つのスポット</string>
     <string name="datePlan_reverse" formatted="false">順番を入れ替え</string>
     <string name="datePlan_unlockFirst" formatted="false">最初のスポットの固定を解除</string>

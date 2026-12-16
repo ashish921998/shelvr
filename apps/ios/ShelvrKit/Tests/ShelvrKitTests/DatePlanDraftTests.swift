@@ -154,3 +154,38 @@ func titlesADinnerByWhatComesAfter(category: String?, name: String, title: Strin
   #expect(saved.holdsOtherOrder(of: stops, firstLocked: false))
   #expect(!saved.holdsOtherOrder(of: stops, firstLocked: true))
 }
+
+@Test func aSavedDateKeepsItsListAndTimeAndOlderRowsReadWithout() throws {
+  let json = #"{"_id":"p","city":"Paris","date":"2027-03-28","stops":[],"listId":"l1","time":{"minute":1140,"timeZone":"Europe/Paris"}}"#
+  let plan = try JSONDecoder().decode(SavedDatePlan.self, from: Data(json.utf8))
+  #expect(plan.listId == "l1")
+  #expect(plan.time == SavedDateTime(minute: 19 * 60, timeZone: "Europe/Paris"))
+  let older = try JSONDecoder().decode(SavedDatePlan.self, from: Data(#"{"_id":"p","city":"Paris","date":"2027-03-28","stops":[]}"#.utf8))
+  #expect(older.listId == nil && older.time == nil)
+}
+
+@Test func aListDateReopensAndShowsItsCalendarWithoutThePaywall() throws {
+  var saved = SavedDatePlan(_id: "p1", city: "Miami", date: "2026-12-19", stops: [])
+  saved.listId = "l1"
+  let link = AppLink.savedDate(saved)
+  #expect(link == AppLink("/date-plan?city=Miami&date=2026-12-19&saved=p1&listId=l1"))
+  #expect(PlanRoutes.allowedWithoutPersonalAccess(link))
+  let calendar = AppLink.calendar(try day("2026-12-19"), city: "Miami", listID: "l1")
+  #expect(calendar == AppLink("/calendar?city=Miami&date=2026-12-19&listId=l1"))
+  #expect(PlanRoutes.allowedWithoutPersonalAccess(calendar))
+  #expect(!PlanRoutes.allowedWithoutPersonalAccess(AppLink.calendar(try day("2026-12-19"), city: "Miami")))
+}
+
+@Test func aDateTimeStaysOnTheCityClockAcrossDaylightSaving() throws {
+  let dinner = SavedDateTime(minute: 19 * 60, timeZone: "Europe/Paris")
+  let iso = ISO8601DateFormatter()
+  #expect(dinner.instant(on: try day("2027-03-27")) == iso.date(from: "2027-03-27T18:00:00Z"))
+  #expect(dinner.instant(on: try day("2027-03-28")) == iso.date(from: "2027-03-28T17:00:00Z"))
+  #expect(dinner.instant(on: try day("2027-10-31")) == iso.date(from: "2027-10-31T18:00:00Z"))
+  let newYork = try #require(TimeZone(identifier: "America/New_York"))
+  let berlin = try #require(TimeZone(identifier: "Europe/Berlin"))
+  #expect(dinner.isElsewhere(than: newYork, on: try day("2027-03-28")))
+  #expect(!dinner.isElsewhere(than: berlin, on: try day("2027-03-28")))
+  #expect(SavedDateTime(minute: 19 * 60).instant(on: try day("2027-03-28")) == nil)
+  #expect(!SavedDateTime(minute: 19 * 60).isElsewhere(than: newYork, on: try day("2027-03-28")))
+}

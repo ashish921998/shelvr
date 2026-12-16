@@ -1917,7 +1917,7 @@
     <string name="datePlan_when" formatted="false">Quando</string>
     <string name="datePlan_startTime" formatted="false">Horário de início</string>
     <string name="datePlan_addTime" formatted="false">Adicionar horário</string>
-    <string name="datePlan_timeNote" formatted="false">O horário vai no seu convite. Seu calendário guarda o dia.</string>
+    <string name="datePlan_timeNote" formatted="false">Os horários são os de %{city}. O horário vai no seu convite e fica salvo com este encontro.</string>
     <string name="datePlan_twoStops" formatted="false">Duas paradas</string>
     <string name="datePlan_reverse" formatted="false">Inverter a ordem</string>
     <string name="datePlan_unlockFirst" formatted="false">Liberar a primeira parada</string>

@@ -1836,7 +1836,7 @@
     <string name="datePlan_when" formatted="false">When</string>
     <string name="datePlan_startTime" formatted="false">Start time</string>
     <string name="datePlan_addTime" formatted="false">Add a time</string>
-    <string name="datePlan_timeNote" formatted="false">The time goes in your invite. Your calendar keeps the day.</string>
+    <string name="datePlan_timeNote" formatted="false">Times are local to %{city}. The time goes in your invite and stays with this date.</string>
     <string name="datePlan_twoStops" formatted="false">Two stops</string>
     <string name="datePlan_reverse" formatted="false">Swap order</string>
     <string name="datePlan_unlockFirst" formatted="false">Unlock first stop</string>

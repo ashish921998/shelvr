@@ -240,3 +240,20 @@ struct DateFirstSpotSheet: View {
     .paletteSheet()
   }
 }
+
+@MainActor enum CityClock {
+  static func zone(of city: String, backend: Backend) async -> String? {
+    var allowed = false
+    do {
+      for try await answer in backend.query("aiConsent:allowed", with: [:], as: Bool.self) {
+        allowed = answer
+        break
+      }
+    } catch { return nil }
+    guard allowed, !Task.isCancelled else { return nil }
+    let request = MKLocalSearch.Request()
+    request.naturalLanguageQuery = city
+    request.resultTypes = .address
+    return try? await MKLocalSearch(request: request).start().mapItems.first?.timeZone?.identifier
+  }
+}

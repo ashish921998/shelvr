@@ -36,6 +36,8 @@ public struct SavedDatePlan: Decodable, Identifiable, Sendable {
   public let city: String
   public let date: String
   public let stops: [Stop]
+  public var listId: String? = nil
+  public var time: SavedDateTime? = nil
   public var id: String { _id }
 
   public func matches(_ evening: [EveningStop]) -> Bool {
@@ -58,21 +60,66 @@ extension Backend {
   }
 
   @discardableResult
-  public func saveDatePlan(city: String, day: PlanDay, stops: [EveningStop], listID: String? = nil) async throws -> String {
-    let stops: [ConvexEncodable?] = stops.map { stop in
+  public func saveDatePlan(city: String, day: PlanDay, stops: [EveningStop], listID: String? = nil,
+    time: SavedDateTime? = nil) async throws -> String {
+    var args: [String: ConvexEncodable?] = ["city": city, "date": day.key, "stops": Self.dateStops(stops)]
+    if let listID { args["listId"] = listID }
+    if let time { args["time"] = time.arguments }
+    return try await client.mutation("savedDatePlans:saveDatePlan", with: args)
+  }
+
+  public func updateDatePlan(_ id: String, day: PlanDay, stops: [EveningStop]? = nil, time: SavedDateTime? = nil,
+    listID: String? = nil) async throws {
+    var args: [String: ConvexEncodable?] = ["planId": id, "date": day.key]
+    if let stops { args["stops"] = Self.dateStops(stops) }
+    if let time { args["time"] = time.arguments }
+    if let listID { args["listId"] = listID }
+    try await client.mutation("savedDatePlans:updateDatePlan", with: args)
+  }
+
+  private static func dateStops(_ stops: [EveningStop]) -> [ConvexEncodable?] {
+    stops.map { stop in
       var fields: [String: ConvexEncodable?] = ["name": stop.name, "lat": stop.lat, "lng": stop.lng]
       if let appleId = stop.appleId { fields["appleId"] = appleId }
       if let itemId = stop.itemId { fields["itemId"] = itemId }
       if let area = stop.area { fields["area"] = area }
       return fields
     }
-    var args: [String: ConvexEncodable?] = ["city": city, "date": day.key, "stops": stops]
-    if let listID { args["listId"] = listID }
-    return try await client.mutation("savedDatePlans:saveDatePlan", with: args)
   }
 
   public func deleteDatePlan(_ id: String) async throws {
     try await client.mutation("savedDatePlans:deleteDatePlan", with: ["planId": id])
+  }
+}
+
+public struct SavedDateTime: Decodable, Hashable, Sendable {
+  public let minute: Int
+  public let timeZone: String?
+
+  public init(minute: Int, timeZone: String? = nil) {
+    self.minute = minute
+    self.timeZone = timeZone
+  }
+
+  var arguments: [String: ConvexEncodable?] {
+    var fields: [String: ConvexEncodable?] = ["minute": Double(minute)]
+    if let timeZone { fields["timeZone"] = timeZone }
+    return fields
+  }
+
+  public func instant(on day: PlanDay) -> Date? {
+    guard let zone = timeZone.flatMap(TimeZone.init(identifier:)) else { return nil }
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = zone
+    var parts = day.components
+    parts.hour = minute / 60
+    parts.minute = minute % 60
+    return calendar.date(from: parts)
+  }
+
+  public func isElsewhere(than viewer: TimeZone, on day: PlanDay) -> Bool {
+    guard let instant = instant(on: day), let zone = timeZone.flatMap(TimeZone.init(identifier:)) else { return false }
+    return zone.secondsFromGMT(for: instant) != viewer.secondsFromGMT(for: instant)
   }
 }
 
@@ -115,6 +162,8 @@ public struct PlanDay: Hashable, Comparable, Sendable {
     parts.hour = 12
     return calendar.date(from: parts) ?? date
   }
+
+  var components: DateComponents { Self.utc.dateComponents([.year, .month, .day], from: date) }
 
   public var key: String {
     let parts = Self.utc.dateComponents([.year, .month, .day], from: date)
