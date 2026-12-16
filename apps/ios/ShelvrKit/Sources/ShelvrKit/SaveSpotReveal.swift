@@ -9,7 +9,12 @@ public enum SaveSpotReveal: Equatable, Sendable {
     if save.status == "failed" || save.status == "unavailable" { return .map }
     guard save.status == "ready" else { return waited >= 25 ? .map : .finding }
     let single = (save.cities ?? []).count <= 1
-    let mapped = distinct(pins: (save.placePins ?? []).filter { $0.lat != nil && $0.lng != nil && !address($0.name) }, in: single ? save.cities?.first : nil)
+    let only = single ? save.cities?.first : nil
+    let mapped = distinct(pins: (save.placePins ?? []).filter { $0.lat != nil && $0.lng != nil && !address($0.name) }.map { pin in
+      var pin = pin
+      pin.city = pin.city ?? only
+      return pin
+    })
     let pins = mapped.filter { $0.city != nil || single }
     let unplaced = single ? [] : mapped.filter { $0.city == nil }
     var named = [String](), counts = [String: Int]()
@@ -88,13 +93,13 @@ public enum SaveSpotReveal: Equatable, Sendable {
     return cities.filter { seen.insert(key($0)).inserted }
   }
 
-  public static func cardID(_ pin: EditablePlace, in only: String? = nil) -> [String] {
-    [pin.name, (pin.city ?? only).map(key) ?? "", pin.appleId ?? "", "\(pin.lat ?? 0)", "\(pin.lng ?? 0)"]
+  public static func cardID(_ pin: EditablePlace) -> [String] {
+    [pin.name, pin.city.map(key) ?? "", pin.appleId ?? "", "\(pin.lat ?? 0)", "\(pin.lng ?? 0)"]
   }
 
-  private static func distinct(pins: [EditablePlace], in only: String?) -> [EditablePlace] {
+  private static func distinct(pins: [EditablePlace]) -> [EditablePlace] {
     var seen = Set<[String]>()
-    return pins.filter { seen.insert(cardID($0, in: only)).inserted }
+    return pins.filter { seen.insert(cardID($0)).inserted }
   }
 
   private static func key(_ value: String) -> String {

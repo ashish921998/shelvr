@@ -29,8 +29,8 @@ private func readySave(_ cities: [String], _ pins: String) throws -> LibrarySave
   let save = try readySave(["Lisbon"], """
     {"name":"Cafe","city":"Lisbon","lat":1,"lng":1},{"name":"No city","lat":1,"lng":2},{"name":"Bar","city":"lisbon","lat":1,"lng":3}
     """)
-  #expect(SaveSpotReveal.result(save: save, loaded: true, waited: 0, readyFor: 0)
-    == .spots(["Lisbon"], save.placePins ?? [], unplaced: []))
+  let filled = (save.placePins ?? []).map { EditablePlace(name: $0.name, city: $0.city ?? "Lisbon", lat: $0.lat, lng: $0.lng, appleId: $0.appleId, category: $0.category) }
+  #expect(SaveSpotReveal.result(save: save, loaded: true, waited: 0, readyFor: 0) == .spots(["Lisbon"], filled, unplaced: []))
   guard case let .spots(cities, pins, _) = SaveSpotReveal.result(save: save, loaded: true, waited: 0, readyFor: 0) else {
     Issue.record("Missing spots"); return
   }
@@ -190,12 +190,22 @@ private func singleCityScreenMatchesServer(_ city: String, _ raw: String, shows 
     let survivors = pins.indices.filter { kept.contains(filled[$0]) }.map { pins[$0] }
     var refreshed: [EditablePlace] = []
     if case let .spots(_, after, _) = SaveSpotReveal.result(save: try readySave([city], try encode(survivors)), loaded: true, waited: 0, readyFor: 0) { refreshed = after }
-    #expect(screen == refreshed, "removing \(card.name)/\(card.city ?? "-")")
+    #expect(screen.map(SaveSpotReveal.cardID).sorted { $0.lexicographicallyPrecedes($1) }
+      == refreshed.map(SaveSpotReveal.cardID).sorted { $0.lexicographicallyPrecedes($1) }, "removing \(card.name)/\(card.city ?? "-")")
   }
 }
 
 @Test func aSingleCitySaveShowsWhatTheServerKeepsAfterARemoval() throws {
   try singleCityScreenMatchesServer("A", #"{"name":"Cafe","city":"A","lat":1,"lng":1},{"name":"Cafe","lat":1,"lng":1},{"name":"Bar","city":"A","lat":1,"lng":2}"#, shows: ["Cafe/A", "Bar/A"])
-  try singleCityScreenMatchesServer("A", #"{"name":"Cafe","lat":1,"lng":1},{"name":"Cafe","city":"a ","lat":1,"lng":1},{"name":"Bar","city":"A","lat":1,"lng":2}"#, shows: ["Cafe/-", "Bar/A"])
-  try singleCityScreenMatchesServer("Lisbon", #"{"name":"Cafe","city":"Sintra","lat":1,"lng":1},{"name":"Cafe","lat":1,"lng":1},{"name":"Bar","lat":1,"lng":2}"#, shows: ["Cafe/Sintra", "Cafe/-", "Bar/-"])
+  try singleCityScreenMatchesServer("A", #"{"name":"Cafe","lat":1,"lng":1},{"name":"Cafe","city":"a ","lat":1,"lng":1},{"name":"Bar","city":"A","lat":1,"lng":2}"#, shows: ["Cafe/A", "Bar/A"])
+  try singleCityScreenMatchesServer("Lisbon", #"{"name":"Cafe","city":"Sintra","lat":1,"lng":1},{"name":"Cafe","lat":1,"lng":1},{"name":"Bar","lat":1,"lng":2}"#, shows: ["Cafe/Lisbon", "Bar/Lisbon", "Cafe/Sintra"])
+  let save = try readySave(["Lisbon"], #"{"name":"Cafe","city":"Sintra","lat":1,"lng":1},{"name":"Cafe","lat":1,"lng":1}"#)
+  guard case let .spots(_, shown, _) = SaveSpotReveal.result(save: save, loaded: true, waited: 0, readyFor: 0) else {
+    Issue.record("Missing spots"); return
+  }
+  let cityless = try #require(shown.first { $0.city == "Lisbon" })
+  let staged = SpotRemoval.stage(cityless, among: shown)
+  #expect(shown.filter { !SpotRemoval.samePin($0, staged) }.map(\.city) == ["Sintra"])
+  let listed = (save.placePins ?? []).map { EditablePlace(name: $0.name, city: $0.city ?? "Lisbon", lat: $0.lat, lng: $0.lng, appleId: nil, category: nil) }
+  #expect(SpotRemoval.kept(listed, removing: [staged]).map(\.city) == ["Sintra"])
 }
