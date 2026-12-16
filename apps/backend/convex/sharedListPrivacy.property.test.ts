@@ -81,8 +81,23 @@ type World = typeof worldArb extends fc.Arbitrary<infer T> ? T : never;
 const reached = new Set<string>();
 
 type Person = Awaited<ReturnType<typeof signedInUser>> & {
+  pro: boolean;
   saves: Id<"items">[];
 };
+
+type Model = { members: Set<User>; joins: number[]; plans: number[] };
+
+const BUCKET_CAPACITY = 8;
+
+const proRequired = (error: unknown) => saveErrorCode(error) === "pro_required";
+
+function covered(
+  people: Person[],
+  ownerId: Id<"users"> | undefined,
+  u: User,
+): boolean {
+  return people[u].pro || people.some((p) => p.userId === ownerId && p.pro);
+}
 
 async function setConsent(
   base: TestBackend,
@@ -111,9 +126,8 @@ async function setConsent(
 async function setUp(base: TestBackend, world: World): Promise<Person[]> {
   const people: Person[] = [];
   for (let u = 0; u < USERS; u++) {
-    const person = await signedInUser(base, {
-      pro: u === 0 || world.pro[u],
-    });
+    const pro = u === 0 || world.pro[u];
+    const person = await signedInUser(base, { pro });
     await base.run((ctx) => ctx.db.patch(person.userId, { name: `User${u}` }));
     const saves: Id<"items">[] = [];
     for (let s = 0; s < SAVES_PER_USER; s++) {
@@ -143,7 +157,7 @@ async function setUp(base: TestBackend, world: World): Promise<Person[]> {
       );
     }
     await setConsent(base, person.userId, world.declined[u]);
-    people.push({ ...person, saves });
+    people.push({ ...person, pro, saves });
   }
   return people;
 }
@@ -167,70 +181,100 @@ async function apply(
   base: TestBackend,
   people: Person[],
   listId: Id<"sharedLists">,
-  expected: Set<User>,
+  model: Model,
   op: Op,
 ): Promise<void> {
   const me = people[op.user];
+  const member = model.members.has(op.user);
   const { list, places } = await listState(base, listId);
   const placeId = (i: number) =>
     places.find((row) => row.name === PINS[i].name)?._id;
+  const canAdd = member && covered(people, list?.ownerId, op.user);
+  const expectAdd = async (add: () => Promise<unknown>) => {
+    if (!member) await expect(add()).rejects.toThrow("List not found");
+    else if (!canAdd) await expect(add()).rejects.toSatisfy(proRequired);
+    else await add();
+  };
+  const expectEdit = async (edit: () => Promise<unknown>) => {
+    if (member) await edit();
+    else await expect(edit()).rejects.toThrow("List not found");
+  };
   switch (op.kind) {
-    case "join":
-      if (list !== null) {
-        const joined = await me.t.mutation(api.sharedLists.joinSharedList, {
+    case "join": {
+      if (list === null) return;
+      const join = () =>
+        me.t.mutation(api.sharedLists.joinSharedList, {
           token: list.inviteToken,
         });
-        if (joined === listId) expected.add(op.user);
+      if (!member && model.joins[op.user] >= BUCKET_CAPACITY) {
+        await expect(join()).rejects.toSatisfy(isRateLimitError);
+        return;
       }
+      expect(await join()).toBe(listId);
+      if (!member) model.joins[op.user]++;
+      model.members.add(op.user);
       return;
+    }
     case "leave":
       await me.t.mutation(api.sharedLists.leaveSharedList, { listId });
-      expected.delete(op.user);
+      model.members.delete(op.user);
       return;
     case "remove": {
       const owner = people.find((p) => p.userId === list?.ownerId);
-      if (owner !== undefined) {
-        await owner.t.mutation(api.sharedLists.removeSharedListMember, {
+      if (owner === undefined) return;
+      const remove = () =>
+        owner.t.mutation(api.sharedLists.removeSharedListMember, {
           listId,
           memberId: me.userId,
         });
-        expected.delete(op.user);
+      if (owner === me) {
+        await expect(remove()).rejects.toThrow("Leave the list instead");
+        return;
       }
+      await remove();
+      model.members.delete(op.user);
       return;
     }
     case "addSave":
-      await me.t.mutation(api.sharedLists.addSavePlaces, {
-        listId,
-        itemId: me.saves[op.save],
-      });
+      await expectAdd(() =>
+        me.t.mutation(api.sharedLists.addSavePlaces, {
+          listId,
+          itemId: me.saves[op.save],
+        }),
+      );
       return;
     case "removeSave":
-      await me.t.mutation(api.sharedLists.removeSavePlaces, {
-        listId,
-        itemId: me.saves[op.save],
-      });
+      await expectEdit(() =>
+        me.t.mutation(api.sharedLists.removeSavePlaces, {
+          listId,
+          itemId: me.saves[op.save],
+        }),
+      );
       return;
     case "addPlace":
-      await me.t.mutation(api.sharedLists.addSharedListPlace, {
-        listId,
-        place: PINS[op.pin],
-      });
+      await expectAdd(() =>
+        me.t.mutation(api.sharedLists.addSharedListPlace, {
+          listId,
+          place: PINS[op.pin],
+        }),
+      );
       return;
     case "went": {
       const id = placeId(op.pin);
-      if (id !== undefined) {
-        await me.t.mutation(api.sharedLists.setSharedListPlaceWent, {
+      if (id === undefined) return;
+      await expectEdit(() =>
+        me.t.mutation(api.sharedLists.setSharedListPlaceWent, {
           placeId: id,
           went: op.went,
-        });
-      }
+        }),
+      );
       return;
     }
     case "consent":
       await setConsent(base, me.userId, op.declined);
       return;
     case "claim":
-      await checkClaim(base, people, listId, expected, op.user);
+      await checkClaim(base, people, listId, model, op.user);
       return;
   }
 }
@@ -239,31 +283,31 @@ async function checkClaim(
   base: TestBackend,
   people: Person[],
   listId: Id<"sharedLists">,
-  expected: Set<User>,
+  model: Model,
   u: User,
 ): Promise<void> {
   const me = people[u];
-  if (!expected.has(u)) {
-    await expect(
-      me.t.mutation(internal.datePlanData.claimDatePlanInternal, {
-        city: "Lisbon",
-        listId,
-      }),
-    ).rejects.toThrow("List not found");
-    return;
-  }
-  let claim;
-  try {
-    claim = await me.t.mutation(internal.datePlanData.claimDatePlanInternal, {
+  const expected = model.members;
+  const claimPlan = () =>
+    me.t.mutation(internal.datePlanData.claimDatePlanInternal, {
       city: "Lisbon",
       listId,
     });
-  } catch (error) {
-    if (isRateLimitError(error) || saveErrorCode(error) === "pro_required") {
-      return;
-    }
-    throw error;
+  if (!expected.has(u)) {
+    await expect(claimPlan()).rejects.toThrow("List not found");
+    return;
   }
+  const { list } = await listState(base, listId);
+  if (!covered(people, list?.ownerId, u)) {
+    await expect(claimPlan()).rejects.toSatisfy(proRequired);
+    return;
+  }
+  if (model.plans[u] >= BUCKET_CAPACITY) {
+    await expect(claimPlan()).rejects.toSatisfy(isRateLimitError);
+    return;
+  }
+  const claim = await claimPlan();
+  model.plans[u]++;
   if (claim.from !== "list") throw new Error("expected a list claim");
   expect(JSON.stringify(claim)).not.toMatch(SECRET);
   for (const place of claim.places) {
@@ -305,6 +349,11 @@ async function checkReads(
   expect(
     members.map((m) => people.findIndex((p) => p.userId === m.userId)).sort(),
   ).toEqual([...expected].sort());
+  expect(list === null).toBe(expected.size === 0);
+  if (list !== null) {
+    const owner = people.findIndex((p) => p.userId === list.ownerId);
+    expect(expected.has(owner)).toBe(true);
+  }
   expect(JSON.stringify(places)).not.toMatch(SECRET);
   if (list !== null) {
     const preview = await base.query(api.sharedLists.invitePreview, {
@@ -355,23 +404,24 @@ it("keeps save text, save ids and declined members' places private through any s
       const { inviteToken: token } = await base.run(
         async (ctx) => (await ctx.db.get(listId))!,
       );
-      const expected = new Set<User>([0]);
+      const model: Model = {
+        members: new Set<User>([0]),
+        joins: Array<number>(USERS).fill(0),
+        plans: Array<number>(USERS).fill(0),
+      };
       for (const [u, person] of people.entries()) {
         if (u === 0) continue;
         await person.t.mutation(api.sharedLists.joinSharedList, { token });
-        expected.add(u);
+        model.members.add(u);
+        model.joins[u]++;
       }
-      await checkReads(base, people, listId, expected);
+      await checkReads(base, people, listId, model.members);
       for (const op of world.ops) {
-        try {
-          await apply(base, people, listId, expected, op);
-        } catch (error) {
-          if (op.kind === "claim") throw error;
-        }
-        await checkReads(base, people, listId, expected);
+        await apply(base, people, listId, model, op);
+        await checkReads(base, people, listId, model.members);
       }
       for (let u = 0; u < USERS; u++) {
-        await checkClaim(base, people, listId, expected, u);
+        await checkClaim(base, people, listId, model, u);
       }
     }),
     { numRuns: 40 },
