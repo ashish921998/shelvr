@@ -108,6 +108,13 @@ class CityPlansTest {
     }
 
     @Test
+    fun tripPlaceCountCountsScheduledStopsOnly() {
+        val stop = """{"_id":"s","name":"Cafe","lat":0,"lng":0}"""
+        val trip = decode<CityTrip>("""{"city":"Lisbon","days":[[$stop,$stop],[],[$stop]],"unplanned":[$stop]}""")
+        assertEquals(3, trip.placeCount)
+    }
+
+    @Test
     fun renameCountsOnlyARealChange() {
         assertFalse(TripEdit.renamed("  Lisbon   trip ", "Lisbon trip"))
         assertTrue(TripEdit.renamed("Lisbon", "Lisbon trip"))
