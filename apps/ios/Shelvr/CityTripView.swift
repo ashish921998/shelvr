@@ -195,7 +195,8 @@ struct CityTripView: View {
   private func dayChips(_ trip: CityTrip) -> some View {
     let shown = trip.valid(focus)
     return VStack(alignment: .leading, spacing: 8) {
-      TripSummaryHeader(trip: trip, editStay: sharedOnly ? nil : { editingStay = true })
+      TripSummaryHeader(trip: trip, editStay: sharedOnly ? nil : { editingStay = true },
+        invite: sharedOnly || shareFailed || !shareLoaded ? nil : invite, inviting: shareGate.busy)
       ScrollView(.horizontal, showsIndicators: false) {
         HStack(spacing: 8) {
           chip(copy("tripPlanner.overview"), color: nil, on: shown == .all) { choose(.all, in: trip) }
@@ -373,6 +374,12 @@ struct CityTripView: View {
     }
     .buttonStyle(.borderless)
     .padding(.horizontal, 20).padding(.top, 24)
+  }
+
+  private func invite() {
+    let existing = shareToken
+    Analytics.capture("trip_invite_tapped", ["had_link": existing != nil])
+    shareGate.run { sharing = SharedTripLink(url: try await backend.tripInviteURL(id, existing: existing)) }
   }
 
   private func dayTitle(_ day: Int) -> String {

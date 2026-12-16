@@ -10,6 +10,8 @@
   "tripPlanner.stopNote": "Nota (opcional)",
   "tripPlanner.stopNoteExample": "Añade una reserva o un recordatorio",
   "tripShare.title": "Compartir viaje",
+  "tripShare.invite": "Invitar",
+  "tripShare.inviteHint": "Comparte un enlace de solo lectura a este viaje.",
   "tripShare.create": "Quien tenga el enlace puede ver las paradas programadas, sus horas y notas. Puedes revocarlo cuando quieras.",
   "tripShare.active": "El enlace de solo lectura está activo y muestra las paradas programadas, sus horas y notas.",
   "tripShare.revoke": "Revocar enlace",

@@ -13,6 +13,8 @@
     <string name="tripPlanner_stopNote" formatted="false">Nota (opcional)</string>
     <string name="tripPlanner_stopNoteExample" formatted="false">Adicione uma reserva ou um lembrete</string>
     <string name="tripShare_title" formatted="false">Compartilhar viagem</string>
+    <string name="tripShare_invite" formatted="false">Convidar</string>
+    <string name="tripShare_inviteHint" formatted="false">Compartilha um link somente para visualização desta viagem.</string>
     <string name="tripShare_create" formatted="false">Quem tiver o link pode ver as paradas programadas, seus horários e notas. Você pode revogá-lo quando quiser.</string>
     <string name="tripShare_active" formatted="false">O link somente para leitura está ativo e mostra as paradas programadas, seus horários e notas.</string>
     <string name="tripShare_revoke" formatted="false">Revogar link</string>

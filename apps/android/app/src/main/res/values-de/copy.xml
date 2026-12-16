@@ -13,6 +13,8 @@
     <string name="tripPlanner_stopNote" formatted="false">Notiz (optional)</string>
     <string name="tripPlanner_stopNoteExample" formatted="false">Reservierung oder Erinnerung hinzufügen</string>
     <string name="tripShare_title" formatted="false">Reise teilen</string>
+    <string name="tripShare_invite" formatted="false">Einladen</string>
+    <string name="tripShare_inviteHint" formatted="false">Teilt einen Link, über den die Reise nur angesehen werden kann.</string>
     <string name="tripShare_create" formatted="false">Alle mit dem Link sehen geplante Stopps, Uhrzeiten und Notizen. Du kannst ihn jederzeit widerrufen.</string>
     <string name="tripShare_active" formatted="false">Der Link ist aktiv und zeigt geplante Stopps, Uhrzeiten und Notizen. Änderungen sind nur in der App möglich.</string>
     <string name="tripShare_revoke" formatted="false">Link widerrufen</string>

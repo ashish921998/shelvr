@@ -10,6 +10,8 @@
   "tripPlanner.stopNote": "메모(선택)",
   "tripPlanner.stopNoteExample": "예약이나 알림 추가",
   "tripShare.title": "여행 공유",
+  "tripShare.invite": "초대",
+  "tripShare.inviteHint": "이 여행의 보기 전용 링크를 공유합니다.",
   "tripShare.create": "링크가 있는 사람은 일정에 포함된 장소, 시간, 메모를 볼 수 있습니다. 언제든 링크를 취소할 수 있습니다.",
   "tripShare.active": "읽기 전용 링크가 활성화되어 있습니다. 일정에 포함된 장소, 시간, 메모가 표시됩니다.",
   "tripShare.revoke": "링크 취소",

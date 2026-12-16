@@ -36,3 +36,9 @@ import Testing
   let local = Backend(environment: try AppEnvironment(variant: .development, convexURL: URL(string: "http://127.0.0.1:3210")!))
   #expect(local.tripShareURL(token: "abc123") == nil)
 }
+
+@MainActor @Test func tripInviteSharesTheExistingLinkWithoutCreatingOne() async throws {
+  let backend = Backend(environment: try AppEnvironment(variant: .development, convexURL: URL(string: "https://quiet-otter-123.convex.cloud")!))
+  let url = try await backend.tripInviteURL("trip", existing: "abc123")
+  #expect(url.absoluteString == "https://quiet-otter-123.convex.site/trip/shared/abc123")
+}
