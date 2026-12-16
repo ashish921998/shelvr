@@ -117,6 +117,7 @@ fun DatePlanScreen(city: String, listId: String?, day: PlanDay?, navigator: City
     val dayLabel = day?.date?.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "EEEEMMMMd"), locale))
     var plansAttempt by remember { mutableIntStateOf(0) }
     val saving = remember { mutableStateOf(false) }
+    val defaultDay = rememberSaveable { PlanDay.today().key }
     val savedStops = remember { mutableStateOf<List<EveningStop>?>(null) }
     val dayPlans = day?.let { backend.collect<List<SavedDatePlan>>(PlanCalendar.savedDatePlans(it, it), it to plansAttempt).value }
     LaunchedEffect(dayPlans, savedStops.value) {
@@ -180,7 +181,7 @@ fun DatePlanScreen(city: String, listId: String?, day: PlanDay?, navigator: City
                     { state = current.copy(walk = it) },
                     save = { stops ->
                         if (day != null && dayLabel != null && dayPlans != null) {
-                            SaveToDay(city, listId, day, dayLabel, stops, dayPlans, saving, savedStops, scope) { plansAttempt++ }
+                            SaveToDay(city, listId, day, dayLabel, stops, dayPlans, saving, savedStops, scope, current.date.kind, day.key != defaultDay) { plansAttempt++ }
                         }
                     },
                 ) {
@@ -239,7 +240,10 @@ private fun Planned(
                 val intro = stringResource(R.string.date_share_intro, city)
                 val first = date.stops[walk.evening.first].name
                 val second = date.stops[walk.evening.second].name
-                PrimaryButton(stringResource(R.string.date_send), { shareText(context, listOf(intro, first, second).joinToString("\n")) })
+                PrimaryButton(stringResource(R.string.date_send), {
+                    Analytics.capture("date_plan_sent")
+                    shareText(context, listOf(intro, first, second).joinToString("\n"))
+                })
             }
             item { save(listOf(date.stops[walk.evening.first], date.stops[walk.evening.second])) }
         } else {
@@ -307,6 +311,8 @@ private fun SaveToDay(
     savingState: MutableState<Boolean>,
     savedStops: MutableState<List<EveningStop>?>,
     scope: CoroutineScope,
+    kind: String,
+    dayChosen: Boolean,
     retry: () -> Unit,
 ) {
     val backend = rememberCityBackend()
@@ -333,6 +339,7 @@ private fun SaveToDay(
                         scope.launch {
                             try {
                                 backend.mutate<String>(PlanCalendar.saveDatePlan(city, day, stops, listId))
+                                Analytics.capture("date_plan_saved", mapOf("kind" to kind, "stops" to stops.size, "day_chosen" to dayChosen))
                                 savedStops.value = stops
                             } catch (error: CancellationException) {
                                 throw error

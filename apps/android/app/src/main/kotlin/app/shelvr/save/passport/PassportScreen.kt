@@ -47,6 +47,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -81,6 +82,7 @@ import app.shelvr.save.city.cityBackend
 import app.shelvr.save.city.rememberCityBackend
 import app.shelvr.save.city.shareText
 import app.shelvr.save.city.value
+import app.shelvr.save.platform.Analytics
 import app.shelvr.save.platform.copy
 import app.shelvr.save.pro.ProGateHost
 import app.shelvr.save.pro.activityPro
@@ -135,6 +137,7 @@ fun PassportScreen(open: (String) -> Unit, back: () -> Unit) {
     val (stampsState, citiesState, completionState) = rememberPassportData(backend, retry)
     var selected by remember { mutableStateOf<PassportStamp?>(null) }
     var booklet by remember { mutableStateOf(false) }
+    var opened by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(Unit) {
         PassportMoments.message.filterNotNull().collect {
@@ -143,6 +146,12 @@ fun PassportScreen(open: (String) -> Unit, back: () -> Unit) {
         }
     }
     val stamps = stampsState.value
+    LaunchedEffect(stamps != null) {
+        if (stamps != null && !opened) {
+            opened = true
+            Analytics.capture("passport_opened", mapOf("places" to stamps.size))
+        }
+    }
     val cities = citiesState.value
     val completion = completionState.value.orEmpty()
     val failed = listOf(stampsState, citiesState, completionState).any { it is Loaded.Failed }
