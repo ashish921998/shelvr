@@ -165,6 +165,7 @@ private func mine(_ pin: EditablePlace, item: String = "s1") throws -> MapPlace 
   #expect(PlanRoutes.tripInclude(goOut) == include)
   #expect(include.itemID == "s1")
   #expect(include.name == wynwood.name)
+  #expect(include.lat == wynwood.lat && include.lng == wynwood.lng)
   #expect(PlanRoutes.tripInclude(AppLink.goOut(inView: "New York", inspected: wynwood)) == nil)
   let day = try #require(PlanDay("2026-12-18"))
   let chosen = AppLink.plan(.trip(day), city: "Miami", include: include)
@@ -178,6 +179,8 @@ private func mine(_ pin: EditablePlace, item: String = "s1") throws -> MapPlace 
   #expect(TripInclude(place: discover) == nil)
   let typed = try #require(AppLink("/new-trip?city=Miami&includeItem=&includeName=Bar"))
   #expect(PlanRoutes.tripInclude(typed) == nil)
+  let named = try #require(AppLink("/new-trip?city=Miami&includeItem=s1&includeName=Bar&includeLat=91&includeLng=1"))
+  #expect(PlanRoutes.tripInclude(named)?.lat == nil)
 }
 
 @Test func aChosenPlaceIsPartOfTheTripRequestAndLeavesWithItsCity() throws {

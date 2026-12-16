@@ -101,6 +101,8 @@ export type TripPlanDetail = Infer<typeof tripPlanDetailValidator>;
 export const tripIncludeValidator = v.object({
   itemId: v.id("items"),
   name: v.string(),
+  lat: v.optional(v.number()),
+  lng: v.optional(v.number()),
 });
 
 export const createTripPlanResultValidator = v.object({

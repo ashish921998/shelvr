@@ -120,7 +120,7 @@ extension AppLink {
   }
 
   private static func includeItem(_ include: TripInclude?) -> [URLQueryItem] {
-    include.map { [URLQueryItem(name: "includeItem", value: $0.itemID), URLQueryItem(name: "includeName", value: $0.name)] } ?? []
+    include?.queryItems ?? []
   }
 
   private static func dateItem(_ date: PlanDay?) -> [URLQueryItem] {

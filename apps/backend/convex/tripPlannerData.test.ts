@@ -211,7 +211,7 @@ describe("a place chosen before planning", () => {
     lng: LISBON.lng,
   });
 
-  async function planned(
+  async function plan(
     t: Awaited<ReturnType<typeof setup>>["t"],
     itemId: Id<"items">,
     days: { name: string; source?: "save" }[][],
@@ -238,6 +238,12 @@ describe("a place chosen before planning", () => {
       unplanned: unplanned.map(asStop),
       include: { itemId, name },
     });
+  }
+
+  async function planned(...args: Parameters<typeof plan>) {
+    const tripId = await plan(...args);
+    if (tripId === null) throw new Error("No trip");
+    return tripId;
   }
 
   it("puts it on day 1 of a blank trip", async () => {
@@ -303,6 +309,36 @@ describe("a place chosen before planning", () => {
       days: [["A"]],
       unplanned: [],
     });
+  });
+
+  it("keeps the branch chosen on the map when a save has two with one name", async () => {
+    const { base, t, itemId } = await setup([]);
+    await base.run(async (ctx) => {
+      const item = await ctx.db.get(itemId);
+      await ctx.db.patch(itemId, {
+        placePins: [
+          ...(item?.placePins ?? []),
+          { name: "Manteigaria", lat: 38.722, lng: -9.139, city: "Lisbon" },
+        ],
+      });
+    });
+    const tripId = await t.mutation(api.tripPlannerData.createBlankTrip, {
+      name: "Lisbon",
+      countries: ["PT"],
+      city: "Lisbon",
+      dayCount: 1,
+      include: { itemId, name: "Manteigaria", lat: 38.722, lng: -9.139 },
+    });
+    const trip = await t.query(api.tripPlannerData.getTripPlan, { tripId });
+    expect(trip?.days[0]?.map((stop) => [stop.name, stop.lat])).toEqual([
+      ["Manteigaria", 38.722],
+    ]);
+  });
+
+  it("makes no trip when the chosen place was the only stop and has gone", async () => {
+    const { t, itemId } = await setup([]);
+    expect(await plan(t, itemId, [[]], [], "Nowhere")).toBeNull();
+    expect(await plan(t, itemId, [[]], [])).not.toBeNull();
   });
 
   it("never adds another account's save", async () => {

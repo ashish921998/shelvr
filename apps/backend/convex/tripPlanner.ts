@@ -606,7 +606,7 @@ async function planTrip(
         )
       : stops;
   const counts = { saves: saves.length, suggested: suggested.stops.length };
-  const tripId: Id<"tripPlans"> = await ctx.runMutation(
+  const tripId: Id<"tripPlans"> | null = await ctx.runMutation(
     internal.tripPlannerData.saveTripPlanInternal,
     {
       city: claim.city,
@@ -624,6 +624,10 @@ async function planTrip(
         : {}),
     },
   );
+  if (tripId === null) {
+    logEvent("info", "trip_plan_empty", fields);
+    return { tripId: null, saves: 0, suggested: 0 };
+  }
   logEvent("info", "trip_plan_created", fields);
   return (await madeFor(ctx, args.operationId)) ?? { tripId, ...counts };
 }

@@ -8,7 +8,7 @@ import {
   paginationOptsValidator,
   paginationResultValidator,
 } from "convex/server";
-import { v } from "convex/values";
+import { v, type Infer } from "convex/values";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { internalMutation, internalQuery } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -351,7 +351,7 @@ export const saveTripPlanInternal = internalMutation({
       }),
     ),
   },
-  returns: v.id("tripPlans"),
+  returns: v.union(v.id("tripPlans"), v.null()),
   handler: async (ctx, args) => {
     const userId = await requireUserId(ctx);
     const made = await operationFor(ctx, userId, args.operation?.operationId);
@@ -398,7 +398,12 @@ export const saveTripPlanInternal = internalMutation({
         });
       }
     }
-    if (include !== undefined) await includeSave(ctx, tripId, include);
+    const included =
+      include !== undefined && (await includeSave(ctx, tripId, include));
+    if (!included && placed.every(({ stops }) => stops.length === 0)) {
+      await ctx.db.delete(tripId);
+      return null;
+    }
     if (operation !== undefined)
       await ctx.db.insert("tripOperations", { ...operation, userId, tripId });
     return tripId;
@@ -904,6 +909,7 @@ async function savedStop(
   name: string,
   stops: Doc<"tripStops">[],
   removals?: readonly Removal[],
+  near?: LatLng,
 ): Promise<NewStop> {
   const item = await ctx.db.get(itemId);
   if (item === null || item.userId !== plan.userId || item.status !== "ready") {
@@ -911,11 +917,22 @@ async function savedStop(
   }
   // Only a pin the save already has in the trip's city, so a stop never lands somewhere made up.
   const centre = tripCentre(plan, stops);
-  const pin = tripPins(
+  const named = tripPins(
     await visibleSave(ctx, item, removals),
     plan,
     centre,
-  ).find((candidate) => candidate.name === name);
+  ).filter((candidate) => candidate.name === name);
+  const pin =
+    near === undefined
+      ? named[0]
+      : named.reduce<(typeof named)[number] | undefined>(
+          (best, candidate) =>
+            best === undefined ||
+            distanceKm(candidate, near) < distanceKm(best, near)
+              ? candidate
+              : best,
+          undefined,
+        );
   if (pin === undefined) throw new Error("Place not found");
   return savedStopFromPin(item, pin);
 }
@@ -1037,22 +1054,35 @@ async function putStop(
 async function includeSave(
   ctx: MutationCtx,
   tripId: Id<"tripPlans">,
-  include: { itemId: Id<"items">; name: string },
-): Promise<void> {
+  include: Infer<typeof tripIncludeValidator>,
+): Promise<boolean> {
   const plan = await ctx.db.get(tripId);
-  if (plan === null) return;
+  if (plan === null) return false;
   const stops = await stopsOf(ctx, plan._id);
   let next: NewStop;
   try {
-    next = await savedStop(ctx, plan, include.itemId, include.name, stops);
+    const near =
+      include.lat !== undefined && include.lng !== undefined
+        ? { lat: include.lat, lng: include.lng }
+        : undefined;
+    next = await savedStop(
+      ctx,
+      plan,
+      include.itemId,
+      include.name,
+      stops,
+      undefined,
+      near,
+    );
   } catch {
     logEvent("warn", "trip_include_skipped", { stops: stops.length });
-    return;
+    return false;
   }
   const existing = stops.find((stop) => sameTripPlace(stop, next));
-  if (existing !== undefined && existing.day !== UNPLANNED_DAY) return;
-  if (existing === undefined && stops.length >= MAX_TRIP_STOPS) return;
+  if (existing !== undefined && existing.day !== UNPLANNED_DAY) return true;
+  if (existing === undefined && stops.length >= MAX_TRIP_STOPS) return false;
   await putStop(ctx, plan, stops, next, 1, Number.POSITIVE_INFINITY);
+  return true;
 }
 
 export const updateTripStopDetails = authedMutation({

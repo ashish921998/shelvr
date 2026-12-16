@@ -1590,7 +1590,7 @@ describe("trip ownership", () => {
 
   it("pages My trips newest first, so no trip falls off the end", async () => {
     const { t } = await setup();
-    const saved: Id<"tripPlans">[] = [];
+    const saved: (Id<"tripPlans"> | null)[] = [];
     for (let i = 0; i < 3; i++) {
       saved.push(
         await t.mutation(internal.tripPlannerData.saveTripPlanInternal, {
@@ -1661,7 +1661,9 @@ describe("trip ownership", () => {
         unplanned: [],
       },
     );
-    const trip = await t.query(api.tripPlannerData.getTripPlan, { tripId });
+    const trip = await t.query(api.tripPlannerData.getTripPlan, {
+      tripId: tripId!,
+    });
     expect(trip!.days[0].map((stop) => stop.name)).toEqual([
       "Ramen Shop",
       "Somewhere",
@@ -1833,7 +1835,8 @@ describe("createTripPlan with an operation id", () => {
     expect(await save("Museum", 2, 5)).toBe(tripId);
     expect(await trips(t)).toEqual([tripId]);
     expect(
-      (await t.query(api.tripPlannerData.getTripPlan, { tripId }))?.days,
+      (await t.query(api.tripPlannerData.getTripPlan, { tripId: tripId! }))
+        ?.days,
     ).toEqual([[expect.objectContaining({ name: "Market" })]]);
     expect(
       await t.action(api.tripPlanner.createTripPlan, plan("operation-1")),
