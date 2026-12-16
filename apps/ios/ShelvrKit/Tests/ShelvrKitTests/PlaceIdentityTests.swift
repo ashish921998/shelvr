@@ -34,3 +34,20 @@ import Testing
   #expect(place.matches(name: "Cafe", lat: 38.7201, lng: -9.14, apple: nil, item: nil))
   #expect(!place.matches(name: "Cafe", lat: 38.73, lng: -9.14, apple: nil, item: nil))
 }
+
+@Test func namesSplitKeyAndMatchAsTheServerRecorded() throws {
+  struct Place: Decodable { let name: String; let lat: Double; let lng: Double }
+  struct Name: Decodable { let name: String; let words: [String]; let key: String }
+  struct Namesake: Decodable { let a: Place; let b: Place; let same: Bool }
+  struct Vectors: Decodable { let names: [Name]; let namesakes: [Namesake] }
+  let url = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../../TestData/place-identity.json")
+  let vectors = try JSONDecoder().decode(Vectors.self, from: Data(contentsOf: url))
+  for name in vectors.names {
+    #expect(PlaceIdentity.words(name.name) == name.words, "\(name.name)")
+    #expect(PlaceIdentity.key(name.name) == name.key, "\(name.name)")
+  }
+  for pair in vectors.namesakes {
+    #expect(PlaceIdentity.nearNamesake(pair.a.name, pair.a.lat, pair.a.lng, pair.b.name, pair.b.lat, pair.b.lng) == pair.same,
+      "\(pair.a.name) / \(pair.b.name)")
+  }
+}

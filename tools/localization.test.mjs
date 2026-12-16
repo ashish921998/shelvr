@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
   copyFileSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -131,44 +132,66 @@ test("the register rules flag the strings fixed by hand in #627 and #629", () =>
   assert.ok(!saysSaves("Deine Inhalte werden gelesen"));
 });
 
+function generateFrom(english) {
+  const fixture = mkdtempSync(join(tmpdir(), "shelvr-localization-"));
+  try {
+    mkdirSync(join(fixture, "tools"));
+    mkdirSync(join(fixture, "locales"));
+    symlinkSync(join(root, "node_modules"), join(fixture, "node_modules"));
+    copyFileSync(
+      join(root, "tools/generate-localizations.mjs"),
+      join(fixture, "tools/generate-localizations.mjs"),
+    );
+    writeFileSync(
+      join(fixture, "locales/localization.config.json"),
+      JSON.stringify({ storeLocales: { "en-US": "en" } }),
+    );
+    writeFileSync(join(fixture, "locales/en.json"), JSON.stringify(english));
+    const result = spawnSync(
+      process.execPath,
+      [join(fixture, "tools/generate-localizations.mjs")],
+      { encoding: "utf8" },
+    );
+    return {
+      status: result.status,
+      stderr: result.stderr,
+      wrote: existsSync(join(fixture, "apps")),
+    };
+  } finally {
+    rmSync(fixture, { recursive: true, force: true });
+  }
+}
+
 for (const body of [
   "%{formattedCount} saves, %{formattedCount} waiting",
   "Saved things are waiting",
   "%{formattedCount} saves in %{space}",
 ]) {
   test(`the generator rejects the digest body "${body}" before writing`, () => {
-    const fixture = mkdtempSync(join(tmpdir(), "shelvr-localization-"));
-    try {
-      mkdirSync(join(fixture, "tools"));
-      mkdirSync(join(fixture, "locales"));
-      symlinkSync(join(root, "node_modules"), join(fixture, "node_modules"));
-      copyFileSync(
-        join(root, "tools/generate-localizations.mjs"),
-        join(fixture, "tools/generate-localizations.mjs"),
-      );
-      writeFileSync(
-        join(fixture, "locales/localization.config.json"),
-        JSON.stringify({ storeLocales: { "en-US": "en" } }),
-      );
-      writeFileSync(
-        join(fixture, "locales/en.json"),
-        JSON.stringify({
-          ...en,
-          "digest.waitingCount": { one: body, other: body },
-        }),
-      );
-      const result = spawnSync(
-        process.execPath,
-        [join(fixture, "tools/generate-localizations.mjs")],
-        { encoding: "utf8" },
-      );
-      assert.equal(result.status, 1);
-      assert.match(
-        result.stderr,
-        /digest\.waitingCount must contain exactly these placeholders: %\{formattedCount\}/,
-      );
-    } finally {
-      rmSync(fixture, { recursive: true, force: true });
-    }
+    const result = generateFrom({
+      ...en,
+      "digest.waitingCount": { one: body, other: body },
+    });
+    assert.equal(result.status, 1);
+    assert.match(
+      result.stderr,
+      /digest\.waitingCount must contain exactly these placeholders: %\{formattedCount\}/,
+    );
+    assert.equal(result.wrote, false);
+  });
+}
+
+for (const character of ["\uFEFF", "\x1C", "\x1F"]) {
+  test(`the generator rejects U+${character.codePointAt(0).toString(16).toUpperCase().padStart(4, "0")} in copy before writing`, () => {
+    const result = generateFrom({
+      ...en,
+      "tripShare.manage": `${en["tripShare.manage"]}${character}`,
+    });
+    assert.equal(result.status, 1);
+    assert.match(
+      result.stderr,
+      /en: tripShare\.manage contains a byte order mark or control character/,
+    );
+    assert.equal(result.wrote, false);
   });
 }

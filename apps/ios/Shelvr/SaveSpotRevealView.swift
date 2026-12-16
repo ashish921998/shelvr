@@ -50,7 +50,7 @@ struct SaveSpotRevealView: View {
           MapCanvas(places: places, cameraCommand: camera, filters: MapFilters(), opening: nil, visited: [],
             selectedLabelID: spots.first { $0.id == selected }?.place?.id, copy: copy, topControlsHeight: 0, bottomControlsHeight: 0,
             locateFrame: nil, onArea: { _, _ in }, onUserMove: { userMoved = true }, onPick: { place in selected = spots.first { $0.place?.id == place.id }?.id },
-            onCluster: { cluster in selected = spots.first { $0.place?.id == cluster.first?.id }?.id }, onEmptyTap: { selected = nil }, photoPins: true)
+            onCluster: { cluster in selected = spots.first { $0.place?.id == cluster.first?.id }?.id }, onEmptyTap: { selected = nil })
             .ignoresSafeArea(edges: .top)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { _ in
               if !userMoved { camera = .init(action: .overview(places)) }

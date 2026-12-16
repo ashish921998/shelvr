@@ -22,7 +22,7 @@ class StringResourcesTest {
         assertThrows(IllegalArgumentException::class.java) { StringResources.resourceName("bad.key-name") }
         assertEquals(
             listOf("values", "values-de", "values-es", "values-es-rMX", "values-fr", "values-fr-rCA", "values-ja", "values-ko", "values-pt-rBR"),
-            StringResources.supportedLocales.map(StringResources::directory),
+            listOf("en", "de", "es", "es-MX", "fr", "fr-CA", "ja", "ko", "pt-BR").map(StringResources::directory),
         )
     }
 
@@ -63,14 +63,14 @@ class StringResourcesTest {
     fun theCommittedResourcesMatchTheCatalogs() {
         for ((path, xml) in StringResources.generate(locales)) {
             val file = File(resources, path)
-            assertTrue("$path is missing: run ./gradlew :kit:generateStringResources", file.exists())
-            assertEquals("$path is stale: run ./gradlew :kit:generateStringResources", xml, file.readText())
+            assertTrue("$path is missing: run pnpm localization:generate", file.exists())
+            assertEquals("$path is stale: run pnpm localization:generate, which must render as StringResources.render does", xml, file.readText())
         }
     }
 
     @Test
     fun everyMessageReadsBackAsTheCatalogText() {
-        for (locale in StringResources.supportedLocales) {
+        for (locale in StringResources.catalogLocales(locales)) {
             val catalog = StringResources.parse(File(locales, "$locale.json").readText())
             val read = readBack(File(resources, "${StringResources.directory(locale)}/${StringResources.FILE_NAME}"))
             assertEquals(locale, read.getValue(StringResources.LOCALE_NAME))
