@@ -213,6 +213,27 @@ import Testing
   setup.stay = nil
   setup.toggle(TripSetup.mainGroups[0])
   #expect(setup.planRequest != first)
+  setup.toggle(TripSetup.mainGroups[0])
+  #expect(setup.planRequest == first)
+  setup.chooseCountries(["PT"], keepingCity: true)
+  #expect(setup.planRequest != first)
+}
+
+@Test func aSubmissionKeepsItsOperationIDUntilTheFormChangesOrSucceeds() {
+  var setup = TripSetup(city: "Lisbon")
+  var submission = TripSetup.Submission()
+  let first = submission.operationID(for: setup.planRequest)
+  #expect(submission.operationID(for: setup.planRequest) == first)
+  setup.pace = "packed"
+  let changed = submission.operationID(for: setup.planRequest)
+  #expect(changed != first)
+  setup.pace = "balanced"
+  #expect(submission.operationID(for: setup.planRequest) != first)
+  let kept = submission.operationID(for: setup.planRequest)
+  submission.finish()
+  #expect(submission.operationID(for: setup.planRequest) != kept)
+  var other = TripSetup.Submission()
+  #expect(other.operationID(for: setup.planRequest) != submission.operationID(for: setup.planRequest))
 }
 
 @Test func changingCountriesClearsTheStay() {
