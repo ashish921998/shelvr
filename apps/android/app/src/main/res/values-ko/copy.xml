@@ -1711,6 +1711,8 @@
     <string name="tripSetup_reviewWhen" formatted="false">언제</string>
     <string name="tripSetup_reviewLikes" formatted="false">좋아하는 것</string>
     <string name="tripSetup_reviewStay" formatted="false">숙소</string>
+    <string name="tripSetup_reviewInclude" formatted="false">꼭 포함</string>
+    <string name="tripSetup_removeInclude" formatted="false">이 장소 없이 여행을 계획해요</string>
     <string name="tripSetup_addStay" formatted="false">숙소 추가</string>
     <string name="tripSetup_planForMe" formatted="false">대신 계획해 줘</string>
     <string name="tripSetup_setUpMyself" formatted="false">직접 짤게요</string>
@@ -1729,7 +1731,9 @@
     <string name="tripPlanner_editStay" formatted="false">숙소 변경</string>
     <string name="goOut_title" formatted="false">%{city}에서 외출</string>
     <string name="goOut_forDay" formatted="false">%{day} 일정</string>
-    <string name="goOut_startAt" formatted="false">%{name}에서 데이트 시작하기</string>
+    <string name="goOut_include" formatted="false">%{name} 포함하기</string>
+    <string name="goOut_includeBoth" formatted="false">데이트의 첫 장소, 또는 여행의 하루 일정에 들어가요.</string>
+    <string name="goOut_includeTripOnly" formatted="false">여행에서는 하루 일정에 들어가요. 데이트는 여기서 시작할 수 없어요.</string>
     <string name="goOut_viewCalendar" formatted="false">캘린더 보기</string>
     <string name="goOut_noSpotBody" formatted="false">먼저 %{city}의 장소를 몇 곳 저장해 보세요.</string>
     <string name="calendar_planDateOrTrip" formatted="false">데이트나 여행 계획하기</string>

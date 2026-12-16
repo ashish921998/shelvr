@@ -1790,6 +1790,8 @@
     <string name="tripSetup_reviewWhen" formatted="false">When</string>
     <string name="tripSetup_reviewLikes" formatted="false">You like</string>
     <string name="tripSetup_reviewStay" formatted="false">Staying</string>
+    <string name="tripSetup_reviewInclude" formatted="false">Must include</string>
+    <string name="tripSetup_removeInclude" formatted="false">Plans the trip without it</string>
     <string name="tripSetup_addStay" formatted="false">Add where you\'re staying</string>
     <string name="tripSetup_planForMe" formatted="false">Plan it for me</string>
     <string name="tripSetup_setUpMyself" formatted="false">I\'ll set it up myself</string>
@@ -1810,7 +1812,9 @@
     <string name="tripPlanner_editStay" formatted="false">Change where you are staying</string>
     <string name="goOut_title" formatted="false">Go out in %{city}</string>
     <string name="goOut_forDay" formatted="false">For %{day}</string>
-    <string name="goOut_startAt" formatted="false">Start the date at %{name}</string>
+    <string name="goOut_include" formatted="false">Include %{name}</string>
+    <string name="goOut_includeBoth" formatted="false">First stop of a date, or a day of your trip.</string>
+    <string name="goOut_includeTripOnly" formatted="false">Your trip keeps it on a day. A date can\'t start here.</string>
     <string name="goOut_viewCalendar" formatted="false">View calendar</string>
     <string name="goOut_noSpotBody" formatted="false">Save a few places in %{city} first.</string>
     <string name="calendar_planDateOrTrip" formatted="false">Plan a date or trip</string>

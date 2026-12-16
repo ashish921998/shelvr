@@ -1869,6 +1869,8 @@
     <string name="tripSetup_reviewWhen" formatted="false">Cuándo</string>
     <string name="tripSetup_reviewLikes" formatted="false">Te gusta</string>
     <string name="tripSetup_reviewStay" formatted="false">Alojamiento</string>
+    <string name="tripSetup_reviewInclude" formatted="false">Imprescindible</string>
+    <string name="tripSetup_removeInclude" formatted="false">Planifica el viaje sin este lugar</string>
     <string name="tripSetup_addStay" formatted="false">Añade dónde te alojas</string>
     <string name="tripSetup_planForMe" formatted="false">Planéalo por mí</string>
     <string name="tripSetup_setUpMyself" formatted="false">Lo armo yo</string>
@@ -1891,7 +1893,9 @@
     <string name="tripPlanner_editStay" formatted="false">Cambiar alojamiento</string>
     <string name="goOut_title" formatted="false">Salir en %{city}</string>
     <string name="goOut_forDay" formatted="false">Para el %{day}</string>
-    <string name="goOut_startAt" formatted="false">Empezar la cita en %{name}</string>
+    <string name="goOut_include" formatted="false">Incluir %{name}</string>
+    <string name="goOut_includeBoth" formatted="false">Primera parada de una cita o un día de tu viaje.</string>
+    <string name="goOut_includeTripOnly" formatted="false">Tu viaje lo mantiene en un día. Una cita no puede empezar aquí.</string>
     <string name="goOut_viewCalendar" formatted="false">Ver calendario</string>
     <string name="goOut_noSpotBody" formatted="false">Primero guarda algunos lugares en %{city}.</string>
     <string name="calendar_planDateOrTrip" formatted="false">Planear una cita o un viaje</string>

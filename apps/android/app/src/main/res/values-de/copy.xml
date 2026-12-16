@@ -1790,6 +1790,8 @@
     <string name="tripSetup_reviewWhen" formatted="false">Wann</string>
     <string name="tripSetup_reviewLikes" formatted="false">Du magst</string>
     <string name="tripSetup_reviewStay" formatted="false">Unterkunft</string>
+    <string name="tripSetup_reviewInclude" formatted="false">Fest eingeplant</string>
+    <string name="tripSetup_removeInclude" formatted="false">Plant die Reise ohne diesen Ort</string>
     <string name="tripSetup_addStay" formatted="false">Unterkunft hinzufügen</string>
     <string name="tripSetup_planForMe" formatted="false">Plan es für mich</string>
     <string name="tripSetup_setUpMyself" formatted="false">Ich plane selbst</string>
@@ -1810,7 +1812,9 @@
     <string name="tripPlanner_editStay" formatted="false">Unterkunft ändern</string>
     <string name="goOut_title" formatted="false">Ausgehen in %{city}</string>
     <string name="goOut_forDay" formatted="false">Für %{day}</string>
-    <string name="goOut_startAt" formatted="false">Date bei %{name} beginnen</string>
+    <string name="goOut_include" formatted="false">%{name} einplanen</string>
+    <string name="goOut_includeBoth" formatted="false">Erster Stopp eines Dates oder ein Tag deiner Reise.</string>
+    <string name="goOut_includeTripOnly" formatted="false">Deine Reise plant den Ort an einem Tag ein. Ein Date kann hier nicht beginnen.</string>
     <string name="goOut_viewCalendar" formatted="false">Kalender ansehen</string>
     <string name="goOut_noSpotBody" formatted="false">Speichere zuerst ein paar Orte in %{city}.</string>
     <string name="calendar_planDateOrTrip" formatted="false">Date oder Reise planen</string>

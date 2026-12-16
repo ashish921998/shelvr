@@ -33,6 +33,25 @@ public struct DateStart: Codable, ConvexEncodable, Hashable, Sendable {
   }
 }
 
+public struct TripInclude: Hashable, Sendable {
+  public let itemID: String
+  public let name: String
+
+  public init?(place: MapPlace) {
+    guard case let .saved(itemID) = place.source else { return nil }
+    self.init(itemID: itemID, name: place.name)
+  }
+
+  init?(itemID: String, name: String) {
+    let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !itemID.isEmpty, !name.isEmpty else { return nil }
+    self.itemID = itemID
+    self.name = name
+  }
+
+  var arguments: [String: ConvexEncodable?] { ["itemId": itemID, "name": name] }
+}
+
 public enum DateKinds: Equatable, Sendable {
   case loading, only([String]), all
 

@@ -1711,6 +1711,8 @@
     <string name="tripSetup_reviewWhen" formatted="false">いつ</string>
     <string name="tripSetup_reviewLikes" formatted="false">好きなもの</string>
     <string name="tripSetup_reviewStay" formatted="false">宿泊先</string>
+    <string name="tripSetup_reviewInclude" formatted="false">必ず含める</string>
+    <string name="tripSetup_removeInclude" formatted="false">この場所なしで旅行を計画します</string>
     <string name="tripSetup_addStay" formatted="false">宿泊先を追加</string>
     <string name="tripSetup_planForMe" formatted="false">おまかせで計画</string>
     <string name="tripSetup_setUpMyself" formatted="false">自分で組み立てる</string>
@@ -1729,7 +1731,9 @@
     <string name="tripPlanner_editStay" formatted="false">宿泊先を変更</string>
     <string name="goOut_title" formatted="false">%{city}でおでかけ</string>
     <string name="goOut_forDay" formatted="false">%{day}の予定</string>
-    <string name="goOut_startAt" formatted="false">%{name}からデートを始める</string>
+    <string name="goOut_include" formatted="false">%{name}を含める</string>
+    <string name="goOut_includeBoth" formatted="false">デートの最初のスポット、または旅行のいずれかの日に入ります。</string>
+    <string name="goOut_includeTripOnly" formatted="false">旅行ではいずれかの日に入ります。デートはここから始められません。</string>
     <string name="goOut_viewCalendar" formatted="false">カレンダーを見る</string>
     <string name="goOut_noSpotBody" formatted="false">まず%{city}のスポットをいくつか保存しましょう。</string>
     <string name="calendar_planDateOrTrip" formatted="false">デートか旅行を計画</string>

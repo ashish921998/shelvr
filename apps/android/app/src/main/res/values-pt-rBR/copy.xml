@@ -1869,6 +1869,8 @@
     <string name="tripSetup_reviewWhen" formatted="false">Quando</string>
     <string name="tripSetup_reviewLikes" formatted="false">Você curte</string>
     <string name="tripSetup_reviewStay" formatted="false">Hospedagem</string>
+    <string name="tripSetup_reviewInclude" formatted="false">Obrigatório</string>
+    <string name="tripSetup_removeInclude" formatted="false">Planeja a viagem sem este lugar</string>
     <string name="tripSetup_addStay" formatted="false">Adicione onde vai ficar</string>
     <string name="tripSetup_planForMe" formatted="false">Planeje pra mim</string>
     <string name="tripSetup_setUpMyself" formatted="false">Eu mesmo monto</string>
@@ -1891,7 +1893,9 @@
     <string name="tripPlanner_editStay" formatted="false">Alterar hospedagem</string>
     <string name="goOut_title" formatted="false">Sair em %{city}</string>
     <string name="goOut_forDay" formatted="false">Para %{day}</string>
-    <string name="goOut_startAt" formatted="false">Começar o encontro em %{name}</string>
+    <string name="goOut_include" formatted="false">Incluir %{name}</string>
+    <string name="goOut_includeBoth" formatted="false">Primeira parada de um encontro ou um dia da sua viagem.</string>
+    <string name="goOut_includeTripOnly" formatted="false">Sua viagem mantém o lugar em um dia. Um encontro não pode começar aqui.</string>
     <string name="goOut_viewCalendar" formatted="false">Ver calendário</string>
     <string name="goOut_noSpotBody" formatted="false">Primeiro salve alguns lugares em %{city}.</string>
     <string name="calendar_planDateOrTrip" formatted="false">Planejar um encontro ou uma viagem</string>
