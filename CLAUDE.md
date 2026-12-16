@@ -155,6 +155,10 @@ than a line:
   later commit. GitHub keeps every pull request's commits, so the links outlive the merge.
   The same check fails a ready pull request whose diff still adds a `pr-evidence` file, or
   an image or video under `docs/`, `.github/`, `tools/` (fixtures aside) or the root.
+- **A task that may outlive a compaction keeps a `NOTES.md`** at the root of its checkout:
+  the goal, decisions and why, dead ends, and the next step. Update it as you go and
+  re-read it after compacting. It is gitignored, so each worktree has its own; never copy
+  it between worktrees or move its contents to `main`.
 
 <!-- convex-ai-start -->
 

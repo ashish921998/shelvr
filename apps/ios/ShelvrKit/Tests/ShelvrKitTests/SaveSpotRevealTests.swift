@@ -16,3 +16,14 @@ import Testing
   #expect(SaveSpotReveal.result(save: nil, loaded: false, waited: 24, readyFor: 0) == .finding)
   #expect(SaveSpotReveal.result(save: nil, loaded: false, waited: 25, readyFor: 0) == .map)
 }
+
+@Test func aSharedSaveIsWorthOpeningOnlyWhileReadingOrWithSpots() throws {
+  func save(_ json: String) throws -> LibrarySave {
+    try JSONDecoder().decode(LibrarySave.self, from: Data(#"{"_id":"a","_creationTime":1,"# .utf8 + Data(json.utf8)))
+  }
+  #expect(SaveSpotReveal.worthOpening(try save(#""status":"processing"}"#)))
+  #expect(SaveSpotReveal.worthOpening(try save(#""status":"ready","cities":["B"],"placePins":[{"name":"First","city":"B","lat":1,"lng":1}]}"#)))
+  #expect(!SaveSpotReveal.worthOpening(try save(#""status":"ready","cities":["B"]}"#)))
+  #expect(!SaveSpotReveal.worthOpening(try save(#""status":"failed"}"#)))
+  #expect(!SaveSpotReveal.worthOpening(nil))
+}

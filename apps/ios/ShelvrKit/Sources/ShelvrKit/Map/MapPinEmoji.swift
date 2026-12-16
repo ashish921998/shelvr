@@ -1,7 +1,7 @@
 import Foundation
 
 extension MapPlace {
-  private static let categories = [
+  static let categories = [
     "Restaurant": "🍽️",
     "FoodMarket": "🛒",
     "Cafe": "☕",
@@ -38,7 +38,7 @@ extension MapPlace {
     "Hotel": "🛏️",
   ]
 
-  private static let kindEmoji: [PlaceKind: String] = [
+  static let kindEmoji: [PlaceKind: String] = [
     .food: "🍽️",
     .coffee: "☕",
     .dessert: "🍰",
@@ -126,7 +126,7 @@ extension MapPlace {
   }
 
   static func cuisineIcon(named name: String) -> String? {
-    let padded = " " + Self.words(name).joined(separator: " ") + " "
+    let padded = " " + PlaceIdentity.words(name).joined(separator: " ") + " "
     var first: (String.Index, String)?
     for (words, cuisine) in Self.names {
       for word in words {

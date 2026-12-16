@@ -31,6 +31,10 @@ describe("Shelvr help", () => {
       en["addSheet.pasteLink"],
       en["pro.restore"],
       en["support.contact"],
+      en["tripPlanner.tripActions"],
+      en["tripPlanner.changeStartDate"],
+      en["tripPlanner.addDay"],
+      en["tripPlanner.removeLastDay"],
     ]) {
       expect(SUPPORT_GUIDE).toContain(label);
     }

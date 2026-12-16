@@ -78,6 +78,7 @@ import app.shelvr.kit.onboarding.OnboardingProgress
 import app.shelvr.kit.onboarding.OnboardingProgress.Step
 import app.shelvr.kit.onboarding.SampleReel
 import app.shelvr.save.R
+import app.shelvr.save.passport.PassportCopy
 import app.shelvr.save.platform.Analytics
 import app.shelvr.save.platform.copy
 import coil3.compose.AsyncImage
@@ -274,7 +275,7 @@ private fun CityStep(progress: OnboardingProgress, reels: List<SampleReel>, upda
     val been = progress.step == Step.BEEN
     val trip = "travel" in progress.goals && "date" !in progress.goals
     var query by remember(progress.step) { mutableStateOf("") }
-    val names = reels.associate { it.id to (CITY_NAMES[it.id]?.let { id -> stringResource(id) } ?: it.id) }
+    val names = reels.associate { it.id to (PassportCopy.cities[it.id]?.let { id -> stringResource(id) } ?: it.id) }
     Title(
         stringResource(
             when {

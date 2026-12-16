@@ -16,6 +16,11 @@ struct TripDayMap: View {
       if let stay = trip.stayPoint, let name = trip.stay?.name {
         Annotation(name, coordinate: .init(latitude: stay.lat, longitude: stay.lng)) { stayPin(name) }
       }
+      ForEach(trip.routes(for: focus)) { route in
+        MapPolyline(coordinates: route.points.map { .init(latitude: $0.lat, longitude: $0.lng) })
+          .stroke(palette.tripDay(route.day).opacity(0.85),
+            style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round, dash: [1, 7]))
+      }
       ForEach(trip.pins(for: focus)) { pin in
         Annotation(pin.stop.name, coordinate: .init(latitude: pin.stop.lat, longitude: pin.stop.lng)) { stopPin(pin) }
           .annotationTitles(.hidden)

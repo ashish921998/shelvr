@@ -261,6 +261,15 @@
     <string name="share_continueSaved" formatted="false">Mit Gespeichertem fortfahren</string>
     <string name="share_finishFailed" formatted="false">Gespeichert, aber nicht abgeschlossen</string>
     <string name="share_success" formatted="false">In Shelvr gespeichert</string>
+    <string name="share_checking" formatted="false">Orte werden überprüft…</string>
+    <string name="share_checkAgain" formatted="false">Erneut prüfen</string>
+    <string name="share_statusUnknown" formatted="false">Orte konnten nicht überprüft werden</string>
+    <string name="share_progressUnavailable" formatted="false">Ergebnisse für Orte nicht verfügbar</string>
+    <string name="share_partialFound" formatted="false">Möglicherweise fehlen einige Orte.</string>
+    <string name="share_placesSkipped" formatted="false">Shelvr hat aus diesem Link keine Orte übernommen.</string>
+    <string name="share_savedLinkHelp" formatted="false">Prüfen Sie in Shelvr unter „%{library}“ → „%{allSaves}“, ob der Link dort ist.</string>
+    <string name="share_savedNoPlaces" formatted="false">Der Link ist in Shelvr unter „%{library}“ → „%{allSaves}“ gespeichert.</string>
+    <string name="share_readFailedHelp" formatted="false">Wenn der Link in Shelvr unter „%{library}“ → „%{allSaves}“ erscheint, öffnen Sie ihn und tippen Sie auf „%{retry}“, falls verfügbar.</string>
     <string name="share_queued" formatted="false">Hinzugefügt. Öffnen Sie Shelvr, um das Speichern abzuschließen.</string>
     <string name="share_queuedSignIn" formatted="false">Hinzugefügt. Öffnen Sie Shelvr und melden Sie sich an, um das Speichern abzuschließen.</string>
     <string name="account_signingIn" formatted="false">Anmelden</string>
@@ -818,6 +827,7 @@
     </plurals>
     <string name="homePlaces_noPlaceReading" formatted="false">Orte werden gesucht…</string>
     <string name="homePlaces_noPlaceNone" formatted="false">Hier wird kein Ort genannt</string>
+    <string name="homePlaces_noPlaceSkipped" formatted="false">Keine Orte übernommen</string>
     <string name="homePlaces_reviewTitle" formatted="false">Gespeichertes ohne Ort</string>
     <string name="homePlaces_reviewBody" formatted="false">Shelvr konnte diese nicht lesen, oder sie nennen keinen Ort. Versuch es erneut oder lösche sie.</string>
     <string name="homePlaces_reviewFailed" formatted="false">Dieser Link konnte nicht gelesen werden</string>
@@ -1153,6 +1163,12 @@
     <string name="tripPlanner_edit" formatted="false">Reise bearbeiten</string>
     <string name="tripPlanner_editHint" formatted="false">Halte einen Stopp gedrückt und zieh ihn an eine neue Stelle oder auf einen anderen Tag.</string>
     <string name="tripPlanner_nameLabel" formatted="false">Name der Reise</string>
+    <string name="tripPlanner_addDay" formatted="false">Tag hinzufügen</string>
+    <string name="tripPlanner_removeLastDay" formatted="false">Letzten Tag entfernen</string>
+    <string name="tripPlanner_lastDayFull" formatted="false">Verschiebe die Orte von %{day} zuerst auf einen anderen Tag oder zu „Ungeplant“.</string>
+    <string name="tripPlanner_changeStartDate" formatted="false">Startdatum ändern</string>
+    <string name="tripPlanner_startDateNote" formatted="false">Deine Tage, Orte und Startzeiten wandern mit zu den neuen Daten. Buchungen, die du woanders gemacht hast, etwa Hotels oder Tische, ändern sich nicht.</string>
+    <string name="tripPlanner_startDateMoved" formatted="false">Diese Reise beginnt jetzt am %{date}, weil sie auf einem anderen Gerät geändert wurde. Prüf das Datum, bevor du speicherst.</string>
     <string name="tripPlanner_addPlace" formatted="false">Ort hinzufügen</string>
     <string name="tripPlanner_addPlaceTo" formatted="false">Ort zu %{day} hinzufügen</string>
     <string name="tripPlanner_removeStop" formatted="false">%{name} entfernen</string>
@@ -1725,4 +1741,80 @@
     <string name="tripTimeline_length" formatted="false">Zeit vor Ort</string>
     <string name="tripTimeline_suggestedLength" formatted="false">Vorschlag: %{time}</string>
     <string name="tripTimeline_lengthLabel" formatted="false">Zeit bei %{name}: %{time}</string>
+    <string name="tripSetup_previousMonth" formatted="false">Vorheriger Monat</string>
+    <string name="tripSetup_nextMonth" formatted="false">Nächster Monat</string>
+    <string name="tripSetup_pickStart" formatted="false">Tippe auf deinen ersten Tag</string>
+    <string name="tripSetup_pickEnd" formatted="false">Jetzt deinen letzten Tag</string>
+    <string name="tripSetup_changePlace" formatted="false">Ändern</string>
+    <string name="tripSetup_changePlaceLabel" formatted="false">Ziel ändern (%{city})</string>
+    <string name="tripSetup_likesTitle" formatted="false">Was magst du?</string>
+    <string name="tripSetup_likesHint" formatted="false">Wähle beliebig viele oder überspring es für ein bisschen von allem.</string>
+    <string name="tripSetup_likeFoodCoffee" formatted="false">Essen &amp; Kaffee</string>
+    <string name="tripSetup_likeMuseumsArt" formatted="false">Museen &amp; Kunst</string>
+    <string name="tripSetup_likeWalksOutdoors" formatted="false">Spaziergänge &amp; Natur</string>
+    <string name="tripSetup_likeSights" formatted="false">Sehenswürdigkeiten</string>
+    <string name="tripSetup_likeDrinks" formatted="false">Drinks</string>
+    <string name="tripSetup_likeShopping" formatted="false">Shopping</string>
+    <string name="tripSetup_moreLikes" formatted="false">Mehr</string>
+    <string name="tripSetup_skipLikes" formatted="false">Überspringen, überrasch mich</string>
+    <string name="tripSetup_likesSurprise" formatted="false">Ein bisschen von allem</string>
+    <string name="tripSetup_stayHotel" formatted="false">Hotel</string>
+    <string name="tripSetup_stayHotelDetail" formatted="false">Hotels nach Namen suchen</string>
+    <string name="tripSetup_stayRental" formatted="false">Ferienwohnung</string>
+    <string name="tripSetup_stayRentalDetail" formatted="false">Ein Airbnb oder Apartment</string>
+    <string name="tripSetup_stayFriends" formatted="false">Bei Freunden</string>
+    <string name="tripSetup_stayFriendsDetail" formatted="false">Gegend oder Adresse hinzufügen</string>
+    <string name="tripSetup_otherStay" formatted="false">Andere Art</string>
+    <string name="tripSetup_searchHotelIn" formatted="false">Hotels in %{city} suchen</string>
+    <string name="tripSetup_searchAddress" formatted="false">Adresse oder Gegend suchen</string>
+    <string name="tripSetup_removeStay" formatted="false">Entfernen</string>
+    <string name="tripSetup_stayPrivate" formatted="false">Nur du siehst, wo du übernachtest. Es steht nie auf einem geteilten Reiselink.</string>
+    <string name="tripSetup_reviewWhere" formatted="false">Wohin</string>
+    <string name="tripSetup_reviewWhen" formatted="false">Wann</string>
+    <string name="tripSetup_reviewLikes" formatted="false">Du magst</string>
+    <string name="tripSetup_reviewStay" formatted="false">Unterkunft</string>
+    <string name="tripSetup_addStay" formatted="false">Unterkunft hinzufügen</string>
+    <string name="tripSetup_planForMe" formatted="false">Plan es für mich</string>
+    <string name="tripSetup_setUpMyself" formatted="false">Ich plane selbst</string>
+    <string name="tripSetup_fromList" formatted="false">Aus deiner geteilten Liste</string>
+    <plurals name="tripSetup_savedHere" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} gespeicherter Ort</item>
+        <item quantity="other">%{formattedCount} gespeicherte Orte</item>
+    </plurals>
+    <string name="tripSetup_noSavesHere" formatted="false">Noch keine Inhalte hier</string>
+    <plurals name="tripSetup_planUsesSaves" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">Nutzt deinen %{formattedCount} gespeicherten Ort</item>
+        <item quantity="other">Nutzt deine %{formattedCount} gespeicherten Orte</item>
+    </plurals>
+    <string name="tripSetup_planNoSaves" formatted="false">Noch keine Inhalte in %{city}, also schlagen wir Orte für den Anfang vor.</string>
+    <string name="tripSetup_planningNote" formatted="false">Deine Tage werden geplant. Das kann einen Moment dauern.</string>
+    <string name="tripPlanner_overview" formatted="false">Übersicht</string>
+    <string name="tripPlanner_unplannedCount" formatted="false">Ungeplant · %{count}</string>
+    <string name="tripPlanner_editStay" formatted="false">Unterkunft ändern</string>
+    <string name="goOut_title" formatted="false">Ausgehen in %{city}</string>
+    <string name="goOut_forDay" formatted="false">Für %{day}</string>
+    <string name="goOut_viewCalendar" formatted="false">Kalender ansehen</string>
+    <string name="goOut_noSpotBody" formatted="false">Speichere zuerst ein paar Orte in %{city}.</string>
+    <string name="calendar_planDateOrTrip" formatted="false">Date oder Reise planen</string>
+    <string name="datePlan_titleDinner" formatted="false">Abendessen zu zweit</string>
+    <string name="datePlan_titleDrinks" formatted="false">Abendessen &amp; Drinks</string>
+    <string name="datePlan_titleDessert" formatted="false">Abendessen &amp; Dessert</string>
+    <string name="datePlan_titleWalk" formatted="false">Kaffee &amp; ein Spaziergang</string>
+    <string name="datePlan_when" formatted="false">Wann</string>
+    <string name="datePlan_startTime" formatted="false">Beginn</string>
+    <string name="datePlan_addTime" formatted="false">Uhrzeit hinzufügen</string>
+    <string name="datePlan_timeNote" formatted="false">Die Uhrzeit steht in deiner Einladung. Im Kalender bleibt der Tag.</string>
+    <string name="datePlan_twoStops" formatted="false">Zwei Stopps</string>
+    <string name="datePlan_reverse" formatted="false">Reihenfolge tauschen</string>
+    <string name="datePlan_unlockFirst" formatted="false">Ersten Stopp freigeben</string>
+    <string name="datePlan_fromList" formatted="false">Aus der Liste</string>
+    <string name="datePlan_previewInvite" formatted="false">Einladung ansehen</string>
+    <string name="datePlan_inviteTitle" formatted="false">Deine Einladung</string>
+    <string name="datePlan_invite" formatted="false">Wollen wir in %{city} ausgehen?\n%{when}\n\n%{stops}</string>
+    <string name="datePlan_edit" formatted="false">Plan bearbeiten</string>
+    <string name="datePlan_moveToDay" formatted="false">Auf %{day} verschieben</string>
+    <string name="datePlan_needsSaves" formatted="false">Speichere ein paar Restaurants, Cafés oder Bars in %{city} und plane dann ein Date.</string>
+    <string name="datePlan_savedGone" formatted="false">Dieses Date ist nicht mehr in deinem Kalender.</string>
+    <string name="datePlan_stop" formatted="false">Stopp %{number}</string>
+    <string name="tripPlanner_showUnplanned" formatted="false">Ungeplante Orte auf der Karte zeigen</string>
 </resources>

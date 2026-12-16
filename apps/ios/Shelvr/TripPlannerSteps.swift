@@ -87,8 +87,8 @@ struct TripPlaceStep: View {
         Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(palette.muted)
       }
       .padding(10)
-      .background(palette.surface, in: RoundedRectangle(cornerRadius: 16))
-      .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(palette.border) }
+      .background(palette.surface, in: RoundedRectangle(cornerRadius: ShelvrStyle.Radius.option))
+      .overlay { RoundedRectangle(cornerRadius: ShelvrStyle.Radius.option).strokeBorder(palette.border) }
       .contentShape(Rectangle())
     }.buttonStyle(HomeChromePressStyle())
   }
@@ -101,33 +101,82 @@ nonisolated struct TripCityMatch: Decodable, Sendable {
   let location: Point?
 }
 
-struct TripWhenStep: View {
-  @Binding var timing: TripSetup.Timing?
+struct TripDestinationCard: View {
+  let city: String
+  let detail: String
+  let change: (() -> Void)?
   @Environment(\.copy) private var copy
   @Environment(\.palette) private var palette
 
   var body: some View {
-    let shape = RoundedRectangle(cornerRadius: 18)
+    let shape = RoundedRectangle(cornerRadius: ShelvrStyle.Radius.card, style: .continuous)
+    ZStack(alignment: .bottomLeading) {
+      Color.secondary.opacity(0.12).overlay { LibraryCityPhoto(city: LibraryCity(named: city), height: 150, sceneryOnly: true) }
+      LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .center, endPoint: .bottom)
+      HStack(alignment: .bottom) {
+        VStack(alignment: .leading, spacing: 2) {
+          Text(city).font(.title2.bold()).foregroundStyle(palette.onPhoto)
+          Text(detail).font(.subheadline.weight(.semibold)).foregroundStyle(palette.onPhoto.opacity(0.9))
+        }
+        .accessibilityElement(children: .combine)
+        Spacer()
+        if let change {
+          Button(copy("tripSetup.changePlace"), action: change)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(palette.foreground)
+            .padding(.horizontal, 14).padding(.vertical, 8)
+            .background(palette.surface, in: Capsule())
+            .buttonStyle(HomeChromePressStyle())
+            .accessibilityLabel(copy("tripSetup.changePlaceLabel", ["city": city]))
+        }
+      }
+      .padding(14)
+    }
+    .frame(height: 150)
+    .clipShape(shape)
+    .overlay { shape.strokeBorder(palette.border) }
+  }
+}
+
+struct TripWhenStep: View {
+  @Binding var setup: TripSetup
+  @Environment(\.copy) private var copy
+  @Environment(\.palette) private var palette
+
+  var body: some View {
+    let shape = RoundedRectangle(cornerRadius: ShelvrStyle.Radius.card, style: .continuous)
     VStack(alignment: .leading, spacing: 14) {
-      Picker(copy("tripSetup.dates"), selection: Binding(get: { dates != nil }, set: { switchMode($0) })) {
+      Picker(copy("tripSetup.dates"), selection: Binding(get: { specific }, set: { $0 ? setup.useSpecificDates() : setup.useFlexibleDays() })) {
         Text(copy("tripSetup.flexible")).tag(false)
         Text(copy("tripSetup.specificDates")).tag(true)
       }
       .pickerStyle(.segmented)
-      if let dates {
-        DatePicker(copy("tripSetup.startDate"), selection: Binding(get: { dates.start }, set: { setDates($0, dates.end) }),
-          in: Calendar.current.startOfDay(for: .now)..., displayedComponents: .date)
-        DatePicker(copy("tripSetup.endDate"), selection: Binding(get: { dates.end }, set: { setDates(dates.start, $0) }),
-          in: dates.start...TripSetup.lastDay(from: dates.start), displayedComponents: .date)
-        Text(copy("trip.dayCount", count: BlankTrip.dayCount(start: dates.start, end: dates.end)))
-          .font(.subheadline.weight(.semibold)).foregroundStyle(palette.muted)
+      if specific {
+        TripRangeCalendar(start: setup.startDate, end: end) { setup.pickDay($0) }
+        Text(summary).font(.subheadline.weight(.semibold)).foregroundStyle(palette.muted)
+          .frame(maxWidth: .infinity, alignment: .center)
+          .accessibilityAddTraits(.updatesFrequently)
       } else {
         Text(copy("trip.howManyDays")).font(.subheadline.weight(.semibold)).foregroundStyle(palette.muted)
-        Picker(copy("trip.howManyDays"), selection: Binding(get: { days ?? 3 }, set: { timing = .days($0) })) {
-          ForEach(1...TripSetup.maxDays, id: \.self) { count in Text(copy("trip.dayCount", count: count)).tag(count) }
+          .frame(maxWidth: .infinity)
+        HStack(spacing: 24) {
+          stepButton(-1, symbol: "minus", label: "tripPlanner.fewerDays").disabled(days <= 1)
+          Text(copy("trip.dayCount", count: days)).font(.title.bold()).monospacedDigit()
+            .foregroundStyle(palette.foreground).frame(minWidth: 120)
+            .contentTransition(.numericText())
+          stepButton(1, symbol: "plus", label: "tripPlanner.moreDays").disabled(days >= TripSetup.maxDays)
         }
-        .pickerStyle(.wheel)
-        .frame(height: 150)
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(copy("trip.howManyDays"))
+        .accessibilityValue(copy("trip.dayCount", count: days))
+        .accessibilityAdjustableAction { direction in
+          switch direction {
+          case .increment: change(1)
+          case .decrement: change(-1)
+          @unknown default: break
+          }
+        }
       }
     }
     .tint(palette.primaryText)
@@ -136,186 +185,76 @@ struct TripWhenStep: View {
     .overlay { shape.strokeBorder(palette.border) }
   }
 
-  private var dates: (start: Date, end: Date)? {
-    if case let .dates(start, end) = timing { (start, end) } else { nil }
+  private var specific: Bool {
+    if case .days = setup.timing { false } else { true }
   }
 
-  private var days: Int? {
-    if case let .days(count) = timing { count } else { nil }
+  private var days: Int {
+    if case let .days(count) = setup.timing { count } else { 3 }
   }
 
-  private func switchMode(_ specific: Bool) {
-    if specific {
-      let start = Calendar.current.startOfDay(for: .now)
-      let length = max(1, days ?? 3)
-      timing = .dates(start: start, end: Calendar.current.date(byAdding: .day, value: length - 1, to: start) ?? start)
-    } else {
-      timing = .days(dates.map { BlankTrip.dayCount(start: $0.start, end: $0.end) } ?? 3)
+  private var end: Date? {
+    if case let .dates(_, end) = setup.timing, !setup.pickingEnd { end } else { nil }
+  }
+
+  private var summary: String {
+    guard case let .dates(start, end) = setup.timing else { return copy("tripSetup.pickStart") }
+    if setup.pickingEnd { return copy("tripSetup.pickEnd") }
+    let style = Date.FormatStyle.dateTime.month(.abbreviated).day().locale(Locale(identifier: copy.locale))
+    return copy("tripPlanner.lengthWithDates", ["days": copy("trip.dayCount", count: setup.dayCount ?? 1),
+      "dates": copy("tripPlanner.dateRange", ["start": start.formatted(style), "end": end.formatted(style)])])
+  }
+
+  private func change(_ step: Int) {
+    let next = min(TripSetup.maxDays, max(1, days + step))
+    withAnimation(.snappy) { setup.timing = .days(next) }
+  }
+
+  private func stepButton(_ step: Int, symbol: String, label: String) -> some View {
+    Button { change(step) } label: {
+      Image(systemName: symbol).font(.title3.weight(.semibold)).frame(width: 48, height: 48)
+        .foregroundStyle(palette.foreground)
+        .background(palette.background, in: Circle())
+        .overlay { Circle().strokeBorder(palette.border) }
     }
-  }
-
-  private func setDates(_ start: Date, _ end: Date) {
-    timing = .dates(start: start, end: TripSetup.clampedEnd(start: start, end: end))
+    .buttonStyle(HomeChromePressStyle())
+    .accessibilityLabel(copy(label))
   }
 }
 
-struct TripHowStep: View {
+struct TripLikesStep: View {
   @Binding var setup: TripSetup
   @Environment(\.copy) private var copy
   @Environment(\.palette) private var palette
 
   var body: some View {
-    if setup.canBuild {
-      TripChoiceCard(title: copy("tripSetup.buildTitle"),
-        detail: copy(setup.listID == nil ? "tripSetup.buildDetail" : "tripSetup.buildListDetail", ["city": setup.city]),
-        symbol: "sparkles", selected: setup.start == .build, palette: palette) { setup.start = .build } extra: {
-        Text(copy("trip.pace")).font(.caption.weight(.bold)).textCase(.uppercase).foregroundStyle(palette.muted)
-        Picker(copy("trip.pace"), selection: $setup.pace) {
-          ForEach(TripSetup.paces, id: \.self) { pace in Text(copy("trip.pace\(pace.capitalized)")).tag(pace) }
-        }.pickerStyle(.segmented)
-        Text(copy("tripPlanner.interests")).font(.caption.weight(.bold)).textCase(.uppercase).foregroundStyle(palette.muted)
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
-          ForEach(TripSetup.interestOptions, id: \.self) { interest in
-            TripInterestTile(label: copy("tripPlanner.interest\(interest.capitalized)"), symbol: Self.symbol(interest),
-              selected: setup.interests.contains(interest), palette: palette) { setup.toggle(interest) }
-          }
+    Text(copy("tripSetup.likesHint")).font(.subheadline).foregroundStyle(palette.muted)
+    VStack(spacing: 10) {
+      ForEach(TripSetup.mainGroups) { group in
+        ShelvrChoice(title: copy(Self.key(group)), picture: Self.picture(group), selected: setup.isOn(group)) {
+          setup.toggle(group)
         }
       }
     }
-    if setup.canStartBlank {
-      TripChoiceCard(title: copy("tripSetup.blankTitle"), detail: copy("tripSetup.blankDetail"), symbol: "square.and.pencil",
-        selected: setup.start == .blank, palette: palette) { setup.start = .blank }
-    }
-  }
-}
-
-extension TripHowStep {
-  static func symbol(_ interest: String) -> String {
-    switch interest {
-    case "food": "fork.knife"
-    case "coffee": "cup.and.saucer"
-    case "drinks": "wineglass"
-    case "culture": "building.columns"
-    case "sights": "binoculars"
-    case "outdoors": "leaf"
-    default: "bag"
-    }
-  }
-}
-
-private struct TripInterestTile: View {
-  let label: String
-  let symbol: String
-  let selected: Bool
-  let palette: HomeChromePalette
-  let action: () -> Void
-
-  var body: some View {
-    let shape = RoundedRectangle(cornerRadius: 12)
-    Button(action: action) {
-      HStack(spacing: 8) {
-        Image(systemName: symbol).font(.subheadline).frame(width: 20).accessibilityHidden(true)
-        Text(label).font(.subheadline.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.85)
-          .frame(maxWidth: .infinity, alignment: .leading)
-      }
-      .foregroundStyle(selected ? palette.onInk : palette.foreground)
-      .padding(.horizontal, 10).frame(minHeight: 44)
-      .background(selected ? palette.ink : palette.background, in: shape)
-      .overlay { shape.strokeBorder(selected ? palette.ink : palette.border) }
-      .contentShape(shape)
-    }
-    .buttonStyle(HomeChromePressStyle())
-    .accessibilityAddTraits(selected ? .isSelected : [])
-  }
-}
-
-struct TripStayStep: View {
-  static let savesCentre = "saves-centre"
-
-  let city: String
-  let countries: [String]
-  let pins: Bool
-  @Binding var stay: TripSearchPlace?
-  @Binding var message: String
-  let chooseCountry: () -> Void
-  @Environment(Backend.self) private var backend
-  @Environment(\.copy) private var copy
-  @Environment(\.palette) private var palette
-  @State private var query = ""
-  @State private var hotels = [TripSearchPlace]()
-  @State private var savedCenter: CLLocationCoordinate2D?
-  @State private var cityCenter: CLLocationCoordinate2D?
-  @State private var pickingPin = false
-
-  var body: some View {
-    Text(copy("tripSetup.stayHint")).font(.subheadline).foregroundStyle(palette.muted)
-    if let stay {
-      TripChoiceCard(title: stay.category == Self.savesCentre ? copy("tripSetup.stayNearSaves") : stay.name,
-        detail: stay.category == Self.savesCentre ? copy("tripSetup.stayNearSavesDetail") : stay.area ?? copy("tripPlanner.stay"), symbol: "bed.double.fill", selected: true, palette: palette) {}
-      Button(copy("tripSetup.changeStay")) { self.stay = nil }
-        .font(.subheadline.weight(.semibold)).foregroundStyle(palette.primaryText)
-        .frame(maxWidth: .infinity).padding(.vertical, 6)
-    } else {
-      if countries.isEmpty {
-        TripChoiceCard(title: copy("tripSetup.searchHotel"), detail: copy("tripSetup.stayCountry", ["city": city]), symbol: "bed.double",
-          selected: false, palette: palette, select: chooseCountry)
-      } else {
-        TripSearchField(prompt: copy("tripSetup.searchHotel"), text: $query, palette: palette)
-        ForEach(Array(hotels.enumerated()), id: \.offset) { _, place in
-          Button { stay = place; query = "" } label: {
-            TripRow(title: place.name, subtitle: place.area, symbol: "bed.double", palette: palette)
-          }.buttonStyle(HomeChromePressStyle())
-        }
-      }
-      if query.isEmpty, pins {
-        if let savedCenter {
-          TripChoiceCard(title: copy("tripSetup.stayNearSaves"), detail: copy("tripSetup.stayNearSavesDetail"), symbol: "mappin.and.ellipse",
-            selected: false, palette: palette) {
-            stay = .init(name: city, lat: savedCenter.latitude, lng: savedCenter.longitude, category: Self.savesCentre)
-          }
-        }
-        TripChoiceCard(title: copy("tripSetup.dropPin"), detail: copy("tripSetup.dropPinDetail"), symbol: "map",
-          selected: false, palette: palette) { pickingPin = true }
+    Text(copy("tripSetup.moreLikes")).font(.caption.weight(.bold)).textCase(.uppercase).foregroundStyle(palette.muted)
+      .padding(.top, 4)
+    TripChipFlow(spacing: 8) {
+      ForEach(TripSetup.moreGroups) { group in
+        TripChip(label: copy(Self.key(group)), selected: setup.isOn(group), palette: palette) { setup.toggle(group) }
       }
     }
-    Color.clear.frame(height: 0)
-      .task(id: query) { await search() }
-      .task(id: city) { await locate() }
-      .sheet(isPresented: $pickingPin) {
-        TripStayPin(center: savedCenter ?? cityCenter) { place in pickingPin = false; stay = place }.paletteSheet()
-      }
   }
 
-  private func search() async {
-    hotels = []
-    let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard text.count >= 2, !countries.isEmpty else { message = ""; return }
-    do {
-      try await Task.sleep(for: .milliseconds(300))
-      let match = try await backend.tripStays(text, countries: countries, city: city, locale: copy.locale)
-      guard !Task.isCancelled else { return }
-      hotels = match.places
-      message = match.places.isEmpty ? copy(match.available ? "tripPlanner.searchEmpty" : "tripPlanner.searchUnavailable") : ""
-    } catch { if !Task.isCancelled { message = copy("errors.retrySoon") } }
+  static func key(_ group: TripSetup.InterestGroup) -> String {
+    "tripSetup.like" + group.id.prefix(1).uppercased() + group.id.dropFirst()
   }
 
-  private func locate() async {
-    guard !city.isEmpty else { return }
-    do {
-      for try await saves in backend.citySaves(city) {
-        let points = CityPlace.pins(in: saves)
-        if !points.isEmpty {
-          let count = Double(points.count)
-          savedCenter = .init(latitude: points.map(\.lat).reduce(0, +) / count, longitude: points.map(\.lng).reduce(0, +) / count)
-        } else {
-          let matches: [TripCityMatch] = try await backend.client.action("tripPlanner:searchTripCities", with: ["query": city, "locale": copy.locale])
-          if !Task.isCancelled, let point = matches.first(where: { $0.locality.localizedCaseInsensitiveCompare(city) == .orderedSame })?.location {
-            cityCenter = .init(latitude: point.lat, longitude: point.lng)
-          }
-        }
-        return
-      }
-    } catch {}
+  private static func picture(_ group: TripSetup.InterestGroup) -> String {
+    switch group.id {
+    case "foodCoffee": "plan-food"
+    case "museumsArt": "plan-sights"
+    default: "plan-walk"
+    }
   }
 }
 
@@ -334,12 +273,12 @@ struct TripSearchField: View {
       }
     }
     .padding(.horizontal, 14).padding(.vertical, 12)
-    .background(palette.surface, in: RoundedRectangle(cornerRadius: 14))
-    .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(palette.border) }
+    .background(palette.surface, in: RoundedRectangle(cornerRadius: ShelvrStyle.Radius.tile))
+    .overlay { RoundedRectangle(cornerRadius: ShelvrStyle.Radius.tile).strokeBorder(palette.border) }
   }
 }
 
-private struct TripRow: View {
+struct TripRow: View {
   let title: String
   let subtitle: String?
   let symbol: String
@@ -355,8 +294,8 @@ private struct TripRow: View {
       .frame(maxWidth: .infinity, alignment: .leading)
     }
     .padding(12)
-    .background(palette.surface, in: RoundedRectangle(cornerRadius: 14))
-    .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(palette.border) }
+    .background(palette.surface, in: RoundedRectangle(cornerRadius: ShelvrStyle.Radius.tile))
+    .overlay { RoundedRectangle(cornerRadius: ShelvrStyle.Radius.tile).strokeBorder(palette.border) }
     .contentShape(Rectangle())
     .accessibilityElement(children: .combine)
   }
@@ -428,7 +367,7 @@ struct TripCountryPicker: View {
   }
 }
 
-private struct TripStayPin: View {
+struct TripStayPin: View {
   let center: CLLocationCoordinate2D?
   let choose: (TripSearchPlace) -> Void
   @Environment(\.copy) private var copy
@@ -455,7 +394,7 @@ private struct TripStayPin: View {
         } label: { Text(copy("tripSetup.usePin")).bold().frame(maxWidth: .infinity) }
         .disabled(point == nil).inkButton(palette)
         .padding(12)
-        .background(palette.background, in: RoundedRectangle(cornerRadius: 22))
+        .background(palette.background, in: RoundedRectangle(cornerRadius: ShelvrStyle.Radius.card))
         .padding()
       }
       .sheetTitle(copy("tripSetup.dropPin"))

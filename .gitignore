@@ -61,6 +61,7 @@ yarn-error.log*
 .gemini/
 .kiro/
 .opencode/
+/NOTES.md
 .vscode/
 .zed/
 skills-lock.json

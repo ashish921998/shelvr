@@ -54,8 +54,8 @@ import app.shelvr.kit.city.CityCalls
 import app.shelvr.kit.city.CityCover
 import app.shelvr.kit.city.CityPlace
 import app.shelvr.kit.city.CitySave
-import app.shelvr.kit.city.PlaceVisit
 import app.shelvr.kit.library.LibraryCity
+import app.shelvr.kit.map.MapVisit
 import app.shelvr.save.R
 import app.shelvr.save.library.CityPhoto
 import app.shelvr.save.library.CityPhotoSource
@@ -78,7 +78,7 @@ fun CityScreen(city: String, navigator: CityNavigator, openOther: ((String) -> U
     val backend = rememberCityBackend()
     var attempt by remember { mutableIntStateOf(0) }
     val saves by backend.collect<List<CitySave>>(CityCalls.citySaves(city), city to attempt)
-    val visits by backend.collect<List<PlaceVisit>>(CityCalls.visits(), attempt)
+    val visits by backend.collect<List<MapVisit>>(CityCalls.visits(), attempt)
     val cities by backend.collect<List<LibraryCity>>(CityCalls.cities(), attempt)
     val cover = cities.value?.let { CityCover.of(it, city) }
     val snackbar = remember { SnackbarHostState() }

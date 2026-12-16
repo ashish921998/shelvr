@@ -1,5 +1,7 @@
 package app.shelvr.kit.city
 
+import app.shelvr.kit.map.PlaceIdentity
+import app.shelvr.kit.map.Text
 import kotlin.random.Random
 import kotlinx.serialization.Serializable
 
@@ -33,14 +35,14 @@ data class GoOutPlace(
             val legacy = scoped.mapNotNull { place ->
                 val lat = place.lat ?: return@mapNotNull null
                 val lng = place.lng ?: return@mapNotNull null
-                LegacyPin(CityPlace.key(place.name), lat, lng)
+                LegacyPin(Text.key(place.name), lat, lng)
             }.toSet()
-            fun tidy(name: String) = CityPlace.collapseWhitespace(name).lowercase(java.util.Locale.ROOT)
+            fun tidy(name: String) = Text.whitespaceWords(name).joinToString(" ").lowercase(java.util.Locale.ROOT)
             fun belongs(place: GoOutPlace): Boolean {
                 if (city.isEmpty()) return true
                 place.city?.let { return tidy(it) == tidy(city) }
                 if (place.appleId != null && place.appleId in appleIds) return true
-                return LegacyPin(CityPlace.key(place.name), place.lat, place.lng) in legacy
+                return LegacyPin(Text.key(place.name), place.lat, place.lng) in legacy
             }
             val result = mutableListOf<GoOutPlace>()
             val names = mutableMapOf<String, MutableList<Int>>()
@@ -48,7 +50,7 @@ data class GoOutPlace(
             val knownApple = mutableMapOf<Int, String>()
             for (pin in places) {
                 if (!belongs(pin)) continue
-                val key = CityPlace.key(pin.name)
+                val key = Text.key(pin.name)
                 val aliased = pin.appleId?.let { ids[it] }
                 if (aliased != null) {
                     val named = names.getOrPut(key) { mutableListOf() }
@@ -57,7 +59,7 @@ data class GoOutPlace(
                 }
                 val same = names[key]?.firstOrNull { i ->
                     (knownApple[i] == null || pin.appleId == null || knownApple[i] == pin.appleId) &&
-                        CityPlace.km(pin.lat, pin.lng, result[i].lat, result[i].lng) <= 0.3
+                        PlaceIdentity.km(pin.lat, pin.lng, result[i].lat, result[i].lng) <= 0.3
                 }
                 if (same != null) {
                     pin.appleId?.let {
