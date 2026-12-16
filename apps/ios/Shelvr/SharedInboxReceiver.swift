@@ -14,7 +14,6 @@ struct SharedInboxReceiver: ViewModifier {
   @State private var billing: BillingDestination?
   @State private var retryAfterBilling = false
   @State private var lookup: Task<Void, Never>?
-  @State private var lookupID = UUID()
   @State private var unrevealed: [Shared] = []
 
   private typealias Shared = (operationID: String, itemID: String?)
@@ -22,7 +21,7 @@ struct SharedInboxReceiver: ViewModifier {
   func body(content: Content) -> some View {
     content
       .onChange(of: phase) { _, phase in
-        if phase != .active { lookup?.cancel() }
+        if phase == .background { lookup?.cancel() }
         InboxSignal.shared.updatePhase(phase)
       }
       .onChange(of: backend.status, initial: true) { syncOwner() }
@@ -106,34 +105,28 @@ struct SharedInboxReceiver: ViewModifier {
   private func lookUp(_ shared: [Shared], owner: String) {
     lookup?.cancel()
     unrevealed += shared
-    let newestFirst = Array(unrevealed.reversed()), id = UUID()
-    lookupID = id
-    let work = Task {
-      for shared in newestFirst {
-        do { try await openReveal(shared, owner: owner) }
-        catch { if !Task.isCancelled { Analytics.failure("share_reveal_lookup_failed") } }
-        guard !Task.isCancelled else { break }
-        unrevealed.removeAll { $0.operationID == shared.operationID }
-      }
-      if lookupID == id { unrevealed = [] }
+    let newestFirst = Array(unrevealed.reversed())
+    lookup = Task {
+      await SaveSpotReveal.lookUp(newestFirst, deadline: .seconds(10), attempt: { try await openReveal($0, owner: owner) },
+        failed: { Analytics.failure("share_reveal_lookup_failed") },
+        settled: { shared in unrevealed.removeAll { $0.operationID == shared.operationID } })
     }
-    lookup = work
-    Task { try? await Task.sleep(for: .seconds(10)); work.cancel() }
   }
 
-  private func openReveal(_ shared: Shared, owner: String) async throws {
+  private func openReveal(_ shared: Shared, owner: String) async throws -> Bool {
     var id = shared.itemID
     if id == nil {
       for try await found in backend.query("items:itemForOperation", with: ["operationId": shared.operationID],
         as: String?.self) { id = found; break }
     }
-    guard let id else { return }
+    guard let id else { return false }
     for try await save in backend.librarySave(id: id) {
       guard !Task.isCancelled, backend.userID == owner, SaveSpotReveal.worthOpening(save),
-        let link = AppLink("/spots/\(id)?source=share") else { return }
+        let link = AppLink("/spots/\(id)?source=share") else { return false }
       reveal(link)
-      return
+      return true
     }
+    return false
   }
 
   private func receive() async {
@@ -155,7 +148,8 @@ struct SharedInboxReceiver: ViewModifier {
       catch ShareInboxError.ownerChanged {}
       catch where !Task.isCancelled && backend.userID == owner { failure = .init() }
       catch {}
-      if !shared.isEmpty, !Task.isCancelled, backend.userID == owner { lookUp(shared, owner: owner) }
+      let resumes = lookup?.isCancelled == true && !unrevealed.isEmpty
+      if !shared.isEmpty || resumes, !Task.isCancelled, backend.userID == owner { lookUp(shared, owner: owner) }
     }
   }
 }

@@ -117,7 +117,7 @@ struct SavedPlacesMap: View {
       .onDisappear {
         searchFocusChanged(false)
         pinSheet = nil
-        unsettledFocus = nil
+        dropFocus()
       }
       .alert(copy("common.unavailable"), isPresented: $location.unavailable) {
         if locationDenied, let settings = URL(string: UIApplication.openSettingsURLString) {
@@ -263,6 +263,7 @@ struct SavedPlacesMap: View {
       } extra: {
         roundButton("magnifyingglass", label: copy("map.searchPlaceholder"), palette: palette, shape: HomeHeaderShape()) {
           pinSheet = nil
+          dropFocus()
           searching = true
           resultsOpen = true
         }
@@ -284,7 +285,7 @@ struct SavedPlacesMap: View {
         Button { openCity(city) } label: { Label(city, systemImage: "building.2") }
         Button {
           location.cancel()
-          unsettledFocus = nil
+          dropFocus()
           moveCamera(.overview(overviewPlaces))
         } label: {
           Label(copy("map.showAllCities"), systemImage: "map")
@@ -354,7 +355,7 @@ struct SavedPlacesMap: View {
       }
       Spacer()
       roundButton("location", label: copy("map.showMyLocation"), palette: palette) {
-        unsettledFocus = nil
+        dropFocus()
         location.locate()
       }
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { locateFrame = $0 }
@@ -575,7 +576,12 @@ struct SavedPlacesMap: View {
   private func cancelCameraRequests() {
     location.cancel()
     cameraCommand?.cancel()
+    dropFocus()
+  }
+
+  private func dropFocus() {
     unsettledFocus = nil
+    focus = nil
   }
 
   private func moveCamera(_ action: MapCameraCommand.Action, refitWhenCatalogArrives: Bool = false) {
@@ -594,7 +600,7 @@ struct SavedPlacesMap: View {
   private func applyFilters(_ next: MapFilters) {
     guard filters != next else { return }
     location.cancel()
-    unsettledFocus = nil
+    dropFocus()
     filters = next
     selectedLabelID = nil
     let request = catalogRequest
