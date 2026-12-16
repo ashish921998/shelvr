@@ -1980,6 +1980,22 @@ describe("createTripPlan with an operation id", () => {
     expect((await claim()).from).toBe("saves");
   });
 
+  it("lets go of a hold without an error once the account is deleting", async () => {
+    const { base, t, userId } = await setup();
+    const taken = await t.mutation(
+      internal.tripPlannerData.claimTripPlanInternal,
+      { city: "Lisbon", days: 2, interests: [], operationId: "operation-1" },
+    );
+    if (taken.from !== "saves" || taken.lease === undefined)
+      throw new Error("expected a held saves claim");
+    await base.run((ctx) => ctx.db.patch(userId, { deleting: true }));
+    await expect(
+      t.mutation(internal.tripPlannerData.releaseTripPlanLeaseInternal, {
+        lease: taken.lease,
+      }),
+    ).resolves.toBeNull();
+  });
+
   it("stops waiting with an error once the operation stays held past its hold", async () => {
     const { base, t, userId } = await setup();
     await base.run((ctx) =>

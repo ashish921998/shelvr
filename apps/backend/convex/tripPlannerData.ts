@@ -9,6 +9,7 @@ import {
   paginationResultValidator,
 } from "convex/server";
 import { v } from "convex/values";
+import { getAuthUserId } from "@convex-dev/auth/server";
 import { internalMutation, internalQuery } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
@@ -312,7 +313,7 @@ export const releaseTripPlanLeaseInternal = internalMutation({
   args: { lease: v.id("tripPlanLeases") },
   returns: v.null(),
   handler: async (ctx, args) => {
-    const userId = await requireUserId(ctx);
+    const userId = await getAuthUserId(ctx);
     const lease = await ctx.db.get(args.lease);
     if (lease?.userId === userId) await ctx.db.delete(lease._id);
     return null;
