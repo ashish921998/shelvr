@@ -90,7 +90,7 @@ struct TripPlannerFlow: View {
     }
   }
 
-  private var busy: Bool { phase == .planning || phase == .creating || gate.busy }
+  private var busy: Bool { findingCountry || phase == .planning || phase == .creating || gate.busy }
 
   private var form: some View {
     ScrollView {
@@ -205,7 +205,6 @@ struct TripPlannerFlow: View {
             }
             .foregroundStyle(setup.canPlan ? palette.foreground : palette.onInk)
             .modifier(TripSecondaryButton(primary: !setup.canPlan, palette: palette))
-            .disabled(findingCountry)
           }
         } else {
           Button { setup.advance() } label: { Text(continueLabel).bold().frame(maxWidth: .infinity) }
@@ -317,14 +316,18 @@ struct TripPlannerFlow: View {
   }
 
   private func setUpMyself() {
-    guard !busy, !findingCountry, visible, setup.canSetUpMyself else { return }
+    guard !busy, visible, setup.canSetUpMyself else { return }
     if setup.countries.isEmpty {
+      guard !backend.isOffline else {
+        askingCountry = true
+        return
+      }
       findingCountry = true
       let city = setup.city
       request = Task {
         let code = await CityCountry.code(of: city, backend: backend)
         findingCountry = false
-        guard !Task.isCancelled, visible, setup.city == city, setup.countries.isEmpty else { return }
+        guard !Task.isCancelled, visible, setup.step == .review, setup.city == city, setup.countries.isEmpty else { return }
         guard let code else {
           askingCountry = true
           return
@@ -519,6 +522,19 @@ struct TripChipFlow: Layout {
 
 @MainActor private enum CityCountry {
   static func code(of city: String, backend: Backend) async -> String? {
+    await withTaskGroup(of: String?.self) { group in
+      group.addTask { await lookUp(city, backend: backend) }
+      group.addTask {
+        try? await Task.sleep(for: .seconds(4))
+        return nil
+      }
+      let first = await group.next() ?? nil
+      group.cancelAll()
+      return first
+    }
+  }
+
+  private static func lookUp(_ city: String, backend: Backend) async -> String? {
     var allowed = false
     do {
       for try await answer in backend.query("aiConsent:allowed", with: [:], as: Bool.self) {
