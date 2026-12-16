@@ -1781,6 +1781,40 @@ describe("createTripPlan with an operation id", () => {
     expect(await trips(t)).toEqual([raced]);
   });
 
+  it("returns the trip another run saved when this run finds nothing to plan", async () => {
+    await stubMaps();
+    const { base, t, userId } = await setup([]);
+    let raced: Id<"tripPlans"> | undefined;
+    vi.stubGlobal("fetch", async () => {
+      raced ??= await base.run(async (ctx) => {
+        const tripId = await ctx.db.insert("tripPlans", {
+          userId,
+          city: "Lisbon",
+          dayCount: 2,
+          pace: "easy",
+          interests: [],
+          stopCount: 0,
+          savedCount: 0,
+        });
+        await ctx.db.insert("tripOperations", {
+          userId,
+          operationId: "operation-1",
+          tripId,
+          saves: 2,
+          suggested: 4,
+        });
+        return tripId;
+      });
+      return new Response(null, { status: 503 });
+    });
+    expect(
+      await t.action(api.tripPlanner.createTripPlan, {
+        ...plan("operation-1"),
+        interests: ["food"],
+      }),
+    ).toEqual({ tripId: raced, saves: 2, suggested: 4 });
+  });
+
   it("does not bring back a trip the user deleted", async () => {
     const { t } = await setup();
     const made = await t.action(
