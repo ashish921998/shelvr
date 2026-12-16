@@ -71,9 +71,7 @@ actor AuthSession {
 
   var subject: String? { tokens.flatMap { JWT.claims(of: $0.token)?.sub } }
 
-  var cachedAccountID: String? {
-    tokens.flatMap { JWT.claims(of: $0.token)?.sub }?.split(separator: "|", maxSplits: 1).first.map(String.init)
-  }
+  var cachedAccountID: String? { tokens.flatMap { AuthTokens.ownerID(for: $0.token) } }
 
   private var tokens: AuthTokens? { held?.tokens }
   var isSignedIn: Bool { held != nil }
