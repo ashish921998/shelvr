@@ -98,6 +98,11 @@ export const tripPlanDetailValidator = v.object({
 });
 export type TripPlanDetail = Infer<typeof tripPlanDetailValidator>;
 
+export const tripIncludeValidator = v.object({
+  itemId: v.id("items"),
+  name: v.string(),
+});
+
 export const createTripPlanResultValidator = v.object({
   tripId: v.union(v.id("tripPlans"), v.null()),
   saves: v.number(),

@@ -203,6 +203,125 @@ describe("blank trip setup", () => {
   });
 });
 
+describe("a place chosen before planning", () => {
+  const stop = (name: string) => ({
+    source: "suggested" as const,
+    name,
+    lat: LISBON.lat,
+    lng: LISBON.lng,
+  });
+
+  async function planned(
+    t: Awaited<ReturnType<typeof setup>>["t"],
+    itemId: Id<"items">,
+    days: { name: string; source?: "save" }[][],
+    unplanned: { name: string; source?: "save" }[],
+    name = "Manteigaria",
+  ) {
+    const asStop = (entry: { name: string; source?: "save" }) =>
+      entry.source === "save"
+        ? {
+            source: "save" as const,
+            itemId,
+            name: entry.name,
+            lat: 38.711,
+            lng: -9.143,
+            appleId: "A-mant",
+          }
+        : stop(entry.name);
+    return await t.mutation(internal.tripPlannerData.saveTripPlanInternal, {
+      city: "Lisbon",
+      dayCount: days.length,
+      pace: "balanced",
+      interests: ["food"],
+      days: days.map((day) => day.map(asStop)),
+      unplanned: unplanned.map(asStop),
+      include: { itemId, name },
+    });
+  }
+
+  it("puts it on day 1 of a blank trip", async () => {
+    const { base, t, itemId } = await setup([]);
+    const tripId = await t.mutation(api.tripPlannerData.createBlankTrip, {
+      name: "Lisbon",
+      countries: ["PT"],
+      city: "Lisbon",
+      dayCount: 2,
+      include: { itemId, name: "Manteigaria" },
+    });
+    expect(await layout(t, tripId)).toEqual({
+      days: [["Manteigaria"], []],
+      unplanned: [],
+    });
+    expect(await counts(base, tripId)).toEqual({
+      stopCount: 1,
+      savedCount: 1,
+    });
+  });
+
+  it("moves it out of Unplanned onto day 1 of a planned trip", async () => {
+    const { base, t, itemId } = await setup([]);
+    const tripId = await planned(
+      t,
+      itemId,
+      [[{ name: "A" }], [{ name: "B" }]],
+      [{ name: "Manteigaria", source: "save" }],
+    );
+    expect(await layout(t, tripId)).toEqual({
+      days: [["A", "Manteigaria"], ["B"]],
+      unplanned: [],
+    });
+    expect(await counts(base, tripId)).toEqual({
+      stopCount: 3,
+      savedCount: 1,
+    });
+  });
+
+  it("leaves it where the planner put it on a day", async () => {
+    const { t, itemId } = await setup([]);
+    const tripId = await planned(
+      t,
+      itemId,
+      [[{ name: "A" }], [{ name: "Manteigaria", source: "save" }]],
+      [],
+    );
+    expect(await layout(t, tripId)).toEqual({
+      days: [["A"], ["Manteigaria"]],
+      unplanned: [],
+    });
+  });
+
+  it("adds it when the planner left it out, and makes the trip without a pin the save lacks", async () => {
+    const { t, itemId } = await setup([]);
+    const added = await planned(t, itemId, [[{ name: "A" }]], []);
+    expect(await layout(t, added)).toEqual({
+      days: [["A", "Manteigaria"]],
+      unplanned: [],
+    });
+    const missing = await planned(t, itemId, [[{ name: "A" }]], [], "Nowhere");
+    expect(await layout(t, missing)).toEqual({
+      days: [["A"]],
+      unplanned: [],
+    });
+  });
+
+  it("never adds another account's save", async () => {
+    const { base, itemId } = await setup([]);
+    const other = await signedInUser(base, { pro: true });
+    const tripId = await other.t.mutation(api.tripPlannerData.createBlankTrip, {
+      name: "Lisbon",
+      countries: ["PT"],
+      city: "Lisbon",
+      dayCount: 1,
+      include: { itemId, name: "Manteigaria" },
+    });
+    expect(await layout(other.t, tripId)).toEqual({
+      days: [[]],
+      unplanned: [],
+    });
+  });
+});
+
 describe("applying day suggestions", () => {
   it("requires personal access to fill a day from saves on a covered shared trip", async () => {
     const { base, t, tripId, itemId } = await setup([], { pro: false });
