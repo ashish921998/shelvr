@@ -544,8 +544,10 @@ export default defineSchema({
     dayStarts: v.optional(v.array(v.union(v.string(), v.null()))),
     stopCount: v.number(),
     savedCount: v.number(),
+    operationId: v.optional(v.string()),
   })
     .index("by_user", ["userId"])
+    .index("by_user_and_operation_id", ["userId", "operationId"])
     .index("by_user_and_list", ["userId", "listId"])
     .index("by_share_token", ["shareToken"])
     .index("by_user_and_share_token", ["userId", "shareToken"])

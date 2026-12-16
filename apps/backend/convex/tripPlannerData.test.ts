@@ -1585,3 +1585,70 @@ describe("countTripPlans", () => {
     });
   });
 });
+
+describe("createBlankTrip with an operation id", () => {
+  const blank = (operationId?: string) => ({
+    name: "Portugal",
+    countries: ["PT"],
+    dayCount: 2,
+    ...(operationId !== undefined ? { operationId } : {}),
+  });
+  const trips = (base: TestBackend, userId: Id<"users">) =>
+    base.run(async (ctx) =>
+      (
+        await ctx.db
+          .query("tripPlans")
+          .withIndex("by_user", (q) => q.eq("userId", userId))
+          .collect()
+      ).map((trip) => trip._id),
+    );
+
+  it("makes one trip for a repeated id and a new one for each other call", async () => {
+    const base = newConvexTest();
+    const { t, userId } = await signedInUser(base, { pro: true });
+    const create = (operationId?: string) =>
+      t.mutation(api.tripPlannerData.createBlankTrip, blank(operationId));
+    const first = await create("operation-1");
+    expect(await create("operation-1")).toBe(first);
+    expect(await trips(base, userId)).toEqual([first]);
+    const others = [
+      await create("operation-2"),
+      await create(),
+      await create(),
+    ];
+    expect(new Set([first, ...others]).size).toBe(4);
+    expect(
+      await t.query(api.tripPlannerData.getTripPlan, { tripId: first }),
+    ).toMatchObject({ name: "Portugal", days: [[], []] });
+  });
+
+  it("never returns another account's trip, keeps answering past the rate limit, and refuses a deleting account", async () => {
+    const base = newConvexTest();
+    const me = await signedInUser(base, { pro: true });
+    const other = await signedInUser(base, { pro: true });
+    const mine = await me.t.mutation(
+      api.tripPlannerData.createBlankTrip,
+      blank("operation-1"),
+    );
+    const theirs = await other.t.mutation(
+      api.tripPlannerData.createBlankTrip,
+      blank("operation-1"),
+    );
+    expect(theirs).not.toBe(mine);
+    expect(await trips(base, other.userId)).toEqual([theirs]);
+    await expect(async () => {
+      for (let i = 0; i < 10; i++)
+        await me.t.mutation(api.tripPlannerData.createBlankTrip, blank());
+    }).rejects.toThrow();
+    expect(
+      await me.t.mutation(
+        api.tripPlannerData.createBlankTrip,
+        blank("operation-1"),
+      ),
+    ).toBe(mine);
+    await base.run((ctx) => ctx.db.patch(me.userId, { deleting: true }));
+    await expect(
+      me.t.mutation(api.tripPlannerData.createBlankTrip, blank("operation-1")),
+    ).rejects.toThrow("Not authenticated");
+  });
+});

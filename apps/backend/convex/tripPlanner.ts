@@ -463,6 +463,7 @@ export const createTripPlan = action({
     stayAt: v.optional(v.object({ lat: v.number(), lng: v.number() })),
     locale: v.optional(v.string()),
     listId: v.optional(v.id("sharedLists")),
+    operationId: v.optional(v.string()),
   },
   returns: createTripPlanResultValidator,
   // Annotated: inferring through `internal` is circular for an action.
@@ -479,6 +480,13 @@ export const createTripPlan = action({
       !validPoint(args.stayAt.lat, args.stayAt.lng)
     )
       throw new Error("Invalid stay");
+    if (args.operationId !== undefined) {
+      const made = await ctx.runQuery(
+        internal.tripPlannerData.operationTripInternal,
+        { operationId: args.operationId },
+      );
+      if (made !== null) return made;
+    }
     const claim = await ctx.runMutation(
       internal.tripPlannerData.claimTripPlanInternal,
       {
@@ -586,6 +594,9 @@ export const createTripPlan = action({
         ...(stay !== undefined ? { stay } : {}),
         days: layout.days.map(stored),
         unplanned: stored(layout.unplanned),
+        ...(args.operationId !== undefined
+          ? { operationId: args.operationId }
+          : {}),
       },
     );
     logEvent("info", "trip_plan_created", fields);

@@ -1646,3 +1646,110 @@ describe("a personal trip", () => {
     expect(trip?.listId).toBeUndefined();
   });
 });
+
+describe("createTripPlan with an operation id", () => {
+  const plan = (operationId?: string) => ({
+    city: "Lisbon",
+    days: 2,
+    pace: "easy" as const,
+    interests: [],
+    ...(operationId !== undefined ? { operationId } : {}),
+  });
+  const trips = async (t: Awaited<ReturnType<typeof setup>>["t"]) =>
+    (await t.query(api.tripPlannerData.listTripPlans, FIRST_PAGE)).page.map(
+      (trip) => trip._id,
+    );
+
+  it("makes one trip for a repeated id and a new one for each other call", async () => {
+    const { t } = await setup();
+    const first = await t.action(
+      api.tripPlanner.createTripPlan,
+      plan("operation-1"),
+    );
+    expect(first.tripId).not.toBeNull();
+    expect(first.saves).toBeGreaterThan(0);
+    expect(
+      await t.action(api.tripPlanner.createTripPlan, plan("operation-1")),
+    ).toEqual(first);
+    expect(await trips(t)).toEqual([first.tripId]);
+    const other = await t.action(
+      api.tripPlanner.createTripPlan,
+      plan("operation-2"),
+    );
+    const plain = await t.action(api.tripPlanner.createTripPlan, plan());
+    const again = await t.action(api.tripPlanner.createTripPlan, plan());
+    expect(
+      new Set([first, other, plain, again].map((r) => r.tripId)).size,
+    ).toBe(4);
+    expect(
+      await t.query(api.tripPlannerData.getTripPlan, { tripId: first.tripId! }),
+    ).toMatchObject({ city: "Lisbon", dayCount: 2 });
+  });
+
+  it("never returns another account's trip for the same id", async () => {
+    const { base, t } = await setup();
+    const mine = await t.action(
+      api.tripPlanner.createTripPlan,
+      plan("operation-1"),
+    );
+    const other = await addUser(base, SAVES);
+    const theirs = await other.t.action(
+      api.tripPlanner.createTripPlan,
+      plan("operation-1"),
+    );
+    expect(theirs.tripId).not.toBe(mine.tripId);
+    expect(await trips(other.t)).toEqual([theirs.tripId]);
+    expect(await trips(t)).toEqual([mine.tripId]);
+  });
+
+  it("returns the trip once the rate limit is spent, and refuses a deleting account", async () => {
+    const { base, t, userId } = await setup();
+    const made = await t.action(
+      api.tripPlanner.createTripPlan,
+      plan("operation-1"),
+    );
+    await expect(async () => {
+      for (let i = 0; i < 10; i++)
+        await t.mutation(internal.tripPlannerData.claimTripPlanInternal, {
+          city: "Lisbon",
+          days: 2,
+          interests: [],
+        });
+    }).rejects.toThrow();
+    expect(
+      await t.action(api.tripPlanner.createTripPlan, plan("operation-1")),
+    ).toEqual(made);
+    await base.run((ctx) => ctx.db.patch(userId, { deleting: true }));
+    await expect(
+      t.action(api.tripPlanner.createTripPlan, plan("operation-1")),
+    ).rejects.toThrow("Not authenticated");
+  });
+
+  it("stores one trip when the save runs twice for one id", async () => {
+    const { t } = await setup();
+    const save = () =>
+      t.mutation(internal.tripPlannerData.saveTripPlanInternal, {
+        city: "Lisbon",
+        dayCount: 1,
+        pace: "easy",
+        interests: [],
+        days: [[{ source: "suggested", name: "Market", lat: 38.7, lng: -9.1 }]],
+        unplanned: [],
+        operationId: "operation-1",
+      });
+    const tripId = await save();
+    expect(await save()).toBe(tripId);
+    expect(await trips(t)).toEqual([tripId]);
+    expect(
+      (await t.query(api.tripPlannerData.getTripPlan, { tripId }))?.days,
+    ).toEqual([[expect.objectContaining({ name: "Market" })]]);
+  });
+
+  it("refuses a too short or too long id", async () => {
+    const { t } = await setup();
+    for (const operationId of ["", "x".repeat(201)])
+      await expect(
+        t.action(api.tripPlanner.createTripPlan, plan(operationId)),
+      ).rejects.toThrow("Invalid operationId");
+  });
+});

@@ -1129,7 +1129,7 @@ async function saveIntoSpace(
 const OPERATION_ID_MIN = 8;
 const OPERATION_ID_MAX = 200;
 
-function requireOperationId(operationId: string): void {
+export function requireOperationId(operationId: string): void {
   if (
     typeof operationId !== "string" ||
     operationId.length < OPERATION_ID_MIN ||

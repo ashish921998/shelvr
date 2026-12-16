@@ -9,7 +9,7 @@ import {
   paginationResultValidator,
 } from "convex/server";
 import { v } from "convex/values";
-import { internalMutation } from "./_generated/server";
+import { internalMutation, internalQuery } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { aiAllowed } from "./aiConsent";
@@ -17,6 +17,7 @@ import {
   fullReadySaves,
   readyCitySaves,
   readyPlaceSavesNewestFirst,
+  requireOperationId,
 } from "./items";
 import { authedMutation, authedQuery, requireUserId } from "./model/auth";
 import {
@@ -148,6 +149,31 @@ const plannedTripFields = {
   tastes: v.array(saveTasteValidator),
 };
 
+export const operationTripInternal = internalQuery({
+  args: { operationId: v.string() },
+  returns: v.union(
+    v.null(),
+    v.object({
+      tripId: v.id("tripPlans"),
+      saves: v.number(),
+      suggested: v.number(),
+    }),
+  ),
+  handler: async (ctx, args) => {
+    const userId = await requireUserId(ctx);
+    const made = await tripForOperation(ctx, userId, args.operationId);
+    if (made === null) return null;
+    const stops = await stopsOf(ctx, made._id);
+    return {
+      tripId: made._id,
+      saves: stops.filter(
+        (stop) => stop.source === "save" || stop.source === "list",
+      ).length,
+      suggested: stops.filter((stop) => stop.source === "suggested").length,
+    };
+  },
+});
+
 /** Checks the caller may plan, spends one plan from the rate limit, and reads what the plan is made from. */
 export const claimTripPlanInternal = internalMutation({
   args: {
@@ -265,10 +291,13 @@ export const saveTripPlanInternal = internalMutation({
     stay: v.optional(tripStayValidator),
     days: v.array(v.array(stopInputValidator)),
     unplanned: v.array(stopInputValidator),
+    operationId: v.optional(v.string()),
   },
   returns: v.id("tripPlans"),
   handler: async (ctx, args) => {
     const userId = await requireUserId(ctx);
+    const made = await tripForOperation(ctx, userId, args.operationId);
+    if (made !== null) return made._id;
     // The claim already tidied the city, clamped the days and deduplicated the interests.
     let room = MAX_TRIP_STOPS;
     const placed: { day: number; stops: StopInput[] }[] = [];
@@ -318,6 +347,7 @@ export const createBlankTrip = authedMutation({
     startDate: v.optional(v.string()),
     stay: v.optional(tripStayValidator),
     cover: v.optional(v.string()),
+    operationId: v.optional(v.string()),
   },
   returns: v.id("tripPlans"),
   handler: async (ctx, args) => {
@@ -340,6 +370,8 @@ export const createBlankTrip = authedMutation({
     if (cover !== undefined && !validCover(cover))
       throw new Error("Invalid cover");
     const stay = storedStay(args.stay);
+    const made = await tripForOperation(ctx, ctx.userId, args.operationId);
+    if (made !== null) return made._id;
     await requireProEntitlement(ctx, ctx.userId);
     await rateLimiter.limit(ctx, "createTripPlan", {
       key: ctx.userId,
@@ -358,9 +390,27 @@ export const createBlankTrip = authedMutation({
       ...(startDate ? { startDate } : {}),
       ...(cover ? { cover } : {}),
       ...(stay ? { stay } : {}),
+      ...(args.operationId !== undefined
+        ? { operationId: args.operationId }
+        : {}),
     });
   },
 });
+
+async function tripForOperation(
+  ctx: QueryCtx,
+  userId: string,
+  operationId: string | undefined,
+): Promise<Doc<"tripPlans"> | null> {
+  if (operationId === undefined) return null;
+  requireOperationId(operationId);
+  return await ctx.db
+    .query("tripPlans")
+    .withIndex("by_user_and_operation_id", (q) =>
+      q.eq("userId", userId).eq("operationId", operationId),
+    )
+    .first();
+}
 
 function storedStay(
   input: { name: string; lat?: number; lng?: number } | undefined,
