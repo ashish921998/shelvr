@@ -6,9 +6,9 @@ design, and why not now".
 
 ## Goal
 
-The city map and the Map tab show each place as an emoji, with filter chips by kind. Today the emoji
-comes from Apple's category, then the save's tags (`src/lib/map-pin-emoji.ts`). In Austin nearly
-every pin is 🍽️, because Apple calls them all `Restaurant` and a save's tags describe the whole reel,
+The city map and the Map tab show each place as an emoji, with filter chips by kind. Before this work the emoji
+came from Apple's category, then the save's tags. In Austin nearly
+every pin was 🍽️, because Apple calls them all `Restaurant` and a save's tags describe the whole reel,
 not each place. A burger bar should be 🍔, a taco truck 🌮, a coffee shop ☕.
 
 That needs one fact per place: what kind of food or drink it serves.
@@ -24,7 +24,7 @@ next to the pins it describes.
 The extraction schema in `ai.ts` already returns `places` (names) and `placeLocations` (name and
 location clue). Add an optional `placeCuisines` list of `{ name, cuisine }`, one per place, in the same
 call. `cuisine` is one value of a closed enum that PR 1 defines in `convex/model/placeKinds.ts`, with
-one entry for each emoji `NAME_WORDS` in `src/lib/map-pin-emoji.ts` can give (burger, pizza, tacos,
+one entry for each emoji a word of the place name can give in `MapPinEmoji` (burger, pizza, tacos,
 sushi, noodles, dumplings, bbq, steak, seafood, curry, pasta, donuts, ice cream, bakery, bagels,
 dessert, coffee, tea, beer, wine, cocktails, brunch, sandwiches, salad, chicken). The model never
 writes an emoji; code derives it from `cuisine`, and nothing stores one.
@@ -61,26 +61,26 @@ installed apps ignore. This counts as a public return change: the commit needs t
 
 ### 4. The phone picks the emoji
 
-`placeEmoji` in `src/lib/map-pin-emoji.ts` tries, in order:
+`MapPinEmoji` picks it: `emoji` in `apps/ios/ShelvrKit/Sources/ShelvrKit/Map/MapPinEmoji.swift`
+and `of` in `apps/android/kit/src/main/kotlin/app/shelvr/kit/map/MapPinEmoji.kt`. It tries, in
+order:
 
-1. Apple's category, when it is a specific one (Museum, Park, Brewery).
-2. The pin's `cuisine` (after PR 2), only when the category is missing or broad (Restaurant, Cafe,
-   Bakery, Nightlife).
-3. A whole word of the place name that names a dish or a kind of venue ("Burger", "Taquería",
-   "Café"), under the same condition. A word for a country's cooking ("Thai") or a loose one
-   ("Grill") gives no emoji. A market keeps its cart whatever its name or its save says.
-4. A broad category's emoji.
-5. The save's tags.
+1. When the category is missing or broad (Restaurant, Cafe, Bakery, Nightlife), the pin's
+   `cuisine`, then the first whole word of the place name that names a dish or a kind of venue
+   ("Burger", "Taquería", "Café"). A word for a country's cooking ("Thai") or a loose one
+   ("Grill") gives no emoji.
+2. The category's emoji. A specific category (Museum, Park, Brewery) wins over the name, so a
+   market keeps its cart whatever its name says.
+3. The emoji of the place's first kind in the order coffee, dessert, drinks, food, stay,
+   shopping, activities.
 
-Steps 1, 3, 4 and 5 ship in PR 0, on the phone with no deploy, and work for old saves too.
 For the filter chips, `placeKinds(category, tags)` in `convex/model/placeKinds.ts` gains a
 `cuisine` argument that maps it to a kind (coffee to `coffee`, cocktails to `drinks`) and decides the
 food or drink kind ahead of the category and the save's tags. `refinable` is the one rule both
 the emoji and the kinds apply: a place Apple gives a specific category (a museum, a shop, a market)
-ignores its cuisine, so its pin and its filter chips cannot disagree. Both callers pass `pin.cuisine`:
-`cityPins` in `src/lib/city-pins.ts` (the city page) and `listMapPlaces` in `convex/mapPlaces.ts`
-(the Map tab). Without that threading the chips stay per-save while the emoji is per-place.
-Both dedupe a venue across saves with `mergeVenueKinds` (`convex/model/placeKinds.ts`), which PR 2
+ignores its cuisine, so its pin and its filter chips cannot disagree. `listMapPlaces` in
+`convex/mapPlaces.ts` (the Map tab) passes `pin.cuisine`. Without that threading the chips stay per-save while the emoji is per-place.
+It dedupes a venue across saves with `mergeVenueKinds` (`convex/model/placeKinds.ts`), which PR 2
 extends with the same rule it has for `category`: the kept pin's `cuisine` wins, and a later duplicate's `cuisine` fills it only when the kept one has none. PR 2 tests both duplicate orders.
 
 ### Old saves

@@ -25,8 +25,9 @@ file in the prompt.
    `git log $base..HEAD` and the PR description. They say what the change claims to do.
 2. **Read around the diff.** The whole of each changed function, and its callers. A public
    Convex function also has callers you cannot grep: app builds already installed.
-3. **Run the cheap checks.** `pnpm --filter backend test <changed convex/ test files>` and
-   `pnpm --filter native-app test <changed src/ test files>`, and
+3. **Run the cheap checks.** `pnpm --filter backend test <changed convex/ test files>`,
+   `swift test --package-path apps/ios/ShelvrKit --skip Live` for a ShelvrKit change,
+   `./gradlew :kit:test` from `apps/android` for a Kotlin kit change, and
    `pnpm run verify:convex-api` for a Convex change. A failure is a finding.
 4. **Hunt.** Go through the house rules below. Then ask the four questions this app
    gets wrong most often:
@@ -53,7 +54,7 @@ file in the prompt.
      never block.
 
 What counts as Important: a bug on a real path, a security or privacy problem, a break
-for installed apps, a stuck deploy or stranded OTA, or evidence that does not show what
+for installed apps, a stuck deploy, or evidence that does not show what
 the PR claims. Style, naming and "could be cleaner" are not findings. Report a repeated
 bug once, with every place it occurs.
 
@@ -124,16 +125,10 @@ Backend (`apps/backend/convex`):
       plain `fetch` with a timeout.
 - [ ] Test harnesses come from `newConvexTest()`.
 
-Native app (`apps/native/src`):
+Apps (`apps/ios`, `apps/android`):
 
-- [ ] New copy is in every locale catalog; generated files are regenerated, not edited.
-- [ ] A native module, config plugin, `app.json` or `app.config.js` change may move the
-      fingerprint. If CI's `native fingerprint` job says CHANGED, the PR needs the
-      `Native-Fingerprint: changed` trailer and a store build. The job cannot see `eas.json`
-      build fields, `.easignore` or pnpm patches; judge those yourself
-      ([details](docs/architecture/push-notifications.md#what-the-fingerprint-hashes)).
-- [ ] No test file under `src/app`.
-- [ ] Handled failures report through `analytics.captureError`.
+- [ ] New copy is in every catalog in `locales/`; `notificationTranslations.json` is
+      regenerated with `pnpm localization:generate`, not edited.
 
 Evidence (the check only sees that each section is filled in; you check it is true):
 
