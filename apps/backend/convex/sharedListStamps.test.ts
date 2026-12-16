@@ -53,10 +53,9 @@ async function portoBranch(
 describe("Went on a shared list", () => {
   it("stamps a free member's Passport for a place a friend added", async () => {
     const { base, bo, place } = await friendPlace();
-    await bo.t.mutation(api.sharedLists.setSharedListPlaceVisited, {
+    await bo.t.mutation(api.sharedLists.setSharedListPlaceWent, {
       placeId: place._id,
-      visited: true,
-      stamp: true,
+      went: true,
     });
     const [row] = await visitRows(base, bo.userId);
     expect(row).toMatchObject({
@@ -77,7 +76,6 @@ describe("Went on a shared list", () => {
       }),
     ]);
     expect(stamps[0].itemId).toBeUndefined();
-    expect(await bo.t.query(api.placeVisits.getPassport, {})).toEqual([]);
     expect(await bo.t.query(api.placeVisits.listBadgeStamps, {})).toHaveLength(
       1,
     );
@@ -85,14 +83,13 @@ describe("Went on a shared list", () => {
 
   it("removes only the stamp it made when unmarked", async () => {
     const { base, bo, place } = await friendPlace();
-    await bo.t.mutation(api.sharedLists.setSharedListPlaceVisited, {
+    await bo.t.mutation(api.sharedLists.setSharedListPlaceWent, {
       placeId: place._id,
-      visited: true,
-      stamp: true,
+      went: true,
     });
-    await bo.t.mutation(api.sharedLists.setSharedListPlaceVisited, {
+    await bo.t.mutation(api.sharedLists.setSharedListPlaceWent, {
       placeId: place._id,
-      visited: false,
+      went: false,
     });
     expect(await visitRows(base, bo.userId)).toEqual([]);
   });
@@ -110,19 +107,18 @@ describe("Went on a shared list", () => {
       visited: true,
     });
     const before = await visitRows(base, owner.userId);
-    await owner.t.mutation(api.sharedLists.setSharedListPlaceVisited, {
+    await owner.t.mutation(api.sharedLists.setSharedListPlaceWent, {
       placeId: place._id,
-      visited: true,
-      stamp: true,
+      went: true,
     });
-    await owner.t.mutation(api.sharedLists.setSharedListPlaceVisited, {
+    await owner.t.mutation(api.sharedLists.setSharedListPlaceWent, {
       placeId: place._id,
-      visited: false,
+      went: false,
     });
     expect(await visitRows(base, owner.userId)).toEqual(before);
-    expect(await owner.t.query(api.placeVisits.getPassport, {})).toHaveLength(
-      1,
-    );
+    expect(
+      await owner.t.query(api.placeVisits.listPassportStamps, {}),
+    ).toHaveLength(1);
   });
 
   it("keeps the stamp once the member also marks their own save", async () => {
@@ -132,10 +128,9 @@ describe("Went on a shared list", () => {
     });
     const place = list?.places.find((p) => p.name === "Manteigaria");
     if (place?.itemId === undefined) throw new Error("own save missing");
-    await owner.t.mutation(api.sharedLists.setSharedListPlaceVisited, {
+    await owner.t.mutation(api.sharedLists.setSharedListPlaceWent, {
       placeId: place._id,
-      visited: true,
-      stamp: true,
+      went: true,
     });
     const itemId = place.itemId;
     await base.run((ctx) => ctx.db.patch(itemId, { placePins: [] }));
@@ -144,9 +139,9 @@ describe("Went on a shared list", () => {
       name: "Manteigaria",
       visited: true,
     });
-    await owner.t.mutation(api.sharedLists.setSharedListPlaceVisited, {
+    await owner.t.mutation(api.sharedLists.setSharedListPlaceWent, {
       placeId: place._id,
-      visited: false,
+      went: false,
     });
     const rows = await visitRows(base, owner.userId);
     expect(rows).toHaveLength(1);
@@ -156,10 +151,9 @@ describe("Went on a shared list", () => {
 
   it("can be taken out of the Passport, which also undoes the member's Went", async () => {
     const { base, bo, place } = await friendPlace();
-    await bo.t.mutation(api.sharedLists.setSharedListPlaceVisited, {
+    await bo.t.mutation(api.sharedLists.setSharedListPlaceWent, {
       placeId: place._id,
-      visited: true,
-      stamp: true,
+      went: true,
     });
     await bo.t.mutation(api.placeVisits.removeListStamp, {
       name: "Manteigaria",
@@ -170,15 +164,6 @@ describe("Went on a shared list", () => {
     expect(stored?.visitedAt).toBeUndefined();
   });
 
-  it("leaves the Passport alone for an installed app that sends no stamp flag", async () => {
-    const { base, bo, place } = await friendPlace();
-    await bo.t.mutation(api.sharedLists.setSharedListPlaceVisited, {
-      placeId: place._id,
-      visited: true,
-    });
-    expect(await visitRows(base, bo.userId)).toEqual([]);
-  });
-
   it("removes its stamp when the member unmarks a place they added", async () => {
     const { base, owner, listId } = await friendPlace();
     const list = await owner.t.query(api.sharedLists.getSharedList, {
@@ -186,15 +171,14 @@ describe("Went on a shared list", () => {
     });
     const place = list?.places.find((p) => p.name === "Manteigaria");
     if (place === undefined) throw new Error("seed place missing");
-    await owner.t.mutation(api.sharedLists.setSharedListPlaceVisited, {
+    await owner.t.mutation(api.sharedLists.setSharedListPlaceWent, {
       placeId: place._id,
-      visited: true,
-      stamp: true,
+      went: true,
     });
     expect(await visitRows(base, owner.userId)).toHaveLength(1);
-    await owner.t.mutation(api.sharedLists.setSharedListPlaceVisited, {
+    await owner.t.mutation(api.sharedLists.setSharedListPlaceWent, {
       placeId: place._id,
-      visited: false,
+      went: false,
     });
     expect(await visitRows(base, owner.userId)).toEqual([]);
   });
@@ -202,10 +186,9 @@ describe("Went on a shared list", () => {
   it("sends no member's place to Apple when that member declined AI", async () => {
     const { base, owner, bo, place } = await friendPlace();
     await base.run((ctx) => setTestConsent(ctx, owner.userId, "declined"));
-    await bo.t.mutation(api.sharedLists.setSharedListPlaceVisited, {
+    await bo.t.mutation(api.sharedLists.setSharedListPlaceWent, {
       placeId: place._id,
-      visited: true,
-      stamp: true,
+      went: true,
     });
     const jobs = await base.run((ctx) =>
       ctx.db.system.query("_scheduled_functions").collect(),
@@ -218,10 +201,9 @@ describe("Went on a shared list", () => {
 
   it("never looks up a declined member's place later, even on a country retry", async () => {
     const { base, owner, bo, place } = await friendPlace();
-    await bo.t.mutation(api.sharedLists.setSharedListPlaceVisited, {
+    await bo.t.mutation(api.sharedLists.setSharedListPlaceWent, {
       placeId: place._id,
-      visited: true,
-      stamp: true,
+      went: true,
     });
     await base.run((ctx) => setTestConsent(ctx, owner.userId, "declined"));
     const [row] = await visitRows(base, bo.userId);
@@ -237,10 +219,9 @@ describe("Went on a shared list", () => {
     const { base, owner, bo, listId, place } = await friendPlace();
     const porto = await portoBranch(base, listId, owner.userId);
     for (const placeId of [place._id, porto]) {
-      await bo.t.mutation(api.sharedLists.setSharedListPlaceVisited, {
+      await bo.t.mutation(api.sharedLists.setSharedListPlaceWent, {
         placeId,
-        visited: true,
-        stamp: true,
+        went: true,
       });
     }
     const [both] = await visitRows(base, bo.userId);
@@ -249,18 +230,18 @@ describe("Went on a shared list", () => {
       "Lisbon",
       "Porto",
     ]);
-    await bo.t.mutation(api.sharedLists.setSharedListPlaceVisited, {
+    await bo.t.mutation(api.sharedLists.setSharedListPlaceWent, {
       placeId: porto,
-      visited: false,
+      went: false,
     });
     const [lisbon] = await visitRows(base, bo.userId);
     expect(lisbon?.spots).toEqual([
       expect.objectContaining({ appleId: "A-mant" }),
     ]);
     expect(lisbon?.stampPlaces?.map((entry) => entry.city)).toEqual(["Lisbon"]);
-    await bo.t.mutation(api.sharedLists.setSharedListPlaceVisited, {
+    await bo.t.mutation(api.sharedLists.setSharedListPlaceWent, {
       placeId: place._id,
-      visited: false,
+      went: false,
     });
     expect(await visitRows(base, bo.userId)).toEqual([]);
   });
@@ -275,10 +256,9 @@ describe("Went on a shared list", () => {
     const cy = await joiner(base, token, { name: "Cy Reis" });
     const porto = await portoBranch(base, listId, cy.userId);
     for (const placeId of [place._id, porto]) {
-      await bo.t.mutation(api.sharedLists.setSharedListPlaceVisited, {
+      await bo.t.mutation(api.sharedLists.setSharedListPlaceWent, {
         placeId,
-        visited: true,
-        stamp: true,
+        went: true,
       });
     }
     await base.run((ctx) => setTestConsent(ctx, cy.userId, "declined"));
@@ -299,10 +279,9 @@ describe("Went on a shared list", () => {
 
   it("counts a list stamp toward the badge of its place's kind", async () => {
     const { bo, place } = await friendPlace();
-    await bo.t.mutation(api.sharedLists.setSharedListPlaceVisited, {
+    await bo.t.mutation(api.sharedLists.setSharedListPlaceWent, {
       placeId: place._id,
-      visited: true,
-      stamp: true,
+      went: true,
     });
     const [badge] = await bo.t.query(api.placeVisits.listBadgeStamps, {});
     expect(badge?.kinds.length).toBeGreaterThan(0);
@@ -312,10 +291,9 @@ describe("Went on a shared list", () => {
     const { base, owner, bo, listId, place } = await friendPlace();
     const porto = await portoBranch(base, listId, owner.userId);
     for (const placeId of [place._id, porto]) {
-      await bo.t.mutation(api.sharedLists.setSharedListPlaceVisited, {
+      await bo.t.mutation(api.sharedLists.setSharedListPlaceWent, {
         placeId,
-        visited: true,
-        stamp: true,
+        went: true,
       });
     }
     await bo.t.mutation(api.placeVisits.removeListStamp, {
@@ -351,11 +329,10 @@ describe("Went on a shared list", () => {
       spot: { ...near(2), appleId: "A-mant" },
     });
     const porto = await portoBranch(base, listId, owner.userId);
-    for (const visited of [true, false]) {
-      await owner.t.mutation(api.sharedLists.setSharedListPlaceVisited, {
+    for (const went of [true, false]) {
+      await owner.t.mutation(api.sharedLists.setSharedListPlaceWent, {
         placeId: porto,
-        visited,
-        stamp: true,
+        went,
       });
     }
     const [row] = await visitRows(base, owner.userId);
@@ -364,10 +341,9 @@ describe("Went on a shared list", () => {
 
   it("checks a list adder only for the stamp place their list added", async () => {
     const { base, owner, bo, place } = await friendPlace();
-    await bo.t.mutation(api.sharedLists.setSharedListPlaceVisited, {
+    await bo.t.mutation(api.sharedLists.setSharedListPlaceWent, {
       placeId: place._id,
-      visited: true,
-      stamp: true,
+      went: true,
     });
     await base.run((ctx) => setTestConsent(ctx, owner.userId, "declined"));
     const [row] = await visitRows(base, bo.userId);
@@ -394,10 +370,9 @@ describe("Went on a shared list", () => {
     });
     const place = list?.places.find((p) => p.name === "Manteigaria");
     if (place?.itemId === undefined) throw new Error("own save missing");
-    await owner.t.mutation(api.sharedLists.setSharedListPlaceVisited, {
+    await owner.t.mutation(api.sharedLists.setSharedListPlaceWent, {
       placeId: place._id,
-      visited: true,
-      stamp: true,
+      went: true,
     });
     await owner.t.mutation(api.placeVisits.setVisited, {
       itemId: place.itemId,
@@ -405,9 +380,9 @@ describe("Went on a shared list", () => {
       visited: true,
       spot: { lat: place.lat, lng: place.lng, appleId: "A-mant" },
     });
-    await owner.t.mutation(api.sharedLists.setSharedListPlaceVisited, {
+    await owner.t.mutation(api.sharedLists.setSharedListPlaceWent, {
       placeId: place._id,
-      visited: false,
+      went: false,
     });
     const [row] = await visitRows(base, owner.userId);
     expect(row?.spots?.map((spot) => spot.appleId)).toEqual(["A-mant"]);
@@ -421,10 +396,9 @@ describe("Went on a shared list", () => {
     });
     const place = list?.places.find((p) => p.name === "Manteigaria");
     if (place?.itemId === undefined) throw new Error("own save missing");
-    await owner.t.mutation(api.sharedLists.setSharedListPlaceVisited, {
+    await owner.t.mutation(api.sharedLists.setSharedListPlaceWent, {
       placeId: place._id,
-      visited: true,
-      stamp: true,
+      went: true,
     });
     await owner.t.mutation(api.placeVisits.setVisited, {
       itemId: place.itemId,
@@ -432,9 +406,9 @@ describe("Went on a shared list", () => {
       visited: true,
       spot: { lat: place.lat + 0.00002, lng: place.lng, appleId: "A-mant" },
     });
-    await owner.t.mutation(api.sharedLists.setSharedListPlaceVisited, {
+    await owner.t.mutation(api.sharedLists.setSharedListPlaceWent, {
       placeId: place._id,
-      visited: false,
+      went: false,
     });
     const [row] = await visitRows(base, owner.userId);
     expect(row?.spots?.map((spot) => spot.appleId)).toEqual(["A-mant"]);
@@ -448,10 +422,9 @@ describe("Went on a shared list", () => {
     });
     const place = list?.places.find((p) => p.name === "Manteigaria");
     if (place?.itemId === undefined) throw new Error("own save missing");
-    await owner.t.mutation(api.sharedLists.setSharedListPlaceVisited, {
+    await owner.t.mutation(api.sharedLists.setSharedListPlaceWent, {
       placeId: place._id,
-      visited: true,
-      stamp: true,
+      went: true,
     });
     await owner.t.mutation(api.placeVisits.markVisitedBefore, {
       places: [
@@ -462,9 +435,9 @@ describe("Went on a shared list", () => {
         },
       ],
     });
-    await owner.t.mutation(api.sharedLists.setSharedListPlaceVisited, {
+    await owner.t.mutation(api.sharedLists.setSharedListPlaceWent, {
       placeId: place._id,
-      visited: false,
+      went: false,
     });
     const [row] = await visitRows(base, owner.userId);
     expect(row?.spots?.map((spot) => spot.appleId)).toEqual(["A-mant"]);
@@ -477,10 +450,9 @@ describe("Went on a shared list", () => {
       throw new Error("expected a friend's place");
     const porto = await portoBranch(base, listId, bo.userId);
     await base.run((ctx) => setTestConsent(ctx, bo.userId, "declined"));
-    await owner.t.mutation(api.sharedLists.setSharedListPlaceVisited, {
+    await owner.t.mutation(api.sharedLists.setSharedListPlaceWent, {
       placeId: porto,
-      visited: true,
-      stamp: true,
+      went: true,
     });
     const portoLookups = async () =>
       (
@@ -524,11 +496,10 @@ describe("Went on a shared list", () => {
     if (other === undefined || second.listId === listId) {
       throw new Error("second list place missing");
     }
-    const went = (placeId: typeof place._id, visited: boolean) =>
-      bo.t.mutation(api.sharedLists.setSharedListPlaceVisited, {
+    const went = (placeId: typeof place._id, went: boolean) =>
+      bo.t.mutation(api.sharedLists.setSharedListPlaceWent, {
         placeId,
-        visited,
-        stamp: true,
+        went,
       });
     await went(place._id, true);
     await went(other._id, true);
@@ -562,11 +533,10 @@ describe("Went on a shared list", () => {
         addedAt: Date.now(),
       }),
     );
-    const went = (placeId: typeof place._id, visited: boolean) =>
-      bo.t.mutation(api.sharedLists.setSharedListPlaceVisited, {
+    const went = (placeId: typeof place._id, went: boolean) =>
+      bo.t.mutation(api.sharedLists.setSharedListPlaceWent, {
         placeId,
-        visited,
-        stamp: true,
+        went,
       });
     const lookups = async () =>
       (
@@ -598,10 +568,9 @@ describe("Went on a shared list", () => {
       })
     )?.places.find((p) => p.name === "Manteigaria");
     if (other === undefined) throw new Error("second list place missing");
-    await bo.t.mutation(api.sharedLists.setSharedListPlaceVisited, {
+    await bo.t.mutation(api.sharedLists.setSharedListPlaceWent, {
       placeId: place._id,
-      visited: true,
-      stamp: true,
+      went: true,
     });
     const gone = await base.run(async (ctx) => {
       const ids = [];
@@ -627,10 +596,9 @@ describe("Went on a shared list", () => {
         stampPlaces: [{ ...row.stampPlaces![0]!, alsoListPlaceIds: gone }],
       }),
     );
-    await bo.t.mutation(api.sharedLists.setSharedListPlaceVisited, {
+    await bo.t.mutation(api.sharedLists.setSharedListPlaceWent, {
       placeId: other._id,
-      visited: true,
-      stamp: true,
+      went: true,
     });
     const [after] = await visitRows(base, bo.userId);
     expect(after?.stampPlaces?.[0]?.alsoListPlaceIds).toEqual([other._id]);
@@ -674,10 +642,9 @@ describe("Went on a shared list", () => {
         return ids;
       });
     const went = (placeId: typeof place._id) =>
-      bo.t.mutation(api.sharedLists.setSharedListPlaceVisited, {
+      bo.t.mutation(api.sharedLists.setSharedListPlaceWent, {
         placeId,
-        visited: true,
-        stamp: true,
+        went: true,
       });
     const fill = async (ids: (typeof place._id)[]) => {
       const [row] = await visitRows(base, bo.userId);
@@ -706,10 +673,9 @@ describe("Went on a shared list", () => {
     const list = await bo.t.query(api.sharedLists.getSharedList, { listId });
     const place = list?.places.find((p) => p.name === "Manteigaria");
     if (place === undefined) throw new Error("seed place missing");
-    await bo.t.mutation(api.sharedLists.setSharedListPlaceVisited, {
+    await bo.t.mutation(api.sharedLists.setSharedListPlaceWent, {
       placeId: place._id,
-      visited: true,
-      stamp: true,
+      went: true,
     });
     const far = near(40);
     const itemId = await seedSave(base, bo.userId, {
@@ -775,10 +741,9 @@ describe("Went on a shared list", () => {
       }),
     );
     await expect(
-      bo.t.mutation(api.sharedLists.setSharedListPlaceVisited, {
+      bo.t.mutation(api.sharedLists.setSharedListPlaceWent, {
         placeId: place._id,
-        visited: true,
-        stamp: true,
+        went: true,
       }),
     ).rejects.toThrow(/too many visited spots/);
     const unmarked = await base.run((ctx) => ctx.db.get(place._id));

@@ -14,7 +14,7 @@ import type { PlaceSave } from "./model/savePlaces";
 import { uniquePlacePins } from "./model/trip";
 
 /** Arrays a function returns hold at most 8192 values; a pin is 30 per save at most. */
-export const MAX_MAP_PLACES = 3000;
+const MAX_MAP_PLACES = 3000;
 
 const mapPlaceValidator = v.object({
   itemId: v.id("items"),

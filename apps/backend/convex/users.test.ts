@@ -473,9 +473,6 @@ async function expectRetainedIdentityRejected(t: TestCtx) {
   await expect(
     t.mutation(api.items.createNoteItem, { text: "after deletion" }),
   ).rejects.toThrow(/Not authenticated/);
-  await expect(t.mutation(api.demo.retryDemoItem, {})).rejects.toThrow(
-    /Not authenticated/,
-  );
   await expect(t.action(api.appIntents.issueCaptureToken, {})).rejects.toThrow(
     /Not authenticated/,
   );

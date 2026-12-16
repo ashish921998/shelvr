@@ -605,31 +605,6 @@ export const removeSharedListPlace = authedMutation({
   },
 });
 
-export const setSharedListPlaceVisited = authedMutation({
-  args: {
-    placeId: v.id("sharedListPlaces"),
-    visited: v.boolean(),
-    stamp: v.optional(v.boolean()),
-  },
-  returns: v.null(),
-  handler: async (ctx, args) => {
-    const { place } = await memberPlace(ctx, args.placeId, ctx.userId);
-    const went = wentWith(place, ctx.userId, args.visited);
-    await ctx.db.patch(place._id, {
-      visitedAt: args.visited
-        ? Date.now()
-        : (went ?? []).length > 0
-          ? (place.visitedAt ?? Date.now())
-          : undefined,
-      went,
-    });
-    if (args.stamp === true || !args.visited) {
-      await stampListPlace(ctx, ctx.userId, place, args.visited);
-    }
-    return null;
-  },
-});
-
 export const setSharedListPlaceWent = authedMutation({
   args: { placeId: v.id("sharedListPlaces"), went: v.boolean() },
   returns: v.null(),

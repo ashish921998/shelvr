@@ -351,17 +351,17 @@ describe("a place on the list", () => {
     const bo = await joiner(base, token);
     const list = await owner.t.query(api.sharedLists.getSharedList, { listId });
     const [place] = list?.places ?? [];
-    await bo.t.mutation(api.sharedLists.setSharedListPlaceVisited, {
+    await bo.t.mutation(api.sharedLists.setSharedListPlaceWent, {
       placeId: place._id,
-      visited: true,
+      went: true,
     });
     const seen = await owner.t.query(api.sharedLists.getSharedList, { listId });
     expect(seen?.places.find((p) => p._id === place._id)?.visitedAt).toEqual(
       expect.any(Number),
     );
-    await bo.t.mutation(api.sharedLists.setSharedListPlaceVisited, {
+    await bo.t.mutation(api.sharedLists.setSharedListPlaceWent, {
       placeId: place._id,
-      visited: false,
+      went: false,
     });
     expect(
       (await base.run((ctx) => ctx.db.get(place._id)))?.visitedAt,
