@@ -1,4 +1,5 @@
 import MapKit
+import PhotosUI
 import ShelvrKit
 import SwiftUI
 
@@ -35,6 +36,9 @@ struct CityTripView: View {
   @State private var sharing: SharedTripLink?
   @State private var shareFailed = false
   @State private var shareAttempt = 0
+  @State private var confirmingRevoke = false
+  @State private var pickingCover = false
+  @State private var coverItem: PhotosPickerItem?
   @State private var focus = TripFocus.all
   @State private var detent = TripSheetDetent.half
   @State private var camera = MapCameraPosition.automatic
@@ -119,9 +123,34 @@ struct CityTripView: View {
               }
               .disabled(changingDays)
             }
+            if !sharedOnly {
+              Button(copy(trip.cover == nil ? "tripSetup.cover" : "tripSetup.changeCover")) { pickingCover = true }.disabled(writing)
+              if trip.cover != nil {
+                Button(copy("tripSetup.removeCover"), role: .destructive) { change(clearPrevious: false) { try await backend.setTripCover(id, cover: nil) } }.disabled(writing)
+              }
+            }
+            if shareToken != nil {
+              Button(copy("tripShare.revoke"), role: .destructive) { confirmingRevoke = true }.disabled(writing)
+            }
             Button(copy("tripPlanner.delete"), role: .destructive) { confirmingDeletion = true }
           } label: { Label(copy("tripPlanner.tripActions"), systemImage: "ellipsis.circle") }
         }
+        .photosPicker(isPresented: $pickingCover, selection: $coverItem, matching: .images)
+        .onChange(of: coverItem) { _, item in
+          guard let item else { return }
+          coverItem = nil
+          change(clearPrevious: false) {
+            guard let data = try await item.loadTransferable(type: Data.self), let jpeg = TripCoverImage.jpeg(data) else { throw CocoaError(.fileReadCorruptFile) }
+            try await backend.setTripCover(id, cover: jpeg.base64EncodedString())
+          }
+        }
+        .alert(copy("tripShare.revoke"), isPresented: $confirmingRevoke) {
+          Button(copy("common.cancel"), role: .cancel) {}
+          Button(copy("tripShare.revoke"), role: .destructive) {
+            guard let token = shareToken else { return }
+            change(clearPrevious: false) { try await backend.client.mutation("tripShares:revokeShare", with: ["tripId": id, "token": token]) }
+          }
+        } message: { Text(copy("tripShare.revokeBody")) }
         .confirmationDialog(copy("tripPlanner.deleteTitle"), isPresented: $confirmingDeletion, titleVisibility: .visible) {
           Button(copy("tripPlanner.delete"), role: .destructive) { change {
             try await backend.client.mutation("tripPlannerData:deleteTripPlan", with: ["tripId": id])
@@ -198,7 +227,7 @@ struct CityTripView: View {
 
   private func dayChips(_ trip: CityTrip) -> some View {
     let shown = trip.valid(focus)
-    let inviteAction: (() -> Void)? = sharedOnly || shareFailed || !shareLoaded ? nil : { invite() }
+    let inviteAction: (() -> Void)? = sharedOnly || !(shareLoaded || shareFailed) ? nil : { invite() }
     return VStack(alignment: .leading, spacing: 8) {
       TripSummaryHeader(trip: trip, editStay: sharedOnly ? nil : { editingStay = true },
         invite: inviteAction, inviting: shareGate.busy, confirmingInvite: $confirmingInvite) {
@@ -247,7 +276,6 @@ struct CityTripView: View {
           notices
           if let day = shown.day {
             stops(trip, day: day, timed: true)
-            details(trip)
           } else {
             VStack(spacing: 10) {
               ForEach(1..<(trip.days.count + 1), id: \.self) { day in
@@ -259,7 +287,6 @@ struct CityTripView: View {
             }
             .padding(.horizontal, 20).padding(.top, 8)
             if trip.unplanned.isEmpty { add(day: 0, empty: false) }
-            details(trip)
           }
         }
         .padding(.bottom, 24)
@@ -367,33 +394,9 @@ struct CityTripView: View {
     placeSheet = stop.mapPlace(in: trip.city)
   }
 
-  @ViewBuilder private func details(_ trip: CityTrip) -> some View {
-    VStack(alignment: .leading, spacing: 12) {
-      if !sharedOnly { TripCoverHeader(id: id, cover: trip.cover) }
-      if shareFailed {
-        Text(copy("tripShare.title")).font(.headline)
-        Text(copy("errors.tryAgain"))
-        Button(copy("common.retry")) { shareAttempt += 1 }
-      } else if let shareToken {
-        Text(copy("tripShare.title")).font(.headline)
-        TripLinkControls(id: id, token: shareToken) { if self.shareToken == shareToken { self.shareToken = nil } }
-        if let url = backend.tripShareURL(token: shareToken) {
-          ShareLink(item: url) { Label(copy("common.share"), systemImage: "square.and.arrow.up") }
-        }
-      } else if shareLoaded {
-        Text(copy("tripShare.title")).font(.headline)
-        Text(copy("tripShare.create")).font(.subheadline).foregroundStyle(palette.muted)
-        Button { shareGate.run { sharing = SharedTripLink(url: try await backend.shareTrip(id)) } } label: {
-          Label(copy("common.share"), systemImage: "square.and.arrow.up")
-        }.disabled(shareGate.busy)
-      }
-    }
-    .buttonStyle(.borderless)
-    .padding(.horizontal, 20).padding(.top, 24)
-  }
-
   private func invite() {
     Analytics.capture("trip_invite_tapped", ["had_link": shareToken != nil])
+    if shareFailed { shareAttempt += 1 }
     if TripEdit.confirmsInvite(existing: shareToken) { confirmingInvite = true } else { sendInvite() }
   }
 
