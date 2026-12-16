@@ -126,7 +126,7 @@ Check here before searching. Paths that start with `convex/` are under `apps/bac
   (`tools/formal/image-import`). Use it before changing those functions, the
   storage cleanup crons, or any code that deletes a `_storage` blob.
 - **Proving save processing settles once:** `tools/formal/save-processing`
-  model-checks one save's runs, Retry, note edits, the stale sweep,
+  model-checks one save's runs, Retry, the stale sweep,
   `finalizeItem` and `failItem` in TLA+ (one `item_processed` event per run, no
   finalize or fail from a superseded run, every processing save settles). Run
   `tools/formal/run-tlc.sh tools/formal/save-processing/SaveProcessing.tla`
