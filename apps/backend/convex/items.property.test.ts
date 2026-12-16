@@ -243,10 +243,6 @@ describe("the Pro gate on saves", () => {
             text: "a note",
             operationId: "share:operation-note",
           }),
-        () =>
-          t.mutation(api.items.importLinks, {
-            urls: ["https://example.com/b"],
-          }),
       ];
       for (const attempt of attempts) {
         if (allowed) {
@@ -261,7 +257,7 @@ describe("the Pro gate on saves", () => {
       }
 
       const stored = await snapshot(base);
-      expect(stored.items).toHaveLength(allowed ? 3 : 0);
+      expect(stored.items).toHaveLength(allowed ? 2 : 0);
       if (!allowed) {
         expect(stored.operations).toHaveLength(0);
         expect(stored.jobs).toHaveLength(0);

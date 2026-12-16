@@ -261,9 +261,9 @@ describe("a place you went", () => {
       listId,
       place: RED_FROG,
     });
-    await owner.t.mutation(api.sharedLists.setSharedListPlaceVisited, {
+    await owner.t.mutation(api.sharedLists.setSharedListPlaceWent, {
       placeId: frog,
-      visited: true,
+      went: true,
     });
     const result = await owner.t.action(api.datePlans.makeDatePlan, {
       city: "Lisbon",
@@ -283,9 +283,9 @@ describe("a place you went", () => {
       listId,
       place: RED_FROG,
     });
-    await owner.t.mutation(api.sharedLists.setSharedListPlaceVisited, {
+    await owner.t.mutation(api.sharedLists.setSharedListPlaceWent, {
       placeId: frog,
-      visited: true,
+      went: true,
     });
     const { tripId } = await owner.t.action(api.tripPlanner.createTripPlan, {
       city: "Lisbon",
@@ -317,9 +317,9 @@ describe("a place you went", () => {
       listId,
       place: { ...RED_FROG, ...near(40) },
     });
-    await owner.t.mutation(api.sharedLists.setSharedListPlaceVisited, {
+    await owner.t.mutation(api.sharedLists.setSharedListPlaceWent, {
       placeId: frog,
-      visited: true,
+      went: true,
     });
     const { saves } = await owner.t.action(api.tripPlanner.createTripPlan, {
       city: "Lisbon",
@@ -393,9 +393,9 @@ describe("planning a city the list does not hold", () => {
     const bo = await joiner(base, token);
     const list = await bo.t.query(api.sharedLists.getSharedList, { listId });
     for (const place of list?.places ?? []) {
-      await bo.t.mutation(api.sharedLists.setSharedListPlaceVisited, {
+      await bo.t.mutation(api.sharedLists.setSharedListPlaceWent, {
         placeId: place._id,
-        visited: true,
+        went: true,
       });
     }
     await expect(

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { insertSave, newConvexTest } from "./test.setup";
+import { insertSave, newConvexTest, patchSave } from "./test.setup";
 
 const READING = "x".repeat(100_000);
 
@@ -258,7 +258,7 @@ describe("the slim city page", () => {
         }),
     );
 
-    await t.mutation(api.items.updateNoteItem, { id, title: "New name" });
+    await base.run((ctx) => patchSave(ctx, id, { title: "New name" }));
 
     const saves = await t.query(api.items.listCitySaves, { city: "Lisbon" });
     expect(saves.map(({ title }) => title)).toEqual(["New name"]);
