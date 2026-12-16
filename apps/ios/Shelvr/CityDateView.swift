@@ -17,6 +17,7 @@ struct CityDateView: View {
   @Environment(\.dynamicTypeSize) private var size
   @Environment(\.dismiss) private var dismiss
   @State private var day: PlanDay
+  @State private var defaultDay: PlanDay
   @State private var minutes: Int?
   @State private var timeEdited = false
   @State private var kinds = DateKinds.loading
@@ -54,8 +55,10 @@ struct CityDateView: View {
     self.city = city
     self.listID = listID
     self.open = open
-    let day = selectedDate ?? DateClock.defaultDay(now: .now)
+    let defaultDay = DateClock.defaultDay(now: .now)
+    let day = selectedDate ?? defaultDay
     _day = State(initialValue: day)
+    _defaultDay = State(initialValue: defaultDay)
     _savedDay = State(initialValue: day)
     _openID = State(initialValue: savedID)
   }
@@ -550,10 +553,7 @@ struct CityDateView: View {
     do {
       let id = try await backend.saveDatePlan(city: city, day: day, stops: stops, listID: listID)
       guard backend.userID == owner, backend.sessionGeneration == session else { return }
-      if let kind {
-        Analytics.capture("date_plan_saved", ["kind": kind, "stops": stops.count,
-          "day_chosen": day != DateClock.defaultDay(now: .now)])
-      }
+      if let kind { Analytics.capture("date_plan_saved", ["kind": kind, "stops": stops.count, "day_chosen": day != defaultDay]) }
       savedHere.insert(saveKey(stops, on: day))
       if let replaced {
         savedHere.remove(saveKey(replaced.evening, on: day))
