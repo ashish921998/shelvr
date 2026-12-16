@@ -1031,8 +1031,9 @@ async function putStop(
   next: NewStop,
   day: number,
   index: number,
+  same: (stop: Doc<"tripStops">, next: NewStop) => boolean = sameTripPlace,
 ): Promise<Id<"tripStops">> {
-  const existing = stops.find((stop) => sameTripPlace(stop, next));
+  const existing = stops.find((stop) => same(stop, next));
   let stopId: Id<"tripStops">;
   if (existing !== undefined) {
     stopId = existing._id;
@@ -1078,11 +1079,30 @@ async function includeSave(
     logEvent("warn", "trip_include_skipped", { stops: stops.length });
     return false;
   }
-  const existing = stops.find((stop) => sameTripPlace(stop, next));
+  const existing = stops.find((stop) => sameChosenPin(stop, next));
   if (existing !== undefined && existing.day !== UNPLANNED_DAY) return true;
   if (existing === undefined && stops.length >= MAX_TRIP_STOPS) return false;
-  await putStop(ctx, plan, stops, next, 1, Number.POSITIVE_INFINITY);
+  await putStop(
+    ctx,
+    plan,
+    stops,
+    next,
+    1,
+    Number.POSITIVE_INFINITY,
+    sameChosenPin,
+  );
   return true;
+}
+
+function sameChosenPin(stop: Doc<"tripStops">, next: NewStop): boolean {
+  if (!sameTripPlace(stop, next)) return false;
+  if (
+    !("itemId" in next) ||
+    stop.itemId !== next.itemId ||
+    (stop.appleId !== undefined && next.appleId !== undefined)
+  )
+    return true;
+  return stop.lat === next.lat && stop.lng === next.lng;
 }
 
 export const updateTripStopDetails = authedMutation({

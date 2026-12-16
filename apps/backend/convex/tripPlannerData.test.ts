@@ -335,6 +335,54 @@ describe("a place chosen before planning", () => {
     ]);
   });
 
+  it("puts the chosen branch on day 1 when the planner kept its namesake", async () => {
+    const { base, t, itemId } = await setup([]);
+    await base.run(async (ctx) => {
+      const item = await ctx.db.get(itemId);
+      await ctx.db.patch(itemId, {
+        placePins: [
+          ...(item?.placePins ?? []),
+          { name: "Manteigaria", lat: 38.722, lng: -9.139, city: "Lisbon" },
+        ],
+      });
+    });
+    const tripId = await t.mutation(
+      internal.tripPlannerData.saveTripPlanInternal,
+      {
+        city: "Lisbon",
+        dayCount: 2,
+        pace: "balanced",
+        interests: ["food"],
+        days: [
+          [stop("A")],
+          [
+            {
+              source: "save",
+              itemId,
+              name: "Manteigaria",
+              lat: 38.711,
+              lng: -9.143,
+            },
+          ],
+        ],
+        unplanned: [],
+        include: { itemId, name: "Manteigaria", lat: 38.722, lng: -9.139 },
+      },
+    );
+    const trip = await t.query(api.tripPlannerData.getTripPlan, {
+      tripId: tripId!,
+    });
+    expect(
+      trip?.days.map((day) => day.map((place) => [place.name, place.lat])),
+    ).toEqual([
+      [
+        ["A", LISBON.lat],
+        ["Manteigaria", 38.722],
+      ],
+      [["Manteigaria", 38.711]],
+    ]);
+  });
+
   it("makes no trip when the chosen place was the only stop and has gone", async () => {
     const { t, itemId } = await setup([]);
     expect(await plan(t, itemId, [[]], [], "Nowhere")).toBeNull();
