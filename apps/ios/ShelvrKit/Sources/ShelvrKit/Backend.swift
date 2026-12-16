@@ -441,28 +441,34 @@ public struct BackendClient: @unchecked Sendable, PhotoMutationClient {
     await sdk.logout()
   }
 
+  private func passGate() async throws {
+    guard gate.isHolding else { return }
+    await gate.wait()
+    try Task.checkCancellation()
+  }
+
   fileprivate func resubscribing<T: Decodable>(to name: String, with args: [String: ConvexEncodable?], yielding type: T.Type)
     -> AnyPublisher<T, any Error> {
     gate.after(sdk.resubscribing(to: name, with: args, yielding: type))
   }
 
   @concurrent public func mutation<T: Decodable>(_ name: String, with args: [String: ConvexEncodable?]? = nil) async throws -> T {
-    await gate.wait()
+    try await passGate()
     return try await sdk.mutation(name, with: args)
   }
 
   @concurrent public func mutation(_ name: String, with args: [String: ConvexEncodable?]? = nil) async throws {
-    await gate.wait()
+    try await passGate()
     try await sdk.mutation(name, with: args)
   }
 
   @concurrent public func action<T: Decodable>(_ name: String, with args: [String: ConvexEncodable?]? = nil) async throws -> T {
-    await gate.wait()
+    try await passGate()
     return try await sdk.action(name, with: args)
   }
 
   @concurrent public func action(_ name: String, with args: [String: ConvexEncodable?]? = nil) async throws {
-    await gate.wait()
+    try await passGate()
     try await sdk.action(name, with: args)
   }
 }
