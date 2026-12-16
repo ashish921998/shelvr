@@ -1651,4 +1651,14 @@ describe("createBlankTrip with an operation id", () => {
       me.t.mutation(api.tripPlannerData.createBlankTrip, blank("operation-1")),
     ).rejects.toThrow("Not authenticated");
   });
+  it("does not bring back a trip the user deleted", async () => {
+    const base = newConvexTest();
+    const { t, userId } = await signedInUser(base, { pro: true });
+    const create = () =>
+      t.mutation(api.tripPlannerData.createBlankTrip, blank("operation-1"));
+    const made = await create();
+    await t.mutation(api.tripPlannerData.deleteTripPlan, { tripId: made });
+    expect(await create()).toBe(made);
+    expect(await trips(base, userId)).toEqual([]);
+  });
 });

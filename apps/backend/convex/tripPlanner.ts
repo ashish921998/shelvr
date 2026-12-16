@@ -3,7 +3,7 @@
 import { visitAtPin, visitMatcher } from "./model/placeVisits";
 import type { FunctionReturnType } from "convex/server";
 import { v } from "convex/values";
-import { action, env } from "./_generated/server";
+import { action, env, type ActionCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import {
@@ -452,6 +452,18 @@ function suggestionRoom(pace: TripPace, days: number, saves: number): number {
   return missing > 0 ? missing + EXTRA_SUGGESTIONS : 0;
 }
 
+async function madeFor(
+  ctx: ActionCtx,
+  operationId: string | undefined,
+): Promise<
+  FunctionReturnType<typeof internal.tripPlannerData.operationTripInternal>
+> {
+  if (operationId === undefined) return null;
+  return await ctx.runQuery(internal.tripPlannerData.operationTripInternal, {
+    operationId,
+  });
+}
+
 export const createTripPlan = action({
   args: {
     city: v.string(),
@@ -480,13 +492,8 @@ export const createTripPlan = action({
       !validPoint(args.stayAt.lat, args.stayAt.lng)
     )
       throw new Error("Invalid stay");
-    if (args.operationId !== undefined) {
-      const made = await ctx.runQuery(
-        internal.tripPlannerData.operationTripInternal,
-        { operationId: args.operationId },
-      );
-      if (made !== null) return made;
-    }
+    const earlier = await madeFor(ctx, args.operationId);
+    if (earlier !== null) return earlier;
     const claim = await ctx.runMutation(
       internal.tripPlannerData.claimTripPlanInternal,
       {
@@ -580,6 +587,7 @@ export const createTripPlan = action({
             stop.source === "save" ? { ...stop, source: "list" } : stop,
           )
         : stops;
+    const counts = { saves: saves.length, suggested: suggested.stops.length };
     const tripId: Id<"tripPlans"> = await ctx.runMutation(
       internal.tripPlannerData.saveTripPlanInternal,
       {
@@ -595,16 +603,12 @@ export const createTripPlan = action({
         days: layout.days.map(stored),
         unplanned: stored(layout.unplanned),
         ...(args.operationId !== undefined
-          ? { operationId: args.operationId }
+          ? { operation: { operationId: args.operationId, ...counts } }
           : {}),
       },
     );
     logEvent("info", "trip_plan_created", fields);
-    return {
-      tripId,
-      saves: saves.length,
-      suggested: suggested.stops.length,
-    };
+    return (await madeFor(ctx, args.operationId)) ?? { tripId, ...counts };
   },
 });
 

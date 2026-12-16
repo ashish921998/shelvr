@@ -1725,24 +1725,86 @@ describe("createTripPlan with an operation id", () => {
     ).rejects.toThrow("Not authenticated");
   });
 
-  it("stores one trip when the save runs twice for one id", async () => {
+  it("keeps the first save's trip and counts when a second save brings other stops", async () => {
     const { t } = await setup();
-    const save = () =>
+    const save = (name: string, saves: number, suggested: number) =>
       t.mutation(internal.tripPlannerData.saveTripPlanInternal, {
         city: "Lisbon",
         dayCount: 1,
         pace: "easy",
         interests: [],
-        days: [[{ source: "suggested", name: "Market", lat: 38.7, lng: -9.1 }]],
+        days: [[{ source: "suggested", name, lat: 38.7, lng: -9.1 }]],
         unplanned: [],
-        operationId: "operation-1",
+        operation: { operationId: "operation-1", saves, suggested },
       });
-    const tripId = await save();
-    expect(await save()).toBe(tripId);
+    const tripId = await save("Market", 0, 1);
+    expect(await save("Museum", 2, 5)).toBe(tripId);
     expect(await trips(t)).toEqual([tripId]);
     expect(
       (await t.query(api.tripPlannerData.getTripPlan, { tripId }))?.days,
     ).toEqual([[expect.objectContaining({ name: "Market" })]]);
+    expect(
+      await t.action(api.tripPlanner.createTripPlan, plan("operation-1")),
+    ).toEqual({ tripId, saves: 0, suggested: 1 });
+  });
+
+  it("returns the stored trip's counts to a run that lost the race", async () => {
+    await stubMaps();
+    const { base, t, userId } = await setup();
+    const apple = fakeApple();
+    let raced: Id<"tripPlans"> | undefined;
+    vi.stubGlobal("fetch", async (input: string) => {
+      raced ??= await base.run(async (ctx) => {
+        const tripId = await ctx.db.insert("tripPlans", {
+          userId,
+          city: "Lisbon",
+          dayCount: 2,
+          pace: "easy",
+          interests: [],
+          stopCount: 0,
+          savedCount: 0,
+        });
+        await ctx.db.insert("tripOperations", {
+          userId,
+          operationId: "operation-1",
+          tripId,
+          saves: 7,
+          suggested: 3,
+        });
+        return tripId;
+      });
+      return await apple(input);
+    });
+    expect(
+      await t.action(api.tripPlanner.createTripPlan, plan("operation-1")),
+    ).toEqual({ tripId: raced, saves: 7, suggested: 3 });
+    expect(await trips(t)).toEqual([raced]);
+  });
+
+  it("does not bring back a trip the user deleted", async () => {
+    const { t } = await setup();
+    const made = await t.action(
+      api.tripPlanner.createTripPlan,
+      plan("operation-1"),
+    );
+    await t.mutation(api.tripPlannerData.deleteTripPlan, {
+      tripId: made.tripId!,
+    });
+    expect(
+      await t.action(api.tripPlanner.createTripPlan, plan("operation-1")),
+    ).toEqual(made);
+    expect(
+      await t.mutation(internal.tripPlannerData.saveTripPlanInternal, {
+        city: "Lisbon",
+        dayCount: 1,
+        pace: "easy",
+        interests: [],
+        days: [[{ source: "suggested", name: "Late", lat: 38.7, lng: -9.1 }]],
+        unplanned: [],
+        operation: { operationId: "operation-1", saves: 0, suggested: 1 },
+      }),
+    ).toBe(made.tripId);
+    expect(await trips(t)).toEqual([]);
   });
 
   it("refuses a too short or too long id", async () => {

@@ -161,15 +161,12 @@ export const operationTripInternal = internalQuery({
   ),
   handler: async (ctx, args) => {
     const userId = await requireUserId(ctx);
-    const made = await tripForOperation(ctx, userId, args.operationId);
+    const made = await operationFor(ctx, userId, args.operationId);
     if (made === null) return null;
-    const stops = await stopsOf(ctx, made._id);
     return {
-      tripId: made._id,
-      saves: stops.filter(
-        (stop) => stop.source === "save" || stop.source === "list",
-      ).length,
-      suggested: stops.filter((stop) => stop.source === "suggested").length,
+      tripId: made.tripId,
+      saves: made.saves ?? 0,
+      suggested: made.suggested ?? 0,
     };
   },
 });
@@ -291,13 +288,19 @@ export const saveTripPlanInternal = internalMutation({
     stay: v.optional(tripStayValidator),
     days: v.array(v.array(stopInputValidator)),
     unplanned: v.array(stopInputValidator),
-    operationId: v.optional(v.string()),
+    operation: v.optional(
+      v.object({
+        operationId: v.string(),
+        saves: v.number(),
+        suggested: v.number(),
+      }),
+    ),
   },
   returns: v.id("tripPlans"),
   handler: async (ctx, args) => {
     const userId = await requireUserId(ctx);
-    const made = await tripForOperation(ctx, userId, args.operationId);
-    if (made !== null) return made._id;
+    const made = await operationFor(ctx, userId, args.operation?.operationId);
+    if (made !== null) return made.tripId;
     // The claim already tidied the city, clamped the days and deduplicated the interests.
     let room = MAX_TRIP_STOPS;
     const placed: { day: number; stops: StopInput[] }[] = [];
@@ -316,7 +319,7 @@ export const saveTripPlanInternal = internalMutation({
     const planned = placed
       .filter(({ day }) => day !== UNPLANNED_DAY)
       .flatMap(({ stops }) => stops);
-    const { days: _days, unplanned: _unplanned, ...trip } = args;
+    const { days: _days, unplanned: _unplanned, operation, ...trip } = args;
     const tripId = await ctx.db.insert("tripPlans", {
       ...trip,
       userId,
@@ -334,6 +337,8 @@ export const saveTripPlanInternal = internalMutation({
         });
       }
     }
+    if (operation !== undefined)
+      await ctx.db.insert("tripOperations", { ...operation, userId, tripId });
     return tripId;
   },
 });
@@ -370,14 +375,14 @@ export const createBlankTrip = authedMutation({
     if (cover !== undefined && !validCover(cover))
       throw new Error("Invalid cover");
     const stay = storedStay(args.stay);
-    const made = await tripForOperation(ctx, ctx.userId, args.operationId);
-    if (made !== null) return made._id;
+    const made = await operationFor(ctx, ctx.userId, args.operationId);
+    if (made !== null) return made.tripId;
     await requireProEntitlement(ctx, ctx.userId);
     await rateLimiter.limit(ctx, "createTripPlan", {
       key: ctx.userId,
       throws: true,
     });
-    return await ctx.db.insert("tripPlans", {
+    const tripId = await ctx.db.insert("tripPlans", {
       userId: ctx.userId,
       name,
       countries,
@@ -390,26 +395,30 @@ export const createBlankTrip = authedMutation({
       ...(startDate ? { startDate } : {}),
       ...(cover ? { cover } : {}),
       ...(stay ? { stay } : {}),
-      ...(args.operationId !== undefined
-        ? { operationId: args.operationId }
-        : {}),
     });
+    if (args.operationId !== undefined)
+      await ctx.db.insert("tripOperations", {
+        userId: ctx.userId,
+        operationId: args.operationId,
+        tripId,
+      });
+    return tripId;
   },
 });
 
-async function tripForOperation(
+async function operationFor(
   ctx: QueryCtx,
   userId: string,
   operationId: string | undefined,
-): Promise<Doc<"tripPlans"> | null> {
+): Promise<Doc<"tripOperations"> | null> {
   if (operationId === undefined) return null;
   requireOperationId(operationId);
   return await ctx.db
-    .query("tripPlans")
+    .query("tripOperations")
     .withIndex("by_user_and_operation_id", (q) =>
       q.eq("userId", userId).eq("operationId", operationId),
     )
-    .first();
+    .unique();
 }
 
 function storedStay(

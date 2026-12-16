@@ -544,15 +544,21 @@ export default defineSchema({
     dayStarts: v.optional(v.array(v.union(v.string(), v.null()))),
     stopCount: v.number(),
     savedCount: v.number(),
-    operationId: v.optional(v.string()),
   })
     .index("by_user", ["userId"])
-    .index("by_user_and_operation_id", ["userId", "operationId"])
     .index("by_user_and_list", ["userId", "listId"])
     .index("by_share_token", ["shareToken"])
     .index("by_user_and_share_token", ["userId", "shareToken"])
     .index("by_start_date", ["startDate"])
     .index("by_user_and_start_date", ["userId", "startDate"]),
+
+  tripOperations: defineTable({
+    userId: v.string(),
+    operationId: v.string(),
+    tripId: v.id("tripPlans"),
+    saves: v.optional(v.number()),
+    suggested: v.optional(v.number()),
+  }).index("by_user_and_operation_id", ["userId", "operationId"]),
 
   savedDatePlans: defineTable({
     userId: v.string(),
