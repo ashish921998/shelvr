@@ -379,6 +379,7 @@ export async function sendDirectPushes(
   collapseId: string,
   maxAgeMs: number,
   message: (recipient: Recipient) => PushMessage,
+  maySend: () => Promise<boolean> = async () => true,
 ): Promise<Map<string, Recipient>> {
   const native = recipients.flatMap((recipient) => {
     const registration = registrations.find(
@@ -406,6 +407,7 @@ export async function sendDirectPushes(
     native.map(({ target }) => providerOf(target.nativeKind)),
   ))
     tokens[provider] = await providerToken(ctx, provider, credentials);
+  if (!(await maySend())) return new Map();
   const sent = await Promise.all(
     native.map(async ({ recipient, target }) => {
       const authorization = tokens[providerOf(target.nativeKind)];

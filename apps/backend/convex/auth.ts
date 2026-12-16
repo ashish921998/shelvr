@@ -22,6 +22,7 @@ import {
   verifyAppleIdToken,
 } from "./model/appleIdToken";
 import { keepAppleRefreshToken } from "./model/appleTokens";
+import { keepEmailKey } from "./model/emailKey";
 import type { JSONWebKeySet } from "jose";
 import { GoogleIdTokenError, verifyGoogleIdToken } from "./model/googleIdToken";
 import { isDevDeployment } from "./model/deployment";
@@ -191,12 +192,19 @@ if (env.AUTH_ENABLE_ANONYMOUS === "true") {
   providers.push(Anonymous);
 }
 
+const SESSION_DURATION_MS = 365 * 24 * 60 * 60 * 1000;
+
 export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
   providers,
+  session: {
+    totalDurationMs: SESSION_DURATION_MS,
+    inactiveDurationMs: SESSION_DURATION_MS,
+  },
   callbacks: {
     afterUserCreatedOrUpdated: async (ctx, args) => {
       await keepAppleRefreshToken(ctx, args);
       await recordAccountCreated(ctx, args);
+      await keepEmailKey(ctx, args);
     },
     redirect: async ({ redirectTo }) => {
       const allowed = isDevDeployment()

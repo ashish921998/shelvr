@@ -408,24 +408,28 @@ async function seedFixtures(
     spaceId: recipesId,
     itemId: ramenId,
     status: "saved",
+    savedAt: Date.now(),
   });
   await insertMembership(ctx, {
     userId,
     spaceId: tripsId,
     itemId: belemId,
     status: "saved",
+    savedAt: Date.now(),
   });
   await insertMembership(ctx, {
     userId,
     spaceId: apartmentId,
     itemId: checklistId,
     status: "saved",
+    savedAt: Date.now(),
   });
   await insertMembership(ctx, {
     userId,
     spaceId: apartmentId,
     itemId: craftId,
     status: "suggested",
+    savedAt: Date.now(),
   });
   await seedFixtureLink(ctx, userId, tripsId);
   await seedFixtureList(ctx, userId);

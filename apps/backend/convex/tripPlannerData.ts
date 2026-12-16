@@ -13,7 +13,11 @@ import { internalMutation } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { aiAllowed } from "./aiConsent";
-import { readyCitySaves, readySavesNewestFirst } from "./items";
+import {
+  fullReadySaves,
+  readyCitySaves,
+  readyPlaceSavesNewestFirst,
+} from "./items";
 import { authedMutation, authedQuery, requireUserId } from "./model/auth";
 import {
   MAX_PLACE_NAME_CHARS,
@@ -57,7 +61,9 @@ import {
 } from "./model/tripCountries";
 import {
   MAX_TRIP_NAME_CHARS,
+  MAX_TRIP_STOP_MINUTES,
   MAX_TRIP_STOP_NOTE_CHARS,
+  MIN_TRIP_STOP_MINUTES,
   TRIP_STOP_TIME,
   tripInterestValidator,
   tripPlaceValidator,
@@ -73,6 +79,7 @@ import {
   type TripPlanStop,
   type TripSavePlace,
 } from "./model/tripPlan";
+import { moveTripEves } from "./model/tripEve";
 import { claimListPlan, requirePlanAccess } from "./sharedLists";
 import { requireProEntitlement } from "./subscriptions";
 import { toPlanSource } from "./tripData";
@@ -330,21 +337,9 @@ export const createBlankTrip = authedMutation({
     if (args.startDate !== undefined && startDate === undefined)
       throw new Error("Invalid start date");
     const cover = args.cover;
-    if (
-      cover !== undefined &&
-      (cover.length > MAX_TRIP_COVER_CHARS ||
-        !/^\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(cover))
-    )
+    if (cover !== undefined && !validCover(cover))
       throw new Error("Invalid cover");
-    const stay = tidyStay(args.stay?.name);
-    const at = args.stay;
-    if (
-      (at?.lat !== undefined || at?.lng !== undefined) &&
-      (at.lat === undefined ||
-        at.lng === undefined ||
-        !validPoint(at.lat, at.lng))
-    )
-      throw new Error("Invalid stay");
+    const stay = storedStay(args.stay);
     await requireProEntitlement(ctx, ctx.userId);
     await rateLimiter.limit(ctx, "createTripPlan", {
       key: ctx.userId,
@@ -362,19 +357,27 @@ export const createBlankTrip = authedMutation({
       savedCount: 0,
       ...(startDate ? { startDate } : {}),
       ...(cover ? { cover } : {}),
-      ...(stay
-        ? {
-            stay: {
-              name: stay,
-              ...(at?.lat !== undefined && at.lng !== undefined
-                ? { lat: at.lat, lng: at.lng }
-                : {}),
-            },
-          }
-        : {}),
+      ...(stay ? { stay } : {}),
     });
   },
 });
+
+function storedStay(
+  input: { name: string; lat?: number; lng?: number } | undefined,
+): { name: string; lat?: number; lng?: number } | undefined {
+  if (
+    (input?.lat !== undefined || input?.lng !== undefined) &&
+    (input.lat === undefined ||
+      input.lng === undefined ||
+      !validPoint(input.lat, input.lng))
+  )
+    throw new Error("Invalid stay");
+  const name = tidyStay(input?.name);
+  if (name === undefined) return undefined;
+  return input?.lat !== undefined && input.lng !== undefined
+    ? { name, lat: input.lat, lng: input.lng }
+    : { name };
+}
 
 export const listTripPlans = authedQuery({
   args: { paginationOpts: paginationOptsValidator },
@@ -494,9 +497,11 @@ async function tripSaves(
 ): Promise<Doc<"items">[]> {
   if (hasBaseCity(plan) || centre === null)
     return await readyCitySaves(ctx, userId, plan.city);
-  return (await readySavesNewestFirst(ctx, userId)).filter(
-    (item) => tripPins(item, plan, centre).length > 0,
-  );
+  const removals = await userRemovals(ctx, userId);
+  const nearby = (
+    await readyPlaceSavesNewestFirst(ctx, userId, removals)
+  ).filter((item) => tripPins(item, plan, centre).length > 0);
+  return await fullReadySaves(ctx, nearby, removals);
 }
 
 function stopView(
@@ -522,6 +527,7 @@ function stopView(
     ...(stop.slot !== undefined ? { slot: stop.slot } : {}),
     ...(stop.time !== undefined ? { time: stop.time } : {}),
     ...(stop.note !== undefined ? { note: stop.note } : {}),
+    ...(stop.minutes !== undefined ? { minutes: stop.minutes } : {}),
   };
 }
 
@@ -570,6 +576,7 @@ async function tripDetails(ctx: QueryCtx, plan: Doc<"tripPlans">) {
     pace: plan.pace,
     interests: plan.interests,
     ...(plan.stay !== undefined ? { stay: plan.stay } : {}),
+    ...(plan.dayStarts !== undefined ? { dayStarts: plan.dayStarts } : {}),
     createdAt: plan._creationTime,
     days,
     unplanned,
@@ -789,47 +796,6 @@ async function savedStop(
   return savedStopFromPin(item, pin);
 }
 
-export const fillBlankTripDay = authedMutation({
-  args: { tripId: v.id("tripPlans"), day: v.number() },
-  returns: v.number(),
-  handler: async (ctx, args) => {
-    const plan = await editablePlan(ctx, args.tripId, ctx.userId);
-    const day = checkedDay(plan, args.day);
-    if (!plan.countries?.length || day === UNPLANNED_DAY) return 0;
-    const stops = await stopsOf(ctx, plan._id);
-    if (stops.some((stop) => stop.day === day)) return 0;
-    const limit = Math.min(
-      MAX_TRIP_STOPS - stops.length,
-      STOPS_PER_DAY[plan.pace],
-    );
-    const picks: NewStop[] = [];
-    const centre = tripCentre(plan, stops);
-    for (const item of await tripSaves(ctx, plan, ctx.userId, centre)) {
-      for (const pin of tripPins(item, plan, centre)) {
-        if (picks.length >= limit) break;
-        const place = savedStopFromPin(item, pin);
-        if (
-          stops.some((stop) => sameTripPlace(stop, place)) ||
-          picks.some((stop) => sameTripPlace(stop, place))
-        )
-          continue;
-        picks.push(place);
-      }
-      if (picks.length >= limit) break;
-    }
-    for (const [order, place] of picks.entries())
-      await ctx.db.insert("tripStops", {
-        ...place,
-        tripId: plan._id,
-        userId: ctx.userId,
-        day,
-        order,
-      });
-    if (picks.length > 0) await recount(ctx, plan);
-    return picks.length;
-  },
-});
-
 export const applyTripDaySuggestions = authedMutation({
   args: {
     tripId: v.id("tripPlans"),
@@ -937,12 +903,21 @@ export const updateTripStopDetails = authedMutation({
     stopId: v.id("tripStops"),
     time: v.optional(v.union(v.string(), v.null())),
     note: v.optional(v.union(v.string(), v.null())),
+    minutes: v.optional(v.union(v.number(), v.null())),
   },
   returns: v.null(),
-  handler: async (ctx, { stopId, time, note }) => {
+  handler: async (ctx, { stopId, time, note, minutes }) => {
     await ownedStop(ctx, stopId, ctx.userId);
     if (typeof time === "string" && !TRIP_STOP_TIME.test(time)) {
       throw new Error("Invalid stop time");
+    }
+    if (
+      typeof minutes === "number" &&
+      (!Number.isInteger(minutes) ||
+        minutes < MIN_TRIP_STOP_MINUTES ||
+        minutes > MAX_TRIP_STOP_MINUTES)
+    ) {
+      throw new Error("Invalid stop length");
     }
     if (typeof note === "string" && note.length > MAX_TRIP_STOP_NOTE_CHARS) {
       throw new Error("Stop note is too long");
@@ -950,7 +925,77 @@ export const updateTripStopDetails = authedMutation({
     await ctx.db.patch(stopId, {
       ...(time === undefined ? {} : { time: time ?? undefined }),
       ...(note === undefined ? {} : { note: note?.trim() || undefined }),
+      ...(minutes === undefined ? {} : { minutes: minutes ?? undefined }),
     });
+    return null;
+  },
+});
+
+export const setTripDayStart = authedMutation({
+  args: {
+    tripId: v.id("tripPlans"),
+    day: v.number(),
+    time: v.union(v.string(), v.null()),
+  },
+  returns: v.null(),
+  handler: async (ctx, { tripId, day, time }) => {
+    const plan = await editablePlan(ctx, tripId, ctx.userId);
+    if (!Number.isInteger(day) || day < 1 || day > plan.dayCount) {
+      throw new Error("No such day");
+    }
+    if (time !== null && !TRIP_STOP_TIME.test(time)) {
+      throw new Error("Invalid start time");
+    }
+    const starts = Array.from(
+      { length: Math.max(plan.dayCount, plan.dayStarts?.length ?? 0) },
+      (_, index) => plan.dayStarts?.[index] ?? null,
+    );
+    starts[day - 1] = time;
+    await ctx.db.patch(plan._id, {
+      dayStarts: starts.some((start) => start !== null) ? starts : undefined,
+    });
+    return null;
+  },
+});
+
+export const setTripStartDate = authedMutation({
+  args: { tripId: v.id("tripPlans"), from: v.string(), to: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { tripId, from, to }) => {
+    const plan = await editablePlan(ctx, tripId, ctx.userId);
+    if (plan.startDate !== from) throw new Error("Trip changed");
+    if (to !== tidyStartDate(to)) throw new Error("Invalid date");
+    if (to === from) return null;
+    await moveTripEves(ctx, plan, to);
+    await ctx.db.patch(plan._id, { startDate: to });
+    return null;
+  },
+});
+
+export const setTripDayCount = authedMutation({
+  args: { tripId: v.id("tripPlans"), from: v.number(), to: v.number() },
+  returns: v.null(),
+  handler: async (ctx, { tripId, from, to }) => {
+    const plan = await editablePlan(ctx, tripId, ctx.userId);
+    if (plan.dayCount !== from) throw new Error("Trip changed");
+    if (to !== tripDays(to)) throw new Error("Invalid duration");
+    for (let day = to + 1; day <= from; day++) {
+      if ((await stopsOnDay(ctx, plan._id, day)).length > 0) {
+        throw new Error("Day not empty");
+      }
+    }
+    await ctx.db.patch(plan._id, { dayCount: to });
+    return null;
+  },
+});
+
+export const setTripStay = authedMutation({
+  args: { tripId: v.id("tripPlans"), stay: v.optional(tripStayValidator) },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const stay = storedStay(args.stay);
+    const plan = await editablePlan(ctx, args.tripId, ctx.userId);
+    await ctx.db.patch(plan._id, { stay });
     return null;
   },
 });
@@ -967,6 +1012,25 @@ export const renameTripPlan = authedMutation({
     return null;
   },
 });
+
+export const setTripCover = authedMutation({
+  args: { tripId: v.id("tripPlans"), cover: v.optional(v.string()) },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    if (args.cover !== undefined && !validCover(args.cover))
+      throw new Error("Invalid cover");
+    const plan = await editablePlan(ctx, args.tripId, ctx.userId);
+    await ctx.db.patch(plan._id, { cover: args.cover });
+    return null;
+  },
+});
+
+function validCover(cover: string): boolean {
+  return (
+    cover.length <= MAX_TRIP_COVER_CHARS &&
+    /^\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(cover)
+  );
+}
 
 /** The trip city's saved places that are not on the trip, for Add a place's "From your saves". */
 export const tripSavePlaces = authedQuery({

@@ -12,6 +12,22 @@ type ShelfItem = Pick<Doc<"items">, "_creationTime" | "status" | "type"> & {
   _id: string;
 };
 
+type PushDevice = Pick<
+  Doc<"notificationDevices">,
+  "platform" | "nativeKind" | "registrationId"
+>;
+
+function isSwiftIosApp(device: PushDevice): boolean {
+  return (
+    device.platform === "ios" &&
+    (device.nativeKind !== undefined || device.registrationId !== undefined)
+  );
+}
+
+export function showsWeeklyShelf(device: PushDevice): boolean {
+  return !isSwiftIosApp(device);
+}
+
 export function weekStart(now: number): number {
   const date = new Date(now);
   date.setUTCHours(0, 0, 0, 0);

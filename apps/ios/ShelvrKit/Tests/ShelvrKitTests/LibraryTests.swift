@@ -29,6 +29,28 @@ import Testing
   #expect(try save(#""status":"processing","processingStartedAt":990000"#).canRetry(at: now) == false)
   #expect(try save(#""status":"processing""#).canRetry(at: now))
   #expect(try save(#""status":"ready","enrichment":"partial""#).canRetry(at: now))
+  #expect(try save(#""status":"ready""#).canRetry(at: now) == false)
+}
+
+@Test func onlyARunningReadSaysTheSaveIsStillWorking() throws {
+  func outcome(_ raw: String) throws -> RetryOutcome {
+    try JSONDecoder().decode(RetryOutcome.self, from: Data("\"\(raw)\"".utf8))
+  }
+  #expect(try outcome("scheduled").messageKey == nil)
+  #expect(try outcome("processing").messageKey == "item.stillWorking")
+  #expect(try outcome("notRetryable").messageKey == nil)
+  #expect(try outcome("somethingNew") == .notRetryable)
+}
+
+@Test func aRowOnlySaysNoPlaceWhenPlacesWereLookedFor() throws {
+  func save(_ fields: String) throws -> LibrarySave {
+    try JSONDecoder().decode(LibrarySave.self, from: Data("{\"_id\":\"a\",\"_creationTime\":1,\(fields)}".utf8))
+  }
+  #expect(try save(#""status":"ready","placesSkipped":true"#).noPlaceKey == "homePlaces.noPlaceSkipped")
+  #expect(try save(#""status":"ready""#).noPlaceKey == "homePlaces.noPlaceNone")
+  #expect(try save(#""status":"ready","places":[]"#).noPlaceKey == "homePlaces.noPlaceNone")
+  #expect(try save(#""status":"ready","enrichment":"partial","placesSkipped":true"#).noPlaceKey == "homePlaces.reviewFailed")
+  #expect(try save(#""status":"failed","placesSkipped":true"#).noPlaceKey == "homePlaces.reviewFailed")
 }
 
 @Test func editingPlacesRoundTripsEveryServerFieldAndOmitsAbsentValues() throws {
@@ -101,8 +123,17 @@ import Testing
   #expect(city(own, remote).coverCandidates(curated: bundled) == [own, bundled, remote])
   #expect(city(remote, remote).coverCandidates(curated: bundled) == [bundled, remote])
   #expect(city(own, nil).coverCandidates(curated: nil) == [own])
+  #expect(city(own, remote).sceneryCandidates(curated: bundled) == [bundled, remote])
+  #expect(city(own, remote).sceneryCandidates(curated: nil) == [remote])
+  #expect(city(own, nil).sceneryCandidates(curated: nil).isEmpty)
   #expect(LibraryCity.coverName("København") == "copenhagen")
   #expect(LibraryCity.coverName("New York City") == "new-york")
+}
+
+@Test func aNamedCityHasNoCoverOfItsOwn() {
+  let city = LibraryCity(named: "Austin")
+  #expect(city.city == "Austin")
+  #expect(city.coverCandidates(curated: nil).isEmpty)
 }
 
 @Test func aSavesSourceLinkIsOnlyAWebAddressWithAHost() throws {
@@ -141,8 +172,13 @@ import Testing
   }
 }
 
-@Test func loadingPlaceholderDecodesWithItsTitleAndCity() {
+@Test func loadingPlaceholderHasNoSourceAndNeedsNoReview() {
   let save = LibrarySave.placeholder(title: "Filler", city: "City name")
+  #expect(save.id == "placeholder")
+  #expect(save.status == "ready")
+  #expect(!save.needsReview)
+  #expect(save.sourceURL == nil)
+  #expect(save.coverSource == nil)
   #expect(save.title == "Filler")
   #expect(save.cities == ["City name"])
 }

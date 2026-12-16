@@ -2,7 +2,7 @@ import ShelvrKit
 import SwiftUI
 
 struct RefundSharingPreference: View {
-  private struct Consent: Decodable {
+  private nonisolated struct Consent: Decodable {
     let refundSharing: Bool
     let syncPending: Bool
     let syncFailed: Bool
@@ -10,6 +10,7 @@ struct RefundSharingPreference: View {
 
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
+  @Environment(\.palette) private var palette
   @State private var consent: Consent?
   @State private var loaded = false
   @State private var loadFailed = false
@@ -37,7 +38,7 @@ struct RefundSharingPreference: View {
           saveFailed = false
           if sharing { save(accepted: nil) } else { reviewing = true }
         }.disabled(saving)
-        if saveFailed && !reviewing { Text(copy("refundConsent.error")).foregroundStyle(.red) }
+        if saveFailed && !reviewing { Text(copy("refundConsent.error")).foregroundStyle(palette.danger) }
       } else { ProgressView() }
     } header: {
       Text(copy("refundConsent.setting"))
@@ -66,7 +67,7 @@ struct RefundSharingPreference: View {
           Section {
             Button(copy("refundConsent.accept")) { save(accepted: true) }
             Button(copy("refundConsent.later")) { save(accepted: false) }
-            if reviewFailed { Text(copy("refundConsent.error")).foregroundStyle(.red) }
+            if reviewFailed { Text(copy("refundConsent.error")).foregroundStyle(palette.danger) }
           }.disabled(saving)
         }
         .navigationTitle(copy("refundConsent.title"))

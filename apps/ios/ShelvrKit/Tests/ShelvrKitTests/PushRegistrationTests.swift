@@ -103,6 +103,8 @@ private final class NativeTokenRegistration: URLProtocol, @unchecked Sendable {
   let first = try PushTokenStore.registrationID(bearer: bearer("account|session1", expiration: 20), installSecret: "installation")
   #expect(try PushTokenStore.registrationID(bearer: bearer("account|session1", expiration: 40), installSecret: "installation") == first)
   #expect(try PushTokenStore.registrationID(bearer: bearer("account|session2", expiration: 40), installSecret: "installation") != first)
+  #expect(PushTokenStore.registrationID(subject: "account|session1", installSecret: "installation") == first)
+  #expect(PushTokenStore.registrationID(subject: "account|session1", installSecret: "other") != first)
   #expect(try PushTokenStore.registrationID(bearer: bearer("another|session2", expiration: 40), installSecret: "installation") != first)
 }
 

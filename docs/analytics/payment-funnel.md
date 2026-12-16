@@ -32,12 +32,12 @@ Dashboard: https://us.posthog.com/project/546847/dashboard/2075680
 - `auth_started`, `auth_cancelled`, `auth_failed`, `auth_succeeded`: OAuth outcomes with provider, no error messages or callback URLs.
   - All four carry `method`: `native` for the system Sign in with Apple sheet (Apple on iOS, where the device offers it) and `web` for a browser auth session, which is every other provider and Apple where the sheet is missing. Events from before this field are all web sessions.
   - `auth_cancelled`, `auth_failed` and `auth_succeeded` carry `auto_retry: true` when a web session ended in under 800 ms, before its sheet could have shown, and the app reopened it once on its own. The event then describes the second session, so the first one's instant end shows only as this flag. A native attempt is never retried as native. One that fails (not one a person cancels) is followed by a separate `web` attempt with its own `auth_attempt_id`, so a native `auth_failed` followed within the same second by a web `auth_started` is that fallback.
-  - `auth_cancelled` carries `elapsed_ms` (since `auth_started`) and `browser_ms` (time the system sign-in sheet was open). expo-web-browser reports every auth-session error as a cancel, so a `browser_ms` well under a second is the sheet failing to present, not a person backing out. Apple's review devices produce these. On a `native` attempt the sheet reports a real cancel, and `browser_ms` is the time that sheet was open.
+  - `auth_cancelled` carries `elapsed_ms` (since `auth_started`) and `browser_ms` (time the system sign-in sheet was open). In the Expo builds, expo-web-browser reports every auth-session error as a cancel, so a `browser_ms` well under a second there is the sheet failing to present, not a person backing out. Apple's review devices produce these. On a `native` attempt the sheet reports a real cancel, and `browser_ms` is the time that sheet was open.
   - `auth_failed` carries `stage` (`request`, `browser`, or `exchange`) and `elapsed_ms`. A code exchange that returns without signing in counts as an `exchange` failure. On a `native` attempt `browser` is the Apple sheet failing and `exchange` is the backend rejecting its identity token. `error_code` is the native module's own code (for example `ERR_REQUEST_UNKNOWN`) when the failure came from one; it is a fixed vocabulary, never a message.
   - `auth_succeeded` carries `elapsed_ms` and fires once per sign-in that finished in the app. Use it for sign-in conversion. It exists from the release after 1.0.3.
 - `auth_completed`: emitted after identifying the authenticated user. Also fires on authenticated cold starts, so it is **not a new-account signup event**.
 - Identity: the app resets PostHog only when it settles signed out while PostHog still holds an identified user. Before this change it reset on every launch while sign-in state loaded, which gave signed-out launches a new anonymous id and split a resumed onboarding across people. Read person counts from earlier releases with that in mind. Until the auth state loads, a launch whose Convex session is gone (expired, rejected, or lost to a keychain wipe or an Android backup restore) still sends its first events, such as `Application Opened` and the first screen views, as the previous account.
-- Every event carries `ota_update_id`, `ota_channel` and `ota_embedded`, because `$app_build` does not change with OTA updates. `Application Opened` no longer carries the launch `url`.
+- Every event from the Expo builds carries `ota_update_id`, `ota_channel` and `ota_embedded`, because `$app_build` does not change with OTA updates. `Application Opened` no longer carries the launch `url`.
 - `paywall_requested`: before waiting for RevenueCat identity readiness.
 - `paywall_presentation_started`: before calling the native presentation API. This is an attempt, not a confirmed impression. It includes sessions interrupted before the promise settles.
 - `paywall_shown`: emitted after a cancel, purchase, or restore confirms the sheet was presented. The imperative API has no on-show callback. **Never use this event as the abandonment denominator.**
@@ -47,9 +47,8 @@ Dashboard: https://us.posthog.com/project/546847/dashboard/2075680
   offering before the sheet opens. `trial_eligible` is one of `eligible`,
   `ineligible`, `no_intro`, or `unknown`; missing SDK context is omitted rather
   than guessed.
-- `paywall_purchase_started` is not emitted: RevenueCat's imperative
-  `presentPaywall` API exposes no purchase-tap callback. Older builds sent it
-  from the exit offer sheet, which has been removed.
+- `paywall_purchase_started` is not emitted. Older builds sent it from the exit
+  offer sheet, which has been removed.
 - `entitlement_activated` records the later client observation that the
   Convex entitlement became active after a purchase or restore. It carries
   `source`, the bounded entitlement `status`, and `delay_ms`. A Profile
@@ -57,17 +56,17 @@ Dashboard: https://us.posthog.com/project/546847/dashboard/2075680
   an already-active entitlement made nothing new visible.
 - `paywall_blocked_action_resumed` records a gated action that later passed at
   the same placement within 30 minutes of the block. A block is recorded by
-  `useProGate` (`apps/native/src/lib/pro-gate.ts`) before the paywall opens,
-  whether the app checked first or the server answered `pro_required`, and a
+  `PaywallFunnel.block` (`PaywallAttempt.swift` in `apps/ios/ShelvrKit`,
+  `PaywallAttempt.kt` in `apps/android/kit`) before the paywall opens, and a
   pass is reported only when the action ran with Pro. `purchased_since_block`
   is true when a purchase or restore landed after the block, so it
   distinguishes a post-purchase retry from a later independent visit. The
-  memory is one action deep: a new block replaces it, and an upsell or
-  onboarding paywall records none. Placements that never pass through
-  `useProGate`, such as a screen-level gate (Map, in builds that still have
-  it), report requests and outcomes but never a resume. Builds before
-  `useProGate` reported resumes only for placements behind the old screen
-  guard, and an upsell sheet there replaced the pending block.
+  memory is one action deep: a new block replaces it. In the Expo builds,
+  placements that never pass through `useProGate`, such as a screen-level gate
+  (Map, in builds that still have it), report requests and outcomes but never a
+  resume. Expo builds before `useProGate` reported resumes only for placements
+  behind the old screen guard, and an upsell sheet there replaced the pending
+  block.
 - Purchase and restore outcomes add `product_id` when RevenueCat returns the
   active store product. It is absent when the SDK cannot provide it.
 - `trial_started`: authenticated RevenueCat INITIAL_PURCHASE with TRIAL period.
@@ -76,16 +75,16 @@ Dashboard: https://us.posthog.com/project/546847/dashboard/2075680
 - `subscription_cancelled`: CANCELLATION for a non-trial period; `payment_kind` is `subscription`. Both cancellation events carry `cancel_reason` (the verbatim RevenueCat enum when sent) and a derived `cancel_category`: `voluntary` (UNSUBSCRIBE, PRICE_INCREASE), `refund` (CUSTOMER_SUPPORT), `billing` (BILLING_ERROR), `developer` (DEVELOPER_INITIATED), `unknown` (UNKNOWN or absent). A `refund` cancellation is not a lost user. Support refunds can leave auto-renew on, so payments may continue. Read known-voluntary churn as `cancel_category=voluntary`; a bare `cancel_reason != BILLING_ERROR` filter still mixes refunds and unknowns into "voluntary".
 - `trial_expired`: EXPIRATION with a TRIAL period, meaning the trial lapsed unconverted. Paid expirations are not emitted; `payment_kind` is `trial_lapsed`.
 - `subscription_uncancelled`: UNCANCELLATION, meaning auto-renew was re-enabled. The general name is deliberate (the event fires for paid subscriptions too); `payment_kind` (`trial`/`subscription`) carries the split. It is the correction path in cancel funnels, never a conversion.
-- `cancel_survey_shown`, `cancel_survey_dismissed`, `cancel_survey_submitted`: client events from the one-time next-visit card (`survey_source: next_visit_card`), shown when RevenueCat reports the trial cancelled but still inside its window (`willRenew=false`, period TRIAL). **A survey response is stated intent, never proof of cancellation**: the respondent may keep the subscription, and Settings-app cancellers who never return during the window never see the card. Only the webhook events above count as cancellations; never use survey responses as a funnel denominator. `reason` is a bounded id; the in-repo mapping from id to label is `too_expensive` for Too expensive, `not_useful_enough` for Not useful enough, `missing_feature` for Missing a feature, and `other` for Something else (`apps/native/src/lib/cancel-survey.ts`).
+- `cancel_survey_shown`, `cancel_survey_dismissed`, `cancel_survey_submitted`: client events from the one-time next-visit card (`survey_source: next_visit_card`), shown when RevenueCat reports the trial cancelled but still inside its window (`willRenew=false`, period TRIAL). **A survey response is stated intent, never proof of cancellation**: the respondent may keep the subscription, and Settings-app cancellers who never return during the window never see the card. Only the webhook events above count as cancellations; never use survey responses as a funnel denominator. `reason` is a bounded id; the in-repo mapping from id to label is `too_expensive` for Too expensive, `not_useful_enough` for Not useful enough, `missing_feature` for Missing a feature, and `other` for Something else (ids in `CancelSurveyResponse` in `apps/ios/ShelvrKit` and `apps/android/kit`, labels under `cancelSurvey.*` in `locales/en.json`).
 
-  Mechanics (`use-cancel-survey.ts` + `convex/cancelSurvey.ts`):
-  - Detection re-runs on every foreground episode while on Home and invalidates RevenueCat's customer-info cache before reading, so the check requests current renewal state after a return from Settings. Store/server propagation can still delay a change; transient detection failures retry on the next episode.
+  Mechanics (`CancelSurveyCard.swift` in `apps/ios/Shelvr`, `CancelSurvey.kt` in `apps/android/app`, and `convex/cancelSurvey.ts`):
+  - Detection re-runs on every foreground episode while on Home and fetches RevenueCat's customer info with the fetch-current cache policy, so the check requests current renewal state after a return from Settings. Store/server propagation can still delay a change; transient detection failures retry on the next episode.
   - The ask is durably one-per-account, enforced by a server row (`cancelSurveys` table): existence = asked, first recorded outcome wins. This holds across devices and reinstalls; the client fails closed (never asks when it cannot verify the ask is unspent).
   - `cancel_survey_shown` fires when the card renders. The ask is consumed at that moment, never at detection time.
   - A bounded response is saved locally under the signed-in account before sending. Failed responses retry on foreground or relaunch, even though the ask was already consumed. The first server-accepted outcome still wins; retries do not show another card or emit another `cancel_survey_shown` event.
   - If renewal resumes (`subscription_uncancelled`) while the card is up, the next foreground check takes it down silently.
 
-- `$screen`: Expo Router route templates, retaining `[id]` placeholders. No route parameters, saved URLs, or OAuth codes. Automatic screen/touch capture is disabled to avoid duplicate or content-bearing events.
+- `$screen`: sent by the Expo builds as Expo Router route templates, retaining `[id]` placeholders. No route parameters, saved URLs, or OAuth codes. Automatic screen/touch capture is disabled to avoid duplicate or content-bearing events; the SwiftUI and Kotlin apps set `captureScreenViews = false`.
 
 Client identity is the same Convex user ID passed to RevenueCat. PostHog identify merges the anonymous onboarding identity. Purchase events timestamp `purchased_at_ms`; the four cancellation lifecycle events timestamp `event_timestamp_ms`. Both are the event's own moment, not webhook arrival time. Delivery retries preserve event UUID and time. A transactional receipt ledger deduplicates RevenueCat IDs independently of subscription ordering, so a late purchase remains measurable even if a later entitlement event arrived first. Missing/deleted users are ignored.
 
@@ -104,7 +103,7 @@ The trial funnel is `trial_started` → (`trial_cancelled` | `trial_expired` | `
 Three insights read the cancellation events (all filtered `environment=production` and PostHog test accounts, fourteen-day window):
 
 1. **Known-voluntary cancel funnel.** `trial_started` → `trial_cancelled` filtered to `cancel_category=voluntary`. Refunds, billing failures, developer actions, and `unknown` are excluded from the voluntary rate and read as their own slices. A `refund` cancellation is not churn, because auto-renew may remain on and payments continue.
-2. **Survey mix over time.** `cancel_survey_submitted` grouped by `reason`, 100% stacked. The ask is once per account (server-enforced via the `cancelSurveys` row), so each person contributes at most one response. The repo keeps the mapping from reason id to label (`apps/native/src/lib/cancel-survey.ts`) so PostHog data stays interpretable even if the card copy changes in a later build.
+2. **Survey mix over time.** `cancel_survey_submitted` grouped by `reason`, 100% stacked. The ask is once per account (server-enforced via the `cancelSurveys` row), so each person contributes at most one response. The repo keeps the mapping from reason id to label (ids in `CancelSurveyResponse` in `apps/ios/ShelvrKit` and `apps/android/kit`, labels under `cancelSurvey.*` in `locales/en.json`) so PostHog data stays interpretable even if the card copy changes in a later build.
 3. **Canceller behavior: evidence, not reason.** For the `trial_cancelled` cohort: saves created (`article_saved`, `note_saved`, `images_saved`), days active, and spaces used before the cancellation timestamp. Usage is corroborating evidence about the cohort: it can show that cancellers on average saved nothing, but it cannot establish why any individual cancelled. Do not label these charts with survey reasons.
 
 The card appears only while the cancelled trial is still inside its window (auto-renew off, trial not yet expired); users who return after the trial lapsed are covered by `trial_expired`, not by the card. Detection is client-side from RevenueCat CustomerInfo; an untrusted read (`unknown`) never shows the card.
@@ -129,17 +128,17 @@ Recorded 13 September 2026 from RevenueCat's cancellation-flow guidance, Apple t
 - **Apple sends no cancel reasons.** An empty `cancel_reason` is Apple's normal state, not a bug; the `unknown` category is the expected iOS mode. The only source of a stated reason on iOS is this survey (or an out-of-band channel like email).
 - **The `trial_cancelled` → `cancel_survey_shown` drop-off is the never-return rate**: cancellers who do not open the app again during the trial window. No in-app survey (ours or RC's) can reach them; only email/push win-back can, which additionally requires enabling `$process_person_profile` on the cancellation events (kept off for cost). Roadmap order: measure this drop-off first, add win-back email or Apple win-back offers (iOS 18+) only if the rate justifies it, and reason-keyed offers (a targeted offer for `too_expensive`) only with response volume.
 
-To study failures, open **Paywall attempt to actual payment** and click the dropped-off people at the payment step. Production builds do not record sessions, so read their event timelines; recordings exist only for preview and development builds. A user who started a free trial yesterday is not yet a failed payer. For immediate checkout abandonment, inspect `paywall_cancelled` or `paywall_failed` events, leaving out `paywall_failed` with reason `already_entitled`; unmatched presentation attempts also include force-quits and pending sheets. The paid-user journey is person-level; use the separate Useful returns dashboard for matching the same saved item across sessions.
+To study failures, open **Paywall attempt to actual payment** and click the dropped-off people at the payment step. Production builds do not record sessions, so read their event timelines; recordings exist only for preview and development Expo builds. A user who started a free trial yesterday is not yet a failed payer. For immediate checkout abandonment, inspect `paywall_cancelled` or `paywall_failed` events, leaving out `paywall_failed` with reason `already_entitled`; unmatched presentation attempts also include force-quits and pending sheets. The paid-user journey is person-level; use the separate Useful returns dashboard for matching the same saved item across sessions.
 
 Production session replay is off. Apple's guideline 2.5.14 requires explicit
 consent and a visible indicator for recording user activity, and the app has
-neither, so `REPLAY_VARIANTS` in `src/lib/posthog.ts` holds only the preview and
-development variants. Production recorded from 2026-09-28 until that gate was
-narrowed in October 2026. On preview and development builds replay records every
-session, masks all text, images, and sandboxed system views, disables
-logs/network telemetry, and captures at most one snapshot per second. Native
-dead-tap detection is not promised. Turning production replay back on needs an
-in-app consent step and a recording indicator first.
+neither. The Expo builds recorded production from 2026-09-28 until that gate was
+narrowed in October 2026, and after that recorded only preview and development
+builds. There, replay recorded every session, masked all text, images, and
+sandboxed system views, disabled logs/network telemetry, and captured at most
+one snapshot per second. The SwiftUI and Kotlin apps do not configure session
+replay. Turning production replay back on needs an in-app consent step and a
+recording indicator first.
 
 Website identities remain separate from app identities. Do not interpret these charts as a stitched landing-page-to-App-Store-install funnel.
 

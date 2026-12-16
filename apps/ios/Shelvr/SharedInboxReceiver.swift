@@ -6,22 +6,36 @@ import UIKit
 import UniformTypeIdentifiers
 
 struct SharedInboxReceiver: ViewModifier {
+  let reveal: (AppLink) -> Void
   @Environment(Backend.self) private var backend
   @Environment(\.scenePhase) private var phase
   @Environment(\.copy) private var copy
   @State private var failure: ShareInboxProcessor.Failure?
   @State private var billing: BillingDestination?
   @State private var retryAfterBilling = false
+  @State private var lookup: Task<Void, Never>?
+  @State private var unrevealed: [Shared] = []
+
+  private typealias Shared = (operationID: String, itemID: String?)
 
   func body(content: Content) -> some View {
     content
-      .onChange(of: phase) { _, phase in InboxSignal.shared.updatePhase(phase) }
+      .onChange(of: phase) { _, phase in
+        if phase == .background { lookup?.cancel() }
+        InboxSignal.shared.updatePhase(phase)
+      }
       .onChange(of: backend.status, initial: true) { syncOwner() }
       .onChange(of: backend.userID) {
         failure = nil
+        unrevealed = []
         retryAfterBilling = false
         billing = nil
         syncOwner()
+      }
+      .task(id: phase == .active ? backend.userID : nil) {
+        guard phase == .active, let owner = backend.userID else { return }
+        do { try await backend.prepareShare(owner: owner) }
+        catch { if !Task.isCancelled { Analytics.failure("share_credential_setup_failed") } }
       }
       .task { await receive() }
       .sheet(item: $billing, onDismiss: {
@@ -84,6 +98,34 @@ struct SharedInboxReceiver: ViewModifier {
     case .saved(let count):
       Analytics.capture("shared_content_saved", ["item_count": count])
       if let resumed = PaywallFunnel.shared.resume("share") { Analytics.capture("paywall_blocked_action_resumed", resumed) }
+    case .linkShared: break
+    }
+  }
+
+  private func lookUp(_ shared: [Shared], owner: String) {
+    lookup?.cancel()
+    unrevealed += shared
+    let newestFirst = Array(unrevealed.reversed())
+    lookup = Task {
+      await SaveSpotReveal.lookUp(newestFirst, deadline: .seconds(10),
+        attempt: { try await openReveal($0, owner: owner, open: $1) },
+        failed: { Analytics.failure("share_reveal_lookup_failed") },
+        settled: { shared in unrevealed.removeAll { $0.operationID == shared.operationID } })
+    }
+  }
+
+  private func openReveal(_ shared: Shared, owner: String, open: () -> Bool) async throws {
+    var id = shared.itemID
+    if id == nil {
+      for try await found in backend.query("items:itemForOperation", with: ["operationId": shared.operationID],
+        as: String?.self) { id = found; break }
+    }
+    guard let id else { return }
+    for try await save in backend.librarySave(id: id) {
+      guard backend.userID == owner, SaveSpotReveal.worthOpening(save),
+        let link = AppLink("/spots/\(id)?source=share"), open() else { return }
+      reveal(link)
+      return
     }
   }
 
@@ -92,19 +134,27 @@ struct SharedInboxReceiver: ViewModifier {
     let processor = ShareInboxProcessor(inbox: inbox, backend: backend)
     for await currentPhase in InboxSignal.shared.events(initialPhase: phase) {
       guard !Task.isCancelled else { return }
-      if backend.status == .signedOut {
-        try? inbox.prune(keeping: nil)
-        continue
-      }
+      guard backend.status != .signedOut else { try? processor.updateOwner(); continue }
       guard currentPhase == .active, failure == nil, billing == nil, let owner = backend.userID else { continue }
+      var shared: [Shared] = []
       do {
         let result = try await processor.drain(owner: owner, analyticsSessionID: Analytics.sessionID,
-          deliverSiri: SiriInboxDelivery(backend: backend).send, observe: capture)
+          deliverSiri: SiriInboxDelivery(backend: backend).send, observe: { event in
+            capture(event)
+            if case let .linkShared(operationID, itemID) = event { shared.append((operationID, itemID)) }
+          })
         if !Task.isCancelled, backend.userID == owner { failure = result }
       }
       catch ShareInboxError.ownerChanged {}
       catch where !Task.isCancelled && backend.userID == owner { failure = .init() }
       catch {}
+      guard !Task.isCancelled, backend.userID == owner else { continue }
+      if InboxSignal.shared.phase == .background {
+        unrevealed += shared
+        lookup?.cancel()
+      } else if !shared.isEmpty || lookup?.isCancelled != false && !unrevealed.isEmpty {
+        lookUp(shared, owner: owner)
+      }
     }
   }
 }
@@ -112,7 +162,7 @@ struct SharedInboxReceiver: ViewModifier {
 @MainActor private final class InboxSignal {
   static let shared = InboxSignal()
   private var continuation: AsyncStream<ScenePhase>.Continuation?
-  private var phase = ScenePhase.inactive
+  private(set) var phase = ScenePhase.inactive
 
   private init() {
     CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(),

@@ -5,7 +5,7 @@ import Testing
 
 struct CopyTests {
   static let locales = URL(filePath: #filePath)
-    .deletingLastPathComponent().appending(path: "../../../../native/src/locales").standardized
+    .deletingLastPathComponent().appending(path: "../../../../../locales").standardized
 
   @Test(arguments: [
     (["en-US"], "en"),
@@ -20,6 +20,15 @@ struct CopyTests {
   ])
   func resolvesLikeTheExpoApp(tags: [String], locale: String) {
     #expect(Copy.resolve(tags) == locale)
+  }
+
+  @Test func namesAPlaceCategoryOnlyWhenTheCatalogHasIt() {
+    let copy = Copy(locale: "en", messages: ["placeCategory.cafe": "Café"])
+    #expect(copy.placeCategory("Cafe") == "Café")
+    #expect(copy.placeCategory("cafe") == "Café")
+    #expect(copy.placeCategory("Spaceport") == nil)
+    #expect(copy.placeCategory("") == nil)
+    #expect(copy.placeCategory(nil) == nil)
   }
 
   @Test func fillsNamedValues() {
@@ -40,7 +49,7 @@ struct CopyTests {
     let english = try #require(
       try JSONSerialization.jsonObject(with: Data(contentsOf: Self.locales.appending(path: "en.json")))
         as? [String: Any])
-    let app = Self.locales.appending(path: "../../../ios/Shelvr").standardized
+    let app = Self.locales.appending(path: "../apps/ios/Shelvr").standardized
     let files = try #require(FileManager.default.enumerator(at: app, includingPropertiesForKeys: nil))
       .compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" }
     #expect(files.isEmpty == false)

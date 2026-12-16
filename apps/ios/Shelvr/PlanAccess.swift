@@ -1,9 +1,9 @@
 import ShelvrKit
 import SwiftUI
 
-@MainActor @Observable
+@Observable
 final class PlanAccess {
-  struct Allowance: Decodable { let open: Bool; let limit, left: Int }
+  nonisolated struct Allowance: Decodable { let open: Bool; let limit, left: Int }
   private(set) var plan: ServerPlan?
   private(set) var allowance: Allowance?
   private(set) var receivedAllowance = false
@@ -12,18 +12,23 @@ final class PlanAccess {
   private var account: String?
 
   private(set) var pro = false
-  var loading: Bool { failed || plan == nil || (!pro && !receivedAllowance) }
-  var locked: Bool { !loading && !pro && allowance == nil }
+  private(set) var confirmed = false
+  var checkingPro: Bool { loading || (!pro && !confirmed) }
+  var loading: Bool { failed || plan == nil || (!pro && !receivedAllowance && confirmed) }
+  var locked: Bool { !loading && !pro && allowance == nil && confirmed }
   var restrictsPersonalAccess: Bool { loading || locked }
 
   func readPlan(_ backend: Backend) async {
-    plan = nil; pro = false; receivedAllowance = false; failed = false
+    plan = nil; pro = false; confirmed = false; receivedAllowance = false; failed = false
     account = backend.userID
     do {
-      for try await row in backend.query("subscriptions:getEntitlement", as: ServerPlan.self) {
+      for try await fetched in backend.fetchedQuery("subscriptions:getEntitlement", as: ServerPlan.self) {
         try Task.checkCancellation()
+        let row = fetched.value
         plan = row
         pro = row.entitled
+        confirmed = !fetched.cached
+        guard confirmed else { continue }
         if let event = PaywallFunnel.shared.observe(account: backend.userID, status: row.entitled ? row.status : nil) {
           Analytics.capture("entitlement_activated", event)
         }

@@ -39,9 +39,9 @@ test("Claude pins both dependencies and native executable without executing a mo
     "return `set -o pipefail; curl -fsSL https://claude.ai/install.sh | bash -s -- ${version}`;",
   );
   assert.doesNotMatch(result, /install\.sh|\| bash/);
-  assert.match(result, /claude-code-releases\/2\.1\.288\/linux-x64\/claude/);
+  assert.match(result, /claude-code-releases\/2\.1\.348\/linux-x64\/claude/);
   assert.match(result, /sha256sum --check --status/);
-  assert.match(result, /version !== "2\.1\.288"/);
+  assert.match(result, /version !== "2\.1\.348"/);
 });
 
 test("the GitHub MCP image is bound to an immutable OCI digest", () => {

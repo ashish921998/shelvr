@@ -173,7 +173,7 @@ struct SharedListView: View {
                   }
                 } label: {
                   Image(systemName: place.went ? "checkmark.seal.fill" : "seal")
-                    .frame(width: 44, height: 44)
+                    .frame(width: ShelvrStyle.hitTarget, height: ShelvrStyle.hitTarget)
                 }.buttonStyle(.borderless).disabled(writing.contains(place.id))
                   .accessibilityLabel(copy("passport.stampPlaceLabel", ["name": place.name]))
                   .accessibilityAddTraits(place.went ? .isSelected : [])
@@ -223,7 +223,7 @@ struct SharedListView: View {
     .task(id: id) {
       guard joined else { return }
       do {
-        for try await name in backend.query("users:getMyFirstName", as: String?.self) {
+        for try await name in backend.query("users:getMyFirstName", as: String?.self, live: true) {
           try Task.checkCancellation()
           if name == nil { askingName = prompts.claim(for: backend.sessionGeneration) }
           break

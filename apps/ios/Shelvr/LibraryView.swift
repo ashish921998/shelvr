@@ -50,8 +50,15 @@ struct LibraryView: View {
       if screen == .review && visible.isEmpty && pages.last?.isDone == true {
         ContentUnavailableView(copy("digest.emptyTitle"), systemImage: "checkmark.circle")
       } else if rows.isEmpty && screen != .review {
-        ContentUnavailableView(copy("homePlaces.emptyTitle"), systemImage: "bookmark",
-          description: Text(copy("homePlaces.emptyBody")))
+        ContentUnavailableView {
+          Label(copy("homePlaces.emptyTitle"), systemImage: "bookmark")
+        } description: {
+          Text(copy("homePlaces.emptyBody"))
+        } actions: {
+          if let link = AppLink("/how-to-share") {
+            NavigationLink(copy("addSheet.howToShare"), value: link).inkButton(palette)
+          }
+        }
       }
       ForEach(LibrarySave.days(visible), id: \.0) { day, saves in
         Section(dayTitle(day)) {
@@ -111,20 +118,21 @@ struct LibrarySaveRow: View {
   @Environment(\.copy) private var copy
   @Environment(\.palette) private var palette
   var body: some View {
-    HStack(spacing: featured ? 12 : nil) {
+    let side: CGFloat = featured ? 64 : 48
+    HStack(spacing: featured ? ShelvrStyle.Space.row : nil) {
       if let source = save.imageUrl ?? save.heroImageUrl, let url = URL(string: source) {
-        AsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: { Color.secondary.opacity(0.1) }
-          .frame(width: featured ? 56 : 48, height: featured ? 56 : 48)
-          .clipShape(.rect(cornerRadius: 14, style: .continuous))
+        AsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: { palette.frame }
+          .frame(width: side, height: side)
+          .clipShape(.rect(cornerRadius: ShelvrStyle.Radius.tile, style: .continuous))
           .accessibilityHidden(true)
       } else if featured {
-        Image(systemName: "bookmark").font(.title3).foregroundStyle(palette.muted)
-          .frame(width: 56, height: 56).background(palette.background, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-          .accessibilityHidden(true)
+        ClayArtwork(icon: .pin, side: 40)
+          .frame(width: side, height: side)
+          .background(palette.frame, in: RoundedRectangle(cornerRadius: ShelvrStyle.Radius.tile, style: .continuous))
       }
       VStack(alignment: .leading, spacing: featured ? 4 : nil) {
         Text(save.name(copy: copy)).lineLimit(2)
-          .font(featured ? .body.bold() : .body)
+          .font(featured ? .headline : .body)
         if featured, !metaParts.isEmpty {
           MetaLine(parts: metaParts)
         } else {
@@ -145,6 +153,6 @@ struct LibrarySaveRow: View {
   private var subtitle: String {
     if save.status == "processing" { return copy("homePlaces.noPlaceReading") }
     if let city = save.cities?.first, save.status == "ready" { return city }
-    return copy(save.status == "failed" || save.enrichment == "partial" ? "homePlaces.reviewFailed" : "homePlaces.noPlaceNone")
+    return copy(save.noPlaceKey)
   }
 }

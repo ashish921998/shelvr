@@ -7,6 +7,7 @@ struct MapPlaceSheet: View {
   let place: MapPlace
   let todayHours: PlaceDayHours?
   var userCoordinate: CLLocationCoordinate2D?
+  var visitCandidates: [MapPlace]?
   var open: (String) -> Void = { _ in }
 
   @Environment(Backend.self) private var backend
@@ -23,6 +24,10 @@ struct MapPlaceSheet: View {
   @State private var mapsDirections = false
   @State private var savesFailed = false
   @State private var savesAttempt = 0
+  @State private var streetPhoto: UIImage?
+  @State private var visits: [MapVisit]?
+  @State private var accountPlaces: [MapPlace]?
+  @State private var visitOperation = SocialOperation(placement: "mark_visited")
 
   private struct SavesRequest: Equatable { let session: UUID; let attempt: Int }
   private enum Tab: CaseIterable {
@@ -37,13 +42,20 @@ struct MapPlaceSheet: View {
       guard case let .finished(item?, resolvedSession) = self, resolvedSession == session else { return nil }
       return item.placemark.postalAddress?.street
     }
+
+    func fullAddress(in session: UUID) -> String? {
+      guard case let .finished(item?, resolvedSession) = self, resolvedSession == session,
+        let postal = item.placemark.postalAddress else { return nil }
+      return CNPostalAddressFormatter.string(from: postal, style: .mailingAddress)
+    }
   }
 
   var body: some View {
     let address = lookup.streetAddress(in: backend.sessionGeneration)?.trimmingCharacters(in: .whitespacesAndNewlines)
+    let fullAddress = lookup.fullAddress(in: backend.sessionGeneration)?.trimmingCharacters(in: .whitespacesAndNewlines)
     ScrollView {
       TimelineView(.everyMinute) { time in
-        let hours = todayHours?.display(on: time.date, locale: locale)
+        let hours = shownHours?.display(on: time.date, locale: locale)
         VStack(spacing: 0) {
           hero(palette)
           VStack(spacing: 18) {
@@ -52,7 +64,7 @@ struct MapPlaceSheet: View {
             tabs(palette)
             switch tab {
             case .saves: savesList(palette)
-            case .about: about(palette, address: address?.isEmpty == false ? address : nil, hours: hours)
+            case .about: about(palette, address: fullAddress?.isEmpty == false ? fullAddress : address?.isEmpty == false ? address : nil, hours: hours)
             }
           }
           .padding(.horizontal, 16)
@@ -68,25 +80,65 @@ struct MapPlaceSheet: View {
     .presentationDragIndicator(.hidden)
     .task(id: backend.sessionGeneration) { await loadMapItem() }
     .task(id: SavesRequest(session: backend.sessionGeneration, attempt: savesAttempt)) { await loadSaves() }
+    .task(id: place.id) { await loadStreetPhoto() }
+    .task(id: backend.sessionGeneration) { await watchVisit() }
+    .task(id: backend.sessionGeneration) { await watchAccountPlaces() }
     .alert(copy("common.unavailable"), isPresented: $mapsUnavailable) { Button(copy("common.close")) {} }
+    .socialOperation(visitOperation, failure: copy("errors.tryAgain"), close: copy("common.close"))
+  }
+
+  private func loadStreetPhoto() async {
+    guard place.photo == nil else { return }
+    streetPhoto = await PlacePhotos.shared.photo(for: .lookAround(place, size: 220))
+  }
+
+  private var visited: Bool? {
+    guard place.isSaved, let visits, let candidates = visitCandidates ?? accountPlaces else { return nil }
+    return MapVisit.isVisited(place, visits, among: candidates)
+  }
+
+  private var shownHours: PlaceDayHours? {
+    todayHours ?? accountPlaces.flatMap(place.sameVenue)?.todayHours
+  }
+
+  private func watchVisit() async {
+    visits = nil
+    guard place.isSaved else { return }
+    do {
+      for try await rows in backend.query("placeVisits:listVisits", as: [MapVisit].self) { visits = rows }
+    } catch { visits = nil }
+  }
+
+  private func watchAccountPlaces() async {
+    accountPlaces = nil
+    guard place.isSaved, visitCandidates == nil else { return }
+    do { for try await places in backend.savedMapPlaces() { accountPlaces = places } } catch { accountPlaces = nil }
+  }
+
+  private var shareURL: URL? {
+    var parts = URLComponents(string: "https://maps.apple.com/")
+    parts?.queryItems = [.init(name: "q", value: place.name), .init(name: "ll", value: "\(place.lat),\(place.lng)")]
+    return parts?.url
   }
 
   private var kindColor: Color { Color(uiColor: MapPinPalette.color(for: MapPinPalette.primaryKind(for: place))) }
 
   private func hero(_ palette: HomeChromePalette) -> some View {
     AsyncImage(url: place.photo) { phase in
+      let image = phase.image ?? streetPhoto.map { Image(uiImage: $0) }
       ZStack(alignment: .top) {
         CoverWash(height: 360, opacity: 0.55, fade: [.black, .black.opacity(0.7), .clear]) {
-          Color.clear.overlay { photo(phase) }.clipped()
+          Color.clear.overlay { photo(image) }.clipped()
         }
         Group {
-          if place.photo == nil {
+          if let image { image.resizable().scaledToFill() }
+          else if place.photo == nil {
             ZStack {
               kindColor
               if let emoji = place.emoji { Text(emoji).font(.system(size: 96)) }
               else { Image(systemName: "mappin").font(.system(size: 64, weight: .semibold)).foregroundStyle(.white) }
             }
-          } else { photo(phase) }
+          } else { kindColor }
         }
         .frame(width: 220, height: 220)
         .clipShape(RoundedRectangle(cornerRadius: 44, style: .continuous))
@@ -98,20 +150,38 @@ struct MapPlaceSheet: View {
     }
   }
 
-  @ViewBuilder private func photo(_ phase: AsyncImagePhase) -> some View {
-    if let image = phase.image { image.resizable().scaledToFill() } else { kindColor }
+  @ViewBuilder private func photo(_ image: Image?) -> some View {
+    if let image { image.resizable().scaledToFill() } else { kindColor }
   }
 
   private func topButtons(_ palette: HomeChromePalette) -> some View {
     HStack {
-      topButton("chevron.left", label: copy("common.close")) { dismiss() }
+      topButton("xmark", label: copy("common.close")) { dismiss() }
       Spacer()
       Menu {
+        if let visited {
+          Button {
+            let next = !visited
+            visitOperation.run {
+              try await backend.changeVisit(place, went: next)
+              Analytics.capture("city_place_visited", ["visited": next])
+            }
+          } label: {
+            Label(copy(visited ? "cityProgress.unmarkVisited" : "cityProgress.markVisited", ["name": place.name]),
+              systemImage: visited ? "checkmark.seal.fill" : "seal")
+          }
+          .disabled(visitOperation.busy)
+        }
+        if let shareURL {
+          ShareLink(item: shareURL, subject: Text(place.name), message: Text(place.name)) {
+            Label(copy("common.share"), systemImage: "square.and.arrow.up")
+          }
+        }
         Button { requestMaps(directions: false) } label: { Label(copy("plan.openMaps"), systemImage: "map") }
       } label: {
         CoverButton(symbol: "ellipsis", size: 44, font: .subheadline.weight(.semibold))
       }
-      .accessibilityLabel(copy("plan.openMaps"))
+      .accessibilityLabel(copy("aha.sheetMore"))
     }
     .padding(.horizontal, 16).padding(.top, 12)
     .buttonStyle(HomeChromePressStyle())
@@ -128,8 +198,18 @@ struct MapPlaceSheet: View {
         .multilineTextAlignment(.center)
         .accessibilityAddTraits(.isHeader)
         .fixedSize(horizontal: false, vertical: true)
-      let line = [address, distanceText].compactMap { $0 }.joined(separator: " · ")
-      if !line.isEmpty { Text(line).font(.subheadline).foregroundStyle(palette.muted).multilineTextAlignment(.center) }
+      let distance = distanceText
+      if address != nil || distance != nil {
+        HStack(spacing: 0) {
+          if let address { Text(address).lineLimit(1).truncationMode(.tail) }
+          if address != nil, distance != nil { Text(" · ").fixedSize() }
+          if let distance { Text(distance).lineLimit(1).fixedSize() }
+        }
+        .font(.subheadline).foregroundStyle(palette.muted)
+        .accessibilityElement(children: .combine)
+      } else if place.appleId != nil {
+        Text(" ").font(.subheadline).accessibilityHidden(true)
+      }
       if let text = hoursText(hours) {
         Text(text).font(.subheadline).foregroundStyle(palette.muted).multilineTextAlignment(.center)
       }
@@ -167,12 +247,17 @@ struct MapPlaceSheet: View {
   private func actionTiles(_ palette: HomeChromePalette) -> some View {
     let openingMaps = mapsRequestSession == backend.sessionGeneration
     return HStack(spacing: 8) {
-      if let phoneURL { tile("phone.fill", copy("placePage.call"), palette) { openURL(phoneURL) } }
+      if place.appleId != nil { linkTile("phone.fill", copy("placePage.call"), phoneURL, palette) }
       tile("location.fill", copy("trip.directions"), palette) { requestMaps(directions: true) }
         .disabled(openingMaps).opacity(openingMaps ? 0.65 : 1)
-      if let websiteURL { tile("globe", copy("placePage.website"), palette) { openURL(websiteURL) } }
+      if place.appleId != nil { linkTile("globe", copy("placePage.website"), websiteURL, palette) }
     }
     .buttonStyle(HomeChromePressStyle())
+  }
+
+  private func linkTile(_ symbol: String, _ title: String, _ url: URL?, _ palette: HomeChromePalette) -> some View {
+    tile(symbol, title, palette) { if let url { openURL(url) } }
+      .disabled(url == nil).opacity(url == nil ? 0 : 1).accessibilityHidden(url == nil)
   }
 
   private func tile(_ symbol: String, _ title: String, _ palette: HomeChromePalette,
@@ -191,11 +276,12 @@ struct MapPlaceSheet: View {
   private func tabs(_ palette: HomeChromePalette) -> some View {
     HStack(spacing: 0) {
       ForEach(Tab.allCases, id: \.self) { item in
-        Button { withAnimation(.snappy) { tab = item } } label: {
+        Button { tab = item } label: {
           VStack(spacing: 8) {
             Text(copy(item.key)).font(.subheadline.weight(.semibold))
               .foregroundStyle(tab == item ? palette.foreground : palette.muted)
             Rectangle().fill(tab == item ? palette.ink : palette.border).frame(height: tab == item ? 2.5 : 1)
+              .frame(height: 2.5, alignment: .bottom)
           }
           .frame(maxWidth: .infinity).frame(minHeight: 44)
           .contentShape(Rectangle())
@@ -245,7 +331,8 @@ struct MapPlaceSheet: View {
   }
 
   @ViewBuilder private func about(_ palette: HomeChromePalette, address: String?, hours: PlaceDayHours.Display?) -> some View {
-    let context = [place.kinds.first.map { copy($0.labelKey) }, place.city].compactMap { $0 }.joined(separator: " · ")
+    let city = place.city.flatMap { address?.localizedCaseInsensitiveContains($0) == true ? nil : $0 }
+    let context = [place.kinds.first.map { copy($0.labelKey) }, city].compactMap { $0 }.joined(separator: " · ")
     let rows: [(String, String)] = [
       address.map { ("mappin", $0) }, hoursText(hours).map { ("clock", $0) },
       context.isEmpty ? nil : ("tag", context)

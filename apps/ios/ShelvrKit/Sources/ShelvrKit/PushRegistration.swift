@@ -176,6 +176,10 @@ struct PushTokenStore {
 
   static func registrationID(bearer: String, installSecret: String) throws -> UUID {
     guard let subject = JWT.claims(of: bearer)?.sub, !subject.isEmpty else { throw AuthSessionError.notSignedIn }
+    return registrationID(subject: subject, installSecret: installSecret)
+  }
+
+  static func registrationID(subject: String, installSecret: String) -> UUID {
     let mac = HMAC<SHA256>.authenticationCode(for: Data(subject.utf8), using: SymmetricKey(data: Data(installSecret.utf8)))
     var bytes = Array(mac.prefix(16))
     bytes[6] = (bytes[6] & 0x0f) | 0x80

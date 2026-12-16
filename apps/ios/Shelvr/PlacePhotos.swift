@@ -1,17 +1,23 @@
 import MapKit
 import ShelvrKit
-import UIKit
+import SwiftUI
 
 @MainActor final class PlacePhotos {
   enum Source {
     case url(URL)
-    case lookAround(MapPlace)
+    case cover(URL, pixels: Int)
+    case lookAround(MapPlace, size: CGFloat = 104)
     case spot(CLLocationCoordinate2D)
+
+    static func thumbnail(for place: MapPlace) -> Self {
+      place.photo.map(Self.url) ?? .lookAround(place)
+    }
 
     var id: String {
       switch self {
       case .url(let url): "url " + url.absoluteString
-      case .lookAround(let place): "look " + place.id
+      case .cover(let url, let pixels): "url \(pixels) " + url.absoluteString
+      case .lookAround(let place, let size): "look \(Int(size)) " + place.id
       case .spot(let point): "spot \(point.latitude),\(point.longitude)"
       }
     }
@@ -36,8 +42,10 @@ import UIKit
     let task = Task {
       switch source {
       case .url(let url): try await Self.thumbnail(url)
-      case .lookAround(let place): try await Self.lookAround(appleId: place.appleId, at: .init(latitude: place.lat, longitude: place.lng))
-      case .spot(let point): try await Self.lookAround(appleId: nil, at: point)
+      case .cover(let url, let pixels): try await Self.thumbnail(url, pixels: pixels)
+      case .lookAround(let place, let size):
+        try await Self.lookAround(appleId: place.appleId, at: .init(latitude: place.lat, longitude: place.lng), size: size)
+      case .spot(let point): try await Self.lookAround(appleId: nil, at: point, size: 104)
       }
     }
     pending[id] = task
@@ -48,15 +56,15 @@ import UIKit
     return image
   }
 
-  @concurrent private static func thumbnail(_ url: URL) async throws -> UIImage? {
-    switch await SavedThumbnail.fetch(url, pixels: 120, session: .shared) {
+  @concurrent private static func thumbnail(_ url: URL, pixels: Int = 120) async throws -> UIImage? {
+    switch await SavedThumbnail.fetch(url, pixels: pixels, session: .shared) {
     case .image(let data): return UIImage(data: data)
     case .retry: throw URLError(.networkConnectionLost)
     case .unavailable: return nil
     }
   }
 
-  private nonisolated static func lookAround(appleId: String?, at point: CLLocationCoordinate2D) async throws -> UIImage? {
+  private nonisolated static func lookAround(appleId: String?, at point: CLLocationCoordinate2D, size: CGFloat) async throws -> UIImage? {
     var scene: MKLookAroundScene?
     if let raw = appleId, let identifier = MKMapItem.Identifier(rawValue: raw),
       let item = try? await MKMapItemRequest(mapItemIdentifier: identifier).mapItem {
@@ -67,8 +75,29 @@ import UIKit
     }
     guard let scene else { return nil }
     let options = MKLookAroundSnapshotter.Options()
-    options.size = CGSize(width: 104, height: 104)
+    options.size = CGSize(width: size, height: size)
     options.pointOfInterestFilter = .excludingAll
     return try await MKLookAroundSnapshotter(scene: scene, options: options).snapshot.image
+  }
+}
+
+struct PlacePhoto<Placeholder: View>: View {
+  let source: PlacePhotos.Source
+  @ViewBuilder let placeholder: () -> Placeholder
+  @State private var image: UIImage?
+
+  var body: some View {
+    Group {
+      if let image = image ?? PlacePhotos.shared.cached(source) {
+        Image(uiImage: image).resizable().scaledToFill()
+      } else {
+        placeholder()
+      }
+    }
+    .task(id: source.id) {
+      image = PlacePhotos.shared.cached(source)
+      let loaded = await PlacePhotos.shared.photo(for: source)
+      if !Task.isCancelled { image = loaded }
+    }
   }
 }

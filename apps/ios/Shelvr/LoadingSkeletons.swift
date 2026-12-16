@@ -4,7 +4,7 @@ import SwiftUI
 private let filler = "Saved place title here"
 
 struct SkeletonSaveRows: View {
-  enum Style { case save, trip, card(radius: CGFloat) }
+  enum Style { case save, recent, trip, card(radius: CGFloat) }
 
   var count = 6
   var style = Style.save
@@ -23,6 +23,14 @@ struct SkeletonSaveRows: View {
         thumbnail(48, corner: 14)
         VStack(alignment: .leading) {
           Text(verbatim: filler).lineLimit(2)
+          Text(verbatim: "City name").font(.caption)
+        }
+      }
+    case .recent:
+      HStack(spacing: ShelvrStyle.Space.row) {
+        thumbnail(64, corner: ShelvrStyle.Radius.tile)
+        VStack(alignment: .leading, spacing: ShelvrStyle.Space.tight) {
+          Text(verbatim: filler).font(.headline).lineLimit(2)
           Text(verbatim: "City name").font(.caption)
         }
       }
@@ -65,19 +73,44 @@ struct SkeletonCityGrid: View {
 
 struct SkeletonCityPlaces: View {
   let palette: HomeChromePalette
-  var showsMedia = true
+  var showsPhoto = true
+  @Environment(\.copy) private var copy
 
   var body: some View {
     ScrollView {
-      VStack(alignment: .leading, spacing: 12) {
-        if showsMedia { block(height: 200, corner: 24) }
-        Text(verbatim: "12 places · 3 visited").font(.caption.weight(.semibold))
+      VStack(alignment: .leading, spacing: 0) {
+        if showsPhoto { palette.frame.frame(height: CityPlacesView.heroHeight).accessibilityHidden(true) }
+        VStack(alignment: .leading, spacing: ShelvrStyle.Space.focus) {
+          VStack(alignment: .leading, spacing: ShelvrStyle.Space.related) {
+            Text(verbatim: "City name").displayFont(.title)
+            Text(verbatim: "12 places · 3 visited").font(.caption.weight(.semibold))
+          }
           .redacted(reason: .placeholder).accessibilityHidden(true)
-        if showsMedia { block(height: 220, corner: 20) }
-        SkeletonSaveRows(count: 4, style: .card(radius: 20))
+          block(height: 76, corner: ShelvrStyle.Radius.action)
+          LazyVGrid(columns: [GridItem(.flexible(), spacing: ShelvrStyle.Space.row), GridItem(.flexible())],
+            spacing: ShelvrStyle.Space.screen) {
+            ForEach(0..<4, id: \.self) { _ in
+              palette.frame.aspectRatio(1.1, contentMode: .fit)
+                .clipShape(.rect(cornerRadius: ShelvrStyle.Radius.card, style: .continuous))
+                .accessibilityHidden(true)
+            }
+          }
+        }
+        .padding(.horizontal, ShelvrStyle.Space.screen)
+        .padding(.top, showsPhoto ? ShelvrStyle.Space.focus : ShelvrStyle.Space.related)
+        .background {
+          if showsPhoto {
+            UnevenRoundedRectangle(topLeadingRadius: ShelvrStyle.Radius.story, topTrailingRadius: ShelvrStyle.Radius.story,
+              style: .continuous).fill(palette.background)
+          }
+        }
+        .padding(.top, showsPhoto ? -ShelvrStyle.Radius.story : 0)
       }
-      .padding(.horizontal, 20).padding(.vertical, 12)
-    }.scrollDisabled(true)
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel(copy("common.loading"))
+    }
+    .scrollDisabled(true)
+    .ignoresSafeArea(.container, edges: showsPhoto ? Edge.Set.top : Edge.Set())
   }
 
   private func block(height: CGFloat, corner: CGFloat) -> some View {

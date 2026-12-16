@@ -10,6 +10,7 @@ import {
   newConvexTest,
   setTestConsent,
   type TestBackend,
+  insertSave,
 } from "./test.setup";
 
 type Save = {
@@ -129,7 +130,7 @@ async function setup(
     const itemIds: Id<"items">[] = [];
     for (const save of saves) {
       itemIds.push(
-        await ctx.db.insert("items", {
+        await insertSave(ctx, {
           userId,
           type: "link",
           status: "ready",
@@ -515,6 +516,31 @@ describe("makeDatePlan", () => {
       expect(starts).toEqual([{ name: "Fábrica", ...CHIADO, appleId }]);
     },
   );
+
+  it("lists only the kinds of date a city's saves can start", async () => {
+    const coffee: Save = {
+      title: "Best flat white",
+      places: ["Fábrica"],
+      pins: [{ name: "Fábrica", ...CHIADO, category: "Cafe" }],
+      tags: ["coffee"],
+    };
+    const dinner: Save = {
+      title: "Ramen night",
+      places: ["Ramen Shop"],
+      pins: [{ name: "Ramen Shop", ...near(2), category: "Restaurant" }],
+      tags: ["food"],
+    };
+    const coffeeOnly = await setup([coffee]);
+    expect(
+      await coffeeOnly.t.query(api.datePlanData.listDateKinds, {
+        city: "Lisbon",
+      }),
+    ).toEqual(["lowkey"]);
+    const both = await setup([coffee, dinner]);
+    expect(
+      await both.t.query(api.datePlanData.listDateKinds, { city: "Lisbon" }),
+    ).toEqual(["classic", "lowkey"]);
+  });
 
   it("lists a venue saved twice with slightly different pins once as a first spot", async () => {
     const coffee = (at: { lat: number; lng: number }): Save => ({

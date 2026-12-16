@@ -26,7 +26,7 @@ import {
 import {
   feedbackDeliveryStatusValidator,
   feedbackPlatformValidator,
-  feedbackSurfaceValidator,
+  feedbackStoredSurfaceValidator,
 } from "./model/feedbackFields";
 import {
   tripDayValidator,
@@ -50,9 +50,11 @@ export default defineSchema({
     appleRefreshToken: v.optional(v.string()),
     deleting: v.optional(v.boolean()),
     cityStampsClaimedAt: v.optional(v.number()),
+    emailKey: v.optional(v.string()),
   })
     .index("email", ["email"])
-    .index("phone", ["phone"]),
+    .index("phone", ["phone"])
+    .index("by_email_key", ["emailKey"]),
 
   appleTokens: defineTable({
     userId: v.id("users"),
@@ -231,6 +233,13 @@ export default defineSchema({
     placePins: v.optional(placePinsValidator),
     storageId: v.optional(v.id("_storage")),
     heroImageUrl: v.optional(v.string()),
+    type: v.optional(
+      v.union(v.literal("image"), v.literal("link"), v.literal("note")),
+    ),
+    title: v.optional(v.string()),
+    url: v.optional(v.string()),
+    siteName: v.optional(v.string()),
+    author: v.optional(v.string()),
   })
     .index("by_user_and_savedAt", ["userId", "savedAt"])
     .index("by_item", ["itemId"]),
@@ -263,6 +272,7 @@ export default defineSchema({
       ),
     ),
     intents: v.optional(v.array(intentValidator)),
+    savedAt: v.optional(v.number()),
   })
     .index("by_space", ["spaceId"])
     .index("by_space_and_status", ["spaceId", "status"])
@@ -271,6 +281,10 @@ export default defineSchema({
     .index("by_user", ["userId"]),
 
   itemOperations: defineTable({
+    shareCredential: v.optional(v.id("captureTokens")),
+    sharePreview: v.optional(
+      v.object({ runId: v.string(), names: v.array(v.string()) }),
+    ),
     userId: v.string(),
     operationId: v.string(),
     kind: v.union(v.literal("image"), v.literal("link"), v.literal("note")),
@@ -317,7 +331,7 @@ export default defineSchema({
   feedbackSubmissions: defineTable({
     userId: v.string(),
     message: v.string(),
-    surface: feedbackSurfaceValidator,
+    surface: feedbackStoredSurfaceValidator,
     platform: v.optional(feedbackPlatformValidator),
     appVersion: v.optional(v.string()),
     buildVariant: v.optional(v.string()),
@@ -347,7 +361,11 @@ export default defineSchema({
   })
     .index("by_user", ["userId"])
     .index("by_user_and_enabled", ["userId", "enabled"])
-    .index("by_token", ["token"]),
+    .index("by_token", ["token"])
+    .index("by_installSecretHash_and_enabled", [
+      "installSecretHash",
+      "enabled",
+    ]),
 
   pushProviderTokens: defineTable({
     provider: v.union(v.literal("apns"), v.literal("fcm")),
@@ -523,6 +541,7 @@ export default defineSchema({
     pace: tripPaceValidator,
     interests: v.array(tripInterestValidator),
     stay: v.optional(tripStayValidator),
+    dayStarts: v.optional(v.array(v.union(v.string(), v.null()))),
     stopCount: v.number(),
     savedCount: v.number(),
   })
@@ -558,6 +577,7 @@ export default defineSchema({
     slot: v.optional(tripSlotValidator),
     time: v.optional(v.string()),
     note: v.optional(v.string()),
+    minutes: v.optional(v.number()),
   })
     .index("by_trip_and_day", ["tripId", "day", "order"])
     .index("by_user", ["userId"]),
@@ -604,6 +624,7 @@ export default defineSchema({
     .index("by_item_and_added_by", ["itemId", "addedBy"]),
 
   captureTokens: defineTable({
+    shareSessionId: v.optional(v.id("authSessions")),
     userId: v.id("users"),
     tokenHash: v.string(),
     createdAt: v.number(),
@@ -675,6 +696,7 @@ export default defineSchema({
   tripEveReminders: defineTable({
     userId: v.string(),
     tripId: v.id("tripPlans"),
+    startDate: v.optional(v.string()),
     createdAt: v.number(),
     deliveredAt: v.optional(v.number()),
     deliveryStatus: v.union(

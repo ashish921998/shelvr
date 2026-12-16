@@ -12,37 +12,32 @@ struct HomeBarPressStyle: ButtonStyle {
 
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
-      .scaleEffect(configuration.isPressed && !reduceMotion ? 0.86 : 1)
+      .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
       .opacity(configuration.isPressed ? 0.7 : 1)
-      .animation(.spring(duration: 0.3, bounce: 0.45), value: configuration.isPressed)
+      .animation(configuration.isPressed ? .easeOut(duration: 0.12) : .spring(duration: 0.3, bounce: 0),
+        value: configuration.isPressed)
   }
 }
 
 struct HomeActionCard: View {
-  enum Emphasis { case primary, standard, secondary }
-
   let title: String
   let detail: String
   let symbol: String
   let palette: HomeChromePalette
-  var emphasis: Emphasis = .standard
   let action: () -> Void
 
   var body: some View {
-    let primary = emphasis == .primary
-    let secondary = emphasis == .secondary
-    let shape = RoundedRectangle(cornerRadius: 18)
+    let shape = RoundedRectangle(cornerRadius: ShelvrStyle.Radius.action)
     Button(action: action) {
       HStack(spacing: 14) {
         Image(systemName: symbol)
-          .font(.system(size: secondary ? 19 : 24, weight: .medium))
-          .foregroundStyle(secondary ? palette.muted : palette.primaryText)
-          .frame(width: secondary ? 40 : 52, height: secondary ? 40 : 52)
-          .background(secondary ? palette.background : palette.primaryText.opacity(0.10),
-            in: RoundedRectangle(cornerRadius: 12))
+          .font(.system(size: 24, weight: .medium))
+          .foregroundStyle(palette.primaryText)
+          .frame(width: ShelvrStyle.tileSide, height: ShelvrStyle.tileSide)
+          .background(palette.primaryText.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
           .accessibilityHidden(true)
         VStack(alignment: .leading, spacing: 3) {
-          Text(title).font(secondary ? .headline.bold() : .title3.bold())
+          Text(title).font(.title3.bold())
             .foregroundStyle(palette.foreground)
           Text(detail).font(.subheadline)
             .foregroundStyle(palette.muted)
@@ -54,12 +49,9 @@ struct HomeActionCard: View {
           .foregroundStyle(palette.muted)
           .accessibilityHidden(true)
       }
-      .padding(secondary ? 12 : 16)
-      .background {
-        shape.fill(palette.surface)
-        if primary { shape.fill(Color("AccentColor").opacity(0.13)) }
-      }
-      .overlay { shape.strokeBorder(primary ? palette.primaryText.opacity(0.30) : palette.border) }
+      .padding(16)
+      .background { shape.fill(palette.surface) }
+      .overlay { shape.strokeBorder(palette.border) }
       .contentShape(shape)
     }
     .buttonStyle(HomeChromePressStyle())
@@ -74,9 +66,16 @@ struct HomeChromePalette {
   let action, onAction, stroke, well, window, windowText: Color
   let mapStyle: MapStyle
   let stampInks: [Color]
+  let tripDays: [Color]
+  let onTripDay: Color
+  let danger: Color
   let shadow = Color(rgb: 0x2b2418)
+  let ticket = Color(rgb: 0xfff2d1)
+  let honey = ShelvrStyle.accent
+  let onHoney = Color(rgb: 0x1e1b16)
+  let onTicket = Color.black
+  let onPhoto = Color.white
   private let raisedSurface: Color?
-  private let quietIcons: Bool
 
   init(_ scheme: ColorScheme) {
     background = Color(.background)
@@ -97,8 +96,10 @@ struct HomeChromePalette {
       windowText = .white
       mapStyle = .standard
       raisedSurface = nil
-      quietIcons = false
       stampInks = [0xb3261e, 0x176b3a, 0x1f56b8, 0x6b3fb0, 0x095f63, 0x7d5100].map(Color.init(rgb:))
+      tripDays = [0xc25100, 0x15803d, 0x7a45c9, 0x8f6b00, 0x2563c9].map(Color.init(rgb:))
+      onTripDay = .white
+      danger = Color(rgb: 0xa8452a)
     } else {
       frame = Color(rgb: 0x25221d)
       surface = frame
@@ -114,9 +115,15 @@ struct HomeChromePalette {
       windowText = foreground
       mapStyle = .standard(emphasis: .muted, pointsOfInterest: .excludingAll)
       raisedSurface = Color(rgb: 0x2e2a24)
-      quietIcons = true
       stampInks = [0xf08b80, 0x6fcf8c, 0x7fabf5, 0xb79af2, 0x52cbd0, 0xe3b45a].map(Color.init(rgb:))
+      tripDays = [0xe8833a, 0x3fae62, 0xa98bf0, 0xe3c24a, 0x6f9cf5].map(Color.init(rgb:))
+      onTripDay = Color(rgb: 0x191510)
+      danger = Color(rgb: 0xe07a58)
     }
+  }
+
+  func tripDay(_ day: Int) -> Color {
+    day < 1 ? muted : tripDays[(day - 1) % tripDays.count]
   }
 
   var raised: HomeChromePalette {
@@ -127,8 +134,6 @@ struct HomeChromePalette {
     palette.surface = raisedSurface
     return palette
   }
-
-  func icon(_ tint: Color) -> Color { quietIcons ? muted : tint }
 }
 
 extension EnvironmentValues {

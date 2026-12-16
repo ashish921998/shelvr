@@ -3,11 +3,11 @@ import SwiftUI
 
 struct CityMapCardView: View {
   let city: String
-  @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
+  @Environment(\.palette) private var palette
 
   var body: some View {
-    SocialQuery(query: "items:listCityItems", arguments: ["city": city], type: [LibrarySave].self) { saves in
+    SocialQuery(query: "items:listCitySaves", arguments: ["city": city], type: [LibrarySave].self) { saves in
       SocialQuery(query: "placeVisits:listVisits", type: [MapVisit].self) { visits in
         let pins = CityPlace.pins(in: saves)
         let went = CityPlace.visited(visits, among: pins)
@@ -49,7 +49,7 @@ struct CityMapCardView: View {
       Text(copy("cityCard.footer")).font(.headline)
     }
     .padding(24).frame(width: 320, height: 320 * 16 / 9)
-    .foregroundStyle(.black).background(Color(red: 1, green: 0.95, blue: 0.82), in: RoundedRectangle(cornerRadius: 18))
+    .foregroundStyle(palette.onTicket).background(palette.ticket, in: .rect(cornerRadius: ShelvrStyle.Radius.card, style: .continuous))
     .padding(.vertical)
   }
 }

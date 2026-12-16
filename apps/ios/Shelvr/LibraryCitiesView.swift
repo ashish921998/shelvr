@@ -18,23 +18,28 @@ struct LibraryCitiesView: View {
             description: Text(copy("homePlaces.emptyBody")))
         } else {
           ScrollView {
-            LazyVGrid(columns: [.init(.adaptive(minimum: 145))], spacing: 16) {
+            LazyVGrid(columns: [.init(.adaptive(minimum: 150), spacing: ShelvrStyle.Space.row)], spacing: ShelvrStyle.Space.screen) {
               ForEach(cities) { city in
                 let link = AppLink.city(city.city)
                 NavigationLink(value: link) {
-                  VStack(alignment: .leading) {
-                    Color.secondary.opacity(0.12)
-                      .frame(height: 140)
+                  VStack(alignment: .leading, spacing: ShelvrStyle.Space.related) {
+                    palette.frame.aspectRatio(1, contentMode: .fit)
                       .overlay { LibraryCityPhoto(city: city) }
-                      .clipShape(.rect(cornerRadius: 10))
-                    Text(city.city).font(.headline)
-                    if let count = city.placeCount {
-                      Label(count.formatted(), systemImage: "mappin").font(.caption)
+                      .overlay { if LibraryCityPhoto.candidates(for: city).isEmpty { ClayArtwork(icon: .city, side: 64) } }
+                      .clipShape(.rect(cornerRadius: ShelvrStyle.Radius.card, style: .continuous))
+                      .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                      Text(city.city).font(.headline).lineLimit(2)
+                      if let count = city.placeCount {
+                        Text(copy("passport.placesCount", count: count)).font(.subheadline).foregroundStyle(palette.muted)
+                      }
                     }
+                    .accessibilityElement(children: .combine)
                   }
-                }.buttonStyle(.plain)
+                }.buttonStyle(HomeChromePressStyle())
               }
-            }.padding()
+            }
+            .padding(.horizontal, ShelvrStyle.Space.screen).padding(.vertical, ShelvrStyle.Space.row)
           }
         }
       } else { SkeletonCityGrid() }

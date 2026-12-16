@@ -30,6 +30,11 @@ function removedPin(removal: Removal, pin: Placed): boolean {
 
 type Label = { key: string; cities: string[]; area: string };
 
+export type PlaceFields = Pick<
+  Doc<"items">,
+  "_creationTime" | "cities" | "places" | "intents" | "placePins"
+>;
+
 function parseLabel(value: string, cities: readonly string[]): Label {
   const known = new Set(cities.map(placeKey));
   const parts = splitSavedPlace(value)
@@ -76,7 +81,7 @@ export function removalsSince<Row extends Removal>(
   return removals.filter((row) => savedAt <= row._creationTime);
 }
 
-function placeLabels(item: Doc<"items">): Label[] {
+function placeLabels(item: PlaceFields): Label[] {
   return [
     ...(item.places ?? []),
     ...(item.intents ?? [])
@@ -85,7 +90,7 @@ function placeLabels(item: Doc<"items">): Label[] {
   ].map((value) => parseLabel(value, item.cities ?? []));
 }
 
-function namesPlaceIn(item: Doc<"items">, city: string): boolean {
+function namesPlaceIn(item: PlaceFields, city: string): boolean {
   return (
     pinsForCity(item, city).length > 0 ||
     item.placePins?.some((pin) => !pin.city) ||
@@ -100,10 +105,10 @@ function namesPlaceIn(item: Doc<"items">, city: string): boolean {
   );
 }
 
-export function visibleItemPlaces(
-  item: Doc<"items">,
+export function visibleItemPlaces<T extends PlaceFields>(
+  item: T,
   removals: readonly Removal[],
-): Doc<"items"> {
+): T {
   const applicable = removalsSince(removals, item._creationTime);
   if (!applicable.length) return item;
   const cities = item.cities ?? [];
@@ -146,10 +151,10 @@ export function visibleItemPlaces(
   };
 }
 
-export function visibleCitySave(
-  item: Doc<"items">,
+export function visibleCitySave<T extends PlaceFields>(
+  item: T,
   removals: readonly Removal[],
-): Doc<"items"> {
+): T {
   const visible = visibleItemPlaces(item, removals);
   return visible === item
     ? item

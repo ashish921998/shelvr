@@ -1,12 +1,14 @@
+import ShelvrInbox
 import ShelvrKit
 import SwiftUI
 import UserNotifications
 
 struct AccountSettingsView: View {
   @Environment(\.scenePhase) private var phase
-  @EnvironmentObject private var pushDevice: PushDevice
+  @Environment(PushDevice.self) private var pushDevice
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
+  @Environment(\.palette) private var palette
   @State private var confirming = false
   @State private var deleting = false
   @State private var failure = false
@@ -19,25 +21,31 @@ struct AccountSettingsView: View {
       Section {
         SaveReminderPreference()
         if denied, let settings = URL(string: UIApplication.openNotificationSettingsURLString) {
-          Link(copy("permissions.openSettings"), destination: settings)
+          Link(destination: settings) { SettingsRowLabel(title: copy("permissions.openSettings"), external: true) }
         }
-        Button(copy("pro.restore")) { restored = false; billing = .restore }
-        if restored { Text(copy("pro.restoredTitle")).foregroundStyle(.secondary) }
-        Button(copy("pro.manage")) { billing = .manage }
         if pushDevice.blockedSession == backend.sessionGeneration {
           Text(copy("notifications.previousAccount")).foregroundStyle(.secondary)
         }
-        Link(copy("support.contact"), destination: URL(string: "mailto:ashish921998@zohomail.in?subject=Shelvr%20Support")!)
-        Link(copy("legal.terms"), destination: URL(string: "https://tryshelvr.app/terms")!)
-        Link(copy("legal.privacy"), destination: URL(string: "https://tryshelvr.app/privacy")!)
+      }
+      Section {
+        Button(copy("pro.restore")) { restored = false; billing = .restore }
+        if restored { Text(copy("pro.restoredTitle")).foregroundStyle(.secondary) }
+        Button { billing = .manage } label: { SettingsRowLabel(title: copy("pro.manage")) }
+      }
+      Section {
+        Link(destination: SupportConversation.contactURL) {
+          SettingsRowLabel(title: copy("support.contact"), external: true)
+        }
+        Link(destination: URL(string: "https://tryshelvr.app/terms")!) { SettingsRowLabel(title: copy("legal.terms"), external: true) }
+        Link(destination: URL(string: "https://tryshelvr.app/privacy")!) { SettingsRowLabel(title: copy("legal.privacy"), external: true) }
       }
       RefundSharingPreference()
       Section {
-        Button(copy(deleting ? "account.deleting" : "account.delete"), role: .destructive) {
-          confirming = true
+        Button(role: .destructive) { confirming = true } label: {
+          Text(copy(deleting ? "account.deleting" : "account.delete")).foregroundStyle(palette.danger).frame(maxWidth: .infinity)
         }
         .disabled(deleting)
-        if failure { Text(copy("account.deleteFailed")).foregroundStyle(.red) }
+        if failure { Text(copy("account.deleteFailed")).foregroundStyle(palette.danger) }
       }
     }
     .navigationTitle(copy("profile.settings"))
@@ -63,7 +71,32 @@ struct AccountSettingsView: View {
     failure = false
     Task {
       defer { deleting = false }
-      do { try await backend.deleteAccount() } catch { Analytics.failure("account_deletion_failed"); failure = true }
+      do {
+        try await backend.deleteAccount()
+        do { try ShareInbox.system()?.discardAll() } catch { Analytics.failure("share_inbox_discard_failed") }
+      } catch { Analytics.failure("account_deletion_failed"); failure = true }
+    }
+  }
+}
+
+struct SettingsRowLabel: View {
+  let title: String
+  var systemImage: String?
+  var external = false
+  @Environment(\.palette) private var palette
+
+  var body: some View {
+    HStack {
+      if let systemImage {
+        Label { Text(title).foregroundStyle(palette.foreground) } icon: { Image(systemName: systemImage) }
+      } else {
+        Text(title).foregroundStyle(palette.foreground)
+      }
+      Spacer(minLength: 8)
+      Image(systemName: external ? "arrow.up.right" : "chevron.right")
+        .font(.footnote.weight(.semibold))
+        .foregroundStyle(Color(.tertiaryLabel))
+        .accessibilityHidden(true)
     }
   }
 }

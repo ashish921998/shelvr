@@ -193,6 +193,7 @@ export async function insertMembership(
     spaceId: Id<"spaces">;
     itemId: Id<"items">;
     status: MembershipStatus;
+    savedAt: number;
   },
 ): Promise<Id<"spaceItems">> {
   const id = await ctx.db.insert("spaceItems", args);

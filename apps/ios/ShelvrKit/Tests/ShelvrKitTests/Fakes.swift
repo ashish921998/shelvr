@@ -15,8 +15,15 @@ final class MemoryVault: TokenVault {
     self.onDelete = onDelete
   }
 
+  private let locked = Mutex(false)
+
   var tokens: AuthTokens? { stored.withLock { $0 } }
-  func read() -> AuthTokens? { tokens }
+  func lock(_ isLocked: Bool) { locked.withLock { $0 = isLocked } }
+  func read() -> AuthTokens? { try? checkedRead() }
+  func checkedRead() throws -> AuthTokens? {
+    if locked.withLock({ $0 }) { throw AuthSessionError.sessionStorageUnavailable }
+    return tokens
+  }
   @discardableResult
   func write(_ tokens: AuthTokens?) -> Bool {
     if tokens == nil { onDelete() }
@@ -122,8 +129,8 @@ final class Clock: Sendable {
   func advance(_ seconds: TimeInterval) { current.withLock { $0 += seconds } }
 }
 
-func jwt(lifetime: TimeInterval, issuedAt: TimeInterval = 1_800_000_000) -> String {
-  let claims = #"{"sub":"user","iat":\#(Int(issuedAt)),"exp":\#(Int(issuedAt + lifetime))}"#
+func jwt(lifetime: TimeInterval, issuedAt: TimeInterval = 1_800_000_000, subject: String = "user") -> String {
+  let claims = #"{"sub":"\#(subject)","iat":\#(Int(issuedAt)),"exp":\#(Int(issuedAt + lifetime))}"#
   let payload = Data(claims.utf8).base64EncodedString()
     .replacingOccurrences(of: "+", with: "-")
     .replacingOccurrences(of: "/", with: "_")

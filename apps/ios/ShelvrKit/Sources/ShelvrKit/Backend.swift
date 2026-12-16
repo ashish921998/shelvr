@@ -1,6 +1,7 @@
 import Combine
 import ConvexMobile
 import Foundation
+import Network
 import Observation
 import ShelvrInbox
 
@@ -15,13 +16,27 @@ public final class Backend {
 
   public private(set) var sessionGeneration = UUID()
   public private(set) var status = Status.starting {
-    didSet { if status != oldValue { sessionGeneration = UUID() } }
+    didSet {
+      if status != oldValue { sessionGeneration = UUID() }
+      if status == .signedOut {
+        cache.keep(only: nil)
+        URLCache.shared.removeAllCachedResponses()
+      }
+    }
   }
+  public private(set) var socketConnected = false
+  public private(set) var networkReachable = true
+  public var isOffline: Bool { status == .signedIn && (!networkReachable || !socketConnected) }
+  public let cache: QueryCache
   public let environment: AppEnvironment
-  public let client: ConvexClientWithAuth<String>
+  public let client: BackendClient
   private let session: AuthSession
   @ObservationIgnored private var authWatch: AnyCancellable?
+  @ObservationIgnored private var socketWatch: AnyCancellable?
+  @ObservationIgnored private var refusalWatch: Task<Void, Never>?
+  @ObservationIgnored private let pathMonitor = NWPathMonitor()
   @ObservationIgnored private var starting: Task<Void, Never>?
+  @ObservationIgnored private var preparingShare: (subject: String, task: Task<Void, Error>)?
   @ObservationIgnored var preparingSiri: (subject: String, task: Task<Void, Error>)?
   @ObservationIgnored var siriDrain: Task<Void, Never>?
   @ObservationIgnored var siriDrainRequested = false
@@ -39,16 +54,17 @@ public final class Backend {
       transport: ConvexHTTPAuthTransport(deployment: environment.convexURL),
       vault: KeychainTokenVault(),
       signOutMarker: SignOutMarker(url: URL.applicationSupportDirectory.appending(path: "pending-sign-out")))
-    self.init(environment: environment, session: session)
+    self.init(environment: environment, session: session,
+      cache: QueryCache(directory: URL.cachesDirectory.appending(path: "offline-queries", directoryHint: .isDirectory)))
   }
 
-  init(environment: AppEnvironment, session: AuthSession) {
+  init(environment: AppEnvironment, session: AuthSession,
+    cache: QueryCache = QueryCache(directory: URL.temporaryDirectory.appending(path: "offline-queries-\(UUID().uuidString)"))) {
     self.environment = environment
     self.session = session
-    self.client = ConvexClientWithAuth(
-      deploymentUrl: environment.convexURL.absoluteString,
-      authProvider: SessionAuthProvider(session: session))
-    authWatch = client.authState
+    self.cache = cache
+    self.client = BackendClient(deploymentURL: environment.convexURL, session: session)
+    authWatch = client.sdk.authState
       .receive(on: DispatchQueue.main)
       .sink { [weak self] state in
         MainActor.assumeIsolated {
@@ -56,9 +72,42 @@ public final class Backend {
             case .unauthenticated = state
           else { return }
           self.connectedUserID = nil
-          self.status = .signedOut
+          self.status = .offline
+          self.settleRefusedSession(self.sessionGeneration)
         }
       }
+    socketWatch = client.sdk.watchWebSocketState()
+      .receive(on: DispatchQueue.main)
+      .sink { [weak self] state in
+        MainActor.assumeIsolated { self?.socketConnected = state == .connected }
+      }
+    pathMonitor.pathUpdateHandler = { [weak self] path in
+      let reachable = path.status == .satisfied
+      Task { @MainActor in self?.networkReachable = reachable }
+    }
+    pathMonitor.start(queue: DispatchQueue(label: "app.shelvr.network-path"))
+    refusalWatch = Task { [weak self, refusals = session.refusals] in
+      for await _ in refusals { await self?.sessionRefused() }
+    }
+  }
+
+  private func sessionRefused() async {
+    let generation = sessionGeneration
+    guard status == .signedIn, !signingOut, await !session.isSignedIn, sessionGeneration == generation, !signingOut
+    else { return }
+    connectedUserID = nil
+    status = .offline
+    let offline = sessionGeneration
+    await client.logout()
+    settleRefusedSession(offline)
+  }
+
+  private func settleRefusedSession(_ generation: UUID) {
+    Task {
+      let held = await session.isSignedIn
+      guard !held, status == .offline, sessionGeneration == generation else { return }
+      status = .signedOut
+    }
   }
 
   public func offlineAccountID() async -> String? {
@@ -80,6 +129,10 @@ public final class Backend {
     guard status != .signedIn else { return }
     await session.restore()
     guard await session.isSignedIn else {
+      if await session.isStorageUnavailable {
+        status = .offline
+        return
+      }
       if KeychainTokenVault().isAbsent, let old = SiriCredential.stored() { retireSiri(old) }
       retrySiriRevocations()
       status = .signedOut
@@ -128,6 +181,16 @@ public final class Backend {
     status == .signedIn && sessionGeneration == generation && !signingOut && !deletion.isRunning
   }
 
+  public func ownsPushRegistration(_ registrationID: String, installSecret: String) async -> Bool {
+    let live: Set<Status> = [.signedIn, .offline]
+    let generation = sessionGeneration
+    guard live.contains(status), !signingOut, let subject = await session.subject, !subject.isEmpty,
+      sessionGeneration == generation, live.contains(status), !signingOut
+    else { return false }
+    let ours = PushTokenStore.registrationID(subject: subject, installSecret: installSecret)
+    return UUID(uuidString: registrationID) == ours
+  }
+
   public func finishPushRevocation(installation: PushInstallation, generation: UUID,
     suspend: @escaping @MainActor () -> Void) async throws -> Set<String> {
     var verified = Set<String>()
@@ -166,14 +229,42 @@ public final class Backend {
     ])
   }
 
+  public func prepareShare(owner: String) async throws {
+    guard userID == owner, let subject = SiriCredential.currentSubject,
+      subject.hasPrefix(owner + "|"), ShareAccess.token(for: owner, subject: subject) == nil else { return }
+    if let preparingShare, preparingShare.subject == subject { return try await preparingShare.task.value }
+    let task = Task { try await issueShareToken(owner: owner, subject: subject) }
+    preparingShare = (subject, task)
+    defer { if preparingShare?.subject == subject { preparingShare = nil } }
+    try await task.value
+  }
+
+  private func issueShareToken(owner: String, subject: String) async throws {
+    guard userID == owner, subject == SiriCredential.currentSubject else { return }
+    let token: String = try await client.action("appIntents:issueShareToken")
+    do {
+      guard userID == owner, subject == SiriCredential.currentSubject else { throw AuthSessionError.notSignedIn }
+      try ShareAccess.store(token: token, owner: owner, subject: subject)
+    } catch {
+      rememberSiriRevocation(token)
+      retrySiriRevocations()
+      throw error
+    }
+  }
+
   public func signOut() async throws {
     await deletion.wait()
-    guard status == .signedIn, !signingOut else { return }
+    guard status == .signedIn || status == .offline, !signingOut else { return }
     signingOut = true
+    let share = (connectedUserID ?? ShareInbox.system()?.activeOwner).flatMap { ShareAccess.token(for: $0) }
     let siri = SiriCredential.current()
     let authorization = KeychainTokenVault().read()?.token
     do {
       try await session.signOut {
+        if let share {
+          await self.rememberSiriRevocation(share)
+          await self.retrySiriRevocations()
+        }
         if let siri { await self.retireSiri(siri) }
         await self.disconnect()
         if let siri, let authorization,
@@ -196,7 +287,7 @@ public final class Backend {
   }
 
   public func deleteAccount() async throws {
-    try await deletion.perform(allowed: status == .signedIn && !signingOut) {
+    try await deletion.perform(account: userID) {
       try await self.client.mutation("users:deleteCurrentUserAccount")
     } afterAcceptance: {
       if let credential = SiriCredential.current() { self.retireSiri(credential) }
@@ -236,25 +327,57 @@ public final class Backend {
     try checkOwner()
   }
 
-  public func query<T: Decodable>(_ name: String, with args: [String: ConvexEncodable?] = [:], as type: T.Type) -> some AsyncSequence<T, any Error> {
-    queryPublisher(name, with: args, as: type).values
+  public func query<T: Decodable>(_ name: String, with args: [String: ConvexEncodable?] = [:], as type: T.Type,
+    live: Bool = false) -> some AsyncSequence<T, any Error> {
+    queryPublisher(name, with: args, as: type, live: live).values
   }
 
-  public func queryPublisher<T: Decodable>(_ name: String, with args: [String: ConvexEncodable?] = [:], as type: T.Type) -> AnyPublisher<T, any Error> {
-    client.resubscribing(to: name, with: args, yielding: type)
+  public func queryPublisher<T: Decodable>(_ name: String, with args: [String: ConvexEncodable?] = [:], as type: T.Type,
+    live: Bool = false) -> AnyPublisher<T, any Error> {
+    guard !live else { return client.sdk.resubscribing(to: name, with: args, yielding: type) }
+    return QueryCache.values(of: fetchedPublisher(name, with: args, as: type))
+  }
+
+  public func fetchedQuery<T: Decodable>(_ name: String, with args: [String: ConvexEncodable?] = [:], as type: T.Type)
+    -> some AsyncSequence<Fetched<T>, any Error> {
+    fetchedPublisher(name, with: args, as: type).values
+  }
+
+  private func fetchedPublisher<T: Decodable>(_ name: String, with args: [String: ConvexEncodable?], as type: T.Type)
+    -> AnyPublisher<Fetched<T>, any Error> {
+    guard QueryCache.browsing.contains(name), let account = userID, let key = QueryCache.key(name, args: args) else {
+      return QueryCache.live(client.sdk.resubscribing(to: name, with: args, yielding: type))
+    }
+    let cache = cache
+    let fresh = QueryCache.decoded(client.sdk.resubscribing(to: name, with: args, yielding: JSONValue.self), as: type)
+      .receive(on: DispatchQueue.main)
+      .map { [weak self] row -> T in
+        MainActor.assumeIsolated {
+          if self?.userID == account { cache.write(row.data, account: account, key: key) }
+        }
+        return row.value
+      }
+    return cacheFirst(cached: cache.cached(type, account: account, key: key), live: fresh.eraseToAnyPublisher())
   }
 
   private func connect() async {
-    switch await client.login() {
+    let generation = sessionGeneration
+    let result = await client.login()
+    guard sessionGeneration == generation, !signingOut else { return }
+    switch result {
     case let .success(token):
       connectedUserID = AuthTokens.ownerID(for: token)
+      cache.keep(only: connectedUserID)
       if let account = connectedUserID, let subject = JWT.claims(of: token)?.sub {
         WelcomeHandoff.consume(subject: subject, account: account, defaults: .standard)
       }
       status = .signedIn
+      await sessionRefused()
     case .failure:
+      let isSignedIn = await session.isSignedIn
+      guard sessionGeneration == generation, !signingOut else { return }
       connectedUserID = nil
-      status = await session.isSignedIn ? .offline : .signedOut
+      status = isSignedIn ? .offline : .signedOut
     }
   }
 }
@@ -287,4 +410,30 @@ final class SessionAuthProvider: AuthProvider, Sendable {
   func extractIdToken(from authResult: String) -> String { authResult }
 }
 
-extension ConvexClient: @retroactive @unchecked Sendable {}
+public struct BackendClient: @unchecked Sendable, PhotoMutationClient {
+  fileprivate let sdk: ConvexClientWithAuth<String>
+
+  fileprivate init(deploymentURL: URL, session: AuthSession) {
+    sdk = ConvexClientWithAuth(deploymentUrl: deploymentURL.absoluteString,
+      authProvider: SessionAuthProvider(session: session))
+  }
+
+  fileprivate func login() async -> Result<String, Error> { await sdk.login() }
+  fileprivate func logout() async { await sdk.logout() }
+
+  @concurrent public func mutation<T: Decodable>(_ name: String, with args: [String: ConvexEncodable?]? = nil) async throws -> T {
+    try await sdk.mutation(name, with: args)
+  }
+
+  @concurrent public func mutation(_ name: String, with args: [String: ConvexEncodable?]? = nil) async throws {
+    try await sdk.mutation(name, with: args)
+  }
+
+  @concurrent public func action<T: Decodable>(_ name: String, with args: [String: ConvexEncodable?]? = nil) async throws -> T {
+    try await sdk.action(name, with: args)
+  }
+
+  @concurrent public func action(_ name: String, with args: [String: ConvexEncodable?]? = nil) async throws {
+    try await sdk.action(name, with: args)
+  }
+}

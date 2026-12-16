@@ -13,10 +13,12 @@ import Testing
   var sentNotes: [String] = []
   var noteSources: [SaveSource] = []
   var refuseLink = false
+  var onLink: (() throws -> Void)?
   var onUpload: (() async -> Void)?
 
   func saveLink(_ url: String, operationID: String, source: SaveSource, analyticsSessionID: String?, checkpoint: () throws -> Void) throws -> String {
     try checkpoint()
+    try onLink?()
     if refuseLink { throw ClientError.ConvexError(data: #"{"code":"pro_required"}"#) }
     #expect(source == .shareExtension)
     sentLinks.append(url)
@@ -71,6 +73,38 @@ private final class RecordingPhotoMutations: PhotoMutationClient {
   }
 }
 
+@MainActor @Test func aShareQueuedBeforeSignOutIsSavedWhenTheSameAccountSignsBackIn() async throws {
+  try await withShareInbox { inbox in
+    let stage = try inbox.stage(owner: "first")
+    let link = InboxPayload(kind: .link, value: "https://example.com/reel")
+    try inbox.publish([link], in: stage)
+
+    let saver = RecordingShareSaver()
+    let processor = ShareInboxProcessor(inbox: inbox, saver: saver)
+    saver.userID = nil
+    try processor.updateOwner()
+    saver.userID = "first"
+    #expect(try await processor.drain(owner: "first") == nil)
+    #expect(saver.sentLinks == [link.value])
+  }
+}
+
+@MainActor @Test func aShareQueuedBeforeSignOutNeverReachesTheNextAccount() async throws {
+  try await withShareInbox { inbox in
+    let stage = try inbox.stage(owner: "first")
+    try inbox.publish([InboxPayload(kind: .link, value: "https://example.com/reel")], in: stage)
+
+    let saver = RecordingShareSaver()
+    let processor = ShareInboxProcessor(inbox: inbox, saver: saver)
+    saver.userID = nil
+    try processor.updateOwner()
+    saver.userID = "second"
+    #expect(try await processor.drain(owner: "second") == nil)
+    #expect(saver.sentLinks.isEmpty)
+    #expect(try inbox.batches().isEmpty)
+  }
+}
+
 @MainActor @Test func aDrainFinishesAnInterruptedClaimBeforePruningTheInbox() async throws {
   try await withShareInbox { inbox in
     try inbox.activate(nil)
@@ -86,13 +120,25 @@ private final class RecordingPhotoMutations: PhotoMutationClient {
   }
 }
 
+@MainActor @Test func cancellationAtPhotoStartKeepsTheShareQueuedWithoutUploading() async throws {
+  try await withShareInbox { inbox in
+    try queuePhoto(in: inbox)
+    let saver = RecordingShareSaver()
+    let processor = ShareInboxProcessor(inbox: inbox, saver: saver)
+    let drain = Task {
+      try await processor.drain(owner: "first", observe: { event in
+        if case .started = event { withUnsafeCurrentTask { $0?.cancel() } }
+      })
+    }
+    await #expect(throws: CancellationError.self) { _ = try await drain.value }
+    #expect(saver.photoClient.recorded.isEmpty)
+    #expect(try inbox.batches().count == 1)
+  }
+}
+
 @MainActor @Test func accountSwitchDuringUploadStopsBeforeAttachAndKeepsTheManifest() async throws {
   try await withShareInbox { inbox in
-    let stage = try inbox.stage(owner: "first")
-    let stagedImage = inbox.newImage(in: stage)
-    let png = try tinyPNG()
-    try png.write(to: stagedImage.file)
-    try inbox.publish([stagedImage.payload], in: stage)
+    try queuePhoto(in: inbox)
     let saver = RecordingShareSaver()
     saver.onUpload = { [weak saver] in saver?.userID = "second" }
     let processor = ShareInboxProcessor(inbox: inbox, saver: saver)
@@ -129,7 +175,8 @@ private final class RecordingPhotoMutations: PhotoMutationClient {
     saver.refuseLink = false
     events = []
     #expect(try await processor.drain(owner: "first", analyticsSessionID: "fixture", observe: { events.append($0) }) == nil)
-    #expect(events == [.started(attempt), .saved(count: 1)])
+    #expect(events == [.started(attempt), .linkShared(operationID: link.operationID, itemID: link.operationID),
+      .saved(count: 1)])
     #expect(saver.sentLinks == [link.value])
     #expect(saver.linkSessions == ["fixture"])
     #expect(try inbox.batches().isEmpty)
@@ -157,10 +204,7 @@ private final class RecordingPhotoMutations: PhotoMutationClient {
 
 @MainActor @Test func markerChangesBeforeASuspendedUploadCanFinish() async throws {
   try await withShareInbox { inbox in
-    let firstStage = try inbox.stage(owner: "first")
-    let stagedImage = inbox.newImage(in: firstStage)
-    try tinyPNG().write(to: stagedImage.file)
-    try inbox.publish([stagedImage.payload], in: firstStage)
+    try queuePhoto(in: inbox)
     let saver = RecordingShareSaver()
     let entered = Gate(), release = Gate()
     saver.onUpload = { entered.open(); await release.wait() }
@@ -188,8 +232,12 @@ private final class RecordingPhotoMutations: PhotoMutationClient {
   }
 }
 
-private func tinyPNG() throws -> Data {
-  try #require(Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a9XEAAAAASUVORK5CYII="))
+private func queuePhoto(in inbox: ShareInbox) throws {
+  let stage = try inbox.stage(owner: "first")
+  let image = inbox.newImage(in: stage)
+  let png = try #require(Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a9XEAAAAASUVORK5CYII="))
+  try png.write(to: image.file)
+  try inbox.publish([image.payload], in: stage)
 }
 
 @MainActor @Test func aDrainRetriesActivationAfterTheOwnerMarkerWriteRecovers() async throws {
@@ -254,5 +302,108 @@ private func tinyPNG() throws -> Data {
     var counts: [Int] = []
     _ = try await processor.drain(owner: "first", observe: { if case .saved(let count) = $0 { counts.append(count) } })
     #expect(counts.sorted() == [1, 2])
+  }
+}
+
+@MainActor @Test func onlyLinkSharesReportTheirSave() async throws {
+  try await withShareInbox { inbox in
+    try inbox.activate("first")
+    let stage = try inbox.stage(owner: "first")
+    let link = InboxPayload(kind: .link, value: "https://example.com/a")
+    try inbox.publish([link, InboxPayload(kind: .note, value: "note")], in: stage)
+    var shared: [ShareInboxProcessor.Event] = []
+    _ = try await ShareInboxProcessor(inbox: inbox, saver: RecordingShareSaver()).drain(owner: "first", observe: {
+      if case .linkShared = $0 { shared.append($0) }
+    })
+    #expect(shared == [.linkShared(operationID: link.operationID, itemID: link.operationID)])
+  }
+}
+
+@MainActor @Test func confirmedShareReportsOnceWithoutResubmission() async throws {
+  try await withShareInbox { inbox in
+    let stage = try inbox.stage(owner: "first")
+    let link = InboxPayload(kind: .link, value: "https://example.com/confirmed")
+    try inbox.publish([link], in: stage)
+    try inbox.acknowledgeLink(link, stagedAt: stage, owner: "first")
+    let saver = RecordingShareSaver()
+    let processor = ShareInboxProcessor(inbox: inbox, saver: saver)
+    var events: [ShareInboxProcessor.Event] = []
+    for _ in 0..<2 {
+      _ = try await processor.drain(owner: "first", observe: { events.append($0) })
+    }
+    #expect(saver.sentLinks.isEmpty)
+    #expect(events.count == 3)
+    #expect(events.contains(.linkShared(operationID: link.operationID, itemID: nil)))
+    guard case .started(let attempt) = events.first else { Issue.record("Missing attempt"); return }
+    #expect(attempt.operationID == link.operationID)
+    #expect(events.last == .saved(count: 1))
+    #expect(try inbox.batches().isEmpty)
+  }
+}
+
+@MainActor @Test func confirmationDuringDeliveryKeepsTheDrainRunning() async throws {
+  try await withShareInbox { inbox in
+    var stages: [String: URL] = [:]
+    for _ in 0..<2 {
+      let stage = try inbox.stage(owner: "first")
+      let link = InboxPayload(kind: .link, value: "https://example.com")
+      stages[link.operationID] = stage
+      try inbox.publish([link], in: stage)
+    }
+    let result = try await inbox.drain(owner: "first") { delivery in
+      let pending = stages.removeValue(forKey: delivery.operationID)
+      let stage = try #require(pending)
+      let link = InboxPayload(kind: .link, value: "https://example.com", operationID: delivery.operationID)
+      try inbox.acknowledgeLink(link, stagedAt: stage, owner: "first")
+    }
+    #expect(result == nil)
+    #expect(stages.isEmpty)
+  }
+}
+
+@MainActor @Test func extensionConfirmationWinsOverAnAppTimeout() async throws {
+  try await withShareInbox { inbox in
+    let stage = try inbox.stage(owner: "first")
+    let link = InboxPayload(kind: .link, value: "https://example.com/timeout")
+    try inbox.publish([link], in: stage)
+    let saver = RecordingShareSaver()
+    saver.onLink = {
+      try inbox.acknowledgeLink(link, stagedAt: stage, owner: "first")
+      throw URLError(.timedOut)
+    }
+    var events: [ShareInboxProcessor.Event] = []
+    let result = try await ShareInboxProcessor(inbox: inbox, saver: saver)
+      .drain(owner: "first", observe: { events.append($0) })
+    #expect(result == nil)
+    #expect(events.count == 3)
+    #expect(events.contains(.linkShared(operationID: link.operationID, itemID: nil)))
+    #expect(events.last == .saved(count: 1))
+    #expect(try inbox.batches().isEmpty)
+  }
+}
+
+@MainActor @Test func savedLinksAreReportedInShareOrderEvenWhenAnotherShareFails() async throws {
+  try await withShareInbox { inbox in
+    for name in ["one", "two", "three"] {
+      try inbox.publish([InboxPayload(kind: .link, value: "https://example.com/" + name)], in: inbox.stage(owner: "first"))
+    }
+    var shareOrder: [String] = []
+    for (offset, batch) in try inbox.batches().sorted(by: { $0.lastPathComponent > $1.lastPathComponent }).enumerated() {
+      try FileManager.default.setAttributes([.creationDate: Date(timeIntervalSince1970: 1_000_000 + Double(offset))], ofItemAtPath: batch.path)
+      let manifest = try #require(inbox.manifests(in: batch).first)
+      shareOrder.append(try JSONDecoder().decode(InboxPayload.self, from: Data(contentsOf: manifest)).operationID)
+    }
+    let saver = RecordingShareSaver()
+    var calls = 0
+    saver.onLink = {
+      calls += 1
+      if calls == 2 { throw URLError(.notConnectedToInternet) }
+    }
+    var reported: [String] = []
+    let failure = try await ShareInboxProcessor(inbox: inbox, saver: saver).drain(owner: "first", observe: {
+      if case let .linkShared(operationID, _) = $0 { reported.append(operationID) }
+    })
+    #expect(failure != nil)
+    #expect(reported == [shareOrder[0], shareOrder[2]])
   }
 }

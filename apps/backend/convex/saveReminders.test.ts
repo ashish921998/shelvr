@@ -325,6 +325,82 @@ describe("choosing a save reminder", () => {
     expect((await preferencesRow())?.nextReminderAt).toBe(NOW + DAY);
   });
 
+  it("holds no room for a weekly shelf only the Swift iOS app would get", async () => {
+    const { t, userId, prepare, reminders } = await setup({
+      saves: [[2, article]],
+      preferences: {
+        weeklyShelfEnabled: true,
+        nextDigestAt: NOW + 15 * 60 * 60 * 1000,
+      },
+    });
+    await t.run(async (ctx) => {
+      const device = await ctx.db
+        .query("notificationDevices")
+        .withIndex("by_user", (q) => q.eq("userId", userId))
+        .unique();
+      await ctx.db.patch(device!._id, {
+        registrationId: "swift-registration",
+        nativeToken: "a1b2",
+        nativeKind: "apns",
+      });
+    });
+    await prepare();
+    expect(await reminders()).toMatchObject([{ kind: "read" }]);
+  });
+
+  it("does not count a pending shelf that only a Swift iOS device would get", async () => {
+    const { t, userId, prepare, reminders } = await setup({
+      saves: [[2, article]],
+      preferences: {
+        weeklyShelfEnabled: true,
+        nextDigestAt: NOW + 7 * DAY,
+      },
+    });
+    await t.run(async (ctx) => {
+      const device = await ctx.db
+        .query("notificationDevices")
+        .withIndex("by_user", (q) => q.eq("userId", userId))
+        .unique();
+      await ctx.db.patch(device!._id, {
+        nativeToken: "a1b2",
+        nativeKind: "apns",
+      });
+      await ctx.db.insert("weeklyDigests", {
+        userId,
+        weekStart: NOW,
+        itemIds: [],
+        createdAt: NOW - 60 * 1000,
+        deliveryStatus: "pending",
+        deliveryNextAttemptAt: NOW,
+      });
+    });
+    await prepare();
+    expect(await reminders()).toMatchObject([{ kind: "read" }]);
+  });
+
+  it("still counts a shelf whose send is already under way", async () => {
+    const { t, userId, prepare, reminders } = await setup({
+      saves: [[2, article]],
+      preferences: {
+        weeklyShelfEnabled: false,
+        nextDigestAt: NOW + 7 * DAY,
+      },
+    });
+    await t.run((ctx) =>
+      ctx.db.insert("weeklyDigests", {
+        userId,
+        weekStart: NOW,
+        itemIds: [],
+        createdAt: NOW - 60 * 1000,
+        deliveryStatus: "pending",
+        deliveryAttempts: 1,
+        deliveryNextAttemptAt: NOW + 60 * 1000,
+      }),
+    );
+    await prepare();
+    expect(await reminders()).toEqual([]);
+  });
+
   it("slows down after three ignored reminders and recovers on an open", async () => {
     const { t, ids, prepare, due, reminders, open, userId } = await setup({
       saves: [

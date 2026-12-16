@@ -21,11 +21,8 @@ final class PlaceAnnotationView: MKAnnotationView {
   private let symbol = UIImageView()
   private let check = UIImageView()
   private var copy: Copy?
-  private var compact = false
-  var picked = false {
-    didSet { if picked != oldValue { applyPick() } }
-  }
-  private var joinsClusters = false
+  private var picked = false
+  private var pickAnimator: UIViewPropertyAnimator?
 
   override init(annotation: (any MKAnnotation)?, reuseIdentifier: String?) {
     super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
@@ -90,9 +87,9 @@ final class PlaceAnnotationView: MKAnnotationView {
 
   required init?(coder: NSCoder) { nil }
 
-  func configure(copy: Copy, compact: Bool) {
+  func configure(copy: Copy, picked: Bool) {
     self.copy = copy
-    self.compact = compact
+    if annotation is MapCanvas.Pin { clusteringIdentifier = picked ? nil : "places" }
     updatePresentation()
   }
 
@@ -106,18 +103,24 @@ final class PlaceAnnotationView: MKAnnotationView {
     syncPhoto(nil)
     photo.isHidden = true
     photoSizeChanged = nil
-    picked = false
+    setPicked(false, animated: false)
   }
 
-  private func applyPick() {
-    transform = picked ? CGAffineTransform(scaleX: 1.35, y: 1.35) : .identity
+  func setPicked(_ value: Bool, animated: Bool) {
+    guard value != picked || (!animated && pickAnimator?.state == .active) else { return }
+    picked = value
+    if pickAnimator?.state == .active { pickAnimator?.stopAnimation(true) }
+    pickAnimator = nil
+    let scale = value ? CGAffineTransform(scaleX: 1.35, y: 1.35) : .identity
+    if animated && !UIAccessibility.isReduceMotionEnabled {
+      let animator = UIViewPropertyAnimator(duration: 0.35, dampingRatio: 0.85) { [weak self] in self?.transform = scale }
+      pickAnimator = animator
+      animator.startAnimation()
+    } else {
+      transform = scale
+    }
     zPriority = picked ? .max : .defaultUnselected
     accessibilityTraits = picked ? [.button, .selected] : .button
-    syncClustering()
-  }
-
-  private func syncClustering() {
-    clusteringIdentifier = joinsClusters && !picked ? "places" : nil
   }
 
   private enum Face {
@@ -131,7 +134,6 @@ final class PlaceAnnotationView: MKAnnotationView {
   }
 
   private var photoPin: MapCanvas.Pin? {
-    if compact { return nil }
     if let pin = annotation as? MapCanvas.Pin { return pin }
     guard let cluster = annotation as? MKClusterAnnotation else { return nil }
     let members = cluster.memberAnnotations.compactMap { $0 as? MapCanvas.Pin }
@@ -147,7 +149,7 @@ final class PlaceAnnotationView: MKAnnotationView {
   }
 
   private func syncPhoto(_ pin: MapCanvas.Pin?) {
-    let source = pin.map { pin in pin.place.photo.map(PlacePhotos.Source.url) ?? .lookAround(pin.place) }
+    let source = pin.map { PlacePhotos.Source.thumbnail(for: $0.place) }
     guard source?.id != photoID else { return }
     photoTask?.cancel()
     photoTask = nil
@@ -189,24 +191,27 @@ final class PlaceAnnotationView: MKAnnotationView {
       let visit = pin.visited ? copy("passport.wentNoDate") : nil
       let status = [source, category, visit].compactMap { $0 }.joined(separator: ", ")
       showPlace(emoji: pin.place.emoji, saved: pin.place.isSaved, visited: pin.visited,
-        photoFace: !compact && (photo.image != nil || (pin.place.photo != nil && photoTask != nil)),
+        photoFace: photo.image != nil || (pin.place.photo != nil && photoTask != nil),
         title: pin.place.name, status: status, color: color(for: kind, saved: pin.place.isSaved))
     case .cluster(let cluster), .stack(let cluster, _):
       let count = cluster.memberAnnotations.count
-      let members = cluster.memberAnnotations.compactMap { ($0 as? MapCanvas.Pin)?.place }
+      let pins = cluster.memberAnnotations.compactMap { $0 as? MapCanvas.Pin }
+      let members = pins.map(\.place)
       let savedCount = members.count { $0.isSaved }
-      let status = savedCount == 0 ? copy("tripPlanner.badgeSuggested") :
+      let visited = !pins.isEmpty && pins.allSatisfy(\.visited)
+      let saves = savedCount == 0 ? copy("tripPlanner.badgeSuggested") :
         copy("share.savedFragment") + ": " + savedCount.formatted()
+      let status = [saves, visited ? copy("passport.wentNoDate") : nil].compactMap { $0 }.joined(separator: ", ")
       if case .stack(_, let front) = face {
         showStack(title: front.place.name, more: copy("cityMap.seeMore", count: count - 1),
-          label: copy("passport.placesCount", count: count), status: status, saved: savedCount > 0)
+          label: copy("passport.placesCount", count: count), status: status, saved: savedCount > 0, visited: visited)
         return
       }
       let colors = members.sorted(by: Self.placeOrder)
         .prefix(2).map { color(for: MapPinPalette.primaryKind(for: $0), saved: $0.isSaved) }
       let front = colors.first ?? Self.discoverRim
       showCluster(label: copy("passport.placesCount", count: count), status: status, saved: savedCount > 0,
-        front: front, rear: colors.last ?? front)
+        visited: visited, front: front, rear: colors.last ?? front)
     }
   }
 
@@ -214,14 +219,14 @@ final class PlaceAnnotationView: MKAnnotationView {
     kind == nil && !saved ? Self.discoverRim : MapPinPalette.color(for: kind)
   }
 
-  private func badge(width: CGFloat, height: CGFloat, fill: UIColor, rim: UIColor, border: CGFloat) {
-    disc.bounds = CGRect(x: 0, y: 0, width: width, height: height)
+  private func badge(diameter: CGFloat, fill: UIColor, rim: UIColor, border: CGFloat) {
+    disc.bounds = CGRect(x: 0, y: 0, width: diameter, height: diameter)
     disc.center = CGPoint(x: bounds.midX, y: bounds.midY)
     disc.backgroundColor = fill
-    disc.layer.cornerRadius = height / 2
+    disc.layer.cornerRadius = diameter / 2
     disc.layer.borderWidth = border
     disc.layer.borderColor = rim.cgColor
-    disc.layer.shadowPath = UIBezierPath(roundedRect: disc.bounds, cornerRadius: height / 2).cgPath
+    disc.layer.shadowPath = UIBezierPath(roundedRect: disc.bounds, cornerRadius: diameter / 2).cgPath
     glyph.frame = disc.bounds.insetBy(dx: 3, dy: 2)
     symbol.frame = disc.bounds
     check.frame = CGRect(x: disc.frame.maxX - 10, y: disc.frame.minY - 1, width: 14, height: 14)
@@ -231,36 +236,21 @@ final class PlaceAnnotationView: MKAnnotationView {
 
   private func showPlace(emoji: String?, saved: Bool, visited: Bool, photoFace: Bool, title: String, status: String, color: UIColor) {
     displayPriority = saved ? .defaultHigh : .defaultLow
-    joinsClusters = true
-    syncClustering()
     collisionMode = .circle
     let accent = saved ? color : color.withAlphaComponent(0.66)
-    if compact {
-      bounds.size = CGSize(width: 15, height: 15)
-      let diameter: CGFloat = saved ? 12 : 9
-      badge(width: diameter, height: diameter, fill: accent,
-        rim: Self.paper, border: 1.5)
-      check.frame = bounds
-      check.backgroundColor = .clear
-      check.layer.borderWidth = 0
-      check.isHidden = !visited
-    } else {
-      bounds.size = CGSize(width: 34, height: 34)
-      let diameter: CGFloat = saved ? 31 : 24
-      badge(width: diameter, height: diameter, fill: saved ? Self.paper : Self.discoverPaper,
-        rim: accent, border: saved ? 1.5 : 1)
-      glyph.font = .systemFont(ofSize: saved ? 17 : 13)
-      glyph.textColor = Self.ink
-      glyph.text = emoji
-      glyph.isHidden = emoji == nil
-      symbol.isHidden = emoji != nil
-      symbol.tintColor = saved ? Self.ink : Self.discoverRim
-      symbol.image = UIImage(systemName: saved ? "bookmark.fill" : "mappin",
-        withConfiguration: UIImage.SymbolConfiguration(pointSize: 11, weight: .semibold))
-      check.backgroundColor = Self.ink
-      check.layer.borderWidth = 1
-      check.isHidden = !visited
-    }
+    bounds.size = CGSize(width: 34, height: 34)
+    let diameter: CGFloat = saved ? 31 : 24
+    badge(diameter: diameter, fill: saved ? Self.paper : Self.discoverPaper,
+      rim: accent, border: saved ? 1.5 : 1)
+    glyph.font = .systemFont(ofSize: saved ? 17 : 13)
+    glyph.textColor = Self.ink
+    glyph.text = emoji
+    glyph.isHidden = emoji == nil
+    symbol.isHidden = emoji != nil
+    symbol.tintColor = saved ? Self.ink : Self.discoverRim
+    symbol.image = UIImage(systemName: saved ? "bookmark.fill" : "mappin",
+      withConfiguration: UIImage.SymbolConfiguration(pointSize: 11, weight: .semibold))
+    check.isHidden = !visited
     if photoFace {
       photo.backgroundColor = color.withAlphaComponent(0.25)
       let side: CGFloat = 52
@@ -270,14 +260,7 @@ final class PlaceAnnotationView: MKAnnotationView {
       nameLabel.text = title
       let labelHeight = ceil(nameLabel.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height)
       bounds.size = CGSize(width: width, height: side + 6 + labelHeight)
-      disc.bounds = CGRect(x: 0, y: 0, width: side, height: side)
-      disc.center = CGPoint(x: bounds.midX, y: side / 2 + 2)
-      disc.backgroundColor = .clear
-      disc.layer.borderWidth = 0
-      disc.layer.shadowPath = UIBezierPath(roundedRect: disc.bounds, cornerRadius: 14).cgPath
-      photo.layer.cornerRadius = 14
-      photo.frame = disc.bounds
-      photo.isHidden = false
+      showPhoto(side: side, center: CGPoint(x: bounds.midX, y: side / 2 + 2))
       nameLabel.frame = CGRect(x: 0, y: side + 4, width: width, height: labelHeight)
       nameLabel.isHidden = false
       centerOffset = CGPoint(x: 0, y: bounds.midY - disc.center.y)
@@ -290,23 +273,34 @@ final class PlaceAnnotationView: MKAnnotationView {
     accessibilityValue = status
   }
 
-  private func showCluster(label: String, status: String, saved: Bool, front: UIColor, rear: UIColor) {
+  private func showPhoto(side: CGFloat, center: CGPoint) {
+    disc.bounds = CGRect(x: 0, y: 0, width: side, height: side)
+    disc.center = center
+    disc.backgroundColor = .clear
+    disc.layer.borderWidth = 0
+    disc.layer.shadowPath = UIBezierPath(roundedRect: disc.bounds, cornerRadius: 14).cgPath
+    photo.layer.cornerRadius = 14
+    photo.frame = disc.bounds
+    photo.isHidden = false
+  }
+
+  private func showCluster(label: String, status: String, saved: Bool, visited: Bool, front: UIColor, rear: UIColor) {
     displayPriority = saved ? .defaultHigh : .defaultLow
-    joinsClusters = false
-    clusteringIdentifier = nil
     collisionMode = .circle
-    let frontSize: CGFloat = compact ? 15 : 20
-    let rearSize: CGFloat = compact ? 13 : 17
-    let offset: CGFloat = compact ? 4 : 5
+    let frontSize: CGFloat = 20
+    let rearSize: CGFloat = 17
+    let offset: CGFloat = 5
     rearDot.layer.borderWidth = 1.5
     bounds.size = CGSize(width: frontSize + 2 * offset + 2, height: frontSize + 2 * offset + 2)
-    badge(width: frontSize, height: frontSize, fill: front, rim: Self.paper, border: 1.5)
+    badge(diameter: frontSize, fill: front, rim: Self.paper, border: 1.5)
     disc.center = CGPoint(x: bounds.midX + offset, y: bounds.midY + offset * 0.75)
     rearDot.bounds = CGRect(x: 0, y: 0, width: rearSize, height: rearSize)
     rearDot.center = CGPoint(x: bounds.midX - offset, y: bounds.midY - offset * 0.75)
     rearDot.backgroundColor = rear
     rearDot.layer.cornerRadius = rearSize / 2
     rearDot.isHidden = false
+    check.frame = CGRect(x: disc.frame.maxX - 10, y: disc.frame.minY - 1, width: 14, height: 14)
+    check.isHidden = !visited
     accessibilityLabel = label
     accessibilityValue = status
   }
@@ -317,10 +311,8 @@ final class PlaceAnnotationView: MKAnnotationView {
       maximumPointSize: maximum, compatibleWith: traitCollection)
   }
 
-  private func showStack(title: String, more: String, label: String, status: String, saved: Bool) {
+  private func showStack(title: String, more: String, label: String, status: String, saved: Bool, visited: Bool) {
     displayPriority = saved ? .defaultHigh : .defaultLow
-    joinsClusters = false
-    clusteringIdentifier = nil
     collisionMode = .circle
     let side: CGFloat = 52
     let width: CGFloat = 92
@@ -334,14 +326,7 @@ final class PlaceAnnotationView: MKAnnotationView {
     nameLabel.attributedText = text
     let labelHeight = ceil(nameLabel.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height)
     bounds.size = CGSize(width: width, height: side + 10 + labelHeight)
-    disc.bounds = CGRect(x: 0, y: 0, width: side, height: side)
-    disc.center = CGPoint(x: bounds.midX - 3, y: side / 2 + 6)
-    disc.backgroundColor = .clear
-    disc.layer.borderWidth = 0
-    disc.layer.shadowPath = UIBezierPath(roundedRect: disc.bounds, cornerRadius: 14).cgPath
-    photo.layer.cornerRadius = 14
-    photo.frame = disc.bounds
-    photo.isHidden = false
+    showPhoto(side: side, center: CGPoint(x: bounds.midX - 3, y: side / 2 + 6))
     rearDot.bounds = disc.bounds
     rearDot.center = CGPoint(x: disc.center.x + 7, y: disc.center.y - 5)
     rearDot.backgroundColor = Self.paper
@@ -352,6 +337,8 @@ final class PlaceAnnotationView: MKAnnotationView {
     nameLabel.frame = CGRect(x: 0, y: side + 8, width: width, height: labelHeight)
     nameLabel.isHidden = false
     centerOffset = CGPoint(x: 0, y: bounds.midY - disc.center.y)
+    check.frame = CGRect(x: disc.frame.maxX - 10, y: disc.frame.minY - 4, width: 14, height: 14)
+    check.isHidden = !visited
     accessibilityLabel = [title, label].joined(separator: ", ")
     accessibilityValue = status
   }

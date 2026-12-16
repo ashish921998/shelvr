@@ -2,29 +2,104 @@ import Foundation
 
 public enum SaveSpotReveal: Equatable, Sendable {
   case finding, map
-  case spots(String, [EditablePlace])
+  case spots([String], [EditablePlace], unplaced: [EditablePlace])
 
   public static func result(save: LibrarySave?, loaded: Bool, waited: TimeInterval, readyFor: TimeInterval) -> Self {
     guard let save else { return loaded || waited >= 25 ? .map : .finding }
     if save.status == "failed" || save.status == "unavailable" { return .map }
     guard save.status == "ready" else { return waited >= 25 ? .map : .finding }
-    let pins = (save.placePins ?? []).filter { $0.lat != nil && $0.lng != nil && !address($0.name) }
-    let named = pins.compactMap(\.city)
-    var counts = [String: Int]()
-    named.forEach { counts[key($0), default: 0] += 1 }
-    let city = named.first { counts[key($0)] == counts.values.max() } ?? save.cities?.first
-    if let city {
-      let single = (save.cities ?? []).count <= 1
-      let here = pins.filter { pin in pin.city.map { key($0) == key(city) } ?? single }
-      if !here.isEmpty { return .spots(city, here) }
+    let single = (save.cities ?? []).count <= 1
+    let only = single ? save.cities?.first : nil
+    let mapped = distinct(pins: (save.placePins ?? []).filter { $0.lat != nil && $0.lng != nil && !address($0.name) }.map { pin in
+      var pin = pin
+      pin.city = pin.city ?? only
+      return pin
+    })
+    let pins = mapped.filter { $0.city != nil || single }
+    let unplaced = single ? [] : mapped.filter { $0.city == nil }
+    var named = [String](), counts = [String: Int]()
+    for city in pins.compactMap(\.city) {
+      if counts[key(city)] == nil { named.append(city) }
+      counts[key(city), default: 0] += 1
     }
-    return (save.cities ?? []).isEmpty || readyFor >= 10 ? .map : .finding
+    let ranked = named.enumerated().sorted { a, b in
+      (counts[key(a.element)] ?? 0, b.offset) > (counts[key(b.element)] ?? 0, a.offset)
+    }.map(\.element)
+    let cities = ranked.isEmpty ? distinct(save.cities ?? []) : ranked
+    guard !cities.isEmpty, !pins.isEmpty || !unplaced.isEmpty else { return (save.cities ?? []).isEmpty || readyFor >= 10 ? .map : .finding }
+    func rank(_ pin: EditablePlace) -> Int { pin.city.flatMap { city in ranked.firstIndex { key($0) == key(city) } } ?? 0 }
+    let ordered = pins.enumerated().sorted { (rank($0.element), $0.offset) < (rank($1.element), $1.offset) }.map(\.element)
+    return .spots(cities, ordered, unplaced: unplaced)
+  }
+
+  public static func city(of pin: EditablePlace, in cities: [String]) -> String? {
+    guard let city = pin.city else { return cities.count == 1 ? cities.first : nil }
+    return cities.first { key($0) == key(city) }
+  }
+
+  public static func overview(itemID: String, kept pins: [EditablePlace], cities: [String], around chosen: EditablePlace?) -> MapFocus? {
+    let home = chosen.flatMap { city(of: $0, in: cities) } ?? pins.lazy.compactMap { city(of: $0, in: cities) }.first
+    return MapFocus(itemID: itemID, overview: pins.filter { pin in home.map { city(of: pin, in: cities) == $0 } ?? true })
+  }
+
+  public enum Arrival: Equatable, Sendable {
+    case open, park(AppLink), ignore
+  }
+
+  public static func arrival(of link: AppLink, over path: [AppLink], returnedTo: [AppLink]?, sameTab: Bool = true) -> Arrival {
+    if path.contains(where: { $0.path == link.path }) { return .ignore }
+    let reviewing = path.contains { ["spots", "edit-save-places"].contains($0.path.first) }
+    return sameTab && (path.isEmpty || (path == returnedTo && !reviewing)) ? .open : .park(AppLink(path: link.path, query: []))
+  }
+
+  public static func merge(_ link: AppLink, into pending: AppLink?) -> AppLink {
+    guard let pending, fromShare(pending), fromShare(link), let id = link.path.last else { return link }
+    return AppLink(path: pending.path, query: pending.query + [URLQueryItem(name: "also", value: id)] + link.query.filter { $0.name == "also" })
+  }
+
+  public static func arrive(_ link: AppLink, over path: [AppLink], returnedTo: [AppLink]?, sameTab: Bool = true, parked: [AppLink])
+    -> (open: AppLink?, parked: [AppLink]) {
+    let reveal = AppLink(path: link.path, query: link.query.filter { $0.name != "also" })
+    let earlier = link.query.filter { $0.name == "also" }.compactMap(\.value).map { AppLink(path: ["spots", $0], query: []) }
+    var open: AppLink?, queue = parked
+    switch arrival(of: reveal, over: path, returnedTo: returnedTo, sameTab: sameTab) {
+    case .open: open = reveal
+    case let .park(waiting): queue.append(waiting)
+    case .ignore: break
+    }
+    var seen = Set((open.map { [$0] } ?? path).map(\.path))
+    return (open, (queue + earlier).filter { seen.insert($0.path).inserted })
+  }
+
+  public static func fromShare(_ link: AppLink) -> Bool {
+    link.path.count == 2 && link.path.first == "spots" && link.query.contains { $0.name == "source" && $0.value == "share" }
+  }
+
+  public static func worthOpening(_ save: LibrarySave?) -> Bool {
+    guard let save, save.status != "failed", save.status != "unavailable" else { return false }
+    guard save.status == "ready" else { return true }
+    if case .spots = result(save: save, loaded: true, waited: 0, readyFor: .infinity) { return true }
+    return false
   }
 
   public static func skipReason(save: LibrarySave?, loaded: Bool, waited: TimeInterval) -> String {
     guard let save else { return loaded ? "missing" : "timeout" }
     if save.status == "failed" || save.status == "unavailable" { return "failed" }
     return save.status == "ready" ? "no_place" : "timeout"
+  }
+
+  private static func distinct(_ cities: [String]) -> [String] {
+    var seen = Set<String>()
+    return cities.filter { seen.insert(key($0)).inserted }
+  }
+
+  public static func cardID(_ pin: EditablePlace) -> [String] {
+    [pin.name, pin.city.map(key) ?? "", pin.appleId ?? "", "\(pin.lat ?? 0)", "\(pin.lng ?? 0)"]
+  }
+
+  private static func distinct(pins: [EditablePlace]) -> [EditablePlace] {
+    var seen = Set<[String]>()
+    return pins.filter { seen.insert(cardID($0)).inserted }
   }
 
   private static func key(_ value: String) -> String {

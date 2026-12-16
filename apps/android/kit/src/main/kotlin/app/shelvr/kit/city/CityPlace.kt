@@ -1,13 +1,12 @@
 package app.shelvr.kit.city
 
-import java.text.Normalizer
-import kotlin.math.asin
+import app.shelvr.kit.map.MapPlace
+import app.shelvr.kit.map.MapVisit
+import app.shelvr.kit.map.PlaceIdentity
+import app.shelvr.kit.map.Text
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.pow
-import kotlin.math.sin
-import kotlin.math.sqrt
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -40,22 +39,6 @@ data class CityPlace(
     data class CardPoint(val pin: CityPlace, val x: Double, val y: Double)
 
     companion object {
-        fun key(name: String): String {
-            val trimmed = collapseWhitespace(name)
-            val clipped = if (trimmed.length > 80) trimmed.take(79) else trimmed
-            return stripMarks(clipped).lowercase(java.util.Locale.ROOT).codePoints()
-                .filter(::isLetterOrNumber)
-                .collect(::StringBuilder, StringBuilder::appendCodePoint, StringBuilder::append)
-                .toString()
-        }
-
-        fun km(lat: Double, lng: Double, otherLat: Double, otherLng: Double): Double {
-            val rad = Math.PI / 180
-            val a = sin((otherLat - lat) * rad / 2).pow(2) +
-                cos(lat * rad) * cos(otherLat * rad) * sin((otherLng - lng) * rad / 2).pow(2)
-            return 6371 * 2 * asin(sqrt(min(1.0, a)))
-        }
-
         fun remainingSaves(saves: List<CitySave>, pins: List<CityPlace>): List<CitySave> {
             val represented = pins.map { it.itemId }.toSet()
             return saves.filter { it.id !in represented }
@@ -69,7 +52,7 @@ data class CityPlace(
                 for (place in save.placePins.orEmpty()) {
                     val lat = place.lat ?: continue
                     val lng = place.lng ?: continue
-                    val key = key(place.name)
+                    val key = Text.key(place.name)
                     val appleId = place.appleId
                     val aliased = appleId?.let { byApple[it] }
                     if (aliased != null) {
@@ -80,7 +63,7 @@ data class CityPlace(
                     val same = byName[key]?.firstOrNull { index ->
                         val old = kept[index]
                         (old.appleId == null || appleId == null || appleId == old.appleId) &&
-                            km(lat, lng, old.lat, old.lng) <= 0.3
+                            PlaceIdentity.km(lat, lng, old.lat, old.lng) <= 0.3
                     }
                     if (same != null) {
                         if (appleId != null) {
@@ -97,8 +80,8 @@ data class CityPlace(
             return kept
         }
 
-        fun visited(visits: List<PlaceVisit>, pins: List<CityPlace>): Set<CityPlace> {
-            val ids = PlaceVisit.visitedIds(visits, pins)
+        fun visited(visits: List<MapVisit>, pins: List<CityPlace>): Set<CityPlace> {
+            val ids = MapVisit.visitedIds(visits, pins.map { MapPlace(MapPlace.Source.Saved(it.itemId), it.name, it.lat, it.lng, it.appleId) })
             return pins.filter { it.visitId in ids }.toSet()
         }
 
@@ -107,7 +90,7 @@ data class CityPlace(
             val mid = pins.size / 2
             val middleLat = pins.map { it.lat }.sorted()[mid]
             val middleLng = pins.map { it.lng }.sorted()[mid]
-            val distances = pins.map { km(it.lat, it.lng, middleLat, middleLng) }
+            val distances = pins.map { PlaceIdentity.km(it.lat, it.lng, middleLat, middleLng) }
             val reach = max(10.0, distances.sorted()[mid] * 3)
             val nearby = pins.zip(distances).mapNotNull { (pin, d) ->
                 pin.takeIf { it !in visited && (pins.size < 3 || d <= reach) }
@@ -127,42 +110,7 @@ data class CityPlace(
                 CardPoint(pin, x, y)
             }
         }
-
-        internal fun collapseWhitespace(value: String): String =
-            value.split { it.isWhitespace() }.filter { it.isNotEmpty() }.joinToString(" ")
-
-        internal fun stripMarks(value: String): String =
-            Normalizer.normalize(value, Normalizer.Form.NFKD).codePoints()
-                .filter { !isMark(it) }
-                .collect(::StringBuilder, StringBuilder::appendCodePoint, StringBuilder::append)
-                .toString()
-
-        internal fun isLetterOrNumber(codePoint: Int): Boolean =
-            Character.isLetter(codePoint) || when (Character.getType(codePoint).toByte()) {
-                Character.DECIMAL_DIGIT_NUMBER, Character.LETTER_NUMBER, Character.OTHER_NUMBER -> true
-                else -> false
-            }
-
-        private fun isMark(codePoint: Int): Boolean = when (Character.getType(codePoint).toByte()) {
-            Character.NON_SPACING_MARK, Character.COMBINING_SPACING_MARK, Character.ENCLOSING_MARK -> true
-            else -> false
-        }
     }
 
     val visitId: String get() = if (appleId != null) "saved-apple:$appleId" else "$itemId:$name:$lat:$lng"
-}
-
-private fun String.split(separator: (Char) -> Boolean): List<String> {
-    val parts = mutableListOf<String>()
-    val current = StringBuilder()
-    for (char in this) {
-        if (separator(char)) {
-            parts.add(current.toString())
-            current.clear()
-        } else {
-            current.append(char)
-        }
-    }
-    parts.add(current.toString())
-    return parts
 }

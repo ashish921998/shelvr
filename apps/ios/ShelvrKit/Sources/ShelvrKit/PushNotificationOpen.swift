@@ -3,10 +3,19 @@ import Foundation
 public struct PushNotificationOpen: Sendable {
   public let link: AppLink
   public let properties: [String: String]
+  public let registrationID: String?
+
+  public static func registrationID(in userInfo: [AnyHashable: Any]) -> String? {
+    payload(userInfo)["registrationId"] as? String
+  }
+
+  private static func payload(_ userInfo: [AnyHashable: Any]) -> [AnyHashable: Any] {
+    let body = userInfo["body"] as? [AnyHashable: Any]
+    return body?["url"] is String ? (body ?? userInfo) : userInfo
+  }
 
   public init?(userInfo: [AnyHashable: Any]) {
-    let body = userInfo["body"] as? [AnyHashable: Any]
-    let payload = body?["url"] is String ? (body ?? userInfo) : userInfo
+    let payload = Self.payload(userInfo)
     guard let url = payload["url"] as? String, let link = AppLink(url) else { return nil }
 
     let kinds: Set<String> = ["weekly_shelf", "trip_eve", "plan_vote", "read_reminder",
@@ -17,6 +26,7 @@ public struct PushNotificationOpen: Sendable {
     let isSafeID = id.wholeMatch(of: /[A-Za-z0-9_-]{1,63}/) != nil ||
       (isTrial && id.wholeMatch(of: /shelvr\.trial-[a-z0-9-]{1,40}/) != nil)
     self.link = link
+    registrationID = payload["registrationId"] as? String
     properties = [
       "notification_kind": kinds.contains(kind) ? kind : "unknown",
       "notification_id": isSafeID ? id : ""

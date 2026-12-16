@@ -11,8 +11,7 @@ struct AddSpotsView: View {
     let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: typeSize.isAccessibilitySize ? 1 : 2)
     ScrollView {
       VStack(alignment: .leading, spacing: 16) {
-        HomeActionCard(title: copy("addSheet.pasteLink"), detail: copy("addSheet.pasteLinkHint"),
-          symbol: "link", palette: palette, emphasis: .primary) { open("/add") }
+        row("/add", "addSheet.pasteLink", detail: copy("addSheet.pasteLinkHint"), symbol: "link", palette: palette)
 
         LazyVGrid(columns: columns, alignment: .leading, spacing: 8) {
           tile("/add", "addSheet.googleMapsList", "map", palette: palette)
@@ -27,12 +26,7 @@ struct AddSpotsView: View {
           Text(copy("addSheet.organize")).font(.subheadline.bold())
             .foregroundStyle(palette.muted)
             .accessibilityAddTraits(.isHeader)
-          let shape = RoundedRectangle(cornerRadius: 16)
-          VStack(spacing: 0) {
-            organizeRow("/new-shared-list", "sharedLists.newTitle", "person.2", palette: palette)
-          }
-          .background(palette.surface, in: shape)
-          .overlay { shape.strokeBorder(palette.border) }
+          row("/new-shared-list", "sharedLists.newTitle", detail: nil, symbol: "person.2", palette: palette)
         }
       }
       .padding(.horizontal, 20)
@@ -44,8 +38,7 @@ struct AddSpotsView: View {
   }
 
   private func tile(_ route: String, _ title: String, _ symbol: String, palette: HomeChromePalette) -> some View {
-    let shape = RoundedRectangle(cornerRadius: 16)
-    return Button { open(route) } label: {
+    Button { open(route) } label: {
       VStack(alignment: .leading, spacing: 8) {
         Image(systemName: symbol).font(.system(size: 21, weight: .medium))
           .foregroundStyle(palette.primaryText)
@@ -57,32 +50,30 @@ struct AddSpotsView: View {
       }
       .frame(maxWidth: .infinity, minHeight: 58, alignment: .topLeading)
       .padding(12)
-      .background(palette.surface, in: shape)
-      .overlay { shape.strokeBorder(palette.border) }
-      .contentShape(shape)
+      .pill(palette)
+      .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
     .buttonStyle(HomeChromePressStyle())
   }
 
-  private func organizeRow(_ route: String, _ title: String, _ symbol: String, palette: HomeChromePalette) -> some View {
+  private func row(_ route: String, _ title: String, detail: String?, symbol: String, palette: HomeChromePalette) -> some View {
     Button { open(route) } label: {
-      HStack(spacing: 12) {
-        Image(systemName: symbol).font(.system(size: 17, weight: .medium))
+      TileRow(title: copy(title), titleLines: nil, subtitle: detail, subtitleLines: nil, palette: palette) {
+        Image(systemName: symbol).font(.system(size: 20, weight: .semibold))
           .foregroundStyle(palette.primaryText)
-          .frame(width: 22)
-          .accessibilityHidden(true)
-        Text(copy(title)).font(.subheadline.bold())
-          .foregroundStyle(palette.foreground)
-          .frame(maxWidth: .infinity, alignment: .leading)
-        Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold))
+          .frame(maxWidth: .infinity, maxHeight: .infinity)
+          .background(palette.well)
+      } trailing: {
+        Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold))
           .foregroundStyle(palette.muted)
+          .padding(.trailing, 8)
           .accessibilityHidden(true)
       }
-      .padding(.horizontal, 16)
-      .padding(.vertical, 8)
-      .frame(minHeight: 48)
-      .contentShape(Rectangle())
+      .padding(10)
+      .pill(palette, radius: 30)
+      .contentShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
     }
     .buttonStyle(HomeChromePressStyle())
+    .foregroundStyle(palette.foreground)
   }
 }

@@ -15,11 +15,13 @@ struct FirstRunPicture: View {
 
 struct BrandLockup: View {
   let palette: HomeChromePalette
+  @ScaledMetric(relativeTo: .largeTitle) private var icon: CGFloat = 34
 
   var body: some View {
-    HStack(spacing: 8) {
-      FirstRunPicture(name: "first-run-icon", ext: "png").frame(width: 30, height: 30).clipShape(.rect(cornerRadius: 7))
-      Text("shelvr").brandFont(38, relativeTo: .largeTitle)
+    HStack(spacing: 9) {
+      FirstRunPicture(name: "first-run-icon", ext: "png").frame(width: icon, height: icon)
+        .clipShape(.rect(cornerRadius: icon * 0.22, style: .continuous))
+      Text("shelvr").wordmarkFont(38)
     }.foregroundStyle(palette.foreground).accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
   }
 }
@@ -127,6 +129,7 @@ struct OnboardingOpener: View {
         let bezel: CGFloat = 5
         let screenWidth = min(bounds.size.width * 0.62, bounds.size.height * 640 / 1391) - bezel * 2
         let stride = screenWidth + bezel * 2 + 22
+        let sway: Double = reduced ? 0 : 1
         ScrollViewReader { reader in
           ScrollView(.horizontal) {
             HStack(spacing: 0) {
@@ -145,7 +148,7 @@ struct OnboardingOpener: View {
                   }
                   .frame(width: stride, height: bounds.size.height)
                   .scrollTransition(.interactive, axis: .horizontal) { card, phase in
-                    card.scaleEffect(1 - abs(phase.value) * 0.08).opacity(1 - abs(phase.value) * 0.78)
+                    card.scaleEffect(1 - sway * abs(phase.value) * 0.08).opacity(1 - abs(phase.value) * 0.78)
                   }
                   .id(slot)
               }
@@ -182,13 +185,13 @@ struct OnboardingOpener: View {
       PageDots(count: photos.count, page: page, palette: palette).padding(.top, 4)
     }.frame(maxWidth: .infinity)
     .onChange(of: page, initial: true) { _, page in
-      if viewedPages.insert(page).inserted { Analytics.capture("onboarding_opener_page_viewed", ["page_index": page]) }
+      if viewedPages.insert(page).inserted { Analytics.capture("onboarding_opener_page_viewed", ["page_index": page, "flow_version": OnboardingProgress.flowVersion]) }
     }
     .task(id: phase == .active && !interacted && !reduced && !voiceOver && !type.isAccessibilitySize) {
       guard phase == .active && !interacted && !reduced && !voiceOver && !type.isAccessibilitySize else { return }
       while !Task.isCancelled {
-        do { try await Task.sleep(for: .seconds(3)) } catch { return }
-        withAnimation(.easeInOut(duration: 0.3)) { position = page + 1 }
+        do { try await Task.sleep(for: .seconds(5)) } catch { return }
+        withAnimation(.easeInOut(duration: 0.6)) { position = page + 1 }
       }
     }
   }
@@ -206,14 +209,6 @@ struct PageDots: View {
           .frame(width: i == page ? 14 : 5, height: 5)
       }
     }.animation(.snappy(duration: 0.2), value: page).accessibilityHidden(true)
-  }
-}
-
-struct FirstRunPillStyle: ButtonStyle {
-  @Environment(\.isEnabled) private var enabled
-
-  func makeBody(configuration: Configuration) -> some View {
-    configuration.label.opacity(enabled ? (configuration.isPressed ? 0.78 : 1) : 0.4)
   }
 }
 

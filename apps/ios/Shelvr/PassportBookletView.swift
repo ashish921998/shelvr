@@ -24,7 +24,7 @@ struct PassportBookletView: View {
         ForEach([6.0, 3.0], id: \.self) { offset in
           page.fill(palette.surface).overlay(page.stroke(palette.border, lineWidth: 1)).offset(x: offset, y: offset)
         }
-        BookletPager(pages: pages, index: $index, copy: copy, reduceMotion: reduceMotion) { page, position in
+        BookletPager(pages: pages, index: $index, reduceMotion: reduceMotion) { page, position in
           BookletPageView(page: page, position: position, total: pages.count, counts: counts, palette: palette) { step in
             index = min(max(index + step, 0), pages.count - 1)
           }
@@ -121,7 +121,6 @@ private struct BookletPageView: View {
 private struct BookletPager<Page: View>: UIViewControllerRepresentable {
   let pages: [PassportBooklet.Page]
   @Binding var index: Int
-  let copy: Copy
   let reduceMotion: Bool
   let page: (PassportBooklet.Page, Int) -> Page
 
@@ -154,7 +153,7 @@ private struct BookletPager<Page: View>: UIViewControllerRepresentable {
     guard index != coordinator.current, coordinator.controllers.indices.contains(index) else { return }
     let direction: UIPageViewController.NavigationDirection = index > coordinator.current ? .forward : .reverse
     coordinator.current = index
-    controller.setViewControllers([coordinator.controllers[index]], direction: direction, animated: true)
+    controller.setViewControllers([coordinator.controllers[index]], direction: direction, animated: !reduceMotion)
   }
 
   final class Coordinator: NSObject, UIPageViewControllerDataSource, UIPageViewControllerDelegate {

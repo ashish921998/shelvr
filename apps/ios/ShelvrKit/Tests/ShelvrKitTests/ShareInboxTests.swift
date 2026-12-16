@@ -2,6 +2,7 @@ import Foundation
 import Testing
 import UniformTypeIdentifiers
 @testable import ShelvrInbox
+import ShelvrKit
 
 @MainActor
 func withShareInbox(_ run: (ShareInbox) async throws -> Void) async throws {
@@ -47,19 +48,18 @@ func withShareInbox(_ run: (ShareInbox) async throws -> Void) async throws {
   }
 }
 
-@MainActor @Test func sharesQueuedBeforeSignInArePrivateToTheFirstAccountAndClearedAtSignOut() async throws {
+@MainActor @Test func sharesQueuedBeforeSignInArePrivateToTheFirstAccountAndOutliveSignOut() async throws {
   try await withShareInbox { inbox in
     let old = try inbox.stage(owner: "first")
     try inbox.publish([InboxPayload(kind: .link, value: "https://example.com/previous")], in: old)
     try inbox.activate(nil)
-    #expect(try inbox.batches().isEmpty)
+    #expect(try inbox.batches().count == 1)
 
     let stage = try inbox.stage(owner: nil)
     let incoming = InboxPayload(kind: .link, value: "https://example.com/pending")
     try inbox.publish([incoming], in: stage)
-    try inbox.prune(keeping: nil)
     try inbox.activate(nil)
-    #expect(try inbox.batches().count == 1)
+    #expect(try inbox.batches().count == 2)
 
     try inbox.activate("second")
     let failure = try #require(await inbox.drain(owner: "second") { delivery in
@@ -69,7 +69,83 @@ func withShareInbox(_ run: (ShareInbox) async throws -> Void) async throws {
     try inbox.activate(nil)
     try inbox.activate("third")
     #expect(throws: ShareInboxError.ownerChanged) { try failure.share.discard() }
+    try inbox.prune(keeping: "third")
     #expect(try inbox.batches().isEmpty)
+  }
+}
+
+@MainActor @Test func discardingAllRemovesEveryQueuedShareAndTheOwner() async throws {
+  try await withShareInbox { inbox in
+    let stage = try inbox.stage(owner: "first")
+    try inbox.publish([InboxPayload(kind: .link, value: "https://example.com/reel")], in: stage)
+    let unfinished = try inbox.stage(owner: "first")
+    try inbox.discardAll()
+    #expect(try inbox.batches().isEmpty)
+    #expect(!FileManager.default.fileExists(atPath: unfinished.path))
+    #expect(inbox.activeOwner == nil)
+  }
+}
+
+@MainActor @Test func discardingAllKeepsGoingPastAShareItCannotRemove() async throws {
+  try await withShareInbox { inbox in
+    for value in ["https://example.com/stuck", "https://example.com/other"] {
+      let stage = try inbox.stage(owner: "first")
+      try inbox.publish([InboxPayload(kind: .link, value: value)], in: stage)
+    }
+    let stuck = try #require(inbox.batches().first)
+    try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: stuck.path)
+    defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: stuck.path) }
+    #expect(throws: (any Error).self) { try inbox.discardAll() }
+    #expect(try inbox.batches() == [stuck])
+    #expect(inbox.activeOwner == nil)
+  }
+}
+
+private func backdate(_ url: URL, days: Double) throws {
+  try FileManager.default.setAttributes([.creationDate: Date().addingTimeInterval(-days * 86_400)], ofItemAtPath: url.path)
+}
+
+private func queuedLinks(_ inbox: ShareInbox) throws -> Set<String> {
+  Set(try inbox.batches().compactMap { try inbox.manifests(in: $0).first }
+    .map { try JSONDecoder().decode(InboxPayload.self, from: Data(contentsOf: $0)).value })
+}
+
+@MainActor @Test func accountSharesExpireThirtyDaysAfterSignOutNotAfterTheyWereMade() async throws {
+  try await withShareInbox { inbox in
+    let stage = try inbox.stage(owner: "first")
+    try inbox.publish([InboxPayload(kind: .link, value: "https://example.com/account")], in: stage)
+    try backdate(try #require(inbox.batches().first), days: 60)
+    try inbox.activate(nil)
+    #expect(try queuedLinks(inbox) == ["https://example.com/account"])
+
+    let unsigned = try inbox.stage(owner: nil)
+    try inbox.publish([InboxPayload(kind: .link, value: "https://example.com/unsigned")], in: unsigned)
+    try backdate(inbox.directory.appending(path: "signed-out"), days: 31)
+    try inbox.activate(nil)
+    #expect(try queuedLinks(inbox) == ["https://example.com/unsigned"])
+  }
+}
+
+@MainActor @Test func signingBackInRestartsTheSignedOutClock() async throws {
+  try await withShareInbox { inbox in
+    let stage = try inbox.stage(owner: "first")
+    try inbox.publish([InboxPayload(kind: .link, value: "https://example.com/account")], in: stage)
+    try inbox.activate(nil)
+    try backdate(inbox.directory.appending(path: "signed-out"), days: 31)
+    try inbox.activate("first")
+    try inbox.activate(nil)
+    #expect(try queuedLinks(inbox) == ["https://example.com/account"])
+  }
+}
+
+@MainActor @Test func aSignedOutInboxRemovesAbandonedStaging() async throws {
+  try await withShareInbox { inbox in
+    let abandoned = try inbox.stage(owner: "first")
+    try backdate(abandoned, days: 2)
+    let fresh = try inbox.stage(owner: "first")
+    try inbox.activate(nil)
+    #expect(!FileManager.default.fileExists(atPath: abandoned.path))
+    #expect(FileManager.default.fileExists(atPath: fresh.path))
   }
 }
 
@@ -246,4 +322,156 @@ func withShareInbox(_ run: (ShareInbox) async throws -> Void) async throws {
     #expect(!FileManager.default.fileExists(atPath: photo.path))
     #expect(try inbox.manifests(in: batch).count == 1)
   }
+}
+
+@MainActor @Test func queuedLinksListOnlyTheActiveOwnersLinksWithoutASpace() async throws {
+  try await withShareInbox { inbox in
+    let stage = try inbox.stage(owner: "first")
+    let link = InboxPayload(kind: .link, value: "https://www.instagram.com/reel/Da1LtsNRybN/?igsh=abc")
+    let note = InboxPayload(kind: .note, value: "fixture")
+    let spoken = InboxPayload(kind: .link, value: "https://example.com/spoken", siri: true)
+    let filed = InboxPayload(kind: .link, value: "https://example.com/filed", siri: true, spaceID: "space-fixture")
+    try inbox.publish([link, note, spoken, filed], in: stage)
+
+    let queued = inbox.queuedLinks(owner: "first")
+    #expect(Set(queued.map { $0.link }) == [link.value, spoken.value])
+    #expect(Set(queued.map { $0.operationID }) == [link.operationID, spoken.operationID])
+    #expect(inbox.queuedLinks(owner: "other").isEmpty)
+    _ = try await inbox.drain(owner: "first") { _ in }
+    #expect(inbox.queuedLinks(owner: "first").isEmpty)
+  }
+}
+
+@Test func automaticSharingRequiresOneSocialLink() {
+  let reel = InboxPayload(kind: .link, value: "https://www.instagram.com/reel/example/")
+  let video = InboxPayload(kind: .link, value: "https://vm.tiktok.com/example/")
+  #expect(InboxPayload.socialLink(in: [reel])?.operationID == reel.operationID)
+  #expect(InboxPayload.socialLink(in: [video])?.operationID == video.operationID)
+  #expect(InboxPayload.socialLink(in: [reel, video]) == nil)
+  #expect(InboxPayload.socialLink(in: [.init(kind: .note, value: reel.value)]) == nil)
+  #expect(InboxPayload.socialLink(in: [.init(kind: .link, value: "https://nottiktok.com")]) == nil)
+  #expect(InboxPayload.socialLink(in: [.init(kind: .link, value: "https://instagram.com.example.org")]) == nil)
+}
+
+@MainActor @Test func confirmedLinkKeepsItsStarterOperationWithoutResending() async throws {
+  try await withShareInbox { inbox in
+    let link = InboxPayload(kind: .link, value: "https://www.instagram.com/reel/example/")
+    let other = InboxPayload(kind: .link, value: link.value)
+    let stage = try inbox.stage(owner: "first")
+    try inbox.publish([link], in: stage)
+    #expect(throws: ShareInboxError.nothingToSave) {
+      try inbox.acknowledgeLink(other, stagedAt: stage, owner: "first")
+    }
+    #expect(throws: ShareInboxError.ownerChanged) {
+      try inbox.acknowledgeLink(link, stagedAt: stage, owner: "second")
+    }
+    try inbox.acknowledgeLink(link, stagedAt: stage, owner: "first")
+    let reel = try #require(URL(string: link.value))
+    #expect(StarterCity.queuedOperation(for: reel, among: inbox.queuedLinks(owner: "first")) == link.operationID)
+    #expect(inbox.queuedLinks(owner: "second").isEmpty)
+    try inbox.publish([other], in: inbox.stage(owner: "first"))
+    var ids: [String] = []
+    _ = try await inbox.drain(owner: "first") { if !$0.confirmed { ids.append($0.operationID) } }
+    #expect(ids == [other.operationID])
+  }
+}
+
+@Test func onlySettledPlacesAppearInTheShareSheet() throws {
+  func result(_ json: String) throws -> ShareResult {
+    try JSONDecoder().decode(ShareResult.self, from: Data(json.utf8))
+  }
+  #expect(try result(#"{"status":"processing","places":["Park"]}"#).spots.isEmpty)
+  #expect(try result(#"{"status":"failed","places":["Park"]}"#).spots.isEmpty)
+  #expect(try result(#"{"status":"ready","places":["Park"],"cities":["Lisbon"]}"#).spots.first?.city == "Lisbon")
+  let ready = try result(#"{"status":"ready","placePins":[{"name":"Tower","city":"Lisbon"}]}"#)
+  #expect(ready.spots.map(\.name) == ["Tower"])
+}
+
+@MainActor @Test func shareExtensionSubmitsTheQueuedOperationAndReadsOnlyItsResult() async throws {
+  try await withShareInbox { inbox in
+    let deployment = try #require(URL(string: "https://example.org"))
+    let link = InboxPayload(kind: .link, value: "https://www.tiktok.com/example")
+    let client = ShareLinkClient(deployment: deployment, inbox: inbox, owner: "first",
+      token: { $0 == "first" ? "fixture" : nil }) { request in
+      #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer fixture")
+      #expect(request.httpMethod == "POST")
+      let url = try #require(request.url)
+      let data = try #require(request.httpBody)
+      let args = try JSONDecoder().decode([String: String].self, from: data)
+      let response = try #require(HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil))
+      if url.path == "/share/link" {
+        #expect(args == ["operationId": link.operationID, "url": link.value, "kind": "link"])
+        return (Data(#"{"saved":true}"#.utf8), response)
+      }
+      #expect(url.path == "/share/progress")
+      #expect(args == ["operationId": link.operationID])
+      return (Data(#"{"status":"ready","places":["Park"]}"#.utf8), response)
+    }
+    try await client.save(link)
+    let item = try await client.result(link.operationID)
+    #expect(item.spots.first?.name == "Park")
+    try inbox.activate("second")
+    await #expect(throws: URLError.self) { try await client.result(link.operationID) }
+  }
+}
+
+@Test func spotPreviewPreservesEveryResultAcrossExpansion() throws {
+  for count in [0, 1, 3, 4, 10] {
+    let names = (1..<(count + 1)).map { "Place \($0)" }
+    let data = try JSONSerialization.data(withJSONObject: ["status": "ready", "places": names])
+    let result = try JSONDecoder().decode(ShareResult.self, from: data)
+    #expect(result.hiddenCount == max(count - 3, 0))
+    #expect(result.visibleSpots(expanded: false).map(\.name) == Array(names.prefix(3)))
+    #expect(result.visibleSpots(expanded: true).map(\.name) == names)
+    #expect(result.spots.count == count)
+  }
+}
+
+@Test func sharePreviewReplacesSkeletonsAndUsesOnlyTheSettledNamesAtCompletion() throws {
+  func decode(_ json: String) throws -> ShareResult {
+    try JSONDecoder().decode(ShareResult.self, from: Data(json.utf8))
+  }
+  let first = try decode(#"{"status":"processing","previewNames":["Park"]}"#)
+  #expect(first.spots.map(\.name) == ["Park"])
+  #expect(first.skeletonCount == 2)
+  let second = try decode(#"{"status":"processing","previewNames":["Park","Cafe"]}"#)
+  #expect(second.skeletonCount == 1)
+  let done = try decode(#"{"status":"ready","previewNames":["Park","Cafe"],"places":["Park"]}"#)
+  #expect(done.spots.map(\.name) == ["Park"])
+  #expect(done.skeletonCount == 0)
+  let failed = try decode(#"{"status":"failed","previewNames":["Park"]}"#)
+  #expect(failed.spots.isEmpty)
+  #expect(failed.skeletonCount == 0)
+}
+
+@Test func shareSpotCountsFoldSpellingVariantsEvenBeforePinsArrive() throws {
+  let names = ["Carette", "Angelina", "Cafe de Floré", "Pink Mamma", "Chez André", "Cafe Marly",
+    "Le Train Bleu", "Le Relais de l’Entrecote", "Café de Flore", "Café Marly", "Le Relais de l'Entrecôte"]
+  for pins in [[], [["name": "Café Marly", "city": "Paris"]]] {
+    let data = try JSONSerialization.data(withJSONObject: [
+      "status": "ready", "places": names, "cities": ["Paris"], "placePins": pins
+    ])
+    let result = try JSONDecoder().decode(ShareResult.self, from: data)
+    #expect(result.spots.count == 8)
+    #expect(result.hiddenCount == 5)
+    #expect(result.spots[5].name == (pins.isEmpty ? "Cafe Marly" : "Café Marly"))
+    #expect(result.spots.last?.name == "Le Relais de l’Entrecote")
+  }
+  let partial = Data(#"{"status":"processing","previewNames":["Cafe Marly","Café Marly","Park"]}"#.utf8)
+  let preview = try JSONDecoder().decode(ShareResult.self, from: partial)
+  #expect(preview.spots.map(\.name) == ["Cafe Marly", "Park"])
+  #expect(preview.skeletonCount == 1)
+}
+
+@Test func distinctShareBranchesAndUnpinnedNamesSurviveDeduplication() throws {
+  let data = Data("""
+    {"status":"ready","places":["Cafe","West Branch","Park"],"placePins":[
+      {"name":"Cafe","city":"Paris","appleId":"west"},
+      {"name":"Cafe","city":"Paris","appleId":"east"},
+      {"name":"West Branch","city":"Paris","appleId":"west"},
+      {"name":"Cafe","city":"Lyon"}]}
+    """.utf8)
+  let result = try JSONDecoder().decode(ShareResult.self, from: data)
+  #expect(result.spots.map(\.name) == ["Cafe", "Cafe", "Cafe", "Park"])
+  #expect(result.spots.compactMap(\.city) == ["Paris", "Paris", "Lyon"])
 }

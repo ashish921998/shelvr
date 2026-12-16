@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -7,20 +7,18 @@ import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("..", import.meta.url));
 const read = (path) => readFileSync(join(root, path), "utf8");
 
-const CATALOG = "apps/native/src/locales/en.json";
-const STEPS = "apps/native/src/lib/onboarding-steps.ts";
+const CATALOG = "locales/en.json";
+const STEPS = "apps/ios/ShelvrKit/Sources/ShelvrKit/OnboardingProgress.swift";
 const NOTES = "docs/app-review-notes.md";
-const FLOWS = "tools/e2e/tests/fresh-onboarding.ts";
 const WALKS = "tools/onboarding-walks.json";
 
-const flowVersion = (source) =>
-  Number(/ONBOARDING_FLOW_VERSION = (\d+)/.exec(source)?.[1]);
+const flowVersion = (source) => Number(/flowVersion = (\d+)/.exec(source)?.[1]);
 
-for (const path of [NOTES, FLOWS]) {
+for (const path of [NOTES]) {
   test(`${path} was walked against the current onboarding`, () => {
     assert.ok(
       existsSync(join(root, path)),
-      `${path} is gone. Point NOTES and FLOWS in this test, and ${WALKS}, at its new path.`,
+      `${path} is gone. Point NOTES in this test, and ${WALKS}, at its new path.`,
     );
     const walked = JSON.parse(read(WALKS))[path];
     assert.ok(Number.isInteger(walked), `${WALKS} has no number for ${path}.`);
@@ -106,16 +104,10 @@ function* catalogStrings(value) {
   }
 }
 
-function* swiftStrings(directory) {
-  for (const entry of readdirSync(join(root, directory), {
-    withFileTypes: true,
-  })) {
-    const path = join(directory, entry.name);
-    if (entry.isDirectory()) yield* swiftStrings(path);
-    else if (entry.name.endsWith(".swift")) {
-      for (const [, text] of read(path).matchAll(/"((?:[^"\\\n]|\\.)+)"/g)) {
-        yield text;
-      }
+function* swiftStrings(files) {
+  for (const path of files) {
+    for (const [, text] of read(path).matchAll(/"((?:[^"\\\n]|\\.)+)"/g)) {
+      yield text;
     }
   }
 }
@@ -159,7 +151,16 @@ test('a lowercase quote is checked; only the emphasis "not" is skipped', () => {
 test("the App Review notes quote only text the app shows", () => {
   const isShown = showing([
     ...catalogStrings(JSON.parse(read(CATALOG))),
-    ...swiftStrings("apps/native/app-intents"),
+    ...swiftStrings(
+      [
+        "ItemEntity",
+        "SiriCatalog",
+        "SiriIntents",
+        "SiriNavigation",
+        "SiriSetup",
+        "VisualSearchIntent",
+      ].map((name) => `apps/ios/Shelvr/${name}.swift`),
+    ),
     ...PAYWALL,
   ]);
   const stale = quotedCopy(read(NOTES))

@@ -5,6 +5,7 @@ import {
   userRemovals,
   type Removal,
 } from "./model/placeRemovals";
+import { getAuthSessionId } from "@convex-dev/auth/server";
 import { ConvexError, v, type Infer } from "convex/values";
 import {
   paginationOptsValidator,
@@ -36,7 +37,7 @@ import {
 } from "./freeSaves";
 import { logEvent } from "./model/log";
 import { rateLimiter } from "./model/rateLimiter";
-import { takeWithinBytes } from "./model/readBudget";
+import { approximateDocBytes, takeWithinBytes } from "./model/readBudget";
 import { userVisits, visitMatcher } from "./model/placeVisits";
 import {
   cityKey,
@@ -101,7 +102,12 @@ import {
   runFields,
 } from "./model/settlement";
 import { safeDeleteStorage } from "./model/storage";
-import { syncSavePlace, syncSavePlaceOf } from "./model/savePlaces";
+import {
+  placeSaveOf,
+  syncSavePlace,
+  syncSavePlaceOf,
+  type PlaceSave,
+} from "./model/savePlaces";
 
 export { intentKindValidator, intentValidator, PROCESSING_STALE_MS };
 
@@ -110,6 +116,7 @@ const LIST_CAP = 1000;
 // per-user city count table updated in finalizeItem and deleteItem.
 export const CITY_SCAN_ROWS = 1000;
 const CITY_SCAN_BYTES = 4 * 1024 * 1024;
+const CITY_PAGE_BYTES = 7 * 1024 * 1024;
 export const CITY_ITEMS_MAX = 200;
 
 export const LIST_PAGE_MAX = 100;
@@ -210,11 +217,13 @@ const runWriteOutcomeValidator = v.union(
 export const enrichedItemValidator = v.object({
   ...itemFields,
   imageUrl: v.union(v.string(), v.null()),
+  placesSkipped: v.optional(v.literal(true)),
 });
 
 const enrichedItemWithSpacesValidator = v.object({
   ...itemFields,
   imageUrl: v.union(v.string(), v.null()),
+  placesSkipped: v.optional(v.literal(true)),
   spaces: v.array(
     v.object({
       _id: v.id("spaces"),
@@ -274,6 +283,9 @@ export async function enrichItem(
     ...withoutServerFields(await visibleSave(ctx, item, removals)),
     imageUrl,
     heroImageUrl: item.type === "link" ? (imageUrl ?? undefined) : undefined,
+    ...(item.status === "ready" && item.places === undefined
+      ? { placesSkipped: true as const }
+      : {}),
   };
 }
 
@@ -309,20 +321,21 @@ export async function toItemCards(ctx: QueryCtx, items: Doc<"items">[]) {
   );
 }
 
-export async function rawReadySavesNewestFirst(
+async function readySavePlaceRows(
   ctx: QueryCtx,
   userId: string,
-): Promise<Doc<"items">[]> {
+): Promise<Doc<"savePlaces">[]> {
   const { rows, bytes } = await takeWithinBytes(
     ctx.db
-      .query("items")
-      .withIndex("by_user_and_status", (q) =>
-        q.eq("userId", userId).eq("status", "ready"),
-      )
+      .query("savePlaces")
+      .withIndex("by_user_and_savedAt", (q) => q.eq("userId", userId))
       .order("desc"),
-    { maxRows: CITY_SCAN_ROWS, maxBytes: CITY_SCAN_BYTES },
+    {
+      maxRows: CITY_SCAN_ROWS,
+      maxBytes: CITY_SCAN_BYTES,
+      sizeOf: (row) => approximateDocBytes(placeSaveOf(row)),
+    },
   );
-  // Home, Map and city pages show only these saves, so a cut here hides older cities.
   if (rows.length >= CITY_SCAN_ROWS || bytes >= CITY_SCAN_BYTES) {
     logEvent("info", "ready_scan_limit_reached", {
       rows: rows.length,
@@ -332,15 +345,23 @@ export async function rawReadySavesNewestFirst(
   return rows;
 }
 
-export async function readySavesNewestFirst(
+export async function rawReadyPlaceSavesNewestFirst(
+  ctx: QueryCtx,
+  userId: string,
+): Promise<PlaceSave[]> {
+  return (await readySavePlaceRows(ctx, userId)).map(placeSaveOf);
+}
+
+export async function readyPlaceSavesNewestFirst(
   ctx: QueryCtx,
   userId: string,
   removals?: readonly Removal[],
-): Promise<Doc<"items">[]> {
-  const decisions = removals ?? (await userRemovals(ctx, userId));
-  return (await rawReadySavesNewestFirst(ctx, userId)).map((item) =>
-    visibleCitySave(item, decisions),
-  );
+): Promise<PlaceSave[]> {
+  const [saves, decisions] = await Promise.all([
+    rawReadyPlaceSavesNewestFirst(ctx, userId),
+    removals ?? userRemovals(ctx, userId),
+  ]);
+  return saves.map((save) => visibleCitySave(save, decisions));
 }
 
 /** The user's ready saves in one city, newest first, capped at `limit`. */
@@ -350,20 +371,53 @@ export async function readyCitySaves(
   city: string,
   limit = CITY_ITEMS_MAX,
   removals?: readonly Removal[],
+  maxBytes = CITY_SCAN_BYTES,
 ): Promise<Doc<"items">[]> {
   if (cityKey(city) === "") return [];
-  return citySaves(
-    await readySavesNewestFirst(ctx, userId, removals),
-    city,
-    limit,
+  const decisions = removals ?? (await userRemovals(ctx, userId));
+  const saves = await readyPlaceSavesNewestFirst(ctx, userId, decisions);
+  return await fullReadySaves(
+    ctx,
+    citySaves(saves, city, limit),
+    decisions,
+    maxBytes,
   );
 }
 
-export function citySaves(
-  saves: readonly Doc<"items">[],
+export async function rawFullReadySaves(
+  ctx: QueryCtx,
+  saves: readonly PlaceSave[],
+  maxBytes = CITY_SCAN_BYTES,
+): Promise<Doc<"items">[]> {
+  const { rows, bytes } = await takeWithinBytes(fullSaves(ctx, saves), {
+    maxRows: saves.length,
+    maxBytes,
+  });
+  if (bytes >= maxBytes) {
+    logEvent("info", "ready_scan_limit_reached", {
+      rows: rows.length,
+      limit: "bytes",
+    });
+  }
+  return rows.filter((item) => item.status === "ready");
+}
+
+export async function fullReadySaves(
+  ctx: QueryCtx,
+  saves: readonly PlaceSave[],
+  decisions: readonly Removal[],
+  maxBytes = CITY_SCAN_BYTES,
+): Promise<Doc<"items">[]> {
+  return (await rawFullReadySaves(ctx, saves, maxBytes)).map((item) =>
+    visibleCitySave(item, decisions),
+  );
+}
+
+export function citySaves<T extends { cities?: string[] }>(
+  saves: readonly T[],
   city: string,
   limit = CITY_ITEMS_MAX,
-): Doc<"items">[] {
+): T[] {
   const wanted = cityKey(city);
   if (wanted === "") return [];
   return saves
@@ -371,7 +425,7 @@ export function citySaves(
     .slice(0, limit);
 }
 
-function coverCandidates(items: Doc<"items">[], key: string): Doc<"items">[] {
+function coverCandidates(items: PlaceSave[], key: string): PlaceSave[] {
   return (
     items
       .filter(
@@ -396,11 +450,11 @@ function coverCandidates(items: Doc<"items">[], key: string): Doc<"items">[] {
  */
 async function cityCovers(
   ctx: QueryCtx,
-  items: Doc<"items">[],
+  items: PlaceSave[],
   cities: string[],
 ): Promise<Map<string, string>> {
   const urls = new Map<Id<"items">, string | null>();
-  const photo = async (item: Doc<"items">) => {
+  const photo = async (item: PlaceSave) => {
     if (!urls.has(item._id)) {
       const url = item.storageId
         ? await ctx.storage.getUrl(item.storageId)
@@ -409,7 +463,7 @@ async function cityCovers(
     }
     return urls.get(item._id) ?? null;
   };
-  const order = new Map<string, Doc<"items">[]>();
+  const order = new Map<string, PlaceSave[]>();
   for (const city of cities) {
     const key = cityKey(city);
     if (key !== "" && !order.has(key)) {
@@ -440,6 +494,16 @@ async function cityCovers(
   return covers;
 }
 
+async function* fullSaves(
+  ctx: QueryCtx,
+  saves: readonly PlaceSave[],
+): AsyncIterable<Doc<"items">> {
+  for (const save of saves) {
+    const item = await ctx.db.get(save._id);
+    if (item !== null) yield item;
+  }
+}
+
 export const listCities = authedQuery({
   args: {},
   returns: v.array(
@@ -453,7 +517,7 @@ export const listCities = authedQuery({
     }),
   ),
   handler: async (ctx) => {
-    const items = await readySavesNewestFirst(ctx, ctx.userId);
+    const items = await readyPlaceSavesNewestFirst(ctx, ctx.userId);
     const visits = await userVisits(ctx, ctx.userId, items);
     const cities = countCities(items)
       .map(({ city, count }) => {
@@ -497,11 +561,88 @@ export const listCities = authedQuery({
   },
 });
 
+const citySaveValidator = v.object({
+  _id: v.id("items"),
+  _creationTime: v.number(),
+  type: v.optional(itemTypeValidator),
+  status: v.literal("ready"),
+  title: v.optional(v.string()),
+  url: v.optional(v.string()),
+  siteName: v.optional(v.string()),
+  author: v.optional(v.string()),
+  tags: v.array(v.string()),
+  cities: v.optional(v.array(v.string())),
+  intents: v.optional(v.array(intentValidator)),
+  placePins: v.optional(placePinsValidator),
+  imageUrl: v.union(v.string(), v.null()),
+  heroImageUrl: v.optional(v.string()),
+});
+
+async function citySaveRow(
+  ctx: QueryCtx,
+  row: Doc<"savePlaces">,
+  save: PlaceSave,
+  city: string,
+): Promise<Infer<typeof citySaveValidator>> {
+  const imageUrl = save.storageId
+    ? await ctx.storage.getUrl(save.storageId)
+    : null;
+  return {
+    _id: save._id,
+    _creationTime: save._creationTime,
+    status: "ready",
+    tags: save.tags,
+    ...(row.type === undefined ? {} : { type: row.type }),
+    ...(row.title === undefined ? {} : { title: row.title }),
+    ...(row.url === undefined ? {} : { url: row.url }),
+    ...(row.siteName === undefined ? {} : { siteName: row.siteName }),
+    ...(row.author === undefined ? {} : { author: row.author }),
+    ...(save.cities === undefined ? {} : { cities: save.cities }),
+    ...(save.intents === undefined ? {} : { intents: save.intents }),
+    placePins: pinsForCity(save, city),
+    imageUrl,
+    ...(row.type === "link" && imageUrl !== null
+      ? { heroImageUrl: imageUrl }
+      : {}),
+  };
+}
+
+export const listCitySaves = authedQuery({
+  args: { city: v.string() },
+  returns: v.array(citySaveValidator),
+  handler: async (ctx, args) => {
+    const wanted = cityKey(args.city);
+    if (wanted === "") return [];
+    const [rows, removals] = await Promise.all([
+      readySavePlaceRows(ctx, ctx.userId),
+      userRemovals(ctx, ctx.userId),
+    ]);
+    const picked = rows.flatMap((row) => {
+      const save = visibleCitySave(placeSaveOf(row), removals);
+      return (save.cities ?? []).some((city) => cityKey(city) === wanted)
+        ? [{ row, save }]
+        : [];
+    });
+    return await Promise.all(
+      picked
+        .slice(0, CITY_ITEMS_MAX)
+        .map(({ row, save }) => citySaveRow(ctx, row, save, args.city)),
+    );
+  },
+});
+
 export const listCityItems = authedQuery({
   args: { city: v.string() },
   returns: v.array(enrichedItemValidator),
   handler: async (ctx, args) => {
-    const items = await readyCitySaves(ctx, ctx.userId, args.city);
+    const items = await readyCitySaves(
+      ctx,
+      ctx.userId,
+      args.city,
+      CITY_ITEMS_MAX,
+      undefined,
+      CITY_PAGE_BYTES,
+    );
     return await Promise.all(
       items.map((item) =>
         enrichItem(
@@ -703,6 +844,116 @@ export const listLocatedItems = authedQuery({
   },
 });
 
+async function linkOperation(ctx: QueryCtx, item: Doc<"items">) {
+  const op = await ctx.db
+    .query("itemOperations")
+    .withIndex("by_item", (q) => q.eq("itemId", item._id))
+    .first();
+  return op?.kind === "link" && op.userId === item.userId ? op : null;
+}
+
+async function clearSharePreview(ctx: MutationCtx, item: Doc<"items">) {
+  if (item.type !== "link") return;
+  const op = await linkOperation(ctx, item);
+  if (op?.sharePreview) await ctx.db.patch(op._id, { sharePreview: undefined });
+}
+
+export const previewSharePlaces = internalMutation({
+  args: {
+    itemId: v.id("items"),
+    runId: v.string(),
+    names: v.array(v.string()),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const item = await ctx.db.get(args.itemId);
+    if (
+      !item ||
+      item.status !== "processing" ||
+      !ownsRun(item, args.runId) ||
+      !(await aiAllowed(ctx, item.userId))
+    )
+      return null;
+    const op = await linkOperation(ctx, item);
+    const names = normalizePlaces(args.names).slice(0, 3);
+    if (
+      op &&
+      names.length &&
+      (op.sharePreview?.runId !== args.runId ||
+        names.length > op.sharePreview.names.length)
+    ) {
+      await ctx.db.patch(op._id, {
+        sharePreview: { runId: args.runId, names },
+      });
+    }
+    return null;
+  },
+});
+
+export const shareProgressValidator = v.union(
+  v.null(),
+  v.object({
+    status: itemStatusValidator,
+    previewNames: v.optional(v.array(v.string())),
+    places: v.optional(v.array(v.string())),
+    cities: v.optional(v.array(v.string())),
+    placePins: v.optional(placePinsValidator),
+    partial: v.optional(v.literal(true)),
+    placesSkipped: v.optional(v.literal(true)),
+  }),
+);
+
+export async function readShareProgress(
+  ctx: QueryCtx,
+  userId: Id<"users">,
+  id: Id<"items">,
+) {
+  const item = await ctx.db.get(id);
+  if (!item || item.userId !== userId || item.type !== "link") return null;
+  const { status } = item;
+  if (status === "processing") {
+    const preview = (await linkOperation(ctx, item))?.sharePreview;
+    if (
+      preview &&
+      preview.runId === item.processingRunId &&
+      (await aiAllowed(ctx, userId))
+    ) {
+      const visible = await visibleSave(ctx, {
+        ...item,
+        places: preview.names,
+      });
+      return { status, previewNames: visible.places };
+    }
+    return { status };
+  }
+  if (status !== "ready") return { status };
+  const { places, cities, placePins } = await visibleSave(ctx, item);
+  return {
+    status,
+    places,
+    cities,
+    placePins,
+    ...(item.enrichment === "partial" ? { partial: true as const } : {}),
+    ...(item.places === undefined ? { placesSkipped: true as const } : {}),
+  };
+}
+
+export const itemForOperation = authedQuery({
+  args: { operationId: v.string() },
+  returns: v.union(v.id("items"), v.null()),
+  handler: async (ctx, { operationId }) => {
+    const op = await ctx.db
+      .query("itemOperations")
+      .withIndex("by_user_operation", (q) =>
+        q.eq("userId", ctx.userId).eq("operationId", operationId),
+      )
+      .unique();
+    if (op?.kind !== "link" || !op.itemId) return null;
+    const item = await ctx.db.get(op.itemId);
+    return item?.userId === ctx.userId ? item._id : null;
+  },
+});
+
 export const getItem = authedQuery({
   args: { id: v.id("items") },
   returns: v.union(enrichedItemWithSpacesValidator, v.null()),
@@ -859,11 +1110,13 @@ async function saveIntoSpace(
       message: "Space not found",
     });
   }
+  const item = await ctx.db.get(itemId);
   await insertMembership(ctx, {
     userId,
     spaceId,
     itemId,
     status: "saved",
+    savedAt: item?._creationTime ?? Date.now(),
   });
 }
 
@@ -1483,6 +1736,7 @@ export async function createItemWithOperation(
   payload: { url: string } | { note: string },
   options: {
     operationId?: string;
+    shareCredential?: Id<"captureTokens">;
     spaceId?: Id<"spaces">;
     analyticsSessionId?: string;
     saveSource?: SaveSource;
@@ -1515,12 +1769,14 @@ export async function createItemWithOperation(
         kind,
         status: "complete",
         itemId,
+        shareCredential: options.shareCredential,
         updatedAt: now,
       });
     } else {
       await ctx.db.patch(op._id, {
         status: "complete",
         itemId,
+        shareCredential: options.shareCredential,
         updatedAt: now,
       });
     }
@@ -1589,6 +1845,11 @@ async function createLinkOrNote(
     itemId,
     runId: run.processingRunId,
     captureContext: options.captureContext,
+    ...(kind === "link" &&
+    options.saveSource === "share_extension" &&
+    options.operationId
+      ? { previewShare: true }
+      : {}),
   });
   await scheduleSaveTelemetry(ctx, itemId, {
     sessionId: options.analyticsSessionId,
@@ -1688,6 +1949,29 @@ async function scheduleProcessedTelemetry(
   });
 }
 
+export function isShareTarget(url: string) {
+  const { hostname } = new URL(url);
+  return ["instagram.com", "tiktok.com"].some(
+    (host) => hostname === host || hostname.endsWith("." + host),
+  );
+}
+
+async function sessionShareCredential(
+  ctx: QueryCtx,
+  userId: Id<"users">,
+  url: string,
+) {
+  if (!isShareTarget(url)) return undefined;
+  const sessionId = await getAuthSessionId(ctx);
+  if (!sessionId) return undefined;
+  const tokens = await ctx.db
+    .query("captureTokens")
+    .withIndex("by_user", (q) => q.eq("userId", userId))
+    .order("desc")
+    .take(50);
+  return tokens.find((token) => token.shareSessionId === sessionId)?._id;
+}
+
 export const createLinkItem = authedMutation({
   args: {
     url: v.string(),
@@ -1700,6 +1984,12 @@ export const createLinkItem = authedMutation({
   handler: async (ctx, args) => {
     const { userId } = ctx;
     const url = normalizeExternalUrl(args.url);
+    const shareCredential =
+      args.saveSource === "share_extension" &&
+      args.operationId?.startsWith("share:") &&
+      !args.spaceId
+        ? await sessionShareCredential(ctx, userId, url)
+        : undefined;
     return await createItemWithOperation(
       ctx,
       userId,
@@ -1707,6 +1997,7 @@ export const createLinkItem = authedMutation({
       { url },
       {
         operationId: args.operationId,
+        shareCredential,
         spaceId: args.spaceId,
         analyticsSessionId: args.analyticsSessionId,
         saveSource: args.saveSource,
@@ -1940,6 +2231,7 @@ export const updateNoteItem = authedMutation({
         ? { processingStartedAt: Date.now() }
         : {}),
     });
+    await syncSavePlace(ctx, item._id);
     if (refreshRunId !== undefined) {
       await ctx.scheduler.runAfter(
         runDelay ?? NOTE_REFRESH_DELAY_MS,
@@ -2017,52 +2309,71 @@ async function freeDemoRetry(
   return demo;
 }
 
+const retryOutcomeValidator = v.union(
+  v.literal("scheduled"),
+  v.literal("processing"),
+  v.literal("notRetryable"),
+);
+
+async function retrySave(
+  ctx: MutationCtx,
+  userId: Id<"users">,
+  id: Id<"items">,
+): Promise<Infer<typeof retryOutcomeValidator>> {
+  const freeDemo = await freeDemoRetry(ctx, userId, id);
+  const freeSave = freeDemo === null && (await isFreeSave(ctx, id));
+  if (freeDemo === null && !freeSave) {
+    await requireProEntitlement(ctx, userId);
+  }
+  const item = await ctx.db.get(id);
+  if (item === null || item.userId !== userId) {
+    throw new Error("Item not found");
+  }
+  const stale = isStaleProcessing(item, Date.now());
+  const retryable =
+    (item.status === "failed" && !isTerminalFailure(item.failureReason)) ||
+    (item.status === "ready" && item.enrichment === "partial") ||
+    stale;
+  if (!retryable) {
+    return item.status === "processing" ? "processing" : "notRetryable";
+  }
+  if (freeSave) await reclaimFreeSave(ctx, userId, id);
+  if (freeDemo !== null) {
+    await rateLimiter.limit(ctx, "demoRetry", { key: userId, throws: true });
+    await ctx.db.patch(freeDemo._id, {
+      retryCount: (freeDemo.retryCount ?? 0) + 1,
+    });
+  } else {
+    await rateLimiter.limit(ctx, "reprocessItem", {
+      key: userId,
+      throws: true,
+    });
+  }
+  const run = beginProcessingRun();
+  await ctx.db.patch(id, {
+    ...run,
+    failureReason: undefined,
+  });
+  await syncSavePlace(ctx, id);
+  await ctx.scheduler.runAfter(0, internal.ai.processItem, {
+    itemId: id,
+    runId: run.processingRunId,
+  });
+  return "scheduled";
+}
+
 export const reprocessItem = authedMutation({
   args: { id: v.id("items") },
   // True when a new run was scheduled; false when the server does not consider the item retryable.
   returns: v.boolean(),
-  handler: async (ctx, args) => {
-    const { userId } = ctx;
-    const freeDemo = await freeDemoRetry(ctx, userId, args.id);
-    const freeSave = freeDemo === null && (await isFreeSave(ctx, args.id));
-    if (freeDemo === null && !freeSave) {
-      await requireProEntitlement(ctx, userId);
-    }
-    const item = await ctx.db.get(args.id);
-    if (item === null || item.userId !== userId) {
-      throw new Error("Item not found");
-    }
-    const retryable =
-      (item.status === "failed" && !isTerminalFailure(item.failureReason)) ||
-      (item.status === "ready" && item.enrichment === "partial") ||
-      isStaleProcessing(item, Date.now());
-    if (!retryable) {
-      return false;
-    }
-    if (freeSave) await reclaimFreeSave(ctx, userId, args.id);
-    if (freeDemo !== null) {
-      await rateLimiter.limit(ctx, "demoRetry", { key: userId, throws: true });
-      await ctx.db.patch(freeDemo._id, {
-        retryCount: (freeDemo.retryCount ?? 0) + 1,
-      });
-    } else {
-      await rateLimiter.limit(ctx, "reprocessItem", {
-        key: userId,
-        throws: true,
-      });
-    }
-    const run = beginProcessingRun();
-    await ctx.db.patch(args.id, {
-      ...run,
-      failureReason: undefined,
-    });
-    await syncSavePlace(ctx, args.id);
-    await ctx.scheduler.runAfter(0, internal.ai.processItem, {
-      itemId: args.id,
-      runId: run.processingRunId,
-    });
-    return true;
-  },
+  handler: async (ctx, args) =>
+    (await retrySave(ctx, ctx.userId, args.id)) === "scheduled",
+});
+
+export const retryItem = authedMutation({
+  args: { id: v.id("items") },
+  returns: retryOutcomeValidator,
+  handler: async (ctx, args) => await retrySave(ctx, ctx.userId, args.id),
 });
 
 export const deleteItem = authedMutation({
@@ -2305,6 +2616,7 @@ export const finalizeItem = internalMutation({
     if (!ownsRun(item, args.runId)) {
       return "stale_run";
     }
+    await clearSharePreview(ctx, item);
     const patch = completionPatch(item, args, allowed);
     await ctx.db.patch(args.itemId, patch);
     await syncSavePlace(ctx, args.itemId);
@@ -2331,7 +2643,7 @@ export const finalizeItem = internalMutation({
     ) {
       await safeDeleteStorage(ctx, item.storageId);
     }
-    if (item.status !== "ready") {
+    if (item.status === "processing") {
       await scheduleProcessedTelemetry(ctx, item, {
         status: "ready",
         enrichment,
@@ -2563,6 +2875,7 @@ async function writeFailure(
   patch: ItemPatch,
   reason: Infer<typeof failureReasonValidator>,
 ): Promise<void> {
+  await clearSharePreview(ctx, item);
   await ctx.db.patch(item._id, patch);
   await syncSavePlaceOf(ctx, { ...item, ...patch });
   await settleFreeSave(ctx, item._id);
@@ -2690,6 +3003,7 @@ export const setSpacesForItem = internalMutation({
           spaceId,
           itemId: args.itemId,
           status,
+          savedAt: item._creationTime,
         });
         if (status === "saved") autoFiled.push(spaceId);
       }
@@ -2721,6 +3035,7 @@ export const suggestItemsForSpace = internalMutation({
           spaceId: args.spaceId,
           itemId,
           status: "suggested",
+          savedAt: item._creationTime,
         });
       }
     }

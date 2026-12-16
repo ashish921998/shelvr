@@ -14,7 +14,7 @@ struct SearchShelvrIntent {
   var criteria: StringSearchCriteria
 
   @MainActor func perform() async throws -> some IntentResult {
-    SiriNavigation.shared.requestLibrary()
+    SiriNavigation.shared.requestLibrary(search: true)
     return .result()
   }
 }

@@ -58,6 +58,12 @@ public struct MapPlace: Hashable, Identifiable, Sendable {
     }
   }
 
+  public static func saved(itemID: String, pin: EditablePlace) -> Self? {
+    guard let lat = pin.lat, let lng = pin.lng else { return nil }
+    return MapPlace(source: .saved(itemID: itemID), name: pin.name, lat: lat, lng: lng, appleId: pin.appleId,
+      city: pin.city, category: pin.category, cuisine: nil, kinds: [])
+  }
+
   public var isSaved: Bool {
     if case .saved = source { return true }
     return false
@@ -112,47 +118,8 @@ public struct MapPlace: Hashable, Identifiable, Sendable {
     }
   }
 
-  static func words(_ name: String) -> [String] {
-    let scalars = name.decomposedStringWithCompatibilityMapping.unicodeScalars.filter {
-      !CharacterSet.nonBaseCharacters.contains($0)
-    }
-    let normalized = String(scalars).lowercased().replacing(/['’ʼ]/, with: "")
-    return normalized.unicodeScalars.split(whereSeparator: { !letterOrNumber($0) }).map(String.init)
-  }
-
-  static func key(_ name: String) -> String {
-    let trimmed = name.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-    let clipped = trimmed.utf16.count > 80 ? String(decoding: trimmed.utf16.prefix(79), as: UTF16.self) : trimmed
-    let scalars = clipped.decomposedStringWithCompatibilityMapping.unicodeScalars.filter {
-      !CharacterSet.nonBaseCharacters.contains($0)
-    }
-    return String(String(scalars).lowercased().unicodeScalars.filter(letterOrNumber))
-  }
-
-  private static func letterOrNumber(_ scalar: Unicode.Scalar) -> Bool {
-    switch scalar.properties.generalCategory {
-    case .uppercaseLetter, .lowercaseLetter, .titlecaseLetter, .modifierLetter, .otherLetter,
-      .decimalNumber, .letterNumber, .otherNumber: true
-    default: false
-    }
-  }
-
-  static func km(_ lat1: Double, _ lng1: Double, _ lat2: Double, _ lng2: Double) -> Double {
-    let r = Double.pi / 180
-    let h = pow(sin((lat2 - lat1) * r / 2), 2) +
-      cos(lat1 * r) * cos(lat2 * r) * pow(sin((lng2 - lng1) * r / 2), 2)
-    return 12742 * asin(min(1, sqrt(h)))
-  }
-
   private func isNamesake(of place: MapPlace) -> Bool {
-    guard Self.km(lat, lng, place.lat, place.lng) <= 0.3 else { return false }
-    if Self.key(name) == Self.key(place.name) { return true }
-    let a = Self.words(name), b = Self.words(place.name)
-    let (short, long) = a.count <= b.count ? (a, b) : (b, a)
-    guard !short.isEmpty else { return false }
-    return (0...(long.count - short.count)).contains {
-      long[$0..<($0 + short.count)].elementsEqual(short)
-    }
+    PlaceIdentity.nearNamesake(name, lat, lng, place.name, place.lat, place.lng)
   }
 
   static func saved(_ rows: [SavedRow]) -> [MapPlace] {
@@ -162,6 +129,20 @@ public struct MapPlace: Hashable, Identifiable, Sendable {
       if counts[row.itemId] != 1 { place.photo = nil }
       return place
     }
+  }
+
+  public static func starter(reel: String, index: Int, name: String, lat: Double, lng: Double, city: String?) -> Self {
+    MapPlace(source: .discover(placeID: "starter:\(reel):\(index)", features: []), name: name, lat: lat, lng: lng,
+      appleId: nil, city: city, category: nil, cuisine: nil, kinds: [])
+  }
+
+  public var isStarter: Bool {
+    if case let .discover(placeID, _) = source { return placeID.hasPrefix("starter:") }
+    return false
+  }
+
+  static func starters(_ starters: [Self], besides discover: [Self]) -> [Self] {
+    starters.filter { starter in !discover.contains { $0.isNamesake(of: starter) } }
   }
 
   public static func combined(saved: [Self], discover: [Self]) -> [Self] {

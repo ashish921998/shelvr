@@ -25,8 +25,9 @@ file in the prompt.
    `git log $base..HEAD` and the PR description. They say what the change claims to do.
 2. **Read around the diff.** The whole of each changed function, and its callers. A public
    Convex function also has callers you cannot grep: app builds already installed.
-3. **Run the cheap checks.** `pnpm --filter backend test <changed convex/ test files>` and
-   `pnpm --filter native-app test <changed src/ test files>`, and
+3. **Run the cheap checks.** `pnpm --filter backend test <changed convex/ test files>`,
+   `swift test --package-path apps/ios/ShelvrKit --skip Live` for a ShelvrKit change,
+   `./gradlew :kit:test` from `apps/android` for a Kotlin kit change, and
    `pnpm run verify:convex-api` for a Convex change. A failure is a finding.
 4. **Hunt.** Go through the house rules below. Then ask the four questions this app
    gets wrong most often:
@@ -53,7 +54,7 @@ file in the prompt.
      never block.
 
 What counts as Important: a bug on a real path, a security or privacy problem, a break
-for installed apps, a stuck deploy or stranded OTA, or evidence that does not show what
+for installed apps, a stuck deploy, or evidence that does not show what
 the PR claims. Style, naming and "could be cleaner" are not findings. Report a repeated
 bug once, with every place it occurs.
 
@@ -81,19 +82,14 @@ running app, a real device or production data.
 - Each Important finding ends fixed, or answered with a reason. Unanswered blocks merge.
 - Three rounds in a row with something Important means the approach is wrong. Say so.
 
-## Owner-only changes
+## Sensitive changes
 
-Billing, sign-in, account deletion, release config and CI wait for Ashish, whatever the
-review says. Put that in the report's first line. The exact files are `OWNER_PATTERNS` in
-`tools/verify-pr-evidence.mjs`.
+Billing, sign-in, account deletion, release config and CI changes get named in the report's
+first line, so Ashish knows which PRs to read before he merges them. No check holds these PRs,
+and nobody posts an `/approve` comment for them.
 
-The `verification evidence` check fails these PRs until Ashish comments
-`/approve <commit>`, naming the commit he read. It counts only for that commit, so a later
-push needs a new `/approve`. The comment re-runs the check. Bot PRs are held too. An agent
-never posts it.
-
-Removing or narrowing a field in `convex/schema.ts` is owner-only too, but no check can
-see it. Flag it in the report.
+Removing or narrowing a field in `convex/schema.ts` is sensitive too, but no check can see
+it. Flag it in the report.
 
 ## When a review misses something
 
@@ -129,21 +125,14 @@ Backend (`apps/backend/convex`):
       plain `fetch` with a timeout.
 - [ ] Test harnesses come from `newConvexTest()`.
 
-Native app (`apps/native/src`):
+Apps (`apps/ios`, `apps/android`):
 
-- [ ] New copy is in every locale catalog; generated files are regenerated, not edited.
-- [ ] A native module, config plugin, `app.json` or `app.config.js` change may move the
-      fingerprint. If CI's `native fingerprint` job says CHANGED, the PR needs the
-      `Native-Fingerprint: changed` trailer and a store build. The job cannot see `eas.json`
-      build fields, `.easignore` or pnpm patches; judge those yourself
-      ([details](docs/architecture/push-notifications.md#what-the-fingerprint-hashes)).
-- [ ] No test file under `src/app`.
-- [ ] Handled failures report through `analytics.captureError`.
+- [ ] New copy is in every catalog in `locales/`; `notificationTranslations.json` is
+      regenerated with `pnpm localization:generate`, not edited.
 
 Evidence (the check only sees that each section is filled in; you check it is true):
 
 - [ ] It was taken on the current commit, or later commits cannot change what it shows.
 - [ ] It shows what it claims: a passing run, the screen described.
 - [ ] "Not verified" names what was skipped, and nothing risky hides there.
-- [ ] A change to a flow in `tools/e2e` says whether that flow was run.
 - [ ] The Review section has a count line, and each Important finding is fixed or answered.

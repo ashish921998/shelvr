@@ -29,6 +29,7 @@ struct MapCanvas: UIViewControllerRepresentable {
     map.register(PlaceAnnotationView.self, forAnnotationViewWithReuseIdentifier: MKMapViewDefaultClusterAnnotationViewReuseIdentifier)
     map.pointOfInterestFilter = .excludingAll
     context.coordinator.installNames(on: map)
+    controller.coordinator = context.coordinator
     return controller
   }
 
@@ -41,8 +42,14 @@ struct MapCanvas: UIViewControllerRepresentable {
 
   final class Container: UIViewController {
     let map = MKMapView()
+    weak var coordinator: Coordinator?
 
     override func loadView() { view = map }
+
+    override func viewSafeAreaInsetsDidChange() {
+      super.viewSafeAreaInsetsDidChange()
+      coordinator?.refitIfCovered(on: map)
+    }
   }
 
   final class Pin: NSObject, MKAnnotation {
@@ -62,10 +69,11 @@ struct MapCanvas: UIViewControllerRepresentable {
     var pins: [String: Pin] = [:]
     var opened = false
     var queryingNearby = false
-    private var compactPins = true
-    private var pinDensity = MapPinDensity(mapPointsPerScreenPoint: MKMapRect.world.width / 390)
+    private var framing: (rect: MKMapRect, padding: UIEdgeInsets, width: Double?)?
     private var nameLayout: Task<Void, Never>?
     private let addedViews = NSHashTable<PlaceAnnotationView>.weakObjects()
+    private var pickAnimations: Set<String> = []
+    private var retiring: [String: Pin] = [:]
     private let nameOverlay = UIView()
     init(_ parent: MapCanvas) { self.parent = parent }
 
@@ -99,18 +107,14 @@ struct MapCanvas: UIViewControllerRepresentable {
       (other as? UITapGestureRecognizer)?.numberOfTapsRequired == 2
     }
 
-    private func refreshPicks() {
-      for view in addedViews.allObjects {
-        view.picked = (view.annotation as? Pin).map { $0.place.id == parent.selectedLabelID } ?? false
-      }
-    }
-
     func update(_ parent: MapCanvas, map: MKMapView) {
-      let selectionChanged = self.parent.selectedLabelID != parent.selectedLabelID
+      let previousPick = self.parent.selectedLabelID
+      let selectionChanged = previousPick != parent.selectedLabelID
       self.parent = parent
-      synchronizePins(on: map)
+      let repicked = selectionChanged ? Set([previousPick, parent.selectedLabelID].compactMap { $0 }) : []
+      if selectionChanged { pickAnimations = repicked }
+      synchronizePins(on: map, repicked: repicked)
       applyPendingCamera(on: map)
-      refreshPicks()
       if selectionChanged { clearNames(); nameLayout?.cancel(); nameLayout = nil }
       scheduleNames(on: map)
     }
@@ -130,65 +134,81 @@ struct MapCanvas: UIViewControllerRepresentable {
         opened = true
         queryingNearby = true
         map.showsUserLocation = true
-        map.setRegion(.init(center: coordinate, latitudinalMeters: 6000, longitudinalMeters: 6000), animated: true)
+        let side = 6000 * MKMapPointsPerMeterAtLatitude(coordinate.latitude)
+        let point = MKMapPoint(coordinate)
+        show(MKMapRect(x: point.x - side / 2, y: point.y - side / 2, width: side, height: side), on: map, animated: true)
       case let .overview(places):
         opened = true
         queryingNearby = false
         fit(places, on: map, animated: true)
       case .fitFilteredPlaces:
+        let padding = edgePadding(on: map)
+        let uncovered = map.bounds.inset(by: .init(top: padding.top, left: 0, bottom: padding.bottom, right: 0))
         guard opened, !parent.places.isEmpty,
-          !parent.places.contains(where: { map.visibleMapRect.contains(MKMapPoint($0.coordinate)) })
+          !parent.places.contains(where: { uncovered.contains(map.convert($0.coordinate, toPointTo: map)) })
         else { return }
         fit(parent.places, on: map, animated: true)
       }
     }
 
-    private var usesOverviewDensity: Bool {
-      let filters = parent.filters
-      return compactPins && !filters.hasSearch && filters.kinds.isEmpty && filters.went == .all
-    }
-
-    private func synchronizePins(on map: MKMapView, rebuild: Bool = false) {
-      var places: [MapPlace]
-      if usesOverviewDensity {
-        places = pinDensity.representatives(from: parent.places) { place in
-          map.bounds.contains(map.convert(place.coordinate, toPointTo: map))
-        }
-        if let selected = parent.places.first(where: { $0.id == parent.selectedLabelID }),
-          !places.contains(where: { $0.id == selected.id }) { places.append(selected) }
-      } else { places = parent.places }
+    private func synchronizePins(on map: MKMapView, repicked: Set<String> = []) {
+      let places = parent.places
       let ids = Set(places.map(\.id))
       let removed = pins.keys.filter { !ids.contains($0) }
       map.removeAnnotations(removed.compactMap { pins.removeValue(forKey: $0) })
+      let stale = retiring.keys.filter { !ids.contains($0) }
+      map.removeAnnotations(stale.compactMap { retiring.removeValue(forKey: $0) })
       var added: [Pin] = []
       for place in places {
         let went = parent.visited.contains(place.id)
         if let current = pins[place.id] {
-          if !rebuild, current.place == place && current.visited == went { continue }
-          map.removeAnnotation(current)
+          if !repicked.contains(place.id), current.place == place && current.visited == went { continue }
+          if repicked.contains(place.id) { retire(current, on: map) } else { map.removeAnnotation(current) }
         }
         let pin = Pin(place, visited: went)
         pins[place.id] = pin
         added.append(pin)
       }
+      pickAnimations.formIntersection(ids)
       map.addAnnotations(added)
     }
 
-    private func fit(_ places: [MapPlace], on map: MKMapView, animated: Bool) {
-      guard let first = places.first else { return }
-      var rect = MKMapRect.null
-      let origin = MKMapPoint(first.coordinate)
-      for place in places {
-        var point = MKMapPoint(place.coordinate)
-        point.x -= ((point.x - origin.x) / MKMapRect.world.width).rounded() * MKMapRect.world.width
-        rect = rect.union(MKMapRect(x: point.x, y: point.y, width: 1, height: 1))
+    private func retire(_ pin: Pin, on map: MKMapView) {
+      if let earlier = retiring.updateValue(pin, forKey: pin.place.id) { map.removeAnnotation(earlier) }
+      Task { [weak self, weak map] in
+        try? await Task.sleep(for: .milliseconds(500))
+        guard let self, let map, self.retiring[pin.place.id] === pin else { return }
+        self.retiring[pin.place.id] = nil
+        map.removeAnnotation(pin)
+        self.relayoutNames(on: map)
       }
-      let pad = 700 * MKMapPointsPerMeterAtLatitude(first.lat)
+    }
+
+    private func fit(_ places: [MapPlace], on map: MKMapView, animated: Bool) {
+      guard let rect = MapClusterTap.fitRect(for: places) else { return }
+      show(rect, on: map, animated: animated)
+    }
+
+    private func edgePadding(on map: MKMapView) -> UIEdgeInsets {
       let maxInset = map.bounds.height * 0.35
-      map.setVisibleMapRect(rect.insetBy(dx: -pad, dy: -pad), edgePadding:
-        .init(top: min(maxInset, map.safeAreaInsets.top + parent.topControlsHeight + 8), left: 32,
-          bottom: min(maxInset, map.safeAreaInsets.bottom + 8), right: 32),
-        animated: animated)
+      return .init(top: min(maxInset, map.safeAreaInsets.top + parent.topControlsHeight + 8), left: 32,
+        bottom: min(maxInset, map.safeAreaInsets.bottom + 8), right: 32)
+    }
+
+    private func show(_ rect: MKMapRect, on map: MKMapView, animated: Bool) {
+      let padding = edgePadding(on: map)
+      framing = (rect, padding, nil)
+      map.setVisibleMapRect(rect, edgePadding: padding, animated: animated && !UIAccessibility.isReduceMotionEnabled)
+    }
+
+    func refitIfCovered(on map: MKMapView) {
+      guard let framing, edgePadding(on: map).bottom > framing.padding.bottom + 1, let width = framing.width
+      else { return }
+      guard abs(map.visibleMapRect.width - width) <= width * 0.1 else {
+        self.framing = nil
+        return
+      }
+      show(framing.rect, on: map, animated: true)
     }
 
     func mapView(_ map: MKMapView, regionWillChangeAnimated animated: Bool) {
@@ -196,6 +216,7 @@ struct MapCanvas: UIViewControllerRepresentable {
       nameLayout?.cancel()
       nameLayout = nil
       if hasActiveGesture(map) {
+        framing = nil
         opened = true
         queryingNearby = false
         parent.onUserMove()
@@ -204,14 +225,19 @@ struct MapCanvas: UIViewControllerRepresentable {
 
     private func hasActiveGesture(_ view: UIView) -> Bool {
       for gesture in view.gestureRecognizers ?? [] {
-        if gesture.state == .began || gesture.state == .changed { return true }
+        if gesture.state == .began || gesture.state == .changed || isZoomTap(gesture) { return true }
       }
       return view.subviews.contains(where: hasActiveGesture)
     }
 
+    private func isZoomTap(_ gesture: UIGestureRecognizer) -> Bool {
+      guard let tap = gesture as? UITapGestureRecognizer, tap.state == .ended else { return false }
+      return tap.numberOfTapsRequired > 1 || tap.numberOfTouchesRequired > 1
+    }
+
     func mapView(_ map: MKMapView, regionDidChangeAnimated animated: Bool) {
+      if framing?.width == nil { framing?.width = map.visibleMapRect.width }
       let region = map.region
-      updatePinScale(on: map)
       scheduleNames(on: map)
       if let box = DiscoverBox.visible(latitude: region.center.latitude, longitude: region.center.longitude,
         latitudeDelta: region.span.latitudeDelta, longitudeDelta: region.span.longitudeDelta,
@@ -225,7 +251,9 @@ struct MapCanvas: UIViewControllerRepresentable {
       }
     }
 
-    func mapViewDidChangeVisibleRegion(_ map: MKMapView) {
+    func mapViewDidChangeVisibleRegion(_ map: MKMapView) { relayoutNames(on: map) }
+
+    private func relayoutNames(on map: MKMapView) {
       clearNames()
       nameLayout?.cancel()
       nameLayout = nil
@@ -234,6 +262,14 @@ struct MapCanvas: UIViewControllerRepresentable {
 
     func mapView(_ map: MKMapView, didAdd views: [MKAnnotationView]) {
       for case let view as PlaceAnnotationView in views { addedViews.add(view) }
+      let shown = views.flatMap { view -> [MKAnnotation] in
+        (view.annotation as? MKClusterAnnotation)?.memberAnnotations ?? view.annotation.map { [$0] } ?? []
+      }
+      let replaced = shown.compactMap { annotation -> Pin? in
+        guard let pin = annotation as? Pin, pins[pin.place.id] === pin else { return nil }
+        return retiring.removeValue(forKey: pin.place.id)
+      }
+      map.removeAnnotations(replaced)
       scheduleNames(on: map)
     }
 
@@ -243,12 +279,12 @@ struct MapCanvas: UIViewControllerRepresentable {
     }
 
     private func scheduleNames(on map: MKMapView) {
-      guard !compactPins || parent.selectedLabelID != nil, nameLayout == nil else { return }
+      guard nameLayout == nil else { return }
       nameLayout = Task { @MainActor [weak self, weak map] in
         do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
         guard !Task.isCancelled, let self else { return }
         nameLayout = nil
-        guard let map, !compactPins || parent.selectedLabelID != nil else { return }
+        guard let map else { return }
         layoutNames(on: map)
       }
     }
@@ -278,7 +314,6 @@ struct MapCanvas: UIViewControllerRepresentable {
       let candidates = visible.compactMap { view
         -> (view: PlaceAnnotationView, pin: Pin, priority: MapPlace.LabelPriority, distance: CGFloat)? in
         guard !view.showsPhoto, let pin = view.annotation as? Pin,
-          !compactPins || pin.place.id == parent.selectedLabelID,
           let priority = pin.place.labelPriority(selectedID: parent.selectedLabelID, query: parent.filters.search)
         else { return nil }
         let center = view.convert(CGPoint(x: view.bounds.midX, y: view.bounds.midY), to: map)
@@ -317,29 +352,6 @@ struct MapCanvas: UIViewControllerRepresentable {
       }
     }
 
-    private func updatePinScale(on map: MKMapView) {
-      let halfSample = min(24, map.bounds.width / 4)
-      guard halfSample > 0, map.bounds.height > 0 else { return }
-      let left = CGPoint(x: map.bounds.midX - halfSample, y: map.bounds.midY)
-      let right = CGPoint(x: map.bounds.midX + halfSample, y: map.bounds.midY)
-      let west = map.convert(left, toCoordinateFrom: map)
-      let east = map.convert(right, toCoordinateFrom: map)
-      guard CLLocationCoordinate2DIsValid(west), CLLocationCoordinate2DIsValid(east) else { return }
-      let start = CLLocation(latitude: west.latitude, longitude: west.longitude)
-      let end = CLLocation(latitude: east.latitude, longitude: east.longitude)
-      let metersPerPoint = start.distance(from: end) / (2 * halfSample)
-      let nextCompact = compactPins ? metersPerPoint > 8 : metersPerPoint >= 10
-      let changedStyle = nextCompact != compactPins
-      compactPins = nextCompact
-      if nextCompact {
-        pinDensity = MapPinDensity(projectedStart: MKMapPoint(west), projectedEnd: MKMapPoint(east),
-          screenDistance: 2 * halfSample)
-      }
-      guard changedStyle || usesOverviewDensity else { return }
-      clearNames()
-      synchronizePins(on: map, rebuild: changedStyle)
-    }
-
     func mapView(_ map: MKMapView, viewFor annotation: any MKAnnotation) -> MKAnnotationView? {
       let identifier: String
       switch annotation {
@@ -353,8 +365,12 @@ struct MapCanvas: UIViewControllerRepresentable {
         view.photoSizeChanged = { [weak self, weak map] in
           if let map { self?.scheduleNames(on: map) }
         }
-        view.configure(copy: parent.copy, compact: compactPins)
-        view.picked = (annotation as? Pin).map { $0.place.id == parent.selectedLabelID } ?? false
+        let id = (annotation as? Pin)?.place.id
+        let picked = id != nil && id == parent.selectedLabelID
+        view.configure(copy: parent.copy, picked: picked)
+        let animated = id.map { pickAnimations.remove($0) != nil } ?? false
+        if animated { view.setPicked(!picked, animated: false) }
+        view.setPicked(picked, animated: animated)
       }
       return view
     }
@@ -366,10 +382,11 @@ struct MapCanvas: UIViewControllerRepresentable {
       if let cluster = annotation as? MKClusterAnnotation {
         parent.onUserMove()
         let places = cluster.memberAnnotations.compactMap { ($0 as? Pin)?.place }
-        if map.region.span.longitudeDelta < 0.01 ||
-          Set(places.map { MKMapPoint($0.coordinate).x }).count == 1 {
-          parent.onCluster(places)
-        } else { fit(places, on: map, animated: true) }
+        switch MapClusterTap.response(to: places, on: map, edgePadding: edgePadding(on: map)) {
+        case .list: parent.onCluster(places)
+        case .zoom(let rect): show(rect, on: map, animated: true)
+        case nil: break
+        }
       }
     }
   }

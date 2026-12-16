@@ -1,7 +1,7 @@
 import ShelvrKit
 import SwiftUI
 
-@MainActor @Observable
+@Observable
 final class SocialOperation {
   let placement: String
   var billing: BillingDestination?

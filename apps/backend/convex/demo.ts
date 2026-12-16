@@ -135,7 +135,13 @@ export const createDemoItem = authedMutation({
     await syncSavePlace(ctx, itemId);
     if (destination !== undefined) {
       const spaceId = await findOrCreateDynamicSpace(ctx, userId, destination);
-      await insertMembership(ctx, { userId, spaceId, itemId, status: "saved" });
+      await insertMembership(ctx, {
+        userId,
+        spaceId,
+        itemId,
+        status: "saved",
+        savedAt: Date.now(),
+      });
     }
     // Convex has no unique indexes: OCC retries a racing call, which then finds this row.
     await ctx.db.insert("onboardingDemos", {

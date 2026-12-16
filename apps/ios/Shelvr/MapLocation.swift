@@ -2,7 +2,7 @@ import CoreLocation
 import Observation
 import ShelvrKit
 
-@MainActor @Observable
+@Observable
 final class MapLocation {
   @ObservationIgnored private var attempt: Attempt?
   private var request = MapLocationRequest()

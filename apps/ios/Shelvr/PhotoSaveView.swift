@@ -5,6 +5,7 @@ import SwiftUI
 struct PhotoSaveView: View {
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
+  @Environment(\.palette) private var palette
   @Environment(\.dismiss) private var dismiss
   @State private var selection: PhotosPickerItem?
   @State private var operationID = UUID().uuidString
@@ -22,7 +23,7 @@ struct PhotoSaveView: View {
       }
       .disabled(request != nil)
       if let failure {
-        Text(copy(failure)).foregroundStyle(.red)
+        Text(copy(failure)).foregroundStyle(palette.danger)
         if failure == "freePlan.photosNeedPro" {
           Button(copy("freePlan.seePlans")) { offered = operationID; PaywallFunnel.shared.block("add"); billing = .paywall }
         }
@@ -87,8 +88,4 @@ struct PhotoSaveView: View {
 
 extension ImportPhoto {
   @concurrent static func make(_ data: Data) async throws -> ImportPhoto { try ImportPhoto(data) }
-
-  @concurrent static func make(contentsOf file: URL) async throws -> ImportPhoto {
-    try ImportPhoto(Data(contentsOf: file, options: .mappedIfSafe))
-  }
 }

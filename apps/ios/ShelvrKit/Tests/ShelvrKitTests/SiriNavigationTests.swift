@@ -38,3 +38,14 @@ import Testing
   let removed = suggestions.changed(to: [:])
   #expect(initial && added && !reordered && renamed && removed)
 }
+
+@MainActor @Test func siriSearchOpensTheSearchFieldWithoutChangingLaterLibraryRequests() throws {
+  let navigation = SiriNavigationRequests()
+  navigation.requestLibrary(search: true)
+  let search = try #require(navigation.pendingLibrary)
+  #expect(navigation.consume(search) == .librarySearch)
+  #expect(navigation.consume(search) == nil)
+  navigation.requestLibrary()
+  let library = try #require(navigation.pendingLibrary)
+  #expect(navigation.consume(library) == AppLink("/home"))
+}

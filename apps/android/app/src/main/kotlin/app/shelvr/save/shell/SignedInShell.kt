@@ -23,6 +23,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -37,6 +38,7 @@ import app.shelvr.kit.links.HomeTab
 import app.shelvr.kit.links.ShellState
 import app.shelvr.save.R
 import app.shelvr.save.SessionViewModel
+import app.shelvr.save.library.ReviewPromptObserver
 import app.shelvr.save.pro.BillingDestination
 import app.shelvr.save.pro.BillingSheet
 import app.shelvr.save.pro.CancelSurveyDelivery
@@ -63,6 +65,8 @@ private sealed interface ShellKey {
 fun SignedInShell(session: SessionViewModel, shell: ShellViewModel, account: String, openUrl: (String) -> Unit) {
     val state by shell.state.collectAsStateWithLifecycle()
     val arrival by shell.arrival.collectAsStateWithLifecycle()
+    val returnedFromSave by shell.returnedFromSave.collectAsStateWithLifecycle()
+    var homeFocused by remember { mutableStateOf(false) }
 
     val keys = remember(state.stack, arrival) {
         listOf<ShellKey>(ShellKey.Home) + state.stack.mapIndexed { depth, link -> ShellKey.Screen(arrival, depth, link) }
@@ -71,6 +75,7 @@ fun SignedInShell(session: SessionViewModel, shell: ShellViewModel, account: Str
     val pro = activityPro()
     TrialReminderObserver(pro, home = state.tab == HomeTab.LIBRARY && state.stack.isEmpty())
     CancelSurveyDelivery(pro)
+    ReviewPromptObserver(returnedFromSave && !homeFocused && state.stack.isEmpty() && state.overlays.isEmpty() && !state.billing && !pro.surveyShowing)
     NavDisplay(
         backStack = keys,
         onBack = { shell.back() },
@@ -80,7 +85,7 @@ fun SignedInShell(session: SessionViewModel, shell: ShellViewModel, account: Str
         ),
         entryProvider = { key ->
             when (key) {
-                ShellKey.Home -> NavEntry<ShellKey>(key) { Home(state, shell, account, pro) }
+                ShellKey.Home -> NavEntry<ShellKey>(key) { Home(state, shell, account, pro) { homeFocused = it } }
                 is ShellKey.Screen -> NavEntry<ShellKey>(key) {
                     Destination(key.link, session, shell, account, openUrl, { key.isTop(shell) }) { key.leave(shell) }
                 }
@@ -97,12 +102,13 @@ fun SignedInShell(session: SessionViewModel, shell: ShellViewModel, account: Str
 }
 
 @Composable
-private fun Home(state: ShellState, shell: ShellViewModel, account: String, pro: ProViewModel) {
+private fun Home(state: ShellState, shell: ShellViewModel, account: String, pro: ProViewModel, onFocus: (Boolean) -> Unit) {
     var mapCity by rememberSaveable { mutableStateOf<String?>(null) }
     val savedLink by shell.savedLink.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     LinkSavedSnackbar(savedLink, snackbar, shown = shell::savedLinkShown, view = shell::open)
     Scaffold(
+        modifier = Modifier.onFocusChanged { onFocus(it.hasFocus) },
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
             HomeBar(

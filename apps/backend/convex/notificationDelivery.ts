@@ -8,6 +8,7 @@ import {
   type MutationCtx,
 } from "./_generated/server";
 import { internal } from "./_generated/api";
+import type { Doc } from "./_generated/dataModel";
 import { liveOwner } from "./model/auth";
 import { sendDirectPushes, type PushMessage } from "./model/directPush";
 import {
@@ -16,6 +17,7 @@ import {
   recipientValidator,
   DIGEST_WINDOW_MS,
   digestCopy,
+  LEASE_MS,
   planVoteCopy,
   reachedDevice,
   recipientError,
@@ -23,6 +25,7 @@ import {
   tripEveCopy,
   type Recipient,
 } from "./model/notificationFields";
+import { enabledDevices } from "./model/pushDevices";
 import {
   PLAN_VOTE_KIND,
   PLAN_VOTE_MAX_AGE_MS,
@@ -38,8 +41,15 @@ import {
   saveRemindersLive,
   type ReminderKind,
 } from "./model/saveReminders";
-import { TRIP_EVE_MAX_AGE_MS, tripSavedStopCount } from "./model/tripEve";
+import {
+  HELD_OFF_DATE,
+  pushedRecently,
+  remindsTripDate,
+  TRIP_EVE_MAX_AGE_MS,
+  tripSavedStopCount,
+} from "./model/tripEve";
 import { visibleSave } from "./model/placeRemovals";
+import { showsWeeklyShelf } from "./model/weeklyShelf";
 import { userVisits, visitedKeysOnItem } from "./model/placeVisits";
 import { liveSharePlaces, newestCityShare, shareVotes } from "./planShares";
 
@@ -47,12 +57,10 @@ const NOTIFICATION_KIND = "weekly_shelf";
 const reminderNotificationKind = (kind: ReminderKind) => `${kind}_reminder`;
 const TRIP_EVE_KIND = "trip_eve";
 
-const LEASE_MS = 5 * 60 * 1000;
 const RECEIPT_DELAY_MS = 15 * 60 * 1000;
 const MAX_ATTEMPTS = 8;
 const MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const REMINDER_MAX_AGE_MS = 6 * 60 * 60 * 1000;
-const MAX_DEVICES_PER_NOTIFICATION = 20;
 const resultSchema = z.object({
   status: z.enum(["ok", "error"]),
   id: z.string().optional(),
@@ -140,13 +148,13 @@ async function liveRecipients(
   ctx: MutationCtx,
   userId: string,
   stored: Recipient[] | undefined,
+  include: (device: Doc<"notificationDevices">) => boolean = () => true,
 ): Promise<{ recipients: Recipient[]; registrations: Registration[] }> {
-  const devices = await ctx.db
-    .query("notificationDevices")
-    .withIndex("by_user_and_enabled", (q) =>
-      q.eq("userId", userId).eq("enabled", true),
-    )
-    .take(MAX_DEVICES_PER_NOTIFICATION);
+  const { enabled, selected: devices } = await enabledDevices(
+    ctx,
+    userId,
+    include,
+  );
   const registrations = devices.map(
     ({ token, registrationId, nativeToken, nativeKind }) => ({
       token,
@@ -156,6 +164,7 @@ async function liveRecipients(
     }),
   );
   const tokens = new Set(devices.map((device) => device.token));
+  const ticketed = new Set(enabled.map((device) => device.token));
   const recipients = (
     stored ??
     devices.map((device) => ({
@@ -164,7 +173,8 @@ async function liveRecipients(
       state: "pending" as const,
     }))
   ).map((recipient): Recipient => {
-    if (awaitingOutcome(recipient) && !tokens.has(recipient.token)) {
+    const reachable = recipient.state === "receipt" ? ticketed : tokens;
+    if (awaitingOutcome(recipient) && !reachable.has(recipient.token)) {
       return {
         token: recipient.token,
         locale: recipient.locale,
@@ -406,6 +416,7 @@ export const claim = internalMutation({
       ctx,
       digest.userId,
       digest.deliveryRecipients,
+      showsWeeklyShelf,
     );
     const items = await Promise.all(digest.itemIds.map((id) => ctx.db.get(id)));
     const ready = items.flatMap((item) =>
@@ -568,6 +579,44 @@ async function sendThroughExpo(
   }
 }
 
+async function pollReceipts(recipients: Recipient[]): Promise<Recipient[]> {
+  const awaiting = recipients.filter(
+    (recipient) => recipient.state === "receipt",
+  );
+  if (!awaiting.length) return recipients;
+  try {
+    const response = z
+      .object({ data: z.record(z.string(), resultSchema) })
+      .parse(
+        await post("getReceipts", {
+          ids: awaiting.map((recipient) => recipient.ticketId),
+        }),
+      );
+    return recipients.map((recipient): Recipient => {
+      if (recipient.state !== "receipt") return recipient;
+      const result = response.data[recipient.ticketId];
+      if (!result) {
+        return { ...recipient, error: "receipt_pending" };
+      }
+      if (result.status === "ok") {
+        return {
+          token: recipient.token,
+          locale: recipient.locale,
+          state: "delivered",
+          ticketId: recipient.ticketId,
+        };
+      }
+      return failedResult(recipient, result);
+    });
+  } catch (error) {
+    return recipients.map((recipient) =>
+      recipient.state === "receipt"
+        ? { ...recipient, error: String(error) }
+        : recipient,
+    );
+  }
+}
+
 async function exchange(
   ctx: ActionCtx,
   initial: Recipient[],
@@ -575,44 +624,22 @@ async function exchange(
   collapseId: string,
   maxAgeMs: number,
   message: (recipient: Recipient) => PushMessage,
+  maySend: () => Promise<boolean> = async () => true,
 ): Promise<Recipient[]> {
-  let recipients = initial;
-  const awaiting = recipients.filter(
-    (recipient) => recipient.state === "receipt",
-  );
-  if (awaiting.length) {
-    try {
-      const response = z
-        .object({ data: z.record(z.string(), resultSchema) })
-        .parse(
-          await post("getReceipts", {
-            ids: awaiting.map((recipient) => recipient.ticketId),
-          }),
-        );
-      recipients = recipients.map((recipient): Recipient => {
-        if (recipient.state !== "receipt") return recipient;
-        const result = response.data[recipient.ticketId];
-        if (!result) {
-          return { ...recipient, error: "receipt_pending" };
-        }
-        if (result.status === "ok") {
-          return {
+  let recipients = await pollReceipts(initial);
+  if (!(await maySend())) return recipients;
+  const registered = new Set(registrations.map(({ token }) => token));
+  recipients = recipients.map(
+    (recipient): Recipient =>
+      recipient.state === "pending" && !registered.has(recipient.token)
+        ? {
             token: recipient.token,
             locale: recipient.locale,
-            state: "delivered",
-            ticketId: recipient.ticketId,
-          };
-        }
-        return failedResult(recipient, result);
-      });
-    } catch (error) {
-      recipients = recipients.map((recipient) =>
-        recipient.state === "receipt"
-          ? { ...recipient, error: String(error) }
-          : recipient,
-      );
-    }
-  }
+            state: "failed",
+            error: "device_unavailable",
+          }
+        : recipient,
+  );
   const direct = await sendDirectPushes(
     ctx,
     recipients,
@@ -620,7 +647,12 @@ async function exchange(
     collapseId,
     maxAgeMs,
     message,
+    maySend,
   );
+  if (!(await maySend()))
+    return recipients.map(
+      (recipient) => direct.get(recipient.token) ?? recipient,
+    );
   const expo = await sendThroughExpo(
     recipients.filter((recipient) => !direct.has(recipient.token)),
     registrations,
@@ -890,6 +922,7 @@ export const claimTripEve = internalMutation({
       tripId: v.id("tripPlans"),
       city: v.string(),
       count: v.number(),
+      receiptsOnly: v.boolean(),
     }),
   ),
   handler: async (ctx, { reminderId }) => {
@@ -948,6 +981,18 @@ export const claimTripEve = internalMutation({
       );
       return null;
     }
+    const receiptsOnly =
+      trip !== null && count > 0 && !remindsTripDate(reminder, trip);
+    if (
+      receiptsOnly &&
+      !reminder.deliveryRecipients?.some(({ state }) => state === "receipt")
+    ) {
+      await ctx.db.patch(reminderId, {
+        deliveryNextAttemptAt: now + LEASE_MS,
+        deliveryError: HELD_OFF_DATE,
+      });
+      return null;
+    }
     const { recipients, registrations } = await liveRecipients(
       ctx,
       reminder.userId,
@@ -957,11 +1002,19 @@ export const claimTripEve = internalMutation({
       await fail(trip === null || count === 0 ? "no_items" : "no_devices");
       return null;
     }
+    if (
+      attempts === 0 &&
+      (await pushedRecently(ctx, reminder.userId, now, reminderId))
+    ) {
+      await fail("pushed_recently");
+      return null;
+    }
     const attempt = attempts + 1;
     await ctx.db.patch(reminderId, {
       deliveryAttempts: attempt,
       deliveryRecipients: recipients,
       deliveryNextAttemptAt: now + LEASE_MS,
+      deliveryError: undefined,
     });
     return {
       attempt,
@@ -970,6 +1023,7 @@ export const claimTripEve = internalMutation({
       tripId: trip._id,
       city: trip.city,
       count,
+      receiptsOnly,
     };
   },
 });
@@ -980,6 +1034,7 @@ export const finishTripEve = internalMutation({
     attempt: v.number(),
     recipients: v.array(recipientValidator),
     count: v.number(),
+    unsent: v.optional(v.boolean()),
   },
   returns: v.null(),
   handler: async (ctx, args) => {
@@ -1000,9 +1055,22 @@ export const finishTripEve = internalMutation({
       now,
     );
     const sentAt = firstSendAt(reminder.deliverySentAt, args.recipients, now);
+    const trip = await ctx.db.get(reminder.tripId);
+    const held =
+      status === "pending" &&
+      trip !== null &&
+      !remindsTripDate(reminder, trip) &&
+      !args.recipients.some(({ state }) => state === "receipt");
     await ctx.db.patch(reminder._id, {
       ...fields,
       ...(sentAt !== undefined && { deliverySentAt: sentAt }),
+      ...(held && {
+        deliveryNextAttemptAt: now + LEASE_MS,
+        deliveryError: HELD_OFF_DATE,
+      }),
+      ...(held &&
+        args.unsent === true &&
+        args.attempt === 1 && { deliveryAttempts: undefined }),
     });
     if (
       status !== "pending" &&
@@ -1020,6 +1088,21 @@ export const finishTripEve = internalMutation({
   },
 });
 
+export const tripEveStillDue = internalQuery({
+  args: { reminderId: v.id("tripEveReminders"), attempt: v.number() },
+  returns: v.boolean(),
+  handler: async (ctx, { reminderId, attempt }) => {
+    const reminder = await ctx.db.get(reminderId);
+    if (
+      reminder?.deliveryStatus !== "pending" ||
+      reminder.deliveryAttempts !== attempt
+    )
+      return false;
+    const trip = await ctx.db.get(reminder.tripId);
+    return trip !== null && remindsTripDate(reminder, trip);
+  },
+});
+
 export const sendTripEve = internalAction({
   args: { reminderId: v.id("tripEveReminders") },
   returns: v.null(),
@@ -1029,28 +1112,38 @@ export const sendTripEve = internalAction({
       { reminderId },
     );
     if (!delivery) return null;
+    let unsent = true;
     const recipients = await exchange(
       ctx,
       delivery.recipients,
       delivery.registrations,
       reminderId,
       TRIP_EVE_MAX_AGE_MS,
-      (recipient) => ({
-        ...tripEveCopy(recipient.locale, delivery.city, delivery.count),
-        data: {
-          url: `/trip-plan/${delivery.tripId}`,
-          kind: TRIP_EVE_KIND,
-          notificationId: reminderId,
-        },
-        sound: "default",
-        channelId: "save-reminders",
-      }),
+      (recipient) => {
+        unsent = false;
+        return {
+          ...tripEveCopy(recipient.locale, delivery.city, delivery.count),
+          data: {
+            url: `/trip-plan/${delivery.tripId}`,
+            kind: TRIP_EVE_KIND,
+            notificationId: reminderId,
+          },
+          sound: "default",
+          channelId: "save-reminders",
+        };
+      },
+      () =>
+        ctx.runQuery(internal.notificationDelivery.tripEveStillDue, {
+          reminderId,
+          attempt: delivery.attempt,
+        }),
     );
     await ctx.runMutation(internal.notificationDelivery.finishTripEve, {
       reminderId,
       attempt: delivery.attempt,
       recipients,
       count: delivery.count,
+      unsent,
     });
     return null;
   },

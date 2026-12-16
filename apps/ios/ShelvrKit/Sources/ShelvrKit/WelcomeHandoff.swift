@@ -31,8 +31,12 @@ public enum WelcomeHandoff {
       defaults.set(true, forKey: finishedKey)
       defaults.removeObject(forKey: progressKey(account))
     case .afterQuestions:
-      if !defaults.bool(forKey: completed), let data = defaults.data(forKey: draft) {
+      guard let data = defaults.data(forKey: draft) else { break }
+      if !defaults.bool(forKey: completed) {
         defaults.set(data, forKey: progressKey(account))
+      } else if let progress = try? JSONDecoder().decode(OnboardingProgress.self, from: data),
+        progress.step == .summary, progress.awaitingAccountAccess == true {
+        try? FirstPlan(progress).keep(for: account, defaults: defaults)
       }
     }
     defaults.removeObject(forKey: draft)

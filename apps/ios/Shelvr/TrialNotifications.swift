@@ -56,15 +56,14 @@ final class LocalTrialNotifications {
   }
 }
 
-struct TrialNotificationPreferences: Decodable, Equatable {
+nonisolated struct TrialNotificationPreferences: Decodable, Equatable {
   let weeklyShelfEnabled: Bool
   let remindersEnabled: Bool
 }
 
 struct TrialReminderObserver: ViewModifier {
-  private struct Subscription: Decodable, Equatable { let status: String; let expiresAt: Double? }
   private struct Inputs: Equatable {
-    let subscription: Subscription?
+    let subscription: ServerPlan?
     let nudges: Bool?
     let active: Bool
     let user: String?
@@ -77,7 +76,7 @@ struct TrialReminderObserver: ViewModifier {
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
   @Environment(\.scenePhase) private var phase
-  @State private var subscription: Subscription?
+  @State private var subscription: ServerPlan?
   @State private var preferences: TrialNotificationPreferences?
   @State private var mayAsk = false
   @State private var primer = false
@@ -87,7 +86,7 @@ struct TrialReminderObserver: ViewModifier {
     let session = TrialNotification.ObserverSession(generation: backend.sessionGeneration, account: backend.userID)
     content
       .task(id: session) {
-        await observe("subscriptions:getEntitlement", as: Subscription.self, session: session) { subscription = $0 }
+        await observe("subscriptions:getEntitlement", as: ServerPlan.self, session: session) { subscription = $0 }
       }
       .task(id: session) {
         await observe("notifications:getPreferences", as: TrialNotificationPreferences.self, session: session) { preferences = $0 }
@@ -131,7 +130,7 @@ struct TrialReminderObserver: ViewModifier {
     do {
       try await PushRetry.run(while: current) {
         guard backend.userID == owner else { throw URLError(.userAuthenticationRequired) }
-        for try await value in backend.query(name, as: type) {
+        for try await value in backend.query(name, as: type, live: true) {
           try Task.checkCancellation()
           guard current() else { throw CancellationError() }
           if backend.userID == owner { receive(value) }

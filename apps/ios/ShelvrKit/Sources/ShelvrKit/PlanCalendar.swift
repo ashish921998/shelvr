@@ -28,6 +28,8 @@ public struct SavedDatePlan: Decodable, Identifiable, Sendable {
     public let lat: Double
     public let lng: Double
     public let area: String?
+    public private(set) var itemId: String? = nil
+    public private(set) var appleId: String? = nil
   }
 
   public let _id: String
@@ -38,6 +40,11 @@ public struct SavedDatePlan: Decodable, Identifiable, Sendable {
 
   public func matches(_ evening: [EveningStop]) -> Bool {
     stops.count == evening.count && zip(stops, evening).allSatisfy { $0.lat == $1.lat && $0.lng == $1.lng }
+  }
+
+  public func hasSamePlaces(_ evening: [EveningStop]) -> Bool {
+    func sorted(_ points: [[Double]]) -> [[Double]] { points.sorted { $0.lexicographicallyPrecedes($1) } }
+    return sorted(stops.map { [$0.lat, $0.lng] }) == sorted(evening.map { [$0.lat, $0.lng] })
   }
 }
 
@@ -50,7 +57,8 @@ extension Backend {
     query("savedDatePlans:listDatePlansBetween", with: ["from": from.key, "to": to.key], as: [SavedDatePlan].self)
   }
 
-  public func saveDatePlan(city: String, day: PlanDay, stops: [EveningStop], listID: String? = nil) async throws {
+  @discardableResult
+  public func saveDatePlan(city: String, day: PlanDay, stops: [EveningStop], listID: String? = nil) async throws -> String {
     let stops: [ConvexEncodable?] = stops.map { stop in
       var fields: [String: ConvexEncodable?] = ["name": stop.name, "lat": stop.lat, "lng": stop.lng]
       if let appleId = stop.appleId { fields["appleId"] = appleId }
@@ -60,7 +68,7 @@ extension Backend {
     }
     var args: [String: ConvexEncodable?] = ["city": city, "date": day.key, "stops": stops]
     if let listID { args["listId"] = listID }
-    let _: String = try await client.mutation("savedDatePlans:saveDatePlan", with: args)
+    return try await client.mutation("savedDatePlans:saveDatePlan", with: args)
   }
 
   public func deleteDatePlan(_ id: String) async throws {
@@ -89,11 +97,23 @@ public struct PlanDay: Hashable, Comparable, Sendable {
     self.date = date
   }
 
-  public static func today(timeZone: TimeZone = .current, now: Date = .now) -> PlanDay {
+  public init(_ day: Date, timeZone: TimeZone = .current) {
     var calendar = Calendar(identifier: .gregorian)
     calendar.timeZone = timeZone
-    let parts = calendar.dateComponents([.year, .month, .day], from: now)
-    return PlanDay(utcMidnight: utc.date(from: parts) ?? now)
+    let parts = calendar.dateComponents([.year, .month, .day], from: day)
+    self.init(utcMidnight: Self.utc.date(from: parts) ?? day)
+  }
+
+  public static func today(timeZone: TimeZone = .current, now: Date = .now) -> PlanDay {
+    PlanDay(now, timeZone: timeZone)
+  }
+
+  public func localDate(timeZone: TimeZone = .current) -> Date {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = timeZone
+    var parts = Self.utc.dateComponents([.year, .month, .day], from: date)
+    parts.hour = 12
+    return calendar.date(from: parts) ?? date
   }
 
   public var key: String {
@@ -127,6 +147,7 @@ public struct PlanAgenda: Sendable {
   public let trips: [CalendarTripDay]
   public let plans: [SavedDatePlan]
   public var isEmpty: Bool { trips.isEmpty && plans.isEmpty }
+  public var city: String? { trips.first?.trip.city ?? plans.first?.city }
 }
 
 public enum PlanCalendar {

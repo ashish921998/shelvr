@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { runInNewContext } from "node:vm";
 
-test("workflows execute immutable action revisions and an exact EAS version", () => {
+test("workflows execute immutable action revisions", () => {
   for (const file of readdirSync(".github/workflows")) {
     const source = readFileSync(`.github/workflows/${file}`, "utf8");
     for (const [, action] of source.matchAll(/uses:\s*(\S+)/g)) {
@@ -18,8 +18,6 @@ test("workflows execute immutable action revisions and an exact EAS version", ()
       /plugin_marketplaces:/,
       `${file}: remote plugin source`,
     );
-    if (source.includes("eas-version:"))
-      assert.match(source, /eas-version: \d+\.\d+\.\d+\s/);
   }
 });
 
@@ -34,7 +32,7 @@ test("Claude review verifies the published Bun checksum inside its download retr
   assert.ok(retryLoop);
   assert.match(
     retryLoop,
-    /--clobber &&\s+echo "951ee2aee855f08595aeec6225226a298d3fea83a3dcd6465c09cbccdf7e848f  \$RUNNER_TEMP\/review-bun\.zip" \| sha256sum --check --status; then\s+break/,
+    /--clobber &&\s+echo "bf8ccbfb2b0b80159e0f9a6d15c55317add8077534dbc6130a3edb52fccb395c  \$RUNNER_TEMP\/review-bun\.zip" \| sha256sum --check --status; then\s+break/,
   );
 });
 

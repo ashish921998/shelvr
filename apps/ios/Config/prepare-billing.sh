@@ -7,7 +7,7 @@ case "${1:-}" in
   *) echo 'Usage: prepare-billing.sh Debug|Release' >&2; exit 2 ;;
 esac
 dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
-node --env-file-if-exists="$dir/../../native/.env.local" --input-type=module - "$dir" "$name" "$prefix" <<'JS'
+node --env-file-if-exists="$dir/../.env.local" --input-type=module - "$dir" "$name" "$prefix" <<'JS'
 import fs from "node:fs";
 import path from "node:path";
 const [directory, name, prefix] = process.argv.slice(2);

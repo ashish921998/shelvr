@@ -6,6 +6,28 @@ public enum PlanRoutes {
     return value
   }
 
+  public static func savedDateID(_ link: AppLink) -> String? {
+    guard link.path == ["date-plan"], let value = link.query.first(where: { $0.name == "saved" })?.value, !value.isEmpty else { return nil }
+    return value
+  }
+
+  public static func tripSetup(_ link: AppLink) -> (city: String, listID: String?, start: PlanDay?)? {
+    guard link.path == ["new-trip"] else { return nil }
+    let city = link.query.first(where: { $0.name == "city" })?.value?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    let list = listID(link)
+    if list != nil, city.isEmpty { return nil }
+    return (city, list, link.query.first { $0.name == "date" }?.value.flatMap(PlanDay.init))
+  }
+
+  public static func firstSpot(_ link: AppLink) -> DateStart? {
+    guard link.path == ["date-plan"] || link.path == ["go-out"] else { return nil }
+    func value(_ name: String) -> String? { link.query.first { $0.name == name }?.value }
+    guard let name = value("first")?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty,
+      let lat = value("firstLat").flatMap(Double.init), let lng = value("firstLng").flatMap(Double.init),
+      (-90...90).contains(lat), (-180...180).contains(lng) else { return nil }
+    return DateStart(name: name, lat: lat, lng: lng, appleId: value("firstApple").flatMap { $0.isEmpty ? nil : $0 })
+  }
+
   public static func needsLoadedPlan(_ link: AppLink) -> Bool {
     !allowedWithoutPersonalAccess(link)
   }
@@ -13,7 +35,7 @@ public enum PlanRoutes {
   public static func proPlacement(_ link: AppLink) -> String? {
     switch link.path {
     case ["edit-save-places"]: "edit_places"
-    case ["date-plan"] where listID(link) == nil: "make_plan"
+    case ["date-plan"] where listID(link) == nil && savedDateID(link) == nil: "make_plan"
     case ["new-trip"] where listID(link) == nil: "plan_trip"
     default: nil
     }
@@ -21,8 +43,8 @@ public enum PlanRoutes {
 
   public static func allowedWithoutPersonalAccess(_ link: AppLink) -> Bool {
     switch link.path.first {
-    case "add-trip-stop", "shared-trip-links", "profile", "settings", "paywall", "list-invite", "passport-invite",
-      "shared-lists", "shared-list", "collections", "trip-plan":
+    case "add-trip-stop", "shared-trip-links", "profile", "settings", "support", "paywall", "list-invite",
+      "passport-invite", "shared-lists", "shared-list", "collections", "trip-plan":
       true
     case "date-plan", "go-out", "new-trip", "add-list-place":
       listID(link) != nil

@@ -3,7 +3,12 @@ import Security
 
 public protocol TokenVault: Sendable {
   func read() -> AuthTokens?
+  func checkedRead() throws -> AuthTokens?
   @discardableResult func write(_ tokens: AuthTokens?) -> Bool
+}
+
+extension TokenVault {
+  public func checkedRead() throws -> AuthTokens? { read() }
 }
 
 public struct KeychainTokenVault: TokenVault {
@@ -22,6 +27,11 @@ public struct KeychainTokenVault: TokenVault {
   }
 
   public func read() -> AuthTokens? { try? checkedTokens() }
+
+  public func checkedRead() throws -> AuthTokens? {
+    guard let data = try Keychain.checkedData(query) else { return nil }
+    return try? JSONDecoder().decode(AuthTokens.self, from: data)
+  }
 
   @discardableResult
   public func write(_ tokens: AuthTokens?) -> Bool {

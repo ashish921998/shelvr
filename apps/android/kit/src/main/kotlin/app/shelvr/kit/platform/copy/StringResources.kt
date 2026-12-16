@@ -5,10 +5,9 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 object StringResources {
-    val supportedLocales = listOf("en", "de", "es", "es-MX", "fr", "fr-CA", "ja", "ko", "pt-BR")
-
     const val FILE_NAME = "copy.xml"
     const val LOCALE_NAME = "copy_locale"
     private val QUANTITIES = listOf("zero", "one", "two", "few", "many", "other")
@@ -49,7 +48,7 @@ object StringResources {
     fun render(locale: String, catalog: Map<String, Message>, english: Map<String, Message>): String {
         val out = StringBuilder()
         out.append("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n")
-        out.append("<!-- Generated from apps/native/src/locales/$locale.json by ./gradlew :kit:generateStringResources. Do not edit. -->\n")
+        out.append("<!-- Generated from locales/$locale.json by pnpm localization:generate. Do not edit. -->\n")
         out.append("<resources xmlns:tools=\"http://schemas.android.com/tools\">\n")
         out.append("    <string name=\"$LOCALE_NAME\">$locale</string>\n")
         for ((key, source) in english) {
@@ -96,22 +95,16 @@ object StringResources {
         return if (escaped != escaped.trim() || "  " in escaped) "\"$escaped\"" else escaped
     }
 
+    fun catalogLocales(directory: File): List<String> =
+        Json.parseToJsonElement(File(directory, "localization.config.json").readText())
+            .jsonObject.getValue("storeLocales").jsonObject.values
+            .map { it.jsonPrimitive.content }.distinct().sorted()
+
     fun generate(locales: File): Map<String, String> {
-        val catalogs = supportedLocales.associateWith { parse(File(locales, "$it.json").readText()) }
+        val catalogs = catalogLocales(locales).associateWith { parse(File(locales, "$it.json").readText()) }
         val english = catalogs.getValue("en")
         return catalogs.entries.associate { (locale, catalog) ->
             "${directory(locale)}/$FILE_NAME" to render(locale, catalog, english)
-        }
-    }
-
-    @JvmStatic
-    fun main(args: Array<String>) {
-        require(args.size == 2) { "usage: StringResources <locales dir> <res dir>" }
-        val res = File(args[1])
-        for ((path, xml) in generate(File(args[0]))) {
-            val file = File(res, path)
-            file.parentFile.mkdirs()
-            file.writeText(xml)
         }
     }
 }

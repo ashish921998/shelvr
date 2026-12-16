@@ -103,6 +103,11 @@ public struct PendingShare: Sendable {
     public let siri: Bool
     public let spaceID, context: String?
     public let sticker: Bool
+    fileprivate let receipt: URL?
+    public var confirmed: Bool {
+      guard let receipt else { return false }
+      return FileManager.default.fileExists(atPath: receipt.path)
+    }
   }
 
   public let delivery: Result<Delivery, any Error>
@@ -127,7 +132,8 @@ public struct PendingShare: Sendable {
         content = .image(manifest.deletingLastPathComponent().appending(path: payload.value))
       }
       return Delivery(content: content, operationID: payload.operationID, siri: payload.siri == true,
-        spaceID: payload.spaceID, context: payload.context, sticker: payload.sticker == true)
+        spaceID: payload.spaceID, context: payload.context, sticker: payload.sticker == true,
+        receipt: payload.kind == .link ? manifest.appendingPathExtension("confirmed") : nil)
     }
   }
 
@@ -158,6 +164,7 @@ public struct PendingShare: Sendable {
 public struct ShareInbox: Sendable {
   public static let notification = "app.shelvr.share-inbox.ready"
   private static let stagingLifetime: TimeInterval = 24 * 60 * 60
+  private static let signedOutLifetime: TimeInterval = 30 * 24 * 60 * 60
   private static let unsignedOwner = "awaiting-sign-in"
   let directory: URL
 
@@ -183,7 +190,9 @@ public struct ShareInbox: Sendable {
       let marker = directory.appending(path: "owner")
       if previous != owner { try removeIfPresent(directory.appending(path: "capture-session")) }
       let pending = try batches().filter { (try? self.owner(of: $0)) == Self.unsignedOwner }
+      let signedOut = directory.appending(path: "signed-out")
       if let owner {
+        try removeIfPresent(signedOut)
         if let previous, previous != owner {
           for batch in pending { try removeIfPresent(batch) }
         }
@@ -192,9 +201,28 @@ public struct ShareInbox: Sendable {
           for batch in pending { try Data(owner.utf8).write(to: batch.appending(path: "owner"), options: .atomic) }
         }
       } else {
-        try pruneBatches(keeping: previous == nil ? Self.unsignedOwner : nil)
         try removeIfPresent(marker)
+        if !FileManager.default.fileExists(atPath: signedOut.path) { try Data().write(to: signedOut) }
+        let expired = age(of: signedOut) > Self.signedOutLifetime
+        for batch in try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) {
+          switch batch.pathExtension {
+          case "ready" where expired && (try? self.owner(of: batch)) != Self.unsignedOwner: try removeIfPresent(batch)
+          case "staging" where age(of: batch) > Self.stagingLifetime: try removeIfPresent(batch)
+          default: break
+          }
+        }
       }
+    }
+  }
+
+  public func discardAll() throws {
+    try withLock {
+      var failure: (any Error)?
+      for entry in try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+      where entry.lastPathComponent != "inbox.lock" {
+        do { try removeIfPresent(entry) } catch { failure = failure ?? error }
+      }
+      if let failure { throw failure }
     }
   }
 
@@ -205,6 +233,10 @@ public struct ShareInbox: Sendable {
     }
   }
 
+  private func age(of entry: URL) -> TimeInterval {
+    Date().timeIntervalSince((try? entry.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? Date())
+  }
+
   private func pruneBatches(keeping owner: String?) throws {
     let entries = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.creationDateKey])
     for batch in entries {
@@ -212,8 +244,7 @@ public struct ShareInbox: Sendable {
       case "ready":
         if owner == nil || (try? self.owner(of: batch)) != owner { try removeIfPresent(batch) }
       case "staging":
-        if let created = try? batch.resourceValues(forKeys: [.creationDateKey]).creationDate,
-          Date().timeIntervalSince(created) > Self.stagingLifetime { try removeIfPresent(batch) }
+        if age(of: batch) > Self.stagingLifetime { try removeIfPresent(batch) }
       default: break
       }
     }
@@ -255,6 +286,20 @@ public struct ShareInbox: Sendable {
       CFNotificationName(Self.notification as CFString), nil, nil, true)
   }
 
+  public func acknowledgeLink(_ link: InboxPayload, stagedAt stage: URL, owner: String) throws {
+    let batch = stage.deletingPathExtension().appendingPathExtension("ready")
+    try withLock {
+      guard batch.deletingLastPathComponent().standardizedFileURL.path == directory.standardizedFileURL.path,
+        link.kind == .link else { throw ShareInboxError.nothingToSave }
+      try checkOwner(owner, of: batch)
+      let files = try manifests(in: batch)
+      guard files.count == 1, let file = files.first,
+        case let .success(delivery) = PendingShare(manifest: file, inbox: self, owner: owner).delivery,
+        let receipt = delivery.receipt, delivery.operationID == link.operationID else { throw ShareInboxError.nothingToSave }
+      try Data().write(to: receipt, options: .atomic)
+    }
+  }
+
   public func queuedSiriDelivery(operationID: String, owner: String) -> PendingShare.Delivery? {
     guard activeOwner == owner else { return nil }
     for batch in (try? batches()) ?? [] where (try? self.owner(of: batch)) == owner {
@@ -266,6 +311,19 @@ public struct ShareInbox: Sendable {
       }
     }
     return nil
+  }
+
+  public func queuedLinks(owner: String) -> [(link: String, operationID: String)] {
+    guard activeOwner == owner else { return [] }
+    var links: [(link: String, operationID: String)] = []
+    for batch in (try? batches()) ?? [] where (try? self.owner(of: batch)) == owner {
+      for manifest in (try? manifests(in: batch)) ?? [] {
+        guard case let .success(delivery) = PendingShare(manifest: manifest, inbox: self, owner: owner).delivery,
+          case let .link(link) = delivery.content, delivery.spaceID == nil else { continue }
+        links.append((link, delivery.operationID))
+      }
+    }
+    return links
   }
 
   @MainActor public func drain(owner: String, send: (PendingShare.Delivery) async throws -> Void,
@@ -300,8 +358,11 @@ public struct ShareInbox: Sendable {
   }
 
   func batches() throws -> [URL] {
-    try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+    try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.creationDateKey])
       .filter { $0.pathExtension == "ready" }
+      .map { ($0, (try? $0.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? .distantPast) }
+      .sorted { ($0.1, $0.0.lastPathComponent) < ($1.1, $1.0.lastPathComponent) }
+      .map(\.0)
   }
 
   private func owner(of batch: URL) throws -> String {

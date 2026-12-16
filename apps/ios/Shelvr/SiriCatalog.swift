@@ -9,24 +9,16 @@ struct AppIntentEntityRecord: Sendable {
   let metadata: [String: String]
 }
 
-protocol AppIntentEntityRecordConvertible {
+nonisolated protocol AppIntentEntityRecordConvertible: Sendable {
   init(record: AppIntentEntityRecord)
 }
 
 @MainActor enum ShelvrCatalog {
-  struct Folder: Decodable {
+  nonisolated struct Folder: Decodable {
     let _id: String
     let name: String
   }
   private typealias Save = SearchableSave
-
-  private struct Plan: Decodable {
-    let status: String
-    let expiresAt: Double?
-    var entitled: Bool {
-      status == "lifetime" || (["pro", "trialing"].contains(status) && (expiresAt ?? 0) > Date().timeIntervalSince1970 * 1000)
-    }
-  }
 
   static func spaces(matching ids: [String]? = nil) async -> [AppIntentEntityRecord] {
     guard let account = SiriCredential.current(), await permits(account),
@@ -75,7 +67,7 @@ protocol AppIntentEntityRecordConvertible {
   }
 
   private static func resolve(_ id: String, owner: String) async -> AppIntentEntityRecord? {
-    struct Operation: Decodable { let itemId: String? }
+    nonisolated struct Operation: Decodable { let itemId: String? }
     var itemID = id
     if id.hasPrefix("queued:") {
       let operation = String(id.dropFirst("queued:".count))
@@ -112,7 +104,7 @@ protocol AppIntentEntityRecordConvertible {
   }
 
   static func permits(_ account: SiriCredential) async -> Bool {
-    guard let plan: Plan = await first("subscriptions:getEntitlement") else { return false }
+    guard let plan: ServerPlan = await first("subscriptions:getEntitlement") else { return false }
     return !Task.isCancelled && plan.entitled && AppEnvironment.sharedBackend.userID == account.owner && SiriCredential.current()?.token == account.token
   }
 
@@ -121,7 +113,7 @@ protocol AppIntentEntityRecordConvertible {
     await backend.start()
     guard backend.status == .signedIn else { return nil }
     do {
-      for try await result in backend.query(query, with: args, as: T?.self) { return result }
+      for try await result in backend.query(query, with: args, as: T?.self, live: true) { return result }
     } catch {}
     return nil
   }

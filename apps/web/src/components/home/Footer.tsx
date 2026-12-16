@@ -4,6 +4,11 @@ const links = [
   { title: "Reel place finder", url: "/reel-place-finder" },
   { title: "Save places from Reels", url: "/save-places-from-reels" },
   { title: "Save places from TikTok", url: "/save-tiktok-places-to-map" },
+  { title: "Import a Google Maps list", url: "/import-google-maps-list" },
+  {
+    title: "Save places from YouTube Shorts",
+    url: "/save-youtube-shorts-places",
+  },
   { title: "Plan a date", url: "/date-night-planner" },
   { title: "Plan a trip", url: "/trip-planner" },
   { title: "Compare apps", url: "/alternatives" },

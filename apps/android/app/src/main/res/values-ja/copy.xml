@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Generated from apps/native/src/locales/ja.json by ./gradlew :kit:generateStringResources. Do not edit. -->
+<!-- Generated from locales/ja.json by pnpm localization:generate. Do not edit. -->
 <resources xmlns:tools="http://schemas.android.com/tools">
     <string name="copy_locale">ja</string>
     <string name="tripShare_manage" formatted="false">共有中の旅行リンク</string>
@@ -190,6 +190,7 @@
     <string name="pro_restoreFailed" formatted="false">購入を復元できませんでした</string>
     <string name="account_signOutFailed" formatted="false">サインアウトできませんでした</string>
     <string name="errors_connection" formatted="false">接続を確認して再試行してください。</string>
+    <string name="errors_offlineBanner" formatted="false">オフラインです。前回同期した内容を表示しています。</string>
     <string name="account_deleteTitle" formatted="false">アカウントを削除しますか？</string>
     <string name="account_deleteIntro" formatted="false">Shelvrのアカウントと以下の保存データが完全に削除されます：</string>
     <string name="account_deleteItems" formatted="false">• リンク、メモ、画像</string>
@@ -224,6 +225,17 @@
     <string name="notifications_remindersDisabledBody" formatted="false">保存アイテムのリマインダーを受け取るには、端末の設定でShelvrの通知を許可してください。</string>
     <string name="feedback_open" formatted="false">フィードバックを送る</string>
     <string name="support_contact" formatted="false">サポートに問い合わせる</string>
+    <string name="support_title" formatted="false">ヘルプとフィードバック</string>
+    <string name="support_intro" formatted="false">Shelvr について何をお知りになりたいですか？</string>
+    <string name="support_aiNotice" formatted="false">Google Gemini が質問と直近のやり取りをもとに、Shelvr のガイドに沿って回答します。サポートに問い合わせると、チャットを共有せずにメールアプリが開きます。</string>
+    <string name="support_placeholder" formatted="false">Shelvr について質問</string>
+    <string name="support_messageLabel" formatted="false">Shelvr について質問</string>
+    <string name="support_unavailable" formatted="false">ここでは対応できません。「サポートに問い合わせる」をタップしてチームにご連絡ください。</string>
+    <string name="support_copyAddress" formatted="false">メールアドレスをコピー</string>
+    <string name="support_assistantName" formatted="false">Shelvrアシスタント</string>
+    <string name="support_you" formatted="false">あなた</string>
+    <string name="support_typing" formatted="false">アシスタントが返信を書いています</string>
+    <string name="support_sendFailed" formatted="false">メッセージを送信できませんでした。もう一度お試しください。</string>
     <string name="pro_restoring" formatted="false">購入を復元中…</string>
     <string name="pro_restore" formatted="false">購入を復元</string>
     <string name="legal_terms" formatted="false">利用規約</string>
@@ -248,9 +260,22 @@
     <string name="share_continueSaved" formatted="false">保存済みの項目で続ける</string>
     <string name="share_finishFailed" formatted="false">保存しましたが、完了できませんでした</string>
     <string name="share_success" formatted="false">Shelvrに保存しました</string>
+    <string name="share_checking" formatted="false">場所を確認中…</string>
+    <string name="share_checkAgain" formatted="false">もう一度確認</string>
+    <string name="share_statusUnknown" formatted="false">場所を確認できませんでした</string>
+    <string name="share_progressUnavailable" formatted="false">場所の検索結果を確認できません</string>
+    <string name="share_partialFound" formatted="false">一部の場所が含まれていない可能性があります。</string>
+    <string name="share_placesSkipped" formatted="false">Shelvr はこのリンクから場所を追加しませんでした。</string>
+    <string name="share_savedLinkHelp" formatted="false">Shelvr の「%{library}」→「%{allSaves}」にリンクがあるか確認してください。</string>
+    <string name="share_savedNoPlaces" formatted="false">リンクは Shelvr の「%{library}」→「%{allSaves}」に保存されています。</string>
+    <string name="share_readFailedHelp" formatted="false">Shelvr の「%{library}」→「%{allSaves}」にリンクがあれば開き、「%{retry}」が表示されたらタップしてください。</string>
+    <string name="share_queued" formatted="false">追加しました。Shelvrを開くと保存が完了します。</string>
+    <string name="share_queuedSignIn" formatted="false">追加しました。Shelvrを開いてサインインすると、保存が完了します。</string>
     <string name="account_signingIn" formatted="false">サインイン中</string>
     <string name="account_signInTitle" formatted="false">サインインすると、保存したものをどのデバイスでも安全に保てます</string>
     <string name="account_signInNotFinished" formatted="false">サインインが完了しませんでした。もう一度お試しください。</string>
+    <string name="account_appleUnavailable" formatted="false">現在、このiPhoneでは「Appleでサインイン」を利用できません。設定でAppleアカウントにサインインしているか確認するか、Googleで続けてください。</string>
+    <string name="account_appleFailed" formatted="false">Appleでのサインインを完了できませんでした。もう一度お試しいただくか、Googleで続けてください。</string>
     <string name="account_apple" formatted="false">Appleで続ける</string>
     <string name="account_google" formatted="false">Googleで続ける</string>
     <string name="account_anonymous" formatted="false">アカウントなしで続ける</string>
@@ -461,6 +486,31 @@
     <string name="tripTeaser_cityAmsterdam" formatted="false">アムステルダム</string>
     <string name="tripTeaser_cityRome" formatted="false">ローマ</string>
     <string name="tripTeaser_cityCopenhagen" formatted="false">コペンハーゲン</string>
+    <string name="tripTeaser_cityMiami" formatted="false">マイアミ</string>
+    <string name="tripTeaser_cityBoston" formatted="false">ボストン</string>
+    <string name="tripTeaser_citySanDiego" formatted="false">サンディエゴ</string>
+    <string name="tripTeaser_cityHouston" formatted="false">ヒューストン</string>
+    <string name="tripTeaser_cityAtlanta" formatted="false">アトランタ</string>
+    <string name="tripTeaser_cityNashville" formatted="false">ナッシュビル</string>
+    <string name="tripTeaser_cityDenver" formatted="false">デンバー</string>
+    <string name="tripTeaser_cityPhiladelphia" formatted="false">フィラデルフィア</string>
+    <string name="tripTeaser_cityWashingtonDc" formatted="false">ワシントンD.C.</string>
+    <string name="tripTeaser_cityPortland" formatted="false">ポートランド（オレゴン州）</string>
+    <string name="tripTeaser_cityOrlando" formatted="false">オーランド</string>
+    <string name="tripTeaser_citySanAntonio" formatted="false">サンアントニオ</string>
+    <string name="tripTeaser_cityDubai" formatted="false">ドバイ</string>
+    <string name="tripTeaser_cityBangkok" formatted="false">バンコク</string>
+    <string name="tripTeaser_citySingapore" formatted="false">シンガポール</string>
+    <string name="tripTeaser_citySydney" formatted="false">シドニー</string>
+    <string name="tripTeaser_cityMelbourne" formatted="false">メルボルン</string>
+    <string name="tripTeaser_cityIstanbul" formatted="false">イスタンブール</string>
+    <string name="tripTeaser_cityVienna" formatted="false">ウィーン</string>
+    <string name="tripTeaser_cityBudapest" formatted="false">ブダペスト</string>
+    <string name="tripTeaser_cityDublin" formatted="false">ダブリン</string>
+    <string name="tripTeaser_cityMexicoCity" formatted="false">メキシコシティ</string>
+    <string name="tripTeaser_cityBali" formatted="false">バリ島</string>
+    <string name="tripTeaser_cityOsaka" formatted="false">大阪</string>
+    <string name="tripTeaser_cityHongKong" formatted="false">香港</string>
     <string name="tripTeaser_cityMilan" formatted="false">ミラノ</string>
     <string name="tripTeaser_sourceArticle" formatted="false">記事</string>
     <string name="tripTeaser_sourcePlace" formatted="false">保存した場所</string>
@@ -755,6 +805,7 @@
     </plurals>
     <string name="homePlaces_noPlaceReading" formatted="false">場所を検索中…</string>
     <string name="homePlaces_noPlaceNone" formatted="false">場所の記載がありません</string>
+    <string name="homePlaces_noPlaceSkipped" formatted="false">場所は追加されていません</string>
     <string name="homePlaces_reviewTitle" formatted="false">場所のない保存</string>
     <string name="homePlaces_reviewBody" formatted="false">Shelvrで読み取れなかったか、場所が書かれていませんでした。もう一度試すか、削除してください。</string>
     <string name="homePlaces_reviewFailed" formatted="false">このリンクを読み取れませんでした</string>
@@ -823,9 +874,73 @@
     <string name="onboardingQ_goalFood" formatted="false">食事の場所</string>
     <string name="onboardingQ_goalFoodBody" formatted="false">近くで、今週</string>
     <string name="onboardingQ_goalEverything" formatted="false">ぜんぶ少しずつ</string>
+    <string name="firstOffer_dateTitle" formatted="false">次のデートは%{city}で</string>
+    <string name="firstOffer_dateTitleNoCity" formatted="false">次のデートの予定</string>
+    <string name="firstOffer_dateBody" formatted="false">保存した場所を選ぶと、Shelvrが近くでもう1か所見つけてデートプランを作ります。</string>
+    <string name="firstOffer_datePlans" formatted="false">%{city}でのデートを計画</string>
+    <string name="firstOffer_datePlansNoCity" formatted="false">次のデートを計画</string>
+    <string name="firstOffer_dateBenefit" formatted="false">近くの2か所を組み合わせてデートに</string>
+    <string name="firstOffer_travelTitle" formatted="false">%{city}を楽しむ日別プラン</string>
+    <string name="firstOffer_travelTitleNoCity" formatted="false">日ごとの旅のプラン</string>
+    <string name="firstOffer_travelBody" formatted="false">リールから場所を保存。Shelvrが近いスポットを同じ日にまとめ、移動時間を短くします。</string>
+    <string name="firstOffer_travelPlans" formatted="false">%{city}への旅を計画</string>
+    <string name="firstOffer_travelPlansNoCity" formatted="false">次の旅を計画</string>
+    <string name="firstOffer_travelBenefit" formatted="false">近いスポットを同じ日にまとめる</string>
+    <string name="firstPlan_style" formatted="false">どんなデートが理想ですか？</string>
+    <string name="firstPlan_spend" formatted="false">何か所に立ち寄りますか？</string>
+    <string name="firstPlan_simple" formatted="false">手軽に · 2か所</string>
+    <string name="firstPlan_extra" formatted="false">ちょっと特別に · 3か所</string>
+    <string name="firstPlan_party" formatted="false">誰と旅行しますか？</string>
+    <string name="firstPlan_solo" formatted="false">ひとり</string>
+    <string name="firstPlan_couple" formatted="false">パートナー</string>
+    <string name="firstPlan_friends" formatted="false">友人</string>
+    <string name="firstPlan_family" formatted="false">家族</string>
+    <string name="firstPlan_focus" formatted="false">旅で一番楽しみたいのは？</string>
+    <string name="firstPlan_date" formatted="false">%{city}でのデート</string>
+    <string name="firstPlan_trip" formatted="false">%{city}への旅</string>
+    <string name="firstPlan_example" formatted="false">オースティンでのプラン例です。営業時間と料金は事前にご確認ください。</string>
+    <string name="firstPlan_note" formatted="false">営業時間と料金は事前にご確認ください。</string>
+    <string name="firstPlan_fromReel" formatted="false">リールから</string>
+    <string name="firstPlan_suggested" formatted="false">おすすめ</string>
+    <string name="firstPlan_keep" formatted="false">プランを保存</string>
+    <string name="firstPlan_open" formatted="false">最初のプラン</string>
+    <string name="onboardingQ_forkTitle" formatted="false">まず何を計画しますか？</string>
+    <string name="onboardingQ_forkNote" formatted="false">今はひとつ選んでください。もうひとつは後からでもできます。</string>
     <string name="onboardingQ_cityBody" formatted="false">その街の穴場を紹介する実際のリールで練習します。</string>
     <string name="onboardingNotify_title" formatted="false">保存した場所を見逃さないように。</string>
     <string name="onboardingNotify_sub" formatted="false">旅行の前や、まだ行けるうちに、Shelvrがお知らせします。</string>
+    <string name="onboardingNotify_subDate" formatted="false">まだ行けるうちに、Shelvrがお知らせします。</string>
+    <string name="onboardingPayoff_date" formatted="false">デートですね。行く価値のあるお店を探します。</string>
+    <string name="onboardingPayoff_travel" formatted="false">旅行ですね。保存したものを日ごとのプランにします。</string>
+    <string name="onboardingPayoff_savedFew" formatted="false">少しでも、いいスタートです。</string>
+    <string name="onboardingPayoff_savedTenToFifty" formatted="false">10〜50件。すべて地図に載せます。</string>
+    <string name="onboardingPayoff_savedFiftyToTwoHundred" formatted="false">50〜200件。都市ごとに整理します。</string>
+    <string name="onboardingPayoff_savedHundreds" formatted="false">数百件。都市ごとに掘り起こします。</string>
+    <string name="onboardingPayoff_savedLostCount" formatted="false">数えきれない？まとめて見つけ直します。</string>
+    <plurals name="onboardingPayoff_been" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">パスポートに%{formattedCount}都市。</item>
+    </plurals>
+    <string name="onboardingSticker_savedFew" formatted="false">保存は少し</string>
+    <string name="onboardingSticker_savedTenToFifty" formatted="false">保存10〜50件</string>
+    <string name="onboardingSticker_savedFiftyToTwoHundred" formatted="false">保存50〜200件</string>
+    <string name="onboardingSticker_savedHundreds" formatted="false">保存数百件</string>
+    <string name="onboardingSticker_savedLostCount" formatted="false">数えきれない保存</string>
+    <plurals name="onboardingSticker_been" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">%{formattedCount}都市に訪問済み</item>
+    </plurals>
+    <string name="onboardingSummary_titleDate" formatted="false">%{city}のデート</string>
+    <string name="onboardingSummary_titleTrip" formatted="false">あなたの%{city}マップ</string>
+    <string name="onboardingSummary_body" formatted="false">あなたの回答から作りました。ここから始まります。</string>
+    <string name="onboardingSummary_signIn" formatted="false">次にサインインすると保存できます。</string>
+    <string name="onboardingSummary_keep" formatted="false">マップを保存</string>
+    <string name="onboardingSummary_keepPreview" formatted="false">マップを始める</string>
+    <string name="onboardingSummary_bodyPreview" formatted="false">マップのプレビューです。リールをShelvrに共有すると、そのスポットがここに入ります。</string>
+    <string name="onboardingAllSet_title" formatted="false">準備ができました。</string>
+    <string name="onboardingAllSet_bodyDate" formatted="false">%{city}のデートは、地図から始まります。</string>
+    <string name="onboardingAllSet_bodyTrip" formatted="false">%{city}への旅は、地図から始まります。</string>
+    <string name="onboardingAllSet_bodyShare" formatted="false">リールをShelvrに共有すると、スポットが地図に載ります。</string>
+    <string name="onboardingAllSet_reading" formatted="false">Shelvrがリールを読み取ると、スポットが地図に表示されます。</string>
+    <string name="onboardingAllSet_open" formatted="false">マップを開く</string>
     <string name="onboardingNotify_allow" formatted="false">リマインダーをオンにする</string>
     <string name="onboardingNotify_now" formatted="false">今</string>
     <string name="aha_shareTitle" formatted="false">このリールを保存してみよう。</string>
@@ -851,6 +966,12 @@
     <string name="aha_reelTeaser" formatted="false">このリールに%{city}のスポットが3つ</string>
     <string name="aha_fromReel" formatted="false">%{handle}のリールから</string>
     <string name="aha_reelBy" formatted="false">%{handle}のサンプルリール</string>
+    <string name="starterReels_title" formatted="false">リールから始めよう</string>
+    <string name="starterReels_body" formatted="false">1つ保存すると、その場所が地図に入ります。</string>
+    <string name="starterReels_save" formatted="false">地図に保存</string>
+    <string name="starterReels_openReel" formatted="false">リールを見る</string>
+    <string name="starterReels_mapTitle" formatted="false">%{city}のリールに出てくる場所</string>
+    <string name="starterReels_mapBody" formatted="false">リールを保存すると、地図に残ります。</string>
     <string name="welcomeLetter_title" formatted="false">計画は少なく、お出かけは多く</string>
     <string name="welcomeLetter_body" formatted="false">Shelvrへようこそ。いつか行きたいと思っているスポットのためのアプリです。リールや投稿を共有すると、Shelvrが場所を見つけて地図にピン留めし、デートや旅行のプランにします。まずは今週保存したものから始めてみましょう。</string>
     <string name="welcomeLetter_signature" formatted="false">Ashish</string>
@@ -864,6 +985,21 @@
     <string name="setup_instagramBody" formatted="false">リールを共有するか、スポットのスクリーンショットを保存します。</string>
     <string name="setup_paste" formatted="false">リストを貼り付ける</string>
     <string name="setup_pasteBody" formatted="false">メモにスポットがある？ここに貼り付けましょう。</string>
+    <string name="howToShare_title" formatted="false">どのアプリからでも保存</string>
+    <string name="howToShare_lead" formatted="false">気になるスポットを見つけたら、共有メニューからShelvrに送りましょう。スポットを見つけてマップにピンを立てます。</string>
+    <string name="howToShare_share" formatted="false">共有をタップ</string>
+    <string name="howToShare_shareBody" formatted="false">多くのアプリでは矢印か紙飛行機のアイコンです。</string>
+    <string name="howToShare_more" formatted="false">Shelvrがない場合は「その他」</string>
+    <string name="howToShare_moreBody" formatted="false">アプリの列を最後までスワイプします。</string>
+    <string name="howToShare_pick" formatted="false">Shelvrをタップ</string>
+    <string name="howToShare_pickBody" formatted="false">これで完了。スポットがマップに追加されます。</string>
+    <string name="howToShare_sourcesTitle" formatted="false">対応アプリ</string>
+    <string name="howToShare_tiktokBody" formatted="false">動画の横にある共有の矢印をタップします。</string>
+    <string name="howToShare_instagramBody" formatted="false">紙飛行機をタップし、「共有先…」を選びます。</string>
+    <string name="howToShare_screenshot" formatted="false">スクリーンショット</string>
+    <string name="howToShare_screenshotBody" formatted="false">写真アプリから共有します。画像からスポット名を読み取ります。</string>
+    <string name="howToShare_mapsBody" formatted="false">スポットを共有するか、リストをまるごと貼り付けます。</string>
+    <string name="howToShare_addScreenshot" formatted="false">スクリーンショットを追加</string>
     <string name="onboarding_openerSaveTitle" formatted="false">保存したら、</string>
     <string name="onboarding_openerSaveAccent" formatted="false">出かけよう。</string>
     <string name="onboarding_openerSaveBody" formatted="false">TikTokやリールをシェア。Shelvrが場所を見つけます。</string>
@@ -1013,6 +1149,12 @@
     <string name="tripPlanner_edit" formatted="false">旅行を編集</string>
     <string name="tripPlanner_editHint" formatted="false">場所を長押ししてドラッグすると、順番や日付を変えられます。</string>
     <string name="tripPlanner_nameLabel" formatted="false">旅行の名前</string>
+    <string name="tripPlanner_addDay" formatted="false">日を追加</string>
+    <string name="tripPlanner_removeLastDay" formatted="false">最終日を削除</string>
+    <string name="tripPlanner_lastDayFull" formatted="false">先に%{day}の場所を別の日か「未定」に移動してください。</string>
+    <string name="tripPlanner_changeStartDate" formatted="false">開始日を変更</string>
+    <string name="tripPlanner_startDateNote" formatted="false">日ごとの場所と開始時刻は、新しい日程に合わせて移動します。ホテルやお店など、ほかで行った予約は変わりません。</string>
+    <string name="tripPlanner_startDateMoved" formatted="false">別のデバイスで変更されたため、この旅行は%{date}開始になりました。保存する前に日付を確認してください。</string>
     <string name="tripPlanner_addPlace" formatted="false">場所を追加</string>
     <string name="tripPlanner_addPlaceTo" formatted="false">%{day}に場所を追加</string>
     <string name="tripPlanner_removeStop" formatted="false">%{name}を外す</string>
@@ -1037,6 +1179,10 @@
     <string name="tripPlanner_onTrip" formatted="false">この旅行に追加済み</string>
     <string name="spots_finding" formatted="false">スポットを探しています…</string>
     <string name="spots_addedTo" formatted="false">%{city}に追加しました</string>
+    <plurals name="share_moreSpots" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">ほか%{formattedCount}件のスポット</item>
+    </plurals>
+    <string name="share_showLess" formatted="false">閉じる</string>
     <plurals name="spots_count" tools:ignore="ImpliedQuantity,UnusedQuantity">
         <item quantity="other">この保存から%{formattedCount}件のスポット</item>
     </plurals>
@@ -1044,6 +1190,9 @@
     <string name="spots_removePlace" formatted="false">この保存から%{name}を削除</string>
     <string name="spots_noneLeft" formatted="false">この保存に残っている場所はありません</string>
     <string name="spots_fixPlaces" formatted="false">場所が違う・足りない場合</string>
+    <string name="spots_addMissing" formatted="false">足りない場所がある場合</string>
+    <string name="spots_cityNotSet" formatted="false">都市が未設定</string>
+    <string name="spots_showOnMap" formatted="false">地図で見る</string>
     <string name="placeCategory_restaurant" formatted="false">レストラン</string>
     <string name="placeCategory_foodMarket" formatted="false">食料品店</string>
     <string name="placeCategory_cafe" formatted="false">カフェ</string>
@@ -1420,6 +1569,7 @@
     <string name="onboardingCarousel_together" formatted="false">大切な人たちと\n一緒に計画しよう。</string>
     <string name="onboardingCarousel_eat" formatted="false">「どこで食べる？」は\nもう終わり。</string>
     <string name="onboardingCarousel_map" formatted="false">保存した場所すべてを、\nひとつの地図に。</string>
+    <string name="onboardingCarousel_trip" formatted="false">旅行を、\n1日ずつ計画。</string>
     <string name="onboardingCarousel_next" formatted="false">次のスライド</string>
     <string name="sharedLists_nameBodyWelcome" formatted="false">共有リストの相手に表示されます。あなたが共有した項目のリンク、あなたが所有するリストのリンク、あなたが送った候補リストのリンクを持つ人にも表示されます。</string>
     <string name="tripSetup_title" formatted="false">次の旅を計画しましょう</string>
@@ -1450,6 +1600,33 @@
     <string name="tripSetup_popularCountries" formatted="false">人気の旅行先</string>
     <string name="tripSetup_allCountries" formatted="false">すべての国・地域</string>
     <string name="tripSetup_removeCountry" formatted="false">%{name}を削除</string>
+    <string name="tripSetup_whereTitle" formatted="false">どこへ行く？</string>
+    <string name="tripSetup_searchCity" formatted="false">都市を検索</string>
+    <string name="tripSetup_fromSaves" formatted="false">保存したスポットから</string>
+    <string name="tripSetup_severalCities" formatted="false">複数の都市に行く？国を選ぶ</string>
+    <string name="tripSetup_whichCountry" formatted="false">%{city}はどの国？</string>
+    <string name="tripSetup_whenCity" formatted="false">%{city}にはいつ行く？</string>
+    <string name="tripSetup_flexible" formatted="false">日数で決める</string>
+    <string name="tripSetup_specificDates" formatted="false">日付を指定</string>
+    <string name="tripSetup_changeAnswer" formatted="false">この回答を変更</string>
+    <string name="tripSetup_howTitle" formatted="false">どう始める？</string>
+    <string name="tripSetup_buildTitle" formatted="false">おまかせで作る</string>
+    <string name="tripSetup_buildDetail" formatted="false">%{city}で保存したスポットを日ごとに組み立てます。</string>
+    <string name="tripSetup_buildListDetail" formatted="false">このリストの%{city}のスポットを日ごとに組み立てます。</string>
+    <string name="tripSetup_blankTitle" formatted="false">白紙から始める</string>
+    <string name="tripSetup_blankDetail" formatted="false">空の日程に自分で立ち寄り先を追加します。</string>
+    <string name="tripSetup_stayTitle" formatted="false">どこに泊まる？</string>
+    <string name="tripSetup_stayHint" formatted="false">毎日の始まりと終わりが宿の近くになります。スキップもできます。</string>
+    <string name="tripSetup_stayNearSavesDetail" formatted="false">保存したスポットの中心</string>
+    <string name="tripSetup_dropPinDetail" formatted="false">地図で場所を選ぶ</string>
+    <string name="tripSetup_tapMap" formatted="false">泊まる場所を地図でタップしてください。</string>
+    <string name="tripSetup_createTrip" formatted="false">旅行を作成</string>
+    <string name="tripSetup_creating" formatted="false">旅行を準備しています…</string>
+    <string name="tripSetup_stepOf" formatted="false">ステップ%{step}/%{total}</string>
+    <string name="tripSetup_changeCover" formatted="false">カバー写真を変更</string>
+    <string name="tripSetup_removeCover" formatted="false">カバー写真を削除</string>
+    <string name="tripSetup_changeStay" formatted="false">別の宿を選ぶ</string>
+    <string name="tripSetup_stayCountry" formatted="false">まず%{city}がある国を選んでください</string>
     <string name="tripDay_overview" formatted="false">概要</string>
     <string name="tripDay_progress" formatted="false">%{total}件中%{current}件目</string>
     <string name="tripDay_selectedStops" formatted="false">追加するスポット</string>
@@ -1490,4 +1667,91 @@
     <string name="item_savedFrom" formatted="false">%{source}から保存</string>
     <string name="calendar_emptyDay" formatted="false">この日の予定はありません</string>
     <string name="calendar_fromYourSaves" formatted="false">保存したものから</string>
+    <string name="tripTimeline_dayStarts" formatted="false">一日の開始</string>
+    <string name="tripTimeline_walk" formatted="false">徒歩%{time}</string>
+    <string name="tripTimeline_ride" formatted="false">車または公共交通機関で%{time}</string>
+    <plurals name="tripTimeline_runsLate" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">この日は遅くまでかかります。%{formattedCount}か所を別の日に移動してください。</item>
+    </plurals>
+    <string name="tripTimeline_late" formatted="false">遅すぎます</string>
+    <string name="tripTimeline_missed" formatted="false">設定した時刻より遅れています</string>
+    <string name="tripTimeline_freeTime" formatted="false">%{clock}まで自由時間</string>
+    <string name="tripTimeline_length" formatted="false">滞在時間</string>
+    <string name="tripTimeline_suggestedLength" formatted="false">おすすめ：%{time}</string>
+    <string name="tripTimeline_lengthLabel" formatted="false">%{name}での滞在時間：%{time}</string>
+    <string name="tripSetup_previousMonth" formatted="false">前の月</string>
+    <string name="tripSetup_nextMonth" formatted="false">次の月</string>
+    <string name="tripSetup_pickStart" formatted="false">最初の日をタップ</string>
+    <string name="tripSetup_pickEnd" formatted="false">次に最後の日をタップ</string>
+    <string name="tripSetup_changePlace" formatted="false">変更</string>
+    <string name="tripSetup_changePlaceLabel" formatted="false">行き先を変更（%{city}）</string>
+    <string name="tripSetup_likesTitle" formatted="false">何が好き？</string>
+    <string name="tripSetup_likesHint" formatted="false">好きなものを選ぶか、スキップしていろいろ楽しもう。</string>
+    <string name="tripSetup_likeFoodCoffee" formatted="false">グルメ＆カフェ</string>
+    <string name="tripSetup_likeMuseumsArt" formatted="false">美術館＆アート</string>
+    <string name="tripSetup_likeWalksOutdoors" formatted="false">散歩＆アウトドア</string>
+    <string name="tripSetup_likeSights" formatted="false">名所</string>
+    <string name="tripSetup_likeDrinks" formatted="false">お酒</string>
+    <string name="tripSetup_likeShopping" formatted="false">ショッピング</string>
+    <string name="tripSetup_moreLikes" formatted="false">その他</string>
+    <string name="tripSetup_skipLikes" formatted="false">スキップしておまかせ</string>
+    <string name="tripSetup_likesSurprise" formatted="false">いろいろ</string>
+    <string name="tripSetup_stayHotel" formatted="false">ホテル</string>
+    <string name="tripSetup_stayHotelDetail" formatted="false">ホテル名で検索</string>
+    <string name="tripSetup_stayRental" formatted="false">貸し切り宿</string>
+    <string name="tripSetup_stayRentalDetail" formatted="false">Airbnbやアパート</string>
+    <string name="tripSetup_stayFriends" formatted="false">友達の家</string>
+    <string name="tripSetup_stayFriendsDetail" formatted="false">エリアや住所を追加</string>
+    <string name="tripSetup_otherStay" formatted="false">別の種類</string>
+    <string name="tripSetup_searchHotelIn" formatted="false">%{city}のホテルを検索</string>
+    <string name="tripSetup_searchAddress" formatted="false">住所やエリアを検索</string>
+    <string name="tripSetup_removeStay" formatted="false">削除</string>
+    <string name="tripSetup_stayPrivate" formatted="false">宿泊先はあなただけに表示され、共有リンクには載りません。</string>
+    <string name="tripSetup_reviewWhere" formatted="false">行き先</string>
+    <string name="tripSetup_reviewWhen" formatted="false">いつ</string>
+    <string name="tripSetup_reviewLikes" formatted="false">好きなもの</string>
+    <string name="tripSetup_reviewStay" formatted="false">宿泊先</string>
+    <string name="tripSetup_addStay" formatted="false">宿泊先を追加</string>
+    <string name="tripSetup_planForMe" formatted="false">おまかせで計画</string>
+    <string name="tripSetup_setUpMyself" formatted="false">自分で組み立てる</string>
+    <string name="tripSetup_fromList" formatted="false">共有リストから</string>
+    <plurals name="tripSetup_savedHere" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">保存したスポット%{formattedCount}か所</item>
+    </plurals>
+    <string name="tripSetup_noSavesHere" formatted="false">まだ保存はありません</string>
+    <plurals name="tripSetup_planUsesSaves" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">保存したスポット%{formattedCount}か所を使います</item>
+    </plurals>
+    <string name="tripSetup_planNoSaves" formatted="false">%{city}の保存はまだないので、おすすめのスポットから始めます。</string>
+    <string name="tripSetup_planningNote" formatted="false">日程を組んでいます。少し時間がかかることがあります。</string>
+    <string name="tripPlanner_overview" formatted="false">概要</string>
+    <string name="tripPlanner_unplannedCount" formatted="false">未定 · %{count}</string>
+    <string name="tripPlanner_editStay" formatted="false">宿泊先を変更</string>
+    <string name="goOut_title" formatted="false">%{city}でおでかけ</string>
+    <string name="goOut_forDay" formatted="false">%{day}の予定</string>
+    <string name="goOut_startAt" formatted="false">%{name}からデートを始める</string>
+    <string name="goOut_viewCalendar" formatted="false">カレンダーを見る</string>
+    <string name="goOut_noSpotBody" formatted="false">まず%{city}のスポットをいくつか保存しましょう。</string>
+    <string name="calendar_planDateOrTrip" formatted="false">デートか旅行を計画</string>
+    <string name="datePlan_titleDinner" formatted="false">ディナーデート</string>
+    <string name="datePlan_titleDrinks" formatted="false">ディナーと一杯</string>
+    <string name="datePlan_titleDessert" formatted="false">ディナーとデザート</string>
+    <string name="datePlan_titleWalk" formatted="false">コーヒーと散歩</string>
+    <string name="datePlan_when" formatted="false">日時</string>
+    <string name="datePlan_startTime" formatted="false">開始時刻</string>
+    <string name="datePlan_addTime" formatted="false">時刻を追加</string>
+    <string name="datePlan_timeNote" formatted="false">時刻は招待メッセージに入ります。カレンダーには日付が残ります。</string>
+    <string name="datePlan_twoStops" formatted="false">2つのスポット</string>
+    <string name="datePlan_reverse" formatted="false">順番を入れ替え</string>
+    <string name="datePlan_unlockFirst" formatted="false">最初のスポットの固定を解除</string>
+    <string name="datePlan_fromList" formatted="false">リストから</string>
+    <string name="datePlan_previewInvite" formatted="false">招待をプレビュー</string>
+    <string name="datePlan_inviteTitle" formatted="false">招待メッセージ</string>
+    <string name="datePlan_invite" formatted="false">%{city}でデートしない？\n%{when}\n\n%{stops}</string>
+    <string name="datePlan_edit" formatted="false">プランを編集</string>
+    <string name="datePlan_moveToDay" formatted="false">%{day}に移動</string>
+    <string name="datePlan_needsSaves" formatted="false">%{city}のレストラン、カフェ、バーをいくつか保存してから、デートを計画しましょう。</string>
+    <string name="datePlan_savedGone" formatted="false">このデートはもうカレンダーにありません。</string>
+    <string name="datePlan_stop" formatted="false">スポット%{number}</string>
+    <string name="tripPlanner_showUnplanned" formatted="false">未定の場所を地図に表示</string>
 </resources>

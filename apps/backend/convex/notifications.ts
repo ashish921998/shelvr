@@ -4,8 +4,14 @@ import {
   notificationLocale,
   type NativeKind,
 } from "./model/notificationFields";
+import { enabledDevices } from "./model/pushDevices";
 import { ConvexError, v } from "convex/values";
-import { internalMutation, mutation, type QueryCtx } from "./_generated/server";
+import {
+  internalMutation,
+  mutation,
+  type MutationCtx,
+  type QueryCtx,
+} from "./_generated/server";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { enrichItems, enrichedItemValidator } from "./items";
@@ -31,6 +37,7 @@ import {
   chooseRecent,
   composeShelf,
   shelfCandidates,
+  showsWeeklyShelf,
   weekStart,
 } from "./model/weeklyShelf";
 import {
@@ -38,7 +45,6 @@ import {
   HOUR_SAMPLE_WINDOW_MS,
   IGNORED_STREAK,
   MAX_LATE_MS,
-  MIN_GAP_MS,
   WEEK_MS,
   WEEKLY_LIMIT,
   openedTooRecently,
@@ -51,7 +57,10 @@ import {
 } from "./model/saveReminders";
 import { placeKey } from "./model/plan";
 import {
+  recentEves,
   nextTripEveAt,
+  pushedRecently,
+  tripDateReminded,
   tripEveDateRange,
   tripEveDue,
   tripHasSavedStop,
@@ -83,6 +92,27 @@ const REMINDER_SCAN_ROWS = 500;
 const REMINDER_SCAN_BYTES = 6 * 1024 * 1024;
 const REMINDER_CHECKS_PER_KIND = 100;
 const MAX_FAILED_REMINDERS = 2;
+const INSTALL_RETIRE_BATCH = 20;
+
+async function retireOtherRowsForInstall(
+  ctx: MutationCtx,
+  installSecretHash: string,
+  keepToken: string,
+) {
+  for (;;) {
+    const rows = await ctx.db
+      .query("notificationDevices")
+      .withIndex("by_installSecretHash_and_enabled", (q) =>
+        q.eq("installSecretHash", installSecretHash).eq("enabled", true),
+      )
+      .take(INSTALL_RETIRE_BATCH + 1);
+    const stale = rows.filter((row) => row.token !== keepToken);
+    for (const row of stale) {
+      await ctx.db.patch(row._id, { enabled: false });
+    }
+    if (rows.length <= INSTALL_RETIRE_BATCH) return;
+  }
+}
 
 export const getPreferences = authedQuery({
   args: {},
@@ -269,6 +299,9 @@ export const registerDevice = authedMutation({
         message:
           "This device is registered to another account. Sign out of that account on this device first.",
       });
+    }
+    if (installSecretHash !== undefined) {
+      await retireOtherRowsForInstall(ctx, installSecretHash, token);
     }
 
     const existingPreferences = await ctx.db
@@ -838,18 +871,22 @@ export const prepareSaveReminder = internalMutation({
       .withIndex("by_user", (q) => q.eq("userId", userId))
       .order("desc")
       .take(2);
+    const shelfReachable =
+      preferences.weeklyShelfEnabled &&
+      (await enabledDevices(ctx, userId, showsWeeklyShelf)).selected.length > 0;
     const shelvesSent = digests
-      .filter((digest) => digest.deliveryStatus !== "failed")
+      .filter(
+        (digest) =>
+          digest.deliveryStatus !== "failed" &&
+          (shelfReachable ||
+            digest.deliveryStatus !== "pending" ||
+            digest.deliverySentAt !== undefined ||
+            (digest.deliveryAttempts ?? 0) > 0),
+      )
       .map((digest) => digest.createdAt);
-    const tripEvesSent = (
-      await ctx.db
-        .query("tripEveReminders")
-        .withIndex("by_user", (q) => q.eq("userId", userId))
-        .order("desc")
-        .take(3 * WEEKLY_LIMIT)
-    )
-      .filter((eve) => eve.deliveryStatus !== "failed")
-      .map((eve) => eve.createdAt);
+    const tripEvesSent = (await recentEves(ctx, userId, now, WEEK_MS)).map(
+      (eve) => eve.createdAt,
+    );
     const upcomingEveAt = await upcomingTripEveAt(
       ctx,
       userId,
@@ -875,7 +912,7 @@ export const prepareSaveReminder = internalMutation({
         };
       }),
     );
-    const shelf = preferences.weeklyShelfEnabled
+    const shelf = shelfReachable
       ? {
           nextAt: preferences.nextDigestAt,
           sentThisWeek: shelvesSent.some((at) => now - at < WEEK_MS),
@@ -992,29 +1029,6 @@ export const prepareDueTripEves = internalMutation({
   },
 });
 
-async function pushedRecently(
-  ctx: QueryCtx,
-  userId: string,
-  now: number,
-): Promise<boolean> {
-  const [eves, reminders] = await Promise.all([
-    ctx.db
-      .query("tripEveReminders")
-      .withIndex("by_user", (q) => q.eq("userId", userId))
-      .order("desc")
-      .take(2),
-    ctx.db
-      .query("saveReminders")
-      .withIndex("by_user", (q) => q.eq("userId", userId))
-      .order("desc")
-      .take(2),
-  ]);
-  return [...eves, ...reminders].some(
-    (row) =>
-      row.deliveryStatus !== "failed" && now - row.createdAt < MIN_GAP_MS,
-  );
-}
-
 async function newerTripTakesEve(
   ctx: QueryCtx,
   trip: Doc<"tripPlans">,
@@ -1063,11 +1077,11 @@ export const prepareTripEve = internalMutation({
       )
       .first();
     if (device === null) return null;
-    const earlier = await ctx.db
-      .query("tripEveReminders")
-      .withIndex("by_trip", (q) => q.eq("tripId", tripId))
-      .first();
-    if (earlier !== null || !(await tripHasSavedStop(ctx, tripId))) return null;
+    if (
+      (await tripDateReminded(ctx, trip)) ||
+      !(await tripHasSavedStop(ctx, tripId))
+    )
+      return null;
     if (
       (await newerTripTakesEve(ctx, trip, preferences.timezone, now)) ||
       (await pushedRecently(ctx, trip.userId, now))
@@ -1076,6 +1090,7 @@ export const prepareTripEve = internalMutation({
     const reminderId = await ctx.db.insert("tripEveReminders", {
       userId: trip.userId,
       tripId,
+      startDate: trip.startDate,
       createdAt: now,
       deliveryStatus: "pending",
       deliveryNextAttemptAt: now,

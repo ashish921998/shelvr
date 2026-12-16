@@ -15,7 +15,9 @@ import {
   setTestConsent,
 } from "./test.setup";
 import { aiAllowed } from "./aiConsent";
+import { readShareProgress } from "./items";
 
+const streamObject = vi.hoisted(() => vi.fn());
 const generateObject = vi.hoisted(() => vi.fn());
 const readPage = vi.hoisted(() => vi.fn());
 const readStoredImage = vi.hoisted(() => vi.fn());
@@ -23,6 +25,7 @@ const safeFetch = vi.hoisted(() => vi.fn());
 vi.mock("ai", async (original) => ({
   ...(await original<typeof import("ai")>()),
   generateObject,
+  streamObject,
 }));
 vi.mock("./model/pageRead", async (original) => ({
   ...(await original<typeof import("./model/pageRead")>()),
@@ -514,4 +517,187 @@ describe("AI dispatch uses fresh live ownership", () => {
       expect(generateObject).not.toHaveBeenCalled();
     },
   );
+});
+
+async function sharedLink() {
+  const f = await fixture("link");
+  const runId = "preview-run";
+  await f.t.run(async (ctx) => {
+    await ctx.db.patch(f.itemId, {
+      status: "processing",
+      processingRunId: runId,
+      processingStartedAt: Date.now(),
+    });
+    await ctx.db.insert("itemOperations", {
+      userId: f.userId,
+      itemId: f.itemId,
+      operationId: "share:preview",
+      kind: "link",
+      status: "complete",
+      updatedAt: Date.now(),
+    });
+  });
+  const progress = (owner = f.userId) =>
+    f.t.run((ctx) => readShareProgress(ctx, owner, f.itemId));
+  return { ...f, runId, progress };
+}
+
+it("shows complete names before the model finishes and clears previews on settlement", async () => {
+  const f = await sharedLink();
+  const observed: unknown[] = [];
+  async function* chunks() {
+    yield { places: ["Par"] };
+    observed.push(await f.progress());
+    yield { places: ["Park", "Ca"] };
+    observed.push(await f.progress());
+    yield { places: ["Park", "Cafe"], title: "Title" };
+    observed.push(await f.progress());
+  }
+  streamObject.mockReturnValueOnce({
+    partialObjectStream: chunks(),
+    object: Promise.resolve({
+      title: "Title",
+      description: "Description",
+      tags: [],
+      spaceNames: [],
+      intents: [],
+      cities: ["Lisbon"],
+      places: ["Park", "Cafe"],
+    }),
+  });
+  await f.t.action(internal.ai.processItem, {
+    itemId: f.itemId,
+    runId: f.runId,
+    previewShare: true,
+  });
+  const log = vi.spyOn(console, "log").mockImplementation(() => {});
+  try {
+    streamObject.mock.calls.at(-1)?.[0].onFinish({
+      usage: {
+        inputTokens: 42,
+        inputTokenDetails: { cacheReadTokens: 7 },
+        outputTokens: 12,
+        outputTokenDetails: { reasoningTokens: 3 },
+      },
+    });
+    expect(log).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(log.mock.calls[0]?.[0]))).toMatchObject({
+      event: "model_usage",
+      input_tokens: 42,
+      cache_read_tokens: 7,
+      output_tokens: 12,
+      reasoning_tokens: 3,
+    });
+  } finally {
+    log.mockRestore();
+  }
+  expect(observed).toEqual([
+    { status: "processing" },
+    { status: "processing", previewNames: ["Park"] },
+    { status: "processing", previewNames: ["Park", "Cafe"] },
+  ]);
+  expect(await f.progress()).toMatchObject({
+    status: "ready",
+    places: ["Park", "Cafe"],
+  });
+  const op = await f.t.run((ctx) => ctx.db.query("itemOperations").first());
+  expect(op?.itemId).toEqual(f.itemId);
+  expect(op?.sharePreview).toBeUndefined();
+});
+
+it.each([
+  ["partial", [], true],
+  ["partial", ["Park"], true],
+  ["no_article", [], false],
+  [undefined, [], false],
+] as const)(
+  "marks a %s ready save with places %j as partial only when its read was incomplete",
+  async (enrichment, places, partial) => {
+    const f = await sharedLink();
+    await f.t.run((ctx) =>
+      ctx.db.patch(f.itemId, {
+        status: "ready",
+        enrichment,
+        places: [...places],
+      }),
+    );
+    const progress = await f.progress();
+    expect(progress).toEqual({
+      status: "ready",
+      places: [...places],
+      ...(partial ? { partial: true } : {}),
+    });
+    if (!partial) expect(progress).not.toHaveProperty("partial");
+  },
+);
+
+it.each([
+  [undefined, false],
+  [undefined, true],
+  ["partial", true],
+] as const)(
+  "reports skipped places for a %s ready save never classified (declined %s)",
+  async (enrichment, declined) => {
+    const f = await sharedLink();
+    await f.t.run((ctx) =>
+      ctx.db.patch(f.itemId, {
+        status: "ready",
+        enrichment,
+        places: undefined,
+      }),
+    );
+    if (declined) await invalidate(f, "declined");
+    expect(await f.progress()).toEqual({
+      status: "ready",
+      placesSkipped: true,
+      ...(enrichment === "partial" ? { partial: true } : {}),
+    });
+  },
+);
+
+it.each([{ places: [] }, { places: ["Park"] }])(
+  "never reports skipped places for a classified save with places $places after a decline",
+  async ({ places }) => {
+    const f = await sharedLink();
+    await f.t.run((ctx) => ctx.db.patch(f.itemId, { status: "ready", places }));
+    await invalidate(f, "declined");
+    expect(await f.progress()).toEqual({ status: "ready", places });
+  },
+);
+
+it("never reports skipped places while a declined account's save is processing", async () => {
+  const f = await sharedLink();
+  await invalidate(f, "declined");
+  expect(await f.progress()).toEqual({ status: "processing" });
+});
+
+it.each(["processing", "failed"] as const)(
+  "never reports partial while a save is %s",
+  async (status) => {
+    const f = await sharedLink();
+    await f.t.run((ctx) =>
+      ctx.db.patch(f.itemId, { status, enrichment: "partial" }),
+    );
+    expect(await f.progress()).toEqual({ status });
+  },
+);
+
+it("scopes early names to the live owner and run, respecting consent", async () => {
+  const f = await sharedLink();
+  const publish = (runId: string) =>
+    f.t.mutation(internal.items.previewSharePlaces, {
+      itemId: f.itemId,
+      runId,
+      names: ["Park", "Park", "Cafe", "Tower", "Shop"],
+    });
+  await publish("old-run");
+  expect(await f.progress()).toEqual({ status: "processing" });
+  await publish(f.runId);
+  expect(await f.progress(f.foreignId)).toBeNull();
+  expect(await f.progress()).toEqual({
+    status: "processing",
+    previewNames: ["Park", "Cafe", "Tower"],
+  });
+  await invalidate(f, "declined");
+  expect(await f.progress()).toEqual({ status: "processing" });
 });

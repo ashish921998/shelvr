@@ -13,14 +13,6 @@ import Testing
   #expect(locked.first { $0.id == "coffeeCrawler" }?.have == 5)
 }
 
-@Test func expiredOrMissingSubscriptionExpiryDoesNotUnlockMilestones() {
-  let date = Date(timeIntervalSince1970: 10)
-  #expect(PassportEntitlement(status: "lifetime", expiresAt: nil).active(at: date))
-  #expect(PassportEntitlement(status: "trialing", expiresAt: 10001).active(at: date))
-  #expect(!PassportEntitlement(status: "pro", expiresAt: 10000).active(at: date))
-  #expect(!PassportEntitlement(status: "pro", expiresAt: nil).active(at: date))
-}
-
 @Test func visibleBadgeRowsMatchExpo() throws {
   struct Vector: Decodable {
     struct Expected: Decodable { let id: String; let have: Int }

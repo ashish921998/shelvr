@@ -248,7 +248,7 @@ export async function rowSpots(
 
 function spotsOfRow(
   row: Doc<"placeVisits">,
-  item: Doc<"items"> | null,
+  item: Pick<Doc<"items">, "placePins" | "places"> | null,
 ): VisitSpot[] | undefined {
   if (row.spots !== undefined) return row.spots;
   return withStampedSpots(row, spotsOnItem(item, row.name) ?? []);
@@ -270,13 +270,14 @@ export function withStampedSpots(
 export async function userVisits(
   ctx: QueryCtx,
   userId: string,
-  saves: readonly Doc<"items">[] = [],
+  saves: readonly Pick<Doc<"items">, "_id" | "placePins" | "places">[] = [],
   readRows?: readonly Doc<"placeVisits">[],
 ): Promise<VisitMark[]> {
   const rows = readRows ?? (await visitRows(ctx, userId));
-  const items = new Map<string, Doc<"items"> | null>(
-    saves.map((save) => [save._id, save]),
-  );
+  const items = new Map<
+    string,
+    Pick<Doc<"items">, "placePins" | "places"> | null
+  >(saves.map((save) => [save._id, save]));
   const missing = [
     ...new Set(
       rows.flatMap((row) =>

@@ -2,12 +2,12 @@ import ShelvrKit
 import SwiftUI
 import UserNotifications
 
-@MainActor
-final class PushDevice: NSObject, UIApplicationDelegate, nonisolated UNUserNotificationCenterDelegate, nonisolated ObservableObject {
-  @Published private(set) var delivery = PushDeliveryState()
-  @Published var link: AppLink?
-  @Published private(set) var authorizationRevision = 0
-  @Published private(set) var blockedSession: UUID?
+@Observable
+final class PushDevice: NSObject, UIApplicationDelegate, nonisolated UNUserNotificationCenterDelegate {
+  private(set) var delivery = PushDeliveryState()
+  var link: AppLink?
+  private(set) var authorizationRevision = 0
+  private(set) var blockedSession: UUID?
 
   func requestAuthorization() async throws -> Bool {
     let center = UNUserNotificationCenter.current()
@@ -84,7 +84,19 @@ final class PushDevice: NSObject, UIApplicationDelegate, nonisolated UNUserNotif
   nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification)
     async -> UNNotificationPresentationOptions {
     if Self.isLocalTrial(notification.request) { return [.banner, .list] }
-    return await MainActor.run { delivery.permitsPresentation ? [.banner, .list] : [] }
+    let registration = PushNotificationOpen.registrationID(in: notification.request.content.userInfo)
+    guard await MainActor.run(body: { delivery.permitsPresentation }) else { return [] }
+    guard let registration else { return [.banner, .list] }
+    return await Self.isOurs(registration) ? [.banner, .list] : []
+  }
+
+  private static func isOurs(_ registration: String) async -> Bool {
+    let backend = AppEnvironment.sharedBackend
+    if backend.status == .starting { await backend.start() }
+    guard let bundle = Bundle.main.bundleIdentifier, let installation = try? PushInstallation(bundleID: bundle) else {
+      return false
+    }
+    return await backend.ownsPushRegistration(registration, installSecret: installation.secret)
   }
 
   private nonisolated static func isLocalTrial(_ request: UNNotificationRequest) -> Bool {
@@ -98,6 +110,7 @@ final class PushDevice: NSObject, UIApplicationDelegate, nonisolated UNUserNotif
       let opened = PushNotificationOpen(userInfo: response.notification.request.content.userInfo)
     else { return }
     Task { @MainActor in
+      if let registration = opened.registrationID, !(await Self.isOurs(registration)) { return }
       Analytics.notificationOpened(opened.properties)
       self.link = opened.link
     }
@@ -105,7 +118,7 @@ final class PushDevice: NSObject, UIApplicationDelegate, nonisolated UNUserNotif
 }
 
 struct PushRegistrationView: ViewModifier {
-  @ObservedObject var device: PushDevice
+  let device: PushDevice
   @Environment(Backend.self) private var backend
   @Environment(\.scenePhase) private var phase
   @Environment(\.copy) private var copy

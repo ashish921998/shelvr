@@ -52,6 +52,12 @@ export const getStatus = authedQuery({
   },
 });
 
+export const allowed = authedQuery({
+  args: {},
+  returns: v.boolean(),
+  handler: async (ctx) => await aiAllowed(ctx, ctx.userId),
+});
+
 export const setConsent = authedMutation({
   args: { granted: v.boolean() },
   returns: v.null(),

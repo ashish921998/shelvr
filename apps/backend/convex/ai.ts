@@ -5,7 +5,7 @@ import { env, internalAction } from "./_generated/server";
 import { internal } from "./_generated/api";
 import type { GenericActionCtx } from "convex/server";
 import type { DataModel, Doc, Id } from "./_generated/dataModel";
-import { generateObject } from "ai";
+import { generateObject, streamObject } from "ai";
 import { z } from "zod";
 import { safeFetch, parseJson } from "./model/safeFetch";
 import {
@@ -573,7 +573,7 @@ function retryReadNothingNew(item: Doc<"items">, read: LinkRead): boolean {
 
 async function analyzeLinkItem(
   ctx: ActionCtx,
-  args: { itemId: Id<"items">; runId?: string },
+  args: { itemId: Id<"items">; runId?: string; previewShare?: boolean },
   item: Doc<"items">,
   spacesBlock: string,
   startedAt: number,
@@ -622,6 +622,10 @@ async function analyzeLinkItem(
     return { page, linkRead: read };
   }
   const askForRecipe = read.status === "ok" && read.askForRecipe;
+  const preview =
+    args.previewShare && args.runId && !FAKE_AI_ENABLED && !page?.placeList
+      ? shareReporter(ctx, args.itemId, args.runId)
+      : undefined;
   const result = await classifyLink(
     {
       model: MODEL,
@@ -631,6 +635,7 @@ async function analyzeLinkItem(
     },
     askForRecipe,
     read.status === "ok" && read.shortForm?.video === true,
+    preview,
   );
   const { spoken, failed } = await fromSpeech(
     ctx,
@@ -638,6 +643,7 @@ async function analyzeLinkItem(
     read,
     result,
     aiAllowed,
+    preview,
   );
   const parts = page?.placeList
     ? await placeListParts(ctx, item, page, aiAllowed)
@@ -745,11 +751,83 @@ type LinkAnalysis = ModelResult & {
   placesVideo?: boolean;
 };
 
+type ShareReporter = (names: string[]) => Promise<void>;
+
+function shareReporter(
+  ctx: ActionCtx,
+  itemId: Id<"items">,
+  runId: string,
+): ShareReporter {
+  let sent = 0;
+  return async (raw) => {
+    if (sent >= 3) return;
+    const names = normalizePlaces(raw).slice(0, 3);
+    if (names.length <= sent) return;
+    sent = names.length;
+    try {
+      await ctx.runMutation(internal.items.previewSharePlaces, {
+        itemId,
+        runId,
+        names,
+      });
+    } catch {
+      logEvent("warn", "share_preview_failed", { item_id: itemId });
+    }
+  };
+}
+
+async function streamPlaces<T extends { places: string[] }>(
+  call: LinkCall,
+  schema: z.ZodType<T>,
+  preview: ShareReporter,
+): Promise<T> {
+  const stream = streamObject({
+    ...call,
+    schema,
+    onError: () => logEvent("warn", "share_stream_error", {}),
+    onFinish: ({ usage }) =>
+      logEvent("info", "model_usage", {
+        model: call.model.modelId,
+        input_tokens: usage.inputTokens,
+        cache_read_tokens: usage.inputTokenDetails.cacheReadTokens,
+        output_tokens: usage.outputTokens,
+        reasoning_tokens: usage.outputTokenDetails.reasoningTokens,
+      }),
+  });
+  const consume = async () => {
+    for await (const partial of stream.partialObjectStream) {
+      if (typeof partial === "string") continue;
+      const names = partial.places;
+      if (!Array.isArray(names)) continue;
+      const complete =
+        Object.keys(partial).at(-1) === "places" ? names.slice(0, -1) : names;
+      await preview(
+        complete.filter((name): name is string => typeof name === "string"),
+      );
+    }
+  };
+  const [result] = await Promise.all([stream.object, consume()]);
+  await preview(result.places);
+  return result;
+}
+
 async function classifyLink(
   call: LinkCall,
   askForRecipe: boolean,
   shortVideo: boolean,
+  preview?: ShareReporter,
 ): Promise<LinkAnalysis> {
+  if (preview) {
+    const schema = shortVideo
+      ? askForRecipe
+        ? videoAnalysisWithRecipeSchema
+        : videoAnalysisSchema
+      : askForRecipe
+        ? itemAnalysisWithRecipeSchema
+        : itemAnalysisSchema;
+    const { places, ...rest } = schema.shape;
+    return streamPlaces(call, z.object({ places, ...rest }), preview);
+  }
   if (shortVideo) {
     return askForRecipe
       ? (
@@ -844,6 +922,7 @@ async function fromSpeech(
   read: LinkRead,
   result: LinkAnalysis,
   aiAllowed: boolean,
+  preview?: ShareReporter,
 ): Promise<{ spoken: Spoken; failed: boolean }> {
   const { spoken, failed } = await readSpeech(
     ctx,
@@ -851,6 +930,7 @@ async function fromSpeech(
     read,
     result,
     aiAllowed,
+    preview,
   );
   const named = spoken.cities ?? result.cities;
   const cities =
@@ -905,6 +985,7 @@ async function readSpeech(
   read: LinkRead,
   result: LinkAnalysis,
   aiAllowed: boolean,
+  preview?: ShareReporter,
 ): Promise<{ spoken: Spoken; failed: boolean }> {
   const wants = speechWants(item, read, result);
   const token = transcriptToken();
@@ -953,8 +1034,12 @@ async function readSpeech(
         )
       : undefined,
     wants.places
-      ? speechPlaces(read.page, transcript, result, (outcome) =>
-          log("speech_places", outcome),
+      ? speechPlaces(
+          read.page,
+          transcript,
+          result,
+          (outcome) => log("speech_places", outcome),
+          preview,
         )
       : undefined,
   ]);
@@ -1028,6 +1113,7 @@ async function speechPlaces(
   transcript: string,
   result: LinkAnalysis,
   log: (outcome: string) => void,
+  preview?: ShareReporter,
 ): Promise<
   | Pick<
       LinkAnalysis,
@@ -1036,13 +1122,17 @@ async function speechPlaces(
   | undefined
 > {
   try {
-    const { object } = await generateObject({
+    const call = {
       model: MODEL,
       ...modelCallOptions(SMALL_TIMEOUT_MS),
       system: SYSTEM_PROMPT,
-      schema: speechPlacesSchema,
       prompt: speechPlacesPrompt(page, transcript),
-    });
+    };
+    const object = preview
+      ? await streamPlaces(call, speechPlacesSchema, (names) =>
+          preview([...result.places, ...names]),
+        )
+      : (await generateObject({ ...call, schema: speechPlacesSchema })).object;
     const places = normalizePlaces([
       ...(result.places ?? []),
       ...object.places,
@@ -1273,6 +1363,7 @@ export const processItem = internalAction({
     runId: v.optional(v.string()),
     refresh: v.optional(v.boolean()),
     captureContext: v.optional(v.string()),
+    previewShare: v.optional(v.boolean()),
   },
   returns: v.null(),
   handler: async (ctx, args) => {

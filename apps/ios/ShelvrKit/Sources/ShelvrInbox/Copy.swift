@@ -46,6 +46,11 @@ public struct Copy: Sendable {
     interpolate(messages[key]?.text ?? key, values)
   }
 
+  public func placeCategory(_ category: String?) -> String? {
+    guard let category, let first = category.first else { return nil }
+    return messages["placeCategory." + first.lowercased() + category.dropFirst()]?.text
+  }
+
   public func callAsFunction(_ key: String, count: Int, _ values: [String: String] = [:]) -> String {
     guard let message = messages[key] else { return key }
     let language = String(message.catalog.prefix(2))

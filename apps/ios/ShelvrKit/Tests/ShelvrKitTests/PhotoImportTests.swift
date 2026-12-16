@@ -30,6 +30,13 @@ import UniformTypeIdentifiers
   #expect(throws: CocoaError.self) { try ImportPhoto(Data([1, 2])) }
 }
 
+@MainActor @Test func cancelledPhotoPreparationStopsBeforeReadingTheFile() async {
+  let missing = URL.temporaryDirectory.appending(path: UUID().uuidString)
+  let task = Task { try await ImportPhoto.make(contentsOf: missing) }
+  task.cancel()
+  await #expect(throws: CancellationError.self) { _ = try await task.value }
+}
+
 @MainActor @Test func cancelledPickerCannotSubmitToTheCurrentBackendAccount() async throws {
   let context = try #require(CGContext(data: nil, width: 2, height: 2, bitsPerComponent: 8, bytesPerRow: 0,
     space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))

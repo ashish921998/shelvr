@@ -6,14 +6,6 @@ public enum BlankTrip {
     $0.count == 2 && !["EU", "EZ", "QO", "UN"].contains($0)
   }
 
-  public static func generationLink(city: String) -> AppLink? {
-    var url = URLComponents()
-    url.path = "/new-trip"
-    url.queryItems = [URLQueryItem(name: "mode", value: "generate"),
-      URLQueryItem(name: "city", value: city.trimmingCharacters(in: .whitespacesAndNewlines))]
-    return url.string.flatMap { AppLink($0) }
-  }
-
   public static func limitedName(_ name: String) -> String {
     var count = 0
     return String(name.prefix { character in
@@ -36,11 +28,11 @@ public enum BlankTrip {
 }
 
 extension Backend {
-  public func createBlankTrip(name: String, countries: [String], city: String, days: Int, start: Date?, stay: TripSearchPlace?, cover: String?) async throws -> String {
+  public func createBlankTrip(name: String, countries: [String], city: String, days: Int, start: Date?, stay: TripSetup.Stay?, cover: String?) async throws -> String {
     var args: [String: ConvexEncodable?] = ["name": name, "countries": countries.map { $0 as ConvexEncodable? }, "dayCount": Double(days)]
     if !city.isEmpty { args["city"] = city }
     if let start { args["startDate"] = BlankTrip.dateKey(start) }
-    if let stay { args["stay"] = ["name": stay.name, "lat": stay.lat, "lng": stay.lng] as [String: ConvexEncodable?] }
+    if let stay { args["stay"] = stay.arguments }
     if let cover { args["cover"] = cover }
     return try await client.mutation("tripPlannerData:createBlankTrip", with: args)
   }

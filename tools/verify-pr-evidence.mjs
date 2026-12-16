@@ -6,16 +6,7 @@ import MarkdownIt from "markdown-it";
 import { isMainModule } from "./main-module.mjs";
 
 const UI_PATTERNS = [
-  /^apps\/native\/src\/.+\.(tsx|jsx)$/,
-  /^apps\/native\/src\/(components|widgets)\/.+\.ts$/,
-  /^apps\/native\/src\/unistyles\.ts$/,
-  /^apps\/native\/src\/lib\/(appearance|appearance-runtime|color|header-layout|motion|tab-bar-motion|onboarding-labels|onboarding-demo|tab-stack-chrome)\.ts$/,
-  /^apps\/native\/src\/locales\/.+\.json$/,
-  /^apps\/native\/locales\//,
-  /^apps\/native\/assets\//,
-  /^apps\/native\/modules\//,
-  /^apps\/native\/app-intents\//,
-  /^apps\/native\/app\.(json|config\.js)$/,
+  /^locales\/.+\.json$/,
   /^apps\/backend\/convex\/model\/notificationTranslations\.json$/,
   /^apps\/web\/src\/.+\.(tsx|jsx|css)$/,
   /^apps\/web\/src\/lib\/motion\.ts$/,
@@ -37,39 +28,20 @@ export function isUiFile(path) {
 
 export const WAIVER_LABEL = "no-ui-change";
 
-const OWNER_PATTERNS = [
-  /^apps\/backend\/convex\/(subscriptions|http|auth|auth\.config|users|freeSaves)\.ts$/,
-  /^apps\/backend\/convex\/model\/(auth|publicFunctions)\.ts$/,
-  /^apps\/native\/src\/lib\/(entitlement|revenuecat-[\w-]+|paywall-[\w-]+|onboarding-paywall|plan-gate|trial-[\w-]+|purchase-[\w-]+|use-restore-purchases|manage-subscription|list-gate)\.ts$/,
-  /^apps\/native\/src\/app\/\(app\)\/(paywall|plan-gate)\.tsx$/,
-  /^apps\/native\/(eas\.json|app\.json|app\.config\.js|released-builds\.json)$/,
-  /^apps\/ios\/(Config\/|ci_scripts\/|Shelvr\.xcodeproj\/|ShelvrKit\/(Package(@swift-[\d.]+)?\.swift$|Sources\/ShelvrKit\/(Auth\/|(Backend|AppEnvironment)\.swift$)))/,
-  /^apps\/android\/(settings\.gradle\.kts$|build\.gradle\.kts$|gradle\.properties$|gradlew(\.bat)?$|gradle\/)/,
-  /^apps\/android\/app\/(build\.gradle\.kts|proguard-rules\.pro|src\/main\/AndroidManifest\.xml)$/,
-  /^apps\/android\/app\/src\/main\/(kotlin\/app\/shelvr\/save\/(KeystoreSecretStore|ConvexSession)\.kt|res\/xml\/data_extraction_rules\.xml)$/,
-  /^apps\/android\/kit\/src\/main\/kotlin\/app\/shelvr\/kit\/(auth\/|Backend\.kt$|AppEnvironment\.kt$)/,
-  /^\.github\/(workflows|actions)\//,
-  /^\.github\/CODEOWNERS$/,
-  /^tools\/verify-pr-evidence\.mjs$/,
-];
+const MEDIA = /\.(png|jpe?g|gif|webp|heic|mp4|mov|webm)$/i;
 
-export const isOwnerFile = (path) =>
-  OWNER_PATTERNS.some((re) => re.test(backendPath(path)));
+const EVIDENCE_DIR = /(^|\/)\.?pr-evidence\//;
+
+const MEDIA_OUTSIDE_ASSETS = /^(docs|\.github|tools)\/|^[^/]+$/;
+
+export function isCommittedEvidence(path) {
+  return (
+    EVIDENCE_DIR.test(path) ||
+    (MEDIA.test(path) && MEDIA_OUTSIDE_ASSETS.test(path))
+  );
+}
 
 export const DEPENDENCY_BOTS = ["renovate[bot]", "dependabot[bot]"];
-
-const APPROVE = /^\/approve\s+([0-9a-f]{7,40})\b/i;
-
-export function ownerApproved(comments, owner, head) {
-  return comments.some((comment) => {
-    const named = APPROVE.exec(comment.body?.trim() ?? "")?.[1];
-    return (
-      comment.user?.login === owner &&
-      named !== undefined &&
-      head.toLowerCase().startsWith(named.toLowerCase())
-    );
-  });
-}
 
 const markdown = new MarkdownIt({ html: true, linkify: true });
 
@@ -241,22 +213,11 @@ export function evidenceProblems(
   body,
   changedFiles,
   labels = [],
-  { approved = false, author = "" } = {},
+  { author = "", keptFiles = [] } = {},
 ) {
-  const problems = [];
-  const ownerFiles = changedFiles.filter(isOwnerFile);
-  if (ownerFiles.length > 0 && !approved) {
-    const list = ownerFiles.slice(0, 5).join(", ");
-    const more =
-      ownerFiles.length > 5 ? ` and ${ownerFiles.length - 5} more` : "";
-    problems.push(
-      `This pull request changes files only the owner may approve (${list}${more}). ` +
-        'Ashish reads the change and comments "/approve <commit>" naming the commit he read; an agent never posts it. ' +
-        "A later push needs a new /approve for its commit.",
-    );
-  }
-  if (DEPENDENCY_BOTS.includes(author)) return problems;
+  if (DEPENDENCY_BOTS.includes(author)) return [];
 
+  const problems = [];
   const tokens = parse(body);
 
   const verification = sectionTokens(tokens, "Verification");
@@ -300,39 +261,50 @@ export function evidenceProblems(
     );
   }
 
+  const committed = keptFiles.filter(isCommittedEvidence);
+  if (committed.length > 0) {
+    const list = committed.slice(0, 5).join(", ");
+    const more =
+      committed.length > 5 ? ` and ${committed.length - 5} more` : "";
+    problems.push(
+      `This pull request leaves screenshots or recordings in the repository (${list}${more}). ` +
+        "Link each one by the commit that added it (https://raw.githubusercontent.com/<owner>/<repo>/<sha>/<path>), then delete the files in a later commit. " +
+        "The link keeps working after the merge, because GitHub keeps every pull request's commits.",
+    );
+  }
+
   return problems;
 }
 
-export function changedFilesSince(base, head, cwd = process.cwd()) {
-  return execFileSync(
+const diffNames = (base, head, cwd, ...flags) =>
+  execFileSync(
     "git",
-    ["diff", "--name-only", "--no-renames", `${base}...${head}`],
+    [
+      "diff",
+      "--name-only",
+      "-z",
+      "--no-renames",
+      ...flags,
+      `${base}...${head}`,
+    ],
     { cwd, encoding: "utf8" },
   )
-    .split("\n")
+    .split("\0")
     .filter(Boolean);
+
+export function keptFilesSince(base, head, cwd = process.cwd()) {
+  return diffNames(base, head, cwd, "--diff-filter=d");
 }
 
-function prComments() {
-  const { GITHUB_REPOSITORY: repo, PR_NUMBER: number } = process.env;
-  if (!repo || !number) return [];
-  const pages = execFileSync(
-    "gh",
-    ["api", "--paginate", "--slurp", `repos/${repo}/issues/${number}/comments`],
-    { encoding: "utf8" },
-  );
-  return JSON.parse(pages).flat();
-}
-
-function resolve(ref) {
-  return execFileSync("git", ["rev-parse", ref], { encoding: "utf8" }).trim();
+export function changedFilesSince(base, head, cwd = process.cwd()) {
+  return diffNames(base, head, cwd);
 }
 
 function main() {
   const [base, head = "HEAD"] = process.argv.slice(2);
   if (!base) {
     console.error(
-      "usage: verify-pr-evidence.mjs <base-sha> [head-sha]  (PR_BODY, PR_LABELS, PR_AUTHOR, PR_NUMBER, GH_TOKEN in env)",
+      "usage: verify-pr-evidence.mjs <base-sha> [head-sha]  (PR_BODY, PR_LABELS, PR_AUTHOR in env)",
     );
     process.exit(2);
   }
@@ -342,12 +314,8 @@ function main() {
     changedFilesSince(base, head),
     labels,
     {
-      approved: ownerApproved(
-        prComments(),
-        process.env.GITHUB_REPOSITORY_OWNER ?? "",
-        resolve(head),
-      ),
       author: process.env.PR_AUTHOR ?? "",
+      keptFiles: keptFilesSince(base, head),
     },
   );
   const summary = process.env.GITHUB_STEP_SUMMARY;

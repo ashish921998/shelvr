@@ -19,6 +19,8 @@ describe("legacy marketing URLs", () => {
         "/reel-place-finder",
         "/save-places-from-reels",
         "/save-tiktok-places-to-map",
+        "/import-google-maps-list",
+        "/save-youtube-shorts-places",
         "/date-night-planner",
         "/trip-planner",
         "/support",

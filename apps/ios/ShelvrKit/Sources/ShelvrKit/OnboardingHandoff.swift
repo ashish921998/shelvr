@@ -1,6 +1,8 @@
 import Foundation
 
 public struct OnboardingHandoff: Codable, Sendable {
+  public static func key(_ account: String) -> String { "swift.onboarding.pending." + account }
+
   public var cities: [String]
   public var url: URL?
   public let operation: String

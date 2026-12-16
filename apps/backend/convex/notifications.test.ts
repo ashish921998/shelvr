@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TestConvexForDataModel } from "convex-test";
 import { api, internal } from "./_generated/api";
 import type { DataModel, Id } from "./_generated/dataModel";
+import { sha256Hex } from "./model/captureTokens";
 import { nextWeeklyDigestAt } from "./model/notificationSchedule";
 import { DUE_DIGEST_BATCH_SIZE } from "./notifications";
 import { archiveCheckOrder, shelfCandidates } from "./model/weeklyShelf";
@@ -1136,6 +1137,183 @@ describe("native push tokens on a registration", () => {
       nativeToken: "fcm-rotated",
       nativeKind: "fcm",
     });
+  });
+
+  it("disables another account's row from the same install that points at the same native token", async () => {
+    const t = newConvexTest();
+    const first = await signInA(t);
+    const second = await signInB(t);
+    await first.mutation(api.notifications.registerDevice, {
+      token: "ExponentPushToken[old]",
+      platform: "ios",
+      nativeToken: "apns-shared",
+      nativeKind: "apns",
+      installSecret: "install-one",
+    });
+    await second.mutation(api.notifications.registerDevice, {
+      token: "ExponentPushToken[new]",
+      platform: "ios",
+      nativeToken: "apns-shared",
+      nativeKind: "apns",
+      installSecret: "install-one",
+    });
+    const rows = await t.run((ctx) =>
+      ctx.db.query("notificationDevices").collect(),
+    );
+    expect(
+      rows.map(({ userId, token, enabled }) => ({ userId, token, enabled })),
+    ).toEqual([
+      { userId: userA, token: "ExponentPushToken[old]", enabled: false },
+      { userId: userB, token: "ExponentPushToken[new]", enabled: true },
+    ]);
+  });
+
+  it("disables the caller's own older row for the same native token", async () => {
+    const t = await signInA();
+    await t.mutation(api.notifications.registerDevice, {
+      token: "ExponentPushToken[before-reinstall]",
+      platform: "android",
+      nativeToken: "fcm-shared",
+      nativeKind: "fcm",
+      installSecret: "install-one",
+    });
+    await t.mutation(api.notifications.registerDevice, {
+      token: "ExponentPushToken[after-reinstall]",
+      platform: "android",
+      nativeToken: "fcm-shared",
+      nativeKind: "fcm",
+      installSecret: "install-one",
+    });
+    await t.mutation(api.notifications.registerDevice, {
+      token: "ExponentPushToken[after-reinstall]",
+      platform: "android",
+      nativeToken: "fcm-shared",
+      nativeKind: "fcm",
+      installSecret: "install-one",
+    });
+    const rows = await t.run((ctx) =>
+      ctx.db.query("notificationDevices").collect(),
+    );
+    expect(rows.map(({ token, enabled }) => ({ token, enabled }))).toEqual([
+      { token: "ExponentPushToken[before-reinstall]", enabled: false },
+      { token: "ExponentPushToken[after-reinstall]", enabled: true },
+    ]);
+  });
+
+  it("leaves another install's row alone when only the native token matches", async () => {
+    const t = newConvexTest();
+    const first = await signInA(t);
+    const second = await signInB(t);
+    await first.mutation(api.notifications.registerDevice, {
+      token: "ExponentPushToken[victim]",
+      platform: "ios",
+      nativeToken: "apns-shared",
+      nativeKind: "apns",
+      installSecret: "victim-install",
+    });
+    await second.mutation(api.notifications.registerDevice, {
+      token: "ExponentPushToken[other]",
+      platform: "ios",
+      nativeToken: "apns-shared",
+      nativeKind: "apns",
+      installSecret: "other-install",
+    });
+    await second.mutation(api.notifications.registerDevice, {
+      token: "ExponentPushToken[no-secret]",
+      platform: "ios",
+      nativeToken: "apns-shared",
+      nativeKind: "apns",
+    });
+    const rows = await t.run((ctx) =>
+      ctx.db.query("notificationDevices").collect(),
+    );
+    expect(rows.every((row) => row.enabled)).toBe(true);
+  });
+
+  it("retires every stale row for the install, not just the first batch", async () => {
+    const t = await signInA();
+    const installSecretHash = await sha256Hex("install-one");
+    await t.run(async (ctx) => {
+      for (let index = 0; index < 45; index += 1) {
+        await ctx.db.insert("notificationDevices", {
+          userId: userA,
+          token: `ExponentPushToken[stale-${index}]`,
+          platform: "ios",
+          nativeToken: `apns-${index}`,
+          nativeKind: "apns",
+          installSecretHash,
+          enabled: true,
+          lastSeenAt: index,
+        });
+      }
+    });
+    await t.mutation(api.notifications.registerDevice, {
+      token: "ExponentPushToken[current]",
+      platform: "ios",
+      nativeToken: "apns-many",
+      nativeKind: "apns",
+      installSecret: "install-one",
+    });
+    const enabled = await t.run((ctx) =>
+      ctx.db
+        .query("notificationDevices")
+        .collect()
+        .then((rows) => rows.filter((row) => row.enabled)),
+    );
+    expect(enabled.map((row) => row.token)).toEqual([
+      "ExponentPushToken[current]",
+    ]);
+  });
+
+  it("disables an Expo-era row from the same install that has no native token", async () => {
+    const t = newConvexTest();
+    const first = await signInA(t);
+    const second = await signInB(t);
+    await first.mutation(api.notifications.registerDevice, {
+      token: "ExponentPushToken[expo-era]",
+      platform: "ios",
+      installSecret: "install-one",
+    });
+    await second.mutation(api.notifications.registerDevice, {
+      token: "ExponentPushToken[swift]",
+      platform: "ios",
+      nativeToken: "apns-new",
+      nativeKind: "apns",
+      installSecret: "install-one",
+    });
+    const rows = await t.run((ctx) =>
+      ctx.db.query("notificationDevices").collect(),
+    );
+    expect(
+      rows.map(({ userId, token, enabled }) => ({ userId, token, enabled })),
+    ).toEqual([
+      { userId: userA, token: "ExponentPushToken[expo-era]", enabled: false },
+      { userId: userB, token: "ExponentPushToken[swift]", enabled: true },
+    ]);
+  });
+
+  it("leaves rows from other installs alone", async () => {
+    const t = newConvexTest();
+    const first = await signInA(t);
+    const second = await signInB(t);
+    await first.mutation(api.notifications.registerDevice, {
+      token: "ExponentPushToken[a]",
+      platform: "ios",
+      nativeToken: "apns-a",
+      nativeKind: "apns",
+      installSecret: "install-a",
+    });
+    await second.mutation(api.notifications.registerDevice, {
+      token: "ExponentPushToken[b]",
+      platform: "ios",
+      nativeToken: "apns-b",
+      nativeKind: "apns",
+      installSecret: "install-b",
+    });
+    const rows = await t.run((ctx) =>
+      ctx.db.query("notificationDevices").collect(),
+    );
+    expect(rows.every((row) => row.enabled)).toBe(true);
   });
 
   it("clears the native token when an old build registers without it", async () => {

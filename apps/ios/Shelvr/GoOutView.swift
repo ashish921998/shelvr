@@ -1,0 +1,118 @@
+import ShelvrKit
+import SwiftUI
+
+struct GoOutView: View {
+  let city: String
+  let listID: String?
+  let date: PlanDay?
+  var first: DateStart?
+  let from: String
+  let open: (AppLink) -> Void
+  @Environment(Backend.self) private var backend
+  @Environment(\.copy) private var copy
+  @Environment(\.locale) private var locale
+  @Environment(\.palette) private var palette
+  @State private var opened = false
+  @State private var picking = false
+  @State private var noSpot = false
+  @State private var pickFailed = false
+  @State private var startable: DateStart?
+  @State private var startHere = false
+
+  var body: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: ShelvrStyle.Space.row) {
+        VStack(alignment: .leading, spacing: ShelvrStyle.Space.tight) {
+          Text(copy("goOut.title", ["city": city])).displayFont(.title).foregroundStyle(palette.foreground)
+            .accessibilityAddTraits(.isHeader)
+          if let date {
+            Text(copy("goOut.forDay", ["day": date.formatted(.dateTime.weekday(.wide).month(.wide).day().locale(locale))]))
+              .font(.subheadline).foregroundStyle(palette.muted)
+          }
+        }
+        .padding(.bottom, ShelvrStyle.Space.related)
+        if let startable {
+          Toggle(copy("goOut.startAt", ["name": startable.name]), isOn: $startHere)
+            .font(.subheadline.weight(.semibold)).tint(palette.honey)
+        }
+        choice(.date, copy("homePlaces.planDate"), copy("goOut.dateDetail")) {
+          let anchor = startHere ? startable : nil
+          Analytics.capture("city_plan_started", ["kind": "date", "when": date == nil ? "tonight" : "day", "from": from,
+            "first_spot": anchor != nil])
+          open(.plan(.evening(date), city: city, listID: listID, first: anchor))
+        }
+        choice(.trip, copy("homePlaces.planTrip"), copy("goOut.tripDetail")) {
+          Analytics.capture("city_plan_started", ["kind": "trip", "when": "days", "from": from, "dated": date != nil])
+          open(.plan(.trip(date), city: city, listID: listID))
+        }
+        if listID == nil {
+          choice(.pin, copy("goOut.quickPick"), copy("goOut.quickPickBody"), busy: picking) { Task { await pickSpot() } }
+          Button { open(.calendar(date, city: city)) } label: {
+            Label(copy("goOut.viewCalendar"), systemImage: "calendar").font(.subheadline.bold())
+              .frame(maxWidth: .infinity).frame(minHeight: ShelvrStyle.hitTarget)
+          }
+          .buttonStyle(.bordered).buttonBorderShape(.capsule).tint(palette.primaryText)
+          .padding(.top, ShelvrStyle.Space.related)
+        }
+      }
+      .padding(ShelvrStyle.Space.screen)
+    }
+    .background(palette.background.ignoresSafeArea())
+    .alert(copy("plan.emptyTitle"), isPresented: $noSpot) { Button(copy("common.close")) {} } message: {
+      Text(copy("goOut.noSpotBody", ["city": city]))
+    }
+    .alert(copy("errors.tryAgain"), isPresented: $pickFailed) { Button(copy("common.close")) {} }
+    .task {
+      if !opened { opened = true; Analytics.capture("go_out_opened", ["shared": listID != nil, "from": from]) }
+    }
+    .task(id: first) {
+      guard let first else { return }
+      do { for try await starts in backend.dateStarts(city: city, listID: listID) { startable = first.matching(in: starts); break } }
+      catch { if !Task.isCancelled { Analytics.failure("go_out_first_spot_failed") } }
+    }
+  }
+
+  private func choice(_ icon: ClayIcon, _ title: String, _ detail: String, busy: Bool = false, action: @escaping () -> Void) -> some View {
+    let shape = RoundedRectangle(cornerRadius: ShelvrStyle.Radius.action, style: .continuous)
+    return Button(action: action) {
+      HStack(spacing: ShelvrStyle.Space.row) {
+        ClayArtwork(icon: icon, side: ShelvrStyle.tileSide)
+        VStack(alignment: .leading, spacing: 2) {
+          Text(title).font(.headline).foregroundStyle(palette.foreground)
+          Text(detail).font(.subheadline).foregroundStyle(palette.muted)
+        }
+        .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        if busy { ProgressView() } else {
+          Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(palette.muted)
+            .accessibilityHidden(true)
+        }
+      }
+      .padding(ShelvrStyle.Space.inset)
+      .background { shape.fill(palette.surface) }
+      .overlay { shape.strokeBorder(palette.border) }
+      .contentShape(shape)
+    }
+    .buttonStyle(HomeChromePressStyle())
+    .disabled(busy)
+    .accessibilityLabel(Text(title))
+    .accessibilityHint(Text(detail))
+  }
+
+  private func pickSpot() async {
+    guard !picking else { return }
+    picking = true
+    defer { picking = false }
+    do {
+      var places: [MapPlace] = []
+      for try await loaded in backend.savedMapPlaces() { places = loaded; break }
+      let key = PassportSection.cityKey(city)
+      let spot = places.filter { $0.isSaved && PassportSection.cityKey($0.city) == key }.randomElement()
+      guard let spot, case let .saved(itemID) = spot.source else { noSpot = true; return }
+      Analytics.capture("go_out_spot_opened")
+      open(.item(itemID, from: "go_out"))
+    } catch {
+      if !Task.isCancelled { pickFailed = true }
+    }
+  }
+}

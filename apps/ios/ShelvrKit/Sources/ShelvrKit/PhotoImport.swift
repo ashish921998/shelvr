@@ -22,6 +22,15 @@ public struct ImportPhoto: Sendable {
   public let contentType: String
   public let aspectRatio: Double
 
+  @concurrent public static func make(contentsOf file: URL) async throws -> ImportPhoto {
+    try Task.checkCancellation()
+    let data = try Data(contentsOf: file, options: .mappedIfSafe)
+    try Task.checkCancellation()
+    let photo = try ImportPhoto(data)
+    try Task.checkCancellation()
+    return photo
+  }
+
   public init(_ input: Data) throws {
     guard let source = CGImageSourceCreateWithData(input as CFData, nil),
       let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
@@ -44,10 +53,8 @@ public struct ImportPhoto: Sendable {
 }
 
 protocol PhotoMutationClient: Sendable {
-  func mutation<T: Decodable>(_ name: String, with args: [String: ConvexEncodable?]?) async throws -> T
+  @concurrent func mutation<T: Decodable>(_ name: String, with args: [String: ConvexEncodable?]?) async throws -> T
 }
-
-extension ConvexClient: PhotoMutationClient {}
 
 extension ImportPhoto {
   @MainActor func save(using client: any PhotoMutationClient, operationID: String, source: SaveSource,

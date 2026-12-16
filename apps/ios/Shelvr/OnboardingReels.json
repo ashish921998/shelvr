@@ -22,6 +22,28 @@
     ]
   },
   {
+    "id": "atlanta",
+    "url": "https://www.instagram.com/reel/DKZ43YfuyIR/",
+    "creator": "@angela_medley_realtor",
+    "places": [
+      {
+        "name": "Georgia Aquarium",
+        "lat": 33.76321,
+        "lng": -84.395224
+      },
+      {
+        "name": "Atlanta Botanical Garden",
+        "lat": 33.789957,
+        "lng": -84.372601
+      },
+      {
+        "name": "Ebenezer Baptist Church",
+        "lat": 33.756024,
+        "lng": -84.373876
+      }
+    ]
+  },
+  {
     "id": "austin",
     "url": "https://www.instagram.com/reel/Da1LtsNRybN/",
     "creator": "@austinites101",
@@ -40,6 +62,50 @@
         "name": "Jo's Coffee",
         "lat": 30.251084,
         "lng": -97.749345
+      }
+    ]
+  },
+  {
+    "id": "bali",
+    "url": "https://www.instagram.com/reel/DZfk7mdu0eB/",
+    "creator": "@tworoamingsouls",
+    "places": [
+      {
+        "name": "Sacred Monkey Forest Sanctuary",
+        "lat": -8.51887,
+        "lng": 115.257944
+      },
+      {
+        "name": "Kanto Lampo Waterfall",
+        "lat": -8.531995,
+        "lng": 115.332332
+      },
+      {
+        "name": "Tegenungan Waterfall",
+        "lat": -8.575093,
+        "lng": 115.290799
+      }
+    ]
+  },
+  {
+    "id": "bangkok",
+    "url": "https://www.instagram.com/reel/Dg0K5L8ovUr/",
+    "creator": "@itsemandty",
+    "places": [
+      {
+        "name": "The Grand Palace",
+        "lat": 13.749848,
+        "lng": 100.4913
+      },
+      {
+        "name": "Wat Arun",
+        "lat": 13.743762,
+        "lng": 100.488897
+      },
+      {
+        "name": "Wat Pho",
+        "lat": 13.746571,
+        "lng": 100.493327
       }
     ]
   },
@@ -84,6 +150,50 @@
         "name": "IKONO Berlin",
         "lat": 52.520495,
         "lng": 13.411215
+      }
+    ]
+  },
+  {
+    "id": "boston",
+    "url": "https://www.instagram.com/reel/DRVFwTYGP-q/",
+    "creator": "@visitma",
+    "places": [
+      {
+        "name": "Boston Public Garden",
+        "lat": 42.35412,
+        "lng": -71.070455
+      },
+      {
+        "name": "Boston Common",
+        "lat": 42.354929,
+        "lng": -71.065836
+      },
+      {
+        "name": "Massachusetts State House",
+        "lat": 42.358182,
+        "lng": -71.063712
+      }
+    ]
+  },
+  {
+    "id": "budapest",
+    "url": "https://www.instagram.com/reel/DgveZ7Yyhk9/",
+    "creator": "@deccadotcom",
+    "places": [
+      {
+        "name": "Hungarian Parliament Building",
+        "lat": 47.507019,
+        "lng": 19.045712
+      },
+      {
+        "name": "Buda Castle",
+        "lat": 47.496089,
+        "lng": 19.039586
+      },
+      {
+        "name": "Fisherman's Bastion",
+        "lat": 47.502848,
+        "lng": 19.034725
       }
     ]
   },
@@ -154,6 +264,72 @@
     ]
   },
   {
+    "id": "denver",
+    "url": "https://www.instagram.com/reel/DPmYnD4CQ3C/",
+    "creator": "@beckystravellist",
+    "places": [
+      {
+        "name": "Denver Botanic Gardens",
+        "lat": 39.731896,
+        "lng": -104.961272
+      },
+      {
+        "name": "Denver Pavilions",
+        "lat": 39.743363,
+        "lng": -104.991061
+      },
+      {
+        "name": "Union Station",
+        "lat": 39.753244,
+        "lng": -105.001256
+      }
+    ]
+  },
+  {
+    "id": "dubai",
+    "url": "https://www.instagram.com/reel/DgFPnWKoSgt/",
+    "creator": "@izkiz",
+    "places": [
+      {
+        "name": "Madinat Jumeirah",
+        "lat": 25.133566,
+        "lng": 55.183494
+      },
+      {
+        "name": "Dubai Miracle Garden",
+        "lat": 25.059788,
+        "lng": 55.244622
+      },
+      {
+        "name": "Al Seef",
+        "lat": 25.263914,
+        "lng": 55.305428
+      }
+    ]
+  },
+  {
+    "id": "dublin",
+    "url": "https://www.instagram.com/reel/CkX2ugDurZu/",
+    "creator": "@rozannapurcell",
+    "places": [
+      {
+        "name": "EPIC The Irish Emigration Museum",
+        "lat": 53.348694,
+        "lng": -6.247869
+      },
+      {
+        "name": "St Patrick's Cathedral",
+        "lat": 53.339541,
+        "lng": -6.271541
+      },
+      {
+        "name": "Marsh's Library",
+        "lat": 53.339119,
+        "lng": -6.270595
+      }
+    ]
+  },
+  {
     "id": "florence",
     "url": "https://www.instagram.com/reel/DZqIudftD-C/",
     "creator": "@talesfromitalia",
@@ -172,6 +348,72 @@
         "name": "Basilica di San Miniato al Monte",
         "lat": 43.759432,
         "lng": 11.265143
+      }
+    ]
+  },
+  {
+    "id": "hong-kong",
+    "url": "https://www.instagram.com/reel/Dfvrr9ETJlR/",
+    "creator": "@thefoodravellers",
+    "places": [
+      {
+        "name": "Avenue of Stars",
+        "lat": 22.29406,
+        "lng": 114.17571
+      },
+      {
+        "name": "Victoria Peak",
+        "lat": 22.275321,
+        "lng": 114.144402
+      },
+      {
+        "name": "Man Mo Temple",
+        "lat": 22.283956,
+        "lng": 114.150147
+      }
+    ]
+  },
+  {
+    "id": "houston",
+    "url": "https://www.instagram.com/reel/Dc87oLigPhc/",
+    "creator": "@kshilcutt",
+    "places": [
+      {
+        "name": "Memorial Villages Farmers Market",
+        "lat": 29.778261,
+        "lng": -95.504695
+      },
+      {
+        "name": "Buffalo Bayou Park Cistern",
+        "lat": 29.762142,
+        "lng": -95.376134
+      },
+      {
+        "name": "Rumi's Kitchen",
+        "lat": 29.747019,
+        "lng": -95.460587
+      }
+    ]
+  },
+  {
+    "id": "istanbul",
+    "url": "https://www.instagram.com/reel/DWRSz0WDN1D/",
+    "creator": "@anfisabelarus",
+    "places": [
+      {
+        "name": "Hagia Sophia",
+        "lat": 41.008573,
+        "lng": 28.980153
+      },
+      {
+        "name": "Blue Mosque",
+        "lat": 41.005269,
+        "lng": 28.977138
+      },
+      {
+        "name": "Topkapi Palace",
+        "lat": 41.0114,
+        "lng": 28.98324
       }
     ]
   },
@@ -286,6 +528,72 @@
     ]
   },
   {
+    "id": "melbourne",
+    "url": "https://www.instagram.com/reel/CxmnoLoRDD2/",
+    "creator": "@visitmelbourne",
+    "places": [
+      {
+        "name": "Queen Victoria Market",
+        "lat": -37.80747,
+        "lng": 144.957052
+      },
+      {
+        "name": "State Library Victoria",
+        "lat": -37.809742,
+        "lng": 144.965136
+      },
+      {
+        "name": "ACMI",
+        "lat": -37.817515,
+        "lng": 144.968924
+      }
+    ]
+  },
+  {
+    "id": "mexico-city",
+    "url": "https://www.instagram.com/reel/DGY4tN2NFnP/",
+    "creator": "@deccadotcom",
+    "places": [
+      {
+        "name": "Museo Nacional de Antropología",
+        "lat": 19.426003,
+        "lng": -99.186278
+      },
+      {
+        "name": "Cafebrería El Péndulo Polanco",
+        "lat": 19.425973,
+        "lng": -99.164904
+      },
+      {
+        "name": "Biblioteca Vasconcelos",
+        "lat": 19.44652,
+        "lng": -99.150854
+      }
+    ]
+  },
+  {
+    "id": "miami",
+    "url": "https://www.instagram.com/reel/DQCjjLqDvu1/",
+    "creator": "@twooutsiders",
+    "places": [
+      {
+        "name": "Carbone Vino",
+        "lat": 25.728773,
+        "lng": -80.24034
+      },
+      {
+        "name": "Venetian Causeway",
+        "lat": 25.79056,
+        "lng": -80.165001
+      },
+      {
+        "name": "Vizcaya Museum & Gardens",
+        "lat": 25.744395,
+        "lng": -80.210504
+      }
+    ]
+  },
+  {
     "id": "milan",
     "url": "https://www.instagram.com/reel/DVjtBSrDTD9/",
     "creator": "@svadore",
@@ -330,6 +638,28 @@
     ]
   },
   {
+    "id": "nashville",
+    "url": "https://www.instagram.com/reel/DTjDpzEGJ7Y/",
+    "creator": "@expedia",
+    "places": [
+      {
+        "name": "Grand Ole Opry",
+        "lat": 36.206832,
+        "lng": -86.692203
+      },
+      {
+        "name": "The Bluebird Cafe",
+        "lat": 36.102111,
+        "lng": -86.81691
+      },
+      {
+        "name": "Rudy's Jazz Room",
+        "lat": 36.151796,
+        "lng": -86.780055
+      }
+    ]
+  },
+  {
     "id": "new-york",
     "url": "https://www.instagram.com/reel/DLyj62RsbTj/",
     "creator": "@beli_eats",
@@ -352,6 +682,50 @@
     ]
   },
   {
+    "id": "orlando",
+    "url": "https://www.instagram.com/reel/DaigRFFBQhY/",
+    "creator": "@kierstenbrooketravels",
+    "places": [
+      {
+        "name": "Crayola Experience Orlando",
+        "lat": 28.444496,
+        "lng": -81.39187
+      },
+      {
+        "name": "ICON Park",
+        "lat": 28.44428,
+        "lng": -81.468987
+      },
+      {
+        "name": "T-REX Cafe Disney Springs",
+        "lat": 28.371049,
+        "lng": -81.516645
+      }
+    ]
+  },
+  {
+    "id": "osaka",
+    "url": "https://www.instagram.com/reel/DEcDdaVMU4K/",
+    "creator": "@inesdsimao",
+    "places": [
+      {
+        "name": "Osaka Castle",
+        "lat": 34.687234,
+        "lng": 135.525842
+      },
+      {
+        "name": "Nishinomaru Garden",
+        "lat": 34.688081,
+        "lng": 135.522903
+      },
+      {
+        "name": "Dotonbori",
+        "lat": 34.668924,
+        "lng": 135.501078
+      }
+    ]
+  },
+  {
     "id": "paris",
     "url": "https://www.instagram.com/reel/DBg6hPNI5JX/",
     "creator": "@monsieur.jim",
@@ -370,6 +744,50 @@
         "name": "Arènes de Lutèce",
         "lat": 48.845061,
         "lng": 2.352937
+      }
+    ]
+  },
+  {
+    "id": "philadelphia",
+    "url": "https://www.instagram.com/reel/DgNRb7oPBHT/",
+    "creator": "@americabyroad4k",
+    "places": [
+      {
+        "name": "Independence Hall",
+        "lat": 39.948786,
+        "lng": -75.150057
+      },
+      {
+        "name": "Liberty Bell Center",
+        "lat": 39.94963,
+        "lng": -75.150286
+      },
+      {
+        "name": "Philadelphia Museum of Art",
+        "lat": 39.965339,
+        "lng": -75.180615
+      }
+    ]
+  },
+  {
+    "id": "portland",
+    "url": "https://www.instagram.com/reel/DgNRA8Mz5we/",
+    "creator": "@americabyroad4k",
+    "places": [
+      {
+        "name": "Powell's City of Books",
+        "lat": 45.523068,
+        "lng": -122.681308
+      },
+      {
+        "name": "Portland Japanese Garden",
+        "lat": 45.51876,
+        "lng": -122.708123
+      },
+      {
+        "name": "International Rose Test Garden",
+        "lat": 45.518951,
+        "lng": -122.705086
       }
     ]
   },
@@ -414,6 +832,50 @@
         "name": "Vicus Caprarius",
         "lat": 41.900431,
         "lng": 12.484095
+      }
+    ]
+  },
+  {
+    "id": "san-antonio",
+    "url": "https://www.instagram.com/reel/DfaXNwcJMpe/",
+    "creator": "@bucketlistjourney",
+    "places": [
+      {
+        "name": "San Antonio River Walk",
+        "lat": 29.424223,
+        "lng": -98.488096
+      },
+      {
+        "name": "Mission San Jose",
+        "lat": 29.362506,
+        "lng": -98.479809
+      },
+      {
+        "name": "San Antonio Botanical Garden",
+        "lat": 29.459039,
+        "lng": -98.45752
+      }
+    ]
+  },
+  {
+    "id": "san-diego",
+    "url": "https://www.instagram.com/reel/CsTozYHLdCJ/",
+    "creator": "@bucketlistbums",
+    "places": [
+      {
+        "name": "Balboa Park",
+        "lat": 32.734601,
+        "lng": -117.144616
+      },
+      {
+        "name": "Cabrillo National Monument",
+        "lat": 32.673553,
+        "lng": -117.242416
+      },
+      {
+        "name": "La Jolla Cove",
+        "lat": 32.850451,
+        "lng": -117.273029
       }
     ]
   },
@@ -484,6 +946,50 @@
     ]
   },
   {
+    "id": "singapore",
+    "url": "https://www.instagram.com/reel/Df9dH4MsPVd/",
+    "creator": "@justwravel",
+    "places": [
+      {
+        "name": "Merlion Park",
+        "lat": 1.286701,
+        "lng": 103.854342
+      },
+      {
+        "name": "Gardens by the Bay",
+        "lat": 1.28196,
+        "lng": 103.863917
+      },
+      {
+        "name": "Universal Studios Singapore",
+        "lat": 1.254036,
+        "lng": 103.822893
+      }
+    ]
+  },
+  {
+    "id": "sydney",
+    "url": "https://www.instagram.com/reel/Dgt_LQgh582/",
+    "creator": "@zoe_laix",
+    "places": [
+      {
+        "name": "Sofitel Sydney Wentworth",
+        "lat": -33.865403,
+        "lng": 151.210885
+      },
+      {
+        "name": "Sydney Opera House",
+        "lat": -33.856867,
+        "lng": 151.215285
+      },
+      {
+        "name": "Bondi Beach",
+        "lat": -33.891299,
+        "lng": 151.273889
+      }
+    ]
+  },
+  {
     "id": "tokyo",
     "url": "https://www.instagram.com/reel/DVnzGTnNT15/",
     "creator": "@svadore",
@@ -546,6 +1052,50 @@
         "name": "Key Party",
         "lat": 49.264435,
         "lng": -123.101164
+      }
+    ]
+  },
+  {
+    "id": "vienna",
+    "url": "https://www.instagram.com/reel/DgUxMukRCFG/",
+    "creator": "@sheraleisure",
+    "places": [
+      {
+        "name": "Schönbrunn Palace",
+        "lat": 48.184832,
+        "lng": 16.312141
+      },
+      {
+        "name": "Belvedere Palace",
+        "lat": 48.19159,
+        "lng": 16.38091
+      },
+      {
+        "name": "St. Stephen's Cathedral",
+        "lat": 48.208416,
+        "lng": 16.37347
+      }
+    ]
+  },
+  {
+    "id": "washington-dc",
+    "url": "https://www.instagram.com/reel/DgFes3xj7co/",
+    "creator": "@americabyroad4k",
+    "places": [
+      {
+        "name": "Lincoln Memorial",
+        "lat": 38.889275,
+        "lng": -77.05017
+      },
+      {
+        "name": "Washington Monument",
+        "lat": 38.889466,
+        "lng": -77.035235
+      },
+      {
+        "name": "United States Capitol",
+        "lat": 38.889803,
+        "lng": -77.009025
       }
     ]
   }

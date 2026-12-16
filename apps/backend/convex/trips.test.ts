@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   newConvexTest,
   insertConsentingUser,
+  insertSave,
+  patchSave,
   setTestConsent,
 } from "./test.setup";
 import { api, internal } from "./_generated/api";
@@ -50,7 +52,7 @@ async function setup(
     });
     const itemIds: Id<"items">[] = [];
     for (const save of saves) {
-      const itemId = await ctx.db.insert("items", {
+      const itemId = await insertSave(ctx, {
         userId,
         type: "link",
         status: "ready",
@@ -341,7 +343,7 @@ describe("makeTrip without AI", () => {
       },
     ]);
     await base.run(async (ctx) => {
-      await ctx.db.patch(itemIds[0], {
+      await patchSave(ctx, itemIds[0], {
         placePins: [{ name: "Rijksmuseum", lat: 52.36, lng: 4.8854 }],
       });
     });
@@ -390,7 +392,7 @@ describe("makeTrip without AI", () => {
       },
     ]);
     await base.run(async (ctx) => {
-      await ctx.db.patch(itemIds[0], {
+      await patchSave(ctx, itemIds[0], {
         placePins: [
           { name: "Here", lat: 48.86, lng: 2.35 },
           { name: "There", lat: 41.9, lng: 12.5 },
@@ -419,7 +421,7 @@ describe("makeTrip without AI", () => {
       },
     ]);
     await base.run(async (ctx) => {
-      await ctx.db.patch(itemIds[0], {
+      await patchSave(ctx, itemIds[0], {
         placePins: [
           { name: "PNY", lat: 48.8638, lng: 2.3627 },
           { name: "Blend", lat: 48.8685, lng: 2.3256 },
@@ -536,7 +538,7 @@ it("filters street-only recommendations and folds map-confirmed aliases without 
     { name: "Belém Tower", lat: 38.6916, lng: -9.216 },
     { name: "Torre de Belén", lat: 38.6916, lng: -9.216 },
   ];
-  await base.run((ctx) => ctx.db.patch(itemIds[0], { placePins: pins }));
+  await base.run((ctx) => patchSave(ctx, itemIds[0], { placePins: pins }));
   const plan = await t.action(api.plans.makePlan, { spaceId, city: "Lisbon" });
   expect(plan.places).toHaveLength(1);
   await t.action(api.trips.makeTrip, {

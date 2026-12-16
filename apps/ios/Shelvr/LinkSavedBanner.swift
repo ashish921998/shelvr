@@ -55,7 +55,7 @@ struct LinkSavedBanner: View {
       .foregroundStyle(palette.primaryText)
       Button(action: dismiss) {
         Image(systemName: "xmark").font(.footnote.weight(.semibold))
-          .frame(width: 44, height: 44)
+          .frame(width: ShelvrStyle.hitTarget, height: ShelvrStyle.hitTarget)
           .contentShape(Rectangle())
       }
       .foregroundStyle(palette.muted)

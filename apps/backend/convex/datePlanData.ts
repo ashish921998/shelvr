@@ -3,7 +3,11 @@ import { v } from "convex/values";
 import { internalMutation } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";
-import { dateStartValidator } from "./model/datePlan";
+import {
+  DATE_KINDS,
+  dateKindValidator,
+  dateStartValidator,
+} from "./model/datePlan";
 import type { DateCandidate } from "./model/dateRank";
 import { saveWhy } from "./model/tripSuggest";
 import { unvisitedSavedPlaces } from "./tripPlanner";
@@ -16,7 +20,7 @@ import {
   namedVisitMarkValidator,
 } from "./model/placeVisits";
 import { listPlanClaimValidator } from "./model/sharedLists";
-import { namesOneVenue } from "./model/dateRank";
+import { dateSlotOf, namesOneVenue } from "./model/dateRank";
 import { MAX_PLAN_ITEMS, planSourceValidator } from "./model/plan";
 import { rateLimiter } from "./model/rateLimiter";
 import {
@@ -121,6 +125,25 @@ export const listDateStarts = authedQuery({
         appleId,
       })),
     ).sort((a, b) => a.name.localeCompare(b.name));
+  },
+});
+
+export const listDateKinds = authedQuery({
+  args: { city: v.string() },
+  returns: v.array(dateKindValidator),
+  handler: async (ctx, { city }) => {
+    const claim = await readSavedDate(
+      ctx,
+      ctx.userId,
+      tidyCity(city).slice(0, MAX_CITY_CHARS),
+    );
+    const candidates = savedCandidates(claim);
+    return DATE_KINDS.filter((kind) =>
+      candidates.some(
+        (place) =>
+          dateSlotOf(kind, place.category, place.tags, place.ownTags) !== null,
+      ),
+    );
   },
 });
 

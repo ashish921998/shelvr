@@ -3,7 +3,7 @@ import CoreSpotlight
 import Observation
 import ShelvrKit
 
-@MainActor @Observable final class SpotlightSystemRequests {
+@Observable final class SpotlightSystemRequests {
   static let shared = SpotlightSystemRequests()
   private(set) var accessRetry = 0
   @ObservationIgnored private var monitoring = false
@@ -83,14 +83,13 @@ import ShelvrKit
   private func access(account: String, session: UUID, deadline: ContinuousClock.Instant) async throws -> SpotlightPublication.Owner? {
     do {
       let plan = try await SpotlightReindexRead.value(before: deadline) {
-        for try await plan in self.backend.query("subscriptions:getEntitlement", as: ServerPlan.self) { return plan }
+        for try await plan in self.backend.query("subscriptions:getEntitlement", as: ServerPlan.self, live: true) { return plan }
         throw URLError(.cannotParseResponse)
       }
       try Task.checkCancellation()
       guard backend.userID == account, backend.sessionGeneration == session else { throw CancellationError() }
       guard plan.entitled else { return nil }
-      let expiry = plan.status == "lifetime" ? nil : plan.expiresAt.map { Date(timeIntervalSince1970: $0 / 1000) }
-      return .init(account: account, session: session, expiresAt: expiry)
+      return .init(account: account, session: session, expiresAt: plan.accessExpiry)
     } catch {
       if !Task.isCancelled && backend.userID == account && backend.sessionGeneration == session {
         try await deny(account: account, session: session)

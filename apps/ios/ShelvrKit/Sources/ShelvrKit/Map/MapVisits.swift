@@ -12,7 +12,7 @@ public struct MapVisit: Decodable, Sendable {
   public static func visitedIDs(_ visits: [Self], among pins: [MapPlace]) -> Set<String> {
     var names = Set<String>(), appleIDs = Set<String>(), visited = Set<String>()
     var scoped: [String: [Spot]] = [:]
-    let groups = Dictionary(grouping: pins) { MapPlace.key($0.name) }
+    let groups = Dictionary(grouping: pins) { PlaceIdentity.key($0.name) }
     for visit in visits {
       let key = visit.key
       guard let spots = visit.spots else { names.insert(key); continue }
@@ -24,14 +24,14 @@ public struct MapVisit: Decodable, Sendable {
         var distance = Double.infinity
         var nearest: MapPlace?
         for pin in groups[key] ?? [] {
-          let km = MapPlace.km(spot.lat, spot.lng, pin.lat, pin.lng)
+          let km = PlaceIdentity.km(spot.lat, spot.lng, pin.lat, pin.lng)
           if km <= 0.3 && km < distance { distance = km; nearest = pin }
         }
         if let nearest { visited.insert(nearest.id) }
       }
     }
     for pin in pins {
-      let key = MapPlace.key(pin.name)
+      let key = PlaceIdentity.key(pin.name)
       if names.contains(key) || pin.appleId.map(appleIDs.contains) == true {
         visited.insert(pin.id)
       } else if [key, bareKey(pin.name)].contains(where: { candidate in
@@ -46,7 +46,24 @@ public struct MapVisit: Decodable, Sendable {
     return visited
   }
 
+  public static func isVisited(_ place: MapPlace, _ visits: [Self], among candidates: [MapPlace]) -> Bool {
+    let venue = place.sameVenue(in: candidates)
+    let scope = venue == nil ? candidates + [place] : candidates
+    return visitedIDs(visits, among: scope).contains((venue ?? place).id)
+  }
+
   private static func bareKey(_ name: String) -> String {
-    MapPlace.key(String(name.prefix(while: { $0 != "," })))
+    PlaceIdentity.key(String(name.prefix(while: { $0 != "," })))
+  }
+}
+
+extension MapPlace {
+  public func sameVenue(in candidates: [MapPlace]) -> MapPlace? {
+    let key = PlaceIdentity.key(name)
+    return candidates.filter { other in
+      if other.id == id { return true }
+      if let appleId, let otherID = other.appleId { return appleId == otherID }
+      return PlaceIdentity.key(other.name) == key && PlaceIdentity.km(lat, lng, other.lat, other.lng) <= 0.3
+    }.min { PlaceIdentity.km(lat, lng, $0.lat, $0.lng) < PlaceIdentity.km(lat, lng, $1.lat, $1.lng) }
   }
 }

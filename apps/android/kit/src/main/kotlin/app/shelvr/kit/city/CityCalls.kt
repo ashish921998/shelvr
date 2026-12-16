@@ -5,7 +5,7 @@ import java.time.LocalDate
 data class ConvexCall(val name: String, val args: Map<String, Any?> = emptyMap())
 
 object CityCalls {
-    fun citySaves(city: String) = ConvexCall("items:listCityItems", mapOf("city" to city))
+    fun citySaves(city: String) = ConvexCall("items:listCitySaves", mapOf("city" to city))
 
     fun cities() = ConvexCall("items:listCities")
 

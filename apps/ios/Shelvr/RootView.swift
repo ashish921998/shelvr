@@ -3,7 +3,7 @@ import ShelvrKit
 import SwiftUI
 
 struct RootView: View {
-  @EnvironmentObject private var pushDevice: PushDevice
+  @Environment(PushDevice.self) private var pushDevice
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
   @Environment(\.palette) private var palette
@@ -13,12 +13,16 @@ struct RootView: View {
   @State private var pendingLink: AppLink?
 
   var body: some View {
-    Group {
-      switch backend.status {
-      case .starting: ProgressView()
-      case .signedOut, .signedIn: InviteEntryView(entry: invites, pendingLink: $pendingLink)
-      case .offline: OfflineView()
+    VStack(spacing: 0) {
+      OfflineBanner()
+      Group {
+        switch backend.status {
+        case .starting: StartingView()
+        case .signedOut, .signedIn: InviteEntryView(entry: invites, pendingLink: $pendingLink)
+        case .offline: OfflineView()
+        }
       }
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
     .environment(invites)
     .environment(namePrompts)
@@ -54,7 +58,7 @@ struct RootView: View {
         }
       } catch { if !Task.isCancelled { Analytics.failure("analytics_identity_failed") } }
     }
-    .modifier(SharedInboxReceiver())
+    .modifier(SharedInboxReceiver(reveal: route))
     .modifier(SiriSetup())
     .onOpenURL { url in
       if GIDSignIn.sharedInstance.handle(url) { return }
@@ -66,7 +70,7 @@ struct RootView: View {
     .animation(.default, value: backend.status)
   }
   private func route(_ link: AppLink) {
-    if !invites.route(link) { pendingLink = link }
+    if !invites.route(link) { pendingLink = SaveSpotReveal.merge(link, into: pendingLink) }
   }
 
 }
