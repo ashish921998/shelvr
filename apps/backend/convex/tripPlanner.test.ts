@@ -782,7 +782,7 @@ describe("createTripPlan with Apple Maps", () => {
     await stubMaps();
     vi.stubGlobal("fetch", fakeApple());
     const pin = { name: "Tigre", lat: 38.715, lng: -9.13 };
-    const { t, itemIds } = await setup([
+    const { base, t, userId } = await setup([
       { title: "Tigre", places: ["Tigre"], pins: [pin] },
       { title: "Same place, another label", places: ["Tigre, Alfama"] },
       {
@@ -791,10 +791,9 @@ describe("createTripPlan with Apple Maps", () => {
         pins: [{ ...pin, name: "Sol" }],
       },
     ]);
-    await t.mutation(api.placeRemovals.removePlace, {
-      itemId: itemIds[0],
-      ...pin,
-    });
+    await base.run((ctx) =>
+      ctx.db.insert("placeRemovals", { userId, city: "lisbon", ...pin }),
+    );
     const { tripId } = await t.action(api.tripPlanner.createTripPlan, {
       city: "Lisbon",
       days: 1,
@@ -814,7 +813,7 @@ describe("createTripPlan with Apple Maps", () => {
     await stubMaps();
     vi.stubGlobal("fetch", fakeApple());
     const pin = { name: "Tigre", lat: 38.715, lng: -9.13 };
-    const { base, t, userId, itemIds } = await setup([
+    const { base, t, userId } = await setup([
       { title: "Tigre", places: ["Tigre"], pins: [pin] },
       {
         title: "Another place",
@@ -822,10 +821,9 @@ describe("createTripPlan with Apple Maps", () => {
         pins: [{ ...pin, name: "Sol" }],
       },
     ]);
-    await t.mutation(api.placeRemovals.removePlace, {
-      itemId: itemIds[0],
-      ...pin,
-    });
+    await base.run((ctx) =>
+      ctx.db.insert("placeRemovals", { userId, city: "lisbon", ...pin }),
+    );
     await base.run(async (ctx) => {
       await insertSave(ctx, {
         userId,

@@ -1,10 +1,26 @@
 // @vitest-environment edge-runtime
 import { describe, expect, it } from "vitest";
 import { api, internal } from "./_generated/api";
-import { newConvexTest, signedInUser, storeCurrentPins } from "./test.setup";
+import {
+  newConvexTest,
+  signedInUser,
+  storeCurrentPins,
+  type TestBackend,
+} from "./test.setup";
 import { completionPatch } from "./model/settlement";
 
 const original = { name: "Old branch", city: "Lisbon", lat: 38.7, lng: -9.1 };
+function removePlace(base: TestBackend, userId: string) {
+  return base.run((ctx) =>
+    ctx.db.insert("placeRemovals", {
+      userId,
+      name: original.name,
+      city: "lisbon",
+      lat: original.lat,
+      lng: original.lng,
+    }),
+  );
+}
 async function setup(pro = true) {
   const base = newConvexTest();
   const user = await signedInUser(base, { pro });
@@ -261,13 +277,8 @@ describe("place corrections", () => {
     expect(item?.placesEdited).toBeUndefined();
   });
   it("leaves a removed place out of the editor and shows it again when the owner adds it back", async () => {
-    const { t, itemId } = await setup();
-    await t.mutation(api.placeRemovals.removePlace, {
-      itemId,
-      name: original.name,
-      lat: original.lat,
-      lng: original.lng,
-    });
+    const { base, t, userId, itemId } = await setup();
+    await removePlace(base, userId);
     const removed = await t.query(api.placeCorrections.getPlaces, { itemId });
     expect(removed?.places).toEqual([]);
     await t.mutation(api.placeCorrections.savePlaces, {
@@ -279,13 +290,8 @@ describe("place corrections", () => {
     expect(map.map((place) => place.name)).toEqual([original.name]);
   });
   it("keeps a removal that applies only to older saves when a newer save keeps the place", async () => {
-    const { base, t, userId, itemId } = await setup();
-    await t.mutation(api.placeRemovals.removePlace, {
-      itemId,
-      name: original.name,
-      lat: original.lat,
-      lng: original.lng,
-    });
+    const { base, t, userId } = await setup();
+    await removePlace(base, userId);
     const newer = await base.run((ctx) =>
       ctx.db.insert("items", {
         userId,
@@ -328,26 +334,20 @@ describe("place corrections", () => {
           searchText: "old branch lisbon",
         }),
       );
-    const removeFrom = (caller: typeof t, id: typeof itemId) =>
-      caller.mutation(api.placeRemovals.removePlace, {
-        itemId: id,
-        name: original.name,
-        lat: original.lat,
-        lng: original.lng,
-      });
     const editor = async (id: typeof itemId) =>
       (await t.query(api.placeCorrections.getPlaces, { itemId: id }))?.places;
 
     const other = await signedInUser(base, { pro: true });
-    await removeFrom(other.t, await insertSave(other.userId));
+    await insertSave(other.userId);
+    await removePlace(base, other.userId);
     expect(await editor(itemId)).toEqual([original]);
 
-    await removeFrom(t, itemId);
+    await removePlace(base, userId);
     const newer = await insertSave(userId);
     expect(await editor(itemId)).toEqual([]);
     expect(await editor(newer)).toEqual([original]);
 
-    await removeFrom(t, newer);
+    await removePlace(base, userId);
     expect(await editor(newer)).toEqual([]);
   });
   it("requires ownership and Pro for changes and search", async () => {

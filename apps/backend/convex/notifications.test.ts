@@ -27,6 +27,16 @@ async function signInB(backend: TestBackend): Promise<TestCtx> {
   return t;
 }
 
+async function disableDevice(t: TestBackend) {
+  await t.run(async (ctx) => {
+    const device = await ctx.db
+      .query("notificationDevices")
+      .withIndex("by_token", (q) => q.eq("token", "token-a"))
+      .unique();
+    await ctx.db.patch(device!._id, { enabled: false });
+  });
+}
+
 async function seedItem(
   t: TestCtx,
   userId: string,
@@ -94,40 +104,6 @@ describe("weekly shelf notifications", () => {
       ).toBe(false);
     },
   );
-
-  it("revokes only a device owned by the caller and allows later registration", async () => {
-    const t = newConvexTest();
-    const owner = await signInA(t);
-    const other = await signInB(t);
-    await owner.mutation(api.notifications.registerDevice, {
-      token: "token-a",
-      platform: "ios",
-    });
-    await other.mutation(api.notifications.unregisterDevice, {
-      token: "token-a",
-    });
-    expect(
-      (await t.run((ctx) => ctx.db.query("notificationDevices").unique()))
-        ?.enabled,
-    ).toBe(true);
-    await owner.mutation(api.notifications.unregisterDevice, {
-      token: "token-a",
-    });
-    expect(
-      (await t.run((ctx) => ctx.db.query("notificationDevices").unique()))
-        ?.enabled,
-    ).toBe(false);
-    await other.mutation(api.notifications.registerDevice, {
-      token: "token-a",
-      platform: "ios",
-    });
-    await owner.mutation(api.notifications.unregisterDevice, {
-      token: "token-a",
-    });
-    expect(
-      await t.run((ctx) => ctx.db.query("notificationDevices").unique()),
-    ).toMatchObject({ userId: userB, enabled: true });
-  });
 
   it("refuses to re-bind another account's enabled token and leaves the row untouched", async () => {
     const t = newConvexTest();
@@ -284,17 +260,13 @@ describe("weekly shelf notifications", () => {
       token: "token-a",
       platform: "ios",
     });
-    await owner.mutation(api.notifications.unregisterDevice, {
-      token: "token-a",
-    });
+    await disableDevice(t);
     await attacker.mutation(api.notifications.registerDevice, {
       token: "token-a",
       platform: "ios",
       installSecret: "planted",
     });
-    await attacker.mutation(api.notifications.unregisterDevice, {
-      token: "token-a",
-    });
+    await disableDevice(t);
     await owner.mutation(api.notifications.registerDevice, {
       token: "token-a",
       platform: "ios",
@@ -339,9 +311,7 @@ describe("weekly shelf notifications", () => {
       token: "token-a",
       platform: "ios",
     });
-    await first.mutation(api.notifications.unregisterDevice, {
-      token: "token-a",
-    });
+    await disableDevice(t);
     await second.mutation(api.notifications.registerDevice, {
       token: "token-a",
       platform: "ios",
@@ -351,9 +321,7 @@ describe("weekly shelf notifications", () => {
     );
     expect(devices).toHaveLength(1);
     expect(devices[0]).toMatchObject({ userId: userB, enabled: true });
-    await second.mutation(api.notifications.unregisterDevice, {
-      token: "token-a",
-    });
+    await disableDevice(t);
     await first.mutation(api.notifications.registerDevice, {
       token: "token-a",
       platform: "ios",
