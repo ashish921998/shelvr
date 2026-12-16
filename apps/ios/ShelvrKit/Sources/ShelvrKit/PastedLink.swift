@@ -8,6 +8,7 @@ public struct PastedLink: Sendable {
 
   public static func planningFailure(_ error: Error) -> String {
     if SaveFailure(error) == .proRequired { return "pro_required" }
+    if lostConnection(error) { return "connection" }
     struct Failure: Decodable { let kind: String? }
     if case let ClientError.ConvexError(data) = error,
       (try? JSONDecoder().decode(Failure.self, from: Data(data.utf8)))?.kind == "RateLimited" {
