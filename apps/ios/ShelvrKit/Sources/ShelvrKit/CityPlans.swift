@@ -127,6 +127,11 @@ extension Backend {
     return url
   }
 
+  public func tripInviteURL(_ id: String, existing token: String?) async throws -> URL {
+    if let token, let url = tripShareURL(token: token) { return url }
+    return try await shareTrip(id)
+  }
+
   public func tripShareURL(token: String) -> URL? {
     SiriRevocations.site(for: environment.convexURL)?.appending(components: "trip", "shared", token)
   }

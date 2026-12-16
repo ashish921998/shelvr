@@ -13,6 +13,10 @@
     <string name="tripPlanner_stopNote" formatted="false">메모(선택)</string>
     <string name="tripPlanner_stopNoteExample" formatted="false">예약이나 알림 추가</string>
     <string name="tripShare_title" formatted="false">여행 공유</string>
+    <string name="tripShare_invite" formatted="false">초대</string>
+    <string name="tripShare_inviteHint" formatted="false">이 여행의 보기 전용 링크를 공유합니다.</string>
+    <string name="tripShare_confirmTitle" formatted="false">보기 전용 링크를 공유할까요?</string>
+    <string name="tripShare_confirmAction" formatted="false">링크 만들기</string>
     <string name="tripShare_create" formatted="false">링크가 있는 사람은 일정에 포함된 장소, 시간, 메모를 볼 수 있습니다. 언제든 링크를 취소할 수 있습니다.</string>
     <string name="tripShare_active" formatted="false">읽기 전용 링크가 활성화되어 있습니다. 일정에 포함된 장소, 시간, 메모가 표시됩니다.</string>
     <string name="tripShare_revoke" formatted="false">링크 취소</string>

@@ -4,6 +4,10 @@ import SwiftUI
 struct TripSummaryHeader: View {
   let trip: CityTrip
   let editStay: (() -> Void)?
+  var invite: (() -> Void)?
+  var inviting = false
+  var confirmingInvite: Binding<Bool> = .constant(false)
+  var confirmInvite: () -> Void = {}
   @Environment(\.copy) private var copy
   @Environment(\.palette) private var palette
 
@@ -21,11 +25,31 @@ struct TripSummaryHeader: View {
           Text(summary).font(.subheadline.weight(.semibold)).foregroundStyle(palette.muted)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        if let invite { inviteButton(invite) }
       }
-      .accessibilityElement(children: .combine)
       stayRow
     }
     .padding(.horizontal, 20)
+  }
+
+  private func inviteButton(_ action: @escaping () -> Void) -> some View {
+    Button(action: action) {
+      Label(copy("tripShare.invite"), systemImage: "person.badge.plus")
+        .font(.subheadline.weight(.semibold)).lineLimit(1)
+        .padding(.horizontal, 14).frame(minHeight: 44)
+        .foregroundStyle(palette.primaryText)
+        .background(palette.frame, in: Capsule())
+        .overlay { Capsule().strokeBorder(palette.border) }
+        .contentShape(Capsule())
+    }
+    .buttonStyle(HomeChromePressStyle())
+    .disabled(inviting)
+    .accessibilityHint(copy("tripShare.inviteHint"))
+    .confirmationDialog(copy("tripShare.confirmTitle"), isPresented: confirmingInvite, titleVisibility: .visible) {
+      Button(copy("tripShare.confirmAction"), action: confirmInvite)
+      Button(copy("common.cancel"), role: .cancel) {}
+    } message: { Text(copy("tripShare.create")) }
   }
 
   @ViewBuilder private var stayRow: some View {
