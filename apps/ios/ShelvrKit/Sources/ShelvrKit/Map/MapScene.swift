@@ -37,6 +37,16 @@ public struct MapFilters: Equatable, Sendable {
     return next
   }
 
+  public func effective(saved: [MapPlace]?, visits: [MapVisit]) -> MapFilters {
+    var next = self
+    let all = saved ?? []
+    if next.scope != .discover, saved != nil, next.scope.places(in: all).isEmpty { next.scope = .all }
+    if MapVisit.visitedIDs(visits, among: next.scope.places(in: all)).isEmpty { next.went = .all }
+    return next
+  }
+
+  public var showsDiscover: Bool { went == .all && (scope == .all || scope == .discover) }
+
   public var hasSearch: Bool { !search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
   var isActive: Bool { went != .all || !kinds.isEmpty || hasSearch || scope != .all }
 }
@@ -59,14 +69,12 @@ public struct MapScene {
     catalog: [MapPlace] = [], city: String? = nil, starter: [MapPlace] = []) {
     let all = saved ?? []
     let starters = saved?.isEmpty == true ? MapPlace.starters(starter, besides: discover + catalog) : []
-    var effective = filters
-    if effective.scope != .discover, saved != nil, effective.scope.places(in: all).isEmpty { effective.scope = .all }
+    let effective = filters.effective(saved: saved, visits: visits)
     let own = effective.scope.places(in: all)
     let visited = MapVisit.visitedIDs(visits, among: own)
-    if visited.isEmpty { effective.went = .all }
 
     let allPlaces = effective.went == .all
-    let showsDiscover = allPlaces && (effective.scope == .all || effective.scope == .discover)
+    let showsDiscover = effective.showsDiscover
     let entries = MapPlace.combined(saved: effective.scope == .discover ? all : own,
       discover: showsDiscover ? starters + discover : [])
     let scoped = entries.filter { allPlaces || visited.contains($0.id) == (effective.went == .went) }

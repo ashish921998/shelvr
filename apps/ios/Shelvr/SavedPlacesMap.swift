@@ -744,8 +744,7 @@ struct SavedPlacesMap: View {
 
   private var catalogRequest: CatalogRequest? {
     let text = filters.search.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard searching, !text.isEmpty, filters.scope == .all || filters.scope == .discover else { return nil }
-    if filters.went != .all, !MapVisit.visitedIDs(visits, among: saved ?? []).isEmpty { return nil }
+    guard searching, !text.isEmpty, filters.effective(saved: saved, visits: visits).showsDiscover else { return nil }
     return CatalogRequest(text: text, generation: catalogGeneration, session: backend.sessionGeneration, retry: retry)
   }
 

@@ -158,3 +158,12 @@ private func kinded(_ item: String, _ name: String, _ lat: Double, _ kinds: [Pla
   #expect(went.scoped(.discover) == MapFilters(went: .all, scope: .discover))
   #expect(went.scoped(.mine) == MapFilters(went: .went, scope: .mine))
 }
+
+@Test func aSaveWithNoPlacesLeftSearchesLikeAllPlaces() {
+  let pin = MapPlace(source: .saved(itemID: "s1"), name: "Ball & Chain", lat: 25.765, lng: -80.219,
+    appleId: nil, city: "Miami", category: nil, cuisine: nil, kinds: [])
+  let gone = MapFilters(went: .all, scope: .save("s2"))
+  #expect(gone.effective(saved: [pin], visits: []).scope == .all)
+  #expect(gone.effective(saved: [pin], visits: []).showsDiscover)
+  #expect(!MapFilters(went: .all, scope: .save("s1")).effective(saved: [pin], visits: []).showsDiscover)
+}
