@@ -1,5 +1,4 @@
 import Combine
-import CoreLocation
 import ConvexMobile
 import Foundation
 
@@ -27,10 +26,10 @@ public struct DateStart: Codable, ConvexEncodable, Hashable, Sendable {
 
   public func matching(in starts: [DateStart]) -> DateStart? {
     if let appleId, let same = starts.first(where: { $0.appleId == appleId }) { return same }
-    let key = MapPlace.key(name)
-    let here = CLLocation(latitude: lat, longitude: lng)
-    return starts.filter { (appleId == nil || $0.appleId == nil) && MapPlace.key($0.name) == key && here.distance(from: CLLocation(latitude: $0.lat, longitude: $0.lng)) <= 250 }
-      .min { here.distance(from: CLLocation(latitude: $0.lat, longitude: $0.lng)) < here.distance(from: CLLocation(latitude: $1.lat, longitude: $1.lng)) }
+    let key = PlaceIdentity.key(name)
+    func km(_ start: DateStart) -> Double { PlaceIdentity.km(lat, lng, start.lat, start.lng) }
+    return starts.filter { (appleId == nil || $0.appleId == nil) && PlaceIdentity.key($0.name) == key && km($0) <= 0.25 }
+      .min { km($0) < km($1) }
   }
 }
 

@@ -42,9 +42,9 @@ public struct MapFocus: Hashable, Sendable {
   }
 
   private static func label(of place: MapPlace, in saved: [MapPlace]) -> String? {
-    let key = MapPlace.key(place.name)
+    let key = PlaceIdentity.key(place.name)
     let own = saved.filter {
-      $0.source == place.source && MapPlace.key($0.name) == key && $0.lat == place.lat && $0.lng == place.lng
+      $0.source == place.source && PlaceIdentity.key($0.name) == key && $0.lat == place.lat && $0.lng == place.lng
     }
     let apple = place.appleId.map { id in saved.filter { $0.isSaved && $0.appleId == id } } ?? []
     let labels = Set((own.isEmpty ? apple : own).map(\.id))
