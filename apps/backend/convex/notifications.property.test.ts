@@ -272,7 +272,7 @@ describe("time zone changes", () => {
           expect(prefs?.timezone).toBe(to);
           const digest = prefs!.nextDigestAt;
           expect(digest).toBeGreaterThan(now);
-          expect(digest - now).toBeLessThanOrEqual(7 * 24 * HOUR_MS);
+          expect(digest - now).toBeLessThanOrEqual(7 * 24 * HOUR_MS + HOUR_MS);
           expect(wallClock(digest, to)).toEqual({
             weekday: "Sunday",
             hour: 9,

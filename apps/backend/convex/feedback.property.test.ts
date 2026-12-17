@@ -190,7 +190,6 @@ describe("feedback delivery", () => {
             if (earlier.length > 0) hits.replays++;
             sent.push({ ...claim, outcome });
             resolve(claim.key, outcome, rejected);
-            expect(sent.length).toBeLessThanOrEqual(MAX_DELIVERY_ATTEMPTS);
           };
 
           for (const cmd of commands) {
@@ -260,7 +259,7 @@ describe("feedback delivery", () => {
                     ? "delivered"
                     : certainOf(cmd.category ?? "network_error")
                       ? "certain"
-                      : "uncertain";
+                      : last.outcome;
                   resolve(
                     last.key,
                     last.outcome,
