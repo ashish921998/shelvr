@@ -385,18 +385,20 @@ struct AuthSessionTests {
   #expect(backend.userID == nil)
 }
 
-@MainActor private func launchingBackend(refresh: SignInResponse, until gate: Gate) throws -> (Backend, MemoryVault) {
+@MainActor private func launchingBackend(refresh: SignInResponse, until gate: Gate) throws
+  -> (Backend, MemoryVault, FakeTransport)
+{
   let vault = MemoryVault(tokens("old", subject: "account-1|session-1"))
-  let session = AuthSession(transport: FakeTransport([.held(refresh, until: gate)]), vault: vault,
-    launchRefreshWait: .seconds(30))
+  let transport = FakeTransport([.held(refresh, until: gate)])
+  let session = AuthSession(transport: transport, vault: vault, launchRefreshWait: .seconds(30))
   let environment = try AppEnvironment(variant: .development, convexURL: URL(string: "http://127.0.0.1:1")!)
-  return (Backend(environment: environment, session: session, sdk: offlineClient(session)), vault)
+  return (Backend(environment: environment, session: session, sdk: offlineClient(session)), vault, transport)
 }
 
 @MainActor @Test func aRestoredAccountIsSignedInBeforeTheLaunchRefreshReturns() async throws {
   let gate = Gate()
   defer { gate.open() }
-  let (backend, _) = try launchingBackend(
+  let (backend, _, _) = try launchingBackend(
     refresh: SignInResponse(tokens: tokens("new", subject: "account-1|session-1")), until: gate)
   let start = Task { await backend.start() }
   try await eventually { backend.status == .signedIn && backend.userID == "account-1" }
@@ -411,7 +413,7 @@ struct AuthSessionTests {
 @MainActor @Test func aRefusedLaunchRefreshSignsOutTheRestoredAccount() async throws {
   let gate = Gate()
   defer { gate.open() }
-  let (backend, _) = try launchingBackend(refresh: SignInResponse(tokens: nil), until: gate)
+  let (backend, _, _) = try launchingBackend(refresh: SignInResponse(tokens: nil), until: gate)
   let start = Task { await backend.start() }
   try await eventually { backend.status == .signedIn && backend.userID == "account-1" }
   gate.open()
@@ -423,10 +425,10 @@ struct AuthSessionTests {
 @MainActor @Test func signingOutDuringTheLaunchLoginSignsOutOnceTheLoginFinishes() async throws {
   let gate = Gate()
   defer { gate.open() }
-  let (backend, vault) = try launchingBackend(
+  let (backend, vault, transport) = try launchingBackend(
     refresh: SignInResponse(tokens: tokens("new", subject: "account-1|session-1")), until: gate)
   let start = Task { await backend.start() }
-  try await eventually { backend.status == .signedIn && backend.userID == "account-1" }
+  try await eventually { backend.userID == "account-1" && transport.requests.count == 1 }
   let signOut = Task { try await backend.signOut() }
   try await eventually { vault.tokens == nil }
   try await Task.sleep(for: .milliseconds(50))
