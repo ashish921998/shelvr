@@ -1926,4 +1926,44 @@
     <string name="datePlan_savedGone" formatted="false">Este encontro não está mais no seu calendário.</string>
     <string name="datePlan_stop" formatted="false">Parada %{number}</string>
     <string name="tripPlanner_showUnplanned" formatted="false">Mostrar lugares sem dia no mapa</string>
+    <string name="friendInvite_row" formatted="false">Convidar amigos</string>
+    <string name="friendInvite_title" formatted="false">Indique o Shelvr, ganhe Pro</string>
+    <string name="friendInvite_body" formatted="false">Compartilhe seu código. Quando um amigo entrar com ele e salvar um lugar no segundo dia, você ganha um mês de Pro grátis.</string>
+    <string name="friendInvite_limit" formatted="false">Você pode ganhar até 12 meses por ano.</string>
+    <string name="friendInvite_alreadyPro" formatted="false">Já tem Pro ou um teste grátis? Seu mês grátis começa quando ele terminar, então você não vai vê-lo enquanto seu plano renovar.</string>
+    <string name="friendInvite_codeLabel" formatted="false">Seu código</string>
+    <string name="friendInvite_share" formatted="false">Compartilhar convite</string>
+    <string name="friendInvite_shareMessage" formatted="false">Vem pro Shelvr. Ele salva num mapa os lugares de reels e TikToks. Meu código de convite é %{code}: %{link}</string>
+    <plurals name="friendInvite_earnedCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} mês ganho</item>
+        <item quantity="many">%{formattedCount} meses ganhos</item>
+        <item quantity="other">%{formattedCount} meses ganhos</item>
+    </plurals>
+    <plurals name="friendInvite_waitingCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} amigo esperando o dia 2</item>
+        <item quantity="many">%{formattedCount} amigos esperando o dia 2</item>
+        <item quantity="other">%{formattedCount} amigos esperando o dia 2</item>
+    </plurals>
+    <string name="friendInvite_loadFailed" formatted="false">Não foi possível carregar seu código de convite. Tente novamente.</string>
+    <string name="friendInvite_redeemRow" formatted="false">Tem um código de convite?</string>
+    <string name="friendInvite_redeemTitle" formatted="false">Digite um código de convite</string>
+    <string name="friendInvite_redeemBody" formatted="false">Digite o código que um amigo enviou. Os códigos valem por 7 dias depois que você entra.</string>
+    <string name="friendInvite_redeemPlaceholder" formatted="false">Código de convite</string>
+    <string name="friendInvite_redeemSubmit" formatted="false">Aplicar</string>
+    <string name="friendInvite_applied" formatted="false">Código adicionado. Que bom que você entrou no Shelvr com seu amigo.</string>
+    <string name="friendInvite_notFound" formatted="false">Esse código não é de ninguém. Confira e tente novamente.</string>
+    <string name="friendInvite_ownCode" formatted="false">Esse é o seu próprio código. Compartilhe com um amigo.</string>
+    <string name="friendInvite_alreadyRedeemed" formatted="false">Você já usou um código de convite.</string>
+    <string name="friendInvite_tooLate" formatted="false">Os códigos de convite só valem nos seus primeiros 7 dias.</string>
+    <string name="friendInvite_tryLater" formatted="false">Muitas tentativas. Tente novamente amanhã.</string>
+    <string name="friendInvite_unavailable" formatted="false">Os códigos de convite não estão disponíveis agora.</string>
+    <string name="friendInvite_redeemFailed" formatted="false">Não foi possível adicionar o código. Confira sua conexão e tente novamente.</string>
+    <string name="placeSearch_title" formatted="false">Adicionar um lugar</string>
+    <string name="placeSearch_prompt" formatted="false">Buscar um lugar</string>
+    <string name="placeSearch_searching" formatted="false">Buscando lugares…</string>
+    <string name="placeSearch_pick" formatted="false">Escolha os lugares para salvar</string>
+    <string name="placeSearch_none" formatted="false">Nenhum lugar encontrado</string>
+    <string name="placeSearch_noneDetail" formatted="false">Nada foi salvo.</string>
+    <string name="placeSearch_failed" formatted="false">Não foi possível buscar. Tente de novo</string>
+    <string name="placeSearch_saved" formatted="false">%{name} salvo</string>
 </resources>
