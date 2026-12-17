@@ -1,6 +1,5 @@
 package app.shelvr.save.account
 
-import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,9 +32,11 @@ import app.shelvr.kit.invite.RedeemOutcome
 import app.shelvr.kit.invite.RedeemResponse
 import app.shelvr.save.R
 import app.shelvr.save.ShelvrApplication
+import app.shelvr.save.city.shareText
 import app.shelvr.save.platform.copy
 import dev.convex.android.ConvexClientWithAuth
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
@@ -59,19 +60,28 @@ internal fun FriendInviteRows(account: String) {
         client.subscribe<InviteState?>("invites:getInvite").collect { value = it.getOrNull() }
     }
     val invite = state ?: return
+    val scope = rememberCoroutineScope()
     var sheet by rememberSaveable { mutableStateOf(false) }
+    var redeemMessage by remember { mutableStateOf<Int?>(null) }
     LinkRow(stringResource(R.string.friendInvite_row), "open_invite") { sheet = true }
-    if (invite.canRedeem(System.currentTimeMillis())) RedeemRow(client)
+    if (invite.canRedeem(System.currentTimeMillis())) {
+        RedeemRow(client, scope, redeemMessage) { redeemMessage = it }
+    } else {
+        redeemMessage?.let { RedeemResult(it) }
+    }
     if (sheet) InviteSheet(client, invite) { sheet = false }
 }
 
 @Composable
-private fun RedeemRow(client: ConvexClientWithAuth<String>) {
-    val scope = rememberCoroutineScope()
+private fun RedeemRow(
+    client: ConvexClientWithAuth<String>,
+    scope: CoroutineScope,
+    message: Int?,
+    setMessage: (Int?) -> Unit,
+) {
     var open by rememberSaveable { mutableStateOf(false) }
     var code by rememberSaveable { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf<Int?>(null) }
     LinkRow(stringResource(R.string.friendInvite_redeemRow), "open_redeem") { open = !open }
     if (!open) return
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -87,24 +97,31 @@ private fun RedeemRow(client: ConvexClientWithAuth<String>) {
         Button(
             onClick = {
                 busy = true
-                message = null
+                setMessage(null)
+                val entered = code.trim()
                 scope.launch {
-                    message = try {
-                        outcomeMessage(RedeemOutcome.of(client.mutation<RedeemResponse>("invites:redeemInviteCode", mapOf("code" to code.trim())).status))
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (_: Exception) {
-                        R.string.friendInvite_redeemFailed
-                    } finally {
-                        busy = false
-                    }
+                    setMessage(
+                        try {
+                            outcomeMessage(RedeemOutcome.of(client.mutation<RedeemResponse>("invites:redeemInviteCode", mapOf("code" to entered)).status))
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            R.string.friendInvite_redeemFailed
+                        },
+                    )
+                    busy = false
                 }
             },
             enabled = !busy && code.isNotBlank(),
             modifier = Modifier.fillMaxWidth().testTag("redeem_apply"),
         ) { Text(stringResource(R.string.friendInvite_redeemSubmit)) }
-        message?.let { Text(stringResource(it), style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("redeem_result")) }
+        message?.let { RedeemResult(it) }
     }
+}
+
+@Composable
+private fun RedeemResult(message: Int) {
+    Text(stringResource(message), style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("redeem_result"))
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -134,10 +151,7 @@ private fun InviteSheet(client: ConvexClientWithAuth<String>, invite: InviteStat
                 Text(value, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, modifier = Modifier.testTag("invite_code"))
                 val message = copy(R.string.friendInvite_shareMessage, "code" to value, "link" to FriendInvite.link(value))
                 Button(
-                    onClick = {
-                        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, message)
-                        context.startActivity(Intent.createChooser(send, null))
-                    },
+                    onClick = { shareText(context, message) },
                     modifier = Modifier.fillMaxWidth().testTag("invite_share"),
                 ) { Text(stringResource(R.string.friendInvite_share)) }
             }
