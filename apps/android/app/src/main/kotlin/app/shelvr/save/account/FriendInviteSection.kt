@@ -5,8 +5,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -27,142 +30,146 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import app.shelvr.kit.invite.FriendInvite
 import app.shelvr.kit.invite.InviteState
+import app.shelvr.kit.invite.RedeemAttempt
 import app.shelvr.kit.invite.RedeemOutcome
 import app.shelvr.kit.invite.RedeemResponse
 import app.shelvr.save.R
-import app.shelvr.save.ShelvrApplication
 import app.shelvr.save.city.shareText
 import app.shelvr.save.platform.copy
 import dev.convex.android.ConvexClientWithAuth
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 
-@Serializable
-private data class InviteCode(val code: String)
+private enum class InviteSheetKind { SHARE, REDEEM }
 
-private fun outcomeMessage(outcome: RedeemOutcome?): Int = when (outcome) {
-    RedeemOutcome.APPLIED -> R.string.friendInvite_applied
-    RedeemOutcome.NOT_FOUND -> R.string.friendInvite_notFound
-    RedeemOutcome.OWN_CODE -> R.string.friendInvite_ownCode
-    RedeemOutcome.ALREADY_REDEEMED -> R.string.friendInvite_alreadyRedeemed
-    RedeemOutcome.TOO_LATE -> R.string.friendInvite_tooLate
-    RedeemOutcome.TRY_LATER -> R.string.friendInvite_tryLater
-    RedeemOutcome.UNAVAILABLE, null -> R.string.friendInvite_unavailable
+private fun attemptMessage(attempt: RedeemAttempt): Int? = when (attempt) {
+    RedeemAttempt.Idle, RedeemAttempt.Sending -> null
+    RedeemAttempt.Failed -> R.string.friendInvite_redeemFailed
+    is RedeemAttempt.Settled -> when (attempt.outcome) {
+        RedeemOutcome.APPLIED -> R.string.friendInvite_applied
+        RedeemOutcome.NOT_FOUND -> R.string.friendInvite_notFound
+        RedeemOutcome.OWN_CODE -> R.string.friendInvite_ownCode
+        RedeemOutcome.ALREADY_REDEEMED -> R.string.friendInvite_alreadyRedeemed
+        RedeemOutcome.TOO_LATE -> R.string.friendInvite_tooLate
+        RedeemOutcome.TRY_LATER -> R.string.friendInvite_tryLater
+        RedeemOutcome.UNAVAILABLE -> R.string.friendInvite_unavailable
+    }
 }
 
 @Composable
-internal fun FriendInviteRows(account: String) {
-    val client = (LocalContext.current.applicationContext as ShelvrApplication).client
+internal fun FriendInviteRows(client: ConvexClientWithAuth<String>, account: String) {
     val state by produceState<InviteState?>(null, account) {
-        client.subscribe<InviteState?>("invites:getInvite").collect { value = it.getOrNull() }
+        client.subscribe<InviteState?>("invites:getInvite").collect { result -> result.onSuccess { value = it } }
     }
+    var sheet by rememberSaveable { mutableStateOf<InviteSheetKind?>(null) }
     val invite = state ?: return
-    val scope = rememberCoroutineScope()
-    var sheet by rememberSaveable { mutableStateOf(false) }
-    var redeemMessage by remember { mutableStateOf<Int?>(null) }
-    LinkRow(stringResource(R.string.friendInvite_row), "open_invite") { sheet = true }
+    LinkRow(stringResource(R.string.friendInvite_row), "open_invite") { sheet = InviteSheetKind.SHARE }
     if (invite.canRedeem(System.currentTimeMillis())) {
-        RedeemRow(client, scope, redeemMessage) { redeemMessage = it }
-    } else {
-        redeemMessage?.let { RedeemResult(it) }
+        LinkRow(stringResource(R.string.friendInvite_redeemRow), "open_redeem") { sheet = InviteSheetKind.REDEEM }
     }
-    if (sheet) InviteSheet(client, invite) { sheet = false }
+    when (sheet) {
+        InviteSheetKind.SHARE -> InviteSheet(client, invite) { sheet = null }
+        InviteSheetKind.REDEEM -> RedeemSheet(client) { sheet = null }
+        null -> Unit
+    }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun RedeemRow(
-    client: ConvexClientWithAuth<String>,
-    scope: CoroutineScope,
-    message: Int?,
-    setMessage: (Int?) -> Unit,
-) {
-    var open by rememberSaveable { mutableStateOf(false) }
+private fun RedeemSheet(client: ConvexClientWithAuth<String>, close: () -> Unit) {
     var code by rememberSaveable { mutableStateOf("") }
-    var busy by remember { mutableStateOf(false) }
-    LinkRow(stringResource(R.string.friendInvite_redeemRow), "open_redeem") { open = !open }
-    if (!open) return
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.friendInvite_redeemBody), style = MaterialTheme.typography.bodySmall)
-        OutlinedTextField(
-            value = code,
-            onValueChange = { code = it },
-            enabled = !busy,
-            singleLine = true,
-            placeholder = { Text(stringResource(R.string.friendInvite_redeemPlaceholder)) },
-            modifier = Modifier.fillMaxWidth().testTag("redeem_code"),
-        )
-        Button(
-            onClick = {
-                busy = true
-                setMessage(null)
-                val entered = code.trim()
-                scope.launch {
-                    setMessage(
-                        try {
-                            outcomeMessage(RedeemOutcome.of(client.mutation<RedeemResponse>("invites:redeemInviteCode", mapOf("code" to entered)).status))
-                        } catch (cancelled: CancellationException) {
-                            throw cancelled
-                        } catch (_: Exception) {
-                            R.string.friendInvite_redeemFailed
-                        },
-                    )
-                    busy = false
-                }
-            },
-            enabled = !busy && code.isNotBlank(),
-            modifier = Modifier.fillMaxWidth().testTag("redeem_apply"),
-        ) { Text(stringResource(R.string.friendInvite_redeemSubmit)) }
-        message?.let { RedeemResult(it) }
+    var attempt by remember { mutableStateOf<RedeemAttempt>(RedeemAttempt.Idle) }
+    val scope = rememberCoroutineScope()
+    val canSubmit = attempt == RedeemAttempt.Idle || attempt is RedeemAttempt.Settled && !attempt.isApplied || attempt == RedeemAttempt.Failed
+    fun submit() {
+        if (!canSubmit || code.isBlank()) return
+        attempt = RedeemAttempt.Sending
+        scope.launch {
+            attempt = try {
+                RedeemAttempt.Settled(RedeemOutcome.of(client.mutation<RedeemResponse>("invites:redeemInviteCode", mapOf("code" to code)).status))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                RedeemAttempt.Failed
+            }
+        }
     }
-}
-
-@Composable
-private fun RedeemResult(message: Int) {
-    Text(stringResource(message), style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("redeem_result"))
+    ModalBottomSheet(onDismissRequest = close, modifier = Modifier.testTag("redeem_sheet")) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(stringResource(R.string.friendInvite_redeemTitle), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.friendInvite_redeemBody), style = MaterialTheme.typography.bodySmall)
+            OutlinedTextField(
+                value = code,
+                onValueChange = { code = it },
+                enabled = attempt != RedeemAttempt.Sending && !attempt.isApplied,
+                singleLine = true,
+                placeholder = { Text(stringResource(R.string.friendInvite_redeemPlaceholder)) },
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { submit() }),
+                modifier = Modifier.fillMaxWidth().testTag("redeem_code"),
+            )
+            Button(
+                onClick = { submit() },
+                enabled = canSubmit && code.isNotBlank(),
+                modifier = Modifier.fillMaxWidth().testTag("redeem_apply"),
+            ) { Text(stringResource(R.string.friendInvite_redeemSubmit)) }
+            attemptMessage(attempt)?.let {
+                Text(stringResource(it), style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("redeem_result"))
+            }
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun InviteSheet(client: ConvexClientWithAuth<String>, invite: InviteState, close: () -> Unit) {
     val context = LocalContext.current
-    var code by remember { mutableStateOf(invite.code) }
+    val scope = rememberCoroutineScope()
     var failed by remember { mutableStateOf(false) }
-    LaunchedEffect(code, failed) {
-        if (code != null || failed) return@LaunchedEffect
-        try {
-            code = client.mutation<InviteCode>("invites:createInviteCode").code
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            failed = true
+    fun create() {
+        failed = false
+        scope.launch {
+            try {
+                client.mutation<JsonElement?>("invites:createInviteCode")
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                failed = true
+            }
         }
     }
+    LaunchedEffect(Unit) { if (invite.code == null) create() }
     ModalBottomSheet(onDismissRequest = close, modifier = Modifier.testTag("invite_sheet")) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.friendInvite_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text(stringResource(R.string.friendInvite_body))
             Text(stringResource(R.string.friendInvite_limit), style = MaterialTheme.typography.bodySmall)
             Text(stringResource(R.string.friendInvite_alreadyPro), style = MaterialTheme.typography.bodySmall)
-            Text(stringResource(R.string.friendInvite_codeLabel), style = MaterialTheme.typography.labelMedium)
-            code?.let { value ->
-                Text(value, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, modifier = Modifier.testTag("invite_code"))
-                val message = copy(R.string.friendInvite_shareMessage, "code" to value, "link" to FriendInvite.link(value))
-                Button(
-                    onClick = { shareText(context, message) },
-                    modifier = Modifier.fillMaxWidth().testTag("invite_share"),
-                ) { Text(stringResource(R.string.friendInvite_share)) }
+            val code = invite.code
+            when {
+                code != null -> {
+                    Text(stringResource(R.string.friendInvite_codeLabel), style = MaterialTheme.typography.labelMedium)
+                    Text(code, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, modifier = Modifier.testTag("invite_code"))
+                    val message = copy(R.string.friendInvite_shareMessage, "code" to code, "link" to FriendInvite.link(code))
+                    Button(
+                        onClick = { shareText(context, message) },
+                        modifier = Modifier.fillMaxWidth().testTag("invite_share"),
+                    ) { Text(stringResource(R.string.friendInvite_share)) }
+                }
+                failed -> {
+                    Text(stringResource(R.string.friendInvite_loadFailed), color = MaterialTheme.colorScheme.error)
+                    TextButton(onClick = { create() }) { Text(stringResource(R.string.common_retry)) }
+                }
+                else -> CircularProgressIndicator()
             }
-            if (failed) {
-                Text(stringResource(R.string.friendInvite_loadFailed), color = MaterialTheme.colorScheme.error)
-                TextButton(onClick = { failed = false }) { Text(stringResource(R.string.common_retry)) }
-            }
-            if (invite.earned > 0) Text(copy(R.plurals.friendInvite_earnedCount, invite.earned))
-            if (invite.waiting > 0) Text(copy(R.plurals.friendInvite_waitingCount, invite.waiting))
+            if (invite.earnedMonths > 0) Text(copy(R.plurals.friendInvite_earnedCount, invite.earnedMonths))
+            if (invite.pendingFriends > 0) Text(copy(R.plurals.friendInvite_waitingCount, invite.pendingFriends))
         }
     }
 }

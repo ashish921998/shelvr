@@ -1,17 +1,15 @@
 package app.shelvr.kit.invite
 
+import app.shelvr.kit.city.WholeNumber
 import kotlinx.serialization.Serializable
 
 @Serializable
 data class InviteState(
-    val code: String? = null,
-    val redeemUntil: Double? = null,
-    val earnedMonths: Double = 0.0,
-    val pendingFriends: Double = 0.0,
+    val code: String?,
+    val redeemUntil: Double?,
+    @Serializable(with = WholeNumber::class) val earnedMonths: Int,
+    @Serializable(with = WholeNumber::class) val pendingFriends: Int,
 ) {
-    val earned: Int get() = earnedMonths.toInt()
-    val waiting: Int get() = pendingFriends.toInt()
-
     fun canRedeem(nowMillis: Long): Boolean = redeemUntil != null && nowMillis < redeemUntil
 }
 
@@ -29,8 +27,20 @@ enum class RedeemOutcome(val status: String) {
     ;
 
     companion object {
-        fun of(status: String): RedeemOutcome? = entries.firstOrNull { it.status == status }
+        fun of(status: String): RedeemOutcome = entries.firstOrNull { it.status == status } ?: UNAVAILABLE
     }
+}
+
+sealed interface RedeemAttempt {
+    data object Idle : RedeemAttempt
+
+    data object Sending : RedeemAttempt
+
+    data class Settled(val outcome: RedeemOutcome) : RedeemAttempt
+
+    data object Failed : RedeemAttempt
+
+    val isApplied: Boolean get() = this == Settled(RedeemOutcome.APPLIED)
 }
 
 object FriendInvite {

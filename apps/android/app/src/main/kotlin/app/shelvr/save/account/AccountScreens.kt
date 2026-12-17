@@ -137,7 +137,7 @@ private fun ProfileScreen(session: SessionViewModel, account: String, open: (Str
         )
         ProSection(activityPro())
         HorizontalDivider()
-        FriendInviteRows(account)
+        FriendInviteRows(client, account)
         when {
             user?.getOrNull() != null -> LinkRow(stringResource(R.string.feedback_open), "open_feedback") { open("/profile/feedback") }
             user != null -> LinkRow(stringResource(R.string.support_contact), "contact_support") { openUrl(SUPPORT) }
