@@ -555,8 +555,11 @@ struct CityTripView: View {
   private func row(_ stop: CityTrip.Stop, city: String, number: Int, day: Int, chosen: Bool, timed: Bool = false) -> some View {
     let meta = (timed ? [stop.area] : [stop.time, stop.area]).compactMap { $0 }.joined(separator: " · ")
     return HStack(alignment: .top, spacing: 12) {
-      PlacePhoto(source: .lookAround(stop.mapPlace(in: city), size: TripCard.photo)) {
-        palette.tripDay(day).opacity(0.22)
+      let place = stop.mapPlace(in: city)
+      PlacePhoto(source: .lookAround(place, size: TripCard.photo)) {
+        palette.tripDay(day).opacity(0.22).overlay {
+          if let emoji = place.emoji { Text(emoji).font(.system(size: 27)) } else { PlacePinGlyph(width: 18).foregroundStyle(palette.tripDay(day)) }
+        }
       }
       .frame(width: TripCard.photo, height: TripCard.photo)
       .clipShape(RoundedRectangle(cornerRadius: ShelvrStyle.Radius.tile, style: .continuous))
