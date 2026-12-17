@@ -418,7 +418,7 @@ async function grantOnce(
     if (access.promoUntil <= Date.now()) {
       return { kind: "rewarded" };
     }
-    return await confirmGranted(ctx, referrerId, grant.coverUntil, key);
+    return await confirmGranted(ctx, referrerId, access.promoUntil, key);
   }
   if (access.kind === "renewing") {
     return { kind: "wait", renewsAt: access.until };

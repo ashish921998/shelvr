@@ -920,6 +920,41 @@ describe("invite codes", () => {
     );
   });
 
+  it("confirms the sharer's own Pro through the later month that landed", async () => {
+    const f = await fixture();
+    const revenueCat = stubRevenueCat({
+      answers: ["dropped", "lost"],
+      planAfterFirstPost: { until: f.joinedAt + 90 * DAY, renewing: false },
+    });
+    const blockedUntil = f.joinedAt + 51 * HOUR;
+    await f.backend.run(async (ctx) => {
+      await ctx.db.insert("subscriptions", {
+        userId: f.referrer.userId,
+        status: "pro",
+        expiresAt: f.joinedAt + 90 * DAY,
+        eventTimestampMs: blockedUntil,
+        updatedAt: Date.now(),
+      });
+    });
+    await f.redeem(f.code);
+    await f.saveAt(30);
+    await settleFor(f, f.joinedAt + 50 * HOUR - Date.now());
+    expect(await f.invite()).toMatchObject({ status: "granting" });
+
+    await f.drain();
+    expect(await f.invite()).toMatchObject({ status: "rewarded" });
+    expect(revenueCat.posts).toHaveLength(2);
+    const sub = await f.backend.run((ctx) =>
+      ctx.db
+        .query("subscriptions")
+        .withIndex("by_user", (q) => q.eq("userId", f.referrer.userId))
+        .unique(),
+    );
+    expect(sub!.expiresAt).toBeGreaterThanOrEqual(
+      revenueCat.posts[1]! - 60_000,
+    );
+  });
+
   it("stacks the next friend's month on a grant RevenueCat was slow to show", async () => {
     const f = await fixture();
     const revenueCat = stubRevenueCat({ staleReadsAfterPost: 2 });
