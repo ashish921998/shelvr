@@ -1,0 +1,75 @@
+import type { Metadata } from "next";
+
+import AppStoreButton from "@/components/AppStoreButton";
+import Logo from "@/components/common/Logo";
+import { APP_LINK_ORIGIN } from "@/lib/appLinkOrigin";
+import { inviteCodeFrom } from "@/lib/inviteCode";
+
+type PageProps = { params: Promise<{ code: string }> };
+
+const TITLE = "You're invited to Shelvr";
+const HEADLINE = "Save the places from reels and TikToks";
+const PITCH =
+  "Shelvr puts them on a map of their city, ready for a date night or a trip.";
+const DESCRIPTION = `${HEADLINE}. ${PITCH}`;
+
+export async function generateMetadata({
+  params,
+}: PageProps): Promise<Metadata> {
+  const { code } = await params;
+  return {
+    title: `${TITLE} — Shelvr`,
+    description: DESCRIPTION,
+    alternates: { canonical: `${APP_LINK_ORIGIN}/invite/${code}` },
+    robots: { index: false, follow: false },
+    openGraph: {
+      title: TITLE,
+      description: DESCRIPTION,
+      url: `${APP_LINK_ORIGIN}/invite/${code}`,
+      siteName: "Shelvr",
+    },
+  };
+}
+
+export default async function InvitePage({ params }: PageProps) {
+  const code = inviteCodeFrom((await params).code);
+
+  return (
+    <main className="min-h-screen bg-paper">
+      <div className="container max-w-xl py-10 sm:py-16">
+        <Logo />
+
+        <div className="mt-10 rounded-3xl border border-line bg-card p-6 shadow-[0_20px_60px_rgba(43,36,24,0.08)] sm:p-8">
+          <p className="text-xs font-semibold uppercase tracking-[0.08em] text-shelf">
+            {TITLE}
+          </p>
+          <h1 className="mt-2 font-display text-2xl text-ink sm:text-3xl">
+            {HEADLINE}
+          </h1>
+          <p className="mt-3 text-[15px] leading-7 text-ink/90">{PITCH}</p>
+
+          {code ? (
+            <div className="mt-6 rounded-2xl border border-line bg-paper p-5">
+              <p className="text-sm text-muted">Your invite code</p>
+              <p className="mt-1 font-mono text-3xl font-semibold tracking-[0.18em] text-ink">
+                {code}
+              </p>
+              <p className="mt-3 text-sm leading-6 text-ink/90">
+                Get Shelvr and sign in. Then open Profile, tap{" "}
+                <strong>Got an invite code?</strong> and enter it within 7 days.
+              </p>
+            </div>
+          ) : (
+            <p className="mt-6 text-sm text-muted">
+              This invite link is incomplete. Ask your friend to send it again.
+            </p>
+          )}
+
+          <div className="mt-6">
+            <AppStoreButton source="invite" compact />
+          </div>
+        </div>
+      </div>
+    </main>
+  );
+}

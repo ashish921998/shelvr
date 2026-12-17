@@ -12,11 +12,12 @@ import {
   scheduleCaptureRetry,
 } from "./model/posthogCapture";
 import { reconcileRevenueCatCustomers } from "./model/revenuecatReconcile";
+import { revenueCat, revenueCatSecretKey } from "./model/revenuecatPromo";
 
 const DAY_MS = 86_400_000;
 const MAX_DAYS = 3650;
-const REVENUECAT_TIMEOUT_MS = 10_000;
 const EMAIL_PAGE = 10;
+const GRANT_FAILED = "creator_pro_grant_failed";
 
 async function liveUsersWithEmail(
   ctx: QueryCtx,
@@ -56,42 +57,6 @@ export const liveUserByEmail = internalQuery({
     return { status: "found", userId };
   },
 });
-
-function revenueCatSecretKey(): string | undefined {
-  if (env.REVENUECAT_SECRET_API_KEY) return env.REVENUECAT_SECRET_API_KEY;
-  const shared = env.REVENUECAT_API_KEY;
-  return shared?.startsWith("sk_") ? shared : undefined;
-}
-
-type RevenueCatOutcome = "ok" | "refused" | "unanswered";
-
-async function revenueCat(
-  path: string,
-  key: string,
-  init: { method: "GET" } | { method: "POST"; body: unknown },
-): Promise<RevenueCatOutcome> {
-  let status: number;
-  try {
-    const response = await fetch(`https://api.revenuecat.com/v1/${path}`, {
-      method: init.method,
-      headers: {
-        Authorization: `Bearer ${key}`,
-        "Content-Type": "application/json",
-      },
-      ...(init.method === "POST" ? { body: JSON.stringify(init.body) } : {}),
-      signal: AbortSignal.timeout(REVENUECAT_TIMEOUT_MS),
-    });
-    status = response.status;
-  } catch {
-    status = 0;
-  }
-  if (status >= 200 && status < 300) return "ok";
-  logEvent("error", "creator_pro_grant_failed", {
-    method: init.method,
-    http_status: status,
-  });
-  return status >= 400 && status < 500 ? "refused" : "unanswered";
-}
 
 const MAX_TAG_ATTEMPTS = 3;
 
@@ -163,7 +128,12 @@ async function requestGrant(
   const entitlement = encodeURIComponent(
     env.REVENUECAT_ENTITLEMENT_ID || "Shelvr Pro",
   );
-  const read = await revenueCat(subscriber, key, { method: "GET" });
+  const read = await revenueCat(
+    subscriber,
+    key,
+    { method: "GET" },
+    GRANT_FAILED,
+  );
   if (read !== "ok") {
     throw new Error(
       "RevenueCat could not read this customer. Nothing was granted.",
@@ -177,6 +147,7 @@ async function requestGrant(
       method: "POST",
       body: { end_time_ms: coverUntil },
     },
+    GRANT_FAILED,
   );
   if (post === "refused") {
     throw new Error("RevenueCat refused the grant. Nothing was granted.");

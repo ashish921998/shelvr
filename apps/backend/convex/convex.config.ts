@@ -40,6 +40,7 @@ const app = defineApp({
     PLAN_VOTE_PUSH_ENABLED: v.optional(v.string()),
     FCM_SERVICE_ACCOUNT: v.optional(v.string()),
     FREE_SAVES_ENABLED: v.optional(v.string()),
+    INVITES_ENABLED: v.optional(v.string()),
     SERPAPI_KEY: v.optional(v.string()),
     YOUTUBE_API_KEY: v.optional(v.string()),
     TREG_API_KEY: v.optional(v.string()),

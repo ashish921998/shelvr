@@ -299,6 +299,16 @@ async function deleteUserOwnedDataBatch(
 
   if (!(await deleteFeedbackBatch(ctx, userId))) return false;
 
+  if (!(await deleteInvitesBatch(ctx, userId))) return false;
+
+  await deleteSingleRows(ctx, userId);
+  return true;
+}
+
+async function deleteSingleRows(
+  ctx: MutationCtx,
+  userId: Id<"users">,
+): Promise<void> {
   const sub = await ctx.db
     .query("subscriptions")
     .withIndex("by_user", (q) => q.eq("userId", userId))
@@ -316,7 +326,31 @@ async function deleteUserOwnedDataBatch(
   if (survey !== null) {
     await ctx.db.delete(survey._id);
   }
-  return true;
+}
+
+async function deleteInvitesBatch(
+  ctx: MutationCtx,
+  userId: Id<"users">,
+): Promise<boolean> {
+  const rows = [
+    ...(await ctx.db
+      .query("inviteCodes")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .take(DELETE_BATCH)),
+    ...(await ctx.db
+      .query("invites")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .take(DELETE_BATCH)),
+    ...(await ctx.db
+      .query("invites")
+      .withIndex("by_referrer_and_status", (q) => q.eq("referrerId", userId))
+      .take(DELETE_BATCH)),
+  ];
+  const ids = new Set(rows.map((row) => row._id));
+  for (const id of ids) {
+    await ctx.db.delete(id);
+  }
+  return rows.length < DELETE_BATCH;
 }
 
 async function deleteSavePlacesBatch(

@@ -787,4 +787,30 @@ export default defineSchema({
       "resendAttempts",
     ])
     .index("by_resendStatus_attempts", ["resendStatus", "resendAttempts"]),
+
+  inviteCodes: defineTable({
+    userId: v.id("users"),
+    code: v.string(),
+  })
+    .index("by_user", ["userId"])
+    .index("by_code", ["code"]),
+
+  invites: defineTable({
+    userId: v.id("users"),
+    referrerId: v.id("users"),
+    status: v.union(
+      v.literal("pending"),
+      v.literal("lapsed"),
+      v.literal("capped"),
+      v.literal("granting"),
+      v.literal("rewarded"),
+      v.literal("failed"),
+    ),
+    checkAt: v.number(),
+    claimedAt: v.optional(v.number()),
+    coverUntil: v.optional(v.number()),
+  })
+    .index("by_user", ["userId"])
+    .index("by_referrer_and_status", ["referrerId", "status"])
+    .index("by_referrer_and_claimedAt", ["referrerId", "claimedAt"]),
 });
