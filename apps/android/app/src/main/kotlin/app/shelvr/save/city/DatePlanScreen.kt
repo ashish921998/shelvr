@@ -109,7 +109,7 @@ internal class DatePlanning : ViewModel() {
 }
 
 @Composable
-fun DatePlanScreen(city: String, listId: String?, day: PlanDay?, navigator: CityNavigator) {
+fun DatePlanScreen(city: String, listId: String?, day: PlanDay?, navigator: CityNavigator, openOther: ((String) -> Unit)? = null) {
     val backend = rememberCityBackend()
     val planning = viewModel<DatePlanning>()
     val scope = rememberCoroutineScope()
@@ -125,6 +125,8 @@ fun DatePlanScreen(city: String, listId: String?, day: PlanDay?, navigator: City
     }
     var state by rememberSaveable(stateSaver = dateSaver) { mutableStateOf<DateState>(DateState.Picking()) }
     var picking by remember { mutableStateOf(false) }
+    val kinds = if (listId == null) backend.collect<List<String>>(CityCalls.dateKinds(city), city).value else null
+    val noKinds = kinds is Loaded.Ready && kinds.value.isEmpty()
     LaunchedEffect(planning.result) { planning.consume()?.let { state = it } }
     fun generate(kind: String, firstSpot: DateStart? = null) {
         if (planning.running) return
@@ -164,7 +166,11 @@ fun DatePlanScreen(city: String, listId: String?, day: PlanDay?, navigator: City
                 }
             }
             when (val current = if (planning.running) DateState.Planning else state) {
-                is DateState.Picking -> KindPicker(current, { picking = true }, ::generate)
+                is DateState.Picking -> if (noKinds) {
+                    NoKinds(city, { picking = true }, openOther?.let { open -> { open("/add-spots") } })
+                } else {
+                    KindPicker(current, { picking = true }, ::generate)
+                }
                 DateState.Planning -> {
                     Loading()
                     Text(
@@ -194,6 +200,24 @@ fun DatePlanScreen(city: String, listId: String?, day: PlanDay?, navigator: City
         FirstSpotSheet(city, listId, { picking = false }) { spot ->
             picking = false
             generate("surprise", spot)
+        }
+    }
+}
+
+@Composable
+private fun NoKinds(city: String, pickFirst: () -> Unit, addSpots: (() -> Unit)?) {
+    val backend = rememberCityBackend()
+    val starts = backend.collect<List<DateStart>>(CityCalls.dateStarts(city, null), city).value
+    val hasStarts = starts is Loaded.Ready && starts.value.isNotEmpty()
+    Column(Modifier.fillMaxWidth().padding(16.dp).testTag("date_no_kinds"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        EmptyState(Icons.Filled.Favorite, stringResource(R.string.date_no_anchor_title), copy(R.string.datePlan_needsSaves, "city" to city))
+        if (hasStarts) PrimaryButton(stringResource(R.string.date_pick_first), pickFirst, Modifier.fillMaxWidth().testTag("date_no_kinds_pick_first"))
+        addSpots?.let { add ->
+            if (hasStarts) {
+                OutlinedButton(onClick = add, modifier = Modifier.fillMaxWidth().testTag("date_no_kinds_add")) { Text(stringResource(R.string.addSheet_title)) }
+            } else {
+                PrimaryButton(stringResource(R.string.addSheet_title), add, Modifier.fillMaxWidth().testTag("date_no_kinds_add"))
+            }
         }
     }
 }

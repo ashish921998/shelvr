@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import app.shelvr.kit.library.LibraryJson
 import app.shelvr.kit.library.PlaceEdits
 import app.shelvr.kit.library.PlaceMatches
+import app.shelvr.kit.library.SaveSpots
 import app.shelvr.save.R
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
@@ -116,10 +117,14 @@ fun PlaceEditorScreen(id: String, repository: LibraryRepository, back: () -> Uni
                 contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = padding.calculateTopPadding() + 8.dp, bottom = padding.calculateBottomPadding() + 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                val unmapped = SaveSpots.of(current.places, current.places).unmapped.toSet()
                 itemsIndexed(current.places, key = { index, place -> "$index-${place.name}" }) { index, place ->
                     Column(Modifier.fillMaxWidth().testTag("edit_place_row")) {
                         Text(place.name, style = MaterialTheme.typography.titleMedium)
                         place.city?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        if (place.name in unmapped) {
+                            Text(stringResource(R.string.spots_notOnMap), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                         Row {
                             TextButton(onClick = {
                                 replacing = index
