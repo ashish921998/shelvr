@@ -60,6 +60,8 @@ export const getInvite = authedQuery({
       redeemUntil: v.union(v.number(), v.null()),
       earnedMonths: v.number(),
       pendingFriends: v.number(),
+      yearlyCap: v.number(),
+      claimedThisYear: v.number(),
     }),
   ),
   handler: async (ctx) => {
@@ -88,6 +90,14 @@ export const getInvite = authedQuery({
         q.eq("referrerId", userId).eq("status", "pending"),
       )
       .take(COUNT_LIMIT);
+    const claimedThisYear = await ctx.db
+      .query("invites")
+      .withIndex("by_referrer_and_claimedAt", (q) =>
+        q
+          .eq("referrerId", userId)
+          .gte("claimedAt", Date.now() - INVITE_YEAR_MS),
+      )
+      .take(INVITE_YEARLY_CAP);
     return {
       code: code?.code ?? null,
       redeemUntil:
@@ -96,6 +106,8 @@ export const getInvite = authedQuery({
           : null,
       earnedMonths: rewarded.length + banked.length,
       pendingFriends: pending.length,
+      yearlyCap: INVITE_YEARLY_CAP,
+      claimedThisYear: claimedThisYear.length,
     };
   },
 });
