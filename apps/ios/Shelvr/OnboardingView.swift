@@ -536,8 +536,12 @@ struct OnboardingAnswers: Equatable {
 private struct OnboardingAllSet: View {
   let answers: OnboardingAnswers
   let done: () -> Void
+  @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
   @Environment(\.palette) private var palette
+  @State private var invite: InviteState?
+  @State private var redeemClock = Date.now
+  @State private var redeeming = false
 
   var body: some View {
     ScrollView {
@@ -557,9 +561,33 @@ private struct OnboardingAllSet: View {
     .background(palette.background.ignoresSafeArea())
     .foregroundStyle(palette.foreground)
     .safeAreaInset(edge: .bottom) {
-      Button(copy("onboardingAllSet.open"), action: done)
-        .buttonStyle(ShelvrPrimaryStyle())
-        .padding(.horizontal, ShelvrStyle.Space.focus).padding(.vertical, ShelvrStyle.Space.related).background(palette.background)
+      VStack(spacing: 0) {
+        Button(copy("onboardingAllSet.open"), action: done)
+          .buttonStyle(ShelvrPrimaryStyle())
+        if invite?.canRedeem(at: redeemClock) == true {
+          Button { redeeming = true } label: {
+            Text(copy("friendInvite.redeemRow")).font(.subheadline).foregroundStyle(palette.muted)
+              .frame(maxWidth: .infinity, minHeight: 44)
+          }
+          .buttonStyle(.plain)
+          .accessibilityIdentifier("onboarding-redeem-invite")
+        }
+      }
+      .padding(.horizontal, ShelvrStyle.Space.focus).padding(.vertical, ShelvrStyle.Space.related).background(palette.background)
+    }
+    .sheet(isPresented: $redeeming) { RedeemInviteSheet().paletteSheet() }
+    .task(id: invite?.redeemUntil) {
+      while true {
+        let now = Date.now
+        redeemClock = now
+        guard let wait = invite?.secondsUntilRedeemCloses(at: now) else { return }
+        do { try await Task.sleep(for: .seconds(wait)) } catch { return }
+      }
+    }
+    .task {
+      do {
+        for try await state in backend.query("invites:getInvite", as: InviteState?.self) { invite = state }
+      } catch {}
     }
   }
 }
