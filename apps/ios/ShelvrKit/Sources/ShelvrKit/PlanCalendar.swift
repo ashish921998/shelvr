@@ -35,8 +35,26 @@ public struct SavedDatePlan: Decodable, Identifiable, Sendable {
 
     func matches(_ other: EveningStop) -> Bool {
       guard lat == other.lat, lng == other.lng else { return false }
-      if let appleId, let theirs = other.appleId { return appleId == theirs }
-      return name == other.name
+      if let mine = Self.storedAppleId(appleId), let theirs = Self.storedAppleId(other.appleId) { return mine == theirs }
+      return Self.serverTidy(name, max: 80) == Self.serverTidy(other.name, max: 80)
+    }
+
+    private static let serverSpaces: Set<UInt16> = [
+      0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x20, 0xA0, 0x1680, 0x2000, 0x2001, 0x2002, 0x2003, 0x2004, 0x2005,
+      0x2006, 0x2007, 0x2008, 0x2009, 0x200A, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF,
+    ]
+
+    static func serverTidy(_ text: String, max: Int) -> [UInt16] {
+      let words = text.utf16.split { serverSpaces.contains($0) }
+      var units = Array(words.joined(separator: [0x20]).prefix(max))
+      while units.last == 0x20 { units.removeLast() }
+      return units
+    }
+
+    private static func storedAppleId(_ id: String?) -> [UInt16]? {
+      guard let id else { return nil }
+      let tidy = serverTidy(id, max: 100)
+      return tidy.isEmpty ? nil : tidy
     }
   }
 
