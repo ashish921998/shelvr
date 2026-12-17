@@ -455,7 +455,7 @@ struct CityDateView: View {
   }
 
   private func saveKey(_ stops: [EveningStop], on day: PlanDay) -> String {
-    day.key + stops.map { "\($0.lat),\($0.lng)" }.joined(separator: ";")
+    day.key + stops.map { "\($0.lat),\($0.lng),\($0.appleId ?? $0.name)" }.joined(separator: ";")
   }
 
 

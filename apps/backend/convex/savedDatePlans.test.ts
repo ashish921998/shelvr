@@ -53,9 +53,8 @@ describe("saved date plans", () => {
       plan,
     );
     const date = "2026-12-06";
-    await member.t.mutation(api.savedDatePlans.updateDatePlan, {
+    const moved = await member.t.mutation(api.savedDatePlans.updateDatePlan, {
       planId,
-      revision: 0,
       date,
     });
     const edit = {
@@ -65,9 +64,8 @@ describe("saved date plans", () => {
         STOPS[1],
       ],
     };
-    await member.t.mutation(api.savedDatePlans.updateDatePlan, {
-      planId,
-      revision: 1,
+    const edited = await member.t.mutation(api.savedDatePlans.updateDatePlan, {
+      planId: moved,
       date,
       edit,
     });
@@ -76,12 +74,11 @@ describe("saved date plans", () => {
         from: date,
         to: date,
       }),
-    ).toMatchObject([{ _id: planId, listId, date, revision: 2, ...edit }]);
+    ).toMatchObject([{ _id: edited, listId, date, ...edit }]);
     await member.t.mutation(api.sharedLists.leaveSharedList, { listId });
     await expect(
       member.t.mutation(api.savedDatePlans.updateDatePlan, {
-        planId,
-        revision: 2,
+        planId: edited,
         date: plan.date,
       }),
     ).rejects.toThrow();
@@ -93,7 +90,7 @@ describe("saved date plans", () => {
     ).toMatchObject([{ userId: member.userId, city: "Lisbon" }]);
   });
 
-  it("edits a full day in place, rejects stale or foreign edits and rolls back a failed move", async () => {
+  it("edits a full day atomically, rejects stale or foreign edits and rolls back a failed move", async () => {
     const { a, b } = await setup();
     const date = "2026-12-05";
     const target = "2026-12-06";
@@ -119,20 +116,18 @@ describe("saved date plans", () => {
         STOPS[1],
       ],
     };
-    const args = { planId, revision: 0, date, edit };
+    const args = { planId, date, edit };
     await expect(
       b.t.mutation(api.savedDatePlans.updateDatePlan, args),
     ).rejects.toThrow("Plan not found");
-    expect(await a.t.mutation(api.savedDatePlans.updateDatePlan, args)).toBe(
-      planId,
-    );
+    const edited = await a.t.mutation(api.savedDatePlans.updateDatePlan, args);
+    await a.t.mutation(api.savedDatePlans.deleteDatePlan, { planId });
     await expect(
       a.t.mutation(api.savedDatePlans.updateDatePlan, args),
-    ).rejects.toThrow("Plan changed");
+    ).rejects.toThrow("Plan not found");
     await expect(
       a.t.mutation(api.savedDatePlans.updateDatePlan, {
-        planId,
-        revision: 1,
+        planId: edited,
         date: target,
       }),
     ).rejects.toThrow("at most 5");
@@ -141,9 +136,8 @@ describe("saved date plans", () => {
       to: date,
     });
     expect(rows).toHaveLength(5);
-    expect(rows.find((row) => row._id === planId)).toMatchObject({
+    expect(rows.find((row) => row._id === edited)).toMatchObject({
       ...edit,
-      revision: 1,
       date,
     });
   });
@@ -159,26 +153,23 @@ describe("saved date plans", () => {
       });
     const reversed = await save(date, [...STOPS].reverse());
     const planId = await save("2026-12-05", STOPS);
-    expect(
-      await a.t.mutation(api.savedDatePlans.updateDatePlan, {
-        planId,
-        revision: 0,
-        date,
-      }),
-    ).toBe(planId);
+    const moved = await a.t.mutation(api.savedDatePlans.updateDatePlan, {
+      planId,
+      date,
+    });
+    await a.t.mutation(api.savedDatePlans.deleteDatePlan, { planId });
     const same = await save("2026-12-07", STOPS);
     expect(
       await a.t.mutation(api.savedDatePlans.updateDatePlan, {
         planId: same,
-        revision: 0,
         date,
       }),
-    ).toBe(planId);
+    ).toBe(moved);
     const rows = await a.t.query(api.savedDatePlans.listDatePlansBetween, {
       from: "2026-12-05",
       to: "2026-12-07",
     });
-    expect(rows.map((row) => row._id)).toEqual([reversed, planId]);
+    expect(rows.map((row) => row._id)).toEqual([reversed, moved]);
   });
 
   it("saves, lists and deletes a plan", async () => {

@@ -159,7 +159,7 @@ func titlesADinnerByWhatComesAfter(category: String?, name: String, title: Strin
 
 @Test func calendarKeepsSharedCoffeeDateContextAndReversedArtwork() throws {
   let json = """
-    {"_id":"p","city":"Miami","date":"2026-12-19","listId":"list","kind":"lowkey","revision":2,"stops":[
+    {"_id":"p","city":"Miami","date":"2026-12-19","listId":"list","kind":"lowkey","stops":[
       {"name":"Bayfront","lat":1,"lng":2,"category":"Park","slot":"second"},
       {"name":"Panther","lat":3,"lng":4,"slot":"first"}]}
     """
@@ -168,7 +168,6 @@ func titlesADinnerByWhatComesAfter(category: String?, name: String, title: Strin
   #expect(PlanRoutes.listID(link) == "list")
   #expect(PlanRoutes.allowedWithoutPersonalAccess(link))
   #expect(PlanRoutes.savedDateID(link) == "p")
-  #expect(saved.revision == 2)
   #expect(saved.look == DateLook(titleKey: "datePlan.titleWalk", cover: "plan-coffee"))
   let kind = try #require(saved.kind)
   #expect(saved.evening.map { $0.placeKind(dateKind: kind) } == [.activities, .coffee])
@@ -176,4 +175,12 @@ func titlesADinnerByWhatComesAfter(category: String?, name: String, title: Strin
   let fields = try #require(saved.evening.first?.savedFields)
   #expect(fields["slot"] as? String == "second")
   #expect(fields["category"] as? String == "Park")
+}
+
+@Test func distinctVenuesAtOneAddressDoNotDiscardAnEdit() throws {
+  let json = #"{"_id":"p","city":"Miami","date":"2026-12-19","stops":[{"name":"Cafe","lat":1,"lng":2,"appleId":"A"}]}"#
+  let plan = try JSONDecoder().decode(SavedDatePlan.self, from: Data(json.utf8))
+  let other = EveningStop(slot: "first", source: "save", itemId: nil, name: "Cafe", lat: 1, lng: 2, appleId: "B", area: nil, why: nil)
+  #expect(!plan.matches([other]))
+  #expect(!plan.hasSamePlaces([other]))
 }

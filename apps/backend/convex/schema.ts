@@ -573,7 +573,6 @@ export default defineSchema({
     stops: v.array(savedDateStopValidator),
     listId: v.optional(v.id("sharedLists")),
     kind: v.optional(dateKindValidator),
-    revision: v.optional(v.number()),
     createdAt: v.optional(v.number()),
   }).index("by_user_and_date", ["userId", "date"]),
 

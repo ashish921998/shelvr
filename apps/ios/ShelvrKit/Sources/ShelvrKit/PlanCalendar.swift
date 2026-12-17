@@ -32,6 +32,12 @@ public struct SavedDatePlan: Decodable, Identifiable, Sendable {
     public private(set) var appleId: String? = nil
     public private(set) var category: String? = nil
     public private(set) var slot: String? = nil
+
+    func matches(_ other: EveningStop) -> Bool {
+      guard lat == other.lat, lng == other.lng else { return false }
+      if let appleId, let theirs = other.appleId { return appleId == theirs }
+      return name == other.name
+    }
   }
 
   public let _id: String
@@ -40,16 +46,19 @@ public struct SavedDatePlan: Decodable, Identifiable, Sendable {
   public let stops: [Stop]
   public private(set) var listId: String? = nil
   public private(set) var kind: String? = nil
-  public private(set) var revision: Int? = nil
   public var id: String { _id }
 
   public func matches(_ evening: [EveningStop]) -> Bool {
-    stops.count == evening.count && zip(stops, evening).allSatisfy { $0.lat == $1.lat && $0.lng == $1.lng }
+    stops.count == evening.count && zip(stops, evening).allSatisfy { $0.matches($1) }
   }
 
   public func hasSamePlaces(_ evening: [EveningStop]) -> Bool {
-    func sorted(_ points: [[Double]]) -> [[Double]] { points.sorted { $0.lexicographicallyPrecedes($1) } }
-    return sorted(stops.map { [$0.lat, $0.lng] }) == sorted(evening.map { [$0.lat, $0.lng] })
+    var remaining = evening
+    for stop in stops {
+      guard let index = remaining.firstIndex(where: stop.matches) else { return false }
+      remaining.remove(at: index)
+    }
+    return remaining.isEmpty
   }
 }
 
@@ -89,7 +98,7 @@ extension Backend {
   }
 
   private func updateDatePlan(_ plan: SavedDatePlan, day: PlanDay, edit: sending [String: ConvexEncodable?]?) async throws -> String {
-    var args: [String: ConvexEncodable?] = ["planId": plan.id, "revision": Double(plan.revision ?? 0), "date": day.key]
+    var args: [String: ConvexEncodable?] = ["planId": plan.id, "date": day.key]
     if let edit { args["edit"] = edit }
     return try await client.mutation("savedDatePlans:updateDatePlan", with: args)
   }

@@ -22,7 +22,6 @@ const savedDatePlanValidator = v.object({
   stops: v.array(savedDateStopValidator),
   listId: v.optional(v.id("sharedLists")),
   kind: v.optional(dateKindValidator),
-  revision: v.optional(v.number()),
 });
 
 type Plan = Doc<"savedDatePlans">;
@@ -120,7 +119,6 @@ function sameStops(left: Plan["stops"], right: Plan["stops"]) {
 export const updateDatePlan = authedMutation({
   args: {
     planId: v.id("savedDatePlans"),
-    revision: v.number(),
     date: v.string(),
     edit: v.optional(
       v.object({
@@ -133,7 +131,6 @@ export const updateDatePlan = authedMutation({
   handler: async (ctx, args) => {
     const plan = await ctx.db.get(args.planId);
     if (!plan || plan.userId !== ctx.userId) throw new Error("Plan not found");
-    if ((plan.revision ?? 0) !== args.revision) throw new Error("Plan changed");
     await requireAccess(ctx, plan.listId);
     const stops = args.edit
       ? await checkedStops(ctx, args.edit.stops)
@@ -154,13 +151,15 @@ export const updateDatePlan = authedMutation({
       return match._id;
     }
     await checkLimit(ctx, others.length);
-    await ctx.db.patch(plan._id, {
+    await ctx.db.delete(plan._id);
+    return ctx.db.insert("savedDatePlans", {
+      userId: ctx.userId,
+      city: plan.city,
+      listId: plan.listId,
       date: args.date,
       stops,
       kind,
-      revision: args.revision + 1,
     });
-    return plan._id;
   },
 });
 
@@ -183,14 +182,13 @@ export const listDatePlansBetween = authedQuery({
         q.eq("userId", ctx.userId).gte("date", args.from).lte("date", args.to),
       )
       .take(LIST_PAGE_MAX);
-    return plans.map(({ _id, city, date, stops, listId, kind, revision }) => ({
+    return plans.map(({ _id, city, date, stops, listId, kind }) => ({
       _id,
       city,
       date,
       stops,
       listId,
       kind,
-      revision,
     }));
   },
 });
