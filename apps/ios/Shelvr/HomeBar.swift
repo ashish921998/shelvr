@@ -31,7 +31,7 @@ struct HomeBar: View {
       .accessibilityLabel(copy("common.add"))
       .accessibilityShowsLargeContentViewer { Label(copy("common.add"), systemImage: "plus") }
 
-      actionButton(copy("plan.goOut"), symbol: "figure.walk", action: goOut)
+      actionButton(copy("plan.goOut"), symbol: "signpost.right.and.left.fill", action: goOut)
     }
     .padding(6)
     .background {

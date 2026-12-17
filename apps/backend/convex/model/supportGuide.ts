@@ -2,7 +2,7 @@ export const SUPPORT_GUIDE = `# What Shelvr is
 
 Shelvr is an iPhone app for saving the places people find in Instagram Reels, TikToks and other links, then using them. A person shares a post to Shelvr, Shelvr reads it, finds the places it names and files them under their city. Places show on the Map and on each city's page, where the person can plan a date or a trip.
 
-The floating bar has three buttons. On Map, tap the bookmark on the left to open Library. In Library, tap the folded map on the left to return to Map. Tap the plus (+) in the middle to open Add spots. The walking figure on the right opens "Go out" to start a plan for a city.
+The floating bar has three buttons. On Map, tap the bookmark on the left to open Library. In Library, tap the folded map on the left to return to Map. Tap the plus (+) in the middle to open Add spots. The signpost on the right opens "Go out" to start a plan for a city.
 
 To search, open Library and tap the magnifying glass just left of Profile at the top right. On versions with a "Search your saves" bar, tap that bar. Enter a place name and optionally tap a city to filter results. In Library, tap a city photo to open it or "See all" beside Cities to browse every city. Tap "All saves" beside Recents for the full list.
 

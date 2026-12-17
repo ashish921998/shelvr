@@ -49,9 +49,7 @@ describe("Shelvr help", () => {
     expect(SUPPORT_GUIDE).not.toContain("Explore and Search");
     expect(SUPPORT_GUIDE).toContain("On Map, tap the bookmark");
     expect(SUPPORT_GUIDE).toContain("In Library, tap the folded map");
-    expect(SUPPORT_GUIDE).toContain(
-      'walking figure on the right opens "Go out"',
-    );
+    expect(SUPPORT_GUIDE).toContain('signpost on the right opens "Go out"');
   });
 
   it("answers using only the guide, recent chat and current question", async () => {
