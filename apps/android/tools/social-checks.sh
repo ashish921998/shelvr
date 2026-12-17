@@ -276,7 +276,13 @@ for ((i = 0; i < 4; i++)); do
   adb shell input swipe 540 1800 540 600 300
   sleep 1
 done
-tap sign_out
+for ((i = 0; i < 3; i++)); do
+  tap sign_out
+  for ((j = 0; j < 10; j++)); do
+    has sign_in_anonymous && break 2
+    sleep 1
+  done
+done
 wait_for sign_in_anonymous "" 60
 tap sign_in_anonymous
 signed_in
