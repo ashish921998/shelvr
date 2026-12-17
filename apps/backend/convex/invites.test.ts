@@ -334,6 +334,23 @@ describe("invite codes", () => {
     expect(await f.sharerView()).toMatchObject({ code: f.code });
   });
 
+  it("tells the web invite page whether invites are on", async () => {
+    const backend = newConvexTest();
+    const read = async () => {
+      const response = await backend.fetch("/invites/enabled");
+      return {
+        body: (await response.json()) as unknown,
+        cache: response.headers.get("cache-control"),
+      };
+    };
+    expect(await read()).toEqual({
+      body: { enabled: true },
+      cache: "public, max-age=60",
+    });
+    vi.stubEnv("INVITES_ENABLED", "");
+    expect((await read()).body).toEqual({ enabled: false });
+  });
+
   it("shows nothing and refuses codes while the switch is off", async () => {
     const f = await fixture();
     vi.stubEnv("INVITES_ENABLED", "");

@@ -4,6 +4,7 @@ import AppStoreButton from "@/components/AppStoreButton";
 import Logo from "@/components/common/Logo";
 import { APP_LINK_ORIGIN } from "@/lib/appLinkOrigin";
 import { inviteCodeFrom } from "@/lib/inviteCode";
+import { invitesEnabled } from "@/lib/invitesEnabled";
 
 type PageProps = { params: Promise<{ code: string }> };
 
@@ -34,6 +35,7 @@ export async function generateMetadata({
 
 export default async function InvitePage({ params }: PageProps) {
   const code = inviteCodeFrom((await params).code);
+  const enabled = await invitesEnabled();
 
   return (
     <main className="min-h-screen bg-paper">
@@ -49,7 +51,7 @@ export default async function InvitePage({ params }: PageProps) {
           </h1>
           <p className="mt-3 text-[15px] leading-7 text-ink/90">{PITCH}</p>
 
-          {code ? (
+          {!enabled ? null : code ? (
             <div className="mt-6 rounded-2xl border border-line bg-paper p-5">
               <p className="text-sm text-muted">Your invite code</p>
               <p className="mt-1 font-mono text-3xl font-semibold tracking-[0.18em] text-ink">

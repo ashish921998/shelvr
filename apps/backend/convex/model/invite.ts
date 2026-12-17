@@ -1,4 +1,5 @@
 import type { Doc, Id } from "../_generated/dataModel";
+import { env } from "../_generated/server";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 
 const DAY_MS = 86_400_000;
@@ -7,6 +8,10 @@ export const INVITE_REWARD_DAYS = 30;
 export const INVITE_YEARLY_CAP = 12;
 export const INVITE_YEAR_MS = 365 * DAY_MS;
 export const INVITE_REDEEM_WINDOW_MS = 7 * DAY_MS;
+
+export function invitesEnabled(): boolean {
+  return env.INVITES_ENABLED === "true";
+}
 
 const CODE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 const CODE_LENGTH = 8;

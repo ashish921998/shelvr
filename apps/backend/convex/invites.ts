@@ -1,6 +1,5 @@
 import { v } from "convex/values";
 import {
-  env,
   internalAction,
   internalMutation,
   internalQuery,
@@ -17,6 +16,7 @@ import {
   INVITE_REDEEM_WINDOW_MS,
   INVITE_YEAR_MS,
   INVITE_YEARLY_CAP,
+  invitesEnabled,
   newInviteCode,
   normalizeInviteCode,
   rewardCoverUntil,
@@ -48,10 +48,6 @@ const redeemStatus = v.union(
   v.literal("try_later"),
   v.literal("unavailable"),
 );
-
-function invitesEnabled(): boolean {
-  return env.INVITES_ENABLED === "true";
-}
 
 export const getInvite = authedQuery({
   args: {},
