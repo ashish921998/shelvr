@@ -504,7 +504,8 @@ struct CityDateView: View {
 
   private var matchedMinute: Int?? {
     guard !showsSaved, replacing == nil, let stops = shownStops else { return nil }
-    return matchingPlans?.first { $0.matches(stops) }.map { $0.time?.minute }
+    let match = matchingPlans?.first { $0.matches(stops) } ?? matchingPlans?.first { $0.hasSamePlaces(stops) }
+    return match.map { $0.time?.minute }
   }
 
   private func chosenTime(keeping plan: SavedDatePlan?) -> SavedDateTime? {
@@ -616,7 +617,6 @@ struct CityDateView: View {
 
   private func edit(_ plan: SavedDatePlan) {
     replacing = plan
-    minutes = plan.time?.minute
     timeEdited = true
     saveFailure = nil
     anchor = plan.firstSpot
