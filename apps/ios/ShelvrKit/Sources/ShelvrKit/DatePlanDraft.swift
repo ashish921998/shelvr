@@ -138,4 +138,8 @@ extension Collection where Element == SavedDatePlan {
     let mine = inList(listID)
     return mine.first { $0.matches(stops) } ?? mine.first { $0.hasSamePlaces(stops) }
   }
+
+  public func savedStart(of stops: [EveningStop], inList listID: String?) -> Int?? {
+    counterpart(of: stops, inList: listID).map { $0.time?.minute }
+  }
 }

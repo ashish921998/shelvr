@@ -177,6 +177,19 @@ func titlesADinnerByWhatComesAfter(category: String?, name: String, title: Strin
   #expect(!day.inList(nil).holdsOtherOrder(of: stops, firstLocked: false))
 }
 
+@Test func aPlannerLeavesAnUntimedSavedDateWithoutATime() throws {
+  let date = try plan(kind: "lowkey", [stop("first", "Cafe A", lat: 1), stop("second", "Park B", lat: 2)])
+  let stops = try #require(date.stops(Evening(first: 0, second: 1), reversed: false))
+  let forward: [SavedDatePlan.Stop] = [.init(name: "Cafe A", lat: 1, lng: -80.2, area: nil), .init(name: "Park B", lat: 2, lng: -80.2, area: nil)]
+  let untimed = SavedDatePlan(_id: "u", city: "Miami", date: "2026-12-19", stops: Array(forward.reversed()))
+  let timed = SavedDatePlan(_id: "t", city: "Miami", date: "2026-12-19", stops: forward, listId: "l1", time: SavedDateTime(minute: 20 * 60))
+  let day = [untimed, timed]
+  #expect(day.savedStart(of: stops, inList: nil) == .some(nil))
+  #expect(day.savedStart(of: stops, inList: "l1") == .some(20 * 60))
+  #expect(day.savedStart(of: stops, inList: "l2") == nil)
+  #expect(([] as [SavedDatePlan]).savedStart(of: stops, inList: nil) == nil)
+}
+
 @Test func aSavedDateKeepsItsListAndTimeAndOlderRowsReadWithout() throws {
   let json = #"{"_id":"p","city":"Paris","date":"2027-03-28","stops":[],"listId":"l1","time":{"minute":1140,"timeZone":"Europe/Paris"}}"#
   let plan = try JSONDecoder().decode(SavedDatePlan.self, from: Data(json.utf8))

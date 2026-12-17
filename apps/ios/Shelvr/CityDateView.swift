@@ -514,9 +514,9 @@ struct CityDateView: View {
     if !timeEdited { minutes = matchedMinute ?? DateClock.suggestedStart(kind: plan.kind, on: day, now: .now) }
   }
 
-  private var matchedMinute: Int? {
+  private var matchedMinute: Int?? {
     guard !showsSaved, replacing == nil, let stops = shownStops else { return nil }
-    return dayPlans?.counterpart(of: stops, inList: planListID)?.time?.minute
+    return dayPlans?.savedStart(of: stops, inList: planListID)
   }
 
   private func matchSavedOrder() {
