@@ -2,8 +2,14 @@ import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { v } from "convex/values";
 import { authedMutation, authedQuery } from "./model/auth";
-import { dateKindValidator, savedDateStopValidator } from "./model/datePlan";
+import {
+  dateKindValidator,
+  type SavedDateTime,
+  savedDateStopValidator,
+  savedDateTimeValidator,
+} from "./model/datePlan";
 import { logEvent } from "./model/log";
+import { parseTimezoneInput } from "./model/notificationSchedule";
 import { rateLimiter } from "./model/rateLimiter";
 import { MAX_LISTS_PER_USER } from "./model/sharedLists";
 import { calendarDay, MAX_CITY_CHARS, tidyCity } from "./model/trip";
@@ -15,6 +21,7 @@ const MAX_SAVED_DATE_STOPS = 6;
 const MAX_PLANS_PER_DAY = 5;
 const MAX_RANGE_DAYS = 31;
 const LIST_PAGE_MAX = MAX_PLANS_PER_DAY * MAX_RANGE_DAYS;
+const MINUTES_PER_DAY = 24 * 60;
 
 const savedDatePlanValidator = v.object({
   _id: v.id("savedDatePlans"),
@@ -23,6 +30,7 @@ const savedDatePlanValidator = v.object({
   stops: v.array(savedDateStopValidator),
   listId: v.optional(v.id("sharedLists")),
   kind: v.optional(dateKindValidator),
+  time: v.optional(savedDateTimeValidator),
 });
 
 type Plan = Doc<"savedDatePlans">;
@@ -68,6 +76,21 @@ async function checkedStops(ctx: Writer, input: Plan["stops"]) {
   return stops;
 }
 
+function checkedTime(time: SavedDateTime | undefined) {
+  if (time === undefined) return undefined;
+  if (
+    !Number.isInteger(time.minute) ||
+    time.minute < 0 ||
+    time.minute >= MINUTES_PER_DAY
+  )
+    throw new Error("A start time is a minute of the day");
+  const timeZone = parseTimezoneInput(time.timeZone);
+  return {
+    minute: time.minute,
+    ...(timeZone !== undefined ? { timeZone } : {}),
+  };
+}
+
 async function plansOn(ctx: Writer, date: string) {
   if (calendarDay(date) === undefined)
     throw new Error("Date must be YYYY-MM-DD");
@@ -95,6 +118,7 @@ export const saveDatePlan = authedMutation({
     stops: v.array(savedDateStopValidator),
     listId: v.optional(v.id("sharedLists")),
     kind: v.optional(dateKindValidator),
+    time: v.optional(savedDateTimeValidator),
   },
   returns: v.id("savedDatePlans"),
   handler: async (ctx, args) => {
@@ -103,6 +127,7 @@ export const saveDatePlan = authedMutation({
     const city = /[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut;
     if (city === "") throw new Error("City required");
     const stops = await checkedStops(ctx, args.stops);
+    const time = checkedTime(args.time);
     await checkLimit(ctx, (await plansOn(ctx, args.date)).length);
     const planId = await ctx.db.insert("savedDatePlans", {
       userId: ctx.userId,
@@ -111,6 +136,7 @@ export const saveDatePlan = authedMutation({
       stops,
       listId: args.listId,
       kind: args.kind,
+      time,
     });
     logEvent("info", "date_plan_saved", { stops: stops.length });
     return planId;
@@ -143,6 +169,7 @@ export const updateDatePlan = authedMutation({
         stops: v.array(savedDateStopValidator),
       }),
     ),
+    time: v.optional(savedDateTimeValidator),
   },
   returns: v.id("savedDatePlans"),
   handler: async (ctx, args) => {
@@ -158,14 +185,18 @@ export const updateDatePlan = authedMutation({
       ? await checkedStops(ctx, args.edit.stops)
       : plan.stops;
     const kind = args.edit?.kind ?? plan.kind;
+    const time = checkedTime(args.time) ?? plan.time;
     const match = others.find(
       (row) =>
         currentList(row) === listId &&
         row.city === plan.city &&
         row.kind === kind &&
+        row.time?.minute === time?.minute &&
         sameStops(row.stops, stops),
     );
     if (match) {
+      if (time?.timeZone !== undefined && match.time?.timeZone === undefined)
+        await ctx.db.patch(match._id, { time });
       await ctx.db.delete(plan._id);
       return match._id;
     }
@@ -178,6 +209,7 @@ export const updateDatePlan = authedMutation({
       date: args.date,
       stops,
       kind,
+      time,
     });
   },
 });
@@ -209,6 +241,7 @@ export const listDatePlansBetween = authedQuery({
       stops: plan.stops,
       listId: currentList(plan),
       kind: plan.kind,
+      time: plan.time,
     }));
   },
 });

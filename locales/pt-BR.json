@@ -1909,7 +1909,7 @@
   "datePlan.when": "Quando",
   "datePlan.startTime": "Horário de início",
   "datePlan.addTime": "Adicionar horário",
-  "datePlan.timeNote": "O horário vai no seu convite. Seu calendário guarda o dia.",
+  "datePlan.timeNote": "Os horários são os de %{city}. O horário vai no seu convite e fica salvo com este encontro.",
   "datePlan.twoStops": "Duas paradas",
   "datePlan.reverse": "Inverter a ordem",
   "datePlan.unlockFirst": "Liberar a primeira parada",

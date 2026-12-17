@@ -1828,7 +1828,7 @@
   "datePlan.when": "Wann",
   "datePlan.startTime": "Beginn",
   "datePlan.addTime": "Uhrzeit hinzufügen",
-  "datePlan.timeNote": "Die Uhrzeit steht in deiner Einladung. Im Kalender bleibt der Tag.",
+  "datePlan.timeNote": "Uhrzeiten gelten vor Ort in %{city}. Die Uhrzeit steht in deiner Einladung und bleibt bei diesem Date.",
   "datePlan.twoStops": "Zwei Stopps",
   "datePlan.reverse": "Reihenfolge tauschen",
   "datePlan.unlockFirst": "Ersten Stopp freigeben",

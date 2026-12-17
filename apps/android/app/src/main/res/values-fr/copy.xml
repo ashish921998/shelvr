@@ -1912,7 +1912,7 @@
     <string name="datePlan_when" formatted="false">Quand</string>
     <string name="datePlan_startTime" formatted="false">Heure de début</string>
     <string name="datePlan_addTime" formatted="false">Ajouter une heure</string>
-    <string name="datePlan_timeNote" formatted="false">L’heure figure dans votre invitation. Votre calendrier garde le jour.</string>
+    <string name="datePlan_timeNote" formatted="false">Les heures sont celles de %{city}. L’heure figure dans votre invitation et reste avec ce rendez-vous.</string>
     <string name="datePlan_twoStops" formatted="false">Deux étapes</string>
     <string name="datePlan_reverse" formatted="false">Inverser l’ordre</string>
     <string name="datePlan_unlockFirst" formatted="false">Libérer la première étape</string>

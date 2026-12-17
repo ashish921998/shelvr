@@ -1750,7 +1750,7 @@
     <string name="datePlan_when" formatted="false">언제</string>
     <string name="datePlan_startTime" formatted="false">시작 시간</string>
     <string name="datePlan_addTime" formatted="false">시간 추가</string>
-    <string name="datePlan_timeNote" formatted="false">시간은 초대 메시지에 들어가요. 캘린더에는 날짜가 남아요.</string>
+    <string name="datePlan_timeNote" formatted="false">시간은 %{city} 현지 시간이에요. 시간은 초대 메시지에 들어가고 이 데이트에 저장돼요.</string>
     <string name="datePlan_twoStops" formatted="false">두 곳</string>
     <string name="datePlan_reverse" formatted="false">순서 바꾸기</string>
     <string name="datePlan_unlockFirst" formatted="false">첫 장소 고정 해제</string>
