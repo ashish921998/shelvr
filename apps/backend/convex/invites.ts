@@ -281,22 +281,37 @@ export const reserveMonth = internalMutation({
 export const settleGrant = internalMutation({
   args: {
     inviteId: v.id("invites"),
-    status: v.union(v.literal("rewarded"), v.literal("failed")),
+    outcome: v.union(
+      v.literal("rewarded"),
+      v.literal("refused"),
+      v.literal("failed"),
+    ),
   },
   returns: v.null(),
-  handler: async (ctx, { inviteId, status }) => {
+  handler: async (ctx, { inviteId, outcome }) => {
     const invite = await ctx.db.get(inviteId);
     if (invite === null || invite.status !== "granting") return null;
-    await ctx.db.patch(
-      inviteId,
-      status === "failed" ? { status, claimedAt: undefined } : { status },
-    );
-    logEvent(status === "rewarded" ? "info" : "error", `invite_${status}`, {});
+    if (outcome === "rewarded") {
+      await ctx.db.patch(inviteId, { status: "rewarded" });
+      logEvent("info", "invite_rewarded", {});
+      return null;
+    }
+    await ctx.db.patch(inviteId, {
+      status: "failed",
+      claimedAt: undefined,
+      ...(outcome === "refused" ? { coverUntil: undefined } : {}),
+    });
+    logEvent("error", "invite_failed", { outcome });
     return null;
   },
 });
 
-type GrantOutcome = "rewarded" | "failed" | "unanswered" | "stopped";
+type GrantOutcome =
+  | "rewarded"
+  | "refused"
+  | "failed"
+  | "unanswered"
+  | "stopped";
 
 async function grantOnce(
   ctx: ActionCtx,
@@ -334,7 +349,7 @@ async function grantOnce(
     { method: "POST", body: { end_time_ms: coverUntil } },
     "invite_reward_request_failed",
   );
-  if (post === "refused") return "failed";
+  if (post === "refused") return "refused";
   if (post === "unanswered") return "unanswered";
   await reconcileRevenueCatCustomers(ctx, [referrerId], Date.now(), {
     grantOnly: true,
@@ -372,7 +387,8 @@ export const grantReward = internalAction({
     }
     await ctx.runMutation(internal.invites.settleGrant, {
       inviteId,
-      status: outcome === "rewarded" ? "rewarded" : "failed",
+      outcome:
+        outcome === "rewarded" || outcome === "refused" ? outcome : "failed",
     });
     return null;
   },

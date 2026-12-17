@@ -36,10 +36,12 @@ function stubRevenueCat({
   paidUntil = 0,
   answerFirstPost = true,
   dropFirstPost = false,
+  refuseFirstPost = false,
 }: {
   paidUntil?: number;
   answerFirstPost?: boolean;
   dropFirstPost?: boolean;
+  refuseFirstPost?: boolean;
 } = {}) {
   let promoUntil = 0;
   const posts: number[] = [];
@@ -48,6 +50,9 @@ function stubRevenueCat({
       const asked = (JSON.parse(init.body as string) as { end_time_ms: number })
         .end_time_ms;
       posts.push(asked);
+      if (refuseFirstPost && posts.length === 1) {
+        return new Response(null, { status: 400 });
+      }
       if (dropFirstPost && posts.length === 1) {
         return new Response(null, { status: 503 });
       }
@@ -313,5 +318,26 @@ describe("invite codes", () => {
 
     expect(await f.invite()).toMatchObject({ status: "rewarded" });
     expect(revenueCat.posts).toHaveLength(1);
+  });
+
+  it("gives a full month when a refused reward is retried later", async () => {
+    const f = await fixture();
+    const revenueCat = stubRevenueCat({ refuseFirstPost: true });
+    await f.redeem(f.code);
+    await f.saveAt(30);
+    await f.drain();
+    const failed = await f.invite();
+    expect(failed).toMatchObject({ status: "failed" });
+
+    vi.advanceTimersByTime(20 * DAY);
+    const retriedAt = Date.now();
+    await f.backend.mutation(internal.invites.retryFailedReward, {
+      inviteId: failed!._id,
+    });
+    await f.drain();
+
+    expect(await f.invite()).toMatchObject({ status: "rewarded" });
+    expect(revenueCat.posts).toHaveLength(2);
+    expectAbout(revenueCat.posts[1], retriedAt + 30 * DAY);
   });
 });
