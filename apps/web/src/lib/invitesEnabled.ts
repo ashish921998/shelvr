@@ -7,6 +7,7 @@ export async function invitesEnabled(): Promise<boolean> {
   try {
     const response = await fetch(`${siteUrl}/invites/enabled`, {
       next: { revalidate: 60 },
+      signal: AbortSignal.timeout(5_000),
     });
     if (!response.ok) {
       serverLog("error", "invites_enabled_failed", { status: response.status });

@@ -761,6 +761,7 @@ export default defineSchema({
       v.literal("preview"),
       v.literal("footer"),
       v.literal("plan"),
+      v.literal("invite"),
       v.literal("unknown"),
     ),
     consentVersion: v.string(),

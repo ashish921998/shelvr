@@ -26,6 +26,19 @@ describe("invitesEnabled", () => {
     );
   });
 
+  it("gives up on Convex after five seconds", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    vi.mocked(fetch).mockRejectedValue(
+      new DOMException("timed out", "TimeoutError"),
+    );
+    expect(await invitesEnabled()).toBe(false);
+    expect(timeout).toHaveBeenCalledWith(5_000);
+    expect(fetch).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ signal: timeout.mock.results[0]?.value }),
+    );
+  });
+
   it("is off when Convex says so", async () => {
     vi.mocked(fetch).mockResolvedValue(Response.json({ enabled: false }));
     expect(await invitesEnabled()).toBe(false);
