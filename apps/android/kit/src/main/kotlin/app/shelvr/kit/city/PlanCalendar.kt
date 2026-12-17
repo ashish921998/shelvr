@@ -25,7 +25,7 @@ private fun isServerSpace(c: Char): Boolean = c == '\uFEFF' || (c.isWhitespace()
 
 private fun storedStopName(name: String): String =
     name.map { if (isServerSpace(it)) ' ' else it }.joinToString("").split(' ').filter { it.isNotEmpty() }.joinToString(" ")
-        .take(MAX_STOP_NAME_CHARS).trimEnd()
+        .take(MAX_STOP_NAME_CHARS).trimEnd(' ')
 
 @Serializable
 data class SavedDatePlan(
