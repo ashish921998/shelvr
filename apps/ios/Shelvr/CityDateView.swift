@@ -401,7 +401,7 @@ struct CityDateView: View {
   }
 
   @ViewBuilder private func planActions(_ stops: [EveningStop]) -> some View {
-    let match = dayPlans?.first { $0.matches(stops) }
+    let match = dayPlans?.inList(planListID).first { $0.matches(stops) }
     if let match, replacing != nil {
       let kind = result?.kind
       Button(copy("common.done")) { Task { await finishMatchingEdit(at: match._id, stops: stops, kind: kind) } }
@@ -516,11 +516,11 @@ struct CityDateView: View {
 
   private var matchedMinute: Int? {
     guard !showsSaved, replacing == nil, let stops = shownStops else { return nil }
-    return dayPlans?.first { $0.matches(stops) }?.time?.minute
+    return dayPlans?.counterpart(of: stops, inList: planListID)?.time?.minute
   }
 
   private func matchSavedOrder() {
-    guard let stops = shownStops, dayPlans?.holdsOtherOrder(of: stops, firstLocked: anchor != nil) == true else { return }
+    guard let stops = shownStops, dayPlans?.inList(planListID).holdsOtherOrder(of: stops, firstLocked: anchor != nil) == true else { return }
     reversed.toggle()
   }
 
@@ -575,7 +575,7 @@ struct CityDateView: View {
     guard !saving, let owner = backend.userID else { return }
     let session = backend.sessionGeneration
     let day = day
-    let replaced = replacing ?? dayPlans?.first { $0.hasSamePlaces(stops) && !$0.matches(stops) }
+    let replaced = replacing ?? dayPlans?.inList(planListID).first { $0.hasSamePlaces(stops) && !$0.matches(stops) }
     let editing = replacing != nil
     let time = chosenTime
     let list = planListID
@@ -630,7 +630,7 @@ struct CityDateView: View {
 
   private var timeTarget: (plan: SavedDatePlan, day: PlanDay)? {
     if showsSaved { return day == savedDay ? saved.map { ($0, savedDay) } : nil }
-    guard replacing == nil, let stops = shownStops, let match = dayPlans?.first(where: { $0.matches(stops) }) else { return nil }
+    guard replacing == nil, let stops = shownStops, let match = dayPlans?.inList(planListID).first(where: { $0.matches(stops) }) else { return nil }
     return (match, day)
   }
 

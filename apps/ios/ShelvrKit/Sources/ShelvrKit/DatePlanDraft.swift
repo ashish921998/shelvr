@@ -131,4 +131,11 @@ extension Collection where Element == SavedDatePlan {
   public func holdsOtherOrder(of stops: [EveningStop], firstLocked: Bool) -> Bool {
     !firstLocked && !contains { $0.matches(stops) } && contains { $0.hasSamePlaces(stops) }
   }
+
+  public func inList(_ listID: String?) -> [SavedDatePlan] { filter { $0.listId == listID } }
+
+  public func counterpart(of stops: [EveningStop], inList listID: String?) -> SavedDatePlan? {
+    let mine = inList(listID)
+    return mine.first { $0.matches(stops) } ?? mine.first { $0.hasSamePlaces(stops) }
+  }
 }

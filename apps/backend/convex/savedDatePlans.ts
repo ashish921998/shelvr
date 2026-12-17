@@ -101,6 +101,17 @@ function sameOrder(a: SavedStop[], b: SavedStop[]): boolean {
   );
 }
 
+function sameDate(
+  plan: Doc<"savedDatePlans">,
+  city: string,
+  stops: SavedStop[],
+  listId: Id<"sharedLists"> | undefined,
+): boolean {
+  return (
+    plan.city === city && plan.listId === listId && sameOrder(plan.stops, stops)
+  );
+}
+
 async function plansOn(
   ctx: MutationCtx,
   userId: Id<"users">,
@@ -132,10 +143,17 @@ export const saveDatePlan = authedMutation({
     const stops = await tidyStops(ctx, ctx.userId, args.stops, new Set());
     const time = args.time === undefined ? undefined : tidyTime(args.time);
     const sameDay = await plansOn(ctx, ctx.userId, args.date);
-    const repeat = sameDay.find(
-      (plan) => plan.city === city && sameOrder(plan.stops, stops),
+    const same = sameDay.filter((plan) =>
+      sameDate(plan, city, stops, args.listId),
     );
+    const repeat =
+      same.find(
+        (plan) => time === undefined || plan.time?.minute === time.minute,
+      ) ?? same.find((plan) => plan.time === undefined);
     if (repeat !== undefined) {
+      if (repeat.time === undefined && time !== undefined) {
+        await ctx.db.patch(repeat._id, { time });
+      }
       logEvent("info", "date_plan_save_repeated", { stops: stops.length });
       return repeat._id;
     }
@@ -196,7 +214,12 @@ export const updateDatePlan = authedMutation({
     const others = (await plansOn(ctx, ctx.userId, args.date)).filter(
       (other) => other._id !== plan._id,
     );
-    const repeats = others.filter((other) => sameOrder(other.stops, stops));
+    const repeats = others.filter(
+      (other) =>
+        sameDate(other, plan.city, stops, listId) &&
+        (other.time === undefined ||
+          (time !== undefined && other.time.minute === time.minute)),
+    );
     if (others.length - repeats.length >= MAX_PLANS_PER_DAY) {
       throw new Error(`A day has at most ${MAX_PLANS_PER_DAY} plans`);
     }

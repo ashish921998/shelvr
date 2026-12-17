@@ -392,6 +392,172 @@ describe("saved date plans", () => {
     expect(day.map((plan) => plan._id)).toContain(moved);
   });
 
+  it("keeps a personal date and a shared-list date with the same stops apart", async () => {
+    const { owner, listId } = await listSetup();
+    const seven = { minute: 19 * 60 };
+    const personal = await owner.t.mutation(api.savedDatePlans.saveDatePlan, {
+      city: "Lisbon",
+      date: "2026-12-05",
+      stops: STOPS,
+      time: seven,
+    });
+    const listed = {
+      ...{ city: "Lisbon", date: "2026-12-05", stops: STOPS },
+      listId,
+      time: seven,
+    };
+    const shared = await owner.t.mutation(
+      api.savedDatePlans.saveDatePlan,
+      listed,
+    );
+    expect(shared).not.toEqual(personal);
+    expect(
+      await owner.t.mutation(api.savedDatePlans.saveDatePlan, listed),
+    ).toEqual(shared);
+    await owner.t.mutation(api.savedDatePlans.updateDatePlan, {
+      planId: shared,
+      date: "2026-12-05",
+      time: { minute: 21 * 60 },
+      listId,
+    });
+    const moved = await owner.t.mutation(api.savedDatePlans.saveDatePlan, {
+      city: "Lisbon",
+      date: "2026-12-06",
+      stops: STOPS,
+      listId,
+      time: seven,
+    });
+    await owner.t.mutation(api.savedDatePlans.updateDatePlan, {
+      planId: moved,
+      date: "2026-12-05",
+      listId,
+    });
+    const day = await onDay(owner, "2026-12-05");
+    expect(day).toHaveLength(3);
+    expect(day.find((plan) => plan._id === personal)).toEqual({
+      _id: personal,
+      city: "Lisbon",
+      date: "2026-12-05",
+      stops: STOPS,
+      time: seven,
+    });
+    expect(day.find((plan) => plan._id === shared)?.listId).toEqual(listId);
+  });
+
+  it("keeps a date whose chosen time differs, and merges only a true repeat", async () => {
+    const { a } = await setup();
+    const at = (date: string, minute: number) =>
+      a.t.mutation(api.savedDatePlans.saveDatePlan, {
+        city: "Lisbon",
+        date,
+        stops: STOPS,
+        time: { minute },
+      });
+    const seven = await at("2026-12-05", 19 * 60);
+    const nine = await at("2026-12-05", 21 * 60);
+    expect(nine).not.toEqual(seven);
+    expect(await at("2026-12-05", 21 * 60)).toEqual(nine);
+    expect(await save(a, "2026-12-05", STOPS)).toEqual(seven);
+    await a.t.mutation(api.savedDatePlans.updateDatePlan, {
+      planId: nine,
+      date: "2026-12-05",
+      time: { minute: 20 * 60 },
+    });
+    const ten = await at("2026-12-06", 22 * 60);
+    await a.t.mutation(api.savedDatePlans.updateDatePlan, {
+      planId: ten,
+      date: "2026-12-05",
+    });
+    const repeat = await at("2026-12-07", 19 * 60);
+    await a.t.mutation(api.savedDatePlans.updateDatePlan, {
+      planId: repeat,
+      date: "2026-12-05",
+    });
+    const day = await onDay(a, "2026-12-05");
+    expect(day.map((plan) => [plan._id, plan.time?.minute])).toEqual([
+      [nine, 20 * 60],
+      [ten, 22 * 60],
+      [repeat, 19 * 60],
+    ]);
+    expect(day.map((plan) => plan._id)).not.toContain(seven);
+  });
+
+  it("gives an untimed date a repeated save's time, and never merges a timed date into an untimed one", async () => {
+    const { a } = await setup();
+    const untimed = await save(a, "2026-12-05", STOPS);
+    expect(
+      await a.t.mutation(api.savedDatePlans.saveDatePlan, {
+        city: "Lisbon",
+        date: "2026-12-05",
+        stops: STOPS,
+        time: { minute: 19 * 60 },
+      }),
+    ).toEqual(untimed);
+    expect((await onDay(a, "2026-12-05"))[0].time).toEqual({ minute: 19 * 60 });
+    const timed = await save(a, "2026-12-06", STOPS);
+    await a.t.mutation(api.savedDatePlans.updateDatePlan, {
+      planId: timed,
+      date: "2026-12-06",
+      time: { minute: 20 * 60 },
+    });
+    const legacy = await save(a, "2026-12-07", STOPS);
+    await a.t.mutation(api.savedDatePlans.updateDatePlan, {
+      planId: legacy,
+      date: "2026-12-06",
+    });
+    expect(
+      (await onDay(a, "2026-12-06")).map((plan) => plan._id).sort(),
+    ).toEqual([legacy, timed].sort());
+    await a.t.mutation(api.savedDatePlans.updateDatePlan, {
+      planId: legacy,
+      date: "2026-12-06",
+      time: { minute: 20 * 60 },
+    });
+    expect((await onDay(a, "2026-12-06")).map((plan) => plan._id)).toEqual([
+      legacy,
+    ]);
+  });
+
+  it("returns the date at the chosen time before filling in an untimed one", async () => {
+    const { a } = await setup();
+    const at = (minute: number) =>
+      a.t.mutation(api.savedDatePlans.saveDatePlan, {
+        city: "Lisbon",
+        date: "2026-12-05",
+        stops: STOPS,
+        time: { minute },
+      });
+    const cleared = await at(20 * 60);
+    const seven = await at(19 * 60);
+    await a.t.mutation(api.savedDatePlans.updateDatePlan, {
+      planId: cleared,
+      date: "2026-12-05",
+      time: null,
+    });
+    expect(await at(19 * 60)).toEqual(seven);
+    const day = await onDay(a, "2026-12-05");
+    expect(day.map((plan) => [plan._id, plan.time?.minute])).toEqual([
+      [cleared, undefined],
+      [seven, 19 * 60],
+    ]);
+  });
+
+  it("counts dates that differ only by time against the five-a-day limit", async () => {
+    const { a } = await setup();
+    const at = (minute: number) =>
+      a.t.mutation(api.savedDatePlans.saveDatePlan, {
+        city: "Lisbon",
+        date: "2026-12-05",
+        stops: STOPS,
+        time: { minute },
+      });
+    const ids: Id<"savedDatePlans">[] = [];
+    for (let hour = 17; hour < 22; hour++) ids.push(await at(hour * 60));
+    await expect(at(22 * 60)).rejects.toThrow("at most 5 plans");
+    expect(await at(18 * 60)).toEqual(ids[1]);
+    expect(await onDay(a, "2026-12-05")).toHaveLength(5);
+  });
+
   it("moves a plan whose saved place was deleted, but refuses a new foreign save", async () => {
     const { a, b } = await setup();
     const itemId = await a.t.run((ctx) =>
