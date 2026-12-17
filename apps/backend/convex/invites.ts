@@ -12,6 +12,7 @@ import { authedMutation, authedQuery, liveOwner } from "./model/auth";
 import {
   afterGrant,
   dayTwoWindow,
+  hasDayTwoSave,
   INVITE_REDEEM_WINDOW_MS,
   INVITE_YEAR_MS,
   INVITE_YEARLY_CAP,
@@ -162,26 +163,11 @@ export const redeemInviteCode = authedMutation({
     if (user === null || now > user._creationTime + INVITE_REDEEM_WINDOW_MS) {
       return { status: "too_late" as const };
     }
-    const { from, until } = dayTwoWindow(user._creationTime);
-    const savedAlready =
-      now > from
-        ? await ctx.db
-            .query("items")
-            .withIndex("by_user", (q) =>
-              q
-                .eq("userId", userId)
-                .gte("_creationTime", from)
-                .lt("_creationTime", Math.min(until, now)),
-            )
-            .first()
-        : null;
+    const { until } = dayTwoWindow(user._creationTime);
     const inviteId = await ctx.db.insert("invites", {
       referrerId: referrer._id,
       friendId: userId,
       status: "pending",
-      ...(savedAlready === null
-        ? {}
-        : { dayTwoSaveAt: savedAlready._creationTime }),
     });
     await ctx.scheduler.runAt(
       Math.max(now, until),
@@ -209,7 +195,10 @@ export const checkInvite = internalMutation({
       logEvent("info", "invite_lapsed", { reason: "account_gone" });
       return null;
     }
-    if (invite.dayTwoSaveAt === undefined) {
+    if (
+      invite.dayTwoSaveAt === undefined &&
+      !(await hasDayTwoSave(ctx, friend))
+    ) {
       await ctx.db.patch(inviteId, { status: "lapsed" });
       logEvent("info", "invite_lapsed", { reason: "no_day_two_save" });
       return null;

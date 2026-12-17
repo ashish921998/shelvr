@@ -1,3 +1,6 @@
+import type { Doc, Id } from "../_generated/dataModel";
+import type { MutationCtx, QueryCtx } from "../_generated/server";
+
 const DAY_MS = 86_400_000;
 
 export const INVITE_REWARD_DAYS = 30;
@@ -28,6 +31,49 @@ export function dayTwoWindow(joinedAt: number): {
   until: number;
 } {
   return { from: joinedAt + DAY_MS, until: joinedAt + 2 * DAY_MS };
+}
+
+function isDayTwoSave(save: Doc<"items">, joinedAt: number): boolean {
+  const { from, until } = dayTwoWindow(joinedAt);
+  const listPart = save.type === "link" && save.processingRunId === undefined;
+  return !listPart && save._creationTime >= from && save._creationTime < until;
+}
+
+export async function hasDayTwoSave(
+  ctx: QueryCtx,
+  friend: Doc<"users">,
+): Promise<boolean> {
+  const { from, until } = dayTwoWindow(friend._creationTime);
+  const saves = ctx.db
+    .query("items")
+    .withIndex("by_user", (q) =>
+      q
+        .eq("userId", friend._id)
+        .gte("_creationTime", from)
+        .lt("_creationTime", until),
+    );
+  for await (const save of saves) {
+    if (isDayTwoSave(save, friend._creationTime)) return true;
+  }
+  return false;
+}
+
+export async function keepDeletedDayTwoSave(
+  ctx: MutationCtx,
+  userId: Id<"users">,
+  save: Doc<"items">,
+): Promise<void> {
+  const invite = await ctx.db
+    .query("invites")
+    .withIndex("by_friend", (q) => q.eq("friendId", userId))
+    .first();
+  if (invite?.status !== "pending" || invite.dayTwoSaveAt !== undefined) {
+    return;
+  }
+  const friend = await ctx.db.get(userId);
+  if (friend !== null && isDayTwoSave(save, friend._creationTime)) {
+    await ctx.db.patch(invite._id, { dayTwoSaveAt: save._creationTime });
+  }
 }
 
 export function rewardCoverUntil(now: number, currentExpiry: number): number {

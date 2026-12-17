@@ -2,7 +2,6 @@
 /// <reference types="vite/client" />
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, internal } from "./_generated/api";
-import { noteDayTwoSave } from "./model/inviteActivity";
 import { insertSave, newConvexTest, signedInUser } from "./test.setup";
 
 const HOUR = 3_600_000;
@@ -143,20 +142,19 @@ async function fixture() {
     vi.advanceTimersByTime(
       Math.max(0, joinedAt + hoursAfterJoining * HOUR - Date.now()),
     );
-    return await backend.run(async (ctx) => {
-      const itemId = await insertSave(ctx, {
-        userId: who.userId,
-        type: "link",
-        status: "processing",
-        processingRunId: "seed-run",
-        processingStartedAt: Date.now(),
-        url: "https://example.com/place",
-        tags: [],
-        searchText: "",
-      });
-      await noteDayTwoSave(ctx, who.userId);
-      return itemId;
-    });
+    return await backend.run(
+      async (ctx) =>
+        await insertSave(ctx, {
+          userId: who.userId,
+          type: "link",
+          status: "processing",
+          processingRunId: "seed-run",
+          processingStartedAt: Date.now(),
+          url: "https://example.com/place",
+          tags: [],
+          searchText: "",
+        }),
+    );
   };
   const drain = () =>
     backend.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
@@ -568,11 +566,49 @@ describe("invite codes", () => {
     const itemId = await f.saveAt(26);
     vi.advanceTimersByTime(4 * HOUR);
     await f.redeem(f.code);
-    await f.backend.run((ctx) => ctx.db.delete(itemId));
+    await f.friend.t.mutation(api.items.deleteItem, { id: itemId });
     await f.drain();
 
     expect(revenueCat.posts).toHaveLength(1);
     expect(await f.invite()).toMatchObject({ status: "rewarded" });
+  });
+
+  it("does not count the places a saved list adds on day 2", async () => {
+    const f = await fixture();
+    const revenueCat = stubRevenueCat();
+    vi.advanceTimersByTime(30_000);
+    const friend = await signedInUser(f.backend, { pro: true });
+    const joinedAt = await f.backend.run(
+      async (ctx) => (await ctx.db.get(friend.userId))!._creationTime,
+    );
+    await f.redeem(f.code, friend);
+    vi.advanceTimersByTime(joinedAt + 10 * HOUR - Date.now());
+    const listId = await f.backend.run(
+      async (ctx) =>
+        await insertSave(ctx, {
+          userId: friend.userId,
+          type: "link",
+          status: "ready",
+          processingRunId: "list-run",
+          url: "https://maps.app.goo.gl/list",
+          tags: [],
+          searchText: "",
+        }),
+    );
+    vi.advanceTimersByTime(20 * HOUR);
+    const added = await f.backend.mutation(internal.items.addPlaceListParts, {
+      itemId: listId,
+      runId: "list-run",
+      parts: [
+        { title: "Tacos", cities: [], places: [], pins: [], content: "" },
+        { title: "Coffee", cities: [], places: [], pins: [], content: "" },
+      ],
+    });
+    expect(added).toBe(2);
+    await f.drain();
+
+    expect(await f.invite()).toMatchObject({ status: "lapsed" });
+    expect(revenueCat.posts).toEqual([]);
   });
 
   it("ignores a grant attempt that a newer attempt replaced", async () => {
