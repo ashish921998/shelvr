@@ -64,6 +64,16 @@ An action that changes something is never replayed this way. It shows its
 error with Retry, and the trip planner's operation id makes that Retry
 safe. Tested in `ConvexReconnectTests.swift`.
 
+The iOS invite sheets on Profile keep their state on the device. A redeem
+attempt (`RedeemAttempt` in `apps/ios/ShelvrKit/Sources/ShelvrKit/Invite.swift`)
+is idle, sending, applied, or failed with the server's reason. While it is
+sending, the field, Apply and closing are locked; a failed attempt can be sent
+again, and an applied one keeps its message until the sheet closes. Creating
+an invite code is never retried on its own: a failure shows Retry, and
+`invites:createInviteCode` returns an existing code, so Retry cannot make a
+second one. The "Got an invite code?" row hides itself at `redeemUntil` even
+while Profile stays open. Tested in `InviteTests.swift`.
+
 ## Patterns behind past bugs
 
 - **Stale writers.** Anything that finishes later than it started (a run, a sync,
