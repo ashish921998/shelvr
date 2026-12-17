@@ -24,21 +24,33 @@ const question = { message: "Where do I search?", history: [] };
 describe("Shelvr help", () => {
   it("keeps navigation guidance aligned with the app", () => {
     for (const label of [
+      en["navigation.map"],
       en["navigation.library"],
       en["common.add"],
+      en["addSheet.title"],
       en["plan.goOut"],
       en["search.placeholder"],
+      en["navigation.profile"],
+      en["homePlaces.cities"],
+      en["common.seeAll"],
+      en["homePlaces.allSaves"],
+      en["homePlaces.recents"],
       en["addSheet.pasteLink"],
       en["pro.restore"],
       en["support.contact"],
       en["tripPlanner.tripActions"],
       en["tripPlanner.changeStartDate"],
+      en["tripSetup.startDate"],
       en["tripPlanner.addDay"],
       en["tripPlanner.removeLastDay"],
     ]) {
       expect(SUPPORT_GUIDE).toContain(label);
     }
     expect(SUPPORT_GUIDE).not.toContain("Explore and Search");
+    expect(SUPPORT_GUIDE).toContain("On Map, tap the bookmark");
+    expect(SUPPORT_GUIDE).toContain("In Library, tap the folded map");
+    expect(SUPPORT_GUIDE).toContain('signpost on the right opens "Go out"');
+    expect(SUPPORT_GUIDE).toContain("Go out below the walking figure");
   });
 
   it("answers using only the guide, recent chat and current question", async () => {

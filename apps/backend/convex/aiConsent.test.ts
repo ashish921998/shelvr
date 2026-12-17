@@ -39,10 +39,8 @@ async function signedIn(
   return t;
 }
 
-async function expectNoThirdPartyCall() {
+async function expectNoModelCall() {
   expect(generateObject).not.toHaveBeenCalled();
-  const hosts = safeFetch.mock.calls.map(([url]) => new URL(url).hostname);
-  expect(hosts).not.toContain("serpapi.com");
 }
 
 async function seedPro(t: T) {
@@ -91,7 +89,6 @@ async function ready(t: T) {
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   vi.stubEnv("POSTHOG_PROJECT_TOKEN", "");
-  vi.stubEnv("SERPAPI_KEY", "unit-test-only");
   generateObject.mockReset();
   generateObject.mockResolvedValue({
     object: {
@@ -206,7 +203,7 @@ describe("a user who declined", () => {
         .collect(),
     );
     expect(memberships).toEqual([]);
-    await expectNoThirdPartyCall();
+    await expectNoModelCall();
   });
 
   it("still saves a link whose page could not be read", async () => {
@@ -219,7 +216,7 @@ describe("a user who declined", () => {
     const item = await t.run((ctx) => ctx.db.get(itemId));
     expect(item).toMatchObject({ status: "ready", enrichment: "partial" });
     expect(item?.title).toBeUndefined();
-    await expectNoThirdPartyCall();
+    await expectNoModelCall();
   });
 
   it("titles a note from its first line and keeps its text", async () => {
@@ -235,7 +232,7 @@ describe("a user who declined", () => {
       note: "\n  Buy lentils  \nand a lemon",
       tags: [],
     });
-    await expectNoThirdPartyCall();
+    await expectNoModelCall();
   });
 
   it("keeps the tags and description an earlier, allowed run wrote", async () => {
@@ -257,7 +254,7 @@ describe("a user who declined", () => {
       tags: ["groceries"],
       description: "A short shopping list",
     });
-    await expectNoThirdPartyCall();
+    await expectNoModelCall();
   });
 
   it("saves a photo untitled, without sending the image anywhere", async () => {
@@ -280,7 +277,7 @@ describe("a user who declined", () => {
     const item = await t.run((ctx) => ctx.db.get(itemId));
     expect(item).toMatchObject({ status: "ready", tags: [], aspectRatio: 1.5 });
     expect(item?.title).toBeUndefined();
-    await expectNoThirdPartyCall();
+    await expectNoModelCall();
   });
 
   it("gets no recommendations for a new space", async () => {
@@ -290,7 +287,7 @@ describe("a user who declined", () => {
       ctx.db.insert("spaces", { userId: USER, name: "Recipes", dynamic: true }),
     );
     await t.action(internal.ai.recommendForSpace, { spaceId });
-    await expectNoThirdPartyCall();
+    await expectNoModelCall();
   });
 
   it("gets no steering when filing an item into a space", async () => {
@@ -348,7 +345,7 @@ describe("the onboarding demo save", () => {
     );
     await t.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
     expect((await t.run((ctx) => ctx.db.get(itemId)))?.status).toBe("ready");
-    await expectNoThirdPartyCall();
+    await expectNoModelCall();
   });
 });
 
@@ -477,6 +474,6 @@ describe("a partial save after AI is turned off", () => {
     const rerun = await t.run((ctx) => ctx.db.get(itemId));
     expect(rerun).toMatchObject({ status: "ready", title: "Lentil soup" });
     expect(rerun?.enrichment).toBeUndefined();
-    await expectNoThirdPartyCall();
+    await expectNoModelCall();
   });
 });

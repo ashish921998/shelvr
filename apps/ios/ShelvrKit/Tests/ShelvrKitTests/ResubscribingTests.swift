@@ -2,22 +2,12 @@ import Combine
 import Foundation
 import Synchronization
 import Testing
+import UniFFI
 
 @testable import ConvexMobile
 @testable import ShelvrKit
-@testable import UniFFI
 
-final class EarlyFirstValueFFI: UniFFI.MobileConvexClientProtocol, @unchecked Sendable {
-  final class Handle: SubscriptionHandle, @unchecked Sendable {
-    let onCancel: () -> Void
-    init(onCancel: @escaping () -> Void) {
-      self.onCancel = onCancel
-      super.init(noPointer: NoPointer())
-    }
-    required init(unsafeFromRawPointer pointer: UnsafeMutableRawPointer) { fatalError("not used") }
-    override func cancel() { onCancel() }
-  }
-
+final class EarlyFirstValueFFI: FakeFFI {
   let subscribes = Mutex(0)
   let cancels = Mutex(0)
   let failing: Bool
@@ -29,13 +19,6 @@ final class EarlyFirstValueFFI: UniFFI.MobileConvexClientProtocol, @unchecked Se
     self.firstEarly = firstEarly
     self.gap = gap
   }
-
-  func action(name: String, args: [String: String]) async throws -> String { "null" }
-  func mutation(name: String, args: [String: String]) async throws -> String { "null" }
-  func query(name: String, args: [String: String]) async throws -> String { "null" }
-  func setAuth(token: String?) async throws {}
-  func setAuthCallback(provider: (any AuthTokenProvider)?) async throws {}
-  func reconnect() async throws -> String? { nil }
 
   func subscribe(name: String, args: [String: String], subscriber: any UniFFI.QuerySubscriber)
     async throws -> UniFFI.SubscriptionHandle
@@ -54,7 +37,7 @@ final class EarlyFirstValueFFI: UniFFI.MobileConvexClientProtocol, @unchecked Se
         subscriber.onUpdate(value: "3")
       }
     }
-    return Handle { self.cancels.withLock { $0 += 1 } }
+    return FakeSubscription { self.cancels.withLock { $0 += 1 } }
   }
 }
 

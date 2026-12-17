@@ -1,8 +1,7 @@
 // @vitest-environment edge-runtime
-/// <reference types="vite/client" />
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, internal } from "./_generated/api";
-import { noteDayTwoSave } from "./model/inviteActivity";
+import type { Doc, Id } from "./_generated/dataModel";
 import { insertSave, newConvexTest, signedInUser } from "./test.setup";
 
 const HOUR = 3_600_000;
@@ -91,12 +90,21 @@ function stubRevenueCat({
   paid,
   answers = [],
   readsDownAfterFirstPost = false,
+  staleReadsAfterPost = 0,
+  ignoreRepostWithinMs = 0,
+  refundAfterFirstPost = false,
 }: {
   paid?: Plan;
   answers?: PostAnswer[];
   readsDownAfterFirstPost?: boolean;
+  staleReadsAfterPost?: number;
+  ignoreRepostWithinMs?: number;
+  refundAfterFirstPost?: boolean;
 } = {}) {
   let promoUntil = 0;
+  let acceptedAt = -Infinity;
+  let shownPromoUntil = 0;
+  let staleReads = 0;
   const plan = paid && { ...paid, renewals: paid.renewals ?? 0 };
   const posts: number[] = [];
   const control = { readsDown: false };
@@ -108,10 +116,19 @@ function stubRevenueCat({
       posts.push(asked);
       if (readsDownAfterFirstPost && posts.length === 1)
         control.readsDown = true;
+      if (refundAfterFirstPost && posts.length === 1 && plan)
+        plan.until = Date.now();
       if (answer === "refused") return new Response(null, { status: 400 });
       if (answer === "rate_limited") return new Response(null, { status: 429 });
       if (answer === "dropped") return new Response(null, { status: 503 });
-      promoUntil = Math.max(promoUntil, asked);
+      if (posts.length === 1) {
+        shownPromoUntil = promoUntil;
+        staleReads = staleReadsAfterPost;
+      }
+      if (Date.now() - acceptedAt >= ignoreRepostWithinMs) {
+        promoUntil = Math.max(promoUntil, asked);
+        acceptedAt = Date.now();
+      }
       return answer === "lost"
         ? new Response(null, { status: 503 })
         : Response.json({});
@@ -122,7 +139,11 @@ function stubRevenueCat({
       plan.until += 30 * DAY;
       plan.renewals -= 1;
     }
-    return Response.json(subscriberBody(now, plan, promoUntil));
+    const stale = staleReads > 0;
+    if (stale) staleReads -= 1;
+    return Response.json(
+      subscriberBody(now, plan, stale ? shownPromoUntil : promoUntil),
+    );
   });
   vi.stubGlobal("fetch", fetchMock);
   return { posts, fetchMock, control };
@@ -139,25 +160,33 @@ async function fixture() {
   const { code } = await referrer.t.mutation(api.invites.createInviteCode, {});
   const redeem = (input: string, as = friend) =>
     as.t.mutation(api.invites.redeemInviteCode, { code: input });
-  const saveAt = async (hoursAfterJoining: number, who = friend) => {
+  const saveAt = async (
+    hoursAfterJoining: number,
+    who = friend,
+    reading: Partial<Doc<"items">> = { status: "ready", places: ["Lupe's"] },
+  ) => {
     vi.advanceTimersByTime(
       Math.max(0, joinedAt + hoursAfterJoining * HOUR - Date.now()),
     );
-    return await backend.run(async (ctx) => {
-      const itemId = await insertSave(ctx, {
-        userId: who.userId,
-        type: "link",
-        status: "processing",
-        processingRunId: "seed-run",
-        processingStartedAt: Date.now(),
-        url: "https://example.com/place",
-        tags: [],
-        searchText: "",
-      });
-      await noteDayTwoSave(ctx, who.userId);
-      return itemId;
-    });
+    return await backend.run(
+      async (ctx) =>
+        await insertSave(ctx, {
+          userId: who.userId,
+          type: "link",
+          status: "processing",
+          processingRunId: "seed-run",
+          processingStartedAt: Date.now(),
+          url: "https://example.com/place",
+          tags: [],
+          searchText: "",
+          ...reading,
+        }),
+    );
   };
+  const finishReading = (itemId: Id<"items">, fields: Partial<Doc<"items">>) =>
+    backend.run(async (ctx) => {
+      await ctx.db.patch(itemId, { status: "ready", ...fields });
+    });
   const drain = () =>
     backend.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
   const invite = () =>
@@ -171,6 +200,7 @@ async function fixture() {
     code,
     redeem,
     saveAt,
+    finishReading,
     drain,
     invite,
     sharerView,
@@ -276,7 +306,6 @@ describe("invite codes", () => {
           friendId: other,
           referrerId: f.referrer.userId,
           status: "rewarded",
-          checkAt: Date.now(),
           claimedAt: Date.now() - i * DAY,
         });
       }
@@ -323,6 +352,23 @@ describe("invite codes", () => {
     const again = await f.referrer.t.mutation(api.invites.createInviteCode, {});
     expect(again.code).toBe(f.code);
     expect(await f.sharerView()).toMatchObject({ code: f.code });
+  });
+
+  it("tells the web invite page whether invites are on", async () => {
+    const backend = newConvexTest();
+    const read = async () => {
+      const response = await backend.fetch("/invites/enabled");
+      return {
+        body: (await response.json()) as unknown,
+        cache: response.headers.get("cache-control"),
+      };
+    };
+    expect(await read()).toEqual({
+      body: { enabled: true },
+      cache: "public, max-age=60",
+    });
+    vi.stubEnv("INVITES_ENABLED", "");
+    expect((await read()).body).toEqual({ enabled: false });
   });
 
   it("shows nothing and refuses codes while the switch is off", async () => {
@@ -404,6 +450,25 @@ describe("invite codes", () => {
     const row = await f.invite();
     expect(row).toMatchObject({ status: "rewarded" });
     expect(row?.friendId).toBeUndefined();
+  });
+
+  it("refuses a second code after the first sharer deleted their account", async () => {
+    const f = await fixture();
+    stubRevenueCat();
+    await f.redeem(f.code);
+    await f.saveAt(30);
+    await f.drain();
+
+    await f.referrer.t.mutation(api.users.deleteCurrentUserAccount, {});
+    await f.drain();
+    expect(await f.invite()).toBeNull();
+
+    const other = await signedInUser(f.backend);
+    const { code } = await other.t.mutation(api.invites.createInviteCode, {});
+    expect(await f.redeem(code)).toEqual({ status: "already_redeemed" });
+    expect(await f.friend.t.query(api.invites.getInvite, {})).toMatchObject({
+      redeemUntil: null,
+    });
   });
 
   it("waits for a missing RevenueCat key and grants once it is set", async () => {
@@ -531,24 +596,91 @@ describe("invite codes", () => {
     expect(row?.friendId).toBeUndefined();
   });
 
-  it("counts a day-2 save the friend deleted before the check", async () => {
+  it("counts a day-2 place save the friend deleted before the check", async () => {
     const f = await fixture();
     const revenueCat = stubRevenueCat();
-    vi.advanceTimersByTime(30_000);
-    const friend = await signedInUser(f.backend, { pro: true });
-    const joinedAt = await f.backend.run(
-      async (ctx) => (await ctx.db.get(friend.userId))!._creationTime,
-    );
-    await f.redeem(f.code, friend);
-    vi.advanceTimersByTime(joinedAt + 30 * HOUR - Date.now());
-    const itemId = await friend.t.mutation(api.items.createNoteItem, {
-      text: "Tacos at Lupe's",
-    });
-    await friend.t.mutation(api.items.deleteItem, { id: itemId });
+    await f.redeem(f.code);
+    const itemId = await f.saveAt(30);
+    await f.friend.t.mutation(api.items.deleteItem, { id: itemId });
     await f.drain();
 
     expect(revenueCat.posts).toHaveLength(1);
     expect(await f.sharerView()).toMatchObject({ earnedMonths: 1 });
+  });
+
+  it("does not count a deleted day-2 save that had no place", async () => {
+    const f = await fixture();
+    const revenueCat = stubRevenueCat();
+    await f.redeem(f.code);
+    const itemId = await f.saveAt(30, f.friend, { status: "ready" });
+    await f.friend.t.mutation(api.items.deleteItem, { id: itemId });
+    await f.drain();
+
+    expect(await f.invite()).toMatchObject({ status: "lapsed" });
+    expect(revenueCat.posts).toEqual([]);
+  });
+
+  it("does not count a day-2 note or link whose reading found no place", async () => {
+    const f = await fixture();
+    const revenueCat = stubRevenueCat();
+    await f.redeem(f.code);
+    await f.saveAt(30, f.friend, { status: "ready", places: [] });
+    await f.saveAt(31, f.friend, {
+      type: "note",
+      status: "ready",
+      url: undefined,
+      content: "Call mum",
+    });
+    await f.saveAt(32, f.friend, { status: "failed" });
+    await f.drain();
+
+    expect(await f.invite()).toMatchObject({ status: "lapsed" });
+    expect(revenueCat.posts).toEqual([]);
+  });
+
+  it("checks again for a day-2 save still being read and counts its place", async () => {
+    const f = await fixture();
+    const revenueCat = stubRevenueCat();
+    await f.redeem(f.code);
+    const itemId = await f.saveAt(47.5, f.friend, {});
+    await settleFor(f, f.joinedAt + 49 * HOUR - Date.now());
+    expect(await f.invite()).toMatchObject({ status: "pending" });
+
+    await f.finishReading(itemId, { places: ["Lupe's"] });
+    await f.drain();
+
+    expect(await f.invite()).toMatchObject({ status: "rewarded" });
+    expect(revenueCat.posts).toHaveLength(1);
+  });
+
+  it("lapses once a day-2 save still being read ends with no place", async () => {
+    const f = await fixture();
+    const revenueCat = stubRevenueCat();
+    await f.redeem(f.code);
+    const itemId = await f.saveAt(47.5, f.friend, {});
+    await settleFor(f, f.joinedAt + 49 * HOUR - Date.now());
+    expect(await f.invite()).toMatchObject({ status: "pending" });
+
+    await f.finishReading(itemId, {});
+    await f.drain();
+
+    expect(await f.invite()).toMatchObject({ status: "lapsed" });
+    expect(revenueCat.posts).toEqual([]);
+  });
+
+  it("stops waiting for a day-2 save whose reading never ends", async () => {
+    const f = await fixture();
+    const revenueCat = stubRevenueCat();
+    await f.redeem(f.code);
+    await f.saveAt(47.5, f.friend, {});
+    await settleFor(f, f.joinedAt + 71 * HOUR - Date.now());
+    expect(await f.invite()).toMatchObject({ status: "pending" });
+
+    await f.drain();
+
+    expect(await f.invite()).toMatchObject({ status: "lapsed" });
+    expect(Date.now()).toBeLessThan(f.joinedAt + 74 * HOUR);
+    expect(revenueCat.posts).toEqual([]);
   });
 
   it("counts a day-2 save made before the friend entered the code", async () => {
@@ -569,11 +701,260 @@ describe("invite codes", () => {
     const itemId = await f.saveAt(26);
     vi.advanceTimersByTime(4 * HOUR);
     await f.redeem(f.code);
-    await f.backend.run((ctx) => ctx.db.delete(itemId));
+    await f.friend.t.mutation(api.items.deleteItem, { id: itemId });
     await f.drain();
 
     expect(revenueCat.posts).toHaveLength(1);
     expect(await f.invite()).toMatchObject({ status: "rewarded" });
+  });
+
+  it("does not count the places a saved list adds on day 2", async () => {
+    const f = await fixture();
+    const revenueCat = stubRevenueCat();
+    vi.advanceTimersByTime(30_000);
+    const friend = await signedInUser(f.backend, { pro: true });
+    const joinedAt = await f.backend.run(
+      async (ctx) => (await ctx.db.get(friend.userId))!._creationTime,
+    );
+    await f.redeem(f.code, friend);
+    vi.advanceTimersByTime(joinedAt + 10 * HOUR - Date.now());
+    const listId = await f.backend.run(
+      async (ctx) =>
+        await insertSave(ctx, {
+          userId: friend.userId,
+          type: "link",
+          status: "ready",
+          processingRunId: "list-run",
+          url: "https://maps.app.goo.gl/list",
+          tags: [],
+          searchText: "",
+        }),
+    );
+    vi.advanceTimersByTime(20 * HOUR);
+    const added = await f.backend.mutation(internal.items.addPlaceListParts, {
+      itemId: listId,
+      runId: "list-run",
+      parts: [
+        {
+          title: "Tacos",
+          cities: [],
+          places: ["Lupe's"],
+          pins: [],
+          content: "",
+        },
+        { title: "Coffee", cities: [], places: [], pins: [], content: "" },
+      ],
+    });
+    expect(added).toBe(2);
+    const parts = await f.backend.run((ctx) =>
+      ctx.db
+        .query("items")
+        .withIndex("by_user", (q) => q.eq("userId", friend.userId))
+        .collect(),
+    );
+    expect(parts.some((part) => part.places?.includes("Lupe's"))).toBe(true);
+    await f.drain();
+
+    expect(await f.invite()).toMatchObject({ status: "lapsed" });
+    expect(revenueCat.posts).toEqual([]);
+  });
+
+  it("ignores a grant attempt that a newer attempt replaced", async () => {
+    const f = await fixture();
+    const revenueCat = stubRevenueCat({ answers: ["dropped"] });
+    await f.redeem(f.code);
+    await f.saveAt(30);
+    for (const step of [18 * HOUR, 1, 1]) {
+      vi.advanceTimersByTime(step);
+      await f.backend.finishInProgressScheduledFunctions();
+    }
+    const waiting = await f.invite();
+    expect(waiting).toMatchObject({ status: "granting", grantRun: 2 });
+    expect(revenueCat.posts).toHaveLength(1);
+
+    await f.backend.action(internal.invites.grantReward, {
+      inviteId: waiting!._id,
+      run: 1,
+      attempt: 0,
+    });
+    await f.backend.mutation(internal.invites.finishGrant, {
+      inviteId: waiting!._id,
+      run: 1,
+      attempt: 0,
+      step: { kind: "refused" },
+    });
+
+    expect(revenueCat.posts).toHaveLength(1);
+    expect(await f.invite()).toEqual(waiting);
+    await f.drain();
+    expect(revenueCat.posts).toHaveLength(2);
+    expect(await f.invite()).toMatchObject({ status: "rewarded" });
+  });
+
+  it("rewards a grant only once RevenueCat shows it after a stale read", async () => {
+    const f = await fixture();
+    const revenueCat = stubRevenueCat({ staleReadsAfterPost: 1 });
+    await f.redeem(f.code);
+    await f.saveAt(30);
+    await f.drain();
+
+    expect(revenueCat.posts).toHaveLength(1);
+    expect(await f.invite()).toMatchObject({ status: "rewarded" });
+    const sub = await f.backend.run((ctx) =>
+      ctx.db
+        .query("subscriptions")
+        .withIndex("by_user", (q) => q.eq("userId", f.referrer.userId))
+        .unique(),
+    );
+    expect(sub).toMatchObject({ status: "pro" });
+    expect(sub!.expiresAt).toBeGreaterThanOrEqual(
+      revenueCat.posts[0]! - 60_000,
+    );
+  });
+
+  it("grants one month when reads stay stale past a repeat RevenueCat ignores", async () => {
+    const f = await fixture();
+    const revenueCat = stubRevenueCat({
+      staleReadsAfterPost: 2,
+      ignoreRepostWithinMs: 2 * HOUR,
+    });
+    await f.redeem(f.code);
+    await f.saveAt(30);
+    await f.drain();
+
+    expect(await f.invite()).toMatchObject({ status: "rewarded" });
+    const first = revenueCat.posts[0]!;
+    expect(Math.max(...revenueCat.posts) - first).toBeLessThan(DAY);
+  });
+
+  it("does not post a grant for a sharer who starts deleting their account mid-read", async () => {
+    const f = await fixture();
+    const revenueCat = stubRevenueCat();
+    const read = revenueCat.fetchMock.getMockImplementation()!;
+    revenueCat.fetchMock.mockImplementation(async (url, init) => {
+      if (init?.method !== "POST") {
+        await f.backend.run((ctx) =>
+          ctx.db.patch(f.referrer.userId, { deleting: true }),
+        );
+      }
+      return await read(url, init);
+    });
+    await f.redeem(f.code);
+    await f.saveAt(30);
+    await settleFor(f, 3 * DAY);
+
+    expect(revenueCat.posts).toHaveLength(0);
+  });
+
+  it("rewards a delivered month whose term ended while RevenueCat could not be read", async () => {
+    const f = await fixture();
+    const revenueCat = stubRevenueCat({
+      answers: ["lost"],
+      readsDownAfterFirstPost: true,
+    });
+    await f.redeem(f.code);
+    await f.saveAt(30);
+    await settleFor(f, 33 * DAY);
+    expect(await f.invite()).toMatchObject({ status: "granting" });
+
+    revenueCat.control.readsDown = false;
+    await settleFor(f, 3 * DAY);
+
+    expect(await f.invite()).toMatchObject({ status: "rewarded" });
+    expect(revenueCat.posts).toHaveLength(1);
+  });
+
+  it("grants one month when a refund lowers the end between attempts", async () => {
+    const f = await fixture();
+    const revenueCat = stubRevenueCat({
+      paid: { until: f.joinedAt + 90 * DAY, renewing: false },
+      answers: ["dropped", "lost"],
+      refundAfterFirstPost: true,
+    });
+    await f.redeem(f.code);
+    await f.saveAt(30);
+    await f.drain();
+
+    expect(await f.invite()).toMatchObject({ status: "rewarded" });
+    expect(revenueCat.posts).toHaveLength(2);
+    expect(revenueCat.posts[1]!).toBeLessThan(revenueCat.posts[0]!);
+  });
+
+  it("stacks the next friend's month on a grant RevenueCat was slow to show", async () => {
+    const f = await fixture();
+    const revenueCat = stubRevenueCat({ staleReadsAfterPost: 2 });
+    vi.advanceTimersByTime(30_000);
+    const second = await signedInUser(f.backend);
+    await f.redeem(f.code);
+    await f.redeem(f.code, second);
+    await f.saveAt(30);
+    await f.saveAt(30, second);
+    await f.drain();
+
+    const last = revenueCat.posts.at(-1)!;
+    const before = Math.max(...revenueCat.posts.slice(0, -1));
+    expect(last).toBe(before + 30 * DAY);
+    expect(await f.sharerView()).toMatchObject({ earnedMonths: 2 });
+  });
+
+  it("waits to reward until the sharer's Shelvr subscription covers the month", async () => {
+    const f = await fixture();
+    const revenueCat = stubRevenueCat();
+    await f.redeem(f.code);
+    await f.saveAt(30);
+    const blockedUntil = f.joinedAt + 51 * HOUR;
+    await f.backend.run(async (ctx) => {
+      await ctx.db.insert("subscriptions", {
+        userId: f.referrer.userId,
+        status: "lapsed",
+        expiresAt: 0,
+        eventTimestampMs: blockedUntil,
+        updatedAt: Date.now(),
+      });
+    });
+    await settleFor(f, f.joinedAt + 50 * HOUR - Date.now());
+    expect(revenueCat.posts).toHaveLength(1);
+    expect(await f.invite()).toMatchObject({ status: "granting" });
+
+    await f.drain();
+    expect(await f.invite()).toMatchObject({ status: "rewarded" });
+    expect(revenueCat.posts).toHaveLength(1);
+  });
+
+  it("does not reward a production sharer whose Pro comes from the Test Store", async () => {
+    vi.stubEnv("CONVEX_SITE_URL", "https://amiable-setter-120.convex.site");
+    const f = await fixture();
+    const posts: unknown[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        if (init?.method === "POST") {
+          posts.push(init.body);
+          return Response.json({});
+        }
+        return Response.json({
+          request_date_ms: Date.now(),
+          subscriber: {
+            entitlements: {
+              "Shelvr Pro": {
+                product_identifier: "test_lifetime",
+                expires_date: null,
+              },
+            },
+            subscriptions: {},
+            non_subscriptions: {
+              test_lifetime: [{ store: "test_store" }],
+            },
+          },
+        });
+      }),
+    );
+    await f.redeem(f.code);
+    await f.saveAt(30);
+    await f.drain();
+
+    expect(await f.invite()).toMatchObject({ status: "failed" });
+    expect(posts).toEqual([]);
   });
 
   it("resumes a sharer's grants when a grant job was lost", async () => {

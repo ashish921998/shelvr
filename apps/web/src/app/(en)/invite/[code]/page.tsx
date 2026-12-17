@@ -1,9 +1,14 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 
 import AppStoreButton from "@/components/AppStoreButton";
+import PlayStoreButton from "@/components/PlayStoreButton";
 import Logo from "@/components/common/Logo";
+import AndroidWaitlist from "@/components/home/AndroidWaitlist";
 import { APP_LINK_ORIGIN } from "@/lib/appLinkOrigin";
+import { PLAY_STORE_LIVE } from "@/lib/bioLink";
 import { inviteCodeFrom } from "@/lib/inviteCode";
+import { invitesEnabled } from "@/lib/invitesEnabled";
 
 type PageProps = { params: Promise<{ code: string }> };
 
@@ -16,16 +21,17 @@ const DESCRIPTION = `${HEADLINE}. ${PITCH}`;
 export async function generateMetadata({
   params,
 }: PageProps): Promise<Metadata> {
-  const { code } = await params;
+  const code = inviteCodeFrom((await params).code);
+  const url = code === null ? undefined : `${APP_LINK_ORIGIN}/invite/${code}`;
   return {
     title: `${TITLE} — Shelvr`,
     description: DESCRIPTION,
-    alternates: { canonical: `${APP_LINK_ORIGIN}/invite/${code}` },
+    alternates: { canonical: url },
     robots: { index: false, follow: false },
     openGraph: {
       title: TITLE,
       description: DESCRIPTION,
-      url: `${APP_LINK_ORIGIN}/invite/${code}`,
+      url,
       siteName: "Shelvr",
     },
   };
@@ -33,6 +39,8 @@ export async function generateMetadata({
 
 export default async function InvitePage({ params }: PageProps) {
   const code = inviteCodeFrom((await params).code);
+  const enabled = await invitesEnabled();
+  const android = /android/i.test((await headers()).get("user-agent") ?? "");
 
   return (
     <main className="min-h-screen bg-paper">
@@ -48,7 +56,7 @@ export default async function InvitePage({ params }: PageProps) {
           </h1>
           <p className="mt-3 text-[15px] leading-7 text-ink/90">{PITCH}</p>
 
-          {code ? (
+          {!enabled ? null : code ? (
             <div className="mt-6 rounded-2xl border border-line bg-paper p-5">
               <p className="text-sm text-muted">Your invite code</p>
               <p className="mt-1 font-mono text-3xl font-semibold tracking-[0.18em] text-ink">
@@ -66,7 +74,13 @@ export default async function InvitePage({ params }: PageProps) {
           )}
 
           <div className="mt-6">
-            <AppStoreButton source="invite" compact />
+            {!android ? (
+              <AppStoreButton source="invite" compact />
+            ) : PLAY_STORE_LIVE ? (
+              <PlayStoreButton source="invite" />
+            ) : (
+              <AndroidWaitlist source="invite" tone="light" />
+            )}
           </div>
         </div>
       </div>

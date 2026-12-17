@@ -5,7 +5,7 @@ import {
   userRemovals,
   type Removal,
 } from "./model/placeRemovals";
-import { noteDayTwoSave } from "./model/inviteActivity";
+import { keepDeletedDayTwoSave } from "./model/invite";
 import { getAuthSessionId } from "@convex-dev/auth/server";
 import { ConvexError, v, type Infer } from "convex/values";
 import {
@@ -854,6 +854,40 @@ export const getItem = authedQuery({
   },
 });
 
+export const searchCityItemsPage = authedQuery({
+  args: {
+    query: v.string(),
+    city: v.string(),
+    paginationOpts: paginationOptsValidator,
+  },
+  returns: paginationResultValidator(
+    itemCardValidator.extend({ places: v.optional(v.array(v.string())) }),
+  ),
+  handler: async (ctx, args) => {
+    const query = searchQueryText(args.query);
+    const wanted = cityKey(args.city);
+    if (!query || !wanted)
+      return { page: [], isDone: true, continueCursor: "" };
+    const result = await ctx.db
+      .query("items")
+      .withSearchIndex("search_text", (q) =>
+        q.search("searchText", query).eq("userId", ctx.userId),
+      )
+      .paginate(args.paginationOpts);
+    const removals = await userRemovals(ctx, ctx.userId);
+    const matches = result.page
+      .map((item) => visibleItemPlaces(item, removals))
+      .filter((item) => item.cities?.some((city) => cityKey(city) === wanted));
+    const page = await Promise.all(
+      matches.map(async (item) => ({
+        ...(await toItemCard(ctx, item, [])),
+        places: item.places,
+      })),
+    );
+    return { ...result, page };
+  },
+});
+
 export const searchItems = authedQuery({
   args: { query: v.string() },
   returns: v.array(
@@ -1390,7 +1424,6 @@ export async function finalizeImageImportForUser(
     tags: [],
     searchText: "",
   });
-  await noteDayTwoSave(ctx, userId);
   await syncSavePlace(ctx, itemId);
   if (args.spaceId !== undefined) {
     await saveIntoSpace(ctx, userId, itemId, args.spaceId);
@@ -1637,7 +1670,6 @@ async function createLinkOrNote(
         ? buildSearchText({ tags: [], note: payload.note })
         : "",
   });
-  await noteDayTwoSave(ctx, userId);
   await syncSavePlace(ctx, itemId);
   if (free) await recordFreeSave(ctx, userId, itemId);
   if (options.spaceId !== undefined) {
@@ -1685,7 +1717,6 @@ export async function createReadyPlaceSave(
     titleSource: "user",
     searchText: buildSearchText({ title: name, tags: [], note, cities }),
   });
-  await noteDayTwoSave(ctx, userId);
   await syncSavePlace(ctx, itemId);
   if (free) {
     await recordFreeSave(ctx, userId, itemId);
@@ -1951,6 +1982,7 @@ export const deleteItem = authedMutation({
     if (item.storageId) {
       await safeDeleteStorage(ctx, item.storageId);
     }
+    await keepDeletedDayTwoSave(ctx, userId, item);
     await ctx.db.delete(item._id);
     await syncSavePlace(ctx, item._id);
     await settleFreeSave(ctx, item._id);

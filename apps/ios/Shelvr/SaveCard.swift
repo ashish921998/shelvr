@@ -11,7 +11,7 @@ struct SaveCard<Accessory: View>: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 4) {
       HStack(spacing: 0) {
-        LibrarySaveRow(save: save, featured: true)
+        LibrarySaveRow(save: save, style: .featured)
           .frame(maxWidth: .infinity, alignment: .leading)
         accessory
       }
