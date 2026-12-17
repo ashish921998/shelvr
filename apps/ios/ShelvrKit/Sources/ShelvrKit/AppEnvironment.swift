@@ -48,6 +48,10 @@ public struct AppEnvironment: Sendable, Equatable {
     URL(string: "\(urlScheme)://auth/callback")!
   }
 
+  func tripShareURL(token: String) -> URL? {
+    SiriRevocations.site(for: convexURL)?.appending(components: "trip", "shared", token)
+  }
+
   public static let current: AppEnvironment = {
     do {
       return try AppEnvironment(infoDictionary: Bundle.main.infoDictionary ?? [:])
