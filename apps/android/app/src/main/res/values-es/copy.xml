@@ -63,11 +63,7 @@
     <string name="item_savedPhoto" formatted="false">Foto guardada</string>
     <string name="item_untitled" formatted="false">Sin título</string>
     <string name="pro_viewPlans" formatted="false">Ver planes Pro</string>
-    <string name="errors_productPhoto" formatted="false">Esta foto no sirve para buscar productos. Guarda una copia válida más pequeña.</string>
-    <string name="products_finding" formatted="false">Buscando enlaces…</string>
     <string name="products_shop" formatted="false">Comprar</string>
-    <string name="products_retry" formatted="false">Buscar enlaces — reintentar</string>
-    <string name="products_noMatches" formatted="false">Sin coincidencias — buscar de nuevo</string>
     <string name="item_untitledItem" formatted="false">Elemento sin título</string>
     <string name="notifications_weeklyShelf" formatted="false">Estantería semanal</string>
     <string name="notifications_trialChannel" formatted="false">Recordatorios de la prueba</string>
@@ -338,7 +334,6 @@
     <string name="item_goneTitle" formatted="false">Eliminado</string>
     <string name="item_goneBody" formatted="false">Este contenido ya no existe.</string>
     <string name="item_copyLink" formatted="false">Copiar enlace</string>
-    <string name="products_findLinks" formatted="false">Buscar enlaces</string>
     <string name="common_dismiss" formatted="false">Descartar</string>
     <string name="spaces_undoAdd" formatted="false">Deshacer adición a colección</string>
     <string name="spaces_gone" formatted="false">Esta colección ya no existe.</string>
