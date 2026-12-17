@@ -47,6 +47,18 @@ current session: `PushRegistration.swift` in `apps/ios/ShelvrKit`, tested in
 `PushRegistrationTests.swift`, and `PushDeliveryState.kt` in `apps/android/kit`,
 tested in `PushDeliveryStateTest.kt`.
 
+The Android invite sheets on Profile keep their state on the device. A redeem
+attempt (`RedeemAttempt` in
+`apps/android/kit/src/main/kotlin/app/shelvr/kit/invite/FriendInvite.kt`) is
+idle, sending, settled with the server's status, or failed; Apply and the code
+field are locked while sending and after a code is applied. `RedeemRequest`, a
+ViewModel in `FriendInviteSection.kt`, runs the request so rotation does not
+cancel it, and saves the attempt for process death; closing the sheet resets
+it. Creating an invite code is never retried on its own: a failure shows Retry,
+and `invites:createInviteCode` returns an existing code, so Retry cannot make a
+second one. The "Got an invite code?" row hides itself at `redeemUntil` even
+while Profile stays open. Tested in `FriendInviteTest.kt`.
+
 The Swift push registration record in `apps/ios/ShelvrKit` persists a pending
 proof before calling the server. A pending record quarantines the same APNs
 digest for that registration, even if its Expo token changed. Successful
