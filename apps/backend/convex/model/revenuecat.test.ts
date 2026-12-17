@@ -547,6 +547,45 @@ describe("parseSharerAccess", () => {
     ).toThrow("Invalid RevenueCat expiry");
   });
 
+  it("ignores a promotion for another entitlement", () => {
+    const access = parseSharerAccess(
+      body(null, {
+        rc_promo_Other_three_month: {
+          expires_date: iso(now + 90 * DAY),
+          store: "promotional",
+        },
+      }),
+      "Shelvr Pro",
+    );
+    expect(access).toEqual({ kind: "open", until: 0, promoUntil: 0 });
+  });
+
+  it("does not wait for a renewing subscription that gives no Pro", () => {
+    const access = parseSharerAccess(
+      body(
+        { product: "pro_monthly", expires: iso(now + 5 * DAY) },
+        {
+          pro_monthly: {
+            expires_date: iso(now + 5 * DAY),
+            store: "app_store",
+            unsubscribe_detected_at: iso(now - DAY),
+          },
+          other_app_yearly: {
+            expires_date: iso(now + 300 * DAY),
+            store: "app_store",
+            unsubscribe_detected_at: null,
+          },
+        },
+      ),
+      "Shelvr Pro",
+    );
+    expect(access).toEqual({
+      kind: "open",
+      until: now + 5 * DAY,
+      promoUntil: 0,
+    });
+  });
+
   it("reads no access as open from now", () => {
     expect(parseSharerAccess(body(null, {}), "Shelvr Pro")).toEqual({
       kind: "open",

@@ -198,23 +198,24 @@ export function parseSharerAccess(
   const snapshot = parseRevenueCatSnapshot(body, entitlementIdentifier);
   if (snapshot.status === "lifetime") return { kind: "lifetime" };
   const { subscriptions, now } = customerBody(body);
+  const promotion = `rc_promo_${entitlementIdentifier}_`;
   let promoUntil = 0;
-  let renewingUntil = 0;
   for (const [productId, value] of Object.entries(subscriptions)) {
-    const subscription = readRecord(value);
-    if (subscription?.expires_date == null) continue;
-    const expires = parseDate(subscription.expires_date);
-    if (
-      productId.startsWith("rc_promo_") ||
-      subscription.store === "promotional"
-    ) {
-      promoUntil = Math.max(promoUntil, expires);
-    } else if (expires > now && subscription.unsubscribe_detected_at == null) {
-      renewingUntil = Math.max(renewingUntil, expires);
+    const expires = readRecord(value)?.expires_date;
+    if (productId.startsWith(promotion) && expires != null) {
+      promoUntil = Math.max(promoUntil, parseDate(expires));
     }
   }
-  if (renewingUntil > 0) {
-    return { kind: "renewing", until: renewingUntil, promoUntil };
+  const productId = snapshot.productId ?? "";
+  const plan = readRecord(subscriptions[productId]);
+  if (
+    plan?.expires_date != null &&
+    plan.unsubscribe_detected_at == null &&
+    !productId.startsWith(promotion)
+  ) {
+    const renewsAt = parseDate(plan.expires_date);
+    if (renewsAt > now)
+      return { kind: "renewing", until: renewsAt, promoUntil };
   }
   const active = snapshot.status === "lapsed" ? 0 : snapshot.expiresAt;
   return { kind: "open", until: Math.max(active, promoUntil), promoUntil };
