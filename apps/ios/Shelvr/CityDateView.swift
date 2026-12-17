@@ -90,7 +90,7 @@ struct CityDateView: View {
           try Task.checkCancellation()
           let scoped = plans.filter { $0.listId == listID && PassportSection.cityKey($0.city) == PassportSection.cityKey(city) }
           dayPlans = scoped
-          savedHere.subtract(scoped.map { saveKey($0.evening, on: day) })
+          savedHere.subtract(scoped.map { saveKey($0.evening, at: $0.time?.minute, on: day) })
           if first { matchSavedOrder() }
         }
       }
@@ -390,11 +390,10 @@ struct CityDateView: View {
   }
 
   @ViewBuilder private func planActions(_ stops: [EveningStop]) -> some View {
-    let match = matchingPlans?.first { $0.matches(stops) }
-    let retimed = timeEdited && match.map { $0.time?.minute != minutes } == true
-    if let match, match.id == replacing?.id, match.kind == result?.kind, !retimed {
+    let match = timeEdited ? matchingPlans?.plan(holding: stops, at: minutes) : matchingPlans?.first { $0.matches(stops) }
+    if let match, match.id == replacing?.id, match.kind == result?.kind {
       Button(copy("common.done")) { finishEdit(at: match.id, on: day) }.buttonStyle(ShelvrPrimaryStyle(compact: true))
-    } else if replacing == nil && !retimed && (match != nil || savedHere.contains(saveKey(stops, on: day))) {
+    } else if replacing == nil && (match != nil || savedHere.contains(saveKey(stops, at: minutes, on: day))) {
       let saved = Label(copy("datePlan.savedToDay", ["day": shortDay]), systemImage: "checkmark.circle.fill")
         .font(.headline).foregroundStyle(palette.primaryText)
       let calendar = Button(copy("goOut.viewCalendar")) { open(.calendar(day, city: city)) }.font(.subheadline.bold()).tint(palette.primaryText)
@@ -464,8 +463,8 @@ struct CityDateView: View {
     return DateInvite.message(copy: copy, city: city, when: when, stops: names)
   }
 
-  private func saveKey(_ stops: [EveningStop], on day: PlanDay) -> String {
-    day.key + stops.map { "\($0.lat),\($0.lng),\($0.appleId ?? $0.name)" }.joined(separator: ";")
+  private func saveKey(_ stops: [EveningStop], at minute: Int?, on day: PlanDay) -> String {
+    day.key + (minute.map { "@\($0)" } ?? "") + stops.map { "\($0.lat),\($0.lng),\($0.appleId ?? $0.name)" }.joined(separator: ";")
   }
 
 
@@ -568,7 +567,7 @@ struct CityDateView: View {
     guard !saving, let owner = backend.userID, let kind = result?.kind else { return }
     let session = backend.sessionGeneration
     let day = day
-    let replaced = replacing ?? matchingPlans?.first { $0.matches(stops) } ?? matchingPlans?.first { $0.hasSamePlaces(stops) }
+    let replaced = replacing ?? matchingPlans?.planToReplace(with: stops, at: minutes)
     let time = chosenTime(keeping: replaced)
     let editing = replacing != nil
     saving = true
@@ -578,8 +577,8 @@ struct CityDateView: View {
       let id = try await backend.saveDatePlan(city: city, day: day, stops: stops, kind: kind, listID: listID, time: time,
         replacing: replaced)
       guard backend.userID == owner, backend.sessionGeneration == session else { return }
-      if let replaced { savedHere.remove(saveKey(replaced.evening, on: day)) }
-      if !editing { savedHere.insert(saveKey(stops, on: day)) }
+      if let replaced { savedHere.remove(saveKey(replaced.evening, at: replaced.time?.minute, on: day)) }
+      if !editing { savedHere.insert(saveKey(stops, at: time?.minute, on: day)) }
       if editing { finishEdit(at: id, on: day) }
     } catch {
       guard backend.userID == owner, backend.sessionGeneration == session else { return }

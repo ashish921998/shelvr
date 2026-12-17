@@ -195,6 +195,27 @@ func titlesADinnerByWhatComesAfter(category: String?, name: String, title: Strin
   #expect(SavedDateTime(minute: 19 * 60).arguments.count == 1)
 }
 
+@Test func aNewSaveReplacesOnlyTheSamePlacesAtTheSameTime() throws {
+  func saved(_ id: String, _ names: [String], minute: Int?) throws -> SavedDatePlan {
+    let stops = names.map { name in #"{"name":"\#(name)","lat":\#(name == "A" ? 1 : 2),"lng":-80.2}"# }
+    let time = minute.map { #","time":{"minute":\#($0)}"# } ?? ""
+    let json = #"{"_id":"\#(id)","city":"Miami","date":"2026-12-19","stops":[\#(stops.joined(separator: ","))]\#(time)}"#
+    return try JSONDecoder().decode(SavedDatePlan.self, from: Data(json.utf8))
+  }
+  let date = try plan(kind: "classic", [stop("first", "A", lat: 1), stop("second", "B", lat: 2)])
+  let stops = try #require(date.stops(Evening(first: 0, second: 1), reversed: false))
+  let seven = try saved("seven", ["A", "B"], minute: 19 * 60)
+  let nineReversed = try saved("nine", ["B", "A"], minute: 21 * 60)
+  let older = try saved("older", ["B", "A"], minute: nil)
+  let plans = [seven, nineReversed, older]
+  #expect(plans.plan(holding: stops, at: 19 * 60)?.id == "seven")
+  #expect(plans.plan(holding: stops, at: 21 * 60) == nil)
+  #expect(plans.planToReplace(with: stops, at: 21 * 60)?.id == "nine")
+  #expect(plans.planToReplace(with: stops, at: nil)?.id == "older")
+  #expect(plans.planToReplace(with: stops, at: 20 * 60) == nil)
+  #expect([seven].planToReplace(with: stops, at: 21 * 60) == nil)
+}
+
 @Test func aDateTimeStaysOnTheCityClockAcrossDaylightSaving() throws {
   let dinner = SavedDateTime(minute: 19 * 60, timeZone: "Europe/Paris")
   let iso = ISO8601DateFormatter()

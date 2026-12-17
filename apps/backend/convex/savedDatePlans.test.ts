@@ -209,6 +209,49 @@ describe("saved date plans", () => {
     expect(rows.map((row) => row._id)).toEqual([reversed, moved]);
   });
 
+  it("keeps a shared list's date apart from a personal one with the same venues and time", async () => {
+    const { a } = await setup();
+    const { listId } = await a.t.mutation(api.sharedLists.createSharedList, {
+      name: "Lisbon plans",
+      cities: ["Lisbon"],
+    });
+    const date = "2026-12-06";
+    const plan = {
+      city: "Lisbon",
+      stops: STOPS,
+      kind: "classic" as const,
+      time: { minute: 19 * 60 },
+    };
+    const personal = await a.t.mutation(api.savedDatePlans.saveDatePlan, {
+      ...plan,
+      date,
+    });
+    const shared = await a.t.mutation(api.savedDatePlans.saveDatePlan, {
+      ...plan,
+      date: "2026-12-05",
+      listId,
+    });
+    const moved = await a.t.mutation(api.savedDatePlans.updateDatePlan, {
+      planId: shared,
+      date,
+    });
+    const edited = await a.t.mutation(api.savedDatePlans.updateDatePlan, {
+      planId: personal,
+      date,
+      edit: { kind: "classic", stops: STOPS },
+    });
+    const rows = await a.t.query(api.savedDatePlans.listDatePlansBetween, {
+      from: date,
+      to: date,
+    });
+    expect(rows.map((row) => [row._id, row.listId]).sort()).toEqual(
+      [
+        [moved, listId],
+        [edited, undefined],
+      ].sort(),
+    );
+  });
+
   it("keeps a start time through a move and an edit, and keeps dates at other times apart", async () => {
     const { a } = await setup();
     const list = () =>
