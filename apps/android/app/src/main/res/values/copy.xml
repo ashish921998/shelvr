@@ -1218,6 +1218,14 @@
         <item quantity="other">+%{formattedCount} more spots</item>
     </plurals>
     <string name="share_showLess" formatted="false">Show less</string>
+    <plurals name="share_placesIn" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} place in %{city}</item>
+        <item quantity="other">%{formattedCount} places in %{city}</item>
+    </plurals>
+    <plurals name="share_placesMapped" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} place on the map</item>
+        <item quantity="other">%{formattedCount} places on the map</item>
+    </plurals>
     <plurals name="spots_count" tools:ignore="ImpliedQuantity,UnusedQuantity">
         <item quantity="one">%{formattedCount} spot from this save</item>
         <item quantity="other">%{formattedCount} spots from this save</item>

@@ -1245,6 +1245,16 @@
     "other": "+%{formattedCount} adresses de plus"
   },
   "share.showLess": "Voir moins",
+  "share.placesIn": {
+    "one": "%{formattedCount} adresse à %{city}",
+    "many": "%{formattedCount} adresses à %{city}",
+    "other": "%{formattedCount} adresses à %{city}"
+  },
+  "share.placesMapped": {
+    "one": "%{formattedCount} adresse sur la carte",
+    "many": "%{formattedCount} adresses sur la carte",
+    "other": "%{formattedCount} adresses sur la carte"
+  },
   "spots.count": {
     "one": "%{formattedCount} adresse de cet enregistrement",
     "many": "%{formattedCount} adresses de cet enregistrement",

@@ -1218,6 +1218,14 @@
         <item quantity="other">+%{formattedCount} weitere Orte</item>
     </plurals>
     <string name="share_showLess" formatted="false">Weniger anzeigen</string>
+    <plurals name="share_placesIn" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} Ort in %{city}</item>
+        <item quantity="other">%{formattedCount} Orte in %{city}</item>
+    </plurals>
+    <plurals name="share_placesMapped" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} Ort auf der Karte</item>
+        <item quantity="other">%{formattedCount} Orte auf der Karte</item>
+    </plurals>
     <plurals name="spots_count" tools:ignore="ImpliedQuantity,UnusedQuantity">
         <item quantity="one">%{formattedCount} Ort aus diesem Inhalt</item>
         <item quantity="other">%{formattedCount} Orte aus diesem Inhalt</item>

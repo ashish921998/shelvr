@@ -1188,6 +1188,12 @@
         <item quantity="other">장소 %{formattedCount}곳 더 보기</item>
     </plurals>
     <string name="share_showLess" formatted="false">접기</string>
+    <plurals name="share_placesIn" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">%{city}의 장소 %{formattedCount}곳</item>
+    </plurals>
+    <plurals name="share_placesMapped" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">지도에 있는 장소 %{formattedCount}곳</item>
+    </plurals>
     <plurals name="spots_count" tools:ignore="ImpliedQuantity,UnusedQuantity">
         <item quantity="other">이 저장에서 장소 %{formattedCount}곳</item>
     </plurals>

@@ -1185,6 +1185,12 @@
     "other": "장소 %{formattedCount}곳 더 보기"
   },
   "share.showLess": "접기",
+  "share.placesIn": {
+    "other": "%{city}의 장소 %{formattedCount}곳"
+  },
+  "share.placesMapped": {
+    "other": "지도에 있는 장소 %{formattedCount}곳"
+  },
   "spots.count": {
     "other": "이 저장에서 장소 %{formattedCount}곳"
   },

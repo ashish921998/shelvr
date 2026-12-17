@@ -1248,6 +1248,16 @@
         <item quantity="other">+%{formattedCount} lugares</item>
     </plurals>
     <string name="share_showLess" formatted="false">Mostrar menos</string>
+    <plurals name="share_placesIn" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} lugar em %{city}</item>
+        <item quantity="many">%{formattedCount} lugares em %{city}</item>
+        <item quantity="other">%{formattedCount} lugares em %{city}</item>
+    </plurals>
+    <plurals name="share_placesMapped" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} lugar no mapa</item>
+        <item quantity="many">%{formattedCount} lugares no mapa</item>
+        <item quantity="other">%{formattedCount} lugares no mapa</item>
+    </plurals>
     <plurals name="spots_count" tools:ignore="ImpliedQuantity,UnusedQuantity">
         <item quantity="one">%{formattedCount} lugar deste salvo</item>
         <item quantity="many">%{formattedCount} lugares deste salvo</item>

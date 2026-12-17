@@ -1215,6 +1215,14 @@
     "other": "+%{formattedCount} weitere Orte"
   },
   "share.showLess": "Weniger anzeigen",
+  "share.placesIn": {
+    "one": "%{formattedCount} Ort in %{city}",
+    "other": "%{formattedCount} Orte in %{city}"
+  },
+  "share.placesMapped": {
+    "one": "%{formattedCount} Ort auf der Karte",
+    "other": "%{formattedCount} Orte auf der Karte"
+  },
   "spots.count": {
     "one": "%{formattedCount} Ort aus diesem Inhalt",
     "other": "%{formattedCount} Orte aus diesem Inhalt"

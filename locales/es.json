@@ -1245,6 +1245,16 @@
     "other": "+%{formattedCount} lugares más"
   },
   "share.showLess": "Ver menos",
+  "share.placesIn": {
+    "one": "%{formattedCount} sitio en %{city}",
+    "many": "%{formattedCount} sitios en %{city}",
+    "other": "%{formattedCount} sitios en %{city}"
+  },
+  "share.placesMapped": {
+    "one": "%{formattedCount} sitio en el mapa",
+    "many": "%{formattedCount} sitios en el mapa",
+    "other": "%{formattedCount} sitios en el mapa"
+  },
   "spots.count": {
     "one": "%{formattedCount} sitio de este guardado",
     "many": "%{formattedCount} sitios de este guardado",

@@ -1185,6 +1185,12 @@
     "other": "ほか%{formattedCount}件のスポット"
   },
   "share.showLess": "閉じる",
+  "share.placesIn": {
+    "other": "%{city}の%{formattedCount}か所"
+  },
+  "share.placesMapped": {
+    "other": "地図上の%{formattedCount}か所"
+  },
   "spots.count": {
     "other": "この保存から%{formattedCount}件のスポット"
   },
