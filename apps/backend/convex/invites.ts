@@ -11,8 +11,10 @@ import { authedMutation, authedQuery, liveOwner } from "./model/auth";
 import { isDevDeployment } from "./model/deployment";
 import {
   afterGrant,
+  DAY_TWO_READING_WAIT_MS,
+  DAY_TWO_RECHECK_MS,
   dayTwoWindow,
-  hasDayTwoSave,
+  friendDayTwoSave,
   INVITE_REDEEM_WINDOW_MS,
   INVITE_YEAR_MS,
   INVITE_YEARLY_CAP,
@@ -186,10 +188,21 @@ export const checkInvite = internalMutation({
       logEvent("info", "invite_lapsed", { reason: "account_gone" });
       return null;
     }
-    if (
-      invite.dayTwoSaveAt === undefined &&
-      !(await hasDayTwoSave(ctx, friend))
-    ) {
+    const save =
+      invite.dayTwoSaveAt === undefined
+        ? await friendDayTwoSave(ctx, friend)
+        : "counts";
+    const now = Date.now();
+    const { until } = dayTwoWindow(friend._creationTime);
+    if (save === "reading" && now < until + DAY_TWO_READING_WAIT_MS) {
+      await ctx.scheduler.runAt(
+        now + DAY_TWO_RECHECK_MS,
+        internal.invites.checkInvite,
+        { inviteId },
+      );
+      return null;
+    }
+    if (save !== "counts") {
       await ctx.db.patch(inviteId, { status: "lapsed" });
       logEvent("info", "invite_lapsed", { reason: "no_day_two_save" });
       return null;

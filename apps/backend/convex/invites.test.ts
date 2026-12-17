@@ -2,6 +2,7 @@
 /// <reference types="vite/client" />
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, internal } from "./_generated/api";
+import type { Doc, Id } from "./_generated/dataModel";
 import { insertSave, newConvexTest, signedInUser } from "./test.setup";
 
 const HOUR = 3_600_000;
@@ -150,7 +151,11 @@ async function fixture() {
   const { code } = await referrer.t.mutation(api.invites.createInviteCode, {});
   const redeem = (input: string, as = friend) =>
     as.t.mutation(api.invites.redeemInviteCode, { code: input });
-  const saveAt = async (hoursAfterJoining: number, who = friend) => {
+  const saveAt = async (
+    hoursAfterJoining: number,
+    who = friend,
+    reading: Partial<Doc<"items">> = { status: "ready", places: ["Lupe's"] },
+  ) => {
     vi.advanceTimersByTime(
       Math.max(0, joinedAt + hoursAfterJoining * HOUR - Date.now()),
     );
@@ -165,9 +170,14 @@ async function fixture() {
           url: "https://example.com/place",
           tags: [],
           searchText: "",
+          ...reading,
         }),
     );
   };
+  const finishReading = (itemId: Id<"items">, fields: Partial<Doc<"items">>) =>
+    backend.run(async (ctx) => {
+      await ctx.db.patch(itemId, { status: "ready", ...fields });
+    });
   const drain = () =>
     backend.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
   const invite = () =>
@@ -181,6 +191,7 @@ async function fixture() {
     code,
     redeem,
     saveAt,
+    finishReading,
     drain,
     invite,
     sharerView,
@@ -576,24 +587,91 @@ describe("invite codes", () => {
     expect(row?.friendId).toBeUndefined();
   });
 
-  it("counts a day-2 save the friend deleted before the check", async () => {
+  it("counts a day-2 place save the friend deleted before the check", async () => {
     const f = await fixture();
     const revenueCat = stubRevenueCat();
-    vi.advanceTimersByTime(30_000);
-    const friend = await signedInUser(f.backend, { pro: true });
-    const joinedAt = await f.backend.run(
-      async (ctx) => (await ctx.db.get(friend.userId))!._creationTime,
-    );
-    await f.redeem(f.code, friend);
-    vi.advanceTimersByTime(joinedAt + 30 * HOUR - Date.now());
-    const itemId = await friend.t.mutation(api.items.createNoteItem, {
-      text: "Tacos at Lupe's",
-    });
-    await friend.t.mutation(api.items.deleteItem, { id: itemId });
+    await f.redeem(f.code);
+    const itemId = await f.saveAt(30);
+    await f.friend.t.mutation(api.items.deleteItem, { id: itemId });
     await f.drain();
 
     expect(revenueCat.posts).toHaveLength(1);
     expect(await f.sharerView()).toMatchObject({ earnedMonths: 1 });
+  });
+
+  it("does not count a deleted day-2 save that had no place", async () => {
+    const f = await fixture();
+    const revenueCat = stubRevenueCat();
+    await f.redeem(f.code);
+    const itemId = await f.saveAt(30, f.friend, { status: "ready" });
+    await f.friend.t.mutation(api.items.deleteItem, { id: itemId });
+    await f.drain();
+
+    expect(await f.invite()).toMatchObject({ status: "lapsed" });
+    expect(revenueCat.posts).toEqual([]);
+  });
+
+  it("does not count a day-2 note or link whose reading found no place", async () => {
+    const f = await fixture();
+    const revenueCat = stubRevenueCat();
+    await f.redeem(f.code);
+    await f.saveAt(30, f.friend, { status: "ready", places: [] });
+    await f.saveAt(31, f.friend, {
+      type: "note",
+      status: "ready",
+      url: undefined,
+      content: "Call mum",
+    });
+    await f.saveAt(32, f.friend, { status: "failed" });
+    await f.drain();
+
+    expect(await f.invite()).toMatchObject({ status: "lapsed" });
+    expect(revenueCat.posts).toEqual([]);
+  });
+
+  it("checks again for a day-2 save still being read and counts its place", async () => {
+    const f = await fixture();
+    const revenueCat = stubRevenueCat();
+    await f.redeem(f.code);
+    const itemId = await f.saveAt(47.5, f.friend, {});
+    await settleFor(f, f.joinedAt + 49 * HOUR - Date.now());
+    expect(await f.invite()).toMatchObject({ status: "pending" });
+
+    await f.finishReading(itemId, { places: ["Lupe's"] });
+    await f.drain();
+
+    expect(await f.invite()).toMatchObject({ status: "rewarded" });
+    expect(revenueCat.posts).toHaveLength(1);
+  });
+
+  it("lapses once a day-2 save still being read ends with no place", async () => {
+    const f = await fixture();
+    const revenueCat = stubRevenueCat();
+    await f.redeem(f.code);
+    const itemId = await f.saveAt(47.5, f.friend, {});
+    await settleFor(f, f.joinedAt + 49 * HOUR - Date.now());
+    expect(await f.invite()).toMatchObject({ status: "pending" });
+
+    await f.finishReading(itemId, {});
+    await f.drain();
+
+    expect(await f.invite()).toMatchObject({ status: "lapsed" });
+    expect(revenueCat.posts).toEqual([]);
+  });
+
+  it("stops waiting for a day-2 save whose reading never ends", async () => {
+    const f = await fixture();
+    const revenueCat = stubRevenueCat();
+    await f.redeem(f.code);
+    await f.saveAt(47.5, f.friend, {});
+    await settleFor(f, f.joinedAt + 71 * HOUR - Date.now());
+    expect(await f.invite()).toMatchObject({ status: "pending" });
+
+    await f.drain();
+
+    expect(await f.invite()).toMatchObject({ status: "lapsed" });
+    expect(Date.now()).toBeLessThan(f.joinedAt + 74 * HOUR);
+    expect(revenueCat.posts).toEqual([]);
   });
 
   it("counts a day-2 save made before the friend entered the code", async () => {

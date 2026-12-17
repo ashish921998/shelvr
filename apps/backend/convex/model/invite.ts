@@ -38,16 +38,25 @@ export function dayTwoWindow(joinedAt: number): {
   return { from: joinedAt + DAY_MS, until: joinedAt + 2 * DAY_MS };
 }
 
-function isDayTwoSave(save: Doc<"items">, joinedAt: number): boolean {
+export const DAY_TWO_READING_WAIT_MS = DAY_MS;
+export const DAY_TWO_RECHECK_MS = 60 * 60_000;
+
+export type DayTwoSave = "counts" | "reading" | "none";
+
+function dayTwoSave(save: Doc<"items">, joinedAt: number): DayTwoSave {
   const { from, until } = dayTwoWindow(joinedAt);
   const listPart = save.type === "link" && save.processingRunId === undefined;
-  return !listPart && save._creationTime >= from && save._creationTime < until;
+  if (listPart || save._creationTime < from || save._creationTime >= until) {
+    return "none";
+  }
+  if (save.status === "processing") return "reading";
+  return (save.places?.length ?? 0) > 0 ? "counts" : "none";
 }
 
-export async function hasDayTwoSave(
+export async function friendDayTwoSave(
   ctx: QueryCtx,
   friend: Doc<"users">,
-): Promise<boolean> {
+): Promise<DayTwoSave> {
   const { from, until } = dayTwoWindow(friend._creationTime);
   const saves = ctx.db
     .query("items")
@@ -57,10 +66,13 @@ export async function hasDayTwoSave(
         .gte("_creationTime", from)
         .lt("_creationTime", until),
     );
+  let found: DayTwoSave = "none";
   for await (const save of saves) {
-    if (isDayTwoSave(save, friend._creationTime)) return true;
+    const kind = dayTwoSave(save, friend._creationTime);
+    if (kind === "counts") return kind;
+    if (kind === "reading") found = kind;
   }
-  return false;
+  return found;
 }
 
 export async function keepDeletedDayTwoSave(
@@ -76,7 +88,7 @@ export async function keepDeletedDayTwoSave(
     return;
   }
   const friend = await ctx.db.get(userId);
-  if (friend !== null && isDayTwoSave(save, friend._creationTime)) {
+  if (friend !== null && dayTwoSave(save, friend._creationTime) === "counts") {
     await ctx.db.patch(invite._id, { dayTwoSaveAt: save._creationTime });
   }
 }
