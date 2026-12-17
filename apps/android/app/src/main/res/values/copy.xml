@@ -1850,4 +1850,28 @@
     <string name="datePlan_savedGone" formatted="false">This date isn\'t in your calendar anymore.</string>
     <string name="datePlan_stop" formatted="false">Stop %{number}</string>
     <string name="tripPlanner_showUnplanned" formatted="false">Show unplanned places on the map</string>
+    <string name="friendInvite_row" formatted="false">Invite friends</string>
+    <string name="friendInvite_title" formatted="false">Give Shelvr, get Pro</string>
+    <string name="friendInvite_body" formatted="false">Share your code. When a friend joins with it and saves a place on their second day, you get a free month of Pro.</string>
+    <string name="friendInvite_limit" formatted="false">You can earn up to 12 months a year.</string>
+    <string name="friendInvite_alreadyPro" formatted="false">Already on Pro or a free trial? Your free month starts when it ends, so you won\'t see it while your plan renews.</string>
+    <string name="friendInvite_codeLabel" formatted="false">Your code</string>
+    <string name="friendInvite_share" formatted="false">Share invite</string>
+    <string name="friendInvite_shareMessage" formatted="false">Join me on Shelvr. It saves the places from reels and TikToks to a map. My invite code is %{code}: %{link}</string>
+    <string name="friendInvite_earned" formatted="false">Months earned</string>
+    <string name="friendInvite_waiting" formatted="false">Friends waiting for day 2</string>
+    <string name="friendInvite_loadFailed" formatted="false">Couldn\'t load your invite code. Try again.</string>
+    <string name="friendInvite_redeemRow" formatted="false">Got an invite code?</string>
+    <string name="friendInvite_redeemTitle" formatted="false">Enter an invite code</string>
+    <string name="friendInvite_redeemBody" formatted="false">Enter the code a friend sent you. Codes work for 7 days after you join.</string>
+    <string name="friendInvite_redeemPlaceholder" formatted="false">Invite code</string>
+    <string name="friendInvite_redeemSubmit" formatted="false">Apply</string>
+    <string name="friendInvite_applied" formatted="false">Code added. Thanks for joining your friend on Shelvr.</string>
+    <string name="friendInvite_notFound" formatted="false">That code doesn\'t match anyone. Check it and try again.</string>
+    <string name="friendInvite_ownCode" formatted="false">That\'s your own code. Share it with a friend instead.</string>
+    <string name="friendInvite_alreadyRedeemed" formatted="false">You\'ve already used an invite code.</string>
+    <string name="friendInvite_tooLate" formatted="false">Invite codes only work in your first 7 days.</string>
+    <string name="friendInvite_tryLater" formatted="false">Too many tries. Try again tomorrow.</string>
+    <string name="friendInvite_unavailable" formatted="false">Invite codes aren\'t available right now.</string>
+    <string name="friendInvite_redeemFailed" formatted="false">Couldn\'t add the code. Check your connection and try again.</string>
 </resources>

@@ -1931,4 +1931,28 @@
     <string name="datePlan_savedGone" formatted="false">Esta cita ya no está en tu calendario.</string>
     <string name="datePlan_stop" formatted="false">Parada %{number}</string>
     <string name="tripPlanner_showUnplanned" formatted="false">Mostrar los lugares sin planear en el mapa</string>
+    <string name="friendInvite_row" formatted="false">Invitar a amigos</string>
+    <string name="friendInvite_title" formatted="false">Comparte Shelvr y consigue Pro</string>
+    <string name="friendInvite_body" formatted="false">Comparte tu código. Cuando un amigo se una con él y guarde un lugar en su segundo día, tendrás un mes de Pro gratis.</string>
+    <string name="friendInvite_limit" formatted="false">Puedes conseguir hasta 12 meses al año.</string>
+    <string name="friendInvite_alreadyPro" formatted="false">¿Ya tienes Pro o una prueba gratis? Tu mes gratis empieza cuando termine, así que no lo verás mientras tu plan se renueve.</string>
+    <string name="friendInvite_codeLabel" formatted="false">Tu código</string>
+    <string name="friendInvite_share" formatted="false">Compartir invitación</string>
+    <string name="friendInvite_shareMessage" formatted="false">Únete a Shelvr. Guarda en un mapa los lugares de reels y TikToks. Mi código de invitación es %{code}: %{link}</string>
+    <string name="friendInvite_earned" formatted="false">Meses conseguidos</string>
+    <string name="friendInvite_waiting" formatted="false">Amigos esperando el día 2</string>
+    <string name="friendInvite_loadFailed" formatted="false">No se pudo cargar tu código de invitación. Vuelve a intentarlo.</string>
+    <string name="friendInvite_redeemRow" formatted="false">¿Tienes un código de invitación?</string>
+    <string name="friendInvite_redeemTitle" formatted="false">Ingresa un código de invitación</string>
+    <string name="friendInvite_redeemBody" formatted="false">Ingresa el código que te mandó un amigo. Los códigos sirven durante 7 días desde que te unes.</string>
+    <string name="friendInvite_redeemPlaceholder" formatted="false">Código de invitación</string>
+    <string name="friendInvite_redeemSubmit" formatted="false">Aplicar</string>
+    <string name="friendInvite_applied" formatted="false">Código agregado. Gracias por unirte a tu amigo en Shelvr.</string>
+    <string name="friendInvite_notFound" formatted="false">Ese código no coincide con nadie. Revísalo y vuelve a intentarlo.</string>
+    <string name="friendInvite_ownCode" formatted="false">Ese es tu propio código. Compártelo con un amigo.</string>
+    <string name="friendInvite_alreadyRedeemed" formatted="false">Ya usaste un código de invitación.</string>
+    <string name="friendInvite_tooLate" formatted="false">Los códigos de invitación solo sirven en tus primeros 7 días.</string>
+    <string name="friendInvite_tryLater" formatted="false">Demasiados intentos. Vuelve a intentarlo mañana.</string>
+    <string name="friendInvite_unavailable" formatted="false">Los códigos de invitación no están disponibles ahora.</string>
+    <string name="friendInvite_redeemFailed" formatted="false">No se pudo agregar el código. Revisa tu conexión y vuelve a intentarlo.</string>
 </resources>

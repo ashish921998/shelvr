@@ -40,6 +40,7 @@ Library, then Passport, shows the cities you have marked as visited. You can sav
 - Plans are Yearly (with a 7-day free trial for accounts that have not had one) and Weekly. Both renew until cancelled. Do not quote prices: the app shows the price for the person's country on the plan picker.
 - To cancel: iPhone Settings, then your name, then Subscriptions, then Shelvr. Cancel at least 24 hours before a trial ends to avoid a charge. Deleting the Shelvr account does not cancel the subscription.
 - Refunds are handled by Apple, not Shelvr: reportaproblem.apple.com.
+- When invites are available, Profile has Invite friends, which shares the person's invite code. When a friend joins with it and saves a place on their second day (24 to 48 hours after joining), the sharer gets a free month of Pro, up to 12 months a year. The friend gets nothing extra. For someone already on Pro or a trial, the free month starts when their current plan ends, so it does not show while the plan renews. A new account enters a code in Profile, then Got an invite code?, within 7 days of joining. Only one code per account.
 - If Pro does not show after buying, or on a new phone: Profile, then Settings, then Restore purchases. Make sure you are signed in to the same Shelvr account (Apple or Google) that bought it.
 
 # Account
