@@ -127,7 +127,7 @@ struct CityDateView: View {
         Task { await refresh() }
       }
     }
-    .sheet(isPresented: $editingWhen, onDismiss: { if showsSaved, day == savedDay { Task { await saveTime() } } }) {
+    .sheet(isPresented: $editingWhen, onDismiss: { Task { await saveTime() } }) {
       DateWhenSheet(day: $day, minutes: $minutes, city: city) { timeEdited = true }
     }
     .sheet(isPresented: $previewing) { DateInviteSheet(text: inviteText) }
@@ -616,18 +616,25 @@ struct CityDateView: View {
     }
   }
 
+  private var timeTarget: (plan: SavedDatePlan, day: PlanDay)? {
+    if showsSaved { return day == savedDay ? saved.map { ($0, savedDay) } : nil }
+    guard replacing == nil, let stops = shownStops, let match = dayPlans?.first(where: { $0.matches(stops) }) else { return nil }
+    return (match, day)
+  }
+
   private func saveTime(canOffer: Bool = true) async {
-    guard !saving, timeEdited, let saved, let time = chosenTime, time.minute != saved.time?.minute,
+    guard !saving, timeEdited, let target = timeTarget, let time = chosenTime, time.minute != target.plan.time?.minute,
       let owner = backend.userID else { return }
     let session = backend.sessionGeneration
-    let list = planListID
+    let list = listID ?? target.plan.listId
+    let wasSaved = showsSaved
     saving = true
     saveFailure = nil
     defer { saving = false }
     do {
-      try await backend.updateDatePlan(saved._id, day: savedDay, time: time, listID: list)
+      try await backend.updateDatePlan(target.plan._id, day: target.day, time: time, listID: list)
       guard backend.userID == owner, backend.sessionGeneration == session else { return }
-      timeEdited = false
+      if wasSaved { timeEdited = false }
     } catch {
       guard backend.userID == owner, backend.sessionGeneration == session else { return }
       let reason = PastedLink.planningFailure(error)
