@@ -32,6 +32,10 @@ public nonisolated enum InviteRedeemStatus: String, Decodable, Sendable {
   case tryLater = "try_later"
   case unavailable
 
+  public init(from decoder: any Decoder) throws {
+    self = try Self(rawValue: decoder.singleValueContainer().decode(String.self)) ?? .unavailable
+  }
+
   public var copyKey: String {
     switch self {
     case .applied: "friendInvite.applied"
@@ -41,6 +45,25 @@ public nonisolated enum InviteRedeemStatus: String, Decodable, Sendable {
     case .tooLate: "friendInvite.tooLate"
     case .tryLater: "friendInvite.tryLater"
     case .unavailable: "friendInvite.unavailable"
+    }
+  }
+}
+
+public nonisolated enum RedeemAttempt: Equatable, Sendable {
+  case idle, sending, applied
+  case failed(copyKey: String)
+
+  public static let networkFailure = RedeemAttempt.failed(copyKey: "friendInvite.redeemFailed")
+
+  public static func settled(_ status: InviteRedeemStatus) -> RedeemAttempt {
+    status == .applied ? .applied : .failed(copyKey: status.copyKey)
+  }
+
+  public var copyKey: String? {
+    switch self {
+    case .idle, .sending: nil
+    case .applied: InviteRedeemStatus.applied.copyKey
+    case let .failed(copyKey): copyKey
     }
   }
 }

@@ -18,6 +18,18 @@ import Testing
     "friendInvite.alreadyRedeemed", "friendInvite.tooLate", "friendInvite.tryLater", "friendInvite.unavailable"])
 }
 
+@Test func everyRedeemOutcomeMapsToOneAttempt() throws {
+  func attempt(_ raw: String) throws -> RedeemAttempt {
+    .settled(try JSONDecoder().decode(InviteRedeemResult.self, from: Data(#"{"status":"\#(raw)"}"#.utf8)).status)
+  }
+  #expect(try attempt("applied") == .applied)
+  #expect(try attempt("applied").copyKey == "friendInvite.applied")
+  #expect(try attempt("too_late") == .failed(copyKey: "friendInvite.tooLate"))
+  #expect(try attempt("from_the_future") == .failed(copyKey: "friendInvite.unavailable"))
+  #expect(RedeemAttempt.networkFailure.copyKey == "friendInvite.redeemFailed")
+  #expect(RedeemAttempt.idle.copyKey == nil && RedeemAttempt.sending.copyKey == nil)
+}
+
 @Test func inviteLinkUsesTheCode() {
   #expect(InviteLink.url(code: "ABC123")?.absoluteString == "https://tryshelvr.app/invite/ABC123")
 }
