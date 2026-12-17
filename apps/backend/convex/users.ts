@@ -332,25 +332,30 @@ async function deleteInvitesBatch(
   ctx: MutationCtx,
   userId: Id<"users">,
 ): Promise<boolean> {
-  const rows = [
-    ...(await ctx.db
-      .query("inviteCodes")
-      .withIndex("by_user", (q) => q.eq("userId", userId))
-      .take(DELETE_BATCH)),
-    ...(await ctx.db
-      .query("invites")
-      .withIndex("by_user", (q) => q.eq("userId", userId))
-      .take(DELETE_BATCH)),
-    ...(await ctx.db
-      .query("invites")
-      .withIndex("by_referrer_and_status", (q) => q.eq("referrerId", userId))
-      .take(DELETE_BATCH)),
-  ];
-  const ids = new Set(rows.map((row) => row._id));
-  for (const id of ids) {
-    await ctx.db.delete(id);
+  const codes = await ctx.db
+    .query("inviteCodes")
+    .withIndex("by_user", (q) => q.eq("userId", userId))
+    .take(DELETE_BATCH);
+  const shared = await ctx.db
+    .query("invites")
+    .withIndex("by_referrer_and_status", (q) => q.eq("referrerId", userId))
+    .take(DELETE_BATCH);
+  for (const row of [...codes, ...shared]) {
+    await ctx.db.delete(row._id);
   }
-  return rows.length < DELETE_BATCH;
+  if (codes.length + shared.length >= DELETE_BATCH) return false;
+  const joined = await ctx.db
+    .query("invites")
+    .withIndex("by_friend", (q) => q.eq("friendId", userId))
+    .take(DELETE_BATCH);
+  for (const row of joined) {
+    if (row.claimedAt === undefined && row.coverUntil === undefined) {
+      await ctx.db.delete(row._id);
+    } else {
+      await ctx.db.patch(row._id, { friendId: undefined });
+    }
+  }
+  return joined.length < DELETE_BATCH;
 }
 
 async function deleteSavePlacesBatch(

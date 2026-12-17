@@ -796,8 +796,8 @@ export default defineSchema({
     .index("by_code", ["code"]),
 
   invites: defineTable({
-    userId: v.id("users"),
     referrerId: v.id("users"),
+    friendId: v.optional(v.id("users")),
     status: v.union(
       v.literal("pending"),
       v.literal("lapsed"),
@@ -810,7 +810,8 @@ export default defineSchema({
     claimedAt: v.optional(v.number()),
     coverUntil: v.optional(v.number()),
   })
-    .index("by_user", ["userId"])
+    .index("by_friend", ["friendId"])
     .index("by_referrer_and_status", ["referrerId", "status"])
-    .index("by_referrer_and_claimedAt", ["referrerId", "claimedAt"]),
+    .index("by_referrer_and_claimedAt", ["referrerId", "claimedAt"])
+    .index("by_referrer_and_coverUntil", ["referrerId", "coverUntil"]),
 });

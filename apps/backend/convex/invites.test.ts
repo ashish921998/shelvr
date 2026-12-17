@@ -1,7 +1,7 @@
 // @vitest-environment edge-runtime
 /// <reference types="vite/client" />
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import {
   insertSave,
   newConvexTest,
@@ -11,6 +11,11 @@ import {
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
+
+function expectAbout(actual: number | undefined, expected: number) {
+  expect(actual).toBeGreaterThanOrEqual(expected);
+  expect(actual).toBeLessThan(expected + 60_000);
+}
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -30,14 +35,23 @@ afterEach(() => {
 function stubRevenueCat({
   paidUntil = 0,
   answerFirstPost = true,
-}: { paidUntil?: number; answerFirstPost?: boolean } = {}) {
+  dropFirstPost = false,
+}: {
+  paidUntil?: number;
+  answerFirstPost?: boolean;
+  dropFirstPost?: boolean;
+} = {}) {
   let promoUntil = 0;
   const posts: number[] = [];
   const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
     if (init?.method === "POST") {
-      promoUntil = (JSON.parse(init.body as string) as { end_time_ms: number })
+      const asked = (JSON.parse(init.body as string) as { end_time_ms: number })
         .end_time_ms;
-      posts.push(promoUntil);
+      posts.push(asked);
+      if (dropFirstPost && posts.length === 1) {
+        return new Response(null, { status: 503 });
+      }
+      promoUntil = Math.max(promoUntil, asked);
       const answered = answerFirstPost || posts.length > 1;
       return answered ? Response.json({}) : new Response(null, { status: 503 });
     }
@@ -66,11 +80,13 @@ async function fixture() {
   const { code } = await referrer.t.mutation(api.invites.createInviteCode, {});
   const redeem = (input: string, as = friend) =>
     as.t.mutation(api.invites.redeemInviteCode, { code: input });
-  const saveAt = async (hoursAfterJoining: number) => {
-    vi.advanceTimersByTime(joinedAt + hoursAfterJoining * HOUR - Date.now());
+  const saveAt = async (hoursAfterJoining: number, who = friend) => {
+    vi.advanceTimersByTime(
+      Math.max(0, joinedAt + hoursAfterJoining * HOUR - Date.now()),
+    );
     await backend.run(async (ctx) => {
       await insertSave(ctx, {
-        userId: friend.userId,
+        userId: who.userId,
         type: "link",
         status: "processing",
         processingRunId: "seed-run",
@@ -113,7 +129,8 @@ describe("invite codes", () => {
     await f.saveAt(30);
     await f.drain();
 
-    expect(revenueCat.posts).toEqual([f.joinedAt + 2 * DAY + 30 * DAY]);
+    expect(revenueCat.posts).toHaveLength(1);
+    expectAbout(revenueCat.posts[0], f.joinedAt + 2 * DAY + 30 * DAY);
     expect(await f.invite()).toMatchObject({ status: "rewarded" });
     expect(await f.sharerView()).toMatchObject({
       pendingFriends: 0,
@@ -171,7 +188,7 @@ describe("invite codes", () => {
       for (let i = 0; i < 12; i++) {
         const other = await ctx.db.insert("users", {});
         await ctx.db.insert("invites", {
-          userId: other,
+          friendId: other,
           referrerId: f.referrer.userId,
           status: "rewarded",
           checkAt: Date.now(),
@@ -187,7 +204,7 @@ describe("invite codes", () => {
     const capped = await f.backend.run(async (ctx) =>
       ctx.db
         .query("invites")
-        .withIndex("by_user", (q) => q.eq("userId", f.friend.userId))
+        .withIndex("by_friend", (q) => q.eq("friendId", f.friend.userId))
         .unique(),
     );
     expect(capped).toMatchObject({ status: "capped" });
@@ -241,5 +258,60 @@ describe("invite codes", () => {
     await f.drain();
     expect(await f.invite()).toMatchObject({ status: "lapsed" });
     expect(revenueCat.posts).toEqual([]);
+  });
+
+  it("gives two months when two friends qualify a few seconds apart", async () => {
+    const f = await fixture();
+    const revenueCat = stubRevenueCat({ dropFirstPost: true });
+    vi.advanceTimersByTime(30_000);
+    const second = await signedInUser(f.backend);
+
+    await f.redeem(f.code);
+    await f.redeem(f.code, second);
+    await f.saveAt(30);
+    await f.saveAt(30, second);
+    await f.drain();
+
+    const [first, next] = revenueCat.posts;
+    expectAbout(first, f.joinedAt + 2 * DAY + 30 * DAY);
+    expect(next).toBe(first + 30 * DAY);
+    expect(await f.sharerView()).toMatchObject({ earnedMonths: 2 });
+  });
+
+  it("keeps the sharer's month when the friend deletes their account", async () => {
+    const f = await fixture();
+    stubRevenueCat();
+    await f.redeem(f.code);
+    await f.saveAt(30);
+    await f.drain();
+
+    await f.friend.t.mutation(api.users.deleteCurrentUserAccount, {});
+    await f.drain();
+
+    expect(await f.sharerView()).toMatchObject({ earnedMonths: 1 });
+    const row = await f.invite();
+    expect(row).toMatchObject({ status: "rewarded" });
+    expect(row?.friendId).toBeUndefined();
+  });
+
+  it("can retry a reward that failed", async () => {
+    const f = await fixture();
+    vi.stubEnv("REVENUECAT_SECRET_API_KEY", "");
+    const revenueCat = stubRevenueCat();
+    await f.redeem(f.code);
+    await f.saveAt(30);
+    await f.drain();
+    const failed = await f.invite();
+    expect(failed).toMatchObject({ status: "failed" });
+    expect(failed?.claimedAt).toBeUndefined();
+
+    vi.stubEnv("REVENUECAT_SECRET_API_KEY", "sk_test");
+    await f.backend.mutation(internal.invites.retryFailedReward, {
+      inviteId: failed!._id,
+    });
+    await f.drain();
+
+    expect(await f.invite()).toMatchObject({ status: "rewarded" });
+    expect(revenueCat.posts).toHaveLength(1);
   });
 });
