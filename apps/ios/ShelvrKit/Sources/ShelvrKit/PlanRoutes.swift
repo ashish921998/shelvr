@@ -37,9 +37,9 @@ public enum PlanRoutes {
   }
 
   public static func pathAfterSave(_ path: [AppLink], reveal: AppLink) -> [AppLink] {
-    guard path.count >= 3, path[path.count - 3].path == ["date-plan"], path[path.count - 2].path == ["add-spots"]
-    else { return [reveal] }
-    return Array(path.dropLast(2)) + [reveal]
+    guard let addSpots = path.lastIndex(where: { $0.path == ["add-spots"] }), addSpots > 0,
+      path[addSpots - 1].path == ["date-plan"] else { return [reveal] }
+    return Array(path.prefix(addSpots)) + [reveal]
   }
 
   public static func revealReturnsToPlan(_ path: [AppLink]) -> Bool {
