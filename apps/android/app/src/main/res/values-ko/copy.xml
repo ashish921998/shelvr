@@ -1777,8 +1777,12 @@
     <string name="friendInvite_codeLabel" formatted="false">내 코드</string>
     <string name="friendInvite_share" formatted="false">초대 공유</string>
     <string name="friendInvite_shareMessage" formatted="false">Shelvr 같이 써요. 릴스와 틱톡 속 장소를 지도에 저장해 줘요. 내 초대 코드는 %{code}: %{link}</string>
-    <string name="friendInvite_earned" formatted="false">받은 개월 수</string>
-    <string name="friendInvite_waiting" formatted="false">둘째 날을 기다리는 친구</string>
+    <plurals name="friendInvite_earnedCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">받은 개월 수: %{formattedCount}개월</item>
+    </plurals>
+    <plurals name="friendInvite_waitingCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">둘째 날을 기다리는 친구: %{formattedCount}명</item>
+    </plurals>
     <string name="friendInvite_loadFailed" formatted="false">초대 코드를 불러오지 못했어요. 다시 시도하세요.</string>
     <string name="friendInvite_redeemRow" formatted="false">초대 코드가 있나요?</string>
     <string name="friendInvite_redeemTitle" formatted="false">초대 코드 입력</string>

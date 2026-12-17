@@ -1855,8 +1855,14 @@
   "friendInvite.codeLabel": "Dein Code",
   "friendInvite.share": "Einladung teilen",
   "friendInvite.shareMessage": "Komm zu Shelvr. Die App speichert Orte aus Reels und TikToks auf einer Karte. Mein Einladungscode ist %{code}: %{link}",
-  "friendInvite.earned": "Verdiente Monate",
-  "friendInvite.waiting": "Freunde, die auf Tag 2 warten",
+  "friendInvite.earnedCount": {
+    "one": "%{formattedCount} Monat verdient",
+    "other": "%{formattedCount} Monate verdient"
+  },
+  "friendInvite.waitingCount": {
+    "one": "%{formattedCount} Freund wartet auf Tag 2",
+    "other": "%{formattedCount} Freunde warten auf Tag 2"
+  },
   "friendInvite.loadFailed": "Dein Einladungscode konnte nicht geladen werden. Versuche es noch einmal.",
   "friendInvite.redeemRow": "Hast du einen Einladungscode?",
   "friendInvite.redeemTitle": "Einladungscode eingeben",

@@ -1939,8 +1939,16 @@
     <string name="friendInvite_codeLabel" formatted="false">Tu código</string>
     <string name="friendInvite_share" formatted="false">Compartir invitación</string>
     <string name="friendInvite_shareMessage" formatted="false">Únete a Shelvr. Guarda en un mapa los lugares de reels y TikToks. Mi código de invitación es %{code}: %{link}</string>
-    <string name="friendInvite_earned" formatted="false">Meses conseguidos</string>
-    <string name="friendInvite_waiting" formatted="false">Amigos esperando el día 2</string>
+    <plurals name="friendInvite_earnedCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} mes conseguido</item>
+        <item quantity="many">%{formattedCount} meses conseguidos</item>
+        <item quantity="other">%{formattedCount} meses conseguidos</item>
+    </plurals>
+    <plurals name="friendInvite_waitingCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} amigo esperando el día 2</item>
+        <item quantity="many">%{formattedCount} amigos esperando el día 2</item>
+        <item quantity="other">%{formattedCount} amigos esperando el día 2</item>
+    </plurals>
     <string name="friendInvite_loadFailed" formatted="false">No se pudo cargar tu código de invitación. Vuelve a intentarlo.</string>
     <string name="friendInvite_redeemRow" formatted="false">¿Tienes un código de invitación?</string>
     <string name="friendInvite_redeemTitle" formatted="false">Ingresa un código de invitación</string>

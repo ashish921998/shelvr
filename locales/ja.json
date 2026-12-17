@@ -1774,8 +1774,12 @@
   "friendInvite.codeLabel": "あなたのコード",
   "friendInvite.share": "招待をシェア",
   "friendInvite.shareMessage": "Shelvrを使ってみて。リールやTikTokの場所を地図に保存できるよ。招待コードは %{code}：%{link}",
-  "friendInvite.earned": "獲得した月数",
-  "friendInvite.waiting": "2日目を待っている友だち",
+  "friendInvite.earnedCount": {
+    "other": "獲得した月数：%{formattedCount}"
+  },
+  "friendInvite.waitingCount": {
+    "other": "2日目を待っている友だち：%{formattedCount}人"
+  },
   "friendInvite.loadFailed": "招待コードを読み込めませんでした。もう一度お試しください。",
   "friendInvite.redeemRow": "招待コードをお持ちですか？",
   "friendInvite.redeemTitle": "招待コードを入力",

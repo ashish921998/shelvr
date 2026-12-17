@@ -1777,8 +1777,12 @@
     <string name="friendInvite_codeLabel" formatted="false">あなたのコード</string>
     <string name="friendInvite_share" formatted="false">招待をシェア</string>
     <string name="friendInvite_shareMessage" formatted="false">Shelvrを使ってみて。リールやTikTokの場所を地図に保存できるよ。招待コードは %{code}：%{link}</string>
-    <string name="friendInvite_earned" formatted="false">獲得した月数</string>
-    <string name="friendInvite_waiting" formatted="false">2日目を待っている友だち</string>
+    <plurals name="friendInvite_earnedCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">獲得した月数：%{formattedCount}</item>
+    </plurals>
+    <plurals name="friendInvite_waitingCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">2日目を待っている友だち：%{formattedCount}人</item>
+    </plurals>
     <string name="friendInvite_loadFailed" formatted="false">招待コードを読み込めませんでした。もう一度お試しください。</string>
     <string name="friendInvite_redeemRow" formatted="false">招待コードをお持ちですか？</string>
     <string name="friendInvite_redeemTitle" formatted="false">招待コードを入力</string>
