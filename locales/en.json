@@ -1871,5 +1871,13 @@
   "friendInvite.tooLate": "Invite codes only work in your first 7 days.",
   "friendInvite.tryLater": "Too many tries. Try again tomorrow.",
   "friendInvite.unavailable": "Invite codes aren't available right now.",
-  "friendInvite.redeemFailed": "Couldn't add the code. Check your connection and try again."
+  "friendInvite.redeemFailed": "Couldn't add the code. Check your connection and try again.",
+  "placeSearch.title": "Add a place",
+  "placeSearch.prompt": "Search for a place",
+  "placeSearch.searching": "Finding places…",
+  "placeSearch.pick": "Pick the places to save",
+  "placeSearch.none": "No place found",
+  "placeSearch.noneDetail": "Nothing was saved.",
+  "placeSearch.failed": "Couldn’t search. Try again",
+  "placeSearch.saved": "Saved %{name}"
 }

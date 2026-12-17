@@ -1792,4 +1792,12 @@
     <string name="friendInvite_tryLater" formatted="false">시도 횟수가 너무 많아요. 내일 다시 시도하세요.</string>
     <string name="friendInvite_unavailable" formatted="false">지금은 초대 코드를 사용할 수 없어요.</string>
     <string name="friendInvite_redeemFailed" formatted="false">코드를 추가하지 못했어요. 연결을 확인하고 다시 시도하세요.</string>
+    <string name="placeSearch_title" formatted="false">장소 추가</string>
+    <string name="placeSearch_prompt" formatted="false">장소 검색</string>
+    <string name="placeSearch_searching" formatted="false">장소를 찾는 중…</string>
+    <string name="placeSearch_pick" formatted="false">저장할 장소를 선택하세요</string>
+    <string name="placeSearch_none" formatted="false">장소를 찾을 수 없음</string>
+    <string name="placeSearch_noneDetail" formatted="false">아무것도 저장되지 않았습니다.</string>
+    <string name="placeSearch_failed" formatted="false">검색할 수 없습니다. 다시 시도하세요</string>
+    <string name="placeSearch_saved" formatted="false">%{name} 저장됨</string>
 </resources>
