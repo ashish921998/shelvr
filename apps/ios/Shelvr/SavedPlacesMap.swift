@@ -264,7 +264,7 @@ struct SavedPlacesMap: View {
     palette: HomeChromePalette) -> some View {
     let city = viewport?.city(among: personalPlaces)
     return VStack(spacing: 6) {
-      HomeHeader(palette: palette, open: open, badge: false) {
+      HomeHeader(palette: palette, open: open) {
         if let city {
           let count = personalPlaces.count { $0.city?.caseInsensitiveCompare(city) == .orderedSame }
           cityControl(city, count: count, overviewPlaces: overviewPlaces, palette: palette)

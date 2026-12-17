@@ -63,11 +63,7 @@
     <string name="item_savedPhoto" formatted="false">保存した写真</string>
     <string name="item_untitled" formatted="false">無題</string>
     <string name="pro_viewPlans" formatted="false">Proプランを見る</string>
-    <string name="errors_productPhoto" formatted="false">この写真は商品検索に使えません。有効な小さい画像を保存してください。</string>
-    <string name="products_finding" formatted="false">リンクを検索中…</string>
     <string name="products_shop" formatted="false">買い物</string>
-    <string name="products_retry" formatted="false">リンク検索を再試行</string>
-    <string name="products_noMatches" formatted="false">一致なし — 再検索</string>
     <string name="item_untitledItem" formatted="false">無題の項目</string>
     <string name="notifications_weeklyShelf" formatted="false">今週のシェルフ</string>
     <string name="notifications_trialChannel" formatted="false">トライアルのリマインダー</string>
@@ -336,7 +332,6 @@
     <string name="item_goneTitle" formatted="false">削除済み</string>
     <string name="item_goneBody" formatted="false">この保存項目はもう存在しません。</string>
     <string name="item_copyLink" formatted="false">リンクをコピー</string>
-    <string name="products_findLinks" formatted="false">リンクを検索</string>
     <string name="common_dismiss" formatted="false">非表示にする</string>
     <string name="spaces_undoAdd" formatted="false">スペースへの追加を取り消す</string>
     <string name="spaces_gone" formatted="false">このスペースはもう存在しません。</string>

@@ -58,7 +58,6 @@ const classification: fc.Arbitrary<Classification> = fc.record(
 
 const run = fc.record(
   {
-    keepTitle: fc.boolean(),
     reading,
     classification,
   },
@@ -71,20 +70,6 @@ describe("completionPatch never overwrites what the person wrote", () => {
       fc.property(item, run, fc.boolean(), (saved, settlement, aiAllowed) => {
         fc.pre(saved.titleSource === "user" && saved.title !== undefined);
         const patch = completionPatch(saved, settlement, aiAllowed);
-        expect(patch.title).toBe(saved.title);
-      }),
-    );
-  });
-
-  it("keeps the title when the run asks to keep it", () => {
-    fc.assert(
-      fc.property(item, run, fc.boolean(), (saved, settlement, aiAllowed) => {
-        fc.pre(saved.title !== undefined);
-        const patch = completionPatch(
-          saved,
-          { ...settlement, keepTitle: true },
-          aiAllowed,
-        );
         expect(patch.title).toBe(saved.title);
       }),
     );
@@ -108,7 +93,7 @@ describe("completionPatch never overwrites what the person wrote", () => {
         expect(patch.tags).toEqual(saved.tags);
         expect(patch.cities ?? []).toEqual(saved.cities ?? []);
         expect(patch.places ?? []).toEqual(saved.places ?? []);
-        if (saved.titleSource !== "user" && settlement.keepTitle !== true) {
+        if (saved.titleSource !== "user") {
           expect(patch.title).toBe(settlement.reading.title ?? saved.title);
         }
       }),
