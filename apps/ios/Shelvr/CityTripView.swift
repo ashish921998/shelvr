@@ -556,7 +556,7 @@ struct CityTripView: View {
     let meta = (timed ? [stop.area] : [stop.time, stop.area]).compactMap { $0 }.joined(separator: " · ")
     return HStack(alignment: .top, spacing: 12) {
       let place = stop.mapPlace(in: city)
-      PlacePhoto(source: .lookAround(place, size: TripCard.photo)) {
+      PlacePhoto(source: .venue(place, size: TripCard.photo)) {
         if let emoji = place.emoji {
           palette.tripDay(day).opacity(0.22).overlay { Text(emoji).font(.title) }
         } else {
