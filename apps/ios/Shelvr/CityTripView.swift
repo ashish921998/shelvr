@@ -558,7 +558,7 @@ struct CityTripView: View {
       let place = stop.mapPlace(in: city)
       PlacePhoto(source: .lookAround(place, size: TripCard.photo)) {
         palette.tripDay(day).opacity(0.22).overlay {
-          if let emoji = place.emoji { Text(emoji).font(.system(size: 27)) } else { PlacePinGlyph(width: 18).foregroundStyle(palette.tripDay(day)) }
+          if let emoji = place.emoji { Text(emoji).font(.title) } else { PlacePinGlyph(width: 18).foregroundStyle(palette.tripDay(day)) }
         }
       }
       .frame(width: TripCard.photo, height: TripCard.photo)
