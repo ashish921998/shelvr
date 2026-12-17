@@ -72,10 +72,6 @@ export const getInvite = authedQuery({
       .query("inviteCodes")
       .withIndex("by_user", (q) => q.eq("userId", userId))
       .first();
-    const redeemed = await ctx.db
-      .query("invites")
-      .withIndex("by_friend", (q) => q.eq("friendId", userId))
-      .first();
     const rewarded = await ctx.db
       .query("invites")
       .withIndex("by_referrer_and_status", (q) =>
@@ -97,7 +93,7 @@ export const getInvite = authedQuery({
     return {
       code: code?.code ?? null,
       redeemUntil:
-        redeemed === null && user !== null
+        user !== null && user.inviteRedeemedAt === undefined
           ? user._creationTime + INVITE_REDEEM_WINDOW_MS
           : null,
       earnedMonths: rewarded.length + banked.length,
@@ -154,12 +150,10 @@ export const redeemInviteCode = authedMutation({
     if (owner.userId === userId) return { status: "own_code" as const };
     const referrer = await liveOwner(ctx, owner.userId);
     if (referrer === null) return { status: "not_found" as const };
-    const earlier = await ctx.db
-      .query("invites")
-      .withIndex("by_friend", (q) => q.eq("friendId", userId))
-      .first();
-    if (earlier !== null) return { status: "already_redeemed" as const };
     const user = await liveOwner(ctx, userId);
+    if (user?.inviteRedeemedAt !== undefined) {
+      return { status: "already_redeemed" as const };
+    }
     const now = Date.now();
     if (user === null || now > user._creationTime + INVITE_REDEEM_WINDOW_MS) {
       return { status: "too_late" as const };
@@ -170,6 +164,7 @@ export const redeemInviteCode = authedMutation({
       friendId: userId,
       status: "pending",
     });
+    await ctx.db.patch(userId, { inviteRedeemedAt: now });
     await ctx.scheduler.runAt(
       Math.max(now, until),
       internal.invites.checkInvite,

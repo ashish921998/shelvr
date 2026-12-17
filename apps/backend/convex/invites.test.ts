@@ -415,6 +415,25 @@ describe("invite codes", () => {
     expect(row?.friendId).toBeUndefined();
   });
 
+  it("refuses a second code after the first sharer deleted their account", async () => {
+    const f = await fixture();
+    stubRevenueCat();
+    await f.redeem(f.code);
+    await f.saveAt(30);
+    await f.drain();
+
+    await f.referrer.t.mutation(api.users.deleteCurrentUserAccount, {});
+    await f.drain();
+    expect(await f.invite()).toBeNull();
+
+    const other = await signedInUser(f.backend);
+    const { code } = await other.t.mutation(api.invites.createInviteCode, {});
+    expect(await f.redeem(code)).toEqual({ status: "already_redeemed" });
+    expect(await f.friend.t.query(api.invites.getInvite, {})).toMatchObject({
+      redeemUntil: null,
+    });
+  });
+
   it("waits for a missing RevenueCat key and grants once it is set", async () => {
     const f = await fixture();
     vi.stubEnv("REVENUECAT_SECRET_API_KEY", "");

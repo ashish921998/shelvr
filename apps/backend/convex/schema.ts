@@ -51,6 +51,7 @@ export default defineSchema({
     deleting: v.optional(v.boolean()),
     cityStampsClaimedAt: v.optional(v.number()),
     emailKey: v.optional(v.string()),
+    inviteRedeemedAt: v.optional(v.number()),
   })
     .index("email", ["email"])
     .index("phone", ["phone"])
