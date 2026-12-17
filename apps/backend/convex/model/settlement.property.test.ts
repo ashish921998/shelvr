@@ -284,10 +284,12 @@ describe("linkEnrichment", () => {
     },
     { requiredKeys: [] },
   );
-  const read = fc.oneof(
+  const read: fc.Arbitrary<Parameters<typeof linkEnrichment>[0]> = fc.oneof(
     fc.constant(undefined),
     fc.constant({ status: "unreadable" as const }),
     page.map((p) => ({ status: "ok" as const, page: p })),
+    fc.constant({ status: "ok" as const, page: {} }),
+    fc.constant({ status: "ok" as const, page: { media: [] as [] } }),
   );
 
   it("is partial for an unreadable or incomplete read, never no_article for a page with text or media (#86, #103)", () => {
@@ -300,7 +302,7 @@ describe("linkEnrichment", () => {
           expect(got).toBeUndefined();
         } else if (r.status === "unreadable" || r.page.incomplete) {
           expect(got).toBe("partial");
-        } else if (r.page.content || r.page.media) {
+        } else if (r.page.content || r.page.media?.length) {
           expect(got).toBeUndefined();
         } else {
           expect(got).toBe("no_article");

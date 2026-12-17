@@ -97,7 +97,15 @@ it("only the owning run rewrites suggested memberships to match its classificati
         );
         expect(after).toEqual(expected);
         if (owns && after.join() !== before.join()) ownRewrote++;
-        if (!owns && expected.join() !== wanted.join()) staleBlocked++;
+        if (
+          !owns &&
+          before.some(
+            (status, i) =>
+              (status === "suggested" || status === "none") &&
+              (status === "suggested") !== wanted[i],
+          )
+        )
+          staleBlocked++;
       },
     ),
     RUNS,
