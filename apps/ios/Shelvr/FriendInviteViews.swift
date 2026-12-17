@@ -60,49 +60,50 @@ struct RedeemInviteSheet: View {
   @Environment(\.palette) private var palette
   @Environment(\.dismiss) private var dismiss
   @State private var code = ""
-  @State private var message: String?
-  @State private var applied = false
-  @State private var sending = false
+  @State private var attempt = RedeemAttempt.idle
 
   var body: some View {
     NavigationStack {
-      ScrollView {
-        VStack(alignment: .leading, spacing: ShelvrStyle.Space.inset) {
-          Text(copy("friendInvite.redeemTitle")).font(.title2.bold())
-          Text(copy("friendInvite.redeemBody")).foregroundStyle(palette.muted)
+      PaletteForm {
+        Section {
           TextField(copy("friendInvite.redeemPlaceholder"), text: $code)
             .textInputAutocapitalization(.characters)
             .autocorrectionDisabled()
-            .textFieldStyle(.roundedBorder)
-            .disabled(applied)
+            .disabled(attempt == .applied)
+            .onSubmit(submit)
             .accessibilityIdentifier("invite-code-field")
-          if let message {
-            Text(message).foregroundStyle(applied ? palette.foreground : palette.danger)
-              .accessibilityIdentifier("invite-redeem-message")
-          }
-          Button(copy(applied ? "common.done" : "friendInvite.redeemSubmit")) {
-            if applied { dismiss() } else { Task { await submit() } }
-          }
-          .buttonStyle(ShelvrPrimaryStyle())
-          .disabled(sending || (!applied && code.trimmingCharacters(in: .whitespaces).isEmpty))
+        } footer: {
+          Text(copy("friendInvite.redeemBody"))
         }
-        .padding(ShelvrStyle.Space.screen)
+        if let key = attempt.copyKey {
+          Text(copy(key)).foregroundStyle(attempt == .applied ? palette.foreground : palette.danger)
+            .accessibilityIdentifier("invite-redeem-message")
+        }
       }
+      .sheetTitle(copy("friendInvite.redeemTitle"))
       .scrollDismissesKeyboard(.interactively)
-      .background(palette.background.ignoresSafeArea())
+      .interactiveDismissDisabled(attempt == .sending)
       .toolbar { ToolbarItem(placement: .cancellationAction) { Button(copy("common.cancel")) { dismiss() } } }
-      .navigationBarTitleDisplayMode(.inline)
+      .safeAreaInset(edge: .bottom) {
+        Button(copy(attempt == .applied ? "common.done" : "friendInvite.redeemSubmit")) {
+          if attempt == .applied { dismiss() } else { submit() }
+        }
+        .buttonStyle(ShelvrPrimaryStyle())
+        .disabled(attempt == .sending || (attempt != .applied && code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
+        .padding(.horizontal, ShelvrStyle.Space.screen)
+        .padding(.vertical, ShelvrStyle.Space.tight)
+      }
     }
   }
 
-  private func submit() async {
-    sending = true
-    defer { sending = false }
-    do {
-      let result: InviteRedeemResult = try await backend.client.mutation(
-        "invites:redeemInviteCode", with: ["code": code.trimmingCharacters(in: .whitespacesAndNewlines)])
-      message = copy(result.status.copyKey)
-      applied = result.status == .applied
-    } catch { message = copy("friendInvite.redeemFailed") }
+  private func submit() {
+    guard attempt != .sending, attempt != .applied, !code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+    attempt = .sending
+    Task {
+      do {
+        let result: InviteRedeemResult = try await backend.client.mutation("invites:redeemInviteCode", with: ["code": code])
+        attempt = .settled(result.status)
+      } catch { attempt = .networkFailure }
+    }
   }
 }
