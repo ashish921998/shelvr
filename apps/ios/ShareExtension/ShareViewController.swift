@@ -153,6 +153,10 @@ final class ShareViewController: UIViewController {
   var image: UIImage?
 }
 
+private extension ShareSheetState {
+  var isPlaces: Bool { if case .places = self { true } else { false } }
+}
+
 @Observable @MainActor private final class PlacePicks {
   var chosen = Set<PickedPlace>()
 }
@@ -243,6 +247,7 @@ private struct ShareSheet: View {
             Text(button.action.label(copy)).font(.headline).frame(maxWidth: .infinity, minHeight: 52)
               .background(gold, in: .rect(cornerRadius: ShelvrStyle.Radius.action))
           }
+          .disabled(model.state.isPlaces && picks.chosen.isEmpty)
         }
         if case .checkAgain = model.state.action {
           Button(copy("common.done"), action: model.close).frame(minHeight: ShelvrStyle.hitTarget)

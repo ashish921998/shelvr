@@ -11,6 +11,7 @@ struct AddPlaceView: View {
   @Environment(\.palette) private var palette
   @State private var completer = PlaceCompleter()
   @State private var chosen: [PickedPlace] = []
+  @State private var operations: [PickedPlace: String] = [:]
   @State private var message: String?
   @State private var resolving = false
   @State private var saving = false
@@ -69,7 +70,10 @@ struct AddPlaceView: View {
     defer { resolving = false }
     switch await PlaceSearch.resolve(suggestion) {
     case .found(let places):
-      if let place = places.first, !chosen.contains(place) { chosen.append(place) }
+      if let place = places.first, !chosen.contains(place) {
+        chosen.append(place)
+        operations[place] = operations[place] ?? "place:" + UUID().uuidString
+      }
       completer.query = ""
     case .none: message = copy("placeSearch.none")
     case .failed: message = copy("placeSearch.failed")
@@ -83,7 +87,7 @@ struct AddPlaceView: View {
     message = nil
     do {
       for place in chosen {
-        try await backend.savePlace(place, operationID: "place:" + UUID().uuidString, source: nil)
+        try await backend.savePlace(place, operationID: operations[place] ?? "place:" + UUID().uuidString, source: nil)
         chosen.removeAll { $0 == place }
       }
       UINotificationFeedbackGenerator().notificationOccurred(.success)
