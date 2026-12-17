@@ -4,6 +4,7 @@ import SwiftUI
 
 struct SaveSpotRevealView: View {
   let id: String
+  var done: (() -> Void)?
   let finish: (String?) -> Void
   var fix: () -> Void = {}
   var showMap: (MapFocus) -> Void = { _ in }
@@ -266,7 +267,7 @@ struct SaveSpotRevealView: View {
     switch action {
     case let .done(overview):
       log("done")
-      if let overview { showMap(overview) } else { finish(nil) }
+      if let done { done() } else if let overview { showMap(overview) } else { finish(nil) }
     case let .city(city):
       log("city")
       finish(city)

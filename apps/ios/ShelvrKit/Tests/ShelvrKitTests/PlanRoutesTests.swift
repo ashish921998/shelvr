@@ -46,3 +46,18 @@ import Testing
   #expect(try setup("/new-trip?listId=a") == nil)
   #expect(try setup("/date-plan?city=Lisbon") == nil)
 }
+
+@Test func aLinkSavedFromADatePlanRevealsAboveThatPlan() throws {
+  let city = try #require(AppLink("/city/Lisbon"))
+  let plan = try #require(AppLink("/date-plan?city=Lisbon&date=2026-12-18"))
+  let addSpots = try #require(AppLink("/add-spots"))
+  let add = try #require(AppLink("/add"))
+  let reveal = try #require(AppLink("/spots/a"))
+  #expect(PlanRoutes.pathAfterSave([city, plan, addSpots, add], reveal: reveal) == [city, plan, reveal])
+  #expect(PlanRoutes.revealReturnsToPlan([city, plan, reveal]))
+  #expect(PlanRoutes.pathAfterSave([addSpots, add], reveal: reveal) == [reveal])
+  #expect(PlanRoutes.pathAfterSave([plan, add], reveal: reveal) == [reveal])
+  #expect(PlanRoutes.pathAfterSave([city, addSpots, add], reveal: reveal) == [reveal])
+  #expect(!PlanRoutes.revealReturnsToPlan([reveal]))
+  #expect(!PlanRoutes.revealReturnsToPlan([city, reveal]))
+}
