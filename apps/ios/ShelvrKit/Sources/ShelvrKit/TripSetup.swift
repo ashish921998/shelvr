@@ -1,4 +1,5 @@
 import ConvexMobile
+import CoreLocation
 import Foundation
 
 public struct TripSetup: Sendable, Equatable {
@@ -62,16 +63,19 @@ public struct TripSetup: Sendable, Equatable {
   public var pace = "balanced"
   public private(set) var interests: Set<String> = []
   public var stay: Stay?
+  public var include: TripInclude?
   public private(set) var step: Step
   public private(set) var returnsToReview = false
   public private(set) var pickingEnd = false
   private var timingBeforeEdit: Timing?
   private var placeOpenedFrom: Step?
 
-  public init(city: String, listID: String? = nil, countries: [String] = [], start: Date? = nil, calendar: Calendar = .current) {
+  public init(city: String, listID: String? = nil, countries: [String] = [], start: Date? = nil, include: TripInclude? = nil,
+    calendar: Calendar = .current) {
     let place = city.trimmingCharacters(in: .whitespacesAndNewlines)
     self.city = place
     self.listID = listID
+    self.include = listID == nil && !place.isEmpty ? include : nil
     self.countries = countries
     fixedPlace = !place.isEmpty
     step = place.isEmpty ? .place : .when
@@ -118,10 +122,11 @@ public struct TripSetup: Sendable, Equatable {
     let interests: [String]
     let stay: Stay?
     let listID: String?
+    let include: TripInclude?
   }
 
   public var planRequest: PlanRequest {
-    PlanRequest(city: city, timing: timing, pace: pace, interests: planInterests, stay: stay, listID: listID)
+    PlanRequest(city: city, timing: timing, pace: pace, interests: planInterests, stay: stay, listID: listID, include: include)
   }
 
   public struct BlankRequest: Sendable, Equatable {
@@ -155,7 +160,10 @@ public struct TripSetup: Sendable, Equatable {
   public mutating func chooseCity(_ name: String, country: String?) {
     let place = name.trimmingCharacters(in: .whitespacesAndNewlines)
     let known = country.map { [$0] } ?? []
-    if place != city || (!known.isEmpty && !countries.isEmpty && Set(known) != Set(countries)) { stay = nil }
+    if place != city || (!known.isEmpty && !countries.isEmpty && Set(known) != Set(countries)) {
+      stay = nil
+      include = nil
+    }
     city = place
     countries = known
   }
@@ -164,6 +172,7 @@ public struct TripSetup: Sendable, Equatable {
     if !keepingCity, !fixedPlace {
       if !city.isEmpty || Set(codes) != Set(countries) { stay = nil }
       city = ""
+      include = nil
     }
     countries = codes
   }
@@ -270,6 +279,19 @@ public struct TripSetup: Sendable, Equatable {
     return StampCity.catalog.first { entry in
       entry.names.contains { $0.compare(name, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }
     }?.country
+  }
+
+  public static func country(of city: String, matches: [(label: String, locality: String, lat: Double?, lng: Double?)],
+    savedNear near: (lat: Double, lng: Double)?, locale: String) -> String? {
+    let found = matches.filter { $0.locality.compare(city, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }
+      .compactMap { match in country(inLabel: match.label, locale: locale).map { (code: $0, lat: match.lat, lng: match.lng) } }
+    if Set(found.map(\.code)).count == 1 { return found.first?.code }
+    guard let near else { return nil }
+    let saves = CLLocation(latitude: near.lat, longitude: near.lng)
+    return found.compactMap { match -> (code: String, metres: Double)? in
+      guard let lat = match.lat, let lng = match.lng else { return nil }
+      return (match.code, CLLocation(latitude: lat, longitude: lng).distance(from: saves))
+    }.filter { $0.metres < 100_000 }.min { $0.metres < $1.metres }?.code
   }
 
   public static func country(inLabel label: String, locale: String) -> String? {

@@ -94,6 +94,8 @@ Check here before searching. Paths that start with `convex/` are under `apps/bac
 - **State machines:** `docs/architecture/state-machines.md` lists every status
   field and flag machine, which are explicit, and the patterns their bugs
   follow. Read it before adding a status value, flag, retry or lease.
+- **Invariants:** `docs/architecture/invariants.md` lists the rules the code relies on
+  without stating them, what checks each one, and the open ones ranked by harm.
 - **Large files:** `convex/items.ts`, `convex/ai.ts`
   and `convex/model/pageReadCore.ts`. The recommendation action
   lives in `convex/aiRecommendForSpace.ts`.
@@ -126,7 +128,7 @@ Check here before searching. Paths that start with `convex/` are under `apps/bac
   (`tools/formal/image-import`). Use it before changing those functions, the
   storage cleanup crons, or any code that deletes a `_storage` blob.
 - **Proving save processing settles once:** `tools/formal/save-processing`
-  model-checks one save's runs, Retry, note edits, the stale sweep,
+  model-checks one save's runs, Retry, the stale sweep,
   `finalizeItem` and `failItem` in TLA+ (one `item_processed` event per run, no
   finalize or fail from a superseded run, every processing save settles). Run
   `tools/formal/run-tlc.sh tools/formal/save-processing/SaveProcessing.tla`
@@ -204,8 +206,8 @@ Vitest with Node by default and jsdom when browser APIs are needed.
 
 ## Deployment
 
-- `main` requires pull requests and up-to-date `check` and `convex api contract`
-  checks, including for admins; no approving review is required. The production
+- `main` requires pull requests and passing `check` and `convex api contract`
+  checks (a branch need not be up to date with `main`), including for admins; no approving review is required. The production
   environment permits only `main` and has no human approval gate.
 - `deploy.yml` runs after CI completes on `main` and deploys Convex
   production, nothing else. No approval gate: CI, each acting job's freshness

@@ -108,7 +108,7 @@ extension Backend {
   }
 
   public func planTrip(city: String, days: Int, pace: String, interests: [String], start: String?, stay: TripSetup.Stay?, locale: String, listID: String?,
-    operationID: String) async throws -> TripPlanResult {
+    include: TripInclude? = nil, operationID: String) async throws -> TripPlanResult {
     var args: [String: ConvexEncodable?] = ["city": city, "days": Double(days), "pace": pace,
       "interests": interests.map { $0 as ConvexEncodable? }, "locale": locale, "operationId": operationID]
     if let start { args["startDate"] = start }
@@ -117,6 +117,7 @@ extension Backend {
       if let point = stay.point { args["stayAt"] = ["lat": point.lat, "lng": point.lng] as [String: ConvexEncodable?] }
     }
     if let listID { args["listId"] = listID }
+    if let include { args["include"] = include.arguments }
     return try await client.action("tripPlanner:createTripPlan", with: args)
   }
 
@@ -126,9 +127,12 @@ extension Backend {
     return url
   }
 
-  public func tripShareURL(token: String) -> URL? {
-    SiriRevocations.site(for: environment.convexURL)?.appending(components: "trip", "shared", token)
+  public func tripInviteURL(_ id: String, existing token: String?) async throws -> URL {
+    if let token, let url = tripShareURL(token: token) { return url }
+    return try await shareTrip(id)
   }
+
+  public func tripShareURL(token: String) -> URL? { environment.tripShareURL(token: token) }
 
   public func cityTrip(_ id: String, sharedOnly: Bool = false) -> some AsyncSequence<CityTrip?, any Error> {
     let query = sharedOnly ? "tripPlannerData:getSharedTripPlan" : "tripPlannerData:getTripPlan"

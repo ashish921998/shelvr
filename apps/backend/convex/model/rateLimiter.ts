@@ -19,10 +19,7 @@ export const rateLimiter = new RateLimiter(components.rateLimiter, {
   },
   captureBody: { kind: "token bucket", rate: 240, period: HOUR, capacity: 60 },
   itemCreate: { kind: "token bucket", rate: 120, period: HOUR, capacity: 30 },
-  findLinks: { kind: "token bucket", rate: 60, period: HOUR, capacity: 15 },
-  bulkImport: { kind: "token bucket", rate: 600, period: HOUR, capacity: 600 },
   reprocessItem: { kind: "token bucket", rate: 30, period: HOUR, capacity: 10 },
-  noteRefresh: { kind: "token bucket", rate: 60, period: HOUR, capacity: 20 },
   steerItem: { kind: "token bucket", rate: 120, period: HOUR, capacity: 40 },
   recommendSpace: {
     kind: "token bucket",
@@ -120,7 +117,6 @@ export const rateLimiter = new RateLimiter(components.rateLimiter, {
     period: HOUR,
     capacity: 100,
   },
-  placeRemoval: { kind: "token bucket", rate: 60, period: HOUR, capacity: 20 },
   cityStampEdit: {
     kind: "token bucket",
     rate: 240,
@@ -153,6 +149,7 @@ export const rateLimiter = new RateLimiter(components.rateLimiter, {
     period: MINUTE,
     capacity: 100,
   },
+  inviteRedeem: { kind: "token bucket", rate: 10, period: DAY, capacity: 5 },
   feedbackSubmit: { kind: "token bucket", rate: 6, period: DAY, capacity: 3 },
   oracleIp: { kind: "token bucket", rate: 10, period: HOUR, capacity: 4 },
   reelPlacesIp: { kind: "token bucket", rate: 20, period: HOUR, capacity: 8 },

@@ -16,25 +16,21 @@ enum HomeTab: CaseIterable {
 struct HomeHeader<Title: View, Extra: View>: View {
   let palette: HomeChromePalette
   let open: (String) -> Void
-  var badge = true
   @ViewBuilder let title: Title
   @ViewBuilder let extra: Extra
   @Environment(\.copy) private var copy
 
   var body: some View {
     HStack(spacing: 10) {
-      if badge {
-        Button { open("/map") } label: { HomeMapBadge(palette: palette) }
-          .accessibilityLabel(copy("navigation.map"))
-      }
       title
       Spacer(minLength: 8)
       extra
       Button { open("/profile") } label: {
-        Image(systemName: "person.fill").font(.system(size: 18, weight: .semibold))
-          .foregroundStyle(palette.muted)
+        Image(systemName: "person.fill").font(.system(size: 17, weight: .medium))
+          .foregroundStyle(palette.foreground)
           .frame(width: ShelvrStyle.hitTarget, height: ShelvrStyle.hitTarget)
-          .background(palette.frame, in: HomeHeaderShape())
+          .mapChrome(HomeHeaderShape(), palette: palette)
+          .contentShape(Rectangle())
       }
       .accessibilityLabel(copy("navigation.profile"))
     }
@@ -42,12 +38,6 @@ struct HomeHeader<Title: View, Extra: View>: View {
     .buttonStyle(HomeChromePressStyle())
     .clearsReservedRegions()
     .keepsOffWindowTop(16)
-  }
-}
-
-extension HomeHeader where Extra == EmptyView {
-  init(palette: HomeChromePalette, open: @escaping (String) -> Void, @ViewBuilder title: () -> Title) {
-    self.init(palette: palette, open: open, title: title, extra: { EmptyView() })
   }
 }
 

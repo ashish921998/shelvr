@@ -22,9 +22,14 @@ import {
 import type { DataModel } from "./dataModel.js";
 
 /**
- * Typesafe environment variables declared in `convex.config.ts`.
+ * Typesafe environment variables.
+ *
+ * This includes platform-provided env vars and any variables declared in
+ * `convex.config.ts`.
  */
 type Env = {
+  readonly CONVEX_CLOUD_URL: string;
+  readonly CONVEX_SITE_URL: string;
   readonly APNS_KEY_ID: string | undefined;
   readonly APNS_PRIVATE_KEY: string | undefined;
   readonly APNS_TEAM_ID: string | undefined;
@@ -45,6 +50,7 @@ type Env = {
   readonly FCM_SERVICE_ACCOUNT: string | undefined;
   readonly FREE_SAVES_ENABLED: string | undefined;
   readonly GOOGLE_GENERATIVE_AI_API_KEY: string;
+  readonly INVITES_ENABLED: string | undefined;
   readonly OBSERVABILITY_ENV: string | undefined;
   readonly PLAN_VOTE_PUSH_ENABLED: string | undefined;
   readonly POSTHOG_HOST: string | undefined;
@@ -60,7 +66,6 @@ type Env = {
   readonly REVENUECAT_SECRET_API_KEY: string | undefined;
   readonly REVENUECAT_WEBHOOK_SECRET: string | undefined;
   readonly SAVE_REMINDERS_ENABLED: string | undefined;
-  readonly SERPAPI_KEY: string | undefined;
   readonly TREG_API_KEY: string | undefined;
   readonly VIDEO_TRANSCRIPTS_ENABLED: string | undefined;
   readonly WAITLIST_SHARED_SECRET: string | undefined;
@@ -142,7 +147,10 @@ export declare const internalAction: ActionBuilder<DataModel, "internal">;
 export declare const httpAction: HttpActionBuilder;
 
 /**
- * Typesafe environment variables declared in `convex.config.ts`.
+ * Typesafe environment variables.
+ *
+ * This includes platform-provided env vars and any variables declared in
+ * `convex.config.ts`.
  */
 export declare const env: Env;
 

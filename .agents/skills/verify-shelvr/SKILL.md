@@ -71,6 +71,11 @@ simulator's UDID and use it for the entire check.
    separately. A pull request that changes `apps/ios/Shelvr/` follows the
    evidence rule below.
 
+Do not run a Dynamic Type, large-font or other accessibility-settings pass during a
+simulator check, even though the `apps/ios/DESIGN.md` checklist lists larger text,
+unless the user asks or the change is about text size or accessibility. The
+DESIGN.md layout rules still apply when writing the code.
+
 ## Evidence
 
 Never leave screenshots or videos in the repository. A pull request

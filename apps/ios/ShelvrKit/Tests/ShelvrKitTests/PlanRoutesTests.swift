@@ -5,7 +5,7 @@ import Testing
   for path in ["/date-plan", "/date-plan?city=Lisbon", "/new-trip", "/new-trip?mode=generate", "/edit-save-places?itemId=a"] {
     #expect(PlanRoutes.proPlacement(try #require(AppLink(path))) != nil)
   }
-  for path in ["/go-out?city=Lisbon", "/date-plan?listId=a&city=Lisbon", "/new-trip?listId=a", "/trip-plan/a", "/item/a"] {
+  for path in ["/go-out?city=Lisbon", "/date-plan?listId=a&city=Lisbon", "/new-trip?listId=a", "/trip-plan/a", "/item/a", "/add-spots"] {
     #expect(PlanRoutes.proPlacement(try #require(AppLink(path))) == nil)
   }
 }
@@ -45,4 +45,36 @@ import Testing
   #expect(list.city == "Lisbon" && list.listID == "a")
   #expect(try setup("/new-trip?listId=a") == nil)
   #expect(try setup("/date-plan?city=Lisbon") == nil)
+}
+
+@Test func aLinkSavedFromADatePlanRevealsAboveThatPlan() throws {
+  let city = try #require(AppLink("/city/Lisbon"))
+  let plan = try #require(AppLink("/date-plan?city=Lisbon&date=2026-12-18"))
+  let addSpots = try #require(AppLink("/add-spots"))
+  let add = try #require(AppLink("/add"))
+  let reveal = try #require(AppLink("/spots/a"))
+  #expect(PlanRoutes.pathAfterSave([city, plan, addSpots, add], reveal: reveal) == [city, plan, reveal])
+  let howToShare = try #require(AppLink("/how-to-share"))
+  #expect(PlanRoutes.pathAfterSave([city, plan, addSpots, howToShare, add], reveal: reveal) == [city, plan, reveal])
+  let calendar = try #require(AppLink("/calendar"))
+  #expect(PlanRoutes.pathAfterSave([plan, calendar, addSpots, add], reveal: reveal) == [reveal])
+  #expect(PlanRoutes.revealReturnsToPlan([city, plan, reveal]))
+  #expect(PlanRoutes.pathAfterSave([addSpots, add], reveal: reveal) == [reveal])
+  #expect(PlanRoutes.pathAfterSave([plan, add], reveal: reveal) == [reveal])
+  #expect(PlanRoutes.pathAfterSave([city, addSpots, add], reveal: reveal) == [reveal])
+  #expect(!PlanRoutes.revealReturnsToPlan([reveal]))
+  #expect(!PlanRoutes.revealReturnsToPlan([city, reveal]))
+}
+
+@Test func aPlaceAddedFromADatePlanReturnsToThatPlan() throws {
+  let city = try #require(AppLink("/city/Lisbon"))
+  let plan = try #require(AppLink("/date-plan?city=Lisbon&date=2026-12-18"))
+  let addSpots = try #require(AppLink("/add-spots"))
+  let addPlace = try #require(AppLink("/add-place"))
+  let porto = try #require(AppLink("/city/Porto"))
+  #expect(PlanRoutes.pathAfterPlaceSave([city, plan, addSpots, addPlace], otherwise: porto) == [city, plan])
+  let calendar = try #require(AppLink("/calendar"))
+  #expect(PlanRoutes.pathAfterPlaceSave([plan, calendar, addSpots, addPlace], otherwise: porto) == [porto])
+  #expect(PlanRoutes.pathAfterPlaceSave([addSpots, addPlace], otherwise: porto) == [porto])
+  #expect(PlanRoutes.pathAfterPlaceSave([city, addSpots, addPlace], otherwise: porto) == [porto])
 }

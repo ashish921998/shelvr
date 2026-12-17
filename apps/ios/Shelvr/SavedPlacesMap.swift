@@ -25,6 +25,8 @@ struct SavedPlacesMap: View {
   @State private var visits: [MapVisit] = []
   @State private var discoverRequest = AreaRequest(area: .world)
   @State private var filters = MapFilters()
+  @State private var thisSave: String?
+  @State private var scopedReview: MapFocus?
   @State private var location = MapLocation()
   @State private var selectedLabelID: String?
   @State private var pinSheet: PinSheet?
@@ -69,7 +71,9 @@ struct SavedPlacesMap: View {
     let overviewPlaces = scene.visible.filter(\.isSaved)
     MapCanvas(places: scene.visible, cameraCommand: cameraCommand, filters: scene.filters, opening: scene.opening,
       visited: scene.visited, selectedLabelID: selectedLabelID, copy: copy, topControlsHeight: topControlsHeight,
-      bottomControlsHeight: focusedSearch ? 0 : bottomControlsHeight + barHeight, locateFrame: searching ? nil : locateFrame,
+      bottomControlsHeight: focusedSearch ? 0 : bottomControlsHeight + barHeight,
+      attributionOverlap: searching || showsRetry ? 0 : ShelvrStyle.hitTarget / 2 + ShelvrStyle.Space.related,
+      locateFrame: searching ? nil : locateFrame,
       onArea: { updateDiscoverArea($0); viewport = $1 },
       onUserMove: cancelCameraRequests, onPick: openPlace, onCluster: { pinSheet = .cluster($0) },
       onEmptyTap: { selectedLabelID = nil })
@@ -102,6 +106,10 @@ struct SavedPlacesMap: View {
       }
       .onChange(of: selectedLabelID.flatMap { id in saved?.first { $0.id == id } }, initial: true) { _, place in inspected = place }
       .onChange(of: saved) {
+        if let review = scopedReview {
+          let kept = filters.keepingScope(of: review, saved: saved ?? [])
+          if kept != filters { filters = kept }
+        }
         guard let pending = unsettledFocus, pending.request.reshows(after: pending.shown, in: saved ?? []) else { return }
         show(pending.request)
       }
@@ -118,6 +126,7 @@ struct SavedPlacesMap: View {
         searchFocusChanged(false)
         pinSheet = nil
         dropFocus()
+        scopedReview = nil
       }
       .alert(copy("common.unavailable"), isPresented: $location.unavailable) {
         if locationDenied, let settings = URL(string: UIApplication.openSettingsURLString) {
@@ -227,14 +236,17 @@ struct SavedPlacesMap: View {
       pinSheet = nil
       Analytics.capture("map_focus_shown", ["exact": false])
     case let .overview(labels, places):
-      reveal(labels, framing: places)
+      if let itemID = request.overviewItemID { thisSave = itemID }
+      scopedReview = request.overviewItemID == nil ? nil : request
+      reveal(labels, framing: places, scope: request.scope(in: saved ?? []))
       pinSheet = nil
       Analytics.capture("map_focus_shown", ["exact": labels.count == places.count, "overview": true])
     }
   }
 
-  private func reveal(_ labels: [String], framing places: [MapPlace]) {
-    var lifted = filters.showing(labels, saved: saved ?? [], visits: visits)
+  private func reveal(_ labels: [String], framing places: [MapPlace], scope: MapScope? = nil) {
+    var lifted = scope.map { filters.showing(labels, in: $0, saved: saved ?? [], visits: visits) }
+      ?? filters.showing(labels, saved: saved ?? [], visits: visits)
     if searching || lifted.search != filters.search {
       lifted.search = ""
       catalogGeneration = UUID()
@@ -254,7 +266,7 @@ struct SavedPlacesMap: View {
     palette: HomeChromePalette) -> some View {
     let city = viewport?.city(among: personalPlaces)
     return VStack(spacing: 6) {
-      HomeHeader(palette: palette, open: open, badge: false) {
+      HomeHeader(palette: palette, open: open) {
         if let city {
           let count = personalPlaces.count { $0.city?.caseInsensitiveCompare(city) == .orderedSame }
           cityControl(city, count: count, overviewPlaces: overviewPlaces, palette: palette)
@@ -268,6 +280,17 @@ struct SavedPlacesMap: View {
           searching = true
           resultsOpen = true
         }
+      }
+      .background {
+        Rectangle()
+          .fill(.thinMaterial)
+          .mask {
+            LinearGradient(colors: [.black, .black, .black, .clear], startPoint: .top, endPoint: .bottom)
+          }
+          .padding(.horizontal, -ShelvrStyle.Space.screen)
+          .padding(.bottom, -ShelvrStyle.Space.focus)
+          .ignoresSafeArea(edges: .top)
+          .allowsHitTesting(false)
       }
       filterStrip(scene, palette: palette).padding(.horizontal, -20)
     }
@@ -312,9 +335,10 @@ struct SavedPlacesMap: View {
 
   private func mapFooter(_ scene: MapScene, selected: MapPlace?, complete: Bool?, discoverIsEmpty: Bool,
     palette: HomeChromePalette) -> some View {
-    VStack(spacing: 6) {
+    VStack(spacing: ShelvrStyle.Space.row) {
       if !searching {
-        if complete == false, scene.filters.went == .all, !errors.contains("discover") {
+        locationControls(palette)
+        if complete == false, scene.showsDiscover, !errors.contains("discover") {
           Text(copy("map.discoverZoomHint"))
             .font(.footnote.bold())
             .multilineTextAlignment(.center)
@@ -322,6 +346,20 @@ struct SavedPlacesMap: View {
             .padding(.horizontal, 12).padding(.vertical, 7)
             .background(palette.frame, in: Capsule())
             .padding(.horizontal, 20)
+        } else if scene.filters.scope == .discover, scene.visible.isEmpty, complete == true, errors.isEmpty {
+          let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+            : AnyLayout(HStackLayout(spacing: 4))
+          layout {
+            Text(copy("map.discoverEmpty")).padding(.top, typeSize.isAccessibilitySize ? 12 : 0)
+            Button(copy("map.scopeAll")) { setScope(.all) }
+              .foregroundStyle(palette.primaryText)
+              .frame(minHeight: 44)
+          }
+          .font(.footnote.bold())
+          .foregroundStyle(palette.foreground)
+          .padding(.horizontal, 16)
+          .background(palette.frame, in: RoundedRectangle(cornerRadius: ShelvrStyle.Radius.card, style: .continuous))
+          .padding(.horizontal, 20)
         } else if let starterReel = unsavedStarter, saved?.isEmpty == true, scene.filters.went == .all, selected == nil {
           StarterMapCard(reel: starterReel, palette: palette)
         } else if scene.isEmpty, complete == true, discoverIsEmpty, errors.isEmpty {
@@ -339,16 +377,17 @@ struct SavedPlacesMap: View {
           .padding(.horizontal, 20)
         }
       }
-      if !searching { bottomRow(palette) }
-      Color.clear.frame(height: 8)
     }
+    .padding(.bottom, ShelvrStyle.Space.related)
     .buttonStyle(HomeChromePressStyle())
     .animation(.snappy, value: selected?.id)
   }
 
-  private func bottomRow(_ palette: HomeChromePalette) -> some View {
+  private var showsRetry: Bool { !errors.isEmpty || libraryFailed }
+
+  private func locationControls(_ palette: HomeChromePalette) -> some View {
     HStack(spacing: 12) {
-      if !errors.isEmpty || libraryFailed {
+      if showsRetry {
         roundButton("arrow.clockwise", label: copy("common.retry"), palette: palette) {
           retry += 1
           discoverRequest = AreaRequest(area: discoverRequest.area)
@@ -370,7 +409,8 @@ struct SavedPlacesMap: View {
     let showClear = filters.kinds.count > 1
     let scrollClear = showClear && typeSize.isAccessibilitySize
     let pinClear = showClear && !scrollClear
-    let hasActions = pinClear || scene.showsWentSwitch
+    let showsScope = saved?.isEmpty == false
+    let hasActions = pinClear || scene.showsWentSwitch || showsScope
     let visitTitled = scene.showsWentSwitch && scene.filters.went != .all && !typeSize.isAccessibilitySize
     if showClear || hasActions || !scene.chips.isEmpty {
       HStack(spacing: 5) {
@@ -404,6 +444,7 @@ struct SavedPlacesMap: View {
         if hasActions {
           HStack(spacing: 5) {
             if pinClear { clearCategoryButton(palette, titled: !visitTitled) }
+            if showsScope { scopeMenu(scene.filters.scope, titled: !typeSize.isAccessibilitySize, palette: palette) }
             if scene.showsWentSwitch { visitStatusMenu(scene.filters.went, titled: visitTitled, palette: palette) }
           }
           .padding(.trailing, 14)
@@ -554,6 +595,56 @@ struct SavedPlacesMap: View {
     .frame(minHeight: 44)
   }
 
+  private func scopeMenu(_ scope: MapScope, titled: Bool, palette: HomeChromePalette) -> some View {
+    let savedPlaces = thisSave.map { id in (saved ?? []).count { $0.source == .saved(itemID: id) } } ?? 0
+    let (title, symbol): (String, String) = switch scope {
+    case .all: (copy("map.scopeAll"), "map")
+    case .mine: (copy("map.scopeMine"), "bookmark.fill")
+    case .discover: (copy("map.scopeDiscover"), "sparkles")
+    case .save: (copy("map.scopeThisSave"), "mappin.and.ellipse")
+    }
+    let count = if case .save = scope { savedPlaces } else { nil as Int? }
+    let chip = chipLabel(titled && scope != .all ? title : nil, symbol: symbol, selected: scope != .all, palette: palette,
+      count: count, tapHeight: false)
+    return chip.accessibilityHidden(true).overlay {
+      Menu {
+        Button { setScope(.all) } label: {
+          Label(copy("map.scopeAll"), systemImage: scope == .all ? "checkmark" : "map")
+        }
+        if let thisSave, savedPlaces > 0 {
+          Button { setScope(.save(thisSave)) } label: {
+            Label(copy("map.scopeThisSave"), systemImage: scope == .save(thisSave) ? "checkmark" : "mappin.and.ellipse")
+          }
+        }
+        Button { setScope(.mine) } label: {
+          Label(copy("map.scopeMine"), systemImage: scope == .mine ? "checkmark" : "bookmark")
+        }
+        Button { setScope(.discover) } label: {
+          Label(copy("map.scopeDiscover"), systemImage: scope == .discover ? "checkmark" : "sparkles")
+        }
+      } label: {
+        Color.clear.contentShape(Rectangle())
+      }
+      .padding(.vertical, -7)
+      .accessibilityLabel(copy("map.scope"))
+      .accessibilityValue(count.map { [title, copy("passport.placesCount", count: $0)].joined(separator: ", ") } ?? title)
+    }
+    .frame(minHeight: 44)
+  }
+
+  private func setScope(_ scope: MapScope) {
+    let next = filters.scoped(scope)
+    let name = switch scope {
+    case .all: "all"
+    case .mine: "mine"
+    case .discover: "discover"
+    case .save: "save"
+    }
+    Analytics.capture("map_scope_selected", ["scope": name])
+    scopedReview = nil
+    applyFilters(next)
+  }
+
   private func clearCategoryFilters() {
     var next = filters
     next.kinds = []
@@ -622,22 +713,16 @@ struct SavedPlacesMap: View {
           .fixedSize(horizontal: true, vertical: false)
       }
       if let count {
-        Text(count.formatted()).font(.caption.bold()).monospacedDigit().foregroundStyle(palette.muted)
+        Text(count.formatted()).font(.caption.bold()).monospacedDigit().foregroundStyle(palette.foreground.opacity(0.85))
       }
     }
     .foregroundStyle(palette.foreground)
     .padding(.horizontal, 8).padding(.vertical, 4)
     .frame(minHeight: 30)
-    .background {
-      if selected {
-        Capsule().fill(palette.surface)
-        Capsule().fill(Color("AccentColor").opacity(0.24))
-      }
-    }
+    .mapChrome(Capsule(), palette: palette, selected: selected)
     .overlay {
       if selected { Capsule().strokeBorder(palette.primaryText, lineWidth: 1.25) }
     }
-    .mapChrome(Capsule(), palette: palette, solid: selected)
     .frame(minHeight: tapHeight ? 44 : nil).contentShape(Rectangle())
   }
 
@@ -676,8 +761,7 @@ struct SavedPlacesMap: View {
 
   private var catalogRequest: CatalogRequest? {
     let text = filters.search.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard searching, !text.isEmpty else { return nil }
-    if filters.went != .all, !MapVisit.visitedIDs(visits, among: saved ?? []).isEmpty { return nil }
+    guard searching, !text.isEmpty, filters.effective(saved: saved, visits: visits).showsDiscover else { return nil }
     return CatalogRequest(text: text, generation: catalogGeneration, session: backend.sessionGeneration, retry: retry)
   }
 
@@ -708,12 +792,17 @@ extension MapPlace {
   var coordinate: CLLocationCoordinate2D { .init(latitude: lat, longitude: lng) }
 }
 
-private extension View {
+extension View {
   @ViewBuilder
-  func mapChrome(_ shape: some Shape, palette: HomeChromePalette, solid: Bool = false) -> some View {
-    if #available(iOS 26, *), !solid { glassEffect(.regular.interactive(), in: shape) }
-    else {
-      background(palette.frame, in: shape).overlay { if !solid { shape.stroke(palette.stroke) } }
+  func mapChrome(_ shape: some Shape, palette: HomeChromePalette, selected: Bool = false) -> some View {
+    if #available(iOS 26, *) {
+      glassEffect(.regular.tint(selected ? palette.honey.opacity(0.35) : nil).interactive(), in: shape)
+    } else {
+      background {
+        shape.fill(palette.frame)
+        if selected { shape.fill(palette.honey.opacity(0.24)) }
+      }
+        .overlay { if !selected { shape.stroke(palette.stroke) } }
         .shadow(color: palette.shadow.opacity(0.20), radius: 3, y: 2)
     }
   }

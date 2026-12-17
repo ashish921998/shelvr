@@ -1,20 +1,44 @@
 import Foundation
+import ShelvrInbox
 
 public enum SaveSpotReveal: Equatable, Sendable {
   case finding, map
   case spots([String], [EditablePlace], unplaced: [EditablePlace])
 
-  public static func result(save: LibrarySave?, loaded: Bool, waited: TimeInterval, readyFor: TimeInterval) -> Self {
-    guard let save else { return loaded || waited >= 25 ? .map : .finding }
+  public enum PlaceList: Equatable, Sendable {
+    case loading, loaded([EditablePlace]), failed([EditablePlace])
+
+    public var places: [EditablePlace] {
+      switch self {
+      case .loading: []
+      case .loaded(let places), .failed(let places): places
+      }
+    }
+
+    public var failed: Bool { if case .failed = self { true } else { false } }
+  }
+
+  static let patience: TimeInterval = 25
+
+  public static func reveal(save: LibrarySave?, loaded: Bool, waited: TimeInterval, readyFor: TimeInterval,
+    names: PlaceList, latched: [String]?) -> Self {
+    let shown = result(save: save, loaded: loaded, waited: waited, readyFor: readyFor, unmapped: unmapped(names.places))
+    let waiting = names == .loading && waited < patience
+    if case .spots = shown, !waiting { return shown }
+    if names.failed, save?.status == "ready", case .map = shown, let cities = save?.cities, !cities.isEmpty {
+      return .spots(cities, [], unplaced: [])
+    }
+    return latched.map { .spots($0, [], unplaced: []) } ?? (waiting ? .finding : shown)
+  }
+
+  public static func result(save: LibrarySave?, loaded: Bool, waited: TimeInterval, readyFor: TimeInterval,
+    unmapped: [String] = []) -> Self {
+    guard let save else { return loaded || waited >= patience ? .map : .finding }
     if save.status == "failed" || save.status == "unavailable" { return .map }
-    guard save.status == "ready" else { return waited >= 25 ? .map : .finding }
+    guard save.status == "ready" else { return waited >= patience ? .map : .finding }
     let single = (save.cities ?? []).count <= 1
     let only = single ? save.cities?.first : nil
-    let mapped = distinct(pins: (save.placePins ?? []).filter { $0.lat != nil && $0.lng != nil && !address($0.name) }.map { pin in
-      var pin = pin
-      pin.city = pin.city ?? only
-      return pin
-    })
+    let mapped = distinct(pins: (save.placePins ?? []).filter(pinned), fallback: only)
     let pins = mapped.filter { $0.city != nil || single }
     let unplaced = single ? [] : mapped.filter { $0.city == nil }
     var named = [String](), counts = [String: Int]()
@@ -26,11 +50,27 @@ public enum SaveSpotReveal: Equatable, Sendable {
       (counts[key(a.element)] ?? 0, b.offset) > (counts[key(b.element)] ?? 0, a.offset)
     }.map(\.element)
     let cities = ranked.isEmpty ? distinct(save.cities ?? []) : ranked
-    guard !cities.isEmpty, !pins.isEmpty || !unplaced.isEmpty else { return (save.cities ?? []).isEmpty || readyFor >= 10 ? .map : .finding }
+    guard !cities.isEmpty, !pins.isEmpty || !unplaced.isEmpty else {
+      if (save.cities ?? []).isEmpty { return .map }
+      guard readyFor >= 10 else { return .finding }
+      return unmapped.isEmpty ? .map : .spots(cities, [], unplaced: [])
+    }
     func rank(_ pin: EditablePlace) -> Int { pin.city.flatMap { city in ranked.firstIndex { key($0) == key(city) } } ?? 0 }
     let ordered = pins.enumerated().sorted { (rank($0.element), $0.offset) < (rank($1.element), $1.offset) }.map(\.element)
     return .spots(cities, ordered, unplaced: unplaced)
   }
+
+  public static func unmappedRows(_ places: [EditablePlace]) -> [Bool] {
+    let onMap = Set(places.filter(pinned).map { SpotName.key($0.name) })
+    return places.map { !pinned($0) && !onMap.contains(SpotName.key($0.name)) }
+  }
+
+  public static func unmapped(_ places: [EditablePlace]) -> [String] {
+    var seen = Set<String>()
+    return zip(places, unmappedRows(places)).filter(\.1).map(\.0.name).filter { seen.insert(SpotName.key($0)).inserted }
+  }
+
+  private static func pinned(_ place: EditablePlace) -> Bool { place.lat != nil && place.lng != nil }
 
   public static func city(of pin: EditablePlace, in cities: [String]) -> String? {
     guard let city = pin.city else { return cities.count == 1 ? cities.first : nil }
@@ -75,11 +115,16 @@ public enum SaveSpotReveal: Equatable, Sendable {
     link.path.count == 2 && link.path.first == "spots" && link.query.contains { $0.name == "source" && $0.value == "share" }
   }
 
-  public static func worthOpening(_ save: LibrarySave?) -> Bool {
-    guard let save, save.status != "failed", save.status != "unavailable" else { return false }
-    guard save.status == "ready" else { return true }
-    if case .spots = result(save: save, loaded: true, waited: 0, readyFor: .infinity) { return true }
-    return false
+  public enum Lookup: Equatable, Sendable { case open, wait, skip }
+
+  public static func lookup(_ save: LibrarySave?, unmapped: [String] = []) -> Lookup {
+    guard let save, save.status != "failed", save.status != "unavailable" else { return .skip }
+    guard save.status == "ready" else { return .open }
+    switch result(save: save, loaded: true, waited: 0, readyFor: 0) {
+    case .spots: return .open
+    case .finding: return unmapped.isEmpty ? .wait : .open
+    case .map: return .skip
+    }
   }
 
   public static func skipReason(save: LibrarySave?, loaded: Bool, waited: TimeInterval) -> String {
@@ -97,22 +142,27 @@ public enum SaveSpotReveal: Equatable, Sendable {
     [pin.name, pin.city.map(key) ?? "", pin.appleId ?? "", "\(pin.lat ?? 0)", "\(pin.lng ?? 0)"]
   }
 
-  private static func distinct(pins: [EditablePlace]) -> [EditablePlace] {
-    var seen = Set<[String]>()
-    return pins.filter { seen.insert(cardID($0)).inserted }
+  private static func distinct(pins: [EditablePlace], fallback only: String?) -> [EditablePlace] {
+    var kept = [EditablePlace](), placed = [Bool](), at = [[String]: Int]()
+    for original in pins {
+      var pin = original
+      pin.city = pin.city ?? only
+      let id = pin.appleId.map { ["apple", $0] } ?? cardID(pin)
+      if let index = at[id] {
+        if !placed[index], let city = original.city {
+          if kept[index].city.map(key) != key(city) { kept[index] = pin }
+          placed[index] = true
+        }
+      } else {
+        at[id] = kept.count
+        kept.append(pin)
+        placed.append(original.city != nil)
+      }
+    }
+    return kept
   }
 
   private static func key(_ value: String) -> String {
     value.split(whereSeparator: \.isWhitespace).joined(separator: " ").lowercased()
-  }
-
-  private static func address(_ name: String) -> Bool {
-    let words = name.decomposedStringWithCompatibilityMapping.folding(options: .diacriticInsensitive, locale: nil)
-      .lowercased().filter { !"'’ʼ".contains($0) }.split { !$0.isLetter && !$0.isNumber }.map(String.init)
-    guard let first = words.first, let last = words.last, !["burger", "burgers", "cafe", "bar", "restaurant", "bakery"].contains(last) else { return false }
-    let prefixes = ["calle", "rue", "via", "strasse"]
-    let suffixes = ["street", "st", "road", "rd", "avenue", "ave", "lane", "ln", "boulevard", "blvd", "drive", "dr"]
-    let number = name.range(of: "^#?[0-9]", options: .regularExpression) != nil
-    return number && words.contains { prefixes.contains($0) || suffixes.contains($0) } || words.count > 2 && prefixes.contains(first)
   }
 }

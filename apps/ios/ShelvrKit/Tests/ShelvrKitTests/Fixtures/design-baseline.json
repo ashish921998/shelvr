@@ -22,7 +22,6 @@
     "CalendarView.swift": 3,
     "CityMapCardView.swift": 1,
     "DesignCatalog.swift": 2,
-    "ExploreView.swift": 2,
     "FirstRunArtwork.swift": 11,
     "HomeChrome.swift": 1,
     "HomeHeader.swift": 2,
@@ -39,8 +38,7 @@
     "SavePhotoPreview.swift": 4,
     "SavedPlacesMap.swift": 3,
     "SignInView.swift": 1,
-    "StarterReels.swift": 4,
-    "TripCoverHeader.swift": 1,
+    "StarterReels.swift": 2,
     "TripDayMap.swift": 2,
     "TripsTabView.swift": 1
   },

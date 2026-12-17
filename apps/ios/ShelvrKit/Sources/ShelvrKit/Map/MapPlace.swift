@@ -157,7 +157,29 @@ public struct MapPlace: Hashable, Identifiable, Sendable {
     }
   }
 
+  static func suggestions(_ catalog: [Self], besides saved: [Self]) -> [Self] {
+    catalog.filter { hit in
+      !saved.contains { mine in
+        if let id = hit.appleId, let other = mine.appleId { return id == other }
+        return mine.isNamesake(of: hit)
+      }
+    }
+  }
+
   static func search(_ local: [Self], catalog: [Self], query: String) -> [Self] {
+    let matches = mergedSearch(local, catalog: catalog, query: query)
+    let terms = folded(query).split(whereSeparator: \.isWhitespace)
+    guard !terms.isEmpty else { return matches }
+    var exact: [Self] = []
+    var others: [Self] = []
+    for place in matches {
+      if folded(place.name).split(whereSeparator: \.isWhitespace) == terms { exact.append(place) }
+      else { others.append(place) }
+    }
+    return exact + others
+  }
+
+  private static func mergedSearch(_ local: [Self], catalog: [Self], query: String) -> [Self] {
     let nearby = search(local, query: query)
     guard !catalog.isEmpty else { return nearby }
     let personal = local.filter(\.isSaved)

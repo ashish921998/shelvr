@@ -13,6 +13,10 @@
     <string name="tripPlanner_stopNote" formatted="false">Note (optional)</string>
     <string name="tripPlanner_stopNoteExample" formatted="false">Add a reservation or reminder</string>
     <string name="tripShare_title" formatted="false">Share trip</string>
+    <string name="tripShare_invite" formatted="false">Invite</string>
+    <string name="tripShare_inviteHint" formatted="false">Shares a view-only link to this trip.</string>
+    <string name="tripShare_confirmTitle" formatted="false">Share a view-only link?</string>
+    <string name="tripShare_confirmAction" formatted="false">Create link</string>
     <string name="tripShare_create" formatted="false">Anyone with the link can see the scheduled stops, times, and notes. You can revoke it anytime.</string>
     <string name="tripShare_active" formatted="false">This view-only link is active. It shows the scheduled stops, times, and notes.</string>
     <string name="tripShare_revoke" formatted="false">Revoke link</string>
@@ -59,11 +63,7 @@
     <string name="item_savedPhoto" formatted="false">Saved photo</string>
     <string name="item_untitled" formatted="false">Untitled</string>
     <string name="pro_viewPlans" formatted="false">View Pro plans</string>
-    <string name="errors_productPhoto" formatted="false">This photo can\'t be used for product search. Save a smaller, valid copy.</string>
-    <string name="products_finding" formatted="false">Finding links…</string>
     <string name="products_shop" formatted="false">Shop</string>
-    <string name="products_retry" formatted="false">Find links — try again</string>
-    <string name="products_noMatches" formatted="false">No matches — search again</string>
     <string name="item_untitledItem" formatted="false">Untitled item</string>
     <string name="notifications_weeklyShelf" formatted="false">Weekly shelf</string>
     <string name="notifications_trialChannel" formatted="false">Trial reminders</string>
@@ -333,7 +333,6 @@
     <string name="item_goneTitle" formatted="false">Gone</string>
     <string name="item_goneBody" formatted="false">This save no longer exists.</string>
     <string name="item_copyLink" formatted="false">Copy link</string>
-    <string name="products_findLinks" formatted="false">Find links</string>
     <string name="common_dismiss" formatted="false">Dismiss</string>
     <string name="spaces_undoAdd" formatted="false">Undo add to space</string>
     <string name="spaces_gone" formatted="false">This space no longer exists.</string>
@@ -585,6 +584,7 @@
     <string name="map_emptyTitle" formatted="false">No places on your map yet</string>
     <string name="map_emptyBody" formatted="false">Share a reel or TikTok that names places, and they show up here.</string>
     <string name="map_discoverZoomHint" formatted="false">Zoom in to see more suggestions.</string>
+    <string name="map_discoverEmpty" formatted="false">No suggestions here yet.</string>
     <string name="navigation_searchHeader" formatted="false">search</string>
     <string name="search_placeholder" formatted="false">Search your saves</string>
     <string name="search_clear" formatted="false">Clear search</string>
@@ -1067,6 +1067,11 @@
     <string name="map_kindShopping" formatted="false">Shopping</string>
     <string name="map_kindStay" formatted="false">Stays</string>
     <string name="map_filters" formatted="false">Filter places</string>
+    <string name="map_scope" formatted="false">Show</string>
+    <string name="map_scopeAll" formatted="false">All places</string>
+    <string name="map_scopeThisSave" formatted="false">This save</string>
+    <string name="map_scopeMine" formatted="false">My saves</string>
+    <string name="map_scopeDiscover" formatted="false">Suggestions</string>
     <string name="map_filterAll" formatted="false">All</string>
     <string name="map_clearCategoryFilters" formatted="false">Clear</string>
     <string name="map_visitStatus" formatted="false">Visit status</string>
@@ -1213,6 +1218,14 @@
         <item quantity="other">+%{formattedCount} more spots</item>
     </plurals>
     <string name="share_showLess" formatted="false">Show less</string>
+    <plurals name="share_placesIn" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} place in %{city}</item>
+        <item quantity="other">%{formattedCount} places in %{city}</item>
+    </plurals>
+    <plurals name="share_placesMapped" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} place on the map</item>
+        <item quantity="other">%{formattedCount} places on the map</item>
+    </plurals>
     <plurals name="spots_count" tools:ignore="ImpliedQuantity,UnusedQuantity">
         <item quantity="one">%{formattedCount} spot from this save</item>
         <item quantity="other">%{formattedCount} spots from this save</item>
@@ -1223,6 +1236,12 @@
     <string name="spots_fixPlaces" formatted="false">Wrong or missing a place?</string>
     <string name="spots_addMissing" formatted="false">Missing a place?</string>
     <string name="spots_cityNotSet" formatted="false">City not set</string>
+    <string name="spots_notOnMap" formatted="false">Not on the map yet</string>
+    <string name="spots_placesFailed" formatted="false">Couldn’t load every place</string>
+    <plurals name="spots_unmapped" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} isn’t on the map yet</item>
+        <item quantity="other">%{formattedCount} aren’t on the map yet</item>
+    </plurals>
     <string name="spots_showOnMap" formatted="false">Show on map</string>
     <string name="placeCategory_restaurant" formatted="false">Restaurant</string>
     <string name="placeCategory_foodMarket" formatted="false">Food market</string>
@@ -1790,6 +1809,8 @@
     <string name="tripSetup_reviewWhen" formatted="false">When</string>
     <string name="tripSetup_reviewLikes" formatted="false">You like</string>
     <string name="tripSetup_reviewStay" formatted="false">Staying</string>
+    <string name="tripSetup_reviewInclude" formatted="false">Must include</string>
+    <string name="tripSetup_removeInclude" formatted="false">Plans the trip without it</string>
     <string name="tripSetup_addStay" formatted="false">Add where you\'re staying</string>
     <string name="tripSetup_planForMe" formatted="false">Plan it for me</string>
     <string name="tripSetup_setUpMyself" formatted="false">I\'ll set it up myself</string>
@@ -1810,7 +1831,10 @@
     <string name="tripPlanner_editStay" formatted="false">Change where you are staying</string>
     <string name="goOut_title" formatted="false">Go out in %{city}</string>
     <string name="goOut_forDay" formatted="false">For %{day}</string>
-    <string name="goOut_startAt" formatted="false">Start the date at %{name}</string>
+    <string name="goOut_include" formatted="false">Include %{name}</string>
+    <string name="goOut_includeBoth" formatted="false">First stop of a date, or a day of your trip.</string>
+    <string name="goOut_includeDateOnly" formatted="false">First stop of a date.</string>
+    <string name="goOut_includeTripOnly" formatted="false">Your trip keeps it on a day. A date can\'t start here.</string>
     <string name="goOut_viewCalendar" formatted="false">View calendar</string>
     <string name="goOut_noSpotBody" formatted="false">Save a few places in %{city} first.</string>
     <string name="calendar_planDateOrTrip" formatted="false">Plan a date or trip</string>
@@ -1821,7 +1845,7 @@
     <string name="datePlan_when" formatted="false">When</string>
     <string name="datePlan_startTime" formatted="false">Start time</string>
     <string name="datePlan_addTime" formatted="false">Add a time</string>
-    <string name="datePlan_timeNote" formatted="false">The time goes in your invite. Your calendar keeps the day.</string>
+    <string name="datePlan_timeNote" formatted="false">Times are local to %{city}. The time goes in your invite and stays with this date.</string>
     <string name="datePlan_twoStops" formatted="false">Two stops</string>
     <string name="datePlan_reverse" formatted="false">Swap order</string>
     <string name="datePlan_unlockFirst" formatted="false">Unlock first stop</string>
@@ -1835,4 +1859,57 @@
     <string name="datePlan_savedGone" formatted="false">This date isn\'t in your calendar anymore.</string>
     <string name="datePlan_stop" formatted="false">Stop %{number}</string>
     <string name="tripPlanner_showUnplanned" formatted="false">Show unplanned places on the map</string>
+    <string name="friendInvite_row" formatted="false">Invite friends</string>
+    <string name="friendInvite_title" formatted="false">Give Shelvr, get Pro</string>
+    <string name="friendInvite_body" formatted="false">Share your code. When a friend joins with it and saves a place on their second day, you get a free month of Pro.</string>
+    <string name="friendInvite_limit" formatted="false">You can earn up to 3 months in any 12 months. Each slot opens again a year after it\'s claimed.</string>
+    <string name="friendInvite_slotsSummary" formatted="false">%{claimed} of %{cap} free months claimed in the last 12 months</string>
+    <string name="friendInvite_slotMonth" formatted="false">1 month</string>
+    <string name="friendInvite_slotClaimed" formatted="false">Month claimed</string>
+    <string name="friendInvite_slotWaiting" formatted="false">Waiting for day 2</string>
+    <string name="friendInvite_slotOpen" formatted="false">Open</string>
+    <string name="friendInvite_copyCode" formatted="false">Copy</string>
+    <string name="friendInvite_copied" formatted="false">Copied</string>
+    <string name="friendInvite_alreadyPro" formatted="false">Already on Pro or a free trial? Your free month starts when it ends, so you won\'t see it while your plan renews.</string>
+    <string name="friendInvite_codeLabel" formatted="false">Your code</string>
+    <string name="friendInvite_share" formatted="false">Share invite</string>
+    <string name="friendInvite_shareMessage" formatted="false">Join me on Shelvr. It saves the places from reels and TikToks to a map. My invite code is %{code}: %{link}</string>
+    <string name="friendInvite_titlePartner" formatted="false">Plan date nights together</string>
+    <string name="friendInvite_bodyPartner" formatted="false">Send your partner your code. When they join and save a place on their second day, you get a free month of Pro.</string>
+    <string name="friendInvite_sharePartner" formatted="false">Invite your partner</string>
+    <string name="friendInvite_shareMessagePartner" formatted="false">I\'m saving our date night spots on Shelvr. Join me with my invite code %{code}: %{link}</string>
+    <string name="friendInvite_titleCrew" formatted="false">Get the crew on Shelvr</string>
+    <string name="friendInvite_bodyCrew" formatted="false">Send your code to the friends you travel with. When one joins and saves a place on their second day, you get a free month of Pro.</string>
+    <string name="friendInvite_shareCrew" formatted="false">Invite your crew</string>
+    <string name="friendInvite_shareMessageCrew" formatted="false">I\'m saving spots for our trips on Shelvr. Join me with my invite code %{code}: %{link}</string>
+    <string name="friendInvite_titleFamily" formatted="false">Get the family on Shelvr</string>
+    <string name="friendInvite_bodyFamily" formatted="false">Send your code to family. When one of them joins and saves a place on their second day, you get a free month of Pro.</string>
+    <string name="friendInvite_shareFamily" formatted="false">Invite family</string>
+    <string name="friendInvite_shareMessageFamily" formatted="false">I\'m saving spots for our family trips on Shelvr. Join me with my invite code %{code}: %{link}</string>
+    <plurals name="friendInvite_waitingCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} friend waiting for day 2</item>
+        <item quantity="other">%{formattedCount} friends waiting for day 2</item>
+    </plurals>
+    <string name="friendInvite_loadFailed" formatted="false">Couldn\'t load your invite code. Try again.</string>
+    <string name="friendInvite_redeemRow" formatted="false">Got an invite code?</string>
+    <string name="friendInvite_redeemTitle" formatted="false">Enter an invite code</string>
+    <string name="friendInvite_redeemBody" formatted="false">Enter the code a friend sent you. Codes work for 7 days after you join.</string>
+    <string name="friendInvite_redeemPlaceholder" formatted="false">Invite code</string>
+    <string name="friendInvite_redeemSubmit" formatted="false">Apply</string>
+    <string name="friendInvite_applied" formatted="false">Code added. Thanks for joining your friend on Shelvr.</string>
+    <string name="friendInvite_notFound" formatted="false">That code doesn\'t match anyone. Check it and try again.</string>
+    <string name="friendInvite_ownCode" formatted="false">That\'s your own code. Share it with a friend instead.</string>
+    <string name="friendInvite_alreadyRedeemed" formatted="false">You\'ve already used an invite code.</string>
+    <string name="friendInvite_tooLate" formatted="false">Invite codes only work in your first 7 days.</string>
+    <string name="friendInvite_tryLater" formatted="false">Too many tries. Try again tomorrow.</string>
+    <string name="friendInvite_unavailable" formatted="false">Invite codes aren\'t available right now.</string>
+    <string name="friendInvite_redeemFailed" formatted="false">Couldn\'t add the code. Check your connection and try again.</string>
+    <string name="placeSearch_title" formatted="false">Add a place</string>
+    <string name="placeSearch_prompt" formatted="false">Search for a place</string>
+    <string name="placeSearch_searching" formatted="false">Finding places…</string>
+    <string name="placeSearch_pick" formatted="false">Pick the places to save</string>
+    <string name="placeSearch_none" formatted="false">No place found</string>
+    <string name="placeSearch_noneDetail" formatted="false">Nothing was saved.</string>
+    <string name="placeSearch_failed" formatted="false">Couldn’t search. Try again</string>
+    <string name="placeSearch_saved" formatted="false">Saved %{name}</string>
 </resources>

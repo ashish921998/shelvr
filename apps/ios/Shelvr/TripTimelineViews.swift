@@ -103,17 +103,15 @@ struct TripLegLabel: View {
 
 struct TripFreeTime: View {
   let until: Int
-  var leg: TripLeg?
+  let leg: TripLeg?
+  let day: Int
 
   @Environment(\.copy) private var copy
   @Environment(\.locale) private var locale
-  @Environment(\.palette) private var palette
 
   var body: some View {
     let label = copy("tripTimeline.freeTime", ["clock": TripTimeText.clock(until, locale: locale)])
-    HStack(spacing: 4) {
-      Group { if let leg { TripLegLabel(leg: leg) } }
-        .frame(width: 64, alignment: .trailing)
+    TripTravelGap(leg: leg, day: day) {
       HStack(spacing: 6) {
         Image(systemName: "cup.and.saucer").font(.caption)
         Text(label).font(.caption.weight(.medium))
@@ -121,10 +119,48 @@ struct TripFreeTime: View {
       .accessibilityElement(children: .ignore)
       .accessibilityLabel(label)
     }
+    .accessibilityElement(children: .combine)
+  }
+}
+
+enum TripCard {
+  static let margin: CGFloat = 16
+  static let photo: CGFloat = 52
+  static let inset: CGFloat = 10
+}
+
+struct TripTravelGap<Note: View>: View {
+  let leg: TripLeg?
+  let day: Int
+  @ViewBuilder var note: Note
+
+  @Environment(\.palette) private var palette
+
+  var body: some View {
+    HStack(spacing: 10) {
+      TripDots().stroke(palette.tripDay(day), style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: [0.1, 7]))
+        .frame(width: TripCard.photo, height: 30)
+        .accessibilityHidden(true)
+      if let leg {
+        TripLegLabel(leg: leg)
+          .padding(.horizontal, 10).padding(.vertical, 5)
+          .background(palette.frame, in: Capsule())
+          .overlay { Capsule().strokeBorder(palette.border) }
+      }
+      note
+    }
     .foregroundStyle(palette.muted)
     .frame(maxWidth: .infinity, alignment: .leading)
-    .padding(.leading, 12).padding(.vertical, 4)
-    .accessibilityElement(children: .combine)
+    .padding(.leading, TripCard.margin + TripCard.inset)
+  }
+}
+
+private nonisolated struct TripDots: Shape {
+  func path(in rect: CGRect) -> Path {
+    Path { path in
+      path.move(to: CGPoint(x: rect.midX, y: rect.minY + 2))
+      path.addLine(to: CGPoint(x: rect.midX, y: rect.maxY - 2))
+    }
   }
 }
 

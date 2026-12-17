@@ -11,8 +11,6 @@ struct SignedInView: View {
   @Environment(\.copy) private var copy
   @Environment(\.palette) private var palette
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  @Environment(\.dynamicTypeSize) private var toolbarTextSize
-  @ScaledMetric(relativeTo: .caption2) private var preferredActionWidth: CGFloat = 76
   @State private var tab = HomeTab.map
   @State private var mapSearchFocused = false
   @State private var mapCity: String?
@@ -41,23 +39,48 @@ struct SignedInView: View {
           .toolbar(.hidden, for: .tabBar)
       }
       Tab(value: HomeTab.explore) {
-        tabRoot(.explore, palette: palette) { ExploreView(savedLink: $savedLink, bannerHeld: !parkedShares.isEmpty) }
-          .safeAreaInset(edge: .bottom) { homeBarSlot }
+        ExploreView(savedLink: $savedLink, bannerHeld: !parkedShares.isEmpty)
+          .safeAreaInset(edge: .top, spacing: 0) {
+            HomeHeader(palette: palette, open: open) {
+              Text(copy("navigation.library")).displayFont(.largeTitle)
+                .lineLimit(1).minimumScaleFactor(0.65)
+                .accessibilityAddTraits(.isHeader)
+            } extra: {
+              NavigationLink(value: AppLink.librarySearch) {
+                Image(systemName: "magnifyingglass").font(.headline)
+                  .dynamicTypeSize(...DynamicTypeSize.large)
+                  .frame(width: ShelvrStyle.hitTarget, height: ShelvrStyle.hitTarget)
+                  .mapChrome(HomeHeaderShape(), palette: palette)
+                  .contentShape(Rectangle())
+              }
+              .accessibilityLabel(copy("search.placeholder"))
+              .accessibilityIdentifier("library-search")
+            }
+            .padding(.horizontal, ShelvrStyle.Space.screen)
+            .padding(.bottom, ShelvrStyle.Space.related)
+            .background(palette.background.ignoresSafeArea(edges: .top))
+          }
+          .safeAreaInset(edge: .bottom) {
+            homeBarSlot
+              .frame(maxWidth: .infinity)
+              .background {
+                if showHomeActions {
+                  let fadeHeight = ShelvrStyle.tileSide
+                  VStack(spacing: 0) {
+                    LinearGradient(colors: [palette.background.opacity(0), palette.background],
+                      startPoint: .top, endPoint: .bottom)
+                      .frame(height: fadeHeight)
+                    palette.background.ignoresSafeArea(edges: .bottom)
+                  }
+                  .padding(.top, -fadeHeight)
+                  .allowsHitTesting(false)
+                }
+              }
+          }
+          .toolbar(.hidden, for: .tabBar)
       }
     }
     .ignoresSafeArea(.container, edges: .top)
-  }
-
-  private func tabRoot(_ tab: HomeTab, palette: HomeChromePalette, @ViewBuilder content: () -> some View) -> some View {
-    content()
-      .safeAreaInset(edge: .top, spacing: 0) {
-        HomeHeader(palette: palette, open: open) {
-          HomeHeaderTitle(title: copy(tab.titleKey), subtitle: mapCity, palette: palette)
-        }
-        .padding(.horizontal, 20).padding(.bottom, 8)
-        .background(palette.background.ignoresSafeArea(edges: .top))
-      }
-      .toolbar(.hidden, for: .tabBar)
   }
 
   private var showHomeActions: Bool {
@@ -71,70 +94,13 @@ struct SignedInView: View {
 
   private var homeBarSlot: some View {
     ZStack {
-      if showHomeActions { homeBar.transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity)) }
+      if showHomeActions {
+        HomeBar(tab: $tab, add: { open("/add-spots") }, goOut: goOut)
+          .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+      }
     }
     .animation(.snappy(duration: 0.3), value: showHomeActions)
     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { homeBarHeight = $0 }
-  }
-
-  private func homeAction(_ key: String, symbol: String, highlighted: Bool = false, action: @escaping () -> Void) -> some View {
-    let title = copy(key)
-    let icon = Image(systemName: symbol)
-      .contentTransition(.symbolEffect(.replace.downUp))
-    return Button(action: action) {
-      Group {
-        if !toolbarTextSize.isAccessibilitySize {
-          VStack(spacing: 3) {
-            Group {
-              if highlighted { addBadge(size: 30) }
-              else { icon.font(.title3.weight(.semibold)) }
-            }
-            .dynamicTypeSize(...DynamicTypeSize.xLarge).frame(height: 30)
-            Text(title).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
-              .id(title).transition(.blurReplace)
-          }
-        } else if highlighted {
-          addBadge(size: 40)
-        } else {
-          Text(title).font(.headline).lineLimit(1).minimumScaleFactor(0.45)
-            .id(title).transition(.blurReplace)
-        }
-      }
-      .frame(width: min(96, max(76, preferredActionWidth)), height: 48)
-      .contentShape(Rectangle())
-    }
-    .buttonStyle(HomeBarPressStyle())
-    .accessibilityLabel(title)
-    .accessibilityShowsLargeContentViewer { Label(title, systemImage: symbol) }
-  }
-
-  private var homeBar: some View {
-    let row = HStack(spacing: 4) {
-      homeAction(tab == .map ? "navigation.library" : "navigation.map",
-        symbol: tab == .map ? "books.vertical.fill" : "map.fill") {
-        tab = tab == .map ? .explore : .map
-      }
-      homeAction("common.add", symbol: "plus", highlighted: true) { open("/add-spots") }
-      homeAction("plan.goOut", symbol: "figure.walk", action: goOut)
-    }
-    .imageScale(.large)
-    .padding(.horizontal, 14).padding(.vertical, 6)
-    .foregroundStyle(.primary)
-    .animation(.snappy(duration: 0.3), value: tab)
-    .sensoryFeedback(.selection, trigger: tab)
-    return Group {
-      if #available(iOS 26, *) { row.glassEffect(.regular.interactive(), in: Capsule()) }
-      else { row.background(.regularMaterial, in: Capsule()) }
-    }
-  }
-
-  private func addBadge(size: CGFloat) -> some View {
-    Image(systemName: "plus")
-      .font(size > 30 ? .title3.bold() : .subheadline.bold())
-      .dynamicTypeSize(...DynamicTypeSize.large)
-      .foregroundStyle(palette.onHoney)
-      .frame(width: size, height: size)
-      .background(palette.honey, in: Circle())
   }
 
   private func goOut() {
@@ -188,6 +154,11 @@ struct SignedInView: View {
         case "profile": AccountView().navigationTitle(copy("navigation.profile"))
         case "support": SupportChatView()
         case "add-spots": AddSpotsView(open: open)
+        case "add-place":
+          AddPlaceView { city in
+            guard path.last == link else { return }
+            path = PlanRoutes.pathAfterPlaceSave(path, otherwise: .city(city))
+          }
         case "passport-story": PassportStoryView()
         case "trips": TripsTabView()
         case "shared-trip-links": ActiveTripLinksView()
@@ -229,7 +200,7 @@ struct SignedInView: View {
         case "add":
           PasteLinkView { id in
             guard path.last == link, let spots = AppLink("/spots/" + id) else { return }
-            path = [spots]
+            path = PlanRoutes.pathAfterSave(path, reveal: spots)
           }
         case "library-search":
           LibrarySearchView(seed: access.pro ? $librarySearchSeed : .constant(nil), history: $recentSearches)
@@ -238,7 +209,10 @@ struct SignedInView: View {
         case "saves": LibraryView(screen: .saves)
         case "review-saves": LibraryView(screen: .review)
         case "spots" where link.path.count == 2:
-          SaveSpotRevealView(id: link.path[1]) { city in
+          SaveSpotRevealView(id: link.path[1], done: PlanRoutes.revealReturnsToPlan(path) ? {
+            guard path.last == link else { return }
+            path.removeLast()
+          } : nil) { city in
             guard path.last == link else { return }
             tab = .map
             path = city.map { [.city($0)] } ?? []
@@ -268,7 +242,7 @@ struct SignedInView: View {
           } else { ShellDestination(link: link) }
         case "date-plan", "go-out", "new-trip":
           if link.path == ["new-trip"], let trip = PlanRoutes.tripSetup(link) {
-            TripPlannerFlow(city: trip.city, listID: trip.listID, start: trip.start) { created in
+            TripPlannerFlow(city: trip.city, listID: trip.listID, start: trip.start, include: PlanRoutes.tripInclude(link)) { created in
               guard path.last == link else { return }
               path[path.count - 1] = created
             }.id(link)
@@ -276,7 +250,8 @@ struct SignedInView: View {
             let listID = PlanRoutes.listID(link)
             let date = link.query.first { $0.name == "date" }?.value.flatMap(PlanDay.init)
             if link.path == ["go-out"] {
-              GoOutView(city: city, listID: listID, date: date, first: PlanRoutes.firstSpot(link), from: "go_out") { next in
+              GoOutView(city: city, listID: listID, date: date, first: PlanRoutes.firstSpot(link), include: PlanRoutes.tripInclude(link),
+                from: "go_out") { next in
                 if path.last == link { path[path.count - 1] = next }
               }.id(link)
             } else {
@@ -455,7 +430,7 @@ private struct ShellDestination: View {
 
   var body: some View {
     let titles = ["saves": "homePlaces.allSaves", "cities": "homePlaces.cities",
-      "add": "addSheet.pasteLink", "how-to-share": "addSheet.howToShare",
+      "add": "addSheet.pasteLink", "add-place": "placeSearch.title", "how-to-share": "addSheet.howToShare",
       "save-with-siri": "addSheet.saveWithSiri", "passport": "passport.title",
       "trips": "navigation.trips", "date-plan": "homePlaces.planDate"]
     ContentUnavailableView(copy("common.unavailable"), systemImage: "rectangle.dashed")

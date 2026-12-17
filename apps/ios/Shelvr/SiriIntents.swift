@@ -145,12 +145,27 @@ struct SaveNoteIntent {
 }
 #endif
 
+private struct SiriPlaceSearchFailed: LocalizedError {
+  var errorDescription: String? { String(localized: "Couldn’t search. Try again.") }
+}
+
 @available(iOS, introduced: 18, obsoleted: 27)
 struct SavePlainNoteIntent: AppIntent {
-  static let title: LocalizedStringResource = "Save a Note"
-  @Parameter(title: "Text") var text: String
-  func perform() async throws -> some IntentResult & ProvidesDialog {
-    .result(dialog: try await SiriSave.note(text).capture().dialog)
+  static let title: LocalizedStringResource = "Save a Place"
+  @Parameter(title: "Place") var text: String
+  @MainActor func perform() async throws -> some IntentResult & ProvidesDialog {
+    guard let account = SiriCredential.current() else { throw ShelvrCapture.Failure.signedOut }
+    switch await PlaceSearch.run(text) {
+    case .none: return .result(dialog: "No place found. Nothing was saved.")
+    case .failed: throw SiriPlaceSearchFailed()
+    case .found(let places):
+      let place = places[0]
+      guard let inbox = ShareInbox.system(), inbox.activeOwner == account.owner else { throw ShelvrCapture.Failure.signedOut }
+      let stage = try inbox.stage(owner: account.owner)
+      defer { try? FileManager.default.removeItem(at: stage) }
+      try inbox.publish([place.payload(siri: true)], in: stage)
+      return .result(dialog: "Saved \(place.name). Open Shelvr to finish.")
+    }
   }
 }
 
@@ -166,8 +181,8 @@ struct ShelvrShortcuts: AppShortcutsProvider {
   static var appShortcuts: [AppShortcut] {
     AppShortcut(intent: SaveLinkIntent(), phrases: ["Save this page to \(.applicationName)", "Save this link to \(.applicationName)"],
       shortTitle: "Save a Link", systemImageName: "link")
-    AppShortcut(intent: SavePlainNoteIntent(), phrases: ["Save a note in \(.applicationName)", "Add a note to \(.applicationName)"],
-      shortTitle: "Save a Note", systemImageName: "square.and.pencil")
+    AppShortcut(intent: SavePlainNoteIntent(), phrases: ["Save a place in \(.applicationName)", "Add a place to \(.applicationName)"],
+      shortTitle: "Save a Place", systemImageName: "mappin.and.ellipse")
     #if compiler(>=6.4)
     if #available(iOS 27.0, *) {
       AppShortcut(intent: SaveNoteIntent(), phrases: ["Save a note in \(.applicationName)", "Add a note to \(.applicationName)",

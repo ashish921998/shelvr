@@ -73,7 +73,7 @@ class PlanCalendarTest {
     private fun plan(id: String, date: String, stops: List<Pair<Double, Double>> = emptyList()) =
         SavedDatePlan(id, "Barcelona", date, stops.map { (lat, lng) -> SavedDatePlan.Stop("Stop", lat, lng) })
 
-    private fun stop(lat: Double, lng: Double) = EveningStop(slot = "first", source = "saved", name = "Other name", lat = lat, lng = lng)
+    private fun stop(lat: Double, lng: Double) = EveningStop(slot = "first", source = "saved", name = "Stop", lat = lat, lng = lng)
 
     @Test
     fun anAgendaHoldsTheDaysTripsAndPlansOnly() {

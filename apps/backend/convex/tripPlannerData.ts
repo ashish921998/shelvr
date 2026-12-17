@@ -8,7 +8,8 @@ import {
   paginationOptsValidator,
   paginationResultValidator,
 } from "convex/server";
-import { v } from "convex/values";
+import { v, type Infer } from "convex/values";
+import { getAuthUserId } from "@convex-dev/auth/server";
 import { internalMutation, internalQuery } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
@@ -25,6 +26,7 @@ import {
   MAX_PLAN_ITEMS,
   placeKey,
   planSourceValidator,
+  splitSavedPlace,
 } from "./model/plan";
 import { sameTripPlace, type TripPlaceRef } from "./model/placeIdentity";
 import {
@@ -32,19 +34,21 @@ import {
   userVisits,
   namedVisitMarkValidator,
 } from "./model/placeVisits";
+import { logEvent } from "./model/log";
 import { listPlanClaimValidator } from "./model/sharedLists";
 import { rateLimiter } from "./model/rateLimiter";
 import {
   calendarDay,
   cityKey,
   distanceKm,
+  SAME_PLACE_KM,
   MAX_CITY_CHARS,
   MAX_TRIP_DAYS,
   middleOf,
   MIN_TRIP_DAYS,
   pinsForCity,
-  STOPS_PER_DAY,
   tidyCity,
+  TRIP_PLAN_LEASE_MS,
   tripPaceValidator,
   type LatLng,
 } from "./model/trip";
@@ -73,6 +77,7 @@ import {
   tripPlanDetailValidator,
   tripPlanStopValidator,
   tripPlanSummaryValidator,
+  tripIncludeValidator,
   tripStayValidator,
   UNPLANNED_DAY,
   type TripInterest,
@@ -147,7 +152,16 @@ const plannedTripFields = {
   startDate: v.optional(v.string()),
   stay: v.optional(v.string()),
   tastes: v.array(saveTasteValidator),
+  lease: v.optional(v.id("tripPlanLeases")),
 };
+
+function operationResult(made: Doc<"tripOperations">) {
+  return {
+    tripId: made.tripId,
+    saves: made.saves ?? 0,
+    suggested: made.suggested ?? 0,
+  };
+}
 
 export const operationTripInternal = internalQuery({
   args: { operationId: v.string() },
@@ -162,12 +176,7 @@ export const operationTripInternal = internalQuery({
   handler: async (ctx, args) => {
     const userId = await requireUserId(ctx);
     const made = await operationFor(ctx, userId, args.operationId);
-    if (made === null) return null;
-    return {
-      tripId: made.tripId,
-      saves: made.saves ?? 0,
-      suggested: made.suggested ?? 0,
-    };
+    return made === null ? null : operationResult(made);
   },
 });
 
@@ -180,8 +189,16 @@ export const claimTripPlanInternal = internalMutation({
     startDate: v.optional(v.string()),
     stay: v.optional(v.string()),
     listId: v.optional(v.id("sharedLists")),
+    operationId: v.optional(v.string()),
   },
   returns: v.union(
+    v.object({
+      from: v.literal("made"),
+      tripId: v.id("tripPlans"),
+      saves: v.number(),
+      suggested: v.number(),
+    }),
+    v.object({ from: v.literal("running") }),
     v.object({
       from: v.literal("saves"),
       ...plannedTripFields,
@@ -200,6 +217,11 @@ export const claimTripPlanInternal = internalMutation({
   ),
   handler: async (ctx, args) => {
     const userId = await requireUserId(ctx);
+    const made = await operationFor(ctx, userId, args.operationId);
+    if (made !== null)
+      return { from: "made" as const, ...operationResult(made) };
+    const lease = await takeLease(ctx, userId, args.operationId);
+    if (lease === "running") return { from: "running" as const };
     const city = tidyCity(args.city).slice(0, MAX_CITY_CHARS);
     if (city === "") throw new Error("City required");
     const startDate = tidyStartDate(args.startDate);
@@ -210,6 +232,7 @@ export const claimTripPlanInternal = internalMutation({
       interests: tripInterests(args.interests),
       ...(startDate !== undefined ? { startDate } : {}),
       ...(stay !== undefined ? { stay } : {}),
+      ...(lease !== null ? { lease } : {}),
     };
     if (args.listId !== undefined) {
       const claim = await claimListPlan(ctx, args.listId, userId, city, {
@@ -268,6 +291,38 @@ export const claimTripPlanInternal = internalMutation({
   },
 });
 
+async function takeLease(
+  ctx: MutationCtx,
+  userId: string,
+  operationId: string | undefined,
+): Promise<Id<"tripPlanLeases"> | "running" | null> {
+  if (operationId === undefined) return null;
+  const held = await ctx.db
+    .query("tripPlanLeases")
+    .withIndex("by_user_and_operation_id", (q) =>
+      q.eq("userId", userId).eq("operationId", operationId),
+    )
+    .unique();
+  if (held !== null && held.expiresAt > Date.now()) return "running";
+  if (held !== null) await ctx.db.delete(held._id);
+  return await ctx.db.insert("tripPlanLeases", {
+    userId,
+    operationId,
+    expiresAt: Date.now() + TRIP_PLAN_LEASE_MS,
+  });
+}
+
+export const releaseTripPlanLeaseInternal = internalMutation({
+  args: { lease: v.id("tripPlanLeases") },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    const lease = await ctx.db.get(args.lease);
+    if (lease?.userId === userId) await ctx.db.delete(lease._id);
+    return null;
+  },
+});
+
 const { _id: _stopId, ...stopFields } = tripPlanStopValidator.fields;
 const stopInputValidator = v.object(stopFields);
 
@@ -288,6 +343,7 @@ export const saveTripPlanInternal = internalMutation({
     stay: v.optional(tripStayValidator),
     days: v.array(v.array(stopInputValidator)),
     unplanned: v.array(stopInputValidator),
+    include: v.optional(tripIncludeValidator),
     operation: v.optional(
       v.object({
         operationId: v.string(),
@@ -296,7 +352,7 @@ export const saveTripPlanInternal = internalMutation({
       }),
     ),
   },
-  returns: v.id("tripPlans"),
+  returns: v.union(v.id("tripPlans"), v.null()),
   handler: async (ctx, args) => {
     const userId = await requireUserId(ctx);
     const made = await operationFor(ctx, userId, args.operation?.operationId);
@@ -319,7 +375,13 @@ export const saveTripPlanInternal = internalMutation({
     const planned = placed
       .filter(({ day }) => day !== UNPLANNED_DAY)
       .flatMap(({ stops }) => stops);
-    const { days: _days, unplanned: _unplanned, operation, ...trip } = args;
+    const {
+      days: _days,
+      unplanned: _unplanned,
+      include,
+      operation,
+      ...trip
+    } = args;
     const tripId = await ctx.db.insert("tripPlans", {
       ...trip,
       userId,
@@ -337,6 +399,12 @@ export const saveTripPlanInternal = internalMutation({
         });
       }
     }
+    const included =
+      include !== undefined && (await includeSave(ctx, tripId, include));
+    if (!included && placed.every(({ stops }) => stops.length === 0)) {
+      await ctx.db.delete(tripId);
+      return null;
+    }
     if (operation !== undefined)
       await ctx.db.insert("tripOperations", { ...operation, userId, tripId });
     return tripId;
@@ -352,6 +420,7 @@ export const createBlankTrip = authedMutation({
     startDate: v.optional(v.string()),
     stay: v.optional(tripStayValidator),
     cover: v.optional(v.string()),
+    include: v.optional(tripIncludeValidator),
     operationId: v.optional(v.string()),
   },
   returns: v.id("tripPlans"),
@@ -396,6 +465,8 @@ export const createBlankTrip = authedMutation({
       ...(cover ? { cover } : {}),
       ...(stay ? { stay } : {}),
     });
+    if (args.include !== undefined)
+      await includeSave(ctx, tripId, args.include);
     if (args.operationId !== undefined)
       await ctx.db.insert("tripOperations", {
         userId: ctx.userId,
@@ -480,21 +551,6 @@ export const listTripsStarting = authedQuery({
       ...(startDate === undefined ? {} : { startDate }),
       dayCount,
     }));
-  },
-});
-
-export const countTripPlans = authedQuery({
-  args: {},
-  returns: v.object({ count: v.number(), more: v.boolean() }),
-  handler: async (ctx) => {
-    const plans = await ctx.db
-      .query("tripPlans")
-      .withIndex("by_user", (q) => q.eq("userId", ctx.userId))
-      .take(LIST_PAGE_MAX + 1);
-    return {
-      count: Math.min(plans.length, LIST_PAGE_MAX),
-      more: plans.length > LIST_PAGE_MAX,
-    };
   },
 });
 
@@ -839,6 +895,7 @@ async function savedStop(
   name: string,
   stops: Doc<"tripStops">[],
   removals?: readonly Removal[],
+  near?: LatLng,
 ): Promise<NewStop> {
   const item = await ctx.db.get(itemId);
   if (item === null || item.userId !== plan.userId || item.status !== "ready") {
@@ -846,62 +903,22 @@ async function savedStop(
   }
   // Only a pin the save already has in the trip's city, so a stop never lands somewhere made up.
   const centre = tripCentre(plan, stops);
-  const pin = tripPins(
+  const named = tripPins(
     await visibleSave(ctx, item, removals),
     plan,
     centre,
-  ).find((candidate) => candidate.name === name);
+  ).filter((candidate) => candidate.name === name);
+  const pin =
+    near === undefined
+      ? named[0]
+      : named
+          .filter((candidate) => distanceKm(candidate, near) <= SAME_PLACE_KM)
+          .reduce<
+            (typeof named)[number] | undefined
+          >((best, candidate) => (best === undefined || distanceKm(candidate, near) < distanceKm(best, near) ? candidate : best), undefined);
   if (pin === undefined) throw new Error("Place not found");
   return savedStopFromPin(item, pin);
 }
-
-export const applyTripDaySuggestions = authedMutation({
-  args: {
-    tripId: v.id("tripPlans"),
-    day: v.number(),
-    places: v.array(v.object({ itemId: v.id("items"), name: v.string() })),
-  },
-  returns: v.boolean(),
-  handler: async (ctx, args) => {
-    const plan = await editablePlan(ctx, args.tripId, ctx.userId);
-    await requireProEntitlement(ctx, ctx.userId);
-    const day = checkedDay(plan, args.day);
-    if (
-      day === UNPLANNED_DAY ||
-      args.places.length === 0 ||
-      args.places.length > STOPS_PER_DAY[plan.pace]
-    )
-      return false;
-    const stops = await stopsOf(ctx, plan._id);
-    if (
-      stops.some((stop) => stop.day === day) ||
-      stops.length + args.places.length > MAX_TRIP_STOPS
-    )
-      return false;
-    const removals = await userRemovals(ctx, plan.userId);
-    const picks: NewStop[] = [];
-    for (const { itemId, name } of args.places) {
-      const place = await savedStop(ctx, plan, itemId, name, stops, removals);
-      if (
-        stops.some((stop) => sameTripPlace(stop, place)) ||
-        picks.some((stop) => sameTripPlace(stop, place))
-      )
-        return false;
-      picks.push(place);
-    }
-    for (const [order, place] of picks.entries()) {
-      await ctx.db.insert("tripStops", {
-        ...place,
-        tripId: plan._id,
-        userId: ctx.userId,
-        day,
-        order,
-      });
-    }
-    await recount(ctx, plan);
-    return true;
-  },
-});
 
 /**
  * Adds a place to `day` at `index` (the end when left out): a search result from
@@ -931,31 +948,101 @@ export const addTripStop = authedMutation({
       args.place.kind === "search"
         ? addedStop(args.place.place)
         : await savedStop(ctx, plan, args.place.itemId, args.place.name, stops);
-    const existing = stops.find((stop) => sameTripPlace(stop, next));
-    let stopId: Id<"tripStops">;
-    if (existing !== undefined) {
-      stopId = existing._id;
-    } else {
-      if (stops.length >= MAX_TRIP_STOPS) throw new Error("Trip is full");
-      stopId = await ctx.db.insert("tripStops", {
-        ...next,
-        tripId: plan._id,
-        userId: ctx.userId,
-        day,
-        order: 0,
-      });
-    }
-    await placeStop(
+    return await putStop(
       ctx,
       plan,
-      stopId,
+      stops,
+      next,
       day,
       args.index ?? Number.POSITIVE_INFINITY,
     );
-    await recount(ctx, plan);
-    return stopId;
   },
 });
+
+async function putStop(
+  ctx: MutationCtx,
+  plan: Doc<"tripPlans">,
+  stops: Doc<"tripStops">[],
+  next: NewStop,
+  day: number,
+  index: number,
+  same: (stop: Doc<"tripStops">, next: NewStop) => boolean = sameTripPlace,
+): Promise<Id<"tripStops">> {
+  const existing = stops.find((stop) => same(stop, next));
+  let stopId: Id<"tripStops">;
+  if (existing !== undefined) {
+    stopId = existing._id;
+  } else {
+    if (stops.length >= MAX_TRIP_STOPS) throw new Error("Trip is full");
+    stopId = await ctx.db.insert("tripStops", {
+      ...next,
+      tripId: plan._id,
+      userId: plan.userId,
+      day,
+      order: 0,
+    });
+  }
+  await placeStop(ctx, plan, stopId, day, index);
+  await recount(ctx, plan);
+  return stopId;
+}
+
+async function includeSave(
+  ctx: MutationCtx,
+  tripId: Id<"tripPlans">,
+  include: Infer<typeof tripIncludeValidator>,
+): Promise<boolean> {
+  const plan = await ctx.db.get(tripId);
+  if (plan === null) return false;
+  const stops = await stopsOf(ctx, plan._id);
+  let next: NewStop;
+  try {
+    const near =
+      include.lat !== undefined && include.lng !== undefined
+        ? { lat: include.lat, lng: include.lng }
+        : undefined;
+    next = await savedStop(
+      ctx,
+      plan,
+      include.itemId,
+      include.name,
+      stops,
+      undefined,
+      near,
+    );
+  } catch {
+    logEvent("warn", "trip_include_skipped", { stops: stops.length });
+    return false;
+  }
+  const existing = stops.find((stop) => sameChosenPin(stop, next));
+  if (existing !== undefined && existing.day !== UNPLANNED_DAY) return true;
+  if (existing === undefined && stops.length >= MAX_TRIP_STOPS) return false;
+  await putStop(
+    ctx,
+    plan,
+    stops,
+    next,
+    1,
+    Number.POSITIVE_INFINITY,
+    sameChosenPin,
+  );
+  return true;
+}
+
+function sameChosenPin(stop: Doc<"tripStops">, next: NewStop): boolean {
+  if (!sameTripPlace(stop, next)) return false;
+  if (
+    !("itemId" in next) ||
+    stop.itemId !== next.itemId ||
+    (stop.appleId !== undefined && next.appleId !== undefined)
+  )
+    return true;
+  const sameName = (a: string, b: string) =>
+    placeKey(splitSavedPlace(a).name) === placeKey(splitSavedPlace(b).name);
+  return sameName(stop.name, next.name)
+    ? distanceKm(stop, next) <= SAME_PLACE_KM
+    : stop.lat === next.lat && stop.lng === next.lng;
+}
 
 export const updateTripStopDetails = authedMutation({
   args: {
@@ -1018,7 +1105,11 @@ export const setTripDayStart = authedMutation({
 });
 
 export const setTripStartDate = authedMutation({
-  args: { tripId: v.id("tripPlans"), from: v.string(), to: v.string() },
+  args: {
+    tripId: v.id("tripPlans"),
+    from: v.optional(v.string()),
+    to: v.string(),
+  },
   returns: v.null(),
   handler: async (ctx, { tripId, from, to }) => {
     const plan = await editablePlan(ctx, tripId, ctx.userId);

@@ -5,6 +5,7 @@ import {
   userRemovals,
   type Removal,
 } from "./model/placeRemovals";
+import { keepDeletedDayTwoSave } from "./model/invite";
 import { getAuthSessionId } from "@convex-dev/auth/server";
 import { ConvexError, v, type Infer } from "convex/values";
 import {
@@ -63,7 +64,6 @@ import {
   intentValidator,
   isStaleProcessing,
   isTerminalFailure,
-  MAX_ITEM_TITLE_CHARS,
   MAX_NOTE_TEXT_CHARS,
   normalizeCities,
   normalizePlaceCuisines,
@@ -85,16 +85,8 @@ import { saveError } from "./model/saveErrors";
 import { MAX_DEMO_RETRIES } from "./model/demoErrors";
 import { aiAllowed } from "./aiConsent";
 import { cityPhotoUrls, requestCityPhotos } from "./cityPhotos";
-import { aiConsentRequiredError } from "./model/aiConsent";
-import { nextUpKind } from "./model/nextUp";
-import { openedTooRecently, reminderSubject } from "./model/saveReminders";
 import { saveSourceValidator, type SaveSource } from "./model/saveSource";
 import { buildSearchText, searchQueryText } from "./model/searchText";
-import {
-  hasSimilarSignal,
-  rankSimilar,
-  similarSearchTerms,
-} from "./model/similarity";
 import {
   completionPatch,
   failurePatch,
@@ -111,7 +103,6 @@ import {
 
 export { intentKindValidator, intentValidator, PROCESSING_STALE_MS };
 
-const LIST_CAP = 1000;
 // ponytail: cities come from the newest 1000 ready saves only; past that, keep a
 // per-user city count table updated in finalizeItem and deleteItem.
 export const CITY_SCAN_ROWS = 1000;
@@ -123,10 +114,6 @@ export const LIST_PAGE_MAX = 100;
 const LIST_PAGE_MAX_BYTES = 4 * 1024 * 1024;
 
 export const RECENT_ITEMS_MAX = 20;
-
-const NEXT_UP_SCAN_ROWS = 100;
-const NEXT_UP_SCAN_BYTES = 2 * 1024 * 1024;
-export const NEXT_UP_SKIP_MAX = 50;
 
 const itemTypeValidator = v.union(
   v.literal("image"),
@@ -195,7 +182,7 @@ const itemFields = {
 };
 
 /** Every write that sets `status: "processing"` must spread this in. */
-export function beginProcessingRun(): {
+function beginProcessingRun(): {
   status: "processing";
   processingRunId: string;
   processingStartedAt: number;
@@ -305,13 +292,6 @@ export async function toItemCard(
     ...card
   } = await enrichItem(ctx, item, removals);
   return recipe ? { ...card, hasRecipe: true } : card;
-}
-
-export async function enrichItems(ctx: QueryCtx, items: Doc<"items">[]) {
-  const removals = items.length ? await userRemovals(ctx, items[0].userId) : [];
-  return await Promise.all(
-    items.map((item) => enrichItem(ctx, item, removals)),
-  );
 }
 
 export async function toItemCards(ctx: QueryCtx, items: Doc<"items">[]) {
@@ -655,20 +635,6 @@ export const listCityItems = authedQuery({
   },
 });
 
-export const listItems = authedQuery({
-  args: {},
-  returns: v.array(enrichedItemValidator),
-  handler: async (ctx) => {
-    const { userId } = ctx;
-    const items = await ctx.db
-      .query("items")
-      .withIndex("by_user", (q) => q.eq("userId", userId))
-      .order("desc")
-      .take(LIST_CAP);
-    return await enrichItems(ctx, items);
-  },
-});
-
 const SAVE_PROGRESS_GOAL = 3;
 const SAVE_PROGRESS_MAX_READ = 20;
 
@@ -746,101 +712,6 @@ export const listRecentItems = authedQuery({
       .order("desc")
       .take(limit);
     return await toItemCards(ctx, ready);
-  },
-});
-
-/** `now` is passed in because a Convex query does not rerun as time passes. */
-export const nextUp = authedQuery({
-  args: { now: v.number(), skip: v.array(v.id("items")) },
-  returns: v.union(
-    v.null(),
-    v.object({
-      kind: v.union(
-        v.literal("read"),
-        v.literal("cook"),
-        v.literal("watch"),
-        v.literal("open"),
-      ),
-      subject: v.string(),
-      item: itemCardValidator,
-    }),
-  ),
-  handler: async (ctx, args) => {
-    const { userId } = ctx;
-    if (
-      !(await hasProEntitlementStatus(ctx, userId)) ||
-      !(await hasProEntitlementAt(ctx, userId, args.now))
-    )
-      return null;
-    const skip = new Set<string>(args.skip.slice(-NEXT_UP_SKIP_MAX));
-    const { rows } = await takeWithinBytes(
-      ctx.db
-        .query("items")
-        .withIndex("by_user_and_status", (q) =>
-          q.eq("userId", userId).eq("status", "ready"),
-        )
-        .order("desc"),
-      { maxRows: NEXT_UP_SCAN_ROWS, maxBytes: NEXT_UP_SCAN_BYTES },
-    );
-    const demo = await ctx.db
-      .query("onboardingDemos")
-      .withIndex("by_user", (q) => q.eq("userId", userId))
-      .unique();
-    for (const item of rows) {
-      if (skip.has(item._id) || item._id === demo?.itemId) continue;
-      const kind = nextUpKind(item, args.now);
-      if (kind === undefined) continue;
-      const reminder = kind === "cook" ? "cook" : "read";
-      const subject = reminderSubject(item, reminder);
-      if (subject === undefined) continue;
-      const read = await ctx.db
-        .query("itemReads")
-        .withIndex("by_user_and_item", (q) =>
-          q.eq("userId", userId).eq("itemId", item._id),
-        )
-        .unique();
-      if (openedTooRecently(reminder, read?.lastOpenedAt, args.now)) continue;
-      return { kind, subject, item: await toItemCard(ctx, item) };
-    }
-    return null;
-  },
-});
-
-export const listLocatedItems = authedQuery({
-  args: {},
-  returns: v.array(
-    v.object({
-      _id: v.id("items"),
-      title: v.optional(v.string()),
-      latitude: v.number(),
-      longitude: v.number(),
-      imageUrl: v.union(v.string(), v.null()),
-    }),
-  ),
-  handler: async (ctx) => {
-    const { userId } = ctx;
-    const photos = await ctx.db
-      .query("items")
-      .withIndex("by_user_and_type", (q) =>
-        q.eq("userId", userId).eq("type", "image"),
-      )
-      .order("desc")
-      .take(MAX_PHOTOS_PER_ACCOUNT);
-    const located = photos.filter(
-      (item): item is Doc<"items"> & { latitude: number; longitude: number } =>
-        item.latitude !== undefined && item.longitude !== undefined,
-    );
-    return await Promise.all(
-      located.map(async (item) => ({
-        _id: item._id,
-        title: item.title,
-        latitude: item.latitude,
-        longitude: item.longitude,
-        imageUrl: item.storageId
-          ? await ctx.storage.getUrl(item.storageId)
-          : null,
-      })),
-    );
   },
 });
 
@@ -983,6 +854,40 @@ export const getItem = authedQuery({
   },
 });
 
+export const searchCityItemsPage = authedQuery({
+  args: {
+    query: v.string(),
+    city: v.string(),
+    paginationOpts: paginationOptsValidator,
+  },
+  returns: paginationResultValidator(
+    itemCardValidator.extend({ places: v.optional(v.array(v.string())) }),
+  ),
+  handler: async (ctx, args) => {
+    const query = searchQueryText(args.query);
+    const wanted = cityKey(args.city);
+    if (!query || !wanted)
+      return { page: [], isDone: true, continueCursor: "" };
+    const result = await ctx.db
+      .query("items")
+      .withSearchIndex("search_text", (q) =>
+        q.search("searchText", query).eq("userId", ctx.userId),
+      )
+      .paginate(args.paginationOpts);
+    const removals = await userRemovals(ctx, ctx.userId);
+    const matches = result.page
+      .map((item) => visibleItemPlaces(item, removals))
+      .filter((item) => item.cities?.some((city) => cityKey(city) === wanted));
+    const page = await Promise.all(
+      matches.map(async (item) => ({
+        ...(await toItemCard(ctx, item, [])),
+        places: item.places,
+      })),
+    );
+    return { ...result, page };
+  },
+});
+
 export const searchItems = authedQuery({
   args: { query: v.string() },
   returns: v.array(
@@ -1035,65 +940,6 @@ export const backfillPlaceSearch = internalMutation({
       });
     }
     return null;
-  },
-});
-
-const SIMILAR_CANDIDATES = 300;
-const SIMILAR_SEARCH_CANDIDATES = 100;
-// Headroom under Convex's 16 MiB per-query read limit.
-const SIMILAR_READ_BYTES = 13 * 1024 * 1024;
-const SIMILAR_SEARCH_BYTES = 3 * 1024 * 1024;
-const SIMILAR_RECENT_MIN_BYTES = SIMILAR_READ_BYTES - SIMILAR_SEARCH_BYTES;
-
-export const similarItems = authedQuery({
-  args: { id: v.id("items") },
-  returns: v.array(itemCardValidator),
-  handler: async (ctx, args) => {
-    const { userId } = ctx;
-    const item = await ctx.db.get(args.id);
-    if (item === null || item.userId !== userId || item.status !== "ready") {
-      return [];
-    }
-    if (!hasSimilarSignal(item)) {
-      return [];
-    }
-
-    const terms = similarSearchTerms(item);
-    const searched =
-      terms.length === 0
-        ? { rows: [], bytes: 0 }
-        : await takeWithinBytes(
-            ctx.db
-              .query("items")
-              .withSearchIndex("search_text", (q) =>
-                q.search("searchText", terms.join(" ")).eq("userId", userId),
-              ),
-            {
-              maxRows: SIMILAR_SEARCH_CANDIDATES,
-              maxBytes: SIMILAR_SEARCH_BYTES,
-            },
-          );
-
-    const recent = await takeWithinBytes(
-      ctx.db
-        .query("items")
-        .withIndex("by_user", (q) => q.eq("userId", userId))
-        .order("desc"),
-      {
-        maxRows: SIMILAR_CANDIDATES,
-        maxBytes: Math.max(
-          SIMILAR_READ_BYTES - searched.bytes,
-          SIMILAR_RECENT_MIN_BYTES,
-        ),
-      },
-    );
-
-    const candidates = new Map<Id<"items">, Doc<"items">>();
-    for (const candidate of [...recent.rows, ...searched.rows]) {
-      candidates.set(candidate._id, candidate);
-    }
-
-    return await toItemCards(ctx, rankSimilar(item, candidates.values()));
   },
 });
 
@@ -1198,18 +1044,6 @@ async function requirePhotoQuota(
   }
   return count;
 }
-
-export const photoUsage = authedQuery({
-  args: {},
-  returns: v.object({ count: v.number(), limit: v.number() }),
-  handler: async (ctx) => {
-    const { userId } = ctx;
-    return {
-      count: await countPhotos(ctx, userId),
-      limit: MAX_PHOTOS_PER_ACCOUNT,
-    };
-  },
-});
 
 type BeginImageImportResult =
   | { kind: "upload"; uploadUrl: string }
@@ -1862,13 +1696,19 @@ async function createLinkOrNote(
 export async function createReadyPlaceSave(
   ctx: MutationCtx,
   userId: Id<"users">,
-  place: { name: string; city: string },
+  place: {
+    name: string;
+    city: string;
+    pin?: { lat: number; lng: number; category?: string };
+  },
   note: string,
   locateAfterMs: number,
+  telemetry?: { saveSource?: SaveSource; operationId?: string },
 ): Promise<Id<"items">> {
   const free = await claimSave(ctx, userId);
   const cities = normalizeCities([place.city]);
   const name = normalizePlaceName(place.name, cities);
+  const { pin } = place;
   const itemId = await ctx.db.insert("items", {
     userId,
     type: "note",
@@ -1882,16 +1722,31 @@ export async function createReadyPlaceSave(
     placesEdited: true,
     titleSource: "user",
     searchText: buildSearchText({ title: name, tags: [], note, cities }),
+    ...(pin
+      ? {
+          placePins: [
+            {
+              name,
+              lat: pin.lat,
+              lng: pin.lng,
+              city: cities[0],
+              ...(pin.category ? { category: pin.category } : {}),
+            },
+          ],
+        }
+      : {}),
   });
   await syncSavePlace(ctx, itemId);
   if (free) {
     await recordFreeSave(ctx, userId, itemId);
     await settleFreeSave(ctx, itemId);
   }
-  await scheduleSaveTelemetry(ctx, itemId);
-  await ctx.scheduler.runAfter(locateAfterMs, internal.placePins.locateItem, {
-    itemId,
-  });
+  await scheduleSaveTelemetry(ctx, itemId, telemetry);
+  if (!pin) {
+    await ctx.scheduler.runAfter(locateAfterMs, internal.placePins.locateItem, {
+      itemId,
+    });
+  }
   if (await aiAllowed(ctx, userId)) await requestCityPhotos(ctx, cities);
   return itemId;
 }
@@ -2032,265 +1887,74 @@ export const createNoteItem = authedMutation({
   },
 });
 
-const MAX_IMPORT_BATCH = 50;
+const MAX_PICKED_TEXT = 300;
 
-export const IMPORT_STAGGER_MS = 1000;
-
-const MAX_IMPORT_STAGGER_OFFSET = 1000;
-
-const importLinksResultValidator = v.object({
-  created: v.number(),
-  skipped: v.number(),
-  invalid: v.number(),
-  notProcessed: v.number(),
-  rateLimited: v.boolean(),
-});
-
-async function hasSavedLink(
-  ctx: QueryCtx,
-  userId: string,
-  url: string,
-): Promise<boolean> {
-  const match = await ctx.db
-    .query("items")
-    .withIndex("by_user_and_url", (q) => q.eq("userId", userId).eq("url", url))
-    .first();
-  return match !== null;
-}
-
-export const importLinks = authedMutation({
+export const savePickedPlace = authedMutation({
   args: {
-    urls: v.array(v.string()),
-    staggerOffset: v.optional(v.number()),
+    operationId: v.string(),
+    name: v.string(),
+    lat: v.number(),
+    lng: v.number(),
+    city: v.string(),
+    address: v.optional(v.string()),
+    category: v.optional(v.string()),
+    saveSource: v.optional(saveSourceValidator),
   },
-  returns: importLinksResultValidator,
+  returns: v.id("items"),
   handler: async (ctx, args) => {
     const { userId } = ctx;
-    await requireProEntitlement(ctx, userId);
-    if (args.urls.length > MAX_IMPORT_BATCH) {
-      throw new ConvexError(
-        `Import accepts at most ${MAX_IMPORT_BATCH} URLs per call`,
-      );
-    }
-
-    let skipped = 0;
-    let invalid = 0;
-    const fresh: string[] = [];
-    for (const raw of args.urls) {
-      const trimmed = raw.trim();
-      if (trimmed === "") continue;
-      let url: string;
-      try {
-        url = normalizeExternalUrl(trimmed);
-      } catch {
-        invalid++;
-        continue;
-      }
-      if (fresh.includes(url) || (await hasSavedLink(ctx, userId, url))) {
-        skipped++;
-        continue;
-      }
-      fresh.push(url);
-    }
-    if (fresh.length === 0) {
-      return {
-        created: 0,
-        skipped,
-        invalid,
-        notProcessed: 0,
-        rateLimited: false,
-      };
-    }
-
-    const { ok } = await rateLimiter.limit(ctx, "bulkImport", {
-      key: userId,
-      count: fresh.length,
-    });
-    if (!ok) {
-      return {
-        created: 0,
-        skipped,
-        invalid,
-        notProcessed: fresh.length,
-        rateLimited: true,
-      };
-    }
-
-    const offset = Number.isFinite(args.staggerOffset)
-      ? Math.min(
-          Math.max(Math.floor(args.staggerOffset ?? 0), 0),
-          MAX_IMPORT_STAGGER_OFFSET,
-        )
-      : 0;
-    for (const [index, url] of fresh.entries()) {
-      const run = beginProcessingRun();
-      const itemId = await ctx.db.insert("items", {
-        userId,
-        type: "link",
-        ...run,
-        url,
-        tags: [],
-        searchText: "",
-      });
-      await syncSavePlace(ctx, itemId);
-      await ctx.scheduler.runAfter(
-        (offset + index) * IMPORT_STAGGER_MS,
-        internal.ai.processItem,
-        { itemId, runId: run.processingRunId },
-      );
-      await scheduleSaveTelemetry(ctx, itemId);
-    }
-    return {
-      created: fresh.length,
-      skipped,
-      invalid,
-      notProcessed: 0,
-      rateLimited: false,
-    };
-  },
-});
-
-export const NOTE_REFRESH_DELAY_MS = 20_000;
-
-async function noteRunDelay(
-  ctx: MutationCtx,
-  item: Doc<"items">,
-): Promise<number> {
-  if (item.status !== "processing") {
-    return NOTE_REFRESH_DELAY_MS;
-  }
-  const { ok, retryAfter } = await rateLimiter.limit(ctx, "noteRefresh", {
-    key: item.userId,
-  });
-  return ok
-    ? NOTE_REFRESH_DELAY_MS
-    : Math.max(NOTE_REFRESH_DELAY_MS, retryAfter ?? 0);
-}
-
-export const updateNoteItem = authedMutation({
-  args: {
-    id: v.id("items"),
-    title: v.optional(v.string()),
-    text: v.optional(v.string()),
-  },
-  returns: v.null(),
-  handler: async (ctx, args) => {
-    const { userId } = ctx;
-    await requireProEntitlement(ctx, userId);
-    const item = await ctx.db.get(args.id);
-    if (item === null || item.userId !== userId || item.type !== "note") {
-      throw new Error("Item not found");
-    }
-    const text = args.text ?? item.note ?? "";
-    if (text.trim() === "") {
-      throw new Error("Note text is empty");
-    }
-    if (text.length > MAX_NOTE_TEXT_CHARS) {
-      throw new Error("Note text is too long");
-    }
-    const currentTypedTitle =
-      item.titleSource === "user" ? item.title : undefined;
-    const typedTitle = args.title?.trim() ?? currentTypedTitle ?? "";
-    if (typedTitle.length > MAX_ITEM_TITLE_CHARS) {
-      throw new Error("Title is too long");
-    }
-    const textChanged = text !== item.note;
-    const titleChanged = (typedTitle || undefined) !== currentTypedTitle;
-    if (!textChanged && !titleChanged) {
-      return null;
-    }
-    const title =
-      typedTitle !== ""
-        ? typedTitle
-        : item.titleSource === "user"
-          ? undefined
-          : item.title;
-    const runDelay =
-      (textChanged || (titleChanged && typedTitle === "")) &&
-      item.status !== "failed"
-        ? await noteRunDelay(ctx, item)
-        : undefined;
-    const refreshRunId =
-      runDelay !== undefined ? crypto.randomUUID() : undefined;
-    await ctx.db.patch(item._id, {
-      note: text,
-      title,
-      titleSource: typedTitle !== "" ? "user" : undefined,
-      searchText: buildSearchText({
-        title,
-        cities: item.cities,
-        places: item.places,
-        description: item.description,
-        placePins: item.placePins,
-        tags: item.tags,
-        note: text,
-        content: item.content,
-      }),
-      ...(refreshRunId !== undefined ? { processingRunId: refreshRunId } : {}),
-      ...(refreshRunId !== undefined && item.status === "processing"
-        ? { processingStartedAt: Date.now() }
-        : {}),
-    });
-    await syncSavePlace(ctx, item._id);
-    if (refreshRunId !== undefined) {
-      await ctx.scheduler.runAfter(
-        runDelay ?? NOTE_REFRESH_DELAY_MS,
-        internal.ai.processItem,
-        {
-          itemId: item._id,
-          runId: refreshRunId,
-          refresh: item.status === "ready",
-        },
-      );
-    }
-    return null;
-  },
-});
-
-export const findLinks = authedMutation({
-  args: { id: v.id("items") },
-  returns: v.null(),
-  handler: async (ctx, args) => {
-    const { userId } = ctx;
-    await requireProEntitlement(ctx, userId);
-    const item = await ctx.db.get(args.id);
-    if (item === null || item.userId !== userId) {
-      throw new Error("Item not found");
-    }
+    requireOperationId(args.operationId);
+    const name = args.name.trim();
+    const city = args.city.trim();
+    const address = args.address?.trim().slice(0, MAX_PICKED_TEXT) ?? "";
+    const category = args.category?.trim().slice(0, 60);
     if (
-      item.status !== "ready" ||
-      item.productsStatus === "searching" ||
-      item.productsStatus === "unavailable"
+      !name ||
+      !city ||
+      name.length > MAX_PICKED_TEXT ||
+      city.length > MAX_PICKED_TEXT ||
+      !Number.isFinite(args.lat) ||
+      !Number.isFinite(args.lng) ||
+      Math.abs(args.lat) > 90 ||
+      Math.abs(args.lng) > 180
     ) {
-      return null;
+      throw new ConvexError("invalid_place");
     }
-    if (item.type === "image") {
-      const metadata = item.storageId
-        ? await ctx.db.system.get("_storage", item.storageId)
-        : null;
-      if (!metadata || imageSizeError(metadata.size)) {
-        await ctx.db.patch(item._id, { productsStatus: "unavailable" });
-        return null;
-      }
+    const op = await loadItemOperation(ctx, userId, args.operationId, "note");
+    if (op?.status === "complete" && op.itemId !== undefined) {
+      if ((await ctx.db.get(op.itemId)) !== null) return op.itemId;
     }
-    if (!(await aiAllowed(ctx, userId))) {
-      throw aiConsentRequiredError();
-    }
-    await rateLimiter.limit(ctx, "findLinks", { key: userId, throws: true });
-    const startedAt = Date.now();
-    await ctx.db.patch(item._id, {
-      productsStatus: "searching",
-      productsSearchStartedAt: startedAt,
-    });
-    await ctx.scheduler.runAfter(0, internal.ai.findProductLinks, {
-      itemId: item._id,
-    });
-    await ctx.scheduler.runAfter(
-      PROCESSING_STALE_MS,
-      internal.items.expireProductSearch,
-      { itemId: item._id, startedAt },
+    await rateLimiter.limit(ctx, "itemCreate", { key: userId, throws: true });
+    const itemId = await createReadyPlaceSave(
+      ctx,
+      userId,
+      {
+        name,
+        city,
+        pin: { lat: args.lat, lng: args.lng, category: category || undefined },
+      },
+      address,
+      0,
+      { saveSource: args.saveSource, operationId: args.operationId },
     );
-    return null;
+    const now = Date.now();
+    if (op === null) {
+      await ctx.db.insert("itemOperations", {
+        userId,
+        operationId: args.operationId,
+        kind: "note",
+        status: "complete",
+        itemId,
+        updatedAt: now,
+      });
+    } else {
+      await ctx.db.patch(op._id, {
+        status: "complete",
+        itemId,
+        updatedAt: now,
+      });
+    }
+    return itemId;
   },
 });
 
@@ -2410,82 +2074,10 @@ export const deleteItem = authedMutation({
     if (item.storageId) {
       await safeDeleteStorage(ctx, item.storageId);
     }
+    await keepDeletedDayTwoSave(ctx, userId, item);
     await ctx.db.delete(item._id);
     await syncSavePlace(ctx, item._id);
     await settleFreeSave(ctx, item._id);
-    return null;
-  },
-});
-
-export const createShareLink = authedMutation({
-  args: {
-    itemId: v.id("items"),
-    // Set by clients that call `settleShareLink` afterwards; without it the link is never withdrawn.
-    settles: v.optional(v.boolean()),
-  },
-  returns: v.union(v.string(), v.null()),
-  handler: async (ctx, args) => {
-    const { userId } = ctx;
-    const item = await ctx.db.get(args.itemId);
-    if (item === null || item.userId !== userId) {
-      throw new Error("Item not found");
-    }
-    if (!isShareable(item)) return null;
-
-    const existing = await ctx.db
-      .query("shareLinks")
-      .withIndex("by_item", (q) => q.eq("itemId", item._id))
-      .first();
-    if (existing !== null) {
-      if (existing.confirmedAt === undefined || existing.pending === true) {
-        await ctx.db.patch(existing._id, {
-          confirmedAt: existing.confirmedAt ?? Date.now(),
-          pending: undefined,
-        });
-      }
-      return existing.token;
-    }
-
-    const bytes = new Uint8Array(16);
-    crypto.getRandomValues(bytes);
-    const token = Array.from(bytes, (b) =>
-      b.toString(16).padStart(2, "0"),
-    ).join("");
-    await ctx.db.insert("shareLinks", {
-      token,
-      userId,
-      itemId: item._id,
-      ...(args.settles === true ? { pending: true } : {}),
-    });
-    return token;
-  },
-});
-
-export const settleShareLink = authedMutation({
-  args: { itemId: v.id("items"), shared: v.boolean() },
-  returns: v.null(),
-  handler: async (ctx, args) => {
-    const { userId } = ctx;
-    const item = await ctx.db.get(args.itemId);
-    if (item === null || item.userId !== userId) {
-      throw new Error("Item not found");
-    }
-    const links = await ctx.db
-      .query("shareLinks")
-      .withIndex("by_item", (q) => q.eq("itemId", item._id))
-      .take(10);
-    for (const link of links) {
-      if (args.shared) {
-        if (link.confirmedAt === undefined || link.pending === true) {
-          await ctx.db.patch(link._id, {
-            confirmedAt: link.confirmedAt ?? Date.now(),
-            pending: undefined,
-          });
-        }
-      } else if (link.pending === true && link.confirmedAt === undefined) {
-        await ctx.db.delete(link._id);
-      }
-    }
     return null;
   },
 });
@@ -2579,26 +2171,6 @@ export const listReadyItemsInternal = internalQuery({
 function ownsRun(item: Doc<"items">, runId: string | undefined): boolean {
   return item.processingRunId === runId;
 }
-
-export const claimNoteRefresh = internalMutation({
-  args: { itemId: v.id("items"), runId: v.string() },
-  returns: v.boolean(),
-  handler: async (ctx, args) => {
-    const item = await ctx.db.get(args.itemId);
-    if (
-      item === null ||
-      item.type !== "note" ||
-      item.status !== "ready" ||
-      !ownsRun(item, args.runId)
-    ) {
-      return false;
-    }
-    const { ok } = await rateLimiter.limit(ctx, "noteRefresh", {
-      key: item.userId,
-    });
-    return ok;
-  },
-});
 
 export const finalizeItem = internalMutation({
   args: {
@@ -2827,44 +2399,6 @@ export const deleteStorageIfUnreferenced = internalMutation({
     if (referenced === null) {
       await safeDeleteStorage(ctx, args.storageId);
     }
-    return null;
-  },
-});
-
-export const expireProductSearch = internalMutation({
-  args: { itemId: v.id("items"), startedAt: v.number() },
-  returns: v.null(),
-  handler: async (ctx, args) => {
-    const item = await ctx.db.get(args.itemId);
-    if (
-      item === null ||
-      item.productsStatus !== "searching" ||
-      item.productsSearchStartedAt !== args.startedAt
-    ) {
-      return null;
-    }
-    logEvent("warn", "find_product_links_expired", { item_id: args.itemId });
-    await ctx.db.patch(args.itemId, { productsStatus: "failed" });
-    return null;
-  },
-});
-
-export const setProductsInternal = internalMutation({
-  args: {
-    itemId: v.id("items"),
-    products: v.optional(v.array(productValidator)),
-    productsStatus: productsStatusValidator,
-  },
-  returns: v.null(),
-  handler: async (ctx, args) => {
-    const item = await ctx.db.get(args.itemId);
-    if (item === null) {
-      return null;
-    }
-    await ctx.db.patch(args.itemId, {
-      ...(args.products !== undefined ? { products: args.products } : {}),
-      productsStatus: args.productsStatus,
-    });
     return null;
   },
 });

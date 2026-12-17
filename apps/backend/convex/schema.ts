@@ -39,7 +39,11 @@ import {
   tripStayValidator,
   tripStopSourceValidator,
 } from "./model/tripPlan";
-import { savedDateStopValidator } from "./model/datePlan";
+import {
+  dateKindValidator,
+  savedDateStopValidator,
+  savedDateTimeValidator,
+} from "./model/datePlan";
 import { visitSpotValidator } from "./model/placeVisits";
 
 export default defineSchema({
@@ -51,6 +55,7 @@ export default defineSchema({
     deleting: v.optional(v.boolean()),
     cityStampsClaimedAt: v.optional(v.number()),
     emailKey: v.optional(v.string()),
+    inviteRedeemedAt: v.optional(v.number()),
   })
     .index("email", ["email"])
     .index("phone", ["phone"])
@@ -560,11 +565,20 @@ export default defineSchema({
     suggested: v.optional(v.number()),
   }).index("by_user_and_operation_id", ["userId", "operationId"]),
 
+  tripPlanLeases: defineTable({
+    userId: v.string(),
+    operationId: v.string(),
+    expiresAt: v.number(),
+  }).index("by_user_and_operation_id", ["userId", "operationId"]),
+
   savedDatePlans: defineTable({
     userId: v.string(),
     city: v.string(),
     date: v.string(),
     stops: v.array(savedDateStopValidator),
+    listId: v.optional(v.id("sharedLists")),
+    kind: v.optional(dateKindValidator),
+    time: v.optional(savedDateTimeValidator),
     createdAt: v.optional(v.number()),
   }).index("by_user_and_date", ["userId", "date"]),
 
@@ -752,6 +766,7 @@ export default defineSchema({
       v.literal("preview"),
       v.literal("footer"),
       v.literal("plan"),
+      v.literal("invite"),
       v.literal("unknown"),
     ),
     consentVersion: v.string(),
@@ -781,4 +796,33 @@ export default defineSchema({
       "resendAttempts",
     ])
     .index("by_resendStatus_attempts", ["resendStatus", "resendAttempts"]),
+
+  inviteCodes: defineTable({
+    userId: v.id("users"),
+    code: v.string(),
+  })
+    .index("by_user", ["userId"])
+    .index("by_code", ["code"]),
+
+  invites: defineTable({
+    referrerId: v.id("users"),
+    friendId: v.optional(v.id("users")),
+    status: v.union(
+      v.literal("pending"),
+      v.literal("lapsed"),
+      v.literal("capped"),
+      v.literal("granting"),
+      v.literal("rewarded"),
+      v.literal("failed"),
+    ),
+    dayTwoSaveAt: v.optional(v.number()),
+    grantRun: v.optional(v.number()),
+    grantDueAt: v.optional(v.number()),
+    claimedAt: v.optional(v.number()),
+    coverUntil: v.optional(v.number()),
+  })
+    .index("by_status_and_grantDueAt", ["status", "grantDueAt"])
+    .index("by_friend", ["friendId"])
+    .index("by_referrer_and_status", ["referrerId", "status"])
+    .index("by_referrer_and_claimedAt", ["referrerId", "claimedAt"]),
 });

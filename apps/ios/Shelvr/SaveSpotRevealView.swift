@@ -4,12 +4,15 @@ import SwiftUI
 
 struct SaveSpotRevealView: View {
   let id: String
+  var done: (() -> Void)?
   let finish: (String?) -> Void
   var fix: () -> Void = {}
   var showMap: (MapFocus) -> Void = { _ in }
   let skip: (String) -> Void
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
+  @Environment(\.dismiss) private var dismiss
+  @Environment(\.scenePhase) private var scenePhase
   @State private var save: LibrarySave?
   @State private var loaded = false
   @State private var started = Date()
@@ -20,6 +23,8 @@ struct SaveSpotRevealView: View {
   @State private var written = 0
   @State private var pinCount = 0
   @State private var latched: [String]?
+  @State private var names = SaveSpotReveal.PlaceList.loading
+  @State private var placesAttempt = 0
   @State private var left = false
   @State private var editing = false
   @State private var busy = false
@@ -62,9 +67,10 @@ struct SaveSpotRevealView: View {
             .onChange(of: places.map(\.id)) {
               if !userMoved { camera = .init(action: .overview(places)) }
             }
+          let unmapped = SaveSpotReveal.unmapped(names.places)
           ViewThatFits(in: .vertical) {
-            sheet(cities: cities, pins: pins, spots: spots)
-            ScrollView { sheet(cities: cities, pins: pins, spots: spots) }
+            sheet(cities: cities, pins: pins, spots: spots, unmapped: unmapped)
+            ScrollView { sheet(cities: cities, pins: pins, spots: spots, unmapped: unmapped) }
           }
           .padding(.top, -ShelvrStyle.Radius.story)
           .layoutPriority(1)
@@ -79,12 +85,34 @@ struct SaveSpotRevealView: View {
             latched = cities
             pinCount = pins.count + unplaced.count
             report("share_spots_revealed", ["pin_count": pinCount, "city_count": cities.count, "unplaced_count": unplaced.count,
-              "waited_ms": waited(context.date)])
+              "unmapped_count": SaveSpotReveal.unmapped(names.places).count, "waited_ms": waited(context.date)])
           }
+          .onChange(of: pins.count + unplaced.count) { _, count in pinCount = max(pinCount, count) }
       }
     }
     .onAppear { editing = false; shown = true }
     .onDisappear { shown = false; if !editing { leave("back") } }
+    .onChange(of: scenePhase) { _, phase in
+      guard phase == .background, !staged.isEmpty else { return }
+      let assertion = BackgroundAssertion()
+      assertion.id = UIApplication.shared.beginBackgroundTask { assertion.end() }
+      Task {
+        _ = await persist().value
+        assertion.end()
+      }
+    }
+    .navigationBarBackButtonHidden(writesBeforeBack)
+    .toolbar {
+      if writesBeforeBack {
+        ToolbarItem(placement: .topBarLeading) {
+          Button {
+            if busy { dismiss() } else { Task { await leaveAfterWrite(.back) } }
+          } label: {
+            Label(copy("common.back"), systemImage: "chevron.backward")
+          }
+        }
+      }
+    }
     .task {
       do {
         for try await entry in backend.librarySave(id: id) {
@@ -95,31 +123,44 @@ struct SaveSpotRevealView: View {
         }
       } catch { if !Task.isCancelled { readFailed = true; loaded = true; if save?.status != "ready" { save = nil } } }
     }
+    .task(id: placesAttempt) {
+      do { for try await value in backend.placesForSave(id) { names = .loaded(value?.places ?? []) } }
+      catch { if !Task.isCancelled { names = .failed(names.places); Analytics.failure("share_spots_places_failed") } }
+    }
   }
+
+  private var writesBeforeBack: Bool { !staged.isEmpty && failedExit == nil }
 
   private func reveal(at now: Date) -> SaveSpotReveal {
-    let result = SaveSpotReveal.result(save: save, loaded: loaded, waited: now.timeIntervalSince(started),
-      readyFor: ready.map { now.timeIntervalSince($0) } ?? 0)
-    if case .spots = result { return result }
-    return latched.map { .spots($0, [], unplaced: []) } ?? result
+    SaveSpotReveal.reveal(save: save, loaded: loaded, waited: now.timeIntervalSince(started),
+      readyFor: ready.map { now.timeIntervalSince($0) } ?? 0, names: names, latched: latched)
   }
 
-  private func sheet(cities: [String], pins: [EditablePlace], spots: [Spot]) -> some View {
+  private func sheet(cities: [String], pins: [EditablePlace], spots: [Spot], unmapped: [String]) -> some View {
     let action = primaryExit(for: spots.first { $0.id == selected } ?? spots.first, cities: cities)
     return VStack(alignment: .leading, spacing: ShelvrStyle.Space.row) {
       VStack(alignment: .leading, spacing: 2) {
         Text(copy("spots.addedTo", ["city": cities.formatted(.list(type: .and))])).font(.title3.bold()).accessibilityAddTraits(.isHeader)
-        if spots.isEmpty {
+        if spots.isEmpty && unmapped.isEmpty && !names.failed {
           Text(copy("spots.noneLeft")).font(.subheadline).foregroundStyle(palette.muted)
         } else {
-          Text(copy("spots.count", count: spots.count)).font(.subheadline).foregroundStyle(palette.muted)
+          Text(copy("spots.count", count: spots.count + unmapped.count)).font(.subheadline).foregroundStyle(palette.muted)
+        }
+        if !unmapped.isEmpty {
+          Text(copy("spots.unmapped", count: unmapped.count)).font(.subheadline).foregroundStyle(palette.muted)
+        }
+        if names.failed {
+          HStack {
+            Text(copy("spots.placesFailed")).font(.subheadline).foregroundStyle(palette.muted)
+            Button(copy("common.retry")) { names = .loaded(names.places); placesAttempt += 1 }.font(.subheadline.bold())
+          }
         }
       }
       .padding(.horizontal, ShelvrStyle.Space.screen)
-      cards(pins: pins, spots: spots, showCity: cities.count > 1)
+      cards(pins: pins, spots: spots, unmapped: unmapped, showCity: cities.count > 1)
       Group {
         switch action {
-        case .done, .fix:
+        case .done, .fix, .back:
           Button(copy("common.done")) { Task { await leaveAfterWrite(doneExit(spots, cities: cities)) } }
         case let .city(city):
           Button(copy("spots.openCity", ["city": city])) {
@@ -148,7 +189,7 @@ struct SaveSpotRevealView: View {
     }
   }
 
-  private func cards(pins: [EditablePlace], spots: [Spot], showCity: Bool) -> some View {
+  private func cards(pins: [EditablePlace], spots: [Spot], unmapped: [String], showCity: Bool) -> some View {
     ScrollViewReader { reader in
       ScrollView(.horizontal, showsIndicators: false) {
         HStack(spacing: ShelvrStyle.Space.related) {
@@ -159,10 +200,10 @@ struct SaveSpotRevealView: View {
               remove(spot.pin, among: pins)
             }
           }
-          MissingPlaceCard {
-            Analytics.capture("share_spots_fix_opened", ["pin_count": pinCount, "staged_removals": staged.count])
-            Task { await leaveAfterWrite(.fix) }
+          ForEach(unmapped, id: \.self) { name in
+            UnmappedPlaceCard(name: name) { openFix(unmapped: unmapped.count) }
           }
+          MissingPlaceCard { openFix(unmapped: unmapped.count) }
         }
         .fixedSize(horizontal: false, vertical: true)
         .padding(.horizontal, ShelvrStyle.Space.screen)
@@ -206,12 +247,17 @@ struct SaveSpotRevealView: View {
       let retry: Exit = switch failedExit {
       case .city, .map: current
       case .done: done
-      case .fix: failedExit
+      case .fix, .back: failedExit
       }
       Button(copy("common.retry")) { Task { await leaveAfterWrite(retry) } }.bold()
     }
     .padding().background(palette.surface, in: .rect(cornerRadius: ShelvrStyle.Radius.tile))
     .padding(.horizontal, ShelvrStyle.Space.screen)
+  }
+
+  private func openFix(unmapped: Int) {
+    Analytics.capture("share_spots_fix_opened", ["pin_count": pinCount, "staged_removals": staged.count, "unmapped_count": unmapped])
+    Task { await leaveAfterWrite(.fix) }
   }
 
   private func remove(_ pin: EditablePlace, among pins: [EditablePlace]) {
@@ -241,7 +287,7 @@ struct SaveSpotRevealView: View {
     switch action {
     case let .done(overview):
       log("done")
-      if let overview { showMap(overview) } else { finish(nil) }
+      if let done { done() } else if let overview { showMap(overview) } else { finish(nil) }
     case let .city(city):
       log("city")
       finish(city)
@@ -252,6 +298,8 @@ struct SaveSpotRevealView: View {
       log("fix")
       editing = true
       fix()
+    case .back:
+      dismiss()
     }
   }
 
@@ -375,6 +423,39 @@ private struct SpotCard: View {
   }
 }
 
+private struct UnmappedPlaceCard: View {
+  let name: String
+  let action: () -> Void
+  @Environment(\.copy) private var copy
+  @Environment(\.palette) private var palette
+  @Environment(\.dynamicTypeSize) private var typeSize
+
+  var body: some View {
+    let wide = typeSize.isAccessibilitySize
+    Button(action: action) {
+      let layout = wide
+        ? AnyLayout(VStackLayout(alignment: .leading, spacing: ShelvrStyle.Space.related))
+        : AnyLayout(HStackLayout(spacing: ShelvrStyle.Space.related))
+      layout {
+        Image(systemName: "mappin.slash").font(.title3).foregroundStyle(palette.muted)
+          .frame(width: 48, height: 48).background(palette.well, in: .rect(cornerRadius: ShelvrStyle.Radius.tile, style: .continuous))
+          .accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: 2) {
+          Text(name).font(.subheadline.weight(.semibold)).lineLimit(wide ? 3 : 1)
+          Text(copy("spots.notOnMap")).font(.caption).foregroundStyle(palette.muted).lineLimit(1)
+        }
+        .frame(maxWidth: wide ? 220 : 130, alignment: .leading)
+        .fixedSize(horizontal: false, vertical: true)
+      }
+      .padding(ShelvrStyle.Space.related)
+      .frame(maxHeight: .infinity)
+      .background(palette.surface, in: .rect(cornerRadius: ShelvrStyle.Radius.card, style: .continuous))
+      .contentShape(.rect(cornerRadius: ShelvrStyle.Radius.card, style: .continuous))
+    }
+    .buttonStyle(.plain)
+  }
+}
+
 private struct MissingPlaceCard: View {
   let action: () -> Void
   @Environment(\.copy) private var copy
@@ -403,9 +484,19 @@ private struct MissingPlaceCard: View {
 }
 
 private enum Exit {
-  case done(MapFocus?), city(String), map(MapFocus), fix
+  case done(MapFocus?), city(String), map(MapFocus), fix, back
 }
 
 @MainActor private final class Writes {
   var last: Task<Bool, Never>?
+}
+
+@MainActor private final class BackgroundAssertion {
+  var id = UIBackgroundTaskIdentifier.invalid
+
+  func end() {
+    guard id != .invalid else { return }
+    UIApplication.shared.endBackgroundTask(id)
+    id = .invalid
+  }
 }

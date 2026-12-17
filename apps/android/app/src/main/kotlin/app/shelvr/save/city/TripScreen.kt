@@ -1,12 +1,14 @@
 package app.shelvr.save.city
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
@@ -18,9 +20,8 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
@@ -33,22 +34,34 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.shelvr.kit.city.BlankTrip
 import app.shelvr.kit.city.CityCalls
 import app.shelvr.kit.city.CityTrip
+import app.shelvr.kit.city.TripClock
+import app.shelvr.kit.city.TripTimelineStop
 import app.shelvr.kit.city.ConvexCall
 import app.shelvr.kit.city.TripEdit
 import app.shelvr.kit.city.TripPosition
+import app.shelvr.kit.city.TripShare
 import app.shelvr.kit.social.SocialCalls
 import app.shelvr.save.R
+import app.shelvr.save.ShelvrApplication
+import app.shelvr.save.library.ShelvrIcons
+import app.shelvr.save.platform.Analytics
+import app.shelvr.save.platform.copy
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -61,6 +74,19 @@ fun TripScreen(id: String, sharedOnly: Boolean, navigator: CityNavigator) {
     var shareAttempt by remember { mutableIntStateOf(0) }
     val shareToken by backend.collect<String?>(SocialCalls.shareToken(id), id to shareAttempt)
     val sharing = viewModel<TripSharing>()
+    val context = LocalContext.current
+    val deployment = remember(context) { (context.applicationContext as ShelvrApplication).backend.environment.convexUrl }
+    val inviting by sharing.gate.busy.collectAsStateWithLifecycle()
+    var confirmingInvite by rememberSaveable { mutableStateOf(false) }
+    val link = shareToken.value?.takeIf { it != sharing.revoked }
+    val invite: (() -> Unit)? = if (sharedOnly || shareToken !is Loaded.Ready) {
+        null
+    } else {
+        {
+            Analytics.capture("trip_invite_tapped", mapOf("had_link" to (link != null)))
+            if (TripShare.confirmsInvite(link)) confirmingInvite = true else sharing.invite(backend, id, deployment, link)
+        }
+    }
     val trip = loaded.value
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -126,6 +152,7 @@ fun TripScreen(id: String, sharedOnly: Boolean, navigator: CityNavigator) {
             )
             else -> TripDays(
                 trip, busy, padding, navigator, id,
+                header = { TripSummaryHeader(title, trip, invite, inviting || sharing.revoking) },
                 share = { TripShareSection(id, shareToken, sharing) { shareAttempt++ } },
                 editing = { editing = it },
             ) { edit ->
@@ -138,6 +165,24 @@ fun TripScreen(id: String, sharedOnly: Boolean, navigator: CityNavigator) {
     }
     editing?.let { stop -> StopEditor(stop, { editing = null }) }
     TripShareHost(sharing)
+    if (confirmingInvite) {
+        AlertDialog(
+            onDismissRequest = { confirmingInvite = false },
+            title = { Text(stringResource(R.string.tripShare_confirmTitle)) },
+            text = { Text(stringResource(R.string.tripShare_create)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmingInvite = false
+                        Analytics.capture("trip_invite_confirmed")
+                        sharing.invite(backend, id, deployment, link)
+                    },
+                    modifier = Modifier.testTag("trip_invite_confirm"),
+                ) { Text(stringResource(R.string.tripShare_confirmAction)) }
+            },
+            dismissButton = { TextButton(onClick = { confirmingInvite = false }) { Text(stringResource(R.string.common_cancel)) } },
+        )
+    }
     if (renaming && trip != null) RenameDialog(trip.name.orEmpty(), { renaming = false }) { name ->
         renaming = false
         change { backend.perform(CityCalls.renameTrip(id, name)) }
@@ -168,22 +213,26 @@ private fun TripDays(
     padding: PaddingValues,
     navigator: CityNavigator,
     id: String,
+    header: @Composable () -> Unit,
     share: @Composable () -> Unit,
     editing: (CityTrip.Stop) -> Unit,
     move: (StopEdit) -> Unit,
 ) {
     val sections = trip.days.mapIndexed { index, stops -> index + 1 to stops } + (0 to trip.unplanned)
+    val clock = rememberTripClock()
     LazyColumn(
         Modifier.fillMaxSize().testTag("trip"),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 24.dp),
     ) {
+        item("summary") { header() }
         sections.forEach { (day, stops) ->
+            val timeline = if (day > 0 && stops.isNotEmpty()) trip.timeline(day) else null
             item("header$day") {
-                Text(
+                TripDayHeading(
                     if (day == 0) stringResource(R.string.trip_unplanned) else stringResource(R.string.trip_day, day),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontFamily = FontFamily.Serif,
-                    modifier = Modifier.padding(top = 20.dp, bottom = 8.dp, start = 4.dp),
+                    day,
+                    timeline,
+                    stops.size,
                 )
             }
             if (stops.isEmpty() && day != 0) {
@@ -192,7 +241,11 @@ private fun TripDays(
                 }
             }
             itemsIndexed(stops, key = { _, stop -> stop.id }) { index, stop ->
-                StopRow(trip, stop, day, index, stops.size, busy, editing, move)
+                val timing = timeline?.stops?.getOrNull(index)
+                Column {
+                    if (timing != null) TripGap(timing, day, clock)
+                    StopCard(trip, stop, day, index, stops.size, timing, clock, busy, editing, move)
+                }
             }
             item("add$day") {
                 TextButton(onClick = { navigator.open(CityRoute.AddStop(id, day)) }, enabled = !busy) {
@@ -206,69 +259,84 @@ private fun TripDays(
 }
 
 @Composable
-private fun StopRow(
+private fun TripSummaryHeader(title: String, trip: CityTrip, invite: (() -> Unit)?, inviting: Boolean) {
+    Row(
+        Modifier.fillMaxWidth().padding(top = 8.dp, start = 4.dp).testTag("trip_summary"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
+            Text(title, style = MaterialTheme.typography.titleLarge, fontFamily = FontFamily.Serif, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(
+                copy(R.plurals.trip_dayCount, trip.days.size) + " · " + copy(R.plurals.homePlaces_spotCount, trip.placeCount),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (invite != null) {
+            OutlinedButton(onClick = invite, enabled = !inviting, modifier = Modifier.testTag("trip_invite")) {
+                Icon(ShelvrIcons.PersonAdd, null, Modifier.size(18.dp))
+                Text(stringResource(R.string.tripShare_invite), Modifier.padding(start = 6.dp), maxLines = 1)
+            }
+        }
+    }
+}
+
+@Composable
+private fun StopCard(
     trip: CityTrip,
     stop: CityTrip.Stop,
     day: Int,
     index: Int,
     count: Int,
+    timing: TripTimelineStop?,
+    clock: TripClock,
     busy: Boolean,
     editing: (CityTrip.Stop) -> Unit,
     move: (StopEdit) -> Unit,
 ) {
     val context = LocalContext.current
     var open by remember { mutableStateOf(false) }
-    ListItem(
-        supportingContent = {
-            Column {
-                listOfNotNull(stop.area, stop.time).forEach { Text(it, style = MaterialTheme.typography.labelMedium) }
-                stop.why?.let { Text(it) }
-                stop.note?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+    TripStopCard(stop, day, index + 1, timing, clock, { openInMaps(context, stop.name, stop.lat, stop.lng) }) {
+        Box {
+            IconButton(onClick = { open = true }, enabled = !busy) {
+                Icon(Icons.Filled.MoreVert, stringResource(R.string.trip_stop_actions, stop.name))
             }
-        },
-        trailingContent = {
-            Box {
-                IconButton(onClick = { open = true }, enabled = !busy) {
-                    Icon(Icons.Filled.MoreVert, stringResource(R.string.trip_stop_actions, stop.name))
-                }
-                DropdownMenu(open, { open = false }) {
-                    fun item(label: String, action: () -> Unit) = Pair(label, action)
-                    val entries = buildList {
-                        add(item(stringResource(R.string.trip_stop_details)) { editing(stop) })
-                        if (index > 0) add(item(stringResource(R.string.trip_move_up)) { move(CityCalls.moveTripStop(stop.id, day, index - 1) edit stop) })
-                        if (index + 1 < count) add(item(stringResource(R.string.trip_move_down)) { move(CityCalls.moveTripStop(stop.id, day, index + 1) edit stop) })
-                        for (target in 0..trip.days.size) {
-                            if (target == day) continue
-                            val label = if (target == 0) {
-                                stringResource(R.string.trip_move_to_unplanned)
-                            } else {
-                                stringResource(R.string.trip_move_to_day, stringResource(R.string.trip_day, target))
-                            }
-                            val end = if (target == 0) trip.unplanned.size else trip.days[target - 1].size
-                            add(item(label) { move(CityCalls.moveTripStop(stop.id, target, end) edit stop) })
+            DropdownMenu(open, { open = false }) {
+                fun item(label: String, action: () -> Unit) = Pair(label, action)
+                val entries = buildList {
+                    add(item(stringResource(R.string.trip_stop_details)) { editing(stop) })
+                    if (index > 0) add(item(stringResource(R.string.trip_move_up)) { move(CityCalls.moveTripStop(stop.id, day, index - 1) edit stop) })
+                    if (index + 1 < count) add(item(stringResource(R.string.trip_move_down)) { move(CityCalls.moveTripStop(stop.id, day, index + 1) edit stop) })
+                    for (target in 0..trip.days.size) {
+                        if (target == day) continue
+                        val label = if (target == 0) {
+                            stringResource(R.string.trip_move_to_unplanned)
+                        } else {
+                            stringResource(R.string.trip_move_to_day, stringResource(R.string.trip_day, target))
                         }
-                    }
-                    entries.forEach { (label, action) ->
-                        DropdownMenuItem({ Text(label) }, {
-                            open = false
-                            action()
-                        })
-                    }
-                    if (day != 0) {
-                        DropdownMenuItem(
-                            { Text(stringResource(R.string.trip_remove_stop, stop.name), color = MaterialTheme.colorScheme.error) },
-                            {
-                                open = false
-                                move(CityCalls.removeTripStop(stop.id) edit stop)
-                            },
-                        )
+                        val end = if (target == 0) trip.unplanned.size else trip.days[target - 1].size
+                        add(item(label) { move(CityCalls.moveTripStop(stop.id, target, end) edit stop) })
                     }
                 }
+                entries.forEach { (label, action) ->
+                    DropdownMenuItem({ Text(label) }, {
+                        open = false
+                        action()
+                    })
+                }
+                if (day != 0) {
+                    DropdownMenuItem(
+                        { Text(stringResource(R.string.trip_remove_stop, stop.name), color = MaterialTheme.colorScheme.error) },
+                        {
+                            open = false
+                            move(CityCalls.removeTripStop(stop.id) edit stop)
+                        },
+                    )
+                }
             }
-        },
-        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp).clickable { openInMaps(context, stop.name, stop.lat, stop.lng) },
-    ) { Text(stop.name, style = MaterialTheme.typography.titleMedium) }
+        }
+    }
 }
 
 @Composable

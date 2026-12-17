@@ -16,7 +16,6 @@ const bytes = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 255, 128]);
 beforeEach(() => {
   vi.useFakeTimers();
   vi.stubEnv("POSTHOG_PROJECT_TOKEN", "");
-  vi.stubEnv("SERPAPI_KEY", "unit-test-only");
   vi.stubGlobal(
     "fetch",
     vi.fn(() => {
@@ -128,21 +127,6 @@ describe("stored photo processing", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it("uses stored bytes for product recognition as well", async () => {
-    const t = newConvexTest();
-    const { itemId } = await photo(t);
-    generateObject.mockResolvedValue({ object: { query: "" } });
-    await t.action(internal.ai.findProductLinks, { itemId });
-    const image = generateObject.mock.calls[0][0].messages[0].content.find(
-      (part: { type: string }) => part.type === "file",
-    );
-    expect(Array.from(image.data)).toEqual(Array.from(bytes));
-    expect(image.mediaType).toBe("image/png");
-    const item = await t.run((ctx) => ctx.db.get(itemId));
-    expect(item).toMatchObject({ productsStatus: "ready", products: [] });
-    expect(fetch).not.toHaveBeenCalled();
-  });
-
   it("reports a deleted photo without calling the model or losing its space", async () => {
     const t = newConvexTest();
     const { itemId, storageId, spaceId } = await photo(t);
@@ -247,20 +231,6 @@ describe("stored photo processing", () => {
     },
   );
 
-  it("makes missing product-search photos terminal without an action error", async () => {
-    const t = newConvexTest();
-    const { itemId, storageId } = await photo(t);
-    await t.run((ctx) => ctx.storage.delete(storageId));
-    await expect(
-      t.action(internal.ai.findProductLinks, { itemId }),
-    ).resolves.toBeNull();
-    expect(await t.run((ctx) => ctx.db.get(itemId))).toMatchObject({
-      productsStatus: "unavailable",
-    });
-    expect(generateObject).not.toHaveBeenCalled();
-    expect(console.error).not.toHaveBeenCalled();
-  });
-
   it("does not split emoji when shortening space descriptions", async () => {
     const t = newConvexTest();
     const { itemId, userId } = await photo(t);
@@ -278,15 +248,13 @@ describe("stored photo processing", () => {
     expect(prompt).not.toContain("😀end");
   });
 
-  it("preserves HEIC metadata in both vision calls", async () => {
+  it("preserves HEIC metadata in the vision call", async () => {
     const t = newConvexTest();
     const heic = new Uint8Array([
       0, 0, 0, 24, 102, 116, 121, 112, 104, 101, 105, 99,
     ]);
     const { itemId } = await photo(t, new Blob([heic], { type: "image/heic" }));
     await t.action(internal.ai.processItem, { itemId });
-    generateObject.mockResolvedValue({ object: { query: "" } });
-    await t.action(internal.ai.findProductLinks, { itemId });
     for (const [call] of generateObject.mock.calls) {
       expect(
         call.messages[0].content.find(

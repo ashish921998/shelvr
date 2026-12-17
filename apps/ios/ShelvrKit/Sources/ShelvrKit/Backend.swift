@@ -56,15 +56,17 @@ public final class Backend {
       vault: KeychainTokenVault(),
       signOutMarker: SignOutMarker(url: URL.applicationSupportDirectory.appending(path: "pending-sign-out")))
     self.init(environment: environment, session: session,
+      sdk: ConvexClientWithAuth(deploymentUrl: environment.convexURL.absoluteString,
+        authProvider: SessionAuthProvider(session: session)),
       cache: QueryCache(directory: URL.cachesDirectory.appending(path: "offline-queries", directoryHint: .isDirectory)))
   }
 
-  init(environment: AppEnvironment, session: AuthSession,
+  init(environment: AppEnvironment, session: AuthSession, sdk: ConvexClientWithAuth<String>,
     cache: QueryCache = QueryCache(directory: URL.temporaryDirectory.appending(path: "offline-queries-\(UUID().uuidString)"))) {
     self.environment = environment
     self.session = session
     self.cache = cache
-    self.client = BackendClient(deploymentURL: environment.convexURL, session: session, gate: gate)
+    self.client = BackendClient(sdk: sdk, gate: gate)
     authWatch = client.sdk.authState
       .receive(on: DispatchQueue.main)
       .sink { [weak self] state in
@@ -428,9 +430,8 @@ public struct BackendClient: @unchecked Sendable, PhotoMutationClient {
   fileprivate let sdk: ConvexClientWithAuth<String>
   private let gate: LoginGate
 
-  fileprivate init(deploymentURL: URL, session: AuthSession, gate: LoginGate) {
-    sdk = ConvexClientWithAuth(deploymentUrl: deploymentURL.absoluteString,
-      authProvider: SessionAuthProvider(session: session))
+  fileprivate init(sdk: ConvexClientWithAuth<String>, gate: LoginGate) {
+    self.sdk = sdk
     self.gate = gate
   }
 

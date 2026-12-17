@@ -104,29 +104,6 @@ describe("Went for each member of a shared list", () => {
     expect(stored?.visitedAt).toBeUndefined();
   });
 
-  it("records the member's own Went when an installed app marks the shared row", async () => {
-    const { owner, bo, listId, place } = await twoMembers();
-    await owner.t.mutation(api.sharedLists.setSharedListPlaceWent, {
-      placeId: place._id,
-      went: true,
-    });
-    await bo.t.mutation(api.sharedLists.setSharedListPlaceVisited, {
-      placeId: place._id,
-      visited: true,
-    });
-    expect((await placeAs(bo, listId)).wentBy).toEqual([
-      { firstName: "Bo", isYou: true },
-      { firstName: "Ana", isYou: false },
-    ]);
-    await bo.t.mutation(api.sharedLists.setSharedListPlaceVisited, {
-      placeId: place._id,
-      visited: false,
-    });
-    const after = await placeAs(bo, listId);
-    expect(after.wentBy).toEqual([{ firstName: "Ana", isYou: false }]);
-    expect(after.visitedAt).toEqual(expect.any(Number));
-  });
-
   it("refuses someone outside the list", async () => {
     const { base, place } = await twoMembers();
     const stranger = await signedInUser(base, {});

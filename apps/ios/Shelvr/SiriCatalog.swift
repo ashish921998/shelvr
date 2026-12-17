@@ -80,6 +80,7 @@ nonisolated protocol AppIntentEntityRecordConvertible: Sendable {
         switch delivery.content {
         case .link(let url): text = url
         case .note(let note): text = note
+        case .place(let place): text = place.name
         case .image: text = Copy()("item.photo")
         }
         let firstLine = text.split(separator: "\n", maxSplits: 1).first.map(String.init) ?? text

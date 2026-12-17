@@ -1045,17 +1045,6 @@ export const listPassportStamps = authedQuery({
   handler: async (ctx) => await stampsWithCovers(ctx, ctx.userId),
 });
 
-export const getPassport = authedQuery({
-  args: {},
-  returns: v.array(stampValidator),
-  handler: async (ctx) => {
-    const stamps = await stampsWithCovers(ctx, ctx.userId);
-    return stamps.flatMap(({ itemId, listPlaceId: _listPlaceId, ...stamp }) =>
-      itemId === undefined ? [] : [{ ...stamp, itemId }],
-    );
-  },
-});
-
 function stampListPlaceIds(
   row: Doc<"placeVisits">,
 ): Id<"sharedListPlaces">[][] {

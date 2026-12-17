@@ -8,6 +8,7 @@ struct TripStayPicker: View {
   var country: String?
   @Binding var stay: TripSetup.Stay?
   var decideLater: (() -> Void)?
+  var removed: (() -> Void)?
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
   @Environment(\.palette) private var palette
@@ -143,6 +144,7 @@ struct TripStayPicker: View {
         Button(copy("tripSetup.removeStay"), role: .destructive) {
           kind = nil
           self.stay = nil
+          removed?()
         }
         .buttonStyle(.bordered)
       }
@@ -239,6 +241,8 @@ struct TripStayEditSheet: View {
   @State private var draft: TripSetup.Stay?
   @State private var busy = false
   @State private var failed = false
+  @State private var removed = false
+  @State private var gate = SocialOperation(placement: "trip_edit")
 
   init(tripID: String, city: String, current: CityTrip.Stay?) {
     self.tripID = tripID
@@ -253,7 +257,7 @@ struct TripStayEditSheet: View {
           Text(copy("tripSetup.stayTitle")).displayFont(.title).foregroundStyle(palette.foreground)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityAddTraits(.isHeader)
-          TripStayPicker(city: city, stay: $draft)
+          TripStayPicker(city: city, stay: $draft, removed: { removed = true })
           if failed {
             Text(copy("tripPlanner.editFailed")).font(.footnote).foregroundStyle(palette.muted)
           }
@@ -269,9 +273,11 @@ struct TripStayEditSheet: View {
         ToolbarItem(placement: .confirmationAction) { Button(copy("common.save")) { save() }.disabled(busy) }
       }
     }
+    .socialOperation(gate, failure: copy("tripPlanner.editFailed"), close: copy("common.close"))
   }
 
   private func save() {
+    guard draft != nil || removed else { return dismiss() }
     busy = true
     failed = false
     let stay = draft
@@ -282,6 +288,7 @@ struct TripStayEditSheet: View {
         Analytics.capture("trip_plan_stay_set", ["removed": stay == nil, "pinned": stay?.point != nil])
         dismiss()
       } catch {
+        if SaveFailure(error) == .proRequired { return gate.askToPurchase { save() } }
         failed = true
         AccessibilityNotification.Announcement(copy("tripPlanner.editFailed")).post()
       }
@@ -292,20 +299,34 @@ struct TripStayEditSheet: View {
 extension Backend {
   func tripCityCenter(_ city: String, locale: String) async -> (center: CLLocationCoordinate2D, fromSaves: Bool)? {
     guard !city.isEmpty else { return nil }
+    if let center = await savesCenter(city) { return (center, true) }
+    guard let matches: [TripCityMatch] = try? await client.readOnlyAction("tripPlanner:searchTripCities", with: ["query": city, "locale": locale]),
+      let point = matches.first(where: { $0.locality.localizedCaseInsensitiveCompare(city) == .orderedSame })?.location
+    else { return nil }
+    return (.init(latitude: point.lat, longitude: point.lng), false)
+  }
+
+  private func savesCenter(_ city: String) async -> CLLocationCoordinate2D? {
     do {
       for try await saves in citySaves(city) {
         let points = CityPlace.pins(in: saves)
-        if !points.isEmpty {
-          let count = Double(points.count)
-          let base = points[0].lng
-          let lng = points.map { base + remainder($0.lng - base, 360) }.reduce(0, +) / count
-          return (.init(latitude: points.map(\.lat).reduce(0, +) / count, longitude: remainder(lng, 360)), true)
-        }
-        let matches: [TripCityMatch] = try await client.readOnlyAction("tripPlanner:searchTripCities", with: ["query": city, "locale": locale])
-        guard let point = matches.first(where: { $0.locality.localizedCaseInsensitiveCompare(city) == .orderedSame })?.location else { return nil }
-        return (.init(latitude: point.lat, longitude: point.lng), false)
+        guard !points.isEmpty else { return nil }
+        let count = Double(points.count)
+        let base = points[0].lng
+        let lng = points.map { base + remainder($0.lng - base, 360) }.reduce(0, +) / count
+        return .init(latitude: points.map(\.lat).reduce(0, +) / count, longitude: remainder(lng, 360))
       }
     } catch {}
     return nil
+  }
+
+  func tripCityCountry(_ city: String, locale: String) async -> String? {
+    guard !city.isEmpty,
+      let matches: [TripCityMatch] = try? await client.readOnlyAction("tripPlanner:searchTripCities", with: ["query": city, "locale": locale])
+    else { return nil }
+    let found = matches.map { (label: $0.label, locality: $0.locality, lat: $0.location?.lat, lng: $0.location?.lng) }
+    if let code = TripSetup.country(of: city, matches: found, savedNear: nil, locale: locale) { return code }
+    guard let near = await savesCenter(city) else { return nil }
+    return TripSetup.country(of: city, matches: found, savedNear: (near.latitude, near.longitude), locale: locale)
   }
 }

@@ -26,6 +26,7 @@ struct SharedInboxReceiver: ViewModifier {
       }
       .onChange(of: backend.status, initial: true) { syncOwner() }
       .onChange(of: backend.userID) {
+        lookup?.cancel()
         failure = nil
         unrevealed = []
         retryAfterBilling = false
@@ -51,7 +52,7 @@ struct SharedInboxReceiver: ViewModifier {
           Button(copy("freePlan.seePlans")) { PaywallFunnel.shared.block("share"); billing = .paywall }
         } else if let failure, failure.canRecoverNote, let share = failure.share {
           Button(copy("share.copyNote")) { copyRecoveredNote(share) }
-        } else {
+        } else if failure?.canRetry != false {
           Button(copy("common.tryAgain")) { failure = nil; InboxSignal.shared.wake() }
         }
         if let failure, !failure.canRecoverNote, let share = failure.share {
@@ -121,11 +122,21 @@ struct SharedInboxReceiver: ViewModifier {
         as: String?.self) { id = found; break }
     }
     guard let id else { return }
+    var unmapped: [String]?
     for try await save in backend.librarySave(id: id) {
-      guard backend.userID == owner, SaveSpotReveal.worthOpening(save),
-        let link = AppLink("/spots/\(id)?source=share"), open() else { return }
-      reveal(link)
-      return
+      guard backend.userID == owner else { return }
+      if unmapped == nil, save?.status == "ready", SaveSpotReveal.lookup(save) == .wait {
+        for try await listed in backend.placesForSave(id) { unmapped = SaveSpotReveal.unmapped(listed?.places ?? []); break }
+        guard backend.userID == owner else { return }
+      }
+      switch SaveSpotReveal.lookup(save, unmapped: unmapped ?? []) {
+      case .wait: continue
+      case .skip: return
+      case .open:
+        guard let link = AppLink("/spots/\(id)?source=share"), open() else { return }
+        reveal(link)
+        return
+      }
     }
   }
 

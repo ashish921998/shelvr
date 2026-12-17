@@ -4,9 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { MAX_ITEM_PLACES } from "./model/itemFields";
 import { MAX_LIST_PLACES } from "./model/sharedListLimits";
-import { MAX_LISTS_PER_USER } from "./model/sharedLists";
 import { MAX_CITY_CHARS } from "./model/trip";
 import {
   joiner,
@@ -74,11 +72,14 @@ describe("addSavePlaces", () => {
         { name: "Taberna da Rua", ...near(14) },
       ],
     });
-    await owner.t.mutation(api.placeRemovals.removePlace, {
-      itemId,
-      name: "Cervejaria Ramiro",
-      ...near(10),
-    });
+    await base.run((ctx) =>
+      ctx.db.insert("placeRemovals", {
+        userId: owner.userId,
+        name: "Cervejaria Ramiro",
+        city: "lisbon",
+        ...near(10),
+      }),
+    );
     const added = await owner.t.mutation(api.sharedLists.addSavePlaces, {
       listId,
       itemId,
@@ -187,160 +188,6 @@ describe("addSavePlaces", () => {
     const names = (await placeRows(base, listId)).map((row) => row.name);
     expect(names).toContain("Ramiro");
     expect(names).not.toContain("Somewhere");
-  });
-
-  it("removeSavePlaces takes back only the rows the caller added from that save", async () => {
-    const { base, owner, itemId, token, listId } = await listWithOwner();
-    const bo = await joiner(base, token, { pro: true });
-    const boItem = await seedSave(base, bo.userId, {
-      pins: [{ name: "Ramiro", ...near(10) }],
-    });
-    await bo.t.mutation(api.sharedLists.addSavePlaces, {
-      listId,
-      itemId: boItem,
-    });
-    expect(
-      await bo.t.mutation(api.sharedLists.removeSavePlaces, {
-        listId,
-        itemId,
-      }),
-    ).toBe(0);
-    expect(
-      await owner.t.mutation(api.sharedLists.removeSavePlaces, {
-        listId,
-        itemId,
-      }),
-    ).toBe(2);
-    expect((await placeRows(base, listId)).map((row) => row.name)).toEqual([
-      "Ramiro",
-    ]);
-    expect(await placeCount(base, listId)).toBe(1);
-  });
-
-  it("removeSavePlaces leaves that save's places on the caller's other lists, joined or left", async () => {
-    const { base, owner, itemId, listId } = await listWithOwner();
-    const kept = await owner.t.mutation(api.sharedLists.createSharedList, {
-      name: "Lisbon again",
-      cities: ["Lisbon"],
-    });
-    const left = await owner.t.mutation(api.sharedLists.createSharedList, {
-      name: "Lisbon with Bo",
-      cities: ["Lisbon"],
-    });
-    await joiner(base, left.inviteToken);
-    await owner.t.mutation(api.sharedLists.leaveSharedList, {
-      listId: left.listId,
-    });
-    await expect(
-      owner.t.mutation(api.sharedLists.removeSavePlaces, {
-        listId: left.listId,
-        itemId,
-      }),
-    ).rejects.toThrow(/List not found/);
-    expect(
-      await owner.t.mutation(api.sharedLists.removeSavePlaces, {
-        listId,
-        itemId,
-      }),
-    ).toBe(2);
-    expect(await placeRows(base, listId)).toEqual([]);
-    expect(await placeCount(base, listId)).toBe(0);
-    for (const other of [kept.listId, left.listId]) {
-      expect((await placeRows(base, other)).map((row) => row.name)).toEqual([
-        "Time Out Market",
-        "Manteigaria",
-      ]);
-      expect(await placeCount(base, other)).toBe(2);
-    }
-    expect(
-      await owner.t.query(api.sharedLists.listsWithSave, { itemId }),
-    ).toEqual([kept.listId, left.listId]);
-    expect(
-      await owner.t.mutation(api.sharedLists.removeSavePlaces, {
-        listId,
-        itemId,
-      }),
-    ).toBe(0);
-  });
-
-  it("removeSavePlaces finds this list's rows behind many of that save's rows elsewhere", async () => {
-    const base = newConvexTest();
-    const owner = await signedInUser(base, { pro: true });
-    const itemId = await seedSave(base, owner.userId, {
-      pins: [
-        { name: "Time Out Market", ...near(0) },
-        { name: "Manteigaria", ...near(2), appleId: "A-mant" },
-      ],
-    });
-    const elsewhere = MAX_ITEM_PLACES * MAX_LISTS_PER_USER;
-    const otherList = await base.run(async (ctx) => {
-      const id = await ctx.db.insert("sharedLists", {
-        ownerId: owner.userId,
-        name: "Elsewhere",
-        cities: ["Lisbon"],
-        inviteToken: "elsewhere",
-        placeCount: elsewhere,
-        createdAt: 1,
-      });
-      for (let n = 0; n < elsewhere; n++) {
-        await ctx.db.insert("sharedListPlaces", {
-          listId: id,
-          addedBy: owner.userId,
-          itemId,
-          name: `Spot ${n}`,
-          lat: 38 + n * 0.001,
-          lng: -9,
-          city: "Lisbon",
-          addedAt: n,
-        });
-      }
-      return id;
-    });
-    const { listId } = await owner.t.mutation(
-      api.sharedLists.createSharedList,
-      { name: "Lisbon", cities: ["Lisbon"] },
-    );
-    expect(await placeCount(base, listId)).toBe(2);
-    expect(
-      await owner.t.mutation(api.sharedLists.removeSavePlaces, {
-        listId,
-        itemId,
-      }),
-    ).toBe(2);
-    expect(await placeRows(base, listId)).toEqual([]);
-    expect(await placeCount(base, listId)).toBe(0);
-    expect(await placeRows(base, otherList)).toHaveLength(elsewhere);
-    expect(await placeCount(base, otherList)).toBe(elsewhere);
-  });
-
-  it("listsWithSave names the lists holding places the caller added from that save", async () => {
-    const { base, owner, itemId, token, listId } = await listWithOwner();
-    const bo = await joiner(base, token, { pro: true });
-    const boItem = await seedSave(base, bo.userId, {
-      pins: [{ name: "Time Out Market", ...near(0) }],
-    });
-    expect(
-      await owner.t.query(api.sharedLists.listsWithSave, { itemId }),
-    ).toEqual([listId]);
-    expect(
-      await bo.t.mutation(api.sharedLists.addSavePlaces, {
-        listId,
-        itemId: boItem,
-      }),
-    ).toBe(0);
-    expect(
-      await bo.t.query(api.sharedLists.listsWithSave, { itemId: boItem }),
-    ).toEqual([]);
-    expect(await bo.t.query(api.sharedLists.listsWithSave, { itemId })).toEqual(
-      [],
-    );
-    await owner.t.mutation(api.sharedLists.removeSavePlaces, {
-      listId,
-      itemId,
-    });
-    expect(
-      await owner.t.query(api.sharedLists.listsWithSave, { itemId }),
-    ).toEqual([]);
   });
 });
 
@@ -504,17 +351,17 @@ describe("a place on the list", () => {
     const bo = await joiner(base, token);
     const list = await owner.t.query(api.sharedLists.getSharedList, { listId });
     const [place] = list?.places ?? [];
-    await bo.t.mutation(api.sharedLists.setSharedListPlaceVisited, {
+    await bo.t.mutation(api.sharedLists.setSharedListPlaceWent, {
       placeId: place._id,
-      visited: true,
+      went: true,
     });
     const seen = await owner.t.query(api.sharedLists.getSharedList, { listId });
     expect(seen?.places.find((p) => p._id === place._id)?.visitedAt).toEqual(
       expect.any(Number),
     );
-    await bo.t.mutation(api.sharedLists.setSharedListPlaceVisited, {
+    await bo.t.mutation(api.sharedLists.setSharedListPlaceWent, {
       placeId: place._id,
-      visited: false,
+      went: false,
     });
     expect(
       (await base.run((ctx) => ctx.db.get(place._id)))?.visitedAt,

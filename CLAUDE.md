@@ -45,11 +45,13 @@ read [localization](docs/architecture/localization.md); before simulator QA read
 - **Live owner.** `users.deleting` is a one-way marker set by `deleteCurrentUserAccount`.
   `liveOwner` (`model/auth.ts`) is the one definition of an account that may still own data;
   use it before acting for an account outside the builders.
-- **AI permission.** Every path that sends a user's content to Gemini, SerpAPI or Treg checks
+- **AI permission.** Every path that sends a user's content to Gemini or Treg checks
   `aiAllowed` / `isAllowed` (`aiConsent.ts`) first, and so do the current Apple Maps lookups
   (pins, Plan a date, Plan a trip). No preference record means allowed. With a legacy decline
   those calls are skipped; the save is still read (`readPage`) and settles from that reading.
-  The old-build `trips.ts` calls Apple Maps without this check.
+  The old-build `trips.ts` calls Apple Maps without this check. A MapKit search the person
+  starts on the phone (share-sheet text, Add a place, Siri's Save a Place) needs no check:
+  Shelvr's server sends nothing to Apple, and the person starts the search.
 - **Settlement.** `completionPatch` and `failurePatch` in `model/settlement.ts` decide what a
   processing run writes to a save; `finalizeItem` and `failItem` are their adapters. Re-record
   `testdata/settlement/rows.json` only for an intended change, and review its diff.
@@ -69,7 +71,7 @@ read [localization](docs/architecture/localization.md); before simulator QA read
   `users.deleting`, `users.emailKey`, `items.placeLocations`, `spaceItems.savedAt`, `tripPlans.listId`, `planVotes.name` and
   `planVotes.last`, `sharedListPlaces.went`, the `placeVisits` `stampPlaces` (and their `listPlaceId` and `alsoListPlaceIds`), `backfilled` and `listPlaceId` fields
   (with `itemId` optional, since a stamp from a shared list has no save), and the
-  `placeRemovals`, `tripEveReminders`, `planVoteNotices` and `savePlaces` tables.
+  `placeRemovals`, `tripEveReminders`, `planVoteNotices`, `savePlaces` and `tripPlanLeases` tables.
 - **Run-by-hand backfills** after deploying the change that needs them, from `apps/backend`:
   `pnpm exec convex run --prod <fn> '{"cursor":null}'` with `items:backfillPlaceSearch`
   (finish it before releasing the search UI, and run it again after any change to `buildSearchText`),

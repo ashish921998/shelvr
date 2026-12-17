@@ -19,6 +19,14 @@ public enum PlanRoutes {
     return (city, list, link.query.first { $0.name == "date" }?.value.flatMap(PlanDay.init))
   }
 
+  public static func tripInclude(_ link: AppLink) -> TripInclude? {
+    guard link.path == ["new-trip"] || link.path == ["go-out"], listID(link) == nil,
+      let item = link.query.first(where: { $0.name == "includeItem" })?.value,
+      let name = link.query.first(where: { $0.name == "includeName" })?.value else { return nil }
+    func number(_ key: String) -> Double? { link.query.first { $0.name == key }?.value.flatMap(Double.init) }
+    return TripInclude(itemID: item, name: name, lat: number("includeLat"), lng: number("includeLng"))
+  }
+
   public static func firstSpot(_ link: AppLink) -> DateStart? {
     guard link.path == ["date-plan"] || link.path == ["go-out"] else { return nil }
     func value(_ name: String) -> String? { link.query.first { $0.name == name }?.value }
@@ -26,6 +34,24 @@ public enum PlanRoutes {
       let lat = value("firstLat").flatMap(Double.init), let lng = value("firstLng").flatMap(Double.init),
       (-90...90).contains(lat), (-180...180).contains(lng) else { return nil }
     return DateStart(name: name, lat: lat, lng: lng, appleId: value("firstApple").flatMap { $0.isEmpty ? nil : $0 })
+  }
+
+  public static func pathAfterSave(_ path: [AppLink], reveal: AppLink) -> [AppLink] {
+    planBeneathAddSpots(path).map { Array(path.prefix($0 + 1)) + [reveal] } ?? [reveal]
+  }
+
+  public static func pathAfterPlaceSave(_ path: [AppLink], otherwise: AppLink) -> [AppLink] {
+    planBeneathAddSpots(path).map { Array(path.prefix($0 + 1)) } ?? [otherwise]
+  }
+
+  static func planBeneathAddSpots(_ path: [AppLink]) -> Int? {
+    guard let addSpots = path.lastIndex(where: { $0.path == ["add-spots"] }), addSpots > 0,
+      path[addSpots - 1].path == ["date-plan"] else { return nil }
+    return addSpots - 1
+  }
+
+  public static func revealReturnsToPlan(_ path: [AppLink]) -> Bool {
+    path.dropLast().last?.path == ["date-plan"]
   }
 
   public static func needsLoadedPlan(_ link: AppLink) -> Bool {

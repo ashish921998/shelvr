@@ -69,6 +69,35 @@ public struct LibraryPage: Decodable, Sendable {
   public let isDone: Bool
 }
 
+public struct CitySearchPages {
+  private var pages: [String?: LibraryPage] = [:]
+  public private(set) var cursors: [String?] = [nil]
+  public private(set) var matches: [LibrarySave]?
+
+  public init() {}
+
+  public mutating func receive(_ page: LibraryPage, after cursor: String?) throws {
+    guard cursors.contains(cursor) else { return }
+    pages[cursor] = page
+    var wanted: [String?] = [nil]
+    var visited: Set<String?> = [nil]
+    var seen = Set<String>()
+    var rows: [LibrarySave] = []
+    matches = nil
+    while let key = wanted.last, let current = pages[key] {
+      rows += current.page.filter { seen.insert($0.id).inserted }
+      if current.isDone || rows.count >= 50 {
+        matches = Array(rows.prefix(50))
+        break
+      }
+      guard visited.insert(current.continueCursor).inserted else { throw CocoaError(.coderReadCorrupt) }
+      wanted.append(current.continueCursor)
+    }
+    pages = pages.filter { visited.contains($0.key) }
+    cursors = wanted
+  }
+}
+
 public struct LibraryCity: Decodable, Identifiable, Sendable {
   public let city: String
   public let count: Int
@@ -92,22 +121,36 @@ extension LibraryCity {
 }
 
 public enum LibrarySearchState: Sendable {
-  case loading, items(String, [LibrarySave]), failure(String)
+  case loading, items(String, [LibrarySave], city: String? = nil), failure(String, city: String? = nil)
 
   public enum Display: Sendable {
     case loading, items([LibrarySave]), failure
   }
 
-  public func display(for query: String) -> Display {
+  public func display(for query: String, city: String? = nil) -> Display {
     switch self {
-    case let .items(term, rows) where term == query: .items(rows)
-    case let .failure(term) where term == query: .failure
+    case let .items(term, rows, scope) where term == query && scope == city: .items(rows)
+    case let .failure(term, scope) where term == query && scope == city: .failure
     default: .loading
     }
   }
 }
 
 extension LibrarySave {
+  public enum SocialSite: String, Sendable {
+    case instagram = "Instagram"
+    case tiktok = "TikTok"
+  }
+
+  public var socialSite: SocialSite? {
+    guard let host = sourceURL?.host?.lowercased() else { return nil }
+    if host == "instagram.com" || host.hasSuffix(".instagram.com") || host == "instagr.am" || host == "www.instagr.am" {
+      return .instagram
+    }
+    if host == "tiktok.com" || host.hasSuffix(".tiktok.com") { return .tiktok }
+    return nil
+  }
+
   public static func placeholder(title: String, city: String) -> Self {
     Self(_id: "placeholder", _creationTime: 0, fixtureKey: nil, title: title, siteName: nil, url: nil,
       cities: [city], places: nil, type: nil, status: "ready", imageUrl: nil, heroImageUrl: nil,
@@ -173,6 +216,13 @@ extension LibraryCity {
 extension Backend {
   public func searchLibrary(_ query: String) -> some AsyncSequence<[LibrarySave], any Error> {
     self.query("items:searchItems", with: ["query": query], as: [LibrarySave].self)
+  }
+
+  public func searchLibrary(_ term: String, in city: String, after cursor: String?) -> some AsyncSequence<LibraryPage, any Error> {
+    var args = Self.libraryPageArgs(after: cursor)
+    args["query"] = term
+    args["city"] = city
+    return query("items:searchCityItemsPage", with: args, as: LibraryPage.self)
   }
 
   public func libraryPage(after cursor: String?, live: Bool = false) -> some AsyncSequence<LibraryPage, any Error> {
