@@ -94,3 +94,14 @@ private func audience(goal: String?, style: FirstPlan.Style? = nil, party: First
     }
   }
 }
+
+@Test func inviteOfferShowsOnceWhenDueAndLoaded() {
+  var offer = InviteOfferState()
+  let notDue = offer.present(isDue: false, loaded: true)
+  let stillLoading = offer.present(isDue: true, loaded: false)
+  #expect(!notDue && !stillLoading && !offer.offered)
+  let loaded = offer.present(isDue: true, loaded: true)
+  #expect(loaded && offer.offered)
+  let again = offer.present(isDue: true, loaded: true)
+  #expect(!again)
+}

@@ -97,7 +97,7 @@ struct OnboardingForm: View {
   @State private var unavailable = false
   @State private var invite: InviteState?
   @State private var inviteDue = false
-  @State private var inviteOffered = false
+  @State private var inviteOffer = InviteOfferState()
   @State private var cityQuery = ""
   @State private var practiceShare = false
   @State private var openerPages = Set<Int>()
@@ -229,7 +229,7 @@ struct OnboardingForm: View {
         }.paletteSheet()
       }
       .sheet(isPresented: $paywall, onDismiss: {
-        if purchased || free || unavailable { finish(offerInvite: !inviteOffered) } else { inviteDue = true }
+        if purchased || free || unavailable { finish(offerInvite: !inviteOffer.offered) } else { inviteDue = true }
       }) {
         BillingSheet(destination: .paywall, placement: "onboarding", goalVariables: goalVariables,
           availabilityChanged: { available in
@@ -237,7 +237,7 @@ struct OnboardingForm: View {
             if !available { paywall = false }
           }, confirmed: { purchased = true })
       }
-      .inviteOffer(invite, audience: InviteAudience(plan: answers.plan), isDue: inviteDue && !paywall, offered: $inviteOffered)
+      .inviteOffer(invite, audience: InviteAudience(plan: answers.plan), isDue: inviteDue && !paywall, offer: $inviteOffer)
       .task(id: account) {
         guard account != nil else { return }
         do {
@@ -554,7 +554,7 @@ private struct OnboardingAllSet: View {
   @State private var invite: InviteState?
   @State private var redeemClock = Date.now
   @State private var redeeming = false
-  @State private var inviteOffered = false
+  @State private var inviteOffer = InviteOfferState()
 
   var body: some View {
     ScrollView {
@@ -589,7 +589,7 @@ private struct OnboardingAllSet: View {
       .padding(.horizontal, ShelvrStyle.Space.focus).padding(.vertical, ShelvrStyle.Space.related).background(palette.background)
     }
     .sheet(isPresented: $redeeming) { RedeemInviteSheet().paletteSheet() }
-    .inviteOffer(invite, audience: InviteAudience(plan: answers.plan), isDue: answers.offerInvite, offered: $inviteOffered)
+    .inviteOffer(invite, audience: InviteAudience(plan: answers.plan), isDue: answers.offerInvite, offer: $inviteOffer)
     .task(id: invite?.redeemUntil) {
       while true {
         let now = Date.now

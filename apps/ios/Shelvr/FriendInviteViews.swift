@@ -154,8 +154,8 @@ struct FriendInviteSheet: View {
 }
 
 extension View {
-  func inviteOffer(_ invite: InviteState?, audience: InviteAudience, isDue: Bool, offered: Binding<Bool>) -> some View {
-    modifier(InviteOffer(invite: invite, audience: audience, isDue: isDue, offered: offered))
+  func inviteOffer(_ invite: InviteState?, audience: InviteAudience, isDue: Bool, offer: Binding<InviteOfferState>) -> some View {
+    modifier(InviteOffer(invite: invite, audience: audience, isDue: isDue, offer: offer))
   }
 }
 
@@ -163,7 +163,7 @@ private struct InviteOffer: ViewModifier {
   let invite: InviteState?
   let audience: InviteAudience
   let isDue: Bool
-  @Binding var offered: Bool
+  @Binding var offer: InviteOfferState
   @State private var showing = false
 
   func body(content: Content) -> some View {
@@ -172,7 +172,7 @@ private struct InviteOffer: ViewModifier {
         if let invite { FriendInviteSheet(state: invite, audience: audience).paletteSheet() }
       }
       .onChange(of: isDue && invite != nil, initial: true) {
-        if isDue, invite != nil, !offered { offered = true; showing = true }
+        if offer.present(isDue: isDue, loaded: invite != nil) { showing = true }
       }
       .onChange(of: invite == nil) { if invite == nil { showing = false } }
   }

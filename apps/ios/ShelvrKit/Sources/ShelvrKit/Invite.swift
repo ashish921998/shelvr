@@ -104,6 +104,18 @@ public nonisolated enum InviteLink {
   }
 }
 
+public nonisolated struct InviteOfferState: Equatable, Sendable {
+  public private(set) var offered = false
+
+  public init() {}
+
+  public mutating func present(isDue: Bool, loaded: Bool) -> Bool {
+    guard isDue, loaded, !offered else { return false }
+    offered = true
+    return true
+  }
+}
+
 public nonisolated enum InviteAudience: String, CaseIterable, Equatable, Sendable {
   case anyone, partner, crew, family
 
