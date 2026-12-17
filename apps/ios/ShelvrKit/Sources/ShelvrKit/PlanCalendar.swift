@@ -30,12 +30,17 @@ public struct SavedDatePlan: Decodable, Identifiable, Sendable {
     public let area: String?
     public private(set) var itemId: String? = nil
     public private(set) var appleId: String? = nil
+    public private(set) var category: String? = nil
+    public private(set) var slot: String? = nil
   }
 
   public let _id: String
   public let city: String
   public let date: String
   public let stops: [Stop]
+  public private(set) var listId: String? = nil
+  public private(set) var kind: String? = nil
+  public private(set) var revision: Int? = nil
   public var id: String { _id }
 
   public func matches(_ evening: [EveningStop]) -> Bool {
@@ -48,6 +53,17 @@ public struct SavedDatePlan: Decodable, Identifiable, Sendable {
   }
 }
 
+extension EveningStop {
+  var savedFields: [String: ConvexEncodable?] {
+    var fields: [String: ConvexEncodable?] = ["name": name, "lat": lat, "lng": lng, "slot": slot]
+    if let appleId { fields["appleId"] = appleId }
+    if let itemId { fields["itemId"] = itemId }
+    if let area { fields["area"] = area }
+    if let category { fields["category"] = category }
+    return fields
+  }
+}
+
 extension Backend {
   public func calendarTrips(from: PlanDay, to: PlanDay) -> some AsyncSequence<[CalendarTrip], any Error> {
     query("tripPlannerData:listTripsStarting", with: ["from": from.key, "to": to.key], as: [CalendarTrip].self)
@@ -57,18 +73,25 @@ extension Backend {
     query("savedDatePlans:listDatePlansBetween", with: ["from": from.key, "to": to.key], as: [SavedDatePlan].self)
   }
 
-  @discardableResult
-  public func saveDatePlan(city: String, day: PlanDay, stops: [EveningStop], listID: String? = nil) async throws -> String {
-    let stops: [ConvexEncodable?] = stops.map { stop in
-      var fields: [String: ConvexEncodable?] = ["name": stop.name, "lat": stop.lat, "lng": stop.lng]
-      if let appleId = stop.appleId { fields["appleId"] = appleId }
-      if let itemId = stop.itemId { fields["itemId"] = itemId }
-      if let area = stop.area { fields["area"] = area }
-      return fields
-    }
-    var args: [String: ConvexEncodable?] = ["city": city, "date": day.key, "stops": stops]
+  public func saveDatePlan(city: String, day: PlanDay, stops: [EveningStop], kind: String, listID: String?,
+    replacing plan: SavedDatePlan?) async throws -> String {
+    let edit: [String: ConvexEncodable?] = ["stops": stops.map { $0.savedFields as ConvexEncodable? }, "kind": kind]
+    if let plan { return try await updateDatePlan(plan, day: day, edit: edit) }
+    var args = edit
+    args["city"] = city
+    args["date"] = day.key
     if let listID { args["listId"] = listID }
     return try await client.mutation("savedDatePlans:saveDatePlan", with: args)
+  }
+
+  public func moveDatePlan(_ plan: SavedDatePlan, day: PlanDay) async throws -> String {
+    try await updateDatePlan(plan, day: day, edit: nil)
+  }
+
+  private func updateDatePlan(_ plan: SavedDatePlan, day: PlanDay, edit: sending [String: ConvexEncodable?]?) async throws -> String {
+    var args: [String: ConvexEncodable?] = ["planId": plan.id, "revision": Double(plan.revision ?? 0), "date": day.key]
+    if let edit { args["edit"] = edit }
+    return try await client.mutation("savedDatePlans:updateDatePlan", with: args)
   }
 
   public func deleteDatePlan(_ id: String) async throws {

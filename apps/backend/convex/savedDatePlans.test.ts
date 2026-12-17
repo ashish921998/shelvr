@@ -48,13 +48,137 @@ describe("saved date plans", () => {
       token: inviteToken,
     });
     const plan = { city: "Lisbon", date: "2026-12-05", stops: STOPS, listId };
-    await member.t.mutation(api.savedDatePlans.saveDatePlan, plan);
+    const planId = await member.t.mutation(
+      api.savedDatePlans.saveDatePlan,
+      plan,
+    );
+    const date = "2026-12-06";
+    await member.t.mutation(api.savedDatePlans.updateDatePlan, {
+      planId,
+      revision: 0,
+      date,
+    });
+    const edit = {
+      kind: "lowkey" as const,
+      stops: [
+        { ...STOPS[0], category: "Cafe", slot: "first" as const },
+        STOPS[1],
+      ],
+    };
+    await member.t.mutation(api.savedDatePlans.updateDatePlan, {
+      planId,
+      revision: 1,
+      date,
+      edit,
+    });
+    expect(
+      await member.t.query(api.savedDatePlans.listDatePlansBetween, {
+        from: date,
+        to: date,
+      }),
+    ).toMatchObject([{ _id: planId, listId, date, revision: 2, ...edit }]);
+    await member.t.mutation(api.sharedLists.leaveSharedList, { listId });
+    await expect(
+      member.t.mutation(api.savedDatePlans.updateDatePlan, {
+        planId,
+        revision: 2,
+        date: plan.date,
+      }),
+    ).rejects.toThrow();
     await expect(
       stranger.t.mutation(api.savedDatePlans.saveDatePlan, plan),
     ).rejects.toThrow();
     expect(
       await base.run((ctx) => ctx.db.query("savedDatePlans").collect()),
     ).toMatchObject([{ userId: member.userId, city: "Lisbon" }]);
+  });
+
+  it("edits a full day in place, rejects stale or foreign edits and rolls back a failed move", async () => {
+    const { a, b } = await setup();
+    const date = "2026-12-05";
+    const target = "2026-12-06";
+    const save = (day: string) =>
+      a.t.mutation(api.savedDatePlans.saveDatePlan, {
+        city: "Lisbon",
+        date: day,
+        stops: STOPS,
+      });
+    const planId = await save(date);
+    for (let i = 0; i < 4; i++) await save(date);
+    for (let i = 0; i < 5; i++) await save(target);
+    const edit = {
+      kind: "lowkey" as const,
+      stops: [
+        {
+          name: "Cafe",
+          lat: 1,
+          lng: 2,
+          category: "Cafe",
+          slot: "first" as const,
+        },
+        STOPS[1],
+      ],
+    };
+    const args = { planId, revision: 0, date, edit };
+    await expect(
+      b.t.mutation(api.savedDatePlans.updateDatePlan, args),
+    ).rejects.toThrow("Plan not found");
+    expect(await a.t.mutation(api.savedDatePlans.updateDatePlan, args)).toBe(
+      planId,
+    );
+    await expect(
+      a.t.mutation(api.savedDatePlans.updateDatePlan, args),
+    ).rejects.toThrow("Plan changed");
+    await expect(
+      a.t.mutation(api.savedDatePlans.updateDatePlan, {
+        planId,
+        revision: 1,
+        date: target,
+      }),
+    ).rejects.toThrow("at most 5");
+    const rows = await a.t.query(api.savedDatePlans.listDatePlansBetween, {
+      from: date,
+      to: date,
+    });
+    expect(rows).toHaveLength(5);
+    expect(rows.find((row) => row._id === planId)).toMatchObject({
+      ...edit,
+      revision: 1,
+      date,
+    });
+  });
+
+  it("only merges a move with the same venues in the same order", async () => {
+    const { a } = await setup();
+    const date = "2026-12-06";
+    const save = (day: string, stops: typeof STOPS) =>
+      a.t.mutation(api.savedDatePlans.saveDatePlan, {
+        city: "Lisbon",
+        date: day,
+        stops,
+      });
+    const reversed = await save(date, [...STOPS].reverse());
+    const planId = await save("2026-12-05", STOPS);
+    expect(
+      await a.t.mutation(api.savedDatePlans.updateDatePlan, {
+        planId,
+        revision: 0,
+        date,
+      }),
+    ).toBe(planId);
+    const same = await save("2026-12-07", STOPS);
+    expect(
+      await a.t.mutation(api.savedDatePlans.updateDatePlan, {
+        planId: same,
+        revision: 0,
+        date,
+      }),
+    ).toBe(planId);
+    const rows = await a.t.query(api.savedDatePlans.listDatePlansBetween, {
+      from: "2026-12-05",
+      to: "2026-12-07",
+    });
+    expect(rows.map((row) => row._id)).toEqual([reversed, planId]);
   });
 
   it("saves, lists and deletes a plan", async () => {

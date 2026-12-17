@@ -1,6 +1,8 @@
+import type { Doc, Id } from "./_generated/dataModel";
+import type { MutationCtx } from "./_generated/server";
 import { v } from "convex/values";
 import { authedMutation, authedQuery } from "./model/auth";
-import { savedDateStopValidator } from "./model/datePlan";
+import { dateKindValidator, savedDateStopValidator } from "./model/datePlan";
 import { logEvent } from "./model/log";
 import { rateLimiter } from "./model/rateLimiter";
 import { calendarDay, MAX_CITY_CHARS, tidyCity } from "./model/trip";
@@ -18,7 +20,57 @@ const savedDatePlanValidator = v.object({
   city: v.string(),
   date: v.string(),
   stops: v.array(savedDateStopValidator),
+  listId: v.optional(v.id("sharedLists")),
+  kind: v.optional(dateKindValidator),
+  revision: v.optional(v.number()),
 });
+
+type Plan = Doc<"savedDatePlans">;
+type Writer = MutationCtx & { userId: Id<"users"> };
+
+async function requireAccess(ctx: Writer, listId: Plan["listId"]) {
+  if (listId === undefined) await requireProEntitlement(ctx, ctx.userId);
+  else await requireCoveredList(ctx, listId, ctx.userId);
+}
+
+async function checkedStops(ctx: Writer, input: Plan["stops"]) {
+  if (!input.length || input.length > MAX_SAVED_DATE_STOPS)
+    throw new Error(`A date has 1 to ${MAX_SAVED_DATE_STOPS} stops`);
+  const stops: Plan["stops"] = [];
+  for (const { itemId, slot, ...place } of input) {
+    if (itemId !== undefined) {
+      const item = await ctx.db.get(itemId);
+      if (item === null || item.userId !== ctx.userId)
+        throw new Error("Save not found");
+    }
+    stops.push({
+      ...tidyPlace(place),
+      ...(itemId !== undefined ? { itemId } : {}),
+      ...(slot !== undefined ? { slot } : {}),
+    });
+  }
+  return stops;
+}
+
+async function plansOn(ctx: Writer, date: string) {
+  if (calendarDay(date) === undefined)
+    throw new Error("Date must be YYYY-MM-DD");
+  return ctx.db
+    .query("savedDatePlans")
+    .withIndex("by_user_and_date", (q) =>
+      q.eq("userId", ctx.userId).eq("date", date),
+    )
+    .take(MAX_PLANS_PER_DAY);
+}
+
+async function checkLimit(ctx: Writer, count: number) {
+  if (count >= MAX_PLANS_PER_DAY)
+    throw new Error(`A day has at most ${MAX_PLANS_PER_DAY} plans`);
+  await rateLimiter.limit(ctx, "datePlanSave", {
+    key: ctx.userId,
+    throws: true,
+  });
+}
 
 export const saveDatePlan = authedMutation({
   args: {
@@ -26,57 +78,89 @@ export const saveDatePlan = authedMutation({
     date: v.string(),
     stops: v.array(savedDateStopValidator),
     listId: v.optional(v.id("sharedLists")),
+    kind: v.optional(dateKindValidator),
   },
   returns: v.id("savedDatePlans"),
   handler: async (ctx, args) => {
-    if (args.listId === undefined) {
-      await requireProEntitlement(ctx, ctx.userId);
-    } else {
-      await requireCoveredList(ctx, args.listId, ctx.userId);
-    }
+    await requireAccess(ctx, args.listId);
     const cut = tidyCity(args.city).slice(0, MAX_CITY_CHARS);
     const city = /[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut;
     if (city === "") throw new Error("City required");
-    if (calendarDay(args.date) === undefined) {
-      throw new Error("Date must be YYYY-MM-DD");
-    }
-    if (args.stops.length === 0 || args.stops.length > MAX_SAVED_DATE_STOPS) {
-      throw new Error(`A date has 1 to ${MAX_SAVED_DATE_STOPS} stops`);
-    }
-    const stops = [];
-    for (const { itemId, ...place } of args.stops) {
-      if (itemId !== undefined) {
-        const item = await ctx.db.get(itemId);
-        if (item === null || item.userId !== ctx.userId) {
-          throw new Error("Save not found");
-        }
-      }
-      stops.push({
-        ...tidyPlace(place),
-        ...(itemId !== undefined ? { itemId } : {}),
-      });
-    }
-    const sameDay = await ctx.db
-      .query("savedDatePlans")
-      .withIndex("by_user_and_date", (q) =>
-        q.eq("userId", ctx.userId).eq("date", args.date),
-      )
-      .take(MAX_PLANS_PER_DAY);
-    if (sameDay.length >= MAX_PLANS_PER_DAY) {
-      throw new Error(`A day has at most ${MAX_PLANS_PER_DAY} plans`);
-    }
-    await rateLimiter.limit(ctx, "datePlanSave", {
-      key: ctx.userId,
-      throws: true,
-    });
+    const stops = await checkedStops(ctx, args.stops);
+    await checkLimit(ctx, (await plansOn(ctx, args.date)).length);
     const planId = await ctx.db.insert("savedDatePlans", {
       userId: ctx.userId,
       city,
       date: args.date,
       stops,
+      listId: args.listId,
+      kind: args.kind,
     });
     logEvent("info", "date_plan_saved", { stops: stops.length });
     return planId;
+  },
+});
+
+function sameStops(left: Plan["stops"], right: Plan["stops"]) {
+  return (
+    left.length === right.length &&
+    left.every((stop, i) => {
+      const other = right[i];
+      return (
+        stop.lat === other.lat &&
+        stop.lng === other.lng &&
+        (stop.appleId && other.appleId
+          ? stop.appleId === other.appleId
+          : stop.name === other.name)
+      );
+    })
+  );
+}
+
+export const updateDatePlan = authedMutation({
+  args: {
+    planId: v.id("savedDatePlans"),
+    revision: v.number(),
+    date: v.string(),
+    edit: v.optional(
+      v.object({
+        kind: dateKindValidator,
+        stops: v.array(savedDateStopValidator),
+      }),
+    ),
+  },
+  returns: v.id("savedDatePlans"),
+  handler: async (ctx, args) => {
+    const plan = await ctx.db.get(args.planId);
+    if (!plan || plan.userId !== ctx.userId) throw new Error("Plan not found");
+    if ((plan.revision ?? 0) !== args.revision) throw new Error("Plan changed");
+    await requireAccess(ctx, plan.listId);
+    const stops = args.edit
+      ? await checkedStops(ctx, args.edit.stops)
+      : plan.stops;
+    const others = (await plansOn(ctx, args.date)).filter(
+      (row) => row._id !== plan._id,
+    );
+    const kind = args.edit?.kind ?? plan.kind;
+    const match = others.find(
+      (row) =>
+        row.listId === plan.listId &&
+        row.city === plan.city &&
+        row.kind === kind &&
+        sameStops(row.stops, stops),
+    );
+    if (match) {
+      await ctx.db.delete(plan._id);
+      return match._id;
+    }
+    await checkLimit(ctx, others.length);
+    await ctx.db.patch(plan._id, {
+      date: args.date,
+      stops,
+      kind,
+      revision: args.revision + 1,
+    });
+    return plan._id;
   },
 });
 
@@ -99,11 +183,14 @@ export const listDatePlansBetween = authedQuery({
         q.eq("userId", ctx.userId).gte("date", args.from).lte("date", args.to),
       )
       .take(LIST_PAGE_MAX);
-    return plans.map(({ _id, city, date, stops }) => ({
+    return plans.map(({ _id, city, date, stops, listId, kind, revision }) => ({
       _id,
       city,
       date,
       stops,
+      listId,
+      kind,
+      revision,
     }));
   },
 });

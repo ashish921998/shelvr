@@ -67,6 +67,20 @@ public struct LibraryPage: Decodable, Sendable {
   public let page: [LibrarySave]
   public let continueCursor: String
   public let isDone: Bool
+
+  @MainActor static func cityMatches(load: (String?) async throws -> Self) async throws -> [LibrarySave] {
+    var matches: [LibrarySave] = []
+    var seen = Set<String>()
+    var cursor: String?
+    repeat {
+      try Task.checkCancellation()
+      let next = try await load(cursor)
+      matches += next.page.filter { seen.insert($0.id).inserted }
+      if next.isDone || matches.count >= 50 { return Array(matches.prefix(50)) }
+      guard cursor != next.continueCursor else { throw CocoaError(.coderReadCorrupt) }
+      cursor = next.continueCursor
+    } while true
+  }
 }
 
 public struct LibraryCity: Decodable, Identifiable, Sendable {
@@ -92,16 +106,16 @@ extension LibraryCity {
 }
 
 public enum LibrarySearchState: Sendable {
-  case loading, items(String, [LibrarySave]), failure(String)
+  case loading, items(String, [LibrarySave], city: String? = nil), failure(String, city: String? = nil)
 
   public enum Display: Sendable {
     case loading, items([LibrarySave]), failure
   }
 
-  public func display(for query: String) -> Display {
+  public func display(for query: String, city: String? = nil) -> Display {
     switch self {
-    case let .items(term, rows) where term == query: .items(rows)
-    case let .failure(term) where term == query: .failure
+    case let .items(term, rows, scope) where term == query && scope == city: .items(rows)
+    case let .failure(term, scope) where term == query && scope == city: .failure
     default: .loading
     }
   }
@@ -173,6 +187,21 @@ extension LibraryCity {
 extension Backend {
   public func searchLibrary(_ query: String) -> some AsyncSequence<[LibrarySave], any Error> {
     self.query("items:searchItems", with: ["query": query], as: [LibrarySave].self)
+  }
+
+  public func searchLibrary(_ term: String, in city: String) async throws -> [LibrarySave] {
+    let session = sessionGeneration
+    return try await LibraryPage.cityMatches { cursor in
+      guard session == sessionGeneration else { throw CancellationError() }
+      var args = Self.libraryPageArgs(after: cursor)
+      args["query"] = term
+      args["city"] = city
+      for try await page in query("items:searchCityItemsPage", with: args, as: LibraryPage.self) {
+        guard session == sessionGeneration else { throw CancellationError() }
+        return page
+      }
+      throw URLError(.badServerResponse)
+    }
   }
 
   public func libraryPage(after cursor: String?, live: Bool = false) -> some AsyncSequence<LibraryPage, any Error> {

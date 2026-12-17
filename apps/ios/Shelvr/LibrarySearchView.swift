@@ -18,18 +18,20 @@ struct LibrarySearchView: View {
   @State private var attempt = 0
   @State private var recents: [LibrarySave] = []
   @State private var city: String?
+  @State private var libraryCities: [String] = []
   @State private var citySaves: (city: String, saves: [LibrarySave])?
   @State private var recentsFailed = false
+  @State private var citiesFailed = false
   @State private var cityFailed = false
   @State private var browseAttempt = 0
   @FocusState private var focused: Bool
   @State private var focusedOnce = false
-  private struct Request: Equatable { let query: String; let attempt: Int }
+  private struct Request: Equatable { let query: String; let city: String?; let attempt: Int }
   private struct BrowseRequest: Equatable { let city: String?; let attempt: Int }
   private var query: String { search.trimmingCharacters(in: .whitespacesAndNewlines) }
 
   private var chipSource: [LibrarySave] {
-    if case let .items(items) = state.display(for: query), !query.isEmpty { return items }
+    if case let .items(items) = state.display(for: query, city: city), !query.isEmpty { return items }
     return query.isEmpty ? recents : []
   }
 
@@ -37,7 +39,7 @@ struct LibrarySearchView: View {
     var seen = Set<String>()
     let selected = city.map { PassportSection.cityKey($0) }
     let found = chipSource.flatMap { $0.cities ?? [] }.map { PassportSection.cityKey($0) == selected ? city ?? $0 : $0 }
-    return (found + [city].compactMap { $0 }).filter { seen.insert(PassportSection.cityKey($0)).inserted }
+    return (found + [city].compactMap { $0 } + libraryCities).filter { seen.insert(PassportSection.cityKey($0)).inserted }
   }
 
   private var browsed: [LibrarySave] {
@@ -64,7 +66,7 @@ struct LibrarySearchView: View {
               }
             }
           }
-          if recentsFailed || cityFailed {
+          if recentsFailed || citiesFailed || cityFailed {
             Button(copy("common.retry")) { browseAttempt += 1 }.frame(minHeight: ShelvrStyle.hitTarget)
           }
           ForEach(browsed) {
@@ -99,6 +101,12 @@ struct LibrarySearchView: View {
       }
     }
     .task(id: browseAttempt) {
+      citiesFailed = false
+      do {
+        for try await cities in backend.libraryCities() { libraryCities = cities.map(\.city) }
+      } catch { if !Task.isCancelled { citiesFailed = true } }
+    }
+    .task(id: browseAttempt) {
       recentsFailed = false
       do {
         for try await page in backend.libraryPage(after: nil) { recents = page.page }
@@ -111,16 +119,23 @@ struct LibrarySearchView: View {
         for try await saves in backend.citySaves(city) { citySaves = (city, saves) }
       } catch { if !Task.isCancelled { cityFailed = true } }
     }
-    .task(id: Request(query: query, attempt: attempt)) {
+    .task(id: Request(query: query, city: city, attempt: attempt)) {
       let term = query
+      let scope = city
       guard !term.isEmpty else { state = .loading; return }
       do {
         try await Task.sleep(for: .milliseconds(250))
+        if let scope {
+          let items = try await backend.searchLibrary(term, in: scope)
+          try Task.checkCancellation()
+          state = .items(term, LibrarySave.ranked(items, for: term), city: scope)
+          return
+        }
         for try await items in backend.searchLibrary(term) {
           guard !Task.isCancelled else { return }
           state = .items(term, LibrarySave.ranked(items, for: term))
         }
-      } catch { if !Task.isCancelled { state = .failure(term) } }
+      } catch { if !Task.isCancelled { state = .failure(term, city: scope) } }
     }
   }
 

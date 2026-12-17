@@ -182,3 +182,18 @@ import Testing
   #expect(save.title == "Filler")
   #expect(save.cities == ["City name"])
 }
+
+@Test @MainActor func citySearchFollowsEmptyPagesAndDiscardsResultsForThePreviousCity() async throws {
+  let row = LibrarySave.placeholder(title: "Cafe", city: "Lisbon")
+  let rows = try await LibraryPage.cityMatches { cursor in
+    switch cursor {
+    case nil: LibraryPage(page: [], continueCursor: "more", isDone: false)
+    default: LibraryPage(page: [row], continueCursor: "end", isDone: true)
+    }
+  }
+  #expect(rows.map(\.title) == ["Cafe"])
+  let state = LibrarySearchState.items("cafe", rows, city: "Lisbon")
+  guard case .loading = state.display(for: "cafe", city: "Paris") else { Issue.record("Wrong city"); return }
+  guard case .loading = state.display(for: "cafe") else { Issue.record("Stale filter"); return }
+  guard case .items = state.display(for: "cafe", city: "Lisbon") else { Issue.record("Lost city"); return }
+}

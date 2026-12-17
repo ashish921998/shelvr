@@ -1075,6 +1075,26 @@ describe("setTripStartDate", () => {
     return { ...context, trip, eves };
   }
 
+  it("sets a flexible trip's first date once and keeps the itinerary", async () => {
+    const { t, tripId, base } = await setup(TRIP);
+    const before = await layout(t, tripId);
+    const set = (to: string) =>
+      t.mutation(api.tripPlannerData.setTripStartDate, { tripId, to });
+    await expect(set("2026-02-30")).rejects.toThrow("Invalid date");
+    await set(START);
+    await expect(set("2026-10-01")).rejects.toThrow("Trip changed");
+    expect((await base.run((ctx) => ctx.db.get(tripId)))?.startDate).toBe(
+      START,
+    );
+    expect(await layout(t, tripId)).toEqual(before);
+    expect(
+      await t.query(api.tripPlannerData.listTripsStarting, {
+        from: START,
+        to: START,
+      }),
+    ).toMatchObject([{ _id: tripId, startDate: START }]);
+  });
+
   it("moves the start date and keeps the days, stops and start times", async () => {
     const { t, tripId, trip } = await dated();
     const before = await layout(t, tripId);
