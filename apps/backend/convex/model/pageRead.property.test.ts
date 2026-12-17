@@ -94,15 +94,19 @@ describe("a page's cover image", () => {
 
 describe("a Pinterest pin whose page lands somewhere else", () => {
   const PIN = "https://www.pinterest.com/pin/643944446743403202/";
+  const PINTEREST_HOSTS = [
+    "www.pinterest.com",
+    "pinterest.com",
+    "in.pinterest.com",
+    "uk.pinterest.com",
+  ];
   const WIDGET =
     "https://widgets.pinterest.com/v3/pidgets/pins/info/?pin_ids=643944446743403202";
   const landing = fc.record({
     host: fc.constantFrom(
-      "www.pinterest.com",
-      "pinterest.com",
-      "in.pinterest.com",
-      "uk.pinterest.com",
+      ...PINTEREST_HOSTS,
       "example.com",
+      "notpinterest.com",
     ),
     path: fc.constantFrom(
       "/",
@@ -129,7 +133,7 @@ describe("a Pinterest pin whose page lands somewhere else", () => {
           return { ok: false, code: "http_error", status: 599 };
         });
         const result = await readPage(PIN);
-        const home = host.endsWith("pinterest.com") && path === "/";
+        const home = PINTEREST_HOSTS.includes(host) && path === "/";
         expect(result.status).toBe(home ? "gone" : "ok");
         if (home) gone++;
         else read++;
