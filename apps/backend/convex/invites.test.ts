@@ -93,6 +93,7 @@ function stubRevenueCat({
   staleReadsAfterPost = 0,
   ignoreRepostWithinMs = 0,
   refundAfterFirstPost = false,
+  planAfterFirstPost,
 }: {
   paid?: Plan;
   answers?: PostAnswer[];
@@ -100,12 +101,13 @@ function stubRevenueCat({
   staleReadsAfterPost?: number;
   ignoreRepostWithinMs?: number;
   refundAfterFirstPost?: boolean;
+  planAfterFirstPost?: Plan;
 } = {}) {
   let promoUntil = 0;
   let acceptedAt = -Infinity;
   let shownPromoUntil = 0;
   let staleReads = 0;
-  const plan = paid && { ...paid, renewals: paid.renewals ?? 0 };
+  let plan = paid && { ...paid, renewals: paid.renewals ?? 0 };
   const posts: number[] = [];
   const control = { readsDown: false };
   const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
@@ -118,6 +120,8 @@ function stubRevenueCat({
         control.readsDown = true;
       if (refundAfterFirstPost && posts.length === 1 && plan)
         plan.until = Date.now();
+      if (planAfterFirstPost && posts.length === 1)
+        plan = { ...planAfterFirstPost, renewals: 0 };
       if (answer === "refused") return new Response(null, { status: 400 });
       if (answer === "rate_limited") return new Response(null, { status: 429 });
       if (answer === "dropped") return new Response(null, { status: 503 });
@@ -878,6 +882,42 @@ describe("invite codes", () => {
     expect(await f.invite()).toMatchObject({ status: "rewarded" });
     expect(revenueCat.posts).toHaveLength(2);
     expect(revenueCat.posts[1]!).toBeLessThan(revenueCat.posts[0]!);
+  });
+
+  it("syncs a later month still running when reads come back after the lowest end", async () => {
+    const f = await fixture();
+    const revenueCat = stubRevenueCat({
+      answers: ["dropped", "lost"],
+      planAfterFirstPost: { until: f.joinedAt + 90 * DAY, renewing: false },
+    });
+    const answer = revenueCat.fetchMock.getMockImplementation()!;
+    revenueCat.fetchMock.mockImplementation(async (url, init) => {
+      const response = await answer(url, init);
+      if (init?.method === "POST" && revenueCat.posts.length === 2) {
+        revenueCat.control.readsDown = true;
+      }
+      return response;
+    });
+    await f.redeem(f.code);
+    await f.saveAt(30);
+    await settleFor(f, 33 * DAY);
+    expect(await f.invite()).toMatchObject({ status: "granting" });
+
+    revenueCat.control.readsDown = false;
+    await settleFor(f, 3 * DAY);
+
+    expect(await f.invite()).toMatchObject({ status: "rewarded" });
+    expect(revenueCat.posts).toHaveLength(2);
+    const sub = await f.backend.run((ctx) =>
+      ctx.db
+        .query("subscriptions")
+        .withIndex("by_user", (q) => q.eq("userId", f.referrer.userId))
+        .unique(),
+    );
+    expect(sub).toMatchObject({ status: "pro" });
+    expect(sub!.expiresAt).toBeGreaterThanOrEqual(
+      revenueCat.posts[1]! - 60_000,
+    );
   });
 
   it("stacks the next friend's month on a grant RevenueCat was slow to show", async () => {
