@@ -17,7 +17,9 @@ import {
   newInviteCode,
   normalizeInviteCode,
   rewardCoverUntil,
+  sharerAccess,
 } from "./model/invite";
+import type { SharerAccess } from "./model/invite";
 import { logEvent } from "./model/log";
 import { rateLimiter } from "./model/rateLimiter";
 import { revenueCat, revenueCatSecretKey } from "./model/revenuecatPromo";
@@ -26,7 +28,13 @@ import { reconcileRevenueCatCustomers } from "./model/revenuecatReconcile";
 const COUNT_LIMIT = 100;
 const CODE_TRIES = 5;
 const COVER_SLACK_MS = 60_000;
-const GRANT_RETRY_MS = [60_000, 10 * 60_000, 60 * 60_000];
+const GRANT_RETRY_MS = [60_000, 10 * 60_000, 60 * 60_000, 6 * 60 * 60_000];
+const LATE_RETRY_MS = 24 * 60 * 60_000;
+const READ_TIMEOUT_MS = 10_000;
+const STALL_GRACE_MS = 60 * 60_000;
+const STALL_BATCH = 100;
+const RENEWAL_WAIT_MS = 60 * 60_000;
+const MAX_WAIT_MS = 7 * 24 * 60 * 60_000;
 
 const redeemStatus = v.union(
   v.literal("applied"),
@@ -71,6 +79,12 @@ export const getInvite = authedQuery({
         q.eq("referrerId", userId).eq("status", "rewarded"),
       )
       .take(COUNT_LIMIT);
+    const banked = await ctx.db
+      .query("invites")
+      .withIndex("by_referrer_and_status", (q) =>
+        q.eq("referrerId", userId).eq("status", "granting"),
+      )
+      .take(COUNT_LIMIT);
     const pending = await ctx.db
       .query("invites")
       .withIndex("by_referrer_and_status", (q) =>
@@ -83,7 +97,7 @@ export const getInvite = authedQuery({
         redeemed === null && user !== null
           ? user._creationTime + INVITE_REDEEM_WINDOW_MS
           : null,
-      earnedMonths: rewarded.length,
+      earnedMonths: rewarded.length + banked.length,
       pendingFriends: pending.length,
     };
   },
@@ -147,12 +161,28 @@ export const redeemInviteCode = authedMutation({
     if (user === null || now > user._creationTime + INVITE_REDEEM_WINDOW_MS) {
       return { status: "too_late" as const };
     }
-    const checkAt = Math.max(now, dayTwoWindow(user._creationTime).until);
+    const { from, until } = dayTwoWindow(user._creationTime);
+    const savedAlready =
+      now > from
+        ? await ctx.db
+            .query("items")
+            .withIndex("by_user", (q) =>
+              q
+                .eq("userId", userId)
+                .gte("_creationTime", from)
+                .lt("_creationTime", Math.min(until, now)),
+            )
+            .first()
+        : null;
+    const checkAt = Math.max(now, until);
     const inviteId = await ctx.db.insert("invites", {
       referrerId: referrer._id,
       friendId: userId,
       status: "pending",
       checkAt,
+      ...(savedAlready === null
+        ? {}
+        : { dayTwoSaveAt: savedAlready._creationTime }),
     });
     await ctx.scheduler.runAt(checkAt, internal.invites.checkInvite, {
       inviteId,
@@ -178,17 +208,7 @@ export const checkInvite = internalMutation({
       logEvent("info", "invite_lapsed", { reason: "account_gone" });
       return null;
     }
-    const { from, until } = dayTwoWindow(friend._creationTime);
-    const dayTwoSave = await ctx.db
-      .query("items")
-      .withIndex("by_user", (q) =>
-        q
-          .eq("userId", friend._id)
-          .gte("_creationTime", from)
-          .lt("_creationTime", until),
-      )
-      .first();
-    if (dayTwoSave === null) {
+    if (invite.dayTwoSaveAt === undefined) {
       await ctx.db.patch(inviteId, { status: "lapsed" });
       logEvent("info", "invite_lapsed", { reason: "no_day_two_save" });
       return null;
@@ -203,23 +223,55 @@ async function claimMonth(
   inviteId: Id<"invites">,
   referrerId: Id<"users">,
 ): Promise<void> {
+  const invite = await ctx.db.get(inviteId);
+  if (invite === null) return;
   const now = Date.now();
-  const claimed = await ctx.db
-    .query("invites")
-    .withIndex("by_referrer_and_claimedAt", (q) =>
-      q.eq("referrerId", referrerId).gte("claimedAt", now - INVITE_YEAR_MS),
-    )
-    .take(INVITE_YEARLY_CAP);
-  if (claimed.length >= INVITE_YEARLY_CAP) {
-    await ctx.db.patch(inviteId, { status: "capped" });
-    logEvent("info", "invite_capped", {});
-    return;
+  if (invite.claimedAt === undefined) {
+    const claimed = await ctx.db
+      .query("invites")
+      .withIndex("by_referrer_and_claimedAt", (q) =>
+        q.eq("referrerId", referrerId).gte("claimedAt", now - INVITE_YEAR_MS),
+      )
+      .take(INVITE_YEARLY_CAP);
+    if (claimed.length >= INVITE_YEARLY_CAP) {
+      await ctx.db.patch(inviteId, { status: "capped" });
+      logEvent("info", "invite_capped", {});
+      return;
+    }
   }
-  await ctx.db.patch(inviteId, { status: "granting", claimedAt: now });
-  await ctx.scheduler.runAfter(0, internal.invites.grantReward, {
-    inviteId,
-    attempt: 0,
+  const inFlight = await nextGrant(ctx, referrerId);
+  await ctx.db.patch(inviteId, {
+    status: "granting",
+    claimedAt: invite.claimedAt ?? now,
   });
+  if (inFlight === null) await scheduleGrant(ctx, inviteId, now, 0);
+}
+
+async function scheduleGrant(
+  ctx: MutationCtx,
+  inviteId: Id<"invites">,
+  at: number,
+  attempt: number,
+): Promise<void> {
+  const grantJobId = await ctx.scheduler.runAt(
+    at,
+    internal.invites.grantReward,
+    { inviteId, attempt },
+  );
+  await ctx.db.patch(inviteId, { grantJobId, grantDueAt: at });
+}
+
+async function nextGrant(
+  ctx: MutationCtx,
+  referrerId: Id<"users">,
+): Promise<Id<"invites"> | null> {
+  const next = await ctx.db
+    .query("invites")
+    .withIndex("by_referrer_and_status", (q) =>
+      q.eq("referrerId", referrerId).eq("status", "granting"),
+    )
+    .first();
+  return next?._id ?? null;
 }
 
 export const retryFailedReward = internalMutation({
@@ -255,107 +307,168 @@ export const grantTarget = internalQuery({
   },
 });
 
-export const reserveMonth = internalMutation({
-  args: { inviteId: v.id("invites"), proUntil: v.number() },
-  returns: v.union(v.number(), v.null()),
-  handler: async (ctx, { inviteId, proUntil }) => {
+export const setCover = internalMutation({
+  args: { inviteId: v.id("invites"), coverUntil: v.number() },
+  returns: v.boolean(),
+  handler: async (ctx, { inviteId, coverUntil }) => {
     const invite = await ctx.db.get(inviteId);
-    if (invite === null || invite.status !== "granting") return null;
-    if (invite.coverUntil !== undefined) return invite.coverUntil;
-    const latest = await ctx.db
-      .query("invites")
-      .withIndex("by_referrer_and_coverUntil", (q) =>
-        q.eq("referrerId", invite.referrerId),
-      )
-      .order("desc")
-      .first();
-    const coverUntil = rewardCoverUntil(
-      Date.now(),
-      Math.max(proUntil, latest?.coverUntil ?? 0),
-    );
+    if (invite === null || invite.status !== "granting") return false;
     await ctx.db.patch(inviteId, { coverUntil });
-    return coverUntil;
+    return true;
   },
 });
 
 export const settleGrant = internalMutation({
   args: {
     inviteId: v.id("invites"),
-    outcome: v.union(
-      v.literal("rewarded"),
-      v.literal("refused"),
-      v.literal("failed"),
-    ),
+    outcome: v.union(v.literal("rewarded"), v.literal("refused")),
   },
   returns: v.null(),
   handler: async (ctx, { inviteId, outcome }) => {
     const invite = await ctx.db.get(inviteId);
     if (invite === null || invite.status !== "granting") return null;
+    const done = { grantJobId: undefined, grantDueAt: undefined };
     if (outcome === "rewarded") {
-      await ctx.db.patch(inviteId, { status: "rewarded" });
+      await ctx.db.patch(inviteId, { status: "rewarded", ...done });
       logEvent("info", "invite_rewarded", {});
-      return null;
+    } else {
+      await ctx.db.patch(inviteId, {
+        status: "failed",
+        coverUntil: undefined,
+        ...done,
+      });
+      logEvent("error", "invite_failed", { outcome });
     }
-    await ctx.db.patch(inviteId, {
-      status: "failed",
-      claimedAt: undefined,
-      ...(outcome === "refused" ? { coverUntil: undefined } : {}),
-    });
-    logEvent("error", "invite_failed", { outcome });
+    const next = await nextGrant(ctx, invite.referrerId);
+    if (next !== null) await scheduleGrant(ctx, next, Date.now(), 0);
     return null;
   },
 });
 
-type GrantOutcome =
-  | "rewarded"
-  | "refused"
-  | "failed"
-  | "unanswered"
-  | "stopped";
+export const scheduleNextAttempt = internalMutation({
+  args: {
+    inviteId: v.id("invites"),
+    at: v.number(),
+    attempt: v.number(),
+  },
+  returns: v.null(),
+  handler: async (ctx, { inviteId, at, attempt }) => {
+    const invite = await ctx.db.get(inviteId);
+    if (invite === null || invite.status !== "granting") return null;
+    await scheduleGrant(ctx, inviteId, at, attempt);
+    return null;
+  },
+});
+
+export const resumeStalledGrants = internalMutation({
+  args: {},
+  returns: v.null(),
+  handler: async (ctx) => {
+    const now = Date.now();
+    const overdue = await ctx.db
+      .query("invites")
+      .withIndex("by_status_and_grantDueAt", (q) =>
+        q
+          .eq("status", "granting")
+          .gt("grantDueAt", 0)
+          .lt("grantDueAt", now - STALL_GRACE_MS),
+      )
+      .take(STALL_BATCH);
+    for (const invite of overdue) {
+      const job =
+        invite.grantJobId === undefined
+          ? null
+          : await ctx.db.system.get(invite.grantJobId);
+      const kind = job?.state.kind;
+      if (kind === "pending" || kind === "inProgress") continue;
+      await scheduleGrant(ctx, invite._id, now, 0);
+      logEvent("warn", "invite_grant_resumed", {});
+    }
+    return null;
+  },
+});
+
+type GrantStep =
+  | { kind: "settle"; outcome: "rewarded" | "refused" }
+  | { kind: "wait"; until: number }
+  | { kind: "retry" }
+  | { kind: "stop" };
+
+async function readSharer(
+  referrerId: Id<"users">,
+  key: string,
+  entitlement: string,
+): Promise<SharerAccess> {
+  const response = await fetch(
+    `https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(referrerId)}`,
+    {
+      headers: { Authorization: `Bearer ${key}` },
+      signal: AbortSignal.timeout(READ_TIMEOUT_MS),
+    },
+  );
+  if (!response.ok) throw new Error("RevenueCat customer lookup failed");
+  return sharerAccess(await response.json(), entitlement);
+}
 
 async function grantOnce(
   ctx: ActionCtx,
   inviteId: Id<"invites">,
   target: { referrerId: Id<"users">; coverUntil?: number },
   key: string,
-): Promise<GrantOutcome> {
+): Promise<GrantStep> {
   const { referrerId } = target;
-  const [read] = await reconcileRevenueCatCustomers(
-    ctx,
-    [referrerId],
-    Date.now(),
-    { grantOnly: true, apiKey: key },
-  );
-  if (read?.status === "lifetime") return "rewarded";
-  const expiry =
-    read === undefined || read.status === "lapsed" ? 0 : read.expiresAt;
+  const entitlement = env.REVENUECAT_ENTITLEMENT_ID || "Shelvr Pro";
+  const access = await readSharer(referrerId, key, entitlement);
+  if (access.kind === "lifetime")
+    return { kind: "settle", outcome: "rewarded" };
   if (
     target.coverUntil !== undefined &&
-    expiry >= target.coverUntil - COVER_SLACK_MS
+    access.promoUntil >= target.coverUntil - COVER_SLACK_MS
   ) {
-    return "rewarded";
+    return await syncGranted(ctx, referrerId, key);
   }
-  const coverUntil: number | null =
-    target.coverUntil ??
-    (await ctx.runMutation(internal.invites.reserveMonth, {
+  if (access.kind === "renewing") {
+    return {
+      kind: "wait",
+      until: Math.min(access.until + RENEWAL_WAIT_MS, Date.now() + MAX_WAIT_MS),
+    };
+  }
+  const coverUntil = rewardCoverUntil(Date.now(), access.until);
+  if (
+    !(await ctx.runMutation(internal.invites.setCover, {
       inviteId,
-      proUntil: expiry,
-    }));
-  if (coverUntil === null) return "stopped";
-  const entitlement = env.REVENUECAT_ENTITLEMENT_ID || "Shelvr Pro";
+      coverUntil,
+    }))
+  ) {
+    return { kind: "stop" };
+  }
   const post = await revenueCat(
     `subscribers/${encodeURIComponent(referrerId)}/entitlements/${encodeURIComponent(entitlement)}/promotional`,
     key,
     { method: "POST", body: { end_time_ms: coverUntil } },
     "invite_reward_request_failed",
+    { retryRateLimit: true },
   );
-  if (post === "refused") return "refused";
-  if (post === "unanswered") return "unanswered";
-  await reconcileRevenueCatCustomers(ctx, [referrerId], Date.now(), {
-    grantOnly: true,
-    apiKey: key,
-  });
-  return "rewarded";
+  if (post === "refused") return { kind: "settle", outcome: "refused" };
+  if (post === "unanswered") return { kind: "retry" };
+  return await syncGranted(ctx, referrerId, key);
+}
+
+async function syncGranted(
+  ctx: ActionCtx,
+  referrerId: Id<"users">,
+  key: string,
+): Promise<GrantStep> {
+  try {
+    await reconcileRevenueCatCustomers(ctx, [referrerId], Date.now(), {
+      grantOnly: true,
+      apiKey: key,
+    });
+  } catch {
+    logEvent("warn", "invite_reward_reconcile_failed", {});
+    return { kind: "retry" };
+  }
+  return { kind: "settle", outcome: "rewarded" };
 }
 
 export const grantReward = internalAction({
@@ -367,28 +480,38 @@ export const grantReward = internalAction({
     });
     if (target === null) return null;
     const key = revenueCatSecretKey();
-    let outcome: GrantOutcome;
+    let step: GrantStep;
     try {
-      outcome =
+      step =
         key === undefined
-          ? "failed"
+          ? { kind: "retry" }
           : await grantOnce(ctx, inviteId, target, key);
     } catch {
-      outcome = "unanswered";
+      step = { kind: "retry" };
     }
-    if (outcome === "stopped") return null;
-    const retryMs = GRANT_RETRY_MS[attempt];
-    if (outcome === "unanswered" && retryMs !== undefined) {
-      await ctx.scheduler.runAfter(retryMs, internal.invites.grantReward, {
+    if (step.kind === "stop") return null;
+    if (step.kind === "wait") {
+      await ctx.runMutation(internal.invites.scheduleNextAttempt, {
         inviteId,
+        at: step.until,
+        attempt: 0,
+      });
+      return null;
+    }
+    if (step.kind === "retry") {
+      if (attempt >= GRANT_RETRY_MS.length) {
+        logEvent("error", "invite_grant_stalled", {});
+      }
+      await ctx.runMutation(internal.invites.scheduleNextAttempt, {
+        inviteId,
+        at: Date.now() + (GRANT_RETRY_MS[attempt] ?? LATE_RETRY_MS),
         attempt: attempt + 1,
       });
       return null;
     }
     await ctx.runMutation(internal.invites.settleGrant, {
       inviteId,
-      outcome:
-        outcome === "rewarded" || outcome === "refused" ? outcome : "failed",
+      outcome: step.outcome,
     });
     return null;
   },

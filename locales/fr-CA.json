@@ -1936,8 +1936,16 @@
   "friendInvite.codeLabel": "Votre code",
   "friendInvite.share": "Partager l’invitation",
   "friendInvite.shareMessage": "Rejoignez-moi sur Shelvr. L’app enregistre sur une carte les lieux des reels et des TikToks. Mon code d’invitation est %{code} : %{link}",
-  "friendInvite.earned": "Mois gagnés",
-  "friendInvite.waiting": "Amis en attente du jour 2",
+  "friendInvite.earnedCount": {
+    "one": "%{formattedCount} mois gagné",
+    "many": "%{formattedCount} mois gagnés",
+    "other": "%{formattedCount} mois gagnés"
+  },
+  "friendInvite.waitingCount": {
+    "one": "%{formattedCount} ami en attente du jour 2",
+    "many": "%{formattedCount} amis en attente du jour 2",
+    "other": "%{formattedCount} amis en attente du jour 2"
+  },
   "friendInvite.loadFailed": "Impossible de charger votre code d’invitation. Réessayez.",
   "friendInvite.redeemRow": "Vous avez un code d’invitation ?",
   "friendInvite.redeemTitle": "Saisir un code d’invitation",

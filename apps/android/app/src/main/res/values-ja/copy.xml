@@ -1777,8 +1777,12 @@
     <string name="friendInvite_codeLabel" formatted="false">あなたのコード</string>
     <string name="friendInvite_share" formatted="false">招待をシェア</string>
     <string name="friendInvite_shareMessage" formatted="false">Shelvrを使ってみて。リールやTikTokの場所を地図に保存できるよ。招待コードは %{code}：%{link}</string>
-    <string name="friendInvite_earned" formatted="false">獲得した月数</string>
-    <string name="friendInvite_waiting" formatted="false">2日目を待っている友だち</string>
+    <plurals name="friendInvite_earnedCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">獲得した月数：%{formattedCount}</item>
+    </plurals>
+    <plurals name="friendInvite_waitingCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">2日目を待っている友だち：%{formattedCount}人</item>
+    </plurals>
     <string name="friendInvite_loadFailed" formatted="false">招待コードを読み込めませんでした。もう一度お試しください。</string>
     <string name="friendInvite_redeemRow" formatted="false">招待コードをお持ちですか？</string>
     <string name="friendInvite_redeemTitle" formatted="false">招待コードを入力</string>
@@ -1788,7 +1792,7 @@
     <string name="friendInvite_applied" formatted="false">コードを追加しました。Shelvrへようこそ。</string>
     <string name="friendInvite_notFound" formatted="false">このコードは見つかりません。確認してもう一度お試しください。</string>
     <string name="friendInvite_ownCode" formatted="false">これはあなた自身のコードです。友だちにシェアしてください。</string>
-    <string name="friendInvite_alreadyRedeemed" formatted="false">招待コードはすでに使用済みです。</string>
+    <string name="friendInvite_alreadyRedeemed" formatted="false">すでに招待コードを使用しています。</string>
     <string name="friendInvite_tooLate" formatted="false">招待コードは登録から7日以内のみ使えます。</string>
     <string name="friendInvite_tryLater" formatted="false">試行回数が多すぎます。明日もう一度お試しください。</string>
     <string name="friendInvite_unavailable" formatted="false">現在、招待コードはご利用いただけません。</string>

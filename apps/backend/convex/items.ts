@@ -5,6 +5,7 @@ import {
   userRemovals,
   type Removal,
 } from "./model/placeRemovals";
+import { noteDayTwoSave } from "./model/inviteActivity";
 import { getAuthSessionId } from "@convex-dev/auth/server";
 import { ConvexError, v, type Infer } from "convex/values";
 import {
@@ -1389,6 +1390,7 @@ export async function finalizeImageImportForUser(
     tags: [],
     searchText: "",
   });
+  await noteDayTwoSave(ctx, userId);
   await syncSavePlace(ctx, itemId);
   if (args.spaceId !== undefined) {
     await saveIntoSpace(ctx, userId, itemId, args.spaceId);
@@ -1635,6 +1637,7 @@ async function createLinkOrNote(
         ? buildSearchText({ tags: [], note: payload.note })
         : "",
   });
+  await noteDayTwoSave(ctx, userId);
   await syncSavePlace(ctx, itemId);
   if (free) await recordFreeSave(ctx, userId, itemId);
   if (options.spaceId !== undefined) {
@@ -1682,6 +1685,7 @@ export async function createReadyPlaceSave(
     titleSource: "user",
     searchText: buildSearchText({ title: name, tags: [], note, cities }),
   });
+  await noteDayTwoSave(ctx, userId);
   await syncSavePlace(ctx, itemId);
   if (free) {
     await recordFreeSave(ctx, userId, itemId);

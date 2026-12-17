@@ -1936,8 +1936,16 @@
   "friendInvite.codeLabel": "Seu código",
   "friendInvite.share": "Compartilhar convite",
   "friendInvite.shareMessage": "Vem pro Shelvr. Ele salva num mapa os lugares de reels e TikToks. Meu código de convite é %{code}: %{link}",
-  "friendInvite.earned": "Meses ganhos",
-  "friendInvite.waiting": "Amigos esperando o dia 2",
+  "friendInvite.earnedCount": {
+    "one": "%{formattedCount} mês ganho",
+    "many": "%{formattedCount} meses ganhos",
+    "other": "%{formattedCount} meses ganhos"
+  },
+  "friendInvite.waitingCount": {
+    "one": "%{formattedCount} amigo esperando o dia 2",
+    "many": "%{formattedCount} amigos esperando o dia 2",
+    "other": "%{formattedCount} amigos esperando o dia 2"
+  },
   "friendInvite.loadFailed": "Não foi possível carregar seu código de convite. Tente novamente.",
   "friendInvite.redeemRow": "Tem um código de convite?",
   "friendInvite.redeemTitle": "Digite um código de convite",

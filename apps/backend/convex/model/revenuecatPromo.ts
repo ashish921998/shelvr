@@ -16,6 +16,7 @@ export async function revenueCat(
   key: string,
   init: { method: "GET" } | { method: "POST"; body: unknown },
   failureEvent: string,
+  { retryRateLimit = false }: { retryRateLimit?: boolean } = {},
 ): Promise<RevenueCatOutcome> {
   let status: number;
   try {
@@ -37,5 +38,6 @@ export async function revenueCat(
     method: init.method,
     http_status: status,
   });
+  if (retryRateLimit && status === 429) return "unanswered";
   return status >= 400 && status < 500 ? "refused" : "unanswered";
 }
