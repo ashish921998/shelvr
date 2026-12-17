@@ -229,7 +229,7 @@ struct OnboardingForm: View {
         }.paletteSheet()
       }
       .sheet(isPresented: $paywall, onDismiss: {
-        if invite != nil, !invited { invited = true; inviting = true } else if purchased || free || unavailable { finish() }
+        if purchased || free || unavailable { finish(offerInvite: true) } else if invite != nil, !invited { invited = true; inviting = true }
       }) {
         BillingSheet(destination: .paywall, placement: "onboarding", goalVariables: goalVariables,
           availabilityChanged: { available in
@@ -237,11 +237,10 @@ struct OnboardingForm: View {
             if !available { paywall = false }
           }, confirmed: { purchased = true })
       }
-      .sheet(isPresented: $inviting, onDismiss: {
-        if purchased || free || unavailable { finish() }
-      }) {
+      .sheet(isPresented: $inviting) {
         if let invite { FriendInviteSheet(state: invite, plan: answers.plan).paletteSheet() }
       }
+      .onChange(of: invite == nil) { if invite == nil { inviting = false } }
       .task(id: account) {
         guard account != nil else { return }
         do {
@@ -524,9 +523,10 @@ struct OnboardingForm: View {
     return progress.paywallVariables(cityName: city.map { copy($0.cityKey) }, copy: copy)
   }
 
-  private func finish() {
+  private func finish(offerInvite: Bool = false) {
     guard let account else { return }
-    let finale = answers
+    var finale = answers
+    finale.offerInvite = offerInvite
     let entry = OnboardingHandoff(cities: progress.visitedCities.sorted(), url: progress.skippedShare ? nil : reel?.url,
       operation: progress.demoOperationID, space: nil)
     do {
@@ -545,6 +545,7 @@ struct OnboardingForm: View {
 struct OnboardingAnswers: Equatable {
   let plan: FirstPlan
   let saved: Bool
+  var offerInvite = false
 }
 
 private struct OnboardingAllSet: View {
@@ -556,6 +557,8 @@ private struct OnboardingAllSet: View {
   @State private var invite: InviteState?
   @State private var redeemClock = Date.now
   @State private var redeeming = false
+  @State private var inviting = false
+  @State private var offered = false
 
   var body: some View {
     ScrollView {
@@ -590,6 +593,12 @@ private struct OnboardingAllSet: View {
       .padding(.horizontal, ShelvrStyle.Space.focus).padding(.vertical, ShelvrStyle.Space.related).background(palette.background)
     }
     .sheet(isPresented: $redeeming) { RedeemInviteSheet().paletteSheet() }
+    .sheet(isPresented: $inviting) {
+      if let invite { FriendInviteSheet(state: invite, plan: answers.plan).paletteSheet() }
+    }
+    .onChange(of: invite == nil, initial: true) {
+      if invite == nil { inviting = false } else if answers.offerInvite, !offered { offered = true; inviting = true }
+    }
     .task(id: invite?.redeemUntil) {
       while true {
         let now = Date.now
