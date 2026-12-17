@@ -22,7 +22,8 @@ section names what was skipped.
   `apps/android/app/src/main/kotlin/app/shelvr/save`).
 - **Enforced by**: the strongest check on `main` today, starting with one of these words:
   - `TLA+`: a model under `tools/formal/` checks it.
-  - `exhaustive`: `accountDeletion.test.ts` runs every writer against every point of the drain.
+  - `exhaustive`: `accountDeletion.test.ts` runs its `RECIPES` writers against every point of the
+    drain and checks every other writer that inserts into an account table with a static owner-fence scan.
   - `property`: a `*.property.test.ts` file (or a Swift property suite) checks it over generated
     inputs.
   - `type`: a type, a returns validator or the schema makes the broken state unrepresentable.
