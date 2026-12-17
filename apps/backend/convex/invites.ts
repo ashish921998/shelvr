@@ -312,9 +312,9 @@ export const setCover = internalMutation({
     const invite = await grantingRun(ctx, inviteId, run);
     if (invite === null) return false;
     if ((await liveOwner(ctx, invite.referrerId)) === null) return false;
-    if (invite.coverUntil === undefined) {
-      await ctx.db.patch(inviteId, { coverUntil });
-    }
+    await ctx.db.patch(inviteId, {
+      coverUntil: Math.min(invite.coverUntil ?? coverUntil, coverUntil),
+    });
     return true;
   },
 });

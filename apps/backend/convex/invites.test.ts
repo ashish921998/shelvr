@@ -92,12 +92,14 @@ function stubRevenueCat({
   readsDownAfterFirstPost = false,
   staleReadsAfterPost = 0,
   ignoreRepostWithinMs = 0,
+  refundAfterFirstPost = false,
 }: {
   paid?: Plan;
   answers?: PostAnswer[];
   readsDownAfterFirstPost?: boolean;
   staleReadsAfterPost?: number;
   ignoreRepostWithinMs?: number;
+  refundAfterFirstPost?: boolean;
 } = {}) {
   let promoUntil = 0;
   let acceptedAt = -Infinity;
@@ -114,6 +116,8 @@ function stubRevenueCat({
       posts.push(asked);
       if (readsDownAfterFirstPost && posts.length === 1)
         control.readsDown = true;
+      if (refundAfterFirstPost && posts.length === 1 && plan)
+        plan.until = Date.now();
       if (answer === "refused") return new Response(null, { status: 400 });
       if (answer === "rate_limited") return new Response(null, { status: 429 });
       if (answer === "dropped") return new Response(null, { status: 503 });
@@ -858,6 +862,22 @@ describe("invite codes", () => {
 
     expect(await f.invite()).toMatchObject({ status: "rewarded" });
     expect(revenueCat.posts).toHaveLength(1);
+  });
+
+  it("grants one month when a refund lowers the end between attempts", async () => {
+    const f = await fixture();
+    const revenueCat = stubRevenueCat({
+      paid: { until: f.joinedAt + 90 * DAY, renewing: false },
+      answers: ["dropped", "lost"],
+      refundAfterFirstPost: true,
+    });
+    await f.redeem(f.code);
+    await f.saveAt(30);
+    await f.drain();
+
+    expect(await f.invite()).toMatchObject({ status: "rewarded" });
+    expect(revenueCat.posts).toHaveLength(2);
+    expect(revenueCat.posts[1]!).toBeLessThan(revenueCat.posts[0]!);
   });
 
   it("stacks the next friend's month on a grant RevenueCat was slow to show", async () => {
