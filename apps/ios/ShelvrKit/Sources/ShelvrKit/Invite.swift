@@ -5,12 +5,31 @@ public nonisolated struct InviteState: Decodable, Equatable, Sendable {
   public let redeemUntil: Double?
   public let earnedMonths: Int
   public let pendingFriends: Int
+  public let yearlyCap: Int
+  public let claimsCountUntil: [Double]
 
-  public init(code: String?, redeemUntil: Double?, earnedMonths: Int, pendingFriends: Int) {
+  public init(
+    code: String?, redeemUntil: Double?, earnedMonths: Int, pendingFriends: Int,
+    yearlyCap: Int, claimsCountUntil: [Double]
+  ) {
     self.code = code
     self.redeemUntil = redeemUntil
     self.earnedMonths = earnedMonths
     self.pendingFriends = pendingFriends
+    self.yearlyCap = yearlyCap
+    self.claimsCountUntil = claimsCountUntil
+  }
+
+  public func claimed(at date: Date) -> Int {
+    min(claimsCountUntil.filter { $0 > date.timeIntervalSince1970 * 1000 }.count, yearlyCap)
+  }
+
+  public func slots(at date: Date) -> [InviteSlot] {
+    let claimed = claimed(at: date)
+    let waiting = min(pendingFriends, yearlyCap - claimed)
+    return Array(repeating: .claimed, count: claimed)
+      + Array(repeating: .waiting, count: waiting)
+      + Array(repeating: .open, count: yearlyCap - claimed - waiting)
   }
 
   public func canRedeem(at date: Date) -> Bool {
@@ -23,6 +42,8 @@ public nonisolated struct InviteState: Decodable, Equatable, Sendable {
     return redeemUntil / 1000 - date.timeIntervalSince1970
   }
 }
+
+public nonisolated enum InviteSlot: Equatable, Sendable { case claimed, waiting, open }
 
 public nonisolated enum InviteRedeemStatus: String, Decodable, Sendable {
   case applied
@@ -80,5 +101,29 @@ public nonisolated struct InviteCreateResult: Decodable, Sendable {
 public nonisolated enum InviteLink {
   public static func url(code: String) -> URL {
     URL(string: "https://tryshelvr.app")!.appending(component: "invite").appending(component: code)
+  }
+}
+
+public nonisolated enum InviteAudience: String, CaseIterable, Equatable, Sendable {
+  case anyone, partner, crew, family
+
+  public init(plan: FirstPlan?) {
+    guard let plan else { self = .anyone; return }
+    if !plan.trip { self = .partner; return }
+    switch plan.party {
+    case .couple: self = .partner
+    case .friends: self = .crew
+    case .family: self = .family
+    case .solo, nil: self = .anyone
+    }
+  }
+
+  public var copyKeys: (title: String, body: String, share: String, shareMessage: String) {
+    switch self {
+    case .anyone: ("friendInvite.title", "friendInvite.body", "friendInvite.share", "friendInvite.shareMessage")
+    case .partner: ("friendInvite.titlePartner", "friendInvite.bodyPartner", "friendInvite.sharePartner", "friendInvite.shareMessagePartner")
+    case .crew: ("friendInvite.titleCrew", "friendInvite.bodyCrew", "friendInvite.shareCrew", "friendInvite.shareMessageCrew")
+    case .family: ("friendInvite.titleFamily", "friendInvite.bodyFamily", "friendInvite.shareFamily", "friendInvite.shareMessageFamily")
+    }
   }
 }

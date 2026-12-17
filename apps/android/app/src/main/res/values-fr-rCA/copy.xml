@@ -1946,16 +1946,30 @@
     <string name="friendInvite_row" formatted="false">Inviter des amis</string>
     <string name="friendInvite_title" formatted="false">Offrez Shelvr, gagnez Pro</string>
     <string name="friendInvite_body" formatted="false">Partagez votre code. Quand un ami s’inscrit avec ce code et qu’il enregistre un lieu le deuxième jour, vous recevez un mois de Pro offert.</string>
-    <string name="friendInvite_limit" formatted="false">Jusqu’à 12 mois offerts par an.</string>
+    <string name="friendInvite_limit" formatted="false">Jusqu’à 3 mois offerts sur 12 mois glissants. Chaque case se libère un an après son utilisation.</string>
+    <string name="friendInvite_slotsSummary" formatted="false">Mois offerts utilisés ces 12 derniers mois : %{claimed} sur %{cap}</string>
+    <string name="friendInvite_slotMonth" formatted="false">1 mois</string>
+    <string name="friendInvite_slotClaimed" formatted="false">Mois utilisé</string>
+    <string name="friendInvite_slotWaiting" formatted="false">En attente du jour 2</string>
+    <string name="friendInvite_slotOpen" formatted="false">Libre</string>
+    <string name="friendInvite_copyCode" formatted="false">Copier</string>
+    <string name="friendInvite_copied" formatted="false">Copié</string>
     <string name="friendInvite_alreadyPro" formatted="false">Déjà Pro ou en essai gratuit ? Votre mois offert commence à la fin, donc vous ne le verrez pas tant que votre abonnement se renouvelle.</string>
     <string name="friendInvite_codeLabel" formatted="false">Votre code</string>
     <string name="friendInvite_share" formatted="false">Partager l’invitation</string>
     <string name="friendInvite_shareMessage" formatted="false">Rejoignez-moi sur Shelvr. L’app enregistre sur une carte les lieux des reels et des TikToks. Mon code d’invitation est %{code} : %{link}</string>
-    <plurals name="friendInvite_earnedCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
-        <item quantity="one">%{formattedCount} mois gagné</item>
-        <item quantity="many">%{formattedCount} mois gagnés</item>
-        <item quantity="other">%{formattedCount} mois gagnés</item>
-    </plurals>
+    <string name="friendInvite_titlePartner" formatted="false">Préparez vos soirées à deux</string>
+    <string name="friendInvite_bodyPartner" formatted="false">Envoyez votre code à votre partenaire. Quand il ou elle s’inscrit et qu’il ou elle enregistre un lieu le deuxième jour, vous recevez un mois de Pro offert.</string>
+    <string name="friendInvite_sharePartner" formatted="false">Inviter votre partenaire</string>
+    <string name="friendInvite_shareMessagePartner" formatted="false">J’enregistre nos adresses de soirées en amoureux sur Shelvr. Rejoignez-moi avec mon code d’invitation %{code} : %{link}</string>
+    <string name="friendInvite_titleCrew" formatted="false">Embarquez votre bande sur Shelvr</string>
+    <string name="friendInvite_bodyCrew" formatted="false">Envoyez votre code aux amis avec qui vous voyagez. Quand l’un d’eux s’inscrit et qu’il enregistre un lieu le deuxième jour, vous recevez un mois de Pro offert.</string>
+    <string name="friendInvite_shareCrew" formatted="false">Inviter votre bande</string>
+    <string name="friendInvite_shareMessageCrew" formatted="false">J’enregistre des adresses pour nos voyages sur Shelvr. Rejoignez-moi avec mon code d’invitation %{code} : %{link}</string>
+    <string name="friendInvite_titleFamily" formatted="false">Embarquez la famille sur Shelvr</string>
+    <string name="friendInvite_bodyFamily" formatted="false">Envoyez votre code à votre famille. Quand l’un d’eux s’inscrit et qu’il enregistre un lieu le deuxième jour, vous recevez un mois de Pro offert.</string>
+    <string name="friendInvite_shareFamily" formatted="false">Inviter la famille</string>
+    <string name="friendInvite_shareMessageFamily" formatted="false">J’enregistre des adresses pour nos voyages en famille sur Shelvr. Rejoignez-moi avec mon code d’invitation %{code} : %{link}</string>
     <plurals name="friendInvite_waitingCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
         <item quantity="one">%{formattedCount} ami en attente du jour 2</item>
         <item quantity="many">%{formattedCount} amis en attente du jour 2</item>
