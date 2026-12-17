@@ -57,7 +57,13 @@ function deviceByToken(base: ReturnType<typeof newConvexTest>, token: string) {
 
 describe("push device tokens", () => {
   it("move to another account only when disabled or proven by the install secret, and refuse with a stable error code", async () => {
-    const seen = { refused: 0, moved: 0, movedDisabled: 0, movedProven: 0 };
+    const seen = {
+      refused: 0,
+      moved: 0,
+      movedDisabled: 0,
+      movedProven: 0,
+      unregistered: 0,
+    };
     await fc.assert(
       fc.asyncProperty(
         fc.array(step, { minLength: 1, maxLength: 14 }),
@@ -70,11 +76,24 @@ describe("push device tokens", () => {
 
           for (const s of steps) {
             if (s.do === "unregister") {
+              const before = await device(s.token);
+              const retires =
+                before !== null &&
+                before.enabled &&
+                before.registrationId === REGISTRATION &&
+                before.installSecretHash === (await sha256Hex(s.secret));
               await base.mutation(api.notifications.unregisterInstallation, {
                 token: s.token,
                 installSecret: s.secret,
                 registrationId: REGISTRATION,
               });
+              const after = await device(s.token);
+              if (retires) {
+                seen.unregistered++;
+                expect(after).toEqual({ ...before, enabled: false });
+              } else {
+                expect(after).toEqual(before);
+              }
               continue;
             }
             const before = await device(s.token);
@@ -125,6 +144,7 @@ describe("push device tokens", () => {
     expect(seen.refused).toBeGreaterThan(0);
     expect(seen.movedDisabled).toBeGreaterThan(0);
     expect(seen.movedProven).toBeGreaterThan(0);
+    expect(seen.unregistered).toBeGreaterThan(0);
   });
 });
 
@@ -189,7 +209,7 @@ describe("weekly digest sweep", () => {
           expect(prepared.sort()).toEqual([...due].sort());
         },
       ),
-      { numRuns: 14 },
+      { numRuns: 14, examples: [[DUE_DIGEST_BATCH_SIZE + 1, 0]] },
     );
     expect(chained).toBeGreaterThan(0);
   });

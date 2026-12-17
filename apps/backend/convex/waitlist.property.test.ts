@@ -285,7 +285,7 @@ describe("waitlist", () => {
       fc.asyncProperty(
         fc.option(fc.string({ maxLength: 40 }), { nil: undefined }),
         async (secret) => {
-          fc.pre(secret !== SECRET);
+          fc.pre(secret?.replace(/^[\t\n\r ]+|[\t\n\r ]+$/g, "") !== SECRET);
           secrets++;
           const calls: ProviderCall[] = [];
           stubProvider({ current: "ok" }, calls);
