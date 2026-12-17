@@ -5,12 +5,28 @@ public nonisolated struct InviteState: Decodable, Equatable, Sendable {
   public let redeemUntil: Double?
   public let earnedMonths: Int
   public let pendingFriends: Int
+  public let yearlyCap: Int
+  public let claimedThisYear: Int
 
-  public init(code: String?, redeemUntil: Double?, earnedMonths: Int, pendingFriends: Int) {
+  public init(
+    code: String?, redeemUntil: Double?, earnedMonths: Int, pendingFriends: Int,
+    yearlyCap: Int, claimedThisYear: Int
+  ) {
     self.code = code
     self.redeemUntil = redeemUntil
     self.earnedMonths = earnedMonths
     self.pendingFriends = pendingFriends
+    self.yearlyCap = yearlyCap
+    self.claimedThisYear = claimedThisYear
+  }
+
+  public var slots: [InviteSlot] {
+    let cap = max(yearlyCap, 0)
+    let claimed = min(max(claimedThisYear, 0), cap)
+    let waiting = min(max(pendingFriends, 0), cap - claimed)
+    return Array(repeating: .claimed, count: claimed)
+      + Array(repeating: .waiting, count: waiting)
+      + Array(repeating: .open, count: cap - claimed - waiting)
   }
 
   public func canRedeem(at date: Date) -> Bool {
@@ -23,6 +39,8 @@ public nonisolated struct InviteState: Decodable, Equatable, Sendable {
     return redeemUntil / 1000 - date.timeIntervalSince1970
   }
 }
+
+public nonisolated enum InviteSlot: Equatable, Sendable { case claimed, waiting, open }
 
 public nonisolated enum InviteRedeemStatus: String, Decodable, Sendable {
   case applied

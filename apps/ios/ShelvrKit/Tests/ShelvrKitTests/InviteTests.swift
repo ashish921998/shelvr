@@ -3,17 +3,17 @@ import Testing
 @testable import ShelvrKit
 
 @Test func inviteRedeemRowShowsOnlyBeforeTheDeadline() {
-  let state = InviteState(code: nil, redeemUntil: 2_000_000, earnedMonths: 0, pendingFriends: 0)
+  let state = InviteState(code: nil, redeemUntil: 2_000_000, earnedMonths: 0, pendingFriends: 0, yearlyCap: 3, claimedThisYear: 0)
   #expect(state.canRedeem(at: Date(timeIntervalSince1970: 1_999)))
   #expect(!state.canRedeem(at: Date(timeIntervalSince1970: 2_000)))
-  #expect(!InviteState(code: nil, redeemUntil: nil, earnedMonths: 0, pendingFriends: 0).canRedeem(at: .now))
+  #expect(!InviteState(code: nil, redeemUntil: nil, earnedMonths: 0, pendingFriends: 0, yearlyCap: 3, claimedThisYear: 0).canRedeem(at: .now))
 }
 
 @Test func inviteRedeemRowKnowsWhenItCloses() {
-  let state = InviteState(code: nil, redeemUntil: 2_000_000, earnedMonths: 0, pendingFriends: 0)
+  let state = InviteState(code: nil, redeemUntil: 2_000_000, earnedMonths: 0, pendingFriends: 0, yearlyCap: 3, claimedThisYear: 0)
   #expect(state.secondsUntilRedeemCloses(at: Date(timeIntervalSince1970: 1_500)) == 500)
   #expect(state.secondsUntilRedeemCloses(at: Date(timeIntervalSince1970: 2_000)) == nil)
-  #expect(InviteState(code: nil, redeemUntil: nil, earnedMonths: 0, pendingFriends: 0).secondsUntilRedeemCloses(at: .now) == nil)
+  #expect(InviteState(code: nil, redeemUntil: nil, earnedMonths: 0, pendingFriends: 0, yearlyCap: 3, claimedThisYear: 0).secondsUntilRedeemCloses(at: .now) == nil)
 }
 
 @Test func inviteStatusesDecodeAndMapToCopyKeys() throws {
@@ -44,4 +44,16 @@ import Testing
 @Test func createInviteResultDecodesTheCode() throws {
   let result = try JSONDecoder().decode(InviteCreateResult.self, from: Data(#"{"code":"AB2CDE3F"}"#.utf8))
   #expect(result.code == "AB2CDE3F")
+}
+
+private func slotState(pending: Int, claimed: Int) -> [InviteSlot] {
+  InviteState(code: nil, redeemUntil: nil, earnedMonths: claimed, pendingFriends: pending, yearlyCap: 3, claimedThisYear: claimed).slots
+}
+
+@Test func inviteSlotsFillClaimedThenWaitingThenOpen() {
+  #expect(slotState(pending: 0, claimed: 0) == [.open, .open, .open])
+  #expect(slotState(pending: 1, claimed: 1) == [.claimed, .waiting, .open])
+  #expect(slotState(pending: 5, claimed: 1) == [.claimed, .waiting, .waiting])
+  #expect(slotState(pending: 2, claimed: 3) == [.claimed, .claimed, .claimed])
+  #expect(slotState(pending: 0, claimed: 9) == [.claimed, .claimed, .claimed])
 }
