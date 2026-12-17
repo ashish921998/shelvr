@@ -33,8 +33,8 @@ struct FriendInviteSheet: View {
           } else {
             ProgressView().frame(maxWidth: .infinity)
           }
-          if state.earnedMonths > 0 { stat("friendInvite.earned", state.earnedMonths) }
-          if state.pendingFriends > 0 { stat("friendInvite.waiting", state.pendingFriends) }
+          if state.earnedMonths > 0 { Text(copy("friendInvite.earnedCount", count: state.earnedMonths)) }
+          if state.pendingFriends > 0 { Text(copy("friendInvite.waitingCount", count: state.pendingFriends)) }
         }
         .padding(ShelvrStyle.Space.screen)
       }
@@ -43,10 +43,6 @@ struct FriendInviteSheet: View {
       .navigationBarTitleDisplayMode(.inline)
     }
     .task { code = state.code; if code == nil { await load() } }
-  }
-
-  private func stat(_ key: String, _ value: Int) -> some View {
-    HStack { Text(copy(key)); Spacer(); Text(value.formatted()).monospacedDigit().bold() }
   }
 
   private func load() async {
