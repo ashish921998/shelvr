@@ -12,6 +12,7 @@ import Testing
   var linkSessions: [String?] = []
   var sentNotes: [String] = []
   var noteSources: [SaveSource] = []
+  var sentPlaces: [String] = []
   var refuseLink = false
   var refusalCode = "pro_required"
   var onLink: (() throws -> Void)?
@@ -31,6 +32,11 @@ import Testing
     try checkpoint()
     sentNotes.append(operationID + ":" + text)
     noteSources.append(source)
+  }
+
+  func savePlace(_ place: PickedPlace, operationID: String, source: SaveSource?, checkpoint: () throws -> Void) throws {
+    try checkpoint()
+    sentPlaces.append("\(operationID):\(place.name):\(source?.rawValue ?? "")")
   }
 
   func savePhoto(_ photo: ImportPhoto, operationID: String, source: SaveSource, analyticsSessionID: String?, checkpoint: () throws -> Void) async throws -> String {
@@ -71,6 +77,25 @@ private final class RecordingPhotoMutations: PhotoMutationClient {
     #expect(saver.sentNotes == ["\(note.operationID):Café près du parc"])
     #expect(saver.noteSources == [.shareExtension])
     #expect(saver.sentLinks.isEmpty)
+  }
+}
+
+@MainActor @Test func pickedPlacesFromTheShareSheetAndSiriSaveAsPlacesNotNotes() async throws {
+  try await withShareInbox { inbox in
+    try inbox.activate("first")
+    let place = PickedPlace(name: "Tartine", city: "San Francisco", address: "600 Guerrero St", lat: 37.76, lng: -122.42,
+      category: "Bakery")
+    let shared = try place.payload(operationID: "place:a")
+    let spoken = try place.payload(operationID: "place:b", siri: true)
+    let stage = try inbox.stage(owner: "first")
+    try inbox.publish([shared, spoken], in: stage)
+    let saver = RecordingShareSaver()
+    let processor = ShareInboxProcessor(inbox: inbox, saver: saver)
+    var siriCalls = 0
+    #expect(try await processor.drain(owner: "first", deliverSiri: { _, _, _ in siriCalls += 1 }) == nil)
+    #expect(saver.sentPlaces.sorted() == ["place:a:Tartine:share_extension", "place:b:Tartine:siri"])
+    #expect(saver.sentNotes.isEmpty)
+    #expect(siriCalls == 0)
   }
 }
 

@@ -12,6 +12,7 @@ struct AddSpotsView: View {
     ScrollView {
       VStack(alignment: .leading, spacing: 16) {
         row("/add", "addSheet.pasteLink", detail: copy("addSheet.pasteLinkHint"), symbol: "link", palette: palette)
+        row("/add-place", "placeSearch.title", detail: nil, symbol: "mappin.and.ellipse", palette: palette)
 
         LazyVGrid(columns: columns, alignment: .leading, spacing: 8) {
           tile("/add", "addSheet.googleMapsList", "map", palette: palette)

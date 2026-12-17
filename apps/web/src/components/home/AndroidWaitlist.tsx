@@ -27,7 +27,7 @@ const tones = {
 };
 
 type AndroidWaitlistProps = {
-  source: "hero" | "plan" | "bio";
+  source: "hero" | "plan" | "bio" | "invite";
   tone: keyof typeof tones;
 };
 
