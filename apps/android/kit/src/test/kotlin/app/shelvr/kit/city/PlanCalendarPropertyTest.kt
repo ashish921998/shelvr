@@ -9,7 +9,7 @@ class PlanCalendarPropertyTest {
     private data class Venue(val name: String, val lat: Double, val lng: Double, val appleId: String?)
 
     private val addresses = listOf(41.39 to 2.17, 41.40 to 2.18)
-    private val names = listOf("Bar", "Café", "Bodega")
+    private val names = listOf("Bar", "Café  Central", " Café Central", "Bodega", "Long ".repeat(30))
     private val appleIds = listOf("I1", "I2", "I3", null)
 
     private fun Random.venue(): Venue {
@@ -17,16 +17,19 @@ class PlanCalendarPropertyTest {
         return Venue(names.random(this), lat, lng, appleIds.random(this))
     }
 
+    private fun asServerStores(name: String): String = name.split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ").take(80)
+
     private fun sameVenue(saved: Venue, picked: Venue): Boolean {
         if (saved.lat != picked.lat || saved.lng != picked.lng) return false
         if (saved.appleId != null && picked.appleId != null) return saved.appleId == picked.appleId
-        return saved.name == picked.name
+        return asServerStores(saved.name) == asServerStores(picked.name)
     }
 
     @Test
     fun aSavedPlanMatchesAnEveningOnlyWhenEveryStopIsTheSameVenueInOrder() {
         val random = Random(20261217)
         var sameAddressOtherVenue = 0
+        var renamedOnSave = 0
         repeat(2_000) {
             val saved = List(random.nextInt(1, 4)) { random.venue() }
             val picked = saved.map { if (random.nextBoolean()) it else random.venue() }
@@ -35,7 +38,7 @@ class PlanCalendarPropertyTest {
                 "p",
                 "Barcelona",
                 "2026-12-05",
-                saved.map { SavedDatePlan.Stop(it.name, it.lat, it.lng, appleId = it.appleId) },
+                saved.map { SavedDatePlan.Stop(asServerStores(it.name), it.lat, it.lng, appleId = it.appleId) },
             )
             val evening = picked.map {
                 EveningStop(slot = "first", source = "saved", name = it.name, lat = it.lat, lng = it.lng, appleId = it.appleId)
@@ -44,8 +47,10 @@ class PlanCalendarPropertyTest {
             if (saved.zip(picked).any { (a, b) -> a.lat == b.lat && a.lng == b.lng && !sameVenue(a, b) }) {
                 sameAddressOtherVenue++
             }
+            if (saved.zip(picked).any { (a, b) -> a.appleId == null && sameVenue(a, b) && a.name != b.name }) renamedOnSave++
             assertEquals("$saved vs $picked", expected, plan.matches(evening))
         }
         assertTrue(sameAddressOtherVenue > 0)
+        assertTrue(renamedOnSave > 0)
     }
 }

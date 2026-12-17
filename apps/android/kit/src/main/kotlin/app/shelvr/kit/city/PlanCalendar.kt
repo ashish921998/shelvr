@@ -19,6 +19,11 @@ data class CalendarTrip(
 
 data class CalendarTripDay(val trip: CalendarTrip, val day: Int)
 
+private const val MAX_STOP_NAME_CHARS = 80
+private val STOP_NAME_SPACES = Regex("(?U)\\s+")
+
+private fun storedStopName(name: String): String = name.replace(STOP_NAME_SPACES, " ").trim().take(MAX_STOP_NAME_CHARS).trimEnd()
+
 @Serializable
 data class SavedDatePlan(
     @SerialName("_id") val id: String,
@@ -31,7 +36,7 @@ data class SavedDatePlan(
         fun matches(other: EveningStop): Boolean {
             if (lat != other.lat || lng != other.lng) return false
             if (appleId != null && other.appleId != null) return appleId == other.appleId
-            return name == other.name
+            return storedStopName(name) == storedStopName(other.name)
         }
     }
 
