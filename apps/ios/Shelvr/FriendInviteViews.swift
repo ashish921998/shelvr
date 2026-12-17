@@ -74,7 +74,7 @@ struct RedeemInviteSheet: View {
   var body: some View {
     ScrollView {
       form
-        .foregroundStyle(palette.foreground).padding(24).padding(.top, 8)
+        .foregroundStyle(palette.foreground).padding(ShelvrStyle.Space.focus).padding(.top, ShelvrStyle.Space.related)
         .fixedSize(horizontal: false, vertical: true)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
     }
@@ -101,8 +101,8 @@ struct RedeemInviteSheet: View {
         .focused($focused)
         .disabled(attempt == .sending || attempt == .applied)
         .onSubmit(submit)
-        .padding(.horizontal, 16).frame(minHeight: 52)
-        .background(palette.surface, in: .rect(cornerRadius: 14))
+        .padding(.horizontal, ShelvrStyle.Space.inset).frame(minHeight: ShelvrStyle.compactPrimaryHeight)
+        .background(palette.surface, in: .rect(cornerRadius: ShelvrStyle.Radius.tile))
         .accessibilityIdentifier("invite-code-field")
       if let key = attempt.copyKey {
         Text(copy(key)).font(.subheadline).foregroundStyle(attempt == .applied ? palette.foreground : palette.danger)
@@ -115,7 +115,7 @@ struct RedeemInviteSheet: View {
       }
       .buttonStyle(ShelvrPrimaryStyle())
       .disabled(attempt == .sending || (attempt != .applied && code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
-      .padding(.top, 4)
+      .padding(.top, ShelvrStyle.Space.tight)
     }
   }
 
