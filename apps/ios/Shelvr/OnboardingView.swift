@@ -96,9 +96,8 @@ struct OnboardingForm: View {
   @State private var entered = Date()
   @State private var unavailable = false
   @State private var invite: InviteState?
-  @State private var inviting = false
-  @State private var invited = false
   @State private var inviteDue = false
+  @State private var inviteOffered = false
   @State private var cityQuery = ""
   @State private var practiceShare = false
   @State private var openerPages = Set<Int>()
@@ -230,7 +229,7 @@ struct OnboardingForm: View {
         }.paletteSheet()
       }
       .sheet(isPresented: $paywall, onDismiss: {
-        if purchased || free || unavailable { finish(offerInvite: !invited) } else if !invited { inviteDue = true; offerDueInvite() }
+        if purchased || free || unavailable { finish(offerInvite: !inviteOffered) } else { inviteDue = true }
       }) {
         BillingSheet(destination: .paywall, placement: "onboarding", goalVariables: goalVariables,
           availabilityChanged: { available in
@@ -238,10 +237,7 @@ struct OnboardingForm: View {
             if !available { paywall = false }
           }, confirmed: { purchased = true })
       }
-      .sheet(isPresented: $inviting) {
-        if let invite { FriendInviteSheet(state: invite, plan: answers.plan).paletteSheet() }
-      }
-      .onChange(of: invite == nil) { if invite == nil { inviting = false } else { offerDueInvite() } }
+      .inviteOffer(invite, audience: InviteAudience(plan: answers.plan), isDue: inviteDue && !paywall, offered: $inviteOffered)
       .task(id: account) {
         guard account != nil else { return }
         do {
@@ -524,13 +520,6 @@ struct OnboardingForm: View {
     return progress.paywallVariables(cityName: city.map { copy($0.cityKey) }, copy: copy)
   }
 
-  private func offerDueInvite() {
-    guard inviteDue, invite != nil, !paywall else { return }
-    inviteDue = false
-    invited = true
-    inviting = true
-  }
-
   private func finish(offerInvite: Bool = false) {
     guard let account else { return }
     var finale = answers
@@ -565,8 +554,7 @@ private struct OnboardingAllSet: View {
   @State private var invite: InviteState?
   @State private var redeemClock = Date.now
   @State private var redeeming = false
-  @State private var inviting = false
-  @State private var offered = false
+  @State private var inviteOffered = false
 
   var body: some View {
     ScrollView {
@@ -601,12 +589,7 @@ private struct OnboardingAllSet: View {
       .padding(.horizontal, ShelvrStyle.Space.focus).padding(.vertical, ShelvrStyle.Space.related).background(palette.background)
     }
     .sheet(isPresented: $redeeming) { RedeemInviteSheet().paletteSheet() }
-    .sheet(isPresented: $inviting) {
-      if let invite { FriendInviteSheet(state: invite, plan: answers.plan).paletteSheet() }
-    }
-    .onChange(of: invite == nil, initial: true) {
-      if invite == nil { inviting = false } else if answers.offerInvite, !offered { offered = true; inviting = true }
-    }
+    .inviteOffer(invite, audience: InviteAudience(plan: answers.plan), isDue: answers.offerInvite, offered: $inviteOffered)
     .task(id: invite?.redeemUntil) {
       while true {
         let now = Date.now
