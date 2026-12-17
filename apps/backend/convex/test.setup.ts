@@ -30,14 +30,6 @@ export async function patchSave(
   await syncSavePlace(ctx, id);
 }
 
-export async function deleteSave(
-  ctx: MutationCtx,
-  id: Id<"items">,
-): Promise<void> {
-  await ctx.db.delete(id);
-  await syncSavePlace(ctx, id);
-}
-
 export async function storeCurrentPins(
   t: ReturnType<typeof newConvexTest>,
   args: Omit<FunctionArgs<typeof internal.placePins.storePins>, "version">,

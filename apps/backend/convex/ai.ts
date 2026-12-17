@@ -1340,27 +1340,10 @@ async function handleProcessingFailure(
   return timedOut ? null : errorCategory;
 }
 
-async function refreshClaimed(
-  ctx: ActionCtx,
-  args: { itemId: Id<"items">; runId?: string; refresh?: boolean },
-): Promise<boolean> {
-  if (args.refresh !== true) {
-    return true;
-  }
-  if (args.runId === undefined) {
-    return false;
-  }
-  return await ctx.runMutation(internal.items.claimNoteRefresh, {
-    itemId: args.itemId,
-    runId: args.runId,
-  });
-}
-
 export const processItem = internalAction({
   args: {
     itemId: v.id("items"),
     runId: v.optional(v.string()),
-    refresh: v.optional(v.boolean()),
     captureContext: v.optional(v.string()),
     previewShare: v.optional(v.boolean()),
   },
@@ -1377,9 +1360,6 @@ export const processItem = internalAction({
         return null;
       }
       itemType = item.type;
-      if (!(await refreshClaimed(ctx, args))) {
-        return null;
-      }
       const allSpaces = await ctx.runQuery(internal.spaces.listSpacesInternal, {
         userId: item.userId,
       });
@@ -1425,7 +1405,6 @@ export const processItem = internalAction({
       const model = (await stillAllowed(ctx, allowedAtStart, item))
         ? outcome.result
         : undefined;
-      const keepTitle = args.refresh === true;
       const reading = readingOf(
         item,
         outcome,
@@ -1438,7 +1417,6 @@ export const processItem = internalAction({
       const finalized = await ctx.runMutation(internal.items.finalizeItem, {
         itemId: args.itemId,
         runId: args.runId,
-        keepTitle,
         reading,
         classification,
       });
@@ -1466,7 +1444,7 @@ export const processItem = internalAction({
           })
         : [];
 
-      if (args.refresh === true || !model) {
+      if (!model) {
         await scheduleSteeringFor(ctx, args.itemId, autoFiled);
         return null;
       }
@@ -1483,13 +1461,6 @@ export const processItem = internalAction({
         durationMs: Date.now() - startedAt,
       });
     } catch (error) {
-      if (args.refresh === true) {
-        logEvent("warn", "note_refresh_failed", {
-          item_id: args.itemId,
-          error_category: summarizeError(error),
-        });
-        return null;
-      }
       const rethrowCategory = await handleProcessingFailure(ctx, args, error, {
         itemType,
         posterStorageId,

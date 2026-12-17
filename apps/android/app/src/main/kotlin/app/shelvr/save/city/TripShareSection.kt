@@ -56,6 +56,11 @@ internal class TripSharing : ViewModel() {
         ready = url
     })
 
+    fun invite(backend: CityBackend, id: String, deployment: java.net.URI, existing: String?) {
+        val url = existing?.let { TripShare.url(deployment, it) }
+        if (url != null) ready = url else create(backend, id, deployment)
+    }
+
     fun revoke(backend: CityBackend, id: String, token: String) {
         if (revoking) return
         revoking = true

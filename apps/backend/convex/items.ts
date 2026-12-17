@@ -2044,26 +2044,6 @@ function ownsRun(item: Doc<"items">, runId: string | undefined): boolean {
   return item.processingRunId === runId;
 }
 
-export const claimNoteRefresh = internalMutation({
-  args: { itemId: v.id("items"), runId: v.string() },
-  returns: v.boolean(),
-  handler: async (ctx, args) => {
-    const item = await ctx.db.get(args.itemId);
-    if (
-      item === null ||
-      item.type !== "note" ||
-      item.status !== "ready" ||
-      !ownsRun(item, args.runId)
-    ) {
-      return false;
-    }
-    const { ok } = await rateLimiter.limit(ctx, "noteRefresh", {
-      key: item.userId,
-    });
-    return ok;
-  },
-});
-
 export const finalizeItem = internalMutation({
   args: {
     itemId: v.id("items"),
