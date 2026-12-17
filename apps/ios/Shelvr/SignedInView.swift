@@ -157,7 +157,7 @@ struct SignedInView: View {
         case "add-place":
           AddPlaceView { city in
             guard path.last == link else { return }
-            path = [.city(city)]
+            path = PlanRoutes.pathAfterPlaceSave(path, otherwise: .city(city))
           }
         case "passport-story": PassportStoryView()
         case "trips": TripsTabView()
@@ -200,7 +200,7 @@ struct SignedInView: View {
         case "add":
           PasteLinkView { id in
             guard path.last == link, let spots = AppLink("/spots/" + id) else { return }
-            path = [spots]
+            path = PlanRoutes.pathAfterSave(path, reveal: spots)
           }
         case "library-search":
           LibrarySearchView(seed: access.pro ? $librarySearchSeed : .constant(nil), history: $recentSearches)
@@ -209,7 +209,10 @@ struct SignedInView: View {
         case "saves": LibraryView(screen: .saves)
         case "review-saves": LibraryView(screen: .review)
         case "spots" where link.path.count == 2:
-          SaveSpotRevealView(id: link.path[1]) { city in
+          SaveSpotRevealView(id: link.path[1], done: PlanRoutes.revealReturnsToPlan(path) ? {
+            guard path.last == link else { return }
+            path.removeLast()
+          } : nil) { city in
             guard path.last == link else { return }
             tab = .map
             path = city.map { [.city($0)] } ?? []
