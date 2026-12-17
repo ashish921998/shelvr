@@ -86,7 +86,9 @@ describe("instagramMedia", () => {
   ];
   const code = fc
     .stringMatching(/^[A-Za-z0-9_-]{1,12}$/)
-    .filter((c) => c !== "audio");
+    .filter(
+      (c) => !["audio", "reel", "reels", "p", "tv"].includes(c.toLowerCase()),
+    );
   const user = fc.stringMatching(/^u[a-z0-9._]{0,8}$/);
   const word = fc.constantFrom("reel", "reels", "p", "tv");
   const kindOf = (w: string) => (w === "reels" ? "reel" : w);

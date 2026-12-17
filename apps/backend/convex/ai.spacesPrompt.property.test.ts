@@ -1,6 +1,6 @@
 // @vitest-environment edge-runtime
 import * as fc from "fast-check";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { internal } from "@convex/_generated/api";
 
 import { MAX_SPACE_PROMPT_BYTES } from "./model/imagePolicy";
@@ -27,7 +27,12 @@ const LONE_SURROGATE =
   /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
 
 describe("the spaces block of a classification prompt", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   beforeEach(() => {
+    vi.stubEnv("POSTHOG_PROJECT_TOKEN", "");
     generateObject.mockReset();
     generateObject.mockResolvedValue({
       object: {
