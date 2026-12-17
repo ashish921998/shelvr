@@ -15,7 +15,7 @@ Older app versions have a bar with Calendar, Map and Explore instead. There, Exp
 - From Instagram, TikTok or Safari: tap Share on the post, then choose Shelvr. If Shelvr is not in the list, scroll the app row to the end, tap More, and turn Shelvr on or add it to Favorites.
 - In the app: tap Add, then "Paste a link", paste the link and tap Save.
 - Photo: tap Add, then Photo, and pick an image. Photo saves need Pro.
-- Notes: share plain text to Shelvr, or use Siri or the Shortcuts app ("Save a Note"). Siri and Shortcuts also have "Save a Link".
+- Places from text: share plain text to Shelvr, or tap Add > Add a place, and Shelvr searches Apple Maps for it. Pick the places to keep; text with no matching place saves nothing. Siri and Shortcuts have "Save a Place" (saves the top match) and "Save a Link". On iOS 27, Siri's "Save a Note" still saves a note.
 - While Shelvr reads a save, Library shows it under "Finding places…". When it is done, its places appear on the Map and under their city (Library, then Cities).
 - If a save failed or names no place, Library shows it under "Without a place". Open it and retry if the option appears. For a missing post, save a working public link instead. For an oversized image, save a smaller copy. Only ready saves can have places added or edited, and editing needs Pro.
 - Private or deleted posts cannot be read. Posts that only show a place in the video, without naming it in the caption or speech, may come back without places.

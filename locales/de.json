@@ -1841,5 +1841,13 @@
   "datePlan.needsSaves": "Speichere ein paar Restaurants, Cafés oder Bars in %{city} und plane dann ein Date.",
   "datePlan.savedGone": "Dieses Date ist nicht mehr in deinem Kalender.",
   "datePlan.stop": "Stopp %{number}",
-  "tripPlanner.showUnplanned": "Ungeplante Orte auf der Karte zeigen"
+  "tripPlanner.showUnplanned": "Ungeplante Orte auf der Karte zeigen",
+  "placeSearch.title": "Ort hinzufügen",
+  "placeSearch.prompt": "Nach einem Ort suchen",
+  "placeSearch.searching": "Orte werden gesucht…",
+  "placeSearch.pick": "Wähle die Orte zum Speichern",
+  "placeSearch.none": "Kein Ort gefunden",
+  "placeSearch.noneDetail": "Es wurde nichts gespeichert.",
+  "placeSearch.failed": "Suche fehlgeschlagen. Versuche es erneut",
+  "placeSearch.saved": "%{name} gespeichert"
 }
