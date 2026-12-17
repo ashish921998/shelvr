@@ -7,6 +7,7 @@ import SwiftUI
     case url(URL)
     case cover(URL, pixels: Int)
     case lookAround(MapPlace, size: CGFloat = 104)
+    case venue(MapPlace, size: CGFloat)
     case spot(CLLocationCoordinate2D)
 
     static func thumbnail(for place: MapPlace) -> Self {
@@ -18,6 +19,7 @@ import SwiftUI
       case .url(let url): "url " + url.absoluteString
       case .cover(let url, let pixels): "url \(pixels) " + url.absoluteString
       case .lookAround(let place, let size): "look \(Int(size)) " + place.id
+      case .venue(let place, let size): "venue \(Int(size)) " + place.id
       case .spot(let point): "spot \(point.latitude),\(point.longitude)"
       }
     }
@@ -45,6 +47,8 @@ import SwiftUI
       case .cover(let url, let pixels): try await Self.thumbnail(url, pixels: pixels)
       case .lookAround(let place, let size):
         try await Self.lookAround(appleId: place.appleId, at: .init(latitude: place.lat, longitude: place.lng), size: size)
+      case .venue(let place, let size):
+        try await Self.lookAround(appleId: place.appleId, at: nil, size: size)
       case .spot(let point): try await Self.lookAround(appleId: nil, at: point, size: 104)
       }
     }
@@ -64,13 +68,17 @@ import SwiftUI
     }
   }
 
-  private nonisolated static func lookAround(appleId: String?, at point: CLLocationCoordinate2D, size: CGFloat) async throws -> UIImage? {
+  private nonisolated static func lookAround(appleId: String?, at point: CLLocationCoordinate2D?, size: CGFloat) async throws -> UIImage? {
     var scene: MKLookAroundScene?
-    if let raw = appleId, let identifier = MKMapItem.Identifier(rawValue: raw),
-      let item = try? await MKMapItemRequest(mapItemIdentifier: identifier).mapItem {
-      scene = try? await MKLookAroundSceneRequest(mapItem: item).scene
+    if let raw = appleId, let identifier = MKMapItem.Identifier(rawValue: raw) {
+      do {
+        let item = try await MKMapItemRequest(mapItemIdentifier: identifier).mapItem
+        scene = try await MKLookAroundSceneRequest(mapItem: item).scene
+      } catch let error as MKError where error.code == .placemarkNotFound {
+      } catch where point != nil {
+      }
     }
-    if scene == nil {
+    if scene == nil, let point {
       scene = try await MKLookAroundSceneRequest(coordinate: point).scene
     }
     guard let scene else { return nil }
