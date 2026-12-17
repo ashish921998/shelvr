@@ -21,8 +21,10 @@ data class CalendarTripDay(val trip: CalendarTrip, val day: Int)
 
 private const val MAX_STOP_NAME_CHARS = 80
 
+private fun isServerSpace(c: Char): Boolean = c == '\uFEFF' || (c.isWhitespace() && c !in '\u001C'..'\u001F')
+
 private fun storedStopName(name: String): String =
-    name.map { if (it.isWhitespace()) ' ' else it }.joinToString("").split(' ').filter { it.isNotEmpty() }.joinToString(" ")
+    name.map { if (isServerSpace(it)) ' ' else it }.joinToString("").split(' ').filter { it.isNotEmpty() }.joinToString(" ")
         .take(MAX_STOP_NAME_CHARS).trimEnd()
 
 @Serializable

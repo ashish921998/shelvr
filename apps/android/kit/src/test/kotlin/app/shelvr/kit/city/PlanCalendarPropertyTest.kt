@@ -9,7 +9,7 @@ class PlanCalendarPropertyTest {
     private data class Venue(val name: String, val lat: Double, val lng: Double, val appleId: String?)
 
     private val addresses = listOf(41.39 to 2.17, 41.40 to 2.18)
-    private val names = listOf("Bar", "Café  Central", " Café Central", "Bodega", "Long ".repeat(30))
+    private val names = listOf("Bar", "Café  Central", " Café Central", "Café\uFEFFCentral", "Café\u001FCentral", "Bodega", "Long ".repeat(30))
     private val appleIds = listOf("I1", "I2", "I3", null)
 
     private fun Random.venue(): Venue {
@@ -17,7 +17,10 @@ class PlanCalendarPropertyTest {
         return Venue(names.random(this), lat, lng, appleIds.random(this))
     }
 
-    private fun asServerStores(name: String): String = name.split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ").take(80)
+    private val jsWhitespace = "\t\n\u000B\u000C\r \u00A0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF"
+
+    private fun asServerStores(name: String): String =
+        name.map { if (it in jsWhitespace) ' ' else it }.joinToString("").split(' ').filter { it.isNotEmpty() }.joinToString(" ").take(80).trimEnd()
 
     private fun sameVenue(saved: Venue, picked: Venue): Boolean {
         if (saved.lat != picked.lat || saved.lng != picked.lng) return false
