@@ -70,10 +70,25 @@ data class CityTrip(
     val name: String? = null,
     val listId: String? = null,
     val city: String,
+    val stay: Stay? = null,
+    val dayStarts: List<String?>? = null,
     val days: List<List<Stop>>,
     val unplanned: List<Stop>,
 ) {
     val placeCount: Int get() = days.sumOf { it.size }
+
+    val stayPoint: TripPoint?
+        get() {
+            val lat = stay?.lat ?: return null
+            val lng = stay.lng ?: return null
+            return TripPoint(lat, lng)
+        }
+
+    fun stops(on: Int): List<Stop> = if (on == 0) unplanned else days.getOrNull(on - 1).orEmpty()
+
+    fun dayStart(day: Int): Int? = TripTimeline.clock(dayStarts?.getOrNull(day - 1))
+
+    fun timeline(day: Int): TripDayTimeline = TripTimeline.day(stops(day), dayStart(day), stayPoint)
 
     @Serializable
     data class Stop(
@@ -87,7 +102,14 @@ data class CityTrip(
         val lat: Double,
         val lng: Double,
         val source: String? = null,
+        val itemId: String? = null,
+        val category: String? = null,
+        val slot: String? = null,
+        @Serializable(with = WholeNumber::class) val minutes: Int? = null,
     )
+
+    @Serializable
+    data class Stay(val name: String, val lat: Double? = null, val lng: Double? = null)
 }
 
 @Serializable

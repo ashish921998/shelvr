@@ -132,9 +132,7 @@ extension Backend {
     return try await shareTrip(id)
   }
 
-  public func tripShareURL(token: String) -> URL? {
-    SiriRevocations.site(for: environment.convexURL)?.appending(components: "trip", "shared", token)
-  }
+  public func tripShareURL(token: String) -> URL? { environment.tripShareURL(token: token) }
 
   public func cityTrip(_ id: String, sharedOnly: Bool = false) -> some AsyncSequence<CityTrip?, any Error> {
     let query = sharedOnly ? "tripPlannerData:getSharedTripPlan" : "tripPlannerData:getTripPlan"

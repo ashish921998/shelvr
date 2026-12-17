@@ -101,7 +101,7 @@ extension AppLink {
 
   public static func savedDate(_ plan: SavedDatePlan) -> AppLink {
     AppLink(path: ["date-plan"], query: [URLQueryItem(name: "city", value: plan.city), URLQueryItem(name: "date", value: plan.date),
-      URLQueryItem(name: "saved", value: plan._id)])
+      URLQueryItem(name: "saved", value: plan._id)] + (plan.listId.map { [URLQueryItem(name: "listId", value: $0)] } ?? []))
   }
 
   public enum PlanStart: Hashable, Sendable {

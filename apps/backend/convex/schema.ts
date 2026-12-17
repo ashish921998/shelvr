@@ -39,7 +39,7 @@ import {
   tripStayValidator,
   tripStopSourceValidator,
 } from "./model/tripPlan";
-import { savedDateStopValidator } from "./model/datePlan";
+import { dateKindValidator, savedDateStopValidator } from "./model/datePlan";
 import { visitSpotValidator } from "./model/placeVisits";
 
 export default defineSchema({
@@ -51,6 +51,7 @@ export default defineSchema({
     deleting: v.optional(v.boolean()),
     cityStampsClaimedAt: v.optional(v.number()),
     emailKey: v.optional(v.string()),
+    inviteRedeemedAt: v.optional(v.number()),
   })
     .index("email", ["email"])
     .index("phone", ["phone"])
@@ -571,6 +572,8 @@ export default defineSchema({
     city: v.string(),
     date: v.string(),
     stops: v.array(savedDateStopValidator),
+    listId: v.optional(v.id("sharedLists")),
+    kind: v.optional(dateKindValidator),
     createdAt: v.optional(v.number()),
   }).index("by_user_and_date", ["userId", "date"]),
 
@@ -758,6 +761,7 @@ export default defineSchema({
       v.literal("preview"),
       v.literal("footer"),
       v.literal("plan"),
+      v.literal("invite"),
       v.literal("unknown"),
     ),
     consentVersion: v.string(),
@@ -806,9 +810,8 @@ export default defineSchema({
       v.literal("rewarded"),
       v.literal("failed"),
     ),
-    checkAt: v.number(),
     dayTwoSaveAt: v.optional(v.number()),
-    grantJobId: v.optional(v.id("_scheduled_functions")),
+    grantRun: v.optional(v.number()),
     grantDueAt: v.optional(v.number()),
     claimedAt: v.optional(v.number()),
     coverUntil: v.optional(v.number()),

@@ -1,21 +1,13 @@
 import Foundation
 import Testing
+import UniFFI
 
 @testable import ConvexMobile
 @testable import ShelvrKit
-@testable import UniFFI
 
-final class ReconnectingFFI: UniFFI.MobileConvexClientProtocol, @unchecked Sendable {
+final class ReconnectingFFI: FakeFFI {
   private let lock = NSLock()
-  nonisolated(unsafe) private var provider: (any AuthTokenProvider)?
-
-  func action(name: String, args: [String: String]) async throws -> String { "null" }
-  func mutation(name: String, args: [String: String]) async throws -> String { "null" }
-  func query(name: String, args: [String: String]) async throws -> String { "null" }
-  func setAuth(token: String?) async throws {}
-  func subscribe(name: String, args: [String: String], subscriber: any UniFFI.QuerySubscriber)
-    async throws -> UniFFI.SubscriptionHandle
-  { fatalError("not used") }
+  private var provider: (any AuthTokenProvider)?
 
   func setAuthCallback(provider: (any AuthTokenProvider)?) async throws {
     lock.withLock { self.provider = provider }
@@ -28,10 +20,10 @@ final class ReconnectingFFI: UniFFI.MobileConvexClientProtocol, @unchecked Senda
   }
 }
 
-final class FlakyActionFFI: UniFFI.MobileConvexClientProtocol, @unchecked Sendable {
+final class FlakyActionFFI: FakeFFI {
   private let lock = NSLock()
-  nonisolated(unsafe) private var failures: [ClientError]
-  nonisolated(unsafe) private(set) var calls = 0
+  private var failures: [ClientError]
+  private(set) var calls = 0
 
   init(failing failures: [ClientError]) { self.failures = failures }
 
@@ -43,14 +35,6 @@ final class FlakyActionFFI: UniFFI.MobileConvexClientProtocol, @unchecked Sendab
     if let failure { throw failure }
     return #""Lisbon""#
   }
-  func mutation(name: String, args: [String: String]) async throws -> String { "null" }
-  func query(name: String, args: [String: String]) async throws -> String { "null" }
-  func setAuth(token: String?) async throws {}
-  func subscribe(name: String, args: [String: String], subscriber: any UniFFI.QuerySubscriber)
-    async throws -> UniFFI.SubscriptionHandle
-  { fatalError("not used") }
-  func setAuthCallback(provider: (any AuthTokenProvider)?) async throws {}
-  func reconnect() async throws -> String? { nil }
 }
 
 @Test(arguments: [
