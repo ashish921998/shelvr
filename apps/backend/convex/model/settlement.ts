@@ -50,7 +50,6 @@ export type Reading = Infer<typeof readingValidator>;
 export type Classification = Infer<typeof classificationValidator>;
 
 export const runFields = {
-  keepTitle: v.optional(v.boolean()),
   reading: readingValidator,
   classification: v.optional(classificationValidator),
 };
@@ -133,13 +132,8 @@ function settledWords(
     : readingWords(item, reading);
 }
 
-function settledTitle(
-  item: Doc<"items">,
-  keepTitle: boolean | undefined,
-  words: Words,
-): string | undefined {
-  return (item.titleSource === "user" || keepTitle === true) &&
-    item.title !== undefined
+function settledTitle(item: Doc<"items">, words: Words): string | undefined {
+  return item.titleSource === "user" && item.title !== undefined
     ? item.title
     : (words.title ?? item.title);
 }
@@ -165,7 +159,7 @@ export function completionPatch(
   const { reading } = run;
   const words = settledWords(item, run, aiAllowed);
   if (item.placesEdited) keepEditedPlaces(item, words);
-  const title = settledTitle(item, run.keepTitle, words);
+  const title = settledTitle(item, words);
   const earlier = item.enrichment === "partial" ? item : undefined;
   const content = reading.content || earlier?.content;
   return {

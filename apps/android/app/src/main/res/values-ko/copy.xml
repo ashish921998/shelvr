@@ -66,7 +66,6 @@
     <string name="errors_productPhoto" formatted="false">이 사진은 상품 검색에 사용할 수 없어요. 더 작은 유효한 사본을 저장해 주세요.</string>
     <string name="products_finding" formatted="false">링크 찾는 중…</string>
     <string name="products_shop" formatted="false">쇼핑</string>
-    <string name="products_retry" formatted="false">링크 찾기 — 다시 시도</string>
     <string name="products_noMatches" formatted="false">일치 항목 없음 — 다시 검색</string>
     <string name="item_untitledItem" formatted="false">제목 없는 항목</string>
     <string name="notifications_weeklyShelf" formatted="false">주간 책장</string>
@@ -336,7 +335,6 @@
     <string name="item_goneTitle" formatted="false">사라졌어요</string>
     <string name="item_goneBody" formatted="false">이 저장 항목은 더 이상 존재하지 않아요.</string>
     <string name="item_copyLink" formatted="false">링크 복사</string>
-    <string name="products_findLinks" formatted="false">링크 찾기</string>
     <string name="common_dismiss" formatted="false">무시</string>
     <string name="spaces_undoAdd" formatted="false">공간 추가 되돌리기</string>
     <string name="spaces_gone" formatted="false">이 공간은 더 이상 존재하지 않아요.</string>

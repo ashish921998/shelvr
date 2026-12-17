@@ -66,7 +66,6 @@
     <string name="errors_productPhoto" formatted="false">Cette photo ne convient pas à la recherche de produits. Enregistrez une copie valide plus petite.</string>
     <string name="products_finding" formatted="false">Recherche de liens…</string>
     <string name="products_shop" formatted="false">Acheter</string>
-    <string name="products_retry" formatted="false">Rechercher des liens — réessayer</string>
     <string name="products_noMatches" formatted="false">Aucune correspondance — relancer la recherche</string>
     <string name="item_untitledItem" formatted="false">Élément sans titre</string>
     <string name="notifications_weeklyShelf" formatted="false">Étagère hebdomadaire</string>
@@ -338,7 +337,6 @@
     <string name="item_goneTitle" formatted="false">Supprimé</string>
     <string name="item_goneBody" formatted="false">Ce contenu n\'existe plus.</string>
     <string name="item_copyLink" formatted="false">Copier le lien</string>
-    <string name="products_findLinks" formatted="false">Rechercher des liens</string>
     <string name="common_dismiss" formatted="false">Ignorer</string>
     <string name="spaces_undoAdd" formatted="false">Annuler l\'ajout à la collection</string>
     <string name="spaces_gone" formatted="false">Cette collection n\'existe plus.</string>

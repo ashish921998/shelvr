@@ -66,7 +66,6 @@
     <string name="errors_productPhoto" formatted="false">This photo can\'t be used for product search. Save a smaller, valid copy.</string>
     <string name="products_finding" formatted="false">Finding links…</string>
     <string name="products_shop" formatted="false">Shop</string>
-    <string name="products_retry" formatted="false">Find links — try again</string>
     <string name="products_noMatches" formatted="false">No matches — search again</string>
     <string name="item_untitledItem" formatted="false">Untitled item</string>
     <string name="notifications_weeklyShelf" formatted="false">Weekly shelf</string>
@@ -337,7 +336,6 @@
     <string name="item_goneTitle" formatted="false">Gone</string>
     <string name="item_goneBody" formatted="false">This save no longer exists.</string>
     <string name="item_copyLink" formatted="false">Copy link</string>
-    <string name="products_findLinks" formatted="false">Find links</string>
     <string name="common_dismiss" formatted="false">Dismiss</string>
     <string name="spaces_undoAdd" formatted="false">Undo add to space</string>
     <string name="spaces_gone" formatted="false">This space no longer exists.</string>

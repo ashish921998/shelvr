@@ -71,31 +71,7 @@ describe("classification after an edit", () => {
     expect(note?.searchText).toContain("oat milk");
   });
 
-  it("keeps the classifier title a note already has on a refresh", async () => {
-    const { t, userId } = await signedInUser(newConvexTest());
-    const id = await readyNote(t, userId, { processingRunId: "run-refresh" });
-
-    const outcome = await t.mutation(internal.items.finalizeItem, {
-      itemId: id,
-      runId: "run-refresh",
-      keepTitle: true,
-      reading: {},
-      classification: {
-        title: "Dairy restock plan",
-        description: "A longer shopping note",
-        tags: ["errands"],
-      },
-    });
-
-    expect(outcome).toBe("applied");
-    expect(await t.run((ctx) => ctx.db.get(id))).toMatchObject({
-      title: "Grocery reminder",
-      description: "A longer shopping note",
-      tags: ["errands"],
-    });
-  });
-
-  it("names an untitled note on a refresh", async () => {
+  it("names an untitled note", async () => {
     const { t, userId } = await signedInUser(newConvexTest());
     const id = await readyNote(t, userId, {
       title: undefined,
@@ -105,7 +81,6 @@ describe("classification after an edit", () => {
     await t.mutation(internal.items.finalizeItem, {
       itemId: id,
       runId: "run-refresh",
-      keepTitle: true,
       reading: {},
       classification: {
         title: "Dairy restock plan",

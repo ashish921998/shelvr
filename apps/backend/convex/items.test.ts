@@ -2681,7 +2681,7 @@ describe("stale processing runs", () => {
     );
   });
 
-  it("does not report a processed event for a ready note refresh", async () => {
+  it("does not report a processed event when a run settles a ready save", async () => {
     const t = newConvexTest();
     const itemId = await t.run((ctx) =>
       ctx.db.insert("items", {
@@ -2699,7 +2699,6 @@ describe("stale processing runs", () => {
     await t.mutation(internal.items.finalizeItem, {
       itemId,
       runId: "refresh-run",
-      keepTitle: true,
       reading: {},
       classification: {
         title: "Updated note",
