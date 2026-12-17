@@ -16,16 +16,17 @@ const DESCRIPTION = `${HEADLINE}. ${PITCH}`;
 export async function generateMetadata({
   params,
 }: PageProps): Promise<Metadata> {
-  const { code } = await params;
+  const code = inviteCodeFrom((await params).code);
+  const url = code === null ? undefined : `${APP_LINK_ORIGIN}/invite/${code}`;
   return {
     title: `${TITLE} — Shelvr`,
     description: DESCRIPTION,
-    alternates: { canonical: `${APP_LINK_ORIGIN}/invite/${code}` },
+    alternates: { canonical: url },
     robots: { index: false, follow: false },
     openGraph: {
       title: TITLE,
       description: DESCRIPTION,
-      url: `${APP_LINK_ORIGIN}/invite/${code}`,
+      url,
       siteName: "Shelvr",
     },
   };

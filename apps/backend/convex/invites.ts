@@ -184,11 +184,10 @@ export const checkInvite = internalMutation({
   returns: v.null(),
   handler: async (ctx, { inviteId }) => {
     const invite = await ctx.db.get(inviteId);
-    if (invite === null || invite.status !== "pending") return null;
-    const friend =
-      invite.friendId === undefined
-        ? null
-        : await liveOwner(ctx, invite.friendId);
+    if (invite?.status !== "pending" || invite.friendId === undefined) {
+      return null;
+    }
+    const friend = await liveOwner(ctx, invite.friendId);
     const referrer = await liveOwner(ctx, invite.referrerId);
     if (friend === null || referrer === null) {
       await ctx.db.patch(inviteId, { status: "lapsed" });
@@ -203,18 +202,16 @@ export const checkInvite = internalMutation({
       logEvent("info", "invite_lapsed", { reason: "no_day_two_save" });
       return null;
     }
-    await claimMonth(ctx, inviteId, referrer._id);
+    await claimMonth(ctx, invite);
     return null;
   },
 });
 
 async function claimMonth(
   ctx: MutationCtx,
-  inviteId: Id<"invites">,
-  referrerId: Id<"users">,
+  invite: Doc<"invites">,
 ): Promise<void> {
-  const invite = await ctx.db.get(inviteId);
-  if (invite === null) return;
+  const { _id: inviteId, referrerId } = invite;
   const now = Date.now();
   if (invite.claimedAt === undefined) {
     const claimed = await ctx.db
@@ -281,7 +278,7 @@ export const retryFailedReward = internalMutation({
   handler: async (ctx, { inviteId }) => {
     const invite = await ctx.db.get(inviteId);
     if (invite === null || invite.status !== "failed") return null;
-    await claimMonth(ctx, inviteId, invite.referrerId);
+    await claimMonth(ctx, invite);
     return null;
   },
 });
@@ -299,12 +296,7 @@ export const grantTarget = internalQuery({
     const invite = await grantingRun(ctx, inviteId, run);
     if (invite === null) return null;
     if ((await liveOwner(ctx, invite.referrerId)) === null) return null;
-    return {
-      referrerId: invite.referrerId,
-      ...(invite.coverUntil === undefined
-        ? {}
-        : { coverUntil: invite.coverUntil }),
-    };
+    return { referrerId: invite.referrerId, coverUntil: invite.coverUntil };
   },
 });
 
