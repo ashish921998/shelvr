@@ -664,6 +664,20 @@ private actor ProgressServer {
     }
   }
 
+  @Test func aFailedPinCheckRequestDoesNotEndTheCheck() async throws {
+    try await withShareInbox { inbox in
+      let clock = SheetClock()
+      let server = ProgressServer([.readyPair, .timeout, .locatedOneOfPair])
+      let session = try start(inbox, server, clock: clock)
+      await session.polling?.value
+      await clock.waitingForInterval.wait()
+      clock.interval.open()
+      await session.pinCheck?.value
+      #expect(session.state.result?.unmappedCount == 1)
+      #expect(await server.requests == 3)
+    }
+  }
+
   @Test func closingTheSheetStopsItsPinChecks() async throws {
     try await withShareInbox { inbox in
       let clock = SheetClock()
