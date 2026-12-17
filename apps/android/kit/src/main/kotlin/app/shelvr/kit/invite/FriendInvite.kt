@@ -41,6 +41,26 @@ sealed interface RedeemAttempt {
     data object Failed : RedeemAttempt
 
     val isApplied: Boolean get() = this == Settled(RedeemOutcome.APPLIED)
+
+    val canSubmit: Boolean get() = this == Idle || this == Failed || this is Settled && !isApplied
+
+    val saved: String
+        get() = when (this) {
+            Idle, Sending -> IDLE
+            Failed -> FAILED
+            is Settled -> outcome.status
+        }
+
+    companion object {
+        private const val IDLE = "idle"
+        private const val FAILED = "failed"
+
+        fun restore(saved: String): RedeemAttempt = when (saved) {
+            IDLE -> Idle
+            FAILED -> Failed
+            else -> Settled(RedeemOutcome.of(saved))
+        }
+    }
 }
 
 object FriendInvite {

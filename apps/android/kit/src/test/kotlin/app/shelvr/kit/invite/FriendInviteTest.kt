@@ -55,4 +55,22 @@ class FriendInviteTest {
     fun buildsTheInviteLink() {
         assertEquals("https://tryshelvr.app/invite/ABC123", FriendInvite.link("ABC123"))
     }
+
+    @Test
+    fun attemptSurvivesSaveAndRestore() {
+        val applied = RedeemAttempt.Settled(RedeemOutcome.APPLIED)
+        assertEquals(applied, RedeemAttempt.restore(applied.saved))
+        assertEquals(RedeemAttempt.Failed, RedeemAttempt.restore(RedeemAttempt.Failed.saved))
+        assertEquals(RedeemAttempt.Idle, RedeemAttempt.restore(RedeemAttempt.Sending.saved))
+        assertEquals(RedeemAttempt.Settled(RedeemOutcome.TOO_LATE), RedeemAttempt.restore("too_late"))
+    }
+
+    @Test
+    fun onlyAnUnsentOrRetryableAttemptCanSubmit() {
+        assertTrue(RedeemAttempt.Idle.canSubmit)
+        assertTrue(RedeemAttempt.Failed.canSubmit)
+        assertTrue(RedeemAttempt.Settled(RedeemOutcome.NOT_FOUND).canSubmit)
+        assertFalse(RedeemAttempt.Settled(RedeemOutcome.APPLIED).canSubmit)
+        assertFalse(RedeemAttempt.Sending.canSubmit)
+    }
 }

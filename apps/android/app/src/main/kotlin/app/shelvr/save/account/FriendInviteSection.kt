@@ -23,6 +23,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -62,6 +63,8 @@ private fun attemptMessage(attempt: RedeemAttempt): Int? = when (attempt) {
     }
 }
 
+private val AttemptSaver = Saver<RedeemAttempt, String>(save = { it.saved }, restore = { RedeemAttempt.restore(it) })
+
 @Composable
 internal fun FriendInviteRows(client: ConvexClientWithAuth<String>, account: String) {
     val state by produceState<InviteState?>(null, account) {
@@ -84,11 +87,10 @@ internal fun FriendInviteRows(client: ConvexClientWithAuth<String>, account: Str
 @Composable
 private fun RedeemSheet(client: ConvexClientWithAuth<String>, close: () -> Unit) {
     var code by rememberSaveable { mutableStateOf("") }
-    var attempt by remember { mutableStateOf<RedeemAttempt>(RedeemAttempt.Idle) }
+    var attempt by rememberSaveable(stateSaver = AttemptSaver) { mutableStateOf<RedeemAttempt>(RedeemAttempt.Idle) }
     val scope = rememberCoroutineScope()
-    val canSubmit = attempt == RedeemAttempt.Idle || attempt is RedeemAttempt.Settled && !attempt.isApplied || attempt == RedeemAttempt.Failed
     fun submit() {
-        if (!canSubmit || code.isBlank()) return
+        if (!attempt.canSubmit || code.isBlank()) return
         attempt = RedeemAttempt.Sending
         scope.launch {
             attempt = try {
@@ -116,7 +118,7 @@ private fun RedeemSheet(client: ConvexClientWithAuth<String>, close: () -> Unit)
             )
             Button(
                 onClick = { submit() },
-                enabled = canSubmit && code.isNotBlank(),
+                enabled = attempt.canSubmit && code.isNotBlank(),
                 modifier = Modifier.fillMaxWidth().testTag("redeem_apply"),
             ) { Text(stringResource(R.string.friendInvite_redeemSubmit)) }
             attemptMessage(attempt)?.let {
