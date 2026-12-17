@@ -204,25 +204,24 @@ export function parseSharerAccess(
     `rc_promo_${entitlementIdentifier.replaceAll(" ", "_")}_`,
   ];
   let promoUntil = 0;
+  let renewingUntil = 0;
   for (const [id, value] of Object.entries(subscriptions)) {
     const subscription = readRecord(value);
-    if (subscription?.expires_date == null || !isPromotion(id, subscription)) {
-      continue;
-    }
-    if (id === productId || proPromotions.some((name) => id.startsWith(name))) {
-      promoUntil = Math.max(promoUntil, parseDate(subscription.expires_date));
+    if (subscription?.expires_date == null) continue;
+    const expires = parseDate(subscription.expires_date);
+    if (!isPromotion(id, subscription)) {
+      if (expires > now && subscription.unsubscribe_detected_at == null) {
+        renewingUntil = Math.max(renewingUntil, expires);
+      }
+    } else if (
+      id === productId ||
+      proPromotions.some((name) => id.startsWith(name))
+    ) {
+      promoUntil = Math.max(promoUntil, expires);
     }
   }
-  const plan = readRecord(subscriptions[productId]);
-  if (
-    plan?.expires_date != null &&
-    plan.unsubscribe_detected_at == null &&
-    !isPromotion(productId, plan)
-  ) {
-    const renewsAt = parseDate(plan.expires_date);
-    if (renewsAt > now) {
-      return { kind: "renewing", until: renewsAt, promoUntil };
-    }
+  if (renewingUntil > 0) {
+    return { kind: "renewing", until: renewingUntil, promoUntil };
   }
   const active = snapshot.status === "lapsed" ? 0 : snapshot.expiresAt;
   return { kind: "open", until: Math.max(active, promoUntil), promoUntil };

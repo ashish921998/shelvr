@@ -560,7 +560,7 @@ describe("parseSharerAccess", () => {
     expect(access).toEqual({ kind: "open", until: 0, promoUntil: 0 });
   });
 
-  it("does not wait for a renewing subscription that gives no Pro", () => {
+  it("holds a month while any paid plan renews, since every Shelvr product gives Pro", () => {
     const access = parseSharerAccess(
       body(
         { product: "pro_monthly", expires: iso(now + 5 * DAY) },
@@ -580,9 +580,37 @@ describe("parseSharerAccess", () => {
       "Shelvr Pro",
     );
     expect(access).toEqual({
-      kind: "open",
-      until: now + 5 * DAY,
+      kind: "renewing",
+      until: now + 300 * DAY,
       promoUntil: 0,
+    });
+  });
+
+  it("holds a month while a paid plan renews under a longer Pro promotion", () => {
+    const access = parseSharerAccess(
+      body(
+        {
+          product: "rc_promo_Shelvr Pro_custom",
+          expires: iso(now + 40 * DAY),
+        },
+        {
+          pro_yearly: {
+            expires_date: iso(now + 10 * DAY),
+            store: "app_store",
+            unsubscribe_detected_at: null,
+          },
+          "rc_promo_Shelvr Pro_custom": {
+            expires_date: iso(now + 40 * DAY),
+            store: "promotional",
+          },
+        },
+      ),
+      "Shelvr Pro",
+    );
+    expect(access).toEqual({
+      kind: "renewing",
+      until: now + 10 * DAY,
+      promoUntil: now + 40 * DAY,
     });
   });
 
