@@ -102,7 +102,13 @@ describe("refund consent sync", () => {
           expect((await row())?.syncState).toBe("synced");
         },
       ),
-      { numRuns: 25 },
+      {
+        numRuns: 25,
+        examples: [
+          [true, MAX_SYNC_ATTEMPTS],
+          [false, MAX_SYNC_ATTEMPTS + 1],
+        ],
+      },
     );
     expect(seen.stopped).toBeGreaterThan(0);
     expect(seen.withdrawnPastCap).toBeGreaterThan(0);
