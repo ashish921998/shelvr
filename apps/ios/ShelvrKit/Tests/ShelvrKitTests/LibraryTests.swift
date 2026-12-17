@@ -5,6 +5,7 @@ import Testing
 @Test(arguments: [
   ("https://www.instagram.com/reel/sample", LibrarySave.SocialSite.instagram),
   ("https://instagr.am/p/sample", .instagram),
+  ("https://www.instagr.am/p/sample", .instagram),
   ("https://VM.TIKTOK.com/example", .tiktok),
   ("https://tiktok.com/@example/video/123", .tiktok),
   ("https://notinstagram.com/", nil),

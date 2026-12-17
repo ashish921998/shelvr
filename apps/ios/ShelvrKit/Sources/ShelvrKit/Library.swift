@@ -144,7 +144,9 @@ extension LibrarySave {
 
   public var socialSite: SocialSite? {
     guard let host = sourceURL?.host?.lowercased() else { return nil }
-    if host == "instagram.com" || host.hasSuffix(".instagram.com") || host == "instagr.am" { return .instagram }
+    if host == "instagram.com" || host.hasSuffix(".instagram.com") || host == "instagr.am" || host == "www.instagr.am" {
+      return .instagram
+    }
     if host == "tiktok.com" || host.hasSuffix(".tiktok.com") { return .tiktok }
     return nil
   }
