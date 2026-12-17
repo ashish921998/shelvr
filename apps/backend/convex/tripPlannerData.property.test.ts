@@ -1,5 +1,4 @@
 // @vitest-environment edge-runtime
-/// <reference types="vite/client" />
 import { describe, expect, it } from "vitest";
 
 import { api } from "./_generated/api";
