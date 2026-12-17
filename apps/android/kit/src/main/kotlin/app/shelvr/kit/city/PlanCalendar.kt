@@ -19,6 +19,22 @@ data class CalendarTrip(
 
 data class CalendarTripDay(val trip: CalendarTrip, val day: Int)
 
+private const val MAX_STOP_NAME_CHARS = 80
+private const val MAX_APPLE_ID_CHARS = 100
+
+private const val SERVER_SPACES =
+    "\t\n\u000B\u000C\r \u00A0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF"
+
+private fun isServerSpace(c: Char): Boolean = c in SERVER_SPACES
+
+private fun serverTidy(text: String, max: Int): String =
+    text.map { if (isServerSpace(it)) ' ' else it }.joinToString("").split(' ').filter { it.isNotEmpty() }.joinToString(" ")
+        .take(max).trimEnd(' ')
+
+private fun storedStopName(name: String): String = serverTidy(name, MAX_STOP_NAME_CHARS)
+
+private fun storedAppleId(id: String?): String? = id?.let { serverTidy(it, MAX_APPLE_ID_CHARS) }?.ifEmpty { null }
+
 @Serializable
 data class SavedDatePlan(
     @SerialName("_id") val id: String,
@@ -27,10 +43,18 @@ data class SavedDatePlan(
     val stops: List<Stop>,
 ) {
     @Serializable
-    data class Stop(val name: String, val lat: Double, val lng: Double, val area: String? = null)
+    data class Stop(val name: String, val lat: Double, val lng: Double, val area: String? = null, val appleId: String? = null) {
+        fun matches(other: EveningStop): Boolean {
+            if (lat != other.lat || lng != other.lng) return false
+            val mine = storedAppleId(appleId)
+            val theirs = storedAppleId(other.appleId)
+            if (mine != null && theirs != null) return mine == theirs
+            return storedStopName(name) == storedStopName(other.name)
+        }
+    }
 
     fun matches(evening: List<EveningStop>): Boolean =
-        stops.size == evening.size && stops.zip(evening).all { (saved, stop) -> saved.lat == stop.lat && saved.lng == stop.lng }
+        stops.size == evening.size && stops.zip(evening).all { (saved, stop) -> saved.matches(stop) }
 }
 
 data class PlanDay(val date: LocalDate) : Comparable<PlanDay> {
