@@ -1201,6 +1201,7 @@
   "spots.addMissing": "빠진 장소가 있나요?",
   "spots.cityNotSet": "도시 미설정",
   "spots.notOnMap": "아직 지도에 없음",
+  "spots.placesFailed": "일부 장소를 불러오지 못했어요",
   "spots.unmapped": {
     "other": "%{formattedCount}곳은 아직 지도에 없어요"
   },

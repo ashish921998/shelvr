@@ -1267,6 +1267,7 @@
   "spots.addMissing": "¿Falta algún lugar?",
   "spots.cityNotSet": "Ciudad sin indicar",
   "spots.notOnMap": "Todavía no está en el mapa",
+  "spots.placesFailed": "No se pudieron cargar todos los lugares",
   "spots.unmapped": {
     "one": "%{formattedCount} todavía no está en el mapa",
     "many": "%{formattedCount} todavía no están en el mapa",

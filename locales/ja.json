@@ -1201,6 +1201,7 @@
   "spots.addMissing": "足りない場所がある場合",
   "spots.cityNotSet": "都市が未設定",
   "spots.notOnMap": "まだ地図にありません",
+  "spots.placesFailed": "一部の場所を読み込めませんでした",
   "spots.unmapped": {
     "other": "%{formattedCount}件はまだ地図にありません"
   },

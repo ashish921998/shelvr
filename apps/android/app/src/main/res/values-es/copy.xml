@@ -1270,6 +1270,7 @@
     <string name="spots_addMissing" formatted="false">¿Falta algún sitio?</string>
     <string name="spots_cityNotSet" formatted="false">Ciudad sin indicar</string>
     <string name="spots_notOnMap" formatted="false">Aún no está en el mapa</string>
+    <string name="spots_placesFailed" formatted="false">No se pudieron cargar todos los lugares</string>
     <plurals name="spots_unmapped" tools:ignore="ImpliedQuantity,UnusedQuantity">
         <item quantity="one">%{formattedCount} aún no está en el mapa</item>
         <item quantity="many">%{formattedCount} aún no están en el mapa</item>

@@ -11,11 +11,7 @@ public enum SaveSpotReveal: Equatable, Sendable {
     guard save.status == "ready" else { return waited >= 25 ? .map : .finding }
     let single = (save.cities ?? []).count <= 1
     let only = single ? save.cities?.first : nil
-    let mapped = distinct(pins: (save.placePins ?? []).filter { $0.lat != nil && $0.lng != nil && !address($0.name) }.map { pin in
-      var pin = pin
-      pin.city = pin.city ?? only
-      return pin
-    })
+    let mapped = distinct(pins: (save.placePins ?? []).filter { $0.lat != nil && $0.lng != nil && !address($0.name) }, fallback: only)
     let pins = mapped.filter { $0.city != nil || single }
     let unplaced = single ? [] : mapped.filter { $0.city == nil }
     var named = [String](), counts = [String: Int]()
@@ -35,6 +31,10 @@ public enum SaveSpotReveal: Equatable, Sendable {
     func rank(_ pin: EditablePlace) -> Int { pin.city.flatMap { city in ranked.firstIndex { key($0) == key(city) } } ?? 0 }
     let ordered = pins.enumerated().sorted { (rank($0.element), $0.offset) < (rank($1.element), $1.offset) }.map(\.element)
     return .spots(cities, ordered, unplaced: unplaced)
+  }
+
+  public static func isUnmapped(_ place: EditablePlace, among places: [EditablePlace]) -> Bool {
+    (place.lat == nil || place.lng == nil) && !places.contains { $0.lat != nil && $0.lng != nil && nameKey($0.name) == nameKey(place.name) }
   }
 
   public static func unmapped(_ places: [EditablePlace]) -> [String] {
@@ -112,15 +112,18 @@ public enum SaveSpotReveal: Equatable, Sendable {
     [pin.name, pin.city.map(key) ?? "", pin.appleId ?? "", "\(pin.lat ?? 0)", "\(pin.lng ?? 0)"]
   }
 
-  private static func distinct(pins: [EditablePlace]) -> [EditablePlace] {
-    var kept = [EditablePlace](), at = [[String]: Int]()
-    for pin in pins {
+  private static func distinct(pins: [EditablePlace], fallback only: String?) -> [EditablePlace] {
+    var kept = [EditablePlace](), placed = [Bool](), at = [[String]: Int]()
+    for original in pins {
+      var pin = original
+      pin.city = pin.city ?? only
       let id = pin.appleId.map { ["apple", $0] } ?? cardID(pin)
       if let index = at[id] {
-        if kept[index].city == nil, pin.city != nil { kept[index] = pin }
+        if !placed[index], let city = original.city, kept[index].city.map(key) != key(city) { kept[index] = pin; placed[index] = true }
       } else {
         at[id] = kept.count
         kept.append(pin)
+        placed.append(original.city != nil)
       }
     }
     return kept

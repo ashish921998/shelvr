@@ -23,12 +23,11 @@ struct LibraryPlaceEditor: View {
       if let original {
         PaletteForm {
           Section {
-            let unmapped = Set(SaveSpotReveal.unmapped(places))
             ForEach(Array(places.enumerated()), id: \.offset) { index, place in
               VStack(alignment: .leading) {
                 Text(place.name)
                 if let city = place.city { Text(city).font(.caption) }
-                if unmapped.contains(place.name) { Text(copy("spots.notOnMap")).font(.caption).foregroundStyle(palette.muted) }
+                if SaveSpotReveal.isUnmapped(place, among: places) { Text(copy("spots.notOnMap")).font(.caption).foregroundStyle(palette.muted) }
                 HStack {
                   Button(copy("placeCorrection.replace")) {
                     replacing = index

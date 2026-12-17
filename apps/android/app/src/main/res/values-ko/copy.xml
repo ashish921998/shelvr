@@ -1204,6 +1204,7 @@
     <string name="spots_addMissing" formatted="false">빠진 장소가 있나요?</string>
     <string name="spots_cityNotSet" formatted="false">도시 미설정</string>
     <string name="spots_notOnMap" formatted="false">아직 지도에 없음</string>
+    <string name="spots_placesFailed" formatted="false">일부 장소를 불러오지 못했어요</string>
     <plurals name="spots_unmapped" tools:ignore="ImpliedQuantity,UnusedQuantity">
         <item quantity="other">%{formattedCount}곳은 아직 지도에 없어요</item>
     </plurals>
