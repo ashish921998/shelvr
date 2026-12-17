@@ -72,6 +72,19 @@ struct RedeemInviteSheet: View {
   @FocusState private var focused: Bool
 
   var body: some View {
+    ScrollView {
+      form
+        .foregroundStyle(palette.foreground).padding(24).padding(.top, 8)
+        .fixedSize(horizontal: false, vertical: true)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+    }
+    .scrollBounceBehavior(.basedOnSize)
+    .presentationDetents([.height(height)]).presentationDragIndicator(.visible)
+    .interactiveDismissDisabled(attempt == .sending)
+    .onAppear { focused = true }
+  }
+
+  private var form: some View {
     VStack(alignment: .leading, spacing: 14) {
       HStack(alignment: .firstTextBaseline) {
         Text(copy("friendInvite.redeemTitle")).font(.title2.bold()).accessibilityAddTraits(.isHeader)
@@ -104,13 +117,6 @@ struct RedeemInviteSheet: View {
       .disabled(attempt == .sending || (attempt != .applied && code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
       .padding(.top, 4)
     }
-    .foregroundStyle(palette.foreground).padding(24).padding(.top, 8)
-    .fixedSize(horizontal: false, vertical: true)
-    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
-    .frame(maxHeight: .infinity, alignment: .top)
-    .presentationDetents([.height(height)]).presentationDragIndicator(.visible)
-    .interactiveDismissDisabled(attempt == .sending)
-    .onAppear { focused = true }
   }
 
   private func submit() {
