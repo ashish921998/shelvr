@@ -1259,6 +1259,13 @@
     <string name="spots_fixPlaces" formatted="false">Algum lugar está errado ou faltando?</string>
     <string name="spots_addMissing" formatted="false">Falta algum lugar?</string>
     <string name="spots_cityNotSet" formatted="false">Cidade não definida</string>
+    <string name="spots_notOnMap" formatted="false">Ainda não está no mapa</string>
+    <string name="spots_placesFailed" formatted="false">Não foi possível carregar todos os lugares</string>
+    <plurals name="spots_unmapped" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} ainda não está no mapa</item>
+        <item quantity="many">%{formattedCount} ainda não estão no mapa</item>
+        <item quantity="other">%{formattedCount} ainda não estão no mapa</item>
+    </plurals>
     <string name="spots_showOnMap" formatted="false">Ver no mapa</string>
     <string name="placeCategory_restaurant" formatted="false">Restaurante</string>
     <string name="placeCategory_foodMarket" formatted="false">Mercado</string>

@@ -1256,6 +1256,13 @@
   "spots.fixPlaces": "¿Algún sitio está mal o falta?",
   "spots.addMissing": "¿Falta algún sitio?",
   "spots.cityNotSet": "Ciudad sin indicar",
+  "spots.notOnMap": "Aún no está en el mapa",
+  "spots.placesFailed": "No se pudieron cargar todos los lugares",
+  "spots.unmapped": {
+    "one": "%{formattedCount} aún no está en el mapa",
+    "many": "%{formattedCount} aún no están en el mapa",
+    "other": "%{formattedCount} aún no están en el mapa"
+  },
   "spots.showOnMap": "Ver en el mapa",
   "placeCategory.restaurant": "Restaurante",
   "placeCategory.foodMarket": "Mercado",

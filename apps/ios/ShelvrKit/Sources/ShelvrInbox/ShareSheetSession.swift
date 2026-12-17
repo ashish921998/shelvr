@@ -16,6 +16,7 @@ import Observation
   private var client: ShareLinkClient?
   @ObservationIgnored private(set) var polling: Task<Void, Never>?
   @ObservationIgnored private(set) var timeout: Task<Void, Never>?
+  @ObservationIgnored private(set) var pinCheck: Task<Void, Never>?
   private let voiceOver: () -> Bool
   private let onClose: () -> Void
   private let now: () -> ContinuousClock.Instant
@@ -56,6 +57,7 @@ import Observation
     closed = true
     polling?.cancel()
     timeout?.cancel()
+    pinCheck?.cancel()
     onClose()
   }
 
@@ -68,6 +70,7 @@ import Observation
   private func check(_ id: String, client: ShareLinkClient) {
     guard client.isCurrentOwner else { close(); return }
     attempt += 1
+    pinCheck?.cancel()
     state = .checking(operationID: id)
     let deadline = now().advanced(by: .seconds(20))
     timeout = Task {
@@ -96,16 +99,26 @@ import Observation
           if !Task.isCancelled && !voiceOver() { close() }
           group.cancelAll()
         }
+      } else {
+        let until = now().advanced(by: .seconds(15))
+        pinCheck = Task { await awaitPins(id, client: client, until: until, closing: false) }
       }
     }
   }
 
-  private func awaitPins(_ id: String, client: ShareLinkClient, until closesAt: ContinuousClock.Instant) async {
+  private func awaitPins(_ id: String, client: ShareLinkClient, until closesAt: ContinuousClock.Instant,
+    closing: Bool = true) async {
     while case .found(let shown) = state, shown.awaitsPins {
       do { try await sleepUntil(now().advanced(by: .milliseconds(500))) } catch { return }
-      guard now() < closesAt, let next = try? await client.result(id), !Task.isCancelled else { return }
+      guard now() < closesAt else {
+        if !closing, !Task.isCancelled, case .found(var checked) = state { checked.pinsChecked = true; state = .found(checked) }
+        return
+      }
+      let next = try? await client.result(id)
+      guard !Task.isCancelled, client.isCurrentOwner else { return }
+      guard let next else { continue }
       let located = ShareSheetState.checking(operationID: id).received(next)
-      guard located.autoCloses(voiceOver: false) else { return }
+      guard case .found = located, !closing || located.autoCloses(voiceOver: false) else { return }
       state = located
     }
   }

@@ -1228,6 +1228,12 @@
     <string name="spots_fixPlaces" formatted="false">Ort falsch oder fehlt einer?</string>
     <string name="spots_addMissing" formatted="false">Fehlt ein Ort?</string>
     <string name="spots_cityNotSet" formatted="false">Stadt nicht angegeben</string>
+    <string name="spots_notOnMap" formatted="false">Noch nicht auf der Karte</string>
+    <string name="spots_placesFailed" formatted="false">Nicht alle Orte konnten geladen werden</string>
+    <plurals name="spots_unmapped" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} ist noch nicht auf der Karte</item>
+        <item quantity="other">%{formattedCount} sind noch nicht auf der Karte</item>
+    </plurals>
     <string name="spots_showOnMap" formatted="false">Auf der Karte zeigen</string>
     <string name="placeCategory_restaurant" formatted="false">Restaurant</string>
     <string name="placeCategory_foodMarket" formatted="false">Lebensmittelmarkt</string>

@@ -192,6 +192,21 @@ struct ShareSheetStateTests {
     #expect(try preview().result?.spots.map(\.emoji) == [nil])
   }
 
+  @Test func aSpotFoundUnderTwoNamesCountsOnceAndUnpinnedSpotsAreNamed() throws {
+    let names = (0..<17).map { "Spot \($0)" }
+    let pins = (0..<12).map { #"{"name":"Spot \#($0)","lat":1,"lng":\#($0),"appleId":"\#($0 == 11 ? "a7" : "a\($0)")"}"# }
+    let ready = try result(#"{"status":"ready","places":[\#(names.map { "\"\($0)\"" }.joined(separator: ","))],"placePins":[\#(pins.joined(separator: ","))]}"#)
+    let copy = Copy(bundle: try #require(Bundle(url: CopyTests.locales)), preferredLanguages: ["en"])
+    let found = checking.received(ready)
+    #expect(ready.spots.count == 16)
+    #expect(ready.unmappedCount == 5)
+    #expect(found.title(copy) == "16 spots from this save")
+    #expect(found.detail(copy) == "5 aren\u{2019}t on the map yet")
+    let waiting = checking.received(try result(#"{"status":"ready","places":["A","B"]}"#))
+    #expect(waiting.result?.unmappedCount == 0)
+    #expect(waiting.detail(copy) == nil)
+  }
+
   @Test func recoveryUsesLocalizedLibraryAndRetryLabels() throws {
     let bundle = try #require(Bundle(url: CopyTests.locales))
     for locale in Copy.supportedLocales {
@@ -219,6 +234,7 @@ struct ShareSheetStateTests {
 private actor ProgressServer {
   enum Reply: Sendable {
     case http(Int), timeout, processing, ready, located, partial, skipped, suspended(Gate, Gate), suspendedPartial(Gate, Gate)
+    case readyPair, locatedOneOfPair
   }
 
   private var replies: [Reply]
@@ -259,6 +275,12 @@ private actor ProgressServer {
     case .located:
       status = 200
       json = #"{"status":"ready","places":["Garden"],"placePins":[{"name":"Garden","lat":1,"lng":2,"category":"Park"}]}"#
+    case .readyPair:
+      status = 200
+      json = #"{"status":"ready","places":["Garden","Bodhi"]}"#
+    case .locatedOneOfPair:
+      status = 200
+      json = #"{"status":"ready","places":["Garden","Bodhi"],"placePins":[{"name":"Garden","lat":1,"lng":2,"category":"Park"}]}"#
     case .partial:
       status = 200
       json = #"{"status":"ready","places":[],"partial":true}"#
@@ -464,7 +486,7 @@ private actor ProgressServer {
   @Test func deadlineCancelsOutstandingPollAndOldReplyCannotOverwriteRecheck() async throws {
     try await withShareInbox { inbox in
       let entered = Gate(), release = Gate(), clock = SheetClock()
-      let server = ProgressServer([.processing, .suspended(entered, release), .ready])
+      let server = ProgressServer([.processing, .suspended(entered, release), .ready, .located])
       let session = try start(inbox, server, clock: clock)
       let old = try #require(session.polling)
       await clock.waitingForInterval.wait()
@@ -482,8 +504,9 @@ private actor ProgressServer {
       await session.polling?.value
       release.open()
       await old.value
+      await session.pinCheck?.value
       #expect(session.state.result?.spots.map(\.name) == ["Garden"])
-      #expect(await server.requests == 3)
+      #expect(await server.requests == 4)
     }
   }
 
@@ -574,6 +597,68 @@ private actor ProgressServer {
       await session.polling?.value
       #expect(session.state.result?.spots.map(\.name) == ["Garden"])
       #expect(await server.requests == 2)
+    }
+  }
+
+  @Test func aSheetThatStaysOpenStillSwapsInPinsAndSaysWhatIsUnmapped() async throws {
+    try await withShareInbox { inbox in
+      let clock = SheetClock()
+      let server = ProgressServer([.readyPair, .readyPair, .locatedOneOfPair])
+      let session = try start(inbox, server, clock: clock)
+      await session.polling?.value
+      #expect(session.state.result?.unmappedCount == 0)
+      await clock.waitingForInterval.wait()
+      clock.interval.open()
+      await session.pinCheck?.value
+      #expect(session.state.result?.spots.map(\.name) == ["Garden", "Bodhi"])
+      #expect(session.state.result?.unmappedCount == 1)
+      #expect(!session.closed)
+      #expect(await server.requests == 3)
+    }
+  }
+
+  @Test func anOpenSheetWhoseSpotsNeverGetPinsSaysSoWhenItStopsChecking() async throws {
+    try await withShareInbox { inbox in
+      let clock = SheetClock()
+      let server = ProgressServer([.readyPair])
+      let session = try start(inbox, server, clock: clock)
+      await session.polling?.value
+      #expect(session.state.result?.unmappedCount == 0)
+      await clock.waitingForInterval.wait()
+      clock.now = clock.now.advanced(by: .seconds(16))
+      clock.interval.open()
+      await session.pinCheck?.value
+      #expect(session.state.result?.unmappedCount == 2)
+      #expect(!session.closed)
+      #expect(await server.requests == 1)
+    }
+  }
+
+  @Test func aFailedPinCheckRequestDoesNotEndTheCheck() async throws {
+    try await withShareInbox { inbox in
+      let clock = SheetClock()
+      let server = ProgressServer([.readyPair, .timeout, .locatedOneOfPair])
+      let session = try start(inbox, server, clock: clock)
+      await session.polling?.value
+      await clock.waitingForInterval.wait()
+      clock.interval.open()
+      await session.pinCheck?.value
+      #expect(session.state.result?.unmappedCount == 1)
+      #expect(await server.requests == 3)
+    }
+  }
+
+  @Test func closingTheSheetStopsItsPinChecks() async throws {
+    try await withShareInbox { inbox in
+      let clock = SheetClock()
+      let server = ProgressServer([.readyPair])
+      let session = try start(inbox, server, clock: clock)
+      await session.polling?.value
+      await clock.waitingForInterval.wait()
+      session.close()
+      await session.pinCheck?.value
+      #expect(session.pinCheck?.isCancelled == true)
+      #expect(await server.requests == 1)
     }
   }
 

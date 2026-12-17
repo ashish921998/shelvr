@@ -1228,6 +1228,12 @@
     <string name="spots_fixPlaces" formatted="false">Wrong or missing a place?</string>
     <string name="spots_addMissing" formatted="false">Missing a place?</string>
     <string name="spots_cityNotSet" formatted="false">City not set</string>
+    <string name="spots_notOnMap" formatted="false">Not on the map yet</string>
+    <string name="spots_placesFailed" formatted="false">Couldn’t load every place</string>
+    <plurals name="spots_unmapped" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} isn’t on the map yet</item>
+        <item quantity="other">%{formattedCount} aren’t on the map yet</item>
+    </plurals>
     <string name="spots_showOnMap" formatted="false">Show on map</string>
     <string name="placeCategory_restaurant" formatted="false">Restaurant</string>
     <string name="placeCategory_foodMarket" formatted="false">Food market</string>

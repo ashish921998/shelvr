@@ -1256,6 +1256,13 @@
   "spots.fixPlaces": "Une adresse erronée ou manquante ?",
   "spots.addMissing": "Il manque une adresse ?",
   "spots.cityNotSet": "Ville non renseignée",
+  "spots.notOnMap": "Pas encore sur la carte",
+  "spots.placesFailed": "Impossible de charger tous les lieux",
+  "spots.unmapped": {
+    "one": "%{formattedCount} n’est pas encore sur la carte",
+    "many": "%{formattedCount} ne sont pas encore sur la carte",
+    "other": "%{formattedCount} ne sont pas encore sur la carte"
+  },
   "spots.showOnMap": "Voir sur la carte",
   "placeCategory.restaurant": "Restaurant",
   "placeCategory.foodMarket": "Marché",
