@@ -808,9 +808,12 @@ export default defineSchema({
     ),
     checkAt: v.number(),
     dayTwoSaveAt: v.optional(v.number()),
+    grantJobId: v.optional(v.id("_scheduled_functions")),
+    grantDueAt: v.optional(v.number()),
     claimedAt: v.optional(v.number()),
     coverUntil: v.optional(v.number()),
   })
+    .index("by_status_and_grantDueAt", ["status", "grantDueAt"])
     .index("by_friend", ["friendId"])
     .index("by_referrer_and_status", ["referrerId", "status"])
     .index("by_referrer_and_claimedAt", ["referrerId", "claimedAt"]),

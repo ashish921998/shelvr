@@ -142,8 +142,8 @@ async function fixture() {
     vi.advanceTimersByTime(
       Math.max(0, joinedAt + hoursAfterJoining * HOUR - Date.now()),
     );
-    await backend.run(async (ctx) => {
-      await insertSave(ctx, {
+    return await backend.run(async (ctx) => {
+      const itemId = await insertSave(ctx, {
         userId: who.userId,
         type: "link",
         status: "processing",
@@ -154,6 +154,7 @@ async function fixture() {
         searchText: "",
       });
       await noteDayTwoSave(ctx, who.userId);
+      return itemId;
     });
   };
   const drain = () =>
@@ -542,5 +543,49 @@ describe("invite codes", () => {
 
     expect(revenueCat.posts).toHaveLength(1);
     expect(await f.invite()).toMatchObject({ status: "rewarded" });
+  });
+
+  it("counts a day-2 save made before the code even if the friend deletes it", async () => {
+    const f = await fixture();
+    const revenueCat = stubRevenueCat();
+    const itemId = await f.saveAt(26);
+    vi.advanceTimersByTime(4 * HOUR);
+    await f.redeem(f.code);
+    await f.backend.run((ctx) => ctx.db.delete(itemId));
+    await f.drain();
+
+    expect(revenueCat.posts).toHaveLength(1);
+    expect(await f.invite()).toMatchObject({ status: "rewarded" });
+  });
+
+  it("resumes a sharer's grants when a grant job was lost", async () => {
+    const f = await fixture();
+    const revenueCat = stubRevenueCat();
+    vi.advanceTimersByTime(30_000);
+    const second = await signedInUser(f.backend);
+    await f.redeem(f.code);
+    await f.redeem(f.code, second);
+    await f.saveAt(30);
+    await f.saveAt(30, second);
+    vi.advanceTimersByTime(48 * HOUR - 30 * HOUR);
+    await f.backend.finishInProgressScheduledFunctions();
+    await f.backend.run(async (ctx) => {
+      for (const job of await ctx.db.system
+        .query("_scheduled_functions")
+        .collect()) {
+        if (job.state.kind === "pending" && job.name.includes("grantReward")) {
+          await ctx.scheduler.cancel(job._id);
+        }
+      }
+    });
+    await f.drain();
+    expect(revenueCat.posts).toHaveLength(0);
+
+    vi.advanceTimersByTime(2 * HOUR);
+    await f.backend.mutation(internal.invites.resumeStalledGrants, {});
+    await f.drain();
+
+    expect(revenueCat.posts).toHaveLength(2);
+    expect(await f.sharerView()).toMatchObject({ earnedMonths: 2 });
   });
 });

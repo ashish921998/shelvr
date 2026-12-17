@@ -31,6 +31,8 @@ const COVER_SLACK_MS = 60_000;
 const GRANT_RETRY_MS = [60_000, 10 * 60_000, 60 * 60_000, 6 * 60 * 60_000];
 const LATE_RETRY_MS = 24 * 60 * 60_000;
 const READ_TIMEOUT_MS = 10_000;
+const STALL_GRACE_MS = 60 * 60_000;
+const STALL_BATCH = 100;
 const RENEWAL_WAIT_MS = 60 * 60_000;
 const MAX_WAIT_MS = 7 * 24 * 60 * 60_000;
 
@@ -159,12 +161,28 @@ export const redeemInviteCode = authedMutation({
     if (user === null || now > user._creationTime + INVITE_REDEEM_WINDOW_MS) {
       return { status: "too_late" as const };
     }
-    const checkAt = Math.max(now, dayTwoWindow(user._creationTime).until);
+    const { from, until } = dayTwoWindow(user._creationTime);
+    const savedAlready =
+      now > from
+        ? await ctx.db
+            .query("items")
+            .withIndex("by_user", (q) =>
+              q
+                .eq("userId", userId)
+                .gte("_creationTime", from)
+                .lt("_creationTime", Math.min(until, now)),
+            )
+            .first()
+        : null;
+    const checkAt = Math.max(now, until);
     const inviteId = await ctx.db.insert("invites", {
       referrerId: referrer._id,
       friendId: userId,
       status: "pending",
       checkAt,
+      ...(savedAlready === null
+        ? {}
+        : { dayTwoSaveAt: savedAlready._creationTime }),
     });
     await ctx.scheduler.runAt(checkAt, internal.invites.checkInvite, {
       inviteId,
@@ -190,19 +208,7 @@ export const checkInvite = internalMutation({
       logEvent("info", "invite_lapsed", { reason: "account_gone" });
       return null;
     }
-    const { from, until } = dayTwoWindow(friend._creationTime);
-    const savedBeforeCode =
-      invite._creationTime > from &&
-      (await ctx.db
-        .query("items")
-        .withIndex("by_user", (q) =>
-          q
-            .eq("userId", friend._id)
-            .gte("_creationTime", from)
-            .lt("_creationTime", Math.min(until, invite._creationTime)),
-        )
-        .first()) !== null;
-    if (invite.dayTwoSaveAt === undefined && !savedBeforeCode) {
+    if (invite.dayTwoSaveAt === undefined) {
       await ctx.db.patch(inviteId, { status: "lapsed" });
       logEvent("info", "invite_lapsed", { reason: "no_day_two_save" });
       return null;
@@ -238,12 +244,21 @@ async function claimMonth(
     status: "granting",
     claimedAt: invite.claimedAt ?? now,
   });
-  if (inFlight === null) {
-    await ctx.scheduler.runAfter(0, internal.invites.grantReward, {
-      inviteId,
-      attempt: 0,
-    });
-  }
+  if (inFlight === null) await scheduleGrant(ctx, inviteId, now, 0);
+}
+
+async function scheduleGrant(
+  ctx: MutationCtx,
+  inviteId: Id<"invites">,
+  at: number,
+  attempt: number,
+): Promise<void> {
+  const grantJobId = await ctx.scheduler.runAt(
+    at,
+    internal.invites.grantReward,
+    { inviteId, attempt },
+  );
+  await ctx.db.patch(inviteId, { grantJobId, grantDueAt: at });
 }
 
 async function nextGrant(
@@ -312,19 +327,62 @@ export const settleGrant = internalMutation({
   handler: async (ctx, { inviteId, outcome }) => {
     const invite = await ctx.db.get(inviteId);
     if (invite === null || invite.status !== "granting") return null;
+    const done = { grantJobId: undefined, grantDueAt: undefined };
     if (outcome === "rewarded") {
-      await ctx.db.patch(inviteId, { status: "rewarded" });
+      await ctx.db.patch(inviteId, { status: "rewarded", ...done });
       logEvent("info", "invite_rewarded", {});
     } else {
-      await ctx.db.patch(inviteId, { status: "failed", coverUntil: undefined });
+      await ctx.db.patch(inviteId, {
+        status: "failed",
+        coverUntil: undefined,
+        ...done,
+      });
       logEvent("error", "invite_failed", { outcome });
     }
     const next = await nextGrant(ctx, invite.referrerId);
-    if (next !== null) {
-      await ctx.scheduler.runAfter(0, internal.invites.grantReward, {
-        inviteId: next,
-        attempt: 0,
-      });
+    if (next !== null) await scheduleGrant(ctx, next, Date.now(), 0);
+    return null;
+  },
+});
+
+export const scheduleNextAttempt = internalMutation({
+  args: {
+    inviteId: v.id("invites"),
+    at: v.number(),
+    attempt: v.number(),
+  },
+  returns: v.null(),
+  handler: async (ctx, { inviteId, at, attempt }) => {
+    const invite = await ctx.db.get(inviteId);
+    if (invite === null || invite.status !== "granting") return null;
+    await scheduleGrant(ctx, inviteId, at, attempt);
+    return null;
+  },
+});
+
+export const resumeStalledGrants = internalMutation({
+  args: {},
+  returns: v.null(),
+  handler: async (ctx) => {
+    const now = Date.now();
+    const overdue = await ctx.db
+      .query("invites")
+      .withIndex("by_status_and_grantDueAt", (q) =>
+        q
+          .eq("status", "granting")
+          .gt("grantDueAt", 0)
+          .lt("grantDueAt", now - STALL_GRACE_MS),
+      )
+      .take(STALL_BATCH);
+    for (const invite of overdue) {
+      const job =
+        invite.grantJobId === undefined
+          ? null
+          : await ctx.db.system.get(invite.grantJobId);
+      const kind = job?.state.kind;
+      if (kind === "pending" || kind === "inProgress") continue;
+      await scheduleGrant(ctx, invite._id, now, 0);
+      logEvent("warn", "invite_grant_resumed", {});
     }
     return null;
   },
@@ -424,8 +482,9 @@ export const grantReward = internalAction({
     }
     if (step.kind === "stop") return null;
     if (step.kind === "wait") {
-      await ctx.scheduler.runAt(step.until, internal.invites.grantReward, {
+      await ctx.runMutation(internal.invites.scheduleNextAttempt, {
         inviteId,
+        at: step.until,
         attempt: 0,
       });
       return null;
@@ -434,11 +493,11 @@ export const grantReward = internalAction({
       if (attempt === GRANT_RETRY_MS.length) {
         logEvent("error", "invite_grant_stalled", {});
       }
-      await ctx.scheduler.runAfter(
-        GRANT_RETRY_MS[attempt] ?? LATE_RETRY_MS,
-        internal.invites.grantReward,
-        { inviteId, attempt: attempt + 1 },
-      );
+      await ctx.runMutation(internal.invites.scheduleNextAttempt, {
+        inviteId,
+        at: Date.now() + (GRANT_RETRY_MS[attempt] ?? LATE_RETRY_MS),
+        attempt: attempt + 1,
+      });
       return null;
     }
     await ctx.runMutation(internal.invites.settleGrant, {
