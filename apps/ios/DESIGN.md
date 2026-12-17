@@ -155,7 +155,7 @@ Use continuous corners. Tiles have a 14 pt radius, compact choices 16, action ca
 | Identify a place     | `TileRow`, `PlaceArtwork`, `HomeMapBadge`    | Use a matched photo, then a known category, then the map badge. Keep a visible place name and hide duplicate artwork from VoiceOver.               |
 | Show an itinerary    | `FirstPlanCard`, `PlanStopBadge`             | City and activity cover, day picker, numbered stops and explicit source labels. Actual map actions appear only where the row is interactive.       |
 | Record a visit       | `CityStampView`, `ContourPaper`              | Use the city’s assigned outline, ink and country. Never imply that picking a destination has earned a stamp.                                       |
-| Navigate             | `homeBar` in `SignedInView`, `HomeHeader`    | One floating bar: Map/Library toggle, Add, Go out. Keep native back behavior.                                                                      |
+| Navigate             | `HomeBar`, `HomeHeader`                      | The Map and Library switch marks the selected view. Keep Add in the middle, Go out on the right and native back behavior on detail screens.        |
 | Wait or recover      | `SkeletonSaveRows`, `ContentUnavailableView` | Keep the expected row shape while loading. Distinguish empty from failed. Offer a retry for a failed request.                                      |
 
 ```swift

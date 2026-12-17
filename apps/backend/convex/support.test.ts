@@ -24,8 +24,10 @@ const question = { message: "Where do I search?", history: [] };
 describe("Shelvr help", () => {
   it("keeps navigation guidance aligned with the app", () => {
     for (const label of [
+      en["navigation.map"],
       en["navigation.library"],
       en["common.add"],
+      en["addSheet.title"],
       en["plan.goOut"],
       en["search.placeholder"],
       en["navigation.profile"],
