@@ -268,7 +268,28 @@ describe("saved date plans", () => {
           await check();
         }
       }),
-      { numRuns: 80 },
+      {
+        numRuns: 80,
+        examples: [
+          [
+            [
+              ...Array.from({ length: 5 }, () => ({
+                op: "save" as const,
+                user: 0 as const,
+                day: 0,
+                spec: { city: 0, stops: 0, kind: 0 },
+              })),
+              {
+                op: "save" as const,
+                user: 0 as const,
+                day: 1,
+                spec: { city: 1, stops: 1, kind: 1 },
+              },
+              { op: "move" as const, user: 0 as const, pick: 5, day: 0 },
+            ],
+          ],
+        ],
+      },
     );
     expect(Object.entries(seen).filter(([, hits]) => hits === 0)).toEqual([]);
   }, 120_000);
@@ -435,7 +456,7 @@ describe("saved date plans", () => {
         for (const row of rows.filter((row) => row.date !== "2026-12-05"))
           expect(row.listId).toBeUndefined();
       }),
-      { numRuns: 6 },
+      { numRuns: 6, examples: [[false], [true]] },
     );
     expect(denied).toBeGreaterThan(0);
   });

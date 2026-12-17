@@ -48,6 +48,7 @@ describe("saved venue lookup", () => {
     vi.stubEnv("APPLE_MAPS_KEY_ID", "KEY1");
     vi.stubEnv("APPLE_MAPS_TEAM_ID", "TEAM1");
     let withCityInName = 0;
+    let cluedQuery = 0;
     await fc.assert(
       fc.asyncProperty(
         fc.constantFrom(...CITIES),
@@ -56,7 +57,8 @@ describe("saved venue lookup", () => {
           maxLength: 3,
         }),
         fc.array(fc.constantFrom(0, 1, 2, 3), { minLength: 3, maxLength: 3 }),
-        async (city, venues, spellings) => {
+        fc.boolean(),
+        async (city, venues, spellings, clued) => {
           const queries: string[] = [];
           vi.stubGlobal(
             "fetch",
@@ -86,6 +88,14 @@ describe("saved venue lookup", () => {
           );
           if (spellings.slice(0, venues.length).some((s) => s > 0))
             withCityInName++;
+          const clues = clued
+            ? {
+                placeLocations: venues.map((name) => ({
+                  name,
+                  location: `Old Town, ${city}`,
+                })),
+              }
+            : {};
           const t = newConvexTest();
           const itemId = await t.run(async (ctx) => {
             const userId = await insertConsentingUser(ctx);
@@ -98,9 +108,11 @@ describe("saved venue lookup", () => {
               searchText: "Trip",
               cities: [city],
               intents: places.map(openMaps),
+              ...clues,
             });
           });
           await t.action(internal.placePins.locateItem, { itemId });
+          if (queries.some((query) => query.includes("Old Town"))) cluedQuery++;
           const item = await t.run((ctx) => ctx.db.get(itemId));
           const seen = (text: string, needle: string) =>
             text.toLowerCase().split(needle.toLowerCase()).length - 1;
@@ -117,6 +129,7 @@ describe("saved venue lookup", () => {
       { numRuns: 25 },
     );
     expect(withCityInName).toBeGreaterThan(0);
+    expect(cluedQuery).toBeGreaterThan(0);
   });
 
   it("never lets a looked-up pin add or switch to a city the save does not name", async () => {

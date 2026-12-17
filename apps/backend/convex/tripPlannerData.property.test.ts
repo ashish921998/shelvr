@@ -1,6 +1,5 @@
 // @vitest-environment edge-runtime
 /// <reference types="vite/client" />
-import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
 import { api } from "./_generated/api";
@@ -27,51 +26,50 @@ function calendarDay(text: string) {
 describe("setTripStartDate", () => {
   it("sets the start date of a flexible or a dated trip exactly when the shown date is current and the new one is a real day", async () => {
     const hits = { flexibleSet: 0, datedMoved: 0, stale: 0, invalid: 0 };
-    await fc.assert(
-      fc.asyncProperty(
-        fc.constantFrom(...STARTS),
-        fc.constantFrom(...FROMS),
-        fc.constantFrom(...TOS),
-        async (current, from, to) => {
-          const base = newConvexTest();
-          const { t, userId } = await signedInUser(base, { pro: true });
-          const tripId = await base.run((ctx) =>
-            ctx.db.insert("tripPlans", {
-              userId,
-              city: "Lisbon",
-              dayCount: 2,
-              pace: "balanced",
-              interests: [],
-              stopCount: 0,
-              savedCount: 0,
-              ...(current !== undefined ? { startDate: current } : {}),
-            }),
-          );
-          const call = t.mutation(api.tripPlannerData.setTripStartDate, {
-            tripId,
-            ...(from !== undefined ? { from } : {}),
-            to,
-          });
-          const stored = async () =>
-            (await base.run((ctx) => ctx.db.get(tripId)))?.startDate;
-          if (from !== current) {
-            hits.stale++;
-            await expect(call).rejects.toThrow("Trip changed");
-            expect(await stored()).toBe(current);
-          } else if (!calendarDay(to)) {
-            hits.invalid++;
-            await expect(call).rejects.toThrow("Invalid date");
-            expect(await stored()).toBe(current);
-          } else {
-            await call;
-            expect(await stored()).toBe(to);
-            if (current === undefined) hits.flexibleSet++;
-            else if (to !== current) hits.datedMoved++;
-          }
-        },
-      ),
-      { numRuns: 60 },
-    );
+    const check = async (
+      current: (typeof STARTS)[number],
+      from: (typeof FROMS)[number],
+      to: (typeof TOS)[number],
+    ) => {
+      const base = newConvexTest();
+      const { t, userId } = await signedInUser(base, { pro: true });
+      const tripId = await base.run((ctx) =>
+        ctx.db.insert("tripPlans", {
+          userId,
+          city: "Lisbon",
+          dayCount: 2,
+          pace: "balanced",
+          interests: [],
+          stopCount: 0,
+          savedCount: 0,
+          ...(current !== undefined ? { startDate: current } : {}),
+        }),
+      );
+      const call = t.mutation(api.tripPlannerData.setTripStartDate, {
+        tripId,
+        ...(from !== undefined ? { from } : {}),
+        to,
+      });
+      const stored = async () =>
+        (await base.run((ctx) => ctx.db.get(tripId)))?.startDate;
+      if (from !== current) {
+        hits.stale++;
+        await expect(call).rejects.toThrow("Trip changed");
+        expect(await stored()).toBe(current);
+      } else if (!calendarDay(to)) {
+        hits.invalid++;
+        await expect(call).rejects.toThrow("Invalid date");
+        expect(await stored()).toBe(current);
+      } else {
+        await call;
+        expect(await stored()).toBe(to);
+        if (current === undefined) hits.flexibleSet++;
+        else if (to !== current) hits.datedMoved++;
+      }
+    };
+    for (const current of STARTS)
+      for (const from of FROMS)
+        for (const to of TOS) await check(current, from, to);
     expect(Object.entries(hits).filter(([, n]) => n === 0)).toEqual([]);
   });
 });
