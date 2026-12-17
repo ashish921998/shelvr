@@ -63,10 +63,7 @@
     <string name="item_savedPhoto" formatted="false">Gespeichertes Foto</string>
     <string name="item_untitled" formatted="false">Ohne Titel</string>
     <string name="pro_viewPlans" formatted="false">Pro-Abos ansehen</string>
-    <string name="errors_productPhoto" formatted="false">Dieses Foto kann nicht für die Produktsuche verwendet werden. Speichere eine kleinere, gültige Kopie.</string>
-    <string name="products_finding" formatted="false">Links werden gesucht…</string>
     <string name="products_shop" formatted="false">Einkaufen</string>
-    <string name="products_noMatches" formatted="false">Keine Treffer — erneut suchen</string>
     <string name="item_untitledItem" formatted="false">Inhalt ohne Titel</string>
     <string name="notifications_weeklyShelf" formatted="false">Wochenregal</string>
     <string name="notifications_trialChannel" formatted="false">Erinnerungen an die Testphase</string>

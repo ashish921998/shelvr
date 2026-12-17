@@ -2681,7 +2681,7 @@ describe("stale processing runs", () => {
     );
   });
 
-  it("does not report a processed event when a run settles a ready save", async () => {
+  it("does not report a processed event for a legacy ready save that owns a run", async () => {
     const t = newConvexTest();
     const itemId = await t.run((ctx) =>
       ctx.db.insert("items", {

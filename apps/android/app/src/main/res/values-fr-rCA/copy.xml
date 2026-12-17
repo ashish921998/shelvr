@@ -63,10 +63,7 @@
     <string name="item_savedPhoto" formatted="false">Photo enregistrée</string>
     <string name="item_untitled" formatted="false">Sans titre</string>
     <string name="pro_viewPlans" formatted="false">Voir les offres Pro</string>
-    <string name="errors_productPhoto" formatted="false">Cette photo ne convient pas à la recherche de produits. Enregistrez une copie valide plus petite.</string>
-    <string name="products_finding" formatted="false">Recherche de liens…</string>
     <string name="products_shop" formatted="false">Acheter</string>
-    <string name="products_noMatches" formatted="false">Aucune correspondance — relancer la recherche</string>
     <string name="item_untitledItem" formatted="false">Élément sans titre</string>
     <string name="notifications_weeklyShelf" formatted="false">Étagère hebdomadaire</string>
     <string name="notifications_trialChannel" formatted="false">Rappels d’essai</string>

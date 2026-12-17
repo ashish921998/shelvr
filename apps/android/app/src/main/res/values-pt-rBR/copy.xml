@@ -63,10 +63,7 @@
     <string name="item_savedPhoto" formatted="false">Foto salva</string>
     <string name="item_untitled" formatted="false">Sem título</string>
     <string name="pro_viewPlans" formatted="false">Ver planos Pro</string>
-    <string name="errors_productPhoto" formatted="false">Esta foto não pode ser usada na busca de produtos. Salve uma cópia válida menor.</string>
-    <string name="products_finding" formatted="false">Buscando links…</string>
     <string name="products_shop" formatted="false">Comprar</string>
-    <string name="products_noMatches" formatted="false">Nenhum resultado — buscar novamente</string>
     <string name="item_untitledItem" formatted="false">Item sem título</string>
     <string name="notifications_weeklyShelf" formatted="false">Estante semanal</string>
     <string name="notifications_trialChannel" formatted="false">Lembretes do teste</string>

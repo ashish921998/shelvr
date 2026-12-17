@@ -63,10 +63,7 @@
     <string name="item_savedPhoto" formatted="false">保存した写真</string>
     <string name="item_untitled" formatted="false">無題</string>
     <string name="pro_viewPlans" formatted="false">Proプランを見る</string>
-    <string name="errors_productPhoto" formatted="false">この写真は商品検索に使えません。有効な小さい画像を保存してください。</string>
-    <string name="products_finding" formatted="false">リンクを検索中…</string>
     <string name="products_shop" formatted="false">買い物</string>
-    <string name="products_noMatches" formatted="false">一致なし — 再検索</string>
     <string name="item_untitledItem" formatted="false">無題の項目</string>
     <string name="notifications_weeklyShelf" formatted="false">今週のシェルフ</string>
     <string name="notifications_trialChannel" formatted="false">トライアルのリマインダー</string>
