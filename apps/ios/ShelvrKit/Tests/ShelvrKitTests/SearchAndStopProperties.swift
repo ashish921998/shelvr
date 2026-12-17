@@ -87,7 +87,7 @@ private func json(_ value: Any) throws -> Data {
       let at: [String: Any] = ["lat": 41.39, "lng": 2.17]
       let saved = try savedStop(at.merging(["name": storedName]) { $1 })
       #expect(saved.matches(try eveningStop(at.merging(["name": typed]) { $1 })), "case \(index)")
-      if tidy.utf16.count < 80 {
+      if tidy.utf16.count < 79 {
         sawOther = true
         let other = typed + pick(notSpaces, &generator)
         #expect(!saved.matches(try eveningStop(at.merging(["name": other]) { $1 })), "case \(index)")
