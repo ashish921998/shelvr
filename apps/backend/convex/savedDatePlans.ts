@@ -151,7 +151,11 @@ export const saveDatePlan = authedMutation({
         (plan) => time === undefined || plan.time?.minute === time.minute,
       ) ?? same.find((plan) => plan.time === undefined);
     if (repeat !== undefined) {
-      if (repeat.time === undefined && time !== undefined) {
+      if (
+        time !== undefined &&
+        (repeat.time === undefined ||
+          (repeat.time.timeZone === undefined && time.timeZone !== undefined))
+      ) {
         await ctx.db.patch(repeat._id, { time });
       }
       logEvent("info", "date_plan_save_repeated", { stops: stops.length });

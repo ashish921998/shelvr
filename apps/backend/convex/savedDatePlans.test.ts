@@ -518,6 +518,25 @@ describe("saved date plans", () => {
     ]);
   });
 
+  it("gives a repeated save's time zone to a date saved at that minute without one", async () => {
+    const { a } = await setup();
+    const at = (time: { minute: number; timeZone?: string }) =>
+      a.t.mutation(api.savedDatePlans.saveDatePlan, {
+        city: "Lisbon",
+        date: "2026-12-05",
+        stops: STOPS,
+        time,
+      });
+    const first = await at({ minute: 19 * 60 });
+    expect(await at({ minute: 19 * 60, timeZone: "Europe/Lisbon" })).toEqual(
+      first,
+    );
+    expect(await at({ minute: 19 * 60 })).toEqual(first);
+    expect(await onDay(a, "2026-12-05")).toMatchObject([
+      { _id: first, time: { minute: 19 * 60, timeZone: "Europe/Lisbon" } },
+    ]);
+  });
+
   it("returns the date at the chosen time before filling in an untimed one", async () => {
     const { a } = await setup();
     const at = (minute: number) =>
