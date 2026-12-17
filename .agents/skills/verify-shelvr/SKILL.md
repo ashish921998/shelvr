@@ -71,6 +71,9 @@ simulator's UDID and use it for the entire check.
    separately. A pull request that changes `apps/ios/Shelvr/` follows the
    evidence rule below.
 
+Do not test Dynamic Type, large fonts or other accessibility settings unless the
+user asks or the change is about text size or accessibility.
+
 ## Evidence
 
 Never leave screenshots or videos in the repository. A pull request
