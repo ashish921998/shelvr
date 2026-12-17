@@ -11,6 +11,7 @@ type AppStoreLinkSource =
   | "hero"
   | "footer"
   | "share"
+  | "invite"
   | "oracle"
   | "plan"
   | "bio"

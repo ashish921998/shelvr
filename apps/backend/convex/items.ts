@@ -5,6 +5,7 @@ import {
   userRemovals,
   type Removal,
 } from "./model/placeRemovals";
+import { keepDeletedDayTwoSave } from "./model/invite";
 import { getAuthSessionId } from "@convex-dev/auth/server";
 import { ConvexError, v, type Infer } from "convex/values";
 import {
@@ -2073,6 +2074,7 @@ export const deleteItem = authedMutation({
     if (item.storageId) {
       await safeDeleteStorage(ctx, item.storageId);
     }
+    await keepDeletedDayTwoSave(ctx, userId, item);
     await ctx.db.delete(item._id);
     await syncSavePlace(ctx, item._id);
     await settleFreeSave(ctx, item._id);

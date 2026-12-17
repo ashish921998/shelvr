@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import { env, internalAction, internalQuery } from "./_generated/server";
+import { internalAction, internalQuery } from "./_generated/server";
 import type { ActionCtx, QueryCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
@@ -12,11 +12,18 @@ import {
   scheduleCaptureRetry,
 } from "./model/posthogCapture";
 import { reconcileRevenueCatCustomers } from "./model/revenuecatReconcile";
+import {
+  grantPromotional,
+  PROMOTIONAL_SLACK_MS,
+  readCustomer,
+  revenueCatSecretKey,
+} from "./model/revenuecatApi";
+import type { CustomerRead } from "./model/revenuecatApi";
 
 const DAY_MS = 86_400_000;
 const MAX_DAYS = 3650;
-const REVENUECAT_TIMEOUT_MS = 10_000;
 const EMAIL_PAGE = 10;
+const GRANT_FAILED = "creator_pro_grant_failed";
 
 async function liveUsersWithEmail(
   ctx: QueryCtx,
@@ -56,42 +63,6 @@ export const liveUserByEmail = internalQuery({
     return { status: "found", userId };
   },
 });
-
-function revenueCatSecretKey(): string | undefined {
-  if (env.REVENUECAT_SECRET_API_KEY) return env.REVENUECAT_SECRET_API_KEY;
-  const shared = env.REVENUECAT_API_KEY;
-  return shared?.startsWith("sk_") ? shared : undefined;
-}
-
-type RevenueCatOutcome = "ok" | "refused" | "unanswered";
-
-async function revenueCat(
-  path: string,
-  key: string,
-  init: { method: "GET" } | { method: "POST"; body: unknown },
-): Promise<RevenueCatOutcome> {
-  let status: number;
-  try {
-    const response = await fetch(`https://api.revenuecat.com/v1/${path}`, {
-      method: init.method,
-      headers: {
-        Authorization: `Bearer ${key}`,
-        "Content-Type": "application/json",
-      },
-      ...(init.method === "POST" ? { body: JSON.stringify(init.body) } : {}),
-      signal: AbortSignal.timeout(REVENUECAT_TIMEOUT_MS),
-    });
-    status = response.status;
-  } catch {
-    status = 0;
-  }
-  if (status >= 200 && status < 300) return "ok";
-  logEvent("error", "creator_pro_grant_failed", {
-    method: init.method,
-    http_status: status,
-  });
-  return status >= 400 && status < 500 ? "refused" : "unanswered";
-}
 
 const MAX_TAG_ATTEMPTS = 3;
 
@@ -159,32 +130,34 @@ async function requestGrant(
   days: number,
   key: string,
 ): Promise<GrantRequest> {
-  const subscriber = `subscribers/${encodeURIComponent(userId)}`;
-  const entitlement = encodeURIComponent(
-    env.REVENUECAT_ENTITLEMENT_ID || "Shelvr Pro",
+  const read = await readCustomer(userId, key).catch(
+    (): CustomerRead => ({ ok: false, httpStatus: 0 }),
   );
-  const read = await revenueCat(subscriber, key, { method: "GET" });
-  if (read !== "ok") {
+  if (!read.ok) {
+    logEvent("error", GRANT_FAILED, {
+      method: "GET",
+      http_status: read.httpStatus,
+    });
     throw new Error(
       "RevenueCat could not read this customer. Nothing was granted.",
     );
   }
   const coverUntil = Date.now() + days * DAY_MS;
-  const post = await revenueCat(
-    `${subscriber}/entitlements/${entitlement}/promotional`,
-    key,
-    {
+  const post = await grantPromotional(userId, coverUntil, key);
+  if (post.outcome !== "ok") {
+    logEvent("error", GRANT_FAILED, {
       method: "POST",
-      body: { end_time_ms: coverUntil },
-    },
-  );
-  if (post === "refused") {
+      http_status: post.httpStatus,
+    });
+  }
+  if (post.outcome === "refused" || post.outcome === "rate_limited") {
     throw new Error("RevenueCat refused the grant. Nothing was granted.");
   }
-  return { outcome: post === "ok" ? "granted" : "uncertain", coverUntil };
+  return {
+    outcome: post.outcome === "ok" ? "granted" : "uncertain",
+    coverUntil,
+  };
 }
-
-const COVER_SLACK_MS = 60_000;
 
 type PendingGrant = {
   userId: Id<"users">;
@@ -199,7 +172,7 @@ async function confirmGrant(
   key: string,
 ): Promise<number | null> {
   const { userId, days, promotionOnly } = grant;
-  const needed = grant.coverUntil - COVER_SLACK_MS;
+  const needed = grant.coverUntil - PROMOTIONAL_SLACK_MS;
   const [read] = await reconcileRevenueCatCustomers(ctx, [userId], Date.now(), {
     grantOnly: true,
     apiKey: key,

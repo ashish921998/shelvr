@@ -1926,6 +1926,38 @@
     <string name="datePlan_savedGone" formatted="false">Cette sortie n’est plus dans votre calendrier.</string>
     <string name="datePlan_stop" formatted="false">Arrêt %{number}</string>
     <string name="tripPlanner_showUnplanned" formatted="false">Afficher les lieux non planifiés sur la carte</string>
+    <string name="friendInvite_row" formatted="false">Inviter des amis</string>
+    <string name="friendInvite_title" formatted="false">Offrez Shelvr, gagnez Pro</string>
+    <string name="friendInvite_body" formatted="false">Partagez votre code. Quand un ami s’inscrit avec ce code et qu’il enregistre un lieu le deuxième jour, vous recevez un mois de Pro offert.</string>
+    <string name="friendInvite_limit" formatted="false">Jusqu’à 12 mois offerts par an.</string>
+    <string name="friendInvite_alreadyPro" formatted="false">Déjà Pro ou en essai gratuit ? Votre mois offert commence à la fin, donc vous ne le verrez pas tant que votre abonnement se renouvelle.</string>
+    <string name="friendInvite_codeLabel" formatted="false">Votre code</string>
+    <string name="friendInvite_share" formatted="false">Partager l’invitation</string>
+    <string name="friendInvite_shareMessage" formatted="false">Rejoignez-moi sur Shelvr. L’app enregistre sur une carte les lieux des reels et des TikToks. Mon code d’invitation est %{code} : %{link}</string>
+    <plurals name="friendInvite_earnedCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} mois gagné</item>
+        <item quantity="many">%{formattedCount} mois gagnés</item>
+        <item quantity="other">%{formattedCount} mois gagnés</item>
+    </plurals>
+    <plurals name="friendInvite_waitingCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} ami en attente du jour 2</item>
+        <item quantity="many">%{formattedCount} amis en attente du jour 2</item>
+        <item quantity="other">%{formattedCount} amis en attente du jour 2</item>
+    </plurals>
+    <string name="friendInvite_loadFailed" formatted="false">Impossible de charger votre code d’invitation. Réessayez.</string>
+    <string name="friendInvite_redeemRow" formatted="false">Vous avez un code d’invitation ?</string>
+    <string name="friendInvite_redeemTitle" formatted="false">Saisir un code d’invitation</string>
+    <string name="friendInvite_redeemBody" formatted="false">Saisissez le code envoyé par un ami. Les codes sont valables 7 jours après votre inscription.</string>
+    <string name="friendInvite_redeemPlaceholder" formatted="false">Code d’invitation</string>
+    <string name="friendInvite_redeemSubmit" formatted="false">Valider</string>
+    <string name="friendInvite_applied" formatted="false">Code ajouté. Merci d’avoir rejoint votre ami sur Shelvr.</string>
+    <string name="friendInvite_notFound" formatted="false">Ce code ne correspond à personne. Vérifiez-le et réessayez.</string>
+    <string name="friendInvite_ownCode" formatted="false">C’est votre propre code. Partagez-le plutôt avec un ami.</string>
+    <string name="friendInvite_alreadyRedeemed" formatted="false">Vous avez déjà utilisé un code d’invitation.</string>
+    <string name="friendInvite_tooLate" formatted="false">Les codes d’invitation ne sont valables que pendant vos 7 premiers jours.</string>
+    <string name="friendInvite_tryLater" formatted="false">Trop de tentatives. Réessayez demain.</string>
+    <string name="friendInvite_unavailable" formatted="false">Les codes d’invitation ne sont pas disponibles pour le moment.</string>
+    <string name="friendInvite_redeemFailed" formatted="false">Impossible d’ajouter le code. Vérifiez votre connexion et réessayez.</string>
     <string name="placeSearch_title" formatted="false">Ajouter un lieu</string>
     <string name="placeSearch_prompt" formatted="false">Rechercher un lieu</string>
     <string name="placeSearch_searching" formatted="false">Recherche de lieux…</string>
