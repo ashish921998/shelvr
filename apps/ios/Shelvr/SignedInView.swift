@@ -50,7 +50,7 @@ struct SignedInView: View {
                 Image(systemName: "magnifyingglass").font(.headline)
                   .dynamicTypeSize(...DynamicTypeSize.large)
                   .frame(width: ShelvrStyle.hitTarget, height: ShelvrStyle.hitTarget)
-                  .background(palette.frame, in: HomeHeaderShape())
+                  .mapChrome(HomeHeaderShape(), palette: palette)
                   .contentShape(Rectangle())
               }
               .accessibilityLabel(copy("search.placeholder"))

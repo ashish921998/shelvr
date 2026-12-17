@@ -26,10 +26,11 @@ struct HomeHeader<Title: View, Extra: View>: View {
       Spacer(minLength: 8)
       extra
       Button { open("/profile") } label: {
-        Image(systemName: "person.fill").font(.system(size: 18, weight: .semibold))
-          .foregroundStyle(palette.muted)
+        Image(systemName: "person.fill").font(.system(size: 17, weight: .medium))
+          .foregroundStyle(palette.foreground)
           .frame(width: ShelvrStyle.hitTarget, height: ShelvrStyle.hitTarget)
-          .background(palette.frame, in: HomeHeaderShape())
+          .mapChrome(HomeHeaderShape(), palette: palette)
+          .contentShape(Rectangle())
       }
       .accessibilityLabel(copy("navigation.profile"))
     }
