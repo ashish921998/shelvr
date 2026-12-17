@@ -124,7 +124,7 @@ struct SaveSpotRevealView: View {
     }
     .task {
       do { for try await value in backend.placesForSave(id) { listed = value?.places ?? [] } }
-      catch { if !Task.isCancelled { listed = []; Analytics.failure("share_spots_places_failed") } }
+      catch { if !Task.isCancelled { listed = listed ?? []; Analytics.failure("share_spots_places_failed") } }
     }
   }
 

@@ -26,6 +26,7 @@ struct SharedInboxReceiver: ViewModifier {
       }
       .onChange(of: backend.status, initial: true) { syncOwner() }
       .onChange(of: backend.userID) {
+        lookup?.cancel()
         failure = nil
         unrevealed = []
         retryAfterBilling = false
@@ -126,6 +127,7 @@ struct SharedInboxReceiver: ViewModifier {
       guard backend.userID == owner else { return }
       if unmapped == nil, save?.status == "ready", SaveSpotReveal.lookup(save) == .wait {
         for try await listed in backend.placesForSave(id) { unmapped = SaveSpotReveal.unmapped(listed?.places ?? []); break }
+        guard backend.userID == owner else { return }
       }
       switch SaveSpotReveal.lookup(save, unmapped: unmapped ?? []) {
       case .wait: continue

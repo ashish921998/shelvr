@@ -110,7 +110,11 @@ import Observation
     closing: Bool = true) async {
     while case .found(let shown) = state, shown.awaitsPins {
       do { try await sleepUntil(now().advanced(by: .milliseconds(500))) } catch { return }
-      guard now() < closesAt, let next = try? await client.result(id), !Task.isCancelled else { return }
+      guard now() < closesAt else {
+        if !closing, !Task.isCancelled, case .found(var checked) = state { checked.pinsChecked = true; state = .found(checked) }
+        return
+      }
+      guard let next = try? await client.result(id), !Task.isCancelled else { return }
       let located = ShareSheetState.checking(operationID: id).received(next)
       guard case .found = located, !closing || located.autoCloses(voiceOver: false) else { return }
       state = located
