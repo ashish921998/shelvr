@@ -33,6 +33,7 @@ describe("Shelvr help", () => {
       en["support.contact"],
       en["tripPlanner.tripActions"],
       en["tripPlanner.changeStartDate"],
+      en["tripSetup.startDate"],
       en["tripPlanner.addDay"],
       en["tripPlanner.removeLastDay"],
     ]) {

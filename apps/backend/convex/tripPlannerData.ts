@@ -1105,7 +1105,11 @@ export const setTripDayStart = authedMutation({
 });
 
 export const setTripStartDate = authedMutation({
-  args: { tripId: v.id("tripPlans"), from: v.string(), to: v.string() },
+  args: {
+    tripId: v.id("tripPlans"),
+    from: v.optional(v.string()),
+    to: v.string(),
+  },
   returns: v.null(),
   handler: async (ctx, { tripId, from, to }) => {
     const plan = await editablePlan(ctx, tripId, ctx.userId);
