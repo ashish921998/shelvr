@@ -41,23 +41,32 @@ struct SignedInView: View {
           .toolbar(.hidden, for: .tabBar)
       }
       Tab(value: HomeTab.explore) {
-        tabRoot(.explore, palette: palette) { ExploreView(savedLink: $savedLink, bannerHeld: !parkedShares.isEmpty) }
+        ExploreView(savedLink: $savedLink, bannerHeld: !parkedShares.isEmpty)
+          .safeAreaInset(edge: .top, spacing: 0) {
+            HomeHeader(palette: palette, open: open) {
+              Text(copy("navigation.library")).displayFont(.largeTitle)
+                .lineLimit(1).minimumScaleFactor(0.65)
+                .accessibilityAddTraits(.isHeader)
+            } extra: {
+              NavigationLink(value: AppLink.librarySearch) {
+                Image(systemName: "magnifyingglass").font(.headline)
+                  .dynamicTypeSize(...DynamicTypeSize.large)
+                  .frame(width: ShelvrStyle.hitTarget, height: ShelvrStyle.hitTarget)
+                  .background(palette.frame, in: HomeHeaderShape())
+                  .contentShape(Rectangle())
+              }
+              .accessibilityLabel(copy("search.placeholder"))
+              .accessibilityIdentifier("library-search")
+            }
+            .padding(.horizontal, ShelvrStyle.Space.screen)
+            .padding(.bottom, ShelvrStyle.Space.related)
+            .background(palette.background.ignoresSafeArea(edges: .top))
+          }
           .safeAreaInset(edge: .bottom) { homeBarSlot }
+          .toolbar(.hidden, for: .tabBar)
       }
     }
     .ignoresSafeArea(.container, edges: .top)
-  }
-
-  private func tabRoot(_ tab: HomeTab, palette: HomeChromePalette, @ViewBuilder content: () -> some View) -> some View {
-    content()
-      .safeAreaInset(edge: .top, spacing: 0) {
-        HomeHeader(palette: palette, open: open) {
-          HomeHeaderTitle(title: copy(tab.titleKey), subtitle: mapCity, palette: palette)
-        }
-        .padding(.horizontal, 20).padding(.bottom, 8)
-        .background(palette.background.ignoresSafeArea(edges: .top))
-      }
-      .toolbar(.hidden, for: .tabBar)
   }
 
   private var showHomeActions: Bool {

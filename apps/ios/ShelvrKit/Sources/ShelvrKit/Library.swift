@@ -137,6 +137,18 @@ public enum LibrarySearchState: Sendable {
 }
 
 extension LibrarySave {
+  public enum SocialSite: String, Sendable {
+    case instagram = "Instagram"
+    case tiktok = "TikTok"
+  }
+
+  public var socialSite: SocialSite? {
+    guard let host = sourceURL?.host?.lowercased() else { return nil }
+    if host == "instagram.com" || host.hasSuffix(".instagram.com") || host == "instagr.am" { return .instagram }
+    if host == "tiktok.com" || host.hasSuffix(".tiktok.com") { return .tiktok }
+    return nil
+  }
+
   public static func placeholder(title: String, city: String) -> Self {
     Self(_id: "placeholder", _creationTime: 0, fixtureKey: nil, title: title, siteName: nil, url: nil,
       cities: [city], places: nil, type: nil, status: "ready", imageUrl: nil, heroImageUrl: nil,
