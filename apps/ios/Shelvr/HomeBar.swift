@@ -9,89 +9,67 @@ struct HomeBar: View {
   @Environment(\.copy) private var copy
   @Environment(\.palette) private var palette
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  @ScaledMetric(relativeTo: .callout) private var preferredWidth: CGFloat = 324
-  @Namespace private var selection
+  @Environment(\.dynamicTypeSize) private var typeSize
+  @ScaledMetric(relativeTo: .callout) private var preferredWidth: CGFloat = 316
+
+  private let buttonSide: CGFloat = 48
 
   var body: some View {
-    HStack(spacing: ShelvrStyle.Space.related) {
-      viewSwitch
+    let destination: HomeTab = tab == .map ? .explore : .map
+    HStack(spacing: ShelvrStyle.Space.tight) {
+      actionButton(copy(destination.titleKey), symbol: destination == .map ? "map.fill" : "books.vertical.fill") {
+        tab = destination
+      }
+      .animation(reduceMotion ? nil : .snappy(duration: 0.3), value: tab)
+
       Button(action: add) {
         Image(systemName: "plus").font(.title2.bold())
           .dynamicTypeSize(...DynamicTypeSize.xLarge)
           .foregroundStyle(palette.onHoney)
-          .frame(width: ShelvrStyle.primaryHeight, height: ShelvrStyle.primaryHeight)
+          .frame(width: buttonSide, height: buttonSide)
           .background(palette.honey, in: Circle())
           .contentShape(Circle())
       }
       .accessibilityLabel(copy("common.add"))
       .accessibilityShowsLargeContentViewer { Label(copy("common.add"), systemImage: "plus") }
-      planButton
+
+      actionButton(copy("plan.goOut"), symbol: "figure.walk", action: goOut)
     }
-    .frame(maxWidth: min(420, max(324, preferredWidth)))
+    .padding(6)
+    .frame(maxWidth: min(420, max(316, preferredWidth)))
+    .background {
+      Capsule().fill(palette.surface)
+        .overlay { Capsule().strokeBorder(palette.border) }
+        .shadow(color: palette.shadow.opacity(0.18), radius: 12, y: 4)
+    }
     .padding(.horizontal, ShelvrStyle.Space.inset)
     .foregroundStyle(palette.foreground)
     .buttonStyle(HomeBarPressStyle())
     .sensoryFeedback(.selection, trigger: tab)
   }
 
-  private var viewSwitch: some View {
-    HStack(spacing: 0) {
-      ForEach(HomeTab.allCases, id: \.self) { destination in
-        let active = tab == destination
-        let symbol = destination == .map ? "map" : "books.vertical"
-        let title = copy(destination.titleKey)
-        Button {
-          tab = destination
-        } label: {
-          Image(systemName: symbol)
-            .symbolVariant(active ? .fill : .none)
-            .font(.title3.weight(.semibold))
-            .dynamicTypeSize(...DynamicTypeSize.xLarge)
-            .foregroundStyle(active ? palette.onAction : palette.muted)
-            .frame(maxWidth: .infinity, minHeight: ShelvrStyle.hitTarget)
-            .background {
-              if active {
-                Capsule().fill(palette.action)
-                  .matchedGeometryEffect(id: "selectedTab", in: selection)
-              }
-            }
-            .contentShape(Rectangle())
-        }
-        .accessibilityLabel(title)
-        .accessibilityAddTraits(active ? .isSelected : [])
-        .accessibilityShowsLargeContentViewer { Label(title, systemImage: symbol) }
-      }
-    }
-    .padding(ShelvrStyle.Space.tight)
-    .frame(minWidth: 2 * ShelvrStyle.hitTarget + 2 * ShelvrStyle.Space.tight, maxWidth: .infinity)
-    .background(surface)
-    .animation(reduceMotion ? nil : .snappy(duration: 0.3), value: tab)
-  }
-
-  private var planButton: some View {
-    let title = copy("plan.goOut")
-    return Button(action: goOut) {
+  private func actionButton(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {
+    Button(action: action) {
       ViewThatFits(in: .horizontal) {
-        HStack(spacing: ShelvrStyle.Space.related) {
-          Image(systemName: "figure.walk").font(.title3.weight(.semibold))
-          Text(title)
+        if !typeSize.isAccessibilitySize {
+          HStack(spacing: ShelvrStyle.Space.related) {
+            Image(systemName: symbol).font(.title3.weight(.semibold))
+            Text(title)
+          }
+          .fixedSize()
         }
-        .fixedSize()
-        Text(title).lineLimit(1).minimumScaleFactor(0.5)
+        Text(title)
+          .lineLimit(1).minimumScaleFactor(0.5)
+          .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+          .padding(.horizontal, ShelvrStyle.Space.related)
       }
       .font(.callout.weight(.semibold))
-      .padding(.horizontal, ShelvrStyle.Space.related)
-      .frame(minWidth: 0, maxWidth: .infinity, minHeight: ShelvrStyle.compactPrimaryHeight)
-      .background(surface)
-      .contentShape(Capsule())
+      .frame(minWidth: 0, maxWidth: .infinity, minHeight: buttonSide)
+      .id(title)
+      .transition(.blurReplace)
+      .contentShape(Rectangle())
     }
     .accessibilityLabel(title)
-    .accessibilityShowsLargeContentViewer { Label(title, systemImage: "figure.walk") }
-  }
-
-  private var surface: some View {
-    Capsule().fill(palette.surface)
-      .overlay { Capsule().strokeBorder(palette.border) }
-      .shadow(color: palette.shadow.opacity(0.18), radius: 10, y: 3)
+    .accessibilityShowsLargeContentViewer { Label(title, systemImage: symbol) }
   }
 }
