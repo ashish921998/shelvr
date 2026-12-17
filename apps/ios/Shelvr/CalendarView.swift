@@ -288,7 +288,9 @@ struct CalendarView: View {
 
   @ViewBuilder private func planStop(_ stop: SavedDatePlan.Stop, number: Int, plan: SavedDatePlan) -> some View {
     NavigationLink(value: AppLink.savedDate(plan)) {
-      row(title: stop.name, subtitle: [stop.area.flatMap { $0.caseInsensitiveCompare(plan.city) == .orderedSame ? nil : $0 }, plan.city].compactMap { $0 }.joined(separator: " · "), chevron: false) {
+      let time = number == 1 ? plan.time.map { TripTimeText.clock($0.minute, locale: locale) } : nil
+      row(title: stop.name, subtitle: [time, stop.area.flatMap { $0.caseInsensitiveCompare(plan.city) == .orderedSame ? nil : $0 }, plan.city]
+        .compactMap { $0 }.joined(separator: " · "), chevron: false) {
         CalendarStopPhoto(point: .init(latitude: stop.lat, longitude: stop.lng), number: number, color: palette.action,
           onColor: palette.onAction)
       }
