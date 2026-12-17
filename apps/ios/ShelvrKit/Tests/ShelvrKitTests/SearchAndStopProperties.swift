@@ -67,6 +67,35 @@ private func json(_ value: Any) throws -> Data {
     #expect(different > 0)
   }
 
+  @Test func aStopWithNoAppleIdMatchesItsSavedCopyWhateverSpacingTheServerTidiedAway() throws {
+    let spaces = ["  ", "\t", "\u{00A0}", "\u{2009}", "\u{3000}", "\u{FEFF}", " \n "]
+    let notSpaces = ["\u{001F}", "\u{180E}", "\u{200B}", "x"]
+    let words = ["Joe's", "Bar", "Nine", "Café", "日本", "🍜"]
+    var sawLong = false
+    var sawOther = false
+    try cases { generator, index in
+      let count = Int.random(in: 1...30, using: &generator)
+      let chosen = (0..<count).map { _ in pick(words, &generator) }
+      let typed = (Bool.random(using: &generator) ? pick(spaces, &generator) : "")
+        + chosen.joined(separator: pick(spaces + [" "], &generator))
+        + (Bool.random(using: &generator) ? pick(spaces, &generator) : "")
+      let tidy = chosen.joined(separator: " ")
+      let stored = Array(tidy.utf16.prefix(80))
+      let storedName = String(decoding: stored, as: UTF16.self)
+      guard storedName.utf16.elementsEqual(stored) else { return }
+      sawLong = sawLong || stored.last == 0x20
+      let at: [String: Any] = ["lat": 41.39, "lng": 2.17]
+      let saved = try savedStop(at.merging(["name": storedName]) { $1 })
+      #expect(saved.matches(try eveningStop(at.merging(["name": typed]) { $1 })), "case \(index)")
+      if tidy.utf16.count < 80 {
+        sawOther = true
+        let other = typed + pick(notSpaces, &generator)
+        #expect(!saved.matches(try eveningStop(at.merging(["name": other]) { $1 })), "case \(index)")
+      }
+    }
+    #expect(sawLong && sawOther)
+  }
+
   @Test func aSavedPlanMatchesItsEveningInOrderAndAsASetInAnyOrder() throws {
     try cases { generator, index in
       let count = Int.random(in: 1...5, using: &generator)
