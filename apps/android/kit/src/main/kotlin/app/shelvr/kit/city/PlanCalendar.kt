@@ -20,9 +20,10 @@ data class CalendarTrip(
 data class CalendarTripDay(val trip: CalendarTrip, val day: Int)
 
 private const val MAX_STOP_NAME_CHARS = 80
-private val STOP_NAME_SPACES = Regex("(?U)\\s+")
 
-private fun storedStopName(name: String): String = name.replace(STOP_NAME_SPACES, " ").trim().take(MAX_STOP_NAME_CHARS).trimEnd()
+private fun storedStopName(name: String): String =
+    name.map { if (it.isWhitespace()) ' ' else it }.joinToString("").split(' ').filter { it.isNotEmpty() }.joinToString(" ")
+        .take(MAX_STOP_NAME_CHARS).trimEnd()
 
 @Serializable
 data class SavedDatePlan(
