@@ -45,7 +45,7 @@ read [localization](docs/architecture/localization.md); before simulator QA read
 - **Live owner.** `users.deleting` is a one-way marker set by `deleteCurrentUserAccount`.
   `liveOwner` (`model/auth.ts`) is the one definition of an account that may still own data;
   use it before acting for an account outside the builders.
-- **AI permission.** Every path that sends a user's content to Gemini, SerpAPI or Treg checks
+- **AI permission.** Every path that sends a user's content to Gemini or Treg checks
   `aiAllowed` / `isAllowed` (`aiConsent.ts`) first, and so do the current Apple Maps lookups
   (pins, Plan a date, Plan a trip). No preference record means allowed. With a legacy decline
   those calls are skipped; the save is still read (`readPage`) and settles from that reading.

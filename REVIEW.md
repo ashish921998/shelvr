@@ -109,7 +109,7 @@ Backend (`apps/backend/convex`):
 - [ ] Pro features call `requireProEntitlement`. New link or note saves go through
       `createLinkOrNote`, or `createReadyPlaceSave` for a place save that is ready without
       a processing run. Both call `claimSave`, which counts free saves.
-- [ ] Content sent to Gemini, SerpAPI or Treg is checked with `aiAllowed` /
+- [ ] Content sent to Gemini or Treg is checked with `aiAllowed` /
       `internal.aiConsent.isAllowed` first. New accounts default to AI on; never call that
       collected consent.
 - [ ] Public `args` / `returns` are unchanged, or expand-first with a `Convex-Api: changed`
