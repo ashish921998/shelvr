@@ -110,7 +110,7 @@ import type * as model_reelPlaces from "../model/reelPlaces.js";
 import type * as model_resend from "../model/resend.js";
 import type * as model_retentionMessaging from "../model/retentionMessaging.js";
 import type * as model_revenuecat from "../model/revenuecat.js";
-import type * as model_revenuecatPromo from "../model/revenuecatPromo.js";
+import type * as model_revenuecatApi from "../model/revenuecatApi.js";
 import type * as model_revenuecatReconcile from "../model/revenuecatReconcile.js";
 import type * as model_safeFetch from "../model/safeFetch.js";
 import type * as model_saveErrors from "../model/saveErrors.js";
@@ -274,7 +274,7 @@ declare const fullApi: ApiFromModules<{
   "model/resend": typeof model_resend;
   "model/retentionMessaging": typeof model_retentionMessaging;
   "model/revenuecat": typeof model_revenuecat;
-  "model/revenuecatPromo": typeof model_revenuecatPromo;
+  "model/revenuecatApi": typeof model_revenuecatApi;
   "model/revenuecatReconcile": typeof model_revenuecatReconcile;
   "model/safeFetch": typeof model_safeFetch;
   "model/saveErrors": typeof model_saveErrors;

@@ -20,16 +20,20 @@ import {
   rewardCoverUntil,
   sharerAccess,
 } from "./model/invite";
-import type { GrantStep, SharerAccess } from "./model/invite";
+import type { GrantStep } from "./model/invite";
 import { logEvent } from "./model/log";
 import { rateLimiter } from "./model/rateLimiter";
-import { revenueCat, revenueCatSecretKey } from "./model/revenuecatPromo";
+import {
+  grantPromotional,
+  PROMOTIONAL_SLACK_MS,
+  readCustomer,
+  revenueCatEntitlement,
+  revenueCatSecretKey,
+} from "./model/revenuecatApi";
 import { reconcileRevenueCatCustomers } from "./model/revenuecatReconcile";
 
 const COUNT_LIMIT = 100;
 const CODE_TRIES = 5;
-const COVER_SLACK_MS = 60_000;
-const READ_TIMEOUT_MS = 10_000;
 const STALL_GRACE_MS = 60 * 60_000;
 const STALL_BATCH = 100;
 
@@ -391,22 +395,6 @@ export const resumeStalledGrants = internalMutation({
   },
 });
 
-async function readSharer(
-  referrerId: Id<"users">,
-  key: string,
-  entitlement: string,
-): Promise<SharerAccess> {
-  const response = await fetch(
-    `https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(referrerId)}`,
-    {
-      headers: { Authorization: `Bearer ${key}` },
-      signal: AbortSignal.timeout(READ_TIMEOUT_MS),
-    },
-  );
-  if (!response.ok) throw new Error("RevenueCat customer lookup failed");
-  return sharerAccess(await response.json(), entitlement);
-}
-
 type GrantRun = {
   inviteId: Id<"invites">;
   run: number;
@@ -420,12 +408,13 @@ async function grantOnce(
   key: string,
 ): Promise<GrantStep | null> {
   const { referrerId } = grant;
-  const entitlement = env.REVENUECAT_ENTITLEMENT_ID || "Shelvr Pro";
-  const access = await readSharer(referrerId, key, entitlement);
+  const read = await readCustomer(referrerId, key);
+  if (!read.ok) return { kind: "retry" };
+  const access = sharerAccess(read.body, revenueCatEntitlement());
   if (access.kind === "lifetime") return { kind: "rewarded" };
   if (
     grant.coverUntil !== undefined &&
-    access.promoUntil >= grant.coverUntil - COVER_SLACK_MS
+    access.promoUntil >= grant.coverUntil - PROMOTIONAL_SLACK_MS
   ) {
     return await syncGranted(ctx, referrerId, key);
   }
@@ -442,15 +431,15 @@ async function grantOnce(
   ) {
     return null;
   }
-  const post = await revenueCat(
-    `subscribers/${encodeURIComponent(referrerId)}/entitlements/${encodeURIComponent(entitlement)}/promotional`,
-    key,
-    { method: "POST", body: { end_time_ms: coverUntil } },
-    "invite_reward_request_failed",
-    { retryRateLimit: true },
-  );
-  if (post === "refused") return { kind: "refused" };
-  if (post === "unanswered") return { kind: "retry" };
+  const post = await grantPromotional(referrerId, coverUntil, key);
+  if (post.outcome !== "ok") {
+    logEvent("error", "invite_reward_request_failed", {
+      method: "POST",
+      http_status: post.httpStatus,
+    });
+  }
+  if (post.outcome === "refused") return { kind: "refused" };
+  if (post.outcome !== "ok") return { kind: "retry" };
   return await syncGranted(ctx, referrerId, key);
 }
 
