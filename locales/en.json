@@ -1841,5 +1841,13 @@
   "datePlan.needsSaves": "Save a few restaurants, cafés or bars in %{city}, then plan a date.",
   "datePlan.savedGone": "This date isn't in your calendar anymore.",
   "datePlan.stop": "Stop %{number}",
-  "tripPlanner.showUnplanned": "Show unplanned places on the map"
+  "tripPlanner.showUnplanned": "Show unplanned places on the map",
+  "placeSearch.title": "Add a place",
+  "placeSearch.prompt": "Search for a place",
+  "placeSearch.searching": "Finding places…",
+  "placeSearch.pick": "Pick the places to save",
+  "placeSearch.none": "No place found",
+  "placeSearch.noneDetail": "Nothing was saved.",
+  "placeSearch.failed": "Couldn’t search. Try again",
+  "placeSearch.saved": "Saved %{name}"
 }

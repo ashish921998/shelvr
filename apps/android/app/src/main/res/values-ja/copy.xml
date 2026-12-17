@@ -1764,4 +1764,12 @@
     <string name="datePlan_savedGone" formatted="false">このデートはもうカレンダーにありません。</string>
     <string name="datePlan_stop" formatted="false">スポット%{number}</string>
     <string name="tripPlanner_showUnplanned" formatted="false">未定の場所を地図に表示</string>
+    <string name="placeSearch_title" formatted="false">場所を追加</string>
+    <string name="placeSearch_prompt" formatted="false">場所を検索</string>
+    <string name="placeSearch_searching" formatted="false">場所を探しています…</string>
+    <string name="placeSearch_pick" formatted="false">保存する場所を選んでください</string>
+    <string name="placeSearch_none" formatted="false">場所が見つかりません</string>
+    <string name="placeSearch_noneDetail" formatted="false">何も保存されていません。</string>
+    <string name="placeSearch_failed" formatted="false">検索できませんでした。もう一度お試しください</string>
+    <string name="placeSearch_saved" formatted="false">%{name}を保存しました</string>
 </resources>

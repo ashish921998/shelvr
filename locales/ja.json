@@ -1760,5 +1760,13 @@
   "datePlan.needsSaves": "%{city}のレストラン、カフェ、バーをいくつか保存してから、デートを計画しましょう。",
   "datePlan.savedGone": "このデートはもうカレンダーにありません。",
   "datePlan.stop": "スポット%{number}",
-  "tripPlanner.showUnplanned": "未定の場所を地図に表示"
+  "tripPlanner.showUnplanned": "未定の場所を地図に表示",
+  "placeSearch.title": "場所を追加",
+  "placeSearch.prompt": "場所を検索",
+  "placeSearch.searching": "場所を探しています…",
+  "placeSearch.pick": "保存する場所を選んでください",
+  "placeSearch.none": "場所が見つかりません",
+  "placeSearch.noneDetail": "何も保存されていません。",
+  "placeSearch.failed": "検索できませんでした。もう一度お試しください",
+  "placeSearch.saved": "%{name}を保存しました"
 }

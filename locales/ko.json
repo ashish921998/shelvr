@@ -1760,5 +1760,13 @@
   "datePlan.needsSaves": "%{city}의 레스토랑, 카페, 바를 몇 곳 저장한 뒤 데이트를 계획해 보세요.",
   "datePlan.savedGone": "이 데이트는 더 이상 캘린더에 없어요.",
   "datePlan.stop": "%{number}번째 장소",
-  "tripPlanner.showUnplanned": "미정 장소를 지도에 표시"
+  "tripPlanner.showUnplanned": "미정 장소를 지도에 표시",
+  "placeSearch.title": "장소 추가",
+  "placeSearch.prompt": "장소 검색",
+  "placeSearch.searching": "장소를 찾는 중…",
+  "placeSearch.pick": "저장할 장소를 선택하세요",
+  "placeSearch.none": "장소를 찾을 수 없음",
+  "placeSearch.noneDetail": "아무것도 저장되지 않았습니다.",
+  "placeSearch.failed": "검색할 수 없습니다. 다시 시도하세요",
+  "placeSearch.saved": "%{name} 저장됨"
 }

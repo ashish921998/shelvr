@@ -1922,5 +1922,13 @@
   "datePlan.needsSaves": "Salve alguns restaurantes, cafés ou bares em %{city} e depois planeje um encontro.",
   "datePlan.savedGone": "Este encontro não está mais no seu calendário.",
   "datePlan.stop": "Parada %{number}",
-  "tripPlanner.showUnplanned": "Mostrar lugares sem dia no mapa"
+  "tripPlanner.showUnplanned": "Mostrar lugares sem dia no mapa",
+  "placeSearch.title": "Adicionar um lugar",
+  "placeSearch.prompt": "Buscar um lugar",
+  "placeSearch.searching": "Buscando lugares…",
+  "placeSearch.pick": "Escolha os lugares para salvar",
+  "placeSearch.none": "Nenhum lugar encontrado",
+  "placeSearch.noneDetail": "Nada foi salvo.",
+  "placeSearch.failed": "Não foi possível buscar. Tente de novo",
+  "placeSearch.saved": "%{name} salvo"
 }
