@@ -15,6 +15,8 @@ struct LibrarySearchView: View {
   @Environment(\.palette) private var palette
   @State private var search = ""
   @State private var state = LibrarySearchState.loading
+  @State private var cityPages = CitySearchPages()
+  @State private var activeSearch: Request?
   @State private var attempt = 0
   @State private var recents: [LibrarySave] = []
   @State private var city: String?
@@ -26,9 +28,13 @@ struct LibrarySearchView: View {
   @State private var browseAttempt = 0
   @FocusState private var focused: Bool
   @State private var focusedOnce = false
-  private struct Request: Equatable { let query: String; let city: String?; let attempt: Int }
+  private struct Request: Equatable { let query: String; let city: String?; let attempt: Int; let session: UUID }
   private struct BrowseRequest: Equatable { let city: String?; let attempt: Int }
   private var query: String { search.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+  private var request: Request {
+    Request(query: query, city: city, attempt: attempt, session: backend.sessionGeneration)
+  }
 
   private var chipSource: [LibrarySave] {
     if case let .items(items) = state.display(for: query, city: city), !query.isEmpty { return items }
@@ -119,16 +125,26 @@ struct LibrarySearchView: View {
         for try await saves in backend.citySaves(city) { citySaves = (city, saves) }
       } catch { if !Task.isCancelled { cityFailed = true } }
     }
-    .task(id: Request(query: query, city: city, attempt: attempt)) {
-      let term = query
-      let scope = city
+    .background {
+      if let activeSearch, activeSearch == request, let city = activeSearch.city {
+        ZStack {
+          ForEach(cityPages.cursors, id: \.self) { cursor in
+            Color.clear.task { await watch(activeSearch, city: city, after: cursor) }
+          }
+        }
+      }
+    }
+    .task(id: request) {
+      activeSearch = nil
+      cityPages = CitySearchPages()
+      let next = request
+      let term = next.query
+      let scope = next.city
       guard !term.isEmpty else { state = .loading; return }
       do {
         try await Task.sleep(for: .milliseconds(250))
-        if let scope {
-          let items = try await backend.searchLibrary(term, in: scope)
-          try Task.checkCancellation()
-          state = .items(term, LibrarySave.ranked(items, for: term), city: scope)
+        if scope != nil {
+          activeSearch = next
           return
         }
         for try await items in backend.searchLibrary(term) {
@@ -136,6 +152,22 @@ struct LibrarySearchView: View {
           state = .items(term, LibrarySave.ranked(items, for: term))
         }
       } catch { if !Task.isCancelled { state = .failure(term, city: scope) } }
+    }
+  }
+
+  private func watch(_ search: Request, city: String, after cursor: String?) async {
+    do {
+      for try await page in backend.searchLibrary(search.query, in: city, after: cursor) {
+        guard !Task.isCancelled, activeSearch == search, request == search, cityPages.cursors.contains(cursor) else { return }
+        try cityPages.receive(page, after: cursor)
+        if let matches = cityPages.matches {
+          state = .items(search.query, LibrarySave.ranked(matches, for: search.query), city: city)
+        } else { state = .loading }
+      }
+    } catch {
+      guard !Task.isCancelled, activeSearch == search, request == search, cityPages.cursors.contains(cursor) else { return }
+      activeSearch = nil
+      state = .failure(search.query, city: city)
     }
   }
 

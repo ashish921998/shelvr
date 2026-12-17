@@ -183,17 +183,44 @@ import Testing
   #expect(save.cities == ["City name"])
 }
 
-@Test @MainActor func citySearchFollowsEmptyPagesAndDiscardsResultsForThePreviousCity() async throws {
+@Test func citySearchFollowsEmptyPagesAndDiscardsResultsForThePreviousCity() throws {
   let row = LibrarySave.placeholder(title: "Cafe", city: "Lisbon")
-  let rows = try await LibraryPage.cityMatches { cursor in
-    switch cursor {
-    case nil: LibraryPage(page: [], continueCursor: "more", isDone: false)
-    default: LibraryPage(page: [row], continueCursor: "end", isDone: true)
-    }
-  }
+  var pages = CitySearchPages()
+  try pages.receive(LibraryPage(page: [], continueCursor: "more", isDone: false), after: nil)
+  #expect(pages.matches == nil)
+  try pages.receive(LibraryPage(page: [row], continueCursor: "end", isDone: true), after: "more")
+  let rows = try #require(pages.matches)
   #expect(rows.map(\.title) == ["Cafe"])
   let state = LibrarySearchState.items("cafe", rows, city: "Lisbon")
   guard case .loading = state.display(for: "cafe", city: "Paris") else { Issue.record("Wrong city"); return }
   guard case .loading = state.display(for: "cafe") else { Issue.record("Stale filter"); return }
   guard case .items = state.display(for: "cafe", city: "Lisbon") else { Issue.record("Lost city"); return }
+}
+
+@Test func citySearchRefreshesAllPagesAndDropsObsoleteSubscriptions() throws {
+  func save(_ id: Int, _ status: String = "ready") throws -> LibrarySave {
+    let json = #"{"_id":"\#(id)","_creationTime":0,"status":"\#(status)"}"#
+    return try JSONDecoder().decode(LibrarySave.self, from: Data(json.utf8))
+  }
+  var pages = CitySearchPages()
+  try pages.receive(.init(page: [], continueCursor: "a", isDone: false), after: nil)
+  try pages.receive(.init(page: [save(1, "processing")], continueCursor: "", isDone: true), after: "a")
+  #expect(pages.matches?.first?.status == "processing")
+  try pages.receive(.init(page: [save(1)], continueCursor: "", isDone: true), after: "a")
+  #expect(pages.matches?.first?.status == "ready")
+  try pages.receive(.init(page: [save(2)], continueCursor: "a", isDone: false), after: nil)
+  #expect(pages.matches?.map(\.id) == ["2", "1"])
+  try pages.receive(.init(page: [save(2)], continueCursor: "b", isDone: false), after: nil)
+  #expect(pages.cursors == [nil, "b"])
+  try pages.receive(.init(page: [save(3)], continueCursor: "", isDone: true), after: "a")
+  #expect(pages.matches == nil)
+  try pages.receive(.init(page: [save(4)], continueCursor: "", isDone: true), after: "b")
+  #expect(pages.matches?.map(\.id) == ["2", "4"])
+  let full = try (1...50).map { try save($0) }
+  try pages.receive(.init(page: full, continueCursor: "b", isDone: false), after: nil)
+  #expect(pages.cursors == [nil])
+  #expect(pages.matches?.count == 50)
+  try pages.receive(.init(page: [], continueCursor: "b", isDone: false), after: nil)
+  #expect(pages.cursors == [nil, "b"])
+  #expect(pages.matches == nil)
 }

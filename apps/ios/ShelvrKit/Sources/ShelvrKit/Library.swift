@@ -67,19 +67,34 @@ public struct LibraryPage: Decodable, Sendable {
   public let page: [LibrarySave]
   public let continueCursor: String
   public let isDone: Bool
+}
 
-  @MainActor static func cityMatches(load: (String?) async throws -> Self) async throws -> [LibrarySave] {
-    var matches: [LibrarySave] = []
+public struct CitySearchPages {
+  private var pages: [String?: LibraryPage] = [:]
+  public private(set) var cursors: [String?] = [nil]
+  public private(set) var matches: [LibrarySave]?
+
+  public init() {}
+
+  public mutating func receive(_ page: LibraryPage, after cursor: String?) throws {
+    guard cursors.contains(cursor) else { return }
+    pages[cursor] = page
+    var wanted: [String?] = [nil]
+    var visited: Set<String?> = [nil]
     var seen = Set<String>()
-    var cursor: String?
-    repeat {
-      try Task.checkCancellation()
-      let next = try await load(cursor)
-      matches += next.page.filter { seen.insert($0.id).inserted }
-      if next.isDone || matches.count >= 50 { return Array(matches.prefix(50)) }
-      guard cursor != next.continueCursor else { throw CocoaError(.coderReadCorrupt) }
-      cursor = next.continueCursor
-    } while true
+    var rows: [LibrarySave] = []
+    matches = nil
+    while let key = wanted.last, let current = pages[key] {
+      rows += current.page.filter { seen.insert($0.id).inserted }
+      if current.isDone || rows.count >= 50 {
+        matches = Array(rows.prefix(50))
+        break
+      }
+      guard visited.insert(current.continueCursor).inserted else { throw CocoaError(.coderReadCorrupt) }
+      wanted.append(current.continueCursor)
+    }
+    pages = pages.filter { visited.contains($0.key) }
+    cursors = wanted
   }
 }
 
@@ -189,19 +204,11 @@ extension Backend {
     self.query("items:searchItems", with: ["query": query], as: [LibrarySave].self)
   }
 
-  public func searchLibrary(_ term: String, in city: String) async throws -> [LibrarySave] {
-    let session = sessionGeneration
-    return try await LibraryPage.cityMatches { cursor in
-      guard session == sessionGeneration else { throw CancellationError() }
-      var args = Self.libraryPageArgs(after: cursor)
-      args["query"] = term
-      args["city"] = city
-      for try await page in query("items:searchCityItemsPage", with: args, as: LibraryPage.self) {
-        guard session == sessionGeneration else { throw CancellationError() }
-        return page
-      }
-      throw URLError(.badServerResponse)
-    }
+  public func searchLibrary(_ term: String, in city: String, after cursor: String?) -> some AsyncSequence<LibraryPage, any Error> {
+    var args = Self.libraryPageArgs(after: cursor)
+    args["query"] = term
+    args["city"] = city
+    return query("items:searchCityItemsPage", with: args, as: LibraryPage.self)
   }
 
   public func libraryPage(after cursor: String?, live: Bool = false) -> some AsyncSequence<LibraryPage, any Error> {
