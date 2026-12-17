@@ -73,7 +73,8 @@ struct FriendInviteSheet: View {
 
   private var slotsCard: some View {
     let shape = RoundedRectangle(cornerRadius: ShelvrStyle.Radius.card, style: .continuous)
-    let expiries = state.claimsCountUntil.map { Date(timeIntervalSince1970: $0 / 1000) }
+    let now = Date.now
+    let expiries = [now] + state.claimsCountUntil.map { Date(timeIntervalSince1970: $0 / 1000) }.filter { $0 > now }.sorted()
     return TimelineView(.explicit(expiries)) { context in
       VStack(alignment: .leading, spacing: ShelvrStyle.Space.inset) {
         VStack(alignment: .leading, spacing: ShelvrStyle.Space.tight) {
