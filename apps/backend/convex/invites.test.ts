@@ -731,11 +731,24 @@ describe("invite codes", () => {
       itemId: listId,
       runId: "list-run",
       parts: [
-        { title: "Tacos", cities: [], places: [], pins: [], content: "" },
+        {
+          title: "Tacos",
+          cities: [],
+          places: ["Lupe's"],
+          pins: [],
+          content: "",
+        },
         { title: "Coffee", cities: [], places: [], pins: [], content: "" },
       ],
     });
     expect(added).toBe(2);
+    const parts = await f.backend.run((ctx) =>
+      ctx.db
+        .query("items")
+        .withIndex("by_user", (q) => q.eq("userId", friend.userId))
+        .collect(),
+    );
+    expect(parts.some((part) => part.places?.includes("Lupe's"))).toBe(true);
     await f.drain();
 
     expect(await f.invite()).toMatchObject({ status: "lapsed" });
