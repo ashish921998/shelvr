@@ -188,11 +188,6 @@ import Testing
   #expect(TripSetup.knownCountry("Atlantis") == nil)
 }
 
-@Test func undoStaysUntilUsedWhileAssistiveTechnologyRuns() {
-  #expect(TripUndo.hideAfter(assistiveTechnology: false) == .seconds(10))
-  #expect(TripUndo.hideAfter(assistiveTechnology: true) == nil)
-}
-
 @Test func aSearchLabelNamesTheCountryOfItsCity() {
   #expect(TripSetup.country(inLabel: "Porto, Portugal", locale: "en") == "PT")
   #expect(TripSetup.country(inLabel: "Austin, TX, United States", locale: "fr") == "US")

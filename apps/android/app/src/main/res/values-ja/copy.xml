@@ -1164,7 +1164,6 @@
     <string name="tripPlanner_lastDayFull" formatted="false">先に%{day}の場所を別の日か「未定」に移動してください。</string>
     <string name="tripPlanner_changeStartDate" formatted="false">開始日を変更</string>
     <string name="tripPlanner_addStartDate" formatted="false">開始日を追加</string>
-    <string name="tripPlanner_undoAvailable" formatted="false">旅行の上部から元に戻せます。</string>
     <string name="tripPlanner_startDateNote" formatted="false">日ごとの場所と開始時刻は、新しい日程に合わせて移動します。ホテルやお店など、ほかで行った予約は変わりません。</string>
     <string name="tripPlanner_startDateMoved" formatted="false">別のデバイスで変更されたため、この旅行は%{date}開始になりました。保存する前に日付を確認してください。</string>
     <string name="tripPlanner_addPlace" formatted="false">場所を追加</string>

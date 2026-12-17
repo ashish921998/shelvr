@@ -1222,7 +1222,6 @@
     <string name="tripPlanner_lastDayFull" formatted="false">Primeiro mova os lugares do %{day} para outro dia ou para Sem dia.</string>
     <string name="tripPlanner_changeStartDate" formatted="false">Alterar data de início</string>
     <string name="tripPlanner_addStartDate" formatted="false">Adicionar data de início</string>
-    <string name="tripPlanner_undoAvailable" formatted="false">Você pode desfazer no topo da viagem.</string>
     <string name="tripPlanner_startDateNote" formatted="false">Seus dias, lugares e horários de início acompanham as novas datas. Reservas feitas em outro lugar, como hotéis ou mesas, não mudam.</string>
     <string name="tripPlanner_startDateMoved" formatted="false">Esta viagem agora começa em %{date} depois de uma alteração em outro aparelho. Confira a data antes de salvar.</string>
     <string name="tripPlanner_addPlace" formatted="false">Adicionar um lugar</string>

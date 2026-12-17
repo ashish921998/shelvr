@@ -1190,7 +1190,6 @@
   "tripPlanner.lastDayFull": "Verschiebe die Orte von %{day} zuerst auf einen anderen Tag oder zu „Ungeplant“.",
   "tripPlanner.changeStartDate": "Startdatum ändern",
   "tripPlanner.addStartDate": "Startdatum hinzufügen",
-  "tripPlanner.undoAvailable": "Rückgängig ist oben in der Reise verfügbar.",
   "tripPlanner.startDateNote": "Deine Tage, Orte und Startzeiten wandern mit zu den neuen Daten. Buchungen, die du woanders gemacht hast, etwa Hotels oder Tische, ändern sich nicht.",
   "tripPlanner.startDateMoved": "Diese Reise beginnt jetzt am %{date}, weil sie auf einem anderen Gerät geändert wurde. Prüf das Datum, bevor du speicherst.",
   "tripPlanner.addPlace": "Ort hinzufügen",

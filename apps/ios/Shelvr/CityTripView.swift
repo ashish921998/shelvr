@@ -199,9 +199,8 @@ struct CityTripView: View {
     }
     .onDisappear { undo = nil }
     .task(id: undoGeneration) {
-      let assistive = UIAccessibility.isVoiceOverRunning || UIAccessibility.isSwitchControlRunning
-      guard undo != nil, let wait = TripUndo.hideAfter(assistiveTechnology: assistive) else { return }
-      try? await Task.sleep(for: wait)
+      guard undo != nil else { return }
+      try? await Task.sleep(for: .seconds(10))
       if !Task.isCancelled { undo = nil }
     }
     .task(id: "\(attempt):\(sharedOnly)") {
@@ -519,7 +518,6 @@ struct CityTripView: View {
   private func offerUndo(_ id: String, _ position: TripPosition, kind: String) {
     undoGeneration += 1
     undo = (id, position, kind)
-    AccessibilityNotification.Announcement(copy("tripPlanner.undoAvailable")).post()
   }
 
   private func move(_ stop: String, from: Int, day: Int, index: Int) {

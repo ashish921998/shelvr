@@ -2,12 +2,6 @@ import Combine
 import ConvexMobile
 import Foundation
 
-public enum TripUndo {
-  public static func hideAfter(assistiveTechnology: Bool) -> Duration? {
-    assistiveTechnology ? nil : .seconds(10)
-  }
-}
-
 public struct TripSavePlace: Decodable, Sendable {
   public let itemId: String
   public let name: String
