@@ -16,6 +16,9 @@ struct AccountView: View {
   @State private var planFailed = false
   @State private var planConfirmed = false
   @State private var retry = 0
+  @State private var invite: InviteState?
+  @State private var inviting = false
+  @State private var redeeming = false
   @State private var signingOut = false
   @State private var signOutFailed = false
   @AppStorage("swift.appearance") private var appearance = "system"
@@ -41,6 +44,16 @@ struct AccountView: View {
           }
         } else if planFailed { Button(copy("common.retry")) { retry += 1 } }
         else { Label { Text(copy("pro.checking")) } icon: { ProgressView() } }
+      }
+      if let invite {
+        Section {
+          Button { inviting = true } label: { SettingsRowLabel(title: copy("friendInvite.row"), systemImage: "gift") }
+          TimelineView(.periodic(from: .now, by: 60)) { context in
+            if invite.canRedeem(at: context.date) {
+              Button { redeeming = true } label: { SettingsRowLabel(title: copy("friendInvite.redeemRow"), systemImage: "ticket") }
+            }
+          }
+        }
       }
       Section {
         Picker(copy("profile.appearance"), selection: $appearance) {
@@ -75,6 +88,13 @@ struct AccountView: View {
     .scrollContentBackground(.hidden)
     .background(palette.background.ignoresSafeArea())
     .sheet(item: $billing) { BillingSheet(destination: $0, placement: plan.map { !$0.active(at: .now) && $0.status != "none" } == true ? "profile_lapsed" : "profile") }
+    .sheet(isPresented: $inviting) { if let invite { FriendInviteSheet(state: invite) } }
+    .sheet(isPresented: $redeeming) { RedeemInviteSheet() }
+    .task {
+      do {
+        for try await state in backend.query("invites:getInvite", as: InviteState?.self) { invite = state }
+      } catch {}
+    }
     .task {
       do {
         for try await user in backend.query("users:getCurrentUser", as: CurrentUser?.self) { self.user = user; userLoaded = true }

@@ -1,0 +1,23 @@
+import Foundation
+import Testing
+@testable import ShelvrKit
+
+@Test func inviteRedeemRowShowsOnlyBeforeTheDeadline() {
+  let state = InviteState(code: nil, redeemUntil: 2_000_000, earnedMonths: 0, pendingFriends: 0)
+  #expect(state.canRedeem(at: Date(timeIntervalSince1970: 1_999)))
+  #expect(!state.canRedeem(at: Date(timeIntervalSince1970: 2_000)))
+  #expect(!InviteState(code: nil, redeemUntil: nil, earnedMonths: 0, pendingFriends: 0).canRedeem(at: .now))
+}
+
+@Test func inviteStatusesDecodeAndMapToCopyKeys() throws {
+  let all = ["applied", "not_found", "own_code", "already_redeemed", "too_late", "try_later", "unavailable"]
+  let keys = try all.map { raw in
+    try JSONDecoder().decode(InviteRedeemResult.self, from: Data(#"{"status":"\#(raw)"}"#.utf8)).status.copyKey
+  }
+  #expect(keys == ["friendInvite.applied", "friendInvite.notFound", "friendInvite.ownCode",
+    "friendInvite.alreadyRedeemed", "friendInvite.tooLate", "friendInvite.tryLater", "friendInvite.unavailable"])
+}
+
+@Test func inviteLinkUsesTheCode() {
+  #expect(InviteLink.url(code: "ABC123")?.absoluteString == "https://tryshelvr.app/invite/ABC123")
+}
