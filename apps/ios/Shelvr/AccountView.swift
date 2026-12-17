@@ -1,6 +1,11 @@
 import ShelvrKit
 import SwiftUI
 
+private enum InviteSheet: Identifiable {
+  case share, redeem
+  var id: Self { self }
+}
+
 struct AccountView: View {
   nonisolated struct CurrentUser: Decodable {
     let _id: String
@@ -17,8 +22,7 @@ struct AccountView: View {
   @State private var planConfirmed = false
   @State private var retry = 0
   @State private var invite: InviteState?
-  @State private var inviting = false
-  @State private var redeeming = false
+  @State private var inviteSheet: InviteSheet?
   @State private var signingOut = false
   @State private var signOutFailed = false
   @AppStorage("swift.appearance") private var appearance = "system"
@@ -47,9 +51,9 @@ struct AccountView: View {
       }
       if let invite {
         Section {
-          Button { inviting = true } label: { SettingsRowLabel(title: copy("friendInvite.row"), systemImage: "gift") }
+          Button { inviteSheet = .share } label: { SettingsRowLabel(title: copy("friendInvite.row"), systemImage: "gift") }
           if invite.canRedeem(at: .now) {
-            Button { redeeming = true } label: { SettingsRowLabel(title: copy("friendInvite.redeemRow"), systemImage: "ticket") }
+            Button { inviteSheet = .redeem } label: { SettingsRowLabel(title: copy("friendInvite.redeemRow"), systemImage: "ticket") }
           }
         }
       }
@@ -86,8 +90,13 @@ struct AccountView: View {
     .scrollContentBackground(.hidden)
     .background(palette.background.ignoresSafeArea())
     .sheet(item: $billing) { BillingSheet(destination: $0, placement: plan.map { !$0.active(at: .now) && $0.status != "none" } == true ? "profile_lapsed" : "profile") }
-    .sheet(isPresented: $inviting) { if let invite { FriendInviteSheet(state: invite).paletteSheet() } }
-    .sheet(isPresented: $redeeming) { RedeemInviteSheet().paletteSheet() }
+    .sheet(item: $inviteSheet) { sheet in
+      switch sheet {
+      case .share: if let invite { FriendInviteSheet(state: invite).paletteSheet() }
+      case .redeem: RedeemInviteSheet().paletteSheet()
+      }
+    }
+    .onChange(of: invite == nil) { if invite == nil, inviteSheet == .share { inviteSheet = nil } }
     .task {
       do {
         for try await state in backend.query("invites:getInvite", as: InviteState?.self) { invite = state }
