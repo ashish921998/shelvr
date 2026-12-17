@@ -23,6 +23,7 @@ struct AccountView: View {
   @State private var retry = 0
   @State private var invite: InviteState?
   @State private var inviteSheet: InviteSheet?
+  @State private var redeemClock = Date.now
   @State private var signingOut = false
   @State private var signOutFailed = false
   @AppStorage("swift.appearance") private var appearance = "system"
@@ -52,7 +53,7 @@ struct AccountView: View {
       if let invite {
         Section {
           Button { inviteSheet = .share } label: { SettingsRowLabel(title: copy("friendInvite.row"), systemImage: "gift") }
-          if invite.canRedeem(at: .now) {
+          if invite.canRedeem(at: redeemClock) {
             Button { inviteSheet = .redeem } label: { SettingsRowLabel(title: copy("friendInvite.redeemRow"), systemImage: "ticket") }
           }
         }
@@ -97,6 +98,12 @@ struct AccountView: View {
       }
     }
     .onChange(of: invite == nil) { if invite == nil, inviteSheet == .share { inviteSheet = nil } }
+    .task(id: invite?.redeemUntil) {
+      redeemClock = .now
+      guard let wait = invite?.secondsUntilRedeemCloses(at: .now) else { return }
+      try? await Task.sleep(for: .seconds(wait))
+      redeemClock = .now
+    }
     .task {
       do {
         for try await state in backend.query("invites:getInvite", as: InviteState?.self) { invite = state }

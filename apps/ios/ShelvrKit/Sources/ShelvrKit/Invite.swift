@@ -17,6 +17,11 @@ public nonisolated struct InviteState: Decodable, Equatable, Sendable {
     guard let redeemUntil else { return false }
     return date.timeIntervalSince1970 * 1000 < redeemUntil
   }
+
+  public func secondsUntilRedeemCloses(at date: Date) -> TimeInterval? {
+    guard canRedeem(at: date), let redeemUntil else { return nil }
+    return redeemUntil / 1000 - date.timeIntervalSince1970
+  }
 }
 
 public nonisolated enum InviteRedeemStatus: String, Decodable, Sendable {

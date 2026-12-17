@@ -9,6 +9,13 @@ import Testing
   #expect(!InviteState(code: nil, redeemUntil: nil, earnedMonths: 0, pendingFriends: 0).canRedeem(at: .now))
 }
 
+@Test func inviteRedeemRowKnowsWhenItCloses() {
+  let state = InviteState(code: nil, redeemUntil: 2_000_000, earnedMonths: 0, pendingFriends: 0)
+  #expect(state.secondsUntilRedeemCloses(at: Date(timeIntervalSince1970: 1_500)) == 500)
+  #expect(state.secondsUntilRedeemCloses(at: Date(timeIntervalSince1970: 2_000)) == nil)
+  #expect(InviteState(code: nil, redeemUntil: nil, earnedMonths: 0, pendingFriends: 0).secondsUntilRedeemCloses(at: .now) == nil)
+}
+
 @Test func inviteStatusesDecodeAndMapToCopyKeys() throws {
   let all = ["applied", "not_found", "own_code", "already_redeemed", "too_late", "try_later", "unavailable"]
   let keys = try all.map { raw in
