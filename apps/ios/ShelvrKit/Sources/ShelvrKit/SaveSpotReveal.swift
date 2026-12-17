@@ -1,17 +1,44 @@
 import Foundation
+import ShelvrInbox
 
 public enum SaveSpotReveal: Equatable, Sendable {
   case finding, map
   case spots([String], [EditablePlace], unplaced: [EditablePlace])
 
+  public enum PlaceList: Equatable, Sendable {
+    case loading, loaded([EditablePlace]), failed([EditablePlace])
+
+    public var places: [EditablePlace] {
+      switch self {
+      case .loading: []
+      case .loaded(let places), .failed(let places): places
+      }
+    }
+
+    public var failed: Bool { if case .failed = self { true } else { false } }
+  }
+
+  static let patience: TimeInterval = 25
+
+  public static func reveal(save: LibrarySave?, loaded: Bool, waited: TimeInterval, readyFor: TimeInterval,
+    names: PlaceList, latched: [String]?) -> Self {
+    let shown = result(save: save, loaded: loaded, waited: waited, readyFor: readyFor, unmapped: unmapped(names.places))
+    let waiting = names == .loading && waited < patience
+    if case .spots = shown, !waiting { return shown }
+    if names.failed, save?.status == "ready", case .map = shown, let cities = save?.cities, !cities.isEmpty {
+      return .spots(cities, [], unplaced: [])
+    }
+    return latched.map { .spots($0, [], unplaced: []) } ?? (waiting ? .finding : shown)
+  }
+
   public static func result(save: LibrarySave?, loaded: Bool, waited: TimeInterval, readyFor: TimeInterval,
     unmapped: [String] = []) -> Self {
-    guard let save else { return loaded || waited >= 25 ? .map : .finding }
+    guard let save else { return loaded || waited >= patience ? .map : .finding }
     if save.status == "failed" || save.status == "unavailable" { return .map }
-    guard save.status == "ready" else { return waited >= 25 ? .map : .finding }
+    guard save.status == "ready" else { return waited >= patience ? .map : .finding }
     let single = (save.cities ?? []).count <= 1
     let only = single ? save.cities?.first : nil
-    let mapped = distinct(pins: (save.placePins ?? []).filter { $0.lat != nil && $0.lng != nil && !address($0.name) }, fallback: only)
+    let mapped = distinct(pins: (save.placePins ?? []).filter(pinned), fallback: only)
     let pins = mapped.filter { $0.city != nil || single }
     let unplaced = single ? [] : mapped.filter { $0.city == nil }
     var named = [String](), counts = [String: Int]()
@@ -33,14 +60,17 @@ public enum SaveSpotReveal: Equatable, Sendable {
     return .spots(cities, ordered, unplaced: unplaced)
   }
 
-  public static func isUnmapped(_ place: EditablePlace, among places: [EditablePlace]) -> Bool {
-    (place.lat == nil || place.lng == nil) && !places.contains { $0.lat != nil && $0.lng != nil && nameKey($0.name) == nameKey(place.name) }
+  public static func unmappedRows(_ places: [EditablePlace]) -> [Bool] {
+    let onMap = Set(places.filter(pinned).map { SpotName.key($0.name) })
+    return places.map { !pinned($0) && !onMap.contains(SpotName.key($0.name)) }
   }
 
   public static func unmapped(_ places: [EditablePlace]) -> [String] {
-    var seen = Set(places.filter { $0.lat != nil && $0.lng != nil }.map { nameKey($0.name) })
-    return places.filter { $0.lat == nil || $0.lng == nil }.map(\.name).filter { seen.insert(nameKey($0)).inserted }
+    var seen = Set<String>()
+    return zip(places, unmappedRows(places)).filter(\.1).map(\.0.name).filter { seen.insert(SpotName.key($0)).inserted }
   }
+
+  private static func pinned(_ place: EditablePlace) -> Bool { place.lat != nil && place.lng != nil }
 
   public static func city(of pin: EditablePlace, in cities: [String]) -> String? {
     guard let city = pin.city else { return cities.count == 1 ? cities.first : nil }
@@ -132,23 +162,7 @@ public enum SaveSpotReveal: Equatable, Sendable {
     return kept
   }
 
-  private static func nameKey(_ name: String) -> String {
-    let folded = name.decomposedStringWithCompatibilityMapping.folding(options: .diacriticInsensitive, locale: nil).lowercased()
-    let letters = String(folded.unicodeScalars.filter(CharacterSet.alphanumerics.contains).map(Character.init))
-    return letters.isEmpty ? name : letters
-  }
-
   private static func key(_ value: String) -> String {
     value.split(whereSeparator: \.isWhitespace).joined(separator: " ").lowercased()
-  }
-
-  private static func address(_ name: String) -> Bool {
-    let words = name.decomposedStringWithCompatibilityMapping.folding(options: .diacriticInsensitive, locale: nil)
-      .lowercased().filter { !"'’ʼ".contains($0) }.split { !$0.isLetter && !$0.isNumber }.map(String.init)
-    guard let first = words.first, let last = words.last, !["burger", "burgers", "cafe", "bar", "restaurant", "bakery"].contains(last) else { return false }
-    let prefixes = ["calle", "rue", "via", "strasse"]
-    let suffixes = ["street", "st", "road", "rd", "avenue", "ave", "lane", "ln", "boulevard", "blvd", "drive", "dr"]
-    let number = name.range(of: "^#?[0-9]", options: .regularExpression) != nil
-    return number && words.contains { prefixes.contains($0) || suffixes.contains($0) } || words.count > 2 && prefixes.contains(first)
   }
 }

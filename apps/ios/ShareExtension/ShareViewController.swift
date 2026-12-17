@@ -202,7 +202,7 @@ private struct ShareSheet: View {
   private var title: String { model.state.title(copy) }
 
   private var announcement: String {
-    [title, model.state.detail(copy)].compactMap { $0 }.joined(separator: " ")
+    [title, model.detail(copy)].compactMap { $0 }.joined(separator: " ")
   }
 
   private var isWorking: Bool {
@@ -296,7 +296,7 @@ private struct ShareSheet: View {
         Text(title).font(.custom("BricolageGrotesque-DisplayBold", size: 34, relativeTo: .largeTitle)).tracking(-1)
           .accessibilityAddTraits(.isHeader)
           .contentTransition(.identity)
-        if let detail = model.state.detail(copy) {
+        if let detail = model.detail(copy) {
           Text(detail).font(.subheadline).foregroundStyle(SharePalette.muted)
         }
         if isWorking { WorkingBar(reduceMotion: reduceMotion).padding(.top, ShelvrStyle.Space.related) }
