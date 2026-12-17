@@ -157,7 +157,7 @@ struct SignedInView: View {
         case "add-place":
           AddPlaceView { city in
             guard path.last == link else { return }
-            path = [.city(city)]
+            path = PlanRoutes.pathAfterPlaceSave(path, otherwise: .city(city))
           }
         case "passport-story": PassportStoryView()
         case "trips": TripsTabView()

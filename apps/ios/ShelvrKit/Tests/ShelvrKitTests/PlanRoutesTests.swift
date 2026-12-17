@@ -65,3 +65,16 @@ import Testing
   #expect(!PlanRoutes.revealReturnsToPlan([reveal]))
   #expect(!PlanRoutes.revealReturnsToPlan([city, reveal]))
 }
+
+@Test func aPlaceAddedFromADatePlanReturnsToThatPlan() throws {
+  let city = try #require(AppLink("/city/Lisbon"))
+  let plan = try #require(AppLink("/date-plan?city=Lisbon&date=2026-12-18"))
+  let addSpots = try #require(AppLink("/add-spots"))
+  let addPlace = try #require(AppLink("/add-place"))
+  let porto = try #require(AppLink("/city/Porto"))
+  #expect(PlanRoutes.pathAfterPlaceSave([city, plan, addSpots, addPlace], otherwise: porto) == [city, plan])
+  let calendar = try #require(AppLink("/calendar"))
+  #expect(PlanRoutes.pathAfterPlaceSave([plan, calendar, addSpots, addPlace], otherwise: porto) == [porto])
+  #expect(PlanRoutes.pathAfterPlaceSave([addSpots, addPlace], otherwise: porto) == [porto])
+  #expect(PlanRoutes.pathAfterPlaceSave([city, addSpots, addPlace], otherwise: porto) == [porto])
+}
