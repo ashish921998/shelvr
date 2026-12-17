@@ -34,8 +34,8 @@ struct FriendInviteSheet: View {
       .toolbarTitleDisplayMode(.inline)
       .safeAreaInset(edge: .bottom) {
         if let code = state.code {
-          ShareLink(item: copy("friendInvite.shareMessage", ["code": code, "link": InviteLink.url(code: code).absoluteString])) {
-            Label(copy("friendInvite.share"), systemImage: "square.and.arrow.up")
+          ShareLink(item: copy(audience.copyKey("friendInvite.shareMessage"), ["code": code, "link": InviteLink.url(code: code).absoluteString])) {
+            Label(copy(audience.copyKey("friendInvite.share")), systemImage: "square.and.arrow.up")
           }
           .buttonStyle(ShelvrPrimaryStyle())
           .padding(.horizontal, ShelvrStyle.Space.screen)
@@ -44,6 +44,10 @@ struct FriendInviteSheet: View {
       }
       .task { if state.code == nil { await create() } }
     }
+  }
+
+  private var audience: InviteAudience {
+    InviteAudience(plan: backend.userID.flatMap { FirstPlan.kept(for: $0) })
   }
 
   private var header: some View {
@@ -60,9 +64,9 @@ struct FriendInviteSheet: View {
         }
         .padding(.top, ShelvrStyle.Space.related)
       }
-      Text(copy("friendInvite.title")).displayFont(.title).multilineTextAlignment(.center)
+      Text(copy(audience.copyKey("friendInvite.title"))).displayFont(.title).multilineTextAlignment(.center)
         .accessibilityAddTraits(.isHeader)
-      Text(copy("friendInvite.body")).font(.subheadline).foregroundStyle(palette.muted).multilineTextAlignment(.center)
+      Text(copy(audience.copyKey("friendInvite.body"))).font(.subheadline).foregroundStyle(palette.muted).multilineTextAlignment(.center)
     }
     .frame(maxWidth: .infinity)
   }
