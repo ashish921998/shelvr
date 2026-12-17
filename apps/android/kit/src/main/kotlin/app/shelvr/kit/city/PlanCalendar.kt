@@ -27,10 +27,16 @@ data class SavedDatePlan(
     val stops: List<Stop>,
 ) {
     @Serializable
-    data class Stop(val name: String, val lat: Double, val lng: Double, val area: String? = null)
+    data class Stop(val name: String, val lat: Double, val lng: Double, val area: String? = null, val appleId: String? = null) {
+        fun matches(other: EveningStop): Boolean {
+            if (lat != other.lat || lng != other.lng) return false
+            if (appleId != null && other.appleId != null) return appleId == other.appleId
+            return name == other.name
+        }
+    }
 
     fun matches(evening: List<EveningStop>): Boolean =
-        stops.size == evening.size && stops.zip(evening).all { (saved, stop) -> saved.lat == stop.lat && saved.lng == stop.lng }
+        stops.size == evening.size && stops.zip(evening).all { (saved, stop) -> saved.matches(stop) }
 }
 
 data class PlanDay(val date: LocalDate) : Comparable<PlanDay> {
