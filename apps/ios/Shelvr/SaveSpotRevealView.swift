@@ -23,7 +23,7 @@ struct SaveSpotRevealView: View {
   @State private var written = 0
   @State private var pinCount = 0
   @State private var latched: [String]?
-  @State private var listed: [EditablePlace] = []
+  @State private var listed: [EditablePlace]?
   @State private var left = false
   @State private var editing = false
   @State private var busy = false
@@ -66,7 +66,7 @@ struct SaveSpotRevealView: View {
             .onChange(of: places.map(\.id)) {
               if !userMoved { camera = .init(action: .overview(places)) }
             }
-          let unmapped = SaveSpotReveal.unmapped(listed)
+          let unmapped = SaveSpotReveal.unmapped(listed ?? [])
           ViewThatFits(in: .vertical) {
             sheet(cities: cities, pins: pins, spots: spots, unmapped: unmapped)
             ScrollView { sheet(cities: cities, pins: pins, spots: spots, unmapped: unmapped) }
@@ -84,7 +84,7 @@ struct SaveSpotRevealView: View {
             latched = cities
             pinCount = pins.count + unplaced.count
             report("share_spots_revealed", ["pin_count": pinCount, "city_count": cities.count, "unplaced_count": unplaced.count,
-              "unmapped_count": SaveSpotReveal.unmapped(listed).count, "waited_ms": waited(context.date)])
+              "unmapped_count": SaveSpotReveal.unmapped(listed ?? []).count, "waited_ms": waited(context.date)])
           }
           .onChange(of: pins.count + unplaced.count) { _, count in pinCount = max(pinCount, count) }
       }
@@ -124,7 +124,7 @@ struct SaveSpotRevealView: View {
     }
     .task {
       do { for try await value in backend.placesForSave(id) { listed = value?.places ?? [] } }
-      catch {}
+      catch { if !Task.isCancelled { listed = listed ?? []; Analytics.failure("share_spots_places_failed") } }
     }
   }
 
@@ -132,9 +132,10 @@ struct SaveSpotRevealView: View {
 
   private func reveal(at now: Date) -> SaveSpotReveal {
     let result = SaveSpotReveal.result(save: save, loaded: loaded, waited: now.timeIntervalSince(started),
-      readyFor: ready.map { now.timeIntervalSince($0) } ?? 0, unmapped: SaveSpotReveal.unmapped(listed))
-    if case .spots = result { return result }
-    return latched.map { .spots($0, [], unplaced: []) } ?? result
+      readyFor: ready.map { now.timeIntervalSince($0) } ?? 0, unmapped: SaveSpotReveal.unmapped(listed ?? []))
+    let waiting = listed == nil && now.timeIntervalSince(started) < 25
+    if case .spots = result, !waiting { return result }
+    return latched.map { .spots($0, [], unplaced: []) } ?? (waiting ? .finding : result)
   }
 
   private func sheet(cities: [String], pins: [EditablePlace], spots: [Spot], unmapped: [String]) -> some View {

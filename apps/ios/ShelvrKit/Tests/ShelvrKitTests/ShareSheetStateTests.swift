@@ -647,6 +647,23 @@ private actor ProgressServer {
     }
   }
 
+  @Test func anOpenSheetWhoseSpotsNeverGetPinsSaysSoWhenItStopsChecking() async throws {
+    try await withShareInbox { inbox in
+      let clock = SheetClock()
+      let server = ProgressServer([.readyPair])
+      let session = try start(inbox, server, clock: clock)
+      await session.polling?.value
+      #expect(session.state.result?.unmappedCount == 0)
+      await clock.waitingForInterval.wait()
+      clock.now = clock.now.advanced(by: .seconds(16))
+      clock.interval.open()
+      await session.pinCheck?.value
+      #expect(session.state.result?.unmappedCount == 2)
+      #expect(!session.closed)
+      #expect(await server.requests == 1)
+    }
+  }
+
   @Test func closingTheSheetStopsItsPinChecks() async throws {
     try await withShareInbox { inbox in
       let clock = SheetClock()
