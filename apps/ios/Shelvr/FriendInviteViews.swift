@@ -70,27 +70,29 @@ struct RedeemInviteSheet: View {
 
   var body: some View {
     NavigationStack {
-      VStack(alignment: .leading, spacing: ShelvrStyle.Space.inset) {
-        Text(copy("friendInvite.redeemTitle")).font(.title2.bold())
-        Text(copy("friendInvite.redeemBody")).foregroundStyle(palette.muted)
-        TextField(copy("friendInvite.redeemPlaceholder"), text: $code)
-          .textInputAutocapitalization(.characters)
-          .autocorrectionDisabled()
-          .textFieldStyle(.roundedBorder)
-          .disabled(applied)
-          .accessibilityIdentifier("invite-code-field")
-        if let message {
-          Text(message).foregroundStyle(applied ? palette.foreground : palette.danger)
-            .accessibilityIdentifier("invite-redeem-message")
+      ScrollView {
+        VStack(alignment: .leading, spacing: ShelvrStyle.Space.inset) {
+          Text(copy("friendInvite.redeemTitle")).font(.title2.bold())
+          Text(copy("friendInvite.redeemBody")).foregroundStyle(palette.muted)
+          TextField(copy("friendInvite.redeemPlaceholder"), text: $code)
+            .textInputAutocapitalization(.characters)
+            .autocorrectionDisabled()
+            .textFieldStyle(.roundedBorder)
+            .disabled(applied)
+            .accessibilityIdentifier("invite-code-field")
+          if let message {
+            Text(message).foregroundStyle(applied ? palette.foreground : palette.danger)
+              .accessibilityIdentifier("invite-redeem-message")
+          }
+          Button(copy(applied ? "common.done" : "friendInvite.redeemSubmit")) {
+            if applied { dismiss() } else { Task { await submit() } }
+          }
+          .buttonStyle(ShelvrPrimaryStyle())
+          .disabled(sending || (!applied && code.trimmingCharacters(in: .whitespaces).isEmpty))
         }
-        Button(copy(applied ? "common.done" : "friendInvite.redeemSubmit")) {
-          if applied { dismiss() } else { Task { await submit() } }
-        }
-        .buttonStyle(ShelvrPrimaryStyle())
-        .disabled(sending || (!applied && code.trimmingCharacters(in: .whitespaces).isEmpty))
-        Spacer()
+        .padding(ShelvrStyle.Space.screen)
       }
-      .padding(ShelvrStyle.Space.screen)
+      .scrollDismissesKeyboard(.interactively)
       .background(palette.background.ignoresSafeArea())
       .toolbar { ToolbarItem(placement: .cancellationAction) { Button(copy("common.cancel")) { dismiss() } } }
       .navigationBarTitleDisplayMode(.inline)
