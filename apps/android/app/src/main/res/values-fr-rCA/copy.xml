@@ -1260,6 +1260,7 @@
     <string name="spots_addMissing" formatted="false">Il manque une adresse ?</string>
     <string name="spots_cityNotSet" formatted="false">Ville non renseignée</string>
     <string name="spots_notOnMap" formatted="false">Pas encore sur la carte</string>
+    <string name="spots_placesFailed" formatted="false">Impossible de charger tous les lieux</string>
     <plurals name="spots_unmapped" tools:ignore="ImpliedQuantity,UnusedQuantity">
         <item quantity="one">%{formattedCount} n’est pas encore sur la carte</item>
         <item quantity="many">%{formattedCount} ne sont pas encore sur la carte</item>

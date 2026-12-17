@@ -1226,6 +1226,7 @@
   "spots.addMissing": "Fehlt ein Ort?",
   "spots.cityNotSet": "Stadt nicht angegeben",
   "spots.notOnMap": "Noch nicht auf der Karte",
+  "spots.placesFailed": "Nicht alle Orte konnten geladen werden",
   "spots.unmapped": {
     "one": "%{formattedCount} ist noch nicht auf der Karte",
     "other": "%{formattedCount} sind noch nicht auf der Karte"

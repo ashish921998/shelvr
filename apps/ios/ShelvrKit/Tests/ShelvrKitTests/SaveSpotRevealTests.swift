@@ -272,3 +272,18 @@ private let miamiPins = ["Shelborne Hotel", "Carbone Vino", "Bouchon", "Claudie"
   #expect(pins.map(\.name) == ["Joe's Stone Crab Miami Beach"])
   #expect(unplaced.isEmpty)
 }
+
+@Test func aPinPlacedInAnotherCityBeatsItsCitylessTwinInASingleCitySave() throws {
+  let save = try readySave(["Lisbon"], #"{"name":"Palacio","appleId":"I-PENA","lat":38.78,"lng":-9.39},{"name":"Palacio da Pena","appleId":"I-PENA","city":"Sintra","lat":38.78,"lng":-9.39}"#)
+  guard case let .spots(_, pins, _) = SaveSpotReveal.result(save: save, loaded: true, waited: 0, readyFor: 0) else {
+    Issue.record("expected spots")
+    return
+  }
+  #expect(pins.map(\.city) == ["Sintra"])
+}
+
+@Test func theEditorMarksEveryUnpinnedRowButNotOneNamedLikeAPin() throws {
+  let save = try readySave(["Miami"], #"{"name":"AnclaMiami","city":"Miami","lat":1,"lng":1}"#)
+  let places = listed(save, names: ["Ancla Miami", "Café Lúa", "cafe lua"])
+  #expect(places.map { SaveSpotReveal.isUnmapped($0, among: places) } == [false, false, true, true])
+}

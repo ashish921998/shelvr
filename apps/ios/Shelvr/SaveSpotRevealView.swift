@@ -24,6 +24,8 @@ struct SaveSpotRevealView: View {
   @State private var pinCount = 0
   @State private var latched: [String]?
   @State private var listed: [EditablePlace]?
+  @State private var placesFailed = false
+  @State private var placesAttempt = 0
   @State private var left = false
   @State private var editing = false
   @State private var busy = false
@@ -122,9 +124,9 @@ struct SaveSpotRevealView: View {
         }
       } catch { if !Task.isCancelled { readFailed = true; loaded = true; if save?.status != "ready" { save = nil } } }
     }
-    .task {
-      do { for try await value in backend.placesForSave(id) { listed = value?.places ?? [] } }
-      catch { if !Task.isCancelled { listed = listed ?? []; Analytics.failure("share_spots_places_failed") } }
+    .task(id: placesAttempt) {
+      do { for try await value in backend.placesForSave(id) { listed = value?.places ?? []; placesFailed = false } }
+      catch { if !Task.isCancelled { listed = listed ?? []; placesFailed = true; Analytics.failure("share_spots_places_failed") } }
     }
   }
 
@@ -135,6 +137,7 @@ struct SaveSpotRevealView: View {
       readyFor: ready.map { now.timeIntervalSince($0) } ?? 0, unmapped: SaveSpotReveal.unmapped(listed ?? []))
     let waiting = listed == nil && now.timeIntervalSince(started) < 25
     if case .spots = result, !waiting { return result }
+    if placesFailed, case .map = result, let cities = save?.cities, !cities.isEmpty { return .spots(cities, [], unplaced: []) }
     return latched.map { .spots($0, [], unplaced: []) } ?? (waiting ? .finding : result)
   }
 
@@ -143,13 +146,19 @@ struct SaveSpotRevealView: View {
     return VStack(alignment: .leading, spacing: ShelvrStyle.Space.row) {
       VStack(alignment: .leading, spacing: 2) {
         Text(copy("spots.addedTo", ["city": cities.formatted(.list(type: .and))])).font(.title3.bold()).accessibilityAddTraits(.isHeader)
-        if spots.isEmpty && unmapped.isEmpty {
+        if spots.isEmpty && unmapped.isEmpty && !placesFailed {
           Text(copy("spots.noneLeft")).font(.subheadline).foregroundStyle(palette.muted)
         } else {
           Text(copy("spots.count", count: spots.count + unmapped.count)).font(.subheadline).foregroundStyle(palette.muted)
         }
         if !unmapped.isEmpty {
           Text(copy("spots.unmapped", count: unmapped.count)).font(.subheadline).foregroundStyle(palette.muted)
+        }
+        if placesFailed {
+          HStack {
+            Text(copy("spots.placesFailed")).font(.subheadline).foregroundStyle(palette.muted)
+            Button(copy("common.retry")) { placesFailed = false; placesAttempt += 1 }.font(.subheadline.bold())
+          }
         }
       }
       .padding(.horizontal, ShelvrStyle.Space.screen)
