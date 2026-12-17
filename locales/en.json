@@ -1225,6 +1225,11 @@
   "spots.fixPlaces": "Wrong or missing a place?",
   "spots.addMissing": "Missing a place?",
   "spots.cityNotSet": "City not set",
+  "spots.notOnMap": "Not on the map yet",
+  "spots.unmapped": {
+    "one": "%{formattedCount} isn’t on the map yet",
+    "other": "%{formattedCount} aren’t on the map yet"
+  },
   "spots.showOnMap": "Show on map",
   "placeCategory.restaurant": "Restaurant",
   "placeCategory.foodMarket": "Food market",

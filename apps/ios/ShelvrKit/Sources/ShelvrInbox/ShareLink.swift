@@ -105,6 +105,7 @@ public struct ShareResult: Decodable, Sendable {
   public let placesSkipped: Bool
   public var isSearching: Bool { status == "processing" }
   var awaitsPins: Bool { !spots.contains { $0.lat != nil } }
+  public var unmappedCount: Int { awaitsPins ? 0 : spots.count { $0.lat == nil } }
   public var skeletonCount: Int { isSearching && !spots.isEmpty ? max(0, Self.previewLimit - spots.count) : 0 }
 
   private enum CodingKeys: CodingKey { case status, previewNames, places, cities, placePins, partial, placesSkipped }

@@ -5,6 +5,7 @@ struct LibraryPlaceEditor: View {
   let id: String
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
+  @Environment(\.palette) private var palette
   @Environment(\.dismiss) private var dismiss
   @State private var original: SavePlaces?
   @State private var places: [EditablePlace] = []
@@ -26,6 +27,7 @@ struct LibraryPlaceEditor: View {
               VStack(alignment: .leading) {
                 Text(place.name)
                 if let city = place.city { Text(city).font(.caption) }
+                if place.lat == nil { Text(copy("spots.notOnMap")).font(.caption).foregroundStyle(palette.muted) }
                 HStack {
                   Button(copy("placeCorrection.replace")) {
                     replacing = index

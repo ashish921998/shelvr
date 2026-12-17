@@ -123,6 +123,8 @@ public enum ShareSheetState: Sendable {
       return copy("placeSearch.noneDetail")
     case .found(let result) where result.partial:
       return copy("share.partialFound") + " " + retryHelp(copy)
+    case .found(let result) where result.unmappedCount > 0:
+      return copy("spots.unmapped", count: result.unmappedCount)
     case .empty:
       return copy("share.savedNoPlaces", ["library": copy("navigation.library"), "allSaves": copy("homePlaces.allSaves")])
     case .pending, .unknown, .progressUnavailable:

@@ -65,9 +65,10 @@ struct SaveSpotRevealView: View {
             .onChange(of: places.map(\.id)) {
               if !userMoved { camera = .init(action: .overview(places)) }
             }
+          let unmapped = save.map(SaveSpotReveal.unmapped) ?? []
           ViewThatFits(in: .vertical) {
-            sheet(cities: cities, pins: pins, spots: spots)
-            ScrollView { sheet(cities: cities, pins: pins, spots: spots) }
+            sheet(cities: cities, pins: pins, spots: spots, unmapped: unmapped)
+            ScrollView { sheet(cities: cities, pins: pins, spots: spots, unmapped: unmapped) }
           }
           .padding(.top, -ShelvrStyle.Radius.story)
           .layoutPriority(1)
@@ -82,7 +83,7 @@ struct SaveSpotRevealView: View {
             latched = cities
             pinCount = pins.count + unplaced.count
             report("share_spots_revealed", ["pin_count": pinCount, "city_count": cities.count, "unplaced_count": unplaced.count,
-              "waited_ms": waited(context.date)])
+              "unmapped_count": save.map(SaveSpotReveal.unmapped)?.count ?? 0, "waited_ms": waited(context.date)])
           }
       }
     }
@@ -130,19 +131,22 @@ struct SaveSpotRevealView: View {
     return latched.map { .spots($0, [], unplaced: []) } ?? result
   }
 
-  private func sheet(cities: [String], pins: [EditablePlace], spots: [Spot]) -> some View {
+  private func sheet(cities: [String], pins: [EditablePlace], spots: [Spot], unmapped: [String]) -> some View {
     let action = primaryExit(for: spots.first { $0.id == selected } ?? spots.first, cities: cities)
     return VStack(alignment: .leading, spacing: ShelvrStyle.Space.row) {
       VStack(alignment: .leading, spacing: 2) {
         Text(copy("spots.addedTo", ["city": cities.formatted(.list(type: .and))])).font(.title3.bold()).accessibilityAddTraits(.isHeader)
-        if spots.isEmpty {
+        if spots.isEmpty && unmapped.isEmpty {
           Text(copy("spots.noneLeft")).font(.subheadline).foregroundStyle(palette.muted)
         } else {
-          Text(copy("spots.count", count: spots.count)).font(.subheadline).foregroundStyle(palette.muted)
+          Text(copy("spots.count", count: spots.count + unmapped.count)).font(.subheadline).foregroundStyle(palette.muted)
+        }
+        if !unmapped.isEmpty {
+          Text(copy("spots.unmapped", count: unmapped.count)).font(.subheadline).foregroundStyle(palette.muted)
         }
       }
       .padding(.horizontal, ShelvrStyle.Space.screen)
-      cards(pins: pins, spots: spots, showCity: cities.count > 1)
+      cards(pins: pins, spots: spots, unmapped: unmapped, showCity: cities.count > 1)
       Group {
         switch action {
         case .done, .fix, .back:
@@ -174,7 +178,7 @@ struct SaveSpotRevealView: View {
     }
   }
 
-  private func cards(pins: [EditablePlace], spots: [Spot], showCity: Bool) -> some View {
+  private func cards(pins: [EditablePlace], spots: [Spot], unmapped: [String], showCity: Bool) -> some View {
     ScrollViewReader { reader in
       ScrollView(.horizontal, showsIndicators: false) {
         HStack(spacing: ShelvrStyle.Space.related) {
@@ -185,10 +189,10 @@ struct SaveSpotRevealView: View {
               remove(spot.pin, among: pins)
             }
           }
-          MissingPlaceCard {
-            Analytics.capture("share_spots_fix_opened", ["pin_count": pinCount, "staged_removals": staged.count])
-            Task { await leaveAfterWrite(.fix) }
+          ForEach(unmapped, id: \.self) { name in
+            UnmappedPlaceCard(name: name) { openFix(unmapped: unmapped.count) }
           }
+          MissingPlaceCard { openFix(unmapped: unmapped.count) }
         }
         .fixedSize(horizontal: false, vertical: true)
         .padding(.horizontal, ShelvrStyle.Space.screen)
@@ -238,6 +242,11 @@ struct SaveSpotRevealView: View {
     }
     .padding().background(palette.surface, in: .rect(cornerRadius: ShelvrStyle.Radius.tile))
     .padding(.horizontal, ShelvrStyle.Space.screen)
+  }
+
+  private func openFix(unmapped: Int) {
+    Analytics.capture("share_spots_fix_opened", ["pin_count": pinCount, "staged_removals": staged.count, "unmapped_count": unmapped])
+    Task { await leaveAfterWrite(.fix) }
   }
 
   private func remove(_ pin: EditablePlace, among pins: [EditablePlace]) {
@@ -400,6 +409,39 @@ private struct SpotCard: View {
       .frame(width: 48, height: 48)
       .clipShape(.rect(cornerRadius: ShelvrStyle.Radius.tile, style: .continuous))
       .accessibilityHidden(true)
+  }
+}
+
+private struct UnmappedPlaceCard: View {
+  let name: String
+  let action: () -> Void
+  @Environment(\.copy) private var copy
+  @Environment(\.palette) private var palette
+  @Environment(\.dynamicTypeSize) private var typeSize
+
+  var body: some View {
+    let wide = typeSize.isAccessibilitySize
+    Button(action: action) {
+      let layout = wide
+        ? AnyLayout(VStackLayout(alignment: .leading, spacing: ShelvrStyle.Space.related))
+        : AnyLayout(HStackLayout(spacing: ShelvrStyle.Space.related))
+      layout {
+        Image(systemName: "mappin.slash").font(.title3).foregroundStyle(palette.muted)
+          .frame(width: 48, height: 48).background(palette.well, in: .rect(cornerRadius: ShelvrStyle.Radius.tile, style: .continuous))
+          .accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: 2) {
+          Text(name).font(.subheadline.weight(.semibold)).lineLimit(wide ? 3 : 1)
+          Text(copy("spots.notOnMap")).font(.caption).foregroundStyle(palette.muted).lineLimit(1)
+        }
+        .frame(maxWidth: wide ? 220 : 130, alignment: .leading)
+        .fixedSize(horizontal: false, vertical: true)
+      }
+      .padding(ShelvrStyle.Space.related)
+      .frame(maxHeight: .infinity)
+      .background(palette.surface, in: .rect(cornerRadius: ShelvrStyle.Radius.card, style: .continuous))
+      .contentShape(.rect(cornerRadius: ShelvrStyle.Radius.card, style: .continuous))
+    }
+    .buttonStyle(.plain)
   }
 }
 

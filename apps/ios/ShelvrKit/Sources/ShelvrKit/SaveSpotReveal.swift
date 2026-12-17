@@ -26,10 +26,19 @@ public enum SaveSpotReveal: Equatable, Sendable {
       (counts[key(a.element)] ?? 0, b.offset) > (counts[key(b.element)] ?? 0, a.offset)
     }.map(\.element)
     let cities = ranked.isEmpty ? distinct(save.cities ?? []) : ranked
-    guard !cities.isEmpty, !pins.isEmpty || !unplaced.isEmpty else { return (save.cities ?? []).isEmpty || readyFor >= 10 ? .map : .finding }
+    guard !cities.isEmpty, !pins.isEmpty || !unplaced.isEmpty else {
+      if (save.cities ?? []).isEmpty { return .map }
+      guard readyFor >= 10 else { return .finding }
+      return unmapped(save).isEmpty ? .map : .spots(cities, [], unplaced: [])
+    }
     func rank(_ pin: EditablePlace) -> Int { pin.city.flatMap { city in ranked.firstIndex { key($0) == key(city) } } ?? 0 }
     let ordered = pins.enumerated().sorted { (rank($0.element), $0.offset) < (rank($1.element), $1.offset) }.map(\.element)
     return .spots(cities, ordered, unplaced: unplaced)
+  }
+
+  public static func unmapped(_ save: LibrarySave) -> [String] {
+    var seen = Set((save.placePins ?? []).filter { $0.lat != nil && $0.lng != nil }.map { nameKey($0.name) })
+    return (save.places ?? []).filter { seen.insert(nameKey($0)).inserted }
   }
 
   public static func city(of pin: EditablePlace, in cities: [String]) -> String? {
@@ -104,7 +113,15 @@ public enum SaveSpotReveal: Equatable, Sendable {
 
   private static func distinct(pins: [EditablePlace]) -> [EditablePlace] {
     var seen = Set<[String]>()
-    return pins.filter { seen.insert(cardID($0)).inserted }
+    return pins.filter { pin in
+      seen.insert(pin.appleId.map { ["apple", $0, pin.city.map(key) ?? ""] } ?? cardID(pin)).inserted
+    }
+  }
+
+  private static func nameKey(_ name: String) -> String {
+    let folded = name.decomposedStringWithCompatibilityMapping.folding(options: .diacriticInsensitive, locale: nil).lowercased()
+    let letters = String(folded.unicodeScalars.filter(CharacterSet.alphanumerics.contains).map(Character.init))
+    return letters.isEmpty ? name : letters
   }
 
   private static func key(_ value: String) -> String {

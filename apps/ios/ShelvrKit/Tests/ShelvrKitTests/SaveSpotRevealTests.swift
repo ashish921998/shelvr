@@ -212,3 +212,50 @@ private func singleCityScreenMatchesServer(_ city: String, _ raw: String, shows 
   let listed = (save.placePins ?? []).map { EditablePlace(name: $0.name, city: $0.city ?? "Lisbon", lat: $0.lat, lng: $0.lng, appleId: nil, category: nil) }
   #expect(SpotRemoval.kept(listed, removing: [staged]).map(\.city) == ["Sintra"])
 }
+
+private func readySave(_ cities: [String], places: [String], _ pins: String) throws -> LibrarySave {
+  let save: [String: Any] = ["_id": "a", "_creationTime": 1, "status": "ready", "cities": cities, "places": places]
+  var json = try JSONSerialization.data(withJSONObject: save)
+  json.removeLast()
+  return try JSONDecoder().decode(LibrarySave.self, from: json + Data(#","placePins":[\#(pins)]}"#.utf8))
+}
+
+private let miamiNames = ["Shelborne Hotel", "Carbone Vino", "Bouchon", "Claudie", "Casa Donna", "Four Seasons Surfside",
+  "Venetian Causeway", "Vizcaya Museum & Gardens", "AnclaMiami", "Carbone", "Sunny's", "Venetian bridge", "O'Shamm",
+  "Kibis Cane", "Joria Beach", "Bodhi", "Viscaya Museum"]
+
+private let miamiPins = ["Shelborne Hotel", "Carbone Vino", "Bouchon", "Claudie", "Casa Donna", "Four Seasons Surfside",
+  "Venetian Causeway", "Vizcaya Museum & Gardens", "AnclaMiami", "Carbone", "Sunny's", "Viscaya Museum"]
+  .enumerated().map { index, name in
+    let id = name.hasPrefix("Vi") && name.contains("Museum") ? "vizcaya" : "p\(index)"
+    let lng = id == "vizcaya" ? -80.21 : -80.1 - Double(index) / 100
+    return #"{"name":"\#(name)","city":"Miami","lat":25.7,"lng":\#(lng),"appleId":"\#(id)"}"#
+  }.joined(separator: ",")
+
+@Test func aReelsSpotsCountOnceAcrossTheReviewAndTheMap() throws {
+  let save = try readySave(["Miami"], places: miamiNames, miamiPins)
+  guard case let .spots(_, pins, unplaced) = SaveSpotReveal.result(save: save, loaded: true, waited: 0, readyFor: 0) else {
+    Issue.record("Missing spots"); return
+  }
+  #expect(unplaced.isEmpty)
+  #expect(pins.count == 11)
+  #expect(Set(pins.compactMap(\.appleId)).count == pins.count)
+  #expect(pins.filter { $0.appleId == "vizcaya" }.map(\.name) == ["Vizcaya Museum & Gardens"])
+  #expect(SaveSpotReveal.unmapped(save) == ["Venetian bridge", "O'Shamm", "Kibis Cane", "Joria Beach", "Bodhi"])
+  let staged = SpotRemoval.stage(try #require(pins.first { $0.appleId == "vizcaya" }), among: pins)
+  #expect(SpotRemoval.kept(save.placePins ?? [], removing: [staged]).allSatisfy { $0.appleId != "vizcaya" })
+}
+
+@Test func aPlaceNamedTwoWaysIsNotUnmapped() throws {
+  let save = try readySave(["Miami"], places: ["AnclaMiami", "Ancla Miami", "Café Lúa", "cafe lua", "🌮", "🍣"],
+    #"{"name":"AnclaMiami","city":"Miami","lat":1,"lng":1}"#)
+  #expect(SaveSpotReveal.unmapped(save) == ["Café Lúa", "🌮", "🍣"])
+}
+
+@Test func aSaveWhosePlacesNeverGotPinsStillOpensTheReview() throws {
+  let save = try readySave(["Miami"], places: ["Bodhi", "Joria Beach"], "")
+  #expect(SaveSpotReveal.result(save: save, loaded: true, waited: 0, readyFor: 5) == .finding)
+  #expect(SaveSpotReveal.result(save: save, loaded: true, waited: 0, readyFor: 10) == .spots(["Miami"], [], unplaced: []))
+  let nameless = try readySave(["Miami"], places: [], "")
+  #expect(SaveSpotReveal.result(save: nameless, loaded: true, waited: 0, readyFor: 10) == .map)
+}
