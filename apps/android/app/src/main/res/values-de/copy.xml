@@ -1875,4 +1875,12 @@
     <string name="friendInvite_tryLater" formatted="false">Zu viele Versuche. Versuche es morgen noch einmal.</string>
     <string name="friendInvite_unavailable" formatted="false">Einladungscodes sind gerade nicht verfügbar.</string>
     <string name="friendInvite_redeemFailed" formatted="false">Der Code konnte nicht hinzugefügt werden. Prüfe deine Verbindung und versuche es noch einmal.</string>
+    <string name="placeSearch_title" formatted="false">Ort hinzufügen</string>
+    <string name="placeSearch_prompt" formatted="false">Nach einem Ort suchen</string>
+    <string name="placeSearch_searching" formatted="false">Orte werden gesucht…</string>
+    <string name="placeSearch_pick" formatted="false">Wähle die Orte zum Speichern</string>
+    <string name="placeSearch_none" formatted="false">Kein Ort gefunden</string>
+    <string name="placeSearch_noneDetail" formatted="false">Es wurde nichts gespeichert.</string>
+    <string name="placeSearch_failed" formatted="false">Suche fehlgeschlagen. Versuche es erneut</string>
+    <string name="placeSearch_saved" formatted="false">%{name} gespeichert</string>
 </resources>

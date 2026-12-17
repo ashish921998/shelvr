@@ -1792,4 +1792,12 @@
     <string name="friendInvite_tryLater" formatted="false">試行回数が多すぎます。明日もう一度お試しください。</string>
     <string name="friendInvite_unavailable" formatted="false">現在、招待コードはご利用いただけません。</string>
     <string name="friendInvite_redeemFailed" formatted="false">コードを追加できませんでした。接続を確認してもう一度お試しください。</string>
+    <string name="placeSearch_title" formatted="false">場所を追加</string>
+    <string name="placeSearch_prompt" formatted="false">場所を検索</string>
+    <string name="placeSearch_searching" formatted="false">場所を探しています…</string>
+    <string name="placeSearch_pick" formatted="false">保存する場所を選んでください</string>
+    <string name="placeSearch_none" formatted="false">場所が見つかりません</string>
+    <string name="placeSearch_noneDetail" formatted="false">何も保存されていません。</string>
+    <string name="placeSearch_failed" formatted="false">検索できませんでした。もう一度お試しください</string>
+    <string name="placeSearch_saved" formatted="false">%{name}を保存しました</string>
 </resources>

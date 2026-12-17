@@ -1875,4 +1875,12 @@
     <string name="friendInvite_tryLater" formatted="false">Too many tries. Try again tomorrow.</string>
     <string name="friendInvite_unavailable" formatted="false">Invite codes aren\'t available right now.</string>
     <string name="friendInvite_redeemFailed" formatted="false">Couldn\'t add the code. Check your connection and try again.</string>
+    <string name="placeSearch_title" formatted="false">Add a place</string>
+    <string name="placeSearch_prompt" formatted="false">Search for a place</string>
+    <string name="placeSearch_searching" formatted="false">Finding places…</string>
+    <string name="placeSearch_pick" formatted="false">Pick the places to save</string>
+    <string name="placeSearch_none" formatted="false">No place found</string>
+    <string name="placeSearch_noneDetail" formatted="false">Nothing was saved.</string>
+    <string name="placeSearch_failed" formatted="false">Couldn’t search. Try again</string>
+    <string name="placeSearch_saved" formatted="false">Saved %{name}</string>
 </resources>

@@ -1958,4 +1958,12 @@
     <string name="friendInvite_tryLater" formatted="false">Demasiados intentos. Vuelve a intentarlo mañana.</string>
     <string name="friendInvite_unavailable" formatted="false">Los códigos de invitación no están disponibles ahora.</string>
     <string name="friendInvite_redeemFailed" formatted="false">No se pudo agregar el código. Revisa tu conexión y vuelve a intentarlo.</string>
+    <string name="placeSearch_title" formatted="false">Agregar un lugar</string>
+    <string name="placeSearch_prompt" formatted="false">Buscar un lugar</string>
+    <string name="placeSearch_searching" formatted="false">Buscando lugares…</string>
+    <string name="placeSearch_pick" formatted="false">Elige los lugares que quieres guardar</string>
+    <string name="placeSearch_none" formatted="false">No se encontró ningún lugar</string>
+    <string name="placeSearch_noneDetail" formatted="false">No se guardó nada.</string>
+    <string name="placeSearch_failed" formatted="false">No se pudo buscar. Inténtalo de nuevo</string>
+    <string name="placeSearch_saved" formatted="false">%{name} guardado</string>
 </resources>

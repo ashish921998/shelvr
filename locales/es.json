@@ -1954,5 +1954,13 @@
   "friendInvite.tooLate": "Los códigos de invitación solo sirven en tus primeros 7 días.",
   "friendInvite.tryLater": "Demasiados intentos. Vuelve a intentarlo mañana.",
   "friendInvite.unavailable": "Los códigos de invitación no están disponibles ahora mismo.",
-  "friendInvite.redeemFailed": "No se pudo añadir el código. Revisa tu conexión y vuelve a intentarlo."
+  "friendInvite.redeemFailed": "No se pudo añadir el código. Revisa tu conexión y vuelve a intentarlo.",
+  "placeSearch.title": "Añadir un lugar",
+  "placeSearch.prompt": "Buscar un lugar",
+  "placeSearch.searching": "Buscando lugares…",
+  "placeSearch.pick": "Elige los lugares que quieres guardar",
+  "placeSearch.none": "No se encontró ningún lugar",
+  "placeSearch.noneDetail": "No se guardó nada.",
+  "placeSearch.failed": "No se pudo buscar. Inténtalo de nuevo",
+  "placeSearch.saved": "%{name} guardado"
 }
