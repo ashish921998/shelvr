@@ -1259,6 +1259,12 @@
     <string name="spots_fixPlaces" formatted="false">Une adresse erronée ou manquante ?</string>
     <string name="spots_addMissing" formatted="false">Il manque une adresse ?</string>
     <string name="spots_cityNotSet" formatted="false">Ville non renseignée</string>
+    <string name="spots_notOnMap" formatted="false">Pas encore sur la carte</string>
+    <plurals name="spots_unmapped" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} n’est pas encore sur la carte</item>
+        <item quantity="many">%{formattedCount} ne sont pas encore sur la carte</item>
+        <item quantity="other">%{formattedCount} ne sont pas encore sur la carte</item>
+    </plurals>
     <string name="spots_showOnMap" formatted="false">Voir sur la carte</string>
     <string name="placeCategory_restaurant" formatted="false">Restaurant</string>
     <string name="placeCategory_foodMarket" formatted="false">Marché</string>

@@ -1197,6 +1197,10 @@
     <string name="spots_fixPlaces" formatted="false">場所が違う・足りない場合</string>
     <string name="spots_addMissing" formatted="false">足りない場所がある場合</string>
     <string name="spots_cityNotSet" formatted="false">都市が未設定</string>
+    <string name="spots_notOnMap" formatted="false">まだ地図にありません</string>
+    <plurals name="spots_unmapped" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">%{formattedCount}件はまだ地図にありません</item>
+    </plurals>
     <string name="spots_showOnMap" formatted="false">地図で見る</string>
     <string name="placeCategory_restaurant" formatted="false">レストラン</string>
     <string name="placeCategory_foodMarket" formatted="false">食料品店</string>
