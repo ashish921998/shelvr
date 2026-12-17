@@ -211,7 +211,8 @@ fun TripStopCard(
     actions: @Composable () -> Unit,
 ) {
     val timed = timing != null && !timing.missed
-    val meta = (if (timed) listOf(stop.area) else listOf(stop.time, stop.area)).filterNotNull().joinToString(" · ")
+    val setTime = TripTimeline.clock(stop.time)?.let(clock::time) ?: stop.time
+    val meta = (if (timed) listOf(stop.area) else listOf(setTime, stop.area)).filterNotNull().joinToString(" · ")
     Row(
         Modifier
             .fillMaxWidth()
