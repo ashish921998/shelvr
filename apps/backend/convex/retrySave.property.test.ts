@@ -202,6 +202,7 @@ describe("Retry settlement by what the page returns", () => {
           expect(await t.mutation(api.items.retryItem, { id })).toBe(
             "scheduled",
           );
+          await t.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
         },
       ),
       RUNS,
@@ -231,6 +232,7 @@ describe("Retry settlement by what the page returns", () => {
           expect(await t.mutation(api.items.retryItem, { id })).toBe(
             "scheduled",
           );
+          await t.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
         }
       }),
       RUNS,
