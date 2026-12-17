@@ -106,7 +106,8 @@ function stubRevenueCat({
         .end_time_ms;
       const answer = answers[posts.length] ?? "ok";
       posts.push(asked);
-      if (readsDownAfterFirstPost) control.readsDown = true;
+      if (readsDownAfterFirstPost && posts.length === 1)
+        control.readsDown = true;
       if (answer === "refused") return new Response(null, { status: 400 });
       if (answer === "rate_limited") return new Response(null, { status: 429 });
       if (answer === "dropped") return new Response(null, { status: 503 });
@@ -479,6 +480,23 @@ describe("invite codes", () => {
     const [landed, next] = revenueCat.posts;
     expect(revenueCat.posts).toHaveLength(2);
     expect(next).toBe(landed! + 30 * DAY);
+  });
+
+  it("gives the sharer Pro locally once a grant whose answer was lost is confirmed", async () => {
+    const f = await fixture();
+    stubRevenueCat({ answers: ["lost"] });
+    await f.redeem(f.code);
+    await f.saveAt(30);
+    await f.drain();
+
+    expect(await f.invite()).toMatchObject({ status: "rewarded" });
+    const row = await f.backend.run((ctx) =>
+      ctx.db
+        .query("subscriptions")
+        .withIndex("by_user", (q) => q.eq("userId", f.referrer.userId))
+        .first(),
+    );
+    expect(row?.status).toBe("pro");
   });
 
   it("grants a full month from the attempt that finally lands", async () => {

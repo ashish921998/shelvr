@@ -425,7 +425,7 @@ async function grantOnce(
     target.coverUntil !== undefined &&
     access.promoUntil >= target.coverUntil - COVER_SLACK_MS
   ) {
-    return { kind: "settle", outcome: "rewarded" };
+    return await syncGranted(ctx, referrerId, key);
   }
   if (access.kind === "renewing") {
     return {
@@ -451,6 +451,14 @@ async function grantOnce(
   );
   if (post === "refused") return { kind: "settle", outcome: "refused" };
   if (post === "unanswered") return { kind: "retry" };
+  return await syncGranted(ctx, referrerId, key);
+}
+
+async function syncGranted(
+  ctx: ActionCtx,
+  referrerId: Id<"users">,
+  key: string,
+): Promise<GrantStep> {
   try {
     await reconcileRevenueCatCustomers(ctx, [referrerId], Date.now(), {
       grantOnly: true,
@@ -458,6 +466,7 @@ async function grantOnce(
     });
   } catch {
     logEvent("warn", "invite_reward_reconcile_failed", {});
+    return { kind: "retry" };
   }
   return { kind: "settle", outcome: "rewarded" };
 }
@@ -490,7 +499,7 @@ export const grantReward = internalAction({
       return null;
     }
     if (step.kind === "retry") {
-      if (attempt === GRANT_RETRY_MS.length) {
+      if (attempt >= GRANT_RETRY_MS.length) {
         logEvent("error", "invite_grant_stalled", {});
       }
       await ctx.runMutation(internal.invites.scheduleNextAttempt, {
