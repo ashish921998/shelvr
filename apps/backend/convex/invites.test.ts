@@ -330,15 +330,19 @@ describe("invite codes", () => {
     expect(revenueCat.posts).toEqual([]);
   });
 
-  it("counts only claims from the last year toward claimedThisYear", async () => {
+  it("counts only months given in the last year toward claimedThisYear", async () => {
     const f = await fixture();
     await f.backend.run(async (ctx) => {
-      for (const days of [366, 10]) {
+      for (const [days, status] of [
+        [366, "rewarded"],
+        [10, "rewarded"],
+        [5, "failed"],
+      ] as const) {
         const other = await ctx.db.insert("users", {});
         await ctx.db.insert("invites", {
           friendId: other,
           referrerId: f.referrer.userId,
-          status: "rewarded",
+          status,
           claimedAt: Date.now() - days * DAY,
         });
       }
