@@ -95,6 +95,10 @@ func titlesADinnerByWhatComesAfter(category: String?, name: String, title: Strin
   #expect(saved.matches(try #require(date.stops(evening, reversed: true))))
   #expect(saved.hasSamePlaces(try #require(date.stops(evening, reversed: false))))
   #expect(!saved.matches(try #require(date.stops(Evening(first: 0, second: 2), reversed: false))))
+  let json = #"{"_id":"q","city":"Miami","date":"2026-12-19","stops":[{"name":"A","lat":1,"lng":-80.2,"appleId":"X"},{"name":"B","lat":2,"lng":-80.2}]}"#
+  let otherVenue = try JSONDecoder().decode(SavedDatePlan.self, from: Data(json.utf8))
+  #expect(!otherVenue.matches(try #require(date.stops(evening, reversed: false))))
+  #expect(!otherVenue.hasSamePlaces(try #require(date.stops(evening, reversed: false))))
 }
 
 @Test func theInvitationNamesTheCityTheTimeAndTheStopsInOrder() {

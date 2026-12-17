@@ -91,7 +91,7 @@ async function tidyStops(
 }
 
 function pointKey(stop: SavedStop): string {
-  return `${stop.lat},${stop.lng}`;
+  return `${stop.lat},${stop.lng},${stop.appleId ?? ""}`;
 }
 
 function sameOrder(a: SavedStop[], b: SavedStop[]): boolean {

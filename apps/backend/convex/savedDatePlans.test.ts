@@ -364,6 +364,21 @@ describe("saved date plans", () => {
     expect(kept).not.toEqual(edited);
   });
 
+  it("keeps a plan at other venues that share its pins when another moves onto its day", async () => {
+    const { a } = await setup();
+    const sharedPins = [{ ...STOPS[0], appleId: "A2" }, STOPS[1]];
+    const other = await save(a, "2026-12-05", sharedPins);
+    const moved = await save(a, "2026-12-06", STOPS);
+    expect(await save(a, "2026-12-05", STOPS)).not.toEqual(other);
+    await a.t.mutation(api.savedDatePlans.updateDatePlan, {
+      planId: moved,
+      date: "2026-12-05",
+    });
+    const day = await onDay(a, "2026-12-05");
+    expect(day.map((plan) => plan._id)).toContain(other);
+    expect(day.map((plan) => plan._id)).toContain(moved);
+  });
+
   it("moves a plan whose saved place was deleted, but refuses a new foreign save", async () => {
     const { a, b } = await setup();
     const itemId = await a.t.run((ctx) =>

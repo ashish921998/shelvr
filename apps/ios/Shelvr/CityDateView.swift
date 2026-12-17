@@ -658,7 +658,10 @@ struct CityDateView: View {
   private func finishMatchingEdit(at id: String, stops: [EveningStop], kind: String?) async {
     guard let replacing else { return finishEdit(at: id, on: day) }
     let timeChanged = timeEdited && chosenTime?.minute != replacing.time?.minute
-    if replacing._id != id || timeChanged { await save(stops, kind: kind) } else { finishEdit(at: id, on: day) }
+    if replacing._id != id || timeChanged { await save(stops, kind: kind) } else {
+      if !timeEdited { minutes = replacing.time?.minute }
+      finishEdit(at: id, on: day)
+    }
   }
 
   private func finishEdit(at id: String, on day: PlanDay) {

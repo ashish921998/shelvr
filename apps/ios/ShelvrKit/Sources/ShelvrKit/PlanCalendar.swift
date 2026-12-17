@@ -41,13 +41,14 @@ public struct SavedDatePlan: Decodable, Identifiable, Sendable {
   public var id: String { _id }
 
   public func matches(_ evening: [EveningStop]) -> Bool {
-    stops.count == evening.count && zip(stops, evening).allSatisfy { $0.lat == $1.lat && $0.lng == $1.lng }
+    stops.count == evening.count && zip(stops, evening).allSatisfy { $0.lat == $1.lat && $0.lng == $1.lng && $0.appleId == $1.appleId }
   }
 
   public func hasSamePlaces(_ evening: [EveningStop]) -> Bool {
-    func sorted(_ points: [[Double]]) -> [[Double]] { points.sorted { $0.lexicographicallyPrecedes($1) } }
-    return sorted(stops.map { [$0.lat, $0.lng] }) == sorted(evening.map { [$0.lat, $0.lng] })
+    stops.map { Self.venue($0.lat, $0.lng, $0.appleId) }.sorted() == evening.map { Self.venue($0.lat, $0.lng, $0.appleId) }.sorted()
   }
+
+  private static func venue(_ lat: Double, _ lng: Double, _ appleId: String?) -> String { "\(lat),\(lng),\(appleId ?? "")" }
 }
 
 extension Backend {
