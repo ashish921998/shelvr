@@ -98,7 +98,7 @@ struct CityDateView: View {
           dayPlans = plans
           savedHere.subtract(plans.map { saveKey($0.evening, on: day) })
           if first { matchSavedOrder() }
-          if timePending { Task { await saveTime() } }
+          if timePending, !editingWhen { Task { await saveTime() } }
         }
       }
       catch { if !Task.isCancelled { plansFailed = true } }
@@ -112,7 +112,7 @@ struct CityDateView: View {
           saved = plans.first { $0._id == openID && (listID == nil || $0.listId == listID) }
           savedMissing = saved == nil
           if !timeEdited, replacing == nil { minutes = saved?.time?.minute }
-          if timePending { Task { await saveTime() } }
+          if timePending, !editingWhen { Task { await saveTime() } }
         }
       } catch { if !Task.isCancelled { savedFailed = true } }
     }
@@ -655,7 +655,7 @@ struct CityDateView: View {
     do {
       try await backend.updateDatePlan(target.plan._id, day: target.day, time: time, listID: list)
       guard backend.userID == owner, backend.sessionGeneration == session else { return }
-      if wasSaved { timeEdited = false }
+      if timePending { Task { await saveTime() } } else if wasSaved { timeEdited = false }
     } catch {
       guard backend.userID == owner, backend.sessionGeneration == session else { return }
       let reason = PastedLink.planningFailure(error)
