@@ -491,11 +491,11 @@ struct CityTripView: View {
           .strokeBorder(chosen ? palette.tripDay(day) : palette.border, lineWidth: chosen ? 2 : 1)
       }
     }
-    .padding(.leading, timing == nil ? 16 : 12).padding(.trailing, 16).padding(.vertical, 4)
+    .padding(.horizontal, TripCard.margin).padding(.vertical, 4)
   }
 
   private func clockColumn(_ timing: TripTimelineStop) -> some View {
-    VStack(alignment: .trailing, spacing: 4) {
+    VStack(alignment: .leading, spacing: 4) {
       Text(TripTimeText.clock(timing.start, locale: locale))
         .font(.caption.weight(.semibold).monospacedDigit())
         .foregroundStyle(timing.late || timing.missed ? palette.primaryText : palette.foreground)
@@ -505,7 +505,7 @@ struct CityTripView: View {
           .accessibilityLabel(copy(timing.late ? "tripTimeline.late" : "tripTimeline.missed"))
       }
     }
-    .frame(width: TripCard.clock, alignment: .trailing)
+    .frame(width: TripCard.clock(locale), alignment: .leading)
     .padding(.top, TripCard.inset + 2)
   }
 
