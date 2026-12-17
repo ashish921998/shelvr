@@ -18,7 +18,6 @@ import {
   newInviteCode,
   normalizeInviteCode,
   rewardCoverUntil,
-  sharerAccess,
 } from "./model/invite";
 import type { GrantStep } from "./model/invite";
 import { logEvent } from "./model/log";
@@ -30,6 +29,7 @@ import {
   revenueCatEntitlement,
   revenueCatSecretKey,
 } from "./model/revenuecatApi";
+import { parseSharerAccess } from "./model/revenuecat";
 import { reconcileRevenueCatCustomers } from "./model/revenuecatReconcile";
 
 const COUNT_LIMIT = 100;
@@ -410,7 +410,7 @@ async function grantOnce(
   const { referrerId } = grant;
   const read = await readCustomer(referrerId, key);
   if (!read.ok) return { kind: "retry" };
-  const access = sharerAccess(read.body, revenueCatEntitlement());
+  const access = parseSharerAccess(read.body, revenueCatEntitlement());
   if (access.kind === "lifetime") return { kind: "rewarded" };
   if (
     grant.coverUntil !== undefined &&

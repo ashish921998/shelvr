@@ -140,10 +140,11 @@ type RevenueCatSnapshot = {
   productId?: string;
 };
 
-export function parseRevenueCatSnapshot(
-  body: unknown,
-  entitlementIdentifier = "Shelvr Pro",
-): RevenueCatSnapshot {
+function customerBody(body: unknown): {
+  entitlements: Record<string, unknown>;
+  subscriptions: Record<string, unknown>;
+  now: number;
+} {
   const response = readRecord(body);
   const subscriber = readRecord(response?.subscriber);
   const entitlements = readRecord(subscriber?.entitlements);
@@ -152,6 +153,14 @@ export function parseRevenueCatSnapshot(
   if (!entitlements || !subscriptions || now === undefined) {
     throw new Error("Invalid RevenueCat customer response");
   }
+  return { entitlements, subscriptions, now };
+}
+
+export function parseRevenueCatSnapshot(
+  body: unknown,
+  entitlementIdentifier = "Shelvr Pro",
+): RevenueCatSnapshot {
+  const { entitlements, subscriptions, now } = customerBody(body);
   if (!(entitlementIdentifier in entitlements))
     return { status: "lapsed", expiresAt: 0 };
   const entitlement = readRecord(entitlements[entitlementIdentifier]);
@@ -175,6 +184,40 @@ export function parseRevenueCatSnapshot(
     expiresAt: effectiveExpiry,
     productId,
   };
+}
+
+export type SharerAccess =
+  | { kind: "lifetime" }
+  | { kind: "renewing"; until: number; promoUntil: number }
+  | { kind: "open"; until: number; promoUntil: number };
+
+export function parseSharerAccess(
+  body: unknown,
+  entitlementIdentifier: string,
+): SharerAccess {
+  const snapshot = parseRevenueCatSnapshot(body, entitlementIdentifier);
+  if (snapshot.status === "lifetime") return { kind: "lifetime" };
+  const { subscriptions, now } = customerBody(body);
+  let promoUntil = 0;
+  let renewingUntil = 0;
+  for (const [productId, value] of Object.entries(subscriptions)) {
+    const subscription = readRecord(value);
+    if (subscription?.expires_date == null) continue;
+    const expires = parseDate(subscription.expires_date);
+    if (
+      productId.startsWith("rc_promo_") ||
+      subscription.store === "promotional"
+    ) {
+      promoUntil = Math.max(promoUntil, expires);
+    } else if (expires > now && subscription.unsubscribe_detected_at == null) {
+      renewingUntil = Math.max(renewingUntil, expires);
+    }
+  }
+  if (renewingUntil > 0) {
+    return { kind: "renewing", until: renewingUntil, promoUntil };
+  }
+  const active = snapshot.status === "lapsed" ? 0 : snapshot.expiresAt;
+  return { kind: "open", until: Math.max(active, promoUntil), promoUntil };
 }
 
 /** One real purchase of a one-time product means it was paid for, so every purchase must come from the Test Store. */

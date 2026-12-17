@@ -1,9 +1,3 @@
-import {
-  parseRevenueCatSnapshot,
-  readPositiveNumber,
-  readRecord,
-} from "./revenuecat";
-
 const DAY_MS = 86_400_000;
 
 export const INVITE_REWARD_DAYS = 30;
@@ -80,41 +74,4 @@ export function afterGrant(
         stalled: attempt >= GRANT_RETRY_MS.length,
       };
   }
-}
-
-export type SharerAccess =
-  | { kind: "lifetime" }
-  | { kind: "renewing"; until: number; promoUntil: number }
-  | { kind: "open"; until: number; promoUntil: number };
-
-function expiryOf(value: unknown): number {
-  const at = typeof value === "string" ? Date.parse(value) : NaN;
-  return Number.isNaN(at) ? 0 : at;
-}
-
-export function sharerAccess(body: unknown, entitlement: string): SharerAccess {
-  const snapshot = parseRevenueCatSnapshot(body, entitlement);
-  if (snapshot.status === "lifetime") return { kind: "lifetime" };
-  const now = readPositiveNumber(readRecord(body)?.request_date_ms) ?? 0;
-  const subscriptions =
-    readRecord(readRecord(readRecord(body)?.subscriber)?.subscriptions) ?? {};
-  let promoUntil = 0;
-  let renewingUntil = 0;
-  for (const [productId, value] of Object.entries(subscriptions)) {
-    const subscription = readRecord(value);
-    const expires = expiryOf(subscription?.expires_date);
-    if (
-      productId.startsWith("rc_promo_") ||
-      subscription?.store === "promotional"
-    ) {
-      promoUntil = Math.max(promoUntil, expires);
-    } else if (expires > now && subscription?.unsubscribe_detected_at == null) {
-      renewingUntil = Math.max(renewingUntil, expires);
-    }
-  }
-  const active = snapshot.status === "lapsed" ? 0 : snapshot.expiresAt;
-  if (renewingUntil > 0) {
-    return { kind: "renewing", until: renewingUntil, promoUntil };
-  }
-  return { kind: "open", until: Math.max(active, promoUntil), promoUntil };
 }

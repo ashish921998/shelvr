@@ -4,6 +4,7 @@ import {
   mapRevenueCatStatus,
   parseRevenueCatEvent,
   parseRevenueCatSnapshot,
+  parseSharerAccess,
   requiresAuthoritativeReconciliation,
 } from "./revenuecat";
 
@@ -452,5 +453,105 @@ describe("Test Store purchases", () => {
       grantedByTestStore(lifetime("test_store", "app_store"), "Shelvr Pro"),
     ).toBe(false);
     expect(grantedByTestStore(lifetime(), "Shelvr Pro")).toBe(false);
+  });
+});
+
+describe("parseSharerAccess", () => {
+  const DAY = 86_400_000;
+  const now = Date.UTC(2026, 0, 1);
+  const iso = (at: number) => new Date(at).toISOString();
+  const body = (
+    entitlement: { product: string; expires: string | null } | null,
+    subscriptions: Record<string, unknown>,
+  ) => ({
+    request_date_ms: now,
+    subscriber: {
+      entitlements: entitlement
+        ? {
+            "Shelvr Pro": {
+              product_identifier: entitlement.product,
+              expires_date: entitlement.expires,
+            },
+          }
+        : {},
+      subscriptions,
+    },
+  });
+
+  it("reads lifetime access", () => {
+    expect(
+      parseSharerAccess(
+        body({ product: "lifetime", expires: null }, {}),
+        "Shelvr Pro",
+      ),
+    ).toEqual({ kind: "lifetime" });
+  });
+
+  it("reads a plan that will renew, with any promotion on top", () => {
+    const access = parseSharerAccess(
+      body(
+        { product: "pro_yearly", expires: iso(now + 90 * DAY) },
+        {
+          pro_yearly: {
+            expires_date: iso(now + 90 * DAY),
+            store: "app_store",
+            unsubscribe_detected_at: null,
+          },
+          "rc_promo_Shelvr Pro_custom": {
+            expires_date: iso(now + 10 * DAY),
+            store: "promotional",
+          },
+        },
+      ),
+      "Shelvr Pro",
+    );
+    expect(access).toEqual({
+      kind: "renewing",
+      until: now + 90 * DAY,
+      promoUntil: now + 10 * DAY,
+    });
+  });
+
+  it("reads a cancelled plan as open until it ends", () => {
+    const access = parseSharerAccess(
+      body(
+        { product: "pro_monthly", expires: iso(now + 5 * DAY) },
+        {
+          pro_monthly: {
+            expires_date: iso(now + 5 * DAY),
+            store: "app_store",
+            unsubscribe_detected_at: iso(now - DAY),
+          },
+        },
+      ),
+      "Shelvr Pro",
+    );
+    expect(access).toEqual({
+      kind: "open",
+      until: now + 5 * DAY,
+      promoUntil: 0,
+    });
+  });
+
+  it("throws on a promotion end it cannot read", () => {
+    expect(() =>
+      parseSharerAccess(
+        body(null, {
+          "rc_promo_Shelvr Pro_custom": {
+            expires_date: "soon",
+            store: "promotional",
+          },
+        }),
+        "Shelvr Pro",
+      ),
+    ).toThrow("Invalid RevenueCat expiry");
+  });
+
+  it("reads no access as open from now", () => {
+    expect(parseSharerAccess(body(null, {}), "Shelvr Pro")).toEqual({
+      kind: "open",
+      until: 0,
+      promoUntil: 0,
+    });
   });
 });
