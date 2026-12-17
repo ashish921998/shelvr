@@ -575,6 +575,38 @@ describe("invite codes", () => {
     expect(await f.invite()).toMatchObject({ status: "rewarded" });
   });
 
+  it("ignores a grant attempt that a newer attempt replaced", async () => {
+    const f = await fixture();
+    const revenueCat = stubRevenueCat({ answers: ["dropped"] });
+    await f.redeem(f.code);
+    await f.saveAt(30);
+    for (const step of [18 * HOUR, 1, 1]) {
+      vi.advanceTimersByTime(step);
+      await f.backend.finishInProgressScheduledFunctions();
+    }
+    const waiting = await f.invite();
+    expect(waiting).toMatchObject({ status: "granting", grantRun: 2 });
+    expect(revenueCat.posts).toHaveLength(1);
+
+    await f.backend.action(internal.invites.grantReward, {
+      inviteId: waiting!._id,
+      run: 1,
+      attempt: 0,
+    });
+    await f.backend.mutation(internal.invites.finishGrant, {
+      inviteId: waiting!._id,
+      run: 1,
+      attempt: 0,
+      step: { kind: "refused" },
+    });
+
+    expect(revenueCat.posts).toHaveLength(1);
+    expect(await f.invite()).toEqual(waiting);
+    await f.drain();
+    expect(revenueCat.posts).toHaveLength(2);
+    expect(await f.invite()).toMatchObject({ status: "rewarded" });
+  });
+
   it("resumes a sharer's grants when a grant job was lost", async () => {
     const f = await fixture();
     const revenueCat = stubRevenueCat();

@@ -40,6 +40,48 @@ export function rewardCoverUntil(now: number, currentExpiry: number): number {
   return Math.max(now, currentExpiry) + INVITE_REWARD_DAYS * DAY_MS;
 }
 
+const GRANT_RETRY_MS = [60_000, 10 * 60_000, 60 * 60_000, 6 * 60 * 60_000];
+const LATE_RETRY_MS = DAY_MS;
+const RENEWAL_WAIT_MS = 60 * 60_000;
+const MAX_WAIT_MS = 7 * DAY_MS;
+
+export type GrantStep =
+  | { kind: "rewarded" }
+  | { kind: "refused" }
+  | { kind: "wait"; renewsAt: number }
+  | { kind: "retry" };
+
+export type GrantNext =
+  | { kind: "settle"; status: "rewarded" | "failed" }
+  | { kind: "schedule"; at: number; attempt: number; stalled: boolean };
+
+export function afterGrant(
+  step: GrantStep,
+  attempt: number,
+  now: number,
+): GrantNext {
+  switch (step.kind) {
+    case "rewarded":
+      return { kind: "settle", status: "rewarded" };
+    case "refused":
+      return { kind: "settle", status: "failed" };
+    case "wait":
+      return {
+        kind: "schedule",
+        at: Math.min(step.renewsAt + RENEWAL_WAIT_MS, now + MAX_WAIT_MS),
+        attempt: 0,
+        stalled: false,
+      };
+    case "retry":
+      return {
+        kind: "schedule",
+        at: now + (GRANT_RETRY_MS[attempt] ?? LATE_RETRY_MS),
+        attempt: attempt + 1,
+        stalled: attempt >= GRANT_RETRY_MS.length,
+      };
+  }
+}
+
 export type SharerAccess =
   | { kind: "lifetime" }
   | { kind: "renewing"; until: number; promoUntil: number }
