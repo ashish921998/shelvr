@@ -34,11 +34,7 @@ struct HomeBar: View {
       actionButton(copy("plan.goOut"), symbol: "signpost.right.and.left.fill", action: goOut)
     }
     .padding(6)
-    .background {
-      Capsule().fill(palette.surface)
-        .overlay { Capsule().strokeBorder(palette.border) }
-        .shadow(color: palette.shadow.opacity(0.18), radius: 12, y: 4)
-    }
+    .mapChrome(Capsule(), palette: palette)
     .padding(.horizontal, ShelvrStyle.Space.inset)
     .foregroundStyle(palette.foreground)
     .buttonStyle(HomeBarPressStyle())
