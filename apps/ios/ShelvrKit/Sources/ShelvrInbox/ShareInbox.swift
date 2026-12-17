@@ -4,7 +4,7 @@ import Foundation
 import UniformTypeIdentifiers
 
 public struct InboxPayload: Codable, Sendable {
-  public enum Kind: String, Codable, Sendable { case link, image, note }
+  public enum Kind: String, Codable, Sendable { case link, image, note, place }
   public let kind: Kind
   public let value: String
   public let operationID: String
@@ -78,7 +78,7 @@ public enum ShareAttachment: Sendable {
     var links = Set<String>()
     return resolved.filter { item in
       switch item.kind {
-      case .image: true
+      case .image, .place: true
       case .link: links.insert(item.value).inserted
       case .note: !containsLink
       }
@@ -95,6 +95,7 @@ public struct PendingShare: Sendable {
     case link(String)
     case image(URL)
     case note(String)
+    case place(PickedPlace)
   }
 
   public struct Delivery: Sendable {
@@ -127,6 +128,8 @@ public struct PendingShare: Sendable {
         content = .link(payload.value)
       case .note:
         content = .note(payload.value)
+      case .place:
+        content = .place(try PickedPlace.decode(payload.value))
       case .image:
         guard UUID(uuidString: payload.value) != nil else { throw CocoaError(.fileReadCorruptFile) }
         content = .image(manifest.deletingLastPathComponent().appending(path: payload.value))

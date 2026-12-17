@@ -38,6 +38,7 @@ const sourceValidator = v.union(
   v.literal("preview"),
   v.literal("footer"),
   v.literal("plan"),
+  v.literal("invite"),
   v.literal("unknown"),
 );
 type WaitlistSource = Infer<typeof sourceValidator>;
@@ -82,6 +83,7 @@ export function isWaitlistSource(value: unknown): value is WaitlistSource {
     value === "preview" ||
     value === "footer" ||
     value === "plan" ||
+    value === "invite" ||
     value === "unknown"
   );
 }
