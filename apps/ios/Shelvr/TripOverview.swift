@@ -140,12 +140,12 @@ struct TripDayCard: View {
   private func photos(_ stops: [CityTrip.Stop]) -> some View {
     HStack(spacing: -10) {
       ForEach(Array(stops.prefix(3).enumerated()), id: \.element.id) { index, stop in
-        PlacePhoto(source: .lookAround(stop.mapPlace(in: trip.city), size: 52)) {
+        PlacePhoto(source: .lookAround(stop.mapPlace(in: trip.city), size: TripCard.photo)) {
           palette.tripDay(day).opacity(0.22).overlay {
             Text((index + 1).formatted()).font(.caption.bold()).foregroundStyle(palette.foreground)
           }
         }
-        .frame(width: 52, height: 52)
+        .frame(width: TripCard.photo, height: TripCard.photo)
         .clipShape(RoundedRectangle(cornerRadius: ShelvrStyle.Radius.tile, style: .continuous))
         .overlay { RoundedRectangle(cornerRadius: ShelvrStyle.Radius.tile, style: .continuous).strokeBorder(palette.surface, lineWidth: 2) }
       }

@@ -124,8 +124,8 @@ struct TripFreeTime: View {
 }
 
 enum TripCard {
-  static let clock: CGFloat = 44
-  static let photo: CGFloat = 56
+  static let clock: CGFloat = 64
+  static let photo: CGFloat = 52
   static let inset: CGFloat = 10
 }
 

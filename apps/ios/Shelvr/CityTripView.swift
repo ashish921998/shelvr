@@ -454,7 +454,6 @@ struct CityTripView: View {
           .accessibilityAddTraits(chosen ? .isSelected : [])
           if let timing {
             TripStopChips(stop: stop, timing: timing, city: trip.city) { minutes in setLength(minutes, of: stop) }
-              .padding(.leading, TripCard.photo + 12)
           }
         }
         Menu {
@@ -500,6 +499,7 @@ struct CityTripView: View {
       Text(TripTimeText.clock(timing.start, locale: locale))
         .font(.caption.weight(.semibold).monospacedDigit())
         .foregroundStyle(timing.late || timing.missed ? palette.primaryText : palette.foreground)
+        .lineLimit(1).minimumScaleFactor(0.8)
       if timing.late || timing.missed {
         Image(systemName: "exclamationmark.triangle.fill").font(.caption2).foregroundStyle(palette.primaryText)
           .accessibilityLabel(copy(timing.late ? "tripTimeline.late" : "tripTimeline.missed"))
