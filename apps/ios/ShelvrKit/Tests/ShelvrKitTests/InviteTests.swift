@@ -57,3 +57,28 @@ private func slotState(pending: Int, claimed: Int) -> [InviteSlot] {
   #expect(slotState(pending: 2, claimed: 3) == [.claimed, .claimed, .claimed])
   #expect(slotState(pending: 0, claimed: 9) == [.claimed, .claimed, .claimed])
 }
+
+private func audience(goal: String?, style: FirstPlan.Style? = nil, party: FirstPlan.Party? = nil) -> InviteAudience {
+  var progress = OnboardingProgress()
+  progress.goals = goal.map { [$0] } ?? []
+  progress.style = style
+  progress.party = party
+  return InviteAudience(plan: FirstPlan(progress))
+}
+
+@Test func inviteAudienceFollowsTheOnboardingPlan() {
+  #expect(InviteAudience(plan: nil) == .anyone)
+  #expect(audience(goal: "date", style: .dinner) == .partner)
+  #expect(audience(goal: nil) == .anyone)
+  #expect(audience(goal: "travel", party: .couple) == .partner)
+  #expect(audience(goal: "travel", party: .friends) == .crew)
+  #expect(audience(goal: "travel", party: .family) == .family)
+  #expect(audience(goal: "travel", party: .solo) == .anyone)
+  #expect(audience(goal: "travel") == .anyone)
+}
+
+@Test func inviteAudiencePicksItsCopyKey() {
+  #expect(InviteAudience.anyone.copyKey("friendInvite.title") == "friendInvite.title")
+  #expect(InviteAudience.partner.copyKey("friendInvite.title") == "friendInvite.titlePartner")
+  #expect(InviteAudience.crew.copyKey("friendInvite.shareMessage") == "friendInvite.shareMessageCrew")
+}

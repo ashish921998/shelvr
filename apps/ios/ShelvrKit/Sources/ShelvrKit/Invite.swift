@@ -100,3 +100,22 @@ public nonisolated enum InviteLink {
     URL(string: "https://tryshelvr.app")!.appending(component: "invite").appending(component: code)
   }
 }
+
+public nonisolated enum InviteAudience: String, Equatable, Sendable {
+  case anyone, partner, crew, family
+
+  public init(plan: FirstPlan?) {
+    guard let plan else { self = .anyone; return }
+    if !plan.trip { self = plan.style == nil ? .anyone : .partner; return }
+    switch plan.party {
+    case .couple: self = .partner
+    case .friends: self = .crew
+    case .family: self = .family
+    case .solo, nil: self = .anyone
+    }
+  }
+
+  public func copyKey(_ base: String) -> String {
+    self == .anyone ? base : base + rawValue.prefix(1).uppercased() + rawValue.dropFirst()
+  }
+}
