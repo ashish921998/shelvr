@@ -43,6 +43,17 @@ describe("normalizeAppleProfile", () => {
             expect(value).not.toBeUndefined();
           }
           expect(out.id).toBe(input.sub);
+          const name = input.hasUser
+            ? [input.first, input.last]
+                .map((p) => (p ?? "").trim())
+                .filter((p) => p !== "")
+                .join(" ")
+            : "";
+          expect((out as { name?: string }).name).toBe(name || undefined);
+          expect(out.email).toBe(input.email);
+          expect(
+            (out as { appleRefreshToken?: string }).appleRefreshToken,
+          ).toBe(input.refresh || undefined);
           expect(Object.keys(out)).not.toContain("image");
         },
       ),

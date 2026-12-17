@@ -80,7 +80,16 @@ private func json(_ value: Any) throws -> Data {
       let evening = try stops.map { try eveningStop($0) }
       #expect(plan.matches(evening), "case \(index)")
       #expect(plan.hasSamePlaces(evening.shuffled(using: &generator)), "case \(index)")
-      if count > 1 { #expect(!plan.matches(Array(evening.dropLast())), "case \(index)") }
+      if count > 1 {
+        #expect(!plan.matches(Array(evening.dropLast())), "case \(index)")
+        let reversed = Array(evening.reversed())
+        #expect(!plan.matches(reversed), "case \(index)")
+        #expect(plan.hasSamePlaces(reversed), "case \(index)")
+      }
+      let elsewhere = try eveningStop(["name": "Elsewhere", "lat": 10.0, "lng": 10.0])
+      let replaced = Array(evening.dropLast()) + [elsewhere]
+      #expect(!plan.matches(replaced), "case \(index)")
+      #expect(!plan.hasSamePlaces(replaced), "case \(index)")
     }
   }
 

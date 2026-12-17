@@ -57,6 +57,19 @@ describe("a page's cover image", () => {
     `https://cdn.example.com/${"a".repeat(2100)}.png`,
   );
 
+  const RESOLVED: Record<string, string> = {
+    "/a.png": "https://example.com/a.png",
+    "a.png": "https://example.com/post/a.png",
+    "//cdn.example.com/a.png": "https://cdn.example.com/a.png",
+    "https://cdn.example.com/a.png?x=1": "https://cdn.example.com/a.png?x=1",
+  };
+  const REJECTED = [
+    "javascript:alert(1)",
+    "data:image/png;base64,AAAA",
+    "ftp://cdn.example.com/a.png",
+    "file:///etc/passwd",
+  ];
+
   it("is kept only in the form a save may fetch", async () => {
     let kept = 0;
     let dropped = 0;
@@ -74,6 +87,8 @@ describe("a page's cover image", () => {
         expect(read.status).toBe("ok");
         if (read.status !== "ok") return;
         const hero = read.page.heroImageUrl;
+        if (RESOLVED[value] !== undefined) expect(hero).toBe(RESOLVED[value]);
+        if (REJECTED.includes(value)) expect(hero).toBeUndefined();
         if (hero === undefined) {
           dropped++;
           return;

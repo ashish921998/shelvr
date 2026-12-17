@@ -1,5 +1,4 @@
 // @vitest-environment edge-runtime
-/// <reference types="vite/client" />
 import * as fc from "fast-check";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { internal } from "@convex/_generated/api";
@@ -74,7 +73,18 @@ describe("the spaces block of a classification prompt", () => {
             new TextEncoder().encode(JSON.stringify(block)).length,
           ).toBeLessThanOrEqual(MAX_SPACE_PROMPT_BYTES);
           expect(prompt).not.toMatch(LONE_SURROGATE);
-          const lines = block === "" ? 0 : block!.split("\n- ").length;
+          const offered = new Set(
+            spaces.map((s) => {
+              const cut = Array.from(s.description).slice(0, 512).join("");
+              return `- "${s.name}"${cut ? `: ${cut}` : ""}`;
+            }),
+          );
+          expect(block).not.toBe("");
+          const kept = block!
+            .split("\n- ")
+            .map((line, i) => (i === 0 ? line : `- ${line}`));
+          for (const line of kept) expect(offered.has(line)).toBe(true);
+          const lines = kept.length;
           if (lines < spaces.length) skipped++;
         },
       ),
