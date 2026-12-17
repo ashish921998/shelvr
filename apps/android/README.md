@@ -144,8 +144,9 @@ ANDROID_SERIAL=emulator-5554 ./tools/emulator-checks.sh app/build/outputs/apk/de
 ```
 
 `OFFLINE_SECONDS` sets how long the network stays down (15 by default). CI
-(`.github/workflows/android.yml`) runs the checks on every pull request that touches this folder or
-`apps/ios/TestData`. With the `android-soak` label, or when run by hand, it stays offline for 65
+(`.github/workflows/android.yml`) runs the emulator for Android runtime, build, emulator script and shared asset changes.
+Shared test data and unit tests still run the kit and build checks. If the comparison commit
+is unavailable, CI runs the emulator as a precaution. With the `android-soak` label, or when run by hand, it stays offline for 65
 minutes instead, past the access token's one-hour lifetime. `map-checks.sh` ends with
 `tools/account-checks.sh` (onboarding, Profile, Settings and the delete dialog) in light mode; the
 `android-screens` label runs it again in dark mode, for screenshots of a theme change. Each run keeps its screenshots, UI dumps

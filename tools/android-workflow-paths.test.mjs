@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync, readlinkSync } from "node:fs";
 import { dirname, join, matchesGlob, relative, resolve } from "node:path";
 import { test } from "node:test";
+import { createRepo } from "./temp-repo.mjs";
 
 const workflow = readFileSync(".github/workflows/android.yml", "utf8");
 
@@ -39,5 +41,56 @@ test("Android workflow runs when a file it reads through a symlink changes", () 
       [],
       `add these to ${trigger}.paths in .github/workflows/android.yml`,
     );
+  }
+});
+
+const fixtures = "apps/ios/ShelvrKit/Tests/ShelvrKitTests/Fixtures";
+
+test("Android watches the shared map fixtures and skips Swift-only changes", () => {
+  for (const trigger of ["pull_request", "push"]) {
+    const paths = triggerPaths(trigger);
+    for (const [path, expected] of [
+      [fixtures + "/map-places.json", true],
+      [fixtures + "/map-parity.json", true],
+      [fixtures + "/design-baseline.json", false],
+      ["apps/ios/Shelvr/SavedPlacesMap.swift", false],
+      ["apps/android/package.json", false],
+      ["apps/android/app/src/main/AndroidManifest.xml", true],
+    ]) {
+      let included = false;
+      for (const glob of paths) {
+        if (matchesGlob(path, glob.replace(/^!/, "")))
+          included = !glob.startsWith("!");
+      }
+      assert.equal(included, expected, trigger + " " + path);
+    }
+  }
+});
+
+test("emulator scope distinguishes test inputs from runtime changes", (t) => {
+  const repo = createRepo("android-scope-");
+  t.after(repo.remove);
+  const script = workflow.match(
+    /id: scope[\s\S]*?run: \|\n((?:          .+\n)+)/,
+  )?.[1];
+  assert.ok(script);
+  repo.commit("base");
+  for (const [path, run] of [
+    [fixtures + "/map-places.json", false],
+    ["apps/ios/TestData/city-rules.json", false],
+    ["apps/android/kit/src/test/kotlin/Example.kt", false],
+    ["apps/android/app/src/main/res/values/copy.xml", true],
+    ["apps/android/kit/src/main/kotlin/Example.kt", true],
+    ["apps/ios/Shelvr/CityPictures/rome.jpg", true],
+    ["apps/ios/Shelvr/OnboardingReels.json", true],
+    ["apps/android/tools/map-checks.sh", true],
+  ]) {
+    repo.commit(path, { [path]: "changed" });
+    const output = execFileSync("bash", ["-e", "-c", script], {
+      cwd: repo.dir,
+      env: { ...process.env, BASE_SHA: "HEAD^", GITHUB_OUTPUT: "/dev/stdout" },
+      encoding: "utf8",
+    });
+    assert.equal(output.trim(), "emulator=" + run, path);
   }
 });
