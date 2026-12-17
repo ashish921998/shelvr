@@ -99,10 +99,11 @@ struct AccountView: View {
     }
     .onChange(of: invite == nil) { if invite == nil, inviteSheet == .share { inviteSheet = nil } }
     .task(id: invite?.redeemUntil) {
-      redeemClock = .now
-      while let wait = invite?.secondsUntilRedeemCloses(at: .now) {
+      while true {
+        let now = Date.now
+        redeemClock = now
+        guard let wait = invite?.secondsUntilRedeemCloses(at: now) else { return }
         do { try await Task.sleep(for: .seconds(wait)) } catch { return }
-        redeemClock = .now
       }
     }
     .task {
