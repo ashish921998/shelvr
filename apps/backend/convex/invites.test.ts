@@ -330,7 +330,7 @@ describe("invite codes", () => {
     expect(revenueCat.posts).toEqual([]);
   });
 
-  it("counts the claims the yearly cap counts toward claimedThisYear", async () => {
+  it("returns when each of the newest claims stops counting toward the cap", async () => {
     const f = await fixture();
     await f.backend.run(async (ctx) => {
       for (const [days, status] of [
@@ -348,10 +348,12 @@ describe("invite codes", () => {
       }
     });
 
-    expect(await f.sharerView()).toMatchObject({
-      yearlyCap: INVITE_YEARLY_CAP,
-      claimedThisYear: 2,
-    });
+    const view = await f.sharerView();
+    expect(view).toMatchObject({ yearlyCap: INVITE_YEARLY_CAP });
+    expect(view?.claimsCountUntil).toHaveLength(3);
+    expect(
+      view?.claimsCountUntil.filter((until) => until > Date.now()),
+    ).toHaveLength(2);
   });
 
   it("refuses an unknown code, the sharer's own code, a second code and a late code", async () => {

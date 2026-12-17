@@ -61,7 +61,7 @@ export const getInvite = authedQuery({
       earnedMonths: v.number(),
       pendingFriends: v.number(),
       yearlyCap: v.number(),
-      claimedThisYear: v.number(),
+      claimsCountUntil: v.array(v.number()),
     }),
   ),
   handler: async (ctx) => {
@@ -90,13 +90,12 @@ export const getInvite = authedQuery({
         q.eq("referrerId", userId).eq("status", "pending"),
       )
       .take(COUNT_LIMIT);
-    const claimedThisYear = await ctx.db
+    const recentClaims = await ctx.db
       .query("invites")
       .withIndex("by_referrer_and_claimedAt", (q) =>
-        q
-          .eq("referrerId", userId)
-          .gte("claimedAt", Date.now() - INVITE_YEAR_MS),
+        q.eq("referrerId", userId).gt("claimedAt", 0),
       )
+      .order("desc")
       .take(INVITE_YEARLY_CAP);
     return {
       code: code?.code ?? null,
@@ -107,7 +106,11 @@ export const getInvite = authedQuery({
       earnedMonths: rewarded.length + banked.length,
       pendingFriends: pending.length,
       yearlyCap: INVITE_YEARLY_CAP,
-      claimedThisYear: claimedThisYear.length,
+      claimsCountUntil: recentClaims.flatMap((invite) =>
+        invite.claimedAt === undefined
+          ? []
+          : [invite.claimedAt + INVITE_YEAR_MS],
+      ),
     };
   },
 });
