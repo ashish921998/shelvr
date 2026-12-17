@@ -1776,6 +1776,18 @@
   "friendInvite.codeLabel": "내 코드",
   "friendInvite.share": "초대 공유",
   "friendInvite.shareMessage": "Shelvr 같이 써요. 릴스와 틱톡 속 장소를 지도에 저장해 줘요. 내 초대 코드는 %{code}: %{link}",
+  "friendInvite.titlePartner": "데이트 계획을 둘이 함께",
+  "friendInvite.bodyPartner": "파트너에게 코드를 보내세요. 파트너가 가입하고 둘째 날에 장소를 저장하면 Pro 1개월을 무료로 받아요.",
+  "friendInvite.sharePartner": "파트너 초대",
+  "friendInvite.shareMessagePartner": "우리 데이트 장소를 Shelvr에 모으고 있어요. 내 초대 코드 %{code}로 같이 해요: %{link}",
+  "friendInvite.titleCrew": "여행 친구들을 Shelvr로",
+  "friendInvite.bodyCrew": "함께 여행하는 친구들에게 코드를 보내세요. 친구가 가입하고 둘째 날에 장소를 저장하면 Pro 1개월을 무료로 받아요.",
+  "friendInvite.shareCrew": "여행 친구 초대",
+  "friendInvite.shareMessageCrew": "우리 여행 장소를 Shelvr에 모으고 있어요. 내 초대 코드 %{code}로 같이 해요: %{link}",
+  "friendInvite.titleFamily": "가족을 Shelvr로",
+  "friendInvite.bodyFamily": "가족에게 코드를 보내세요. 가족이 가입하고 둘째 날에 장소를 저장하면 Pro 1개월을 무료로 받아요.",
+  "friendInvite.shareFamily": "가족 초대",
+  "friendInvite.shareMessageFamily": "가족 여행 장소를 Shelvr에 모으고 있어요. 내 초대 코드 %{code}로 같이 해요: %{link}",
   "friendInvite.waitingCount": {
     "other": "둘째 날을 기다리는 친구: %{formattedCount}명"
   },

@@ -1779,6 +1779,18 @@
     <string name="friendInvite_codeLabel" formatted="false">あなたのコード</string>
     <string name="friendInvite_share" formatted="false">招待をシェア</string>
     <string name="friendInvite_shareMessage" formatted="false">Shelvrを使ってみて。リールやTikTokの場所を地図に保存できるよ。招待コードは %{code}：%{link}</string>
+    <string name="friendInvite_titlePartner" formatted="false">デートの予定をふたりで</string>
+    <string name="friendInvite_bodyPartner" formatted="false">パートナーにコードを送りましょう。パートナーが登録して2日目に場所を保存すると、Proが1か月無料になります。</string>
+    <string name="friendInvite_sharePartner" formatted="false">パートナーを招待</string>
+    <string name="friendInvite_shareMessagePartner" formatted="false">ふたりのデートスポットをShelvrに保存してるよ。招待コード %{code} で参加してね：%{link}</string>
+    <string name="friendInvite_titleCrew" formatted="false">旅仲間をShelvrに誘おう</string>
+    <string name="friendInvite_bodyCrew" formatted="false">一緒に旅する友だちにコードを送りましょう。誰かが登録して2日目に場所を保存すると、Proが1か月無料になります。</string>
+    <string name="friendInvite_shareCrew" formatted="false">旅仲間を招待</string>
+    <string name="friendInvite_shareMessageCrew" formatted="false">旅行で行きたい場所をShelvrに保存してるよ。招待コード %{code} で参加してね：%{link}</string>
+    <string name="friendInvite_titleFamily" formatted="false">家族をShelvrに誘おう</string>
+    <string name="friendInvite_bodyFamily" formatted="false">家族にコードを送りましょう。誰かが登録して2日目に場所を保存すると、Proが1か月無料になります。</string>
+    <string name="friendInvite_shareFamily" formatted="false">家族を招待</string>
+    <string name="friendInvite_shareMessageFamily" formatted="false">家族旅行で行きたい場所をShelvrに保存してるよ。招待コード %{code} で参加してね：%{link}</string>
     <plurals name="friendInvite_waitingCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
         <item quantity="other">2日目を待っている友だち：%{formattedCount}人</item>
     </plurals>

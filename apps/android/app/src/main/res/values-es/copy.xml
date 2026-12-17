@@ -1941,6 +1941,18 @@
     <string name="friendInvite_codeLabel" formatted="false">Tu código</string>
     <string name="friendInvite_share" formatted="false">Compartir invitación</string>
     <string name="friendInvite_shareMessage" formatted="false">Únete a Shelvr. Guarda en un mapa los lugares de reels y TikToks. Mi código de invitación es %{code}: %{link}</string>
+    <string name="friendInvite_titlePartner" formatted="false">Planead citas juntos</string>
+    <string name="friendInvite_bodyPartner" formatted="false">Envía tu código a tu pareja. Cuando se una y guarde un lugar en su segundo día, tendrás un mes de Pro gratis.</string>
+    <string name="friendInvite_sharePartner" formatted="false">Invitar a tu pareja</string>
+    <string name="friendInvite_shareMessagePartner" formatted="false">Estoy guardando nuestros sitios para citas en Shelvr. Únete con mi código de invitación %{code}: %{link}</string>
+    <string name="friendInvite_titleCrew" formatted="false">Trae a tu grupo a Shelvr</string>
+    <string name="friendInvite_bodyCrew" formatted="false">Envía tu código a los amigos con los que viajas. Cuando uno se una y guarde un lugar en su segundo día, tendrás un mes de Pro gratis.</string>
+    <string name="friendInvite_shareCrew" formatted="false">Invitar a tu grupo</string>
+    <string name="friendInvite_shareMessageCrew" formatted="false">Estoy guardando sitios para nuestros viajes en Shelvr. Únete con mi código de invitación %{code}: %{link}</string>
+    <string name="friendInvite_titleFamily" formatted="false">Trae a tu familia a Shelvr</string>
+    <string name="friendInvite_bodyFamily" formatted="false">Envía tu código a tu familia. Cuando alguien se una y guarde un lugar en su segundo día, tendrás un mes de Pro gratis.</string>
+    <string name="friendInvite_shareFamily" formatted="false">Invitar a tu familia</string>
+    <string name="friendInvite_shareMessageFamily" formatted="false">Estoy guardando sitios para nuestros viajes en familia en Shelvr. Únete con mi código de invitación %{code}: %{link}</string>
     <plurals name="friendInvite_waitingCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
         <item quantity="one">%{formattedCount} amigo esperando el día 2</item>
         <item quantity="many">%{formattedCount} amigos esperando el día 2</item>

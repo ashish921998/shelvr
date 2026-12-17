@@ -1860,6 +1860,18 @@
     <string name="friendInvite_codeLabel" formatted="false">Dein Code</string>
     <string name="friendInvite_share" formatted="false">Einladung teilen</string>
     <string name="friendInvite_shareMessage" formatted="false">Komm zu Shelvr. Die App speichert Orte aus Reels und TikToks auf einer Karte. Mein Einladungscode ist %{code}: %{link}</string>
+    <string name="friendInvite_titlePartner" formatted="false">Date-Nights gemeinsam planen</string>
+    <string name="friendInvite_bodyPartner" formatted="false">Schick deinem Partner oder deiner Partnerin deinen Code. Wenn sie sich damit anmelden und an ihrem zweiten Tag einen Ort speichern, bekommst du einen Monat Pro gratis.</string>
+    <string name="friendInvite_sharePartner" formatted="false">Partner einladen</string>
+    <string name="friendInvite_shareMessagePartner" formatted="false">Ich sammle unsere Date-Night-Orte in Shelvr. Komm dazu, mein Einladungscode ist %{code}: %{link}</string>
+    <string name="friendInvite_titleCrew" formatted="false">Hol deine Crew zu Shelvr</string>
+    <string name="friendInvite_bodyCrew" formatted="false">Schick deinen Code an die Freunde, mit denen du reist. Wenn sich jemand damit anmeldet und am zweiten Tag einen Ort speichert, bekommst du einen Monat Pro gratis.</string>
+    <string name="friendInvite_shareCrew" formatted="false">Crew einladen</string>
+    <string name="friendInvite_shareMessageCrew" formatted="false">Ich sammle Orte für unsere Reisen in Shelvr. Komm dazu, mein Einladungscode ist %{code}: %{link}</string>
+    <string name="friendInvite_titleFamily" formatted="false">Hol die Familie zu Shelvr</string>
+    <string name="friendInvite_bodyFamily" formatted="false">Schick deinen Code an deine Familie. Wenn sich jemand damit anmeldet und am zweiten Tag einen Ort speichert, bekommst du einen Monat Pro gratis.</string>
+    <string name="friendInvite_shareFamily" formatted="false">Familie einladen</string>
+    <string name="friendInvite_shareMessageFamily" formatted="false">Ich sammle Orte für unsere Familienreisen in Shelvr. Komm dazu, mein Einladungscode ist %{code}: %{link}</string>
     <plurals name="friendInvite_waitingCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
         <item quantity="one">%{formattedCount} Freund wartet auf Tag 2</item>
         <item quantity="other">%{formattedCount} Freunde warten auf Tag 2</item>

@@ -1941,6 +1941,18 @@
     <string name="friendInvite_codeLabel" formatted="false">Votre code</string>
     <string name="friendInvite_share" formatted="false">Partager l’invitation</string>
     <string name="friendInvite_shareMessage" formatted="false">Rejoignez-moi sur Shelvr. L’app enregistre sur une carte les lieux des reels et des TikToks. Mon code d’invitation est %{code} : %{link}</string>
+    <string name="friendInvite_titlePartner" formatted="false">Préparez vos soirées à deux</string>
+    <string name="friendInvite_bodyPartner" formatted="false">Envoyez votre code à votre partenaire. Quand il ou elle s’inscrit et qu’il ou elle enregistre un lieu le deuxième jour, vous recevez un mois de Pro offert.</string>
+    <string name="friendInvite_sharePartner" formatted="false">Inviter votre partenaire</string>
+    <string name="friendInvite_shareMessagePartner" formatted="false">J’enregistre nos adresses de soirées en amoureux sur Shelvr. Rejoignez-moi avec mon code d’invitation %{code} : %{link}</string>
+    <string name="friendInvite_titleCrew" formatted="false">Embarquez votre bande sur Shelvr</string>
+    <string name="friendInvite_bodyCrew" formatted="false">Envoyez votre code aux amis avec qui vous voyagez. Quand l’un d’eux s’inscrit et qu’il enregistre un lieu le deuxième jour, vous recevez un mois de Pro offert.</string>
+    <string name="friendInvite_shareCrew" formatted="false">Inviter votre bande</string>
+    <string name="friendInvite_shareMessageCrew" formatted="false">J’enregistre des adresses pour nos voyages sur Shelvr. Rejoignez-moi avec mon code d’invitation %{code} : %{link}</string>
+    <string name="friendInvite_titleFamily" formatted="false">Embarquez la famille sur Shelvr</string>
+    <string name="friendInvite_bodyFamily" formatted="false">Envoyez votre code à votre famille. Quand l’un d’eux s’inscrit et qu’il enregistre un lieu le deuxième jour, vous recevez un mois de Pro offert.</string>
+    <string name="friendInvite_shareFamily" formatted="false">Inviter la famille</string>
+    <string name="friendInvite_shareMessageFamily" formatted="false">J’enregistre des adresses pour nos voyages en famille sur Shelvr. Rejoignez-moi avec mon code d’invitation %{code} : %{link}</string>
     <plurals name="friendInvite_waitingCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
         <item quantity="one">%{formattedCount} ami en attente du jour 2</item>
         <item quantity="many">%{formattedCount} amis en attente du jour 2</item>

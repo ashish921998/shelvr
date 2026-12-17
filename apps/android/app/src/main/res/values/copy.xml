@@ -1860,6 +1860,18 @@
     <string name="friendInvite_codeLabel" formatted="false">Your code</string>
     <string name="friendInvite_share" formatted="false">Share invite</string>
     <string name="friendInvite_shareMessage" formatted="false">Join me on Shelvr. It saves the places from reels and TikToks to a map. My invite code is %{code}: %{link}</string>
+    <string name="friendInvite_titlePartner" formatted="false">Plan date nights together</string>
+    <string name="friendInvite_bodyPartner" formatted="false">Send your partner your code. When they join and save a place on their second day, you get a free month of Pro.</string>
+    <string name="friendInvite_sharePartner" formatted="false">Invite your partner</string>
+    <string name="friendInvite_shareMessagePartner" formatted="false">I\'m saving our date night spots on Shelvr. Join me with my invite code %{code}: %{link}</string>
+    <string name="friendInvite_titleCrew" formatted="false">Get the crew on Shelvr</string>
+    <string name="friendInvite_bodyCrew" formatted="false">Send your code to the friends you travel with. When one joins and saves a place on their second day, you get a free month of Pro.</string>
+    <string name="friendInvite_shareCrew" formatted="false">Invite your crew</string>
+    <string name="friendInvite_shareMessageCrew" formatted="false">I\'m saving spots for our trips on Shelvr. Join me with my invite code %{code}: %{link}</string>
+    <string name="friendInvite_titleFamily" formatted="false">Get the family on Shelvr</string>
+    <string name="friendInvite_bodyFamily" formatted="false">Send your code to family. When one of them joins and saves a place on their second day, you get a free month of Pro.</string>
+    <string name="friendInvite_shareFamily" formatted="false">Invite family</string>
+    <string name="friendInvite_shareMessageFamily" formatted="false">I\'m saving spots for our family trips on Shelvr. Join me with my invite code %{code}: %{link}</string>
     <plurals name="friendInvite_waitingCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
         <item quantity="one">%{formattedCount} friend waiting for day 2</item>
         <item quantity="other">%{formattedCount} friends waiting for day 2</item>
