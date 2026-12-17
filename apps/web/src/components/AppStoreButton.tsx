@@ -3,7 +3,7 @@
 import { useAppStoreLink } from "@/lib/appStoreLink";
 
 type AppStoreButtonProps = {
-  source: "header" | "hero" | "footer" | "share" | "plan" | "bio";
+  source: "header" | "hero" | "footer" | "share" | "invite" | "plan" | "bio";
   compact?: boolean;
   shareToken?: string;
 };
