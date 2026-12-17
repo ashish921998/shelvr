@@ -1,5 +1,4 @@
 // @vitest-environment edge-runtime
-/// <reference types="vite/client" />
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -92,13 +91,16 @@ function stubRevenueCat({
   answers = [],
   readsDownAfterFirstPost = false,
   staleReadsAfterPost = 0,
+  ignoreRepostWithinMs = 0,
 }: {
   paid?: Plan;
   answers?: PostAnswer[];
   readsDownAfterFirstPost?: boolean;
   staleReadsAfterPost?: number;
+  ignoreRepostWithinMs?: number;
 } = {}) {
   let promoUntil = 0;
+  let acceptedAt = -Infinity;
   let shownPromoUntil = 0;
   let staleReads = 0;
   const plan = paid && { ...paid, renewals: paid.renewals ?? 0 };
@@ -119,7 +121,10 @@ function stubRevenueCat({
         shownPromoUntil = promoUntil;
         staleReads = staleReadsAfterPost;
       }
-      promoUntil = Math.max(promoUntil, asked);
+      if (Date.now() - acceptedAt >= ignoreRepostWithinMs) {
+        promoUntil = Math.max(promoUntil, asked);
+        acceptedAt = Date.now();
+      }
       return answer === "lost"
         ? new Response(null, { status: 503 })
         : Response.json({});
@@ -788,6 +793,40 @@ describe("invite codes", () => {
     expect(sub!.expiresAt).toBeGreaterThanOrEqual(
       revenueCat.posts[0]! - 60_000,
     );
+  });
+
+  it("grants one month when reads stay stale past a repeat RevenueCat ignores", async () => {
+    const f = await fixture();
+    const revenueCat = stubRevenueCat({
+      staleReadsAfterPost: 2,
+      ignoreRepostWithinMs: 2 * HOUR,
+    });
+    await f.redeem(f.code);
+    await f.saveAt(30);
+    await f.drain();
+
+    expect(await f.invite()).toMatchObject({ status: "rewarded" });
+    const first = revenueCat.posts[0]!;
+    expect(Math.max(...revenueCat.posts) - first).toBeLessThan(DAY);
+  });
+
+  it("does not post a grant for a sharer who starts deleting their account mid-read", async () => {
+    const f = await fixture();
+    const revenueCat = stubRevenueCat();
+    const read = revenueCat.fetchMock.getMockImplementation()!;
+    revenueCat.fetchMock.mockImplementation(async (url, init) => {
+      if (init?.method !== "POST") {
+        await f.backend.run((ctx) =>
+          ctx.db.patch(f.referrer.userId, { deleting: true }),
+        );
+      }
+      return await read(url, init);
+    });
+    await f.redeem(f.code);
+    await f.saveAt(30);
+    await settleFor(f, 3 * DAY);
+
+    expect(revenueCat.posts).toHaveLength(0);
   });
 
   it("stacks the next friend's month on a grant RevenueCat was slow to show", async () => {

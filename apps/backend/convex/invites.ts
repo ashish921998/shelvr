@@ -309,8 +309,12 @@ export const setCover = internalMutation({
   args: { inviteId: v.id("invites"), run: v.number(), coverUntil: v.number() },
   returns: v.boolean(),
   handler: async (ctx, { inviteId, run, coverUntil }) => {
-    if ((await grantingRun(ctx, inviteId, run)) === null) return false;
-    await ctx.db.patch(inviteId, { coverUntil });
+    const invite = await grantingRun(ctx, inviteId, run);
+    if (invite === null) return false;
+    if ((await liveOwner(ctx, invite.referrerId)) === null) return false;
+    if (invite.coverUntil === undefined) {
+      await ctx.db.patch(inviteId, { coverUntil });
+    }
     return true;
   },
 });
@@ -333,6 +337,7 @@ export const finishGrant = internalMutation({
   handler: async (ctx, { inviteId, run, attempt, step }) => {
     const invite = await grantingRun(ctx, inviteId, run);
     if (invite === null) return null;
+    if ((await liveOwner(ctx, invite.referrerId)) === null) return null;
     const next = afterGrant(step, attempt, Date.now());
     if (next.kind === "schedule") {
       if (next.stalled) logEvent("error", "invite_grant_stalled", {});
