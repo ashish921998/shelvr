@@ -55,6 +55,21 @@ function deviceByToken(base: ReturnType<typeof newConvexTest>, token: string) {
   );
 }
 
+type Device = Awaited<ReturnType<typeof deviceByToken>>;
+
+function expectOtherToken(
+  before: Device,
+  after: Device,
+  hash: string | undefined,
+): boolean {
+  const retired =
+    hash !== undefined &&
+    before?.enabled === true &&
+    before.installSecretHash === hash;
+  expect(after).toEqual(retired ? { ...before, enabled: false } : before);
+  return retired;
+}
+
 describe("push device tokens", () => {
   it("move to another account only when disabled or proven by the install secret, and refuse with a stable error code", async () => {
     const seen = {
@@ -63,6 +78,8 @@ describe("push device tokens", () => {
       movedDisabled: 0,
       movedProven: 0,
       unregistered: 0,
+      otherRetired: 0,
+      otherKept: 0,
     };
     await fc.assert(
       fc.asyncProperty(
@@ -97,6 +114,10 @@ describe("push device tokens", () => {
               continue;
             }
             const before = await device(s.token);
+            const otherToken = TOKENS.find((token) => token !== s.token)!;
+            const otherBefore = await device(otherToken);
+            const hash =
+              s.secret === undefined ? undefined : await sha256Hex(s.secret);
             const me = as[s.user as "a" | "b"];
             const proven =
               before !== null &&
@@ -119,6 +140,16 @@ describe("push device tokens", () => {
               const after = await device(s.token);
               expect(after?.userId).toBe(me.userId);
               expect(after?.enabled).toBe(true);
+              expect(after?.installSecretHash).toBe(
+                hash ??
+                  (before?.userId === me.userId
+                    ? before.installSecretHash
+                    : undefined),
+              );
+              const otherAfter = await device(otherToken);
+              if (expectOtherToken(otherBefore, otherAfter, hash))
+                seen.otherRetired++;
+              else if (otherBefore?.enabled === true) seen.otherKept++;
               if (before !== null && before.userId !== me.userId) {
                 seen.moved++;
                 if (!before.enabled) seen.movedDisabled++;
@@ -135,6 +166,7 @@ describe("push device tokens", () => {
                 "notification_token_owned_by_another_account",
               );
               expect(await device(s.token)).toEqual(before);
+              expect(await device(otherToken)).toEqual(otherBefore);
             }
           }
         },
@@ -145,6 +177,8 @@ describe("push device tokens", () => {
     expect(seen.movedDisabled).toBeGreaterThan(0);
     expect(seen.movedProven).toBeGreaterThan(0);
     expect(seen.unregistered).toBeGreaterThan(0);
+    expect(seen.otherRetired).toBeGreaterThan(0);
+    expect(seen.otherKept).toBeGreaterThan(0);
   });
 });
 
