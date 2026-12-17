@@ -299,6 +299,16 @@ async function deleteUserOwnedDataBatch(
 
   if (!(await deleteFeedbackBatch(ctx, userId))) return false;
 
+  if (!(await deleteInvitesBatch(ctx, userId))) return false;
+
+  await deleteSingleRows(ctx, userId);
+  return true;
+}
+
+async function deleteSingleRows(
+  ctx: MutationCtx,
+  userId: Id<"users">,
+): Promise<void> {
   const sub = await ctx.db
     .query("subscriptions")
     .withIndex("by_user", (q) => q.eq("userId", userId))
@@ -316,7 +326,36 @@ async function deleteUserOwnedDataBatch(
   if (survey !== null) {
     await ctx.db.delete(survey._id);
   }
-  return true;
+}
+
+async function deleteInvitesBatch(
+  ctx: MutationCtx,
+  userId: Id<"users">,
+): Promise<boolean> {
+  const codes = await ctx.db
+    .query("inviteCodes")
+    .withIndex("by_user", (q) => q.eq("userId", userId))
+    .take(DELETE_BATCH);
+  const shared = await ctx.db
+    .query("invites")
+    .withIndex("by_referrer_and_status", (q) => q.eq("referrerId", userId))
+    .take(DELETE_BATCH);
+  for (const row of [...codes, ...shared]) {
+    await ctx.db.delete(row._id);
+  }
+  if (codes.length + shared.length >= DELETE_BATCH) return false;
+  const joined = await ctx.db
+    .query("invites")
+    .withIndex("by_friend", (q) => q.eq("friendId", userId))
+    .take(DELETE_BATCH);
+  for (const row of joined) {
+    if (row.status === "pending" || row.status === "lapsed") {
+      await ctx.db.delete(row._id);
+    } else {
+      await ctx.db.patch(row._id, { friendId: undefined });
+    }
+  }
+  return joined.length < DELETE_BATCH;
 }
 
 async function deleteSavePlacesBatch(

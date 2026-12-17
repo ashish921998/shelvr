@@ -14,11 +14,13 @@ const fetchMock = vi.fn();
 
 const APP = join(dirname(fileURLToPath(import.meta.url)), "../app");
 
+const SECRET_SEGMENTS = new Set(["[token]", "[code]"]);
+
 function tokenRoutes(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
     .flatMap((entry) =>
-      entry.name === "[token]"
+      SECRET_SEGMENTS.has(entry.name)
         ? [
             relative(APP, dir)
               .split(sep)

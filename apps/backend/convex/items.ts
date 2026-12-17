@@ -5,6 +5,7 @@ import {
   userRemovals,
   type Removal,
 } from "./model/placeRemovals";
+import { keepDeletedDayTwoSave } from "./model/invite";
 import { getAuthSessionId } from "@convex-dev/auth/server";
 import { ConvexError, v, type Infer } from "convex/values";
 import {
@@ -1695,13 +1696,19 @@ async function createLinkOrNote(
 export async function createReadyPlaceSave(
   ctx: MutationCtx,
   userId: Id<"users">,
-  place: { name: string; city: string },
+  place: {
+    name: string;
+    city: string;
+    pin?: { lat: number; lng: number; category?: string };
+  },
   note: string,
   locateAfterMs: number,
+  telemetry?: { saveSource?: SaveSource; operationId?: string },
 ): Promise<Id<"items">> {
   const free = await claimSave(ctx, userId);
   const cities = normalizeCities([place.city]);
   const name = normalizePlaceName(place.name, cities);
+  const { pin } = place;
   const itemId = await ctx.db.insert("items", {
     userId,
     type: "note",
@@ -1715,16 +1722,31 @@ export async function createReadyPlaceSave(
     placesEdited: true,
     titleSource: "user",
     searchText: buildSearchText({ title: name, tags: [], note, cities }),
+    ...(pin
+      ? {
+          placePins: [
+            {
+              name,
+              lat: pin.lat,
+              lng: pin.lng,
+              city: cities[0],
+              ...(pin.category ? { category: pin.category } : {}),
+            },
+          ],
+        }
+      : {}),
   });
   await syncSavePlace(ctx, itemId);
   if (free) {
     await recordFreeSave(ctx, userId, itemId);
     await settleFreeSave(ctx, itemId);
   }
-  await scheduleSaveTelemetry(ctx, itemId);
-  await ctx.scheduler.runAfter(locateAfterMs, internal.placePins.locateItem, {
-    itemId,
-  });
+  await scheduleSaveTelemetry(ctx, itemId, telemetry);
+  if (!pin) {
+    await ctx.scheduler.runAfter(locateAfterMs, internal.placePins.locateItem, {
+      itemId,
+    });
+  }
   if (await aiAllowed(ctx, userId)) await requestCityPhotos(ctx, cities);
   return itemId;
 }
@@ -1865,6 +1887,77 @@ export const createNoteItem = authedMutation({
   },
 });
 
+const MAX_PICKED_TEXT = 300;
+
+export const savePickedPlace = authedMutation({
+  args: {
+    operationId: v.string(),
+    name: v.string(),
+    lat: v.number(),
+    lng: v.number(),
+    city: v.string(),
+    address: v.optional(v.string()),
+    category: v.optional(v.string()),
+    saveSource: v.optional(saveSourceValidator),
+  },
+  returns: v.id("items"),
+  handler: async (ctx, args) => {
+    const { userId } = ctx;
+    requireOperationId(args.operationId);
+    const name = args.name.trim();
+    const city = args.city.trim();
+    const address = args.address?.trim().slice(0, MAX_PICKED_TEXT) ?? "";
+    const category = args.category?.trim().slice(0, 60);
+    if (
+      !name ||
+      !city ||
+      name.length > MAX_PICKED_TEXT ||
+      city.length > MAX_PICKED_TEXT ||
+      !Number.isFinite(args.lat) ||
+      !Number.isFinite(args.lng) ||
+      Math.abs(args.lat) > 90 ||
+      Math.abs(args.lng) > 180
+    ) {
+      throw new ConvexError("invalid_place");
+    }
+    const op = await loadItemOperation(ctx, userId, args.operationId, "note");
+    if (op?.status === "complete" && op.itemId !== undefined) {
+      if ((await ctx.db.get(op.itemId)) !== null) return op.itemId;
+    }
+    await rateLimiter.limit(ctx, "itemCreate", { key: userId, throws: true });
+    const itemId = await createReadyPlaceSave(
+      ctx,
+      userId,
+      {
+        name,
+        city,
+        pin: { lat: args.lat, lng: args.lng, category: category || undefined },
+      },
+      address,
+      0,
+      { saveSource: args.saveSource, operationId: args.operationId },
+    );
+    const now = Date.now();
+    if (op === null) {
+      await ctx.db.insert("itemOperations", {
+        userId,
+        operationId: args.operationId,
+        kind: "note",
+        status: "complete",
+        itemId,
+        updatedAt: now,
+      });
+    } else {
+      await ctx.db.patch(op._id, {
+        status: "complete",
+        itemId,
+        updatedAt: now,
+      });
+    }
+    return itemId;
+  },
+});
+
 async function freeDemoRetry(
   ctx: MutationCtx,
   userId: Id<"users">,
@@ -1981,6 +2074,7 @@ export const deleteItem = authedMutation({
     if (item.storageId) {
       await safeDeleteStorage(ctx, item.storageId);
     }
+    await keepDeletedDayTwoSave(ctx, userId, item);
     await ctx.db.delete(item._id);
     await syncSavePlace(ctx, item._id);
     await settleFreeSave(ctx, item._id);
