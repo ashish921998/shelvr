@@ -1747,7 +1747,15 @@ export async function createReadyPlaceSave(
       itemId,
     });
   }
-  if (await aiAllowed(ctx, userId)) await requestCityPhotos(ctx, cities);
+  if (!(await aiAllowed(ctx, userId))) return itemId;
+  if (pin && !pin.category) {
+    await ctx.scheduler.runAfter(
+      locateAfterMs,
+      internal.placePins.identifyPins,
+      { itemId },
+    );
+  }
+  await requestCityPhotos(ctx, cities);
   return itemId;
 }
 

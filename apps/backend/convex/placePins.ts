@@ -375,12 +375,14 @@ export const storePins = internalMutation({
       args.cluesSearched,
       item,
     );
-    if (item.placesEdited || args.keepPins) {
-      await addPinsBesideOwnerPins(ctx, item, wanted, found);
-      return null;
-    }
-    if (args.preserveCoordinates) {
-      await addPinsBesideOwnerPins(ctx, item, wanted, found, true);
+    if (item.placesEdited || args.keepPins || args.preserveCoordinates) {
+      await addPinsBesideOwnerPins(
+        ctx,
+        item,
+        wanted,
+        found,
+        args.preserveCoordinates,
+      );
       return null;
     }
     const next = new Map<string, Pin>();
@@ -653,6 +655,7 @@ export const identifyPins = internalAction({
       itemId: args.itemId,
       found: found.flat(),
       version,
+      preserveCoordinates: true,
     });
     return null;
   },
