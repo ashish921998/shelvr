@@ -360,8 +360,7 @@ struct AuthSessionTests {
   let vault = MemoryVault(tokens("old"))
   vault.lock(true)
   let session = AuthSession(transport: FakeTransport([]), vault: vault)
-  let environment = try AppEnvironment(variant: .development, convexURL: URL(string: "http://127.0.0.1:1")!)
-  let backend = Backend(environment: environment, session: session, sdk: offlineClient(session))
+  let backend = try offlineBackend(session)
   await backend.start()
   #expect(backend.status == .offline)
   #expect(vault.tokens != nil)
@@ -372,8 +371,7 @@ struct AuthSessionTests {
   let gate = Gate()
   let session = AuthSession(transport: FakeTransport([.held(SignInResponse(tokens: nil), until: gate)]), vault: vault,
     launchRefreshWait: .milliseconds(50))
-  let environment = try AppEnvironment(variant: .development, convexURL: URL(string: "http://127.0.0.1:1")!)
-  let backend = Backend(environment: environment, session: session, sdk: offlineClient(session))
+  let backend = try offlineBackend(session)
   await backend.start()
   #expect(backend.status == .signedIn)
   gate.open()
@@ -391,8 +389,7 @@ struct AuthSessionTests {
   let vault = MemoryVault(tokens("old", subject: "account-1|session-1"))
   let transport = FakeTransport([.held(refresh, until: gate)])
   let session = AuthSession(transport: transport, vault: vault, launchRefreshWait: .seconds(30))
-  let environment = try AppEnvironment(variant: .development, convexURL: URL(string: "http://127.0.0.1:1")!)
-  return (Backend(environment: environment, session: session, sdk: offlineClient(session)), vault, transport)
+  return (try offlineBackend(session), vault, transport)
 }
 
 @MainActor @Test func aRestoredAccountIsSignedInBeforeTheLaunchRefreshReturns() async throws {

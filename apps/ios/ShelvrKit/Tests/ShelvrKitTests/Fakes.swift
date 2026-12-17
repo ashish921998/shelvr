@@ -4,7 +4,7 @@ import Testing
 
 @testable import ConvexMobile
 @testable import ShelvrKit
-@testable import UniFFI
+import UniFFI
 
 final class MemoryVault: TokenVault {
   private let stored: Mutex<AuthTokens?>
@@ -144,24 +144,33 @@ func tokens(_ name: String, lifetime: TimeInterval = 3600, subject: String = "us
   AuthTokens(token: jwt(lifetime: lifetime, subject: subject) + name, refreshToken: "refresh-\(name)")
 }
 
-final class OfflineFFI: UniFFI.MobileConvexClientProtocol, @unchecked Sendable {
-  final class Handle: SubscriptionHandle, @unchecked Sendable {
+final class OfflineFFI: UniFFI.MobileConvexClientProtocol {
+  final class Handle: SubscriptionHandle {
     init() { super.init(noPointer: NoPointer()) }
     required init(unsafeFromRawPointer pointer: UnsafeMutableRawPointer) { fatalError("not used") }
     override func cancel() {}
   }
 
-  func action(name: String, args: [String: String]) async throws -> String { "null" }
-  func mutation(name: String, args: [String: String]) async throws -> String { "null" }
-  func query(name: String, args: [String: String]) async throws -> String { "null" }
+  struct UnexpectedCall: Error {}
+
+  private func unexpected(_ name: String) throws -> Never {
+    Issue.record("unexpected Convex call \(name)")
+    throw UnexpectedCall()
+  }
+
+  func action(name: String, args: [String: String]) async throws -> String { try unexpected(name) }
+  func mutation(name: String, args: [String: String]) async throws -> String { try unexpected(name) }
+  func query(name: String, args: [String: String]) async throws -> String { try unexpected(name) }
   func setAuth(token: String?) async throws {}
   func setAuthCallback(provider: (any AuthTokenProvider)?) async throws {}
-  func reconnect() async throws -> String? { nil }
   func subscribe(name: String, args: [String: String], subscriber: any UniFFI.QuerySubscriber)
     async throws -> UniFFI.SubscriptionHandle
   { Handle() }
 }
 
-func offlineClient(_ session: AuthSession) -> ConvexClientWithAuth<String> {
-  ConvexClientWithAuth(ffiClient: OfflineFFI(), authProvider: SessionAuthProvider(session: session))
+@MainActor func offlineBackend(_ session: AuthSession, cache: QueryCache? = nil) throws -> Backend {
+  let environment = try AppEnvironment(variant: .development, convexURL: URL(string: "http://127.0.0.1:1")!)
+  let sdk = ConvexClientWithAuth(ffiClient: OfflineFFI(), authProvider: SessionAuthProvider(session: session))
+  guard let cache else { return Backend(environment: environment, session: session, sdk: sdk) }
+  return Backend(environment: environment, session: session, sdk: sdk, cache: cache)
 }

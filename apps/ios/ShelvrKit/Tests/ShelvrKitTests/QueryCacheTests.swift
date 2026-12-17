@@ -131,8 +131,7 @@ struct QueryCacheTests {
   let session = AuthSession(transport: FakeTransport([.held(SignInResponse(tokens: nil), until: Gate())]), vault: vault,
     launchRefreshWait: .milliseconds(50))
   let cache = QueryCache(directory: URL.temporaryDirectory.appending(path: "query-cache-\(UUID().uuidString)"))
-  let environment = try AppEnvironment(variant: .development, convexURL: URL(string: "http://127.0.0.1:1")!)
-  let backend = Backend(environment: environment, session: session, sdk: offlineClient(session), cache: cache)
+  let backend = try offlineBackend(session, cache: cache)
   await backend.start()
   #expect(backend.userID == "alice")
   let names = ["items:getItem", "sharedLists:getSharedList", "tripPlannerData:getSharedTripPlan"]
