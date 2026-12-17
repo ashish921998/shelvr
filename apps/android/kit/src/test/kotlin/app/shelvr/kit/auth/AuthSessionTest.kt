@@ -498,6 +498,35 @@ class AuthSessionTest {
     }
 
     @Test
+    fun aStoreThatCannotBeDecryptedIsReportedUnreadableNotEmpty() = runTest {
+        val store = MemoryStore()
+        SecretTokenVault(store).write(tokens("a"))
+        store.canDecrypt = false
+        val auth = AuthSession(FakeTransport(), SecretTokenVault(store), marker(), { clock.now }, backgroundScope, confined)
+        assertFalse(auth.restore())
+        assertFalse(auth.isSignedIn)
+
+        store.canDecrypt = true
+        assertTrue(auth.restore())
+        assertTrue(auth.isSignedIn)
+    }
+
+    @Test
+    fun workForTheAccountWaitsWhileTheStoreCannotBeReadInsteadOfRunningSignedOut() = runTest {
+        val store = MemoryStore()
+        SecretTokenVault(store).write(tokens("a"))
+        store.canDecrypt = false
+        val auth = AuthSession(FakeTransport(), SecretTokenVault(store), marker(), { clock.now }, backgroundScope, confined)
+        val ran = mutableListOf<String?>()
+        assertNull(auth.withAccount { ran += it })
+        assertEquals(emptyList<String?>(), ran)
+
+        store.canDecrypt = true
+        auth.withAccount { ran += it }
+        assertEquals(listOf<String?>("usera"), ran)
+    }
+
+    @Test
     fun aMarkerThatCannotBeReadIsInaccessibleNotAbsent() = runTest {
         val notADirectory = temporary.newFile()
         val marker = SignOutMarker(File(notADirectory, "pending-sign-out"))

@@ -40,8 +40,10 @@ class MemoryStore(var value: String? = null, var canWrite: Boolean = true, var c
     }
 }
 
-class MemoryVault(var tokens: AuthTokens? = null, var canDelete: Boolean = true) : TokenVault {
-    override fun read(): AuthTokens? = tokens
+class MemoryVault(var tokens: AuthTokens? = null, var canDelete: Boolean = true, var canRead: Boolean = true) : TokenVault {
+    override fun read(): AuthTokens? = if (canRead) tokens else null
+
+    override fun readStrict(): AuthTokens? = if (canRead) tokens else throw IOException("undecryptable")
 
     override fun write(tokens: AuthTokens?): Boolean {
         if (tokens == null && !canDelete) return false
