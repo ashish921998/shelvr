@@ -9,6 +9,7 @@ import type { ActionCtx, MutationCtx, QueryCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { authedMutation, authedQuery, liveOwner } from "./model/auth";
+import { isDevDeployment } from "./model/deployment";
 import {
   afterGrant,
   dayTwoWindow,
@@ -30,7 +31,7 @@ import {
   revenueCatEntitlement,
   revenueCatSecretKey,
 } from "./model/revenuecatApi";
-import { parseSharerAccess } from "./model/revenuecat";
+import { grantedByTestStore, parseSharerAccess } from "./model/revenuecat";
 import { reconcileRevenueCatCustomers } from "./model/revenuecatReconcile";
 
 const COUNT_LIMIT = 100;
@@ -391,7 +392,12 @@ async function grantOnce(
   const { referrerId } = grant;
   const read = await readCustomer(referrerId, key);
   if (!read.ok) return { kind: "retry" };
-  const access = parseSharerAccess(read.body, revenueCatEntitlement());
+  const entitlement = revenueCatEntitlement();
+  if (!isDevDeployment() && grantedByTestStore(read.body, entitlement)) {
+    logEvent("warn", "invite_reward_test_store", {});
+    return { kind: "refused" };
+  }
+  const access = parseSharerAccess(read.body, entitlement);
   if (access.kind === "lifetime") return { kind: "rewarded" };
   if (
     grant.coverUntil !== undefined &&

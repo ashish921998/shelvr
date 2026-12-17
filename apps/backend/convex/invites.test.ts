@@ -717,6 +717,42 @@ describe("invite codes", () => {
     expect(revenueCat.posts).toHaveLength(1);
   });
 
+  it("does not reward a production sharer whose Pro comes from the Test Store", async () => {
+    vi.stubEnv("CONVEX_SITE_URL", "https://amiable-setter-120.convex.site");
+    const f = await fixture();
+    const posts: unknown[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        if (init?.method === "POST") {
+          posts.push(init.body);
+          return Response.json({});
+        }
+        return Response.json({
+          request_date_ms: Date.now(),
+          subscriber: {
+            entitlements: {
+              "Shelvr Pro": {
+                product_identifier: "test_lifetime",
+                expires_date: null,
+              },
+            },
+            subscriptions: {},
+            non_subscriptions: {
+              test_lifetime: [{ store: "test_store" }],
+            },
+          },
+        });
+      }),
+    );
+    await f.redeem(f.code);
+    await f.saveAt(30);
+    await f.drain();
+
+    expect(await f.invite()).toMatchObject({ status: "failed" });
+    expect(posts).toEqual([]);
+  });
+
   it("resumes a sharer's grants when a grant job was lost", async () => {
     const f = await fixture();
     const revenueCat = stubRevenueCat();
