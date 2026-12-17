@@ -73,7 +73,7 @@ private func plan(_ id: String, on date: String, stops: [(Double, Double)]) -> S
 }
 
 private func stop(_ lat: Double, _ lng: Double) -> EveningStop {
-  EveningStop(slot: "first", source: "saved", itemId: nil, name: "Other name", lat: lat, lng: lng, appleId: nil, area: nil, why: nil)
+  EveningStop(slot: "first", source: "saved", itemId: nil, name: "Stop", lat: lat, lng: lng, appleId: nil, area: nil, why: nil)
 }
 
 @Test func anAgendaHoldsTheDaysTripsAndPlansOnly() throws {

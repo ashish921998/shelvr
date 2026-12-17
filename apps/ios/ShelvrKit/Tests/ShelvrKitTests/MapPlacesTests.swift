@@ -283,3 +283,19 @@ import Testing
     #expect(MapVisit.isVisited(pin, visits, among: saved))
   }
 }
+
+@Test func exactNamesLeadMapResultsBeforeTheFiveRowCutoff() {
+  let prefix = (1...6).map { index in
+    MapPlace(source: .saved(itemID: String(index)), name: "Luna Cafe \(index)", lat: 0, lng: 0,
+      appleId: nil, city: nil, category: nil, cuisine: nil, kinds: [])
+  }
+  let exact = MapPlace(source: .saved(itemID: "exact"), name: "Lúna Café", lat: 1, lng: 2,
+    appleId: nil, city: nil, category: nil, cuisine: nil, kinds: [])
+  let catalog = MapPlace(source: .discover(placeID: "d", features: []), name: "Luna Cafe", lat: 3, lng: 4,
+    appleId: nil, city: nil, category: nil, cuisine: nil, kinds: [])
+  let filters = MapFilters(search: " LUNA   cafe ")
+  let local = MapScene(saved: prefix + [exact], discover: [], visits: [], filters: filters)
+  #expect(local.visible == [exact] + prefix)
+  let merged = MapScene(saved: prefix + [exact], discover: [], visits: [], filters: filters, catalog: [catalog])
+  #expect(merged.visible == [exact, catalog] + prefix)
+}
