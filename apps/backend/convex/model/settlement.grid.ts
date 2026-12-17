@@ -18,7 +18,7 @@ export type Scenario = {
   id: string;
   kind: "link" | "note" | "image";
   before: "fresh" | "retried";
-  lock: "none" | "typed" | "refresh";
+  lock: "none" | "typed";
   mode: Mode;
   page: Shape;
   model: Shape;
@@ -142,7 +142,7 @@ const BASE: Omit<Scenario, "id"> = {
 
 const KINDS = ["link", "note", "image"] as const;
 const BEFORES = ["fresh", "retried"] as const;
-const LOCKS = ["none", "typed", "refresh"] as const;
+const LOCKS = ["none", "typed"] as const;
 const RUN_MODES = ["allowed", "late", "early"] as const;
 
 function scenario(
@@ -320,14 +320,12 @@ export function gridArgs(
   item: Doc<"items">,
   ids: GridIds,
 ): Settlement & { runId: string } {
-  const keepTitle = s.lock === "refresh";
   const reading = readingFor(s, item, ids);
   if (MODES[s.mode].asked === "declined") {
-    return { runId: RUN_ID, keepTitle, reading };
+    return { runId: RUN_ID, reading };
   }
   return {
     runId: RUN_ID,
-    keepTitle,
     reading,
     classification: classificationFor(s),
   };
