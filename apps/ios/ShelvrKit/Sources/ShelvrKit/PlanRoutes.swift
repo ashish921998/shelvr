@@ -36,6 +36,24 @@ public enum PlanRoutes {
     return DateStart(name: name, lat: lat, lng: lng, appleId: value("firstApple").flatMap { $0.isEmpty ? nil : $0 })
   }
 
+  public static func pathAfterSave(_ path: [AppLink], reveal: AppLink) -> [AppLink] {
+    planBeneathAddSpots(path).map { Array(path.prefix($0 + 1)) + [reveal] } ?? [reveal]
+  }
+
+  public static func pathAfterPlaceSave(_ path: [AppLink], otherwise: AppLink) -> [AppLink] {
+    planBeneathAddSpots(path).map { Array(path.prefix($0 + 1)) } ?? [otherwise]
+  }
+
+  static func planBeneathAddSpots(_ path: [AppLink]) -> Int? {
+    guard let addSpots = path.lastIndex(where: { $0.path == ["add-spots"] }), addSpots > 0,
+      path[addSpots - 1].path == ["date-plan"] else { return nil }
+    return addSpots - 1
+  }
+
+  public static func revealReturnsToPlan(_ path: [AppLink]) -> Bool {
+    path.dropLast().last?.path == ["date-plan"]
+  }
+
   public static func needsLoadedPlan(_ link: AppLink) -> Bool {
     !allowedWithoutPersonalAccess(link)
   }
