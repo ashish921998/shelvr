@@ -3,7 +3,7 @@ import SwiftUI
 
 struct FriendInviteSheet: View {
   let state: InviteState
-  var plan: FirstPlan?
+  let audience: InviteAudience
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
   @Environment(\.palette) private var palette
@@ -35,8 +35,8 @@ struct FriendInviteSheet: View {
       .toolbarTitleDisplayMode(.inline)
       .safeAreaInset(edge: .bottom) {
         if let code = state.code {
-          ShareLink(item: copy(audience.copyKey("friendInvite.shareMessage"), ["code": code, "link": InviteLink.url(code: code).absoluteString])) {
-            Label(copy(audience.copyKey("friendInvite.share")), systemImage: "square.and.arrow.up")
+          ShareLink(item: copy(audience.copyKeys.shareMessage, ["code": code, "link": InviteLink.url(code: code).absoluteString])) {
+            Label(copy(audience.copyKeys.share), systemImage: "square.and.arrow.up")
           }
           .buttonStyle(ShelvrPrimaryStyle())
           .padding(.horizontal, ShelvrStyle.Space.screen)
@@ -45,10 +45,6 @@ struct FriendInviteSheet: View {
       }
       .task { if state.code == nil { await create() } }
     }
-  }
-
-  private var audience: InviteAudience {
-    InviteAudience(plan: plan ?? backend.userID.flatMap { FirstPlan.kept(for: $0) })
   }
 
   private var header: some View {
@@ -65,27 +61,37 @@ struct FriendInviteSheet: View {
         }
         .padding(.top, ShelvrStyle.Space.related)
       }
-      Text(copy(audience.copyKey("friendInvite.title"))).displayFont(.title).multilineTextAlignment(.center)
+      Text(copy(audience.copyKeys.title)).displayFont(.title).multilineTextAlignment(.center)
         .accessibilityAddTraits(.isHeader)
-      Text(copy(audience.copyKey("friendInvite.body"))).font(.subheadline).foregroundStyle(palette.muted).multilineTextAlignment(.center)
+      Text(copy(audience.copyKeys.body)).font(.subheadline).foregroundStyle(palette.muted).multilineTextAlignment(.center)
     }
     .frame(maxWidth: .infinity)
   }
 
-  private var slotsCard: some View {
+  @ViewBuilder private var slotsCard: some View {
+    let now = Date.now
+    let expiries = state.claimsCountUntil.map { Date(timeIntervalSince1970: $0 / 1000) }.filter { $0 > now }.sorted()
+    if expiries.isEmpty {
+      slotsCard(at: now)
+    } else {
+      TimelineView(.explicit([now] + expiries)) { slotsCard(at: $0.date) }
+    }
+  }
+
+  private func slotsCard(at date: Date) -> some View {
     let shape = RoundedRectangle(cornerRadius: ShelvrStyle.Radius.card, style: .continuous)
     return VStack(alignment: .leading, spacing: ShelvrStyle.Space.inset) {
       VStack(alignment: .leading, spacing: ShelvrStyle.Space.tight) {
-        Text(copy("friendInvite.slotsSummary", ["claimed": "\(state.claimed(at: .now))", "cap": "\(state.yearlyCap)"]))
+        Text(copy("friendInvite.slotsSummary", ["claimed": "\(state.claimed(at: date))", "cap": "\(state.yearlyCap)"]))
           .font(.title3.bold())
         Text(copy("friendInvite.limit")).font(.subheadline).foregroundStyle(palette.muted)
       }
       HStack(alignment: .top, spacing: ShelvrStyle.Space.related) {
-        ForEach(Array(state.slots(at: .now).enumerated()), id: \.offset) { _, slot in
+        ForEach(Array(state.slots(at: date).enumerated()), id: \.offset) { _, slot in
           InviteSlotView(slot: slot)
         }
       }
-      if state.pendingFriends > 0, state.claimed(at: .now) < state.yearlyCap {
+      if state.pendingFriends > 0, state.claimed(at: date) < state.yearlyCap {
         Text(copy("friendInvite.waitingCount", count: state.pendingFriends)).font(.subheadline).foregroundStyle(palette.primaryText)
       }
     }
