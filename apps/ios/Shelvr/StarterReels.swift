@@ -141,7 +141,7 @@ struct StarterMapCard: View {
         }
         .multilineTextAlignment(.leading)
         .frame(maxWidth: .infinity, alignment: .leading)
-        Image(systemName: "chevron.forward").font(.footnote.bold()).foregroundStyle(.secondary).accessibilityHidden(true)
+        Image(systemName: "chevron.forward").font(.footnote.bold()).foregroundStyle(palette.muted).accessibilityHidden(true)
       }
       .foregroundStyle(.primary)
       .padding(ShelvrStyle.Space.related)
