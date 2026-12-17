@@ -806,7 +806,6 @@ export default defineSchema({
       v.literal("rewarded"),
       v.literal("failed"),
     ),
-    checkAt: v.number(),
     dayTwoSaveAt: v.optional(v.number()),
     grantJobId: v.optional(v.id("_scheduled_functions")),
     grantDueAt: v.optional(v.number()),

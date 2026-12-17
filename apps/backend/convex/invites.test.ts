@@ -276,7 +276,6 @@ describe("invite codes", () => {
           friendId: other,
           referrerId: f.referrer.userId,
           status: "rewarded",
-          checkAt: Date.now(),
           claimedAt: Date.now() - i * DAY,
         });
       }

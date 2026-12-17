@@ -174,19 +174,19 @@ export const redeemInviteCode = authedMutation({
             )
             .first()
         : null;
-    const checkAt = Math.max(now, until);
     const inviteId = await ctx.db.insert("invites", {
       referrerId: referrer._id,
       friendId: userId,
       status: "pending",
-      checkAt,
       ...(savedAlready === null
         ? {}
         : { dayTwoSaveAt: savedAlready._creationTime }),
     });
-    await ctx.scheduler.runAt(checkAt, internal.invites.checkInvite, {
-      inviteId,
-    });
+    await ctx.scheduler.runAt(
+      Math.max(now, until),
+      internal.invites.checkInvite,
+      { inviteId },
+    );
     logEvent("info", "invite_redeemed", {});
     return { status: "applied" as const };
   },
