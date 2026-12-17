@@ -300,6 +300,7 @@ describe("webhook events and RevenueCat's own record", () => {
   );
 
   it("writes nothing and answers 503 when the RevenueCat lookup fails or is unconfigured", async () => {
+    const reachedFetch = new Set<string>();
     await fc.assert(
       fc.asyncProperty(
         accessChanging,
@@ -320,8 +321,12 @@ describe("webhook events and RevenueCat's own record", () => {
               }),
             );
           }
-          if (mode === "missing_key") vi.stubEnv("REVENUECAT_API_KEY", "");
+          vi.stubEnv(
+            "REVENUECAT_API_KEY",
+            mode === "missing_key" ? "" : "appl_test",
+          );
           stubFetchBy(() => {
+            reachedFetch.add(mode);
             switch (mode) {
               case "http_500":
                 return new Response(null, { status: 500 });
@@ -370,7 +375,10 @@ describe("webhook events and RevenueCat's own record", () => {
           ).toHaveLength(jobsBefore.length);
         },
       ),
-      { numRuns: RUNS },
+      { numRuns: 60 },
+    );
+    expect([...reachedFetch].sort()).toEqual(
+      ["http_404", "http_500", "malformed", "network", "no_product"].sort(),
     );
   });
 
@@ -379,7 +387,7 @@ describe("webhook events and RevenueCat's own record", () => {
     let blankGranted = 0;
     await fc.assert(
       fc.asyncProperty(
-        fc.constantFrom("", "Shelvr Pro", "Gold"),
+        fc.constantFrom("", "", "Shelvr Pro", "Gold"),
         fc.subarray([...names]),
         fc.integer({ min: 1, max: 400 }),
         async (configured, present, days) => {
@@ -483,7 +491,7 @@ describe("Pro-only reads", () => {
           expect(result.length > 0).toBe(live);
         },
       ),
-      { numRuns: 80 },
+      { numRuns: 160 },
     );
     expect(expiredButClientBehind).toBeGreaterThan(0);
     expect(served).toBeGreaterThan(0);
@@ -680,7 +688,10 @@ describe("payment analytics", () => {
           );
           const t = newConvexTest();
           const payment = parsePaymentTelemetry({
-            event: purchase("rc-event-retry", "user-1"),
+            event: {
+              ...purchase("rc-event-retry", "user-1"),
+              purchased_at_ms: NOW - DAY_MS,
+            },
           });
           if (!payment) throw new Error("Invalid test payment");
           let args: Record<string, unknown> = { payment };
@@ -696,7 +707,9 @@ describe("payment analytics", () => {
           expect(bodies).toHaveLength(failures + 1);
           if (failures > 0) retried++;
           expect(new Set(bodies.map((b) => b.uuid)).size).toBe(1);
-          expect(new Set(bodies.map((b) => b.timestamp)).size).toBe(1);
+          for (const body of bodies) {
+            expect(new Date(body.timestamp).getTime()).toBe(NOW - DAY_MS);
+          }
         },
       ),
       { numRuns: RUNS },
