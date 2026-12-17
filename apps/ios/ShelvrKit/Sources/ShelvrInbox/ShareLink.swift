@@ -92,11 +92,7 @@ public struct ShareResult: Decodable, Sendable {
     public var isMapped: Bool { lat != nil }
     public var emoji: String? { PlaceGlyph.emoji(category: category, cuisine: cuisine) }
 
-    fileprivate var nameKey: String {
-      let key = name.decomposedStringWithCompatibilityMapping.lowercased()
-        .unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) && !CharacterSet.nonBaseCharacters.contains($0) }
-      return key.isEmpty ? name : String(key)
-    }
+    fileprivate var nameKey: String { SpotName.key(name) }
 
     fileprivate func matches(_ other: Spot) -> Bool {
       if let appleId, let otherID = other.appleId { return appleId == otherID }
@@ -114,9 +110,8 @@ public struct ShareResult: Decodable, Sendable {
   public let partial: Bool
   public let placesSkipped: Bool
   public var isSearching: Bool { status == "processing" }
-  public internal(set) var pinsChecked = false
-  var awaitsPins: Bool { !pinsChecked && !spots.contains { $0.lat != nil } }
-  public var unmappedCount: Int { awaitsPins ? 0 : spots.count { $0.lat == nil } }
+  var awaitsPins: Bool { !spots.contains(where: \.isMapped) }
+  public var unmappedCount: Int { spots.count { !$0.isMapped } }
   public var skeletonCount: Int { isSearching && !spots.isEmpty ? max(0, Self.previewLimit - spots.count) : 0 }
 
   private enum CodingKeys: CodingKey { case status, previewNames, places, cities, placePins, partial, placesSkipped }

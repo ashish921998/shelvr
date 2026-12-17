@@ -115,7 +115,7 @@ public enum ShareSheetState: Sendable {
     }
   }
 
-  public func detail(_ copy: Copy) -> String? {
+  public func detail(_ copy: Copy, pinsChecked: Bool) -> String? {
     switch self {
     case .confirm(let signedIn): return copy(signedIn ? "share.openToFinish" : "share.openToSignIn")
     case .failed:
@@ -126,7 +126,7 @@ public enum ShareSheetState: Sendable {
       return copy("placeSearch.noneDetail")
     case .found(let result) where result.partial:
       return copy("share.partialFound") + " " + retryHelp(copy)
-    case .found(let result) where result.unmappedCount > 0:
+    case .found(let result) where result.unmappedCount > 0 && (result.mappedCount > 0 || pinsChecked):
       return copy("spots.unmapped", count: result.unmappedCount)
     case .empty:
       return copy("share.savedNoPlaces", ["library": copy("navigation.library"), "allSaves": copy("homePlaces.allSaves")])

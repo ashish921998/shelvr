@@ -43,7 +43,7 @@ import Testing
   let none = ShareSheetState(.none)
   #expect(none.action == .done)
   #expect(none.title(copy) == "placeSearch.none")
-  #expect(none.detail(copy) == "placeSearch.noneDetail")
+  #expect(none.detail(copy, pinsChecked: false) == "placeSearch.noneDetail")
   let failed = ShareSheetState(.failed)
   #expect(failed.action == .retryInput)
   #expect(failed.title(copy) == "placeSearch.failed")

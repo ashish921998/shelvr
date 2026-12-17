@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import ShelvrKit
+import ShelvrInbox
 
 private func readySave(_ cities: [String], _ pins: String) throws -> LibrarySave {
   let names = cities.map { "\"\($0)\"" }.joined(separator: ",")
@@ -9,7 +10,7 @@ private func readySave(_ cities: [String], _ pins: String) throws -> LibrarySave
 
 @Test func spotRevealShowsEveryPlaceAcrossCitiesTopCityFirst() throws {
   let save = try readySave(["A", "B"], """
-    {"name":"12 Main Street","city":"A","lat":0,"lng":1},{"name":"Solo","city":"A","lat":0,"lng":2},
+    {"name":"Solo","city":"A","lat":0,"lng":2},
     {"name":"First","city":"B","lat":1,"lng":1},{"name":"Legacy","lat":2,"lng":1},{"name":"Second","city":"b ","lat":1,"lng":2}
     """)
   guard case let .spots(cities, pins, unplaced) = SaveSpotReveal.result(save: save, loaded: true, waited: 20, readyFor: 0) else {
@@ -291,5 +292,41 @@ private let miamiPins = ["Shelborne Hotel", "Carbone Vino", "Bouchon", "Claudie"
 @Test func theEditorMarksEveryUnpinnedRowButNotOneNamedLikeAPin() throws {
   let save = try readySave(["Miami"], #"{"name":"AnclaMiami","city":"Miami","lat":1,"lng":1}"#)
   let places = listed(save, names: ["Ancla Miami", "Café Lúa", "cafe lua"])
-  #expect(places.map { SaveSpotReveal.isUnmapped($0, among: places) } == [false, false, true, true])
+  #expect(SaveSpotReveal.unmappedRows(places) == [false, false, true, true])
+}
+
+@Test func theShareSheetAndTheReviewCountOneSaveTheSameWay() throws {
+  let names = ["Garden", "12 Rue de Rivoli", "ガスト", "カスト", "שָׁלוֹם", "Ancla Miami", "Vizcaya Museum", "Bodhi"]
+  let pins = #"{"name":"Garden","city":"Paris","lat":48.86,"lng":2.33,"appleId":"I-G"},{"name":"12 Rue de Rivoli","city":"Paris","lat":48.85,"lng":2.36,"appleId":"I-R"},{"name":"AnclaMiami","city":"Paris","lat":48.87,"lng":2.3,"appleId":"I-A"},{"name":"Vizcaya Museum & Gardens","city":"Paris","lat":48.8,"lng":2.2,"appleId":"I-V"},{"name":"Vizcaya Museum","city":"Paris","lat":48.8,"lng":2.2,"appleId":"I-V"}"#
+  let quoted = names.map { "\"\($0)\"" }.joined(separator: ",")
+  let share = try JSONDecoder().decode(ShareResult.self, from: Data(#"{"status":"ready","places":[\#(quoted)],"cities":["Paris"],"placePins":[\#(pins)]}"#.utf8))
+  let save = try readySave(["Paris"], pins)
+  guard case let .spots(_, shown, unplaced) = SaveSpotReveal.result(save: save, loaded: true, waited: 0, readyFor: 0) else {
+    Issue.record("expected spots")
+    return
+  }
+  let unmapped = SaveSpotReveal.unmapped(listed(save, names: names))
+  #expect(shown.count + unplaced.count == share.mappedCount)
+  #expect(unmapped.count == share.unmappedCount)
+  #expect(shown.count + unplaced.count + unmapped.count == share.spots.count)
+  #expect(unmapped == ["ガスト", "カスト", "שָׁלוֹם", "Bodhi"])
+}
+
+@Test func theReviewWaitsForTheNameListThenFallsBackWhenItFails() throws {
+  let empty = try readySave(["Miami"], "")
+  #expect(SaveSpotReveal.reveal(save: empty, loaded: true, waited: 5, readyFor: 12, names: .loading, latched: nil) == .finding)
+  #expect(SaveSpotReveal.reveal(save: empty, loaded: true, waited: 26, readyFor: 12, names: .loading, latched: nil) == .map)
+  #expect(SaveSpotReveal.reveal(save: empty, loaded: true, waited: 5, readyFor: 12, names: .loaded([]), latched: nil) == .map)
+  #expect(SaveSpotReveal.reveal(save: empty, loaded: true, waited: 5, readyFor: 12, names: .failed([]), latched: nil)
+    == .spots(["Miami"], [], unplaced: []))
+  #expect(SaveSpotReveal.reveal(save: empty, loaded: true, waited: 5, readyFor: 12, names: .loaded([]), latched: ["Miami"])
+    == .spots(["Miami"], [], unplaced: []))
+  let pinned = try readySave(["Miami"], #"{"name":"Bodhi","city":"Miami","lat":25.7,"lng":-80.2}"#)
+  #expect(SaveSpotReveal.reveal(save: pinned, loaded: true, waited: 5, readyFor: 0, names: .loading, latched: nil) == .finding)
+  #expect(SaveSpotReveal.reveal(save: pinned, loaded: true, waited: 26, readyFor: 0, names: .loading, latched: nil) != .finding)
+  let names = listed(empty, names: ["Bodhi"])
+  #expect(SaveSpotReveal.reveal(save: empty, loaded: true, waited: 5, readyFor: 12, names: .loaded(names), latched: nil)
+    == .spots(["Miami"], [], unplaced: []))
+  let processing = try JSONDecoder().decode(LibrarySave.self, from: Data(#"{"_id":"a","_creationTime":1,"status":"processing","cities":["Miami"]}"#.utf8))
+  #expect(SaveSpotReveal.reveal(save: processing, loaded: true, waited: 26, readyFor: 0, names: .failed([]), latched: nil) == .map)
 }

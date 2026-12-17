@@ -23,8 +23,7 @@ struct SaveSpotRevealView: View {
   @State private var written = 0
   @State private var pinCount = 0
   @State private var latched: [String]?
-  @State private var listed: [EditablePlace]?
-  @State private var placesFailed = false
+  @State private var names = SaveSpotReveal.PlaceList.loading
   @State private var placesAttempt = 0
   @State private var left = false
   @State private var editing = false
@@ -68,7 +67,7 @@ struct SaveSpotRevealView: View {
             .onChange(of: places.map(\.id)) {
               if !userMoved { camera = .init(action: .overview(places)) }
             }
-          let unmapped = SaveSpotReveal.unmapped(listed ?? [])
+          let unmapped = SaveSpotReveal.unmapped(names.places)
           ViewThatFits(in: .vertical) {
             sheet(cities: cities, pins: pins, spots: spots, unmapped: unmapped)
             ScrollView { sheet(cities: cities, pins: pins, spots: spots, unmapped: unmapped) }
@@ -86,7 +85,7 @@ struct SaveSpotRevealView: View {
             latched = cities
             pinCount = pins.count + unplaced.count
             report("share_spots_revealed", ["pin_count": pinCount, "city_count": cities.count, "unplaced_count": unplaced.count,
-              "unmapped_count": SaveSpotReveal.unmapped(listed ?? []).count, "waited_ms": waited(context.date)])
+              "unmapped_count": SaveSpotReveal.unmapped(names.places).count, "waited_ms": waited(context.date)])
           }
           .onChange(of: pins.count + unplaced.count) { _, count in pinCount = max(pinCount, count) }
       }
@@ -125,20 +124,16 @@ struct SaveSpotRevealView: View {
       } catch { if !Task.isCancelled { readFailed = true; loaded = true; if save?.status != "ready" { save = nil } } }
     }
     .task(id: placesAttempt) {
-      do { for try await value in backend.placesForSave(id) { listed = value?.places ?? []; placesFailed = false } }
-      catch { if !Task.isCancelled { listed = listed ?? []; placesFailed = true; Analytics.failure("share_spots_places_failed") } }
+      do { for try await value in backend.placesForSave(id) { names = .loaded(value?.places ?? []) } }
+      catch { if !Task.isCancelled { names = .failed(names.places); Analytics.failure("share_spots_places_failed") } }
     }
   }
 
   private var writesBeforeBack: Bool { !staged.isEmpty && failedExit == nil }
 
   private func reveal(at now: Date) -> SaveSpotReveal {
-    let result = SaveSpotReveal.result(save: save, loaded: loaded, waited: now.timeIntervalSince(started),
-      readyFor: ready.map { now.timeIntervalSince($0) } ?? 0, unmapped: SaveSpotReveal.unmapped(listed ?? []))
-    let waiting = listed == nil && now.timeIntervalSince(started) < 25
-    if case .spots = result, !waiting { return result }
-    if placesFailed, save?.status == "ready", case .map = result, let cities = save?.cities, !cities.isEmpty { return .spots(cities, [], unplaced: []) }
-    return latched.map { .spots($0, [], unplaced: []) } ?? (waiting ? .finding : result)
+    SaveSpotReveal.reveal(save: save, loaded: loaded, waited: now.timeIntervalSince(started),
+      readyFor: ready.map { now.timeIntervalSince($0) } ?? 0, names: names, latched: latched)
   }
 
   private func sheet(cities: [String], pins: [EditablePlace], spots: [Spot], unmapped: [String]) -> some View {
@@ -146,7 +141,7 @@ struct SaveSpotRevealView: View {
     return VStack(alignment: .leading, spacing: ShelvrStyle.Space.row) {
       VStack(alignment: .leading, spacing: 2) {
         Text(copy("spots.addedTo", ["city": cities.formatted(.list(type: .and))])).font(.title3.bold()).accessibilityAddTraits(.isHeader)
-        if spots.isEmpty && unmapped.isEmpty && !placesFailed {
+        if spots.isEmpty && unmapped.isEmpty && !names.failed {
           Text(copy("spots.noneLeft")).font(.subheadline).foregroundStyle(palette.muted)
         } else {
           Text(copy("spots.count", count: spots.count + unmapped.count)).font(.subheadline).foregroundStyle(palette.muted)
@@ -154,10 +149,10 @@ struct SaveSpotRevealView: View {
         if !unmapped.isEmpty {
           Text(copy("spots.unmapped", count: unmapped.count)).font(.subheadline).foregroundStyle(palette.muted)
         }
-        if placesFailed {
+        if names.failed {
           HStack {
             Text(copy("spots.placesFailed")).font(.subheadline).foregroundStyle(palette.muted)
-            Button(copy("common.retry")) { placesFailed = false; placesAttempt += 1 }.font(.subheadline.bold())
+            Button(copy("common.retry")) { names = .loaded(names.places); placesAttempt += 1 }.font(.subheadline.bold())
           }
         }
       }
