@@ -105,8 +105,8 @@ struct CityTripView: View {
          .toolbar {
           Menu {
             Button(copy("tripPlanner.nameLabel")) { newName = trip.name ?? ""; renaming = true }
-            if let start = trip.startDay {
-              Button(copy("tripPlanner.changeStartDate")) { changingStart = TripStartChange(original: start) }
+            Button(copy(trip.startDay == nil ? "tripSetup.startDate" : "tripPlanner.changeStartDate")) {
+              changingStart = TripStartChange(original: trip.startDay)
             }
             if trip.days.count < TripSetup.maxDays {
               Button(copy("tripPlanner.addDay")) { setDays(trip.days.count + 1, from: trip.days.count) }.disabled(changingDays)
@@ -589,8 +589,8 @@ struct CityTripView: View {
 }
 
 private struct TripStartChange: Identifiable {
-  let original: PlanDay
-  var id: String { original.key }
+  let original: PlanDay?
+  let id = UUID()
 }
 
 private struct TripStartSheet: View {
@@ -601,7 +601,7 @@ private struct TripStartSheet: View {
   @Environment(\.palette) private var palette
   @Environment(\.locale) private var locale
   @Environment(\.dismiss) private var dismiss
-  @State private var from: PlanDay
+  @State private var from: PlanDay?
   @State private var day: Date
   @State private var busy = false
   @State private var failed = false
@@ -610,11 +610,11 @@ private struct TripStartSheet: View {
   @State private var picked = false
   @State private var gate = SocialOperation(placement: "trip_edit")
 
-  init(tripID: String, from: PlanDay, current: PlanDay?) {
+  init(tripID: String, from: PlanDay?, current: PlanDay?) {
     self.tripID = tripID
     self.current = current
     _from = State(initialValue: from)
-    _day = State(initialValue: from.localDate())
+    _day = State(initialValue: (from ?? .today()).localDate())
     _latest = State(initialValue: current)
   }
 
@@ -626,14 +626,14 @@ private struct TripStartSheet: View {
           .datePickerStyle(.graphical)
         Section {
           Text(copy("tripPlanner.startDateNote"))
-          if movedElsewhere { Text(copy("tripPlanner.startDateMoved", ["date": shown(from)])) }
+          if movedElsewhere, let from { Text(copy("tripPlanner.startDateMoved", ["date": shown(from)])) }
           if failed { Text(copy("tripPlanner.editFailed")) }
         }
         .font(.footnote)
         .foregroundStyle(palette.muted)
       }
       .disabled(busy)
-      .sheetTitle(copy("tripPlanner.changeStartDate"))
+      .sheetTitle(copy(from == nil ? "tripSetup.startDate" : "tripPlanner.changeStartDate"))
       .toolbar {
         ToolbarItem(placement: .cancellationAction) { Button(copy("common.cancel")) { dismiss() } }
         ToolbarItem(placement: .confirmationAction) {
@@ -667,7 +667,7 @@ private struct TripStartSheet: View {
     Task {
       defer { busy = false }
       do {
-        try await backend.setTripStartDate(tripID, from: from.key, to: to.key)
+        try await backend.setTripStartDate(tripID, from: from?.key, to: to.key)
         from = to
         Analytics.capture("trip_plan_start_changed")
         dismiss()
