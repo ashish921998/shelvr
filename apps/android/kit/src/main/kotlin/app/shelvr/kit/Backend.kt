@@ -87,10 +87,10 @@ class Backend(
         if (signingOut != null) return@withContext
         transitions.withLock {
             if (_state.value is State.SignedIn || signingOut != null) return@withLock
-            session.restore()
+            val readable = session.restore()
             if (signingOut != null) return@withLock
             if (!session.isSignedIn) {
-                _state.value = State.SignedOut
+                _state.value = if (readable) State.SignedOut else State.Offline
                 return@withLock
             }
             coroutineScope {
@@ -119,7 +119,7 @@ class Backend(
         }
     }
 
-    suspend fun <T> withAccount(block: (userId: String?) -> T): T = session.withAccount(block)
+    suspend fun <T> withAccount(block: (userId: String?) -> T): T? = session.withAccount(block)
 
     suspend fun startOAuth(provider: String): String = oauth.start(provider)
 
