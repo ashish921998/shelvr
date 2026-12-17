@@ -1,8 +1,12 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 
 import AppStoreButton from "@/components/AppStoreButton";
+import PlayStoreButton from "@/components/PlayStoreButton";
 import Logo from "@/components/common/Logo";
+import AndroidWaitlist from "@/components/home/AndroidWaitlist";
 import { APP_LINK_ORIGIN } from "@/lib/appLinkOrigin";
+import { PLAY_STORE_LIVE } from "@/lib/bioLink";
 import { inviteCodeFrom } from "@/lib/inviteCode";
 import { invitesEnabled } from "@/lib/invitesEnabled";
 
@@ -36,6 +40,7 @@ export async function generateMetadata({
 export default async function InvitePage({ params }: PageProps) {
   const code = inviteCodeFrom((await params).code);
   const enabled = await invitesEnabled();
+  const android = /android/i.test((await headers()).get("user-agent") ?? "");
 
   return (
     <main className="min-h-screen bg-paper">
@@ -69,7 +74,13 @@ export default async function InvitePage({ params }: PageProps) {
           )}
 
           <div className="mt-6">
-            <AppStoreButton source="invite" compact />
+            {!android ? (
+              <AppStoreButton source="invite" compact />
+            ) : PLAY_STORE_LIVE ? (
+              <PlayStoreButton source="invite" />
+            ) : (
+              <AndroidWaitlist source="invite" tone="light" />
+            )}
           </div>
         </div>
       </div>

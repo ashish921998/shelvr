@@ -5,11 +5,30 @@ import { APP_LINK_ORIGIN } from "@/lib/appLinkOrigin";
 
 import InvitePage, { generateMetadata } from "./page";
 
-const mocks = vi.hoisted(() => ({ enabled: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  enabled: vi.fn(),
+  userAgent: "",
+  playLive: false,
+}));
 vi.mock("@/lib/invitesEnabled", () => ({ invitesEnabled: mocks.enabled }));
+vi.mock("next/headers", () => ({
+  headers: async () => new Headers({ "user-agent": mocks.userAgent }),
+}));
+vi.mock("@/lib/bioLink", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/bioLink")>()),
+  get PLAY_STORE_LIVE() {
+    return mocks.playLive;
+  },
+}));
+
+const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)";
+const ANDROID = "Mozilla/5.0 (Linux; Android 15; Pixel 9) Mobile";
 
 beforeEach(() => {
   mocks.enabled.mockReset();
+  mocks.enabled.mockResolvedValue(true);
+  mocks.userAgent = IPHONE;
+  mocks.playLive = false;
 });
 
 const pageFor = async (code: string) =>
@@ -33,6 +52,24 @@ describe("the invite page", () => {
       expect(html).not.toContain("incomplete");
       expect(html).toContain("apps.apple.com");
     }
+  });
+
+  it("sends Android visitors to Google Play once the app is there", async () => {
+    mocks.userAgent = ANDROID;
+    mocks.playLive = true;
+    const html = await pageFor("ab2c-de3f");
+    expect(html).toContain(
+      "play.google.com/store/apps/details?id=app.shelvr.save",
+    );
+    expect(html).not.toContain("apps.apple.com");
+  });
+
+  it("offers Android visitors the waitlist before the app is on Google Play", async () => {
+    mocks.userAgent = ANDROID;
+    const html = await pageFor("ab2c-de3f");
+    expect(html).toContain("android-waitlist-email");
+    expect(html).not.toContain("apps.apple.com");
+    expect(html).not.toContain("play.google.com");
   });
 });
 
