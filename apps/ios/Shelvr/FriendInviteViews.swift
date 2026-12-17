@@ -73,25 +73,28 @@ struct FriendInviteSheet: View {
 
   private var slotsCard: some View {
     let shape = RoundedRectangle(cornerRadius: ShelvrStyle.Radius.card, style: .continuous)
-    return VStack(alignment: .leading, spacing: ShelvrStyle.Space.inset) {
-      VStack(alignment: .leading, spacing: ShelvrStyle.Space.tight) {
-        Text(copy("friendInvite.slotsSummary", ["claimed": "\(state.claimed(at: .now))", "cap": "\(state.yearlyCap)"]))
-          .font(.title3.bold())
-        Text(copy("friendInvite.limit")).font(.subheadline).foregroundStyle(palette.muted)
-      }
-      HStack(alignment: .top, spacing: ShelvrStyle.Space.related) {
-        ForEach(Array(state.slots(at: .now).enumerated()), id: \.offset) { _, slot in
-          InviteSlotView(slot: slot)
+    let expiries = state.claimsCountUntil.map { Date(timeIntervalSince1970: $0 / 1000) }
+    return TimelineView(.explicit(expiries)) { context in
+      VStack(alignment: .leading, spacing: ShelvrStyle.Space.inset) {
+        VStack(alignment: .leading, spacing: ShelvrStyle.Space.tight) {
+          Text(copy("friendInvite.slotsSummary", ["claimed": "\(state.claimed(at: context.date))", "cap": "\(state.yearlyCap)"]))
+            .font(.title3.bold())
+          Text(copy("friendInvite.limit")).font(.subheadline).foregroundStyle(palette.muted)
+        }
+        HStack(alignment: .top, spacing: ShelvrStyle.Space.related) {
+          ForEach(Array(state.slots(at: context.date).enumerated()), id: \.offset) { _, slot in
+            InviteSlotView(slot: slot)
+          }
+        }
+        if state.pendingFriends > 0, state.claimed(at: context.date) < state.yearlyCap {
+          Text(copy("friendInvite.waitingCount", count: state.pendingFriends)).font(.subheadline).foregroundStyle(palette.primaryText)
         }
       }
-      if state.pendingFriends > 0, state.claimed(at: .now) < state.yearlyCap {
-        Text(copy("friendInvite.waitingCount", count: state.pendingFriends)).font(.subheadline).foregroundStyle(palette.primaryText)
-      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .padding(ShelvrStyle.Space.screen)
+      .background(palette.honey.opacity(0.12), in: shape)
+      .overlay { shape.strokeBorder(palette.honey.opacity(0.28), lineWidth: 1) }
     }
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .padding(ShelvrStyle.Space.screen)
-    .background(palette.honey.opacity(0.12), in: shape)
-    .overlay { shape.strokeBorder(palette.honey.opacity(0.28), lineWidth: 1) }
   }
 
   private var codeRow: some View {
