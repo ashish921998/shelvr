@@ -149,6 +149,7 @@ export const rateLimiter = new RateLimiter(components.rateLimiter, {
     period: MINUTE,
     capacity: 100,
   },
+  inviteRedeem: { kind: "token bucket", rate: 10, period: DAY, capacity: 5 },
   feedbackSubmit: { kind: "token bucket", rate: 6, period: DAY, capacity: 3 },
   oracleIp: { kind: "token bucket", rate: 10, period: HOUR, capacity: 4 },
   reelPlacesIp: { kind: "token bucket", rate: 20, period: HOUR, capacity: 8 },

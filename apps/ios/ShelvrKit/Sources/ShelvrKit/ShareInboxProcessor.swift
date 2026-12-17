@@ -6,6 +6,7 @@ protocol ShareSaver {
   var userID: String? { get }
   func saveLink(_ url: String, operationID: String, source: SaveSource, analyticsSessionID: String?, checkpoint: () throws -> Void) async throws -> String
   func saveNote(_ text: String, operationID: String, source: SaveSource, analyticsSessionID: String?, checkpoint: () throws -> Void) async throws
+  func savePlace(_ place: PickedPlace, operationID: String, source: SaveSource?, checkpoint: () throws -> Void) async throws
   func savePhoto(_ photo: ImportPhoto, operationID: String, source: SaveSource, analyticsSessionID: String?, checkpoint: () throws -> Void) async throws -> String
 }
 
@@ -26,6 +27,7 @@ public struct ShareInboxProcessor {
       switch delivery.content {
       case .link: kind = "link"
       case .note: kind = "note"
+      case .place: kind = "place"
       case .image: kind = "image"
       }
     }
@@ -132,6 +134,10 @@ public struct ShareInboxProcessor {
   private func send(_ delivery: PendingShare.Delivery, owner: String, source: SaveSource, analyticsSessionID: String?,
     deliverSiri: SiriDelivery?, checkpoint: () throws -> Void) async throws -> String? {
     if delivery.confirmed { return nil }
+    if case .place(let place) = delivery.content {
+      try await saver.savePlace(place, operationID: delivery.operationID, source: source, checkpoint: checkpoint)
+      return nil
+    }
     if delivery.siri, let deliverSiri {
       try await deliverSiri(delivery, owner, checkpoint)
       return nil
@@ -144,6 +150,7 @@ public struct ShareInboxProcessor {
       guard SiriText.fitsLibrary(text) else { throw ShareInboxError.longNoteNeedsRecovery }
       try await saver.saveNote(text, operationID: delivery.operationID, source: source,
         analyticsSessionID: analyticsSessionID, checkpoint: checkpoint)
+    case .place: break
     case .image(let file):
       let photo = try await ImportPhoto.make(contentsOf: file)
       try checkpoint()
@@ -157,7 +164,7 @@ public struct ShareInboxProcessor {
     if failure == .other { return "share.retryHelp" }
     if failure == .proRequired, case .success(let delivery) = share.delivery {
       switch delivery.content {
-      case .link, .note: return "freePlan.leftBody"
+      case .link, .note, .place: return "freePlan.leftBody"
       case .image: break
       }
     }
