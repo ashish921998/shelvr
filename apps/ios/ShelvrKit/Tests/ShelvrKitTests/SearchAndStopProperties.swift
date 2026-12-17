@@ -46,7 +46,7 @@ private func json(_ value: Any) throws -> Data {
   @Test func twoStopsMatchOnlyWithTheSameCoordinatesAndAppleIdOrNameWhenThereIsNoId() throws {
     var same = 0
     var different = 0
-    try cases { generator, _ in
+    try cases { generator, index in
       let names = ["Joe's", "Bar Nine", "Cafe"]
       let ids: [String?] = [nil, "A1", "A2"]
       let coordinates = [(25.7, -80.1), (25.7, -80.2), (40.0, -74.0)]
@@ -60,7 +60,7 @@ private func json(_ value: Any) throws -> Data {
       let sameIdentity = mine.id != nil && theirs.id != nil ? mine.id == theirs.id : mine.name == theirs.name
       let expected = sameSpot && sameIdentity
       let matched = try savedStop(saved).matches(eveningStop(evening))
-      #expect(matched == expected)
+      #expect(matched == expected, "case \(index)")
       if expected { same += 1 } else { different += 1 }
     }
     #expect(same > 0)
@@ -68,7 +68,7 @@ private func json(_ value: Any) throws -> Data {
   }
 
   @Test func aSavedPlanMatchesItsEveningInOrderAndAsASetInAnyOrder() throws {
-    try cases { generator, _ in
+    try cases { generator, index in
       let count = Int.random(in: 1...5, using: &generator)
       let stops: [[String: Any]] = (0..<count).map { index in
         var stop: [String: Any] = ["name": "Stop \(index)", "lat": 25.0 + Double(index), "lng": -80.0]
@@ -78,16 +78,16 @@ private func json(_ value: Any) throws -> Data {
       let plan = try JSONDecoder().decode(
         SavedDatePlan.self, from: json(["_id": "p", "city": "Miami", "date": "2026-12-01", "stops": stops]))
       let evening = try stops.map { try eveningStop($0) }
-      #expect(plan.matches(evening))
-      #expect(plan.hasSamePlaces(evening.shuffled(using: &generator)))
-      if count > 1 { #expect(!plan.matches(Array(evening.dropLast()))) }
+      #expect(plan.matches(evening), "case \(index)")
+      #expect(plan.hasSamePlaces(evening.shuffled(using: &generator)), "case \(index)")
+      if count > 1 { #expect(!plan.matches(Array(evening.dropLast())), "case \(index)") }
     }
   }
 
   @Test func displayedSearchResultsAlwaysBelongToTheCurrentQueryAndCity() {
     var shown = 0
     var hidden = 0
-    cases { generator, _ in
+    cases { generator, index in
       let queries = ["pizza", "cafe", "", "Pizza"]
       let cities: [String?] = [nil, "Miami", "Rome"]
       let query = pick(queries, &generator)
@@ -104,16 +104,16 @@ private func json(_ value: Any) throws -> Data {
       let current = term == query && scope == city
       switch (state, state.display(for: query, city: city)) {
       case (.items, .items(let displayed)):
-        #expect(current)
-        #expect(displayed.map(\._id) == rows.map(\._id))
+        #expect(current, "case \(index)")
+        #expect(displayed.map(\._id) == rows.map(\._id), "case \(index)")
         shown += 1
       case (.failure, .failure):
-        #expect(current)
+        #expect(current, "case \(index)")
         shown += 1
       case (.loading, .loading):
         hidden += 1
       case (_, .loading):
-        #expect(!current)
+        #expect(!current, "case \(index)")
         hidden += 1
       default:
         Issue.record("a result for another query or city was shown")
@@ -142,7 +142,7 @@ private func json(_ value: Any) throws -> Data {
   @Test func mapSearchKeepsEveryNearbyMatchPutsExactNamesFirstAndKeepsOrderOtherwise() {
     var exactSeen = 0
     var reordered = 0
-    cases { generator, _ in
+    cases { generator, index in
       let local = (0..<Int.random(in: 0...8, using: &generator)).map { place($0, &generator) }
       let catalog = (0..<Int.random(in: 0...5, using: &generator)).map { place(100 + $0, &generator) }
         .filter { $0.appleId != nil }
@@ -151,18 +151,18 @@ private func json(_ value: Any) throws -> Data {
       let terms = words(query)
       let isExact = { (place: MapPlace) in self.words(place.name) == terms }
 
-      #expect(Set(result.map(\.id)).count == result.count)
+      #expect(Set(result.map(\.id)).count == result.count, "case \(index)")
       let known = Set((local + catalog).map(\.id))
-      #expect(result.allSatisfy { known.contains($0.id) })
+      #expect(result.allSatisfy { known.contains($0.id) }, "case \(index)")
       let nearby = MapPlace.search(local, query: query)
-      #expect(Set(nearby.map(\.id)).isSubset(of: Set(result.map(\.id))))
+      #expect(Set(nearby.map(\.id)).isSubset(of: Set(result.map(\.id))), "case \(index)")
       let firstOther = result.firstIndex { !isExact($0) } ?? result.count
-      #expect(result[firstOther...].allSatisfy { !isExact($0) })
+      #expect(result[firstOther...].allSatisfy { !isExact($0) }, "case \(index)")
       if result.contains(where: isExact) { exactSeen += 1 }
 
       if catalog.isEmpty {
         let expected = nearby.filter(isExact) + nearby.filter { !isExact($0) }
-        #expect(result.map(\.id) == expected.map(\.id))
+        #expect(result.map(\.id) == expected.map(\.id), "case \(index)")
         if expected.map(\.id) != nearby.map(\.id) { reordered += 1 }
       }
     }

@@ -334,26 +334,33 @@ describe("extractBodyText", () => {
       { tag: "div", cls: ' id="content"' },
     ),
     skips: fc.array(skipAnchor, { maxLength: 2 }),
+    skipsInside: fc.array(skipAnchor, { maxLength: 2 }),
     chrome: fc.boolean(),
   });
 
   it("keeps every readable paragraph, even inside a menu-classed container, and drops page chrome and skip links", () => {
+    let skipInside = 0;
     fc.assert(
-      fc.property(article, ({ paragraphs: paras, wrapper, skips, chrome }) => {
-        const inner = paras
-          .map(
-            (p, index) =>
-              `<p>${index === 0 ? `<a href="/more">Read more</a> ` : ""}${p.text}</p>`,
-          )
-          .join("");
-        const html = `<html><head><title>Post</title></head><body>${skips.join("")}${chrome ? "<nav>NAVCHROME Home About</nav>" : ""}<${wrapper.tag}${wrapper.cls}><h1>Post</h1>${inner}</${wrapper.tag}>${chrome ? "<footer>FOOTCHROME Copyright</footer>" : ""}</body></html>`;
-        const text = extractBodyText(html, URL);
-        expect(text).toBeDefined();
-        for (const p of paras) expect(text).toContain(p.marker);
-        expect(text).not.toContain("CHROME");
-        expect(text).not.toMatch(/skip (to|navigation)/i);
-      }),
+      fc.property(
+        article,
+        ({ paragraphs: paras, wrapper, skips, skipsInside, chrome }) => {
+          if (skipsInside.length > 0) skipInside++;
+          const inner = paras
+            .map(
+              (p, index) =>
+                `<p>${index === 0 ? `<a href="/more">Read more</a> ` : ""}${p.text}</p>`,
+            )
+            .join("");
+          const html = `<html><head><title>Post</title></head><body>${skips.join("")}${chrome ? "<nav>NAVCHROME Home About</nav>" : ""}<${wrapper.tag}${wrapper.cls}>${skipsInside.join("")}<h1>Post</h1>${inner}</${wrapper.tag}>${chrome ? "<footer>FOOTCHROME Copyright</footer>" : ""}</body></html>`;
+          const text = extractBodyText(html, URL);
+          expect(text).toBeDefined();
+          for (const p of paras) expect(text).toContain(p.marker);
+          expect(text).not.toContain("CHROME");
+          expect(text).not.toMatch(/skip (to|navigation)/i);
+        },
+      ),
     );
+    expect(skipInside).toBeGreaterThan(0);
   });
 
   it("returns nothing, never a skip link or a stub, when the page has no body of its own", () => {
