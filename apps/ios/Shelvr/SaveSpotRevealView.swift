@@ -137,7 +137,7 @@ struct SaveSpotRevealView: View {
       readyFor: ready.map { now.timeIntervalSince($0) } ?? 0, unmapped: SaveSpotReveal.unmapped(listed ?? []))
     let waiting = listed == nil && now.timeIntervalSince(started) < 25
     if case .spots = result, !waiting { return result }
-    if placesFailed, case .map = result, let cities = save?.cities, !cities.isEmpty { return .spots(cities, [], unplaced: []) }
+    if placesFailed, save?.status == "ready", case .map = result, let cities = save?.cities, !cities.isEmpty { return .spots(cities, [], unplaced: []) }
     return latched.map { .spots($0, [], unplaced: []) } ?? (waiting ? .finding : result)
   }
 

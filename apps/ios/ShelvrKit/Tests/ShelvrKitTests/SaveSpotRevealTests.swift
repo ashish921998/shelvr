@@ -280,6 +280,12 @@ private let miamiPins = ["Shelborne Hotel", "Carbone Vino", "Bouchon", "Claudie"
     return
   }
   #expect(pins.map(\.city) == ["Sintra"])
+  let named = try readySave(["Lisbon"], #"{"name":"Palacio","appleId":"I-PENA","lat":38.78,"lng":-9.39},{"name":"Palacio","appleId":"I-PENA","city":"Lisbon","lat":38.78,"lng":-9.39},{"name":"Palacio da Pena","appleId":"I-PENA","city":"Sintra","lat":38.78,"lng":-9.39}"#)
+  guard case let .spots(_, first, _) = SaveSpotReveal.result(save: named, loaded: true, waited: 0, readyFor: 0) else {
+    Issue.record("expected spots")
+    return
+  }
+  #expect(first.map(\.city) == ["Lisbon"])
 }
 
 @Test func theEditorMarksEveryUnpinnedRowButNotOneNamedLikeAPin() throws {

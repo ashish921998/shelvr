@@ -119,7 +119,10 @@ public enum SaveSpotReveal: Equatable, Sendable {
       pin.city = pin.city ?? only
       let id = pin.appleId.map { ["apple", $0] } ?? cardID(pin)
       if let index = at[id] {
-        if !placed[index], let city = original.city, kept[index].city.map(key) != key(city) { kept[index] = pin; placed[index] = true }
+        if !placed[index], let city = original.city {
+          if kept[index].city.map(key) != key(city) { kept[index] = pin }
+          placed[index] = true
+        }
       } else {
         at[id] = kept.count
         kept.append(pin)

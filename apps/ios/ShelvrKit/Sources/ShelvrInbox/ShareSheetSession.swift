@@ -114,7 +114,9 @@ import Observation
         if !closing, !Task.isCancelled, case .found(var checked) = state { checked.pinsChecked = true; state = .found(checked) }
         return
       }
-      guard let next = try? await client.result(id), !Task.isCancelled else { return }
+      let next = try? await client.result(id)
+      guard !Task.isCancelled, client.isCurrentOwner else { return }
+      guard let next else { continue }
       let located = ShareSheetState.checking(operationID: id).received(next)
       guard case .found = located, !closing || located.autoCloses(voiceOver: false) else { return }
       state = located
