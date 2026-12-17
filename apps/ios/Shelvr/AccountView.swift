@@ -48,10 +48,8 @@ struct AccountView: View {
       if let invite {
         Section {
           Button { inviting = true } label: { SettingsRowLabel(title: copy("friendInvite.row"), systemImage: "gift") }
-          TimelineView(.periodic(from: .now, by: 60)) { context in
-            if invite.canRedeem(at: context.date) {
-              Button { redeeming = true } label: { SettingsRowLabel(title: copy("friendInvite.redeemRow"), systemImage: "ticket") }
-            }
+          if invite.canRedeem(at: .now) {
+            Button { redeeming = true } label: { SettingsRowLabel(title: copy("friendInvite.redeemRow"), systemImage: "ticket") }
           }
         }
       }
