@@ -842,6 +842,24 @@ describe("invite codes", () => {
     expect(revenueCat.posts).toHaveLength(0);
   });
 
+  it("rewards a delivered month whose term ended while RevenueCat could not be read", async () => {
+    const f = await fixture();
+    const revenueCat = stubRevenueCat({
+      answers: ["lost"],
+      readsDownAfterFirstPost: true,
+    });
+    await f.redeem(f.code);
+    await f.saveAt(30);
+    await settleFor(f, 33 * DAY);
+    expect(await f.invite()).toMatchObject({ status: "granting" });
+
+    revenueCat.control.readsDown = false;
+    await settleFor(f, 3 * DAY);
+
+    expect(await f.invite()).toMatchObject({ status: "rewarded" });
+    expect(revenueCat.posts).toHaveLength(1);
+  });
+
   it("stacks the next friend's month on a grant RevenueCat was slow to show", async () => {
     const f = await fixture();
     const revenueCat = stubRevenueCat({ staleReadsAfterPost: 2 });
