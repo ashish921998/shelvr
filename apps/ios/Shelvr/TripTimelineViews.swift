@@ -10,6 +10,15 @@ enum TripTimeText {
     return date.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: locale, calendar: calendar, timeZone: .gmt))
   }
 
+  static func range(_ start: Int, _ end: Int, locale: Locale) -> String {
+    let wrap = { (minutes: Int) in Date(timeIntervalSince1970: TimeInterval((((minutes % 1440) + 1440) % 1440) * 60)) }
+    let from = wrap(start)
+    let to = max(wrap(end), from)
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = .gmt
+    return (from..<to).formatted(Date.IntervalFormatStyle(date: .omitted, time: .shortened, locale: locale, calendar: calendar, timeZone: .gmt))
+  }
+
   static func length(_ minutes: Int, locale: Locale) -> String {
     Duration.seconds(minutes * 60).formatted(.units(allowed: [.hours, .minutes], width: .narrow).locale(locale))
   }
@@ -125,10 +134,6 @@ struct TripFreeTime: View {
 
 enum TripCard {
   static let margin: CGFloat = 16
-
-  static func clock(_ locale: Locale) -> CGFloat {
-    DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: locale)?.contains("a") == true ? 64 : 44
-  }
   static let photo: CGFloat = 52
   static let inset: CGFloat = 10
 }
@@ -139,7 +144,6 @@ struct TripTravelGap<Note: View>: View {
   @ViewBuilder var note: Note
 
   @Environment(\.palette) private var palette
-  @Environment(\.locale) private var locale
 
   var body: some View {
     HStack(spacing: 10) {
@@ -156,7 +160,7 @@ struct TripTravelGap<Note: View>: View {
     }
     .foregroundStyle(palette.muted)
     .frame(maxWidth: .infinity, alignment: .leading)
-    .padding(.leading, TripCard.margin + TripCard.clock(locale) + 8 + TripCard.inset)
+    .padding(.leading, TripCard.margin + TripCard.inset)
   }
 }
 
