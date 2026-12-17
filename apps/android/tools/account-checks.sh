@@ -219,9 +219,12 @@ scroll_profile down
 
 log "4. sign-out returns to sign-in, not the welcome walk-through"
 for ((i = 0; i < 3; i++)); do
+  has sign_in_anonymous && break
+  ((i == 0)) || has sign_out || break
   tap sign_out
   for ((j = 0; j < 10; j++)); do
     has sign_in_anonymous && break 2
+    has sign_out_failed && fail "sign-out failed" failure-sign-out
     sleep 1
   done
 done

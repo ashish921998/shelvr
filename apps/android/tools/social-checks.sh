@@ -277,9 +277,12 @@ for ((i = 0; i < 4; i++)); do
   sleep 1
 done
 for ((i = 0; i < 3; i++)); do
+  has sign_in_anonymous && break
+  ((i == 0)) || has sign_out || break
   tap sign_out
   for ((j = 0; j < 10; j++)); do
     has sign_in_anonymous && break 2
+    has sign_out_failed && fail sign-out "sign-out failed"
     sleep 1
   done
 done
