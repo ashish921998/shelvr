@@ -86,8 +86,8 @@ struct AccountView: View {
     .scrollContentBackground(.hidden)
     .background(palette.background.ignoresSafeArea())
     .sheet(item: $billing) { BillingSheet(destination: $0, placement: plan.map { !$0.active(at: .now) && $0.status != "none" } == true ? "profile_lapsed" : "profile") }
-    .sheet(isPresented: $inviting) { if let invite { FriendInviteSheet(state: invite) } }
-    .sheet(isPresented: $redeeming) { RedeemInviteSheet() }
+    .sheet(isPresented: $inviting) { if let invite { FriendInviteSheet(state: invite).paletteSheet() } }
+    .sheet(isPresented: $redeeming) { RedeemInviteSheet().paletteSheet() }
     .task {
       do {
         for try await state in backend.query("invites:getInvite", as: InviteState?.self) { invite = state }
