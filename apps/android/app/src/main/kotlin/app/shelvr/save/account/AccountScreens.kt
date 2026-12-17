@@ -114,7 +114,7 @@ private fun Page(tag: String, content: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-private fun LinkRow(label: String, tag: String, onClick: () -> Unit) {
+internal fun LinkRow(label: String, tag: String, onClick: () -> Unit) {
     TextButton(onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(tag)) {
         Text(label, modifier = Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.onBackground)
     }
@@ -137,6 +137,7 @@ private fun ProfileScreen(session: SessionViewModel, account: String, open: (Str
         )
         ProSection(activityPro())
         HorizontalDivider()
+        FriendInviteRows(account)
         when {
             user?.getOrNull() != null -> LinkRow(stringResource(R.string.feedback_open), "open_feedback") { open("/profile/feedback") }
             user != null -> LinkRow(stringResource(R.string.support_contact), "contact_support") { openUrl(SUPPORT) }
