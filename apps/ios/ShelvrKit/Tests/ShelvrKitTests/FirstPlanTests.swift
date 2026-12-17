@@ -60,6 +60,9 @@ import ShelvrInbox
         for duration in 1...3 {
           progress.duration = duration
           let days = FirstPlan(progress).days(in: places)
+          if party == .couple && focus != .food {
+            #expect(days.first?.last?.label == "datePlan.slotDinner", "\(id) \(focus)")
+          }
           #expect(days.count == duration && days.allSatisfy { $0.count >= 2 }, "\(id) \(party) \(focus)")
           let names = days.flatMap { $0.map(\.name) }
           #expect(names.count == Set(names.map { $0.lowercased() }).count)

@@ -112,10 +112,27 @@ import Testing
   #expect(onTrack.step == .city && onTrack.goals == ["travel"])
 }
 
+@Test(arguments: ["date", "travel"])
+func chartDraftResumesAtCityUnlessAlreadyAnsweredOrSkipped(goal: String) {
+  var progress = OnboardingProgress()
+  progress.choose(goal: goal)
+  progress.step = .chart
+  progress.completed = [.opener, .goal]
+  progress.resume()
+  #expect(progress.step == .city)
+  progress.completed?.insert(.city)
+  progress.advance(skipping: true)
+  #expect(progress.step == (goal == "date" ? .style : .party))
+  progress.step = .chart
+  progress.resume()
+  #expect(progress.step == .chart && progress.city == nil)
+}
+
 @Test func anOldDateDraftPastTheCityQuestionKeepsItsCities() {
   var answered = OnboardingProgress()
   answered.goals = ["date"]
   answered.step = .chart
+  answered.city = "paris"
   answered.visitedCities = ["paris", "lisbon"]
   answered.resume()
   #expect(answered.step == .chart && answered.visitedCities == ["paris", "lisbon"])
