@@ -16,7 +16,6 @@ const bytes = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 255, 128]);
 beforeEach(() => {
   vi.useFakeTimers();
   vi.stubEnv("POSTHOG_PROJECT_TOKEN", "");
-  vi.stubEnv("SERPAPI_KEY", "unit-test-only");
   vi.stubGlobal(
     "fetch",
     vi.fn(() => {

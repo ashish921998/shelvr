@@ -31,7 +31,6 @@ struct ExploreView: View {
   }
 
   private let shortcuts = [
-    Shortcut(path: "/cities", title: "homePlaces.cities", icon: .city),
     Shortcut(path: "/trips", title: "navigation.trips", icon: .trip),
     Shortcut(path: "/collections", title: "homePlaces.collections", icon: .save),
     Shortcut(path: "/passport", title: "passport.title", icon: .passport),
@@ -41,68 +40,32 @@ struct ExploreView: View {
 
   var body: some View {
     ScrollView {
-      LazyVStack(alignment: .leading, spacing: 22) {
-        NavigationLink(value: AppLink.librarySearch) {
-          HStack(spacing: ShelvrStyle.Space.row) {
-            Image(systemName: "magnifyingglass").font(.body.weight(.semibold)).foregroundStyle(palette.foreground)
-              .accessibilityHidden(true)
-            Text(copy("search.placeholder")).font(.body.weight(.medium)).foregroundStyle(palette.foreground)
-          }
-          .padding(.horizontal, ShelvrStyle.Space.screen).frame(maxWidth: .infinity, minHeight: ShelvrStyle.primaryHeight, alignment: .leading)
-          .background(palette.frame, in: Capsule())
-          .overlay { Capsule().strokeBorder(palette.stroke) }
-          .shadow(color: palette.shadow.opacity(0.10), radius: 12, y: 4)
-          .contentShape(Capsule())
-        }
-        .padding(.horizontal, ShelvrStyle.Space.screen)
-        if let plan = firstPlan {
-          DisclosureGroup(copy("firstPlan.open")) {
-            FirstPlanCard(plan: plan, interactive: true).padding(.top, 12)
-          }
-          .font(.headline).padding(16).background(palette.surface, in: .rect(cornerRadius: 22))
-          .padding(.horizontal, 20)
-        }
+      LazyVStack(alignment: .leading, spacing: ShelvrStyle.Space.inset) {
         shortcutRow
-        if showReview, let link = AppLink("/review-saves") { reviewRow(link) }
-        if page != nil && !pageCached && rows.isEmpty, let link = AppLink("/how-to-share") {
-          if SampleReel.all.isEmpty && firstPlan == nil {
-            ContentUnavailableView {
-              Label(copy("homePlaces.emptyTitle"), systemImage: "bookmark")
-            } description: {
-              Text(copy("homePlaces.emptyBody"))
-            } actions: {
-              NavigationLink(copy("addSheet.howToShare"), value: link).inkButton(palette)
-            }
-          } else {
-            NavigationLink(copy("addSheet.howToShare"), value: link).inkButton(palette)
-              .frame(maxWidth: .infinity)
-          }
-        }
         if !cities.isEmpty {
-          section("homePlaces.cities", "/cities", "common.seeAll") {
-            cityCarousel(Array(cities.prefix(12)))
-          }
+          section("homePlaces.cities", "/cities", "common.seeAll") { cityCarousel }
         }
-        if (page == nil || (pageCached && rows.isEmpty)) && !failed {
+        if failed || citiesFailed { retryButton }
+        if !rows.isEmpty {
+          section("homePlaces.recents", "/saves", "homePlaces.allSaves") { saveList }
+        } else if page != nil && !pageCached {
+          sharingHelp
+        } else if !failed {
           VStack(alignment: .leading, spacing: ShelvrStyle.Space.inset) { SkeletonSaveRows(count: 3, style: .recent) }
             .padding(.horizontal, ShelvrStyle.Space.screen)
         }
-        let recents = rows.filter { !$0.needsReview }.prefix(12)
-        if !rows.isEmpty {
-          section("homePlaces.recents", "/saves", "homePlaces.allSaves") {
-            if !recents.isEmpty { saveList(recents) }
+        if showReview, let link = AppLink("/review-saves") { reviewRow(link) }
+        if let plan = firstPlan {
+          DisclosureGroup(copy("firstPlan.open")) {
+            FirstPlanCard(plan: plan, interactive: true).padding(.top, ShelvrStyle.Space.row)
           }
+          .font(.headline).padding(ShelvrStyle.Space.inset).pill(palette, radius: ShelvrStyle.Radius.option)
+          .padding(.horizontal, ShelvrStyle.Space.screen)
         }
         if page != nil && StarterCity.shows(saveCount: rows.count, cached: pageCached) { StarterReelsSection(saved: rows) }
-        if failed || citiesFailed {
-          Button(copy("common.retry")) {
-            if failed { failed = false; attempt += 1 }
-            if citiesFailed { citiesAttempt += 1 }
-          }
-            .padding(.horizontal, 20)
-        }
       }
-      .padding(.vertical, 12)
+      .padding(.top, ShelvrStyle.Space.tight)
+      .padding(.bottom, ShelvrStyle.Space.screen)
     }
     .overlay(alignment: .bottom) { unplacedToast.padding(.bottom, 12) }
     .foregroundStyle(palette.foreground)
@@ -149,24 +112,56 @@ struct ExploreView: View {
   }
 
   private var shortcutRow: some View {
-    let columns = Array(repeating: GridItem(.flexible(), spacing: ShelvrStyle.Space.related),
-      count: typeSize.isAccessibilitySize ? 2 : shortcuts.count)
-    return LazyVGrid(columns: columns, spacing: ShelvrStyle.Space.inset) {
-      ForEach(shortcuts) { shortcut in
-        if let link = AppLink(shortcut.path) {
-          NavigationLink(value: link) {
-            VStack(spacing: 6) {
-              ClayArtwork(icon: shortcut.icon, side: ShelvrStyle.tileSide)
-              Text(copy(shortcut.title)).font(.footnote.weight(.semibold)).lineLimit(2)
-                .multilineTextAlignment(.center).minimumScaleFactor(0.85)
-            }
-            .frame(maxWidth: .infinity, minHeight: ShelvrStyle.hitTarget)
-            .contentShape(Rectangle())
+    ViewThatFits(in: .horizontal) {
+      HStack(spacing: ShelvrStyle.Space.related) { shortcutButtons(inline: true) }
+      VStack(spacing: ShelvrStyle.Space.related) { shortcutButtons(inline: false) }
+    }
+    .padding(.horizontal, ShelvrStyle.Space.screen)
+  }
+
+  private func shortcutButtons(inline: Bool) -> some View {
+    ForEach(shortcuts) { shortcut in
+      if let link = AppLink(shortcut.path) {
+        NavigationLink(value: link) {
+          HStack(spacing: ShelvrStyle.Space.tight) {
+            ClayArtwork(icon: shortcut.icon, side: 32)
+            Text(copy(shortcut.title)).font(.footnote.weight(.semibold))
+              .fixedSize(horizontal: inline, vertical: true)
           }
+          .padding(.horizontal, ShelvrStyle.Space.related)
+          .frame(maxWidth: .infinity, minHeight: ShelvrStyle.hitTarget)
+          .background(palette.surface, in: Capsule())
+          .overlay { Capsule().strokeBorder(palette.border) }
+          .contentShape(Capsule())
         }
       }
     }
+  }
+
+  private var retryButton: some View {
+    Button(copy("common.retry")) {
+      if failed { failed = false; attempt += 1 }
+      if citiesFailed { citiesAttempt += 1 }
+    }
+    .frame(minHeight: ShelvrStyle.hitTarget)
     .padding(.horizontal, ShelvrStyle.Space.screen)
+  }
+
+  @ViewBuilder private var sharingHelp: some View {
+    if let link = AppLink("/how-to-share") {
+      if SampleReel.all.isEmpty && firstPlan == nil {
+        ContentUnavailableView {
+          Label(copy("homePlaces.emptyTitle"), systemImage: "bookmark")
+        } description: {
+          Text(copy("homePlaces.emptyBody"))
+        } actions: {
+          NavigationLink(copy("addSheet.howToShare"), value: link).inkButton(palette)
+        }
+      } else {
+        NavigationLink(copy("addSheet.howToShare"), value: link).inkButton(palette)
+          .frame(maxWidth: .infinity)
+      }
+    }
   }
 
   private func reviewRow(_ link: AppLink) -> some View {
@@ -198,22 +193,31 @@ struct ExploreView: View {
         }.accessibilityLabel(copy("common.dismiss"))
       }
       .padding(.leading, 12)
-      .background(palette.surface, in: RoundedRectangle(cornerRadius: 12))
+      .background(palette.surface, in: RoundedRectangle(cornerRadius: ShelvrStyle.Radius.tile))
       .shadow(color: palette.shadow.opacity(0.16), radius: 10, y: 2)
       .padding(.horizontal, 20)
     }
   }
 
   private func section(_ title: String, _ path: String, _ label: String, @ViewBuilder content: () -> some View) -> some View {
-    VStack(alignment: .leading, spacing: ShelvrStyle.Space.row) {
-      HStack(alignment: .firstTextBaseline) {
+    let layout = typeSize.isAccessibilitySize
+      ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+      : AnyLayout(HStackLayout(spacing: ShelvrStyle.Space.related))
+    return VStack(alignment: .leading, spacing: ShelvrStyle.Space.tight) {
+      layout {
         Text(copy(title)).displayFont(.title3).accessibilityAddTraits(.isHeader)
-        Spacer()
+        if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
         if let link = AppLink(path) {
           NavigationLink(value: link) {
-            Text(copy(label)).font(.subheadline.weight(.semibold)).underline()
-              .frame(minHeight: ShelvrStyle.hitTarget)
+            HStack(spacing: ShelvrStyle.Space.tight) {
+              Text(copy(label)).font(.subheadline.weight(.semibold))
+              Image(systemName: "chevron.forward").font(.caption.bold()).accessibilityHidden(true)
+            }
+            .foregroundStyle(palette.primaryText)
+            .frame(minHeight: ShelvrStyle.hitTarget)
+            .contentShape(Rectangle())
           }
+          .accessibilityLabel(label == "common.seeAll" ? copy(label) + ", " + copy(title) : copy(label))
         }
       }
       .padding(.horizontal, ShelvrStyle.Space.screen)
@@ -221,12 +225,12 @@ struct ExploreView: View {
     }
   }
 
-  private func saveList(_ saves: ArraySlice<LibrarySave>) -> some View {
+  private var saveList: some View {
     VStack(alignment: .leading, spacing: ShelvrStyle.Space.inset) {
-      ForEach(saves) { save in
+      ForEach(rows.prefix(5)) { save in
         let link = AppLink.item(save.id, from: "home")
         NavigationLink(value: link) {
-          LibrarySaveRow(save: save, featured: true)
+          LibrarySaveRow(save: save, style: .recent)
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
         }
@@ -235,10 +239,20 @@ struct ExploreView: View {
     .padding(.horizontal, ShelvrStyle.Space.screen)
   }
 
-  private func cityCarousel(_ cities: [LibraryCity]) -> some View {
-    ScrollView(.horizontal, showsIndicators: false) {
-      LazyHStack(alignment: .top, spacing: ShelvrStyle.Space.row) {
-        ForEach(cities) { city in cityCard(city) }
+  private var cityCarousel: some View {
+    let count = cities.count
+    let large = typeSize.isAccessibilitySize
+    return ScrollView(.horizontal, showsIndicators: false) {
+      HStack(spacing: ShelvrStyle.Space.row) {
+        ForEach(cities.prefix(12)) { city in
+          cityCard(city)
+            .containerRelativeFrame(.horizontal) { length, _ in
+              if count == 1 { return length }
+              if large { return length * 0.9 }
+              if count == 2 { return (length - ShelvrStyle.Space.row) / 2 }
+              return min(200, length * 0.46)
+            }
+        }
       }
       .scrollTargetLayout()
     }
@@ -247,24 +261,37 @@ struct ExploreView: View {
   }
 
   private func cityCard(_ city: LibraryCity) -> some View {
-    NavigationLink(value: AppLink.city(city.city)) {
-      VStack(alignment: .leading, spacing: ShelvrStyle.Space.related) {
-        palette.frame.frame(width: Self.cityCardSide, height: Self.cityCardSide)
-          .overlay { LibraryCityPhoto(city: city) }
-          .overlay { if LibraryCityPhoto.candidates(for: city).isEmpty { ClayArtwork(icon: .city, side: 64) } }
-          .clipShape(.rect(cornerRadius: ShelvrStyle.Radius.card, style: .continuous))
-          .accessibilityHidden(true)
-        VStack(alignment: .leading, spacing: 2) {
-          Text(city.city).font(.headline).lineLimit(1)
-          if let count = city.placeCount {
-            Text(copy("passport.placesCount", count: count)).font(.subheadline).foregroundStyle(palette.muted).lineLimit(1)
+    let shape = RoundedRectangle(cornerRadius: ShelvrStyle.Radius.card, style: .continuous)
+    return NavigationLink(value: AppLink.city(city.city)) {
+      VStack(alignment: .leading, spacing: 2) {
+        Text(city.city).displayFont(.title3)
+        if let count = city.placeCount {
+          HStack(spacing: ShelvrStyle.Space.tight) {
+            PlacePinGlyph(width: 9)
+            Text(copy("passport.placesCount", count: count)).font(.footnote.weight(.semibold))
           }
         }
-        .frame(width: Self.cityCardSide, alignment: .leading)
-        .accessibilityElement(children: .combine)
       }
+      .multilineTextAlignment(.leading)
+      .fixedSize(horizontal: false, vertical: true)
+      .foregroundStyle(palette.onPhoto)
+      .padding(ShelvrStyle.Space.row)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .background {
+        LinearGradient(colors: [.clear, .black.opacity(0.58), .black.opacity(0.82)], startPoint: .top, endPoint: .bottom)
+          .padding(.top, -ShelvrStyle.tileSide)
+      }
+      .frame(minHeight: 154, maxHeight: .infinity, alignment: .bottomLeading)
+      .background {
+        palette.frame
+          .overlay(alignment: .top) { ClayArtwork(icon: .city, side: 64).padding(.top, ShelvrStyle.Space.inset) }
+          .overlay { LibraryCityPhoto(city: city, sceneryOnly: true) }
+          .accessibilityHidden(true)
+      }
+      .clipShape(shape)
+      .contentShape(shape)
+      .accessibilityElement(children: .combine)
     }
+    .buttonStyle(HomeBarPressStyle())
   }
-
-  private static let cityCardSide: CGFloat = 160
 }
