@@ -44,14 +44,9 @@ export const dateStopValidator = v.object({
 });
 export type DateStop = Infer<typeof dateStopValidator>;
 
-export const savedDateStopValidator = dateStopValidator.pick(
-  "name",
-  "lat",
-  "lng",
-  "appleId",
-  "itemId",
-  "area",
-);
+export const savedDateStopValidator = dateStopValidator
+  .pick("name", "lat", "lng", "appleId", "itemId", "area", "category")
+  .extend({ slot: v.optional(dateSlotValidator) });
 
 export const dateStartValidator = dateStopValidator.pick(
   "name",

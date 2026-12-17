@@ -46,7 +46,7 @@ import UniformTypeIdentifiers
   CGImageDestinationAddImage(output, image, nil)
   #expect(CGImageDestinationFinalize(output))
   let photo = try ImportPhoto(data as Data)
-  let backend = Backend(environment: try AppEnvironment(variant: .development, convexURL: URL(string: "http://127.0.0.1:1")!))
+  let backend = try offlineBackend()
   let submission = Task { try await backend.savePhoto(photo, operationID: "image:cancelled") }
   submission.cancel()
   await #expect(throws: CancellationError.self) { try await submission.value }

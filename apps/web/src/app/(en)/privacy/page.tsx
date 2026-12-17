@@ -11,7 +11,7 @@ export const metadata: Metadata = pageMetadata(
 
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacy Policy" lastUpdated="December 4, 2026">
+    <LegalPage title="Privacy Policy" lastUpdated="December 17, 2026">
       <section>
         <h2 className="font-semibold text-ink text-lg">What Shelvr is</h2>
         <p className="mt-2">
@@ -184,12 +184,6 @@ export default function PrivacyPage() {
           models and does not share it for advertising.
         </p>
         <p className="mt-2">
-          Older versions of the app have a “Find links” button, which the
-          current app does not. If you tap it, Gemini writes a shopping search
-          query from that save, and the query is sent to SerpAPI, which returns
-          product results. This only happens when you tap it.
-        </p>
-        <p className="mt-2">
           To find places or recipes in a TikTok or Instagram reel, including
           videos with no caption, Shelvr may send its public link to Treg
           (treg.to), which uses ScrapeCreators to return a TikTok’s caption or
@@ -291,10 +285,6 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>Google Maps:</strong> the map in the Android app.
-          </li>
-          <li>
-            <strong>SerpAPI:</strong> shopping search for “Find links” in older
-            versions of the app.
           </li>
           <li>
             <strong>Treg and ScrapeCreators:</strong> TikTok captions and video

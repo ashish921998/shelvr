@@ -43,7 +43,6 @@ vi.mock("./model/safeFetch", async (original) => ({
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   vi.stubEnv("POSTHOG_PROJECT_TOKEN", "");
-  vi.stubEnv("SERPAPI_KEY", "unit-test");
   generateObject.mockReset().mockResolvedValue({
     object: {
       title: "Synthetic title",

@@ -63,11 +63,7 @@
     <string name="item_savedPhoto" formatted="false">Gespeichertes Foto</string>
     <string name="item_untitled" formatted="false">Ohne Titel</string>
     <string name="pro_viewPlans" formatted="false">Pro-Abos ansehen</string>
-    <string name="errors_productPhoto" formatted="false">Dieses Foto kann nicht für die Produktsuche verwendet werden. Speichere eine kleinere, gültige Kopie.</string>
-    <string name="products_finding" formatted="false">Links werden gesucht…</string>
     <string name="products_shop" formatted="false">Einkaufen</string>
-    <string name="products_retry" formatted="false">Links suchen — erneut versuchen</string>
-    <string name="products_noMatches" formatted="false">Keine Treffer — erneut suchen</string>
     <string name="item_untitledItem" formatted="false">Inhalt ohne Titel</string>
     <string name="notifications_weeklyShelf" formatted="false">Wochenregal</string>
     <string name="notifications_trialChannel" formatted="false">Erinnerungen an die Testphase</string>
@@ -337,7 +333,6 @@
     <string name="item_goneTitle" formatted="false">Entfernt</string>
     <string name="item_goneBody" formatted="false">Dieser Inhalt existiert nicht mehr.</string>
     <string name="item_copyLink" formatted="false">Link kopieren</string>
-    <string name="products_findLinks" formatted="false">Links suchen</string>
     <string name="common_dismiss" formatted="false">Verwerfen</string>
     <string name="spaces_undoAdd" formatted="false">Hinzufügen zur Sammlung rückgängig machen</string>
     <string name="spaces_gone" formatted="false">Diese Sammlung existiert nicht mehr.</string>

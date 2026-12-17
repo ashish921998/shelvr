@@ -1,6 +1,5 @@
 package app.shelvr.save.city
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,8 +20,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -53,6 +50,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.shelvr.kit.city.BlankTrip
 import app.shelvr.kit.city.CityCalls
 import app.shelvr.kit.city.CityTrip
+import app.shelvr.kit.city.TripClock
+import app.shelvr.kit.city.TripTimelineStop
 import app.shelvr.kit.city.ConvexCall
 import app.shelvr.kit.city.TripEdit
 import app.shelvr.kit.city.TripPosition
@@ -220,18 +219,20 @@ private fun TripDays(
     move: (StopEdit) -> Unit,
 ) {
     val sections = trip.days.mapIndexed { index, stops -> index + 1 to stops } + (0 to trip.unplanned)
+    val clock = rememberTripClock()
     LazyColumn(
         Modifier.fillMaxSize().testTag("trip"),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 24.dp),
     ) {
         item("summary") { header() }
         sections.forEach { (day, stops) ->
+            val timeline = if (day > 0 && stops.isNotEmpty()) trip.timeline(day) else null
             item("header$day") {
-                Text(
+                TripDayHeading(
                     if (day == 0) stringResource(R.string.trip_unplanned) else stringResource(R.string.trip_day, day),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontFamily = FontFamily.Serif,
-                    modifier = Modifier.padding(top = 20.dp, bottom = 8.dp, start = 4.dp),
+                    day,
+                    timeline,
+                    stops.size,
                 )
             }
             if (stops.isEmpty() && day != 0) {
@@ -240,7 +241,11 @@ private fun TripDays(
                 }
             }
             itemsIndexed(stops, key = { _, stop -> stop.id }) { index, stop ->
-                StopRow(trip, stop, day, index, stops.size, busy, editing, move)
+                val timing = timeline?.stops?.getOrNull(index)
+                Column {
+                    if (timing != null) TripGap(timing, day, clock)
+                    StopCard(trip, stop, day, index, stops.size, timing, clock, busy, editing, move)
+                }
             }
             item("add$day") {
                 TextButton(onClick = { navigator.open(CityRoute.AddStop(id, day)) }, enabled = !busy) {
@@ -278,69 +283,60 @@ private fun TripSummaryHeader(title: String, trip: CityTrip, invite: (() -> Unit
 }
 
 @Composable
-private fun StopRow(
+private fun StopCard(
     trip: CityTrip,
     stop: CityTrip.Stop,
     day: Int,
     index: Int,
     count: Int,
+    timing: TripTimelineStop?,
+    clock: TripClock,
     busy: Boolean,
     editing: (CityTrip.Stop) -> Unit,
     move: (StopEdit) -> Unit,
 ) {
     val context = LocalContext.current
     var open by remember { mutableStateOf(false) }
-    ListItem(
-        supportingContent = {
-            Column {
-                listOfNotNull(stop.area, stop.time).forEach { Text(it, style = MaterialTheme.typography.labelMedium) }
-                stop.why?.let { Text(it) }
-                stop.note?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+    TripStopCard(stop, day, index + 1, timing, clock, { openInMaps(context, stop.name, stop.lat, stop.lng) }) {
+        Box {
+            IconButton(onClick = { open = true }, enabled = !busy) {
+                Icon(Icons.Filled.MoreVert, stringResource(R.string.trip_stop_actions, stop.name))
             }
-        },
-        trailingContent = {
-            Box {
-                IconButton(onClick = { open = true }, enabled = !busy) {
-                    Icon(Icons.Filled.MoreVert, stringResource(R.string.trip_stop_actions, stop.name))
-                }
-                DropdownMenu(open, { open = false }) {
-                    fun item(label: String, action: () -> Unit) = Pair(label, action)
-                    val entries = buildList {
-                        add(item(stringResource(R.string.trip_stop_details)) { editing(stop) })
-                        if (index > 0) add(item(stringResource(R.string.trip_move_up)) { move(CityCalls.moveTripStop(stop.id, day, index - 1) edit stop) })
-                        if (index + 1 < count) add(item(stringResource(R.string.trip_move_down)) { move(CityCalls.moveTripStop(stop.id, day, index + 1) edit stop) })
-                        for (target in 0..trip.days.size) {
-                            if (target == day) continue
-                            val label = if (target == 0) {
-                                stringResource(R.string.trip_move_to_unplanned)
-                            } else {
-                                stringResource(R.string.trip_move_to_day, stringResource(R.string.trip_day, target))
-                            }
-                            val end = if (target == 0) trip.unplanned.size else trip.days[target - 1].size
-                            add(item(label) { move(CityCalls.moveTripStop(stop.id, target, end) edit stop) })
+            DropdownMenu(open, { open = false }) {
+                fun item(label: String, action: () -> Unit) = Pair(label, action)
+                val entries = buildList {
+                    add(item(stringResource(R.string.trip_stop_details)) { editing(stop) })
+                    if (index > 0) add(item(stringResource(R.string.trip_move_up)) { move(CityCalls.moveTripStop(stop.id, day, index - 1) edit stop) })
+                    if (index + 1 < count) add(item(stringResource(R.string.trip_move_down)) { move(CityCalls.moveTripStop(stop.id, day, index + 1) edit stop) })
+                    for (target in 0..trip.days.size) {
+                        if (target == day) continue
+                        val label = if (target == 0) {
+                            stringResource(R.string.trip_move_to_unplanned)
+                        } else {
+                            stringResource(R.string.trip_move_to_day, stringResource(R.string.trip_day, target))
                         }
-                    }
-                    entries.forEach { (label, action) ->
-                        DropdownMenuItem({ Text(label) }, {
-                            open = false
-                            action()
-                        })
-                    }
-                    if (day != 0) {
-                        DropdownMenuItem(
-                            { Text(stringResource(R.string.trip_remove_stop, stop.name), color = MaterialTheme.colorScheme.error) },
-                            {
-                                open = false
-                                move(CityCalls.removeTripStop(stop.id) edit stop)
-                            },
-                        )
+                        val end = if (target == 0) trip.unplanned.size else trip.days[target - 1].size
+                        add(item(label) { move(CityCalls.moveTripStop(stop.id, target, end) edit stop) })
                     }
                 }
+                entries.forEach { (label, action) ->
+                    DropdownMenuItem({ Text(label) }, {
+                        open = false
+                        action()
+                    })
+                }
+                if (day != 0) {
+                    DropdownMenuItem(
+                        { Text(stringResource(R.string.trip_remove_stop, stop.name), color = MaterialTheme.colorScheme.error) },
+                        {
+                            open = false
+                            move(CityCalls.removeTripStop(stop.id) edit stop)
+                        },
+                    )
+                }
             }
-        },
-        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp).clickable { openInMaps(context, stop.name, stop.lat, stop.lng) },
-    ) { Text(stop.name, style = MaterialTheme.typography.titleMedium) }
+        }
+    }
 }
 
 @Composable

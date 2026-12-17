@@ -1,0 +1,55 @@
+import Foundation
+import Testing
+import UniFFI
+
+@testable import ConvexMobile
+@testable import ShelvrKit
+
+protocol FakeFFI: MobileConvexClientProtocol {}
+
+extension FakeFFI {
+  func action(name: String, args: [String: String]) async throws -> String { try unexpectedCall(name) }
+  func mutation(name: String, args: [String: String]) async throws -> String { try unexpectedCall(name) }
+  func query(name: String, args: [String: String]) async throws -> String { try unexpectedCall(name) }
+  func subscribe(name: String, args: [String: String], subscriber: any QuerySubscriber) async throws
+    -> SubscriptionHandle
+  { try unexpectedCall(name) }
+  func setAuth(token: String?) async throws {}
+  func setAuthCallback(provider: (any AuthTokenProvider)?) async throws {}
+}
+
+struct UnexpectedCall: Error {}
+
+func unexpectedCall(_ name: String) throws -> Never {
+  Issue.record("unexpected Convex call \(name)")
+  throw UnexpectedCall()
+}
+
+final class FakeSubscription: SubscriptionHandle {
+  private let onCancel: () -> Void
+
+  init(onCancel: @escaping () -> Void = {}) {
+    self.onCancel = onCancel
+    super.init(noPointer: NoPointer())
+  }
+
+  required init(unsafeFromRawPointer pointer: UnsafeMutableRawPointer) { fatalError("not used") }
+
+  override func cancel() { onCancel() }
+}
+
+final class OfflineFFI: FakeFFI {
+  func subscribe(name: String, args: [String: String], subscriber: any QuerySubscriber) async throws
+    -> SubscriptionHandle
+  { FakeSubscription() }
+}
+
+@MainActor func offlineBackend(
+  _ session: AuthSession = AuthSession(transport: FakeTransport([]), vault: MemoryVault()),
+  convexURL: String = "http://127.0.0.1:1", cache: QueryCache? = nil
+) throws -> Backend {
+  let environment = try AppEnvironment(variant: .development, convexURL: URL(string: convexURL)!)
+  let sdk = ConvexClientWithAuth(ffiClient: OfflineFFI(), authProvider: SessionAuthProvider(session: session))
+  guard let cache else { return Backend(environment: environment, session: session, sdk: sdk) }
+  return Backend(environment: environment, session: session, sdk: sdk, cache: cache)
+}
