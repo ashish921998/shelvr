@@ -94,6 +94,8 @@ Check here before searching. Paths that start with `convex/` are under `apps/bac
 - **State machines:** `docs/architecture/state-machines.md` lists every status
   field and flag machine, which are explicit, and the patterns their bugs
   follow. Read it before adding a status value, flag, retry or lease.
+- **Invariants:** `docs/architecture/invariants.md` lists the rules the code relies on
+  without stating them, what checks each one, and the open ones ranked by harm.
 - **Large files:** `convex/items.ts`, `convex/ai.ts`
   and `convex/model/pageReadCore.ts`. The recommendation action
   lives in `convex/aiRecommendForSpace.ts`.
