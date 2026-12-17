@@ -1845,7 +1845,7 @@
   "friendInvite.row": "Invite friends",
   "friendInvite.title": "Give Shelvr, get Pro",
   "friendInvite.body": "Share your code. When a friend joins with it and saves a place on their second day, you get a free month of Pro.",
-  "friendInvite.limit": "You can earn up to 3 months in any 12 months. Each slot opens again a year after you earn it.",
+  "friendInvite.limit": "You can earn up to 3 months in any 12 months. Each slot opens again a year after it's claimed.",
   "friendInvite.slotsSummary": "%{claimed} of %{cap} free months claimed in the last 12 months",
   "friendInvite.slotMonth": "1 month",
   "friendInvite.slotClaimed": "Month claimed",

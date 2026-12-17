@@ -1848,7 +1848,7 @@
     <string name="friendInvite_row" formatted="false">Invite friends</string>
     <string name="friendInvite_title" formatted="false">Give Shelvr, get Pro</string>
     <string name="friendInvite_body" formatted="false">Share your code. When a friend joins with it and saves a place on their second day, you get a free month of Pro.</string>
-    <string name="friendInvite_limit" formatted="false">You can earn up to 3 months in any 12 months. Each slot opens again a year after you earn it.</string>
+    <string name="friendInvite_limit" formatted="false">You can earn up to 3 months in any 12 months. Each slot opens again a year after it\'s claimed.</string>
     <string name="friendInvite_slotsSummary" formatted="false">%{claimed} of %{cap} free months claimed in the last 12 months</string>
     <string name="friendInvite_slotMonth" formatted="false">1 month</string>
     <string name="friendInvite_slotClaimed" formatted="false">Month claimed</string>

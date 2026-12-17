@@ -1767,10 +1767,10 @@
     <string name="friendInvite_row" formatted="false">友だちを招待</string>
     <string name="friendInvite_title" formatted="false">Shelvrを紹介してProをもらおう</string>
     <string name="friendInvite_body" formatted="false">コードをシェアしましょう。友だちがそのコードで登録し、2日目に場所を保存すると、Proが1か月無料になります。</string>
-    <string name="friendInvite_limit" formatted="false">12か月間で最大3か月までもらえます。各枠は獲得から1年後にまた空きます。</string>
-    <string name="friendInvite_slotsSummary" formatted="false">過去12か月の無料月：%{cap}か月中%{claimed}か月を獲得</string>
+    <string name="friendInvite_limit" formatted="false">12か月間で最大3か月までもらえます。各枠は使ってから1年後にまた空きます。</string>
+    <string name="friendInvite_slotsSummary" formatted="false">過去12か月の無料月：%{cap}か月中%{claimed}か月を使用</string>
     <string name="friendInvite_slotMonth" formatted="false">1か月</string>
-    <string name="friendInvite_slotClaimed" formatted="false">獲得済み</string>
+    <string name="friendInvite_slotClaimed" formatted="false">使用済み</string>
     <string name="friendInvite_slotWaiting" formatted="false">2日目を待っています</string>
     <string name="friendInvite_slotOpen" formatted="false">空き</string>
     <string name="friendInvite_copyCode" formatted="false">コピー</string>

@@ -1929,10 +1929,10 @@
     <string name="friendInvite_row" formatted="false">Invitar a amigos</string>
     <string name="friendInvite_title" formatted="false">Comparte Shelvr y consigue Pro</string>
     <string name="friendInvite_body" formatted="false">Comparte tu código. Cuando un amigo se una con él y guarde un lugar en su segundo día, tendrás un mes de Pro gratis.</string>
-    <string name="friendInvite_limit" formatted="false">Puedes conseguir hasta 3 meses en cualquier periodo de 12 meses. Cada casilla vuelve a quedar libre un año después.</string>
-    <string name="friendInvite_slotsSummary" formatted="false">%{claimed} de %{cap} meses gratis conseguidos en los últimos 12 meses</string>
+    <string name="friendInvite_limit" formatted="false">Puedes conseguir hasta 3 meses en cualquier periodo de 12 meses. Cada casilla vuelve a quedar libre un año después de usarla.</string>
+    <string name="friendInvite_slotsSummary" formatted="false">%{claimed} de %{cap} meses gratis usados en los últimos 12 meses</string>
     <string name="friendInvite_slotMonth" formatted="false">1 mes</string>
-    <string name="friendInvite_slotClaimed" formatted="false">Mes conseguido</string>
+    <string name="friendInvite_slotClaimed" formatted="false">Mes usado</string>
     <string name="friendInvite_slotWaiting" formatted="false">Esperando al día 2</string>
     <string name="friendInvite_slotOpen" formatted="false">Libre</string>
     <string name="friendInvite_copyCode" formatted="false">Copiar</string>

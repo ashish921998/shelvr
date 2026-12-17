@@ -1848,10 +1848,10 @@
     <string name="friendInvite_row" formatted="false">Freunde einladen</string>
     <string name="friendInvite_title" formatted="false">Shelvr teilen, Pro bekommen</string>
     <string name="friendInvite_body" formatted="false">Teile deinen Code. Wenn sich ein Freund damit anmeldet und an seinem zweiten Tag einen Ort speichert, bekommst du einen Monat Pro gratis.</string>
-    <string name="friendInvite_limit" formatted="false">Du kannst bis zu 3 Monate innerhalb von 12 Monaten bekommen. Jeder Platz wird ein Jahr später wieder frei.</string>
-    <string name="friendInvite_slotsSummary" formatted="false">%{claimed} von %{cap} Gratismonaten in den letzten 12 Monaten erhalten</string>
+    <string name="friendInvite_limit" formatted="false">Du kannst bis zu 3 Monate innerhalb von 12 Monaten bekommen. Jeder Platz wird ein Jahr nach dem Beanspruchen wieder frei.</string>
+    <string name="friendInvite_slotsSummary" formatted="false">%{claimed} von %{cap} Gratismonaten in den letzten 12 Monaten beansprucht</string>
     <string name="friendInvite_slotMonth" formatted="false">1 Monat</string>
-    <string name="friendInvite_slotClaimed" formatted="false">Monat erhalten</string>
+    <string name="friendInvite_slotClaimed" formatted="false">Monat beansprucht</string>
     <string name="friendInvite_slotWaiting" formatted="false">Wartet auf Tag 2</string>
     <string name="friendInvite_slotOpen" formatted="false">Frei</string>
     <string name="friendInvite_copyCode" formatted="false">Kopieren</string>
