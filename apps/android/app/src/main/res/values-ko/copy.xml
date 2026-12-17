@@ -1764,4 +1764,40 @@
     <string name="datePlan_savedGone" formatted="false">이 데이트는 더 이상 캘린더에 없어요.</string>
     <string name="datePlan_stop" formatted="false">%{number}번째 장소</string>
     <string name="tripPlanner_showUnplanned" formatted="false">미정 장소를 지도에 표시</string>
+    <string name="friendInvite_row" formatted="false">친구 초대</string>
+    <string name="friendInvite_title" formatted="false">Shelvr를 소개하고 Pro 받기</string>
+    <string name="friendInvite_body" formatted="false">코드를 공유하세요. 친구가 그 코드로 가입하고 둘째 날에 장소를 저장하면 Pro 1개월을 무료로 받아요.</string>
+    <string name="friendInvite_limit" formatted="false">1년에 최대 12개월까지 받을 수 있어요.</string>
+    <string name="friendInvite_alreadyPro" formatted="false">이미 Pro이거나 무료 체험 중인가요? 무료 1개월은 현재 플랜이 끝난 뒤 시작되므로, 플랜이 갱신되는 동안에는 보이지 않아요.</string>
+    <string name="friendInvite_codeLabel" formatted="false">내 코드</string>
+    <string name="friendInvite_share" formatted="false">초대 공유</string>
+    <string name="friendInvite_shareMessage" formatted="false">Shelvr 같이 써요. 릴스와 틱톡 속 장소를 지도에 저장해 줘요. 내 초대 코드는 %{code}: %{link}</string>
+    <plurals name="friendInvite_earnedCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">받은 개월 수: %{formattedCount}개월</item>
+    </plurals>
+    <plurals name="friendInvite_waitingCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">둘째 날을 기다리는 친구: %{formattedCount}명</item>
+    </plurals>
+    <string name="friendInvite_loadFailed" formatted="false">초대 코드를 불러오지 못했어요. 다시 시도하세요.</string>
+    <string name="friendInvite_redeemRow" formatted="false">초대 코드가 있나요?</string>
+    <string name="friendInvite_redeemTitle" formatted="false">초대 코드 입력</string>
+    <string name="friendInvite_redeemBody" formatted="false">친구가 보낸 코드를 입력하세요. 코드는 가입 후 7일 동안 쓸 수 있어요.</string>
+    <string name="friendInvite_redeemPlaceholder" formatted="false">초대 코드</string>
+    <string name="friendInvite_redeemSubmit" formatted="false">적용</string>
+    <string name="friendInvite_applied" formatted="false">코드를 추가했어요. Shelvr에 오신 걸 환영해요.</string>
+    <string name="friendInvite_notFound" formatted="false">일치하는 코드가 없어요. 확인 후 다시 시도하세요.</string>
+    <string name="friendInvite_ownCode" formatted="false">내 코드예요. 친구에게 공유해 주세요.</string>
+    <string name="friendInvite_alreadyRedeemed" formatted="false">이미 초대 코드를 사용했어요.</string>
+    <string name="friendInvite_tooLate" formatted="false">초대 코드는 가입 후 7일 이내에만 쓸 수 있어요.</string>
+    <string name="friendInvite_tryLater" formatted="false">시도 횟수가 너무 많아요. 내일 다시 시도하세요.</string>
+    <string name="friendInvite_unavailable" formatted="false">지금은 초대 코드를 사용할 수 없어요.</string>
+    <string name="friendInvite_redeemFailed" formatted="false">코드를 추가하지 못했어요. 연결을 확인하고 다시 시도하세요.</string>
+    <string name="placeSearch_title" formatted="false">장소 추가</string>
+    <string name="placeSearch_prompt" formatted="false">장소 검색</string>
+    <string name="placeSearch_searching" formatted="false">장소를 찾는 중…</string>
+    <string name="placeSearch_pick" formatted="false">저장할 장소를 선택하세요</string>
+    <string name="placeSearch_none" formatted="false">장소를 찾을 수 없음</string>
+    <string name="placeSearch_noneDetail" formatted="false">아무것도 저장되지 않았습니다.</string>
+    <string name="placeSearch_failed" formatted="false">검색할 수 없습니다. 다시 시도하세요</string>
+    <string name="placeSearch_saved" formatted="false">%{name} 저장됨</string>
 </resources>

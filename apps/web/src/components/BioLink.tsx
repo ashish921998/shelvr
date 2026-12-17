@@ -4,10 +4,11 @@ import Image from "next/image";
 import { useEffect } from "react";
 
 import AppStoreButton from "@/components/AppStoreButton";
+import PlayStoreButton from "@/components/PlayStoreButton";
 import AndroidWaitlist from "@/components/home/AndroidWaitlist";
 import { captureWebAnalyticsEvent } from "@/lib/analytics";
 import { arrivalCampaign } from "@/lib/appStore";
-import { useAppStoreLink, useArrivalCampaign } from "@/lib/appStoreLink";
+import { useAppStoreLink } from "@/lib/appStoreLink";
 import { useBrowserValue } from "@/lib/browserValue";
 import {
   CHROME_TRIED_PARAM,
@@ -90,7 +91,7 @@ export default function BioLink({
       ) : (
         <div className="mt-8 flex w-full max-w-[380px] flex-col items-center gap-4 [&>a]:w-full">
           {platform === "android" ? (
-            <PlayStoreButton />
+            <PlayStoreButton source="bio" />
           ) : (
             <AppStoreButton source="bio" />
           )}
@@ -227,24 +228,6 @@ function InAppOverlay({
         )}
       </p>
     </div>
-  );
-}
-
-function PlayStoreButton() {
-  const campaign = useArrivalCampaign("web_bio");
-  return (
-    <a
-      href={playStoreUrl(campaign)}
-      onClick={() =>
-        captureWebAnalyticsEvent("play_store_clicked", {
-          source: "bio",
-          campaign,
-        })
-      }
-      className="inline-flex min-h-14 items-center justify-center rounded-xl bg-[#111] px-6 text-lg font-semibold text-white"
-    >
-      Get it on Google Play
-    </a>
   );
 }
 

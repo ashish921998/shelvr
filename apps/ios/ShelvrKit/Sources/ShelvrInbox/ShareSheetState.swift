@@ -5,6 +5,7 @@ public enum ShareSheetState: Sendable {
   case checking(operationID: String), finding(operationID: String, ShareResult)
   case pending(operationID: String), unknown(operationID: String)
   case progressUnavailable, failed, empty, skipped, found(ShareResult)
+  case searchingPlaces, places([PickedPlace]), noPlace, searchFailed
 
   public var pollingID: String? {
     switch self {
@@ -28,11 +29,11 @@ public enum ShareSheetState: Sendable {
 
   public var action: Action? {
     switch self {
-    case .reading, .sending: nil
-    case .confirm: .publish
-    case .inputFailed: .retryInput
+    case .reading, .sending, .searchingPlaces: nil
+    case .confirm, .places: .publish
+    case .inputFailed, .searchFailed: .retryInput
     case .pending(let id), .unknown(let id): .checkAgain(id)
-    case .checking, .finding, .queued, .unavailable, .progressUnavailable, .empty, .skipped, .failed, .found: .done
+    case .checking, .finding, .queued, .unavailable, .progressUnavailable, .empty, .skipped, .failed, .found, .noPlace: .done
     }
   }
 
@@ -76,6 +77,14 @@ public enum ShareSheetState: Sendable {
     }
   }
 
+  public init(_ outcome: PlaceSearch.Outcome) {
+    switch outcome {
+    case .found(let places): self = .places(places)
+    case .none: self = .noPlace
+    case .failed: self = .searchFailed
+    }
+  }
+
   public func autoCloses(voiceOver: Bool) -> Bool {
     guard case .found(let result) = self else { return false }
     return !voiceOver && !result.partial && result.hiddenCount == 0
@@ -96,6 +105,10 @@ public enum ShareSheetState: Sendable {
     case .found(let result): copy("spots.count", count: result.spots.count)
     case .queued(let signedIn): copy(signedIn ? "share.queued" : "share.queuedSignIn")
     case .inputFailed, .unavailable: copy("share.itemFailure")
+    case .searchingPlaces: copy("placeSearch.searching")
+    case .places: copy("placeSearch.pick")
+    case .noPlace: copy("placeSearch.none")
+    case .searchFailed: copy("placeSearch.failed")
     }
   }
 
@@ -106,6 +119,8 @@ public enum ShareSheetState: Sendable {
       return retryHelp(copy)
     case .skipped:
       return copy("share.placesSkipped")
+    case .noPlace:
+      return copy("placeSearch.noneDetail")
     case .found(let result) where result.partial:
       return copy("share.partialFound") + " " + retryHelp(copy)
     case .empty:
