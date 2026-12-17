@@ -70,9 +70,13 @@ import SwiftUI
 
   private nonisolated static func lookAround(appleId: String?, at point: CLLocationCoordinate2D?, size: CGFloat) async throws -> UIImage? {
     var scene: MKLookAroundScene?
-    if let raw = appleId, let identifier = MKMapItem.Identifier(rawValue: raw),
-      let item = try? await MKMapItemRequest(mapItemIdentifier: identifier).mapItem {
-      scene = try? await MKLookAroundSceneRequest(mapItem: item).scene
+    if let raw = appleId, let identifier = MKMapItem.Identifier(rawValue: raw) {
+      do {
+        let item = try await MKMapItemRequest(mapItemIdentifier: identifier).mapItem
+        scene = try await MKLookAroundSceneRequest(mapItem: item).scene
+      } catch let error as MKError where error.code == .placemarkNotFound {
+      } catch where point != nil {
+      }
     }
     if scene == nil, let point {
       scene = try await MKLookAroundSceneRequest(coordinate: point).scene
