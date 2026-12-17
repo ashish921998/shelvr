@@ -75,16 +75,16 @@ struct FriendInviteSheet: View {
     let shape = RoundedRectangle(cornerRadius: ShelvrStyle.Radius.card, style: .continuous)
     return VStack(alignment: .leading, spacing: ShelvrStyle.Space.inset) {
       VStack(alignment: .leading, spacing: ShelvrStyle.Space.tight) {
-        Text(copy("friendInvite.slotsSummary", ["claimed": "\(min(state.claimedThisYear, state.yearlyCap))", "cap": "\(state.yearlyCap)"]))
+        Text(copy("friendInvite.slotsSummary", ["claimed": "\(state.claimed(at: .now))", "cap": "\(state.yearlyCap)"]))
           .font(.title3.bold())
         Text(copy("friendInvite.limit")).font(.subheadline).foregroundStyle(palette.muted)
       }
       HStack(alignment: .top, spacing: ShelvrStyle.Space.related) {
-        ForEach(Array(state.slots.enumerated()), id: \.offset) { _, slot in
+        ForEach(Array(state.slots(at: .now).enumerated()), id: \.offset) { _, slot in
           InviteSlotView(slot: slot)
         }
       }
-      if state.pendingFriends > 0, state.claimedThisYear < state.yearlyCap {
+      if state.pendingFriends > 0, state.claimed(at: .now) < state.yearlyCap {
         Text(copy("friendInvite.waitingCount", count: state.pendingFriends)).font(.subheadline).foregroundStyle(palette.primaryText)
       }
     }

@@ -6,23 +6,27 @@ public nonisolated struct InviteState: Decodable, Equatable, Sendable {
   public let earnedMonths: Int
   public let pendingFriends: Int
   public let yearlyCap: Int
-  public let claimedThisYear: Int
+  public let claimsCountUntil: [Double]
 
   public init(
     code: String?, redeemUntil: Double?, earnedMonths: Int, pendingFriends: Int,
-    yearlyCap: Int, claimedThisYear: Int
+    yearlyCap: Int, claimsCountUntil: [Double]
   ) {
     self.code = code
     self.redeemUntil = redeemUntil
     self.earnedMonths = earnedMonths
     self.pendingFriends = pendingFriends
     self.yearlyCap = yearlyCap
-    self.claimedThisYear = claimedThisYear
+    self.claimsCountUntil = claimsCountUntil
   }
 
-  public var slots: [InviteSlot] {
+  public func claimed(at date: Date) -> Int {
+    min(claimsCountUntil.filter { $0 > date.timeIntervalSince1970 * 1000 }.count, max(yearlyCap, 0))
+  }
+
+  public func slots(at date: Date) -> [InviteSlot] {
     let cap = max(yearlyCap, 0)
-    let claimed = min(max(claimedThisYear, 0), cap)
+    let claimed = claimed(at: date)
     let waiting = min(max(pendingFriends, 0), cap - claimed)
     return Array(repeating: .claimed, count: claimed)
       + Array(repeating: .waiting, count: waiting)
@@ -106,7 +110,7 @@ public nonisolated enum InviteAudience: String, Equatable, Sendable {
 
   public init(plan: FirstPlan?) {
     guard let plan else { self = .anyone; return }
-    if !plan.trip { self = plan.style == nil ? .anyone : .partner; return }
+    if !plan.trip { self = .partner; return }
     switch plan.party {
     case .couple: self = .partner
     case .friends: self = .crew

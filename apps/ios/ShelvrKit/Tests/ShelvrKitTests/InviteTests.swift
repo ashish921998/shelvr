@@ -3,17 +3,17 @@ import Testing
 @testable import ShelvrKit
 
 @Test func inviteRedeemRowShowsOnlyBeforeTheDeadline() {
-  let state = InviteState(code: nil, redeemUntil: 2_000_000, earnedMonths: 0, pendingFriends: 0, yearlyCap: 3, claimedThisYear: 0)
+  let state = InviteState(code: nil, redeemUntil: 2_000_000, earnedMonths: 0, pendingFriends: 0, yearlyCap: 3, claimsCountUntil: [])
   #expect(state.canRedeem(at: Date(timeIntervalSince1970: 1_999)))
   #expect(!state.canRedeem(at: Date(timeIntervalSince1970: 2_000)))
-  #expect(!InviteState(code: nil, redeemUntil: nil, earnedMonths: 0, pendingFriends: 0, yearlyCap: 3, claimedThisYear: 0).canRedeem(at: .now))
+  #expect(!InviteState(code: nil, redeemUntil: nil, earnedMonths: 0, pendingFriends: 0, yearlyCap: 3, claimsCountUntil: []).canRedeem(at: .now))
 }
 
 @Test func inviteRedeemRowKnowsWhenItCloses() {
-  let state = InviteState(code: nil, redeemUntil: 2_000_000, earnedMonths: 0, pendingFriends: 0, yearlyCap: 3, claimedThisYear: 0)
+  let state = InviteState(code: nil, redeemUntil: 2_000_000, earnedMonths: 0, pendingFriends: 0, yearlyCap: 3, claimsCountUntil: [])
   #expect(state.secondsUntilRedeemCloses(at: Date(timeIntervalSince1970: 1_500)) == 500)
   #expect(state.secondsUntilRedeemCloses(at: Date(timeIntervalSince1970: 2_000)) == nil)
-  #expect(InviteState(code: nil, redeemUntil: nil, earnedMonths: 0, pendingFriends: 0, yearlyCap: 3, claimedThisYear: 0).secondsUntilRedeemCloses(at: .now) == nil)
+  #expect(InviteState(code: nil, redeemUntil: nil, earnedMonths: 0, pendingFriends: 0, yearlyCap: 3, claimsCountUntil: []).secondsUntilRedeemCloses(at: .now) == nil)
 }
 
 @Test func inviteStatusesDecodeAndMapToCopyKeys() throws {
@@ -46,8 +46,13 @@ import Testing
   #expect(result.code == "AB2CDE3F")
 }
 
-private func slotState(pending: Int, claimed: Int) -> [InviteSlot] {
-  InviteState(code: nil, redeemUntil: nil, earnedMonths: claimed, pendingFriends: pending, yearlyCap: 3, claimedThisYear: claimed).slots
+private let slotClock = Date(timeIntervalSince1970: 1_000_000)
+
+private func slotState(pending: Int, claimed: Int, expired: Int = 0) -> [InviteSlot] {
+  let now = slotClock.timeIntervalSince1970 * 1000
+  let counting = Array(repeating: now + 1, count: claimed) + Array(repeating: now - 1, count: expired)
+  return InviteState(code: nil, redeemUntil: nil, earnedMonths: claimed, pendingFriends: pending, yearlyCap: 3, claimsCountUntil: counting)
+    .slots(at: slotClock)
 }
 
 @Test func inviteSlotsFillClaimedThenWaitingThenOpen() {
@@ -56,6 +61,7 @@ private func slotState(pending: Int, claimed: Int) -> [InviteSlot] {
   #expect(slotState(pending: 5, claimed: 1) == [.claimed, .waiting, .waiting])
   #expect(slotState(pending: 2, claimed: 3) == [.claimed, .claimed, .claimed])
   #expect(slotState(pending: 0, claimed: 9) == [.claimed, .claimed, .claimed])
+  #expect(slotState(pending: 0, claimed: 1, expired: 2) == [.claimed, .open, .open])
 }
 
 private func audience(goal: String?, style: FirstPlan.Style? = nil, party: FirstPlan.Party? = nil) -> InviteAudience {
@@ -69,7 +75,7 @@ private func audience(goal: String?, style: FirstPlan.Style? = nil, party: First
 @Test func inviteAudienceFollowsTheOnboardingPlan() {
   #expect(InviteAudience(plan: nil) == .anyone)
   #expect(audience(goal: "date", style: .dinner) == .partner)
-  #expect(audience(goal: nil) == .anyone)
+  #expect(audience(goal: "date") == .partner)
   #expect(audience(goal: "travel", party: .couple) == .partner)
   #expect(audience(goal: "travel", party: .friends) == .crew)
   #expect(audience(goal: "travel", party: .family) == .family)
