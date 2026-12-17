@@ -184,3 +184,22 @@ func titlesADinnerByWhatComesAfter(category: String?, name: String, title: Strin
   #expect(!plan.matches([other]))
   #expect(!plan.hasSamePlaces([other]))
 }
+
+@Test func aSavedDateKeepsItsTimeAndOlderRowsReadWithout() throws {
+  let json = #"{"_id":"p","city":"Paris","date":"2027-03-28","stops":[],"time":{"minute":1140,"timeZone":"Europe/Paris"}}"#
+  let plan = try JSONDecoder().decode(SavedDatePlan.self, from: Data(json.utf8))
+  #expect(plan.time == SavedDateTime(minute: 19 * 60, timeZone: "Europe/Paris"))
+  let older = try JSONDecoder().decode(SavedDatePlan.self, from: Data(#"{"_id":"p","city":"Paris","date":"2027-03-28","stops":[]}"#.utf8))
+  #expect(older.time == nil)
+  #expect(SavedDateTime(minute: 19 * 60, timeZone: "Europe/Paris").arguments.count == 2)
+  #expect(SavedDateTime(minute: 19 * 60).arguments.count == 1)
+}
+
+@Test func aDateTimeStaysOnTheCityClockAcrossDaylightSaving() throws {
+  let dinner = SavedDateTime(minute: 19 * 60, timeZone: "Europe/Paris")
+  let iso = ISO8601DateFormatter()
+  #expect(dinner.instant(on: try day("2027-03-27")) == iso.date(from: "2027-03-27T18:00:00Z"))
+  #expect(dinner.instant(on: try day("2027-03-28")) == iso.date(from: "2027-03-28T17:00:00Z"))
+  #expect(dinner.instant(on: try day("2027-10-31")) == iso.date(from: "2027-10-31T18:00:00Z"))
+  #expect(SavedDateTime(minute: 19 * 60).instant(on: try day("2027-03-28")) == nil)
+}
