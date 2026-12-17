@@ -9,7 +9,7 @@ class PlanCalendarPropertyTest {
     private data class Venue(val name: String, val lat: Double, val lng: Double, val appleId: String?)
 
     private val addresses = listOf(41.39 to 2.17, 41.40 to 2.18)
-    private val names = listOf("Bar", "Café  Central", " Café Central", "Café\uFEFFCentral", "Café\u001FCentral", "Café", "Café\u001F", "Bodega", "Long ".repeat(30))
+    private val names = listOf("Bar", "Café  Central", " Café Central", "Café\uFEFFCentral", "Café\u001FCentral", "Café", "Café\u001F", "Café\u180ECentral", "Bodega", "Long ".repeat(30))
     private val appleIds = listOf("I1", "I2", "I3", null)
 
     private fun Random.venue(): Venue {
