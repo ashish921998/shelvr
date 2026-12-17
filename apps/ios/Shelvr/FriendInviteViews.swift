@@ -7,50 +7,57 @@ struct FriendInviteSheet: View {
   @Environment(\.copy) private var copy
   @Environment(\.palette) private var palette
   @Environment(\.dismiss) private var dismiss
-  @State private var code: String?
-  @State private var failed = false
+  @State private var createFailed = false
 
   var body: some View {
     NavigationStack {
-      ScrollView {
-        VStack(alignment: .leading, spacing: ShelvrStyle.Space.inset) {
-          Text(copy("friendInvite.title")).font(.title2.bold())
+      PaletteForm {
+        Section {
           Text(copy("friendInvite.body"))
-          Text(copy("friendInvite.limit")).foregroundStyle(palette.muted)
-          Text(copy("friendInvite.alreadyPro")).font(.footnote).foregroundStyle(palette.muted)
-          if let code {
-            VStack(alignment: .leading, spacing: ShelvrStyle.Space.tight) {
-              Text(copy("friendInvite.codeLabel")).font(.footnote.weight(.semibold)).foregroundStyle(palette.muted)
-              Text(code).font(.title.monospaced().bold()).textSelection(.enabled)
-                .accessibilityIdentifier("invite-code")
-            }
-            ShareLink(item: copy("friendInvite.shareMessage", ["code": code, "link": InviteLink.url(code: code).absoluteString])) {
-              Text(copy("friendInvite.share"))
-            }.buttonStyle(ShelvrPrimaryStyle())
-          } else if failed {
+        } footer: {
+          VStack(alignment: .leading, spacing: ShelvrStyle.Space.tight) {
+            Text(copy("friendInvite.limit"))
+            Text(copy("friendInvite.alreadyPro"))
+          }
+        }
+        Section(copy("friendInvite.codeLabel")) {
+          if let code = state.code {
+            Text(code).font(.title.monospaced().bold()).textSelection(.enabled)
+              .accessibilityIdentifier("invite-code")
+          } else if createFailed {
             Text(copy("friendInvite.loadFailed")).foregroundStyle(palette.danger)
-            Button(copy("common.retry")) { Task { await load() } }.buttonStyle(ShelvrPrimaryStyle(compact: true))
+            Button(copy("common.retry")) { Task { await create() } }
           } else {
             ProgressView().frame(maxWidth: .infinity)
           }
-          if state.earnedMonths > 0 { Text(copy("friendInvite.earnedCount", count: state.earnedMonths)) }
-          if state.pendingFriends > 0 { Text(copy("friendInvite.waitingCount", count: state.pendingFriends)) }
         }
-        .padding(ShelvrStyle.Space.screen)
+        if state.earnedMonths > 0 || state.pendingFriends > 0 {
+          Section {
+            if state.earnedMonths > 0 { Text(copy("friendInvite.earnedCount", count: state.earnedMonths)) }
+            if state.pendingFriends > 0 { Text(copy("friendInvite.waitingCount", count: state.pendingFriends)) }
+          }
+        }
       }
-      .background(palette.background.ignoresSafeArea())
+      .sheetTitle(copy("friendInvite.title"))
       .toolbar { ToolbarItem(placement: .confirmationAction) { Button(copy("common.done")) { dismiss() } } }
-      .navigationBarTitleDisplayMode(.inline)
+      .safeAreaInset(edge: .bottom) {
+        if let code = state.code {
+          ShareLink(item: copy("friendInvite.shareMessage", ["code": code, "link": InviteLink.url(code: code).absoluteString])) {
+            Text(copy("friendInvite.share"))
+          }
+          .buttonStyle(ShelvrPrimaryStyle())
+          .padding(.horizontal, ShelvrStyle.Space.screen)
+          .padding(.vertical, ShelvrStyle.Space.tight)
+        }
+      }
+      .task { if state.code == nil { await create() } }
     }
-    .task { code = state.code; if code == nil { await load() } }
   }
 
-  private func load() async {
-    failed = false
-    do {
-      let created: InviteCode = try await backend.client.mutation("invites:createInviteCode")
-      code = created.code
-    } catch { if !Task.isCancelled { failed = true } }
+  private func create() async {
+    createFailed = false
+    do { try await backend.client.mutation("invites:createInviteCode") }
+    catch { if !Task.isCancelled { createFailed = true } }
   }
 }
 

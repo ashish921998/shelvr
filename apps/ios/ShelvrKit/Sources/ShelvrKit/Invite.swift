@@ -19,10 +19,6 @@ public nonisolated struct InviteState: Decodable, Equatable, Sendable {
   }
 }
 
-public nonisolated struct InviteCode: Decodable, Equatable, Sendable {
-  public let code: String
-}
-
 public nonisolated enum InviteRedeemStatus: String, Decodable, Sendable {
   case applied
   case notFound = "not_found"
