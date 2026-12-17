@@ -93,6 +93,7 @@ struct TripDayCard: View {
   let day: Int
   let open: () -> Void
   @Environment(\.copy) private var copy
+  @Environment(\.locale) private var locale
   @Environment(\.palette) private var palette
 
   var body: some View {
@@ -105,7 +106,7 @@ struct TripDayCard: View {
             Circle().fill(palette.tripDay(day)).frame(width: 10, height: 10).accessibilityHidden(true)
             Text(title).font(.headline).foregroundStyle(palette.foreground)
           }
-          Text(stops.isEmpty ? copy("tripSetup.emptyDay") : copy("homePlaces.spotCount", count: stops.count))
+          Text(stops.isEmpty ? copy("tripSetup.emptyDay") : details(stops))
             .font(.subheadline).foregroundStyle(palette.muted)
           if let date = trip.date(ofDay: day) {
             Text(date.formatted(.dateTime.weekday(.wide).month(.abbreviated).day().locale(Locale(identifier: copy.locale))))
@@ -125,6 +126,13 @@ struct TripDayCard: View {
     .accessibilityHint(day == 0 ? copy("tripPlanner.showUnplanned") : copy("tripPlanner.showDay", ["day": day.formatted()]))
   }
 
+  private func details(_ stops: [CityTrip.Stop]) -> String {
+    let spots = copy("homePlaces.spotCount", count: stops.count)
+    let km = day > 0 ? trip.timeline(for: day).km : 0
+    guard km >= 0.1 else { return spots }
+    return TripTimeText.distance(km, locale: locale) + " · " + spots
+  }
+
   private var title: String {
     day == 0 ? copy("tripPlanner.unplanned") : copy("trip.dayTab", ["day": day.formatted()])
   }
@@ -132,12 +140,12 @@ struct TripDayCard: View {
   private func photos(_ stops: [CityTrip.Stop]) -> some View {
     HStack(spacing: -10) {
       ForEach(Array(stops.prefix(3).enumerated()), id: \.element.id) { index, stop in
-        PlacePhoto(source: .lookAround(stop.mapPlace(in: trip.city), size: 52)) {
+        PlacePhoto(source: .venue(stop.mapPlace(in: trip.city), size: TripCard.photo)) {
           palette.tripDay(day).opacity(0.22).overlay {
             Text((index + 1).formatted()).font(.caption.bold()).foregroundStyle(palette.foreground)
           }
         }
-        .frame(width: 52, height: 52)
+        .frame(width: TripCard.photo, height: TripCard.photo)
         .clipShape(RoundedRectangle(cornerRadius: ShelvrStyle.Radius.tile, style: .continuous))
         .overlay { RoundedRectangle(cornerRadius: ShelvrStyle.Radius.tile, style: .continuous).strokeBorder(palette.surface, lineWidth: 2) }
       }
