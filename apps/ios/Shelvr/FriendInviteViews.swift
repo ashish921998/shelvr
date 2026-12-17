@@ -59,7 +59,7 @@ struct FriendInviteSheet: View {
             .strokeBorder(palette.border, style: StrokeStyle(lineWidth: 2, dash: [6, 5]))
             .background(Circle().fill(palette.surface))
             .frame(width: 84, height: 84)
-            .overlay { Image(systemName: "questionmark").font(.system(size: 34, weight: .bold, design: .rounded)).foregroundStyle(palette.muted) }
+            .overlay { Image(systemName: "questionmark").font(.largeTitle.weight(.bold)).foregroundStyle(palette.muted) }
             .accessibilityHidden(true)
         }
         .padding(.top, ShelvrStyle.Space.related)
