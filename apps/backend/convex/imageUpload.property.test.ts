@@ -83,7 +83,13 @@ describe("photo uploads", () => {
           expect(photos + pending).toBeLessThanOrEqual(MAX_PHOTOS_PER_ACCOUNT);
         },
       ),
-      { numRuns: 8 },
+      {
+        numRuns: 8,
+        examples: [
+          [0, 1],
+          [2, 4],
+        ],
+      },
     );
     expect(refused).toBeGreaterThan(0);
   }, 60_000);
