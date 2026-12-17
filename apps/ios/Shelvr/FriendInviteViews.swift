@@ -24,7 +24,7 @@ struct FriendInviteSheet: View {
               Text(code).font(.title.monospaced().bold()).textSelection(.enabled)
                 .accessibilityIdentifier("invite-code")
             }
-            ShareLink(item: copy("friendInvite.shareMessage", ["code": code, "link": InviteLink.url(code: code)?.absoluteString ?? ""])) {
+            ShareLink(item: copy("friendInvite.shareMessage", ["code": code, "link": InviteLink.url(code: code).absoluteString])) {
               Text(copy("friendInvite.share"))
             }.buttonStyle(ShelvrPrimaryStyle())
           } else if failed {

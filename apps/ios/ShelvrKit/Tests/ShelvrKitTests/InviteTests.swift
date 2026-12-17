@@ -31,5 +31,5 @@ import Testing
 }
 
 @Test func inviteLinkUsesTheCode() {
-  #expect(InviteLink.url(code: "ABC123")?.absoluteString == "https://tryshelvr.app/invite/ABC123")
+  #expect(InviteLink.url(code: "ABC123").absoluteString == "https://tryshelvr.app/invite/ABC123")
 }
