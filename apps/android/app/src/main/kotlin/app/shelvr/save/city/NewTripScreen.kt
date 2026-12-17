@@ -147,9 +147,11 @@ fun NewTripScreen(city: String, listId: String?, navigator: CityNavigator) {
                 } else {
                     PrimaryButton(stringResource(R.string.trip_start), {
                         message = null
-                        val call = CityCalls.planTrip(
-                            city, days, pace, INTERESTS.filter { it in interests },
-                            if (dated) LocalDate.parse(start) else null, stay.trim(), backend.locale, listId,
+                        val call = creation.submission.stamp(
+                            CityCalls.planTrip(
+                                city, days, pace, INTERESTS.filter { it in interests },
+                                if (dated) LocalDate.parse(start) else null, stay.trim(), backend.locale, listId,
+                            ),
                         )
                         creation.start { backend.act<TripPlanResult>(call).tripId }
                     }, Modifier.testTag("trip_generate"))

@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import app.shelvr.kit.city.TripSubmission
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -17,6 +18,7 @@ sealed interface TripOutcome {
 }
 
 class TripCreation : ViewModel() {
+    val submission = TripSubmission()
     var running by mutableStateOf(false)
         private set
     var outcome by mutableStateOf<TripOutcome?>(null)
@@ -28,7 +30,10 @@ class TripCreation : ViewModel() {
         outcome = null
         viewModelScope.launch {
             outcome = try {
-                work()?.let { TripOutcome.Created(it) } ?: TripOutcome.Empty
+                work()?.let {
+                    submission.finish()
+                    TripOutcome.Created(it)
+                } ?: TripOutcome.Empty
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
