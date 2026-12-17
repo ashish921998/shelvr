@@ -167,7 +167,7 @@ fun DatePlanScreen(city: String, listId: String?, day: PlanDay?, navigator: City
             }
             when (val current = if (planning.running) DateState.Planning else state) {
                 is DateState.Picking -> if (noKinds) {
-                    NoKinds(city, { picking = true }, openOther?.let { open -> { open("/add-spots") } })
+                    NoKinds(city, current, { picking = true }, openOther?.let { open -> { open("/add-spots") } })
                 } else {
                     KindPicker(current, { picking = true }, ::generate)
                 }
@@ -205,13 +205,13 @@ fun DatePlanScreen(city: String, listId: String?, day: PlanDay?, navigator: City
 }
 
 @Composable
-private fun NoKinds(city: String, pickFirst: () -> Unit, addSpots: (() -> Unit)?) {
+private fun NoKinds(city: String, state: DateState.Picking, pickFirst: () -> Unit, addSpots: (() -> Unit)?) {
     val backend = rememberCityBackend()
     val starts = backend.collect<List<DateStart>>(CityCalls.dateStarts(city, null), city).value
     val hasStarts = starts is Loaded.Ready && starts.value.isNotEmpty()
     Column(Modifier.fillMaxWidth().padding(16.dp).testTag("date_no_kinds"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        EmptyState(Icons.Filled.Favorite, stringResource(R.string.date_no_anchor_title), copy(R.string.datePlan_needsSaves, "city" to city))
-        if (hasStarts) PrimaryButton(stringResource(R.string.date_pick_first), pickFirst, Modifier.fillMaxWidth().testTag("date_no_kinds_pick_first"))
+        EmptyState(Icons.Filled.Favorite, stringResource(R.string.datePlan_noAnchorTitle), copy(R.string.datePlan_needsSaves, "city" to city))
+        if (hasStarts) PrimaryButton(stringResource(R.string.datePlan_pickFirst), pickFirst, Modifier.fillMaxWidth().testTag("date_no_kinds_pick_first"))
         addSpots?.let { add ->
             if (hasStarts) {
                 OutlinedButton(onClick = add, modifier = Modifier.fillMaxWidth().testTag("date_no_kinds_add")) { Text(stringResource(R.string.addSheet_title)) }
@@ -219,6 +219,8 @@ private fun NoKinds(city: String, pickFirst: () -> Unit, addSpots: (() -> Unit)?
                 PrimaryButton(stringResource(R.string.addSheet_title), add, Modifier.fillMaxWidth().testTag("date_no_kinds_add"))
             }
         }
+        if (state.failed) Text(stringResource(R.string.date_failed), color = MaterialTheme.colorScheme.error)
+        if (state.proRequired) ProRequiredNote()
     }
 }
 
