@@ -21,16 +21,15 @@ public nonisolated struct InviteState: Decodable, Equatable, Sendable {
   }
 
   public func claimed(at date: Date) -> Int {
-    min(claimsCountUntil.filter { $0 > date.timeIntervalSince1970 * 1000 }.count, max(yearlyCap, 0))
+    min(claimsCountUntil.filter { $0 > date.timeIntervalSince1970 * 1000 }.count, yearlyCap)
   }
 
   public func slots(at date: Date) -> [InviteSlot] {
-    let cap = max(yearlyCap, 0)
     let claimed = claimed(at: date)
-    let waiting = min(max(pendingFriends, 0), cap - claimed)
+    let waiting = min(pendingFriends, yearlyCap - claimed)
     return Array(repeating: .claimed, count: claimed)
       + Array(repeating: .waiting, count: waiting)
-      + Array(repeating: .open, count: cap - claimed - waiting)
+      + Array(repeating: .open, count: yearlyCap - claimed - waiting)
   }
 
   public func canRedeem(at date: Date) -> Bool {
@@ -105,7 +104,7 @@ public nonisolated enum InviteLink {
   }
 }
 
-public nonisolated enum InviteAudience: String, Equatable, Sendable {
+public nonisolated enum InviteAudience: String, CaseIterable, Equatable, Sendable {
   case anyone, partner, crew, family
 
   public init(plan: FirstPlan?) {
@@ -119,7 +118,12 @@ public nonisolated enum InviteAudience: String, Equatable, Sendable {
     }
   }
 
-  public func copyKey(_ base: String) -> String {
-    self == .anyone ? base : base + rawValue.prefix(1).uppercased() + rawValue.dropFirst()
+  public var copyKeys: (title: String, body: String, share: String, shareMessage: String) {
+    switch self {
+    case .anyone: ("friendInvite.title", "friendInvite.body", "friendInvite.share", "friendInvite.shareMessage")
+    case .partner: ("friendInvite.titlePartner", "friendInvite.bodyPartner", "friendInvite.sharePartner", "friendInvite.shareMessagePartner")
+    case .crew: ("friendInvite.titleCrew", "friendInvite.bodyCrew", "friendInvite.shareCrew", "friendInvite.shareMessageCrew")
+    case .family: ("friendInvite.titleFamily", "friendInvite.bodyFamily", "friendInvite.shareFamily", "friendInvite.shareMessageFamily")
+    }
   }
 }

@@ -83,8 +83,14 @@ private func audience(goal: String?, style: FirstPlan.Style? = nil, party: First
   #expect(audience(goal: "travel") == .anyone)
 }
 
-@Test func inviteAudiencePicksItsCopyKey() {
-  #expect(InviteAudience.anyone.copyKey("friendInvite.title") == "friendInvite.title")
-  #expect(InviteAudience.partner.copyKey("friendInvite.title") == "friendInvite.titlePartner")
-  #expect(InviteAudience.crew.copyKey("friendInvite.shareMessage") == "friendInvite.shareMessageCrew")
+@Test func everyInviteAudienceKeyIsInTheEnglishCatalog() throws {
+  let english = try #require(
+    try JSONSerialization.jsonObject(with: Data(contentsOf: CopyTests.locales.appending(path: "en.json")))
+      as? [String: Any])
+  for audience in InviteAudience.allCases {
+    let keys = audience.copyKeys
+    for key in [keys.title, keys.body, keys.share, keys.shareMessage] {
+      #expect(english[key] != nil, "\(audience) uses missing key \(key)")
+    }
+  }
 }
