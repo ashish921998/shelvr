@@ -1929,16 +1929,18 @@
     <string name="friendInvite_row" formatted="false">Convidar amigos</string>
     <string name="friendInvite_title" formatted="false">Indique o Shelvr, ganhe Pro</string>
     <string name="friendInvite_body" formatted="false">Compartilhe seu código. Quando um amigo entrar com ele e salvar um lugar no segundo dia, você ganha um mês de Pro grátis.</string>
-    <string name="friendInvite_limit" formatted="false">Você pode ganhar até 12 meses por ano.</string>
+    <string name="friendInvite_limit" formatted="false">Você pode ganhar até 3 meses por ano.</string>
+    <string name="friendInvite_slotsSummary" formatted="false">%{claimed} de %{cap} meses grátis ganhos neste ano</string>
+    <string name="friendInvite_slotMonth" formatted="false">1 mês</string>
+    <string name="friendInvite_slotClaimed" formatted="false">Mês ganho</string>
+    <string name="friendInvite_slotWaiting" formatted="false">Aguardando o dia 2</string>
+    <string name="friendInvite_slotOpen" formatted="false">Livre</string>
+    <string name="friendInvite_copyCode" formatted="false">Copiar</string>
+    <string name="friendInvite_copied" formatted="false">Copiado</string>
     <string name="friendInvite_alreadyPro" formatted="false">Já tem Pro ou um teste grátis? Seu mês grátis começa quando ele terminar, então você não vai vê-lo enquanto seu plano renovar.</string>
     <string name="friendInvite_codeLabel" formatted="false">Seu código</string>
     <string name="friendInvite_share" formatted="false">Compartilhar convite</string>
     <string name="friendInvite_shareMessage" formatted="false">Vem pro Shelvr. Ele salva num mapa os lugares de reels e TikToks. Meu código de convite é %{code}: %{link}</string>
-    <plurals name="friendInvite_earnedCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
-        <item quantity="one">%{formattedCount} mês ganho</item>
-        <item quantity="many">%{formattedCount} meses ganhos</item>
-        <item quantity="other">%{formattedCount} meses ganhos</item>
-    </plurals>
     <plurals name="friendInvite_waitingCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
         <item quantity="one">%{formattedCount} amigo esperando o dia 2</item>
         <item quantity="many">%{formattedCount} amigos esperando o dia 2</item>

@@ -1845,15 +1845,18 @@
   "friendInvite.row": "Invite friends",
   "friendInvite.title": "Give Shelvr, get Pro",
   "friendInvite.body": "Share your code. When a friend joins with it and saves a place on their second day, you get a free month of Pro.",
-  "friendInvite.limit": "You can earn up to 12 months a year.",
+  "friendInvite.limit": "You can earn up to 3 months a year.",
+  "friendInvite.slotsSummary": "%{claimed} of %{cap} free months claimed this year",
+  "friendInvite.slotMonth": "1 month",
+  "friendInvite.slotClaimed": "Month claimed",
+  "friendInvite.slotWaiting": "Waiting for day 2",
+  "friendInvite.slotOpen": "Open",
+  "friendInvite.copyCode": "Copy",
+  "friendInvite.copied": "Copied",
   "friendInvite.alreadyPro": "Already on Pro or a free trial? Your free month starts when it ends, so you won't see it while your plan renews.",
   "friendInvite.codeLabel": "Your code",
   "friendInvite.share": "Share invite",
   "friendInvite.shareMessage": "Join me on Shelvr. It saves the places from reels and TikToks to a map. My invite code is %{code}: %{link}",
-  "friendInvite.earnedCount": {
-    "one": "%{formattedCount} month earned",
-    "other": "%{formattedCount} months earned"
-  },
   "friendInvite.waitingCount": {
     "one": "%{formattedCount} friend waiting for day 2",
     "other": "%{formattedCount} friends waiting for day 2"

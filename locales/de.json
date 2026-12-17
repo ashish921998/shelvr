@@ -1845,15 +1845,18 @@
   "friendInvite.row": "Freunde einladen",
   "friendInvite.title": "Shelvr teilen, Pro bekommen",
   "friendInvite.body": "Teile deinen Code. Wenn sich ein Freund damit anmeldet und an seinem zweiten Tag einen Ort speichert, bekommst du einen Monat Pro gratis.",
-  "friendInvite.limit": "Du kannst bis zu 12 Monate im Jahr bekommen.",
+  "friendInvite.limit": "Du kannst bis zu 3 Monate im Jahr bekommen.",
+  "friendInvite.slotsSummary": "%{claimed} von %{cap} Gratismonaten dieses Jahr erhalten",
+  "friendInvite.slotMonth": "1 Monat",
+  "friendInvite.slotClaimed": "Monat erhalten",
+  "friendInvite.slotWaiting": "Wartet auf Tag 2",
+  "friendInvite.slotOpen": "Frei",
+  "friendInvite.copyCode": "Kopieren",
+  "friendInvite.copied": "Kopiert",
   "friendInvite.alreadyPro": "Schon Pro oder in der kostenlosen Testphase? Dein Gratismonat beginnt, wenn sie endet. Solange sich dein Abo verlängert, siehst du ihn nicht.",
   "friendInvite.codeLabel": "Dein Code",
   "friendInvite.share": "Einladung teilen",
   "friendInvite.shareMessage": "Komm zu Shelvr. Die App speichert Orte aus Reels und TikToks auf einer Karte. Mein Einladungscode ist %{code}: %{link}",
-  "friendInvite.earnedCount": {
-    "one": "%{formattedCount} Monat verdient",
-    "other": "%{formattedCount} Monate verdient"
-  },
   "friendInvite.waitingCount": {
     "one": "%{formattedCount} Freund wartet auf Tag 2",
     "other": "%{formattedCount} Freunde warten auf Tag 2"

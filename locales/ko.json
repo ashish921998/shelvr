@@ -1764,14 +1764,18 @@
   "friendInvite.row": "친구 초대",
   "friendInvite.title": "Shelvr를 소개하고 Pro 받기",
   "friendInvite.body": "코드를 공유하세요. 친구가 그 코드로 가입하고 둘째 날에 장소를 저장하면 Pro 1개월을 무료로 받아요.",
-  "friendInvite.limit": "1년에 최대 12개월까지 받을 수 있어요.",
+  "friendInvite.limit": "1년에 최대 3개월까지 받을 수 있어요.",
+  "friendInvite.slotsSummary": "올해 무료 %{cap}개월 중 %{claimed}개월 받음",
+  "friendInvite.slotMonth": "1개월",
+  "friendInvite.slotClaimed": "받은 달",
+  "friendInvite.slotWaiting": "둘째 날 대기 중",
+  "friendInvite.slotOpen": "비어 있음",
+  "friendInvite.copyCode": "복사",
+  "friendInvite.copied": "복사됨",
   "friendInvite.alreadyPro": "이미 Pro이거나 무료 체험 중인가요? 무료 1개월은 현재 플랜이 끝난 뒤 시작되므로, 플랜이 갱신되는 동안에는 보이지 않아요.",
   "friendInvite.codeLabel": "내 코드",
   "friendInvite.share": "초대 공유",
   "friendInvite.shareMessage": "Shelvr 같이 써요. 릴스와 틱톡 속 장소를 지도에 저장해 줘요. 내 초대 코드는 %{code}: %{link}",
-  "friendInvite.earnedCount": {
-    "other": "받은 개월 수: %{formattedCount}개월"
-  },
   "friendInvite.waitingCount": {
     "other": "둘째 날을 기다리는 친구: %{formattedCount}명"
   },

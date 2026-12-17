@@ -1767,14 +1767,18 @@
     <string name="friendInvite_row" formatted="false">友だちを招待</string>
     <string name="friendInvite_title" formatted="false">Shelvrを紹介してProをもらおう</string>
     <string name="friendInvite_body" formatted="false">コードをシェアしましょう。友だちがそのコードで登録し、2日目に場所を保存すると、Proが1か月無料になります。</string>
-    <string name="friendInvite_limit" formatted="false">1年に最大12か月までもらえます。</string>
+    <string name="friendInvite_limit" formatted="false">1年に最大3か月までもらえます。</string>
+    <string name="friendInvite_slotsSummary" formatted="false">今年の無料月：%{cap}か月中%{claimed}か月を獲得</string>
+    <string name="friendInvite_slotMonth" formatted="false">1か月</string>
+    <string name="friendInvite_slotClaimed" formatted="false">獲得済み</string>
+    <string name="friendInvite_slotWaiting" formatted="false">2日目を待っています</string>
+    <string name="friendInvite_slotOpen" formatted="false">空き</string>
+    <string name="friendInvite_copyCode" formatted="false">コピー</string>
+    <string name="friendInvite_copied" formatted="false">コピーしました</string>
     <string name="friendInvite_alreadyPro" formatted="false">すでにProまたは無料トライアル中ですか？無料の1か月は現在のプランが終わってから始まるため、プランが自動更新されている間は表示されません。</string>
     <string name="friendInvite_codeLabel" formatted="false">あなたのコード</string>
     <string name="friendInvite_share" formatted="false">招待をシェア</string>
     <string name="friendInvite_shareMessage" formatted="false">Shelvrを使ってみて。リールやTikTokの場所を地図に保存できるよ。招待コードは %{code}：%{link}</string>
-    <plurals name="friendInvite_earnedCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
-        <item quantity="other">獲得した月数：%{formattedCount}</item>
-    </plurals>
     <plurals name="friendInvite_waitingCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
         <item quantity="other">2日目を待っている友だち：%{formattedCount}人</item>
     </plurals>

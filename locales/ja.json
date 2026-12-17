@@ -1764,14 +1764,18 @@
   "friendInvite.row": "友だちを招待",
   "friendInvite.title": "Shelvrを紹介してProをもらおう",
   "friendInvite.body": "コードをシェアしましょう。友だちがそのコードで登録し、2日目に場所を保存すると、Proが1か月無料になります。",
-  "friendInvite.limit": "1年に最大12か月までもらえます。",
+  "friendInvite.limit": "1年に最大3か月までもらえます。",
+  "friendInvite.slotsSummary": "今年の無料月：%{cap}か月中%{claimed}か月を獲得",
+  "friendInvite.slotMonth": "1か月",
+  "friendInvite.slotClaimed": "獲得済み",
+  "friendInvite.slotWaiting": "2日目を待っています",
+  "friendInvite.slotOpen": "空き",
+  "friendInvite.copyCode": "コピー",
+  "friendInvite.copied": "コピーしました",
   "friendInvite.alreadyPro": "すでにProまたは無料トライアル中ですか？無料の1か月は現在のプランが終わってから始まるため、プランが自動更新されている間は表示されません。",
   "friendInvite.codeLabel": "あなたのコード",
   "friendInvite.share": "招待をシェア",
   "friendInvite.shareMessage": "Shelvrを使ってみて。リールやTikTokの場所を地図に保存できるよ。招待コードは %{code}：%{link}",
-  "friendInvite.earnedCount": {
-    "other": "獲得した月数：%{formattedCount}"
-  },
   "friendInvite.waitingCount": {
     "other": "2日目を待っている友だち：%{formattedCount}人"
   },
