@@ -807,6 +807,7 @@ export default defineSchema({
       v.literal("failed"),
     ),
     checkAt: v.number(),
+    dayTwoSaveAt: v.optional(v.number()),
     claimedAt: v.optional(v.number()),
     coverUntil: v.optional(v.number()),
   })

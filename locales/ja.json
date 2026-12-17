@@ -1785,7 +1785,7 @@
   "friendInvite.applied": "コードを追加しました。Shelvrへようこそ。",
   "friendInvite.notFound": "このコードは見つかりません。確認してもう一度お試しください。",
   "friendInvite.ownCode": "これはあなた自身のコードです。友だちにシェアしてください。",
-  "friendInvite.alreadyRedeemed": "招待コードはすでに使用済みです。",
+  "friendInvite.alreadyRedeemed": "すでに招待コードを使用しています。",
   "friendInvite.tooLate": "招待コードは登録から7日以内のみ使えます。",
   "friendInvite.tryLater": "試行回数が多すぎます。明日もう一度お試しください。",
   "friendInvite.unavailable": "現在、招待コードはご利用いただけません。",

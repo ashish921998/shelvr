@@ -1788,7 +1788,7 @@
     <string name="friendInvite_applied" formatted="false">コードを追加しました。Shelvrへようこそ。</string>
     <string name="friendInvite_notFound" formatted="false">このコードは見つかりません。確認してもう一度お試しください。</string>
     <string name="friendInvite_ownCode" formatted="false">これはあなた自身のコードです。友だちにシェアしてください。</string>
-    <string name="friendInvite_alreadyRedeemed" formatted="false">招待コードはすでに使用済みです。</string>
+    <string name="friendInvite_alreadyRedeemed" formatted="false">すでに招待コードを使用しています。</string>
     <string name="friendInvite_tooLate" formatted="false">招待コードは登録から7日以内のみ使えます。</string>
     <string name="friendInvite_tryLater" formatted="false">試行回数が多すぎます。明日もう一度お試しください。</string>
     <string name="friendInvite_unavailable" formatted="false">現在、招待コードはご利用いただけません。</string>

@@ -2,6 +2,7 @@
 /// <reference types="vite/client" />
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, internal } from "./_generated/api";
+import { noteDayTwoSave } from "./model/inviteActivity";
 import { insertSave, newConvexTest, signedInUser } from "./test.setup";
 
 const HOUR = 3_600_000;
@@ -141,6 +142,7 @@ async function fixture() {
         tags: [],
         searchText: "",
       });
+      await noteDayTwoSave(ctx, who.userId);
     });
   };
   const drain = () =>
@@ -500,5 +502,37 @@ describe("invite codes", () => {
     const row = await f.invite();
     expect(row).toMatchObject({ status: "failed" });
     expect(row?.friendId).toBeUndefined();
+  });
+
+  it("counts a day-2 save the friend deleted before the check", async () => {
+    const f = await fixture();
+    const revenueCat = stubRevenueCat();
+    vi.advanceTimersByTime(30_000);
+    const friend = await signedInUser(f.backend, { pro: true });
+    const joinedAt = await f.backend.run(
+      async (ctx) => (await ctx.db.get(friend.userId))!._creationTime,
+    );
+    await f.redeem(f.code, friend);
+    vi.advanceTimersByTime(joinedAt + 30 * HOUR - Date.now());
+    const itemId = await friend.t.mutation(api.items.createNoteItem, {
+      text: "Tacos at Lupe's",
+    });
+    await friend.t.mutation(api.items.deleteItem, { id: itemId });
+    await f.drain();
+
+    expect(revenueCat.posts).toHaveLength(1);
+    expect(await f.sharerView()).toMatchObject({ earnedMonths: 1 });
+  });
+
+  it("counts a day-2 save made before the friend entered the code", async () => {
+    const f = await fixture();
+    const revenueCat = stubRevenueCat();
+    await f.saveAt(26);
+    vi.advanceTimersByTime(4 * HOUR);
+    await f.redeem(f.code);
+    await f.drain();
+
+    expect(revenueCat.posts).toHaveLength(1);
+    expect(await f.invite()).toMatchObject({ status: "rewarded" });
   });
 });

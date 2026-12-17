@@ -190,16 +190,18 @@ export const checkInvite = internalMutation({
       return null;
     }
     const { from, until } = dayTwoWindow(friend._creationTime);
-    const dayTwoSave = await ctx.db
-      .query("items")
-      .withIndex("by_user", (q) =>
-        q
-          .eq("userId", friend._id)
-          .gte("_creationTime", from)
-          .lt("_creationTime", until),
-      )
-      .first();
-    if (dayTwoSave === null) {
+    const savedBeforeCode =
+      invite._creationTime > from &&
+      (await ctx.db
+        .query("items")
+        .withIndex("by_user", (q) =>
+          q
+            .eq("userId", friend._id)
+            .gte("_creationTime", from)
+            .lt("_creationTime", Math.min(until, invite._creationTime)),
+        )
+        .first()) !== null;
+    if (invite.dayTwoSaveAt === undefined && !savedBeforeCode) {
       await ctx.db.patch(inviteId, { status: "lapsed" });
       logEvent("info", "invite_lapsed", { reason: "no_day_two_save" });
       return null;
