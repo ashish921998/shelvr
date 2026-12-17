@@ -76,7 +76,7 @@ struct RedeemInviteSheet: View {
           TextField(copy("friendInvite.redeemPlaceholder"), text: $code)
             .textInputAutocapitalization(.characters)
             .autocorrectionDisabled()
-            .disabled(attempt == .applied)
+            .disabled(attempt == .sending || attempt == .applied)
             .onSubmit(submit)
             .accessibilityIdentifier("invite-code-field")
         } footer: {
@@ -90,7 +90,7 @@ struct RedeemInviteSheet: View {
       .sheetTitle(copy("friendInvite.redeemTitle"))
       .scrollDismissesKeyboard(.interactively)
       .interactiveDismissDisabled(attempt == .sending)
-      .toolbar { ToolbarItem(placement: .cancellationAction) { Button(copy("common.cancel")) { dismiss() } } }
+      .toolbar { ToolbarItem(placement: .cancellationAction) { Button(copy("common.cancel")) { dismiss() }.disabled(attempt == .sending) } }
       .safeAreaInset(edge: .bottom) {
         Button(copy(attempt == .applied ? "common.done" : "friendInvite.redeemSubmit")) {
           if attempt == .applied { dismiss() } else { submit() }
@@ -106,9 +106,10 @@ struct RedeemInviteSheet: View {
   private func submit() {
     guard attempt != .sending, attempt != .applied, !code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
     attempt = .sending
+    let submitted = code
     Task {
       do {
-        let result: InviteRedeemResult = try await backend.client.mutation("invites:redeemInviteCode", with: ["code": code])
+        let result: InviteRedeemResult = try await backend.client.mutation("invites:redeemInviteCode", with: ["code": submitted])
         attempt = .settled(result.status)
       } catch { attempt = .networkFailure }
     }
