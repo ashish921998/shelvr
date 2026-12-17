@@ -68,6 +68,10 @@ public nonisolated struct InviteRedeemResult: Decodable, Sendable {
   public let status: InviteRedeemStatus
 }
 
+public nonisolated struct InviteCreateResult: Decodable, Sendable {
+  public let code: String
+}
+
 public nonisolated enum InviteLink {
   public static func url(code: String) -> URL {
     URL(string: "https://tryshelvr.app")!.appending(component: "invite").appending(component: code)

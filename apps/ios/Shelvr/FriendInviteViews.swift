@@ -56,7 +56,7 @@ struct FriendInviteSheet: View {
 
   private func create() async {
     createFailed = false
-    do { try await backend.client.mutation("invites:createInviteCode") }
+    do { let _: InviteCreateResult = try await backend.client.mutation("invites:createInviteCode") }
     catch { if !Task.isCancelled { createFailed = true } }
   }
 }

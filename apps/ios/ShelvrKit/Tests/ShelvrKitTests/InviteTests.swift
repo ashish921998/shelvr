@@ -33,3 +33,8 @@ import Testing
 @Test func inviteLinkUsesTheCode() {
   #expect(InviteLink.url(code: "ABC123").absoluteString == "https://tryshelvr.app/invite/ABC123")
 }
+
+@Test func createInviteResultDecodesTheCode() throws {
+  let result = try JSONDecoder().decode(InviteCreateResult.self, from: Data(#"{"code":"AB2CDE3F"}"#.utf8))
+  #expect(result.code == "AB2CDE3F")
+}
