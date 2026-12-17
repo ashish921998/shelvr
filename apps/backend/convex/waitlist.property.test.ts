@@ -157,6 +157,12 @@ async function expectRefused(
   ).toEqual(stored);
 }
 
+function contactEmail(call: ProviderCall): string {
+  return call.path === "/contacts"
+    ? (JSON.parse(call.body) as { email: string }).email
+    : decodeURIComponent(call.path.split("/")[2] ?? "");
+}
+
 async function confirmGuess(
   t: ReturnType<typeof newConvexTest>,
   calls: ProviderCall[],
@@ -195,8 +201,17 @@ describe("waitlist", () => {
           const t = setup();
           const redeemed = new Set<string>();
           let step = 0;
+          let checked = 0;
+          const syncedOnlyAfterConfirm = () => {
+            for (const call of calls.slice(checked)) {
+              if (call.path !== "/emails")
+                expect(redeemed.has(contactEmail(call))).toBe(true);
+            }
+            checked = calls.length;
+          };
 
           for (const cmd of commands) {
+            syncedOnlyAfterConfirm();
             step++;
             const ip = `10.${step % 200}.${step % 250}.7`;
             if ("secret" in cmd) {
@@ -233,21 +248,13 @@ describe("waitlist", () => {
             }
           }
 
+          syncedOnlyAfterConfirm();
           const sent = new Map<number, number>();
           for (const call of calls) {
             if (call.path === "/emails") {
               counts.sends++;
               const inbox = inboxOf(tokenOf(call).email);
               sent.set(inbox, (sent.get(inbox) ?? 0) + 1);
-            } else {
-              const emailInPath = decodeURIComponent(
-                call.path.split("/")[2] ?? "",
-              );
-              const email =
-                call.path === "/contacts"
-                  ? (JSON.parse(call.body) as { email: string }).email
-                  : emailInPath;
-              expect(redeemed.has(email)).toBe(true);
             }
           }
           for (const count of sent.values()) {

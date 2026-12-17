@@ -133,7 +133,10 @@ describe("photo uploads", () => {
           }
         },
       ),
-      { numRuns: 12 },
+      {
+        numRuns: 12,
+        examples: [[0], [MAX_STORED_IMAGE_BYTES], [MAX_STORED_IMAGE_BYTES + 1]],
+      },
     );
     expect(outcomes.stored).toBeGreaterThan(0);
     expect(outcomes.refused).toBeGreaterThan(0);
