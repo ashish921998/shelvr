@@ -206,3 +206,22 @@ private let versailles = #"{"_id":"versailles","name":"Versailles","lat":48.8049
   #expect(draft.pending == nil)
   #expect(draft.shown(stored: 720) == 720)
 }
+
+private func timeRange(_ stop: String, starts: String, _ locale: String) throws -> String {
+  let day = try trip(stop, starts: #""dayStarts":["\#(starts)"],"#).timeline(for: 1)
+  return day.stops[0].timeRange(locale: Locale(identifier: locale))
+    .replacingOccurrences(of: "\u{202F}", with: " ").replacingOccurrences(of: "\u{2009}", with: " ")
+}
+
+@Test func aStopShowsItsStartAndEndInTheClockOfItsLocale() throws {
+  let museum = #"{"_id":"museum","name":"Museum","lat":48.86,"lng":2.34,"category":"Museum","minutes":90}"#
+  #expect(try timeRange(museum, starts: "09:00", "en_GB") == "09:00 – 10:30")
+  #expect(try timeRange(museum, starts: "09:00", "en_US") == "9:00 – 10:30 AM")
+  #expect(try timeRange(museum, starts: "11:30", "en_US") == "11:30 AM – 1:00 PM")
+}
+
+@Test func aStopPastMidnightKeepsItsEndTime() throws {
+  let bar = #"{"_id":"bar","name":"Bar","lat":48.86,"lng":2.34,"category":"Nightlife","minutes":60}"#
+  #expect(try timeRange(bar, starts: "23:30", "en_GB") == "23:30 – 0:30")
+  #expect(try timeRange(bar, starts: "23:30", "en_US") == "11:30 PM – 12:30 AM")
+}

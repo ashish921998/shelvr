@@ -440,73 +440,55 @@ struct CityTripView: View {
   private func editableRow(_ stop: CityTrip.Stop, trip: CityTrip, day: Int, index: Int, timing: TripTimelineStop? = nil) -> some View {
     let count = trip.stops(on: day).count
     let chosen = selected == stop.id
-    return HStack(alignment: .top, spacing: 8) {
-      if let timing { clockColumn(timing) }
-      HStack(alignment: .top, spacing: 4) {
-        VStack(alignment: .leading, spacing: 8) {
-          Button {
-            selected = stop.id
-            if detent == .full { detent = .half }
-            withAnimation(.snappy) { camera = TripCamera.stop(stop) }
-            openPlace(stop, in: trip)
-          } label: { row(stop, city: trip.city, number: index + 1, day: day, chosen: chosen, timed: timing.map { !$0.missed } ?? false) }
-          .buttonStyle(.plain)
-          .accessibilityAddTraits(chosen ? .isSelected : [])
-          if let timing {
-            TripStopChips(stop: stop, timing: timing, city: trip.city) { minutes in setLength(minutes, of: stop) }
-          }
+    return HStack(alignment: .top, spacing: 4) {
+      VStack(alignment: .leading, spacing: 8) {
+        Button {
+          selected = stop.id
+          if detent == .full { detent = .half }
+          withAnimation(.snappy) { camera = TripCamera.stop(stop) }
+          openPlace(stop, in: trip)
+        } label: { row(stop, city: trip.city, number: index + 1, day: day, chosen: chosen, timing: timing) }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(chosen ? .isSelected : [])
+        if let timing {
+          TripStopChips(stop: stop, timing: timing, city: trip.city) { minutes in setLength(minutes, of: stop) }
         }
-        Menu {
-          Button(copy("plan.openMaps")) { openInMaps(stop) }
-          Button(copy("tripPlanner.stopDetails")) { editing = stop }
-          if index > 0 { Button(copy("tripPlanner.moveUp")) { move(stop.id, from: day, day: day, index: index - 1) } }
-          if index + 1 < count { Button(copy("tripPlanner.moveDown")) { move(stop.id, from: day, day: day, index: index + 1) } }
-          ForEach(0...trip.days.count, id: \.self) { target in
-            if target != day {
-              Button(target == 0 ? copy("tripPlanner.moveToUnplanned") :
-                copy("tripPlanner.moveToDay", ["day": dayTitle(target)])) {
-                move(stop.id, from: day, day: target, index: trip.stops(on: target).count)
-              }
+      }
+      Menu {
+        Button(copy("plan.openMaps")) { openInMaps(stop) }
+        Button(copy("tripPlanner.stopDetails")) { editing = stop }
+        if index > 0 { Button(copy("tripPlanner.moveUp")) { move(stop.id, from: day, day: day, index: index - 1) } }
+        if index + 1 < count { Button(copy("tripPlanner.moveDown")) { move(stop.id, from: day, day: day, index: index + 1) } }
+        ForEach(0...trip.days.count, id: \.self) { target in
+          if target != day {
+            Button(target == 0 ? copy("tripPlanner.moveToUnplanned") :
+              copy("tripPlanner.moveToDay", ["day": dayTitle(target)])) {
+              move(stop.id, from: day, day: target, index: trip.stops(on: target).count)
             }
           }
-          if day != 0 {
-            Button(copy("tripPlanner.removeStop", ["name": stop.name]), role: .destructive) {
-              change {
-                offerUndo(stop.id, try await backend.removeTripStop(stop.id), kind: "remove")
-                Analytics.capture("trip_plan_stop_removed", ["source": stop.source ?? "added"])
-              }
+        }
+        if day != 0 {
+          Button(copy("tripPlanner.removeStop", ["name": stop.name]), role: .destructive) {
+            change {
+              offerUndo(stop.id, try await backend.removeTripStop(stop.id), kind: "remove")
+              Analytics.capture("trip_plan_stop_removed", ["source": stop.source ?? "added"])
             }
           }
-        } label: {
-          Image(systemName: "ellipsis").font(.body.weight(.semibold)).foregroundStyle(palette.muted)
-            .frame(width: ShelvrStyle.hitTarget, height: ShelvrStyle.hitTarget).contentShape(Rectangle())
         }
-        .accessibilityLabel(copy("tripPlanner.stopActions", ["name": stop.name]))
-        .padding(.top, -8).padding(.trailing, -8)
+      } label: {
+        Image(systemName: "ellipsis").font(.body.weight(.semibold)).foregroundStyle(palette.muted)
+          .frame(width: ShelvrStyle.hitTarget, height: ShelvrStyle.hitTarget).contentShape(Rectangle())
       }
-      .padding(TripCard.inset)
-      .background(palette.frame, in: RoundedRectangle(cornerRadius: ShelvrStyle.Radius.card, style: .continuous))
-      .overlay {
-        RoundedRectangle(cornerRadius: ShelvrStyle.Radius.card, style: .continuous)
-          .strokeBorder(chosen ? palette.tripDay(day) : palette.border, lineWidth: chosen ? 2 : 1)
-      }
+      .accessibilityLabel(copy("tripPlanner.stopActions", ["name": stop.name]))
+      .padding(.top, -8).padding(.trailing, -8)
+    }
+    .padding(TripCard.inset)
+    .background(palette.frame, in: RoundedRectangle(cornerRadius: ShelvrStyle.Radius.card, style: .continuous))
+    .overlay {
+      RoundedRectangle(cornerRadius: ShelvrStyle.Radius.card, style: .continuous)
+        .strokeBorder(chosen ? palette.tripDay(day) : palette.border, lineWidth: chosen ? 2 : 1)
     }
     .padding(.horizontal, TripCard.margin).padding(.vertical, 4)
-  }
-
-  private func clockColumn(_ timing: TripTimelineStop) -> some View {
-    VStack(alignment: .leading, spacing: 4) {
-      Text(TripTimeText.clock(timing.start, locale: locale))
-        .font(.caption.weight(.semibold).monospacedDigit())
-        .foregroundStyle(timing.late || timing.missed ? palette.primaryText : palette.foreground)
-        .lineLimit(1).minimumScaleFactor(0.8)
-      if timing.late || timing.missed {
-        Image(systemName: "exclamationmark.triangle.fill").font(.caption2).foregroundStyle(palette.primaryText)
-          .accessibilityLabel(copy(timing.late ? "tripTimeline.late" : "tripTimeline.missed"))
-      }
-    }
-    .frame(width: TripCard.clock(locale), alignment: .leading)
-    .padding(.top, TripCard.inset + 2)
   }
 
   private func openInMaps(_ stop: CityTrip.Stop) {
@@ -552,7 +534,8 @@ struct CityTripView: View {
     }
   }
 
-  private func row(_ stop: CityTrip.Stop, city: String, number: Int, day: Int, chosen: Bool, timed: Bool = false) -> some View {
+  private func row(_ stop: CityTrip.Stop, city: String, number: Int, day: Int, chosen: Bool, timing: TripTimelineStop? = nil) -> some View {
+    let timed = timing.map { !$0.missed } ?? false
     let meta = (timed ? [stop.area] : [stop.time, stop.area]).compactMap { $0 }.joined(separator: " · ")
     return HStack(alignment: .top, spacing: 12) {
       let place = stop.mapPlace(in: city)
@@ -577,6 +560,7 @@ struct CityTripView: View {
       .accessibilityHidden(true)
       VStack(alignment: .leading, spacing: 2) {
         Text(stop.name).font(.subheadline.bold())
+        if let timing { stopTime(timing) }
         HStack(spacing: 6) {
           if !meta.isEmpty { Text(meta).font(.caption.weight(.semibold)).foregroundStyle(palette.muted) }
           TripSourceTag(source: stop.source)
@@ -589,6 +573,18 @@ struct CityTripView: View {
     }
     .foregroundStyle(palette.foreground)
     .contentShape(Rectangle())
+  }
+
+  private func stopTime(_ timing: TripTimelineStop) -> some View {
+    let warn = timing.late || timing.missed
+    return HStack(spacing: 4) {
+      Image(systemName: warn ? "exclamationmark.triangle.fill" : "clock")
+        .accessibilityLabel(warn ? copy(timing.late ? "tripTimeline.late" : "tripTimeline.missed") : "")
+        .accessibilityHidden(!warn)
+      Text(timing.timeRange(locale: locale)).monospacedDigit()
+    }
+    .font(.caption.weight(.semibold))
+    .foregroundStyle(warn ? palette.primaryText : palette.foreground)
   }
 }
 
