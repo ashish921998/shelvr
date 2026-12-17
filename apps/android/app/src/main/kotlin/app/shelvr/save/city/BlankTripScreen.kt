@@ -181,13 +181,11 @@ fun BlankTripScreen(initialCity: String, navigator: CityNavigator) {
     }
     fun submit(stay: TripSearchPlace?) {
         if (busy || !valid) return
-        val call = creation.submission.tag(
-            CityCalls.createBlankTrip(
-                name, countries, city.trim(), count, if (dated) startDate else null, stay,
-                cover?.let { Base64.encodeToString(it, Base64.NO_WRAP) },
-            ),
+        val call = CityCalls.createBlankTrip(
+            name, countries, city.trim(), count, if (dated) startDate else null, stay,
+            cover?.let { Base64.encodeToString(it, Base64.NO_WRAP) },
         )
-        creation.start { backend.mutate<String>(call) }
+        creation.start(call) { backend.mutate<String>(it) }
     }
     val title = stringResource(if (stayStage) R.string.trip_stay else R.string.trip_setup_title)
     BackHandler(enabled = stayStage || busy) { if (!busy) stayStage = false }

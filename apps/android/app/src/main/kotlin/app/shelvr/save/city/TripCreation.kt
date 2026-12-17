@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import app.shelvr.kit.city.ConvexCall
 import app.shelvr.kit.city.TripSubmission
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -18,19 +19,20 @@ sealed interface TripOutcome {
 }
 
 class TripCreation : ViewModel() {
-    val submission = TripSubmission()
+    private val submission = TripSubmission()
     var running by mutableStateOf(false)
         private set
     var outcome by mutableStateOf<TripOutcome?>(null)
         private set
 
-    fun start(work: suspend () -> String?) {
+    fun start(call: ConvexCall, send: suspend (ConvexCall) -> String?) {
         if (running) return
+        val sent = submission.tag(call)
         running = true
         outcome = null
         viewModelScope.launch {
             outcome = try {
-                work()?.let { TripOutcome.Created(it) } ?: TripOutcome.Empty
+                send(sent)?.let { TripOutcome.Created(it) } ?: TripOutcome.Empty
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
