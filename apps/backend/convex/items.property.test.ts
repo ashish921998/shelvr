@@ -8,6 +8,7 @@ import { newConvexTest, signedInUser } from "./test.setup";
 
 import { api, internal } from "./_generated/api";
 import type { DataModel, Id } from "./_generated/dataModel";
+import { MAX_NOTE_TEXT_CHARS } from "./model/itemFields";
 import { saveErrorCode } from "./model/saveErrors";
 
 type TestCtx = TestConvexForDataModel<DataModel>;
@@ -181,6 +182,44 @@ describe("saving links and notes", () => {
       ),
       { numRuns: SLOW_PROPERTY_RUNS },
     );
+  });
+});
+
+describe("note size", () => {
+  it("stores no rows for a note over the size cap, whatever the operation id", async () => {
+    let refused = 0;
+    let accepted = 0;
+    await fc.assert(
+      fc.asyncProperty(
+        fc.integer({ min: -3, max: 3 }),
+        operationId,
+        async (offset, opId) => {
+          const base = newConvexTest();
+          const { as } = await signedIn(base, { pro: true });
+          const text = "x".repeat(MAX_NOTE_TEXT_CHARS + offset);
+          const attempt = as["user-a"].mutation(api.items.createNoteItem, {
+            text,
+            operationId: opId,
+          });
+          const stored = async () => await snapshot(base);
+          if (offset > 0) {
+            refused++;
+            await expect(attempt).rejects.toThrow("too long");
+            const after = await stored();
+            expect(after.items).toEqual([]);
+            expect(after.operations).toEqual([]);
+            expect(after.jobs).toEqual([]);
+          } else {
+            accepted++;
+            await attempt;
+            expect((await stored()).items).toHaveLength(1);
+          }
+        },
+      ),
+      { numRuns: SLOW_PROPERTY_RUNS },
+    );
+    expect(refused).toBeGreaterThan(0);
+    expect(accepted).toBeGreaterThan(0);
   });
 });
 

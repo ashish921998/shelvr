@@ -154,6 +154,11 @@ struct SignedInView: View {
         case "profile": AccountView().navigationTitle(copy("navigation.profile"))
         case "support": SupportChatView()
         case "add-spots": AddSpotsView(open: open)
+        case "add-place":
+          AddPlaceView { city in
+            guard path.last == link else { return }
+            path = [.city(city)]
+          }
         case "passport-story": PassportStoryView()
         case "trips": TripsTabView()
         case "shared-trip-links": ActiveTripLinksView()
@@ -422,7 +427,7 @@ private struct ShellDestination: View {
 
   var body: some View {
     let titles = ["saves": "homePlaces.allSaves", "cities": "homePlaces.cities",
-      "add": "addSheet.pasteLink", "how-to-share": "addSheet.howToShare",
+      "add": "addSheet.pasteLink", "add-place": "placeSearch.title", "how-to-share": "addSheet.howToShare",
       "save-with-siri": "addSheet.saveWithSiri", "passport": "passport.title",
       "trips": "navigation.trips", "date-plan": "homePlaces.planDate"]
     ContentUnavailableView(copy("common.unavailable"), systemImage: "rectangle.dashed")

@@ -1845,4 +1845,42 @@
     <string name="datePlan_savedGone" formatted="false">Dieses Date ist nicht mehr in deinem Kalender.</string>
     <string name="datePlan_stop" formatted="false">Stopp %{number}</string>
     <string name="tripPlanner_showUnplanned" formatted="false">Ungeplante Orte auf der Karte zeigen</string>
+    <string name="friendInvite_row" formatted="false">Freunde einladen</string>
+    <string name="friendInvite_title" formatted="false">Shelvr teilen, Pro bekommen</string>
+    <string name="friendInvite_body" formatted="false">Teile deinen Code. Wenn sich ein Freund damit anmeldet und an seinem zweiten Tag einen Ort speichert, bekommst du einen Monat Pro gratis.</string>
+    <string name="friendInvite_limit" formatted="false">Du kannst bis zu 12 Monate im Jahr bekommen.</string>
+    <string name="friendInvite_alreadyPro" formatted="false">Schon Pro oder in der kostenlosen Testphase? Dein Gratismonat beginnt, wenn sie endet. Solange sich dein Abo verlängert, siehst du ihn nicht.</string>
+    <string name="friendInvite_codeLabel" formatted="false">Dein Code</string>
+    <string name="friendInvite_share" formatted="false">Einladung teilen</string>
+    <string name="friendInvite_shareMessage" formatted="false">Komm zu Shelvr. Die App speichert Orte aus Reels und TikToks auf einer Karte. Mein Einladungscode ist %{code}: %{link}</string>
+    <plurals name="friendInvite_earnedCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} Monat verdient</item>
+        <item quantity="other">%{formattedCount} Monate verdient</item>
+    </plurals>
+    <plurals name="friendInvite_waitingCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} Freund wartet auf Tag 2</item>
+        <item quantity="other">%{formattedCount} Freunde warten auf Tag 2</item>
+    </plurals>
+    <string name="friendInvite_loadFailed" formatted="false">Dein Einladungscode konnte nicht geladen werden. Versuche es noch einmal.</string>
+    <string name="friendInvite_redeemRow" formatted="false">Hast du einen Einladungscode?</string>
+    <string name="friendInvite_redeemTitle" formatted="false">Einladungscode eingeben</string>
+    <string name="friendInvite_redeemBody" formatted="false">Gib den Code ein, den dir ein Freund geschickt hat. Codes gelten 7 Tage nach deiner Anmeldung.</string>
+    <string name="friendInvite_redeemPlaceholder" formatted="false">Einladungscode</string>
+    <string name="friendInvite_redeemSubmit" formatted="false">Einlösen</string>
+    <string name="friendInvite_applied" formatted="false">Code hinzugefügt. Schön, dass du mit deinem Freund bei Shelvr bist.</string>
+    <string name="friendInvite_notFound" formatted="false">Dieser Code passt zu niemandem. Prüfe ihn und versuche es noch einmal.</string>
+    <string name="friendInvite_ownCode" formatted="false">Das ist dein eigener Code. Teile ihn lieber mit einem Freund.</string>
+    <string name="friendInvite_alreadyRedeemed" formatted="false">Du hast schon einen Einladungscode verwendet.</string>
+    <string name="friendInvite_tooLate" formatted="false">Einladungscodes gelten nur in deinen ersten 7 Tagen.</string>
+    <string name="friendInvite_tryLater" formatted="false">Zu viele Versuche. Versuche es morgen noch einmal.</string>
+    <string name="friendInvite_unavailable" formatted="false">Einladungscodes sind gerade nicht verfügbar.</string>
+    <string name="friendInvite_redeemFailed" formatted="false">Der Code konnte nicht hinzugefügt werden. Prüfe deine Verbindung und versuche es noch einmal.</string>
+    <string name="placeSearch_title" formatted="false">Ort hinzufügen</string>
+    <string name="placeSearch_prompt" formatted="false">Nach einem Ort suchen</string>
+    <string name="placeSearch_searching" formatted="false">Orte werden gesucht…</string>
+    <string name="placeSearch_pick" formatted="false">Wähle die Orte zum Speichern</string>
+    <string name="placeSearch_none" formatted="false">Kein Ort gefunden</string>
+    <string name="placeSearch_noneDetail" formatted="false">Es wurde nichts gespeichert.</string>
+    <string name="placeSearch_failed" formatted="false">Suche fehlgeschlagen. Versuche es erneut</string>
+    <string name="placeSearch_saved" formatted="false">%{name} gespeichert</string>
 </resources>
