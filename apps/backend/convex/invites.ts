@@ -107,10 +107,7 @@ export const getInvite = authedQuery({
       earnedMonths: rewarded.length + banked.length,
       pendingFriends: pending.length,
       yearlyCap: INVITE_YEARLY_CAP,
-      claimedThisYear: claimedThisYear.filter(
-        (invite) =>
-          invite.status === "rewarded" || invite.status === "granting",
-      ).length,
+      claimedThisYear: claimedThisYear.length,
     };
   },
 });
