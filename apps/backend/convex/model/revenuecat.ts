@@ -198,27 +198,43 @@ export function parseSharerAccess(
   const snapshot = parseRevenueCatSnapshot(body, entitlementIdentifier);
   if (snapshot.status === "lifetime") return { kind: "lifetime" };
   const { subscriptions, now } = customerBody(body);
-  const promotion = `rc_promo_${entitlementIdentifier}_`;
+  const productId = snapshot.productId ?? "";
+  const proPromotions = [
+    `rc_promo_${entitlementIdentifier}_`,
+    `rc_promo_${entitlementIdentifier.replaceAll(" ", "_")}_`,
+  ];
   let promoUntil = 0;
-  for (const [productId, value] of Object.entries(subscriptions)) {
-    const expires = readRecord(value)?.expires_date;
-    if (productId.startsWith(promotion) && expires != null) {
-      promoUntil = Math.max(promoUntil, parseDate(expires));
+  for (const [id, value] of Object.entries(subscriptions)) {
+    const subscription = readRecord(value);
+    if (subscription?.expires_date == null || !isPromotion(id, subscription)) {
+      continue;
+    }
+    if (id === productId || proPromotions.some((name) => id.startsWith(name))) {
+      promoUntil = Math.max(promoUntil, parseDate(subscription.expires_date));
     }
   }
-  const productId = snapshot.productId ?? "";
   const plan = readRecord(subscriptions[productId]);
   if (
     plan?.expires_date != null &&
     plan.unsubscribe_detected_at == null &&
-    !productId.startsWith(promotion)
+    !isPromotion(productId, plan)
   ) {
     const renewsAt = parseDate(plan.expires_date);
-    if (renewsAt > now)
+    if (renewsAt > now) {
       return { kind: "renewing", until: renewsAt, promoUntil };
+    }
   }
   const active = snapshot.status === "lapsed" ? 0 : snapshot.expiresAt;
   return { kind: "open", until: Math.max(active, promoUntil), promoUntil };
+}
+
+function isPromotion(
+  productId: string,
+  subscription: Record<string, unknown>,
+): boolean {
+  return (
+    productId.startsWith("rc_promo_") || subscription.store === "promotional"
+  );
 }
 
 /** One real purchase of a one-time product means it was paid for, so every purchase must come from the Test Store. */

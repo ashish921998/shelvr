@@ -586,6 +586,55 @@ describe("parseSharerAccess", () => {
     });
   });
 
+  it("reads the entitlement's own promotion as open, whatever its id", () => {
+    const access = parseSharerAccess(
+      body(
+        { product: "promo_granted", expires: iso(now + 20 * DAY) },
+        {
+          promo_granted: {
+            expires_date: iso(now + 20 * DAY),
+            store: "promotional",
+          },
+          rc_promo_Shelvr_Pro_monthly: {
+            expires_date: iso(now + 10 * DAY),
+            store: "promotional",
+          },
+        },
+      ),
+      "Shelvr Pro",
+    );
+    expect(access).toEqual({
+      kind: "open",
+      until: now + 20 * DAY,
+      promoUntil: now + 20 * DAY,
+    });
+  });
+
+  it("counts a Pro promotion spelled with underscores", () => {
+    const access = parseSharerAccess(
+      body(
+        { product: "pro_monthly", expires: iso(now + 5 * DAY) },
+        {
+          pro_monthly: {
+            expires_date: iso(now + 5 * DAY),
+            store: "app_store",
+            unsubscribe_detected_at: iso(now - DAY),
+          },
+          rc_promo_Shelvr_Pro_monthly: {
+            expires_date: iso(now + 3 * DAY),
+            store: "promotional",
+          },
+        },
+      ),
+      "Shelvr Pro",
+    );
+    expect(access).toEqual({
+      kind: "open",
+      until: now + 5 * DAY,
+      promoUntil: now + 3 * DAY,
+    });
+  });
+
   it("reads no access as open from now", () => {
     expect(parseSharerAccess(body(null, {}), "Shelvr Pro")).toEqual({
       kind: "open",
