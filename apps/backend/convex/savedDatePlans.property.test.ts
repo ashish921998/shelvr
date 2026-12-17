@@ -344,7 +344,10 @@ describe("saved date plans", () => {
           hits.emojiCut++;
         expect(stored).toBe(expected);
       }),
-      { numRuns: 120 },
+      {
+        numRuns: 120,
+        examples: [[" \t"], [`${"a".repeat(79)}😀 `], [`${"a".repeat(81)}`]],
+      },
     );
     expect(Object.entries(hits).filter(([, n]) => n === 0)).toEqual([]);
   });

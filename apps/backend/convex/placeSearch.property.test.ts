@@ -52,6 +52,8 @@ describe("searchCityItemsPage", () => {
           const got: string[] = [];
           let cursor: string | null = null;
           let pages = 0;
+          let done = false;
+          const cursors = new Set<string>();
           for (let i = 0; i < 30; i++) {
             const page: {
               page: { _id: string }[];
@@ -64,9 +66,15 @@ describe("searchCityItemsPage", () => {
             });
             pages++;
             got.push(...page.page.map((item) => item._id));
-            if (page.isDone) break;
+            if (page.isDone) {
+              done = true;
+              break;
+            }
+            expect(cursors.has(page.continueCursor)).toBe(false);
+            cursors.add(page.continueCursor);
             cursor = page.continueCursor;
           }
+          expect(done).toBe(true);
           if (pages > 1) multiPage++;
           expect(got.sort()).toEqual([...expected].sort());
         },

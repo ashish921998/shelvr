@@ -63,11 +63,19 @@ describe("uniquePlacePins", () => {
             expect(duplicate).toBe(false);
           }
         }
+        const namesOf = (k: Pin) =>
+          new Set([
+            nameKey(k.name),
+            ...pins
+              .filter((p) => k.appleId !== undefined && p.appleId === k.appleId)
+              .map((p) => nameKey(p.name)),
+          ]);
         for (const input of pins) {
           const represented = kept.some(
             (k) =>
               (input.appleId !== undefined && k.appleId === input.appleId) ||
               (haversine(k, input) <= SAME_PLACE_KM &&
+                namesOf(k).has(nameKey(input.name)) &&
                 (input.appleId === undefined ||
                   k.appleId === undefined ||
                   k.appleId === input.appleId)),
