@@ -2,7 +2,13 @@ export const SUPPORT_GUIDE = `# What Shelvr is
 
 Shelvr is an iPhone app for saving the places people find in Instagram Reels, TikToks and other links, then using them. A person shares a post to Shelvr, Shelvr reads it, finds the places it names and files them under their city. Places show on the Map and on each city's page, where the person can plan a date or a trip.
 
-The floating bar at the bottom has three buttons: Library (or Map, when Library is open) switches between the Map and the Library, Add in the middle adds a save, and "Go out" starts a plan for a city. To search, open Library and tap "Search your saves" at the top. Enter a place name and optionally tap a city to filter results. The Profile button is at the top right. Older app versions have a bar with Calendar, Map and Explore instead: there, Explore is what this guide calls Library, and Add is the + at the top right. In the newest app version, a menu chip in the Map's filter row chooses what the Map shows: All places (your saves and suggestions, the default), My saves, Suggestions, or This save after you open the Map from a save you just shared.
+The floating bar has three buttons. On Map, tap the bookmark on the left to open Library. In Library, tap the folded map on the left to return to Map. Tap the plus (+) in the middle to open Add spots. The signpost on the right opens "Go out" to start a plan for a city.
+
+On versions with labels below the icons, tap Library or Map on the left to switch views, Add in the middle to save something, or Go out below the walking figure on the right to start a plan.
+
+To search, open Library and tap the magnifying glass just left of Profile at the top right. On versions with a "Search your saves" bar, tap that bar. Enter a place name and optionally tap a city to filter results. In Library, tap a city photo to open it or "See all" beside Cities to browse every city. Tap "All saves" beside Recents for the full list.
+
+Older app versions have a bar with Calendar, Map and Explore instead. There, Explore is what this guide calls Library, and Add is the + at the top right. In the newest app version, a menu chip in the Map's filter row chooses what the Map shows. Choose All places (your saves and suggestions, the default), My saves, Suggestions, or This save after you open the Map from a save you just shared.
 
 # Saving
 
