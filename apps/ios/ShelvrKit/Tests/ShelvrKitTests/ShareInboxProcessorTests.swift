@@ -190,7 +190,7 @@ private final class RecordingPhotoMutations: PhotoMutationClient {
   let transport = FakeTransport([.respond(SignInResponse())], gate: gate)
   let session = AuthSession(transport: transport, vault: MemoryVault())
   let environment = try AppEnvironment(variant: .development, convexURL: URL(string: "http://127.0.0.1:1")!)
-  let backend = Backend(environment: environment, session: session)
+  let backend = Backend(environment: environment, session: session, sdk: offlineClient(session))
   await backend.start()
   #expect(backend.status == .signedOut)
 

@@ -132,7 +132,7 @@ struct QueryCacheTests {
     launchRefreshWait: .milliseconds(50))
   let cache = QueryCache(directory: URL.temporaryDirectory.appending(path: "query-cache-\(UUID().uuidString)"))
   let environment = try AppEnvironment(variant: .development, convexURL: URL(string: "http://127.0.0.1:1")!)
-  let backend = Backend(environment: environment, session: session, cache: cache)
+  let backend = Backend(environment: environment, session: session, sdk: offlineClient(session), cache: cache)
   await backend.start()
   #expect(backend.userID == "alice")
   let names = ["items:getItem", "sharedLists:getSharedList", "tripPlannerData:getSharedTripPlan"]
