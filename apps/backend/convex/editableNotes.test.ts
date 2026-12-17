@@ -40,18 +40,18 @@ async function readyNote(
   );
 }
 
-describe("classification after an edit", () => {
+describe("finalizing a note", () => {
   it("keeps a typed title and indexes the note's own words", async () => {
     const { t, userId } = await signedInUser(newConvexTest());
     const id = await readyNote(t, userId, {
       title: "Milk run",
       titleSource: "user",
-      processingRunId: "run-refresh",
+      processingRunId: "run-1",
     });
 
     const outcome = await t.mutation(internal.items.finalizeItem, {
       itemId: id,
-      runId: "run-refresh",
+      runId: "run-1",
       reading: {},
       classification: {
         title: "Classifier title",
@@ -75,12 +75,12 @@ describe("classification after an edit", () => {
     const { t, userId } = await signedInUser(newConvexTest());
     const id = await readyNote(t, userId, {
       title: undefined,
-      processingRunId: "run-refresh",
+      processingRunId: "run-1",
     });
 
     await t.mutation(internal.items.finalizeItem, {
       itemId: id,
-      runId: "run-refresh",
+      runId: "run-1",
       reading: {},
       classification: {
         title: "Dairy restock plan",
