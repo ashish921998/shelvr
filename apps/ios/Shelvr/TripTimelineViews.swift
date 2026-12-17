@@ -10,15 +10,6 @@ enum TripTimeText {
     return date.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: locale, calendar: calendar, timeZone: .gmt))
   }
 
-  static func range(_ start: Int, _ end: Int, locale: Locale) -> String {
-    let wrap = { (minutes: Int) in Date(timeIntervalSince1970: TimeInterval((((minutes % 1440) + 1440) % 1440) * 60)) }
-    let from = wrap(start)
-    let to = max(wrap(end), from)
-    var calendar = Calendar(identifier: .gregorian)
-    calendar.timeZone = .gmt
-    return (from..<to).formatted(Date.IntervalFormatStyle(date: .omitted, time: .shortened, locale: locale, calendar: calendar, timeZone: .gmt))
-  }
-
   static func length(_ minutes: Int, locale: Locale) -> String {
     Duration.seconds(minutes * 60).formatted(.units(allowed: [.hours, .minutes], width: .narrow).locale(locale))
   }

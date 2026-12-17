@@ -581,7 +581,7 @@ struct CityTripView: View {
       Image(systemName: warn ? "exclamationmark.triangle.fill" : "clock")
         .accessibilityLabel(warn ? copy(timing.late ? "tripTimeline.late" : "tripTimeline.missed") : "")
         .accessibilityHidden(!warn)
-      Text(TripTimeText.range(timing.start, timing.end, locale: locale)).monospacedDigit()
+      Text(timing.timeRange(locale: locale)).monospacedDigit()
     }
     .font(.caption.weight(.semibold))
     .foregroundStyle(warn ? palette.primaryText : palette.foreground)
