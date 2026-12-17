@@ -23,7 +23,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -34,6 +33,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
 import app.shelvr.kit.invite.FriendInvite
 import app.shelvr.kit.invite.InviteState
 import app.shelvr.kit.invite.RedeemAttempt
@@ -44,6 +47,7 @@ import app.shelvr.save.city.shareText
 import app.shelvr.save.platform.copy
 import dev.convex.android.ConvexClientWithAuth
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonElement
 
@@ -63,7 +67,41 @@ private fun attemptMessage(attempt: RedeemAttempt): Int? = when (attempt) {
     }
 }
 
-private val AttemptSaver = Saver<RedeemAttempt, String>(save = { it.saved }, restore = { RedeemAttempt.restore(it) })
+class RedeemRequest(private val saved: SavedStateHandle) : ViewModel() {
+    var attempt by mutableStateOf(RedeemAttempt.restore(saved[KEY] ?: RedeemAttempt.Idle.saved))
+        private set
+    private var job: Job? = null
+
+    fun submit(send: suspend () -> String) {
+        if (!attempt.canSubmit) return
+        update(RedeemAttempt.Sending)
+        job = viewModelScope.launch {
+            update(
+                try {
+                    RedeemAttempt.Settled(RedeemOutcome.of(send()))
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    RedeemAttempt.Failed
+                },
+            )
+        }
+    }
+
+    fun reset() {
+        job?.cancel()
+        update(RedeemAttempt.Idle)
+    }
+
+    private fun update(next: RedeemAttempt) {
+        attempt = next
+        saved[KEY] = next.saved
+    }
+
+    private companion object {
+        const val KEY = "redeem_attempt"
+    }
+}
 
 @Composable
 internal fun FriendInviteRows(client: ConvexClientWithAuth<String>, account: String) {
@@ -78,31 +116,28 @@ internal fun FriendInviteRows(client: ConvexClientWithAuth<String>, account: Str
     }
     when (sheet) {
         InviteSheetKind.SHARE -> InviteSheet(client, invite) { sheet = null }
-        InviteSheetKind.REDEEM -> RedeemSheet(client) { sheet = null }
+        InviteSheetKind.REDEEM -> RedeemSheet(client, viewModel(key = "redeem")) { sheet = null }
         null -> Unit
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun RedeemSheet(client: ConvexClientWithAuth<String>, close: () -> Unit) {
+private fun RedeemSheet(client: ConvexClientWithAuth<String>, request: RedeemRequest, close: () -> Unit) {
     var code by rememberSaveable { mutableStateOf("") }
-    var attempt by rememberSaveable(stateSaver = AttemptSaver) { mutableStateOf<RedeemAttempt>(RedeemAttempt.Idle) }
-    val scope = rememberCoroutineScope()
+    val attempt = request.attempt
     fun submit() {
-        if (!attempt.canSubmit || code.isBlank()) return
-        attempt = RedeemAttempt.Sending
-        scope.launch {
-            attempt = try {
-                RedeemAttempt.Settled(RedeemOutcome.of(client.mutation<RedeemResponse>("invites:redeemInviteCode", mapOf("code" to code)).status))
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                RedeemAttempt.Failed
-            }
-        }
+        if (code.isBlank()) return
+        val sent = code
+        request.submit { client.mutation<RedeemResponse>("invites:redeemInviteCode", mapOf("code" to sent)).status }
     }
-    ModalBottomSheet(onDismissRequest = close, modifier = Modifier.testTag("redeem_sheet")) {
+    ModalBottomSheet(
+        onDismissRequest = {
+            request.reset()
+            close()
+        },
+        modifier = Modifier.testTag("redeem_sheet"),
+    ) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.friendInvite_redeemTitle), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text(stringResource(R.string.friendInvite_redeemBody), style = MaterialTheme.typography.bodySmall)
