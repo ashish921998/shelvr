@@ -29,6 +29,14 @@ class FriendInviteTest {
     }
 
     @Test
+    fun redeemRowKnowsWhenItCloses() {
+        val state = InviteState(null, 1_000.0, 0, 0)
+        assertEquals(400L, state.millisUntilRedeemCloses(600))
+        assertEquals(null, state.millisUntilRedeemCloses(1_000))
+        assertEquals(null, InviteState(null, null, 0, 0).millisUntilRedeemCloses(0))
+    }
+
+    @Test
     fun everyServerStatusMapsAndUnknownDoesNot() {
         listOf("applied", "not_found", "own_code", "already_redeemed", "too_late", "try_later", "unavailable").forEach {
             assertEquals(it, RedeemOutcome.of(it).status)

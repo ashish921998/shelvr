@@ -48,6 +48,7 @@ import app.shelvr.save.platform.copy
 import dev.convex.android.ConvexClientWithAuth
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonElement
 
@@ -110,8 +111,14 @@ internal fun FriendInviteRows(client: ConvexClientWithAuth<String>, account: Str
     }
     var sheet by rememberSaveable { mutableStateOf<InviteSheetKind?>(null) }
     val invite = state ?: return
+    val now by produceState(System.currentTimeMillis(), invite.redeemUntil) {
+        value = System.currentTimeMillis()
+        val wait = invite.millisUntilRedeemCloses(value) ?: return@produceState
+        delay(wait)
+        value = System.currentTimeMillis()
+    }
     LinkRow(stringResource(R.string.friendInvite_row), "open_invite") { sheet = InviteSheetKind.SHARE }
-    if (invite.canRedeem(System.currentTimeMillis())) {
+    if (invite.canRedeem(now)) {
         LinkRow(stringResource(R.string.friendInvite_redeemRow), "open_redeem") { sheet = InviteSheetKind.REDEEM }
     }
     when (sheet) {

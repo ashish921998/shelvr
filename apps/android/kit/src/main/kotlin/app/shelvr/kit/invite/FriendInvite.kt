@@ -11,6 +11,9 @@ data class InviteState(
     @Serializable(with = WholeNumber::class) val pendingFriends: Int,
 ) {
     fun canRedeem(nowMillis: Long): Boolean = redeemUntil != null && nowMillis < redeemUntil
+
+    fun millisUntilRedeemCloses(nowMillis: Long): Long? =
+        if (canRedeem(nowMillis)) kotlin.math.ceil(redeemUntil!! - nowMillis).toLong() else null
 }
 
 @Serializable
