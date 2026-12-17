@@ -3,6 +3,7 @@ import SwiftUI
 
 struct FriendInviteSheet: View {
   let state: InviteState
+  var plan: FirstPlan?
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
   @Environment(\.palette) private var palette
@@ -47,7 +48,7 @@ struct FriendInviteSheet: View {
   }
 
   private var audience: InviteAudience {
-    InviteAudience(plan: backend.userID.flatMap { FirstPlan.kept(for: $0) })
+    InviteAudience(plan: plan ?? backend.userID.flatMap { FirstPlan.kept(for: $0) })
   }
 
   private var header: some View {

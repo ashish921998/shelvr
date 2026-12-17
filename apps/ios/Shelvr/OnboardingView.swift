@@ -95,6 +95,9 @@ struct OnboardingForm: View {
   @State private var free = false
   @State private var entered = Date()
   @State private var unavailable = false
+  @State private var invite: InviteState?
+  @State private var inviting = false
+  @State private var invited = false
   @State private var cityQuery = ""
   @State private var practiceShare = false
   @State private var openerPages = Set<Int>()
@@ -226,13 +229,24 @@ struct OnboardingForm: View {
         }.paletteSheet()
       }
       .sheet(isPresented: $paywall, onDismiss: {
-        if purchased || free || unavailable { finish() }
+        if invite != nil, !invited { invited = true; inviting = true } else if purchased || free || unavailable { finish() }
       }) {
         BillingSheet(destination: .paywall, placement: "onboarding", goalVariables: goalVariables,
           availabilityChanged: { available in
             unavailable = !available
             if !available { paywall = false }
           }, confirmed: { purchased = true })
+      }
+      .sheet(isPresented: $inviting, onDismiss: {
+        if purchased || free || unavailable { finish() }
+      }) {
+        if let invite { FriendInviteSheet(state: invite, plan: answers.plan).paletteSheet() }
+      }
+      .task(id: account) {
+        guard account != nil else { return }
+        do {
+          for try await state in backend.query("invites:getInvite", as: InviteState?.self) { invite = state }
+        } catch {}
       }
     }
   }
