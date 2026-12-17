@@ -1,3 +1,4 @@
+import MapKit
 import ShelvrInbox
 import SwiftUI
 import UIKit
@@ -11,6 +12,7 @@ final class ShareViewController: UIViewController {
   private var owner: String?
   private var pending: [InboxPayload] = []
   private let preview = SharePreview()
+  private let picks = PlacePicks()
   private lazy var sheet = ShareSheetSession(voiceOver: { UIAccessibility.isVoiceOverRunning },
     onClose: { [weak self] in self?.finish() })
 
@@ -18,7 +20,7 @@ final class ShareViewController: UIViewController {
     super.viewDidLoad()
     view.isOpaque = false
     view.backgroundColor = .clear
-    let host = UIHostingController(rootView: ShareSheet(model: sheet, preview: preview, copy: copy,
+    let host = UIHostingController(rootView: ShareSheet(model: sheet, preview: preview, picks: picks, copy: copy,
       publish: { [weak self] in self?.publish() }, retryInput: { [weak self] in self?.read() }))
     addChild(host)
     host.view.isOpaque = false
@@ -65,7 +67,13 @@ final class ShareViewController: UIViewController {
         }
         pending = ShareAttachment.payloads(attachments)
         guard !pending.isEmpty else { throw ShareInboxError.nothingToSave }
-        if InboxPayload.socialLink(in: pending) != nil { publish() }
+        if pending.count == 1, let text = pending.first, text.kind == .note {
+          sheet.state = .searchingPlaces
+          let outcome = await PlaceSearch.run(text.value)
+          try Task.checkCancellation()
+          if case .found(let places) = outcome { picks.chosen = Set(places.prefix(1)) } else { clearStage() }
+          sheet.state = ShareSheetState(outcome)
+        } else if InboxPayload.socialLink(in: pending) != nil { publish() }
         else { sheet.state = .confirm(signedIn: owner != nil) }
       } catch { fail(error) }
     }
@@ -88,6 +96,11 @@ final class ShareViewController: UIViewController {
 
   private func publish() {
     guard let inbox, let stage = staging else { return }
+    if case .places(let places) = sheet.state {
+      let chosen = places.filter(picks.chosen.contains)
+      guard !chosen.isEmpty, let payloads = try? chosen.map({ try $0.payload() }) else { return }
+      pending = payloads
+    }
     let link = InboxPayload.socialLink(in: pending)
     do { try inbox.publish(pending, in: stage) }
     catch { fail(error); return }
@@ -140,6 +153,14 @@ final class ShareViewController: UIViewController {
   var image: UIImage?
 }
 
+private extension ShareSheetState {
+  var isPlaces: Bool { if case .places = self { true } else { false } }
+}
+
+@Observable @MainActor private final class PlacePicks {
+  var chosen = Set<PickedPlace>()
+}
+
 private extension ShelvrStyle.Radius {
   static let logo: CGFloat = 8
   static let sheet: CGFloat = 31
@@ -160,6 +181,7 @@ private enum SharePalette {
 private struct ShareSheet: View {
   let model: ShareSheetSession
   let preview: SharePreview
+  let picks: PlacePicks
   let copy: Copy
   let publish: () -> Void
   let retryInput: () -> Void
@@ -225,6 +247,7 @@ private struct ShareSheet: View {
             Text(button.action.label(copy)).font(.headline).frame(maxWidth: .infinity, minHeight: 52)
               .background(gold, in: .rect(cornerRadius: ShelvrStyle.Radius.action))
           }
+          .disabled(model.state.isPlaces && picks.chosen.isEmpty)
         }
         if case .checkAgain = model.state.action {
           Button(copy("common.done"), action: model.close).frame(minHeight: ShelvrStyle.hitTarget)
@@ -237,7 +260,7 @@ private struct ShareSheet: View {
         .shadow(color: ink.opacity(0.15), radius: 16, y: -3))
       .onChange(of: announcement) { _, status in
         switch model.state {
-        case .finding, .pending, .unknown, .progressUnavailable, .failed, .empty, .skipped, .found:
+        case .finding, .pending, .unknown, .progressUnavailable, .failed, .empty, .skipped, .found, .places, .noPlace, .searchFailed:
           UIAccessibility.post(notification: .announcement, argument: status)
         default: break
         }
@@ -251,13 +274,16 @@ private struct ShareSheet: View {
     VStack(alignment: .leading, spacing: 14) {
       HStack {
         switch model.state {
-        case .reading, .sending, .checking, .finding: ProgressView().tint(ink)
+        case .reading, .sending, .checking, .finding, .searchingPlaces: ProgressView().tint(ink)
         default: EmptyView()
         }
         Text(title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
           .contentTransition(.identity)
       }
       if let detail = model.state.detail(copy) { Text(detail) }
+      if case .places(let places) = model.state {
+        ForEach(places, id: \.self) { place in placeRow(place) }
+      }
       if let result {
         let spots = result.visibleSpots(expanded: expanded)
         ForEach(spots.indices, id: \.self) { index in
@@ -283,6 +309,34 @@ private struct ShareSheet: View {
         }
       }
     }.frame(maxWidth: .infinity, alignment: .leading)
+  }
+
+  private func placeRow(_ place: PickedPlace) -> some View {
+    let chosen = picks.chosen.contains(place)
+    return Button {
+      if chosen { picks.chosen.remove(place) } else { picks.chosen.insert(place) }
+    } label: {
+      HStack(spacing: 14) {
+        Group {
+          if let emoji = PlaceGlyph.emoji(category: place.category, cuisine: nil) { Text(emoji) } else { Image(systemName: "mappin.and.ellipse") }
+        }
+        .font(.title2).frame(width: 50, height: 50)
+        .background(gold.opacity(0.22), in: .rect(cornerRadius: ShelvrStyle.Radius.tile))
+        .accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: 3) {
+          Text(place.name).font(.headline)
+          Text(place.address ?? place.city).font(.subheadline).foregroundStyle(ink.opacity(0.72)).lineLimit(2)
+        }
+        .multilineTextAlignment(.leading)
+        Spacer()
+        Image(systemName: chosen ? "checkmark.circle.fill" : "circle").font(.title3)
+          .foregroundStyle(chosen ? SharePalette.success : ink.opacity(0.35))
+      }
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .accessibilityElement(children: .combine)
+    .accessibilityAddTraits(chosen ? [.isButton, .isSelected] : .isButton)
   }
 
   private var skeleton: some View {
