@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readFileSync, readdirSync, readlinkSync } from "node:fs";
+import { readFileSync, readdirSync, readlinkSync, unlinkSync } from "node:fs";
 import { dirname, join, matchesGlob, relative, resolve } from "node:path";
 import { test } from "node:test";
 import { createRepo } from "./temp-repo.mjs";
@@ -74,6 +74,7 @@ test("emulator scope distinguishes test inputs from runtime changes", (t) => {
     /id: scope[\s\S]*?run: \|\n((?:          .+\n)+)/,
   )?.[1];
   assert.ok(script);
+  const outputFile = join(repo.dir, "github-output");
   repo.commit("base");
   for (const [path, run] of [
     [fixtures + "/map-places.json", false],
@@ -86,11 +87,12 @@ test("emulator scope distinguishes test inputs from runtime changes", (t) => {
     ["apps/android/tools/map-checks.sh", true],
   ]) {
     repo.commit(path, { [path]: "changed" });
-    const output = execFileSync("bash", ["-e", "-c", script], {
+    execFileSync("bash", ["-e", "-c", script], {
       cwd: repo.dir,
-      env: { ...process.env, BASE_SHA: "HEAD^", GITHUB_OUTPUT: "/dev/stdout" },
-      encoding: "utf8",
+      env: { ...process.env, BASE_SHA: "HEAD^", GITHUB_OUTPUT: outputFile },
     });
+    const output = readFileSync(outputFile, "utf8");
+    unlinkSync(outputFile);
     assert.equal(output.trim(), "emulator=" + run, path);
   }
 });
