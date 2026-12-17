@@ -213,11 +213,11 @@ private func singleCityScreenMatchesServer(_ city: String, _ raw: String, shows 
   #expect(SpotRemoval.kept(listed, removing: [staged]).map(\.city) == ["Sintra"])
 }
 
-private func readySave(_ cities: [String], places: [String], _ pins: String) throws -> LibrarySave {
-  let save: [String: Any] = ["_id": "a", "_creationTime": 1, "status": "ready", "cities": cities, "places": places]
-  var json = try JSONSerialization.data(withJSONObject: save)
-  json.removeLast()
-  return try JSONDecoder().decode(LibrarySave.self, from: json + Data(#","placePins":[\#(pins)]}"#.utf8))
+private func listed(_ save: LibrarySave, names: [String]) -> [EditablePlace] {
+  let pins = save.placePins ?? []
+  let pinned = Set(pins.map { $0.name.lowercased() })
+  return pins + names.filter { !pinned.contains($0.lowercased()) }
+    .map { EditablePlace(name: $0, city: save.cities?.first, lat: nil, lng: nil, appleId: nil, category: nil) }
 }
 
 private let miamiNames = ["Shelborne Hotel", "Carbone Vino", "Bouchon", "Claudie", "Casa Donna", "Four Seasons Surfside",
@@ -233,7 +233,7 @@ private let miamiPins = ["Shelborne Hotel", "Carbone Vino", "Bouchon", "Claudie"
   }.joined(separator: ",")
 
 @Test func aReelsSpotsCountOnceAcrossTheReviewAndTheMap() throws {
-  let save = try readySave(["Miami"], places: miamiNames, miamiPins)
+  let save = try readySave(["Miami"], miamiPins)
   guard case let .spots(_, pins, unplaced) = SaveSpotReveal.result(save: save, loaded: true, waited: 0, readyFor: 0) else {
     Issue.record("Missing spots"); return
   }
@@ -241,25 +241,26 @@ private let miamiPins = ["Shelborne Hotel", "Carbone Vino", "Bouchon", "Claudie"
   #expect(pins.count == 11)
   #expect(Set(pins.compactMap(\.appleId)).count == pins.count)
   #expect(pins.filter { $0.appleId == "vizcaya" }.map(\.name) == ["Vizcaya Museum & Gardens"])
-  #expect(SaveSpotReveal.unmapped(save) == ["Venetian bridge", "O'Shamm", "Kibis Cane", "Joria Beach", "Bodhi"])
+  #expect(SaveSpotReveal.unmapped(listed(save, names: miamiNames)) == ["Venetian bridge", "O'Shamm", "Kibis Cane", "Joria Beach", "Bodhi"])
   let staged = SpotRemoval.stage(try #require(pins.first { $0.appleId == "vizcaya" }), among: pins)
   #expect(SpotRemoval.kept(save.placePins ?? [], removing: [staged]).allSatisfy { $0.appleId != "vizcaya" })
 }
 
 @Test func aPlaceNamedTwoWaysIsNotUnmapped() throws {
-  let save = try readySave(["Miami"], places: ["AnclaMiami", "Ancla Miami", "Café Lúa", "cafe lua", "🌮", "🍣"],
-    #"{"name":"AnclaMiami","city":"Miami","lat":1,"lng":1}"#)
-  #expect(SaveSpotReveal.unmapped(save) == ["Café Lúa", "🌮", "🍣"])
+  let save = try readySave(["Miami"], #"{"name":"AnclaMiami","city":"Miami","lat":1,"lng":1}"#)
+  let names = ["AnclaMiami", "Ancla Miami", "Café Lúa", "cafe lua", "🌮", "🍣"]
+  #expect(SaveSpotReveal.unmapped(listed(save, names: names)) == ["Café Lúa", "🌮", "🍣"])
 }
 
 @Test func aSaveWhosePlacesNeverGotPinsStillOpensTheReview() throws {
-  let save = try readySave(["Miami"], places: ["Bodhi", "Joria Beach"], "")
-  #expect(SaveSpotReveal.result(save: save, loaded: true, waited: 0, readyFor: 5) == .finding)
-  #expect(SaveSpotReveal.result(save: save, loaded: true, waited: 0, readyFor: 10) == .spots(["Miami"], [], unplaced: []))
-  #expect(SaveSpotReveal.lookup(save) == .open)
-  let nameless = try readySave(["Miami"], places: [], "")
-  #expect(SaveSpotReveal.result(save: nameless, loaded: true, waited: 0, readyFor: 10) == .map)
-  #expect(SaveSpotReveal.lookup(nameless) == .wait)
+  let save = try readySave(["Miami"], "")
+  let unmapped = SaveSpotReveal.unmapped(listed(save, names: ["Bodhi", "Joria Beach"]))
+  #expect(SaveSpotReveal.result(save: save, loaded: true, waited: 0, readyFor: 5, unmapped: unmapped) == .finding)
+  #expect(SaveSpotReveal.result(save: save, loaded: true, waited: 0, readyFor: 10, unmapped: unmapped)
+    == .spots(["Miami"], [], unplaced: []))
+  #expect(SaveSpotReveal.lookup(save, unmapped: unmapped) == .open)
+  #expect(SaveSpotReveal.result(save: save, loaded: true, waited: 0, readyFor: 10) == .map)
+  #expect(SaveSpotReveal.lookup(save) == .wait)
 }
 
 @Test func onePlaceSavedUnderTwoNamesInAMultiCitySaveIsOneCard() throws {

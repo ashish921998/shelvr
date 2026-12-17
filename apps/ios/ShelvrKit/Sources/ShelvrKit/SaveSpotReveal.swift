@@ -4,7 +4,8 @@ public enum SaveSpotReveal: Equatable, Sendable {
   case finding, map
   case spots([String], [EditablePlace], unplaced: [EditablePlace])
 
-  public static func result(save: LibrarySave?, loaded: Bool, waited: TimeInterval, readyFor: TimeInterval) -> Self {
+  public static func result(save: LibrarySave?, loaded: Bool, waited: TimeInterval, readyFor: TimeInterval,
+    unmapped: [String] = []) -> Self {
     guard let save else { return loaded || waited >= 25 ? .map : .finding }
     if save.status == "failed" || save.status == "unavailable" { return .map }
     guard save.status == "ready" else { return waited >= 25 ? .map : .finding }
@@ -29,16 +30,16 @@ public enum SaveSpotReveal: Equatable, Sendable {
     guard !cities.isEmpty, !pins.isEmpty || !unplaced.isEmpty else {
       if (save.cities ?? []).isEmpty { return .map }
       guard readyFor >= 10 else { return .finding }
-      return unmapped(save).isEmpty ? .map : .spots(cities, [], unplaced: [])
+      return unmapped.isEmpty ? .map : .spots(cities, [], unplaced: [])
     }
     func rank(_ pin: EditablePlace) -> Int { pin.city.flatMap { city in ranked.firstIndex { key($0) == key(city) } } ?? 0 }
     let ordered = pins.enumerated().sorted { (rank($0.element), $0.offset) < (rank($1.element), $1.offset) }.map(\.element)
     return .spots(cities, ordered, unplaced: unplaced)
   }
 
-  public static func unmapped(_ save: LibrarySave) -> [String] {
-    var seen = Set((save.placePins ?? []).filter { $0.lat != nil && $0.lng != nil }.map { nameKey($0.name) })
-    return (save.places ?? []).filter { seen.insert(nameKey($0)).inserted }
+  public static func unmapped(_ places: [EditablePlace]) -> [String] {
+    var seen = Set(places.filter { $0.lat != nil && $0.lng != nil }.map { nameKey($0.name) })
+    return places.filter { $0.lat == nil || $0.lng == nil }.map(\.name).filter { seen.insert(nameKey($0)).inserted }
   }
 
   public static func city(of pin: EditablePlace, in cities: [String]) -> String? {
@@ -86,12 +87,12 @@ public enum SaveSpotReveal: Equatable, Sendable {
 
   public enum Lookup: Equatable, Sendable { case open, wait, skip }
 
-  public static func lookup(_ save: LibrarySave?) -> Lookup {
+  public static func lookup(_ save: LibrarySave?, unmapped: [String] = []) -> Lookup {
     guard let save, save.status != "failed", save.status != "unavailable" else { return .skip }
     guard save.status == "ready" else { return .open }
     switch result(save: save, loaded: true, waited: 0, readyFor: 0) {
     case .spots: return .open
-    case .finding: return unmapped(save).isEmpty ? .wait : .open
+    case .finding: return unmapped.isEmpty ? .wait : .open
     case .map: return .skip
     }
   }

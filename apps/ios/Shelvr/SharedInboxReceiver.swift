@@ -121,9 +121,13 @@ struct SharedInboxReceiver: ViewModifier {
         as: String?.self) { id = found; break }
     }
     guard let id else { return }
+    var unmapped: [String]?
     for try await save in backend.librarySave(id: id) {
       guard backend.userID == owner else { return }
-      switch SaveSpotReveal.lookup(save) {
+      if unmapped == nil, save?.status == "ready", SaveSpotReveal.lookup(save) == .wait {
+        for try await listed in backend.placesForSave(id) { unmapped = SaveSpotReveal.unmapped(listed?.places ?? []); break }
+      }
+      switch SaveSpotReveal.lookup(save, unmapped: unmapped ?? []) {
       case .wait: continue
       case .skip: return
       case .open:
