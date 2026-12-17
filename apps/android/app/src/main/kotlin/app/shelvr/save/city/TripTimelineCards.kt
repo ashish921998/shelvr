@@ -226,7 +226,7 @@ fun TripStopCard(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         StopPhoto(stop, day, number)
-        Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(stop.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             if (timing != null) StopTime(timing, clock)
             if (meta.isNotEmpty()) {

@@ -159,14 +159,6 @@ class TripTimelineTest {
     }
 
     @Test
-    fun theLocaleClockComesFromItsShortTimePattern() {
-        val us = TripClock.of(Locale.US)
-        assertEquals("9:00 – 10:30 AM", us.range(9 * 60, 90).replace('\u202F', ' '))
-        assertEquals("09:00 – 10:30", TripClock.of(Locale.UK).range(9 * 60, 90))
-        assertEquals("1:05 PM", us.time(13 * 60 + 5).replace('\u202F', ' '))
-    }
-
-    @Test
     fun roadDistancesUseMilesWhereRoadsDo() {
         assertEquals(TripDistance(10.0, TripDistanceUnit.KILOMETERS), TripDistance.road(10.0, Locale.GERMANY))
         val us = TripDistance.road(1.609344, Locale.US)

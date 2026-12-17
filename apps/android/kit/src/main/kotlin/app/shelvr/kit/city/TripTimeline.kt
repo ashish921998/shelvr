@@ -4,10 +4,7 @@ import app.shelvr.kit.map.MapPinEmoji
 import app.shelvr.kit.map.MapPlace
 import app.shelvr.kit.map.PlaceIdentity
 import java.time.LocalTime
-import java.time.chrono.IsoChronology
 import java.time.format.DateTimeFormatter
-import java.time.format.DateTimeFormatterBuilder
-import java.time.format.FormatStyle
 import java.util.Locale
 import kotlin.math.ceil
 import kotlin.math.max
@@ -60,11 +57,6 @@ class TripClock(pattern: String, locale: Locale) {
     companion object {
         private const val MINUTES_PER_DAY = 1440
         private val MARKER_LAST = Regex("""^([^']*?)[\s\u00A0\u202F]*a$""")
-
-        fun of(locale: Locale): TripClock = TripClock(
-            DateTimeFormatterBuilder.getLocalizedDateTimePattern(null, FormatStyle.SHORT, IsoChronology.INSTANCE, locale),
-            locale,
-        )
     }
 }
 
