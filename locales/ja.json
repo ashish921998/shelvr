@@ -1747,7 +1747,7 @@
   "datePlan.when": "日時",
   "datePlan.startTime": "開始時刻",
   "datePlan.addTime": "時刻を追加",
-  "datePlan.timeNote": "時刻は招待メッセージに入ります。カレンダーには日付が残ります。",
+  "datePlan.timeNote": "時刻は%{city}の現地時間です。時刻は招待メッセージに入り、このデートに保存されます。",
   "datePlan.twoStops": "2つのスポット",
   "datePlan.reverse": "順番を入れ替え",
   "datePlan.unlockFirst": "最初のスポットの固定を解除",

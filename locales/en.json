@@ -1828,7 +1828,7 @@
   "datePlan.when": "When",
   "datePlan.startTime": "Start time",
   "datePlan.addTime": "Add a time",
-  "datePlan.timeNote": "The time goes in your invite. Your calendar keeps the day.",
+  "datePlan.timeNote": "Times are local to %{city}. The time goes in your invite and stays with this date.",
   "datePlan.twoStops": "Two stops",
   "datePlan.reverse": "Swap order",
   "datePlan.unlockFirst": "Unlock first stop",

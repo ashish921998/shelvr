@@ -144,4 +144,13 @@ extension Collection where Element == SavedDatePlan {
   public func holdsOtherOrder(of stops: [EveningStop], firstLocked: Bool) -> Bool {
     !firstLocked && !contains { $0.matches(stops) } && contains { $0.hasSamePlaces(stops) }
   }
+
+  public func plan(holding stops: [EveningStop], at minute: Int?) -> SavedDatePlan? {
+    first { $0.time?.minute == minute && $0.matches(stops) }
+  }
+
+  public func planToReplace(with stops: [EveningStop], at minute: Int?) -> SavedDatePlan? {
+    plan(holding: stops, at: minute) ?? first { $0.time?.minute == minute && $0.hasSamePlaces(stops) }
+      ?? plan(holding: stops, at: nil) ?? first { $0.time == nil && $0.hasSamePlaces(stops) }
+  }
 }
