@@ -2,12 +2,7 @@
 /// <reference types="vite/client" />
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, internal } from "./_generated/api";
-import {
-  insertSave,
-  newConvexTest,
-  revenuecatSnapshot,
-  signedInUser,
-} from "./test.setup";
+import { insertSave, newConvexTest, signedInUser } from "./test.setup";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -32,46 +27,92 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
+type PostAnswer = "ok" | "lost" | "dropped" | "refused" | "rate_limited";
+type Plan = { until: number; renewing?: boolean; renewals?: number };
+
+const iso = (at: number) => new Date(at).toISOString();
+
+function subscriberBody(
+  now: number,
+  plan: Plan | undefined,
+  promoUntil: number,
+) {
+  const subscriptions: Record<string, unknown> = {};
+  if (plan) {
+    subscriptions.pro_yearly = {
+      expires_date: iso(plan.until),
+      store: "app_store",
+      period_type: "normal",
+      unsubscribe_detected_at: plan.renewing ? null : iso(plan.until - DAY),
+    };
+  }
+  if (promoUntil > 0) {
+    subscriptions["rc_promo_Shelvr Pro_custom"] = {
+      expires_date: iso(promoUntil),
+      store: "promotional",
+      period_type: "normal",
+    };
+  }
+  const paidUntil = plan?.until ?? 0;
+  const until = Math.max(paidUntil, promoUntil);
+  return {
+    request_date_ms: now,
+    subscriber: {
+      entitlements:
+        until > 0
+          ? {
+              "Shelvr Pro": {
+                product_identifier:
+                  promoUntil > paidUntil
+                    ? "rc_promo_Shelvr Pro_custom"
+                    : "pro_yearly",
+                expires_date: iso(until),
+              },
+            }
+          : {},
+      subscriptions,
+    },
+  };
+}
+
 function stubRevenueCat({
-  paidUntil = 0,
-  answerFirstPost = true,
-  dropFirstPost = false,
-  refuseFirstPost = false,
+  paid,
+  answers = [],
+  readsDownAfterFirstPost = false,
 }: {
-  paidUntil?: number;
-  answerFirstPost?: boolean;
-  dropFirstPost?: boolean;
-  refuseFirstPost?: boolean;
+  paid?: Plan;
+  answers?: PostAnswer[];
+  readsDownAfterFirstPost?: boolean;
 } = {}) {
   let promoUntil = 0;
+  const plan = paid && { ...paid, renewals: paid.renewals ?? 0 };
   const posts: number[] = [];
+  const control = { readsDown: false };
   const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
     if (init?.method === "POST") {
       const asked = (JSON.parse(init.body as string) as { end_time_ms: number })
         .end_time_ms;
+      const answer = answers[posts.length] ?? "ok";
       posts.push(asked);
-      if (refuseFirstPost && posts.length === 1) {
-        return new Response(null, { status: 400 });
-      }
-      if (dropFirstPost && posts.length === 1) {
-        return new Response(null, { status: 503 });
-      }
+      if (readsDownAfterFirstPost) control.readsDown = true;
+      if (answer === "refused") return new Response(null, { status: 400 });
+      if (answer === "rate_limited") return new Response(null, { status: 429 });
+      if (answer === "dropped") return new Response(null, { status: 503 });
       promoUntil = Math.max(promoUntil, asked);
-      const answered = answerFirstPost || posts.length > 1;
-      return answered ? Response.json({}) : new Response(null, { status: 503 });
+      return answer === "lost"
+        ? new Response(null, { status: 503 })
+        : Response.json({});
     }
-    const until = Math.max(paidUntil, promoUntil);
-    if (until <= Date.now()) return Response.json(revenuecatSnapshot());
-    return Response.json(
-      revenuecatSnapshot({
-        productId:
-          promoUntil > paidUntil ? "rc_promo_Shelvr_Pro_custom" : "pro_monthly",
-        expiresAt: until,
-      }),
-    );
+    if (control.readsDown) return new Response(null, { status: 503 });
+    const now = Date.now();
+    while (plan && plan.renewals > 0 && plan.until <= now) {
+      plan.until += 30 * DAY;
+      plan.renewals -= 1;
+    }
+    return Response.json(subscriberBody(now, plan, promoUntil));
   });
   vi.stubGlobal("fetch", fetchMock);
-  return { posts, fetchMock };
+  return { posts, fetchMock, control };
 }
 
 async function fixture() {
@@ -162,10 +203,10 @@ describe("invite codes", () => {
     expect(revenueCat.fetchMock).not.toHaveBeenCalled();
   });
 
-  it("starts the month when the sharer's current Pro ends", async () => {
+  it("starts the month right after a plan that will not renew", async () => {
     const f = await fixture();
     const paidUntil = f.joinedAt + 100 * DAY;
-    const revenueCat = stubRevenueCat({ paidUntil });
+    const revenueCat = stubRevenueCat({ paid: { until: paidUntil } });
 
     await f.redeem(`https://shelvr.app/invite/${f.code}`);
     await f.saveAt(40);
@@ -174,9 +215,33 @@ describe("invite codes", () => {
     expect(revenueCat.posts).toEqual([paidUntil + 30 * DAY]);
   });
 
+  it("holds the month while the sharer's plan renews and grants it when the plan ends", async () => {
+    const f = await fixture();
+    const paidUntil = f.joinedAt + 20 * DAY;
+    const revenueCat = stubRevenueCat({
+      paid: { until: paidUntil, renewing: true, renewals: 1 },
+    });
+
+    await f.redeem(f.code);
+    await f.saveAt(30);
+    for (const step of [20 * HOUR, 1, 1]) {
+      vi.advanceTimersByTime(step);
+      await f.backend.finishInProgressScheduledFunctions();
+    }
+    expect(revenueCat.posts).toEqual([]);
+    expect(await f.invite()).toMatchObject({ status: "granting" });
+    expect(await f.sharerView()).toMatchObject({ earnedMonths: 1 });
+
+    await f.drain();
+
+    expect(revenueCat.posts).toHaveLength(1);
+    expectAbout(revenueCat.posts[0], paidUntil + 30 * DAY + HOUR + 30 * DAY);
+    expect(await f.invite()).toMatchObject({ status: "rewarded" });
+  });
+
   it("grants once when RevenueCat took the grant but its answer was lost", async () => {
     const f = await fixture();
-    const revenueCat = stubRevenueCat({ answerFirstPost: false });
+    const revenueCat = stubRevenueCat({ answers: ["lost"] });
 
     await f.redeem(f.code);
     await f.saveAt(30);
@@ -267,7 +332,7 @@ describe("invite codes", () => {
 
   it("gives two months when two friends qualify a few seconds apart", async () => {
     const f = await fixture();
-    const revenueCat = stubRevenueCat({ dropFirstPost: true });
+    const revenueCat = stubRevenueCat({ answers: ["dropped"] });
     vi.advanceTimersByTime(30_000);
     const second = await signedInUser(f.backend);
 
@@ -277,9 +342,36 @@ describe("invite codes", () => {
     await f.saveAt(30, second);
     await f.drain();
 
-    const [first, next] = revenueCat.posts;
-    expectAbout(first, f.joinedAt + 2 * DAY + 30 * DAY);
-    expect(next).toBe(first + 30 * DAY);
+    const [dropped, first, next] = revenueCat.posts;
+    expectAbout(dropped, f.joinedAt + 2 * DAY + 30 * DAY);
+    expectAbout(first, f.joinedAt + 2 * DAY + 30 * DAY + 60_000);
+    expect(next).toBe(first! + 30 * DAY);
+    expect(await f.sharerView()).toMatchObject({ earnedMonths: 2 });
+  });
+
+  it("does not stack a friend's month on one RevenueCat refused", async () => {
+    const f = await fixture();
+    const revenueCat = stubRevenueCat({ answers: ["refused"] });
+    vi.advanceTimersByTime(30_000);
+    const second = await signedInUser(f.backend);
+
+    await f.redeem(f.code);
+    await f.redeem(f.code, second);
+    await f.saveAt(30);
+    await f.saveAt(30, second);
+    await f.drain();
+
+    const [refused, granted] = revenueCat.posts;
+    expectAbout(refused, f.joinedAt + 2 * DAY + 30 * DAY);
+    expectAbout(granted, f.joinedAt + 2 * DAY + 30_000 + 30 * DAY);
+    const failed = await f.invite();
+    expect(failed).toMatchObject({ status: "failed" });
+
+    await f.backend.mutation(internal.invites.retryFailedReward, {
+      inviteId: failed!._id,
+    });
+    await f.drain();
+    expect(revenueCat.posts[2]).toBe(granted! + 30 * DAY);
     expect(await f.sharerView()).toMatchObject({ earnedMonths: 2 });
   });
 
@@ -308,7 +400,7 @@ describe("invite codes", () => {
     await f.drain();
     const failed = await f.invite();
     expect(failed).toMatchObject({ status: "failed" });
-    expect(failed?.claimedAt).toBeUndefined();
+    expect(failed?.claimedAt).toBeDefined();
 
     vi.stubEnv("REVENUECAT_SECRET_API_KEY", "sk_test");
     await f.backend.mutation(internal.invites.retryFailedReward, {
@@ -322,7 +414,7 @@ describe("invite codes", () => {
 
   it("gives a full month when a refused reward is retried later", async () => {
     const f = await fixture();
-    const revenueCat = stubRevenueCat({ refuseFirstPost: true });
+    const revenueCat = stubRevenueCat({ answers: ["refused"] });
     await f.redeem(f.code);
     await f.saveAt(30);
     await f.drain();
@@ -339,5 +431,74 @@ describe("invite codes", () => {
     expect(await f.invite()).toMatchObject({ status: "rewarded" });
     expect(revenueCat.posts).toHaveLength(2);
     expectAbout(revenueCat.posts[1], retriedAt + 30 * DAY);
+  });
+
+  it("retries a rate-limited grant on its own", async () => {
+    const f = await fixture();
+    const revenueCat = stubRevenueCat({ answers: ["rate_limited"] });
+    await f.redeem(f.code);
+    await f.saveAt(30);
+    await f.drain();
+
+    expect(revenueCat.posts).toHaveLength(2);
+    expect(await f.invite()).toMatchObject({ status: "rewarded" });
+  });
+
+  it("keeps an uncertain grant on the cap and settles it on retry without a second grant", async () => {
+    const f = await fixture();
+    const revenueCat = stubRevenueCat({
+      answers: ["lost"],
+      readsDownAfterFirstPost: true,
+    });
+    await f.redeem(f.code);
+    await f.saveAt(30);
+    await f.drain();
+    const failed = await f.invite();
+    expect(failed).toMatchObject({ status: "failed" });
+    expect(failed?.claimedAt).toBeDefined();
+
+    revenueCat.control.readsDown = false;
+    await f.backend.mutation(internal.invites.retryFailedReward, {
+      inviteId: failed!._id,
+    });
+    await f.drain();
+    expect(await f.invite()).toMatchObject({ status: "rewarded" });
+    expect(revenueCat.posts).toHaveLength(1);
+  });
+
+  it("grants a fresh month when a grant that never landed is retried later", async () => {
+    const f = await fixture();
+    const revenueCat = stubRevenueCat({
+      answers: ["dropped", "dropped", "dropped", "dropped", "dropped"],
+    });
+    await f.redeem(f.code);
+    await f.saveAt(30);
+    await f.drain();
+    const failed = await f.invite();
+    expect(failed).toMatchObject({ status: "failed" });
+
+    vi.advanceTimersByTime(20 * DAY);
+    const retriedAt = Date.now();
+    await f.backend.mutation(internal.invites.retryFailedReward, {
+      inviteId: failed!._id,
+    });
+    await f.drain();
+    expect(await f.invite()).toMatchObject({ status: "rewarded" });
+    expectAbout(revenueCat.posts.at(-1), retriedAt + 30 * DAY);
+  });
+
+  it("keeps a qualified reward that RevenueCat refused when the friend deletes their account", async () => {
+    const f = await fixture();
+    stubRevenueCat({ answers: ["refused"] });
+    await f.redeem(f.code);
+    await f.saveAt(30);
+    await f.drain();
+
+    await f.friend.t.mutation(api.users.deleteCurrentUserAccount, {});
+    await f.drain();
+
+    const row = await f.invite();
+    expect(row).toMatchObject({ status: "failed" });
+    expect(row?.friendId).toBeUndefined();
   });
 });

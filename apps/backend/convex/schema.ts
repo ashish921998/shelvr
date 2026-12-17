@@ -812,6 +812,5 @@ export default defineSchema({
   })
     .index("by_friend", ["friendId"])
     .index("by_referrer_and_status", ["referrerId", "status"])
-    .index("by_referrer_and_claimedAt", ["referrerId", "claimedAt"])
-    .index("by_referrer_and_coverUntil", ["referrerId", "coverUntil"]),
+    .index("by_referrer_and_claimedAt", ["referrerId", "claimedAt"]),
 });

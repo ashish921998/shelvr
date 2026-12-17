@@ -17,7 +17,9 @@ import {
   newInviteCode,
   normalizeInviteCode,
   rewardCoverUntil,
+  sharerAccess,
 } from "./model/invite";
+import type { SharerAccess } from "./model/invite";
 import { logEvent } from "./model/log";
 import { rateLimiter } from "./model/rateLimiter";
 import { revenueCat, revenueCatSecretKey } from "./model/revenuecatPromo";
@@ -26,7 +28,10 @@ import { reconcileRevenueCatCustomers } from "./model/revenuecatReconcile";
 const COUNT_LIMIT = 100;
 const CODE_TRIES = 5;
 const COVER_SLACK_MS = 60_000;
-const GRANT_RETRY_MS = [60_000, 10 * 60_000, 60 * 60_000];
+const GRANT_RETRY_MS = [60_000, 10 * 60_000, 60 * 60_000, 6 * 60 * 60_000];
+const READ_TIMEOUT_MS = 10_000;
+const RENEWAL_WAIT_MS = 60 * 60_000;
+const MAX_WAIT_MS = 7 * 24 * 60 * 60_000;
 
 const redeemStatus = v.union(
   v.literal("applied"),
@@ -71,6 +76,12 @@ export const getInvite = authedQuery({
         q.eq("referrerId", userId).eq("status", "rewarded"),
       )
       .take(COUNT_LIMIT);
+    const banked = await ctx.db
+      .query("invites")
+      .withIndex("by_referrer_and_status", (q) =>
+        q.eq("referrerId", userId).eq("status", "granting"),
+      )
+      .take(COUNT_LIMIT);
     const pending = await ctx.db
       .query("invites")
       .withIndex("by_referrer_and_status", (q) =>
@@ -83,7 +94,7 @@ export const getInvite = authedQuery({
         redeemed === null && user !== null
           ? user._creationTime + INVITE_REDEEM_WINDOW_MS
           : null,
-      earnedMonths: rewarded.length,
+      earnedMonths: rewarded.length + banked.length,
       pendingFriends: pending.length,
     };
   },
@@ -203,23 +214,46 @@ async function claimMonth(
   inviteId: Id<"invites">,
   referrerId: Id<"users">,
 ): Promise<void> {
+  const invite = await ctx.db.get(inviteId);
+  if (invite === null) return;
   const now = Date.now();
-  const claimed = await ctx.db
-    .query("invites")
-    .withIndex("by_referrer_and_claimedAt", (q) =>
-      q.eq("referrerId", referrerId).gte("claimedAt", now - INVITE_YEAR_MS),
-    )
-    .take(INVITE_YEARLY_CAP);
-  if (claimed.length >= INVITE_YEARLY_CAP) {
-    await ctx.db.patch(inviteId, { status: "capped" });
-    logEvent("info", "invite_capped", {});
-    return;
+  if (invite.claimedAt === undefined) {
+    const claimed = await ctx.db
+      .query("invites")
+      .withIndex("by_referrer_and_claimedAt", (q) =>
+        q.eq("referrerId", referrerId).gte("claimedAt", now - INVITE_YEAR_MS),
+      )
+      .take(INVITE_YEARLY_CAP);
+    if (claimed.length >= INVITE_YEARLY_CAP) {
+      await ctx.db.patch(inviteId, { status: "capped" });
+      logEvent("info", "invite_capped", {});
+      return;
+    }
   }
-  await ctx.db.patch(inviteId, { status: "granting", claimedAt: now });
-  await ctx.scheduler.runAfter(0, internal.invites.grantReward, {
-    inviteId,
-    attempt: 0,
+  const inFlight = await nextGrant(ctx, referrerId);
+  await ctx.db.patch(inviteId, {
+    status: "granting",
+    claimedAt: invite.claimedAt ?? now,
   });
+  if (inFlight === null) {
+    await ctx.scheduler.runAfter(0, internal.invites.grantReward, {
+      inviteId,
+      attempt: 0,
+    });
+  }
+}
+
+async function nextGrant(
+  ctx: MutationCtx,
+  referrerId: Id<"users">,
+): Promise<Id<"invites"> | null> {
+  const next = await ctx.db
+    .query("invites")
+    .withIndex("by_referrer_and_status", (q) =>
+      q.eq("referrerId", referrerId).eq("status", "granting"),
+    )
+    .first();
+  return next?._id ?? null;
 }
 
 export const retryFailedReward = internalMutation({
@@ -255,26 +289,14 @@ export const grantTarget = internalQuery({
   },
 });
 
-export const reserveMonth = internalMutation({
-  args: { inviteId: v.id("invites"), proUntil: v.number() },
-  returns: v.union(v.number(), v.null()),
-  handler: async (ctx, { inviteId, proUntil }) => {
+export const setCover = internalMutation({
+  args: { inviteId: v.id("invites"), coverUntil: v.number() },
+  returns: v.boolean(),
+  handler: async (ctx, { inviteId, coverUntil }) => {
     const invite = await ctx.db.get(inviteId);
-    if (invite === null || invite.status !== "granting") return null;
-    if (invite.coverUntil !== undefined) return invite.coverUntil;
-    const latest = await ctx.db
-      .query("invites")
-      .withIndex("by_referrer_and_coverUntil", (q) =>
-        q.eq("referrerId", invite.referrerId),
-      )
-      .order("desc")
-      .first();
-    const coverUntil = rewardCoverUntil(
-      Date.now(),
-      Math.max(proUntil, latest?.coverUntil ?? 0),
-    );
+    if (invite === null || invite.status !== "granting") return false;
     await ctx.db.patch(inviteId, { coverUntil });
-    return coverUntil;
+    return true;
   },
 });
 
@@ -294,68 +316,96 @@ export const settleGrant = internalMutation({
     if (outcome === "rewarded") {
       await ctx.db.patch(inviteId, { status: "rewarded" });
       logEvent("info", "invite_rewarded", {});
-      return null;
+    } else {
+      await ctx.db.patch(inviteId, {
+        status: "failed",
+        ...(outcome === "refused" ? { coverUntil: undefined } : {}),
+      });
+      logEvent("error", "invite_failed", { outcome });
     }
-    await ctx.db.patch(inviteId, {
-      status: "failed",
-      claimedAt: undefined,
-      ...(outcome === "refused" ? { coverUntil: undefined } : {}),
-    });
-    logEvent("error", "invite_failed", { outcome });
+    const next = await nextGrant(ctx, invite.referrerId);
+    if (next !== null) {
+      await ctx.scheduler.runAfter(0, internal.invites.grantReward, {
+        inviteId: next,
+        attempt: 0,
+      });
+    }
     return null;
   },
 });
 
-type GrantOutcome =
-  | "rewarded"
-  | "refused"
-  | "failed"
-  | "unanswered"
-  | "stopped";
+type GrantStep =
+  | { kind: "settle"; outcome: "rewarded" | "refused" }
+  | { kind: "wait"; until: number }
+  | { kind: "retry" }
+  | { kind: "stop" };
+
+async function readSharer(
+  referrerId: Id<"users">,
+  key: string,
+  entitlement: string,
+): Promise<SharerAccess> {
+  const response = await fetch(
+    `https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(referrerId)}`,
+    {
+      headers: { Authorization: `Bearer ${key}` },
+      signal: AbortSignal.timeout(READ_TIMEOUT_MS),
+    },
+  );
+  if (!response.ok) throw new Error("RevenueCat customer lookup failed");
+  return sharerAccess(await response.json(), entitlement);
+}
 
 async function grantOnce(
   ctx: ActionCtx,
   inviteId: Id<"invites">,
   target: { referrerId: Id<"users">; coverUntil?: number },
   key: string,
-): Promise<GrantOutcome> {
+): Promise<GrantStep> {
   const { referrerId } = target;
-  const [read] = await reconcileRevenueCatCustomers(
-    ctx,
-    [referrerId],
-    Date.now(),
-    { grantOnly: true, apiKey: key },
-  );
-  if (read?.status === "lifetime") return "rewarded";
-  const expiry =
-    read === undefined || read.status === "lapsed" ? 0 : read.expiresAt;
+  const entitlement = env.REVENUECAT_ENTITLEMENT_ID || "Shelvr Pro";
+  const access = await readSharer(referrerId, key, entitlement);
+  if (access.kind === "lifetime")
+    return { kind: "settle", outcome: "rewarded" };
   if (
     target.coverUntil !== undefined &&
-    expiry >= target.coverUntil - COVER_SLACK_MS
+    access.promoUntil >= target.coverUntil - COVER_SLACK_MS
   ) {
-    return "rewarded";
+    return { kind: "settle", outcome: "rewarded" };
   }
-  const coverUntil: number | null =
-    target.coverUntil ??
-    (await ctx.runMutation(internal.invites.reserveMonth, {
+  if (access.kind === "renewing") {
+    return {
+      kind: "wait",
+      until: Math.min(access.until + RENEWAL_WAIT_MS, Date.now() + MAX_WAIT_MS),
+    };
+  }
+  const coverUntil = rewardCoverUntil(Date.now(), access.until);
+  if (
+    !(await ctx.runMutation(internal.invites.setCover, {
       inviteId,
-      proUntil: expiry,
-    }));
-  if (coverUntil === null) return "stopped";
-  const entitlement = env.REVENUECAT_ENTITLEMENT_ID || "Shelvr Pro";
+      coverUntil,
+    }))
+  ) {
+    return { kind: "stop" };
+  }
   const post = await revenueCat(
     `subscribers/${encodeURIComponent(referrerId)}/entitlements/${encodeURIComponent(entitlement)}/promotional`,
     key,
     { method: "POST", body: { end_time_ms: coverUntil } },
     "invite_reward_request_failed",
+    { retryRateLimit: true },
   );
-  if (post === "refused") return "refused";
-  if (post === "unanswered") return "unanswered";
-  await reconcileRevenueCatCustomers(ctx, [referrerId], Date.now(), {
-    grantOnly: true,
-    apiKey: key,
-  });
-  return "rewarded";
+  if (post === "refused") return { kind: "settle", outcome: "refused" };
+  if (post === "unanswered") return { kind: "retry" };
+  try {
+    await reconcileRevenueCatCustomers(ctx, [referrerId], Date.now(), {
+      grantOnly: true,
+      apiKey: key,
+    });
+  } catch {
+    logEvent("warn", "invite_reward_reconcile_failed", {});
+  }
+  return { kind: "settle", outcome: "rewarded" };
 }
 
 export const grantReward = internalAction({
@@ -367,18 +417,25 @@ export const grantReward = internalAction({
     });
     if (target === null) return null;
     const key = revenueCatSecretKey();
-    let outcome: GrantOutcome;
+    let step: GrantStep;
     try {
-      outcome =
+      step =
         key === undefined
-          ? "failed"
+          ? { kind: "retry" }
           : await grantOnce(ctx, inviteId, target, key);
     } catch {
-      outcome = "unanswered";
+      step = { kind: "retry" };
     }
-    if (outcome === "stopped") return null;
+    if (step.kind === "stop") return null;
+    if (step.kind === "wait") {
+      await ctx.scheduler.runAt(step.until, internal.invites.grantReward, {
+        inviteId,
+        attempt: 0,
+      });
+      return null;
+    }
     const retryMs = GRANT_RETRY_MS[attempt];
-    if (outcome === "unanswered" && retryMs !== undefined) {
+    if (step.kind === "retry" && retryMs !== undefined) {
       await ctx.scheduler.runAfter(retryMs, internal.invites.grantReward, {
         inviteId,
         attempt: attempt + 1,
@@ -387,8 +444,7 @@ export const grantReward = internalAction({
     }
     await ctx.runMutation(internal.invites.settleGrant, {
       inviteId,
-      outcome:
-        outcome === "rewarded" || outcome === "refused" ? outcome : "failed",
+      outcome: step.kind === "settle" ? step.outcome : "failed",
     });
     return null;
   },

@@ -349,7 +349,7 @@ async function deleteInvitesBatch(
     .withIndex("by_friend", (q) => q.eq("friendId", userId))
     .take(DELETE_BATCH);
   for (const row of joined) {
-    if (row.claimedAt === undefined && row.coverUntil === undefined) {
+    if (row.status === "pending" || row.status === "lapsed") {
       await ctx.db.delete(row._id);
     } else {
       await ctx.db.patch(row._id, { friendId: undefined });
