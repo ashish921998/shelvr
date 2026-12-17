@@ -256,6 +256,18 @@ private let miamiPins = ["Shelborne Hotel", "Carbone Vino", "Bouchon", "Claudie"
   let save = try readySave(["Miami"], places: ["Bodhi", "Joria Beach"], "")
   #expect(SaveSpotReveal.result(save: save, loaded: true, waited: 0, readyFor: 5) == .finding)
   #expect(SaveSpotReveal.result(save: save, loaded: true, waited: 0, readyFor: 10) == .spots(["Miami"], [], unplaced: []))
+  #expect(SaveSpotReveal.lookup(save) == .open)
   let nameless = try readySave(["Miami"], places: [], "")
   #expect(SaveSpotReveal.result(save: nameless, loaded: true, waited: 0, readyFor: 10) == .map)
+  #expect(SaveSpotReveal.lookup(nameless) == .wait)
+}
+
+@Test func onePlaceSavedUnderTwoNamesInAMultiCitySaveIsOneCard() throws {
+  let save = try readySave(["Miami", "Miami Beach"], #"{"name":"Joe's Stone Crab","appleId":"I-JOE","lat":25.76,"lng":-80.13},{"name":"Joe's Stone Crab Miami Beach","appleId":"I-JOE","city":"Miami Beach","lat":25.76,"lng":-80.13}"#)
+  guard case let .spots(_, pins, unplaced) = SaveSpotReveal.result(save: save, loaded: true, waited: 0, readyFor: 0) else {
+    Issue.record("expected spots")
+    return
+  }
+  #expect(pins.map(\.name) == ["Joe's Stone Crab Miami Beach"])
+  #expect(unplaced.isEmpty)
 }

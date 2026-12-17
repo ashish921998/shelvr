@@ -91,7 +91,7 @@ public enum SaveSpotReveal: Equatable, Sendable {
     guard save.status == "ready" else { return .open }
     switch result(save: save, loaded: true, waited: 0, readyFor: 0) {
     case .spots: return .open
-    case .finding: return .wait
+    case .finding: return unmapped(save).isEmpty ? .wait : .open
     case .map: return .skip
     }
   }
@@ -112,10 +112,17 @@ public enum SaveSpotReveal: Equatable, Sendable {
   }
 
   private static func distinct(pins: [EditablePlace]) -> [EditablePlace] {
-    var seen = Set<[String]>()
-    return pins.filter { pin in
-      seen.insert(pin.appleId.map { ["apple", $0, pin.city.map(key) ?? ""] } ?? cardID(pin)).inserted
+    var kept = [EditablePlace](), at = [[String]: Int]()
+    for pin in pins {
+      let id = pin.appleId.map { ["apple", $0] } ?? cardID(pin)
+      if let index = at[id] {
+        if kept[index].city == nil, pin.city != nil { kept[index] = pin }
+      } else {
+        at[id] = kept.count
+        kept.append(pin)
+      }
     }
+    return kept
   }
 
   private static func nameKey(_ name: String) -> String {

@@ -85,6 +85,7 @@ struct SaveSpotRevealView: View {
             report("share_spots_revealed", ["pin_count": pinCount, "city_count": cities.count, "unplaced_count": unplaced.count,
               "unmapped_count": save.map(SaveSpotReveal.unmapped)?.count ?? 0, "waited_ms": waited(context.date)])
           }
+          .onChange(of: pins.count + unplaced.count) { _, count in pinCount = max(pinCount, count) }
       }
     }
     .onAppear { editing = false; shown = true }
