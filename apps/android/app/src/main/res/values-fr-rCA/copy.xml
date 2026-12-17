@@ -1248,6 +1248,16 @@
         <item quantity="other">+%{formattedCount} adresses de plus</item>
     </plurals>
     <string name="share_showLess" formatted="false">Voir moins</string>
+    <plurals name="share_placesIn" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} adresse à %{city}</item>
+        <item quantity="many">%{formattedCount} adresses à %{city}</item>
+        <item quantity="other">%{formattedCount} adresses à %{city}</item>
+    </plurals>
+    <plurals name="share_placesMapped" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} adresse sur la carte</item>
+        <item quantity="many">%{formattedCount} adresses sur la carte</item>
+        <item quantity="other">%{formattedCount} adresses sur la carte</item>
+    </plurals>
     <plurals name="spots_count" tools:ignore="ImpliedQuantity,UnusedQuantity">
         <item quantity="one">%{formattedCount} adresse de cet enregistrement</item>
         <item quantity="many">%{formattedCount} adresses de cet enregistrement</item>

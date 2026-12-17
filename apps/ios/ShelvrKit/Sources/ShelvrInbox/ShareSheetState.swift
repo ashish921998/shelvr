@@ -102,6 +102,9 @@ public enum ShareSheetState: Sendable {
     case .failed: copy("homePlaces.reviewFailed")
     case .empty: copy("homePlaces.noPlaceNone")
     case .skipped: copy("share.success")
+    case .found(let result) where result.mappedCount > 0:
+      result.mappedCity.map { copy("share.placesIn", count: result.mappedCount, ["city": $0]) }
+        ?? copy("share.placesMapped", count: result.mappedCount)
     case .found(let result): copy("spots.count", count: result.spots.count)
     case .queued(let signedIn): copy(signedIn ? "share.queued" : "share.queuedSignIn")
     case .inputFailed, .unavailable: copy("share.itemFailure")

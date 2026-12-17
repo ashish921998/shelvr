@@ -200,11 +200,41 @@ struct ShareSheetStateTests {
     let found = checking.received(ready)
     #expect(ready.spots.count == 16)
     #expect(ready.unmappedCount == 5)
-    #expect(found.title(copy) == "16 spots from this save")
+    #expect(found.title(copy) == "11 places on the map")
     #expect(found.detail(copy) == "5 aren\u{2019}t on the map yet")
     let waiting = checking.received(try result(#"{"status":"ready","places":["A","B"]}"#))
     #expect(waiting.result?.unmappedCount == 0)
     #expect(waiting.detail(copy) == nil)
+  }
+
+  @Test func mappedCountsAndTheCityTitleComeOnlyFromPins() throws {
+    let waiting = try result(#"{"status":"ready","places":["Cafe","Park","Bar","Pier"],"cities":["Seoul"]}"#)
+    #expect(waiting.mappedCount == 0)
+    #expect(ShareSheetState.found(waiting).title(keys) == "spots.count")
+    #expect(waiting.visibleSpots(expanded: true).map(\.name) == ["Cafe", "Park", "Bar", "Pier"])
+    let located = try result(#"""
+      {"status":"ready","places":["Cafe","Park","Bar","Pier"],"cities":["Seoul"],"placePins":[
+        {"name":"Park","lat":1,"lng":1,"city":"seoul","category":"Park"},
+        {"name":"Cafe","lat":2,"lng":2,"city":"Seoul","category":"Cafe"}]}
+      """#)
+    #expect(located.mappedCount == 2)
+    #expect(located.mappedCity == "Seoul")
+    #expect(located.visibleSpots(expanded: false).map(\.name) == ["Cafe", "Park", "Bar"])
+    #expect(located.visibleSpots(expanded: true).map(\.category) == ["Cafe", "Park", nil, nil])
+    let pinnedLast = try result(#"""
+      {"status":"ready","places":["Bar","Cafe"],"placePins":[{"name":"Cafe","lat":2,"lng":2}]}
+      """#)
+    #expect(pinnedLast.visibleSpots(expanded: true).map(\.name) == ["Cafe", "Bar"])
+    let state = ShareSheetState.found(located)
+    #expect(state.title(keys) == "share.placesIn")
+    let english = Copy(bundle: try #require(Bundle(url: CopyTests.locales)), preferredLanguages: ["en"])
+    #expect(state.title(english) == "2 places in Seoul")
+    let twoCities = try result(#"""
+      {"status":"ready","places":["Cafe","Pier"],"placePins":[
+        {"name":"Cafe","lat":2,"lng":2,"city":"Seoul"},{"name":"Pier","lat":3,"lng":3,"city":"Busan"}]}
+      """#)
+    #expect(twoCities.mappedCity == nil)
+    #expect(ShareSheetState.found(twoCities).title(english) == "2 places on the map")
   }
 
   @Test func recoveryUsesLocalizedLibraryAndRetryLabels() throws {

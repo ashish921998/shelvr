@@ -1188,6 +1188,12 @@
         <item quantity="other">ほか%{formattedCount}件のスポット</item>
     </plurals>
     <string name="share_showLess" formatted="false">閉じる</string>
+    <plurals name="share_placesIn" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">%{city}の%{formattedCount}か所</item>
+    </plurals>
+    <plurals name="share_placesMapped" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">地図上の%{formattedCount}か所</item>
+    </plurals>
     <plurals name="spots_count" tools:ignore="ImpliedQuantity,UnusedQuantity">
         <item quantity="other">この保存から%{formattedCount}件のスポット</item>
     </plurals>
