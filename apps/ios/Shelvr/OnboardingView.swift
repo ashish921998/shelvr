@@ -98,6 +98,7 @@ struct OnboardingForm: View {
   @State private var invite: InviteState?
   @State private var inviting = false
   @State private var invited = false
+  @State private var inviteDue = false
   @State private var cityQuery = ""
   @State private var practiceShare = false
   @State private var openerPages = Set<Int>()
@@ -229,7 +230,7 @@ struct OnboardingForm: View {
         }.paletteSheet()
       }
       .sheet(isPresented: $paywall, onDismiss: {
-        if purchased || free || unavailable { finish(offerInvite: true) } else if invite != nil, !invited { invited = true; inviting = true }
+        if purchased || free || unavailable { finish(offerInvite: !invited) } else if !invited { inviteDue = true; offerDueInvite() }
       }) {
         BillingSheet(destination: .paywall, placement: "onboarding", goalVariables: goalVariables,
           availabilityChanged: { available in
@@ -240,7 +241,7 @@ struct OnboardingForm: View {
       .sheet(isPresented: $inviting) {
         if let invite { FriendInviteSheet(state: invite, plan: answers.plan).paletteSheet() }
       }
-      .onChange(of: invite == nil) { if invite == nil { inviting = false } }
+      .onChange(of: invite == nil) { if invite == nil { inviting = false } else { offerDueInvite() } }
       .task(id: account) {
         guard account != nil else { return }
         do {
@@ -521,6 +522,13 @@ struct OnboardingForm: View {
   private var goalVariables: [String: String] {
     let city = SampleReel.all.first { $0.id == progress.city }
     return progress.paywallVariables(cityName: city.map { copy($0.cityKey) }, copy: copy)
+  }
+
+  private func offerDueInvite() {
+    guard inviteDue, invite != nil, !paywall else { return }
+    inviteDue = false
+    invited = true
+    inviting = true
   }
 
   private func finish(offerInvite: Bool = false) {
