@@ -195,6 +195,8 @@ export const updateDatePlan = authedMutation({
         sameStops(row.stops, stops),
     );
     if (match) {
+      if (time?.timeZone !== undefined && match.time?.timeZone === undefined)
+        await ctx.db.patch(match._id, { time });
       await ctx.db.delete(plan._id);
       return match._id;
     }

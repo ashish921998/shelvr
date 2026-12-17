@@ -257,6 +257,36 @@ describe("saved date plans", () => {
     ]);
   });
 
+  it("keeps the known time zone when a date merges into one at the same minute without it", async () => {
+    const { a } = await setup();
+    const save = (date: string, time: { minute: number; timeZone?: string }) =>
+      a.t.mutation(api.savedDatePlans.saveDatePlan, {
+        city: "Paris",
+        date,
+        stops: STOPS,
+        time,
+      });
+    const unzoned = await save("2026-12-06", { minute: 19 * 60 });
+    const zoned = await save("2026-12-05", {
+      minute: 19 * 60,
+      timeZone: "Europe/Paris",
+    });
+    expect(
+      await a.t.mutation(api.savedDatePlans.updateDatePlan, {
+        planId: zoned,
+        date: "2026-12-06",
+      }),
+    ).toBe(unzoned);
+    expect(
+      await a.t.query(api.savedDatePlans.listDatePlansBetween, {
+        from: "2026-12-05",
+        to: "2026-12-06",
+      }),
+    ).toMatchObject([
+      { _id: unzoned, time: { minute: 19 * 60, timeZone: "Europe/Paris" } },
+    ]);
+  });
+
   it("refuses a start time that is not a minute of the day or a time zone", async () => {
     const { a } = await setup();
     const save = (time: { minute: number; timeZone?: string }) =>
