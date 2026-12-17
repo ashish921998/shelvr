@@ -1767,8 +1767,8 @@
     <string name="friendInvite_row" formatted="false">친구 초대</string>
     <string name="friendInvite_title" formatted="false">Shelvr를 소개하고 Pro 받기</string>
     <string name="friendInvite_body" formatted="false">코드를 공유하세요. 친구가 그 코드로 가입하고 둘째 날에 장소를 저장하면 Pro 1개월을 무료로 받아요.</string>
-    <string name="friendInvite_limit" formatted="false">1년에 최대 3개월까지 받을 수 있어요.</string>
-    <string name="friendInvite_slotsSummary" formatted="false">올해 무료 %{cap}개월 중 %{claimed}개월 받음</string>
+    <string name="friendInvite_limit" formatted="false">12개월 동안 최대 3개월까지 받을 수 있어요. 각 칸은 받은 지 1년 뒤에 다시 비어요.</string>
+    <string name="friendInvite_slotsSummary" formatted="false">최근 12개월 무료 %{cap}개월 중 %{claimed}개월 받음</string>
     <string name="friendInvite_slotMonth" formatted="false">1개월</string>
     <string name="friendInvite_slotClaimed" formatted="false">받은 달</string>
     <string name="friendInvite_slotWaiting" formatted="false">둘째 날 대기 중</string>

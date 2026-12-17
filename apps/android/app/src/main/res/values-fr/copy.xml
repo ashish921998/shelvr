@@ -1929,8 +1929,8 @@
     <string name="friendInvite_row" formatted="false">Inviter des amis</string>
     <string name="friendInvite_title" formatted="false">Offrez Shelvr, gagnez Pro</string>
     <string name="friendInvite_body" formatted="false">Partagez votre code. Quand un ami s’inscrit avec ce code et qu’il enregistre un lieu le deuxième jour, vous recevez un mois de Pro offert.</string>
-    <string name="friendInvite_limit" formatted="false">Jusqu’à 3 mois offerts par an.</string>
-    <string name="friendInvite_slotsSummary" formatted="false">%{claimed} mois offerts sur %{cap} obtenus cette année</string>
+    <string name="friendInvite_limit" formatted="false">Jusqu’à 3 mois offerts sur 12 mois glissants. Chaque case se libère un an après.</string>
+    <string name="friendInvite_slotsSummary" formatted="false">%{claimed} mois offerts sur %{cap} obtenus ces 12 derniers mois</string>
     <string name="friendInvite_slotMonth" formatted="false">1 mois</string>
     <string name="friendInvite_slotClaimed" formatted="false">Mois obtenu</string>
     <string name="friendInvite_slotWaiting" formatted="false">En attente du jour 2</string>
