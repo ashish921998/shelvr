@@ -161,8 +161,8 @@ private fun InviteSheet(client: ConvexClientWithAuth<String>, invite: InviteStat
                 Text(stringResource(R.string.friendInvite_loadFailed), color = MaterialTheme.colorScheme.error)
                 TextButton(onClick = { failed = false }) { Text(stringResource(R.string.common_retry)) }
             }
-            if (invite.earned > 0) Text("${stringResource(R.string.friendInvite_earned)}: ${invite.earned}")
-            if (invite.waiting > 0) Text("${stringResource(R.string.friendInvite_waiting)}: ${invite.waiting}")
+            if (invite.earned > 0) Text(copy(R.plurals.friendInvite_earnedCount, invite.earned))
+            if (invite.waiting > 0) Text(copy(R.plurals.friendInvite_waitingCount, invite.waiting))
         }
     }
 }
