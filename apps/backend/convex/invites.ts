@@ -397,7 +397,7 @@ async function grantOnce(
     grant.coverUntil !== undefined &&
     access.promoUntil >= grant.coverUntil - PROMOTIONAL_SLACK_MS
   ) {
-    return await syncGranted(ctx, referrerId, key);
+    return await confirmGranted(ctx, referrerId, grant.coverUntil, key);
   }
   if (access.kind === "renewing") {
     return { kind: "wait", renewsAt: access.until };
@@ -421,21 +421,38 @@ async function grantOnce(
   }
   if (post.outcome === "refused") return { kind: "refused" };
   if (post.outcome !== "ok") return { kind: "retry" };
-  return await syncGranted(ctx, referrerId, key);
+  return await confirmGranted(ctx, referrerId, coverUntil, key);
 }
 
-async function syncGranted(
+async function confirmGranted(
   ctx: ActionCtx,
   referrerId: Id<"users">,
+  coverUntil: number,
   key: string,
 ): Promise<GrantStep> {
+  const needed = coverUntil - PROMOTIONAL_SLACK_MS;
+  let read;
   try {
-    await reconcileRevenueCatCustomers(ctx, [referrerId], Date.now(), {
+    [read] = await reconcileRevenueCatCustomers(ctx, [referrerId], Date.now(), {
       grantOnly: true,
       apiKey: key,
     });
   } catch {
     logEvent("warn", "invite_reward_reconcile_failed", {});
+    return { kind: "retry" };
+  }
+  const shown =
+    read !== undefined &&
+    (read.status === "lifetime" ||
+      (read.status !== "lapsed" && read.expiresAt >= needed));
+  const covered =
+    shown &&
+    (await ctx.runQuery(internal.subscriptions.entitledNow, {
+      userId: referrerId,
+      now: needed,
+    }));
+  if (!covered) {
+    logEvent("warn", "invite_reward_unconfirmed", { shown });
     return { kind: "retry" };
   }
   return { kind: "rewarded" };
