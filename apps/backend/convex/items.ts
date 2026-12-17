@@ -853,6 +853,40 @@ export const getItem = authedQuery({
   },
 });
 
+export const searchCityItemsPage = authedQuery({
+  args: {
+    query: v.string(),
+    city: v.string(),
+    paginationOpts: paginationOptsValidator,
+  },
+  returns: paginationResultValidator(
+    itemCardValidator.extend({ places: v.optional(v.array(v.string())) }),
+  ),
+  handler: async (ctx, args) => {
+    const query = searchQueryText(args.query);
+    const wanted = cityKey(args.city);
+    if (!query || !wanted)
+      return { page: [], isDone: true, continueCursor: "" };
+    const result = await ctx.db
+      .query("items")
+      .withSearchIndex("search_text", (q) =>
+        q.search("searchText", query).eq("userId", ctx.userId),
+      )
+      .paginate(args.paginationOpts);
+    const removals = await userRemovals(ctx, ctx.userId);
+    const matches = result.page
+      .map((item) => visibleItemPlaces(item, removals))
+      .filter((item) => item.cities?.some((city) => cityKey(city) === wanted));
+    const page = await Promise.all(
+      matches.map(async (item) => ({
+        ...(await toItemCard(ctx, item, [])),
+        places: item.places,
+      })),
+    );
+    return { ...result, page };
+  },
+});
+
 export const searchItems = authedQuery({
   args: { query: v.string() },
   returns: v.array(

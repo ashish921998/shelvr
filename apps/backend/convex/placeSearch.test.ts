@@ -260,3 +260,49 @@ it("indexes settled place names even when the title and description do not menti
     buildSearchText({ tags: [], cities: ["Tokyo"], places: ["Shibuya"] }),
   ).toBe("tokyo shibuya");
 });
+
+it("searches a city past 50 global hits and empty pages without crossing accounts", async () => {
+  const backend = newConvexTest();
+  const { t, userId } = await signedInUser(backend);
+  const other = await signedInUser(backend);
+  const ids = await t.run(async (ctx) => {
+    const fields = {
+      userId,
+      type: "link" as const,
+      status: "ready" as const,
+      tags: [],
+      searchText: "coffee",
+      cities: ["Paris"],
+    };
+    const saved = [];
+    for (let i = 0; i < 55; i++)
+      saved.push(await ctx.db.insert("items", fields));
+    await ctx.db.insert("items", {
+      ...fields,
+      userId: other.userId,
+      cities: ["Lisbon"],
+    });
+    return saved;
+  });
+  const global = await t.query(api.items.searchItems, { query: "coffee" });
+  const target = ids.find((id) => !global.some((row) => row._id === id))!;
+  await t.run((ctx) =>
+    ctx.db.patch(target, { cities: ["Lisbon"], places: ["Cafe"] }),
+  );
+  const search = (cursor: string | null, query = "coffee") =>
+    t.query(api.items.searchCityItemsPage, {
+      query,
+      city: " LISBON ",
+      paginationOpts: { cursor, numItems: 10 },
+    });
+  const rows = [];
+  let page = await search(null);
+  for (let i = 0; i < 6; i++) {
+    rows.push(...page.page);
+    if (page.isDone) break;
+    page = await search(page.continueCursor);
+  }
+  expect(page.isDone).toBe(true);
+  expect(rows).toMatchObject([{ _id: target, places: ["Cafe"] }]);
+  expect(await search(null, "!?")).toMatchObject({ page: [], isDone: true });
+});

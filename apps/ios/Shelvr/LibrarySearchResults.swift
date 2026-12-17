@@ -10,17 +10,16 @@ struct LibrarySearchResults: View {
   @Environment(\.copy) private var copy
   var body: some View {
     Group {
-      switch state.display(for: query) {
+      switch state.display(for: query, city: city) {
       case .failure:
         Text(copy("errors.searchTitle"))
         Button(copy("common.retry"), action: retry)
-      case let .items(items):
-        let shown = LibrarySave.inCity(items, city)
+      case let .items(shown):
         if shown.isEmpty {
           if let city { Text(copy("search.noResultsInCity", ["city": city, "query": query])) }
           else { Text(copy("search.noResults", ["query": query])) }
         }
-        if items.count >= 50 { Text(copy("search.resultLimit")).font(.caption) }
+        if shown.count >= 50 { Text(copy("search.resultLimit")).font(.caption) }
         ForEach(shown) { LibrarySavePill(save: $0) }
       case .loading:
         if backend.isOffline { Text(copy("errors.connection")) } else { ProgressView(copy("common.loading")) }
