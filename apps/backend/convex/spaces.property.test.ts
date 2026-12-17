@@ -75,6 +75,7 @@ type Harness = {
   model: Map<string, Status>;
   deleted: Set<number>;
   aiOverUserDecision: number;
+  shownBefore: Map<Id<"spaces">, Id<"items">[]>;
 };
 
 async function setup(): Promise<Harness> {
@@ -109,6 +110,7 @@ async function setup(): Promise<Harness> {
     model: new Map(),
     deleted: new Set(),
     aiOverUserDecision: 0,
+    shownBefore: new Map(),
   };
 }
 
@@ -202,7 +204,15 @@ async function expectMatchesFullScan(h: Harness): Promise<number> {
     expect(shownBy?.suggestionCount).toBe(suggested.length);
     const space = await h.t.run((ctx) => ctx.db.get(spaceId));
     if (space?.savedCount === undefined) continue;
-    if (saved.length > (space.previewItemIds?.length ?? 0)) refilled++;
+    const before = h.shownBefore.get(spaceId) ?? [];
+    const now = space.previewItemIds ?? [];
+    if (
+      before.length === 3 &&
+      now.length === 3 &&
+      before.some((id) => !now.includes(id))
+    )
+      refilled++;
+    h.shownBefore.set(spaceId, now);
     expect(space.savedCount).toBe(saved.length);
     expect(space.suggestedCount).toBe(suggested.length);
     const previews: [Id<"items">[] | undefined, Id<"items">[]][] = [
@@ -234,7 +244,24 @@ describe("space memberships", () => {
           aiOverUserDecision += h.aiOverUserDecision;
         },
       ),
-      { numRuns: 25 },
+      {
+        numRuns: 25,
+        examples: [
+          [
+            [
+              ...[0, 1, 2, 3, 4].map((item) => ({
+                kind: "add" as const,
+                item,
+                space: 0,
+              })),
+              ...[0, 1, 2, 3, 4].flatMap((item) => [
+                { kind: "remove" as const, item, space: 0 },
+                { kind: "add" as const, item, space: 0 },
+              ]),
+            ],
+          ],
+        ],
+      },
     );
     expect(previewRefilled).toBeGreaterThan(0);
     expect(aiOverUserDecision).toBeGreaterThan(0);
@@ -276,15 +303,18 @@ describe("space names", () => {
           expect(error).toBeInstanceOf(ConvexError);
         }
         if (created !== undefined) {
-          try {
-            await user.mutation(api.spaces.updateSpace, {
-              id: created,
-              name: second,
-            });
-          } catch (error) {
-            expect(valid(second)).toBe(false);
-            expect(error).toBeInstanceOf(ConvexError);
-          }
+          const renamed = await user
+            .mutation(api.spaces.updateSpace, { id: created, name: second })
+            .then(
+              () => true,
+              (error: unknown) => {
+                expect(error).toBeInstanceOf(ConvexError);
+                return false;
+              },
+            );
+          expect(renamed).toBe(valid(second));
+          const stored = await t.run((ctx) => ctx.db.get(created));
+          expect(stored?.name).toBe(renamed ? second.trim() : first.trim());
         }
         const names = await t.run(async (ctx) =>
           (await ctx.db.query("spaces").collect()).map((s) => s.name),

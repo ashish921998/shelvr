@@ -198,7 +198,25 @@ describe("a transfer applies to every account or none", () => {
           });
         },
       ),
-      { numRuns: RUNS },
+      {
+        numRuns: RUNS,
+        examples: [
+          [
+            [
+              { existing: "pro", snapshot: "pro", days: 30 },
+              { existing: "none", snapshot: "trial", days: 7 },
+            ],
+            undefined,
+          ],
+          [
+            [
+              { existing: "pro", snapshot: "pro", days: 30 },
+              { existing: "none", snapshot: "trial", days: 7 },
+            ],
+            1,
+          ],
+        ],
+      },
     );
     expect(failedAfterSuccess).toBeGreaterThan(0);
     expect(completed).toBeGreaterThan(0);
@@ -701,7 +719,9 @@ describe("payment analytics", () => {
               const jobs = await t.run((ctx) =>
                 ctx.db.system.query("_scheduled_functions").collect(),
               );
-              args = jobs[jobs.length - 1].args[0];
+              expect(jobs).toHaveLength(attempt + 1);
+              args = jobs[attempt].args[0];
+              expect(args.attempt).toBe(attempt + 1);
             }
           }
           expect(bodies).toHaveLength(failures + 1);
