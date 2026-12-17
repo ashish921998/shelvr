@@ -1855,8 +1855,14 @@
   "friendInvite.codeLabel": "Your code",
   "friendInvite.share": "Share invite",
   "friendInvite.shareMessage": "Join me on Shelvr. It saves the places from reels and TikToks to a map. My invite code is %{code}: %{link}",
-  "friendInvite.earned": "Months earned",
-  "friendInvite.waiting": "Friends waiting for day 2",
+  "friendInvite.earnedCount": {
+    "one": "%{formattedCount} month earned",
+    "other": "%{formattedCount} months earned"
+  },
+  "friendInvite.waitingCount": {
+    "one": "%{formattedCount} friend waiting for day 2",
+    "other": "%{formattedCount} friends waiting for day 2"
+  },
   "friendInvite.loadFailed": "Couldn't load your invite code. Try again.",
   "friendInvite.redeemRow": "Got an invite code?",
   "friendInvite.redeemTitle": "Enter an invite code",

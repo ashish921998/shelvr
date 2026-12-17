@@ -1858,8 +1858,14 @@
     <string name="friendInvite_codeLabel" formatted="false">Dein Code</string>
     <string name="friendInvite_share" formatted="false">Einladung teilen</string>
     <string name="friendInvite_shareMessage" formatted="false">Komm zu Shelvr. Die App speichert Orte aus Reels und TikToks auf einer Karte. Mein Einladungscode ist %{code}: %{link}</string>
-    <string name="friendInvite_earned" formatted="false">Verdiente Monate</string>
-    <string name="friendInvite_waiting" formatted="false">Freunde, die auf Tag 2 warten</string>
+    <plurals name="friendInvite_earnedCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} Monat verdient</item>
+        <item quantity="other">%{formattedCount} Monate verdient</item>
+    </plurals>
+    <plurals name="friendInvite_waitingCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} Freund wartet auf Tag 2</item>
+        <item quantity="other">%{formattedCount} Freunde warten auf Tag 2</item>
+    </plurals>
     <string name="friendInvite_loadFailed" formatted="false">Dein Einladungscode konnte nicht geladen werden. Versuche es noch einmal.</string>
     <string name="friendInvite_redeemRow" formatted="false">Hast du einen Einladungscode?</string>
     <string name="friendInvite_redeemTitle" formatted="false">Einladungscode eingeben</string>
