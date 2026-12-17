@@ -164,16 +164,14 @@ func titlesADinnerByWhatComesAfter(category: String?, name: String, title: Strin
   #expect(older.listId == nil && older.time == nil)
 }
 
-@Test func aListDateReopensAndShowsItsCalendarWithoutThePaywall() throws {
+@Test func aListDateReopensWithoutThePaywallButItsCalendarStaysGated() throws {
   var saved = SavedDatePlan(_id: "p1", city: "Miami", date: "2026-12-19", stops: [])
   saved.listId = "l1"
   let link = AppLink.savedDate(saved)
   #expect(link == AppLink("/date-plan?city=Miami&date=2026-12-19&saved=p1&listId=l1"))
   #expect(PlanRoutes.allowedWithoutPersonalAccess(link))
-  let calendar = AppLink.calendar(try day("2026-12-19"), city: "Miami", listID: "l1")
-  #expect(calendar == AppLink("/calendar?city=Miami&date=2026-12-19&listId=l1"))
-  #expect(PlanRoutes.allowedWithoutPersonalAccess(calendar))
   #expect(!PlanRoutes.allowedWithoutPersonalAccess(AppLink.calendar(try day("2026-12-19"), city: "Miami")))
+  #expect(!PlanRoutes.allowedWithoutPersonalAccess(try #require(AppLink("/calendar?city=Miami&listId=l1"))))
 }
 
 @Test func aDateTimeStaysOnTheCityClockAcrossDaylightSaving() throws {

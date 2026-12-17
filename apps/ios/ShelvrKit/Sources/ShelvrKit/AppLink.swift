@@ -95,9 +95,8 @@ extension AppLink {
     return goOut(city: chosen, first: DateStart(place: inspected), include: TripInclude(place: inspected))
   }
 
-  public static func calendar(_ day: PlanDay? = nil, city: String? = nil, listID: String? = nil) -> AppLink {
-    AppLink(path: ["calendar"], query: (city.map { [URLQueryItem(name: "city", value: $0)] } ?? []) + dateItem(day)
-      + (listID.map { [URLQueryItem(name: "listId", value: $0)] } ?? []))
+  public static func calendar(_ day: PlanDay? = nil, city: String? = nil) -> AppLink {
+    AppLink(path: ["calendar"], query: (city.map { [URLQueryItem(name: "city", value: $0)] } ?? []) + dateItem(day))
   }
 
   public static func savedDate(_ plan: SavedDatePlan) -> AppLink {

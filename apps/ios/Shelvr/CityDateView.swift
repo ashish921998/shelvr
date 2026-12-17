@@ -107,7 +107,7 @@ struct CityDateView: View {
       savedMissing = false
       do {
         for try await plans in backend.savedDatePlans(from: savedDay, to: savedDay) {
-          saved = plans.first { $0._id == openID }
+          saved = plans.first { $0._id == openID && (listID == nil || $0.listId == listID) }
           savedMissing = saved == nil
           if !timeEdited, replacing == nil { minutes = saved?.time?.minute }
         }
@@ -354,7 +354,7 @@ struct CityDateView: View {
       DateEveningMap(stops: saved.stops.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lng) }, names: saved.stops.map(\.name))
     } else if savedMissing {
       message(copy("datePlan.savedGone"), symbol: "calendar.badge.exclamationmark") {
-        Button(copy("goOut.viewCalendar")) { open(.calendar(savedDay, city: city, listID: planListID)) }.inkButton(palette)
+        Button(copy("goOut.viewCalendar")) { open(.calendar(savedDay, city: city)) }.inkButton(palette)
       }
       .padding(.top, ShelvrStyle.Space.focus)
     } else if savedFailed {
@@ -402,7 +402,7 @@ struct CityDateView: View {
     } else if match != nil || savedHere.contains(saveKey(stops, on: day)) {
       let saved = Label(copy("datePlan.savedToDay", ["day": shortDay]), systemImage: "checkmark.circle.fill")
         .font(.headline).foregroundStyle(palette.primaryText)
-      let calendar = Button(copy("goOut.viewCalendar")) { open(.calendar(day, city: city, listID: listID)) }.font(.subheadline.bold()).tint(palette.primaryText)
+      let calendar = Button(copy("goOut.viewCalendar")) { open(.calendar(day, city: city)) }.font(.subheadline.bold()).tint(palette.primaryText)
       ViewThatFits(in: .horizontal) {
         HStack(spacing: ShelvrStyle.Space.row) { saved.fixedSize(); Spacer(minLength: 0); calendar.fixedSize() }
         VStack(alignment: .leading, spacing: ShelvrStyle.Space.related) { saved; calendar }
