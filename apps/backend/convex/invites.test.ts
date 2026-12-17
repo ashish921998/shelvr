@@ -13,6 +13,17 @@ function expectAbout(actual: number | undefined, expected: number) {
   expect(actual).toBeLessThan(expected + 60_000);
 }
 
+async function settleFor(
+  f: { backend: { finishInProgressScheduledFunctions: () => Promise<void> } },
+  ms: number,
+) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    vi.advanceTimersByTime(Math.min(HOUR, end - Date.now()));
+    await f.backend.finishInProgressScheduledFunctions();
+  }
+}
+
 beforeEach(() => {
   vi.useFakeTimers();
   vi.stubEnv("INVITES_ENABLED", "true");
@@ -393,21 +404,19 @@ describe("invite codes", () => {
     expect(row?.friendId).toBeUndefined();
   });
 
-  it("can retry a reward that failed", async () => {
+  it("waits for a missing RevenueCat key and grants once it is set", async () => {
     const f = await fixture();
     vi.stubEnv("REVENUECAT_SECRET_API_KEY", "");
     const revenueCat = stubRevenueCat();
     await f.redeem(f.code);
     await f.saveAt(30);
-    await f.drain();
-    const failed = await f.invite();
-    expect(failed).toMatchObject({ status: "failed" });
-    expect(failed?.claimedAt).toBeDefined();
+    await settleFor(f, 3 * DAY);
+    const waiting = await f.invite();
+    expect(waiting).toMatchObject({ status: "granting" });
+    expect(waiting?.claimedAt).toBeDefined();
+    expect(await f.sharerView()).toMatchObject({ earnedMonths: 1 });
 
     vi.stubEnv("REVENUECAT_SECRET_API_KEY", "sk_test");
-    await f.backend.mutation(internal.invites.retryFailedReward, {
-      inviteId: failed!._id,
-    });
     await f.drain();
 
     expect(await f.invite()).toMatchObject({ status: "rewarded" });
@@ -446,29 +455,32 @@ describe("invite codes", () => {
     expect(await f.invite()).toMatchObject({ status: "rewarded" });
   });
 
-  it("keeps an uncertain grant on the cap and settles it on retry without a second grant", async () => {
+  it("holds an uncertain grant and the sharer's next friend until RevenueCat answers", async () => {
     const f = await fixture();
     const revenueCat = stubRevenueCat({
       answers: ["lost"],
       readsDownAfterFirstPost: true,
     });
+    vi.advanceTimersByTime(30_000);
+    const second = await signedInUser(f.backend);
     await f.redeem(f.code);
+    await f.redeem(f.code, second);
     await f.saveAt(30);
-    await f.drain();
-    const failed = await f.invite();
-    expect(failed).toMatchObject({ status: "failed" });
-    expect(failed?.claimedAt).toBeDefined();
+    await f.saveAt(30, second);
+    await settleFor(f, 3 * DAY);
+    expect(revenueCat.posts).toHaveLength(1);
+    expect(await f.invite()).toMatchObject({ status: "granting" });
 
     revenueCat.control.readsDown = false;
-    await f.backend.mutation(internal.invites.retryFailedReward, {
-      inviteId: failed!._id,
-    });
     await f.drain();
+
     expect(await f.invite()).toMatchObject({ status: "rewarded" });
-    expect(revenueCat.posts).toHaveLength(1);
+    const [landed, next] = revenueCat.posts;
+    expect(revenueCat.posts).toHaveLength(2);
+    expect(next).toBe(landed! + 30 * DAY);
   });
 
-  it("grants a fresh month when a grant that never landed is retried later", async () => {
+  it("grants a full month from the attempt that finally lands", async () => {
     const f = await fixture();
     const revenueCat = stubRevenueCat({
       answers: ["dropped", "dropped", "dropped", "dropped", "dropped"],
@@ -476,17 +488,13 @@ describe("invite codes", () => {
     await f.redeem(f.code);
     await f.saveAt(30);
     await f.drain();
-    const failed = await f.invite();
-    expect(failed).toMatchObject({ status: "failed" });
 
-    vi.advanceTimersByTime(20 * DAY);
-    const retriedAt = Date.now();
-    await f.backend.mutation(internal.invites.retryFailedReward, {
-      inviteId: failed!._id,
-    });
-    await f.drain();
     expect(await f.invite()).toMatchObject({ status: "rewarded" });
-    expectAbout(revenueCat.posts.at(-1), retriedAt + 30 * DAY);
+    expect(revenueCat.posts).toHaveLength(6);
+    expectAbout(
+      revenueCat.posts[5],
+      revenueCat.posts[0]! + 60_000 + 10 * 60_000 + HOUR + 6 * HOUR + DAY,
+    );
   });
 
   it("keeps a qualified reward that RevenueCat refused when the friend deletes their account", async () => {

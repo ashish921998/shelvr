@@ -70,6 +70,7 @@ import type * as model_googleIdToken from "../model/googleIdToken.js";
 import type * as model_imagePolicy from "../model/imagePolicy.js";
 import type * as model_imageSize from "../model/imageSize.js";
 import type * as model_invite from "../model/invite.js";
+import type * as model_inviteActivity from "../model/inviteActivity.js";
 import type * as model_itemFields from "../model/itemFields.js";
 import type * as model_legalConsent from "../model/legalConsent.js";
 import type * as model_localization from "../model/localization.js";
@@ -233,6 +234,7 @@ declare const fullApi: ApiFromModules<{
   "model/imagePolicy": typeof model_imagePolicy;
   "model/imageSize": typeof model_imageSize;
   "model/invite": typeof model_invite;
+  "model/inviteActivity": typeof model_inviteActivity;
   "model/itemFields": typeof model_itemFields;
   "model/legalConsent": typeof model_legalConsent;
   "model/localization": typeof model_localization;

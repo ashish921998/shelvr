@@ -29,6 +29,7 @@ const COUNT_LIMIT = 100;
 const CODE_TRIES = 5;
 const COVER_SLACK_MS = 60_000;
 const GRANT_RETRY_MS = [60_000, 10 * 60_000, 60 * 60_000, 6 * 60 * 60_000];
+const LATE_RETRY_MS = 24 * 60 * 60_000;
 const READ_TIMEOUT_MS = 10_000;
 const RENEWAL_WAIT_MS = 60 * 60_000;
 const MAX_WAIT_MS = 7 * 24 * 60 * 60_000;
@@ -305,11 +306,7 @@ export const setCover = internalMutation({
 export const settleGrant = internalMutation({
   args: {
     inviteId: v.id("invites"),
-    outcome: v.union(
-      v.literal("rewarded"),
-      v.literal("refused"),
-      v.literal("failed"),
-    ),
+    outcome: v.union(v.literal("rewarded"), v.literal("refused")),
   },
   returns: v.null(),
   handler: async (ctx, { inviteId, outcome }) => {
@@ -319,10 +316,7 @@ export const settleGrant = internalMutation({
       await ctx.db.patch(inviteId, { status: "rewarded" });
       logEvent("info", "invite_rewarded", {});
     } else {
-      await ctx.db.patch(inviteId, {
-        status: "failed",
-        ...(outcome === "refused" ? { coverUntil: undefined } : {}),
-      });
+      await ctx.db.patch(inviteId, { status: "failed", coverUntil: undefined });
       logEvent("error", "invite_failed", { outcome });
     }
     const next = await nextGrant(ctx, invite.referrerId);
@@ -436,17 +430,20 @@ export const grantReward = internalAction({
       });
       return null;
     }
-    const retryMs = GRANT_RETRY_MS[attempt];
-    if (step.kind === "retry" && retryMs !== undefined) {
-      await ctx.scheduler.runAfter(retryMs, internal.invites.grantReward, {
-        inviteId,
-        attempt: attempt + 1,
-      });
+    if (step.kind === "retry") {
+      if (attempt === GRANT_RETRY_MS.length) {
+        logEvent("error", "invite_grant_stalled", {});
+      }
+      await ctx.scheduler.runAfter(
+        GRANT_RETRY_MS[attempt] ?? LATE_RETRY_MS,
+        internal.invites.grantReward,
+        { inviteId, attempt: attempt + 1 },
+      );
       return null;
     }
     await ctx.runMutation(internal.invites.settleGrant, {
       inviteId,
-      outcome: step.kind === "settle" ? step.outcome : "failed",
+      outcome: step.outcome,
     });
     return null;
   },
