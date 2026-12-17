@@ -21,6 +21,18 @@ public struct TripTimelineStop: Identifiable, Sendable {
   public let missed: Bool
   public var id: String { stop.id }
   public var end: Int { start + minutes }
+
+  public func timeRange(locale: Locale) -> String {
+    let from = Date(timeIntervalSince1970: TimeInterval((((start % 1440) + 1440) % 1440) * 60))
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = .gmt
+    let to = from.addingTimeInterval(TimeInterval(max(minutes, 0) * 60))
+    guard !calendar.isDate(from, inSameDayAs: to) else {
+      return (from..<to).formatted(Date.IntervalFormatStyle(date: .omitted, time: .shortened, locale: locale, calendar: calendar, timeZone: .gmt))
+    }
+    let clock = Date.FormatStyle(date: .omitted, time: .shortened, locale: locale, calendar: calendar, timeZone: .gmt)
+    return "\(from.formatted(clock)) – \(to.formatted(clock))"
+  }
 }
 
 public struct TripDayTimeline: Sendable {

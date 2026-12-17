@@ -125,10 +125,6 @@ struct TripFreeTime: View {
 
 enum TripCard {
   static let margin: CGFloat = 16
-
-  static func clock(_ locale: Locale) -> CGFloat {
-    DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: locale)?.contains("a") == true ? 64 : 44
-  }
   static let photo: CGFloat = 52
   static let inset: CGFloat = 10
 }
@@ -139,7 +135,6 @@ struct TripTravelGap<Note: View>: View {
   @ViewBuilder var note: Note
 
   @Environment(\.palette) private var palette
-  @Environment(\.locale) private var locale
 
   var body: some View {
     HStack(spacing: 10) {
@@ -156,7 +151,7 @@ struct TripTravelGap<Note: View>: View {
     }
     .foregroundStyle(palette.muted)
     .frame(maxWidth: .infinity, alignment: .leading)
-    .padding(.leading, TripCard.margin + TripCard.clock(locale) + 8 + TripCard.inset)
+    .padding(.leading, TripCard.margin + TripCard.inset)
   }
 }
 
