@@ -1,5 +1,4 @@
 // @vitest-environment edge-runtime
-/// <reference types="vite/client" />
 import * as fc from "fast-check";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { TestConvexForDataModel } from "convex-test";
