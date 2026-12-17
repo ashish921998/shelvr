@@ -195,7 +195,7 @@ func titlesADinnerByWhatComesAfter(category: String?, name: String, title: Strin
   #expect(SavedDateTime(minute: 19 * 60).arguments.count == 1)
 }
 
-@Test func aNewSaveReplacesOnlyTheSamePlacesAtTheSameTime() throws {
+@Test func aNewSaveReplacesOnlyTheSamePlacesAtTheSameTimeOrWithoutOne() throws {
   func saved(_ id: String, _ names: [String], minute: Int?) throws -> SavedDatePlan {
     let stops = names.map { name in #"{"name":"\#(name)","lat":\#(name == "A" ? 1 : 2),"lng":-80.2}"# }
     let time = minute.map { #","time":{"minute":\#($0)}"# } ?? ""
@@ -212,7 +212,8 @@ func titlesADinnerByWhatComesAfter(category: String?, name: String, title: Strin
   #expect(plans.plan(holding: stops, at: 21 * 60) == nil)
   #expect(plans.planToReplace(with: stops, at: 21 * 60)?.id == "nine")
   #expect(plans.planToReplace(with: stops, at: nil)?.id == "older")
-  #expect(plans.planToReplace(with: stops, at: 20 * 60) == nil)
+  #expect(plans.planToReplace(with: stops, at: 20 * 60)?.id == "older")
+  #expect([seven, nineReversed].planToReplace(with: stops, at: 20 * 60) == nil)
   #expect([seven].planToReplace(with: stops, at: 21 * 60) == nil)
 }
 

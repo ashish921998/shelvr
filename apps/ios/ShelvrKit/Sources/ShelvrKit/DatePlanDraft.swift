@@ -151,5 +151,6 @@ extension Collection where Element == SavedDatePlan {
 
   public func planToReplace(with stops: [EveningStop], at minute: Int?) -> SavedDatePlan? {
     plan(holding: stops, at: minute) ?? first { $0.time?.minute == minute && $0.hasSamePlaces(stops) }
+      ?? plan(holding: stops, at: nil) ?? first { $0.time == nil && $0.hasSamePlaces(stops) }
   }
 }
