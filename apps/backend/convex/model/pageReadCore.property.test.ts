@@ -2,6 +2,7 @@ import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
 import {
+  extractBodyText,
   extractCanonical,
   extractMetaContent,
   extractTitle,
@@ -291,5 +292,98 @@ describe("recipeFromMarkup on a page cut short (pr82)", () => {
         },
       ),
     );
+  });
+});
+
+describe("extractBodyText", () => {
+  const SENTENCES = [
+    "A reader follows the winding path through the forest, observing the changing leaves and the quiet stream.",
+    "The batter comes together in one bowl, which is the only reason this cake gets made on a weeknight at all.",
+    "Each season brings a different landscape, with new plants and animals to discover along the ridge.",
+    "We walked along the river at dawn, and the water was still while the reeds were full of birds.",
+  ];
+  const URL = "https://example.com/post";
+
+  const paragraphs = fc
+    .array(
+      fc.tuple(fc.constantFrom(...SENTENCES), fc.constantFrom(...SENTENCES)),
+      {
+        minLength: 3,
+        maxLength: 6,
+      },
+    )
+    .map((pairs) =>
+      pairs.map(([a, b], index) => ({
+        marker: `zq${index}k`,
+        text: `${a} ${b} zq${index}k.`,
+      })),
+    );
+
+  const skipAnchor = fc.constantFrom(
+    '<a href="#main">Skip to main content</a>',
+    '<a href="#content"> skip navigation</a>',
+    '<a href="#x">Skip to content</a>',
+  );
+
+  const article = fc.record({
+    paragraphs,
+    wrapper: fc.constantFrom(
+      { tag: "article", cls: "" },
+      { tag: "main", cls: ' class="menu"' },
+      { tag: "article", cls: ' class="menu content"' },
+      { tag: "div", cls: ' id="content"' },
+    ),
+    skips: fc.array(skipAnchor, { maxLength: 2 }),
+    skipsInside: fc.array(skipAnchor, { maxLength: 2 }),
+    chrome: fc.boolean(),
+  });
+
+  it("keeps every readable paragraph, even inside a menu-classed container, and drops page chrome and skip links", () => {
+    let skipInside = 0;
+    fc.assert(
+      fc.property(
+        article,
+        ({ paragraphs: paras, wrapper, skips, skipsInside, chrome }) => {
+          if (skipsInside.length > 0) skipInside++;
+          const inner = paras
+            .map(
+              (p, index) =>
+                `<p>${index === 0 ? `<a href="/more">Read more</a> ` : ""}${p.text}</p>`,
+            )
+            .join("");
+          const html = `<html><head><title>Post</title></head><body>${skips.join("")}${chrome ? "<nav>NAVCHROME Home About</nav>" : ""}<${wrapper.tag}${wrapper.cls}>${skipsInside.join("")}<h1>Post</h1>${inner}</${wrapper.tag}>${chrome ? "<footer>FOOTCHROME Copyright</footer>" : ""}</body></html>`;
+          const text = extractBodyText(html, URL);
+          expect(text).toBeDefined();
+          for (const p of paras) expect(text).toContain(p.marker);
+          expect(text).not.toContain("CHROME");
+          expect(text).not.toMatch(/skip (to|navigation)/i);
+        },
+      ),
+    );
+    expect(skipInside).toBeGreaterThan(0);
+  });
+
+  it("returns nothing, never a skip link or a stub, when the page has no body of its own", () => {
+    const stub = fc
+      .array(fc.stringMatching(/^[A-Za-z ]{1,45}$/), { maxLength: 3 })
+      .map((parts) => parts.map((part) => `<p>${part}</p>`).join(""));
+    let thin = 0;
+    fc.assert(
+      fc.property(
+        fc.array(skipAnchor, { maxLength: 3 }),
+        stub,
+        (skips, body) => {
+          const html = `<html><head><title>Cake</title></head><body>${skips.join("")}<article>${body}</article></body></html>`;
+          const text = extractBodyText(html, URL);
+          if (text === undefined) {
+            thin++;
+            return;
+          }
+          expect(text.trim().length).toBeGreaterThanOrEqual(120);
+          expect(text).not.toMatch(/skip (to|navigation)/i);
+        },
+      ),
+    );
+    expect(thin).toBeGreaterThan(0);
   });
 });
