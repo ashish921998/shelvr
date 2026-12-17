@@ -135,7 +135,9 @@ struct CityDateView: View {
       cover(DateLook(titleKey: "homePlaces.planDate", cover: "plan-dinner"))
       ContentUnavailableView {
         Label { Text(copy("datePlan.noAnchorTitle")) } icon: { ClayArtwork(icon: .date, side: ShelvrStyle.tileSide) }
-      } description: { Text(copy("datePlan.needsSaves", ["city": city])) }
+      } description: { Text(copy("datePlan.needsSaves", ["city": city])) } actions: {
+        if let link = AppLink("/add-spots") { Button(copy("addSheet.title")) { open(link) }.inkButton(palette) }
+      }
     } else {
       cover(look)
       if anchor == nil { chips }

@@ -5,7 +5,7 @@ import Testing
   for path in ["/date-plan", "/date-plan?city=Lisbon", "/new-trip", "/new-trip?mode=generate", "/edit-save-places?itemId=a"] {
     #expect(PlanRoutes.proPlacement(try #require(AppLink(path))) != nil)
   }
-  for path in ["/go-out?city=Lisbon", "/date-plan?listId=a&city=Lisbon", "/new-trip?listId=a", "/trip-plan/a", "/item/a"] {
+  for path in ["/go-out?city=Lisbon", "/date-plan?listId=a&city=Lisbon", "/new-trip?listId=a", "/trip-plan/a", "/item/a", "/add-spots"] {
     #expect(PlanRoutes.proPlacement(try #require(AppLink(path))) == nil)
   }
 }

@@ -246,6 +246,7 @@ struct CityTripView: View {
         }
         .padding(.horizontal, 20)
       }
+      undoButton
     }
     .padding(.bottom, 8)
   }
@@ -320,16 +321,23 @@ struct CityTripView: View {
     }
   }
 
-  @ViewBuilder private var notices: some View {
+  @ViewBuilder private var undoButton: some View {
     if let undo {
-      Button(copy("common.undo")) { change(clearPrevious: false) {
+      Button { change(clearPrevious: false) {
         _ = try await backend.moveTripStop(undo.0, day: undo.1.day, index: undo.1.index)
         Analytics.capture("trip_plan_edit_undone", ["action": undo.2])
         self.undo = nil
-      } }
-      .font(.subheadline.weight(.semibold)).foregroundStyle(palette.primaryText)
-      .padding(.horizontal, 20).padding(.vertical, 8)
+      } } label: {
+        Label(copy("common.undo"), systemImage: "arrow.uturn.backward")
+          .font(.subheadline.weight(.semibold)).frame(minHeight: ShelvrStyle.hitTarget)
+      }
+      .foregroundStyle(palette.primaryText)
+      .disabled(writing)
+      .padding(.horizontal, 20)
     }
+  }
+
+  @ViewBuilder private var notices: some View {
     if lastDayFull, let trip, trip.days.last?.isEmpty == false {
       Text(copy("tripPlanner.lastDayFull", ["day": dayTitle(trip.days.count)])).font(.footnote).foregroundStyle(palette.muted)
         .padding(.horizontal, 20).padding(.vertical, 8)
