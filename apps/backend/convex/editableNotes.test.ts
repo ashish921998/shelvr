@@ -40,18 +40,18 @@ async function readyNote(
   );
 }
 
-describe("classification after an edit", () => {
+describe("finalizing a note", () => {
   it("keeps a typed title and indexes the note's own words", async () => {
     const { t, userId } = await signedInUser(newConvexTest());
     const id = await readyNote(t, userId, {
       title: "Milk run",
       titleSource: "user",
-      processingRunId: "run-refresh",
+      processingRunId: "run-1",
     });
 
     const outcome = await t.mutation(internal.items.finalizeItem, {
       itemId: id,
-      runId: "run-refresh",
+      runId: "run-1",
       reading: {},
       classification: {
         title: "Classifier title",
@@ -71,41 +71,16 @@ describe("classification after an edit", () => {
     expect(note?.searchText).toContain("oat milk");
   });
 
-  it("keeps the classifier title a note already has on a refresh", async () => {
-    const { t, userId } = await signedInUser(newConvexTest());
-    const id = await readyNote(t, userId, { processingRunId: "run-refresh" });
-
-    const outcome = await t.mutation(internal.items.finalizeItem, {
-      itemId: id,
-      runId: "run-refresh",
-      keepTitle: true,
-      reading: {},
-      classification: {
-        title: "Dairy restock plan",
-        description: "A longer shopping note",
-        tags: ["errands"],
-      },
-    });
-
-    expect(outcome).toBe("applied");
-    expect(await t.run((ctx) => ctx.db.get(id))).toMatchObject({
-      title: "Grocery reminder",
-      description: "A longer shopping note",
-      tags: ["errands"],
-    });
-  });
-
-  it("names an untitled note on a refresh", async () => {
+  it("names an untitled note", async () => {
     const { t, userId } = await signedInUser(newConvexTest());
     const id = await readyNote(t, userId, {
       title: undefined,
-      processingRunId: "run-refresh",
+      processingRunId: "run-1",
     });
 
     await t.mutation(internal.items.finalizeItem, {
       itemId: id,
-      runId: "run-refresh",
-      keepTitle: true,
+      runId: "run-1",
       reading: {},
       classification: {
         title: "Dairy restock plan",
