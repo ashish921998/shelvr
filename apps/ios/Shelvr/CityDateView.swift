@@ -122,6 +122,9 @@ struct CityDateView: View {
       if replacing != nil, result == nil, failure == nil { Task { await refresh() } }
     }
     .onChange(of: day) { if !timeEdited, !showsSaved, let result { minutes = DateClock.suggestedStart(kind: result.kind, on: day, now: .now) } }
+    .onChange(of: matchedMinute) {
+      if !timeEdited, !showsSaved, replacing == nil, let result { minutes = matchedMinute ?? DateClock.suggestedStart(kind: result.kind, on: day, now: .now) }
+    }
     .socialOperation(gate, failure: copy("datePlan.failed"), close: copy("common.close"))
     .sheet(isPresented: $picking) {
       DateFirstSpotSheet(city: city, listID: listID) { spot in
@@ -507,8 +510,13 @@ struct CityDateView: View {
     evening = plan.evenings.first
     reversed = false
     triedFirst = []; triedSecond = []
-    if !timeEdited { minutes = DateClock.suggestedStart(kind: plan.kind, on: day, now: .now) }
     matchSavedOrder()
+    if !timeEdited { minutes = matchedMinute ?? DateClock.suggestedStart(kind: plan.kind, on: day, now: .now) }
+  }
+
+  private var matchedMinute: Int? {
+    guard !showsSaved, replacing == nil, let stops = shownStops else { return nil }
+    return dayPlans?.first { $0.matches(stops) }?.time?.minute
   }
 
   private func matchSavedOrder() {
