@@ -218,7 +218,16 @@ shot 18-profile
 scroll_profile down
 
 log "4. sign-out returns to sign-in, not the welcome walk-through"
-tap sign_out
+for ((i = 0; i < 3; i++)); do
+  has sign_in_anonymous && break
+  ((i == 0)) || has sign_out || break
+  tap sign_out
+  for ((j = 0; j < 10; j++)); do
+    has sign_in_anonymous && break 2
+    has sign_out_failed && fail "sign-out failed" failure-sign-out
+    sleep 1
+  done
+done
 wait_for sign_in_anonymous 90
 has welcome_sign_in && fail "sign-out reopened the welcome walk-through" failure-welcome-after-sign-out
 has sign_in_back && fail "sign-in after sign-out offers Back" failure-sign-in-back
