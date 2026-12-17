@@ -1,10 +1,11 @@
 import type { Doc, Id } from "./_generated/dataModel";
-import type { MutationCtx } from "./_generated/server";
+import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { v } from "convex/values";
 import { authedMutation, authedQuery } from "./model/auth";
 import { dateKindValidator, savedDateStopValidator } from "./model/datePlan";
 import { logEvent } from "./model/log";
 import { rateLimiter } from "./model/rateLimiter";
+import { MAX_LISTS_PER_USER } from "./model/sharedLists";
 import { calendarDay, MAX_CITY_CHARS, tidyCity } from "./model/trip";
 import { tidyPlace } from "./model/tripPlace";
 import { requireCoveredList } from "./sharedLists";
@@ -26,6 +27,22 @@ const savedDatePlanValidator = v.object({
 
 type Plan = Doc<"savedDatePlans">;
 type Writer = MutationCtx & { userId: Id<"users"> };
+
+async function currentLists(
+  ctx: QueryCtx & { userId: Id<"users"> },
+  plans: Plan[],
+) {
+  const ids = new Set<Id<"sharedLists">>();
+  if (plans.some((plan) => plan.listId !== undefined)) {
+    const memberships = await ctx.db
+      .query("sharedListMembers")
+      .withIndex("by_user", (q) => q.eq("userId", ctx.userId))
+      .take(MAX_LISTS_PER_USER);
+    for (const row of memberships) ids.add(row.listId);
+  }
+  return (plan: Plan) =>
+    plan.listId && ids.has(plan.listId) ? plan.listId : undefined;
+}
 
 async function requireAccess(ctx: Writer, listId: Plan["listId"]) {
   if (listId === undefined) await requireProEntitlement(ctx, ctx.userId);
@@ -131,17 +148,19 @@ export const updateDatePlan = authedMutation({
   handler: async (ctx, args) => {
     const plan = await ctx.db.get(args.planId);
     if (!plan || plan.userId !== ctx.userId) throw new Error("Plan not found");
-    await requireAccess(ctx, plan.listId);
-    const stops = args.edit
-      ? await checkedStops(ctx, args.edit.stops)
-      : plan.stops;
     const others = (await plansOn(ctx, args.date)).filter(
       (row) => row._id !== plan._id,
     );
+    const currentList = await currentLists(ctx, [plan, ...others]);
+    const listId = currentList(plan);
+    await requireAccess(ctx, listId);
+    const stops = args.edit
+      ? await checkedStops(ctx, args.edit.stops)
+      : plan.stops;
     const kind = args.edit?.kind ?? plan.kind;
     const match = others.find(
       (row) =>
-        row.listId === plan.listId &&
+        currentList(row) === listId &&
         row.city === plan.city &&
         row.kind === kind &&
         sameStops(row.stops, stops),
@@ -155,7 +174,7 @@ export const updateDatePlan = authedMutation({
     return ctx.db.insert("savedDatePlans", {
       userId: ctx.userId,
       city: plan.city,
-      listId: plan.listId,
+      listId,
       date: args.date,
       stops,
       kind,
@@ -182,13 +201,14 @@ export const listDatePlansBetween = authedQuery({
         q.eq("userId", ctx.userId).gte("date", args.from).lte("date", args.to),
       )
       .take(LIST_PAGE_MAX);
-    return plans.map(({ _id, city, date, stops, listId, kind }) => ({
-      _id,
-      city,
-      date,
-      stops,
-      listId,
-      kind,
+    const currentList = await currentLists(ctx, plans);
+    return plans.map((plan) => ({
+      _id: plan._id,
+      city: plan.city,
+      date: plan.date,
+      stops: plan.stops,
+      listId: currentList(plan),
+      kind: plan.kind,
     }));
   },
 });

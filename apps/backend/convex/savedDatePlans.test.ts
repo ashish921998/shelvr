@@ -90,6 +90,43 @@ describe("saved date plans", () => {
     ).toMatchObject([{ userId: member.userId, city: "Lisbon" }]);
   });
 
+  it("lets a former member use personal Pro for an existing date without granting access to the list", async () => {
+    const { a: owner, b: member } = await setup();
+    const { listId, inviteToken } = await owner.t.mutation(
+      api.sharedLists.createSharedList,
+      { name: "Together", cities: ["Lisbon"] },
+    );
+    await member.t.mutation(api.sharedLists.joinSharedList, {
+      token: inviteToken,
+    });
+    const plan = { city: "Lisbon", date: "2026-12-05", stops: STOPS, listId };
+    const planId = await member.t.mutation(
+      api.savedDatePlans.saveDatePlan,
+      plan,
+    );
+    await member.t.mutation(api.sharedLists.leaveSharedList, { listId });
+    await expect(
+      member.t.mutation(api.savedDatePlans.saveDatePlan, plan),
+    ).rejects.toThrow("List not found");
+    const list = () =>
+      member.t.query(api.savedDatePlans.listDatePlansBetween, {
+        from: plan.date,
+        to: "2026-12-06",
+      });
+    expect((await list())[0].listId).toBeUndefined();
+    const date = "2026-12-06";
+    const moved = await member.t.mutation(api.savedDatePlans.updateDatePlan, {
+      planId,
+      date,
+    });
+    const rows = await list();
+    expect(rows).toMatchObject([{ _id: moved, date, stops: STOPS }]);
+    expect(rows[0].listId).toBeUndefined();
+    expect(
+      (await member.t.run((ctx) => ctx.db.get(moved)))?.listId,
+    ).toBeUndefined();
+  });
+
   it("edits a full day atomically, rejects stale or foreign edits and rolls back a failed move", async () => {
     const { a, b } = await setup();
     const date = "2026-12-05";
