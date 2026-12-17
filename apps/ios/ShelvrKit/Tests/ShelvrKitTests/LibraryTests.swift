@@ -2,6 +2,24 @@ import Foundation
 import Testing
 @testable import ShelvrKit
 
+@Test(arguments: [
+  ("https://www.instagram.com/reel/sample", LibrarySave.SocialSite.instagram),
+  ("https://instagr.am/p/sample", .instagram),
+  ("https://www.instagr.am/p/sample", .instagram),
+  ("https://VM.TIKTOK.com/example", .tiktok),
+  ("https://tiktok.com/@example/video/123", .tiktok),
+  ("https://notinstagram.com/", nil),
+  ("https://tiktok.com.example.org/", nil),
+  ("https://example.org/instagram.com/", nil),
+  ("file://instagram.com/reel", nil)
+])
+func libraryBadgesIdentifyOnlyTheOriginalSocialSite(url: String, expected: LibrarySave.SocialSite?) throws {
+  let data = Data("""
+    {"_id":"a","_creationTime":0,"status":"ready","url":"\(url)","siteName":"Instagram"}
+    """.utf8)
+  #expect(try JSONDecoder().decode(LibrarySave.self, from: data).socialSite == expected)
+}
+
 @Test func readsPagedSavesInDayAndReadingOrder() throws {
   let data = Data("""
     {"page":[
