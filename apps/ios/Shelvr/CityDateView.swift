@@ -39,6 +39,7 @@ struct CityDateView: View {
   @State private var plansFailed = false
   @State private var plansAttempt = 0
   @State private var saving = false
+  @State private var timePending = false
   @State private var saveFailure: Failure?
   @State private var savedHere = Set<String>()
   @State private var openID: String?
@@ -97,6 +98,7 @@ struct CityDateView: View {
           dayPlans = plans
           savedHere.subtract(plans.map { saveKey($0.evening, on: day) })
           if first { matchSavedOrder() }
+          if timePending { Task { await saveTime() } }
         }
       }
       catch { if !Task.isCancelled { plansFailed = true } }
@@ -110,6 +112,7 @@ struct CityDateView: View {
           saved = plans.first { $0._id == openID && (listID == nil || $0.listId == listID) }
           savedMissing = saved == nil
           if !timeEdited, replacing == nil { minutes = saved?.time?.minute }
+          if timePending { Task { await saveTime() } }
         }
       } catch { if !Task.isCancelled { savedFailed = true } }
     }
@@ -228,6 +231,7 @@ struct CityDateView: View {
       .contentShape(shape)
     }
     .buttonStyle(HomeChromePressStyle())
+    .disabled(saving)
     .accessibilityLabel(Text("\(copy("datePlan.when")): \(dayText), \(time ?? copy("datePlan.addTime"))"))
     .accessibilityHint(Text(copy("datePlan.change")))
   }
@@ -622,9 +626,18 @@ struct CityDateView: View {
     return (match, day)
   }
 
+  private var timeWaitsForPlans: Bool {
+    if showsSaved { return saved == nil && day == savedDay }
+    guard replacing == nil, let stops = shownStops else { return false }
+    return dayPlans == nil || savedHere.contains(saveKey(stops, on: day))
+  }
+
   private func saveTime(canOffer: Bool = true) async {
-    guard !saving, timeEdited, let target = timeTarget, let time = chosenTime, time.minute != target.plan.time?.minute,
-      let owner = backend.userID else { return }
+    guard timeEdited else { return }
+    guard !saving, let target = timeTarget else { timePending = saving || timeWaitsForPlans; return }
+    timePending = false
+    guard let chosen = chosenTime, chosen.minute != target.plan.time?.minute, let owner = backend.userID else { return }
+    let time = SavedDateTime(minute: chosen.minute, timeZone: target.plan.time?.timeZone ?? chosen.timeZone)
     let session = backend.sessionGeneration
     let list = listID ?? target.plan.listId
     let wasSaved = showsSaved

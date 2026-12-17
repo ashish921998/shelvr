@@ -101,11 +101,6 @@ function sameOrder(a: SavedStop[], b: SavedStop[]): boolean {
   );
 }
 
-function samePlaces(a: SavedStop[], b: SavedStop[]): boolean {
-  const keys = (stops: SavedStop[]) => stops.map(pointKey).sort().join(";");
-  return a.length === b.length && keys(a) === keys(b);
-}
-
 async function plansOn(
   ctx: MutationCtx,
   userId: Id<"users">,
@@ -201,7 +196,7 @@ export const updateDatePlan = authedMutation({
     const others = (await plansOn(ctx, ctx.userId, args.date)).filter(
       (other) => other._id !== plan._id,
     );
-    const repeats = others.filter((other) => samePlaces(other.stops, stops));
+    const repeats = others.filter((other) => sameOrder(other.stops, stops));
     if (others.length - repeats.length >= MAX_PLANS_PER_DAY) {
       throw new Error(`A day has at most ${MAX_PLANS_PER_DAY} plans`);
     }

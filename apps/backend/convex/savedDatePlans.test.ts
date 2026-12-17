@@ -349,19 +349,32 @@ describe("saved date plans", () => {
     expect(await onDay(a, "2026-12-06")).toHaveLength(1);
   });
 
-  it("keeps one plan when an edit reverses or repeats another on that day", async () => {
+  it("keeps one plan when an edit repeats another on that day", async () => {
     const { a } = await setup();
     const kept = await save(a, "2026-12-05", STOPS);
     const edited = await save(a, "2026-12-06", [{ ...STOPS[1], lat: 37 }]);
-    const reversed = [STOPS[1], STOPS[0]];
-    const edit = { planId: edited, date: "2026-12-05", stops: reversed };
+    const edit = { planId: edited, date: "2026-12-05", stops: STOPS };
     await a.t.mutation(api.savedDatePlans.updateDatePlan, edit);
     await a.t.mutation(api.savedDatePlans.updateDatePlan, edit);
     const day = await onDay(a, "2026-12-05");
     expect(day.map((plan) => plan._id)).toEqual([edited]);
-    expect(day[0].stops).toEqual(reversed);
+    expect(day[0].stops).toEqual(STOPS);
     expect(await onDay(a, "2026-12-06")).toEqual([]);
     expect(kept).not.toEqual(edited);
+  });
+
+  it("keeps the same places in another order when a date's time changes", async () => {
+    const { a } = await setup();
+    const forward = await save(a, "2026-12-05", STOPS);
+    const reversed = await save(a, "2026-12-05", [STOPS[1], STOPS[0]]);
+    await a.t.mutation(api.savedDatePlans.updateDatePlan, {
+      planId: reversed,
+      date: "2026-12-05",
+      time: { minute: 21 * 60 },
+    });
+    const ids = (await onDay(a, "2026-12-05")).map((plan) => plan._id);
+    expect(ids).toContain(forward);
+    expect(ids).toContain(reversed);
   });
 
   it("keeps a plan at other venues that share its pins when another moves onto its day", async () => {
