@@ -34,9 +34,9 @@ import Testing
     noteSources.append(source)
   }
 
-  func savePlace(_ place: PickedPlace, operationID: String, source: SaveSource, checkpoint: () throws -> Void) throws {
+  func savePlace(_ place: PickedPlace, operationID: String, source: SaveSource?, checkpoint: () throws -> Void) throws {
     try checkpoint()
-    sentPlaces.append("\(operationID):\(place.name):\(source.rawValue)")
+    sentPlaces.append("\(operationID):\(place.name):\(source?.rawValue ?? "")")
   }
 
   func savePhoto(_ photo: ImportPhoto, operationID: String, source: SaveSource, analyticsSessionID: String?, checkpoint: () throws -> Void) async throws -> String {

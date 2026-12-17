@@ -33,3 +33,19 @@ import Testing
   #expect(payload.operationID.hasPrefix("place:"))
   #expect(try PickedPlace.decode(payload.value) == place)
 }
+
+@Test func plainTextSharesOfferPicksOrSaveNothing() {
+  let copy = Copy(locale: "en", messages: [:])
+  let place = PickedPlace(name: "Tartine", city: "San Francisco", address: nil, lat: 37.7, lng: -122.4, category: nil)
+  let picks = ShareSheetState(.found([place]))
+  #expect(picks.action == .publish)
+  #expect(picks.title(copy) == "placeSearch.pick")
+  let none = ShareSheetState(.none)
+  #expect(none.action == .done)
+  #expect(none.title(copy) == "placeSearch.none")
+  #expect(none.detail(copy) == "placeSearch.noneDetail")
+  let failed = ShareSheetState(.failed)
+  #expect(failed.action == .retryInput)
+  #expect(failed.title(copy) == "placeSearch.failed")
+  #expect(ShareSheetState.searchingPlaces.action == nil)
+}

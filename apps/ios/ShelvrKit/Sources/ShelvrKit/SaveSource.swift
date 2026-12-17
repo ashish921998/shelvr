@@ -26,11 +26,12 @@ extension Backend {
     let _: String = try await client.mutation("items:createNoteItem", with: args)
   }
 
-  public func savePlace(_ place: PickedPlace, operationID: String, source: SaveSource,
+  public func savePlace(_ place: PickedPlace, operationID: String, source: SaveSource?,
     checkpoint: () throws -> Void = { try Task.checkCancellation() }) async throws {
     try checkpoint()
     var args: [String: ConvexEncodable?] = ["operationId": operationID, "name": place.name, "lat": place.lat,
-      "lng": place.lng, "city": place.city, "saveSource": source.rawValue]
+      "lng": place.lng, "city": place.city]
+    if let source { args["saveSource"] = source.rawValue }
     if let address = place.address { args["address"] = address }
     if let category = place.category { args["category"] = category }
     let _: String = try await client.mutation("items:savePickedPlace", with: args)
