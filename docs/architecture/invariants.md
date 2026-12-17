@@ -909,119 +909,119 @@ between them). The suggested property tests for those rows run random sequences 
 
 A display row only shows something wrong, so it gets the cheapest check that holds. The default is a `property test:` that runs random operation sequences and compares a stored count, list or key with a full scan. A rule that both apps, or an app and the server, must share gets a `shared fixture:` instead.
 
-| ID       | Harm    | Enforced by today | Suggested check                                                                                                          |
-| -------- | ------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| SAVE-31  | display | none (C12)        | property test: extend the searchText property to list saves whose rerun dies between `pinListPlaces` and `finalizeItem`. |
-| SPACE-11 | display | none (C3)         | type or schema change: store a case-folded name key; dedupe create and rename on it.                                     |
-| NOTE-05  | display | example (C1)      | property test: once any recipient reached a device, every close path ends complete.                                      |
-| NOTE-18  | display | none (C2)         | property test: zone changes and clock steps keep consecutive shelves about 6 days apart.                                 |
-| NOTE-27  | display | example (C4)      | property test: mixed push kinds, shelf included, never send two within 20 hours.                                         |
-| SAVE-27  | display | none              | type or schema change: read `shareLinks` by token with `.first()` instead of `.unique()`.                                |
-| SAVE-43  | display | none              | property test: lookups landing in any order never change a `found` city photo.                                           |
-| SPACE-03 | display | none              | type or schema change: give each filing a run id and fence steering writes on it.                                        |
-| SPACE-04 | display | none              | property test: after random ops including steering, no membership that is not `saved` has intents.                       |
-| SPACE-15 | display | none              | property test: repeated `saveTripInternal` calls leave one `trips` row per space.                                        |
-| VOTE-03  | display | none              | property test: ballots with random or missing revisions never apply an older revision.                                   |
-| PLAN-03  | display | none              | property test: delete the stop's save; `listDatePlansBetween` returns no dead or foreign save id.                        |
-| PLAN-04  | display | none              | property test: generate lone surrogates and drive both `saveDatePlan` and `claimDatePlanInternal`.                       |
-| BILL-19  | display | none              | property test: redeliveries inside the receipt window reuse one uuid; one after `purgeExpiredReceipts` captures again.   |
-| NOTE-04  | display | none              | type or schema change: derive the provider timeouts from `LEASE_MS` so their sum stays below it.                         |
-| NOTE-07  | display | none              | type or schema change: one `reachedUser(row)` helper read by every budget reader.                                        |
-| NOTE-30  | display | none              | property test: a reminder older than 6 hours is never sent, whatever the claim timing.                                   |
-| NOTE-31  | display | none              | property test: each provider's TTL never passes `createdAt` plus the row's maximum age.                                  |
-| NOTE-32  | display | none              | property test: retry sends always land inside local daytime hours.                                                       |
-| JOB-05   | display | none              | property test: a batch that throws mid-purge is resumed until the space has no rows.                                     |
-| IOS-09   | display | none              | property test: a `readOnlyAction` sent while the gate is held waits for release.                                         |
-| IOS-27   | display | none              | lint/CI: a test checks trial nudges against the configured trial length, not 7 days.                                     |
-| IOS-47   | display | none              | property test: resend sequences stop at the first server answer and count once.                                          |
-| AND-52   | display | none              | shared fixture: `CATEGORY_KINDS` exported from the server and read by Kotlin.                                            |
-| PAR-08   | display | none              | shared fixture: server limits exported to JSON and read by both apps.                                                    |
-| PAR-10   | display | none              | shared fixture: the stamp catalog generated from `cityStamps.ts` and read by both apps.                                  |
-| PAR-13   | display | none              | shared fixture: stop-minute bounds exported and checked against both apps' choices.                                      |
-| PAR-14   | display | none              | shared fixture: `PLACE_KINDS` exported and read by both apps.                                                            |
-| PAR-16   | display | none              | shared fixture: editable-place fields exported from the validator and read by both apps.                                 |
-| PAR-17   | display | none              | property test: stamps with and without `itemId`, removed by each client path, leave no stamp.                            |
-| SAVE-12  | display | example           | property test: reruns and retries of a list save add each part once.                                                     |
-| SAVE-22  | display | example           | property test: delete a random save, then replay each operation kind; none returns its id.                               |
-| SAVE-32  | display | example           | property test: random writer sequences for 1–2 users; `expectSavePlacesMatch` holds after every step.                    |
-| SAVE-33  | display | review            | type or schema change: send every `items` patch through one helper that syncs `savePlaces`; lint the rest.               |
-| SAVE-35  | display | example           | property test: remove a random place; no place-save reader returns it.                                                   |
-| SAVE-36  | display | example           | property test: delete a random save, then call every reader that takes its id.                                           |
-| SAVE-39  | display | example           | property test: random pin and edit sequences keep at most 30 places per save.                                            |
-| SPACE-05 | display | example           | property test: random membership ops leave one row per (save, space).                                                    |
-| SPACE-07 | display | review            | lint/CI: allow `spaceItems` writes only in `model/memberships.ts` and the two deletion paths.                            |
-| SPACE-08 | display | example           | property test: previews hold only members of the matching status, at most `PREVIEW_LIMIT`, after random ops.             |
-| SPACE-09 | display | example           | property test: legacy spaces above and below `SUMMARY_SCAN_LIMIT` read counts equal to a scan.                           |
-| SPACE-10 | display | example           | property test: `createSpace` and `updateSpace` sequences keep `autoFile` ⇒ `dynamic` and `autoFileSince`.                |
-| SPACE-13 | display | example           | property test: deleting spaces of random size leaves no memberships, plan shares or trips.                               |
-| LIST-07  | display | example           | property test: join, create and leave sequences keep ≤ 8 members per list and ≤ 20 lists per user.                       |
-| LIST-08  | display | example           | property test: extend `sharedListPrivacy.property`; `placeCount` equals a scan and stays ≤ 200.                          |
-| LIST-09  | display | example           | property test: went, leave, remove and unstamp sequences keep `went` and `visitedAt` consistent.                         |
-| VOTE-02  | display | example           | property test: random ballots and take-backs keep ≤ 40 rows, ≤ 20 choices and only the share's keys.                     |
-| VOTE-07  | display | example           | property test: random `createPlanShare` inputs keep ≤ `MAX_PLAN_PLACES` owner saves with unique keys.                    |
-| TRIP-01  | display | example           | TLA+ model: operation id plus lease with two runs, resend, expiry, save and release.                                     |
-| TRIP-03  | display | example           | property test: random stop edits keep `stopCount` and `savedCount` equal to a scan.                                      |
-| TRIP-04  | display | example           | property test: add, move and day-count edits keep ≤ 150 stops, all within `dayCount`.                                    |
-| VISIT-02 | display | example           | property test: mark, unmark, list-stamp and remove sequences keep ≤ 20 spots, each paired with its stamp.                |
-| PLACE-02 | display | example           | property test: random status and point changes leave the geospatial index matching every live place.                     |
-| BILL-09  | display | example           | property test: with expiry jobs lost at random, the cron lapses every past-due row within a tick.                        |
-| NOTE-06  | display | example           | property test: `deliverySentAt` goes from unset to a time once and never moves.                                          |
-| NOTE-08  | display | example           | property test: close paths emit at most one `notification_sent`, only at a terminal state, never for deleting owners.    |
-| NOTE-16  | display | example           | property test: switches flipped at random points queue and send nothing new while off.                                   |
-| NOTE-17  | display | example           | property test: random vote sequences make at most one notice row per link.                                               |
-| NOTE-19  | display | example           | property test: past `nextDigestAt` values never send a shelf far from local Sunday 09:00.                                |
-| NOTE-23  | display | example           | lint/CI: a test ties the cron interval below `MAX_LATE_MS` and the trip-eve window.                                      |
-| NOTE-24  | display | example           | property test: for every zone and hour, the sweep range holds every trip whose eve is now.                               |
-| NOTE-25  | display | example           | property test: prepare and date-move sequences keep one trip-eve row per (trip, start date).                             |
-| NOTE-26  | display | example           | TLA+ model: held, moved and restored trip eves in the delivery model; a held eve never sends.                            |
-| NOTE-28  | display | example           | property test: drive the reminder mutation with random histories; it feeds the rule every recent push.                   |
-| NOTE-29  | display | example           | property test: random reminder histories remind a save at most twice and a place once per 90 days.                       |
-| NOTE-35  | display | example           | property test: random device sets yield each token once and at most 20 recipients.                                       |
-| NOTE-39  | display | example           | property test: opt-outs flipped before a claim close every kind without sending.                                         |
-| NOTE-40  | display | example           | property test: random device mixes send shelves only to non-Swift devices, and the budget agrees.                        |
-| NOTE-41  | display | example           | property test: vote pushes go only for the newest unexpired link within 6 hours of the vote.                             |
-| IOS-05   | display | example           | property test: any order of cache and live emissions never shows the cache after the live value.                         |
-| IOS-06   | display | example           | property test: random cache fills past 400 entries never evict pinned launch rows.                                       |
-| IOS-18   | display | example           | property test: completion commits at most once per view, only for the current account.                                   |
-| IOS-19   | display | example           | property test: relaunches and session changes send each stamp claim once.                                                |
-| IOS-23   | display | example           | property test: random event sequences emit one terminal event and present at most once.                                  |
-| IOS-24   | display | example           | property test: random blocks, purchases and account changes report a resume only inside the rule.                        |
-| IOS-34   | display | example           | property test: identity changes only on an account change across random session events.                                  |
-| IOS-45   | display | example           | property test: every retired prefix with any suffix opens Home with no parameters.                                       |
-| IOS-49   | display | example           | shared fixture: save lists read by both apps' review-prompt rules.                                                       |
-| IOS-51   | display | example           | property test: random stop sets; a swap never returns the kept stop or a stop that does not pair.                        |
-| IOS-52   | display | example           | property test: keys round-trip and `adding` moves whole days in every time zone.                                         |
-| IOS-54   | display | example           | shared fixture: Swift tests read `city-plan-rules.json` and `passport-sections.json`.                                    |
-| IOS-55   | display | example           | type or schema change: generate the Swift country list from `tripCountries.json`.                                        |
-| IOS-60   | display | example           | property test: any page arrival order gives a complete chain or none, with ≤ 300 unique saves.                           |
-| IOS-61   | display | example           | property test: send, settle and stored-change orders never clear a newer start time.                                     |
-| IOS-62   | display | example           | shared fixture: a route-to-placement table read by both apps and checked against the server gate.                        |
-| AND-25   | display | example           | property test: random open, reserve, close and delete sequences keep image bytes ≤ 256 MiB.                              |
-| AND-26   | display | example           | property test: generated incoming shares over any limit are refused.                                                     |
-| AND-35   | display | example           | property test: event sequences with account changes settle once and drop pending access.                                 |
-| AND-39   | display | example           | shared fixture: the onboarding step list read by both apps and the flow-version check.                                   |
-| AND-40   | display | example           | property test: `AppLink.parse(link.route) == link` over generated links.                                                 |
-| AND-42   | display | example           | property test: navigate, open, close and restore sequences keep overlay ids unique.                                      |
-| AND-43   | display | example           | type or schema change: make the city entry stack a non-empty list type.                                                  |
-| AND-48   | display | example           | property test: random places and zoom pairs keep one point per cell and hide nothing on zoom-in.                         |
-| AND-49   | display | example           | property test: random pins keep one per Apple id and one per 0.3 km name cluster.                                        |
-| AND-51   | display | example           | property test: any page arrival order accepts only current pages and shows each row once.                                |
-| AND-53   | display | review            | shared fixture: the route-to-placement table from IOS-62, read by Android too.                                           |
-| PAR-01   | display | example           | property test: generated Unicode names and points give the same answer on all three sides.                               |
-| PAR-02   | display | example           | property test: generated vectors agree with `sameTripPlace` on both apps.                                                |
-| PAR-03   | display | example           | property test: generated stop sets agree with the server's date plan and visit matcher.                                  |
-| PAR-04   | display | example           | property test: generated places give the same glyphs, search order and reach on both apps.                               |
-| PAR-05   | display | example           | shared fixture: one Discover box vector read by both apps.                                                               |
-| PAR-07   | display | example           | shared fixture: Swift reads `passport-sections.json`, and the server reads a story vector too.                           |
-| PAR-11   | display | example           | shared fixture: the limits export carries `MAX_TRIP_COUNTRIES` and `MAX_TRIP_NAME_CHARS`.                                |
-| PAR-12   | display | example           | shared fixture: one trip-timeline vector read by both apps.                                                              |
-| PAR-19   | display | example           | shared fixture: map pins read by both apps; unique Apple ids and no namesakes within 0.3 km.                             |
-| PAR-21   | display | example           | shared fixture: today's-hours vectors read by both apps once a server producer lands.                                    |
-| PAR-22   | display | example           | shared fixture: date asks exported from `dateAskValidator` and read by both apps.                                        |
-| PAR-23   | display | example           | shared fixture: the locale list from `localization.config.json` read by both apps.                                       |
-| PAR-24   | display | example           | shared fixture: every channel id the server sends, read by the Android channel test.                                     |
-| PAR-26   | display | example           | shared fixture: plan-share vectors with same-name pins read by both apps.                                                |
-| PAR-27   | display | example           | shared fixture: save lists read by both apps' review-prompt rules.                                                       |
+| ID       | Harm    | Enforced by today | Suggested check                                                                                                                                                     |
+| -------- | ------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SAVE-31  | display | none (C12)        | property test: extend the searchText property to list saves whose rerun dies between `pinListPlaces` and `finalizeItem`.                                            |
+| SPACE-11 | display | none (C3)         | type or schema change: store a case-folded name key; dedupe create and rename on it.                                                                                |
+| NOTE-05  | display | example (C1)      | property test: once any recipient reached a device, every close path ends complete.                                                                                 |
+| NOTE-18  | display | none (C2)         | property test: zone changes and clock steps keep consecutive shelves about 6 days apart.                                                                            |
+| NOTE-27  | display | example (C4)      | property test: mixed push kinds, shelf included, never send two within 20 hours.                                                                                    |
+| SAVE-27  | display | none              | type or schema change: read `shareLinks` by token with `.first()` instead of `.unique()`.                                                                           |
+| SAVE-43  | display | none              | property test: lookups landing in any order never change a `found` city photo.                                                                                      |
+| SPACE-03 | display | none              | type or schema change: give each filing a run id and fence steering writes on it.                                                                                   |
+| SPACE-04 | display | none              | property test: after random ops including steering, no membership that is not `saved` has intents.                                                                  |
+| SPACE-15 | display | none              | property test: repeated `saveTripInternal` calls leave one `trips` row per space.                                                                                   |
+| VOTE-03  | display | none              | property test: ballots with random or missing revisions never apply an older revision.                                                                              |
+| PLAN-03  | display | none              | property test: delete the stop's save; `listDatePlansBetween` returns no dead or foreign save id.                                                                   |
+| PLAN-04  | display | none              | property test: generate lone surrogates and drive both `saveDatePlan` and `claimDatePlanInternal`.                                                                  |
+| BILL-19  | display | none              | property test: redeliveries inside the receipt window reuse one uuid; one after `purgeExpiredReceipts` captures again.                                              |
+| NOTE-04  | display | none              | type or schema change: derive the provider timeouts from `LEASE_MS` so their sum stays below it.                                                                    |
+| NOTE-07  | display | none              | type or schema change: one `reachedUser(row)` helper read by every budget reader.                                                                                   |
+| NOTE-30  | display | none              | property test: a reminder older than 6 hours is never sent, whatever the claim timing.                                                                              |
+| NOTE-31  | display | none              | property test: each provider's TTL never passes `createdAt` plus the row's maximum age.                                                                             |
+| NOTE-32  | display | none              | property test: retry sends always land inside local daytime hours.                                                                                                  |
+| JOB-05   | display | none              | property test: a batch that throws mid-purge is resumed until the space has no rows.                                                                                |
+| IOS-09   | display | none              | property test: a `readOnlyAction` sent while the gate is held waits for release.                                                                                    |
+| IOS-27   | display | none              | lint/CI: a test checks trial nudges against the configured trial length, not 7 days.                                                                                |
+| IOS-47   | display | none              | property test: resend sequences stop at the first server answer and count once.                                                                                     |
+| AND-52   | display | none              | shared fixture: `CATEGORY_KINDS` exported from the server and read by Kotlin.                                                                                       |
+| PAR-08   | display | none              | shared fixture: server limits exported to JSON and read by both apps.                                                                                               |
+| PAR-10   | display | none              | shared fixture: the stamp catalog generated from `cityStamps.ts` and read by both apps.                                                                             |
+| PAR-13   | display | none              | shared fixture: stop-minute bounds exported and checked against both apps' choices.                                                                                 |
+| PAR-14   | display | none              | shared fixture: `PLACE_KINDS` exported and read by both apps.                                                                                                       |
+| PAR-16   | display | none              | shared fixture: editable-place fields exported from the validator and read by both apps.                                                                            |
+| PAR-17   | display | none              | property test: stamps with and without `itemId`, removed by each client path, leave no stamp.                                                                       |
+| SAVE-12  | display | example           | property test: reruns and retries of a list save add each part once.                                                                                                |
+| SAVE-22  | display | example           | property test: delete a random save, then replay each operation kind; none returns its id.                                                                          |
+| SAVE-32  | display | example           | property test: random writer sequences for 1–2 users; `expectSavePlacesMatch` holds after every step.                                                               |
+| SAVE-33  | display | review            | type or schema change: send every `items` patch through one helper that syncs `savePlaces`; lint the rest.                                                          |
+| SAVE-35  | display | example           | property test: remove a random place; no place-save reader returns it.                                                                                              |
+| SAVE-36  | display | example           | property test: delete a random save, then call every reader that takes its id.                                                                                      |
+| SAVE-39  | display | example           | property test: random pin and edit sequences keep at most 30 places per save.                                                                                       |
+| SPACE-05 | display | example           | property test: random membership ops leave one row per (save, space).                                                                                               |
+| SPACE-07 | display | review            | lint/CI: allow `spaceItems` writes only in `model/memberships.ts` and the two deletion paths.                                                                       |
+| SPACE-08 | display | example           | property test: previews hold only members of the matching status, at most `PREVIEW_LIMIT`, after random ops.                                                        |
+| SPACE-09 | display | example           | property test: legacy spaces above and below `SUMMARY_SCAN_LIMIT` read counts equal to a scan capped at that limit, and a scan that hits the cap writes no summary. |
+| SPACE-10 | display | example           | property test: `createSpace` and `updateSpace` sequences keep `autoFile` ⇒ `dynamic` and `autoFileSince`.                                                           |
+| SPACE-13 | display | example           | property test: deleting spaces of random size leaves no memberships, plan shares or trips.                                                                          |
+| LIST-07  | display | example           | property test: join, create and leave sequences keep ≤ 8 members per list and ≤ 20 lists per user.                                                                  |
+| LIST-08  | display | example           | property test: extend `sharedListPrivacy.property`; `placeCount` equals a scan and stays ≤ 200.                                                                     |
+| LIST-09  | display | example           | property test: went, leave, remove and unstamp sequences keep `went` and `visitedAt` consistent.                                                                    |
+| VOTE-02  | display | example           | property test: random ballots and take-backs keep ≤ 40 rows, ≤ 20 choices and only the share's keys.                                                                |
+| VOTE-07  | display | example           | property test: random `createPlanShare` inputs keep ≤ `MAX_PLAN_PLACES` owner saves with unique keys.                                                               |
+| TRIP-01  | display | example           | TLA+ model: operation id plus lease with two runs, resend, expiry, save and release.                                                                                |
+| TRIP-03  | display | example           | property test: random stop edits keep `stopCount` and `savedCount` equal to a scan.                                                                                 |
+| TRIP-04  | display | example           | property test: add, move and day-count edits keep ≤ 150 stops, all within `dayCount`.                                                                               |
+| VISIT-02 | display | example           | property test: mark, unmark, list-stamp and remove sequences keep ≤ 20 spots, each paired with its stamp.                                                           |
+| PLACE-02 | display | example           | property test: random status and point changes leave the geospatial index matching every live place.                                                                |
+| BILL-09  | display | example           | property test: with expiry jobs lost at random, the cron lapses every past-due row within a tick.                                                                   |
+| NOTE-06  | display | example           | property test: `deliverySentAt` goes from unset to a time once and never moves.                                                                                     |
+| NOTE-08  | display | example           | property test: close paths emit at most one `notification_sent`, only at a terminal state, never for deleting owners.                                               |
+| NOTE-16  | display | example           | property test: switches flipped at random points queue and send nothing new while off.                                                                              |
+| NOTE-17  | display | example           | property test: random vote sequences make at most one notice row per link.                                                                                          |
+| NOTE-19  | display | example           | property test: past `nextDigestAt` values never send a shelf far from local Sunday 09:00.                                                                           |
+| NOTE-23  | display | example           | lint/CI: a test ties the cron interval below `MAX_LATE_MS` and the trip-eve window.                                                                                 |
+| NOTE-24  | display | example           | property test: for every zone and hour, the sweep range holds every trip whose eve is now.                                                                          |
+| NOTE-25  | display | example           | property test: prepare and date-move sequences keep one trip-eve row per (trip, start date).                                                                        |
+| NOTE-26  | display | example           | TLA+ model: held, moved and restored trip eves in the delivery model; a held eve never sends.                                                                       |
+| NOTE-28  | display | example           | property test: drive the reminder mutation with random histories; it feeds the rule every recent push.                                                              |
+| NOTE-29  | display | example           | property test: random reminder histories remind a save at most twice and a place once per 90 days.                                                                  |
+| NOTE-35  | display | example           | property test: random device sets yield each token once and at most 20 recipients.                                                                                  |
+| NOTE-39  | display | example           | property test: opt-outs flipped before a claim close every kind without sending.                                                                                    |
+| NOTE-40  | display | example           | property test: random device mixes send shelves only to non-Swift devices, and the budget agrees.                                                                   |
+| NOTE-41  | display | example           | property test: vote pushes go only for the newest unexpired link within 6 hours of the vote.                                                                        |
+| IOS-05   | display | example           | property test: any order of cache and live emissions never shows the cache after the live value.                                                                    |
+| IOS-06   | display | example           | property test: random cache fills past 400 entries never evict pinned launch rows.                                                                                  |
+| IOS-18   | display | example           | property test: completion commits at most once per view, only for the current account.                                                                              |
+| IOS-19   | display | example           | property test: relaunches and session changes send each stamp claim once.                                                                                           |
+| IOS-23   | display | example           | property test: random event sequences emit one terminal event and present at most once.                                                                             |
+| IOS-24   | display | example           | property test: random blocks, purchases and account changes report a resume only inside the rule.                                                                   |
+| IOS-34   | display | example           | property test: identity changes only on an account change across random session events.                                                                             |
+| IOS-45   | display | example           | property test: every retired prefix with any suffix opens Home with no parameters.                                                                                  |
+| IOS-49   | display | example           | shared fixture: save lists read by both apps' review-prompt rules.                                                                                                  |
+| IOS-51   | display | example           | property test: random stop sets; a swap never returns the kept stop or a stop that does not pair.                                                                   |
+| IOS-52   | display | example           | property test: keys round-trip and `adding` moves whole days in every time zone.                                                                                    |
+| IOS-54   | display | example           | shared fixture: Swift tests read `city-plan-rules.json` and `passport-sections.json`.                                                                               |
+| IOS-55   | display | example           | type or schema change: generate the Swift country list from `tripCountries.json`.                                                                                   |
+| IOS-60   | display | example           | property test: any page arrival order gives a complete chain or none, with ≤ 300 unique saves.                                                                      |
+| IOS-61   | display | example           | property test: send, settle and stored-change orders never clear a newer start time.                                                                                |
+| IOS-62   | display | example           | shared fixture: a route-to-placement table read by both apps and checked against the server gate.                                                                   |
+| AND-25   | display | example           | property test: random open, reserve, close and delete sequences keep image bytes ≤ 256 MiB.                                                                         |
+| AND-26   | display | example           | property test: generated incoming shares over any limit are refused.                                                                                                |
+| AND-35   | display | example           | property test: event sequences with account changes settle once and drop pending access.                                                                            |
+| AND-39   | display | example           | shared fixture: the onboarding step list read by both apps and the flow-version check.                                                                              |
+| AND-40   | display | example           | property test: `AppLink.parse(link.route) == link` over generated links.                                                                                            |
+| AND-42   | display | example           | property test: navigate, open, close and restore sequences keep overlay ids unique.                                                                                 |
+| AND-43   | display | example           | type or schema change: make the city entry stack a non-empty list type.                                                                                             |
+| AND-48   | display | example           | property test: random places and zoom pairs keep one point per cell and hide nothing on zoom-in.                                                                    |
+| AND-49   | display | example           | property test: random pins keep one per Apple id and one per 0.3 km name cluster.                                                                                   |
+| AND-51   | display | example           | property test: any page arrival order accepts only current pages and shows each row once.                                                                           |
+| AND-53   | display | review            | shared fixture: the route-to-placement table from IOS-62, read by Android too.                                                                                      |
+| PAR-01   | display | example           | property test: generated Unicode names and points give the same answer on all three sides.                                                                          |
+| PAR-02   | display | example           | property test: generated vectors agree with `sameTripPlace` on both apps.                                                                                           |
+| PAR-03   | display | example           | property test: generated stop sets agree with the server's date plan and visit matcher.                                                                             |
+| PAR-04   | display | example           | property test: generated places give the same glyphs, search order and reach on both apps.                                                                          |
+| PAR-05   | display | example           | shared fixture: one Discover box vector read by both apps.                                                                                                          |
+| PAR-07   | display | example           | shared fixture: Swift reads `passport-sections.json`, and the server reads a story vector too.                                                                      |
+| PAR-11   | display | example           | shared fixture: the limits export carries `MAX_TRIP_COUNTRIES` and `MAX_TRIP_NAME_CHARS`.                                                                           |
+| PAR-12   | display | example           | shared fixture: one trip-timeline vector read by both apps.                                                                                                         |
+| PAR-19   | display | example           | shared fixture: map pins read by both apps; unique Apple ids and no namesakes within 0.3 km.                                                                        |
+| PAR-21   | display | example           | shared fixture: today's-hours vectors read by both apps once a server producer lands.                                                                               |
+| PAR-22   | display | example           | shared fixture: date asks exported from `dateAskValidator` and read by both apps.                                                                                   |
+| PAR-23   | display | example           | shared fixture: the locale list from `localization.config.json` read by both apps.                                                                                  |
+| PAR-24   | display | example           | shared fixture: every channel id the server sends, read by the Android channel test.                                                                                |
+| PAR-26   | display | example           | shared fixture: plan-share vectors with same-name pins read by both apps.                                                                                           |
+| PAR-27   | display | example           | shared fixture: save lists read by both apps' review-prompt rules.                                                                                                  |
 
 ## Not surveyed
 
