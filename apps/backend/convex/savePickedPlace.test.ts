@@ -159,12 +159,32 @@ describe("items.savePickedPlace", () => {
 
   it("keeps the person's point when Apple's match is elsewhere or has no category", async () => {
     vi.useFakeTimers();
-    await appleFinds("Winery", { ...uba, lat: 41.3, lng: -8.4 });
+    const elsewhere = await appleFinds("Winery", {
+      ...uba,
+      lat: 41.3,
+      lng: -8.4,
+    });
     const { t } = await signedInUser(newConvexTest(), { pro: true });
     const far = await t.mutation(api.items.savePickedPlace, uba);
     await t.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
+    expect(elsewhere).toHaveBeenCalled();
     expect((await t.run((ctx) => ctx.db.get(far)))?.placePins).toEqual([
       { name: uba.name, lat: uba.lat, lng: uba.lng, city: "Porto" },
+    ]);
+
+    const unnamed = await appleFinds(undefined);
+    const { t: other } = await signedInUser(newConvexTest(), { pro: true });
+    const here = await other.mutation(api.items.savePickedPlace, uba);
+    await other.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
+    expect(unnamed).toHaveBeenCalled();
+    expect((await other.run((ctx) => ctx.db.get(here)))?.placePins).toEqual([
+      {
+        name: uba.name,
+        lat: uba.lat,
+        lng: uba.lng,
+        city: "Porto",
+        appleId: "I-UBA",
+      },
     ]);
   });
 
