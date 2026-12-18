@@ -483,7 +483,7 @@ struct CityTripView: View {
         if day != 0 {
           Button(copy("tripPlanner.removeStop", ["name": stop.name]), role: .destructive) {
             change {
-              offerUndo(stop.id, try await backend.removeTripStop(stop.id), to: 0, kind: "remove",
+              offerUndo(stop.id, try await backend.removeTripStop(stop.id), to: 0, shown: day, kind: "remove",
                 message: copy("tripPlanner.removed", ["name": stop.name]))
               Analytics.capture("trip_plan_stop_removed", ["source": stop.source ?? "added"])
             }
@@ -512,9 +512,9 @@ struct CityTripView: View {
     item.openInMaps()
   }
 
-  private func offerUndo(_ id: String, _ position: TripPosition, to day: Int, kind: String, message: String) {
+  private func offerUndo(_ id: String, _ position: TripPosition, to day: Int, shown: Int, kind: String, message: String) {
     undoGeneration += 1
-    var placement = TripUndoPlacement(day: day, from: position.day)
+    var placement = TripUndoPlacement(day: day, from: position.day, shown: shown)
     guard placement.keeps(trip?.day(of: id)) else { undo = nil; return }
     undo = (id, position, kind, placement)
     if voiceOver { AccessibilityNotification.Announcement(UndoWindow.announcement(message, copy: copy)).post() }
@@ -524,7 +524,7 @@ struct CityTripView: View {
     let message = from == day ? copy("tripPlanner.moved", ["name": stop.name])
       : copy("tripPlanner.movedTo", ["name": stop.name, "day": dayTitle(day)])
     change {
-      offerUndo(stop.id, try await backend.moveTripStop(stop.id, day: day, index: index), to: day, kind: "move", message: message)
+      offerUndo(stop.id, try await backend.moveTripStop(stop.id, day: day, index: index), to: day, shown: from, kind: "move", message: message)
       Analytics.capture("trip_plan_stop_moved", ["across_days": from != day, "method": "menu"])
     }
   }

@@ -34,3 +34,12 @@ import Testing
   let elsewhere = placement.keeps(3)
   #expect(loading && !elsewhere)
 }
+
+@Test func aTripUndoWaitsOnTheShownDayWhenAnotherDeviceMovedTheStopFirst() {
+  var placement = TripUndoPlacement(day: 2, from: 3, shown: 1)
+  let stale = placement.keeps(1)
+  #expect(!placement.shows(1))
+  let landing = placement.keeps(2)
+  let leaving = placement.keeps(1)
+  #expect(stale && landing && !leaving)
+}
