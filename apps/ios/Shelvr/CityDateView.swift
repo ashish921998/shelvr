@@ -17,6 +17,7 @@ struct CityDateView: View {
   @Environment(\.dynamicTypeSize) private var size
   @Environment(\.dismiss) private var dismiss
   @State private var day: PlanDay
+  @State private var defaultDay: PlanDay
   @State private var minutes: Int?
   @State private var timeEdited = false
   @State private var kinds = DateKinds.loading
@@ -57,8 +58,10 @@ struct CityDateView: View {
     self.city = city
     self.listID = listID
     self.open = open
-    let day = selectedDate ?? DateClock.defaultDay(now: .now)
+    let defaultDay = DateClock.defaultDay(now: .now)
+    let day = selectedDate ?? defaultDay
     _day = State(initialValue: day)
+    _defaultDay = State(initialValue: defaultDay)
     _savedDay = State(initialValue: day)
     _openID = State(initialValue: savedID)
     _anchor = State(initialValue: savedID == nil ? firstSpot : nil)
@@ -416,7 +419,8 @@ struct CityDateView: View {
     } else if plansFailed {
       Button(copy("common.retry")) { plansAttempt += 1 }.buttonStyle(ShelvrPrimaryStyle(compact: true))
     } else {
-      Button { Task { await save(stops) } } label: {
+      let kind = result?.kind
+      Button { Task { await save(stops, kind: kind) } } label: {
         if saving { ProgressView().tint(palette.onInk) } else { Text(copy("datePlan.saveToDay", ["day": shortDay])) }
       }
       .buttonStyle(ShelvrPrimaryStyle(compact: true))
@@ -574,8 +578,8 @@ struct CityDateView: View {
     }
   }
 
-  private func save(_ stops: [EveningStop], canOffer: Bool = true) async {
-    guard !saving, let owner = backend.userID, let kind = result?.kind else { return }
+  private func save(_ stops: [EveningStop], kind: String?, canOffer: Bool = true) async {
+    guard !saving, let owner = backend.userID, let kind else { return }
     let session = backend.sessionGeneration
     let day = day
     let replaced = replacing ?? matchingPlans?.planToReplace(with: stops, at: minutes)
@@ -588,6 +592,7 @@ struct CityDateView: View {
       let id = try await backend.saveDatePlan(city: city, day: day, stops: stops, kind: kind, listID: listID, time: time,
         replacing: replaced)
       guard backend.userID == owner, backend.sessionGeneration == session else { return }
+      Analytics.capture("date_plan_saved", ["kind": kind, "stops": stops.count, "day_chosen": day != defaultDay])
       if let replaced { savedHere.remove(saveKey(replaced.evening, at: replaced.time?.minute, on: day)) }
       if !editing { savedHere.insert(saveKey(stops, at: time?.minute, on: day)) }
       if editing { finishEdit(at: id, on: day) }
@@ -595,7 +600,7 @@ struct CityDateView: View {
       guard backend.userID == owner, backend.sessionGeneration == session else { return }
       let reason = PastedLink.planningFailure(error)
       Analytics.capture("date_plan_save_failed", ["reason": reason])
-      if canOffer, reason == "pro_required" { gate.askToPurchase { await save(stops, canOffer: false) } }
+      if canOffer, reason == "pro_required" { gate.askToPurchase { await save(stops, kind: kind, canOffer: false) } }
       else { saveFailure = reason == "rate_limited" ? .rateLimited : .failed }
     }
   }
