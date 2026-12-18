@@ -1878,6 +1878,8 @@
     <string name="friendInvite_bodyPartner" formatted="false">Schick deinem Partner oder deiner Partnerin deinen Code. Wenn sie sich damit anmelden und an ihrem zweiten Tag einen Ort speichern, bekommst du einen Monat Pro gratis.</string>
     <string name="friendInvite_sharePartner" formatted="false">Partner einladen</string>
     <string name="friendInvite_shareMessagePartner" formatted="false">Ich sammle unsere Date-Night-Orte in Shelvr. Komm dazu, mein Einladungscode ist %{code}: %{link}</string>
+    <string name="friendInvite_titleTripPartner" formatted="false">Reisen gemeinsam planen</string>
+    <string name="friendInvite_shareMessageTripPartner" formatted="false">Ich sammle Orte für unsere Reisen in Shelvr. Komm dazu, mein Einladungscode ist %{code}: %{link}</string>
     <string name="friendInvite_titleCrew" formatted="false">Hol deine Crew zu Shelvr</string>
     <string name="friendInvite_bodyCrew" formatted="false">Schick deinen Code an die Freunde, mit denen du reist. Wenn sich jemand damit anmeldet und am zweiten Tag einen Ort speichert, bekommst du einen Monat Pro gratis.</string>
     <string name="friendInvite_shareCrew" formatted="false">Crew einladen</string>

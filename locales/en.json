@@ -1875,6 +1875,8 @@
   "friendInvite.bodyPartner": "Send your partner your code. When they join and save a place on their second day, you get a free month of Pro.",
   "friendInvite.sharePartner": "Invite your partner",
   "friendInvite.shareMessagePartner": "I'm saving our date night spots on Shelvr. Join me with my invite code %{code}: %{link}",
+  "friendInvite.titleTripPartner": "Plan your trips together",
+  "friendInvite.shareMessageTripPartner": "I'm saving spots for our trips on Shelvr. Join me with my invite code %{code}: %{link}",
   "friendInvite.titleCrew": "Get the crew on Shelvr",
   "friendInvite.bodyCrew": "Send your code to the friends you travel with. When one joins and saves a place on their second day, you get a free month of Pro.",
   "friendInvite.shareCrew": "Invite your crew",

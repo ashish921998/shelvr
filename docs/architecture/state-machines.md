@@ -74,6 +74,17 @@ an invite code is never retried on its own: a failure shows Retry, and
 second one. The "Got an invite code?" row hides itself at `redeemUntil` even
 while Profile stays open. Tested in `InviteTests.swift`.
 
+After the onboarding paywall closes, the invite sheet is offered once.
+`InviteOfferState` (same file) shows it only when it is due and the invite has
+loaded, and never twice. A late invite shows when it arrives. On the summary
+(`OnboardingForm` in `apps/ios/Shelvr/OnboardingView.swift`) it becomes due
+when the paywall closes without finishing onboarding, and it waits while the
+paywall is open again. When onboarding finishes, `finish(offerInvite:)` passes
+`OnboardingAnswers.offerInvite` to "You're all set" only if the summary had not
+already offered it, and that screen offers it with its own `InviteOfferState`.
+Neither state is saved, so a relaunch on the summary can offer it once more.
+The sheet closes if the invite goes away. Tested in `InviteTests.swift`.
+
 ## Patterns behind past bugs
 
 - **Stale writers.** Anything that finishes later than it started (a run, a sync,

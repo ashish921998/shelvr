@@ -153,6 +153,31 @@ struct FriendInviteSheet: View {
   }
 }
 
+extension View {
+  func inviteOffer(_ invite: InviteState?, audience: InviteAudience, isDue: Bool, offer: Binding<InviteOfferState>) -> some View {
+    modifier(InviteOffer(invite: invite, audience: audience, isDue: isDue, offer: offer))
+  }
+}
+
+private struct InviteOffer: ViewModifier {
+  let invite: InviteState?
+  let audience: InviteAudience
+  let isDue: Bool
+  @Binding var offer: InviteOfferState
+  @State private var showing = false
+
+  func body(content: Content) -> some View {
+    content
+      .sheet(isPresented: $showing) {
+        if let invite { FriendInviteSheet(state: invite, audience: audience).paletteSheet() }
+      }
+      .onChange(of: isDue && invite != nil, initial: true) {
+        if offer.present(isDue: isDue, loaded: invite != nil) { showing = true }
+      }
+      .onChange(of: invite == nil) { if invite == nil { showing = false } }
+  }
+}
+
 private struct InviteSlotView: View {
   let slot: InviteSlot
   @Environment(\.copy) private var copy

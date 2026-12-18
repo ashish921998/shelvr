@@ -1962,6 +1962,8 @@
     <string name="friendInvite_bodyPartner" formatted="false">Mande seu código pro seu par. Quando a pessoa entrar e salvar um lugar no segundo dia, você ganha um mês de Pro grátis.</string>
     <string name="friendInvite_sharePartner" formatted="false">Convidar seu par</string>
     <string name="friendInvite_shareMessagePartner" formatted="false">Tô salvando nossos lugares pra dates no Shelvr. Entra com meu código de convite %{code}: %{link}</string>
+    <string name="friendInvite_titleTripPartner" formatted="false">Planejem as viagens juntos</string>
+    <string name="friendInvite_shareMessageTripPartner" formatted="false">Tô salvando lugares pras nossas viagens no Shelvr. Entra com meu código de convite %{code}: %{link}</string>
     <string name="friendInvite_titleCrew" formatted="false">Traga a galera pro Shelvr</string>
     <string name="friendInvite_bodyCrew" formatted="false">Mande seu código pros amigos com quem você viaja. Quando alguém entrar e salvar um lugar no segundo dia, você ganha um mês de Pro grátis.</string>
     <string name="friendInvite_shareCrew" formatted="false">Convidar a galera</string>
