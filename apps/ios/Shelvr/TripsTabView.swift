@@ -121,7 +121,7 @@ struct TripCover: View {
       else { Color.secondary.opacity(0.12) }
     }
     .frame(width: side, height: side)
-    .clipShape(RoundedRectangle(cornerRadius: side == nil ? 0 : 10))
+    .clipShape(RoundedRectangle(cornerRadius: side == nil ? 0 : ShelvrStyle.Radius.tile, style: .continuous))
     .task(id: base64) {
       guard let data = Data(base64Encoded: base64),
         let source = CGImageSourceCreateWithData(data as CFData, nil),
@@ -154,27 +154,26 @@ private struct TripListCard: View {
   }
 
   private var hero: some View {
-    photo
-      .frame(minHeight: typeSize.isAccessibilitySize ? 300 : 230)
-      .overlay { LinearGradient(colors: [.clear, .clear, .black.opacity(0.75)], startPoint: .top, endPoint: .bottom) }
-      .overlay(alignment: .topLeading) {
-        when.font(.subheadline.weight(.semibold)).foregroundStyle(palette.onHoney)
-          .padding(.horizontal, ShelvrStyle.Space.row).padding(.vertical, ShelvrStyle.Space.related)
-          .background(palette.honey.opacity(0.9), in: Capsule())
-          .padding(ShelvrStyle.Space.inset)
-      }
-      .overlay(alignment: .bottomLeading) {
-        HStack(alignment: .bottom, spacing: ShelvrStyle.Space.row) {
-          VStack(alignment: .leading, spacing: ShelvrStyle.Space.tight) {
-            title.displayFont(.title).lineLimit(2)
-            length.font(.subheadline.weight(.semibold))
-          }
-          .frame(maxWidth: .infinity, alignment: .leading)
-          chevron
+    VStack(alignment: .leading, spacing: ShelvrStyle.Space.row) {
+      when.font(.subheadline.weight(.semibold)).foregroundStyle(palette.onHoney)
+        .padding(.horizontal, ShelvrStyle.Space.row).padding(.vertical, ShelvrStyle.Space.related)
+        .background(palette.honey.opacity(0.9), in: Capsule())
+      Spacer(minLength: ShelvrStyle.Space.focus)
+      HStack(alignment: .bottom, spacing: ShelvrStyle.Space.row) {
+        VStack(alignment: .leading, spacing: ShelvrStyle.Space.tight) {
+          title.displayFont(.title).lineLimit(3)
+          length.font(.subheadline.weight(.semibold))
         }
-        .foregroundStyle(palette.onPhoto).shadow(color: .black.opacity(0.45), radius: 2, y: 1)
-        .padding(ShelvrStyle.Space.inset)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        chevron
       }
+      .foregroundStyle(palette.onPhoto).shadow(color: .black.opacity(0.45), radius: 2, y: 1)
+    }
+    .padding(ShelvrStyle.Space.inset)
+    .frame(maxWidth: .infinity, minHeight: 230, alignment: .leading)
+    .background {
+      photo.overlay { LinearGradient(colors: [.clear, .clear, .black.opacity(0.75)], startPoint: .top, endPoint: .bottom) }
+    }
   }
 
   private var row: some View {
@@ -213,7 +212,8 @@ private struct TripListCard: View {
   private var name: String { trip.name ?? copy("tripPlanner.tripTitle", ["city": trip.city]) }
   private var dates: String { trip.days?.compactText(locale: copy.locale) ?? copy("tripSetup.flexible") }
   private var lengthText: String {
-    ([copy("trip.dayCount", count: trip.dayCount)] + (trip.stopCount > 0 ? [copy("trip.stopCount", count: trip.stopCount)] : []))
+    ((name.localizedCaseInsensitiveContains(trip.city) ? [] : [trip.city]) + [copy("trip.dayCount", count: trip.dayCount)]
+      + (trip.stopCount > 0 ? [copy("trip.stopCount", count: trip.stopCount)] : []))
       .joined(separator: " · ")
   }
 
