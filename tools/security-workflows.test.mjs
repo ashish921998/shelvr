@@ -2,6 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { runInNewContext } from "node:vm";
+import { parse } from "yaml";
 
 test("workflows execute immutable action revisions", () => {
   for (const file of readdirSync(".github/workflows")) {
@@ -176,32 +177,34 @@ for (const name of ["claude", "droid"]) {
   });
 }
 
-const workflowSources = () =>
+const workflows = () =>
   readdirSync(".github/workflows").map((file) => [
     file,
-    readFileSync(`.github/workflows/${file}`, "utf8"),
+    parse(readFileSync(`.github/workflows/${file}`, "utf8")),
   ]);
 
+const triggersOn = (triggers, event) =>
+  typeof triggers === "string"
+    ? triggers === event
+    : Array.isArray(triggers)
+      ? triggers.includes(event)
+      : Object.hasOwn(triggers ?? {}, event);
+
 test("a push to main gets its own concurrency group, so a later push never cancels or replaces it", () => {
-  for (const [file, source] of workflowSources()) {
-    const inline = source.match(/^on:(.*)$/m)?.[1] ?? "";
-    const triggers = source.match(/^on:\n([\s\S]*?)^\S/m)?.[1] ?? "";
-    if (!/\bpush\b/.test(inline) && !/^ {2}push:/m.test(triggers)) continue;
-    const block = source.match(/^concurrency:\n((?: {2}.*\n?)*)/m)?.[1];
-    if (block === undefined) continue;
-    const keys = Object.fromEntries(
-      [...block.matchAll(/^ {2}([\w-]+): (.+)$/gm)].map(([, key, value]) => [
-        key,
-        value,
-      ]),
-    );
+  for (const [file, workflow] of workflows()) {
+    if (!triggersOn(workflow.on, "push") || workflow.concurrency === undefined)
+      continue;
+    const { group, "cancel-in-progress": cancel } =
+      typeof workflow.concurrency === "string"
+        ? { group: workflow.concurrency }
+        : workflow.concurrency;
     assert.match(
-      keys.group ?? "",
-      /\$\{\{ github\.event_name == 'pull_request' && .+ \|\| github\.run_id \}\}$/,
+      String(group),
+      /^[\w-]*\$\{\{ github\.event_name == 'pull_request' && (?:\(.*\) && )?github\.ref \|\| github\.run_id \}\}$/,
       `${file}: use the PR ref for pull requests and "|| github.run_id }}" for everything else`,
     );
     assert.equal(
-      keys["cancel-in-progress"],
+      cancel,
       "${{ github.event_name == 'pull_request' }}",
       `${file}: cancel only superseded pull request runs`,
     );
@@ -209,16 +212,14 @@ test("a push to main gets its own concurrency group, so a later push never cance
 });
 
 test("every job sets timeout-minutes, so a hang fails instead of running for six hours", () => {
-  for (const [file, source] of workflowSources()) {
-    const jobs = source.split(/^jobs:\n/m)[1];
-    assert.ok(jobs, `${file}: no jobs block`);
-    const parts = jobs.split(/^ {2}([\w-]+):\s*$/m).slice(1);
-    assert.ok(parts.length > 0, `${file}: no jobs found`);
-    for (let index = 0; index < parts.length; index += 2) {
-      assert.match(
-        parts[index + 1],
-        /^ {4}timeout-minutes: /m,
-        `${file}: job ${parts[index]} needs timeout-minutes`,
+  for (const [file, workflow] of workflows()) {
+    const jobs = Object.entries(workflow.jobs ?? {});
+    assert.ok(jobs.length > 0, `${file}: no jobs found`);
+    for (const [name, job] of jobs) {
+      if (job.uses) continue;
+      assert.ok(
+        Object.hasOwn(job, "timeout-minutes"),
+        `${file}: job ${name} needs timeout-minutes`,
       );
     }
   }
