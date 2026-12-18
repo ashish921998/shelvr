@@ -546,12 +546,6 @@ private struct OnboardingAllSet: View {
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 14) {
-        HStack(spacing: 6) {
-          Text(copy("onboardingAllSet.title")).font(.headline).foregroundStyle(palette.primaryText)
-          Image(systemName: "sparkles").font(.headline).foregroundStyle(Color("AccentColor"))
-            .background { OnboardingConfetti(besideTitle: true) }
-            .accessibilityHidden(true)
-        }
         FirstPlanCard(plan: answers.plan, interactive: true)
         if answers.saved {
           Text(copy("onboardingAllSet.reading")).font(.footnote).foregroundStyle(palette.muted)
