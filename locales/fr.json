@@ -1958,6 +1958,8 @@
   "friendInvite.bodyPartner": "Envoyez votre code à votre partenaire. Quand il ou elle s’inscrit et qu’il ou elle enregistre un lieu le deuxième jour, vous recevez un mois de Pro offert.",
   "friendInvite.sharePartner": "Inviter votre partenaire",
   "friendInvite.shareMessagePartner": "J’enregistre nos adresses de soirées en amoureux sur Shelvr. Rejoignez-moi avec mon code d’invitation %{code} : %{link}",
+  "friendInvite.titleTripPartner": "Préparez vos voyages à deux",
+  "friendInvite.shareMessageTripPartner": "J’enregistre des adresses pour nos voyages sur Shelvr. Rejoignez-moi avec mon code d’invitation %{code} : %{link}",
   "friendInvite.titleCrew": "Embarquez votre bande sur Shelvr",
   "friendInvite.bodyCrew": "Envoyez votre code aux amis avec qui vous voyagez. Quand l’un d’eux s’inscrit et qu’il enregistre un lieu le deuxième jour, vous recevez un mois de Pro offert.",
   "friendInvite.shareCrew": "Inviter votre bande",

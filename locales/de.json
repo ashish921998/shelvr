@@ -1874,6 +1874,8 @@
   "friendInvite.bodyPartner": "Schick deinem Partner oder deiner Partnerin deinen Code. Wenn sie sich damit anmelden und an ihrem zweiten Tag einen Ort speichern, bekommst du einen Monat Pro gratis.",
   "friendInvite.sharePartner": "Partner einladen",
   "friendInvite.shareMessagePartner": "Ich sammle unsere Date-Night-Orte in Shelvr. Komm dazu, mein Einladungscode ist %{code}: %{link}",
+  "friendInvite.titleTripPartner": "Reisen gemeinsam planen",
+  "friendInvite.shareMessageTripPartner": "Ich sammle Orte für unsere Reisen in Shelvr. Komm dazu, mein Einladungscode ist %{code}: %{link}",
   "friendInvite.titleCrew": "Hol deine Crew zu Shelvr",
   "friendInvite.bodyCrew": "Schick deinen Code an die Freunde, mit denen du reist. Wenn sich jemand damit anmeldet und am zweiten Tag einen Ort speichert, bekommst du einen Monat Pro gratis.",
   "friendInvite.shareCrew": "Crew einladen",

@@ -104,14 +104,26 @@ public nonisolated enum InviteLink {
   }
 }
 
+public nonisolated struct InviteOfferState: Equatable, Sendable {
+  public private(set) var offered = false
+
+  public init() {}
+
+  public mutating func present(isDue: Bool, loaded: Bool) -> Bool {
+    guard isDue, loaded, !offered else { return false }
+    offered = true
+    return true
+  }
+}
+
 public nonisolated enum InviteAudience: String, CaseIterable, Equatable, Sendable {
-  case anyone, partner, crew, family
+  case anyone, partner, tripPartner, crew, family
 
   public init(plan: FirstPlan?) {
     guard let plan else { self = .anyone; return }
     if !plan.trip { self = .partner; return }
     switch plan.party {
-    case .couple: self = .partner
+    case .couple: self = .tripPartner
     case .friends: self = .crew
     case .family: self = .family
     case .solo, nil: self = .anyone
@@ -122,6 +134,7 @@ public nonisolated enum InviteAudience: String, CaseIterable, Equatable, Sendabl
     switch self {
     case .anyone: ("friendInvite.title", "friendInvite.body", "friendInvite.share", "friendInvite.shareMessage")
     case .partner: ("friendInvite.titlePartner", "friendInvite.bodyPartner", "friendInvite.sharePartner", "friendInvite.shareMessagePartner")
+    case .tripPartner: ("friendInvite.titleTripPartner", "friendInvite.bodyPartner", "friendInvite.sharePartner", "friendInvite.shareMessageTripPartner")
     case .crew: ("friendInvite.titleCrew", "friendInvite.bodyCrew", "friendInvite.shareCrew", "friendInvite.shareMessageCrew")
     case .family: ("friendInvite.titleFamily", "friendInvite.bodyFamily", "friendInvite.shareFamily", "friendInvite.shareMessageFamily")
     }
