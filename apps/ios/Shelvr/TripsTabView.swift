@@ -43,9 +43,11 @@ struct TripsTabView: View {
     .background(palette.background.ignoresSafeArea())
     .safeAreaInset(edge: .bottom) {
       if let route = AppLink("/new-trip") {
-        NavigationLink(value: route) { Label(copy("tripPlanner.planTrip"), systemImage: "plus").frame(maxWidth: .infinity) }
-          .buttonStyle(ShelvrHoneyStyle())
-          .padding(.horizontal, ShelvrStyle.Space.screen).padding(.bottom, ShelvrStyle.Space.related)
+        NavigationLink(value: route) { Label(copy("tripPlanner.planTrip"), systemImage: "plus") }
+          .buttonStyle(ShelvrPrimaryStyle())
+          .padding(.horizontal, ShelvrStyle.Space.screen).padding(.vertical, ShelvrStyle.Space.row)
+          .background(palette.background.ignoresSafeArea(edges: .bottom))
+          .overlay(alignment: .top) { Divider().overlay(palette.border) }
       }
     }
     .background {
