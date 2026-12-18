@@ -1945,6 +1945,8 @@
     <string name="friendInvite_bodyPartner" formatted="false">Envía tu código a tu pareja. Cuando se una y guarde un lugar en su segundo día, tendrás un mes de Pro gratis.</string>
     <string name="friendInvite_sharePartner" formatted="false">Invitar a tu pareja</string>
     <string name="friendInvite_shareMessagePartner" formatted="false">Estoy guardando nuestros sitios para citas en Shelvr. Únete con mi código de invitación %{code}: %{link}</string>
+    <string name="friendInvite_titleTripPartner" formatted="false">Planead vuestros viajes juntos</string>
+    <string name="friendInvite_shareMessageTripPartner" formatted="false">Estoy guardando sitios para nuestros viajes en Shelvr. Únete con mi código de invitación %{code}: %{link}</string>
     <string name="friendInvite_titleCrew" formatted="false">Trae a tu grupo a Shelvr</string>
     <string name="friendInvite_bodyCrew" formatted="false">Envía tu código a los amigos con los que viajas. Cuando uno se una y guarde un lugar en su segundo día, tendrás un mes de Pro gratis.</string>
     <string name="friendInvite_shareCrew" formatted="false">Invitar a tu grupo</string>

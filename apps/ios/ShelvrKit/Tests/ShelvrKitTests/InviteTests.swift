@@ -76,7 +76,7 @@ private func audience(goal: String?, style: FirstPlan.Style? = nil, party: First
   #expect(InviteAudience(plan: nil) == .anyone)
   #expect(audience(goal: "date", style: .dinner) == .partner)
   #expect(audience(goal: "date") == .partner)
-  #expect(audience(goal: "travel", party: .couple) == .partner)
+  #expect(audience(goal: "travel", party: .couple) == .tripPartner)
   #expect(audience(goal: "travel", party: .friends) == .crew)
   #expect(audience(goal: "travel", party: .family) == .family)
   #expect(audience(goal: "travel", party: .solo) == .anyone)

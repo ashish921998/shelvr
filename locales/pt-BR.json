@@ -1942,6 +1942,8 @@
   "friendInvite.bodyPartner": "Mande seu código pro seu par. Quando a pessoa entrar e salvar um lugar no segundo dia, você ganha um mês de Pro grátis.",
   "friendInvite.sharePartner": "Convidar seu par",
   "friendInvite.shareMessagePartner": "Tô salvando nossos lugares pra dates no Shelvr. Entra com meu código de convite %{code}: %{link}",
+  "friendInvite.titleTripPartner": "Planejem as viagens juntos",
+  "friendInvite.shareMessageTripPartner": "Tô salvando lugares pras nossas viagens no Shelvr. Entra com meu código de convite %{code}: %{link}",
   "friendInvite.titleCrew": "Traga a galera pro Shelvr",
   "friendInvite.bodyCrew": "Mande seu código pros amigos com quem você viaja. Quando alguém entrar e salvar um lugar no segundo dia, você ganha um mês de Pro grátis.",
   "friendInvite.shareCrew": "Convidar a galera",
