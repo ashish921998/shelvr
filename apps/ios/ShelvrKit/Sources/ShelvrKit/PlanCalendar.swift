@@ -235,8 +235,10 @@ public struct PlanDay: Hashable, Comparable, Sendable {
 }
 
 extension ClosedRange where Bound == PlanDay {
-  public func text(_ copy: Copy) -> String {
-    let style = Date.FormatStyle.dateTime.month(.abbreviated).day().locale(Locale(identifier: copy.locale))
+  public func text(_ copy: Copy, today: PlanDay = .today()) -> String {
+    let thisYear = [lowerBound, upperBound].allSatisfy { $0.components.year == today.components.year }
+    let day = Date.FormatStyle.dateTime.month(.abbreviated).day().locale(Locale(identifier: copy.locale))
+    let style = thisYear ? day : day.year()
     return copy("tripPlanner.dateRange", ["start": lowerBound.formatted(style), "end": upperBound.formatted(style)])
   }
 }
