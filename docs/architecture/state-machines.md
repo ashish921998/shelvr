@@ -85,6 +85,18 @@ already offered it, and that screen offers it with its own `InviteOfferState`.
 Neither state is saved, so a relaunch on the summary can offer it once more.
 The sheet closes if the invite goes away. Tested in `InviteTests.swift`.
 
+Look Around snapshots on iOS go through one `CallbackLimit`
+(`apps/ios/ShelvrKit/Sources/ShelvrKit/CallbackLimit.swift`), held by
+`PlacePhotos` in `apps/ios/Shelvr/PlacePhotos.swift`. Two snapshots run at a
+time and the rest wait in arrival order. A call holds its slot until MapKit's
+callback answers, and only the first answer counts. The caller gets
+`CallbackTimedOut` 10 s after it asked, time spent waiting for a slot included,
+or `CancellationError` when its task is cancelled. The snapshotter is never
+cancelled, because cancelling it feeds MapKit's decoder deadlock, so a timed-out
+call keeps its slot until its late answer arrives. With both slots held by
+snapshots that never answer, every new call times out. Tested in
+`CallbackLimitTests.swift`.
+
 ## Patterns behind past bugs
 
 - **Stale writers.** Anything that finishes later than it started (a run, a sync,
