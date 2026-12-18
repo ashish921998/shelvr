@@ -24,7 +24,7 @@ struct TripsTabView: View {
               if let cover = trip.cover { TripCover(base64: cover) }
               VStack(alignment: .leading) {
                 Text(trip.name ?? copy("tripPlanner.tripTitle", ["city": trip.city])).font(.headline)
-                Text([trip.city, trip.startDate].compactMap { $0 }.joined(separator: " · "))
+                Text([trip.city, trip.days?.text(copy)].compactMap { $0 }.joined(separator: " · "))
                   .font(.subheadline).foregroundStyle(.secondary)
               }
             }
@@ -38,8 +38,9 @@ struct TripsTabView: View {
         if !last.isDone {
           ProgressView().onAppear { requested = pages.count + 1 }.id(last.continueCursor)
         } else if rows.isEmpty {
-          ContentUnavailableView(copy("tripPlanner.emptyTitle"), systemImage: "airplane",
-            description: Text(copy("tripPlanner.emptyBody")))
+          ContentUnavailableView {
+            Label { Text(copy("tripPlanner.emptyTitle")) } icon: { Image(systemName: "airplane").accessibilityHidden(true) }
+          } description: { Text(copy("tripPlanner.emptyBody")) }
         }
       } else { SkeletonSaveRows(count: 4, style: .trip) }
     }
