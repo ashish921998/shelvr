@@ -39,8 +39,7 @@
     "SavedPlacesMap.swift": 3,
     "SignInView.swift": 1,
     "StarterReels.swift": 2,
-    "TripDayMap.swift": 2,
-    "TripsTabView.swift": 1
+    "TripDayMap.swift": 2
   },
   "rawColor": {
     "CalendarView.swift": 1,
@@ -64,8 +63,7 @@
     "SaveReminderPreference.swift": 2,
     "SharedListsView.swift": 3,
     "StampDetail.swift": 1,
-    "StampPlacesView.swift": 2,
-    "TripsTabView.swift": 1
+    "StampPlacesView.swift": 2
   },
   "systemColor": {
     "CalendarView.swift": 4,

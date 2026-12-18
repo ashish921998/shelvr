@@ -150,12 +150,17 @@ private struct TripListCard: View {
           if let cover = trip.cover { TripCover(base64: cover, side: nil) }
           else { LibraryCityPhoto(city: LibraryCity(named: trip.city), sceneryOnly: true) }
         }
+        .overlay {
+          if trip.cover == nil, LibraryCityPhoto.candidates(for: LibraryCity(named: trip.city), sceneryOnly: true).isEmpty {
+            ClayArtwork(icon: .trip, side: 64)
+          }
+        }
         .overlay { LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .center, endPoint: .bottom) }
         .clipped()
         .accessibilityHidden(true)
         .overlay(alignment: .bottomLeading) {
           Text(trip.name ?? copy("tripPlanner.tripTitle", ["city": trip.city]))
-            .displayFont(.title3).foregroundStyle(.white).lineLimit(2)
+            .displayFont(.title3).foregroundStyle(palette.onPhoto).lineLimit(2)
             .shadow(color: .black.opacity(0.45), radius: 2, y: 1)
             .padding(ShelvrStyle.Space.inset)
         }
