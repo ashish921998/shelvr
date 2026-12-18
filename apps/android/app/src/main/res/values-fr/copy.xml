@@ -1121,6 +1121,7 @@
     <string name="tripPlanner_emptyTitle" formatted="false">Pas encore de voyage</string>
     <string name="tripPlanner_emptyBody" formatted="false">Créez un itinéraire jour par jour à partir de vos lieux enregistrés.</string>
     <string name="tripPlanner_tripTitle" formatted="false">Voyage à %{city}</string>
+    <string name="tripPlanner_noDates" formatted="false">Pas encore de dates</string>
     <string name="tripPlanner_dateRange" formatted="false">%{start} – %{end}</string>
     <string name="tripPlanner_lengthWithDates" formatted="false">%{days} · %{dates}</string>
     <string name="tripPlanner_plannedDate" formatted="false">Planifié le %{date}</string>

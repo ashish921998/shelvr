@@ -1067,6 +1067,7 @@
     <string name="tripPlanner_emptyTitle" formatted="false">まだ旅行はありません</string>
     <string name="tripPlanner_emptyBody" formatted="false">保存した場所から日ごとの旅程を作りましょう。</string>
     <string name="tripPlanner_tripTitle" formatted="false">%{city}旅行</string>
+    <string name="tripPlanner_noDates" formatted="false">日程未定</string>
     <string name="tripPlanner_dateRange" formatted="false">%{start}〜%{end}</string>
     <string name="tripPlanner_lengthWithDates" formatted="false">%{days}・%{dates}</string>
     <string name="tripPlanner_plannedDate" formatted="false">%{date}に作成</string>

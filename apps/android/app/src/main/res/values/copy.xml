@@ -1094,6 +1094,7 @@
     <string name="tripPlanner_emptyTitle" formatted="false">No trips yet</string>
     <string name="tripPlanner_emptyBody" formatted="false">Turn saved places into a day-by-day plan.</string>
     <string name="tripPlanner_tripTitle" formatted="false">%{city} trip</string>
+    <string name="tripPlanner_noDates" formatted="false">No dates yet</string>
     <string name="tripPlanner_dateRange" formatted="false">%{start} – %{end}</string>
     <string name="tripPlanner_lengthWithDates" formatted="false">%{days} · %{dates}</string>
     <string name="tripPlanner_plannedDate" formatted="false">Planned %{date}</string>

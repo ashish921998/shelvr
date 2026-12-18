@@ -1121,6 +1121,7 @@
     <string name="tripPlanner_emptyTitle" formatted="false">Aún no hay viajes</string>
     <string name="tripPlanner_emptyBody" formatted="false">Organiza tus lugares guardados en un itinerario día a día.</string>
     <string name="tripPlanner_tripTitle" formatted="false">Viaje a %{city}</string>
+    <string name="tripPlanner_noDates" formatted="false">Sin fechas todavía</string>
     <string name="tripPlanner_dateRange" formatted="false">%{start} – %{end}</string>
     <string name="tripPlanner_lengthWithDates" formatted="false">%{days} · %{dates}</string>
     <string name="tripPlanner_plannedDate" formatted="false">Planeado el %{date}</string>

@@ -12,11 +12,11 @@ struct SkeletonSaveRows: View {
 
   var body: some View {
     ForEach(0..<count, id: \.self) { index in
-      row.skeleton(announce: index == 0, label: copy("common.loading"))
+      row(index).skeleton(announce: index == 0, label: copy("common.loading"))
     }
   }
 
-  @ViewBuilder private var row: some View {
+  @ViewBuilder private func row(_ index: Int) -> some View {
     switch style {
     case .save:
       HStack {
@@ -34,11 +34,18 @@ struct SkeletonSaveRows: View {
           Text(verbatim: "City name").font(.caption)
         }
       }
+    case .trip where index == 0:
+      RoundedRectangle(cornerRadius: ShelvrStyle.Radius.card, style: .continuous).fill(.secondary.opacity(0.2)).frame(height: 230)
     case .trip:
-      VStack(alignment: .leading, spacing: ShelvrStyle.Space.row) {
-        RoundedRectangle(cornerRadius: ShelvrStyle.Radius.card, style: .continuous).fill(.secondary.opacity(0.2)).frame(height: 150)
-        Text(verbatim: "Date range · 3 days").font(.subheadline)
+      HStack(spacing: ShelvrStyle.Space.row) {
+        thumbnail(96, corner: ShelvrStyle.Radius.tile)
+        VStack(alignment: .leading, spacing: ShelvrStyle.Space.tight) {
+          Text(verbatim: "Date range").font(.subheadline)
+          Text(verbatim: "City trip").font(.title3)
+          Text(verbatim: "3 days · 4 stops").font(.subheadline)
+        }
       }
+      .frame(maxWidth: .infinity, alignment: .leading)
     case .card(let radius):
       SaveCard(save: .placeholder(title: filler, city: "City name"), radius: radius)
     }

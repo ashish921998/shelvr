@@ -1091,6 +1091,7 @@
   "tripPlanner.emptyTitle": "Noch keine Reisen",
   "tripPlanner.emptyBody": "Mach aus gespeicherten Orten einen Reiseplan für jeden Tag.",
   "tripPlanner.tripTitle": "Reise nach %{city}",
+  "tripPlanner.noDates": "Noch keine Reisedaten",
   "tripPlanner.dateRange": "%{start} – %{end}",
   "tripPlanner.lengthWithDates": "%{days} · %{dates}",
   "tripPlanner.plannedDate": "Geplant am %{date}",

@@ -210,7 +210,7 @@ private struct TripListCard: View {
   }
 
   private var name: String { trip.name ?? copy("tripPlanner.tripTitle", ["city": trip.city]) }
-  private var dates: String { trip.days?.compactText(locale: copy.locale) ?? copy("tripSetup.flexible") }
+  private var dates: String { trip.days?.compactText(locale: copy.locale) ?? copy("tripPlanner.noDates") }
   private var lengthText: String {
     ((name.localizedCaseInsensitiveContains(trip.city) ? [] : [trip.city]) + [copy("trip.dayCount", count: trip.dayCount)]
       + (trip.stopCount > 0 ? [copy("trip.stopCount", count: trip.stopCount)] : []))

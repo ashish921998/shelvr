@@ -1064,6 +1064,7 @@
   "tripPlanner.emptyTitle": "아직 여행이 없어요",
   "tripPlanner.emptyBody": "저장한 장소로 하루 단위 여행 일정을 만들어 보세요.",
   "tripPlanner.tripTitle": "%{city} 여행",
+  "tripPlanner.noDates": "날짜 미정",
   "tripPlanner.dateRange": "%{start}~%{end}",
   "tripPlanner.lengthWithDates": "%{days} · %{dates}",
   "tripPlanner.plannedDate": "%{date}에 계획함",

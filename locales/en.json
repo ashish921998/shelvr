@@ -1091,6 +1091,7 @@
   "tripPlanner.emptyTitle": "No trips yet",
   "tripPlanner.emptyBody": "Turn saved places into a day-by-day plan.",
   "tripPlanner.tripTitle": "%{city} trip",
+  "tripPlanner.noDates": "No dates yet",
   "tripPlanner.dateRange": "%{start} – %{end}",
   "tripPlanner.lengthWithDates": "%{days} · %{dates}",
   "tripPlanner.plannedDate": "Planned %{date}",
