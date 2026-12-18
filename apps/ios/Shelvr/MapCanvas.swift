@@ -271,7 +271,7 @@ struct MapCanvas: UIViewControllerRepresentable {
         guard let pin = annotation as? Pin, pins[pin.place.id] === pin else { return nil }
         return retiring.removeValue(forKey: pin.place.id)
       }
-      map.removeAnnotations(replaced)
+      if !replaced.isEmpty { Task { [weak map] in map?.removeAnnotations(replaced) } }
       scheduleNames(on: map)
     }
 

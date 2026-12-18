@@ -33,8 +33,11 @@ import SwiftUI
   }()
   private var missing = Set<String>()
   private var pending: [String: Task<UIImage?, any Error>] = [:]
+  private static let snapshots = CallbackLimit(width: 2, abandonLimit: 2)
 
   func cached(_ source: Source) -> UIImage? { images.object(forKey: source.id as NSString) }
+
+  func mayRetry(_ source: Source) -> Bool { cached(source) == nil && !missing.contains(source.id) }
 
   func photo(for source: Source) async -> UIImage? {
     let id = source.id
@@ -68,7 +71,8 @@ import SwiftUI
     }
   }
 
-  private nonisolated static func lookAround(appleId: String?, at point: CLLocationCoordinate2D?, size: CGFloat) async throws -> UIImage? {
+  private static func lookAround(appleId: String?, at point: CLLocationCoordinate2D?, size: CGFloat) async throws -> UIImage? {
+    guard !snapshots.isClosed else { throw CallbackLimitClosed() }
     var scene: MKLookAroundScene?
     if let raw = appleId, let identifier = MKMapItem.Identifier(rawValue: raw) {
       do {
@@ -85,7 +89,16 @@ import SwiftUI
     let options = MKLookAroundSnapshotter.Options()
     options.size = CGSize(width: size, height: size)
     options.pointOfInterestFilter = .excludingAll
-    return try await MKLookAroundSnapshotter(scene: scene, options: options).snapshot.image
+    return try await snapshot(MKLookAroundSnapshotter(scene: scene, options: options))
+  }
+
+  private static func snapshot(_ snapshotter: MKLookAroundSnapshotter) async throws -> UIImage {
+    try await snapshots.run(timeout: .seconds(10)) { finish in
+      snapshotter.getSnapshotWithCompletionHandler { snapshot, error in
+        withExtendedLifetime(snapshotter) {}
+        finish(snapshot.map { .success($0.image) } ?? .failure(error ?? MKError(.unknown)))
+      }
+    }
   }
 }
 

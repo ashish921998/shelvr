@@ -157,7 +157,13 @@ final class PlaceAnnotationView: MKAnnotationView {
     photo.image = source.flatMap(PlacePhotos.shared.cached)
     guard let source, photo.image == nil else { return }
     photoTask = Task { [weak self] in
-      let image = await PlacePhotos.shared.photo(for: source)
+      var image = await PlacePhotos.shared.photo(for: source)
+      for delay in [5, 20, 60] {
+        guard image == nil, PlacePhotos.shared.mayRetry(source) else { break }
+        try? await Task.sleep(for: .seconds(delay))
+        guard !Task.isCancelled else { return }
+        image = await PlacePhotos.shared.photo(for: source)
+      }
       guard let self, !Task.isCancelled, self.photoID == source.id else { return }
       self.photoTask = nil
       self.photo.image = image
