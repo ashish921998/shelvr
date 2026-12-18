@@ -33,11 +33,9 @@ import SwiftUI
   }()
   private var missing = Set<String>()
   private var pending: [String: Task<UIImage?, any Error>] = [:]
-  private static let snapshots = CallbackLimit(width: 2, abandonLimit: 2)
+  private static let snapshots = CallbackLimit(width: 2)
 
   func cached(_ source: Source) -> UIImage? { images.object(forKey: source.id as NSString) }
-
-  func mayRetry(_ source: Source) -> Bool { cached(source) == nil && !missing.contains(source.id) }
 
   func photo(for source: Source) async -> UIImage? {
     let id = source.id
@@ -72,7 +70,6 @@ import SwiftUI
   }
 
   private static func lookAround(appleId: String?, at point: CLLocationCoordinate2D?, size: CGFloat) async throws -> UIImage? {
-    guard !snapshots.isClosed else { throw CallbackLimitClosed() }
     var scene: MKLookAroundScene?
     if let raw = appleId, let identifier = MKMapItem.Identifier(rawValue: raw) {
       do {

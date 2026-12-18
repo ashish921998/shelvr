@@ -1,112 +1,75 @@
-import Synchronization
-
 public struct CallbackTimedOut: Error {}
-public struct CallbackLimitClosed: Error {
-  public init() {}
-}
 
-public final class CallbackLimit: Sendable {
-  private struct Counts {
-    var running = 0
-    var abandoned = 0
+@MainActor public final class CallbackLimit {
+  private let width: Int
+  private var issued = 0
+  private var held: Set<Int> = []
+  private var queue: [(id: Int, continuation: CheckedContinuation<Void, any Error>)] = []
+  private var callers: [Int: (any Error) -> Void] = [:]
+
+  public init(width: Int) {
+    self.width = max(1, width)
   }
 
-  private let slots: ConcurrencyLimit
-  private let abandonLimit: Int
-  private let counts = Mutex(Counts())
-
-  public init(width: Int, abandonLimit: Int) {
-    slots = ConcurrencyLimit(width: width)
-    self.abandonLimit = max(1, abandonLimit)
-  }
-
-  public var running: Int { counts.withLock { $0.running } }
-  public var abandoned: Int { counts.withLock { $0.abandoned } }
-  public var waiting: Int { slots.waiting }
-  public var isClosed: Bool { counts.withLock { $0.abandoned >= abandonLimit } }
+  public var busy: Int { held.count }
+  public var waiting: Int { queue.count }
 
   public func run<Value: Sendable>(
     timeout: Duration,
-    isolation: isolated (any Actor)? = #isolation,
     _ start: (_ finish: @escaping @Sendable (Result<Value, any Error>) -> Void) -> Void
   ) async throws -> Value {
-    guard !isClosed else { throw CallbackLimitClosed() }
-    let ticket = try await slots.acquire()
-    guard !isClosed else {
-      slots.release(ticket)
-      throw CallbackLimitClosed()
+    let id = issued
+    issued += 1
+    let deadline = ContinuousClock.now + timeout
+    let timer = Task { [weak self] in
+      do { try await Task.sleep(until: deadline) } catch { return }
+      self?.fail(id, with: CallbackTimedOut())
     }
-    let call = Call<Value>()
+    defer { timer.cancel() }
     return try await withTaskCancellationHandler {
-      try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Value, any Error>) in
-        guard call.wait(continuation) else {
-          slots.release(ticket)
-          return
-        }
-        counts.withLock { $0.running += 1 }
-        let timer = Task { [self] in
-          do { try await Task.sleep(for: timeout) } catch { return }
-          guard let waiting = call.take(countAbandoned) else { return }
-          slots.release(ticket)
-          waiting.resume(throwing: CallbackTimedOut())
-        }
-        start { [self] result in
-          guard call.answer() else { return }
-          timer.cancel()
-          guard let waiting = call.take() else {
-            counts.withLock {
-              $0.running -= 1
-              $0.abandoned -= 1
-            }
-            return
+      try Task.checkCancellation()
+      try await slot(for: id)
+      guard !Task.isCancelled, ContinuousClock.now < deadline else {
+        answer(id)
+        throw Task.isCancelled ? CancellationError() : CallbackTimedOut()
+      }
+      return try await withCheckedThrowingContinuation { continuation in
+        callers[id] = { continuation.resume(throwing: $0) }
+        start { result in
+          Task { @MainActor in
+            if self.answer(id) { continuation.resume(with: result) }
           }
-          counts.withLock { $0.running -= 1 }
-          slots.release(ticket)
-          waiting.resume(with: result)
         }
       }
     } onCancel: {
-      guard let waiting = call.take(countAbandoned) else { return }
-      slots.release(ticket)
-      waiting.resume(throwing: CancellationError())
+      Task { @MainActor in self.fail(id, with: CancellationError()) }
     }
   }
 
-  private func countAbandoned() {
-    counts.withLock { $0.abandoned += 1 }
-  }
-}
-
-private final class Call<Value: Sendable>: Sendable {
-  private enum State {
-    case idle
-    case waiting(CheckedContinuation<Value, any Error>)
-    case done
-  }
-
-  private let state = Mutex(State.idle)
-  private let answered = Atomic(false)
-
-  func answer() -> Bool {
-    !answered.exchange(true, ordering: .relaxed)
-  }
-
-  func wait(_ continuation: CheckedContinuation<Value, any Error>) -> Bool {
-    let ready = state.withLock { state -> Bool in
-      guard case .idle = state else { return false }
-      state = .waiting(continuation)
-      return true
+  private func slot(for id: Int) async throws {
+    if held.count < width, queue.isEmpty {
+      held.insert(id)
+      return
     }
-    if !ready { continuation.resume(throwing: CancellationError()) }
-    return ready
+    try await withCheckedThrowingContinuation { queue.append((id, $0)) }
   }
 
-  func take(_ taken: () -> Void = {}) -> CheckedContinuation<Value, any Error>? {
-    state.withLock { state in
-      defer { state = .done }
-      guard case .waiting(let continuation) = state else { return nil }
-      taken()
-      return continuation
+  @discardableResult
+  private func answer(_ id: Int) -> Bool {
+    guard held.remove(id) != nil else { return false }
+    while held.count < width, !queue.isEmpty {
+      let next = queue.removeFirst()
+      held.insert(next.id)
+      next.continuation.resume()
+    }
+    return callers.removeValue(forKey: id) != nil
+  }
+
+  private func fail(_ id: Int, with error: any Error) {
+    if let index = queue.firstIndex(where: { $0.id == id }) {
+      queue.remove(at: index).continuation.resume(throwing: error)
+    } else {
+      callers.removeValue(forKey: id)?(error)
     }
   }
 }

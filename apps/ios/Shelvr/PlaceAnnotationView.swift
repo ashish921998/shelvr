@@ -13,7 +13,6 @@ final class PlaceAnnotationView: MKAnnotationView {
   private let nameLabel = UILabel()
   private var photoID: String?
   private var photoTask: Task<Void, Never>?
-  private var photoLoading = false
   var photoSizeChanged: (() -> Void)?
 
   private let rearDot = UIView()
@@ -154,27 +153,13 @@ final class PlaceAnnotationView: MKAnnotationView {
     guard source?.id != photoID else { return }
     photoTask?.cancel()
     photoTask = nil
-    photoLoading = false
     photoID = source?.id
     photo.image = source.flatMap(PlacePhotos.shared.cached)
     guard let source, photo.image == nil else { return }
-    photoLoading = true
     photoTask = Task { [weak self] in
-      var image = await PlacePhotos.shared.photo(for: source)
-      for delay in [5, 20, 60] {
-        guard image == nil, PlacePhotos.shared.mayRetry(source) else { break }
-        if let self, !Task.isCancelled, self.photoID == source.id, self.photoLoading {
-          self.photoLoading = false
-          self.updatePresentation()
-          self.photoSizeChanged?()
-        }
-        try? await Task.sleep(for: .seconds(delay))
-        guard !Task.isCancelled else { return }
-        image = await PlacePhotos.shared.photo(for: source)
-      }
+      let image = await PlacePhotos.shared.photo(for: source)
       guard let self, !Task.isCancelled, self.photoID == source.id else { return }
       self.photoTask = nil
-      self.photoLoading = false
       self.photo.image = image
       self.updatePresentation()
       self.photoSizeChanged?()
@@ -206,7 +191,7 @@ final class PlaceAnnotationView: MKAnnotationView {
       let visit = pin.visited ? copy("passport.wentNoDate") : nil
       let status = [source, category, visit].compactMap { $0 }.joined(separator: ", ")
       showPlace(emoji: pin.place.emoji, saved: pin.place.isSaved, visited: pin.visited,
-        photoFace: photo.image != nil || (pin.place.photo != nil && photoLoading),
+        photoFace: photo.image != nil || (pin.place.photo != nil && photoTask != nil),
         title: pin.place.name, status: status, color: color(for: kind, saved: pin.place.isSaved))
     case .cluster(let cluster), .stack(let cluster, _):
       let count = cluster.memberAnnotations.count
