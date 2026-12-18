@@ -252,7 +252,7 @@ struct CalendarView: View {
     let agenda = self.agenda
     ForEach(agenda.trips, id: \.trip._id) { tripDay in
       CalendarTripStops(tripDay: tripDay, city: libraryCity(tripDay.trip.city), palette: palette,
-        labeled: agenda.trips.count > 1, dated: agenda.showsDates(of: tripDay))
+        labeled: agenda.trips.count > 1, label: agenda.label(of: tripDay, copy: copy))
     }
     ForEach(agenda.plans) { plan in
       VStack(alignment: .leading, spacing: 0) {
@@ -359,15 +359,14 @@ private struct CalendarTripStops: View {
   let city: LibraryCity
   let palette: HomeChromePalette
   var labeled = false
-  var dated = false
+  let label: String
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
   @Environment(\.locale) private var locale
   @State private var timeline: TripDayTimeline?
 
   private var subtitle: String {
-    let name = dated ? tripDay.trip.days.map { $0.text(copy) } : nil
-    return copy("tripPlanner.dayWithDate", ["day": tripDay.day.formatted(), "date": name ?? tripDay.trip.title])
+    copy("tripPlanner.dayWithDate", ["day": tripDay.day.formatted(), "date": label])
   }
 
   var body: some View {

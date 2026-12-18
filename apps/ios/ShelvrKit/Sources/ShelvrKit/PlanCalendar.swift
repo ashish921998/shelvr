@@ -252,6 +252,11 @@ public struct PlanAgenda: Sendable {
   public func showsDates(of tripDay: CalendarTripDay) -> Bool {
     trips.contains { $0.trip._id != tripDay.trip._id && $0.trip.title == tripDay.trip.title }
   }
+
+  public func label(of tripDay: CalendarTripDay, copy: Copy, today: PlanDay = .today()) -> String {
+    let range = showsDates(of: tripDay) ? tripDay.trip.days?.text(copy, today: today) : nil
+    return [tripDay.trip.title, range].compactMap { $0 }.joined(separator: " · ")
+  }
 }
 
 public enum PlanCalendar {

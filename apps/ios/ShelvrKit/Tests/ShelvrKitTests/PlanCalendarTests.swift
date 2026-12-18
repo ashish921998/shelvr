@@ -120,6 +120,16 @@ private func stop(_ lat: Double, _ lng: Double) -> EveningStop {
   #expect(both.trips.filter(both.showsDates).map(\.trip._id) == ["b", "a"])
   let alone = PlanCalendar.agenda(for: try day("2026-12-23"), trips: [first, second, lisbon], plans: [])
   #expect(alone.trips.filter(alone.showsDates).isEmpty)
+
+  let copy = Copy(locale: "en", messages: ["tripPlanner.dateRange": "%{start} – %{end}"])
+  let thisYear = try #require(PlanDay("2026-06-01"))
+  let lisbonEarly = CalendarTrip(_id: "d", name: nil, city: "Lisbon", startDate: "2026-12-21", dayCount: 3)
+  let lisbonLate = CalendarTrip(_id: "e", name: nil, city: "Lisbon", startDate: "2026-12-22", dayCount: 2)
+  let pairs = PlanCalendar.agenda(for: try day("2026-12-22"), trips: [first, second, lisbonEarly, lisbonLate], plans: [])
+  let labels = pairs.trips.map { pairs.label(of: $0, copy: copy, today: thisYear) }
+  #expect(Set(labels).count == 4)
+  #expect(labels.contains("Lisbon · Dec 22 – Dec 23") && labels.contains("Miami · Dec 22 – Dec 23"))
+  #expect(alone.label(of: try #require(alone.trips.first), copy: copy, today: thisYear) == alone.trips.first?.trip.title)
 }
 
 @Test func aTripSpansItsDaysAndNamesThem() throws {
