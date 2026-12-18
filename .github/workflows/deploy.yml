@@ -31,6 +31,7 @@ jobs:
   reject-non-main:
     if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Reject dispatch from a non-main ref
         run: |
@@ -49,6 +50,7 @@ jobs:
         github.event.workflow_run.head_branch == 'main') ||
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       deployable: ${{ steps.verify.outputs.deployable }}
     steps:
@@ -70,6 +72,7 @@ jobs:
     needs: selected-commit
     if: needs.selected-commit.outputs.deployable == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     environment: production
     steps:
       - name: Check out the validated commit
