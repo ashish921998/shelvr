@@ -16,9 +16,10 @@ struct TripsTabView: View {
   var body: some View {
     ScrollView {
       LazyVStack(spacing: ShelvrStyle.Space.inset) {
-        ForEach(rows) { trip in
+        let shown = rows.nextTripFirst()
+        ForEach(shown) { trip in
           if let link = AppLink("/trip-plan/" + trip.id) {
-            NavigationLink(value: link) { TripListCard(trip: trip, featured: trip.id == rows.first?.id) }
+            NavigationLink(value: link) { TripListCard(trip: trip, featured: trip.id == shown.first?.id) }
               .buttonStyle(HomeChromePressStyle())
               .contextMenu {
                 Button(role: .destructive) { removing = trip } label: { Label(copy("tripPlanner.delete"), systemImage: "trash") }
