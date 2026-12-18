@@ -190,25 +190,122 @@ const triggersOn = (triggers, event) =>
       ? triggers.includes(event)
       : Object.hasOwn(triggers ?? {}, event);
 
+const PR_ONLY_CANCEL = "${{ github.event_name == 'pull_request' }}";
+
+const leadingParenGroup = (text) => {
+  if (!text.startsWith("(")) return "";
+  let depth = 0;
+  for (let index = 0; index < text.length; index += 1) {
+    depth += text[index] === "(" ? 1 : text[index] === ")" ? -1 : 0;
+    if (depth === 0) return text.slice(0, index + 1);
+  }
+  return "";
+};
+
+const isolatesPushes = (group) => {
+  const head = String(group).match(
+    /^[\w-]*\$\{\{ github\.event_name == 'pull_request' && /,
+  );
+  if (!head) return false;
+  let rest = String(group).slice(head[0].length);
+  const condition = leadingParenGroup(rest);
+  if (condition && rest.startsWith(`${condition} && `))
+    rest = rest.slice(condition.length + 4);
+  return rest === "github.ref || github.run_id }}";
+};
+
+const pushConcurrencyProblems = (workflow) => {
+  if (!triggersOn(workflow.on, "push")) return [];
+  const settings = [
+    ["workflow", workflow.concurrency],
+    ...Object.entries(workflow.jobs ?? {}).map(([name, job]) => [
+      `job ${name}`,
+      job.concurrency,
+    ]),
+  ].filter(([, concurrency]) => concurrency !== undefined);
+  return settings.flatMap(([where, concurrency]) => {
+    const { group, "cancel-in-progress": cancel } =
+      typeof concurrency === "string" ? { group: concurrency } : concurrency;
+    return [
+      ...(isolatesPushes(group)
+        ? []
+        : [
+            `${where}: use the PR ref for pull requests and "|| github.run_id }}" for everything else`,
+          ]),
+      ...(cancel === PR_ONLY_CANCEL
+        ? []
+        : [`${where}: cancel only superseded pull request runs`]),
+    ];
+  });
+};
+
 test("a push to main gets its own concurrency group, so a later push never cancels or replaces it", () => {
   for (const [file, workflow] of workflows()) {
-    if (!triggersOn(workflow.on, "push") || workflow.concurrency === undefined)
-      continue;
-    const { group, "cancel-in-progress": cancel } =
-      typeof workflow.concurrency === "string"
-        ? { group: workflow.concurrency }
-        : workflow.concurrency;
-    assert.match(
-      String(group),
-      /^[\w-]*\$\{\{ github\.event_name == 'pull_request' && (?:\(.*\) && )?github\.ref \|\| github\.run_id \}\}$/,
-      `${file}: use the PR ref for pull requests and "|| github.run_id }}" for everything else`,
-    );
-    assert.equal(
-      cancel,
-      "${{ github.event_name == 'pull_request' }}",
-      `${file}: cancel only superseded pull request runs`,
+    assert.deepEqual(pushConcurrencyProblems(workflow), [], file);
+  }
+});
+
+test("the push concurrency check rejects groups that let pushes share a group", () => {
+  const workflow = (on, group) => ({
+    on,
+    concurrency: { group, "cancel-in-progress": PR_ONLY_CANCEL },
+    jobs: {},
+  });
+  const shared = [
+    [["push", "pull_request"], "swift-ios-${{ github.ref }}"],
+    [
+      { push: {} },
+      "ci-${{ github.event_name == 'pull_request' && github.ref || github.ref || github.run_id }}",
+    ],
+    [
+      { push: {} },
+      "ci-${{ github.event_name == 'pull_request' && github.sha || github.run_id }}",
+    ],
+    [{ push: {} }, "ci-${{ github.ref || github.run_id }}"],
+    [
+      { push: {} },
+      "ci-${{ github.event_name == 'pull_request' && (false) || github.ref || (true) && github.ref || github.run_id }}",
+    ],
+    [
+      { push: {} },
+      "ci-${{ github.event_name == 'pull_request' && (github.ref) || (true) && github.ref || github.run_id }}",
+    ],
+  ];
+  for (const [on, group] of shared) {
+    assert.notDeepEqual(
+      pushConcurrencyProblems(workflow(on, group)),
+      [],
+      group,
     );
   }
+  assert.notDeepEqual(
+    pushConcurrencyProblems({
+      on: "push",
+      concurrency: "ci-${{ github.ref }}",
+      jobs: {},
+    }),
+    [],
+  );
+  assert.notDeepEqual(
+    pushConcurrencyProblems({
+      on: { push: {} },
+      jobs: {
+        check: {
+          concurrency: { group: "ci-main", "cancel-in-progress": true },
+        },
+      },
+    }),
+    [],
+  );
+  assert.deepEqual(
+    pushConcurrencyProblems(
+      workflow(
+        { push: {} },
+        "android-${{ github.event_name == 'pull_request' && (github.event.action != 'labeled' || contains(fromJSON('[\"android-soak\"]'), github.event.label.name)) && github.ref || github.run_id }}",
+      ),
+    ),
+    [],
+  );
 });
 
 test("every job sets timeout-minutes, so a hang fails instead of running for six hours", () => {
