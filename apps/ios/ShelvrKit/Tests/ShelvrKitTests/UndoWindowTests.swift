@@ -12,3 +12,17 @@ import Testing
   let copy = Copy(locale: "en", messages: ["common.undo": "Undo"])
   #expect(UndoWindow.announcement("Removed Uba", copy: copy) == "Removed Uba, Undo")
 }
+
+@Test func aTripUndoEndsOnceItsStopLeavesTheDayItLandedOn() {
+  var placement = TripUndoPlacement(day: 2, now: 1)
+  #expect(!placement.shows(1))
+  let beforeLanding = placement.keeps(1)
+  let landing = placement.keeps(2)
+  let leaving = placement.keeps(3)
+  #expect(beforeLanding && landing && !leaving)
+  #expect(placement.shows(2) && !placement.shows(3))
+
+  var landed = TripUndoPlacement(day: 2, now: 2)
+  let gone = landed.keeps(nil)
+  #expect(!gone)
+}

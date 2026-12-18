@@ -22,7 +22,7 @@ struct CityTripView: View {
   @State private var savingStarts: [Int: Int] = [:]
   @State private var savedStarts: [Int: Int] = [:]
   @State private var busy = false
-  @State private var undo: (String, TripPosition, String, Int)?
+  @State private var undo: (String, TripPosition, String, TripUndoPlacement)?
   @State private var opened = false
   @State private var undoGeneration = 0
   @State private var renaming = false
@@ -198,6 +198,9 @@ struct CityTripView: View {
       else { ProgressView() }
     }
     .onDisappear { undo = nil }
+    .onChange(of: undo.flatMap { trip?.day(of: $0.0) }) { _, day in
+      if undo?.3.keeps(day) == false { undo = nil }
+    }
     .task(id: "\(undoGeneration):\(voiceOver || switchControl)") {
       guard undo != nil, let expiry = UndoWindow.expiry(after: 10, voiceOver: voiceOver, switchControl: switchControl) else { return }
       try? await Task.sleep(for: expiry)
@@ -324,7 +327,7 @@ struct CityTripView: View {
   }
 
   @ViewBuilder private var undoButton: some View {
-    if let undo, trip?.day(of: undo.0) == undo.3 {
+    if let undo, undo.3.shows(trip?.day(of: undo.0)) {
       Button { change(clearPrevious: false) {
         _ = try await backend.moveTripStop(undo.0, day: undo.1.day, index: undo.1.index)
         Analytics.capture("trip_plan_edit_undone", ["action": undo.2])
@@ -511,7 +514,7 @@ struct CityTripView: View {
 
   private func offerUndo(_ id: String, _ position: TripPosition, to day: Int, kind: String, message: String) {
     undoGeneration += 1
-    undo = (id, position, kind, day)
+    undo = (id, position, kind, TripUndoPlacement(day: day, now: trip?.day(of: id)))
     if voiceOver { AccessibilityNotification.Announcement(UndoWindow.announcement(message, copy: copy)).post() }
   }
 
