@@ -5,6 +5,7 @@ import SwiftUI
 struct TripsTabView: View {
   @Environment(\.copy) private var copy
   @Environment(Backend.self) private var backend
+  @Environment(\.palette) private var palette
   @State private var pages: [TripsPage] = []
   @State private var requested = 1
   @State private var pageFailures = Set<Int>()
@@ -13,36 +14,38 @@ struct TripsTabView: View {
   @State private var failed = false
 
   var body: some View {
-    PaletteList {
-      if let route = AppLink("/new-trip") {
-        NavigationLink(value: route) { Label(copy("tripPlanner.planTrip"), systemImage: "plus") }
-      }
-      ForEach(rows) { trip in
-        if let link = AppLink("/trip-plan/" + trip.id) {
-          NavigationLink(value: link) {
-            HStack {
-              if let cover = trip.cover { TripCover(base64: cover) }
-              VStack(alignment: .leading) {
-                Text(trip.name ?? copy("tripPlanner.tripTitle", ["city": trip.city])).font(.headline)
-                Text([trip.city, trip.days?.text(copy)].compactMap { $0 }.joined(separator: " · "))
-                  .font(.subheadline).foregroundStyle(.secondary)
+    ScrollView {
+      LazyVStack(spacing: ShelvrStyle.Space.inset) {
+        ForEach(rows) { trip in
+          if let link = AppLink("/trip-plan/" + trip.id) {
+            NavigationLink(value: link) { TripListCard(trip: trip) }
+              .buttonStyle(HomeChromePressStyle())
+              .contextMenu {
+                Button(role: .destructive) { removing = trip } label: { Label(copy("tripPlanner.delete"), systemImage: "trash") }
               }
-            }
-          }.swipeActions {
-            Button(role: .destructive) { removing = trip } label: { Label(copy("tripPlanner.delete"), systemImage: "trash") }
+              .accessibilityAction(named: copy("tripPlanner.delete")) { removing = trip }
           }
         }
+        if !pageFailures.isEmpty { Button(copy("common.retry")) { pageFailures.removeAll(); retry += 1 } }
+        else if let last = pages.last {
+          if !last.isDone {
+            ProgressView().onAppear { requested = pages.count + 1 }.id(last.continueCursor)
+          } else if rows.isEmpty {
+            ContentUnavailableView {
+              Label { Text(copy("tripPlanner.emptyTitle")) } icon: { Image(systemName: "airplane").accessibilityHidden(true) }
+            } description: { Text(copy("tripPlanner.emptyBody")) }
+          }
+        } else { SkeletonSaveRows(count: 3, style: .trip) }
       }
-      if !pageFailures.isEmpty { Button(copy("common.retry")) { pageFailures.removeAll(); retry += 1 } }
-      else if let last = pages.last {
-        if !last.isDone {
-          ProgressView().onAppear { requested = pages.count + 1 }.id(last.continueCursor)
-        } else if rows.isEmpty {
-          ContentUnavailableView {
-            Label { Text(copy("tripPlanner.emptyTitle")) } icon: { Image(systemName: "airplane").accessibilityHidden(true) }
-          } description: { Text(copy("tripPlanner.emptyBody")) }
-        }
-      } else { SkeletonSaveRows(count: 4, style: .trip) }
+      .padding(.horizontal, ShelvrStyle.Space.screen).padding(.vertical, ShelvrStyle.Space.related)
+    }
+    .background(palette.background.ignoresSafeArea())
+    .safeAreaInset(edge: .bottom) {
+      if let route = AppLink("/new-trip") {
+        NavigationLink(value: route) { Label(copy("tripPlanner.planTrip"), systemImage: "plus") }
+          .buttonStyle(ShelvrPrimaryStyle())
+          .padding(.horizontal, ShelvrStyle.Space.screen).padding(.bottom, ShelvrStyle.Space.related)
+      }
     }
     .background {
       ZStack {
@@ -109,7 +112,7 @@ struct TripsTabView: View {
 
 struct TripCover: View {
   let base64: String
-  var side: CGFloat = 64
+  var side: CGFloat? = 64
   @State private var image: UIImage?
 
   var body: some View {
@@ -118,16 +121,69 @@ struct TripCover: View {
       else { Color.secondary.opacity(0.12) }
     }
     .frame(width: side, height: side)
-    .clipShape(RoundedRectangle(cornerRadius: 10))
+    .clipShape(RoundedRectangle(cornerRadius: side == nil ? 0 : 10))
     .task(id: base64) {
       guard let data = Data(base64Encoded: base64),
         let source = CGImageSourceCreateWithData(data as CFData, nil),
         let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, [
           kCGImageSourceCreateThumbnailFromImageAlways: true,
           kCGImageSourceCreateThumbnailWithTransform: true,
-          kCGImageSourceThumbnailMaxPixelSize: 192
+          kCGImageSourceThumbnailMaxPixelSize: side.map { $0 * 3 } ?? 1_200
         ] as CFDictionary) else { image = nil; return }
       image = UIImage(cgImage: thumbnail)
     }
+  }
+}
+
+private struct TripListCard: View {
+  let trip: TripsPage.Trip
+  @Environment(\.copy) private var copy
+  @Environment(\.palette) private var palette
+  @Environment(\.dynamicTypeSize) private var typeSize
+
+  var body: some View {
+    let shape = RoundedRectangle(cornerRadius: ShelvrStyle.Radius.card, style: .continuous)
+    VStack(alignment: .leading, spacing: 0) {
+      Color.secondary.opacity(0.12)
+        .frame(minHeight: typeSize.isAccessibilitySize ? 180 : 150)
+        .overlay {
+          if let cover = trip.cover { TripCover(base64: cover, side: nil) }
+          else { LibraryCityPhoto(city: LibraryCity(named: trip.city), sceneryOnly: true) }
+        }
+        .overlay { LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .center, endPoint: .bottom) }
+        .clipped()
+        .accessibilityHidden(true)
+        .overlay(alignment: .bottomLeading) {
+          Text(trip.name ?? copy("tripPlanner.tripTitle", ["city": trip.city]))
+            .displayFont(.title3).foregroundStyle(.white).lineLimit(2)
+            .shadow(color: .black.opacity(0.45), radius: 2, y: 1)
+            .padding(ShelvrStyle.Space.inset)
+        }
+      ViewThatFits(in: .horizontal) {
+        HStack(spacing: ShelvrStyle.Space.related) { when; Spacer(minLength: 0); length }
+        VStack(alignment: .leading, spacing: ShelvrStyle.Space.tight) { when; length }
+      }
+      .font(.subheadline.weight(.semibold))
+      .padding(ShelvrStyle.Space.inset)
+    }
+    .background(palette.surface)
+    .clipShape(shape)
+    .overlay { shape.strokeBorder(palette.border) }
+    .contentShape(shape)
+    .accessibilityElement(children: .combine)
+  }
+
+  @ViewBuilder private var when: some View {
+    if let range = trip.days?.text(copy) {
+      Label(range, systemImage: "calendar").foregroundStyle(palette.foreground)
+    } else {
+      Label(trip.city, systemImage: "mappin.and.ellipse").foregroundStyle(palette.foreground)
+    }
+  }
+
+  private var length: some View {
+    Text(([copy("trip.dayCount", count: trip.dayCount)] + (trip.stopCount > 0 ? [copy("trip.stopCount", count: trip.stopCount)] : []))
+      .joined(separator: " · "))
+      .foregroundStyle(palette.muted)
   }
 }

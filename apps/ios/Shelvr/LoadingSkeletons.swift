@@ -35,12 +35,9 @@ struct SkeletonSaveRows: View {
         }
       }
     case .trip:
-      HStack {
-        thumbnail(64, corner: 8)
-        VStack(alignment: .leading) {
-          Text(verbatim: filler).font(.headline)
-          Text(verbatim: "City name · Date").font(.subheadline)
-        }
+      VStack(alignment: .leading, spacing: ShelvrStyle.Space.row) {
+        RoundedRectangle(cornerRadius: ShelvrStyle.Radius.card, style: .continuous).fill(.secondary.opacity(0.2)).frame(height: 150)
+        Text(verbatim: "Date range · 3 days").font(.subheadline)
       }
     case .card(let radius):
       SaveCard(save: .placeholder(title: filler, city: "City name"), radius: radius)
