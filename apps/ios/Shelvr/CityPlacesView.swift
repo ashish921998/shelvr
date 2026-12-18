@@ -146,8 +146,9 @@ struct CityPlacesView: View {
             }
           }
           if saves.isEmpty {
-            ContentUnavailableView(copy("cityMap.noPlacesLeft"), systemImage: "mappin.slash",
-              description: Text(copy("cityMap.noPlacesLeftBody", ["city": city])))
+            ContentUnavailableView {
+              Label { Text(copy("cityMap.noPlacesLeft")) } icon: { Image(systemName: "mappin.slash").accessibilityHidden(true) }
+            } description: { Text(copy("cityMap.noPlacesLeftBody", ["city": city])) }
           }
         }
         .padding(.horizontal, ShelvrStyle.Space.screen)
@@ -206,7 +207,7 @@ struct CityPlacesView: View {
           ClayArtwork(icon: .date, side: ShelvrStyle.tileSide)
           VStack(alignment: .leading, spacing: 2) {
             Text(copy("homePlaces.planDate")).font(.headline)
-            Text(copy("homePlaces.planDateHint")).font(.subheadline).foregroundStyle(palette.muted)
+            Text(copy("goOut.dateDetail")).font(.subheadline).foregroundStyle(palette.muted)
           }
           .multilineTextAlignment(.leading)
           .frame(maxWidth: .infinity, alignment: .leading)
@@ -217,7 +218,7 @@ struct CityPlacesView: View {
         .contentShape(Rectangle())
       }
       .accessibilityLabel(copy("homePlaces.planDate"))
-      .accessibilityHint(copy("homePlaces.planDateHint"))
+      .accessibilityHint(copy("goOut.dateDetail"))
       Divider().overlay(palette.border)
     }
   }

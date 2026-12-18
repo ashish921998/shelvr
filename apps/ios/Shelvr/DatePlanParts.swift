@@ -221,8 +221,9 @@ struct DateFirstSpotSheet: View {
           } actions: { Button(copy("common.retry")) { attempt += 1 } }
         } else if let starts {
           if starts.isEmpty {
-            ContentUnavailableView(copy("datePlan.tryAnotherFirst"), systemImage: "mappin.slash",
-              description: Text(copy("datePlan.firstUnavailable")))
+            ContentUnavailableView {
+              Label { Text(copy("datePlan.tryAnotherFirst")) } icon: { Image(systemName: "mappin.slash").accessibilityHidden(true) }
+            } description: { Text(copy("datePlan.firstUnavailable")) }
           } else {
             PaletteList { ForEach(starts, id: \.self) { spot in
               Button(spot.name) { pick(spot); dismiss() }

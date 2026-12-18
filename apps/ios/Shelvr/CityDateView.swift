@@ -423,6 +423,7 @@ struct CityDateView: View {
       Button { Task { await save(stops, kind: kind) } } label: {
         if saving { ProgressView().tint(palette.onInk) } else { Text(copy("datePlan.saveToDay", ["day": shortDay])) }
       }
+      .accessibilityLabel(copy("datePlan.saveToDay", ["day": shortDay]))
       .buttonStyle(ShelvrPrimaryStyle(compact: true))
       .disabled(saving || dayPlans == nil)
     }
@@ -443,6 +444,7 @@ struct CityDateView: View {
         if saving { ProgressView().tint(palette.onInk) }
         else { Text(day != savedDay ? copy("datePlan.moveToDay", ["day": shortDay]) : copy("common.save")) }
       }
+      .accessibilityLabel(day != savedDay ? copy("datePlan.moveToDay", ["day": shortDay]) : copy("common.save"))
       .buttonStyle(ShelvrPrimaryStyle(compact: true))
       .disabled(saving || dayPlans == nil)
     } else {

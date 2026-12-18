@@ -10,6 +10,8 @@ struct CityTripView: View {
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
   @Environment(\.dismiss) private var dismiss
+  @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+  @Environment(\.accessibilitySwitchControlEnabled) private var switchControl
   @State private var confirmingDeletion = false
   @State private var confirmingInvite = false
   @State private var trip: CityTrip?
@@ -196,9 +198,9 @@ struct CityTripView: View {
       else { ProgressView() }
     }
     .onDisappear { undo = nil }
-    .task(id: undoGeneration) {
-      guard undo != nil else { return }
-      try? await Task.sleep(for: .seconds(10))
+    .task(id: "\(undoGeneration):\(voiceOver || switchControl)") {
+      guard undo != nil, let expiry = UndoWindow.expiry(after: 10, voiceOver: voiceOver, switchControl: switchControl) else { return }
+      try? await Task.sleep(for: expiry)
       if !Task.isCancelled { undo = nil }
     }
     .task(id: "\(attempt):\(sharedOnly)") {
@@ -465,20 +467,21 @@ struct CityTripView: View {
       Menu {
         Button(copy("plan.openMaps")) { openInMaps(stop) }
         Button(copy("tripPlanner.stopDetails")) { editing = stop }
-        if index > 0 { Button(copy("tripPlanner.moveUp")) { move(stop.id, from: day, day: day, index: index - 1) } }
-        if index + 1 < count { Button(copy("tripPlanner.moveDown")) { move(stop.id, from: day, day: day, index: index + 1) } }
+        if index > 0 { Button(copy("tripPlanner.moveUp")) { move(stop, from: day, day: day, index: index - 1) } }
+        if index + 1 < count { Button(copy("tripPlanner.moveDown")) { move(stop, from: day, day: day, index: index + 1) } }
         ForEach(0...trip.days.count, id: \.self) { target in
           if target != day {
             Button(target == 0 ? copy("tripPlanner.moveToUnplanned") :
               copy("tripPlanner.moveToDay", ["day": dayTitle(target)])) {
-              move(stop.id, from: day, day: target, index: trip.stops(on: target).count)
+              move(stop, from: day, day: target, index: trip.stops(on: target).count)
             }
           }
         }
         if day != 0 {
           Button(copy("tripPlanner.removeStop", ["name": stop.name]), role: .destructive) {
             change {
-              offerUndo(stop.id, try await backend.removeTripStop(stop.id), kind: "remove")
+              offerUndo(stop.id, try await backend.removeTripStop(stop.id), kind: "remove",
+                message: copy("tripPlanner.removed", ["name": stop.name]))
               Analytics.capture("trip_plan_stop_removed", ["source": stop.source ?? "added"])
             }
           }
@@ -506,14 +509,17 @@ struct CityTripView: View {
     item.openInMaps()
   }
 
-  private func offerUndo(_ id: String, _ position: TripPosition, kind: String) {
+  private func offerUndo(_ id: String, _ position: TripPosition, kind: String, message: String) {
     undoGeneration += 1
     undo = (id, position, kind)
+    if voiceOver { AccessibilityNotification.Announcement(UndoWindow.announcement(message, copy: copy)).post() }
   }
 
-  private func move(_ stop: String, from: Int, day: Int, index: Int) {
+  private func move(_ stop: CityTrip.Stop, from: Int, day: Int, index: Int) {
+    let message = from == day ? copy("tripPlanner.moved", ["name": stop.name])
+      : copy("tripPlanner.movedTo", ["name": stop.name, "day": dayTitle(day)])
     change {
-      offerUndo(stop, try await backend.moveTripStop(stop, day: day, index: index), kind: "move")
+      offerUndo(stop.id, try await backend.moveTripStop(stop.id, day: day, index: index), kind: "move", message: message)
       Analytics.capture("trip_plan_stop_moved", ["across_days": from != day, "method": "menu"])
     }
   }
