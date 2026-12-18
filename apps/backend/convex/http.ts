@@ -4,6 +4,7 @@ import { env, httpAction, type ActionCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { auth } from "./auth";
 import { isDevDeployment } from "./model/deployment";
+import { invitesEnabled } from "./model/invite";
 import {
   mapRevenueCatStatus,
   parseRevenueCatEvent,
@@ -223,6 +224,20 @@ http.route({
     if (payment)
       await ctx.runMutation(internal.paymentTelemetry.enqueue, { payment });
     return new Response(null, { status: 200 });
+  }),
+});
+
+http.route({
+  path: "/invites/enabled",
+  method: "GET",
+  handler: httpAction(async () => {
+    return new Response(JSON.stringify({ enabled: invitesEnabled() }), {
+      status: 200,
+      headers: {
+        "content-type": "application/json",
+        "cache-control": "public, max-age=60",
+      },
+    });
   }),
 });
 

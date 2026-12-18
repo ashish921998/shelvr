@@ -158,7 +158,7 @@ describe("listBadgeStamps", () => {
       await stamp(itemId, pin);
       vi.advanceTimersByTime(60_000);
     }
-    const passport = await t.query(api.placeVisits.getPassport, {});
+    const passport = await t.query(api.placeVisits.listPassportStamps, {});
     expect((await list()).length).toBe(passport.length);
   });
 });

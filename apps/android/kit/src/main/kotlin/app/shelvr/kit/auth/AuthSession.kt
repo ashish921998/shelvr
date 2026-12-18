@@ -82,9 +82,7 @@ class AuthSession(
         return OAuthStart(redirect, verifier)
     }
 
-    suspend fun restore() {
-        withContext(confined) { restoreHeld() }
-    }
+    suspend fun restore(): Boolean = withContext(confined) { restoreHeld() }
 
     suspend fun storedToken(): String? = withContext(confined) {
         if (restoreHeld()) held?.tokens?.token else null
@@ -97,13 +95,13 @@ class AuthSession(
         }
         SignOutMarker.State.INACCESSIBLE -> false
         SignOutMarker.State.ABSENT -> {
-            if (held == null) held = vault.read()?.let { Held(it, null) }
+            if (held == null) held = (runCatching { vault.readStrict() }.getOrElse { return false })?.let { Held(it, null) }
             true
         }
     }
 
-    suspend fun <T> withAccount(block: (accountId: String?) -> T): T = withContext(confined) {
-        restoreHeld()
+    suspend fun <T> withAccount(block: (accountId: String?) -> T): T? = withContext(confined) {
+        if (!restoreHeld()) return@withContext null
         val marker = signOutMarker?.state ?: SignOutMarker.State.ABSENT
         val accountId = held?.tokens?.token?.let(AuthTokens::ownerId)?.takeIf { marker == SignOutMarker.State.ABSENT }
         block(accountId)

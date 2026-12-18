@@ -60,9 +60,10 @@ extension EveningStop {
     category.flatMap { MapPlace.categories[$0] } ?? MapPlace.cuisineIcon(named: name)
   }
 
-  public func placeKind(dateKind: String) -> PlaceKind {
+  public func placeKind(dateKind: String?) -> PlaceKind {
     if let category, let kind = Self.kinds[category] { return kind }
     if let category, MapPlace.categories[category] != nil { return .activities }
+    guard let dateKind else { return .activities }
     switch (dateKind, slot) {
     case ("lowkey", "first"): return .coffee
     case ("lowkey", _): return .activities
@@ -71,8 +72,10 @@ extension EveningStop {
     }
   }
 
-  public func artwork(dateKind: String) -> String {
-    emoji ?? MapPlace.kindEmoji[placeKind(dateKind: dateKind)] ?? "📍"
+  public func artwork(dateKind: String?) -> String {
+    if let emoji { return emoji }
+    guard let dateKind else { return "📍" }
+    return MapPlace.kindEmoji[placeKind(dateKind: dateKind)] ?? "📍"
   }
 
   var afterDinner: String? {
@@ -97,9 +100,14 @@ extension CityDate {
   }
 
   public func look(_ evening: Evening) -> DateLook {
+    DateLook.forPlan(kind: kind, second: stops.indices.contains(evening.second) ? stops[evening.second] : nil)
+  }
+}
+
+extension DateLook {
+  static func forPlan(kind: String, second: EveningStop?) -> DateLook {
     if kind == "lowkey" { return DateLook(titleKey: "datePlan.titleWalk", cover: "plan-coffee") }
-    let after = stops.indices.contains(evening.second) ? stops[evening.second].afterDinner : nil
-    switch after {
+    switch second?.afterDinner {
     case "drinks": return DateLook(titleKey: "datePlan.titleDrinks", cover: "plan-dinner")
     case "dessert": return DateLook(titleKey: "datePlan.titleDessert", cover: "plan-dinner")
     default: return DateLook(titleKey: "datePlan.titleDinner", cover: "plan-dinner")
@@ -114,6 +122,11 @@ public enum DateInvite {
 }
 
 extension SavedDatePlan {
+  public var look: DateLook? {
+    guard let kind else { return nil }
+    return DateLook.forPlan(kind: kind, second: evening.first { $0.slot == "second" })
+  }
+
   public var firstSpot: DateStart? {
     guard let first = stops.first, first.itemId != nil else { return nil }
     return DateStart(name: first.name, lat: first.lat, lng: first.lng, appleId: first.appleId)
@@ -121,8 +134,23 @@ extension SavedDatePlan {
 
   public var evening: [EveningStop] {
     stops.enumerated().map { index, stop in
-      EveningStop(slot: index == 0 ? "first" : "second", source: stop.itemId == nil ? "suggested" : "save", itemId: stop.itemId,
-        name: stop.name, lat: stop.lat, lng: stop.lng, appleId: stop.appleId, area: stop.area, why: nil)
+      EveningStop(slot: stop.slot ?? (index == 0 ? "first" : "second"), source: stop.itemId == nil ? "suggested" : "save", itemId: stop.itemId,
+        name: stop.name, lat: stop.lat, lng: stop.lng, appleId: stop.appleId, area: stop.area, why: nil, category: stop.category)
     }
+  }
+}
+
+extension Collection where Element == SavedDatePlan {
+  public func holdsOtherOrder(of stops: [EveningStop], firstLocked: Bool) -> Bool {
+    !firstLocked && !contains { $0.matches(stops) } && contains { $0.hasSamePlaces(stops) }
+  }
+
+  public func plan(holding stops: [EveningStop], at minute: Int?) -> SavedDatePlan? {
+    first { $0.time?.minute == minute && $0.matches(stops) }
+  }
+
+  public func planToReplace(with stops: [EveningStop], at minute: Int?) -> SavedDatePlan? {
+    plan(holding: stops, at: minute) ?? first { $0.time?.minute == minute && $0.hasSamePlaces(stops) }
+      ?? plan(holding: stops, at: nil) ?? first { $0.time == nil && $0.hasSamePlaces(stops) }
   }
 }

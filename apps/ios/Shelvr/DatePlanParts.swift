@@ -121,6 +121,7 @@ struct DateEveningMap: View {
 struct DateWhenSheet: View {
   @Binding var day: PlanDay
   @Binding var minutes: Int?
+  let city: String
   let timeEdited: () -> Void
   @Environment(\.copy) private var copy
   @Environment(\.palette) private var palette
@@ -144,7 +145,7 @@ struct DateWhenSheet: View {
             }
             .buttonStyle(.bordered).buttonBorderShape(.capsule).tint(palette.primaryText)
           }
-          Text(copy("datePlan.timeNote")).font(.footnote).foregroundStyle(palette.muted)
+          Text(copy("datePlan.timeNote", ["city": city])).font(.footnote).foregroundStyle(palette.muted)
         }
         .padding(ShelvrStyle.Space.screen)
       }
@@ -187,6 +188,7 @@ struct DateInviteSheet: View {
             .background(palette.surface, in: RoundedRectangle(cornerRadius: ShelvrStyle.Radius.card, style: .continuous))
           ShareLink(item: text) { Label(copy("datePlan.send"), systemImage: "square.and.arrow.up") }
             .buttonStyle(ShelvrPrimaryStyle())
+            .simultaneousGesture(TapGesture().onEnded { Analytics.capture("date_plan_sent") })
         }
         .padding(ShelvrStyle.Space.screen)
       }
@@ -237,5 +239,22 @@ struct DateFirstSpotSheet: View {
       }
     }
     .paletteSheet()
+  }
+}
+
+@MainActor enum CityClock {
+  static func zone(of city: String, backend: Backend) async -> String? {
+    var allowed = false
+    do {
+      for try await answer in backend.query("aiConsent:allowed", with: [:], as: Bool.self) {
+        allowed = answer
+        break
+      }
+    } catch { return nil }
+    guard allowed, !Task.isCancelled else { return nil }
+    let request = MKLocalSearch.Request()
+    request.naturalLanguageQuery = city
+    request.resultTypes = .address
+    return try? await MKLocalSearch(request: request).start().mapItems.first?.timeZone?.identifier
   }
 }

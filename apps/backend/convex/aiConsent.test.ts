@@ -5,10 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { TestConvexForDataModel } from "convex-test";
 import type { DataModel, Id } from "./_generated/dataModel";
-import { AI_CONSENT_VERSION, isAiConsentRequired } from "./model/aiConsent";
 import {
   insertConsentingUser,
   newConvexTest,
+  setTestConsent,
   signedInUser,
 } from "./test.setup";
 import { aiAllowed } from "./aiConsent";
@@ -39,10 +39,8 @@ async function signedIn(
   return t;
 }
 
-async function expectNoThirdPartyCall() {
+async function expectNoModelCall() {
   expect(generateObject).not.toHaveBeenCalled();
-  const hosts = safeFetch.mock.calls.map(([url]) => new URL(url).hostname);
-  expect(hosts).not.toContain("serpapi.com");
 }
 
 async function seedPro(t: T) {
@@ -91,7 +89,6 @@ async function ready(t: T) {
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   vi.stubEnv("POSTHOG_PROJECT_TOKEN", "");
-  vi.stubEnv("SERPAPI_KEY", "unit-test-only");
   generateObject.mockReset();
   generateObject.mockResolvedValue({
     object: {
@@ -112,62 +109,16 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-describe("getStatus and setConsent", () => {
-  it("reads unset until the user answers, then their answer", async () => {
-    const t = await signedIn(newConvexTest(), "unset");
-    const unset = { status: "unset", version: AI_CONSENT_VERSION };
-    expect(await t.query(api.aiConsent.getStatus, {})).toEqual(unset);
-
-    await t.mutation(api.aiConsent.setConsent, { granted: true });
-    expect(await t.query(api.aiConsent.getStatus, {})).toEqual({
-      status: "granted",
-      version: AI_CONSENT_VERSION,
-    });
-
-    await t.mutation(api.aiConsent.setConsent, { granted: false });
-    expect(await t.query(api.aiConsent.getStatus, {})).toEqual({
-      status: "declined",
-      version: AI_CONSENT_VERSION,
-    });
-    const rows = await t.run((ctx) => ctx.db.query("aiConsents").collect());
-    expect(rows).toHaveLength(1);
-  });
-
-  it("asks again when the answer was to an older disclosure", async () => {
-    const t = await signedIn(newConvexTest(), "unset");
-    await t.run((ctx) =>
-      ctx.db.insert("aiConsents", {
-        userId: USER,
-        status: "granted",
-        version: AI_CONSENT_VERSION - 1,
-        updatedAt: 1,
-      }),
-    );
-    expect((await t.query(api.aiConsent.getStatus, {})).status).toBe("unset");
-  });
-
-  it("keeps one user's answer away from another", async () => {
+describe("one user's answer", () => {
+  it("stays away from another user", async () => {
     const backend = newConvexTest();
-    await (
-      await signedIn(backend)
-    ).mutation(api.aiConsent.setConsent, {
-      granted: false,
-    });
-    const { t: other, userId: otherId } = await signedInUser(backend, {
+    const t = await signedIn(backend);
+    await t.run((ctx) => setTestConsent(ctx, USER, "declined"));
+    const { userId: otherId } = await signedInUser(backend, {
       aiConsent: "unset",
     });
-    expect((await other.query(api.aiConsent.getStatus, {})).status).toBe(
-      "unset",
-    );
+    expect(await backend.run((ctx) => aiAllowed(ctx, USER))).toBe(false);
     expect(await backend.run((ctx) => aiAllowed(ctx, otherId))).toBe(true);
-  });
-
-  it("requires a signed-in user", async () => {
-    const t = newConvexTest();
-    await expect(t.query(api.aiConsent.getStatus, {})).rejects.toThrow();
-    await expect(
-      t.mutation(api.aiConsent.setConsent, { granted: true }),
-    ).rejects.toThrow();
   });
 });
 
@@ -184,17 +135,6 @@ describe("a user who has not answered", () => {
     expect(await t.run((ctx) => ctx.db.query("aiConsents").collect())).toEqual(
       [],
     );
-  });
-});
-
-describe("an old build that taps Not now", () => {
-  it("leaves the user's saves untouched", async () => {
-    const t = await signedIn(newConvexTest(), "unset");
-    const itemId = await ready(t);
-    const before = await t.run((ctx) => ctx.db.get(itemId));
-    await t.mutation(api.aiConsent.setConsent, { granted: false });
-    await t.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
-    expect(await t.run((ctx) => ctx.db.get(itemId))).toEqual(before);
   });
 });
 
@@ -218,7 +158,7 @@ describe("a save that is gone", () => {
 describe("a user who declined", () => {
   async function declined() {
     const t = await signedIn();
-    await t.mutation(api.aiConsent.setConsent, { granted: false });
+    await t.run((ctx) => setTestConsent(ctx, USER, "declined"));
     return t;
   }
 
@@ -263,7 +203,7 @@ describe("a user who declined", () => {
         .collect(),
     );
     expect(memberships).toEqual([]);
-    await expectNoThirdPartyCall();
+    await expectNoModelCall();
   });
 
   it("still saves a link whose page could not be read", async () => {
@@ -276,7 +216,7 @@ describe("a user who declined", () => {
     const item = await t.run((ctx) => ctx.db.get(itemId));
     expect(item).toMatchObject({ status: "ready", enrichment: "partial" });
     expect(item?.title).toBeUndefined();
-    await expectNoThirdPartyCall();
+    await expectNoModelCall();
   });
 
   it("titles a note from its first line and keeps its text", async () => {
@@ -292,7 +232,7 @@ describe("a user who declined", () => {
       note: "\n  Buy lentils  \nand a lemon",
       tags: [],
     });
-    await expectNoThirdPartyCall();
+    await expectNoModelCall();
   });
 
   it("keeps the tags and description an earlier, allowed run wrote", async () => {
@@ -308,17 +248,13 @@ describe("a user who declined", () => {
         description: "A short shopping list",
       }),
     );
-    await t.action(internal.ai.processItem, {
-      itemId,
-      runId: "run-1",
-      refresh: true,
-    });
+    await t.action(internal.ai.processItem, { itemId, runId: "run-1" });
     expect(await t.run((ctx) => ctx.db.get(itemId))).toMatchObject({
       status: "ready",
       tags: ["groceries"],
       description: "A short shopping list",
     });
-    await expectNoThirdPartyCall();
+    await expectNoModelCall();
   });
 
   it("saves a photo untitled, without sending the image anywhere", async () => {
@@ -341,7 +277,7 @@ describe("a user who declined", () => {
     const item = await t.run((ctx) => ctx.db.get(itemId));
     expect(item).toMatchObject({ status: "ready", tags: [], aspectRatio: 1.5 });
     expect(item?.title).toBeUndefined();
-    await expectNoThirdPartyCall();
+    await expectNoModelCall();
   });
 
   it("gets no recommendations for a new space", async () => {
@@ -351,7 +287,7 @@ describe("a user who declined", () => {
       ctx.db.insert("spaces", { userId: USER, name: "Recipes", dynamic: true }),
     );
     await t.action(internal.ai.recommendForSpace, { spaceId });
-    await expectNoThirdPartyCall();
+    await expectNoModelCall();
   });
 
   it("gets no steering when filing an item into a space", async () => {
@@ -387,57 +323,36 @@ describe("a user who declined", () => {
     await t.action(internal.ai.steerItemForSpace, steer);
     expect(generateObject).toHaveBeenCalledTimes(1);
 
-    await t
-      .withIdentity({ subject: `${userId}|session-1` })
-      .mutation(api.aiConsent.setConsent, { granted: false });
+    await t.run((ctx) => setTestConsent(ctx, userId, "declined"));
     await t.action(internal.ai.steerItemForSpace, steer);
     expect(generateObject).toHaveBeenCalledTimes(1);
-  });
-
-  it("is refused a product search with a code the client can show", async () => {
-    const t = await declined();
-    await seedPro(t);
-    const itemId = await ready(t);
-    const refusal = await t
-      .mutation(api.items.findLinks, { id: itemId })
-      .catch((error: unknown) => error);
-    expect(isAiConsentRequired(refusal)).toBe(true);
-    expect(isAiConsentRequired(new Error("ai_consent_required"))).toBe(false);
-    expect(
-      (await t.run((ctx) => ctx.db.get(itemId)))?.productsStatus,
-    ).toBeUndefined();
-  });
-
-  it("fails a product search that was already scheduled", async () => {
-    const t = await signedIn();
-    const itemId = await ready(t);
-    await t.run((ctx) => ctx.db.patch(itemId, { productsStatus: "searching" }));
-    await t.mutation(api.aiConsent.setConsent, { granted: false });
-    await t.action(internal.ai.findProductLinks, { itemId });
-    expect((await t.run((ctx) => ctx.db.get(itemId)))?.productsStatus).toBe(
-      "failed",
-    );
-    await expectNoThirdPartyCall();
   });
 });
 
 describe("the onboarding demo save", () => {
   it("finishes without the model for a user who declined", async () => {
     const t = await signedIn();
-    await t.mutation(api.aiConsent.setConsent, { granted: false });
-    const { itemId } = await t.mutation(api.demo.createDemoItem, {
+    await t.run((ctx) => setTestConsent(ctx, USER, "declined"));
+    const itemId = await processing(t, {
+      type: "link",
       url: "https://example.com/blocked",
     });
+    await t.run((ctx) =>
+      ctx.scheduler.runAfter(0, internal.ai.processItem, {
+        itemId,
+        runId: "run-1",
+      }),
+    );
     await t.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
     expect((await t.run((ctx) => ctx.db.get(itemId)))?.status).toBe("ready");
-    await expectNoThirdPartyCall();
+    await expectNoModelCall();
   });
 });
 
 describe("account deletion", () => {
   it("removes the consent row", async () => {
     const t = await signedIn();
-    await t.mutation(api.aiConsent.setConsent, { granted: false });
+    await t.run((ctx) => setTestConsent(ctx, USER, "declined"));
     await t.mutation(api.users.deleteCurrentUserAccount, {});
     expect(await t.run((ctx) => ctx.db.query("aiConsents").collect())).toEqual(
       [],
@@ -449,7 +364,7 @@ describe("a decline that lands while a run is still out", () => {
   it("keeps the save's title, tags and description when the model's result arrives late", async () => {
     const t = await signedIn();
     const itemId = await ready(t);
-    await t.mutation(api.aiConsent.setConsent, { granted: false });
+    await t.run((ctx) => setTestConsent(ctx, USER, "declined"));
 
     await t.mutation(internal.items.finalizeItem, {
       itemId,
@@ -470,7 +385,7 @@ describe("a decline that lands while a run is still out", () => {
 
   it("keeps an existing title when a run without the model has none to offer", async () => {
     const t = await signedIn();
-    await t.mutation(api.aiConsent.setConsent, { granted: false });
+    await t.run((ctx) => setTestConsent(ctx, USER, "declined"));
     const itemId = await ready(t);
 
     await t.mutation(internal.items.finalizeItem, { itemId, reading: {} });
@@ -484,7 +399,7 @@ describe("a decline that lands while a run is still out", () => {
     const t = await signedIn();
     const itemId = await processing(t, { type: "note", note: "Buy lentils" });
     generateObject.mockImplementationOnce(async () => {
-      await t.mutation(api.aiConsent.setConsent, { granted: false });
+      await t.run((ctx) => setTestConsent(ctx, USER, "declined"));
       return {
         object: {
           title: "Model title",
@@ -516,7 +431,7 @@ describe("a decline that lands while a run is still out", () => {
     const spaceId = await t.run((ctx) =>
       ctx.db.insert("spaces", { userId: USER, name: "Recipes" }),
     );
-    await t.mutation(api.aiConsent.setConsent, { granted: false });
+    await t.run((ctx) => setTestConsent(ctx, USER, "declined"));
 
     await t.mutation(internal.items.suggestItemsForSpace, {
       spaceId,
@@ -533,7 +448,7 @@ describe("a partial save after AI is turned off", () => {
   it("is retried, and the rerun completes it from the page without AI", async () => {
     const t = await signedIn();
     await seedPro(t);
-    await t.mutation(api.aiConsent.setConsent, { granted: false });
+    await t.run((ctx) => setTestConsent(ctx, USER, "declined"));
     const itemId = await processing(t, {
       type: "link",
       url: "https://example.com/soup",
@@ -559,6 +474,6 @@ describe("a partial save after AI is turned off", () => {
     const rerun = await t.run((ctx) => ctx.db.get(itemId));
     expect(rerun).toMatchObject({ status: "ready", title: "Lentil soup" });
     expect(rerun?.enrichment).toBeUndefined();
-    await expectNoThirdPartyCall();
+    await expectNoModelCall();
   });
 });

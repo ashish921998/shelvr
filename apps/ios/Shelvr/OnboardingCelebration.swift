@@ -122,7 +122,6 @@ private nonisolated struct RisingCurve: Shape {
 }
 
 struct OnboardingConfetti: View {
-  var besideTitle = false
   @Environment(\.accessibilityReduceMotion) private var reduced
   @Environment(\.palette) private var palette
   @State private var start: Date?
@@ -135,7 +134,7 @@ struct OnboardingConfetti: View {
           Canvas { context, size in
             let colors = [Color("AccentColor"), palette.tripDay(1), palette.tripDay(2), Color("AccentColor"), palette.tripDay(3)]
             for piece in OnboardingBurst.pieces {
-              guard let frame = piece.frame(at: elapsed, besideTitle: besideTitle), frame.opacity > 0 else { continue }
+              guard let frame = piece.frame(at: elapsed), frame.opacity > 0 else { continue }
               var layer = context
               layer.opacity = frame.opacity
               layer.translateBy(x: size.width / 2 + frame.x, y: size.height / 2 + frame.y)

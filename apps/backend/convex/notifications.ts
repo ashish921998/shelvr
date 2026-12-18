@@ -14,7 +14,6 @@ import {
 } from "./_generated/server";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import { enrichItems, enrichedItemValidator } from "./items";
 import { tripStopItemIds } from "./tripData";
 import { liveOwner, authedMutation, authedQuery } from "./model/auth";
 import { MAX_CAPTURE_TOKEN_LENGTH, sha256Hex } from "./model/captureTokens";
@@ -67,15 +66,6 @@ import {
 } from "./model/tripEve";
 import { visibleItemPlaces, userRemovals } from "./model/placeRemovals";
 import { userVisits, visitedKeysOnItem } from "./model/placeVisits";
-
-const digestResponseValidator = v.object({
-  _id: v.id("weeklyDigests"),
-  weekStart: v.number(),
-  createdAt: v.number(),
-  openedAt: v.optional(v.number()),
-  itemCount: v.number(),
-  items: v.array(enrichedItemValidator),
-});
 
 const preferencesValidator = v.object({
   weeklyShelfEnabled: v.boolean(),
@@ -397,21 +387,6 @@ export const setSaveReminders = authedMutation({
   },
 });
 
-export const unregisterDevice = authedMutation({
-  args: { token: v.string() },
-  returns: v.null(),
-  handler: async (ctx, args) => {
-    const { userId } = ctx;
-    const device = await ctx.db
-      .query("notificationDevices")
-      .withIndex("by_token", (q) => q.eq("token", args.token))
-      .unique();
-    if (device?.userId === userId)
-      await ctx.db.patch(device._id, { enabled: false });
-    return null;
-  },
-});
-
 export const unregisterInstallation = mutation({
   args: {
     token: v.string(),
@@ -469,60 +444,6 @@ export const markItemOpened = authedMutation({
       });
     } else {
       await ctx.db.patch(existing._id, { lastOpenedAt: now });
-    }
-    return null;
-  },
-});
-
-export const getDigest = authedQuery({
-  args: { id: v.optional(v.id("weeklyDigests")) },
-  returns: v.union(digestResponseValidator, v.null()),
-  handler: async (ctx, args) => {
-    const { userId } = ctx;
-    const digest =
-      args.id !== undefined
-        ? await ctx.db.get(args.id)
-        : ((
-            await ctx.db
-              .query("weeklyDigests")
-              .withIndex("by_user", (q) => q.eq("userId", userId))
-              .order("desc")
-              .take(1)
-          )[0] ?? null);
-    if (digest === null || digest.userId !== userId) {
-      return null;
-    }
-
-    const items: Doc<"items">[] = [];
-    for (const itemId of digest.itemIds) {
-      const item = await ctx.db.get(itemId);
-      if (item !== null && item.userId === userId && item.status === "ready") {
-        items.push(item);
-      }
-    }
-    return {
-      _id: digest._id,
-      weekStart: digest.weekStart,
-      createdAt: digest.createdAt,
-      openedAt: digest.openedAt,
-      itemCount: items.length,
-      items: await enrichItems(ctx, items),
-    };
-  },
-});
-
-export const markDigestOpened = authedMutation({
-  args: { id: v.id("weeklyDigests") },
-  returns: v.null(),
-  handler: async (ctx, args) => {
-    const { userId } = ctx;
-    const digest = await ctx.db.get(args.id);
-    if (
-      digest !== null &&
-      digest.userId === userId &&
-      digest.openedAt === undefined
-    ) {
-      await ctx.db.patch(digest._id, { openedAt: Date.now() });
     }
     return null;
   },

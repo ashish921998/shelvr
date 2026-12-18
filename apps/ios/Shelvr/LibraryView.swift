@@ -113,28 +113,32 @@ struct LibraryView: View {
 }
 
 struct LibrarySaveRow: View {
+  enum Style { case standard, featured, recent }
   let save: LibrarySave
-  var featured = false
+  var style = Style.standard
   @Environment(\.copy) private var copy
   @Environment(\.palette) private var palette
+  @Environment(\.dynamicTypeSize) private var typeSize
+
+  private var featured: Bool { style != .standard }
+  private var badge: LibrarySave.SocialSite? { style == .recent ? save.socialSite : nil }
+
   var body: some View {
-    let side: CGFloat = featured ? 64 : 48
-    HStack(spacing: featured ? ShelvrStyle.Space.row : nil) {
-      if let source = save.imageUrl ?? save.heroImageUrl, let url = URL(string: source) {
-        AsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: { palette.frame }
-          .frame(width: side, height: side)
-          .clipShape(.rect(cornerRadius: ShelvrStyle.Radius.tile, style: .continuous))
-          .accessibilityHidden(true)
-      } else if featured {
-        ClayArtwork(icon: .pin, side: 40)
-          .frame(width: side, height: side)
-          .background(palette.frame, in: RoundedRectangle(cornerRadius: ShelvrStyle.Radius.tile, style: .continuous))
-      }
+    let layout = style == .recent && typeSize.isAccessibilitySize
+      ? AnyLayout(VStackLayout(alignment: .leading, spacing: ShelvrStyle.Space.related))
+      : AnyLayout(HStackLayout(spacing: featured ? ShelvrStyle.Space.row : nil))
+    layout {
+      thumbnail
       VStack(alignment: .leading, spacing: featured ? 4 : nil) {
-        Text(save.name(copy: copy)).lineLimit(2)
+        Text(save.name(copy: copy)).lineLimit(typeSize.isAccessibilitySize ? nil : 2)
           .font(featured ? .headline : .body)
-        if featured, !metaParts.isEmpty {
-          MetaLine(parts: metaParts)
+        let parts = featured ? metaParts : []
+        if !parts.isEmpty {
+          if typeSize.isAccessibilitySize {
+            Text(parts.map(\.text).joined(separator: " · ")).font(.caption).foregroundStyle(palette.muted)
+          } else {
+            MetaLine(parts: parts)
+          }
         } else {
           Text(subtitle).font(.caption).foregroundStyle(.secondary)
         }
@@ -142,12 +146,58 @@ struct LibrarySaveRow: View {
     }
   }
 
+  @ViewBuilder private var thumbnail: some View {
+    if featured || save.coverURL != nil {
+      let side: CGFloat = featured ? 64 : 48
+      palette.frame.frame(width: side, height: side)
+        .overlay {
+          AsyncImage(url: save.coverURL) { phase in
+            if let image = phase.image {
+              image.resizable().scaledToFill()
+            } else if style == .recent {
+              recentPlaceholder
+            } else if featured {
+              ClayArtwork(icon: .pin, side: 40)
+            }
+          }
+        }
+        .clipShape(.rect(cornerRadius: ShelvrStyle.Radius.tile, style: .continuous))
+        .accessibilityHidden(true)
+        .overlay(alignment: .bottomTrailing) {
+          if let badge {
+            let side: CGFloat = 20
+            let shape = RoundedRectangle(cornerRadius: side * 0.23, style: .continuous)
+            FirstRunPicture(name: "source-" + badge.rawValue.lowercased(), ext: "png")
+              .frame(width: side, height: side).clipShape(shape)
+              .background { shape.inset(by: -2).fill(palette.background) }
+              .offset(x: 2, y: 2)
+              .accessibilityLabel(badge.rawValue)
+          }
+        }
+    }
+  }
+
+  @ViewBuilder private var recentPlaceholder: some View {
+    let places = (save.placePins ?? []).lazy.compactMap { MapPlace.saved(itemID: save.id, pin: $0) }
+    if let image = places.compactMap({ PlacePhotos.shared.cached(.lookAround($0)) }).first {
+      Image(uiImage: image).resizable().scaledToFill()
+    } else if let icon = places.compactMap(\.emoji).first {
+      Text(icon).font(.largeTitle).dynamicTypeSize(...DynamicTypeSize.large)
+    } else {
+      ClayArtwork(icon: .pin, side: 40)
+    }
+  }
+
   private var metaParts: [MetaLine.Part] {
     guard save.status == "ready", let city = save.cities?.first else { return [] }
-    let places = save.placePins ?? []
-    return [MetaLine.Part(icon: .pin, text: city)]
-      + (places.count < 2 ? [] : [MetaLine.Part(text: copy("passport.placesCount", count: places.count))])
-      + (save.siteName.flatMap { $0.isEmpty || $0 == save.name(copy: copy) ? nil : [MetaLine.Part(text: $0)] } ?? [])
+    var parts = [MetaLine.Part(icon: .pin, text: city)]
+    if let count = save.placePins?.count, count > 1 {
+      parts.append(.init(text: copy("passport.placesCount", count: count)))
+    }
+    if badge == nil, let site = save.siteName, !site.isEmpty, site != save.name(copy: copy) {
+      parts.append(.init(text: site))
+    }
+    return parts
   }
 
   private var subtitle: String {

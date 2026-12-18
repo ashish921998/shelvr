@@ -8,6 +8,7 @@ import type { Id } from "./_generated/dataModel";
 import { placeKey } from "./model/plan";
 import {
   expectSavePlacesMatch,
+  insertSave,
   newConvexTest,
   seedNotes,
   signedInUser,
@@ -340,12 +341,15 @@ describe("pins and places", () => {
     const itemId = await settledLink(backend, t);
     await storeCurrentPins(backend, { itemId, found: [LUNA] });
 
-    await t.mutation(api.placeRemovals.removePlace, {
-      itemId,
-      name: LUNA.name,
-      lat: LUNA.lat,
-      lng: LUNA.lng,
-    });
+    await backend.run((ctx) =>
+      ctx.db.insert("placeRemovals", {
+        userId,
+        name: LUNA.name,
+        city: "austin",
+        lat: LUNA.lat,
+        lng: LUNA.lng,
+      }),
+    );
 
     await expectSavePlacesMatch(backend, userId);
     expect((await rowsOf(backend, userId))[0]).toMatchObject({
@@ -397,8 +401,23 @@ describe("saves made ready at once", () => {
   it("follows the onboarding demo through a failed run, its retry and its settling", async () => {
     const backend = newConvexTest();
     const { t, userId } = await signedInUser(backend, { pro: true });
-    const { itemId } = await t.mutation(api.demo.createDemoItem, {
-      url: "https://example.com/demo",
+    const itemId = await backend.run(async (ctx) => {
+      const id = await insertSave(ctx, {
+        userId,
+        type: "link",
+        status: "processing",
+        processingRunId: "seed-run",
+        processingStartedAt: Date.now(),
+        url: "https://example.com/demo",
+        tags: [],
+        searchText: "",
+      });
+      await ctx.db.insert("onboardingDemos", {
+        userId,
+        itemId: id,
+        createdAt: Date.now(),
+      });
+      return id;
     });
     await expectSavePlacesMatch(backend, userId);
 
@@ -409,10 +428,9 @@ describe("saves made ready at once", () => {
     });
     await expectSavePlacesMatch(backend, userId);
 
-    expect(await t.mutation(api.demo.retryDemoItem, {})).toEqual({
-      scheduled: true,
-      status: "processing",
-    });
+    expect(await t.mutation(api.items.reprocessItem, { id: itemId })).toBe(
+      true,
+    );
     await expectSavePlacesMatch(backend, userId);
     expect(await rowsOf(backend, userId)).toEqual([]);
 

@@ -12,14 +12,16 @@ import Testing
   var linkSessions: [String?] = []
   var sentNotes: [String] = []
   var noteSources: [SaveSource] = []
+  var sentPlaces: [String] = []
   var refuseLink = false
+  var refusalCode = "pro_required"
   var onLink: (() throws -> Void)?
   var onUpload: (() async -> Void)?
 
   func saveLink(_ url: String, operationID: String, source: SaveSource, analyticsSessionID: String?, checkpoint: () throws -> Void) throws -> String {
     try checkpoint()
     try onLink?()
-    if refuseLink { throw ClientError.ConvexError(data: #"{"code":"pro_required"}"#) }
+    if refuseLink { throw ClientError.ConvexError(data: #"{"code":"\#(refusalCode)"}"#) }
     #expect(source == .shareExtension)
     sentLinks.append(url)
     linkSessions.append(analyticsSessionID)
@@ -30,6 +32,11 @@ import Testing
     try checkpoint()
     sentNotes.append(operationID + ":" + text)
     noteSources.append(source)
+  }
+
+  func savePlace(_ place: PickedPlace, operationID: String, source: SaveSource?, checkpoint: () throws -> Void) throws {
+    try checkpoint()
+    sentPlaces.append("\(operationID):\(place.name):\(source?.rawValue ?? "")")
   }
 
   func savePhoto(_ photo: ImportPhoto, operationID: String, source: SaveSource, analyticsSessionID: String?, checkpoint: () throws -> Void) async throws -> String {
@@ -70,6 +77,25 @@ private final class RecordingPhotoMutations: PhotoMutationClient {
     #expect(saver.sentNotes == ["\(note.operationID):Café près du parc"])
     #expect(saver.noteSources == [.shareExtension])
     #expect(saver.sentLinks.isEmpty)
+  }
+}
+
+@MainActor @Test func pickedPlacesFromTheShareSheetAndSiriSaveAsPlacesNotNotes() async throws {
+  try await withShareInbox { inbox in
+    try inbox.activate("first")
+    let place = PickedPlace(name: "Tartine", city: "San Francisco", address: "600 Guerrero St", lat: 37.76, lng: -122.42,
+      category: "Bakery")
+    let shared = try place.payload(operationID: "place:a")
+    let spoken = try place.payload(operationID: "place:b", siri: true)
+    let stage = try inbox.stage(owner: "first")
+    try inbox.publish([shared, spoken], in: stage)
+    let saver = RecordingShareSaver()
+    let processor = ShareInboxProcessor(inbox: inbox, saver: saver)
+    var siriCalls = 0
+    #expect(try await processor.drain(owner: "first", deliverSiri: { _, _, _ in siriCalls += 1 }) == nil)
+    #expect(saver.sentPlaces.sorted() == ["place:a:Tartine:share_extension", "place:b:Tartine:siri"])
+    #expect(saver.sentNotes.isEmpty)
+    #expect(siriCalls == 0)
   }
 }
 
@@ -166,6 +192,7 @@ private final class RecordingPhotoMutations: PhotoMutationClient {
     let refusal = try #require(await processor.drain(owner: "first", observe: { events.append($0) }))
     #expect(refusal.copyKey == "freePlan.leftBody")
     #expect(refusal.requiresPro)
+    #expect(!refusal.canRetry)
     let delivery = try #require(refusal.share).delivery.get()
     #expect(delivery.operationID == link.operationID)
     let attempt = ShareInboxProcessor.Attempt(delivery)
@@ -187,8 +214,7 @@ private final class RecordingPhotoMutations: PhotoMutationClient {
   let gate = Gate()
   let transport = FakeTransport([.respond(SignInResponse())], gate: gate)
   let session = AuthSession(transport: transport, vault: MemoryVault())
-  let environment = try AppEnvironment(variant: .development, convexURL: URL(string: "http://127.0.0.1:1")!)
-  let backend = Backend(environment: environment, session: session)
+  let backend = try offlineBackend(session)
   await backend.start()
   #expect(backend.status == .signedOut)
 
@@ -379,5 +405,48 @@ private func queuePhoto(in inbox: ShareInbox) throws {
     #expect(events.contains(.linkShared(operationID: link.operationID, itemID: nil)))
     #expect(events.last == .saved(count: 1))
     #expect(try inbox.batches().isEmpty)
+  }
+}
+
+@MainActor @Test func savedLinksAreReportedInShareOrderEvenWhenAnotherShareFails() async throws {
+  try await withShareInbox { inbox in
+    for name in ["one", "two", "three"] {
+      try inbox.publish([InboxPayload(kind: .link, value: "https://example.com/" + name)], in: inbox.stage(owner: "first"))
+    }
+    var shareOrder: [String] = []
+    for (offset, batch) in try inbox.batches().sorted(by: { $0.lastPathComponent > $1.lastPathComponent }).enumerated() {
+      try FileManager.default.setAttributes([.creationDate: Date(timeIntervalSince1970: 1_000_000 + Double(offset))], ofItemAtPath: batch.path)
+      let manifest = try #require(inbox.manifests(in: batch).first)
+      shareOrder.append(try JSONDecoder().decode(InboxPayload.self, from: Data(contentsOf: manifest)).operationID)
+    }
+    let saver = RecordingShareSaver()
+    var calls = 0
+    saver.onLink = {
+      calls += 1
+      if calls == 2 { throw URLError(.notConnectedToInternet) }
+    }
+    var reported: [String] = []
+    let failure = try await ShareInboxProcessor(inbox: inbox, saver: saver).drain(owner: "first", observe: {
+      if case let .linkShared(operationID, _) = $0 { reported.append(operationID) }
+    })
+    #expect(failure != nil)
+    #expect(reported == [shareOrder[0], shareOrder[2]])
+  }
+}
+
+@MainActor @Test func onlyARefusalThatCanSucceedLaterOffersTryAgain() async throws {
+  try await withShareInbox { inbox in
+    try inbox.activate("first")
+    let stage = try inbox.stage(owner: "first")
+    try inbox.publish([InboxPayload(kind: .link, value: "https://example.com/first")], in: stage)
+    let saver = RecordingShareSaver()
+    let processor = ShareInboxProcessor(inbox: inbox, saver: saver)
+    saver.refuseLink = true
+    for (code, retry) in [("image_too_large", false), ("image_empty", false), ("photo_limit", false), ("boom", true)] {
+      saver.refusalCode = code
+      let refusal = try #require(await processor.drain(owner: "first", observe: { _ in }))
+      #expect(refusal.canRetry == retry, "\(code)")
+      #expect(!refusal.requiresPro)
+    }
   }
 }

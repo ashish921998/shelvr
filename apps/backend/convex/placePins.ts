@@ -375,12 +375,14 @@ export const storePins = internalMutation({
       args.cluesSearched,
       item,
     );
-    if (item.placesEdited || args.keepPins) {
-      await addPinsBesideOwnerPins(ctx, item, wanted, found);
-      return null;
-    }
-    if (args.preserveCoordinates) {
-      await addPinsBesideOwnerPins(ctx, item, wanted, found, true);
+    if (item.placesEdited || args.keepPins || args.preserveCoordinates) {
+      await addPinsBesideOwnerPins(
+        ctx,
+        item,
+        wanted,
+        found,
+        args.preserveCoordinates,
+      );
       return null;
     }
     const next = new Map<string, Pin>();
@@ -610,8 +612,8 @@ export const toIdentify = internalQuery({
 });
 
 /**
- * Names the places a shared list pinned at its own points: Apple's place id and category, taken only from a
- * match at that spot, so the pin itself never moves.
+ * Names the places a shared list or the person pinned at their own points: Apple's place id and category, taken
+ * only from a match at that spot, so the pin itself never moves.
  */
 export const identifyPins = internalAction({
   args: { itemId: v.id("items") },
@@ -653,6 +655,7 @@ export const identifyPins = internalAction({
       itemId: args.itemId,
       found: found.flat(),
       version,
+      preserveCoordinates: true,
     });
     return null;
   },

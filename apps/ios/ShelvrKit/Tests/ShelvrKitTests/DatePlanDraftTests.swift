@@ -119,6 +119,8 @@ func titlesADinnerByWhatComesAfter(category: String?, name: String, title: Strin
   let json = #"{"_id":"p","city":"Miami","date":"2026-12-19","stops":[{"name":"A","lat":1,"lng":2,"itemId":"i1"},{"name":"B","lat":1,"lng":2}]}"#
   let plan = try JSONDecoder().decode(SavedDatePlan.self, from: Data(json.utf8))
   #expect(plan.stops.map(\.itemId) == ["i1", nil])
+  #expect(plan.look == nil)
+  #expect(plan.evening.first?.artwork(dateKind: plan.kind) == "📍")
 }
 
 @Test func anEditPlansAroundASavedFirstStopAndAMoveKeepsEveryStop() throws {
@@ -143,4 +145,83 @@ func titlesADinnerByWhatComesAfter(category: String?, name: String, title: Strin
   #expect(!dessert.canReverse(evening))
   #expect(walk.canReverse(evening))
   #expect(!drinks.canReverse(Evening(first: 0, second: 7)))
+}
+
+@Test func aLockedFirstStopKeepsItsPlaceWhenASavedPlanHoldsTheOtherOrder() throws {
+  let date = try plan(kind: "lowkey", [stop("first", "Cafe A", lat: 1), stop("second", "Park B", lat: 2)])
+  let saved = [SavedDatePlan(_id: "p", city: "Miami", date: "2026-12-19", stops: [
+    .init(name: "Park B", lat: 2, lng: -80.2, area: nil), .init(name: "Cafe A", lat: 1, lng: -80.2, area: nil),
+  ])]
+  let stops = try #require(date.stops(Evening(first: 0, second: 1), reversed: false))
+  #expect(saved.holdsOtherOrder(of: stops, firstLocked: false))
+  #expect(!saved.holdsOtherOrder(of: stops, firstLocked: true))
+}
+
+@Test func calendarKeepsSharedCoffeeDateContextAndReversedArtwork() throws {
+  let json = """
+    {"_id":"p","city":"Miami","date":"2026-12-19","listId":"list","kind":"lowkey","stops":[
+      {"name":"Bayfront","lat":1,"lng":2,"category":"Park","slot":"second"},
+      {"name":"Panther","lat":3,"lng":4,"slot":"first"}]}
+    """
+  let saved = try JSONDecoder().decode(SavedDatePlan.self, from: Data(json.utf8))
+  let link = AppLink.savedDate(saved)
+  #expect(PlanRoutes.listID(link) == "list")
+  #expect(PlanRoutes.allowedWithoutPersonalAccess(link))
+  #expect(PlanRoutes.savedDateID(link) == "p")
+  #expect(saved.look == DateLook(titleKey: "datePlan.titleWalk", cover: "plan-coffee"))
+  let kind = try #require(saved.kind)
+  #expect(saved.evening.map { $0.placeKind(dateKind: kind) } == [.activities, .coffee])
+  #expect(saved.evening.first?.artwork(dateKind: kind) == "🌳")
+  let fields = try #require(saved.evening.first?.savedFields)
+  #expect(fields["slot"] as? String == "second")
+  #expect(fields["category"] as? String == "Park")
+}
+
+@Test func distinctVenuesAtOneAddressDoNotDiscardAnEdit() throws {
+  let json = #"{"_id":"p","city":"Miami","date":"2026-12-19","stops":[{"name":"Cafe","lat":1,"lng":2,"appleId":"A"}]}"#
+  let plan = try JSONDecoder().decode(SavedDatePlan.self, from: Data(json.utf8))
+  let other = EveningStop(slot: "first", source: "save", itemId: nil, name: "Cafe", lat: 1, lng: 2, appleId: "B", area: nil, why: nil)
+  #expect(!plan.matches([other]))
+  #expect(!plan.hasSamePlaces([other]))
+}
+
+@Test func aSavedDateKeepsItsTimeAndOlderRowsReadWithout() throws {
+  let json = #"{"_id":"p","city":"Paris","date":"2027-03-28","stops":[],"time":{"minute":1140,"timeZone":"Europe/Paris"}}"#
+  let plan = try JSONDecoder().decode(SavedDatePlan.self, from: Data(json.utf8))
+  #expect(plan.time == SavedDateTime(minute: 19 * 60, timeZone: "Europe/Paris"))
+  let older = try JSONDecoder().decode(SavedDatePlan.self, from: Data(#"{"_id":"p","city":"Paris","date":"2027-03-28","stops":[]}"#.utf8))
+  #expect(older.time == nil)
+  #expect(SavedDateTime(minute: 19 * 60, timeZone: "Europe/Paris").arguments.count == 2)
+  #expect(SavedDateTime(minute: 19 * 60).arguments.count == 1)
+}
+
+@Test func aNewSaveReplacesOnlyTheSamePlacesAtTheSameTimeOrWithoutOne() throws {
+  func saved(_ id: String, _ names: [String], minute: Int?) throws -> SavedDatePlan {
+    let stops = names.map { name in #"{"name":"\#(name)","lat":\#(name == "A" ? 1 : 2),"lng":-80.2}"# }
+    let time = minute.map { #","time":{"minute":\#($0)}"# } ?? ""
+    let json = #"{"_id":"\#(id)","city":"Miami","date":"2026-12-19","stops":[\#(stops.joined(separator: ","))]\#(time)}"#
+    return try JSONDecoder().decode(SavedDatePlan.self, from: Data(json.utf8))
+  }
+  let date = try plan(kind: "classic", [stop("first", "A", lat: 1), stop("second", "B", lat: 2)])
+  let stops = try #require(date.stops(Evening(first: 0, second: 1), reversed: false))
+  let seven = try saved("seven", ["A", "B"], minute: 19 * 60)
+  let nineReversed = try saved("nine", ["B", "A"], minute: 21 * 60)
+  let older = try saved("older", ["B", "A"], minute: nil)
+  let plans = [seven, nineReversed, older]
+  #expect(plans.plan(holding: stops, at: 19 * 60)?.id == "seven")
+  #expect(plans.plan(holding: stops, at: 21 * 60) == nil)
+  #expect(plans.planToReplace(with: stops, at: 21 * 60)?.id == "nine")
+  #expect(plans.planToReplace(with: stops, at: nil)?.id == "older")
+  #expect(plans.planToReplace(with: stops, at: 20 * 60)?.id == "older")
+  #expect([seven, nineReversed].planToReplace(with: stops, at: 20 * 60) == nil)
+  #expect([seven].planToReplace(with: stops, at: 21 * 60) == nil)
+}
+
+@Test func aDateTimeStaysOnTheCityClockAcrossDaylightSaving() throws {
+  let dinner = SavedDateTime(minute: 19 * 60, timeZone: "Europe/Paris")
+  let iso = ISO8601DateFormatter()
+  #expect(dinner.instant(on: try day("2027-03-27")) == iso.date(from: "2027-03-27T18:00:00Z"))
+  #expect(dinner.instant(on: try day("2027-03-28")) == iso.date(from: "2027-03-28T17:00:00Z"))
+  #expect(dinner.instant(on: try day("2027-10-31")) == iso.date(from: "2027-10-31T18:00:00Z"))
+  #expect(SavedDateTime(minute: 19 * 60).instant(on: try day("2027-03-28")) == nil)
 }

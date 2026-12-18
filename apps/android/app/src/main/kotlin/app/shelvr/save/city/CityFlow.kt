@@ -72,7 +72,7 @@ private fun CityDestination(route: CityRoute, navigator: CityNavigator, openOthe
         is CityRoute.City -> CityScreen(route.name, navigator, openOther)
         is CityRoute.Card -> CityCardScreen(route.city, navigator)
         is CityRoute.GoOut -> GoOutScreen(route.city, route.listId, route.from, navigator)
-        is CityRoute.DatePlan -> DatePlanScreen(route.city, route.listId, route.date?.let { PlanDay.parse(it) }, navigator)
+        is CityRoute.DatePlan -> DatePlanScreen(route.city, route.listId, route.date?.let { PlanDay.parse(it) }, navigator, openOther)
         is CityRoute.NewTrip -> NewTripScreen(route.city, route.listId, navigator)
         is CityRoute.BlankTrip -> BlankTripScreen(route.city, navigator)
         is CityRoute.Trip -> TripScreen(route.id, route.sharedOnly, navigator)

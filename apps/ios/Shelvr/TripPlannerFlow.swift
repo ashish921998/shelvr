@@ -16,13 +16,14 @@ struct TripPlannerFlow: View {
   @State private var request: Task<Void, Never>?
   @State private var visible = false
   @State private var savedCount: Int?
-  @State private var knownTrips: Set<String>?
-  @State private var lostRequest: TripSetup.PlanRequest?
+  @State private var planning = TripSetup.Submission<TripSetup.PlanRequest>()
+  @State private var creating = TripSetup.Submission<TripSetup.BlankRequest>()
 
   enum Phase: Equatable { case editing, planning, creating, failed(String, manual: Bool = false), empty }
 
-  init(city: String, listID: String?, open: @escaping (AppLink) -> Void) {
-    _setup = State(initialValue: TripSetup(city: city, listID: listID, countries: TripSetup.knownCountry(city).map { [$0] } ?? []))
+  init(city: String, listID: String?, start: PlanDay? = nil, include: TripInclude? = nil, open: @escaping (AppLink) -> Void) {
+    _setup = State(initialValue: TripSetup(city: city, listID: listID, countries: TripSetup.knownCountry(city).map { [$0] } ?? [],
+      start: start?.localDate(), include: include))
     self.open = open
   }
 
@@ -151,6 +152,12 @@ struct TripPlannerFlow: View {
         Divider().overlay(palette.border)
         TripReviewRow(label: copy("tripSetup.reviewStay"), value: setup.stay?.name ?? copy("tripSetup.addStay"),
           symbol: "bed.double", placeholder: setup.stay == nil) { setup.revisit(.stay) }
+        if let include = setup.include {
+          Divider().overlay(palette.border)
+          TripReviewRow(label: copy("tripSetup.reviewInclude"), value: include.name, symbol: "mappin", removes: true) {
+            setup.include = nil
+          }
+        }
       }
       .background(palette.surface, in: RoundedRectangle(cornerRadius: ShelvrStyle.Radius.card, style: .continuous))
       .overlay { RoundedRectangle(cornerRadius: ShelvrStyle.Radius.card, style: .continuous).strokeBorder(palette.border) }
@@ -270,33 +277,22 @@ struct TripPlannerFlow: View {
   }
 
   private func plan() async throws {
-    guard let days = setup.dayCount, let account = backend.userID else { return }
-    let request = setup.planRequest
+    guard let days = setup.dayCount, backend.userID != nil else { return }
+    guard !backend.isOffline else {
+      phase = .failed(copy("errors.connection"))
+      return
+    }
+    let operationID = planning.operationID(for: setup.planRequest)
     phase = .planning
-    let existing: String?
-    do {
-      existing = try await tripMadeByLostAttempt(days: days)
-    } catch {
-      phase = Task.isCancelled ? .editing : .failed(copy("tripPlanner.failed"))
-      return
-    }
-    guard backend.userID == account, !Task.isCancelled else {
-      phase = .editing
-      return
-    }
-    if let existing {
-      phase = .editing
-      if visible, let route = AppLink("/trip-plan/" + existing) { open(route) }
-      return
-    }
     Analytics.capture("trip_plan_started", ["days": days, "pace": setup.pace, "interest_count": setup.planInterests.count,
       "dated": setup.startDate != nil, "has_stay": setup.stay != nil, "saved_city": (savedCount ?? 0) > 0])
     do {
       let result = try await backend.planTrip(city: setup.city, days: days, pace: setup.pace, interests: setup.planInterests,
-        start: setup.startDate.map(BlankTrip.dateKey), stay: setup.stay, locale: copy.locale, listID: setup.listID)
+        start: setup.startDate.map(BlankTrip.dateKey), stay: setup.stay, locale: copy.locale, listID: setup.listID,
+        include: setup.include, operationID: operationID)
       Analytics.capture("trip_plan_made", ["days": days, "pace": setup.pace, "saves": result.saves,
         "suggested": result.suggested, "made": result.tripId != nil])
-      lostRequest = nil
+      if result.tripId != nil { planning.finish() }
       guard !Task.isCancelled, visible else {
         phase = .editing
         return
@@ -312,40 +308,47 @@ struct TripPlannerFlow: View {
       Analytics.capture("trip_plan_failed", ["reason": reason])
       phase = .editing
       if SaveFailure(error) == .proRequired { throw error }
-      lostRequest = reason == "error" ? request : nil
       if !Task.isCancelled {
         phase = .failed(copy(reason == "rate_limited" ? "tripPlanner.rateLimited" : "tripPlanner.failed"))
       }
     }
   }
 
-  private func tripMadeByLostAttempt(days: Int) async throws -> String? {
-    for try await page in backend.tripsPage(after: nil, live: true) {
-      if let known = knownTrips, lostRequest == setup.planRequest {
-        return page.madeSince(known, city: setup.city, days: days, start: setup.startDate.map(BlankTrip.dateKey))?.id
-      }
-      knownTrips = Set(page.page.map(\.id))
-      return nil
-    }
-    throw CancellationError()
-  }
-
   private func setUpMyself() {
     guard !busy, visible, setup.canSetUpMyself else { return }
-    if setup.countries.isEmpty {
-      askingCountry = true
-      return
+    request = Task {
+      if setup.countries.isEmpty {
+        guard !backend.isOffline else {
+          phase = .failed(copy("errors.connection"), manual: true)
+          return
+        }
+        phase = .creating
+        let code = await backend.tripCityCountry(setup.city, locale: copy.locale)
+        phase = .editing
+        guard !Task.isCancelled, visible else { return }
+        guard let code else {
+          askingCountry = true
+          return
+        }
+        setup.chooseCountries([code], keepingCity: true)
+      }
+      await createBlankTrip()
     }
-    request = Task { await createBlankTrip() }
   }
 
   private func createBlankTrip() async {
     guard visible, let days = setup.dayCount, !setup.countries.isEmpty else { return }
+    guard !backend.isOffline else {
+      phase = .failed(copy("errors.connection"), manual: true)
+      return
+    }
+    let operationID = creating.operationID(for: setup.blankRequest)
     phase = .creating
     let name = BlankTrip.limitedName(copy("tripPlanner.tripTitle", ["city": placeName]))
     do {
       let id = try await backend.createBlankTrip(name: name, countries: setup.countries, city: setup.city, days: days,
-        start: setup.startDate, stay: setup.stay, cover: nil)
+        start: setup.startDate, stay: setup.stay, cover: nil, include: setup.include, operationID: operationID)
+      creating.finish()
       Analytics.capture("trip_blank_created", ["days": days, "dated": setup.startDate != nil, "has_stay": setup.stay != nil])
       phase = .editing
       if !Task.isCancelled, visible, let link = AppLink("/trip-plan/" + id) { open(link) }
@@ -367,6 +370,7 @@ private struct TripReviewRow: View {
   let value: String
   let symbol: String
   var placeholder = false
+  var removes = false
   let edit: (() -> Void)?
 
   @Environment(\.copy) private var copy
@@ -385,7 +389,8 @@ private struct TripReviewRow: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         if edit != nil {
-          Image(systemName: placeholder ? "plus" : "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(palette.muted)
+          Image(systemName: removes ? "xmark" : placeholder ? "plus" : "chevron.right").font(.footnote.weight(.semibold))
+            .foregroundStyle(palette.muted)
             .accessibilityHidden(true)
         }
       }
@@ -395,7 +400,7 @@ private struct TripReviewRow: View {
     .buttonStyle(HomeChromePressStyle())
     .disabled(edit == nil)
     .accessibilityElement(children: .combine)
-    .accessibilityHint(edit == nil ? "" : copy("tripSetup.changeAnswer"))
+    .accessibilityHint(edit == nil ? "" : copy(removes ? "tripSetup.removeInclude" : "tripSetup.changeAnswer"))
   }
 }
 

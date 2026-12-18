@@ -12,7 +12,7 @@ let package = Package(
   products: [.library(name: "ShelvrKit", targets: ["ShelvrKit"]),
     .library(name: "ShelvrInbox", targets: ["ShelvrInbox"])],
   dependencies: [
-    .package(url: "https://github.com/get-convex/convex-swift", exact: "0.8.2")
+    .package(url: "https://github.com/get-convex/convex-swift", exact: "0.9.0")
   ],
   targets: [
     .target(name: "ShelvrInbox"),

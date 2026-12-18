@@ -47,6 +47,8 @@ public enum TripEdit {
     }
   }
 
+  public static func confirmsInvite(existing token: String?) -> Bool { token == nil }
+
   public static func renamed(_ input: String, from current: String?) -> Bool {
     let name = input.split(whereSeparator: \.isWhitespace).joined(separator: " ")
     return name != (current ?? "")
@@ -63,7 +65,7 @@ extension Backend {
   }
 
   public func searchTripPlaces(_ id: String, query: String, locale: String) async throws -> TripMatches {
-    try await client.action("tripPlanner:searchTripPlaces", with: ["tripId": id, "query": query, "locale": locale])
+    try await client.readOnlyAction("tripPlanner:searchTripPlaces", with: ["tripId": id, "query": query, "locale": locale])
   }
 
   public func addTripStop(_ id: String, day: Int, choice: TripPlaceChoice) async throws {
@@ -93,8 +95,10 @@ extension Backend {
     try await client.mutation("tripPlannerData:setTripStay", with: args)
   }
 
-  public func setTripStartDate(_ id: String, from: String, to: String) async throws {
-    try await client.mutation("tripPlannerData:setTripStartDate", with: ["tripId": id, "from": from, "to": to])
+  public func setTripStartDate(_ id: String, from: String?, to: String) async throws {
+    var args = ["tripId": id, "to": to]
+    args["from"] = from
+    try await client.mutation("tripPlannerData:setTripStartDate", with: args)
   }
 
   public func setTripDays(_ id: String, from: Int, to: Int) async throws {

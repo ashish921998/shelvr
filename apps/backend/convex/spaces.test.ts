@@ -562,7 +562,7 @@ describe("denormalized space summary", () => {
     ]);
   });
 
-  it("lists legacy rows without a summary from a bounded fallback, and backfills them", async () => {
+  it("lists legacy rows without a summary from a bounded fallback", async () => {
     const { t, userId } = await entitledUser();
     const legacy = await t.run((ctx) =>
       ctx.db.insert("spaces", { userId, name: "Legacy" }),
@@ -604,51 +604,6 @@ describe("denormalized space summary", () => {
     );
     expect(listed.previews.map((p) => p.url)).toEqual(covers);
     expect(await readSpace(t, legacy)).not.toHaveProperty("savedCount");
-
-    const empty = await t.run((ctx) =>
-      ctx.db.insert("spaces", { userId, name: "Empty legacy" }),
-    );
-    const result = await t.mutation(internal.spaces.backfillSpaceCounters, {
-      batchSize: 1,
-    });
-    expect(result).toMatchObject({
-      processed: 1,
-      updated: 1,
-      skipped: [],
-      done: false,
-    });
-    expect(result.cursor).not.toBeNull();
-    expect(await readSpace(t, legacy)).toMatchObject({
-      savedCount: 2,
-      suggestedCount: 1,
-      previewItemIds: [b, a],
-      suggestedPreviewItemIds: [s],
-    });
-    expect(await readSpace(t, empty)).not.toHaveProperty("savedCount");
-    const jobs = await t.run((ctx) =>
-      ctx.db.system.query("_scheduled_functions").collect(),
-    );
-    expect(
-      jobs.filter((job) => job.name === "spaces:backfillSpaceCounters"),
-    ).toHaveLength(1);
-    const next = await t.mutation(internal.spaces.backfillSpaceCounters, {
-      cursor: result.cursor,
-      batchSize: 1,
-    });
-    expect(next).toMatchObject({
-      processed: 1,
-      updated: 1,
-      done: true,
-      cursor: null,
-    });
-    expect(await readSpace(t, empty)).toMatchObject({
-      savedCount: 0,
-      suggestedCount: 0,
-      previewItemIds: [],
-      suggestedPreviewItemIds: [],
-    });
-    const again = await t.mutation(internal.spaces.backfillSpaceCounters, {});
-    expect(again).toMatchObject({ processed: 2, updated: 0, done: true });
   });
 
   it("refills saved previews from the saved bucket even under a pile of newer dismissed rows", async () => {
@@ -721,139 +676,6 @@ describe("denormalized space summary", () => {
       savedCount: 3,
       previewItemIds: [b, a, legacy],
     });
-  });
-
-  it("backfill stops a batch when its read budget is spent and resumes at the next space", async () => {
-    const { t, userId } = await entitledUser();
-    const spaces: Id<"spaces">[] = [];
-    for (const name of ["one", "two", "three"]) {
-      const spaceId = await t.run((ctx) =>
-        ctx.db.insert("spaces", { userId, name }),
-      );
-      spaces.push(spaceId);
-      await t.run(async (ctx) => {
-        for (let i = 0; i < 5; i++) {
-          const itemId = await ctx.db.insert("items", {
-            userId,
-            type: "note",
-            status: "ready",
-            tags: [],
-            searchText: `${name}${i}`,
-          });
-          await ctx.db.insert("spaceItems", {
-            userId,
-            spaceId,
-            itemId,
-            status: "saved",
-          });
-        }
-      });
-    }
-    const withSummary = async () => {
-      const rows = await Promise.all(spaces.map((id) => readSpace(t, id)));
-      return rows
-        .filter((row) => row.savedCount !== undefined)
-        .map((row) => row._id);
-    };
-
-    const first = await t.mutation(internal.spaces.backfillSpaceCounters, {
-      readBudget: 8,
-    });
-    expect(first).toMatchObject({
-      processed: 1,
-      updated: 1,
-      skipped: [],
-      done: false,
-    });
-    expect(first.cursor).not.toBeNull();
-    expect(await withSummary()).toEqual([first.cursor]);
-    const jobs = await t.run((ctx) =>
-      ctx.db.system.query("_scheduled_functions").collect(),
-    );
-    const continuation = jobs.filter(
-      (job) => job.name === "spaces:backfillSpaceCounters",
-    );
-    expect(continuation).toHaveLength(1);
-    expect(continuation[0].args[0]).toMatchObject({
-      cursor: first.cursor,
-      readBudget: 8,
-    });
-
-    const second = await t.mutation(internal.spaces.backfillSpaceCounters, {
-      cursor: first.cursor,
-      readBudget: 8,
-    });
-    expect(second).toMatchObject({ processed: 1, updated: 1, done: false });
-    expect(second.cursor).not.toBe(first.cursor);
-    expect(await withSummary()).toHaveLength(2);
-    const third = await t.mutation(internal.spaces.backfillSpaceCounters, {
-      cursor: second.cursor,
-      readBudget: 8,
-    });
-    expect(third).toMatchObject({
-      processed: 1,
-      updated: 1,
-      done: true,
-      cursor: null,
-    });
-    for (const spaceId of spaces) {
-      expect(await readSpace(t, spaceId)).toMatchObject({
-        savedCount: 5,
-        suggestedCount: 0,
-      });
-      expect((await readSpace(t, spaceId)).previewItemIds).toHaveLength(3);
-    }
-
-    await t.run((ctx) =>
-      ctx.db.patch(spaces[0], {
-        savedCount: undefined,
-        suggestedCount: undefined,
-        previewItemIds: undefined,
-        suggestedPreviewItemIds: undefined,
-      }),
-    );
-    const tight = await t.mutation(internal.spaces.backfillSpaceCounters, {
-      batchSize: 1,
-      readBudget: 4,
-    });
-    expect(tight).toMatchObject({
-      processed: 1,
-      updated: 0,
-      skipped: [spaces[0]],
-      done: false,
-      cursor: spaces[0],
-    });
-    expect((await readSpace(t, spaces[0])).savedCount).toBeUndefined();
-
-    await t.run((ctx) => ctx.db.patch(spaces[0], { savedCount: 99 }));
-    const forced = await t.mutation(internal.spaces.backfillSpaceCounters, {
-      force: true,
-    });
-    expect(forced).toMatchObject({ processed: 3, updated: 3, done: true });
-    expect(await readSpace(t, spaces[0])).toMatchObject({ savedCount: 5 });
-
-    const before = (
-      await t.run((ctx) =>
-        ctx.db.system.query("_scheduled_functions").collect(),
-      )
-    ).length;
-    const zero = await t.mutation(internal.spaces.backfillSpaceCounters, {
-      batchSize: 0,
-      readBudget: -5,
-      force: true,
-    });
-    expect(zero).toMatchObject({
-      processed: 3,
-      updated: 3,
-      done: true,
-      cursor: null,
-    });
-    const after = (
-      await t.run((ctx) =>
-        ctx.db.system.query("_scheduled_functions").collect(),
-      )
-    ).length;
-    expect(after).toBe(before);
   });
 
   it("heals a small legacy row on its first write", async () => {

@@ -6,6 +6,7 @@ on:
       - "apps/ios/**"
       - "locales/*.json"
       - "apps/backend/convex/testdata/push/**"
+      - "apps/backend/convex/model/tripCountries.json"
       - ".github/workflows/swift-ios.yml"
   push:
     branches: [main]
@@ -13,6 +14,7 @@ on:
       - "apps/ios/**"
       - "locales/*.json"
       - "apps/backend/convex/testdata/push/**"
+      - "apps/backend/convex/model/tripCountries.json"
       - ".github/workflows/swift-ios.yml"
   workflow_dispatch:
 

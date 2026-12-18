@@ -100,6 +100,32 @@ class BackendTest {
     }
 
     @Test
+    fun aSessionThatCannotBeReadAtLaunchIsOfflineNotSignedOutAndRestoresOnTheNextStart() = runTest {
+        vault.tokens = tokens("a")
+        vault.canRead = false
+        val (backend, connection) = backend(FakeTransport(respond(tokens("b"))))
+        backend.start()
+        assertEquals(Backend.State.Offline, backend.state.value)
+        assertEquals(0, connection.logins)
+        assertEquals(tokens("a"), vault.tokens)
+
+        vault.canRead = true
+        backend.start()
+        assertEquals(Backend.State.SignedIn("userb"), backend.state.value)
+    }
+
+    @Test
+    fun signingOutFromAnUnreadableSessionForgetsItAndEndsSignedOut() = runTest {
+        vault.tokens = tokens("a")
+        vault.canRead = false
+        val (backend) = backend(FakeTransport())
+        backend.start()
+        backend.signOut()
+        assertEquals(Backend.State.SignedOut, backend.state.value)
+        assertNull(vault.tokens)
+    }
+
+    @Test
     fun aStoredSessionThatCannotConnectIsOfflineAndRetriesOnTheNextStart() = runTest {
         vault.tokens = tokens("a")
         val (backend, connection) = backend(FakeTransport(respond(tokens("b"))))

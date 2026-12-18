@@ -5,6 +5,8 @@ struct GoOutView: View {
   let city: String
   let listID: String?
   let date: PlanDay?
+  var first: DateStart?
+  var include: TripInclude?
   let from: String
   let open: (AppLink) -> Void
   @Environment(Backend.self) private var backend
@@ -15,6 +17,8 @@ struct GoOutView: View {
   @State private var picking = false
   @State private var noSpot = false
   @State private var pickFailed = false
+  @State private var startable: DateStart?
+  @State private var startHere = false
 
   var body: some View {
     ScrollView {
@@ -28,13 +32,27 @@ struct GoOutView: View {
           }
         }
         .padding(.bottom, ShelvrStyle.Space.related)
+        if let chosen = startable?.name ?? tripInclude?.name {
+          Toggle(isOn: $startHere) {
+            VStack(alignment: .leading, spacing: 2) {
+              Text(copy("goOut.include", ["name": chosen])).font(.subheadline.weight(.semibold))
+              Text(copy(startable == nil ? "goOut.includeTripOnly" : tripInclude == nil ? "goOut.includeDateOnly" : "goOut.includeBoth"))
+                .font(.footnote).foregroundStyle(palette.muted)
+            }
+          }
+          .tint(palette.honey)
+        }
         choice(.date, copy("homePlaces.planDate"), copy("goOut.dateDetail")) {
-          Analytics.capture("city_plan_started", ["kind": "date", "when": date == nil ? "tonight" : "day", "from": from])
-          open(.plan(.evening(date), city: city, listID: listID))
+          let anchor = startHere ? startable : nil
+          Analytics.capture("city_plan_started", ["kind": "date", "when": date == nil ? "tonight" : "day", "from": from,
+            "first_spot": anchor != nil])
+          open(.plan(.evening(date), city: city, listID: listID, first: anchor))
         }
         choice(.trip, copy("homePlaces.planTrip"), copy("goOut.tripDetail")) {
-          Analytics.capture("city_plan_started", ["kind": "trip", "when": "days", "from": from])
-          open(.plan(.trip, city: city, listID: listID))
+          let chosen = startHere ? tripInclude : nil
+          Analytics.capture("city_plan_started", ["kind": "trip", "when": "days", "from": from, "dated": date != nil,
+            "first_spot": chosen != nil])
+          open(.plan(.trip(date), city: city, listID: listID, include: chosen))
         }
         if listID == nil {
           choice(.pin, copy("goOut.quickPick"), copy("goOut.quickPickBody"), busy: picking) { Task { await pickSpot() } }
@@ -56,7 +74,14 @@ struct GoOutView: View {
     .task {
       if !opened { opened = true; Analytics.capture("go_out_opened", ["shared": listID != nil, "from": from]) }
     }
+    .task(id: first) {
+      guard let first else { return }
+      do { for try await starts in backend.dateStarts(city: city, listID: listID) { startable = first.matching(in: starts); break } }
+      catch { if !Task.isCancelled { Analytics.failure("go_out_first_spot_failed") } }
+    }
   }
+
+  private var tripInclude: TripInclude? { listID == nil ? include : nil }
 
   private func choice(_ icon: ClayIcon, _ title: String, _ detail: String, busy: Bool = false, action: @escaping () -> Void) -> some View {
     let shape = RoundedRectangle(cornerRadius: ShelvrStyle.Radius.action, style: .continuous)

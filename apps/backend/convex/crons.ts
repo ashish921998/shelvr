@@ -115,4 +115,11 @@ crons.interval(
   {},
 );
 
+crons.interval(
+  "resume stalled invite grants",
+  { hours: 6 },
+  internal.invites.resumeStalledGrants,
+  {},
+);
+
 export default crons;

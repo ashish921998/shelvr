@@ -30,9 +30,20 @@ import Testing
   #expect(!TripEdit.renamed(" ", from: nil))
 }
 
-@MainActor @Test func tripShareLinksPointAtTheDeploymentSite() throws {
-  let backend = Backend(environment: try AppEnvironment(variant: .development, convexURL: URL(string: "https://quiet-otter-123.convex.cloud")!))
-  #expect(backend.tripShareURL(token: "abc123")?.absoluteString == "https://quiet-otter-123.convex.site/trip/shared/abc123")
-  let local = Backend(environment: try AppEnvironment(variant: .development, convexURL: URL(string: "http://127.0.0.1:3210")!))
+@Test func tripShareLinksPointAtTheDeploymentSite() throws {
+  let cloud = try AppEnvironment(variant: .development, convexURL: URL(string: "https://quiet-otter-123.convex.cloud")!)
+  #expect(cloud.tripShareURL(token: "abc123")?.absoluteString == "https://quiet-otter-123.convex.site/trip/shared/abc123")
+  let local = try AppEnvironment(variant: .development, convexURL: URL(string: "http://127.0.0.1:3210")!)
   #expect(local.tripShareURL(token: "abc123") == nil)
+}
+
+@MainActor @Test func tripInviteSharesTheExistingLinkWithoutCreatingOne() async throws {
+  let backend = try offlineBackend(convexURL: "https://quiet-otter-123.convex.cloud")
+  let url = try await backend.tripInviteURL("trip", existing: "abc123")
+  #expect(url.absoluteString == "https://quiet-otter-123.convex.site/trip/shared/abc123")
+}
+
+@Test func inviteConfirmsOnlyBeforeMakingANewPublicLink() {
+  #expect(TripEdit.confirmsInvite(existing: nil))
+  #expect(!TripEdit.confirmsInvite(existing: "abc123"))
 }

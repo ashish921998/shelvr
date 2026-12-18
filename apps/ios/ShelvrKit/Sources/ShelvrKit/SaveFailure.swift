@@ -49,3 +49,9 @@ func saveErrorCode(_ error: any Error) -> String? {
   guard case let ClientError.ConvexError(data) = error else { return nil }
   return (try? JSONDecoder().decode(Failure.self, from: Data(data.utf8)))?.code
 }
+
+func lostConnection(_ error: any Error) -> Bool {
+  guard case let ClientError.ServerError(message) = error else { return false }
+  return message.contains("Connection lost while action was in flight")
+    || message.contains("Authentication changed before the request completed")
+}

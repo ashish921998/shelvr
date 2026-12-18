@@ -13,6 +13,10 @@
     <string name="tripPlanner_stopNote" formatted="false">メモ（任意）</string>
     <string name="tripPlanner_stopNoteExample" formatted="false">予約情報やリマインダーを追加</string>
     <string name="tripShare_title" formatted="false">旅行を共有</string>
+    <string name="tripShare_invite" formatted="false">招待</string>
+    <string name="tripShare_inviteHint" formatted="false">この旅行の閲覧専用リンクを共有します。</string>
+    <string name="tripShare_confirmTitle" formatted="false">閲覧専用リンクを共有しますか？</string>
+    <string name="tripShare_confirmAction" formatted="false">リンクを作成</string>
     <string name="tripShare_create" formatted="false">リンクを知っている人は予定の立ち寄り先、時刻、メモを閲覧できます。リンクはいつでも無効にできます。</string>
     <string name="tripShare_active" formatted="false">閲覧専用リンクは有効です。予定の立ち寄り先、時刻、メモを表示します。</string>
     <string name="tripShare_revoke" formatted="false">リンクを無効にする</string>
@@ -59,11 +63,7 @@
     <string name="item_savedPhoto" formatted="false">保存した写真</string>
     <string name="item_untitled" formatted="false">無題</string>
     <string name="pro_viewPlans" formatted="false">Proプランを見る</string>
-    <string name="errors_productPhoto" formatted="false">この写真は商品検索に使えません。有効な小さい画像を保存してください。</string>
-    <string name="products_finding" formatted="false">リンクを検索中…</string>
     <string name="products_shop" formatted="false">買い物</string>
-    <string name="products_retry" formatted="false">リンク検索を再試行</string>
-    <string name="products_noMatches" formatted="false">一致なし — 再検索</string>
     <string name="item_untitledItem" formatted="false">無題の項目</string>
     <string name="notifications_weeklyShelf" formatted="false">今週のシェルフ</string>
     <string name="notifications_trialChannel" formatted="false">トライアルのリマインダー</string>
@@ -332,7 +332,6 @@
     <string name="item_goneTitle" formatted="false">削除済み</string>
     <string name="item_goneBody" formatted="false">この保存項目はもう存在しません。</string>
     <string name="item_copyLink" formatted="false">リンクをコピー</string>
-    <string name="products_findLinks" formatted="false">リンクを検索</string>
     <string name="common_dismiss" formatted="false">非表示にする</string>
     <string name="spaces_undoAdd" formatted="false">スペースへの追加を取り消す</string>
     <string name="spaces_gone" formatted="false">このスペースはもう存在しません。</string>
@@ -575,6 +574,7 @@
     <string name="map_emptyTitle" formatted="false">まだ地図に場所がありません</string>
     <string name="map_emptyBody" formatted="false">場所が紹介されているリールやTikTokを共有すると、ここに表示されます。</string>
     <string name="map_discoverZoomHint" formatted="false">拡大すると、ほかのおすすめスポットが表示されます。</string>
+    <string name="map_discoverEmpty" formatted="false">このエリアにはまだおすすめがありません。</string>
     <string name="navigation_searchHeader" formatted="false">検索</string>
     <string name="search_placeholder" formatted="false">保存した項目を検索</string>
     <string name="search_clear" formatted="false">検索をクリア</string>
@@ -935,7 +935,6 @@
     <string name="onboardingSummary_keep" formatted="false">マップを保存</string>
     <string name="onboardingSummary_keepPreview" formatted="false">マップを始める</string>
     <string name="onboardingSummary_bodyPreview" formatted="false">マップのプレビューです。リールをShelvrに共有すると、そのスポットがここに入ります。</string>
-    <string name="onboardingAllSet_title" formatted="false">準備ができました。</string>
     <string name="onboardingAllSet_bodyDate" formatted="false">%{city}のデートは、地図から始まります。</string>
     <string name="onboardingAllSet_bodyTrip" formatted="false">%{city}への旅は、地図から始まります。</string>
     <string name="onboardingAllSet_bodyShare" formatted="false">リールをShelvrに共有すると、スポットが地図に載ります。</string>
@@ -985,6 +984,21 @@
     <string name="setup_instagramBody" formatted="false">リールを共有するか、スポットのスクリーンショットを保存します。</string>
     <string name="setup_paste" formatted="false">リストを貼り付ける</string>
     <string name="setup_pasteBody" formatted="false">メモにスポットがある？ここに貼り付けましょう。</string>
+    <string name="howToShare_title" formatted="false">どのアプリからでも保存</string>
+    <string name="howToShare_lead" formatted="false">気になるスポットを見つけたら、共有メニューからShelvrに送りましょう。スポットを見つけてマップにピンを立てます。</string>
+    <string name="howToShare_share" formatted="false">共有をタップ</string>
+    <string name="howToShare_shareBody" formatted="false">多くのアプリでは矢印か紙飛行機のアイコンです。</string>
+    <string name="howToShare_more" formatted="false">Shelvrがない場合は「その他」</string>
+    <string name="howToShare_moreBody" formatted="false">アプリの列を最後までスワイプします。</string>
+    <string name="howToShare_pick" formatted="false">Shelvrをタップ</string>
+    <string name="howToShare_pickBody" formatted="false">これで完了。スポットがマップに追加されます。</string>
+    <string name="howToShare_sourcesTitle" formatted="false">対応アプリ</string>
+    <string name="howToShare_tiktokBody" formatted="false">動画の横にある共有の矢印をタップします。</string>
+    <string name="howToShare_instagramBody" formatted="false">紙飛行機をタップし、「共有先…」を選びます。</string>
+    <string name="howToShare_screenshot" formatted="false">スクリーンショット</string>
+    <string name="howToShare_screenshotBody" formatted="false">写真アプリから共有します。画像からスポット名を読み取ります。</string>
+    <string name="howToShare_mapsBody" formatted="false">スポットを共有するか、リストをまるごと貼り付けます。</string>
+    <string name="howToShare_addScreenshot" formatted="false">スクリーンショットを追加</string>
     <string name="onboarding_openerSaveTitle" formatted="false">保存したら、</string>
     <string name="onboarding_openerSaveAccent" formatted="false">出かけよう。</string>
     <string name="onboarding_openerSaveBody" formatted="false">TikTokやリールをシェア。Shelvrが場所を見つけます。</string>
@@ -1025,6 +1039,11 @@
     <string name="map_kindShopping" formatted="false">ショッピング</string>
     <string name="map_kindStay" formatted="false">宿泊</string>
     <string name="map_filters" formatted="false">場所を絞り込む</string>
+    <string name="map_scope" formatted="false">表示</string>
+    <string name="map_scopeAll" formatted="false">すべての場所</string>
+    <string name="map_scopeThisSave" formatted="false">この項目</string>
+    <string name="map_scopeMine" formatted="false">保存した場所</string>
+    <string name="map_scopeDiscover" formatted="false">おすすめ</string>
     <string name="map_filterAll" formatted="false">すべて</string>
     <string name="map_clearCategoryFilters" formatted="false">クリア</string>
     <string name="map_visitStatus" formatted="false">訪問状況</string>
@@ -1168,6 +1187,12 @@
         <item quantity="other">ほか%{formattedCount}件のスポット</item>
     </plurals>
     <string name="share_showLess" formatted="false">閉じる</string>
+    <plurals name="share_placesIn" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">%{city}の%{formattedCount}か所</item>
+    </plurals>
+    <plurals name="share_placesMapped" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">地図上の%{formattedCount}か所</item>
+    </plurals>
     <plurals name="spots_count" tools:ignore="ImpliedQuantity,UnusedQuantity">
         <item quantity="other">この保存から%{formattedCount}件のスポット</item>
     </plurals>
@@ -1176,6 +1201,13 @@
     <string name="spots_noneLeft" formatted="false">この保存に残っている場所はありません</string>
     <string name="spots_fixPlaces" formatted="false">場所が違う・足りない場合</string>
     <string name="spots_addMissing" formatted="false">足りない場所がある場合</string>
+    <string name="spots_cityNotSet" formatted="false">都市が未設定</string>
+    <string name="spots_notOnMap" formatted="false">まだ地図にありません</string>
+    <string name="spots_placesFailed" formatted="false">一部の場所を読み込めませんでした</string>
+    <plurals name="spots_unmapped" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">%{formattedCount}件はまだ地図にありません</item>
+    </plurals>
+    <string name="spots_showOnMap" formatted="false">地図で見る</string>
     <string name="placeCategory_restaurant" formatted="false">レストラン</string>
     <string name="placeCategory_foodMarket" formatted="false">食料品店</string>
     <string name="placeCategory_cafe" formatted="false">カフェ</string>
@@ -1694,6 +1726,8 @@
     <string name="tripSetup_reviewWhen" formatted="false">いつ</string>
     <string name="tripSetup_reviewLikes" formatted="false">好きなもの</string>
     <string name="tripSetup_reviewStay" formatted="false">宿泊先</string>
+    <string name="tripSetup_reviewInclude" formatted="false">必ず含める</string>
+    <string name="tripSetup_removeInclude" formatted="false">この場所なしで旅行を計画します</string>
     <string name="tripSetup_addStay" formatted="false">宿泊先を追加</string>
     <string name="tripSetup_planForMe" formatted="false">おまかせで計画</string>
     <string name="tripSetup_setUpMyself" formatted="false">自分で組み立てる</string>
@@ -1712,6 +1746,10 @@
     <string name="tripPlanner_editStay" formatted="false">宿泊先を変更</string>
     <string name="goOut_title" formatted="false">%{city}でおでかけ</string>
     <string name="goOut_forDay" formatted="false">%{day}の予定</string>
+    <string name="goOut_include" formatted="false">%{name}を含める</string>
+    <string name="goOut_includeBoth" formatted="false">デートの最初のスポット、または旅行のいずれかの日に入ります。</string>
+    <string name="goOut_includeDateOnly" formatted="false">デートの最初のスポットに入ります。</string>
+    <string name="goOut_includeTripOnly" formatted="false">旅行ではいずれかの日に入ります。デートはここから始められません。</string>
     <string name="goOut_viewCalendar" formatted="false">カレンダーを見る</string>
     <string name="goOut_noSpotBody" formatted="false">まず%{city}のスポットをいくつか保存しましょう。</string>
     <string name="calendar_planDateOrTrip" formatted="false">デートか旅行を計画</string>
@@ -1722,7 +1760,7 @@
     <string name="datePlan_when" formatted="false">日時</string>
     <string name="datePlan_startTime" formatted="false">開始時刻</string>
     <string name="datePlan_addTime" formatted="false">時刻を追加</string>
-    <string name="datePlan_timeNote" formatted="false">時刻は招待メッセージに入ります。カレンダーには日付が残ります。</string>
+    <string name="datePlan_timeNote" formatted="false">時刻は%{city}の現地時間です。時刻は招待メッセージに入り、このデートに保存されます。</string>
     <string name="datePlan_twoStops" formatted="false">2つのスポット</string>
     <string name="datePlan_reverse" formatted="false">順番を入れ替え</string>
     <string name="datePlan_unlockFirst" formatted="false">最初のスポットの固定を解除</string>
@@ -1736,4 +1774,58 @@
     <string name="datePlan_savedGone" formatted="false">このデートはもうカレンダーにありません。</string>
     <string name="datePlan_stop" formatted="false">スポット%{number}</string>
     <string name="tripPlanner_showUnplanned" formatted="false">未定の場所を地図に表示</string>
+    <string name="friendInvite_row" formatted="false">友だちを招待</string>
+    <string name="friendInvite_title" formatted="false">Shelvrを紹介してProをもらおう</string>
+    <string name="friendInvite_body" formatted="false">コードをシェアしましょう。友だちがそのコードで登録し、2日目に場所を保存すると、Proが1か月無料になります。</string>
+    <string name="friendInvite_limit" formatted="false">12か月間で最大3か月までもらえます。各枠は使ってから1年後にまた空きます。</string>
+    <string name="friendInvite_slotsSummary" formatted="false">過去12か月の無料月：%{cap}か月中%{claimed}か月を使用</string>
+    <string name="friendInvite_slotMonth" formatted="false">1か月</string>
+    <string name="friendInvite_slotClaimed" formatted="false">使用済み</string>
+    <string name="friendInvite_slotWaiting" formatted="false">2日目を待っています</string>
+    <string name="friendInvite_slotOpen" formatted="false">空き</string>
+    <string name="friendInvite_copyCode" formatted="false">コピー</string>
+    <string name="friendInvite_copied" formatted="false">コピーしました</string>
+    <string name="friendInvite_alreadyPro" formatted="false">すでにProまたは無料トライアル中ですか？無料の1か月は現在のプランが終わってから始まるため、プランが自動更新されている間は表示されません。</string>
+    <string name="friendInvite_codeLabel" formatted="false">あなたのコード</string>
+    <string name="friendInvite_share" formatted="false">招待をシェア</string>
+    <string name="friendInvite_shareMessage" formatted="false">Shelvrを使ってみて。リールやTikTokの場所を地図に保存できるよ。招待コードは %{code}：%{link}</string>
+    <string name="friendInvite_titlePartner" formatted="false">デートの予定をふたりで</string>
+    <string name="friendInvite_bodyPartner" formatted="false">パートナーにコードを送りましょう。パートナーが登録して2日目に場所を保存すると、Proが1か月無料になります。</string>
+    <string name="friendInvite_sharePartner" formatted="false">パートナーを招待</string>
+    <string name="friendInvite_shareMessagePartner" formatted="false">ふたりのデートスポットをShelvrに保存してるよ。招待コード %{code} で参加してね：%{link}</string>
+    <string name="friendInvite_titleTripPartner" formatted="false">旅行の予定をふたりで</string>
+    <string name="friendInvite_shareMessageTripPartner" formatted="false">ふたりの旅行で行きたい場所をShelvrに保存してるよ。招待コード %{code} で参加してね：%{link}</string>
+    <string name="friendInvite_titleCrew" formatted="false">旅仲間をShelvrに誘おう</string>
+    <string name="friendInvite_bodyCrew" formatted="false">一緒に旅する友だちにコードを送りましょう。誰かが登録して2日目に場所を保存すると、Proが1か月無料になります。</string>
+    <string name="friendInvite_shareCrew" formatted="false">旅仲間を招待</string>
+    <string name="friendInvite_shareMessageCrew" formatted="false">旅行で行きたい場所をShelvrに保存してるよ。招待コード %{code} で参加してね：%{link}</string>
+    <string name="friendInvite_titleFamily" formatted="false">家族をShelvrに誘おう</string>
+    <string name="friendInvite_bodyFamily" formatted="false">家族にコードを送りましょう。誰かが登録して2日目に場所を保存すると、Proが1か月無料になります。</string>
+    <string name="friendInvite_shareFamily" formatted="false">家族を招待</string>
+    <string name="friendInvite_shareMessageFamily" formatted="false">家族旅行で行きたい場所をShelvrに保存してるよ。招待コード %{code} で参加してね：%{link}</string>
+    <plurals name="friendInvite_waitingCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">2日目を待っている友だち：%{formattedCount}人</item>
+    </plurals>
+    <string name="friendInvite_loadFailed" formatted="false">招待コードを読み込めませんでした。もう一度お試しください。</string>
+    <string name="friendInvite_redeemRow" formatted="false">招待コードをお持ちですか？</string>
+    <string name="friendInvite_redeemTitle" formatted="false">招待コードを入力</string>
+    <string name="friendInvite_redeemBody" formatted="false">友だちから届いたコードを入力してください。コードは登録から7日間有効です。</string>
+    <string name="friendInvite_redeemPlaceholder" formatted="false">招待コード</string>
+    <string name="friendInvite_redeemSubmit" formatted="false">適用</string>
+    <string name="friendInvite_applied" formatted="false">コードを追加しました。Shelvrへようこそ。</string>
+    <string name="friendInvite_notFound" formatted="false">このコードは見つかりません。確認してもう一度お試しください。</string>
+    <string name="friendInvite_ownCode" formatted="false">これはあなた自身のコードです。友だちにシェアしてください。</string>
+    <string name="friendInvite_alreadyRedeemed" formatted="false">すでに招待コードを使用しています。</string>
+    <string name="friendInvite_tooLate" formatted="false">招待コードは登録から7日以内のみ使えます。</string>
+    <string name="friendInvite_tryLater" formatted="false">試行回数が多すぎます。明日もう一度お試しください。</string>
+    <string name="friendInvite_unavailable" formatted="false">現在、招待コードはご利用いただけません。</string>
+    <string name="friendInvite_redeemFailed" formatted="false">コードを追加できませんでした。接続を確認してもう一度お試しください。</string>
+    <string name="placeSearch_title" formatted="false">場所を追加</string>
+    <string name="placeSearch_prompt" formatted="false">場所を検索</string>
+    <string name="placeSearch_searching" formatted="false">場所を探しています…</string>
+    <string name="placeSearch_pick" formatted="false">保存する場所を選んでください</string>
+    <string name="placeSearch_none" formatted="false">場所が見つかりません</string>
+    <string name="placeSearch_noneDetail" formatted="false">何も保存されていません。</string>
+    <string name="placeSearch_failed" formatted="false">検索できませんでした。もう一度お試しください</string>
+    <string name="placeSearch_saved" formatted="false">%{name}を保存しました</string>
 </resources>

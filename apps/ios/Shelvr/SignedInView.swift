@@ -11,11 +11,10 @@ struct SignedInView: View {
   @Environment(\.copy) private var copy
   @Environment(\.palette) private var palette
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  @Environment(\.dynamicTypeSize) private var toolbarTextSize
-  @ScaledMetric(relativeTo: .caption2) private var preferredActionWidth: CGFloat = 76
   @State private var tab = HomeTab.map
   @State private var mapSearchFocused = false
   @State private var mapCity: String?
+  @State private var mapFocus: MapFocus?
   @State private var searchRequestID = UUID()
   @State private var recentSearches = RecentSearches()
   @State private var librarySearchSeed: LibrarySearchView.SearchSeed?
@@ -23,6 +22,11 @@ struct SignedInView: View {
   @State private var path: [AppLink] = []
   @State private var stampMessage: String?
   @State private var savedLink: AppLink?
+  @State private var parkedShares: [AppLink] = []
+  @State private var returnedTo: [AppLink]?
+  @State private var returnedTab: HomeTab?
+  @Environment(\.scenePhase) private var scenePhase
+  @State private var inspected: MapPlace?
   @State private var homeBarHeight: CGFloat = 0
   @State private var returnedFromSave = false
   @State private var cancelSurveyShowing = false
@@ -30,28 +34,53 @@ struct SignedInView: View {
   private var homeViews: some View {
     TabView(selection: $tab) {
       Tab(value: HomeTab.map) {
-        SavedPlacesMap(open: open, cityInView: $mapCity, barHeight: homeBarHeight, searchFocusChanged: { mapSearchFocused = $0 })
+        SavedPlacesMap(open: open, cityInView: $mapCity, focus: $mapFocus, inspected: $inspected, barHeight: homeBarHeight, searchFocusChanged: { mapSearchFocused = $0 })
           .safeAreaInset(edge: .bottom) { homeBarSlot }
           .toolbar(.hidden, for: .tabBar)
       }
       Tab(value: HomeTab.explore) {
-        tabRoot(.explore, palette: palette) { ExploreView(savedLink: $savedLink) }
-          .safeAreaInset(edge: .bottom) { homeBarSlot }
+        ExploreView(savedLink: $savedLink, bannerHeld: !parkedShares.isEmpty)
+          .safeAreaInset(edge: .top, spacing: 0) {
+            HomeHeader(palette: palette, open: open) {
+              Text(copy("navigation.library")).displayFont(.largeTitle)
+                .lineLimit(1).minimumScaleFactor(0.65)
+                .accessibilityAddTraits(.isHeader)
+            } extra: {
+              NavigationLink(value: AppLink.librarySearch) {
+                Image(systemName: "magnifyingglass").font(.headline)
+                  .dynamicTypeSize(...DynamicTypeSize.large)
+                  .frame(width: ShelvrStyle.hitTarget, height: ShelvrStyle.hitTarget)
+                  .mapChrome(HomeHeaderShape(), palette: palette)
+                  .contentShape(Rectangle())
+              }
+              .accessibilityLabel(copy("search.placeholder"))
+              .accessibilityIdentifier("library-search")
+            }
+            .padding(.horizontal, ShelvrStyle.Space.screen)
+            .padding(.bottom, ShelvrStyle.Space.related)
+            .background(palette.background.ignoresSafeArea(edges: .top))
+          }
+          .safeAreaInset(edge: .bottom) {
+            homeBarSlot
+              .frame(maxWidth: .infinity)
+              .background {
+                if showHomeActions {
+                  let fadeHeight = ShelvrStyle.tileSide
+                  VStack(spacing: 0) {
+                    LinearGradient(colors: [palette.background.opacity(0), palette.background],
+                      startPoint: .top, endPoint: .bottom)
+                      .frame(height: fadeHeight)
+                    palette.background.ignoresSafeArea(edges: .bottom)
+                  }
+                  .padding(.top, -fadeHeight)
+                  .allowsHitTesting(false)
+                }
+              }
+          }
+          .toolbar(.hidden, for: .tabBar)
       }
     }
     .ignoresSafeArea(.container, edges: .top)
-  }
-
-  private func tabRoot(_ tab: HomeTab, palette: HomeChromePalette, @ViewBuilder content: () -> some View) -> some View {
-    content()
-      .safeAreaInset(edge: .top, spacing: 0) {
-        HomeHeader(palette: palette, open: open) {
-          HomeHeaderTitle(title: copy(tab.titleKey), subtitle: mapCity, palette: palette)
-        }
-        .padding(.horizontal, 20).padding(.bottom, 8)
-        .background(palette.background.ignoresSafeArea(edges: .top))
-      }
-      .toolbar(.hidden, for: .tabBar)
   }
 
   private var showHomeActions: Bool {
@@ -59,85 +88,24 @@ struct SignedInView: View {
   }
 
   private var reviewPromptReady: Bool {
-    returnedFromSave && path.isEmpty && billing == nil && !access.loading && !access.locked
+    returnedFromSave && parkedShares.isEmpty && path.isEmpty && billing == nil && !access.loading && !access.locked
       && !mapSearchFocused && !cancelSurveyShowing
   }
 
   private var homeBarSlot: some View {
     ZStack {
-      if showHomeActions { homeBar.transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity)) }
+      if showHomeActions {
+        HomeBar(tab: $tab, add: { open("/add-spots") }, goOut: goOut)
+          .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+      }
     }
     .animation(.snappy(duration: 0.3), value: showHomeActions)
     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { homeBarHeight = $0 }
   }
 
-  private func homeAction(_ key: String, symbol: String, highlighted: Bool = false, action: @escaping () -> Void) -> some View {
-    let title = copy(key)
-    let icon = Image(systemName: symbol)
-      .contentTransition(.symbolEffect(.replace.downUp))
-    return Button(action: action) {
-      Group {
-        if !toolbarTextSize.isAccessibilitySize {
-          VStack(spacing: 3) {
-            Group {
-              if highlighted { addBadge(size: 30) }
-              else { icon.font(.title3.weight(.semibold)) }
-            }
-            .dynamicTypeSize(...DynamicTypeSize.xLarge).frame(height: 30)
-            Text(title).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
-              .id(title).transition(.blurReplace)
-          }
-        } else if highlighted {
-          addBadge(size: 40)
-        } else {
-          Text(title).font(.headline).lineLimit(1).minimumScaleFactor(0.45)
-            .id(title).transition(.blurReplace)
-        }
-      }
-      .frame(width: min(96, max(76, preferredActionWidth)), height: 48)
-      .contentShape(Rectangle())
-    }
-    .buttonStyle(HomeBarPressStyle())
-    .accessibilityLabel(title)
-    .accessibilityShowsLargeContentViewer { Label(title, systemImage: symbol) }
-  }
-
-  private var homeBar: some View {
-    let row = HStack(spacing: 4) {
-      homeAction(tab == .map ? "navigation.library" : "navigation.map",
-        symbol: tab == .map ? "books.vertical.fill" : "map.fill") {
-        tab = tab == .map ? .explore : .map
-      }
-      homeAction("common.add", symbol: "plus", highlighted: true) { open("/add-spots") }
-      homeAction("plan.goOut", symbol: "figure.walk", action: goOut)
-    }
-    .imageScale(.large)
-    .padding(.horizontal, 14).padding(.vertical, 6)
-    .foregroundStyle(.primary)
-    .animation(.snappy(duration: 0.3), value: tab)
-    .sensoryFeedback(.selection, trigger: tab)
-    return Group {
-      if #available(iOS 26, *) { row.glassEffect(.regular.interactive(), in: Capsule()) }
-      else { row.background(.regularMaterial, in: Capsule()) }
-    }
-  }
-
-  private func addBadge(size: CGFloat) -> some View {
-    Image(systemName: "plus")
-      .font(size > 30 ? .title3.bold() : .subheadline.bold())
-      .dynamicTypeSize(...DynamicTypeSize.large)
-      .foregroundStyle(palette.onHoney)
-      .frame(width: size, height: size)
-      .background(palette.honey, in: Circle())
-  }
-
   private func goOut() {
-    var route = URLComponents()
-    route.path = "/go-out"
-    if tab == .map, let mapCity {
-      route.queryItems = [URLQueryItem(name: "city", value: mapCity)]
-    }
-    if let url = route.string { open(url) }
+    librarySearchSeed = nil
+    setPath(path + [.goOut(inView: mapCity, inspected: tab == .map ? inspected : nil)])
   }
 
   private var readyPersonalRequest: UUID? {
@@ -153,15 +121,16 @@ struct SignedInView: View {
         else { homeViews }
       }
       .overlay(alignment: .bottom) {
-        if let savedLink, path.isEmpty, !access.loading, !access.locked {
+        if let banner = savedLink ?? parkedShares.first, path.isEmpty, !access.loading, !access.locked {
           LinkSavedBanner {
-            self.savedLink = nil
-            setPath([savedLink])
+            clearBanner()
+            setPath([banner])
           } dismiss: {
-            self.savedLink = nil
+            clearBanner()
           }
           .padding(.horizontal, 20)
           .padding(.bottom, (tab == .map ? 100 : 12) + homeBarHeight)
+          .id(banner)
         }
       }
       .navigationTitle(copy(tab.titleKey))
@@ -185,6 +154,11 @@ struct SignedInView: View {
         case "profile": AccountView().navigationTitle(copy("navigation.profile"))
         case "support": SupportChatView()
         case "add-spots": AddSpotsView(open: open)
+        case "add-place":
+          AddPlaceView { city in
+            guard path.last == link else { return }
+            path = PlanRoutes.pathAfterPlaceSave(path, otherwise: .city(city))
+          }
         case "passport-story": PassportStoryView()
         case "trips": TripsTabView()
         case "shared-trip-links": ActiveTripLinksView()
@@ -226,7 +200,7 @@ struct SignedInView: View {
         case "add":
           PasteLinkView { id in
             guard path.last == link, let spots = AppLink("/spots/" + id) else { return }
-            path = [spots]
+            path = PlanRoutes.pathAfterSave(path, reveal: spots)
           }
         case "library-search":
           LibrarySearchView(seed: access.pro ? $librarySearchSeed : .constant(nil), history: $recentSearches)
@@ -235,13 +209,21 @@ struct SignedInView: View {
         case "saves": LibraryView(screen: .saves)
         case "review-saves": LibraryView(screen: .review)
         case "spots" where link.path.count == 2:
-          SaveSpotRevealView(id: link.path[1]) { city in
+          SaveSpotRevealView(id: link.path[1], done: PlanRoutes.revealReturnsToPlan(path) ? {
+            guard path.last == link else { return }
+            path.removeLast()
+          } : nil) { city in
             guard path.last == link else { return }
             tab = .map
             path = city.map { [.city($0)] } ?? []
           } fix: {
             guard path.last == link, let edit = AppLink("/edit-save-places?itemId=" + link.path[1]) else { return }
             path.append(edit)
+          } showMap: { focus in
+            guard path.last == link else { return }
+            tab = .map
+            path = []
+            mapFocus = focus
           } skip: { reason in
             guard path.last == link else { return }
             if link.query.contains(where: { $0.name == "source" && $0.value == "share" }) { path = []; return }
@@ -260,7 +242,7 @@ struct SignedInView: View {
           } else { ShellDestination(link: link) }
         case "date-plan", "go-out", "new-trip":
           if link.path == ["new-trip"], let trip = PlanRoutes.tripSetup(link) {
-            TripPlannerFlow(city: trip.city, listID: trip.listID) { created in
+            TripPlannerFlow(city: trip.city, listID: trip.listID, start: trip.start, include: PlanRoutes.tripInclude(link)) { created in
               guard path.last == link else { return }
               path[path.count - 1] = created
             }.id(link)
@@ -268,11 +250,13 @@ struct SignedInView: View {
             let listID = PlanRoutes.listID(link)
             let date = link.query.first { $0.name == "date" }?.value.flatMap(PlanDay.init)
             if link.path == ["go-out"] {
-              GoOutView(city: city, listID: listID, date: date, from: "go_out") { next in
+              GoOutView(city: city, listID: listID, date: date, first: PlanRoutes.firstSpot(link), include: PlanRoutes.tripInclude(link),
+                from: "go_out") { next in
                 if path.last == link { path[path.count - 1] = next }
               }.id(link)
             } else {
-              CityDateView(city: city, listID: listID, selectedDate: date, savedID: PlanRoutes.savedDateID(link)) { setPath(path + [$0]) }
+              CityDateView(city: city, listID: listID, selectedDate: date, savedID: PlanRoutes.savedDateID(link),
+                firstSpot: PlanRoutes.firstSpot(link)) { setPath(path + [$0]) }
                 .id(link)
             }
           } else if let listID = PlanRoutes.listID(link) {
@@ -308,8 +292,8 @@ struct SignedInView: View {
           CalendarView(palette: palette, city: link.query.first { $0.name == "city" }?.value,
             initialDay: link.query.first { $0.name == "date" }?.value.flatMap(PlanDay.init))
         case "photo": PhotoSaveView()
-        case "how-to-share": SaveInstructions(siri: false)
-        case "save-with-siri": SaveInstructions(siri: true)
+        case "how-to-share": HowToShareView(open: open)
+        case "save-with-siri": SaveInstructions()
         case "plan-gate", "paywall": PlanGateView()
         default: ShellDestination(link: link)
         } }
@@ -348,6 +332,23 @@ struct SignedInView: View {
       returnedFromSave = savedLink == nil && !fromShare && ReviewPrompt.returnedFromSave(from: previous, to: path)
       if path.last != .librarySearch { librarySearchSeed = nil }
       if !path.isEmpty { savedLink = nil }
+      parkedShares.removeAll { parked in path.contains { $0.path == parked.path } }
+    }
+    .onChange(of: scenePhase, initial: true) { _, phase in
+      if phase == .background {
+        returnedTo = nil
+        returnedTab = nil
+      } else if phase == .active, returnedTo == nil {
+        returnedTo = path
+        returnedTab = tab
+      }
+    }
+    .onChange(of: backend.userID) {
+      savedLink = nil
+      parkedShares = []
+      returnedTo = nil
+      returnedTab = nil
+      inspected = nil
     }
     .onChange(of: pendingLink, initial: true) { _, link in
       guard let link else { return }
@@ -382,8 +383,17 @@ struct SignedInView: View {
       path = librarySearchSeed == nil ? [] : [.librarySearch]
     case ["paywall"]: billing = .paywall
     case ["sign-in"]: break
+    case _ where SaveSpotReveal.fromShare(link):
+      let landed = SaveSpotReveal.arrive(link, over: path, returnedTo: returnedTo, sameTab: returnedTab.map { $0 == tab } ?? true,
+        parked: parkedShares)
+      parkedShares = landed.parked
+      if let open = landed.open { setPath([open]) }
     default: setPath([link])
     }
+  }
+
+  private func clearBanner() {
+    if savedLink != nil { savedLink = nil } else if !parkedShares.isEmpty { parkedShares.removeFirst() }
   }
 
   @ViewBuilder private var loadingPlan: some View {
@@ -420,7 +430,7 @@ private struct ShellDestination: View {
 
   var body: some View {
     let titles = ["saves": "homePlaces.allSaves", "cities": "homePlaces.cities",
-      "add": "addSheet.pasteLink", "how-to-share": "addSheet.howToShare",
+      "add": "addSheet.pasteLink", "add-place": "placeSearch.title", "how-to-share": "addSheet.howToShare",
       "save-with-siri": "addSheet.saveWithSiri", "passport": "passport.title",
       "trips": "navigation.trips", "date-plan": "homePlaces.planDate"]
     ContentUnavailableView(copy("common.unavailable"), systemImage: "rectangle.dashed")

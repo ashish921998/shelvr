@@ -36,7 +36,7 @@ is not deleted yet.
   can run without a screen: configuration, the Convex Auth session, URL routing, the ports
   of `convex/model` rules. `swift test` runs it on the Mac in seconds, with no simulator and
   no Metro. The Xcode project holds only views and Apple-framework glue.
-- **Official SDKs.** `convex-swift` (ConvexMobile 0.8.2) for live queries,
+- **Official SDKs.** `convex-swift` (ConvexMobile 0.9.0) for live queries,
   RevenueCat `purchases-ios` with RevenueCatUI, the PostHog iOS SDK, MapKit for maps.
 
 ## Milestones

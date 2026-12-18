@@ -299,6 +299,16 @@ async function deleteUserOwnedDataBatch(
 
   if (!(await deleteFeedbackBatch(ctx, userId))) return false;
 
+  if (!(await deleteInvitesBatch(ctx, userId))) return false;
+
+  await deleteSingleRows(ctx, userId);
+  return true;
+}
+
+async function deleteSingleRows(
+  ctx: MutationCtx,
+  userId: Id<"users">,
+): Promise<void> {
   const sub = await ctx.db
     .query("subscriptions")
     .withIndex("by_user", (q) => q.eq("userId", userId))
@@ -316,7 +326,36 @@ async function deleteUserOwnedDataBatch(
   if (survey !== null) {
     await ctx.db.delete(survey._id);
   }
-  return true;
+}
+
+async function deleteInvitesBatch(
+  ctx: MutationCtx,
+  userId: Id<"users">,
+): Promise<boolean> {
+  const codes = await ctx.db
+    .query("inviteCodes")
+    .withIndex("by_user", (q) => q.eq("userId", userId))
+    .take(DELETE_BATCH);
+  const shared = await ctx.db
+    .query("invites")
+    .withIndex("by_referrer_and_status", (q) => q.eq("referrerId", userId))
+    .take(DELETE_BATCH);
+  for (const row of [...codes, ...shared]) {
+    await ctx.db.delete(row._id);
+  }
+  if (codes.length + shared.length >= DELETE_BATCH) return false;
+  const joined = await ctx.db
+    .query("invites")
+    .withIndex("by_friend", (q) => q.eq("friendId", userId))
+    .take(DELETE_BATCH);
+  for (const row of joined) {
+    if (row.status === "pending" || row.status === "lapsed") {
+      await ctx.db.delete(row._id);
+    } else {
+      await ctx.db.patch(row._id, { friendId: undefined });
+    }
+  }
+  return joined.length < DELETE_BATCH;
 }
 
 async function deleteSavePlacesBatch(
@@ -419,6 +458,8 @@ async function deleteSharingAndPlansBatch(
     (await deleteCityStampsBatch(ctx, userId)) &&
     (await deletePlaceRemovalsBatch(ctx, userId)) &&
     (await deleteTripsBatch(ctx, userId)) &&
+    (await deleteTripOperationsBatch(ctx, userId)) &&
+    (await deleteTripPlanLeasesBatch(ctx, userId)) &&
     (await deleteTripPlansBatch(ctx, userId)) &&
     (await deleteSavedDatePlansBatch(ctx, userId)) &&
     (await deletePlanSharesForUser(ctx, userId)) &&
@@ -508,6 +549,34 @@ async function deleteTripsBatch(
     await ctx.db.delete(trip._id);
   }
   return trips.length !== DELETE_BATCH;
+}
+
+async function deleteTripOperationsBatch(
+  ctx: MutationCtx,
+  userId: string,
+): Promise<boolean> {
+  const operations = await ctx.db
+    .query("tripOperations")
+    .withIndex("by_user_and_operation_id", (q) => q.eq("userId", userId))
+    .take(DELETE_BATCH);
+  for (const operation of operations) {
+    await ctx.db.delete(operation._id);
+  }
+  return operations.length !== DELETE_BATCH;
+}
+
+async function deleteTripPlanLeasesBatch(
+  ctx: MutationCtx,
+  userId: string,
+): Promise<boolean> {
+  const leases = await ctx.db
+    .query("tripPlanLeases")
+    .withIndex("by_user_and_operation_id", (q) => q.eq("userId", userId))
+    .take(DELETE_BATCH);
+  for (const lease of leases) {
+    await ctx.db.delete(lease._id);
+  }
+  return leases.length !== DELETE_BATCH;
 }
 
 /** Stops first, so no stop outlives its trip between passes. */

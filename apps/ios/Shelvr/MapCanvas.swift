@@ -12,6 +12,7 @@ struct MapCanvas: UIViewControllerRepresentable {
   let copy: Copy
   let topControlsHeight: CGFloat
   let bottomControlsHeight: CGFloat
+  var attributionOverlap: CGFloat = 0
   let locateFrame: CGRect?
   let onArea: (DiscoverBox, MapViewport) -> Void
   let onUserMove: () -> Void
@@ -34,8 +35,9 @@ struct MapCanvas: UIViewControllerRepresentable {
   }
 
   func updateUIViewController(_ controller: Container, context: Context) {
-    if controller.additionalSafeAreaInsets.bottom != bottomControlsHeight {
-      controller.additionalSafeAreaInsets.bottom = bottomControlsHeight
+    let bottomInset = max(0, bottomControlsHeight - attributionOverlap)
+    if controller.additionalSafeAreaInsets.bottom != bottomInset {
+      controller.additionalSafeAreaInsets.bottom = bottomInset
     }
     context.coordinator.update(self, map: controller.map)
   }
@@ -192,7 +194,7 @@ struct MapCanvas: UIViewControllerRepresentable {
     private func edgePadding(on map: MKMapView) -> UIEdgeInsets {
       let maxInset = map.bounds.height * 0.35
       return .init(top: min(maxInset, map.safeAreaInsets.top + parent.topControlsHeight + 8), left: 32,
-        bottom: min(maxInset, map.safeAreaInsets.bottom + 8), right: 32)
+        bottom: min(maxInset, map.safeAreaInsets.bottom + parent.attributionOverlap + 8), right: 32)
     }
 
     private func show(_ rect: MKMapRect, on map: MKMapView, animated: Bool) {
@@ -225,9 +227,14 @@ struct MapCanvas: UIViewControllerRepresentable {
 
     private func hasActiveGesture(_ view: UIView) -> Bool {
       for gesture in view.gestureRecognizers ?? [] {
-        if gesture.state == .began || gesture.state == .changed { return true }
+        if gesture.state == .began || gesture.state == .changed || isZoomTap(gesture) { return true }
       }
       return view.subviews.contains(where: hasActiveGesture)
+    }
+
+    private func isZoomTap(_ gesture: UIGestureRecognizer) -> Bool {
+      guard let tap = gesture as? UITapGestureRecognizer, tap.state == .ended else { return false }
+      return tap.numberOfTapsRequired > 1 || tap.numberOfTouchesRequired > 1
     }
 
     func mapView(_ map: MKMapView, regionDidChangeAnimated animated: Bool) {
@@ -292,7 +299,7 @@ struct MapCanvas: UIViewControllerRepresentable {
       clearNames()
       let attributionClearance: CGFloat = 24
       let usable = map.bounds.inset(by: UIEdgeInsets(top: map.safeAreaInsets.top + parent.topControlsHeight + 8,
-        left: 8, bottom: map.safeAreaInsets.bottom + attributionClearance, right: 8))
+        left: 8, bottom: map.safeAreaInsets.bottom + parent.attributionOverlap + attributionClearance, right: 8))
       let visible = addedViews.allObjects.filter { view in
         guard let annotation = view.annotation else { return false }
         return map.view(for: annotation) === view && !view.isHidden &&

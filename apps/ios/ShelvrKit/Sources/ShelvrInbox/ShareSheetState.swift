@@ -5,6 +5,7 @@ public enum ShareSheetState: Sendable {
   case checking(operationID: String), finding(operationID: String, ShareResult)
   case pending(operationID: String), unknown(operationID: String)
   case progressUnavailable, failed, empty, skipped, found(ShareResult)
+  case searchingPlaces, places([PickedPlace]), noPlace, searchFailed
 
   public var pollingID: String? {
     switch self {
@@ -28,11 +29,11 @@ public enum ShareSheetState: Sendable {
 
   public var action: Action? {
     switch self {
-    case .reading, .sending: nil
-    case .confirm: .publish
-    case .inputFailed: .retryInput
+    case .reading, .sending, .searchingPlaces: nil
+    case .confirm, .places: .publish
+    case .inputFailed, .searchFailed: .retryInput
     case .pending(let id), .unknown(let id): .checkAgain(id)
-    case .checking, .finding, .queued, .unavailable, .progressUnavailable, .empty, .skipped, .failed, .found: .done
+    case .checking, .finding, .queued, .unavailable, .progressUnavailable, .empty, .skipped, .failed, .found, .noPlace: .done
     }
   }
 
@@ -76,6 +77,14 @@ public enum ShareSheetState: Sendable {
     }
   }
 
+  public init(_ outcome: PlaceSearch.Outcome) {
+    switch outcome {
+    case .found(let places): self = .places(places)
+    case .none: self = .noPlace
+    case .failed: self = .searchFailed
+    }
+  }
+
   public func autoCloses(voiceOver: Bool) -> Bool {
     guard case .found(let result) = self else { return false }
     return !voiceOver && !result.partial && result.hiddenCount == 0
@@ -93,21 +102,32 @@ public enum ShareSheetState: Sendable {
     case .failed: copy("homePlaces.reviewFailed")
     case .empty: copy("homePlaces.noPlaceNone")
     case .skipped: copy("share.success")
+    case .found(let result) where result.mappedCount > 0:
+      result.mappedCity.map { copy("share.placesIn", count: result.mappedCount, ["city": $0]) }
+        ?? copy("share.placesMapped", count: result.mappedCount)
     case .found(let result): copy("spots.count", count: result.spots.count)
     case .queued(let signedIn): copy(signedIn ? "share.queued" : "share.queuedSignIn")
     case .inputFailed, .unavailable: copy("share.itemFailure")
+    case .searchingPlaces: copy("placeSearch.searching")
+    case .places: copy("placeSearch.pick")
+    case .noPlace: copy("placeSearch.none")
+    case .searchFailed: copy("placeSearch.failed")
     }
   }
 
-  public func detail(_ copy: Copy) -> String? {
+  public func detail(_ copy: Copy, pinsChecked: Bool) -> String? {
     switch self {
     case .confirm(let signedIn): return copy(signedIn ? "share.openToFinish" : "share.openToSignIn")
     case .failed:
       return retryHelp(copy)
     case .skipped:
       return copy("share.placesSkipped")
+    case .noPlace:
+      return copy("placeSearch.noneDetail")
     case .found(let result) where result.partial:
       return copy("share.partialFound") + " " + retryHelp(copy)
+    case .found(let result) where result.unmappedCount > 0 && (result.mappedCount > 0 || pinsChecked):
+      return copy("spots.unmapped", count: result.unmappedCount)
     case .empty:
       return copy("share.savedNoPlaces", ["library": copy("navigation.library"), "allSaves": copy("homePlaces.allSaves")])
     case .pending, .unknown, .progressUnavailable:

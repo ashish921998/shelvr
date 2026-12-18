@@ -197,6 +197,21 @@ import Testing
   #expect(TripSetup.country(inLabel: "Atlantis, Lost", locale: "en") == nil)
 }
 
+@Test func aCitysCountryComesFromItsSearchMatches() {
+  let miami: [(label: String, locality: String, lat: Double?, lng: Double?)] = [
+    ("Miami, FL, United States", "Miami", 25.77, -80.19),
+    ("Miami, MB, Canada", "Miami", 49.37, -98.24),
+    ("Miami Beach, FL, United States", "Miami Beach", 25.79, -80.13),
+    ("Miami, OK, United States", "Miami", 36.87, -94.88),
+  ]
+  #expect(TripSetup.country(of: "Miami", matches: miami, savedNear: (25.76, -80.25), locale: "en") == "US")
+  #expect(TripSetup.country(of: "Miami", matches: miami, savedNear: (49.4, -98.3), locale: "en") == "CA")
+  #expect(TripSetup.country(of: "Miami", matches: miami, savedNear: nil, locale: "en") == nil)
+  #expect(TripSetup.country(of: "Miami", matches: miami, savedNear: (48.85, 2.35), locale: "en") == nil)
+  #expect(TripSetup.country(of: "miami beach", matches: miami, savedNear: nil, locale: "en") == "US")
+  #expect(TripSetup.country(of: "Porto", matches: miami, savedNear: nil, locale: "en") == nil)
+}
+
 @Test func aChangedAnswerMakesANewPlanRequest() {
   var setup = TripSetup(city: "Lisbon")
   let first = setup.planRequest
@@ -213,6 +228,29 @@ import Testing
   setup.stay = nil
   setup.toggle(TripSetup.mainGroups[0])
   #expect(setup.planRequest != first)
+  setup.toggle(TripSetup.mainGroups[0])
+  #expect(setup.planRequest == first)
+  let blank = setup.blankRequest
+  setup.chooseCountries(["PT"], keepingCity: true)
+  #expect(setup.planRequest == first)
+  #expect(setup.blankRequest != blank)
+}
+
+@Test func aSubmissionKeepsItsOperationIDUntilTheFormChangesOrSucceeds() {
+  var setup = TripSetup(city: "Lisbon")
+  var submission = TripSetup.Submission<TripSetup.PlanRequest>()
+  let first = submission.operationID(for: setup.planRequest)
+  #expect(submission.operationID(for: setup.planRequest) == first)
+  setup.pace = "packed"
+  let changed = submission.operationID(for: setup.planRequest)
+  #expect(changed != first)
+  setup.pace = "balanced"
+  #expect(submission.operationID(for: setup.planRequest) != first)
+  let kept = submission.operationID(for: setup.planRequest)
+  submission.finish()
+  #expect(submission.operationID(for: setup.planRequest) != kept)
+  var other = TripSetup.Submission<TripSetup.PlanRequest>()
+  #expect(other.operationID(for: setup.planRequest) != submission.operationID(for: setup.planRequest))
 }
 
 @Test func changingCountriesClearsTheStay() {

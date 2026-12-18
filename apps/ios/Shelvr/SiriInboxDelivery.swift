@@ -24,6 +24,9 @@ struct SiriInboxDelivery {
             spaceId: delivery.spaceID, operationId: delivery.operationID, credentials: credentials)
         }
       }
+    case .place(let place):
+      try checkpoint()
+      try await backend.savePlace(place, operationID: delivery.operationID, source: .siri, checkpoint: checkpoint)
     case .image(let file):
       let photo = try await ImportPhoto.make(contentsOf: file)
       try await withToken(owner: owner, checkpoint: checkpoint) { credentials in

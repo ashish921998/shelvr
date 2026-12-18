@@ -65,6 +65,8 @@ object CityCalls {
         },
     )
 
+    fun dateKinds(city: String) = ConvexCall("datePlanData:listDateKinds", mapOf("city" to city))
+
     fun mapPlaces() = ConvexCall("mapPlaces:listMapPlaces")
 
     fun goOutList(listId: String) = ConvexCall("sharedLists:getSharedList", mapOf("listId" to listId))

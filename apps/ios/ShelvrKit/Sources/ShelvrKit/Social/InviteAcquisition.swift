@@ -171,11 +171,11 @@ public final class InviteEntry {
 
   public func route(_ link: AppLink) -> Bool {
     if dispatching != nil || awaitingNavigation != nil || accepted?.resolution != nil {
-      queued = link
+      queued = SaveSpotReveal.merge(link, into: queued)
       return true
     }
     guard let incoming = PublicInvite(link) else {
-      if accepted != nil { queued = link; return true }
+      if accepted != nil { queued = SaveSpotReveal.merge(link, into: queued); return true }
       preview = nil
       expired = nil
       return false

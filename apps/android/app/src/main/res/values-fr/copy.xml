@@ -13,6 +13,10 @@
     <string name="tripPlanner_stopNote" formatted="false">Note (facultative)</string>
     <string name="tripPlanner_stopNoteExample" formatted="false">Ajoutez une réservation ou un rappel</string>
     <string name="tripShare_title" formatted="false">Partager le voyage</string>
+    <string name="tripShare_invite" formatted="false">Inviter</string>
+    <string name="tripShare_inviteHint" formatted="false">Partager un lien en lecture seule vers ce voyage.</string>
+    <string name="tripShare_confirmTitle" formatted="false">Partager un lien en lecture seule ?</string>
+    <string name="tripShare_confirmAction" formatted="false">Créer le lien</string>
     <string name="tripShare_create" formatted="false">Toute personne ayant le lien peut voir les étapes prévues, leurs heures et leurs notes. Vous pouvez le révoquer à tout moment.</string>
     <string name="tripShare_active" formatted="false">Ce lien en lecture seule est actif et affiche les étapes prévues, leurs heures et leurs notes.</string>
     <string name="tripShare_revoke" formatted="false">Révoquer le lien</string>
@@ -59,11 +63,7 @@
     <string name="item_savedPhoto" formatted="false">Photo enregistrée</string>
     <string name="item_untitled" formatted="false">Sans titre</string>
     <string name="pro_viewPlans" formatted="false">Voir les offres Pro</string>
-    <string name="errors_productPhoto" formatted="false">Cette photo ne convient pas à la recherche de produits. Enregistrez une copie valide plus petite.</string>
-    <string name="products_finding" formatted="false">Recherche de liens…</string>
     <string name="products_shop" formatted="false">Acheter</string>
-    <string name="products_retry" formatted="false">Rechercher des liens — réessayer</string>
-    <string name="products_noMatches" formatted="false">Aucune correspondance — relancer la recherche</string>
     <string name="item_untitledItem" formatted="false">Élément sans titre</string>
     <string name="notifications_weeklyShelf" formatted="false">Étagère hebdomadaire</string>
     <string name="notifications_trialChannel" formatted="false">Rappels d’essai</string>
@@ -334,7 +334,6 @@
     <string name="item_goneTitle" formatted="false">Supprimé</string>
     <string name="item_goneBody" formatted="false">Ce contenu n\'existe plus.</string>
     <string name="item_copyLink" formatted="false">Copier le lien</string>
-    <string name="products_findLinks" formatted="false">Rechercher des liens</string>
     <string name="common_dismiss" formatted="false">Ignorer</string>
     <string name="spaces_undoAdd" formatted="false">Annuler l\'ajout à la collection</string>
     <string name="spaces_gone" formatted="false">Cette collection n\'existe plus.</string>
@@ -595,6 +594,7 @@
     <string name="map_emptyTitle" formatted="false">Aucun lieu sur votre carte pour l’instant</string>
     <string name="map_emptyBody" formatted="false">Partagez un reel ou un TikTok qui cite des lieux, et ils apparaîtront ici.</string>
     <string name="map_discoverZoomHint" formatted="false">Zoomez pour voir d’autres suggestions.</string>
+    <string name="map_discoverEmpty" formatted="false">Pas encore de suggestions ici.</string>
     <string name="navigation_searchHeader" formatted="false">recherche</string>
     <string name="search_placeholder" formatted="false">Rechercher dans vos contenus</string>
     <string name="search_clear" formatted="false">Effacer la recherche</string>
@@ -989,7 +989,6 @@
     <string name="onboardingSummary_keep" formatted="false">Garder ma carte</string>
     <string name="onboardingSummary_keepPreview" formatted="false">Commencer ma carte</string>
     <string name="onboardingSummary_bodyPreview" formatted="false">Un aperçu de votre carte. Partagez un reel avec Shelvr et ses adresses arriveront ici.</string>
-    <string name="onboardingAllSet_title" formatted="false">Tout est prêt.</string>
     <string name="onboardingAllSet_bodyDate" formatted="false">Vos soirées à %{city} commencent sur votre carte.</string>
     <string name="onboardingAllSet_bodyTrip" formatted="false">Votre voyage à %{city} commence sur votre carte.</string>
     <string name="onboardingAllSet_bodyShare" formatted="false">Partagez un reel avec Shelvr et ses adresses arriveront sur votre carte.</string>
@@ -1039,6 +1038,21 @@
     <string name="setup_instagramBody" formatted="false">Partagez un reel ou enregistrez une capture d\'une adresse.</string>
     <string name="setup_paste" formatted="false">Collez une liste</string>
     <string name="setup_pasteBody" formatted="false">Des adresses dans vos Notes ? Collez-les ici.</string>
+    <string name="howToShare_title" formatted="false">Enregistrez depuis n\'importe quelle app</string>
+    <string name="howToShare_lead" formatted="false">Vous avez repéré une adresse ? Envoyez-la à Shelvr depuis le menu de partage. Nous trouvons les lieux et les plaçons sur votre carte.</string>
+    <string name="howToShare_share" formatted="false">Touchez Partager</string>
+    <string name="howToShare_shareBody" formatted="false">La flèche ou l\'avion en papier dans la plupart des apps.</string>
+    <string name="howToShare_more" formatted="false">Pas de Shelvr ? Touchez Plus</string>
+    <string name="howToShare_moreBody" formatted="false">Faites défiler la rangée d\'apps jusqu\'au bout.</string>
+    <string name="howToShare_pick" formatted="false">Touchez Shelvr</string>
+    <string name="howToShare_pickBody" formatted="false">C\'est tout. Les adresses arrivent sur votre carte.</string>
+    <string name="howToShare_sourcesTitle" formatted="false">Compatible avec</string>
+    <string name="howToShare_tiktokBody" formatted="false">Touchez la flèche Partager à côté de la vidéo.</string>
+    <string name="howToShare_instagramBody" formatted="false">Touchez l\'avion en papier, puis Partager sur…</string>
+    <string name="howToShare_screenshot" formatted="false">Capture d\'écran</string>
+    <string name="howToShare_screenshotBody" formatted="false">Partagez-la depuis Photos. Nous lisons le nom du lieu sur l\'image.</string>
+    <string name="howToShare_mapsBody" formatted="false">Partagez un lieu ou collez une liste entière.</string>
+    <string name="howToShare_addScreenshot" formatted="false">Ajouter une capture</string>
     <string name="onboarding_openerSaveTitle" formatted="false">Enregistré.</string>
     <string name="onboarding_openerSaveAccent" formatted="false">Il reste à y aller.</string>
     <string name="onboarding_openerSaveBody" formatted="false">Partagez un TikTok ou un reel. Shelvr retrouve les lieux.</string>
@@ -1079,6 +1093,11 @@
     <string name="map_kindShopping" formatted="false">Shopping</string>
     <string name="map_kindStay" formatted="false">Hébergements</string>
     <string name="map_filters" formatted="false">Filtrer les lieux</string>
+    <string name="map_scope" formatted="false">Afficher</string>
+    <string name="map_scopeAll" formatted="false">Tous les lieux</string>
+    <string name="map_scopeThisSave" formatted="false">Ce contenu</string>
+    <string name="map_scopeMine" formatted="false">Mes contenus</string>
+    <string name="map_scopeDiscover" formatted="false">Suggestions</string>
     <string name="map_filterAll" formatted="false">Tout</string>
     <string name="map_clearCategoryFilters" formatted="false">Effacer</string>
     <string name="map_visitStatus" formatted="false">Statut de visite</string>
@@ -1228,6 +1247,16 @@
         <item quantity="other">+%{formattedCount} adresses de plus</item>
     </plurals>
     <string name="share_showLess" formatted="false">Voir moins</string>
+    <plurals name="share_placesIn" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} adresse à %{city}</item>
+        <item quantity="many">%{formattedCount} adresses à %{city}</item>
+        <item quantity="other">%{formattedCount} adresses à %{city}</item>
+    </plurals>
+    <plurals name="share_placesMapped" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} adresse sur la carte</item>
+        <item quantity="many">%{formattedCount} adresses sur la carte</item>
+        <item quantity="other">%{formattedCount} adresses sur la carte</item>
+    </plurals>
     <plurals name="spots_count" tools:ignore="ImpliedQuantity,UnusedQuantity">
         <item quantity="one">%{formattedCount} adresse de cet enregistrement</item>
         <item quantity="many">%{formattedCount} adresses de cet enregistrement</item>
@@ -1238,6 +1267,15 @@
     <string name="spots_noneLeft" formatted="false">Plus aucune adresse dans cet enregistrement</string>
     <string name="spots_fixPlaces" formatted="false">Une adresse erronée ou manquante ?</string>
     <string name="spots_addMissing" formatted="false">Il manque une adresse ?</string>
+    <string name="spots_cityNotSet" formatted="false">Ville non renseignée</string>
+    <string name="spots_notOnMap" formatted="false">Pas encore sur la carte</string>
+    <string name="spots_placesFailed" formatted="false">Impossible de charger tous les lieux</string>
+    <plurals name="spots_unmapped" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} n’est pas encore sur la carte</item>
+        <item quantity="many">%{formattedCount} ne sont pas encore sur la carte</item>
+        <item quantity="other">%{formattedCount} ne sont pas encore sur la carte</item>
+    </plurals>
+    <string name="spots_showOnMap" formatted="false">Voir sur la carte</string>
     <string name="placeCategory_restaurant" formatted="false">Restaurant</string>
     <string name="placeCategory_foodMarket" formatted="false">Marché</string>
     <string name="placeCategory_cafe" formatted="false">Café</string>
@@ -1852,6 +1890,8 @@
     <string name="tripSetup_reviewWhen" formatted="false">Quand</string>
     <string name="tripSetup_reviewLikes" formatted="false">Vous aimez</string>
     <string name="tripSetup_reviewStay" formatted="false">Hébergement</string>
+    <string name="tripSetup_reviewInclude" formatted="false">À inclure</string>
+    <string name="tripSetup_removeInclude" formatted="false">Le voyage sera planifié sans ce lieu</string>
     <string name="tripSetup_addStay" formatted="false">Ajoutez votre hébergement</string>
     <string name="tripSetup_planForMe" formatted="false">Planifiez-le pour moi</string>
     <string name="tripSetup_setUpMyself" formatted="false">Je m\'en occupe moi-même</string>
@@ -1874,6 +1914,10 @@
     <string name="tripPlanner_editStay" formatted="false">Modifier l’hébergement</string>
     <string name="goOut_title" formatted="false">Sortir à %{city}</string>
     <string name="goOut_forDay" formatted="false">Pour %{day}</string>
+    <string name="goOut_include" formatted="false">Inclure %{name}</string>
+    <string name="goOut_includeBoth" formatted="false">Première étape d’un rendez-vous, ou une journée de votre voyage.</string>
+    <string name="goOut_includeDateOnly" formatted="false">Première étape d’un rendez-vous.</string>
+    <string name="goOut_includeTripOnly" formatted="false">Votre voyage le garde sur une journée. Un rendez-vous ne peut pas commencer ici.</string>
     <string name="goOut_viewCalendar" formatted="false">Voir le calendrier</string>
     <string name="goOut_noSpotBody" formatted="false">Enregistrez d’abord quelques lieux à %{city}.</string>
     <string name="calendar_planDateOrTrip" formatted="false">Planifier un rendez-vous ou un voyage</string>
@@ -1884,7 +1928,7 @@
     <string name="datePlan_when" formatted="false">Quand</string>
     <string name="datePlan_startTime" formatted="false">Heure de début</string>
     <string name="datePlan_addTime" formatted="false">Ajouter une heure</string>
-    <string name="datePlan_timeNote" formatted="false">L’heure figure dans votre invitation. Votre calendrier garde le jour.</string>
+    <string name="datePlan_timeNote" formatted="false">Les heures sont celles de %{city}. L’heure figure dans votre invitation et reste avec ce rendez-vous.</string>
     <string name="datePlan_twoStops" formatted="false">Deux étapes</string>
     <string name="datePlan_reverse" formatted="false">Inverser l’ordre</string>
     <string name="datePlan_unlockFirst" formatted="false">Libérer la première étape</string>
@@ -1898,4 +1942,60 @@
     <string name="datePlan_savedGone" formatted="false">Ce rendez-vous n’est plus dans votre calendrier.</string>
     <string name="datePlan_stop" formatted="false">Étape %{number}</string>
     <string name="tripPlanner_showUnplanned" formatted="false">Afficher les lieux non planifiés sur la carte</string>
+    <string name="friendInvite_row" formatted="false">Inviter des amis</string>
+    <string name="friendInvite_title" formatted="false">Offrez Shelvr, gagnez Pro</string>
+    <string name="friendInvite_body" formatted="false">Partagez votre code. Quand un ami s’inscrit avec ce code et qu’il enregistre un lieu le deuxième jour, vous recevez un mois de Pro offert.</string>
+    <string name="friendInvite_limit" formatted="false">Jusqu’à 3 mois offerts sur 12 mois glissants. Chaque case se libère un an après son utilisation.</string>
+    <string name="friendInvite_slotsSummary" formatted="false">Mois offerts utilisés ces 12 derniers mois : %{claimed} sur %{cap}</string>
+    <string name="friendInvite_slotMonth" formatted="false">1 mois</string>
+    <string name="friendInvite_slotClaimed" formatted="false">Mois utilisé</string>
+    <string name="friendInvite_slotWaiting" formatted="false">En attente du jour 2</string>
+    <string name="friendInvite_slotOpen" formatted="false">Libre</string>
+    <string name="friendInvite_copyCode" formatted="false">Copier</string>
+    <string name="friendInvite_copied" formatted="false">Copié</string>
+    <string name="friendInvite_alreadyPro" formatted="false">Déjà Pro ou en essai gratuit ? Votre mois offert commence à la fin, donc vous ne le verrez pas tant que votre abonnement se renouvelle.</string>
+    <string name="friendInvite_codeLabel" formatted="false">Votre code</string>
+    <string name="friendInvite_share" formatted="false">Partager l’invitation</string>
+    <string name="friendInvite_shareMessage" formatted="false">Rejoignez-moi sur Shelvr. L’app enregistre sur une carte les lieux des reels et des TikToks. Mon code d’invitation est %{code} : %{link}</string>
+    <string name="friendInvite_titlePartner" formatted="false">Préparez vos soirées à deux</string>
+    <string name="friendInvite_bodyPartner" formatted="false">Envoyez votre code à votre partenaire. Quand il ou elle s’inscrit et qu’il ou elle enregistre un lieu le deuxième jour, vous recevez un mois de Pro offert.</string>
+    <string name="friendInvite_sharePartner" formatted="false">Inviter votre partenaire</string>
+    <string name="friendInvite_shareMessagePartner" formatted="false">J’enregistre nos adresses de soirées en amoureux sur Shelvr. Rejoignez-moi avec mon code d’invitation %{code} : %{link}</string>
+    <string name="friendInvite_titleTripPartner" formatted="false">Préparez vos voyages à deux</string>
+    <string name="friendInvite_shareMessageTripPartner" formatted="false">J’enregistre des adresses pour nos voyages sur Shelvr. Rejoignez-moi avec mon code d’invitation %{code} : %{link}</string>
+    <string name="friendInvite_titleCrew" formatted="false">Embarquez votre bande sur Shelvr</string>
+    <string name="friendInvite_bodyCrew" formatted="false">Envoyez votre code aux amis avec qui vous voyagez. Quand l’un d’eux s’inscrit et qu’il enregistre un lieu le deuxième jour, vous recevez un mois de Pro offert.</string>
+    <string name="friendInvite_shareCrew" formatted="false">Inviter votre bande</string>
+    <string name="friendInvite_shareMessageCrew" formatted="false">J’enregistre des adresses pour nos voyages sur Shelvr. Rejoignez-moi avec mon code d’invitation %{code} : %{link}</string>
+    <string name="friendInvite_titleFamily" formatted="false">Embarquez la famille sur Shelvr</string>
+    <string name="friendInvite_bodyFamily" formatted="false">Envoyez votre code à votre famille. Quand l’un d’eux s’inscrit et qu’il enregistre un lieu le deuxième jour, vous recevez un mois de Pro offert.</string>
+    <string name="friendInvite_shareFamily" formatted="false">Inviter la famille</string>
+    <string name="friendInvite_shareMessageFamily" formatted="false">J’enregistre des adresses pour nos voyages en famille sur Shelvr. Rejoignez-moi avec mon code d’invitation %{code} : %{link}</string>
+    <plurals name="friendInvite_waitingCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} ami en attente du jour 2</item>
+        <item quantity="many">%{formattedCount} amis en attente du jour 2</item>
+        <item quantity="other">%{formattedCount} amis en attente du jour 2</item>
+    </plurals>
+    <string name="friendInvite_loadFailed" formatted="false">Impossible de charger votre code d’invitation. Réessayez.</string>
+    <string name="friendInvite_redeemRow" formatted="false">Vous avez un code d’invitation ?</string>
+    <string name="friendInvite_redeemTitle" formatted="false">Saisir un code d’invitation</string>
+    <string name="friendInvite_redeemBody" formatted="false">Saisissez le code envoyé par un ami. Les codes sont valables 7 jours après votre inscription.</string>
+    <string name="friendInvite_redeemPlaceholder" formatted="false">Code d’invitation</string>
+    <string name="friendInvite_redeemSubmit" formatted="false">Valider</string>
+    <string name="friendInvite_applied" formatted="false">Code ajouté. Merci d’avoir rejoint votre ami sur Shelvr.</string>
+    <string name="friendInvite_notFound" formatted="false">Ce code ne correspond à personne. Vérifiez-le et réessayez.</string>
+    <string name="friendInvite_ownCode" formatted="false">C’est votre propre code. Partagez-le plutôt avec un ami.</string>
+    <string name="friendInvite_alreadyRedeemed" formatted="false">Vous avez déjà utilisé un code d’invitation.</string>
+    <string name="friendInvite_tooLate" formatted="false">Les codes d’invitation ne sont valables que pendant vos 7 premiers jours.</string>
+    <string name="friendInvite_tryLater" formatted="false">Trop de tentatives. Réessayez demain.</string>
+    <string name="friendInvite_unavailable" formatted="false">Les codes d’invitation ne sont pas disponibles pour le moment.</string>
+    <string name="friendInvite_redeemFailed" formatted="false">Impossible d’ajouter le code. Vérifiez votre connexion et réessayez.</string>
+    <string name="placeSearch_title" formatted="false">Ajouter un lieu</string>
+    <string name="placeSearch_prompt" formatted="false">Rechercher un lieu</string>
+    <string name="placeSearch_searching" formatted="false">Recherche de lieux…</string>
+    <string name="placeSearch_pick" formatted="false">Choisissez les lieux à enregistrer</string>
+    <string name="placeSearch_none" formatted="false">Aucun lieu trouvé</string>
+    <string name="placeSearch_noneDetail" formatted="false">Rien n’a été enregistré.</string>
+    <string name="placeSearch_failed" formatted="false">Recherche impossible. Réessayez</string>
+    <string name="placeSearch_saved" formatted="false">%{name} enregistré</string>
 </resources>

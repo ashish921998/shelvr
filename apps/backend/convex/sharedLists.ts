@@ -54,7 +54,6 @@ import {
   type NewListPlace,
 } from "./model/sharedLists";
 import { MAX_LIST_CITIES, MAX_LIST_PLACES } from "./model/sharedListLimits";
-import { MAX_ITEM_PLACES } from "./model/itemFields";
 import { sameTripPlace } from "./model/placeIdentity";
 import { saveError } from "./model/saveErrors";
 import { cityKey, MAX_CITY_CHARS } from "./model/trip";
@@ -573,51 +572,6 @@ export const addSavePlaces = authedMutation({
   },
 });
 
-const SAVE_PLACE_SCAN = MAX_ITEM_PLACES * MAX_LISTS_PER_USER;
-
-async function addedFromSave(
-  ctx: QueryCtx,
-  itemId: Id<"items">,
-  userId: Id<"users">,
-): Promise<Doc<"sharedListPlaces">[]> {
-  return await ctx.db
-    .query("sharedListPlaces")
-    .withIndex("by_item_and_added_by", (q) =>
-      q.eq("itemId", itemId).eq("addedBy", userId),
-    )
-    .take(SAVE_PLACE_SCAN);
-}
-
-export const listsWithSave = authedQuery({
-  args: { itemId: v.id("items") },
-  returns: v.array(v.id("sharedLists")),
-  handler: async (ctx, args) => {
-    const places = await addedFromSave(ctx, args.itemId, ctx.userId);
-    return [...new Set(places.map((place) => place.listId))];
-  },
-});
-
-export const removeSavePlaces = authedMutation({
-  args: { listId: v.id("sharedLists"), itemId: v.id("items") },
-  returns: v.number(),
-  handler: async (ctx, args) => {
-    const { userId } = ctx;
-    const list = await requireEditableList(ctx, args.listId, userId);
-    const fromSave = await addedFromSave(ctx, args.itemId, userId);
-    const rows =
-      fromSave.length < SAVE_PLACE_SCAN
-        ? fromSave
-        : await listPlaces(ctx, list._id);
-    const own = rows.filter(
-      (place) =>
-        place.listId === list._id &&
-        place.addedBy === userId &&
-        place.itemId === args.itemId,
-    );
-    return await removePlaces(ctx, list, own);
-  },
-});
-
 export const addSharedListPlace = authedMutation({
   args: { listId: v.id("sharedLists"), place: sharedPlaceInputValidator },
   returns: v.id("sharedListPlaces"),
@@ -647,31 +601,6 @@ export const removeSharedListPlace = authedMutation({
   handler: async (ctx, args) => {
     const { list, place } = await memberPlace(ctx, args.placeId, ctx.userId);
     await removePlaces(ctx, list, [place]);
-    return null;
-  },
-});
-
-export const setSharedListPlaceVisited = authedMutation({
-  args: {
-    placeId: v.id("sharedListPlaces"),
-    visited: v.boolean(),
-    stamp: v.optional(v.boolean()),
-  },
-  returns: v.null(),
-  handler: async (ctx, args) => {
-    const { place } = await memberPlace(ctx, args.placeId, ctx.userId);
-    const went = wentWith(place, ctx.userId, args.visited);
-    await ctx.db.patch(place._id, {
-      visitedAt: args.visited
-        ? Date.now()
-        : (went ?? []).length > 0
-          ? (place.visitedAt ?? Date.now())
-          : undefined,
-      went,
-    });
-    if (args.stamp === true || !args.visited) {
-      await stampListPlace(ctx, ctx.userId, place, args.visited);
-    }
     return null;
   },
 });

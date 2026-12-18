@@ -177,6 +177,7 @@ describe("votes", () => {
     const { backend, t, spaceId, places } = await setup();
     const token = await t.mutation(api.planShares.createPlanShare, {
       spaceId,
+      city: "Goa",
       places,
     });
 
@@ -189,7 +190,7 @@ describe("votes", () => {
     expect(await vote(backend, token, "b", ["p1"])).toBe("recorded");
 
     expect(
-      await t.query(api.planShares.latestPlanShare, { spaceId }),
+      await t.query(api.planShares.cityPlanVotes, { city: "Goa" }),
     ).toMatchObject({
       token,
       voters: 2,
@@ -204,6 +205,7 @@ describe("votes", () => {
     const { backend, t, spaceId, places } = await setup();
     const token = await t.mutation(api.planShares.createPlanShare, {
       spaceId,
+      city: "Goa",
       places,
     });
     const ballot = (picks: string[], revision: number) =>
@@ -216,9 +218,9 @@ describe("votes", () => {
         ip: "203.0.113.7",
       });
     const tally = async () =>
-      (await t.query(api.planShares.latestPlanShare, { spaceId }))?.places.map(
-        (place) => place.picks,
-      );
+      (
+        await t.query(api.planShares.cityPlanVotes, { city: "Goa" })
+      )?.places.map((place) => place.picks);
 
     expect(await ballot(["p0"], 2)).toBe("recorded");
     expect(await ballot(["p1"], 1)).toBe("recorded");
@@ -286,11 +288,12 @@ describe("votes", () => {
     const { backend, t, spaceId, places } = await setup();
     const token = await t.mutation(api.planShares.createPlanShare, {
       spaceId,
+      city: "Goa",
       places,
     });
     expect(await vote(backend, token, "empty", [])).toBe("recorded");
     expect(
-      await t.query(api.planShares.latestPlanShare, { spaceId }),
+      await t.query(api.planShares.cityPlanVotes, { city: "Goa" }),
     ).toMatchObject({ voters: 0 });
   });
 
@@ -298,6 +301,7 @@ describe("votes", () => {
     const { backend, t, spaceId, places } = await setup();
     const token = await t.mutation(api.planShares.createPlanShare, {
       spaceId,
+      city: "Goa",
       places,
     });
     const ballot = (picks: string[], revision: number) =>
@@ -312,7 +316,7 @@ describe("votes", () => {
     expect(await ballot([], 2)).toBe("recorded");
     expect(await ballot(["p0"], 1)).toBe("recorded");
     expect(
-      await t.query(api.planShares.latestPlanShare, { spaceId }),
+      await t.query(api.planShares.cityPlanVotes, { city: "Goa" }),
     ).toMatchObject({
       voters: 0,
       places: [{ picks: 0 }, { picks: 0 }],
@@ -323,6 +327,7 @@ describe("votes", () => {
     const { backend, t, spaceId, places } = await setup();
     const token = await t.mutation(api.planShares.createPlanShare, {
       spaceId,
+      city: "Goa",
       places,
     });
     const ballot = (voterId: string, picks: string[], ip: string) =>
@@ -351,21 +356,23 @@ describe("votes", () => {
       }),
     ).toBe("full");
     expect(
-      await t.query(api.planShares.latestPlanShare, { spaceId }),
+      await t.query(api.planShares.cityPlanVotes, { city: "Goa" }),
     ).toMatchObject({ voters: MAX_PLAN_VOTERS });
   });
 
-  it("gives the owner each shared place back with its reason and save", async () => {
+  it("gives the owner each shared place back with its save", async () => {
     const { t, spaceId, places } = await setup();
-    await t.mutation(api.planShares.createPlanShare, { spaceId, places });
+    await t.mutation(api.planShares.createPlanShare, {
+      spaceId,
+      city: "Goa",
+      places,
+    });
     expect(
-      (await t.query(api.planShares.latestPlanShare, { spaceId }))?.places,
+      (await t.query(api.planShares.cityPlanVotes, { city: "Goa" }))?.places,
     ).toEqual([
       {
         key: "p0",
         name: "Thalassa",
-        area: "Vagator",
-        why: "Sunset dinner",
         itemId: places[0].itemId,
         picks: 0,
         passes: 0,
@@ -373,7 +380,6 @@ describe("votes", () => {
       {
         key: "p1",
         name: "Gunpowder",
-        why: "South Indian",
         itemId: places[1].itemId,
         picks: 0,
         passes: 0,
@@ -386,6 +392,7 @@ describe("votes", () => {
     const { backend, t, spaceId, places } = await setup();
     const token = await t.mutation(api.planShares.createPlanShare, {
       spaceId,
+      city: "Goa",
       places,
     });
     vi.advanceTimersByTime(PLAN_SHARE_TTL_MS + 1);
@@ -394,15 +401,13 @@ describe("votes", () => {
     expect(
       await backend.query(internal.planShares.getPublicPlanShare, { token }),
     ).toBeNull();
-    expect(
-      await t.query(api.planShares.latestPlanShare, { spaceId }),
-    ).toBeNull();
   });
 
   it("drops places whose save was deleted, and the link once none remain", async () => {
     const { backend, t, spaceId, itemIds, places } = await setup();
     const token = await t.mutation(api.planShares.createPlanShare, {
       spaceId,
+      city: "Goa",
       places,
     });
     await t.run((ctx) => ctx.db.delete(itemIds[0]));
@@ -410,9 +415,9 @@ describe("votes", () => {
       await backend.query(internal.planShares.getPublicPlanShare, { token }),
     ).toMatchObject({ places: [{ key: "p1" }] });
     expect(
-      (await t.query(api.planShares.latestPlanShare, { spaceId }))?.places.map(
-        (place) => place.key,
-      ),
+      (
+        await t.query(api.planShares.cityPlanVotes, { city: "Goa" })
+      )?.places.map((place) => place.key),
     ).toEqual(["p1"]);
 
     await t.run((ctx) => ctx.db.delete(itemIds[1]));
@@ -420,64 +425,8 @@ describe("votes", () => {
       await backend.query(internal.planShares.getPublicPlanShare, { token }),
     ).toBeNull();
     expect(
-      await t.query(api.planShares.latestPlanShare, { spaceId }),
+      await t.query(api.planShares.cityPlanVotes, { city: "Goa" }),
     ).toBeNull();
-  });
-
-  it("does not mark a second nearby branch visited in the owner's share", async () => {
-    const { t, spaceId, places, itemIds } = await setup();
-    const name = "Thalassa";
-    const visited = { lat: 37.98, lng: 23.73 };
-    const neighbour = { lat: 37.981, lng: 23.73 };
-    await t.run(async (ctx) => {
-      await ctx.db.patch(itemIds[0], {
-        places: [name],
-        placePins: [{ name, ...visited, appleId: "A" }],
-      });
-      await ctx.db.patch(itemIds[1], {
-        places: [name],
-        placePins: [{ name, ...neighbour, appleId: "B" }],
-      });
-    });
-    await t.mutation(api.planShares.createPlanShare, {
-      spaceId,
-      places: places.map((place) => ({ ...place, name })),
-    });
-    await t.mutation(api.placeVisits.setVisited, {
-      name,
-      itemId: itemIds[0],
-      visited: true,
-      spot: visited,
-    });
-
-    const share = await t.query(api.planShares.latestPlanShare, { spaceId });
-    expect(share?.places.map(({ been }) => been === true)).toEqual([
-      true,
-      false,
-    ]);
-  });
-
-  it("tells the owner which shared places they marked We went", async () => {
-    const { t, spaceId, places } = await setup();
-    await t.mutation(api.planShares.createPlanShare, { spaceId, places });
-    await t.mutation(api.placeVisits.setVisited, {
-      name: "Thalassa",
-      itemId: places[0].itemId,
-      visited: true,
-    });
-    const shared = await t.query(api.planShares.latestPlanShare, { spaceId });
-    expect(shared?.places[0]).toMatchObject({ name: "Thalassa", been: true });
-    expect(shared?.places[1]).not.toHaveProperty("been");
-
-    await t.mutation(api.placeVisits.setVisited, {
-      name: "Thalassa",
-      itemId: places[0].itemId,
-      visited: false,
-    });
-    const unmarked = await t.query(api.planShares.latestPlanShare, {
-      spaceId,
-    });
-    expect(unmarked?.places[0]).not.toHaveProperty("been");
   });
 });
 

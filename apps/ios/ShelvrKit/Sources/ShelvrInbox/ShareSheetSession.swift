@@ -12,10 +12,12 @@ import Observation
   }
   private var current = ShareSheetState.reading
   public private(set) var closed = false
+  public private(set) var pinsChecked = false
   private var attempt = 0
   private var client: ShareLinkClient?
   @ObservationIgnored private(set) var polling: Task<Void, Never>?
   @ObservationIgnored private(set) var timeout: Task<Void, Never>?
+  @ObservationIgnored private(set) var pinCheck: Task<Void, Never>?
   private let voiceOver: () -> Bool
   private let onClose: () -> Void
   private let now: () -> ContinuousClock.Instant
@@ -34,6 +36,8 @@ import Observation
     self.now = now
     self.sleepUntil = sleepUntil
   }
+
+  public func detail(_ copy: Copy) -> String? { state.detail(copy, pinsChecked: pinsChecked) }
 
   public var button: Button? {
     closed ? nil : state.action.map { Button(action: $0, attempt: attempt) }
@@ -56,6 +60,7 @@ import Observation
     closed = true
     polling?.cancel()
     timeout?.cancel()
+    pinCheck?.cancel()
     onClose()
   }
 
@@ -68,6 +73,8 @@ import Observation
   private func check(_ id: String, client: ShareLinkClient) {
     guard client.isCurrentOwner else { close(); return }
     attempt += 1
+    pinCheck?.cancel()
+    pinsChecked = false
     state = .checking(operationID: id)
     let deadline = now().advanced(by: .seconds(20))
     timeout = Task {
@@ -89,10 +96,33 @@ import Observation
       guard !Task.isCancelled else { return }
       timeout?.cancel()
       if state.autoCloses(voiceOver: voiceOver()) {
-        do { try await sleepUntil(now().advanced(by: .seconds(4))) } catch { return }
-        if !Task.isCancelled && !voiceOver() { close() }
+        let closesAt = now().advanced(by: .seconds(4))
+        await withDiscardingTaskGroup { group in
+          group.addTask { _ = await self.awaitPins(id, client: client, until: closesAt) { $0.autoCloses(voiceOver: false) } }
+          do { try await sleepUntil(closesAt) } catch { return }
+          if !Task.isCancelled && !voiceOver() { close() }
+          group.cancelAll()
+        }
+      } else {
+        let until = now().advanced(by: .seconds(15))
+        pinCheck = Task { if await awaitPins(id, client: client, until: until, keeping: { _ in true }) { pinsChecked = true } }
       }
     }
+  }
+
+  private func awaitPins(_ id: String, client: ShareLinkClient, until closesAt: ContinuousClock.Instant,
+    keeping keeps: (ShareSheetState) -> Bool) async -> Bool {
+    while case .found(let shown) = state, shown.awaitsPins {
+      do { try await sleepUntil(now().advanced(by: .milliseconds(500))) } catch { return false }
+      guard now() < closesAt else { return !Task.isCancelled }
+      let next = try? await client.result(id)
+      guard !Task.isCancelled, client.isCurrentOwner else { return false }
+      guard let next else { continue }
+      let located = ShareSheetState.checking(operationID: id).received(next)
+      guard case .found = located, keeps(located) else { return false }
+      state = located
+    }
+    return false
   }
 
   private func expire(_ client: ShareLinkClient) {

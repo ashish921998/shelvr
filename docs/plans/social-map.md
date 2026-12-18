@@ -304,7 +304,6 @@ These are the paths:
   `liveOwner` check in the helper covers that)
 - `items.pinListPlaces` and `items.addPlaceListParts` (the Google Maps list split)
 - `placeCorrections.savePlaces`
-- `placeRemovals.removePlace` and `undoRemovePlace`
 - `items.deleteItem`
 - `aiConsent.setConsent`
 - `placePins:backfillPage`, which patches pins directly

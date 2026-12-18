@@ -29,7 +29,6 @@ type Op =
   | { kind: "leave"; user: User }
   | { kind: "remove"; user: User }
   | { kind: "addSave"; user: User; save: number }
-  | { kind: "removeSave"; user: User; save: number }
   | { kind: "addPlace"; user: User; pin: number }
   | { kind: "went"; user: User; pin: number; went: boolean }
   | { kind: "consent"; user: User; declined: boolean }
@@ -44,7 +43,6 @@ const opArb: fc.Arbitrary<Op> = fc.oneof(
   fc.record({ kind: fc.constant("leave" as const), user }),
   fc.record({ kind: fc.constant("remove" as const), user }),
   fc.record({ kind: fc.constant("addSave" as const), user, save }),
-  fc.record({ kind: fc.constant("removeSave" as const), user, save }),
   fc.record({ kind: fc.constant("addPlace" as const), user, pin }),
   fc.record({
     kind: fc.constant("went" as const),
@@ -230,14 +228,6 @@ async function apply(
     case "addSave":
       await expectAdd(() =>
         me.t.mutation(api.sharedLists.addSavePlaces, {
-          listId,
-          itemId: me.saves[op.save],
-        }),
-      );
-      return;
-    case "removeSave":
-      await expectEdit(() =>
-        me.t.mutation(api.sharedLists.removeSavePlaces, {
           listId,
           itemId: me.saves[op.save],
         }),

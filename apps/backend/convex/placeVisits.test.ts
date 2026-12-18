@@ -602,7 +602,7 @@ async function passportSetup(options: { pro?: boolean } = {}) {
         .withIndex("by_user_and_visited", (q) => q.eq("userId", userId))
         .collect(),
     );
-  const stamps = () => t.query(api.placeVisits.getPassport, {});
+  const stamps = () => t.query(api.placeVisits.listPassportStamps, {});
   return { backend, t, userId, itemId, visits, stamps };
 }
 
@@ -1512,7 +1512,7 @@ describe("the passport", () => {
     await t.mutation(api.placeVisits.markVisitedBefore, {
       places: [{ itemId, name: "Cervejaria" }],
     });
-    expect(await t.query(api.placeVisits.getPassport, {})).toEqual([
+    expect(await t.query(api.placeVisits.listPassportStamps, {})).toEqual([
       expect.objectContaining({
         key: "cervejaria",
         backfilled: true,
@@ -1532,7 +1532,7 @@ describe("the passport", () => {
     const { t, itemId } = await passportSetup();
     const app = async (url: string) => {
       await t.run((ctx) => patchSave(ctx, itemId, { url }));
-      const [stamp] = await t.query(api.placeVisits.getPassport, {});
+      const [stamp] = await t.query(api.placeVisits.listPassportStamps, {});
       return stamp.source;
     };
     await t.mutation(api.placeVisits.markVisitedBefore, {

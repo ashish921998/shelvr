@@ -151,7 +151,7 @@ fun NewTripScreen(city: String, listId: String?, navigator: CityNavigator) {
                             city, days, pace, INTERESTS.filter { it in interests },
                             if (dated) LocalDate.parse(start) else null, stay.trim(), backend.locale, listId,
                         )
-                        creation.start { backend.act<TripPlanResult>(call).tripId }
+                        creation.start(call) { backend.act<TripPlanResult>(it).tripId }
                     }, Modifier.testTag("trip_generate"))
                 }
             }
