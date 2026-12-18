@@ -8,6 +8,7 @@ public struct TripsPage: Decodable {
     public let name, cover, startDate: String?
     public let dayCount, stopCount: Int
     public var id: String { _id }
+    public var days: ClosedRange<PlanDay>? { PlanDay.span(from: startDate, count: dayCount) }
   }
   public let page: [Trip]
   public let continueCursor: String

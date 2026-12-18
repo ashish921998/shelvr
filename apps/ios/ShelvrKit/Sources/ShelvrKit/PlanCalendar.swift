@@ -1,5 +1,6 @@
 import ConvexMobile
 import Foundation
+import ShelvrInbox
 
 public struct CalendarTrip: Decodable, Equatable, Sendable {
   public let _id: String
@@ -15,6 +16,9 @@ public struct CalendarTrip: Decodable, Equatable, Sendable {
     self.startDate = startDate
     self.dayCount = dayCount
   }
+
+  public var title: String { name ?? city }
+  public var days: ClosedRange<PlanDay>? { PlanDay.span(from: startDate, count: dayCount) }
 }
 
 public struct CalendarTripDay: Equatable, Sendable {
@@ -223,6 +227,18 @@ public struct PlanDay: Hashable, Comparable, Sendable {
   }
 
   public static func < (lhs: PlanDay, rhs: PlanDay) -> Bool { lhs.date < rhs.date }
+
+  public static func span(from start: String?, count: Int) -> ClosedRange<PlanDay>? {
+    guard let first = start.flatMap(PlanDay.init) else { return nil }
+    return first...first.adding(max(0, count - 1))
+  }
+}
+
+extension ClosedRange where Bound == PlanDay {
+  public func text(_ copy: Copy) -> String {
+    let style = Date.FormatStyle.dateTime.month(.abbreviated).day().locale(Locale(identifier: copy.locale))
+    return copy("tripPlanner.dateRange", ["start": lowerBound.formatted(style), "end": upperBound.formatted(style)])
+  }
 }
 
 public struct PlanAgenda: Sendable {
@@ -230,6 +246,10 @@ public struct PlanAgenda: Sendable {
   public let plans: [SavedDatePlan]
   public var isEmpty: Bool { trips.isEmpty && plans.isEmpty }
   public var city: String? { trips.first?.trip.city ?? plans.first?.city }
+
+  public func showsDates(of tripDay: CalendarTripDay) -> Bool {
+    trips.contains { $0.trip._id != tripDay.trip._id && $0.trip.title == tripDay.trip.title }
+  }
 }
 
 public enum PlanCalendar {
@@ -247,7 +267,7 @@ public enum PlanCalendar {
       guard offset >= 0, offset < trip.dayCount else { return nil }
       return CalendarTripDay(trip: trip, day: offset + 1)
     }
-    .sorted { ($0.trip.startDate ?? "", $0.trip._id) < ($1.trip.startDate ?? "", $1.trip._id) }
+    .sorted { ($0.day, $0.trip._id) < ($1.day, $1.trip._id) }
   }
 
   public static func agenda(for day: PlanDay, trips: [CalendarTrip], plans: [SavedDatePlan]) -> PlanAgenda {

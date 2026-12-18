@@ -139,6 +139,7 @@ struct CalendarView: View {
       ForEach(week, id: \.self) { key in
         Button { day = key } label: { dayCell(key).frame(maxWidth: .infinity).contentShape(Rectangle()) }
           .accessibilityLabel(format(key, .dateTime.weekday(.wide).month(.wide).day()))
+          .accessibilityValue(dayValue(key))
           .accessibilityAddTraits(key == day ? [.isSelected, .isButton] : .isButton)
       }
     }
@@ -150,6 +151,11 @@ struct CalendarView: View {
       move(drag.translation.width < 0 ? 7 : -7)
     })
     .sensoryFeedback(.selection, trigger: day)
+  }
+
+  private func dayValue(_ key: PlanDay) -> String {
+    let planned = PlanCalendar.agenda(for: key, trips: loadedTrips ?? [], plans: loadedPlans ?? []).city
+    return [key == today ? copy("homePlaces.today") : nil, planned].compactMap { $0 }.joined(separator: ", ")
   }
 
   private func dayCell(_ key: PlanDay) -> some View {
@@ -181,7 +187,7 @@ struct CalendarView: View {
     let weekday = format(day, .dateTime.weekday(.wide))
     let kicker = day == today ? copy("homePlaces.today") + " · " + weekday : weekday
     let subtitle = agenda.trips.first.map { tripDay in
-      copy("tripPlanner.dayWithDate", ["day": tripDay.day.formatted(), "date": tripDay.trip.name ?? tripDay.trip.city])
+      copy("tripPlanner.dayWithDate", ["day": tripDay.day.formatted(), "date": tripDay.trip.title])
     } ?? place
     let layout = type.isAccessibilitySize
       ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(alignment: .bottom, spacing: 10))
@@ -246,7 +252,7 @@ struct CalendarView: View {
     let agenda = self.agenda
     ForEach(agenda.trips, id: \.trip._id) { tripDay in
       CalendarTripStops(tripDay: tripDay, city: libraryCity(tripDay.trip.city), palette: palette,
-        labeled: agenda.trips.count > 1)
+        labeled: agenda.trips.count > 1, dated: agenda.showsDates(of: tripDay))
     }
     ForEach(agenda.plans) { plan in
       VStack(alignment: .leading, spacing: 0) {
@@ -353,13 +359,15 @@ private struct CalendarTripStops: View {
   let city: LibraryCity
   let palette: HomeChromePalette
   var labeled = false
+  var dated = false
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
   @Environment(\.locale) private var locale
   @State private var timeline: TripDayTimeline?
 
   private var subtitle: String {
-    copy("tripPlanner.dayWithDate", ["day": tripDay.day.formatted(), "date": tripDay.trip.name ?? tripDay.trip.city])
+    let name = dated ? tripDay.trip.days.map { $0.text(copy) } : nil
+    return copy("tripPlanner.dayWithDate", ["day": tripDay.day.formatted(), "date": name ?? tripDay.trip.title])
   }
 
   var body: some View {
@@ -372,6 +380,8 @@ private struct CalendarTripStops: View {
                 .font(.footnote.weight(.semibold)).foregroundStyle(palette.tripDay(tripDay.day))
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 8).padding(.top, 6).padding(.bottom, 2)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(subtitle)
                 .accessibilityAddTraits(.isHeader)
             }
             ForEach(Array(timeline.stops.enumerated()), id: \.element.id) { index, timed in
@@ -387,7 +397,7 @@ private struct CalendarTripStops: View {
               .accessibilityElement(children: .combine)
             }
           } else {
-            calendarRow(title: tripDay.trip.name ?? tripDay.trip.city, subtitle: subtitle, chevron: true, palette: palette) {
+            calendarRow(title: tripDay.trip.title, subtitle: subtitle, chevron: true, palette: palette) {
               CalendarCityCover(city: city)
             }
           }
@@ -481,6 +491,7 @@ private struct CalendarPlaceCard: View {
     Image(systemName: MapPinPalette.primaryKind(for: place)?.mapSymbol ?? "mappin")
       .font(.system(size: 26, weight: .semibold)).foregroundStyle(.white.opacity(0.7))
       .padding(.bottom, 30)
+      .accessibilityHidden(true)
   }
 }
 
