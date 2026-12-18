@@ -85,6 +85,31 @@ already offered it, and that screen offers it with its own `InviteOfferState`.
 Neither state is saved, so a relaunch on the summary can offer it once more.
 The sheet closes if the invite goes away. Tested in `InviteTests.swift`.
 
+Look Around snapshots on iOS go through one `CallbackLimit`
+(`apps/ios/ShelvrKit/Sources/ShelvrKit/CallbackLimit.swift`, on the FIFO
+`ConcurrencyLimit` in the same folder), held by `PlacePhotos` in
+`apps/ios/Shelvr/PlacePhotos.swift`. Two snapshots run at a time; the rest wait
+in arrival order. A call is idle, waiting, or done, and only its first answer
+counts. If no answer comes within 10 s, or its caller is cancelled, the caller
+gets an error and the slot is freed, but the snapshotter is never cancelled
+(cancelling it feeds MapKit's decoder deadlock) and the call counts as
+abandoned. A late answer removes it from that count. With two abandoned, the
+limit is closed: new calls, and waiters as they reach a slot, fail with
+`CallbackLimitClosed`, and `lookAround` skips its scene requests. Because an
+abandoned snapshotter keeps running, up to three can run at once. Tested in
+`CallbackLimitTests.swift` and `ConcurrencyLimitTests.swift`.
+
+A map pin's photo (`syncPhoto` in `apps/ios/Shelvr/PlaceAnnotationView.swift`)
+sets `photoLoading` while its first request runs; a place with a photo URL
+shows the photo frame meanwhile. If that request returns no image and
+`PlacePhotos.mayRetry` allows it, `photoLoading` clears, so the pin shows its
+emoji badge, and the request is tried again after 5, 20 and 60 s. `PlacePhotos`
+records a source as missing only when it answered with no image; a failed
+request (network error, timeout, closed limit) is not recorded, so only those
+are retried. Retries stop at the first image, at a missing source, or after the
+third. A new source for the view (reuse, another pin) cancels the task and
+starts over. Not covered by tests.
+
 ## Patterns behind past bugs
 
 - **Stale writers.** Anything that finishes later than it started (a run, a sync,
