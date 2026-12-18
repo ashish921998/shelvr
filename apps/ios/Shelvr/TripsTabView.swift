@@ -18,7 +18,7 @@ struct TripsTabView: View {
       LazyVStack(spacing: ShelvrStyle.Space.inset) {
         ForEach(rows) { trip in
           if let link = AppLink("/trip-plan/" + trip.id) {
-            NavigationLink(value: link) { TripListCard(trip: trip) }
+            NavigationLink(value: link) { TripListCard(trip: trip, featured: trip.id == rows.first?.id) }
               .buttonStyle(HomeChromePressStyle())
               .contextMenu {
                 Button(role: .destructive) { removing = trip } label: { Label(copy("tripPlanner.delete"), systemImage: "trash") }
@@ -42,8 +42,8 @@ struct TripsTabView: View {
     .background(palette.background.ignoresSafeArea())
     .safeAreaInset(edge: .bottom) {
       if let route = AppLink("/new-trip") {
-        NavigationLink(value: route) { Label(copy("tripPlanner.planTrip"), systemImage: "plus") }
-          .buttonStyle(ShelvrPrimaryStyle())
+        NavigationLink(value: route) { Label(copy("tripPlanner.planTrip"), systemImage: "plus").frame(maxWidth: .infinity) }
+          .buttonStyle(ShelvrHoneyStyle())
           .padding(.horizontal, ShelvrStyle.Space.screen).padding(.bottom, ShelvrStyle.Space.related)
       }
     }
@@ -137,58 +137,91 @@ struct TripCover: View {
 
 private struct TripListCard: View {
   let trip: TripsPage.Trip
+  let featured: Bool
   @Environment(\.copy) private var copy
   @Environment(\.palette) private var palette
   @Environment(\.dynamicTypeSize) private var typeSize
 
   var body: some View {
     let shape = RoundedRectangle(cornerRadius: ShelvrStyle.Radius.card, style: .continuous)
-    VStack(alignment: .leading, spacing: 0) {
-      Color.secondary.opacity(0.12)
-        .frame(minHeight: typeSize.isAccessibilitySize ? 180 : 150)
-        .overlay {
-          if let cover = trip.cover { TripCover(base64: cover, side: nil) }
-          else { LibraryCityPhoto(city: LibraryCity(named: trip.city), sceneryOnly: true) }
-        }
-        .overlay {
-          if trip.cover == nil, LibraryCityPhoto.candidates(for: LibraryCity(named: trip.city), sceneryOnly: true).isEmpty {
-            ClayArtwork(icon: .trip, side: 64)
-          }
-        }
-        .overlay { LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .center, endPoint: .bottom) }
-        .clipped()
-        .accessibilityHidden(true)
-        .overlay(alignment: .bottomLeading) {
-          Text(trip.name ?? copy("tripPlanner.tripTitle", ["city": trip.city]))
-            .displayFont(.title3).foregroundStyle(palette.onPhoto).lineLimit(2)
-            .shadow(color: .black.opacity(0.45), radius: 2, y: 1)
-            .padding(ShelvrStyle.Space.inset)
-        }
-      ViewThatFits(in: .horizontal) {
-        HStack(spacing: ShelvrStyle.Space.related) { when; Spacer(minLength: 0); length }
-        VStack(alignment: .leading, spacing: ShelvrStyle.Space.tight) { when; length }
+    Group { if featured { hero } else { row } }
+      .clipShape(shape)
+      .overlay { shape.strokeBorder(palette.border) }
+      .contentShape(shape)
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel([name, dates, lengthText].joined(separator: ", "))
+      .accessibilityAddTraits(.isButton)
+  }
+
+  private var hero: some View {
+    photo
+      .frame(minHeight: typeSize.isAccessibilitySize ? 300 : 230)
+      .overlay { LinearGradient(colors: [.clear, .clear, .black.opacity(0.75)], startPoint: .top, endPoint: .bottom) }
+      .overlay(alignment: .topLeading) {
+        when.font(.subheadline.weight(.semibold)).foregroundStyle(palette.onHoney)
+          .padding(.horizontal, ShelvrStyle.Space.row).padding(.vertical, ShelvrStyle.Space.related)
+          .background(palette.honey.opacity(0.9), in: Capsule())
+          .padding(ShelvrStyle.Space.inset)
       }
-      .font(.subheadline.weight(.semibold))
-      .padding(ShelvrStyle.Space.inset)
+      .overlay(alignment: .bottomLeading) {
+        HStack(alignment: .bottom, spacing: ShelvrStyle.Space.row) {
+          VStack(alignment: .leading, spacing: ShelvrStyle.Space.tight) {
+            title.displayFont(.title).lineLimit(2)
+            length.font(.subheadline.weight(.semibold))
+          }
+          .frame(maxWidth: .infinity, alignment: .leading)
+          chevron
+        }
+        .foregroundStyle(palette.onPhoto).shadow(color: .black.opacity(0.45), radius: 2, y: 1)
+        .padding(ShelvrStyle.Space.inset)
+      }
+  }
+
+  private var row: some View {
+    HStack(spacing: ShelvrStyle.Space.row) {
+      if !typeSize.isAccessibilitySize {
+        photo.frame(width: 96, height: 96)
+          .clipShape(.rect(cornerRadius: ShelvrStyle.Radius.tile, style: .continuous))
+      }
+      VStack(alignment: .leading, spacing: ShelvrStyle.Space.tight) {
+        when.font(.subheadline.weight(.semibold)).foregroundStyle(palette.primaryText)
+        title.displayFont(.title3).foregroundStyle(palette.foreground).lineLimit(2)
+        length.font(.subheadline).foregroundStyle(palette.muted)
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+      chevron.foregroundStyle(palette.muted)
     }
+    .padding(ShelvrStyle.Space.row)
     .background(palette.surface)
-    .clipShape(shape)
-    .overlay { shape.strokeBorder(palette.border) }
-    .contentShape(shape)
-    .accessibilityElement(children: .combine)
   }
 
-  @ViewBuilder private var when: some View {
-    if let range = trip.days?.text(copy) {
-      Label(range, systemImage: "calendar").foregroundStyle(palette.foreground)
-    } else {
-      Label(trip.city, systemImage: "mappin.and.ellipse").foregroundStyle(palette.foreground)
-    }
+  private var photo: some View {
+    palette.frame
+      .overlay {
+        if let cover = trip.cover { TripCover(base64: cover, side: nil) }
+        else { LibraryCityPhoto(city: LibraryCity(named: trip.city), sceneryOnly: true) }
+      }
+      .overlay {
+        if trip.cover == nil, LibraryCityPhoto.candidates(for: LibraryCity(named: trip.city), sceneryOnly: true).isEmpty {
+          ClayArtwork(icon: .trip, side: 64)
+        }
+      }
+      .clipped()
+      .accessibilityHidden(true)
   }
 
-  private var length: some View {
-    Text(([copy("trip.dayCount", count: trip.dayCount)] + (trip.stopCount > 0 ? [copy("trip.stopCount", count: trip.stopCount)] : []))
-      .joined(separator: " · "))
-      .foregroundStyle(palette.muted)
+  private var name: String { trip.name ?? copy("tripPlanner.tripTitle", ["city": trip.city]) }
+  private var dates: String { trip.days?.compactText(locale: copy.locale) ?? copy("tripSetup.flexible") }
+  private var lengthText: String {
+    ([copy("trip.dayCount", count: trip.dayCount)] + (trip.stopCount > 0 ? [copy("trip.stopCount", count: trip.stopCount)] : []))
+      .joined(separator: " · ")
+  }
+
+  private var title: Text { Text(name) }
+  private var when: some View { Label(dates, systemImage: trip.days == nil ? "calendar.badge.clock" : "calendar") }
+  private var length: Text { Text(lengthText) }
+
+  private var chevron: some View {
+    Image(systemName: "chevron.right").font(.subheadline.weight(.semibold)).accessibilityHidden(true)
   }
 }

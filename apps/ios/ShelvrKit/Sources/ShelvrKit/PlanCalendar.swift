@@ -235,6 +235,12 @@ public struct PlanDay: Hashable, Comparable, Sendable {
 }
 
 extension ClosedRange where Bound == PlanDay {
+  public func compactText(locale: String) -> String {
+    let style = Date.IntervalFormatStyle(date: .abbreviated, time: .omitted, locale: Locale(identifier: locale),
+      calendar: Calendar(identifier: .gregorian), timeZone: .gmt)
+    return (lowerBound.date..<upperBound.date).formatted(style)
+  }
+
   public func text(_ copy: Copy, today: PlanDay = .today()) -> String {
     let thisYear = [lowerBound, upperBound].allSatisfy { $0.components.year == today.components.year }
     let day = Date.FormatStyle.dateTime.month(.abbreviated).day().locale(Locale(identifier: copy.locale))
