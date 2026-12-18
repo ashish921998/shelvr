@@ -440,7 +440,7 @@ struct CityDateView: View {
   }
 
   @ViewBuilder private func savedActions(_ saved: SavedDatePlan) -> some View {
-    if day != savedDay || (timeEdited && minutes != saved.time?.minute) {
+    if savingDay != nil || day != savedDay || (timeEdited && minutes != saved.time?.minute) {
       Button { Task { await move(saved) } } label: {
         if saving { ProgressView().tint(palette.onInk) }
         else { Text(day != savedDay ? copy("datePlan.moveToDay", ["day": shortDay]) : copy("common.save")) }
