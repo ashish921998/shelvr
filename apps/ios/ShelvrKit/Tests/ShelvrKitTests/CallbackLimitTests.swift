@@ -110,6 +110,37 @@ private final class Callbacks: Sendable {
     #expect(callbacks.count == 1)
   }
 
+  @Test func aCallerCancelledAsItsSlotFreesNeverStartsAndFreesTheSlot() async throws {
+    let limit = CallbackLimit(width: 1)
+    let callbacks = Callbacks()
+    let first = hold(limit, callbacks)
+    try #require(await soon { callbacks.count == 1 })
+    let queued = hold(limit, callbacks)
+    try #require(await soon { limit.waiting == 1 })
+    callbacks.answer(0, with: 1)
+    queued.cancel()
+    #expect(try await first.value == 1)
+    await #expect(throws: CancellationError.self) { try await queued.value }
+    #expect(await soon { limit.busy == 0 })
+    #expect(callbacks.count == 1)
+  }
+
+  @Test func aCallerWhoseDeadlinePassesAsItsSlotFreesNeverStartsAndFreesTheSlot() async throws {
+    let limit = CallbackLimit(width: 1)
+    let callbacks = Callbacks()
+    let first = hold(limit, callbacks)
+    try #require(await soon { callbacks.count == 1 })
+    let queued = hold(limit, callbacks, timeout: .milliseconds(100))
+    try #require(await soon { limit.waiting == 1 })
+    callbacks.answer(0, with: 1)
+    let blockedUntil = ContinuousClock.now + .milliseconds(300)
+    while ContinuousClock.now < blockedUntil {}
+    #expect(try await first.value == 1)
+    await #expect(throws: CallbackTimedOut.self) { try await queued.value }
+    #expect(await soon { limit.busy == 0 })
+    #expect(callbacks.count == 1)
+  }
+
   @Test func anAlreadyCancelledCallerNeverStarts() async {
     let limit = CallbackLimit(width: 1)
     let callbacks = Callbacks()
