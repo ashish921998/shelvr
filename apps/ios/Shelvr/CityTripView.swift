@@ -22,7 +22,7 @@ struct CityTripView: View {
   @State private var savingStarts: [Int: Int] = [:]
   @State private var savedStarts: [Int: Int] = [:]
   @State private var busy = false
-  @State private var undo: (String, TripPosition, String)?
+  @State private var undo: (String, TripPosition, String, Int)?
   @State private var opened = false
   @State private var undoGeneration = 0
   @State private var renaming = false
@@ -324,7 +324,7 @@ struct CityTripView: View {
   }
 
   @ViewBuilder private var undoButton: some View {
-    if let undo {
+    if let undo, trip?.day(of: undo.0) == undo.3 {
       Button { change(clearPrevious: false) {
         _ = try await backend.moveTripStop(undo.0, day: undo.1.day, index: undo.1.index)
         Analytics.capture("trip_plan_edit_undone", ["action": undo.2])
@@ -480,7 +480,7 @@ struct CityTripView: View {
         if day != 0 {
           Button(copy("tripPlanner.removeStop", ["name": stop.name]), role: .destructive) {
             change {
-              offerUndo(stop.id, try await backend.removeTripStop(stop.id), kind: "remove",
+              offerUndo(stop.id, try await backend.removeTripStop(stop.id), to: 0, kind: "remove",
                 message: copy("tripPlanner.removed", ["name": stop.name]))
               Analytics.capture("trip_plan_stop_removed", ["source": stop.source ?? "added"])
             }
@@ -509,9 +509,9 @@ struct CityTripView: View {
     item.openInMaps()
   }
 
-  private func offerUndo(_ id: String, _ position: TripPosition, kind: String, message: String) {
+  private func offerUndo(_ id: String, _ position: TripPosition, to day: Int, kind: String, message: String) {
     undoGeneration += 1
-    undo = (id, position, kind)
+    undo = (id, position, kind, day)
     if voiceOver { AccessibilityNotification.Announcement(UndoWindow.announcement(message, copy: copy)).post() }
   }
 
@@ -519,7 +519,7 @@ struct CityTripView: View {
     let message = from == day ? copy("tripPlanner.moved", ["name": stop.name])
       : copy("tripPlanner.movedTo", ["name": stop.name, "day": dayTitle(day)])
     change {
-      offerUndo(stop.id, try await backend.moveTripStop(stop.id, day: day, index: index), kind: "move", message: message)
+      offerUndo(stop.id, try await backend.moveTripStop(stop.id, day: day, index: index), to: day, kind: "move", message: message)
       Analytics.capture("trip_plan_stop_moved", ["across_days": from != day, "method": "menu"])
     }
   }

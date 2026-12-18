@@ -178,7 +178,8 @@ struct SaveSpotRevealView: View {
       }
       .buttonStyle(ShelvrPrimaryStyle(compact: true))
       .padding(.horizontal, ShelvrStyle.Space.screen)
-      if let undo { undoBar(undo) } else if let failedExit { retryBar(failedExit, current: action, done: doneExit(spots, cities: cities)) }
+      if let undo { undoBar(undo) }
+      if let failedExit { retryBar(failedExit, current: action, done: doneExit(spots, cities: cities)) }
     }
     .disabled(busy)
     .padding(.vertical, ShelvrStyle.Space.inset)
