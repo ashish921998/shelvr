@@ -107,8 +107,9 @@ emoji badge, and the request is tried again after 5, 20 and 60 s. `PlacePhotos`
 records a source as missing only when it answered with no image; a failed
 request (network error, timeout, closed limit) is not recorded, so only those
 are retried. Retries stop at the first image, at a missing source, or after the
-third. A new source for the view (reuse, another pin) cancels the task and
-starts over. Not covered by tests.
+third; after that the pin keeps its badge until its view is reused. A new
+source for the view (reuse, another pin) cancels the task and starts over. Not
+covered by tests.
 
 ## Patterns behind past bugs
 
