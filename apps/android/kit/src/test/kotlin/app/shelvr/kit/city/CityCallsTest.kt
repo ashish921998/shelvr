@@ -35,6 +35,8 @@ class CityCallsTest {
         assertEquals(mapOf("name" to "Cafe", "lat" to 1.0, "lng" to 2.0), date.args["firstSpot"])
         assertEquals("list", date.args["listId"])
         assertEquals("sharedLists:listDateStarts", CityCalls.dateStarts("Lisbon", "list").name)
+        assertEquals("datePlanData:listDateKinds", CityCalls.dateKinds("Lisbon").name)
+        assertEquals(mapOf("city" to "Lisbon"), CityCalls.dateKinds("Lisbon").args)
         assertEquals(
             mapOf("lat" to 1.0, "lng" to 2.0),
             CityCalls.changeVisit(pin, true).args["spot"],

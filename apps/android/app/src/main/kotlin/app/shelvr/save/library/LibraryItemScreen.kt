@@ -79,6 +79,7 @@ import androidx.lifecycle.withResumed
 import app.shelvr.kit.library.EditablePlace
 import app.shelvr.kit.library.ItemAnalytics
 import app.shelvr.kit.library.LibrarySave
+import app.shelvr.kit.library.SaveSpots
 import app.shelvr.kit.library.geoUri
 import app.shelvr.kit.library.mappedPins
 import app.shelvr.kit.library.planRoute
@@ -147,6 +148,10 @@ fun LibraryItemScreen(
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val ready = save?.status == "ready"
+    var listed by remember(id) { mutableStateOf<List<EditablePlace>?>(null) }
+    LaunchedEffect(id, ready) {
+        if (ready) repository.places(id).collect { result -> result.onSuccess { listed = it?.places.orEmpty() } }
+    }
     var openSent by rememberSaveable(id) { mutableStateOf(false) }
     LaunchedEffect(id, ready) {
         if (!ready) return@LaunchedEffect
@@ -242,6 +247,7 @@ fun LibraryItemScreen(
             } else {
                 ItemBody(
                     current.save,
+                    SaveSpots.of(current.save.placePins.orEmpty(), listed),
                     Modifier.padding(padding),
                     busy = busy,
                     message = message,
@@ -294,6 +300,7 @@ fun LibraryItemScreen(
 @Composable
 private fun ItemBody(
     save: LibrarySave,
+    spots: SaveSpots,
     modifier: Modifier,
     busy: Boolean,
     message: Int?,
@@ -318,7 +325,7 @@ private fun ItemBody(
         }
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(title, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() }.testTag("item_title"))
-            MetaLine(save)
+            MetaLine(save, spots.count)
             webLink(save.url)?.let { (url, host) ->
                 TextButton(onClick = { openUrl(url) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
                     Text(copy(R.string.item_openSite, "site" to (save.siteName ?: host)))
@@ -329,7 +336,7 @@ private fun ItemBody(
         if (save.status == "failed") Text(stringResource(R.string.homePlaces_reviewFailed))
         if (save.enrichment == "partial") Text(stringResource(R.string.item_partial), style = MaterialTheme.typography.bodyMedium)
         save.note?.let { SelectionContainer { Text(it, style = MaterialTheme.typography.bodyLarge) } }
-        PlacesCard(save, editPlaces)
+        PlacesCard(save, spots, editPlaces)
         ItemContents(save, openUrl)
         if (save.mappedPins.isNotEmpty()) PinsMap(save.mappedPins)
         Details(save)
@@ -382,9 +389,9 @@ private fun webLink(raw: String?): Pair<String, String>? {
 }
 
 @Composable
-private fun PlacesCard(save: LibrarySave, editPlaces: () -> Unit) {
-    val pins = save.placePins.orEmpty()
-    if (pins.isEmpty() && save.status != "ready") return
+private fun PlacesCard(save: LibrarySave, spots: SaveSpots, editPlaces: () -> Unit) {
+    val pins = spots.pins
+    if (spots.count == 0 && save.status != "ready") return
     val context = LocalContext.current
     var mapsUnavailable by remember { mutableStateOf(false) }
     if (mapsUnavailable) {
@@ -396,8 +403,16 @@ private fun PlacesCard(save: LibrarySave, editPlaces: () -> Unit) {
     }
     FeaturedCard(Modifier.testTag("item_places")) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
-            if (pins.isNotEmpty()) {
+            if (spots.count > 0) {
                 Text(stringResource(R.string.passport_places), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+                if (spots.unmapped.isNotEmpty()) {
+                    Text(
+                        copy(R.plurals.spots_unmapped, spots.unmapped.size),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.testTag("item_unmapped"),
+                    )
+                }
                 pins.forEach { pin ->
                     Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Icon(
@@ -421,6 +436,24 @@ private fun PlacesCard(save: LibrarySave, editPlaces: () -> Unit) {
                         }
                     }
                 }
+                spots.unmapped.forEach { name ->
+                    Row(
+                        Modifier.padding(vertical = 8.dp).testTag("item_unmapped_place"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Icon(
+                            Icons.Filled.Place,
+                            null,
+                            Modifier.size(32.dp).background(MaterialTheme.colorScheme.background, CircleShape).padding(6.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Column(Modifier.weight(1f)) {
+                            Text(name, style = MaterialTheme.typography.titleSmall)
+                            Text(stringResource(R.string.spots_notOnMap), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
             }
             if (save.status == "ready") {
                 TextButton(onClick = editPlaces, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp), modifier = Modifier.testTag("edit_places")) {
@@ -433,13 +466,12 @@ private fun PlacesCard(save: LibrarySave, editPlaces: () -> Unit) {
 }
 
 @Composable
-private fun MetaLine(save: LibrarySave) {
+private fun MetaLine(save: LibrarySave, count: Int) {
     val locale = LocalConfiguration.current.locales[0]
     val date = remember(save.creationTime, locale) {
         DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "MMMd"), locale)
             .format(Instant.ofEpochMilli(save.creationTime.toLong()).atZone(ZoneId.systemDefault()))
     }
-    val count = save.placePins.orEmpty().size
     FlowRow(
         Modifier.testTag("item_meta"),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
