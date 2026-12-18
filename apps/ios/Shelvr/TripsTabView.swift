@@ -151,7 +151,6 @@ private struct TripListCard: View {
       .contentShape(shape)
       .accessibilityElement(children: .ignore)
       .accessibilityLabel([name, dates, lengthText].joined(separator: ", "))
-      .accessibilityAddTraits(.isButton)
   }
 
   private var hero: some View {
@@ -162,8 +161,8 @@ private struct TripListCard: View {
       Spacer(minLength: ShelvrStyle.Space.focus)
       HStack(alignment: .bottom, spacing: ShelvrStyle.Space.row) {
         VStack(alignment: .leading, spacing: ShelvrStyle.Space.tight) {
-          title.displayFont(.title).lineLimit(3)
-          length.font(.subheadline.weight(.semibold))
+          Text(name).displayFont(.title).lineLimit(3)
+          Text(lengthText).font(.subheadline.weight(.semibold))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         chevron
@@ -185,8 +184,8 @@ private struct TripListCard: View {
       }
       VStack(alignment: .leading, spacing: ShelvrStyle.Space.tight) {
         when.font(.subheadline.weight(.semibold)).foregroundStyle(palette.primaryText)
-        title.displayFont(.title3).foregroundStyle(palette.foreground).lineLimit(2)
-        length.font(.subheadline).foregroundStyle(palette.muted)
+        Text(name).displayFont(.title3).foregroundStyle(palette.foreground).lineLimit(2)
+        Text(lengthText).font(.subheadline).foregroundStyle(palette.muted)
       }
       .frame(maxWidth: .infinity, alignment: .leading)
       chevron.foregroundStyle(palette.muted)
@@ -218,9 +217,7 @@ private struct TripListCard: View {
       .joined(separator: " · ")
   }
 
-  private var title: Text { Text(name) }
   private var when: some View { Label(dates, systemImage: trip.days == nil ? "calendar.badge.clock" : "calendar") }
-  private var length: Text { Text(lengthText) }
 
   private var chevron: some View {
     Image(systemName: "chevron.right").font(.subheadline.weight(.semibold)).accessibilityHidden(true)
