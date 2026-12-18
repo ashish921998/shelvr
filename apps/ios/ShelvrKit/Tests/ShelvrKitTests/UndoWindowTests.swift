@@ -14,15 +14,23 @@ import Testing
 }
 
 @Test func aTripUndoEndsOnceItsStopLeavesTheDayItLandedOn() {
-  var placement = TripUndoPlacement(day: 2, now: 1)
-  #expect(!placement.shows(1))
+  var placement = TripUndoPlacement(day: 2, from: 1)
   let beforeLanding = placement.keeps(1)
+  #expect(!placement.shows(1))
   let landing = placement.keeps(2)
   let leaving = placement.keeps(3)
   #expect(beforeLanding && landing && !leaving)
   #expect(placement.shows(2) && !placement.shows(3))
 
-  var landed = TripUndoPlacement(day: 2, now: 2)
+  var landed = TripUndoPlacement(day: 2, from: 1)
+  let arrived = landed.keeps(2)
   let gone = landed.keeps(nil)
-  #expect(!gone)
+  #expect(arrived && !gone)
+}
+
+@Test func aTripUndoEndsWhenItsStopTurnsUpOnAThirdDayBeforeLanding() {
+  var placement = TripUndoPlacement(day: 2, from: 1)
+  let loading = placement.keeps(nil)
+  let elsewhere = placement.keeps(3)
+  #expect(loading && !elsewhere)
 }

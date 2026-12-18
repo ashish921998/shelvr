@@ -12,17 +12,18 @@ public enum UndoWindow {
 
 public struct TripUndoPlacement: Equatable, Sendable {
   public let day: Int
-  public private(set) var landed: Bool
+  public let from: Int
+  public private(set) var landed = false
 
-  public init(day: Int, now: Int?) {
+  public init(day: Int, from: Int) {
     self.day = day
-    landed = now == day
+    self.from = from
   }
 
   public func shows(_ now: Int?) -> Bool { now == day }
 
   public mutating func keeps(_ now: Int?) -> Bool {
     if now == day { landed = true }
-    return now == day || !landed
+    return now == day || (!landed && (now == nil || now == from))
   }
 }

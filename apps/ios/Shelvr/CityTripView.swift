@@ -514,7 +514,9 @@ struct CityTripView: View {
 
   private func offerUndo(_ id: String, _ position: TripPosition, to day: Int, kind: String, message: String) {
     undoGeneration += 1
-    undo = (id, position, kind, TripUndoPlacement(day: day, now: trip?.day(of: id)))
+    var placement = TripUndoPlacement(day: day, from: position.day)
+    guard placement.keeps(trip?.day(of: id)) else { undo = nil; return }
+    undo = (id, position, kind, placement)
     if voiceOver { AccessibilityNotification.Announcement(UndoWindow.announcement(message, copy: copy)).post() }
   }
 
