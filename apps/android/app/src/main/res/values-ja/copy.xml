@@ -935,7 +935,6 @@
     <string name="onboardingSummary_keep" formatted="false">マップを保存</string>
     <string name="onboardingSummary_keepPreview" formatted="false">マップを始める</string>
     <string name="onboardingSummary_bodyPreview" formatted="false">マップのプレビューです。リールをShelvrに共有すると、そのスポットがここに入ります。</string>
-    <string name="onboardingAllSet_title" formatted="false">準備ができました。</string>
     <string name="onboardingAllSet_bodyDate" formatted="false">%{city}のデートは、地図から始まります。</string>
     <string name="onboardingAllSet_bodyTrip" formatted="false">%{city}への旅は、地図から始まります。</string>
     <string name="onboardingAllSet_bodyShare" formatted="false">リールをShelvrに共有すると、スポットが地図に載ります。</string>

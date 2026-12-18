@@ -989,7 +989,6 @@
     <string name="onboardingSummary_keep" formatted="false">Guardar meu mapa</string>
     <string name="onboardingSummary_keepPreview" formatted="false">Começar meu mapa</string>
     <string name="onboardingSummary_bodyPreview" formatted="false">Uma prévia do seu mapa. Compartilhe um reel com o Shelvr e os lugares dele aparecem aqui.</string>
-    <string name="onboardingAllSet_title" formatted="false">Tudo pronto.</string>
     <string name="onboardingAllSet_bodyDate" formatted="false">Seus encontros em %{city} começam no seu mapa.</string>
     <string name="onboardingAllSet_bodyTrip" formatted="false">Sua viagem para %{city} começa no seu mapa.</string>
     <string name="onboardingAllSet_bodyShare" formatted="false">Compartilhe um reel com o Shelvr e os lugares dele vão para o seu mapa.</string>

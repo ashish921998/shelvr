@@ -80,7 +80,7 @@ loaded, and never twice. A late invite shows when it arrives. On the summary
 (`OnboardingForm` in `apps/ios/Shelvr/OnboardingView.swift`) it becomes due
 when the paywall closes without finishing onboarding, and it waits while the
 paywall is open again. When onboarding finishes, `finish(offerInvite:)` passes
-`OnboardingAnswers.offerInvite` to "You're all set" only if the summary had not
+`OnboardingAnswers.offerInvite` to the last onboarding screen (`OnboardingAllSet`) only if the summary had not
 already offered it, and that screen offers it with its own `InviteOfferState`.
 Neither state is saved, so a relaunch on the summary can offer it once more.
 The sheet closes if the invite goes away. Tested in `InviteTests.swift`.

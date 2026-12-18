@@ -962,7 +962,6 @@
     <string name="onboardingSummary_keep" formatted="false">Karte behalten</string>
     <string name="onboardingSummary_keepPreview" formatted="false">Karte starten</string>
     <string name="onboardingSummary_bodyPreview" formatted="false">Eine Vorschau deiner Karte. Teile ein Reel mit Shelvr, dann landen seine Orte hier.</string>
-    <string name="onboardingAllSet_title" formatted="false">Alles bereit.</string>
     <string name="onboardingAllSet_bodyDate" formatted="false">Deine Date-Abende in %{city} beginnen auf deiner Karte.</string>
     <string name="onboardingAllSet_bodyTrip" formatted="false">Deine Reise nach %{city} beginnt auf deiner Karte.</string>
     <string name="onboardingAllSet_bodyShare" formatted="false">Teile ein Reel mit Shelvr, und seine Orte landen auf deiner Karte.</string>
