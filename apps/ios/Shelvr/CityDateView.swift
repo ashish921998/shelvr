@@ -32,6 +32,7 @@ struct CityDateView: View {
   @State private var failure: Failure?
   @State private var gate = SocialOperation(placement: "make_plan")
   @State private var picking = false
+  @State private var hasStarts = false
   @State private var editingWhen = false
   @State private var previewing = false
   @State private var dayPlans: [SavedDatePlan]?
@@ -144,7 +145,15 @@ struct CityDateView: View {
       ContentUnavailableView {
         Label { Text(copy("datePlan.noAnchorTitle")) } icon: { ClayArtwork(icon: .date, side: ShelvrStyle.tileSide) }
       } description: { Text(copy("datePlan.needsSaves", ["city": city])) } actions: {
-        if let link = AppLink("/add-spots") { Button(copy("addSheet.title")) { open(link) }.inkButton(palette) }
+        if hasStarts { Button(copy("datePlan.pickFirst")) { picking = true }.inkButton(palette) }
+        if let link = AppLink("/add-spots") {
+          if hasStarts { Button(copy("addSheet.title")) { open(link) } }
+          else { Button(copy("addSheet.title")) { open(link) }.inkButton(palette) }
+        }
+      }
+      .task(id: city) {
+        do { for try await starts in backend.dateStarts(city: city, listID: listID) { hasStarts = !starts.isEmpty } }
+        catch {}
       }
     } else {
       cover(look)
