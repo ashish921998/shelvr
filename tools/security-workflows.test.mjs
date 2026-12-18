@@ -175,3 +175,47 @@ for (const name of ["claude", "droid"]) {
     assert.deepEqual(outputs, []);
   });
 }
+
+const workflowSources = () =>
+  readdirSync(".github/workflows").map((file) => [
+    file,
+    readFileSync(`.github/workflows/${file}`, "utf8"),
+  ]);
+
+test("a push to main gets its own concurrency group, so a later push never cancels or replaces it", () => {
+  for (const [file, source] of workflowSources()) {
+    const triggers = source.match(/^on:\n([\s\S]*?)^\S/m)?.[1] ?? "";
+    if (!/^ {2}push:/m.test(triggers)) continue;
+    const concurrency = source.match(
+      /^concurrency:\n {2}group: (.+)\n {2}cancel-in-progress: (.+)$/m,
+    );
+    if (!concurrency) continue;
+    const [, group, cancel] = concurrency;
+    assert.match(
+      group,
+      /\|\| github\.run_id \}\}$/,
+      `${file}: end the group with "|| github.run_id }}" so each push runs in its own group`,
+    );
+    assert.equal(
+      cancel,
+      "${{ github.event_name == 'pull_request' }}",
+      `${file}: cancel only superseded pull request runs`,
+    );
+  }
+});
+
+test("every job sets timeout-minutes, so a hang fails instead of running for six hours", () => {
+  for (const [file, source] of workflowSources()) {
+    const jobs = source.split(/^jobs:\n/m)[1];
+    assert.ok(jobs, `${file}: no jobs block`);
+    const parts = jobs.split(/^ {2}([\w-]+):\s*$/m).slice(1);
+    assert.ok(parts.length > 0, `${file}: no jobs found`);
+    for (let index = 0; index < parts.length; index += 2) {
+      assert.match(
+        parts[index + 1],
+        /^ {4}timeout-minutes: /m,
+        `${file}: job ${parts[index]} needs timeout-minutes`,
+      );
+    }
+  }
+});
