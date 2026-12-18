@@ -201,8 +201,8 @@ struct CityTripView: View {
     .onChange(of: undo.flatMap { trip?.day(of: $0.0) }) { _, day in
       if undo?.3.keeps(day) == false { undo = nil }
     }
-    .task(id: "\(undoGeneration):\(voiceOver || switchControl)") {
-      guard undo != nil, let expiry = UndoWindow.expiry(after: 10, voiceOver: voiceOver, switchControl: switchControl) else { return }
+    .task(id: "\(undoGeneration):\(voiceOver || switchControl):\(undoShown)") {
+      guard undoShown, let expiry = UndoWindow.expiry(after: 10, voiceOver: voiceOver, switchControl: switchControl) else { return }
       try? await Task.sleep(for: expiry)
       if !Task.isCancelled { undo = nil }
     }
@@ -327,7 +327,7 @@ struct CityTripView: View {
   }
 
   @ViewBuilder private var undoButton: some View {
-    if let undo, undo.3.shows(trip?.day(of: undo.0)) {
+    if let undo, undoShown {
       Button { change(clearPrevious: false) {
         _ = try await backend.moveTripStop(undo.0, day: undo.1.day, index: undo.1.index)
         Analytics.capture("trip_plan_edit_undone", ["action": undo.2])
@@ -512,6 +512,8 @@ struct CityTripView: View {
     item.name = stop.name
     item.openInMaps()
   }
+
+  private var undoShown: Bool { undo.map { $0.3.shows(trip?.day(of: $0.0)) } ?? false }
 
   private func offerUndo(_ id: String, _ position: TripPosition, to day: Int, shown: Int, kind: String, message: String, settled: String) {
     undoGeneration += 1
