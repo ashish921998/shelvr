@@ -1215,6 +1215,14 @@
     "other": "+%{formattedCount} more spots"
   },
   "share.showLess": "Show less",
+  "share.placesIn": {
+    "one": "%{formattedCount} place in %{city}",
+    "other": "%{formattedCount} places in %{city}"
+  },
+  "share.placesMapped": {
+    "one": "%{formattedCount} place on the map",
+    "other": "%{formattedCount} places on the map"
+  },
   "spots.count": {
     "one": "%{formattedCount} spot from this save",
     "other": "%{formattedCount} spots from this save"
@@ -1226,6 +1234,7 @@
   "spots.addMissing": "Missing a place?",
   "spots.cityNotSet": "City not set",
   "spots.notOnMap": "Not on the map yet",
+  "spots.placesFailed": "Couldn’t load every place",
   "spots.unmapped": {
     "one": "%{formattedCount} isn’t on the map yet",
     "other": "%{formattedCount} aren’t on the map yet"
@@ -1850,15 +1859,30 @@
   "friendInvite.row": "Invite friends",
   "friendInvite.title": "Give Shelvr, get Pro",
   "friendInvite.body": "Share your code. When a friend joins with it and saves a place on their second day, you get a free month of Pro.",
-  "friendInvite.limit": "You can earn up to 12 months a year.",
+  "friendInvite.limit": "You can earn up to 3 months in any 12 months. Each slot opens again a year after it's claimed.",
+  "friendInvite.slotsSummary": "%{claimed} of %{cap} free months claimed in the last 12 months",
+  "friendInvite.slotMonth": "1 month",
+  "friendInvite.slotClaimed": "Month claimed",
+  "friendInvite.slotWaiting": "Waiting for day 2",
+  "friendInvite.slotOpen": "Open",
+  "friendInvite.copyCode": "Copy",
+  "friendInvite.copied": "Copied",
   "friendInvite.alreadyPro": "Already on Pro or a free trial? Your free month starts when it ends, so you won't see it while your plan renews.",
   "friendInvite.codeLabel": "Your code",
   "friendInvite.share": "Share invite",
   "friendInvite.shareMessage": "Join me on Shelvr. It saves the places from reels and TikToks to a map. My invite code is %{code}: %{link}",
-  "friendInvite.earnedCount": {
-    "one": "%{formattedCount} month earned",
-    "other": "%{formattedCount} months earned"
-  },
+  "friendInvite.titlePartner": "Plan date nights together",
+  "friendInvite.bodyPartner": "Send your partner your code. When they join and save a place on their second day, you get a free month of Pro.",
+  "friendInvite.sharePartner": "Invite your partner",
+  "friendInvite.shareMessagePartner": "I'm saving our date night spots on Shelvr. Join me with my invite code %{code}: %{link}",
+  "friendInvite.titleCrew": "Get the crew on Shelvr",
+  "friendInvite.bodyCrew": "Send your code to the friends you travel with. When one joins and saves a place on their second day, you get a free month of Pro.",
+  "friendInvite.shareCrew": "Invite your crew",
+  "friendInvite.shareMessageCrew": "I'm saving spots for our trips on Shelvr. Join me with my invite code %{code}: %{link}",
+  "friendInvite.titleFamily": "Get the family on Shelvr",
+  "friendInvite.bodyFamily": "Send your code to family. When one of them joins and saves a place on their second day, you get a free month of Pro.",
+  "friendInvite.shareFamily": "Invite family",
+  "friendInvite.shareMessageFamily": "I'm saving spots for our family trips on Shelvr. Join me with my invite code %{code}: %{link}",
   "friendInvite.waitingCount": {
     "one": "%{formattedCount} friend waiting for day 2",
     "other": "%{formattedCount} friends waiting for day 2"

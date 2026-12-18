@@ -1188,6 +1188,12 @@
         <item quantity="other">장소 %{formattedCount}곳 더 보기</item>
     </plurals>
     <string name="share_showLess" formatted="false">접기</string>
+    <plurals name="share_placesIn" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">%{city}의 장소 %{formattedCount}곳</item>
+    </plurals>
+    <plurals name="share_placesMapped" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">지도에 있는 장소 %{formattedCount}곳</item>
+    </plurals>
     <plurals name="spots_count" tools:ignore="ImpliedQuantity,UnusedQuantity">
         <item quantity="other">이 저장에서 장소 %{formattedCount}곳</item>
     </plurals>
@@ -1198,6 +1204,7 @@
     <string name="spots_addMissing" formatted="false">빠진 장소가 있나요?</string>
     <string name="spots_cityNotSet" formatted="false">도시 미설정</string>
     <string name="spots_notOnMap" formatted="false">아직 지도에 없음</string>
+    <string name="spots_placesFailed" formatted="false">일부 장소를 불러오지 못했어요</string>
     <plurals name="spots_unmapped" tools:ignore="ImpliedQuantity,UnusedQuantity">
         <item quantity="other">%{formattedCount}곳은 아직 지도에 없어요</item>
     </plurals>
@@ -1771,14 +1778,30 @@
     <string name="friendInvite_row" formatted="false">친구 초대</string>
     <string name="friendInvite_title" formatted="false">Shelvr를 소개하고 Pro 받기</string>
     <string name="friendInvite_body" formatted="false">코드를 공유하세요. 친구가 그 코드로 가입하고 둘째 날에 장소를 저장하면 Pro 1개월을 무료로 받아요.</string>
-    <string name="friendInvite_limit" formatted="false">1년에 최대 12개월까지 받을 수 있어요.</string>
+    <string name="friendInvite_limit" formatted="false">12개월 동안 최대 3개월까지 받을 수 있어요. 각 칸은 사용한 지 1년 뒤에 다시 비어요.</string>
+    <string name="friendInvite_slotsSummary" formatted="false">최근 12개월 무료 %{cap}개월 중 %{claimed}개월 사용</string>
+    <string name="friendInvite_slotMonth" formatted="false">1개월</string>
+    <string name="friendInvite_slotClaimed" formatted="false">사용한 달</string>
+    <string name="friendInvite_slotWaiting" formatted="false">둘째 날 대기 중</string>
+    <string name="friendInvite_slotOpen" formatted="false">비어 있음</string>
+    <string name="friendInvite_copyCode" formatted="false">복사</string>
+    <string name="friendInvite_copied" formatted="false">복사됨</string>
     <string name="friendInvite_alreadyPro" formatted="false">이미 Pro이거나 무료 체험 중인가요? 무료 1개월은 현재 플랜이 끝난 뒤 시작되므로, 플랜이 갱신되는 동안에는 보이지 않아요.</string>
     <string name="friendInvite_codeLabel" formatted="false">내 코드</string>
     <string name="friendInvite_share" formatted="false">초대 공유</string>
     <string name="friendInvite_shareMessage" formatted="false">Shelvr 같이 써요. 릴스와 틱톡 속 장소를 지도에 저장해 줘요. 내 초대 코드는 %{code}: %{link}</string>
-    <plurals name="friendInvite_earnedCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
-        <item quantity="other">받은 개월 수: %{formattedCount}개월</item>
-    </plurals>
+    <string name="friendInvite_titlePartner" formatted="false">데이트 계획을 둘이 함께</string>
+    <string name="friendInvite_bodyPartner" formatted="false">파트너에게 코드를 보내세요. 파트너가 가입하고 둘째 날에 장소를 저장하면 Pro 1개월을 무료로 받아요.</string>
+    <string name="friendInvite_sharePartner" formatted="false">파트너 초대</string>
+    <string name="friendInvite_shareMessagePartner" formatted="false">우리 데이트 장소를 Shelvr에 모으고 있어요. 내 초대 코드 %{code}로 같이 해요: %{link}</string>
+    <string name="friendInvite_titleCrew" formatted="false">여행 친구들을 Shelvr로</string>
+    <string name="friendInvite_bodyCrew" formatted="false">함께 여행하는 친구들에게 코드를 보내세요. 친구가 가입하고 둘째 날에 장소를 저장하면 Pro 1개월을 무료로 받아요.</string>
+    <string name="friendInvite_shareCrew" formatted="false">여행 친구 초대</string>
+    <string name="friendInvite_shareMessageCrew" formatted="false">우리 여행 장소를 Shelvr에 모으고 있어요. 내 초대 코드 %{code}로 같이 해요: %{link}</string>
+    <string name="friendInvite_titleFamily" formatted="false">가족을 Shelvr로</string>
+    <string name="friendInvite_bodyFamily" formatted="false">가족에게 코드를 보내세요. 가족이 가입하고 둘째 날에 장소를 저장하면 Pro 1개월을 무료로 받아요.</string>
+    <string name="friendInvite_shareFamily" formatted="false">가족 초대</string>
+    <string name="friendInvite_shareMessageFamily" formatted="false">가족 여행 장소를 Shelvr에 모으고 있어요. 내 초대 코드 %{code}로 같이 해요: %{link}</string>
     <plurals name="friendInvite_waitingCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
         <item quantity="other">둘째 날을 기다리는 친구: %{formattedCount}명</item>
     </plurals>

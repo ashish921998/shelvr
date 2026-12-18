@@ -21,6 +21,10 @@
 		<key>NSExtensionPrincipalClass</key>
 		<string>$(PRODUCT_MODULE_NAME).ShareViewController</string>
 	</dict>
+	<key>UIAppFonts</key>
+	<array>
+		<string>BricolageGrotesque-DisplayBold.ttf</string>
+	</array>
 	<key>ShelvrAppGroup</key>
 	<string>group.$(SHELVR_APP_ID)</string>
 	<key>ShelvrConvexURL</key>

@@ -67,8 +67,17 @@ public struct ShareResult: Decodable, Sendable {
   public var hiddenCount: Int { max(0, spots.count - Self.previewLimit) }
 
   public func visibleSpots(expanded: Bool) -> ArraySlice<Spot> {
-    let rows = spots
+    let rows = awaitsPins ? spots : spots.filter(\.isMapped) + spots.filter { !$0.isMapped }
     return rows.prefix(expanded ? rows.count : Self.previewLimit)
+  }
+
+  public var mappedCount: Int { spots.count(where: \.isMapped) }
+
+  public var mappedCity: String? {
+    let cities = spots.filter(\.isMapped).map(\.city)
+    guard let first = cities.first ?? nil,
+      cities.allSatisfy({ $0?.caseInsensitiveCompare(first) == .orderedSame }) else { return nil }
+    return first
   }
 
   public struct Spot: Decodable, Sendable {
@@ -77,16 +86,13 @@ public struct ShareResult: Decodable, Sendable {
     fileprivate var appleId: String?
     fileprivate var lat: Double?
     fileprivate var lng: Double?
-    fileprivate var category: String?
+    public private(set) var category: String?
     fileprivate var cuisine: String?
 
+    public var isMapped: Bool { lat != nil }
     public var emoji: String? { PlaceGlyph.emoji(category: category, cuisine: cuisine) }
 
-    fileprivate var nameKey: String {
-      let key = name.decomposedStringWithCompatibilityMapping.lowercased()
-        .unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) && !CharacterSet.nonBaseCharacters.contains($0) }
-      return key.isEmpty ? name : String(key)
-    }
+    fileprivate var nameKey: String { SpotName.key(name) }
 
     fileprivate func matches(_ other: Spot) -> Bool {
       if let appleId, let otherID = other.appleId { return appleId == otherID }
@@ -104,7 +110,8 @@ public struct ShareResult: Decodable, Sendable {
   public let partial: Bool
   public let placesSkipped: Bool
   public var isSearching: Bool { status == "processing" }
-  var awaitsPins: Bool { !spots.contains { $0.lat != nil } }
+  var awaitsPins: Bool { !spots.contains(where: \.isMapped) }
+  public var unmappedCount: Int { spots.count { !$0.isMapped } }
   public var skeletonCount: Int { isSearching && !spots.isEmpty ? max(0, Self.previewLimit - spots.count) : 0 }
 
   private enum CodingKeys: CodingKey { case status, previewNames, places, cities, placePins, partial, placesSkipped }

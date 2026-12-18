@@ -1248,6 +1248,16 @@
         <item quantity="other">+%{formattedCount} lugares más</item>
     </plurals>
     <string name="share_showLess" formatted="false">Ver menos</string>
+    <plurals name="share_placesIn" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} lugar en %{city}</item>
+        <item quantity="many">%{formattedCount} lugares en %{city}</item>
+        <item quantity="other">%{formattedCount} lugares en %{city}</item>
+    </plurals>
+    <plurals name="share_placesMapped" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} lugar en el mapa</item>
+        <item quantity="many">%{formattedCount} lugares en el mapa</item>
+        <item quantity="other">%{formattedCount} lugares en el mapa</item>
+    </plurals>
     <plurals name="spots_count" tools:ignore="ImpliedQuantity,UnusedQuantity">
         <item quantity="one">%{formattedCount} lugar de este guardado</item>
         <item quantity="many">%{formattedCount} lugares de este guardado</item>
@@ -1260,6 +1270,7 @@
     <string name="spots_addMissing" formatted="false">¿Falta algún lugar?</string>
     <string name="spots_cityNotSet" formatted="false">Ciudad sin indicar</string>
     <string name="spots_notOnMap" formatted="false">Todavía no está en el mapa</string>
+    <string name="spots_placesFailed" formatted="false">No se pudieron cargar todos los lugares</string>
     <plurals name="spots_unmapped" tools:ignore="ImpliedQuantity,UnusedQuantity">
         <item quantity="one">%{formattedCount} todavía no está en el mapa</item>
         <item quantity="many">%{formattedCount} todavía no están en el mapa</item>
@@ -1935,16 +1946,30 @@
     <string name="friendInvite_row" formatted="false">Invitar a amigos</string>
     <string name="friendInvite_title" formatted="false">Comparte Shelvr y consigue Pro</string>
     <string name="friendInvite_body" formatted="false">Comparte tu código. Cuando un amigo se una con él y guarde un lugar en su segundo día, tendrás un mes de Pro gratis.</string>
-    <string name="friendInvite_limit" formatted="false">Puedes conseguir hasta 12 meses al año.</string>
+    <string name="friendInvite_limit" formatted="false">Puedes conseguir hasta 3 meses en cualquier periodo de 12 meses. Cada casilla vuelve a quedar libre un año después de usarla.</string>
+    <string name="friendInvite_slotsSummary" formatted="false">%{claimed} de %{cap} meses gratis usados en los últimos 12 meses</string>
+    <string name="friendInvite_slotMonth" formatted="false">1 mes</string>
+    <string name="friendInvite_slotClaimed" formatted="false">Mes usado</string>
+    <string name="friendInvite_slotWaiting" formatted="false">Esperando al día 2</string>
+    <string name="friendInvite_slotOpen" formatted="false">Libre</string>
+    <string name="friendInvite_copyCode" formatted="false">Copiar</string>
+    <string name="friendInvite_copied" formatted="false">Copiado</string>
     <string name="friendInvite_alreadyPro" formatted="false">¿Ya tienes Pro o una prueba gratis? Tu mes gratis empieza cuando termine, así que no lo verás mientras tu plan se renueve.</string>
     <string name="friendInvite_codeLabel" formatted="false">Tu código</string>
     <string name="friendInvite_share" formatted="false">Compartir invitación</string>
     <string name="friendInvite_shareMessage" formatted="false">Únete a Shelvr. Guarda en un mapa los lugares de reels y TikToks. Mi código de invitación es %{code}: %{link}</string>
-    <plurals name="friendInvite_earnedCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
-        <item quantity="one">%{formattedCount} mes conseguido</item>
-        <item quantity="many">%{formattedCount} meses conseguidos</item>
-        <item quantity="other">%{formattedCount} meses conseguidos</item>
-    </plurals>
+    <string name="friendInvite_titlePartner" formatted="false">Planeen citas juntos</string>
+    <string name="friendInvite_bodyPartner" formatted="false">Envía tu código a tu pareja. Cuando se una y guarde un lugar en su segundo día, tendrás un mes de Pro gratis.</string>
+    <string name="friendInvite_sharePartner" formatted="false">Invitar a tu pareja</string>
+    <string name="friendInvite_shareMessagePartner" formatted="false">Estoy guardando nuestros lugares para citas en Shelvr. Únete con mi código de invitación %{code}: %{link}</string>
+    <string name="friendInvite_titleCrew" formatted="false">Trae a tu grupo a Shelvr</string>
+    <string name="friendInvite_bodyCrew" formatted="false">Envía tu código a los amigos con los que viajas. Cuando uno se una y guarde un lugar en su segundo día, tendrás un mes de Pro gratis.</string>
+    <string name="friendInvite_shareCrew" formatted="false">Invitar a tu grupo</string>
+    <string name="friendInvite_shareMessageCrew" formatted="false">Estoy guardando lugares para nuestros viajes en Shelvr. Únete con mi código de invitación %{code}: %{link}</string>
+    <string name="friendInvite_titleFamily" formatted="false">Trae a tu familia a Shelvr</string>
+    <string name="friendInvite_bodyFamily" formatted="false">Envía tu código a tu familia. Cuando alguien se una y guarde un lugar en su segundo día, tendrás un mes de Pro gratis.</string>
+    <string name="friendInvite_shareFamily" formatted="false">Invitar a tu familia</string>
+    <string name="friendInvite_shareMessageFamily" formatted="false">Estoy guardando lugares para nuestros viajes en familia en Shelvr. Únete con mi código de invitación %{code}: %{link}</string>
     <plurals name="friendInvite_waitingCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
         <item quantity="one">%{formattedCount} amigo esperando el día 2</item>
         <item quantity="many">%{formattedCount} amigos esperando el día 2</item>

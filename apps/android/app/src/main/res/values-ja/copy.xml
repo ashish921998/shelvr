@@ -1188,6 +1188,12 @@
         <item quantity="other">ほか%{formattedCount}件のスポット</item>
     </plurals>
     <string name="share_showLess" formatted="false">閉じる</string>
+    <plurals name="share_placesIn" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">%{city}の%{formattedCount}か所</item>
+    </plurals>
+    <plurals name="share_placesMapped" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">地図上の%{formattedCount}か所</item>
+    </plurals>
     <plurals name="spots_count" tools:ignore="ImpliedQuantity,UnusedQuantity">
         <item quantity="other">この保存から%{formattedCount}件のスポット</item>
     </plurals>
@@ -1198,6 +1204,7 @@
     <string name="spots_addMissing" formatted="false">足りない場所がある場合</string>
     <string name="spots_cityNotSet" formatted="false">都市が未設定</string>
     <string name="spots_notOnMap" formatted="false">まだ地図にありません</string>
+    <string name="spots_placesFailed" formatted="false">一部の場所を読み込めませんでした</string>
     <plurals name="spots_unmapped" tools:ignore="ImpliedQuantity,UnusedQuantity">
         <item quantity="other">%{formattedCount}件はまだ地図にありません</item>
     </plurals>
@@ -1771,14 +1778,30 @@
     <string name="friendInvite_row" formatted="false">友だちを招待</string>
     <string name="friendInvite_title" formatted="false">Shelvrを紹介してProをもらおう</string>
     <string name="friendInvite_body" formatted="false">コードをシェアしましょう。友だちがそのコードで登録し、2日目に場所を保存すると、Proが1か月無料になります。</string>
-    <string name="friendInvite_limit" formatted="false">1年に最大12か月までもらえます。</string>
+    <string name="friendInvite_limit" formatted="false">12か月間で最大3か月までもらえます。各枠は使ってから1年後にまた空きます。</string>
+    <string name="friendInvite_slotsSummary" formatted="false">過去12か月の無料月：%{cap}か月中%{claimed}か月を使用</string>
+    <string name="friendInvite_slotMonth" formatted="false">1か月</string>
+    <string name="friendInvite_slotClaimed" formatted="false">使用済み</string>
+    <string name="friendInvite_slotWaiting" formatted="false">2日目を待っています</string>
+    <string name="friendInvite_slotOpen" formatted="false">空き</string>
+    <string name="friendInvite_copyCode" formatted="false">コピー</string>
+    <string name="friendInvite_copied" formatted="false">コピーしました</string>
     <string name="friendInvite_alreadyPro" formatted="false">すでにProまたは無料トライアル中ですか？無料の1か月は現在のプランが終わってから始まるため、プランが自動更新されている間は表示されません。</string>
     <string name="friendInvite_codeLabel" formatted="false">あなたのコード</string>
     <string name="friendInvite_share" formatted="false">招待をシェア</string>
     <string name="friendInvite_shareMessage" formatted="false">Shelvrを使ってみて。リールやTikTokの場所を地図に保存できるよ。招待コードは %{code}：%{link}</string>
-    <plurals name="friendInvite_earnedCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
-        <item quantity="other">獲得した月数：%{formattedCount}</item>
-    </plurals>
+    <string name="friendInvite_titlePartner" formatted="false">デートの予定をふたりで</string>
+    <string name="friendInvite_bodyPartner" formatted="false">パートナーにコードを送りましょう。パートナーが登録して2日目に場所を保存すると、Proが1か月無料になります。</string>
+    <string name="friendInvite_sharePartner" formatted="false">パートナーを招待</string>
+    <string name="friendInvite_shareMessagePartner" formatted="false">ふたりのデートスポットをShelvrに保存してるよ。招待コード %{code} で参加してね：%{link}</string>
+    <string name="friendInvite_titleCrew" formatted="false">旅仲間をShelvrに誘おう</string>
+    <string name="friendInvite_bodyCrew" formatted="false">一緒に旅する友だちにコードを送りましょう。誰かが登録して2日目に場所を保存すると、Proが1か月無料になります。</string>
+    <string name="friendInvite_shareCrew" formatted="false">旅仲間を招待</string>
+    <string name="friendInvite_shareMessageCrew" formatted="false">旅行で行きたい場所をShelvrに保存してるよ。招待コード %{code} で参加してね：%{link}</string>
+    <string name="friendInvite_titleFamily" formatted="false">家族をShelvrに誘おう</string>
+    <string name="friendInvite_bodyFamily" formatted="false">家族にコードを送りましょう。誰かが登録して2日目に場所を保存すると、Proが1か月無料になります。</string>
+    <string name="friendInvite_shareFamily" formatted="false">家族を招待</string>
+    <string name="friendInvite_shareMessageFamily" formatted="false">家族旅行で行きたい場所をShelvrに保存してるよ。招待コード %{code} で参加してね：%{link}</string>
     <plurals name="friendInvite_waitingCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
         <item quantity="other">2日目を待っている友だち：%{formattedCount}人</item>
     </plurals>

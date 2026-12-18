@@ -1215,6 +1215,14 @@
     "other": "+%{formattedCount} weitere Orte"
   },
   "share.showLess": "Weniger anzeigen",
+  "share.placesIn": {
+    "one": "%{formattedCount} Ort in %{city}",
+    "other": "%{formattedCount} Orte in %{city}"
+  },
+  "share.placesMapped": {
+    "one": "%{formattedCount} Ort auf der Karte",
+    "other": "%{formattedCount} Orte auf der Karte"
+  },
   "spots.count": {
     "one": "%{formattedCount} Ort aus diesem Inhalt",
     "other": "%{formattedCount} Orte aus diesem Inhalt"
@@ -1226,6 +1234,7 @@
   "spots.addMissing": "Fehlt ein Ort?",
   "spots.cityNotSet": "Stadt nicht angegeben",
   "spots.notOnMap": "Noch nicht auf der Karte",
+  "spots.placesFailed": "Nicht alle Orte konnten geladen werden",
   "spots.unmapped": {
     "one": "%{formattedCount} ist noch nicht auf der Karte",
     "other": "%{formattedCount} sind noch nicht auf der Karte"
@@ -1850,15 +1859,30 @@
   "friendInvite.row": "Freunde einladen",
   "friendInvite.title": "Shelvr teilen, Pro bekommen",
   "friendInvite.body": "Teile deinen Code. Wenn sich ein Freund damit anmeldet und an seinem zweiten Tag einen Ort speichert, bekommst du einen Monat Pro gratis.",
-  "friendInvite.limit": "Du kannst bis zu 12 Monate im Jahr bekommen.",
+  "friendInvite.limit": "Du kannst bis zu 3 Monate innerhalb von 12 Monaten bekommen. Jeder Platz wird ein Jahr nach dem Beanspruchen wieder frei.",
+  "friendInvite.slotsSummary": "%{claimed} von %{cap} Gratismonaten in den letzten 12 Monaten beansprucht",
+  "friendInvite.slotMonth": "1 Monat",
+  "friendInvite.slotClaimed": "Monat beansprucht",
+  "friendInvite.slotWaiting": "Wartet auf Tag 2",
+  "friendInvite.slotOpen": "Frei",
+  "friendInvite.copyCode": "Kopieren",
+  "friendInvite.copied": "Kopiert",
   "friendInvite.alreadyPro": "Schon Pro oder in der kostenlosen Testphase? Dein Gratismonat beginnt, wenn sie endet. Solange sich dein Abo verlängert, siehst du ihn nicht.",
   "friendInvite.codeLabel": "Dein Code",
   "friendInvite.share": "Einladung teilen",
   "friendInvite.shareMessage": "Komm zu Shelvr. Die App speichert Orte aus Reels und TikToks auf einer Karte. Mein Einladungscode ist %{code}: %{link}",
-  "friendInvite.earnedCount": {
-    "one": "%{formattedCount} Monat verdient",
-    "other": "%{formattedCount} Monate verdient"
-  },
+  "friendInvite.titlePartner": "Date-Nights gemeinsam planen",
+  "friendInvite.bodyPartner": "Schick deinem Partner oder deiner Partnerin deinen Code. Wenn sie sich damit anmelden und an ihrem zweiten Tag einen Ort speichern, bekommst du einen Monat Pro gratis.",
+  "friendInvite.sharePartner": "Partner einladen",
+  "friendInvite.shareMessagePartner": "Ich sammle unsere Date-Night-Orte in Shelvr. Komm dazu, mein Einladungscode ist %{code}: %{link}",
+  "friendInvite.titleCrew": "Hol deine Crew zu Shelvr",
+  "friendInvite.bodyCrew": "Schick deinen Code an die Freunde, mit denen du reist. Wenn sich jemand damit anmeldet und am zweiten Tag einen Ort speichert, bekommst du einen Monat Pro gratis.",
+  "friendInvite.shareCrew": "Crew einladen",
+  "friendInvite.shareMessageCrew": "Ich sammle Orte für unsere Reisen in Shelvr. Komm dazu, mein Einladungscode ist %{code}: %{link}",
+  "friendInvite.titleFamily": "Hol die Familie zu Shelvr",
+  "friendInvite.bodyFamily": "Schick deinen Code an deine Familie. Wenn sich jemand damit anmeldet und am zweiten Tag einen Ort speichert, bekommst du einen Monat Pro gratis.",
+  "friendInvite.shareFamily": "Familie einladen",
+  "friendInvite.shareMessageFamily": "Ich sammle Orte für unsere Familienreisen in Shelvr. Komm dazu, mein Einladungscode ist %{code}: %{link}",
   "friendInvite.waitingCount": {
     "one": "%{formattedCount} Freund wartet auf Tag 2",
     "other": "%{formattedCount} Freunde warten auf Tag 2"

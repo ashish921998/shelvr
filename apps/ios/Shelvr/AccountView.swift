@@ -93,7 +93,7 @@ struct AccountView: View {
     .sheet(item: $billing) { BillingSheet(destination: $0, placement: plan.map { !$0.active(at: .now) && $0.status != "none" } == true ? "profile_lapsed" : "profile") }
     .sheet(item: $inviteSheet) { sheet in
       switch sheet {
-      case .share: if let invite { FriendInviteSheet(state: invite).paletteSheet() }
+      case .share: if let invite { FriendInviteSheet(state: invite, audience: InviteAudience(plan: backend.userID.flatMap { FirstPlan.kept(for: $0) })).paletteSheet() }
       case .redeem: RedeemInviteSheet().paletteSheet()
       }
     }
