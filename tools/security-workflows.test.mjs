@@ -184,20 +184,24 @@ const workflowSources = () =>
 
 test("a push to main gets its own concurrency group, so a later push never cancels or replaces it", () => {
   for (const [file, source] of workflowSources()) {
+    const inline = source.match(/^on:(.*)$/m)?.[1] ?? "";
     const triggers = source.match(/^on:\n([\s\S]*?)^\S/m)?.[1] ?? "";
-    if (!/^ {2}push:/m.test(triggers)) continue;
-    const concurrency = source.match(
-      /^concurrency:\n {2}group: (.+)\n {2}cancel-in-progress: (.+)$/m,
+    if (!/\bpush\b/.test(inline) && !/^ {2}push:/m.test(triggers)) continue;
+    const block = source.match(/^concurrency:\n((?: {2}.*\n?)*)/m)?.[1];
+    if (block === undefined) continue;
+    const keys = Object.fromEntries(
+      [...block.matchAll(/^ {2}([\w-]+): (.+)$/gm)].map(([, key, value]) => [
+        key,
+        value,
+      ]),
     );
-    if (!concurrency) continue;
-    const [, group, cancel] = concurrency;
     assert.match(
-      group,
-      /\|\| github\.run_id \}\}$/,
-      `${file}: end the group with "|| github.run_id }}" so each push runs in its own group`,
+      keys.group ?? "",
+      /\$\{\{ github\.event_name == 'pull_request' && .+ \|\| github\.run_id \}\}$/,
+      `${file}: use the PR ref for pull requests and "|| github.run_id }}" for everything else`,
     );
     assert.equal(
-      cancel,
+      keys["cancel-in-progress"],
       "${{ github.event_name == 'pull_request' }}",
       `${file}: cancel only superseded pull request runs`,
     );
