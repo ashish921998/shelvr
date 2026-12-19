@@ -13,6 +13,8 @@ case "$key" in appl_*[!A-Za-z0-9]* | appl_) fail 'EXPO_PUBLIC_REVENUECAT_IOS_KEY
 token=${POSTHOG_PROJECT_TOKEN:-}
 case "$token" in '' | *[!A-Za-z0-9_]*) fail 'Set the secret POSTHOG_PROJECT_TOKEN to the PostHog project token' ;; esac
 
+case "${SENTRY_AUTH_TOKEN:-}" in '' | *[[:space:]]*) fail 'Set the secret SENTRY_AUTH_TOKEN to a Sentry auth token' ;; esac
+
 host=${POSTHOG_HOST:-https://us.i.posthog.com}
 host=${host%/}
 case "$host" in https://*) host=${host#https://} ;; *) fail 'POSTHOG_HOST must be an https origin' ;; esac
