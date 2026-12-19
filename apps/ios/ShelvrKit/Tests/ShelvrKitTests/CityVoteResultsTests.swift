@@ -1,0 +1,40 @@
+import Testing
+@testable import ShelvrKit
+
+struct CityVoteResultsTests {
+  private func results(_ voters: Int, _ scores: [(Int, Int)]) -> CityVotes {
+    CityVotes(token: "fixture", voters: voters, expiresAt: 1000, places: scores.enumerated().map { index, score in
+      CityVotes.Place(key: "p\(index)", name: "Place \(index)", itemId: "save", picks: score.0, passes: score.1)
+    })
+  }
+
+  @Test func everyUnanimousPlaceIsShownInBallotOrder() {
+    let votes = results(3, [(1, 2), (3, 0), (2, 0), (3, 0), (2, 1)])
+    #expect(votes.agreed.map(\.key) == ["p1", "p3"])
+    #expect(votes.remaining.map(\.key) == ["p2", "p4", "p0"])
+    #expect(votes.unanswered(votes.places[2]) == 1)
+    #expect(votes.unanswered(votes.places[4]) == 0)
+  }
+
+  @Test func aPartialBallotOrPassPreventsAgreement() {
+    let votes = results(2, [(1, 0), (1, 1), (0, 0)])
+    #expect(votes.agreed.isEmpty)
+    #expect(votes.unanswered(votes.places[2]) == 2)
+    #expect(votes.remaining.count == 3)
+  }
+
+  @Test func noGroupClaimForZeroOrOneVoter() {
+    #expect(results(0, [(0, 0)]).agreed.isEmpty)
+    #expect(results(1, [(1, 0)]).agreed.isEmpty)
+    #expect(results(2, [(2, 0)]).remaining.isEmpty)
+  }
+
+  @Test func photosMatchBothTheSaveAndThePlace() {
+    let votes = results(3, [(3, 0)])
+    let other = CityPlace(itemID: "other", name: "Place 0", lat: 0, lng: 0)
+    let sameSave = CityPlace(itemID: "save", name: "Place 1", lat: 0, lng: 0)
+    let match = CityPlace(itemID: "save", name: "Place 0", lat: 0, lng: 0)
+    #expect(votes.pin(for: votes.places[0], among: [other, sameSave]) == nil)
+    #expect(votes.pin(for: votes.places[0], among: [other, sameSave, match]) == match)
+  }
+}

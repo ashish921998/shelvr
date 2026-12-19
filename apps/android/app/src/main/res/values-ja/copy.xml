@@ -377,7 +377,14 @@
     <string name="plan_failedTitle" formatted="false">プランを作れませんでした</string>
     <string name="plan_shareIntro" formatted="false">%{space}からの候補リスト：</string>
     <string name="plan_shareFooter" formatted="false">Shelvrで作成 %{url}</string>
-    <string name="plan_ask" formatted="false">誰かに聞く</string>
+    <string name="plan_helpPick" formatted="false">選ぶのを手伝って</string>
+    <string name="plan_pickHint" formatted="false">最大%{limit}か所まで選べます。友だちはアプリなしで投票できます。</string>
+    <string name="plan_yourSaves" formatted="false">保存した場所</string>
+    <string name="plan_shuffle" formatted="false">シャッフル</string>
+    <string name="plan_pickForMe" formatted="false">おまかせ</string>
+    <string name="plan_todayPick" formatted="false">今日のおすすめ</string>
+    <string name="plan_pickAgain" formatted="false">もう一度選ぶ</string>
+    <string name="plan_ask" formatted="false">友だちに聞く</string>
     <string name="plan_askText" formatted="false">どこに行く？行きたい場所に✓を付けてね：%{url}</string>
     <string name="plan_askFailedTitle" formatted="false">投票リンクを作成できませんでした</string>
     <plurals name="plan_voterCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
@@ -393,10 +400,17 @@
     <string name="plan_someoneWouldGo" formatted="false">誰かが%{place}に行きたいそうです。</string>
     <string name="plan_someoneWouldPass" formatted="false">誰かが%{place}をパスしました。</string>
     <string name="plan_askHint" formatted="false">リンクを送ると、相手が行きたい場所を選びます。</string>
-    <string name="plan_askBody" formatted="false">最大%{limit}か所まで選んでください。相手が行きたい場所に✓を付けると、ここに投票が表示されます。</string>
+    <string name="plan_askBody" formatted="false">最大%{limit}か所まで選んで、友だちに投票してもらいましょう。</string>
+    <string name="plan_askSelected" formatted="false">%{limit}か所中%{selected}か所を選択中</string>
     <string name="plan_askSend" formatted="false">投票リンクを送る</string>
     <string name="plan_newLinkHint" formatted="false">場所を変えると新しいリンクになります。前のリンクの投票はここに表示されなくなります。</string>
     <string name="plan_shareLink" formatted="false">投票リンクを共有</string>
+    <string name="plan_results" formatted="false">投票結果</string>
+    <string name="plan_agreed" formatted="false">全員が行きたい場所</string>
+    <string name="plan_noMatch" formatted="false">全員一致の場所はありません</string>
+    <string name="plan_others" formatted="false">その他の場所</string>
+    <string name="plan_yesOf" formatted="false">%{total}人中%{yes}人が賛成</string>
+    <string name="plan_unanswered" formatted="false">未回答：%{number}人</string>
     <string name="plan_noVotesYet" formatted="false">まだ投票はありません</string>
     <string name="plan_votedPick" formatted="false">%{name}さんが%{place}に✓を付けました</string>
     <string name="plan_votedPass" formatted="false">%{name}さんが%{place}に✕を付けました</string>

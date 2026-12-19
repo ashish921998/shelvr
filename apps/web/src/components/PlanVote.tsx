@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import PlanSketchbook, { type Choice } from "@/components/PlanSketchbook";
+import PlanVoteCards, { type Choice } from "@/components/PlanVoteCards";
 import { captureWebAnalyticsEvent } from "@/lib/analytics";
 import { useBrowserValue } from "@/lib/browserValue";
 import type { PlanSharePlace } from "@/lib/planShare";
@@ -199,6 +199,8 @@ export default function PlanVote({
     if (resend) {
       setStatus("saving");
       sendRef.current(resend.choices, resend.revision, storedName(token));
+    } else if (saved) {
+      setStatus("saved");
     }
   }, [token]);
 
@@ -288,21 +290,25 @@ export default function PlanVote({
     send(next.choices, next.revision, nameRef.current);
   };
 
+  const yes = places.filter((place) => choices[place.key] === "pick").length;
+  const passes = places.filter((place) => choices[place.key] === "pass").length;
   const who = senderName ?? "They";
   const note =
     status === "error"
       ? (message ?? "Couldn't save your vote. Try again.")
-      : status === "saved"
-        ? `Saved. ${who} will see your picks in the app.`
-        : `${who} will see your picks in the app.`;
+      : status === "saving"
+        ? "Saving…"
+        : status === "saved"
+          ? `Saved. ${who} will see your picks in the app.`
+          : `${who} will see your picks in the app.`;
 
   return (
     <div>
-      <PlanSketchbook places={places} choices={choices} onChoose={choose} />
+      <PlanVoteCards places={places} choices={choices} onChoose={choose} />
       <div className="mt-5">
         <label
           htmlFor="plan-voter-name"
-          className="text-sm font-semibold text-ink"
+          className="text-sm font-semibold text-dark-text"
         >
           Your first name (optional)
         </label>
@@ -316,22 +322,31 @@ export default function PlanVote({
           autoComplete="given-name"
           autoCapitalize="words"
           maxLength={40}
-          className="mt-1.5 h-11 w-full rounded-[11px] border border-line-strong bg-cream px-3.5 text-base font-medium text-ink outline-none placeholder:text-muted-soft focus:border-ember"
+          className="mt-1.5 h-12 w-full scroll-mb-28 rounded-xl border border-dark-plank-2 bg-dark-2 px-3.5 text-base font-medium text-dark-text outline-none placeholder:text-muted-soft focus:border-ember"
         />
-        <p id="plan-voter-name-help" className="mt-1 text-xs text-muted">
+        <p
+          id="plan-voter-name-help"
+          className="mt-1 text-sm text-line-strong [overflow-wrap:anywhere]"
+        >
           Shown to {senderName ?? "them"} next to your votes.
         </p>
       </div>
-      <p
+      <div
         role="status"
-        className={`mt-5 text-center text-sm ${
-          status === "error"
-            ? "rounded-2xl bg-terracotta/10 px-4 py-3 text-terracotta"
-            : "text-muted"
-        }`}
+        aria-atomic="true"
+        className="sticky bottom-0 z-10 -mx-4 mt-4 border-t border-white/15 bg-dark/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] text-center backdrop-blur-md sm:-mx-6"
       >
-        {note}
-      </p>
+        <p className="text-base font-bold tabular-nums">
+          <span className="text-ember-light">{yes} yes</span>
+          <span className="mx-2 text-dark-muted">·</span>
+          {passes} {passes === 1 ? "pass" : "passes"}
+        </p>
+        <p
+          className={`mt-0.5 text-sm [overflow-wrap:anywhere] ${status === "error" ? "text-ember-light" : "text-line-strong"}`}
+        >
+          {note}
+        </p>
+      </div>
     </div>
   );
 }

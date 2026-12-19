@@ -82,6 +82,9 @@ import Testing
   let exact = CityPlace(itemID: "a", name: "Cafe", lat: 0, lng: 0)
   let replacement = CityPlace(itemID: "b", name: "Cafe", lat: 0, lng: 0)
   #expect(votes.sameSelection([exact, exact], among: [exact]))
+  let extra = CityPlace(itemID: "c", name: "Museum", lat: 1, lng: 1)
+  #expect(!votes.sameSelection([exact, extra], among: [exact, extra]))
+  #expect(votes.sameSelection([exact], among: [exact, extra]))
   #expect(votes.sameSelection([replacement], among: [replacement]))
   #expect(!votes.sameSelection([replacement], among: [exact, replacement]))
   #expect(votes.isOpen(at: Date(timeIntervalSince1970: 0.9)))
@@ -135,4 +138,10 @@ import Testing
     (34.0736, -118.4004)])
   #expect(CityPlace.framed(la) == la)
   #expect(CityPlace.framed([austin[0], austin[5]]) == [austin[0], austin[5]])
+}
+
+@Test func cityPlanningActionsKeepTheSelectedCityWithoutPreselectingADay() {
+  let city = "San Francisco"
+  #expect(AppLink.plan(.evening(nil), city: city) == AppLink("/date-plan?city=San%20Francisco"))
+  #expect(AppLink.plan(.trip(nil), city: city) == AppLink("/new-trip?city=San%20Francisco"))
 }

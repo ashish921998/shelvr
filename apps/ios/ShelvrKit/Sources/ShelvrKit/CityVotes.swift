@@ -51,3 +51,26 @@ extension Backend {
     return try await client.mutation("planShares:createPlanShare", with: ["city": city, "spaceId": space, "places": choices])
   }
 }
+
+extension CityVotes {
+  public var agreed: [Place] {
+    places.filter { unanimous($0) }
+  }
+
+  public var remaining: [Place] {
+    places.filter { !unanimous($0) }.sorted { $0.picks > $1.picks }
+  }
+
+  public func unanswered(_ place: Place) -> Int {
+    max(0, voters - place.picks - place.passes)
+  }
+
+  public func pin(for place: Place, among pins: [CityPlace]) -> CityPlace? {
+    let key = PlaceIdentity.key(place.name)
+    return pins.first { $0.itemID == place.itemId && PlaceIdentity.key($0.name) == key }
+  }
+
+  private func unanimous(_ place: Place) -> Bool {
+    voters >= 2 && place.picks == voters && place.passes == 0
+  }
+}

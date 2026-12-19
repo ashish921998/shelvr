@@ -377,7 +377,14 @@
     <string name="plan_failedTitle" formatted="false">계획을 세우지 못했어요</string>
     <string name="plan_shareIntro" formatted="false">%{space}에서 고른 추천 목록:</string>
     <string name="plan_shareFooter" formatted="false">Shelvr로 만듦 %{url}</string>
-    <string name="plan_ask" formatted="false">누군가에게 물어보기</string>
+    <string name="plan_helpPick" formatted="false">선택 도우미</string>
+    <string name="plan_pickHint" formatted="false">최대 %{limit}곳을 고르세요. 친구들은 앱 없이도 투표할 수 있어요.</string>
+    <string name="plan_yourSaves" formatted="false">저장한 장소</string>
+    <string name="plan_shuffle" formatted="false">섞기</string>
+    <string name="plan_pickForMe" formatted="false">대신 골라줘</string>
+    <string name="plan_todayPick" formatted="false">오늘의 추천</string>
+    <string name="plan_pickAgain" formatted="false">다시 뽑기</string>
+    <string name="plan_ask" formatted="false">친구에게 물어보기</string>
     <string name="plan_askText" formatted="false">어디로 갈까? 가고 싶은 곳에 ✓를 눌러줘: %{url}</string>
     <string name="plan_askFailedTitle" formatted="false">투표 링크를 만들지 못했어요</string>
     <plurals name="plan_voterCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
@@ -393,10 +400,17 @@
     <string name="plan_someoneWouldGo" formatted="false">누군가 %{place}에 가고 싶어 해요.</string>
     <string name="plan_someoneWouldPass" formatted="false">누군가 %{place}에는 안 간대요.</string>
     <string name="plan_askHint" formatted="false">링크를 보내면 상대가 가고 싶은 곳을 골라요.</string>
-    <string name="plan_askBody" formatted="false">최대 %{limit}곳까지 고르세요. 상대가 가고 싶은 곳에 ✓를 누르면 여기에 투표가 표시돼요.</string>
+    <string name="plan_askBody" formatted="false">장소를 최대 %{limit}곳까지 골라 친구들에게 투표를 부탁하세요.</string>
+    <string name="plan_askSelected" formatted="false">%{limit}곳 중 %{selected}곳 선택</string>
     <string name="plan_askSend" formatted="false">투표 링크 보내기</string>
     <string name="plan_newLinkHint" formatted="false">장소를 바꾸면 새 링크가 만들어져요. 이전 링크의 투표는 더 이상 여기에 표시되지 않아요.</string>
     <string name="plan_shareLink" formatted="false">투표 링크 공유</string>
+    <string name="plan_results" formatted="false">투표 결과</string>
+    <string name="plan_agreed" formatted="false">모두가 가고 싶어 해요</string>
+    <string name="plan_noMatch" formatted="false">모두가 선택한 장소가 없어요</string>
+    <string name="plan_others" formatted="false">다른 장소</string>
+    <string name="plan_yesOf" formatted="false">%{total}명 중 %{yes}명이 찬성했어요</string>
+    <string name="plan_unanswered" formatted="false">미응답 %{number}명</string>
     <string name="plan_noVotesYet" formatted="false">아직 투표가 없어요</string>
     <string name="plan_votedPick" formatted="false">%{name}님이 %{place}에 ✓를 눌렀어요</string>
     <string name="plan_votedPass" formatted="false">%{name}님이 %{place}에 ✕를 눌렀어요</string>

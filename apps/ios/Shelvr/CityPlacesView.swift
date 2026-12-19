@@ -129,10 +129,9 @@ struct CityPlacesView: View {
       VStack(spacing: 0) {
         if hero { heroPhoto }
         LazyVStack(alignment: .leading, spacing: ShelvrStyle.Space.focus) {
-          titleBlock(pins: pins, visited: went.count)
+          titleBlock(pins: pins, saves: saves, visited: went.count)
           if !pins.isEmpty {
-            planRows
-            CityVotesView(city: city, pins: pins, palette: palette) { EmptyView() }
+            if typeSize.isAccessibilitySize { stackedPlanActions }
             placesSection(pins, saves: saves, went: went)
             mapSection(pins)
           }
@@ -169,7 +168,7 @@ struct CityPlacesView: View {
       barShown = shown
     }
     .safeAreaInset(edge: .bottom, spacing: 0) {
-      if !pins.isEmpty { bottomBar(total: pins.count, visited: went.count) }
+      if !pins.isEmpty, !typeSize.isAccessibilitySize { planBar }
     }
   }
 
@@ -189,37 +188,15 @@ struct CityPlacesView: View {
       .accessibilityHidden(true)
   }
 
-  private func titleBlock(pins: [CityPlace], visited: Int) -> some View {
-    VStack(alignment: .leading, spacing: ShelvrStyle.Space.related) {
-      Text(city).displayFont(.title).lineLimit(2).accessibilityAddTraits(.isHeader)
-      if !pins.isEmpty { MetaLine(parts: metaParts(total: pins.count, visited: visited)) }
-    }
-  }
-
-  private var planRows: some View {
-    VStack(spacing: 0) {
-      Divider().overlay(palette.border)
-      Button {
-        Analytics.capture("city_plan_started", ["kind": "date", "from": "city"])
-        openPlan(.plan(.evening(nil), city: city))
-      } label: {
-        HStack(spacing: ShelvrStyle.Space.row) {
-          ClayArtwork(icon: .date, side: ShelvrStyle.tileSide)
-          VStack(alignment: .leading, spacing: 2) {
-            Text(copy("homePlaces.planDate")).font(.headline)
-            Text(copy("goOut.dateDetail")).font(.subheadline).foregroundStyle(palette.muted)
-          }
-          .multilineTextAlignment(.leading)
-          .frame(maxWidth: .infinity, alignment: .leading)
-          Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(palette.muted)
-            .accessibilityHidden(true)
-        }
-        .padding(.vertical, ShelvrStyle.Space.row)
-        .contentShape(Rectangle())
+  @ViewBuilder private func titleBlock(pins: [CityPlace], saves: [LibrarySave], visited: Int) -> some View {
+    let title = Text(city).displayFont(.title).accessibilityAddTraits(.isHeader)
+    if pins.isEmpty {
+      title
+    } else {
+      CityVotesView(city: city, pins: pins, saves: saves, palette: palette,
+        details: metaParts(total: pins.count, visited: visited), open: openPlan) {
+        title
       }
-      .accessibilityLabel(copy("homePlaces.planDate"))
-      .accessibilityHint(copy("goOut.dateDetail"))
-      Divider().overlay(palette.border)
     }
   }
 
@@ -302,7 +279,7 @@ struct CityPlacesView: View {
     let only = save?.placePins?.count == 1 ? save : nil
     return link(.item(pin.itemID)) {
       VStack(alignment: .leading, spacing: ShelvrStyle.Space.related) {
-        CityPlacePhoto(source: only?.coverURL.map { PlacePhotos.Source.cover($0, pixels: 600) } ?? .lookAround(pin.mapPlace, size: 240), palette: palette)
+        CityPlacePhoto(source: pin.cityPhoto(save: save), palette: palette)
         VStack(alignment: .leading, spacing: 2) {
           Text(pin.name).font(.subheadline.bold()).lineLimit(2)
           let title = only?.name(copy: copy)
@@ -343,30 +320,46 @@ struct CityPlacesView: View {
     }
   }
 
-  private func bottomBar(total: Int, visited: Int) -> some View {
-    let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: ShelvrStyle.Space.related))
-      : AnyLayout(HStackLayout(spacing: ShelvrStyle.Space.row))
-    return layout {
-      VStack(alignment: .leading, spacing: 2) {
-        Text(copy("homePlaces.spotCount", count: total)).font(.headline)
-        if marks != nil, !visitFailure {
-          Text(copy("cityProgress.visited", count: total, ["visited": visited.formatted()]))
-            .font(.caption).foregroundStyle(palette.muted)
-        }
-      }
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .accessibilityElement(children: .combine)
-      Button {
-        Analytics.capture("city_plan_started", ["kind": "trip", "when": "days", "from": "city"])
-        openPlan(.plan(.trip(nil), city: city))
-      } label: {
-        Label(copy("homePlaces.planTrip"), systemImage: "suitcase.fill")
-      }
-      .buttonStyle(ShelvrHoneyStyle())
+  private var planBar: some View {
+    ViewThatFits(in: .horizontal) {
+      HStack(spacing: ShelvrStyle.Space.row) { planActions }
+      stackedPlanActions
     }
     .padding(.horizontal, ShelvrStyle.Space.screen).padding(.vertical, 10)
     .background(palette.background)
     .overlay(alignment: .top) { Divider().overlay(palette.border) }
+  }
+
+  private var stackedPlanActions: some View {
+    VStack(spacing: ShelvrStyle.Space.related) { planActions }
+  }
+
+  @ViewBuilder private var planActions: some View {
+    Button {
+      Analytics.capture("city_plan_started", ["kind": "date", "from": "city"])
+      openPlan(.plan(.evening(nil), city: city))
+    } label: {
+      Label(copy("homePlaces.planDate"), systemImage: "heart.fill")
+        .font(.headline.bold())
+        .multilineTextAlignment(.center)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.horizontal, ShelvrStyle.Space.screen)
+        .padding(.vertical, ShelvrStyle.Space.related)
+        .frame(maxWidth: .infinity, minHeight: ShelvrStyle.compactPrimaryHeight)
+        .pill(palette, radius: ShelvrStyle.Radius.option)
+        .contentShape(.rect(cornerRadius: ShelvrStyle.Radius.option))
+    }
+    .accessibilityHint(copy("goOut.dateDetail"))
+    Button {
+      Analytics.capture("city_plan_started", ["kind": "trip", "when": "days", "from": "city"])
+      openPlan(.plan(.trip(nil), city: city))
+    } label: {
+      Label(copy("homePlaces.planTrip"), systemImage: "suitcase.fill")
+        .lineLimit(nil)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity)
+    }
+    .buttonStyle(ShelvrHoneyStyle())
   }
 
   private func cityLink(_ route: String) -> AppLink? {
@@ -386,6 +379,13 @@ private struct HeroScrollEdge: ViewModifier {
     } else {
       content
     }
+  }
+}
+
+extension CityPlace {
+  func cityPhoto(save: LibrarySave?) -> PlacePhotos.Source {
+    if save?.placePins?.count == 1, let cover = save?.coverURL { return .cover(cover, pixels: 600) }
+    return .lookAround(mapPlace, size: 240)
   }
 }
 

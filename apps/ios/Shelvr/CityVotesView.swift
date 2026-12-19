@@ -1,20 +1,23 @@
 import ShelvrKit
 import SwiftUI
 
-struct CityActionLabel: View {
+private struct CityActionLabel: View {
   let title: String
   let symbol: String
   let palette: HomeChromePalette
   @Environment(\.isEnabled) private var enabled
 
   var body: some View {
-    HStack(spacing: 8) {
+    HStack(spacing: ShelvrStyle.Space.tight) {
       Image(systemName: symbol).foregroundStyle(palette.primaryText).accessibilityHidden(true)
-      Text(title).bold().lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.9)
+      Text(title).multilineTextAlignment(.center)
     }
-    .frame(maxWidth: .infinity, minHeight: 50)
-    .padding(.horizontal, 12)
-    .pill(palette, radius: 25)
+    .font(.subheadline.bold())
+    .padding(.horizontal, ShelvrStyle.Space.row)
+    .padding(.vertical, ShelvrStyle.Space.related)
+    .pill(palette, radius: ShelvrStyle.Radius.card)
+    .frame(minHeight: ShelvrStyle.hitTarget)
+    .contentShape(Rectangle())
     .opacity(enabled ? 1 : 0.5)
   }
 }
@@ -22,68 +25,51 @@ struct CityActionLabel: View {
 struct CityVotesView<Leading: View>: View {
   let city: String
   let pins: [CityPlace]
+  let saves: [LibrarySave]
   let palette: HomeChromePalette
+  let details: [MetaLine.Part]
+  let open: (AppLink) -> Void
   @ViewBuilder let leading: Leading
   @Environment(Backend.self) private var backend
-  @Environment(PlanAccess.self) private var access
   @Environment(\.copy) private var copy
   @State private var votes: CityVotes?
   @State private var loaded = false
   @State private var failed = false
   @State private var attempt = 0
   @State private var asking: VoteAsk?
-  @State private var sending = false
+  @State private var destination: AppLink?
   @State private var seen = false
-  @State private var askGate = SocialOperation(placement: "plan_vote")
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 10) {
-      HStack(spacing: 10) {
-        leading
-        if failed {
-          Button { attempt += 1 } label: {
-            CityActionLabel(title: copy("common.retry"), symbol: "arrow.clockwise", palette: palette)
-          }
-        } else {
-          Button {
-            guard access.pro else { askGate.askToPurchase(); return }
-            let existing = openLink
-            Analytics.capture("plan_ask_opened", ["has_link": existing != nil])
-            let mapped = pins.filter { existing?.match($0, among: pins) != nil }
-            asking = VoteAsk(picks: Set((mapped.isEmpty ? pins : mapped).prefix(5)))
-          } label: {
-            CityActionLabel(title: copy("plan.ask"), symbol: "person.2.fill", palette: palette)
-          }
-          .disabled(access.checkingPro || !loaded || pins.isEmpty)
+    VStack(alignment: .leading, spacing: ShelvrStyle.Space.related) {
+      ViewThatFits(in: .horizontal) {
+        HStack(spacing: ShelvrStyle.Space.related) {
+          leading
+          Spacer(minLength: 0)
+          voteButton
+        }
+        VStack(alignment: .leading, spacing: ShelvrStyle.Space.tight) {
+          leading
+          voteButton
         }
       }
-      TimelineView(.periodic(from: .now, by: 60)) { context in
-        if let votes {
-          VStack(alignment: .leading, spacing: 8) {
-            if votes.isOpen(at: context.date) && votes.voters == 0 { Text(copy("plan.noVotesYet")) }
-            if !votes.isOpen(at: context.date) && votes.voters > 0 {
-              Text(copy("plan.votingClosed", count: votes.voters))
-            }
-            ForEach(votes.places) { place in
-              if votes.voters > 0 {
-                HStack {
-                  Text(place.name).foregroundStyle(palette.foreground)
-                  Spacer()
-                  Label(place.picks.formatted(), systemImage: "checkmark")
-                  Label(place.passes.formatted(), systemImage: "xmark")
-                }
-              }
-            }
-          }
-          .font(.subheadline.weight(.semibold))
-          .foregroundStyle(palette.muted)
-          .padding(.horizontal, 4)
-        }
+      MetaLine(parts: details)
+      if failed { Button(copy("common.retry")) { attempt += 1 } }
+      if let votes {
+        CityVoteResults(city: city, votes: votes, pins: pins, saves: saves, open: open)
       }
     }
-    .socialOperation(askGate, failure: copy("plan.askFailedTitle"), close: copy("common.close"))
-    .sheet(item: $asking) { ask in
-      AskVotesSheet(city: city, pins: pins, votes: $votes, busy: $sending, picks: ask.picks).paletteSheet()
+    .sheet(item: $asking, onDismiss: {
+      if let destination {
+        self.destination = nil
+        open(destination)
+      }
+    }) { ask in
+      HelpMePickSheet(city: city, saves: saves, votes: votes, canShare: loaded && !failed, shortlist: ask.shortlist) {
+        destination = .item($0.itemID)
+        asking = nil
+      }
+      .paletteSheet()
     }
     .task(id: attempt) {
       failed = false
@@ -96,82 +82,219 @@ struct CityVotesView<Leading: View>: View {
     }
   }
 
-  private var openLink: CityVotes? { votes.flatMap { $0.isOpen(at: .now) ? $0 : nil } }
+  private var voteButton: some View {
+    Button {
+      asking = VoteAsk(shortlist: CityShortlist(places: pins, votes: votes))
+    } label: {
+      CityActionLabel(title: copy("plan.helpPick"), symbol: "shuffle", palette: palette)
+    }
+    .disabled(pins.isEmpty || (!loaded && !failed))
+  }
 }
 
 private struct VoteAsk: Identifiable {
   let id = UUID()
-  let picks: Set<CityPlace>
+  let shortlist: CityShortlist
 }
 
-private struct AskVotesSheet: View {
+private struct HelpMePickSheet: View {
+  private struct VoteLink: Identifiable {
+    let url: URL
+    var id: URL { url }
+  }
+
   let city: String
-  let pins: [CityPlace]
-  @Binding var votes: CityVotes?
-  @Binding var busy: Bool
+  let saves: [LibrarySave]
+  let votes: CityVotes?
+  let canShare: Bool
+  @State var shortlist: CityShortlist
+  let viewSave: (CityPlace) -> Void
+  @Environment(\.palette) private var palette
   @Environment(Backend.self) private var backend
+  @Environment(PlanAccess.self) private var access
   @Environment(\.copy) private var copy
   @Environment(\.dismiss) private var dismiss
-  @State private var selection: Set<CityPlace>
-  @State private var share: URL?
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.dynamicTypeSize) private var typeSize
+  @State private var sharing: VoteLink?
+  @State private var reviewing = false
+  @State private var solo: CityPlace?
   @State private var message = ""
   @State private var linkGate = SocialOperation(placement: "plan_vote")
 
-  init(city: String, pins: [CityPlace], votes: Binding<CityVotes?>, busy: Binding<Bool>, picks: Set<CityPlace>) {
-    self.city = city
-    self.pins = pins
-    _votes = votes
-    _busy = busy
-    _selection = State(initialValue: picks)
-  }
-
   var body: some View {
     NavigationStack {
-      PaletteForm {
-        Section {
-          ForEach(pins) { pin in
-            Toggle(pin.name, isOn: Binding(
-              get: { selection.contains(pin) },
-              set: { on in
-                if on && selection.count < 5 { selection.insert(pin) }
-                if !on { selection.remove(pin) }
-                share = nil
-              }))
-              .disabled(!selection.contains(pin) && selection.count >= 5)
+      ScrollView {
+        VStack(spacing: ShelvrStyle.Space.related) {
+          Text(copy("goOut.question")).displayFont(.title).accessibilityAddTraits(.isHeader)
+          Text(copy("plan.pickHint", ["limit": CityShortlist.limit.formatted()]))
+            .font(.subheadline).foregroundStyle(palette.muted)
+          if !chosen.isEmpty {
+            ShortlistPostcards(picks: chosen, saves: saves)
+          } else {
+            ClayArtwork(icon: .map, side: 98).frame(height: 164)
           }
-        } footer: { Text(copy("plan.askBody", ["limit": "5"])) }
-        if let link = openLink, !link.sameSelection(chosen, among: pins) { Text(copy("plan.newLinkHint")) }
-        if let share {
-          ShareLink(item: share) { Label(copy("plan.shareLink"), systemImage: "square.and.arrow.up") }
-        } else {
-          Button(copy("plan.askSend")) { linkGate.run { try await prepare() } }
-            .disabled(chosen.isEmpty || linkGate.busy)
+          HStack {
+            Text(copy(reviewing ? "plan.title" : "plan.yourSaves")).displayFont(.title3).accessibilityAddTraits(.isHeader)
+            Spacer()
+            if reviewing {
+              Button(copy("common.seeAll")) { reviewing = false }
+                .font(.subheadline.bold()).foregroundStyle(palette.primaryText)
+                .frame(minHeight: ShelvrStyle.hitTarget)
+            } else if shortlist.canShuffle {
+              Button {
+                changeSelection { shortlist.shuffle() }
+              } label: {
+                Label(copy("plan.shuffle"), systemImage: "shuffle")
+                  .font(.subheadline.bold()).foregroundStyle(palette.primaryText)
+                  .frame(minHeight: ShelvrStyle.hitTarget)
+              }
+            }
+          }
+          LazyVStack(spacing: 0) {
+            ForEach(reviewing ? chosen : shortlist.places) { pin in
+              Divider().overlay(palette.border)
+              pickRow(pin)
+            }
+          }
+          if typeSize.isAccessibilitySize { voteBar }
         }
-        if !message.isEmpty { Text(message) }
-      }.disabled(busy)
-      .sheetTitle(copy("plan.ask"))
-      .toolbar { Button(copy("common.done")) { dismiss() } }
-      .interactiveDismissDisabled(busy)
+        .multilineTextAlignment(.center)
+        .padding(.horizontal, ShelvrStyle.Space.screen)
+      }
+      .id(reviewing)
+      .safeAreaInset(edge: .bottom, spacing: 0) {
+        if !typeSize.isAccessibilitySize { voteBar.padding(.horizontal, ShelvrStyle.Space.screen).background(palette.background) }
+      }
+      .disabled(linkGate.busy)
+      .background(palette.background)
+      .foregroundStyle(palette.foreground)
+      .navigationTitle(city)
+      .navigationBarTitleDisplayMode(.inline)
+      .toolbar {
+        ToolbarItem(placement: .cancellationAction) {
+          Button(copy("common.close"), systemImage: "xmark") { dismiss() }.disabled(linkGate.busy)
+        }
+      }
+      .navigationDestination(item: $solo) { place in
+        SoloPickView(city: city, saves: saves, shortlist: shortlist, place: place, viewSave: viewSave)
+      }
+      .interactiveDismissDisabled(linkGate.busy)
     }
+    .sheet(item: $sharing) { link in ActivitySheet(items: [link.url]) }
     .socialOperation(linkGate, failure: copy("plan.askFailedTitle"), close: copy("common.close"))
   }
 
-  private var chosen: [CityPlace] { pins.filter(selection.contains) }
+  private func changeSelection(_ update: () -> Void) {
+    message = ""
+    withAnimation(reduceMotion ? nil : .snappy(duration: 0.3)) {
+      update()
+      if chosen.isEmpty { reviewing = false }
+    }
+  }
+
+  private func pickRow(_ pin: CityPlace) -> some View {
+    let picked = shortlist.picks.contains(pin)
+    let full = !picked && shortlist.picks.count == CityShortlist.limit
+    return Button {
+      changeSelection { shortlist.toggle(pin) }
+    } label: {
+      HStack(spacing: ShelvrStyle.Space.row) {
+        ShortlistPhoto(pin: pin, saves: saves).placeTile()
+        VStack(alignment: .leading, spacing: 2) {
+          Text(pin.name).font(.headline)
+          if let category = copy.placeCategory(pin.category) {
+            Text(category).font(.subheadline).foregroundStyle(palette.muted)
+          }
+        }
+        .multilineTextAlignment(.leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        Image(systemName: picked ? "checkmark.circle.fill" : "circle")
+          .font(.title2)
+          .foregroundStyle(picked ? palette.onHoney : palette.muted, palette.honey)
+          .accessibilityHidden(true)
+      }
+      .padding(.vertical, ShelvrStyle.Space.related)
+      .contentShape(Rectangle())
+      .opacity(full ? 0.55 : 1)
+    }
+    .buttonStyle(HomeChromePressStyle())
+    .disabled(full)
+    .accessibilityAddTraits(picked ? .isSelected : [])
+  }
+
+  private var voteBar: some View {
+    VStack(spacing: 0) {
+      if !message.isEmpty {
+        Text(message).padding(.top, ShelvrStyle.Space.related)
+      } else if !chosen.isEmpty, let link = openLink, !link.sameSelection(chosen, among: shortlist.places) {
+        Text(copy("plan.newLinkHint")).padding(.top, ShelvrStyle.Space.related)
+      }
+      Button { reviewing.toggle() } label: {
+        HStack(spacing: ShelvrStyle.Space.related) {
+          HStack(spacing: ShelvrStyle.Space.tight) {
+            ForEach(0..<CityShortlist.limit, id: \.self) { index in
+              Capsule().fill(index < chosen.count ? palette.honey : palette.stroke)
+                .frame(width: ShelvrStyle.Space.row, height: ShelvrStyle.Space.tight)
+            }
+          }
+          .accessibilityHidden(true)
+          Text(copy("plan.askSelected", ["selected": chosen.count.formatted(), "limit": CityShortlist.limit.formatted()]))
+            .font(.subheadline.weight(.semibold)).monospacedDigit()
+          if !chosen.isEmpty {
+            Image(systemName: reviewing ? "chevron.down" : "chevron.up")
+              .font(.caption.bold()).foregroundStyle(palette.muted).accessibilityHidden(true)
+          }
+        }
+        .frame(maxWidth: .infinity, minHeight: ShelvrStyle.hitTarget)
+        .contentShape(Rectangle())
+      }
+      .buttonStyle(HomeChromePressStyle())
+      .disabled(chosen.isEmpty)
+      .accessibilityHint(copy(reviewing ? "common.seeAll" : "plan.title"))
+      Button {
+        Analytics.capture("plan_ask_opened", ["has_link": openLink != nil])
+        if access.pro { linkGate.run { try await presentVoteLink() } }
+        else { linkGate.askToPurchase { try await presentVoteLink() } }
+      } label: {
+        if linkGate.busy { ProgressView() }
+        else { Label(copy("plan.ask"), systemImage: "paperplane.fill") }
+      }
+      .buttonStyle(ShelvrPrimaryStyle(compact: true))
+      .accessibilityLabel(copy("plan.ask"))
+      .accessibilityHint(copy("plan.askHint"))
+      .disabled(chosen.isEmpty || access.checkingPro || !canShare)
+      Button { solo = shortlist.pick() } label: {
+        Label(copy("plan.pickForMe"), systemImage: "dice.fill")
+          .font(.headline).foregroundStyle(palette.primaryText)
+          .frame(maxWidth: .infinity, minHeight: ShelvrStyle.hitTarget)
+          .contentShape(Rectangle())
+      }
+      .buttonStyle(HomeChromePressStyle())
+      .disabled(chosen.isEmpty)
+      .opacity(chosen.isEmpty ? 0.4 : 1)
+    }
+    .font(.footnote)
+    .multilineTextAlignment(.center)
+    .background(palette.background)
+    .overlay(alignment: .top) { Divider().overlay(palette.border) }
+  }
+
+  private var chosen: [CityPlace] { shortlist.picks }
   private var openLink: CityVotes? { votes.flatMap { $0.isOpen(at: .now) ? $0 : nil } }
 
-  private func prepare() async throws {
-    guard !busy, !chosen.isEmpty, let owner = backend.userID else { return }
+  private func presentVoteLink() async throws {
+    guard !chosen.isEmpty, let owner = backend.userID else { return }
     let session = backend.sessionGeneration
-    busy = true
-    defer { busy = false }
     do {
       let token: String
-      if let link = openLink, link.sameSelection(chosen, among: pins) { token = link.token }
+      if let link = openLink, link.sameSelection(chosen, among: shortlist.places) { token = link.token }
       else { token = try await backend.shareCityPlaces(city: city, selected: chosen) }
       guard !Task.isCancelled, backend.userID == owner, backend.sessionGeneration == session else { return }
       let devOrigin = ProcessInfo.processInfo.environment["SHELVR_WEB_URL"].flatMap(URL.init(string:))
       let origin = backend.environment.variant == .development ? devOrigin : nil
-      share = (origin ?? URL(string: "https://tryshelvr.app")!).appendingPathComponent("p").appendingPathComponent(token)
+      let base = origin ?? URL(string: "https://tryshelvr.app")!
+      sharing = VoteLink(url: base.appendingPathComponent("p").appendingPathComponent(token))
       message = ""
     } catch {
       guard !Task.isCancelled, backend.userID == owner, backend.sessionGeneration == session else { return }

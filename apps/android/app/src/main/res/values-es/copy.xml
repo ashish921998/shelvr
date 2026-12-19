@@ -379,7 +379,14 @@
     <string name="plan_failedTitle" formatted="false">No se pudo hacer el plan</string>
     <string name="plan_shareIntro" formatted="false">Nuestra selección de %{space}:</string>
     <string name="plan_shareFooter" formatted="false">Hecho con Shelvr %{url}</string>
-    <string name="plan_ask" formatted="false">Preguntar a alguien</string>
+    <string name="plan_helpPick" formatted="false">Ayúdame a elegir</string>
+    <string name="plan_pickHint" formatted="false">Elige hasta %{limit} lugares. Tus amigos pueden votar sin la app.</string>
+    <string name="plan_yourSaves" formatted="false">Tus guardados</string>
+    <string name="plan_shuffle" formatted="false">Mezclar</string>
+    <string name="plan_pickForMe" formatted="false">Elige por mí</string>
+    <string name="plan_todayPick" formatted="false">La elección de hoy</string>
+    <string name="plan_pickAgain" formatted="false">Volver a elegir</string>
+    <string name="plan_ask" formatted="false">Preguntar a amigos</string>
     <string name="plan_askText" formatted="false">¿A dónde vamos? Toca ✓ en los sitios a los que irías: %{url}</string>
     <string name="plan_askFailedTitle" formatted="false">No se pudo crear el enlace de votación</string>
     <plurals name="plan_voterCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
@@ -399,10 +406,17 @@
     <string name="plan_someoneWouldGo" formatted="false">Alguien iría a %{place}.</string>
     <string name="plan_someoneWouldPass" formatted="false">Alguien no iría a %{place}.</string>
     <string name="plan_askHint" formatted="false">Envía un enlace. Eligen los sitios a los que irían.</string>
-    <string name="plan_askBody" formatted="false">Elige hasta %{limit} sitios. Tocan ✓ en los que irían y los votos aparecen aquí.</string>
+    <string name="plan_askBody" formatted="false">Elige hasta %{limit} lugares y deja que tus amigos voten.</string>
+    <string name="plan_askSelected" formatted="false">%{selected} de %{limit} seleccionados</string>
     <string name="plan_askSend" formatted="false">Enviar enlace de votación</string>
     <string name="plan_newLinkHint" formatted="false">Cambiar los sitios crea un enlace nuevo. Los votos del anterior dejan de mostrarse aquí.</string>
     <string name="plan_shareLink" formatted="false">Compartir enlace de votación</string>
+    <string name="plan_results" formatted="false">Resultados</string>
+    <string name="plan_agreed" formatted="false">Todos dijeron que sí</string>
+    <string name="plan_noMatch" formatted="false">Sin unanimidad</string>
+    <string name="plan_others" formatted="false">Otros lugares</string>
+    <string name="plan_yesOf" formatted="false">%{yes} de %{total} dijeron que sí</string>
+    <string name="plan_unanswered" formatted="false">Sin respuesta: %{number}</string>
     <string name="plan_noVotesYet" formatted="false">Aún no hay votos</string>
     <string name="plan_votedPick" formatted="false">%{name} votó ✓ en %{place}</string>
     <string name="plan_votedPass" formatted="false">%{name} votó ✕ en %{place}</string>

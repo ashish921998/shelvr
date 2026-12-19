@@ -60,6 +60,28 @@ async function settle() {
 }
 
 describe("PlanVote", () => {
+  it("counts the guest’s answers, including switching and undoing, before saving", async () => {
+    fetchMock.mockResolvedValue(new Response("{}", { status: 200 }));
+    render();
+    const summary = () =>
+      container.querySelector('[role="status"]')?.textContent;
+    expect(summary()).toContain("0 yes·0 passes");
+    tap("Not Bastian");
+    tap("Yes to Masque");
+    expect(summary()).toContain("1 yes·1 pass");
+    expect(summary()).toContain("Saving");
+    tap("Yes to Bastian");
+    expect(summary()).toContain("2 yes·0 passes");
+    tap("Yes to Masque");
+    expect(summary()).toContain("1 yes·0 passes");
+    await settle();
+    expect(summary()).toContain("Saved.");
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({
+      picks: ["p0"],
+      passes: [],
+    });
+  });
+
   it("sends a burst of taps as one vote and remembers it once saved", async () => {
     fetchMock.mockResolvedValue(new Response("{}", { status: 200 }));
     render();
