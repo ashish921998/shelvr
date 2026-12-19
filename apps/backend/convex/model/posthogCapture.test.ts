@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  deliverAccountEvent,
   deliverServiceEvent,
   newDeliveryId,
   scheduleCaptureRetry,
@@ -8,6 +9,7 @@ import {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
+  vi.restoreAllMocks();
 });
 
 function ok() {
@@ -128,6 +130,63 @@ describe("newDeliveryId", () => {
     const first = newDeliveryId();
     expect(first).toMatch(/^[0-9a-f-]{36}$/);
     expect(newDeliveryId()).not.toBe(first);
+  });
+});
+
+function ownerCheck(answer: () => Promise<boolean>) {
+  return { runQuery: answer } as unknown as Parameters<
+    typeof deliverAccountEvent
+  >[0];
+}
+
+function logged(channel: "log" | "warn") {
+  const spy = vi.spyOn(console, channel).mockImplementation(() => undefined);
+  return () =>
+    spy.mock.calls.map(([line]) => JSON.parse(String(line)) as unknown);
+}
+
+describe("deliverAccountEvent", () => {
+  it("logs a skipped capture under the skip's own event name", async () => {
+    vi.stubEnv("POSTHOG_PROJECT_TOKEN", "phc_test");
+    const fetchMock = ok();
+    vi.stubGlobal("fetch", fetchMock);
+    const lines = logged("log");
+    expect(
+      await deliverAccountEvent(
+        ownerCheck(() => Promise.resolve(false)),
+        request(),
+      ),
+    ).toEqual({ status: "owner_unavailable" });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(lines()).toEqual([
+      expect.objectContaining({
+        event: "posthog_capture_skipped",
+        capture_event: "unit_event",
+        reason: "owner_unavailable",
+      }),
+    ]);
+  });
+
+  it("asks for a retry and sends nothing when the owner check itself fails", async () => {
+    vi.stubEnv("POSTHOG_PROJECT_TOKEN", "phc_test");
+    const fetchMock = ok();
+    vi.stubGlobal("fetch", fetchMock);
+    const lines = logged("warn");
+    const failure = new Error("query unavailable");
+    expect(
+      await deliverAccountEvent(
+        ownerCheck(() => Promise.reject(failure)),
+        request(),
+      ),
+    ).toEqual({ status: "retryable", error: failure });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(lines()).toEqual([
+      expect.objectContaining({
+        event: "posthog_owner_check_failed",
+        capture_event: "unit_event",
+        error_name: "Error",
+      }),
+    ]);
   });
 });
 
