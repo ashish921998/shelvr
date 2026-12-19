@@ -1,6 +1,15 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import {
+  chmodSync,
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -9,11 +18,13 @@ import { fileURLToPath } from "node:url";
 const IOS = fileURLToPath(new URL("../apps/ios/", import.meta.url));
 const KEY = "appl_DummyKey123";
 const TOKEN = "phc_dummy_Token";
+const SENTRY = "sntrys_dummyToken";
 const VALID = {
   CI_BUILD_NUMBER: "74",
   EXPO_PUBLIC_REVENUECAT_IOS_KEY: KEY,
   POSTHOG_PROJECT_TOKEN: TOKEN,
   POSTHOG_HOST: "https://eu.i.posthog.com/",
+  SENTRY_AUTH_TOKEN: SENTRY,
 };
 
 function copyIos() {
@@ -66,7 +77,7 @@ test("Xcode Cloud writes what the Mac release scripts write, plus the build numb
   );
   assert.doesNotMatch(
     result.stdout + result.stderr,
-    new RegExp(`${KEY}|${TOKEN}`),
+    new RegExp(`${KEY}|${TOKEN}|${SENTRY}`),
   );
 });
 
@@ -117,6 +128,8 @@ test("Xcode Cloud refuses bad settings without printing them", (t) => {
     { POSTHOG_HOST: "https://secret1.example:0" },
     { POSTHOG_HOST: "https://secret1.example:65536" },
     { POSTHOG_HOST: "https://secret1.example:1:2" },
+    { SENTRY_AUTH_TOKEN: "" },
+    { SENTRY_AUTH_TOKEN: "sntrys Secret1" },
   ];
 
   for (const change of cases) {
@@ -130,9 +143,82 @@ test("Xcode Cloud refuses bad settings without printing them", (t) => {
     for (const value of [
       KEY,
       TOKEN,
+      SENTRY,
       ...Object.values(change).filter((v) => v.length > 3),
     ]) {
       assert.ok(!result.stderr.includes(value), label);
     }
+  }
+});
+
+function fakeCurl(root, mode) {
+  const bin = join(root, "bin");
+  mkdirSync(bin);
+  writeFileSync(
+    join(bin, "curl"),
+    `#!/bin/sh
+echo called >"${join(root, "curl-called")}"
+[ "${mode}" = fail ] && exit 22
+while [ $# -gt 0 ]; do [ "$1" = -o ] && echo tampered >"$2"; shift; done
+`,
+  );
+  chmodSync(join(bin, "curl"), 0o755);
+  return `${bin}:${process.env.PATH}`;
+}
+
+function postBuild(t, env, { mode = "ok", dsyms = true } = {}) {
+  const ios = copyIos();
+  const root = join(ios, "..");
+  t.after(() => rmSync(root, { recursive: true }));
+  const archive = join(root, "A.xcarchive");
+  if (dsyms) mkdirSync(join(archive, "dSYMs"), { recursive: true });
+  const result = spawnSync(join(ios, "ci_scripts/ci_post_xcodebuild.sh"), [], {
+    cwd: "/",
+    encoding: "utf8",
+    env: {
+      PATH: fakeCurl(root, mode),
+      HOME: process.env.HOME,
+      CI_ARCHIVE_PATH: archive,
+      SENTRY_AUTH_TOKEN: SENTRY,
+      ...env,
+    },
+  });
+  let curled = true;
+  try {
+    statSync(join(root, "curl-called"));
+  } catch {
+    curled = false;
+  }
+  return { ...result, curled };
+}
+
+const ARCHIVED = {
+  CI_XCODEBUILD_ACTION: "archive",
+  CI_XCODEBUILD_EXIT_CODE: "0",
+};
+
+test("dSYM upload skips builds that are not successful archives", (t) => {
+  for (const env of [
+    { CI_XCODEBUILD_ACTION: "test", CI_XCODEBUILD_EXIT_CODE: "0" },
+    { CI_XCODEBUILD_ACTION: "archive", CI_XCODEBUILD_EXIT_CODE: "65" },
+    { CI_XCODEBUILD_ACTION: "archive" },
+  ]) {
+    const result = postBuild(t, env);
+    assert.equal(result.status, 0, JSON.stringify(env));
+    assert.equal(result.curled, false, JSON.stringify(env));
+  }
+});
+
+test("dSYM upload fails the build when it cannot upload", (t) => {
+  const cases = [
+    [{ dsyms: false }, /No dSYMs folder/],
+    [{ mode: "fail" }, /Could not download the Sentry CLI/],
+    [{}, /does not match its checksum/],
+  ];
+  for (const [options, message] of cases) {
+    const result = postBuild(t, ARCHIVED, options);
+    assert.equal(result.status, 1, String(message));
+    assert.match(result.stderr, message);
+    assert.ok(!(result.stdout + result.stderr).includes(SENTRY));
   }
 });
