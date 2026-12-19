@@ -20,15 +20,26 @@ public struct CityVotes: Decodable, Sendable {
   public func isOpen(at date: Date) -> Bool { expiresAt > date.timeIntervalSince1970 * 1000 }
 
   public func sameSelection(_ selected: [CityPlace], among index: CityVoteIndex) -> Bool {
-    let matched = Set(places.compactMap { index.match($0) })
-    return matched.count == places.count && matched == Set(selected)
+    let matched = Set(places.compactMap { index.ballotPin(for: $0) }.map(CityVoteIndex.Key.init))
+    let selection = Set(selected)
+    return matched.count == places.count && selection.count == matched.count
+      && selection.allSatisfy { matched.contains(CityVoteIndex.Key($0)) }
   }
 }
 
 public struct CityVoteIndex: Sendable {
-  private struct Key: Hashable, Sendable {
+  fileprivate struct Key: Hashable, Sendable {
     let itemID: String
     let name: String
+
+    init(itemID: String, name: String) {
+      self.itemID = itemID
+      self.name = PlaceIdentity.key(name)
+    }
+
+    init(_ pin: CityPlace) {
+      self.init(itemID: pin.itemID, name: pin.name)
+    }
   }
 
   public let pins: [CityPlace]
@@ -39,27 +50,30 @@ public struct CityVoteIndex: Sendable {
     var seen = Set<CityPlace>()
     pins = places.filter { seen.insert($0).inserted }
     for pin in pins {
-      let name = PlaceIdentity.key(pin.name)
-      bySave[Key(itemID: pin.itemID, name: name), default: []].append(pin)
-      byName[name, default: []].append(pin)
+      let key = Key(pin)
+      bySave[key, default: []].append(pin)
+      byName[key.name, default: []].append(pin)
     }
   }
 
   public func pin(for place: CityVotes.Place) -> CityPlace? {
-    let key = Key(itemID: place.itemId, name: PlaceIdentity.key(place.name))
+    let key = Key(itemID: place.itemId, name: place.name)
     guard let matches = bySave[key], matches.count == 1 else { return nil }
     return matches.first
   }
 
-  func match(_ place: CityVotes.Place) -> CityPlace? {
-    if let exact = pin(for: place) { return exact }
-    guard let matches = byName[PlaceIdentity.key(place.name)], matches.count == 1 else { return nil }
+  func ballotPin(for place: CityVotes.Place) -> CityPlace? {
+    let key = Key(itemID: place.itemId, name: place.name)
+    if let matches = bySave[key] {
+      return matches.first { $0.name == place.name } ?? matches.first
+    }
+    guard let matches = byName[key.name], matches.count == 1 else { return nil }
     return matches.first
   }
 
   static func hasConflict(_ selected: [CityPlace]) -> Bool {
     var seen = Set<Key>()
-    return selected.contains { !seen.insert(Key(itemID: $0.itemID, name: PlaceIdentity.key($0.name))).inserted }
+    return selected.contains { !seen.insert(Key($0)).inserted }
   }
 }
 

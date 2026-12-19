@@ -65,7 +65,7 @@ struct CityVotesView<Leading: View>: View {
         open(destination)
       }
     }) { ask in
-      HelpMePickSheet(city: city, saves: saves, votes: votes, canShare: loaded && !failed, shortlist: ask.shortlist) {
+      HelpMePickSheet(city: city, saves: saves, index: index, votes: votes, canShare: loaded && !failed, shortlist: ask.shortlist) {
         destination = .item($0.itemID)
         asking = nil
       }
@@ -104,6 +104,7 @@ private struct HelpMePickSheet: View {
 
   let city: String
   let saves: [LibrarySave]
+  let index: CityVoteIndex
   let votes: CityVotes?
   let canShare: Bool
   @State var shortlist: CityShortlist
@@ -163,6 +164,15 @@ private struct HelpMePickSheet: View {
         SoloPickView(city: city, saves: saves, shortlist: shortlist, place: place, viewSave: viewSave)
       }
       .interactiveDismissDisabled(linkGate.busy)
+    }
+    .onChange(of: index.pins) {
+      shortlist.updatePlaces(index)
+      message = ""
+      if chosen.isEmpty { reviewing = false }
+      if let solo, !chosen.contains(solo) { self.solo = nil }
+    }
+    .onChange(of: votes?.token, initial: true) {
+      shortlist.restore(votes)
     }
     .sheet(item: $sharing) { link in ActivitySheet(items: [link.url]) }
     .socialOperation(linkGate, failure: copy("plan.askFailedTitle"), close: copy("common.close"))

@@ -3,7 +3,8 @@ import Foundation
 public struct CityShortlist: Sendable {
   public static let limit = 5
   private static let suggestedCount = 3
-  public let index: CityVoteIndex
+  private var edited = false
+  public private(set) var index: CityVoteIndex
   public private(set) var places: [CityPlace]
   public private(set) var picks: [CityPlace]
 
@@ -11,11 +12,23 @@ public struct CityShortlist: Sendable {
     self.index = index
     places = index.pins
     picks = Array(index.pins.prefix(Self.suggestedCount))
-    guard let votes, votes.isOpen(at: now) else { return }
-    let restored = Set(votes.places.compactMap { index.match($0) })
+    restore(votes, now: now)
+  }
+
+  public mutating func restore(_ votes: CityVotes?, now: Date = .now) {
+    guard !edited, let votes, votes.isOpen(at: now) else { return }
+    let restored = Set(votes.places.compactMap { index.ballotPin(for: $0) })
     let matched = index.pins.filter { restored.contains($0) }
     guard !matched.isEmpty else { return }
     picks = Array(matched.prefix(Self.limit))
+    showPicksFirst()
+  }
+
+  public mutating func updatePlaces(_ next: CityVoteIndex) {
+    index = next
+    let available = Set(next.pins)
+    picks.removeAll { !available.contains($0) }
+    places = next.pins
     showPicksFirst()
   }
 
@@ -28,11 +41,13 @@ public struct CityShortlist: Sendable {
       picks.remove(at: index)
     } else if picks.count < Self.limit, places.contains(place) {
       picks.append(place)
-    }
+    } else { return }
+    edited = true
   }
 
   public mutating func shuffle() {
     guard canShuffle else { return }
+    edited = true
     var pool = places.shuffled()
     if let index = pool.firstIndex(where: { !picks.contains($0) }) {
       pool.swapAt(0, index)

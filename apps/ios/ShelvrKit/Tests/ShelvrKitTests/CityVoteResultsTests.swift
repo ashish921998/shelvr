@@ -38,6 +38,9 @@ struct CityVoteResultsTests {
     #expect(CityVoteIndex([other, sameSave, match]).pin(for: votes.places[0]) == match)
     let branch = CityPlace(itemID: "save", name: "Place 0", lat: 1, lng: 1)
     #expect(CityVoteIndex([match, branch]).pin(for: votes.places[0]) == nil)
-    #expect(!votes.sameSelection([branch], among: CityVoteIndex([match, branch])))
+    let index = CityVoteIndex([match, branch])
+    #expect(votes.sameSelection([branch], among: index))
+    #expect(votes.sameSelection([match], among: index))
+    #expect(!votes.sameSelection([match, branch], among: index))
   }
 }

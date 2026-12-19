@@ -50,11 +50,12 @@ struct CityShortlistTests {
     let link = CityVotes(token: "example", voters: 1, expiresAt: 1000, places: [
       .init(key: "p0", name: places[0].name, itemId: places[0].itemID, picks: 1, passes: 0)
     ])
+    list.restore(link, now: Date(timeIntervalSince1970: 0))
     #expect(!link.sameSelection(list.picks, among: index))
     #expect(list.picks == [places[1], places[2]])
   }
 
-  @Test func largeCityRestoresOnlyUnambiguousPlaces() {
+  @Test func largeCityRestoresOnePinPerBallotEntry() {
     let many = (0..<600).map { CityPlace(itemID: String($0), name: "Stop \($0)", lat: 0, lng: 0) }
     let branch = CityPlace(itemID: "1", name: "Stop 1", lat: 1, lng: 1)
     let index = CityVoteIndex(many + [branch])
@@ -63,9 +64,58 @@ struct CityShortlistTests {
       .init(key: "p1", name: "Stop 599", itemId: "599", picks: 2, passes: 0)
     ])
     let list = CityShortlist(index: index, votes: votes, now: Date(timeIntervalSince1970: 0))
-    #expect(list.picks == [many[599]])
+    #expect(list.picks == [many[1], many[599]])
     #expect(list.places.count == 601)
-    #expect(!votes.sameSelection([many[599], branch], among: index))
+    #expect(votes.sameSelection([many[599], branch], among: index))
+    #expect(votes.sameSelection(list.picks, among: index))
+    #expect(!list.hasVoteConflict)
+  }
+
+  @Test func reopeningAnAmbiguousBallotRestoresOneChoiceWithoutGuessingItsPhoto() {
+    let cafe = CityPlace(itemID: "guide", name: "Café", lat: 1, lng: 1)
+    let branch = CityPlace(itemID: "guide", name: "Cafe", lat: 2, lng: 2)
+    let index = CityVoteIndex([cafe, branch])
+    let votes = CityVotes(token: "example", voters: 2, expiresAt: 1000, places: [
+      .init(key: "p0", name: "Cafe", itemId: "guide", picks: 2, passes: 0)
+    ])
+    var list = CityShortlist(index: index, votes: nil)
+    #expect(list.hasVoteConflict)
+    list.toggle(cafe)
+    #expect(votes.sameSelection(list.picks, among: index))
+    let reopened = CityShortlist(index: index, votes: votes, now: Date(timeIntervalSince1970: 0))
+    #expect(reopened.picks == [branch])
+    #expect(reopened.places.count == 2)
+    #expect(!reopened.hasVoteConflict)
+    #expect(votes.sameSelection(reopened.picks, among: index))
+    #expect(index.pin(for: votes.places[0]) == nil)
+  }
+
+  @Test func delayedBallotsReplaceOnlyUntouchedSuggestions() {
+    let now = Date(timeIntervalSince1970: 0)
+    let votes = CityVotes(token: "example", voters: 2, expiresAt: 1000, places: [
+      .init(key: "p0", name: places[6].name, itemId: places[6].itemID, picks: 2, passes: 0)
+    ])
+    var list = CityShortlist(index: CityVoteIndex(places), votes: nil)
+    var shuffled = list
+    shuffled.shuffle()
+    let manual = shuffled.picks
+    list.restore(votes, now: now)
+    shuffled.restore(votes, now: now)
+    #expect(list.picks == [places[6]])
+    #expect(shuffled.picks == manual)
+  }
+
+  @Test func deletedSavesLeaveTheOpenShortlistWithoutReplacingManualPicks() {
+    var list = CityShortlist(index: CityVoteIndex(places), votes: nil)
+    list.toggle(places[5])
+    list.updatePlaces(CityVoteIndex(Array(places.dropFirst(2))))
+    #expect(list.picks == [places[2], places[5]])
+    #expect(Set(list.places) == Set(places.dropFirst(2)))
+    #expect(list.index.pins == Array(places.dropFirst(2)))
+    list.updatePlaces(CityVoteIndex([places[7]]))
+    #expect(list.places == [places[7]])
+    #expect(list.picks.isEmpty)
+    #expect(list.pick() == nil)
   }
 
   @Test func restoredBallotsKeepTheirSelectionUntilExpiry() throws {
