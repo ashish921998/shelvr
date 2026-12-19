@@ -22,7 +22,7 @@ const MAX_NOTIFICATION_ATTEMPTS = 3;
 const MAX_ITEM_PROCESSED_ATTEMPTS = 3;
 
 const CLIENT_ID =
-  /^(?:[a-z]{1,16}:)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?::\d{1,4})?$/i;
+  /^(?:[a-z]{1,16}:){0,2}(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{64})(?::\d{1,4})?$/i;
 
 function clientId(value: string | undefined): string | undefined {
   return value !== undefined && CLIENT_ID.test(value) ? value : undefined;
