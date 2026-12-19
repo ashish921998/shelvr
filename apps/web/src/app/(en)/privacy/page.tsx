@@ -122,8 +122,11 @@ export default function PrivacyPage() {
             <strong>App crash and performance reports.</strong> The iOS app also
             sends crash and error reports and app performance traces to Sentry.
             These include device and app details, such as the device model, iOS
-            version, and app version, but not your account id, your email
-            address, the content of your saves, or the links you save.
+            version, and app version, a random identifier for this install of
+            the app, and when the app opened and whether it crashed. They do not
+            include your account id, your email address, the content of your
+            saves, or the links you save, and the install identifier is not
+            linked to your account.
           </li>
           <li>
             <strong>On your device only.</strong> Widget data and Spotlight and
@@ -358,14 +361,15 @@ export default function PrivacyPage() {
         <p className="mt-3">
           Some data may remain with processors. Analytics events already
           recorded by PostHog are not automatically erased, and RevenueCat keeps
-          purchase records needed for billing. Email{" "}
-          <strong>{SUPPORT_EMAIL}</strong> to request deletion of that data.
-          Waitlist email addresses are kept until you ask us to remove them.
-          Clearing your browser’s local storage only discards this browser’s
-          anonymous identifier and button version: events already recorded
-          remain, and the next visit starts new ones. Deleting your Shelvr
-          account does not cancel an App Store subscription; manage that in your
-          Apple ID settings.
+          purchase records needed for billing. Crash and performance reports
+          recorded by Sentry are not linked to your account, so they stay until
+          Sentry’s retention period ends. Email <strong>{SUPPORT_EMAIL}</strong>{" "}
+          to request deletion of that data. Waitlist email addresses are kept
+          until you ask us to remove them. Clearing your browser’s local storage
+          only discards this browser’s anonymous identifier and button version:
+          events already recorded remain, and the next visit starts new ones.
+          Deleting your Shelvr account does not cancel an App Store
+          subscription; manage that in your Apple ID settings.
         </p>
         <p className="mt-3">
           Account deletion also requests that refund data sharing stop. A
