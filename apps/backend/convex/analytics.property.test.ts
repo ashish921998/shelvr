@@ -42,11 +42,18 @@ afterEach(() => {
 
 type Backend = ReturnType<typeof newConvexTest>;
 type CaptureArgs = Record<string, unknown>;
+type ClientIds = { sessionId?: string; operationId?: string };
 type Capture = {
   name: string;
   action: FunctionReference<"action", "internal">;
-  args: (t: Backend, userId: Id<"users">) => Promise<CaptureArgs>;
+  args: (
+    t: Backend,
+    userId: Id<"users">,
+    client?: ClientIds,
+  ) => Promise<CaptureArgs>;
 };
+
+const MARKER = "cons17-private";
 
 async function seedItem(t: Backend, userId: Id<"users">) {
   return await t.run((ctx) =>
@@ -54,8 +61,27 @@ async function seedItem(t: Backend, userId: Id<"users">) {
       userId,
       type: "note",
       status: "ready",
-      tags: [],
-      searchText: "",
+      title: `${MARKER} title`,
+      description: `${MARKER} description`,
+      url: `https://example.com/${MARKER}`,
+      note: `${MARKER} note`,
+      content: `${MARKER} content`,
+      author: `${MARKER} author`,
+      siteName: `${MARKER} site`,
+      cities: [`${MARKER} city`],
+      places: [`${MARKER} place`],
+      tags: [`${MARKER} tag`],
+      searchText: `${MARKER} search`,
+    }),
+  );
+}
+
+async function seedUser(t: Backend) {
+  return await t.run((ctx) =>
+    ctx.db.insert("users", {
+      name: `${MARKER} name`,
+      email: `${MARKER}@example.com`,
+      emailKey: `${MARKER}@example.com`,
     }),
   );
 }
@@ -79,11 +105,12 @@ const CAPTURES: Capture[] = [
   {
     name: "analytics.captureSave",
     action: internal.analytics.captureSave,
-    args: async (t, userId) => ({
+    args: async (t, userId, client) => ({
       itemId: await seedItem(t, userId),
       userId,
       itemType: "note",
       savedAt: 1000,
+      ...client,
     }),
   },
   {
@@ -240,6 +267,151 @@ describe("PostHog capture and the account's owner", () => {
             expect(sent.map((body) => body.properties.distinct_id)).toEqual(
               Array.from({ length: failures + 1 }, () => userId),
             );
+          },
+        ),
+        { numRuns: RUNS },
+      );
+    },
+  );
+});
+
+const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+const CLIENT_ID = new RegExp(`^(?:[a-z]{1,16}:)?${UUID}$`, "i");
+
+type Leaf =
+  | "number"
+  | "boolean"
+  | "timestamp"
+  | "row"
+  | "client"
+  | "server"
+  | readonly string[];
+
+const LEAVES: Record<string, Leaf> = {
+  api_key: "server",
+  event: [
+    "trial_started",
+    "item_saved",
+    "passport_link_opened",
+    "item_processed",
+    "notification_sent",
+    "account_created",
+    "creator_pro_granted",
+  ],
+  uuid: "server",
+  timestamp: "timestamp",
+  "properties.distinct_id": "row",
+  "properties.environment": ["development", "production", "sandbox"],
+  "properties.store_environment": ["production", "sandbox"],
+  "properties.$process_person_profile": "boolean",
+  "properties.$geoip_disable": "boolean",
+  "properties.$set.creator": "boolean",
+  "properties.analytics_version": "number",
+  "properties.revenuecat_event_id": "server",
+  "properties.product_id": "server",
+  "properties.payment_kind": "server",
+  "properties.item_id": "row",
+  "properties.item_type": ["image", "link", "note"],
+  "properties.saved_at": "number",
+  "properties.save_session_id": "client",
+  "properties.operation_id": "client",
+  "properties.outcome": ["ready", "failed"],
+  "properties.processing_ms": "number",
+  "properties.notification_id": "server",
+  "properties.notification_kind": "server",
+  "properties.item_count": "number",
+  "properties.delivered": "boolean",
+  "properties.account_created_at": "number",
+  "properties.days": "number",
+};
+
+function leaves(value: unknown, path = ""): [string, unknown][] {
+  if (value === null || typeof value !== "object") return [[path, value]];
+  return Object.entries(value).flatMap(([key, child]) =>
+    leaves(child, path ? `${path}.${key}` : key),
+  );
+}
+
+function unexpectedLeaves(body: unknown, rows: string[]): string[] {
+  return leaves(body).flatMap(([path, value]) => {
+    const leaf = LEAVES[path];
+    const ok =
+      leaf === undefined
+        ? false
+        : Array.isArray(leaf)
+          ? leaf.includes(value as string)
+          : leaf === "number"
+            ? typeof value === "number"
+            : leaf === "boolean"
+              ? typeof value === "boolean"
+              : leaf === "timestamp"
+                ? typeof value === "string" && !isNaN(Date.parse(value))
+                : leaf === "row"
+                  ? rows.includes(value as string)
+                  : leaf === "client"
+                    ? typeof value === "string" && CLIENT_ID.test(value)
+                    : typeof value === "string";
+    return ok ? [] : [`${path}=${JSON.stringify(value)}`];
+  });
+}
+
+const wellFormedId = fc
+  .tuple(
+    fc.constantFrom("", "image:", "share:", "link:", "place:"),
+    fc.uuid(),
+    fc.boolean(),
+  )
+  .map(([prefix, id, upper]) => prefix + (upper ? id.toUpperCase() : id));
+
+const freeText = fc.oneof(
+  fc.string().map((text) => `${MARKER} ${text}`),
+  fc.uuid().map((id) => `${id} ${MARKER}`),
+  fc.uuid().map((id) => `${MARKER}:${id}`),
+);
+
+const clientId = fc.option(fc.oneof(wellFormedId, freeText), {
+  nil: undefined,
+});
+
+describe("PostHog capture payloads", () => {
+  it.each(CAPTURES)(
+    "$name sends only ids, enums, numbers, booleans and timestamps",
+    async (capture) => {
+      await fc.assert(
+        fc.asyncProperty(
+          clientId,
+          clientId,
+          fc.integer({ min: 0, max: 1 }),
+          async (sessionId, operationId, failures) => {
+            const sent = stubPostHog(failures, 503) as unknown as {
+              properties: Record<string, unknown>;
+            }[];
+            const t = newConvexTest();
+            const userId = await seedUser(t);
+            const args = await capture.args(t, userId, {
+              sessionId,
+              operationId,
+            });
+            await runUntilNoRetry(t, capture, args, async () => {});
+            expect(sent).toHaveLength(failures + 1);
+            const rows = [userId, args.itemId].filter(
+              (id): id is string => typeof id === "string",
+            );
+            for (const body of sent) {
+              expect(JSON.stringify(body)).not.toContain(MARKER);
+              expect(unexpectedLeaves(body, rows)).toEqual([]);
+              if (capture.name !== "analytics.captureSave") continue;
+              for (const [key, given] of [
+                ["save_session_id", sessionId],
+                ["operation_id", operationId],
+              ] as const) {
+                expect(body.properties[key]).toBe(
+                  given !== undefined && CLIENT_ID.test(given)
+                    ? given
+                    : undefined,
+                );
+              }
+            }
           },
         ),
         { numRuns: RUNS },
