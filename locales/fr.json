@@ -285,6 +285,7 @@
   "addSheet.googleMapsList": "Liste Google Maps",
   "addSheet.saveWithSiri": "Enregistrer avec Siri",
   "addSheet.organize": "Organiser",
+  "addSheet.placeHint": "Partout dans le monde",
   "siri.lead": "Dites l’une de ces phrases à Siri.",
   "siri.saveLinkTitle": "Enregistrer un lien",
   "siri.saveLinkBody": "Shelvr enregistre une page web, puis la lit et l’étiquette pour vous.",

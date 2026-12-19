@@ -4,19 +4,17 @@ import SwiftUI
 
 @MainActor final class PlacePhotos {
   enum Source {
-    case url(URL)
     case cover(URL, pixels: Int)
     case lookAround(MapPlace, size: CGFloat = 104)
     case venue(MapPlace, size: CGFloat)
     case spot(CLLocationCoordinate2D)
 
     static func thumbnail(for place: MapPlace) -> Self {
-      place.photo.map(Self.url) ?? .lookAround(place)
+      place.photo.map { .cover($0, pixels: 120) } ?? .lookAround(place)
     }
 
     var id: String {
       switch self {
-      case .url(let url): "url " + url.absoluteString
       case .cover(let url, let pixels): "url \(pixels) " + url.absoluteString
       case .lookAround(let place, let size): "look \(Int(size)) " + place.id
       case .venue(let place, let size): "venue \(Int(size)) " + place.id
@@ -29,9 +27,10 @@ import SwiftUI
   private let images: NSCache<NSString, UIImage> = {
     let cache = NSCache<NSString, UIImage>()
     cache.countLimit = 150
+    cache.totalCostLimit = 64 << 20
     return cache
   }()
-  private var missing = Set<String>()
+  private var missing: [String: ContinuousClock.Instant] = [:]
   private var pending: [String: Task<UIImage?, any Error>] = [:]
   private static let snapshots = CallbackLimit(width: 2)
 
@@ -40,11 +39,10 @@ import SwiftUI
   func photo(for source: Source) async -> UIImage? {
     let id = source.id
     if let image = cached(source) { return image }
-    if missing.contains(id) { return nil }
+    if let since = missing[id], since.duration(to: .now) < .seconds(600) { return nil }
     if let task = pending[id] { return try? await task.value }
     let task = Task {
       switch source {
-      case .url(let url): try await Self.thumbnail(url)
       case .cover(let url, let pixels): try await Self.thumbnail(url, pixels: pixels)
       case .lookAround(let place, let size):
         try await Self.lookAround(appleId: place.appleId, at: .init(latitude: place.lat, longitude: place.lng), size: size)
@@ -57,13 +55,21 @@ import SwiftUI
     let result = await task.result
     pending[id] = nil
     guard case .success(let image) = result else { return nil }
-    if let image { images.setObject(image, forKey: id as NSString) } else { missing.insert(id) }
+    if let image {
+      let cost = image.cgImage.map { $0.bytesPerRow * $0.height } ?? 0
+      images.setObject(image, forKey: id as NSString, cost: cost)
+    } else { missing[id] = .now }
     return image
   }
 
-  @concurrent private static func thumbnail(_ url: URL, pixels: Int = 120) async throws -> UIImage? {
-    switch await SavedThumbnail.fetch(url, pixels: pixels, session: .shared) {
-    case .image(let data): return UIImage(data: data)
+  func phase(for source: Source) async -> AsyncImagePhase {
+    guard let image = await photo(for: source) else { return .failure(URLError(.cannotDecodeContentData)) }
+    return .success(Image(uiImage: image))
+  }
+
+  @concurrent private static func thumbnail(_ url: URL, pixels: Int) async throws -> UIImage? {
+    switch await SavedThumbnail.bitmap(url, pixels: pixels, session: .shared) {
+    case .image(let bitmap): return UIImage(cgImage: bitmap)
     case .retry: throw URLError(.networkConnectionLost)
     case .unavailable: return nil
     }
@@ -99,23 +105,39 @@ import SwiftUI
   }
 }
 
+struct RemoteImage<Content: View>: View {
+  let source: PlacePhotos.Source?
+  @ViewBuilder let content: (AsyncImagePhase) -> Content
+  @State private var phase: AsyncImagePhase = .empty
+
+  init(source: PlacePhotos.Source?, @ViewBuilder content: @escaping (AsyncImagePhase) -> Content) {
+    self.source = source
+    self.content = content
+  }
+
+  init(url: URL?, pixels: Int = 1600, @ViewBuilder content: @escaping (AsyncImagePhase) -> Content) {
+    self.init(source: url.map { .cover($0, pixels: pixels) }, content: content)
+  }
+
+  var body: some View {
+    let cached = source.flatMap { PlacePhotos.shared.cached($0) }
+    content(cached.map { .success(Image(uiImage: $0)) } ?? phase)
+      .task(id: source?.id) {
+        phase = .empty
+        guard let source else { return }
+        let loaded = await PlacePhotos.shared.phase(for: source)
+        if !Task.isCancelled { phase = loaded }
+      }
+  }
+}
+
 struct PlacePhoto<Placeholder: View>: View {
   let source: PlacePhotos.Source
   @ViewBuilder let placeholder: () -> Placeholder
-  @State private var image: UIImage?
 
   var body: some View {
-    Group {
-      if let image = image ?? PlacePhotos.shared.cached(source) {
-        Image(uiImage: image).resizable().scaledToFill()
-      } else {
-        placeholder()
-      }
-    }
-    .task(id: source.id) {
-      image = PlacePhotos.shared.cached(source)
-      let loaded = await PlacePhotos.shared.photo(for: source)
-      if !Task.isCancelled { image = loaded }
+    RemoteImage(source: source) { phase in
+      if let image = phase.image { image.resizable().scaledToFill() } else { placeholder() }
     }
   }
 }

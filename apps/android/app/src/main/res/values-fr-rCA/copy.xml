@@ -288,6 +288,7 @@
     <string name="addSheet_googleMapsList" formatted="false">Liste Google Maps</string>
     <string name="addSheet_saveWithSiri" formatted="false">Enregistrer avec Siri</string>
     <string name="addSheet_organize" formatted="false">Organiser</string>
+    <string name="addSheet_placeHint" formatted="false">Partout dans le monde</string>
     <string name="siri_lead" formatted="false">Dites l’une de ces phrases à Siri.</string>
     <string name="siri_saveLinkTitle" formatted="false">Enregistrer un lien</string>
     <string name="siri_saveLinkBody" formatted="false">Shelvr enregistre une page web, puis la lit et l’étiquette pour vous.</string>

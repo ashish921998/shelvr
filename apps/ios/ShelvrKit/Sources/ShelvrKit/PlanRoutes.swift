@@ -44,9 +44,15 @@ public enum PlanRoutes {
     planBeneathAddSpots(path).map { Array(path.prefix($0 + 1)) } ?? [otherwise]
   }
 
+  static let addSpotsMarker = URLQueryItem(name: "via", value: "add-spots")
+
+  public static func fromAddSpots(_ route: String) -> AppLink? {
+    AppLink(route + "?\(addSpotsMarker.name)=\(addSpotsMarker.value ?? "")")
+  }
+
   static func planBeneathAddSpots(_ path: [AppLink]) -> Int? {
-    guard let addSpots = path.lastIndex(where: { $0.path == ["add-spots"] }), addSpots > 0,
-      path[addSpots - 1].path == ["date-plan"] else { return nil }
+    guard let addSpots = path.lastIndex(where: { $0.query.contains(addSpotsMarker) }),
+      addSpots > 0, path[addSpots - 1].path == ["date-plan"] else { return nil }
     return addSpots - 1
   }
 

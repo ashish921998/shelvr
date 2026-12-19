@@ -287,6 +287,7 @@
     <string name="addSheet_googleMapsList" formatted="false">Google Maps-Liste</string>
     <string name="addSheet_saveWithSiri" formatted="false">Mit Siri speichern</string>
     <string name="addSheet_organize" formatted="false">Organisieren</string>
+    <string name="addSheet_placeHint" formatted="false">Überall auf der Welt</string>
     <string name="siri_lead" formatted="false">Sag Siri einen dieser Sätze.</string>
     <string name="siri_saveLinkTitle" formatted="false">Link speichern</string>
     <string name="siri_saveLinkBody" formatted="false">Speichert eine Webseite in Shelvr. Shelvr liest sie und versieht sie für dich mit Tags.</string>

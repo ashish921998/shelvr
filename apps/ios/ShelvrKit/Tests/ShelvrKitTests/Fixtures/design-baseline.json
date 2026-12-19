@@ -1,6 +1,6 @@
 {
   "fixedFontSize": {
-    "AddSpotsView.swift": 3,
+    "AddSpotsView.swift": 2,
     "CalendarView.swift": 4,
     "CityStampView.swift": 2,
     "CityTripView.swift": 1,
@@ -18,7 +18,6 @@
     "TripDayMap.swift": 2
   },
   "fixedRadius": {
-    "AddSpotsView.swift": 2,
     "CalendarView.swift": 3,
     "CityMapCardView.swift": 1,
     "DesignCatalog.swift": 2,

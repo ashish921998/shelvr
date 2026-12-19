@@ -18,7 +18,7 @@ struct SignedInView: View {
   @State private var searchRequestID = UUID()
   @State private var recentSearches = RecentSearches()
   @State private var librarySearchSeed: LibrarySearchView.SearchSeed?
-  @State private var billing: BillingDestination?
+  @State private var sheet: ShellSheet?
   @State private var path: [AppLink] = []
   @State private var stampMessage: String?
   @State private var savedLink: AppLink?
@@ -86,8 +86,10 @@ struct SignedInView: View {
     return !access.loading && !access.locked && path.isEmpty && !(tab == .map && mapSearchFocused)
   }
 
+  private var atHome: Bool { tab == .explore && path.isEmpty && sheet != .addSpots }
+
   private var reviewPromptReady: Bool {
-    returnedFromSave && parkedShares.isEmpty && path.isEmpty && billing == nil && !access.loading && !access.locked
+    returnedFromSave && parkedShares.isEmpty && path.isEmpty && sheet == nil && !access.loading && !access.locked
       && !mapSearchFocused && !cancelSurveyShowing
   }
 
@@ -152,7 +154,6 @@ struct SignedInView: View {
         case "settings": AccountSettingsView()
         case "profile": AccountView().navigationTitle(copy("navigation.profile"))
         case "support": SupportChatView()
-        case "add-spots": AddSpotsView(open: open)
         case "add-place":
           AddPlaceView { city in
             guard path.last == link else { return }
@@ -303,13 +304,25 @@ struct SignedInView: View {
         .toolbarTitleDisplayMode(.inline)
       }
     }
-    .modifier(CancelSurveyCard(home: tab == .explore && path.isEmpty, showing: $cancelSurveyShowing))
-    .modifier(TrialReminderObserver(home: tab == .explore && path.isEmpty))
+    .modifier(CancelSurveyCard(home: atHome, showing: $cancelSurveyShowing))
+    .modifier(TrialReminderObserver(home: atHome))
     .modifier(SiriFolderRefresh(entitled: access.pro))
     .modifier(ReviewPromptObserver(ready: reviewPromptReady) { reviewPromptReady })
     .environment(access)
     .environment(support)
-    .sheet(item: $billing) { BillingSheet(destination: $0, confirmed: { access.retry += 1 }) }
+    .sheet(item: $sheet) { shown in
+      switch shown {
+      case .addSpots:
+        AddSpotsView { route in
+          sheet = nil
+          guard let link = PlanRoutes.fromAddSpots(route) else { return }
+          setPath(path + [link])
+        }
+        .environment(\.palette, palette.raised)
+      case .billing(let destination):
+        BillingSheet(destination: destination, confirmed: { access.retry += 1 })
+      }
+    }
     .task(id: access.retry) { await access.readPlan(backend) }
     .task(id: "\(access.retry):\(access.plan == nil):\(access.pro)") { await access.readAllowance(backend) }
     .task(id: access.plan?.expiresAt) {
@@ -366,6 +379,7 @@ struct SignedInView: View {
 
   private func navigate(to link: AppLink, fromPersonalIntent: Bool = false) {
     librarySearchSeed = nil
+    if sheet == .addSpots, !SaveSpotReveal.fromShare(link) { sheet = nil }
     if fromPersonalIntent, access.pro || access.loading, link.path == ["home"],
       let term = link.query.first(where: { $0.name == "query" })?.value {
       librarySearchSeed = LibrarySearchView.SearchSeed(term: term)
@@ -379,11 +393,11 @@ struct SignedInView: View {
     case ["home"]:
       tab = .explore
       path = librarySearchSeed == nil ? [] : [.librarySearch]
-    case ["paywall"]: billing = .paywall
+    case ["paywall"]: sheet = .billing(.paywall)
     case ["sign-in"]: break
     case _ where SaveSpotReveal.fromShare(link):
       let landed = SaveSpotReveal.arrive(link, over: path, returnedTo: returnedTo, sameTab: returnedTab.map { $0 == tab } ?? true,
-        parked: parkedShares)
+        sheetOpen: sheet == .addSpots, parked: parkedShares)
       parkedShares = landed.parked
       if let open = landed.open { setPath([open]) }
     default: setPath([link])
@@ -404,7 +418,10 @@ struct SignedInView: View {
   }
 
   private func setPath(_ next: [AppLink]) {
-    if let link = next.last, link.query.isEmpty, link.path == ["map"] || link.path == ["home"] {
+    if next.last?.path == ["add-spots"] {
+      path = Array(next.dropLast())
+      sheet = .addSpots
+    } else if let link = next.last, link.query.isEmpty, link.path == ["map"] || link.path == ["home"] {
       tab = link.path == ["map"] ? .map : .explore
       path = []
     } else {
@@ -487,4 +504,11 @@ private struct PlanCityView: View {
       } catch { if !Task.isCancelled { failed = true } }
     }
   }
+}
+
+private enum ShellSheet: Hashable, Identifiable {
+  case addSpots
+  case billing(BillingDestination)
+
+  var id: Self { self }
 }

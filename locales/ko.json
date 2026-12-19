@@ -283,6 +283,7 @@
   "addSheet.googleMapsList": "Google 지도 목록",
   "addSheet.saveWithSiri": "Siri로 저장",
   "addSheet.organize": "정리하기",
+  "addSheet.placeHint": "전 세계 어디든",
   "siri.lead": "Siri에게 다음 중 하나를 말해 보세요.",
   "siri.saveLinkTitle": "링크 저장",
   "siri.saveLinkBody": "웹페이지를 Shelvr에 저장해요. Shelvr가 읽고 태그를 달아 줘요.",

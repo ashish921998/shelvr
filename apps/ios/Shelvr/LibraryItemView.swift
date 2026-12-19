@@ -243,13 +243,8 @@ struct LibraryItemView: View {
   private func loadCover(_ url: URL?) async {
     cover = .empty
     guard let url else { return }
-    do {
-      let (data, _) = try await URLSession.shared.data(from: url)
-      guard let image = UIImage(data: data) else { throw URLError(.cannotDecodeContentData) }
-      if !Task.isCancelled { cover = .success(Image(uiImage: image)) }
-    } catch {
-      if !Task.isCancelled { cover = .failure(error) }
-    }
+    let loaded = await PlacePhotos.shared.phase(for: .cover(url, pixels: 2048))
+    if !Task.isCancelled { cover = loaded }
   }
 
   private func recordOpen() {
