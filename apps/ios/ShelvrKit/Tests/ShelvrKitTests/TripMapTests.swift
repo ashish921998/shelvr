@@ -21,6 +21,14 @@ private func sample(stay: String = #""stay":{"name":"Hotel","lat":38.71,"lng":-9
   #expect(trip.pins(for: .day(9)).isEmpty)
 }
 
+@Test func aStopIsFoundOnItsDay() throws {
+  let trip = try sample()
+  #expect(trip.day(of: "b") == 1)
+  #expect(trip.day(of: "porto") == 4)
+  #expect(trip.day(of: "u") == 0)
+  #expect(trip.day(of: "gone") == nil)
+}
+
 @Test func theHotelIsFramedOnlyNearTheDay() throws {
   let trip = try sample()
   let hotel = TripPoint(lat: 38.71, lng: -9.14)

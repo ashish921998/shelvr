@@ -264,7 +264,7 @@ struct MapPlaceSheet: View {
     action: @escaping () -> Void) -> some View {
     Button(action: action) {
       VStack(spacing: 4) {
-        Image(systemName: symbol).font(.title3)
+        Image(systemName: symbol).font(.title3).accessibilityHidden(true)
         Text(title).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
       }
       .frame(maxWidth: .infinity, minHeight: 66)

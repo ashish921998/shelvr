@@ -40,6 +40,7 @@ struct CityDateView: View {
   @State private var plansFailed = false
   @State private var plansAttempt = 0
   @State private var saving = false
+  @State private var savingDay: PlanDay?
   @State private var saveFailure: Failure?
   @State private var savedHere = Set<String>()
   @State private var openID: String?
@@ -423,6 +424,7 @@ struct CityDateView: View {
       Button { Task { await save(stops, kind: kind) } } label: {
         if saving { ProgressView().tint(palette.onInk) } else { Text(copy("datePlan.saveToDay", ["day": shortDay])) }
       }
+      .accessibilityLabel(copy("datePlan.saveToDay", ["day": short(savingDay ?? day)]))
       .buttonStyle(ShelvrPrimaryStyle(compact: true))
       .disabled(saving || dayPlans == nil)
     }
@@ -438,11 +440,12 @@ struct CityDateView: View {
   }
 
   @ViewBuilder private func savedActions(_ saved: SavedDatePlan) -> some View {
-    if day != savedDay || (timeEdited && minutes != saved.time?.minute) {
+    if savingDay != nil || day != savedDay || (timeEdited && minutes != saved.time?.minute) {
       Button { Task { await move(saved) } } label: {
         if saving { ProgressView().tint(palette.onInk) }
         else { Text(day != savedDay ? copy("datePlan.moveToDay", ["day": shortDay]) : copy("common.save")) }
       }
+      .accessibilityLabel((savingDay ?? day) != savedDay ? copy("datePlan.moveToDay", ["day": short(savingDay ?? day)]) : copy("common.save"))
       .buttonStyle(ShelvrPrimaryStyle(compact: true))
       .disabled(saving || dayPlans == nil)
     } else {
@@ -470,7 +473,8 @@ struct CityDateView: View {
 
 
   private var dayText: String { day.formatted(.dateTime.weekday(.wide).month(.wide).day().locale(locale)) }
-  private var shortDay: String { day.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().locale(locale)) }
+  private var shortDay: String { short(day) }
+  private func short(_ day: PlanDay) -> String { day.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().locale(locale)) }
 
   private var inviteText: String {
     let when = [dayText, minutes.map { TripTimeText.clock($0, locale: locale) }].compactMap { $0 }.joined(separator: " · ")
@@ -586,8 +590,9 @@ struct CityDateView: View {
     let time = chosenTime(keeping: replaced)
     let editing = replacing != nil
     saving = true
+    savingDay = day
     saveFailure = nil
-    defer { saving = false }
+    defer { saving = false; savingDay = nil }
     do {
       let id = try await backend.saveDatePlan(city: city, day: day, stops: stops, kind: kind, listID: listID, time: time,
         replacing: replaced)
@@ -611,8 +616,9 @@ struct CityDateView: View {
     let target = day
     let time = timeEdited ? chosenTime(keeping: plan) : nil
     saving = true
+    savingDay = target
     saveFailure = nil
-    defer { saving = false }
+    defer { saving = false; savingDay = nil }
     do {
       let id = try await backend.moveDatePlan(plan, day: target, time: time)
       guard backend.userID == owner, backend.sessionGeneration == session else { return }

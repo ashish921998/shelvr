@@ -13,6 +13,8 @@ struct SaveSpotRevealView: View {
   @Environment(\.copy) private var copy
   @Environment(\.dismiss) private var dismiss
   @Environment(\.scenePhase) private var scenePhase
+  @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+  @Environment(\.accessibilitySwitchControlEnabled) private var switchControl
   @State private var save: LibrarySave?
   @State private var loaded = false
   @State private var started = Date()
@@ -176,7 +178,8 @@ struct SaveSpotRevealView: View {
       }
       .buttonStyle(ShelvrPrimaryStyle(compact: true))
       .padding(.horizontal, ShelvrStyle.Space.screen)
-      if let undo { undoBar(undo) } else if let failedExit { retryBar(failedExit, current: action, done: doneExit(spots, cities: cities)) }
+      if let undo { undoBar(undo) }
+      if let failedExit { retryBar(failedExit, current: action, done: doneExit(spots, cities: cities)) }
     }
     .disabled(busy)
     .padding(.vertical, ShelvrStyle.Space.inset)
@@ -223,8 +226,9 @@ struct SaveSpotRevealView: View {
     }
     .padding().background(palette.surface, in: .rect(cornerRadius: ShelvrStyle.Radius.tile))
     .padding(.horizontal, ShelvrStyle.Space.screen)
-    .task(id: undo) {
-      do { try await Task.sleep(for: .seconds(6)) } catch { return }
+    .task(id: UndoTimer(place: undo, assistive: voiceOver || switchControl)) {
+      guard let expiry = UndoWindow.expiry(after: 6, voiceOver: voiceOver, switchControl: switchControl) else { return }
+      do { try await Task.sleep(for: expiry) } catch { return }
       self.undo = nil
     }
   }
@@ -264,6 +268,9 @@ struct SaveSpotRevealView: View {
     Analytics.capture("share_spots_place_removed", ["pin_count": pinCount])
     staged.append(SpotRemoval.stage(pin, among: pins))
     undo = pin
+    if voiceOver {
+      AccessibilityNotification.Announcement(UndoWindow.announcement(copy("cityMap.removedPlace", ["name": pin.name]), copy: copy)).post()
+    }
     userMoved = false
   }
 
@@ -499,4 +506,9 @@ private enum Exit {
     UIApplication.shared.endBackgroundTask(id)
     id = .invalid
   }
+}
+
+private struct UndoTimer: Equatable {
+  let place: EditablePlace
+  let assistive: Bool
 }

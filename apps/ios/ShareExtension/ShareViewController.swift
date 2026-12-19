@@ -237,6 +237,7 @@ private struct ShareSheet: View {
             HStack(spacing: ShelvrStyle.Space.tight) {
               Text(expanded ? copy("share.showLess") : copy("share.moreSpots", count: result.hiddenCount))
               Image(systemName: "chevron.down").font(.caption.bold()).rotationEffect(.degrees(expanded ? 180 : 0))
+                .accessibilityHidden(true)
             }
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(SharePalette.accentText)
@@ -369,6 +370,7 @@ private struct ShareSheet: View {
       row(glyph: PlaceGlyph.emoji(category: place.category, cuisine: nil), name: place.name, line: place.address ?? place.city) {
         Image(systemName: chosen ? "checkmark.circle.fill" : "circle").font(.title3)
           .foregroundStyle(chosen ? SharePalette.ink : SharePalette.muted)
+          .accessibilityHidden(true)
       }
       .contentShape(Rectangle())
     }
