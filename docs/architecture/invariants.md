@@ -97,13 +97,13 @@ What already proves something, on `main`:
 
 These invariants look false on the current code. Each was traced from a real input to the broken
 state, file and line at each step. This change fixes none of them; #1191 fixed C6 and #1209 fixed C7 after the
-survey, and a later change fixed C1.
+survey, and #1230 fixed C1.
 
 Backend paths are under `apps/backend/convex`.
 
 | ID  | Row      | What breaks                                                                                             | Harm      | Status                |
 | --- | -------- | ------------------------------------------------------------------------------------------------------- | --------- | --------------------- |
-| C1  | NOTE-05  | A push Expo accepted is recorded as failed, so the same save can be reminded again                      | display   | fixed                 |
+| C1  | NOTE-05  | A push Expo accepted is recorded as failed, so the same save can be reminded again                      | display   | fixed by #1230        |
 | C2  | NOTE-18  | Two weekly shelves 23 hours apart after a time-zone change                                              | display   | live                  |
 | C3  | SPACE-11 | Two spaces whose names differ only in case: one never gets suggestions or auto-filed saves              | display   | live                  |
 | C4  | NOTE-27  | A trip-eve push 9 hours after a weekly shelf, against the documented 20-hour gap                        | display   | live, may be intended |
@@ -131,7 +131,7 @@ toward neither the 20-hour gap nor the one-reminder-per-save rule; `pushedRecent
 (`model/tripEve.ts:121`). After the person signs back in, the same save can be reminded again.
 Trip eves and vote notices take the same path; shelves are spared by their `deliverySentAt` check
 (`notifications.ts:540-541`). `notificationDelivery.test.ts:498` pins a different case.
-Fixed after this survey: `liveRecipients` now fails only a `pending` recipient whose device is
+#1230 fixed it after this survey: `liveRecipients` now fails only a `pending` recipient whose device is
 gone and leaves a `receipt` one for `pollReceipts`, with `saveReminders.test.ts` and
 `notificationDelivery.test.ts`; it stays here as a found case. One close path still stores a
 ticketed row as failed: `claimPlanVote`'s `link_gone` patch never reads the recipients (NOTE-38).
@@ -439,7 +439,7 @@ action was in flight").
 | NOTE-02 | A claim never throws for a pending row. If it does, `recover` takes the same 50 oldest rows every 5 minutes, and 50 such rows starve every newer retry of that kind.                                    | `notificationDelivery.ts:recover`                                                                                              | `none`                                                                                                                  | stuck     |
 | NOTE-03 | A finish applies only to the attempt that holds the lease.                                                                                                                                              | `notificationDelivery.ts:finish*`                                                                                              | `example` `notificationDelivery.test.ts`                                                                                | data loss |
 | NOTE-04 | One send action ends within the 5-minute lease, so two attempts of one row never send at once. Four 20-second timeouts bound it; nothing adds them up.                                                  | `model/notificationFields.ts:LEASE_MS`; `model/directPush.ts:pushFetch`                                                        | `none`                                                                                                                  | display   |
-| NOTE-05 | A recipient a provider accepted (an Expo ticket, an APNs or FCM 2xx) counts as reached on every close path.                                                                                             | `model/notificationFields.ts:reachedDevice`; `notificationDelivery.ts:settle`, `liveRecipients`                                | `example` `notificationDelivery.test.ts`, `saveReminders.test.ts` (fixed; was **Counterexample C1**)                    | display   |
+| NOTE-05 | A recipient a provider accepted (an Expo ticket, an APNs or FCM 2xx) counts as reached on every close path.                                                                                             | `model/notificationFields.ts:reachedDevice`; `notificationDelivery.ts:settle`, `liveRecipients`                                | `example` `notificationDelivery.test.ts`, `saveReminders.test.ts` (fixed by #1230; was **Counterexample C1**)           | display   |
 | NOTE-06 | `deliverySentAt` is set once, at the first attempt that reached a device, and never changes.                                                                                                            | `notificationDelivery.ts:firstSendAt` → shelf repeat check                                                                     | `example`                                                                                                               | display   |
 | NOTE-07 | Every budget reader agrees on what "sent" means. The shelf counts a failed row with `deliverySentAt`; reminders and trip eves look only at `deliveryStatus !== "failed"`.                               | `notifications.ts:prepareWeeklyDigest`, `prepareSaveReminder`; `model/tripEve.ts:countedEves`, `pushedRecently`                | `none`                                                                                                                  | display   |
 | NOTE-08 | At most one `notification_sent` event per row, only at a terminal state, never for a deleting owner.                                                                                                    | `notificationDelivery.ts:finish*`, `closeBetweenAttempts`                                                                      | `example`; `exhaustive` (deleting owners)                                                                               | display   |
