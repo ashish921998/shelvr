@@ -492,7 +492,7 @@ private fun MetaPart(icon: ImageVector, text: String) {
 }
 
 @Composable
-private fun PinsMap(pins: List<EditablePlace>) {
+internal fun PinsMap(pins: List<EditablePlace>) {
     if (LocalInspectionMode.current) return
     val points = pins.mapNotNull { pin -> pin.lat?.let { lat -> pin.lng?.let { LatLng(lat, it) } } }.distinct()
     val camera = rememberCameraPositionState { position = CameraPosition.fromLatLngZoom(points.first(), 12f) }
