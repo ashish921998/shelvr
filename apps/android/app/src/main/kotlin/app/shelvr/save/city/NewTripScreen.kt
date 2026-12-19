@@ -1,5 +1,6 @@
 package app.shelvr.save.city
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -83,7 +84,8 @@ fun NewTripScreen(city: String, listId: String?, navigator: CityNavigator) {
         }
         creation.consume()
     }
-    CityScaffold(stringResource(R.string.trip_title, city), navigator.back) { padding ->
+    BackHandler(enabled = busy) {}
+    CityScaffold(stringResource(R.string.trip_title, city), { if (!busy) navigator.back() }) { padding ->
         LazyColumn(
             Modifier.fillMaxSize().padding(padding).testTag("new_trip"),
             contentPadding = PaddingValues(20.dp),
