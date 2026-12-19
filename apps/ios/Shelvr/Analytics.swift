@@ -129,6 +129,7 @@ enum Analytics {
   }
 
   static func failure(_ event: String) {
+    CrashReporting.failure(event)
     guard enabled else { return }
     PostHogSDK.shared.captureException(NSError(domain: "Shelvr", code: 1), properties: [
       "error_event": event, "$exception_fingerprint": event, "$issue_name": event

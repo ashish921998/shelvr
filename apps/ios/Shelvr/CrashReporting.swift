@@ -22,4 +22,11 @@ enum CrashReporting {
       #endif
     }
   }
+
+  static func failure(_ event: String) {
+    SentrySDK.capture(message: event) { scope in
+      scope.setFingerprint([event])
+      scope.setTag(value: event, key: "error_event")
+    }
+  }
 }
