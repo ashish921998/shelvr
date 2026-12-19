@@ -316,7 +316,9 @@ struct MapPlaceSheet: View {
           HStack(spacing: 12) {
             Group {
               if let url = save.coverURL {
-                RemoteImage(url: url, pixels: 400) { $0.resizable().scaledToFill() } placeholder: { palette.border }
+                RemoteImage(url: url, pixels: 400) { phase in
+                  if let image = phase.image { image.resizable().scaledToFill() } else { palette.border }
+                }
               } else {
                 Image(systemName: "bookmark").font(.title3).foregroundStyle(palette.muted)
                   .frame(maxWidth: .infinity, maxHeight: .infinity).background(palette.background)

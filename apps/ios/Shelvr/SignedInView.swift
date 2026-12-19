@@ -18,7 +18,7 @@ struct SignedInView: View {
   @State private var searchRequestID = UUID()
   @State private var recentSearches = RecentSearches()
   @State private var librarySearchSeed: LibrarySearchView.SearchSeed?
-  @State private var billing: BillingDestination?
+  @State private var sheet: ShellSheet?
   @State private var path: [AppLink] = []
   @State private var stampMessage: String?
   @State private var savedLink: AppLink?
@@ -29,8 +29,6 @@ struct SignedInView: View {
   @State private var homeBarHeight: CGFloat = 0
   @State private var returnedFromSave = false
   @State private var cancelSurveyShowing = false
-  @State private var addSpotsShowing = false
-  @State private var billingAfterAddSpots: BillingDestination?
 
   private var homeViews: some View {
     TabView(selection: $tab) {
@@ -89,7 +87,7 @@ struct SignedInView: View {
   }
 
   private var reviewPromptReady: Bool {
-    returnedFromSave && parkedShares.isEmpty && path.isEmpty && billing == nil && !access.loading && !access.locked
+    returnedFromSave && parkedShares.isEmpty && path.isEmpty && sheet == nil && !access.loading && !access.locked
       && !mapSearchFocused && !cancelSurveyShowing
   }
 
@@ -310,16 +308,18 @@ struct SignedInView: View {
     .modifier(ReviewPromptObserver(ready: reviewPromptReady) { reviewPromptReady })
     .environment(access)
     .environment(support)
-    .sheet(item: $billing) { BillingSheet(destination: $0, confirmed: { access.retry += 1 }) }
-    .sheet(isPresented: $addSpotsShowing, onDismiss: {
-      if let next = billingAfterAddSpots { billingAfterAddSpots = nil; billing = next }
-    }) {
-      AddSpotsView { route in
-        addSpotsShowing = false
-        guard let link = AppLink(route + "?via=add-spots") else { return }
-        setPath(path + [link])
+    .sheet(item: $sheet) { shown in
+      switch shown {
+      case .addSpots:
+        AddSpotsView { route in
+          sheet = nil
+          guard let link = PlanRoutes.fromAddSpots(route) else { return }
+          setPath(path + [link])
+        }
+        .environment(\.palette, palette.raised)
+      case .billing(let destination):
+        BillingSheet(destination: destination, confirmed: { access.retry += 1 })
       }
-      .environment(\.palette, palette.raised)
     }
     .task(id: access.retry) { await access.readPlan(backend) }
     .task(id: "\(access.retry):\(access.plan == nil):\(access.pro)") { await access.readAllowance(backend) }
@@ -377,8 +377,7 @@ struct SignedInView: View {
 
   private func navigate(to link: AppLink, fromPersonalIntent: Bool = false) {
     librarySearchSeed = nil
-    let closingAddSpots = addSpotsShowing
-    if !SaveSpotReveal.fromShare(link) { addSpotsShowing = false }
+    if sheet == .addSpots, !SaveSpotReveal.fromShare(link) { sheet = nil }
     if fromPersonalIntent, access.pro || access.loading, link.path == ["home"],
       let term = link.query.first(where: { $0.name == "query" })?.value {
       librarySearchSeed = LibrarySearchView.SearchSeed(term: term)
@@ -392,14 +391,14 @@ struct SignedInView: View {
     case ["home"]:
       tab = .explore
       path = librarySearchSeed == nil ? [] : [.librarySearch]
-    case ["paywall"]: if closingAddSpots { billingAfterAddSpots = .paywall } else { billing = .paywall }
+    case ["paywall"]: sheet = .billing(.paywall)
     case ["sign-in"]: break
     case _ where SaveSpotReveal.fromShare(link):
       let landed = SaveSpotReveal.arrive(link, over: path, returnedTo: returnedTo, sameTab: returnedTab.map { $0 == tab } ?? true,
         parked: parkedShares)
       parkedShares = landed.parked
       if let open = landed.open {
-        addSpotsShowing = false
+        if sheet == .addSpots { sheet = nil }
         setPath([open])
       }
     default: setPath([link])
@@ -422,7 +421,7 @@ struct SignedInView: View {
   private func setPath(_ next: [AppLink]) {
     if next.last?.path == ["add-spots"] {
       path = Array(next.dropLast())
-      addSpotsShowing = true
+      sheet = .addSpots
     } else if let link = next.last, link.query.isEmpty, link.path == ["map"] || link.path == ["home"] {
       tab = link.path == ["map"] ? .map : .explore
       path = []
@@ -506,4 +505,11 @@ private struct PlanCityView: View {
       } catch { if !Task.isCancelled { failed = true } }
     }
   }
+}
+
+private enum ShellSheet: Hashable, Identifiable {
+  case addSpots
+  case billing(BillingDestination)
+
+  var id: Self { self }
 }

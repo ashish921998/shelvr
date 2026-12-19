@@ -3,8 +3,8 @@ import ImageIO
 import UniformTypeIdentifiers
 
 enum SavedThumbnail {
-  enum Fetch: Sendable {
-    case image(Data)
+  enum Fetch<Image: Sendable>: Sendable {
+    case image(Image)
     case retry
     case unavailable
   }
@@ -14,7 +14,19 @@ enum SavedThumbnail {
     return nil
   }
 
-  @concurrent static func fetch(_ url: URL?, pixels: Int, session: URLSession) async -> Fetch {
+  @concurrent static func fetch(_ url: URL?, pixels: Int, session: URLSession) async -> Fetch<Data> {
+    switch await bitmap(url, pixels: pixels, session: session) {
+    case .image(let bitmap):
+      let buffer = NSMutableData()
+      guard let output = CGImageDestinationCreateWithData(buffer, UTType.jpeg.identifier as CFString, 1, nil) else { return .unavailable }
+      CGImageDestinationAddImage(output, bitmap, [kCGImageDestinationLossyCompressionQuality: 0.75] as CFDictionary)
+      return CGImageDestinationFinalize(output) ? .image(buffer as Data) : .unavailable
+    case .retry: return .retry
+    case .unavailable: return .unavailable
+    }
+  }
+
+  @concurrent static func bitmap(_ url: URL?, pixels: Int, session: URLSession) async -> Fetch<CGImage> {
     guard let url, url.scheme?.lowercased() == "https" else { return .unavailable }
     do {
       let (file, response) = try await session.download(for: URLRequest(url: url, timeoutInterval: 8))
@@ -24,13 +36,10 @@ enum SavedThumbnail {
       guard (200..<300).contains(response.statusCode), let source = CGImageSourceCreateWithURL(file as CFURL, nil),
         let bitmap = CGImageSourceCreateThumbnailAtIndex(source, 0, [
           kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
-          kCGImageSourceThumbnailMaxPixelSize: pixels
+          kCGImageSourceThumbnailMaxPixelSize: pixels, kCGImageSourceShouldCacheImmediately: true
         ] as CFDictionary)
       else { return .unavailable }
-      let buffer = NSMutableData()
-      guard let output = CGImageDestinationCreateWithData(buffer, UTType.jpeg.identifier as CFString, 1, nil) else { return .unavailable }
-      CGImageDestinationAddImage(output, bitmap, [kCGImageDestinationLossyCompressionQuality: 0.75] as CFDictionary)
-      return CGImageDestinationFinalize(output) ? .image(buffer as Data) : .unavailable
+      return .image(bitmap)
     } catch { return Task.isCancelled ? .unavailable : .retry }
   }
 }

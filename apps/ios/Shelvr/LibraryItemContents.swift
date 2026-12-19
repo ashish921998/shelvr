@@ -24,7 +24,7 @@ struct LibraryItemContents: View {
     }
     ForEach(Array(((save.media ?? []) + (save.articleMedia ?? [])).enumerated()), id: \.offset) { _, media in
       if media.imageUrl != save.coverSource, let url = URL(string: media.imageUrl) {
-        RemoteImage(url: url) { image in image.resizable().scaledToFit() } placeholder: { Color.clear }
+        RemoteImage(url: url) { phase in phase.image?.resizable().scaledToFit() }
       }
     }
     if let products = save.products, !products.isEmpty {

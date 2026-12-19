@@ -242,7 +242,8 @@ struct LibraryItemView: View {
 
   private func loadCover(_ url: URL?) async {
     cover = .empty
-    let loaded = await PlacePhotos.shared.phase(for: url, pixels: 2048)
+    guard let url else { return }
+    let loaded = await PlacePhotos.shared.phase(for: .cover(url, pixels: 2048))
     if !Task.isCancelled { cover = loaded }
   }
 
