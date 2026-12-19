@@ -45,17 +45,21 @@ final class OfflineFFI: FakeFFI {
 }
 
 final class LiveRowsFFI: FakeFFI {
+  let delay: Duration
   let rows: [String]
 
-  init(_ rows: String...) { self.rows = rows }
+  init(after delay: Duration = .milliseconds(100), _ rows: String...) {
+    self.delay = delay
+    self.rows = rows
+  }
 
   func subscribe(name: String, args: [String: String], subscriber: any QuerySubscriber) async throws
     -> SubscriptionHandle
   {
     nonisolated(unsafe) let subscriber = subscriber
-    _ = Task { [rows] in
+    _ = Task { [delay, rows] in
       for row in rows {
-        try await Task.sleep(for: .milliseconds(100))
+        try await Task.sleep(for: delay)
         subscriber.onUpdate(value: row)
       }
     }

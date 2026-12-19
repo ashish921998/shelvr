@@ -16,6 +16,11 @@ private let ready = #"{"version":"2","ready":true,"places":[{"name":"Tasca"}]}"#
   #expect(try await backend.readyPlaces("save", within: 0.3) == nil)
 }
 
+@MainActor @Test(.timeLimit(.minutes(1))) func readyPlacesIsNilWhenTheReadyReadingArrivesAfterTheDeadline() async throws {
+  let backend = try offlineBackend(ffi: LiveRowsFFI(after: .seconds(2), ready))
+  #expect(try await backend.readyPlaces("save", within: 0.3) == nil)
+}
+
 @MainActor @Test(.timeLimit(.minutes(1))) func readyPlacesStopsWaitingWhenItsCallerIsCancelled() async throws {
   let backend = try offlineBackend()
   let clock = ContinuousClock()

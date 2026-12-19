@@ -186,6 +186,13 @@ private let liveMapRows = #"[{"itemId":"new","name":"New","lat":41.1,"lng":-8.6,
   #expect(fetched.value.map(\.city) == ["Lisbon"])
 }
 
+@MainActor @Test(.timeLimit(.minutes(1))) func currentSavedMapPlacesKeepsTheCacheWhenTheServerAnswersAfterTheDeadline() async throws {
+  let backend = try await mapPlacesBackend(stale: true, ffi: LiveRowsFFI(after: .seconds(2), liveMapRows))
+  let fetched = try #require(try await backend.currentSavedMapPlaces(within: 0.3))
+  #expect(fetched.cached == true)
+  #expect(fetched.value.map(\.city) == ["Lisbon"])
+}
+
 @MainActor @Test(.timeLimit(.minutes(1))) func currentSavedMapPlacesIsNilWithNoCacheAndNoServer() async throws {
   let backend = try await mapPlacesBackend(stale: false)
   #expect(try await backend.currentSavedMapPlaces(within: 0.3) == nil)
