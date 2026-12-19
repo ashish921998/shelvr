@@ -49,7 +49,9 @@ read [localization](docs/architecture/localization.md); before simulator QA read
   `aiAllowed` / `isAllowed` (`aiConsent.ts`) first, and so do the current Apple Maps lookups
   (pins, Plan a date, Plan a trip). No preference record means allowed. With a legacy decline
   those calls are skipped; the save is still read (`readPage`) and settles from that reading.
-  The old-build `trips.ts` calls Apple Maps without this check.
+  The old-build `trips.ts` calls Apple Maps without this check. A MapKit search the person
+  starts on the phone (share-sheet text, Add a place, Siri's Save a Place) needs no check:
+  Shelvr's server sends nothing to Apple, and the person starts the search.
 - **Settlement.** `completionPatch` and `failurePatch` in `model/settlement.ts` decide what a
   processing run writes to a save; `finalizeItem` and `failItem` are their adapters. Re-record
   `testdata/settlement/rows.json` only for an intended change, and review its diff.

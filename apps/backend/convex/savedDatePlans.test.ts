@@ -209,6 +209,147 @@ describe("saved date plans", () => {
     expect(rows.map((row) => row._id)).toEqual([reversed, moved]);
   });
 
+  it("keeps a shared list's date apart from a personal one with the same venues and time", async () => {
+    const { a } = await setup();
+    const { listId } = await a.t.mutation(api.sharedLists.createSharedList, {
+      name: "Lisbon plans",
+      cities: ["Lisbon"],
+    });
+    const date = "2026-12-06";
+    const plan = {
+      city: "Lisbon",
+      stops: STOPS,
+      kind: "classic" as const,
+      time: { minute: 19 * 60 },
+    };
+    const personal = await a.t.mutation(api.savedDatePlans.saveDatePlan, {
+      ...plan,
+      date,
+    });
+    const shared = await a.t.mutation(api.savedDatePlans.saveDatePlan, {
+      ...plan,
+      date: "2026-12-05",
+      listId,
+    });
+    const moved = await a.t.mutation(api.savedDatePlans.updateDatePlan, {
+      planId: shared,
+      date,
+    });
+    const edited = await a.t.mutation(api.savedDatePlans.updateDatePlan, {
+      planId: personal,
+      date,
+      edit: { kind: "classic", stops: STOPS },
+    });
+    const rows = await a.t.query(api.savedDatePlans.listDatePlansBetween, {
+      from: date,
+      to: date,
+    });
+    expect(rows.map((row) => [row._id, row.listId]).sort()).toEqual(
+      [
+        [moved, listId],
+        [edited, undefined],
+      ].sort(),
+    );
+  });
+
+  it("keeps a start time through a move and an edit, and keeps dates at other times apart", async () => {
+    const { a } = await setup();
+    const list = () =>
+      a.t.query(api.savedDatePlans.listDatePlansBetween, {
+        from: "2026-12-05",
+        to: "2026-12-06",
+      });
+    const evening = await a.t.mutation(api.savedDatePlans.saveDatePlan, {
+      city: "Paris",
+      date: "2026-12-05",
+      stops: STOPS,
+      kind: "classic",
+      time: { minute: 19 * 60, timeZone: " Europe/Paris " },
+    });
+    const brunch = await a.t.mutation(api.savedDatePlans.saveDatePlan, {
+      city: "Paris",
+      date: "2026-12-06",
+      stops: STOPS,
+      kind: "classic",
+      time: { minute: 11 * 60 },
+    });
+    const moved = await a.t.mutation(api.savedDatePlans.updateDatePlan, {
+      planId: evening,
+      date: "2026-12-06",
+    });
+    expect(moved).not.toBe(brunch);
+    expect((await list()).map((row) => [row._id, row.time])).toEqual([
+      [brunch, { minute: 11 * 60 }],
+      [moved, { minute: 19 * 60, timeZone: "Europe/Paris" }],
+    ]);
+    const later = await a.t.mutation(api.savedDatePlans.updateDatePlan, {
+      planId: moved,
+      date: "2026-12-06",
+      edit: { kind: "classic", stops: STOPS },
+      time: { minute: 20 * 60 + 30, timeZone: "Europe/Paris" },
+    });
+    expect(
+      await a.t.mutation(api.savedDatePlans.updateDatePlan, {
+        planId: later,
+        date: "2026-12-06",
+        time: { minute: 11 * 60 },
+      }),
+    ).toBe(brunch);
+    expect(await list()).toMatchObject([
+      { _id: brunch, time: { minute: 660 } },
+    ]);
+  });
+
+  it("keeps the known time zone when a date merges into one at the same minute without it", async () => {
+    const { a } = await setup();
+    const save = (date: string, time: { minute: number; timeZone?: string }) =>
+      a.t.mutation(api.savedDatePlans.saveDatePlan, {
+        city: "Paris",
+        date,
+        stops: STOPS,
+        time,
+      });
+    const unzoned = await save("2026-12-06", { minute: 19 * 60 });
+    const zoned = await save("2026-12-05", {
+      minute: 19 * 60,
+      timeZone: "Europe/Paris",
+    });
+    expect(
+      await a.t.mutation(api.savedDatePlans.updateDatePlan, {
+        planId: zoned,
+        date: "2026-12-06",
+      }),
+    ).toBe(unzoned);
+    expect(
+      await a.t.query(api.savedDatePlans.listDatePlansBetween, {
+        from: "2026-12-05",
+        to: "2026-12-06",
+      }),
+    ).toMatchObject([
+      { _id: unzoned, time: { minute: 19 * 60, timeZone: "Europe/Paris" } },
+    ]);
+  });
+
+  it("refuses a start time that is not a minute of the day or a time zone", async () => {
+    const { a } = await setup();
+    const save = (time: { minute: number; timeZone?: string }) =>
+      a.t.mutation(api.savedDatePlans.saveDatePlan, {
+        city: "Paris",
+        date: "2026-12-05",
+        stops: STOPS,
+        time,
+      });
+    for (const minute of [-1, 24 * 60, 19.5]) {
+      await expect(save({ minute })).rejects.toThrow("minute of the day");
+    }
+    await expect(
+      save({ minute: 600, timeZone: "Mars/Olympus" }),
+    ).rejects.toThrow("Invalid timezone");
+    expect(
+      await a.t.run((ctx) => ctx.db.query("savedDatePlans").collect()),
+    ).toEqual([]);
+  });
+
   it("saves, lists and deletes a plan", async () => {
     const { a } = await setup();
     const planId = await a.t.mutation(api.savedDatePlans.saveDatePlan, {

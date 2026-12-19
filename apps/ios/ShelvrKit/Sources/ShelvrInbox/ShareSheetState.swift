@@ -102,6 +102,9 @@ public enum ShareSheetState: Sendable {
     case .failed: copy("homePlaces.reviewFailed")
     case .empty: copy("homePlaces.noPlaceNone")
     case .skipped: copy("share.success")
+    case .found(let result) where result.mappedCount > 0:
+      result.mappedCity.map { copy("share.placesIn", count: result.mappedCount, ["city": $0]) }
+        ?? copy("share.placesMapped", count: result.mappedCount)
     case .found(let result): copy("spots.count", count: result.spots.count)
     case .queued(let signedIn): copy(signedIn ? "share.queued" : "share.queuedSignIn")
     case .inputFailed, .unavailable: copy("share.itemFailure")
@@ -112,7 +115,7 @@ public enum ShareSheetState: Sendable {
     }
   }
 
-  public func detail(_ copy: Copy) -> String? {
+  public func detail(_ copy: Copy, pinsChecked: Bool) -> String? {
     switch self {
     case .confirm(let signedIn): return copy(signedIn ? "share.openToFinish" : "share.openToSignIn")
     case .failed:
@@ -123,6 +126,8 @@ public enum ShareSheetState: Sendable {
       return copy("placeSearch.noneDetail")
     case .found(let result) where result.partial:
       return copy("share.partialFound") + " " + retryHelp(copy)
+    case .found(let result) where result.unmappedCount > 0 && (result.mappedCount > 0 || pinsChecked):
+      return copy("spots.unmapped", count: result.unmappedCount)
     case .empty:
       return copy("share.savedNoPlaces", ["library": copy("navigation.library"), "allSaves": copy("homePlaces.allSaves")])
     case .pending, .unknown, .progressUnavailable:

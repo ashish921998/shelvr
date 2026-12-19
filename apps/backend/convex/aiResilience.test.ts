@@ -16,12 +16,12 @@ vi.mock("./model/posthogCapture", async (original) => {
   const actual = await original<typeof import("./model/posthogCapture")>();
   return {
     ...actual,
-    deliverPostHogEvent: (
-      ...args: Parameters<typeof actual.deliverPostHogEvent>
+    deliverServiceEvent: (
+      ...args: Parameters<typeof actual.deliverServiceEvent>
     ) =>
       captureBreaks.on
         ? Promise.reject(new Error("capture broke"))
-        : actual.deliverPostHogEvent(...args),
+        : actual.deliverServiceEvent(...args),
   };
 });
 

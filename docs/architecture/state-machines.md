@@ -64,6 +64,39 @@ An action that changes something is never replayed this way. It shows its
 error with Retry, and the trip planner's operation id makes that Retry
 safe. Tested in `ConvexReconnectTests.swift`.
 
+The iOS invite sheets on Profile keep their state on the device. A redeem
+attempt (`RedeemAttempt` in `apps/ios/ShelvrKit/Sources/ShelvrKit/Invite.swift`)
+is idle, sending, applied, or failed with the server's reason. While it is
+sending, the field, Apply and closing are locked; a failed attempt can be sent
+again, and an applied one keeps its message until the sheet closes. Creating
+an invite code is never retried on its own: a failure shows Retry, and
+`invites:createInviteCode` returns an existing code, so Retry cannot make a
+second one. The "Got an invite code?" row hides itself at `redeemUntil` even
+while Profile stays open. Tested in `InviteTests.swift`.
+
+After the onboarding paywall closes, the invite sheet is offered once.
+`InviteOfferState` (same file) shows it only when it is due and the invite has
+loaded, and never twice. A late invite shows when it arrives. On the summary
+(`OnboardingForm` in `apps/ios/Shelvr/OnboardingView.swift`) it becomes due
+when the paywall closes without finishing onboarding, and it waits while the
+paywall is open again. When onboarding finishes, `finish(offerInvite:)` passes
+`OnboardingAnswers.offerInvite` to the last onboarding screen (`OnboardingAllSet`) only if the summary had not
+already offered it, and that screen offers it with its own `InviteOfferState`.
+Neither state is saved, so a relaunch on the summary can offer it once more.
+The sheet closes if the invite goes away. Tested in `InviteTests.swift`.
+
+Look Around snapshots on iOS go through one `CallbackLimit`
+(`apps/ios/ShelvrKit/Sources/ShelvrKit/CallbackLimit.swift`), held by
+`PlacePhotos` in `apps/ios/Shelvr/PlacePhotos.swift`. Two snapshots run at a
+time and the rest wait in arrival order. A call holds its slot until MapKit's
+callback answers, and only the first answer counts. The caller gets
+`CallbackTimedOut` 10 s after it asked, time spent waiting for a slot included,
+or `CancellationError` when its task is cancelled. The snapshotter is never
+cancelled, because cancelling it feeds MapKit's decoder deadlock, so a timed-out
+call keeps its slot until its late answer arrives. With both slots held by
+snapshots that never answer, every new call times out. Tested in
+`CallbackLimitTests.swift`.
+
 ## Patterns behind past bugs
 
 - **Stale writers.** Anything that finishes later than it started (a run, a sync,

@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
+import { INVITE_YEARLY_CAP } from "./model/invite";
 import { insertSave, newConvexTest, signedInUser } from "./test.setup";
 
 const HOUR = 3_600_000;
@@ -300,11 +301,11 @@ describe("invite codes", () => {
     expect(await f.invite()).toMatchObject({ status: "rewarded" });
   });
 
-  it("stops at 12 months in a year", async () => {
+  it("stops at the yearly cap of months", async () => {
     const f = await fixture();
     const revenueCat = stubRevenueCat();
     await f.backend.run(async (ctx) => {
-      for (let i = 0; i < 12; i++) {
+      for (let i = 0; i < INVITE_YEARLY_CAP; i++) {
         const other = await ctx.db.insert("users", {});
         await ctx.db.insert("invites", {
           friendId: other,
@@ -327,6 +328,32 @@ describe("invite codes", () => {
     );
     expect(capped).toMatchObject({ status: "capped" });
     expect(revenueCat.posts).toEqual([]);
+  });
+
+  it("returns when each of the newest claims stops counting toward the cap", async () => {
+    const f = await fixture();
+    await f.backend.run(async (ctx) => {
+      for (const [days, status] of [
+        [366, "rewarded"],
+        [10, "rewarded"],
+        [5, "failed"],
+      ] as const) {
+        const other = await ctx.db.insert("users", {});
+        await ctx.db.insert("invites", {
+          friendId: other,
+          referrerId: f.referrer.userId,
+          status,
+          claimedAt: Date.now() - days * DAY,
+        });
+      }
+    });
+
+    const view = await f.sharerView();
+    expect(view).toMatchObject({ yearlyCap: INVITE_YEARLY_CAP });
+    expect(view?.claimsCountUntil).toHaveLength(3);
+    expect(
+      view?.claimsCountUntil.filter((until) => until > Date.now()),
+    ).toHaveLength(2);
   });
 
   it("refuses an unknown code, the sharer's own code, a second code and a late code", async () => {

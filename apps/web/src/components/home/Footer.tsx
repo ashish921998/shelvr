@@ -9,6 +9,10 @@ const links = [
     title: "Save places from YouTube Shorts",
     url: "/save-youtube-shorts-places",
   },
+  {
+    title: "Put an Instagram collection on a map",
+    url: "/save-instagram-collection-to-map",
+  },
   { title: "Plan a date", url: "/date-night-planner" },
   { title: "Plan a trip", url: "/trip-planner" },
   { title: "Compare apps", url: "/alternatives" },

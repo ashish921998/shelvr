@@ -11,6 +11,7 @@ it("links the guide and both planners from every page that shows the footer", ()
     "/save-tiktok-places-to-map",
     "/import-google-maps-list",
     "/save-youtube-shorts-places",
+    "/save-instagram-collection-to-map",
     "/date-night-planner",
     "/trip-planner",
     "/alternatives",

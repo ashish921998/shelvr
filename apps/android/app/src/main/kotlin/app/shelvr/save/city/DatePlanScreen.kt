@@ -109,7 +109,7 @@ internal class DatePlanning : ViewModel() {
 }
 
 @Composable
-fun DatePlanScreen(city: String, listId: String?, day: PlanDay?, navigator: CityNavigator) {
+fun DatePlanScreen(city: String, listId: String?, day: PlanDay?, navigator: CityNavigator, openOther: ((String) -> Unit)? = null) {
     val backend = rememberCityBackend()
     val planning = viewModel<DatePlanning>()
     val scope = rememberCoroutineScope()
@@ -117,6 +117,7 @@ fun DatePlanScreen(city: String, listId: String?, day: PlanDay?, navigator: City
     val dayLabel = day?.date?.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "EEEEMMMMd"), locale))
     var plansAttempt by remember { mutableIntStateOf(0) }
     val saving = remember { mutableStateOf(false) }
+    val defaultDay = rememberSaveable { PlanDay.today().key }
     val savedStops = remember { mutableStateOf<List<EveningStop>?>(null) }
     val dayPlans = day?.let { backend.collect<List<SavedDatePlan>>(PlanCalendar.savedDatePlans(it, it), it to plansAttempt).value }
     LaunchedEffect(dayPlans, savedStops.value) {
@@ -125,6 +126,8 @@ fun DatePlanScreen(city: String, listId: String?, day: PlanDay?, navigator: City
     }
     var state by rememberSaveable(stateSaver = dateSaver) { mutableStateOf<DateState>(DateState.Picking()) }
     var picking by remember { mutableStateOf(false) }
+    val kinds = if (listId == null) backend.collect<List<String>>(CityCalls.dateKinds(city), city).value else null
+    val noKinds = kinds is Loaded.Ready && kinds.value.isEmpty()
     LaunchedEffect(planning.result) { planning.consume()?.let { state = it } }
     fun generate(kind: String, firstSpot: DateStart? = null) {
         if (planning.running) return
@@ -164,7 +167,11 @@ fun DatePlanScreen(city: String, listId: String?, day: PlanDay?, navigator: City
                 }
             }
             when (val current = if (planning.running) DateState.Planning else state) {
-                is DateState.Picking -> KindPicker(current, { picking = true }, ::generate)
+                is DateState.Picking -> if (noKinds) {
+                    NoKinds(city, current, { picking = true }, openOther?.let { open -> { open("/add-spots") } })
+                } else {
+                    KindPicker(current, { picking = true }, ::generate)
+                }
                 DateState.Planning -> {
                     Loading()
                     Text(
@@ -180,7 +187,7 @@ fun DatePlanScreen(city: String, listId: String?, day: PlanDay?, navigator: City
                     { state = current.copy(walk = it) },
                     save = { stops ->
                         if (day != null && dayLabel != null && dayPlans != null) {
-                            SaveToDay(city, listId, day, dayLabel, stops, dayPlans, saving, savedStops, scope) { plansAttempt++ }
+                            SaveToDay(city, listId, day, dayLabel, stops, dayPlans, saving, savedStops, scope, current.date.kind, day.key != defaultDay) { plansAttempt++ }
                         }
                     },
                 ) {
@@ -195,6 +202,26 @@ fun DatePlanScreen(city: String, listId: String?, day: PlanDay?, navigator: City
             picking = false
             generate("surprise", spot)
         }
+    }
+}
+
+@Composable
+private fun NoKinds(city: String, state: DateState.Picking, pickFirst: () -> Unit, addSpots: (() -> Unit)?) {
+    val backend = rememberCityBackend()
+    val starts = backend.collect<List<DateStart>>(CityCalls.dateStarts(city, null), city).value
+    val hasStarts = starts is Loaded.Ready && starts.value.isNotEmpty()
+    Column(Modifier.fillMaxWidth().padding(16.dp).testTag("date_no_kinds"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        EmptyState(Icons.Filled.Favorite, stringResource(R.string.datePlan_noAnchorTitle), copy(R.string.datePlan_needsSaves, "city" to city))
+        if (hasStarts) PrimaryButton(stringResource(R.string.datePlan_pickFirst), pickFirst, Modifier.fillMaxWidth().testTag("date_no_kinds_pick_first"))
+        addSpots?.let { add ->
+            if (hasStarts) {
+                OutlinedButton(onClick = add, modifier = Modifier.fillMaxWidth().testTag("date_no_kinds_add")) { Text(stringResource(R.string.addSheet_title)) }
+            } else {
+                PrimaryButton(stringResource(R.string.addSheet_title), add, Modifier.fillMaxWidth().testTag("date_no_kinds_add"))
+            }
+        }
+        if (state.failed) Text(stringResource(R.string.date_failed), color = MaterialTheme.colorScheme.error)
+        if (state.proRequired) ProRequiredNote()
     }
 }
 
@@ -239,7 +266,10 @@ private fun Planned(
                 val intro = stringResource(R.string.date_share_intro, city)
                 val first = date.stops[walk.evening.first].name
                 val second = date.stops[walk.evening.second].name
-                PrimaryButton(stringResource(R.string.date_send), { shareText(context, listOf(intro, first, second).joinToString("\n")) })
+                PrimaryButton(stringResource(R.string.date_send), {
+                    Analytics.capture("date_plan_sent")
+                    shareText(context, listOf(intro, first, second).joinToString("\n"))
+                })
             }
             item { save(listOf(date.stops[walk.evening.first], date.stops[walk.evening.second])) }
         } else {
@@ -307,6 +337,8 @@ private fun SaveToDay(
     savingState: MutableState<Boolean>,
     savedStops: MutableState<List<EveningStop>?>,
     scope: CoroutineScope,
+    kind: String,
+    dayChosen: Boolean,
     retry: () -> Unit,
 ) {
     val backend = rememberCityBackend()
@@ -333,6 +365,7 @@ private fun SaveToDay(
                         scope.launch {
                             try {
                                 backend.mutate<String>(PlanCalendar.saveDatePlan(city, day, stops, listId))
+                                Analytics.capture("date_plan_saved", mapOf("kind" to kind, "stops" to stops.size, "day_chosen" to dayChosen))
                                 savedStops.value = stops
                             } catch (error: CancellationException) {
                                 throw error

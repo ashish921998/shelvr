@@ -60,6 +60,28 @@ async function settle() {
 }
 
 describe("PlanVote", () => {
+  it("counts the guest’s answers, including switching and undoing, before saving", async () => {
+    fetchMock.mockResolvedValue(new Response("{}", { status: 200 }));
+    render();
+    const summary = () =>
+      container.querySelector('[role="status"]')?.textContent;
+    expect(summary()).toContain("0 yes·0 passes");
+    tap("Not Bastian");
+    tap("Yes to Masque");
+    expect(summary()).toContain("1 yes·1 pass");
+    expect(summary()).toContain("Saving");
+    tap("Yes to Bastian");
+    expect(summary()).toContain("2 yes·0 passes");
+    tap("Yes to Masque");
+    expect(summary()).toContain("1 yes·0 passes");
+    await settle();
+    expect(summary()).toContain("Saved.");
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({
+      picks: ["p0"],
+      passes: [],
+    });
+  });
+
   it("sends a burst of taps as one vote and remembers it once saved", async () => {
     fetchMock.mockResolvedValue(new Response("{}", { status: 200 }));
     render();
@@ -177,6 +199,35 @@ describe("PlanVote", () => {
       JSON.parse(window.localStorage.getItem("shelvr.planVotePending.tok")!),
     ).toEqual({ choices: { p0: "pick" }, revision: sent.revision });
   });
+
+  it.each([200, 404])(
+    "settles votes sent when a page enters the back-forward cache (%i)",
+    async (status) => {
+      fetchMock.mockResolvedValue(
+        new Response(
+          JSON.stringify({ message: "This shortlist has closed." }),
+          { status },
+        ),
+      );
+      render();
+      tap("Yes to Bastian");
+      act(() => {
+        window.dispatchEvent(
+          new PageTransitionEvent("pagehide", { persisted: true }),
+        );
+        window.dispatchEvent(
+          new PageTransitionEvent("pageshow", { persisted: true }),
+        );
+      });
+      await settle();
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(fetchMock.mock.calls[0][1]).toMatchObject({ keepalive: true });
+      expect(container.textContent).toContain(
+        status === 200 ? "Saved." : "This shortlist has closed.",
+      );
+      expect(container.textContent).not.toContain("Saving…");
+    },
+  );
 
   it("shows and resends a ballot that left with the last visit", async () => {
     fetchMock.mockResolvedValue(new Response("{}", { status: 200 }));

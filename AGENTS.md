@@ -94,6 +94,8 @@ Check here before searching. Paths that start with `convex/` are under `apps/bac
 - **State machines:** `docs/architecture/state-machines.md` lists every status
   field and flag machine, which are explicit, and the patterns their bugs
   follow. Read it before adding a status value, flag, retry or lease.
+- **Invariants:** `docs/architecture/invariants.md` lists the rules the code relies on
+  without stating them, what checks each one, and the open ones ranked by harm.
 - **Large files:** `convex/items.ts`, `convex/ai.ts`
   and `convex/model/pageReadCore.ts`. The recommendation action
   lives in `convex/aiRecommendForSpace.ts`.
@@ -204,8 +206,8 @@ Vitest with Node by default and jsdom when browser APIs are needed.
 
 ## Deployment
 
-- `main` requires pull requests and up-to-date `check` and `convex api contract`
-  checks, including for admins; no approving review is required. The production
+- `main` requires pull requests and passing `check` and `convex api contract`
+  checks (a branch need not be up to date with `main`), including for admins; no approving review is required. The production
   environment permits only `main` and has no human approval gate.
 - `deploy.yml` runs after CI completes on `main` and deploys Convex
   production, nothing else. No approval gate: CI, each acting job's freshness
@@ -252,6 +254,8 @@ cannot happen.
 | Complexity limits, zero lint warnings                                                                        | ESLint `complexity`, `max-*`, `--max-warnings 0`                                                          | `lint`                               |
 | No `console.*` in app code outside the loggers                                                               | ESLint `no-console`                                                                                       | `lint`                               |
 | GitHub runs the full `check:code` gate                                                                       | CI `Gate` step                                                                                            | CI `check`                           |
+| Every workflow job sets `timeout-minutes`                                                                    | `tools/security-workflows.test.mjs`                                                                       | `check:code`                         |
+| A push to `main` runs in its own concurrency group; only PR runs cancel                                      | `tools/security-workflows.test.mjs`                                                                       | `check:code`                         |
 | Pre-push checks branch diffs with Git and skips deletes and tags                                             | `tools/pre-push.test.mjs` pushes through the real hook                                                    | `check:code`                         |
 | `_generated/api.d.ts` lists every Convex module                                                              | `tools/verify-convex-codegen.mjs`                                                                         | `check:code`                         |
 | Copy lives in `en.json`; generated catalogs untouched                                                        | `tools/localization.test.mjs` runs the generator's `--check`; ShelvrKit `CopyTests`                       | `check:code`, `swift test`           |
@@ -272,6 +276,7 @@ cannot happen.
 | A built function refuses a signed-out and a deleting caller before its handler                               | The same test calls each one with a ctx stub and fails if a builder calls the handler first               | `check:code`                         |
 | A `PUBLIC_ON_PURPOSE` reason matches its handler                                                             | Review against `REVIEW.md`; CODEOWNERS only labels the file                                               | nowhere                              |
 | No client `userId`; `liveOwner` before acting for an account                                                 | Review against `REVIEW.md`                                                                                | nowhere                              |
+| An account-linked PostHog event goes through `deliverAccountEvent`; only `ai.ts` sends unchecked             | `convex/analytics.property.test.ts` (each sender against a deleting or gone owner, and a source scan)     | `check:code`                         |
 | `requireProEntitlement`; `aiAllowed` before content leaves                                                   | Review against `REVIEW.md`                                                                                | nowhere                              |
 | AI passes touch only `suggested` memberships                                                                 | Review against `REVIEW.md`                                                                                | nowhere                              |
 | No database `.filter((q) => ...)` in `convex/` outside tests                                                 | ESLint `no-restricted-syntax` (name an index instead)                                                     | `lint`                               |

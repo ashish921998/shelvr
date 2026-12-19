@@ -49,7 +49,7 @@ struct TripPlanningView: View {
     Label {
       Text(text).font(.body.weight(.semibold)).foregroundStyle(palette.foreground).fixedSize(horizontal: false, vertical: true)
     } icon: {
-      Image(systemName: symbol).foregroundStyle(palette.primaryText)
+      Image(systemName: symbol).foregroundStyle(palette.primaryText).accessibilityHidden(true)
     }
   }
 }

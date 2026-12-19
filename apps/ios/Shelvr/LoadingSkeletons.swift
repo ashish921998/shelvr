@@ -12,11 +12,11 @@ struct SkeletonSaveRows: View {
 
   var body: some View {
     ForEach(0..<count, id: \.self) { index in
-      row.skeleton(announce: index == 0, label: copy("common.loading"))
+      row(index).skeleton(announce: index == 0, label: copy("common.loading"))
     }
   }
 
-  @ViewBuilder private var row: some View {
+  @ViewBuilder private func row(_ index: Int) -> some View {
     switch style {
     case .save:
       HStack {
@@ -34,14 +34,18 @@ struct SkeletonSaveRows: View {
           Text(verbatim: "City name").font(.caption)
         }
       }
+    case .trip where index == 0:
+      RoundedRectangle(cornerRadius: ShelvrStyle.Radius.card, style: .continuous).fill(.secondary.opacity(0.2)).frame(height: 230)
     case .trip:
-      HStack {
-        thumbnail(64, corner: 8)
-        VStack(alignment: .leading) {
-          Text(verbatim: filler).font(.headline)
-          Text(verbatim: "City name · Date").font(.subheadline)
+      HStack(spacing: ShelvrStyle.Space.row) {
+        thumbnail(96, corner: ShelvrStyle.Radius.tile)
+        VStack(alignment: .leading, spacing: ShelvrStyle.Space.tight) {
+          Text(verbatim: "Date range").font(.subheadline)
+          Text(verbatim: "City trip").font(.title3)
+          Text(verbatim: "3 days · 4 stops").font(.subheadline)
         }
       }
+      .frame(maxWidth: .infinity, alignment: .leading)
     case .card(let radius):
       SaveCard(save: .placeholder(title: filler, city: "City name"), radius: radius)
     }
@@ -86,7 +90,7 @@ struct SkeletonCityPlaces: View {
             Text(verbatim: "12 places · 3 visited").font(.caption.weight(.semibold))
           }
           .redacted(reason: .placeholder).accessibilityHidden(true)
-          block(height: 76, corner: ShelvrStyle.Radius.action)
+          Text(copy("cityMap.placesList")).displayFont(.title3).redacted(reason: .placeholder)
           LazyVGrid(columns: [GridItem(.flexible(), spacing: ShelvrStyle.Space.row), GridItem(.flexible())],
             spacing: ShelvrStyle.Space.screen) {
             ForEach(0..<4, id: \.self) { _ in
@@ -111,11 +115,6 @@ struct SkeletonCityPlaces: View {
     }
     .scrollDisabled(true)
     .ignoresSafeArea(.container, edges: showsPhoto ? Edge.Set.top : Edge.Set())
-  }
-
-  private func block(height: CGFloat, corner: CGFloat) -> some View {
-    RoundedRectangle(cornerRadius: corner, style: .continuous).fill(palette.frame)
-      .frame(height: height).accessibilityHidden(true)
   }
 }
 

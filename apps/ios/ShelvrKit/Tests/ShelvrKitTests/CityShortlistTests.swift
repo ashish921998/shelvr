@@ -1,0 +1,83 @@
+import Foundation
+import Testing
+@testable import ShelvrKit
+
+struct CityShortlistTests {
+  let places = (0..<8).map { CityPlace(itemID: String($0), name: "Place \($0)", lat: 0, lng: 0) }
+
+  @Test func newShortlistsStartWithThreeDistinctChoicesAndStopAtFive() {
+    var list = CityShortlist(index: CityVoteIndex([places[0]] + places), votes: nil)
+    #expect(list.picks == Array(places.prefix(3)))
+    for place in places.dropFirst(3) { list.toggle(place) }
+    #expect(list.picks == Array(places.prefix(5)))
+    list.toggle(places[1])
+    list.toggle(places[6])
+    #expect(list.picks.count == 5)
+    #expect(list.picks.last == places[6])
+  }
+
+  @Test func shuffleChangesTheSetAndSoloNeverRepeatsImmediately() throws {
+    var list = CityShortlist(index: CityVoteIndex(places), votes: nil)
+    for _ in 0..<20 {
+      let before = Set(list.picks)
+      list.shuffle()
+      #expect(Set(list.picks) != before)
+      #expect(Set(list.picks).count == 3)
+      #expect(Array(list.places.prefix(3)) == list.picks)
+      #expect(Set(list.places) == Set(places))
+      let first = try #require(list.pick())
+      let second = try #require(list.pick(excluding: first))
+      #expect(first != second)
+      #expect(list.picks.contains(first) && list.picks.contains(second))
+    }
+  }
+
+  @Test func onePlaceAndEmptySelectionsAreSafe() {
+    var list = CityShortlist(index: CityVoteIndex([places[0]]), votes: nil)
+    #expect(!list.canShuffle)
+    #expect(list.pick() == places[0])
+    list.toggle(places[0])
+    list.toggle(places[1])
+    #expect(list.pick() == nil)
+  }
+
+  @Test func soloCanPickBeforeVotesArriveAndKeepManualChoices() throws {
+    let index = CityVoteIndex(places)
+    var list = CityShortlist(index: index, votes: nil)
+    list.toggle(places[0])
+    let picked = try #require(list.pick())
+    #expect(list.picks.contains(picked))
+    let link = CityVotes(token: "example", voters: 1, expiresAt: 1000, places: [
+      .init(key: "p0", name: places[0].name, itemId: places[0].itemID, picks: 1, passes: 0)
+    ])
+    #expect(!link.sameSelection(list.picks, among: index))
+    #expect(list.picks == [places[1], places[2]])
+  }
+
+  @Test func largeCityRestoresOnlyUnambiguousPlaces() {
+    let many = (0..<600).map { CityPlace(itemID: String($0), name: "Stop \($0)", lat: 0, lng: 0) }
+    let branch = CityPlace(itemID: "1", name: "Stop 1", lat: 1, lng: 1)
+    let index = CityVoteIndex(many + [branch])
+    let votes = CityVotes(token: "example", voters: 2, expiresAt: 1000, places: [
+      .init(key: "p0", name: "Stop 1", itemId: "1", picks: 2, passes: 0),
+      .init(key: "p1", name: "Stop 599", itemId: "599", picks: 2, passes: 0)
+    ])
+    let list = CityShortlist(index: index, votes: votes, now: Date(timeIntervalSince1970: 0))
+    #expect(list.picks == [many[599]])
+    #expect(list.places.count == 601)
+    #expect(!votes.sameSelection([many[599], branch], among: index))
+  }
+
+  @Test func restoredBallotsKeepTheirSelectionUntilExpiry() throws {
+    let data = Data("""
+      {"token":"sample","voters":1,"expiresAt":1000,"places":[
+        {"key":"p0","name":"Place 6","itemId":"6","picks":1,"passes":0}]}
+      """.utf8)
+    let votes = try JSONDecoder().decode(CityVotes.self, from: data)
+    let active = CityShortlist(index: CityVoteIndex(places), votes: votes, now: Date(timeIntervalSince1970: 0))
+    #expect(active.picks == [places[6]])
+    #expect(active.places.first == places[6])
+    let expired = CityShortlist(index: CityVoteIndex(places), votes: votes, now: Date(timeIntervalSince1970: 1))
+    #expect(expired.picks == Array(places.prefix(3)))
+  }
+}

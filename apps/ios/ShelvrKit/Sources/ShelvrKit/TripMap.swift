@@ -55,6 +55,10 @@ extension CityTrip {
     day == 0 ? unplanned : days.indices.contains(day - 1) ? days[day - 1] : []
   }
 
+  public func day(of stop: String) -> Int? {
+    (0...days.count).first { stops(on: $0).contains { $0.id == stop } }
+  }
+
   public func valid(_ focus: TripFocus) -> TripFocus {
     switch focus {
     case .day(let day) where !days.indices.contains(day - 1): days.isEmpty ? .all : .day(days.count)

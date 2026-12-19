@@ -377,7 +377,14 @@
     <string name="plan_failedTitle" formatted="false">계획을 세우지 못했어요</string>
     <string name="plan_shareIntro" formatted="false">%{space}에서 고른 추천 목록:</string>
     <string name="plan_shareFooter" formatted="false">Shelvr로 만듦 %{url}</string>
-    <string name="plan_ask" formatted="false">누군가에게 물어보기</string>
+    <string name="plan_helpPick" formatted="false">선택 도우미</string>
+    <string name="plan_pickHint" formatted="false">최대 %{limit}곳을 고르세요. 친구들은 앱 없이도 투표할 수 있어요.</string>
+    <string name="plan_yourSaves" formatted="false">저장한 장소</string>
+    <string name="plan_shuffle" formatted="false">섞기</string>
+    <string name="plan_pickForMe" formatted="false">대신 골라줘</string>
+    <string name="plan_todayPick" formatted="false">오늘의 추천</string>
+    <string name="plan_pickAgain" formatted="false">다시 뽑기</string>
+    <string name="plan_ask" formatted="false">친구에게 물어보기</string>
     <string name="plan_askText" formatted="false">어디로 갈까? 가고 싶은 곳에 ✓를 눌러줘: %{url}</string>
     <string name="plan_askFailedTitle" formatted="false">투표 링크를 만들지 못했어요</string>
     <plurals name="plan_voterCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
@@ -393,10 +400,18 @@
     <string name="plan_someoneWouldGo" formatted="false">누군가 %{place}에 가고 싶어 해요.</string>
     <string name="plan_someoneWouldPass" formatted="false">누군가 %{place}에는 안 간대요.</string>
     <string name="plan_askHint" formatted="false">링크를 보내면 상대가 가고 싶은 곳을 골라요.</string>
-    <string name="plan_askBody" formatted="false">최대 %{limit}곳까지 고르세요. 상대가 가고 싶은 곳에 ✓를 누르면 여기에 투표가 표시돼요.</string>
+    <string name="plan_askBody" formatted="false">장소를 최대 %{limit}곳까지 골라 친구들에게 투표를 부탁하세요.</string>
+    <string name="plan_voteConflict" formatted="false">친구에게 물어보려면 같은 저장 항목에서 이름이 같은 장소를 한 곳만 선택하세요.</string>
+    <string name="plan_askSelected" formatted="false">%{limit}곳 중 %{selected}곳 선택</string>
     <string name="plan_askSend" formatted="false">투표 링크 보내기</string>
     <string name="plan_newLinkHint" formatted="false">장소를 바꾸면 새 링크가 만들어져요. 이전 링크의 투표는 더 이상 여기에 표시되지 않아요.</string>
     <string name="plan_shareLink" formatted="false">투표 링크 공유</string>
+    <string name="plan_results" formatted="false">투표 결과</string>
+    <string name="plan_agreed" formatted="false">모두가 가고 싶어 해요</string>
+    <string name="plan_noMatch" formatted="false">모두가 선택한 장소가 없어요</string>
+    <string name="plan_others" formatted="false">다른 장소</string>
+    <string name="plan_yesOf" formatted="false">%{total}명 중 %{yes}명이 찬성했어요</string>
+    <string name="plan_unanswered" formatted="false">미응답 %{number}명</string>
     <string name="plan_noVotesYet" formatted="false">아직 투표가 없어요</string>
     <string name="plan_votedPick" formatted="false">%{name}님이 %{place}에 ✓를 눌렀어요</string>
     <string name="plan_votedPass" formatted="false">%{name}님이 %{place}에 ✕를 눌렀어요</string>
@@ -935,7 +950,6 @@
     <string name="onboardingSummary_keep" formatted="false">내 지도 저장</string>
     <string name="onboardingSummary_keepPreview" formatted="false">내 지도 시작하기</string>
     <string name="onboardingSummary_bodyPreview" formatted="false">지도 미리보기예요. 릴스를 Shelvr로 공유하면 그 장소가 여기에 담겨요.</string>
-    <string name="onboardingAllSet_title" formatted="false">준비가 끝났어요.</string>
     <string name="onboardingAllSet_bodyDate" formatted="false">%{city} 데이트가 지도에서 시작돼요.</string>
     <string name="onboardingAllSet_bodyTrip" formatted="false">%{city} 여행이 지도에서 시작돼요.</string>
     <string name="onboardingAllSet_bodyShare" formatted="false">릴스를 Shelvr로 공유하면 장소가 지도에 담겨요.</string>
@@ -1068,6 +1082,7 @@
     <string name="tripPlanner_emptyTitle" formatted="false">아직 여행이 없어요</string>
     <string name="tripPlanner_emptyBody" formatted="false">저장한 장소로 하루 단위 여행 일정을 만들어 보세요.</string>
     <string name="tripPlanner_tripTitle" formatted="false">%{city} 여행</string>
+    <string name="tripPlanner_noDates" formatted="false">날짜 미정</string>
     <string name="tripPlanner_dateRange" formatted="false">%{start}~%{end}</string>
     <string name="tripPlanner_lengthWithDates" formatted="false">%{days} · %{dates}</string>
     <string name="tripPlanner_plannedDate" formatted="false">%{date}에 계획함</string>
@@ -1188,6 +1203,12 @@
         <item quantity="other">장소 %{formattedCount}곳 더 보기</item>
     </plurals>
     <string name="share_showLess" formatted="false">접기</string>
+    <plurals name="share_placesIn" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">%{city}의 장소 %{formattedCount}곳</item>
+    </plurals>
+    <plurals name="share_placesMapped" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">지도에 있는 장소 %{formattedCount}곳</item>
+    </plurals>
     <plurals name="spots_count" tools:ignore="ImpliedQuantity,UnusedQuantity">
         <item quantity="other">이 저장에서 장소 %{formattedCount}곳</item>
     </plurals>
@@ -1197,6 +1218,11 @@
     <string name="spots_fixPlaces" formatted="false">장소가 틀리거나 빠졌나요?</string>
     <string name="spots_addMissing" formatted="false">빠진 장소가 있나요?</string>
     <string name="spots_cityNotSet" formatted="false">도시 미설정</string>
+    <string name="spots_notOnMap" formatted="false">아직 지도에 없음</string>
+    <string name="spots_placesFailed" formatted="false">일부 장소를 불러오지 못했어요</string>
+    <plurals name="spots_unmapped" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">%{formattedCount}곳은 아직 지도에 없어요</item>
+    </plurals>
     <string name="spots_showOnMap" formatted="false">지도에서 보기</string>
     <string name="placeCategory_restaurant" formatted="false">레스토랑</string>
     <string name="placeCategory_foodMarket" formatted="false">식료품점</string>
@@ -1750,7 +1776,7 @@
     <string name="datePlan_when" formatted="false">언제</string>
     <string name="datePlan_startTime" formatted="false">시작 시간</string>
     <string name="datePlan_addTime" formatted="false">시간 추가</string>
-    <string name="datePlan_timeNote" formatted="false">시간은 초대 메시지에 들어가요. 캘린더에는 날짜가 남아요.</string>
+    <string name="datePlan_timeNote" formatted="false">시간은 %{city} 현지 시간이에요. 시간은 초대 메시지에 들어가고 이 데이트에 저장돼요.</string>
     <string name="datePlan_twoStops" formatted="false">두 곳</string>
     <string name="datePlan_reverse" formatted="false">순서 바꾸기</string>
     <string name="datePlan_unlockFirst" formatted="false">첫 장소 고정 해제</string>
@@ -1767,14 +1793,32 @@
     <string name="friendInvite_row" formatted="false">친구 초대</string>
     <string name="friendInvite_title" formatted="false">Shelvr를 소개하고 Pro 받기</string>
     <string name="friendInvite_body" formatted="false">코드를 공유하세요. 친구가 그 코드로 가입하고 둘째 날에 장소를 저장하면 Pro 1개월을 무료로 받아요.</string>
-    <string name="friendInvite_limit" formatted="false">1년에 최대 12개월까지 받을 수 있어요.</string>
+    <string name="friendInvite_limit" formatted="false">12개월 동안 최대 3개월까지 받을 수 있어요. 각 칸은 사용한 지 1년 뒤에 다시 비어요.</string>
+    <string name="friendInvite_slotsSummary" formatted="false">최근 12개월 무료 %{cap}개월 중 %{claimed}개월 사용</string>
+    <string name="friendInvite_slotMonth" formatted="false">1개월</string>
+    <string name="friendInvite_slotClaimed" formatted="false">사용한 달</string>
+    <string name="friendInvite_slotWaiting" formatted="false">둘째 날 대기 중</string>
+    <string name="friendInvite_slotOpen" formatted="false">비어 있음</string>
+    <string name="friendInvite_copyCode" formatted="false">복사</string>
+    <string name="friendInvite_copied" formatted="false">복사됨</string>
     <string name="friendInvite_alreadyPro" formatted="false">이미 Pro이거나 무료 체험 중인가요? 무료 1개월은 현재 플랜이 끝난 뒤 시작되므로, 플랜이 갱신되는 동안에는 보이지 않아요.</string>
     <string name="friendInvite_codeLabel" formatted="false">내 코드</string>
     <string name="friendInvite_share" formatted="false">초대 공유</string>
     <string name="friendInvite_shareMessage" formatted="false">Shelvr 같이 써요. 릴스와 틱톡 속 장소를 지도에 저장해 줘요. 내 초대 코드는 %{code}: %{link}</string>
-    <plurals name="friendInvite_earnedCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
-        <item quantity="other">받은 개월 수: %{formattedCount}개월</item>
-    </plurals>
+    <string name="friendInvite_titlePartner" formatted="false">데이트 계획을 둘이 함께</string>
+    <string name="friendInvite_bodyPartner" formatted="false">파트너에게 코드를 보내세요. 파트너가 가입하고 둘째 날에 장소를 저장하면 Pro 1개월을 무료로 받아요.</string>
+    <string name="friendInvite_sharePartner" formatted="false">파트너 초대</string>
+    <string name="friendInvite_shareMessagePartner" formatted="false">우리 데이트 장소를 Shelvr에 모으고 있어요. 내 초대 코드 %{code}로 같이 해요: %{link}</string>
+    <string name="friendInvite_titleTripPartner" formatted="false">여행 계획을 둘이 함께</string>
+    <string name="friendInvite_shareMessageTripPartner" formatted="false">우리 여행 장소를 Shelvr에 모으고 있어요. 내 초대 코드 %{code}로 같이 해요: %{link}</string>
+    <string name="friendInvite_titleCrew" formatted="false">여행 친구들을 Shelvr로</string>
+    <string name="friendInvite_bodyCrew" formatted="false">함께 여행하는 친구들에게 코드를 보내세요. 친구가 가입하고 둘째 날에 장소를 저장하면 Pro 1개월을 무료로 받아요.</string>
+    <string name="friendInvite_shareCrew" formatted="false">여행 친구 초대</string>
+    <string name="friendInvite_shareMessageCrew" formatted="false">우리 여행 장소를 Shelvr에 모으고 있어요. 내 초대 코드 %{code}로 같이 해요: %{link}</string>
+    <string name="friendInvite_titleFamily" formatted="false">가족을 Shelvr로</string>
+    <string name="friendInvite_bodyFamily" formatted="false">가족에게 코드를 보내세요. 가족이 가입하고 둘째 날에 장소를 저장하면 Pro 1개월을 무료로 받아요.</string>
+    <string name="friendInvite_shareFamily" formatted="false">가족 초대</string>
+    <string name="friendInvite_shareMessageFamily" formatted="false">가족 여행 장소를 Shelvr에 모으고 있어요. 내 초대 코드 %{code}로 같이 해요: %{link}</string>
     <plurals name="friendInvite_waitingCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
         <item quantity="other">둘째 날을 기다리는 친구: %{formattedCount}명</item>
     </plurals>

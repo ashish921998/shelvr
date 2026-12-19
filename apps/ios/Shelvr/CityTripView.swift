@@ -10,6 +10,8 @@ struct CityTripView: View {
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
   @Environment(\.dismiss) private var dismiss
+  @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+  @Environment(\.accessibilitySwitchControlEnabled) private var switchControl
   @State private var confirmingDeletion = false
   @State private var confirmingInvite = false
   @State private var trip: CityTrip?
@@ -20,9 +22,11 @@ struct CityTripView: View {
   @State private var savingStarts: [Int: Int] = [:]
   @State private var savedStarts: [Int: Int] = [:]
   @State private var busy = false
-  @State private var undo: (String, TripPosition, String)?
+  @State private var undo: (String, TripPosition, String, TripUndoPlacement)?
   @State private var opened = false
   @State private var undoGeneration = 0
+  @State private var hidden = false
+  @State private var undoUnannounced = false
   @State private var renaming = false
   @State private var changingStart: TripStartChange?
   @State private var newName = ""
@@ -195,10 +199,16 @@ struct CityTripView: View {
       else if backend.isOffline { Text(copy("errors.connection")) }
       else { ProgressView() }
     }
-    .onDisappear { undo = nil }
-    .task(id: undoGeneration) {
-      guard undo != nil else { return }
-      try? await Task.sleep(for: .seconds(10))
+    .onAppear { hidden = false }
+    .onDisappear { hidden = true; undo = nil }
+    .onChange(of: undoShown) { _, shown in
+      guard shown, undoUnannounced else { return }
+      undoUnannounced = false
+      if voiceOver { AccessibilityNotification.Announcement(copy("common.undo")).post() }
+    }
+    .task(id: "\(undoGeneration):\(voiceOver || switchControl):\(undoShown)") {
+      guard undoShown, let expiry = UndoWindow.expiry(after: 10, voiceOver: voiceOver, switchControl: switchControl) else { return }
+      try? await Task.sleep(for: expiry)
       if !Task.isCancelled { undo = nil }
     }
     .task(id: "\(attempt):\(sharedOnly)") {
@@ -208,6 +218,7 @@ struct CityTripView: View {
       do {
         for try await trip in backend.cityTrip(id, sharedOnly: sharedOnly) {
           try Task.checkCancellation()
+          if let stop = undo?.0, undo?.3.keeps(trip?.day(of: stop)) == false { undo = nil }
           self.trip = trip
           loaded = true
           if let trip, case .day(let day) = focus, day > trip.days.count, !trip.days.isEmpty { focus = .day(trip.days.count) }
@@ -246,6 +257,7 @@ struct CityTripView: View {
         }
         .padding(.horizontal, 20)
       }
+      undoButton
     }
     .padding(.bottom, 8)
   }
@@ -320,16 +332,23 @@ struct CityTripView: View {
     }
   }
 
-  @ViewBuilder private var notices: some View {
-    if let undo {
-      Button(copy("common.undo")) { change(clearPrevious: false) {
+  @ViewBuilder private var undoButton: some View {
+    if let undo, undoShown {
+      Button { change(clearPrevious: false) {
         _ = try await backend.moveTripStop(undo.0, day: undo.1.day, index: undo.1.index)
         Analytics.capture("trip_plan_edit_undone", ["action": undo.2])
         self.undo = nil
-      } }
-      .font(.subheadline.weight(.semibold)).foregroundStyle(palette.primaryText)
-      .padding(.horizontal, 20).padding(.vertical, 8)
+      } } label: {
+        Label(copy("common.undo"), systemImage: "arrow.uturn.backward")
+          .font(.subheadline.weight(.semibold)).frame(minHeight: ShelvrStyle.hitTarget)
+      }
+      .foregroundStyle(palette.primaryText)
+      .disabled(writing)
+      .padding(.horizontal, 20)
     }
+  }
+
+  @ViewBuilder private var notices: some View {
     if lastDayFull, let trip, trip.days.last?.isEmpty == false {
       Text(copy("tripPlanner.lastDayFull", ["day": dayTitle(trip.days.count)])).font(.footnote).foregroundStyle(palette.muted)
         .padding(.horizontal, 20).padding(.vertical, 8)
@@ -457,20 +476,22 @@ struct CityTripView: View {
       Menu {
         Button(copy("plan.openMaps")) { openInMaps(stop) }
         Button(copy("tripPlanner.stopDetails")) { editing = stop }
-        if index > 0 { Button(copy("tripPlanner.moveUp")) { move(stop.id, from: day, day: day, index: index - 1) } }
-        if index + 1 < count { Button(copy("tripPlanner.moveDown")) { move(stop.id, from: day, day: day, index: index + 1) } }
+        if index > 0 { Button(copy("tripPlanner.moveUp")) { move(stop, from: day, day: day, index: index - 1) } }
+        if index + 1 < count { Button(copy("tripPlanner.moveDown")) { move(stop, from: day, day: day, index: index + 1) } }
         ForEach(0...trip.days.count, id: \.self) { target in
           if target != day {
             Button(target == 0 ? copy("tripPlanner.moveToUnplanned") :
               copy("tripPlanner.moveToDay", ["day": dayTitle(target)])) {
-              move(stop.id, from: day, day: target, index: trip.stops(on: target).count)
+              move(stop, from: day, day: target, index: trip.stops(on: target).count)
             }
           }
         }
         if day != 0 {
           Button(copy("tripPlanner.removeStop", ["name": stop.name]), role: .destructive) {
             change {
-              offerUndo(stop.id, try await backend.removeTripStop(stop.id), kind: "remove")
+              let removed = copy("tripPlanner.removed", ["name": stop.name])
+              offerUndo(stop.id, try await backend.removeTripStop(stop.id), to: 0, shown: day, kind: "remove",
+                message: removed, settled: removed)
               Analytics.capture("trip_plan_stop_removed", ["source": stop.source ?? "added"])
             }
           }
@@ -498,14 +519,29 @@ struct CityTripView: View {
     item.openInMaps()
   }
 
-  private func offerUndo(_ id: String, _ position: TripPosition, kind: String) {
+  private var undoShown: Bool { undo.map { $0.3.shows(trip?.day(of: $0.0)) } ?? false }
+
+  private func offerUndo(_ id: String, _ position: TripPosition, to day: Int, shown: Int, kind: String, message: String, settled: String) {
     undoGeneration += 1
-    undo = (id, position, kind)
+    undoUnannounced = false
+    var placement = TripUndoPlacement(day: day, from: position.day, shown: shown)
+    guard !hidden, placement.offered(trip?.day(of: id)) else {
+      undo = nil
+      if voiceOver { AccessibilityNotification.Announcement(settled).post() }
+      return
+    }
+    undo = (id, position, kind, placement)
+    let visible = placement.shows(trip?.day(of: id))
+    undoUnannounced = !visible
+    if voiceOver { AccessibilityNotification.Announcement(visible ? UndoWindow.announcement(message, copy: copy) : message).post() }
   }
 
-  private func move(_ stop: String, from: Int, day: Int, index: Int) {
+  private func move(_ stop: CityTrip.Stop, from: Int, day: Int, index: Int) {
+    let message = from == day ? copy("tripPlanner.moved", ["name": stop.name])
+      : copy("tripPlanner.movedTo", ["name": stop.name, "day": dayTitle(day)])
     change {
-      offerUndo(stop, try await backend.moveTripStop(stop, day: day, index: index), kind: "move")
+      offerUndo(stop.id, try await backend.moveTripStop(stop.id, day: day, index: index), to: day, shown: from, kind: "move", message: message,
+        settled: copy("tripPlanner.moved", ["name": stop.name]))
       Analytics.capture("trip_plan_stop_moved", ["across_days": from != day, "method": "menu"])
     }
   }

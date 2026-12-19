@@ -5,7 +5,7 @@ import type { MutationCtx, QueryCtx } from "../_generated/server";
 const DAY_MS = 86_400_000;
 
 export const INVITE_REWARD_DAYS = 30;
-export const INVITE_YEARLY_CAP = 12;
+export const INVITE_YEARLY_CAP = 3;
 export const INVITE_YEAR_MS = 365 * DAY_MS;
 export const INVITE_REDEEM_WINDOW_MS = 7 * DAY_MS;
 

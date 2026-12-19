@@ -257,6 +257,11 @@ extension Backend {
     query("mapPlaces:listMapPlaces", as: [MapPlace.SavedRow].self).map(MapPlace.saved)
   }
 
+  public func currentSavedMapPlaces(within seconds: Double) async throws -> Fetched<[MapPlace]>? {
+    try await current("mapPlaces:listMapPlaces", as: [MapPlace.SavedRow].self, within: seconds)
+      .map { Fetched(value: MapPlace.saved($0.value), cached: $0.cached) }
+  }
+
   public func discover(in box: DiscoverBox) -> some AsyncSequence<AreaPlaces, any Error> {
     query("places:inArea", with: ["box": box], as: AreaRows.self)
       .map { AreaPlaces(places: $0.places.map(\.place), complete: $0.complete) }

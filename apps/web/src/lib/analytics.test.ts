@@ -73,6 +73,24 @@ describe("web analytics", () => {
     });
   });
 
+  it("sends the page path and the browser's user agent with every event", () => {
+    window.history.replaceState({}, "", "/save-tiktok-places-to-map");
+
+    captureWebAnalyticsEvent("app_store_clicked", {
+      source: "hero",
+      $raw_user_agent: "spoofed",
+      $pathname: "/spoofed",
+    });
+
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(JSON.parse(String(init.body)).properties).toMatchObject({
+      $pathname: "/save-tiktok-places-to-map",
+      $raw_user_agent: window.navigator.userAgent,
+    });
+    expect(window.navigator.userAgent).not.toBe("");
+    window.history.replaceState({}, "", "/");
+  });
+
   it("sends the browser's button variant with every event", () => {
     window.localStorage.setItem("shelvr_cta_variant", "emoji");
 
@@ -146,9 +164,10 @@ describe("web analytics", () => {
 
         captureWebAnalyticsEvent("app_store_clicked", { source: "share" });
         const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-        expect(JSON.parse(String(init.body)).properties.$current_url).toBe(
-          `${window.location.origin}/${route}/[token]`,
-        );
+        expect(JSON.parse(String(init.body)).properties).toMatchObject({
+          $current_url: `${window.location.origin}/${route}/[token]`,
+          $pathname: `/${route}/[token]`,
+        });
         expect(String(init.body)).not.toContain(token);
       },
     );

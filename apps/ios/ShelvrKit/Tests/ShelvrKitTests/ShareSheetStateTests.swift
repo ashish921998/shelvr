@@ -21,7 +21,7 @@ struct ShareSheetStateTests {
     let state = try preview().received(result(#"{"status":"failed","places":["Park"]}"#))
     guard case .failed = state else { Issue.record("Expected a failed read"); return }
     #expect(state.title(keys) == "homePlaces.reviewFailed")
-    #expect(state.detail(keys) == "share.readFailedHelp")
+    #expect(state.detail(keys, pinsChecked: false) == "share.readFailedHelp")
     #expect(state.action == .done)
     #expect(state.pollingID == nil)
     #expect(state.result == nil)
@@ -50,7 +50,7 @@ struct ShareSheetStateTests {
     for state in states {
       guard case .unknown = state else { Issue.record("Expected unknown progress"); return }
       #expect(state.atDeadline.title(keys) == "share.statusUnknown")
-      #expect(state.detail(keys) == "share.savedLinkHelp")
+      #expect(state.detail(keys, pinsChecked: false) == "share.savedLinkHelp")
       #expect(state.action == .checkAgain(operationID))
       #expect(state.pollingID == nil)
       #expect(state.result == nil)
@@ -62,7 +62,7 @@ struct ShareSheetStateTests {
     let state = try preview().received(result(#"{"status":"ready","places":[]}"#))
     guard case .empty = state else { Issue.record("Expected no places"); return }
     #expect(state.title(keys) == "homePlaces.noPlaceNone")
-    #expect(state.detail(keys) == "share.savedNoPlaces")
+    #expect(state.detail(keys, pinsChecked: false) == "share.savedNoPlaces")
     #expect(state.action == .done)
     #expect(!state.autoCloses(voiceOver: false))
   }
@@ -85,7 +85,7 @@ struct ShareSheetStateTests {
   @Test func aSkippedPartialSaveOffersRetry() throws {
     let partial = checking.received(try result(#"{"status":"ready","places":[],"partial":true,"placesSkipped":true}"#))
     guard case .failed = partial else { Issue.record("Expected an incomplete read"); return }
-    #expect(partial.detail(keys) == "share.readFailedHelp")
+    #expect(partial.detail(keys, pinsChecked: false) == "share.readFailedHelp")
     let whole = checking.received(try result(#"{"status":"ready","places":[],"placesSkipped":true}"#))
     guard case .skipped = whole else { Issue.record("Expected skipped places"); return }
   }
@@ -95,11 +95,11 @@ struct ShareSheetStateTests {
       let none = progress.received(try result(#"{"status":"ready","places":[],"partial":true}"#))
       guard case .failed = none else { Issue.record("Expected an incomplete read"); return }
       #expect(none.title(keys) == "homePlaces.reviewFailed")
-      #expect(none.detail(keys) == "share.readFailedHelp")
+      #expect(none.detail(keys, pinsChecked: false) == "share.readFailedHelp")
       #expect(!none.autoCloses(voiceOver: false))
       let some = progress.received(try result(#"{"status":"ready","places":["Park"],"partial":true}"#))
       guard case .found = some else { Issue.record("Expected found places"); return }
-      #expect(some.detail(keys) == "share.partialFound share.readFailedHelp")
+      #expect(some.detail(keys, pinsChecked: false) == "share.partialFound share.readFailedHelp")
       #expect(!some.autoCloses(voiceOver: false))
     }
   }
@@ -109,7 +109,7 @@ struct ShareSheetStateTests {
       let state = progress.received(try result(#"{"status":"ready","places":[],"partial":true}"#))
       guard case .failed = state else { Issue.record("Expected an incomplete read"); return }
       #expect(state.title(keys) == "homePlaces.reviewFailed")
-      #expect(state.detail(keys) == "share.readFailedHelp")
+      #expect(state.detail(keys, pinsChecked: false) == "share.readFailedHelp")
       #expect(state.action == .done)
       #expect(state.pollingID == nil)
       #expect(state.result == nil)
@@ -124,7 +124,7 @@ struct ShareSheetStateTests {
     #expect(found.spots.map(\.name) == ["Garden"])
     #expect(found.partial)
     #expect(state.title(keys) == "spots.count")
-    #expect(state.detail(keys) == "share.partialFound share.readFailedHelp")
+    #expect(state.detail(keys, pinsChecked: false) == "share.partialFound share.readFailedHelp")
     #expect(!state.autoCloses(voiceOver: false))
     #expect(!state.autoCloses(voiceOver: true))
   }
@@ -137,7 +137,7 @@ struct ShareSheetStateTests {
     guard case .empty = state else { Issue.record("Expected no places"); return }
     let found = checking.received(try result(#"{"status":"ready","places":["Garden"]}"#))
     #expect(found.result?.partial == false)
-    #expect(found.detail(keys) == nil)
+    #expect(found.detail(keys, pinsChecked: false) == nil)
     #expect(found.autoCloses(voiceOver: false))
   }
 
@@ -149,7 +149,7 @@ struct ShareSheetStateTests {
       let state = progress.received(try result(json))
       guard case .skipped = state else { Issue.record("Expected skipped places"); return }
       #expect(state.title(keys) == "share.success")
-      #expect(state.detail(keys) == "share.placesSkipped")
+      #expect(state.detail(keys, pinsChecked: false) == "share.placesSkipped")
       #expect(state.action == .done)
       #expect(state.pollingID == nil)
       #expect(state.result == nil)
@@ -192,22 +192,68 @@ struct ShareSheetStateTests {
     #expect(try preview().result?.spots.map(\.emoji) == [nil])
   }
 
+  @Test func aSpotFoundUnderTwoNamesCountsOnceAndUnpinnedSpotsAreNamed() throws {
+    let names = (0..<17).map { "Spot \($0)" }
+    let pins = (0..<12).map { #"{"name":"Spot \#($0)","lat":1,"lng":\#($0),"appleId":"\#($0 == 11 ? "a7" : "a\($0)")"}"# }
+    let ready = try result(#"{"status":"ready","places":[\#(names.map { "\"\($0)\"" }.joined(separator: ","))],"placePins":[\#(pins.joined(separator: ","))]}"#)
+    let copy = Copy(bundle: try #require(Bundle(url: CopyTests.locales)), preferredLanguages: ["en"])
+    let found = checking.received(ready)
+    #expect(ready.spots.count == 16)
+    #expect(ready.unmappedCount == 5)
+    #expect(found.title(copy) == "11 places on the map")
+    #expect(found.detail(copy, pinsChecked: false) == "5 aren\u{2019}t on the map yet")
+    let waiting = checking.received(try result(#"{"status":"ready","places":["A","B"]}"#))
+    #expect(waiting.result?.unmappedCount == 2)
+    #expect(waiting.detail(copy, pinsChecked: false) == nil)
+    #expect(waiting.detail(copy, pinsChecked: true) == "2 aren\u{2019}t on the map yet")
+  }
+
+  @Test func mappedCountsAndTheCityTitleComeOnlyFromPins() throws {
+    let waiting = try result(#"{"status":"ready","places":["Cafe","Park","Bar","Pier"],"cities":["Seoul"]}"#)
+    #expect(waiting.mappedCount == 0)
+    #expect(ShareSheetState.found(waiting).title(keys) == "spots.count")
+    #expect(waiting.visibleSpots(expanded: true).map(\.name) == ["Cafe", "Park", "Bar", "Pier"])
+    let located = try result(#"""
+      {"status":"ready","places":["Cafe","Park","Bar","Pier"],"cities":["Seoul"],"placePins":[
+        {"name":"Park","lat":1,"lng":1,"city":"seoul","category":"Park"},
+        {"name":"Cafe","lat":2,"lng":2,"city":"Seoul","category":"Cafe"}]}
+      """#)
+    #expect(located.mappedCount == 2)
+    #expect(located.mappedCity == "Seoul")
+    #expect(located.visibleSpots(expanded: false).map(\.name) == ["Cafe", "Park", "Bar"])
+    #expect(located.visibleSpots(expanded: true).map(\.category) == ["Cafe", "Park", nil, nil])
+    let pinnedLast = try result(#"""
+      {"status":"ready","places":["Bar","Cafe"],"placePins":[{"name":"Cafe","lat":2,"lng":2}]}
+      """#)
+    #expect(pinnedLast.visibleSpots(expanded: true).map(\.name) == ["Cafe", "Bar"])
+    let state = ShareSheetState.found(located)
+    #expect(state.title(keys) == "share.placesIn")
+    let english = Copy(bundle: try #require(Bundle(url: CopyTests.locales)), preferredLanguages: ["en"])
+    #expect(state.title(english) == "2 places in Seoul")
+    let twoCities = try result(#"""
+      {"status":"ready","places":["Cafe","Pier"],"placePins":[
+        {"name":"Cafe","lat":2,"lng":2,"city":"Seoul"},{"name":"Pier","lat":3,"lng":3,"city":"Busan"}]}
+      """#)
+    #expect(twoCities.mappedCity == nil)
+    #expect(ShareSheetState.found(twoCities).title(english) == "2 places on the map")
+  }
+
   @Test func recoveryUsesLocalizedLibraryAndRetryLabels() throws {
     let bundle = try #require(Bundle(url: CopyTests.locales))
     for locale in Copy.supportedLocales {
       let copy = Copy(bundle: bundle, preferredLanguages: [locale])
-      let skipped = try #require(ShareSheetState.skipped.detail(copy))
+      let skipped = try #require(ShareSheetState.skipped.detail(copy, pinsChecked: false))
       #expect(skipped != "share.placesSkipped")
       #expect(!skipped.contains(copy("common.retry")))
       #expect(ShareSheetState.skipped.title(copy) != "share.success")
-      let help = try #require(ShareSheetState.failed.detail(copy))
+      let help = try #require(ShareSheetState.failed.detail(copy, pinsChecked: false))
       #expect(help.contains(copy("common.retry")))
       #expect(help.contains(copy("navigation.library")))
       #expect(help.contains(copy("homePlaces.allSaves")))
       #expect(!help.contains("%{"))
       let unavailable = ShareSheetState.progressUnavailable
       #expect(unavailable.title(copy) != "share.progressUnavailable")
-      let guidance = try #require(unavailable.detail(copy))
+      let guidance = try #require(unavailable.detail(copy, pinsChecked: false))
       #expect(guidance.contains(copy("navigation.library")))
       #expect(guidance.contains(copy("homePlaces.allSaves")))
       #expect(!guidance.contains("%{"))
@@ -219,6 +265,7 @@ struct ShareSheetStateTests {
 private actor ProgressServer {
   enum Reply: Sendable {
     case http(Int), timeout, processing, ready, located, partial, skipped, suspended(Gate, Gate), suspendedPartial(Gate, Gate)
+    case readyPair, locatedOneOfPair
   }
 
   private var replies: [Reply]
@@ -259,6 +306,12 @@ private actor ProgressServer {
     case .located:
       status = 200
       json = #"{"status":"ready","places":["Garden"],"placePins":[{"name":"Garden","lat":1,"lng":2,"category":"Park"}]}"#
+    case .readyPair:
+      status = 200
+      json = #"{"status":"ready","places":["Garden","Bodhi"]}"#
+    case .locatedOneOfPair:
+      status = 200
+      json = #"{"status":"ready","places":["Garden","Bodhi"],"placePins":[{"name":"Garden","lat":1,"lng":2,"category":"Park"}]}"#
     case .partial:
       status = 200
       json = #"{"status":"ready","places":[],"partial":true}"#
@@ -464,7 +517,7 @@ private actor ProgressServer {
   @Test func deadlineCancelsOutstandingPollAndOldReplyCannotOverwriteRecheck() async throws {
     try await withShareInbox { inbox in
       let entered = Gate(), release = Gate(), clock = SheetClock()
-      let server = ProgressServer([.processing, .suspended(entered, release), .ready])
+      let server = ProgressServer([.processing, .suspended(entered, release), .ready, .located])
       let session = try start(inbox, server, clock: clock)
       let old = try #require(session.polling)
       await clock.waitingForInterval.wait()
@@ -482,8 +535,9 @@ private actor ProgressServer {
       await session.polling?.value
       release.open()
       await old.value
+      await session.pinCheck?.value
       #expect(session.state.result?.spots.map(\.name) == ["Garden"])
-      #expect(await server.requests == 3)
+      #expect(await server.requests == 4)
     }
   }
 
@@ -574,6 +628,70 @@ private actor ProgressServer {
       await session.polling?.value
       #expect(session.state.result?.spots.map(\.name) == ["Garden"])
       #expect(await server.requests == 2)
+    }
+  }
+
+  @Test func aSheetThatStaysOpenStillSwapsInPinsAndSaysWhatIsUnmapped() async throws {
+    try await withShareInbox { inbox in
+      let clock = SheetClock()
+      let server = ProgressServer([.readyPair, .readyPair, .locatedOneOfPair])
+      let session = try start(inbox, server, clock: clock)
+      await session.polling?.value
+      #expect(!session.pinsChecked)
+      await clock.waitingForInterval.wait()
+      clock.interval.open()
+      await session.pinCheck?.value
+      #expect(session.state.result?.spots.map(\.name) == ["Garden", "Bodhi"])
+      #expect(session.state.result?.unmappedCount == 1)
+      #expect(!session.pinsChecked)
+      #expect(!session.closed)
+      #expect(await server.requests == 3)
+    }
+  }
+
+  @Test func anOpenSheetWhoseSpotsNeverGetPinsSaysSoWhenItStopsChecking() async throws {
+    try await withShareInbox { inbox in
+      let clock = SheetClock()
+      let server = ProgressServer([.readyPair])
+      let session = try start(inbox, server, clock: clock)
+      await session.polling?.value
+      #expect(!session.pinsChecked)
+      await clock.waitingForInterval.wait()
+      clock.now = clock.now.advanced(by: .seconds(16))
+      clock.interval.open()
+      await session.pinCheck?.value
+      #expect(session.pinsChecked)
+      #expect(session.state.result?.unmappedCount == 2)
+      #expect(!session.closed)
+      #expect(await server.requests == 1)
+    }
+  }
+
+  @Test func aFailedPinCheckRequestDoesNotEndTheCheck() async throws {
+    try await withShareInbox { inbox in
+      let clock = SheetClock()
+      let server = ProgressServer([.readyPair, .timeout, .locatedOneOfPair])
+      let session = try start(inbox, server, clock: clock)
+      await session.polling?.value
+      await clock.waitingForInterval.wait()
+      clock.interval.open()
+      await session.pinCheck?.value
+      #expect(session.state.result?.unmappedCount == 1)
+      #expect(await server.requests == 3)
+    }
+  }
+
+  @Test func closingTheSheetStopsItsPinChecks() async throws {
+    try await withShareInbox { inbox in
+      let clock = SheetClock()
+      let server = ProgressServer([.readyPair])
+      let session = try start(inbox, server, clock: clock)
+      await session.polling?.value
+      await clock.waitingForInterval.wait()
+      session.close()
+      await session.pinCheck?.value
+      #expect(session.pinCheck?.isCancelled == true)
+      #expect(await server.requests == 1)
     }
   }
 

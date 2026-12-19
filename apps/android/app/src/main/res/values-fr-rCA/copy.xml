@@ -379,7 +379,14 @@
     <string name="plan_failedTitle" formatted="false">Impossible de faire le plan</string>
     <string name="plan_shareIntro" formatted="false">Notre sélection de %{space} :</string>
     <string name="plan_shareFooter" formatted="false">Fait avec Shelvr %{url}</string>
-    <string name="plan_ask" formatted="false">Demander à quelqu\'un</string>
+    <string name="plan_helpPick" formatted="false">Aidez-moi à choisir</string>
+    <string name="plan_pickHint" formatted="false">Choisissez jusqu’à %{limit} lieux. Vos amis peuvent voter sans l’app.</string>
+    <string name="plan_yourSaves" formatted="false">Vos favoris</string>
+    <string name="plan_shuffle" formatted="false">Mélanger</string>
+    <string name="plan_pickForMe" formatted="false">Choisir pour moi</string>
+    <string name="plan_todayPick" formatted="false">Le choix du jour</string>
+    <string name="plan_pickAgain" formatted="false">Tirer à nouveau</string>
+    <string name="plan_ask" formatted="false">Demander à des amis</string>
     <string name="plan_askText" formatted="false">Où va-t-on? Touche ✓ sur les lieux où tu irais : %{url}</string>
     <string name="plan_askFailedTitle" formatted="false">Impossible de créer le lien de vote</string>
     <plurals name="plan_voterCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
@@ -399,10 +406,18 @@
     <string name="plan_someoneWouldGo" formatted="false">Quelqu’un irait à %{place}.</string>
     <string name="plan_someoneWouldPass" formatted="false">Quelqu’un n’irait pas à %{place}.</string>
     <string name="plan_askHint" formatted="false">Envoyez un lien. Ils choisissent les lieux où ils iraient.</string>
-    <string name="plan_askBody" formatted="false">Choisissez jusqu’à %{limit} lieux. Ils touchent ✓ sur ceux où ils iraient, et les votes s’affichent ici.</string>
+    <string name="plan_askBody" formatted="false">Choisissez jusqu’à %{limit} lieux et laissez vos amis voter.</string>
+    <string name="plan_voteConflict" formatted="false">Pour demander à vos amis, choisissez un seul des lieux portant le même nom dans cet enregistrement.</string>
+    <string name="plan_askSelected" formatted="false">%{selected} sur %{limit} sélectionnés</string>
     <string name="plan_askSend" formatted="false">Envoyer le lien de vote</string>
     <string name="plan_newLinkHint" formatted="false">Changer les lieux crée un nouveau lien. Les votes sur l’ancien ne s’affichent plus ici.</string>
     <string name="plan_shareLink" formatted="false">Partager le lien de vote</string>
+    <string name="plan_results" formatted="false">Résultats du vote</string>
+    <string name="plan_agreed" formatted="false">Tout le monde a dit oui</string>
+    <string name="plan_noMatch" formatted="false">Aucun choix unanime</string>
+    <string name="plan_others" formatted="false">Autres lieux</string>
+    <string name="plan_yesOf" formatted="false">%{yes} sur %{total} ont dit oui</string>
+    <string name="plan_unanswered" formatted="false">Sans réponse : %{number}</string>
     <string name="plan_noVotesYet" formatted="false">Pas encore de vote</string>
     <string name="plan_votedPick" formatted="false">%{name} a mis ✓ à %{place}</string>
     <string name="plan_votedPass" formatted="false">%{name} a mis ✕ à %{place}</string>
@@ -989,7 +1004,6 @@
     <string name="onboardingSummary_keep" formatted="false">Garder ma carte</string>
     <string name="onboardingSummary_keepPreview" formatted="false">Commencer ma carte</string>
     <string name="onboardingSummary_bodyPreview" formatted="false">Un aperçu de votre carte. Partagez un reel avec Shelvr et ses adresses arriveront ici.</string>
-    <string name="onboardingAllSet_title" formatted="false">Tout est prêt.</string>
     <string name="onboardingAllSet_bodyDate" formatted="false">Vos soirées à %{city} commencent sur votre carte.</string>
     <string name="onboardingAllSet_bodyTrip" formatted="false">Votre voyage à %{city} commence sur votre carte.</string>
     <string name="onboardingAllSet_bodyShare" formatted="false">Partagez un reel avec Shelvr et ses adresses arriveront sur votre carte.</string>
@@ -1122,6 +1136,7 @@
     <string name="tripPlanner_emptyTitle" formatted="false">Pas encore de voyage</string>
     <string name="tripPlanner_emptyBody" formatted="false">Créez un itinéraire jour par jour à partir de vos lieux enregistrés.</string>
     <string name="tripPlanner_tripTitle" formatted="false">Voyage à %{city}</string>
+    <string name="tripPlanner_noDates" formatted="false">Pas encore de dates</string>
     <string name="tripPlanner_dateRange" formatted="false">%{start} – %{end}</string>
     <string name="tripPlanner_lengthWithDates" formatted="false">%{days} · %{dates}</string>
     <string name="tripPlanner_plannedDate" formatted="false">Planifié le %{date}</string>
@@ -1248,6 +1263,16 @@
         <item quantity="other">+%{formattedCount} adresses de plus</item>
     </plurals>
     <string name="share_showLess" formatted="false">Voir moins</string>
+    <plurals name="share_placesIn" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} adresse à %{city}</item>
+        <item quantity="many">%{formattedCount} adresses à %{city}</item>
+        <item quantity="other">%{formattedCount} adresses à %{city}</item>
+    </plurals>
+    <plurals name="share_placesMapped" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} adresse sur la carte</item>
+        <item quantity="many">%{formattedCount} adresses sur la carte</item>
+        <item quantity="other">%{formattedCount} adresses sur la carte</item>
+    </plurals>
     <plurals name="spots_count" tools:ignore="ImpliedQuantity,UnusedQuantity">
         <item quantity="one">%{formattedCount} adresse de cet enregistrement</item>
         <item quantity="many">%{formattedCount} adresses de cet enregistrement</item>
@@ -1259,6 +1284,13 @@
     <string name="spots_fixPlaces" formatted="false">Une adresse erronée ou manquante ?</string>
     <string name="spots_addMissing" formatted="false">Il manque une adresse ?</string>
     <string name="spots_cityNotSet" formatted="false">Ville non renseignée</string>
+    <string name="spots_notOnMap" formatted="false">Pas encore sur la carte</string>
+    <string name="spots_placesFailed" formatted="false">Impossible de charger tous les lieux</string>
+    <plurals name="spots_unmapped" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} n’est pas encore sur la carte</item>
+        <item quantity="many">%{formattedCount} ne sont pas encore sur la carte</item>
+        <item quantity="other">%{formattedCount} ne sont pas encore sur la carte</item>
+    </plurals>
     <string name="spots_showOnMap" formatted="false">Voir sur la carte</string>
     <string name="placeCategory_restaurant" formatted="false">Restaurant</string>
     <string name="placeCategory_foodMarket" formatted="false">Marché</string>
@@ -1912,7 +1944,7 @@
     <string name="datePlan_when" formatted="false">Quand</string>
     <string name="datePlan_startTime" formatted="false">Heure de début</string>
     <string name="datePlan_addTime" formatted="false">Ajouter une heure</string>
-    <string name="datePlan_timeNote" formatted="false">L’heure figure dans votre invitation. Votre calendrier garde la journée.</string>
+    <string name="datePlan_timeNote" formatted="false">Les heures sont celles de %{city}. L’heure figure dans votre invitation et reste avec cette sortie.</string>
     <string name="datePlan_twoStops" formatted="false">Deux arrêts</string>
     <string name="datePlan_reverse" formatted="false">Inverser l’ordre</string>
     <string name="datePlan_unlockFirst" formatted="false">Libérer le premier arrêt</string>
@@ -1929,16 +1961,32 @@
     <string name="friendInvite_row" formatted="false">Inviter des amis</string>
     <string name="friendInvite_title" formatted="false">Offrez Shelvr, gagnez Pro</string>
     <string name="friendInvite_body" formatted="false">Partagez votre code. Quand un ami s’inscrit avec ce code et qu’il enregistre un lieu le deuxième jour, vous recevez un mois de Pro offert.</string>
-    <string name="friendInvite_limit" formatted="false">Jusqu’à 12 mois offerts par an.</string>
+    <string name="friendInvite_limit" formatted="false">Jusqu’à 3 mois offerts sur 12 mois glissants. Chaque case se libère un an après son utilisation.</string>
+    <string name="friendInvite_slotsSummary" formatted="false">Mois offerts utilisés ces 12 derniers mois : %{claimed} sur %{cap}</string>
+    <string name="friendInvite_slotMonth" formatted="false">1 mois</string>
+    <string name="friendInvite_slotClaimed" formatted="false">Mois utilisé</string>
+    <string name="friendInvite_slotWaiting" formatted="false">En attente du jour 2</string>
+    <string name="friendInvite_slotOpen" formatted="false">Libre</string>
+    <string name="friendInvite_copyCode" formatted="false">Copier</string>
+    <string name="friendInvite_copied" formatted="false">Copié</string>
     <string name="friendInvite_alreadyPro" formatted="false">Déjà Pro ou en essai gratuit ? Votre mois offert commence à la fin, donc vous ne le verrez pas tant que votre abonnement se renouvelle.</string>
     <string name="friendInvite_codeLabel" formatted="false">Votre code</string>
     <string name="friendInvite_share" formatted="false">Partager l’invitation</string>
     <string name="friendInvite_shareMessage" formatted="false">Rejoignez-moi sur Shelvr. L’app enregistre sur une carte les lieux des reels et des TikToks. Mon code d’invitation est %{code} : %{link}</string>
-    <plurals name="friendInvite_earnedCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
-        <item quantity="one">%{formattedCount} mois gagné</item>
-        <item quantity="many">%{formattedCount} mois gagnés</item>
-        <item quantity="other">%{formattedCount} mois gagnés</item>
-    </plurals>
+    <string name="friendInvite_titlePartner" formatted="false">Préparez vos soirées à deux</string>
+    <string name="friendInvite_bodyPartner" formatted="false">Envoyez votre code à votre partenaire. Quand il ou elle s’inscrit et qu’il ou elle enregistre un lieu le deuxième jour, vous recevez un mois de Pro offert.</string>
+    <string name="friendInvite_sharePartner" formatted="false">Inviter votre partenaire</string>
+    <string name="friendInvite_shareMessagePartner" formatted="false">J’enregistre nos adresses de soirées en amoureux sur Shelvr. Rejoignez-moi avec mon code d’invitation %{code} : %{link}</string>
+    <string name="friendInvite_titleTripPartner" formatted="false">Préparez vos voyages à deux</string>
+    <string name="friendInvite_shareMessageTripPartner" formatted="false">J’enregistre des adresses pour nos voyages sur Shelvr. Rejoignez-moi avec mon code d’invitation %{code} : %{link}</string>
+    <string name="friendInvite_titleCrew" formatted="false">Embarquez votre bande sur Shelvr</string>
+    <string name="friendInvite_bodyCrew" formatted="false">Envoyez votre code aux amis avec qui vous voyagez. Quand l’un d’eux s’inscrit et qu’il enregistre un lieu le deuxième jour, vous recevez un mois de Pro offert.</string>
+    <string name="friendInvite_shareCrew" formatted="false">Inviter votre bande</string>
+    <string name="friendInvite_shareMessageCrew" formatted="false">J’enregistre des adresses pour nos voyages sur Shelvr. Rejoignez-moi avec mon code d’invitation %{code} : %{link}</string>
+    <string name="friendInvite_titleFamily" formatted="false">Embarquez la famille sur Shelvr</string>
+    <string name="friendInvite_bodyFamily" formatted="false">Envoyez votre code à votre famille. Quand l’un d’eux s’inscrit et qu’il enregistre un lieu le deuxième jour, vous recevez un mois de Pro offert.</string>
+    <string name="friendInvite_shareFamily" formatted="false">Inviter la famille</string>
+    <string name="friendInvite_shareMessageFamily" formatted="false">J’enregistre des adresses pour nos voyages en famille sur Shelvr. Rejoignez-moi avec mon code d’invitation %{code} : %{link}</string>
     <plurals name="friendInvite_waitingCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
         <item quantity="one">%{formattedCount} ami en attente du jour 2</item>
         <item quantity="many">%{formattedCount} amis en attente du jour 2</item>

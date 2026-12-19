@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		B1B200000000000000000003 /* ShelvrStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1B200000000000000000004 /* ShelvrStyle.swift */; };
 		B1B200000000000000000001 /* icon.png in Resources */ = {isa = PBXBuildFile; fileRef = B1B200000000000000000002 /* icon.png */; };
+		B1B200000000000000000005 /* BricolageGrotesque-DisplayBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = B1B200000000000000000006 /* BricolageGrotesque-DisplayBold.ttf */; };
 		002D613616A1F5130CED2E9F /* ShareExtension.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 704ED90EEF30D691A2613844 /* ShareExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		00BC345C0FB2E35A5207201C /* ko.json in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000047 /* ko.json */; };
 		127E857B903D1536FC1EDFF7 /* ja.json in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000046 /* ja.json */; };
@@ -30,6 +31,7 @@
 		A10000000000000000000067 /* ko.json in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000047 /* ko.json */; };
 		A10000000000000000000068 /* pt-BR.json in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000048 /* pt-BR.json */; };
         B71000000000000000000001 = {isa = PBXBuildFile; productRef = B71000000000000000000002; };
+		B73000000000000000000001 = {isa = PBXBuildFile; productRef = B73000000000000000000002; };
 		B72000000000000000000001 = {isa = PBXBuildFile; productRef = B72000000000000000000002; };
 		B70000000000000000000001 = {isa = PBXBuildFile; productRef = B70000000000000000000002; };
 		BFDDDAC65FD1EAF951C7A3DF /* fr.json in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000045 /* fr.json */; };
@@ -65,6 +67,7 @@
 /* Begin PBXFileReference section */
 		B1B200000000000000000004 /* ShelvrStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shelvr/DesignSystem/ShelvrStyle.swift; sourceTree = SOURCE_ROOT; };
 		B1B200000000000000000002 /* icon.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = Shelvr/Assets.xcassets/AppIcon.appiconset/icon.png; sourceTree = SOURCE_ROOT; };
+		B1B200000000000000000006 /* BricolageGrotesque-DisplayBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = Shelvr/Fonts/BricolageGrotesque-DisplayBold.ttf; sourceTree = SOURCE_ROOT; };
 		704ED90EEF30D691A2613844 /* ShareExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ShareExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		85CFCF465E33D985FBF666F9 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
 		985944D0E54B7A93E76B5970 /* ShareViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ShareViewController.swift; sourceTree = "<group>"; };
@@ -102,6 +105,7 @@
 			files = (
 				A10000000000000000000014 /* ShelvrKit in Frameworks */,
                 B71000000000000000000001 /* PostHog in Frameworks */,
+				B73000000000000000000001 /* Sentry in Frameworks */,
 				B72000000000000000000001 /* GoogleSignIn in Frameworks */,
 				B70000000000000000000001 /* RevenueCatUI in Frameworks */,
 				36E6F3FD1E99DE50DC4D1A8D /* ShelvrInbox in Frameworks */,
@@ -192,6 +196,7 @@
 				985944D0E54B7A93E76B5970 /* ShareViewController.swift */,
 				B1B200000000000000000004 /* ShelvrStyle.swift */,
 				B1B200000000000000000002 /* icon.png */,
+				B1B200000000000000000006 /* BricolageGrotesque-DisplayBold.ttf */,
 			);
 			name = ShareExtension;
 			path = ShareExtension;
@@ -242,6 +247,7 @@
 			packageProductDependencies = (
 				A10000000000000000000013 /* ShelvrKit */,
                 B71000000000000000000002 /* PostHog */,
+				B73000000000000000000002 /* Sentry */,
 				B72000000000000000000002 /* GoogleSignIn */,
 				B70000000000000000000002 /* RevenueCatUI */,
 				58A93D31AFA3EEA34762477E /* ShelvrInbox */,
@@ -273,6 +279,7 @@
 				A10000000000000000000012 /* XCLocalSwiftPackageReference "ShelvrKit" */,
                 B70000000000000000000003 /* purchases-ios */,
                 B71000000000000000000003 /* posthog-ios */,
+				B73000000000000000000003 /* sentry-cocoa */,
 				B72000000000000000000003 /* GoogleSignIn-iOS */,
 			);
 			preferredProjectObjectVersion = 77;
@@ -293,6 +300,7 @@
 			files = (
 				F7096F0482F684FCB5458973 /* de.json in Resources */,
 				B1B200000000000000000001 /* icon.png in Resources */,
+				B1B200000000000000000005 /* BricolageGrotesque-DisplayBold.ttf in Resources */,
 				5CC0282F2414B8ABB635621F /* en.json in Resources */,
 				3FBA7FAB0E3EEC03ACC0587D /* es-MX.json in Resources */,
 				7FD82543A4DD186B77BD3F7C /* es.json in Resources */,
@@ -487,6 +495,7 @@
 			productName = ShelvrKit;
 		};
         B71000000000000000000002 = {isa = XCSwiftPackageProductDependency; package = B71000000000000000000003; productName = PostHog; };
+		B73000000000000000000002 = {isa = XCSwiftPackageProductDependency; package = B73000000000000000000003; productName = Sentry; };
 		B72000000000000000000002 = {isa = XCSwiftPackageProductDependency; package = B72000000000000000000003; productName = GoogleSignIn; };
 		B70000000000000000000002 = {isa = XCSwiftPackageProductDependency; package = B70000000000000000000003; productName = RevenueCatUI; };
 		C2944BC6B409C8A19EAD8916 /* ShelvrInbox */ = {
@@ -502,6 +511,7 @@
             requirement = {kind = exactVersion; version = 5.95.0; };
         };
         B71000000000000000000003 = {isa = XCRemoteSwiftPackageReference; repositoryURL = "https://github.com/PostHog/posthog-ios.git"; requirement = {kind = exactVersion; version = 3.83.0; }; };
+		B73000000000000000000003 = {isa = XCRemoteSwiftPackageReference; repositoryURL = "https://github.com/getsentry/sentry-cocoa.git"; requirement = {kind = exactVersion; version = 9.37.1; }; };
         B72000000000000000000003 = {isa = XCRemoteSwiftPackageReference; repositoryURL = "https://github.com/google/GoogleSignIn-iOS"; requirement = {kind = exactVersion; version = 10.1.0; }; };
 /* End XCRemoteSwiftPackageReference section */
 	};

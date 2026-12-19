@@ -126,27 +126,30 @@ struct StarterMapCard: View {
       Analytics.capture("starter_reel_opened", ["city": reel.id, "from": "map"])
       opened = true
     } label: {
-      HStack(spacing: 12) {
+      HStack(spacing: ShelvrStyle.Space.row) {
         StarterPoster(reel: reel)
-          .overlay { Image(systemName: "play.fill").font(.footnote).foregroundStyle(.white) }
-          .frame(width: 44, height: 56)
-          .clipShape(.rect(cornerRadius: 10, style: .continuous))
+          .placeTile()
+          .overlay {
+            Image(systemName: "play.fill").font(.caption.bold()).foregroundStyle(.white)
+              .frame(width: 26, height: 26)
+              .background(.black.opacity(0.45), in: Circle())
+          }
           .accessibilityHidden(true)
-        VStack(alignment: .leading, spacing: 2) {
-          Text(copy("starterReels.mapTitle", ["city": copy(reel.cityKey)])).font(.headline.bold())
-          Text(copy("starterReels.mapBody")).font(.subheadline).foregroundStyle(palette.muted)
+        VStack(alignment: .leading, spacing: ShelvrStyle.Space.tight) {
+          Text(copy("starterReels.mapTitle", ["city": copy(reel.cityKey)])).font(.subheadline.weight(.semibold))
+          Text(copy("starterReels.mapBody")).font(.footnote.weight(.medium)).foregroundStyle(.primary.opacity(0.9))
         }
         .multilineTextAlignment(.leading)
-        Spacer(minLength: 0)
-        Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(palette.muted).accessibilityHidden(true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        Image(systemName: "chevron.forward").font(.footnote.bold()).foregroundStyle(palette.muted).accessibilityHidden(true)
       }
-      .foregroundStyle(palette.foreground)
-      .padding(10)
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .background(palette.frame, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-      .shadow(color: palette.shadow.opacity(0.14), radius: 8, y: 3)
+      .foregroundStyle(.primary)
+      .padding(ShelvrStyle.Space.related)
+      .padding(.trailing, ShelvrStyle.Space.related)
+      .mapChrome(.rect(cornerRadius: ShelvrStyle.Radius.story), palette: palette)
+      .contentShape(.rect(cornerRadius: ShelvrStyle.Radius.story))
     }
-    .padding(.horizontal, 20)
+    .padding(.horizontal, ShelvrStyle.Space.screen)
     .sheet(isPresented: $opened) { StarterReelSheet(reel: reel, from: "map") }
   }
 }

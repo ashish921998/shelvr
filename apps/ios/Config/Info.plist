@@ -4,6 +4,8 @@
 <dict>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+    <key>ShelvrSentryDSN</key>
+    <string>$(SHELVR_SENTRY_DSN)</string>
     <key>ShelvrPostHogToken</key>
     <string>$(SHELVR_POSTHOG_TOKEN)</string>
     <key>ShelvrPostHogHost</key>

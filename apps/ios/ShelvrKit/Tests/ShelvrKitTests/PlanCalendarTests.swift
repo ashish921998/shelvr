@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+@testable import ShelvrInbox
 @testable import ShelvrKit
 
 private func day(_ key: String) throws -> PlanDay { try #require(PlanDay(key)) }
@@ -102,4 +103,51 @@ private func stop(_ lat: Double, _ lng: Double) -> EveningStop {
   #expect(!saved.hasSamePlaces([stop(41.39, 2.17), stop(41.41, 2.18)]))
   #expect(!saved.matches([stop(41.39, 2.17), stop(41.41, 2.18)]))
   #expect(!saved.matches([stop(41.39, 2.17)]))
+}
+
+@Test func overlappingTripsListTheirDaysInOrder() throws {
+  let earlier = CalendarTrip(_id: "z", name: "Miami trip", city: "Miami", startDate: "2026-12-21", dayCount: 2)
+  let later = CalendarTrip(_id: "a", name: "Miami trip", city: "Miami", startDate: "2026-12-22", dayCount: 2)
+  #expect(PlanCalendar.trips(on: try day("2026-12-22"), in: [earlier, later]).map(\.day) == [1, 2])
+  #expect(PlanCalendar.trips(on: try day("2026-12-22"), in: [later, earlier]).map(\.trip._id) == ["a", "z"])
+}
+
+@Test func tripsWithTheSameNameOnADayShowTheirDates() throws {
+  let first = CalendarTrip(_id: "a", name: nil, city: "Miami", startDate: "2026-12-21", dayCount: 2)
+  let second = CalendarTrip(_id: "b", name: nil, city: "Miami", startDate: "2026-12-22", dayCount: 2)
+  let lisbon = CalendarTrip(_id: "c", name: "Lisbon", city: "Lisbon", startDate: "2026-12-22", dayCount: 1)
+  let both = PlanCalendar.agenda(for: try day("2026-12-22"), trips: [first, second, lisbon], plans: [])
+  #expect(both.trips.filter(both.showsDates).map(\.trip._id) == ["b", "a"])
+  let alone = PlanCalendar.agenda(for: try day("2026-12-23"), trips: [first, second, lisbon], plans: [])
+  #expect(alone.trips.filter(alone.showsDates).isEmpty)
+
+  let copy = Copy(locale: "en", messages: ["tripPlanner.dateRange": "%{start} – %{end}"])
+  let thisYear = try #require(PlanDay("2026-06-01"))
+  let lisbonEarly = CalendarTrip(_id: "d", name: nil, city: "Lisbon", startDate: "2026-12-21", dayCount: 3)
+  let lisbonLate = CalendarTrip(_id: "e", name: nil, city: "Lisbon", startDate: "2026-12-22", dayCount: 2)
+  let pairs = PlanCalendar.agenda(for: try day("2026-12-22"), trips: [first, second, lisbonEarly, lisbonLate], plans: [])
+  let labels = pairs.trips.map { pairs.label(of: $0, copy: copy, today: thisYear) }
+  #expect(Set(labels).count == 4)
+  #expect(labels.contains("Lisbon · Dec 22 – Dec 23") && labels.contains("Miami · Dec 22 – Dec 23"))
+  #expect(alone.label(of: try #require(alone.trips.first), copy: copy, today: thisYear) == alone.trips.first?.trip.title)
+}
+
+@Test func aTripSpansItsDaysAndNamesThem() throws {
+  let copy = Copy(locale: "en", messages: ["tripPlanner.dateRange": "%{start} – %{end}"])
+  let trip = CalendarTrip(_id: "a", name: nil, city: "Miami", startDate: "2026-12-30", dayCount: 3)
+  #expect(trip.days?.lowerBound.key == "2026-12-30")
+  #expect(trip.days?.upperBound.key == "2027-01-01")
+  let thisYear = try #require(PlanDay("2026-06-01"))
+  #expect(trip.days?.text(copy, today: thisYear) == "Dec 30, 2026 – Jan 1, 2027")
+  #expect(PlanDay.span(from: "2026-12-21", count: 2)?.text(copy, today: thisYear) == "Dec 21 – Dec 22")
+  #expect(PlanDay.span(from: "2027-12-21", count: 2)?.text(copy, today: thisYear) == "Dec 21, 2027 – Dec 22, 2027")
+  #expect(PlanDay.span(from: "2026-12-30", count: 0)?.upperBound.key == "2026-12-30")
+  #expect(PlanDay.span(from: nil, count: 2) == nil)
+  #expect(PlanDay.span(from: "not a day", count: 2) == nil)
+}
+
+@Test func aTripListRangeSharesItsMonthAndYear() {
+  #expect(PlanDay.span(from: "2026-12-22", count: 2)?.compactText(locale: "en") == "Dec 22\u{2009}–\u{2009}23, 2026")
+  #expect(PlanDay.span(from: "2026-12-30", count: 3)?.compactText(locale: "en") == "Dec 30, 2026\u{2009}–\u{2009}Jan 1, 2027")
+  #expect(PlanDay.span(from: "2026-12-22", count: 1)?.compactText(locale: "en") == "Dec 22, 2026")
 }

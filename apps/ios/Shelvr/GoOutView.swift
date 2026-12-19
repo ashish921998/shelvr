@@ -17,6 +17,7 @@ struct GoOutView: View {
   @State private var picking = false
   @State private var noSpot = false
   @State private var pickFailed = false
+  @State private var pick: Task<Void, Never>?
   @State private var startable: DateStart?
   @State private var startHere = false
 
@@ -55,7 +56,7 @@ struct GoOutView: View {
           open(.plan(.trip(date), city: city, listID: listID, include: chosen))
         }
         if listID == nil {
-          choice(.pin, copy("goOut.quickPick"), copy("goOut.quickPickBody"), busy: picking) { Task { await pickSpot() } }
+          choice(.pin, copy("goOut.quickPick"), copy("goOut.quickPickBody"), busy: picking) { pick = Task { await pickSpot() } }
           Button { open(.calendar(date, city: city)) } label: {
             Label(copy("goOut.viewCalendar"), systemImage: "calendar").font(.subheadline.bold())
               .frame(maxWidth: .infinity).frame(minHeight: ShelvrStyle.hitTarget)
@@ -71,6 +72,7 @@ struct GoOutView: View {
       Text(copy("goOut.noSpotBody", ["city": city]))
     }
     .alert(copy("errors.tryAgain"), isPresented: $pickFailed) { Button(copy("common.close")) {} }
+    .onDisappear { pick?.cancel() }
     .task {
       if !opened { opened = true; Analytics.capture("go_out_opened", ["shared": listID != nil, "from": from]) }
     }
@@ -115,11 +117,15 @@ struct GoOutView: View {
     picking = true
     defer { picking = false }
     do {
-      var places: [MapPlace] = []
-      for try await loaded in backend.savedMapPlaces() { places = loaded; break }
+      let loaded = try await backend.currentSavedMapPlaces(within: 2)
+      guard !Task.isCancelled else { return }
+      guard let loaded else { pickFailed = true; return }
       let key = PassportSection.cityKey(city)
-      let spot = places.filter { $0.isSaved && PassportSection.cityKey($0.city) == key }.randomElement()
-      guard let spot, case let .saved(itemID) = spot.source else { noSpot = true; return }
+      let spot = loaded.value.filter { $0.isSaved && PassportSection.cityKey($0.city) == key }.randomElement()
+      guard let spot, case let .saved(itemID) = spot.source else {
+        if loaded.cached { pickFailed = true } else { noSpot = true }
+        return
+      }
       Analytics.capture("go_out_spot_opened")
       open(.item(itemID, from: "go_out"))
     } catch {

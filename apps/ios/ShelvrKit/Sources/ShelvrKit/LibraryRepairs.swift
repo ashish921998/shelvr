@@ -75,16 +75,10 @@ extension Backend {
   }
 
   public func readyPlaces(_ id: String, within seconds: Double) async throws -> SavePlaces? {
-    let read = Task {
+    try await withDeadline(seconds) { [self] in
       for try await value in placesForSave(id) where value?.ready != false { return value }
       return nil
     }
-    let timer = Task {
-      try? await Task.sleep(for: .seconds(seconds))
-      read.cancel()
-    }
-    defer { timer.cancel() }
-    return try await withTaskCancellationHandler { try await read.value } onCancel: { read.cancel() }
   }
 
   public func findPlace(_ query: String, city: String, id: String) async throws -> PlaceMatches {

@@ -84,7 +84,6 @@ struct TripPlannerFlow: View {
       guard !setup.city.isEmpty else { return }
       do { for try await saves in backend.citySaves(setup.city) {
         savedCount = CityPlace.pins(in: saves).count
-        return
       } } catch {}
     }
   }

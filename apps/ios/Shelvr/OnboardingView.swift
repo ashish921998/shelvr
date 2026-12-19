@@ -95,6 +95,9 @@ struct OnboardingForm: View {
   @State private var free = false
   @State private var entered = Date()
   @State private var unavailable = false
+  @State private var invite: InviteState?
+  @State private var inviteDue = false
+  @State private var inviteOffer = InviteOfferState()
   @State private var cityQuery = ""
   @State private var practiceShare = false
   @State private var openerPages = Set<Int>()
@@ -226,13 +229,20 @@ struct OnboardingForm: View {
         }.paletteSheet()
       }
       .sheet(isPresented: $paywall, onDismiss: {
-        if purchased || free || unavailable { finish() }
+        if purchased || free || unavailable { finish(offerInvite: !inviteOffer.offered) } else { inviteDue = true }
       }) {
         BillingSheet(destination: .paywall, placement: "onboarding", goalVariables: goalVariables,
           availabilityChanged: { available in
             unavailable = !available
             if !available { paywall = false }
           }, confirmed: { purchased = true })
+      }
+      .inviteOffer(invite, audience: InviteAudience(plan: answers.plan), isDue: inviteDue && !paywall, offer: $inviteOffer)
+      .task(id: account) {
+        guard account != nil else { return }
+        do {
+          for try await state in backend.query("invites:getInvite", as: InviteState?.self) { invite = state }
+        } catch {}
       }
     }
   }
@@ -510,9 +520,10 @@ struct OnboardingForm: View {
     return progress.paywallVariables(cityName: city.map { copy($0.cityKey) }, copy: copy)
   }
 
-  private func finish() {
+  private func finish(offerInvite: Bool = false) {
     guard let account else { return }
-    let finale = answers
+    var finale = answers
+    finale.offerInvite = offerInvite
     let entry = OnboardingHandoff(cities: progress.visitedCities.sorted(), url: progress.skippedShare ? nil : reel?.url,
       operation: progress.demoOperationID, space: nil)
     do {
@@ -531,23 +542,23 @@ struct OnboardingForm: View {
 struct OnboardingAnswers: Equatable {
   let plan: FirstPlan
   let saved: Bool
+  var offerInvite = false
 }
 
 private struct OnboardingAllSet: View {
   let answers: OnboardingAnswers
   let done: () -> Void
+  @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
   @Environment(\.palette) private var palette
+  @State private var invite: InviteState?
+  @State private var redeemClock = Date.now
+  @State private var redeeming = false
+  @State private var inviteOffer = InviteOfferState()
 
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 14) {
-        HStack(spacing: 10) {
-          Text(copy("onboardingAllSet.title")).firstRunTitle()
-          Image(systemName: "sparkles").font(.title.bold()).foregroundStyle(Color("AccentColor"))
-            .background { OnboardingConfetti(besideTitle: true) }
-            .accessibilityHidden(true)
-        }
         FirstPlanCard(plan: answers.plan, interactive: true)
         if answers.saved {
           Text(copy("onboardingAllSet.reading")).font(.footnote).foregroundStyle(palette.muted)
@@ -557,9 +568,34 @@ private struct OnboardingAllSet: View {
     .background(palette.background.ignoresSafeArea())
     .foregroundStyle(palette.foreground)
     .safeAreaInset(edge: .bottom) {
-      Button(copy("onboardingAllSet.open"), action: done)
-        .buttonStyle(ShelvrPrimaryStyle())
-        .padding(.horizontal, ShelvrStyle.Space.focus).padding(.vertical, ShelvrStyle.Space.related).background(palette.background)
+      VStack(spacing: 0) {
+        Button(copy("onboardingAllSet.open"), action: done)
+          .buttonStyle(ShelvrPrimaryStyle())
+        if invite?.canRedeem(at: redeemClock) == true {
+          Button { redeeming = true } label: {
+            Text(copy("friendInvite.redeemRow")).font(.subheadline).foregroundStyle(palette.muted)
+              .frame(maxWidth: .infinity, minHeight: 44)
+          }
+          .buttonStyle(.plain)
+          .accessibilityIdentifier("onboarding-redeem-invite")
+        }
+      }
+      .padding(.horizontal, ShelvrStyle.Space.focus).padding(.vertical, ShelvrStyle.Space.related).background(palette.background)
+    }
+    .sheet(isPresented: $redeeming) { RedeemInviteSheet().paletteSheet() }
+    .inviteOffer(invite, audience: InviteAudience(plan: answers.plan), isDue: answers.offerInvite, offer: $inviteOffer)
+    .task(id: invite?.redeemUntil) {
+      while true {
+        let now = Date.now
+        redeemClock = now
+        guard let wait = invite?.secondsUntilRedeemCloses(at: now) else { return }
+        do { try await Task.sleep(for: .seconds(wait)) } catch { return }
+      }
+    }
+    .task {
+      do {
+        for try await state in backend.query("invites:getInvite", as: InviteState?.self) { invite = state }
+      } catch {}
     }
   }
 }

@@ -39,6 +39,7 @@ jobs:
     # skips their description.
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       # The base branch, never the pull request's head: this checkout is the
       # code that runs.

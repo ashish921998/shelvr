@@ -49,6 +49,7 @@ export function captureWebAnalyticsEvent(
       window.localStorage.getItem(distinctIdKey) ?? window.crypto.randomUUID();
 
     window.localStorage.setItem(distinctIdKey, distinctId);
+    const pathname = maskTokenPath(window.location.pathname);
 
     void fetch(`${host.replace(/\/$/, "")}/capture/`, {
       method: "POST",
@@ -60,7 +61,9 @@ export function captureWebAnalyticsEvent(
           distinct_id: distinctId,
           ...(variant ? { cta_variant: variant } : {}),
           ...properties,
-          $current_url: `${window.location.origin}${maskTokenPath(window.location.pathname)}`,
+          $current_url: `${window.location.origin}${pathname}`,
+          $pathname: pathname,
+          $raw_user_agent: window.navigator.userAgent,
         },
       }),
       keepalive: true,

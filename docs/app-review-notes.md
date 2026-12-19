@@ -6,7 +6,7 @@ Use these notes in App Store Connect when submitting Shelvr for review.
 
 - Sign in with **Sign in with Apple** or **Google**.
 - No password account is required.
-- Reviewer path: onboarding opener → "What are you planning first?" (tap **Date nights** or **Trips**) → a city → date style and number of stops or travel companions, interests and duration → a chart → city confirmation → a sample reel → first save → reel map → notifications → the suggested plan (**Keep my plan**) → **Continue with Apple** → paywall (three screens, ending in the plan picker where you buy or start the trial in the sandbox) → "You’re all set." (**Open my map**) → the Map. Every onboarding screen after "What are you planning first?", up to the summary, has **Skip** at the top right. It moves to the next screen without requiring another answer. On the sample reel it goes straight to its spots, past the first-save screen. The notifications screen is skipped when iOS already has an answer. The paywall fills the screen. While the free plan is on, closing it finishes onboarding without a purchase and goes on to the Map on the free plan (10 free saves); with the free plan turned off on the server, closing returns to the summary. Anyone whose paywall cannot load also goes on to the Map (with the free plan off, to the plan screen instead), and an account that already has Pro skips the paywall. Existing accounts can use **Already have an account? Sign in** on the opener.
+- Reviewer path: onboarding opener → "What are you planning first?" (tap **Date nights** or **Trips**) → a city → date style and number of stops or travel companions, interests and duration → a chart → city confirmation → a sample reel → first save → reel map → notifications → the suggested plan (**Keep my plan**) → **Continue with Apple** → paywall (three screens, ending in the plan picker where you buy or start the trial in the sandbox) → the plan again (**Open my map**) → the Map. Every onboarding screen after "What are you planning first?", up to the summary, has **Skip** at the top right. It moves to the next screen without requiring another answer. On the sample reel it goes straight to its spots, past the first-save screen. The notifications screen is skipped when iOS already has an answer. The paywall fills the screen. While the free plan is on, closing it finishes onboarding without a purchase on the free plan (10 free saves) and shows the plan again (**Open my map**); with the free plan turned off on the server, closing returns to the summary. Anyone whose paywall cannot load also finishes onboarding on that plan screen, and an account that already has Pro skips the paywall. While invites are on, a sheet with the person's invite code opens once (its title follows the plan: "Plan date nights together" after **Date nights**) after the paywall closes; its **Close** button dismisses it. Existing accounts can use **Already have an account? Sign in** on the opener.
 - App Review can use its own Apple account through Sign in with Apple; no developer-issued credentials, one-time code, invitation, or special account state is required.
 - A dedicated Google test account is optional fallback access. If one is supplied, enter the credentials in App Store Connect only, never in this repo or the app binary.
 - Anonymous / "Continue without account" is **dev-only** and disabled in production builds.
@@ -27,14 +27,14 @@ Use these notes in App Store Connect when submitting Shelvr for review.
    - **Summary:** the first plan labels each place as coming from the sample reel or as a suggestion, with a tab for each day on longer trips. The cover pairs the city with the chosen date activity or trip focus. A skipped city gives an Austin example. **Keep my plan** leads to sign-in for a new account.
    - Every screen after the opener has a back button to the screen before.
    - The reel's link is kept on the device and saved to the account as its first save once the account is signed in, as if the user had shared it. On the free plan it uses one of the 10 free saves. After **Skip** on the sample reel, nothing is saved.
-8. **Paywall:** the RevenueCat paywall, which has three screens. The opener, "Save the link. Shelvr does the filing.", shows a short carousel of what Shelvr does and has **Continue**. The trial explainer, "Get a heads-up before you pay", describes the 7-day trial on the Annual plan, which the paywall labels Yearly: Today, a reminder before the trial ends that is sent only if the user turns it on, and Day 7, when annual billing begins. It says to cancel at least 24 hours before the trial ends to avoid a charge, and where to cancel (Settings > your name > Subscriptions). **See plans** continues. The plan picker, "Pick a plan", offers **Yearly** (7-day trial, then the yearly price) and **Weekly** (no trial), each with its localized price. The buy button reads "Try for $0.00, then <price>/year" for Yearly with the trial (the zero is shown in the storefront's currency), and "Subscribe for <price>/week" for Weekly. The renewal line above the button, **Restore**, **Terms**, and **Privacy** are on this screen. These three screens are the offering for an account that can still start the trial, which includes a fresh sandbox account. An account that has already used its trial is shown a separate no-trial offering instead, which this note does not cover. The paywall fills the screen. Its first screen has a back arrow that closes it; during onboarding, while the free plan is on, closing finishes onboarding and goes on to the Map on the free plan (with it off, closing returns to the summary). Its second and third screens can go back to the paywall screen before them. Anyone whose paywall cannot load also goes on to the Map (with the free plan off, to the plan screen instead), and an account that already has Pro skips the paywall. The paywall opens only after Sign in with Apple or Google, so a purchase or restore attaches to that account, and Shelvr then saves anything the user shared to Shelvr meanwhile. Once a trial has started, a sheet titled "Want a heads-up before you're charged?" offers the trial reminder when notifications are off and iOS can still ask, and its **Remind me** button asks for the iOS notification permission.
-9. **After sign-in:** a brief sparkle burst appears beside the heading unless Reduce Motion is on. The suggested plan reappears with links to Apple Maps and stays available in Explore on this device. **Open my map** opens the Map tab. The other tabs are Calendar and Explore. Tap "Search your saves" at the top of Explore to search across saves. After onboarding and sign-in, on the free plan or with Pro, the demonstrated reel is saved through the normal link-reading flow, unless **Skip** was tapped on the sample reel. It appears under "Finding places…" during reading, then under its city when places are found. The "What should we call you?" sheet appears only when someone starts, joins or opens a shared list without a first name.
+8. **Paywall:** the RevenueCat paywall, which has three screens. The opener, "Save the link. Shelvr does the filing.", shows a short carousel of what Shelvr does and has **Continue**. The trial explainer, "Get a heads-up before you pay", describes the 7-day trial on the Annual plan, which the paywall labels Yearly: Today, a reminder before the trial ends that is sent only if the user turns it on, and Day 7, when annual billing begins. It says to cancel at least 24 hours before the trial ends to avoid a charge, and where to cancel (Settings > your name > Subscriptions). **See plans** continues. The plan picker, "Pick a plan", offers **Yearly** (7-day trial, then the yearly price) and **Weekly** (no trial), each with its localized price. The buy button reads "Try for $0.00, then <price>/year" for Yearly with the trial (the zero is shown in the storefront's currency), and "Subscribe for <price>/week" for Weekly. The renewal line above the button, **Restore**, **Terms**, and **Privacy** are on this screen. These three screens are the offering for an account that can still start the trial, which includes a fresh sandbox account. An account that has already used its trial is shown a separate no-trial offering instead, which this note does not cover. The paywall fills the screen. Its first screen has a back arrow that closes it; during onboarding, while the free plan is on, closing finishes onboarding on the free plan and shows the plan again with **Open my map** (with it off, closing returns to the summary). Its second and third screens can go back to the paywall screen before them. Anyone whose paywall cannot load also finishes onboarding on that plan screen, and an account that already has Pro skips the paywall. The paywall opens only after Sign in with Apple or Google, so a purchase or restore attaches to that account, and Shelvr then saves anything the user shared to Shelvr meanwhile. Once a trial has started, a sheet titled "Want a heads-up before you're charged?" offers the trial reminder when notifications are off and iOS can still ask, and its **Remind me** button asks for the iOS notification permission.
+9. **After sign-in:** a brief sparkle burst appears beside the heading unless Reduce Motion is on. The suggested plan reappears with links to Apple Maps and stays available in the Library on this device. **Open my map** opens the Map. The bar at the bottom has icons that switch between the Map and the Library, open + and open Go out. The magnifier at the top of the Library searches across saves. After onboarding and sign-in, on the free plan or with Pro, the demonstrated reel is saved through the normal link-reading flow, unless **Skip** was tapped on the sample reel. It appears under "Finding places…" during reading, then under its city when places are found. The "What should we call you?" sheet appears only when someone starts, joins or opens a shared list without a first name.
 10. Camera and Photo Library read permissions are **not** requested, during onboarding or after. This build cannot use the camera. A photo save, from Photo on the Add spots screen, uses the system photo picker, which needs no permission. Saving a Passport or city card image asks only to add to Photos. The app also reads an optional trip cover: in a new trip, **Add cover photo** opens the system photo picker, which needs no Photo Library permission, and the chosen photo is shrunk and stored with that trip.
-11. Onboarding never asks for an App Store rating. The app asks only through Apple's system prompt, at most once, after three saves have been read and none is still being read, when the user goes back from a save they opened to the Calendar, Map or Explore tab. Apple decides whether the prompt appears.
+11. Onboarding never asks for an App Store rating. The app asks only through Apple's system prompt, at most once, after three saves have been read and none is still being read, when the user goes back from a save they opened to the Map or the Library. Apple decides whether the prompt appears.
 
 ## Core save loop
 
-- **Link:** tap **+** at the top right of any tab, then **Paste a link**, paste an Instagram Reel or TikTok link (any page link is accepted), and save. While Shelvr reads a save, Explore lists it with "Finding places…". Once reading finishes, its places appear on the Map and under their city, which Explore's "Cities" opens. When a save failed or names no place, Explore shows "Without a place", which opens those saves.
+- **Link:** tap **+** in the bar at the bottom, then **Paste a link**, paste an Instagram Reel or TikTok link (any page link is accepted), and save. While Shelvr reads a save, the Library lists it with "Finding places…". If reading finishes within about 25 seconds, a map of the places it found opens; either way they appear on the Map and under their city, which the Library's "Cities" opens. When a save failed or names no place, the Library shows "Without a place", which opens those saves.
 - **Photo (Pro):** **+**, then **Photo**, saves an image picked in the system photo picker. On the free plan it says photos need Pro and opens the paywall.
 - **Place:** plain text shared to Shelvr, Add > Add a place, or Siri and Shortcuts ("Save a Place") search Apple Maps on the device; only a place the person picks is saved. The camera is not used.
 - **Free plan:** an account without Pro gets 10 free saves. A save holds a slot while it is being read and keeps it once it finishes with a place in a city; a failed or placeless save gives its slot back, as does deleting a save still being read, but deleting a placed save does not. A shared Google Maps list counts as one save. Once all 10 are used, adding a save in the app, Retry and the share sheet open the paywall; the share sheet can keep the link and save it right after a purchase. Existing saves, city pages and Map stay open.
@@ -43,7 +43,7 @@ Use these notes in App Store Connect when submitting Shelvr for review.
 ## Shared lists
 
 - A shared list is one list of places that up to 8 people keep together. A person can be on 20 lists, and a list holds up to 200 places.
-- Explore's "Collections" opens the person's shared lists. A list starts from "Start a shared list" on the "Add spots" sheet, or from "New collection" in the Collections toolbar.
+- The Library's "Collections" opens the person's shared lists. A list starts from "Start a shared list" on the "Add spots" sheet, or from "New collection" in the Collections toolbar.
 - Starting a list needs Pro. The form takes a name and at least one city; places the owner already saved in those cities come along. "Send invite" opens the share sheet with a link to `https://tryshelvr.app/l/<token>`.
 - With Shelvr installed, the link opens the Join screen, which says "Free to join. You don’t need Pro." and has "Join list". Without the app, the web page shows the invite. A person who isn't signed in joins after sign-in, finishing onboarding first if they need to.
 - Joining, opening the list, marking a place "We went" and leaving need no Pro. While the owner has Pro, a member without it can also add places and plan a date or a trip from the list. Everywhere else they still see the plan screen.
@@ -54,16 +54,17 @@ Use these notes in App Store Connect when submitting Shelvr for review.
 
 ## Vote links
 
-- A city page with places shows "Ask someone" under the place count. Making a vote link needs Pro, and without Pro the row opens the paywall.
-- The sheet lists the city's places, and up to 5 can be picked. "Send vote link" opens the share sheet with a link to `https://tryshelvr.app/p/<token>`.
+- A city page with places shows "Help me pick" near the city name. Pick up to 5 places. "Shuffle" suggests a different set of three when there are more than three places.
+- "Pick for me" chooses one selected place. "Pick again" draws a different place when more than one is selected. "View save" opens the original save.
+- "Ask friends" opens the share sheet with a link to `https://tryshelvr.app/p/<token>`. Making a vote link needs Pro. Without Pro, "Ask friends" opens the paywall.
 - Voters need no app or account. They tap ✓ or ✕ on each place and may type a first name. The page shows the sender's first name, the city and the places, with a saved link's cover image but never a photo save.
-- Votes appear on the city page as they land, with the newest vote, how many people voted, the days left, and a tally on each place. While the link is open, "Share" sends it again.
+- Tap the results card on the city page to see the votes. "Everyone said yes" lists every place all voters picked once at least two people have voted. Tap a place to open its save. While the link is open, "Ask friends" with the same places shares it again.
 - A link closes after 7 days and is deleted a week later with its votes and names.
 - The first vote on a link sends the sender one notification, at most once per link. Android files it under "Plan votes", and turning off "Save reminder notifications" in Profile → Settings stops it too.
 
 ## Pro / subscriptions (RevenueCat sandbox)
 
-- Shelvr Pro gates saves past the 10 free ones, Plan a date, Plan a trip, editing or removing a save's places, starting a shared list, making a vote link, photo saves, and iPhone Search (Spotlight) indexing. For free accounts, a gated action opens the paywall. Plans start from "Make a plan" on the Map or a city page, and from "Plan a date" on a Calendar day.
+- Shelvr Pro gates saves past the 10 free ones, Plan a date, Plan a trip, editing or removing a save's places, starting a shared list, making a vote link, photo saves, and iPhone Search (Spotlight) indexing. For free accounts, a gated action opens the paywall. Plans start from **Go out** ("Plan a date" or "Plan a trip"), from a city page, from "Make a plan" on a save, and from "Plan a date or trip" on a Calendar day.
 - Plans: **Annual** (labelled Yearly on the paywall; 7-day trial, then the yearly price) and **Weekly** (no trial). Both auto-renew until canceled.
 - Lapsed subscribers are on the free plan: their existing saves stay open, and saves made while they had Pro do not count toward the 10.
 - Present paywall from any gated action or Profile → View Pro plans.
@@ -76,13 +77,13 @@ Use these notes in App Store Connect when submitting Shelvr for review.
 
 - **Build 9, Guideline 2.1(a):** Sign in with Apple was unresponsive and Google sign-in ended in an error. Authentication now uses the production `shelvr://auth/callback` OAuth return path for both providers.
 - **Build 13, Guideline 5.6.3:** onboarding asked for an App Store rating before the user experienced the product. The onboarding rating step was removed, and onboarding still has none. The system prompt is now eligible only after three successfully processed saves, when the user returns to the Map or Library from a save they opened.
-- **Builds 14 and 16, Guideline 2.1(b):** Apple's sandbox purchase flow displayed RevenueCat Error 23. The rejected build 14 artifact contained a different RevenueCat public SDK key from the current App Store app. Production builds now fail before compilation unless EAS supplies an `appl_` App Store key and an HTTPS Convex URL. Before resubmission, inspect the new IPA and complete a clean sandbox purchase on iPhone, and on iPad in iPhone compatibility mode (`supportsTablet` is false, so there is no native iPad layout).
+- **Builds 14 and 16, Guideline 2.1(b):** Apple's sandbox purchase flow displayed RevenueCat Error 23. The rejected build 14 artifact contained a different RevenueCat public SDK key from the current App Store app. Production builds now fail before compilation unless EAS supplies an `appl_` App Store key and an HTTPS Convex URL. Before resubmission, inspect the new IPA and complete a clean sandbox purchase on iPhone and on iPad. From 1.0.18 the app runs natively on iPad; earlier builds ran there in iPhone compatibility mode.
 
 ## Account deletion
 
 - Profile → Settings → **Delete account**.
 - Deleting an account that used Sign in with Apple also revokes its Apple token, when Shelvr holds one. Shelvr started keeping that token with this release, so an account that last signed in before it has none: its deletion still removes everything, the revocation is skipped, and signing in again once stores a token.
-- Confirmation explains what is deleted (saves, places, identity) and that **App Store subscriptions are not cancelled** by account deletion. A user with an active subscription or trial also gets a **Manage subscription** button on that confirmation.
+- Confirmation explains what is deleted (saves, places, identity) and that **App Store subscriptions are not cancelled** by account deletion. The confirmation also has a **Manage subscription** button, shown to every user, which opens subscription management.
 - Deletion also removes the places the user added to shared lists and takes them off every list, as if they had left it.
 - After success the user is signed out.
 
@@ -90,7 +91,7 @@ Use these notes in App Store Connect when submitting Shelvr for review.
 
 - Sign-in: tappable **Terms** and **Privacy Policy** (https://tryshelvr.app/terms, https://tryshelvr.app/privacy).
 - Profile → Settings: Contact support, Restore purchases, Terms, and Privacy.
-- Paywall fallback (only on SDK/network failure): Terms and Privacy links plus retry.
+- Paywall fallback (only on SDK/network failure): a message and **Retry**. It offers no purchase. Terms and Privacy stay on sign-in and in Profile → Settings.
 
 ## Permissions
 
@@ -106,6 +107,7 @@ Shelvr does **not** record microphone audio and does not request microphone acce
 
 - Account email via Apple/Google.
 - Saved URLs, extracted page content and spoken words, and the places Gemini finds in them (AI runs automatically unless the account has a previously recorded opt-out).
+- Questions asked in Help & feedback and the recent chat, sent to Gemini to answer from Shelvr's guide, under the same AI permission.
 - Apple Maps receives place names to pin trip stops. The first plan uses bundled landmark thumbnails and activity icons. Showing the plan does not request the person’s location or look up its stops online.
 - Shared list members see the list's places and each other's first names.
 - Voters on a vote link: their choices and an optional first name, seen only by the person who sent the link and deleted with the link.
@@ -126,7 +128,7 @@ Shelvr does **not** record microphone audio and does not request microphone acce
 
 ## Before submitting
 
-- Run `pnpm run check` and test the signed production build on a physical iPhone.
+- Run `pnpm run check` and test the signed production build on a physical iPhone and iPad.
 - Confirm `EXPO_PUBLIC_REVENUECAT_IOS_KEY` and `POSTHOG_PROJECT_TOKEN` are set as secrets on the Xcode Cloud Release workflow.
 - Confirm the production Convex deployment has working Apple/Google OAuth, AI, and RevenueCat webhook configuration.
 - Confirm the Weekly and Annual subscriptions are attached to the submission, available in every intended territory, and render localized prices and renewal periods on the plan picker.
@@ -138,9 +140,9 @@ Shelvr does **not** record microphone audio and does not request microphone acce
 
 ## Paste-ready App Review notes
 
-Paste everything after this paragraph into App Review Information's notes. These notes cover iOS 1.0.17. App Store Connect allows 4,000 characters, and `tools/onboarding-sync.test.mjs` fails when the text after this paragraph is longer.
+Paste everything after this paragraph into App Review Information's notes. These notes cover iOS 1.0.18. App Store Connect allows 4,000 characters, and `tools/onboarding-sync.test.mjs` fails when the text after this paragraph is longer.
 
-In 1.0.17, onboarding suggests a plan for a date night or trip. Explore now includes search, and Calendar shows plans with city photos. If Sign in with Apple fails, the app explains how to retry or use Google.
+In 1.0.18, Shelvr runs natively on iPad. The app opens on a Map, and Go out plans a date or trip. Profile adds an invite code and Help & feedback.
 
 Shelvr is a private save-it-for-later app for Instagram Reels and TikToks. It uses AI to find the places a post names and file them under a city. It has no feed, no messaging and no public profiles. A user can share a plan or a Passport through an unlisted link, or invite people to a shared list.
 
@@ -156,14 +158,15 @@ Subscription testing:
 1. The RevenueCat paywall (Apple sandbox) follows onboarding. It has three screens: "Save the link. Shelvr does the filing.", "Get a heads-up before you pay" and "Pick a plan". Tap Continue, then See plans, then buy or start the trial with a sandbox account.
 2. Weekly and Annual (labelled Yearly) auto-renewing subscriptions are available. Annual includes a 7-day free trial for accounts that have not used one; Weekly has no trial.
 3. The plan picker shows the price, renewal terms, Restore, Terms and Privacy.
+4. After the paywall closes, a sheet with an invite code may open once ("Plan date nights together" after **Date nights**). Close dismisses it.
 
 Core review flow:
 
-1. Tap "Open my map" for the Map tab. The bottom tabs are Calendar, Map and Explore. Every tab has + and the Profile button at the top right.
-2. Tap +, then "Paste a link", paste an Instagram Reel or TikTok link and tap "Save". The save shows processing, then its places appear on the Map and under their city in Explore. With Pro, "Photo" on the same screen saves an image from the system photo picker.
-3. In Explore, tap "Cities", then a city to open its page: a map with a pin per place and a list of the places. Tap "Make a plan", then "Tonight", "Pick a day" or "A few days" for a day-by-day trip. Suggested places come from Apple Maps.
-4. Calendar shows the week's trips and saved date plans, and a day from today on offers "Plan a date". Explore also opens "Trips", "Collections" (shared lists), "Passport" and "All saves". Tap "Search your saves" at the top of Explore to search by place name and filter by city.
-5. Shelvr asks for location only when "Show my location" is tapped on the Map; Map works without it. It asks to add to Photos only when saving a Passport or city card image.
+1. Tap "Open my map" for the Map. The bar at the bottom has icons for the Library (bookmark), + and "Go out" (signpost). The Profile button is at the top right.
+2. Tap +, then "Paste a link", paste an Instagram Reel or TikTok link and tap "Save". It shows "Finding the spots…", then a map of the places found. With Pro, "Photo" on the + screen saves an image from the system photo picker.
+3. In the Library, tap a city under "Cities" to open its page: the places on a map and in a list, with "Plan a date" and "Plan a trip". Suggested places come from Apple Maps.
+4. "Go out" offers "Plan a date", "Plan a trip", "Pick a spot" and "View calendar". The Library also opens "Trips", "Collections" (shared lists), "Passport" and "All saves". Its magnifier searches saves by place name and city.
+5. Shelvr asks for location only when "Show my location" is tapped on the Map. It asks to add to Photos only when saving a Passport or city card image.
 
 Shared lists:
 
@@ -173,13 +176,13 @@ Share extension, Siri and iPhone Search:
 
 1. In Safari, Instagram or TikTok, tap Share on a post and choose Shelvr.
 2. In the Shortcuts app, run Shelvr's "Save a Link". The same action works through Siri.
-3. With Pro, saved items appear in iPhone Search. There is no widget in this version.
+3. With Pro, saved items appear in iPhone Search.
 
 Third-party AI:
 
-To find the places in a saved reel or TikTok, Shelvr sends its caption and spoken words to Google Gemini. Planning does not send the saved collection or visit history to Gemini.
+To find the places in a saved reel or TikTok, Shelvr sends its caption and spoken words to Google Gemini. Help & feedback sends the question and recent chat to Gemini, as it says on screen. Planning does not send the saved collection or visit history to Gemini.
 
 Account and support controls:
 
-- The Profile button opens Profile, which has Sign out. Profile > Settings has Contact support, Restore purchases, Manage subscription, Terms of Service, Privacy Policy and Delete account.
+- The Profile button opens Profile, which has "Invite friends", "Got an invite code?" (first 7 days), Help & feedback and Sign out. A friend who joins with the code and saves a place on their second day earns the inviter a free month of Pro (up to 3 in 12 months), granted by Shelvr's server with no payment. Profile > Settings has Contact support, Restore purchases, Manage subscription, Terms of Service, Privacy Policy and Delete account.
 - Delete account permanently removes the user's saves, places (shared list additions too), subscription record and authentication identity. It does not cancel an App Store subscription, which Apple manages.

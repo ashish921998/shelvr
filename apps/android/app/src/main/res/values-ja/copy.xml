@@ -377,7 +377,14 @@
     <string name="plan_failedTitle" formatted="false">プランを作れませんでした</string>
     <string name="plan_shareIntro" formatted="false">%{space}からの候補リスト：</string>
     <string name="plan_shareFooter" formatted="false">Shelvrで作成 %{url}</string>
-    <string name="plan_ask" formatted="false">誰かに聞く</string>
+    <string name="plan_helpPick" formatted="false">選ぶのを手伝って</string>
+    <string name="plan_pickHint" formatted="false">最大%{limit}か所まで選べます。友だちはアプリなしで投票できます。</string>
+    <string name="plan_yourSaves" formatted="false">保存した場所</string>
+    <string name="plan_shuffle" formatted="false">シャッフル</string>
+    <string name="plan_pickForMe" formatted="false">おまかせ</string>
+    <string name="plan_todayPick" formatted="false">今日のおすすめ</string>
+    <string name="plan_pickAgain" formatted="false">もう一度選ぶ</string>
+    <string name="plan_ask" formatted="false">友だちに聞く</string>
     <string name="plan_askText" formatted="false">どこに行く？行きたい場所に✓を付けてね：%{url}</string>
     <string name="plan_askFailedTitle" formatted="false">投票リンクを作成できませんでした</string>
     <plurals name="plan_voterCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
@@ -393,10 +400,18 @@
     <string name="plan_someoneWouldGo" formatted="false">誰かが%{place}に行きたいそうです。</string>
     <string name="plan_someoneWouldPass" formatted="false">誰かが%{place}をパスしました。</string>
     <string name="plan_askHint" formatted="false">リンクを送ると、相手が行きたい場所を選びます。</string>
-    <string name="plan_askBody" formatted="false">最大%{limit}か所まで選んでください。相手が行きたい場所に✓を付けると、ここに投票が表示されます。</string>
+    <string name="plan_askBody" formatted="false">最大%{limit}か所まで選んで、友だちに投票してもらいましょう。</string>
+    <string name="plan_voteConflict" formatted="false">友だちに聞くには、同じ保存元にある同名の場所を1か所だけ選んでください。</string>
+    <string name="plan_askSelected" formatted="false">%{limit}か所中%{selected}か所を選択中</string>
     <string name="plan_askSend" formatted="false">投票リンクを送る</string>
     <string name="plan_newLinkHint" formatted="false">場所を変えると新しいリンクになります。前のリンクの投票はここに表示されなくなります。</string>
     <string name="plan_shareLink" formatted="false">投票リンクを共有</string>
+    <string name="plan_results" formatted="false">投票結果</string>
+    <string name="plan_agreed" formatted="false">全員が行きたい場所</string>
+    <string name="plan_noMatch" formatted="false">全員一致の場所はありません</string>
+    <string name="plan_others" formatted="false">その他の場所</string>
+    <string name="plan_yesOf" formatted="false">%{total}人中%{yes}人が賛成</string>
+    <string name="plan_unanswered" formatted="false">未回答：%{number}人</string>
     <string name="plan_noVotesYet" formatted="false">まだ投票はありません</string>
     <string name="plan_votedPick" formatted="false">%{name}さんが%{place}に✓を付けました</string>
     <string name="plan_votedPass" formatted="false">%{name}さんが%{place}に✕を付けました</string>
@@ -935,7 +950,6 @@
     <string name="onboardingSummary_keep" formatted="false">マップを保存</string>
     <string name="onboardingSummary_keepPreview" formatted="false">マップを始める</string>
     <string name="onboardingSummary_bodyPreview" formatted="false">マップのプレビューです。リールをShelvrに共有すると、そのスポットがここに入ります。</string>
-    <string name="onboardingAllSet_title" formatted="false">準備ができました。</string>
     <string name="onboardingAllSet_bodyDate" formatted="false">%{city}のデートは、地図から始まります。</string>
     <string name="onboardingAllSet_bodyTrip" formatted="false">%{city}への旅は、地図から始まります。</string>
     <string name="onboardingAllSet_bodyShare" formatted="false">リールをShelvrに共有すると、スポットが地図に載ります。</string>
@@ -1068,6 +1082,7 @@
     <string name="tripPlanner_emptyTitle" formatted="false">まだ旅行はありません</string>
     <string name="tripPlanner_emptyBody" formatted="false">保存した場所から日ごとの旅程を作りましょう。</string>
     <string name="tripPlanner_tripTitle" formatted="false">%{city}旅行</string>
+    <string name="tripPlanner_noDates" formatted="false">日程未定</string>
     <string name="tripPlanner_dateRange" formatted="false">%{start}〜%{end}</string>
     <string name="tripPlanner_lengthWithDates" formatted="false">%{days}・%{dates}</string>
     <string name="tripPlanner_plannedDate" formatted="false">%{date}に作成</string>
@@ -1188,6 +1203,12 @@
         <item quantity="other">ほか%{formattedCount}件のスポット</item>
     </plurals>
     <string name="share_showLess" formatted="false">閉じる</string>
+    <plurals name="share_placesIn" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">%{city}の%{formattedCount}か所</item>
+    </plurals>
+    <plurals name="share_placesMapped" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">地図上の%{formattedCount}か所</item>
+    </plurals>
     <plurals name="spots_count" tools:ignore="ImpliedQuantity,UnusedQuantity">
         <item quantity="other">この保存から%{formattedCount}件のスポット</item>
     </plurals>
@@ -1197,6 +1218,11 @@
     <string name="spots_fixPlaces" formatted="false">場所が違う・足りない場合</string>
     <string name="spots_addMissing" formatted="false">足りない場所がある場合</string>
     <string name="spots_cityNotSet" formatted="false">都市が未設定</string>
+    <string name="spots_notOnMap" formatted="false">まだ地図にありません</string>
+    <string name="spots_placesFailed" formatted="false">一部の場所を読み込めませんでした</string>
+    <plurals name="spots_unmapped" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">%{formattedCount}件はまだ地図にありません</item>
+    </plurals>
     <string name="spots_showOnMap" formatted="false">地図で見る</string>
     <string name="placeCategory_restaurant" formatted="false">レストラン</string>
     <string name="placeCategory_foodMarket" formatted="false">食料品店</string>
@@ -1750,7 +1776,7 @@
     <string name="datePlan_when" formatted="false">日時</string>
     <string name="datePlan_startTime" formatted="false">開始時刻</string>
     <string name="datePlan_addTime" formatted="false">時刻を追加</string>
-    <string name="datePlan_timeNote" formatted="false">時刻は招待メッセージに入ります。カレンダーには日付が残ります。</string>
+    <string name="datePlan_timeNote" formatted="false">時刻は%{city}の現地時間です。時刻は招待メッセージに入り、このデートに保存されます。</string>
     <string name="datePlan_twoStops" formatted="false">2つのスポット</string>
     <string name="datePlan_reverse" formatted="false">順番を入れ替え</string>
     <string name="datePlan_unlockFirst" formatted="false">最初のスポットの固定を解除</string>
@@ -1767,14 +1793,32 @@
     <string name="friendInvite_row" formatted="false">友だちを招待</string>
     <string name="friendInvite_title" formatted="false">Shelvrを紹介してProをもらおう</string>
     <string name="friendInvite_body" formatted="false">コードをシェアしましょう。友だちがそのコードで登録し、2日目に場所を保存すると、Proが1か月無料になります。</string>
-    <string name="friendInvite_limit" formatted="false">1年に最大12か月までもらえます。</string>
+    <string name="friendInvite_limit" formatted="false">12か月間で最大3か月までもらえます。各枠は使ってから1年後にまた空きます。</string>
+    <string name="friendInvite_slotsSummary" formatted="false">過去12か月の無料月：%{cap}か月中%{claimed}か月を使用</string>
+    <string name="friendInvite_slotMonth" formatted="false">1か月</string>
+    <string name="friendInvite_slotClaimed" formatted="false">使用済み</string>
+    <string name="friendInvite_slotWaiting" formatted="false">2日目を待っています</string>
+    <string name="friendInvite_slotOpen" formatted="false">空き</string>
+    <string name="friendInvite_copyCode" formatted="false">コピー</string>
+    <string name="friendInvite_copied" formatted="false">コピーしました</string>
     <string name="friendInvite_alreadyPro" formatted="false">すでにProまたは無料トライアル中ですか？無料の1か月は現在のプランが終わってから始まるため、プランが自動更新されている間は表示されません。</string>
     <string name="friendInvite_codeLabel" formatted="false">あなたのコード</string>
     <string name="friendInvite_share" formatted="false">招待をシェア</string>
     <string name="friendInvite_shareMessage" formatted="false">Shelvrを使ってみて。リールやTikTokの場所を地図に保存できるよ。招待コードは %{code}：%{link}</string>
-    <plurals name="friendInvite_earnedCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
-        <item quantity="other">獲得した月数：%{formattedCount}</item>
-    </plurals>
+    <string name="friendInvite_titlePartner" formatted="false">デートの予定をふたりで</string>
+    <string name="friendInvite_bodyPartner" formatted="false">パートナーにコードを送りましょう。パートナーが登録して2日目に場所を保存すると、Proが1か月無料になります。</string>
+    <string name="friendInvite_sharePartner" formatted="false">パートナーを招待</string>
+    <string name="friendInvite_shareMessagePartner" formatted="false">ふたりのデートスポットをShelvrに保存してるよ。招待コード %{code} で参加してね：%{link}</string>
+    <string name="friendInvite_titleTripPartner" formatted="false">旅行の予定をふたりで</string>
+    <string name="friendInvite_shareMessageTripPartner" formatted="false">ふたりの旅行で行きたい場所をShelvrに保存してるよ。招待コード %{code} で参加してね：%{link}</string>
+    <string name="friendInvite_titleCrew" formatted="false">旅仲間をShelvrに誘おう</string>
+    <string name="friendInvite_bodyCrew" formatted="false">一緒に旅する友だちにコードを送りましょう。誰かが登録して2日目に場所を保存すると、Proが1か月無料になります。</string>
+    <string name="friendInvite_shareCrew" formatted="false">旅仲間を招待</string>
+    <string name="friendInvite_shareMessageCrew" formatted="false">旅行で行きたい場所をShelvrに保存してるよ。招待コード %{code} で参加してね：%{link}</string>
+    <string name="friendInvite_titleFamily" formatted="false">家族をShelvrに誘おう</string>
+    <string name="friendInvite_bodyFamily" formatted="false">家族にコードを送りましょう。誰かが登録して2日目に場所を保存すると、Proが1か月無料になります。</string>
+    <string name="friendInvite_shareFamily" formatted="false">家族を招待</string>
+    <string name="friendInvite_shareMessageFamily" formatted="false">家族旅行で行きたい場所をShelvrに保存してるよ。招待コード %{code} で参加してね：%{link}</string>
     <plurals name="friendInvite_waitingCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
         <item quantity="other">2日目を待っている友だち：%{formattedCount}人</item>
     </plurals>

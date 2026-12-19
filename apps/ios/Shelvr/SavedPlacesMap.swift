@@ -71,7 +71,9 @@ struct SavedPlacesMap: View {
     let overviewPlaces = scene.visible.filter(\.isSaved)
     MapCanvas(places: scene.visible, cameraCommand: cameraCommand, filters: scene.filters, opening: scene.opening,
       visited: scene.visited, selectedLabelID: selectedLabelID, copy: copy, topControlsHeight: topControlsHeight,
-      bottomControlsHeight: focusedSearch ? 0 : bottomControlsHeight + barHeight, locateFrame: searching ? nil : locateFrame,
+      bottomControlsHeight: focusedSearch ? 0 : bottomControlsHeight + barHeight,
+      attributionOverlap: searching || showsRetry ? 0 : ShelvrStyle.hitTarget / 2 + ShelvrStyle.Space.related,
+      locateFrame: searching ? nil : locateFrame,
       onArea: { updateDiscoverArea($0); viewport = $1 },
       onUserMove: cancelCameraRequests, onPick: openPlace, onCluster: { pinSheet = .cluster($0) },
       onEmptyTap: { selectedLabelID = nil })
@@ -279,6 +281,17 @@ struct SavedPlacesMap: View {
           resultsOpen = true
         }
       }
+      .background {
+        Rectangle()
+          .fill(.thinMaterial)
+          .mask {
+            LinearGradient(colors: [.black, .black, .black, .clear], startPoint: .top, endPoint: .bottom)
+          }
+          .padding(.horizontal, -ShelvrStyle.Space.screen)
+          .padding(.bottom, -ShelvrStyle.Space.focus)
+          .ignoresSafeArea(edges: .top)
+          .allowsHitTesting(false)
+      }
       filterStrip(scene, palette: palette).padding(.horizontal, -20)
     }
     .padding(.horizontal, 20)
@@ -322,8 +335,9 @@ struct SavedPlacesMap: View {
 
   private func mapFooter(_ scene: MapScene, selected: MapPlace?, complete: Bool?, discoverIsEmpty: Bool,
     palette: HomeChromePalette) -> some View {
-    VStack(spacing: 6) {
+    VStack(spacing: ShelvrStyle.Space.row) {
       if !searching {
+        locationControls(palette)
         if complete == false, scene.showsDiscover, !errors.contains("discover") {
           Text(copy("map.discoverZoomHint"))
             .font(.footnote.bold())
@@ -363,16 +377,17 @@ struct SavedPlacesMap: View {
           .padding(.horizontal, 20)
         }
       }
-      if !searching { bottomRow(palette) }
-      Color.clear.frame(height: 8)
     }
+    .padding(.bottom, ShelvrStyle.Space.related)
     .buttonStyle(HomeChromePressStyle())
     .animation(.snappy, value: selected?.id)
   }
 
-  private func bottomRow(_ palette: HomeChromePalette) -> some View {
+  private var showsRetry: Bool { !errors.isEmpty || libraryFailed }
+
+  private func locationControls(_ palette: HomeChromePalette) -> some View {
     HStack(spacing: 12) {
-      if !errors.isEmpty || libraryFailed {
+      if showsRetry {
         roundButton("arrow.clockwise", label: copy("common.retry"), palette: palette) {
           retry += 1
           discoverRequest = AreaRequest(area: discoverRequest.area)
@@ -698,22 +713,16 @@ struct SavedPlacesMap: View {
           .fixedSize(horizontal: true, vertical: false)
       }
       if let count {
-        Text(count.formatted()).font(.caption.bold()).monospacedDigit().foregroundStyle(palette.muted)
+        Text(count.formatted()).font(.caption.bold()).monospacedDigit().foregroundStyle(palette.foreground.opacity(0.85))
       }
     }
     .foregroundStyle(palette.foreground)
     .padding(.horizontal, 8).padding(.vertical, 4)
     .frame(minHeight: 30)
-    .background {
-      if selected {
-        Capsule().fill(palette.surface)
-        Capsule().fill(Color("AccentColor").opacity(0.24))
-      }
-    }
+    .mapChrome(Capsule(), palette: palette, selected: selected)
     .overlay {
       if selected { Capsule().strokeBorder(palette.primaryText, lineWidth: 1.25) }
     }
-    .mapChrome(Capsule(), palette: palette, solid: selected)
     .frame(minHeight: tapHeight ? 44 : nil).contentShape(Rectangle())
   }
 
@@ -783,12 +792,17 @@ extension MapPlace {
   var coordinate: CLLocationCoordinate2D { .init(latitude: lat, longitude: lng) }
 }
 
-private extension View {
+extension View {
   @ViewBuilder
-  func mapChrome(_ shape: some Shape, palette: HomeChromePalette, solid: Bool = false) -> some View {
-    if #available(iOS 26, *), !solid { glassEffect(.regular.interactive(), in: shape) }
-    else {
-      background(palette.frame, in: shape).overlay { if !solid { shape.stroke(palette.stroke) } }
+  func mapChrome(_ shape: some Shape, palette: HomeChromePalette, selected: Bool = false) -> some View {
+    if #available(iOS 26, *) {
+      glassEffect(.regular.tint(selected ? palette.honey.opacity(0.35) : nil).interactive(), in: shape)
+    } else {
+      background {
+        shape.fill(palette.frame)
+        if selected { shape.fill(palette.honey.opacity(0.24)) }
+      }
+        .overlay { if !selected { shape.stroke(palette.stroke) } }
         .shadow(color: palette.shadow.opacity(0.20), radius: 3, y: 2)
     }
   }

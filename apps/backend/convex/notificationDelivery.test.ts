@@ -1,8 +1,8 @@
 // @vitest-environment edge-runtime
 import translations from "./model/notificationTranslations.json";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { internal } from "./_generated/api";
-import { newConvexTest } from "./test.setup";
+import { api, internal } from "./_generated/api";
+import { newConvexTest, signedInUser } from "./test.setup";
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
@@ -341,6 +341,105 @@ describe("durable digest delivery", () => {
     ).toEqual(["token-a"]);
   });
 
+  it.each([
+    ["that stayed signed in", false],
+    ["that signed out first", true],
+  ])(
+    "keeps a device %s and registered again after its receipt said it was not registered",
+    async (_, signOut) => {
+      const t = newConvexTest();
+      const { t: me, userId } = await signedInUser(t);
+      const registrations = new Map<string, string>();
+      const register = (token: string) => {
+        const registrationId = crypto.randomUUID();
+        registrations.set(token, registrationId);
+        return me.mutation(api.notifications.registerDevice, {
+          token,
+          platform: "android",
+          installSecret: `install-${token}`,
+          registrationId,
+        });
+      };
+      await register("token-a");
+      await register("token-b");
+      const digestId = await t.run(async (ctx) => {
+        const preferences = await ctx.db
+          .query("notificationPreferences")
+          .withIndex("by_user", (q) => q.eq("userId", userId))
+          .unique();
+        await ctx.db.patch(preferences!._id, { weeklyShelfEnabled: true });
+        const itemId = await ctx.db.insert("items", {
+          userId,
+          type: "note",
+          status: "ready",
+          title: "A note",
+          tags: [],
+          searchText: "note",
+        });
+        return ctx.db.insert("weeklyDigests", {
+          userId,
+          weekStart: Date.now(),
+          createdAt: Date.now(),
+          itemIds: [itemId],
+          deliveryStatus: "pending",
+          deliveryNextAttemptAt: Date.now(),
+        });
+      });
+      const digest = () => t.run((ctx) => ctx.db.get(digestId));
+      const round = async () => {
+        const row = await digest();
+        if (row?.deliveryNextAttemptAt)
+          vi.setSystemTime(row.deliveryNextAttemptAt);
+        await t.action(internal.notificationDelivery.send, { digestId });
+      };
+      const enabled = async (token: string) =>
+        (
+          await t.run((ctx) =>
+            ctx.db
+              .query("notificationDevices")
+              .withIndex("by_token", (q) => q.eq("token", token))
+              .unique(),
+          )
+        )?.enabled;
+      vi.stubGlobal(
+        "fetch",
+        vi
+          .fn()
+          .mockResolvedValueOnce(
+            json([
+              { status: "ok", id: "ticket-a" },
+              { status: "ok", id: "ticket-b" },
+            ]),
+          )
+          .mockResolvedValueOnce(
+            json({
+              "ticket-a": {
+                status: "error",
+                details: { error: "DeviceNotRegistered" },
+              },
+            }),
+          )
+          .mockResolvedValueOnce(json({ "ticket-b": { status: "ok" } })),
+      );
+
+      await round();
+      if (signOut)
+        await t.mutation(api.notifications.unregisterInstallation, {
+          token: "token-a",
+          installSecret: "install-token-a",
+          registrationId: registrations.get("token-a")!,
+        });
+      await round();
+      expect(await enabled("token-a")).toBe(false);
+      await register("token-a");
+      await round();
+
+      expect(await digest()).toMatchObject({ deliveryStatus: "complete" });
+      expect(await enabled("token-a")).toBe(true);
+      expect(await enabled("token-b")).toBe(true);
+    },
+  );
+
   it("targets enabled devices when many disabled rows precede them", async () => {
     const { t, userId, digestId } = await seed([]);
     await t.run(async (ctx) => {
@@ -530,6 +629,52 @@ describe("durable digest delivery", () => {
       ],
     });
   });
+
+  it.each([
+    [
+      "a delivered receipt",
+      { status: "ok" },
+      "complete",
+      { state: "delivered" },
+    ],
+    [
+      "an unregistered device",
+      { status: "error", details: { error: "DeviceNotRegistered" } },
+      "failed",
+      { state: "failed", error: "DeviceNotRegistered" },
+    ],
+    [
+      "a receipt Expo would retry",
+      { status: "error", details: { error: "MessageRateExceeded" } },
+      "failed",
+      { state: "failed", error: "device_unavailable" },
+    ],
+  ])(
+    "reads a ticket issued before the device was turned off, without sending again: %s",
+    async (_, receipt, deliveryStatus, recipient) => {
+      const { t, digestId, digest, advance } = await seed();
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(json([{ status: "ok", id: "ticket-a" }]))
+        .mockResolvedValueOnce(json({ "ticket-a": receipt }));
+      vi.stubGlobal("fetch", fetchMock);
+      await t.action(internal.notificationDelivery.send, { digestId });
+      await t.run(async (ctx) => {
+        const device = await ctx.db
+          .query("notificationDevices")
+          .withIndex("by_token", (q) => q.eq("token", "token-a"))
+          .unique();
+        await ctx.db.patch(device!._id, { enabled: false });
+      });
+      await advance();
+      await t.action(internal.notificationDelivery.send, { digestId });
+      expect(await digest()).toMatchObject({
+        deliveryStatus,
+        deliveryRecipients: [{ token: "token-a", ...recipient }],
+      });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    },
+  );
 
   it("recovers an interrupted attempt after its lease and rejects stale completion", async () => {
     const { t, digestId, advance, digest } = await seed();
@@ -937,13 +1082,19 @@ describe("first-vote push", () => {
   const sent = (fetchMock: ReturnType<typeof vi.fn>) =>
     JSON.parse(fetchMock.mock.calls[0][1].body);
 
-  function stubExpo() {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValue(json([{ status: "ok", id: "ticket-a" }]));
+  const BUSY = { status: "error", message: "busy", details: { error: "busy" } };
+
+  function stubExpo(ticket: object = { status: "ok", id: "ticket-a" }) {
+    const fetchMock = vi.fn().mockResolvedValue(json([ticket]));
     vi.stubGlobal("fetch", fetchMock);
     return fetchMock;
   }
+
+  const removeLink = (link: Link) =>
+    link.t.run((ctx) => ctx.db.delete(link.shareId));
+  const removeSpace = (link: Link) =>
+    link.t.run((ctx) => ctx.db.delete(link.spaceId));
+  const pausePushes = async () => vi.stubEnv("PLAN_VOTE_PUSH_ENABLED", "false");
 
   it("names the first voter and the place, and opens the city", async () => {
     const link = await voteLink();
@@ -1024,24 +1175,14 @@ describe("first-vote push", () => {
   });
 
   it.each<[string, (link: Link) => Promise<unknown>]>([
-    ["link_gone", (link) => link.t.run((ctx) => ctx.db.delete(link.shareId))],
-    [
-      "link_gone",
-      (link) =>
-        link.t.run(async (ctx) => {
-          const share = await ctx.db.get(link.shareId);
-          await ctx.db.delete(share!.spaceId);
-        }),
-    ],
+    ["link_gone", removeLink],
+    ["link_gone", removeSpace],
     [
       "owner_unavailable",
       (link) =>
         link.t.run((ctx) => ctx.db.patch(link.userId, { deleting: true })),
     ],
-    [
-      "pushes_paused",
-      async () => vi.stubEnv("PLAN_VOTE_PUSH_ENABLED", "false"),
-    ],
+    ["pushes_paused", pausePushes],
     [
       "notifications_disabled",
       (link) =>
@@ -1130,16 +1271,7 @@ describe("first-vote push", () => {
   it("closes a push already sent once when its owner is gone, with no send event", async () => {
     const link = await voteLink();
     await link.vote("maya", ["p0"], [], "Maya");
-    vi.stubGlobal(
-      "fetch",
-      vi
-        .fn()
-        .mockResolvedValue(
-          json([
-            { status: "error", message: "busy", details: { error: "busy" } },
-          ]),
-        ),
-    );
+    stubExpo(BUSY);
     await link.send();
     expect((await link.notice()).deliveryRecipients).toHaveLength(1);
 
@@ -1150,6 +1282,53 @@ describe("first-vote push", () => {
       deliveryStatus: "failed",
       deliveryError: "owner_unavailable",
     });
+    expect(await link.telemetry()).toEqual([]);
+  });
+
+  async function closedAfterTicket(remove: (link: Link) => Promise<unknown>) {
+    const link = await voteLink();
+    await link.vote("maya", ["p0"], [], "Maya");
+    const fetchMock = stubExpo();
+    await link.send();
+    const ticketed = await link.notice();
+    expect(ticketed).toMatchObject({
+      deliveryStatus: "pending",
+      deliveryRecipients: [{ state: "receipt", ticketId: "ticket-a" }],
+    });
+
+    await remove(link);
+    await link.send();
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const closed = await link.notice();
+    expect(closed).toMatchObject({
+      deliveryStatus: "complete",
+      deliveryError: "link_gone",
+      deliveredAt: Date.now(),
+      deliverySentAt: ticketed.deliverySentAt,
+    });
+    expect(closed.deliveryNextAttemptAt).toBeUndefined();
+    return { link, closed };
+  }
+
+  it("counts a push Expo accepted as delivered when the link's space is gone", async () => {
+    const { link, closed } = await closedAfterTicket(removeSpace);
+
+    expect((await link.telemetry()).map((job) => job.args[0])).toEqual([
+      {
+        userId: link.userId,
+        notificationId: closed._id,
+        kind: "plan_vote",
+        itemCount: 1,
+        delivered: true,
+        sentAt: closed.deliverySentAt,
+      },
+    ]);
+  });
+
+  it("counts a push Expo accepted as delivered, with no send event, when the link is gone", async () => {
+    const { link } = await closedAfterTicket(removeLink);
+
     expect(await link.telemetry()).toEqual([]);
   });
 
@@ -1164,28 +1343,22 @@ describe("first-vote push", () => {
     expect(await link.notice()).toMatchObject({ deliveryStatus: "pending" });
   });
 
-  it("reports a close that follows an attempt", async () => {
+  it.each<[string, (link: Link) => Promise<unknown>]>([
+    ["pushes_paused", pausePushes],
+    ["link_gone", removeSpace],
+  ])("reports a %s close that follows an attempt", async (error, arrange) => {
     const link = await voteLink();
     await link.vote("maya", ["p0"], [], "Maya");
-    vi.stubGlobal(
-      "fetch",
-      vi
-        .fn()
-        .mockResolvedValue(
-          json([
-            { status: "error", message: "busy", details: { error: "busy" } },
-          ]),
-        ),
-    );
+    stubExpo(BUSY);
     await link.send();
     expect(await link.notice()).toMatchObject({ deliveryStatus: "pending" });
 
-    vi.stubEnv("PLAN_VOTE_PUSH_ENABLED", "false");
+    await arrange(link);
     await link.send();
 
     expect(await link.notice()).toMatchObject({
       deliveryStatus: "failed",
-      deliveryError: "pushes_paused",
+      deliveryError: error,
     });
     const jobs = await link.telemetry();
     expect(jobs).toHaveLength(1);

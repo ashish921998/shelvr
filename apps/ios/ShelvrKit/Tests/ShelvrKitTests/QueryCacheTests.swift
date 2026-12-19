@@ -154,3 +154,46 @@ struct QueryCacheTests {
   #expect(sources.cached["sharedLists:getSharedList"] == nil)
   #expect(sources.cached["tripPlannerData:getSharedTripPlan"] == nil)
 }
+
+private let staleMapRows = #"[{"itemId":"old","name":"Old","lat":38.7,"lng":-9.1,"city":"Lisbon","kinds":[]}]"#
+private let liveMapRows = #"[{"itemId":"new","name":"New","lat":41.1,"lng":-8.6,"city":"Porto","kinds":[]}]"#
+
+@MainActor private func mapPlacesBackend(stale: Bool, ffi: any MobileConvexClientProtocol = OfflineFFI()) async throws -> Backend {
+  let vault = MemoryVault(AuthTokens(token: jwt(lifetime: 3600, subject: "alice|s1"), refreshToken: "refresh-alice"))
+  let session = AuthSession(transport: FakeTransport([.held(SignInResponse(tokens: nil), until: Gate())]), vault: vault,
+    launchRefreshWait: .milliseconds(50))
+  let cache = QueryCache(directory: URL.temporaryDirectory.appending(path: "query-cache-\(UUID().uuidString)"))
+  let backend = try offlineBackend(session, cache: cache, ffi: ffi)
+  await backend.start()
+  if stale {
+    cache.write(Data(staleMapRows.utf8), account: "alice", key: try #require(QueryCache.key("mapPlaces:listMapPlaces", args: [:])))
+    cache.flush()
+  }
+  return backend
+}
+
+@MainActor @Test(.timeLimit(.minutes(1))) func currentSavedMapPlacesWaitsForTheServerOverAStaleCache() async throws {
+  let backend = try await mapPlacesBackend(stale: true, ffi: LiveRowsFFI(liveMapRows))
+  let fetched = try #require(try await backend.currentSavedMapPlaces(within: 30))
+  #expect(fetched.cached == false)
+  #expect(fetched.value.map(\.city) == ["Porto"])
+}
+
+@MainActor @Test(.timeLimit(.minutes(1))) func currentSavedMapPlacesFallsBackToTheCacheWhenTheServerIsSilent() async throws {
+  let backend = try await mapPlacesBackend(stale: true)
+  let fetched = try #require(try await backend.currentSavedMapPlaces(within: 0.3))
+  #expect(fetched.cached == true)
+  #expect(fetched.value.map(\.city) == ["Lisbon"])
+}
+
+@MainActor @Test(.timeLimit(.minutes(1))) func currentSavedMapPlacesKeepsTheCacheWhenTheServerAnswersAfterTheDeadline() async throws {
+  let backend = try await mapPlacesBackend(stale: true, ffi: LiveRowsFFI(after: .seconds(2), liveMapRows))
+  let fetched = try #require(try await backend.currentSavedMapPlaces(within: 0.3))
+  #expect(fetched.cached == true)
+  #expect(fetched.value.map(\.city) == ["Lisbon"])
+}
+
+@MainActor @Test(.timeLimit(.minutes(1))) func currentSavedMapPlacesIsNilWithNoCacheAndNoServer() async throws {
+  let backend = try await mapPlacesBackend(stale: false)
+  #expect(try await backend.currentSavedMapPlaces(within: 0.3) == nil)
+}

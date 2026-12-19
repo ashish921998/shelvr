@@ -150,11 +150,7 @@ async function liveRecipients(
   stored: Recipient[] | undefined,
   include: (device: Doc<"notificationDevices">) => boolean = () => true,
 ): Promise<{ recipients: Recipient[]; registrations: Registration[] }> {
-  const { enabled, selected: devices } = await enabledDevices(
-    ctx,
-    userId,
-    include,
-  );
+  const devices = await enabledDevices(ctx, userId, include);
   const registrations = devices.map(
     ({ token, registrationId, nativeToken, nativeKind }) => ({
       token,
@@ -164,7 +160,6 @@ async function liveRecipients(
     }),
   );
   const tokens = new Set(devices.map((device) => device.token));
-  const ticketed = new Set(enabled.map((device) => device.token));
   const recipients = (
     stored ??
     devices.map((device) => ({
@@ -173,8 +168,7 @@ async function liveRecipients(
       state: "pending" as const,
     }))
   ).map((recipient): Recipient => {
-    const reachable = recipient.state === "receipt" ? ticketed : tokens;
-    if (awaitingOutcome(recipient) && !reachable.has(recipient.token)) {
+    if (recipient.state === "pending" && !tokens.has(recipient.token)) {
       return {
         token: recipient.token,
         locale: recipient.locale,
@@ -253,10 +247,20 @@ type Registration = Infer<typeof registrationValidator>;
 async function releaseUnregistered(
   ctx: MutationCtx,
   userId: string,
+  stored: Recipient[] | undefined,
   recipients: Recipient[],
 ) {
+  const released = new Set(
+    (stored ?? []).flatMap((recipient) =>
+      recipient.error === "DeviceNotRegistered" ? [recipient.token] : [],
+    ),
+  );
   for (const recipient of recipients) {
-    if (recipient.error !== "DeviceNotRegistered") continue;
+    if (
+      recipient.error !== "DeviceNotRegistered" ||
+      released.has(recipient.token)
+    )
+      continue;
     const device = await ctx.db
       .query("notificationDevices")
       .withIndex("by_token", (q) => q.eq("token", recipient.token))
@@ -323,37 +327,47 @@ function firstSendAt(
   return recorded ?? (recipients.some(reachedDevice) ? now : undefined);
 }
 
+type Attempted = {
+  deliveryRecipients?: Recipient[];
+  deliverySentAt?: number;
+};
+
+function closed(row: Attempted, deliveryError: string, now: number): Closed {
+  const attempted = row.deliveryRecipients ?? [];
+  const delivered = attempted.some(reachedDevice);
+  const sentAt = firstSendAt(row.deliverySentAt, attempted, now);
+  return {
+    deliveryStatus: delivered ? "complete" : "failed",
+    deliveryNextAttemptAt: undefined,
+    deliveredAt: delivered ? now : undefined,
+    deliveryError,
+    ...(sentAt !== undefined && { deliverySentAt: sentAt }),
+  };
+}
+
 async function closeBetweenAttempts(
   ctx: MutationCtx,
   close: (fields: Closed) => Promise<void>,
-  attempted: Recipient[] | undefined,
+  row: Attempted,
   deliveryError: string,
   event: {
     userId: string;
     notificationId: string;
     kind: string;
     itemCount: number;
-    sentAt?: number;
   },
 ) {
   const now = Date.now();
-  const delivered = attempted?.some(reachedDevice) ?? false;
-  const sentAt = firstSendAt(event.sentAt, attempted ?? [], now);
-  await close({
-    deliveryStatus: delivered ? "complete" : "failed",
-    deliveryNextAttemptAt: undefined,
-    deliveredAt: delivered ? now : undefined,
-    deliveryError,
-    ...(sentAt !== undefined && { deliverySentAt: sentAt }),
-  });
-  if (attempted !== undefined)
+  const fields = closed(row, deliveryError, now);
+  await close(fields);
+  if (row.deliveryRecipients !== undefined)
     await ctx.scheduler.runAfter(0, internal.analytics.captureNotification, {
       userId: event.userId,
       notificationId: event.notificationId,
       kind: event.kind,
       itemCount: event.itemCount,
-      delivered,
-      sentAt: sentAt ?? now,
+      delivered: fields.deliveryStatus === "complete",
+      sentAt: fields.deliverySentAt ?? now,
     });
 }
 
@@ -394,14 +408,13 @@ export const claim = internalMutation({
       closeBetweenAttempts(
         ctx,
         (fields) => ctx.db.patch(digestId, fields),
-        digest.deliveryRecipients,
+        digest,
         deliveryError,
         {
           userId: digest.userId,
           notificationId: digestId,
           kind: NOTIFICATION_KIND,
           itemCount: digest.itemIds.length,
-          sentAt: digest.deliverySentAt,
         },
       );
     if (!preferences?.weeklyShelfEnabled) {
@@ -470,7 +483,12 @@ export const finish = internalMutation({
       digest.deliveryAttempts !== args.attempt
     )
       return null;
-    await releaseUnregistered(ctx, digest.userId, args.recipients);
+    await releaseUnregistered(
+      ctx,
+      digest.userId,
+      digest.deliveryRecipients,
+      args.recipients,
+    );
     const now = Date.now();
     const { status, fields } = settle(
       args.recipients,
@@ -744,14 +762,13 @@ export const claimReminder = internalMutation({
       closeBetweenAttempts(
         ctx,
         (fields) => ctx.db.patch(reminderId, fields),
-        reminder.deliveryRecipients,
+        reminder,
         deliveryError,
         {
           userId: reminder.userId,
           notificationId: reminderId,
           kind: reminderNotificationKind(reminder.kind),
           itemCount: 1,
-          sentAt: reminder.deliverySentAt,
         },
       );
     if (
@@ -846,7 +863,12 @@ export const finishReminder = internalMutation({
       reminder.deliveryAttempts !== args.attempt
     )
       return null;
-    await releaseUnregistered(ctx, reminder.userId, args.recipients);
+    await releaseUnregistered(
+      ctx,
+      reminder.userId,
+      reminder.deliveryRecipients,
+      args.recipients,
+    );
     const now = Date.now();
     const { status, fields } = settle(
       args.recipients,
@@ -954,14 +976,13 @@ export const claimTripEve = internalMutation({
       closeBetweenAttempts(
         ctx,
         (fields) => ctx.db.patch(reminderId, fields),
-        reminder.deliveryRecipients,
+        reminder,
         deliveryError,
         {
           userId: reminder.userId,
           notificationId: reminderId,
           kind: TRIP_EVE_KIND,
           itemCount: count,
-          sentAt: reminder.deliverySentAt,
         },
       );
     if (
@@ -1045,7 +1066,12 @@ export const finishTripEve = internalMutation({
       reminder.deliveryAttempts !== args.attempt
     )
       return null;
-    await releaseUnregistered(ctx, reminder.userId, args.recipients);
+    await releaseUnregistered(
+      ctx,
+      reminder.userId,
+      reminder.deliveryRecipients,
+      args.recipients,
+    );
     const now = Date.now();
     const { status, fields } = settle(
       args.recipients,
@@ -1176,23 +1202,31 @@ export const claimPlanVote = internalMutation({
     )
       return null;
     const share = await ctx.db.get(notice.shareId);
-    const linkGone = () =>
-      ctx.db.patch(noticeId, {
-        deliveryStatus: "failed",
-        deliveryNextAttemptAt: undefined,
-        deliveryError: "link_gone",
-      });
     if (share === null) {
-      await linkGone();
+      await ctx.db.patch(noticeId, closed(notice, "link_gone", now));
       return null;
     }
     if ((await liveOwner(ctx, share.userId)) === null) {
       await ctx.db.patch(noticeId, OWNER_UNAVAILABLE);
       return null;
     }
+    const votes = await shareVotes(ctx, share._id);
+    const fail = (deliveryError: string) =>
+      closeBetweenAttempts(
+        ctx,
+        (fields) => ctx.db.patch(noticeId, fields),
+        notice,
+        deliveryError,
+        {
+          userId: share.userId,
+          notificationId: noticeId,
+          kind: PLAN_VOTE_KIND,
+          itemCount: votes.length,
+        },
+      );
     const space = await ctx.db.get(share.spaceId);
     if (space === null || space.userId !== share.userId) {
-      await linkGone();
+      await fail("link_gone");
       return null;
     }
     const preferences = await ctx.db
@@ -1200,7 +1234,6 @@ export const claimPlanVote = internalMutation({
       .withIndex("by_user", (q) => q.eq("userId", share.userId))
       .unique();
     const live = await liveSharePlaces(ctx, share);
-    const votes = await shareVotes(ctx, share._id);
     const newest =
       share.city === undefined
         ? null
@@ -1210,20 +1243,6 @@ export const claimPlanVote = internalMutation({
       notice.voterId,
       live.map(({ place }) => place),
     );
-    const fail = (deliveryError: string) =>
-      closeBetweenAttempts(
-        ctx,
-        (fields) => ctx.db.patch(noticeId, fields),
-        notice.deliveryRecipients,
-        deliveryError,
-        {
-          userId: share.userId,
-          notificationId: noticeId,
-          kind: PLAN_VOTE_KIND,
-          itemCount: votes.length,
-          sentAt: notice.deliverySentAt,
-        },
-      );
     const reason = planVoteRefusal({
       live: planVotePushLive(),
       disabled: preferences !== null && !remindersOn(preferences),
@@ -1282,7 +1301,12 @@ export const finishPlanVote = internalMutation({
       return null;
     const share = await ctx.db.get(notice.shareId);
     if (share !== null) {
-      await releaseUnregistered(ctx, share.userId, args.recipients);
+      await releaseUnregistered(
+        ctx,
+        share.userId,
+        notice.deliveryRecipients,
+        args.recipients,
+      );
     }
     const now = Date.now();
     const { status, fields } = settle(

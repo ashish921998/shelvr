@@ -167,11 +167,20 @@ private extension ShelvrStyle.Radius {
 }
 
 private enum SharePalette {
-  static let gold = color(0xEDAD45)
-  static let ink = color(0x2B2418)
-  static let surface = color(0xFFF9EB)
-  static let success = color(0x2F805D)
-  static let background = color(0xF1EBE3)
+  static let paper = dynamic(0xF1EBE3, 0x171512)
+  static let surface = dynamic(0xFFFDF8, 0x25221D)
+  static let text = dynamic(0x2B2418, 0xF3EEE6)
+  static let muted = dynamic(0x6F6455, 0xA8A093)
+  static let ink = dynamic(0x1E1B16, 0xF3EEE6)
+  static let onInk = dynamic(0xFFFFFF, 0x171512)
+  static let accentText = dynamic(0x935D09, 0xF0B860)
+  static let border = dynamic(0xECE3D1, 0x3D382F)
+  static let honey = color(0xE6A23C)
+
+  private static func dynamic(_ light: UInt32, _ dark: UInt32) -> Color {
+    let light = UIColor(color(light)), dark = UIColor(color(dark))
+    return Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? dark : light })
+  }
 
   private static func color(_ rgb: UInt32) -> Color {
     Color(.sRGB, red: Double(rgb >> 16) / 255, green: Double(rgb >> 8 & 255) / 255, blue: Double(rgb & 255) / 255)
@@ -187,16 +196,20 @@ private struct ShareSheet: View {
   let retryInput: () -> Void
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var expanded = false
-  private let gold = SharePalette.gold
-  private let ink = SharePalette.ink
 
   private var result: ShareResult? { model.state.result }
-
 
   private var title: String { model.state.title(copy) }
 
   private var announcement: String {
-    [title, model.state.detail(copy)].compactMap { $0 }.joined(separator: " ")
+    [title, model.detail(copy)].compactMap { $0 }.joined(separator: " ")
+  }
+
+  private var isWorking: Bool {
+    switch model.state {
+    case .reading, .sending, .checking, .finding, .searchingPlaces: true
+    default: false
+    }
   }
 
   var body: some View {
@@ -208,22 +221,10 @@ private struct ShareSheet: View {
         }.ignoresSafeArea().accessibilityHidden(true)
         Color.black.opacity(0.27).ignoresSafeArea()
       } else {
-        SharePalette.background.ignoresSafeArea()
+        Color.black.opacity(0.27).ignoresSafeArea().accessibilityHidden(true)
       }
-      VStack(alignment: .leading, spacing: 16) {
-        HStack(spacing: 8) {
-          if let path = Bundle.main.path(forResource: "icon", ofType: "png"), let icon = UIImage(contentsOfFile: path) {
-            Image(uiImage: icon).resizable().frame(width: 27, height: 27).clipShape(.rect(cornerRadius: ShelvrStyle.Radius.logo))
-              .accessibilityHidden(true)
-          }
-          Text(verbatim: "Shelvr").font(.headline)
-          Spacer()
-          Button(action: model.close) {
-            Image(systemName: "xmark").font(.subheadline.bold())
-              .frame(width: 32, height: 32).background(ink.opacity(0.07), in: Circle())
-              .frame(width: 44, height: 44)
-          }.accessibilityLabel(copy("common.close"))
-        }
+      VStack(alignment: .leading, spacing: ShelvrStyle.Space.inset) {
+        header
         ViewThatFits(in: .vertical) {
           details.fixedSize(horizontal: false, vertical: true)
           ScrollView { details }
@@ -233,31 +234,35 @@ private struct ShareSheet: View {
           Button {
             withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { expanded.toggle() }
           } label: {
-            HStack(spacing: 6) {
+            HStack(spacing: ShelvrStyle.Space.tight) {
               Text(expanded ? copy("share.showLess") : copy("share.moreSpots", count: result.hiddenCount))
               Image(systemName: "chevron.down").font(.caption.bold()).rotationEffect(.degrees(expanded ? 180 : 0))
+                .accessibilityHidden(true)
             }
             .font(.subheadline.weight(.semibold))
-            .frame(maxWidth: .infinity, minHeight: 44)
-            .background(gold.opacity(0.13), in: .rect(cornerRadius: ShelvrStyle.Radius.tile))
+            .foregroundStyle(SharePalette.accentText)
+            .frame(maxWidth: .infinity, minHeight: ShelvrStyle.hitTarget)
           }
         }
         if let button = model.button {
+          let disabled = model.state.isPlaces && picks.chosen.isEmpty
           Button { model.dispatch(button, publish: publish, retryInput: retryInput) } label: {
-            Text(button.action.label(copy)).font(.headline).frame(maxWidth: .infinity, minHeight: 52)
-              .background(gold, in: .rect(cornerRadius: ShelvrStyle.Radius.action))
+            Text(button.action.label(copy)).font(.headline).foregroundStyle(SharePalette.onInk)
+              .frame(maxWidth: .infinity, minHeight: ShelvrStyle.compactPrimaryHeight)
+              .background(SharePalette.ink, in: Capsule())
+              .opacity(disabled ? 0.4 : 1)
           }
-          .disabled(model.state.isPlaces && picks.chosen.isEmpty)
+          .disabled(disabled)
         }
         if case .checkAgain = model.state.action {
-          Button(copy("common.done"), action: model.close).frame(minHeight: ShelvrStyle.hitTarget)
+          Button(copy("common.done"), action: model.close).font(.headline).foregroundStyle(SharePalette.text)
+            .frame(maxWidth: .infinity, minHeight: ShelvrStyle.hitTarget)
         }
       }
-      .padding(.horizontal, 22).padding(.top, 12).padding(.bottom, 12)
-      .foregroundStyle(ink)
-      .background(SharePalette.surface
-        .clipShape(.rect(topLeadingRadius: ShelvrStyle.Radius.sheet, topTrailingRadius: ShelvrStyle.Radius.sheet)).ignoresSafeArea(edges: .bottom)
-        .shadow(color: ink.opacity(0.15), radius: 16, y: -3))
+      .padding(.horizontal, ShelvrStyle.Space.screen).padding(.top, 10).padding(.bottom, ShelvrStyle.Space.related)
+      .foregroundStyle(SharePalette.text)
+      .background(SharePalette.paper
+        .clipShape(.rect(topLeadingRadius: ShelvrStyle.Radius.sheet, topTrailingRadius: ShelvrStyle.Radius.sheet)).ignoresSafeArea(edges: .bottom))
       .onChange(of: announcement) { _, status in
         switch model.state {
         case .finding, .pending, .unknown, .progressUnavailable, .failed, .empty, .skipped, .found, .places, .noPlace, .searchFailed:
@@ -270,45 +275,91 @@ private struct ShareSheet: View {
     }
   }
 
-  private var details: some View {
-    VStack(alignment: .leading, spacing: 14) {
-      HStack {
-        switch model.state {
-        case .reading, .sending, .checking, .finding, .searchingPlaces: ProgressView().tint(ink)
-        default: EmptyView()
-        }
-        Text(title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
-          .contentTransition(.identity)
+  private var header: some View {
+    HStack(spacing: ShelvrStyle.Space.related) {
+      if let path = Bundle.main.path(forResource: "icon", ofType: "png"), let icon = UIImage(contentsOfFile: path) {
+        Image(uiImage: icon).resizable().frame(width: 27, height: 27).clipShape(.rect(cornerRadius: ShelvrStyle.Radius.logo))
+          .accessibilityHidden(true)
       }
-      if let detail = model.state.detail(copy) { Text(detail) }
+      Text(verbatim: "Shelvr").font(.headline)
+      Spacer()
+      Button(action: model.close) {
+        Image(systemName: "xmark").font(.subheadline.bold()).foregroundStyle(SharePalette.text)
+          .frame(width: ShelvrStyle.hitTarget, height: ShelvrStyle.hitTarget)
+          .background(SharePalette.surface, in: Circle())
+      }.accessibilityLabel(copy("common.close"))
+    }
+  }
+
+  private var details: some View {
+    VStack(alignment: .leading, spacing: ShelvrStyle.Space.screen) {
+      VStack(alignment: .leading, spacing: ShelvrStyle.Space.related) {
+        Text(title).font(.custom("BricolageGrotesque-DisplayBold", size: 34, relativeTo: .largeTitle)).tracking(-1)
+          .accessibilityAddTraits(.isHeader)
+          .contentTransition(.identity)
+        if let detail = model.detail(copy) {
+          Text(detail).font(.subheadline).foregroundStyle(SharePalette.muted)
+        }
+        if isWorking { WorkingBar(reduceMotion: reduceMotion).padding(.top, ShelvrStyle.Space.related) }
+      }
       if case .places(let places) = model.state {
-        ForEach(places, id: \.self) { place in placeRow(place) }
+        card {
+          ForEach(places.indices, id: \.self) { index in
+            placeRow(places[index]).overlay(alignment: .top) { if index > 0 { separator } }
+          }
+        }
       }
       if let result {
         let spots = result.visibleSpots(expanded: expanded)
-        ForEach(spots.indices, id: \.self) { index in
-          let spot = spots[index]
-          HStack(spacing: 14) {
-            Group {
-              if let emoji = spot.emoji { Text(emoji).accessibilityHidden(true) } else { Image(systemName: "mappin.and.ellipse") }
-            }
-            .font(.title2).frame(width: 50, height: 50)
-            .background(gold.opacity(0.22), in: .rect(cornerRadius: ShelvrStyle.Radius.tile))
-            VStack(alignment: .leading, spacing: 3) {
-              Text(spot.name).font(.headline)
-              if let city = spot.city { Text(city).font(.subheadline).foregroundStyle(ink.opacity(0.72)) }
-            }
-            Spacer()
-            if !result.isSearching {
-              Image(systemName: "checkmark.circle.fill").foregroundStyle(SharePalette.success)
-            }
-          }.accessibilityElement(children: .combine).transition(.opacity)
-        }
-        ForEach(0..<result.skeletonCount, id: \.self) { _ in
-          skeleton.transition(.opacity)
+        card {
+          ForEach(Array(spots.enumerated()), id: \.offset) { index, spot in
+            row(glyph: spot.emoji, name: spot.name, line: line(for: spot, in: result))
+              .accessibilityElement(children: .combine)
+              .overlay(alignment: .top) { if index > 0 { separator } }
+              .transition(.opacity)
+          }
+          ForEach(0..<result.skeletonCount, id: \.self) { _ in
+            skeleton.overlay(alignment: .top) { separator }.transition(.opacity)
+          }
         }
       }
     }.frame(maxWidth: .infinity, alignment: .leading)
+  }
+
+  private func line(for spot: ShareResult.Spot, in result: ShareResult) -> String? {
+    if result.mappedCount > 0, !spot.isMapped { return copy("spots.notOnMap") }
+    let parts = [copy.placeCategory(spot.category), spot.city].compactMap { $0 }
+    return parts.isEmpty ? nil : parts.joined(separator: " · ")
+  }
+
+  private func card(@ViewBuilder _ rows: () -> some View) -> some View {
+    VStack(spacing: 0) { rows() }
+      .background(SharePalette.surface, in: .rect(cornerRadius: ShelvrStyle.Radius.card))
+  }
+
+  private var separator: some View {
+    Rectangle().fill(SharePalette.border).frame(height: 1)
+      .padding(.leading, ShelvrStyle.Space.inset + ShelvrStyle.tileSide + ShelvrStyle.Space.row)
+  }
+
+  private func row(glyph: String?, name: String, line: String?, @ViewBuilder accessory: () -> some View = { EmptyView() }) -> some View {
+    HStack(spacing: ShelvrStyle.Space.row) {
+      Group {
+        if let glyph { Text(glyph).font(.title2) }
+        else { Image(systemName: "mappin.and.ellipse").font(.title3).foregroundStyle(SharePalette.muted) }
+      }
+      .accessibilityHidden(true)
+      .frame(width: ShelvrStyle.tileSide, height: ShelvrStyle.tileSide)
+      .background(SharePalette.paper, in: .rect(cornerRadius: ShelvrStyle.Radius.tile, style: .continuous))
+      VStack(alignment: .leading, spacing: 2) {
+        Text(name).font(.headline.bold())
+        if let line { Text(line).font(.subheadline).foregroundStyle(SharePalette.muted).lineLimit(2) }
+      }
+      .multilineTextAlignment(.leading)
+      Spacer(minLength: 0)
+      accessory()
+    }
+    .padding(.horizontal, ShelvrStyle.Space.inset).padding(.vertical, ShelvrStyle.Space.row)
   }
 
   private func placeRow(_ place: PickedPlace) -> some View {
@@ -316,21 +367,10 @@ private struct ShareSheet: View {
     return Button {
       if chosen { picks.chosen.remove(place) } else { picks.chosen.insert(place) }
     } label: {
-      HStack(spacing: 14) {
-        Group {
-          if let emoji = PlaceGlyph.emoji(category: place.category, cuisine: nil) { Text(emoji) } else { Image(systemName: "mappin.and.ellipse") }
-        }
-        .font(.title2).frame(width: 50, height: 50)
-        .background(gold.opacity(0.22), in: .rect(cornerRadius: ShelvrStyle.Radius.tile))
-        .accessibilityHidden(true)
-        VStack(alignment: .leading, spacing: 3) {
-          Text(place.name).font(.headline)
-          Text(place.address ?? place.city).font(.subheadline).foregroundStyle(ink.opacity(0.72)).lineLimit(2)
-        }
-        .multilineTextAlignment(.leading)
-        Spacer()
+      row(glyph: PlaceGlyph.emoji(category: place.category, cuisine: nil), name: place.name, line: place.address ?? place.city) {
         Image(systemName: chosen ? "checkmark.circle.fill" : "circle").font(.title3)
-          .foregroundStyle(chosen ? SharePalette.success : ink.opacity(0.35))
+          .foregroundStyle(chosen ? SharePalette.ink : SharePalette.muted)
+          .accessibilityHidden(true)
       }
       .contentShape(Rectangle())
     }
@@ -340,18 +380,36 @@ private struct ShareSheet: View {
   }
 
   private var skeleton: some View {
-    HStack(spacing: 14) {
-      RoundedRectangle(cornerRadius: ShelvrStyle.Radius.tile).frame(width: 50, height: 50)
-      VStack(alignment: .leading, spacing: 8) {
+    HStack(spacing: ShelvrStyle.Space.row) {
+      RoundedRectangle(cornerRadius: ShelvrStyle.Radius.tile).frame(width: ShelvrStyle.tileSide, height: ShelvrStyle.tileSide)
+      VStack(alignment: .leading, spacing: ShelvrStyle.Space.related) {
         Capsule().frame(maxWidth: 160, maxHeight: 13)
         Capsule().frame(maxWidth: 88, maxHeight: 10)
       }
       Spacer()
     }
-    .foregroundStyle(ink.opacity(0.12))
+    .padding(.horizontal, ShelvrStyle.Space.inset).padding(.vertical, ShelvrStyle.Space.row)
+    .foregroundStyle(SharePalette.border)
     .phaseAnimator(reduceMotion ? [false] : [false, true]) { row, dim in
       row.opacity(dim ? 0.45 : 1)
     } animation: { _ in .easeInOut(duration: 0.6) }
     .accessibilityHidden(true)
+  }
+}
+
+private struct WorkingBar: View {
+  let reduceMotion: Bool
+
+  var body: some View {
+    GeometryReader { bar in
+      Capsule().fill(SharePalette.honey).frame(width: bar.size.width * 0.35)
+        .phaseAnimator(reduceMotion ? [false] : [false, true]) { fill, end in
+          fill.offset(x: end ? bar.size.width * 0.65 : 0)
+        } animation: { _ in .easeInOut(duration: 0.9) }
+    }
+    .frame(height: 4)
+    .background(SharePalette.border, in: Capsule())
+    .clipShape(Capsule())
+    .accessibilityRepresentation { ProgressView() }
   }
 }

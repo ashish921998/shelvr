@@ -155,6 +155,8 @@ public struct Fetched<Value> {
   public let cached: Bool
 }
 
+extension Fetched: Sendable where Value: Sendable {}
+
 private enum CacheFirstSource<T> {
   case cache(T?)
   case live(T)

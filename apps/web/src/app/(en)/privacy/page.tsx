@@ -11,7 +11,7 @@ export const metadata: Metadata = pageMetadata(
 
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacy Policy" lastUpdated="December 17, 2026">
+    <LegalPage title="Privacy Policy" lastUpdated="December 19, 2026">
       <section>
         <h2 className="font-semibold text-ink text-lg">What Shelvr is</h2>
         <p className="mt-2">
@@ -117,6 +117,16 @@ export default function PrivacyPage() {
             versions. Website identifiers are not linked to your account or to
             your saved content, and the website does not record sessions. No
             analytics data is used for advertising.
+          </li>
+          <li>
+            <strong>App crash and performance reports.</strong> The iOS app also
+            sends crash and error reports and app performance traces to Sentry.
+            These include device and app details, such as the device model, iOS
+            version, and app version, a random identifier for this install of
+            the app, and when the app opened and whether it crashed. They do not
+            include your account id, your email address, the content of your
+            saves, or the links you save, and the install identifier is not
+            linked to your account.
           </li>
           <li>
             <strong>On your device only.</strong> Widget data and Spotlight and
@@ -302,6 +312,10 @@ export default function PrivacyPage() {
             <strong>PostHog:</strong> product analytics and crash reports.
           </li>
           <li>
+            <strong>Sentry:</strong> crash, error, and performance reports from
+            the iOS app.
+          </li>
+          <li>
             <strong>Resend:</strong> email delivery for feedback and the
             waitlist.
           </li>
@@ -347,14 +361,15 @@ export default function PrivacyPage() {
         <p className="mt-3">
           Some data may remain with processors. Analytics events already
           recorded by PostHog are not automatically erased, and RevenueCat keeps
-          purchase records needed for billing. Email{" "}
-          <strong>{SUPPORT_EMAIL}</strong> to request deletion of that data.
-          Waitlist email addresses are kept until you ask us to remove them.
-          Clearing your browser’s local storage only discards this browser’s
-          anonymous identifier and button version: events already recorded
-          remain, and the next visit starts new ones. Deleting your Shelvr
-          account does not cancel an App Store subscription; manage that in your
-          Apple ID settings.
+          purchase records needed for billing. Crash and performance reports
+          recorded by Sentry are not linked to your account, so they stay until
+          Sentry’s retention period ends. Email <strong>{SUPPORT_EMAIL}</strong>{" "}
+          to request deletion of that data. Waitlist email addresses are kept
+          until you ask us to remove them. Clearing your browser’s local storage
+          only discards this browser’s anonymous identifier and button version:
+          events already recorded remain, and the next visit starts new ones.
+          Deleting your Shelvr account does not cancel an App Store
+          subscription; manage that in your Apple ID settings.
         </p>
         <p className="mt-3">
           Account deletion also requests that refund data sharing stop. A

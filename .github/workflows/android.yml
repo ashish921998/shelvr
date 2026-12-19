@@ -5,8 +5,9 @@ on:
     types: [opened, synchronize, reopened, labeled]
     paths:
       - "apps/android/**"
+      - "!apps/android/package.json"
       - "apps/ios/TestData/**"
-      - "apps/ios/ShelvrKit/Tests/ShelvrKitTests/Fixtures/**"
+      - "apps/ios/ShelvrKit/Tests/ShelvrKitTests/Fixtures/map-*.json"
       - "apps/ios/Shelvr/CityPictures/**"
       - "apps/ios/Shelvr/OnboardingReels.json"
       - "apps/backend/convex/model/tripCountries.json"
@@ -20,8 +21,9 @@ on:
     branches: [main]
     paths:
       - "apps/android/**"
+      - "!apps/android/package.json"
       - "apps/ios/TestData/**"
-      - "apps/ios/ShelvrKit/Tests/ShelvrKitTests/Fixtures/**"
+      - "apps/ios/ShelvrKit/Tests/ShelvrKitTests/Fixtures/map-*.json"
       - "apps/ios/Shelvr/CityPictures/**"
       - "apps/ios/Shelvr/OnboardingReels.json"
       - "apps/backend/convex/model/tripCountries.json"
@@ -46,6 +48,8 @@ jobs:
     if: github.event.action != 'labeled' || contains(fromJSON('["android-soak", "android-screens", "android-benchmark"]'), github.event.label.name)
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      emulator: ${{ steps.scope.outputs.emulator }}
     defaults:
       run:
         working-directory: apps/android
@@ -54,6 +58,22 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          fetch-depth: 2
+
+      - name: Check Android runtime inputs
+        id: scope
+        working-directory: .
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [[ -n "$BASE_SHA" ]] && git diff --quiet "$BASE_SHA" HEAD -- \
+            apps/android apps/ios/Shelvr/CityPictures apps/ios/Shelvr/OnboardingReels.json \
+            ':(exclude)apps/android/*/src/test/**' ':(exclude)apps/android/benchmark' \
+            ':(exclude)apps/android/package.json' ':(exclude)apps/android/*.md'; then
+            echo "emulator=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "emulator=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Set up Java
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
@@ -93,6 +113,11 @@ jobs:
   emulator:
     name: Emulator session checks
     needs: build
+    if: >-
+      needs.build.outputs.emulator != 'false' ||
+      github.event_name == 'workflow_dispatch' ||
+      contains(github.event.pull_request.labels.*.name, 'android-soak') ||
+      contains(github.event.pull_request.labels.*.name, 'android-screens')
     runs-on: ubuntu-latest
     timeout-minutes: ${{ (github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'android-soak')) && 120 || contains(github.event.pull_request.labels.*.name, 'android-screens') && 75 || 45 }}
     env:

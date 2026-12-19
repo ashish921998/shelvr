@@ -378,7 +378,14 @@
     <string name="plan_failedTitle" formatted="false">Couldn\'t make a plan</string>
     <string name="plan_shareIntro" formatted="false">Our shortlist from %{space}:</string>
     <string name="plan_shareFooter" formatted="false">Made with Shelvr %{url}</string>
-    <string name="plan_ask" formatted="false">Ask someone</string>
+    <string name="plan_helpPick" formatted="false">Help me pick</string>
+    <string name="plan_pickHint" formatted="false">Pick up to %{limit} places. Friends can vote without the app.</string>
+    <string name="plan_yourSaves" formatted="false">Your saves</string>
+    <string name="plan_shuffle" formatted="false">Shuffle</string>
+    <string name="plan_pickForMe" formatted="false">Pick for me</string>
+    <string name="plan_todayPick" formatted="false">Today’s pick</string>
+    <string name="plan_pickAgain" formatted="false">Pick again</string>
+    <string name="plan_ask" formatted="false">Ask friends</string>
     <string name="plan_askText" formatted="false">Where should we go? Tap ✓ on the ones you\'d go to: %{url}</string>
     <string name="plan_askFailedTitle" formatted="false">Couldn\'t make a vote link</string>
     <plurals name="plan_voterCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
@@ -396,10 +403,18 @@
     <string name="plan_someoneWouldGo" formatted="false">Someone would go to %{place}.</string>
     <string name="plan_someoneWouldPass" formatted="false">Someone would pass on %{place}.</string>
     <string name="plan_askHint" formatted="false">Send a link. They pick the places they\'d go to.</string>
-    <string name="plan_askBody" formatted="false">Pick up to %{limit} places. They tap ✓ on the ones they\'d go to, and the votes show up here.</string>
+    <string name="plan_askBody" formatted="false">Pick up to %{limit} places and let your friends vote.</string>
+    <string name="plan_voteConflict" formatted="false">To ask friends, choose just one of the places with the same name from this save.</string>
+    <string name="plan_askSelected" formatted="false">%{selected} of %{limit} selected</string>
     <string name="plan_askSend" formatted="false">Send vote link</string>
     <string name="plan_newLinkHint" formatted="false">Changing the places makes a new link. Votes on the old one stop showing here.</string>
     <string name="plan_shareLink" formatted="false">Share vote link</string>
+    <string name="plan_results" formatted="false">Vote results</string>
+    <string name="plan_agreed" formatted="false">Everyone said yes</string>
+    <string name="plan_noMatch" formatted="false">No unanimous pick</string>
+    <string name="plan_others" formatted="false">Other places</string>
+    <string name="plan_yesOf" formatted="false">%{yes} of %{total} said yes</string>
+    <string name="plan_unanswered" formatted="false">No answer: %{number}</string>
     <string name="plan_noVotesYet" formatted="false">No votes yet</string>
     <string name="plan_votedPick" formatted="false">%{name} voted ✓ on %{place}</string>
     <string name="plan_votedPass" formatted="false">%{name} voted ✕ on %{place}</string>
@@ -962,7 +977,6 @@
     <string name="onboardingSummary_keep" formatted="false">Keep my map</string>
     <string name="onboardingSummary_keepPreview" formatted="false">Start my map</string>
     <string name="onboardingSummary_bodyPreview" formatted="false">A preview of your map. Share a reel to Shelvr and its spots land here.</string>
-    <string name="onboardingAllSet_title" formatted="false">You’re all set.</string>
     <string name="onboardingAllSet_bodyDate" formatted="false">Your date nights in %{city} start on your map.</string>
     <string name="onboardingAllSet_bodyTrip" formatted="false">Your %{city} trip starts on your map.</string>
     <string name="onboardingAllSet_bodyShare" formatted="false">Share a reel to Shelvr and its spots land on your map.</string>
@@ -1095,6 +1109,7 @@
     <string name="tripPlanner_emptyTitle" formatted="false">No trips yet</string>
     <string name="tripPlanner_emptyBody" formatted="false">Turn saved places into a day-by-day plan.</string>
     <string name="tripPlanner_tripTitle" formatted="false">%{city} trip</string>
+    <string name="tripPlanner_noDates" formatted="false">No dates yet</string>
     <string name="tripPlanner_dateRange" formatted="false">%{start} – %{end}</string>
     <string name="tripPlanner_lengthWithDates" formatted="false">%{days} · %{dates}</string>
     <string name="tripPlanner_plannedDate" formatted="false">Planned %{date}</string>
@@ -1218,6 +1233,14 @@
         <item quantity="other">+%{formattedCount} more spots</item>
     </plurals>
     <string name="share_showLess" formatted="false">Show less</string>
+    <plurals name="share_placesIn" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} place in %{city}</item>
+        <item quantity="other">%{formattedCount} places in %{city}</item>
+    </plurals>
+    <plurals name="share_placesMapped" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} place on the map</item>
+        <item quantity="other">%{formattedCount} places on the map</item>
+    </plurals>
     <plurals name="spots_count" tools:ignore="ImpliedQuantity,UnusedQuantity">
         <item quantity="one">%{formattedCount} spot from this save</item>
         <item quantity="other">%{formattedCount} spots from this save</item>
@@ -1228,6 +1251,12 @@
     <string name="spots_fixPlaces" formatted="false">Wrong or missing a place?</string>
     <string name="spots_addMissing" formatted="false">Missing a place?</string>
     <string name="spots_cityNotSet" formatted="false">City not set</string>
+    <string name="spots_notOnMap" formatted="false">Not on the map yet</string>
+    <string name="spots_placesFailed" formatted="false">Couldn’t load every place</string>
+    <plurals name="spots_unmapped" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} isn’t on the map yet</item>
+        <item quantity="other">%{formattedCount} aren’t on the map yet</item>
+    </plurals>
     <string name="spots_showOnMap" formatted="false">Show on map</string>
     <string name="placeCategory_restaurant" formatted="false">Restaurant</string>
     <string name="placeCategory_foodMarket" formatted="false">Food market</string>
@@ -1831,7 +1860,7 @@
     <string name="datePlan_when" formatted="false">When</string>
     <string name="datePlan_startTime" formatted="false">Start time</string>
     <string name="datePlan_addTime" formatted="false">Add a time</string>
-    <string name="datePlan_timeNote" formatted="false">The time goes in your invite. Your calendar keeps the day.</string>
+    <string name="datePlan_timeNote" formatted="false">Times are local to %{city}. The time goes in your invite and stays with this date.</string>
     <string name="datePlan_twoStops" formatted="false">Two stops</string>
     <string name="datePlan_reverse" formatted="false">Swap order</string>
     <string name="datePlan_unlockFirst" formatted="false">Unlock first stop</string>
@@ -1848,15 +1877,32 @@
     <string name="friendInvite_row" formatted="false">Invite friends</string>
     <string name="friendInvite_title" formatted="false">Give Shelvr, get Pro</string>
     <string name="friendInvite_body" formatted="false">Share your code. When a friend joins with it and saves a place on their second day, you get a free month of Pro.</string>
-    <string name="friendInvite_limit" formatted="false">You can earn up to 12 months a year.</string>
+    <string name="friendInvite_limit" formatted="false">You can earn up to 3 months in any 12 months. Each slot opens again a year after it\'s claimed.</string>
+    <string name="friendInvite_slotsSummary" formatted="false">%{claimed} of %{cap} free months claimed in the last 12 months</string>
+    <string name="friendInvite_slotMonth" formatted="false">1 month</string>
+    <string name="friendInvite_slotClaimed" formatted="false">Month claimed</string>
+    <string name="friendInvite_slotWaiting" formatted="false">Waiting for day 2</string>
+    <string name="friendInvite_slotOpen" formatted="false">Open</string>
+    <string name="friendInvite_copyCode" formatted="false">Copy</string>
+    <string name="friendInvite_copied" formatted="false">Copied</string>
     <string name="friendInvite_alreadyPro" formatted="false">Already on Pro or a free trial? Your free month starts when it ends, so you won\'t see it while your plan renews.</string>
     <string name="friendInvite_codeLabel" formatted="false">Your code</string>
     <string name="friendInvite_share" formatted="false">Share invite</string>
     <string name="friendInvite_shareMessage" formatted="false">Join me on Shelvr. It saves the places from reels and TikToks to a map. My invite code is %{code}: %{link}</string>
-    <plurals name="friendInvite_earnedCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
-        <item quantity="one">%{formattedCount} month earned</item>
-        <item quantity="other">%{formattedCount} months earned</item>
-    </plurals>
+    <string name="friendInvite_titlePartner" formatted="false">Plan date nights together</string>
+    <string name="friendInvite_bodyPartner" formatted="false">Send your partner your code. When they join and save a place on their second day, you get a free month of Pro.</string>
+    <string name="friendInvite_sharePartner" formatted="false">Invite your partner</string>
+    <string name="friendInvite_shareMessagePartner" formatted="false">I\'m saving our date night spots on Shelvr. Join me with my invite code %{code}: %{link}</string>
+    <string name="friendInvite_titleTripPartner" formatted="false">Plan your trips together</string>
+    <string name="friendInvite_shareMessageTripPartner" formatted="false">I\'m saving spots for our trips on Shelvr. Join me with my invite code %{code}: %{link}</string>
+    <string name="friendInvite_titleCrew" formatted="false">Get the crew on Shelvr</string>
+    <string name="friendInvite_bodyCrew" formatted="false">Send your code to the friends you travel with. When one joins and saves a place on their second day, you get a free month of Pro.</string>
+    <string name="friendInvite_shareCrew" formatted="false">Invite your crew</string>
+    <string name="friendInvite_shareMessageCrew" formatted="false">I\'m saving spots for our trips on Shelvr. Join me with my invite code %{code}: %{link}</string>
+    <string name="friendInvite_titleFamily" formatted="false">Get the family on Shelvr</string>
+    <string name="friendInvite_bodyFamily" formatted="false">Send your code to family. When one of them joins and saves a place on their second day, you get a free month of Pro.</string>
+    <string name="friendInvite_shareFamily" formatted="false">Invite family</string>
+    <string name="friendInvite_shareMessageFamily" formatted="false">I\'m saving spots for our family trips on Shelvr. Join me with my invite code %{code}: %{link}</string>
     <plurals name="friendInvite_waitingCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
         <item quantity="one">%{formattedCount} friend waiting for day 2</item>
         <item quantity="other">%{formattedCount} friends waiting for day 2</item>
