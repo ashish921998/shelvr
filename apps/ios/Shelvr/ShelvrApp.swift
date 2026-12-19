@@ -20,6 +20,7 @@ struct ShelvrApp: App {
   init() {
     URLCache.shared = URLCache(memoryCapacity: 32 * 1024 * 1024, diskCapacity: 256 * 1024 * 1024)
     if !Self.showingCatalog { Analytics.start() }
+    CrashReporting.start()
     NavigationBarTypography.install()
   }
 
