@@ -29,6 +29,7 @@ private func mine(_ pin: EditablePlace, item: String = "s1") throws -> MapPlace 
   let howToShare = try #require(AppLink("/how-to-share"))
   let addSpots = try #require(AppLink("/add-spots"))
   #expect(SaveSpotReveal.arrival(of: share, over: [], returnedTo: nil) == .open)
+  #expect(SaveSpotReveal.arrival(of: share, over: [], returnedTo: nil, sheetOpen: true) == .park(AppLink(path: share.path, query: [])))
   #expect(SaveSpotReveal.arrival(of: share, over: [], returnedTo: [howToShare]) == .open)
   #expect(SaveSpotReveal.arrival(of: share, over: [addSpots, howToShare], returnedTo: [addSpots, howToShare]) == .open)
   let moved = [AppLink.city("Miami"), .item("s9")]

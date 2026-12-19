@@ -86,6 +86,8 @@ struct SignedInView: View {
     return !access.loading && !access.locked && path.isEmpty && !(tab == .map && mapSearchFocused)
   }
 
+  private var atHome: Bool { tab == .explore && path.isEmpty && sheet != .addSpots }
+
   private var reviewPromptReady: Bool {
     returnedFromSave && parkedShares.isEmpty && path.isEmpty && sheet == nil && !access.loading && !access.locked
       && !mapSearchFocused && !cancelSurveyShowing
@@ -302,8 +304,8 @@ struct SignedInView: View {
         .toolbarTitleDisplayMode(.inline)
       }
     }
-    .modifier(CancelSurveyCard(home: tab == .explore && path.isEmpty, showing: $cancelSurveyShowing))
-    .modifier(TrialReminderObserver(home: tab == .explore && path.isEmpty))
+    .modifier(CancelSurveyCard(home: atHome, showing: $cancelSurveyShowing))
+    .modifier(TrialReminderObserver(home: atHome))
     .modifier(SiriFolderRefresh(entitled: access.pro))
     .modifier(ReviewPromptObserver(ready: reviewPromptReady) { reviewPromptReady })
     .environment(access)
@@ -395,12 +397,9 @@ struct SignedInView: View {
     case ["sign-in"]: break
     case _ where SaveSpotReveal.fromShare(link):
       let landed = SaveSpotReveal.arrive(link, over: path, returnedTo: returnedTo, sameTab: returnedTab.map { $0 == tab } ?? true,
-        parked: parkedShares)
+        sheetOpen: sheet == .addSpots, parked: parkedShares)
       parkedShares = landed.parked
-      if let open = landed.open {
-        if sheet == .addSpots { sheet = nil }
-        setPath([open])
-      }
+      if let open = landed.open { setPath([open]) }
     default: setPath([link])
     }
   }

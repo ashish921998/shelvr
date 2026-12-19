@@ -86,10 +86,11 @@ public enum SaveSpotReveal: Equatable, Sendable {
     case open, park(AppLink), ignore
   }
 
-  public static func arrival(of link: AppLink, over path: [AppLink], returnedTo: [AppLink]?, sameTab: Bool = true) -> Arrival {
+  public static func arrival(of link: AppLink, over path: [AppLink], returnedTo: [AppLink]?, sameTab: Bool = true,
+    sheetOpen: Bool = false) -> Arrival {
     if path.contains(where: { $0.path == link.path }) { return .ignore }
     let reviewing = path.contains { ["spots", "edit-save-places"].contains($0.path.first) }
-    return sameTab && (path.isEmpty || (path == returnedTo && !reviewing)) ? .open : .park(AppLink(path: link.path, query: []))
+    return sameTab && !sheetOpen && (path.isEmpty || (path == returnedTo && !reviewing)) ? .open : .park(AppLink(path: link.path, query: []))
   }
 
   public static func merge(_ link: AppLink, into pending: AppLink?) -> AppLink {
@@ -97,12 +98,13 @@ public enum SaveSpotReveal: Equatable, Sendable {
     return AppLink(path: pending.path, query: pending.query + [URLQueryItem(name: "also", value: id)] + link.query.filter { $0.name == "also" })
   }
 
-  public static func arrive(_ link: AppLink, over path: [AppLink], returnedTo: [AppLink]?, sameTab: Bool = true, parked: [AppLink])
+  public static func arrive(_ link: AppLink, over path: [AppLink], returnedTo: [AppLink]?, sameTab: Bool = true,
+    sheetOpen: Bool = false, parked: [AppLink])
     -> (open: AppLink?, parked: [AppLink]) {
     let reveal = AppLink(path: link.path, query: link.query.filter { $0.name != "also" })
     let earlier = link.query.filter { $0.name == "also" }.compactMap(\.value).map { AppLink(path: ["spots", $0], query: []) }
     var open: AppLink?, queue = parked
-    switch arrival(of: reveal, over: path, returnedTo: returnedTo, sameTab: sameTab) {
+    switch arrival(of: reveal, over: path, returnedTo: returnedTo, sameTab: sameTab, sheetOpen: sheetOpen) {
     case .open: open = reveal
     case let .park(waiting): queue.append(waiting)
     case .ignore: break
