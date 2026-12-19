@@ -378,7 +378,7 @@ struct SignedInView: View {
   private func navigate(to link: AppLink, fromPersonalIntent: Bool = false) {
     librarySearchSeed = nil
     let closingAddSpots = addSpotsShowing
-    addSpotsShowing = false
+    if !SaveSpotReveal.fromShare(link) { addSpotsShowing = false }
     if fromPersonalIntent, access.pro || access.loading, link.path == ["home"],
       let term = link.query.first(where: { $0.name == "query" })?.value {
       librarySearchSeed = LibrarySearchView.SearchSeed(term: term)
@@ -398,7 +398,10 @@ struct SignedInView: View {
       let landed = SaveSpotReveal.arrive(link, over: path, returnedTo: returnedTo, sameTab: returnedTab.map { $0 == tab } ?? true,
         parked: parkedShares)
       parkedShares = landed.parked
-      if let open = landed.open { setPath([open]) }
+      if let open = landed.open {
+        addSpotsShowing = false
+        setPath([open])
+      }
     default: setPath([link])
     }
   }
