@@ -68,6 +68,7 @@ struct SoloPickView: View {
   let viewSave: (CityPlace) -> Void
   @Environment(\.palette) private var palette
   @Environment(\.copy) private var copy
+  @Environment(\.dismiss) private var dismiss
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -106,6 +107,9 @@ struct SoloPickView: View {
     .foregroundStyle(palette.foreground)
     .navigationTitle(city)
     .navigationBarTitleDisplayMode(.inline)
+    .onChange(of: shortlist.index.pins) {
+      if !shortlist.places.contains(place) { dismiss() }
+    }
   }
 
   private var actions: some View {

@@ -169,7 +169,6 @@ private struct HelpMePickSheet: View {
       shortlist.updatePlaces(index)
       message = ""
       if chosen.isEmpty { reviewing = false }
-      if let solo, !chosen.contains(solo) { self.solo = nil }
     }
     .onChange(of: votes?.token, initial: true) {
       shortlist.restore(votes)
