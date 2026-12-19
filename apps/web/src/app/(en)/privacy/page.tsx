@@ -11,7 +11,7 @@ export const metadata: Metadata = pageMetadata(
 
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacy Policy" lastUpdated="December 17, 2026">
+    <LegalPage title="Privacy Policy" lastUpdated="December 19, 2026">
       <section>
         <h2 className="font-semibold text-ink text-lg">What Shelvr is</h2>
         <p className="mt-2">
@@ -117,6 +117,13 @@ export default function PrivacyPage() {
             versions. Website identifiers are not linked to your account or to
             your saved content, and the website does not record sessions. No
             analytics data is used for advertising.
+          </li>
+          <li>
+            <strong>App crash and performance reports.</strong> The iOS app also
+            sends crash and error reports and app performance traces to Sentry.
+            These include device and app details, such as the device model, iOS
+            version, and app version, but not your account id, your email
+            address, the content of your saves, or the links you save.
           </li>
           <li>
             <strong>On your device only.</strong> Widget data and Spotlight and
@@ -300,6 +307,10 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>PostHog:</strong> product analytics and crash reports.
+          </li>
+          <li>
+            <strong>Sentry:</strong> crash, error, and performance reports from
+            the iOS app.
           </li>
           <li>
             <strong>Resend:</strong> email delivery for feedback and the
