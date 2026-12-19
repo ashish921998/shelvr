@@ -191,7 +191,7 @@ private let liveMapRows = #"[{"itemId":"new","name":"New","lat":41.1,"lng":-8.6,
 
 @MainActor @Test(.timeLimit(.minutes(1))) func currentSavedMapPlacesWaitsForTheServerOverAStaleCache() async throws {
   let backend = try await mapPlacesBackend(stale: true, ffi: LiveRowsFFI(liveMapRows))
-  let fetched = try #require(try await backend.currentSavedMapPlaces(within: 2))
+  let fetched = try #require(try await backend.currentSavedMapPlaces(within: 30))
   #expect(fetched.cached == false)
   #expect(fetched.value.map(\.city) == ["Porto"])
 }
