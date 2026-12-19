@@ -15,6 +15,10 @@ enum CrashReporting {
       options.enableCaptureFailedRequests = false
       options.enableFileIOTracing = false
       options.tracePropagationTargets = []
+      options.beforeBreadcrumb = { breadcrumb in
+        breadcrumb.setData(value: nil, key: "title")
+        return breadcrumb
+      }
       #if DEBUG
       options.tracesSampleRate = 1.0
       #else
