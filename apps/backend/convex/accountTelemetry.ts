@@ -4,7 +4,7 @@ import { v } from "convex/values";
 import { env, internalAction } from "./_generated/server";
 import { internal } from "./_generated/api";
 import {
-  deliverPostHogEvent,
+  deliverAccountEvent,
   newDeliveryId,
   scheduleCaptureRetry,
 } from "./model/posthogCapture";
@@ -22,7 +22,7 @@ export const capture = internalAction({
   handler: async (ctx, args) => {
     if (!env.POSTHOG_PROJECT_TOKEN) return null;
     const deliveryId = args.deliveryId ?? newDeliveryId();
-    const delivery = await deliverPostHogEvent({
+    const delivery = await deliverAccountEvent(ctx, {
       event: "account_created",
       distinctId: args.userId,
       deliveryId,
@@ -33,6 +33,7 @@ export const capture = internalAction({
         account_created_at: args.createdAt,
       },
     });
+    if (delivery.status === "owner_unavailable") return null;
     if (delivery.status === "delivered") return null;
     if (delivery.status === "rejected") {
       throw new Error(`Account analytics HTTP ${delivery.httpStatus}`);

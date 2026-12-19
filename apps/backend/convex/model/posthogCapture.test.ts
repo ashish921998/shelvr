@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  deliverPostHogEvent,
+  deliverAccountEvent,
+  deliverServiceEvent,
   newDeliveryId,
   scheduleCaptureRetry,
 } from "./posthogCapture";
@@ -8,6 +9,7 @@ import {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
+  vi.restoreAllMocks();
 });
 
 function ok() {
@@ -24,12 +26,12 @@ function request(overrides: Record<string, unknown> = {}) {
   };
 }
 
-describe("deliverPostHogEvent", () => {
+describe("deliverServiceEvent", () => {
   it("sends nothing when the deployment has no project token", async () => {
     vi.stubEnv("POSTHOG_PROJECT_TOKEN", "");
     const fetchMock = ok();
     vi.stubGlobal("fetch", fetchMock);
-    expect(await deliverPostHogEvent(request())).toEqual({
+    expect(await deliverServiceEvent(request())).toEqual({
       status: "unconfigured",
     });
     expect(fetchMock).not.toHaveBeenCalled();
@@ -41,7 +43,7 @@ describe("deliverPostHogEvent", () => {
     vi.stubEnv("OBSERVABILITY_ENV", "production");
     const fetchMock = ok();
     vi.stubGlobal("fetch", fetchMock);
-    expect(await deliverPostHogEvent(request({ timestamp: 1000 }))).toEqual({
+    expect(await deliverServiceEvent(request({ timestamp: 1000 }))).toEqual({
       status: "delivered",
     });
     const [url, init] = fetchMock.mock.calls[0];
@@ -65,8 +67,8 @@ describe("deliverPostHogEvent", () => {
     vi.stubEnv("OBSERVABILITY_ENV", "preview");
     const fetchMock = ok();
     vi.stubGlobal("fetch", fetchMock);
-    await deliverPostHogEvent(request());
-    await deliverPostHogEvent(
+    await deliverServiceEvent(request());
+    await deliverServiceEvent(
       request({ properties: { environment: "sandbox" } }),
     );
     const environments = fetchMock.mock.calls.map(
@@ -79,7 +81,7 @@ describe("deliverPostHogEvent", () => {
     vi.stubEnv("POSTHOG_PROJECT_TOKEN", "phc_test");
     const fetchMock = ok();
     vi.stubGlobal("fetch", fetchMock);
-    await deliverPostHogEvent(request());
+    await deliverServiceEvent(request());
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).not.toHaveProperty(
       "timestamp",
     );
@@ -93,7 +95,7 @@ describe("deliverPostHogEvent", () => {
         "fetch",
         vi.fn().mockResolvedValue(new Response(null, { status })),
       );
-      expect(await deliverPostHogEvent(request())).toEqual({
+      expect(await deliverServiceEvent(request())).toEqual({
         status: "rejected",
         httpStatus: status,
       });
@@ -106,7 +108,7 @@ describe("deliverPostHogEvent", () => {
       "fetch",
       vi.fn().mockResolvedValue(new Response(null, { status })),
     );
-    expect(await deliverPostHogEvent(request())).toEqual({
+    expect(await deliverServiceEvent(request())).toEqual({
       status: "retryable",
       httpStatus: status,
     });
@@ -116,7 +118,7 @@ describe("deliverPostHogEvent", () => {
     vi.stubEnv("POSTHOG_PROJECT_TOKEN", "phc_test");
     const error = new Error("socket closed");
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(error));
-    expect(await deliverPostHogEvent(request())).toEqual({
+    expect(await deliverServiceEvent(request())).toEqual({
       status: "retryable",
       error,
     });
@@ -128,6 +130,63 @@ describe("newDeliveryId", () => {
     const first = newDeliveryId();
     expect(first).toMatch(/^[0-9a-f-]{36}$/);
     expect(newDeliveryId()).not.toBe(first);
+  });
+});
+
+function ownerCheck(answer: () => Promise<boolean>) {
+  return { runQuery: answer } as unknown as Parameters<
+    typeof deliverAccountEvent
+  >[0];
+}
+
+function logged(channel: "log" | "warn") {
+  const spy = vi.spyOn(console, channel).mockImplementation(() => undefined);
+  return () =>
+    spy.mock.calls.map(([line]) => JSON.parse(String(line)) as unknown);
+}
+
+describe("deliverAccountEvent", () => {
+  it("logs a skipped capture under the skip's own event name", async () => {
+    vi.stubEnv("POSTHOG_PROJECT_TOKEN", "phc_test");
+    const fetchMock = ok();
+    vi.stubGlobal("fetch", fetchMock);
+    const lines = logged("log");
+    expect(
+      await deliverAccountEvent(
+        ownerCheck(() => Promise.resolve(false)),
+        request(),
+      ),
+    ).toEqual({ status: "owner_unavailable" });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(lines()).toEqual([
+      expect.objectContaining({
+        event: "posthog_capture_skipped",
+        capture_event: "unit_event",
+        reason: "owner_unavailable",
+      }),
+    ]);
+  });
+
+  it("asks for a retry and sends nothing when the owner check itself fails", async () => {
+    vi.stubEnv("POSTHOG_PROJECT_TOKEN", "phc_test");
+    const fetchMock = ok();
+    vi.stubGlobal("fetch", fetchMock);
+    const lines = logged("warn");
+    const failure = new Error("query unavailable");
+    expect(
+      await deliverAccountEvent(
+        ownerCheck(() => Promise.reject(failure)),
+        request(),
+      ),
+    ).toEqual({ status: "retryable", error: failure });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(lines()).toEqual([
+      expect.objectContaining({
+        event: "posthog_owner_check_failed",
+        capture_event: "unit_event",
+        error_name: "Error",
+      }),
+    ]);
   });
 });
 

@@ -706,7 +706,7 @@ describe("payment analytics", () => {
           const t = newConvexTest();
           const payment = parsePaymentTelemetry({
             event: {
-              ...purchase("rc-event-retry", "user-1"),
+              ...purchase("rc-event-retry", await newUser(t)),
               purchased_at_ms: NOW - DAY_MS,
             },
           });

@@ -7,7 +7,7 @@ import { liveOwner } from "./model/auth";
 import { emailKey } from "./model/emailKey";
 import { logEvent } from "./model/log";
 import {
-  deliverPostHogEvent,
+  deliverAccountEvent,
   newDeliveryId,
   scheduleCaptureRetry,
 } from "./model/posthogCapture";
@@ -66,12 +66,6 @@ export const liveUserByEmail = internalQuery({
 
 const MAX_TAG_ATTEMPTS = 3;
 
-export const isLiveOwner = internalQuery({
-  args: { userId: v.id("users") },
-  returns: v.boolean(),
-  handler: async (ctx, { userId }) => (await liveOwner(ctx, userId)) !== null,
-});
-
 export const tagCreator = internalAction({
   args: {
     userId: v.id("users"),
@@ -81,15 +75,7 @@ export const tagCreator = internalAction({
   },
   returns: v.null(),
   handler: async (ctx, args): Promise<null> => {
-    if (
-      !(await ctx.runQuery(internal.creatorAccess.isLiveOwner, {
-        userId: args.userId,
-      }))
-    ) {
-      logEvent("info", "creator_tag_skipped", { reason: "not_live_owner" });
-      return null;
-    }
-    const delivery = await deliverPostHogEvent({
+    const delivery = await deliverAccountEvent(ctx, {
       event: "creator_pro_granted",
       distinctId: args.userId,
       deliveryId: args.deliveryId,
@@ -99,6 +85,7 @@ export const tagCreator = internalAction({
         $set: { creator: true },
       },
     });
+    if (delivery.status === "owner_unavailable") return null;
     if (delivery.status === "delivered") return null;
     const retried =
       delivery.status === "retryable" &&

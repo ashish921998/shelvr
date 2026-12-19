@@ -11,7 +11,7 @@ import {
   failureReasonValidator,
 } from "./model/itemFields";
 import {
-  deliverPostHogEvent,
+  deliverAccountEvent,
   newDeliveryId,
   scheduleCaptureRetry,
 } from "./model/posthogCapture";
@@ -31,7 +31,7 @@ export const capturePayment = internalAction({
   handler: async (ctx, args) => {
     const deliveryId = args.deliveryId ?? newDeliveryId();
     const { payment } = args;
-    const delivery = await deliverPostHogEvent({
+    const delivery = await deliverAccountEvent(ctx, {
       event: payment.event,
       distinctId: payment.userId,
       deliveryId,
@@ -53,6 +53,7 @@ export const capturePayment = internalAction({
         cancel_category: payment.cancel_category,
       },
     });
+    if (delivery.status === "owner_unavailable") return null;
     if (delivery.status === "delivered") return null;
     if (delivery.status === "rejected") {
       throw new Error(`Payment analytics HTTP ${delivery.httpStatus}`);
@@ -96,7 +97,7 @@ export const captureSave = internalAction({
   handler: async (ctx, args) => {
     if (!env.POSTHOG_PROJECT_TOKEN) return null;
     const eventId = args.eventId ?? newDeliveryId();
-    const delivery = await deliverPostHogEvent({
+    const delivery = await deliverAccountEvent(ctx, {
       event: "item_saved",
       distinctId: args.userId,
       deliveryId: eventId,
@@ -114,6 +115,7 @@ export const captureSave = internalAction({
         analytics_version: 1,
       },
     });
+    if (delivery.status === "owner_unavailable") return null;
     if (delivery.status === "delivered") return null;
     if (delivery.status === "rejected") {
       logEvent("warn", "save_telemetry_rejected", {
@@ -151,7 +153,7 @@ export const capturePassportLinkOpen = internalAction({
   returns: v.null(),
   handler: async (ctx, args) => {
     const eventId = args.eventId ?? newDeliveryId();
-    const delivery = await deliverPostHogEvent({
+    const delivery = await deliverAccountEvent(ctx, {
       event: "passport_link_opened",
       distinctId: args.ownerId,
       deliveryId: eventId,
@@ -204,7 +206,7 @@ export const captureItemProcessed = internalAction({
   handler: async (ctx, args) => {
     if (!env.POSTHOG_PROJECT_TOKEN) return null;
     const eventId = args.eventId ?? newDeliveryId();
-    const delivery = await deliverPostHogEvent({
+    const delivery = await deliverAccountEvent(ctx, {
       event: "item_processed",
       distinctId: args.userId,
       deliveryId: eventId,
@@ -220,6 +222,7 @@ export const captureItemProcessed = internalAction({
         analytics_version: 1,
       },
     });
+    if (delivery.status === "owner_unavailable") return null;
     if (delivery.status === "delivered") return null;
     if (delivery.status === "rejected") {
       logEvent("warn", "item_processed_telemetry_rejected", {
@@ -266,7 +269,7 @@ export const captureNotification = internalAction({
   handler: async (ctx, args) => {
     if (!env.POSTHOG_PROJECT_TOKEN) return null;
     const eventId = args.eventId ?? newDeliveryId();
-    const delivery = await deliverPostHogEvent({
+    const delivery = await deliverAccountEvent(ctx, {
       event: "notification_sent",
       distinctId: args.userId,
       deliveryId: eventId,
@@ -280,6 +283,7 @@ export const captureNotification = internalAction({
         analytics_version: 1,
       },
     });
+    if (delivery.status === "owner_unavailable") return null;
     if (delivery.status === "delivered") return null;
     if (delivery.status === "rejected") {
       logEvent("warn", "notification_telemetry_rejected", {

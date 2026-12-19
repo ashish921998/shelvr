@@ -19,9 +19,10 @@ describe("save telemetry delivery", () => {
       .mockResolvedValue(new Response("{}", { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
     const t = newConvexTest();
+    const userId = await t.run((ctx) => ctx.db.insert("users", {}));
     const itemId = await t.run((ctx) =>
       ctx.db.insert("items", {
-        userId: "qa",
+        userId,
         type: "note",
         status: "ready",
         tags: [],
@@ -30,7 +31,7 @@ describe("save telemetry delivery", () => {
     );
     const args = {
       itemId,
-      userId: "qa",
+      userId,
       itemType: "note" as const,
       savedAt: 1000,
       sessionId: "save-session",
@@ -69,9 +70,10 @@ describe("save telemetry delivery", () => {
       .mockResolvedValue(new Response("{}", { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
     const t = newConvexTest();
+    const userId = await t.run((ctx) => ctx.db.insert("users", {}));
     const itemId = await t.run((ctx) =>
       ctx.db.insert("items", {
-        userId: "qa",
+        userId,
         type: "link",
         status: "processing",
         tags: [],
@@ -81,7 +83,7 @@ describe("save telemetry delivery", () => {
 
     await t.action(internal.analytics.captureItemProcessed, {
       itemId,
-      userId: "qa",
+      userId,
       itemType: "link",
       outcome: "ready",
       enrichment: "partial",
@@ -108,9 +110,10 @@ describe("save telemetry delivery", () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
     const t = newConvexTest();
+    const userId = await t.run((ctx) => ctx.db.insert("users", {}));
     const itemId = await t.run((ctx) =>
       ctx.db.insert("items", {
-        userId: "qa",
+        userId,
         type: "note",
         status: "ready",
         tags: [],
@@ -119,7 +122,7 @@ describe("save telemetry delivery", () => {
     );
     await t.action(internal.analytics.captureSave, {
       itemId,
-      userId: "qa",
+      userId,
       itemType: "note",
       savedAt: 1000,
     });
