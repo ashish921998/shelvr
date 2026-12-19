@@ -347,6 +347,22 @@ public final class Backend {
     fetchedPublisher(name, with: args, as: type).values
   }
 
+  func current<T: Decodable & Sendable>(_ name: String, as type: T.Type, within seconds: Double) async throws
+    -> Fetched<T>? {
+    try await withDeadline(seconds) { [self] in
+      var held: Fetched<T>?
+      do {
+        for try await fetched in fetchedQuery(name, as: type) {
+          held = fetched
+          if !fetched.cached { return fetched }
+        }
+      } catch {
+        if held == nil, !Task.isCancelled { throw error }
+      }
+      return held
+    }
+  }
+
   func withDeadline<T: Sendable>(_ seconds: Double, _ read: @escaping () async throws -> T) async throws -> T {
     let work = Task { try await read() }
     let timer = Task {
