@@ -7,7 +7,11 @@ struct RemoteImage<Content: View>: View {
   @State private var phase: AsyncImagePhase = .empty
 
   var body: some View {
-    content(phase).task(id: url) { phase = await PlacePhotos.shared.phase(for: url, pixels: pixels) }
+    content(phase).task(id: url) {
+      phase = url.flatMap { PlacePhotos.shared.cached(.cover($0, pixels: pixels)) }.map { .success(Image(uiImage: $0)) } ?? .empty
+      let loaded = await PlacePhotos.shared.phase(for: url, pixels: pixels)
+      if !Task.isCancelled { phase = loaded }
+    }
   }
 }
 

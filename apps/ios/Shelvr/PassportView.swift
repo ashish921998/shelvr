@@ -214,7 +214,7 @@ struct PassportView: View {
 
   private func stampRow(_ stamp: PassportStamp, _ palette: HomeChromePalette) -> some View {
     HStack(spacing: 12) {
-      RemoteImage(url: stamp.cover.flatMap(URL.init(string:)), pixels: 160) { image in
+      RemoteImage(url: stamp.cover.flatMap(URL.init(string:)), pixels: 320) { image in
         image.resizable().scaledToFill()
       } placeholder: {
         Image(systemName: "seal").foregroundStyle(palette.muted)
