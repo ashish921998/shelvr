@@ -323,37 +323,47 @@ function firstSendAt(
   return recorded ?? (recipients.some(reachedDevice) ? now : undefined);
 }
 
-async function closeBetweenAttempts(
-  ctx: MutationCtx,
-  close: (fields: Closed) => Promise<void>,
-  attempted: Recipient[] | undefined,
-  deliveryError: string,
-  event: {
-    userId: string | undefined;
-    notificationId: string;
-    kind: string;
-    itemCount: number;
-    sentAt?: number;
-  },
-) {
-  const now = Date.now();
-  const delivered = attempted?.some(reachedDevice) ?? false;
-  const sentAt = firstSendAt(event.sentAt, attempted ?? [], now);
-  await close({
+type Attempted = {
+  deliveryRecipients?: Recipient[];
+  deliverySentAt?: number;
+};
+
+function closed(row: Attempted, deliveryError: string, now: number): Closed {
+  const attempted = row.deliveryRecipients ?? [];
+  const delivered = attempted.some(reachedDevice);
+  const sentAt = firstSendAt(row.deliverySentAt, attempted, now);
+  return {
     deliveryStatus: delivered ? "complete" : "failed",
     deliveryNextAttemptAt: undefined,
     deliveredAt: delivered ? now : undefined,
     deliveryError,
     ...(sentAt !== undefined && { deliverySentAt: sentAt }),
-  });
-  if (attempted !== undefined && event.userId !== undefined)
+  };
+}
+
+async function closeBetweenAttempts(
+  ctx: MutationCtx,
+  close: (fields: Closed) => Promise<void>,
+  row: Attempted,
+  deliveryError: string,
+  event: {
+    userId: string;
+    notificationId: string;
+    kind: string;
+    itemCount: number;
+  },
+) {
+  const now = Date.now();
+  const fields = closed(row, deliveryError, now);
+  await close(fields);
+  if (row.deliveryRecipients !== undefined)
     await ctx.scheduler.runAfter(0, internal.analytics.captureNotification, {
       userId: event.userId,
       notificationId: event.notificationId,
       kind: event.kind,
       itemCount: event.itemCount,
-      delivered,
-      sentAt: sentAt ?? now,
+      delivered: fields.deliveryStatus === "complete",
+      sentAt: fields.deliverySentAt ?? now,
     });
 }
 
@@ -394,14 +404,13 @@ export const claim = internalMutation({
       closeBetweenAttempts(
         ctx,
         (fields) => ctx.db.patch(digestId, fields),
-        digest.deliveryRecipients,
+        digest,
         deliveryError,
         {
           userId: digest.userId,
           notificationId: digestId,
           kind: NOTIFICATION_KIND,
           itemCount: digest.itemIds.length,
-          sentAt: digest.deliverySentAt,
         },
       );
     if (!preferences?.weeklyShelfEnabled) {
@@ -744,14 +753,13 @@ export const claimReminder = internalMutation({
       closeBetweenAttempts(
         ctx,
         (fields) => ctx.db.patch(reminderId, fields),
-        reminder.deliveryRecipients,
+        reminder,
         deliveryError,
         {
           userId: reminder.userId,
           notificationId: reminderId,
           kind: reminderNotificationKind(reminder.kind),
           itemCount: 1,
-          sentAt: reminder.deliverySentAt,
         },
       );
     if (
@@ -954,14 +962,13 @@ export const claimTripEve = internalMutation({
       closeBetweenAttempts(
         ctx,
         (fields) => ctx.db.patch(reminderId, fields),
-        reminder.deliveryRecipients,
+        reminder,
         deliveryError,
         {
           userId: reminder.userId,
           notificationId: reminderId,
           kind: TRIP_EVE_KIND,
           itemCount: count,
-          sentAt: reminder.deliverySentAt,
         },
       );
     if (
@@ -1176,29 +1183,28 @@ export const claimPlanVote = internalMutation({
     )
       return null;
     const share = await ctx.db.get(notice.shareId);
-    const votes = share === null ? [] : await shareVotes(ctx, share._id);
-    const fail = (deliveryError: string) =>
-      closeBetweenAttempts(
-        ctx,
-        (fields) => ctx.db.patch(noticeId, fields),
-        notice.deliveryRecipients,
-        deliveryError,
-        {
-          userId: share?.userId,
-          notificationId: noticeId,
-          kind: PLAN_VOTE_KIND,
-          itemCount: votes.length,
-          sentAt: notice.deliverySentAt,
-        },
-      );
     if (share === null) {
-      await fail("link_gone");
+      await ctx.db.patch(noticeId, closed(notice, "link_gone", now));
       return null;
     }
     if ((await liveOwner(ctx, share.userId)) === null) {
       await ctx.db.patch(noticeId, OWNER_UNAVAILABLE);
       return null;
     }
+    const votes = await shareVotes(ctx, share._id);
+    const fail = (deliveryError: string) =>
+      closeBetweenAttempts(
+        ctx,
+        (fields) => ctx.db.patch(noticeId, fields),
+        notice,
+        deliveryError,
+        {
+          userId: share.userId,
+          notificationId: noticeId,
+          kind: PLAN_VOTE_KIND,
+          itemCount: votes.length,
+        },
+      );
     const space = await ctx.db.get(share.spaceId);
     if (space === null || space.userId !== share.userId) {
       await fail("link_gone");

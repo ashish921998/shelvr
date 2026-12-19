@@ -937,13 +937,19 @@ describe("first-vote push", () => {
   const sent = (fetchMock: ReturnType<typeof vi.fn>) =>
     JSON.parse(fetchMock.mock.calls[0][1].body);
 
-  function stubExpo() {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValue(json([{ status: "ok", id: "ticket-a" }]));
+  const BUSY = { status: "error", message: "busy", details: { error: "busy" } };
+
+  function stubExpo(ticket: object = { status: "ok", id: "ticket-a" }) {
+    const fetchMock = vi.fn().mockResolvedValue(json([ticket]));
     vi.stubGlobal("fetch", fetchMock);
     return fetchMock;
   }
+
+  const removeLink = (link: Link) =>
+    link.t.run((ctx) => ctx.db.delete(link.shareId));
+  const removeSpace = (link: Link) =>
+    link.t.run((ctx) => ctx.db.delete(link.spaceId));
+  const pausePushes = async () => vi.stubEnv("PLAN_VOTE_PUSH_ENABLED", "false");
 
   it("names the first voter and the place, and opens the city", async () => {
     const link = await voteLink();
@@ -1024,24 +1030,14 @@ describe("first-vote push", () => {
   });
 
   it.each<[string, (link: Link) => Promise<unknown>]>([
-    ["link_gone", (link) => link.t.run((ctx) => ctx.db.delete(link.shareId))],
-    [
-      "link_gone",
-      (link) =>
-        link.t.run(async (ctx) => {
-          const share = await ctx.db.get(link.shareId);
-          await ctx.db.delete(share!.spaceId);
-        }),
-    ],
+    ["link_gone", removeLink],
+    ["link_gone", removeSpace],
     [
       "owner_unavailable",
       (link) =>
         link.t.run((ctx) => ctx.db.patch(link.userId, { deleting: true })),
     ],
-    [
-      "pushes_paused",
-      async () => vi.stubEnv("PLAN_VOTE_PUSH_ENABLED", "false"),
-    ],
+    ["pushes_paused", pausePushes],
     [
       "notifications_disabled",
       (link) =>
@@ -1130,16 +1126,7 @@ describe("first-vote push", () => {
   it("closes a push already sent once when its owner is gone, with no send event", async () => {
     const link = await voteLink();
     await link.vote("maya", ["p0"], [], "Maya");
-    vi.stubGlobal(
-      "fetch",
-      vi
-        .fn()
-        .mockResolvedValue(
-          json([
-            { status: "error", message: "busy", details: { error: "busy" } },
-          ]),
-        ),
-    );
+    stubExpo(BUSY);
     await link.send();
     expect((await link.notice()).deliveryRecipients).toHaveLength(1);
 
@@ -1153,58 +1140,52 @@ describe("first-vote push", () => {
     expect(await link.telemetry()).toEqual([]);
   });
 
-  it.each<[string, (link: Link) => Promise<unknown>, boolean]>([
-    [
-      "the link",
-      (link) => link.t.run((ctx) => ctx.db.delete(link.shareId)),
-      false,
-    ],
-    [
-      "the link's space",
-      (link) => link.t.run((ctx) => ctx.db.delete(link.spaceId)),
-      true,
-    ],
-  ])(
-    "counts a push Expo accepted as delivered when %s is gone",
-    async (_, remove, ownerKnown) => {
-      const link = await voteLink();
-      await link.vote("maya", ["p0"], [], "Maya");
-      const fetchMock = stubExpo();
-      await link.send();
-      const ticketed = await link.notice();
-      expect(ticketed).toMatchObject({
-        deliveryStatus: "pending",
-        deliveryRecipients: [{ state: "receipt", ticketId: "ticket-a" }],
-      });
+  async function closedAfterTicket(remove: (link: Link) => Promise<unknown>) {
+    const link = await voteLink();
+    await link.vote("maya", ["p0"], [], "Maya");
+    const fetchMock = stubExpo();
+    await link.send();
+    const ticketed = await link.notice();
+    expect(ticketed).toMatchObject({
+      deliveryStatus: "pending",
+      deliveryRecipients: [{ state: "receipt", ticketId: "ticket-a" }],
+    });
 
-      await remove(link);
-      await link.send();
+    await remove(link);
+    await link.send();
 
-      expect(fetchMock).toHaveBeenCalledTimes(1);
-      const closed = await link.notice();
-      expect(closed).toMatchObject({
-        deliveryStatus: "complete",
-        deliveryError: "link_gone",
-        deliveredAt: Date.now(),
-        deliverySentAt: ticketed.deliverySentAt,
-      });
-      expect(closed.deliveryNextAttemptAt).toBeUndefined();
-      expect((await link.telemetry()).map((job) => job.args[0])).toEqual(
-        ownerKnown
-          ? [
-              {
-                userId: link.userId,
-                notificationId: closed._id,
-                kind: "plan_vote",
-                itemCount: 1,
-                delivered: true,
-                sentAt: ticketed.deliverySentAt,
-              },
-            ]
-          : [],
-      );
-    },
-  );
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const closed = await link.notice();
+    expect(closed).toMatchObject({
+      deliveryStatus: "complete",
+      deliveryError: "link_gone",
+      deliveredAt: Date.now(),
+      deliverySentAt: ticketed.deliverySentAt,
+    });
+    expect(closed.deliveryNextAttemptAt).toBeUndefined();
+    return { link, closed };
+  }
+
+  it("counts a push Expo accepted as delivered when the link's space is gone", async () => {
+    const { link, closed } = await closedAfterTicket(removeSpace);
+
+    expect((await link.telemetry()).map((job) => job.args[0])).toEqual([
+      {
+        userId: link.userId,
+        notificationId: closed._id,
+        kind: "plan_vote",
+        itemCount: 1,
+        delivered: true,
+        sentAt: closed.deliverySentAt,
+      },
+    ]);
+  });
+
+  it("counts a push Expo accepted as delivered, with no send event, when the link is gone", async () => {
+    const { link } = await closedAfterTicket(removeLink);
+
+    expect(await link.telemetry()).toEqual([]);
+  });
 
   it("sends when the owner has no preferences row", async () => {
     const link = await voteLink();
@@ -1218,24 +1199,12 @@ describe("first-vote push", () => {
   });
 
   it.each<[string, (link: Link) => Promise<unknown>]>([
-    [
-      "pushes_paused",
-      async () => vi.stubEnv("PLAN_VOTE_PUSH_ENABLED", "false"),
-    ],
-    ["link_gone", (link) => link.t.run((ctx) => ctx.db.delete(link.spaceId))],
+    ["pushes_paused", pausePushes],
+    ["link_gone", removeSpace],
   ])("reports a %s close that follows an attempt", async (error, arrange) => {
     const link = await voteLink();
     await link.vote("maya", ["p0"], [], "Maya");
-    vi.stubGlobal(
-      "fetch",
-      vi
-        .fn()
-        .mockResolvedValue(
-          json([
-            { status: "error", message: "busy", details: { error: "busy" } },
-          ]),
-        ),
-    );
+    stubExpo(BUSY);
     await link.send();
     expect(await link.notice()).toMatchObject({ deliveryStatus: "pending" });
 
