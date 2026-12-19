@@ -13,6 +13,14 @@ import Testing
   let pins = CityPlace.pins(in: try JSONDecoder().decode([LibrarySave].self, from: data))
   #expect(pins.map(\.name) == ["Café", "Cafe", "Cafe"])
   #expect(pins.map(\.appleID) == ["a", "b", nil])
+  var list = CityShortlist(index: CityVoteIndex(pins), votes: nil)
+  #expect(list.places == pins)
+  #expect(list.picks == pins)
+  #expect(list.hasVoteConflict)
+  list.toggle(pins[0])
+  list.toggle(pins[2])
+  #expect(list.pick() == pins[1])
+  #expect(!list.hasVoteConflict)
 }
 
 @Test func cityPinsKeepTheFirstSavesCategoryAndAppleID() throws {
@@ -81,12 +89,12 @@ import Testing
   let votes = try JSONDecoder().decode(CityVotes.self, from: data)
   let exact = CityPlace(itemID: "a", name: "Cafe", lat: 0, lng: 0)
   let replacement = CityPlace(itemID: "b", name: "Cafe", lat: 0, lng: 0)
-  #expect(votes.sameSelection([exact, exact], among: [exact]))
+  #expect(votes.sameSelection([exact, exact], among: CityVoteIndex([exact])))
   let extra = CityPlace(itemID: "c", name: "Museum", lat: 1, lng: 1)
-  #expect(!votes.sameSelection([exact, extra], among: [exact, extra]))
-  #expect(votes.sameSelection([exact], among: [exact, extra]))
-  #expect(votes.sameSelection([replacement], among: [replacement]))
-  #expect(!votes.sameSelection([replacement], among: [exact, replacement]))
+  #expect(!votes.sameSelection([exact, extra], among: CityVoteIndex([exact, extra])))
+  #expect(votes.sameSelection([exact], among: CityVoteIndex([exact, extra])))
+  #expect(votes.sameSelection([replacement], among: CityVoteIndex([replacement])))
+  #expect(!votes.sameSelection([replacement], among: CityVoteIndex([exact, replacement])))
   #expect(votes.isOpen(at: Date(timeIntervalSince1970: 0.9)))
   #expect(!votes.isOpen(at: Date(timeIntervalSince1970: 1)))
 }
@@ -109,7 +117,7 @@ import Testing
   let vectors = try JSONDecoder().decode(Vectors.self, from: Data(contentsOf: url))
   #expect(vectors.pins.map { PlaceIdentity.key($0.name) } == vectors.expected.keys)
   #expect(vectors.cases.map { indices in
-    vectors.link.sameSelection(indices.map { vectors.pins[$0] }, among: vectors.pins)
+    vectors.link.sameSelection(indices.map { vectors.pins[$0] }, among: CityVoteIndex(vectors.pins))
   } == vectors.expected.same)
   let evening = try #require(vectors.date.evenings.first)
   #expect(vectors.rounds.map { vectors.date.swap(evening, first: true, tried: Set($0))?.first } == vectors.expected.swaps)

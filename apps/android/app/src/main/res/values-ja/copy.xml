@@ -401,6 +401,7 @@
     <string name="plan_someoneWouldPass" formatted="false">誰かが%{place}をパスしました。</string>
     <string name="plan_askHint" formatted="false">リンクを送ると、相手が行きたい場所を選びます。</string>
     <string name="plan_askBody" formatted="false">最大%{limit}か所まで選んで、友だちに投票してもらいましょう。</string>
+    <string name="plan_voteConflict" formatted="false">友だちに聞くには、同じ保存元にある同名の場所を1か所だけ選んでください。</string>
     <string name="plan_askSelected" formatted="false">%{limit}か所中%{selected}か所を選択中</string>
     <string name="plan_askSend" formatted="false">投票リンクを送る</string>
     <string name="plan_newLinkHint" formatted="false">場所を変えると新しいリンクになります。前のリンクの投票はここに表示されなくなります。</string>

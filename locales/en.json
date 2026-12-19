@@ -401,6 +401,7 @@
   "plan.someoneWouldPass": "Someone would pass on %{place}.",
   "plan.askHint": "Send a link. They pick the places they'd go to.",
   "plan.askBody": "Pick up to %{limit} places and let your friends vote.",
+  "plan.voteConflict": "To ask friends, choose just one of the places with the same name from this save.",
   "plan.askSelected": "%{selected} of %{limit} selected",
   "plan.askSend": "Send vote link",
   "plan.newLinkHint": "Changing the places makes a new link. Votes on the old one stop showing here.",

@@ -19,22 +19,47 @@ public struct CityVotes: Decodable, Sendable {
 
   public func isOpen(at date: Date) -> Bool { expiresAt > date.timeIntervalSince1970 * 1000 }
 
-  public func match(_ pin: CityPlace, among pins: [CityPlace]) -> Place? {
-    let key = PlaceIdentity.key(pin.name)
-    if let exact = places.first(where: { $0.itemId == pin.itemID && PlaceIdentity.key($0.name) == key }) { return exact }
-    guard pins.filter({ PlaceIdentity.key($0.name) == key }).count == 1 else { return nil }
-    return places.first { PlaceIdentity.key($0.name) == key }
+  public func sameSelection(_ selected: [CityPlace], among index: CityVoteIndex) -> Bool {
+    let matched = Set(places.compactMap { index.match($0) })
+    return matched.count == places.count && matched == Set(selected)
+  }
+}
+
+public struct CityVoteIndex: Sendable {
+  private struct Key: Hashable, Sendable {
+    let itemID: String
+    let name: String
   }
 
-  public static func unique(_ pins: [CityPlace]) -> [CityPlace] {
-    var seen = Set<String>()
-    return pins.filter { seen.insert($0.itemID + "\n" + PlaceIdentity.key($0.name)).inserted }
+  public let pins: [CityPlace]
+  private var bySave: [Key: [CityPlace]] = [:]
+  private var byName: [String: [CityPlace]] = [:]
+
+  public init(_ places: [CityPlace]) {
+    var seen = Set<CityPlace>()
+    pins = places.filter { seen.insert($0).inserted }
+    for pin in pins {
+      let name = PlaceIdentity.key(pin.name)
+      bySave[Key(itemID: pin.itemID, name: name), default: []].append(pin)
+      byName[name, default: []].append(pin)
+    }
   }
 
-  public func sameSelection(_ selected: [CityPlace], among pins: [CityPlace]) -> Bool {
-    let unique = Self.unique(selected)
-    let keys = unique.compactMap { match($0, among: pins)?.key }
-    return unique.count == places.count && Set(keys).count == unique.count
+  public func pin(for place: CityVotes.Place) -> CityPlace? {
+    let key = Key(itemID: place.itemId, name: PlaceIdentity.key(place.name))
+    guard let matches = bySave[key], matches.count == 1 else { return nil }
+    return matches.first
+  }
+
+  func match(_ place: CityVotes.Place) -> CityPlace? {
+    if let exact = pin(for: place) { return exact }
+    guard let matches = byName[PlaceIdentity.key(place.name)], matches.count == 1 else { return nil }
+    return matches.first
+  }
+
+  static func hasConflict(_ selected: [CityPlace]) -> Bool {
+    var seen = Set<Key>()
+    return selected.contains { !seen.insert(Key(itemID: $0.itemID, name: PlaceIdentity.key($0.name))).inserted }
   }
 }
 
@@ -44,7 +69,7 @@ extension Backend {
   }
 
   public func shareCityPlaces(city: String, selected: [CityPlace]) async throws -> String {
-    let choices: [ConvexEncodable?] = CityVotes.unique(selected).map { pin in
+    let choices: [ConvexEncodable?] = selected.map { pin in
       ["itemId": pin.itemID, "name": pin.name, "why": ""] as [String: ConvexEncodable?]
     }
     let space: String = try await client.mutation("spaces:ensureCitySpace", with: ["city": city])
@@ -63,11 +88,6 @@ extension CityVotes {
 
   public func unanswered(_ place: Place) -> Int {
     max(0, voters - place.picks - place.passes)
-  }
-
-  public func pin(for place: Place, among pins: [CityPlace]) -> CityPlace? {
-    let key = PlaceIdentity.key(place.name)
-    return pins.first { $0.itemID == place.itemId && PlaceIdentity.key($0.name) == key }
   }
 
   private func unanimous(_ place: Place) -> Bool {

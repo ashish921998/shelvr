@@ -404,6 +404,7 @@
   "plan.someoneWouldPass": "Alguém não toparia ir a %{place}.",
   "plan.askHint": "Envie um link. Quem receber escolhe os lugares que toparia.",
   "plan.askBody": "Escolha até %{limit} lugares e deixe seus amigos votarem.",
+  "plan.voteConflict": "Para perguntar aos amigos, escolha apenas um dos lugares com o mesmo nome neste item salvo.",
   "plan.askSelected": "%{selected} de %{limit} selecionados",
   "plan.askSend": "Enviar link de votação",
   "plan.newLinkHint": "Mudar os lugares cria um novo link. Os votos do antigo deixam de aparecer aqui.",

@@ -400,6 +400,7 @@
   "plan.someoneWouldPass": "누군가 %{place}에는 안 간대요.",
   "plan.askHint": "링크를 보내면 상대가 가고 싶은 곳을 골라요.",
   "plan.askBody": "장소를 최대 %{limit}곳까지 골라 친구들에게 투표를 부탁하세요.",
+  "plan.voteConflict": "친구에게 물어보려면 같은 저장 항목에서 이름이 같은 장소를 한 곳만 선택하세요.",
   "plan.askSelected": "%{limit}곳 중 %{selected}곳 선택",
   "plan.askSend": "투표 링크 보내기",
   "plan.newLinkHint": "장소를 바꾸면 새 링크가 만들어져요. 이전 링크의 투표는 더 이상 여기에 표시되지 않아요.",

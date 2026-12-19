@@ -407,6 +407,7 @@
     <string name="plan_someoneWouldPass" formatted="false">Quelqu’un n’irait pas à %{place}.</string>
     <string name="plan_askHint" formatted="false">Envoyez un lien. Ils choisissent les lieux où ils iraient.</string>
     <string name="plan_askBody" formatted="false">Choisissez jusqu’à %{limit} lieux et laissez vos amis voter.</string>
+    <string name="plan_voteConflict" formatted="false">Pour demander à vos amis, choisissez un seul des lieux portant le même nom dans cet enregistrement.</string>
     <string name="plan_askSelected" formatted="false">%{selected} sur %{limit} sélectionnés</string>
     <string name="plan_askSend" formatted="false">Envoyer le lien de vote</string>
     <string name="plan_newLinkHint" formatted="false">Changer les lieux crée un nouveau lien. Les votes sur l’ancien ne s’affichent plus ici.</string>

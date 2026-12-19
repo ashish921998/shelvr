@@ -404,6 +404,7 @@
     <string name="plan_someoneWouldPass" formatted="false">Jemand würde %{place} auslassen.</string>
     <string name="plan_askHint" formatted="false">Schick einen Link. Sie wählen die Orte, zu denen sie gehen würden.</string>
     <string name="plan_askBody" formatted="false">Wähle bis zu %{limit} Orte aus und lass deine Freunde abstimmen.</string>
+    <string name="plan_voteConflict" formatted="false">Um Freunde zu fragen, wähle nur einen der gleichnamigen Orte aus diesem Inhalt.</string>
     <string name="plan_askSelected" formatted="false">%{selected} von %{limit} ausgewählt</string>
     <string name="plan_askSend" formatted="false">Abstimmungslink senden</string>
     <string name="plan_newLinkHint" formatted="false">Wenn du die Orte änderst, entsteht ein neuer Link. Stimmen zum alten werden hier nicht mehr angezeigt.</string>

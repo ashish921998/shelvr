@@ -24,7 +24,7 @@ private struct CityActionLabel: View {
 
 struct CityVotesView<Leading: View>: View {
   let city: String
-  let pins: [CityPlace]
+  let index: CityVoteIndex
   let saves: [LibrarySave]
   let palette: HomeChromePalette
   let details: [MetaLine.Part]
@@ -56,7 +56,7 @@ struct CityVotesView<Leading: View>: View {
       MetaLine(parts: details)
       if failed { Button(copy("common.retry")) { attempt += 1 } }
       if let votes {
-        CityVoteResults(city: city, votes: votes, pins: pins, saves: saves, open: open)
+        CityVoteResults(city: city, votes: votes, index: index, saves: saves, open: open)
       }
     }
     .sheet(item: $asking, onDismiss: {
@@ -84,11 +84,10 @@ struct CityVotesView<Leading: View>: View {
 
   private var voteButton: some View {
     Button {
-      asking = VoteAsk(shortlist: CityShortlist(places: pins, votes: votes))
+      asking = VoteAsk(shortlist: CityShortlist(index: index, votes: votes))
     } label: {
       CityActionLabel(title: copy("plan.helpPick"), symbol: "shuffle", palette: palette)
     }
-    .disabled(!loaded && !failed)
   }
 }
 
@@ -229,9 +228,11 @@ private struct HelpMePickSheet: View {
 
   private var voteBar: some View {
     VStack(spacing: 0) {
-      if !message.isEmpty {
+      if shortlist.hasVoteConflict {
+        Text(copy("plan.voteConflict")).padding(.top, ShelvrStyle.Space.related)
+      } else if !message.isEmpty {
         Text(message).padding(.top, ShelvrStyle.Space.related)
-      } else if !chosen.isEmpty, let link = openLink, !link.sameSelection(chosen, among: shortlist.places) {
+      } else if !chosen.isEmpty, let link = openLink, !link.sameSelection(chosen, among: shortlist.index) {
         Text(copy("plan.newLinkHint")).padding(.top, ShelvrStyle.Space.related)
       }
       Button { reviewing.toggle() } label: {
@@ -267,7 +268,7 @@ private struct HelpMePickSheet: View {
       .buttonStyle(ShelvrPrimaryStyle(compact: true))
       .accessibilityLabel(copy("plan.ask"))
       .accessibilityHint(copy("plan.askHint"))
-      .disabled(chosen.isEmpty || access.checkingPro || !canShare)
+      .disabled(chosen.isEmpty || shortlist.hasVoteConflict || access.checkingPro || !canShare)
       Button { solo = shortlist.pick() } label: {
         Label(copy("plan.pickForMe"), systemImage: "dice.fill")
           .font(.headline).foregroundStyle(palette.primaryText)
@@ -288,11 +289,11 @@ private struct HelpMePickSheet: View {
   private var openLink: CityVotes? { votes.flatMap { $0.isOpen(at: .now) ? $0 : nil } }
 
   private func presentVoteLink() async throws {
-    guard !chosen.isEmpty, let owner = backend.userID else { return }
+    guard !chosen.isEmpty, !shortlist.hasVoteConflict, let owner = backend.userID else { return }
     let session = backend.sessionGeneration
     do {
       let token: String
-      if let link = openLink, link.sameSelection(chosen, among: shortlist.places) { token = link.token }
+      if let link = openLink, link.sameSelection(chosen, among: shortlist.index) { token = link.token }
       else { token = try await backend.shareCityPlaces(city: city, selected: chosen) }
       guard !Task.isCancelled, backend.userID == owner, backend.sessionGeneration == session else { return }
       let devOrigin = ProcessInfo.processInfo.environment["SHELVR_WEB_URL"].flatMap(URL.init(string:))

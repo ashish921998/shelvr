@@ -3,19 +3,23 @@ import Foundation
 public struct CityShortlist: Sendable {
   public static let limit = 5
   private static let suggestedCount = 3
+  public let index: CityVoteIndex
   public private(set) var places: [CityPlace]
   public private(set) var picks: [CityPlace]
 
-  public init(places: [CityPlace], votes: CityVotes?, now: Date = .now) {
-    let available = CityVotes.unique(places)
-    self.places = available
-    picks = Array(available.prefix(Self.suggestedCount))
+  public init(index: CityVoteIndex, votes: CityVotes?, now: Date = .now) {
+    self.index = index
+    places = index.pins
+    picks = Array(index.pins.prefix(Self.suggestedCount))
     guard let votes, votes.isOpen(at: now) else { return }
-    let matched = available.filter { votes.match($0, among: available) != nil }
+    let restored = Set(votes.places.compactMap { index.match($0) })
+    let matched = index.pins.filter { restored.contains($0) }
     guard !matched.isEmpty else { return }
     picks = Array(matched.prefix(Self.limit))
     showPicksFirst()
   }
+
+  public var hasVoteConflict: Bool { CityVoteIndex.hasConflict(picks) }
 
   public var canShuffle: Bool { places.count > Self.suggestedCount }
 

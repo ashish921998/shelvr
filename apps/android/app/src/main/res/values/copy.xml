@@ -404,6 +404,7 @@
     <string name="plan_someoneWouldPass" formatted="false">Someone would pass on %{place}.</string>
     <string name="plan_askHint" formatted="false">Send a link. They pick the places they\'d go to.</string>
     <string name="plan_askBody" formatted="false">Pick up to %{limit} places and let your friends vote.</string>
+    <string name="plan_voteConflict" formatted="false">To ask friends, choose just one of the places with the same name from this save.</string>
     <string name="plan_askSelected" formatted="false">%{selected} of %{limit} selected</string>
     <string name="plan_askSend" formatted="false">Send vote link</string>
     <string name="plan_newLinkHint" formatted="false">Changing the places makes a new link. Votes on the old one stop showing here.</string>

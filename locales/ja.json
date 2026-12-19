@@ -400,6 +400,7 @@
   "plan.someoneWouldPass": "誰かが%{place}をパスしました。",
   "plan.askHint": "リンクを送ると、相手が行きたい場所を選びます。",
   "plan.askBody": "最大%{limit}か所まで選んで、友だちに投票してもらいましょう。",
+  "plan.voteConflict": "友だちに聞くには、同じ保存元にある同名の場所を1か所だけ選んでください。",
   "plan.askSelected": "%{limit}か所中%{selected}か所を選択中",
   "plan.askSend": "投票リンクを送る",
   "plan.newLinkHint": "場所を変えると新しいリンクになります。前のリンクの投票はここに表示されなくなります。",

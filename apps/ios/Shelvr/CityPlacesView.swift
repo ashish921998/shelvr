@@ -59,7 +59,7 @@ struct CityPlacesView: View {
   @Environment(\.copy) private var copy
   @Environment(\.palette) private var palette
   @Environment(\.dynamicTypeSize) private var typeSize
-  @State private var saves: [LibrarySave]?
+  @State private var content: (saves: [LibrarySave], index: CityVoteIndex)?
   @State private var marks: [MapVisit]?
   @State private var visitFailure = false
   @State private var operation = SocialOperation(placement: "mark_visited")
@@ -71,13 +71,12 @@ struct CityPlacesView: View {
   @State private var barShown = false
 
   private var hero: Bool { showsPhoto && !failed }
-  private var pins: [CityPlace] { saves.map(CityPlace.pins(in:)) ?? [] }
 
   var body: some View {
     VStack(spacing: 0) {
       if failed { Button(copy("common.retry"), action: retry) }
-      else if let saves, ready {
-        cityContent(saves)
+      else if let content, ready {
+        cityContent(content.saves, index: content.index)
       } else { skeleton }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -89,9 +88,9 @@ struct CityPlacesView: View {
     .toolbarBackground(hero && !barShown ? .hidden : .visible, for: .navigationBar)
     .toolbar {
       ToolbarItem(placement: .principal) {
-        Text(city).font(.headline).lineLimit(1).opacity(barShown || failed || saves == nil || !ready ? 1 : 0)
+        Text(city).font(.headline).lineLimit(1).opacity(barShown || failed || content == nil || !ready ? 1 : 0)
       }
-      if !pins.isEmpty, let card = cityLink("/city-card") {
+      if content?.index.pins.isEmpty == false, let card = cityLink("/city-card") {
         ToolbarItem(placement: .topBarTrailing) {
           link(card) { Image(systemName: "square.and.arrow.up") }
             .accessibilityLabel(copy("cityCard.share"))
@@ -114,22 +113,22 @@ struct CityPlacesView: View {
       failed = false
       do {
         for try await saves in backend.citySaves(city) {
-          self.saves = saves
+          content = (saves, CityVoteIndex(CityPlace.pins(in: saves)))
           if !opened { opened = true; onOpen(saves.count) }
         }
       } catch { if !Task.isCancelled { failed = true } }
     }
   }
 
-  private func cityContent(_ saves: [LibrarySave]) -> some View {
-    let pins = CityPlace.pins(in: saves)
+  private func cityContent(_ saves: [LibrarySave], index: CityVoteIndex) -> some View {
+    let pins = index.pins
     let went = CityPlace.visited(marks ?? [], among: pins)
     let threshold = hero ? Self.heroHeight - 80 : 40
     return ScrollView {
       VStack(spacing: 0) {
         if hero { heroPhoto }
         LazyVStack(alignment: .leading, spacing: ShelvrStyle.Space.focus) {
-          titleBlock(pins: pins, saves: saves, visited: went.count)
+          titleBlock(index: index, saves: saves, visited: went.count)
           if !pins.isEmpty {
             if typeSize.isAccessibilitySize { stackedPlanActions }
             placesSection(pins, saves: saves, went: went)
@@ -188,13 +187,13 @@ struct CityPlacesView: View {
       .accessibilityHidden(true)
   }
 
-  @ViewBuilder private func titleBlock(pins: [CityPlace], saves: [LibrarySave], visited: Int) -> some View {
+  @ViewBuilder private func titleBlock(index: CityVoteIndex, saves: [LibrarySave], visited: Int) -> some View {
     let title = Text(city).displayFont(.title).accessibilityAddTraits(.isHeader)
-    if pins.isEmpty {
+    if index.pins.isEmpty {
       title
     } else {
-      CityVotesView(city: city, pins: pins, saves: saves, palette: palette,
-        details: metaParts(total: pins.count, visited: visited), open: openPlan) {
+      CityVotesView(city: city, index: index, saves: saves, palette: palette,
+        details: metaParts(total: index.pins.count, visited: visited), open: openPlan) {
         title
       }
     }

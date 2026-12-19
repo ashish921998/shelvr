@@ -401,6 +401,7 @@
   "plan.someoneWouldPass": "Jemand würde %{place} auslassen.",
   "plan.askHint": "Schick einen Link. Sie wählen die Orte, zu denen sie gehen würden.",
   "plan.askBody": "Wähle bis zu %{limit} Orte aus und lass deine Freunde abstimmen.",
+  "plan.voteConflict": "Um Freunde zu fragen, wähle nur einen der gleichnamigen Orte aus diesem Inhalt.",
   "plan.askSelected": "%{selected} von %{limit} ausgewählt",
   "plan.askSend": "Abstimmungslink senden",
   "plan.newLinkHint": "Wenn du die Orte änderst, entsteht ein neuer Link. Stimmen zum alten werden hier nicht mehr angezeigt.",

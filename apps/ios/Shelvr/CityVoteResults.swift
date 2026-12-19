@@ -4,7 +4,7 @@ import SwiftUI
 struct CityVoteResults: View {
   let city: String
   let votes: CityVotes
-  let pins: [CityPlace]
+  let index: CityVoteIndex
   let saves: [LibrarySave]
   let open: (AppLink) -> Void
   @Environment(\.copy) private var copy
@@ -26,7 +26,7 @@ struct CityVoteResults: View {
         open(destination)
       }
     }) {
-      VoteBreakdown(city: city, votes: votes, pins: pins, saves: saves) { place in
+      VoteBreakdown(city: city, votes: votes, index: index, saves: saves) { place in
         destination = .item(place.itemId)
         showing = false
       }
@@ -40,7 +40,7 @@ struct CityVoteResults: View {
     let agreed = votes.agreed
     return Button { showing = true } label: {
       HStack(spacing: ShelvrStyle.Space.row) {
-        if let first = agreed.first, let pin = votes.pin(for: first, among: pins) {
+        if let first = agreed.first, let pin = index.pin(for: first) {
           ShortlistPhoto(pin: pin, saves: saves).placeTile()
         } else {
           Image(systemName: agreed.isEmpty ? "chart.bar.fill" : "checkmark.seal.fill")
@@ -72,7 +72,7 @@ struct CityVoteResults: View {
 private struct VoteBreakdown: View {
   let city: String
   let votes: CityVotes
-  let pins: [CityPlace]
+  let index: CityVoteIndex
   let saves: [LibrarySave]
   let viewSave: (CityVotes.Place) -> Void
   @Environment(\.copy) private var copy
@@ -127,7 +127,7 @@ private struct VoteBreakdown: View {
   }
 
   @ViewBuilder private func photo(_ place: CityVotes.Place) -> some View {
-    if let pin = votes.pin(for: place, among: pins) {
+    if let pin = index.pin(for: place) {
       ShortlistPhoto(pin: pin, saves: saves)
     } else {
       palette.frame.overlay { ClayArtwork(icon: .pin, side: ShelvrStyle.hitTarget) }

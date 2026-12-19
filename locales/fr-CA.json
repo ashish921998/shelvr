@@ -404,6 +404,7 @@
   "plan.someoneWouldPass": "Quelqu’un n’irait pas à %{place}.",
   "plan.askHint": "Envoyez un lien. Ils choisissent les lieux où ils iraient.",
   "plan.askBody": "Choisissez jusqu’à %{limit} lieux et laissez vos amis voter.",
+  "plan.voteConflict": "Pour demander à vos amis, choisissez un seul des lieux portant le même nom dans cet enregistrement.",
   "plan.askSelected": "%{selected} sur %{limit} sélectionnés",
   "plan.askSend": "Envoyer le lien de vote",
   "plan.newLinkHint": "Changer les lieux crée un nouveau lien. Les votes sur l’ancien ne s’affichent plus ici.",
