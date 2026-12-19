@@ -4,6 +4,7 @@ public struct CityShortlist: Sendable {
   public static let limit = 5
   private static let suggestedCount = 3
   private var edited = false
+  private var restored: (token: String, pins: [String: CityPlace])?
   public private(set) var index: CityVoteIndex
   public private(set) var places: [CityPlace]
   public private(set) var picks: [CityPlace]
@@ -17,8 +18,15 @@ public struct CityShortlist: Sendable {
 
   public mutating func restore(_ votes: CityVotes?, now: Date = .now) {
     guard !edited, let votes, votes.isOpen(at: now) else { return }
-    let restored = Set(votes.places.compactMap { index.ballotPin(for: $0) })
-    let matched = index.pins.filter { restored.contains($0) }
+    let previous = restored?.token == votes.token ? restored?.pins : nil
+    var resolved = [String: CityPlace]()
+    for entry in votes.places {
+      let current = previous?[entry.key].flatMap { index.refreshedPin(for: $0) }
+      resolved[entry.key] = current ?? index.ballotPin(for: entry)
+    }
+    restored = (votes.token, resolved)
+    let selected = Set(resolved.values)
+    let matched = index.pins.filter { selected.contains($0) }
     guard !matched.isEmpty else { return }
     picks = Array(matched.prefix(Self.limit))
     showPicksFirst()

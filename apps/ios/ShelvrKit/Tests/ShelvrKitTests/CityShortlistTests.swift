@@ -133,6 +133,23 @@ struct CityShortlistTests {
     #expect(live.refreshedPin(for: old) == current)
   }
 
+  @Test func restoringLateEntriesKeepsAnAppleMatchedReplacementAcrossRefreshes() {
+    let original = CityPlace(itemID: "old", name: "Cafe", lat: 1, lng: 1, appleID: "a")
+    let current = CityPlace(itemID: "new", name: "Cafe", lat: 1, lng: 1, appleID: "a")
+    let votes = CityVotes(token: "example", voters: 1, expiresAt: Date.distantFuture.timeIntervalSince1970 * 1000, places: [
+      .init(key: "p0", name: original.name, itemId: original.itemID, picks: 1, passes: 0),
+      .init(key: "p1", name: places[0].name, itemId: places[0].itemID, picks: 1, passes: 0)
+    ])
+    var list = CityShortlist(index: CityVoteIndex([original]), votes: votes)
+    list.updatePlaces(CityVoteIndex([current, places[0]]), votes: votes)
+    #expect(list.picks == [current, places[0]])
+    list.updatePlaces(CityVoteIndex([current, places[0], places[1]]), votes: votes)
+    #expect(list.picks == [current, places[0]])
+    #expect(!votes.sameSelection(list.picks, among: list.index))
+    list.updatePlaces(CityVoteIndex([places[0]]), votes: votes)
+    #expect(list.picks == [places[0]])
+  }
+
   @Test func lateSavesCompleteOnlyAnUntouchedBallot() {
     let votes = CityVotes(token: "example", voters: 1, expiresAt: Date.distantFuture.timeIntervalSince1970 * 1000, places: [
       .init(key: "p0", name: places[0].name, itemId: places[0].itemID, picks: 1, passes: 0),
