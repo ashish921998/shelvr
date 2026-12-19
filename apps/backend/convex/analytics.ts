@@ -21,6 +21,13 @@ const MAX_SAVE_ATTEMPTS = 3;
 const MAX_NOTIFICATION_ATTEMPTS = 3;
 const MAX_ITEM_PROCESSED_ATTEMPTS = 3;
 
+const CLIENT_ID =
+  /^(?:[a-z]{1,16}:)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?::\d{1,4})?$/i;
+
+function clientId(value: string | undefined): string | undefined {
+  return value !== undefined && CLIENT_ID.test(value) ? value : undefined;
+}
+
 export const capturePayment = internalAction({
   args: {
     payment: paymentTelemetryValidator,
@@ -107,9 +114,9 @@ export const captureSave = internalAction({
         item_id: args.itemId,
         item_type: args.itemType,
         saved_at: args.savedAt,
-        save_session_id: args.sessionId,
+        save_session_id: clientId(args.sessionId),
         save_source: args.saveSource,
-        operation_id: args.operationId,
+        operation_id: clientId(args.operationId),
         photo_count: args.photoCount,
         stored_bytes: args.storedBytes,
         analytics_version: 1,

@@ -276,7 +276,7 @@ describe("PostHog capture and the account's owner", () => {
 });
 
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
-const CLIENT_ID = new RegExp(`^(?:[a-z]{1,16}:)?${UUID}$`, "i");
+const CLIENT_ID = new RegExp(`^(?:[a-z]{1,16}:)?${UUID}(?::\\d{1,4})?$`, "i");
 
 type Leaf =
   | "number"
@@ -357,11 +357,17 @@ function unexpectedLeaves(body: unknown, rows: string[]): string[] {
 
 const wellFormedId = fc
   .tuple(
-    fc.constantFrom("", "image:", "share:", "link:", "place:"),
+    fc.constantFrom("", "image:", "share:", "link:", "place:", "siri:"),
     fc.uuid(),
     fc.boolean(),
+    fc.option(fc.nat({ max: 99 }), { nil: undefined }),
   )
-  .map(([prefix, id, upper]) => prefix + (upper ? id.toUpperCase() : id));
+  .map(
+    ([prefix, id, upper, index]) =>
+      prefix +
+      (upper ? id.toUpperCase() : id) +
+      (index === undefined ? "" : `:${index}`),
+  );
 
 const freeText = fc.oneof(
   fc.string().map((text) => `${MARKER} ${text}`),
