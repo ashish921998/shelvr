@@ -64,8 +64,11 @@ public struct OnboardingProgress: Codable, Sendable {
     if goals == ["date"] || goals == ["travel"] {
       let all = Step.allCases
       if !plansTrip, let at = all.firstIndex(of: step), let been = all.firstIndex(of: .been), at <= been { visitedCities = [] }
-      guard !steps.contains(step), let next = neighbor(1) else { return }
-      step = next
+      if step == .chart, city == nil, completed?.contains(.city) != true {
+        step = .city
+      } else if !steps.contains(step), let next = neighbor(1) {
+        step = next
+      }
     } else if !goals.isEmpty || (step != .opener && step != .goal) {
       goals = []
       awaitingAccountAccess = nil

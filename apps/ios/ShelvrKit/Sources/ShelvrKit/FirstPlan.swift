@@ -68,7 +68,6 @@ public struct FirstPlan: Codable, Equatable, Sendable {
     let coffee = Stop("trip.slotCoffee", places.coffee)
     let dessert = Stop("trip.slotDessert", places.dessert)
     let brunch = Stop("trip.slotBrunch", places.brunch)
-    let dinner = Stop("datePlan.slotDinner", places.dinner)
     let day = places.days[0]
     let next = places.days[1]
     let start = switch focus ?? .sights {
@@ -76,6 +75,8 @@ public struct FirstPlan: Codable, Equatable, Sendable {
     case .outdoors: walk
     case .sights: Stop("onboarding.sceneMorning", day[0])
     }
+    let dinnerTaken = [start.name, day[1], day[2]].contains { $0.lowercased() == places.dinner.lowercased() }
+    let dinner = Stop("datePlan.slotDinner", dinnerTaken ? day[3] : places.dinner)
     let end = switch party ?? .solo {
     case .solo: coffee
     case .couple: focus == .food ? Stop("trip.slotDrinks", places.drinks) : dinner
